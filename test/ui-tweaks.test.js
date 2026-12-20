@@ -5,7 +5,10 @@ const fs = require('node:fs')
 const path = require('node:path')
 const { assertDialogListenersGuarded } = require('./broken-sudokupad.js')
 const { fakeStore } = require('./fake-store.js')
-const { OPTIONS, SIZE_RANGES, MARK_HALO_SIZES, HALO_STRENGTHS, DIGIT_SIZES, MARK_SIZES, SLOW_OPTIONS, SLOW_NOTE, CELL_WIDTH, CENTER_MARK_WIDTHS, LARGE_CENTER_MARK_WIDTHS, centerMarkScale, DEFAULT_OPTIONS, readOptions, saveOptions, READERS, copiedSettings, pastedSettings, buildCss, sampleBoardSvg, pastedOptions, withInertTab, ignoreKey, isHeldTabToStop, letterKeyHandlers, setLetterModeUnder, opensOnDigits, lackingInternals, FEATURES, limitRightDrag, WHEEL_NOTCH, wheelDelta, accumulateWheel, steppedIndex, colorPageCss, paintablePalette, addColorPage, removeColorPage, addedPageCount } = require('../ui-tweaks.user.js')
+const { OPTIONS, SIZE_RANGES, MARK_HALO_SIZES, HALO_STRENGTHS, DIGIT_SIZES, MARK_SIZES, SLOW_OPTIONS, SLOW_NOTE, CELL_WIDTH, CENTER_MARK_WIDTHS, LARGE_CENTER_MARK_WIDTHS, FIREFOX_CENTER_MARK_WIDTHS, FIREFOX_LARGE_CENTER_MARK_WIDTHS, centerMarkScale, DEFAULT_OPTIONS, readOptions, saveOptions, READERS, copiedSettings, buildCss, sampleBoardSvg, pastedOptions, withInertTab, ignoreKey, isHeldTabToStop, letterKeyHandlers, setLetterModeUnder, opensOnDigits, FEATURES, limitRightDrag, WHEEL_NOTCH, wheelDelta, accumulateWheel, steppedIndex, colorPageCss, paintablePalette, addColorPage, removeColorPage, addedPageCount, withoutAddedPages, samePalette } = require('../src/ui-tweaks/ui-tweaks.js')
+const { pastedSettings } = require('../lib/settings-dialog.js')
+const { lackingInternals } = require('../lib/sudokupad.js')
+const { scriptFromSrc } = require('./script-from-src.js')
 
 test('the defaults: Tab never switches to letters and Right-drag pans only when zoomed in are on, the other four are off', () => {
   assert.deepEqual(DEFAULT_OPTIONS, { tab: true, buttonOnly: false, hideSelect: false, wrapButtons: false, rightDrag: true, wheelMode: false, markHalo: 0, haloStrength: 70, digitSize: 100, centerMarkSize: 100, cornerMarkSize: 100 })
@@ -244,7 +247,7 @@ test('the right drag limit waits for SudokuPad\'s Large Puzzle feature, which lo
 })
 
 test('the header names the script and asks for no grant, so the settings entry is its one way in', () => {
-  const source = fs.readFileSync(path.join(__dirname, '..', 'ui-tweaks.user.js'), 'utf8')
+  const source = fs.readFileSync(path.join(__dirname, '..', 'src', 'ui-tweaks', 'header.txt'), 'utf8')
   assert.match(source, /^\/\/ @name\s+SudokuPad UI Tweaks$/m)
   assert.match(source, /^\/\/ @grant\s+none$/m)
   assert.doesNotMatch(source, /GM_registerMenuCommand/)
@@ -411,7 +414,7 @@ test('steppedIndex with the current tool on no button: down goes to the first, u
 })
 
 test('a settings dialog listener whose own code throws turns only the settings off, logs it, closes the dialog, and the throw stays in the script', () => {
-  assertDialogListenersGuarded(path.join(__dirname, '..', 'ui-tweaks.user.js'), FEATURES, { count: 13, warning: /^ui-tweaks: settings skipped because SudokuPad changed: Error: the listener read event\./ })
+  assertDialogListenersGuarded(scriptFromSrc('ui-tweaks.user.js'), FEATURES, { count: 13, warning: /^ui-tweaks: settings skipped because SudokuPad changed: Error: the listener read event\./ })
 })
 
 test('Halo size: Off is the default, and each listed size reads back from UiTweaks_markHalo', () => {
@@ -555,20 +558,37 @@ test('centerMarkScale: a mark that fits at the step takes it in full', () => {
   for (const size of MARK_SIZES) for (const count of [1, 2]) assert.equal(centerMarkScale(size, count), size / 100, `${size} ${count}`)
 })
 
-test('centerMarkScale: every count from 1 to 10, with and without Large digits, stays within the cell, never above the step, and 100 is never capped', () => {
-  for (const large of [false, true]) {
-    const widths = large ? LARGE_CENTER_MARK_WIDTHS : CENTER_MARK_WIDTHS
+test('centerMarkScale: every count from 1 to 10, in Chrome and Firefox, with and without Large digits, stays within the cell, never above the step, and 100 is never capped', () => {
+  for (const [firefox, large, widths] of /** @type {[boolean, boolean, typeof CENTER_MARK_WIDTHS][]} */ ([[false, false, CENTER_MARK_WIDTHS], [false, true, LARGE_CENTER_MARK_WIDTHS], [true, false, FIREFOX_CENTER_MARK_WIDTHS], [true, true, FIREFOX_LARGE_CENTER_MARK_WIDTHS]])) {
     for (let count = 1; count <= 10; count++) {
       for (const size of MARK_SIZES) {
-        const scale = centerMarkScale(size, count, large)
-        assert.ok(scale <= size / 100, `${count} digits at ${size}% (large ${large}): scale ${scale} is above the step`)
-        assert.ok(widths[count] * scale <= CELL_WIDTH, `${count} digits at ${size}% (large ${large}): ${widths[count] * scale} px is past the ${CELL_WIDTH} px cell`)
+        const scale = centerMarkScale(size, count, large, firefox)
+        assert.ok(scale <= size / 100, `${count} digits at ${size}% (large ${large}, Firefox ${firefox}): scale ${scale} is above the step`)
+        assert.ok(widths[count] * scale <= CELL_WIDTH, `${count} digits at ${size}% (large ${large}, Firefox ${firefox}): ${widths[count] * scale} px is past the ${CELL_WIDTH} px cell`)
       }
-      assert.equal(centerMarkScale(100, count, large), 1)
+      assert.equal(centerMarkScale(100, count, large, firefox), 1)
       // The cap is the largest 0.01 step that fits, unless the step itself is smaller: one step more would spill.
-      const top = centerMarkScale(150, count, large)
-      assert.ok(top === 1.5 || widths[count] * (top + 0.01) > CELL_WIDTH, `${count} digits (large ${large}): ${top} is not the largest scale that fits`)
+      const top = centerMarkScale(150, count, large, firefox)
+      assert.ok(top === 1.5 || widths[count] * (top + 0.01) > CELL_WIDTH, `${count} digits (large ${large}, Firefox ${firefox}): ${top} is not the largest scale that fits`)
     }
+  }
+})
+
+test('centerMarkScale: the largest scale Firefox\'s measured widths allow each count at 150%, without and with Large digits', () => {
+  const caps = (large) => [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((count) => centerMarkScale(150, count, large, true))
+  assert.deepEqual(caps(false), [1.5, 1.5, 1.5, 1.48, 1.18, 1.22, 1.12, 1.11, 1.12, 1.09])
+  assert.deepEqual(caps(true), [1.5, 1.5, 1.5, 1.36, 1.09, 1.22, 1.12, 1.11, 1.21, 1.09])
+})
+
+test('buildCss: in Firefox, whose digits are wider, a 9-digit center mark is capped lower than in Chrome', () => {
+  const nine = (css) => css.split('\n').find((rule) => rule.startsWith('.cell-candidate[data-count="9"] '))
+  const held = globalThis.CSS
+  try {
+    assert.match(nine(buildCss({ ...DEFAULT_OPTIONS, centerMarkSize: 120 })), /calc\(70% \* 1\.18\)/)
+    globalThis.CSS = /** @type {any} */ ({ supports: (/** @type {string} */ property) => property === '-moz-appearance' })
+    assert.match(nine(buildCss({ ...DEFAULT_OPTIONS, centerMarkSize: 120 })), /calc\(70% \* 1\.12\)/)
+  } finally {
+    globalThis.CSS = held
   }
 })
 
@@ -733,4 +753,20 @@ test('paintablePalette: a key SudokuPad cannot paint with is renamed to a free a
 
 test('paintablePalette: nothing to rename, or no palette object, is null', () => {
   for (const given of [stockPalette(), undefined, null, '{}', {}, { colors: {}, pages: 'x' }]) assert.equal(paintablePalette(given), null)
+})
+
+test('withoutAddedPages: every added page goes, a page of the solver\'s own stays, and null when there is none', () => {
+  const stock = stockPalette()
+  assert.equal(withoutAddedPages(stock), null)
+  const own = { ...stock, pages: [...stock.pages, ['1', '2']] }
+  assert.deepEqual(withoutAddedPages(addColorPage(addColorPage(own))), own)
+})
+
+test('samePalette: key order does not count; a color, a key or a page does', () => {
+  const one = addColorPage(stockPalette())
+  const reordered = { ...one, colors: Object.fromEntries(Object.entries(one.colors).reverse()) }
+  assert.equal(samePalette(one, reordered), true)
+  assert.equal(samePalette(one, { ...one, colors: { ...one.colors, u1: 'rgb(1, 2, 3)' } }), false)
+  assert.equal(samePalette(one, { ...one, colors: { ...one.colors, x: 'rgb(1, 2, 3)' } }), false)
+  assert.equal(samePalette(one, { ...one, pages: stockPalette().pages }), false)
 })

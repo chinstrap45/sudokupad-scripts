@@ -40,7 +40,7 @@ describe('closing a context with a route in flight', () => {
   })
 })
 
-describe('the fuzz on SudokuPad', () => {
+describe('the fuzz closing path on SudokuPad', () => {
   const browser = useBrowser()
 
   it('closes a page with a route in flight and no error follows', async () => {
@@ -58,6 +58,7 @@ describe('the fuzz on SudokuPad', () => {
     let held
     // The browser as it is, but a route is in flight on each page once its puzzle has loaded.
     const holding = {
+      browserType: () => browser().browserType(),
       newContext: async (options) => {
         const context = await browser().newContext(options)
         const newPage = context.newPage.bind(context)

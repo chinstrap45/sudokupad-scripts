@@ -11,20 +11,26 @@ const { startScript } = require('./unit-start.js')
 const { pageStandIn } = require('./page-stand-in.js')
 const { SUDOKUPAD_PURPLE } = require('../lib/sudokupad.js')
 const {
-  SUDOKUPAD_PEN_COLORS,
-  readPenColors, presetColorSet, startupPenColors, PRESET_LABELS,
+  readPenColors, startupPenColors, PRESET_LABELS,
   buildThicknessCss, buildOpacityCss, renderPanelSliders, renderLineModeButton, nextLineMode, PANEL_CSS, renderEditor, DIALOG_CSS, markGrowthScale, MARK_VALUES, DASH, OPACITY, THICKNESS, FULL_WIDTH_VALUES, buildOutlineCss, buildFeedbackCss, renderOutlineFilter, OUTLINE_FILTER_ID, OUTLINE_WIDTH,
-  copiedSettings, pastedSettings, READERS, SETTINGS, draftWithBox, slider, flags, settingDefaults, readSettings, changedSettings, saveRow, saveChangedSettings, effectsOf,
+  copiedSettings, READERS, SETTINGS, draftWithBox, slider, flags, settingDefaults, readSettings, changedSettings, saveChangedSettings, effectsOf,
   stepType, EDGE_CYCLE, normalizeMarkSettings, shapePath,
   CORNER_VALUES, cornerAt, cornerStorage, cornerMarks,
   clickedMarks, marksAtPoint, holdsMark, DOT_FILL_CSS,
-  PEN_PAGES, penPageOf, penNumber, penCharOn, digitKeyPen, thicknessKeyStep, heldThicknessStep, HELD_REPEAT_MS, HELD_RAMP_MS, HELD_SLIDER_MAX_STEPS, normalizePen, buildPagesCss, pageSwatch, renderSettingsButton, PAGE_BUTTON_ANGLE, renderPageIcon, normalizeLineMode, LINE_MODES,
+  PEN_PAGES, penPageOf, penNumber, penCharOn, digitKeyPen, thicknessKeyStep, heldThicknessStep, normalizePen, buildPagesCss, pageSwatch, renderSettingsButton, PAGE_BUTTON_ANGLE, renderPageIcon, normalizeLineMode, LINE_MODES,
   LINE_VALUES, directionCharOf, arrowLineWayOf, ARROW_LINE, lineSegment, splitLineActs, holdsLineOfType, lineReplaceActs, arrowLine,
   ARROW_SPACING, enabledPages, stepEnabledPage, pageAfterSave,
   linePoints, lineIdentityOf, segmentNear, connectedLine, eraseActs, LINE_HIT_RADIUS, hitRadiusAt, HIT_FLOOR_PX, CORNER_RADIUS, CORNER_RADIUS_MAX, LINE_HIT_RADIUS_MAX,
-  lackingInternals, FEATURES, arrowHeads,
+  FEATURES, arrowHeads,
   addedMark, arrowLineOf, isEdgeActs, penValuesOf, planActs, lineSegmentsOf, whenReady, crossPoint, crossTo
-} = require('../pen-tool-extras.user.js')
+} = require('../src/pen-tool-extras/pen-tool-extras.js')
+const { presetColorSet } = require('../lib/color-set.js')
+const { HELD_RAMP_MS, HELD_REPEAT_MS, HELD_SLIDER_MAX_STEPS } = require('../lib/panel.js')
+const { SUDOKUPAD_PEN_COLORS } = require('../lib/pen-presets.js')
+const { pastedSettings } = require('../lib/settings-dialog.js')
+const { saveRow } = require('../lib/settings-table.js')
+const { lackingInternals } = require('../lib/sudokupad.js')
+const { scriptFromSrc } = require('./script-from-src.js')
 const readPaste = (text) => pastedSettings(text, READERS)
 const savedAs = (name, data) => readSettings(fakeStore({ [SETTINGS[name].key]: data }))[name]
 
@@ -1214,7 +1220,7 @@ test('the slider tracks are styled for Chromium and Firefox: a wedge for thickne
   assert.match(PANEL_CSS, new RegExp(`::-moz-range-thumb \\{[^}]*background: #fff; border: [^;]*${SUDOKUPAD_PURPLE}`))
 })
 
-const HEADER = fs.readFileSync(path.join(__dirname, '..', 'pen-tool-extras.user.js'), 'utf8')
+const HEADER = fs.readFileSync(path.join(__dirname, '..', 'src', 'pen-tool-extras', 'header.txt'), 'utf8')
 const headerField = (name) => (new RegExp(`^// @${name}\\s+(.+)$`, 'm').exec(HEADER) || [])[1]
 
 test('the header describes the script in Chris\'s approved intro and links its details page', () => {
@@ -2020,16 +2026,16 @@ test('a complete SudokuPad lacks nothing', () => {
 /** @type {Lacking[]} */
 const LACKING_ALONE = [
   ...['getEraseMode', 'handleDragEnd', 'cellHasPen'].map(/** @returns {Lacking} */ (name) => [`ToolPen.tool.${name}`, (s) => { delete s.ToolPen.tool[name] }, ['lineReplace']]),
-  ...['actStart', 'actAdd', 'actSend', 'clickCell', '_actList'].map(/** @returns {Lacking} */ (name) => [`ToolPen.tool.${name}`, (s) => { delete s.ToolPen.tool[name] }, ['arrowLines', 'marks', 'penErase', 'dragColor', 'lineReplace']]),
-  ['ToolPen.tool.getInputRc', (s) => { delete s.ToolPen.tool.getInputRc }, ['marks', 'penErase', 'dragColor']],
+  ...['actStart', 'actAdd', 'actSend', 'clickCell', '_actList'].map(/** @returns {Lacking} */ (name) => [`ToolPen.tool.${name}`, (s) => { delete s.ToolPen.tool[name] }, ['arrowLines', 'marks', 'penErase', ...(name === 'actSend' || name === 'clickCell' ? ['dragColor'] : []), 'lineReplace']]),
+  ['ToolPen.tool.getInputRc', (s) => { delete s.ToolPen.tool.getInputRc }, ['marks', 'penErase']],
   ['ToolPen.tool.setSelectedColor', (s) => { delete s.ToolPen.tool.setSelectedColor }, ['pages']],
   ['ToolPen.tool.handleToolEnter', (s) => { delete s.ToolPen.tool.handleToolEnter }, ['pages']],
   ['ToolPen.tool.handleToolExit', (s) => { delete s.ToolPen.tool.handleToolExit }, ['pages']],
   ['ToolPen.tool.drawLineHint', (s) => { delete s.ToolPen.tool.drawLineHint }, ['dragHint', 'dragColor']],
-  ['Framework.app.grid.getCell', (s) => { delete s.Framework.app.grid.getCell }, ['marks', 'penErase', 'dragColor']],
+  ['Framework.app.grid.getCell', (s) => { delete s.Framework.app.grid.getCell }, ['marks', 'penErase']],
   ['Framework.app.puzzle.cells', (s) => { delete s.Framework.app.puzzle.cells }, ['arrowLines', 'marks', 'penErase', 'dragColor', 'lineReplace']],
-  ['Framework.app.grid.rows', (s) => { s.Framework.app.grid.rows = '9' }, ['marks', 'penErase', 'dragColor']],
-  ['Framework.app.grid.cols', (s) => { s.Framework.app.grid.cols = 9.5 }, ['marks', 'penErase', 'dragColor']],
+  ['Framework.app.grid.rows', (s) => { s.Framework.app.grid.rows = '9' }, ['marks', 'penErase']],
+  ['Framework.app.grid.cols', (s) => { s.Framework.app.grid.cols = 9.5 }, ['marks', 'penErase']],
   ['Framework.app.constructor.DoubleInputDistance', (s) => { delete s.Framework.app.constructor.DoubleInputDistance }, ['marks']],
   ['Framework.app.svgRenderer.constructor.CellSize', (s) => { delete s.Framework.app.svgRenderer.constructor.CellSize }, ['marks']],
   ['Framework.app.svgRenderer.constructor.rcToPathData', (s) => { delete s.Framework.app.svgRenderer.constructor.rcToPathData }, ['marks']],
@@ -2063,14 +2069,14 @@ test('without a pen tool, every step that needs it is reported under the first i
   delete roots.ToolPen.tool
   assert.deepEqual(lackingInternals(FEATURES, roots), new Map([
     ['ToolPen.tool.setSelectedColor', ['pages']],
-    ['ToolPen.tool.actStart', ['arrowLines', 'marks', 'penErase', 'dragColor', 'lineReplace']],
-    ['ToolPen.tool.drawLineHint', ['dragHint']],
+    ['ToolPen.tool.actStart', ['arrowLines', 'marks', 'penErase', 'lineReplace']],
+    ['ToolPen.tool.drawLineHint', ['dragHint', 'dragColor']],
     ['ToolPen.tool', ['penPanel']]
   ]))
 })
 
 function loadWithFramework (framework) {
-  return startScript('../pen-tool-extras.user.js', { Framework: framework }).warnings
+  return startScript(scriptFromSrc('pen-tool-extras.user.js'), { Framework: framework }).warnings
 }
 
 function withPage (fn) {
@@ -2324,7 +2330,7 @@ test('crossTo to the point it is already at tests that point once', () => {
 })
 
 test('a settings dialog listener whose own code throws turns only the settings off, logs it, closes the dialog, and the throw stays in the script', () => {
-  assertDialogListenersGuarded(path.join(__dirname, '..', 'pen-tool-extras.user.js'), FEATURES, /** @type {Parameters<typeof assertDialogListenersGuarded>[2]} */ ({ count: 2, warning: /^pen-tool-extras: settings skipped because SudokuPad changed: Error: the listener read event\./ }))
+  assertDialogListenersGuarded(scriptFromSrc('pen-tool-extras.user.js'), FEATURES, /** @type {Parameters<typeof assertDialogListenersGuarded>[2]} */ ({ count: 2, warning: /^pen-tool-extras: settings skipped because SudokuPad changed: Error: the listener read event\./ }))
 })
 
 test("the reference page's table of parts that can turn off has a row for every part, by the name the notice bar uses", () => {

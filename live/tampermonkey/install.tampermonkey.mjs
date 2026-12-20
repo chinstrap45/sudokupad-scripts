@@ -4,7 +4,7 @@ import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { headerField, headerVersion } from '../../userscript-header.js'
-import { RAW } from '../../tag-pictures.js'
+import { RAW } from '../../site-pages.js'
 import { newPage, gotoPuzzle, startPuzzle } from '../page.mjs'
 import { SCRIPTS } from '../scripts.mjs'
 import { PUBLISHED_FILES, publishedSource, SCRIPT_FILES, scriptSource } from '../session.mjs'
@@ -20,9 +20,10 @@ const LAST_OLD_COPY = 'https://raw.githubusercontent.com/chinstrap45/sudokupad-s
 const UPDATE_MS = 30000
 // How long after Start Puzzle Tampermonkey has to have run a script.
 const RUN_MS = 10000
-// The served copy says on the page that it ran, so a script Tampermonkey never ran fails apart from one that ran and did not start.
+// The served copy says on the page that it ran, so a script Tampermonkey never ran fails apart from one that ran and did not start. A script
+// with a `@grant` runs in a sandbox whose `window` is not the page's, so it marks `unsafeWindow`.
 const HEADER_END = '// ==/UserScript=='
-const marked = (file) => publishedSource(file).replace(HEADER_END, `${HEADER_END}\n;(window.__ran ||= []).push(${JSON.stringify(file)});`)
+const marked = (file) => publishedSource(file).replace(HEADER_END, `${HEADER_END}\n;((page) => (page.__ran ||= []).push(${JSON.stringify(file)}))(typeof unsafeWindow === 'undefined' ? window : unsafeWindow);`)
 
 // Whether git shows the file on main: only a file that is not there may answer 404 at RAW, so a wrong RAW address cannot pass every file as a fresh install.
 // Only git's own answers that the path is not in origin/main mean no: "does not exist in 'origin/main'", or, for a file this checkout has,
@@ -38,6 +39,8 @@ const onMain = (file) => {
   }
 }
 const updated = []
+// The labels of the install pages the checkout's copies got over main's.
+const offers = new Map()
 
 it('every SudokuPad script has a check that it ran', () => {
   assert.deepEqual(SCRIPTS.map((s) => s.file).sort(), SCRIPT_FILES)
@@ -66,10 +69,14 @@ describe('Tampermonkey', { concurrency: false }, () => {
       }
       assert.equal(main.ok, true, `${RAW + file} answered ${main.status}${there ? ', and git shows the file on main' : ''}`)
       assert.equal(await installScript(tm, RAW + file), 'Install')
-      assert.notEqual(await installScript(tm, served.url + file), 'Install', 'Tampermonkey offered the checkout\'s copy as a new script, not an update of main\'s')
+      offers.set(file, await installScript(tm, served.url + file))
       updated.push(file)
     })
   }
+
+  it('the checkout\'s copy was offered as an update of main\'s, not as a new script', () => {
+    assert.deepEqual([...offers].filter(([, label]) => label === 'Install').map(([file]) => file), [])
+  })
 
   it('at least one script took the update path', () => {
     assert.notEqual(updated.length, 0, 'every file answered 404 at RAW: the update path ran for none')

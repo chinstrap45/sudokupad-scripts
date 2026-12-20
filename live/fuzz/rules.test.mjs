@@ -34,7 +34,7 @@ describe('the rules', () => {
       assert.deepEqual(check('undo-to-start', { undoDepth: 0, cells: ['', '', ''] }), [])
     })
     it('fails when the undo stack is empty and a cell still holds something', () => {
-      assert.deepEqual(check('undo-to-start', { undoDepth: 0, cells: ['', '////12', ''] }), ['the undo stack is empty but cell 1 still holds "////12"'])
+      assert.deepEqual(check('undo-to-start', { undoDepth: 0, cells: ['', '//12', ''] }), ['the undo stack is empty but cell 1 still holds "//12"'])
     })
     it('fails when the undo stack is empty and a pen stroke is still drawn, though the state holds none', () => {
       assert.deepEqual(check('undo-to-start', { undoDepth: 0, penDrawn: ['pen-1 pencolor-2'] }), ['the undo stack is empty but a pen stroke is still drawn: pen-1 pencolor-2'])
@@ -53,6 +53,14 @@ describe('the rules', () => {
     it('fails for a colored given that holds anything besides its colors', () => {
       assert.deepEqual(check('undo-to-start', { undoDepth: 0, cells: ['///5//12', '', ''], colorByDigit: colorByDigit('On', [['5', ['5'], true], [''], ['']]) }),
         ['the undo stack is empty but cell 0 still holds "///5//12"', 'the undo stack is empty but cell 0 is still colored 5'])
+    })
+    it('leaves out the selection flag of a cell, which a reload can bring back with an empty undo stack (#1788)', () => {
+      assert.deepEqual(check('undo-to-start', { undoDepth: 0, cells: ['', '////1', ''] }), [])
+      assert.deepEqual(check('undo-to-start', { undoDepth: 0, cells: ['///6/1', '', ''], colorByDigit: colorByDigit('On', [['5', ['6'], true], [''], ['']]) }), [])
+    })
+    it('still fails for a selected cell that holds more than the selection', () => {
+      assert.deepEqual(check('undo-to-start', { undoDepth: 0, cells: ['', '//12//1', ''] }), ['the undo stack is empty but cell 1 still holds "//12//1"'])
+      assert.deepEqual(check('undo-to-start', { undoDepth: 0, cells: ['', '5////1', ''] }), ['the undo stack is empty but cell 1 still holds "5////1"'])
     })
     it('leaves the notes alone, which this rule does not read', () => {
       assert.deepEqual(check('undo-to-start', { undoDepth: 0, notesSaved: [{ kind: 'text', text: '15' }], notesDrawn: ['15'], notesSeen: ['15'] }), [])
@@ -104,8 +112,8 @@ describe('the rules', () => {
       assert.equal(check('notes-saved-match-drawn', { notesSaved: notes('```a b\nsum'), notesDrawn: ['sum'] }).length, 2)
     })
     it('reads a fence line with the patterns Text Anywhere reads it with (#1642)', () => {
-      const script = readFileSync(new URL('../../text-anywhere.user.js', import.meta.url), 'utf8')
-      for (const [name, pattern] of Object.entries({ FENCE_OPEN, FENCE_CLOSE })) assert.ok(script.includes(`var ${name} = ${pattern};\n`), name)
+      const source = readFileSync(new URL('../../src/text-anywhere/markdown.js', import.meta.url), 'utf8')
+      for (const [name, pattern] of Object.entries({ FENCE_OPEN, FENCE_CLOSE })) assert.ok(source.includes(`const ${name} = ${pattern}\n`), name)
     })
     it('holds for a header, a subtext line, an italic and inline code, whose drawn text has the markup left out (#930)', () => {
       const saved = notes('# Title\n-# small print\n_slow_ and snake_case and `x = 1`')
@@ -311,6 +319,39 @@ describe('the rules', () => {
       for (const action of ['undo', 'undo all', 'redo', 'pen drag, undo', 'note drag, undo', 'restart', 'reload']) {
         assert.deepEqual(check('mode-change-saved', shown('Off', 'On'), { before: shown('On', 'On'), action }), [], action)
       }
+    })
+  })
+
+  describe('undo-keeps-mode', () => {
+    const shown = (mode, /** @type {any[][]} */ cells = [['']]) => ({ colorByDigit: colorByDigit(mode, cells) })
+    it('reports an Undo that moved the mode button and no cell color, either way', () => {
+      assert.deepEqual(check('undo-keeps-mode', shown('Off'), { before: shown('On'), action: 'undo' }), ['an Undo took the mode from On to Off and changed no cell\'s color'])
+      assert.deepEqual(check('undo-keeps-mode', shown('On', [['', ['5']]]), { before: shown('Off', [['', ['5']]]), action: 'undo' }), ['an Undo took the mode from Off to On and changed no cell\'s color'])
+    })
+    it('holds when the Undo took a coloring back with the mode, and when the mode stayed', () => {
+      assert.deepEqual(check('undo-keeps-mode', shown('Off', [['5', []]]), { before: shown('On', [['5', ['5']]]), action: 'undo' }), [])
+      assert.deepEqual(check('undo-keeps-mode', shown('On'), { before: shown('On'), action: 'undo' }), [])
+    })
+    it('reports a mode an Undo of an entered digit moved, though the digit took its color with it: a press of the button enters no digit', () => {
+      assert.deepEqual(check('undo-keeps-mode', shown('Off'), { before: shown('On', [['5', ['5']]]), action: 'undo' }), ['an Undo took the mode from On to Off with more than a coloring: it changed a digit'])
+    })
+    it('holds for the Undo straight after a Restart, which brings back the digits of the board before it', () => {
+      assert.deepEqual(check('undo-keeps-mode', shown('Off', [['5', ['5']]]), { before: shown('On'), action: 'undo', earlier: { action: 'restart', page: {} } }), [])
+    })
+    it('reads a single Undo alone: a press of the button, and undoing back to the start, which may end on the colors it began with, are not held to it', () => {
+      for (const action of ['color mode', 'undo all', 'redo']) assert.deepEqual(check('undo-keeps-mode', shown('Off'), { before: shown('On'), action }), [], action)
+    })
+  })
+
+  describe('numbering-pick-in-grid', () => {
+    const picked = (row, col) => ({ numberingPick: { row, col, rows: 4, cols: 6 } })
+    it('holds with no pick, and with one on the last row and column', () => {
+      assert.deepEqual(check('numbering-pick-in-grid', {}), [])
+      assert.deepEqual(check('numbering-pick-in-grid', picked(3, 5)), [])
+    })
+    it('fails for a pick one row below the grid, or one column past its right edge (#1753)', () => {
+      assert.deepEqual(check('numbering-pick-in-grid', picked(4, 0)), ['row 5 column 1 is saved as the numbered cell of a grid of 4 rows and 6 columns'])
+      assert.deepEqual(check('numbering-pick-in-grid', picked(0, 6)), ['row 1 column 7 is saved as the numbered cell of a grid of 4 rows and 6 columns'])
     })
   })
 

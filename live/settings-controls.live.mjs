@@ -2,7 +2,7 @@ import { after, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { animationsDone, closeDialogWith, closeDialogsAFailedCaseOpens } from './settings.mjs'
 import { SETTINGS_SCRIPTS } from './scripts.mjs'
-import { openWith, useBrowser } from './session.mjs'
+import { openWith, IS_FIREFOX, useBrowser } from './session.mjs'
 
 // Every script's dialog has one set of controls (#1473), measured in a laptop's window less the browser's own bars.
 const WINDOW = { width: 1366, height: 650 }
@@ -33,7 +33,8 @@ const SWITCH_ROWS = {
 const COLUMNS = {
   'auto-color-cells.user.js': '.cbd-column',
   'pen-tool-extras.user.js': '.pen-tool-extras-cell',
-  'text-anywhere.user.js': '.text-anywhere-slider-column'
+  'text-anywhere.user.js': '.text-anywhere-slider-column',
+  'ui-tweaks.user.js': '.ui-tweaks-cell'
 }
 // The labels that were hard to understand, each with the start of the line under it.
 const EXPLAINED = {
@@ -77,7 +78,9 @@ for (const { file, entry, editor, open } of SETTINGS_SCRIPTS) {
         const style = window.getComputedStyle(el)
         return { ...Object.fromEntries(names.map((name) => [name, style[name]])), arrow: style.backgroundImage.startsWith('url("data:image/svg+xml') }
       }), Object.keys(DROPDOWN))
-      assert.deepEqual(looks, looks.map(() => ({ ...DROPDOWN, arrow: true })))
+      // Firefox lays a select out 2 px taller than Chromium at the same font and padding, which no script sets.
+      const height = IS_FIREFOX ? '31px' : DROPDOWN.height
+      assert.deepEqual(looks, looks.map(() => ({ ...DROPDOWN, height, arrow: true })))
     })
 
     it(`every control takes a click over ${MIN_TARGET} px each way or more`, async () => {

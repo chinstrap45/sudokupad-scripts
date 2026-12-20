@@ -13,8 +13,9 @@ import { settle } from '../settle.mjs'
 import { useBrowser } from '../session.mjs'
 
 const require = createRequire(import.meta.url)
-const { HOLD_TO_EDIT_MS, HIT_FLOOR_PX, CORNER_RADIUS, CORNER_RADIUS_MAX, LINE_HIT_RADIUS, LINE_HIT_RADIUS_MAX } = require('../../pen-tool-extras.user.js')
+const { HIT_FLOOR_PX, CORNER_RADIUS, CORNER_RADIUS_MAX, LINE_HIT_RADIUS, LINE_HIT_RADIUS_MAX } = require('../../src/pen-tool-extras/pen-tool-extras.js')
 const { contrastRatio } = require('../../test/contrast.js')
+const { HOLD_TO_EDIT_MS } = require('../../lib/hold-to-edit.js')
 
 const MARKS_KEY = 'EdgeMarks_marks'
 const PICKERS = '.tool-pen .pen-tool-extras-picker'

@@ -53,6 +53,17 @@ describe('settle', { concurrency: true }, () => {
     assert.equal(value, 'old')
     assert.equal(ms >= FLOOR_MS + 800, true, `took ${ms} ms`)
   })
+
+  it('refuses a NaN or negative timeout or quiet window rather than exiting on the first read', async () => {
+    await assert.rejects(() => settle(async () => 'old', 'new', NaN), /timeoutMs/)
+    await assert.rejects(() => settle(async () => 'old', 'new', -1), /timeoutMs/)
+    await assert.rejects(() => settle(async () => 'old', 'new', 500, NaN), /quietMs/)
+    await assert.rejects(() => settle(async () => 'old', 'new', 500, -1), /quietMs/)
+    await assert.rejects(() => stable(async () => 'still', NaN), /timeoutMs/)
+    await assert.rejects(() => readUntil(async () => 0, Boolean, NaN), /timeoutMs/)
+    await assert.rejects(() => clickUntil(async () => {}, async () => 0, 1, NaN), /deadlineMs/)
+    await assert.rejects(() => clickUntil(async () => {}, async () => 0, 1, 500, NaN), /clickTakesMs/)
+  })
 })
 
 describe('stable', { concurrency: true }, () => {

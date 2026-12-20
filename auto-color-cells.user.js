@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Auto Color Cells
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.30.2
+// @version      0.30.12
 // @author       ChinStrap
 // @description  Colors cells by digit, with colors you give to groups of digits, and keeps the colors in step as you solve.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/auto-color-cells.html
@@ -41,6 +41,7 @@ var __exports = (() => {
   // src/auto-color-cells/auto-color-cells.js
   var auto_color_cells_exports = {};
   __export(auto_color_cells_exports, {
+    BUTTON: () => BUTTON,
     FEATURES: () => FEATURES,
     MAX_NAME_LENGTH: () => MAX_NAME_LENGTH,
     MAX_PROFILES: () => MAX_PROFILES,
@@ -73,7 +74,6 @@ var __exports = (() => {
     isEntryAction: () => isEntryAction,
     isSelectionEntry: () => isSelectionEntry,
     isVisibleColor: () => isVisibleColor,
-    lackingInternals: () => lackingInternals,
     layoutColors: () => layoutColors,
     layoutPages: () => layoutPages,
     modeWord: () => modeWord,
@@ -81,9 +81,6 @@ var __exports = (() => {
     normalizeGroups: () => normalizeGroups,
     openingDraft: () => openingDraft,
     paintDigit: () => paintDigit,
-    palettePages: () => palettePages,
-    parseColor: () => parseColor,
-    pastedSettings: () => pastedSettings,
     planCellColors: () => planCellColors,
     planClear: () => planClear,
     planSwitch: () => planSwitch,
@@ -115,8 +112,20 @@ var __exports = (() => {
     withCellProfile: () => withCellProfile
   });
 
+  // lib/boot.js
+  function inBrowser(start) {
+    if (typeof document !== "undefined") start();
+  }
+  function onSudokuPad(start) {
+    inBrowser(() => {
+      if (typeof Framework !== "undefined") return start();
+      document.addEventListener("DOMContentLoaded", () => {
+        if (typeof Framework !== "undefined") start();
+      }, { once: true });
+    });
+  }
+
   // lib/bottom-row.js
-  // <lib:bottom-row>
   var BOTTOM_ROW = ".controls-aux";
   var BOTTOM_ROW_CSS = `${BOTTOM_ROW} { max-width: 21.6rem !important; }`;
   function installBottomRowButton(framework, app, { name, title, content }) {
@@ -124,94 +133,10 @@ var __exports = (() => {
     } });
     app.refreshControls();
   }
-  // </lib:bottom-row>
-
-  // lib/color-math.js
-  // <lib:color-math>
-  var clamp255 = (x) => Math.max(0, Math.min(255, x));
-  var COLOR_FUNCTION = /^(rgb|hsl)a?\(([^)]*)\)$/;
-  var HEX_DIGITS = /^#([0-9a-f]{3}|[0-9a-f]{6})$/;
-  var HEX_ALPHA = /^#[0-9a-f]{3}([0-9a-f])$|^#[0-9a-f]{6}([0-9a-f]{2})$/;
-  var alphaOf = (text) => text.endsWith("%") ? Number(text.slice(0, -1)) / 100 : Number(text);
-  function colorFunction(value) {
-    const fn = COLOR_FUNCTION.exec(value);
-    if (!fn) return null;
-    const parts = fn[2].split(/[,/\s]+/).filter(Boolean);
-    return { kind: fn[1], args: parts.slice(0, 3), alpha: parts.length > 3 ? alphaOf(parts[3]) : void 0 };
-  }
-  function isTransparent(text) {
-    if (typeof text !== "string") return false;
-    const value = text.trim().toLowerCase();
-    if (value === "transparent") return true;
-    const hex = HEX_ALPHA.exec(value);
-    if (hex) return parseInt(hex[1] ?? hex[2], 16) === 0;
-    const fn = colorFunction(value);
-    return Boolean(fn && fn.alpha <= 0);
-  }
-  function parseColor(text) {
-    if (typeof text !== "string" || isTransparent(text)) return null;
-    const value = text.trim().toLowerCase();
-    const hex = HEX_DIGITS.exec(value);
-    if (hex) {
-      const digits = hex[1].length === 3 ? [...hex[1]].map((c) => c + c).join("") : hex[1];
-      return [0, 2, 4].map((i) => parseInt(digits.slice(i, i + 2), 16));
-    }
-    const fn = colorFunction(value);
-    if (!fn || fn.kind !== "rgb" || fn.args.length < 3) return null;
-    const channels = fn.args.map(Number);
-    return channels.some(Number.isNaN) ? null : channels.map((x) => Math.round(clamp255(x)));
-  }
-  function wcagLuminance(rgb) {
-    const [r, g, b] = rgb.map((c) => {
-      const x = c / 255;
-      return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4;
-    });
-    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
-  }
-  function contrastRatio(one, other) {
-    const a = wcagLuminance(one) + 0.05;
-    const b = wcagLuminance(other) + 0.05;
-    return Math.max(a, b) / Math.min(a, b);
-  }
-  // </lib:color-math>
-
-  // lib/palette.js
-  // <lib:palette>
-  var colorTool = () => Framework.app?.tools?.colour;
-  var BAD_PALETTE = "SudokuPad's color palette has no pages of color keys";
-  function palettePages() {
-    const palette = colorTool()?.palette;
-    if (!palette) return [];
-    if (!Array.isArray(palette.pages) || !palette.pages.every(Array.isArray)) throw new Error(BAD_PALETTE);
-    return palette.pages;
-  }
-  function readPalettePages(scriptId) {
-    try {
-      return { pages: palettePages(), note: "" };
-    } catch (error) {
-      console.warn(`${scriptId}: ${error.message}`);
-      return { pages: [], note: error.message };
-    }
-  }
-  var paletteNoteHtml = (note, outcome, className = "") => note ? `<div${className ? ` class="${className}"` : ""} data-role="palette-note">${note}, so ${outcome}.</div>` : "";
-  function readRootColor(name) {
-    const value = window.getComputedStyle(document.documentElement).getPropertyValue(name).trim();
-    const probe = document.createElement("span");
-    probe.style.color = value;
-    if (!probe.style.color) return "";
-    document.body.appendChild(probe);
-    try {
-      return window.getComputedStyle(probe).color;
-    } finally {
-      probe.remove();
-    }
-  }
-  var readCellColor = (key) => readRootColor(`--cell-color-${key}`);
-  // </lib:palette>
 
   // lib/sudokupad.js
-  // <lib:sudokupad>
   var NOTICE_HOST_ID = "sudokupad-scripts-notices";
+  var CONTROLS_SELECTOR = "#controls";
   var SUDOKUPAD_PURPLE = "#6a1b9a";
   var REPORT_URL = "https://github.com/chinstrap45/sudokupad-scripts/issues/new";
   var MOVED_FILES = { "color-by-digit": "auto-color-cells" };
@@ -563,10 +488,15 @@ ${stack}`;
       return reasons.map((reason) => reason.label);
     }, offNote, onOff, probe, start, catchStartup, storeFor, dialogsFor };
   }
-  // </lib:sudokupad>
 
-  // lib/write-style.js
-  // <lib:write-style>
+  // lib/basics.js
+  var isPlainObject = (value) => Boolean(value) && typeof value === "object" && !Array.isArray(value);
+  var hasChord = (event) => Boolean(event.ctrlKey || event.altKey || event.metaKey);
+  var escapeHtml = (text) => String(text).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+  var PRIMARY_BUTTON = 0;
+  var SECONDARY_BUTTON = 2;
+  var DIALOG_PURPLE = "#6b3fa0";
+  var MIN_TARGET_PX = 24;
   function writeStyle(id, css, doc = document) {
     let style = doc.getElementById(id);
     if (!style) {
@@ -576,21 +506,9 @@ ${stack}`;
     }
     style.textContent = css;
   }
-  // </lib:write-style>
-
-  // lib/plain.js
-  // <lib:plain>
-  var isPlainObject = (value) => Boolean(value) && typeof value === "object" && !Array.isArray(value);
-  var hasChord = (event) => Boolean(event.ctrlKey || event.altKey || event.metaKey);
-  var escapeHtml = (text) => String(text).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
-  var PRIMARY_BUTTON = 0;
-  var SECONDARY_BUTTON = 2;
-  var DIALOG_PURPLE = "#6b3fa0";
-  var MIN_TARGET_PX = 24;
-  // </lib:plain>
+  var wrapIndex = (index, delta, count) => ((index + delta) % count + count) % count;
 
   // lib/press-end.js
-  // <lib:press-end>
   var RELEASE_EVENTS = ["pointerup", "pointercancel", "mouseup", "touchend"];
   var PRESS_END_EVENTS = ["pointerup", "pointercancel"];
   function dropUntilPressEnds(types, target = window) {
@@ -608,10 +526,8 @@ ${stack}`;
     target.addEventListener("pointerdown", stop, true);
     types.forEach((type) => target.addEventListener(type, drop, true));
   }
-  // </lib:press-end>
 
   // lib/press-claim.js
-  // <lib:press-claim>
   var PRESS_CLAIM_ATTRIBUTE = "data-sudokupad-scripts-press-claimed";
   var pressClaimCount = () => Number(document.documentElement.getAttribute(PRESS_CLAIM_ATTRIBUTE)) || 0;
   function claimPress() {
@@ -625,10 +541,8 @@ ${stack}`;
       else document.documentElement.removeAttribute(PRESS_CLAIM_ATTRIBUTE);
     };
   }
-  // </lib:press-claim>
 
   // lib/settings-dialog.js
-  // <lib:settings-dialog>
   var SETTINGS_SECTION = { name: "chinstrapsscripts", label: "ChinStrap's Script Settings" };
   var FALLBACK_GROUP = "experimental";
   var TITLE_MUTED = "#777";
@@ -792,8 +706,9 @@ ${stack}`;
   };
   var titleButton = (act, word, picture) => `<button type="button" data-act="${act}" title="${word} settings" aria-label="${word} settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${picture}</svg>${word}</button>`;
   var AUTHOR = "ChinStrap";
-  function renderDialogTitle({ prefix, name }) {
-    return `<style>${dialogTitleCss(prefix)}</style><div class="${prefix}title-row"><span><b>${name}</b></span><span ${STATUS_ATTRIBUTE} role="status"></span><span class="${prefix}tools">${titleButton("copy-settings", "Copy", COPY_PASTE_PICTURES.copy)}${titleButton("paste-settings", "Paste", COPY_PASTE_PICTURES.paste)}</span></div>`;
+  function renderDialogTitle({ prefix, name, copyPaste = true }) {
+    const tools = copyPaste ? `<span class="${prefix}tools">${titleButton("copy-settings", "Copy", COPY_PASTE_PICTURES.copy)}${titleButton("paste-settings", "Paste", COPY_PASTE_PICTURES.paste)}</span>` : "";
+    return `<style>${dialogTitleCss(prefix)}</style><div class="${prefix}title-row"><span><b>${name}</b></span>${tools}</div><div ${STATUS_ATTRIBUTE} role="status"></div>`;
   }
   var BARE_BUTTON = "background: none !important; border: none !important; box-shadow: none !important; margin: 0 !important; width: auto !important; min-width: 0 !important; height: auto !important; cursor: pointer;";
   var ERROR_LOG_ATTRIBUTE = 'data-role="error-log"';
@@ -927,6 +842,8 @@ ${stack}`;
     const tools = `.${prefix}tools`;
     return [
       `.${prefix}title-row { display: flex; align-items: center; gap: 12px; }`,
+      // The name takes the room, so the buttons sit at the right end.
+      `.${prefix}title-row > span:first-child { flex: 1; }`,
       `${tools} { display: flex; align-items: center; gap: 4px; }`,
       `.${prefix}off-note { margin: 6px 0; font-size: .85rem; color: ${TITLE_MUTED}; }`,
       `.${prefix}off-note:empty { display: none; }`,
@@ -936,9 +853,10 @@ ${stack}`;
       `${tools} button:focus-visible { outline: 2px solid ${SUDOKUPAD_PURPLE} !important; outline-offset: 0; }`,
       `${tools} svg { width: 18px; height: 18px; }`,
       `${tools} svg * { fill: none !important; }`,
-      // A flex item with no intrinsic width: a long message wraps in the room the title leaves and never widens the dialog.
-      `.${prefix}title-row ${STATUS_SELECTOR} { flex: 1 1 0; min-width: 0; contain: inline-size; text-align: right; font-size: .8rem; color: ${TITLE_MUTED}; }`,
-      `.${prefix}title-row ${STATUS_SELECTOR}[data-tone="error"] { color: ${STATUS_ERROR_COLOR}; font-weight: 600; }`
+      // With no intrinsic width a long message wraps and never widens the dialog. An empty line has no height and no margin.
+      `.${prefix}title-row + ${STATUS_SELECTOR} { text-align: left; contain: inline-size; font-size: .8rem; color: ${TITLE_MUTED}; }`,
+      `.${prefix}title-row + ${STATUS_SELECTOR}:not(:empty) { margin-top: 4px; }`,
+      `.${prefix}title-row + ${STATUS_SELECTOR}[data-tone="error"] { color: ${STATUS_ERROR_COLOR}; font-weight: 600; }`
     ].join("\n");
   }
   function dialogFieldsCss(bodyId, switches = false) {
@@ -1020,13 +938,28 @@ ${stack}`;
         /** @type {NodeListOf<HTMLButtonElement>} */
         dialog.querySelectorAll(TAB_STOPS)
       ).filter((el) => el.tabIndex >= 0 && !el.disabled && el.getClientRects().length > 0);
-      const [end, start] = event.shiftKey ? [stops[0], stops.at(-1)] : [stops.at(-1), stops[0]];
       const focused = doc.activeElement;
-      if (focused !== end && focused !== dialog && dialog.contains(focused)) return;
+      const at = stops.indexOf(
+        /** @type {HTMLButtonElement} */
+        focused
+      );
+      if (at < 0 && focused !== dialog && dialog.contains(focused)) return;
       event.preventDefault();
-      start.focus();
+      moveFocus(stops, at, event.shiftKey ? -1 : 1, doc);
     };
     doc.addEventListener("keydown", onKey);
+  }
+  function moveFocus(stops, at, step, doc) {
+    const from = at >= 0 || step > 0 ? at : stops.length;
+    for (let i = 1; i <= stops.length; i++) {
+      const next = stops[(from + step * i + stops.length) % stops.length];
+      next.focus({ preventScroll: true, focusVisible: true });
+      if (doc.activeElement !== next) continue;
+      if (next.tagName === "INPUT") /** @type {unknown} */
+      next.select();
+      if (!next.closest(".dialog-options")) next.scrollIntoView({ block: "nearest" });
+      return;
+    }
   }
   function actOnKeyClick(button, handler) {
     let pressed = false;
@@ -1042,6 +975,26 @@ ${stack}`;
     });
   }
   var hasSwitchPicture = (doc) => Boolean(doc.defaultView?.getComputedStyle(doc.documentElement).getPropertyValue(SWITCH_PICTURE_PROPERTY).trim());
+  function wireDialog(dialog, { buttons, off, name, acts }, { doc, win }) {
+    setOffNote(dialog, off);
+    showErrorLogLinks(dialog, win);
+    for (const type of ["change", "click"]) dialog.addEventListener(type, () => showErrorLogLinks(dialog, win));
+    keepOverlayPressOffGrid(dialog, win);
+    wireActs(
+      dialog,
+      /** @type {any} */
+      acts,
+      win
+    );
+    const row = dialog.querySelector(".dialog-options");
+    if (row) {
+      row.querySelectorAll("button").forEach((button, index) => {
+        button.dataset.role = buttons[index].role;
+        actOnKeyClick(button, buttons[index].handler);
+      });
+    }
+    keepFocusInDialog(dialog, name, doc);
+  }
   function showSettingsDialog(framework, { prefix, name, version, detailsPage, bodyId, styleId, css, centerOverBoard = true, off, changed, save, snapshot, feature, copyPaste, restore, extraButtons = [], onClosed }, { doc = document, win = window } = {}) {
     if (typeof snapshot !== "function") throw new Error(`${name}: a settings dialog needs a snapshot`);
     if (!Array.isArray(off)) throw new Error(`${name}: a settings dialog needs the guard's off list`);
@@ -1093,10 +1046,6 @@ ${stack}`;
       /** @type {HTMLElement} */
       body.closest(".dialog")
     );
-    setOffNote(dialog, off);
-    showErrorLogLinks(dialog, win);
-    for (const type of ["change", "click"]) dialog.addEventListener(type, () => showErrorLogLinks(dialog, win));
-    keepOverlayPressOffGrid(dialog, win);
     const clearOnEdit = (event) => {
       if (event.type !== "click" || event.target?.closest?.("button")) clearError();
     };
@@ -1105,22 +1054,12 @@ ${stack}`;
       /** @type {Element} */
       event.target
     ));
-    wireActs(dialog, { ...copyPaste, snapshot, feature }, win);
     if (onClosed) watchDialogClosed(body, onClosed, feature, { doc, win });
-    const row = dialog?.querySelector(".dialog-options");
-    if (row) {
-      row.querySelectorAll("button").forEach((button, index) => {
-        button.dataset.role = buttons[index].role;
-        actOnKeyClick(button, buttons[index].handler);
-      });
-    }
-    keepFocusInDialog(dialog, name, doc);
+    wireDialog(dialog, { buttons, off, name, acts: { ...copyPaste, snapshot, feature } }, { doc, win });
     return body;
   }
-  // </lib:settings-dialog>
 
   // lib/pointer-session.js
-  // <lib:pointer-session>
   var CAPTURE = { capture: true };
   function trackPointer(target, { move, end = () => {
   } }) {
@@ -1136,15 +1075,8 @@ ${stack}`;
     PRESS_END_EVENTS.forEach((type) => target.addEventListener(type, finish, CAPTURE));
     return stop;
   }
-  // </lib:pointer-session>
-
-  // lib/wrap-index.js
-  // <lib:wrap-index>
-  var wrapIndex = (index, delta, count) => ((index + delta) % count + count) % count;
-  // </lib:wrap-index>
 
   // lib/arrow-menu.js
-  // <lib:arrow-menu>
   var ARROW_BOX_PX = 14;
   function arrowBoxHtml(label, title) {
     return '<span data-role="menu" role="button" tabindex="0" aria-haspopup="menu" aria-label="' + label + '" title="' + title + '" style="pointer-events:auto;position:absolute;right:-4px;bottom:-4px;box-sizing:border-box;width:' + ARROW_BOX_PX + "px;height:" + ARROW_BOX_PX + `px;border:1.5px solid ${SUDOKUPAD_PURPLE};border-radius:3px;background:#fff;color:${SUDOKUPAD_PURPLE};font:700 7px/11px sans-serif;text-align:center">&#9660;</span>`;
@@ -1198,7 +1130,8 @@ ${stack}`;
       const element = document.querySelector(button);
       if (!menu || !element) return;
       const rect = element.getBoundingClientRect();
-      const left = Math.min(Math.max(rect.right - menu.offsetWidth + MENU_OVERHANG_PX, MENU_EDGE_PX), window.innerWidth - menu.offsetWidth - MENU_EDGE_PX);
+      const columnLeft = document.querySelector(CONTROLS_SELECTOR)?.getBoundingClientRect().left ?? 0;
+      const left = Math.min(Math.max(rect.right - menu.offsetWidth + MENU_OVERHANG_PX, columnLeft, MENU_EDGE_PX), window.innerWidth - menu.offsetWidth - MENU_EDGE_PX);
       menu.style.left = `${Math.max(left, 0)}px`;
       menu.style.top = `${Math.max(rect.top - menu.offsetHeight - MENU_GAP_PX, MENU_EDGE_PX)}px`;
     }
@@ -1365,10 +1298,8 @@ ${stack}`;
       }
     };
   }
-  // </lib:arrow-menu>
 
   // lib/button-switch.js
-  // <lib:button-switch>
   function buttonSwitchHtml(on) {
     const picture = on ? '<path fill="currentColor" fill-rule="evenodd" d="M5.5 0h9a5.5 5.5 0 0 1 0 11h-9a5.5 5.5 0 0 1 0-11ZM14.5 2a3.5 3.5 0 1 0 0 7a3.5 3.5 0 1 0 0-7Z"/>' : '<rect x=".75" y=".75" width="18.5" height="9.5" rx="4.75" fill="none" stroke="currentColor" stroke-width="1.5"/><circle cx="5.5" cy="5.5" r="3" fill="currentColor"/>';
     return `<span data-role="switch" data-on="${on}" aria-hidden="true" style="pointer-events:none;position:absolute;left:-4px;top:-5px;line-height:0"><svg viewBox="0 0 20 11" style="display:block;width:20px;height:11px">${picture}</svg></span>`;
@@ -1377,10 +1308,8 @@ ${stack}`;
     const drawn = button.querySelector('[data-role="switch"]');
     if (drawn) drawn.outerHTML = buttonSwitchHtml(on);
   }
-  // </lib:button-switch>
 
   // lib/off-button.js
-  // <lib:off-button>
   var OFF_BUTTON_CLASS = "sudokupad-scripts-off";
   var OFF_BUTTON_STYLE_ID = "sudokupad-scripts-off-button";
   var OFF_BUTTON = `.${OFF_BUTTON_CLASS}[aria-disabled]:not(#sudokupad-scripts-none)`;
@@ -1404,10 +1333,8 @@ ${stack}`;
     if (off) arrow?.setAttribute("aria-disabled", "false");
     else arrow?.removeAttribute("aria-disabled");
   }
-  // </lib:off-button>
 
-  // lib/restart-undo.js
-  // <lib:restart-undo>
+  // src/auto-color-cells/restart-undo.js
   function trackRestartUndo(app, wrap) {
     let restartLength = 0;
     const atRestart = () => app.puzzle.undoStack.length <= restartLength;
@@ -1438,7 +1365,6 @@ ${stack}`;
       }
     };
   }
-  // </lib:restart-undo>
 
   // src/auto-color-cells/groups.js
   var NUMPAD_DIGITS = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0"];
@@ -1553,7 +1479,6 @@ ${stack}`;
   }
 
   // lib/store.js
-  // <lib:store>
   var STORE_VERSION = 0;
   var UNREADABLE_SUFFIX = "_unreadable";
   var isEnvelope = (raw) => isPlainObject(raw) && Number.isInteger(raw.v) && Object.hasOwn(raw, "data") && Object.keys(raw).length === 2;
@@ -1594,7 +1519,6 @@ ${stack}`;
     if (JSON.stringify(store.getData(key)) === JSON.stringify(envelope)) return;
     store.setData(key, envelope);
   }
-  // </lib:store>
 
   // src/auto-color-cells/profiles.js
   var LEGACY_GROUPS_KEY = "ColorByDigit_groups";
@@ -1719,74 +1643,6 @@ ${stack}`;
     return groups ? setProfileGroups(active, index, groups) : active;
   }
 
-  // lib/settings-table.js
-  // <lib:settings-table>
-  var savedBoolean = (data) => typeof data === "boolean" ? data : void 0;
-  function sameValue(a, b) {
-    return a === b || isPlainObject(a) && isPlainObject(b) && Object.keys(a).every((name) => a[name] === b[name]);
-  }
-  var tableKeys = (rows) => rows.map((row) => row.key);
-  var readRow = (row, store) => (row.envelope ? row.envelope.load(store, row).value : row.read(store.getData(row.key))) ?? row.fallback;
-  var readByField = (rows, store, by) => Object.fromEntries(rows.map((row) => [row[by], readRow(row, store)]));
-  var copiedTable = (rows, store) => readByField(rows, store, "key");
-  var pasteReaders = (rows) => Object.fromEntries(rows.map(({ key, read }) => [key, read]));
-  function saveRow(store, row, value) {
-    if (sameValue(value, row.fallback)) store.removeData(row.key);
-    else if (row.envelope) row.envelope.save(store, row.key, value);
-    else store.setData(row.key, value);
-  }
-  var saveTable = (store, rows, values) => rows.forEach((row) => saveRow(store, row, values[row.name]));
-  // </lib:settings-table>
-
-  // src/auto-color-cells/saved-settings.js
-  var MODE_KEY = "ColorByDigit_ticks";
-  var MODE_WORD_KEY = "ColorByDigit_mode";
-  var AUTO_KEY = "ColorByDigit_auto";
-  var DEFAULT_MODE = { on: false };
-  var MODE_FROM_WORD = { cell: { on: true }, both: { on: true }, digit: { on: false }, off: { on: false } };
-  var MODE_NAMES = { on: "On", off: "Off" };
-  var modeWord = (current) => current.on ? "on" : "off";
-  var pressedMode = (current) => ({ on: !current.on });
-  var isOldTicks = (data) => [data.on, data.cell, data.digit].every((b) => typeof b === "boolean") && (data.cell || data.digit);
-  var savedMode = (data) => {
-    if (!isPlainObject(data) || typeof data.on !== "boolean") return void 0;
-    if (!Object.hasOwn(data, "cell") && !Object.hasOwn(data, "digit")) return { on: data.on };
-    return isOldTicks(data) ? { on: data.on && data.cell } : void 0;
-  };
-  var isOnOffMode = (data) => isPlainObject(data) && typeof data.on === "boolean" && Object.keys(data).length === 1;
-  var modeFromAuto = (auto) => typeof auto === "boolean" ? auto ? "cell" : "off" : void 0;
-  function startingMode(saved, savedWord, savedAuto, { hasProfilesOrGroups = false } = {}) {
-    const found = savedMode(saved);
-    if (found) return found;
-    const word = (typeof savedWord === "string" && Object.hasOwn(MODE_FROM_WORD, savedWord) ? savedWord : modeFromAuto(savedAuto)) ?? (hasProfilesOrGroups ? "cell" : void 0);
-    return { ...word === void 0 ? DEFAULT_MODE : MODE_FROM_WORD[word] };
-  }
-  function unreadableSlots(store, key) {
-    const slots = [];
-    while (store.getData(slotName(key, slots.length + 1)) !== null) slots.push(slotName(key, slots.length + 1));
-    return slots;
-  }
-  var MODE_ROW = { name: "mode", key: MODE_KEY, fallback: DEFAULT_MODE, read: savedMode };
-  var PRELOAD_ROWS = ADDED_PRELOADS.map(({ key }) => ({ name: key, key, fallback: false, read: savedBoolean }));
-  var SETTING_ROWS = [MODE_ROW, ...PRELOAD_ROWS];
-  var READERS = { [PROFILES_KEY]: savedProfiles, ...pasteReaders(PRELOAD_ROWS) };
-  function savesOldMode(store) {
-    const saved = store.getData(MODE_KEY);
-    if (savedMode(saved) !== void 0) return !isOnOffMode(saved);
-    return store.getData(MODE_WORD_KEY) != null || store.getData(AUTO_KEY) != null;
-  }
-  var hasSavedProfilesOrGroups = (store) => store.getData(PROFILES_KEY) != null || store.getData(LEGACY_GROUPS_KEY) != null;
-  var storedMode = (store) => startingMode(store.getData(MODE_KEY), store.getData(MODE_WORD_KEY), store.getData(AUTO_KEY), { hasProfilesOrGroups: hasSavedProfilesOrGroups(store) });
-  var withLegacyMode = (store) => (
-    /** @type {Store} */
-    { getData: (key) => key === MODE_KEY ? storedMode(store) : store.getData(key) }
-  );
-  var copiedSettings = (store) => {
-    const copied = copiedTable(SETTING_ROWS, withLegacyMode(store));
-    for (const { key } of PRELOAD_ROWS) if (copied[key] !== true) delete copied[key];
-    return JSON.stringify({ [PROFILES_KEY]: stateFromStored(store), ...copied });
-  };
-
   // src/auto-color-cells/undo-history.js
   function restoredColoring(before, after, groups) {
     const keys = groupKeys(groups);
@@ -1871,60 +1727,6 @@ ${stack}`;
     });
   }
 
-  // src/auto-color-cells/session.js
-  var guard;
-  var storage;
-  var coloring;
-  var opening;
-  var modeButton;
-  var editor;
-  var paletteStep;
-  var loading;
-  var savedData;
-  var dialogs;
-  var scriptVersion = "";
-  function useGuard(made, version) {
-    guard = made;
-    scriptVersion = version;
-    ({ saved: storage, cells: coloring, opening, button: modeButton, editor, palette: paletteStep, loading } = guard.features);
-    savedData = guard.storeFor(storage);
-    dialogs = guard.dialogsFor(editor);
-  }
-  var modeListeners = [];
-  var onModeShown = (listener) => {
-    modeListeners.push(listener);
-  };
-  function saveState(state) {
-    if (savedMode(savedData.getData(MODE_KEY)) === void 0) savedData.setData(MODE_KEY, mode);
-    saveEnveloped(savedData, PROFILES_KEY, state);
-  }
-  var loadState = () => stateFromStored(savedData);
-  function addPreloadsOnce() {
-    for (const { key, names } of ADDED_PRELOADS) {
-      if (savedData.getData(key) === true) continue;
-      const state = loadState();
-      const added = withAddedPreloads(state, names);
-      if (added.profiles.length !== state.profiles.length) saveState(added);
-      savedData.setData(key, true);
-    }
-  }
-  var loadGroups = () => activeGroups(loadState());
-  var mode = { ...DEFAULT_MODE };
-  var restoredOn = /* @__PURE__ */ new Map();
-  var restoredAt = (index) => [...restoredOn.get(index) ?? []];
-  function showMode(next) {
-    savedData.setData(MODE_KEY, next);
-    showModeOnPage(next);
-  }
-  function showModeOnPage(next) {
-    mode = next;
-    modeListeners.forEach((listener) => listener());
-  }
-  var modeHistory = createModeHistory();
-  function startMode(next) {
-    mode = next;
-  }
-
   // src/auto-color-cells/cell-coloring.js
   var allCells = (app) => [].concat(app.puzzle.cells).flat(Infinity);
   function inOneUndoStep(app, fn) {
@@ -1948,7 +1750,8 @@ ${stack}`;
       if (savedSelection.length > 0) app.select(savedSelection);
     }
   }
-  function recolor(app, makeOps) {
+  function recolor(session, app, makeOps) {
+    const { coloring } = session;
     coloring.run(() => {
       const first = allCells(app);
       const ops = makeOps(first.map(toPlanCell));
@@ -1962,7 +1765,7 @@ ${stack}`;
       else inOneUndoStep(app, run);
     });
   }
-  var colorEnteredCells = (app) => recolor(app, (plans) => planCellColors(plans, loadGroups(), enteredIndices(plans)));
+  var colorEnteredCells = (session, app) => recolor(session, app, (plans) => planCellColors(plans, session.loadGroups(), enteredIndices(plans)));
   function onProgressLoadedOnce(app, feature, fn) {
     const cancel = () => app.puzzle.removeEventListener("progressloaded", handler);
     const handler = feature.bind((...args) => {
@@ -1972,7 +1775,8 @@ ${stack}`;
     app.puzzle.addEventListener("progressloaded", handler);
     return cancel;
   }
-  function whenProgressLoaded(app, fn) {
+  function whenProgressLoaded(session, app, fn) {
+    const { loading } = session;
     const runNow = () => {
       fn();
       return () => {
@@ -1981,7 +1785,8 @@ ${stack}`;
     if (loading.run(() => allCells(app).length > 0, () => true)) return runNow();
     return loading.run(() => onProgressLoadedOnce(app, loading, fn), runNow);
   }
-  function recordingModeStep(app, from, to, step, profiles) {
+  function recordingModeStep(session, app, from, to, step, profiles) {
+    const { coloring, loadState, modeHistory } = session;
     const inForce = cellProfile(loadState());
     profiles ??= { from: inForce, to: inForce };
     coloring.run(() => {
@@ -1991,25 +1796,31 @@ ${stack}`;
       if (after > before) modeHistory.record(after, from, to, profiles);
     });
   }
-  function setMode(app, next) {
+  function setMode(session, app, next) {
+    const { loadGroups, restoredAt, showMode } = session;
+    const { mode } = session;
     const was = mode;
     showMode(next);
-    recordingModeStep(app, was, next, () => {
-      if (next.on && !was.on) colorEnteredCells(app);
-      if (!next.on && was.on) recolor(app, (plans) => planClear(plans, groupKeys(loadGroups()), restoredAt));
+    recordingModeStep(session, app, was, next, () => {
+      if (next.on && !was.on) colorEnteredCells(session, app);
+      if (!next.on && was.on) recolor(session, app, (plans) => planClear(plans, groupKeys(loadGroups()), restoredAt));
     });
   }
-  function followUndo(app, type) {
+  function followUndo(session, app, type) {
+    const { modeHistory, loadState, saveState, showMode } = session;
     const stackLength = app.puzzle.undoStack.length;
     const target = type === "undo" ? modeHistory.undo(stackLength, cellProfile(loadState())) : modeHistory.redo(stackLength);
     if (target === void 0) return;
     if (target.profile) saveState(withCellProfile(loadState(), target.profile));
     showMode(target.mode);
   }
-  function colorAfterRestart(app) {
-    if (mode.on) recordingModeStep(app, { on: false }, mode, () => colorEnteredCells(app));
+  function colorAfterRestart(session, app) {
+    const { mode } = session;
+    if (mode.on) recordingModeStep(session, app, { on: false }, mode, () => colorEnteredCells(session, app));
   }
-  function followStrippedGivens(app, before) {
+  function followStrippedGivens(session, app, before) {
+    const { loadGroups, loadState, restoredOn, restoredAt, modeHistory, showModeOnPage } = session;
+    const { mode } = session;
     const after = allCells(app).map(toPlanCell);
     const groups = loadGroups();
     const restored = restoredColoring(before, after, groups);
@@ -2019,7 +1830,8 @@ ${stack}`;
     modeHistory.tookBack(app.puzzle.undoStack.length + 1, { on: false }, mode, { from: inForce, to: inForce });
     showModeOnPage({ on: false });
   }
-  function createOpening(app) {
+  function createOpening(session, app) {
+    const { opening } = session;
     let held = null;
     const putBack = () => {
       if (!held) return;
@@ -2044,8 +1856,8 @@ ${stack}`;
     });
     return function colorOpening() {
       const unplayed = opening.run(() => app.puzzle.replayStack.every(isSelectionEntry) && app.puzzle.redoStack.length === 0, () => false);
-      if (!unplayed) return colorEnteredCells(app);
-      colorEnteredCells(app);
+      if (!unplayed) return colorEnteredCells(session, app);
+      colorEnteredCells(session, app);
       opening.run(() => {
         const { puzzle } = app;
         puzzle.undoStack.length = 0;
@@ -2055,7 +1867,9 @@ ${stack}`;
       });
     };
   }
-  function colorLoadedBoard(app) {
+  function colorLoadedBoard(session, app) {
+    const { coloring } = session;
+    const { mode } = session;
     if (!mode.on) return null;
     return coloring.run(() => {
       const { undoStack, replayStack } = app.puzzle;
@@ -2063,7 +1877,7 @@ ${stack}`;
       const replayEnd = replayStack.pop();
       app.puzzle.inGroup = true;
       try {
-        colorEnteredCells(app);
+        colorEnteredCells(session, app);
       } finally {
         app.puzzle.inGroup = false;
         undoStack.push(undoEnd);
@@ -2078,7 +1892,8 @@ ${stack}`;
     const plan = toPlanCell(cell);
     return plan.value !== "" || plan.centre.length > 0;
   }
-  function installCellColoring(app) {
+  function installCellColoring(session, app) {
+    const { coloring, modeHistory, loadGroups } = session;
     coloring.run(() => {
       const restartUndo = trackRestartUndo(app, coloring.bind);
       let cutReplayAtSave = null;
@@ -2091,7 +1906,7 @@ ${stack}`;
         return stock(force);
       });
       const coloredEntry = (stock, action) => {
-        if (!mode.on || !isEntryAction(action)) return stock(action);
+        if (!session.mode.on || !isEntryAction(action)) return stock(action);
         const touched = [...app.puzzle.selectedCells];
         if (!touched.some((cell) => mayChange(action, cell))) return stock(action);
         const all = allCells(app);
@@ -2103,7 +1918,7 @@ ${stack}`;
           const entryChanged = changedIndices(before, touched.map((cell) => entrySignature(toPlanCell(cell)))).map((i) => indices[i]);
           const fogChanged = changedIndices(foggedBefore, allCells(app).map(isFogged));
           const changed = [.../* @__PURE__ */ new Set([...entryChanged, ...fogChanged])];
-          recolor(app, (plans) => planCellColors(plans, loadGroups(), changed));
+          recolor(session, app, (plans) => planCellColors(plans, loadGroups(), changed));
           return result;
         };
         return app.puzzle.inGroup ? enter() : inOneUndoStep(app, enter);
@@ -2113,7 +1928,7 @@ ${stack}`;
           const loadsBeforeRestart = action.type === "undo" && restartUndo.loadsBoard();
           if (loadsBeforeRestart) {
             onProgressLoadedOnce(app, coloring, () => {
-              cutReplayAtSave = colorLoadedBoard(app);
+              cutReplayAtSave = colorLoadedBoard(session, app);
               setTimeout(() => {
                 cutReplayAtSave = null;
               });
@@ -2125,8 +1940,8 @@ ${stack}`;
           const before = action.type === "undo" && !loadsBeforeRestart ? allCells(app).map(toPlanCell).map((cell) => ({ ...cell, colours: [...cell.colours] })) : null;
           const undone = stock(action);
           if (loadsBeforeRestart) modeHistory.restoreBeforeRestart();
-          else followUndo(app, action.type);
-          if (before) followStrippedGivens(app, before);
+          else followUndo(session, app, action.type);
+          if (before) followStrippedGivens(session, app, before);
           return undone;
         }
         const hadRedo = app.puzzle.redoStack.length > 0;
@@ -2136,14 +1951,127 @@ ${stack}`;
       });
       app.on("restarted", () => {
         modeHistory.restart();
-        colorAfterRestart(app);
+        colorAfterRestart(session, app);
       });
     });
+  }
+
+  // lib/color-math.js
+  var clamp255 = (x) => Math.max(0, Math.min(255, x));
+  var COLOR_FUNCTION = /^(rgb|hsl)a?\(([^)]*)\)$/;
+  var HEX_DIGITS = /^#([0-9a-f]{3}|[0-9a-f]{6})$/;
+  var HEX_ALPHA = /^#[0-9a-f]{3}([0-9a-f])$|^#[0-9a-f]{6}([0-9a-f]{2})$/;
+  var alphaOf = (text) => text.endsWith("%") ? Number(text.slice(0, -1)) / 100 : Number(text);
+  function colorFunction(value) {
+    const fn = COLOR_FUNCTION.exec(value);
+    if (!fn) return null;
+    const parts = fn[2].split(/[,/\s]+/).filter(Boolean);
+    return { kind: fn[1], args: parts.slice(0, 3), alpha: parts.length > 3 ? alphaOf(parts[3]) : void 0 };
+  }
+  function isTransparent(text) {
+    if (typeof text !== "string") return false;
+    const value = text.trim().toLowerCase();
+    if (value === "transparent") return true;
+    const hex = HEX_ALPHA.exec(value);
+    if (hex) return parseInt(hex[1] ?? hex[2], 16) === 0;
+    const fn = colorFunction(value);
+    return Boolean(fn && fn.alpha <= 0);
+  }
+  function parseColor(text) {
+    if (typeof text !== "string" || isTransparent(text)) return null;
+    const value = text.trim().toLowerCase();
+    const hex = HEX_DIGITS.exec(value);
+    if (hex) {
+      const digits = hex[1].length === 3 ? [...hex[1]].map((c) => c + c).join("") : hex[1];
+      return [0, 2, 4].map((i) => parseInt(digits.slice(i, i + 2), 16));
+    }
+    const fn = colorFunction(value);
+    if (!fn || fn.kind !== "rgb" || fn.args.length < 3) return null;
+    const channels = fn.args.map(Number);
+    return channels.some(Number.isNaN) ? null : channels.map((x) => Math.round(clamp255(x)));
+  }
+  function wcagLuminance(rgb) {
+    const [r, g, b] = rgb.map((c) => {
+      const x = c / 255;
+      return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4;
+    });
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  }
+  function contrastRatio(one, other) {
+    const a = wcagLuminance(one) + 0.05;
+    const b = wcagLuminance(other) + 0.05;
+    return Math.max(a, b) / Math.min(a, b);
   }
 
   // src/auto-color-cells/identity.js
   var SCRIPT_ID = "color-by-digit";
   var SCRIPT_NAME = "Auto Color Cells";
+
+  // lib/settings-table.js
+  var savedBoolean = (data) => typeof data === "boolean" ? data : void 0;
+  function sameValue(a, b) {
+    return a === b || isPlainObject(a) && isPlainObject(b) && Object.keys(a).every((name) => a[name] === b[name]);
+  }
+  var tableKeys = (rows) => rows.map((row) => row.key);
+  var readRow = (row, store) => (row.envelope ? row.envelope.load(store, row).value : row.read(store.getData(row.key))) ?? row.fallback;
+  var readByField = (rows, store, by) => Object.fromEntries(rows.map((row) => [row[by], readRow(row, store)]));
+  var copiedTable = (rows, store) => readByField(rows, store, "key");
+  var pasteReaders = (rows) => Object.fromEntries(rows.map(({ key, read }) => [key, read]));
+  function saveRow(store, row, value) {
+    if (sameValue(value, row.fallback)) store.removeData(row.key);
+    else if (row.envelope) row.envelope.save(store, row.key, value);
+    else store.setData(row.key, value);
+  }
+  var saveTable = (store, rows, values) => rows.forEach((row) => saveRow(store, row, values[row.name]));
+
+  // src/auto-color-cells/saved-settings.js
+  var MODE_KEY = "ColorByDigit_ticks";
+  var MODE_WORD_KEY = "ColorByDigit_mode";
+  var AUTO_KEY = "ColorByDigit_auto";
+  var DEFAULT_MODE = { on: false };
+  var MODE_FROM_WORD = { cell: { on: true }, both: { on: true }, digit: { on: false }, off: { on: false } };
+  var MODE_NAMES = { on: "On", off: "Off" };
+  var modeWord = (current) => current.on ? "on" : "off";
+  var pressedMode = (current) => ({ on: !current.on });
+  var isOldTicks = (data) => [data.on, data.cell, data.digit].every((b) => typeof b === "boolean") && (data.cell || data.digit);
+  var savedMode = (data) => {
+    if (!isPlainObject(data) || typeof data.on !== "boolean") return void 0;
+    if (!Object.hasOwn(data, "cell") && !Object.hasOwn(data, "digit")) return { on: data.on };
+    return isOldTicks(data) ? { on: data.on && data.cell } : void 0;
+  };
+  var isOnOffMode = (data) => isPlainObject(data) && typeof data.on === "boolean" && Object.keys(data).length === 1;
+  var modeFromAuto = (auto) => typeof auto === "boolean" ? auto ? "cell" : "off" : void 0;
+  function startingMode(saved, savedWord, savedAuto, { hasProfilesOrGroups = false } = {}) {
+    const found = savedMode(saved);
+    if (found) return found;
+    const word = (typeof savedWord === "string" && Object.hasOwn(MODE_FROM_WORD, savedWord) ? savedWord : modeFromAuto(savedAuto)) ?? (hasProfilesOrGroups ? "cell" : void 0);
+    return { ...word === void 0 ? DEFAULT_MODE : MODE_FROM_WORD[word] };
+  }
+  function unreadableSlots(store, key) {
+    const slots = [];
+    while (store.getData(slotName(key, slots.length + 1)) !== null) slots.push(slotName(key, slots.length + 1));
+    return slots;
+  }
+  var MODE_ROW = { name: "mode", key: MODE_KEY, fallback: DEFAULT_MODE, read: savedMode };
+  var PRELOAD_ROWS = ADDED_PRELOADS.map(({ key }) => ({ name: key, key, fallback: false, read: savedBoolean }));
+  var SETTING_ROWS = [MODE_ROW, ...PRELOAD_ROWS];
+  var READERS = { [PROFILES_KEY]: savedProfiles, ...pasteReaders(PRELOAD_ROWS) };
+  function savesOldMode(store) {
+    const saved = store.getData(MODE_KEY);
+    if (savedMode(saved) !== void 0) return !isOnOffMode(saved);
+    return store.getData(MODE_WORD_KEY) != null || store.getData(AUTO_KEY) != null;
+  }
+  var hasSavedProfilesOrGroups = (store) => store.getData(PROFILES_KEY) != null || store.getData(LEGACY_GROUPS_KEY) != null;
+  var storedMode = (store) => startingMode(store.getData(MODE_KEY), store.getData(MODE_WORD_KEY), store.getData(AUTO_KEY), { hasProfilesOrGroups: hasSavedProfilesOrGroups(store) });
+  var withLegacyMode = (store) => (
+    /** @type {Store} */
+    { getData: (key) => key === MODE_KEY ? storedMode(store) : store.getData(key) }
+  );
+  var copiedSettings = (store) => {
+    const copied = copiedTable(SETTING_ROWS, withLegacyMode(store));
+    for (const { key } of PRELOAD_ROWS) if (copied[key] !== true) delete copied[key];
+    return JSON.stringify({ [PROFILES_KEY]: stateFromStored(store), ...copied });
+  };
 
   // src/auto-color-cells/chips.js
   var overWhite = (rgb, opacity) => rgb.map((c) => opacity * c + (1 - opacity) * 255);
@@ -2209,7 +2137,6 @@ ${stack}`;
   }
 
   // lib/color-block.js
-  // <lib:color-block>
   var SWATCH_PX = 34;
   var SWATCH_GAP_PX = 4;
   var PICKER_COLUMNS = 3;
@@ -2246,7 +2173,38 @@ ${stack}`;
       `${at("swatch")}::-moz-color-swatch { border: none; border-radius: 5px; }`
     ].join("\n");
   }
-  // </lib:color-block>
+
+  // lib/palette.js
+  var colorTool = () => Framework.app?.tools?.colour;
+  var BAD_PALETTE = "SudokuPad's color palette has no pages of color keys";
+  function palettePages() {
+    const palette = colorTool()?.palette;
+    if (!palette) return [];
+    if (!Array.isArray(palette.pages) || !palette.pages.every(Array.isArray)) throw new Error(BAD_PALETTE);
+    return palette.pages;
+  }
+  function readPalettePages(scriptId) {
+    try {
+      return { pages: palettePages(), note: "" };
+    } catch (error) {
+      console.warn(`${scriptId}: ${error.message}`);
+      return { pages: [], note: error.message };
+    }
+  }
+  var paletteNoteHtml = (note, outcome, className = "") => note ? `<div${className ? ` class="${className}"` : ""} data-role="palette-note">${note}, so ${outcome}.</div>` : "";
+  function readRootColor(name) {
+    const value = window.getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+    const probe = document.createElement("span");
+    probe.style.color = value;
+    if (!probe.style.color) return "";
+    document.body.appendChild(probe);
+    try {
+      return window.getComputedStyle(probe).color;
+    } finally {
+      probe.remove();
+    }
+  }
+  var readCellColor = (key) => readRootColor(`--cell-color-${key}`);
 
   // src/auto-color-cells/palette-layout.js
   function isVisibleColor(value) {
@@ -2474,31 +2432,33 @@ ${stack}`;
     arrowMenuCss(ARROW, MENU)
   ].join("\n");
   var BUTTON_STYLE_ID = "color-by-digit-button";
-  var buttonOffNote = () => guard.offNote([coloring]);
-  function labelButton() {
+  var buttonOffNote = ({ guard, coloring }) => guard.offNote([coloring]);
+  function labelButton(session) {
     const button = (
       /** @type {HTMLElement | null} */
       document.querySelector(BUTTON)
     );
     if (!button) return;
-    const offNote = buttonOffNote();
-    showButtonSwitch(button, offNote === null && mode.on);
-    nameToolButton(button, buttonLabel(modeWord(mode)), offNote);
+    const offNote = buttonOffNote(session);
+    showButtonSwitch(button, offNote === null && session.mode.on);
+    nameToolButton(button, buttonLabel(modeWord(session.mode)), offNote);
   }
-  function redraw() {
-    modeButton.run(() => {
+  function redraw(session) {
+    session.modeButton.run(() => {
       const icon = document.querySelector(`${BUTTON} .icon`);
-      if (icon) icon.outerHTML = iconHtml(modeWord(mode), cellChips(loadGroups()), paletteKeyColor);
-      labelButton();
+      if (icon) icon.outerHTML = iconHtml(modeWord(session.mode), cellChips(session.loadGroups()), paletteKeyColor);
+      labelButton(session);
     });
   }
   var leavingMenu = null;
   var menuTimer = null;
   var buttonMenu = null;
-  onModeShown(() => {
-    redraw();
-    buttonMenu?.redraw();
-  });
+  function followMode(session) {
+    session.onModeShown(() => {
+      redraw(session);
+      buttonMenu?.redraw();
+    });
+  }
   var dropLeavingMenu = () => {
     clearTimeout(menuTimer);
     menuTimer = null;
@@ -2521,18 +2481,20 @@ ${stack}`;
       menuTimer = setTimeout(dropLeavingMenu, MENU_FADE_MS);
     }, MENU_BLINK_MS);
   }
-  function switchProfile(app, index, pickedRow) {
+  function switchProfile(session, app, index, pickedRow) {
+    const { mode, loadState, saveState, restoredAt } = session;
     const state = loadState();
     fadeMenu(pickedRow);
     if (index === state.active) return;
     const next = setActive(state, index);
     saveState(next);
     if (mode.on) {
-      recordingModeStep(app, mode, mode, () => recolor(app, (plans) => planSwitch(plans, activeGroups(state), activeGroups(next), restoredAt)), { from: cellProfile(state), to: cellProfile(next) });
+      recordingModeStep(session, app, mode, mode, () => recolor(session, app, (plans) => planSwitch(plans, activeGroups(state), activeGroups(next), restoredAt)), { from: cellProfile(state), to: cellProfile(next) });
     }
-    redraw();
+    redraw(session);
   }
-  function listenForButton(app, openEditor) {
+  function listenForButton(session, app, openEditor) {
+    const { modeButton, editor, loadState } = session;
     buttonMenu = arrowMenu({
       feature: modeButton,
       button: BUTTON,
@@ -2540,11 +2502,11 @@ ${stack}`;
       menu: MENU,
       pressedClass: PRESSED_CLASS,
       press: () => {
-        if (buttonOffNote() === null) setMode(app, pressedMode(mode));
+        if (buttonOffNote(session) === null) setMode(session, app, pressedMode(session.mode));
       },
       beforeOpen() {
         dropLeavingMenu();
-        redraw();
+        redraw(session);
         writeStyle(STYLE_ID, STYLE_CSS);
       },
       draw: (element) => drawMenu(element, renderMenu(loadState(), paletteKeyColor, { edit: !editor.off })),
@@ -2553,7 +2515,7 @@ ${stack}`;
           closeMenu();
           openEditor();
         } else {
-          switchProfile(app, Number(row.dataset.index), row);
+          switchProfile(session, app, Number(row.dataset.index), row);
         }
       }
     });
@@ -2647,18 +2609,20 @@ ${stack}`;
     return y > rect.bottom - EDGE_SCROLL_ZONE_PX ? EDGE_SCROLL_PX : 0;
   };
   var FOCUSABLE_SLOT = "button";
-  function saveDialog(app, oldState, draft) {
+  function saveDialog(session, app, oldState, draft) {
+    const { mode, saveState, restoredAt } = session;
     saveState(draft);
     const oldGroups = activeGroups(oldState);
     const groups = activeGroups(draft);
     const profiles = { from: cellProfile(oldState, true), to: cellProfile(draft, true) };
     if (mode.on && !sameGroups(oldGroups, groups)) {
-      recordingModeStep(app, mode, mode, () => recolor(app, (plans) => planSwitch(plans, oldGroups, groups, restoredAt)), profiles);
+      recordingModeStep(session, app, mode, mode, () => recolor(session, app, (plans) => planSwitch(plans, oldGroups, groups, restoredAt)), profiles);
     }
-    redraw();
+    redraw(session);
   }
-  var snapshotSave = () => snapshotStore(savedData, [PROFILES_KEY, ...tableKeys(SETTING_ROWS)], () => redraw);
-  function openDialog(app) {
+  var snapshotSave = (session) => snapshotStore(session.savedData, [PROFILES_KEY, ...tableKeys(SETTING_ROWS)], () => () => redraw(session));
+  function openDialog(session, app) {
+    const { guard, editor, storage, savedData, dialogs, scriptVersion, paletteStep, loadState } = session;
     let savedState = loadState();
     const keptSlots = unreadableSlots(savedData, PROFILES_KEY);
     const palette = paletteStep.run(() => readPalette(paletteKeyColor), () => ({ pages: [], note: "" }));
@@ -2673,16 +2637,16 @@ ${stack}`;
       styleId: DIALOG_STYLE_ID,
       css: STYLE_CSS,
       changed: () => JSON.stringify(draft.state) !== JSON.stringify(savedState),
-      snapshot: snapshotSave,
+      snapshot: () => snapshotSave(session),
       feature: editor,
-      save: () => saveDialog(app, savedState, draft.state),
+      save: () => saveDialog(session, app, savedState, draft.state),
       copyPaste: {
         // A copy with the saved settings off says so, rather than copy the defaults as if they were saved.
         copied: () => storage.runInDialog(() => copiedSettings(savedData)),
         readers: READERS,
         apply: (values) => {
           saveTable(savedData, PRELOAD_ROWS.filter((row) => row.key in values), values);
-          saveDialog(app, savedState, values[PROFILES_KEY] ?? savedState);
+          saveDialog(session, app, savedState, values[PROFILES_KEY] ?? savedState);
           savedState = loadState();
           edit({ type: "paste", ...PROFILES_KEY in values ? { state: savedState } : {} });
           drawAtSelected();
@@ -2943,8 +2907,63 @@ ${stack}`;
     }));
   }
 
+  // src/auto-color-cells/session.js
+  function createSession(guard, { version }) {
+    const { saved: storage, cells: coloring, opening, button: modeButton, editor, palette: paletteStep, loading } = guard.features;
+    const savedData = guard.storeFor(storage);
+    const dialogs = guard.dialogsFor(editor);
+    const modeListeners = [];
+    const restoredOn = /* @__PURE__ */ new Map();
+    const made = {
+      guard,
+      scriptVersion: version,
+      storage,
+      coloring,
+      opening,
+      modeButton,
+      editor,
+      paletteStep,
+      loading,
+      savedData,
+      dialogs,
+      mode: { ...DEFAULT_MODE },
+      modeHistory: createModeHistory(),
+      restoredOn,
+      restoredAt: (index) => [...restoredOn.get(index) ?? []],
+      /** @param {() => void} listener Called each time the mode is shown, after it is in force. */
+      onModeShown: (listener) => {
+        modeListeners.push(listener);
+      },
+      // Saved profiles with no usable saved mode read as on, so a save of the profiles first saves the mode in force where none is usable.
+      saveState(state) {
+        if (savedMode(savedData.getData(MODE_KEY)) === void 0) savedData.setData(MODE_KEY, made.mode);
+        saveEnveloped(savedData, PROFILES_KEY, state);
+      },
+      loadState: () => stateFromStored(savedData),
+      addPreloadsOnce() {
+        for (const { key, names } of ADDED_PRELOADS) {
+          if (savedData.getData(key) === true) continue;
+          const state = made.loadState();
+          const added = withAddedPreloads(state, names);
+          if (added.profiles.length !== state.profiles.length) made.saveState(added);
+          savedData.setData(key, true);
+        }
+      },
+      loadGroups: () => activeGroups(made.loadState()),
+      showMode(next) {
+        savedData.setData(MODE_KEY, next);
+        made.showModeOnPage(next);
+      },
+      showModeOnPage(next) {
+        made.mode = next;
+        modeListeners.forEach((listener) => listener());
+      }
+    };
+    return made;
+  }
+
   // src/auto-color-cells/auto-color-cells.js
-  var VERSION = "0.30.2";
+  var VERSION = "0.30.12";
   var FEATURES = {
     // Without these the script starts from its preloads and keeps nothing: the mode steps in memory until the page reloads, and the editor is off too.
     saved: { label: "saved settings", needs: { "Framework.getData": "function", "Framework.setData": "function", "Framework.removeData": "function" } },
@@ -3006,38 +3025,36 @@ ${stack}`;
       needs: { "Framework.getApp": "function", "app.puzzle.cells": "array", "app.puzzle.addEventListener": "function", "app.puzzle.removeEventListener": "function" }
     }
   };
-  useGuard(createGuard({ script: SCRIPT_ID, name: SCRIPT_NAME, version: VERSION, features: FEATURES }), VERSION);
+  var scriptGuard = createGuard({ script: SCRIPT_ID, name: SCRIPT_NAME, version: VERSION, features: FEATURES });
+  var pageSession = createSession(scriptGuard, { version: VERSION });
   var startOnApp = (app) => {
+    const { editor, dialogs, savedData, modeButton, coloring, loadGroups } = pageSession;
+    followMode(pageSession);
     const openEditor = () => editor.run(() => {
       Framework.closeDialog();
-      setTimeout(() => editor.run(() => openDialog(app)), 0);
+      setTimeout(() => editor.run(() => openDialog(pageSession, app)), 0);
     });
-    addSettingsEntry(dialogs, editor, { name: "colorbydigit", content: SCRIPT_NAME, open: () => openDialog(app) });
-    startMode(storedMode(savedData));
-    if (savesOldMode(savedData)) savedData.setData(MODE_KEY, mode);
-    addPreloadsOnce();
+    addSettingsEntry(dialogs, editor, { name: "colorbydigit", content: SCRIPT_NAME, open: () => openDialog(pageSession, app) });
+    pageSession.mode = storedMode(savedData);
+    if (savesOldMode(savedData)) savedData.setData(MODE_KEY, pageSession.mode);
+    pageSession.addPreloadsOnce();
     writeStyle(BOTTOM_ROW_STYLE_ID, BOTTOM_ROW_CSS);
     writeStyle(BUTTON_STYLE_ID, BUTTON_CSS);
     modeButton.run(() => {
-      installButton(Framework, app, modeWord(mode), cellChips(loadGroups()), paletteKeyColor);
-      labelButton();
-      guard.onOff(modeButton, labelButton);
+      installButton(Framework, app, modeWord(pageSession.mode), cellChips(loadGroups()), paletteKeyColor);
+      labelButton(pageSession);
+      scriptGuard.onOff(modeButton, () => labelButton(pageSession));
     });
-    installCellColoring(app);
-    const colorOpening = createOpening(app);
-    modeButton.run(() => listenForButton(app, openEditor));
-    whenProgressLoaded(app, redraw);
-    if (mode.on) {
-      const cancelStartupPass = whenProgressLoaded(app, colorOpening);
+    installCellColoring(pageSession, app);
+    const colorOpening = createOpening(pageSession, app);
+    modeButton.run(() => listenForButton(pageSession, app, openEditor));
+    whenProgressLoaded(pageSession, app, () => redraw(pageSession));
+    if (pageSession.mode.on) {
+      const cancelStartupPass = whenProgressLoaded(pageSession, app, colorOpening);
       coloring.run(() => app.on("restarted", coloring.bind(cancelStartupPass)));
     }
   };
-  function boot() {
-    if (typeof document === "undefined") return;
-    if (typeof Framework === "undefined") return document.addEventListener("DOMContentLoaded", boot, { once: true });
-    guard.start(startOnApp);
-  }
-  boot();
+  onSudokuPad(() => scriptGuard.start(startOnApp));
   return __toCommonJS(auto_color_cells_exports);
 })();
 

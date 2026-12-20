@@ -1,7 +1,7 @@
 import { arrowBoxHtml, MENU_DIVIDER_HTML } from '../../lib/arrow-menu.js'
 import { buttonSwitchHtml } from '../../lib/button-switch.js'
 import { parseColor, toHex } from '../../lib/color-math.js'
-import { rem } from '../../lib/plain.js'
+import { rem } from '../../lib/basics.js'
 import { DIALOG_BUTTON_FACE, dialogShellCss } from '../../lib/settings-dialog.js'
 import { sliderRowMarkup } from '../../lib/slider-row.js'
 import { BOARD_SELECTOR, FRAME_ID } from './labels.js'
@@ -66,7 +66,7 @@ export const buildCss = (settings, darkPageOn = false) => {
   return [
     `#${GROUP_ID} text { font-size: ${rem(PENPA_LABEL_REM * size / 100)}rem; font-weight: ${bold ? 'bold' : 'normal'}; font-variant-numeric: tabular-nums; fill: ${chosenHex(color) || fixedNumbers(settings, darkPageOn) || 'currentColor'}; stroke: none !important; stroke-width: 0 !important; paint-order: normal !important; }`,
     `#${GROUP_ID} rect { fill: ${onDarkFrame ? PAGE_COLOR : band}; }`,
-    `#${GROUP_ID} stop { stop-color: ${onDarkFrame ? PAGE_COLOR : band}; }`,
+    `#${GROUP_ID} feFlood { flood-color: ${onDarkFrame ? PAGE_COLOR : band}; }`,
     // The box's own rule in Dark Page's CSS is `body:has(#svgrenderer) #svgrenderer`; this one is more specific, whichever script's style comes last.
     // The box sits at a fraction of a pixel (SudokuPad scales its board), and the hole's light fill showed through the box's last, partly covered pixel column and row, the right and the bottom: a page-colored shadow round the box covers it.
     ...(onDarkFrame ? [`#${FRAME_ID} { fill: var(--body-bg); pointer-events: none; }`, `html body:has(#${GROUP_ID}) ${BOARD_SELECTOR} { background-color: ${PAGE_COLOR} !important; box-shadow: 0 0 0 2px ${PAGE_COLOR}; }`] : []),

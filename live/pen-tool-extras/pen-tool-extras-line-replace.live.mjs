@@ -109,7 +109,9 @@ describe('a drag over another line type', { concurrency: false }, () => {
     await p.mouse.move(...await gridPoint(p, [2.6, 4.6]), { steps: 8 })
     await p.mouse.up()
     assert.equal(await settle(() => warnings.some((w) => w.startsWith('pen-tool-extras: line replace skipped because SudokuPad changed:')), true), true)
-    // The skip's own warning, and SudokuPad choking on the planted entry, are what the test made happen.
+    // The skip's own warning, and SudokuPad choking on the planted entry, are what the test made happen. The page is closed first, since
+    // Firefox can deliver that error after the warning.
+    await context.close()
     errors.length = 0
   })
 })

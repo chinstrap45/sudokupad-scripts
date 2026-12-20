@@ -1,0 +1,92 @@
+name: Fuzz score
+
+# The mutant and planted-bug measures, monthly and by hand (#1749, #1740): how much the fuzz catches, so a fall is seen. Its questions (OPERATIONS.md § Adding a loop):
+# - Trigger: the first of each month, and `workflow_dispatch`. A dispatch records whatever ref it runs on, so dispatch on dev.
+# - Reads: the checked-out scripts and fuzz, and the last score, which is the last comment of the closed issue "Fuzz score history" that this workflow wrote.
+#   Writes: one more comment there, and on a drop (a lower caught share of fuzzed mutants, or planted-bug catches under half) the issue "Fuzz score dropped".
+# - Triggers: nothing. The drop issue is `bug` and `needs-info`, so no worker takes it until a person triages it.
+# - A person re-enters at that issue, or at the "did not run" one, and reads the tables in the run's summary.
+# - Two runs doing the same work: the concurrency group below queues the second.
+# - The same issue twice: one open issue per title; a later drop comments on the open one (live/fuzz/score.mjs, live/issues.mjs).
+on:
+  schedule:
+    - cron: '23 3 1 * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fuzz-score
+  cancel-in-progress: false
+
+jobs:
+  # One job per script, since a whole sweep is over 3 hours of hunting (live/README.md § Measuring the fuzz: mutants). The seeds are fixed, so a month's change is the code's.
+  mutants:
+    runs-on: ubuntu-latest
+    # A script's sweep took 10 to 38 minutes, and a run past its own limit (#1830) costs under 4: this leaves room for about 20 of them.
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        script: [adjustable-grid-labels, auto-color-cells, auto-rules-resizer, dark-page, pen-tool-extras, progress-backup, text-anywhere, ui-tweaks]
+    steps:
+      - uses: actions/checkout@v6
+      - uses: ./.github/actions/setup-repo
+        with:
+          playwright: true
+      - name: Sweep the mutants
+        run: npm run fuzz:mutants -- --file ${{ matrix.script }} --seed 723 --config busy-start --json score-mutants-${{ matrix.script }}.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: score-mutants-${{ matrix.script }}
+          path: score-mutants-${{ matrix.script }}.json
+          if-no-files-found: error
+
+  plants:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@v6
+      - uses: ./.github/actions/setup-repo
+        with:
+          playwright: true
+      - name: Hunt the planted bugs
+        run: npm run fuzz:plants -- --shard ${{ matrix.shard }}/4 --seed 727 --config busy-start --json score-plants-${{ matrix.shard }}.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: score-plants-${{ matrix.shard }}
+          path: score-plants-${{ matrix.shard }}.json
+          if-no-files-found: error
+
+  score:
+    needs: [mutants, plants]
+    # Also after a part failed, so the run files "did not run" instead of ending unseen.
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@v6
+      - uses: ./.github/actions/setup-repo
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: score-*
+          path: score-parts
+          merge-multiple: true
+      - name: Compare and record the score
+        run: node live/fuzz/score.mjs score-parts
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - name: File the did-not-run issue
+        if: ${{ failure() }}
+        uses: ./.github/actions/file-issue-once
+        with:
+          title: 'Fuzz score did not run: no score was recorded'
+          body: "The fuzz score run ended without recording a score: a mutant or planted-bug job failed, or the score step did. See ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}."

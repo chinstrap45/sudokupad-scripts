@@ -9,12 +9,12 @@ import { openWithAllScripts } from '../all-scripts.mjs'
 import { DARK_PAGE_STYLE } from '../scripts.mjs'
 import { openSettings, openSettingsDialog } from '../settings.mjs'
 import { readUntil, SETTLE_MS, settle, stable } from '../settle.mjs'
-import { openWith, reloadWith, scriptSource, useBrowser } from '../session.mjs'
+import { chromiumOnly, openWith, reloadWith, scriptSource, useBrowser } from '../session.mjs'
 import { FONT_BAR } from '../auto-rules-resizer/auto-rules-resizer-fixtures.mjs'
 import { headerVersion } from '../../userscript-header.js'
 
 const script = scriptSource('dark-page.user.js')
-const { BOARD_ID, STYLE_ID, LOCAL_DATA_KEY } = createRequire(import.meta.url)('../../dark-page.user.js')
+const { BOARD_ID, STYLE_ID, LOCAL_DATA_KEY } = createRequire(import.meta.url)('../../src/dark-page/dark-page.js')
 const DATA_KEY = 'DarkPage_color'
 
 const settingsEntry = (group) => group.locator('button, [role=button]').filter({ hasText: /^\s*Dark Page\s*$/ })
@@ -168,7 +168,7 @@ async function expectWhiteIsBoardBox (p, color) {
 
 const browser = useBrowser()
 
-describe('injected after Start Puzzle', { concurrency: false }, () => {
+describe('Dark Page: injected after Start Puzzle', { concurrency: false }, () => {
   let context, p, errors
 
   const read = (fn, arg) => p.evaluate(fn, arg)
@@ -491,7 +491,7 @@ describe('at document-start', { concurrency: false }, () => {
   })
 
   // Chrome sometimes leaves `body` unrestyled for `:has()` as the board is parsed, which no test can force; this checks the write that restyles it.
-  it('writes its rules again as the board arrives, before `start`', async () => {
+  it('writes its rules again as the board arrives, before `start`', chromiumOnly('the write works around Chrome leaving `body` unrestyled for `:has()` while the page parses'), async () => {
     assert.ok((await samples('#336699')).writtenBeforeStart >= 1, 'the rules were not written again with the board on the page')
   })
 

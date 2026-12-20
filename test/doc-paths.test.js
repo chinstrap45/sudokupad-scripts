@@ -51,7 +51,7 @@ describe('the docs that name repo paths', () => {
 
 // live/README.md names its own folder's files both from the repo root (`live/board.mjs`) and from `live/` (`fuzz/engine.mjs`), and bare file
 // names inside a section about one folder; a path with a slash is checked from either root, and a bare name is not checked.
-describe('live/README.md', () => {
+describe('the paths live/README.md names', () => {
   it('names only paths that exist, from the repo root or from live/', () => {
     const text = fs.readFileSync(path.join(ROOT, 'live/README.md'), 'utf8')
     const withSlash = namedPaths(text).filter((name) => name.includes('/'))

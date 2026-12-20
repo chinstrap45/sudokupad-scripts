@@ -1,7 +1,7 @@
 import { reachOf } from './changed.mjs'
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
-import { captureConsoleErrors, collectPageErrors, collectSkipLines, collectWarnings, gotoLivePuzzle, openPage, PICTURE_CONTEXT, PICTURE_SETTINGS, pictureOf, VIEWPORT } from './page.mjs'
+import { contextOptionsFor, keepMouseInWindow, captureConsoleErrors, collectPageErrors, collectSkipLines, collectWarnings, gotoLivePuzzle, openPage, PICTURE_CONTEXT, PICTURE_SETTINGS, pictureOf, VIEWPORT } from './page.mjs'
 import { openWith } from './session.mjs'
 import { guardIds } from '../script-registry.js'
 
@@ -35,6 +35,27 @@ describe('collectPageErrors', () => {
     e.stack = ''
     page.raise(e)
     assert.deepEqual(errors, ['Error: plain string'])
+  })
+
+  it('leaves out what Firefox reports of SudokuPad\'s own loading cut off by a navigation, and keeps another error', () => {
+    const page = fakePage()
+    const errors = []
+    collectPageErrors(page, errors)
+    const raise = (stack) => page.raise(Object.assign(new Error(), { stack }))
+    raise('TypeError: NetworkError when attempting to fetch resource.\n    at F.getSudokuPadConfig (https://sudokupad.app/framework.js?v=1:643:54)')
+    raise('AbortError: The operation was aborted. \n    at F.getSudokuPadConfig (https://sudokupad.app/framework.js?v=1:643:94)')
+    raise('uncaught exception: Event { isTrusted }\n    at P.attachElem (https://sudokupad.app/feature-emoji.js?v=1:203:10)')
+    const kept = ['TypeError: NetworkError when attempting to fetch resource.\n    at save (https://sudokupad.app/sclN4:1:1)', 'TypeError: x is null\n    at F.getSudokuPadConfig (https://sudokupad.app/framework.js?v=1:643:54)']
+    kept.forEach(raise)
+    assert.deepEqual(errors, kept)
+  })
+
+  it('leaves out an Event rejection with no stack, whoever\'s it was: Firefox names no source', () => {
+    const page = fakePage()
+    const errors = []
+    collectPageErrors(page, errors)
+    page.raise(Object.assign(new Error(), { stack: 'uncaught exception: Event { isTrusted }' }))
+    assert.deepEqual(errors, [])
   })
 })
 
@@ -208,6 +229,13 @@ describe('gotoLivePuzzle', () => {
     await assert.rejects(gotoLivePuzzle(answering({ status: 404 }), url), { message: message('the page answered HTTP 404') })
   })
 
+  it('does not wait for a load an empty error page never fires, as in Firefox', { timeout: 2000 }, async () => {
+    const page = answering({ status: 404 })
+    const answered = page.goto
+    page.goto = () => { answered.call(page, url); return new Promise(() => {}) }
+    await assert.rejects(gotoLivePuzzle(page, url), { message: message('the page answered HTTP 404') })
+  })
+
   it('keeps a navigation that fails with no status to one line naming the link', async () => {
     await assert.rejects(gotoLivePuzzle(answering({ failure: 'page.goto: net::ERR_NAME_NOT_RESOLVED\nCall log:' }), url),
       { message: message('the page did not load (page.goto: net::ERR_NAME_NOT_RESOLVED)') })
@@ -217,5 +245,29 @@ describe('gotoLivePuzzle', () => {
 describe('page.mjs', () => {
   it('loads nothing that loads session.mjs, which imports it: no import cycle', () => {
     assert.ok(!reachOf(['live/page.mjs']).get('live/page.mjs').has('live/session.mjs'))
+  })
+})
+
+describe('contextOptionsFor', () => {
+  const asked = { viewport: null, permissions: ['clipboard-read', 'clipboard-write', 'geolocation'] }
+
+  it('asks Firefox for no clipboard permission, which it rejects by name, and keeps the rest', () => {
+    assert.deepEqual(contextOptionsFor('firefox', asked), { viewport: null, permissions: ['geolocation'] })
+    assert.deepEqual(contextOptionsFor('firefox', { viewport: null }), { viewport: null })
+  })
+
+  it('leaves Chromium what it was asked for', () => {
+    assert.deepEqual(contextOptionsFor('chromium', asked), asked)
+  })
+})
+
+describe('keepMouseInWindow', () => {
+  it('moves to a point outside the window at the window\'s edge, and one inside as asked', async () => {
+    const moves = []
+    const p = /** @type {any} */ ({ viewportSize: () => ({ width: 100, height: 50 }), mouse: { move: async (x, y) => moves.push([x, y]) } })
+    keepMouseInWindow(p)
+    await p.mouse.move(-20, 500)
+    await p.mouse.move(10, 20)
+    assert.deepEqual(moves, [[0, 49], [10, 20]])
   })
 })

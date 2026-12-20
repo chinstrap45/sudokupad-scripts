@@ -1,6 +1,7 @@
+import { INDEX_KEY } from '../../lib/note-keys.js'
 import { readIndex } from '../../lib/puzzle-index.js'
 import { tableKeys } from '../../lib/settings-table.js'
-import { BACKGROUND_KEY, COLORS_KEY, COLOR_KEY, INDEX_KEY, OLD_KEY_PREFIX, notesKey, oldKey } from './keys.js'
+import { BACKGROUND_KEY, COLORS_KEY, COLOR_KEY, OLD_KEY_PREFIX, notesKey, oldKey } from './keys.js'
 import { LOOKS } from './saved-looks.js'
 
 // A value is copied as it was saved, unreadable or not, so its new key's reader applies lib/store.js's rule to it; a key already saved is never written.

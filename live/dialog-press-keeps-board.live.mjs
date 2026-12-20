@@ -85,6 +85,14 @@ async function pressLeavesBoard (p, point, press) {
 
 const onDigit = async (p, point) => assert.equal(await digitAt(p, point), DIGIT, 'the press is over an entered digit')
 
+// A wide dialog centred in the window can have its buttons clear of the board, so it is moved left until the button lies over a digit.
+const OVER_BOARD_X = 400
+async function bringOverBoard (p, button) {
+  const [x, y] = await restingMiddle(button)
+  if (await digitAt(p, [x, y]) === DIGIT) return
+  await p.locator('.dialog').evaluate((dialog, by) => { /** @type {HTMLElement} */ (dialog).style.marginLeft = `${by}px` }, OVER_BOARD_X - x)
+}
+
 async function typeLandsInTheEmptyCell (p) {
   const was = await digits(p)
   await p.keyboard.press(TYPED)
@@ -124,6 +132,7 @@ for (const { file, entry, editor, open } of SETTINGS_SCRIPTS) {
       for (const label of everyPress ? ['Save', 'Cancel'] : ['Cancel']) {
         it(`${name} on ${label} closes the dialog and leaves the board and the selection`, async () => {
           await open(p)
+          await bringOverBoard(p, dialogButton(p, label))
           const point = await restingMiddle(dialogButton(p, label))
           await onDigit(p, point)
           await pressLeavesBoard(p, point, press)

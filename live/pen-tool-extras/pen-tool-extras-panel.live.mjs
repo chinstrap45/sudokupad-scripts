@@ -7,7 +7,7 @@ import { dialogButton } from '../settings.mjs'
 import { drag, draw, openPenTool, penDrawnCount, penEntries, penValuesNoColor, setSlider } from '../pen.mjs'
 import { settle } from '../settle.mjs'
 import { slideTo } from '../slider.mjs'
-import { useBrowser } from '../session.mjs'
+import { chromiumOnly, useBrowser } from '../session.mjs'
 import { undoDepth } from '../board.mjs'
 import { openExtrasEditor } from '../scripts.mjs'
 import { decode } from '../pixels.mjs'
@@ -21,7 +21,7 @@ const OPACITY = '#pen-tool-extras-opacity'
 
 const browser = useBrowser()
 
-describe('injected after Start Puzzle', { concurrency: false }, () => {
+describe('Pen Tool Extras panel: injected after Start Puzzle', { concurrency: false }, () => {
   let context, p, errors, read, editor
 
   const saved = (key) => read((k) => Framework.getData(k), key)
@@ -114,7 +114,7 @@ describe('injected after Start Puzzle', { concurrency: false }, () => {
     assert.equal(await saved(LINE_MODE_KEY), 'both')
   })
 
-  it('a touch tap steps the mode once, even though SudokuPad cancels the touch events on its buttons and a click may follow', async () => {
+  it('a touch tap steps the mode once, even though SudokuPad cancels the touch events on its buttons and a click may follow', chromiumOnly('the touch events are built with TouchEvent, which desktop Firefox does not have'), async () => {
     assert.equal(await modeButton().getAttribute('title'), 'Center and edge')
     // SudokuPad's own handlers on its buttons call preventDefault on a touch, which keeps the browser from sending the click. A browser that does send it must not
     // step the mode a second time; the click is sent in the same step, since one that comes TAP_CLICK_MS after the tap is a new press.

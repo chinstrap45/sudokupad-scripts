@@ -1,5 +1,5 @@
 // What is saved besides the profiles: the mode, how an old save of it reads, and the rows Copy and Paste carry. Pure.
-import { isPlainObject } from '../../lib/plain.js'
+import { isPlainObject } from '../../lib/basics.js'
 import { copiedTable, pasteReaders, savedBoolean } from '../../lib/settings-table.js'
 import { slotName } from '../../lib/store.js'
 import { ADDED_PRELOADS, LEGACY_GROUPS_KEY, PROFILES_KEY, savedProfiles, stateFromStored } from './profiles.js'

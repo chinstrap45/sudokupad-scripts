@@ -51,20 +51,26 @@ describe('the type check in npm run lint (#1368)', () => {
     assert.equal(status, 0, output)
   })
 
+  // Node's permission model with no write allowed: a check that copies the tree, to any folder, fails here.
+  it('checks the tree in place, writing no file or folder', () => {
+    const { status, stdout, stderr } = spawnSync(process.execPath, ['--permission', '--allow-fs-read=*', '--allow-child-process', 'typecheck.js'], { cwd: ROOT, encoding: 'utf8' })
+    assert.equal(status, 0, stdout + stderr)
+  })
+
   it('fails on a wrong argument to a lib export, which the linter alone accepts', () => {
-    assertWrongArgument(lintCopy({ 'lib/wrap-index.js': append(WRONG_LIB_ARGUMENT) }), 'lib/wrap-index.js')
+    assertWrongArgument(lintCopy({ 'lib/basics.js': append(WRONG_LIB_ARGUMENT) }), 'lib/basics.js')
   })
 
   it('checks lib/ and the scripts without the types only live/ and test/ have, naming the line', () => {
     let line
     const result = lintCopy({
-      'lib/wrap-index.js': append(WRONG_DOM_ARGUMENT),
+      'lib/basics.js': append(WRONG_DOM_ARGUMENT),
       [SOURCE]: (text) => {
         line = text.split('\n').length
         return text + WRONG_DOM_ARGUMENT
       }
     })
-    assertWrongArgument(result, 'lib/wrap-index.js')
+    assertWrongArgument(result, 'lib/basics.js')
     assertWrongArgument(result, SOURCE, line)
   })
 

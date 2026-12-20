@@ -1,7 +1,7 @@
 // What the editor dialog and the profile menu look like: class names, sizes and the stylesheet.
 import { MENU_ACTIVE_FILL, MENU_HOVER_FILL, MENU_MUTED } from '../../lib/arrow-menu.js'
 import { SWATCH_GAP_PX, SWATCH_PX, colorBlockCss } from '../../lib/color-block.js'
-import { MIN_TARGET_PX } from '../../lib/plain.js'
+import { MIN_TARGET_PX } from '../../lib/basics.js'
 import { CONTROL_HOVER, DIALOG_BUTTON_BORDER, DIALOG_BUTTON_FACE, DIALOG_BUTTON_INK, DIALOG_RULE, PRESS_LAYER } from '../../lib/settings-dialog.js'
 import { SUDOKUPAD_PURPLE } from '../../lib/sudokupad.js'
 import { ENTERED_DIGIT_BLUE } from './chips.js'

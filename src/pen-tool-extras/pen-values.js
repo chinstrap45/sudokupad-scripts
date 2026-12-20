@@ -1,7 +1,6 @@
 import { PEN_COLOR_NUMBERS } from '../../lib/pen-presets.js'
-import { hasChord, typedIntoField } from '../../lib/plain.js'
-import { SLIDER_STEP_KEYS, heldSliderSteps, steppedSlider } from '../../lib/slider-keys.js'
-import { wrapIndex } from '../../lib/wrap-index.js'
+import { hasChord, typedIntoField, wrapIndex } from '../../lib/basics.js'
+import { SLIDER_STEP_KEYS, heldSliderSteps, steppedSlider } from '../../lib/panel.js'
 import { THICKNESS } from './settings.js'
 
 export const PEN_COLOR_KEYS = PEN_COLOR_NUMBERS.map(String)

@@ -26,6 +26,22 @@ export const run = (command, args, { env = process.env, input, mergeStderr = fal
   if (input !== undefined) child.stdin.end(input)
 })
 
+// The output of a gh call, which throws when gh fails.
+/**
+ * @param {string[]} args
+ * @param {(command: string, args: string[], options?: RunOptions) => Promise<{ ok: boolean, output?: string }>} [runGh]
+ * @param {RunOptions} [options]
+ */
+export async function gh (args, runGh = run, options) {
+  const { ok, output } = await runGh('gh', args, options)
+  if (!ok) throw new Error(`gh ${args.slice(0, 2).join(' ')} failed`)
+  return output ?? ''
+}
+
+// The page of the Actions run `env` is in, or undefined outside one.
+/** @param {Record<string, string | undefined>} env */
+export const runUrlOf = (env) => env.GITHUB_RUN_ID ? `${env.GITHUB_SERVER_URL}/${env.GITHUB_REPOSITORY}/actions/runs/${env.GITHUB_RUN_ID}` : undefined
+
 // `comment`, with `once`: the text to comment on the open issue that has the title, instead of doing nothing.
 /**
  * @param {{ title: string, body: string, once?: boolean, comment?: string }} issue
@@ -33,16 +49,13 @@ export const run = (command, args, { env = process.env, input, mergeStderr = fal
  */
 export async function fileIssue ({ title, body, once, comment }, runGh = run) {
   if (once) {
-    const list = await runGh('gh', ['issue', 'list', '--repo', REPO, '--state', 'open', '--limit', '200', '--json', 'number,title', '--jq', '.[] | "\\(.number)\t\\(.title)"'])
-    if (!list.ok) throw new Error('gh issue list failed')
-    const open = list.output.split('\n').map((l) => l.split('\t')).find(([, t]) => t === title)
+    const list = await gh(['issue', 'list', '--repo', REPO, '--state', 'open', '--limit', '200', '--json', 'number,title', '--jq', '.[] | "\\(.number)\t\\(.title)"'], runGh)
+    const open = list.split('\n').map((l) => l.split('\t')).find(([, t]) => t === title)
     if (open) {
       if (!comment) return
-      const { ok } = await runGh('gh', ['issue', 'comment', open[0], '--repo', REPO, '--body-file', '-'], { input: comment })
-      if (!ok) throw new Error('gh issue comment failed')
+      await gh(['issue', 'comment', open[0], '--repo', REPO, '--body-file', '-'], runGh, { input: comment })
       return
     }
   }
-  const { ok } = await runGh('gh', ['issue', 'create', '--repo', REPO, '--label', 'bug,needs-info', '--title', title, '--body-file', '-'], { input: body })
-  if (!ok) throw new Error('gh issue create failed')
+  await gh(['issue', 'create', '--repo', REPO, '--label', 'bug,needs-info', '--title', title, '--body-file', '-'], runGh, { input: body })
 }

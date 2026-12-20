@@ -1,26 +1,26 @@
-import { hasChord } from '../../lib/plain.js'
+import { hasChord, writeStyle } from '../../lib/basics.js'
+import { BOARD_SELECTOR } from '../../lib/sudokupad.js'
 import { offerWelcomeBar } from '../../lib/welcome-bar.js'
-import { snapshotStore, addSettingsEntry, showSettingsDialog } from '../../lib/settings-dialog.js'
+import { snapshotStore, writeOrRestore, addSettingsEntry, showSettingsDialog } from '../../lib/settings-dialog.js'
+import { rowIsCapped } from '../../lib/bottom-row.js'
 import { tableKeys, changedRows } from '../../lib/settings-table.js'
-import { writeStyle } from '../../lib/write-style.js'
 import { SCRIPT_ID, SCRIPT_NAME, CLASS_PREFIX, STYLE_ID } from './names.js'
-import { OPTIONS, SIZE_NAMES, sizeText, MARK_HALO, OPTION_ROWS, DEFAULT_OPTIONS, readOptions, saveOptions, READERS, copiedSettings, pastedOptions } from './options.js'
+import { SIZE_NAMES, sizeText, MARK_HALO, OPTION_ROWS, DEFAULT_OPTIONS, readOptions, saveOptions, READERS, copiedSettings, pastedOptions } from './options.js'
 import { LETTER_MODE_KEY, letterKeyHandlers, setLetterModeUnder, opensOnDigits, isHeldTabToStop } from './letter-keys.js'
 import { wheelDelta, accumulateWheel, steppedIndex } from './wheel.js'
 import { limitRightDrag } from './right-drag.js'
-import { colorPageCss, paintablePalette, addColorPage, removeColorPage } from './color-pages.js'
+import { colorPageCss, paintablePalette, addColorPage, removeColorPage, withoutAddedPages, samePalette } from './color-pages.js'
 import { buildCss, HALO_LAYER_ID } from './board-css.js'
 import { watchHaloCopies } from './halo.js'
 import { sampleBoardSvg, fitCageLabelBox } from './sample.js'
-import { DIALOG_ID, DIALOG_STYLE_ID, DIALOG_CSS, optionRow, BOARD_TEXT_ROWS, COLOR_PAGE_ROWS } from './dialog-rows.js'
+import { DIALOG_ID, DIALOG_STYLE_ID, DIALOG_CSS, dialogBody } from './dialog-rows.js'
 
 // Starts the script on a SudokuPad page: `guard` is the entry's, `skips` is filled with what a feature's failure undoes (`FEATURES`' `onSkip`s).
 /**
  * @param {ReturnType<typeof import('../../lib/sudokupad.js').createGuard>} guard
- * @param {Record<string, () => void>} skips
- * @param {string} scriptVersion the script's version
+ * @param {{ version: string, skips: Record<string, () => void> }} entry
  */
-export function runPage (guard, skips, scriptVersion) {
+export function runPage (guard, { version: scriptVersion, skips }) {
   const { saved, letterKeys, rightDrag, colorPages, wheel, welcomeBar, digitHalo, settings: settingsEntry } = guard.features
 
   let options = DEFAULT_OPTIONS
@@ -87,14 +87,19 @@ export function runPage (guard, skips, scriptVersion) {
     })
   }
 
-  /** @param {(palette: any) => any} change */
-  function changeColorPages (change) {
-    colorPages.run(() => {
+  const currentPalette = () => colorPages.run(() => Framework.app.tools.colour.palette)
+
+  // A Save action: a throw goes to the dialog, which says so and puts the options back, and the tool gets its earlier palette again.
+  function savePalette (next) {
+    colorPages.runInDialog(() => {
       const tool = Framework.app.tools.colour
-      const next = change(tool.palette)
-      if (!next) return
-      tool.setPalette(next)
-      tool.savePalette(next)
+      writeOrRestore(() => {
+        const was = tool.palette
+        return () => tool.setPalette(was)
+      }, () => {
+        tool.setPalette(next)
+        tool.savePalette(next)
+      })
     })
   }
 
@@ -139,6 +144,15 @@ export function runPage (guard, skips, scriptVersion) {
 
   function openDialog () {
     const draft = { ...options }
+    // The draft's palette, once Add, Remove or Restore defaults has changed the pages.
+    let pages = null
+    const draftPalette = () => pages ?? currentPalette()
+    // A palette that cannot be read counts as changed, so Save tries to write the draft and says that it cannot.
+    const pagesChanged = () => {
+      if (pages === null) return false
+      const palette = currentPalette()
+      return !palette || !samePalette(pages, palette)
+    }
     const body = showSettingsDialog(dialogs, {
       prefix: CLASS_PREFIX,
       name: SCRIPT_NAME,
@@ -147,12 +161,15 @@ export function runPage (guard, skips, scriptVersion) {
       bodyId: DIALOG_ID,
       styleId: DIALOG_STYLE_ID,
       css: DIALOG_CSS,
-      changed: () => changedRows(OPTION_ROWS, draft, options).length > 0,
+      changed: () => changedRows(OPTION_ROWS, draft, options).length > 0 || pagesChanged(),
+      centerOverBoard: false,
       snapshot: snapshotSave,
       feature: settingsEntry,
       save: () => {
         saveOptions(savedOptionsStore, draft)
         applyOptions({ ...draft })
+        // Last, so a failure here still has the options' snapshot to go back to.
+        if (pagesChanged()) savePalette(pages)
       },
       copyPaste: {
         copied: () => saved.runInDialog(() => copiedSettings(savedOptionsStore)),
@@ -187,20 +204,34 @@ export function runPage (guard, skips, scriptVersion) {
       } else field(name).checked = draft[name]
       drawSample()
     }
-    const restoreDefaults = () => OPTION_ROWS.forEach((row) => {
-      draft[row.name] = DEFAULT_OPTIONS[row.name]
-      showDraft(row.name)
-    })
-    body.innerHTML = OPTIONS.map(optionRow).join('') + BOARD_TEXT_ROWS + COLOR_PAGE_ROWS
+    const restoreDefaults = () => {
+      // A disabled switch keeps its saved value: the player cannot see or undo a change to it.
+      OPTION_ROWS.filter((row) => !field(row.name).disabled).forEach((row) => {
+        draft[row.name] = DEFAULT_OPTIONS[row.name]
+        showDraft(row.name)
+      })
+      colorPages.run(() => {
+        const palette = draftPalette()
+        if (palette) pages = withoutAddedPages(palette) ?? pages
+      })
+      showPageButtons()
+    }
+    body.innerHTML = dialogBody()
+    // Another script's row cap (Auto Color Cells, Adjustable Grid Labels) is the same rule, so Wrap buttons would change nothing.
+    if (rowIsCapped(document, STYLE_ID)) {
+      field('wrapButtons').disabled = true
+      field('wrapButtons').parentElement.querySelector('small').textContent = 'Auto Color Cells or Adjustable Grid Labels already wraps this row, so this has no effect.'
+    }
     const colorPageButton = (act) => /** @type {HTMLButtonElement} */ (body.querySelector(`[data-color-page="${act}"]`))
-    const showPageButtons = () => {
-      const palette = colorPages.run(() => Framework.app.tools.colour.palette)
+    function showPageButtons () {
+      const palette = draftPalette()
       colorPageButton('add').disabled = !palette || !addColorPage(palette)
       colorPageButton('remove').disabled = !palette || !removeColorPage(palette)
     }
     for (const act of ['add', 'remove']) {
       colorPageButton(act).addEventListener('click', settingsEntry.bind((event) => {
-        changeColorPages(event.currentTarget.dataset.colorPage === 'add' ? addColorPage : removeColorPage)
+        const change = event.currentTarget.dataset.colorPage === 'add' ? addColorPage : removeColorPage
+        colorPages.run(() => { pages = change(draftPalette()) ?? pages })
         showPageButtons()
       }))
     }
@@ -226,7 +257,6 @@ export function runPage (guard, skips, scriptVersion) {
     }, true)
   }
 
-  const BOARD = '#board'
   const TOOL_BAR = '.controls-tool'
   // The buttons in the order they are drawn: the bar fills a column down, then the next one, and another script's button can sit out of page order.
   // A button of the bar that selects no tool (another script's replay button) is left out: pressing it changes no tool, so stepping would stop on it.
@@ -266,7 +296,7 @@ export function runPage (guard, skips, scriptVersion) {
     window.addEventListener('wheel', (event) => wheel.run(() => {
       if (!options.wheelMode || !event.isTrusted || hasChord(event)) return
       const target = /** @type {Element} */ (event.target)
-      const overBoard = target.closest?.(BOARD)
+      const overBoard = target.closest?.(BOARD_SELECTOR)
       if (!overBoard && !target.closest?.(TOOL_BAR)) return
       if (scrollsUnder(event.target, overBoard)) return
       const delta = wheelDelta(event)
@@ -276,7 +306,7 @@ export function runPage (guard, skips, scriptVersion) {
         event.preventDefault()
         event.stopPropagation()
         const { clientX, clientY, deltaMode } = event
-        document.querySelector(BOARD).dispatchEvent(new window.WheelEvent('wheel', { bubbles: true, cancelable: true, view: window, clientX, clientY, deltaMode, deltaY: delta }))
+        document.querySelector(BOARD_SELECTOR).dispatchEvent(new window.WheelEvent('wheel', { bubbles: true, cancelable: true, view: window, clientX, clientY, deltaMode, deltaY: delta }))
         return
       }
       event.preventDefault()

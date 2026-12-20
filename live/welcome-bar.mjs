@@ -5,11 +5,11 @@ import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
 import { assertNoCrash } from './all-scripts.mjs'
-import { clickCell, currentTool } from './board.mjs'
+import { clickCell, currentTool, selectCell } from './board.mjs'
 import { captureConsoleErrors, openPage, startPuzzle } from './page.mjs'
 import { DARK_PAGE_STYLE, settingsScript } from './scripts.mjs'
 import { installAtIdle, openFresh, openWith, reloadWith } from './session.mjs'
-import { openSettingsDialog, SECTION_LABEL } from './settings.mjs'
+import { openSettingsDialog, pastOpening, SECTION_LABEL } from './settings.mjs'
 
 const { contrastRatio } = createRequire(import.meta.url)('../test/contrast.js')
 
@@ -33,10 +33,17 @@ async function tabTo (p, button) {
   assert.fail(`${TABS} Tabs did not reach the button`)
 }
 
+// No bar goes up: it would as the script starts, so by now it would be there: a "nothing happened" window.
+/** @param {Page} p */
+export async function assertNoBar (p) {
+  await p.waitForTimeout(500)
+  assert.equal(await p.locator(WELCOME_BAR).count(), 0, 'no bar')
+}
+
 /** @param {() => import('playwright').Browser} browser @param {string} file */
 export function welcomeBarSuite (browser, file) {
   const { entry: name, editor } = settingsScript(file)
-  const barOf = (p) => p.locator(`${WELCOME_BAR}[data-welcome-bar="${file.replace('.user.js', '')}"]`)
+  const barOf = (p) => p.locator(`${WELCOME_BAR}:has([data-welcome-script="${file.replace('.user.js', '')}"])`)
 
   async function withFresh (body, { scripts = [file], ...options } = {}) {
     const { context, p, errors } = await openFresh(browser(), scripts, { seed: captureConsoleErrors, ...options })
@@ -46,12 +53,6 @@ export function welcomeBarSuite (browser, file) {
     } finally {
       await context.close()
     }
-  }
-
-  // The bar goes up as the script starts, so by now it would be there: a "nothing happened" window.
-  async function assertNoBar (p) {
-    await p.waitForTimeout(500)
-    assert.equal(await p.locator(WELCOME_BAR).count(), 0, 'no bar')
   }
 
   describe(`${name}: the welcome bar`, { concurrency: 4 }, () => {
@@ -75,10 +76,19 @@ export function welcomeBarSuite (browser, file) {
       await openOptions(barOf(p)).click()
       await p.locator(editor).waitFor({ state: 'visible' })
       assert.equal(await p.locator(WELCOME_BAR).count(), 0)
+      await pastOpening(p)
       await p.keyboard.press('Escape')
       await p.locator(editor).waitFor({ state: 'detached' })
       await reloadWith(p, [])
       await assertNoBar(p)
+    }))
+
+    it('a press on the board hides it until the next load', () => withFresh(async (p) => {
+      await barOf(p).waitFor({ state: 'visible' })
+      await clickCell(p, 3, 3)
+      await barOf(p).waitFor({ state: 'detached' })
+      await reloadWith(p, [])
+      await barOf(p).waitFor({ state: 'visible' })
     }))
 
     it('it stays out of the way of SudokuPad\'s dialogs, the Start Puzzle one included, and shows once they close', async () => {
@@ -107,7 +117,7 @@ export function welcomeBarSuite (browser, file) {
         for (const [button, dialogs] of /** @type {const} */ ([[openOptions, 1], [dismiss, 0]])) {
           await withFresh(async (p) => {
             await button(barOf(p)).waitFor({ state: 'visible' })
-            await clickCell(p, 3, 3)
+            await selectCell(p, 3, 3)
             const before = await selected(p)
             assert.equal(before.length, 1)
             const tool = await currentTool(p)
@@ -128,13 +138,14 @@ export function welcomeBarSuite (browser, file) {
       for (const button of [openOptions, dismiss]) {
         await withFresh(async (p) => {
           await button(barOf(p)).waitFor({ state: 'visible' })
-          await clickCell(p, 3, 3)
+          await selectCell(p, 3, 3)
           const before = await selected(p)
           assert.equal(before.length, 1)
           await button(barOf(p)).click()
           assert.deepEqual(await selected(p), before)
           if (button === openOptions) {
             await p.locator(editor).waitFor({ state: 'visible' })
+            await pastOpening(p)
             await p.keyboard.press('Escape')
             await p.locator(editor).waitFor({ state: 'detached' })
           }

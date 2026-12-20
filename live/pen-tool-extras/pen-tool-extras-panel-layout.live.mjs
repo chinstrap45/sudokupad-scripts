@@ -7,7 +7,7 @@ import * as extras from './pen-tool-extras-fixtures.mjs'
 import { holdUntil } from '../input.mjs'
 import { openPenTool } from '../pen.mjs'
 import { dialogButton } from '../settings.mjs'
-import { useBrowser } from '../session.mjs'
+import { IS_FIREFOX, useBrowser } from '../session.mjs'
 import { EXTRAS_EDITOR, openExtrasEditor } from '../scripts.mjs'
 import { decode } from '../pixels.mjs'
 
@@ -128,12 +128,14 @@ describe('the pen panel layout', { concurrency: false }, () => {
     return { x0: x0 / SHOT_SCALE, y0: y0 / SHOT_SCALE, x1: x1 / SHOT_SCALE, y1: y1 / SHOT_SCALE, left: box.x, top: box.y }
   }
   const checkInk = async (selector, what) => {
+    // Firefox shoots an element from the whole CSS pixel before it, so the ink's place is known only to one.
+    const centred = IS_FIREFOX ? (a, b, what) => assert.ok(Math.abs(a - b) <= 1, `${what}: ${a} vs ${b}`) : near
     const i = await ink(selector)
     const button = await rect(selector)
     const [w, h] = [i.x1 - i.x0, i.y1 - i.y0]
     near(Math.max(w, h), ICON_INK_PX, `${what}: longest side of the ink`)
-    near(i.left + (i.x0 + i.x1) / 2, button.x + button.width / 2, `${what}: ink centre across`)
-    near(i.top + (i.y0 + i.y1) / 2, button.y + button.height / 2, `${what}: ink centre down`)
+    centred(i.left + (i.x0 + i.x1) / 2, button.x + button.width / 2, `${what}: ink centre across`)
+    centred(i.top + (i.y0 + i.y1) / 2, button.y + button.height / 2, `${what}: ink centre down`)
   }
 
   it('the line mode icon is 34 px on its longest side and centred on its ink, in each of the three modes', async () => {

@@ -8,7 +8,7 @@
 <meta property="og:type" content="website">
 <meta property="og:title" content="ChinStrap's Puzzle Scripts">
 <meta property="og:description" content="Small userscripts for SudokuPad and for other puzzle sites: pen colors and marks, typed notes on the board, colors by digit, a dark page and more.">
-<meta property="og:image" content="https://raw.githubusercontent.com/chinstrap45/sudokupad-scripts/main/pictures/727b761/docs/research/site/site-preview-card.png">
+<meta property="og:image" content="../docs/research/site/site-preview-card.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="A card titled ChinStrap&#39;s Puzzle Scripts with three panels side by side: Pen Tool Extras, the pen panel with its nine color buttons; Text Anywhere, a typed note beside the board; and Auto Color Cells, board cells colored by digit with its button and color chips; and an &quot;and more!&quot; sticker in the bottom right corner">
@@ -39,7 +39,7 @@
 <body>
   <header class="banner">
     <h1>ChinStrap's Puzzle Scripts</h1>
-    <p class="lede">Userscripts for <a href="https://sudokupad.app">SudokuPad</a>. Needs <a href="https://www.tampermonkey.net/">Tampermonkey</a>, on desktop. <a href="troubleshooting.html">Install not working?</a></p>
+    <p class="lede">Userscripts for <a href="https://sudokupad.app">SudokuPad</a> and other puzzle sites. Needs <a href="https://www.tampermonkey.net/">Tampermonkey</a>, in Chrome or Firefox on desktop. <a href="troubleshooting.html">Install not working?</a> The scripts <a href="troubleshooting.html">can break at any time</a>.</p>
     <p class="credit">Designed by ChinStrap; the code is written by Claude, an AI.</p>
   </header>
   <div class="rows">
@@ -48,34 +48,34 @@
     <!-- slideshow:pen-tool-extras -->
     <div class="slideshow">
       <div class="slide-frame">
-        <img class="slide current" src="https://raw.githubusercontent.com/chinstrap45/sudokupad-scripts/main/pictures/71f8211/docs/research/pen-tool-extras/pen-tool-extras-lead.png" alt="A grid drawn on with Pen Tool Extras: a solid blue line, a solid green line, a dashed red line and a purple arrow line, with a circle, a cross and a dot in three cells, an X and a circle on two cell edges, and a circle and an X on two grid corners" width="960" height="600">
+        <img class="slide current" src="../docs/research/pen-tool-extras/pen-tool-extras-lead.png" alt="A grid drawn on with Pen Tool Extras: a solid blue line, a solid green line, a dashed red line and a purple arrow line, with a circle, a cross and a dot in three cells, an X and a circle on two cell edges, and a circle and an X on two grid corners" width="960" height="600">
         <picture>
-          <source media="(prefers-reduced-motion: no-preference)" srcset="https://raw.githubusercontent.com/chinstrap45/sudokupad-scripts/main/pictures/5c01133/docs/research/pen-tool-extras/pen-tool-extras-slide-1-color.webp">
-          <img class="slide" src="https://raw.githubusercontent.com/chinstrap45/sudokupad-scripts/main/pictures/90d6b94/docs/research/pen-tool-extras/pen-tool-extras-slide-1-color.png" alt="A teal line across the top row of the board, beside the pen panel whose first color button is now teal. Animated, the slide steps from the empty board to the line drawn in gray, to a red ring on the first color button held down so every pen button shows a color picker, to the teal picked" width="684" height="430">
+          <source media="(prefers-reduced-motion: no-preference)" srcset="../docs/research/pen-tool-extras/pen-tool-extras-slide-1-color.webp">
+          <img class="slide" src="../docs/research/pen-tool-extras/pen-tool-extras-slide-1-color.png" alt="A teal line across the top row of the board, beside the pen panel whose first color button is now teal. Animated, the slide steps from the empty board to the line drawn in gray, to a red ring on the first color button held down so every pen button shows a color picker, to the teal picked" width="684" height="430">
         </picture>
-        <img class="slide" src="https://raw.githubusercontent.com/chinstrap45/sudokupad-scripts/main/pictures/2fc3865/docs/research/pen-tool-extras/pen-tool-extras-slide-3-solid.png" alt="A solid brown line drawn across the board, from the first page of pens" width="684" height="430">
-        <img class="slide" src="https://raw.githubusercontent.com/chinstrap45/sudokupad-scripts/main/pictures/03aa891/docs/research/pen-tool-extras/pen-tool-extras-slide-4-dashed.png" alt="A dashed brown line drawn across the board, from the second page of pens" width="684" height="430">
-        <img class="slide" src="https://raw.githubusercontent.com/chinstrap45/sudokupad-scripts/main/pictures/f8dc2cc/docs/research/pen-tool-extras/pen-tool-extras-slide-5-arrow.png" alt="A brown line with arrowheads along it, from the third page of pens" width="684" height="430">
-        <img class="slide" src="https://raw.githubusercontent.com/chinstrap45/sudokupad-scripts/main/pictures/42aed60/docs/research/pen-tool-extras/pen-tool-extras-slide-6-edges.png" alt="A blue X and a blue circle on two cell edges, and two blue arrows pointing opposite ways on two more" width="684" height="430">
-        <img class="slide" src="https://raw.githubusercontent.com/chinstrap45/sudokupad-scripts/main/pictures/11e8b7f/docs/research/pen-tool-extras/pen-tool-extras-slide-7-corner.png" alt="A purple X on one grid corner and a purple circle on another" width="684" height="430">
-        <img class="slide" src="https://raw.githubusercontent.com/chinstrap45/sudokupad-scripts/main/pictures/9199740/docs/research/pen-tool-extras/pen-tool-extras-slide-8-center.png" alt="A green circle, a green cross and a green dot in the centers of three cells" width="684" height="430">
+        <img class="slide" src="../docs/research/pen-tool-extras/pen-tool-extras-slide-3-solid.png" alt="A solid brown line drawn across the board, from the first page of pens" width="684" height="430">
+        <img class="slide" src="../docs/research/pen-tool-extras/pen-tool-extras-slide-4-dashed.png" alt="A dashed brown line drawn across the board, from the second page of pens" width="684" height="430">
+        <img class="slide" src="../docs/research/pen-tool-extras/pen-tool-extras-slide-5-arrow.png" alt="A brown line with arrowheads along it, from the third page of pens" width="684" height="430">
+        <img class="slide" src="../docs/research/pen-tool-extras/pen-tool-extras-slide-6-edges.png" alt="A blue X and a blue circle on two cell edges, and two blue arrows pointing opposite ways on two more" width="684" height="430">
+        <img class="slide" src="../docs/research/pen-tool-extras/pen-tool-extras-slide-7-corner.png" alt="A purple X on one grid corner and a purple circle on another" width="684" height="430">
+        <img class="slide" src="../docs/research/pen-tool-extras/pen-tool-extras-slide-8-center.png" alt="A green circle, a green cross and a green dot in the centers of three cells" width="684" height="430">
         <picture>
-          <source media="(prefers-reduced-motion: no-preference)" srcset="https://raw.githubusercontent.com/chinstrap45/sudokupad-scripts/main/pictures/7753e57/docs/research/pen-tool-extras/pen-tool-extras-slide-9-thickness.webp">
-          <img class="slide" src="https://raw.githubusercontent.com/chinstrap45/sudokupad-scripts/main/pictures/1c5cde8/docs/research/pen-tool-extras/pen-tool-extras-slide-9-thickness.png" alt="The lines and marks at their default thickness, then every line and mark drawn thicker with the Thickness slider up" width="684" height="430">
-        </picture>
-        <picture>
-          <source media="(prefers-reduced-motion: no-preference)" srcset="https://raw.githubusercontent.com/chinstrap45/sudokupad-scripts/main/pictures/fb18cdc/docs/research/pen-tool-extras/pen-tool-extras-slide-10-opacity.webp">
-          <img class="slide" src="https://raw.githubusercontent.com/chinstrap45/sudokupad-scripts/main/pictures/a672d9a/docs/research/pen-tool-extras/pen-tool-extras-slide-10-opacity.png" alt="The lines and marks at their default opacity, then every line and mark faded with the Opacity slider down" width="684" height="430">
+          <source media="(prefers-reduced-motion: no-preference)" srcset="../docs/research/pen-tool-extras/pen-tool-extras-slide-9-thickness.webp">
+          <img class="slide" src="../docs/research/pen-tool-extras/pen-tool-extras-slide-9-thickness.png" alt="The lines and marks at their default thickness, then every line and mark drawn thicker with the Thickness slider up" width="684" height="430">
         </picture>
         <picture>
-          <source media="(prefers-reduced-motion: no-preference)" srcset="https://raw.githubusercontent.com/chinstrap45/sudokupad-scripts/main/pictures/d2b3ccf/docs/research/pen-tool-extras/pen-tool-extras-slide-11-outline.webp">
-          <img class="slide" src="https://raw.githubusercontent.com/chinstrap45/sudokupad-scripts/main/pictures/a7a8eca/docs/research/pen-tool-extras/pen-tool-extras-slide-11-outline.png" alt="A yellow line across dark cells with no white outline, harder to see, then the same line with a white outline, easy to see" width="684" height="430">
+          <source media="(prefers-reduced-motion: no-preference)" srcset="../docs/research/pen-tool-extras/pen-tool-extras-slide-10-opacity.webp">
+          <img class="slide" src="../docs/research/pen-tool-extras/pen-tool-extras-slide-10-opacity.png" alt="The lines and marks at their default opacity, then every line and mark faded with the Opacity slider down" width="684" height="430">
         </picture>
         <picture>
-          <source media="(prefers-reduced-motion: no-preference)" srcset="https://raw.githubusercontent.com/chinstrap45/sudokupad-scripts/main/pictures/5f46d8b/docs/research/pen-tool-extras/pen-tool-extras-slide-12-erase.webp">
-          <img class="slide" src="https://raw.githubusercontent.com/chinstrap45/sudokupad-scripts/main/pictures/85c9907/docs/research/pen-tool-extras/pen-tool-extras-slide-12-erase.png" alt="A red ring on the first line, where a right press is held, then the board with that whole line gone and every other line and mark still there" width="684" height="430">
+          <source media="(prefers-reduced-motion: no-preference)" srcset="../docs/research/pen-tool-extras/pen-tool-extras-slide-11-outline.webp">
+          <img class="slide" src="../docs/research/pen-tool-extras/pen-tool-extras-slide-11-outline.png" alt="A yellow line across dark cells with no white outline, harder to see, then the same line with a white outline, easy to see" width="684" height="430">
         </picture>
-        <img class="slide" src="https://raw.githubusercontent.com/chinstrap45/sudokupad-scripts/main/pictures/e90831d/docs/research/pen-tool-extras/pen-tool-extras-slide-13-settings.png" alt="A red ring on the settings button in the pen panel, beside the Pen Tool Extras settings dialog it opens: pen color presets, Thickness and Opacity, line styles, the marks each click cycles through, White outlines, and Save, Cancel and Restore defaults" width="684" height="430">
+        <picture>
+          <source media="(prefers-reduced-motion: no-preference)" srcset="../docs/research/pen-tool-extras/pen-tool-extras-slide-12-erase.webp">
+          <img class="slide" src="../docs/research/pen-tool-extras/pen-tool-extras-slide-12-erase.png" alt="A red ring on the first line, where a right press is held, then the board with that whole line gone and every other line and mark still there" width="684" height="430">
+        </picture>
+        <img class="slide" src="../docs/research/pen-tool-extras/pen-tool-extras-slide-13-settings.png" alt="A red ring on the settings button in the pen panel, beside the Pen Tool Extras settings dialog it opens: pen color presets, Thickness and Opacity, line styles, the marks each click cycles through, White outlines, and Save, Cancel and Restore defaults" width="684" height="430">
       </div>
       <div class="slide-bar" data-name="Pen Tool Extras">
         <div class="slide-captions">
@@ -106,31 +106,31 @@
     <!-- slideshow:text-anywhere -->
     <div class="slideshow">
       <div class="slide-frame">
-        <img class="slide current" src="https://raw.githubusercontent.com/chinstrap45/sudokupad-scripts/main/pictures/67af475/docs/research/text-anywhere/text-anywhere-lead.png" alt="Typed notes on and beside a sudoku: X+Y=2Z in blue and r1: 4,6 in green above the grid, A=B+5, A+B=11 and B=3, A=8 in brown in the margin, a red header X-wing with a ticked box 3 and an unticked box 9 under it, and a bold red A+B=11 in a box on a cell edge" width="960" height="600">
-        <img class="slide" src="https://raw.githubusercontent.com/chinstrap45/sudokupad-scripts/main/pictures/ac579da/docs/research/text-anywhere/text-anywhere-slide-1-type.png" alt="Three brown lines typed with Enter in the margin beside the top rows of the grid, A=B+5, A+B=11 and B=3, A=8" width="800" height="500">
+        <img class="slide current" src="../docs/research/text-anywhere/text-anywhere-lead.png" alt="Typed notes on and beside a sudoku: X+Y=2Z in blue and r1: 4,6 in green above the grid, A=B+5, A+B=11 and B=3, A=8 in brown in the margin, a red header X-wing with a ticked box 3 and an unticked box 9 under it, and a bold red A+B=11 in a box on a cell edge" width="960" height="600">
+        <img class="slide" src="../docs/research/text-anywhere/text-anywhere-slide-1-type.png" alt="Three brown lines typed with Enter in the margin beside the top rows of the grid, A=B+5, A+B=11 and B=3, A=8" width="800" height="500">
         <picture>
-          <source media="(prefers-reduced-motion: no-preference)" srcset="https://raw.githubusercontent.com/chinstrap45/sudokupad-scripts/main/pictures/2c1bca1/docs/research/text-anywhere/text-anywhere-slide-2-format.webp">
-          <img class="slide" src="https://raw.githubusercontent.com/chinstrap45/sudokupad-scripts/main/pictures/850612d/docs/research/text-anywhere/text-anywhere-slide-2-format.png" alt="A note in the margin beside the grid, open for typing and showing the raw text, ## X-wing on 6, **r2** and **r8** → c3, c7, - [x] box 1 and - [ ] box 7, then finished and formatted: a brown bold header X-wing on 6, r2 and r8 in bold with an arrow to c3, c7, a ticked and struck-through checklist item box 1 and an unticked one, box 7" width="800" height="500">
+          <source media="(prefers-reduced-motion: no-preference)" srcset="../docs/research/text-anywhere/text-anywhere-slide-2-format.webp">
+          <img class="slide" src="../docs/research/text-anywhere/text-anywhere-slide-2-format.png" alt="A note in the margin beside the grid, open for typing and showing the raw text, ## X-wing on 6, **r2** and **r8** → c3, c7, - [x] box 1 and - [ ] box 7, then finished and formatted: a brown bold header X-wing on 6, r2 and r8 in bold with an arrow to c3, c7, a ticked and struck-through checklist item box 1 and an unticked one, box 7" width="800" height="500">
         </picture>
-        <img class="slide" src="https://raw.githubusercontent.com/chinstrap45/sudokupad-scripts/main/pictures/ac21859/docs/research/text-anywhere/text-anywhere-slide-3-style.png" alt="A small green note and a large red note above the grid, and a faint blue note on the board, beside the Text Anywhere panel with its nine colors, Size slider and Opacity slider" width="800" height="500">
-        <img class="slide" src="https://raw.githubusercontent.com/chinstrap45/sudokupad-scripts/main/pictures/0d2478d/docs/research/text-anywhere/text-anywhere-slide-4-background.png" alt="A bold red formula, A+B=11, on a cell edge with no box, and a red formula, X+Y=2Z, in a pale red box that hides the grid lines under it" width="800" height="500">
+        <img class="slide" src="../docs/research/text-anywhere/text-anywhere-slide-3-style.png" alt="A small green note and a large red note above the grid, and a faint blue note on the board, beside the Text Anywhere panel with its nine colors, Size slider and Opacity slider" width="800" height="500">
+        <img class="slide" src="../docs/research/text-anywhere/text-anywhere-slide-4-background.png" alt="A bold red formula, A+B=11, on a cell edge with no box, and a red formula, X+Y=2Z, in a pale red box that hides the grid lines under it" width="800" height="500">
         <picture>
-          <source media="(prefers-reduced-motion: no-preference)" srcset="https://raw.githubusercontent.com/chinstrap45/sudokupad-scripts/main/pictures/2585b70/docs/research/text-anywhere/text-anywhere-slide-5-select.webp">
-          <img class="slide" src="https://raw.githubusercontent.com/chinstrap45/sudokupad-scripts/main/pictures/74a1388/docs/research/text-anywhere/text-anywhere-slide-5-select.png" alt="Three brown notes in the margin, A=B+5 and X+Y=2Z above the grid and r1: 4,6 in c7-9 beside row 1, then a purple drag box growing from an empty corner across them, each note outlined in purple as the box reaches it, then all three recolored blue together" width="800" height="500">
-        </picture>
-        <picture>
-          <source media="(prefers-reduced-motion: no-preference)" srcset="https://raw.githubusercontent.com/chinstrap45/sudokupad-scripts/main/pictures/e9b4435/docs/research/text-anywhere/text-anywhere-slide-6-long.webp">
-          <img class="slide" src="https://raw.githubusercontent.com/chinstrap45/sudokupad-scripts/main/pictures/0efd86a/docs/research/text-anywhere/text-anywhere-slide-6-long.png" alt="A blue four-line note in the margin, open for typing, with a red ring on the handle at its bottom right corner, then the handle dragged up and in so the note shrinks to two lines, scrolled to the end to show 2B+5=11 and B=3, A=8, with its scroll bar beside the text" width="800" height="500">
+          <source media="(prefers-reduced-motion: no-preference)" srcset="../docs/research/text-anywhere/text-anywhere-slide-5-select.webp">
+          <img class="slide" src="../docs/research/text-anywhere/text-anywhere-slide-5-select.png" alt="Three brown notes in the margin, A=B+5 and X+Y=2Z above the grid and r1: 4,6 in c7-9 beside row 1, then a purple drag box growing from an empty corner across them, each note outlined in purple as the box reaches it, then all three recolored blue together" width="800" height="500">
         </picture>
         <picture>
-          <source media="(prefers-reduced-motion: no-preference)" srcset="https://raw.githubusercontent.com/chinstrap45/sudokupad-scripts/main/pictures/d7064f9/docs/research/text-anywhere/text-anywhere-slide-7-hide.webp">
-          <img class="slide" src="https://raw.githubusercontent.com/chinstrap45/sudokupad-scripts/main/pictures/5c1208f/docs/research/text-anywhere/text-anywhere-slide-7-hide.png" alt="The board with two brown notes showing, A=B+5 and X+Y=2Z, beside the Text Anywhere panel with its eye button up, then the board with no notes showing and a red ring on the pressed eye button, which shows a closed eye" width="800" height="500">
+          <source media="(prefers-reduced-motion: no-preference)" srcset="../docs/research/text-anywhere/text-anywhere-slide-6-long.webp">
+          <img class="slide" src="../docs/research/text-anywhere/text-anywhere-slide-6-long.png" alt="A blue four-line note in the margin, open for typing, with a red ring on the handle at its bottom right corner, then the handle dragged up and in so the note shrinks to two lines, scrolled to the end to show 2B+5=11 and B=3, A=8, with its scroll bar beside the text" width="800" height="500">
         </picture>
         <picture>
-          <source media="(prefers-reduced-motion: no-preference)" srcset="https://raw.githubusercontent.com/chinstrap45/sudokupad-scripts/main/pictures/d1932e6/docs/research/text-anywhere/text-anywhere-slide-8-erase.webp">
-          <img class="slide" src="https://raw.githubusercontent.com/chinstrap45/sudokupad-scripts/main/pictures/9ba6105/docs/research/text-anywhere/text-anywhere-slide-8-erase.png" alt="A red ring on a green note above the grid reading A=B+5, where a right click lands, then the board with the note gone beside SudokuPad's Undo button, ringed in red" width="800" height="500">
+          <source media="(prefers-reduced-motion: no-preference)" srcset="../docs/research/text-anywhere/text-anywhere-slide-7-hide.webp">
+          <img class="slide" src="../docs/research/text-anywhere/text-anywhere-slide-7-hide.png" alt="The board with two brown notes showing, A=B+5 and X+Y=2Z, beside the Text Anywhere panel with its eye button up, then the board with no notes showing and a red ring on the pressed eye button, which shows a closed eye" width="800" height="500">
         </picture>
-        <img class="slide" src="https://raw.githubusercontent.com/chinstrap45/sudokupad-scripts/main/pictures/5cb74e1/docs/research/text-anywhere/text-anywhere-slide-9-settings.png" alt="Two green notes on the board in a fixed-width font, r4: 2,7 with a thick white halo over a grid line and A=B+5 in a yellow box, beside the settings dialog's Font, Halo, Box color and Box border rows with Fixed width, Thick and Yellow picked" width="800" height="500">
+        <picture>
+          <source media="(prefers-reduced-motion: no-preference)" srcset="../docs/research/text-anywhere/text-anywhere-slide-8-erase.webp">
+          <img class="slide" src="../docs/research/text-anywhere/text-anywhere-slide-8-erase.png" alt="A red ring on a green note above the grid reading A=B+5, where a right click lands, then the board with the note gone beside SudokuPad's Undo button, ringed in red" width="800" height="500">
+        </picture>
+        <img class="slide" src="../docs/research/text-anywhere/text-anywhere-slide-9-settings.png" alt="Two green notes on the board in a fixed-width font, r4: 2,7 with a thick white halo over a grid line and A=B+5 in a yellow box, beside the settings dialog's Font, Halo, Box color and Box border rows with Fixed width, Thick and Yellow picked" width="800" height="500">
       </div>
       <div class="slide-bar" data-name="Text Anywhere">
         <div class="slide-captions">
@@ -158,19 +158,19 @@
     <!-- slideshow:auto-color-cells -->
     <div class="slideshow">
       <div class="slide-frame">
-        <img class="slide current" src="https://raw.githubusercontent.com/chinstrap45/sudokupad-scripts/main/pictures/8f0813b/docs/research/auto-color-cells/auto-color-cells-lead.png" alt="A sudoku with its digits colored by digit: the cells of the low digits red, of 4, 5 and 6 green and of 7, 8 and 9 yellow, the empty cells white" width="960" height="600">
-        <img class="slide" src="https://raw.githubusercontent.com/chinstrap45/sudokupad-scripts/main/pictures/23ee94f/docs/research/auto-color-cells/auto-color-cells-slide-1-start.png" alt="The two boxes with coloring on, and the Auto Color Cells button under them" width="900" height="375">
-        <img class="slide" src="https://raw.githubusercontent.com/chinstrap45/sudokupad-scripts/main/pictures/af5cfb2/docs/research/auto-color-cells/auto-color-cells-slide-2-type.png" alt="A 1 typed in an empty cell, which fills with the red of its group" width="900" height="375">
-        <img class="slide" src="https://raw.githubusercontent.com/chinstrap45/sudokupad-scripts/main/pictures/20b1f3f/docs/research/auto-color-cells/auto-color-cells-slide-3-marks.png" alt="Center marks 7 and 9 typed into the next cell, which fills with the yellow of their group" width="900" height="375">
-        <img class="slide" src="https://raw.githubusercontent.com/chinstrap45/sudokupad-scripts/main/pictures/421c937/docs/research/auto-color-cells/auto-color-cells-slide-4-add.png" alt="A center mark 2 added to the same cell, from another group, so the fill goes" width="900" height="375">
-        <img class="slide" src="https://raw.githubusercontent.com/chinstrap45/sudokupad-scripts/main/pictures/831a7e7/docs/research/auto-color-cells/auto-color-cells-slide-7-off.png" alt="Coloring off: the plain boxes" width="900" height="375">
-        <img class="slide" src="https://raw.githubusercontent.com/chinstrap45/sudokupad-scripts/main/pictures/85927f1/docs/research/auto-color-cells/auto-color-cells-slide-8-menu.png" alt="The profile menu open beside the boxes: Entropic, no blue and Modular, then Edit profiles" width="900" height="375">
-        <img class="slide" src="https://raw.githubusercontent.com/chinstrap45/sudokupad-scripts/main/pictures/fd458a4/docs/research/auto-color-cells/auto-color-cells-slide-9-modular.png" alt="Modular picked: the boxes recolored in its orange, pink and yellow groups" width="900" height="375">
+        <img class="slide current" src="../docs/research/auto-color-cells/auto-color-cells-lead.png" alt="A sudoku with its digits colored by digit: the cells of the low digits red, of 4, 5 and 6 green and of 7, 8 and 9 yellow, the empty cells white" width="960" height="600">
+        <img class="slide" src="../docs/research/auto-color-cells/auto-color-cells-slide-1-start.png" alt="The two boxes with coloring on, and the Auto Color Cells button under them" width="900" height="375">
+        <img class="slide" src="../docs/research/auto-color-cells/auto-color-cells-slide-2-type.png" alt="A 1 typed in an empty cell, which fills with the red of its group" width="900" height="375">
+        <img class="slide" src="../docs/research/auto-color-cells/auto-color-cells-slide-3-marks.png" alt="Center marks 7 and 9 typed into the next cell, which fills with the yellow of their group" width="900" height="375">
+        <img class="slide" src="../docs/research/auto-color-cells/auto-color-cells-slide-4-add.png" alt="A center mark 2 added to the same cell, from another group, so the fill goes" width="900" height="375">
+        <img class="slide" src="../docs/research/auto-color-cells/auto-color-cells-slide-7-off.png" alt="Coloring off: the plain boxes" width="900" height="375">
+        <img class="slide" src="../docs/research/auto-color-cells/auto-color-cells-slide-8-menu.png" alt="The profile menu open beside the boxes: Entropic, no blue and Modular, then Edit profiles" width="900" height="375">
+        <img class="slide" src="../docs/research/auto-color-cells/auto-color-cells-slide-9-modular.png" alt="Modular picked: the boxes recolored in its orange, pink and yellow groups" width="900" height="375">
       </div>
       <div class="slide-bar" data-name="Auto Color Cells">
         <div class="slide-captions">
           <p class="slide-caption current">A board colored by digit</p>
-          <p class="slide-caption">Start</p>
+          <p class="slide-caption">Colors cells by group as you solve</p>
           <p class="slide-caption">Type a 1</p>
           <p class="slide-caption">Center marks 7 and 9</p>
           <p class="slide-caption">Add a center mark 2</p>
@@ -189,7 +189,7 @@
   </section>
   <section class="row">
     <div>
-      <div class="slide-frame"><img src="https://raw.githubusercontent.com/chinstrap45/sudokupad-scripts/main/pictures/b27843e/docs/research/dark-page/dark-page-split.png" alt="A SudokuPad puzzle page with Dark Page on: the white board and the purple number pad sit on a black page, and the other buttons are dark" width="960" height="600"></div>
+      <div class="slide-frame"><img src="../docs/research/dark-page/dark-page-split.png" alt="A SudokuPad puzzle page with Dark Page on: the white board and the purple number pad sit on a black page, and the other buttons are dark" width="960" height="600"></div>
     </div>
     <div class="row-text">
       <h2>Dark Page</h2>
@@ -199,7 +199,7 @@
   </section>
   <section class="row">
     <div>
-      <div class="slide-frame"><img src="https://raw.githubusercontent.com/chinstrap45/sudokupad-scripts/main/pictures/1361e18/docs/research/auto-rules-resizer/auto-rules-resizer.png" alt="A puzzle's long rules in a wider pane beside the board that shows them all, with a small A and a large A button in its top edge and a drag corner at two of its corners" width="960" height="600"></div>
+      <div class="slide-frame"><img src="../docs/research/auto-rules-resizer/auto-rules-resizer.png" alt="A puzzle's long rules in a wider pane beside the board that shows them all, with a small A and a large A button in its top edge and a drag corner at two of its corners" width="960" height="600"></div>
     </div>
     <div class="row-text">
       <h2>Auto Rules Resizer</h2>
@@ -210,14 +210,14 @@
   </section>
   <section class="row">
     <div>
-      <div class="slide-frame"><img src="https://raw.githubusercontent.com/chinstrap45/sudokupad-scripts/main/pictures/c9ffc1f/docs/research/ui-tweaks/ui-tweaks.png" alt="The UI Tweaks options dialog: six switches, each with a line saying what it does (Tab never switches to letters, Only the letter button switches to letters, Hide the Select button, Wrap buttons, Right-drag pans only when zoomed in, Mouse wheel changes mode), and under a Board text heading a small sample of the board (five cells holding a given, an entered digit, center marks, corner marks and a cage total) above Halo size, Halo strength, Digit size, Center mark size and Corner mark size sliders, each with its value beside it, at Off, 70%, 100%, 100% and 100%, and last a Color pages heading with the buttons Add color page and Remove last added page" width="960" height="600"></div>
+      <div class="slide-frame"><img src="../docs/research/ui-tweaks/ui-tweaks.png" alt="The UI Tweaks options dialog in two columns: on the left, under a Keys and buttons heading, six switches, each with a line saying what it does (Tab never switches to letters, Only the letter button switches to letters, Hide the Select button, Wrap buttons, Right-drag pans only when zoomed in, Mouse wheel changes mode); on the right, under a Board text heading a small sample of the board (five cells holding a given, an entered digit, center marks, corner marks and a cage total) above Halo size, Halo strength, Digit size, Center mark size and Corner mark size sliders, each with its value beside it, at Off, 70%, 100%, 100% and 100%, and below them a Color pages heading with the buttons Add color page and Remove last added page" width="960" height="600"></div>
     </div>
     <div class="row-text">
       <h2>UI Tweaks</h2>
       <p>Small changes to SudokuPad, each chosen in a settings dialog.</p>
       <ul>
         <li><strong>Tab never switches to letters</strong>: a stray Tab, a pressed Alt or an Alt+Tab leaves the number pad as it was.</li>
-        <li><strong>Halo size</strong> and <strong>Halo strength</strong>: an outline behind every number on the board, so it reads on colored cells and over pen lines, and how solid it is. A small sample board above them, and the board itself, show the result as you drag the slider; closing without Save puts the board back. A <code>*</code> after a name marks an option that can slow a very large puzzle.</li>
+        <li><strong>Halo size</strong> and <strong>Halo strength</strong>: an outline behind every number on the board, so it reads on colored cells and over pen lines, and how solid it is. A small sample board above them, and the board itself, show the result as you drag the slider; closing without Save puts the board back.</li>
         <li><strong>Digit size</strong>: bigger givens and entered digits.</li>
         <li><strong>Center mark size</strong> and <strong>Corner mark size</strong>: bigger pencil marks that stay inside their cell.</li>
         <li><strong>Mouse wheel changes mode</strong>: the wheel steps through the tool buttons.</li>
@@ -232,12 +232,12 @@
     <!-- slideshow:adjustable-grid-labels -->
     <div class="slideshow">
       <div class="slide-frame">
-        <img class="slide current" src="https://raw.githubusercontent.com/chinstrap45/sudokupad-scripts/main/pictures/8ca23a3/docs/research/adjustable-grid-labels/adjustable-grid-labels-lead.png" alt="A 9x9 sudoku numbered 1 to 9 in bold along the top and down the left, on light tan bands joined at the corner, its upper rows filling the picture; the cell r3c5 is selected, the bands behind row 3 and column 5 are shaded darker and the corner reads r3c5" width="960" height="600">
-        <img class="slide" src="https://raw.githubusercontent.com/chinstrap45/sudokupad-scripts/main/pictures/804bc1c/docs/research/adjustable-grid-labels/adjustable-grid-labels-slide-1-plain.png" alt="A 9x9 sudoku numbered 1 to 9 in small gray figures along the top and down the left, with no band behind them; one cell, row 3 and column 5, is selected, and a soft shade sits behind the 3 on the left and behind the 5 along the top, while the top-left corner reads r3c5" width="680" height="680">
-        <img class="slide" src="https://raw.githubusercontent.com/chinstrap45/sudokupad-scripts/main/pictures/1fee82b/docs/research/adjustable-grid-labels/adjustable-grid-labels-slide-2-menu.png" alt="The right part of a 9x9 sudoku and the number pad, with the Adjustable Grid Labels button's menu open above the button in the bottom row: a Sides section with two rows, 2 sides chosen and 4 sides not, a Look section with a gray color swatch beside the words Number color and under it a Size slider at 60%, a Numbering section with the rows Choose r1c1, saying top left, and Choose labelled cells, saying all, and last a Settings row" width="680" height="680">
-        <img class="slide" src="https://raw.githubusercontent.com/chinstrap45/sudokupad-scripts/main/pictures/257c959/docs/research/adjustable-grid-labels/adjustable-grid-labels-slide-3-pick.png" alt="The 11 by 11 grid with a ring while picking: the cell under the pointer, in the third row of the grid and its fourth column, is filled purple, the numbers along the top already read -2 to 8 and those down the left -1 to 9 as if it were row 1, column 1, and a pale yellow line on top of the board reads Click the cell that is row 1, column 1. Esc or a click elsewhere cancels." width="680" height="680">
-        <img class="slide" src="https://raw.githubusercontent.com/chinstrap45/sudokupad-scripts/main/pictures/50eb29a/docs/research/adjustable-grid-labels/adjustable-grid-labels-slide-4-dark.png" alt="A 9x9 sudoku with Dark Page on: the numbers 1 to 9 in white along the top and down the left, on one black frame that runs round the whole grid to the edge of the board" width="680" height="680">
-        <img class="slide" src="https://raw.githubusercontent.com/chinstrap45/sudokupad-scripts/main/pictures/23a0c36/docs/research/adjustable-grid-labels/adjustable-grid-labels-slide-5-letters.png" alt="The 11 by 11 ring grid after a pick with letters on and a labelled range that stops one cell short of the grid's far row and column: the numbers along the top read A, B, C and then 1 to 7, those down the left A, B and then 1 to 8, and the last row and column have no number" width="680" height="680">
+        <img class="slide current" src="../docs/research/adjustable-grid-labels/adjustable-grid-labels-lead.png" alt="A 9x9 sudoku numbered 1 to 9 in bold along the top and down the left, on light tan bands joined at the corner, its upper rows filling the picture; the cell r3c5 is selected, the bands behind row 3 and column 5 are shaded darker and the corner reads r3c5" width="960" height="600">
+        <img class="slide" src="../docs/research/adjustable-grid-labels/adjustable-grid-labels-slide-1-plain.png" alt="A 9x9 sudoku numbered 1 to 9 in small gray figures along the top and down the left, with no band behind them; one cell, row 3 and column 5, is selected, and a soft shade sits behind the 3 on the left and behind the 5 along the top, while the top-left corner reads r3c5" width="680" height="680">
+        <img class="slide" src="../docs/research/adjustable-grid-labels/adjustable-grid-labels-slide-2-menu.png" alt="The right part of a 9x9 sudoku and the number pad, with the Adjustable Grid Labels button's menu open above the button in the bottom row: a Sides section with two rows, 2 sides chosen and 4 sides not, a Look section with a gray color swatch beside the words Number color and under it a Size slider at 60%, a Numbering section with the rows Choose r1c1, saying top left, and Choose labelled cells, saying all, and last a Settings row" width="680" height="680">
+        <img class="slide" src="../docs/research/adjustable-grid-labels/adjustable-grid-labels-slide-3-pick.png" alt="The 11 by 11 grid with a ring while picking: the cell under the pointer, in the third row of the grid and its fourth column, is filled purple, the numbers along the top already read -2 to 8 and those down the left -1 to 9 as if it were row 1, column 1, and a pale yellow line on top of the board reads Click the cell that is row 1, column 1. Esc or a click elsewhere cancels." width="680" height="680">
+        <img class="slide" src="../docs/research/adjustable-grid-labels/adjustable-grid-labels-slide-4-dark.png" alt="A 9x9 sudoku with Dark Page on: the numbers 1 to 9 in white along the top and down the left, on one black frame that runs round the whole grid to the edge of the board" width="680" height="680">
+        <img class="slide" src="../docs/research/adjustable-grid-labels/adjustable-grid-labels-slide-5-letters.png" alt="The 11 by 11 ring grid after a pick with letters on and a labelled range that stops one cell short of the grid's far row and column: the numbers along the top read A, B, C and then 1 to 7, those down the left A, B and then 1 to 8, and the last row and column have no number" width="680" height="680">
       </div>
       <div class="slide-bar" data-name="Adjustable Grid Labels">
         <div class="slide-captions">
@@ -257,30 +257,41 @@
       <p class="actions"><a class="install" href="https://raw.githubusercontent.com/chinstrap45/sudokupad-scripts/main/adjustable-grid-labels.user.js">Install<span class="visually-hidden"> Adjustable Grid Labels</span></a><a href="adjustable-grid-labels.html">Details &rarr;</a><a class="trouble" href="troubleshooting.html">Troubleshooting</a></p>
     </div>
   </section>
+  <section class="row">
+    <div>
+      <div class="slide-frame"><img src="../docs/research/progress-backup/progress-backup.png" alt="A SudokuPad board with a purple bar over its foot that reads Restore your progress, with the date it was saved and a Restore button" width="960" height="600"></div>
+    </div>
+    <div class="row-text">
+      <h2>Progress Backup</h2>
+      <p>Keeps a copy of your saved progress and Text Anywhere notes in Tampermonkey's storage, so clearing the browser's site data does not lose them. A puzzle that opens with its progress gone offers to restore it.</p>
+      <p>Restore all, in its settings entry, brings every copy back at once. Copies stay in the same browser profile: removing the script or the browser loses them.</p>
+      <p class="actions"><a class="install" href="https://raw.githubusercontent.com/chinstrap45/sudokupad-scripts/main/progress-backup.user.js">Install<span class="visually-hidden"> Progress Backup</span></a><a class="trouble" href="troubleshooting.html">Troubleshooting</a></p>
+    </div>
+  </section>
   <h2 class="group">Other</h2>
   <section class="row">
     <div>
-      <div class="slide-frame"><img src="https://raw.githubusercontent.com/chinstrap45/sudokupad-scripts/main/pictures/1ebb489/docs/research/logic-masters-puzzle-preview/logic-masters-puzzle-preview.png" alt="A list of puzzles, each link with a small picture of its grid beside it" width="760" height="421"></div>
+      <div class="slide-frame"><img src="../docs/research/logic-masters-puzzle-preview/logic-masters-puzzle-preview.png" alt="A list of puzzles, each link with a small picture of its grid beside it" width="760" height="421"></div>
     </div>
     <div class="row-text">
       <h2>Logic Masters Puzzle Preview</h2>
-      <p>Shows puzzle preview images inline on Logic Masters <a href="https://logic-masters.de/Raetselportal/">portal</a> pages, cached between visits. Each picture has its space from the start, so the list never grows or jumps while pictures load, and a link with no picture to show keeps the space. When the site answers that it is busy, the rows still to load say they are waiting, and a click on a <strong>Busy, try later</strong> label tries that picture again. It looks up every puzzle link, the ones near the screen first (not on the search overview page, which lists hundreds of puzzles at once), one request at a time with a pause after each, so it stays gentle on the server. The first version was written by juggler, who gave permission to publish this one.</p>
+      <p>Shows puzzle preview images inline on Logic Masters <a href="https://logic-masters.de/Raetselportal/">portal</a> pages, cached between visits. Each picture has its space from the start, so the list never grows or jumps while pictures load, and a link with no picture to show keeps the space. When the site answers that it is busy, the rows still to load say they are waiting, and a click on a <strong>Busy – retry</strong> label tries that picture again. It looks up every puzzle link, the ones near the screen first (not on the search overview page, which lists hundreds of puzzles at once), one request at a time with a pause after each, so it stays gentle on the server. The first version was written by juggler, who gave permission to publish this one.</p>
       <p class="actions"><a class="install" href="https://raw.githubusercontent.com/chinstrap45/sudokupad-scripts/main/logic-masters-puzzle-preview.user.js">Install<span class="visually-hidden"> Logic Masters Puzzle Preview</span></a><a class="trouble" href="troubleshooting.html">Troubleshooting</a></p>
     </div>
   </section>
   <section class="row">
     <div>
-      <div class="slide-frame"><img src="https://raw.githubusercontent.com/chinstrap45/sudokupad-scripts/main/pictures/8d4758c/docs/research/logic-masters-list-tools/logic-masters-list-tools.png" alt="The Logic Masters observation list with a Random from this search button beside the permanent link, a Random from menu listing two saved lists, and Unobserve all solveds beside the Random: Observation list button" width="760" height="421"></div>
+      <div class="slide-frame"><img src="../docs/research/logic-masters-list-tools/logic-masters-list-tools.png" alt="The Logic Masters observation list with a Random from this search button beside the permanent link, a Random from menu listing two saved lists, and Unobserve all solveds beside the Random: Observation list button" width="760" height="421"></div>
     </div>
     <div class="row-text">
       <h2>Logic Masters List Tools</h2>
-      <p>A corner button on every Logic Masters <a href="https://logic-masters.de/Raetselportal/">portal</a> page opens a random puzzle you have not solved from your default list, and the ▾ beside it opens the menu of your lists. Picking a list there opens a puzzle from it and makes it the default; your observation list is there from the start. To add a search of your own, choose "+ Add this search" in the menu on its page. "Manage lists..." renames, reorders and removes lists, and adds one from a pasted permanent link. Beside a search's permanent link, "Random from this search" picks from it without saving it. On a puzzle it opened, Next picks again and Ignore puts the puzzle on the site's Ignore list first. On your observation list, a separate "Unobserve all solveds" button takes every solved puzzle off the list, after asking, one request every two seconds.</p>
+      <p>A corner button on every Logic Masters <a href="https://logic-masters.de/Raetselportal/">portal</a> page opens a random puzzle you have not solved from your default list, and a menu beside it adds and manages lists. On your observation list, a separate button takes every solved puzzle off it.</p>
       <p class="actions"><a class="install" href="https://raw.githubusercontent.com/chinstrap45/sudokupad-scripts/main/logic-masters-list-tools.user.js">Install<span class="visually-hidden"> Logic Masters List Tools</span></a><a class="trouble" href="troubleshooting.html">Troubleshooting</a></p>
     </div>
   </section>
   <section class="row" id="penpa-redirect">
     <div>
-      <div class="slide-frame"><img src="https://raw.githubusercontent.com/chinstrap45/sudokupad-scripts/main/pictures/e207587/docs/research/penpa-redirect/penpa-redirect.png" alt="The new Penpa+ solve page, showing a 9x9 Sudoku with its controls" width="760" height="456"></div>
+      <div class="slide-frame"><img src="../docs/research/penpa-redirect/penpa-redirect.png" alt="The new Penpa+ solve page, showing a 9x9 Sudoku with its controls" width="760" height="456"></div>
     </div>
     <div class="row-text">
       <h2>Penpa+ Redirect</h2>
@@ -290,7 +301,7 @@
   </section>
   </div>
   <p class="sticker">Questions, bugs or suggestions? Message me on Discord: <a href="https://discord.com/users/184770560356646923">@ChinStrap</a></p>
-  <footer><a href="https://github.com/chinstrap45/sudokupad-scripts">Source on GitHub</a> · <a href="changelog.html">Changelog</a> · Designed by ChinStrap, coded by Claude (AI).</footer>
+  <footer><a href="https://github.com/chinstrap45/sudokupad-scripts">Source on GitHub</a> · <a href="changelog.html">Changelog</a></footer>
   <script src="slides.js"></script>
 </body>
 </html>

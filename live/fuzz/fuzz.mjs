@@ -9,7 +9,7 @@ import { cellCentre, finishNote, gridPoint, undoAll } from '../board.mjs'
 import { goToPenPage, openPenTool, PAGE_BUTTON, PAGE_THREE } from '../pen.mjs'
 import { holdUntil, middleOf, setInputValue } from '../input.mjs'
 import { actButton, animationsDone, closeDialogWith, dialogButton, paste, STATUS } from '../settings.mjs'
-import { closeExtrasEditorWith, COLOR_BY_DIGIT_DIALOG, EXTRAS_EDITOR, openExtrasEditor, SETTINGS_SCRIPTS, settingsScript } from '../scripts.mjs'
+import { closeExtrasEditorWith, COLOR_BY_DIGIT_DIALOG, EXTRAS_EDITOR, GRID_LABELS_BUTTON, GRID_LABELS_MENU, openExtrasEditor, SETTINGS_SCRIPTS, settingsScript } from '../scripts.mjs'
 import { CORNER, FONT_BUTTON, isGrayed, MAX_HEIGHT_INPUT, MAX_WIDTH_INPUT, REFUSAL, RULES_PANE } from '../auto-rules-resizer/auto-rules-resizer-fixtures.mjs'
 import { HOLD_WAIT_MS } from '../pen-tool-extras/pen-tool-extras-fixtures.mjs'
 import { BACKGROUND_BUTTON, BOX_CUSTOM_INPUT, BOX_PICKS, CHECK_BOXES, CLEAR_BUTTON, DIALOG, HANDLES, HIDE_BUTTON, KEYPAD, PICKER_BOX, OPACITY_SLIDER as NOTE_OPACITY_SLIDER, SELECTED, SETTINGS_BUTTON, SETTINGS_EDITOR, SIZE_SLIDER as NOTE_SIZE_SLIDER, pickTextAnywhere, TEXT_BOX, TEXTS, tool as noteTool } from '../text-anywhere/text-anywhere-fixtures.mjs'
@@ -285,6 +285,14 @@ function envFor (p, puzzle, { beforeReload, reads }) {
     },
     profileEditor: (edits, save, fromMenu) => editProfiles(p, edits, save, fromMenu),
     pickProfile: (i) => pickProfileFromMenu(p, i),
+    // The menu's "Choose r1c1" item, then a press on the board at the cell's middle; a cell past the grid has no element, so the point is the grid's own.
+    async pickNumbering (row, col) {
+      await reach.press(`${GRID_LABELS_BUTTON} [data-role="menu"]`, { shows: GRID_LABELS_MENU })
+      await reach.press(`${GRID_LABELS_MENU} [data-act="pick"]`)
+      await p.mouse.click(...await gridPoint(p, [row + 0.5, col + 0.5]))
+      // A point below the board can be off a small window, where no press lands: Escape ends a pick still on, which would eat the next press.
+      await p.locator('#adjustable-grid-labels-pick-line').waitFor({ state: 'detached', timeout: 1000 }).catch(() => p.keyboard.press('Escape'))
+    },
     restartPuzzle: () => restartPuzzle(p),
     async placeNote (text, i) {
       await pickNotes()
@@ -515,7 +523,8 @@ function envFor (p, puzzle, { beforeReload, reads }) {
       reads.uiTweaksOffNote = await p.locator(`.dialog:has(${UI_TWEAKS_DIALOG}) [data-role="off-note"]`).textContent()
       const box = (id) => p.locator(`${UI_TWEAKS_DIALOG} input[data-option="${id}"]`)
       await box('hideSelect').setChecked(hideSelect)
-      await box('wrapButtons').setChecked(wrapButtons)
+      // Disabled while another script wraps the row.
+      if (await box('wrapButtons').isEnabled()) await box('wrapButtons').setChecked(wrapButtons)
       // The Tab option ends where it began: a rule says Tab never switches to letters.
       if (toggleTab) {
         const was = await box('tab').isChecked()

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Dark Page
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.7.103
+// @version      0.7.112
 // @author       ChinStrap
 // @description  Makes the page black around the puzzle, or another color chosen in a settings dialog. The control buttons, the two tool panels and the dialog's dimmed background go dark too, and puzzle colors stay as intended, unlike SudokuPad's dark mode.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/
@@ -42,6 +42,7 @@ var __exports = (() => {
   var dark_page_exports = {};
   __export(dark_page_exports, {
     BOARD_ID: () => BOARD_ID,
+    CHIP_BUTTON_ID: () => CHIP_BUTTON_ID,
     DATA_KEY: () => DATA_KEY,
     DEFAULT_COLOR: () => DEFAULT_COLOR,
     FEATURES: () => FEATURES,
@@ -58,14 +59,30 @@ var __exports = (() => {
     buildCss: () => buildCss,
     copiedSettings: () => copiedSettings,
     earlyColor: () => earlyColor,
-    lackingInternals: () => lackingInternals,
-    pastedSettings: () => pastedSettings,
     readPageColor: () => readPageColor,
     swatchIndexOf: () => swatchIndexOf
   });
 
+  // lib/boot.js
+  function inBrowser(start) {
+    if (typeof document !== "undefined") start();
+  }
+  function onSudokuPad(start) {
+    inBrowser(() => {
+      if (typeof Framework !== "undefined") return start();
+      document.addEventListener("DOMContentLoaded", () => {
+        if (typeof Framework !== "undefined") start();
+      }, { once: true });
+    });
+  }
+  function onDocumentReady(start) {
+    inBrowser(() => {
+      if (document.readyState !== "loading") return start();
+      document.addEventListener("DOMContentLoaded", () => start(), { once: true });
+    });
+  }
+
   // lib/sudokupad.js
-  // <lib:sudokupad>
   var NOTICE_HOST_ID = "sudokupad-scripts-notices";
   var SUDOKUPAD_PURPLE = "#6a1b9a";
   var REPORT_URL = "https://github.com/chinstrap45/sudokupad-scripts/issues/new";
@@ -418,10 +435,11 @@ ${stack}`;
       return reasons.map((reason) => reason.label);
     }, offNote, onOff, probe, start, catchStartup, storeFor, dialogsFor };
   }
-  // </lib:sudokupad>
 
-  // lib/write-style.js
-  // <lib:write-style>
+  // lib/basics.js
+  var isPlainObject = (value) => Boolean(value) && typeof value === "object" && !Array.isArray(value);
+  var DIALOG_PURPLE = "#6b3fa0";
+  var MIN_TARGET_PX = 24;
   function writeStyle(id, css, doc = document) {
     let style = doc.getElementById(id);
     if (!style) {
@@ -431,17 +449,8 @@ ${stack}`;
     }
     style.textContent = css;
   }
-  // </lib:write-style>
-
-  // lib/plain.js
-  // <lib:plain>
-  var isPlainObject = (value) => Boolean(value) && typeof value === "object" && !Array.isArray(value);
-  var DIALOG_PURPLE = "#6b3fa0";
-  var MIN_TARGET_PX = 24;
-  // </lib:plain>
 
   // lib/press-end.js
-  // <lib:press-end>
   var RELEASE_EVENTS = ["pointerup", "pointercancel", "mouseup", "touchend"];
   var PRESS_END_EVENTS = ["pointerup", "pointercancel"];
   function dropUntilPressEnds(types, target = window) {
@@ -459,10 +468,8 @@ ${stack}`;
     target.addEventListener("pointerdown", stop, true);
     types.forEach((type) => target.addEventListener(type, drop, true));
   }
-  // </lib:press-end>
 
   // lib/press-claim.js
-  // <lib:press-claim>
   var PRESS_CLAIM_ATTRIBUTE = "data-sudokupad-scripts-press-claimed";
   var pressClaimCount = () => Number(document.documentElement.getAttribute(PRESS_CLAIM_ATTRIBUTE)) || 0;
   function claimPress() {
@@ -476,10 +483,8 @@ ${stack}`;
       else document.documentElement.removeAttribute(PRESS_CLAIM_ATTRIBUTE);
     };
   }
-  // </lib:press-claim>
 
   // lib/settings-dialog.js
-  // <lib:settings-dialog>
   var SETTINGS_SECTION = { name: "chinstrapsscripts", label: "ChinStrap's Script Settings" };
   var FALLBACK_GROUP = "experimental";
   var TITLE_MUTED = "#777";
@@ -643,8 +648,9 @@ ${stack}`;
   };
   var titleButton = (act, word, picture) => `<button type="button" data-act="${act}" title="${word} settings" aria-label="${word} settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${picture}</svg>${word}</button>`;
   var AUTHOR = "ChinStrap";
-  function renderDialogTitle({ prefix, name }) {
-    return `<style>${dialogTitleCss(prefix)}</style><div class="${prefix}title-row"><span><b>${name}</b></span><span ${STATUS_ATTRIBUTE} role="status"></span><span class="${prefix}tools">${titleButton("copy-settings", "Copy", COPY_PASTE_PICTURES.copy)}${titleButton("paste-settings", "Paste", COPY_PASTE_PICTURES.paste)}</span></div>`;
+  function renderDialogTitle({ prefix, name, copyPaste = true }) {
+    const tools = copyPaste ? `<span class="${prefix}tools">${titleButton("copy-settings", "Copy", COPY_PASTE_PICTURES.copy)}${titleButton("paste-settings", "Paste", COPY_PASTE_PICTURES.paste)}</span>` : "";
+    return `<style>${dialogTitleCss(prefix)}</style><div class="${prefix}title-row"><span><b>${name}</b></span>${tools}</div><div ${STATUS_ATTRIBUTE} role="status"></div>`;
   }
   var BARE_BUTTON = "background: none !important; border: none !important; box-shadow: none !important; margin: 0 !important; width: auto !important; min-width: 0 !important; height: auto !important; cursor: pointer;";
   var ERROR_LOG_ATTRIBUTE = 'data-role="error-log"';
@@ -778,6 +784,8 @@ ${stack}`;
     const tools = `.${prefix}tools`;
     return [
       `.${prefix}title-row { display: flex; align-items: center; gap: 12px; }`,
+      // The name takes the room, so the buttons sit at the right end.
+      `.${prefix}title-row > span:first-child { flex: 1; }`,
       `${tools} { display: flex; align-items: center; gap: 4px; }`,
       `.${prefix}off-note { margin: 6px 0; font-size: .85rem; color: ${TITLE_MUTED}; }`,
       `.${prefix}off-note:empty { display: none; }`,
@@ -787,9 +795,10 @@ ${stack}`;
       `${tools} button:focus-visible { outline: 2px solid ${SUDOKUPAD_PURPLE} !important; outline-offset: 0; }`,
       `${tools} svg { width: 18px; height: 18px; }`,
       `${tools} svg * { fill: none !important; }`,
-      // A flex item with no intrinsic width: a long message wraps in the room the title leaves and never widens the dialog.
-      `.${prefix}title-row ${STATUS_SELECTOR} { flex: 1 1 0; min-width: 0; contain: inline-size; text-align: right; font-size: .8rem; color: ${TITLE_MUTED}; }`,
-      `.${prefix}title-row ${STATUS_SELECTOR}[data-tone="error"] { color: ${STATUS_ERROR_COLOR}; font-weight: 600; }`
+      // With no intrinsic width a long message wraps and never widens the dialog. An empty line has no height and no margin.
+      `.${prefix}title-row + ${STATUS_SELECTOR} { text-align: left; contain: inline-size; font-size: .8rem; color: ${TITLE_MUTED}; }`,
+      `.${prefix}title-row + ${STATUS_SELECTOR}:not(:empty) { margin-top: 4px; }`,
+      `.${prefix}title-row + ${STATUS_SELECTOR}[data-tone="error"] { color: ${STATUS_ERROR_COLOR}; font-weight: 600; }`
     ].join("\n");
   }
   function dialogFieldsCss(bodyId, switches = false) {
@@ -871,13 +880,28 @@ ${stack}`;
         /** @type {NodeListOf<HTMLButtonElement>} */
         dialog.querySelectorAll(TAB_STOPS)
       ).filter((el) => el.tabIndex >= 0 && !el.disabled && el.getClientRects().length > 0);
-      const [end, start] = event.shiftKey ? [stops[0], stops.at(-1)] : [stops.at(-1), stops[0]];
       const focused = doc.activeElement;
-      if (focused !== end && focused !== dialog && dialog.contains(focused)) return;
+      const at = stops.indexOf(
+        /** @type {HTMLButtonElement} */
+        focused
+      );
+      if (at < 0 && focused !== dialog && dialog.contains(focused)) return;
       event.preventDefault();
-      start.focus();
+      moveFocus(stops, at, event.shiftKey ? -1 : 1, doc);
     };
     doc.addEventListener("keydown", onKey);
+  }
+  function moveFocus(stops, at, step, doc) {
+    const from = at >= 0 || step > 0 ? at : stops.length;
+    for (let i = 1; i <= stops.length; i++) {
+      const next = stops[(from + step * i + stops.length) % stops.length];
+      next.focus({ preventScroll: true, focusVisible: true });
+      if (doc.activeElement !== next) continue;
+      if (next.tagName === "INPUT") /** @type {unknown} */
+      next.select();
+      if (!next.closest(".dialog-options")) next.scrollIntoView({ block: "nearest" });
+      return;
+    }
   }
   function actOnKeyClick(button, handler) {
     let pressed = false;
@@ -893,6 +917,26 @@ ${stack}`;
     });
   }
   var hasSwitchPicture = (doc) => Boolean(doc.defaultView?.getComputedStyle(doc.documentElement).getPropertyValue(SWITCH_PICTURE_PROPERTY).trim());
+  function wireDialog(dialog, { buttons, off, name, acts }, { doc, win }) {
+    setOffNote(dialog, off);
+    showErrorLogLinks(dialog, win);
+    for (const type of ["change", "click"]) dialog.addEventListener(type, () => showErrorLogLinks(dialog, win));
+    keepOverlayPressOffGrid(dialog, win);
+    wireActs(
+      dialog,
+      /** @type {any} */
+      acts,
+      win
+    );
+    const row = dialog.querySelector(".dialog-options");
+    if (row) {
+      row.querySelectorAll("button").forEach((button, index) => {
+        button.dataset.role = buttons[index].role;
+        actOnKeyClick(button, buttons[index].handler);
+      });
+    }
+    keepFocusInDialog(dialog, name, doc);
+  }
   function showSettingsDialog(framework, { prefix, name, version, detailsPage, bodyId, styleId, css, centerOverBoard = true, off, changed, save, snapshot, feature, copyPaste, restore, extraButtons = [], onClosed }, { doc = document, win = window } = {}) {
     if (typeof snapshot !== "function") throw new Error(`${name}: a settings dialog needs a snapshot`);
     if (!Array.isArray(off)) throw new Error(`${name}: a settings dialog needs the guard's off list`);
@@ -944,10 +988,6 @@ ${stack}`;
       /** @type {HTMLElement} */
       body.closest(".dialog")
     );
-    setOffNote(dialog, off);
-    showErrorLogLinks(dialog, win);
-    for (const type of ["change", "click"]) dialog.addEventListener(type, () => showErrorLogLinks(dialog, win));
-    keepOverlayPressOffGrid(dialog, win);
     const clearOnEdit = (event) => {
       if (event.type !== "click" || event.target?.closest?.("button")) clearError();
     };
@@ -956,22 +996,12 @@ ${stack}`;
       /** @type {Element} */
       event.target
     ));
-    wireActs(dialog, { ...copyPaste, snapshot, feature }, win);
     if (onClosed) watchDialogClosed(body, onClosed, feature, { doc, win });
-    const row = dialog?.querySelector(".dialog-options");
-    if (row) {
-      row.querySelectorAll("button").forEach((button, index) => {
-        button.dataset.role = buttons[index].role;
-        actOnKeyClick(button, buttons[index].handler);
-      });
-    }
-    keepFocusInDialog(dialog, name, doc);
+    wireDialog(dialog, { buttons, off, name, acts: { ...copyPaste, snapshot, feature } }, { doc, win });
     return body;
   }
-  // </lib:settings-dialog>
 
   // lib/color-math.js
-  // <lib:color-math>
   var clamp255 = (x) => Math.max(0, Math.min(255, x));
   var LIGHT_TEXT = "#dddddd";
   var DARK_TEXT = "#222222";
@@ -1026,10 +1056,8 @@ ${stack}`;
     if (!rgb) throw new RangeError(`color-math: ${background} is not a color`);
     return contrastRatio(rgb, parseColor(light)) >= contrastRatio(rgb, parseColor(dark)) ? light : dark;
   }
-  // </lib:color-math>
 
   // lib/settings-table.js
-  // <lib:settings-table>
   function sameValue(a, b) {
     return a === b || isPlainObject(a) && isPlainObject(b) && Object.keys(a).every((name) => a[name] === b[name]);
   }
@@ -1045,7 +1073,6 @@ ${stack}`;
     else store.setData(row.key, value);
   }
   var saveTable = (store, rows, values) => rows.forEach((row) => saveRow(store, row, values[row.name]));
-  // </lib:settings-table>
 
   // src/dark-page/page-color.js
   var DATA_KEY = "DarkPage_color";
@@ -1082,6 +1109,9 @@ ${stack}`;
   var TRAY_BUTTON = "button:not([data-key])";
   var RULES_FONT_BAR_ID = "auto-rules-resizer-font";
   var SCRIPT_BUTTONS = [`#${RULES_FONT_BAR_ID} button`];
+  var CHIP_BUTTON_ID = "control-colorbydigit";
+  var OFF_CHIPS = `#${CHIP_BUTTON_ID}:has([data-role="switch"][data-on="false"]) [data-role="chips"]`;
+  var OFF_CHIP_INK = "#bbbbbb";
   var TRAY_BG = "#1d1a20";
   var OVERLAY_BG = "rgb(0 0 0 / 0.6)";
   var PAGE_COLOR_VAR = "--dark-page-color";
@@ -1113,7 +1143,10 @@ ${stack}`;
       pageRule(TRAY_PANELS.map((panel) => `${panel} button[aria-pressed="true"]`), `background-color: ${TRAY_BG}`),
       pageRule(TRAYS, `background-color: ${TRAY_BG}`),
       pageRule([".dialog-overlay"], `background-color: ${OVERLAY_BG}`),
-      pageRule([".controls-input::after"], `border-color: ${BUTTON_BORDER}`)
+      pageRule([".controls-input::after"], `border-color: ${BUTTON_BORDER}`),
+      // The outline round the run is the one rect with no fill.
+      pageRule([`${OFF_CHIPS} rect:not([fill="none"])`], `fill: ${BUTTON_BG}`),
+      pageRule([`${OFF_CHIPS} text`], `fill: ${OFF_CHIP_INK}`)
     ];
     return [
       rule(PAGE, `background-color: ${pageColor}`, `${PAGE_COLOR_VAR}: ${pageColor}`),
@@ -1263,7 +1296,6 @@ ${stack}`;
       }, save: saveColor }
     });
     function start() {
-      if (typeof Framework === "undefined") return document.addEventListener("DOMContentLoaded", startPage, { once: true });
       guard.probe({ roots: { Framework } });
       const saved = savedPageColor.run(() => readPageColor(Framework), () => pageColor);
       if (saved !== pageColor) {
@@ -1274,13 +1306,11 @@ ${stack}`;
       if (typeof Framework.getApp !== "function") return addEntry();
       return Framework.getApp().then(addEntry);
     }
-    const startPage = guard.catchStartup(start);
-    if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", startPage);
-    else startPage();
+    onDocumentReady(() => onSudokuPad(guard.catchStartup(start)));
   }
 
   // src/dark-page/dark-page.js
-  var VERSION = "0.7.103";
+  var VERSION = "0.7.112";
   var SCRIPT_ID = "dark-page";
   var SCRIPT_NAME = "Dark Page";
   var FEATURES = {
@@ -1298,7 +1328,7 @@ ${stack}`;
     }
   };
   var scriptGuard = createGuard({ script: SCRIPT_ID, name: SCRIPT_NAME, version: VERSION, features: FEATURES });
-  if (typeof document !== "undefined") runPage(scriptGuard, { name: SCRIPT_NAME, version: VERSION });
+  inBrowser(() => runPage(scriptGuard, { name: SCRIPT_NAME, version: VERSION }));
   return __toCommonJS(dark_page_exports);
 })();
 

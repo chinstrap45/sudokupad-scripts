@@ -1,7 +1,7 @@
 // Not a check itself, so `live/**/*.live.mjs` skips it.
 // The keys are typed out here, not imported from the script (docs/adr/0001-live-tests-type-storage-keys.md).
 
-import { createRequire } from 'node:module'
+import { HOLD_TO_EDIT_MS } from '../../lib/hold-to-edit.js'
 import { openWith, reloadWith, scriptSource } from '../session.mjs'
 import { TEXT_ANYWHERE_BUTTON as TOOL_BUTTON, TEXT_ANYWHERE_EDITOR as SETTINGS_EDITOR } from '../scripts.mjs'
 import { currentTool, gridPoint, noteStart, NOTES_PREFIX, pickTool, plantNotes, puzzleKey, SELECTED, TEXT_BOX, TEXTS, texts } from '../board.mjs'
@@ -10,12 +10,10 @@ import { holdUntil } from '../input.mjs'
 /** @typedef {import('playwright').Page} Page */
 /** @typedef {number[]} Point */
 
-const { HOLD_TO_EDIT_MS } = createRequire(import.meta.url)('../../text-anywhere.user.js')
-
 export const SCRIPT_FILE = 'text-anywhere.user.js'
 export const script = scriptSource(SCRIPT_FILE)
 
-// The undo mark's pen value (`UNDO_MARK.pen` in lib/undo-marks.js, which the script does not export) and how many undo-stack entries one mark group adds with a cell selected: 6 or 7 (with none selected, SudokuPad records fewer).
+// The undo mark's pen value (`UNDO_MARK.pen` in src/text-anywhere/undo-marks.js, which the script does not export) and how many undo-stack entries one mark group adds with a cell selected: 6 or 7 (with none selected, SudokuPad records fewer).
 export const UNDO_MARK_PEN = 'ß'
 export const MARK_ENTRIES = [6, 7]
 export const undoMarkCount = (p) => p.evaluate((pen) => Framework.app.puzzle.undoStack.filter((e) => String(e).startsWith(`pe:${pen}`)).length, UNDO_MARK_PEN)

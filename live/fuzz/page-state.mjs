@@ -9,8 +9,9 @@ import { POLL_MS } from '../settle.mjs'
 import { COLOR_BY_DIGIT_BUTTON, COLOR_BY_DIGIT_MODE_KEY } from '../scripts.mjs'
 import { rulesPaneFits } from './rules.mjs'
 
-const { stateFromStored, activeGroups, storedMode, modeWord, buttonLabel } = createRequire(import.meta.url)('../../auto-color-cells.user.js')
-const { boxFill, readBoxColor, noteBackdrop, NOTE_OWN_COLOR_VAR } = createRequire(import.meta.url)('../../text-anywhere.user.js')
+const { stateFromStored, activeGroups, storedMode, modeWord, buttonLabel } = createRequire(import.meta.url)('../../src/auto-color-cells/auto-color-cells.js')
+const { PICK_PREFIX } = createRequire(import.meta.url)('../../src/adjustable-grid-labels/adjustable-grid-labels.js')
+const { boxFill, readBoxColor, noteBackdrop, NOTE_OWN_COLOR_VAR } = createRequire(import.meta.url)('../../src/text-anywhere/text-anywhere.js')
 // A note whose middle is this close to the board's edge may be read on either side of it: the page's box and the script's own differ by a fraction of a pixel.
 const EDGE_PX = 2
 
@@ -27,7 +28,7 @@ const MODE_KEYS = [COLOR_BY_DIGIT_MODE_KEY, 'ColorByDigit_mode', 'ColorByDigit_a
 // reads the finished fit, and a pane that never fits is still read and reported.
 const RULES_FIT_MS = 2000
 
-const readDom = ({ colorByDigitButton, texts, seenTexts, boxedTexts, boxKey, profilesKey, sizingKeyPrefix, expectRules, penToolName, noteToolName, noteBackground, noteBusy, keypad, ownColorVar, modeKeys }) => {
+const readDom = ({ pickPrefix, colorByDigitButton, texts, seenTexts, boxedTexts, boxKey, profilesKey, sizingKeyPrefix, expectRules, penToolName, noteToolName, noteBackground, noteBusy, keypad, ownColorVar, modeKeys }) => {
   const puzzle = Framework.app.puzzle
   const rootVar = (name) => window.getComputedStyle(document.documentElement).getPropertyValue(name).trim()
   const colorVars = (prefix) => Array.from({ length: 9 }, (_, i) => rootVar(`${prefix}${i + 1}`))
@@ -56,10 +57,18 @@ const readDom = ({ colorByDigitButton, texts, seenTexts, boxedTexts, boxKey, pro
     ownFontPx = parseFloat(window.getComputedStyle(bare).fontSize)
     bare.remove()
   }
-  // The puzzle's saved sizing (`{ v, data: { nudgePx } }`, under a key of the puzzle's own), whose `nudgePx` is the font offset the A buttons keep; none saved is 0.
-  const sizingKey = Object.keys(window.localStorage).find((k) => k.replace(/^svencodes_/, '').startsWith(sizingKeyPrefix))
-  const fontOffsetPx = sizingKey ? JSON.parse(window.localStorage.getItem(sizingKey)).data.nudgePx : 0
+  // The `data` of the saved row whose key starts with `prefix` (`{ v, data }`, under a key of the puzzle's own), or null when none is saved.
+  const savedData = (prefix) => {
+    const key = Object.keys(window.localStorage).find((k) => k.replace(/^svencodes_/, '').startsWith(prefix))
+    return key ? JSON.parse(window.localStorage.getItem(key)).data : null
+  }
+  // The puzzle's saved sizing, whose `nudgePx` is the font offset the A buttons keep; none saved is 0.
+  const fontOffsetPx = savedData(sizingKeyPrefix)?.nudgePx ?? 0
+  // The puzzle's saved pick, `{ row, col }`.
+  const pick = savedData(pickPrefix)
+  const numberingPick = pick ? { ...pick, rows: puzzle.rows, cols: puzzle.cols } : null
   return {
+    numberingPick,
     undoDepth: puzzle.undoStack.length,
     cells: JSON.parse(puzzle.serializeState()).cells,
     penState: puzzle.cells.flatMap((cell) => cell.pen.map((entry) => strokeOf(String(entry)))),
@@ -109,7 +118,7 @@ const withExpectedFills = (p, boxedNotes, boxColor, board) => p.evaluate(([notes
 // `expectRules` says whether the puzzle has rules text. A puzzle that does must show the pane (or the read throws); the snapshot's `rulesPane` is null when no pane is shown.
 /** @param {import('playwright').Page} p @param {{ expectRules: boolean }} options */
 export async function readPageState (p, { expectRules }) {
-  const args = { colorByDigitButton: COLOR_BY_DIGIT_BUTTON, texts: TEXTS, seenTexts: SEEN_TEXTS, boxedTexts: TEXT_BGS, boxKey: BOX_KEY, profilesKey: PROFILES_KEY, sizingKeyPrefix: SIZING_KEY_PREFIX, expectRules, penToolName: PEN_TOOL, noteToolName: NOTE_TOOL, noteBackground: BACKGROUND_BUTTON, noteBusy: NOTE_BUSY, keypad: KEYPAD, ownColorVar: NOTE_OWN_COLOR_VAR, modeKeys: MODE_KEYS }
+  const args = { colorByDigitButton: COLOR_BY_DIGIT_BUTTON, texts: TEXTS, seenTexts: SEEN_TEXTS, boxedTexts: TEXT_BGS, boxKey: BOX_KEY, profilesKey: PROFILES_KEY, sizingKeyPrefix: SIZING_KEY_PREFIX, expectRules, penToolName: PEN_TOOL, noteToolName: NOTE_TOOL, noteBackground: BACKGROUND_BUTTON, noteBusy: NOTE_BUSY, keypad: KEYPAD, ownColorVar: NOTE_OWN_COLOR_VAR, modeKeys: MODE_KEYS, pickPrefix: PICK_PREFIX }
   let dom = await p.evaluate(readDom, args)
   for (const deadline = Date.now() + RULES_FIT_MS; dom.rulesPane !== null && !rulesPaneFits(dom.rulesPane) && Date.now() < deadline;) {
     await sleep(POLL_MS)

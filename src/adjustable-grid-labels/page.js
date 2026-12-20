@@ -2,18 +2,18 @@ import { arrowMenuCss, MENU_ROW_CSS, MENU_MUTED, MENU_ACTIVE_FILL, MENU_ACTIVE_I
 import { BOTTOM_ROW_CSS, installBottomRowButton } from '../../lib/bottom-row.js'
 import { showButtonSwitch } from '../../lib/button-switch.js'
 import { parseColor, toHex } from '../../lib/color-math.js'
-import { inkReader } from '../../lib/ink.js'
+import { inkReader } from './ink.js'
 import { nameToolButton } from '../../lib/off-button.js'
-import { rem, PRIMARY_BUTTON, MIN_TARGET_PX } from '../../lib/plain.js'
+import { rem, PRIMARY_BUTTON, MIN_TARGET_PX, writeStyle } from '../../lib/basics.js'
 import { pressIsClaimed, claimPress } from '../../lib/press-claim.js'
 import { dropUntilPressEnds } from '../../lib/press-end.js'
 import { SWITCH_CLASS, PRESS_LAYER, snapshotStore, addSettingsEntry, showSettingsDialog } from '../../lib/settings-dialog.js'
 import { tableKeys, changedRows, withPasted } from '../../lib/settings-table.js'
+import { watchPageStyles } from '../../lib/page-style-watch.js'
 import { installSliderGuards, sliderCss } from '../../lib/slider-row.js'
 import { currentPuzzleKey } from '../../lib/store.js'
 import { SUDOKUPAD_PURPLE, NOTICE_BAR_CSS } from '../../lib/sudokupad.js'
-import { writeStyle } from '../../lib/write-style.js'
-import { darkPageColor, darkPage, labelGroup, drawnBoxes, screenshotRule } from './board.js'
+import { darkPageColor, darkPage, labelGroup, drawnBoxes, halfOuterBorder, screenshotRule } from './board.js'
 import { sideLabels, labelPlacements, selectionBands, BAND_PER_FONT, bandRects, fitDecision, bandRuns, BOARD_SELECTOR, FRAME_ID, frameHole, cellsName, cornerBox, cornerName, cellMiddle, penSpot, cellsTouching, pairedReach, r1c1For, labelledRangeIn, rangeOfCells, numberingOf, cellAtPoint } from './labels.js'
 import { RUN_CLASS, darkFrame, fixedNumbers, highlightFill, shownHighlight, buildCss, BUTTON_NAME, BUTTON, MENU, ARROW, MENU_SIZE_ID, ROW_CLASS, sizeRow, MENU_SLIDER_ROW, colorRow, frameRow, renderMenu, buttonLabel, ICON_INK_VAR, ICON_INK, ICON_INK_ON_DARK, iconHtml, DIALOG_ID, DIALOG_CSS } from './look.js'
 import { SCRIPT_NAME, CLASS_PREFIX, STYLE_ID, GROUP_ID, R1C1_ROW_ATTR, R1C1_COL_ATTR, SVG_NS } from './names.js'
@@ -23,10 +23,9 @@ import { loadPick, savePick, forgetPick, loadLabelledRange, saveLabelledRange, f
 // Starts the script on a SudokuPad page: `guard` is the entry's, `skips` is filled with what a feature's failure undoes (`FEATURES`' `onSkip`s).
 /**
  * @param {ReturnType<typeof import('../../lib/sudokupad.js').createGuard>} guard
- * @param {Record<string, () => void>} skips
- * @param {string} scriptVersion the script's version
+ * @param {{ version: string, skips: Record<string, () => void> }} entry
  */
-export function runPage (guard, skips, scriptVersion) {
+export function runPage (guard, { version: scriptVersion, skips }) {
   const { saved, labels, settings: settingsEntry, pick, button, highlight } = guard.features
   const removeLabels = () => {
     document.getElementById(GROUP_ID)?.remove()
@@ -75,33 +74,29 @@ export function runPage (guard, skips, scriptVersion) {
     const cellSize = renderer.constructor.CellSize
     const band = BAND_PER_FONT * Number.parseFloat(window.getComputedStyle(probe).fontSize)
     const sides = sidesOn(settings.sides)
-    labelBands = bandRects({ rows, cols }, cellSize, sides, band, reach)
+    labelBands = bandRects({ rows, cols }, cellSize, sides, band, reach, halfOuterBorder(svg))
     const bands = labelBands.map(({ side, ...box }) => {
       const rect = document.createElementNS(SVG_NS, 'rect')
       Object.entries(box).forEach(([name, value]) => rect.setAttribute(name, value))
       return rect
     })
-    const runs = bandRuns(labelBands).map(({ side, width, paint, ...ends }) => {
+    const runs = bandRuns(labelBands).map(({ side, flood, ...ends }) => {
       const id = `${RUN_CLASS}-${side}`
-      const gradient = document.createElementNS(SVG_NS, 'linearGradient')
-      gradient.id = id
-      gradient.setAttribute('gradientUnits', 'userSpaceOnUse')
-      Object.entries(paint).forEach(([name, value]) => gradient.setAttribute(name, /** @type {any} */ (value)))
-      gradient.append(...[0, 1].map((offset) => {
-        const stop = document.createElementNS(SVG_NS, 'stop')
-        stop.setAttribute('offset', String(offset))
-        stop.setAttribute('stop-opacity', String(offset))
-        return stop
-      }))
+      const filter = document.createElementNS(SVG_NS, 'filter')
+      filter.id = id
+      filter.setAttribute('filterUnits', 'userSpaceOnUse')
+      // The band's color as written, not mixed in linear light.
+      filter.setAttribute('color-interpolation-filters', 'sRGB')
+      Object.entries(flood).forEach(([name, value]) => filter.setAttribute(name, /** @type {any} */ (value)))
+      filter.append(document.createElementNS(SVG_NS, 'feFlood'))
       const run = document.createElementNS(SVG_NS, 'line')
-      run.style.stroke = `url(#${id})`
+      run.style.filter = `url(#${id})`
       Object.entries(ends).forEach(([name, value]) => run.setAttribute(name, /** @type {any} */ (value)))
-      run.style.strokeWidth = /** @type {any} */ (width)
-      return { gradient, run }
+      return { filter, run }
     })
     // In `defs`, which no box counts; with all four sides on there are no runs and no `defs`.
     const defs = runs.length > 0 ? [document.createElementNS(SVG_NS, 'defs')] : []
-    defs.forEach((element) => element.append(...runs.map(({ gradient }) => gradient)))
+    defs.forEach((element) => element.append(...runs.map(({ filter }) => filter)))
     group.replaceChildren(screenshotRule(), ...defs, ...runs.map(({ run }) => run), ...bands, ...labelPlacements(drawnLabels, cellSize, labelBands, inkOf).map(({ text, x, y }) => {
       const label = document.createElementNS(SVG_NS, 'text')
       label.setAttribute('x', /** @type {any} */ (x))
@@ -529,7 +524,7 @@ export function runPage (guard, skips, scriptVersion) {
   // hex of its own takes from the default or the page (the numbers) or mixes with the band under it (the highlight).
   const COLOR_SHOWN = {
     color: (values) => ({ value: chosenHex(values.color) || unchosenColor(values), readout: chosenHex(values.color) || (values.color === QUIET_COLOR ? 'default' : 'page text color'), unset: values.color === DEFAULT_SETTINGS.color }),
-    band: (values) => ({ value: values.band, readout: values.band, unset: values.band === DEFAULT_SETTINGS.band }),
+    band: (values) => ({ value: values.band, readout: values.band === DEFAULT_SETTINGS.band ? 'default' : values.band, unset: values.band === DEFAULT_SETTINGS.band }),
     highlightColor: (values) => ({ value: shownHighlight(values, darkPage(), darkPageColor()), readout: values.highlightColor || 'band tint', unset: !values.highlightColor })
   }
   function drawControl (root, name, values) {
@@ -703,29 +698,26 @@ export function runPage (guard, skips, scriptVersion) {
       if (range) saveLabelledRange(pickStore, currentPuzzleKey(), range)
     })))
     applySettings(read)
-    // Dark Page can turn on, off or change its color while the page is open, and its style is in the head or, when it ran before there was one, on <html>.
-    labels.run(() => {
-      let wasDark = darkPage()
-      new window.MutationObserver(labels.bind(() => {
-        const dark = darkPage()
-        if (dark === wasDark) return
-        wasDark = dark
-        paintLabels()
-      })).observe(document.documentElement, { childList: true, subtree: true, characterData: true })
-    })
     addSettingsEntry(dialogs, settingsEntry, { name: 'adjustablegridlabels', content: SCRIPT_NAME, open: openDialog })
     button.run(() => {
       installButton(); buttonMenu.listen(); listenForMenuControls()
       guard.onOff(button, () => { showButtonState(); buttonMenu.redraw() })
-      // The icon's ink follows Dark Page too, whether or not the labels feature runs.
-      let inkWasDark = darkPage()
-      new window.MutationObserver(button.bind(() => {
-        const dark = darkPage()
-        if (dark === inkWasDark) return
-        inkWasDark = dark
-        showButtonState()
-      })).observe(document.documentElement, { childList: true, subtree: true, characterData: true })
     })
+    // Dark Page can turn on, off or change its color while the page is open; the labels and the button's icon follow. One watch for both,
+    // set up under the button when the labels are off.
+    const followDarkPage = () => {
+      let wasDark = darkPage()
+      watchPageStyles(() => {
+        // Guarded by whichever feature still runs, so one turning off leaves the other following.
+        const dark = (labels.off ? button : labels).run(darkPage, () => wasDark)
+        if (dark === wasDark) return
+        wasDark = dark
+        paintLabels()
+        button.run(showButtonState)
+      }, { attributes: true })
+    }
+    labels.run(followDarkPage)
+    if (labels.off) button.run(followDarkPage)
   }
   Object.assign(skips, { removeLabels, stopSelection, endPick: () => endPick?.(), closeButtonMenu: () => buttonMenu.close() })
   guard.start(start)

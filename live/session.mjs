@@ -1,11 +1,12 @@
-// Shared by the live checks: one Chromium per test file, and every script a check runs on SudokuPad put onto the page at one of the
+// Shared by the live checks: one browser per test file (Chromium, or Firefox under `LIVE_BROWSER`), and every script a check runs on SudokuPad put onto the page at one of the
 // three times a userscript can load (live/README.md § Injection time). Only this module injects a script; live/README.md § Injection
 // time names the checks that load one another way and why. Not a check itself, so `live/**/*.live.mjs` skips it.
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { after, before } from 'node:test'
-import { chromium } from 'playwright'
-import { gotoLivePuzzle, gotoPuzzle, plantPictureSettings, MODES, newPage, PICTURE_CONTEXT, startPuzzle, saveSettings } from './page.mjs'
+import { chromium, firefox } from 'playwright'
+import { contextOptionsFor, gotoLivePuzzle, gotoPuzzle, plantPictureSettings, MODES, newPage, PICTURE_CONTEXT, startPuzzle, saveSettings } from './page.mjs'
+import { BROWSER, browserFrom, IS_FIREFOX } from './run-browser.mjs'
 import { publishedScriptFiles, scriptFiles, scriptSource } from '../script-registry.js'
 
 /** @typedef {import('playwright').Page} Page */
@@ -48,7 +49,21 @@ export const missingBefore = (owner, name) => `;Framework.getApp().then(() => {
   Framework.getApp().then(() => { owner[${JSON.stringify(name)}] = original })
 });\n`
 
-// Launches one Chromium before the file's tests and closes it after them; call it at the top of a test file. Returns a
+const BROWSER_TYPES = { chromium, firefox }
+
+export { browserFrom, IS_FIREFOX }
+
+// The options of a test or suite that relies on Chromium's own behavior, which `reason` names: in Firefox it skips, and the reason is
+// its skip line (live/README.md § Running in Firefox).
+/** @type {(reason: string, browser?: string) => { skip: string | false }} */
+export const chromiumOnly = (reason, browser = BROWSER) => ({ skip: browser === 'firefox' && `Chromium only: ${reason}` })
+
+// The prefs that give a page of Playwright's Firefox the clipboard, which `contextOptionsFor` of page.mjs asks no permission for.
+const FIREFOX_CLIPBOARD = { 'dom.events.asyncClipboard.readText': true, 'dom.events.testing.asyncClipboard': true }
+/** @type {<T extends import('playwright').LaunchOptions>(options?: T) => T | undefined} */
+const forLaunch = (options) => BROWSER === 'firefox' ? /** @type {any} */ ({ ...options, firefoxUserPrefs: { ...FIREFOX_CLIPBOARD, ...options?.firefoxUserPrefs } }) : options
+
+// Launches one browser before the file's tests and closes it after them; call it at the top of a test file. Returns a
 // function that gives the browser, since it exists only once the tests start. `launchOptions` go to Playwright's launch.
 /**
  * @param {import('playwright').LaunchOptions} [launchOptions]
@@ -57,26 +72,41 @@ export const missingBefore = (owner, name) => `;Framework.getApp().then(() => {
 export function useBrowser (launchOptions) {
   /** @type {Browser} */
   let browser
-  before(async () => { browser = await chromium.launch(launchOptions) })
+  before(async () => { browser = await BROWSER_TYPES[BROWSER].launch(forLaunch(launchOptions)) })
   after(async () => { await browser?.close() })
   return () => browser
 }
 
-// Launches a Chromium context that keeps its profile in `profileDir` (the cache and storage a second launch finds again), for a check
+// Launches a browser context that keeps its profile in `profileDir` (the cache and storage a second launch finds again), for a check
 // of what a script keeps between browser sessions. Every page of it has peeking Sven off. The caller closes it.
 /**
  * @param {string} profileDir
  * @param {Parameters<import('playwright').BrowserType['launchPersistentContext']>[1]} [options]
  */
 export async function launchPersistent (profileDir, options) {
-  const context = await chromium.launchPersistentContext(profileDir, { ...PICTURE_CONTEXT, ...options })
+  const context = await BROWSER_TYPES[BROWSER].launchPersistentContext(profileDir, contextOptionsFor(BROWSER, { ...PICTURE_CONTEXT, ...forLaunch(options) }))
   await plantPictureSettings(context)
   return context
 }
 
 // A script is a file name from SCRIPT_FILES, or `{ code }` for text of the test's own, such as a script with a break planted.
 /** @param {Script} script */
-const codeOf = (script) => typeof script === 'string' ? scriptSource(script) : script.code
+const codeOf = (script) => withGmStorage(typeof script === 'string' ? scriptSource(script) : script.code)
+
+// Where `withGmStorage` keeps Tampermonkey's storage: a suite that clears the site's data leaves these keys, as a browser leaves the extension's.
+export const GM_PREFIX = '__gm__:'
+// No userscript manager runs here, so a script that is granted Tampermonkey's storage gets the three calls ahead of it, on the page's
+// localStorage under GM_PREFIX. `npm run test:tampermonkey` runs it on the real ones.
+/** @param {string} code */
+export const withGmStorage = (code) => {
+  if (!/^\/\/ @grant\s+GM_/m.test(code)) return code
+  return `;{
+  window.GM_getValue = (key, fallback) => { const held = window.localStorage.getItem('${GM_PREFIX}' + key); return held === null ? fallback : JSON.parse(held) }
+  window.GM_setValue = (key, value) => window.localStorage.setItem('${GM_PREFIX}' + key, JSON.stringify(value))
+  window.GM_listValues = () => Object.keys(window.localStorage).filter((key) => key.startsWith('${GM_PREFIX}')).map((key) => key.slice(${GM_PREFIX.length}))
+}
+${code}`
+}
 
 const checkMode = (mode) => assert.ok(MODES.includes(mode), `no injection mode ${mode}`)
 
@@ -144,7 +174,7 @@ export async function addPage (context, scripts, { mode = 'after-start', seed, e
  */
 export async function openWith (browser, scripts, { contextOptions = {}, ...options } = {}) {
   checkMode(options.mode ?? 'after-start')
-  const context = await browser.newContext({ ...PICTURE_CONTEXT, ...contextOptions })
+  const context = await browser.newContext(contextOptionsFor(BROWSER, { ...PICTURE_CONTEXT, ...contextOptions }))
   return { context, ...await addPage(context, scripts, options) }
 }
 

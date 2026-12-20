@@ -8,8 +8,7 @@ import { makeProfileEdits, PROFILE_EDITS } from './fuzz.mjs'
 import { fakeTargets } from './fake-target.mjs'
 import { SETTINGS_SCRIPTS } from '../scripts.mjs'
 import { FUZZ_PUZZLES, puzzleByName } from './puzzle-set.mjs'
-import { scriptFiles, libBlockNames } from '../../script-registry.js'
-import { readFileSync } from 'node:fs'
+import { scriptFiles, libsOf, entryOf, savesSettings } from '../../script-registry.js'
 
 const KIND_SCRIPTS = Object.fromEntries(KINDS.map((k) => [k.kind, k.scripts]))
 const START_KINDS = KINDS.filter((k) => k.start).map((k) => k.kind)
@@ -25,19 +24,21 @@ const kindsDrawn = (seed, count) => (kind) => {
   if (!drawn.has(key)) drawn.set(key, actionsOf(sample(seed, count)))
   return drawn.get(key).filter((a) => a.kind === kind)
 }
-// What each script takes is its own reader's say: how many settings its `pastedSettings` takes from `text`, through the upgrade its Paste passes where it has one. A refused text is one it takes none from.
+// What each script takes is its own reader's say: how many settings `pastedSettings` takes from `text` with its readers, through the upgrade its Paste passes where it has one. A refused text is one it takes none from.
 const taken = (script, text) => {
-  try { return Object.keys(script.pastedSettings(text, script.READERS, script.withNewKeys).values).length } catch (error) {
+  try { return Object.keys(pastedSettings(text, script.READERS, script.withNewKeys).values).length } catch (error) {
     if (!/^that is not a copy of these settings/.test(error.message)) throw error
     return 0
   }
 }
 
-const { THICKNESS, DASH, ARROW_SPACING } = createRequire(import.meta.url)('../../pen-tool-extras.user.js')
-const UI_TWEAKS = createRequire(import.meta.url)('../../ui-tweaks.user.js')
-const DARK_PAGE = createRequire(import.meta.url)('../../dark-page.user.js')
-const AUTO_RULES_RESIZER = createRequire(import.meta.url)('../../auto-rules-resizer.user.js')
-const { BOX_LINES, HELD_REPEAT_MS, SPEED_WINDOW_MS } = createRequire(import.meta.url)('../../text-anywhere.user.js')
+const { THICKNESS, DASH, ARROW_SPACING } = createRequire(import.meta.url)('../../src/pen-tool-extras/pen-tool-extras.js')
+const UI_TWEAKS = createRequire(import.meta.url)('../../src/ui-tweaks/ui-tweaks.js')
+const DARK_PAGE = createRequire(import.meta.url)('../../src/dark-page/dark-page.js')
+const AUTO_RULES_RESIZER = createRequire(import.meta.url)('../../src/auto-rules-resizer/auto-rules-resizer.js')
+const { BOX_LINES, SPEED_WINDOW_MS } = createRequire(import.meta.url)('../../src/text-anywhere/text-anywhere.js')
+const { HELD_REPEAT_MS } = createRequire(import.meta.url)('../../lib/panel.js')
+const { pastedSettings } = createRequire(import.meta.url)('../../lib/settings-dialog.js')
 
 const runOn = async (action, options) => {
   const target = await fakeTargets(options).openTarget()
@@ -849,7 +850,7 @@ describe('focusing the actions on a script (#724)', () => {
     it('no pasted text turns the Tab option off, since a rule says Tab never switches to letters', () => {
       for (const text of UI_TWEAKS_TEXTS.filter((t) => t !== null)) {
         try {
-          assert.notEqual(UI_TWEAKS.pastedSettings(text, UI_TWEAKS.READERS).values.UiTweaks_tab, false, text)
+          assert.notEqual(pastedSettings(text, UI_TWEAKS.READERS).values.UiTweaks_tab, false, text)
         } catch (error) {
           if (!/^that is not a copy of these settings/.test(error.message)) throw error
         }
@@ -1014,15 +1015,30 @@ describe('focusing the actions on a script (#724)', () => {
   })
 })
 
+describe('a press on the board in Adjustable Grid Labels\' pick mode (#1753)', () => {
+  const stepOf = (arg) => scriptedList(puzzleByName('6x8'), [['numbering pick', arg]])[0]
+  it('presses the last cell of a row or column, or one cell past it', async () => {
+    for (const [arg, cell, words] of [
+      [['last cell', 0], [5, 7], 'pick the last cell as row 1 column 1'],
+      [['below', 9], [6, 1], 'pick one cell below column 2 as row 1 column 1'],
+      [['right', 2], [2, 8], 'pick one cell right of row 3 as row 1 column 1']
+    ]) {
+      const cmd = stepOf(arg)
+      assert.equal(String(cmd), words)
+      assert.deepEqual((await runOn(cmd.cmd)).log.filter(([name]) => name === 'pickNumbering'), [['pickNumbering', ...cell]])
+    }
+  })
+})
+
 describe('the edit endings and profile edits (#1377)', () => {
   const EDIT_KINDS = ['pen color edit', 'note color edit', 'profile editor']
 
-  // The digest was taken on the base, before the endings became tables, so a seed printed there still replays; retaken when the digit profile edit went (#1619) and for the new name (#1620).
+  // The digest was taken on the base, before the endings became tables, so a seed printed there still replays; retaken when the digit profile edit went (#1619), for the new name (#1620) and for a settings text and an action more (#1753).
   it('a recorded seed replays to the same steps and the same calls', async () => {
     const actions = actionsOf(sample(41, 800)).filter((a) => EDIT_KINDS.includes(a.kind))
     const replayed = []
     for (const a of actions) replayed.push([String(a), (await runOn(a)).log])
-    assert.equal(createHash('sha1').update(JSON.stringify(replayed)).digest('hex'), '4fb675dd34945723ae24dbabed9ec2eefc5757fc')
+    assert.equal(createHash('sha1').update(JSON.stringify(replayed)).digest('hex'), '32aa4f9f9e732e55f3738c6d0568627214766e80')
   })
 
   const stepOf = (kind, arg) => scriptedList(puzzleByName('4x4'), [[kind, arg]])[0]
@@ -1054,7 +1070,7 @@ describe('the settings dialogs\' Copy, Paste, Restore defaults and error log (#9
   const calls = (log, name) => log.filter(([n]) => n === name)
   const kindOf = kindsDrawn(43, 1500)
   const stepOf = (kind, arg) => String(scriptedList(puzzleByName('4x4'), [[kind, arg]])[0])
-  const requireScript = (file) => createRequire(import.meta.url)(`../../${file}`)
+  const requireScript = (file) => createRequire(import.meta.url)(entryOf(file))
   // The kinds that only open a dialog and close it, as 'pen settings' does, so a busy start leaves them out.
   const OPEN_ONLY = ['note dialog from menu', 'pen dialog from settings button']
   const NEW_KINDS = {
@@ -1108,6 +1124,8 @@ describe('the settings dialogs\' Copy, Paste, Restore defaults and error log (#9
 
   it('the texts reach what the ticket names: a legacy auto mode, a pasted limit of none, a pasted palette and a foreign key', () => {
     assert.ok(COLOR_BY_DIGIT_TEXTS.some((t) => t && /ColorByDigit_auto/.test(t)), 'a mode a paste ignores')
+    const pastedProfiles = COLOR_BY_DIGIT_TEXTS.flatMap((t) => (t && /ColorByDigit_profiles/.test(t) ? [JSON.parse(t).ColorByDigit_profiles] : []))
+    assert.ok(pastedProfiles.some(({ profiles, active }) => active === profiles.length), 'a picked profile one past the last (#1753)')
     assert.ok(COLOR_BY_DIGIT_TEXTS.some((t) => t && /addedPreloads":false/.test(t)), 'a preload mark at its default')
     assert.ok(AUTO_RULES_RESIZER_TEXTS.some((t) => t && /maxWidth":null/.test(t)), 'savedLimit on none')
     assert.ok(TEXT_ANYWHERE_TEXTS.some((t) => t && /TextAnywhere_colors/.test(t)), 'readPastedColors')
@@ -1168,7 +1186,7 @@ describe('the settings dialogs\' Copy, Paste, Restore defaults and error log (#9
     const dialogs = SETTINGS_SCRIPTS.map(({ entry }) => entry.toLowerCase())
     assert.deepEqual([...words].filter((w) => !dialogs.includes(w)), [], 'a word that is no dialog\'s entry')
     assert.deepEqual([...words].sort(), [...dialogs].sort(), 'every dialog is named by some action')
-    assert.deepEqual(SETTINGS_SCRIPTS.map(({ file }) => file).sort(), scriptFiles().filter((file) => libBlockNames(readFileSync(new URL(`../../${file}`, import.meta.url), 'utf8')).includes('settings-dialog')).sort())
+    assert.deepEqual(SETTINGS_SCRIPTS.map(({ file }) => file).sort(), scriptFiles().filter((file) => savesSettings(file) && libsOf(file).includes('settings-dialog')).sort())
   })
 
   it('a note color preset action picks a preset of the Text color pulldown, then Save or Cancel', async () => {
@@ -1425,10 +1443,10 @@ describe('a reload drawn after the settings actions (#936)', () => {
     assert.ok(afterOthers(drawn) < 0.15, `rate ${afterOthers(drawn)}`)
   })
 
-  it('without the option the lists are the ones origin/main drew (the digests taken there, retaken for the new font step labels, #1514, for the On/Off Auto Color Cells, #1619, and for its new name, #1620)', () => {
-    assert.equal(digest(fc.sample(actionList(FUZZ_PUZZLES, { kinds: KINDS }), { seed: 936, numRuns: 30 })), '99a1af78eeaaf7348e9255bed3552eac896ffd3f')
-    assert.equal(digest(fc.sample(actionList(FUZZ_PUZZLES, { kinds: KINDS, busyStart: true }), { seed: 936, numRuns: 30 })), '62727cc178f4e9e0c042e8e26995f78c135f191c')
-    assert.equal(digest(fc.sample(actionList(FUZZ_PUZZLES, { kinds: KINDS, reloadAfterSettings: false }), { seed: 936, numRuns: 30 })), '99a1af78eeaaf7348e9255bed3552eac896ffd3f')
+  it('without the option the lists are the ones origin/main drew (the digests taken there, retaken for the new font step labels, #1514, for the On/Off Auto Color Cells, #1619, for its new name, #1620, and for a settings text and an action more, #1753)', () => {
+    assert.equal(digest(fc.sample(actionList(FUZZ_PUZZLES, { kinds: KINDS }), { seed: 936, numRuns: 30 })), '8936ce438b80ee75d224a7e9623cd3bef3bac944')
+    assert.equal(digest(fc.sample(actionList(FUZZ_PUZZLES, { kinds: KINDS, busyStart: true }), { seed: 936, numRuns: 30 })), '7cff4c3ca4eaa62f50d0ca3dc92ab70246b55971')
+    assert.equal(digest(fc.sample(actionList(FUZZ_PUZZLES, { kinds: KINDS, reloadAfterSettings: false }), { seed: 936, numRuns: 30 })), '8936ce438b80ee75d224a7e9623cd3bef3bac944')
   })
 
   it('without the option a failure shrinks along the path it did on origin/main, so a printed path still replays', () => {

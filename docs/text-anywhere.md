@@ -172,6 +172,8 @@ set them; a saved note keeps its own), starting at the point clicked: its stored
   `--dark-page-color`, is drawn in a shade of it: moved in OKLCH lightness, its hue kept, until it reaches 4.5, toward white or
   black, whichever contrasts more with the page. Black and grays go toward white on a dark page. Only the drawing changes: the
   saved color number and the panel's buttons keep the color, and on the board, or without Dark Page, the note is drawn in it.
+- A note in the default color (color 2, while it is still the dark gray a fresh install starts on) is drawn in the light ink
+  `#dddddd` instead, wherever that reads at 4.5 to 1. Any other color, and color 2 once changed, is a chosen one and is only shaded.
 - A boxed note is measured against its box: Page is the page color; Own is its color; Tint is the 15% mix over the light page
   background. A White or Yellow box always keeps the note's own color.
 - The shade is the text's, the caret's and the selection tint's, and the open note's outline. It follows a change of Dark Page's

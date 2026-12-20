@@ -11,8 +11,12 @@ const ROOT = path.join(__dirname, '..')
 const SCRIPT = path.join(ROOT, '.github', 'actions', 'file-issue-once', 'file-issue-once.sh')
 // Each workflow's filing steps, by title: a step swapped for something else must fail here.
 const WORKFLOWS = {
-  'watch.yml': ['Watch did not run: the live suite could not be checked', 'Tampermonkey test fails: a script does not install or run in real Tampermonkey'],
-  'fuzz.yml': ['Fuzz did not run: the nightly fuzz could not be checked']
+  'watch.yml': [
+    'Watch did not run in Chrome: the live suite could not be checked', 'Tampermonkey test fails in Chrome: a script does not install or run in real Tampermonkey',
+    'Watch did not run in Firefox: the live suite could not be checked', 'Tampermonkey test fails in Firefox: a script does not install or run in real Tampermonkey'
+  ],
+  'fuzz.yml': ['Fuzz did not run: the nightly fuzz could not be checked'],
+  'fuzz-score.yml': ['Fuzz score did not run: no score was recorded']
 }
 
 // A fake `gh` that logs its arguments and answers `issue list` with the given titles, or fails it when FAIL_LIST is set.
@@ -156,7 +160,23 @@ describe('the setup action', () => {
     assert.deepEqual(order, [...order].sort((x, y) => x - y), 'version, restore, download, save, in that order')
   })
 
-  const USERS = { 'ci.yml': false, 'fuzz-pr.yml': true, 'fuzz.yml': true, 'watch.yml': true }
+  it('installs Firefox and its system packages only when asked, under a cache key of its own, or a Chromium-only cache would hit and leave Firefox out', () => {
+    assert.match(action, /\n {2}firefox:\n(?: {4}.*\n)*? {4}default: 'false'/)
+    const download = actionSteps[stepIndex(/npx playwright install firefox$/m)]
+    assert.match(download, /if: \$\{\{ inputs\.firefox == 'true' && steps\.chromium-cache\.outputs\.cache-hit != 'true' \}\}/)
+    assert.match(actionSteps[stepIndex(/npx playwright install-deps firefox$/m)], /if: \$\{\{ inputs\.firefox == 'true' \}\}/)
+    assert.ok(stepIndex(/npx playwright install firefox$/m) < stepIndex(/actions\/cache\/save@v4/), 'installed before the cache is saved')
+    const keys = action.match(/^ +key: .*$/gm)
+    assert.equal(keys.length, 2)
+    for (const key of keys) assert.ok(/\$\{\{ inputs\.firefox == 'true' && '-firefox' \|\| '' \}\}$/.test(key), key)
+  })
+
+  it('only the Firefox job of the watch asks for Firefox, so the pull-request workflows install Chromium alone', () => {
+    const asking = workflowFiles.flatMap((name) => jobs(read(name)).filter((j) => /^ +firefox: /m.test(j.block)).map((j) => `${name} ${j.name}`))
+    assert.deepEqual(asking, ['watch.yml watch-firefox'])
+  })
+
+  const USERS = { 'ci.yml': false, 'fuzz-pr.yml': true, 'fuzz.yml': true }
   for (const [name, playwright] of Object.entries(USERS)) {
     it(`${name} sets up through the action after its checkout, and repeats none of it${playwright ? ', asking for Chromium' : ', without Chromium'}`, () => {
       const yml = read(name)
@@ -202,7 +222,7 @@ describe('ci.yml (#1027)', () => {
   })
 })
 
-describe('fuzz-pr.yml (#724)', () => {
+describe('fuzz-pr.yml: the fuzz smoke (#724, #1747)', () => {
   const yml = read('fuzz-pr.yml')
   const paths = () => section(yml, 'on').split('paths:\n')[1].split('\n').map((l) => /^ {6}- (.+)$/.exec(l)?.[1]).filter(Boolean)
   const covered = (file) => paths().some((p) => p === file || (p.endsWith('/**') && file.startsWith(p.slice(0, -2))))
@@ -212,112 +232,85 @@ describe('fuzz-pr.yml (#724)', () => {
     assert.doesNotMatch(section(yml, 'on'), /^ {2}(push|schedule|workflow_dispatch):/m)
   })
 
-  it('runs on a change to a script, lib/, the fuzz harness or the lockfile (a new Playwright is a new Chromium)', () => {
-    for (const file of [...scriptFiles(), 'lib/sudokupad.js', 'live/fuzz/fuzz.mjs', 'package-lock.json']) assert.ok(covered(file), file)
-    assert.ok(!covered('color-by-digit.user.js'), 'the frozen handover is not fuzzed')
+  it('runs on a change to the fuzz harness or the lockfile (a new Playwright is a new Chromium)', () => {
+    for (const file of ['live/fuzz/fuzz.mjs', 'live/fuzz/fuzz.smoke.mjs', 'package-lock.json']) assert.ok(covered(file), file)
   })
 
-  it('runs on a change to the script registry', () => {
-    for (const file of ['script-registry.js']) assert.ok(covered(file), file)
+  it('does not run on a change to a script or lib/ alone', () => {
+    for (const file of [...scriptFiles(), 'lib/sudokupad.js', 'src/dark-page/page-color.js']) assert.ok(!covered(file), file)
   })
 
-  it('puts in focus each changed script the registry lists for SudokuPad, and no other changed *.user.js', () => {
-    const script = /run: \|\n((?: {10}.*\n)+)/.exec(stepWith(yml, 'npm run test:fuzz -- --minutes') + '\n')[1].replace(/^ {10}/gm, '')
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'fuzz-pr-focus-'))
-    try {
-      fs.writeFileSync(path.join(dir, 'git'), '#!/bin/sh\nprintf "%s\\n" $CHANGED\n', { mode: 0o755 })
-      fs.writeFileSync(path.join(dir, 'npm'), '#!/bin/sh\necho "npm $*"\n', { mode: 0o755 })
-      const changed = ['dark-page.user.js', 'color-by-digit.user.js', 'logic-masters-puzzle-preview.user.js', 'logic-masters-list-tools.user.js', 'deleted.user.js', 'ui-tweaks.user.js']
-      const r = spawnSync('bash', ['-e', '-c', script], { cwd: ROOT, env: { ...process.env, PATH: `${dir}:${process.env.PATH}`, CHANGED: changed.join(' '), BASE_REF: 'main', RUNNER_TEMP: dir }, encoding: 'utf8' })
-      assert.equal(r.status, 0, r.stderr)
-      assert.match(r.stdout, /^npm run test:fuzz -- --minutes 5 --shrink-minutes 3 --focus dark-page --focus ui-tweaks$/m)
-    } finally { fs.rmSync(dir, { recursive: true, force: true }) }
-  })
-
-  it('runs on a change to any module the fuzz imports from outside live/fuzz/, found by following its imports', () => {
-    const seen = new Set()
-    const queue = fs.readdirSync(path.join(ROOT, 'live', 'fuzz')).filter((f) => f.endsWith('.mjs') && !f.endsWith('.test.mjs')).map((f) => `live/fuzz/${f}`)
-    while (queue.length) {
-      const file = queue.pop()
-      if (seen.has(file)) continue
-      seen.add(file)
-      const source = fs.readFileSync(path.join(ROOT, file), 'utf8')
-      // Every way a fuzz module loads a file: import, require, `createRequire(import.meta.url)('…')` and a data file read through `new URL('…', import.meta.url)`.
-      for (const m of source.matchAll(/(?:from|import\(|require\(|\)\(|new URL\()\s*'(\.[^']+)'/g)) {
-        const target = path.relative(ROOT, path.join(ROOT, path.dirname(file), m[1])).split(path.sep).join('/')
-        if (fs.existsSync(path.join(ROOT, target)) && fs.statSync(path.join(ROOT, target)).isFile()) queue.push(target)
-      }
-    }
-    const outside = [...seen].filter((f) => !f.startsWith('live/fuzz/'))
+  it('runs on a change to any harness module the fuzz imports from outside live/fuzz/, found by following its imports', async () => {
+    const { fuzzImports } = await import('../live/fuzz/imports.mjs')
+    // lib/, src/ and the scripts are the code under test, which starts no smoke (#1747).
+    const outside = [...fuzzImports()].filter((f) => !f.startsWith('live/fuzz/') && !f.startsWith('lib/') && !f.startsWith('src/') && !scriptFiles().includes(f))
     for (const file of ['live/session.mjs', 'script-registry.js', 'live/puzzle-url.txt']) assert.ok(outside.includes(file), `the walk reached ${file}`)
     for (const file of outside) assert.ok(covered(file), `${file} is imported by the fuzz and no path of fuzz-pr.yml covers it`)
   })
 
-  it('fuzzes for 5 minutes with the changed scripts in focus, and files no issue and runs no other live test', () => {
-    const fuzz = stepWith(yml, 'npm run test:fuzz -- --minutes')
-    assert.match(fuzz, /npm run test:fuzz -- --minutes 5 /)
-    assert.match(fuzz, /git diff --name-only "origin\/\$BASE_REF\.\.\.HEAD" -- '\*\.user\.js'/)
-    assert.match(fuzz, /--focus/)
-    assert.match(fuzz, /set -o pipefail/, 'without it tee hides the fuzz exit code from the default shell')
-    assert.doesNotMatch(yml, /file-issue-once|gh issue/)
+  it('runs the smoke test on every run it starts, and no Tampermonkey or live test', () => {
+    const smoke = stepWith(yml, 'run: npm run test:fuzz:smoke')
+    assert.doesNotMatch(smoke, /^ {8}if:/m)
     assert.doesNotMatch(yml, /test:tampermonkey|test:live/)
   })
 
-  it('runs the smoke test when the fuzz harness changed against the base, and not otherwise', () => {
-    const smoke = stepWith(yml, 'run: npm run test:fuzz:smoke')
-    const gate = /^ {8}if: \$\{\{ !cancelled\(\) && steps\.(\w+)\.outputs\.(\w+) == 'true' \}\}$/m.exec(smoke)
-    assert.ok(gate, `the smoke step runs only when the harness changed: ${/if: .*/.exec(smoke)?.[0]}`)
-    const detect = stepWith(yml, '-- live/fuzz')
-    assert.ok(detect.includes(`id: ${gate[1]}`), 'the smoke step reads the detecting step')
-    assert.match(detect, /git diff --name-only "origin\/\$BASE_REF\.\.\.HEAD" -- live\/fuzz/)
-    // Run the detecting step's script with a git that answers a changed file, then none: it must write true, then false.
-    const script = /run: \|\n((?: {10}.*\n)+)/.exec(detect + '\n')[1].replace(/^ {10}/gm, '')
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'fuzz-pr-harness-'))
-    try {
-      fs.writeFileSync(path.join(dir, 'git'), '#!/bin/sh\nprintf "%s" "$CHANGED"\n', { mode: 0o755 })
-      for (const [changed, expected] of [['live/fuzz/fuzz.mjs\n', 'true'], ['', 'false']]) {
-        const output = path.join(dir, `out-${expected}`)
-        const r = spawnSync('bash', ['-e', '-c', script], { env: { ...process.env, PATH: `${dir}:${process.env.PATH}`, CHANGED: changed, GITHUB_OUTPUT: output, BASE_REF: 'main' }, encoding: 'utf8' })
-        assert.equal(r.status, 0, r.stderr)
-        assert.equal(fs.readFileSync(output, 'utf8').trim(), `${gate[2]}=${expected}`)
-      }
-    } finally { fs.rmSync(dir, { recursive: true, force: true }) }
-  })
-
-  it('is advisory: it files no issue and its token can only comment on the pull request (#1030)', () => {
-    assert.match(yml, /^permissions:\n {2}contents: read\n {2}pull-requests: write\n/m)
-    assert.doesNotMatch(yml, /issues: write/)
+  it('is advisory: it files no issue and comments nothing, so its token only reads (#1030)', () => {
+    assert.match(yml, /^permissions:\n {2}contents: read\n\n/m)
+    assert.doesNotMatch(yml, /file-issue-once|gh issue|gh pr|gh api|: write/)
   })
 
   it('cancels a superseded run, since the run on the old head is worthless', () => {
     assert.equal(cancelInProgress(yml), 'true')
   })
+})
 
-  it('fails a run with no verdict, through pr-verdict.mjs, and leaves one comment that a later push edits (#1030)', () => {
-    const verdict = stepWith(yml, 'run: node live/fuzz/pr-verdict.mjs')
-    assert.match(verdict, /if: \$\{\{ !cancelled\(\) \}\}/)
-    assert.match(verdict, /FUZZ_OUTCOME: \$\{\{ steps\.fuzz\.outcome \}\}/)
-    assert.match(verdict, /SMOKE_OUTCOME: \$\{\{ steps\.smoke\.outcome \}\}/, 'a red smoke test is red in the comment too')
-    assert.match(verdict, /"\$SMOKE_OUTCOME"/)
-    assert.match(stepWith(yml, 'run: npm run test:fuzz:smoke'), /id: smoke/)
-    const comment = stepWith(yml, 'Comment the result on the pull request')
-    assert.match(comment, /if: .*!cancelled\(\).*steps\.verdict\.outcome == 'success'.*steps\.verdict\.outcome == 'failure'.*head\.repo\.full_name == github\.repository/, "a fork's token cannot comment, and a green run edits an earlier red comment")
-    assert.match(comment, /elif \[ "\$VERDICT" = failure \]/, 'a green run creates no comment')
-    const marker = /export const COMMENT_MARKER = '([^']+)'/.exec(fs.readFileSync(path.join(ROOT, 'live', 'fuzz', 'pr-verdict.mjs'), 'utf8'))[1]
-    assert.ok(comment.includes(`startswith("${marker}")`), 'the step looks for the comment by the marker the script writes')
-    assert.match(comment, /gh api --method PATCH /)
-    assert.match(comment, /gh pr comment /)
-  })
-
-  it('puts a failure into the job summary', () => {
-    const summary = stepWith(yml, 'GITHUB_STEP_SUMMARY')
-    assert.match(summary, /if: \$\{\{ failure\(\) && steps\.fuzz\.outcome == 'failure' \}\}/)
+describe('the pull-request workflows', () => {
+  it('none runs the fuzz hunt (#1747)', () => {
+    const onPullRequest = workflowFiles.filter((f) => /^ {2}pull_request:/m.test(section(read(f), 'on')))
+    assert.ok(onPullRequest.includes('fuzz-pr.yml'))
+    for (const name of onPullRequest) {
+      assert.doesNotMatch(read(name), /npm run test:fuzz(?!:smoke)|npm run fuzz:|live\/fuzz\/(run|nightly)\.mjs/, name)
+    }
   })
 })
 
 describe('fuzz.yml: the nightly fuzz', () => {
   it('never cancels a run in progress, so no two runs overlap and none is dropped', () => {
     assert.equal(cancelInProgress(read('fuzz.yml')), 'false')
+  })
+
+  it('may read its earlier runs and has the history, which is how it skips a night with nothing changed (#1750)', () => {
+    const yml = read('fuzz.yml')
+    assert.match(section(yml, 'permissions'), /^ {2}actions: read$/m)
+    assert.match(stepWith(yml, 'actions/checkout@'), /fetch-depth: 0$/m)
+  })
+})
+
+describe('fuzz-score.yml: the monthly fuzz score (#1749)', () => {
+  const yml = read('fuzz-score.yml')
+  const job = (name) => jobs(yml).find((j) => j.name === name).block
+  const matrix = (name, key) => new RegExp(`^ {8}${key}: \\[(.+)\\]$`, 'm').exec(job(name))[1].split(', ')
+
+  it('runs monthly and by hand, and no two runs overlap or cancel', () => {
+    assert.match(section(yml, 'on'), /schedule:\n {4}- cron: '\d+ \d+ 1 \* \*'\n {2}workflow_dispatch:/)
+    assert.equal(cancelInProgress(yml), 'false')
+  })
+
+  it('sweeps every script, one job each, and runs every part of the planted bugs', () => {
+    assert.deepEqual(matrix('mutants', 'script').map((s) => `${s}.user.js`).sort(), [...scriptFiles()].sort())
+    const shards = matrix('plants', 'shard')
+    assert.deepEqual(shards, shards.map((_, i) => String(i + 1)))
+    assert.match(job('plants'), new RegExp(`--shard \\$\\{\\{ matrix\\.shard \\}\\}/${shards.length} `))
+  })
+
+  it('limits each sweep job well under GitHub\'s 3 hours', () => {
+    for (const name of ['mutants', 'plants']) assert.ok(Number(/^ {4}timeout-minutes: (\d+)$/m.exec(job(name))[1]) <= 120, name)
+  })
+
+  it('scores after the parts even when one failed, and only that job may write issues', () => {
+    assert.match(job('score'), /needs: \[mutants, plants\]\n(?: {4}#.*\n)? {4}if: \$\{\{ !cancelled\(\) \}\}/)
+    assert.equal(yml.split('issues: write').length, 2)
+    assert.match(job('score'), /issues: write/)
   })
 })
 
@@ -343,13 +336,13 @@ describe('pages.yml (#1531)', () => {
     assert.ok(command, 'a step that runs the site builder')
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pages-'))
     t.after(() => fs.rmSync(dir, { recursive: true, force: true }))
-    const home = (who) => `<!DOCTYPE html>\n<html>\n<head>\n</head>\n<body>\n<h1>${who}</h1>\n</body>\n</html>\n`
+    const home = (who) => `<!DOCTYPE html>\n<html>\n<head>\n</head>\n<body>\n<header><h1>${who}</h1></header>\n</body>\n</html>\n`
     for (const name of ['prod', 'dev']) {
       fs.mkdirSync(path.join(dir, name, 'site'), { recursive: true })
       fs.writeFileSync(path.join(dir, name, 'site', 'index.html'), home(name))
     }
     fs.writeFileSync(path.join(dir, 'prod', 'script-registry.js'), 'module.exports = { DEV_SCRIPTS: [] }\n')
-    for (const file of ['build-site.js', 'tag-pictures.js', 'site-pages.js', 'script-registry.js', 'userscript-header.js', 'changelog-check.js']) fs.copyFileSync(path.join(ROOT, file), path.join(dir, 'dev', file))
+    for (const file of ['build-site.js', 'site-pages.js', 'script-registry.js', 'userscript-header.js', 'changelog-check.js']) fs.copyFileSync(path.join(ROOT, file), path.join(dir, 'dev', file))
     // The builder reads each checkout's git history for the changelog page (#1763).
     for (const name of ['prod', 'dev']) {
       for (const args of [['init', '-q'], ['add', '-A'], ['-c', 'user.name=t', '-c', 'user.email=t@example.test', 'commit', '-q', '-m', 'files']]) assert.equal(spawnSync('git', ['-C', path.join(dir, name), ...args], { encoding: 'utf8' }).status, 0)
@@ -364,27 +357,77 @@ describe('pages.yml (#1531)', () => {
 
 describe('watch.yml (#1026)', () => {
   const yml = read('watch.yml')
+  const all = jobs(yml)
+  const job = (name) => all.find((j) => j.name === name).block
+  const inJob = (name, needle) => {
+    const found = steps(job(name)).filter((s) => s.includes(needle))
+    assert.equal(found.length, 1, `exactly one step of ${name} with ${needle}`)
+    return found[0]
+  }
 
-  it('runs the suite and the timings against dev (#1531)', () => {
-    assert.match(stepWith(yml, 'actions/checkout@'), /ref: dev$/m)
-    assert.equal(yml.split('actions/checkout@').length, 2, 'one checkout, so every step reads dev')
-    assert.ok(stepWith(yml, 'node live/time.mjs'))
+  it('runs one job for Chrome and one for Firefox, neither waiting on the other (#1795)', () => {
+    assert.deepEqual(all.map((j) => j.name), ['watch', 'watch-firefox'])
+    assert.doesNotMatch(yml, /^ +needs:/m)
+    assert.match(job('watch-firefox'), /^ {4}env:\n {6}LIVE_BROWSER: firefox$/m)
+    assert.doesNotMatch(job('watch'), /LIVE_BROWSER|firefox/)
   })
 
-  it('runs the full live suite every night through watch:live, which files the issue and exits 1 when the night is not green', () => {
+  it('neither job repeats what the setup action does', () => {
+    assert.doesNotMatch(yml, /^\s*(- )?(uses|run): .*(setup-node|npm ci|playwright install)/m)
+  })
+
+  for (const [name, playwrightInputs] of [['watch', ['playwright']], ['watch-firefox', ['playwright', 'firefox']]]) {
+    describe(`the ${name} job`, () => {
+      it('sets up through the action after its checkout of dev (#1531), asking for its browsers, and repeats none of it', () => {
+        const setup = inJob(name, `uses: ${SETUP_ACTION}`)
+        for (const input of playwrightInputs) assert.match(setup, new RegExp(`^ +${input}: true$`, 'm'))
+        assert.match(inJob(name, 'actions/checkout@'), /ref: dev$/m)
+        const list = steps(job(name))
+        assert.ok(list.findIndex((s) => s.includes('actions/checkout@')) < list.findIndex((s) => s.includes(SETUP_ACTION)))
+      })
+
+      it('runs the full live suite through watch:live, which files the issue and exits 1 when the night is not green', () => {
+        assert.match(inJob(name, 'run: npm run watch:live'), /id: watch/)
+      })
+
+      // The Tampermonkey test asks git whether origin/main has a script RAW answers 404 for, and the checkout of dev brings no origin/main (#1624).
+      it('runs the Tampermonkey test unless the watch never ran, fetching origin/main before it, and files its issue', () => {
+        const step = inJob(name, 'npm run test:tampermonkey\n')
+        assert.match(step, /^ +git fetch --no-tags --depth=1 origin main:refs\/remotes\/origin\/main\n +npm run test:tampermonkey$/m)
+        assert.match(step, /if: \$\{\{ !cancelled\(\) && steps\.watch\.outcome != 'skipped' \}\}/)
+        assert.match(inJob(name, "title: 'Tampermonkey test fails"), /if: \$\{\{ failure\(\) && steps\.tampermonkey\.outcome == 'failure' \}\}/)
+        assert.match(inJob(name, "title: 'Watch did not run"), /if: \$\{\{ failure\(\) && steps\.watch\.outcome == 'skipped' \}\}/)
+      })
+
+      it('has the suite save failure evidence to a folder and uploads that folder even when the watch is red (#1211)', () => {
+        const dir = /LIVE_EVIDENCE_DIR: (\$\{\{ runner\.temp \}\}\/[\w-]+)/.exec(inJob(name, 'run: npm run watch:live'))?.[1]
+        assert.ok(dir, 'the watch step sets LIVE_EVIDENCE_DIR under runner.temp')
+        const upload = inJob(name, 'uses: actions/upload-artifact@')
+        assert.ok(upload.split('\n').some((line) => line.trim() === `path: ${dir}`), 'the upload takes that folder')
+        assert.match(upload, /if: \$\{\{ !cancelled\(\) \}\}/)
+      })
+    })
+  }
+
+  it('uploads the two jobs\' evidence under two artifact names, which one run cannot share', () => {
+    const names = all.map((j) => /^ +name: (live-evidence[\w-]*)$/m.exec(j.block)?.[1])
+    assert.deepEqual(names, ['live-evidence', 'live-evidence-firefox'])
+  })
+
+  it('says in the Firefox Tampermonkey issue that an outage at addons.mozilla.org fails it too', () => {
+    assert.match(inJob('watch-firefox', "title: 'Tampermonkey test fails"), /addons\.mozilla\.org/)
+  })
+
+  it('times the shipped steps in the Chrome job alone', () => {
+    assert.ok(inJob('watch', 'node live/time.mjs'))
+    assert.doesNotMatch(job('watch-firefox'), /time\.mjs/)
+  })
+
+  it('runs every night, and may file issues and read its earlier runs, which is how it sees a skipped night', () => {
     assert.match(section(yml, 'on'), /schedule:\n {4}- cron: '\d+ \d+ \* \* \*'/)
-    assert.match(stepWith(yml, 'run: npm run watch:live'), /id: watch/)
+    assert.match(section(yml, 'on'), /^ {2}workflow_dispatch:/m)
     assert.match(section(yml, 'permissions'), /issues: write/)
-  })
-
-  it("may read the workflow's earlier runs, which is how it sees a skipped night", () => {
     assert.match(section(yml, 'permissions'), /^ {2}actions: read$/m)
-  })
-
-  // The Tampermonkey test asks git whether origin/main has a script RAW answers 404 for, and the checkout of dev brings no origin/main (#1624).
-  it('fetches origin/main in the Tampermonkey step, before the test', () => {
-    const step = stepWith(yml, 'npm run test:tampermonkey\n')
-    assert.match(step, /^ +git fetch --no-tags --depth=1 origin main:refs\/remotes\/origin\/main\n +npm run test:tampermonkey$/m)
   })
 
   it('never cancels a run in progress, so two nights do not each file the bug', () => {
@@ -393,14 +436,5 @@ describe('watch.yml (#1026)', () => {
 
   it('keeps nothing between nights: the recording is made again each run, so no Actions cache holds a version or a run time', () => {
     assert.doesNotMatch(yml, /actions\/cache/)
-  })
-
-  it('has the suite save failure evidence to a folder and uploads that folder even when the watch is red (#1211)', () => {
-    const watch = stepWith(yml, 'run: npm run watch:live')
-    const dir = /LIVE_EVIDENCE_DIR: (\$\{\{ runner\.temp \}\}\/[\w-]+)/.exec(watch)?.[1]
-    assert.ok(dir, 'the watch step sets LIVE_EVIDENCE_DIR under runner.temp')
-    const upload = stepWith(yml, 'uses: actions/upload-artifact@')
-    assert.ok(upload.split('\n').some((line) => line.trim() === `path: ${dir}`), 'the upload takes that folder')
-    assert.match(upload, /if: \$\{\{ !cancelled\(\) \}\}/)
   })
 })

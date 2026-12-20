@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad UI Tweaks
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.1.121
+// @version      0.1.137
 // @author       ChinStrap
 // @description  Small changes to SudokuPad, each chosen in a settings dialog.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/
@@ -46,6 +46,8 @@ var __exports = (() => {
     DEFAULT_OPTIONS: () => DEFAULT_OPTIONS,
     DIGIT_SIZES: () => DIGIT_SIZES,
     FEATURES: () => FEATURES,
+    FIREFOX_CENTER_MARK_WIDTHS: () => FIREFOX_CENTER_MARK_WIDTHS,
+    FIREFOX_LARGE_CENTER_MARK_WIDTHS: () => FIREFOX_LARGE_CENTER_MARK_WIDTHS,
     HALO_STRENGTHS: () => HALO_STRENGTHS,
     LARGE_CENTER_MARK_WIDTHS: () => LARGE_CENTER_MARK_WIDTHS,
     MARK_HALO_SIZES: () => MARK_HALO_SIZES,
@@ -66,36 +68,39 @@ var __exports = (() => {
     copiedSettings: () => copiedSettings,
     ignoreKey: () => ignoreKey,
     isHeldTabToStop: () => isHeldTabToStop,
-    lackingInternals: () => lackingInternals,
     letterKeyHandlers: () => letterKeyHandlers,
     limitRightDrag: () => limitRightDrag,
     opensOnDigits: () => opensOnDigits,
     paintablePalette: () => paintablePalette,
     pastedOptions: () => pastedOptions,
-    pastedSettings: () => pastedSettings,
     readOptions: () => readOptions,
     removeColorPage: () => removeColorPage,
+    samePalette: () => samePalette,
     sampleBoardSvg: () => sampleBoardSvg,
     saveOptions: () => saveOptions,
     setLetterModeUnder: () => setLetterModeUnder,
     steppedIndex: () => steppedIndex,
     wheelDelta: () => wheelDelta,
-    withInertTab: () => withInertTab
+    withInertTab: () => withInertTab,
+    withoutAddedPages: () => withoutAddedPages
   });
 
-  // lib/plain.js
-  // <lib:plain>
-  var isPlainObject = (value) => Boolean(value) && typeof value === "object" && !Array.isArray(value);
-  var rem = (value) => Math.round(value * 100) / 100;
-  var typedIntoField = (event) => Boolean(event.target && event.target.closest && event.target.closest("input, textarea, select, [contenteditable]"));
-  var hasChord = (event) => Boolean(event.ctrlKey || event.altKey || event.metaKey);
-  var DIALOG_PURPLE = "#6b3fa0";
-  var MIN_TARGET_PX = 24;
-  // </lib:plain>
+  // lib/boot.js
+  function inBrowser(start) {
+    if (typeof document !== "undefined") start();
+  }
+  function onSudokuPad(start) {
+    inBrowser(() => {
+      if (typeof Framework !== "undefined") return start();
+      document.addEventListener("DOMContentLoaded", () => {
+        if (typeof Framework !== "undefined") start();
+      }, { once: true });
+    });
+  }
 
   // lib/sudokupad.js
-  // <lib:sudokupad>
   var NOTICE_HOST_ID = "sudokupad-scripts-notices";
+  var BOARD_SELECTOR = "#board";
   var SUDOKUPAD_PURPLE = "#6a1b9a";
   var REPORT_URL = "https://github.com/chinstrap45/sudokupad-scripts/issues/new";
   var MOVED_FILES = { "color-by-digit": "auto-color-cells" };
@@ -447,10 +452,14 @@ ${stack}`;
       return reasons.map((reason) => reason.label);
     }, offNote, onOff, probe, start, catchStartup, storeFor, dialogsFor };
   }
-  // </lib:sudokupad>
 
-  // lib/write-style.js
-  // <lib:write-style>
+  // lib/basics.js
+  var isPlainObject = (value) => Boolean(value) && typeof value === "object" && !Array.isArray(value);
+  var rem = (value) => Math.round(value * 100) / 100;
+  var typedIntoField = (event) => Boolean(event.target && event.target.closest && event.target.closest("input, textarea, select, [contenteditable]"));
+  var hasChord = (event) => Boolean(event.ctrlKey || event.altKey || event.metaKey);
+  var DIALOG_PURPLE = "#6b3fa0";
+  var MIN_TARGET_PX = 24;
   function writeStyle(id, css, doc = document) {
     let style = doc.getElementById(id);
     if (!style) {
@@ -460,10 +469,9 @@ ${stack}`;
     }
     style.textContent = css;
   }
-  // </lib:write-style>
+  var wrapIndex = (index, delta, count) => ((index + delta) % count + count) % count;
 
   // lib/press-end.js
-  // <lib:press-end>
   var RELEASE_EVENTS = ["pointerup", "pointercancel", "mouseup", "touchend"];
   var PRESS_END_EVENTS = ["pointerup", "pointercancel"];
   function dropUntilPressEnds(types, target = window) {
@@ -481,10 +489,8 @@ ${stack}`;
     target.addEventListener("pointerdown", stop, true);
     types.forEach((type) => target.addEventListener(type, drop, true));
   }
-  // </lib:press-end>
 
   // lib/press-claim.js
-  // <lib:press-claim>
   var PRESS_CLAIM_ATTRIBUTE = "data-sudokupad-scripts-press-claimed";
   var pressClaimCount = () => Number(document.documentElement.getAttribute(PRESS_CLAIM_ATTRIBUTE)) || 0;
   function claimPress() {
@@ -498,10 +504,8 @@ ${stack}`;
       else document.documentElement.removeAttribute(PRESS_CLAIM_ATTRIBUTE);
     };
   }
-  // </lib:press-claim>
 
   // lib/settings-dialog.js
-  // <lib:settings-dialog>
   var SETTINGS_SECTION = { name: "chinstrapsscripts", label: "ChinStrap's Script Settings" };
   var FALLBACK_GROUP = "experimental";
   var TITLE_MUTED = "#777";
@@ -665,8 +669,9 @@ ${stack}`;
   };
   var titleButton = (act, word, picture) => `<button type="button" data-act="${act}" title="${word} settings" aria-label="${word} settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${picture}</svg>${word}</button>`;
   var AUTHOR = "ChinStrap";
-  function renderDialogTitle({ prefix, name }) {
-    return `<style>${dialogTitleCss(prefix)}</style><div class="${prefix}title-row"><span><b>${name}</b></span><span ${STATUS_ATTRIBUTE} role="status"></span><span class="${prefix}tools">${titleButton("copy-settings", "Copy", COPY_PASTE_PICTURES.copy)}${titleButton("paste-settings", "Paste", COPY_PASTE_PICTURES.paste)}</span></div>`;
+  function renderDialogTitle({ prefix, name, copyPaste = true }) {
+    const tools = copyPaste ? `<span class="${prefix}tools">${titleButton("copy-settings", "Copy", COPY_PASTE_PICTURES.copy)}${titleButton("paste-settings", "Paste", COPY_PASTE_PICTURES.paste)}</span>` : "";
+    return `<style>${dialogTitleCss(prefix)}</style><div class="${prefix}title-row"><span><b>${name}</b></span>${tools}</div><div ${STATUS_ATTRIBUTE} role="status"></div>`;
   }
   var BARE_BUTTON = "background: none !important; border: none !important; box-shadow: none !important; margin: 0 !important; width: auto !important; min-width: 0 !important; height: auto !important; cursor: pointer;";
   var ERROR_LOG_ATTRIBUTE = 'data-role="error-log"';
@@ -800,6 +805,8 @@ ${stack}`;
     const tools = `.${prefix}tools`;
     return [
       `.${prefix}title-row { display: flex; align-items: center; gap: 12px; }`,
+      // The name takes the room, so the buttons sit at the right end.
+      `.${prefix}title-row > span:first-child { flex: 1; }`,
       `${tools} { display: flex; align-items: center; gap: 4px; }`,
       `.${prefix}off-note { margin: 6px 0; font-size: .85rem; color: ${TITLE_MUTED}; }`,
       `.${prefix}off-note:empty { display: none; }`,
@@ -809,9 +816,10 @@ ${stack}`;
       `${tools} button:focus-visible { outline: 2px solid ${SUDOKUPAD_PURPLE} !important; outline-offset: 0; }`,
       `${tools} svg { width: 18px; height: 18px; }`,
       `${tools} svg * { fill: none !important; }`,
-      // A flex item with no intrinsic width: a long message wraps in the room the title leaves and never widens the dialog.
-      `.${prefix}title-row ${STATUS_SELECTOR} { flex: 1 1 0; min-width: 0; contain: inline-size; text-align: right; font-size: .8rem; color: ${TITLE_MUTED}; }`,
-      `.${prefix}title-row ${STATUS_SELECTOR}[data-tone="error"] { color: ${STATUS_ERROR_COLOR}; font-weight: 600; }`
+      // With no intrinsic width a long message wraps and never widens the dialog. An empty line has no height and no margin.
+      `.${prefix}title-row + ${STATUS_SELECTOR} { text-align: left; contain: inline-size; font-size: .8rem; color: ${TITLE_MUTED}; }`,
+      `.${prefix}title-row + ${STATUS_SELECTOR}:not(:empty) { margin-top: 4px; }`,
+      `.${prefix}title-row + ${STATUS_SELECTOR}[data-tone="error"] { color: ${STATUS_ERROR_COLOR}; font-weight: 600; }`
     ].join("\n");
   }
   function dialogFieldsCss(bodyId, switches = false) {
@@ -893,13 +901,28 @@ ${stack}`;
         /** @type {NodeListOf<HTMLButtonElement>} */
         dialog.querySelectorAll(TAB_STOPS)
       ).filter((el) => el.tabIndex >= 0 && !el.disabled && el.getClientRects().length > 0);
-      const [end, start] = event.shiftKey ? [stops[0], stops.at(-1)] : [stops.at(-1), stops[0]];
       const focused = doc.activeElement;
-      if (focused !== end && focused !== dialog && dialog.contains(focused)) return;
+      const at = stops.indexOf(
+        /** @type {HTMLButtonElement} */
+        focused
+      );
+      if (at < 0 && focused !== dialog && dialog.contains(focused)) return;
       event.preventDefault();
-      start.focus();
+      moveFocus(stops, at, event.shiftKey ? -1 : 1, doc);
     };
     doc.addEventListener("keydown", onKey);
+  }
+  function moveFocus(stops, at, step, doc) {
+    const from = at >= 0 || step > 0 ? at : stops.length;
+    for (let i = 1; i <= stops.length; i++) {
+      const next = stops[(from + step * i + stops.length) % stops.length];
+      next.focus({ preventScroll: true, focusVisible: true });
+      if (doc.activeElement !== next) continue;
+      if (next.tagName === "INPUT") /** @type {unknown} */
+      next.select();
+      if (!next.closest(".dialog-options")) next.scrollIntoView({ block: "nearest" });
+      return;
+    }
   }
   function actOnKeyClick(button, handler) {
     let pressed = false;
@@ -915,6 +938,26 @@ ${stack}`;
     });
   }
   var hasSwitchPicture = (doc) => Boolean(doc.defaultView?.getComputedStyle(doc.documentElement).getPropertyValue(SWITCH_PICTURE_PROPERTY).trim());
+  function wireDialog(dialog, { buttons, off, name, acts }, { doc, win }) {
+    setOffNote(dialog, off);
+    showErrorLogLinks(dialog, win);
+    for (const type of ["change", "click"]) dialog.addEventListener(type, () => showErrorLogLinks(dialog, win));
+    keepOverlayPressOffGrid(dialog, win);
+    wireActs(
+      dialog,
+      /** @type {any} */
+      acts,
+      win
+    );
+    const row = dialog.querySelector(".dialog-options");
+    if (row) {
+      row.querySelectorAll("button").forEach((button, index) => {
+        button.dataset.role = buttons[index].role;
+        actOnKeyClick(button, buttons[index].handler);
+      });
+    }
+    keepFocusInDialog(dialog, name, doc);
+  }
   function showSettingsDialog(framework, { prefix, name, version, detailsPage, bodyId, styleId, css, centerOverBoard = true, off, changed, save, snapshot, feature, copyPaste, restore, extraButtons = [], onClosed }, { doc = document, win = window } = {}) {
     if (typeof snapshot !== "function") throw new Error(`${name}: a settings dialog needs a snapshot`);
     if (!Array.isArray(off)) throw new Error(`${name}: a settings dialog needs the guard's off list`);
@@ -966,10 +1009,6 @@ ${stack}`;
       /** @type {HTMLElement} */
       body.closest(".dialog")
     );
-    setOffNote(dialog, off);
-    showErrorLogLinks(dialog, win);
-    for (const type of ["change", "click"]) dialog.addEventListener(type, () => showErrorLogLinks(dialog, win));
-    keepOverlayPressOffGrid(dialog, win);
     const clearOnEdit = (event) => {
       if (event.type !== "click" || event.target?.closest?.("button")) clearError();
     };
@@ -978,79 +1017,126 @@ ${stack}`;
       /** @type {Element} */
       event.target
     ));
-    wireActs(dialog, { ...copyPaste, snapshot, feature }, win);
     if (onClosed) watchDialogClosed(body, onClosed, feature, { doc, win });
-    const row = dialog?.querySelector(".dialog-options");
-    if (row) {
-      row.querySelectorAll("button").forEach((button, index) => {
-        button.dataset.role = buttons[index].role;
-        actOnKeyClick(button, buttons[index].handler);
-      });
-    }
-    keepFocusInDialog(dialog, name, doc);
+    wireDialog(dialog, { buttons, off, name, acts: { ...copyPaste, snapshot, feature } }, { doc, win });
     return body;
   }
-  // </lib:settings-dialog>
 
   // lib/welcome-bar.js
-  // <lib:welcome-bar>
   var WELCOME_BAR_CLASS = "sudokupad-scripts-welcome-bar";
   var WELCOME_BAR_STYLE_ID = "sudokupad-scripts-welcome-bar-style";
-  var welcomeBarCss = () => [
+  var actionBarCss = (bar, act) => [
     // The host is as wide as half the window, which would wrap the text.
-    `.${WELCOME_BAR_CLASS} { ${NOTICE_BAR_CSS} width: max-content; max-width: 96vw; box-sizing: border-box; }`,
+    `.${bar} { ${NOTICE_BAR_CSS} width: max-content; max-width: 96vw; box-sizing: border-box; }`,
     // It would cover the foot of a SudokuPad dialog, where the settings dialog has the scripts' own entries.
-    `body:has(.dialog-overlay) .${WELCOME_BAR_CLASS} { display: none; }`,
+    `body:has(.dialog-overlay) .${bar} { display: none; }`,
     // SudokuPad gives every button on the page the size of its own.
-    `.${WELCOME_BAR_CLASS} button { height: 28px; min-width: 28px; flex: none; }`,
-    `.${WELCOME_BAR_CLASS} [data-act="open-options"] { background: #fff; color: ${SUDOKUPAD_PURPLE}; border: none; border-radius: 4px; padding: 4px 10px; font: bold 14px/1.3 sans-serif; white-space: nowrap; cursor: pointer; }`,
-    `.${WELCOME_BAR_CLASS} [data-act="open-options"]:hover { background: ${CONTROL_HOVER}; }`,
-    `.${WELCOME_BAR_CLASS} button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }`
+    `.${bar} button { height: 28px; min-width: 28px; flex: none; }`,
+    `.${bar} [data-act="${act}"] { background: #fff; color: ${SUDOKUPAD_PURPLE}; border: none; border-radius: 4px; padding: 4px 10px; font: bold 14px/1.3 sans-serif; white-space: nowrap; cursor: pointer; }`,
+    `.${bar} [data-act="${act}"]:hover { background: ${CONTROL_HOVER}; }`,
+    `.${bar} button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }`
   ].join("\n");
+  var welcomeBarCss = () => actionBarCss(WELCOME_BAR_CLASS, "open-options");
   var WELCOME_BAR_SUFFIX = "-welcome-bar";
+  var SHARED = "data-welcome-shared";
+  var SCRIPT = "data-welcome-script";
+  var NAME = "data-welcome-name";
+  var TEXT = "data-welcome-text";
+  var DISMISS = "data-welcome-dismiss";
+  var HIDDEN = "data-welcome-hidden";
+  var optionsPath = (name) => `Settings \u203A ${SETTINGS_SECTION.label} \u203A ${name}`;
+  function drawWelcomeBar(bar) {
+    const buttons = [...bar.querySelectorAll(`[${SCRIPT}]`)];
+    if (buttons.length === 0) return bar.remove();
+    const names = buttons.map((button) => button.getAttribute(NAME));
+    const alone = buttons.length === 1;
+    bar.querySelector(`[${TEXT}]`).textContent = alone ? `${names[0]} is on. Its options: ${optionsPath(names[0])}` : `${names.join(" and ")} are on.`;
+    buttons.forEach((button, i) => {
+      button.textContent = alone ? "Open options" : `${names[i]} options`;
+    });
+  }
   var welcomeBarFeature = (script) => ({
     label: "welcome bar",
     needs: { "Framework.getData": "function", "Framework.setData": "function" },
-    onSkip: () => document.querySelectorAll(`.${WELCOME_BAR_CLASS}[data-welcome-bar="${script}"]`).forEach((el) => el.remove())
+    onSkip: () => document.querySelectorAll(`[${SCRIPT}="${script}"]`).forEach((button) => {
+      const bar = button.closest(`.${WELCOME_BAR_CLASS}`);
+      button.remove();
+      drawWelcomeBar(bar);
+    })
   });
   function offerWelcomeBar({ script, name, store, feature, settings, open }) {
     if (feature.off || settings.off) return;
     const key = `${script}${WELCOME_BAR_SUFFIX}`;
-    if (store.getData(key) !== null) return;
+    if (store.getData(key) !== null || document.querySelector(`[${HIDDEN}]`)) return;
     feature.run(() => {
       writeStyle(WELCOME_BAR_STYLE_ID, welcomeBarCss());
-      const bar = document.createElement("div");
-      bar.className = WELCOME_BAR_CLASS;
-      bar.setAttribute("data-welcome-bar", script);
-      const text = document.createElement("span");
-      text.textContent = `${name} is on. Its options: Settings \u203A ${SETTINGS_SECTION.label} \u203A ${name}`;
-      const openButton = document.createElement("button");
-      openButton.type = "button";
-      openButton.setAttribute("data-act", "open-options");
-      openButton.textContent = "Open options";
-      const dismiss = dismissButton(document);
-      const answer = () => {
+      let bar = document.querySelector(`.${WELCOME_BAR_CLASS}[${SHARED}]`);
+      if (!bar) {
+        const made = newBar(WELCOME_BAR_CLASS, [SHARED, ""]);
+        made.line.setAttribute(TEXT, "");
+        made.dismiss.setAttribute(DISMISS, "");
+        bar = made.bar;
+      }
+      const button = actionButton("open-options");
+      button.setAttribute(SCRIPT, script);
+      button.setAttribute(NAME, name);
+      const next = [...bar.querySelectorAll(`[${SCRIPT}]`)].find((other) => other.getAttribute(NAME) > name);
+      const dismiss = bar.querySelector(`[${DISMISS}]`);
+      bar.insertBefore(button, next ?? dismiss);
+      drawWelcomeBar(bar);
+      const release = keepPressKeys(feature, bar);
+      const onPress = feature.bind((event) => {
+        if (!event.target.closest?.(BOARD_SELECTOR)) return;
+        noticeHost(document).setAttribute(HIDDEN, "");
+        window.removeEventListener("pointerdown", onPress, true);
+        release();
         bar.remove();
-        window.removeEventListener("keydown", keepPressKeys, true);
-        store.setData(key, true);
-      };
-      const keepPressKeys = feature.bind((event) => {
-        if (["Enter", "NumpadEnter", "Space"].includes(event.code) && bar.contains(event.target)) event.stopPropagation();
       });
-      openButton.addEventListener("click", feature.bind(() => {
+      window.addEventListener("pointerdown", onPress, true);
+      const answer = () => {
+        window.removeEventListener("pointerdown", onPress, true);
+        release();
+        store.setData(key, true);
+        button.remove();
+        drawWelcomeBar(bar);
+      };
+      button.addEventListener("click", feature.bind(() => {
         answer();
         settings.run(open);
       }));
       dismiss.addEventListener("click", feature.bind(answer));
-      window.addEventListener("keydown", keepPressKeys, true);
-      bar.append(text, openButton, dismiss);
-      noticeHost(document).append(bar);
     });
   }
-  // </lib:welcome-bar>
+  function newBar(className, attribute) {
+    const bar = document.createElement("div");
+    bar.className = className;
+    bar.setAttribute(...attribute);
+    const line = document.createElement("span");
+    const dismiss = dismissButton(document);
+    bar.append(line, dismiss);
+    noticeHost(document).append(bar);
+    return { bar, line, dismiss };
+  }
+  function actionButton(act) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.setAttribute("data-act", act);
+    return button;
+  }
+  function keepPressKeys(feature, bar) {
+    const listener = feature.bind((event) => {
+      if (["Enter", "NumpadEnter", "Space"].includes(event.code) && bar.contains(event.target)) event.stopPropagation();
+    });
+    window.addEventListener("keydown", listener, true);
+    return () => window.removeEventListener("keydown", listener, true);
+  }
+
+  // lib/bottom-row.js
+  var BOTTOM_ROW = ".controls-aux";
+  var BOTTOM_ROW_CSS = `${BOTTOM_ROW} { max-width: 21.6rem !important; }`;
+  var rowIsCapped = (doc, ownStyleId) => [...doc.querySelectorAll("style")].some((style) => style.id !== ownStyleId && /\.controls-aux\s*\{\s*max-width:/.test(style.textContent));
 
   // lib/settings-table.js
-  // <lib:settings-table>
   var savedBoolean = (data) => typeof data === "boolean" ? data : void 0;
   function sameValue(a, b) {
     return a === b || isPlainObject(a) && isPlainObject(b) && Object.keys(a).every((name) => a[name] === b[name]);
@@ -1070,7 +1156,6 @@ ${stack}`;
     else store.setData(row.key, value);
   }
   var saveTable = (store, rows, values) => rows.forEach((row) => saveRow(store, row, values[row.name]));
-  // </lib:settings-table>
 
   // src/ui-tweaks/names.js
   var SCRIPT_ID = "ui-tweaks";
@@ -1123,7 +1208,7 @@ ${stack}`;
   var CENTER_MARK_SIZE_KEY = "UiTweaks_centerMarkSize";
   var CORNER_MARK_SIZE_KEY = "UiTweaks_cornerMarkSize";
   var savedMarkSize = (data) => MARK_SIZES.includes(data) ? data : void 0;
-  var SLOW_OPTIONS = [MARK_HALO];
+  var SLOW_OPTIONS = [];
   var SLOW_NOTE = "* can slow a very large puzzle.";
   var OPTION_ROWS = [
     ...OPTIONS.map((option) => ({ name: option.id, key: option.key, fallback: option.default, read: savedBoolean })),
@@ -1187,11 +1272,6 @@ ${stack}`;
   function isHeldTabToStop(event, { toolOn, dialogOpen }) {
     return event.key === TAB_KEY && event.repeat === true && toolOn && !dialogOpen;
   }
-
-  // lib/wrap-index.js
-  // <lib:wrap-index>
-  var wrapIndex = (index, delta, count) => ((index + delta) % count + count) % count;
-  // </lib:wrap-index>
 
   // src/ui-tweaks/wheel.js
   var WHEEL_NOTCH = 100;
@@ -1280,12 +1360,15 @@ ${stack}`;
     const colors = Object.fromEntries(Object.entries(palette.colors).filter(([key]) => shown.has(key) || !palette.pages[at].includes(key)));
     return { ...palette, colors, pages };
   }
+  function withoutAddedPages(palette) {
+    let next = null;
+    for (let less = removeColorPage(palette); less; less = removeColorPage(less)) next = less;
+    return next;
+  }
+  var samePalette = (a, b) => JSON.stringify(a.pages) === JSON.stringify(b.pages) && Object.keys(a.colors).length === Object.keys(b.colors).length && Object.entries(a.colors).every(([key, color]) => b.colors[key] === color);
 
-  // lib/bottom-row.js
-  // <lib:bottom-row>
-  var BOTTOM_ROW = ".controls-aux";
-  var BOTTOM_ROW_CSS = `${BOTTOM_ROW} { max-width: 21.6rem !important; }`;
-  // </lib:bottom-row>
+  // lib/browser.js
+  var isFirefox = () => globalThis.CSS?.supports("-moz-appearance", "none") === true;
 
   // src/ui-tweaks/board-css.js
   var HIDE_SELECT_CSS = `${BOTTOM_ROW} [data-control="select"] { display: none !important; }`;
@@ -1310,10 +1393,12 @@ ${group} { opacity: ${strength / 100}; }`;
   var CELL_WIDTH = 70.59;
   var CENTER_MARK_WIDTHS = { 1: 12.13, 2: 24.27, 3: 36.4, 4: 48.53, 5: 60.67, 6: 59.56, 7: 61.77, 8: 61.77, 9: 59.56, 10: 66.18 };
   var LARGE_CENTER_MARK_WIDTHS = { ...CENTER_MARK_WIDTHS, 1: 13.24, 2: 26.47, 3: 39.71, 4: 52.94, 5: 66.18 };
+  var FIREFOX_CENTER_MARK_WIDTHS = { 1: 11.92, 2: 23.83, 3: 35.75, 4: 47.67, 5: 59.56, 6: 57.83, 7: 62.63, 8: 63.58, 9: 62.63, 10: 64.62 };
+  var FIREFOX_LARGE_CENTER_MARK_WIDTHS = { ...FIREFOX_CENTER_MARK_WIDTHS, 1: 12.92, 2: 25.83, 3: 38.75, 4: 51.67, 5: 64.59, 9: 58.16 };
   var CENTER_COUNT_PERCENTS = { 6: 97, 7: 90, 8: 80, 9: 70, 10: 65 };
   var LARGE_DIGITS_COUNT_PERCENTS = { 9: 65 };
-  function centerMarkScale(percent, count, large = false) {
-    const widths = large ? LARGE_CENTER_MARK_WIDTHS : CENTER_MARK_WIDTHS;
+  function centerMarkScale(percent, count, large = false, firefox = isFirefox()) {
+    const widths = firefox ? large ? FIREFOX_LARGE_CENTER_MARK_WIDTHS : FIREFOX_CENTER_MARK_WIDTHS : large ? LARGE_CENTER_MARK_WIDTHS : CENTER_MARK_WIDTHS;
     const width = widths[
       /** @type {keyof typeof CENTER_MARK_WIDTHS} */
       count
@@ -1345,42 +1430,41 @@ ${group} { opacity: ${strength / 100}; }`;
   }
 
   // src/ui-tweaks/halo.js
-  var COPIED_STYLES = [
-    "display",
-    "visibility",
-    "opacity",
-    "font-family",
-    "font-size",
-    "font-style",
-    "font-weight",
-    "font-variant",
-    "letter-spacing",
-    "text-transform",
-    "text-anchor",
-    "dominant-baseline",
-    "transform",
-    "transform-origin",
-    "fill",
-    "fill-opacity",
-    "stroke",
-    "stroke-width",
-    "stroke-opacity",
-    "stroke-linecap",
-    "stroke-linejoin",
-    "paint-order"
-  ];
-  function copyText(text) {
-    const copy = (
+  var PAINT_STYLES = ["display", "visibility", "opacity", "fill", "fill-opacity", "stroke", "stroke-width", "stroke-opacity", "stroke-linecap", "stroke-linejoin", "paint-order"];
+  var SHAPE_STYLES = ["font-family", "font-size", "font-style", "font-weight", "font-variant", "letter-spacing", "text-transform", "text-anchor", "dominant-baseline", "transform", "transform-origin"];
+  var partsOf = (element) => [element, ...element.querySelectorAll("*")];
+  function copyText(text, copiedOver) {
+    const under = (
       /** @type {Element} */
       text.cloneNode(true)
     );
-    const from = [text, ...text.querySelectorAll("*")];
-    for (const [i, part] of [copy, ...copy.querySelectorAll("*")].entries()) {
+    const from = partsOf(text);
+    const shape = [];
+    for (const [i, part] of partsOf(under).entries()) {
       const computed = window.getComputedStyle(from[i]);
-      for (const name of ["id", "class", "style"]) part.removeAttribute(name);
-      for (const name of COPIED_STYLES) part.style.setProperty(name, computed.getPropertyValue(name));
+      part.removeAttribute("id");
+      for (const name of PAINT_STYLES) part.style.setProperty(name, computed.getPropertyValue(name));
+      shape.push(SHAPE_STYLES.map((name) => computed.getPropertyValue(name)));
     }
-    return copy;
+    return { under, over: copiedOver ? (
+      /** @type {Element} */
+      under.cloneNode(true)
+    ) : void 0, shape };
+  }
+  function fitCopies(made) {
+    const misses = [];
+    for (const { under, over, shape } of made) {
+      const overParts = over ? partsOf(over) : [];
+      for (const [i, part] of partsOf(under).entries()) {
+        const computed = window.getComputedStyle(part);
+        for (const [at, name] of SHAPE_STYLES.entries()) {
+          if (computed.getPropertyValue(name) !== shape[i][at]) misses.push({ parts: [part, overParts[i]], name, value: shape[i][at] });
+        }
+      }
+    }
+    for (const { parts, name, value } of misses) {
+      for (const part of parts) if (part) part.style.setProperty(name, value, "important");
+    }
   }
   function childGroup(parent, cls) {
     const found = [...parent.children].find((child) => child.getAttribute("class") === cls);
@@ -1412,13 +1496,13 @@ ${group} { opacity: ${strength / 100}; }`;
   }
   var haloCopies = /* @__PURE__ */ new Map();
   var wholeBoard = () => new Map(HALO_GROUPS.map((id) => [id, null]));
-  function readCopy(text, shapes) {
+  function readCopy(text, shapes, copiedOver) {
     const shown = text.getClientRects().length > 0 && !(shapes && isCovered(
       /** @type {SVGGraphicsElement} */
       text,
       shapes
     ));
-    return shown ? copyText(text) : null;
+    return shown ? copyText(text, copiedOver) : null;
   }
   function dropCopies(entries, text) {
     entries.get(text)?.under.remove();
@@ -1443,7 +1527,8 @@ ${group} { opacity: ${strength / 100}; }`;
       const mixed = HALO_MIXED_GROUPS.includes(id);
       const all = [...source.querySelectorAll("text")];
       const texts = only ? all.filter((text) => only.has(text)) : all;
-      reads.push({ id, source, copiedOver: HALO_UNDER_GROUPS.includes(id), all, whole: !only, opacity: window.getComputedStyle(source).opacity, copies: texts.map((text) => [text, readCopy(text, mixed ? shapes : void 0)]) });
+      const copiedOver = HALO_UNDER_GROUPS.includes(id);
+      reads.push({ id, source, copiedOver, all, whole: !only, opacity: window.getComputedStyle(source).opacity, copies: texts.map((text) => [text, readCopy(text, mixed ? shapes : void 0, copiedOver)]) });
     }
     if (rebuilt) {
       layer?.remove();
@@ -1463,19 +1548,14 @@ ${group} { opacity: ${strength / 100}; }`;
       layer,
       HALO_TOP_CLASS
     );
+    const made = [];
     for (const { id, source, copiedOver, all, whole, opacity, copies } of reads) {
+      made.push(...copies.flatMap(([, copy]) => copy ? [copy] : []));
       const under = childGroup(halo, id);
       const over = copiedOver ? childGroup(top, id) : void 0;
       if (whole) {
         const entries = /* @__PURE__ */ new Map();
-        const shown = copies.filter(([, copy]) => copy);
-        for (const [text, copy] of shown) entries.set(text, { under: (
-          /** @type {Element} */
-          copy
-        ), over: copiedOver ? (
-          /** @type {Element} */
-          copy.cloneNode(true)
-        ) : void 0 });
+        for (const [text, copy] of copies) if (copy) entries.set(text, { under: copy.under, over: copy.over });
         under.replaceChildren(...[...entries.values()].map((entry) => entry.under));
         over?.replaceChildren(...[...entries.values()].map((entry) => (
           /** @type {Element} */
@@ -1493,10 +1573,7 @@ ${group} { opacity: ${strength / 100}; }`;
             dropCopies(entries, text);
             continue;
           }
-          const entry = { under: copy, over: copiedOver ? (
-            /** @type {Element} */
-            copy.cloneNode(true)
-          ) : void 0 };
+          const entry = { under: copy.under, over: copy.over };
           if (old) {
             old.under.replaceWith(entry.under);
             if (old.over && entry.over) old.over.replaceWith(entry.over);
@@ -1515,6 +1592,7 @@ ${group} { opacity: ${strength / 100}; }`;
       hideAs(under, source, opacity);
       if (over) hideAs(over, source, opacity);
     }
+    fitCopies(made);
   }
   var HALO_GROUP_SELECTOR = HALO_GROUPS.map((id) => `#svgrenderer #${id}`).join(", ");
   function haloPlanOf(records) {
@@ -1651,15 +1729,50 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS}`, halo, options[HALO_STRENGTH])}`
     for (const [name, value] of Object.entries({ x, y: y + 2, width, height: height - 3 })) box.setAttribute(name, String(value));
   }
 
+  // lib/two-column.js
+  var GRID_LINE_COLOR = "#ddd";
+  var COLUMN_GAP_PX = 24;
+  var ONE_COLUMN_BELOW_PX = 600;
+  var twoColumnCss = ({ editor, prefix, columns, width = "fit-content" }) => [
+    // Sized to its content and centred in the window; the paragraph around the editor loses SudokuPad's bottom margin so the vertical line meets the footer's line.
+    `.dialog:has(${editor}) { width: ${width} !important; max-width: 96vw !important; }`,
+    `.dialog p:has(> ${editor}) { margin-bottom: 0 !important; }`,
+    `.dialog:has(${editor}) .dialog-options { margin-top: 0 !important; }`,
+    `${editor} .${prefix}layout { display: grid; grid-template-columns: ${columns}; margin-top: 8px; }`,
+    // Every cell has its own top line, so the vertical line starts at the line under the title.
+    `${editor} .${prefix}cell { min-width: 0; padding: 10px ${COLUMN_GAP_PX}px 10px 0; border-top: 1px solid ${GRID_LINE_COLOR}; }`,
+    `${editor} .${prefix}cell:nth-child(2n) { border-left: 1px solid ${GRID_LINE_COLOR}; padding: 10px 0 10px ${COLUMN_GAP_PX}px; }`,
+    `${editor} .${prefix}section-title { font-weight: 600; margin: 0 0 4px; }`,
+    // It starts at the vertical line: the column gap and the line's own width back.
+    `${editor} .${prefix}divider { border-top: 1px solid ${GRID_LINE_COLOR}; margin: 10px 0 10px calc(-1 * (${COLUMN_GAP_PX}px + 1px)); }`,
+    `@media (max-width: ${ONE_COLUMN_BELOW_PX}px) {
+${editor} .${prefix}layout { grid-template-columns: minmax(0, 1fr); }
+${editor} .${prefix}cell:nth-child(n) { border-left: none; padding: 10px 0; }
+${editor} .${prefix}divider { margin-left: 0; }
+}`
+  ].join("\n");
+  var twoColumnHtml = (prefix) => {
+    const cell = (markup) => `<div class="${prefix}cell">${markup}</div>`;
+    return {
+      /** @param {...string} cells each block's markup, left to right, then top to bottom */
+      layout: (...cells) => `<div class="${prefix}layout">${cells.map(cell).join("")}</div>`,
+      /** @param {string} text */
+      sectionTitle: (text) => `<div class="${prefix}section-title">${text}</div>`,
+      divider: `<div class="${prefix}divider"></div>`
+    };
+  };
+
   // src/ui-tweaks/dialog-rows.js
   var DIALOG_ID = `${CLASS_PREFIX}dialog`;
   var DIALOG_STYLE_ID = `${DIALOG_ID}-style`;
+  var COLUMNS = "minmax(0, 400px) minmax(0, 450px)";
   var DIALOG_CSS = [
+    twoColumnCss({ editor: `#${DIALOG_ID}`, prefix: CLASS_PREFIX, columns: COLUMNS, width: "max-content" }),
+    `#${DIALOG_ID} input[data-option]:disabled { opacity: 0.5; cursor: default; }`,
     `#${DIALOG_ID} .${CLASS_PREFIX}option { margin: 6px 0; }`,
     `#${DIALOG_ID} .${CLASS_PREFIX}choice { display: grid; grid-template-columns: 10em 1fr 4em; align-items: center; gap: 12px; }`,
     `#${DIALOG_ID} .${CLASS_PREFIX}range { min-width: 0; }`,
     `#${DIALOG_ID} .${CLASS_PREFIX}choice output { text-align: right; }`,
-    `#${DIALOG_ID} .${CLASS_PREFIX}heading { margin: 14px 0 4px; font-weight: bold; }`,
     `#${DIALOG_ID} .${CLASS_PREFIX}sample-holder { margin: 6px 0 10px; }`,
     `#${DIALOG_ID} [data-color-page] { font: inherit; min-height: ${MIN_TARGET_PX}px; margin: 4px 8px 4px 0; padding: 4px 12px; }`,
     `#${DIALOG_ID} [data-color-page]:disabled { opacity: 0.5; }`,
@@ -1671,11 +1784,18 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS}`, halo, options[HALO_STRENGTH])}`
     const { min, max, step } = SIZE_RANGES[name];
     return `<div class="${CLASS_PREFIX}option"><label class="${CLASS_PREFIX}choice"><span>${label}${SLOW_OPTIONS.includes(name) ? " *" : ""}</span><input type="range" class="${CLASS_PREFIX}range" data-option="${name}" min="${min}" max="${max}" step="${step}"><output data-readout="${name}"></output></label><small>${hint}</small></div>`;
   };
-  var BOARD_TEXT_ROWS = `<div class="${CLASS_PREFIX}heading">Board text</div><div class="${CLASS_PREFIX}sample-holder"></div>` + sliderRow(MARK_HALO, MARK_HALO_LABEL, "An outline in SudokuPad's outline color behind every number on the board (givens, entered digits, center and corner marks, cage totals and the text of overlays and underlays), so they read on colored cells. While it is on, SudokuPad's own outline is off on that text. Larger sizes cost more on big puzzles.") + sliderRow(HALO_STRENGTH, HALO_STRENGTH_LABEL, "How solid the halo is. Lower is fainter.") + sliderRow(DIGIT_SIZE, "Digit size", "Bigger givens and entered digits. A custom puzzle font keeps its own size.") + sliderRow(CENTER_MARK_SIZE, "Center mark size", "Bigger center marks. A mark stops growing where it would run past its cell.") + sliderRow(CORNER_MARK_SIZE, "Corner mark size", "Bigger corner marks. They stay in their cell but may overlap each other or a center mark.") + `<small class="${CLASS_PREFIX}slow-note">${SLOW_NOTE}</small>`;
-  var COLOR_PAGE_ROWS = `<div class="${CLASS_PREFIX}heading">Color pages</div><div class="${CLASS_PREFIX}option"><button type="button" data-color-page="add">Add color page</button> <button type="button" data-color-page="remove">Remove last added page</button><small>A page of nine more cell colors, after SudokuPad's three. Takes effect at once. Recolor a page with SudokuPad's Alt edit mode.</small></div>`;
+  var { layout, sectionTitle, divider } = twoColumnHtml(CLASS_PREFIX);
+  var SWITCH_ROWS_TITLE = sectionTitle("Keys and buttons");
+  var BOARD_TEXT_ROWS = sectionTitle("Board text") + `<div class="${CLASS_PREFIX}sample-holder"></div>` + sliderRow(MARK_HALO, MARK_HALO_LABEL, "An outline in SudokuPad's outline color behind every number on the board (givens, entered digits, center and corner marks, cage totals and the text of overlays and underlays), so they read on colored cells. While it is on, SudokuPad's own outline is off on that text. Larger sizes cost more on big puzzles.") + sliderRow(HALO_STRENGTH, HALO_STRENGTH_LABEL, "How solid the halo is. Lower is fainter.") + sliderRow(DIGIT_SIZE, "Digit size", "Bigger givens and entered digits. A custom puzzle font keeps its own size.") + sliderRow(CENTER_MARK_SIZE, "Center mark size", "Bigger center marks. A mark stops growing where it would run past its cell.") + sliderRow(CORNER_MARK_SIZE, "Corner mark size", "Bigger corner marks. They stay in their cell but may overlap each other or a center mark.") + // The note explains the *, so it shows only while an option is starred.
+  (SLOW_OPTIONS.length ? `<small class="${CLASS_PREFIX}slow-note">${SLOW_NOTE}</small>` : "");
+  var COLOR_PAGE_ROWS = sectionTitle("Color pages") + `<div class="${CLASS_PREFIX}option"><button type="button" data-color-page="add">Add color page</button> <button type="button" data-color-page="remove">Remove last added page</button><small>A page of nine more cell colors, after SudokuPad's three. Recolor a page with SudokuPad's Alt edit mode.</small></div>`;
+  var dialogBody = () => layout(
+    SWITCH_ROWS_TITLE + OPTIONS.map(optionRow).join(""),
+    BOARD_TEXT_ROWS + divider + COLOR_PAGE_ROWS
+  );
 
   // src/ui-tweaks/page.js
-  function runPage(guard, skips, scriptVersion) {
+  function runPage(guard, { version: scriptVersion, skips }) {
     const { saved, letterKeys, rightDrag, colorPages, wheel, welcomeBar, digitHalo, settings: settingsEntry } = guard.features;
     let options = DEFAULT_OPTIONS;
     let swapped = null;
@@ -1728,13 +1848,17 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS}`, halo, options[HALO_STRENGTH])}`
         tool.savePalette(renamed);
       });
     }
-    function changeColorPages(change) {
-      colorPages.run(() => {
+    const currentPalette = () => colorPages.run(() => Framework.app.tools.colour.palette);
+    function savePalette(next) {
+      colorPages.runInDialog(() => {
         const tool = Framework.app.tools.colour;
-        const next = change(tool.palette);
-        if (!next) return;
-        tool.setPalette(next);
-        tool.savePalette(next);
+        writeOrRestore(() => {
+          const was = tool.palette;
+          return () => tool.setPalette(was);
+        }, () => {
+          tool.setPalette(next);
+          tool.savePalette(next);
+        });
       });
     }
     let recentreBoard = () => {
@@ -1769,6 +1893,13 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS}`, halo, options[HALO_STRENGTH])}`
     });
     function openDialog() {
       const draft = { ...options };
+      let pages = null;
+      const draftPalette = () => pages ?? currentPalette();
+      const pagesChanged = () => {
+        if (pages === null) return false;
+        const palette = currentPalette();
+        return !palette || !samePalette(pages, palette);
+      };
       const body = showSettingsDialog(dialogs, {
         prefix: CLASS_PREFIX,
         name: SCRIPT_NAME,
@@ -1777,12 +1908,14 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS}`, halo, options[HALO_STRENGTH])}`
         bodyId: DIALOG_ID,
         styleId: DIALOG_STYLE_ID,
         css: DIALOG_CSS,
-        changed: () => changedRows(OPTION_ROWS, draft, options).length > 0,
+        changed: () => changedRows(OPTION_ROWS, draft, options).length > 0 || pagesChanged(),
+        centerOverBoard: false,
         snapshot: snapshotSave,
         feature: settingsEntry,
         save: () => {
           saveOptions(savedOptionsStore, draft);
           applyOptions({ ...draft });
+          if (pagesChanged()) savePalette(pages);
         },
         copyPaste: {
           copied: () => saved.runInDialog(() => copiedSettings(savedOptionsStore)),
@@ -1820,23 +1953,37 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS}`, halo, options[HALO_STRENGTH])}`
         } else field(name).checked = draft[name];
         drawSample();
       };
-      const restoreDefaults = () => OPTION_ROWS.forEach((row) => {
-        draft[row.name] = DEFAULT_OPTIONS[row.name];
-        showDraft(row.name);
-      });
-      body.innerHTML = OPTIONS.map(optionRow).join("") + BOARD_TEXT_ROWS + COLOR_PAGE_ROWS;
+      const restoreDefaults = () => {
+        OPTION_ROWS.filter((row) => !field(row.name).disabled).forEach((row) => {
+          draft[row.name] = DEFAULT_OPTIONS[row.name];
+          showDraft(row.name);
+        });
+        colorPages.run(() => {
+          const palette = draftPalette();
+          if (palette) pages = withoutAddedPages(palette) ?? pages;
+        });
+        showPageButtons();
+      };
+      body.innerHTML = dialogBody();
+      if (rowIsCapped(document, STYLE_ID)) {
+        field("wrapButtons").disabled = true;
+        field("wrapButtons").parentElement.querySelector("small").textContent = "Auto Color Cells or Adjustable Grid Labels already wraps this row, so this has no effect.";
+      }
       const colorPageButton = (act) => (
         /** @type {HTMLButtonElement} */
         body.querySelector(`[data-color-page="${act}"]`)
       );
-      const showPageButtons = () => {
-        const palette = colorPages.run(() => Framework.app.tools.colour.palette);
+      function showPageButtons() {
+        const palette = draftPalette();
         colorPageButton("add").disabled = !palette || !addColorPage(palette);
         colorPageButton("remove").disabled = !palette || !removeColorPage(palette);
-      };
+      }
       for (const act of ["add", "remove"]) {
         colorPageButton(act).addEventListener("click", settingsEntry.bind((event) => {
-          changeColorPages(event.currentTarget.dataset.colorPage === "add" ? addColorPage : removeColorPage);
+          const change = event.currentTarget.dataset.colorPage === "add" ? addColorPage : removeColorPage;
+          colorPages.run(() => {
+            pages = change(draftPalette()) ?? pages;
+          });
           showPageButtons();
         }));
       }
@@ -1859,7 +2006,6 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS}`, halo, options[HALO_STRENGTH])}`
         });
       }, true);
     }
-    const BOARD = "#board";
     const TOOL_BAR = ".controls-tool";
     function toolButtonsOnScreen() {
       return (
@@ -1891,7 +2037,7 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS}`, halo, options[HALO_STRENGTH])}`
           /** @type {Element} */
           event.target
         );
-        const overBoard = target.closest?.(BOARD);
+        const overBoard = target.closest?.(BOARD_SELECTOR);
         if (!overBoard && !target.closest?.(TOOL_BAR)) return;
         if (scrollsUnder(event.target, overBoard)) return;
         const delta = wheelDelta(event);
@@ -1901,7 +2047,7 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS}`, halo, options[HALO_STRENGTH])}`
           event.preventDefault();
           event.stopPropagation();
           const { clientX, clientY, deltaMode } = event;
-          document.querySelector(BOARD).dispatchEvent(new window.WheelEvent("wheel", { bubbles: true, cancelable: true, view: window, clientX, clientY, deltaMode, deltaY: delta }));
+          document.querySelector(BOARD_SELECTOR).dispatchEvent(new window.WheelEvent("wheel", { bubbles: true, cancelable: true, view: window, clientX, clientY, deltaMode, deltaY: delta }));
           return;
         }
         event.preventDefault();
@@ -1929,7 +2075,7 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS}`, halo, options[HALO_STRENGTH])}`
   }
 
   // src/ui-tweaks/ui-tweaks.js
-  var VERSION = "0.1.121";
+  var VERSION = "0.1.137";
   var pageSkips = {};
   var FEATURES = {
     saved: { label: "saved options", needs: { "Framework.getData": "function" } },
@@ -1964,11 +2110,7 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS}`, halo, options[HALO_STRENGTH])}`
     }
   };
   var scriptGuard = createGuard({ script: SCRIPT_ID, name: SCRIPT_NAME, version: VERSION, features: FEATURES });
-  function boot() {
-    if (typeof Framework === "undefined") return document.addEventListener("DOMContentLoaded", boot, { once: true });
-    runPage(scriptGuard, pageSkips, VERSION);
-  }
-  if (typeof document !== "undefined") boot();
+  onSudokuPad(() => runPage(scriptGuard, { version: VERSION, skips: pageSkips }));
   return __toCommonJS(ui_tweaks_exports);
 })();
 

@@ -59,7 +59,7 @@ const probeStrokeWidth = (page, value, parent) => page.evaluate(([value, parent]
 
 const browser = useBrowser()
 
-describe('injected after Start Puzzle', { concurrency: false }, () => {
+describe('Pen Tool Extras: injected after Start Puzzle', { concurrency: false }, () => {
   let context, p, errors, read, editor
 
   const saved = () => read((k) => Framework.getData(k), DATA_KEY)

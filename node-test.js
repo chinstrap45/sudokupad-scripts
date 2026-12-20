@@ -3,6 +3,7 @@
 // one file per core (31 on the dev box), so a worker's plain `npm test` loaded the shared machine; this caps it at DEFAULT_JOBS files at once.
 // TESTS_JOBS, a whole number of 1 or more, sets the width instead, above the default as well as below it: a worker raises it only after
 // recording a parallel job. Unset or empty is the default; any other value stops the run with exit 2 rather than running at some other width.
+// A bad LIVE_BROWSER stops it the same way, so a typo never runs Chromium unnoticed (live/session.mjs has the check).
 const { spawn } = require('node:child_process')
 
 const DEFAULT_JOBS = 4
@@ -19,6 +20,8 @@ const nodeTestArgs = (env, args) => ['--test', `--test-concurrency=${jobsFrom(en
 module.exports = { DEFAULT_JOBS, jobsFrom, nodeTestArgs }
 
 if (require.main === module) {
+  // Loading it checks LIVE_BROWSER, and exits 2 on a bad value.
+  if (process.env.LIVE_BROWSER) require('./live/session.mjs')
   let args
   try { args = nodeTestArgs(process.env, process.argv.slice(2)) } catch (e) {
     console.error(`node-test.js: ${e.message}`)

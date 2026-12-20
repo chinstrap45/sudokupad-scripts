@@ -15,6 +15,7 @@ export const quietPage = (overrides = {}) => ({
   letterMode: false,
   noteBoxes: [],
   uiTweaksOffNote: null,
+  numberingPick: null,
   ...overrides
 })
 
@@ -99,6 +100,7 @@ export function fakeTargets ({ plantEscapeError = false, withNote = true, whiten
       profileEditor: rec('profileEditor'),
       holdColorMode: rec('holdColorMode'),
       pickProfile: rec('pickProfile'),
+      pickNumbering: rec('pickNumbering'),
       restartPuzzle: rec('restartPuzzle'),
       placeNote: async (...a) => { log.push(['placeNote', ...a]); notes++ },
       extrasSettings: rec('extrasSettings'),

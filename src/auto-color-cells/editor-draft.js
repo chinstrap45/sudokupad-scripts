@@ -1,6 +1,6 @@
 // The editor's draft: what is shown and picked before Save, and how each edit and key press changes it. Pure.
 import { ACTIVATE_KEYS, ARROW_STEP } from '../../lib/arrow-menu.js'
-import { wrapIndex } from '../../lib/wrap-index.js'
+import { wrapIndex } from '../../lib/basics.js'
 import { paintDigit, sameGroups, setDigitGroup, strokeKey } from './groups.js'
 import { initialPage, startingBrush } from './palette-layout.js'
 import { copyProfile, deleteProfile, indexAfterDelete, indexAfterMove, moveProfile, preloadedState, renameProfile, setActive, setProfileGroups } from './profiles.js'

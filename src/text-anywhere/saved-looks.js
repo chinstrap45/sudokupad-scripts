@@ -2,7 +2,7 @@ import { CUSTOM, copiedSettingsWithColors, hexColor, pastedColorSet, presetColor
 import { readPalettePages } from '../../lib/palette.js'
 import { PAGE_PRESETS, PALETTE_PRESET_LABELS, SUDOKUPAD_PEN_COLORS, SUDOKUPAD_PRESET, paletteOptions } from '../../lib/pen-presets.js'
 import { pasteReaders, readTable, sameValue, saveRow, savedBoolean, tableDefaults } from '../../lib/settings-table.js'
-import { savedSliderValue } from '../../lib/slider-keys.js'
+import { savedSliderValue } from '../../lib/panel.js'
 import { COLOR_NUMBERS, DEFAULT_OPACITY, DEFAULT_WIDTH, OPACITY_RANGE, PEN_PRESET, SCRIPT_ID, START_PRESET, WIDTH_RANGE, readOutline } from './constants.js'
 import { BOX_KEY, COLORS_KEY, FONT_KEY, FRAME_KEY, OPACITY_KEY, OPACITY_SHOWN_KEY, OUTLINE_KEY, SIZE_SHOWN_KEY, WIDTH_KEY, oldKey } from './keys.js'
 import { readBoxColor, readFont, readFrame } from './note-look.js'

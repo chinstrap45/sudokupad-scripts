@@ -3,7 +3,7 @@ import { after, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import * as textAnywhere from './text-anywhere-fixtures.mjs'
 import { buttonLook, pressMiddle } from '../off-button.mjs'
-import { openWith, useBrowser } from '../session.mjs'
+import { chromiumOnly, openWith, useBrowser } from '../session.mjs'
 import { settle } from '../settle.mjs'
 
 const { CLEAR_BUTTON, DIGIT_BUTTON, TOOL_BUTTON, pickTextAnywhere, script, tool } = textAnywhere
@@ -33,7 +33,7 @@ describe('Text Anywhere\'s button when the tool turns off', { concurrency: false
     assert.deepEqual(await settle(() => buttonLook(p, TOOL_BUTTON), OFF), OFF)
   })
 
-  it('a press, by mouse or touch, leaves the tool in use', async () => {
+  it('a press, by mouse or touch, leaves the tool in use', chromiumOnly('the touch events are built with TouchEvent, which desktop Firefox does not have'), async () => {
     await p.locator(DIGIT_BUTTON).click()
     assert.equal(await settle(() => tool(p), 'normal'), 'normal')
     await pressMiddle(p, TOOL_BUTTON)

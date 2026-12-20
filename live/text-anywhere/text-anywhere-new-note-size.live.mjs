@@ -8,7 +8,7 @@ import { clickAt, pickTool, typeText } from '../board.mjs'
 import { TEXTS, WIDTH_KEY } from './text-anywhere-fixtures.mjs'
 import { useBrowser } from '../session.mjs'
 
-const { DEFAULT_WIDTH } = createRequire(import.meta.url)('../../text-anywhere.user.js')
+const { DEFAULT_WIDTH } = createRequire(import.meta.url)('../../src/text-anywhere/text-anywhere.js')
 const browser = useBrowser()
 const SHAPES = /** @type {[name: string, size: number, box: number, givens: number[][]][]} */ ([['4x4', 4, 2, [[0, 0, 1]]], ['9x9', 9, 3, CLASSIC_GIVENS], ['16x16', 16, 4, [[0, 0, 1]]]])
 // A new note's line is about as tall on screen on every grid (within 25%), though a 16x16's cells are far smaller.

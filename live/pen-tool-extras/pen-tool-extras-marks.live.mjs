@@ -12,6 +12,7 @@ import { settle, stable, STABLE_MS } from '../settle.mjs'
 import { addPage, openWith, useBrowser } from '../session.mjs'
 import { closeExtrasEditorWith, openExtrasEditor } from '../scripts.mjs'
 import { decode } from '../pixels.mjs'
+import { installShapeBox } from '../shape-box.mjs'
 
 const DATA_KEY = extras.MARKS_DATA_KEY
 const OPACITY_KEY = 'PenColor_opacity'
@@ -53,7 +54,7 @@ const CORNERS = {
 
 const browser = useBrowser()
 
-describe('injected after Start Puzzle', { concurrency: false }, () => {
+describe('Pen Tool Extras marks: injected after Start Puzzle', { concurrency: false }, () => {
   let context, p, errors, read, editor
   const saved = () => read((k) => Framework.getData(k), DATA_KEY)
 
@@ -391,9 +392,13 @@ describe('injected after Start Puzzle', { concurrency: false }, () => {
   const setThickness = (value) => setSlider(p, '#pen-tool-extras-thickness', value)
 
   it('edge, corner and cell dot marks are about 1.27x at 10 and 1.6x at 16 of their size at 5, and stay centred', async () => {
+    // The box of the path's own shape, read with its stroke off: Firefox's `getBoundingClientRect` of an SVG path takes in the stroke.
+    await p.evaluate(installShapeBox)
     const boxOf = (selector) => read((sel) => {
-      const r = document.querySelector(sel)?.getBoundingClientRect()
-      return r ? { w: r.width, h: r.height, x: r.x + r.width / 2, y: r.y + r.height / 2 } : null
+      const e = document.querySelector(sel)
+      if (!e) return null
+      const r = /** @type {any} */ (window).__shapeBox(e)
+      return { w: r.width, h: r.height, x: r.x + r.width / 2, y: r.y + r.height / 2 }
     }, selector)
     // [kind of click, clicks to reach it, the mark it draws]
     const marks = /** @type {[kind: 'edge' | 'corner' | 'cell', clicks: number, selector: string][]} */ ([
@@ -527,13 +532,16 @@ describe('injected after Start Puzzle', { concurrency: false }, () => {
     await pickColor(4)
     for (let i = 0; i < 3; i++) await clickCellCentre(...CELL_MARK)
     const [cx, cy] = await cellCentre(p, ...CELL_MARK)
+    await p.evaluate(installShapeBox)
     const dot = () => read(() => {
       const e = document.querySelector('#cell-pen .cell-pen.pen-z')
       if (!e) return null
       const s = window.getComputedStyle(e)
-      const r = e.getBoundingClientRect()
+      const [strokeWidth, stroke, box] = [parseFloat(s.strokeWidth), s.stroke, /** @type {SVGGraphicsElement} */ (e).getBBox().width]
+      const fill = s.fill
+      const r = /** @type {any} */ (window).__shapeBox(e)
       const cell = Framework.app.puzzle.cells[0].elem.getBoundingClientRect()
-      return { cls: e.getAttribute('class'), fill: s.fill, stroke: s.stroke, across: (r.width + parseFloat(s.strokeWidth) * r.width / /** @type {SVGGraphicsElement} */ (e).getBBox().width) / cell.width, centre: [r.x + r.width / 2, r.y + r.height / 2] }
+      return { cls: e.getAttribute('class'), fill, stroke, across: (r.width + strokeWidth * r.width / box) / cell.width, centre: [r.x + r.width / 2, r.y + r.height / 2] }
     })
     const look = await settle(async () => (await dot())?.fill === PEN_4, true).then(dot)
     assert.equal(look.cls, 'cell-pen pen-z pencolor-4')

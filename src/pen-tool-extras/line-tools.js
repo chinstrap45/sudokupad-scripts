@@ -1,7 +1,7 @@
 import { LINE_VALUES, arrowLine, arrowLineOf, arrowLineWayOf, holdsLineOfType, lineReplaceActs, splitLineActs } from './pen-lines.js'
 import { selectedPen } from './pen-pages.js'
 import { lentPen, redrawCells, withOwnProperty } from './pen-tool.js'
-import { SVG_NAMESPACE, steps } from './runtime.js'
+import { SVG_NAMESPACE } from './runtime.js'
 import { inForce } from './settings.js'
 
 // The group carries the classes the line would have had, so the color, the opacity and the eraser's lookups act on it as on any stroke; the arrows' fill is set in CSS, with the group's color.
@@ -19,7 +19,8 @@ function renderArrowLine (renderer, opts, forward) {
 }
 
 // An arrow's size and spacing are fixed when it is drawn, so a change of thickness, and a wrap that came after the cell was drawn, need a redraw.
-export function redrawArrowLines () {
+export function redrawArrowLines (runtime) {
+  const { steps } = runtime
   steps.arrowLines.run(() => redrawCells((valueColor) => LINE_VALUES.includes(valueColor[0]) && arrowLineWayOf(valueColor[1]) !== null))
 }
 
@@ -27,7 +28,8 @@ export function redrawArrowLines () {
 const isDrawingDrag = (tool) => !tool.eraseMode && Array.isArray(tool.currentPath)
 
 // SudokuPad decides erase or draw, and which segments a drag touches, by `cellHasPen`: for the length of those two calls it asks for the drag's line type too.
-export function installLineReplace (tool) {
+export function installLineReplace (runtime, tool) {
+  const { steps } = runtime
   const byType = function (stock, ...args) {
     const stockHasPen = this.cellHasPen
     const asStock = (cell, value) => stock.sudokupad(() => stockHasPen.call(this, cell, value), false)
@@ -48,7 +50,8 @@ export function installLineReplace (tool) {
 
 // A line dragged with a page 3 pen is stored with the character of the way each segment was dragged: the tool queues its actions (and its path) before `actSend` sends them, so
 // they are rewritten there. A drag that erases queues the value alone, which removes the line whichever way it was stored, and is left as it is.
-export function installArrowLines (app, tool) {
+export function installArrowLines (runtime, app, tool) {
+  const { steps } = runtime
   steps.arrowLines.wrap(Object.getPrototypeOf(app.svgRenderer), 'renderPen', function (stock, opts = {}) {
     const forward = arrowLineOf(opts)
     return forward === null ? stock(opts) : renderArrowLine(this, opts, forward)
@@ -59,5 +62,5 @@ export function installArrowLines (app, tool) {
     }
     return stock(...args)
   })
-  redrawArrowLines()
+  redrawArrowLines(runtime)
 }

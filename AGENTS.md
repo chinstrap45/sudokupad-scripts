@@ -2,8 +2,8 @@
 
 Standalone Tampermonkey userscripts for SudokuPad, written to be shared, and two for the Logic Masters puzzle portal. Each
 script is one `*.user.js` file with no build step for users. Each script is written as ES modules in `src/<script name>/` and built into that
-one file (the **A script built from `src/`** bullet), and shared code lives in `lib/<name>.js`, which the build bundles in between
-`// <lib:name>` and `// </lib:name>` markers (spec #1681, ADR 0013). The handover `color-by-digit.user.js` is the one file not built.
+one file (the **A script built from `src/`** bullet), and shared code lives in `lib/<name>.js`, which the build bundles in
+(spec #1681, ADR 0013). The handover `color-by-digit.user.js` is the one file not built.
 
 - **Prod and dev** (#1529): work lands on `dev`, the default branch: every PR, spec branch and auto-shipped doc. `main` is prod,
   which every installed copy and the homepage read, and moves only on a promotion, on Chris's word: read
@@ -18,10 +18,13 @@ one file (the **A script built from `src/`** bullet), and shared code lives in `
   it is Auto Color Cells' handover, frozen at 0.28.1 (`GLOSSARY.md`), and a change to Auto Color Cells never touches it; `test/auto-color-cells-handover.test.js` fails when its bytes change (#1620).
 - **Module formats**: CommonJS at the root and in `test/` (`require`, `.js`); ES modules in `src/` (`import` and `export`, `.js`, with `src/package.json` saying `"type": "module"`) and in `lib/` (`import` and `export`, `.js`, with `lib/package.json` saying `"type": "module"`; its `*.test.js` are ES modules too) and in `live/` (`.mjs`), and a `test/` file that reads `live/` as one (`.mjs`). A `test/` file reads a `lib/` module with `require('../lib/<name>.js')`, setting the page globals it reads (`Framework`, `document`) on `globalThis` first (#1700, ADR 0013).
 - **The fuzz**: before you run or change the fuzz, read `live/README.md` § The fuzz run.
-- **The PR fuzz** (`.github/workflows/fuzz-pr.yml`) is advisory, not a required check: read a red one, do not wait on it to merge; it comments the seed on the PR (`live/README.md` § The pull-request fuzz).
+- **The PR fuzz smoke** (`.github/workflows/fuzz-pr.yml`) runs `npm run test:fuzz:smoke` on a pull request that changes the fuzz harness or
+  what it runs on; it hunts for no bug (the nightly does). It is advisory, not a required check (the `Advisory checks` line of
+  § End-to-end seam): read a red one, do not wait on it to merge (`live/README.md` § The pull-request fuzz smoke, which lists the paths).
 - **The dev-push gate** (`hooks/pre-push-main-gate.sh`, #1328, #1531): a push to `dev` runs `npm test` and `npm run lint` first and is refused on a red one; `sh hooks/install.sh` installs it, and the script's header has the rest.
 - **The daily watch**: `.github/workflows/watch.yml` runs `npm run watch:live`, the full live suite, on `dev` every night at 06:17
-  UTC on GitHub Actions (and by hand through `workflow_dispatch`); `live/README.md` § The daily watch has the rule.
+  UTC on GitHub Actions (and by hand through `workflow_dispatch`), in Chromium and, in a second job (`watch-firefox`), in Firefox;
+  `live/README.md` § The daily watch has the rule.
 - **The timing script** (`live/time.mjs`, `perf-baseline.json`): `node live/time.mjs` times the five ruled steps (six metrics)
   against the recorded SudokuPad; the nightly watch runs it on `dev`, never the PR seam. Before you change a step or its baseline:
   read `live/README.md` § The timing script.
@@ -33,14 +36,15 @@ one file (the **A script built from `src/`** bullet), and shared code lives in `
   retakes its pictures, in the same PR (Chris, 2026-11-06). The picture and slideshow commands are in `docs/agents/site.md`.
 - **A script built from `src/`** (#1701): edit `src/<script name>/` (its entry file `<script name>.js`, its modules, and `header.txt`, the
   `// ==UserScript==` block) and run `npm run build`, which bundles it with esbuild into the root `*.user.js` (an IIFE, not minified, the
-  header as its banner, each `lib/` module it imports between `// <lib:name>` markers, the test exports handed to `module.exports`). The
+  header as its banner, the test exports handed to `module.exports`). The
   build raises the patch `@version` and `const VERSION` (in `header.txt` and the entry file) when the output differs from the committed
   file other than in those lines. Never edit the root file: `test/build.test.js` fails, naming `npm run build`, when it is not what
   `src/` builds. The split rule is `CODING_STANDARDS.md` § Structure. `npm run lint` checks `src/` and ignores the root file; the type check
-  reads `src/` and gives the tests a stand-in for the root file. `live/changed.mjs` maps `src/<script name>/` and the `lib/` modules it
+  reads `src/`, never the root file. The tests read `src/` too (`entryOf`, `ownCode` and `libsOf` of `script-registry.js`; `test/script-from-src.js` to run
+  a script), and only `test/build.test.js` checks that the root file exports what its entry file does. `live/changed.mjs` maps `src/<script name>/` and the `lib/` modules it
   imports to that script's live files.
 - **Shared code**: `lib/*.test.js` tests each module. After editing `lib/<name>.js`, run `npm run build`, which rebuilds each script that imports it and
-  raises its version; `test/build.test.js` fails until you do. The marked blocks in a built script are the build's output, never edited. The parameters of a `lib/` function and of a function a script exports carry JSDoc
+  raises its version; `test/build.test.js` fails until you do. The parameters of a `lib/` function and of a function a script exports carry JSDoc
   types; the types modules share are in `types/lib.d.ts`, and SudokuPad's globals in `types/sudokupad.d.ts`, which lists each
   member of `Framework` and of its app that is read (#1409).
 - **A change to a script carries a changelog line** (spec #1761): a commit message in the PR says `Changelog: <script name>: <one sentence of what users will notice>`, or `Changelog: none`; the `test` job's `changelog-check.js` step on pull requests fails without one (`GLOSSARY.md` § changelog line).
@@ -89,8 +93,14 @@ Before you write or review code: read `CODING_STANDARDS.md`.
 - **Seam**: `npm test` (`node --test`), against each script's pure functions (`test/`), each shared module's (`lib/*.test.js`),
   the live harness's helper tests (`live/**/*.test.mjs`) and every page in `site/` (`test/site.test.js`: every script has an
   install link on the homepage; `build-site.js` leaves a `DEV_SCRIPTS` one off the prod site)
+- **Narrowed**: `npm test && npm run test:live:changed -- --changed origin/dev`
+- **Listing**: `node live/changed.mjs --list --changed origin/dev`
+- **Slice**: `npm test && npm run lint && npm run test:live:scripts -- --changed origin/dev`
+- **Advisory checks**: `fuzz`
+- **The per-change run** is the `Narrowed` line: `npm test`, then the live files the diff touches (`live/README.md` § The live gate). The full live suite is no
+  gate (#1026): the nightly watch has it.
 - **Blind to**: real SudokuPad: the `Framework` calls, rendering, undo. `npm run test:live` (every `live/**/*.live.mjs`)
-  covers them in headless Chromium on a recording of sudokupad.app (`live/README.md` § The recording), with the script injected
+  covers them in headless Chromium (and in Firefox under `LIVE_BROWSER`) on a recording of sudokupad.app (`live/README.md` § The recording), with the script injected
   after Start Puzzle by default.
 - Before you write or debug a live test: read `live/README.md`.
 - **Concurrency**: `npm test` and `npm run test:live:files` (so `npm run test:live` too) run at most 4 test files at once (`node-test.js`, #1090), not one per core.
@@ -100,15 +110,13 @@ Before you write or review code: read `CODING_STANDARDS.md`.
 - **Each check runs once** (Chris, 2026-11-28; caneff/agent-skills#2066): the worker runs it before "PR up", and the merge reruns nothing that report names by its
   command, with a pass count and no failure, at the PR's head, while the base is in that head. A moved base or a run the report does not name is run at the merge.
   The controller names each run it skipped in a PR comment. GitHub's `test` check (`npm test` and lint) is the second witness on every PR.
-- Extra run: every change also runs `npm run test:live:changed`, the live files its diff touches (a path it cannot place widens it, and its last line says so;
-  nothing touched runs nothing). `live/README.md` § The live gate has what it selects. The full live suite is no gate (#1026): the nightly watch has it.
 - Extra run: a change to a `// ==UserScript==` header line other than `@version`, or a new script, also runs `npm run test:tampermonkey`. A raised
   `@version` alone does not: every script change raises it, and the nightly watch covers a new Tampermonkey.
-- **The fuzz smoke is no gate**: GitHub's pull-request fuzz has `npm run test:fuzz:smoke` for a change under `live/fuzz/`, advisory like the rest of that workflow.
-  Read its result on the PR when it is there; nobody waits on it or starts it on the shared box for a merge.
-- **A slice of a spec** (a PR into `spec-<n>`, which nobody installs from) runs only `npm test`, `npm run lint` and
-  `npm run test:live:files -- "live/<script name>/*.live.mjs"` for each script it changes, with no extra run. The spec's integration PR
-  into `dev` is an ordinary change: the lines above apply to it once, against `origin/dev`.
+- **The fuzz smoke is no gate**: GitHub's run of it (the **The PR fuzz smoke** bullet) is advisory. Read its result on the PR when it is
+  there; nobody waits on it or starts it on the shared box for a merge.
+- **A slice of a spec** (a PR into `spec-<n>`, which nobody installs from) runs the `Slice` line, with `--changed` at its spec branch, and no extra run: every
+  live file of each script it changes (`live/README.md` § The live gate). The spec's integration PR into `dev` is an ordinary change: the lines above apply to it
+  once, against `origin/dev`.
 - When your change alters behavior on purpose, first change the live tests that check the old behavior, then run them: a
   wrong expectation waits out its time limit.
 - A PR names as owed only what `live/README.md` § The Tampermonkey test says the test does not cover. `crackingthecryptic.com` only redirects to

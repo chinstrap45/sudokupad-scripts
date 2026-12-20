@@ -153,14 +153,19 @@ export async function reloadSession (p, script, mode = 'after-start') {
   await p.locator(BUTTON).waitFor({ state: 'visible' })
 }
 
-// A profile row's top-left corner in the dialog, clear of its drag handle.
-export const ROW_CORNER = { position: { x: 2, y: 2 } }
+// A spot at a profile row's left edge in the dialog, clear of its drag handle and below its rounded corner, which Firefox hit-tests at a
+// whole pixel.
+export const ROW_CORNER = { position: { x: 2, y: 8 } }
 
-/** @type {(p: Page) => Promise<{ cells: string[][], outline: string }>} */
-export const chipLookOn = (p) => p.locator(`${BUTTON} svg[data-role="chips"]`).evaluate((run) => ({
-  cells: [...run.querySelectorAll('[data-role="chip"]')].map((g) => [window.getComputedStyle(g.querySelector('rect:not([data-role="chip-base"])')).fill, window.getComputedStyle(g.querySelector('text')).fill]),
-  outline: window.getComputedStyle(run.querySelector(':scope > rect[fill="none"]')).stroke
-}))
+/** @type {(p: Page) => Promise<{ cells: string[][], outline: string, outlineFill: string }>} */
+export const chipLookOn = (p) => p.locator(`${BUTTON} svg[data-role="chips"]`).evaluate((run) => {
+  const outline = window.getComputedStyle(run.querySelector(':scope > rect[fill="none"]'))
+  return {
+    cells: [...run.querySelectorAll('[data-role="chip"]')].map((g) => [window.getComputedStyle(g.querySelector('rect:not([data-role="chip-base"])')).fill, window.getComputedStyle(g.querySelector('text')).fill]),
+    outline: outline.stroke,
+    outlineFill: outline.fill
+  }
+})
 
 // Where every press on the button lands: on the button proper, left of and above the arrow box.
 /** @param {Page} p */

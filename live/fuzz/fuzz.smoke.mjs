@@ -7,7 +7,7 @@ import assert from 'node:assert/strict'
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
 import { createRequire } from 'node:module'
-import { useBrowser } from '../session.mjs'
+import { chromiumOnly, useBrowser } from '../session.mjs'
 import { rulesWidth } from '../all-scripts.mjs'
 import { FONT_BAR } from '../auto-rules-resizer/auto-rules-resizer-fixtures.mjs'
 import { penDrawnCount } from '../pen.mjs'
@@ -21,7 +21,7 @@ import { plantById } from './plants.mjs'
 import { FUZZ_PUZZLES, puzzleByName, targetAt } from './puzzle-set.mjs'
 import { PICKER_BOX, SELECTED, TEXTS } from '../text-anywhere/text-anywhere-fixtures.mjs'
 
-const { SNAP_PX } = createRequire(import.meta.url)('../../text-anywhere.user.js')
+const { SNAP_PX } = createRequire(import.meta.url)('../../src/text-anywhere/text-anywhere.js')
 
 const run = promisify(execFile)
 const PASSING_SEEDS = [2, 3]
@@ -29,11 +29,11 @@ const PLANTED_SEED = 3
 // A seed the planted Tab bug is caught on: a new action kind changes what each seed makes, so pick another from `npm run test:fuzz -- --seed <n> --runs 150 --plant tab-turns-pad-to-letters` if this one stops reaching Tab.
 const TAB_PLANT_SEED = 1
 const ROOT = new URL('../../', import.meta.url)
-const INTERRUPTED_BY_ESCAPE = /^(?:pen drag|right-click erase held|note drag).* then Escape then release$/
+const INTERRUPTED_BY_ESCAPE = /^(?:(?:pen drag|right-click erase held|note drag).* then Escape then release|drag corner .* then press Escape and let go)$/
 
 const browser = useBrowser()
 
-describe('the fuzz on SudokuPad', { concurrency: false }, () => {
+describe('the fuzz on SudokuPad', { concurrency: false, ...chromiumOnly('the fuzz it smoke-tests runs on Chromium alone') }, () => {
   for (const puzzle of FUZZ_PUZZLES) {
     it(`the ${puzzle.name} puzzle opens and takes a click, a digit key and an undo`, async () => {
       await fuzzScripted({ browser: browser(), puzzle, steps: [['click cell', 0], ['type digit', puzzle.keys[0]], ['undo', null]] })
@@ -230,6 +230,11 @@ describe('the fuzz on SudokuPad', { concurrency: false }, () => {
   it('a reload after a Restart and Undo back to the start under Auto Color Cells changes nothing the player sees (#1032)', async () => {
     // Four givens came back colored 6 after the reload, though every cell was empty before it.
     await fuzzScripted({ browser: browser(), puzzle: puzzleByName('4x4'), steps: [['restart', false], ['undo all', null], ['reload', null]] })
+  })
+
+  it('a reload that brings back the cell SudokuPad saved as selected leaves the board at its start (#1788)', async () => {
+    // Seed 1307664263's shrink: the arrow keys on the focused slider move SudokuPad's selection, and after the reload the undo stack was empty with r1c8 still selected.
+    await fuzzScripted({ browser: browser(), puzzle: puzzleByName('cages 9x9'), steps: [['slider keys', [0, 0, 2]], ['reload', null]] })
   })
 
   it('a reload after Undo back to the start took the colors off the givens goes back to the saved Auto Color Cells mode (#1600)', async () => {
@@ -505,14 +510,15 @@ describe('the fuzz on SudokuPad', { concurrency: false }, () => {
     const tweaks = (p) => p.evaluate(() => ['tab', 'hideSelect', 'wrapButtons'].map((id) => Framework.getData(`UiTweaks_${id}`)))
     const colorOf = (p) => p.evaluate(() => Framework.getData('DarkPage_color'))
 
-    it('Save keeps the two options and a Tab option clicked off and on again, and Cancel keeps none', async () => {
-      assert.deepEqual(await afterSteps(puzzle, [['ui tweaks dialog', [true, true, true, false, true]]], tweaks), [null, true, true], 'the Tab option, back on, is at its default and saves no key')
+    // The fuzz page runs Auto Color Cells, whose row cap wraps the buttons, so Wrap buttons is disabled there and keeps its default (#1739).
+    it('Save keeps Select hidden and a Tab option clicked off and on again, a disabled Wrap buttons saves nothing, and Cancel keeps none', async () => {
+      assert.deepEqual(await afterSteps(puzzle, [['ui tweaks dialog', [true, true, true, false, true]]], tweaks), [null, true, null], 'the Tab option, back on, is at its default and saves no key')
       assert.deepEqual(await afterSteps(puzzle, [['ui tweaks dialog', [true, true, true, false, false]]], tweaks), [null, null, null])
     })
 
     it('Restore defaults then Save puts the options back to the defaults, saved as no key', async () => {
       const first = ['ui tweaks dialog', [true, true, false, false, true]]
-      assert.deepEqual(await afterSteps(puzzle, [first], tweaks), [null, true, true], 'the first Save leaves two options off their defaults')
+      assert.deepEqual(await afterSteps(puzzle, [first], tweaks), [null, true, null], 'the first Save leaves Select hidden off its default')
       assert.deepEqual(await afterSteps(puzzle, [first, ['ui tweaks dialog', [true, true, false, true, true]]], tweaks), [null, null, null])
     })
 

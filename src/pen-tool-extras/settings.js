@@ -1,6 +1,6 @@
-import { isPlainObject } from '../../lib/plain.js'
+import { isPlainObject } from '../../lib/basics.js'
 import { changedRows, readTable, saveTable, savedBoolean, tableDefaults } from '../../lib/settings-table.js'
-import { savedSliderValue } from '../../lib/slider-keys.js'
+import { savedSliderValue } from '../../lib/panel.js'
 
 // SudokuPad draws free lines, the cell circle and the cross 5 wide (in cell units, a cell being 64) and the edge X 2.5 wide. The slider's value is the first width
 // and everything else scales with it.

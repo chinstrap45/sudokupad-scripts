@@ -9,8 +9,11 @@ const { startScript } = require('./unit-start.js')
 const {
   LIMITS, limitFromBox, readLimits, saveLimits, noLimits, autoPaneFit,
   largestSize, rulesRoom, rulesContainer, rulesWidth, autoFontPx, offsetFontPx, fitRulesPane, clearFit,
-  copiedSettings, pastedSettings, READERS, dragRulesBox, clampDrag, draggedPane, loadSizing, openSizing, adoptSizings, saveSizing, stepSizing, noSizing, SIZING_KEY_PREFIX, SIZING_INDEX_KEY, noRulesDrag, isLandscape, makeTrailing, watchCornerDrag, lackingInternals, FEATURES
-} = require('../auto-rules-resizer.user.js')
+  copiedSettings, READERS, dragRulesBox, clampDrag, draggedPane, loadSizing, openSizing, adoptSizings, saveSizing, stepSizing, noSizing, SIZING_KEY_PREFIX, SIZING_INDEX_KEY, noRulesDrag, isLandscape, makeTrailing, watchCornerDrag, FEATURES
+} = require('../src/auto-rules-resizer/auto-rules-resizer.js')
+const { pastedSettings } = require('../lib/settings-dialog.js')
+const { lackingInternals } = require('../lib/sudokupad.js')
+const { scriptFromSrc } = require('./script-from-src.js')
 const readPaste = (text) => pastedSettings(text, READERS)
 const [MAX_WIDTH, MAX_HEIGHT] = LIMITS
 const MAX_WIDTH_KEY = 'AutoRulesResizer_maxWidth'
@@ -910,7 +913,7 @@ test('without one internal, only the features that need it are lacking: getApp h
 function startWith (framework) {
   const inBody = []
   const element = () => {
-    const el = { style: {}, children: [], textContent: '', attributes: {}, classList: { toggle () {} }, setAttribute (name, value) { el.attributes[name] = value }, addEventListener () {}, append (...kids) { el.children.push(...kids) }, appendChild (kid) { el.children.push(kid) }, remove () { el.removed = true } }
+    const el = { style: {}, children: [], textContent: '', attributes: {}, classList: { toggle () {} }, setAttribute (name, value) { el.attributes[name] = value }, addEventListener () {}, append (...kids) { el.children.push(...kids) }, insertBefore (kid) { el.children.push(kid) }, getAttribute: (name) => el.attributes[name] ?? null, querySelector: () => element(), querySelectorAll: () => [], appendChild (kid) { el.children.push(kid) }, remove () { el.removed = true } }
     return el
   }
   const textOf = (el) => el.textContent + el.children.map(textOf).join('')
@@ -920,9 +923,10 @@ function startWith (framework) {
     body: { append: (el) => inBody.push(el), appendChild () {}, classList: { toggle () {} } },
     documentElement: { outerHTML: '' },
     getElementById: () => null,
-    querySelector: () => null
+    querySelector: () => null,
+    querySelectorAll: () => []
   }
-  const { warnings } = startScript('../auto-rules-resizer.user.js', { document, window: { addEventListener () {} }, Framework: framework })
+  const { warnings } = startScript(scriptFromSrc('auto-rules-resizer.user.js'), { document, window: { addEventListener () {} }, Framework: framework })
   const [bar] = inBody.flatMap((host) => host.children).filter((el) => el.attributes['data-script'] === 'auto-rules-resizer' && !el.removed)
   return { warnings, bar: bar ? textOf(bar) : null }
 }
@@ -945,12 +949,11 @@ test('saved values SudokuPad cannot read turn off the features that read them at
 })
 
 test('credit: // comment lines right after the header name Nell Gwyn and SudokuPad-ResizeRules, outside the header, spelled "Gwyn"', () => {
-  const source = fs.readFileSync(path.join(__dirname, '..', 'auto-rules-resizer.user.js'), 'utf8')
+  const source = fs.readFileSync(path.join(__dirname, '..', 'src', 'auto-rules-resizer', 'header.txt'), 'utf8')
   const end = source.indexOf('// ==/UserScript==')
-  const open = source.indexOf('(function')
-  assert.ok(end > 0 && open > end, 'header end and the script opener are both found, in that order')
-  const between = source.slice(end + '// ==/UserScript=='.length, open).trim().split('\n').filter(l => l.trim() !== '')
-  assert.ok(between.every(l => l.startsWith('//')), 'everything between the header and the opener is a // comment')
+  assert.ok(end > 0, 'the header end is found')
+  const between = source.slice(end + '// ==/UserScript=='.length).trim().split('\n').filter(l => l.trim() !== '')
+  assert.ok(between.every(l => l.startsWith('//')), 'everything after the header is a // comment')
   const credit = between.join('\n')
   assert.match(credit, /Nell Gwyn/)
   assert.match(credit, /SudokuPad-ResizeRules 0\.1\.5/)

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { closeRouted, LOAD_MS, puzzleUrl, routeSudokuPad, routeStubs, START } from './cache.mjs'
 import { guardIds, welcomeBarScripts } from '../script-registry.js'
+import { BROWSER } from './run-browser.mjs'
 import { settle } from './settle.mjs'
 
 export { START }
@@ -54,8 +55,21 @@ export const collectWarnings = (page, warned, pattern = /(?:)/) => {
 // asserts `errors` is empty prints where the error came from when it fails.
 /** @type {(page: Page, errors: string[]) => void} */
 export const collectPageErrors = (page, errors) => {
-  page.on('pageerror', (e) => errors.push(e?.stack || String(e)))
+  page.on('pageerror', (e) => {
+    const text = e?.stack || String(e)
+    if (!CUT_BY_NAVIGATION.some((pattern) => pattern.test(text))) errors.push(text)
+  })
 }
+
+// Firefox alone reports what SudokuPad's own code is still loading when its page goes away (a reload, another puzzle) as uncaught
+// errors, with no script installed; Chromium drops them. The message and SudokuPad's own frame both have to match, but for the first:
+// Firefox gives it no stack, so a script's own unhandled Event rejection is dropped with it.
+const CUT_BY_NAVIGATION = [
+  // The same cut-off load with no stack, as a reload in the same test leaves it.
+  /^uncaught exception: Event \{ isTrusted \}\s*$/,
+  /^(TypeError: NetworkError when attempting to fetch resource\.|AbortError: The operation was aborted\.)\s+at F\.(getSudokuPadConfig|showAd) \(https:\/\/sudokupad\.app\/framework\.js/,
+  /^uncaught exception: Event \{ isTrusted \}\s+at P\.attachElem \(https:\/\/sudokupad\.app\/feature-emoji\.js/
+]
 
 // Plants PICTURE_SETTINGS (peeking Sven off) on every later page of `target` (a page or a context): it merges them into the settings blob
 // SudokuPad itself saves (`Framework.setData('settings')`, the `svencodes_settings` key), before the page's scripts run, so they are
@@ -126,8 +140,48 @@ export async function newPage (context, { expectedSkips, url, firstRun } = {}) {
   if (!firstRun) await plantAnsweredBars(p)
   collectPageErrors(p, errors)
   collectSkipLines(p, errors, expectedSkips)
+  // A persistent context has no `browser()`: it was launched with the run's browser.
+  if ((context.browser?.()?.browserType().name() ?? BROWSER) === 'firefox') {
+    await p.addInitScript(readableConsoleErrors)
+    await p.addInitScript(dropOutsideWindowMoves)
+    keepMouseInWindow(p)
+  }
   await (url === undefined ? routeSudokuPad(p) : routeStubs(p))
   return { p, errors }
+}
+
+// Run in a Firefox page: its console text for an Error argument is `JSHandle@object`, where Chromium's is the error's own name,
+// message and stack, so a skip line's error is turned to that text before it is logged.
+export const readableConsoleErrors = () => {
+  const readable = (arg) => {
+    if (arg instanceof window.DOMException) return `${arg.name}: ${arg.message}`
+    return arg instanceof Error ? `${arg.name}: ${arg.message}\n${arg.stack}` : arg
+  }
+  for (const level of ['log', 'info', 'warn', 'error']) {
+    const stock = window.console[level]
+    window.console[level] = (...args) => stock.apply(window.console, args.map(readable))
+  }
+}
+
+// Run in a Firefox page: Playwright's Firefox delivers every mouse move to a point outside the window as a move on the document at
+// (0, -86) with no button held, which no pointer of a real one does. It is stopped before the page or a script hears it.
+export const dropOutsideWindowMoves = () => {
+  for (const type of ['pointermove', 'mousemove']) {
+    window.addEventListener(type, (event) => { if (event.isTrusted && event.target === window.document) event.stopImmediatePropagation() }, true)
+  }
+}
+
+// `p.mouse.move` of a Firefox page, which ends a move to a point outside the window at the window's edge instead (see
+// `dropOutsideWindowMoves`): a drag dragged far past a limit still gets there, and a check that needs the pointer outside the window
+// is Chromium only (live/README.md § Running in Firefox).
+/** @param {Page} p */
+export const keepMouseInWindow = (p) => {
+  const stock = p.mouse.move.bind(p.mouse)
+  p.mouse.move = (x, y, options) => {
+    const { width, height } = p.viewportSize()
+    const inside = (at, size) => Math.min(Math.max(at, 0), size - 1)
+    return stock(inside(x, width), inside(y, height), options)
+  }
 }
 
 // Collects into `errors` the page's `console.error` lines, leaving out a resource that failed to load, which a
@@ -143,6 +197,17 @@ export const captureConsoleErrors = (page, errors) => {
 /** @type {(p: Page, url?: string) => Promise<unknown>} */
 export const gotoPuzzle = (p, url = PUZZLE_URL) => p.goto(url, { waitUntil: 'load', timeout: LOAD_MS })
 
+// Playwright's Firefox rejects the clipboard permission names a Chromium context takes, so a Firefox context is asked for none: the
+// prefs `useBrowser` launches it with give a page the same access (live/README.md § Running in Firefox).
+/**
+ * @param {string | undefined} browserName
+ * @param {import('playwright').BrowserContextOptions} options
+ */
+export const contextOptionsFor = (browserName, { permissions, ...options }) => {
+  const kept = browserName === 'firefox' ? permissions?.filter((name) => !name.startsWith('clipboard-')) : permissions
+  return kept === undefined ? options : { ...options, permissions: kept }
+}
+
 // Opens a context (the picture options, 1200x900 unless `contextOptions` say otherwise) with one page on the puzzle, served from the
 // recording, and no script. `seed(p, errors)` runs before the page loads, for init scripts and listeners that must see the load.
 // `expectedSkips` (patterns) declares the skip lines a suite plants on purpose; any other skip line lands in `errors`.
@@ -151,7 +216,7 @@ export const gotoPuzzle = (p, url = PUZZLE_URL) => p.goto(url, { waitUntil: 'loa
  * @param {{ contextOptions?: import('playwright').BrowserContextOptions, seed?: (p: Page, errors: string[]) => unknown, expectedSkips?: RegExp[], firstRun?: boolean }} [options]
  */
 export async function openPage (browser, { contextOptions = {}, seed, expectedSkips, firstRun } = {}) {
-  const context = await browser.newContext({ ...PICTURE_CONTEXT, ...contextOptions })
+  const context = await browser.newContext(contextOptionsFor(contextOptions.permissions && browser.browserType().name(), { ...PICTURE_CONTEXT, ...contextOptions }))
   try {
     const { p, errors } = await newPage(context, { expectedSkips, firstRun })
     if (seed) await seed(p, errors)
@@ -178,16 +243,19 @@ const LOAD_ERROR_GRACE_MS = 2000
 export async function gotoLivePuzzle (p, url, { frameworkMs = FRAMEWORK_MS } = {}) {
   const noPuzzle = (seen) => new Error(`${url} (${url.length} characters) loaded no puzzle: ${seen}; a cut or mistyped scl link loads nothing, so check it is whole, or use the puzzle's short link`)
   let status, logged
-  p.on('response', (response) => {
-    if (response.request().isNavigationRequest() && response.frame() === p.mainFrame()) status = response.status()
-  })
+  // Firefox never fires `load` for an empty error page, so an error status ends the wait itself.
+  const refused = new Promise((resolve) => p.on('response', (response) => {
+    if (!response.request().isNavigationRequest() || response.frame() !== p.mainFrame()) return
+    status = response.status()
+    if (status >= 400) resolve(undefined)
+  }))
   const loadError = new Promise((resolve) => p.on('console', (m) => {
     if (m.type() !== 'error' || !LOAD_ERROR.test(m.text())) return
     logged ??= m.text().split('\n')[0]
     resolve(undefined)
   }))
   // An error status says more than the navigation's own failure does (Chromium fails some of them outright).
-  const failed = await gotoPuzzle(p, url).then(() => undefined, (error) => `the page did not load (${String(error.message).split('\n')[0]})`)
+  const failed = await Promise.race([refused, gotoPuzzle(p, url).then(() => undefined, (error) => `the page did not load (${String(error.message).split('\n')[0]})`)])
   if (status !== undefined && status !== 200) throw noPuzzle(`the page answered HTTP ${status}`)
   if (failed) throw noPuzzle(failed)
   const hasCells = (timeout) => waitForFramework(p, timeout).then(() => true, (error) => {

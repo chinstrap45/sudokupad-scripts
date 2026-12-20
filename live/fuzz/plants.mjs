@@ -9,6 +9,15 @@ import { mutantById, mutantPlant } from './mutants.mjs'
 /** @type {Plant[]} */
 export const PLANTS = [
   {
+    id: 'backup-read-typo',
+    file: 'progress-backup.user.js',
+    kind: 'crash',
+    bug: 'Progress Backup calls a misspelled method as it copies, which turns its backup copies off',
+    find: 'const text = storage.getItem(key);',
+    replace: 'const text = storage.getItm(key);',
+    expect: /getItm/
+  },
+  {
     id: 'tab-turns-pad-to-letters',
     file: 'ui-tweaks.user.js',
     kind: 'rule',
@@ -49,8 +58,8 @@ export const PLANTS = [
     file: 'text-anywhere.user.js',
     kind: 'rule',
     bug: 'Text Anywhere drops the first saved note when it loads them',
-    find: 'puzzleNotes = savedNotes.load(currentPuzzleKey())',
-    replace: 'puzzleNotes = savedNotes.load(currentPuzzleKey()).slice(1)',
+    find: 'state.puzzleNotes = parts.saving.loadSaved(currentPuzzleKey())',
+    replace: 'state.puzzleNotes = parts.saving.loadSaved(currentPuzzleKey()).slice(1)',
     expect: /notes-survive-reload|notes-saved-match-drawn/
   },
   {
@@ -58,8 +67,8 @@ export const PLANTS = [
     file: 'text-anywhere.user.js',
     kind: 'crash',
     bug: 'Text Anywhere logs a console.error every time it loads the saved notes',
-    find: '      setNotesHidden(false);\n      puzzleNotes = savedNotes.load(',
-    replace: '      setNotesHidden(false);\n      console.error("text-anywhere: restart cache not cleared");\n      puzzleNotes = savedNotes.load(',
+    find: '      setNotesHidden(false);\n      state.puzzleNotes = parts.saving.loadSaved(',
+    replace: '      setNotesHidden(false);\n      console.error("text-anywhere: restart cache not cleared");\n      state.puzzleNotes = parts.saving.loadSaved(',
     expect: /restart cache not cleared/
   },
   {
@@ -67,8 +76,8 @@ export const PLANTS = [
     file: 'text-anywhere.user.js',
     kind: 'rule',
     bug: 'Text Anywhere saves a changed box color but keeps drawing boxes in the old one',
-    find: '      look[name] = value;\n      saveLook(savedData, row, value);',
-    replace: '      look[name] = name === "boxColor" ? look[name] : value;\n      saveLook(savedData, row, value);',
+    find: '      state.look[name] = value;\n      saveLook(savedData, row, value);',
+    replace: '      state.look[name] = name === "boxColor" ? state.look[name] : value;\n      saveLook(savedData, row, value);',
     expect: /note-box-color/
   },
   {

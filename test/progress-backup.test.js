@@ -1,0 +1,69 @@
+'use strict'
+require('./fake-page-storage.js')
+const test = require('node:test')
+const assert = require('node:assert/strict')
+const { isCopied, nextCopy, puzzleCopies, restoreWrites, savedTime } = require('../src/progress-backup/progress-backup.js')
+
+const INDEX = 'svencodes_TextAnywhere_index'
+const NOTES = 'svencodes_TextAnywhere_notes_abc'
+const progress = (time, replay = 'r') => JSON.stringify({ puzzleId: 'abc', time, replay })
+const reader = (saved) => (key) => (key in saved ? saved[key] : null)
+
+test('saved progress, Text Anywhere notes, changes and index are copied, and nothing else', () => {
+  for (const key of ['progress_abc', NOTES, 'svencodes_TextAnywhere_changes_abc', INDEX]) assert.equal(isCopied(key), true, key)
+  for (const key of ['svencodes_settings', 'svencodes_TextAnywhere_color', `${NOTES}_unreadable`, 'progress_abc_unreadable2', `${INDEX}_unreadable`]) assert.equal(isCopied(key), false, key)
+})
+
+test('a newer saved time replaces the backup copy, and an older or equal one does not', () => {
+  const held = { text: progress(100), time: 100 }
+  assert.deepEqual(nextCopy('progress_abc', progress(101), held, 999), { text: progress(101), time: 101 })
+  assert.equal(nextCopy('progress_abc', progress(99), held, 999), null)
+  assert.equal(nextCopy('progress_abc', progress(100, 'other'), held, 999), null)
+  assert.deepEqual(nextCopy('progress_abc', progress(5), undefined, 999), { text: progress(5), time: 5 })
+})
+
+test('a saved progress with no time never replaces a copy', (t) => {
+  t.mock.method(console, 'warn', () => {})
+  assert.equal(savedTime('{'), null)
+  assert.equal(nextCopy('progress_abc', '{', { text: progress(1), time: 1 }, 999), null)
+  assert.equal(nextCopy('progress_abc', '{}', undefined, 999), null)
+})
+
+test('notes are copied when they change, and the index copy keeps every puzzle it has held', () => {
+  assert.equal(nextCopy(NOTES, '[1]', { text: '[1]', time: 5 }, 999), null)
+  assert.deepEqual(nextCopy(NOTES, '[2]', { text: '[1]', time: 5 }, 999), { text: '[2]', time: 999 })
+  assert.deepEqual(nextCopy(INDEX, '[]', { text: '["abc","def"]', time: 5 }, 999), null)
+  assert.deepEqual(nextCopy(INDEX, '["def","ghi"]', { text: '["abc","def"]', time: 5 }, 999), { text: '["abc","def","ghi"]', time: 999 })
+})
+
+test('a restore writes what is missing or older, newest first, and merges the index', () => {
+  /** @type {[string, { text: string, time: number }][]} */
+  const copies = [
+    ['progress_old', { text: progress(10), time: 10 }],
+    ['progress_newer', { text: progress(30), time: 30 }],
+    ['progress_behind', { text: progress(20), time: 20 }],
+    [NOTES, { text: '[1]', time: 5 }],
+    [INDEX, { text: '["abc"]', time: 1 }]
+  ]
+  assert.deepEqual(restoreWrites(copies, reader({})), [
+    ['progress_newer', progress(30)], ['progress_behind', progress(20)], ['progress_old', progress(10)], [NOTES, '[1]'], [INDEX, '["abc"]']
+  ])
+  assert.deepEqual(restoreWrites(copies, reader({ progress_old: progress(11), progress_newer: progress(30), progress_behind: progress(19), [NOTES]: '[2]', [INDEX]: '["def"]' })), [
+    ['progress_behind', progress(20)], [INDEX, '["abc","def"]']
+  ])
+})
+
+test('one puzzle\'s restore takes its progress, notes and place in the index, and no other puzzle\'s', () => {
+  const held = { progress_abc: { text: progress(1), time: 1 }, progress_def: { text: progress(2), time: 2 }, [NOTES]: { text: '[1]', time: 3 } }
+  const copies = puzzleCopies((key) => held[key], 'abc', 'https://sudokupad.app/abc')
+  assert.deepEqual(copies, [['progress_abc', held.progress_abc], [NOTES, held[NOTES]], [INDEX, { text: '["abc"]', time: 3 }]])
+  assert.deepEqual(puzzleCopies((key) => held[key], 'def', 'https://sudokupad.app/def'), [['progress_def', held.progress_def]])
+})
+
+test('a notes index that holds no list is warned about, never copied and never stops a restore', (t) => {
+  t.mock.method(console, 'warn', () => {})
+  assert.equal(nextCopy(INDEX, '{', undefined, 999), null)
+  assert.equal(nextCopy(INDEX, '7', { text: '["abc"]', time: 5 }, 999), null)
+  assert.deepEqual(nextCopy(INDEX, '["def"]', { text: '{', time: 5 }, 999), { text: '["def"]', time: 999 })
+  assert.deepEqual(restoreWrites([[INDEX, { text: '["abc"]', time: 1 }]], reader({ [INDEX]: '{' })), [])
+})

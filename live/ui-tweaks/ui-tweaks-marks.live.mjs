@@ -1,9 +1,10 @@
-/* global Framework */
+/* global Framework, PuzzleTools */
 import { after, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { UI_TWEAKS_DIALOG } from '../scripts.mjs'
 import { closeDialogWith, openScriptDialog, closeDialogsAFailedCaseOpens } from '../settings.mjs'
-import { addScripts, openWith, reloadWith, useBrowser } from '../session.mjs'
+import { chromiumOnly, addScripts, openWith, reloadWith, IS_FIREFOX, useBrowser } from '../session.mjs'
+import { installShapeBox } from '../shape-box.mjs'
 import { answerTagManager, puzzleData, puzzleIdFor } from '../puzzles.mjs'
 import { startPuzzle } from '../page.mjs'
 import { decode } from '../pixels.mjs'
@@ -43,7 +44,7 @@ const CELL_GROUPS = ['cell-givens', 'cell-values', 'cell-candidates', 'cell-penc
 const OUTLINE_WIDTH = '2px'
 
 // docs/research/ui-tweaks/slow-board-text-choices.md has the timing behind this list.
-const SLOW_OPTIONS = ['markHalo']
+const SLOW_OPTIONS = []
 
 const browser = useBrowser()
 
@@ -68,20 +69,22 @@ async function openBoard (board = BOARD) {
   await p.goto(`https://sudokupad.app/${await puzzleIdFor(p, board)}`, { waitUntil: 'load' })
   await startPuzzle(p)
   await addScripts(p, [SCRIPT_FILE])
+  await p.evaluate(installShapeBox)
   await p.evaluate(() => Framework.setSetting('outlinesondigits', true))
   return opened
 }
 
 // A center mark, a corner mark and an entered digit, through SudokuPad's own actions as the number pad does.
-const putMarks = (p) => p.evaluate(() => {
+// `more` is further cells as [row, col, action type, the digits to enter].
+const putMarks = (p, more = []) => p.evaluate((entries) => {
   const a = Framework.app
-  for (const [row, col, type, arg] of [[0, 2, 'candidates', '4'], [1, 1, 'pencilmarks', '5'], [3, 1, 'value', '6']]) {
+  for (const [row, col, type, digits] of entries) {
     a.deselect()
     a.select(a.grid.getCell(row, col))
-    a.act({ type, arg })
+    for (const arg of digits) a.act({ type, arg })
   }
   a.deselect()
-})
+}, [[0, 2, 'candidates', '4'], [1, 1, 'pencilmarks', '5'], [3, 1, 'value', '6'], ...more])
 
 // Each kind of board text as the page computes it: the filter and stroke of the text and of its group, the group's other children, and whether a text of that kind exists.
 const state = (p) => p.evaluate(([groups, setterText]) => {
@@ -167,7 +170,7 @@ describe('Halo size on a puzzle with cages, an overlay and an underlay, with no 
     await openScriptDialog(p, 'UI Tweaks', DIALOG)
     assert.equal(await p.locator(HALO).inputValue(), '0')
     assert.equal(await p.locator(STRENGTH).inputValue(), '70')
-    assert.deepEqual(await p.locator(`${DIALOG} .ui-tweaks-heading`).allTextContents(), ['Board text', 'Color pages'])
+    assert.deepEqual(await p.locator(`${DIALOG} .ui-tweaks-section-title`).allTextContents(), ['Keys and buttons', 'Board text', 'Color pages'])
     const range = (selector) => p.locator(selector).evaluate((el) => ({ type: el.type, min: el.min, max: el.max, step: el.step }))
     assert.deepEqual(await range(HALO), { type: 'range', min: '0', max: '10', step: '1' })
     assert.deepEqual(await range(STRENGTH), { type: 'range', min: '20', max: '100', step: '5' })
@@ -175,11 +178,11 @@ describe('Halo size on a puzzle with cages, an overlay and an underlay, with no 
     await closeDialogWith(p, 'Cancel', DIALOG)
   })
 
-  it('a * follows the label of exactly the listed options, no choice has one, and one note says what it means', async () => {
+  it('a * follows the label of exactly the listed options, and with none listed there is no note', async () => {
     await openScriptDialog(p, 'UI Tweaks', DIALOG)
     const starred = await p.locator(`${DIALOG} input[data-option]`).evaluateAll((selects) => selects.filter((select) => select.parentElement.firstChild.textContent.endsWith(' *')).map((select) => select.dataset.option))
     assert.deepEqual(starred, SLOW_OPTIONS)
-    assert.deepEqual(await p.locator(`${DIALOG} .ui-tweaks-slow-note`).allTextContents(), ['* can slow a very large puzzle.'])
+    assert.equal(await p.locator(`${DIALOG} .ui-tweaks-slow-note`).count(), 0)
     await closeDialogWith(p, 'Cancel', DIALOG)
   })
 
@@ -254,31 +257,32 @@ describe('Halo size on a puzzle with cages, an overlay and an underlay, with no 
     assertHaloLeftOf(image, ink, await outlineColor(p))
   })
 
-  it('a corner mark beside a center mark keeps its own color where the center mark\'s halo reaches it', async () => {
-    await p.evaluate(() => {
-      const a = Framework.app
-      a.deselect()
-      a.select(a.grid.getCell(5, 2))
-      for (const arg of '123456789') a.act({ type: 'pencilmarks', arg })
-      for (const arg of '12345') a.act({ type: 'candidates', arg })
-      a.deselect()
+  it('a corner mark beside a center mark keeps its own color where the center mark\'s halo reaches it',
+    chromiumOnly('Firefox draws a stroked and an unstroked digit on different pixels, so the halo Off and on cannot be compared pixel by pixel'), async () => {
+      await p.evaluate(() => {
+        const a = Framework.app
+        a.deselect()
+        a.select(a.grid.getCell(5, 2))
+        for (const arg of '123456789') a.act({ type: 'pencilmarks', arg })
+        for (const arg of '12345') a.act({ type: 'candidates', arg })
+        a.deselect()
+      })
+      const clip = await p.evaluate(() => {
+        const { x, y, width, height } = Framework.app.grid.getCell(5, 2).elem.getBoundingClientRect()
+        return { x, y, width, height }
+      })
+      const shot = async () => decode(p, await p.screenshot({ clip, animations: 'disabled' }))
+      await choose(p, 'Off')
+      const off = await shot()
+      const ink = await p.evaluate(() => window.getComputedStyle(document.querySelector('#cell-pencilmarks text')).fill.match(/\d+/g).slice(0, 3).map(Number))
+      const solid = []
+      for (let i = 0; i < off.data.length; i += 4) if (ink.every((channel, c) => Math.abs(off.data[i + c] - channel) <= 8)) solid.push(i)
+      assert.ok(solid.length > 20, `solid pixels of the corner marks: ${solid.length}`)
+      await choose(p, '10 px', '100%')
+      const on = await shot()
+      const covered = solid.filter((i) => ink.some((channel, c) => Math.abs(on.data[i + c] - channel) > 40))
+      assert.equal(covered.length, 0, `${covered.length} of ${solid.length} corner mark pixels lost their color`)
     })
-    const clip = await p.evaluate(() => {
-      const { x, y, width, height } = Framework.app.grid.getCell(5, 2).elem.getBoundingClientRect()
-      return { x, y, width, height }
-    })
-    const shot = async () => decode(p, await p.screenshot({ clip, animations: 'disabled' }))
-    await choose(p, 'Off')
-    const off = await shot()
-    const ink = await p.evaluate(() => window.getComputedStyle(document.querySelector('#cell-pencilmarks text')).fill.match(/\d+/g).slice(0, 3).map(Number))
-    const solid = []
-    for (let i = 0; i < off.data.length; i += 4) if (ink.every((channel, c) => Math.abs(off.data[i + c] - channel) <= 8)) solid.push(i)
-    assert.ok(solid.length > 20, `solid pixels of the corner marks: ${solid.length}`)
-    await choose(p, '10 px', '100%')
-    const on = await shot()
-    const covered = solid.filter((i) => ink.some((channel, c) => Math.abs(on.data[i + c] - channel) > 40))
-    assert.equal(covered.length, 0, `${covered.length} of ${solid.length} corner mark pixels lost their color`)
-  })
 
   it('the halo\'s copies follow a new entry, an erased one and SudokuPad\'s Large digits', async () => {
     await choose(p, '8 px')
@@ -478,12 +482,15 @@ describe('Halo upkeep after an entry', { concurrency: false }, () => {
       a.select(a.grid.getCell(3, 1))
       a.act({ type: 'value', arg: '6' })
       const style = document.createElement('style')
-      style.textContent = '#cell-values text { font-size: 40px !important; }'
+      style.textContent = '#cell-values text, #cell-givens text { font-size: 40px !important; }'
       document.head.append(style)
     })
     await p.waitForTimeout(200)
     const sizes = await p.evaluate(() => [...document.querySelectorAll('#ui-tweaks-halo-layer .ui-tweaks-halo > .cell-values text')].map((t) => window.getComputedStyle(t).fontSize))
     assert.deepEqual(sizes, ['40px', '40px'])
+    // A rule scoped to a group does not reach a copy by its class, under the layer or over it.
+    const givens = await p.evaluate(() => ['.ui-tweaks-halo', '.ui-tweaks-halo-top'].map((layer) => window.getComputedStyle(document.querySelector(`#ui-tweaks-halo-layer > ${layer} > .cell-givens text`)).fontSize))
+    assert.deepEqual(givens, ['40px', '40px'])
     assert.deepEqual(errors, [])
     await context.close()
   })
@@ -523,7 +530,7 @@ const sizes = (p) => p.evaluate(() => {
   ten.classList.add('ten')
   ten.textContent = '0123456789'
   nine.parentNode.appendChild(ten)
-  const box = (t) => ({ font: parseFloat(window.getComputedStyle(t).fontSize), width: t.getBoundingClientRect().width })
+  const box = (t) => ({ font: parseFloat(window.getComputedStyle(t).fontSize), width: t.getComputedTextLength() * t.getScreenCTM().a })
   const cell = Framework.app.grid.getCell(0, 0).elem.getBoundingClientRect().width
   const out = { cell, center: {}, corner: box(document.querySelector('#cell-pencilmarks text')) }
   for (const t of document.querySelectorAll('#cell-candidates text')) out.center[t.getAttribute('data-count')] = box(t)
@@ -541,6 +548,7 @@ describe('Center mark size and Corner mark size on the recording, with no reload
   let context, p, errors, cellWidth
   before(async () => {
     ;({ context, p, errors } = await openWith(browser(), [SCRIPT_FILE]))
+    await p.evaluate(installShapeBox)
     await putSizedMarks(p)
     cellWidth = (await sizes(p)).cell
   })
@@ -620,7 +628,7 @@ const looks = (p) => p.evaluate(([kinds, sampleSel]) => {
   // A text is haloed when a copy of it, at the same place and size, is in a halo group that strokes it, every tspan of the copy included.
   const read = (text, copies) => {
     const style = window.getComputedStyle(text)
-    const place = (el) => JSON.stringify([el.textContent, window.getComputedStyle(el).fontSize, ...['x', 'y', 'width', 'height'].map((side) => Math.round(el.getBoundingClientRect()[side]))])
+    const place = (el) => JSON.stringify([el.textContent, window.getComputedStyle(el).fontSize, ...['x', 'y', 'width', 'height'].map((side) => Math.round(/** @type {any} */ (window).__shapeBox(el)[side]))])
     const haloed = [...document.querySelectorAll(copies)].some((copy) => place(copy) === place(text) && window.getComputedStyle(copy).strokeWidth !== '0px' && [...copy.querySelectorAll('tspan')].every((part) => window.getComputedStyle(part).strokeWidth !== '0px'))
     return { fontSize: style.fontSize, fill: style.fill, stroke: style.stroke, strokeWidth: style.strokeWidth, haloed }
   }
@@ -645,7 +653,8 @@ const geometry = async (p) => p.evaluate(([sampleSel, nine]) => {
   const svg = document.querySelector(sampleSel)
   const boxIn = (el, cell, name) => {
     if (!el) throw new Error(`no element for ${name}`)
-    const [box, frame] = [el.getBoundingClientRect(), cell.getBoundingClientRect()]
+    const own = /** @type {any} */ (window).__shapeBox(el)
+    const [box, frame] = [own, cell.getBoundingClientRect()]
     const unit = 64 / frame.width
     return { text: el.textContent, left: (box.left - frame.left) * unit, top: (box.top - frame.top) * unit, width: box.width * unit, height: box.height * unit }
   }
@@ -710,7 +719,8 @@ describe('The sample board\'s geometry against the real board\'s', { concurrency
         assert.equal(sample['center 9'].text, board['center 9'].text)
         for (const [name, values] of Object.entries(board)) {
           for (const [key, value] of Object.entries(values)) {
-            if (typeof value === 'number') assert.ok(Math.abs(sample[name][key] - value) <= 1, `${name} ${key}: sample ${sample[name][key]}, board ${value}`)
+            // Firefox sizes a long run of digits about 1.5% apart at the two scales.
+            if (typeof value === 'number') assert.ok(Math.abs(sample[name][key] - value) <= (IS_FIREFOX ? 1.1 : 1), `${name} ${key}: sample ${sample[name][key]}, board ${value}`)
           }
         }
       })
@@ -792,7 +802,7 @@ describe('The sample board in Board text, with no reload between checks', { conc
 
   it('sits at the top of Board text, with five cells and one text of each kind', async () => {
     await openScriptDialog(p, 'UI Tweaks', DIALOG)
-    assert.equal(await p.locator(`${DIALOG} .ui-tweaks-heading + .ui-tweaks-sample-holder > #ui-tweaks-sample`).count(), 1)
+    assert.equal(await p.locator(`${DIALOG} .ui-tweaks-section-title + .ui-tweaks-sample-holder > #ui-tweaks-sample`).count(), 1)
     // Five cells and the cage total's label box.
     assert.equal(await p.locator(`${SAMPLE} > rect`).count(), 6)
     for (const [name, , sampleClass] of KINDS) assert.ok(await p.locator(`${SAMPLE} ${sampleClass}`).count() >= 1, name)
@@ -855,4 +865,61 @@ describe('The sample board in Board text, with no reload between checks', { conc
   })
 
   it('no page error', () => { assert.deepEqual(errors, []) })
+})
+
+// SudokuPad's Screenshot copies only some of the page's rules (docs/research/sudokupad-screenshot-tool.md), Large digits' and Digit size's not among them,
+// so a copy has to take its place and size from the same rules as its text (#1787).
+describe('Each halo copy lies on its text, on the board and in SudokuPad\'s screenshot', { concurrency: false }, () => {
+  // The groups whose texts are copied over the layer as well as under it: the givens and the mixed groups.
+  const layersOf = (id) => id === 'cell-givens' || !CELL_GROUPS.includes(id) ? ['ui-tweaks-halo', 'ui-tweaks-halo-top'] : ['ui-tweaks-halo']
+  // Each text's box and its copy's, on the page and in the screenshot, read in an iframe of its own so the page's rules do not reach it.
+  const boxes = (p) => p.evaluate(async (groups) => {
+    const read = (doc) => groups.flatMap(([id, layers]) => layers.map((layer) => {
+      const box = (el) => { const { x, y, width, height } = /** @type {any} */ (window).__shapeBox(el); return [x, y, width, height] }
+      return { what: `${layer} ${id}`, texts: [...doc.querySelectorAll(`#${id} text`)].map(box), copies: [...doc.querySelectorAll(`#ui-tweaks-halo-layer > .${layer} > .${id} text`)].map(box) }
+    }))
+    const svg = await PuzzleTools.puzzleToSvg({ width: 800, height: 800, trim: false, showselection: false })
+    const frame = document.createElement('iframe')
+    frame.style.cssText = 'position: fixed; left: 0; top: 0; width: 800px; height: 800px;'
+    document.body.append(frame)
+    await new Promise((resolve) => { frame.onload = resolve; frame.srcdoc = `<!DOCTYPE html><html><body style="margin: 0">${svg}</body></html>` })
+    const screenshot = read(frame.contentDocument)
+    frame.remove()
+    return { page: read(document), screenshot }
+  }, [...CELL_GROUPS, 'cages', 'overlay', 'underlay'].map((id) => [id, layersOf(id)]))
+
+  function assertOnTheirTexts (read) {
+    const off = []
+    for (const [where, groups] of Object.entries(read)) {
+      for (const { what, texts, copies } of groups) {
+        assert.equal(copies.length, texts.length, `${where}, ${what}: a copy for each text`)
+        copies.forEach((copy, i) => { if (copy.some((side, at) => Math.abs(side - texts[i][at]) > 0.5)) off.push(`${where}, ${what} ${i}: copy at ${copy.map(Math.round)}, text at ${texts[i].map(Math.round)}`) })
+      }
+      for (const id of CELL_GROUPS) assert.ok(groups.find(({ what }) => what === `ui-tweaks-halo ${id}`).texts.length > 0, `${where}: ${id} has a text`)
+    }
+    assert.deepEqual(off, [])
+  }
+
+  for (const [name, settings, digit] of /** @type {[name: string, settings: Record<string, boolean>, digit: string][]} */ ([
+    ['Large digits and Compact marks', { largedigits: true, compactmarks: true }, '100%'],
+    ['Large digits and alt marks', { largedigits: true, altmarks: true }, '100%'],
+    ['Digit size 130%', {}, '130%'],
+    ['Digit size 120% with Large digits', { largedigits: true }, '120%']
+  ])) {
+    it(`with ${name}`, async () => {
+      const { context, p, errors } = await openBoard()
+      try {
+        await p.evaluate((values) => Object.entries(values).forEach(([setting, on]) => Framework.setSetting(setting, on)), settings)
+        // A center mark of five digits, which Compact marks draws as a range, and four corner marks in one cell.
+        await putMarks(p, [[5, 5, 'candidates', '12345'], [6, 2, 'pencilmarks', '1267']])
+        await openScriptDialog(p, 'UI Tweaks', DIALOG)
+        for (const [selector, label] of [[HALO, '5 px'], [STRENGTH, '100%'], [DIGIT, digit], [CENTER, '115%'], [CORNER, '105%']]) await slideTo(p, selector, label)
+        await closeDialogWith(p, 'Save', DIALOG)
+        assertOnTheirTexts(await boxes(p))
+        assert.deepEqual(errors, [])
+      } finally {
+        await context.close()
+      }
+    })
+  }
 })

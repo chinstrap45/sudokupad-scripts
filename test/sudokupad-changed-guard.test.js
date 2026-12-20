@@ -1,13 +1,12 @@
 'use strict'
 const test = require('node:test')
 const assert = require('node:assert/strict')
-const { readFileSync } = require('node:fs')
-const { join } = require('node:path')
 const { runOnBrokenSudokuPad, failEachDialogListener, openSettingsDialog, SudokuPadChanged } = require('./broken-sudokupad.js')
-const { guardId, scriptFiles } = require('../script-registry.js')
+const { guardId, scriptFiles, savesSettings, entryOf, ownCode } = require('../script-registry.js')
 const { startScript } = require('./unit-start.js')
 const { fakeClaimDocument } = require('./fake-press.js')
-const ROOT = join(__dirname, '..')
+const { lackingInternals } = require('../lib/sudokupad.js')
+const { scriptFromSrc } = require('./script-from-src.js')
 
 const SCRIPTS = scriptFiles()
 
@@ -17,7 +16,7 @@ const SCRIPTS = scriptFiles()
 // `npm run test:live`'s (`live/*/*-guard.live.mjs` and the rest).
 test('every script names each of its features and holds back every feature that needs SudokuPad on a page with none', () => {
   for (const file of SCRIPTS) {
-    const { FEATURES, lackingInternals } = require(join(ROOT, file))
+    const { FEATURES } = require(entryOf(file))
     for (const [name, { label }] of Object.entries(FEATURES)) assert.equal(typeof label, 'string', `${file} ${name}`)
     // A page with no SudokuPad holds back every feature that names an internal.
     const required = Object.keys(FEATURES).filter((name) => Object.keys(FEATURES[name].needs).length > 0).sort()
@@ -28,10 +27,10 @@ test('every script names each of its features and holds back every feature that 
 test('no script calls SudokuPad outside a feature\'s guard: when SudokuPad changes, no throw from it reaches the page', () => {
   let taken = 0
   for (const file of SCRIPTS) {
-    const { FEATURES } = require(join(ROOT, file))
+    const { FEATURES } = require(entryOf(file))
     // The id the script hands its guard, which starts each of its warnings.
-    const script = guardId(readFileSync(join(ROOT, file), 'utf8'))
-    const run = runOnBrokenSudokuPad(join(ROOT, file), FEATURES)
+    const script = guardId(ownCode(file))
+    const run = runOnBrokenSudokuPad(scriptFromSrc(file), FEATURES)
     assert.deepEqual(run.startupEscaped.map(({ where, error }) => `${where}: ${error}`), [], `${file} on a working SudokuPad`)
     // The guard's startup catch turns a throw at startup into a warning, so one on the working page fails here as an escaped throw would.
     assert.deepEqual(run.startupWarnings.filter((warning) => warning.startsWith(`${script}: startup skipped`)), [], `${file} on a working SudokuPad`)
@@ -52,20 +51,21 @@ const nothingSaved = { 'auto-color-cells.user.js': (roots) => { roots.Framework.
 test('every listener a script adds to its settings dialog as it opens runs under the guard: a throw in one stays in the script and closes the dialog', () => {
   const reached = {}
   for (const file of SCRIPTS) {
-    const runs = failEachDialogListener(join(ROOT, file), require(join(ROOT, file)).FEATURES, nothingSaved[file])
+    const runs = failEachDialogListener(scriptFromSrc(file), require(entryOf(file)).FEATURES, nothingSaved[file])
     for (const { where, escaped, closes } of runs) {
       assert.deepEqual(escaped.map(({ error }) => String(error)), [], `${file}: ${where}`)
       assert.equal(closes, 1, `${file}: ${where}`)
     }
     reached[file] = runs.length
   }
-  // Auto Rules Resizer's dialog adds no listener of its own.
-  assert.deepEqual(Object.keys(reached).filter((file) => reached[file] === 0), ['auto-rules-resizer.user.js'])
+  // Auto Rules Resizer's and Progress Backup's dialogs add no listener of their own.
+  assert.deepEqual(Object.keys(reached).filter((file) => reached[file] === 0), ['auto-rules-resizer.user.js', 'progress-backup.user.js'])
 })
 
 test('a throw in any script\'s Restore defaults stays in the script and closes the dialog', () => {
-  for (const file of SCRIPTS) {
-    const { buttons, take, escaped, closes, document } = openSettingsDialog(join(ROOT, file), require(join(ROOT, file)).FEATURES, nothingSaved[file])
+  // A dialog that saves no setting has no Restore defaults.
+  for (const file of SCRIPTS.filter(savesSettings)) {
+    const { buttons, take, escaped, closes, document } = openSettingsDialog(scriptFromSrc(file), require(entryOf(file)).FEATURES, nothingSaved[file])
     escaped.splice(0)
     // Once, for the shell's own read of the dialog: the guard's notice bar reads the page after it.
     const getElementById = document.getElementById
@@ -82,7 +82,7 @@ test('the notice bar and the dialog off-note use one wording for off because Sud
   const texts = []
   const element = () => ({ style: {}, setAttribute () {}, addEventListener () {}, append () {}, remove () {}, get textContent () { return '' }, set textContent (text) { texts.push(text) } })
   const document = { createElement: element, head: { appendChild () {} }, body: { append () {} }, documentElement: { outerHTML: '' }, getElementById: () => null }
-  startScript('../dark-page.user.js', { document, window: {}, Framework: { getData () { throw new Error('gone') } } })
+  startScript(scriptFromSrc('dark-page.user.js'), { document, window: {}, Framework: { getData () { throw new Error('gone') } } })
   const bar = texts.map((text) => / (?:is|are) (off because .*)\.$/.exec(text)).find(Boolean)
   Object.assign(globalThis, { Framework: {}, document: fakeClaimDocument() })
   const { setOffNote } = /** @type {Record<string, any>} */ (require('../lib/settings-dialog.js'))

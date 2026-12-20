@@ -1,10 +1,10 @@
 // ==UserScript==
 // @name         SudokuPad Adjustable Grid Labels
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.8.55
+// @version      0.8.71
 // @author       ChinStrap
 // @description  Row and column numbers on the top and left of the grid, or on all four sides. Pick which cell is row 1, column 1, so a puzzle with an outer ring reads right.
-// @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/
+// @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/adjustable-grid-labels.html
 // @supportURL   https://github.com/chinstrap45/sudokupad-scripts/issues
 // @license      MIT
 // @match        https://sudokupad.app/*
@@ -81,13 +81,11 @@ var __exports = (() => {
     labelOf: () => labelOf,
     labelPlacements: () => labelPlacements,
     labelledRangeIn: () => labelledRangeIn,
-    lackingInternals: () => lackingInternals,
     loadLabelledRange: () => loadLabelledRange,
     loadPick: () => loadPick,
     migrateSides: () => migrateSides,
     numberingOf: () => numberingOf,
     pairedReach: () => pairedReach,
-    pastedSettings: () => pastedSettings,
     penSpot: () => penSpot,
     r1c1For: () => r1c1For,
     r1c1OfRange: () => r1c1OfRange,
@@ -107,9 +105,22 @@ var __exports = (() => {
     upgradedSides: () => upgradedSides
   });
 
+  // lib/boot.js
+  function inBrowser(start) {
+    if (typeof document !== "undefined") start();
+  }
+  function onSudokuPad(start) {
+    inBrowser(() => {
+      if (typeof Framework !== "undefined") return start();
+      document.addEventListener("DOMContentLoaded", () => {
+        if (typeof Framework !== "undefined") start();
+      }, { once: true });
+    });
+  }
+
   // lib/sudokupad.js
-  // <lib:sudokupad>
   var NOTICE_HOST_ID = "sudokupad-scripts-notices";
+  var CONTROLS_SELECTOR = "#controls";
   var SUDOKUPAD_PURPLE = "#6a1b9a";
   var REPORT_URL = "https://github.com/chinstrap45/sudokupad-scripts/issues/new";
   var MOVED_FILES = { "color-by-digit": "auto-color-cells" };
@@ -461,28 +472,26 @@ ${stack}`;
       return reasons.map((reason) => reason.label);
     }, offNote, onOff, probe, start, catchStartup, storeFor, dialogsFor };
   }
-  // </lib:sudokupad>
 
-  // lib/press-claim.js
-  // <lib:press-claim>
-  var PRESS_CLAIM_ATTRIBUTE = "data-sudokupad-scripts-press-claimed";
-  var pressClaimCount = () => Number(document.documentElement.getAttribute(PRESS_CLAIM_ATTRIBUTE)) || 0;
-  var pressIsClaimed = () => document.documentElement.getAttribute(PRESS_CLAIM_ATTRIBUTE) !== null;
-  function claimPress() {
-    document.documentElement.setAttribute(PRESS_CLAIM_ATTRIBUTE, String(pressClaimCount() + 1));
-    let held = true;
-    return () => {
-      if (!held) return;
-      held = false;
-      const left = pressClaimCount() - 1;
-      if (left > 0) document.documentElement.setAttribute(PRESS_CLAIM_ATTRIBUTE, String(left));
-      else document.documentElement.removeAttribute(PRESS_CLAIM_ATTRIBUTE);
-    };
+  // lib/basics.js
+  var isPlainObject = (value) => Boolean(value) && typeof value === "object" && !Array.isArray(value);
+  var rem = (value) => Math.round(value * 100) / 100;
+  var PRIMARY_BUTTON = 0;
+  var SECONDARY_BUTTON = 2;
+  var DIALOG_PURPLE = "#6b3fa0";
+  var MIN_TARGET_PX = 24;
+  function writeStyle(id, css, doc = document) {
+    let style = doc.getElementById(id);
+    if (!style) {
+      style = doc.createElement("style");
+      style.id = id;
+      doc.head.appendChild(style);
+    }
+    style.textContent = css;
   }
-  // </lib:press-claim>
+  var wrapIndex = (index, delta, count) => ((index + delta) % count + count) % count;
 
   // lib/press-end.js
-  // <lib:press-end>
   var RELEASE_EVENTS = ["pointerup", "pointercancel", "mouseup", "touchend"];
   var PRESS_END_EVENTS = ["pointerup", "pointercancel"];
   function dropUntilPressEnds(types, target = window) {
@@ -500,10 +509,541 @@ ${stack}`;
     target.addEventListener("pointerdown", stop, true);
     types.forEach((type) => target.addEventListener(type, drop, true));
   }
-  // </lib:press-end>
+
+  // lib/press-claim.js
+  var PRESS_CLAIM_ATTRIBUTE = "data-sudokupad-scripts-press-claimed";
+  var pressClaimCount = () => Number(document.documentElement.getAttribute(PRESS_CLAIM_ATTRIBUTE)) || 0;
+  var pressIsClaimed = () => document.documentElement.getAttribute(PRESS_CLAIM_ATTRIBUTE) !== null;
+  function claimPress() {
+    document.documentElement.setAttribute(PRESS_CLAIM_ATTRIBUTE, String(pressClaimCount() + 1));
+    let held = true;
+    return () => {
+      if (!held) return;
+      held = false;
+      const left = pressClaimCount() - 1;
+      if (left > 0) document.documentElement.setAttribute(PRESS_CLAIM_ATTRIBUTE, String(left));
+      else document.documentElement.removeAttribute(PRESS_CLAIM_ATTRIBUTE);
+    };
+  }
+
+  // lib/settings-dialog.js
+  var SETTINGS_SECTION = { name: "chinstrapsscripts", label: "ChinStrap's Script Settings" };
+  var FALLBACK_GROUP = "experimental";
+  var TITLE_MUTED = "#777";
+  var CONTROL_HOVER = "#f3e5f5";
+  var DIALOG_RULE = "#e3dff0";
+  var DIALOG_BUTTON_FACE = "#f1eff5";
+  var DIALOG_BUTTON_INK = "#333";
+  var DIALOG_BUTTON_BORDER = "#cfc9db";
+  var DIALOG_SAVE_BORDER = "#5a3489";
+  var DIALOG_SAVE_HOVER = "#4f2d78";
+  var DIALOG_TOOLS_HOVER = "#f0edf5";
+  var STATUS_ERROR_COLOR = "#b3261e";
+  var CONTENT_INSET = "16px";
+  var DIALOG_FACE = "#fff";
+  var ROW_FOOT_PX = 6;
+  var ROW_CLEARANCE_PX = 120;
+  var DROPDOWN_ARROW = `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M0 0l5 6 5-6z' fill='${encodeURIComponent(DIALOG_PURPLE)}'/%3E%3C/svg%3E")`;
+  var FIELD_BORDER = "#b9b0c9";
+  var FIELD_FACE = `font-size: 1rem; color: ${DIALOG_BUTTON_INK}; border: 1px solid ${FIELD_BORDER}; border-radius: 6px;`;
+  var SELECT_FACE = `font-size: 1rem; font-weight: 500; color: ${DIALOG_PURPLE}; border: 2px solid ${DIALOG_PURPLE}; border-radius: 6px;`;
+  var CHECKBOX_PX = 18;
+  var CHECKBOX_GAP_PX = 8;
+  var SWITCH_PX = 38;
+  var FIELD_INDENT_PX = SWITCH_PX + CHECKBOX_GAP_PX;
+  var SWITCH_PICTURE_PROPERTY = "--icon-toggle";
+  var SWITCH_CLASS = "setting-toggle";
+  var PRESS_LAYER = "box-shadow: inset 0 0 0 100vmax rgb(0 0 0 / .1)";
+  var STATUS_ATTRIBUTE = 'data-role="settings-status"';
+  var STATUS_SELECTOR = `[${STATUS_ATTRIBUTE}]`;
+  var REFUSAL_ATTRIBUTE = 'data-role="refusal"';
+  var refusalId = (fieldId) => `${fieldId}-refusal`;
+  function setDialogStatus(dialog, message, { error = false } = {}) {
+    const status = (
+      /** @type {HTMLElement} */
+      dialog.querySelector(STATUS_SELECTOR)
+    );
+    status.textContent = message;
+    if (error) status.dataset.tone = "error";
+    else delete status.dataset.tone;
+  }
+  function clearDialogError(dialog) {
+    if (
+      /** @type {HTMLElement} */
+      dialog.querySelector(STATUS_SELECTOR).dataset.tone === "error"
+    ) setDialogStatus(dialog, "");
+  }
+  function markRefused(field, slot, message) {
+    slot.textContent = message;
+    field.setAttribute("aria-invalid", "true");
+    field.setAttribute("aria-describedby", slot.id);
+  }
+  function clearRefusal(field) {
+    if (!field.hasAttribute("aria-invalid")) return;
+    field.ownerDocument.getElementById(refusalId(field.id)).textContent = "";
+    field.removeAttribute("aria-invalid");
+    field.removeAttribute("aria-describedby");
+  }
+  function snapshotStore(store, keys, holdMirror = () => () => {
+  }) {
+    const before = keys.map((key) => [key, store.getData(key)]);
+    const putMirrorBack = holdMirror();
+    return () => {
+      const failures = [];
+      before.forEach(([key, value]) => {
+        try {
+          if (value == null) store.removeData(key);
+          else store.setData(key, value);
+        } catch (error) {
+          failures.push(error);
+        }
+      });
+      putMirrorBack();
+      if (failures.length > 0) throw failures[0];
+    };
+  }
+  var errorText = (error) => error?.message ?? String(error);
+  function writeOrRestore(snapshot, write) {
+    const restore = snapshot();
+    try {
+      write();
+    } catch (error) {
+      try {
+        restore();
+      } catch (restoreError) {
+        throw new Error(`${errorText(error)}; the earlier values could not be put back: ${errorText(restoreError)}`, { cause: error });
+      }
+      throw error;
+    }
+  }
+  var DOUBLE_PRESS_MS = 500;
+  var DOUBLE_PRESS_PX = 6;
+  function dropSecondPress(first, win) {
+    const releaseClaim = claimPress();
+    const near = (event) => Math.hypot(event.clientX - first.clientX, event.clientY - first.clientY) < DOUBLE_PRESS_PX;
+    const stop = () => {
+      clearTimeout(timer);
+      releaseClaim();
+      win.removeEventListener("pointermove", onMove, true);
+      win.removeEventListener("pointerdown", onPress, true);
+    };
+    const onMove = (event) => {
+      if (!near(event)) stop();
+    };
+    const onPress = (event) => {
+      stop();
+      if (!near(event)) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      dropUntilPressEnds([...RELEASE_EVENTS, "click", "dblclick"], win);
+    };
+    const timer = setTimeout(stop, DOUBLE_PRESS_MS);
+    win.addEventListener("pointermove", onMove, true);
+    win.addEventListener("pointerdown", onPress, true);
+  }
+  function dropReleaseAndSecondPress(press, win) {
+    dropUntilPressEnds(RELEASE_EVENTS, win);
+    dropSecondPress(press, win);
+  }
+  function closeDialogKeepingGrid(framework, press, win = window) {
+    press?.stopPropagation();
+    framework.closeDialog();
+    if (press) dropReleaseAndSecondPress(press, win);
+  }
+  function keepOverlayPressOffGrid(dialog, win = window) {
+    const overlay = dialog.closest?.(".dialog-overlay");
+    if (overlay) overlay.addEventListener("pointerdown", (event) => {
+      if (event.target === overlay) dropReleaseAndSecondPress(event, win);
+    });
+  }
+  var SETTINGS_DIALOG_NEEDS = { "Framework.addSetting": "function", "Framework.showDialog": "function", "Framework.closeDialog": "function" };
+  function settingsGroup(framework) {
+    const isSection = ({ name }) => name === SETTINGS_SECTION.name;
+    try {
+      const groups = framework.settingGroups;
+      if (groups.some(isSection)) return SETTINGS_SECTION.name;
+      framework.addGroup({ ...SETTINGS_SECTION });
+      const added = groups.findIndex(isSection);
+      if (added === -1) return FALLBACK_GROUP;
+      const undrawn = groups.findIndex(({ name }) => name === void 0 || name === "hidden");
+      if (undrawn !== -1 && undrawn < added) groups.splice(undrawn, 0, ...groups.splice(added, 1));
+      return SETTINGS_SECTION.name;
+    } catch {
+      return FALLBACK_GROUP;
+    }
+  }
+  function addSettingsEntry(framework, feature, { name, content, open }) {
+    feature.run(() => framework.addSetting({
+      tag: "button",
+      name,
+      group: settingsGroup(framework),
+      content,
+      handler: (press) => {
+        closeDialogKeepingGrid(framework, press);
+        setTimeout(() => feature.run(open), 0);
+      }
+    }));
+  }
+  var COPY_PASTE_PICTURES = {
+    copy: '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/>',
+    paste: '<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1M9 9h6M9 13h6M9 17h4"/>'
+  };
+  var titleButton = (act, word, picture) => `<button type="button" data-act="${act}" title="${word} settings" aria-label="${word} settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${picture}</svg>${word}</button>`;
+  var AUTHOR = "ChinStrap";
+  function renderDialogTitle({ prefix, name, copyPaste = true }) {
+    const tools = copyPaste ? `<span class="${prefix}tools">${titleButton("copy-settings", "Copy", COPY_PASTE_PICTURES.copy)}${titleButton("paste-settings", "Paste", COPY_PASTE_PICTURES.paste)}</span>` : "";
+    return `<style>${dialogTitleCss(prefix)}</style><div class="${prefix}title-row"><span><b>${name}</b></span>${tools}</div><div ${STATUS_ATTRIBUTE} role="status"></div>`;
+  }
+  var BARE_BUTTON = "background: none !important; border: none !important; box-shadow: none !important; margin: 0 !important; width: auto !important; min-width: 0 !important; height: auto !important; cursor: pointer;";
+  var ERROR_LOG_ATTRIBUTE = 'data-role="error-log"';
+  var ERROR_LOG_SELECTOR = `[${ERROR_LOG_ATTRIBUTE}]`;
+  var HOMEPAGE_URL = "https://chinstrap45.github.io/sudokupad-scripts/";
+  function bottomRowCss(prefix) {
+    const row = `.${prefix}bottom-row`;
+    const look = `font-size: .8rem !important; font-weight: 400 !important; color: ${TITLE_MUTED} !important; text-decoration: underline;`;
+    return [
+      `.${prefix}version { margin-left: auto; font-size: .8rem; color: ${TITLE_MUTED}; }`,
+      // Its links' click areas are taller than their text; the margins take that height back out of the dialog's.
+      `${row} { display: flex; align-items: baseline; gap: 12px; margin: -5px 0 -4px; }`,
+      `${row} ${ERROR_LOG_SELECTOR} { display: flex; gap: 12px; }`,
+      `${row} ${ERROR_LOG_SELECTOR}[hidden] { display: none; }`,
+      `${row} a { ${look} line-height: ${MIN_TARGET_PX}px; }`,
+      `${row} button { ${BARE_BUTTON} padding: 0 !important; line-height: ${MIN_TARGET_PX}px !important; ${look} }`,
+      `${row} a:focus-visible, ${row} button:focus-visible { outline: 2px solid ${SUDOKUPAD_PURPLE} !important; outline-offset: 2px; }`
+    ].join("\n");
+  }
+  function renderBottomRow({ prefix, name, version, detailsPage }) {
+    const help = detailsPage ? `<a href="${HOMEPAGE_URL}${detailsPage}" target="_blank" rel="noopener">Help: the ${name} page</a>` : `<a href="${HOMEPAGE_URL}" target="_blank" rel="noopener">All scripts and help</a>`;
+    return `<style>${bottomRowCss(prefix)}</style><div class="${prefix}bottom-row">${help}<span ${ERROR_LOG_ATTRIBUTE} hidden><button type="button" data-act="copy-error-log">Copy error log</button><button type="button" data-act="clear-error-log">Clear error log</button></span><small class="${prefix}version">v${version} by ${AUTHOR}</small></div>`;
+  }
+  function showErrorLogLinks(dialog, win) {
+    let empty = false;
+    try {
+      empty = readErrorLog(win.localStorage).length === 0;
+    } catch {
+    }
+    dialog.querySelector(ERROR_LOG_SELECTOR).hidden = empty;
+  }
+  var NOT_A_COPY = "that is not a copy of these settings. Copy them again in the other browser.";
+  var COPY_OWNERS = {
+    AdjustableGridLabels_: "Adjustable Grid Labels",
+    AutoRulesResizer_: "Auto Rules Resizer",
+    ColorByDigit_: "Auto Color Cells",
+    DarkPage_: "Dark Page",
+    PenColor_: "Pen Tool Extras",
+    EdgeMarks_: "Pen Tool Extras",
+    TextAnywhere_: "Text Anywhere",
+    DrawTool_: "Text Anywhere",
+    UiTweaks_: "UI Tweaks"
+  };
+  var keyStart = (key) => key.slice(0, key.indexOf("_") + 1);
+  function pastedSettings(text, readers, upgrade = (data) => data) {
+    let data;
+    try {
+      data = JSON.parse(text);
+    } catch (error) {
+      throw new Error(NOT_A_COPY, { cause: error });
+    }
+    if (!data || typeof data !== "object" || Array.isArray(data)) throw new Error(NOT_A_COPY);
+    data = upgrade(data);
+    const values = {};
+    let skipped = 0;
+    for (const [key, read] of Object.entries(readers)) {
+      if (!Object.hasOwn(data, key)) continue;
+      const value = read(data[key]);
+      if (value === void 0) skipped++;
+      else values[key] = value;
+    }
+    const own = new Set(Object.keys(readers).map(keyStart));
+    const starts = Object.keys(data).map(keyStart);
+    if (starts.some((start) => own.has(start))) return { values, skipped };
+    const other = starts.find((start) => Object.hasOwn(COPY_OWNERS, start));
+    return other ? { values, skipped, from: COPY_OWNERS[other] } : { values, skipped };
+  }
+  function pasteReport(applied, skipped, from) {
+    if (from) return `Nothing to paste: that copy is from ${from}. Paste it there.`;
+    if (applied === 0 && skipped === 0) return "Nothing to paste: the text holds none of this script's settings.";
+    return `Pasted ${applied} setting${applied === 1 ? "" : "s"}${skipped ? `; skipped ${skipped} that did not check out` : ""}.`;
+  }
+  function wireActs(root, { copied, readers, upgrade, apply, snapshot, feature }, win) {
+    const say = (message, options) => setDialogStatus(root, message, options);
+    const acts = {
+      "copy-settings": {
+        verb: "copy",
+        run: async () => {
+          await win.navigator.clipboard.writeText(copied());
+          say("Settings copied.");
+        }
+      },
+      "paste-settings": {
+        verb: "paste",
+        run: async () => {
+          const { values, skipped, from } = pastedSettings(await win.navigator.clipboard.readText(), readers, upgrade);
+          if (Object.keys(values).length > 0) feature.runInDialog(() => writeOrRestore(snapshot, () => apply(values)));
+          say(pasteReport(Object.keys(values).length, skipped, from));
+        }
+      },
+      "copy-error-log": {
+        verb: "copy the error log",
+        run: async () => {
+          const log = readErrorLog(win.localStorage);
+          if (log.length === 0) {
+            showErrorLogLinks(root, win);
+            say(formatErrorLog(log));
+            return;
+          }
+          await win.navigator.clipboard.writeText(formatErrorLog(log));
+          say("Error log copied.");
+        }
+      },
+      "clear-error-log": {
+        verb: "clear the error log",
+        run: async () => {
+          clearErrorLog(win.localStorage);
+          showErrorLogLinks(root, win);
+          root.focus({ preventScroll: true });
+          say("Error log cleared.");
+        }
+      }
+    };
+    root.addEventListener("click", async (event) => {
+      const act = (
+        /** @type {HTMLElement | null} */
+        /** @type {Element} */
+        event.target.closest("button[data-act]")?.dataset.act
+      );
+      if (!Object.hasOwn(acts, act)) return;
+      event.preventDefault();
+      event.stopPropagation();
+      try {
+        await acts[act].run();
+      } catch (error) {
+        say(`Could not ${acts[act].verb}: ${errorText(error)}`, { error: true });
+      }
+    });
+  }
+  function dialogTitleCss(prefix) {
+    const tools = `.${prefix}tools`;
+    return [
+      `.${prefix}title-row { display: flex; align-items: center; gap: 12px; }`,
+      // The name takes the room, so the buttons sit at the right end.
+      `.${prefix}title-row > span:first-child { flex: 1; }`,
+      `${tools} { display: flex; align-items: center; gap: 4px; }`,
+      `.${prefix}off-note { margin: 6px 0; font-size: .85rem; color: ${TITLE_MUTED}; }`,
+      `.${prefix}off-note:empty { display: none; }`,
+      // SudokuPad styles a dialog's buttons by tag, so each of these is forced.
+      `${tools} button { ${BARE_BUTTON} display: inline-flex !important; align-items: center; gap: 4px; padding: 4px 6px !important; font-size: .8rem !important; font-weight: 400 !important; line-height: 1 !important; color: ${TITLE_MUTED} !important; border-radius: 6px !important; }`,
+      `${tools} button:hover { background: ${DIALOG_TOOLS_HOVER} !important; }`,
+      `${tools} button:focus-visible { outline: 2px solid ${SUDOKUPAD_PURPLE} !important; outline-offset: 0; }`,
+      `${tools} svg { width: 18px; height: 18px; }`,
+      `${tools} svg * { fill: none !important; }`,
+      // With no intrinsic width a long message wraps and never widens the dialog. An empty line has no height and no margin.
+      `.${prefix}title-row + ${STATUS_SELECTOR} { text-align: left; contain: inline-size; font-size: .8rem; color: ${TITLE_MUTED}; }`,
+      `.${prefix}title-row + ${STATUS_SELECTOR}:not(:empty) { margin-top: 4px; }`,
+      `.${prefix}title-row + ${STATUS_SELECTOR}[data-tone="error"] { color: ${STATUS_ERROR_COLOR}; font-weight: 600; }`
+    ].join("\n");
+  }
+  function dialogFieldsCss(bodyId, switches = false) {
+    const at = (selector) => `#${bodyId} ${selector}`;
+    const switchRules = switches ? [
+      `${at(`input.${SWITCH_CLASS}`)} { position: relative; flex: none; box-sizing: border-box; width: 2.4rem; height: 1.2rem; margin: 1px 0 0; padding: 0; border: 0; background: none; appearance: none; cursor: pointer; }`,
+      `${at(`input.${SWITCH_CLASS}:focus-visible`)} { outline: 2px solid ${SUDOKUPAD_PURPLE}; outline-offset: 2px; }`
+    ] : [`${at(`input.${SWITCH_CLASS}::after`)} { content: none; }`];
+    return [
+      `${at("label")} { margin: 0; }`,
+      `${at("label:where(:has(> input[type=checkbox]))")} { box-sizing: border-box; display: flex; align-items: flex-start; gap: ${CHECKBOX_GAP_PX}px; min-height: ${MIN_TARGET_PX}px; padding: 2px 0; cursor: pointer; }`,
+      `${at("input:where([type=checkbox])")} { flex: none; width: ${CHECKBOX_PX}px; height: ${CHECKBOX_PX}px; margin: 1px 0 0; cursor: pointer; }`,
+      `${at("input:where([type=range])")} { height: ${MIN_TARGET_PX}px; margin: 0; }`,
+      `${at("input:where([type=color])")} { flex: none; width: 44px; height: 30px; margin: 0; padding: 0; cursor: pointer; }`,
+      `${at("input:where([type=number])")} { box-sizing: border-box; margin: 0; padding: 4px 10px; ${FIELD_FACE} }`,
+      `${at("select")} { box-sizing: border-box; flex: none; margin: 0; padding: 4px 28px 4px 10px; ${SELECT_FACE} appearance: none; background: #fff ${DROPDOWN_ARROW} no-repeat right 10px center; cursor: pointer; }`,
+      `${at("small")} { display: block; opacity: .65; }`,
+      `${at('[aria-invalid="true"]')} { border-color: ${STATUS_ERROR_COLOR}; }`,
+      `${at(`[${REFUSAL_ATTRIBUTE}]`)} { font-size: .8rem; font-weight: 600; color: ${STATUS_ERROR_COLOR}; }`,
+      `${at(`[${REFUSAL_ATTRIBUTE}]:empty`)} { display: none; }`,
+      ...switchRules
+    ].join("\n");
+  }
+  function dialogShellCss(bodyId, switches = false) {
+    const dialog = `.dialog:has(#${bodyId})`;
+    const row = `${dialog} .dialog-options`;
+    return [
+      // Inherited by every checkbox, slider and other form control in the dialog, in place of the browser's blue.
+      `${dialog} { accent-color: ${SUDOKUPAD_PURPLE}; }`,
+      dialogFieldsCss(bodyId, switches),
+      // The dialog takes the focus only to have it inside, so it shows no ring of its own.
+      `${dialog}:focus { outline: none; }`,
+      // The row sits on the text parts' box, so their side padding as its margin puts its edges, the top line's included, on the content column's.
+      `${row} { display: flex !important; flex-direction: row !important; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 10px; border-top: 1px solid ${DIALOG_RULE}; margin: 8px ${CONTENT_INSET} 0; padding: 14px 0 2px; box-sizing: border-box; }`,
+      // SudokuPad's dialog is what scrolls in a short window, so the row sticks near its lower edge. Positioned and after the content, it paints over it; the box after it covers the strip below, under a button's focus ring.
+      // The side margins need no cover: the content is inset as far as they are wide.
+      `${row} { position: sticky; bottom: ${ROW_FOOT_PX}px; background: ${DIALOG_FACE}; }`,
+      `${row}::after { content: ""; position: absolute; z-index: -1; top: 100%; left: 0; right: 0; height: ${ROW_FOOT_PX}px; background: ${DIALOG_FACE}; }`,
+      `${dialog} { scroll-padding-bottom: ${ROW_CLEARANCE_PX}px; }`,
+      `${row} button { background: ${DIALOG_BUTTON_FACE} !important; color: ${DIALOG_BUTTON_INK} !important; border: 1px solid ${DIALOG_BUTTON_BORDER} !important; border-radius: 8px !important; font-size: 1rem !important; padding: 0 22px !important; height: 38px !important; line-height: 36px !important; margin: 0 !important; width: auto !important; min-width: 0 !important; flex: none; cursor: pointer; }`,
+      `${row} button[data-role="save"] { background: ${DIALOG_PURPLE} !important; color: #fff !important; border: 1px solid ${DIALOG_SAVE_BORDER} !important; font-weight: 600; }`,
+      `${row} button:hover { background: ${CONTROL_HOVER} !important; }`,
+      `${row} button[data-role="save"]:hover { background: ${DIALOG_SAVE_HOVER} !important; color: #fff !important; }`,
+      `${row} button:active { ${PRESS_LAYER} !important; }`,
+      `${row} button:focus-visible { outline: 2px solid ${SUDOKUPAD_PURPLE}; outline-offset: 2px; }`
+    ].join("\n");
+  }
+  var SAVE_LABEL = "Save";
+  var CANCEL_LABEL = "Cancel";
+  var RESTORE_LABEL = "Restore defaults";
+  var OFF_NOTE_ATTRIBUTE = 'data-role="off-note"';
+  function setOffNote(dialog, off) {
+    dialog.querySelector(`[${OFF_NOTE_ATTRIBUTE}]`).textContent = off.length > 0 ? `Off because SudokuPad changed: ${off.join(", ")}` : "";
+  }
+  function watchDialogClosed(body, onClosed, feature, { doc, win }) {
+    const observer = new win.MutationObserver(() => {
+      if (body.isConnected) return;
+      observer.disconnect();
+      if (!feature.off) return feature.run(onClosed);
+      try {
+        onClosed();
+      } catch (error) {
+        console.warn("could not undo what the settings dialog previewed:", error);
+      }
+    });
+    observer.observe(doc.body, { childList: true, subtree: true });
+  }
+  var TAB_STOPS = "a[href], button, input, select, textarea, [tabindex]";
+  function keepFocusInDialog(dialog, name, doc) {
+    for (const [attribute, value] of [["role", "dialog"], ["aria-modal", "true"], ["aria-label", name]]) dialog.setAttribute(attribute, value);
+    dialog.tabIndex = -1;
+    dialog.focus({ preventScroll: true });
+    const onKey = (event) => {
+      if (!dialog.isConnected) return doc.removeEventListener("keydown", onKey);
+      if (event.defaultPrevented) return;
+      if (event.key === "Enter" && event.repeat && event.target.closest?.("button")) return event.preventDefault();
+      if (event.key !== "Tab" || event.ctrlKey || event.altKey || event.metaKey) return;
+      const stops = Array.from(
+        /** @type {NodeListOf<HTMLButtonElement>} */
+        dialog.querySelectorAll(TAB_STOPS)
+      ).filter((el) => el.tabIndex >= 0 && !el.disabled && el.getClientRects().length > 0);
+      const focused = doc.activeElement;
+      const at = stops.indexOf(
+        /** @type {HTMLButtonElement} */
+        focused
+      );
+      if (at < 0 && focused !== dialog && dialog.contains(focused)) return;
+      event.preventDefault();
+      moveFocus(stops, at, event.shiftKey ? -1 : 1, doc);
+    };
+    doc.addEventListener("keydown", onKey);
+  }
+  function moveFocus(stops, at, step, doc) {
+    const from = at >= 0 || step > 0 ? at : stops.length;
+    for (let i = 1; i <= stops.length; i++) {
+      const next = stops[(from + step * i + stops.length) % stops.length];
+      next.focus({ preventScroll: true, focusVisible: true });
+      if (doc.activeElement !== next) continue;
+      if (next.tagName === "INPUT") /** @type {unknown} */
+      next.select();
+      if (!next.closest(".dialog-options")) next.scrollIntoView({ block: "nearest" });
+      return;
+    }
+  }
+  function actOnKeyClick(button, handler) {
+    let pressed = false;
+    for (const type of ["mousedown", "touchstart"]) button.addEventListener(type, () => {
+      pressed = true;
+    });
+    button.addEventListener("keydown", () => {
+      pressed = false;
+    });
+    button.addEventListener("click", () => {
+      if (!pressed) handler();
+      pressed = false;
+    });
+  }
+  var hasSwitchPicture = (doc) => Boolean(doc.defaultView?.getComputedStyle(doc.documentElement).getPropertyValue(SWITCH_PICTURE_PROPERTY).trim());
+  function wireDialog(dialog, { buttons, off, name, acts }, { doc, win }) {
+    setOffNote(dialog, off);
+    showErrorLogLinks(dialog, win);
+    for (const type of ["change", "click"]) dialog.addEventListener(type, () => showErrorLogLinks(dialog, win));
+    keepOverlayPressOffGrid(dialog, win);
+    wireActs(
+      dialog,
+      /** @type {any} */
+      acts,
+      win
+    );
+    const row = dialog.querySelector(".dialog-options");
+    if (row) {
+      row.querySelectorAll("button").forEach((button, index) => {
+        button.dataset.role = buttons[index].role;
+        actOnKeyClick(button, buttons[index].handler);
+      });
+    }
+    keepFocusInDialog(dialog, name, doc);
+  }
+  function showSettingsDialog(framework, { prefix, name, version, detailsPage, bodyId, styleId, css, centerOverBoard = true, off, changed, save, snapshot, feature, copyPaste, restore, extraButtons = [], onClosed }, { doc = document, win = window } = {}) {
+    if (typeof snapshot !== "function") throw new Error(`${name}: a settings dialog needs a snapshot`);
+    if (!Array.isArray(off)) throw new Error(`${name}: a settings dialog needs the guard's off list`);
+    writeStyle(`settings-dialog-shell-${bodyId}`, dialogShellCss(bodyId, hasSwitchPicture(doc)), doc);
+    if (css) writeStyle(styleId, css, doc);
+    const close = (press) => closeDialogKeepingGrid(framework, press, win);
+    let failed = false;
+    const saveAndClose = (press) => {
+      try {
+        if (failed || changed()) feature.runInDialog(() => writeOrRestore(snapshot, save));
+      } catch (error) {
+        failed = true;
+        showSaveFailure(error);
+        return;
+      }
+      close(press);
+    };
+    const clearError = () => clearDialogError(doc.getElementById(bodyId).closest(".dialog"));
+    const showSaveFailure = (error) => {
+      const placed = (error?.refusals ?? []).map(({ fieldId, message }) => ({ field: doc.getElementById(fieldId), slot: doc.getElementById(refusalId(fieldId)), message }));
+      if (placed.length === 0 || placed.some(({ field, slot }) => !field || !slot)) return setDialogStatus(doc.getElementById(bodyId).closest(".dialog"), `Not saved: ${errorText(error)}`, { error: true });
+      clearError();
+      for (const { field, slot, message } of placed) markRefused(field, slot, `Not saved: ${message}`);
+    };
+    const buttons = [
+      { content: SAVE_LABEL, role: "save", handler: saveAndClose },
+      { content: CANCEL_LABEL, role: "cancel", handler: close },
+      // Restore defaults edits the draft, so it clears an error first. An extra button edits no field (Reset puzzle size) and leaves it.
+      ...restore ? [{ content: RESTORE_LABEL, role: "restore", handler: () => feature.run(() => {
+        clearError();
+        restore();
+      }) }] : [],
+      ...extraButtons.map((button) => ({ ...button, handler: () => feature.run(button.handler) }))
+    ];
+    framework.showDialog({
+      centerOverBoard,
+      parts: [
+        { tag: "text", innerHTML: renderDialogTitle({ prefix, name }) },
+        { tag: "text", innerHTML: `<div class="${prefix}off-note" ${OFF_NOTE_ATTRIBUTE}></div>` },
+        { tag: "text", innerHTML: `<div id="${bodyId}"></div>` },
+        { tag: "options", options: buttons.map(({ content, handler }) => ({ tag: "button", content, handler })) },
+        // Below the footer, so the script's own layout still runs down to the footer line.
+        { tag: "text", innerHTML: renderBottomRow({ prefix, name, version, detailsPage }) }
+      ]
+    });
+    const body = doc.getElementById(bodyId);
+    if (!body) return null;
+    const dialog = (
+      /** @type {HTMLElement} */
+      body.closest(".dialog")
+    );
+    const clearOnEdit = (event) => {
+      if (event.type !== "click" || event.target?.closest?.("button")) clearError();
+    };
+    for (const type of ["input", "click"]) body.addEventListener(type, clearOnEdit);
+    body.addEventListener("input", (event) => clearRefusal(
+      /** @type {Element} */
+      event.target
+    ));
+    if (onClosed) watchDialogClosed(body, onClosed, feature, { doc, win });
+    wireDialog(dialog, { buttons, off, name, acts: { ...copyPaste, snapshot, feature } }, { doc, win });
+    return body;
+  }
 
   // lib/pointer-session.js
-  // <lib:pointer-session>
   var CAPTURE = { capture: true };
   function trackPointer(target, { move, end = () => {
   } }) {
@@ -519,25 +1059,8 @@ ${stack}`;
     PRESS_END_EVENTS.forEach((type) => target.addEventListener(type, finish, CAPTURE));
     return stop;
   }
-  // </lib:pointer-session>
-
-  // lib/plain.js
-  // <lib:plain>
-  var isPlainObject = (value) => Boolean(value) && typeof value === "object" && !Array.isArray(value);
-  var rem = (value) => Math.round(value * 100) / 100;
-  var PRIMARY_BUTTON = 0;
-  var SECONDARY_BUTTON = 2;
-  var DIALOG_PURPLE = "#6b3fa0";
-  var MIN_TARGET_PX = 24;
-  // </lib:plain>
-
-  // lib/wrap-index.js
-  // <lib:wrap-index>
-  var wrapIndex = (index, delta, count) => ((index + delta) % count + count) % count;
-  // </lib:wrap-index>
 
   // lib/arrow-menu.js
-  // <lib:arrow-menu>
   var ARROW_BOX_PX = 14;
   function arrowBoxHtml(label, title) {
     return '<span data-role="menu" role="button" tabindex="0" aria-haspopup="menu" aria-label="' + label + '" title="' + title + '" style="pointer-events:auto;position:absolute;right:-4px;bottom:-4px;box-sizing:border-box;width:' + ARROW_BOX_PX + "px;height:" + ARROW_BOX_PX + `px;border:1.5px solid ${SUDOKUPAD_PURPLE};border-radius:3px;background:#fff;color:${SUDOKUPAD_PURPLE};font:700 7px/11px sans-serif;text-align:center">&#9660;</span>`;
@@ -591,7 +1114,8 @@ ${stack}`;
       const element = document.querySelector(button);
       if (!menu || !element) return;
       const rect = element.getBoundingClientRect();
-      const left = Math.min(Math.max(rect.right - menu.offsetWidth + MENU_OVERHANG_PX, MENU_EDGE_PX), window.innerWidth - menu.offsetWidth - MENU_EDGE_PX);
+      const columnLeft = document.querySelector(CONTROLS_SELECTOR)?.getBoundingClientRect().left ?? 0;
+      const left = Math.min(Math.max(rect.right - menu.offsetWidth + MENU_OVERHANG_PX, columnLeft, MENU_EDGE_PX), window.innerWidth - menu.offsetWidth - MENU_EDGE_PX);
       menu.style.left = `${Math.max(left, 0)}px`;
       menu.style.top = `${Math.max(rect.top - menu.offsetHeight - MENU_GAP_PX, MENU_EDGE_PX)}px`;
     }
@@ -758,10 +1282,8 @@ ${stack}`;
       }
     };
   }
-  // </lib:arrow-menu>
 
   // lib/bottom-row.js
-  // <lib:bottom-row>
   var BOTTOM_ROW = ".controls-aux";
   var BOTTOM_ROW_CSS = `${BOTTOM_ROW} { max-width: 21.6rem !important; }`;
   function installBottomRowButton(framework, app, { name, title, content }) {
@@ -769,10 +1291,8 @@ ${stack}`;
     } });
     app.refreshControls();
   }
-  // </lib:bottom-row>
 
   // lib/button-switch.js
-  // <lib:button-switch>
   function buttonSwitchHtml(on) {
     const picture = on ? '<path fill="currentColor" fill-rule="evenodd" d="M5.5 0h9a5.5 5.5 0 0 1 0 11h-9a5.5 5.5 0 0 1 0-11ZM14.5 2a3.5 3.5 0 1 0 0 7a3.5 3.5 0 1 0 0-7Z"/>' : '<rect x=".75" y=".75" width="18.5" height="9.5" rx="4.75" fill="none" stroke="currentColor" stroke-width="1.5"/><circle cx="5.5" cy="5.5" r="3" fill="currentColor"/>';
     return `<span data-role="switch" data-on="${on}" aria-hidden="true" style="pointer-events:none;position:absolute;left:-4px;top:-5px;line-height:0"><svg viewBox="0 0 20 11" style="display:block;width:20px;height:11px">${picture}</svg></span>`;
@@ -781,10 +1301,8 @@ ${stack}`;
     const drawn = button.querySelector('[data-role="switch"]');
     if (drawn) drawn.outerHTML = buttonSwitchHtml(on);
   }
-  // </lib:button-switch>
 
   // lib/color-math.js
-  // <lib:color-math>
   var clamp255 = (x) => Math.max(0, Math.min(255, x));
   var LIGHT_TEXT = "#dddddd";
   var DARK_TEXT = "#222222";
@@ -840,10 +1358,8 @@ ${stack}`;
     if (!rgb) throw new RangeError(`color-math: ${background} is not a color`);
     return contrastRatio(rgb, parseColor(light)) >= contrastRatio(rgb, parseColor(dark)) ? light : dark;
   }
-  // </lib:color-math>
 
-  // lib/ink.js
-  // <lib:ink>
+  // src/adjustable-grid-labels/ink.js
   var INK_KEYS = ["left", "right", "ascent", "descent"];
   function inkReader(element, weight) {
     const style = window.getComputedStyle(element);
@@ -858,23 +1374,8 @@ ${stack}`;
       return ink;
     };
   }
-  // </lib:ink>
-
-  // lib/write-style.js
-  // <lib:write-style>
-  function writeStyle(id, css, doc = document) {
-    let style = doc.getElementById(id);
-    if (!style) {
-      style = doc.createElement("style");
-      style.id = id;
-      doc.head.appendChild(style);
-    }
-    style.textContent = css;
-  }
-  // </lib:write-style>
 
   // lib/off-button.js
-  // <lib:off-button>
   var OFF_BUTTON_CLASS = "sudokupad-scripts-off";
   var OFF_BUTTON_STYLE_ID = "sudokupad-scripts-off-button";
   var OFF_BUTTON = `.${OFF_BUTTON_CLASS}[aria-disabled]:not(#sudokupad-scripts-none)`;
@@ -898,502 +1399,8 @@ ${stack}`;
     if (off) arrow?.setAttribute("aria-disabled", "false");
     else arrow?.removeAttribute("aria-disabled");
   }
-  // </lib:off-button>
-
-  // lib/settings-dialog.js
-  // <lib:settings-dialog>
-  var SETTINGS_SECTION = { name: "chinstrapsscripts", label: "ChinStrap's Script Settings" };
-  var FALLBACK_GROUP = "experimental";
-  var TITLE_MUTED = "#777";
-  var CONTROL_HOVER = "#f3e5f5";
-  var DIALOG_RULE = "#e3dff0";
-  var DIALOG_BUTTON_FACE = "#f1eff5";
-  var DIALOG_BUTTON_INK = "#333";
-  var DIALOG_BUTTON_BORDER = "#cfc9db";
-  var DIALOG_SAVE_BORDER = "#5a3489";
-  var DIALOG_SAVE_HOVER = "#4f2d78";
-  var DIALOG_TOOLS_HOVER = "#f0edf5";
-  var STATUS_ERROR_COLOR = "#b3261e";
-  var CONTENT_INSET = "16px";
-  var DIALOG_FACE = "#fff";
-  var ROW_FOOT_PX = 6;
-  var ROW_CLEARANCE_PX = 120;
-  var DROPDOWN_ARROW = `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M0 0l5 6 5-6z' fill='${encodeURIComponent(DIALOG_PURPLE)}'/%3E%3C/svg%3E")`;
-  var FIELD_BORDER = "#b9b0c9";
-  var FIELD_FACE = `font-size: 1rem; color: ${DIALOG_BUTTON_INK}; border: 1px solid ${FIELD_BORDER}; border-radius: 6px;`;
-  var SELECT_FACE = `font-size: 1rem; font-weight: 500; color: ${DIALOG_PURPLE}; border: 2px solid ${DIALOG_PURPLE}; border-radius: 6px;`;
-  var CHECKBOX_PX = 18;
-  var CHECKBOX_GAP_PX = 8;
-  var SWITCH_PX = 38;
-  var FIELD_INDENT_PX = SWITCH_PX + CHECKBOX_GAP_PX;
-  var SWITCH_PICTURE_PROPERTY = "--icon-toggle";
-  var SWITCH_CLASS = "setting-toggle";
-  var PRESS_LAYER = "box-shadow: inset 0 0 0 100vmax rgb(0 0 0 / .1)";
-  var STATUS_ATTRIBUTE = 'data-role="settings-status"';
-  var STATUS_SELECTOR = `[${STATUS_ATTRIBUTE}]`;
-  var REFUSAL_ATTRIBUTE = 'data-role="refusal"';
-  var refusalId = (fieldId) => `${fieldId}-refusal`;
-  function setDialogStatus(dialog, message, { error = false } = {}) {
-    const status = (
-      /** @type {HTMLElement} */
-      dialog.querySelector(STATUS_SELECTOR)
-    );
-    status.textContent = message;
-    if (error) status.dataset.tone = "error";
-    else delete status.dataset.tone;
-  }
-  function clearDialogError(dialog) {
-    if (
-      /** @type {HTMLElement} */
-      dialog.querySelector(STATUS_SELECTOR).dataset.tone === "error"
-    ) setDialogStatus(dialog, "");
-  }
-  function markRefused(field, slot, message) {
-    slot.textContent = message;
-    field.setAttribute("aria-invalid", "true");
-    field.setAttribute("aria-describedby", slot.id);
-  }
-  function clearRefusal(field) {
-    if (!field.hasAttribute("aria-invalid")) return;
-    field.ownerDocument.getElementById(refusalId(field.id)).textContent = "";
-    field.removeAttribute("aria-invalid");
-    field.removeAttribute("aria-describedby");
-  }
-  function snapshotStore(store, keys, holdMirror = () => () => {
-  }) {
-    const before = keys.map((key) => [key, store.getData(key)]);
-    const putMirrorBack = holdMirror();
-    return () => {
-      const failures = [];
-      before.forEach(([key, value]) => {
-        try {
-          if (value == null) store.removeData(key);
-          else store.setData(key, value);
-        } catch (error) {
-          failures.push(error);
-        }
-      });
-      putMirrorBack();
-      if (failures.length > 0) throw failures[0];
-    };
-  }
-  var errorText = (error) => error?.message ?? String(error);
-  function writeOrRestore(snapshot, write) {
-    const restore = snapshot();
-    try {
-      write();
-    } catch (error) {
-      try {
-        restore();
-      } catch (restoreError) {
-        throw new Error(`${errorText(error)}; the earlier values could not be put back: ${errorText(restoreError)}`, { cause: error });
-      }
-      throw error;
-    }
-  }
-  var DOUBLE_PRESS_MS = 500;
-  var DOUBLE_PRESS_PX = 6;
-  function dropSecondPress(first, win) {
-    const releaseClaim = claimPress();
-    const near = (event) => Math.hypot(event.clientX - first.clientX, event.clientY - first.clientY) < DOUBLE_PRESS_PX;
-    const stop = () => {
-      clearTimeout(timer);
-      releaseClaim();
-      win.removeEventListener("pointermove", onMove, true);
-      win.removeEventListener("pointerdown", onPress, true);
-    };
-    const onMove = (event) => {
-      if (!near(event)) stop();
-    };
-    const onPress = (event) => {
-      stop();
-      if (!near(event)) return;
-      event.preventDefault();
-      event.stopImmediatePropagation();
-      dropUntilPressEnds([...RELEASE_EVENTS, "click", "dblclick"], win);
-    };
-    const timer = setTimeout(stop, DOUBLE_PRESS_MS);
-    win.addEventListener("pointermove", onMove, true);
-    win.addEventListener("pointerdown", onPress, true);
-  }
-  function dropReleaseAndSecondPress(press, win) {
-    dropUntilPressEnds(RELEASE_EVENTS, win);
-    dropSecondPress(press, win);
-  }
-  function closeDialogKeepingGrid(framework, press, win = window) {
-    press?.stopPropagation();
-    framework.closeDialog();
-    if (press) dropReleaseAndSecondPress(press, win);
-  }
-  function keepOverlayPressOffGrid(dialog, win = window) {
-    const overlay = dialog.closest?.(".dialog-overlay");
-    if (overlay) overlay.addEventListener("pointerdown", (event) => {
-      if (event.target === overlay) dropReleaseAndSecondPress(event, win);
-    });
-  }
-  var SETTINGS_DIALOG_NEEDS = { "Framework.addSetting": "function", "Framework.showDialog": "function", "Framework.closeDialog": "function" };
-  function settingsGroup(framework) {
-    const isSection = ({ name }) => name === SETTINGS_SECTION.name;
-    try {
-      const groups = framework.settingGroups;
-      if (groups.some(isSection)) return SETTINGS_SECTION.name;
-      framework.addGroup({ ...SETTINGS_SECTION });
-      const added = groups.findIndex(isSection);
-      if (added === -1) return FALLBACK_GROUP;
-      const undrawn = groups.findIndex(({ name }) => name === void 0 || name === "hidden");
-      if (undrawn !== -1 && undrawn < added) groups.splice(undrawn, 0, ...groups.splice(added, 1));
-      return SETTINGS_SECTION.name;
-    } catch {
-      return FALLBACK_GROUP;
-    }
-  }
-  function addSettingsEntry(framework, feature, { name, content, open }) {
-    feature.run(() => framework.addSetting({
-      tag: "button",
-      name,
-      group: settingsGroup(framework),
-      content,
-      handler: (press) => {
-        closeDialogKeepingGrid(framework, press);
-        setTimeout(() => feature.run(open), 0);
-      }
-    }));
-  }
-  var COPY_PASTE_PICTURES = {
-    copy: '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/>',
-    paste: '<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1M9 9h6M9 13h6M9 17h4"/>'
-  };
-  var titleButton = (act, word, picture) => `<button type="button" data-act="${act}" title="${word} settings" aria-label="${word} settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${picture}</svg>${word}</button>`;
-  var AUTHOR = "ChinStrap";
-  function renderDialogTitle({ prefix, name }) {
-    return `<style>${dialogTitleCss(prefix)}</style><div class="${prefix}title-row"><span><b>${name}</b></span><span ${STATUS_ATTRIBUTE} role="status"></span><span class="${prefix}tools">${titleButton("copy-settings", "Copy", COPY_PASTE_PICTURES.copy)}${titleButton("paste-settings", "Paste", COPY_PASTE_PICTURES.paste)}</span></div>`;
-  }
-  var BARE_BUTTON = "background: none !important; border: none !important; box-shadow: none !important; margin: 0 !important; width: auto !important; min-width: 0 !important; height: auto !important; cursor: pointer;";
-  var ERROR_LOG_ATTRIBUTE = 'data-role="error-log"';
-  var ERROR_LOG_SELECTOR = `[${ERROR_LOG_ATTRIBUTE}]`;
-  var HOMEPAGE_URL = "https://chinstrap45.github.io/sudokupad-scripts/";
-  function bottomRowCss(prefix) {
-    const row = `.${prefix}bottom-row`;
-    const look = `font-size: .8rem !important; font-weight: 400 !important; color: ${TITLE_MUTED} !important; text-decoration: underline;`;
-    return [
-      `.${prefix}version { margin-left: auto; font-size: .8rem; color: ${TITLE_MUTED}; }`,
-      // Its links' click areas are taller than their text; the margins take that height back out of the dialog's.
-      `${row} { display: flex; align-items: baseline; gap: 12px; margin: -5px 0 -4px; }`,
-      `${row} ${ERROR_LOG_SELECTOR} { display: flex; gap: 12px; }`,
-      `${row} ${ERROR_LOG_SELECTOR}[hidden] { display: none; }`,
-      `${row} a { ${look} line-height: ${MIN_TARGET_PX}px; }`,
-      `${row} button { ${BARE_BUTTON} padding: 0 !important; line-height: ${MIN_TARGET_PX}px !important; ${look} }`,
-      `${row} a:focus-visible, ${row} button:focus-visible { outline: 2px solid ${SUDOKUPAD_PURPLE} !important; outline-offset: 2px; }`
-    ].join("\n");
-  }
-  function renderBottomRow({ prefix, name, version, detailsPage }) {
-    const help = detailsPage ? `<a href="${HOMEPAGE_URL}${detailsPage}" target="_blank" rel="noopener">Help: the ${name} page</a>` : `<a href="${HOMEPAGE_URL}" target="_blank" rel="noopener">All scripts and help</a>`;
-    return `<style>${bottomRowCss(prefix)}</style><div class="${prefix}bottom-row">${help}<span ${ERROR_LOG_ATTRIBUTE} hidden><button type="button" data-act="copy-error-log">Copy error log</button><button type="button" data-act="clear-error-log">Clear error log</button></span><small class="${prefix}version">v${version} by ${AUTHOR}</small></div>`;
-  }
-  function showErrorLogLinks(dialog, win) {
-    let empty = false;
-    try {
-      empty = readErrorLog(win.localStorage).length === 0;
-    } catch {
-    }
-    dialog.querySelector(ERROR_LOG_SELECTOR).hidden = empty;
-  }
-  var NOT_A_COPY = "that is not a copy of these settings. Copy them again in the other browser.";
-  var COPY_OWNERS = {
-    AdjustableGridLabels_: "Adjustable Grid Labels",
-    AutoRulesResizer_: "Auto Rules Resizer",
-    ColorByDigit_: "Auto Color Cells",
-    DarkPage_: "Dark Page",
-    PenColor_: "Pen Tool Extras",
-    EdgeMarks_: "Pen Tool Extras",
-    TextAnywhere_: "Text Anywhere",
-    DrawTool_: "Text Anywhere",
-    UiTweaks_: "UI Tweaks"
-  };
-  var keyStart = (key) => key.slice(0, key.indexOf("_") + 1);
-  function pastedSettings(text, readers, upgrade = (data) => data) {
-    let data;
-    try {
-      data = JSON.parse(text);
-    } catch (error) {
-      throw new Error(NOT_A_COPY, { cause: error });
-    }
-    if (!data || typeof data !== "object" || Array.isArray(data)) throw new Error(NOT_A_COPY);
-    data = upgrade(data);
-    const values = {};
-    let skipped = 0;
-    for (const [key, read] of Object.entries(readers)) {
-      if (!Object.hasOwn(data, key)) continue;
-      const value = read(data[key]);
-      if (value === void 0) skipped++;
-      else values[key] = value;
-    }
-    const own = new Set(Object.keys(readers).map(keyStart));
-    const starts = Object.keys(data).map(keyStart);
-    if (starts.some((start) => own.has(start))) return { values, skipped };
-    const other = starts.find((start) => Object.hasOwn(COPY_OWNERS, start));
-    return other ? { values, skipped, from: COPY_OWNERS[other] } : { values, skipped };
-  }
-  function pasteReport(applied, skipped, from) {
-    if (from) return `Nothing to paste: that copy is from ${from}. Paste it there.`;
-    if (applied === 0 && skipped === 0) return "Nothing to paste: the text holds none of this script's settings.";
-    return `Pasted ${applied} setting${applied === 1 ? "" : "s"}${skipped ? `; skipped ${skipped} that did not check out` : ""}.`;
-  }
-  function wireActs(root, { copied, readers, upgrade, apply, snapshot, feature }, win) {
-    const say = (message, options) => setDialogStatus(root, message, options);
-    const acts = {
-      "copy-settings": {
-        verb: "copy",
-        run: async () => {
-          await win.navigator.clipboard.writeText(copied());
-          say("Settings copied.");
-        }
-      },
-      "paste-settings": {
-        verb: "paste",
-        run: async () => {
-          const { values, skipped, from } = pastedSettings(await win.navigator.clipboard.readText(), readers, upgrade);
-          if (Object.keys(values).length > 0) feature.runInDialog(() => writeOrRestore(snapshot, () => apply(values)));
-          say(pasteReport(Object.keys(values).length, skipped, from));
-        }
-      },
-      "copy-error-log": {
-        verb: "copy the error log",
-        run: async () => {
-          const log = readErrorLog(win.localStorage);
-          if (log.length === 0) {
-            showErrorLogLinks(root, win);
-            say(formatErrorLog(log));
-            return;
-          }
-          await win.navigator.clipboard.writeText(formatErrorLog(log));
-          say("Error log copied.");
-        }
-      },
-      "clear-error-log": {
-        verb: "clear the error log",
-        run: async () => {
-          clearErrorLog(win.localStorage);
-          showErrorLogLinks(root, win);
-          root.focus({ preventScroll: true });
-          say("Error log cleared.");
-        }
-      }
-    };
-    root.addEventListener("click", async (event) => {
-      const act = (
-        /** @type {HTMLElement | null} */
-        /** @type {Element} */
-        event.target.closest("button[data-act]")?.dataset.act
-      );
-      if (!Object.hasOwn(acts, act)) return;
-      event.preventDefault();
-      event.stopPropagation();
-      try {
-        await acts[act].run();
-      } catch (error) {
-        say(`Could not ${acts[act].verb}: ${errorText(error)}`, { error: true });
-      }
-    });
-  }
-  function dialogTitleCss(prefix) {
-    const tools = `.${prefix}tools`;
-    return [
-      `.${prefix}title-row { display: flex; align-items: center; gap: 12px; }`,
-      `${tools} { display: flex; align-items: center; gap: 4px; }`,
-      `.${prefix}off-note { margin: 6px 0; font-size: .85rem; color: ${TITLE_MUTED}; }`,
-      `.${prefix}off-note:empty { display: none; }`,
-      // SudokuPad styles a dialog's buttons by tag, so each of these is forced.
-      `${tools} button { ${BARE_BUTTON} display: inline-flex !important; align-items: center; gap: 4px; padding: 4px 6px !important; font-size: .8rem !important; font-weight: 400 !important; line-height: 1 !important; color: ${TITLE_MUTED} !important; border-radius: 6px !important; }`,
-      `${tools} button:hover { background: ${DIALOG_TOOLS_HOVER} !important; }`,
-      `${tools} button:focus-visible { outline: 2px solid ${SUDOKUPAD_PURPLE} !important; outline-offset: 0; }`,
-      `${tools} svg { width: 18px; height: 18px; }`,
-      `${tools} svg * { fill: none !important; }`,
-      // A flex item with no intrinsic width: a long message wraps in the room the title leaves and never widens the dialog.
-      `.${prefix}title-row ${STATUS_SELECTOR} { flex: 1 1 0; min-width: 0; contain: inline-size; text-align: right; font-size: .8rem; color: ${TITLE_MUTED}; }`,
-      `.${prefix}title-row ${STATUS_SELECTOR}[data-tone="error"] { color: ${STATUS_ERROR_COLOR}; font-weight: 600; }`
-    ].join("\n");
-  }
-  function dialogFieldsCss(bodyId, switches = false) {
-    const at = (selector) => `#${bodyId} ${selector}`;
-    const switchRules = switches ? [
-      `${at(`input.${SWITCH_CLASS}`)} { position: relative; flex: none; box-sizing: border-box; width: 2.4rem; height: 1.2rem; margin: 1px 0 0; padding: 0; border: 0; background: none; appearance: none; cursor: pointer; }`,
-      `${at(`input.${SWITCH_CLASS}:focus-visible`)} { outline: 2px solid ${SUDOKUPAD_PURPLE}; outline-offset: 2px; }`
-    ] : [`${at(`input.${SWITCH_CLASS}::after`)} { content: none; }`];
-    return [
-      `${at("label")} { margin: 0; }`,
-      `${at("label:where(:has(> input[type=checkbox]))")} { box-sizing: border-box; display: flex; align-items: flex-start; gap: ${CHECKBOX_GAP_PX}px; min-height: ${MIN_TARGET_PX}px; padding: 2px 0; cursor: pointer; }`,
-      `${at("input:where([type=checkbox])")} { flex: none; width: ${CHECKBOX_PX}px; height: ${CHECKBOX_PX}px; margin: 1px 0 0; cursor: pointer; }`,
-      `${at("input:where([type=range])")} { height: ${MIN_TARGET_PX}px; margin: 0; }`,
-      `${at("input:where([type=color])")} { flex: none; width: 44px; height: 30px; margin: 0; padding: 0; cursor: pointer; }`,
-      `${at("input:where([type=number])")} { box-sizing: border-box; margin: 0; padding: 4px 10px; ${FIELD_FACE} }`,
-      `${at("select")} { box-sizing: border-box; flex: none; margin: 0; padding: 4px 28px 4px 10px; ${SELECT_FACE} appearance: none; background: #fff ${DROPDOWN_ARROW} no-repeat right 10px center; cursor: pointer; }`,
-      `${at("small")} { display: block; opacity: .65; }`,
-      `${at('[aria-invalid="true"]')} { border-color: ${STATUS_ERROR_COLOR}; }`,
-      `${at(`[${REFUSAL_ATTRIBUTE}]`)} { font-size: .8rem; font-weight: 600; color: ${STATUS_ERROR_COLOR}; }`,
-      `${at(`[${REFUSAL_ATTRIBUTE}]:empty`)} { display: none; }`,
-      ...switchRules
-    ].join("\n");
-  }
-  function dialogShellCss(bodyId, switches = false) {
-    const dialog = `.dialog:has(#${bodyId})`;
-    const row = `${dialog} .dialog-options`;
-    return [
-      // Inherited by every checkbox, slider and other form control in the dialog, in place of the browser's blue.
-      `${dialog} { accent-color: ${SUDOKUPAD_PURPLE}; }`,
-      dialogFieldsCss(bodyId, switches),
-      // The dialog takes the focus only to have it inside, so it shows no ring of its own.
-      `${dialog}:focus { outline: none; }`,
-      // The row sits on the text parts' box, so their side padding as its margin puts its edges, the top line's included, on the content column's.
-      `${row} { display: flex !important; flex-direction: row !important; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 10px; border-top: 1px solid ${DIALOG_RULE}; margin: 8px ${CONTENT_INSET} 0; padding: 14px 0 2px; box-sizing: border-box; }`,
-      // SudokuPad's dialog is what scrolls in a short window, so the row sticks near its lower edge. Positioned and after the content, it paints over it; the box after it covers the strip below, under a button's focus ring.
-      // The side margins need no cover: the content is inset as far as they are wide.
-      `${row} { position: sticky; bottom: ${ROW_FOOT_PX}px; background: ${DIALOG_FACE}; }`,
-      `${row}::after { content: ""; position: absolute; z-index: -1; top: 100%; left: 0; right: 0; height: ${ROW_FOOT_PX}px; background: ${DIALOG_FACE}; }`,
-      `${dialog} { scroll-padding-bottom: ${ROW_CLEARANCE_PX}px; }`,
-      `${row} button { background: ${DIALOG_BUTTON_FACE} !important; color: ${DIALOG_BUTTON_INK} !important; border: 1px solid ${DIALOG_BUTTON_BORDER} !important; border-radius: 8px !important; font-size: 1rem !important; padding: 0 22px !important; height: 38px !important; line-height: 36px !important; margin: 0 !important; width: auto !important; min-width: 0 !important; flex: none; cursor: pointer; }`,
-      `${row} button[data-role="save"] { background: ${DIALOG_PURPLE} !important; color: #fff !important; border: 1px solid ${DIALOG_SAVE_BORDER} !important; font-weight: 600; }`,
-      `${row} button:hover { background: ${CONTROL_HOVER} !important; }`,
-      `${row} button[data-role="save"]:hover { background: ${DIALOG_SAVE_HOVER} !important; color: #fff !important; }`,
-      `${row} button:active { ${PRESS_LAYER} !important; }`,
-      `${row} button:focus-visible { outline: 2px solid ${SUDOKUPAD_PURPLE}; outline-offset: 2px; }`
-    ].join("\n");
-  }
-  var SAVE_LABEL = "Save";
-  var CANCEL_LABEL = "Cancel";
-  var RESTORE_LABEL = "Restore defaults";
-  var OFF_NOTE_ATTRIBUTE = 'data-role="off-note"';
-  function setOffNote(dialog, off) {
-    dialog.querySelector(`[${OFF_NOTE_ATTRIBUTE}]`).textContent = off.length > 0 ? `Off because SudokuPad changed: ${off.join(", ")}` : "";
-  }
-  function watchDialogClosed(body, onClosed, feature, { doc, win }) {
-    const observer = new win.MutationObserver(() => {
-      if (body.isConnected) return;
-      observer.disconnect();
-      if (!feature.off) return feature.run(onClosed);
-      try {
-        onClosed();
-      } catch (error) {
-        console.warn("could not undo what the settings dialog previewed:", error);
-      }
-    });
-    observer.observe(doc.body, { childList: true, subtree: true });
-  }
-  var TAB_STOPS = "a[href], button, input, select, textarea, [tabindex]";
-  function keepFocusInDialog(dialog, name, doc) {
-    for (const [attribute, value] of [["role", "dialog"], ["aria-modal", "true"], ["aria-label", name]]) dialog.setAttribute(attribute, value);
-    dialog.tabIndex = -1;
-    dialog.focus({ preventScroll: true });
-    const onKey = (event) => {
-      if (!dialog.isConnected) return doc.removeEventListener("keydown", onKey);
-      if (event.defaultPrevented) return;
-      if (event.key === "Enter" && event.repeat && event.target.closest?.("button")) return event.preventDefault();
-      if (event.key !== "Tab" || event.ctrlKey || event.altKey || event.metaKey) return;
-      const stops = Array.from(
-        /** @type {NodeListOf<HTMLButtonElement>} */
-        dialog.querySelectorAll(TAB_STOPS)
-      ).filter((el) => el.tabIndex >= 0 && !el.disabled && el.getClientRects().length > 0);
-      const [end, start] = event.shiftKey ? [stops[0], stops.at(-1)] : [stops.at(-1), stops[0]];
-      const focused = doc.activeElement;
-      if (focused !== end && focused !== dialog && dialog.contains(focused)) return;
-      event.preventDefault();
-      start.focus();
-    };
-    doc.addEventListener("keydown", onKey);
-  }
-  function actOnKeyClick(button, handler) {
-    let pressed = false;
-    for (const type of ["mousedown", "touchstart"]) button.addEventListener(type, () => {
-      pressed = true;
-    });
-    button.addEventListener("keydown", () => {
-      pressed = false;
-    });
-    button.addEventListener("click", () => {
-      if (!pressed) handler();
-      pressed = false;
-    });
-  }
-  var hasSwitchPicture = (doc) => Boolean(doc.defaultView?.getComputedStyle(doc.documentElement).getPropertyValue(SWITCH_PICTURE_PROPERTY).trim());
-  function showSettingsDialog(framework, { prefix, name, version, detailsPage, bodyId, styleId, css, centerOverBoard = true, off, changed, save, snapshot, feature, copyPaste, restore, extraButtons = [], onClosed }, { doc = document, win = window } = {}) {
-    if (typeof snapshot !== "function") throw new Error(`${name}: a settings dialog needs a snapshot`);
-    if (!Array.isArray(off)) throw new Error(`${name}: a settings dialog needs the guard's off list`);
-    writeStyle(`settings-dialog-shell-${bodyId}`, dialogShellCss(bodyId, hasSwitchPicture(doc)), doc);
-    if (css) writeStyle(styleId, css, doc);
-    const close = (press) => closeDialogKeepingGrid(framework, press, win);
-    let failed = false;
-    const saveAndClose = (press) => {
-      try {
-        if (failed || changed()) feature.runInDialog(() => writeOrRestore(snapshot, save));
-      } catch (error) {
-        failed = true;
-        showSaveFailure(error);
-        return;
-      }
-      close(press);
-    };
-    const clearError = () => clearDialogError(doc.getElementById(bodyId).closest(".dialog"));
-    const showSaveFailure = (error) => {
-      const placed = (error?.refusals ?? []).map(({ fieldId, message }) => ({ field: doc.getElementById(fieldId), slot: doc.getElementById(refusalId(fieldId)), message }));
-      if (placed.length === 0 || placed.some(({ field, slot }) => !field || !slot)) return setDialogStatus(doc.getElementById(bodyId).closest(".dialog"), `Not saved: ${errorText(error)}`, { error: true });
-      clearError();
-      for (const { field, slot, message } of placed) markRefused(field, slot, `Not saved: ${message}`);
-    };
-    const buttons = [
-      { content: SAVE_LABEL, role: "save", handler: saveAndClose },
-      { content: CANCEL_LABEL, role: "cancel", handler: close },
-      // Restore defaults edits the draft, so it clears an error first. An extra button edits no field (Reset puzzle size) and leaves it.
-      ...restore ? [{ content: RESTORE_LABEL, role: "restore", handler: () => feature.run(() => {
-        clearError();
-        restore();
-      }) }] : [],
-      ...extraButtons.map((button) => ({ ...button, handler: () => feature.run(button.handler) }))
-    ];
-    framework.showDialog({
-      centerOverBoard,
-      parts: [
-        { tag: "text", innerHTML: renderDialogTitle({ prefix, name }) },
-        { tag: "text", innerHTML: `<div class="${prefix}off-note" ${OFF_NOTE_ATTRIBUTE}></div>` },
-        { tag: "text", innerHTML: `<div id="${bodyId}"></div>` },
-        { tag: "options", options: buttons.map(({ content, handler }) => ({ tag: "button", content, handler })) },
-        // Below the footer, so the script's own layout still runs down to the footer line.
-        { tag: "text", innerHTML: renderBottomRow({ prefix, name, version, detailsPage }) }
-      ]
-    });
-    const body = doc.getElementById(bodyId);
-    if (!body) return null;
-    const dialog = (
-      /** @type {HTMLElement} */
-      body.closest(".dialog")
-    );
-    setOffNote(dialog, off);
-    showErrorLogLinks(dialog, win);
-    for (const type of ["change", "click"]) dialog.addEventListener(type, () => showErrorLogLinks(dialog, win));
-    keepOverlayPressOffGrid(dialog, win);
-    const clearOnEdit = (event) => {
-      if (event.type !== "click" || event.target?.closest?.("button")) clearError();
-    };
-    for (const type of ["input", "click"]) body.addEventListener(type, clearOnEdit);
-    body.addEventListener("input", (event) => clearRefusal(
-      /** @type {Element} */
-      event.target
-    ));
-    wireActs(dialog, { ...copyPaste, snapshot, feature }, win);
-    if (onClosed) watchDialogClosed(body, onClosed, feature, { doc, win });
-    const row = dialog?.querySelector(".dialog-options");
-    if (row) {
-      row.querySelectorAll("button").forEach((button, index) => {
-        button.dataset.role = buttons[index].role;
-        actOnKeyClick(button, buttons[index].handler);
-      });
-    }
-    keepFocusInDialog(dialog, name, doc);
-    return body;
-  }
-  // </lib:settings-dialog>
 
   // lib/settings-table.js
-  // <lib:settings-table>
   var savedBoolean = (data) => typeof data === "boolean" ? data : void 0;
   function sameValue(a, b) {
     return a === b || isPlainObject(a) && isPlainObject(b) && Object.keys(a).every((name) => a[name] === b[name]);
@@ -1413,10 +1420,20 @@ ${stack}`;
     else store.setData(row.key, value);
   }
   var saveTable = (store, rows, values) => rows.forEach((row) => saveRow(store, row, values[row.name]));
-  // </lib:settings-table>
+
+  // lib/page-style-watch.js
+  function watchPageStyles(onChange, { attributes = false } = {}) {
+    const root = document.documentElement;
+    const mutations = new window.MutationObserver((records) => {
+      for (const { addedNodes } of records) for (const node of addedNodes) if (node.nodeName === "STYLE" && node.parentNode === root) mutations.observe(node, { childList: true });
+      onChange();
+    });
+    mutations.observe(document.head, { childList: true, subtree: true, characterData: true });
+    mutations.observe(root, { childList: true, attributes });
+    for (const node of root.children) if (node.nodeName === "STYLE") mutations.observe(node, { childList: true });
+  }
 
   // lib/slider-row.js
-  // <lib:slider-row>
   var SLIDER_TRACK_REM = 0.8;
   var SLIDER_THUMB_REM = 1.1;
   var SLIDER_THUMB_RING_REM = 0.2;
@@ -1457,10 +1474,8 @@ ${stack}`;
       if (focused && focused.matches(`${sliders} input`)) focused.blur();
     }, true);
   }
-  // </lib:slider-row>
 
   // lib/store.js
-  // <lib:store>
   var STORE_VERSION = 0;
   var UNREADABLE_SUFFIX = "_unreadable";
   var isEnvelope = (raw) => isPlainObject(raw) && Number.isInteger(raw.v) && Object.hasOwn(raw, "data") && Object.keys(raw).length === 2;
@@ -1503,10 +1518,8 @@ ${stack}`;
     if (JSON.stringify(store.getData(key)) === JSON.stringify(envelope)) return;
     store.setData(key, envelope);
   }
-  // </lib:store>
 
   // lib/pen-claims.js
-  // <lib:pen-claims>
   var PEN_CLAIMS = {
     // SudokuPad's own lines, edge X marks and cell circle and cross.
     sudokuPad: { values: ["1", "2", "3", "4", "5", "6", "7", "8", "9", "a", "b", "c", "d", "e", "f", "g"] },
@@ -1519,13 +1532,11 @@ ${stack}`;
     cornerBottomRight: { values: ["u", "x"] },
     cornerFar: { values: ["v", "y"] },
     cellDot: { values: ["z"] },
-    // Text Anywhere's undo mark (lib/undo-marks.js), always on r1c1. SudokuPad stores it and draws nothing.
+    // Text Anywhere's undo mark (src/text-anywhere/undo-marks.js), always on r1c1. SudokuPad stores it and draws nothing.
     textAnywhereUndoMark: { values: ["\xDF"], row: 0, col: 0 }
   };
-  // </lib:pen-claims>
 
   // lib/pen-marks.js
-  // <lib:pen-marks>
   var PEN_EDGE_MARKS = {
     3: { midpoint: [0.5, 1], added: PEN_CLAIMS.edgeRight.values },
     4: { midpoint: [1, 0.5], added: PEN_CLAIMS.edgeBottom.values },
@@ -1552,7 +1563,6 @@ ${stack}`;
     }
     return null;
   }
-  // </lib:pen-marks>
 
   // src/adjustable-grid-labels/names.js
   var SCRIPT_NAME = "Adjustable Grid Labels";
@@ -1614,9 +1624,9 @@ ${stack}`;
       return (flat ? labels.cols : labels.rows).flatMap((text, index) => text === "" ? [] : [{ side, text, x: across(text, flat ? centre(index) : x + width / 2), y: down(text, flat ? y + height / 2 : centre(index)) }]);
     });
   }
-  function bandRects({ rows, cols }, cellSize, sides, band, reach = {}) {
+  function bandRects({ rows, cols }, cellSize, sides, band, reach = {}, border = 0) {
     const [width, height] = [cols * cellSize, rows * cellSize];
-    const from = (side) => reachOf(reach, side);
+    const from = (side) => Math.max(reachOf(reach, side), border);
     const into = (side) => sides[side] ? from(side) + band : 0;
     const [left, right, top, bottom] = [into("left"), into("right"), into("top"), into("bottom")];
     const rects = {
@@ -1636,8 +1646,8 @@ ${stack}`;
   var RUN_SLACK = 64;
   function bandRuns(bands) {
     if (bands.length === SIDES.length) return [];
-    const width = 2 * (Math.max(...bands.map((rect) => Math.max(rect.width, rect.height))) + RUN_SLACK);
-    return bands.map(({ side, x, y, width: w, height: h }) => side === "top" || side === "bottom" ? { side, x1: x + w, y1: y, x2: x + w, y2: y + h, width, paint: { x1: x + w - 1, y1: 0, x2: x + w, y2: 0 } } : { side, x1: x, y1: y + h, x2: x + w, y2: y + h, width, paint: { x1: 0, y1: y + h - 1, x2: 0, y2: y + h } });
+    const reach = Math.max(...bands.map((rect) => Math.max(rect.width, rect.height))) + RUN_SLACK;
+    return bands.map(({ side, x, y, width: w, height: h }) => side === "top" || side === "bottom" ? { side, x1: x + w, y1: y, x2: x + w, y2: y + h, flood: { x: x + w - 1, y, width: reach + 1, height: h } } : { side, x1: x, y1: y + h, x2: x + w, y2: y + h, flood: { x, y: y + h - 1, width: w, height: reach + 1 } });
   }
   var BOARD_SELECTOR = "#svgrenderer";
   var FRAME_ID = `${GROUP_ID}-frame`;
@@ -1725,7 +1735,6 @@ ${stack}`;
   }
 
   // lib/puzzle-index.js
-  // <lib:puzzle-index>
   var KEPT_PUZZLES = 50;
   function readIndex(saved) {
     if (saved === null || saved === void 0) return [];
@@ -1764,7 +1773,6 @@ ${stack}`;
     if (rest.length > 0) store.setData(kind.indexKey, rest);
     else store.removeData(kind.indexKey);
   }
-  // </lib:puzzle-index>
 
   // src/adjustable-grid-labels/saved.js
   var KEY_PREFIX = "AdjustableGridLabels_";
@@ -1888,7 +1896,7 @@ ${stack}`;
     return [
       `#${GROUP_ID} text { font-size: ${rem(PENPA_LABEL_REM * size / 100)}rem; font-weight: ${bold ? "bold" : "normal"}; font-variant-numeric: tabular-nums; fill: ${chosenHex(color) || fixedNumbers(settings, darkPageOn) || "currentColor"}; stroke: none !important; stroke-width: 0 !important; paint-order: normal !important; }`,
       `#${GROUP_ID} rect { fill: ${onDarkFrame ? PAGE_COLOR : band}; }`,
-      `#${GROUP_ID} stop { stop-color: ${onDarkFrame ? PAGE_COLOR : band}; }`,
+      `#${GROUP_ID} feFlood { flood-color: ${onDarkFrame ? PAGE_COLOR : band}; }`,
       // The box's own rule in Dark Page's CSS is `body:has(#svgrenderer) #svgrenderer`; this one is more specific, whichever script's style comes last.
       // The box sits at a fraction of a pixel (SudokuPad scales its board), and the hole's light fill showed through the box's last, partly covered pixel column and row, the right and the bottom: a page-colored shadow round the box covers it.
       ...onDarkFrame ? [`#${FRAME_ID} { fill: var(--body-bg); pointer-events: none; }`, `html body:has(#${GROUP_ID}) ${BOARD_SELECTOR} { background-color: ${PAGE_COLOR} !important; box-shadow: 0 0 0 2px ${PAGE_COLOR}; }`] : [],
@@ -1974,6 +1982,10 @@ ${stack}`;
       return [{ x: Math.min(...xs), y: Math.min(...ys), width: Math.max(...xs) - Math.min(...xs), height: Math.max(...ys) - Math.min(...ys) }];
     });
   }
+  function halfOuterBorder(svg) {
+    const widths = [...svg.querySelector("#cell-grids")?.querySelectorAll("[stroke-width]") ?? []].map((element) => Number.parseFloat(element.getAttribute("stroke-width") ?? ""));
+    return Math.max(0, ...widths.filter(Number.isFinite)) / 2;
+  }
   var SCREENSHOT_CSS = `svg:not(${BOARD_SELECTOR}) #${GROUP_ID}, svg:not(${BOARD_SELECTOR}) #${FRAME_ID} { display: none; }`;
   function screenshotRule() {
     const style = document.createElementNS(SVG_NS, "style");
@@ -1982,7 +1994,7 @@ ${stack}`;
   }
 
   // src/adjustable-grid-labels/page.js
-  function runPage(guard, skips, scriptVersion) {
+  function runPage(guard, { version: scriptVersion, skips }) {
     const { saved, labels, settings: settingsEntry, pick, button, highlight } = guard.features;
     const removeLabels = () => {
       document.getElementById(GROUP_ID)?.remove();
@@ -2022,41 +2034,35 @@ ${stack}`;
       const cellSize = renderer.constructor.CellSize;
       const band = BAND_PER_FONT * Number.parseFloat(window.getComputedStyle(probe).fontSize);
       const sides = sidesOn(settings.sides);
-      labelBands = bandRects({ rows, cols }, cellSize, sides, band, reach);
+      labelBands = bandRects({ rows, cols }, cellSize, sides, band, reach, halfOuterBorder(svg));
       const bands = labelBands.map(({ side, ...box }) => {
         const rect = document.createElementNS(SVG_NS, "rect");
         Object.entries(box).forEach(([name, value]) => rect.setAttribute(name, value));
         return rect;
       });
-      const runs = bandRuns(labelBands).map(({ side, width, paint, ...ends }) => {
+      const runs = bandRuns(labelBands).map(({ side, flood, ...ends }) => {
         const id = `${RUN_CLASS}-${side}`;
-        const gradient = document.createElementNS(SVG_NS, "linearGradient");
-        gradient.id = id;
-        gradient.setAttribute("gradientUnits", "userSpaceOnUse");
-        Object.entries(paint).forEach(([name, value]) => gradient.setAttribute(
+        const filter = document.createElementNS(SVG_NS, "filter");
+        filter.id = id;
+        filter.setAttribute("filterUnits", "userSpaceOnUse");
+        filter.setAttribute("color-interpolation-filters", "sRGB");
+        Object.entries(flood).forEach(([name, value]) => filter.setAttribute(
           name,
           /** @type {any} */
           value
         ));
-        gradient.append(...[0, 1].map((offset) => {
-          const stop = document.createElementNS(SVG_NS, "stop");
-          stop.setAttribute("offset", String(offset));
-          stop.setAttribute("stop-opacity", String(offset));
-          return stop;
-        }));
+        filter.append(document.createElementNS(SVG_NS, "feFlood"));
         const run = document.createElementNS(SVG_NS, "line");
-        run.style.stroke = `url(#${id})`;
+        run.style.filter = `url(#${id})`;
         Object.entries(ends).forEach(([name, value]) => run.setAttribute(
           name,
           /** @type {any} */
           value
         ));
-        run.style.strokeWidth = /** @type {any} */
-        width;
-        return { gradient, run };
+        return { filter, run };
       });
       const defs = runs.length > 0 ? [document.createElementNS(SVG_NS, "defs")] : [];
-      defs.forEach((element) => element.append(...runs.map(({ gradient }) => gradient)));
+      defs.forEach((element) => element.append(...runs.map(({ filter }) => filter)));
       group.replaceChildren(screenshotRule(), ...defs, ...runs.map(({ run }) => run), ...bands, ...labelPlacements(drawnLabels, cellSize, labelBands, inkOf).map(({ text, x, y }) => {
         const label = document.createElementNS(SVG_NS, "text");
         label.setAttribute(
@@ -2468,7 +2474,7 @@ ${stack}`;
     }
     const COLOR_SHOWN = {
       color: (values) => ({ value: chosenHex(values.color) || unchosenColor(values), readout: chosenHex(values.color) || (values.color === QUIET_COLOR ? "default" : "page text color"), unset: values.color === DEFAULT_SETTINGS.color }),
-      band: (values) => ({ value: values.band, readout: values.band, unset: values.band === DEFAULT_SETTINGS.band }),
+      band: (values) => ({ value: values.band, readout: values.band === DEFAULT_SETTINGS.band ? "default" : values.band, unset: values.band === DEFAULT_SETTINGS.band }),
       highlightColor: (values) => ({ value: shownHighlight(values, darkPage(), darkPageColor()), readout: values.highlightColor || "band tint", unset: !values.highlightColor })
     };
     function drawControl(root, name, values) {
@@ -2622,15 +2628,6 @@ ${stack}`;
         if (range) saveLabelledRange(pickStore, currentPuzzleKey(), range);
       })));
       applySettings(read);
-      labels.run(() => {
-        let wasDark = darkPage();
-        new window.MutationObserver(labels.bind(() => {
-          const dark = darkPage();
-          if (dark === wasDark) return;
-          wasDark = dark;
-          paintLabels();
-        })).observe(document.documentElement, { childList: true, subtree: true, characterData: true });
-      });
       addSettingsEntry(dialogs, settingsEntry, { name: "adjustablegridlabels", content: SCRIPT_NAME, open: openDialog });
       button.run(() => {
         installButton();
@@ -2640,21 +2637,26 @@ ${stack}`;
           showButtonState();
           buttonMenu.redraw();
         });
-        let inkWasDark = darkPage();
-        new window.MutationObserver(button.bind(() => {
-          const dark = darkPage();
-          if (dark === inkWasDark) return;
-          inkWasDark = dark;
-          showButtonState();
-        })).observe(document.documentElement, { childList: true, subtree: true, characterData: true });
       });
+      const followDarkPage = () => {
+        let wasDark = darkPage();
+        watchPageStyles(() => {
+          const dark = (labels.off ? button : labels).run(darkPage, () => wasDark);
+          if (dark === wasDark) return;
+          wasDark = dark;
+          paintLabels();
+          button.run(showButtonState);
+        }, { attributes: true });
+      };
+      labels.run(followDarkPage);
+      if (labels.off) button.run(followDarkPage);
     };
     Object.assign(skips, { removeLabels, stopSelection, endPick: () => endPick?.(), closeButtonMenu: () => buttonMenu.close() });
     guard.start(start);
   }
 
   // src/adjustable-grid-labels/adjustable-grid-labels.js
-  var VERSION = "0.8.55";
+  var VERSION = "0.8.71";
   var SCRIPT_ID = "adjustable-grid-labels";
   var pageSkips = {};
   var FEATURES = {
@@ -2727,11 +2729,7 @@ ${stack}`;
   };
   var scriptGuard = createGuard({ script: SCRIPT_ID, name: SCRIPT_NAME, version: VERSION, features: FEATURES });
   var SETTING_KEYS = tableKeys(SETTING_ROWS);
-  function boot() {
-    if (typeof Framework === "undefined") return document.addEventListener("DOMContentLoaded", boot, { once: true });
-    runPage(scriptGuard, pageSkips, VERSION);
-  }
-  if (typeof document !== "undefined") boot();
+  onSudokuPad(() => runPage(scriptGuard, { version: VERSION, skips: pageSkips }));
   return __toCommonJS(adjustable_grid_labels_exports);
 })();
 

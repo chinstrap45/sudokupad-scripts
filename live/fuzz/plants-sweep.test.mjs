@@ -1,6 +1,8 @@
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
-import { seedList, sweep } from './plants-sweep.mjs'
+import { spawnSync } from 'node:child_process'
+import { fileURLToPath } from 'node:url'
+import { seedList, shardPlants, sweep } from './plants-sweep.mjs'
 
 const plantA = { id: 'a', expect: /rule-a/ }
 const plantB = { id: 'b', expect: /rule-b/ }
@@ -65,5 +67,38 @@ describe('sweep', () => {
     const seen = []
     await sweep({ fuzz, plants: [plantA], configs: ['current'], seeds: [1, 2], budgetSeconds: 60, shrinkMinutes: 1, checkReplay: false, onRun: (r) => seen.push(`${r.plant}/${r.config}/${r.seed}`) })
     assert.deepEqual(seen, ['a/current/1', 'a/current/2'])
+  })
+
+  it('ends a run that never resolves at its limit, records it as timed out, and goes on to the next', async () => {
+    const events = []
+    const fuzz = async ({ seed }) => (seed === 1 ? new Promise(() => {}) : { failed: false, runs: 3, huntMs: 60000 })
+    const runs = await sweep({ fuzz, plants: [plantA], configs: ['current'], seeds: [1, 2], budgetSeconds: 60, shrinkMinutes: 1, limitSeconds: 0.05, onTimeout: async () => events.push('timeout'), onStart: (r) => events.push(`start ${r.plant}/${r.seed}`), onRun: (r) => events.push(`end ${r.plant}/${r.seed}`) })
+    assert.deepEqual(events, ['start a/1', 'timeout', 'end a/1', 'start a/2', 'end a/2'])
+    assert.deepEqual(runs.current, [
+      { plant: 'a', config: 'current', seed: 1, caught: false, other: false, seconds: 60, timedOut: true },
+      { plant: 'a', config: 'current', seed: 2, caught: false, other: false, seconds: 60 }
+    ])
+  })
+
+  it('a replay that never resolves leaves the catch, not replayed, and marks the run timed out', async () => {
+    let timeouts = 0
+    const fuzz = async ({ path }) => (path == null ? { failed: true, error: 'rule-a', huntMs: 1000, path: 'p' } : new Promise(() => {}))
+    const [run] = (await sweep({ fuzz, plants: [plantA], configs: ['current'], seeds: [1], budgetSeconds: 60, shrinkMinutes: 1, limitSeconds: 0.05, onTimeout: async () => { timeouts++ } })).current
+    assert.deepEqual({ caught: run.caught, replayed: run.replayed, timedOut: run.timedOut, timeouts }, { caught: true, replayed: false, timedOut: true, timeouts: 1 })
+  })
+})
+
+describe('the shards of the plants', () => {
+  it('cover each plant once, and a shard that is not <part>/<parts> is refused', () => {
+    const all = ['a', 'b', 'c', 'd', 'e']
+    assert.deepEqual([...shardPlants(all, '1/2'), ...shardPlants(all, '2/2')].sort(), all)
+    for (const bad of ['0/2', '3/2', '2', 'a/b']) assert.throws(() => shardPlants(all, bad), /--shard/)
+  })
+
+  it('--json with two configurations is refused before any hunt', () => {
+    const script = fileURLToPath(new URL('plants-run.mjs', import.meta.url))
+    const r = spawnSync(process.execPath, [script, '--json', 'unused.json', '--config', 'current', '--config', 'busy-start'], { encoding: 'utf8', timeout: 30000 })
+    assert.notEqual(r.status, 0)
+    assert.match(r.stderr, /--json takes one --config/)
   })
 })

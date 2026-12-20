@@ -1,7 +1,6 @@
 import { SETTINGS_ICON_SVG, panelCss } from '../../lib/panel.js'
-import { escapeHtml } from '../../lib/plain.js'
+import { escapeHtml, wrapIndex } from '../../lib/basics.js'
 import { sliderRowMarkup } from '../../lib/slider-row.js'
-import { wrapIndex } from '../../lib/wrap-index.js'
 import { PAGE_BUTTON } from './page-look.js'
 import { CLASS_PREFIX } from './runtime.js'
 import { OPACITY, OPACITY_LABEL, THICKNESS } from './settings.js'

@@ -5,7 +5,7 @@ const fs = require('node:fs')
 const os = require('node:os')
 const path = require('node:path')
 const { render, build, problemWith, RUN } = require('../build.js')
-const { SOURCE_FOLDERS, HANDOVERS, OTHER_SITE_SCRIPTS, publishedScriptFiles } = require('../script-registry.js')
+const { SOURCE_FOLDERS, HANDOVERS, OTHER_SITE_SCRIPTS, publishedScriptFiles, entryOf } = require('../script-registry.js')
 const { headerVersion, VERSION_LINE } = require('../userscript-header.js')
 
 const ROOT = path.join(__dirname, '..')
@@ -50,6 +50,11 @@ for (const [file, folder] of MOVED) {
 
   test(`${file} is ignored by the linter, which reads ${folder}/ instead`, () => {
     assert.ok(require('../package.json').standard.ignore.includes(file))
+  })
+
+  // The one test that checks the built bundle itself: the others read src/.
+  test(`${file} exports the names ${folder}/'s entry file exports`, () => {
+    assert.deepEqual(Object.keys(require(path.join(ROOT, file))).sort(), Object.keys(require(entryOf(file))).sort())
   })
 
   test(`${folder}/ has its entry file and its header`, () => {

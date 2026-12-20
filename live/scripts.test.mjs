@@ -7,19 +7,20 @@ import { SETTINGS_SCRIPTS } from './scripts.mjs'
 import { headerField } from '../userscript-header.js'
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url))
-// The frozen handovers (AGENTS.md): each still copies the module in, has no live check of its own, and is never edited.
-const FROZEN = Object.keys(createRequire(import.meta.url)('../script-registry.js').HANDOVERS)
-const copiesSettingsDialog = (file) => readFileSync(ROOT + file, 'utf8').includes('// <lib:settings-dialog>')
+// The frozen handovers (AGENTS.md): each has no source folder and no live check of its own, and is never edited.
+const { HANDOVERS, savesSettings, libsOf } = createRequire(import.meta.url)('../script-registry.js')
+const FROZEN = Object.keys(HANDOVERS)
+const importsSettingsDialog = (file) => libsOf(file).includes('settings-dialog')
 const installable = () => readdirSync(ROOT).filter((file) => file.endsWith('.user.js') && !FROZEN.includes(file))
 
 describe('the live settings-dialog records', () => {
-  it('every script that copies in lib:settings-dialog has a record', () => {
-    const copying = installable().filter(copiesSettingsDialog)
-    assert.deepEqual(copying.filter((file) => !SETTINGS_SCRIPTS.some((record) => record.file === file)), [])
+  it('every script that imports lib/settings-dialog.js has a record', () => {
+    const importing = installable().filter((file) => importsSettingsDialog(file) && savesSettings(file))
+    assert.deepEqual(importing.filter((file) => !SETTINGS_SCRIPTS.some((record) => record.file === file)), [])
   })
 
-  it('every record names a script that exists and copies the module in', () => {
-    assert.deepEqual(SETTINGS_SCRIPTS.map((record) => record.file).filter((file) => !installable().includes(file) || !copiesSettingsDialog(file)), [])
+  it('every record names a script that exists and imports the module', () => {
+    assert.deepEqual(SETTINGS_SCRIPTS.map((record) => record.file).filter((file) => !installable().includes(file) || !importsSettingsDialog(file)), [])
   })
 
   it('every record has what the dialog checks read: its entry, editor, owned-key pattern and typed-out keys', () => {

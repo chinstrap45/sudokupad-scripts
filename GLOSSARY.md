@@ -6,6 +6,7 @@ Each entry is a definition. What a thing does (ranges, saved keys, Undo rules) i
 
 Behavior: `docs/shared.md`. The harness words: `live/README.md`.
 
+- **basics** — `lib/basics.js`, the small helpers and named values that scripts and the other shared modules read.
 - **button switch** — the small on/off switch at the top left of Auto Color Cells' and Adjustable Grid Labels' buttons, in the shape of
   SudokuPad's own settings toggle.
 - **closing test** — the test a spec's last ticket once added to pin the whole spec's rules against the tree, retired in #1029;
@@ -45,7 +46,7 @@ Behavior: `docs/shared.md`. The harness words: `live/README.md`.
   not a SudokuPad change, so it turns no feature off.
 - **Restore defaults** — a settings dialog's button that sets the **draft** of every setting the dialog holds back to its default
   and saves nothing. Text Anywhere's also takes the dialog's Size and Opacity sliders and ticks both **slider boxes**, which Save
-  then applies.
+  then applies. UI Tweaks' also takes the added color pages out of the draft, and leaves a disabled switch as it is.
 - **scripts' section** — the **settings group** labelled "ChinStrap's Script Settings", at the bottom of SudokuPad's settings dialog below
   Experimental, that holds every script's **settings entry**. The first script to start adds it.
 - **settings entry** — the row a script adds to SudokuPad's own settings dialog, in the **scripts' section**, that
@@ -54,6 +55,8 @@ Behavior: `docs/shared.md`. The harness words: `live/README.md`.
   `<script>: <feature> skipped because SudokuPad has no <internal>`, or `... changed:`.
 - **SudokuPad guard** — `lib/sudokupad.js`, which every script starts through: it runs each **feature** so that one SudokuPad has
   broken turns off while the rest keep working.
+- **supported browser** — a desktop browser the scripts are tested in and a failure in is a bug: Chrome and Firefox.
+  _Avoid_: target browser.
 - **swatch** — a square of color a dialog or panel shows and picks by. In Pen Tool Extras it is also the picture of a line on a
   pen color button.
 - **unreadable value** — a saved value its script's reader refuses (`lib/store.js`), as a later version's shape would be after a
@@ -227,7 +230,7 @@ Behavior: `docs/text-anywhere.md`.
 - **text box** — see **text** (a note).
 - **undo mark** — the invisible pen stroke (pen value `ß` on r1c1, in a group of its own) Text Anywhere sends through `app.act` when a note
   change finishes, so SudokuPad's Undo and Redo step the note change in order with the digits. The notes shown are the **starting set**
-  with the changes of the undo marks still on the stack applied (`lib/undo-marks.js`, `docs/adr/0010-text-anywhere-notes-follow-undo-through-undo-marks.md`).
+  with the changes of the undo marks still on the stack applied (`src/text-anywhere/undo-marks.js`, `docs/adr/0010-text-anywhere-notes-follow-undo-through-undo-marks.md`).
 
 ## UI Tweaks
 
@@ -302,9 +305,9 @@ Behavior: `docs/adjustable-grid-labels.md`.
 - **SudokuPad's labels** — the numbers of SudokuPad's own Show Row/Col Labels setting (`#labels-rowcol`), on the top and the left only,
   which Adjustable Grid Labels hides while its **labels** show.
 
-## Progress Backup (planned)
+## Progress Backup
 
-Settled in triage of #1693 (Chris, 2026-12-15); not built yet.
+Behavior: the README's script notes.
 
 - **backup copy** — what Progress Backup holds for one puzzle: its saved progress as SudokuPad last saved it, with when that was.
   Not a checkpoint: it holds no point to go back to, only the latest progress (`.out-of-scope/checkpoints-script.md`).

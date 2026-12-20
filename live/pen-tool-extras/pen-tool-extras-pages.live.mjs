@@ -496,8 +496,8 @@ function group (title, extra = []) {
   })
 }
 
-group('injected after Start Puzzle')
-group('injected after Start Puzzle, with UI Tweaks installed too', [UI_TWEAKS_FILE])
+group('Pen Tool Extras pages: injected after Start Puzzle')
+group('Pen Tool Extras pages: injected after Start Puzzle, with UI Tweaks installed too', [UI_TWEAKS_FILE])
 
 // The script installed while the pen tool is already on, with SudokuPad's own selection of pen 3 read from storage
 // as the number 3: the first page turn must keep color number 3.

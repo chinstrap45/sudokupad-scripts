@@ -1,6 +1,6 @@
 import { PAGE_PRESETS } from '../../lib/pen-presets.js'
 
-// A plain string constant, so the built file holds it as a `SCRIPT_ID = "<id>"` line that guardId matches.
+// A plain string constant on its own line, which guardId matches.
 export const SCRIPT_ID = 'text-anywhere'
 export const SCRIPT_NAME = 'Text Anywhere'
 export const TOOL_NAME = 'textanywhere'
@@ -22,6 +22,7 @@ export const NOTE_COLOR_COUNT = 9
 export const COLOR_NUMBERS = Array.from({ length: NOTE_COLOR_COUNT }, (_, i) => i + 1)
 // On a fresh install color 2 is #525252, 7.81:1 on white; color 1 (#919191) is 3.15:1.
 export const DEFAULT_COLOR = 2
+export const DEFAULT_INK = '#525252'
 
 export const colorVar = (n) => `--text-anywhere-color-${n}`
 

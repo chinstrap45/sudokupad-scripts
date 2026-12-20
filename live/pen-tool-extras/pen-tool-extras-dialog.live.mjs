@@ -40,6 +40,33 @@ describe('the settings dialog layout', { concurrency: false }, () => {
       window.requestAnimationFrame(frame)
     }), STILL_FRAMES)
   }
+  const DIALOG_SHEET = 'pen-tool-extras-editor-style'
+  const idsOfSheetsStylingEditor = () => p.evaluate((selector) => [...document.querySelectorAll('style')]
+    .filter((el) => el.textContent.includes(`${selector} .pen-tool-extras-layout`)).map((el) => el.id), EXTRAS_EDITOR)
+
+  // Runs first: nothing has opened the dialog yet.
+  it('the dialog CSS is in no style element until the dialog opens, and a Save of a new thickness, opacity and color leaves it unwritten', async () => {
+    assert.deepEqual(await idsOfSheetsStylingEditor(), [], 'before the first open')
+    await openSettledEditor(p)
+    assert.deepEqual(await idsOfSheetsStylingEditor(), [DIALOG_SHEET])
+    const sheetText = await p.evaluateHandle((id) => document.getElementById(id).firstChild, DIALOG_SHEET)
+    for (const name of ['thickness', 'opacity']) {
+      await editor().locator(`input[data-setting="${name}"]`).evaluate((el) => {
+        el.value = String(Number(el.value) === Number(el.min) ? el.max : el.min)
+        el.dispatchEvent(new Event('input', { bubbles: true }))
+      })
+    }
+    await editor().locator('input[data-role="swatch"]').first().evaluate((el) => {
+      el.value = '#123456'
+      el.dispatchEvent(new Event('input', { bubbles: true }))
+      el.dispatchEvent(new Event('change', { bubbles: true }))
+    })
+    await closeExtrasEditorWith(p, 'Save')
+    assert.deepEqual(await idsOfSheetsStylingEditor(), [DIALOG_SHEET], 'the page style holds none of it after Save')
+    // Writing a sheet's textContent replaces its text node.
+    assert.equal(await p.evaluate(([id, text]) => document.getElementById(id).firstChild === text, [DIALOG_SHEET, sheetText]), true, 'the dialog sheet was not rewritten')
+  })
+
   // A failed check leaves its dialog open, which would fail every check after it for a reason that is not theirs.
   afterEach(async () => { if (await editor().count()) await closeExtrasEditorWith(p, 'Cancel') })
   const rect = (selector) => p.locator(selector).first().evaluate((el) => { const { left, right, top, bottom, width, height } = el.getBoundingClientRect(); return { left, right, top, bottom, width, height } })
@@ -50,7 +77,8 @@ describe('the settings dialog layout', { concurrency: false }, () => {
     await openSettledEditor(p)
     const [colors, lines, marks, other] = await cells()
     assert.deepEqual([colors.text, lines.text, marks.text, other.text], ['Pen colors', 'Line settings', 'Marks to cycle', 'Other'])
-    assert.equal(colors.right <= lines.left && marks.right <= other.left, true, 'two columns')
+    // Half a pixel of slack: Firefox's edges of two cells that meet differ in the last places.
+    assert.equal(colors.right <= lines.left + 0.5 && marks.right <= other.left + 0.5, true, 'two columns')
     assert.equal(colors.top, lines.top)
     assert.equal(marks.top, other.top)
     assert.equal(lines.bottom <= marks.top, true, 'two rows')
@@ -152,7 +180,7 @@ describe('the settings dialog layout', { concurrency: false }, () => {
     await closeExtrasEditorWith(p, 'Cancel')
   })
 
-  it('the title row holds the Copy and Paste buttons (picture and word) at its right end, level with the title, and the status message to their left', async () => {
+  it('the title row holds the Copy and Paste buttons (picture and word) at its right end, level with the title, and the status message has a full-width line under it', async () => {
     await openSettledEditor(p)
     const copy = p.getByRole('button', { name: 'Copy settings' })
     const paste = p.getByRole('button', { name: 'Paste settings' })
@@ -163,10 +191,18 @@ describe('the settings dialog layout', { concurrency: false }, () => {
     const buttons = [await copy.boundingBox(), await paste.boundingBox()]
     for (const button of buttons) near(button.y + button.height / 2, title.top + title.height / 2, 'level with the title')
     assert.equal(buttons[0].x < buttons[1].x, true)
+    const row = () => rect('.dialog .pen-tool-extras-title-row')
+    near(buttons[1].x + buttons[1].width, (await row()).right, 'Paste ends where the title row does')
+    const [before, empty, dialog] = [await row(), await rect(STATUS), await rect('.dialog')]
+    assert.equal(empty.height, 0, 'an empty status takes no height')
     await p.evaluate(([sel, text]) => { document.querySelector(sel).textContent = text }, [STATUS, 'Settings copied.'])
-    const status = await rect(STATUS)
-    assert.equal(status.right <= buttons[0].x + 1, true, 'the status is left of the icons')
-    assert.equal(await p.locator('.dialog .pen-tool-extras-title-row').evaluate((row, sel) => row.contains(document.querySelector(sel)), STATUS), true)
+    const [after, status] = [await row(), await rect(STATUS)]
+    assert.equal(after.height, before.height, 'the title row is as tall as before')
+    near(status.left, after.left, 'the status starts where the title row does')
+    near(status.right, after.right, 'and ends where it does')
+    assert.equal(status.top >= after.bottom, true, 'under the title row')
+    assert.equal((await rect('.dialog')).height > dialog.height, true, 'the dialog grows by the line')
+    assert.equal(await p.locator(STATUS).evaluate((el) => window.getComputedStyle(el).textAlign), 'left')
     await closeExtrasEditorWith(p, 'Cancel')
   })
 
@@ -202,16 +238,17 @@ describe('the settings dialog layout', { concurrency: false }, () => {
     await closeExtrasEditorWith(p, 'Cancel')
   })
 
-  it('at a narrow window a long status message wraps beside the icons and stays clear of the title', async () => {
+  it('at a narrow window a long status message wraps under the title row and the dialog stays on the screen', async () => {
     await p.setViewportSize({ width: 500, height: 1000 })
     try {
       await openSettledEditor(p)
-      await p.evaluate(([sel, text]) => { document.querySelector(sel).textContent = text }, [STATUS, 'Pasted 3 settings; skipped 2 that did not check out.'])
-      const title = await rect('.dialog .pen-tool-extras-title-row b')
+      const before = (await rect('.dialog')).width
+      await p.evaluate(([sel, text]) => { document.querySelector(sel).textContent = text }, [STATUS, 'Pasted 3 settings; skipped 2 that did not check out. '.repeat(3)])
+      const row = await rect('.dialog .pen-tool-extras-title-row')
       const status = await rect(STATUS)
-      const copy = await p.getByRole('button', { name: 'Copy settings' }).boundingBox()
-      assert.equal(status.left >= title.right - HALF_PIXEL, true, `the status (from ${status.left}) starts after the title (to ${title.right})`)
-      assert.equal(status.right <= copy.x + HALF_PIXEL, true, 'and ends before the icons')
+      assert.equal(status.top >= row.bottom, true, 'under the title row')
+      assert.equal(status.right <= row.right + HALF_PIXEL, true, 'within the row\'s width')
+      near((await rect('.dialog')).width, before, 'the dialog is as wide as before')
       assert.equal((await rect('.dialog')).right <= 500 + 1, true, 'the dialog stays on the screen')
       await closeExtrasEditorWith(p, 'Cancel')
     } finally {

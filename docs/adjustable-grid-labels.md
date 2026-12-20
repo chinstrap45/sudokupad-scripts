@@ -39,7 +39,7 @@ In the dialog, a line of small text under Frame under Dark Page (there only whil
 
 - **Where**: in `<g id="adjustable-grid-labels">`, the **label group**, the last child of the board SVG (`#svgrenderer`), on the
   sides the settings have on (2 sides: the top and the left; 4 sides: all four). Each side has a **band** behind its labels, a
-  `<rect>` from the grid's edge outward, as Penpa's
+  `<rect>` from the grid's edge outward (past half the puzzle's outer border, which SudokuPad draws centred on that edge, so the band never covers it), as Penpa's
   coordinates sit in its board's gutter: the band is 30/19 of the label's font size thick (Penpa's 30px gutter against its 19px label,
   `docs/ui/desk.css`), and each label's ink is centred on it and on its row or column. A digit's ink sits off-centre in its box, a "1"
   most, so a label placed by its box (as SudokuPad's are, by `text-anchor`) would sit off-centre. The script measures each label's ink
@@ -139,7 +139,7 @@ as Auto Color Cells' is, and sharing the row's width cap from `lib/bottom-row.js
   left while they do not (`aria-pressed` says the same); the button keeps an unselected SudokuPad button's face either way, since a
   purple fill means a selected tool in SudokuPad (Chris, 2026-12-05). SudokuPad runs a bottom-row button's handler on press, so a press on the body never reaches it: the
   release of a short press acts (a hold that opened the menu does not).
-- Its **corner arrow** (`lib/arrow-menu.js`'s `arrowBoxHtml`, the same box Auto Color Cells' has) opens the menu above the button;
+- Its **corner arrow** (`lib/arrow-menu.js`'s `arrowBoxHtml`, the same box Auto Color Cells' has) opens the menu above the button, never left of SudokuPad's controls column, so never over the board beside it;
   the arrow toggles it, and a **right click** or a **hold** on the button opens it too. The button and its menu are
   `lib/arrow-menu.js`, shared with Auto Color Cells, so both open and close alike. A press outside the menu, Escape, a resize of the
   window or a lost focus closes it. From the keyboard, Enter or Space on the arrow, or the Menu key on the focused button, opens
@@ -193,7 +193,7 @@ same saved keys. The saved settings are:
 | Bold | `AdjustableGridLabels_bold` | off | on or off | the dialog |
 | Highlight selected rows and columns | `AdjustableGridLabels_highlight` | on | on or off: off draws no selection highlight and attaches none of its listeners. The key is the one Highlight on hover saved, so a saved choice carries over | the dialog |
 | Frame under Dark Page | `AdjustableGridLabels_frame` | Dark | `Dark` or `Light`: Light draws the normal page's look while Dark Page is on (see "The frame under Dark Page") | the dialog |
-| Band color | `AdjustableGridLabels_bandColor` | `#ffffff`, the page's white (Penpa's gutter is `#e4e1d8`) | `#rrggbb`: colors the bands wherever they are light, a normal page and Dark Page with a Light frame; a Default color button puts it back | the dialog |
+| Band color | `AdjustableGridLabels_bandColor` | `#ffffff`, the page's white (Penpa's gutter is `#e4e1d8`) | `#rrggbb`: colors the bands wherever they are light, a normal page and Dark Page with a Light frame; Band color reads "default" while unset, and a Default color button puts it back | the dialog |
 | Letters for the labels before 1 | `AdjustableGridLabels_letters` | off | on or off: on draws the labels before label 1 as letters when the ring is deeper than 0 (see "Where label 1 sits") | the dialog |
 | Highlight color | `AdjustableGridLabels_highlightColor` | none: the band's tint | `#rrggbb`: fills the selection highlight opaque on every band, light or dark; a Default color button unsets it | the dialog |
 | Name selected cells in the top-left corner | `AdjustableGridLabels_nameSelected` | off | on or off: on writes the name of the highlighted cells in the corner where the top and left bands meet (see "Corner name"); it works with the highlight off | the dialog |
@@ -208,8 +208,9 @@ same saved keys. The saved settings are:
   Save to keep. The button and the menu save at once instead.
 - **Color** is a color input; with none chosen it shows the numbers' color and reads "default" (or "page text color" where an install from
   before #1519 keeps that), and **Default color** puts the default back. A color input has no empty value, so that button is the one way back.
-- **Band color** and **Highlight color** are color inputs like Color, each with its own button (**Default color**) that puts the setting back; an unset Highlight color's
-  swatch shows the highlight as it is drawn, the tint mixed with what is under it (the Band color, or Dark Page's page color on the dark frame), and reads "band tint".
+- **Band color** and **Highlight color** are color inputs like Color, each with its own button (**Default color**) that puts the
+  setting back; an unset Band color reads "default", and an unset Highlight color's swatch shows the highlight as it is drawn, the
+  tint mixed with what is under it (the Band color, or Dark Page's page color on the dark frame), and reads "band tint".
   Nothing is saved for it, and a color picked there fills the highlight opaque. **Frame under Dark Page** is a drop-down, there only while Dark Page is on the page
   (its `--dark-page-color` is on the body when the dialog opens); changing it also changes what the unset Color and Highlight color show.
 - **Show labels off** removes the label group and the rule that hides SudokuPad's labels, so SudokuPad's own show again if its

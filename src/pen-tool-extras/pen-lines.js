@@ -1,5 +1,5 @@
 /** @typedef {import('./mark-rules.js').HeldMarks} HeldMarks */
-import { rem } from '../../lib/plain.js'
+import { rem } from '../../lib/basics.js'
 import { LINE_HIT_RADIUS_MAX, hitRadiusAt } from './mark-rules.js'
 import { COLOR_CHARS, penOf, penPageOf } from './pen-values.js'
 import { THICKNESS } from './settings.js'

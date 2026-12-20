@@ -7,7 +7,7 @@ import { boardState, cellCentre, cellState, clickCell, emptyCell, finishNote, gr
 import { penEntries } from './pen.mjs'
 import { settle } from './settle.mjs'
 import * as textAnywhere from './text-anywhere/text-anywhere-fixtures.mjs'
-import { useBrowser } from './session.mjs'
+import { chromiumOnly, useBrowser } from './session.mjs'
 import { middleOf } from './input.mjs'
 
 const browser = useBrowser()
@@ -23,7 +23,7 @@ describe('attacks on input', { concurrency: false }, () => {
   const selectedCells = () => p.evaluate(() => Framework.app.puzzle.selectedCells.map((c) => `${c.row},${c.col}`))
   const clipboard = () => p.evaluate(() => navigator.clipboard.readText())
 
-  it('attack 69: Ctrl+wheel, the wheel and a middle click in the middle of a pen line and of a note move leave a whole line and a whole note, and the next drag works', async () => {
+  it('attack 69: Ctrl+wheel, the wheel and a middle click in the middle of a pen line and of a note move leave a whole line and a whole note, and the next drag works', chromiumOnly('headless Chromium does not zoom the page on Ctrl+wheel; Firefox does, and the zoom outlives the test'), async () => {
     // What each interruption does to a drag in its middle. SudokuPad's own pen line behaves the same without these scripts: a middle click ends the line there.
     const interruptions = [
       ['the wheel', () => p.mouse.wheel(0, 300), true],
@@ -194,7 +194,7 @@ describe('attacks on input', { concurrency: false }, () => {
     await assertNoCrash(p, errors)
   })
 
-  it('attack 72: number-pad digits act as the digit row does, and the keys Caps Lock types change nothing, with each tool current', async () => {
+  it('attack 72: number-pad digits act as the digit row does, and the keys Caps Lock types change nothing, with each tool current', chromiumOnly('a number-pad digit is typed through a CDP session, which only Chromium has'), async () => {
     // Each trial takes cells no trial has touched, since a restart between trials changes what a key does (SudokuPad's own).
     const cells = await p.evaluate(() => Framework.app.puzzle.cells.filter((c) => !c.given).map((c) => [c.row, c.col]))
     const scratch = cells.pop()

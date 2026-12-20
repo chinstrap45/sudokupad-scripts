@@ -4,7 +4,7 @@ import { execFileSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
-import { changedPaths, installersOf, isAbsent, libImportersOf, liveFilesIn, plan, reachOf, referencesOf, runLiveFiles, selectLiveFiles } from './changed.mjs'
+import { changedPaths, installersOf, isAbsent, libImportersOf, liveFilesIn, NO_LIVE_DIRS, NO_LIVE_FILES, plan, planFor, reachOf, referencesOf, runLiveFiles, selectLiveFiles } from './changed.mjs'
 
 // The two tables of every script, which select the top-level live files only (#1276).
 const TABLES = ['live/scripts.mjs', 'live/all-scripts.mjs']
@@ -75,6 +75,12 @@ describe('reachOf', () => {
 
   it('leaves out a reference to a file that is not there', () => {
     assert.ok(!reachOf(['live/q.live.mjs'], (path) => path === 'live/q.live.mjs' ? "import './gone.mjs'" : null).get('live/q.live.mjs').has('live/gone.mjs'))
+  })
+
+  it('counts a script\'s own module a live file reaches as that script too, since a change under src/ is placed as the script', () => {
+    const tree = { 'live/one/t.live.mjs': "require('../../src/b/b.js')", 'src/b/b.js': '' }
+    const got = reachOf(['live/one/t.live.mjs'], (path) => tree[path] ?? null).get('live/one/t.live.mjs')
+    assert.deepEqual([...got].sort(), ['b.user.js', 'live/one/t.live.mjs', 'src/b/b.js'])
   })
 
   it('lets a read error other than not-found out, rather than dropping the reference', () => {
@@ -190,6 +196,11 @@ describe('selectLiveFiles', () => {
     }
   })
 
+  it('places a type declaration or a typecheck setup file as touching no live file (#1735)', () => {
+    assert.deepEqual(select('types/lib.d.ts', 'tsconfig.json'), { files: [], widenedBy: null })
+    assert.deepEqual(select('types/sudokupad.d.ts', 'typecheck.js', 'tsconfig.tools.json'), { files: [], widenedBy: null })
+  })
+
   it('widens to every live file for a path it cannot place, and names the path', () => {
     for (const p of ['package-lock.json', '.nvmrc', 'brand-new-dir/x.js', 'surprise.txt']) {
       assert.deepEqual(select('docs/a.md', p), { files: [...liveFiles].sort(), widenedBy: p }, p)
@@ -199,6 +210,49 @@ describe('selectLiveFiles', () => {
   it('returns the files sorted and each once', () => {
     const { files } = select('live/startup.live.mjs', 'pen-tool-extras.user.js', 'dark-page.user.js')
     assert.deepEqual(files, [...new Set(files)].sort())
+  })
+})
+
+describe('selectLiveFiles with wholeScripts: the slice scope (#1698)', () => {
+  const liveFiles = ['live/startup.live.mjs', 'live/dark-page/dark.live.mjs', 'live/pen-tool-extras/pen.live.mjs', 'live/pen-tool-extras/pen-two.live.mjs', 'live/site-slideshow.live.mjs']
+  const reach = new Map(liveFiles.map((f) => [f, new Set([f])]))
+  reach.get('live/pen-tool-extras/pen.live.mjs').add('dark-page.user.js').add('lib/colors.js')
+  reach.get('live/startup.live.mjs').add('live/session.mjs')
+  const scripts = ['pen-tool-extras.user.js', 'dark-page.user.js']
+  const installers = new Set(['live/pen-tool-extras/pen-two.live.mjs'])
+  const libImporters = new Map([['lib/colors.js', ['dark-page.user.js']]])
+  const select = (...changed) => selectLiveFiles({ changed, liveFiles, reach, scripts, installers, libImporters, wholeScripts: true })
+
+  it('selects every live file of a changed script\'s folder and no other, not the suites that name or install it', () => {
+    for (const path of ['dark-page.user.js', 'src/dark-page/page-css.js', 'lib/colors.js']) {
+      assert.deepEqual(select(path), { files: ['live/dark-page/dark.live.mjs'], widenedBy: null }, path)
+    }
+    assert.deepEqual(select('pen-tool-extras.user.js').files, ['live/pen-tool-extras/pen-two.live.mjs', 'live/pen-tool-extras/pen.live.mjs'])
+  })
+
+  it('selects for a path that is no script\'s what the live gate selects, and widens on one it cannot place', () => {
+    assert.deepEqual(select('live/session.mjs'), { files: ['live/startup.live.mjs'], widenedBy: null })
+    assert.deepEqual(select('docs/a.md'), { files: [], widenedBy: null })
+    assert.deepEqual(select('dark-page.user.js', 'surprise.txt'), { files: [...liveFiles].sort(), widenedBy: 'surprise.txt' })
+  })
+})
+
+describe('the command line', () => {
+  it('npm run test:live:scripts selects the whole folder of a changed script, against the ref it is given (#1698)', () => {
+    const [node, file, ...args] = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).scripts['test:live:scripts'].split(' ')
+    assert.deepEqual([node, file], ['node', 'live/changed.mjs'])
+    const asked = []
+    const { files } = planFor([...args, '--changed', 'origin/spec-9'], (ref) => { asked.push(ref); return ['ui-tweaks.user.js'] })
+    assert.deepEqual(asked, ['origin/spec-9'])
+    assert.deepEqual(files, liveFilesIn().filter((f) => f.startsWith('live/ui-tweaks/')))
+  })
+})
+
+describe('live/README.md on the paths with no live effect', () => {
+  it('names every path the live gate gives no live effect (#1735)', () => {
+    const readme = readFileSync(new URL('./README.md', import.meta.url), 'utf8')
+    const paragraph = readme.split('\n\n').find((p) => p.includes('touch no live file by themselves'))
+    for (const name of [...NO_LIVE_DIRS.map((d) => `${d}/`), ...NO_LIVE_FILES]) assert.ok(paragraph.includes(`\`${name}\``), name)
   })
 })
 
@@ -319,6 +373,12 @@ describe('the real tree', () => {
     assert.deepEqual(pick('site/index.html').files, ['live/site-slideshow.live.mjs'])
     assert.deepEqual(pick('docs/research/x.md', 'AGENTS.md').files, [])
     assert.equal(pick('docs/research/x.md', 'AGENTS.md').widenedBy, null)
+  })
+
+  it('with wholeScripts selects all of UI Tweaks\' folder for a change to it, and nothing else (#1698)', () => {
+    const folder = liveFilesIn().filter((f) => f.startsWith('live/ui-tweaks/'))
+    assert.ok(folder.length > 0)
+    assert.deepEqual(plan({ changed: ['ui-tweaks.user.js'], wholeScripts: true }).files, folder)
   })
 
   it('widens on a path it cannot place', () => {

@@ -6,7 +6,8 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
-import { launchPersistent } from '../session.mjs'
+import { PICTURE_CONTEXT } from '../page.mjs'
+import { launchPersistent, useBrowser } from '../session.mjs'
 
 const SOURCE = readFileSync(new URL('../../logic-masters-puzzle-preview.user.js', import.meta.url), 'utf8')
 const HOST = 'logic-masters.de'
@@ -22,7 +23,7 @@ const REQUEST_GAP_MS = 200 // the script's REQUEST_GAP_MS: from the end of one r
 const BUSY_PAUSE_MS = 1500 // stands in for the script's 30 s pause so a run takes seconds; the module-level assert on PAUSE_LINE pins the script's own value
 const CLOCK_SLACK_MS = 30 // a response takes a few ms to reach the page, which the gap is measured from on the script's side
 const HOLD_WRITE_MS = 3000
-const BUSY_TEXT = 'Busy, try later'
+const BUSY_TEXT = 'Busy – retry'
 const WAITING_TEXT = 'Waiting – the site is busy'
 const LONG_PAUSE_MS = 5000 // a pause long enough to look at the page and click in it
 const BOX_PX = 100 // stated again from the script's PREVIEW_PX, which the module-level assert on BOX_LINE pins
@@ -55,15 +56,19 @@ const rowHeights = () => [...document.querySelectorAll('body > div')].map((row) 
 
 // Every context a test opens, closed after it whether the test passed or not: an open Chromium keeps the process alive.
 const open = []
+// For a session with no profile to come back to: a browser of its own takes Firefox about 2 s more to start and close.
+const browser = useBrowser()
 
-// One browser session on `profile`, with the script injected at DOMContentLoaded as a userscript manager does.
+// One browser session, on the folder `profile` that a later session finds again, or null when none does, with the script injected at DOMContentLoaded as a userscript manager does.
 // `busyPages` and `busyImages` are the ids whose puzzle page or image the site answers 503;
 // `delay` holds each answer that long; `scrollTo` scrolls the page before the script runs;
 // `links` is how many puzzles the list holds and `rowHeight` their rows' fixed height, 0 for a row as tall as what is in it;
 // `picture` is the size of the picture every puzzle has in place of the 1x1 PNG; `noImagePages` are the ids whose puzzle page has none.
 // `holdWrite` is a cache key that the browser commits only HOLD_WRITE_MS after the script writes it, as a slow disk would.
 async function session (profile, { busyPages = [], busyImages = [], hangPages = [], delay = 0, scrollTo = 0, holdWrite = '', links = LINK_COUNT, rowHeight = ROW_HEIGHT, picture = null, noImagePages = [], pause = BUSY_PAUSE_MS } = {}) {
-  const context = await launchPersistent(profile, { headless: true, viewport: VIEWPORT })
+  const context = profile
+    ? await launchPersistent(profile, { headless: true, viewport: VIEWPORT })
+    : await browser().newContext({ ...PICTURE_CONTEXT, viewport: VIEWPORT })
   open.push(context)
   // `log` holds each puzzle page and image request in the order the site saw them, with its start and end on this process's clock.
   const hits = { pages: [], images: [], aborted: [], requested: [], log: [], inFlight: 0, maxInFlight: 0 }
@@ -140,6 +145,25 @@ const idsLabelled = (page, text) => page.evaluate((text) => [...document.querySe
 const boxSizes = (page) => page.$$eval('.puzzle-preview', (boxes) => boxes.map((b) => { const r = b.getBoundingClientRect(); return [r.width, r.height] }))
 const imageSizes = (page) => page.$$eval('.puzzle-preview img', (imgs) => imgs.map((i) => { const r = i.getBoundingClientRect(); return [r.width, r.height] }))
 
+// Each status label saying `text`: its size, its border, and how far the middle of its words is from the middle of its box.
+const labelLooks = (page, text) => page.$$eval('.puzzle-preview > div', (labels, text) => labels.filter((label) => label.textContent === text).map((label) => {
+  const range = document.createRange()
+  range.selectNodeContents(label)
+  const words = range.getBoundingClientRect()
+  const box = label.parentElement.getBoundingClientRect()
+  const own = label.getBoundingClientRect()
+  const style = window.getComputedStyle(label)
+  return { size: [own.width, own.height], border: style.borderStyle, tinted: style.backgroundColor !== 'rgba(0, 0, 0, 0)', offCentre: Math.max(Math.abs((words.left + words.right - box.left - box.right) / 2), Math.abs((words.top + words.bottom - box.top - box.bottom) / 2)) }
+}), text)
+const assertPlaceholders = async (page, text) => {
+  const looks = await labelLooks(page, text)
+  assert.notEqual(looks.length, 0, `no label says ${text}`)
+  for (const { offCentre, ...look } of looks) {
+    assert.deepEqual(look, { size: [BOX_PX, BOX_PX], border: 'dashed', tinted: true }, text)
+    assert.ok(offCentre <= 2, `${text} is ${offCentre} px off centre`)
+  }
+}
+
 // Runs `use`, a page function (or its source) given the script's image store, and answers its request's result once the transaction is done.
 const imageStore = (page, mode, use) => page.evaluate(({ mode, use }) => new Promise((resolve, reject) => {
   const run = new Function(`return ${use}`)() // eslint-disable-line no-new-func
@@ -174,7 +198,9 @@ async function settled (read, done) {
 // A pause that proves a negative: nothing more was fetched in this time.
 const quiet = sleep
 
-describe('Logic Masters Puzzle Preview', { timeout: 300000 }, () => {
+// Most of the time is the script's own 200 ms between requests, waited out in full. Alone it takes about 240 s in Chromium and 275 to
+// 295 s in Firefox (measured 2026-12-19); the limit leaves the full run, where the box is loaded, well over half as long again.
+describe('Logic Masters Puzzle Preview', { timeout: 480000 }, () => {
   let dir
   before(() => { dir = mkdtempSync(join(tmpdir(), 'lm-preview-')) })
   afterEach(async () => { await Promise.all(open.splice(0).map((context) => context.close())) })
@@ -197,8 +223,8 @@ describe('Logic Masters Puzzle Preview', { timeout: 300000 }, () => {
     })
   }
 
-  it('a box with no picture to show stays at its reserved size: no picture on the page, No preview and Busy, try later', async () => {
-    const { page } = await session(join(dir, 'empty-profile'), { links: 3, rowHeight: 0, noImagePages: ['1'], busyPages: ['2'], hangPages: ['3'] })
+  it('a box with no picture to show stays at its reserved size: no picture on the page, No preview and Busy – retry', async () => {
+    const { page } = await session(null, { links: 3, rowHeight: 0, noImagePages: ['1'], busyPages: ['2'], hangPages: ['3'] })
     await waitForLabels(page, 'No preview', 2, 30000)
     await waitForLabels(page, BUSY_TEXT, 1, 5000)
     assert.deepEqual(await boxSizes(page), Array(3).fill([BOX_PX, BOX_PX]))
@@ -216,8 +242,19 @@ describe('Logic Masters Puzzle Preview', { timeout: 300000 }, () => {
     assert.deepEqual(await boxSizes(second.page), Array(3).fill([BOX_PX, BOX_PX]))
   })
 
+  it('a Loading, a Waiting and a Busy label each sit centred in a dashed placeholder the size of the box, and No preview is plain', async () => {
+    const { page } = await session(null, { links: 4, rowHeight: 0, noImagePages: ['1'], busyPages: ['2'], pause: LONG_PAUSE_MS })
+    await waitForLabels(page, BUSY_TEXT, 1, 10000)
+    await waitForLabels(page, WAITING_TEXT, 2, 2000)
+    await assertPlaceholders(page, BUSY_TEXT)
+    await assertPlaceholders(page, WAITING_TEXT)
+    await waitForLabels(page, 'Loading...', 2, 10000)
+    await assertPlaceholders(page, 'Loading...')
+    assert.deepEqual((await labelLooks(page, 'No preview')).map((look) => [look.border, look.tinted]), [['none', false]])
+  })
+
   it("the portal menu's zeigen.php links get no box and are not fetched", async () => {
-    const { page, hits } = await session(join(dir, 'menu-profile'))
+    const { page, hits } = await session(null)
     await waitForShown(page, LINK_COUNT, 120000)
     assert.equal(await page.$$eval('nav .puzzle-preview', (boxes) => boxes.length), 0)
     assert.equal(await page.$$eval('.puzzle-preview', (boxes) => boxes.length), LINK_COUNT)
@@ -225,7 +262,7 @@ describe('Logic Masters Puzzle Preview', { timeout: 300000 }, () => {
   })
 
   it("each preview picture's alt text names its link's puzzle", async () => {
-    const { page } = await session(join(dir, 'alt-profile'))
+    const { page } = await session(null)
     await waitForShown(page, LINK_COUNT, 120000)
     assert.deepEqual(await page.$$eval('.puzzle-preview img', (/** @type {HTMLImageElement[]} */ imgs) => imgs.map((img) => img.alt)),
       Array.from({ length: LINK_COUNT }, (_, i) => `Preview of Puzzle ${i + 1}`))
@@ -233,7 +270,7 @@ describe('Logic Masters Puzzle Preview', { timeout: 300000 }, () => {
 
   it('stored pictures over 600 are trimmed after a page load, the least recently used first', async () => {
     // No puzzle page answers, so the script stores no picture of its own.
-    const { page } = await session(join(dir, 'prune-profile'), { hangPages: Array.from({ length: LINK_COUNT }, (_, i) => String(i + 1)) })
+    const { page } = await session(null, { hangPages: Array.from({ length: LINK_COUNT }, (_, i) => String(i + 1)) })
     await imageStore(page, 'readwrite', (store) => {
       for (let i = 0; i < 603; i++) store.put({ blob: new Blob(), used: 1000 - i }, `image${i}`) // image602 is the oldest
     })
@@ -243,7 +280,7 @@ describe('Logic Masters Puzzle Preview', { timeout: 300000 }, () => {
   })
 
   it('a puzzle page that never answers ends as No preview, and the queue goes on', async () => {
-    const { page } = await session(join(dir, 'hang-profile'), { hangPages: ['5'] })
+    const { page } = await session(null, { hangPages: ['5'] })
     await waitForShown(page, LINK_COUNT - 1, 120000)
     await waitForLabels(page, 'No preview', 1, 5000)
     const color = await page.$$eval('.puzzle-preview div', (labels) => window.getComputedStyle(labels.find((d) => d.textContent === 'No preview')).color)
@@ -288,7 +325,7 @@ describe('Logic Masters Puzzle Preview', { timeout: 300000 }, () => {
   }
 
   it('every link has a box at once, some still saying Loading..., and every puzzle is fetched with no scroll', async () => {
-    const { page, hits, errors } = await session(join(dir, 'all-profile'), { delay: LOADING_DELAY_MS })
+    const { page, hits, errors } = await session(null, { delay: LOADING_DELAY_MS })
     await page.waitForFunction((n) => document.querySelectorAll('.puzzle-preview').length === n, LINK_COUNT, { timeout: 5000 })
     assert.ok(await page.$$eval('.puzzle-preview div', (labels) => labels.some((d) => d.textContent === 'Loading...')))
     await waitForShown(page, LINK_COUNT, 120000)
@@ -298,7 +335,7 @@ describe('Logic Masters Puzzle Preview', { timeout: 300000 }, () => {
   })
 
   it('links on or near the screen go first, then the rest in page order', async () => {
-    const { page, hits } = await session(join(dir, 'order-profile'), { scrollTo: 3000 })
+    const { page, hits } = await session(null, { scrollTo: 3000 })
     const near = await nearIds(page)
     assert.ok(near.length > 0 && near.length < LINK_COUNT && near[0] !== '1', `near links: ${near}`)
     await waitForShown(page, LINK_COUNT, 120000)
@@ -306,7 +343,7 @@ describe('Logic Masters Puzzle Preview', { timeout: 300000 }, () => {
     assert.deepEqual(hits.pages, [...near, ...rest])
   })
 
-  it('a 503 gives only its own link "Busy, try later", the queue waits, and the next load tries that link again', async () => {
+  it('a 503 gives only its own link "Busy – retry", the queue waits, and the next load tries that link again', async () => {
     const profile = join(dir, 'busy-profile')
     const first = await session(profile, { busyPages: ['5', '13'], busyImages: ['9'] })
     await waitForShown(first.page, LINK_COUNT - 3, 120000)
@@ -326,8 +363,8 @@ describe('Logic Masters Puzzle Preview', { timeout: 300000 }, () => {
     assert.deepEqual(second.hits.images.sort((a, b) => a - b), ['5', '9', '13'])
   })
 
-  it('three 503s in a row stop the run, and every link still waiting says "Busy, try later"', async () => {
-    const { page, hits } = await session(join(dir, 'stop-profile'), { busyPages: ['1', '2', '3'] })
+  it('three 503s in a row stop the run, and every link still waiting says "Busy – retry"', async () => {
+    const { page, hits } = await session(null, { busyPages: ['1', '2', '3'] })
     await waitForLabels(page, BUSY_TEXT, LINK_COUNT, 60000)
     await quiet(QUIET_MS)
     assert.deepEqual(hits.pages, ['1', '2', '3'])
@@ -335,8 +372,8 @@ describe('Logic Masters Puzzle Preview', { timeout: 300000 }, () => {
     assert.equal(await page.evaluate(() => window.localStorage.length), 0)
   })
 
-  it('a link added after the run stopped asks for nothing and says "Busy, try later"', async () => {
-    const { page, hits } = await session(join(dir, 'late-profile'), { busyPages: ['1', '2', '3'] })
+  it('a link added after the run stopped asks for nothing and says "Busy – retry"', async () => {
+    const { page, hits } = await session(null, { busyPages: ['1', '2', '3'] })
     await waitForLabels(page, BUSY_TEXT, LINK_COUNT, 60000)
     await page.evaluate(() => {
       const row = document.createElement('div')
@@ -349,7 +386,7 @@ describe('Logic Masters Puzzle Preview', { timeout: 300000 }, () => {
   })
 
   it('during the pause after a Busy answer the rows not yet loaded say they are waiting, one added then too', async () => {
-    const { page, errors } = await session(join(dir, 'waiting-profile'), { links: 5, rowHeight: 0, busyPages: ['2'], pause: LONG_PAUSE_MS })
+    const { page, errors } = await session(null, { links: 5, rowHeight: 0, busyPages: ['2'], pause: LONG_PAUSE_MS })
     await waitForLabels(page, BUSY_TEXT, 1, 10000)
     await waitForLabels(page, WAITING_TEXT, 3, 2000)
     assert.deepEqual(await idsLabelled(page, WAITING_TEXT), ['3', '4', '5'])
@@ -368,7 +405,7 @@ describe('Logic Masters Puzzle Preview', { timeout: 300000 }, () => {
   for (const [what, busy] of /** @type {[string, 'busyPages' | 'busyImages'][]} */ ([['puzzle page', 'busyPages'], ['picture', 'busyImages']])) {
     it(`a click on the label of a row whose ${what} answered Busy fetches that one again`, async () => {
       const answers = ['2']
-      const { page, hits, errors } = await session(join(dir, `retry-${busy}-profile`), { links: 3, rowHeight: 0, [busy]: answers })
+      const { page, hits, errors } = await session(null, { links: 3, rowHeight: 0, [busy]: answers })
       await waitForShown(page, 2, 30000)
       await waitForLabels(page, BUSY_TEXT, 1, 5000)
       const before = await page.evaluate(rowHeights)
@@ -385,7 +422,7 @@ describe('Logic Masters Puzzle Preview', { timeout: 300000 }, () => {
 
   it('a click during the pause is asked next, ahead of the links still waiting', async () => {
     const answers = ['2']
-    const { page, hits } = await session(join(dir, 'ahead-profile'), { links: 8, rowHeight: 0, busyPages: answers, pause: LONG_PAUSE_MS })
+    const { page, hits } = await session(null, { links: 8, rowHeight: 0, busyPages: answers, pause: LONG_PAUSE_MS })
     await waitForLabels(page, BUSY_TEXT, 1, 10000)
     answers.length = 0
     await retry(page, '2')
@@ -396,7 +433,7 @@ describe('Logic Masters Puzzle Preview', { timeout: 300000 }, () => {
 
   it('after the run stopped, a click fetches that row alone, and a Busy answer leaves it to be clicked again', async () => {
     const answers = ['1', '2', '3', '5']
-    const { page, hits, errors } = await session(join(dir, 'stopped-retry-profile'), { links: 8, rowHeight: 0, busyPages: answers })
+    const { page, hits, errors } = await session(null, { links: 8, rowHeight: 0, busyPages: answers })
     await waitForLabels(page, BUSY_TEXT, 8, 30000)
     await retry(page, '5')
     await waitForLabels(page, BUSY_TEXT, 7, 2000)
@@ -412,7 +449,7 @@ describe('Logic Masters Puzzle Preview', { timeout: 300000 }, () => {
   })
 
   it('requests go one at a time, each starting at least 200 ms after the one before ended', async () => {
-    const { page, hits } = await session(join(dir, 'pace-profile'), { delay: ANSWER_MS })
+    const { page, hits } = await session(null, { delay: ANSWER_MS })
     await waitForShown(page, 5, 60000)
     assert.equal(hits.maxInFlight, 1)
     const gaps = hits.log.slice(1).map((e, i) => e.start - hits.log[i].end)

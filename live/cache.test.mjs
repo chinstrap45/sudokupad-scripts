@@ -825,6 +825,15 @@ describe('routeSudokuPad', () => {
     assert.deepEqual([...misses], [])
   })
 
+  it('answers the home screen icon Firefox asks for with no request, and lists no miss', async () => {
+    globalThis.fetch = async () => { throw new Error('offline') }
+    const t = stubTarget()
+    await routeSudokuPad(t)
+    const url = 'https://sudokupad.app/apple-touch-icon.png'
+    assert.equal((await t.request(url, 'image')).answer.status, 404)
+    assert.deepEqual([...misses], [])
+  })
+
   it('serves the recorded page for a navigation to any other sudokupad.app path', async () => {
     const t = stubTarget()
     await routeSudokuPad(t)

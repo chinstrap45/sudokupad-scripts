@@ -141,7 +141,13 @@ the first version.
 
 ### Logic Masters List Tools
 
-No note of its own: the pages and links it uses are in `docs/research/logic-masters-observation-list/observation-list-page.md`.
+- `docs/research/logic-masters-list-tools/observation-list-page.md` — The observation list page's address, markup and
+  paging (2026-12-01). Verdict: one `table.rp_raetselliste` of 20 rows a page, each with a `list_<id>` checkbox and a
+  `zeigen.php?id=<id>` link; more pages are `start=20`, `start=40`, … and page 1 does not give the count. The search's overview page
+  (`Statistik/uebersicht.php?suchliste=beobachtung`) lists the whole list in one request, solved state included; its
+  `sort=zufall` is not random. Ignore, Stop observing and the search's batch actions are plain `GET` links to
+  the site's `listen.php?list=…` (`aktion=add`, `delete`, `massadd`, `massdel`).
+
 `docs/research/logic-masters-list-tools/logic-masters-list-tools-screenshot.mjs` takes the picture on the homepage entry, which only the dev site keeps, from made-up pages, and three for review beside it:
 `docs/research/logic-masters-list-tools/corner-closed.png`, `docs/research/logic-masters-list-tools/inline-add.png` and
 `docs/research/logic-masters-list-tools/manage-lists.png`.
@@ -223,6 +229,9 @@ Includes No Tab Letters, once its own script.
 - `docs/research/ui-tweaks/ui-tweaks-sample-screenshot.mjs` — Takes `docs/research/ui-tweaks/marks-sample-vs-board.png` (#1653): the sample board in
   Board text above the real board's first row set up the same way, at Halo size 6 px, Halo strength 85% and both mark sizes 120%.
 
+- `docs/research/progress-backup/progress-backup-screenshot.mjs` — Takes `docs/research/progress-backup/progress-backup.png`, the
+  homepage's picture of the restore bar (#1693).
+
 ## Co-op room
 
 The research tickets of the co-op room map (#1159), a planned script for one shared grid across machines.
@@ -243,17 +252,6 @@ The research tickets of the co-op room map (#1159), a planned script for one sha
   extension; the Project 9x9 frame API mirrors every entry out but writes only digits in; SudokuPad's own scripts boot on another
   origin, but the code is Sven's and not licensed for reuse. Read from 0.616.0, partly run with
   `docs/research/co-op-room/other-ways-probe.mjs`.
-
-## Logic Masters observation list
-
-Research for a script that randomizes the Logic Masters observation list.
-
-- `docs/research/logic-masters-observation-list/observation-list-page.md` — The observation list page's address, markup and
-  paging (2026-12-01). Verdict: one `table.rp_raetselliste` of 20 rows a page, each with a `list_<id>` checkbox and a
-  `zeigen.php?id=<id>` link; more pages are `start=20`, `start=40`, … and page 1 does not give the count. The search's overview page
-  (`Statistik/uebersicht.php?suchliste=beobachtung`) lists the whole list in one request, solved state included; its
-  `sort=zufall` is not random. Ignore, Stop observing and the search's batch actions are plain `GET` links to
-  the site's `listen.php?list=…` (`aktion=add`, `delete`, `massadd`, `massdel`).
 
 ## Setter hints
 
@@ -281,11 +279,20 @@ Research for the setter-hints map (#1167): a format for a setter's own progressi
   route is EventSub over WebSocket with the streamer's token. The map moved to caneff/twitch-rules-scroller#1563.
 - `docs/research/tooling/greenheat-video-clicks.md` — GreenHeat: what a click on the stream video gives the streamer (2026-11-28,
   #1258, map #1256). Each fact marked read or run.
+- `docs/research/tooling/redraw-probe.mjs` — Times each handler a script runs and counts the page's mutations,
+  for the two redraw-cost measurements (#432, 2026-11-07).
+- `docs/research/tooling/progress-backup-storage-limit.md` — How much can one script keep with `GM_setValue`? (2026-12-15, #1693).
+  About 64 MB; past it the script no longer runs at all.
+- `docs/research/tooling/progress-backup-storage-probe.mjs` — Takes that measurement in a real Tampermonkey.
 - `docs/research/tooling/tampermonkey-nightly-failures-1322.md` — Two nightly Tampermonkey test failures (2026-11-29, 11-30):
   the install click that raced the closing tab (fixed), and an `adjustable-grid-labels` puzzle-page timeout that does not repeat
   (evidence only).
 - `docs/research/tooling/unused-shared-code.md` — How much copied shared code each script never calls (2026-12-15): 192 of
   14,193 copied lines, about 1%. Counted for #1681 and #1056.
+- `docs/research/tooling/firefox-in-playwright.md` — Can the live tests and the Tampermonkey test run in Firefox? (2026-12-19).
+  Playwright's Firefox 157 runs every Playwright call the live tests use (probed); it loads no extension, so Tampermonkey needs an
+  unsupported route. Run: it installs (pre-placed xpi or policy file) and stays; Playwright cannot drive its pages, but Firefox's
+  remote debugging protocol clicks Install, and the userscript runs.
 - `docs/research/tooling/tampermonkey-shared-code.md` — Can the userscripts share code? (2026-11-05). What Tampermonkey offers for
   shared code. Led to the `lib/` copies; see `docs/research/tooling/shared-code-inventory.md`.
 - `docs/research/tooling/press-claim-1249.md` — A press that only closes a layer (2026-11-28). Why Pen Tool Extras' erase and mark fallback stand down on a shared `<html>` marker, and why the closers did not move to `window` capture.
@@ -305,6 +312,8 @@ Research for the setter-hints map (#1167): a format for a setter's own progressi
   was run, the cause not found, and the harness change that presses again where a moved target is.
 - `docs/research/tooling/test-cost-1740.md` — What the fuzz, the site test and `.audit-ignore.md` cost and catch (2026-12-15,
   #1740). The fuzz found 5 real script bugs in 33 reports; the site test caught 1 defect in 147 commits.
+- `docs/research/tooling/fuzz-stable-hooks.md` — Would stable `data-role` hooks have spared feature PRs their fuzz edits (2026-12-19,
+  #1751)? No: none of 41 commits read would have gone without its `live/fuzz/` edit. Follows `docs/research/tooling/test-cost-1740.md`.
 
 ## The site
 
@@ -316,7 +325,8 @@ Research for the setter-hints map (#1167): a format for a setter's own progressi
 
 ## Published pictures: do not move
 
-The site and the README link these by raw GitHub address on `main`, so a moved picture breaks a page.
+The pages of `site/` name these by repo path, and the site builder copies them into the deployed site: move one only together
+with the pages and `site/slideshows.json` that name it.
 Every path:
 
 - `docs/research/adjustable-grid-labels/adjustable-grid-labels-lead.png`
@@ -339,6 +349,7 @@ Every path:
 - `docs/research/logic-masters-list-tools/logic-masters-list-tools.png`
 - `docs/research/logic-masters-puzzle-preview/logic-masters-puzzle-preview.png`
 - `docs/research/penpa-redirect/penpa-redirect.png`
+- `docs/research/progress-backup/progress-backup.png`
 - `docs/research/pen-tool-extras/pen-tool-extras-lead.png`
 - `docs/research/pen-tool-extras/pen-tool-extras-panel-annotated.png`
 - `docs/research/pen-tool-extras/pen-tool-extras-slide-1-color.png`

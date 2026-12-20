@@ -54,7 +54,7 @@ every one.
 ## Style
 
 9. **Reuse the existing helper; never write a second copy.** Two copies drift when
-   a fix lands in one. This holds across scripts too: a helper two scripts need goes in `lib/` and each script imports it. The Shared code bullet in `AGENTS.md` has the rule for the built copies.
+   a fix lands in one. This holds across scripts too: a helper two scripts need goes in `lib/` and each script imports it. The Shared code bullet in `AGENTS.md` has the rebuild rule.
 10. **Name a magic number or key once.** A bare value copied to a second place
     diverges when the first changes.
 11. **No parameter, flag or function that nothing calls.** An unused option is a
@@ -87,7 +87,10 @@ every one.
        goes where it keeps that decision in one place.
     3. A few deep modules beat many shallow ones: when a module's interface is as large as its body, merge it back into the module that
        calls it.
-    4. The entry file declares `FEATURES` and starts the script through the SudokuPad guard (`createGuard`), and holds little else.
+    4. The entry file declares `FEATURES`, makes the SudokuPad guard (`createGuard`) and starts the script through a wait of
+       `lib/boot.js`, and holds little else. A module takes the guard, or what was made from it, as its first argument
+       (`runPage(guard, { version })`, `createRuntime(guard, { version })`, `createSession(guard, { version })`): none keeps it in
+       a `let` another file fills, and no two modules import each other in a ring (`test/src-structure.test.js`).
 
     A file over 1,000 lines is a prompt to look at these rules again, not a rule of its own. Shared code stays in `lib/`, imported by
     a relative path ending in `.js`; `npm run build` joins the modules into the root `*.user.js`.

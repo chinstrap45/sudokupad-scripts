@@ -7,7 +7,7 @@ figure is an estimate it says so.
 ## Size
 
 - `live/fuzz/`: 50 files, 9,478 lines. About 1,000 of them are measurement tools (`plants*`, `mutants*`), 164 the
-  per-PR verdict (`pr-verdict*`), plus `.github/workflows/fuzz-pr.yml` (127). The rest is the hunt (actions, rules, engine,
+  per-PR verdict script, plus `.github/workflows/fuzz-pr.yml` (127). The rest is the hunt (actions, rules, engine,
   reach) and its tests.
 - `test/site.test.js`: 942 lines against ~860 lines of `site/` html, css and js.
 - `.audit-ignore.md`: 531 lines, 79 sections; 39 commits since 2026-11-04.
@@ -75,7 +75,8 @@ the real bugs above, already on `main` (#1308, #1551 twice), and 2 were noise or
 - The 16% is stale: it predates #926, #935 and #936, which each went after a class of its misses. The sweep runs again on
   GitHub Actions for a fresh baseline, then monthly, with planted bugs as the check that the fuzz still works.
 - First score work: mark mutants no player could see and leave them out of the score; go after boundary flips.
-- The nightly skips nights when nothing it tests changed. Stable `data-role` hooks for the actions are measured first.
+- The nightly skips nights when nothing it tests changed. Stable `data-role` hooks for the actions are measured first
+  (measured: `docs/research/tooling/fuzz-stable-hooks.md`).
 - The PR fuzz hunt goes; its smoke run for a fuzz change stays.
 - The site test loses its exact-wording pins and keeps its structural checks and its "never says X" pins.
 - `.audit-ignore.md` stays as it is.

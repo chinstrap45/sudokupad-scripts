@@ -1,10 +1,11 @@
 import { after, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
-import { COLOR_BY_DIGIT_BUTTON, numberPadText, TEXT_ANYWHERE_BUTTON, UI_TWEAKS_DIALOG } from '../scripts.mjs'
+import { ONE_COLUMN_BELOW_PX } from '../../lib/two-column.js'
+import { COLOR_BY_DIGIT_BUTTON, GRID_LABELS_BUTTON, numberPadText, TEXT_ANYWHERE_BUTTON, UI_TWEAKS_DIALOG } from '../scripts.mjs'
 import { keydownDefaults } from '../input.mjs'
 import { closeDialogWith, dialogButton, openScriptDialog, closeDialogsAFailedCaseOpens } from '../settings.mjs'
 import { settle } from '../settle.mjs'
-import { openWith, reloadWith, useBrowser } from '../session.mjs'
+import { openWith, reloadWith, IS_FIREFOX, useBrowser } from '../session.mjs'
 
 const SCRIPT_FILE = 'ui-tweaks.user.js'
 
@@ -20,6 +21,7 @@ const EXTRA_BUTTONS = ['five', 'six', 'seven']
 const browser = useBrowser()
 
 const box = (p, id) => p.locator(`${DIALOG} input[data-option="${id}"]`)
+const wrapNote = (p) => p.locator(`${DIALOG} label:has(input[data-option="wrapButtons"]) small`).textContent()
 const openDialog = (p) => openScriptDialog(p, 'UI Tweaks', DIALOG)
 async function chooseAndSave (p, choices) {
   await openDialog(p)
@@ -190,27 +192,40 @@ describe('the choices survive a reload', { concurrency: false }, () => {
 describe('with Auto Color Cells, Pen Tool Extras and Text Anywhere in the row', { concurrency: false }, () => {
   let context, p, errors
 
+  const scripts = ['auto-color-cells.user.js', 'pen-tool-extras.user.js', 'text-anywhere.user.js', SCRIPT_FILE]
+
   before(async () => {
-    ;({ context, p, errors } = await open(['auto-color-cells.user.js', 'pen-tool-extras.user.js', 'text-anywhere.user.js', SCRIPT_FILE]))
+    ;({ context, p, errors } = await open(scripts))
     await p.evaluate(() => Framework.setSetting('toolpen', true))
+    // Saved on, as by a player who chose it before installing Auto Color Cells.
+    await p.evaluate(() => Framework.setData('UiTweaks_wrapButtons', true))
+    await reloadWith(p, scripts)
+    await ready(p)
     await p.locator(COLOR_BY_DIGIT_BUTTON).waitFor({ state: 'visible' })
   })
   after(async () => { await context.close() })
   closeDialogsAFailedCaseOpens(() => p)
 
-  // Auto Color Cells caps the row itself, so this shows the two do not conflict; the option's own effect is checked above, without it.
-  it('with Wrap buttons on, five buttons are on the first line, Auto Color Cells\'s among them, and the rest are on the second', async () => {
-    await chooseAndSave(p, { wrapButtons: true })
-    const buttons = await settle(() => belowFirst(p), [false, false, false, false, false, true, true, true])
-    assert.deepEqual(buttons, [false, false, false, false, false, true, true, true])
-    assert.equal((await rowButtons(p))[4].id, 'control-colorbydigit')
+  const savedWrap = () => p.evaluate(() => Framework.getData('UiTweaks_wrapButtons'))
+
+  it('Wrap buttons is off to the touch, its note says why, and its saved value is kept by Save and Restore defaults', async () => {
+    await openDialog(p)
+    assert.equal(await box(p, 'wrapButtons').isDisabled(), true)
+    assert.equal(await box(p, 'wrapButtons').isChecked(), true)
+    assert.match(await wrapNote(p), /already wraps this row/)
+    await dialogButton(p, 'Restore defaults').click()
+    await box(p, 'hideSelect').check()
+    await closeDialogWith(p, 'Save', DIALOG)
+    assert.equal(await savedWrap(), true)
+    await chooseAndSave(p, { hideSelect: false })
   })
 
-  it('with Auto Color Cells also capping the row, Wrap buttons on still breaks it after five under an inline max-width', async () => {
+  it('five buttons are on the first line, Auto Color Cells\'s among them, under an inline max-width too', async () => {
     await p.evaluate(() => { /** @type {HTMLElement} */ (document.querySelector('.controls-aux')).style.maxWidth = '482px' })
     const buttons = await settle(() => belowFirst(p), [false, false, false, false, false, true, true, true])
     await p.evaluate(() => { /** @type {HTMLElement} */ (document.querySelector('.controls-aux')).style.maxWidth = '' })
     assert.deepEqual(buttons, [false, false, false, false, false, true, true, true])
+    assert.equal((await rowButtons(p))[4].id, 'control-colorbydigit')
   })
 
   it('Hide the Toggle Selection button leaves Auto Color Cells\'s button and the others', async () => {
@@ -227,5 +242,83 @@ describe('with Auto Color Cells, Pen Tool Extras and Text Anywhere in the row', 
 
   it('the page raised no error', () => {
     assert.deepEqual(errors, [])
+  })
+})
+
+describe('the dialog\'s two columns', { concurrency: false }, () => {
+  let context, p, errors
+  const size = () => p.locator('.dialog').evaluate((dialog) => ({ scroll: dialog.scrollHeight, client: dialog.clientHeight }))
+  const inView = async (selector) => {
+    const box = await p.locator(selector).first().boundingBox()
+    const view = p.viewportSize()
+    return box !== null && box.y >= 0 && box.y + box.height <= view.height
+  }
+  const SAVE = '.dialog .dialog-options button:has-text("Save")'
+  const columns = () => p.locator(`${DIALOG} .ui-tweaks-cell`).evaluateAll((cells) => cells.map((cell) => ({
+    x: cell.getBoundingClientRect().x,
+    headings: [...cell.querySelectorAll('.ui-tweaks-section-title')].map((el) => el.textContent),
+    switches: cell.querySelectorAll('input[type="checkbox"]').length,
+    sliders: cell.querySelectorAll('input[type="range"]').length
+  })))
+
+  before(async () => { ;({ context, p, errors } = await open()) })
+  after(async () => { await context.close() })
+  closeDialogsAFailedCaseOpens(() => p)
+
+  it('the switches are on the left, Board text and Color pages on the right', async () => {
+    await openDialog(p)
+    const [left, right, ...more] = await columns()
+    assert.equal(more.length, 0)
+    assert.ok(left.x < right.x)
+    assert.deepEqual([left.headings, left.switches, left.sliders], [['Keys and buttons'], 6, 0])
+    assert.deepEqual([right.headings, right.switches, right.sliders], [['Board text', 'Color pages'], 0, 5])
+    await closeDialogWith(p, 'Cancel', DIALOG)
+  })
+
+  it('at 1200x900 it fits with no scroll, with Save, the help link and the version in view', async () => {
+    await openDialog(p)
+    const { scroll, client } = await size()
+    assert.equal(scroll, client)
+    for (const selector of [SAVE, '.dialog small.ui-tweaks-version', '.dialog a']) assert.equal(await inView(selector), true, selector)
+    await closeDialogWith(p, 'Cancel', DIALOG)
+  })
+
+  it('at 1366x650 Save stays in view and at most 105 px is below the fold', async () => {
+    await p.setViewportSize({ width: 1366, height: 650 })
+    await openDialog(p)
+    const { scroll, client } = await size()
+    // Firefox lays the dialog's controls out about 20 px taller in all.
+    const most = IS_FIREFOX ? 125 : 105
+    assert.ok(scroll - client <= most, `${scroll - client} px below the fold`)
+    assert.equal(await inView(SAVE), true)
+    await closeDialogWith(p, 'Cancel', DIALOG)
+  })
+
+  it(`below ${ONE_COLUMN_BELOW_PX} px wide the columns stack`, async () => {
+    await p.setViewportSize({ width: ONE_COLUMN_BELOW_PX - 40, height: 900 })
+    await openDialog(p)
+    const [left, right] = await columns()
+    assert.equal(left.x, right.x)
+    await closeDialogWith(p, 'Cancel', DIALOG)
+  })
+
+  it('the page raised no error', () => assert.deepEqual(errors, []))
+})
+
+describe('with Adjustable Grid Labels', { concurrency: false }, () => {
+  let context, p
+
+  before(async () => {
+    ;({ context, p } = await open(['adjustable-grid-labels.user.js', SCRIPT_FILE]))
+    await p.locator(GRID_LABELS_BUTTON).waitFor({ state: 'attached' })
+  })
+  after(async () => { await context.close() })
+  closeDialogsAFailedCaseOpens(() => p)
+
+  it('Wrap buttons is disabled', async () => {
+    await openDialog(p)
+    assert.equal(await box(p, 'wrapButtons').isDisabled(), true)
+    assert.match(await wrapNote(p), /already wraps this row/)
+    await closeDialogWith(p, 'Cancel', DIALOG)
   })
 })

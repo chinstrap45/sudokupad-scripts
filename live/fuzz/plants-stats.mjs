@@ -1,10 +1,11 @@
 // The numbers of the planted-bug harness (#727): per plant, how many of its seeded runs caught it and how long the median run took, for one fuzz configuration or
 // more side by side. Not a check itself.
 //
-/** @typedef {{ plant: string, caught: boolean, seconds: number, other?: boolean, replayed?: boolean }} Run */
+/** @typedef {{ plant: string, caught: boolean, seconds: number, other?: boolean, replayed?: boolean, timedOut?: boolean }} Run */
 
-// A run is `{ plant, caught, seconds, other?, replayed? }`: `seconds` is the hunt's time (to the catch, or the whole budget when it caught nothing), `other` a failure that is
-// not the plant's (counted as a miss), `replayed` whether the catch's own path failed again (absent when nobody checked).
+// A run is `{ plant, caught, seconds, other?, replayed?, timedOut? }`: `seconds` is the hunt's time (to the catch, or the whole budget when it caught nothing), `other` a failure that is
+// not the plant's (counted as a miss), `replayed` whether the catch's own path failed again (absent when nobody checked),
+// `timedOut` that the hunt or the replay passed its time limit (#1830).
 
 // The median time to catch over `runs`, a miss counting as slower than every catch: null when the middle of the runs is a miss (more than half missed, or half of an even count).
 /** @param {{ caught: boolean, seconds: number }[]} runs */
@@ -51,6 +52,8 @@ function notes (runs) {
   if (checked > 0) lines.push(`${stats.reduce((n, s) => n + s.notReplayed, 0)} of ${checked} catches did not replay from their path`)
   const other = stats.reduce((n, s) => n + s.other, 0)
   if (other > 0) lines.push(`${other} runs ended on a failure that is not the plant's (counted as a miss)`)
+  const timedOut = runs.filter((r) => r.timedOut && !r.caught).length
+  if (timedOut > 0) lines.push(`${timedOut} runs timed out (counted as a miss)`)
   return lines
 }
 

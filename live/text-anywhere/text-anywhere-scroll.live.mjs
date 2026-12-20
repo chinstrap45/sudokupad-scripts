@@ -2,12 +2,12 @@ import { after, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
 import * as textAnywhere from './text-anywhere-fixtures.mjs'
-import { useBrowser } from '../session.mjs'
+import { chromiumOnly, useBrowser } from '../session.mjs'
 import { finishNote, gridPoint } from '../board.mjs'
 import { middleOf } from '../input.mjs'
 
 const { DIALOG, TEXT_BOX, TEXTS } = textAnywhere
-const { BOX_WIDTH_EM, BOX_LINES, LINE_HEIGHT } = createRequire(import.meta.url)('../../text-anywhere.user.js')
+const { BOX_WIDTH_EM, BOX_LINES, LINE_HEIGHT } = createRequire(import.meta.url)('../../src/text-anywhere/text-anywhere.js')
 // In cells from the grid's top left: a long one-line note, a tall note, a short note, and a cell clear of them all.
 const LONG_AT = [1.5, 4.5]
 const TALL_AT = [4.5, 4.5]
@@ -142,16 +142,17 @@ describe('Text Anywhere\'s note box', { concurrency: false }, () => {
     assert.deepEqual(await wheelsSeen(), [false], 'at the bottom, the wheel down reaches SudokuPad untouched')
   })
 
-  it('Ctrl+wheel over the tall note stays the browser\'s zoom: the note does not scroll and SudokuPad sees the wheel', async () => {
-    await moveTo(TALL_AT)
-    const before = (await note('line 1')).scrollTop
-    await wheelsSeen()
-    await p.keyboard.down('Control')
-    await p.mouse.wheel(0, -40)
-    await p.keyboard.up('Control')
-    assert.equal((await note('line 1')).scrollTop, before)
-    assert.equal((await wheelsSeen()).length, 1)
-  })
+  it('Ctrl+wheel over the tall note stays the browser\'s zoom: the note does not scroll and SudokuPad sees the wheel',
+    chromiumOnly('Firefox zooms the page on Ctrl+wheel and keeps the zoom, which moves every point the checks after it use'), async () => {
+      await moveTo(TALL_AT)
+      const before = (await note('line 1')).scrollTop
+      await wheelsSeen()
+      await p.keyboard.down('Control')
+      await p.mouse.wheel(0, -40)
+      await p.keyboard.up('Control')
+      assert.equal((await note('line 1')).scrollTop, before)
+      assert.equal((await wheelsSeen()).length, 1)
+    })
 
   it('with SudokuPad\'s settings dialog over the tall note, the wheel goes to the dialog and the note does not scroll', async () => {
     const before = (await note('line 1')).scrollTop

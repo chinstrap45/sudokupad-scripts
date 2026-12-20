@@ -14,6 +14,18 @@ export const FLOOR_MS = 1000
 // How long one click gets to show its effect before `clickUntil` clicks again. The throttle it absorbs is a few hundred ms.
 export const CLICK_TAKES_MS = 300
 
+// Guard every wait against a NaN (such as a missing script export) or negative duration, which would otherwise end the loop on the first read.
+/**
+ * @param {string} name
+ * @param {number} ms
+ * @param {boolean} [allowInfinity]
+ */
+function checkWait (name, ms, allowInfinity = false) {
+  if (typeof ms !== 'number' || !(ms >= 0) || (!allowInfinity && !Number.isFinite(ms))) {
+    throw new RangeError(`${name} must be a non-negative ${allowInfinity ? 'number' : 'finite number'}, got ${ms}`)
+  }
+}
+
 // Reads until the value equals `expected` (compared as JSON) and returns it. Otherwise it returns the last value
 // as soon as that value has stayed the same for `quietMs` after its last change, or for FLOOR_MS from the start
 // when it never changed, so the caller's assert fails on a page that has stopped, not after `timeoutMs`.
@@ -28,6 +40,8 @@ export const CLICK_TAKES_MS = 300
  * @returns {Promise<T>}
  */
 export async function settle (read, expected, timeoutMs = SETTLE_MS, quietMs = STABLE_MS) {
+  checkWait('timeoutMs', timeoutMs)
+  checkWait('quietMs', quietMs, true)
   const want = JSON.stringify(expected)
   const start = Date.now()
   const deadline = start + timeoutMs
@@ -64,6 +78,7 @@ export async function settle (read, expected, timeoutMs = SETTLE_MS, quietMs = S
  * @returns {Promise<T>}
  */
 export async function stable (read, timeoutMs = SETTLE_MS, equal = (a, b) => JSON.stringify(a) === JSON.stringify(b)) {
+  checkWait('timeoutMs', timeoutMs)
   const deadline = Date.now() + timeoutMs
   let value = await read()
   let changedAt = Date.now()
@@ -93,6 +108,7 @@ export async function stable (read, timeoutMs = SETTLE_MS, equal = (a, b) => JSO
  * @returns {Promise<T>}
  */
 export async function readUntil (read, holds, timeoutMs = SETTLE_MS) {
+  checkWait('timeoutMs', timeoutMs)
   const deadline = Date.now() + timeoutMs
   for (;;) {
     const reading = await read()
@@ -117,6 +133,8 @@ export async function readUntil (read, holds, timeoutMs = SETTLE_MS) {
  * @returns {Promise<T>}
  */
 export async function clickUntil (click, read, expected, deadlineMs, clickTakesMs = CLICK_TAKES_MS) {
+  checkWait('deadlineMs', deadlineMs)
+  checkWait('clickTakesMs', clickTakesMs)
   const deadline = Date.now() + deadlineMs
   let value
   do {

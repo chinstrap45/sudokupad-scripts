@@ -1,8 +1,12 @@
 name: Set up the repository
-description: Node from .nvmrc, the npm packages and, when asked, Playwright's Chromium. The workflow checks the repository out first, since a local action exists only once its files do.
+description: Node from .nvmrc, the npm packages and, when asked, Playwright's Chromium and Firefox. The workflow checks the repository out first, since a local action exists only once its files do.
 inputs:
   playwright:
     description: "'true' installs Chromium (cached by Playwright version) and its system packages, for a workflow that runs a browser."
+    required: false
+    default: 'false'
+  firefox:
+    description: "'true', beside playwright: 'true', also installs Firefox and its system packages (the watch's Firefox job)."
     required: false
     default: 'false'
 runs:
@@ -26,16 +30,22 @@ runs:
       uses: actions/cache/restore@v4
       with:
         path: ~/.cache/ms-playwright
-        key: playwright-${{ runner.os }}-${{ steps.playwright-version.outputs.version }}
+        key: playwright-${{ runner.os }}-${{ steps.playwright-version.outputs.version }}${{ inputs.firefox == 'true' && '-firefox' || '' }}
       if: ${{ inputs.playwright == 'true' }}
     - run: npx playwright install chromium
       shell: bash
       if: ${{ inputs.playwright == 'true' && steps.chromium-cache.outputs.cache-hit != 'true' }}
+    - run: npx playwright install firefox
+      shell: bash
+      if: ${{ inputs.firefox == 'true' && steps.chromium-cache.outputs.cache-hit != 'true' }}
     - uses: actions/cache/save@v4
       with:
         path: ~/.cache/ms-playwright
-        key: playwright-${{ runner.os }}-${{ steps.playwright-version.outputs.version }}
+        key: playwright-${{ runner.os }}-${{ steps.playwright-version.outputs.version }}${{ inputs.firefox == 'true' && '-firefox' || '' }}
       if: ${{ inputs.playwright == 'true' && steps.chromium-cache.outputs.cache-hit != 'true' }}
     - run: npx playwright install-deps chromium
       shell: bash
       if: ${{ inputs.playwright == 'true' }}
+    - run: npx playwright install-deps firefox
+      shell: bash
+      if: ${{ inputs.firefox == 'true' }}

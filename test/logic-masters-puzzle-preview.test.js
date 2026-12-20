@@ -3,7 +3,7 @@
 const test = require('node:test')
 const assert = require('node:assert/strict')
 const { setImmediate: nextTurn } = require('node:timers/promises')
-const { runQueue, currentAddress, imagesToDrop } = require('../logic-masters-puzzle-preview.user.js')
+const { runQueue, currentAddress, imagesToDrop } = require('../src/logic-masters-puzzle-preview/logic-masters-puzzle-preview.js')
 
 // Runs a queue holding one job per `[name, rank, status, clicked]` until it is empty. `log` holds each request, its answer a turn later, and each
 // pause's length, in the order they happened; no pause is waited out.

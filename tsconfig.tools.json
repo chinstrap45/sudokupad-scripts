@@ -3,6 +3,6 @@
   "compilerOptions": {
     "types": ["node"]
   },
-  "include": ["lib/**/*.js", "src/**/*.js", "types/**/*.d.ts", "*.user.js", "live/**/*.mjs", "test/**/*.js", "test/**/*.mjs"],
-  "exclude": ["lib/**/*.test.js", "color-by-digit.user.js"]
+  "include": ["lib/**/*.js", "src/**/*.js", "types/**/*.d.ts", "live/**/*.mjs", "test/**/*.js", "test/**/*.mjs"],
+  "exclude": ["lib/**/*.test.js"]
 }

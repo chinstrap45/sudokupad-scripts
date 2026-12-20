@@ -19,6 +19,7 @@
 //   penColors     the nine pen colors, `--puzzle-pencolor-N` as computed
 //   noteLooks     { color, background } the Text Anywhere panel shows (the color key marked current, the Background button's `aria-pressed`) while its tool is current with no note selected or open; null otherwise
 //   noteColors    the nine note colors, `--text-anywhere-color-N` as computed
+//   numberingPick   { row, col, rows, cols }: the cell Adjustable Grid Labels has saved as row 1 column 1, and the grid's size; null when none is saved
 //   uiTweaksOffNote  the text of the off-note in the UI Tweaks dialog the last 'ui tweaks dialog' action opened, read as it opened; null before any (the dialog is closed by the time a snapshot is read)
 //   noteBoxes     one { text, fill, expected } per finished note with a box: its computed fill, and the fill of the box color Text Anywhere has saved (`boxFill` of the stored value and the note's color), both as computed rgb text
 
@@ -131,14 +132,16 @@ export const RULES = [
   {
     name: 'undo-to-start',
     // All scripts: SudokuPad's own start is a board with nothing but its givens, which its serialized state leaves out. Pen strokes and cell colors ride the undo
-    // stack, so what is drawn goes too; Text Anywhere's notes are not read here (a note's undo mark is an invisible stroke that goes with the rest). One exception: Auto Color Cells' coloring of an unplayed puzzle is the board Undo
-    // rebuilds from, so in On mode a given may hold colors and nothing else.
+    // stack, so what is drawn goes too; Text Anywhere's notes are not read here (a note's undo mark is an invisible stroke that goes with the rest). Two exceptions: Auto Color Cells' coloring of an unplayed puzzle is the board Undo
+    // rebuilds from, so in On mode a given may hold colors and nothing else; and a cell's selection flag is left out, since a reload brings back the cells
+    // SudokuPad saved as selected with an empty undo stack (#1788), and a selection is no board content.
     check: ({ now }) => {
       if (now.page.undoDepth !== 0) return []
       const { mode, cells } = now.page.colorByDigit
-      const opening = (i) => colorsCells(mode) && cells[i]?.given && OPENING_CELL.test(now.page.cells[i])
+      const unselected = withoutCellSelection(now.page).cells
+      const opening = (i) => colorsCells(mode) && cells[i]?.given && OPENING_CELL.test(unselected[i])
       return [
-        ...now.page.cells.flatMap((cell, i) => (cell === '' || opening(i) ? [] : [`the undo stack is empty but cell ${i} still holds ${JSON.stringify(cell)}`])),
+        ...now.page.cells.flatMap((cell, i) => (unselected[i] === '' || opening(i) ? [] : [`the undo stack is empty but cell ${i} still holds ${JSON.stringify(cell)}`])),
         ...now.page.penDrawn.map((stroke) => `the undo stack is empty but a pen stroke is still drawn: ${stroke}`),
         ...cells.flatMap(({ colours }, i) => (colours.length === 0 || opening(i) ? [] : [`the undo stack is empty but cell ${i} is still colored ${colours.join(',')}`]))
       ]
@@ -215,6 +218,30 @@ export const RULES = [
       const [was, is] = [before.page.colorByDigit, now.page.colorByDigit]
       if (was.mode === is.mode || is.savedMode === is.mode) return []
       return [`the mode went from ${was.mode} to ${is.mode}, but ${is.savedMode} is saved`]
+    }
+  },
+  {
+    name: 'undo-keeps-mode',
+    // Auto Color Cells: an Undo moves the mode button only with the coloring it takes back (#1496). A mode press that left no undo step is not the Undo's to take
+    // back, an Undo of another step takes no color off a board that holds none, and a mode press enters no digit. The Undo straight after a Restart brings back a
+    // whole board. `undo all` is not read: its steps together can end on the colors they began with.
+    check: ({ now, before, action, earlier }) => {
+      if (action !== 'undo') return []
+      const [was, is] = [before.page.colorByDigit, now.page.colorByDigit]
+      if (was.mode === is.mode) return []
+      const moved = `an Undo took the mode from ${was.mode} to ${is.mode}`
+      const colors = ({ cells }) => JSON.stringify(cells.map((cell) => cell.colours))
+      if (colors(was) === colors(is)) return [`${moved} and changed no cell's color`]
+      return earlier?.action !== 'restart' && digitsChanged(is, was).length > 0 ? [`${moved} with more than a coloring: it changed a digit`] : []
+    }
+  },
+  {
+    name: 'numbering-pick-in-grid',
+    // Adjustable Grid Labels: the cell picked as row 1 column 1 is a cell of the grid; a press past it ends pick mode with nothing saved.
+    check: ({ now }) => {
+      const pick = now.page.numberingPick
+      if (!pick || (pick.row < pick.rows && pick.col < pick.cols)) return []
+      return [`row ${pick.row + 1} column ${pick.col + 1} is saved as the numbered cell of a grid of ${pick.rows} rows and ${pick.cols} columns`]
     }
   },
   {

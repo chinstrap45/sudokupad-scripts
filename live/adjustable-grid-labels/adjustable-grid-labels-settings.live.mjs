@@ -5,7 +5,7 @@ import { closeDialogWith, dialogButton, openScriptDialog, SAVE_SETTINGS_FRAME } 
 import { collectWarnings } from '../page.mjs'
 import { openWith, reloadWith, scriptSource, useBrowser } from '../session.mjs'
 import { settle } from '../settle.mjs'
-import { closeClean, DIALOG, expectedLabels, FILE, fontSize, LABELS, open, readLabels, plantEarlierInstall, savedKeys, sidesOf, withPlant } from './adjustable-grid-labels-fixtures.mjs'
+import { closeClean, DIALOG, expectedLabels, FILE, fontSize, LABELS, open, readLabels, plantEarlierInstall, savedKeys, sidesOf, toTenth, withPlant } from './adjustable-grid-labels-fixtures.mjs'
 
 const NAME = 'Adjustable Grid Labels'
 const ALL_SIDES = expectedLabels({ rows: 9, cols: 9, r1c1: [0, 0] })
@@ -53,6 +53,20 @@ describe('Adjustable Grid Labels\' settings dialog', { concurrency: false }, () 
     assert.equal(await field(p, 'highlightColor').inputValue(), '#ecedee')
     await closeDialogWith(p, 'Cancel', DIALOG)
     assert.deepEqual(await savedKeys(p), [])
+  })
+
+  it('changing only the Band color and saving leaves the numbers\' Color as it was, the page\'s text color included', async () => {
+    // An earlier install: Color is the empty string, which the color input cannot hold, so it shows the page's text color in its place (#1782).
+    await context.close()
+    ;({ context, p, errors } = await open(browser(), { seed: plantEarlierInstall }))
+    const look = () => p.evaluate((selector) => ({ fill: window.getComputedStyle(document.querySelector(selector)).fill, saved: Framework.getData('AdjustableGridLabels_color') }), LABELS)
+    const before = await look()
+    assert.deepEqual(before.saved, { v: 0, data: '' })
+    await openDialog(p)
+    await field(p, 'band').fill('#223388')
+    await closeDialogWith(p, 'Save', DIALOG)
+    assert.equal(await p.evaluate(() => Framework.getData('AdjustableGridLabels_bandColor').data), '#223388')
+    assert.deepEqual(await look(), before)
   })
 
   it('a new font size shows on the board after Save, every label shows at 60% and 20%, and survives a reload', async () => {
@@ -173,10 +187,10 @@ describe('Adjustable Grid Labels on an install from before the quiet look', { co
   beforeEach(async () => { ;({ context, p, errors } = await open(browser(), { seed: plantEarlierInstall })) })
   afterEach(() => closeClean({ context, errors }))
 
-  const look = () => p.evaluate(() => {
+  const look = async () => p.evaluate(() => {
     const text = window.getComputedStyle(document.querySelector('#adjustable-grid-labels text'))
     return { size: text.fontSize, weight: text.fontWeight, number: text.fill, band: window.getComputedStyle(document.querySelector('#adjustable-grid-labels rect')).fill }
-  })
+  }).then((read) => ({ ...read, size: toTenth(read.size) }))
   const EARLIER = { size: '32px', weight: '700', number: 'rgb(0, 0, 0)', band: 'rgb(228, 225, 216)' }
 
   it('keeps its look, saved as its own settings, through a reload; Restore defaults gives the quiet one', async () => {

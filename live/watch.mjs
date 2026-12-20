@@ -2,16 +2,21 @@
 // suite is no merge gate: a worker runs only the live files a change touches (`live/changed.mjs`), and this run is the backstop for the rest. Meant for a daily schedule.
 // SudokuPad is recorded again for every run (LIVE_REFRESH=1), since `?v=` may not move when its assets do (docs/research/sudokupad-version-signal.md).
 //
-// A red night that finds its issue still open (one title, whatever the SudokuPad version) comments on it instead of filing another. A night that cannot be called
+// `watch.yml` runs it once per browser (`LIVE_BROWSER`), and every title here names the browser (#1795), so a red Firefox night files its own issue while a Chrome one
+// is open. A run also writes the tests it skipped, with each skip line, into the job summary.
+//
+// A red night that finds its issue still open (one title a browser, whatever the SudokuPad version) comments on it instead of filing another. A night that cannot be called
 // green files one "did not run" issue, which stays open until read and is filed once: the suite could not get as far as the checks (no Chromium, a failed
 // recording, no version read), it exited 0 having run no tests, or the run before this one is over 36 hours old, which means GitHub skipped a night (the next
 // night's run says so, since a run that never started cannot). Exit 1 for all of those, so the night is red in Actions too.
 
+import { appendFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { cacheHome, liveVersion } from './cache.mjs'
 import { fileIssue, issueTrailer, REPO, run } from './issues.mjs'
+import { browserFrom } from './session.mjs'
 
 // Playwright looks for its browsers in `<cache home>/ms-playwright` on Linux, so moving the harness cache with
 // XDG_CACHE_HOME (live/cache.mjs) would move that lookup too. The pin is the folder it would use with XDG_CACHE_HOME unset.
@@ -53,6 +58,39 @@ export function failedChecks (tap) {
   return { checks, unrun }
 }
 
+// What an issue calls the browser `LIVE_BROWSER` names.
+const BROWSER_NAMES = { chromium: 'Chrome', firefox: 'Firefox' }
+/** @typedef {keyof typeof BROWSER_NAMES} BrowserName */
+
+// The skip lines of `node --test --test-reporter=tap` output. `# skipped` counts tests only: a suite skipped whole never registers its tests, so it is
+// counted apart. A `#` in a test's name is escaped, so the first bare ` # SKIP` starts the reason.
+/** @param {string} tap */
+const skipLines = (tap) => {
+  const lines = tap.split('\n')
+  const unescape = (text) => text.replace(/\\([#\\])/g, '$1')
+  return lines.flatMap((line, i) => {
+    const m = /^ *ok \d+ - (.*?) # SKIP(?: (.*))?$/.exec(line)
+    if (!m) return []
+    const end = lines.findIndex((l, j) => j > i && l.trim() === '...')
+    const suite = lines[i + 1]?.trim() === '---' && lines.slice(i + 2, end).some((l) => l.trim() === "type: 'suite'")
+    const reason = m[2] ? `: ${unescape(m[2])}` : ''
+    return [{ suite, text: `${unescape(m[1])}${suite ? ' (whole suite)' : ''}${reason}` }]
+  })
+}
+
+// What the job summary says of the tests a run skipped (live/README.md § The daily watch).
+/** @param {string} tap @param {BrowserName} browser */
+export const skipSummary = (tap, browser) => {
+  const title = `### Skipped in ${BROWSER_NAMES[browser]}`
+  const count = /^# skipped (\d+)$/m.exec(tap)?.[1]
+  if (count === undefined) return `${title}\n\nThe run printed no test summary, so the skip count is unknown.\n`
+  const skips = skipLines(tap)
+  const suites = skips.filter((s) => s.suite).length
+  const beside = suites ? `, and ${suites} whole suite${suites === 1 ? '' : 's'} (${suites === 1 ? 'its' : 'their'} tests are not in that count)` : ''
+  const list = skips.length ? `\n\`\`\`text\n${skips.map((s) => s.text).join('\n')}\n\`\`\`\n` : ''
+  return `${title}\n\n${count} test${count === '1' ? '' : 's'} skipped${beside}.\n${list}`
+}
+
 const TRAILER = issueTrailer('npm run watch:live', 'live/watch.mjs')
 
 const failingList = ({ checks, unrun }) => [
@@ -62,15 +100,14 @@ const failingList = ({ checks, unrun }) => [
 
 const day = (now) => new Date(now).toISOString().slice(0, 10)
 
-// One title whatever the version, and `once`: a night that is red while the issue is open posts `comment` on it instead of filing another, so the one issue names the
-// failing tests of every night it stayed open, and the SudokuPad version each ran against.
-export const LIVE_ISSUE_TITLE = 'Live tests fail: the nightly full suite is red'
-/** @param {string} version @param {{ checks: string[], unrun: string[] }} failed @param {{ now?: number }} [when] */
-export const issueFor = (version, failed, { now = Date.now() } = {}) => ({
-  title: LIVE_ISSUE_TITLE,
+// One title a browser whatever the version, and `once`: a night that is red while the issue is open posts `comment` on it instead of filing another, so the one issue
+// names the failing tests of every night it stayed open, and the SudokuPad version each ran against.
+/** @param {string} version @param {{ checks: string[], unrun: string[] }} failed @param {{ now?: number, browser?: BrowserName }} [when] */
+export const issueFor = (version, failed, { now = Date.now(), browser = 'chromium' } = {}) => ({
+  title: `Live tests fail in ${BROWSER_NAMES[browser]}: the nightly full suite is red`,
   once: true,
   body: [
-    `\`npm run test:live\` is red against SudokuPad ${version}, recorded again for the run. Failing checks:`,
+    `\`${browser === 'chromium' ? '' : `LIVE_BROWSER=${browser} `}npm run test:live\` is red against SudokuPad ${version}, recorded again for the run. Failing checks:`,
     '',
     ...failingList(failed),
     '',
@@ -79,14 +116,14 @@ export const issueFor = (version, failed, { now = Date.now() } = {}) => ({
   comment: [`Red again on ${day(now)}, on SudokuPad ${version}. Failing checks:`, '', ...failingList(failed)].join('\n')
 })
 
-// The fixed title is the dedupe key: `fileIssue` files an `once` issue only when no open issue has its title, and posts `comment` on the open one, so a second cause on a
-// night that already filed it (a skipped night, then a suite that would not start) is not lost.
-/** @param {string} version @param {string} why @param {{ now?: number }} [when] */
-export const didNotRunIssue = (version, why, { now = Date.now() } = {}) => ({
-  title: 'Watch did not run: the live suite could not be checked',
+// The title, one a browser, is the dedupe key: `fileIssue` files an `once` issue only when no open issue has its title, and posts `comment` on the open one, so a second
+// cause on a night that already filed it (a skipped night, then a suite that would not start) is not lost. watch.yml files the same title when a step before this fails.
+/** @param {string} version @param {string} why @param {{ now?: number, browser?: BrowserName }} [when] */
+export const didNotRunIssue = (version, why, { now = Date.now(), browser = 'chromium' } = {}) => ({
+  title: `Watch did not run in ${BROWSER_NAMES[browser]}: the live suite could not be checked`,
   once: true,
   body: [
-    `\`npm run watch:live\` could not check SudokuPad ${version}, so the next run tries again. The cause may be this machine (no Chromium, no network), a SudokuPad change that stopped the suite starting (the version tag gone, a control renamed) or GitHub not starting a scheduled run; what stopped it:`,
+    `\`npm run watch:live\` could not check SudokuPad ${version} in ${BROWSER_NAMES[browser]}, so the next run tries again. The cause may be this machine (no ${browser[0].toUpperCase()}${browser.slice(1)}, no network), a SudokuPad change that stopped the suite starting (the version tag gone, a control renamed) or GitHub not starting a scheduled run; what stopped it:`,
     '',
     why,
     '',
@@ -98,13 +135,13 @@ export const didNotRunIssue = (version, why, { now = Date.now() } = {}) => ({
 // A suite that could not get to its checks (or a version that could not be read) files the did-not-run issue: a bug for it would blame SudokuPad, which may or may
 // not be at fault. A suite that exited 0 having run no tests is the same, never a green night. A missed night files the same issue and still runs the suite.
 /**
- * @param {{ liveVersion: () => Promise<string>, now: () => number, previousRunAt: () => Promise<number | null>, runSuite: () => Promise<{ ok: boolean, output: string }>, fileIssue: (issue: ReturnType<typeof issueFor>) => Promise<unknown> }} seams
+ * @param {{ browser?: BrowserName, liveVersion: () => Promise<string>, now: () => number, previousRunAt: () => Promise<number | null>, runSuite: () => Promise<{ ok: boolean, output: string }>, writeSummary?: (text: string) => Promise<unknown>, fileIssue: (issue: ReturnType<typeof issueFor>) => Promise<unknown> }} seams
  * @returns {Promise<string>} 'green', 'red', 'did-not-run' or 'missed-night'
  */
-export async function watch ({ liveVersion, now, previousRunAt, runSuite, fileIssue }) {
+export async function watch ({ browser = 'chromium', liveVersion, now, previousRunAt, runSuite, writeSummary = async () => {}, fileIssue }) {
   let version = 'unknown'
   const didNotRun = async (why) => {
-    await fileIssue(didNotRunIssue(version, why, { now: now() }))
+    await fileIssue(didNotRunIssue(version, why, { now: now(), browser }))
     return 'did-not-run'
   }
   try { version = await liveVersion() } catch (e) { return didNotRun(`the version could not be read: ${e.message}`) }
@@ -114,19 +151,21 @@ export async function watch ({ liveVersion, now, previousRunAt, runSuite, fileIs
     const previous = await previousRunAt()
     if (previous !== null && now() - previous > MISSED_NIGHT_MS) {
       flagged = 'missed-night'
-      await fileIssue(didNotRunIssue(version, `no run of the watch between ${new Date(previous).toISOString()} and ${new Date(now()).toISOString()}: GitHub skipped a night, or the workflow was off.`, { now: now() }))
+      await fileIssue(didNotRunIssue(version, `no run of the watch between ${new Date(previous).toISOString()} and ${new Date(now()).toISOString()}: GitHub skipped a night, or the workflow was off.`, { now: now(), browser }))
     }
   } catch (e) {
     flagged = 'did-not-run'
-    await fileIssue(didNotRunIssue(version, `the run before this one could not be read, so a skipped night cannot be ruled out: ${e.message}`, { now: now() }))
+    await fileIssue(didNotRunIssue(version, `the run before this one could not be read, so a skipped night cannot be ruled out: ${e.message}`, { now: now(), browser }))
   }
   let result
   try { result = await runSuite() } catch (e) { return didNotRun(`the suite could not be started: ${e.message}`) }
   const { ok, output } = result
+  // The summary is extra: failing to write it must not keep a red night from being filed.
+  try { await writeSummary(skipSummary(output, browser)) } catch (e) { console.error(`watch:live: the job summary was not written: ${e.message}`) }
   if (!ok) {
     const failed = failedChecks(output)
     if (failed.checks.length === 0) return didNotRun(`the suite failed with no failing check (${failed.unrun.length} unrun): ${failed.unrun.join(', ') || 'see the workflow log'}`)
-    await fileIssue(issueFor(version, failed, { now: now() }))
+    await fileIssue(issueFor(version, failed, { now: now(), browser }))
     return 'red'
   }
   if (testsRan(output) === 0) return didNotRun('the suite exited 0 but ran no tests')
@@ -152,6 +191,9 @@ export async function previousRunAt (env, runGh = run) {
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const outcome = await watch({
+    browser: browserFrom(process.env),
+    // Off Actions there is no summary file, and the run's output is on the screen.
+    writeSummary: async (text) => { if (process.env.GITHUB_STEP_SUMMARY) await appendFile(process.env.GITHUB_STEP_SUMMARY, text) },
     liveVersion,
     now: () => Date.now(),
     previousRunAt: () => previousRunAt(process.env),

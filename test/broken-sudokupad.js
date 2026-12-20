@@ -9,6 +9,7 @@
 const assert = require('node:assert/strict')
 const vm = require('node:vm')
 const { readFileSync } = require('node:fs')
+const { sourceOf } = require('./script-from-src.js')
 
 class SudokuPadChanged extends Error {}
 // What the event `failEachListener` hands a listener throws on any read: the listener's own code failing.
@@ -29,7 +30,7 @@ function pageStandIn (record, depthLimit) {
         if (key === Symbol.toPrimitive) return () => ''
         if (key === Symbol.iterator) return function * () {}
         if (key === 'length') return 0
-        if (key === 'addEventListener') return (type, fn) => { if (typeof fn === 'function') record.add({ where: `${on} ${type} listener`, on, fn, listener: true, line: record.lineOf() }) }
+        if (key === 'addEventListener') return (type, fn) => { if (typeof fn === 'function') record.add({ where: `${on} ${type} listener`, on, fn, listener: true, at: record.placeOf() }) }
         if (depth >= depthLimit) return undefined
         const child = make('element', depth + 1)
         stored.set(key, child)
@@ -111,24 +112,26 @@ function sudokupadStandIn (features, record, broken) {
   return Object.fromEntries([...rootNames].map((name) => [name, node(name)]))
 }
 
-// Starts `file` (a script) on the working stand-in page. Returns `escaped`, each throw that left the script so far, as
-// `{ where, on, error }`; `added`, every way back into the script not yet taken, as `{ where, on, fn, listener, line }`, `line` being the
-// script's line that added a listener; `take`, which takes one of them with the event given and counts its throw; `warnings`, what the script warned in the console from then on; `startupWarnings`, what
+// Starts `file` (a `scriptFromSrc` bundle) on the working stand-in page. Returns `escaped`, each throw that left the script so far, as
+// `{ where, on, error }`; `added`, every way back into the script not yet taken, as `{ where, on, fn, listener, at }`, `at` being the
+// `{ line, column }` of the script that added a listener; `take`, which takes one of them with the event given and counts its throw; `warnings`, what the script warned in the console from then on; `startupWarnings`, what
 // it warned before then, where the guard's startup catch reports a throw that would otherwise have left the script; `broken`, whose
 // `now` changes SudokuPad; and `roots`, SudokuPad's roots the script declares (`Framework`, `ToolPen`), and `document`, on each of which a test may set a member.
 function startOnStandInPage (file, features, depthLimit = DEPTH) {
   const broken = { now: false }
   const added = []
-  // The line of the script a call came from, read off the stack, so a listener added by a shared block is told from the script's own.
-  const lineOf = () => {
+  // Where in the script a call came from, read off the stack, so a listener added by a shared module is told from the script's own.
+  const placeOf = () => {
     const limit = Error.stackTraceLimit
     Error.stackTraceLimit = 40
     const { stack } = new Error()
     Error.stackTraceLimit = limit
     const hit = stack.split('\n').map((frame) => frame.split(file + ':')[1]).find(Boolean)
-    return hit ? Number(hit.split(':')[0]) : null
+    if (!hit) return null
+    const [line, column] = hit.split(':').map((part) => parseInt(part, 10))
+    return { line, column }
   }
-  const record = { add: (entry) => added.push(entry), lineOf }
+  const record = { add: (entry) => added.push(entry), placeOf }
   const page = pageStandIn(record, depthLimit)
   const warnings = []
   const escaped = []
@@ -209,23 +212,11 @@ function failEachListener (file, features, on, /** @type {SetUp} */ setUp = () =
   })
 }
 
-// The lines of `file` inside a shared block (`// <lib:name>` to `// </lib:name>`), which the build wrote and the script's own code did not.
-function sharedLines (file) {
-  const lines = []
-  let inside = false
-  readFileSync(file, 'utf8').split('\n').forEach((text, index) => {
-    if (/^\s*\/\/ <lib:/.test(text)) inside = true
-    if (inside) lines.push(index + 1)
-    if (/^\s*\/\/ <\/lib:/.test(text)) inside = false
-  })
-  return new Set(lines)
-}
-
 // A dialog is built a few more levels down the page than a listener's walk goes, so its elements run out later.
 const DIALOG_DEPTH = 24
 
 // Starts `file`, presses its settings entry and lets the dialog open (SudokuPad keeps working), and returns what the script's own code
-// added to the dialog: `added` for the listeners (each `{ where, fn }`, a shared block's left out), `buttons` for the options it gave SudokuPad's
+// added to the dialog: `added` for the listeners (each `{ where, fn }`, a shared module's left out), `buttons` for the options it gave SudokuPad's
 // showDialog; `closes()`, how often the script has closed a dialog since; `opened`, whether the entry's handler was there to press; and the
 // rest as `startOnStandInPage` has it. `setUp` is handed SudokuPad's roots and the page's document first.
 // Blind to a dialog the script opens some other way than through its settings entry, and to a listener that a press in the dialog adds.
@@ -236,7 +227,7 @@ function openSettingsDialog (file, features, /** @type {SetUp} */ setUp = () => 
   page.roots.Framework.showDialog = ({ parts }) => { buttons = parts.find(({ tag }) => tag === 'options').options }
   page.roots.Framework.closeDialog = () => { closes++ }
   setUp(page.roots, page.document)
-  const shared = sharedLines(file)
+  const shared = ({ at }) => at !== null && /[\\/]lib[\\/]/.test(sourceOf(file, at.line, at.column))
   const before = page.added.length
   const entry = page.added.find(({ where }) => where === 'Framework.addSetting().handler')
   page.escaped.splice(0)
@@ -244,7 +235,7 @@ function openSettingsDialog (file, features, /** @type {SetUp} */ setUp = () => 
     page.take(entry)
     page.added.filter((added) => added.on === 'timer').forEach((timer) => page.take(timer))
   }
-  const dialog = page.added.slice(before).filter((added) => added.listener && added.on === 'element' && !shared.has(added.line))
+  const dialog = page.added.slice(before).filter((added) => added.listener && added.on === 'element' && !shared(added))
   closes = 0
   return { ...page, opened: Boolean(entry), dialog, buttons, closes: () => closes }
 }

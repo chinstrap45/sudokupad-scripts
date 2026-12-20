@@ -26,7 +26,7 @@ const DASH_KEY = 'PenColor_dash'
 
 const browser = useBrowser()
 
-describe('injected after Start Puzzle', { concurrency: false }, () => {
+describe('Pen Tool Extras outline: injected after Start Puzzle', { concurrency: false }, () => {
   let context, p, reader, errors, read, editor
 
   const saved = (key) => read((k) => Framework.getData(k), key)

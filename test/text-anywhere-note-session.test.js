@@ -6,13 +6,13 @@
 require('./fake-page-storage.js')
 const test = require('node:test')
 const assert = require('node:assert/strict')
-const { join } = require('node:path')
 const { quietly, quotaError } = require('./fake-store.js')
 const { sessionOn } = require('./note-session.js')
 
-const ROOT = join(__dirname, '..')
-const textAnywhere = require(join(ROOT, 'text-anywhere.user.js'))
-const { textNote, readNotes, notesTouched, noteBox, noteScreenBox, noteStyle, flagStyle, pieceKinds, parseMarkdown, NOTES_PREFIX, RESTARTED_PREFIX, INDEX_KEY } = textAnywhere
+const { entryOf } = require('../script-registry.js')
+const textAnywhere = require(entryOf('text-anywhere.user.js'))
+const { textNote, readNotes, notesTouched, noteBox, noteScreenBox, noteStyle, flagStyle, pieceKinds, parseMarkdown, RESTARTED_PREFIX } = textAnywhere
+const { INDEX_KEY, NOTES_PREFIX } = require('../lib/note-keys.js')
 
 const note = textNote([100, 50], '15', 3, 20)
 const oldStroke = { kind: 'stroke', color: 1, width: 6, opacity: 100, points: [[0, 50], [200, 50]] }

@@ -5,7 +5,7 @@ const crypto = require('node:crypto')
 const fs = require('node:fs')
 const path = require('node:path')
 const { compareVersions, headerField, headerVersion } = require('../userscript-header.js')
-const { RAW } = require('../tag-pictures.js')
+const { RAW } = require('../site-pages.js')
 const { HANDOVERS } = require('../script-registry.js')
 
 // color-by-digit.user.js, Auto Color Cells' old install address, stays frozen as its handover (#1620,

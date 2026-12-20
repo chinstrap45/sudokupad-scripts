@@ -37,6 +37,19 @@ describe('Adjustable Grid Labels\' button with the labels off', { concurrency: f
     assert.deepEqual(await buttonLook(p, BUTTON), OFF)
   })
 
+  it('the icon\'s numbers still follow a dark page', async () => {
+    const ink = () => p.locator(`${BUTTON} svg text`).first().evaluate((text) => window.getComputedStyle(text).fill)
+    await p.evaluate(() => {
+      const style = document.createElement('style')
+      style.id = 'planted-dark-page'
+      style.textContent = 'body { --dark-page-color: #000000 }'
+      document.head.appendChild(style)
+    })
+    assert.equal(await settle(ink, 'rgb(42, 42, 42)'), 'rgb(42, 42, 42)')
+    await p.evaluate(() => document.getElementById('planted-dark-page').remove())
+    assert.equal(await settle(ink, 'rgb(255, 255, 255)'), 'rgb(255, 255, 255)')
+  })
+
   it('its menu still opens with Settings…, and Choose r1c1… is off', async () => {
     await openMenu(p)
     assert.equal(await p.locator(`${MENU} [data-act="pick"]`).isDisabled(), true)
@@ -61,9 +74,11 @@ describe('Adjustable Grid Labels\' button when the labels turn off at a press', 
       const { getElem } = renderer
       // SudokuPad reads `getElem` on the same redraw (fog's `initFog`), so only a caller outside its files gets the error.
       renderer.getElem = function () {
-        // V8's stack: the message, this function, then its caller.
-        const caller = new Error().stack.split('\n')[2]
-        if (caller.includes(`${origin}/`)) return getElem.call(this)
+        // This function, then its caller; V8's stack starts with the message, Firefox's does not.
+        const stack = new Error().stack.split('\n')
+        const caller = stack[stack[0] === 'Error' ? 2 : 1]
+        // One of SudokuPad's `.js` files: Firefox names an injected script's frames by the page's own address.
+        if (caller.includes(`${origin}/`) && /\.js[?:]/.test(caller)) return getElem.call(this)
         throw new Error('planted')
       }
       // The redraw a loaded puzzle asks for, which changes no setting.

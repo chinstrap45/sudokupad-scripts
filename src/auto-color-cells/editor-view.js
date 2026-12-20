@@ -2,7 +2,7 @@
 import { MENU_ACTIVE_FILL, MENU_ACTIVE_INK, MENU_DIVIDER_HTML, MENU_FOOT_CSS, MENU_ROW_CSS } from '../../lib/arrow-menu.js'
 import { fillWithOpacity, renderColorBlock } from '../../lib/color-block.js'
 import { paletteNoteHtml } from '../../lib/palette.js'
-import { escapeHtml } from '../../lib/plain.js'
+import { escapeHtml } from '../../lib/basics.js'
 import { CELL_COLOR_OPACITY, renderChips } from './chips.js'
 import { CHIP_COLUMN_PX, CHIP_PX, CLASS_PREFIX } from './editor-css.js'
 import { NUMPAD_DIGITS, cellChips, keyOfDigitMap } from './groups.js'

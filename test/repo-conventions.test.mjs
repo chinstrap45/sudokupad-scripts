@@ -11,7 +11,7 @@ import { filesUnder, read, ROOT } from './repo-files.mjs'
 // tree as text. Blind to real SudokuPad: that the suites and scripts still work there is `npm run test:live`'s to show.
 const require = createRequire(import.meta.url)
 const { fakeStore } = require('./fake-store.js')
-const { scriptFiles, withoutLibBlocks } = require('../script-registry.js')
+const { scriptFiles, libsOf, ownCode, savesSettings } = require('../script-registry.js')
 const hits = (files, pattern) => files.flatMap((file) => read(file).split('\n').flatMap((text, index) => (pattern.test(text) ? [`${file}:${index + 1}`] : [])))
 const liveFiles = filesUnder('live', /\.m?js$/)
 const liveSuites = liveFiles.filter((file) => file.endsWith('.live.mjs'))
@@ -22,9 +22,9 @@ test('no live suite sets a phone-size viewport or SudokuPad\'s own dark mode', (
   assert.deepEqual(hits(liveSuites, /setting-darkmode/), [])
 })
 
-test('no live suite launches Chromium itself: live/session.mjs does', () => {
-  assert.deepEqual(hits(liveSuites, /\bchromium\s*\.\s*launch/), [])
-  assert.ok(hits(['live/session.mjs'], /\bchromium\s*\.\s*launch/).length > 0, 'session.mjs launches it')
+test('no live suite launches a browser itself: live/session.mjs does', () => {
+  assert.deepEqual(hits(liveSuites, /\b(chromium|firefox)\s*\.\s*launch/), [])
+  assert.ok(hits(['live/session.mjs'], /\bBROWSER_TYPES\[BROWSER\]\.launch/).length > 0, 'session.mjs launches it')
 })
 
 test('no unit test builds a store that reads undefined for a missing key, and the shared fake store reads null', () => {
@@ -47,10 +47,10 @@ test('every shared module has a test, and it imports the module', () => {
   }
 })
 
-test('every script that copies in lib:settings-dialog has a record in the live settings table, and the three dialog suites loop over the table', () => {
-  const copying = scriptFiles().filter((file) => read(file).includes('// <lib:settings-dialog>'))
-  assert.ok(copying.includes('ui-tweaks.user.js'), 'UI Tweaks has a settings dialog')
-  assert.deepEqual(copying.filter((file) => !SETTINGS_SCRIPTS.some((record) => record.file === file)), [])
+test('every script that imports lib/settings-dialog.js has a record in the live settings table, and the three dialog suites loop over the table', () => {
+  const importing = scriptFiles().filter((file) => libsOf(file).includes('settings-dialog') && savesSettings(file))
+  assert.ok(importing.includes('ui-tweaks.user.js'), 'UI Tweaks has a settings dialog')
+  assert.deepEqual(importing.filter((file) => !SETTINGS_SCRIPTS.some((record) => record.file === file)), [])
   for (const suite of ['settings-shell', 'settings-copy-paste', 'attacks-storage']) {
     const text = read(`live/${suite}.live.mjs`)
     assert.match(text, /SETTINGS_SCRIPTS/, `${suite} loops over the records`)
@@ -69,18 +69,16 @@ test('every script declares its features through the shared guard', () => {
   const scripts = scriptFiles()
   assert.ok(scripts.length >= 7, scripts.join(', '))
   for (const file of scripts) {
-    const source = read(file)
-    assert.match(source, /\/\/ <lib:sudokupad>/, file)
-    assert.match(withoutLibBlocks(source), /createGuard\(\{ script: SCRIPT_ID, [^\n]*features: FEATURES \}\)/, file)
+    assert.ok(libsOf(file).includes('sudokupad'), file)
+    assert.match(ownCode(file), /createGuard\(\{ script: SCRIPT_ID, [^\n]*features: FEATURES \}\)/, file)
   }
 })
 
 test('the tests read the script list from the registry, and the contract test loops over it', () => {
   const tests = filesUnder('test', /\.test\.m?js$/).filter((file) => !['test/script-registry.test.js', 'test/repo-conventions.test.mjs'].includes(file))
   assert.ok(tests.length > 30, `${tests.length} test files are read`)
-  // A listing of the root by extension, or a regex over the lib block markers, is the registry's or the sync tool's grammar written again. A pattern for `@version` is
-  // test/userscript-header.test.js's to catch.
-  assert.deepEqual(hits(tests, /endsWith\('\.user\.js'\)|<lib:\(/), [])
+  // A listing of the root by extension is the registry's written again. A pattern for `@version` is test/userscript-header.test.js's to catch.
+  assert.deepEqual(hits(tests, /endsWith\('\.user\.js'\)/), [])
   assert.match(read('test/script-contract.test.js'), /for \(const \w+ of scriptFiles\(\)\)|scriptFiles\(\)\.(map|forEach|filter)/)
 })
 
@@ -128,6 +126,17 @@ test('GLOSSARY.md opens with Shared and SudokuPad, each section is in alphabetic
   assert.deepEqual(sections.slice(0, 2).map((section) => section.title), ['Shared', 'SudokuPad'])
   for (const { title, terms } of sections) assert.deepEqual(terms, [...terms].sort((a, b) => a.localeCompare(b)), `${title} is alphabetical`)
   assert.deepEqual(sections.flatMap((section) => section.entries).filter((entry) => entry.length > 600), [])
+})
+
+// Reads a literal name at the start of a line, given to `describe` or to a file's own `group` helper.
+test('no two test files give `describe` or `group` the same top-level name', () => {
+  const files = ['test', 'live', 'lib'].flatMap((dir) => filesUnder(dir, /\.(test|live|smoke|tampermonkey)\.m?js$/))
+  assert.ok(files.length > 100, `${files.length} test files are read`)
+  const homes = new Map()
+  for (const file of files) {
+    for (const [, , name] of read(file).matchAll(/^(?:describe|group)\(\s*(['"`])((?:\\.|(?!\1).)*)\1/gm)) homes.set(name, new Set(homes.get(name)).add(file))
+  }
+  assert.deepEqual([...homes].filter(([, where]) => where.size > 1).map(([name, where]) => `${name}: ${[...where].join(', ')}`), [])
 })
 
 test('.audit-ignore.md cites a test by its title, never a line number', () => {

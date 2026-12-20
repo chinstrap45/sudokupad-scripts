@@ -1,6 +1,6 @@
 // A running script: the saved sizing of the open puzzle, the fit of the page and what keeps it fitted.
 import { currentPuzzleKey } from '../../lib/store.js'
-import { writeStyle } from '../../lib/write-style.js'
+import { writeStyle } from '../../lib/basics.js'
 import { addSettingsEntry } from '../../lib/settings-dialog.js'
 import { offerWelcomeBar } from '../../lib/welcome-bar.js'
 import { ID } from './ids.js'
@@ -16,10 +16,12 @@ import { TARGET_PX, FONT_BAR_GAP_PX, CORNER_PX, TEXT_CLASS, STYLE, computedStyle
 const RESIZE_MS = 100
 
 /**
- * Starts the script on a SudokuPad page: `guard`, its `features` and the script's `id`, `name` and `version` are the entry file's.
- * @param {{ guard: any, features: Record<string, any>, script: { id: string, name: string, version: string } }} entry
+ * Starts the script on a SudokuPad page: `guard` and the script's `id`, `name` and `version` are the entry file's.
+ * @param {any} guard
+ * @param {{ id: string, name: string, version: string }} script
  */
-export function runRules ({ guard, features, script }) {
+export function runPage (guard, script) {
+  const { features } = guard
   const { fit: rulesFit, refit: rulesRefit, sizing: savedSizing, savedMaxSize, welcomeBar, settings: settingsEntry } = features
   const state = { limits: noLimits() }
   // The sizing store reads null and drops a write once its feature is off, so a failing store leaves the fit running on the default.

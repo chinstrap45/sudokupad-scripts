@@ -10,7 +10,16 @@ const { toOklab } = require('../lib/oklab.js')
 const { sessionOn } = require('./note-session.js')
 const { withoutPath } = require('./unit-start.js')
 const { failEachListener } = require('./broken-sudokupad.js')
-const { snapAxis, gridLines, SNAP_PX, nudgeStep, NUDGE_PX, NUDGE_SHIFT_PX, HELD_REPEAT_MS, HELD_RAMP_MS, NUDGE_MAX_PX, NUDGE_SHIFT_MAX_PX, lackingInternals, FEATURES, TOOL_NAME, toolNamesFor, wantsTextTool, readNotes, loadNotes, noteSession, touchIndex, readIndex, saveNotesTo, saveChangesTo, NOTES_PREFIX, RESTARTED_PREFIX, CHANGES_PREFIX, INDEX_KEY, DEFAULT_COLOR, DEFAULT_WIDTH, MIN_WIDTH, MAX_WIDTH, DEFAULT_OPACITY, savedColorNumber, readColor, readWidth, readBackground, textSizeFor, noteOpacityPercent, HIT_MARGIN_PX, grownBox, noteAtPoint, pointerSpeed, isPlacing, SNAP_MAX_SPEED, SPEED_WINDOW_MS, lockedAxis, axisLocked, viewShift, WINDOW_PAD_PX, textNote, textRect, noteBox, parseMarkdown, closedSymbols, closedText, isSmallRectangle, RECTANGLE_CLICK_PX, symbolJustTyped, rawOffset, toggledCheck, notesTouched, panelLooks, lookTarget, noteChanged, noteHold, notesAfterClose, indexAfterKeep, followKept, touchesBox, placedNote, boardView, screenPoint, SHOWN_AT, resizedNote, autoSized, CORNERS, reachablePoint, noteScreenBox, DRAWN_SIZE, isClick, CLICK_SLOP, SUDOKUPAD_PEN_COLORS, dialogDefaults, copiedPenColors, presetOptions, noteColorSet, readableShade, shadedAgainst, startColorSet, hasSavedData, copiedSettings, pastedSettings, READERS, PRESET_LABELS, COLORS_KEY, WIDTH_KEY, OPACITY_KEY, OUTLINE_KEY, MIN_OPACITY, MAX_OPACITY, readOpacity, OUTLINES, DEFAULT_OUTLINE, OUTLINE_LABELS, readOutline, haloShadow, OUTLINE_EM, BOX_KEY, FRAME_KEY, BOX_PRESETS, DEFAULT_BOX_COLOR, readBoxColor, boxChoice, boxFill, readFrame, frameShadow, renderSamplePicks, FRAME_COLOR, BOX_YELLOW, FONT_KEY, FONTS, DEFAULT_FONT, FIXED_FONT_STACK, readFont, noteFontFamily, renderFontChoice, sizeStep, steppedNote, newNoteWidth, nextNoteWidth, REFERENCE_GRID, clearAsk, LOOKS, tableKeys, pasteReaders, withPasted, readLooks, changedRows, COLOR_KEY, BACKGROUND_KEY, copyOldKeys, withNewKeys, penColorSet, readNoteColorSet, noteBackdrop, noteStyle, NOTE_OWN_COLOR_VAR, flagStyle, pieceKinds, saveLook, SIZE_SHOWN_KEY, OPACITY_SHOWN_KEY, diffItems, unapplyChange } = require('../text-anywhere.user.js')
+const { snapAxis, gridLines, SNAP_PX, nudgeStep, NUDGE_PX, NUDGE_SHIFT_PX, NUDGE_MAX_PX, NUDGE_SHIFT_MAX_PX, FEATURES, TOOL_NAME, toolNamesFor, wantsTextTool, readNotes, loadNotes, noteSession, saveNotesTo, saveChangesTo, RESTARTED_PREFIX, DEFAULT_COLOR, DEFAULT_WIDTH, MIN_WIDTH, MAX_WIDTH, DEFAULT_OPACITY, savedColorNumber, readColor, readWidth, readBackground, textSizeFor, noteOpacityPercent, HIT_MARGIN_PX, grownBox, noteAtPoint, pointerSpeed, isPlacing, SNAP_MAX_SPEED, SPEED_WINDOW_MS, lockedAxis, axisLocked, viewShift, WINDOW_PAD_PX, textNote, textRect, noteBox, parseMarkdown, closedSymbols, closedText, isSmallRectangle, RECTANGLE_CLICK_PX, symbolJustTyped, rawOffset, toggledCheck, notesTouched, panelLooks, lookTarget, noteChanged, noteHold, notesAfterClose, indexAfterKeep, followKept, touchesBox, placedNote, boardView, screenPoint, SHOWN_AT, resizedNote, autoSized, CORNERS, reachablePoint, noteScreenBox, DRAWN_SIZE, isClick, CLICK_SLOP, dialogDefaults, copiedPenColors, presetOptions, noteColorSet, readableShade, offBoardInk, shadedAgainst, startColorSet, hasSavedData, copiedSettings, READERS, PRESET_LABELS, COLORS_KEY, WIDTH_KEY, OPACITY_KEY, OUTLINE_KEY, MIN_OPACITY, MAX_OPACITY, readOpacity, OUTLINES, DEFAULT_OUTLINE, OUTLINE_LABELS, readOutline, haloShadow, OUTLINE_EM, BOX_KEY, FRAME_KEY, BOX_PRESETS, DEFAULT_BOX_COLOR, readBoxColor, boxChoice, boxFill, readFrame, frameShadow, renderSamplePicks, FRAME_COLOR, BOX_YELLOW, FONT_KEY, FONTS, DEFAULT_FONT, FIXED_FONT_STACK, readFont, noteFontFamily, renderFontChoice, sizeStep, steppedNote, newNoteWidth, nextNoteWidth, REFERENCE_GRID, clearAsk, LOOKS, readLooks, COLOR_KEY, BACKGROUND_KEY, copyOldKeys, withNewKeys, penColorSet, readNoteColorSet, noteBackdrop, noteStyle, NOTE_OWN_COLOR_VAR, flagStyle, pieceKinds, saveLook, SIZE_SHOWN_KEY, OPACITY_SHOWN_KEY, diffItems, unapplyChange } = require('../src/text-anywhere/text-anywhere.js')
+const { CHANGES_PREFIX, INDEX_KEY, NOTES_PREFIX } = require('../lib/note-keys.js')
+const { HELD_RAMP_MS, HELD_REPEAT_MS } = require('../lib/panel.js')
+const { SUDOKUPAD_PEN_COLORS } = require('../lib/pen-presets.js')
+const { readIndex, touchIndex } = require('../lib/puzzle-index.js')
+const { pastedSettings } = require('../lib/settings-dialog.js')
+const { changedRows, pasteReaders, tableKeys, withPasted } = require('../lib/settings-table.js')
+const { lackingInternals } = require('../lib/sudokupad.js')
+const { guardId, ownCode } = require('../script-registry.js')
+const { scriptFromSrc } = require('./script-from-src.js')
 const readPaste = (text) => pastedSettings(text, READERS, withNewKeys)
 /** @typedef {Parameters<typeof steppedNote>[0]} TextNote */
 
@@ -557,7 +566,7 @@ test('an install has saved data once any note, color choice or look is saved, un
     // SudokuPad's Restart saves an empty list on an install that has never had a note.
     assert.equal(hasSavedData(fakeStore({ [key]: [] })), false, `${key}, empty`)
   }
-  const id = require('../script-registry.js').guardId(fs.readFileSync(path.join(__dirname, '..', 'text-anywhere.user.js'), 'utf8'))
+  const id = guardId(ownCode('text-anywhere.user.js'))
   assert.equal(hasSavedData(fakeStore({ [`${id}-notice`]: 'x' })), false, 'a dismissed notice is no note, color or look')
 })
 
@@ -1616,7 +1625,7 @@ test('without one internal, only the features that need it are lacking', () => {
 const textToolPicked = ({ Framework }) => { Framework.app.tool = TOOL_NAME }
 
 test('a window listener of Text Anywhere whose own code throws turns its feature off, and the throw stays in the script', () => {
-  const runs = failEachListener(path.join(__dirname, '..', 'text-anywhere.user.js'), FEATURES, 'window', textToolPicked)
+  const runs = failEachListener(scriptFromSrc('text-anywhere.user.js'), FEATURES, 'window', textToolPicked)
   assert.ok(runs.length >= 15, runs.map(({ where }) => where).join(', '))
   for (const { where, escaped } of runs) assert.deepEqual(escaped.map(({ error }) => String(error)), [], where)
   // Most listeners act only mid-gesture; the ones that read their event at once show the throw turning the Text Anywhere tool off.
@@ -2228,4 +2237,16 @@ test('one change per gesture: a held size key, a typing session and a delete eac
   // A delete: the note emptied and closed.
   const deleted = oneChange([a, b], notesAfterClose([a, b], 0, a, '').notes)
   assert.deepEqual(deleted.map(({ at, removed, added }) => [at, removed.length, added.length]), [[0, 1, 0]])
+})
+
+test('an off-board note in the default color takes the light ink where it reads; a chosen color is only shaded', () => {
+  assert.equal(offBoardInk('#525252', '#000000', true), '#dddddd')
+  assert.equal(offBoardInk('rgb(82, 82, 82)', '#000000', true), '#dddddd', 'the same color written another way')
+  assert.equal(offBoardInk('#525252', '#ffffff', true), null, 'a white page keeps the note\'s own')
+  assert.equal(offBoardInk('#123456', '#000000', true), readableShade('#123456', '#000000'), 'color 2 changed by the solver')
+  assert.equal(offBoardInk('#e87cf1', '#000000', true), null, 'color 2 in Pen colors keeps its bright pink hue')
+  assert.equal(offBoardInk('#cc3344', '#000000', true), readableShade('#cc3344', '#000000'), 'chromatic color 2 keeps its hue')
+  assert.equal(offBoardInk('#525252', '#000000', false), readableShade('#525252', '#000000'), 'another color number set to dark gray')
+  assert.equal(offBoardInk('#000000', '#000000'), readableShade('#000000', '#000000'), 'another color number')
+  assert.equal(offBoardInk('#e87cf1', '#000000'), null, 'a chosen color that reads is left alone')
 })

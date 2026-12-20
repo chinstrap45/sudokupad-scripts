@@ -1,5 +1,5 @@
 import { savedHex } from '../../lib/color-math.js'
-import { isPlainObject } from '../../lib/plain.js'
+import { isPlainObject } from '../../lib/basics.js'
 import { loadIndexed, saveIndexed, forgetIndexed } from '../../lib/puzzle-index.js'
 import { savedBoolean, tableKeys, tableDefaults, readTable, copiedTable, pasteReaders, saveRow, saveTable } from '../../lib/settings-table.js'
 import { loadEnveloped, saveEnveloped } from '../../lib/store.js'

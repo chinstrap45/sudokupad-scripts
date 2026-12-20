@@ -92,7 +92,9 @@ export function labelPlacements (labels, cellSize, bands, inkOf) {
 
 // The band of each side that is on, as a rectangle in board units: `band` thick, from `reach` past the grid's edge outward. `reach` is how far each side stands
 // out from the grid (`pairedReach` reads it off the puzzle's drawing), so a band and its labels sit clear of the drawing; a reach of 0 or less, or no `reach`,
-// moves nothing.
+// moves nothing. `border` is half the puzzle's outer border's width, which is drawn centred on the grid's edge: no band starts nearer than that, so it never
+// paints over the border's outer half (#1783). Past a reach that is larger, the art itself covers the border. `frameHole` stays at the reach: the strip between
+// it and a band is the dark frame's own color.
 // A band runs on past the grid's end into the corner it shares with a neighbouring side that is on, out to that side's outer edge, so the two join as one piece;
 // a corner beside a side that is off is left alone.
 /**
@@ -101,10 +103,11 @@ export function labelPlacements (labels, cellSize, bands, inkOf) {
  * @param {Record<string, boolean>} sides
  * @param {number} band
  * @param {Reach} [reach]
+ * @param {number} [border]
  */
-export function bandRects ({ rows, cols }, cellSize, sides, band, reach = {}) {
+export function bandRects ({ rows, cols }, cellSize, sides, band, reach = {}, border = 0) {
   const [width, height] = [cols * cellSize, rows * cellSize]
-  const from = (side) => reachOf(reach, side)
+  const from = (side) => Math.max(reachOf(reach, side), border)
   // `0 - n` below and in `frameHole`, not `-n`: a reach of 0 must read as 0 and not -0.
   const into = (side) => (sides[side] ? from(side) + band : 0)
   const [left, right, top, bottom] = [into('left'), into('right'), into('top'), into('bottom')]
@@ -134,19 +137,20 @@ export function fitDecision (before, extent, view) {
 }
 
 // With a side off, the bands run the board's whole box on their length, so no white is left past the grid's end. SudokuPad fits the box to what the SVG draws,
-// in steps (docs/research/adjustable-grid-labels/box-and-bands.md), so a rect to the box's edge would be fitted out again each time. A line's stroke is not
-// in what it fits to, nor is what the SVG itself clips: each such band also has a line across its thickness at its far end, stroked wider than the
-// board, painted by a gradient that is clear up to a unit before the end (inside the band's own rect) and the band's color from the end on, so the box clips the rest. The corner where two bands join is left as it is.
-// `paint` is the gradient's vector. All four sides on need none.
+// in steps (docs/research/adjustable-grid-labels/box-and-bands.md), so a rect to the box's edge would be fitted out again each time. What a filter paints is
+// not in what it fits to, nor is what the SVG itself clips: each such band also has a line across its thickness at its far end, unstroked, with a filter that
+// floods `flood`, from a unit before the end (inside the band's own rect) to past the board, in the band's color, so the box clips the rest. A wide stroke
+// would not do: Firefox counts strokes in the bounds SudokuPad fits to, and Chromium does not (#1810). The corner where two bands join is left as it is.
+// All four sides on need none.
 const RUN_SLACK = 64
 /** @param {Band[]} bands */
 export function bandRuns (bands) {
   if (bands.length === SIDES.length) return []
-  const width = 2 * (Math.max(...bands.map((rect) => Math.max(rect.width, rect.height))) + RUN_SLACK)
+  const reach = Math.max(...bands.map((rect) => Math.max(rect.width, rect.height))) + RUN_SLACK
   return bands.map(({ side, x, y, width: w, height: h }) => (
     side === 'top' || side === 'bottom'
-      ? { side, x1: x + w, y1: y, x2: x + w, y2: y + h, width, paint: { x1: x + w - 1, y1: 0, x2: x + w, y2: 0 } }
-      : { side, x1: x, y1: y + h, x2: x + w, y2: y + h, width, paint: { x1: 0, y1: y + h - 1, x2: 0, y2: y + h } }
+      ? { side, x1: x + w, y1: y, x2: x + w, y2: y + h, flood: { x: x + w - 1, y, width: reach + 1, height: h } }
+      : { side, x1: x, y1: y + h, x2: x + w, y2: y + h, flood: { x, y: y + h - 1, width: w, height: reach + 1 } }
   ))
 }
 

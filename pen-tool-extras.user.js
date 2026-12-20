@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Pen Tool Extras
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      1.34.2
+// @version      1.34.16
 // @author       ChinStrap
 // @description  Adds to SudokuPad's pen tool: customizable pen colors, dashed and arrow lines, and marks at cell centers, on cell edges and at grid corners. It turns SudokuPad's pen tool on.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/pen-tool-extras.html
@@ -52,11 +52,7 @@ var __exports = (() => {
     EDGE_CYCLE: () => EDGE_CYCLE,
     FEATURES: () => FEATURES,
     FULL_WIDTH_VALUES: () => FULL_WIDTH_VALUES,
-    HELD_RAMP_MS: () => HELD_RAMP_MS,
-    HELD_REPEAT_MS: () => HELD_REPEAT_MS,
-    HELD_SLIDER_MAX_STEPS: () => HELD_SLIDER_MAX_STEPS,
     HIT_FLOOR_PX: () => HIT_FLOOR_PX,
-    HOLD_TO_EDIT_MS: () => HOLD_TO_EDIT_MS,
     LINE_HIT_RADIUS: () => LINE_HIT_RADIUS,
     LINE_HIT_RADIUS_MAX: () => LINE_HIT_RADIUS_MAX,
     LINE_MODES: () => LINE_MODES,
@@ -72,7 +68,6 @@ var __exports = (() => {
     PRESET_LABELS: () => PRESET_LABELS,
     READERS: () => READERS,
     SETTINGS: () => EFFECT_SETTINGS,
-    SUDOKUPAD_PEN_COLORS: () => SUDOKUPAD_PEN_COLORS,
     THICKNESS: () => THICKNESS,
     TRAY_CLASS: () => TRAY_CLASS,
     VERSION: () => VERSION,
@@ -95,7 +90,6 @@ var __exports = (() => {
     cornerStorage: () => cornerStorage,
     crossPoint: () => crossPoint,
     crossTo: () => crossTo,
-    darkenColor: () => darkenColor,
     digitKeyPen: () => digitKeyPen,
     directionCharOf: () => directionCharOf,
     draftWithBox: () => draftWithBox,
@@ -109,7 +103,6 @@ var __exports = (() => {
     holdsLineOfType: () => holdsLineOfType,
     holdsMark: () => holdsMark,
     isEdgeActs: () => isEdgeActs,
-    lackingInternals: () => lackingInternals,
     lineIdentityOf: () => lineIdentityOf,
     linePoints: () => linePoints,
     lineReplaceActs: () => lineReplaceActs,
@@ -123,14 +116,11 @@ var __exports = (() => {
     normalizePen: () => normalizePen,
     pageAfterSave: () => pageAfterSave,
     pageSwatch: () => pageSwatch,
-    parseColor: () => parseColor,
-    pastedSettings: () => pastedSettings,
     penCharOn: () => penCharOn,
     penNumber: () => penNumber,
     penPageOf: () => penPageOf,
     penValuesOf: () => penValuesOf,
     planActs: () => planActs,
-    presetColorSet: () => presetColorSet,
     readPenColors: () => readPenColors,
     readSettings: () => readSettings,
     renderEditor: () => renderEditor,
@@ -140,7 +130,6 @@ var __exports = (() => {
     renderPanelSliders: () => renderPanelSliders,
     renderSettingsButton: () => renderSettingsButton,
     saveChangedSettings: () => saveChangedSettings,
-    saveRow: () => saveRow,
     segmentNear: () => segmentNear,
     settingDefaults: () => settingDefaults,
     shapePath: () => shapePath,
@@ -153,8 +142,20 @@ var __exports = (() => {
     whenReady: () => whenReady
   });
 
+  // lib/boot.js
+  function inBrowser(start) {
+    if (typeof document !== "undefined") start();
+  }
+  function onSudokuPad(start) {
+    inBrowser(() => {
+      if (typeof Framework !== "undefined") return start();
+      document.addEventListener("DOMContentLoaded", () => {
+        if (typeof Framework !== "undefined") start();
+      }, { once: true });
+    });
+  }
+
   // lib/color-math.js
-  // <lib:color-math>
   var clamp255 = (x) => Math.max(0, Math.min(255, x));
   var COLOR_FUNCTION = /^(rgb|hsl)a?\(([^)]*)\)$/;
   var HEX_DIGITS = /^#([0-9a-f]{3}|[0-9a-f]{6})$/;
@@ -191,10 +192,8 @@ var __exports = (() => {
     return channels.some(Number.isNaN) ? null : channels.map((x) => Math.round(clamp255(x)));
   }
   var toHex = (rgb) => "#" + rgb.map((x) => Math.round(clamp255(x)).toString(16).padStart(2, "0")).join("");
-  // </lib:color-math>
 
-  // lib/plain.js
-  // <lib:plain>
+  // lib/basics.js
   var isPlainObject = (value) => Boolean(value) && typeof value === "object" && !Array.isArray(value);
   var rem = (value) => Math.round(value * 100) / 100;
   var typedIntoField = (event) => Boolean(event.target && event.target.closest && event.target.closest("input, textarea, select, [contenteditable]"));
@@ -205,10 +204,18 @@ var __exports = (() => {
   var SECONDARY_HELD = 2;
   var DIALOG_PURPLE = "#6b3fa0";
   var MIN_TARGET_PX = 24;
-  // </lib:plain>
+  function writeStyle(id, css, doc = document) {
+    let style = doc.getElementById(id);
+    if (!style) {
+      style = doc.createElement("style");
+      style.id = id;
+      doc.head.appendChild(style);
+    }
+    style.textContent = css;
+  }
+  var wrapIndex = (index, delta, count) => ((index + delta) % count + count) % count;
 
   // lib/oklab.js
-  // <lib:oklab>
   var LIGHTNESS_FACTOR = 0.75;
   var GAMUT_EDGE = 1e-6;
   var toLinear = (c) => {
@@ -256,10 +263,8 @@ var __exports = (() => {
     const lab = toOklab(rgb.map(clamp255));
     return atLightness(lab, lab[0] * LIGHTNESS_FACTOR);
   }
-  // </lib:oklab>
 
   // lib/pen-presets.js
-  // <lib:pen-presets>
   var SUDOKUPAD_PEN_COLORS = Object.freeze({
     1: "#1f8020",
     2: "#e87cf1",
@@ -323,10 +328,8 @@ var __exports = (() => {
     return { ...darkerPageColors(pages[page], readCell), preset };
   }
   var PRESETS_LEFT_OUT = "the Darker page presets are left out";
-  // </lib:pen-presets>
 
   // lib/settings-table.js
-  // <lib:settings-table>
   var savedBoolean = (data) => typeof data === "boolean" ? data : void 0;
   function sameValue(a, b) {
     return a === b || isPlainObject(a) && isPlainObject(b) && Object.keys(a).every((name) => a[name] === b[name]);
@@ -346,10 +349,8 @@ var __exports = (() => {
     else store.setData(row.key, value);
   }
   var saveTable = (store, rows, values) => rows.forEach((row) => saveRow(store, row, values[row.name]));
-  // </lib:settings-table>
 
   // lib/color-set.js
-  // <lib:color-set>
   var CUSTOM = "custom";
   var hexColor = (text) => {
     const rgb = parseColor(text);
@@ -386,10 +387,8 @@ var __exports = (() => {
     return JSON.stringify(copied);
   }
   var colorSetCss = (colors, varOf) => [":root:root {", ...PEN_COLOR_NUMBERS.map((n) => `  ${varOf(n)}: ${colors[n]};`), "}"].join("\n");
-  // </lib:color-set>
 
   // lib/palette.js
-  // <lib:palette>
   var colorTool = () => Framework.app?.tools?.colour;
   var BAD_PALETTE = "SudokuPad's color palette has no pages of color keys";
   function palettePages() {
@@ -421,10 +420,8 @@ var __exports = (() => {
     }
   }
   var readCellColor = (key) => readRootColor(`--cell-color-${key}`);
-  // </lib:palette>
 
   // lib/sudokupad.js
-  // <lib:sudokupad>
   var NOTICE_HOST_ID = "sudokupad-scripts-notices";
   var SUDOKUPAD_PURPLE = "#6a1b9a";
   var REPORT_URL = "https://github.com/chinstrap45/sudokupad-scripts/issues/new";
@@ -777,23 +774,8 @@ ${stack}`;
       return reasons.map((reason) => reason.label);
     }, offNote, onOff, probe, start, catchStartup, storeFor, dialogsFor };
   }
-  // </lib:sudokupad>
-
-  // lib/write-style.js
-  // <lib:write-style>
-  function writeStyle(id, css, doc = document) {
-    let style = doc.getElementById(id);
-    if (!style) {
-      style = doc.createElement("style");
-      style.id = id;
-      doc.head.appendChild(style);
-    }
-    style.textContent = css;
-  }
-  // </lib:write-style>
 
   // lib/press-end.js
-  // <lib:press-end>
   var RELEASE_EVENTS = ["pointerup", "pointercancel", "mouseup", "touchend"];
   var PRESS_END_EVENTS = ["pointerup", "pointercancel"];
   function dropUntilPressEnds(types, target = window) {
@@ -811,10 +793,8 @@ ${stack}`;
     target.addEventListener("pointerdown", stop, true);
     types.forEach((type) => target.addEventListener(type, drop, true));
   }
-  // </lib:press-end>
 
   // lib/press-claim.js
-  // <lib:press-claim>
   var PRESS_CLAIM_ATTRIBUTE = "data-sudokupad-scripts-press-claimed";
   var pressClaimCount = () => Number(document.documentElement.getAttribute(PRESS_CLAIM_ATTRIBUTE)) || 0;
   var pressIsClaimed = () => document.documentElement.getAttribute(PRESS_CLAIM_ATTRIBUTE) !== null;
@@ -829,10 +809,8 @@ ${stack}`;
       else document.documentElement.removeAttribute(PRESS_CLAIM_ATTRIBUTE);
     };
   }
-  // </lib:press-claim>
 
   // lib/settings-dialog.js
-  // <lib:settings-dialog>
   var SETTINGS_SECTION = { name: "chinstrapsscripts", label: "ChinStrap's Script Settings" };
   var FALLBACK_GROUP = "experimental";
   var TITLE_MUTED = "#777";
@@ -997,8 +975,9 @@ ${stack}`;
   };
   var titleButton = (act, word, picture) => `<button type="button" data-act="${act}" title="${word} settings" aria-label="${word} settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${picture}</svg>${word}</button>`;
   var AUTHOR = "ChinStrap";
-  function renderDialogTitle({ prefix, name }) {
-    return `<style>${dialogTitleCss(prefix)}</style><div class="${prefix}title-row"><span><b>${name}</b></span><span ${STATUS_ATTRIBUTE} role="status"></span><span class="${prefix}tools">${titleButton("copy-settings", "Copy", COPY_PASTE_PICTURES.copy)}${titleButton("paste-settings", "Paste", COPY_PASTE_PICTURES.paste)}</span></div>`;
+  function renderDialogTitle({ prefix, name, copyPaste = true }) {
+    const tools = copyPaste ? `<span class="${prefix}tools">${titleButton("copy-settings", "Copy", COPY_PASTE_PICTURES.copy)}${titleButton("paste-settings", "Paste", COPY_PASTE_PICTURES.paste)}</span>` : "";
+    return `<style>${dialogTitleCss(prefix)}</style><div class="${prefix}title-row"><span><b>${name}</b></span>${tools}</div><div ${STATUS_ATTRIBUTE} role="status"></div>`;
   }
   var BARE_BUTTON = "background: none !important; border: none !important; box-shadow: none !important; margin: 0 !important; width: auto !important; min-width: 0 !important; height: auto !important; cursor: pointer;";
   var ERROR_LOG_ATTRIBUTE = 'data-role="error-log"';
@@ -1132,6 +1111,8 @@ ${stack}`;
     const tools = `.${prefix}tools`;
     return [
       `.${prefix}title-row { display: flex; align-items: center; gap: 12px; }`,
+      // The name takes the room, so the buttons sit at the right end.
+      `.${prefix}title-row > span:first-child { flex: 1; }`,
       `${tools} { display: flex; align-items: center; gap: 4px; }`,
       `.${prefix}off-note { margin: 6px 0; font-size: .85rem; color: ${TITLE_MUTED}; }`,
       `.${prefix}off-note:empty { display: none; }`,
@@ -1141,9 +1122,10 @@ ${stack}`;
       `${tools} button:focus-visible { outline: 2px solid ${SUDOKUPAD_PURPLE} !important; outline-offset: 0; }`,
       `${tools} svg { width: 18px; height: 18px; }`,
       `${tools} svg * { fill: none !important; }`,
-      // A flex item with no intrinsic width: a long message wraps in the room the title leaves and never widens the dialog.
-      `.${prefix}title-row ${STATUS_SELECTOR} { flex: 1 1 0; min-width: 0; contain: inline-size; text-align: right; font-size: .8rem; color: ${TITLE_MUTED}; }`,
-      `.${prefix}title-row ${STATUS_SELECTOR}[data-tone="error"] { color: ${STATUS_ERROR_COLOR}; font-weight: 600; }`
+      // With no intrinsic width a long message wraps and never widens the dialog. An empty line has no height and no margin.
+      `.${prefix}title-row + ${STATUS_SELECTOR} { text-align: left; contain: inline-size; font-size: .8rem; color: ${TITLE_MUTED}; }`,
+      `.${prefix}title-row + ${STATUS_SELECTOR}:not(:empty) { margin-top: 4px; }`,
+      `.${prefix}title-row + ${STATUS_SELECTOR}[data-tone="error"] { color: ${STATUS_ERROR_COLOR}; font-weight: 600; }`
     ].join("\n");
   }
   function dialogFieldsCss(bodyId, switches = false) {
@@ -1233,13 +1215,28 @@ ${stack}`;
         /** @type {NodeListOf<HTMLButtonElement>} */
         dialog.querySelectorAll(TAB_STOPS)
       ).filter((el) => el.tabIndex >= 0 && !el.disabled && el.getClientRects().length > 0);
-      const [end, start] = event.shiftKey ? [stops[0], stops.at(-1)] : [stops.at(-1), stops[0]];
       const focused = doc.activeElement;
-      if (focused !== end && focused !== dialog && dialog.contains(focused)) return;
+      const at = stops.indexOf(
+        /** @type {HTMLButtonElement} */
+        focused
+      );
+      if (at < 0 && focused !== dialog && dialog.contains(focused)) return;
       event.preventDefault();
-      start.focus();
+      moveFocus(stops, at, event.shiftKey ? -1 : 1, doc);
     };
     doc.addEventListener("keydown", onKey);
+  }
+  function moveFocus(stops, at, step, doc) {
+    const from = at >= 0 || step > 0 ? at : stops.length;
+    for (let i = 1; i <= stops.length; i++) {
+      const next = stops[(from + step * i + stops.length) % stops.length];
+      next.focus({ preventScroll: true, focusVisible: true });
+      if (doc.activeElement !== next) continue;
+      if (next.tagName === "INPUT") /** @type {unknown} */
+      next.select();
+      if (!next.closest(".dialog-options")) next.scrollIntoView({ block: "nearest" });
+      return;
+    }
   }
   function actOnKeyClick(button, handler) {
     let pressed = false;
@@ -1255,6 +1252,26 @@ ${stack}`;
     });
   }
   var hasSwitchPicture = (doc) => Boolean(doc.defaultView?.getComputedStyle(doc.documentElement).getPropertyValue(SWITCH_PICTURE_PROPERTY).trim());
+  function wireDialog(dialog, { buttons, off, name, acts }, { doc, win }) {
+    setOffNote(dialog, off);
+    showErrorLogLinks(dialog, win);
+    for (const type of ["change", "click"]) dialog.addEventListener(type, () => showErrorLogLinks(dialog, win));
+    keepOverlayPressOffGrid(dialog, win);
+    wireActs(
+      dialog,
+      /** @type {any} */
+      acts,
+      win
+    );
+    const row = dialog.querySelector(".dialog-options");
+    if (row) {
+      row.querySelectorAll("button").forEach((button, index) => {
+        button.dataset.role = buttons[index].role;
+        actOnKeyClick(button, buttons[index].handler);
+      });
+    }
+    keepFocusInDialog(dialog, name, doc);
+  }
   function showSettingsDialog(framework, { prefix, name, version, detailsPage, bodyId, styleId, css, centerOverBoard = true, off, changed, save, snapshot, feature, copyPaste, restore, extraButtons = [], onClosed }, { doc = document, win = window } = {}) {
     if (typeof snapshot !== "function") throw new Error(`${name}: a settings dialog needs a snapshot`);
     if (!Array.isArray(off)) throw new Error(`${name}: a settings dialog needs the guard's off list`);
@@ -1306,10 +1323,6 @@ ${stack}`;
       /** @type {HTMLElement} */
       body.closest(".dialog")
     );
-    setOffNote(dialog, off);
-    showErrorLogLinks(dialog, win);
-    for (const type of ["change", "click"]) dialog.addEventListener(type, () => showErrorLogLinks(dialog, win));
-    keepOverlayPressOffGrid(dialog, win);
     const clearOnEdit = (event) => {
       if (event.type !== "click" || event.target?.closest?.("button")) clearError();
     };
@@ -1318,22 +1331,12 @@ ${stack}`;
       /** @type {Element} */
       event.target
     ));
-    wireActs(dialog, { ...copyPaste, snapshot, feature }, win);
     if (onClosed) watchDialogClosed(body, onClosed, feature, { doc, win });
-    const row = dialog?.querySelector(".dialog-options");
-    if (row) {
-      row.querySelectorAll("button").forEach((button, index) => {
-        button.dataset.role = buttons[index].role;
-        actOnKeyClick(button, buttons[index].handler);
-      });
-    }
-    keepFocusInDialog(dialog, name, doc);
+    wireDialog(dialog, { buttons, off, name, acts: { ...copyPaste, snapshot, feature } }, { doc, win });
     return body;
   }
-  // </lib:settings-dialog>
 
   // lib/color-block.js
-  // <lib:color-block>
   var SWATCH_PX = 34;
   var SWATCH_GAP_PX = 4;
   var PICKER_COLUMNS = 3;
@@ -1374,10 +1377,8 @@ ${stack}`;
       `${at("swatch")}::-moz-color-swatch { border: none; border-radius: 5px; }`
     ].join("\n");
   }
-  // </lib:color-block>
 
   // lib/hold-to-edit.js
-  // <lib:hold-to-edit>
   var HOLD_TO_EDIT_MS = 1e3;
   var HOLD_TO_EDIT_SLOP_PX = 10;
   var PICKER_INPUT_REM = 2.4;
@@ -1501,10 +1502,8 @@ ${stack}`;
     });
     return { endEditMode };
   }
-  // </lib:hold-to-edit>
 
   // lib/pen-claims.js
-  // <lib:pen-claims>
   var PEN_CLAIMS = {
     // SudokuPad's own lines, edge X marks and cell circle and cross.
     sudokuPad: { values: ["1", "2", "3", "4", "5", "6", "7", "8", "9", "a", "b", "c", "d", "e", "f", "g"] },
@@ -1517,13 +1516,11 @@ ${stack}`;
     cornerBottomRight: { values: ["u", "x"] },
     cornerFar: { values: ["v", "y"] },
     cellDot: { values: ["z"] },
-    // Text Anywhere's undo mark (lib/undo-marks.js), always on r1c1. SudokuPad stores it and draws nothing.
+    // Text Anywhere's undo mark (src/text-anywhere/undo-marks.js), always on r1c1. SudokuPad stores it and draws nothing.
     textAnywhereUndoMark: { values: ["\xDF"], row: 0, col: 0 }
   };
-  // </lib:pen-claims>
 
   // lib/pen-marks.js
-  // <lib:pen-marks>
   var PEN_EDGE_MARKS = {
     3: { midpoint: [0.5, 1], added: PEN_CLAIMS.edgeRight.values },
     4: { midpoint: [1, 0.5], added: PEN_CLAIMS.edgeBottom.values },
@@ -1550,15 +1547,100 @@ ${stack}`;
     }
     return null;
   }
-  // </lib:pen-marks>
 
-  // lib/wrap-index.js
-  // <lib:wrap-index>
-  var wrapIndex = (index, delta, count) => ((index + delta) % count + count) % count;
-  // </lib:wrap-index>
+  // lib/slider-row.js
+  var SLIDER_TRACK_REM = 0.8;
+  var SLIDER_THUMB_REM = 1.1;
+  var SLIDER_THUMB_RING_REM = 0.2;
+  var SLIDER_ROW_HEIGHT_REM = 1.4;
+  var WEDGE_SVG = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 10' preserveAspectRatio='none'><polygon points='0,4.5 100,1.5 100,8.5 0,5.5' fill='${SUDOKUPAD_PURPLE}'/></svg>`;
+  var WEDGE_PICTURE = `url("data:image/svg+xml,${encodeURIComponent(WEDGE_SVG)}") center / 100% 100% no-repeat`;
+  var FADE_PICTURE = `linear-gradient(to right, color-mix(in srgb, ${SUDOKUPAD_PURPLE} 8%, transparent), ${SUDOKUPAD_PURPLE})`;
+  var TRACK_SHAPE = `height: ${SLIDER_TRACK_REM}rem; border: none; border-radius: ${SLIDER_TRACK_REM / 2}rem;`;
+  var THUMB_SHAPE = `box-sizing: border-box; width: ${SLIDER_THUMB_REM}rem; height: ${SLIDER_THUMB_REM}rem; border-radius: 50%; background: #fff; border: ${SLIDER_THUMB_RING_REM}rem solid ${SUDOKUPAD_PURPLE};`;
+  function sliderRowMarkup(sliderRow, shown, { id, label, range, value }) {
+    return shown ? `<div class="${sliderRow}" title="${label}"><input type="range" id="${id}" aria-label="${label}" tabindex="-1" min="${range.min}" max="${range.max}" step="${range.step}" value="${value}"></div>` : `<div class="${sliderRow}" data-empty></div>`;
+  }
+  function sliderCss({ sliderRow, wedgeSlider, fadeSlider }) {
+    return [
+      `.${sliderRow} { display: flex; align-items: center; gap: 0.4rem; height: ${SLIDER_ROW_HEIGHT_REM}rem; }`,
+      `.${sliderRow} input { flex: 1; min-width: 0; margin: 0; height: ${SLIDER_ROW_HEIGHT_REM}rem; background: transparent; outline: none; -webkit-appearance: none; appearance: none; }`,
+      `.${sliderRow} input::-webkit-slider-runnable-track { ${TRACK_SHAPE} }`,
+      `.${sliderRow} input::-moz-range-track { ${TRACK_SHAPE} }`,
+      `#${wedgeSlider}::-webkit-slider-runnable-track { background: ${WEDGE_PICTURE}; }`,
+      `#${wedgeSlider}::-moz-range-track { background: ${WEDGE_PICTURE}; }`,
+      ...fadeSlider ? [`#${fadeSlider}::-webkit-slider-runnable-track { background: ${FADE_PICTURE}; }`, `#${fadeSlider}::-moz-range-track { background: ${FADE_PICTURE}; }`] : [],
+      `.${sliderRow} input::-webkit-slider-thumb { -webkit-appearance: none; margin-top: ${rem((SLIDER_TRACK_REM - SLIDER_THUMB_REM) / 2)}rem; ${THUMB_SHAPE} }`,
+      `.${sliderRow} input::-moz-range-thumb { ${THUMB_SHAPE} }`
+    ];
+  }
+  function installSliderGuards(sliders, doc = document, win = window) {
+    doc.addEventListener("mousemove", (event) => {
+      if (
+        /** @type {Element} */
+        event.target.closest(sliders)
+      ) event.stopPropagation();
+    }, true);
+    win.addEventListener("pointerup", () => {
+      const focused = (
+        /** @type {HTMLElement | null} */
+        doc.activeElement
+      );
+      if (focused && focused.matches(`${sliders} input`)) focused.blur();
+    }, true);
+  }
 
-  // lib/slider-keys.js
-  // <lib:slider-keys>
+  // lib/panel.js
+  var TRAY_COLOR = "#efeaf4";
+  var PANEL_BUTTON_REM = 4;
+  var COLOR_BUTTON_REM = 2.5;
+  var PANEL_BUTTON_MARGIN_REM = 0.15;
+  var PANEL_CELL_REM = rem(PANEL_BUTTON_REM + 2 * PANEL_BUTTON_MARGIN_REM);
+  var COLOR_CELL_REM = rem(COLOR_BUTTON_REM + 2 * PANEL_BUTTON_MARGIN_REM);
+  var PANEL_HEIGHT_REM = 4 * PANEL_CELL_REM;
+  var PANEL_COLUMNS = 3;
+  var COLOR_ROWS = 3;
+  var CONTROLS_ROW = COLOR_ROWS + 1;
+  var SLIDERS_ROW = CONTROLS_ROW + 1;
+  var CONTROLS_GAP_REM = 0.75;
+  var TRAY_RADIUS_PX = 14;
+  var SELECTED_RING_PX = 3;
+  var PICKER_INSET_PX = 4;
+  var PRESS_SCALE = 0.97;
+  var PRESS_MS = 120;
+  var TRAY_REACH_REM = 0.25;
+  var TRAY_PADDING_REM = 0.4;
+  var TRAY_TOP_REM = rem(CONTROLS_GAP_REM + PANEL_BUTTON_MARGIN_REM - TRAY_PADDING_REM);
+  function panelCss({ panel, colorButton, controlButtons, pressButtons, tray, sliders, sliderRow, picker, wedgeSlider, fadeSlider }) {
+    const rows = [[1, 2, 3, COLOR_ROWS], [7, 8, 9, 1]];
+    const pressable = [`${panel} ${colorButton}`, controlButtons, ...pressButtons ? [pressButtons] : []].join(", ");
+    const pressed = `:is(${pressable}):active`;
+    return [
+      `${panel} { display: grid !important; grid-template-columns: repeat(${PANEL_COLUMNS}, ${PANEL_CELL_REM}rem); grid-template-rows: repeat(${COLOR_ROWS}, ${COLOR_CELL_REM}rem) ${rem(CONTROLS_GAP_REM + PANEL_CELL_REM)}rem 1fr; height: ${PANEL_HEIGHT_REM}rem !important; padding: 0 !important; box-sizing: border-box; justify-items: center; align-items: center; position: relative; }`,
+      `${panel} > .button-row { display: contents !important; }`,
+      `${panel} button[data-key="0"], ${panel} button[data-control="delete"] { display: none !important; }`,
+      // Each color button keeps `position: relative`, since its color line is its `::after`.
+      `${panel} ${colorButton} { position: relative; width: ${PANEL_BUTTON_REM}rem !important; height: ${COLOR_BUTTON_REM}rem !important; min-width: 0 !important; margin: ${PANEL_BUTTON_MARGIN_REM}rem !important; }`,
+      // The selected color keeps a white face and takes a ring, since a dark color vanishes on SudokuPad's purple fill. An inset shadow takes no room, so no button moves.
+      `${panel} ${colorButton}.current { background-color: #fff; box-shadow: inset 0 0 0 ${SELECTED_RING_PX}px ${SUDOKUPAD_PURPLE}; }`,
+      `${panel} .${picker} input { width: calc(${PANEL_BUTTON_REM}rem - ${2 * PICKER_INSET_PX}px); height: calc(${COLOR_BUTTON_REM}rem - ${2 * PICKER_INSET_PX}px); }`,
+      `${controlButtons} { grid-row: ${CONTROLS_ROW}; align-self: end; position: relative; z-index: 1; display: flex; align-items: center; justify-content: center; width: ${PANEL_BUTTON_REM}rem; height: ${PANEL_BUTTON_REM}rem; min-height: 0; margin: ${PANEL_BUTTON_MARGIN_REM}rem; padding: 0; background-color: var(--body-bg); color: ${SUDOKUPAD_PURPLE}; }`,
+      `.${tray} { grid-row: ${CONTROLS_ROW} / ${SLIDERS_ROW + 1}; grid-column: 1 / ${PANEL_COLUMNS + 1}; position: absolute; inset: 0; z-index: 0; margin: ${TRAY_TOP_REM}rem -${TRAY_REACH_REM}rem 0; background: ${TRAY_COLOR}; border-radius: ${TRAY_RADIUS_PX}px; }`,
+      // With no sliders the tray ends under the controls, as far past their margin as the other sides: an absolutely placed box needs its end line, or it runs to the panel's edge.
+      `${panel}:not(:has(.${sliders})) .${tray} { grid-row: ${CONTROLS_ROW} / ${SLIDERS_ROW}; margin-bottom: -${rem(TRAY_PADDING_REM - PANEL_BUTTON_MARGIN_REM)}rem; }`,
+      // SudokuPad's Keypad Flipped swaps the first and third rows of colors with a transform on each `.button-row`, which has no box here, so the rows are swapped by grid row.
+      ...rows.flatMap(([a, b, c, row]) => [a, b, c].map((key) => `.setting-flipkeypad ${panel} button[data-key="${key}"] { grid-row: ${row} / span 1; }`)),
+      `.${sliders} { grid-row: ${SLIDERS_ROW}; grid-column: 1 / ${PANEL_COLUMNS + 1}; justify-self: stretch; align-self: stretch; position: relative; z-index: 1; box-sizing: border-box; margin: ${PANEL_BUTTON_MARGIN_REM}rem ${PANEL_BUTTON_MARGIN_REM}rem ${TRAY_PADDING_REM}rem; }`,
+      `${pressable} { transition: transform ${PRESS_MS}ms ease-out; }`,
+      `${pressed} { transform: scale(${PRESS_SCALE}); }`,
+      `@media (prefers-reduced-motion: reduce) { ${pressable} { transition: none; } ${pressed} { transform: none; } }`,
+      `.${sliders} { padding: 0 0.8rem; display: flex; flex-direction: column; justify-content: space-evenly; color: ${SUDOKUPAD_PURPLE}; }`,
+      ...sliderCss({ sliderRow, wedgeSlider, fadeSlider })
+    ];
+  }
+  var SETTINGS_ICON_VIEWBOX = "-1.51 -2.63 27.882 27.882";
+  var SETTINGS_ICON = '<path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/>';
+  var SETTINGS_ICON_SVG = `<svg viewBox="${SETTINGS_ICON_VIEWBOX}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${SETTINGS_ICON}</svg>`;
   var SLIDER_STEP_KEYS = { "+": 1, "=": 1, "-": -1 };
   var steppedSlider = ({ min, max, step }, value, direction) => Math.min(max, Math.max(min, value + direction * step));
   var onSliderStep = ({ min, max, step }, value) => typeof value === "number" && value >= min && value <= max && Number.isInteger((value - min) / step);
@@ -1589,7 +1671,6 @@ ${stack}`;
       }
     };
   }
-  // </lib:slider-keys>
 
   // src/pen-tool-extras/settings.js
   var THICKNESS = { min: 1, max: 16, step: 0.5, fallback: 5 };
@@ -1732,29 +1813,16 @@ ${stack}`;
   var GRID_SELECTOR = "#svgrenderer";
   var PEN_LAYER = "#cell-pen";
   var SVG_NAMESPACE = "http://www.w3.org/2000/svg";
-  var guard;
-  var steps;
-  var savedData;
-  var dialogs;
-  var scriptVersion;
-  var restyle = () => {
-  };
-  var saveDraft = () => {
-  };
-  var syncPanel = () => {
-  };
-  var openSettingsDialog = () => {
-  };
-  function bindRuntime(live) {
-    guard = live.guard;
-    scriptVersion = live.version;
-    steps = guard.features;
-    savedData = guard.storeFor(steps.saved);
-    dialogs = guard.dialogsFor(steps.settings);
-    restyle = live.applyStyle;
-    saveDraft = live.saveSettings;
-    syncPanel = live.syncPenPanel;
-    openSettingsDialog = live.openSettings;
+  function createRuntime(guard, { version }) {
+    const steps = guard.features;
+    return {
+      guard,
+      scriptVersion: version,
+      steps,
+      // The saved data is read and written only here: with the saved settings off nothing is read, so the defaults show, and nothing is kept.
+      savedData: guard.storeFor(steps.saved),
+      dialogs: guard.dialogsFor(steps.settings)
+    };
   }
 
   // src/pen-tool-extras/mark-rules.js
@@ -1986,7 +2054,8 @@ ${stack}`;
   }
   var PEN_SETTING = "toolpen";
   var SETTINGS_TIMEOUT_MS = 1e4;
-  async function turnPenToolOn() {
+  async function turnPenToolOn(runtime) {
+    const { steps } = runtime;
     if (steps.penTool.off) return;
     try {
       await whenReady(() => Framework.settingsInitialized, { timeoutMs: SETTINGS_TIMEOUT_MS, what: "SudokuPad's settings" });
@@ -2026,127 +2095,19 @@ ${stack}`;
   };
   var penColorVar = (n) => `--puzzle-pencolor-${n}`;
   var active = { ...SUDOKUPAD_SET, preset: UNSAVED, fromPreset: UNSAVED };
-  var dialogPalette = () => steps.colors.off ? { pages: [], note: "" } : readPalettePages(SCRIPT_ID);
-  function adoptColors(set) {
+  function dialogPalette(runtime) {
+    const { steps } = runtime;
+    return steps.colors.off ? { pages: [], note: "" } : readPalettePages(SCRIPT_ID);
+  }
+  function setActiveColors(set) {
     active = set;
-    restyle();
     refreshPickers(CLASS_PREFIX, (n) => set.colors[n]);
-  }
-  function saveColors(set) {
-    savedData.setData(COLORS_KEY, storedColorSet(set));
-    adoptColors(set);
-  }
-  function savePenColor(pen, value) {
-    saveColors(editedColorSet(active, pen, value));
   }
   var endPenEditMode = () => {
   };
-  function installPenPickers() {
-    endPenEditMode = installHoldToEdit({ prefix: CLASS_PREFIX, tool: "pen", label: "Pen color", colorOf: (n) => active.colors[n], save: savePenColor, guard: (toggle) => steps.colors.run(toggle) }).endEditMode;
-  }
-
-  // src/pen-tool-extras/dialog-view.js
-  var DIALOG_ID = `${CLASS_PREFIX}editor`;
-  var MARK_PICTURES = {
-    x: ["16", '<path d="M3 3 L13 13 M13 3 L3 13"/>'],
-    directions: ["30", '<path d="M3 11 L8 5 L13 11 M17 5 L22 11 L27 5"/>'],
-    circle: ["16", '<circle cx="8" cy="8" r="5.2"/>'],
-    dot: ["16", '<circle cx="8" cy="8" r="3.2" fill="currentColor"/>']
-  };
-  var markPicture = (key) => {
-    const [width, shapes] = MARK_PICTURES[key];
-    return `<svg width="${width}" height="16" viewBox="0 0 ${width} 16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${shapes}</svg>`;
-  };
-  var NOTE = `${CLASS_PREFIX}note`;
-  var SECTION_TITLE = `${CLASS_PREFIX}section-title`;
-  var DIVIDER = `<div class="${CLASS_PREFIX}divider"></div>`;
-  var GRID_LINE_COLOR = "#ddd";
-  var MARKS_LINE_COLOR = "#eee";
-  var COLUMN_GAP_PX = 24;
-  var SLIDER_PX = 96;
-  var MARK_CELL_PX = 28;
-  var MARK_COLUMNS = ["x", "circle", "directions", "dot"];
-  var MARK_ROWS = [
-    ["Edge", [["x", "Edge X Mark"], ["circle", "Edge Circle"], ["directions", "Edge Directions"], null]],
-    ["Corner", [["cornerX", "Corner X Mark"], ["cornerCircle", "Corner Circle"], null, null]],
-    ["Cell", [["cellCross", "Cell Cross"], ["cellCircle", "Cell Circle"], null, ["cellDot", "Cell Dot"]]]
-  ];
-  var ONE_COLUMN_BELOW_PX = 600;
-  var SLIDER_COLUMNS = `${CLASS_PREFIX}columns`;
-  var CELL = `${CLASS_PREFIX}cell`;
-  var missingNote = (missing, fromPreset) => missing.length ? `<div class="${NOTE}">${missingColorsText(missing, fromPreset)}</div>` : "";
-  var sectionTitle = (text) => `<div class="${SECTION_TITLE}">${text}</div>`;
-  var EDITOR = `#${DIALOG_ID}`;
-  var OPTIONS = `.dialog:has(${EDITOR}) .dialog-options`;
-  var hiddenRowCss = (name) => `${EDITOR}:not(:has(input[data-box="${SETTINGS[name].dialog.under}"]:checked)) [data-row="${name}"] { visibility: hidden; }`;
-  var DIALOG_CSS = [
-    // Sized to its content and centred in the window; the paragraph around the editor loses SudokuPad's bottom margin so the vertical line meets the footer's line.
-    `.dialog:has(${EDITOR}) { width: fit-content !important; max-width: 96vw !important; }`,
-    `.dialog p:has(> ${EDITOR}) { margin-bottom: 0 !important; }`,
-    `${OPTIONS} { margin-top: 0 !important; }`,
-    ...SETTING_NAMES.filter((name) => SETTINGS[name].dialog.under).map(hiddenRowCss),
-    `${EDITOR} .${NOTE} { margin: 6px 0; max-width: 20em; }`,
-    // In the first column the note wraps to the column set by the marks table; it never sets it.
-    `${EDITOR} .${CELL} .${NOTE} { width: 0; min-width: 100%; max-width: none; }`,
-    // The first column is as wide as the marks table; the pen colors fill it and never set it.
-    `${EDITOR} .${CLASS_PREFIX}layout { display: grid; grid-template-columns: max-content 1fr; margin-top: 8px; }`,
-    // Every cell has its own top line, so the vertical line starts at the line under the title.
-    `${EDITOR} .${CELL} { min-width: 0; padding: 10px ${COLUMN_GAP_PX}px 10px 0; border-top: 1px solid ${GRID_LINE_COLOR}; }`,
-    `${EDITOR} .${CELL}:nth-child(2n) { border-left: 1px solid ${GRID_LINE_COLOR}; padding: 10px 0 10px ${COLUMN_GAP_PX}px; }`,
-    `${EDITOR} .${SECTION_TITLE} { font-weight: 600; margin: 0 0 4px; }`,
-    // It starts at the vertical line: the column gap and the line's own width back.
-    `${EDITOR} .${CLASS_PREFIX}divider { border-top: 1px solid ${GRID_LINE_COLOR}; margin: 10px 0 10px calc(-1 * (${COLUMN_GAP_PX}px + 1px)); }`,
-    // Close rows: at 1366x650 the dialog has no height to spare with Save in view.
-    // Every slider row has one label column, so the five sliders start at the same x.
-    `${EDITOR} .${SLIDER_COLUMNS} { display: grid; grid-template-columns: 8em ${SLIDER_PX}px 2em; column-gap: 8px; align-items: center; }`,
-    `${EDITOR} .${CLASS_PREFIX}under { margin-left: ${FIELD_INDENT_PX}px; color: ${FIELD_INDENT_COLOR}; }`,
-    `${EDITOR} .${CLASS_PREFIX}range { width: 100%; min-width: 0; }`,
-    `${EDITOR} .${CLASS_PREFIX}marks-table { display: grid; grid-template-columns: max-content repeat(${MARK_COLUMNS.length}, ${MARK_CELL_PX}px); margin: 2px 0 0; }`,
-    `${EDITOR} .${CLASS_PREFIX}marks-table > * { display: flex; align-items: center; justify-content: center; height: ${MARK_CELL_PX}px; box-sizing: border-box; margin: 0; }`,
-    `${EDITOR} .${CLASS_PREFIX}marks-table > :nth-child(${MARK_COLUMNS.length + 1}n+1) { justify-content: flex-start; padding-right: 10px; }`,
-    `${EDITOR} .${CLASS_PREFIX}marks-table > :not(:nth-child(${MARK_COLUMNS.length + 1}n+1)) { border-left: 1px solid ${MARKS_LINE_COLOR}; }`,
-    `${EDITOR} .${CLASS_PREFIX}marks-table > :nth-child(n+${MARK_COLUMNS.length + 2}) { border-top: 1px solid ${MARKS_LINE_COLOR}; }`,
-    // The mark's box is its whole cell, so its click area is too.
-    `${EDITOR} .${CLASS_PREFIX}mark { padding: 0; }`,
-    `${EDITOR} .${CLASS_PREFIX}mark input { margin: 0; }`,
-    // The line wraps to the column set by the marks table; it never sets it.
-    `${EDITOR} .${CELL} small { width: 0; min-width: 100%; }`,
-    `${EDITOR} .${CLASS_PREFIX}mark-head { color: ${FIELD_INDENT_COLOR}; }`,
-    `${EDITOR} .${CLASS_PREFIX}mark-head svg { stroke-width: 2.6; overflow: visible; }`,
-    `@media (max-width: ${ONE_COLUMN_BELOW_PX}px) {
-${EDITOR} .${CLASS_PREFIX}layout { grid-template-columns: minmax(0, 1fr); }
-${EDITOR} .${CELL}:nth-child(n) { border-left: none; padding: 10px 0; }
-${EDITOR} .${CLASS_PREFIX}divider { margin-left: 0; }
-}`,
-    colorBlockCss(CLASS_PREFIX, EDITOR)
-  ].join("\n");
-  function renderEditor(state) {
-    const colorBlock = renderColorBlock({
-      prefix: CLASS_PREFIX,
-      label: "Pen color preset",
-      options: presetChoices(state.preset, state.presets, PRESET_LABELS),
-      swatches: PEN_COLOR_KEYS.map((n) => ({ key: String(n), value: state.colors[n], label: `Pen color ${n}` }))
-    });
-    const markBox = (key, name) => `<label title="${name}" class="${CLASS_PREFIX}mark"><input type="checkbox" data-box="marks.${key}" aria-label="${name}" title="${name}"${state.marks[key] ? " checked" : ""}></label>`;
-    const sliderRow = (key) => {
-      const { range, dialog: { label, under } } = SETTINGS[key];
-      const value = state[key];
-      return `<div data-row="${key}" class="${SLIDER_COLUMNS}"><label for="${CLASS_PREFIX}setting-${key}" ${under ? ` class="${CLASS_PREFIX}under"` : ""}>${label}</label><input type="range" data-setting="${key}" min="${range.min}" max="${range.max}" step="${range.step}" value="${value}" id="${CLASS_PREFIX}setting-${key}" class="${CLASS_PREFIX}range"><output data-readout="${key}">${value}</output></div>`;
-    };
-    const rowsUnder = (path) => SETTING_NAMES.filter((name) => SETTINGS[name].dialog.under === path).map(sliderRow).join("");
-    const labelled = (path, checked, text, { under = false, title = "" } = {}) => `<label${under ? ` class="${CLASS_PREFIX}under"` : ""}${title ? ` title="${title}"` : ""}><input type="checkbox" class="${SWITCH_CLASS}" data-box="${path}"${checked ? " checked" : ""}>${text}</label>`;
-    const settingRows = (name) => {
-      const { range, dialog: { labels, box } } = SETTINGS[name];
-      if (range) return sliderRow(name) + (box ? labelled(`${box}.${name}`, state[box][name], "Slider in panel", { under: true, title: SETTINGS[box].dialog.title }) : "");
-      if (labels) return Object.entries(labels).map(([flagName, text]) => labelled(`${name}.${flagName}`, state[name][flagName], text) + rowsUnder(`${name}.${flagName}`)).join("");
-      return labelled(name, state[name], SETTINGS[name].dialog.label) + rowsUnder(name);
-    };
-    const section = (title) => sectionTitle(title) + SETTING_NAMES.filter((name) => SETTINGS[name].dialog.section === title).map(settingRows).join("");
-    const markRow = ([label, boxes]) => `<div>${label}</div>` + boxes.map((b) => b === null ? "<div></div>" : markBox(...b)).join("");
-    const columnHead = (picture) => `<div class="${CLASS_PREFIX}mark-head">${markPicture(picture)}</div>`;
-    const marksTable = `<div class="${CLASS_PREFIX}marks-table"><div></div>` + MARK_COLUMNS.map(columnHead).join("") + MARK_ROWS.map(markRow).join("") + "</div>";
-    const cell = (markup) => `<div class="${CELL}">${markup}</div>`;
-    return `<div class="${CLASS_PREFIX}layout">` + cell(sectionTitle("Pen colors") + colorBlock + paletteNoteHtml(state.paletteNote, PRESETS_LEFT_OUT, NOTE) + missingNote(state.missing, state.fromPreset)) + cell(section("Line settings") + DIVIDER + section("Line styles")) + cell(sectionTitle("Marks to cycle") + "<small>What clicks step through.</small>" + marksTable) + cell(section("Other")) + "</div>";
+  function installPenPickers(runtime, onSaveColor) {
+    const { steps } = runtime;
+    endPenEditMode = installHoldToEdit({ prefix: CLASS_PREFIX, tool: "pen", label: "Pen color", colorOf: (n) => active.colors[n], save: onSaveColor, guard: (toggle) => steps.colors.run(toggle) }).endEditMode;
   }
 
   // src/pen-tool-extras/pen-lines.js
@@ -2469,7 +2430,6 @@ ${EDITOR} .${CLASS_PREFIX}divider { margin-left: 0; }
   }
 
   // lib/off-button.js
-  // <lib:off-button>
   var OFF_BUTTON_CLASS = "sudokupad-scripts-off";
   var OFF_BUTTON_STYLE_ID = "sudokupad-scripts-off-button";
   var OFF_BUTTON = `.${OFF_BUTTON_CLASS}[aria-disabled]:not(#sudokupad-scripts-none)`;
@@ -2493,17 +2453,16 @@ ${EDITOR} .${CLASS_PREFIX}divider { margin-left: 0; }
     if (off) arrow?.setAttribute("aria-disabled", "false");
     else arrow?.removeAttribute("aria-disabled");
   }
-  // </lib:off-button>
 
   // src/pen-tool-extras/pen-pages.js
-  function adoptLineStyles() {
+  function adoptLineStyles(runtime) {
+    const { steps, savedData } = runtime;
     steps.pages.run(() => {
       const pen = pageAfterSave(selectedPen(), inForce.lineStyles);
       if (pen === selectedPen()) return;
       if (ToolPen.tool.active) ToolPen.tool.setSelectedColor(pen);
       else savedData.setData(PEN_KEY, pen);
     });
-    syncPanel();
   }
   var PAGE_BUTTON_LABEL = "Next pen page";
   function removePageButtons() {
@@ -2527,7 +2486,8 @@ ${EDITOR} .${CLASS_PREFIX}divider { margin-left: 0; }
       button.setAttribute(PAGE_ATTRIBUTE, String(page + 1));
     });
   }
-  function syncPageButton(pulldown) {
+  function syncPageButton(runtime, pulldown) {
+    const { guard, steps } = runtime;
     const show = () => {
       if (!hasPageToTurnTo()) return removePageButtons();
       let button = (
@@ -2557,7 +2517,8 @@ ${EDITOR} .${CLASS_PREFIX}divider { margin-left: 0; }
     if (saved && saved !== selectedPen() && penNumber(saved) === selectedPen()) ToolPen.tool.setSelectedColor(saved);
   }
   var pageAfterSavedPen = (pen) => pen && pageAfterSave(pen, inForce.lineStyles);
-  function installPenPages(tool) {
+  function installPenPages(runtime, tool, onPageChange) {
+    const { steps, savedData } = runtime;
     steps.pages.wrap(tool, "setSelectedColor", function(stock, color) {
       const pen = String(color);
       const page = penPageOf(pen);
@@ -2567,7 +2528,7 @@ ${EDITOR} .${CLASS_PREFIX}divider { margin-left: 0; }
       stock(pen);
       savedData.setData("ToolPen_color", penNumber(pen));
       savedData.setData(PEN_KEY, pen);
-      syncPanel();
+      onPageChange();
     });
     steps.pages.wrap(tool, "handleToolEnter", function(stock) {
       const saved = pageAfterSavedPen(normalizePen(savedData.getData(PEN_KEY)));
@@ -2618,7 +2579,8 @@ ${EDITOR} .${CLASS_PREFIX}divider { margin-left: 0; }
   function hintLayer() {
     return layerIn(HINT_LAYER_ID, true);
   }
-  function installHintLayer(tool) {
+  function installHintLayer(runtime, tool) {
+    const { steps } = runtime;
     steps.dragHint.wrap(tool, "drawLineHint", function(stock, ...args) {
       stock(...args);
       const layer = hintLayer();
@@ -2646,50 +2608,6 @@ ${EDITOR} .${CLASS_PREFIX}divider { margin-left: 0; }
     hintArrows.setAttribute("d", hintArrowsPath(path, inForce.arrowSpacing));
   }
 
-  // lib/slider-row.js
-  // <lib:slider-row>
-  var SLIDER_TRACK_REM = 0.8;
-  var SLIDER_THUMB_REM = 1.1;
-  var SLIDER_THUMB_RING_REM = 0.2;
-  var SLIDER_ROW_HEIGHT_REM = 1.4;
-  var WEDGE_SVG = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 10' preserveAspectRatio='none'><polygon points='0,4.5 100,1.5 100,8.5 0,5.5' fill='${SUDOKUPAD_PURPLE}'/></svg>`;
-  var WEDGE_PICTURE = `url("data:image/svg+xml,${encodeURIComponent(WEDGE_SVG)}") center / 100% 100% no-repeat`;
-  var FADE_PICTURE = `linear-gradient(to right, color-mix(in srgb, ${SUDOKUPAD_PURPLE} 8%, transparent), ${SUDOKUPAD_PURPLE})`;
-  var TRACK_SHAPE = `height: ${SLIDER_TRACK_REM}rem; border: none; border-radius: ${SLIDER_TRACK_REM / 2}rem;`;
-  var THUMB_SHAPE = `box-sizing: border-box; width: ${SLIDER_THUMB_REM}rem; height: ${SLIDER_THUMB_REM}rem; border-radius: 50%; background: #fff; border: ${SLIDER_THUMB_RING_REM}rem solid ${SUDOKUPAD_PURPLE};`;
-  function sliderRowMarkup(sliderRow, shown, { id, label, range, value }) {
-    return shown ? `<div class="${sliderRow}" title="${label}"><input type="range" id="${id}" aria-label="${label}" tabindex="-1" min="${range.min}" max="${range.max}" step="${range.step}" value="${value}"></div>` : `<div class="${sliderRow}" data-empty></div>`;
-  }
-  function sliderCss({ sliderRow, wedgeSlider, fadeSlider }) {
-    return [
-      `.${sliderRow} { display: flex; align-items: center; gap: 0.4rem; height: ${SLIDER_ROW_HEIGHT_REM}rem; }`,
-      `.${sliderRow} input { flex: 1; min-width: 0; margin: 0; height: ${SLIDER_ROW_HEIGHT_REM}rem; background: transparent; outline: none; -webkit-appearance: none; appearance: none; }`,
-      `.${sliderRow} input::-webkit-slider-runnable-track { ${TRACK_SHAPE} }`,
-      `.${sliderRow} input::-moz-range-track { ${TRACK_SHAPE} }`,
-      `#${wedgeSlider}::-webkit-slider-runnable-track { background: ${WEDGE_PICTURE}; }`,
-      `#${wedgeSlider}::-moz-range-track { background: ${WEDGE_PICTURE}; }`,
-      ...fadeSlider ? [`#${fadeSlider}::-webkit-slider-runnable-track { background: ${FADE_PICTURE}; }`, `#${fadeSlider}::-moz-range-track { background: ${FADE_PICTURE}; }`] : [],
-      `.${sliderRow} input::-webkit-slider-thumb { -webkit-appearance: none; margin-top: ${rem((SLIDER_TRACK_REM - SLIDER_THUMB_REM) / 2)}rem; ${THUMB_SHAPE} }`,
-      `.${sliderRow} input::-moz-range-thumb { ${THUMB_SHAPE} }`
-    ];
-  }
-  function installSliderGuards(sliders, doc = document, win = window) {
-    doc.addEventListener("mousemove", (event) => {
-      if (
-        /** @type {Element} */
-        event.target.closest(sliders)
-      ) event.stopPropagation();
-    }, true);
-    win.addEventListener("pointerup", () => {
-      const focused = (
-        /** @type {HTMLElement | null} */
-        doc.activeElement
-      );
-      if (focused && focused.matches(`${sliders} input`)) focused.blur();
-    }, true);
-  }
-  // </lib:slider-row>
-
   // src/pen-tool-extras/line-tools.js
   function renderArrowLine(renderer, opts, forward) {
     const shape = arrowLine(opts.value, forward, opts.row, opts.col, inForce.thickness, inForce.arrowSpacing);
@@ -2703,11 +2621,13 @@ ${EDITOR} .${CLASS_PREFIX}divider { margin-left: 0; }
     });
     return group;
   }
-  function redrawArrowLines() {
+  function redrawArrowLines(runtime) {
+    const { steps } = runtime;
     steps.arrowLines.run(() => redrawCells((valueColor) => LINE_VALUES.includes(valueColor[0]) && arrowLineWayOf(valueColor[1]) !== null));
   }
   var isDrawingDrag = (tool) => !tool.eraseMode && Array.isArray(tool.currentPath);
-  function installLineReplace(tool) {
+  function installLineReplace(runtime, tool) {
+    const { steps } = runtime;
     const byType = function(stock, ...args) {
       const stockHasPen = this.cellHasPen;
       const asStock = (cell, value) => stock.sudokupad(() => stockHasPen.call(this, cell, value), false);
@@ -2721,7 +2641,8 @@ ${EDITOR} .${CLASS_PREFIX}divider { margin-left: 0; }
       return stock(...args);
     });
   }
-  function installArrowLines(app, tool) {
+  function installArrowLines(runtime, app, tool) {
+    const { steps } = runtime;
     steps.arrowLines.wrap(Object.getPrototypeOf(app.svgRenderer), "renderPen", function(stock, opts = {}) {
       const forward = arrowLineOf(opts);
       return forward === null ? stock(opts) : renderArrowLine(this, opts, forward);
@@ -2732,62 +2653,8 @@ ${EDITOR} .${CLASS_PREFIX}divider { margin-left: 0; }
       }
       return stock(...args);
     });
-    redrawArrowLines();
+    redrawArrowLines(runtime);
   }
-
-  // lib/panel.js
-  // <lib:panel>
-  var TRAY_COLOR = "#efeaf4";
-  var PANEL_BUTTON_REM = 4;
-  var COLOR_BUTTON_REM = 2.5;
-  var PANEL_BUTTON_MARGIN_REM = 0.15;
-  var PANEL_CELL_REM = rem(PANEL_BUTTON_REM + 2 * PANEL_BUTTON_MARGIN_REM);
-  var COLOR_CELL_REM = rem(COLOR_BUTTON_REM + 2 * PANEL_BUTTON_MARGIN_REM);
-  var PANEL_HEIGHT_REM = 4 * PANEL_CELL_REM;
-  var PANEL_COLUMNS = 3;
-  var COLOR_ROWS = 3;
-  var CONTROLS_ROW = COLOR_ROWS + 1;
-  var SLIDERS_ROW = CONTROLS_ROW + 1;
-  var CONTROLS_GAP_REM = 0.75;
-  var TRAY_RADIUS_PX = 14;
-  var SELECTED_RING_PX = 3;
-  var PICKER_INSET_PX = 4;
-  var PRESS_SCALE = 0.97;
-  var PRESS_MS = 120;
-  var TRAY_REACH_REM = 0.25;
-  var TRAY_PADDING_REM = 0.4;
-  var TRAY_TOP_REM = rem(CONTROLS_GAP_REM + PANEL_BUTTON_MARGIN_REM - TRAY_PADDING_REM);
-  function panelCss({ panel, colorButton, controlButtons, pressButtons, tray, sliders, sliderRow, picker, wedgeSlider, fadeSlider }) {
-    const rows = [[1, 2, 3, COLOR_ROWS], [7, 8, 9, 1]];
-    const pressable = [`${panel} ${colorButton}`, controlButtons, ...pressButtons ? [pressButtons] : []].join(", ");
-    const pressed = `:is(${pressable}):active`;
-    return [
-      `${panel} { display: grid !important; grid-template-columns: repeat(${PANEL_COLUMNS}, ${PANEL_CELL_REM}rem); grid-template-rows: repeat(${COLOR_ROWS}, ${COLOR_CELL_REM}rem) ${rem(CONTROLS_GAP_REM + PANEL_CELL_REM)}rem 1fr; height: ${PANEL_HEIGHT_REM}rem !important; padding: 0 !important; box-sizing: border-box; justify-items: center; align-items: center; position: relative; }`,
-      `${panel} > .button-row { display: contents !important; }`,
-      `${panel} button[data-key="0"], ${panel} button[data-control="delete"] { display: none !important; }`,
-      // Each color button keeps `position: relative`, since its color line is its `::after`.
-      `${panel} ${colorButton} { position: relative; width: ${PANEL_BUTTON_REM}rem !important; height: ${COLOR_BUTTON_REM}rem !important; min-width: 0 !important; margin: ${PANEL_BUTTON_MARGIN_REM}rem !important; }`,
-      // The selected color keeps a white face and takes a ring, since a dark color vanishes on SudokuPad's purple fill. An inset shadow takes no room, so no button moves.
-      `${panel} ${colorButton}.current { background-color: #fff; box-shadow: inset 0 0 0 ${SELECTED_RING_PX}px ${SUDOKUPAD_PURPLE}; }`,
-      `${panel} .${picker} input { width: calc(${PANEL_BUTTON_REM}rem - ${2 * PICKER_INSET_PX}px); height: calc(${COLOR_BUTTON_REM}rem - ${2 * PICKER_INSET_PX}px); }`,
-      `${controlButtons} { grid-row: ${CONTROLS_ROW}; align-self: end; position: relative; z-index: 1; display: flex; align-items: center; justify-content: center; width: ${PANEL_BUTTON_REM}rem; height: ${PANEL_BUTTON_REM}rem; min-height: 0; margin: ${PANEL_BUTTON_MARGIN_REM}rem; padding: 0; background-color: var(--body-bg); color: ${SUDOKUPAD_PURPLE}; }`,
-      `.${tray} { grid-row: ${CONTROLS_ROW} / ${SLIDERS_ROW + 1}; grid-column: 1 / ${PANEL_COLUMNS + 1}; position: absolute; inset: 0; z-index: 0; margin: ${TRAY_TOP_REM}rem -${TRAY_REACH_REM}rem 0; background: ${TRAY_COLOR}; border-radius: ${TRAY_RADIUS_PX}px; }`,
-      // With no sliders the tray ends under the controls, as far past their margin as the other sides: an absolutely placed box needs its end line, or it runs to the panel's edge.
-      `${panel}:not(:has(.${sliders})) .${tray} { grid-row: ${CONTROLS_ROW} / ${SLIDERS_ROW}; margin-bottom: -${rem(TRAY_PADDING_REM - PANEL_BUTTON_MARGIN_REM)}rem; }`,
-      // SudokuPad's Keypad Flipped swaps the first and third rows of colors with a transform on each `.button-row`, which has no box here, so the rows are swapped by grid row.
-      ...rows.flatMap(([a, b, c, row]) => [a, b, c].map((key) => `.setting-flipkeypad ${panel} button[data-key="${key}"] { grid-row: ${row} / span 1; }`)),
-      `.${sliders} { grid-row: ${SLIDERS_ROW}; grid-column: 1 / ${PANEL_COLUMNS + 1}; justify-self: stretch; align-self: stretch; position: relative; z-index: 1; box-sizing: border-box; margin: ${PANEL_BUTTON_MARGIN_REM}rem ${PANEL_BUTTON_MARGIN_REM}rem ${TRAY_PADDING_REM}rem; }`,
-      `${pressable} { transition: transform ${PRESS_MS}ms ease-out; }`,
-      `${pressed} { transform: scale(${PRESS_SCALE}); }`,
-      `@media (prefers-reduced-motion: reduce) { ${pressable} { transition: none; } ${pressed} { transform: none; } }`,
-      `.${sliders} { padding: 0 0.8rem; display: flex; flex-direction: column; justify-content: space-evenly; color: ${SUDOKUPAD_PURPLE}; }`,
-      ...sliderCss({ sliderRow, wedgeSlider, fadeSlider })
-    ];
-  }
-  var SETTINGS_ICON_VIEWBOX = "-1.51 -2.63 27.882 27.882";
-  var SETTINGS_ICON = '<path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/>';
-  var SETTINGS_ICON_SVG = `<svg viewBox="${SETTINGS_ICON_VIEWBOX}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${SETTINGS_ICON}</svg>`;
-  // </lib:panel>
 
   // src/pen-tool-extras/panel-view.js
   var THICKNESS_SLIDER = `${CLASS_PREFIX}thickness`;
@@ -2840,12 +2707,12 @@ ${EDITOR} .${CLASS_PREFIX}divider { margin-left: 0; }
   }
 
   // src/pen-tool-extras/pen-panel.js
-  function adoptArrowSpacing() {
-    redrawArrowLines();
-    syncPenPanel();
+  function adoptArrowSpacing(runtime) {
+    redrawArrowLines(runtime);
+    syncPenPanel(runtime);
   }
-  function adoptThickness() {
-    redrawArrowLines();
+  function adoptThickness(runtime) {
+    redrawArrowLines(runtime);
     document.querySelectorAll(`#${THICKNESS_SLIDER}`).forEach((el) => {
       el.value = inForce.thickness;
     });
@@ -2855,11 +2722,12 @@ ${EDITOR} .${CLASS_PREFIX}divider { margin-left: 0; }
       el.value = inForce.opacity;
     });
   }
-  function currentLineMode() {
+  function currentLineMode(runtime) {
+    const { savedData } = runtime;
     return normalizeLineMode(savedData.getData(LINE_MODE_KEY));
   }
-  function syncLineModeButton(pulldown) {
-    const lineMode = currentLineMode();
+  function syncLineModeButton(runtime, pulldown) {
+    const lineMode = currentLineMode(runtime);
     const button = (
       /** @type {HTMLElement | null} */
       document.querySelector(`.${LINE_MODE_BUTTON}`)
@@ -2871,7 +2739,8 @@ ${EDITOR} .${CLASS_PREFIX}divider { margin-left: 0; }
   function syncPart(pulldown, selector, markup) {
     if (!document.querySelector(selector)) pulldown.insertAdjacentHTML("afterend", markup);
   }
-  function applyLineMode(lineMode) {
+  function applyLineMode(runtime, lineMode) {
+    const { savedData } = runtime;
     ToolPen.tool.lineMode = lineMode;
     savedData.setData(LINE_MODE_KEY, lineMode);
     const select = (
@@ -2879,35 +2748,37 @@ ${EDITOR} .${CLASS_PREFIX}divider { margin-left: 0; }
       document.querySelector(`${LINE_MODE_PULLDOWN} select`)
     );
     if (select) select.value = lineMode;
-    syncPenPanel();
+    syncPenPanel(runtime);
   }
-  function adoptShow() {
+  function adoptShow(runtime) {
     document.querySelectorAll(`.${SLIDERS}`).forEach((el) => el.remove());
-    syncPenPanel();
+    syncPenPanel(runtime);
   }
-  function saveSlider(input) {
+  function saveSlider(input, onSave) {
     const name = input.id === THICKNESS_SLIDER ? "thickness" : "opacity";
-    saveDraft({ ...inForce, [name]: Number(input.value) });
+    onSave({ ...inForce, [name]: Number(input.value) });
   }
   var PANEL_CHECK_MS = 1e3;
   var PANEL_MISSES = 2;
   var TAP_CLICK_MS = 1e3;
   var panelCheck = null;
   var panelWithoutPulldown = () => Framework.app.tool === "pen" && Boolean(document.querySelector(PEN_PANEL)) && !document.querySelector(LINE_MODE_PULLDOWN);
-  function checkPanelRow(misses = 0) {
+  function checkPanelRow(runtime, misses = 0) {
+    const { steps } = runtime;
     if (panelCheck !== null || !document.querySelector(PEN_PANEL)) return;
     panelCheck = setTimeout(() => {
       panelCheck = null;
       if (!panelWithoutPulldown()) return;
       if (misses + 1 >= PANEL_MISSES) steps.penPanel.skip("the pen tool panel has no .penlinemode");
-      else checkPanelRow(misses + 1);
+      else checkPanelRow(runtime, misses + 1);
     }, PANEL_CHECK_MS);
   }
-  function syncPenPanel() {
+  function syncPenPanel(runtime) {
+    const { steps } = runtime;
     steps.penPanel.run(() => {
       const pulldown = document.querySelector(LINE_MODE_PULLDOWN);
       if (!pulldown) {
-        checkPanelRow();
+        checkPanelRow(runtime);
         return removePanelParts();
       }
       const markup = renderPanelSliders(inForce.thickness, inForce.opacity, inForce.show);
@@ -2917,40 +2788,41 @@ ${EDITOR} .${CLASS_PREFIX}divider { margin-left: 0; }
       syncPart(pulldown, `.${TRAY_CLASS}`, `<div class="${TRAY_CLASS}"></div>`);
       if (steps.settings.off) document.querySelectorAll(`.${SETTINGS_BUTTON}`).forEach((el) => el.remove());
       else syncPart(pulldown, `.${SETTINGS_BUTTON}`, renderSettingsButton());
-      syncLineModeButton(pulldown);
-      syncPageButton(pulldown);
+      syncLineModeButton(runtime, pulldown);
+      syncPageButton(runtime, pulldown);
     }, removePanelParts);
   }
   function removePanelParts() {
     document.querySelectorAll(`.${SLIDERS}, .${LINE_MODE_BUTTON}, .${SETTINGS_BUTTON}, .${TRAY_CLASS}`).forEach((el) => el.remove());
     removePageButtons();
   }
-  function installPenPanel() {
+  function installPenPanel(runtime, { onSave, onOpenSettings }) {
+    const { steps } = runtime;
     document.addEventListener("input", (event) => {
       const target = (
         /** @type {HTMLInputElement} */
         event.target
       );
-      if (target.matches(`.${SLIDERS} input`)) saveSlider(target);
+      if (target.matches(`.${SLIDERS} input`)) saveSlider(target, onSave);
     });
     const penToolKeyed = (shifted) => Framework.app.tool === "pen" || shifted && Framework.app.tool === "corner" && Framework.app.prevTool === "pen";
     const thicknessKeysLive = (shifted) => penToolKeyed(shifted) && inForce.show.thickness && !document.querySelector(".dialog");
     const thicknessHold = sliderKeyHold((hold) => steps.penPanel.run(() => {
       if (!thicknessKeysLive(true)) return thicknessHold.stop();
       const next = heldThicknessStep(hold.direction, Date.now() - hold.start, inForce.thickness);
-      if (next !== inForce.thickness) saveDraft({ ...inForce, thickness: next });
+      if (next !== inForce.thickness) onSave({ ...inForce, thickness: next });
     }));
     window.addEventListener("keydown", (event) => steps.penPanel.run(() => {
       if (!thicknessKeysLive(event.shiftKey)) return;
       const next = thicknessKeyStep(event, inForce.thickness);
       if (next === null) return;
-      saveDraft({ ...inForce, thickness: next });
+      onSave({ ...inForce, thickness: next });
       thicknessHold.press(event.code, thicknessKeyDirection(event));
     }));
     window.addEventListener("keyup", (event) => steps.penPanel.run(() => thicknessHold.release(event.code)));
     window.addEventListener("blur", () => steps.penPanel.run(thicknessHold.stop));
     let tappedAt = -Infinity;
-    const actions = [[LINE_MODE_BUTTON, () => steps.penPanel.run(() => applyLineMode(nextLineMode(currentLineMode())))], [SETTINGS_BUTTON, openSettingsDialog]];
+    const actions = [[LINE_MODE_BUTTON, () => steps.penPanel.run(() => applyLineMode(runtime, nextLineMode(currentLineMode(runtime))))], [SETTINGS_BUTTON, onOpenSettings]];
     document.addEventListener("mousedown", (event) => {
       if (
         /** @type {Element} */
@@ -2976,9 +2848,9 @@ ${EDITOR} .${CLASS_PREFIX}divider { margin-left: 0; }
     });
     installSliderGuards(`.${SLIDERS}`);
   }
-  function watchControls() {
-    new window.MutationObserver(syncPenPanel).observe(document.body, { childList: true, subtree: true });
-    syncPenPanel();
+  function watchControls(runtime) {
+    new window.MutationObserver(() => syncPenPanel(runtime)).observe(document.body, { childList: true, subtree: true });
+    syncPenPanel(runtime);
   }
 
   // src/pen-tool-extras/effects.js
@@ -2989,14 +2861,18 @@ ${EDITOR} .${CLASS_PREFIX}divider { margin-left: 0; }
     arrowSpacing: adoptArrowSpacing,
     outlineWidth: adoptOutline,
     outline: adoptOutline,
-    lineStyles: adoptLineStyles,
+    lineStyles: (runtime) => {
+      adoptLineStyles(runtime);
+      syncPenPanel(runtime);
+    },
     show: adoptShow
   };
   var EFFECT_SETTINGS = Object.fromEntries(SETTING_NAMES.map((name) => [name, { ...SETTINGS[name], effect: EFFECTS[name] ?? SETTINGS[name].effect }]));
   function effectsOf(names) {
     return [...new Set(names.map((name) => EFFECT_SETTINGS[name].effect))];
   }
-  function applyStyle() {
+  function applyStyle(runtime) {
+    const { steps } = runtime;
     writeStyle(STYLE_ID, [
       colorSetCss(active.colors, penColorVar),
       buildThicknessCss(inForce.thickness),
@@ -3006,19 +2882,30 @@ ${EDITOR} .${CLASS_PREFIX}divider { margin-left: 0; }
       buildFeedbackCss(inForce.dash),
       DOT_FILL_CSS,
       pickerCss(CLASS_PREFIX, "pen"),
-      DIALOG_CSS,
       steps.penPanel.off ? "" : PANEL_CSS
     ].join("\n"));
   }
-  function saveSettings(draft) {
+  function saveSettings(runtime, draft) {
+    const { savedData } = runtime;
     const changed = saveChangedSettings(savedData, draft, inForce);
     if (!changed.length) return;
-    effectsOf(changed).forEach((effect) => effect());
-    applyStyle();
+    effectsOf(changed).forEach((effect) => effect(runtime));
+    applyStyle(runtime);
+  }
+  function adoptColors(runtime, set) {
+    setActiveColors(set);
+    applyStyle(runtime);
+  }
+  function saveColors(runtime, set) {
+    const { savedData } = runtime;
+    savedData.setData(COLORS_KEY, storedColorSet(set));
+    adoptColors(runtime, set);
+  }
+  function savePenColor(runtime, pen, value) {
+    saveColors(runtime, editedColorSet(active, pen, value));
   }
 
   // lib/pointer-session.js
-  // <lib:pointer-session>
   var CAPTURE = { capture: true };
   function trackPointer(target, { move, end = () => {
   } }) {
@@ -3034,7 +2921,6 @@ ${EDITOR} .${CLASS_PREFIX}divider { margin-left: 0; }
     PRESS_END_EVENTS.forEach((type) => target.addEventListener(type, finish, CAPTURE));
     return stop;
   }
-  // </lib:pointer-session>
 
   // src/pen-tool-extras/marks.js
   function keepMarksAbove(part, isMark) {
@@ -3043,7 +2929,8 @@ ${EDITOR} .${CLASS_PREFIX}divider { margin-left: 0; }
     if (isMark && part && part.parentNode !== layer) layer.appendChild(part);
     if (layer.parentNode.lastChild !== layer) layer.parentNode.appendChild(layer);
   }
-  function wrapRenderPenMarks(renderer) {
+  function wrapRenderPenMarks(runtime, renderer) {
+    const { steps } = runtime;
     const proto = Object.getPrototypeOf(renderer);
     const size = renderer.constructor.CellSize;
     steps.marks.wrap(proto, "renderPen", function(stock, opts = {}) {
@@ -3053,7 +2940,8 @@ ${EDITOR} .${CLASS_PREFIX}divider { margin-left: 0; }
       return part;
     });
   }
-  function wrapClickCell(tool, original) {
+  function wrapClickCell(runtime, tool, original) {
+    const { steps } = runtime;
     steps.marks.wrap(tool, "clickCell", function(stock, ...args) {
       if (isEraseButton(lastButton)) return stock(...args);
       const { marks, corner, queued } = marksAtPointNow(this.getInputRc(), cornerTicked, () => queuedActs(this, () => stock.sudokupad(() => original.apply(this, args), false)));
@@ -3069,7 +2957,8 @@ ${EDITOR} .${CLASS_PREFIX}divider { margin-left: 0; }
       });
     });
   }
-  function installSlidClick(app, tool, sudokupadClick) {
+  function installSlidClick(runtime, app, tool, sudokupadClick) {
+    const { steps } = runtime;
     const targetAt = (point) => {
       const { marks, corner } = marksAtPointNow(point, cornerTicked, () => stockClickActsAt(tool, sudokupadClick, point));
       return marks === null ? null : `${corner}:${marks.cell.row},${marks.cell.col}:${marks.values.join()}`;
@@ -3111,33 +3000,161 @@ ${EDITOR} .${CLASS_PREFIX}divider { margin-left: 0; }
       press = null;
     }), true);
   }
-  function installMarks(app, tool, sudokupadClick) {
-    wrapRenderPenMarks(app.svgRenderer);
-    wrapClickCell(tool, sudokupadClick);
-    installSlidClick(app, tool, sudokupadClick);
+  function installMarks(runtime, app, tool, sudokupadClick) {
+    wrapRenderPenMarks(runtime, app.svgRenderer);
+    wrapClickCell(runtime, tool, sudokupadClick);
+    installSlidClick(runtime, app, tool, sudokupadClick);
     redrawCells((valueColor) => MARK_VALUES.includes(valueColor[0]));
   }
   function marksLayer() {
     return layerIn(MARKS_LAYER_ID, false);
   }
 
-  // src/pen-tool-extras/pen-dialog.js
-  var snapshotSave = () => snapshotStore(savedData, [COLORS_KEY, ...tableKeys(SETTING_ROWS)], () => {
-    const wasActive = active;
-    const wasSettings = { ...inForce };
-    return () => {
-      Object.assign(inForce, wasSettings);
-      effectsOf(SETTING_NAMES).forEach((effect) => effect());
-      adoptColors(wasActive);
+  // lib/two-column.js
+  var GRID_LINE_COLOR = "#ddd";
+  var COLUMN_GAP_PX = 24;
+  var ONE_COLUMN_BELOW_PX = 600;
+  var twoColumnCss = ({ editor, prefix, columns, width = "fit-content" }) => [
+    // Sized to its content and centred in the window; the paragraph around the editor loses SudokuPad's bottom margin so the vertical line meets the footer's line.
+    `.dialog:has(${editor}) { width: ${width} !important; max-width: 96vw !important; }`,
+    `.dialog p:has(> ${editor}) { margin-bottom: 0 !important; }`,
+    `.dialog:has(${editor}) .dialog-options { margin-top: 0 !important; }`,
+    `${editor} .${prefix}layout { display: grid; grid-template-columns: ${columns}; margin-top: 8px; }`,
+    // Every cell has its own top line, so the vertical line starts at the line under the title.
+    `${editor} .${prefix}cell { min-width: 0; padding: 10px ${COLUMN_GAP_PX}px 10px 0; border-top: 1px solid ${GRID_LINE_COLOR}; }`,
+    `${editor} .${prefix}cell:nth-child(2n) { border-left: 1px solid ${GRID_LINE_COLOR}; padding: 10px 0 10px ${COLUMN_GAP_PX}px; }`,
+    `${editor} .${prefix}section-title { font-weight: 600; margin: 0 0 4px; }`,
+    // It starts at the vertical line: the column gap and the line's own width back.
+    `${editor} .${prefix}divider { border-top: 1px solid ${GRID_LINE_COLOR}; margin: 10px 0 10px calc(-1 * (${COLUMN_GAP_PX}px + 1px)); }`,
+    `@media (max-width: ${ONE_COLUMN_BELOW_PX}px) {
+${editor} .${prefix}layout { grid-template-columns: minmax(0, 1fr); }
+${editor} .${prefix}cell:nth-child(n) { border-left: none; padding: 10px 0; }
+${editor} .${prefix}divider { margin-left: 0; }
+}`
+  ].join("\n");
+  var twoColumnHtml = (prefix) => {
+    const cell = (markup) => `<div class="${prefix}cell">${markup}</div>`;
+    return {
+      /** @param {...string} cells each block's markup, left to right, then top to bottom */
+      layout: (...cells) => `<div class="${prefix}layout">${cells.map(cell).join("")}</div>`,
+      /** @param {string} text */
+      sectionTitle: (text) => `<div class="${prefix}section-title">${text}</div>`,
+      divider: `<div class="${prefix}divider"></div>`
     };
-  });
-  var openSettings = () => steps.settings.run(openDialog);
-  function openDialog() {
+  };
+
+  // src/pen-tool-extras/dialog-view.js
+  var DIALOG_ID = `${CLASS_PREFIX}editor`;
+  var DIALOG_STYLE_ID = `${DIALOG_ID}-style`;
+  var MARK_PICTURES = {
+    x: ["16", '<path d="M3 3 L13 13 M13 3 L3 13"/>'],
+    directions: ["30", '<path d="M3 11 L8 5 L13 11 M17 5 L22 11 L27 5"/>'],
+    circle: ["16", '<circle cx="8" cy="8" r="5.2"/>'],
+    dot: ["16", '<circle cx="8" cy="8" r="3.2" fill="currentColor"/>']
+  };
+  var markPicture = (key) => {
+    const [width, shapes] = MARK_PICTURES[key];
+    return `<svg width="${width}" height="16" viewBox="0 0 ${width} 16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${shapes}</svg>`;
+  };
+  var NOTE = `${CLASS_PREFIX}note`;
+  var { layout, sectionTitle, divider: DIVIDER } = twoColumnHtml(CLASS_PREFIX);
+  var MARKS_LINE_COLOR = "#eee";
+  var SLIDER_PX = 96;
+  var MARK_CELL_PX = 28;
+  var MARK_COLUMNS = ["x", "circle", "directions", "dot"];
+  var MARK_ROWS = [
+    ["Edge", [["x", "Edge X Mark"], ["circle", "Edge Circle"], ["directions", "Edge Directions"], null]],
+    ["Corner", [["cornerX", "Corner X Mark"], ["cornerCircle", "Corner Circle"], null, null]],
+    ["Cell", [["cellCross", "Cell Cross"], ["cellCircle", "Cell Circle"], null, ["cellDot", "Cell Dot"]]]
+  ];
+  var SLIDER_COLUMNS = `${CLASS_PREFIX}columns`;
+  var CELL = `${CLASS_PREFIX}cell`;
+  var missingNote = (missing, fromPreset) => missing.length ? `<div class="${NOTE}">${missingColorsText(missing, fromPreset)}</div>` : "";
+  var EDITOR = `#${DIALOG_ID}`;
+  var hiddenRowCss = (name) => `${EDITOR}:not(:has(input[data-box="${SETTINGS[name].dialog.under}"]:checked)) [data-row="${name}"] { visibility: hidden; }`;
+  var DIALOG_CSS = [
+    // The first column is as wide as the marks table; the pen colors fill it and never set it.
+    twoColumnCss({ editor: EDITOR, prefix: CLASS_PREFIX, columns: "max-content 1fr" }),
+    ...SETTING_NAMES.filter((name) => SETTINGS[name].dialog.under).map(hiddenRowCss),
+    `${EDITOR} .${NOTE} { margin: 6px 0; max-width: 20em; }`,
+    // In the first column the note wraps to the column set by the marks table; it never sets it.
+    `${EDITOR} .${CELL} .${NOTE} { width: 0; min-width: 100%; max-width: none; }`,
+    // Close rows: at 1366x650 the dialog has no height to spare with Save in view.
+    // Every slider row has one label column, so the five sliders start at the same x.
+    `${EDITOR} .${SLIDER_COLUMNS} { display: grid; grid-template-columns: 8em ${SLIDER_PX}px 2em; column-gap: 8px; align-items: center; }`,
+    `${EDITOR} .${CLASS_PREFIX}under { margin-left: ${FIELD_INDENT_PX}px; color: ${FIELD_INDENT_COLOR}; }`,
+    `${EDITOR} .${CLASS_PREFIX}range { width: 100%; min-width: 0; }`,
+    `${EDITOR} .${CLASS_PREFIX}marks-table { display: grid; grid-template-columns: max-content repeat(${MARK_COLUMNS.length}, ${MARK_CELL_PX}px); margin: 2px 0 0; }`,
+    `${EDITOR} .${CLASS_PREFIX}marks-table > * { display: flex; align-items: center; justify-content: center; height: ${MARK_CELL_PX}px; box-sizing: border-box; margin: 0; }`,
+    `${EDITOR} .${CLASS_PREFIX}marks-table > :nth-child(${MARK_COLUMNS.length + 1}n+1) { justify-content: flex-start; padding-right: 10px; }`,
+    `${EDITOR} .${CLASS_PREFIX}marks-table > :not(:nth-child(${MARK_COLUMNS.length + 1}n+1)) { border-left: 1px solid ${MARKS_LINE_COLOR}; }`,
+    `${EDITOR} .${CLASS_PREFIX}marks-table > :nth-child(n+${MARK_COLUMNS.length + 2}) { border-top: 1px solid ${MARKS_LINE_COLOR}; }`,
+    // The mark's box is its whole cell, so its click area is too.
+    `${EDITOR} .${CLASS_PREFIX}mark { padding: 0; }`,
+    `${EDITOR} .${CLASS_PREFIX}mark input { margin: 0; }`,
+    // The line wraps to the column set by the marks table; it never sets it.
+    `${EDITOR} .${CELL} small { width: 0; min-width: 100%; }`,
+    `${EDITOR} .${CLASS_PREFIX}mark-head { color: ${FIELD_INDENT_COLOR}; }`,
+    `${EDITOR} .${CLASS_PREFIX}mark-head svg { stroke-width: 2.6; overflow: visible; }`,
+    colorBlockCss(CLASS_PREFIX, EDITOR)
+  ].join("\n");
+  function renderEditor(state) {
+    const colorBlock = renderColorBlock({
+      prefix: CLASS_PREFIX,
+      label: "Pen color preset",
+      options: presetChoices(state.preset, state.presets, PRESET_LABELS),
+      swatches: PEN_COLOR_KEYS.map((n) => ({ key: String(n), value: state.colors[n], label: `Pen color ${n}` }))
+    });
+    const markBox = (key, name) => `<label title="${name}" class="${CLASS_PREFIX}mark"><input type="checkbox" data-box="marks.${key}" aria-label="${name}" title="${name}"${state.marks[key] ? " checked" : ""}></label>`;
+    const sliderRow = (key) => {
+      const { range, dialog: { label, under } } = SETTINGS[key];
+      const value = state[key];
+      return `<div data-row="${key}" class="${SLIDER_COLUMNS}"><label for="${CLASS_PREFIX}setting-${key}" ${under ? ` class="${CLASS_PREFIX}under"` : ""}>${label}</label><input type="range" data-setting="${key}" min="${range.min}" max="${range.max}" step="${range.step}" value="${value}" id="${CLASS_PREFIX}setting-${key}" class="${CLASS_PREFIX}range"><output data-readout="${key}">${value}</output></div>`;
+    };
+    const rowsUnder = (path) => SETTING_NAMES.filter((name) => SETTINGS[name].dialog.under === path).map(sliderRow).join("");
+    const labelled = (path, checked, text, { under = false, title = "" } = {}) => `<label${under ? ` class="${CLASS_PREFIX}under"` : ""}${title ? ` title="${title}"` : ""}><input type="checkbox" class="${SWITCH_CLASS}" data-box="${path}"${checked ? " checked" : ""}>${text}</label>`;
+    const settingRows = (name) => {
+      const { range, dialog: { labels, box } } = SETTINGS[name];
+      if (range) return sliderRow(name) + (box ? labelled(`${box}.${name}`, state[box][name], "Slider in panel", { under: true, title: SETTINGS[box].dialog.title }) : "");
+      if (labels) return Object.entries(labels).map(([flagName, text]) => labelled(`${name}.${flagName}`, state[name][flagName], text) + rowsUnder(`${name}.${flagName}`)).join("");
+      return labelled(name, state[name], SETTINGS[name].dialog.label) + rowsUnder(name);
+    };
+    const section = (title) => sectionTitle(title) + SETTING_NAMES.filter((name) => SETTINGS[name].dialog.section === title).map(settingRows).join("");
+    const markRow = ([label, boxes]) => `<div>${label}</div>` + boxes.map((b) => b === null ? "<div></div>" : markBox(...b)).join("");
+    const columnHead = (picture) => `<div class="${CLASS_PREFIX}mark-head">${markPicture(picture)}</div>`;
+    const marksTable = `<div class="${CLASS_PREFIX}marks-table"><div></div>` + MARK_COLUMNS.map(columnHead).join("") + MARK_ROWS.map(markRow).join("") + "</div>";
+    return layout(
+      sectionTitle("Pen colors") + colorBlock + paletteNoteHtml(state.paletteNote, PRESETS_LEFT_OUT, NOTE) + missingNote(state.missing, state.fromPreset),
+      section("Line settings") + DIVIDER + section("Line styles"),
+      sectionTitle("Marks to cycle") + "<small>What clicks step through.</small>" + marksTable,
+      section("Other")
+    );
+  }
+
+  // src/pen-tool-extras/pen-dialog.js
+  function snapshotSave(runtime) {
+    const { savedData } = runtime;
+    return snapshotStore(savedData, [COLORS_KEY, ...tableKeys(SETTING_ROWS)], () => {
+      const wasActive = active;
+      const wasSettings = { ...inForce };
+      return () => {
+        Object.assign(inForce, wasSettings);
+        effectsOf(SETTING_NAMES).forEach((effect) => effect(runtime));
+        adoptColors(runtime, wasActive);
+      };
+    });
+  }
+  function openSettings(runtime) {
+    const { steps } = runtime;
+    steps.settings.run(() => openDialog(runtime));
+  }
+  function openDialog(runtime) {
+    const { guard, steps, savedData, dialogs, scriptVersion } = runtime;
     let set = active;
     let colorsChosen = false;
     let draft = { ...inForce };
     let box = null;
-    const { pages, note: paletteNote } = dialogPalette();
+    const { pages, note: paletteNote } = dialogPalette(runtime);
     const presets = paletteOptions(pages.length);
     const draw = () => {
       redrawKeepingFocus(box, () => {
@@ -3164,15 +3181,17 @@ ${EDITOR} .${CLASS_PREFIX}divider { margin-left: 0; }
       version: scriptVersion,
       detailsPage: "pen-tool-extras.html",
       bodyId: DIALOG_ID,
+      styleId: DIALOG_STYLE_ID,
+      css: DIALOG_CSS,
       // The largest, two-column dialog: centred in the window instead of over the board.
       centerOverBoard: false,
       off: guard.off,
       changed: () => colorsChosen || changedSettings(draft, inForce).length > 0,
-      snapshot: snapshotSave,
+      snapshot: () => snapshotSave(runtime),
       feature: steps.settings,
       save: () => {
-        if (colorsChosen) saveColors(set);
-        saveDraft(draft);
+        if (colorsChosen) saveColors(runtime, set);
+        saveSettings(runtime, draft);
       },
       copyPaste: {
         // A copy with the saved settings off says so in the dialog's status line, rather than copy the defaults as if they were saved.
@@ -3181,9 +3200,9 @@ ${EDITOR} .${CLASS_PREFIX}divider { margin-left: 0; }
         apply: (values) => {
           const pasted = SETTING_NAMES.filter((name) => SETTINGS[name].key in values);
           const next = { ...inForce, ...Object.fromEntries(pasted.map((name) => [name, values[SETTINGS[name].key]])) };
-          saveDraft(next);
+          saveSettings(runtime, next);
           const pastedSet = COLORS_KEY in values ? readPenColors(values[COLORS_KEY]) : null;
-          if (pastedSet) saveColors(pastedSet);
+          if (pastedSet) saveColors(runtime, pastedSet);
           draft = withPasted(SETTING_ROWS, draft, values);
           if (pastedSet) {
             set = pastedSet;
@@ -3240,7 +3259,8 @@ ${EDITOR} .${CLASS_PREFIX}divider { margin-left: 0; }
     tool.actStart();
     withOwnProperty(tool, "currentPath", null, () => sendActs(tool, acts));
   }
-  function installPenErase(app, tool, sudokupadClick) {
+  function installPenErase(runtime, app, tool, sudokupadClick) {
+    const { steps } = runtime;
     const marksAt = (point) => heldMarksAt(tool, sudokupadClick, point);
     let erase = null;
     let menuOwed = false;
@@ -3293,15 +3313,12 @@ ${EDITOR} .${CLASS_PREFIX}divider { margin-left: 0; }
       menuOwed = false;
     }, resetErase), true);
   }
-  function penAtPoint(tool, stockClick, point) {
+  function penAtPoint(point) {
     const line = lineAtPoint(lineSegmentsOf(Framework.app.puzzle.cells), point, cellPixels());
-    if (line !== null) return lineIdentityOf(line.color) || null;
-    const mark = heldMarksAt(tool, stockClick, point);
-    if (mark === null) return null;
-    const held = mark.cell.pen.find((valueColor) => valueColor[0] === mark.values[0]);
-    return lineIdentityOf(held.slice(1)) || null;
+    return line === null ? null : lineIdentityOf(line.color) || null;
   }
-  function installDragColor(app, tool, sudokupadClick) {
+  function installDragColor(runtime, app, tool) {
+    const { steps } = runtime;
     const borrow = (stock, ...args) => lentPen === null ? stock(...args) : withOwnProperty(tool, "selectedColor", lentPen, () => stock(...args));
     steps.dragColor.wrap(tool, "drawLineHint", borrow);
     steps.dragColor.wrap(tool, "actSend", borrow);
@@ -3312,14 +3329,14 @@ ${EDITOR} .${CLASS_PREFIX}divider { margin-left: 0; }
     window.addEventListener("pointerdown", steps.dragColor.bind((event) => {
       lendPen(null);
       if (!inForce.dragColor || event.button !== PRIMARY_BUTTON || pressIsClaimed() || !overGridInPenTool(app, event)) return;
-      lendPen(penAtPoint(tool, sudokupadClick, pointerRc(event)));
+      lendPen(penAtPoint(pointerRc(event)));
     }, () => {
       lendPen(null);
     }), true);
   }
 
   // src/pen-tool-extras/pen-tool-extras.js
-  var VERSION = "1.34.2";
+  var VERSION = "1.34.16";
   var PEN_ACTIONS = {
     "ToolPen.tool.actStart": "function",
     "ToolPen.tool.actAdd": "function",
@@ -3337,7 +3354,7 @@ ${EDITOR} .${CLASS_PREFIX}divider { margin-left: 0; }
       label: "settings",
       needs: SETTINGS_DIALOG_NEEDS,
       onSkip() {
-        syncPenPanel();
+        syncPenPanel(pageRuntime);
         Framework.closeDialog();
       }
     },
@@ -3351,7 +3368,7 @@ ${EDITOR} .${CLASS_PREFIX}divider { margin-left: 0; }
       onSkip() {
         setPadPage(0);
         putStockPenBack();
-        syncPenPanel();
+        syncPenPanel(pageRuntime);
       }
     },
     arrowLines: {
@@ -3379,8 +3396,8 @@ ${EDITOR} .${CLASS_PREFIX}divider { margin-left: 0; }
       label: "pen panel",
       needs: { ...APP, "ToolPen.tool": "object" },
       onSkip() {
-        applyStyle();
-        syncPenPanel();
+        applyStyle(pageRuntime);
+        syncPenPanel(pageRuntime);
       }
     },
     penErase: {
@@ -3389,7 +3406,7 @@ ${EDITOR} .${CLASS_PREFIX}divider { margin-left: 0; }
     },
     dragColor: {
       label: "line color pickup",
-      needs: { ...APP, ...PEN_ACTIONS, "ToolPen.tool.drawLineHint": "function", "ToolPen.tool.getInputRc": "function", "Framework.app.xyToRCExact": "function", ...GRID_SIZE, ...CELLS }
+      needs: { ...APP, "ToolPen.tool.drawLineHint": "function", "ToolPen.tool.actSend": "function", "ToolPen.tool.clickCell": "function", "Framework.app.xyToRCExact": "function", ...CELLS }
     },
     lineReplace: {
       label: "line replace",
@@ -3401,33 +3418,33 @@ ${EDITOR} .${CLASS_PREFIX}divider { margin-left: 0; }
     }
   };
   var scriptGuard = createGuard({ script: SCRIPT_ID, name: SCRIPT_NAME, version: VERSION, features: FEATURES });
-  bindRuntime({ guard: scriptGuard, version: VERSION, applyStyle, saveSettings, syncPenPanel, openSettings });
+  var pageRuntime = createRuntime(scriptGuard, { version: VERSION });
   function runPage() {
-    if (typeof Framework === "undefined") return document.addEventListener("DOMContentLoaded", runPage, { once: true });
     const start = async () => {
+      const { steps, savedData, dialogs } = pageRuntime;
       const app = Framework.app;
       Object.assign(inForce, readSettings(savedData));
       const hasColorTool = !steps.colors.off;
       trackButton();
       const sudokupadClick = typeof ToolPen !== "undefined" && ToolPen.tool ? ToolPen.tool.clickCell : void 0;
-      steps.penErase.run(() => installPenErase(app, ToolPen.tool, sudokupadClick));
-      steps.lineReplace.run(() => installLineReplace(ToolPen.tool));
-      steps.arrowLines.run(() => installArrowLines(app, ToolPen.tool));
-      steps.marks.run(() => installMarks(app, ToolPen.tool, sudokupadClick));
-      steps.pages.run(() => installPenPages(ToolPen.tool));
-      steps.dragHint.run(() => installHintLayer(ToolPen.tool));
-      steps.dragColor.run(() => installDragColor(app, ToolPen.tool, sudokupadClick));
-      steps.colors.run(installPenPickers);
-      steps.penPanel.run(installPenPanel);
-      watchControls();
-      effectsOf(SETTING_NAMES).forEach((effect) => effect());
-      applyStyle();
-      addSettingsEntry(dialogs, steps.settings, { name: "pentoolextras", content: SCRIPT_NAME, open: openDialog });
-      turnPenToolOn();
+      steps.penErase.run(() => installPenErase(pageRuntime, app, ToolPen.tool, sudokupadClick));
+      steps.lineReplace.run(() => installLineReplace(pageRuntime, ToolPen.tool));
+      steps.arrowLines.run(() => installArrowLines(pageRuntime, app, ToolPen.tool));
+      steps.marks.run(() => installMarks(pageRuntime, app, ToolPen.tool, sudokupadClick));
+      steps.pages.run(() => installPenPages(pageRuntime, ToolPen.tool, () => syncPenPanel(pageRuntime)));
+      steps.dragHint.run(() => installHintLayer(pageRuntime, ToolPen.tool));
+      steps.dragColor.run(() => installDragColor(pageRuntime, app, ToolPen.tool));
+      steps.colors.run(() => installPenPickers(pageRuntime, (pen, value) => savePenColor(pageRuntime, pen, value)));
+      steps.penPanel.run(() => installPenPanel(pageRuntime, { onSave: (draft) => saveSettings(pageRuntime, draft), onOpenSettings: () => openSettings(pageRuntime) }));
+      watchControls(pageRuntime);
+      effectsOf(SETTING_NAMES).forEach((effect) => effect(pageRuntime));
+      applyStyle(pageRuntime);
+      addSettingsEntry(dialogs, steps.settings, { name: "pentoolextras", content: SCRIPT_NAME, open: () => openDialog(pageRuntime) });
+      turnPenToolOn(pageRuntime);
       const colorsAtStart = startupPenColors(savedData.getData(COLORS_KEY), hasColorTool);
-      if (colorsAtStart.load) return adoptColors(colorsAtStart.load);
+      if (colorsAtStart.load) return adoptColors(pageRuntime, colorsAtStart.load);
       if (steps.colorSave.off) return;
-      if (colorsAtStart.save) return saveColors(colorsAtStart.save);
+      if (colorsAtStart.save) return saveColors(pageRuntime, colorsAtStart.save);
       let tool;
       try {
         tool = await waitForColorTool();
@@ -3442,11 +3459,11 @@ ${EDITOR} .${CLASS_PREFIX}divider { margin-left: 0; }
       } catch (error) {
         steps.colors.skip(error);
       }
-      if (derived) saveColors(derived);
+      if (derived) saveColors(pageRuntime, derived);
     };
     scriptGuard.start(start, { roots: () => ({ ToolPen: typeof ToolPen !== "undefined" ? ToolPen : void 0 }) });
   }
-  if (typeof document !== "undefined") runPage();
+  onSudokuPad(runPage);
   return __toCommonJS(pen_tool_extras_exports);
 })();
 

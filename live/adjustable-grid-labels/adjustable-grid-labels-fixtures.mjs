@@ -10,7 +10,7 @@ import { openWith } from '../session.mjs'
 import { settle } from '../settle.mjs'
 import { GRID_LABELS, GRID_LABELS_BUTTON, GRID_LABELS_DIALOG, GRID_LABELS_MENU, SUDOKUPAD_LABELS } from '../scripts.mjs'
 
-export const { DARK_PAGE_COLOR_VAR, GROUP_ID, FRAME_ID, R1C1_ROW_ATTR, R1C1_COL_ATTR, PICK_PREFIX, RANGE_PREFIX, SETTING_KEYS, LOOK_KEY } = createRequire(import.meta.url)('../../adjustable-grid-labels.user.js')
+export const { DARK_PAGE_COLOR_VAR, GROUP_ID, FRAME_ID, R1C1_ROW_ATTR, R1C1_COL_ATTR, PICK_PREFIX, RANGE_PREFIX, SETTING_KEYS, LOOK_KEY } = createRequire(import.meta.url)('../../src/adjustable-grid-labels/adjustable-grid-labels.js')
 export { GRID_LABELS as LABELS, GRID_LABELS_BUTTON as BUTTON, GRID_LABELS_DIALOG as DIALOG, GRID_LABELS_MENU as MENU, SUDOKUPAD_LABELS }
 
 /** @typedef {import('playwright').Page} Page */
@@ -73,9 +73,13 @@ export async function withPlant (browser, code, skip, { seed } = {}) {
 /** @type {(p: Page) => Promise<string[]>} */
 export const savedKeys = (p) => p.evaluate((keys) => keys.filter((key) => Framework.getData(key) !== null), Object.values(SETTING_KEYS))
 
+// A computed px length to one decimal: Firefox holds it in steps of 1/64 px, so a 19.2px size reads 19.1875px there.
+/** @type {(px: string) => string} */
+export const toTenth = (px) => `${Math.round(parseFloat(px) * 10) / 10}px`
+
 // The computed font size of the first label.
 /** @type {(p: Page) => Promise<string>} */
-export const fontSize = (p) => p.locator(GRID_LABELS).first().evaluate((text) => window.getComputedStyle(text).fontSize)
+export const fontSize = async (p) => toTenth(await p.locator(GRID_LABELS).first().evaluate((text) => window.getComputedStyle(text).fontSize))
 
 // An 11x11 whose regions cover only the inner 9x9, a ring of cells around a sudoku.
 const ringRegions = () => [1, 4, 7].flatMap((r0) => [1, 4, 7].map((c0) => [0, 1, 2].flatMap((dr) => [0, 1, 2].map((dc) => [r0 + dr, c0 + dc]))))

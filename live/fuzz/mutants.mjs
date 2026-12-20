@@ -3,10 +3,11 @@
 // deletion (a call, assignment or update statement dropped). Found on the script's AST with acorn; the files on disk never change. Not a check itself.
 import { parse } from 'acorn'
 import { SCRIPT_FILES, scriptSource } from '../session.mjs'
+import { invisibility, REVIEWED, stringsOf, walk } from './invisible.mjs'
 
 export const FAMILIES = ['relational', 'conditional', 'deletion']
 
-/** @typedef {{ id: string, file: string, family: string, start: number, end: number, reachAt: number, original: string, text: string, line: number, description: string }} Mutant */
+/** @typedef {{ id: string, file: string, family: string, start: number, end: number, reachAt: number, original: string, text: string, line: number, description: string, invisible?: string }} Mutant */
 
 const RELATIONAL = { '<': '<=', '<=': '<', '>': '>=', '>=': '>', '===': '!==', '!==': '===', '==': '!=', '!=': '==' }
 const LOGICAL = { '&&': '||', '||': '&&' }
@@ -15,11 +16,10 @@ const TESTED = new Set(['IfStatement', 'ConditionalExpression', 'WhileStatement'
 
 const parseScript = (code) => parse(code, { ecmaVersion: 'latest', sourceType: 'script', locations: true })
 
-function walk (node, visit) {
-  visit(node)
-  for (const value of Object.values(node)) {
-    for (const child of Array.isArray(value) ? value : [value]) if (child && typeof child.type === 'string') walk(child, visit)
-  }
+const scriptStrings = new Map()
+const stringsOfScript = (file) => {
+  if (!scriptStrings.has(file)) scriptStrings.set(file, stringsOf(parseScript(scriptSource(file))))
+  return scriptStrings.get(file)
 }
 
 // Deleting the call that runs the whole script is no fault of a statement.
@@ -27,14 +27,16 @@ const isIife = (expression) => expression.type === 'CallExpression' && /^(?:Arro
 
 const snippet = (text) => { const one = text.replace(/\s+/g, ' '); return one.length > 50 ? `${one.slice(0, 47)}...` : one }
 
-// Every mutant of the script `file` whose text is `code`: `{ id, file, family, start, end, reachAt, original, text, line, description }`, the edit being `code.slice(start, end)` (`original`) replaced
+// Every mutant of the script `file` whose text is `code`: `{ id, file, family, start, end, reachAt, original, text, line, description, invisible }`, `invisible` saying why no player could see it (`invisible.mjs`) or undefined, the edit being `code.slice(start, end)` (`original`) replaced
 // by `text`. `reachAt` is the offset coverage is asked about: V8 counts a logical operator with its right-hand side, which runs only when the swap matters, so a swap is reached where its expression starts.
 /** @param {string} file @param {string} code @returns {Mutant[]} */
 export function mutantsOf (file, code) {
-  /** @type {{ family: string, start: number, end: number, text: string, line: number, reachAt: number }[]} */
+  /** @type {{ family: string, start: number, end: number, text: string, line: number, reachAt: number, invisible?: string }[]} */
   const edits = []
-  const add = (/** @type {string} */ family, /** @type {number} */ start, /** @type {number} */ end, /** @type {string} */ text, /** @type {number} */ line, reachAt = start) => edits.push({ family, start, end, text, line, reachAt })
-  walk(parseScript(code), (node) => {
+  const add = (/** @type {string} */ family, /** @type {number} */ start, /** @type {number} */ end, /** @type {string} */ text, /** @type {number} */ line, /** @type {{ reachAt?: number, invisible?: string }} */ { reachAt = start, invisible } = {}) => edits.push({ family, start, end, text, line, reachAt, invisible })
+  const ast = parseScript(code)
+  const invisible = invisibility(ast, SCRIPT_FILES.filter((other) => other !== file).flatMap(stringsOfScript))
+  walk(ast, (node) => {
     const line = node.loc.start.line
     if (node.type === 'BinaryExpression' && RELATIONAL[node.operator]) {
       const at = code.indexOf(node.operator, node.left.end)
@@ -42,12 +44,14 @@ export function mutantsOf (file, code) {
     }
     if (node.type === 'LogicalExpression' && LOGICAL[node.operator]) {
       const at = code.indexOf(node.operator, node.left.end)
-      add('conditional', at, at + node.operator.length, LOGICAL[node.operator], line, node.start)
+      add('conditional', at, at + node.operator.length, LOGICAL[node.operator], line, { reachAt: node.start })
     }
     if (TESTED.has(node.type)) add('conditional', node.test.start, node.test.end, `!(${code.slice(node.test.start, node.test.end)})`, line)
-    if (node.type === 'ExpressionStatement' && !node.directive && DELETABLE.has(node.expression.type) && !isIife(node.expression)) add('deletion', node.start, node.end, ';', line)
+    if (node.type === 'ExpressionStatement' && !node.directive && DELETABLE.has(node.expression.type) && !isIife(node.expression)) add('deletion', node.start, node.end, ';', line, { invisible: invisible(node.expression) })
   })
-  return edits.map((e) => ({ ...e, id: `mutant:${file}:${e.start}-${e.end}:${e.family}`, file, original: code.slice(e.start, e.end), description: `line ${e.line}: ${e.family}, \`${snippet(code.slice(e.start, e.end))}\` becomes \`${snippet(e.text)}\`` }))
+  const lines = code.split('\n')
+  const reviewed = (e) => REVIEWED.some((r) => r.file === file && r.family === e.family && r.original === code.slice(e.start, e.end) && lines[e.line - 1].includes(r.at))
+  return edits.map((e) => ({ ...e, invisible: reviewed(e) ? 'reviewed' : e.invisible, id: `mutant:${file}:${e.start}-${e.end}:${e.family}`, file, original: code.slice(e.start, e.end), description: `line ${e.line}: ${e.family}, \`${snippet(code.slice(e.start, e.end))}\` becomes \`${snippet(e.text)}\`` }))
 }
 
 // Whether `coverage` (`coverage.mjs`) saw the mutant's code run, asked at its `reachAt`.

@@ -1,8 +1,10 @@
 'use strict'
 const test = require('node:test')
 const assert = require('node:assert/strict')
-const { labelOf, rangeOfCells, r1c1OfRange, sideLabels, savedLabelledRange, labelledRangeIn, loadLabelledRange, saveLabelledRange, forgetLabelledRange, RANGE_PREFIX, RANGE_INDEX_KEY, labelPlacements, fitDecision, bandRects, bandRuns, frameHole, selectionBands, cellsName, cornerBox, cornerName, OPTION_NAMES, penSpot, cellMiddle, cellsTouching, sidesOn, migrateSides, upgradedSides, pairedReach, GROUP_ID, R1C1_ROW_ATTR, R1C1_COL_ATTR, lackingInternals, FEATURES, DEFAULT_SETTINGS, SIZE_RANGE, readSettings, saveSettings, buildCss, highlightFill, fixedNumbers, renderMenu, iconHtml, copiedSettings, pastedSettings, READERS, r1c1For, savedPick, cellAtPoint, loadPick, savePick, forgetPick, PICK_PREFIX, PICK_INDEX_KEY, ROW_BUTTON_RULES, numberingOf, shownHighlight, upgradeSaved, EARLIER_LOOK, LOOK_KEY } = require('../adjustable-grid-labels.user.js')
+const { labelOf, rangeOfCells, r1c1OfRange, sideLabels, savedLabelledRange, labelledRangeIn, loadLabelledRange, saveLabelledRange, forgetLabelledRange, RANGE_PREFIX, RANGE_INDEX_KEY, labelPlacements, fitDecision, bandRects, bandRuns, frameHole, selectionBands, cellsName, cornerBox, cornerName, OPTION_NAMES, penSpot, cellMiddle, cellsTouching, sidesOn, migrateSides, upgradedSides, pairedReach, GROUP_ID, R1C1_ROW_ATTR, R1C1_COL_ATTR, FEATURES, DEFAULT_SETTINGS, SIZE_RANGE, readSettings, saveSettings, buildCss, highlightFill, fixedNumbers, renderMenu, iconHtml, copiedSettings, READERS, r1c1For, savedPick, cellAtPoint, loadPick, savePick, forgetPick, PICK_PREFIX, PICK_INDEX_KEY, ROW_BUTTON_RULES, numberingOf, shownHighlight, upgradeSaved, EARLIER_LOOK, LOOK_KEY } = require('../src/adjustable-grid-labels/adjustable-grid-labels.js')
 const { fakeStore, quietly } = require('./fake-store.js')
+const { pastedSettings } = require('../lib/settings-dialog.js')
+const { lackingInternals } = require('../lib/sudokupad.js')
 
 // The settings with the look an install from before the quiet one keeps.
 const EARLIER = { ...DEFAULT_SETTINGS, ...EARLIER_LOOK }
@@ -154,6 +156,20 @@ test('bandRects: a band for each side that is on, the grid\'s edge to `band` out
   assert.deepEqual(bandRects(grid, 64, { top: false, bottom: false, left: false, right: false }, 48), [])
 })
 
+test('bandRects: a band starts past the outer border\'s outer half, so it never paints over the border', () => {
+  const rects = Object.fromEntries(bandRects({ rows: 3, cols: 2 }, 64, ALL_SIDES, 48, { top: 0, bottom: 0, left: 0, right: 0 }, 1.5).map((rect) => [rect.side, rect]))
+  assert.deepEqual(rects.top, { side: 'top', x: -49.5, y: -49.5, width: 227, height: 48 })
+  assert.deepEqual(rects.bottom, { side: 'bottom', x: -49.5, y: 193.5, width: 227, height: 48 })
+  assert.deepEqual(rects.left, { side: 'left', x: -49.5, y: -49.5, width: 48, height: 291 })
+  assert.deepEqual(rects.right, { side: 'right', x: 129.5, y: -49.5, width: 48, height: 291 })
+})
+
+test('bandRects: a reach past the border keeps the band at the reach, and a reach inside it at the border', () => {
+  const rects = Object.fromEntries(bandRects({ rows: 3, cols: 2 }, 64, { top: true }, 48, { top: 10, left: 0 }, 1.5).map((rect) => [rect.side, rect]))
+  assert.equal(rects.top.y, -58)
+  assert.equal(bandRects({ rows: 3, cols: 2 }, 64, { top: true }, 48, { top: 1 }, 1.5)[0].y, -49.5)
+})
+
 test('bandRects: a side that is off leaves the two corners beside it unfilled', () => {
   const rects = Object.fromEntries(bandRects({ rows: 3, cols: 2 }, 64, { top: true, bottom: false, left: true, right: true }, 48).map((rect) => [rect.side, rect]))
   assert.deepEqual(rects.top, { side: 'top', x: -48, y: -48, width: 224, height: 48 })
@@ -174,12 +190,12 @@ test('bandRects: with art past the grid, the corner is filled out to the neighbo
   assert.deepEqual(rects.left, { side: 'left', x: -58, y: -80, width: 48, height: 320 })
 })
 
-test('bandRuns: with 2 sides, a line across each band\'s far end, stroked wider than the board and painted only past that end', () => {
+test('bandRuns: with 2 sides, a line at each band\'s far end and the area past it, to flood wider than the board', () => {
   const runs = Object.fromEntries(bandRuns(bandRects({ rows: 3, cols: 2 }, 64, sidesOn(2), 48)).map((run) => [run.side, run]))
-  const width = 2 * (240 + 64)
-  // The line is a sliver at the band's end, so it adds nothing to what SudokuPad fits the box to; its paint starts at the end and runs on to the box's edge.
-  assert.deepEqual(runs.top, { side: 'top', x1: 128, y1: -48, x2: 128, y2: 0, width, paint: { x1: 127, y1: 0, x2: 128, y2: 0 } })
-  assert.deepEqual(runs.left, { side: 'left', x1: -48, y1: 192, x2: 0, y2: 192, width, paint: { x1: 0, y1: 191, x2: 0, y2: 192 } })
+  const reach = 240 + 64
+  // The line is a sliver at the band's end, so it adds nothing to what SudokuPad fits the box to; the flood starts a unit inside the band and runs on to the box's edge.
+  assert.deepEqual(runs.top, { side: 'top', x1: 128, y1: -48, x2: 128, y2: 0, flood: { x: 127, y: -48, width: reach + 1, height: 48 } })
+  assert.deepEqual(runs.left, { side: 'left', x1: -48, y1: 192, x2: 0, y2: 192, flood: { x: -48, y: 191, width: 48, height: reach + 1 } })
 })
 
 test('bandRuns: with art past the grid, each line is at the far end of its band, which sits past the art', () => {
@@ -461,14 +477,14 @@ test('a malformed frame or color reads as its default and is kept aside under it
 test('buildCss: the band color fills the bands on a normal page, and not on the dark frame', () => {
   const band = { ...DEFAULT_SETTINGS, band: '#ffffff' }
   assert.match(buildCss(band, false), /#adjustable-grid-labels rect \{ fill: #ffffff; \}/)
-  assert.match(buildCss(band, false), /stop \{ stop-color: #ffffff; \}/)
+  assert.match(buildCss(band, false), /feFlood \{ flood-color: #ffffff; \}/)
   assert.match(buildCss(band, true), /rect \{ fill: var\(--dark-page-color\); \}/)
 })
 
 test('buildCss: a Light frame under Dark Page is the normal page: the band color, dark numbers, no frame rule, no box background', () => {
   const css = buildCss({ ...DEFAULT_SETTINGS, frame: 'light', band: '#ffffff' }, true)
   assert.match(css, /#adjustable-grid-labels rect \{ fill: #ffffff; \}/)
-  assert.match(css, /stop \{ stop-color: #ffffff; \}/)
+  assert.match(css, /feFlood \{ flood-color: #ffffff; \}/)
   assert.match(css, /text \{[^}]*fill: #8a8a8a;/)
   assert.match(buildCss({ ...EARLIER, frame: 'light' }, true), /text \{[^}]*fill: #222222;/)
   assert.doesNotMatch(css, /-frame|dark-page-color|#svgrenderer/)

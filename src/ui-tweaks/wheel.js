@@ -1,4 +1,4 @@
-import { wrapIndex } from '../../lib/wrap-index.js'
+import { wrapIndex } from '../../lib/basics.js'
 
 // One notch of Chrome's wheel in pixel mode, and what a line of Firefox's wheel (three to a notch) or a page counts as.
 export const WHEEL_NOTCH = 100
