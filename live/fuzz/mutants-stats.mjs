@@ -8,13 +8,15 @@ import { crashSignals } from './signals.mjs'
 
 /** @typedef {{ mutant: { file: string, family: string }, verdict: string, runs: import('./plants-stats.mjs').Run[] }} Outcome */
 
-const VERDICTS = ['caught', 'missed', 'unreachable', 'load-error']
+const VERDICTS = ['caught', 'missed', 'invisible', 'unreachable', 'load-error']
 
+// `invisible`: no player could see the change (`invisible.mjs`), so a miss of it is no miss; a catch shows the marking wrong and counts as caught.
 // `unreachable` is what the hunts showed, not a proof: no seed's hunt ran the mutated code, so the miss says nothing about the rules. `loadError`: the page crashed when it loaded, so no hunt ran.
-/** @param {{ caught: boolean, reached?: boolean }[]} runs @param {{ loadError?: boolean }} [options] */
-export function mutantVerdict (runs, { loadError = false } = {}) {
+/** @param {{ caught: boolean, reached?: boolean }[]} runs @param {{ loadError?: boolean, invisible?: boolean }} [options] */
+export function mutantVerdict (runs, { loadError = false, invisible = false } = {}) {
   if (loadError) return 'load-error'
   if (runs.some((r) => r.caught)) return 'caught'
+  if (invisible) return 'invisible'
   return runs.every((r) => r.reached === false) ? 'unreachable' : 'missed'
 }
 
@@ -25,6 +27,15 @@ function row (label, outcomes, budget) {
   const seeds = judged.length === 0 ? '-' : `${judged.filter((r) => r.caught).length}/${judged.length}`
   return [label, String(outcomes.length), ...VERDICTS.map((v) => String(count(v))), seeds, judged.length === 0 ? '-' : secondsText(medianSeconds(judged), budget)]
 }
+
+/** @param {{ file: string, family: string, invisible?: string }} mutant @param {{ caught: boolean, seconds?: number, reached?: boolean }[]} runs */
+export const outcomeOf = (mutant, runs) => ({ mutant, verdict: mutantVerdict(runs, { invisible: Boolean(mutant.invisible) }), runs })
+
+// What to print when a catch that repeats shows a marking wrong, or null.
+/** @param {{ id: string, invisible?: string }} mutant @param {{ caught: boolean, replayed?: boolean }[]} runs */
+export const wrongMark = (mutant, runs) => mutant.invisible && runs.some((r) => r.caught && r.replayed !== false)
+  ? `${mutant.id}: caught, so marking it invisible (${mutant.invisible}) is wrong: fix live/fuzz/invisible.mjs`
+  : null
 
 // `families` is the order of the rows.
 /** @param {Outcome[]} outcomes @param {{ files: string[], families: string[], budget: number }} options */

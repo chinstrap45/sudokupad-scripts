@@ -1,6 +1,6 @@
 // How well the fuzz catches bugs nobody chose (#723): `npm run fuzz:mutants` fuzzes the scripts once for coverage, samples mutants (`mutants.mjs`) of the code that run reached, and fuzzes each
 // mutant in place of its script on K seeds with a short budget, like `fuzz:plants`. A mutant that crashes the page when it loads, or whose changed code no hunt ran, is reported as that and not
-// counted as a miss. Prints a table per script (`mutants-stats.mjs`). The shipped `*.user.js` are only read. Not in `npm test`: it runs for (scripts x mutants x seeds x budget).
+// counted as a miss. One no player could see (`invisible.mjs`) and no seed caught is reported as invisible, not missed. Prints a table per script (`mutants-stats.mjs`). The shipped `*.user.js` are only read. Not in `npm test`: it runs for (scripts x mutants x seeds x budget).
 //   npm run fuzz:mutants -- [--per-script <n>] [--seeds <k>] [--budget <seconds per hunt>] [--seed <first seed>] [--sample-seed <n>] [--coverage-runs <k>] [--shrink-minutes <m>] [--file <script> ...] [--config <name>] [--json <path>]
 // `--json` also writes the outcomes to a file.
 import { writeFileSync } from 'node:fs'
@@ -13,7 +13,7 @@ import { configOptions, DEFAULT_CONFIG } from './configs.mjs'
 import { createCoverage, neverRunReport } from './coverage.mjs'
 import { fuzz, openTarget } from './fuzz.mjs'
 import { FAMILIES, mutantPlant, mutantReached, mutantsOf, sampleMutants } from './mutants.mjs'
-import { mutantLoadProblem, mutantTables, mutantVerdict } from './mutants-stats.mjs'
+import { mutantLoadProblem, mutantTables, outcomeOf, wrongMark, mutantVerdict } from './mutants-stats.mjs'
 import { FUZZ_PUZZLES } from './puzzle-set.mjs'
 import { seedList, sweep } from './plants-sweep.mjs'
 
@@ -82,7 +82,9 @@ try {
     })
     for (const mutant of loadable) {
       const runs = byConfig[config].filter((r) => r.plant === mutant.id).map((r) => ({ ...r, reached: reached.get(runKey(r.plant, r.seed)) }))
-      outcomes.push({ mutant, verdict: mutantVerdict(runs), runs })
+      const wrong = wrongMark(mutant, runs)
+      if (wrong) console.log(wrong)
+      outcomes.push(outcomeOf(mutant, runs))
     }
   }
   console.log(`\n${mutantTables(outcomes, { files, families: FAMILIES, budget }).join('\n')}`)
