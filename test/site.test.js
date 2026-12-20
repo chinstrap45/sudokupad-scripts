@@ -204,6 +204,13 @@ const TROUBLE_TEXT = {
   scriptsOffFirst: /turn your scripts off in Tampermonkey, reload and check it still happens/
 }
 
+// #1796, spec #1791 ruling 11a.
+test(`${TROUBLE} says Chrome and Firefox on the desktop are supported, and that the switch is Chrome's alone`, () => {
+  const page = plain(read(TROUBLE))
+  assert.match(page, /supported in Chrome and Firefox on the desktop/)
+  assert.match(page, /In Chrome, Tampermonkey needs its "Allow User Scripts" switch on[^<]*Firefox needs no such switch\./)
+})
+
 test(`${TROUBLE} warns that the scripts can break, and links back to the homepage`, () => {
   assert.match(plain(read(TROUBLE)), /\bbreak\b/i, `site/${TROUBLE} does not warn that the scripts can break`)
   assert.ok(siteLinks(read(TROUBLE)).includes(HOME), `site/${TROUBLE} has no link back to ${HOME}`)
