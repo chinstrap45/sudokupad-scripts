@@ -1,7 +1,7 @@
 'use strict'
 const test = require('node:test')
 const assert = require('node:assert/strict')
-const { labelOf, rangeOfCells, r1c1OfRange, sideLabels, savedLabelledRange, labelledRangeIn, loadLabelledRange, saveLabelledRange, forgetLabelledRange, RANGE_PREFIX, RANGE_INDEX_KEY, labelPlacements, fitDecision, bandRects, bandRuns, frameHole, selectionBands, cellsName, cornerBox, cornerName, OPTION_NAMES, penSpot, cellMiddle, cellsTouching, sidesOn, migrateSides, upgradedSides, pairedReach, GROUP_ID, R1C1_ROW_ATTR, R1C1_COL_ATTR, FEATURES, DEFAULT_SETTINGS, SIZE_RANGE, readSettings, saveSettings, buildCss, highlightFill, fixedNumbers, renderMenu, iconHtml, copiedSettings, READERS, r1c1For, savedPick, cellAtPoint, loadPick, savePick, forgetPick, PICK_PREFIX, PICK_INDEX_KEY, ROW_BUTTON_RULES, numberingOf, shownHighlight, upgradeSaved, EARLIER_LOOK, LOOK_KEY } = require('../src/adjustable-grid-labels/adjustable-grid-labels.js')
+const { labelOf, rangeOfCells, r1c1OfRange, sideLabels, savedLabelledRange, labelledRangeIn, loadLabelledRange, saveLabelledRange, forgetLabelledRange, RANGE_PREFIX, RANGE_INDEX_KEY, labelPlacements, fitDecision, bandRects, bandRuns, frameHole, selectionBands, cellsName, cornerBox, cornerName, OPTION_NAMES, penSpot, cellMiddle, cellsTouching, sidesOn, migrateSides, upgradedSides, pairedReach, GROUP_ID, R1C1_ROW_ATTR, R1C1_COL_ATTR, FEATURES, DEFAULT_SETTINGS, SIZE_RANGE, readSettings, saveSettings, buildCss, highlightFill, fixedNumbers, renderMenu, iconHtml, copiedSettings, READERS, r1c1For, savedPick, cellAtPoint, loadPick, savePick, forgetPick, PICK_PREFIX, PICK_INDEX_KEY, ROW_BUTTON_RULES, numberingOf, shownHighlight, upgradeSaved, EARLIER_LOOK, LOOK_KEY, drawnBoxes } = require('../src/adjustable-grid-labels/adjustable-grid-labels.js')
 const { fakeStore, quietly } = require('./fake-store.js')
 const { pastedSettings } = require('../lib/settings-dialog.js')
 const { lackingInternals } = require('../lib/sudokupad.js')
@@ -622,7 +622,7 @@ const allOn = () => [old('top', true), old('bottom', true), old('left', true), o
 test('migrateSides: a choice the browser refused leaves the old side keys, so the next load reads it', () => {
   const store = fakeStore(Object.fromEntries(allOn()))
   migrateSides(refusing(store, ['AdjustableGridLabels_sides']))
-  assert.ok(OLD_KEYS.every((key) => store.getData(key) !== null))
+  assert.deepEqual(OLD_KEYS.filter((key) => store.getData(key) === null), [])
   migrateSides(store)
   assert.deepEqual(store.data, { AdjustableGridLabels_sides: { v: 0, data: 4 } })
 })
@@ -631,11 +631,11 @@ test('upgradeSaved: 4 sides from the old keys survive a refused mark and a refus
   for (const refused of [[LOOK_KEY], ['AdjustableGridLabels_sides']]) {
     const store = fakeStore(Object.fromEntries([...allOn(), ['AdjustableGridLabels_show', { v: 0, data: false }]]))
     quietly(() => upgradeSaved(refusing(store, refused)))
-    assert.ok(OLD_KEYS.every((key) => store.getData(key) !== null), refused.join())
+    assert.deepEqual(OLD_KEYS.filter((key) => store.getData(key) === null), [], refused.join())
     quietly(() => upgradeSaved(store))
     assert.equal(readSettings(store).sides, 4)
     assert.notEqual(store.getData(LOOK_KEY), null)
-    assert.ok(OLD_KEYS.every((key) => store.getData(key) === null))
+    assert.deepEqual(OLD_KEYS.filter((key) => store.getData(key) !== null), [])
   }
 })
 
@@ -648,6 +648,17 @@ test('upgradeSaved: 2 sides from the old keys survive a refused mark, and the ne
     assert.equal(readSettings(store).sides, 2)
     assert.notEqual(store.getData(LOOK_KEY), null)
   }
+})
+
+test('drawnBoxes: a child with no screen matrix adds no box, and one with a matrix adds its own', () => {
+  const was = globalThis.window
+  globalThis.window = { DOMPoint: class { constructor (x, y) { Object.assign(this, { x, y }) } matrixTransform () { return { x: this.x, y: this.y } } } }
+  try {
+    const child = (id, ctm) => ({ id, getBBox: () => ({ x: 0, y: 0, width: 10, height: 20 }), getScreenCTM: () => ctm })
+    const svg = (children) => ({ children, getScreenCTM: () => ({ inverse: () => ({ multiply: (m) => m }) }) })
+    assert.deepEqual(drawnBoxes(svg([child('a', null)])), [])
+    assert.deepEqual(drawnBoxes(svg([child('a', null), child('b', {})])), [{ x: 0, y: 0, width: 10, height: 20 }])
+  } finally { globalThis.window = was }
 })
 
 test('upgradedSides: pasted old keys become the choice by the same rule, and a pasted choice wins', () => {

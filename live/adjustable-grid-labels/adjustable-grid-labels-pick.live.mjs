@@ -277,10 +277,7 @@ describe('Adjustable Grid Labels\' pick, on an outer-ring grid', { concurrency: 
   it('a press with no screen matrix ends pick mode and leaves pick mode working', async () => {
     await open(RING)
     await startPick(p)
-    await p.evaluate(() => {
-      window.__ctm = Framework.app.svgRenderer.getElem().getScreenCTM
-      Framework.app.svgRenderer.getElem().getScreenCTM = () => null
-    })
+    await p.evaluate(() => { Framework.app.svgRenderer.getElem().getScreenCTM = () => null })
     await pressCell(p, 4, 4)
     await pickModeEnded(p)
     await p.evaluate(() => { delete Framework.app.svgRenderer.getElem().getScreenCTM })

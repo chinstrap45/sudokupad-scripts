@@ -6,7 +6,7 @@ import { openWith, reloadWith, scriptSource, useBrowser } from '../session.mjs'
 import { actButton, closeDialogWith, dialogButton, openScriptDialog, paste } from '../settings.mjs'
 import { readUntil } from '../settle.mjs'
 import { loadInPlace } from '../puzzles.mjs'
-import { BUTTON, closeClean, DIALOG, FILE, GROUP_ID, LABELS, MENU, openMenu, withPlant, plantEarlierInstall } from './adjustable-grid-labels-fixtures.mjs'
+import { BUTTON, closeClean, DARK_PAGE_COLOR_VAR, DIALOG, FILE, FRAME_ID, GROUP_ID, LABELS, MENU, openMenu, withPlant, plantEarlierInstall } from './adjustable-grid-labels-fixtures.mjs'
 
 const DARK_PAGE = 'dark-page.user.js'
 const BAND_CLASS = 'adjustable-grid-labels-band'
@@ -172,6 +172,18 @@ describe('Adjustable Grid Labels\' selection highlight', { concurrency: false },
       await clickCell(p, 2, 2)
       await bandsAre(p, 4)
       assert.equal(await p.evaluate(() => window.__bodyStyleReads), 0)
+    })
+
+    it('a page that turns dark after the load gives a selection band the dark page\'s fill, not the cached light one', async () => {
+      await p.evaluate((name) => {
+        document.body.style.setProperty(name, '#000', 'important')
+        // The labels look at the page again on a change of its elements, not of an attribute.
+        document.head.append(document.createElement('style'))
+      }, DARK_PAGE_COLOR_VAR)
+      await readUntil(() => p.locator(`#${FRAME_ID}`).count(), (count) => count === 1)
+      await clickCell(p, 4, 4)
+      const [first] = await bandsAre(p, 4)
+      assert.notEqual(first.fill, 'rgba(17, 24, 39, 0.08)')
     })
 
     it('the band is the normal page\'s soft dark one, 8%', async () => {

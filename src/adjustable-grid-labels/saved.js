@@ -118,7 +118,7 @@ export const READERS = pasteReaders(SETTING_ROWS)
 // anything else is 2. The old keys go, and a choice already there stands.
 const OLD_SIDE_KEYS = SIDES.map((side) => KEY_PREFIX + side)
 const sidesFromOld = (isOn) => (SIDES.every(isOn) ? 4 : 2)
-// Saves the old keys' choice as `SIDES_KEY`; true when it reads back (or nothing was there to move), so the old keys are safe to remove. A write the browser
+// Saves the old keys' choice as `SIDES_KEY`; true when the choice is saved (a choice already there, or one that reads back), so the old keys are safe to remove; false when there were no old keys or the write was refused. A write the browser
 // refused leaves them, and the next load reads the choice again.
 /** @param {Store} store */
 function moveSides (store) {
@@ -154,9 +154,9 @@ function neverChosen (store, row) {
 /** @param {Store} store */
 export function upgradeSaved (store) {
   const holds = (key) => store.getData(key) != null
-  // Asked before `migrateSides`, which removes the old side keys; once the mark is there, nothing is an earlier install.
+  // Asked before `dropOldSides`, which removes the old side keys; once the mark is there, nothing is an earlier install.
   const earlier = !holds(LOOK_KEY) && EARLIER_KEYS.some(holds)
-  // `migrateSides` saves the old side keys' choice itself, as no key when it is the default.
+  // `moveSides` saves the old side keys' choice itself, as no key when it is the default.
   const hadOldSides = OLD_SIDE_KEYS.some(holds)
   const sidesSaved = moveSides(store)
   if (earlier) {

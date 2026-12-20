@@ -26,7 +26,7 @@ export function labelGroup (svg) {
 }
 
 // What the puzzle draws in the board SVG, as boxes in board units: not the solver's marks, the script's group or SudokuPad's own (hidden) row and column labels. A
-// board with no screen matrix (not rendered) reads as nothing drawn.
+// board with no screen matrix (not rendered) reads as nothing drawn, and a child with none is left out.
 export function drawnBoxes (svg) {
   const toBoard = svg.getScreenCTM()?.inverse()
   if (!toBoard) return []

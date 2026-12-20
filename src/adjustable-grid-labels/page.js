@@ -27,7 +27,8 @@ import { loadPick, savePick, forgetPick, loadLabelledRange, saveLabelledRange, f
  */
 export function runPage (guard, { version: scriptVersion, skips }) {
   const { saved, labels, settings: settingsEntry, pick, button, highlight } = guard.features
-  // The dark state `followDarkPage` keeps, read once before it first runs; a cell click reads it and no computed style.
+  // The dark state `followDarkPage` keeps, read once before it first runs. Only the cell click's selection fill reads it, since a click is the one hot path; a draw
+  // or a dialog open reads the page itself.
   let darkNow = null
   const isDark = () => (darkNow ??= darkPage())
   const removeLabels = () => {
