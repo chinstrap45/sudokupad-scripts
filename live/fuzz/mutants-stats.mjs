@@ -55,9 +55,12 @@ export function mutantTables (outcomes, { files, families, budget }) {
   })
 }
 
-// Why a mutant's page does not load, `TIMED_OUT` when it opens or answers nothing within `limitMs` (the caller then stops it), or null when it does load: the first crash signal of its page, or the message of the error that stopped it opening. `openPage(options)`
+// A thrown value as a line that is never empty: the caller reads an empty or absent problem as a page that loads.
+const reasonOf = (error) => String(error?.message || error || 'threw no value')
+
+// Why a mutant's page does not load, `TIMED_OUT` when it opens or answers nothing within `limitMs` (the caller then stops it), or null when it does load: the first crash signal of its page, or the message of the error that stopped it opening or its page being read. `openPage(options)`
 // opens the page with `openTarget`'s options, here `{ plant }` and then `{}`, so the unmutated control is opened here and not left to the caller. A failure the
-// unmutated scripts share (an error opening, or every one of the mutant's crash signals) is the harness's own, so it throws and the table never counts it as a mutant caught at load.
+// unmutated scripts share (an error opening or reading, or every one of the mutant's crash signals) is the harness's own, so it throws and the table never counts it as a mutant caught at load.
 /**
  * @param {(options: { plant?: any }) => Promise<{ snapshot: () => Promise<{ errors: string[], notices: string[] }>, close: () => Promise<unknown> }>} openPage
  * @param {Partial<import('./plants.mjs').Plant>} plant
@@ -70,9 +73,10 @@ export async function mutantLoadProblem (openPage, plant, { limitMs = LOAD_LIMIT
     if (value === TIMED_OUT) throw new Error(`the unmutated scripts timed out after ${limitMs / 1000} s`)
     return value
   }
-  const controlLoads = async (failed) => {
+  const controlLoads = async (failed, { read = false } = {}) => {
     try {
       const control = await answered(openPage({}))
+      if (read) await answered(control.snapshot())
       await answered(control.close())
     } catch (control) {
       throw new Error(`harness failure: the unmutated scripts do not load either (${control.message}); ${failed}`, { cause: control })
@@ -82,20 +86,26 @@ export async function mutantLoadProblem (openPage, plant, { limitMs = LOAD_LIMIT
   try {
     mutated = await withinLimit(openPage({ plant }), limitMs)
   } catch (error) {
-    await controlLoads(`the mutant's own error was: ${error.message}`)
-    return error.message
+    const reason = reasonOf(error)
+    await controlLoads(`the mutant's own error was: ${reason}`)
+    return reason
   }
   /** @type {{ errors: string[], notices: string[] } | typeof TIMED_OUT} */
   let snapshot = TIMED_OUT
   if (mutated !== TIMED_OUT) {
-    let closed
+    let unread
     try {
       snapshot = await withinLimit(mutated.snapshot(), limitMs)
-    } finally {
-      closed = await withinLimit(mutated.close(), limitMs)
+    } catch (error) {
+      unread = reasonOf(error)
     }
     // A page that does not close is stuck too, and the caller has to stop it.
-    if (closed === TIMED_OUT) snapshot = TIMED_OUT
+    if (await withinLimit(mutated.close(), limitMs) === TIMED_OUT) {
+      snapshot = TIMED_OUT
+    } else if (unread) {
+      await controlLoads(`the mutant's own error was: ${unread}`, { read: true })
+      return unread
+    }
   }
   if (snapshot === TIMED_OUT) {
     await controlLoads('the mutant timed out')
