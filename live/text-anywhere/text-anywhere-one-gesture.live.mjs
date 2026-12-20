@@ -8,8 +8,9 @@ import { flushSave } from '../all-scripts.mjs'
 import { closeDialogWith, closeLeftoverDialog, dialogButton, STATUS, closeDialogsAFailedCaseOpens } from '../settings.mjs'
 import { gridPoint, restart, typeText } from '../board.mjs'
 import { middleOf } from '../input.mjs'
+import { buttonLook } from '../off-button.mjs'
 
-const { HANDLES, SETTINGS_BUTTON, SETTINGS_EDITOR: EDITOR, SIZE_SLIDER, TEXTS, TEXT_BOX } = textAnywhere
+const { HANDLES, SETTINGS_BUTTON, SETTINGS_EDITOR: EDITOR, SIZE_SLIDER, TEXT_BOX } = textAnywhere
 const NOTE_AT = [4.5, 4.5]
 const OUTSIDE_AT = [1.5, 7.5]
 const PRESS_CLAIMED = 'data-sudokupad-scripts-press-claimed'
@@ -109,24 +110,102 @@ describe('Text Anywhere runs one gesture at a time and sends one undo mark for e
     assert.equal(await saved(), JSON.stringify(start), 'the second Undo took the size back')
   })
 
-  it('a right press in the middle of a resize erases nothing and the note keeps its resize', async () => {
+  const noteWidth = async () => (await textAnywhere.tools(p).noteBox('N')).width
+  const handleAt = async () => middleOf(await p.locator(HANDLES).nth(BOTTOM_RIGHT).boundingBox())
+
+  it('a right press and release in the middle of a resize erase nothing and end nothing: the resize goes on and is one mark', async () => {
     await plantAndSelect()
     const marks = await markCount()
-    const { x, y, width, height } = await p.locator(HANDLES).nth(BOTTOM_RIGHT).boundingBox()
-    const [hx, hy] = [x + width / 2, y + height / 2]
+    const width = await noteWidth()
+    const [hx, hy] = await handleAt()
     await p.mouse.move(hx, hy)
     await p.mouse.down()
-    await p.mouse.move(hx + 40, hy + 20, { steps: 6 })
-    const [nx, ny] = await noteMiddle()
-    await p.mouse.move(nx, ny)
+    await p.mouse.move(hx + 40, hy + 10, { steps: 6 })
+    await textAnywhere.frames(p)
+    const during = await noteWidth()
+    assert.equal(during > width, true, 'the resize grew the note')
     await p.mouse.down({ button: 'right' })
-    await p.mouse.move(nx + 5, ny + 5, { steps: 3 })
-    // The left release ends the resize, so the right one is the erase's, if one began.
-    await p.mouse.up()
     await p.mouse.up({ button: 'right' })
+    await p.mouse.move(hx + 120, hy + 10, { steps: 6 })
+    await textAnywhere.frames(p)
+    assert.equal(await noteWidth() > during, true, 'the resize went on after the other button\'s release')
+    await p.mouse.up()
     assert.deepEqual(await textAnywhere.texts(p), ['N'], 'the note was not erased')
-    assert.equal(await settle(async () => (await textAnywhere.saved(p)).length, 1), 1)
-    assert.equal(await marksAfter(marks) <= 1, true, 'no mark for an erase')
+    assert.equal(await marksAfter(marks), 1, 'one mark, for the resize')
+  })
+
+  it('Ctrl in the middle of a resize ends it where it is, with its one mark, and the pointer then resizes nothing', async () => {
+    await plantAndSelect()
+    const marks = await markCount()
+    const [hx, hy] = await handleAt()
+    await p.mouse.move(hx, hy)
+    await p.mouse.down()
+    await p.mouse.move(hx + 40, hy + 10, { steps: 6 })
+    await textAnywhere.frames(p)
+    await p.keyboard.down('Control')
+    await textAnywhere.frames(p)
+    const kept = await noteWidth()
+    assert.equal(await marksAfter(marks), 1, 'the tool switch sent the resize\'s mark')
+    await p.mouse.move(hx + 140, hy + 10, { steps: 6 })
+    await textAnywhere.frames(p)
+    assert.equal(await noteWidth(), kept, 'a later move resizes nothing')
+    await p.keyboard.up('Control')
+    await p.mouse.up()
+  })
+
+  it('an erase stops the size key\'s hold too', async () => {
+    await plantAndSelect()
+    await p.keyboard.down('=')
+    await wait(REPEAT_MS)
+    await p.mouse.move(...await gridPoint(p, OUTSIDE_AT))
+    await p.mouse.down({ button: 'right' })
+    await wait(100)
+    const stopped = await noteWidth()
+    // Nothing is to change over this wait (a hold that went on would have grown the note).
+    await wait(REPEAT_MS)
+    const later = await noteWidth()
+    await p.mouse.up({ button: 'right' })
+    await p.keyboard.up('=')
+    assert.equal(later, stopped, 'the held + stepped the size on under the erase')
+  })
+
+  it('a hidden page stops a held arrow', async () => {
+    await plantAndSelect()
+    await p.keyboard.down('ArrowRight')
+    await wait(100)
+    await p.evaluate(() => {
+      Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' })
+      document.dispatchEvent(new window.Event('visibilitychange'))
+    })
+    await wait(100)
+    const stopped = (await noteMiddle())[0]
+    // Nothing is to change over this wait.
+    await wait(REPEAT_MS)
+    const later = (await noteMiddle())[0]
+    await p.evaluate(() => { delete document.visibilityState })
+    await p.keyboard.up('ArrowRight')
+    assert.equal(later, stopped, 'the held arrow went on nudging')
+  })
+
+  it('an arrow let go after Escape ended the selection still sends the nudge\'s mark', async () => {
+    await plantAndSelect()
+    const marks = await markCount()
+    await p.keyboard.down('ArrowRight')
+    await wait(100)
+    await p.keyboard.press('Escape')
+    await p.keyboard.up('ArrowRight')
+    assert.equal(await marksAfter(marks), 1)
+  })
+
+  it('the other button\'s release in the middle of an erase does not end it', async () => {
+    await plantAndSelect()
+    await p.mouse.move(...await noteMiddle())
+    await p.mouse.down({ button: 'right' })
+    await p.mouse.down()
+    await p.mouse.up()
+    assert.deepEqual(await textAnywhere.texts(p), ['N'], 'the left release ended no erase')
+    await p.mouse.up({ button: 'right' })
+    assert.equal(await settle(async () => (await textAnywhere.texts(p)).length, 0), 0, 'the right release erased')
   })
 
   it('an erase started while an arrow is held stops the nudge', async () => {
@@ -137,6 +216,7 @@ describe('Text Anywhere runs one gesture at a time and sends one undo mark for e
     await p.mouse.down({ button: 'right' })
     await wait(100)
     const stopped = (await noteMiddle())[0]
+    // Nothing is to change over this wait.
     await wait(REPEAT_MS)
     const later = (await noteMiddle())[0]
     await p.mouse.up({ button: 'right' })
@@ -170,6 +250,16 @@ describe('Text Anywhere runs one gesture at a time and sends one undo mark for e
     assert.equal(await p.locator(TEXT_BOX).count(), 0)
     await p.mouse.up()
     // SudokuPad takes the Enter the tool leaves alone, which may open a dialog.
+    await closeLeftoverDialog(p)
+  })
+
+  it('an Enter in the middle of an erase opens no text box', async () => {
+    await plantAndSelect()
+    await p.mouse.move(...await noteMiddle())
+    await p.mouse.down({ button: 'right' })
+    await p.keyboard.press('Enter')
+    assert.equal(await p.locator(TEXT_BOX).count(), 0)
+    await p.mouse.up({ button: 'right' })
     await closeLeftoverDialog(p)
   })
 
@@ -213,6 +303,7 @@ describe('Text Anywhere runs one gesture at a time and sends one undo mark for e
       await p.mouse.up()
       await p.mouse.click(...at, { button: 'right' })
       await p.keyboard.press('ArrowRight')
+      await p.keyboard.press('Enter')
       await p.mouse.dblclick(...at)
       await p.keyboard.press('Escape')
       await textAnywhere.frames(p)
@@ -220,8 +311,7 @@ describe('Text Anywhere runs one gesture at a time and sends one undo mark for e
       await p.evaluate(() => { delete Framework.app.svgRenderer.getElem().getScreenCTM })
     }
     assert.equal(await textAnywhere.tool(p), 'textanywhere', 'Text Anywhere is still the tool')
-    assert.equal(await p.locator(textAnywhere.TOOL_BUTTON).evaluate((button) => button.classList.contains('text-anywhere-off')), false, 'its button is not grayed')
-    assert.equal(await p.locator(TEXTS).count() >= 0, true)
+    assert.equal((await buttonLook(p, textAnywhere.TOOL_BUTTON)).grayed, false, 'its button is not grayed')
     assert.deepEqual(errors, [])
   })
 
@@ -240,24 +330,41 @@ describe('Text Anywhere\'s settings rollback', { concurrency: false }, () => {
   const sliders = () => Promise.all([SIZE_SLIDER, textAnywhere.OPACITY_SLIDER].map((id) => p.locator(id).count()))
   const shown = (look) => p.locator(`${EDITOR} input[data-role="shown"][data-look="${look}"]`)
 
-  // A Save that hid a slider and then failed puts the slider back, as the look it restored says.
+  const failOutlineWriteOnce = () => p.evaluate((key) => {
+    const setData = Framework.setData
+    let thrown = false
+    Framework.setData = function (name, ...rest) {
+      if (!thrown && name === key) { thrown = true; Framework.setData = setData; throw new Error('write refused') }
+      return setData.call(this, name, ...rest)
+    }
+  }, 'TextAnywhere_outline')
+
   it('a Save that hid a slider and then threw puts the slider back in the panel', async () => {
     await p.click(SETTINGS_BUTTON)
     await shown('sizeShown').uncheck()
     await p.locator(`${EDITOR} button[data-role="outline-pick"][aria-label="None"]`).click()
-    // The outline is written after the Size slider's box (the order of the looks), so the Save has hidden the slider when this write throws, once.
-    await p.evaluate((key) => {
-      const setData = Framework.setData
-      let thrown = false
-      Framework.setData = function (name, ...rest) {
-        if (!thrown && name === key) { thrown = true; Framework.setData = setData; throw new Error('write refused') }
-        return setData.call(this, name, ...rest)
-      }
-    }, 'TextAnywhere_outline')
+    // The outline is written after the Size slider's box (the order of the looks), so the Save has changed the slider when this write throws, once.
+    await failOutlineWriteOnce()
     await dialogButton(p, 'Save').click()
     await p.locator(STATUS).filter({ hasText: 'Not saved: write refused' }).waitFor()
     assert.deepEqual(await sliders(), [1, 1], 'the Size slider is back')
     await closeDialogWith(p, 'Cancel', EDITOR)
     assert.deepEqual(await sliders(), [1, 1])
+  })
+
+  it('a Save that showed a slider and then threw takes the slider out of the panel again', async () => {
+    await p.click(SETTINGS_BUTTON)
+    await shown('sizeShown').uncheck()
+    await closeDialogWith(p, 'Save', EDITOR)
+    assert.deepEqual(await sliders(), [0, 1], 'the Size slider is out')
+    await p.click(SETTINGS_BUTTON)
+    await shown('sizeShown').check()
+    await p.locator(`${EDITOR} button[data-role="outline-pick"][aria-label="None"]`).click()
+    await failOutlineWriteOnce()
+    await dialogButton(p, 'Save').click()
+    await p.locator(STATUS).filter({ hasText: 'Not saved: write refused' }).waitFor()
+    assert.deepEqual(await sliders(), [0, 1], 'the Size slider is still out')
+    await closeDialogWith(p, 'Cancel', EDITOR)
+    assert.deepEqual(await sliders(), [0, 1])
   })
 })

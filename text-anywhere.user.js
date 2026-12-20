@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Text Anywhere
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.46.186
+// @version      0.46.187
 // @author       ChinStrap
 // @description  Adds a Text Anywhere tool for typed notes on the board or beside it, such as cage sums, in colors of its own. Each puzzle keeps its own notes.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/text-anywhere.html
@@ -4071,10 +4071,10 @@ ${stack}`;
       return range.toString().length;
     }
     function openText(index, point) {
-      parts.noteList.setNotesHidden(false);
-      state.selected = [];
       const map = boardMap();
       if (!map) return;
+      parts.noteList.setNotesHidden(false);
+      state.selected = [];
       const note = index === -1 ? newNote(point, map) : { ...state.puzzleNotes[index] };
       const closed = index === -1 ? null : note[NOTE_ELEMENT];
       const shownIndex = closed && point ? shownCaretIndex(closed, point) : null;
@@ -4342,10 +4342,10 @@ ${stack}`;
       state.resizing = null;
       holdCursor(null);
       if (cancelled || state.textBox || String(state.puzzleNotes[index]?.box) === String(note.box)) return;
+      const map = boardMap();
+      if (!map) return parts.noteList.writeNote(index, note);
       const before = state.puzzleNotes.slice();
       before[index] = note;
-      const map = boardMap();
-      if (!map) return;
       parts.board.keepDrawnPoints([index], map);
       parts.board.renderNotes();
       parts.board.snapToPixels([index]);
@@ -4626,8 +4626,7 @@ ${stack}`;
     let sizeKey = null;
     const sizeHold = sliderKeyHold((hold) => {
       if (state.textBox || state.drag || state.resizing || dialogIsOpen()) {
-        sizeKey = null;
-        parts.saving.releaseHeld();
+        endSizeHold();
         return sizeHold.stop();
       }
       const steps = heldSliderSteps(Date.now() - hold.start);
@@ -4638,13 +4637,15 @@ ${stack}`;
       sizeKey = code;
       sizeHold.press(code, direction);
     }
+    function endSizeHold() {
+      sizeKey = null;
+      parts.saving.releaseHeld();
+    }
     function releaseKey(event) {
       sizeHold.release(event.code);
-      if (event.code === sizeKey) {
-        sizeKey = null;
-        parts.saving.releaseHeld();
-      }
-      if (!heldArrows.delete(event.key) || heldArrows.size > 0) return;
+      if (event.code === sizeKey) endSizeHold();
+      heldArrows.delete(event.key);
+      if (heldArrows.size > 0 || !ARROWS[event.key]) return;
       endNudge();
     }
     function stopSizeHold() {
@@ -4940,7 +4941,9 @@ ${stack}`;
           state.hoverPoint = null;
           parts.board.inFrame("hover", parts.board.showHover);
         }), { capture: true });
-        window.addEventListener("mouseup", textTool.bind(parts.resize.endResize), { capture: true });
+        window.addEventListener("mouseup", textTool.bind((event) => {
+          if (event.button === PRIMARY_BUTTON) parts.resize.endResize(event);
+        }), { capture: true });
         for (const type of ["keydown", "keypress", "keyup"]) window.addEventListener(type, textTool.bind(parts.textBox.keepBoxKeys), { capture: true });
         window.addEventListener("keydown", textTool.bind(stopCellCopy), { capture: true });
         window.addEventListener("keydown", textTool.bind(stopUndoInGesture), { capture: true });
@@ -4976,7 +4979,7 @@ ${stack}`;
   }
 
   // src/text-anywhere/text-anywhere.js
-  var VERSION = "0.46.186";
+  var VERSION = "0.46.187";
   var pageSkips = {};
   var BOARD = { "Framework.getApp": "function", "Framework.app.svgRenderer.getElem": "function", "Framework.app.puzzle": "object", "app.puzzle.on": "function", "app.on": "function" };
   var FEATURES = {

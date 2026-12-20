@@ -79,10 +79,11 @@ export function createResize ({ state, parts }) {
     holdCursor(null)
     if (cancelled || state.textBox || String(state.puzzleNotes[index]?.box) === String(note.box)) return
     // The note as it was at the press is the notes before the resize; the drag's moves changed only it.
+    const map = boardMap()
+    // With no screen matrix the resize cannot be placed or saved, so the note goes back as it was at the press, as a lost pointer does.
+    if (!map) return parts.noteList.writeNote(index, note)
     const before = state.puzzleNotes.slice()
     before[index] = note
-    const map = boardMap()
-    if (!map) return
     parts.board.keepDrawnPoints([index], map)
     parts.board.renderNotes()
     parts.board.snapToPixels([index])

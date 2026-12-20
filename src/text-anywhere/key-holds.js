@@ -69,8 +69,7 @@ export function createKeyHolds ({ state, parts }) {
   let sizeKey = null
   const sizeHold = sliderKeyHold((hold) => {
     if (state.textBox || state.drag || state.resizing || dialogIsOpen()) {
-      sizeKey = null
-      parts.saving.releaseHeld()
+      endSizeHold()
       return sizeHold.stop()
     }
     const steps = heldSliderSteps(Date.now() - hold.start)
@@ -81,13 +80,17 @@ export function createKeyHolds ({ state, parts }) {
     sizeKey = code
     sizeHold.press(code, direction)
   }
+  // The size key's hold ends with its one mark.
+  function endSizeHold () {
+    sizeKey = null
+    parts.saving.releaseHeld()
+  }
+  // An arrow's release ends the nudge even when a stopHold (Escape, a click off the notes) already emptied heldArrows, which leaves the hold open.
   function releaseKey (event) {
     sizeHold.release(event.code)
-    if (event.code === sizeKey) {
-      sizeKey = null
-      parts.saving.releaseHeld()
-    }
-    if (!heldArrows.delete(event.key) || heldArrows.size > 0) return
+    if (event.code === sizeKey) endSizeHold()
+    heldArrows.delete(event.key)
+    if (heldArrows.size > 0 || !ARROWS[event.key]) return
     endNudge()
   }
 

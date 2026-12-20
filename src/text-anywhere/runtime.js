@@ -280,7 +280,8 @@ export function runPage (guard, { version, skips = {} }) {
         state.hoverPoint = null
         parts.board.inFrame('hover', parts.board.showHover)
       }), { capture: true })
-      window.addEventListener('mouseup', textTool.bind(parts.resize.endResize), { capture: true })
+      // Only the left button's release ends a resize: the other button's is not the end of this press.
+      window.addEventListener('mouseup', textTool.bind((event) => { if (event.button === PRIMARY_BUTTON) parts.resize.endResize(event) }), { capture: true })
       for (const type of ['keydown', 'keypress', 'keyup']) window.addEventListener(type, textTool.bind(parts.textBox.keepBoxKeys), { capture: true })
       window.addEventListener('keydown', textTool.bind(stopCellCopy), { capture: true })
       window.addEventListener('keydown', textTool.bind(stopUndoInGesture), { capture: true })

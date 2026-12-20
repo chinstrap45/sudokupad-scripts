@@ -57,10 +57,10 @@ export function createTextBox ({ textTool, state, parts }) {
   }
   // The note is typed in place: `index` names the text to reopen, with the caret at screen point `point` (the end of its text with none), or -1 for a new one starting at `point`. Opening a note ends the selection.
   function openText (index, point) {
-    parts.noteList.setNotesHidden(false)
-    state.selected = []
     const map = boardMap()
     if (!map) return
+    parts.noteList.setNotesHidden(false)
+    state.selected = []
     const note = index === -1 ? newNote(point, map) : { ...state.puzzleNotes[index] }
     // The note the solver double-clicked shows its text without markers, and the open one shows them, so the caret is worked out against the closed one before it goes.
     const closed = index === -1 ? null : note[NOTE_ELEMENT]

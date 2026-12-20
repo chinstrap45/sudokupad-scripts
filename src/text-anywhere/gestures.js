@@ -170,6 +170,7 @@ export function createGestures ({ state, parts }) {
   function endMove (d) {
     const before = state.puzzleNotes.slice()
     const map = boardMap()
+    // No screen matrix: the move cannot be placed or saved, so the notes stay where the press found them.
     if (!map) return clearMove(d)
     parts.board.place(parts.board.movedBy(d.move, d.shown, map), map)
     clearMove(d)
