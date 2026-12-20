@@ -44,8 +44,8 @@ Widths for UI Tweaks' Center mark size cap (#1646), measured in px on a cell 70.
 6 digits 59.56, 7 digits 61.77, 8 digits 61.77, 9 digits 59.56, and 10 digits 66.18. A 9x9 board holds no tenth digit, so the
 10-digit width is the 9-digit mark's element with `data-count="10"` and the text `0123456789`, at SudokuPad's 65% rule.
 Marks of 1 to 5 digits (1.2rem) are 12.13 px a digit: 12.13, 24.27, 36.40, 48.53 and 60.67 px. Under Large digits (1.3rem) they are
-13.24, 26.47, 39.71, 52.94 and 66.18 px; the 6 to 10 digit widths read the same with Large digits on (the 9-digit mark's 65% under
-Large digits did not change its measured width, so the plain width is used, which can only cap it early).
+13.24, 26.47, 39.71, 52.94 and 66.18 px; with digits rounded, the 6 to 10 digit widths read the same with Large digits on (the
+9-digit mark's 65% under Large digits did not change its measured width).
 
 Playwright's Firefox 157 sets the same digits at other widths (#1813), measured the same way, on the recording's board, at viewports
 from 800x600 to 2560x1440 and every size from 100 to 150% of SudokuPad's own, the widest reading kept: 1 to 10 digits are 11.92,
@@ -61,8 +61,8 @@ and without Large digits, at every UI Tweaks step from 105 to 150%, at window si
 - **The window size changes nothing.** A mark's width over its cell's is the same at every one: Chromium sets the text in board units
   and scales the board.
 - **Digit rounding does.** Headless Chromium on Linux rounds each digit to a whole pixel, which is what the first widths were read
-  with. Without rounding (`--font-render-hinting=none`), Roboto's 7, 8 and 9 digit marks are 62.49, 63.56 and 62.51 px in a 70.59 px
-  cell, not 61.77, 61.77 and 59.56. The caps from the first widths let a 9-digit mark run 4.4% past its cell (1.5% in Tahoma).
+  with. Without rounding (`--font-render-hinting=none`), Roboto's 6 to 10 digit marks are 57.80, 62.49, 63.56, 62.51 and 64.42 px in
+  a 70.59 px cell (under Large digits 9 is 58.01), against 59.56, 61.77, 61.77, 59.56 and 66.18 rounded. The caps from the first widths let a 9-digit mark run 4.4% past its cell (1.5% in Tahoma).
 - **Windows Chrome does not round.** Read in Chris's installed Chrome (headless, Tahoma, forced scale factors 0.67 to 2, one run of text
   per mark, not in the script): 6 to 10 digits are 0.794, 0.860, 0.874, 0.860 and 0.887 of the cell at every factor, and the first
   step that spills is 126, 117, 115, 117 and 113%. The old 9-digit cap, 118%, was past it.
