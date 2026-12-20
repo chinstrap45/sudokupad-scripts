@@ -67,6 +67,7 @@ test('id and className: a name the code cannot read, or one set on something tha
   assert.equal(why('box.id = id'), undefined)
   assert.equal(why('box.id = name()'), undefined)
   assert.equal(why("record.id = 'hook'", '', 'const record = {}'), undefined)
+  assert.equal(why("record.id = 'hook'", '', 'const record = JSON.parse(text)'), undefined)
   assert.equal(why("host.id = 'hook'"), undefined)
   assert.equal(why("link.id = 'hook'", '', 'function f (link) {}'), 'name')
   assert.equal(why('link.className = TRAY', '', "let TRAY = 'a'\n  TRAY = other"), undefined)
@@ -119,4 +120,6 @@ test('every reviewed entry names exactly one mutant of the scripts as they are',
     assert.equal(found.length, 1, `${file} ${family} ${original} at ${at}`)
     assert.equal(found[0].invisible, 'reviewed')
   }
+  // And no other mutant is marked by an entry.
+  assert.equal(SCRIPT_FILES.flatMap((file) => mutantsOf(file, scriptSource(file))).filter((m) => m.invisible === 'reviewed').length, REVIEWED.length)
 })
