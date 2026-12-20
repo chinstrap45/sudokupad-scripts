@@ -94,8 +94,11 @@ export async function readyForPicture (p, { keepDialog = false } = {}) {
   await p.evaluate(() => {
     Framework.app.deselect()
     ;/** @type {HTMLElement | null} */ (document.activeElement)?.blur?.()
-    // In December and January SudokuPad's snow button bounces 10 s after a load, once, later than QUIET_MS waits; a press drops this class too.
-    document.getElementById('seasonal-snowtoggle')?.classList.remove('hint')
+    // In December and January SudokuPad's snow button bounces 10 s after a load, once, later than QUIET_MS waits. A style, not a class taken off
+    // the button, since the button may not be there yet.
+    const still = document.createElement('style')
+    still.textContent = '#seasonal-snowtoggle { animation: none !important; }'
+    document.head.append(still)
   })
   await p.mouse.move(0, 0)
   await p.waitForFunction(() => Promise.all(document.getAnimations()
