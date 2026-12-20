@@ -381,9 +381,11 @@ Four of the five are caught within 60 s, and the fifth was never visible to a ru
 
 ## Boundary flips (#1753)
 
-Question: which boundary flips (`<` to `<=`, `>` to `>=` and back) can a player see, and what catches them? The flips here are the ones the baseline score run sampled and reached
-(GitHub Actions run 50568881359 of `fuzz-score.yml`, commit 5874e62e, `busy-start`, seeds 723 and 724, 30 s a hunt), not every reached flip in the scripts (#927 counted 154 of those).
-All were missed there. Its Pen Tool Extras job had not finished, so that script's one flip was drawn here by the same coverage hunt (40 lists, seed 723) and sample.
+Question: which boundary flips (`<` to `<=`, `>` to `>=` and back) can a player see, and what catches them? The flips here are the
+ones the baseline score run sampled and reached (GitHub Actions run 50568881359 of `fuzz-score.yml`, commit 5874e62e,
+`busy-start`, seeds 723 and 724, 30 s a hunt), not every reached flip in the scripts (#927 counted 154 of those). All were missed
+there. Its Pen Tool Extras job had not finished, so that script's one flip was drawn here by the same coverage hunt (40 lists,
+seed 723) and sample.
 
 | mutant (script, line) | limit it guards | verdict |
 |---|---|---|
@@ -403,7 +405,8 @@ All were missed there. Its Pen Tool Extras job had not finished, so that script'
 | Text Anywhere, 2728, `scrollRoom(element) > 1` | a note that overflows its box by 1 px | invisible: a rounding tolerance |
 | Pen Tool Extras, 2391, `thickness <= THICKNESS.fallback` | the default thickness | invisible: both branches give 1 |
 
-3 of the 5 visible flips are caught. Counting the three tolerance flips (both 6 px ones and the 1 px one) as visible makes it 3 of 8, under half: each shows only at one exact pixel.
+3 of the 5 visible flips are caught. Counting the three tolerance flips (both 6 px ones and the 1 px one) as visible makes it 3 of
+8, under half: each shows only at one exact pixel.
 
 What catches them:
 
@@ -411,10 +414,11 @@ What catches them:
 - The rule `undo-keeps-mode`: an Undo moves the Auto Color Cells button only with a coloring it takes back.
 - The action `numbering pick` (the grid's last cell, or one past its bottom or right edge) and the rule `numbering-pick-in-grid`.
 
-**Measured** with `npm run test:fuzz -- --plant <id> --focus <script> --config busy-start --minutes 10`, up to 10 hunts at once on a loaded box: line 1567 caught on seeds 811,
-812 and 813; line 1734 on 811, 812 and 813; line 1667 on 826 and 829 of 821 to 829, and 0 of 3 on 811 to 813, always by an Undo on a board with no colored given. Unplanted
-hunts under the same rules passed. These hunts are longer and focused, so the monthly score (2 seeds of 30 s) will catch these less often.
+**Measured** with `npm run test:fuzz -- --plant <id> --focus <script> --config busy-start --minutes 10`, up to 10 hunts at once on
+a loaded box: line 1567 caught on seeds 811, 812 and 813; line 1734 on 811, 812 and 813; line 1667 on 826 and 829 of 821 to 829,
+and 0 of 3 on 811 to 813, always by an Undo on a board with no colored given. Unplanted hunts under the same rules passed. These
+hunts are longer and focused, so the monthly score (2 seeds of 30 s) will catch these less often.
 
-**Line 1796** was missed by 4 hunts of 10 minutes (seeds 801 to 804), and by the same again with an added action that pressed the button and then Undid, which was
-therefore left out. Its press leaves no undo step only on a board with no given and no entered digit (the empty 9x9, 1 puzzle of 12), and the Undo then needs some other step
-under it.
+**Line 1796** was missed by 4 hunts of 10 minutes (seeds 801 to 804), and by the same again with an added action that pressed the
+button and then Undid, which was therefore left out. Its press leaves no undo step only on a board with no given and no entered
+digit (the empty 9x9, 1 puzzle of 12), and the Undo then needs some other step under it.

@@ -57,12 +57,16 @@ const readDom = ({ pickPrefix, colorByDigitButton, texts, seenTexts, boxedTexts,
     ownFontPx = parseFloat(window.getComputedStyle(bare).fontSize)
     bare.remove()
   }
-  // The puzzle's saved sizing (`{ v, data: { nudgePx } }`, under a key of the puzzle's own), whose `nudgePx` is the font offset the A buttons keep; none saved is 0.
-  const sizingKey = Object.keys(window.localStorage).find((k) => k.replace(/^svencodes_/, '').startsWith(sizingKeyPrefix))
-  const fontOffsetPx = sizingKey ? JSON.parse(window.localStorage.getItem(sizingKey)).data.nudgePx : 0
-  // The puzzle's saved pick (`{ v, data: { row, col } }`, under a key of the puzzle's own).
-  const pickKey = Object.keys(window.localStorage).find((k) => k.replace(/^svencodes_/, '').startsWith(pickPrefix))
-  const numberingPick = pickKey ? { ...JSON.parse(window.localStorage.getItem(pickKey)).data, rows: puzzle.rows, cols: puzzle.cols } : null
+  // The `data` of the saved row whose key starts with `prefix` (`{ v, data }`, under a key of the puzzle's own), or null when none is saved.
+  const savedData = (prefix) => {
+    const key = Object.keys(window.localStorage).find((k) => k.replace(/^svencodes_/, '').startsWith(prefix))
+    return key ? JSON.parse(window.localStorage.getItem(key)).data : null
+  }
+  // The puzzle's saved sizing, whose `nudgePx` is the font offset the A buttons keep; none saved is 0.
+  const fontOffsetPx = savedData(sizingKeyPrefix)?.nudgePx ?? 0
+  // The puzzle's saved pick, `{ row, col }`.
+  const pick = savedData(pickPrefix)
+  const numberingPick = pick ? { ...pick, rows: puzzle.rows, cols: puzzle.cols } : null
   return {
     numberingPick,
     undoDepth: puzzle.undoStack.length,
