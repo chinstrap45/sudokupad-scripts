@@ -15,7 +15,7 @@ const score = ({ caught = 2, missed = 8, plantCatches = 40, hunts = 70 } = {}) =
 
 test('a score counts each script and family by verdict, and the plant hunts that caught', () => {
   const mutants = [outcome('a.user.js', 'relational', 'caught'), outcome('a.user.js', 'relational', 'missed'), outcome('a.user.js', 'deletion', 'load-error'), outcome('b.user.js', 'deletion', 'unreachable'), outcome('b.user.js', 'deletion', 'invisible'), outcome('b.user.js', 'deletion', 'timed-out')]
-  assert.deepEqual(scoreOf({ outcomes: mutants, plantRuns: [{ caught: true }, { caught: false }, { caught: true }] }), {
+  assert.deepEqual(scoreOf({ outcomes: mutants, plantRuns: [{ caught: true }, { caught: false }, { caught: true, timedOut: true }, { caught: false, timedOut: true }] }), {
     scripts: {
       'a.user.js': { relational: { caught: 1, missed: 1, invisible: 0, unreachable: 0, 'load-error': 0, 'timed-out': 0 }, deletion: { caught: 0, missed: 0, invisible: 0, unreachable: 0, 'load-error': 1, 'timed-out': 0 } },
       'b.user.js': { deletion: { caught: 0, missed: 0, invisible: 1, unreachable: 1, 'load-error': 0, 'timed-out': 1 } }

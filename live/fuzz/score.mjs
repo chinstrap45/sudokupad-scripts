@@ -24,7 +24,7 @@ const COUNTS = () => ({ caught: 0, missed: 0, invisible: 0, unreachable: 0, 'loa
 /** @typedef {{ caught: number, missed: number, invisible: number, unreachable: number, 'load-error': number, 'timed-out': number }} Counts */
 /** @typedef {{ scripts: Record<string, Record<string, Counts>>, plants: { caught: number, hunts: number } }} Score */
 
-/** @param {{ outcomes: { mutant: { file: string, family: string }, verdict: string }[], plantRuns: { caught: boolean }[] }} run @returns {Score} */
+/** @param {{ outcomes: { mutant: { file: string, family: string }, verdict: string }[], plantRuns: { caught: boolean, timedOut?: boolean }[] }} run @returns {Score} */
 export function scoreOf ({ outcomes, plantRuns }) {
   /** @type {Score['scripts']} */
   const scripts = {}
@@ -32,7 +32,9 @@ export function scoreOf ({ outcomes, plantRuns }) {
     const counts = ((scripts[file] ??= {})[family] ??= COUNTS())
     counts[/** @type {keyof Counts} */ (verdict)]++
   }
-  return { scripts, plants: { caught: plantRuns.filter((r) => r.caught).length, hunts: plantRuns.length } }
+  // A hunt that timed out with no catch is no hunt, as a timed-out mutant is not fuzzed.
+  const hunted = plantRuns.filter((r) => r.caught || !r.timedOut)
+  return { scripts, plants: { caught: hunted.filter((r) => r.caught).length, hunts: hunted.length } }
 }
 
 // The mutants fuzzed to a verdict: an invisible or unreachable one, a load error or a timeout says nothing about the rules.

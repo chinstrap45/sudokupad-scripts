@@ -3,7 +3,7 @@
 //
 /** @typedef {{ plant: string, caught: boolean, seconds: number, other?: boolean, replayed?: boolean, timedOut?: boolean }} Run */
 
-// A run is `{ plant, caught, seconds, other?, replayed? }`: `seconds` is the hunt's time (to the catch, or the whole budget when it caught nothing), `other` a failure that is
+// A run is `{ plant, caught, seconds, other?, replayed?, timedOut? }`: `seconds` is the hunt's time (to the catch, or the whole budget when it caught nothing), `other` a failure that is
 // not the plant's (counted as a miss), `replayed` whether the catch's own path failed again (absent when nobody checked),
 // `timedOut` that the hunt or the replay passed its time limit (#1830).
 

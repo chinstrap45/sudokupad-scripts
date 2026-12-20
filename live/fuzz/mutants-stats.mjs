@@ -1,7 +1,7 @@
-// The verdicts and numbers of the mutant run (#723): per script and operator family, how many sampled mutants the fuzz caught, missed, could not reach or crashed at load, and how long a
-// catch took, and the load check that gives a mutant the load-error verdict or finds the harness itself broken. Not a check itself.
+// The verdicts and numbers of the mutant run (#723): per script and operator family, how many sampled mutants the fuzz caught, missed, could not reach, crashed at load or timed out, and
+// how long a catch took, and the load check that gives a mutant the load-error or timed-out verdict or finds the harness itself broken. Not a check itself.
 //
-// A run is `{ caught, seconds, reached? }` as in `plants-stats.mjs`, `reached` whether the mutated code ran in a hunt that caught nothing. An outcome is
+// A run is `{ caught, seconds, reached?, timedOut? }` as in `plants-stats.mjs`, `reached` whether the mutated code ran in a hunt that caught nothing. An outcome is
 // `{ mutant: { file, family }, verdict, runs }`, the verdict being one of `VERDICTS`.
 import { layout, medianSeconds, secondsText } from './plants-stats.mjs'
 import { crashSignals } from './signals.mjs'
@@ -15,12 +15,13 @@ const LOAD_LIMIT_MS = 120000
 
 // `invisible`: no player could see the change (`invisible.mjs`), so a miss of it is no miss; a catch shows the marking wrong and counts as caught.
 // `unreachable` is what the hunts showed, not a proof: no seed's hunt ran the mutated code, so the miss says nothing about the rules. `loadError`: the page crashed when it loaded, so no hunt ran.
-// `timed-out`: no seed caught it and a run, or the load check (`timedOut`), passed its time limit, so the miss says nothing about the rules.
+// `timed-out`: no seed caught it, and the load check (`timedOut`) passed its time limit, or a run did and no other seed ran the mutated code, so there is no miss to read.
 /** @param {{ caught: boolean, reached?: boolean, timedOut?: boolean }[]} runs @param {{ loadError?: boolean, invisible?: boolean, timedOut?: boolean }} [options] */
 export function mutantVerdict (runs, { loadError = false, invisible = false, timedOut = false } = {}) {
   if (loadError) return 'load-error'
   if (runs.some((r) => r.caught)) return 'caught'
-  if (timedOut || runs.some((r) => r.timedOut)) return 'timed-out'
+  const finished = runs.filter((r) => !r.timedOut)
+  if (timedOut || (finished.length < runs.length && finished.every((r) => r.reached === false))) return 'timed-out'
   if (invisible) return 'invisible'
   return runs.every((r) => r.reached === false) ? 'unreachable' : 'missed'
 }
@@ -86,11 +87,14 @@ export async function mutantLoadProblem (openPage, plant, { limitMs = LOAD_LIMIT
   }
   let snapshot = TIMED_OUT
   if (mutated !== TIMED_OUT) {
+    let closed
     try {
       snapshot = await withinLimit(mutated.snapshot(), limitMs)
     } finally {
-      await withinLimit(mutated.close(), limitMs)
+      closed = await withinLimit(mutated.close(), limitMs)
     }
+    // A page that does not close is stuck too, and the caller has to stop it.
+    if (closed === TIMED_OUT) snapshot = TIMED_OUT
   }
   if (snapshot === TIMED_OUT) {
     await controlLoads('the mutant timed out')

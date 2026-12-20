@@ -77,6 +77,6 @@ describe('compareTable', () => {
 })
 
 it('compareTable says how many runs of a configuration timed out', () => {
-  const text = compareTable({ current: [run('a-bug', false, 60, { timedOut: true }), run('a-bug', true, 10)] }, { kinds: { 'a-bug': 'rule' }, budget: 60 })
+  const text = compareTable({ current: [run('a-bug', false, 60, { timedOut: true }), run('a-bug', true, 10, { timedOut: true })] }, { kinds: { 'a-bug': 'rule' }, budget: 60 })
   assert.match(text, /^current: 1 runs timed out \(counted as a miss\)$/m)
 })

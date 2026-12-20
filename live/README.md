@@ -418,7 +418,7 @@ npm run fuzz:plants -- [--seeds <k>] [--budget <seconds per hunt>] [--seed <firs
   (`plants.test.mjs` checks every plant against the shipped scripts in `npm test`). `kind` is `rule` or `crash`; `expect` matches the failure message that counts as a catch (a crash plant names its own error text), so a
   failure the real scripts already have (it prints as "other failure") is not scored.
 - **The time limit** (#1830, `time-limit.mjs`): a bug can freeze its page, where no Playwright call ever answers. Each `fuzz` call of a sweep (a hunt, or a catch's replay) past its budget, its shrink and 180 s more
-  is abandoned, the browser is replaced, and the run is *timed out*: a miss (a catch whose replay timed out stays a catch that did not replay), counted under the table.
+  is abandoned, the browser is replaced, and the run is *timed out*: a miss (a catch whose replay timed out stays a catch that did not replay), counted under the table and left out of the monthly score's planted-bug hunts.
 - **The budget** is 60 seconds a plant on each of 5 seeds, each hunt over the whole puzzle set (#679), plus a short shrink of each
   catch for the replay check. A hunt ends at its first failure, so the 13 plants take about 50 minutes per configuration on one
   core and one Chromium (the third run in `docs/research/tooling/fuzz-planted-bugs.md` took 2 h 08 min for three).
@@ -474,7 +474,7 @@ npm run fuzz:mutants -- [--per-script <n>] [--seeds <k>] [--budget <seconds per 
   names an offset, so it stops matching when the script changes.
 - **Only code a fuzz run reached.** The run first fuzzes the shipped scripts with coverage for `--coverage-runs` (40) action lists, and samples only mutants whose code ran: the edit, or for an `&&` / `||` swap the whole expression, since V8 counts the operator with its right-hand side. The sample is `--per-script` (30) mutants per script (the ticket's "30-50" read per script, so 210 in all over seven scripts; `--file` takes a script's short name, as `--focus` does), seeded
   by `--sample-seed` (723) and drawn from the code that coverage hunt ran, each family in turn so no family fills it.
-- **Each mutant** is opened once first: one that crashes the page when it loads is a *load error*, and one whose page opens or answers nothing within 120 s is *timed out*. Then it is fuzzed on `--seeds` (2) seeds for `--budget` (30) seconds each, over the whole puzzle set. Any failure catches it,
+- **Each mutant** is opened once first: one that crashes the page when it loads is a *load error*, and one whose page does not open, answer or close within 120 s is *timed out*. Then it is fuzzed on `--seeds` (2) seeds for `--budget` (30) seconds each, over the whole puzzle set. Any failure catches it,
   since no message belongs to a mutant.
 - **Invisible mutants** (#1752, `invisible.mjs`) change nothing a player sees or SudokuPad keeps (board, undo stack, saved settings), so a miss of one is no miss: one no seed caught is
   *invisible*, in its own column and out of the caught share. One a seed caught is *caught*, and the run says the marking is wrong. Only statement deletions are marked by rule, with a value that
@@ -483,7 +483,7 @@ npm run fuzz:mutants -- [--per-script <n>] [--seeds <k>] [--budget <seconds per 
   `module`. `REVIEWED` is the short list of the others, read by a person, each with its reason. **The rules err toward visible**, since a wrong mark hides a real miss: a shape or a
   value the code cannot read is visible.
 - Any other mutant no seed caught whose changed code (judged as above) ran in none of its hunts is *unreachable*: the hunts did not reach it, which is a shortfall of a short budget as much as of the actions, so read it as a lower bound on the misses; one whose code ran is *missed*. Each catch is replayed from its own path, and the run says how many did not repeat.
-- **Timed out** (#1830): a run past the time limit (§ Measuring the fuzz: planted bugs) says nothing about the rules, so a mutant no seed caught with such a run, or a load check past its limit, is *timed out*: its own column, out of
+- **Timed out** (#1830): a run past the time limit (§ Measuring the fuzz: planted bugs) says nothing about the rules, so a load check past its limit, or a mutant no seed caught with such a run and no other seed that ran its changed code, is *timed out*: its own column, out of
   the caught share, with the number of such runs under the table.
 - **The table** per script (`mutants-stats.mjs`): per family and in total, the mutants, how many were caught, missed, invisible, unreachable, load errors or timed out, the seeds that caught the fuzzed ones, and the median time to catch (a miss counts as slower than any catch).
   Worst case it is (scripts x mutants x seeds x budget): the default 7 x 30 x 2 x 30 s is 3.5 hours of hunting; `--file` runs one script.

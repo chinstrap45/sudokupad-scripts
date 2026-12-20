@@ -17,7 +17,7 @@ export const seedList = ({ base, count }) => Array.from({ length: count }, (_, i
 
 const round1 = (ms) => Math.round(ms / 100) / 10
 
-// Resolves to `{ <configuration>: runs }`, a run being `{ plant, config, seed, caught, other, seconds, error?, replayCommand?, replayed? }` (`plants-stats.mjs`); a failed
+// Resolves to `{ <configuration>: runs }`, a run being `{ plant, config, seed, caught, other, seconds, error?, replayCommand?, replayed?, timedOut? }` (`plants-stats.mjs`); a failed
 // hunt keeps its error and the command that replays it, since a failure that is not the plant's is a bug of the shipped scripts. `onStart` hears each run as it starts and `onRun` as it finishes.
 // A hunt that finds nothing in the budget is a miss costing the whole budget; a failure that is not the plant's ends the hunt and is a miss too (`other`).
 // A `fuzz` call past `limitSeconds` is abandoned and `onTimeout` awaited, which must stop it: the run is marked `timedOut` and the sweep goes on.

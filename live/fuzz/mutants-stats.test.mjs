@@ -24,7 +24,10 @@ test('an invisible mutant no seed caught is invisible, whether or not a hunt ran
 
 test('a mutant no seed caught with a run past its time limit is timed out, and so is one whose load check was', () => {
   const timedOut = { ...run(false, 30), timedOut: true }
-  assert.equal(mutantVerdict([run(false, 30, true), timedOut]), 'timed-out')
+  assert.equal(mutantVerdict([run(false, 30, false), timedOut]), 'timed-out')
+  assert.equal(mutantVerdict([timedOut, timedOut]), 'timed-out')
+  // A seed that ran the code and finished is a miss, whatever another seed did.
+  assert.equal(mutantVerdict([run(false, 30, true), timedOut]), 'missed')
   assert.equal(mutantVerdict([timedOut], { invisible: true }), 'timed-out')
   assert.equal(mutantVerdict([timedOut, run(true, 4)]), 'caught')
   assert.equal(mutantVerdict([], { timedOut: true }), 'timed-out')
@@ -55,7 +58,8 @@ test('mutantTables gives each script a table of families, a total, and a median 
     o('a.user.js', 'deletion', 'unreachable', [run(false, 30, false), run(false, 30, false)]),
     o('a.user.js', 'deletion', 'load-error', []),
     o('a.user.js', 'deletion', 'invisible', [run(false, 30, true), run(false, 30, true)]),
-    o('a.user.js', 'deletion', 'timed-out', [{ ...run(false, 30), timedOut: true }, run(false, 30, true)]),
+    o('a.user.js', 'deletion', 'timed-out', [{ ...run(false, 30), timedOut: true }, run(false, 30, false)]),
+    o('b.user.js', 'conditional', 'caught', [{ ...run(true, 2), timedOut: true }]),
     o('b.user.js', 'conditional', 'caught', [run(true, 2), run(true, 6)])
   ], { files: ['a.user.js', 'b.user.js', 'c.user.js'], families: ['relational', 'conditional', 'deletion'], budget: 30 })
   assert.deepEqual(lines, [
@@ -70,8 +74,8 @@ test('mutantTables gives each script a table of families, a total, and a median 
     'b.user.js',
     'family       mutants  caught  missed  invisible  unreachable  load-error  timed-out  seeds caught  median',
     '-----------  -------  ------  ------  ---------  -----------  ----------  ---------  ------------  ------',
-    'conditional  1        1       0       0          0            0           0          2/2           4 s',
-    'total        1        1       0       0          0            0           0          2/2           4 s',
+    'conditional  2        2       0       0          0            0           0          3/3           2 s',
+    'total        2        2       0       0          0            0           0          3/3           2 s',
     '',
     'c.user.js: no mutants sampled',
     ''
@@ -131,6 +135,14 @@ describe('mutantLoadProblem', () => {
 
   test('a mutant whose page opens and never answers is timed out, even when it does not close either', async () => {
     assert.equal(await mutantLoadProblem(opener(() => stuck), PLANT, { limitMs: 50 }), TIMED_OUT)
+  })
+
+  test('a mutant whose page answers but never closes is timed out', async () => {
+    assert.equal(await mutantLoadProblem(opener(() => ({ ...page(), close: never })), PLANT, { limitMs: 50 }), TIMED_OUT)
+  })
+
+  test('an unmutated page that opens and never answers, when the mutant has a crash signal, is the harness\'s failure', async () => {
+    await assert.rejects(mutantLoadProblem(opener(() => page(['own']), () => ({ ...page(), snapshot: never })), PLANT, { limitMs: 50 }), /unmutated scripts timed out/)
   })
 
   test('unmutated scripts that never open are the harness\'s failure, not a timed-out mutant', async () => {

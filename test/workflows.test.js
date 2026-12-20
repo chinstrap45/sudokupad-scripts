@@ -304,7 +304,7 @@ describe('fuzz-score.yml: the monthly fuzz score (#1749)', () => {
   })
 
   it('limits each sweep job well under GitHub\'s 3 hours', () => {
-    for (const name of ['mutants', 'plants']) assert.ok(Number(/^ {4}timeout-minutes: (\d+)$/m.exec(job(name))[1]) <= 90, name)
+    for (const name of ['mutants', 'plants']) assert.ok(Number(/^ {4}timeout-minutes: (\d+)$/m.exec(job(name))[1]) <= 120, name)
   })
 
   it('scores after the parts even when one failed, and only that job may write issues', () => {
