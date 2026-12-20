@@ -22,6 +22,7 @@
 //   env.useArrowPen(color)                   opens the pen tool, turns it to the arrow lines page (page 3) and picks its pen color 1 to 9
 //   env.placeNote(text, i)                   a note with `text` at cell `i`, finished with Escape
 //   env.noteCentre() -> [x, y] | null        the middle of the first note drawn
+//   env.pickNumbering(row, col)              chooses Adjustable Grid Labels' pick of row 1 column 1 from its menu and presses the board at cell `row`, `col`, which may be one past the grid
 //   env.profileEditor(edits, save, fromMenu) opens Auto Color Cells' settings dialog (from the pad menu's Edit profiles when `fromMenu`, else from the settings), makes each edit (`[op, ...numbers]`, `PROFILE_EDIT_WORDS`) and presses Save or Cancel
 //   env.holdColorMode(drift)                 holds the left button on the Auto Color Cells button: until its menu opens, then lets go and presses Escape; or, with `drift`, moves off the button past the hold's slop, waits out the hold, lets go and checks no menu opened
 //   env.pickProfile(i)                       picks profile `i` (counted from 0, wrapped to the profiles there are) from the pad button's menu
@@ -68,6 +69,7 @@ const { HELD_REPEAT_MS } = require('../../lib/panel.js')
 const scriptFile = (name) => `${name}.user.js`
 /** @type {(file: string) => string} */
 export const scriptName = (file) => file.replace(/\.user\.js$/, '')
+const ADJUSTABLE_GRID_LABELS = scriptFile('adjustable-grid-labels')
 const AUTO_RULES_RESIZER = scriptFile('auto-rules-resizer')
 const COLOR_BY_DIGIT = scriptFile('auto-color-cells')
 const DARK_PAGE = scriptFile('dark-page')
@@ -920,6 +922,17 @@ function buildKinds () {
         if (open) await env.finishNote()
       }
     },
+    // The grid's last row or column and one past it (#1753): a press there is where a pick starts to be no cell.
+    {
+      kind: 'numbering pick',
+      group: 'ordinary',
+      scripts: [ADJUSTABLE_GRID_LABELS],
+      start: false,
+      weight: 1,
+      arg: (puzzle) => fc.tuple(fc.constantFrom('last cell', 'below', 'right'), fc.nat(Math.max(puzzle.rows, puzzle.cols) - 1)).map(([where, k]) => [where, k]),
+      label: ([where, k], _, puzzle) => where === 'last cell' ? 'pick the last cell as row 1 column 1' : where === 'below' ? `pick one cell below column ${k % puzzle.cols + 1} as row 1 column 1` : `pick one cell right of row ${k % puzzle.rows + 1} as row 1 column 1`,
+      run: (env, [where, k], _, puzzle) => env.pickNumbering(...(where === 'last cell' ? [puzzle.rows - 1, puzzle.cols - 1] : where === 'below' ? [puzzle.rows, k % puzzle.cols] : [k % puzzle.rows, puzzle.cols]))
+    },
     {
       kind: 'profile editor',
       group: 'ordinary',
@@ -1204,8 +1217,8 @@ const commandOf = (k, puzzle, arg) => ({
   kind: k.kind,
   group: k.group,
   check: (model) => k.check ? k.check(model) : true,
-  run: (model, real) => k.run(real.env, arg, model),
-  toString: () => k.label(arg, nameTarget(puzzle))
+  run: (model, real) => k.run(real.env, arg, model, puzzle),
+  toString: () => k.label(arg, nameTarget(puzzle), puzzle)
 })
 
 // How much a focused script's kinds weigh over their own weight: a kind is raised, never silenced, so the others still come up.

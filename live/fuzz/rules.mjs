@@ -19,6 +19,7 @@
 //   penColors     the nine pen colors, `--puzzle-pencolor-N` as computed
 //   noteLooks     { color, background } the Text Anywhere panel shows (the color key marked current, the Background button's `aria-pressed`) while its tool is current with no note selected or open; null otherwise
 //   noteColors    the nine note colors, `--text-anywhere-color-N` as computed
+//   numberingPick   { row, col, rows, cols }: the cell Adjustable Grid Labels has saved as row 1 column 1, and the grid's size; null when none is saved
 //   uiTweaksOffNote  the text of the off-note in the UI Tweaks dialog the last 'ui tweaks dialog' action opened, read as it opened; null before any (the dialog is closed by the time a snapshot is read)
 //   noteBoxes     one { text, fill, expected } per finished note with a box: its computed fill, and the fill of the box color Text Anywhere has saved (`boxFill` of the stored value and the note's color), both as computed rgb text
 
@@ -232,6 +233,15 @@ export const RULES = [
       const colors = ({ cells }) => JSON.stringify(cells.map((cell) => cell.colours))
       if (colors(was) === colors(is)) return [`${moved} and changed no cell's color`]
       return earlier?.action !== 'restart' && digitsChanged(is, was).length > 0 ? [`${moved} with more than a coloring: it changed a digit`] : []
+    }
+  },
+  {
+    name: 'numbering-pick-in-grid',
+    // Adjustable Grid Labels: the cell picked as row 1 column 1 is a cell of the grid; a press past it ends pick mode with nothing saved.
+    check: ({ now }) => {
+      const pick = now.page.numberingPick
+      if (!pick || (pick.row < pick.rows && pick.col < pick.cols)) return []
+      return [`row ${pick.row + 1} column ${pick.col + 1} is saved as the numbered cell of a grid of ${pick.rows} rows and ${pick.cols} columns`]
     }
   },
   {

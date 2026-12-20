@@ -343,6 +343,18 @@ describe('the rules', () => {
     })
   })
 
+  describe('numbering-pick-in-grid', () => {
+    const picked = (row, col) => ({ numberingPick: { row, col, rows: 4, cols: 6 } })
+    it('holds with no pick, and with one on the last row and column', () => {
+      assert.deepEqual(check('numbering-pick-in-grid', {}), [])
+      assert.deepEqual(check('numbering-pick-in-grid', picked(3, 5)), [])
+    })
+    it('fails for a pick one row below the grid, or one column past its right edge (#1753)', () => {
+      assert.deepEqual(check('numbering-pick-in-grid', picked(4, 0)), ['row 5 column 1 is saved as the numbered cell of a grid of 4 rows and 6 columns'])
+      assert.deepEqual(check('numbering-pick-in-grid', picked(0, 6)), ['row 1 column 7 is saved as the numbered cell of a grid of 4 rows and 6 columns'])
+    })
+  })
+
   describe('digit-cells-colored', () => {
     it('holds when a digit just entered has its group color, in On mode', () => {
       assert.deepEqual(check('digit-cells-colored', { colorByDigit: colorByDigit('On', [['5', ['5']], ['']]) }, { before: { colorByDigit: colorByDigit('On', [[''], ['']]) } }), [])
