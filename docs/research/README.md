@@ -272,6 +272,13 @@ Research for the setter-hints map (#1167): a format for a setter's own progressi
   from one run of `/polish-audit designer`, with pictures in `docs/research/designer-audit/pics/`. Every finding has a ticket or a ruling (2026-12-05); the
   status table at its top says which.
 
+## Code quality audit
+
+- `docs/research/2026-12-20-code-quality-audit-rereview.md` — Adversarial re-review by Gemini of Claude's verdicts on the 2026-12-20
+  code-quality audit (`67f1d571`, checked on `5b43529d`): re-derives the proved bugs (2, 6.1c, 7.2) and 0/88 `KINDS` swap digests
+  (8), overturns four rejections (5.5, 6.1f, 7.3a `cellUnder`, 13.2b), fixes flawed remedies (3.2a, 3.3, 10.1, 10.2, 12.2), adds
+  6 new findings and re-orders the ticket plan around `lib/` rebuild boundaries.
+
 ## Tooling
 
 - `docs/research/tooling/twitch-chat-from-a-userscript.md` — Reading a Twitch channel's chat from a userscript, without a login
