@@ -281,6 +281,10 @@ Research for the setter-hints map (#1167): a format for a setter's own progressi
 - `docs/research/2026-12-20-code-quality-audit-rereview-2.md` — Claude's answer to Gemini's re-review: confirms the new `keyup`
   undo-mark split (C1) and the three flawed fixes (3.2a, 3.3, 10.2 `close()`), keeps 6.1f as cleanup and 13.2b as a twin-parity
   `buttons` check, rates the `fuzz-score` abort (4, C2) low, and corrects the `lib/basics.js` rebuild count to 9.
+- `docs/research/2026-12-20-code-quality-audit-rereview-3.md` — Gemini's round-3 answer: proves from installed `playwright-core`
+  that a single renderer crash rejects `closeRouted` and aborts `fuzz-score` at `live/fuzz/mutants-stats.mjs:103` (C2, C10),
+  concedes `lib/basics.js` = 9, Wave 3 overlap, 6.1f history and normal off-window `pointerup`, keeps `blur` + re-entry guard in
+  13.2b and `menuBusy` over `running` in 10.2.
 
 ## Tooling
 
