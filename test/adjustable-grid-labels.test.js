@@ -652,13 +652,13 @@ test('upgradeSaved: 2 sides from the old keys survive a refused mark, and the ne
 
 test('drawnBoxes: a child with no screen matrix adds no box, and one with a matrix adds its own', () => {
   const was = globalThis.window
-  globalThis.window = { DOMPoint: class { constructor (x, y) { Object.assign(this, { x, y }) } matrixTransform () { return { x: this.x, y: this.y } } } }
+  Object.assign(globalThis, { window: { DOMPoint: class { constructor (x, y) { Object.assign(this, { x, y }) } matrixTransform () { return { x: /** @type {any} */ (this).x, y: /** @type {any} */ (this).y } } } } })
   try {
     const child = (id, ctm) => ({ id, getBBox: () => ({ x: 0, y: 0, width: 10, height: 20 }), getScreenCTM: () => ctm })
     const svg = (children) => ({ children, getScreenCTM: () => ({ inverse: () => ({ multiply: (m) => m }) }) })
     assert.deepEqual(drawnBoxes(svg([child('a', null)])), [])
     assert.deepEqual(drawnBoxes(svg([child('a', null), child('b', {})])), [{ x: 0, y: 0, width: 10, height: 20 }])
-  } finally { globalThis.window = was }
+  } finally { Object.assign(globalThis, { window: was }) }
 })
 
 test('upgradedSides: pasted old keys become the choice by the same rule, and a pasted choice wins', () => {

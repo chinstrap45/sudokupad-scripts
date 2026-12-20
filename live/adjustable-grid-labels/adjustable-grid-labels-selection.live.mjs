@@ -162,16 +162,16 @@ describe('Adjustable Grid Labels\' selection highlight', { concurrency: false },
 
     it('a cell click reads no computed style of the page for the dark state', async () => {
       await p.evaluate(() => {
-        window.__bodyStyleReads = 0
+        /** @type {any} */ (window).__bodyStyleReads = 0
         const real = window.getComputedStyle
         window.getComputedStyle = function (element, ...rest) {
-          if (element === document.body) window.__bodyStyleReads++
+          if (element === document.body) /** @type {any} */ (window).__bodyStyleReads++
           return real.call(this, element, ...rest)
         }
       })
       await clickCell(p, 2, 2)
       await bandsAre(p, 4)
-      assert.equal(await p.evaluate(() => window.__bodyStyleReads), 0)
+      assert.equal(await p.evaluate(() => /** @type {any} */ (window).__bodyStyleReads), 0)
     })
 
     it('a page that turns dark after the load gives a selection band the dark page\'s fill, not the cached light one', async () => {
