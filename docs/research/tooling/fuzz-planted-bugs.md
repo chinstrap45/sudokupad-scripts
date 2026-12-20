@@ -391,7 +391,7 @@ seed 723) and sample.
 |---|---|---|
 | Adjustable Grid Labels, 1734, `col < cols` | a press one cell past the grid picks no cell | visible: **caught** |
 | Auto Color Cells, 1567, `index < profiles.length` | a saved picked profile past the last | visible: **caught** |
-| Auto Color Cells, 1667, `colored(before) > 0` | an Undo on a board with no colored given | visible: **caught** |
+| Auto Color Cells, 1667, `colored(before) > 0` | an Undo on a board with no colored given | visible: **caught**, rarely (2 of 12 hunts, below) |
 | Auto Color Cells, 1796, `after > before` | a mode press that leaves no undo step | visible: still missed (below) |
 | Text Anywhere, 1428, `lightness < darkestLightness` | two equally light greys among the note colors | visible: still missed: a player has to set two pen colors to one grey, and no rule can say which of the two should turn black without copying the script's choice |
 | Adjustable Grid Labels, 1703, `index < count` | a pen mark on the grid's far edge | invisible: no label exists past the grid, so the extra cell is dropped |
@@ -405,8 +405,10 @@ seed 723) and sample.
 | Text Anywhere, 2728, `scrollRoom(element) > 1` | a note that overflows its box by 1 px | invisible: a rounding tolerance |
 | Pen Tool Extras, 2391, `thickness <= THICKNESS.fallback` | the default thickness | invisible: both branches give 1 |
 
-3 of the 5 visible flips are caught. Counting the three tolerance flips (both 6 px ones and the 1 px one) as visible makes it 3 of
-8, under half: each shows only at one exact pixel.
+3 of the 5 visible flips are caught. The three tolerance flips (both 6 px ones and the 1 px one) are called invisible by
+judgement, against `live/README.md`'s err-toward-visible lean: counted as visible it is 3 of 8, under half. No action reaches
+them, since each shows only when a press or a box misses by exactly the tolerance, and the fuzz presses cells and buttons, not
+chosen pixel distances.
 
 What catches them:
 
@@ -418,6 +420,9 @@ What catches them:
 a loaded box: line 1567 caught on seeds 811, 812 and 813; line 1734 on 811, 812 and 813; line 1667 on 826 and 829 of 821 to 829,
 and 0 of 3 on 811 to 813, always by an Undo on a board with no colored given. Unplanted hunts under the same rules passed. These
 hunts are longer and focused, so the monthly score (2 seeds of 30 s) will catch these less often.
+
+**Missed before:** the same plants on the tree without these changes (`origin/dev`), with the same hunt settings, passed 9 of 9:
+lines 1567 and 1734 on seeds 811 to 813, line 1667 on 811, 826 and 829.
 
 **Line 1796** was missed by 4 hunts of 10 minutes (seeds 801 to 804), and by the same again with an added action that pressed the
 button and then Undid, which was therefore left out. Its press leaves no undo step only on a board with no given and no entered
