@@ -285,6 +285,9 @@ Research for the setter-hints map (#1167): a format for a setter's own progressi
   that a single renderer crash rejects `closeRouted` and aborts `fuzz-score` at `live/fuzz/mutants-stats.mjs:103` (C2, C10),
   concedes `lib/basics.js` = 9, Wave 3 overlap, 6.1f history and normal off-window `pointerup`, keeps `blur` + re-entry guard in
   13.2b and `menuBusy` over `running` in 10.2.
+- `docs/research/2026-12-20-code-quality-audit-rereview-4.md` — Claude's round 4: a Chromium probe proves one crashed renderer
+  makes `closeRouted` reject (C2 Strong, fix in `closeRouted`), and concedes `blur` + re-entry guard (13.2b) and `menuBusy` (10.2).
+  No item left contested.
 
 ## Tooling
 
