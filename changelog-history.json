@@ -1,5 +1,5 @@
 {
-  "cutoff": "f5b0fe9c4bd57ccb510f8989fb30e28a1bf785b9",
+  "cutoff": "1be3a0d9192a61d3612b527aad6d5176c81ca82f",
   "entries": [
     {
       "date": "2026-11-02",
@@ -2225,6 +2225,176 @@
       "date": "2026-12-15",
       "script": "UI Tweaks",
       "text": "Sliders replace the size pulldowns, and Digit pad size is removed."
+    },
+    {
+      "date": "2026-12-16",
+      "script": "Progress Backup",
+      "text": "New script: keeps backup copies of your saved progress and Text Anywhere notes, and offers a restore on a puzzle whose progress is gone."
+    },
+    {
+      "date": "2026-12-16",
+      "script": "Adjustable Grid Labels",
+      "text": "No longer reads the page's style on every board change."
+    },
+    {
+      "date": "2026-12-16",
+      "script": "Adjustable Grid Labels",
+      "text": "The script's homepage link opens its details page."
+    },
+    {
+      "date": "2026-12-16",
+      "script": "UI Tweaks",
+      "text": "The settings dialog has two columns, centred in the window."
+    },
+    {
+      "date": "2026-12-16",
+      "script": "UI Tweaks",
+      "text": "Add color page, Remove color page and Restore defaults change a draft that Save applies."
+    },
+    {
+      "date": "2026-12-16",
+      "script": "UI Tweaks",
+      "text": "Wrap buttons is turned off while another script caps the bottom row."
+    },
+    {
+      "date": "2026-12-16",
+      "script": "UI Tweaks",
+      "text": "Halo size no longer carries the slow star."
+    },
+    {
+      "date": "2026-12-16",
+      "script": "UI Tweaks",
+      "text": "UI Tweaks and Auto Rules Resizer share one welcome bar, and a press on the board hides it."
+    },
+    {
+      "date": "2026-12-16",
+      "script": "Auto Rules Resizer",
+      "text": "UI Tweaks and Auto Rules Resizer share one welcome bar, and a press on the board hides it."
+    },
+    {
+      "date": "2026-12-16",
+      "script": "Adjustable Grid Labels",
+      "text": "The settings dialog's Copy and Paste status sits on its own line."
+    },
+    {
+      "date": "2026-12-16",
+      "script": "Auto Color Cells",
+      "text": "The settings dialog's Copy and Paste status sits on its own line."
+    },
+    {
+      "date": "2026-12-16",
+      "script": "Auto Rules Resizer",
+      "text": "The settings dialog's Copy and Paste status sits on its own line."
+    },
+    {
+      "date": "2026-12-16",
+      "script": "Dark Page",
+      "text": "The settings dialog's Copy and Paste status sits on its own line."
+    },
+    {
+      "date": "2026-12-16",
+      "script": "Pen Tool Extras",
+      "text": "The settings dialog's Copy and Paste status sits on its own line."
+    },
+    {
+      "date": "2026-12-16",
+      "script": "Text Anywhere",
+      "text": "The settings dialog's Copy and Paste status sits on its own line."
+    },
+    {
+      "date": "2026-12-16",
+      "script": "UI Tweaks",
+      "text": "The settings dialog's Copy and Paste status sits on its own line."
+    },
+    {
+      "date": "2026-12-16",
+      "script": "Adjustable Grid Labels",
+      "text": "Corner-arrow menus no longer open over the board."
+    },
+    {
+      "date": "2026-12-16",
+      "script": "Auto Color Cells",
+      "text": "Corner-arrow menus no longer open over the board."
+    },
+    {
+      "date": "2026-12-16",
+      "script": "Dark Page",
+      "text": "Auto Color Cells' Off chips are dark."
+    },
+    {
+      "date": "2026-12-16",
+      "script": "Adjustable Grid Labels",
+      "text": "An unset Band color shows as the default color under Dark Page."
+    },
+    {
+      "date": "2026-12-16",
+      "script": "Text Anywhere",
+      "text": "Side notes in the default color have light ink under Dark Page."
+    },
+    {
+      "date": "2026-12-17",
+      "script": "Adjustable Grid Labels",
+      "text": "Bands start outside the puzzle's outer border instead of over it."
+    },
+    {
+      "date": "2026-12-17",
+      "script": "Pen Tool Extras",
+      "text": "A drag that starts on a line takes only that line's color; one that starts on a mark draws in the selected pen."
+    },
+    {
+      "date": "2026-12-19",
+      "script": "Logic Masters List Tools",
+      "text": "A Manage lists dialog and a keyboard menu."
+    },
+    {
+      "date": "2026-12-19",
+      "script": "Logic Masters Puzzle Preview",
+      "text": "A preview still loading holds its place in the box, and the busy button reads \"Busy – retry\"."
+    },
+    {
+      "date": "2026-12-19",
+      "script": "UI Tweaks",
+      "text": "Halo copies sit on their text in SudokuPad's Screenshot, and digits above 100% Digit size no longer show a smaller halo inside."
+    },
+    {
+      "date": "2026-12-20",
+      "script": "Adjustable Grid Labels",
+      "text": "Supported in Firefox."
+    },
+    {
+      "date": "2026-12-20",
+      "script": "Auto Color Cells",
+      "text": "Supported in Firefox."
+    },
+    {
+      "date": "2026-12-20",
+      "script": "Auto Rules Resizer",
+      "text": "Supported in Firefox."
+    },
+    {
+      "date": "2026-12-20",
+      "script": "Dark Page",
+      "text": "Supported in Firefox."
+    },
+    {
+      "date": "2026-12-20",
+      "script": "Pen Tool Extras",
+      "text": "Supported in Firefox."
+    },
+    {
+      "date": "2026-12-20",
+      "script": "Progress Backup",
+      "text": "Supported in Firefox."
+    },
+    {
+      "date": "2026-12-20",
+      "script": "Text Anywhere",
+      "text": "Supported in Firefox."
+    },
+    {
+      "date": "2026-12-20",
+      "script": "UI Tweaks",
+      "text": "Supported in Firefox."
     }
   ]
 }
