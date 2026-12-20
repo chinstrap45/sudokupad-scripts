@@ -88,3 +88,19 @@ Every other B item: AGREE, settled.
     browser: a fake context whose `setOffline` rejects still gets `close()` called, and `closeRouted` resolves.
 
 Every other C item: AGREE, settled.
+
+## Ruled 2026-12-20
+
+Chris answered `y` to every recommendation of this note and to the open decisions it carries:
+
+1. Logic Masters Manage dialog: a native `<dialog>` with `showModal()` (Tab trap, single instance, focus restore), with the
+   one-shot close flag after a refused rename. No `.audit-ignore.md` entry.
+2. Bare `context.close()`: shared helpers only (`time.mjs`, `all-scripts.mjs`, `welcome-bar.mjs`, `look.mjs`,
+   `tampermonkey.mjs:195, 232`). The 309 calls in the live test files stay.
+3. Auto Color Cells profile switch: share the `sameGroups` guard, so a switch between identical-group profiles no longer repaints.
+4. The restart-bookkeeping `.audit-ignore.md` entry is amended to exclude `restart-undo.js`.
+5. The `writeStyle` no-op stays local to UI Tweaks in Wave 1 and moves into `lib/basics.js` in Wave 3.
+6. Text Anywhere: a narrow spec for a single active gesture (`drag | erase | resize`) first. The 30→19 collapse stays deferred.
+7. The re-review loop stops after this round.
+
+The converged verdicts across rounds 1–4 and the Wave 1–3 plan (round 1, as amended by rounds 2–4) are the basis for the tickets.
