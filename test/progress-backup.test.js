@@ -2,7 +2,7 @@
 require('./fake-page-storage.js')
 const test = require('node:test')
 const assert = require('node:assert/strict')
-const { isCopied, nextCopy, puzzleCopies, restoreWrites, savedTime } = require('../src/progress-backup/progress-backup.js')
+const { isCopied, nextCopy, puzzleCopies, restoreWrites, savedTime, rowState, puzzleRows, filterRows } = require('../src/progress-backup/progress-backup.js')
 
 const INDEX = 'svencodes_TextAnywhere_index'
 const NOTES = 'svencodes_TextAnywhere_notes_abc'
@@ -66,4 +66,40 @@ test('a notes index that holds no list is warned about, never copied and never s
   assert.equal(nextCopy(INDEX, '7', { text: '["abc"]', time: 5 }, 999), null)
   assert.deepEqual(nextCopy(INDEX, '["def"]', { text: '{', time: 5 }, 999), { text: '["def"]', time: 999 })
   assert.deepEqual(restoreWrites([[INDEX, { text: '["abc"]', time: 1 }]], reader({ [INDEX]: '{' })), [])
+})
+
+test('a row is solved by its solved record, in progress once its title is recorded, and not known before', () => {
+  assert.equal(rowState({ title: 'A', solved: true }), 'solved')
+  assert.equal(rowState({ solved: true }), 'solved')
+  assert.equal(rowState({ title: '' }), 'in progress')
+  assert.equal(rowState({ link: 'https://sudokupad.app/a' }), 'not known')
+  assert.equal(rowState(undefined), 'not known')
+})
+
+const copyAt = (time, extra = {}) => ({ text: JSON.stringify({ time, replay: 'r', ...extra }), time })
+
+test('the puzzle list has one row a progress copy, newest last played first, with its record and no row for notes', () => {
+  const records = { old: { title: 'Old one', setter: 'Ann', link: 'https://sudokupad.app/old-link', solved: true } }
+  const rows = puzzleRows([
+    ['progress_old', copyAt(1)],
+    [NOTES, { text: '[1]', time: 9 }],
+    ['progress_new', copyAt(3)],
+    ['progress_packed/id', copyAt(2, { shortid: 'short one' })]
+  ], (id) => records[id])
+  assert.deepEqual(rows, [
+    { title: '', setter: '', href: 'https://sudokupad.app/new', state: 'not known', time: 3 },
+    { title: '', setter: '', href: 'https://sudokupad.app/short%20one', state: 'not known', time: 2 },
+    { title: 'Old one', setter: 'Ann', href: 'https://sudokupad.app/old-link', state: 'solved', time: 1 }
+  ])
+})
+
+test('the search keeps the rows whose title or setter holds the typed text, case ignored', () => {
+  const rows = [
+    { title: 'Killer One', setter: 'Ann', href: 'https://sudokupad.app/zed' },
+    { title: 'Two', setter: 'Bob', href: 'https://sudokupad.app/ann' }
+  ]
+  assert.deepEqual(filterRows(rows, 'aN'), [rows[0]])
+  assert.deepEqual(filterRows(rows, 'two'), [rows[1]])
+  assert.deepEqual(filterRows(rows, '  '), rows)
+  assert.deepEqual(filterRows(rows, 'zed'), [])
 })

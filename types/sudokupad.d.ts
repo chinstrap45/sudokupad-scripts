@@ -5,6 +5,7 @@ interface SudokuPadApp {
   act: any
   changeTool: any
   constructor: any
+  currentPuzzle: any
   deselect: any
   getToolNames: any
   grid: any

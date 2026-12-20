@@ -115,3 +115,5 @@ export function puzzleCopies (lookUp, puzzleId, href) {
 
 /** @param {string} puzzleId */
 export const progressKey = (puzzleId) => PROGRESS_PREFIX + puzzleId
+/** @param {string} key a saved progress's key */
+export const puzzleIdOf = (key) => key.slice(PROGRESS_PREFIX.length)
