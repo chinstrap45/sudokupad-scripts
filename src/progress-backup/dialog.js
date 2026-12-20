@@ -5,7 +5,7 @@ import {
 import { writeStyle } from '../../lib/basics.js'
 import { SUDOKUPAD_PURPLE } from '../../lib/sudokupad.js'
 import { allCopies, difficultyOf, recordOf, reloadWith, savedText, writeSaved } from './backups.js'
-import { isProgress, NOTES_INDEX_KEY, puzzleSavedKeys, restoreWrites } from './copies.js'
+import { isProgress, puzzleReloadKeys, puzzleSavedKeys, restoreWrites } from './copies.js'
 import { filterRows, puzzleRows } from './puzzle-list.js'
 
 const PREFIX = 'progress-backup-'
@@ -25,7 +25,7 @@ function restoreAll (dialog, held, entry) {
   setDialogStatus(dialog, `Restored ${puzzles(count)}${full ? '; the browser has no room for the rest' : ''}.`, { error: full })
   const own = puzzleSavedKeys(puzzleId, window.location.href)
   if (!restored.some(([key]) => own.includes(key))) return
-  const reload = () => reloadWith(restored, held, [...own, NOTES_INDEX_KEY])
+  const reload = () => reloadWith(restored, held, puzzleReloadKeys(puzzleId, window.location.href))
   if (!full) return reload()
   watchDialogClosed(dialog, reload, entry, { doc: document, win: window })
 }

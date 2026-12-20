@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Progress Backup
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.1.21
+// @version      0.1.22
 // @author       ChinStrap
 // @description  Keeps a copy of your saved progress and Text Anywhere notes in Tampermonkey's storage, outside the browser's site data, and offers to restore it.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/
@@ -1000,6 +1000,7 @@ ${stack}`;
     const notesKey = puzzleKey(puzzleId, href);
     return [PROGRESS_PREFIX + puzzleId, SAVED_NOTES + notesKey, SAVED_CHANGES + notesKey];
   }
+  var puzzleReloadKeys = (puzzleId, href) => [...puzzleSavedKeys(puzzleId, href), NOTES_INDEX_KEY];
   function puzzleCopies(lookUp, puzzleId, href) {
     const notesKey = puzzleKey(puzzleId, href);
     const held = puzzleSavedKeys(puzzleId, href).flatMap((key) => {
@@ -1086,7 +1087,8 @@ ${stack}`;
       let shortid;
       try {
         shortid = JSON.parse(copy.text)?.shortid;
-      } catch {
+      } catch (error) {
+        console.warn(`progress-backup: the saved progress ${key} is not JSON:`, error);
       }
       const difficulty = shortid && saved(shortid) || saved(puzzleId);
       return {
@@ -1118,7 +1120,7 @@ ${stack}`;
     setDialogStatus(dialog, `Restored ${puzzles(count)}${full ? "; the browser has no room for the rest" : ""}.`, { error: full });
     const own = puzzleSavedKeys(puzzleId, window.location.href);
     if (!restored.some(([key]) => own.includes(key))) return;
-    const reload = () => reloadWith(restored, held, [...own, NOTES_INDEX_KEY]);
+    const reload = () => reloadWith(restored, held, puzzleReloadKeys(puzzleId, window.location.href));
     if (!full) return reload();
     watchDialogClosed(dialog, reload, entry, { doc: document, win: window });
   }
@@ -1233,9 +1235,9 @@ ${stack}`;
       const puzzle = app.puzzle.currentPuzzle;
       if (!puzzle) return;
       const link = window.location.href;
-      const before = recordOf(String(app.puzzle.puzzleId))?.link;
-      const another = app.puzzle.puzzleId === void 0 && before !== void 0 && before !== link;
-      record({ title: String(puzzle.title ?? ""), setter: String(puzzle.author ?? ""), link, ...another && { solved: false } });
+      const recordedLink = recordOf(String(app.puzzle.puzzleId))?.link;
+      const otherIdlessPuzzle = app.puzzle.puzzleId === void 0 && recordedLink !== void 0 && recordedLink !== link;
+      record({ title: String(puzzle.title ?? ""), setter: String(puzzle.author ?? ""), link, ...otherIdlessPuzzle && { solved: false } });
     };
     app.on("dialognoerrors", feature.bind(() => {
       if (app.puzzle.hasSolution() || !app.puzzle.sudokuConflict) record({ solved: true });
@@ -1341,7 +1343,7 @@ ${stack}`;
   }
 
   // src/progress-backup/progress-backup.js
-  var VERSION = "0.1.21";
+  var VERSION = "0.1.22";
   var SCRIPT_ID = "progress-backup";
   var SCRIPT_NAME = "Progress Backup";
   var COPY_EVERY_MS = 6e4;

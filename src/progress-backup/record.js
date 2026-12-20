@@ -14,9 +14,9 @@ export function recordPuzzles (guard) {
     if (!puzzle) return
     const link = window.location.href
     // Every puzzle with no id shares one record, so another one opened by a different link starts unsolved. A puzzle with an id keeps `solved` through any URL.
-    const before = recordOf(String(app.puzzle.puzzleId))?.link
-    const another = app.puzzle.puzzleId === undefined && before !== undefined && before !== link
-    record({ title: String(puzzle.title ?? ''), setter: String(puzzle.author ?? ''), link, ...(another && { solved: false }) })
+    const recordedLink = recordOf(String(app.puzzle.puzzleId))?.link
+    const otherIdlessPuzzle = app.puzzle.puzzleId === undefined && recordedLink !== undefined && recordedLink !== link
+    record({ title: String(puzzle.title ?? ''), setter: String(puzzle.author ?? ''), link, ...(otherIdlessPuzzle && { solved: false }) })
   }
   // `dialognoerrors` follows a check that found no error. With no solution and a sudoku conflict the dialog does not claim a solve.
   app.on('dialognoerrors', feature.bind(() => { if (app.puzzle.hasSolution() || !app.puzzle.sudokuConflict) record({ solved: true }) }))
