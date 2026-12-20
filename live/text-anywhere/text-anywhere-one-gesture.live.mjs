@@ -128,6 +128,22 @@ describe('Text Anywhere runs one gesture at a time and sends one undo mark for e
     assert.equal(await marksAfter(marks) <= 1, true, 'no mark for an erase')
   })
 
+  it('an erase started while an arrow is held stops the nudge', async () => {
+    await plantAndSelect()
+    await p.keyboard.down('ArrowRight')
+    await wait(100)
+    await p.mouse.move(...await gridPoint(p, OUTSIDE_AT))
+    await p.mouse.down({ button: 'right' })
+    await wait(100)
+    const stopped = (await noteMiddle())[0]
+    await wait(REPEAT_MS)
+    const later = (await noteMiddle())[0]
+    await p.mouse.up({ button: 'right' })
+    await p.keyboard.up('ArrowRight')
+    assert.equal(later, stopped, 'the held arrow nudged the note on under the erase')
+    assert.deepEqual(await textAnywhere.texts(p), ['N'], 'the erase touched nothing')
+  })
+
   it('the other button\'s release in the middle of a drag does not end it', async () => {
     await plantAndSelect()
     const [x, y] = await noteMiddle()
@@ -163,9 +179,9 @@ describe('Text Anywhere runs one gesture at a time and sends one undo mark for e
     assert.equal(await p.locator(TEXT_BOX).count(), 1)
     await p.evaluate((name) => document.documentElement.setAttribute(name, '1'), PRESS_CLAIMED)
     try {
-      await p.mouse.move(...await gridPoint(p, OUTSIDE_AT))
-      await p.mouse.down()
-      await p.mouse.up()
+      // The layer that claimed the press takes it from the page, so only the window's capture listeners see it.
+      const [x, y] = await gridPoint(p, OUTSIDE_AT)
+      await p.evaluate(([px, py]) => document.elementFromPoint(px, py).dispatchEvent(new window.PointerEvent('pointerdown', { bubbles: true, button: 0, clientX: px, clientY: py })), [x, y])
       assert.deepEqual(await p.locator(TEXT_BOX).allTextContents(), ['open'], 'the box is still open, with its typing')
     } finally {
       await p.evaluate((name) => document.documentElement.removeAttribute(name), PRESS_CLAIMED)
@@ -211,26 +227,21 @@ describe('Text Anywhere\'s settings rollback', { concurrency: false }, () => {
   const shown = (look) => p.locator(`${EDITOR} input[data-role="shown"][data-look="${look}"]`)
 
   // A Save that hid a slider and then failed puts the slider back, as the look it restored says.
-  it('a Save that hid a slider and then threw leaves the slider in the panel with its value, and the colors as they were', async () => {
+  it('a Save that hid a slider and then threw puts the slider back in the panel', async () => {
     await p.click(SETTINGS_BUTTON)
     await shown('sizeShown').uncheck()
-    await p.locator(`${EDITOR} select[data-role="color-choice"]`).selectOption('sudokupad')
-    // The new colors are written last of the steps of a Save: that write throws, once.
-    await p.evaluate(() => {
-      const style = document.getElementById('text-anywhere-colors')
-      const own = Object.getOwnPropertyDescriptor(window.Node.prototype, 'textContent')
+    await p.locator(`${EDITOR} button[data-role="outline-pick"][aria-label="None"]`).click()
+    // The outline is written after the Size slider's box (the order of the looks), so the Save has hidden the slider when this write throws, once.
+    await p.evaluate((key) => {
+      const setData = Framework.setData
       let thrown = false
-      Object.defineProperty(style, 'textContent', {
-        configurable: true,
-        get () { return own.get.call(this) },
-        set (value) {
-          if (!thrown) { thrown = true; throw new Error('style refused') }
-          own.set.call(this, value)
-        }
-      })
-    })
+      Framework.setData = function (name, ...rest) {
+        if (!thrown && name === key) { thrown = true; Framework.setData = setData; throw new Error('write refused') }
+        return setData.call(this, name, ...rest)
+      }
+    }, 'TextAnywhere_outline')
     await dialogButton(p, 'Save').click()
-    await p.locator(STATUS).filter({ hasText: 'Not saved: style refused' }).waitFor()
+    await p.locator(STATUS).filter({ hasText: 'Not saved: write refused' }).waitFor()
     assert.deepEqual(await sliders(), [1, 1], 'the Size slider is back')
     await closeDialogWith(p, 'Cancel', EDITOR)
     assert.deepEqual(await sliders(), [1, 1])
