@@ -90,12 +90,16 @@ export function runPage (guard, { version, skips = {} }) {
     // A press that starts a drag returns true, so SudokuPad starts no drag of its own and selects no cell. A press that
     // only finished a text box does nothing else on the page.
     handleInputdown (event) {
-      if (event.type !== 'mousedown' || state.drag || state.erasing || overControl(event)) return false
+      if (event.type !== 'mousedown' || state.drag || state.erasing || state.resizing || overControl(event)) return false
       if (state.pressFinishedText) return true
       const map = boardMap()
+      if (!map) return false
       const point = eventPoint(event)
       if (event.button === SECONDARY_BUTTON) {
         if (state.notesHidden) return true
+        // An erase works on the notes as they are, so no arrow or size hold goes on under it.
+        parts.keyHolds.endNudge()
+        parts.keyHolds.stopSizeHold()
         const at = map.toBoard(point)
         state.erasing = { last: at, pending: [], touched: new Set() }
         state.pressHeld = true
@@ -140,6 +144,8 @@ export function runPage (guard, { version, skips = {} }) {
       return true
     },
     handleInputup (event) {
+      // The other button's release is not the end of this press.
+      if (event.type === 'mouseup' && (state.erasing || state.drag) && event.button !== (state.erasing ? SECONDARY_BUTTON : PRIMARY_BUTTON)) return true
       parts.board.flushFrame()
       if (state.erasing) {
         state.erasing.pending.push(eventPoint(event))
@@ -201,7 +207,7 @@ export function runPage (guard, { version, skips = {} }) {
         parts.resize.cancelResize()
         return true
       }
-      if (event.key === 'Enter' && !hasChord(event) && !event.shiftKey && state.selected.length === 1 && !state.textBox && !state.drag) {
+      if (event.key === 'Enter' && !hasChord(event) && !event.shiftKey && state.selected.length === 1 && !state.textBox && !state.drag && !state.resizing && !state.erasing) {
         event.preventDefault()
         parts.textBox.openText(state.selected[0])
         return true
@@ -283,6 +289,7 @@ export function runPage (guard, { version, skips = {} }) {
       window.addEventListener('pagehide', textTool.bind(parts.textBox.saveOpenNote))
       document.addEventListener('visibilitychange', textTool.bind(() => {
         if (document.visibilityState !== 'hidden') return
+        parts.keyHolds.stopHold()
         parts.keyHolds.stopSizeHold()
         parts.saving.releaseHeld()
         parts.textBox.saveOpenNote()

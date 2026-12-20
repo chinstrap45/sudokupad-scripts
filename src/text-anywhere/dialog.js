@@ -21,6 +21,8 @@ export function createDialog ({ version, guard, storage, settingsUi, presets, sa
     return () => {
       state.colorSet = wasColorSet
       Object.assign(state.look, wasLooks)
+      // The slider rows first: a Save that hid or showed a slider has left the rows as the new look wants them.
+      parts.panel.showSliderRows()
       parts.panel.showPanelValues()
       parts.looks.showColors()
       if (state.colorSet) refreshPickers(CLASS_PREFIX, (n) => state.colorSet.colors[n])

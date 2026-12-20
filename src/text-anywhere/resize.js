@@ -12,23 +12,25 @@ export function createResize ({ state, parts }) {
     event.stopPropagation()
     const index = resizedIndex()
     if (event.button !== PRIMARY_BUTTON || index === null) return
+    const map = boardMap()
+    if (!map) return
     parts.keyHolds.endNudge()
     state.pressHeld = true
     const note = parts.noteList.readNote(index)
     const element = state.textBox ? state.textBox.element : note[NOTE_ELEMENT]
-    const unit = state.textBox || note.fixed ? 1 : boardMap().scale
+    const unit = state.textBox || note.fixed ? 1 : map.scale
     const box = contentBox(element, unit)
     const [x, y] = eventPoint(event)
     const shift = state.textBox?.shift ?? [0, 0]
     const grabbed = cornerPoint(box, corner)
     const anchor = cornerPoint(box, corner, true).map((v, i) => v - shift[i])
-    const autoSize = unresizedSize(element, unit)
+    const autoSize = unresizedSize(element, unit, map.scale)
     state.resizing = { index, note, corner, anchor, offset: [grabbed[0] - x, grabbed[1] - y], autoSize, to: null }
     holdCursor(cornerCursor(corner))
   }
   // The size in board units the note has with no box, measured live because a typed or resized note's stored size is stale. Clearing the box styles for one synchronous
   // read paints nothing between, but resets the scroll, so it is put back.
-  function unresizedSize (element, unit) {
+  function unresizedSize (element, unit, scale) {
     const { style } = element
     const kept = ['width', 'height', 'maxWidth', 'maxHeight'].map((name) => [name, style[name]])
     const { scrollTop } = element
@@ -36,7 +38,7 @@ export function createResize ({ state, parts }) {
     const box = contentBox(element, unit)
     kept.forEach(([name, value]) => { style[name] = value })
     element.scrollTop = scrollTop
-    return [box.right - box.left, box.bottom - box.top].map((side) => side / boardMap().scale)
+    return [box.right - box.left, box.bottom - box.top].map((side) => side / scale)
   }
   // A release the page never saw leaves the button up on the next move, which ends the resize.
   function resizeMove (event) {
@@ -44,7 +46,7 @@ export function createResize ({ state, parts }) {
     event.stopImmediatePropagation()
     const released = !(event.buttons & PRIMARY_HELD)
     if (released || resizedIndex() === null) {
-      // A resize Ctrl's tool switch ended still has its button down, so its press stays held.
+      // A release the page saw ends the press; a resize Ctrl's tool switch ended (endGesture) is gone by now, and its press stays held until its release.
       if (released) state.pressHeld = false
       loseResize(event)
       return
@@ -57,6 +59,7 @@ export function createResize ({ state, parts }) {
     if (!state.resizing?.to || state.resizing.cancelled) return
     const { index, note, corner, anchor, offset, autoSize, to } = state.resizing
     const map = boardMap()
+    if (!map) return
     // The anchor is where the note's box lies without the view shift of an open note, so the pointer is taken out of that shift too.
     const shift = state.textBox?.shift ?? [0, 0]
     const resized = resizedNote(note, anchor, [to[0] + offset[0] - shift[0], to[1] + offset[1] - shift[1]], map, corner, autoSize)
@@ -78,7 +81,9 @@ export function createResize ({ state, parts }) {
     // The note as it was at the press is the notes before the resize; the drag's moves changed only it.
     const before = state.puzzleNotes.slice()
     before[index] = note
-    parts.board.keepDrawnPoints([index], boardMap())
+    const map = boardMap()
+    if (!map) return
+    parts.board.keepDrawnPoints([index], map)
     parts.board.renderNotes()
     parts.board.snapToPixels([index])
     parts.saving.saveNotes(before)

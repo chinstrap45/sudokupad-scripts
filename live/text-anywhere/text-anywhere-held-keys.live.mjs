@@ -76,7 +76,7 @@ describe('Text Anywhere\'s keys held during a resize and a move', { concurrency:
       assert.equal(depth > 0, true, 'SudokuPad has a step to lose')
       await heldDrag(await from(), async () => {
         await p.keyboard.press('Control+y')
-        // Ctrl's switch to Centre ended the selection, so the next move ends the gesture with the button still down: the press is held all the same.
+        // Ctrl's switch to Centre ends the gesture at once with the button still down (a resize is kept as its release would keep it, a move ends where it is): the press is held all the same.
         await p.mouse.move(...await gridPoint(p, NOTE_AT), { steps: 4 })
         await textAnywhere.frames(p)
         await p.keyboard.press('Control+z')

@@ -11,12 +11,12 @@ export const DELETE_KEYS = { Delete: true, Backspace: true }
 export function createKeyHolds ({ state, parts }) {
   function nudgeSelected (direction, step) {
     const map = boardMap()
+    if (!map) return
     const moved = parts.board.movedBy(state.selected.map((index) => ({ index, note: state.puzzleNotes[index] })), direction.map((v) => v * step), map)
     if (!moved.every(({ middle }) => parts.board.reachable(middle))) return
     parts.saving.startHold()
     parts.board.place(moved, map)
     parts.board.keepDrawnPoints(state.selected, map)
-    state.nudged = true
     hideChrome()
     parts.noteList.redraw()
     // Below one device pixel a nudge is finer than the grid, and rounding to it would take a tap back to where it began.
@@ -36,15 +36,10 @@ export function createKeyHolds ({ state, parts }) {
     chromeTimer = null
     notesLayer().classList.remove(NUDGING_CLASS)
   }
-  function saveNudge () {
-    if (!state.nudged) return
-    state.nudged = false
-    parts.saving.releaseHeld()
-  }
-  // A move or a resize holds its notes as they were at the press, so a nudge still running ends there.
+  // A move or a resize holds its notes as they were at the press, so a nudge, or a size key's hold, still running ends there with its one mark.
   function endNudge () {
     stopHold()
-    saveNudge()
+    parts.saving.releaseHeld()
   }
   const heldArrows = new Set()
   let holdStart = 0
@@ -70,24 +65,36 @@ export function createKeyHolds ({ state, parts }) {
     heldArrows.add(key)
   }
   // With nothing selected a hold steps the next note's size. A dialog stops it, as Pen Tool Extras' thickness hold: a step behind this script's own dialog would be undone by its Save.
+  // The code of the size key whose hold is running: only its release ends the hold's one undo mark, so any other key coming up (a diagonal nudge's, a Shift's, one pressed in a slider drag) leaves it open.
+  let sizeKey = null
   const sizeHold = sliderKeyHold((hold) => {
-    if (state.textBox || state.drag || state.resizing || dialogIsOpen()) return sizeHold.stop()
+    if (state.textBox || state.drag || state.resizing || dialogIsOpen()) {
+      sizeKey = null
+      parts.saving.releaseHeld()
+      return sizeHold.stop()
+    }
     const steps = heldSliderSteps(Date.now() - hold.start)
     if (steps > 0) parts.looks.stepSize(hold.direction, steps)
   })
   function pressSizeKey (code, direction) {
     parts.looks.stepSize(direction)
+    sizeKey = code
     sizeHold.press(code, direction)
   }
   function releaseKey (event) {
     sizeHold.release(event.code)
-    parts.saving.releaseHeld()
-    heldArrows.delete(event.key)
-    if (heldArrows.size > 0) return
+    if (event.code === sizeKey) {
+      sizeKey = null
+      parts.saving.releaseHeld()
+    }
+    if (!heldArrows.delete(event.key) || heldArrows.size > 0) return
     endNudge()
   }
 
-  const stopSizeHold = () => sizeHold.stop()
+  function stopSizeHold () {
+    sizeKey = null
+    sizeHold.stop()
+  }
 
-  return { endNudge, stopHold, saveNudge, stopSizeHold, showChrome, pressArrow, pressSizeKey, releaseKey }
+  return { endNudge, stopHold, stopSizeHold, showChrome, pressArrow, pressSizeKey, releaseKey }
 }

@@ -35,7 +35,7 @@ export function createBoard ({ boardNotes, textTool, state, parts }) {
   // placed again whenever those change, and the board or the window has moved. A scroll of the page moves the board under the notes' layer, which stays on the window,
   // and writes no attribute, so it is heard on its own.
   const watchedBoards = new WeakSet()
-  const placeIfMoved = () => { if (layoutKey(boardMap()) !== lastLayout) renderNotes() }
+  const placeIfMoved = () => { const map = boardMap(); if (map && layoutKey(map) !== lastLayout) renderNotes() }
   const placeSoon = () => inFrame('place', placeIfMoved, boardNotes)
   function watchBoard (svg) {
     if (watchedBoards.has(svg)) return
@@ -113,6 +113,7 @@ export function createBoard ({ boardNotes, textTool, state, parts }) {
     const svg = boardSvg()
     watchBoard(svg)
     const map = boardMap()
+    if (!map) return
     lastLayout = layoutKey(map)
     state.shadedFor = parts.noteView.shadeKey()
     const font = noteFontFamily(state.look.noteFont, window.getComputedStyle(svg).fontFamily)
@@ -167,6 +168,7 @@ export function createBoard ({ boardNotes, textTool, state, parts }) {
   }
   const selectedBox = (map) => state.selected.length === 1 ? noteScreenBox(state.puzzleNotes[state.selected[0]], map, state.look.outline) : null
   function showSelection (map, offset = [0, 0]) {
+    if (!map) return
     const outlines = state.textBox ? [{ box: state.textBox.box, color: parts.noteView.noteInk(state.textBox.note, parts.noteView.backdropOf(state.textBox.note, map)) }] : (state.previewed ?? state.selected).map((index) => ({ box: noteScreenBox(state.puzzleNotes[index], map, state.look.outline) }))
     const layer = notesLayer()
     const shown = [...layer.querySelectorAll(`.${SELECTION_CLASS}`)]
@@ -216,6 +218,7 @@ export function createBoard ({ boardNotes, textTool, state, parts }) {
   function noteAt (point, margin) {
     if (state.notesHidden) return null
     const map = boardMap()
+    if (!map) return null
     const drawn = state.puzzleNotes.filter((note) => note[NOTE_ELEMENT]?.isConnected)
     const onTop = [...drawn.filter((note) => !note.fixed), ...drawn.filter((note) => note.fixed)]
     return onTop[noteAtPoint(onTop.map((note) => noteScreenBox(note, map, state.look.outline)), point, margin)]?.[NOTE_ELEMENT] ?? null
@@ -262,6 +265,7 @@ export function createBoard ({ boardNotes, textTool, state, parts }) {
   function snapToPixels (indices) {
     const ratio = window.devicePixelRatio
     const map = boardMap()
+    if (!map) return
     const shifts = indices.flatMap((index) => {
       const element = state.puzzleNotes[index][NOTE_ELEMENT]
       if (!element?.isConnected) return []

@@ -1,4 +1,5 @@
 import { PRIMARY_BUTTON } from '../../lib/basics.js'
+import { pressIsClaimed } from '../../lib/press-claim.js'
 import { isFirefox } from '../../lib/browser.js'
 import { BACKGROUND_CLASS, EMPTY_CLASS, HIT_MARGIN_PX, LINE_HEIGHT, SLIDERS_CLASS, TOOL_NAME } from './constants.js'
 import { viewShift } from './drag.js'
@@ -17,6 +18,7 @@ export function createTextBox ({ textTool, state, parts }) {
   // Restyles the open note and puts the handles on its corners. The note is shown moved in from the window's edge when its box would cross it: the view of it,
   // `textBox.shift`, is a translation of its element, and its note's point is never changed.
   function showTextBox (map) {
+    if (!map) return
     const { element, note } = state.textBox
     element.style.translate = ''
     parts.noteView.styleNote(element, note, map)
@@ -58,6 +60,7 @@ export function createTextBox ({ textTool, state, parts }) {
     parts.noteList.setNotesHidden(false)
     state.selected = []
     const map = boardMap()
+    if (!map) return
     const note = index === -1 ? newNote(point, map) : { ...state.puzzleNotes[index] }
     // The note the solver double-clicked shows its text without markers, and the open one shows them, so the caret is worked out against the closed one before it goes.
     const closed = index === -1 ? null : note[NOTE_ELEMENT]
@@ -261,7 +264,8 @@ export function createTextBox ({ textTool, state, parts }) {
   function finishTextOnPress (event) {
     // A press whose release never came leaves nothing for this one.
     forgetPress()
-    if (!state.textBox || state.textBox.element.contains(event.target) || parts.board.isHandle(event.target) || isPanelControl(event.target)) return
+    // A press a layer has claimed (leaving color edit mode) is that layer's, and leaves the open note open.
+    if (pressIsClaimed() || !state.textBox || state.textBox.element.contains(event.target) || parts.board.isHandle(event.target) || isPanelControl(event.target)) return
     // A left press on another note goes on to select it, and to drag it. So does one on the open note's edge, on the note as it closes: its closed box is not the open one's
     // (trailing blank lines go, and the open one may be shifted clear of the window's edge), so it is not looked for again by position.
     const left = event.button === PRIMARY_BUTTON
