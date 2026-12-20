@@ -22,6 +22,7 @@
 //   env.useArrowPen(color)                   opens the pen tool, turns it to the arrow lines page (page 3) and picks its pen color 1 to 9
 //   env.placeNote(text, i)                   a note with `text` at cell `i`, finished with Escape
 //   env.noteCentre() -> [x, y] | null        the middle of the first note drawn
+//   env.pickNumbering(row, col)              chooses Adjustable Grid Labels' pick of row 1 column 1 from its menu and presses the board at cell `row`, `col`, which may be one past the grid
 //   env.profileEditor(edits, save, fromMenu) opens Auto Color Cells' settings dialog (from the pad menu's Edit profiles when `fromMenu`, else from the settings), makes each edit (`[op, ...numbers]`, `PROFILE_EDIT_WORDS`) and presses Save or Cancel
 //   env.holdColorMode(drift)                 holds the left button on the Auto Color Cells button: until its menu opens, then lets go and presses Escape; or, with `drift`, moves off the button past the hold's slop, waits out the hold, lets go and checks no menu opened
 //   env.pickProfile(i)                       picks profile `i` (counted from 0, wrapped to the profiles there are) from the pad button's menu
@@ -68,6 +69,7 @@ const { HELD_REPEAT_MS } = require('../../lib/panel.js')
 const scriptFile = (name) => `${name}.user.js`
 /** @type {(file: string) => string} */
 export const scriptName = (file) => file.replace(/\.user\.js$/, '')
+const ADJUSTABLE_GRID_LABELS = scriptFile('adjustable-grid-labels')
 const AUTO_RULES_RESIZER = scriptFile('auto-rules-resizer')
 const COLOR_BY_DIGIT = scriptFile('auto-color-cells')
 const DARK_PAGE = scriptFile('dark-page')
@@ -90,10 +92,11 @@ export const UI_TWEAKS_TEXTS = [null, '{"UiTweaks_hideSelect":true}', '{"UiTweak
 export const DARK_PAGE_TEXTS = [null, '{"DarkPage_color":"#101030"}', '{"DarkPage_color":"#002010"}', '{"DarkPage_color":"#000000","Other_key":1}', '{"DarkPage_color":"blue"}', '{"Other_key":1}', '[]', 'not json', '']
 // The texts of the other four dialogs (#928), each a Copy press (null), settings its own reader takes (the shapes its Copy writes) and texts it takes none from;
 // `actions.test.mjs` checks each with `pastedSettings` and the script's readers. Auto Color Cells' `ColorByDigit_mode`, `ColorByDigit_auto` and `ColorByDigit_ticks` are a mode in the shapes copies have carried it, which a paste ignores (#1625),
-// a preload mark pasted at its default removes the key (the store's `removeData`), and a limit of null is no limit (`savedLimit`).
+// `active` as high as the count of profiles is one past the last profile a paste may pick (#1753), a preload mark pasted at its default removes the key (the store's `removeData`), and a limit of null is no limit (`savedLimit`).
 const PROFILES_TEXT = '{"ColorByDigit_profiles":{"profiles":[{"name":"Mine","groups":[{"key":"1","digits":["1","3","5","7","9"]},{"key":"2","digits":["0","2","4","6","8"]}]}],"active":0}}'
+const PROFILE_PAST_END_TEXT = PROFILES_TEXT.replace('"active":0', '"active":1')
 const NOTE_COLORS_TEXT = `{"TextAnywhere_colors":{${Array.from({ length: 9 }, (_, i) => `"${i + 1}":"#${String(i + 1).repeat(2)}33aa"`).join(',')}}}`
-export const COLOR_BY_DIGIT_TEXTS = [null, '{"ColorByDigit_mode":"digit"}', '{"ColorByDigit_ticks":{"on":true,"cell":true,"digit":true}}', '{"ColorByDigit_mode":"off","ColorByDigit_addedPreloads":true}', '{"ColorByDigit_addedPreloads":false,"ColorByDigit_addedEachDigit":false}', '{"ColorByDigit_auto":true}', PROFILES_TEXT, '{"ColorByDigit_mode":"sideways"}', '{"Other_key":1}', '[]', 'not json', '']
+export const COLOR_BY_DIGIT_TEXTS = [null, '{"ColorByDigit_mode":"digit"}', '{"ColorByDigit_ticks":{"on":true,"cell":true,"digit":true}}', '{"ColorByDigit_mode":"off","ColorByDigit_addedPreloads":true}', '{"ColorByDigit_addedPreloads":false,"ColorByDigit_addedEachDigit":false}', '{"ColorByDigit_auto":true}', PROFILES_TEXT, PROFILE_PAST_END_TEXT, '{"ColorByDigit_mode":"sideways"}', '{"Other_key":1}', '[]', 'not json', '']
 export const TEXT_ANYWHERE_TEXTS = [null, '{"TextAnywhere_width":3.5,"TextAnywhere_opacity":50}', '{"TextAnywhere_outline":"thin","TextAnywhere_frame":true,"TextAnywhere_font":"fixed"}', '{"TextAnywhere_box":"yellow"}', NOTE_COLORS_TEXT, '{"TextAnywhere_width":500}', '{"TextAnywhere_colors":{"1":"red"}}', '{"Other_key":1}', '[]', 'not json', '']
 export const PEN_TOOL_EXTRAS_TEXTS = [null, '{"PenColor_thickness":9}', '{"PenColor_colors":{"3":"#123456"}}', '{"EdgeMarks_marks":{"x":true,"circle":true}}', '{"PenColor_opacity":7}', '{"PenColor_thickness":"thick"}', '{"Other_key":1}', '[]', 'not json', '']
 export const AUTO_RULES_RESIZER_TEXTS = [null, '{"AutoRulesResizer_maxWidth":640,"AutoRulesResizer_maxHeight":480}', '{"AutoRulesResizer_maxWidth":null}', '{"AutoRulesResizer_maxHeight":300}', '{"AutoRulesResizer_maxWidth":"tall"}', '{"AutoRulesResizer_maxHeight":0}', '{"Other_key":1}', '[]', 'not json', '']
@@ -205,6 +208,11 @@ export const PROFILE_EDIT_WORDS = {
 }
 const profileEditWords = ([op, ...numbers]) => choiceIn(PROFILE_EDIT_WORDS, op, 'profile edit')(...numbers)
 const OUTSIDE = [-5, -5]
+
+// The cell the `numbering pick` action presses: the grid's last one, or the one a cell past its bottom or right edge, in the column or row `k` wrapped to the grid.
+function pickedCell ({ rows, cols }, where, k) {
+  return choiceIn({ 'last cell': [rows - 1, cols - 1], below: [rows, k % cols], right: [k % rows, cols] }, where, 'place to pick')
+}
 
 // The kinds. `arg(puzzle)` is the arbitrary of an action's numbers (the puzzle's targets and digit keys, `puzzle-set.mjs`); `label(arg, at)` its readable step
 // (no comma, which fast-check joins steps with; `at(i)` names a target); `run(env, arg, model)` does it. `check(model)` says whether it can run now.
@@ -919,6 +927,21 @@ function buildKinds () {
         if (open) await env.finishNote()
       }
     },
+    // The grid's last row or column and one past it (#1753): a press there is where a pick starts to be no cell.
+    {
+      kind: 'numbering pick',
+      group: 'ordinary',
+      scripts: [ADJUSTABLE_GRID_LABELS],
+      start: false,
+      weight: 1,
+      arg: (puzzle) => fc.tuple(fc.constantFrom('last cell', 'below', 'right'), fc.nat(Math.max(puzzle.rows, puzzle.cols) - 1)),
+      label: ([where, k], _, puzzle) => {
+        const [row, col] = pickedCell(puzzle, where, k)
+        const words = { 'last cell': 'the last cell', below: `one cell below column ${col + 1}`, right: `one cell right of row ${row + 1}` }
+        return `pick ${choiceIn(words, where, 'place to pick')} as row 1 column 1`
+      },
+      run: (env, [where, k], _, puzzle) => env.pickNumbering(...pickedCell(puzzle, where, k))
+    },
     {
       kind: 'profile editor',
       group: 'ordinary',
@@ -1203,8 +1226,8 @@ const commandOf = (k, puzzle, arg) => ({
   kind: k.kind,
   group: k.group,
   check: (model) => k.check ? k.check(model) : true,
-  run: (model, real) => k.run(real.env, arg, model),
-  toString: () => k.label(arg, nameTarget(puzzle))
+  run: (model, real) => k.run(real.env, arg, model, puzzle),
+  toString: () => k.label(arg, nameTarget(puzzle), puzzle)
 })
 
 // How much a focused script's kinds weigh over their own weight: a kind is raised, never silenced, so the others still come up.

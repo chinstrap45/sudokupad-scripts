@@ -1015,15 +1015,30 @@ describe('focusing the actions on a script (#724)', () => {
   })
 })
 
+describe('a press on the board in Adjustable Grid Labels\' pick mode (#1753)', () => {
+  const stepOf = (arg) => scriptedList(puzzleByName('6x8'), [['numbering pick', arg]])[0]
+  it('presses the last cell of a row or column, or one cell past it', async () => {
+    for (const [arg, cell, words] of [
+      [['last cell', 0], [5, 7], 'pick the last cell as row 1 column 1'],
+      [['below', 9], [6, 1], 'pick one cell below column 2 as row 1 column 1'],
+      [['right', 2], [2, 8], 'pick one cell right of row 3 as row 1 column 1']
+    ]) {
+      const cmd = stepOf(arg)
+      assert.equal(String(cmd), words)
+      assert.deepEqual((await runOn(cmd.cmd)).log.filter(([name]) => name === 'pickNumbering'), [['pickNumbering', ...cell]])
+    }
+  })
+})
+
 describe('the edit endings and profile edits (#1377)', () => {
   const EDIT_KINDS = ['pen color edit', 'note color edit', 'profile editor']
 
-  // The digest was taken on the base, before the endings became tables, so a seed printed there still replays; retaken when the digit profile edit went (#1619) and for the new name (#1620).
+  // The digest was taken on the base, before the endings became tables, so a seed printed there still replays; retaken when the digit profile edit went (#1619), for the new name (#1620) and for a settings text and an action more (#1753).
   it('a recorded seed replays to the same steps and the same calls', async () => {
     const actions = actionsOf(sample(41, 800)).filter((a) => EDIT_KINDS.includes(a.kind))
     const replayed = []
     for (const a of actions) replayed.push([String(a), (await runOn(a)).log])
-    assert.equal(createHash('sha1').update(JSON.stringify(replayed)).digest('hex'), '4fb675dd34945723ae24dbabed9ec2eefc5757fc')
+    assert.equal(createHash('sha1').update(JSON.stringify(replayed)).digest('hex'), '32aa4f9f9e732e55f3738c6d0568627214766e80')
   })
 
   const stepOf = (kind, arg) => scriptedList(puzzleByName('4x4'), [[kind, arg]])[0]
@@ -1109,6 +1124,8 @@ describe('the settings dialogs\' Copy, Paste, Restore defaults and error log (#9
 
   it('the texts reach what the ticket names: a legacy auto mode, a pasted limit of none, a pasted palette and a foreign key', () => {
     assert.ok(COLOR_BY_DIGIT_TEXTS.some((t) => t && /ColorByDigit_auto/.test(t)), 'a mode a paste ignores')
+    const pastedProfiles = COLOR_BY_DIGIT_TEXTS.flatMap((t) => (t && /ColorByDigit_profiles/.test(t) ? [JSON.parse(t).ColorByDigit_profiles] : []))
+    assert.ok(pastedProfiles.some(({ profiles, active }) => active === profiles.length), 'a picked profile one past the last (#1753)')
     assert.ok(COLOR_BY_DIGIT_TEXTS.some((t) => t && /addedPreloads":false/.test(t)), 'a preload mark at its default')
     assert.ok(AUTO_RULES_RESIZER_TEXTS.some((t) => t && /maxWidth":null/.test(t)), 'savedLimit on none')
     assert.ok(TEXT_ANYWHERE_TEXTS.some((t) => t && /TextAnywhere_colors/.test(t)), 'readPastedColors')
@@ -1426,10 +1443,10 @@ describe('a reload drawn after the settings actions (#936)', () => {
     assert.ok(afterOthers(drawn) < 0.15, `rate ${afterOthers(drawn)}`)
   })
 
-  it('without the option the lists are the ones origin/main drew (the digests taken there, retaken for the new font step labels, #1514, for the On/Off Auto Color Cells, #1619, and for its new name, #1620)', () => {
-    assert.equal(digest(fc.sample(actionList(FUZZ_PUZZLES, { kinds: KINDS }), { seed: 936, numRuns: 30 })), '99a1af78eeaaf7348e9255bed3552eac896ffd3f')
-    assert.equal(digest(fc.sample(actionList(FUZZ_PUZZLES, { kinds: KINDS, busyStart: true }), { seed: 936, numRuns: 30 })), '62727cc178f4e9e0c042e8e26995f78c135f191c')
-    assert.equal(digest(fc.sample(actionList(FUZZ_PUZZLES, { kinds: KINDS, reloadAfterSettings: false }), { seed: 936, numRuns: 30 })), '99a1af78eeaaf7348e9255bed3552eac896ffd3f')
+  it('without the option the lists are the ones origin/main drew (the digests taken there, retaken for the new font step labels, #1514, for the On/Off Auto Color Cells, #1619, for its new name, #1620, and for a settings text and an action more, #1753)', () => {
+    assert.equal(digest(fc.sample(actionList(FUZZ_PUZZLES, { kinds: KINDS }), { seed: 936, numRuns: 30 })), '8936ce438b80ee75d224a7e9623cd3bef3bac944')
+    assert.equal(digest(fc.sample(actionList(FUZZ_PUZZLES, { kinds: KINDS, busyStart: true }), { seed: 936, numRuns: 30 })), '7cff4c3ca4eaa62f50d0ca3dc92ab70246b55971')
+    assert.equal(digest(fc.sample(actionList(FUZZ_PUZZLES, { kinds: KINDS, reloadAfterSettings: false }), { seed: 936, numRuns: 30 })), '8936ce438b80ee75d224a7e9623cd3bef3bac944')
   })
 
   it('without the option a failure shrinks along the path it did on origin/main, so a printed path still replays', () => {
