@@ -427,3 +427,14 @@ lines 1567 and 1734 on seeds 811 to 813, line 1667 on 811, 826 and 829.
 **Line 1796** was missed by 4 hunts of 10 minutes (seeds 801 to 804), and by the same again with an added action that pressed the
 button and then Undid, which was therefore left out. Its press leaves no undo step only on a board with no given and no entered
 digit (the empty 9x9, 1 puzzle of 12), and the Undo then needs some other step under it.
+
+## The run that stalled the score (#1830)
+
+`mutants (pen-tool-extras)` of GitHub Actions run 50568881359 (commit 5874e62e) was cancelled at the 3-hour job limit. The run
+that does not end is the first of its sweep, `mutant:pen-tool-extras.user.js:136933-136936:relational` (line 2735,
+`syncLineModeButton`, `===` to `!==`). The mutant takes the line mode button out and puts it back whenever its mode is already
+right, so the page never goes idle and no `page.evaluate` is answered. Seeds 723 and 724 both passed the 216 s limit (2026-12-20,
+the sweep on 5874e62e with the limit added). The same two seeds on `dev` with this limit, at 75 s, are recorded as timed out.
+
+The dev sweep of the same command drew another sample (the fuzz's actions and rules changed since), finished all 56 runs and had
+no timeout: 6 caught, 21 missed, 1 unreachable, 2 load errors.
