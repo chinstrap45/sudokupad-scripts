@@ -7,6 +7,8 @@ const path = require('node:path')
 const { execFileSync, spawnSync } = require('node:child_process')
 const { RAW, TAG_LENGTH, mapPictures, repoPicture, rewritePages } = require('./site-pages.js')
 const { parseChangelogLines } = require('./changelog-check.js')
+const { escapeHtml } = require('./lib/basics.js')
+const { nameOf } = require('./script-registry.js')
 
 const PROD_PAGES = 'https://chinstrap45.github.io/sudokupad-scripts/'
 const DEV_PAGES = `${PROD_PAGES}dev/`
@@ -99,8 +101,6 @@ function copySite (checkout, to, pages, rewrite) {
   if (problems.length) throw new Error(problems.join('\n'))
 }
 
-const escapeHtml = (text) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
-
 const HISTORY_FILE = 'changelog-history.json'
 
 // The changes made before the changelog line existed (#1764): changelog-history.json in a checkout, { cutoff, entries: [{ date, script, text }] },
@@ -111,32 +111,55 @@ function historyFile (checkout) {
   return fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : { cutoff: undefined, entries: [] }
 }
 
-// The changelog entries of a checkout, newest first: { date (UTC, YYYY-MM-DD), file, name, text }, one per changelog line (#1763) and one
-// per history file entry. Merge commits are left out, so a promotion that merges does not list its commits twice; a git line naming no
-// published script is left out, and a history entry naming none stops the build.
-function changelogEntries (checkout, scriptFileByName, leaveOut) {
+const DATE = /^\d{4}-\d{2}-\d{2}$/
+const isDate = (date) => DATE.test(date) && !Number.isNaN(Date.parse(`${date}T00:00:00Z`)) && new Date(`${date}T00:00:00Z`).toISOString().startsWith(date)
+
+// The changelog entries of a checkout, newest first: { date (UTC, YYYY-MM-DD), file, name, text }, one per distinct changelog line of a
+// commit (#1763), a squash repeating a branch commit's line listing it once, and one per history file entry. `fileByName` is the
+// checkout's own name lookup. Merge commits are left out, so a promotion that merges does not list its commits twice. A git line naming
+// no published script, or with no sentence, is left out with a warning, since a pushed commit cannot be mended; a history entry with
+// such a name, or with a date that is no YYYY-MM-DD, stops the build.
+function changelogEntries (checkout, fileByName, leaveOut) {
   const { cutoff, entries: filed } = historyFile(checkout)
-  if (cutoff !== undefined && spawnSync('git', ['-C', checkout, 'cat-file', '-e', `${cutoff}^{commit}`]).status !== 0) {
-    throw new Error(`${HISTORY_FILE}: cutoff ${cutoff} is not a commit in ${checkout}`)
+  if (cutoff !== undefined && spawnSync('git', ['-C', checkout, 'merge-base', '--is-ancestor', cutoff, 'HEAD']).status !== 0) {
+    throw new Error(`${HISTORY_FILE}: cutoff ${cutoff} is not in the history of ${checkout}`)
   }
   const range = cutoff === undefined ? ['HEAD'] : ['HEAD', `^${cutoff}`]
-  const log = execFileSync('git', ['-C', checkout, 'log', '--no-merges', '--format=%ct%x01%B%x00', ...range], { encoding: 'utf8', maxBuffer: 1 << 28 })
+  const log = execFileSync('git', ['-C', checkout, 'log', '--no-merges', '--format=%h%x01%ct%x01%B%x00', ...range], { encoding: 'utf8', maxBuffer: 1 << 28 })
   const fromGit = log.split('\0').filter((commit) => commit.trim() !== '').flatMap((commit) => {
-    const [seconds, message] = commit.trim().split('\x01')
+    const [sha, seconds, message] = commit.trim().split('\x01')
     const date = new Date(Number(seconds) * 1000).toISOString().slice(0, 10)
-    return parseChangelogLines(message).flatMap((line) => {
-      const file = line.none || line.text === '' ? undefined : scriptFileByName(line.name)
-      return file === undefined ? [] : [{ date, file, name: line.name, text: line.text }]
-    })
+    const lines = new Map()
+    for (const line of parseChangelogLines(message)) {
+      if (line.none) continue
+      const file = fileByName(line.name)
+      if (file === undefined || line.text === '') console.warn(`changelog: ${sha} "${line.raw}" ${file === undefined ? 'names no published script' : 'has no sentence'}; left out`)
+      else lines.set(`${line.name}\0${line.text}`, { date, file, name: line.name, text: line.text })
+    }
+    return [...lines.values()]
   })
   // The file is kept oldest first; reversed, a day's later entry comes first, as git's do.
   const fromFile = filed.map(({ date, script, text }) => {
-    const file = scriptFileByName(script)
+    if (!isDate(date)) throw new Error(`${HISTORY_FILE}: "${date}" (${script}) is not a YYYY-MM-DD date`)
+    const file = fileByName(script)
     if (file === undefined) throw new Error(`${HISTORY_FILE}: "${script}" (${date}) names no published script`)
     return { date, file, name: script, text }
   }).reverse()
-  return [...fromGit, ...fromFile].filter((entry) => !leaveOut.includes(entry.file))
-    .map((entry, index) => ({ entry, index })).sort((a, b) => b.entry.date.localeCompare(a.entry.date) || a.index - b.index).map(({ entry }) => entry)
+  // Array.prototype.sort is stable, so a day keeps git's entries before the file's, each newest first.
+  return [...fromGit, ...fromFile].filter((entry) => !leaveOut.includes(entry.file)).sort((a, b) => b.date.localeCompare(a.date))
+}
+
+// A checkout's published scripts as [file, name], each named from that checkout's own file, and its name lookup: prod's page is built from
+// what main publishes and calls it, not dev's (#1761 review).
+function changelogScripts (checkout) {
+  const scripts = registryOf(checkout).publishedScriptFiles().map((file) => [file, nameOf(fs.readFileSync(path.join(checkout, file), 'utf8'))])
+  return { scripts, fileByName: (name) => scripts.find(([, scriptName]) => scriptName === name)?.[0] }
+}
+
+// One site's changelog page, its DEV_SCRIPTS left out when `leaveOut` names them.
+function changelogFor (checkout, leaveOut) {
+  const { scripts, fileByName } = changelogScripts(checkout)
+  return changelogPage(changelogEntries(checkout, fileByName, leaveOut), scripts.filter(([file]) => !leaveOut.includes(file)))
 }
 
 const stemOf = (file) => file.replace(/\.user\.js$/, '')
@@ -185,15 +208,15 @@ ${body}  <footer><a href="index.html">&larr; All scripts</a> &middot; <a href="h
 
 function buildSite (prod, dev, out) {
   if (fs.existsSync(out) && fs.readdirSync(out).length) throw new Error(`${out} is not empty`)
-  const { OTHER_SITE_SCRIPTS, publishedScriptFiles, scriptFileByName, scriptName } = registryOf(dev)
+  const { OTHER_SITE_SCRIPTS, publishedScriptFiles } = registryOf(dev)
+  const prodDevScripts = registryOf(prod).DEV_SCRIPTS
   const files = publishedScriptFiles()
   // Every copy is made before anything is written, so a script that stops the build leaves no half-built folder.
   const copies = files.map((file) => [file, devCopy(file, fs.readFileSync(path.join(dev, file), 'utf8'), !OTHER_SITE_SCRIPTS.includes(file))])
-  copySite(prod, out, PROD_PAGES, (html) => prodPage(html, registryOf(prod).DEV_SCRIPTS))
+  copySite(prod, out, PROD_PAGES, (html) => prodPage(html, prodDevScripts))
   copySite(dev, path.join(out, 'dev'), DEV_PAGES, (html, name) => devPage(html, files, name))
-  const prodScripts = files.filter((file) => !registryOf(prod).DEV_SCRIPTS.includes(file)).map((file) => [file, scriptName(file)])
-  fs.writeFileSync(path.join(out, 'changelog.html'), changelogPage(changelogEntries(prod, scriptFileByName, registryOf(prod).DEV_SCRIPTS), prodScripts))
-  fs.writeFileSync(path.join(out, 'dev', 'changelog.html'), changelogPage(changelogEntries(dev, scriptFileByName, []), files.map((file) => [file, scriptName(file)])).replace('<head>', `<head>\n${NOINDEX}`))
+  fs.writeFileSync(path.join(out, 'changelog.html'), changelogFor(prod, prodDevScripts))
+  fs.writeFileSync(path.join(out, 'dev', 'changelog.html'), devPage(changelogFor(dev, []), files, 'changelog.html').text)
   for (const [file, copy] of copies) fs.writeFileSync(path.join(out, 'dev', file), copy)
 }
 

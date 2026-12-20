@@ -1,7 +1,7 @@
 'use strict'
 // The changelog check (spec #1761): every change to a published script says in a commit message what users will notice, as
-// `Changelog: <script name>: <one sentence>`, or `Changelog: none` when they will notice nothing. Run as `node changelog-check.js <base> [head]`
-// in a checkout: it reads the commits of base..head (head is HEAD by default) and exits 1 with one line per problem.
+// `Changelog: <script name>: <one sentence>`, or `Changelog: none` when they will notice nothing. Run as `node changelog-check.js <base>`
+// in a checkout: it reads the commits of base..HEAD and exits 1 with one line per problem.
 const { execFileSync } = require('node:child_process')
 const { publishedScriptFiles, scriptFileByName } = require('./script-registry.js')
 
@@ -34,7 +34,7 @@ function changelogProblems (changedFiles, messages) {
   const problems = []
   for (const line of lines) {
     if (line.none) continue
-    if (line.name === undefined || scriptFileByName(line.name) === undefined) problems.push(`unknown script name "${line.name}" in "${line.raw}"`)
+    if (scriptFileByName(line.name) === undefined) problems.push(`unknown script name "${line.name}" in "${line.raw}"`)
     else if (line.text === '') problems.push(`no sentence in "${line.raw}"`)
   }
   if (scripts.length > 0 && lines.length === 0) {
@@ -46,13 +46,13 @@ function changelogProblems (changedFiles, messages) {
 const git = (args) => execFileSync('git', args, { encoding: 'utf8', maxBuffer: 1 << 28 })
 
 function main (argv) {
-  const [base, head = 'HEAD'] = argv
+  const [base] = argv
   if (base === undefined) {
-    console.error('usage: node changelog-check.js <base> [head]')
+    console.error('usage: node changelog-check.js <base>')
     return 2
   }
-  const range = `${base}..${head}`
-  const files = git(['diff', '--name-only', `${base}...${head}`]).split('\n').filter(Boolean)
+  const range = `${base}..HEAD`
+  const files = git(['diff', '--name-only', `${base}...HEAD`]).split('\n').filter(Boolean)
   const messages = git(['log', '--format=%B%x00', range]).split('\0').filter((m) => m.trim() !== '')
   const problems = changelogProblems(files, messages)
   for (const problem of problems) console.error(`changelog: ${problem}`)

@@ -13,7 +13,10 @@ const SCRIPT = path.join(__dirname, '..', 'changelog-check.js')
 // A temporary repo with one commit, then `commit(files, message)` adds more; `check()` runs the script over base..HEAD.
 function makeRepo () {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'changelog-check-'))
-  const git = (...args) => spawnSync('git', args, { cwd: dir, encoding: 'utf8' })
+  const git = (...args) => {
+    const result = spawnSync('git', args, { cwd: dir, encoding: 'utf8' })
+    assert.equal(result.status, 0, `git ${args.join(' ')}: ${result.stderr}`)
+  }
   git('init', '-q')
   git('config', 'user.email', 't@example.com')
   git('config', 'user.name', 't')
@@ -29,7 +32,7 @@ function makeRepo () {
       git('commit', '-q', '-m', message)
     },
     check () {
-      const run = spawnSync('node', [SCRIPT, 'base', 'HEAD'], { cwd: dir, encoding: 'utf8' })
+      const run = spawnSync('node', [SCRIPT, 'base'], { cwd: dir, encoding: 'utf8' })
       return { status: run.status, stderr: run.stderr }
     }
   }
@@ -63,6 +66,14 @@ describe('changelog-check.js', () => {
     const { status, stderr } = repo.check()
     assert.equal(status, 1)
     assert.match(stderr, /unknown script name "UI Tweak"/)
+  })
+
+  it('fails a published name with no sentence after it, naming the line', () => {
+    const repo = makeRepo()
+    repo.commit('ui-tweaks.user.js', 'Change it\n\nChangelog: UI Tweaks:')
+    const { status, stderr } = repo.check()
+    assert.equal(status, 1)
+    assert.match(stderr, /no sentence in "Changelog: UI Tweaks:"/)
   })
 
   it('needs no line for color-by-digit.user.js alone or for non-script files', () => {

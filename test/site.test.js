@@ -115,7 +115,7 @@ for (const name of PAGES) {
     for (const t of siteLinks(page)) {
       assert.match(t, /^[^/#?]/, `site/${name} links ${JSON.stringify(t)}, which is empty or not relative`)
       const file = path.resolve(SITE_DIR, t.split(/[?#]/)[0])
-      if (file === path.join(SITE_DIR, GENERATED)) continue // build-site.js writes it (#1763)
+      if (file === path.join(SITE_DIR, GENERATED)) continue
       assert.equal(file.startsWith(SITE_DIR + path.sep) && fs.existsSync(file), true, `site/${name} links ${t}, which is not a file in site/`)
     }
   })
@@ -753,10 +753,10 @@ test('site/, the README and GLOSSARY.md spell gray with an a, name the Text Anyw
   assert.doesNotMatch(plain(read(DRAW)), /white outline/i)
 })
 
-// #1763: build-site.js writes changelog.html (it is not in site/); the homepage and each details page link it.
-test(`${HOME} links changelog.html, and each details page links changelog.html#<its script>`, () => {
+test(`${HOME} and ${TROUBLE} link changelog.html, and each details page links changelog.html#<its script> (#1763)`, () => {
   const footer = read(HOME).match(/<footer>([\s\S]*?)<\/footer>/)[1]
   assert.ok(footer.includes('Source on GitHub</a> · <a href="changelog.html">Changelog</a>'), `${HOME}'s footer has no Changelog link beside the source link (Chris, 2026-12-19)`)
+  assert.ok(read(TROUBLE).match(/<footer>([\s\S]*?)<\/footer>/)[1].includes('Source on GitHub</a> &middot; <a href="changelog.html">Changelog</a>'), `${TROUBLE}'s footer has no Changelog link beside the source link`)
   for (const page of PAGES.filter(f => f !== HOME && f !== TROUBLE)) {
     const stem = page.replace(/\.html$/, '')
     assert.ok(read(page).includes(`href="changelog.html#${stem}"`), `site/${page} has no link to changelog.html#${stem}`)

@@ -69,8 +69,6 @@ ${body}</body>
 const REGISTRY = (published, { dev = [], otherSite = [] } = {}) => `'use strict'
 module.exports = {
   publishedScriptFiles: () => ${JSON.stringify(published)},
-  scriptName: (file) => ({ 'one.user.js': 'One', 'new.user.js': 'New Thing' })[file],
-  scriptFileByName: (name) => ({ One: 'one.user.js', 'New Thing': 'new.user.js' })[name],
   DEV_SCRIPTS: ${JSON.stringify(dev)},
   OTHER_SITE_SCRIPTS: ${JSON.stringify(otherSite)}
 }
@@ -99,7 +97,8 @@ const checkout = (t, label, extra = {}, history = []) => {
   const dir = tempDir(t)
   write(dir, {
     'script-registry.js': REGISTRY(['one.user.js', 'new.user.js'], { dev: ['new.user.js'], otherSite: ['new.user.js'] }),
-    'one.user.js': script('one.user.js', `SudokuPad One ${label}`, { constant: 'One' }),
+    // The two checkouts' copies differ in @version, so a test can tell which one a page or a copy came from.
+    'one.user.js': script('one.user.js', 'SudokuPad One', { constant: 'One', version: label === 'dev' ? '2.0.0' : '1.0.0' }),
     'new.user.js': script('new.user.js', 'New Thing', { constant: null }),
     'site/index.html': page(`${label} home`, BANNER + row('one.user.js', 'One') + row('new.user.js', 'New Thing') + row('last.user.js', 'Last')),
     'site/one.html': page(`${label} one`, `  <a class="install" href="${MAIN}one.user.js">Install</a>\n`),
@@ -230,9 +229,9 @@ test('a prod page that names a DEV_SCRIPTS script outside a homepage entry stops
 test("a dev copy is dev's root file with (dev) on @name and SCRIPT_NAME and its own update addresses, and nothing else changed", (t) => {
   const dev = checkout(t, 'dev')
   const read = build(t, checkout(t, 'prod'), dev)
-  const expected = script('one.user.js', 'SudokuPad One dev (dev)', { constant: 'One (dev)' }).replaceAll(`${MAIN}one.user.js`, `${DEV_PAGES}one.user.js`)
+  const expected = script('one.user.js', 'SudokuPad One (dev)', { constant: 'One (dev)', version: '2.0.0' }).replaceAll(`${MAIN}one.user.js`, `${DEV_PAGES}one.user.js`)
   assert.equal(read('dev/one.user.js'), expected)
-  assert.equal(fs.readFileSync(path.join(dev, 'one.user.js'), 'utf8'), script('one.user.js', 'SudokuPad One dev', { constant: 'One' }), "dev's root file was edited")
+  assert.equal(fs.readFileSync(path.join(dev, 'one.user.js'), 'utf8'), script('one.user.js', 'SudokuPad One', { constant: 'One', version: '2.0.0' }), "dev's root file was edited")
 })
 
 test('a script for another site needs no SCRIPT_NAME, and one it has is rewritten', (t) => {
@@ -379,4 +378,73 @@ test("a history file whose cutoff is not in the checkout's history stops the bui
   const result = run(checkout(t, 'prod'), dev, path.join(tempDir(t), 'out'))
   assert.equal(result.status, 1)
   assert.match(result.stderr, /changelog-history\.json.*0123456789abcdef/)
+})
+
+test('a line repeated in one commit message, as a squash repeats its branch commits, is listed once', (t) => {
+  const repeated = [['2026-12-03T01:00:00Z', 'Squash\n\n* First\n\nChangelog: One: Said twice.\n\n* Fix\n\nChangelog: One: Said twice.']]
+  const read = build(t, checkout(t, 'prod', {}, repeated), checkout(t, 'dev', {}, repeated))
+  for (const name of ['changelog.html', 'dev/changelog.html']) assert.equal(read(name).split('Said twice.').length, 2, name)
+})
+
+test("each page's filters and names come from its own checkout: a script only dev publishes has no prod filter, and a rename on dev leaves prod's page as it was", (t) => {
+  const prod = checkout(t, 'prod', { 'script-registry.js': REGISTRY(['one.user.js']) }, HISTORY)
+  const renamed = { 'one.user.js': script('one.user.js', 'SudokuPad Uno', { constant: 'One', version: '2.0.0' }) }
+  const dev = checkout(t, 'dev', renamed, [['2026-12-04T00:00:00Z', 'Renamed\n\nChangelog: Uno: Now called Uno.']])
+  write(dev, { 'changelog-history.json': JSON.stringify({ cutoff: sha(dev, 'HEAD~1'), entries: [{ date: '2026-11-02', script: 'Uno', text: 'Filed under the new name.' }] }) })
+  const read = build(t, prod, dev)
+  assert.ok(!read('changelog.html').includes('data-filter="new"'))
+  assert.ok(read('changelog.html').includes('<strong>One</strong> Older change.'))
+  assert.ok(read('dev/changelog.html').includes('<strong>Uno</strong> Now called Uno.'))
+  assert.ok(read('dev/changelog.html').includes('>Uno</a>'))
+})
+
+test('entries are sorted by date across git and the file, and a day of the file lists its later entry first', (t) => {
+  const late = [...FILED, { date: '2026-12-06', script: 'One', text: 'Filed after every git line.' }, { date: '2026-12-06', script: 'One', text: 'Filed later that day.' }]
+  const read = build(t, withHistoryFile(t, 'prod', late), withHistoryFile(t, 'dev', late))
+  const html = read('dev/changelog.html')
+  const order = ['<h2>2026-12-06</h2>', 'Filed later that day.', 'Filed after every git line.', '<h2>2026-12-05</h2>', 'Newest &lt;b&gt; change.', '<h2>2026-12-01</h2>'].map((text) => html.indexOf(text))
+  assert.ok(order.every((at, i) => at >= 0 && (i === 0 || at > order[i - 1])), `${order}`)
+})
+
+test('a git line with no sentence, or naming no published script, is left out with a warning naming it', (t) => {
+  const bad = [['2026-12-03T01:00:00Z', 'Bad lines\n\nChangelog: One:\nChangelog: Gone: Lost.\nChangelog: One: Kept.']]
+  const prod = checkout(t, 'prod', {}, bad)
+  const out = path.join(tempDir(t), 'out')
+  const result = run(prod, checkout(t, 'dev', {}, bad), out)
+  assert.equal(result.status, 0, result.stderr)
+  assert.match(result.stderr, /"Changelog: One:" has no sentence/)
+  assert.match(result.stderr, /"Changelog: Gone: Lost\." names no published script/)
+  const html = fs.readFileSync(path.join(out, 'changelog.html'), 'utf8')
+  assert.equal((html.match(/<li /g) ?? []).length, 1)
+  assert.ok(html.includes('Kept.'))
+})
+
+test("a merge commit's changelog line is not listed: the commits it merges carry their own", (t) => {
+  const dev = checkout(t, 'dev')
+  git(dev, ['checkout', '-q', '-b', 'side'])
+  git(dev, ['commit', '-q', '--allow-empty', '-m', 'Side\n\nChangelog: One: From the side.'], '2026-12-02T00:00:00Z')
+  git(dev, ['checkout', '-q', '-'])
+  git(dev, ['commit', '-q', '--allow-empty', '-m', 'Main'], '2026-12-02T01:00:00Z')
+  git(dev, ['merge', '-q', '--no-ff', 'side', '-m', 'Merge\n\nChangelog: One: From the merge.'], '2026-12-03T00:00:00Z')
+  const read = build(t, checkout(t, 'prod'), dev)
+  assert.ok(read('dev/changelog.html').includes('From the side.'))
+  assert.ok(!read('dev/changelog.html').includes('From the merge.'))
+})
+
+test("a cutoff that is a commit but not in HEAD's history stops the build, naming it", (t) => {
+  const dev = checkout(t, 'dev', {}, HISTORY)
+  const stray = execFileSync('git', ['-C', dev, 'commit-tree', 'HEAD^{tree}', '-m', 'stray'], { encoding: 'utf8', env: { ...process.env, GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@example.test', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@example.test' } }).trim()
+  write(dev, { 'changelog-history.json': JSON.stringify({ cutoff: stray, entries: FILED }) })
+  const result = run(checkout(t, 'prod'), dev, path.join(tempDir(t), 'out'))
+  assert.equal(result.status, 1)
+  assert.match(result.stderr, new RegExp(`changelog-history\\.json: cutoff ${stray} is not in the history`))
+})
+
+test('a history entry whose date is no YYYY-MM-DD stops the build, naming it', (t) => {
+  for (const date of ['2026-13-01', '2026-2-01', 'soon']) {
+    const dev = withHistoryFile(t, 'dev', [...FILED, { date, script: 'One', text: 'Undated.' }])
+    const result = run(checkout(t, 'prod'), dev, path.join(tempDir(t), 'out'))
+    assert.equal(result.status, 1, date)
+    assert.match(result.stderr, new RegExp(`changelog-history\\.json: "${date}" \\(One\\) is not a YYYY-MM-DD date`), date)
+  }
 })

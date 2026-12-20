@@ -29,8 +29,10 @@ jobs:
       # shellcheck is installed, never downloaded while a check runs (Chris, 2026-11-24): ubuntu-latest ships it, and test/shellcheck.test.js fails when it is missing.
       - run: shellcheck --version
       # A change to a script carries a changelog line in a commit message (spec #1761): a pull request has the messages, a push to dev is the squash of one already checked.
-      - run: node changelog-check.js "origin/${{ github.base_ref }}"
+      - run: node changelog-check.js "origin/$BASE_REF"
         if: ${{ github.event_name == 'pull_request' }}
+        env:
+          BASE_REF: ${{ github.base_ref }}
       - run: npm test
       - run: npm run lint
         if: ${{ !cancelled() }}
