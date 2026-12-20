@@ -182,7 +182,7 @@ describe('Text Anywhere runs one gesture at a time and sends one undo mark for e
     // Nothing is to change over this wait.
     await wait(REPEAT_MS)
     const later = (await noteMiddle())[0]
-    await p.evaluate(() => { delete document.visibilityState })
+    await p.evaluate(() => { Reflect.deleteProperty(document, 'visibilityState') })
     await p.keyboard.up('ArrowRight')
     assert.equal(later, stopped, 'the held arrow went on nudging')
   })
