@@ -220,6 +220,18 @@ export const RULES = [
     }
   },
   {
+    name: 'undo-keeps-mode',
+    // Auto Color Cells: an Undo moves the mode button only with the coloring it takes back (#1496). A mode press that left no undo step is not the Undo's to take
+    // back, and an Undo of another step takes no color off a board that holds none. `undo all` is not read: its steps together can end on the colors they began with.
+    check: ({ now, before, action }) => {
+      if (action !== 'undo') return []
+      const [was, is] = [before.page.colorByDigit, now.page.colorByDigit]
+      const colors = ({ cells }) => JSON.stringify(cells.map((cell) => cell.colours))
+      if (was.mode === is.mode || colors(was) !== colors(is)) return []
+      return [`an Undo took the mode from ${was.mode} to ${is.mode} and changed no cell's color`]
+    }
+  },
+  {
     name: 'digit-cells-colored',
     // Auto Color Cells: in On mode a cell that has an entered digit holds its group's color. Checked on the cells whose digit just changed and, when the
     // mode or the groups (a profile switch, a saved dialog) just changed, on every cell, except after an Undo or Redo: it brings back a board as it was, hand-colored cells

@@ -322,6 +322,21 @@ describe('the rules', () => {
     })
   })
 
+  describe('undo-keeps-mode', () => {
+    const shown = (mode, cells = [['']]) => ({ colorByDigit: colorByDigit(mode, cells) })
+    it('reports an Undo that moved the mode button and no cell color, either way', () => {
+      assert.deepEqual(check('undo-keeps-mode', shown('Off'), { before: shown('On'), action: 'undo' }), ['an Undo took the mode from On to Off and changed no cell\'s color'])
+      assert.deepEqual(check('undo-keeps-mode', shown('On', [['', ['5']]]), { before: shown('Off', [['', ['5']]]), action: 'undo' }), ['an Undo took the mode from Off to On and changed no cell\'s color'])
+    })
+    it('holds when the Undo took a coloring back with the mode, and when the mode stayed', () => {
+      assert.deepEqual(check('undo-keeps-mode', shown('Off', [['5', []]]), { before: shown('On', [['5', ['5']]]), action: 'undo' }), [])
+      assert.deepEqual(check('undo-keeps-mode', shown('On'), { before: shown('On'), action: 'undo' }), [])
+    })
+    it('reads a single Undo alone: a press of the button, and undoing back to the start, which may end on the colors it began with, are not held to it', () => {
+      for (const action of ['color mode', 'undo all', 'redo']) assert.deepEqual(check('undo-keeps-mode', shown('Off'), { before: shown('On'), action }), [], action)
+    })
+  })
+
   describe('digit-cells-colored', () => {
     it('holds when a digit just entered has its group color, in On mode', () => {
       assert.deepEqual(check('digit-cells-colored', { colorByDigit: colorByDigit('On', [['5', ['5']], ['']]) }, { before: { colorByDigit: colorByDigit('On', [[''], ['']]) } }), [])
