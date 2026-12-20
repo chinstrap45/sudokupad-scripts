@@ -5,7 +5,7 @@ import { COLOR_BY_DIGIT_BUTTON, GRID_LABELS_BUTTON, numberPadText, TEXT_ANYWHERE
 import { keydownDefaults } from '../input.mjs'
 import { closeDialogWith, dialogButton, openScriptDialog, closeDialogsAFailedCaseOpens } from '../settings.mjs'
 import { settle } from '../settle.mjs'
-import { openWith, reloadWith, useBrowser } from '../session.mjs'
+import { openWith, reloadWith, IS_FIREFOX, useBrowser } from '../session.mjs'
 
 const SCRIPT_FILE = 'ui-tweaks.user.js'
 
@@ -288,7 +288,7 @@ describe('the dialog\'s two columns', { concurrency: false }, () => {
     await openDialog(p)
     const { scroll, client } = await size()
     // Firefox lays the dialog's controls out about 20 px taller in all.
-    const most = browser().browserType().name() === 'firefox' ? 125 : 105
+    const most = IS_FIREFOX ? 125 : 105
     assert.ok(scroll - client <= most, `${scroll - client} px below the fold`)
     assert.equal(await inView(SAVE), true)
     await closeDialogWith(p, 'Cancel', DIALOG)

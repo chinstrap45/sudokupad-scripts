@@ -1,6 +1,6 @@
 # Live tests
 
-`npm run test:live` runs every `live/**/*.live.mjs` in headless Chromium on a recording of sudokupad.app (§ The recording),
+`npm run test:live` runs every `live/**/*.live.mjs` in headless Chromium (Firefox under `LIVE_BROWSER`) on a recording of sudokupad.app (§ The recording),
 with the script under test injected. `AGENTS.md` § End-to-end seam says when to run it; this file is what you need to write or
 debug one. It needs a Playwright Chromium: `npx playwright install chromium` once per Playwright version (§ Running in Firefox for Firefox).
 `npm run test:live` and `npm run test:live:files -- <files>` (a run of some files) give every test a time limit (`--test-timeout` in `package.json`):
@@ -229,7 +229,8 @@ LIVE_BROWSER=firefox npm run test:live:files -- <files>
   the pointer outside the window is Chromium only.
 - **Writing a check that runs in both:** Firefox hit-tests a whole pixel, so press inside an edge or a corner, not on it; lays
   out in 1/64 and 1/60 px, so compare sizes with a tolerance; takes an SVG shape's stroke into its `getBoundingClientRect`, so
-  read a shape with its stroke off; and writes a stack as `fn@url` lines with no message line.
+  read a shape with its stroke off (`live/shape-box.mjs`); and writes a stack as `fn@url` lines with no message line. A limit loosened
+  for Firefox, where a test does not skip, is not in the skip count: `rg IS_FIREFOX live` lists them.
 
 ## The recording
 

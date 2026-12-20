@@ -201,6 +201,13 @@ describe('watch', () => {
     }
   })
 
+  it('files the red night when the job summary cannot be written', async (t) => {
+    t.mock.method(console, 'error', () => {})
+    const { issues, deps } = harness({ runSuite: async () => ({ ok: false, output: `${REAL_FAILURE}# tests 2\n` }), writeSummary: async () => { throw new Error('ENOSPC') } })
+    assert.equal(await watch(deps), 'red')
+    assert.equal(issues.length, 1)
+  })
+
   describe('a night the workflow did not run (#1026)', () => {
     it('is reported when the run before this one is more than 36 hours old, and the suite still runs', async () => {
       const { calls, issues, deps } = harness({ previousRunAt: async () => NOW - MISSED_NIGHT_MS - 1 })

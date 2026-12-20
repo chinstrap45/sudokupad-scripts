@@ -123,7 +123,7 @@ export const didNotRunIssue = (version, why, { now = Date.now(), browser = 'chro
   title: `Watch did not run in ${BROWSER_NAMES[browser]}: the live suite could not be checked`,
   once: true,
   body: [
-    `\`npm run watch:live\` could not check SudokuPad ${version} in ${BROWSER_NAMES[browser]}, so the next run tries again. The cause may be this machine (no ${browser === 'firefox' ? 'Firefox' : 'Chromium'}, no network), a SudokuPad change that stopped the suite starting (the version tag gone, a control renamed) or GitHub not starting a scheduled run; what stopped it:`,
+    `\`npm run watch:live\` could not check SudokuPad ${version} in ${BROWSER_NAMES[browser]}, so the next run tries again. The cause may be this machine (no ${browser[0].toUpperCase()}${browser.slice(1)}, no network), a SudokuPad change that stopped the suite starting (the version tag gone, a control renamed) or GitHub not starting a scheduled run; what stopped it:`,
     '',
     why,
     '',
@@ -160,7 +160,8 @@ export async function watch ({ browser = 'chromium', liveVersion, now, previousR
   let result
   try { result = await runSuite() } catch (e) { return didNotRun(`the suite could not be started: ${e.message}`) }
   const { ok, output } = result
-  await writeSummary(skipSummary(output, browser))
+  // The summary is extra: failing to write it must not keep a red night from being filed.
+  try { await writeSummary(skipSummary(output, browser)) } catch (e) { console.error(`watch:live: the job summary was not written: ${e.message}`) }
   if (!ok) {
     const failed = failedChecks(output)
     if (failed.checks.length === 0) return didNotRun(`the suite failed with no failing check (${failed.unrun.length} unrun): ${failed.unrun.join(', ') || 'see the workflow log'}`)

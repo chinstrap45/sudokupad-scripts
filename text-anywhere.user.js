@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Text Anywhere
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.46.184
+// @version      0.46.185
 // @author       ChinStrap
 // @description  Adds a Text Anywhere tool for typed notes on the board or beside it, such as cage sums, in colors of its own. Each puzzle keeps its own notes.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/text-anywhere.html
@@ -4078,12 +4078,12 @@ ${stack}`;
         else finishText();
       }));
       element.addEventListener("beforeinput", textTool.bind(typeByCommand));
-      let lastInput = "";
-      let byCommand = false;
+      let lastEditType = "";
+      let insertingByCommand = false;
       element.addEventListener("input", textTool.bind((event) => {
         if (!state.textBox || state.textBox.element !== element) return;
-        lastInput = event.inputType;
-        if (event.inputType === "insertText" && !byCommand) afterTypedCharacter();
+        lastEditType = event.inputType;
+        if (event.inputType === "insertText" && !insertingByCommand) afterTypedCharacter();
         showTextBox(boardMap());
         clearTimeout(openNoteSaveTimer);
         openNoteSaveTimer = setTimeout(textTool.bind(saveOpenNote), OPEN_NOTE_SAVE_MS);
@@ -4096,11 +4096,11 @@ ${stack}`;
       window.getSelection().collapseToEnd();
       if (shownIndex !== null && element.firstChild) window.getSelection().collapse(element.firstChild, rawOffset(note.text, shownText, shownIndex));
       function typeByCommand(event) {
-        if (!isFirefox() || event.inputType !== "insertText" || event.isComposing || lastInput === "insertLineBreak" || lastInput === "insertParagraph") return;
+        if (!isFirefox() || event.inputType !== "insertText" || event.isComposing || lastEditType === "insertLineBreak" || lastEditType === "insertParagraph") return;
         event.preventDefault();
-        byCommand = true;
+        insertingByCommand = true;
         document.execCommand("insertText", false, event.data);
-        byCommand = false;
+        insertingByCommand = false;
         afterTypedCharacter();
       }
     }
@@ -4946,7 +4946,7 @@ ${stack}`;
   }
 
   // src/text-anywhere/text-anywhere.js
-  var VERSION = "0.46.184";
+  var VERSION = "0.46.185";
   var pageSkips = {};
   var BOARD = { "Framework.getApp": "function", "Framework.app.svgRenderer.getElem": "function", "Framework.app.puzzle": "object", "app.puzzle.on": "function", "app.on": "function" };
   var FEATURES = {

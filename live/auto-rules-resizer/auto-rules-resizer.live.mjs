@@ -2,7 +2,7 @@
 // so each page is given some through SudokuPad's own showMetaInfoUI, as a loaded puzzle gets them.
 import { after, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
-import { addScripts, openWith, scriptSource, chromiumOnly, useBrowser } from '../session.mjs'
+import { addScripts, openWith, scriptSource, chromiumOnly, IS_FIREFOX, useBrowser } from '../session.mjs'
 import { undoDepth } from '../board.mjs'
 import { loadInPlace } from '../puzzles.mjs'
 import { RULES_TEXT } from '../fuzz/puzzle-set.mjs'
@@ -1271,7 +1271,7 @@ for (const kase of MISSING) {
     it('the other features still work: the rules are fitted, and the settings entry is there only when its feature is on', async () => {
       // With the refit off the column has next to no spare height: Chromium's text leaves room for a slightly larger font, Firefox's
       // wider text none, so there the fit's own inline size is what shows it ran.
-      const fitted = async () => browser().browserType().name() === 'firefox' ? (await pane(p)).inlineFont !== '' : (await fontPx(p)) > SUDOKUPAD_FONT_PX
+      const fitted = async () => IS_FIREFOX ? (await pane(p)).inlineFont !== '' : (await fontPx(p)) > SUDOKUPAD_FONT_PX
       assert.equal(await settle(fitted, true), true, 'fitted')
       await hoverPane(p)
       assert.equal(await settle(() => p.locator(FONT_BAR).isVisible(), true), true, 'font buttons')

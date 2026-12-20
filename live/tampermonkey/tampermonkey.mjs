@@ -19,15 +19,13 @@ import { homedir, tmpdir } from 'node:os'
 import { basename, dirname, join } from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { harPath, MAX_AGE_MS } from '../cache.mjs'
-import { browserFrom, launchPersistent } from '../session.mjs'
+import { IS_FIREFOX, launchPersistent } from '../session.mjs'
 import { connectRdp } from './rdp.mjs'
 
 // Tampermonkey's Chrome Web Store id (its FAQ Q406). An unpacked copy gets another id, derived from its path.
 const STORE_ID = 'dhdgffkkebhmkfjojejmpbldmpobfkfo'
 // `prodversion` must be at least the extension's `minimum_chrome_version` (120 for 5.5.1).
 const CRX_URL = `https://clients2.google.com/service/update2/crx?response=redirect&prodversion=140.0.0.0&acceptformat=crx3&x=id%3D${STORE_ID}%26uc`
-// The browser `LIVE_BROWSER` names, checked by session.mjs's own reader of it.
-export const BROWSER = browserFrom(process.env)
 const FETCH_MS = 60000
 // Tampermonkey's add-on id in Firefox, and addons.mozilla.org's record of it, which names the current signed xpi.
 const ADDON_ID = 'firefox@tampermonkey.net'
@@ -63,7 +61,7 @@ export function crxZip (bytes) {
 
 // The copy the stamp file `stamp` of `dir` names, while the stamp is under a day old and the copy holds `proof`; else null.
 /** @param {string} dir @param {string} stamp @param {string} proof */
-export function freshCopy (dir, stamp, proof = '') {
+function freshCopy (dir, stamp, proof = '') {
   try {
     if (Date.now() - statSync(join(dir, stamp)).mtimeMs > MAX_AGE_MS) return null
     const copy = join(dir, readFileSync(join(dir, stamp), 'utf8').trim())
@@ -153,18 +151,22 @@ export async function serveFiles (files) {
 }
 
 // `read`'s first answer that is not null or false, looked for until `ms` are up; an error on the way is another look, since
-// a Firefox tab that is loading answers with one. Resolves to null when the time runs out with no error.
+// a Firefox tab that is loading answers with one. When the time runs out it throws the last look's error, or resolves to null when that look raised none.
 /** @template T @param {number} ms @param {() => Promise<T>} read @returns {Promise<T | null>} */
 async function look (ms, read) {
   const end = Date.now() + ms
   for (;;) {
+    let failed
     try {
       const answer = await read()
       if (answer) return answer
     } catch (e) {
-      if (Date.now() >= end) throw e
+      failed = e
     }
-    if (Date.now() >= end) return null
+    if (Date.now() >= end) {
+      if (failed) throw failed
+      return null
+    }
     await sleep(POLL_MS)
   }
 }
@@ -218,7 +220,7 @@ async function launchFirefox () {
 }
 
 export async function launchTampermonkey () {
-  if (BROWSER === 'firefox') return launchFirefox()
+  if (IS_FIREFOX) return launchFirefox()
   const extension = await ensureTampermonkey()
   const profile = mkdtempSync(join(tmpdir(), 'tampermonkey-profile-'))
   // `channel: 'chromium'` is the new headless: the old headless shell does not load extensions.
@@ -243,6 +245,9 @@ export async function launchTampermonkey () {
   }
 }
 
+// The last open's own failure goes with it: a URL that refused to load looks the same as a page Tampermonkey never showed.
+const noInstallPage = (url, refused) => new Error(`Tampermonkey showed no install page for ${url} in ${ASK_TRIES} tries${refused ? `; the last open of it: ${String(refused.message).split('\n')[0]}` : ''}`, { cause: refused })
+
 const isAsk = (id) => (p) => p.url().startsWith(`chrome-extension://${id}/ask.html`)
 
 // Opens `url` the way a user does and clicks the install page's action, its first button. Resolves to that
@@ -252,7 +257,7 @@ const isAsk = (id) => (p) => p.url().startsWith(`chrome-extension://${id}/ask.ht
 /** @param {{ context: Opener, id: string, rdp?: Rdp }} tampermonkey @param {string} url */
 export async function installScript ({ context, id, rdp }, url) {
   if (rdp) return installInFirefox({ context, id, rdp }, url)
-  let ask
+  let ask, refused
   for (let i = 0; i < ASK_TRIES && !ask; i++) {
     // Only the wait running out means no page showed (`page: null`); any other failure is thrown, after the opener is closed.
     /** @type {Promise<{ page?: import('playwright').Page | null, error?: unknown }>} */
@@ -261,13 +266,13 @@ export async function installScript ({ context, id, rdp }, url) {
     const opener = await context.newPage()
     // The goto fails when Tampermonkey takes the tab over, which is the expected outcome; the page that matters
     // is the install page, waited for above.
-    await opener.goto(url).catch(() => {})
+    await opener.goto(url).catch((error) => { refused = error })
     const outcome = await shown
     if (!opener.isClosed()) await opener.close()
     if (outcome.error) throw outcome.error
     ask = outcome.page
   }
-  if (!ask) throw new Error(`Tampermonkey showed no install page for ${url} in ${ASK_TRIES} tries`)
+  if (!ask) throw noInstallPage(url, refused)
   return clickAction(ask)
 }
 
@@ -296,7 +301,6 @@ const askTabs = async (rdp, id) => (await rdp.listTabs()).filter((tab) => tab.ur
 /** @param {Rdp} rdp @param {string} id @param {Set<string>} before @param {number} ms */
 const newAsk = (rdp, id, before, ms) => look(ms, async () => (await askTabs(rdp, id)).find((tab) => !before.has(tab.actor))?.actor)
 
-// `clickAction` in Firefox, on the install page in the tab `ask`.
 /** @param {Rdp} rdp @param {string} id @param {string} ask */
 async function clickActionInFirefox (rdp, id, ask) {
   const button = "document.querySelector('input[type=button].install')"
@@ -311,19 +315,18 @@ async function clickActionInFirefox (rdp, id, ask) {
   return label
 }
 
-// `installScript` in Firefox.
 /** @param {{ context: Opener, id: string, rdp: Rdp }} tampermonkey @param {string} url */
 async function installInFirefox ({ context, id, rdp }, url) {
   const before = new Set((await askTabs(rdp, id)).map((tab) => tab.actor))
   let ask = null
+  let refused
   for (let i = 0; i < ASK_TRIES && !ask; i++) {
     const opener = await context.newPage()
-    // As in Chromium: the goto fails when Tampermonkey takes the URL.
-    await opener.goto(url).catch(() => {})
+    await opener.goto(url).catch((error) => { refused = error })
     ask = await newAsk(rdp, id, before, ASK_MS)
     if (!opener.isClosed()) await opener.close()
   }
-  if (!ask) throw new Error(`Tampermonkey showed no install page for ${url} in ${ASK_TRIES} tries`)
+  if (!ask) throw noInstallPage(url, refused)
   return clickActionInFirefox(rdp, id, ask)
 }
 
@@ -346,7 +349,6 @@ async function withDashboard ({ context, id, rdp }, use) {
   }
 }
 
-// The dashboard's installed scripts in Firefox.
 /** @param {{ context: Opener, id: string, rdp: Rdp }} tampermonkey */
 const installedInFirefox = (tampermonkey) => withDashboard(tampermonkey, async (tab) => {
   const rows = await look(PAGE_MS, async () => {
@@ -357,7 +359,6 @@ const installedInFirefox = (tampermonkey) => withDashboard(tampermonkey, async (
   return /** @type {{ name: string, version: string }[]} */ (rows)
 })
 
-// `checkForUpdate` in Firefox.
 /** @param {{ context: Opener, id: string, rdp: Rdp }} tampermonkey */
 const updateInFirefox = (tampermonkey) => withDashboard(tampermonkey, async (tab) => {
   const { rdp, id } = tampermonkey

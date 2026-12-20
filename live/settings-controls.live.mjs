@@ -2,7 +2,7 @@ import { after, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { animationsDone, closeDialogWith, closeDialogsAFailedCaseOpens } from './settings.mjs'
 import { SETTINGS_SCRIPTS } from './scripts.mjs'
-import { openWith, useBrowser } from './session.mjs'
+import { openWith, IS_FIREFOX, useBrowser } from './session.mjs'
 
 // Every script's dialog has one set of controls (#1473), measured in a laptop's window less the browser's own bars.
 const WINDOW = { width: 1366, height: 650 }
@@ -79,7 +79,7 @@ for (const { file, entry, editor, open } of SETTINGS_SCRIPTS) {
         return { ...Object.fromEntries(names.map((name) => [name, style[name]])), arrow: style.backgroundImage.startsWith('url("data:image/svg+xml') }
       }), Object.keys(DROPDOWN))
       // Firefox lays a select out 2 px taller than Chromium at the same font and padding, which no script sets.
-      const height = browser().browserType().name() === 'firefox' ? '31px' : DROPDOWN.height
+      const height = IS_FIREFOX ? '31px' : DROPDOWN.height
       assert.deepEqual(looks, looks.map(() => ({ ...DROPDOWN, height, arrow: true })))
     })
 

@@ -339,6 +339,10 @@ describe('watch.yml (#1026)', () => {
     assert.doesNotMatch(job('watch'), /LIVE_BROWSER|firefox/)
   })
 
+  it('neither job repeats what the setup action does', () => {
+    assert.doesNotMatch(yml, /^\s*(- )?(uses|run): .*(setup-node|npm ci|playwright install)/m)
+  })
+
   for (const [name, playwrightInputs] of [['watch', ['playwright']], ['watch-firefox', ['playwright', 'firefox']]]) {
     describe(`the ${name} job`, () => {
       it('sets up through the action after its checkout of dev (#1531), asking for its browsers, and repeats none of it', () => {
@@ -347,7 +351,6 @@ describe('watch.yml (#1026)', () => {
         assert.match(inJob(name, 'actions/checkout@'), /ref: dev$/m)
         const list = steps(job(name))
         assert.ok(list.findIndex((s) => s.includes('actions/checkout@')) < list.findIndex((s) => s.includes(SETUP_ACTION)))
-        assert.doesNotMatch(yml, /^\s*(- )?(uses|run): .*(setup-node|npm ci|playwright install)/m)
       })
 
       it('runs the full live suite through watch:live, which files the issue and exits 1 when the night is not green', () => {

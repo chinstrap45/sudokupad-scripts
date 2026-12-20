@@ -99,7 +99,7 @@ Before you write or review code: read `CODING_STANDARDS.md`.
 - **The per-change run** is the `Narrowed` line: `npm test`, then the live files the diff touches (`live/README.md` § The live gate). The full live suite is no
   gate (#1026): the nightly watch has it.
 - **Blind to**: real SudokuPad: the `Framework` calls, rendering, undo. `npm run test:live` (every `live/**/*.live.mjs`)
-  covers them in headless Chromium on a recording of sudokupad.app (`live/README.md` § The recording), with the script injected
+  covers them in headless Chromium (and in Firefox under `LIVE_BROWSER`) on a recording of sudokupad.app (`live/README.md` § The recording), with the script injected
   after Start Puzzle by default.
 - Before you write or debug a live test: read `live/README.md`.
 - **Concurrency**: `npm test` and `npm run test:live:files` (so `npm run test:live` too) run at most 4 test files at once (`node-test.js`, #1090), not one per core.

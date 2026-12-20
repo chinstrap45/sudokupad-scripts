@@ -74,15 +74,14 @@ export function createTextBox ({ textTool, state, parts }) {
       else finishText()
     }))
     element.addEventListener('beforeinput', textTool.bind(typeByCommand))
-    // The kind of the last edit, and whether `typeByCommand`'s command is running.
-    let lastInput = ''
-    let byCommand = false
+    let lastEditType = ''
+    let insertingByCommand = false
     // Typing grows the box, which carries the handles and may start the text scrolling.
     element.addEventListener('input', textTool.bind((event) => {
       if (!state.textBox || state.textBox.element !== element) return
-      lastInput = event.inputType
+      lastEditType = event.inputType
       // Only a typed character completes a symbol: deleting, pasting and Undo leave the text as it is.
-      if (event.inputType === 'insertText' && !byCommand) afterTypedCharacter()
+      if (event.inputType === 'insertText' && !insertingByCommand) afterTypedCharacter()
       showTextBox(boardMap())
       clearTimeout(openNoteSaveTimer)
       openNoteSaveTimer = setTimeout(textTool.bind(saveOpenNote), OPEN_NOTE_SAVE_MS)
@@ -99,11 +98,11 @@ export function createTextBox ({ textTool, state, parts }) {
     // Firefox undoes a run of typed characters as one step wherever the caret is put, so `splitTypingUndo` cannot end it; a character an editing command
     // inserts is a step of its own. The one typed right after a line break is left to Firefox, so it and the break are one step, as in Chromium.
     function typeByCommand (event) {
-      if (!isFirefox() || event.inputType !== 'insertText' || event.isComposing || lastInput === 'insertLineBreak' || lastInput === 'insertParagraph') return
+      if (!isFirefox() || event.inputType !== 'insertText' || event.isComposing || lastEditType === 'insertLineBreak' || lastEditType === 'insertParagraph') return
       event.preventDefault()
-      byCommand = true
+      insertingByCommand = true
       document.execCommand('insertText', false, event.data)
-      byCommand = false
+      insertingByCommand = false
       // Not in the command's `input` event: Firefox refuses a command run inside another, and a symbol swap is one.
       afterTypedCharacter()
     }

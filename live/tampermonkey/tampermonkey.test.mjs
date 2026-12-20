@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtempSync, rmSync, utimesSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { errors } from 'playwright'
@@ -114,6 +114,14 @@ test('ensureXpi uses a copy under a day old with no request', async (t) => {
 
 test('ensureXpi fetches again once the copy is a day old', async (t) => {
   await assert.rejects(ensureXpi(cacheWithXpi(t, MAX_AGE_MS + 60000)), /fetched/)
+})
+
+test('ensureXpi refuses an xpi whose hash is not the one addons.mozilla.org gives, and keeps no copy of it', async (t) => {
+  const dir = cacheWithXpi(t, MAX_AGE_MS + 60000)
+  const record = JSON.stringify({ current_version: { file: { url: 'https://addons.example/tampermonkey-2.xpi', hash: 'sha256:00' } } })
+  t.mock.method(globalThis, 'fetch', async (url) => new Response(String(url).endsWith('.xpi') ? 'other bytes' : record))
+  await assert.rejects(ensureXpi(dir), /and addons\.mozilla\.org says sha256:00/)
+  assert.equal(existsSync(join(dir, 'tampermonkey-2.xpi')), false)
 })
 
 // A fake Firefox Tampermonkey: the dashboard is the tab opened at about:blank and moved, and clicking its "Check for updates"

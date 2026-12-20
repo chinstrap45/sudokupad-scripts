@@ -6,6 +6,7 @@ import { readFileSync } from 'node:fs'
 import { after, before } from 'node:test'
 import { chromium, firefox } from 'playwright'
 import { contextOptionsFor, gotoLivePuzzle, gotoPuzzle, plantPictureSettings, MODES, newPage, PICTURE_CONTEXT, startPuzzle, saveSettings } from './page.mjs'
+import { BROWSER, browserFrom, IS_FIREFOX } from './run-browser.mjs'
 import { publishedScriptFiles, scriptFiles, scriptSource } from '../script-registry.js'
 
 /** @typedef {import('playwright').Page} Page */
@@ -50,22 +51,7 @@ export const missingBefore = (owner, name) => `;Framework.getApp().then(() => {
 
 const BROWSER_TYPES = { chromium, firefox }
 
-// The browser `LIVE_BROWSER` names, `chromium` when it is unset or empty; any other value throws.
-/** @param {NodeJS.ProcessEnv} env @returns {keyof typeof BROWSER_TYPES} */
-export function browserFrom (env) {
-  const raw = env.LIVE_BROWSER
-  if (raw === undefined || raw === '') return 'chromium'
-  if (raw !== 'chromium' && raw !== 'firefox') throw new Error(`LIVE_BROWSER is ${Object.keys(BROWSER_TYPES).join(' or ')}, got "${raw}"`)
-  return raw
-}
-
-// A bad value stops the run here, at load, with exit 2: node-test.js loads this module for that before it runs any file.
-const BROWSER = (() => {
-  try { return browserFrom(process.env) } catch (e) {
-    console.error(`live/session.mjs: ${e.message}`)
-    return process.exit(2)
-  }
-})()
+export { browserFrom, IS_FIREFOX }
 
 // The options of a test or suite that relies on Chromium's own behavior, which `reason` names: in Firefox it skips, and the reason is
 // its skip line (live/README.md § Running in Firefox).

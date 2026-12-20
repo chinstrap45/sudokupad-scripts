@@ -5,6 +5,7 @@ import * as textAnywhere from './text-anywhere-fixtures.mjs'
 import { useBrowser } from '../session.mjs'
 import { gridPoint } from '../board.mjs'
 import { middleOf } from '../input.mjs'
+import { cornerPress } from './corner-press.mjs'
 
 const { CLEAR_BUTTON, HANDLES, TEXTS, TEXT_BOX, pickTextAnywhere } = textAnywhere
 const NOTES = [
@@ -204,8 +205,7 @@ describe('Text Anywhere\'s motion and precision touches', { concurrency: false }
     it('stays on whole device pixels after a resize while the note is open, once it closes', async () => {
       await p.mouse.dblclick(...await noteMiddle('bravo'))
       await p.locator(TEXT_BOX).waitFor()
-      // Rounded outward: the middle is the open box's corner, and Firefox hit-tests a whole pixel, which rounded down is in the box.
-      const [hx, hy] = middleOf(await p.locator(HANDLES).nth(3).boundingBox()).map(Math.ceil)
+      const [hx, hy] = cornerPress(await p.locator(HANDLES).nth(3).boundingBox())
       await p.mouse.move(hx, hy)
       await p.mouse.down()
       await p.mouse.move(hx + 37.3, hy + 19.7, { steps: 5 })

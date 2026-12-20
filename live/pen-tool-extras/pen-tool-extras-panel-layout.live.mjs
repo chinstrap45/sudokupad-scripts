@@ -7,7 +7,7 @@ import * as extras from './pen-tool-extras-fixtures.mjs'
 import { holdUntil } from '../input.mjs'
 import { openPenTool } from '../pen.mjs'
 import { dialogButton } from '../settings.mjs'
-import { useBrowser } from '../session.mjs'
+import { IS_FIREFOX, useBrowser } from '../session.mjs'
 import { EXTRAS_EDITOR, openExtrasEditor } from '../scripts.mjs'
 import { decode } from '../pixels.mjs'
 
@@ -129,7 +129,7 @@ describe('the pen panel layout', { concurrency: false }, () => {
   }
   const checkInk = async (selector, what) => {
     // Firefox shoots an element from the whole CSS pixel before it, so the ink's place is known only to one.
-    const centred = browser().browserType().name() === 'firefox' ? (a, b, what) => assert.ok(Math.abs(a - b) <= 1, `${what}: ${a} vs ${b}`) : near
+    const centred = IS_FIREFOX ? (a, b, what) => assert.ok(Math.abs(a - b) <= 1, `${what}: ${a} vs ${b}`) : near
     const i = await ink(selector)
     const button = await rect(selector)
     const [w, h] = [i.x1 - i.x0, i.y1 - i.y0]

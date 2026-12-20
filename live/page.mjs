@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { closeRouted, LOAD_MS, puzzleUrl, routeSudokuPad, routeStubs, START } from './cache.mjs'
 import { guardIds, welcomeBarScripts } from '../script-registry.js'
+import { BROWSER } from './run-browser.mjs'
 import { settle } from './settle.mjs'
 
 export { START }
@@ -61,7 +62,8 @@ export const collectPageErrors = (page, errors) => {
 }
 
 // Firefox alone reports what SudokuPad's own code is still loading when its page goes away (a reload, another puzzle) as uncaught
-// errors, with no script installed; Chromium drops them. The message and SudokuPad's own frame both have to match.
+// errors, with no script installed; Chromium drops them. The message and SudokuPad's own frame both have to match, but for the first:
+// Firefox gives it no stack, so a script's own unhandled Event rejection is dropped with it.
 const CUT_BY_NAVIGATION = [
   // The same cut-off load with no stack, as a reload in the same test leaves it.
   /^uncaught exception: Event \{ isTrusted \}\s*$/,
@@ -138,7 +140,8 @@ export async function newPage (context, { expectedSkips, url, firstRun } = {}) {
   if (!firstRun) await plantAnsweredBars(p)
   collectPageErrors(p, errors)
   collectSkipLines(p, errors, expectedSkips)
-  if (context.browser?.()?.browserType().name() === 'firefox') {
+  // A persistent context has no `browser()`: it was launched with the run's browser.
+  if ((context.browser?.()?.browserType().name() ?? BROWSER) === 'firefox') {
     await p.addInitScript(readableConsoleErrors)
     await p.addInitScript(dropOutsideWindowMoves)
     keepMouseInWindow(p)

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import * as textAnywhere from './text-anywhere-fixtures.mjs'
 import { useBrowser } from '../session.mjs'
 import { boxOpen, cellProps, clickAt, finishNote, gridPoint, typeText } from '../board.mjs'
+import { cornerPress } from './corner-press.mjs'
 
 const { HANDLES, SELECTED, SELECTION_RECTANGLE, TEXT_BOX, TEXTS } = textAnywhere
 // In cells from the grid's top left: two notes, and empty space for new ones.
@@ -31,9 +32,7 @@ describe('Text Anywhere\'s endings, clicks and cancelled drags', { concurrency: 
   }
   const near = (a, b) => Math.abs(a - b) <= NEAR_CELLS
   const handleMiddle = async () => {
-    const { x, y, width, height } = await p.locator(HANDLES).nth(BOTTOM_RIGHT).boundingBox()
-    // Rounded outward: the middle is the open box's corner, and Firefox hit-tests a whole pixel, which rounded down is in the box.
-    return [Math.ceil(x + width / 2), Math.ceil(y + height / 2)]
+    return cornerPress(await p.locator(HANDLES).nth(BOTTOM_RIGHT).boundingBox())
   }
 
   const resizeUndoneBy = async (key) => {

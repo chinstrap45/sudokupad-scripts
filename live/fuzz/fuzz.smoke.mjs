@@ -7,7 +7,7 @@ import assert from 'node:assert/strict'
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
 import { createRequire } from 'node:module'
-import { useBrowser } from '../session.mjs'
+import { chromiumOnly, useBrowser } from '../session.mjs'
 import { rulesWidth } from '../all-scripts.mjs'
 import { FONT_BAR } from '../auto-rules-resizer/auto-rules-resizer-fixtures.mjs'
 import { penDrawnCount } from '../pen.mjs'
@@ -33,7 +33,7 @@ const INTERRUPTED_BY_ESCAPE = /^(?:pen drag|right-click erase held|note drag).* 
 
 const browser = useBrowser()
 
-describe('the fuzz on SudokuPad', { concurrency: false }, () => {
+describe('the fuzz on SudokuPad', { concurrency: false, ...chromiumOnly('the fuzz it smoke-tests runs on Chromium alone') }, () => {
   for (const puzzle of FUZZ_PUZZLES) {
     it(`the ${puzzle.name} puzzle opens and takes a click, a digit key and an undo`, async () => {
       await fuzzScripted({ browser: browser(), puzzle, steps: [['click cell', 0], ['type digit', puzzle.keys[0]], ['undo', null]] })

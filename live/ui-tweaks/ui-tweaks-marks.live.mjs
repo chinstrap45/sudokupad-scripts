@@ -3,7 +3,8 @@ import { after, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { UI_TWEAKS_DIALOG } from '../scripts.mjs'
 import { closeDialogWith, openScriptDialog, closeDialogsAFailedCaseOpens } from '../settings.mjs'
-import { chromiumOnly, addScripts, openWith, reloadWith, useBrowser } from '../session.mjs'
+import { chromiumOnly, addScripts, openWith, reloadWith, IS_FIREFOX, useBrowser } from '../session.mjs'
+import { installShapeBox } from '../shape-box.mjs'
 import { answerTagManager, puzzleData, puzzleIdFor } from '../puzzles.mjs'
 import { startPuzzle } from '../page.mjs'
 import { decode } from '../pixels.mjs'
@@ -61,19 +62,6 @@ const BOARD = puzzleData({
 })
 
 // A page on BOARD with UI Tweaks injected and SudokuPad's Outlines on digits on. A second puzzle in the tab makes SudokuPad load Tag Manager again (`answerTagManager`).
-// `/** @type {any} */ (window).__shapeBox(el)`: the box of an SVG text's own shape, read with every stroke off. Firefox's `getBoundingClientRect` takes
-// the stroke in, so a haloed copy would never measure as its text does.
-const installShapeBox = () => {
-  ;/** @type {any} */ (window).__shapeBox = (el) => {
-    const parts = [el, ...el.querySelectorAll('*')]
-    const styles = parts.map((part) => part.getAttribute('style'))
-    for (const part of parts) part.style.setProperty('stroke', 'none', 'important')
-    const box = el.getBoundingClientRect()
-    parts.forEach((part, i) => { if (styles[i] === null) part.removeAttribute('style'); else part.setAttribute('style', styles[i]) })
-    return box
-  }
-}
-
 async function openBoard (board = BOARD) {
   const opened = await openWith(browser(), [])
   const { p } = opened
@@ -732,7 +720,7 @@ describe('The sample board\'s geometry against the real board\'s', { concurrency
         for (const [name, values] of Object.entries(board)) {
           for (const [key, value] of Object.entries(values)) {
             // Firefox sizes a long run of digits about 1.5% apart at the two scales.
-            if (typeof value === 'number') assert.ok(Math.abs(sample[name][key] - value) <= (browser().browserType().name() === 'firefox' ? 1.1 : 1), `${name} ${key}: sample ${sample[name][key]}, board ${value}`)
+            if (typeof value === 'number') assert.ok(Math.abs(sample[name][key] - value) <= (IS_FIREFOX ? 1.1 : 1), `${name} ${key}: sample ${sample[name][key]}, board ${value}`)
           }
         }
       })

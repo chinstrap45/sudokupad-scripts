@@ -4,7 +4,7 @@ import { ADDED_PRELOADS_STORAGE_KEY, deleteProfileRow, dragProfileRow, profileDr
 import { selectCell } from '../board.mjs'
 import { closeDialogWith, dialogButton, closeDialogsAFailedCaseOpens } from '../settings.mjs'
 import { settle, SETTLE_MS } from '../settle.mjs'
-import { chromiumOnly, scriptSource, useBrowser } from '../session.mjs'
+import { chromiumOnly, scriptSource, IS_FIREFOX, useBrowser } from '../session.mjs'
 
 const script = scriptSource('auto-color-cells.user.js')
 
@@ -739,7 +739,8 @@ describe('the dialog\'s profile list, injected after Start Puzzle', { concurrenc
   it('a drag with a finger reorders the draft, and Save keeps the order, the active profile and shows it in the menu', chromiumOnly('a finger is dispatched through a CDP session, which only Chromium has'), () => dragToTopKept(dragWithTouch))
 
   // The checks below start from the order that drag saves, so Firefox makes it with the mouse.
-  if (process.env.LIVE_BROWSER === 'firefox') {
+  // Not a stand-in for a bug: the checks after the skipped touch drag need the order a drag saves.
+  if (IS_FIREFOX) {
     it('the same drag with the mouse is saved too', () => dragToTopKept((from, to) => dragProfileRow(p, from, to)))
   }
 

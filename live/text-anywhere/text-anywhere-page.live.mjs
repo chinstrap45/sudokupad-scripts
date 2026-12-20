@@ -76,10 +76,11 @@ describe('Text Anywhere\'s notes off the board', { concurrency: false }, () => {
   // Anywhere, and only the script's own check of the controls keeps it from starting a note there.
   it('a click beside the undo button, on the top bar or in an open dialog starts no note', async () => {
     const before = await saved()
+    const controls = await p.locator('#controls').boundingBox()
     const undo = await p.locator('#control-undo').boundingBox()
     const topbar = await p.locator('.topbar').boundingBox()
-    // The undo button's left edge, a whole pixel inside it (Firefox hit-tests whole pixels), and the middle of the top bar.
-    const spots = [[Math.ceil(undo.x), undo.y + undo.height / 2], [topbar.x + topbar.width / 2, topbar.y + topbar.height / 2]]
+    // The space between the undo button and the left of the panel, a whole pixel inside it (Firefox hit-tests whole pixels), and the middle of the top bar.
+    const spots = [[Math.ceil(controls.x) + 2, undo.y + undo.height / 2], [topbar.x + topbar.width / 2, topbar.y + topbar.height / 2]]
     for (const spot of spots) {
       await p.mouse.click(...spot)
       assert.equal(await boxOpen(p), false, `a click at ${spot} opened no note`)
@@ -89,10 +90,7 @@ describe('Text Anywhere\'s notes off the board', { concurrency: false }, () => {
     await p.mouse.click(dialog.x + 4, dialog.y + dialog.height / 2)
     assert.equal(await boxOpen(p), false, 'a click in the dialog opened no note')
     await closeDialog()
-    // The first spot is the Undo button's edge, whose press takes the last note's undo mark back; Redo brings it back.
-    await p.click('#control-redo')
-    assert.deepEqual(await settle(saved, before), before)
-    assert.deepEqual(await settle(texts, ['R', 'B']), ['R', 'B'], 'the notes are drawn again')
+    assert.deepEqual(await saved(), before)
   })
 
   it('a right click beside the board has its menu suppressed, and one on a control keeps it', async () => {

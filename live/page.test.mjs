@@ -37,7 +37,7 @@ describe('collectPageErrors', () => {
     assert.deepEqual(errors, ['Error: plain string'])
   })
 
-  it('leaves out what Firefox reports of SudokuPad\'s own loading cut off by a navigation, and nothing of a script\'s', () => {
+  it('leaves out what Firefox reports of SudokuPad\'s own loading cut off by a navigation, and keeps another error', () => {
     const page = fakePage()
     const errors = []
     collectPageErrors(page, errors)
@@ -48,6 +48,14 @@ describe('collectPageErrors', () => {
     const kept = ['TypeError: NetworkError when attempting to fetch resource.\n    at save (https://sudokupad.app/sclN4:1:1)', 'TypeError: x is null\n    at F.getSudokuPadConfig (https://sudokupad.app/framework.js?v=1:643:54)']
     kept.forEach(raise)
     assert.deepEqual(errors, kept)
+  })
+
+  it('leaves out an Event rejection with no stack, whoever\'s it was: Firefox names no source', () => {
+    const page = fakePage()
+    const errors = []
+    collectPageErrors(page, errors)
+    page.raise(Object.assign(new Error(), { stack: 'uncaught exception: Event { isTrusted }' }))
+    assert.deepEqual(errors, [])
   })
 })
 
@@ -219,6 +227,13 @@ describe('gotoLivePuzzle', () => {
 
   it('names the status of an error page that loads', async () => {
     await assert.rejects(gotoLivePuzzle(answering({ status: 404 }), url), { message: message('the page answered HTTP 404') })
+  })
+
+  it('does not wait for a load an empty error page never fires, as in Firefox', { timeout: 2000 }, async () => {
+    const page = answering({ status: 404 })
+    const answered = page.goto
+    page.goto = () => { answered.call(page, url); return new Promise(() => {}) }
+    await assert.rejects(gotoLivePuzzle(page, url), { message: message('the page answered HTTP 404') })
   })
 
   it('keeps a navigation that fails with no status to one line naming the link', async () => {
