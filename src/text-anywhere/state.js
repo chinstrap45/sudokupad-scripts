@@ -47,7 +47,6 @@ export function createState () {
     // The tool a double click on a note switched from, which the box's closing goes back to; null when the solver is in the tool on their own.
     returnTool: null,
     edgeNote: null,
-    nudged: false,
     holdShift: false
   }
 }

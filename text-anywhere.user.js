@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Text Anywhere
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.46.185
+// @version      0.46.188
 // @author       ChinStrap
 // @description  Adds a Text Anywhere tool for typed notes on the board or beside it, such as cage sums, in colors of its own. Each puzzle keeps its own notes.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/text-anywhere.html
@@ -603,6 +603,7 @@ ${stack}`;
   // lib/press-claim.js
   var PRESS_CLAIM_ATTRIBUTE = "data-sudokupad-scripts-press-claimed";
   var pressClaimCount = () => Number(document.documentElement.getAttribute(PRESS_CLAIM_ATTRIBUTE)) || 0;
+  var pressIsClaimed = () => document.documentElement.getAttribute(PRESS_CLAIM_ATTRIBUTE) !== null;
   function claimPress() {
     document.documentElement.setAttribute(PRESS_CLAIM_ATTRIBUTE, String(pressClaimCount() + 1));
     let held = true;
@@ -2690,6 +2691,7 @@ ${stack}`;
   function boardMap() {
     const svg = boardSvg();
     const ctm = svg.getScreenCTM();
+    if (!ctm) return null;
     const through = (matrix) => ([x, y]) => {
       const p = new window.DOMPoint(x, y).matrixTransform(matrix);
       return [p.x, p.y];
@@ -3243,6 +3245,7 @@ ${stack}`;
       return () => {
         state.colorSet = wasColorSet;
         Object.assign(state.look, wasLooks);
+        parts.panel.showSliderRows();
         parts.panel.showPanelValues();
         parts.looks.showColors();
         if (state.colorSet) refreshPickers(CLASS_PREFIX, (n) => state.colorSet.colors[n]);
@@ -3532,7 +3535,8 @@ ${stack}`;
     const layoutKey = (map) => JSON.stringify([map.matrix, map.box, window.innerWidth, window.innerHeight]);
     const watchedBoards = /* @__PURE__ */ new WeakSet();
     const placeIfMoved = () => {
-      if (layoutKey(boardMap()) !== lastLayout) renderNotes();
+      const map = boardMap();
+      if (map && layoutKey(map) !== lastLayout) renderNotes();
     };
     const placeSoon = () => inFrame("place", placeIfMoved, boardNotes);
     function watchBoard(svg) {
@@ -3603,6 +3607,7 @@ ${stack}`;
       const svg = boardSvg();
       watchBoard(svg);
       const map = boardMap();
+      if (!map) return;
       lastLayout = layoutKey(map);
       state.shadedFor = parts.noteView.shadeKey();
       const font = noteFontFamily(state.look.noteFont, window.getComputedStyle(svg).fontFamily);
@@ -3650,6 +3655,7 @@ ${stack}`;
     }
     const selectedBox = (map) => state.selected.length === 1 ? noteScreenBox(state.puzzleNotes[state.selected[0]], map, state.look.outline) : null;
     function showSelection(map, offset = [0, 0]) {
+      if (!map) return;
       const outlines = state.textBox ? [{ box: state.textBox.box, color: parts.noteView.noteInk(state.textBox.note, parts.noteView.backdropOf(state.textBox.note, map)) }] : (state.previewed ?? state.selected).map((index) => ({ box: noteScreenBox(state.puzzleNotes[index], map, state.look.outline) }));
       const layer = notesLayer();
       const shown = [...layer.querySelectorAll(`.${SELECTION_CLASS}`)];
@@ -3698,6 +3704,7 @@ ${stack}`;
     function noteAt(point, margin) {
       if (state.notesHidden) return null;
       const map = boardMap();
+      if (!map) return null;
       const drawn = state.puzzleNotes.filter((note) => note[NOTE_ELEMENT]?.isConnected);
       const onTop = [...drawn.filter((note) => !note.fixed), ...drawn.filter((note) => note.fixed)];
       return onTop[noteAtPoint(onTop.map((note) => noteScreenBox(note, map, state.look.outline)), point, margin)]?.[NOTE_ELEMENT] ?? null;
@@ -3735,6 +3742,7 @@ ${stack}`;
     function snapToPixels(indices) {
       const ratio = window.devicePixelRatio;
       const map = boardMap();
+      if (!map) return;
       const shifts = indices.flatMap((index) => {
         const element = state.puzzleNotes[index][NOTE_ELEMENT];
         if (!element?.isConnected) return [];
@@ -3833,7 +3841,7 @@ ${stack}`;
     }
     function cancelInput() {
       parts.keyHolds.stopHold();
-      state.nudged = false;
+      parts.keyHolds.stopSizeHold();
       parts.saving.dropHold();
       if (state.drag?.move) parts.gestures.clearMove(state.drag);
       if (state.drag) parts.gestures.clearDrag(state.drag);
@@ -3841,6 +3849,7 @@ ${stack}`;
       parts.keyHolds.showChrome();
       state.erasing = null;
       state.resizing = null;
+      state.returnTool = null;
       holdCursor(null);
       state.selected = [];
       if (state.textBox) parts.textBox.closeTextBox();
@@ -4026,6 +4035,7 @@ ${stack}`;
   function createTextBox({ textTool, state, parts }) {
     let endedByEnter = false;
     function showTextBox(map) {
+      if (!map) return;
       const { element, note } = state.textBox;
       element.style.translate = "";
       parts.noteView.styleNote(element, note, map);
@@ -4061,9 +4071,10 @@ ${stack}`;
       return range.toString().length;
     }
     function openText(index, point) {
+      const map = boardMap();
+      if (!map) return;
       parts.noteList.setNotesHidden(false);
       state.selected = [];
-      const map = boardMap();
       const note = index === -1 ? newNote(point, map) : { ...state.puzzleNotes[index] };
       const closed = index === -1 ? null : note[NOTE_ELEMENT];
       const shownIndex = closed && point ? shownCaretIndex(closed, point) : null;
@@ -4233,7 +4244,7 @@ ${stack}`;
     }
     function finishTextOnPress(event) {
       forgetPress();
-      if (!state.textBox || state.textBox.element.contains(event.target) || parts.board.isHandle(event.target) || isPanelControl(event.target)) return;
+      if (pressIsClaimed() || !state.textBox || state.textBox.element.contains(event.target) || parts.board.isHandle(event.target) || isPanelControl(event.target)) return;
       const left = event.button === PRIMARY_BUTTON;
       const onEdge = left && onOpenEdge(eventPoint(event));
       const onOther = left && !onEdge && parts.board.pressedNote(event);
@@ -4267,21 +4278,23 @@ ${stack}`;
       event.stopPropagation();
       const index = resizedIndex();
       if (event.button !== PRIMARY_BUTTON || index === null) return;
+      const map = boardMap();
+      if (!map) return;
       parts.keyHolds.endNudge();
       state.pressHeld = true;
       const note = parts.noteList.readNote(index);
       const element = state.textBox ? state.textBox.element : note[NOTE_ELEMENT];
-      const unit = state.textBox || note.fixed ? 1 : boardMap().scale;
+      const unit = state.textBox || note.fixed ? 1 : map.scale;
       const box = contentBox(element, unit);
       const [x, y] = eventPoint(event);
       const shift = state.textBox?.shift ?? [0, 0];
       const grabbed = cornerPoint(box, corner);
       const anchor = cornerPoint(box, corner, true).map((v, i) => v - shift[i]);
-      const autoSize = unresizedSize(element, unit);
+      const autoSize = unresizedSize(element, unit, map.scale);
       state.resizing = { index, note, corner, anchor, offset: [grabbed[0] - x, grabbed[1] - y], autoSize, to: null };
       holdCursor(cornerCursor(corner));
     }
-    function unresizedSize(element, unit) {
+    function unresizedSize(element, unit, scale) {
       const { style } = element;
       const kept = ["width", "height", "maxWidth", "maxHeight"].map((name) => [name, style[name]]);
       const { scrollTop } = element;
@@ -4293,7 +4306,7 @@ ${stack}`;
         style[name] = value;
       });
       element.scrollTop = scrollTop;
-      return [box.right - box.left, box.bottom - box.top].map((side) => side / boardMap().scale);
+      return [box.right - box.left, box.bottom - box.top].map((side) => side / scale);
     }
     function resizeMove(event) {
       if (!state.resizing) return;
@@ -4312,6 +4325,7 @@ ${stack}`;
       if (!state.resizing?.to || state.resizing.cancelled) return;
       const { index, note, corner, anchor, offset, autoSize, to } = state.resizing;
       const map = boardMap();
+      if (!map) return;
       const shift = state.textBox?.shift ?? [0, 0];
       const resized = resizedNote(note, anchor, [to[0] + offset[0] - shift[0], to[1] + offset[1] - shift[1]], map, corner, autoSize);
       parts.noteList.writeNote(index, resized);
@@ -4328,9 +4342,11 @@ ${stack}`;
       state.resizing = null;
       holdCursor(null);
       if (cancelled || state.textBox || String(state.puzzleNotes[index]?.box) === String(note.box)) return;
+      const map = boardMap();
+      if (!map) return parts.noteList.writeNote(index, note);
       const before = state.puzzleNotes.slice();
       before[index] = note;
-      parts.board.keepDrawnPoints([index], boardMap());
+      parts.board.keepDrawnPoints([index], map);
       parts.board.renderNotes();
       parts.board.snapToPixels([index]);
       parts.saving.saveNotes(before);
@@ -4402,8 +4418,7 @@ ${stack}`;
       if (!kept) state.pressHeld = false;
       if (state.drag && !kept && !state.drag.cancelled) cancelDrag();
       if (state.drag) endDrag();
-      if (state.resizing && !kept) parts.resize.loseResize();
-      parts.keyHolds.saveNudge();
+      if (state.resizing) kept ? parts.resize.endResize() : parts.resize.loseResize();
     }
     function clickNote({ start, points, shift, detail }) {
       if (start === -1) {
@@ -4427,12 +4442,14 @@ ${stack}`;
       const box = rectangleBox(d);
       placeOver(d.rectangle, { left: box.left, top: box.top, right: box.left + box.width, bottom: box.top + box.height });
       const map = boardMap();
+      if (!map) return;
       state.previewed = rectangleSelection(d, notesInRectangle(d, map));
       parts.board.showSelection(map);
     }
     const rectangleSelection = (d, touched) => d.shift ? [.../* @__PURE__ */ new Set([...state.selected, ...touched])] : touched;
     function selectInRectangle(d, click) {
       const map = boardMap();
+      if (!map) return;
       const touched = notesInRectangle(d, map);
       if (touched.length === 0 && isSmallRectangle(d.points)) return click(d);
       parts.noteList.select(rectangleSelection(d, touched));
@@ -4502,6 +4519,7 @@ ${stack}`;
       if (!state.drag || state.drag.cancelled) return;
       const d = state.drag;
       const map = boardMap();
+      if (!map) return;
       for (const point of d.pending.splice(0)) if (!d.move || moveKeepsReachable(d, point, map)) d.points.push(point);
       if (isClick(d.points)) return;
       if (d.move) {
@@ -4513,6 +4531,7 @@ ${stack}`;
     function endMove(d) {
       const before = state.puzzleNotes.slice();
       const map = boardMap();
+      if (!map) return clearMove(d);
       parts.board.place(parts.board.movedBy(d.move, d.shown, map), map);
       clearMove(d);
       const indices = d.move.map(({ index }) => index);
@@ -4538,6 +4557,7 @@ ${stack}`;
     function touchMoves() {
       if (!state.erasing) return;
       const map = boardMap();
+      if (!map) return;
       for (const point of state.erasing.pending.splice(0)) {
         const at = map.toBoard(point);
         touchAlong(state.erasing.last, at, map);
@@ -4553,12 +4573,12 @@ ${stack}`;
   function createKeyHolds({ state, parts }) {
     function nudgeSelected(direction, step) {
       const map = boardMap();
+      if (!map) return;
       const moved = parts.board.movedBy(state.selected.map((index) => ({ index, note: state.puzzleNotes[index] })), direction.map((v) => v * step), map);
       if (!moved.every(({ middle }) => parts.board.reachable(middle))) return;
       parts.saving.startHold();
       parts.board.place(moved, map);
       parts.board.keepDrawnPoints(state.selected, map);
-      state.nudged = true;
       hideChrome();
       parts.noteList.redraw();
       if (NUDGE_PX * window.devicePixelRatio >= 1) parts.board.snapToPixels(state.selected);
@@ -4576,14 +4596,9 @@ ${stack}`;
       chromeTimer = null;
       notesLayer().classList.remove(NUDGING_CLASS);
     }
-    function saveNudge() {
-      if (!state.nudged) return;
-      state.nudged = false;
-      parts.saving.releaseHeld();
-    }
     function endNudge() {
       stopHold();
-      saveNudge();
+      parts.saving.releaseHeld();
     }
     const heldArrows = /* @__PURE__ */ new Set();
     let holdStart = 0;
@@ -4608,24 +4623,36 @@ ${stack}`;
       }
       heldArrows.add(key);
     }
+    let sizeKey = null;
     const sizeHold = sliderKeyHold((hold) => {
-      if (state.textBox || state.drag || state.resizing || dialogIsOpen()) return sizeHold.stop();
+      if (state.textBox || state.drag || state.resizing || dialogIsOpen()) {
+        endSizeHold();
+        return sizeHold.stop();
+      }
       const steps = heldSliderSteps(Date.now() - hold.start);
       if (steps > 0) parts.looks.stepSize(hold.direction, steps);
     });
     function pressSizeKey(code, direction) {
       parts.looks.stepSize(direction);
+      sizeKey = code;
       sizeHold.press(code, direction);
+    }
+    function endSizeHold() {
+      sizeKey = null;
+      parts.saving.releaseHeld();
     }
     function releaseKey(event) {
       sizeHold.release(event.code);
-      parts.saving.releaseHeld();
+      if (event.code === sizeKey) endSizeHold();
       heldArrows.delete(event.key);
-      if (heldArrows.size > 0) return;
+      if (heldArrows.size > 0 || !ARROWS[event.key]) return;
       endNudge();
     }
-    const stopSizeHold = () => sizeHold.stop();
-    return { endNudge, stopHold, saveNudge, stopSizeHold, showChrome, pressArrow, pressSizeKey, releaseKey };
+    function stopSizeHold() {
+      sizeKey = null;
+      sizeHold.stop();
+    }
+    return { endNudge, stopHold, stopSizeHold, showChrome, pressArrow, pressSizeKey, releaseKey };
   }
 
   // src/text-anywhere/state.js
@@ -4677,7 +4704,6 @@ ${stack}`;
       // The tool a double click on a note switched from, which the box's closing goes back to; null when the solver is in the tool on their own.
       returnTool: null,
       edgeNote: null,
-      nudged: false,
       holdShift: false
     };
   }
@@ -4733,12 +4759,15 @@ ${stack}`;
       // A press that starts a drag returns true, so SudokuPad starts no drag of its own and selects no cell. A press that
       // only finished a text box does nothing else on the page.
       handleInputdown(event) {
-        if (event.type !== "mousedown" || state.drag || state.erasing || overControl(event)) return false;
+        if (event.type !== "mousedown" || state.drag || state.erasing || state.resizing || overControl(event)) return false;
         if (state.pressFinishedText) return true;
         const map = boardMap();
+        if (!map) return false;
         const point = eventPoint(event);
         if (event.button === SECONDARY_BUTTON) {
           if (state.notesHidden) return true;
+          parts.keyHolds.endNudge();
+          parts.keyHolds.stopSizeHold();
           const at = map.toBoard(point);
           state.erasing = { last: at, pending: [], touched: /* @__PURE__ */ new Set() };
           state.pressHeld = true;
@@ -4782,6 +4811,7 @@ ${stack}`;
         return true;
       },
       handleInputup(event) {
+        if (event.type === "mouseup" && (state.erasing ? event.button === PRIMARY_BUTTON : state.drag && event.button === SECONDARY_BUTTON)) return true;
         parts.board.flushFrame();
         if (state.erasing) {
           state.erasing.pending.push(eventPoint(event));
@@ -4840,7 +4870,7 @@ ${stack}`;
           parts.resize.cancelResize();
           return true;
         }
-        if (event.key === "Enter" && !hasChord(event) && !event.shiftKey && state.selected.length === 1 && !state.textBox && !state.drag) {
+        if (event.key === "Enter" && !hasChord(event) && !event.shiftKey && state.selected.length === 1 && !state.textBox && !state.drag && !state.resizing && !state.erasing) {
           event.preventDefault();
           parts.textBox.openText(state.selected[0]);
           return true;
@@ -4911,7 +4941,9 @@ ${stack}`;
           state.hoverPoint = null;
           parts.board.inFrame("hover", parts.board.showHover);
         }), { capture: true });
-        window.addEventListener("mouseup", textTool.bind(parts.resize.endResize), { capture: true });
+        window.addEventListener("mouseup", textTool.bind((event) => {
+          if (event.button !== SECONDARY_BUTTON) parts.resize.endResize(event);
+        }), { capture: true });
         for (const type of ["keydown", "keypress", "keyup"]) window.addEventListener(type, textTool.bind(parts.textBox.keepBoxKeys), { capture: true });
         window.addEventListener("keydown", textTool.bind(stopCellCopy), { capture: true });
         window.addEventListener("keydown", textTool.bind(stopUndoInGesture), { capture: true });
@@ -4920,6 +4952,7 @@ ${stack}`;
         window.addEventListener("pagehide", textTool.bind(parts.textBox.saveOpenNote));
         document.addEventListener("visibilitychange", textTool.bind(() => {
           if (document.visibilityState !== "hidden") return;
+          parts.keyHolds.stopHold();
           parts.keyHolds.stopSizeHold();
           parts.saving.releaseHeld();
           parts.textBox.saveOpenNote();
@@ -4946,7 +4979,7 @@ ${stack}`;
   }
 
   // src/text-anywhere/text-anywhere.js
-  var VERSION = "0.46.185";
+  var VERSION = "0.46.188";
   var pageSkips = {};
   var BOARD = { "Framework.getApp": "function", "Framework.app.svgRenderer.getElem": "function", "Framework.app.puzzle": "object", "app.puzzle.on": "function", "app.on": "function" };
   var FEATURES = {

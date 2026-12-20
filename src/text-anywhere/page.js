@@ -38,6 +38,8 @@ export const boardSize = () => Math.max(Framework.app.puzzle.rows, Framework.app
 export function boardMap () {
   const svg = boardSvg()
   const ctm = svg.getScreenCTM()
+  // No screen matrix (the board not laid out yet, or display: none): no map, and a caller has nothing to place.
+  if (!ctm) return null
   const through = (matrix) => (/** @type {number[]} */ [x, y]) => {
     const p = new window.DOMPoint(x, y).matrixTransform(matrix)
     return [p.x, p.y]

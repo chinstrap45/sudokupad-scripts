@@ -53,8 +53,8 @@ export function createGestures ({ state, parts }) {
     if (!kept) state.pressHeld = false
     if (state.drag && !kept && !state.drag.cancelled) cancelDrag()
     if (state.drag) endDrag()
-    if (state.resizing && !kept) parts.resize.loseResize()
-    parts.keyHolds.saveNudge()
+    // A resize a Ctrl or Shift tool switch ends keeps what it showed, as its release would; a lost pointer puts the note back.
+    if (state.resizing) kept ? parts.resize.endResize() : parts.resize.loseResize()
   }
   // The second press of a double-click has a click count (`detail`) of 2.
   function clickNote ({ start, points, shift, detail }) {
@@ -79,12 +79,14 @@ export function createGestures ({ state, parts }) {
     const box = rectangleBox(d)
     placeOver(d.rectangle, { left: box.left, top: box.top, right: box.left + box.width, bottom: box.top + box.height })
     const map = boardMap()
+    if (!map) return
     state.previewed = rectangleSelection(d, notesInRectangle(d, map))
     parts.board.showSelection(map)
   }
   const rectangleSelection = (d, touched) => d.shift ? [...new Set([...state.selected, ...touched])] : touched
   function selectInRectangle (d, click) {
     const map = boardMap()
+    if (!map) return
     const touched = notesInRectangle(d, map)
     if (touched.length === 0 && isSmallRectangle(d.points)) return click(d)
     parts.noteList.select(rectangleSelection(d, touched))
@@ -156,6 +158,7 @@ export function createGestures ({ state, parts }) {
     if (!state.drag || state.drag.cancelled) return
     const d = state.drag
     const map = boardMap()
+    if (!map) return
     for (const point of d.pending.splice(0)) if (!d.move || moveKeepsReachable(d, point, map)) d.points.push(point)
     if (isClick(d.points)) return
     if (d.move) {
@@ -167,6 +170,8 @@ export function createGestures ({ state, parts }) {
   function endMove (d) {
     const before = state.puzzleNotes.slice()
     const map = boardMap()
+    // No screen matrix: the move cannot be placed or saved, so the notes stay where the press found them.
+    if (!map) return clearMove(d)
     parts.board.place(parts.board.movedBy(d.move, d.shown, map), map)
     clearMove(d)
     const indices = d.move.map(({ index }) => index)
@@ -192,6 +197,7 @@ export function createGestures ({ state, parts }) {
   function touchMoves () {
     if (!state.erasing) return
     const map = boardMap()
+    if (!map) return
     for (const point of state.erasing.pending.splice(0)) {
       const at = map.toBoard(point)
       touchAlong(state.erasing.last, at, map)

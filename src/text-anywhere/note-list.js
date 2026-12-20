@@ -89,7 +89,7 @@ export function createNoteList ({ textTool, state, parts }) {
   // An unsaved nudge is dropped too: saving it later would overwrite the notes Undo keeps after a Restart.
   function cancelInput () {
     parts.keyHolds.stopHold()
-    state.nudged = false
+    parts.keyHolds.stopSizeHold()
     parts.saving.dropHold()
     if (state.drag?.move) parts.gestures.clearMove(state.drag)
     if (state.drag) parts.gestures.clearDrag(state.drag)
@@ -97,6 +97,7 @@ export function createNoteList ({ textTool, state, parts }) {
     parts.keyHolds.showChrome()
     state.erasing = null
     state.resizing = null
+    state.returnTool = null
     holdCursor(null)
     state.selected = []
     if (state.textBox) parts.textBox.closeTextBox()
