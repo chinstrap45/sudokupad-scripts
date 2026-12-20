@@ -316,6 +316,8 @@ Behavior: the README's script notes.
   Not a checkpoint: it holds no point to go back to, only the latest progress (`.out-of-scope/checkpoints-script.md`).
 - **Progress Backup** — the script `progress-backup.user.js`. It keeps a **backup copy** of each puzzle's saved progress, and of
   Text Anywhere's notes, outside the browser's site data, so clearing that data loses nothing it has copied.
+- **puzzle list** — Progress Backup's list of the puzzles that have a **backup copy** of their saved progress, each with what is
+  known of it: its title and setter, whether it is solved, its Logic Masters difficulty and when it was last played.
 - **restore** — putting a **backup copy** back as the puzzle's saved progress, offered when a puzzle opens with no saved progress
   of its own, or for every puzzle at once from the dialog.
 
