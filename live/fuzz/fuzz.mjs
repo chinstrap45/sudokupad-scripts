@@ -9,7 +9,6 @@ import { cellCentre, finishNote, gridPoint, undoAll } from '../board.mjs'
 import { goToPenPage, openPenTool, PAGE_BUTTON, PAGE_THREE } from '../pen.mjs'
 import { holdUntil, middleOf, setInputValue } from '../input.mjs'
 import { actButton, animationsDone, closeDialogWith, dialogButton, paste, STATUS } from '../settings.mjs'
-import { PICK_LINE } from '../adjustable-grid-labels/adjustable-grid-labels-fixtures.mjs'
 import { closeExtrasEditorWith, COLOR_BY_DIGIT_DIALOG, EXTRAS_EDITOR, GRID_LABELS_BUTTON, GRID_LABELS_MENU, openExtrasEditor, SETTINGS_SCRIPTS, settingsScript } from '../scripts.mjs'
 import { CORNER, FONT_BUTTON, isGrayed, MAX_HEIGHT_INPUT, MAX_WIDTH_INPUT, REFUSAL, RULES_PANE } from '../auto-rules-resizer/auto-rules-resizer-fixtures.mjs'
 import { HOLD_WAIT_MS } from '../pen-tool-extras/pen-tool-extras-fixtures.mjs'
@@ -292,7 +291,7 @@ function envFor (p, puzzle, { beforeReload, reads }) {
       await reach.press(`${GRID_LABELS_MENU} [data-act="pick"]`)
       await p.mouse.click(...await gridPoint(p, [row + 0.5, col + 0.5]))
       // A point below the board can be off a small window, where no press lands: Escape ends a pick still on, which would eat the next press.
-      await p.locator(PICK_LINE).waitFor({ state: 'detached', timeout: 1000 }).catch(() => p.keyboard.press('Escape'))
+      await p.locator('#adjustable-grid-labels-pick-line').waitFor({ state: 'detached', timeout: 1000 }).catch(() => p.keyboard.press('Escape'))
     },
     restartPuzzle: () => restartPuzzle(p),
     async placeNote (text, i) {
