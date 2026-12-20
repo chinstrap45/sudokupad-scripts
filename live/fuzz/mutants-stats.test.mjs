@@ -125,6 +125,21 @@ describe('mutantLoadProblem', () => {
     assert.deepEqual(open.opened, [{ plant: PLANT }, {}])
   })
 
+  const unreadable = (closed) => ({ snapshot: async () => { throw new Error('no mode in its title') }, close: async () => { closed.push('mutant') } })
+
+  test('a mutant whose page cannot be read is a load error with the read\'s message: its page is closed and the unmutated scripts are read', async () => {
+    const closed = []
+    const open = opener(() => unreadable(closed), () => ({ ...page(), close: async () => { closed.push('control') } }))
+    assert.equal(await mutantLoadProblem(open, PLANT), 'no mode in its title')
+    assert.deepEqual(open.opened, [{ plant: PLANT }, {}])
+    assert.deepEqual(closed, ['mutant', 'control'])
+  })
+
+  test('unmutated scripts whose page cannot be read either are the harness\'s failure', async () => {
+    const open = opener(() => unreadable([]), () => unreadable([]))
+    await assert.rejects(mutantLoadProblem(open, PLANT), /harness failure.*no mode in its title/)
+  })
+
   const never = () => new Promise(() => {})
   const stuck = { snapshot: never, close: never }
 
@@ -136,6 +151,10 @@ describe('mutantLoadProblem', () => {
 
   test('a mutant whose page opens and never answers is timed out, even when it does not close either', async () => {
     assert.equal(await mutantLoadProblem(opener(() => stuck), PLANT, { limitMs: 50 }), TIMED_OUT)
+  })
+
+  test('a mutant whose page cannot be read and never closes is timed out', async () => {
+    assert.equal(await mutantLoadProblem(opener(() => ({ ...unreadable([]), close: never })), PLANT, { limitMs: 50 }), TIMED_OUT)
   })
 
   test('a mutant whose page answers but never closes is timed out', async () => {
