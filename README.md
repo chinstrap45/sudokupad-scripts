@@ -11,7 +11,7 @@ Browse them with pictures at <https://chinstrap45.github.io/sudokupad-scripts/>.
 
 ## Install
 
-**Desktop only:** the scripts are supported in Chrome and Firefox on the desktop. In Chrome, also turn on Tampermonkey's "Allow User Scripts" switch (Chrome 138 and later): right-click the Tampermonkey icon, choose **Manage Extension** and turn the switch on. Before Chrome 138, turn on Developer mode at the top right of `chrome://extensions` instead. Firefox needs no such switch.
+**Desktop only:** the scripts are supported in Chrome and Firefox. In Chrome, also turn on Tampermonkey's "Allow User Scripts" switch (Chrome 138 and later): right-click the Tampermonkey icon, choose **Manage Extension** and turn the switch on. Before Chrome 138, turn on Developer mode at the top right of `chrome://extensions` instead. Firefox needs no such switch.
 
 1. Install [Tampermonkey](https://www.tampermonkey.net/).
 2. Open a script's install link below. Tampermonkey offers to install it.

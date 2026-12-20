@@ -201,14 +201,19 @@ const TROUBLE_TEXT = {
   guardBar: /a bar at the bottom of the page names it/,
   installPage: /Import from URL/,
   phones: /Not supported: desktop only/,
+  supported: /scripts are supported in/,
+  noSwitch: /Firefox needs no such switch/,
   scriptsOffFirst: /turn your scripts off in Tampermonkey, reload and check it still happens/
 }
 
-// #1796, spec #1791 ruling 11a.
-test(`${TROUBLE} says Chrome and Firefox on the desktop are supported, and that the switch is Chrome's alone`, () => {
-  const page = plain(read(TROUBLE))
-  assert.match(page, /supported in Chrome and Firefox on the desktop/)
-  assert.match(page, /In Chrome, Tampermonkey needs its "Allow User Scripts" switch on[^<]*Firefox needs no such switch\./)
+// The readers' first question is whether their browser works: the two supported ones are named where install help is (#1796).
+test('the README, the homepage and the troubleshooting page name Chrome and Firefox on desktop, and the Allow User Scripts switch as Chrome\'s alone', () => {
+  const readme = fs.readFileSync(path.join(__dirname, '..', 'README.md'), 'utf8')
+  assert.match(readme, /^\*\*Desktop only:\*\* the scripts are supported in Chrome and Firefox\. In Chrome, .*"Allow User Scripts".* Firefox needs no such switch\.$/m)
+  assert.match(plain(read(HOME)), /Needs Tampermonkey, in Chrome or Firefox on desktop\./)
+  assert.match(plain(read(TROUBLE)), /Not supported: desktop only\. The scripts are supported in Chrome and Firefox\./)
+  const install = read(TROUBLE).match(/<h2 id="install">[^<]*<\/h2>\s*<p>([\s\S]*?)<\/p>/)[1]
+  assert.match(plain(install), /In Chrome, Tampermonkey needs its "Allow User Scripts" switch on.*Firefox needs no such switch\./)
 })
 
 test(`${TROUBLE} warns that the scripts can break, and links back to the homepage`, () => {
