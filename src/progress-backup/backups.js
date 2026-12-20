@@ -3,6 +3,7 @@ import { isPlainObject } from '../../lib/basics.js'
 import { loadEnveloped, saveEnveloped } from '../../lib/store.js'
 import { isCopied, nextCopy } from './copies.js'
 /** @import { Copy } from './copies.js' */
+/** @import { PuzzleRecord } from './puzzle-list.js' */
 
 const gmStore = {
   getData: (key) => GM_getValue(key, null),
@@ -21,6 +22,16 @@ export const allCopies = () => GM_listValues().filter(isCopied).flatMap((key) =>
   const copy = backupOf(key)
   return copy ? [/** @type {[string, Copy]} */([key, copy])] : []
 })
+
+// A puzzle's record is a value apart from its copies, so `isCopied` and Restore all pass it by.
+const recordKey = (puzzleId) => `record_${puzzleId}`
+/**
+ * @param {string} puzzleId
+ * @returns {PuzzleRecord | undefined}
+ */
+export const recordOf = (puzzleId) => loadEnveloped(gmStore, { key: recordKey(puzzleId), read: (data) => (isPlainObject(data) ? data : undefined) }).value
+/** @param {string} puzzleId @param {PuzzleRecord} seen */
+export const saveRecord = (puzzleId, seen) => saveEnveloped(gmStore, recordKey(puzzleId), { ...recordOf(puzzleId), ...seen })
 
 export const savedText = (key) => window.localStorage.getItem(key)
 

@@ -1,20 +1,22 @@
 // Progress Backup on the recorded SudokuPad: the copy survives a cleared site, the restore bar brings a puzzle back, and Restore all brings
-// every puzzle back. Its puzzles carry an id of their own, since SudokuPad saves every puzzle without one under `progress_undefined`.
+// every puzzle back; and the dialog's puzzle list, with what the script records of each puzzle. Its puzzles carry an id of their own, since SudokuPad saves every puzzle without one under `progress_undefined`.
 // Tampermonkey's storage is stood in by `withGmStorage` (live/session.mjs), whose keys these checks leave alone when they clear the site.
 /* global Framework */
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { clickCell, placeNote, texts } from '../board.mjs'
-import { gotoPuzzle, newPage, PICTURE_CONTEXT, startPuzzle } from '../page.mjs'
-import { puzzleData, puzzleIdFor, answerTagManager } from '../puzzles.mjs'
+import { gotoPuzzle, newPage, PICTURE_CONTEXT, saveSettings, startPuzzle } from '../page.mjs'
+import { CLASSIC_SOLUTION, puzzleData, puzzleIdFor, answerTagManager } from '../puzzles.mjs'
 import { PROGRESS_BACKUP_DIALOG } from '../scripts.mjs'
-import { GM_PREFIX, installAtIdle, useBrowser } from '../session.mjs'
+import { addScripts, GM_PREFIX, installAtIdle, useBrowser } from '../session.mjs'
 import { closeDialogWith, openScriptDialog } from '../settings.mjs'
 import { settle } from '../settle.mjs'
 
 /** @typedef {import('playwright').Page} Page */
 
 const BAR = '.progress-backup-restore-bar'
+// Every given of the classic puzzle's solution but row 1, column 3.
+const CLASSIC_GIVENS_BUT_ONE = [...CLASSIC_SOLUTION].flatMap((digit, i) => i === 2 ? [] : [[Math.floor(i / 9), i % 9, Number(digit)]])
 const EMPTY_PAGE = 'https://sudokupad.app/progress-backup-empty'
 
 const browser = useBrowser()
@@ -34,7 +36,8 @@ async function withPage (body) {
       await p.goto(`https://sudokupad.app/${ids[name]}`, { waitUntil: 'load' })
       await startPuzzle(p)
     }
-    await body({ p, open })
+    const add = async (name, data) => { ids[name] = await puzzleIdFor(p, puzzleData({ id: `backup-${name}`, ...data })) }
+    await body({ p, open, add, ids })
     assert.deepEqual(errors, [])
   } finally {
     await context.close()
@@ -60,7 +63,140 @@ async function typeDigit (p, row, col, digit) {
   await p.keyboard.press(digit)
 }
 
+const ROWS = `${PROGRESS_BACKUP_DIALOG} li a`
+const openDialog = (p) => openScriptDialog(p, 'Progress Backup', PROGRESS_BACKUP_DIALOG)
+const rowTexts = (p) => p.locator(ROWS).evaluateAll((links) => links.map((link) => [...link.children].map((line) => line.textContent)))
+const stateOf = (line) => line.split(' · ').at(-2)
+const saveAndCopy = (p) => p.evaluate(() => {
+  Framework.app.puzzle.saveProgress(true)
+  window.dispatchEvent(new PageTransitionEvent('pagehide'))
+})
+async function play (p, open, name) {
+  await open(name)
+  await typeDigit(p, 1, 2, '5')
+  await saveAndCopy(p)
+}
+const NEARLY_SOLVED = {
+  givens: CLASSIC_GIVENS_BUT_ONE,
+  metadata: { title: 'Nearly solved', author: 'Sol', solution: CLASSIC_SOLUTION }
+}
+// SudokuPad checks a filled grid itself and shows its solved dialog.
+const solve = async (p) => {
+  await typeDigit(p, 0, 2, CLASSIC_SOLUTION[2])
+  await p.locator('.dialog', { hasText: 'You solved the puzzle!' }).waitFor()
+  await closeDialogWith(p, 'OK', '.dialog')
+  await saveAndCopy(p)
+}
+
 describe('Progress Backup', { concurrency: 3 }, () => {
+  it('lists three puzzles newest last played first, with title, setter, state and date, and filters them by setter', () => withPage(async ({ p, open, add }) => {
+    await add('ann', { metadata: { title: 'Ann\'s <b>killer</b>', author: 'Annika' } })
+    await add('bob', { metadata: { title: 'Thermo', author: 'Bob' } })
+    await add('old', { metadata: { title: 'Old one', author: 'Cy' } })
+    await play(p, open, 'old')
+    await play(p, open, 'ann')
+    await play(p, open, 'bob')
+    // As for a copy made before the script recorded puzzles.
+    await p.evaluate((prefix) => window.localStorage.removeItem(`${prefix}record_backup-old`), GM_PREFIX)
+    await openDialog(p)
+    const date = await p.evaluate(() => new Date().toLocaleDateString())
+    const rows = await rowTexts(p)
+    const oldLink = await p.locator(ROWS).nth(2).getAttribute('href')
+    assert.deepEqual(rows, [
+      ['Thermo', `by Bob · In progress · ${date}`],
+      ['Ann\'s <b>killer</b>', `by Annika · In progress · ${date}`],
+      [oldLink, `Not known · ${date}`]
+    ])
+    assert.equal(oldLink, 'https://sudokupad.app/backup-old')
+    await p.locator(`${PROGRESS_BACKUP_DIALOG} input[type=search]`).pressSequentially('NIK')
+    assert.deepEqual((await rowTexts(p)).map(([title]) => title), ['Ann\'s <b>killer</b>'])
+  }))
+
+  it('a row opens its puzzle in this tab, and the list is the same after the site\'s data is cleared', () => withPage(async ({ p, open, ids }) => {
+    await play(p, open, 'first')
+    await leaveAndClear(p)
+    await open('second')
+    await openDialog(p)
+    const before = await rowTexts(p)
+    assert.equal(before.length, 1)
+    assert.equal(before[0][0], 'live attack')
+    await Promise.all([p.waitForURL(`https://sudokupad.app/${ids.first}`), p.locator(ROWS).click()])
+    assert.equal(p.context().pages().length, 1)
+    await leaveAndClear(p)
+    await open('second')
+    await openDialog(p)
+    assert.deepEqual(await rowTexts(p), before)
+  }))
+
+  it('solving a puzzle marks its row solved', () => withPage(async ({ p, open, add }) => {
+    await add('solve', NEARLY_SOLVED)
+    await open('solve')
+    await solve(p)
+    await openDialog(p)
+    assert.equal(stateOf((await rowTexts(p))[0][1]), 'Solved')
+  }))
+
+  it('a solved puzzle opened again keeps its solved mark', () => withPage(async ({ p, open, add }) => {
+    await add('solve', NEARLY_SOLVED)
+    await open('solve')
+    await solve(p)
+    // With no "already solved" dialog on the reload, only the kept record can say solved.
+    await p.evaluate(() => Framework.setSetting('hidesolved', false))
+    await saveSettings(p)
+    await p.reload({ waitUntil: 'load' })
+    // A solved puzzle shows no Start button.
+    await p.waitForFunction(() => Framework.app.puzzle.isCompleted())
+    assert.equal(await p.locator('.dialog', { hasText: 'already solved' }).count(), 0)
+    await openDialog(p)
+    assert.equal(stateOf((await rowTexts(p))[0][1]), 'Solved')
+  }))
+
+  it('a dialog that does not claim a solve does not mark the row solved', () => withPage(async ({ p, open, add }) => {
+    // No solution, no regions and two givens of 3 in the first row, so SudokuPad passes the full grid without calling it solved.
+    await add('clash', { regions: [], givens: CLASSIC_GIVENS_BUT_ONE.map(([r, c, v]) => [r, c, r === 0 && c === 0 ? 3 : v]) })
+    await open('clash')
+    await typeDigit(p, 0, 2, CLASSIC_SOLUTION[2])
+    await p.locator('.dialog', { hasText: 'let you do that' }).waitFor()
+    await closeDialogWith(p, 'OK', '.dialog')
+    await saveAndCopy(p)
+    await openDialog(p)
+    assert.equal(stateOf((await rowTexts(p))[0][1]), 'In progress')
+  }))
+
+  it('added to a page whose solved puzzle is already up, it records the title and the solved mark', () => withPage(async ({ p, open, add }) => {
+    await add('solve', NEARLY_SOLVED)
+    await open('solve')
+    await solve(p)
+    await p.evaluate((prefix) => window.localStorage.removeItem(`${prefix}record_backup-solve`), GM_PREFIX)
+    // A second page of the same site has no script at load, so it is added once the "already solved" dialog is up.
+    const { p: late, errors } = await newPage(p.context())
+    await answerTagManager(late)
+    await late.goto(p.url(), { waitUntil: 'load' })
+    await late.locator('.dialog', { hasText: 'already solved this puzzle' }).waitFor()
+    await addScripts(late, ['progress-backup.user.js'])
+    await closeDialogWith(late, 'View Solution', '.dialog')
+    await openDialog(late)
+    assert.deepEqual((await rowTexts(late)).map(([title, line]) => [title, stateOf(line)]), [['Nearly solved', 'Solved']])
+    assert.deepEqual(errors, [])
+  }))
+
+  it('reloading a solved puzzle that shows "already solved" marks its row solved', () => withPage(async ({ p, open, add }) => {
+    await add('solve', NEARLY_SOLVED)
+    await open('solve')
+    await solve(p)
+    // The solve's own mark is dropped, as for a puzzle solved before the script recorded any, so only the reload's dialog can mark it.
+    await p.evaluate((prefix) => {
+      window.localStorage.removeItem(`${prefix}record_backup-solve`)
+      Framework.setSetting('hidesolved', true)
+    }, GM_PREFIX)
+    await p.reload({ waitUntil: 'load' })
+    const solved = p.locator('.dialog', { hasText: 'already solved this puzzle' })
+    await solved.waitFor()
+    await closeDialogWith(p, 'View Solution', '.dialog')
+    await openDialog(p)
+    assert.equal(stateOf((await rowTexts(p))[0][1]), 'Solved')
+  }))
+
   it('after a move, leaving and clearing the site, the puzzle offers the bar and Restore brings back the replay and the note', () => withPage(async ({ p, open }) => {
     await open('first')
     await typeDigit(p, 1, 2, '5')
@@ -94,10 +230,7 @@ describe('Progress Backup', { concurrency: 3 }, () => {
     await p.locator(BAR).waitFor()
     const moveAndHide = async (digit) => {
       await typeDigit(p, 3, 3, digit)
-      await p.evaluate(() => {
-        Framework.app.puzzle.saveProgress(true)
-        window.dispatchEvent(new PageTransitionEvent('pagehide'))
-      })
+      await saveAndCopy(p)
     }
     await moveAndHide('7')
     assert.equal(await copiedReplay(p, 'first'), replay)

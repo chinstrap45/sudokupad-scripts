@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Progress Backup
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.1.12
+// @version      0.1.17
 // @author       ChinStrap
 // @description  Keeps a copy of your saved progress and Text Anywhere notes in Tampermonkey's storage, outside the browser's site data, and offers to restore it.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/
@@ -45,10 +45,13 @@ var __exports = (() => {
     FEATURES: () => FEATURES,
     READERS: () => READERS,
     VERSION: () => VERSION,
+    filterRows: () => filterRows,
     isCopied: () => isCopied,
     nextCopy: () => nextCopy,
     puzzleCopies: () => puzzleCopies,
+    puzzleRows: () => puzzleRows,
     restoreWrites: () => restoreWrites,
+    rowState: () => rowState,
     savedTime: () => savedTime
   });
 
@@ -989,6 +992,7 @@ ${stack}`;
     return notes ? [...held, [NOTES_INDEX_KEY, { text: JSON.stringify([notesKey]), time: notes[1].time }]] : held;
   }
   var progressKey = (puzzleId) => PROGRESS_PREFIX + puzzleId;
+  var puzzleIdOf = (key) => key.slice(PROGRESS_PREFIX.length);
 
   // src/progress-backup/backups.js
   var gmStore = {
@@ -1004,6 +1008,9 @@ ${stack}`;
       [key, copy]
     ] : [];
   });
+  var recordKey = (puzzleId) => `record_${puzzleId}`;
+  var recordOf = (puzzleId) => loadEnveloped(gmStore, { key: recordKey(puzzleId), read: (data) => isPlainObject(data) ? data : void 0 }).value;
+  var saveRecord = (puzzleId, seen) => saveEnveloped(gmStore, recordKey(puzzleId), { ...recordOf(puzzleId), ...seen });
   var savedText = (key) => window.localStorage.getItem(key);
   function copier(held) {
     const seen = /* @__PURE__ */ new Map();
@@ -1042,6 +1049,29 @@ ${stack}`;
   var dismissedTime = (key) => loadEnveloped(gmStore, { key: dismissedKey(key), read: (data) => Number.isFinite(data) ? data : void 0 }).value ?? 0;
   var rememberDismissed = (key, time) => saveEnveloped(gmStore, dismissedKey(key), time);
 
+  // src/progress-backup/puzzle-list.js
+  function rowState(record) {
+    if (record?.solved) return "Solved";
+    return typeof record?.title === "string" ? "In progress" : "Not known";
+  }
+  function puzzleRows(copies, lookUp) {
+    return copies.filter(([key]) => isProgress(key)).map(([key, copy]) => {
+      const puzzleId = puzzleIdOf(key);
+      const record = lookUp(puzzleId);
+      return {
+        title: record?.title ?? "",
+        setter: record?.setter ?? "",
+        href: record?.link ?? `https://sudokupad.app/${encodeURI(JSON.parse(copy.text).shortid ?? puzzleId)}`,
+        state: rowState(record),
+        time: copy.time
+      };
+    }).sort((a, b) => b.time - a.time);
+  }
+  function filterRows(rows, query) {
+    const wanted = query.trim().toLowerCase();
+    return rows.filter(({ title, setter }) => [title, setter].some((text) => text.toLowerCase().includes(wanted)));
+  }
+
   // src/progress-backup/dialog.js
   var PREFIX = "progress-backup-";
   var BODY_ID = `${PREFIX}dialog`;
@@ -1057,12 +1087,49 @@ ${stack}`;
     const own = puzzleSavedKeys(puzzleId, window.location.href);
     if (restored.some(([key]) => own.includes(key))) reloadWith(restored, held);
   }
+  var LIST_CSS = [
+    `#${BODY_ID} input[type=search] { box-sizing: border-box; width: 100%; margin: 0 0 6px; padding: 4px 8px; font: inherit; }`,
+    `#${BODY_ID} ul { max-height: 35vh; overflow-y: auto; margin: 0; padding: 0; list-style: none; text-align: left; }`,
+    `#${BODY_ID} li a { display: block; padding: 4px 6px; border-bottom: 1px solid rgba(128, 128, 128, .3); color: inherit; text-decoration: none; }`,
+    `#${BODY_ID} li a:hover { background: rgba(128, 128, 128, .15); }`,
+    `#${BODY_ID} li a:focus-visible { outline: 2px solid ${SUDOKUPAD_PURPLE}; outline-offset: -2px; }`,
+    // A puzzle's link can run to thousands of characters.
+    `#${BODY_ID} li span { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }`,
+    `#${BODY_ID} li span + span { font-size: .8rem; opacity: .75; }`
+  ].join("\n");
+  function rowElement({ title, setter, href, state, time }) {
+    const link = document.createElement("a");
+    link.href = href;
+    const line = (text) => {
+      const span = document.createElement("span");
+      span.textContent = text;
+      link.append(span);
+    };
+    line(title || href);
+    line([setter && `by ${setter}`, state, new Date(time).toLocaleDateString()].filter(Boolean).join(" \xB7 "));
+    const item = document.createElement("li");
+    item.append(link);
+    return item;
+  }
+  function showList(body, rows) {
+    if (rows.length === 0) return;
+    const search = document.createElement("input");
+    search.type = "search";
+    search.placeholder = "Search by title or setter";
+    search.setAttribute("aria-label", search.placeholder);
+    const list = document.createElement("ul");
+    const draw = () => list.replaceChildren(...filterRows(rows, search.value).map(rowElement));
+    search.addEventListener("input", draw);
+    draw();
+    body.querySelector("p").after(search, list);
+  }
   function createDialog(guard, { name, version, held }) {
     const entry = guard.features.settings;
     const dialogs = guard.dialogsFor(entry);
     return function openDialog() {
       writeStyle(`settings-dialog-shell-${BODY_ID}`, dialogShellCss(BODY_ID, hasSwitchPicture(document)));
-      const count = allCopies().filter(([key]) => isProgress(key)).length;
+      writeStyle(`${PREFIX}list-style`, LIST_CSS);
+      const rows = puzzleRows(allCopies(), recordOf);
       const close = (press) => closeDialogKeepingGrid(dialogs, press, window);
       const buttons = [
         { content: "Restore all", role: "save", handler: () => entry.run(() => restoreAll(document.getElementById(BODY_ID).closest(".dialog"), held)) },
@@ -1073,7 +1140,7 @@ ${stack}`;
         parts: [
           { tag: "text", innerHTML: renderDialogTitle({ prefix: PREFIX, name, copyPaste: false }) },
           { tag: "text", innerHTML: `<div class="${PREFIX}off-note" ${OFF_NOTE_ATTRIBUTE}></div>` },
-          { tag: "text", innerHTML: `<div id="${BODY_ID}"><p>${puzzles(count)} backed up. Restore all writes back every saved progress and note that this browser has lost.</p></div>` },
+          { tag: "text", innerHTML: `<div id="${BODY_ID}"><p>${puzzles(rows.length)} backed up. Restore all writes back every saved progress and note that this browser has lost.</p></div>` },
           { tag: "options", options: buttons.map(({ content, handler }) => ({ tag: "button", content, handler })) },
           { tag: "text", innerHTML: renderBottomRow({ prefix: PREFIX, name, version }) }
         ]
@@ -1084,8 +1151,27 @@ ${stack}`;
         /** @type {HTMLElement} */
         body.closest(".dialog")
       );
+      showList(body, rows);
       wireDialog(dialog, { buttons, off: guard.off, name, acts: { feature: entry } }, { doc: document, win: window });
     };
+  }
+
+  // src/progress-backup/record.js
+  function recordPuzzles(guard) {
+    const feature = guard.features.records;
+    const { app } = Framework;
+    const record = (seen) => saveRecord(String(app.puzzle.puzzleId), seen);
+    const opened = () => {
+      const puzzle = app.puzzle.currentPuzzle;
+      if (puzzle) record({ title: String(puzzle.title ?? ""), setter: String(puzzle.author ?? ""), link: window.location.href });
+    };
+    app.on("dialognoerrors", feature.bind(() => {
+      if (app.puzzle.hasSolution() || !app.puzzle.sudokuConflict) record({ solved: true });
+    }));
+    app.on("dialogsolved", feature.bind(() => record({ solved: true })));
+    app.puzzle.on("loaded", feature.bind(opened));
+    opened();
+    if (app.puzzle.currentPuzzle && Framework.getSetting("hidesolved") && app.puzzle.isCompleted()) record({ solved: true });
   }
 
   // lib/welcome-bar.js
@@ -1183,7 +1269,7 @@ ${stack}`;
   }
 
   // src/progress-backup/progress-backup.js
-  var VERSION = "0.1.12";
+  var VERSION = "0.1.17";
   var SCRIPT_ID = "progress-backup";
   var SCRIPT_NAME = "Progress Backup";
   var COPY_EVERY_MS = 6e4;
@@ -1197,6 +1283,10 @@ ${stack}`;
         document.querySelectorAll(`.${RESTORE_BAR_CLASS}`).forEach((bar) => bar.remove());
       }
     },
+    records: {
+      label: "puzzle records",
+      needs: { "Framework.app.on": "function", "Framework.app.puzzle.on": "function", "Framework.getSetting": "function" }
+    },
     settings: {
       label: "settings",
       needs: SETTINGS_DIALOG_NEEDS,
@@ -1207,11 +1297,12 @@ ${stack}`;
   };
   var scriptGuard = createGuard({ script: SCRIPT_ID, name: SCRIPT_NAME, version: VERSION, features: FEATURES });
   function startBackups() {
-    const { backup, restore, settings } = scriptGuard.features;
+    const { backup, records, restore, settings } = scriptGuard.features;
     const dialogs = scriptGuard.dialogsFor(settings);
     const held = /* @__PURE__ */ new Set();
     addSettingsEntry(dialogs, settings, { name: "progressbackup", content: SCRIPT_NAME, open: createDialog(scriptGuard, { name: SCRIPT_NAME, version: VERSION, held }) });
     const copy = backup.bind(copier(held));
+    records.run(() => recordPuzzles(scriptGuard));
     restore.run(() => offerRestore(scriptGuard, { held }));
     copy();
     document.addEventListener("visibilitychange", () => {

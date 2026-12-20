@@ -753,18 +753,18 @@ describe('Digit size', { concurrency: false }, () => {
     }
   })
 
-  // SudokuPad's Custom Puzzle Font sizes the digits itself, by a class on the body; First Snow's is 72px. The class alone brings its rule in.
+  // SudokuPad's Custom Puzzle Font sizes the digits itself, by a class on the body; Mountains of Christmas's is 53px. The class alone brings its rule in.
   it('leaves a custom puzzle font at SudokuPad\'s own size', async () => {
     await openScriptDialog(p, 'UI Tweaks', DIALOG)
     await slideTo(p, DIGIT, '120%')
     await closeDialogWith(p, 'Save', DIALOG)
     const fonts = await p.evaluate(() => {
-      document.body.classList.add('puzzlefont-firstsnow')
+      document.body.classList.add('puzzlefont-mountainsofchristmas')
       const sizes = ['#cell-givens text', '#cell-values text'].map((text) => window.getComputedStyle(document.querySelector(`#svgrenderer ${text}`)).fontSize)
-      document.body.classList.remove('puzzlefont-firstsnow')
+      document.body.classList.remove('puzzlefont-mountainsofchristmas')
       return sizes
     })
-    assert.deepEqual(fonts, ['72px', '72px'])
+    assert.deepEqual(fonts, ['53px', '53px'])
   })
 
   it('dragging the slider shows each step on the board and the sample at once, the readout follows, and Cancel puts the saved size back', async () => {

@@ -4,10 +4,12 @@ import { addSettingsEntry, SETTINGS_DIALOG_NEEDS } from '../../lib/settings-dial
 import { copier } from './backups.js'
 import { isCopied, nextCopy, puzzleCopies, restoreWrites, savedTime } from './copies.js'
 import { createDialog } from './dialog.js'
+import { filterRows, puzzleRows, rowState } from './puzzle-list.js'
+import { recordPuzzles } from './record.js'
 import { offerRestore, RESTORE_BAR_CLASS } from './restore-bar.js'
 
 // GM_info is not granted, so the script cannot read @version; keep this equal to it.
-const VERSION = '0.1.12'
+const VERSION = '0.1.17'
 // A plain string constant on its own line, which guardId matches.
 const SCRIPT_ID = 'progress-backup'
 const SCRIPT_NAME = 'Progress Backup'
@@ -25,6 +27,10 @@ const FEATURES = {
       document.querySelectorAll(`.${RESTORE_BAR_CLASS}`).forEach((bar) => bar.remove())
     }
   },
+  records: {
+    label: 'puzzle records',
+    needs: { 'Framework.app.on': 'function', 'Framework.app.puzzle.on': 'function', 'Framework.getSetting': 'function' }
+  },
   settings: {
     label: 'settings',
     needs: SETTINGS_DIALOG_NEEDS,
@@ -36,15 +42,16 @@ const FEATURES = {
 const scriptGuard = createGuard({ script: SCRIPT_ID, name: SCRIPT_NAME, version: VERSION, features: FEATURES })
 
 // The script's exports: the built file's module.exports holds the same names.
-export { VERSION, READERS, FEATURES, isCopied, nextCopy, puzzleCopies, restoreWrites, savedTime }
+export { VERSION, READERS, FEATURES, isCopied, nextCopy, puzzleCopies, restoreWrites, savedTime, rowState, puzzleRows, filterRows }
 
 function startBackups () {
-  const { backup, restore, settings } = scriptGuard.features
+  const { backup, records, restore, settings } = scriptGuard.features
   const dialogs = scriptGuard.dialogsFor(settings)
   /** @type {Set<string>} */
   const held = new Set()
   addSettingsEntry(dialogs, settings, { name: 'progressbackup', content: SCRIPT_NAME, open: createDialog(scriptGuard, { name: SCRIPT_NAME, version: VERSION, held }) })
   const copy = backup.bind(copier(held))
+  records.run(() => recordPuzzles(scriptGuard))
   restore.run(() => offerRestore(scriptGuard, { held }))
   copy()
   document.addEventListener('visibilitychange', () => { if (document.hidden) copy() })
