@@ -22,7 +22,7 @@ import { createSession } from './session.js'
 import { createModeHistory, restoredColoring, strippedGivens } from './undo-history.js'
 
 // GM_info is absent without Tampermonkey, so the script cannot read @version; keep this equal to it.
-const VERSION = '0.30.10'
+const VERSION = '0.30.12'
 
 // Each feature with the SudokuPad internals it cannot work without. A path's first part is a root of `guard.probe`: `Framework`, or `app`, which is
 // what `Framework.getApp` resolves to. Not declared, because a check at startup cannot tell them from "not there yet": the cells of a puzzle not loaded

@@ -5,7 +5,7 @@ import { attack, noteCount, NOTES, rulesScroll, rulesWidth, setLongRules } from 
 import { BLACK, DIGITS, EXTRAS_EDITOR, LETTER_MODE_KEY, openExtrasEditor, scriptRecord } from './scripts.mjs'
 import { gridPoint, mouseDrag, placeNote } from './board.mjs'
 import { openPenTool, penEntries } from './pen.mjs'
-import { keydownDefaults, setInputValue } from './input.mjs'
+import { setInputValue } from './input.mjs'
 import { settle, stable } from './settle.mjs'
 import { closeDialogWith, dialogButton, openScriptDialog, openSettings } from './settings.mjs'
 import { EDITOR as CBD_EDITOR } from './auto-color-cells/auto-color-cells-fixtures.mjs'
@@ -109,9 +109,11 @@ describe('clashes between scripts', { concurrency: 4 }, () => {
     // Where focus is, as its place among the dialog's fields: many swatches share one class and no id.
     const focused = () => p.evaluate((editor) => [...document.querySelector(editor).querySelectorAll('input, button, select, textarea')].indexOf(document.activeElement), EXTRAS_EDITOR)
     const before = await focused()
-    assert.deepEqual(await keydownDefaults(p, 'Tab'), [false], 'Tab was not swallowed in the dialog')
+    // The dialog moves its own Tab, so the key is prevented there: that the focus moved is what says nothing swallowed it.
+    await p.keyboard.press('Tab')
     assert.equal(await focused(), before + 1, 'focus moved to the next field')
     assert.equal(await pad(), DIGITS, 'the number pad stayed on digits')
+    assert.equal(await p.evaluate((key) => Framework.getData(key), LETTER_MODE_KEY), null, 'no letter mode was saved in the dialog')
   }))
 
   it('60 Auto Color Cells\'s editor open while the pen tool is current: a drag with the pen draws nothing', () => attack(browser(), async (p) => {
