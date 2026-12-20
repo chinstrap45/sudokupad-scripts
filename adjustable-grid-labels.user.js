@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Adjustable Grid Labels
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.8.71
+// @version      0.8.72
 // @author       ChinStrap
 // @description  Row and column numbers on the top and left of the grid, or on all four sides. Pick which cell is row 1, column 1, so a puzzle with an outer ring reads right.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/adjustable-grid-labels.html
@@ -1833,13 +1833,18 @@ ${stack}`;
   var READERS = pasteReaders(SETTING_ROWS);
   var OLD_SIDE_KEYS = SIDES.map((side) => KEY_PREFIX + side);
   var sidesFromOld = (isOn) => SIDES.every(isOn) ? 4 : 2;
+  function moveSides(store) {
+    if (!OLD_SIDE_KEYS.some((key) => store.getData(key) != null)) return false;
+    if (store.getData(SIDES_KEY) != null) return true;
+    const row = SETTING_ROWS.find((one) => one.key === SIDES_KEY);
+    const on = Object.fromEntries(SIDES.map((side) => [side, loadEnveloped(store, { key: KEY_PREFIX + side, read: savedBoolean }).value ?? true]));
+    const chosen = sidesFromOld((side) => on[side]);
+    saveRow(store, row, chosen);
+    return chosen === row.fallback || loadEnveloped(store, row).value === chosen;
+  }
+  var dropOldSides = (store) => OLD_SIDE_KEYS.forEach((key) => store.removeData(key));
   function migrateSides(store) {
-    if (!OLD_SIDE_KEYS.some((key) => store.getData(key) != null)) return;
-    if (store.getData(SIDES_KEY) == null) {
-      const on = Object.fromEntries(SIDES.map((side) => [side, loadEnveloped(store, { key: KEY_PREFIX + side, read: savedBoolean }).value ?? true]));
-      saveRow(store, SETTING_ROWS.find((row) => row.key === SIDES_KEY), sidesFromOld((side) => on[side]));
-    }
-    OLD_SIDE_KEYS.forEach((key) => store.removeData(key));
+    if (moveSides(store)) dropOldSides(store);
   }
   var LOOK_KEY = `${KEY_PREFIX}quietDefaults`;
   var EARLIER_LOOK = { sides: 4, size: 100, color: "", bold: true, band: "#e4e1d8" };
@@ -1852,13 +1857,14 @@ ${stack}`;
     const holds = (key) => store.getData(key) != null;
     const earlier = !holds(LOOK_KEY) && EARLIER_KEYS.some(holds);
     const hadOldSides = OLD_SIDE_KEYS.some(holds);
-    migrateSides(store);
+    const sidesSaved = moveSides(store);
     if (earlier) {
       const rows = SETTING_ROWS.filter((row) => row.name in EARLIER_LOOK && !(hadOldSides && row.name === "sides"));
       rows.filter((row) => neverChosen(store, row)).forEach((row) => saveRow(store, row, EARLIER_LOOK[row.name]));
       if (!rows.every((row) => loadEnveloped(store, row).value !== void 0)) return;
     }
     saveEnveloped(store, LOOK_KEY, true);
+    if (sidesSaved && loadEnveloped(store, { key: LOOK_KEY, read: Boolean }).value === true) dropOldSides(store);
   }
   function upgradedSides(data) {
     if (!OLD_SIDE_KEYS.some((key) => key in data)) return data;
@@ -1975,7 +1981,9 @@ ${stack}`;
     const skipped = [GROUP_ID, FRAME_ID, SUDOKUPAD_LABELS_ID, ...SOLVER_LAYER_IDS];
     return [...svg.children].filter((child) => !skipped.includes(child.id) && typeof child.getBBox === "function").flatMap((child) => {
       const { x, y, width, height } = child.getBBox();
-      const matrix = toBoard.multiply(child.getScreenCTM());
+      const own = child.getScreenCTM();
+      if (!own) return [];
+      const matrix = toBoard.multiply(own);
       const corners = [[x, y], [x + width, y], [x, y + height], [x + width, y + height]].map(([cx, cy]) => new window.DOMPoint(cx, cy).matrixTransform(matrix));
       const xs = corners.map((c) => c.x);
       const ys = corners.map((c) => c.y);
@@ -1996,6 +2004,8 @@ ${stack}`;
   // src/adjustable-grid-labels/page.js
   function runPage(guard, { version: scriptVersion, skips }) {
     const { saved, labels, settings: settingsEntry, pick, button, highlight } = guard.features;
+    let darkNow = null;
+    const isDark = () => darkNow ??= darkPage();
     const removeLabels = () => {
       document.getElementById(GROUP_ID)?.remove();
       document.getElementById(FRAME_ID)?.remove();
@@ -2124,7 +2134,7 @@ ${stack}`;
       if (!following || !firstNumber) return;
       const cells = highlightedCells();
       if (settings.highlight) {
-        const fill = highlightFill(settings, darkPage());
+        const fill = highlightFill(settings, isDark());
         firstNumber.before(...selectionBands(cells, Framework.app.svgRenderer.constructor.CellSize, labelBands, drawnLabels).map(({ x, y, width, height }) => {
           const band = document.createElementNS(SVG_NS, "rect");
           band.setAttribute("class", BAND_CLASS);
@@ -2251,7 +2261,9 @@ ${stack}`;
     ].join("\n");
     function cellUnder(event) {
       const svg = Framework.app.svgRenderer.getElem();
-      const at = new window.DOMPoint(event.clientX, event.clientY).matrixTransform(svg.getScreenCTM().inverse());
+      const toBoard = svg.getScreenCTM()?.inverse();
+      if (!toBoard) return null;
+      const at = new window.DOMPoint(event.clientX, event.clientY).matrixTransform(toBoard);
       return cellAtPoint(at, app.puzzle, Framework.app.svgRenderer.constructor.CellSize);
     }
     let endPick = null;
@@ -2639,11 +2651,11 @@ ${stack}`;
         });
       });
       const followDarkPage = () => {
-        let wasDark = darkPage();
+        darkNow = darkPage();
         watchPageStyles(() => {
-          const dark = (labels.off ? button : labels).run(darkPage, () => wasDark);
-          if (dark === wasDark) return;
-          wasDark = dark;
+          const dark = (labels.off ? button : labels).run(darkPage, () => darkNow);
+          if (dark === darkNow) return;
+          darkNow = dark;
           paintLabels();
           button.run(showButtonState);
         }, { attributes: true });
@@ -2656,7 +2668,7 @@ ${stack}`;
   }
 
   // src/adjustable-grid-labels/adjustable-grid-labels.js
-  var VERSION = "0.8.71";
+  var VERSION = "0.8.72";
   var SCRIPT_ID = "adjustable-grid-labels";
   var pageSkips = {};
   var FEATURES = {

@@ -27,6 +27,9 @@ import { loadPick, savePick, forgetPick, loadLabelledRange, saveLabelledRange, f
  */
 export function runPage (guard, { version: scriptVersion, skips }) {
   const { saved, labels, settings: settingsEntry, pick, button, highlight } = guard.features
+  // The dark state `followDarkPage` keeps, read once before it first runs; a cell click reads it and no computed style.
+  let darkNow = null
+  const isDark = () => (darkNow ??= darkPage())
   const removeLabels = () => {
     document.getElementById(GROUP_ID)?.remove()
     document.getElementById(FRAME_ID)?.remove()
@@ -163,7 +166,7 @@ export function runPage (guard, { version: scriptVersion, skips }) {
     if (!following || !firstNumber) return
     const cells = highlightedCells()
     if (settings.highlight) {
-      const fill = highlightFill(settings, darkPage())
+      const fill = highlightFill(settings, isDark())
       firstNumber.before(...selectionBands(cells, Framework.app.svgRenderer.constructor.CellSize, labelBands, drawnLabels).map(({ x, y, width, height }) => {
         const band = document.createElementNS(SVG_NS, 'rect')
         band.setAttribute('class', BAND_CLASS)
@@ -308,7 +311,10 @@ export function runPage (guard, { version: scriptVersion, skips }) {
   ].join('\n')
   function cellUnder (event) {
     const svg = Framework.app.svgRenderer.getElem()
-    const at = new window.DOMPoint(event.clientX, event.clientY).matrixTransform(svg.getScreenCTM().inverse())
+    // A board with no screen matrix (not rendered) has no cell under the pointer.
+    const toBoard = svg.getScreenCTM()?.inverse()
+    if (!toBoard) return null
+    const at = new window.DOMPoint(event.clientX, event.clientY).matrixTransform(toBoard)
     return cellAtPoint(at, app.puzzle, Framework.app.svgRenderer.constructor.CellSize)
   }
 
@@ -706,12 +712,12 @@ export function runPage (guard, { version: scriptVersion, skips }) {
     // Dark Page can turn on, off or change its color while the page is open; the labels and the button's icon follow. One watch for both,
     // set up under the button when the labels are off.
     const followDarkPage = () => {
-      let wasDark = darkPage()
+      darkNow = darkPage()
       watchPageStyles(() => {
         // Guarded by whichever feature still runs, so one turning off leaves the other following.
-        const dark = (labels.off ? button : labels).run(darkPage, () => wasDark)
-        if (dark === wasDark) return
-        wasDark = dark
+        const dark = (labels.off ? button : labels).run(darkPage, () => darkNow)
+        if (dark === darkNow) return
+        darkNow = dark
         paintLabels()
         button.run(showButtonState)
       }, { attributes: true })

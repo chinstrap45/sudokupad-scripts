@@ -118,14 +118,22 @@ export const READERS = pasteReaders(SETTING_ROWS)
 // anything else is 2. The old keys go, and a choice already there stands.
 const OLD_SIDE_KEYS = SIDES.map((side) => KEY_PREFIX + side)
 const sidesFromOld = (isOn) => (SIDES.every(isOn) ? 4 : 2)
+// Saves the old keys' choice as `SIDES_KEY`; true when it reads back (or nothing was there to move), so the old keys are safe to remove. A write the browser
+// refused leaves them, and the next load reads the choice again.
+/** @param {Store} store */
+function moveSides (store) {
+  if (!OLD_SIDE_KEYS.some((key) => store.getData(key) != null)) return false
+  if (store.getData(SIDES_KEY) != null) return true
+  const row = SETTING_ROWS.find((one) => one.key === SIDES_KEY)
+  const on = Object.fromEntries(SIDES.map((side) => [side, loadEnveloped(store, { key: KEY_PREFIX + side, read: savedBoolean }).value ?? true]))
+  const chosen = sidesFromOld((side) => on[side])
+  saveRow(store, row, chosen)
+  return chosen === row.fallback || loadEnveloped(store, row).value === chosen
+}
+const dropOldSides = (store) => OLD_SIDE_KEYS.forEach((key) => store.removeData(key))
 /** @param {Store} store */
 export function migrateSides (store) {
-  if (!OLD_SIDE_KEYS.some((key) => store.getData(key) != null)) return
-  if (store.getData(SIDES_KEY) == null) {
-    const on = Object.fromEntries(SIDES.map((side) => [side, loadEnveloped(store, { key: KEY_PREFIX + side, read: savedBoolean }).value ?? true]))
-    saveRow(store, SETTING_ROWS.find((row) => row.key === SIDES_KEY), sidesFromOld((side) => on[side]))
-  }
-  OLD_SIDE_KEYS.forEach((key) => store.removeData(key))
+  if (moveSides(store)) dropOldSides(store)
 }
 
 // A new install's look is quiet (#1519), and an install from before it keeps the one it had: on the first run of that version, a browser that holds any
@@ -150,7 +158,7 @@ export function upgradeSaved (store) {
   const earlier = !holds(LOOK_KEY) && EARLIER_KEYS.some(holds)
   // `migrateSides` saves the old side keys' choice itself, as no key when it is the default.
   const hadOldSides = OLD_SIDE_KEYS.some(holds)
-  migrateSides(store)
+  const sidesSaved = moveSides(store)
   if (earlier) {
     const rows = SETTING_ROWS.filter((row) => row.name in EARLIER_LOOK && !(hadOldSides && row.name === 'sides'))
     rows.filter((row) => neverChosen(store, row)).forEach((row) => saveRow(store, row, EARLIER_LOOK[row.name]))
@@ -158,6 +166,8 @@ export function upgradeSaved (store) {
     if (!rows.every((row) => loadEnveloped(store, row).value !== undefined)) return
   }
   saveEnveloped(store, LOOK_KEY, true)
+  // The old keys go once the choice and the mark both landed: a refused mark runs the upgrade again, which still needs them.
+  if (sidesSaved && loadEnveloped(store, { key: LOOK_KEY, read: Boolean }).value === true) dropOldSides(store)
 }
 
 // The same rule for pasted text, whose old keys hold plain values.

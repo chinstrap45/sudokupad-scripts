@@ -615,6 +615,41 @@ test('upgradeSaved: a write the browser refused leaves it to run again', () => {
   assert.notEqual(store.getData(LOOK_KEY), null)
 })
 
+const refusing = (store, refused) => ({ ...store, setData: (key, value) => { if (!refused.includes(key)) store.setData(key, value) } })
+const OLD_KEYS = ['top', 'bottom', 'left', 'right'].map((side) => `AdjustableGridLabels_${side}`)
+const allOn = () => [old('top', true), old('bottom', true), old('left', true), old('right', true)]
+
+test('migrateSides: a choice the browser refused leaves the old side keys, so the next load reads it', () => {
+  const store = fakeStore(Object.fromEntries(allOn()))
+  migrateSides(refusing(store, ['AdjustableGridLabels_sides']))
+  assert.ok(OLD_KEYS.every((key) => store.getData(key) !== null))
+  migrateSides(store)
+  assert.deepEqual(store.data, { AdjustableGridLabels_sides: { v: 0, data: 4 } })
+})
+
+test('upgradeSaved: 4 sides from the old keys survive a refused mark and a refused choice', () => {
+  for (const refused of [[LOOK_KEY], ['AdjustableGridLabels_sides']]) {
+    const store = fakeStore(Object.fromEntries([...allOn(), ['AdjustableGridLabels_show', { v: 0, data: false }]]))
+    quietly(() => upgradeSaved(refusing(store, refused)))
+    assert.ok(OLD_KEYS.every((key) => store.getData(key) !== null), refused.join())
+    quietly(() => upgradeSaved(store))
+    assert.equal(readSettings(store).sides, 4)
+    assert.notEqual(store.getData(LOOK_KEY), null)
+    assert.ok(OLD_KEYS.every((key) => store.getData(key) === null))
+  }
+})
+
+test('upgradeSaved: 2 sides from the old keys survive a refused mark, and the next load does not take the earlier 4', () => {
+  for (const extra of [[], [['AdjustableGridLabels_show', { v: 0, data: false }]]]) {
+    const store = fakeStore(Object.fromEntries([old('bottom', false), ...extra]))
+    quietly(() => upgradeSaved(refusing(store, [LOOK_KEY])))
+    assert.notEqual(store.getData(OLD_KEYS[1]), null)
+    quietly(() => upgradeSaved(store))
+    assert.equal(readSettings(store).sides, 2)
+    assert.notEqual(store.getData(LOOK_KEY), null)
+  }
+})
+
 test('upgradedSides: pasted old keys become the choice by the same rule, and a pasted choice wins', () => {
   assert.deepEqual(upgradedSides({ AdjustableGridLabels_top: true, AdjustableGridLabels_bottom: true, AdjustableGridLabels_left: true, AdjustableGridLabels_right: true, AdjustableGridLabels_bold: false }), { AdjustableGridLabels_sides: 4, AdjustableGridLabels_bold: false })
   assert.deepEqual(upgradedSides({ AdjustableGridLabels_bottom: false }), { AdjustableGridLabels_sides: 2 })

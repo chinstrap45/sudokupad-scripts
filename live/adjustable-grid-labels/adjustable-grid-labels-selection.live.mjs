@@ -160,6 +160,20 @@ describe('Adjustable Grid Labels\' selection highlight', { concurrency: false },
       assert.equal(await p.locator(BANDS).count(), 0)
     })
 
+    it('a cell click reads no computed style of the page for the dark state', async () => {
+      await p.evaluate(() => {
+        window.__bodyStyleReads = 0
+        const real = window.getComputedStyle
+        window.getComputedStyle = function (element, ...rest) {
+          if (element === document.body) window.__bodyStyleReads++
+          return real.call(this, element, ...rest)
+        }
+      })
+      await clickCell(p, 2, 2)
+      await bandsAre(p, 4)
+      assert.equal(await p.evaluate(() => window.__bodyStyleReads), 0)
+    })
+
     it('the band is the normal page\'s soft dark one, 8%', async () => {
       await clickCell(p, 4, 4)
       const [first] = await bandsAre(p, 4)

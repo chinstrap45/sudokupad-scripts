@@ -33,7 +33,9 @@ export function drawnBoxes (svg) {
   const skipped = [GROUP_ID, FRAME_ID, SUDOKUPAD_LABELS_ID, ...SOLVER_LAYER_IDS]
   return [...svg.children].filter((child) => !skipped.includes(child.id) && typeof child.getBBox === 'function').flatMap((child) => {
     const { x, y, width, height } = child.getBBox()
-    const matrix = toBoard.multiply(child.getScreenCTM())
+    const own = child.getScreenCTM()
+    if (!own) return []
+    const matrix = toBoard.multiply(own)
     const corners = [[x, y], [x + width, y], [x, y + height], [x + width, y + height]].map(([cx, cy]) => new window.DOMPoint(cx, cy).matrixTransform(matrix))
     const xs = corners.map((c) => c.x)
     const ys = corners.map((c) => c.y)
