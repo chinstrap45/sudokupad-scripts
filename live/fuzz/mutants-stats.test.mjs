@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
-import { mutantLoadProblem, mutantTables, mutantVerdict } from './mutants-stats.mjs'
+import { mutantLoadProblem, mutantTables, mutantVerdict, outcomeOf, wrongMark } from './mutants-stats.mjs'
 
 const run = (caught, seconds, reached) => ({ caught, seconds, reached })
 
@@ -19,6 +19,19 @@ test('an invisible mutant no seed caught is invisible, whether or not a hunt ran
   assert.equal(mutantVerdict([run(false, 30, false)], { invisible: true }), 'invisible')
   assert.equal(mutantVerdict([run(false, 30, true), run(true, 4)], { invisible: true }), 'caught')
   assert.equal(mutantVerdict([], { loadError: true, invisible: true }), 'load-error')
+})
+
+test('an outcome takes its verdict from the mutant\'s own marking', () => {
+  assert.equal(outcomeOf({ file: 'a.user.js', family: 'deletion', invisible: 'rel' }, [run(false, 30, true)]).verdict, 'invisible')
+  assert.equal(outcomeOf({ file: 'a.user.js', family: 'deletion' }, [run(false, 30, true)]).verdict, 'missed')
+})
+
+test('a marking is called wrong only by a catch of a marked mutant that replays', () => {
+  const marked = { id: 'm1', invisible: 'rel' }
+  assert.match(wrongMark(marked, [run(true, 4)]), /m1.*\(rel\) is wrong/)
+  assert.equal(wrongMark(marked, [{ ...run(true, 4), replayed: false }]), null)
+  assert.equal(wrongMark(marked, [run(false, 30, true)]), null)
+  assert.equal(wrongMark({ id: 'm2' }, [run(true, 4)]), null)
 })
 
 test('a mutant that crashed at load is a load error whatever its runs', () => {

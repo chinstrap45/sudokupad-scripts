@@ -7,6 +7,8 @@
 const GAMUT = 'differs only for a color channel that comes out exactly GAMUT_EDGE outside the range'
 /** @type {{ file: string, family: string, original: string, at: string, why: string }[]} */
 export const REVIEWED = [
+  { file: 'pen-tool-extras.user.js', family: 'relational', original: '>=', at: 'x >= -GAMUT_EDGE', why: GAMUT },
+  { file: 'pen-tool-extras.user.js', family: 'relational', original: '<=', at: 'x <= 1 + GAMUT_EDGE', why: GAMUT },
   { file: 'text-anywhere.user.js', family: 'relational', original: '>=', at: 'x >= -GAMUT_EDGE', why: GAMUT },
   { file: 'text-anywhere.user.js', family: 'relational', original: '<=', at: 'x <= 1 + GAMUT_EDGE', why: GAMUT }
 ]
@@ -19,14 +21,46 @@ const READS = ['String', 'querySelector', 'querySelectorAll', 'getElementById', 
 
 const childrenOf = (node) => Object.values(node).flat().filter((c) => c && typeof c.type === 'string')
 
-function walk (node, visit) {
+export function walk (node, visit) {
   visit(node)
   for (const child of childrenOf(node)) walk(child, visit)
 }
 
 const propertyName = (node) => node.type === 'MemberExpression' && !node.computed ? node.property.name : undefined
+const isAriaProperty = (name) => /^aria[A-Z]/.test(name ?? '')
+const attributeSelector = (name) => new RegExp(`\\[\\s*${name}\\b`)
+const escaped = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+// What a part of a string the code cannot tell is left as.
+const GAP = '\0'
 
-// Every name a declaration pattern binds.
+// The text of `node`, each part the code cannot tell left as a gap. `lookup` gives the initial value of an identifier that never changes.
+function textOf (node, /** @type {(id: any) => any} */ lookup = () => null, seen = new Set()) {
+  if (node.type === 'Literal') return typeof node.value === 'string' ? node.value : GAP
+  if (node.type === 'TemplateLiteral') return node.quasis.map((q, i) => q.value.cooked + (i < node.expressions.length ? textOf(node.expressions[i], lookup, seen) : '')).join('')
+  if (node.type === 'BinaryExpression' && node.operator === '+') return textOf(node.left, lookup, seen) + textOf(node.right, lookup, seen)
+  const init = node.type === 'Identifier' && !seen.has(node.name) && lookup(node)
+  return init ? textOf(init, lookup, new Set([...seen, node.name])) : GAP
+}
+
+// Every string `ast` holds, a template or a `+` as one, with the node it is.
+function stringsIn (ast, lookup) {
+  const strings = []
+  walk(ast, (node) => {
+    const holds = node.type === 'Literal' ? typeof node.value === 'string' : node.type === 'TemplateLiteral' || (node.type === 'BinaryExpression' && node.operator === '+')
+    if (holds) strings.push({ node, text: textOf(node, lookup) })
+  })
+  return strings
+}
+
+// Whether a selector in `text` builds, around a part the code cannot tell, a name that may be `name`: `.te-${kind}` may be `.te-tray`. `sigil` is what starts such a name.
+// A gap that is the whole name is not counted: the name then has to reach it from somewhere, which the other checks see.
+const mayBuild = (text, sigil, name) => [...text.matchAll(new RegExp(`${sigil}([\\w-]*\0[\\w\0-]*)`, 'g'))]
+  .some(([, built]) => built.replaceAll(GAP, '') !== '' && new RegExp(`^${built.split(GAP).map(escaped).join('.*')}$`).test(name))
+
+// The strings of another script, whose selectors may read what this one sets, since the scripts run on one page (Dark Page styles the trays of others).
+/** @param {any} ast @returns {string[]} */
+export const stringsOf = (ast) => stringsIn(ast).map(({ text }) => text)
+
 function namesOf (pattern) {
   if (!pattern) return []
   if (pattern.type === 'Identifier') return [pattern]
@@ -84,9 +118,8 @@ function bindingsOf (ast) {
   return bindingOf
 }
 
-// The reason the deletion of the expression statement `expression` of the script `ast` is invisible, or undefined.
-/** @param {any} ast @returns {(expression: any) => 'export' | 'rel' | 'aria' | 'name' | undefined} */
-export function invisibility (ast) {
+/** @param {any} ast @param {string[]} [elsewhere] the strings of the scripts that run beside it (`stringsOf`) @returns {(expression: any) => 'export' | 'rel' | 'aria' | 'name' | undefined} */
+export function invisibility (ast, elsewhere = []) {
   const bindingOf = bindingsOf(ast)
 
   const isElement = (node) => {
@@ -94,16 +127,14 @@ export function invisibility (ast) {
     return Boolean(binding && !binding.assigned && binding.init?.type === 'CallExpression' && /^createElement(NS)?$/.test(propertyName(binding.init.callee) ?? ''))
   }
 
-  // The string `node` holds, or null when the code cannot tell. `seen` stops a binding that reads itself.
-  const valueOf = (node, seen = new Set()) => {
-    if (node.type === 'Literal') return typeof node.value === 'string' ? node.value : null
-    if (node.type === 'TemplateLiteral') {
-      const parts = node.expressions.map((e) => valueOf(e, seen))
-      return parts.includes(null) ? null : node.quasis.map((q, i) => q.value.cooked + (parts[i] ?? '')).join('')
-    }
-    const binding = node.type === 'Identifier' && bindingOf.get(node)
-    if (!binding || binding.assigned || !binding.init || seen.has(binding)) return null
-    return valueOf(binding.init, new Set([...seen, binding]))
+  const lookup = (node) => {
+    const binding = bindingOf.get(node)
+    return binding && !binding.assigned ? binding.init : null
+  }
+  // The string `node` holds, or null when the code cannot tell.
+  const valueOf = (node) => {
+    const text = textOf(node, lookup)
+    return text.includes(GAP) ? null : text
   }
 
   const isPure = (node) => {
@@ -135,19 +166,22 @@ export function invisibility (ast) {
     if (node.type === 'CallExpression' && ['setAttribute', 'removeAttribute'].includes(propertyName(node.callee)) && node.arguments[0]) written.add(node.arguments[0])
   })
 
-  // Every string the script holds (a template with the parts the code cannot tell left as a gap), and every `.ariaX` it reads.
-  const strings = []
+  // Every `.ariaX` the script reads, and whether it reads an element's attributes whole.
   const ariaReads = new Set()
+  let readsAll = false
   walk(ast, (node) => {
-    if (node.type === 'Literal' && typeof node.value === 'string') strings.push({ node, text: node.value })
-    if (node.type === 'TemplateLiteral') strings.push({ node, text: node.quasis.map((q, i) => q.value.cooked + (i < node.expressions.length ? valueOf(node.expressions[i]) ?? '\0' : '')).join('') })
-    if (node.type === 'MemberExpression' && !written.has(node) && /^aria[A-Z]/.test(propertyName(node) ?? '')) ariaReads.add(propertyName(node))
+    if (node.type !== 'MemberExpression' || written.has(node)) return
+    if (isAriaProperty(propertyName(node))) ariaReads.add(propertyName(node))
+    // The page's whole text is read once for SudokuPad's version, and no element of a script's is read by it.
+    if (['attributes', 'outerHTML'].includes(propertyName(node)) && propertyName(node.object) !== 'documentElement') readsAll = true
   })
 
-  const readsAttribute = (name) => strings.some(({ node, text }) => !written.has(node) && (text === name || new RegExp(`\\[\\s*${name}\\b`).test(text)))
+  const strings = stringsIn(ast, lookup)
+  const readsAttribute = (name) => elsewhere.some((text) => attributeSelector(name).test(text)) ||
+    strings.some(({ node, text }) => !written.has(node) && (text === name || attributeSelector(name).test(text) || mayBuild(text, '\\[\\s*', name)))
   // `ariaLabel` is the property of `aria-label`, `ariaValueNow` of `aria-valuenow`.
   const propertyOf = (attribute) => [...ariaReads].some((p) => p.toLowerCase() === attribute.replace('-', ''))
-  const ariaUnread = (attribute) => !readsAttribute(attribute) && !propertyOf(attribute)
+  const ariaUnread = (attribute) => !readsAll && !readsAttribute(attribute) && !propertyOf(attribute)
 
   // Whether nothing else in the script can find the element by the id or class `value` gives it.
   const nameUnread = (value, attribute) => {
@@ -158,8 +192,10 @@ export function invisibility (ast) {
     const own = new Set()
     for (const node of [...writes, ...(binding ? [binding.init] : [])]) walk(node, (n) => own.add(n))
     // A selector on part of the attribute (`[class^=...]`) may match any name.
-    if (strings.some(({ text }) => new RegExp(`\\[\\s*${attribute}\\b`).test(text))) return false
-    return name.trim().split(/\s+/).every((token) => !strings.some(({ node, text }) => !own.has(node) && text.includes(token)))
+    if (strings.some(({ text }) => attributeSelector(attribute).test(text))) return false
+    const sigil = attribute === 'id' ? '#' : '\\.'
+    return name.trim().split(/\s+/).every((token) => !strings.some(({ node, text }) => !own.has(node) && (text.includes(token) || mayBuild(text, sigil, token))) &&
+      !elsewhere.some((text) => new RegExp(`${sigil}${escaped(token)}(?![\\w-])`).test(text) || mayBuild(text, sigil, token)))
   }
 
   return (expression) => {
@@ -173,7 +209,7 @@ export function invisibility (ast) {
     const property = propertyName(expression.left) ?? ''
     const value = expression.right
     if (property === 'rel') return value.type === 'Literal' && String(value.value).split(' ').every((r) => LINK_RELATIONS.includes(r)) ? 'rel' : undefined
-    if (/^aria[A-Z]/.test(property)) return isPure(value) && ariaUnread(`aria-${property.slice(4).toLowerCase()}`) ? 'aria' : undefined
+    if (isAriaProperty(property)) return isPure(value) && ariaUnread(`aria-${property.slice(4).toLowerCase()}`) ? 'aria' : undefined
     if (property === 'id' || property === 'className') return nameUnread(value, property === 'id' ? 'id' : 'class') ? 'name' : undefined
   }
 }

@@ -2,8 +2,9 @@
 /* eslint-disable no-template-curly-in-string */
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import { parse } from 'acorn'
 import { SCRIPT_FILES, scriptSource } from '../session.mjs'
-import { REVIEWED } from './invisible.mjs'
+import { invisibility, REVIEWED, stringsOf } from './invisible.mjs'
 import { mutantsOf } from './mutants.mjs'
 
 // Why the deletion of `statement` is invisible in a script that declares `before` and also runs `after`, or undefined when it is not.
@@ -31,16 +32,44 @@ test('rel: a link relation a player never sees is invisible, and a stylesheet re
 
 test('aria: an aria attribute nothing in the script reads is invisible, and one a stylesheet, selector or call reads is not', () => {
   assert.equal(why("box.setAttribute('aria-label', 'Close')"), 'aria')
-  assert.equal(why("box.querySelector('b').setAttribute('aria-pressed', String(on === 1))"), 'aria')
+  assert.equal(why("box.querySelector('b').setAttribute('aria-level', String(on === 1))"), 'aria')
   assert.equal(why("link.ariaLabel = 'Close'"), 'aria')
   assert.equal(why("box.setAttribute('aria-label', 'Close')", "for (const [name, value] of [['aria-label', title]]) link.setAttribute(name, value)"), 'aria')
-  assert.equal(why("box.setAttribute('aria-label', 'Close')", "for (const name of ['aria-label', 'aria-pressed']) say(box.getAttribute(name))"), undefined)
-  assert.equal(why("box.setAttribute('aria-pressed', 'true')", "css('[aria-pressed=\"true\"] { color: red }')"), undefined)
-  assert.equal(why("box.setAttribute('aria-pressed', 'true')", 'box.matches(`.x[aria-pressed]`)'), undefined)
-  assert.equal(why("box.setAttribute('aria-disabled', 'true')", "box.getAttribute('aria-disabled')"), undefined)
+  assert.equal(why("box.setAttribute('aria-label', 'Close')", "for (const name of ['aria-label', 'aria-level']) say(box.getAttribute(name))"), undefined)
+  assert.equal(why("box.setAttribute('aria-level', 'true')", "css('[aria-level=\"true\"] { color: red }')"), undefined)
+  assert.equal(why("box.setAttribute('aria-level', 'true')", 'box.matches(`.x[aria-level]`)'), undefined)
+  assert.equal(why("box.setAttribute('aria-valuenow', 'true')", "box.getAttribute('aria-valuenow')"), undefined)
   assert.equal(why("link.ariaLabel = 'Close'", 'say(link.ariaLabel)'), undefined)
   assert.equal(why("box.setAttribute('title', 'Close')"), undefined)
   assert.equal(why("box.setAttribute(name, 'Close')"), undefined)
+})
+
+test('a selector the code builds may read the name, so the name is visible', () => {
+  const names = "const PREFIX = 'te-'\n  const TRAY = `${PREFIX}tray`"
+  assert.equal(why('link.className = TRAY', "box.querySelector('.' + PREFIX + 'tray')", names), undefined)
+  assert.equal(why('link.className = TRAY', 'css((kind) => `.${PREFIX}${kind} {}`)', names), undefined)
+  assert.equal(why('link.className = TRAY', 'css((kind) => `.${kind} {}`)', names), 'name')
+  assert.equal(why('link.className = TRAY', 'css((kind) => `.te-${kind} {}`)', names), undefined)
+  assert.equal(why('box.id = TRAY', 'css((kind) => `#${kind}-tray {}`)', "const TRAY = 'te-tray'"), undefined)
+  assert.equal(why('box.id = TRAY', 'css((kind) => `#${kind}-menu {}`)', "const TRAY = 'te-tray'"), 'name')
+  assert.equal(why("link.className = 'hook'", "css('.ho' + 'ok {}')"), undefined)
+  assert.equal(why("box.setAttribute('aria-level', 'true')", "css('[aria-' + 'level] {}')"), undefined)
+  assert.equal(why("box.setAttribute('aria-level', 'true')", 'css((state) => `[data-${state}] {}`)'), 'aria')
+  assert.equal(why("box.setAttribute('aria-level', 'true')", 'css((state) => `[aria-lev${state}] {}`)'), undefined)
+  assert.equal(why("box.setAttribute('aria-label', 'x')", 'say(box.outerHTML)'), undefined)
+  assert.equal(why("box.setAttribute('aria-label', 'x')", 'say([...box.attributes])'), undefined)
+  assert.equal(why("box.setAttribute('aria-label', 'x')", "box.outerHTML = '<b></b>'"), 'aria')
+  // The whole page's text, read for SudokuPad's version, is read before any script has drawn.
+  assert.equal(why("box.setAttribute('aria-label', 'x')", 'say(document.documentElement.outerHTML)'), 'aria')
+})
+
+test('a name or attribute another script selects is visible, since the scripts run on one page', () => {
+  const ast = (code) => parse(code, { ecmaVersion: 'latest' })
+  const script = ast("const a = document.createElement('a'); a.className = 'te-tray'; a.setAttribute('aria-pressed', 'true')")
+  const marks = (other) => script.body.slice(1).map((statement) => invisibility(script, stringsOf(ast(other)))(/** @type {any} */ (statement).expression))
+  assert.deepEqual(marks("css('.te-other { color: red }')"), ['name', 'aria'])
+  assert.deepEqual(marks("css('.te-tray[aria-pressed] { color: red }')"), [undefined, undefined])
+  assert.deepEqual(marks('css((tray) => `.te-${tray} {}`)'), [undefined, 'aria'])
 })
 
 test('aria: a value that does something when computed is not invisible', () => {
@@ -71,6 +100,7 @@ test('id and className: a name the code cannot read, or one set on something tha
   assert.equal(why("host.id = 'hook'"), undefined)
   assert.equal(why("link.id = 'hook'", '', 'function f (link) {}'), 'name')
   assert.equal(why('link.className = TRAY', '', "let TRAY = 'a'\n  TRAY = other"), undefined)
+  assert.equal(why("made.id = 'hook'", '', "let made = document.createElement('a')\n  made = saved"), undefined)
 })
 
 test('a parameter that shadows an element of an outer scope is not that element', () => {

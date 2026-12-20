@@ -9,7 +9,7 @@ import { dropReasons, HISTORY_TITLE, DROP_TITLE, lastScore, mergeParts, publishS
 
 const outcome = (file, family, verdict, runs = []) => ({ mutant: { file, family }, verdict, runs })
 const score = ({ caught = 2, missed = 8, plantCatches = 40, hunts = 70 } = {}) => ({
-  scripts: { 'a.user.js': { relational: { caught, missed, unreachable: 3, 'load-error': 1 } } },
+  scripts: { 'a.user.js': { relational: { caught, missed, invisible: 0, unreachable: 3, 'load-error': 1 } } },
   plants: { caught: plantCatches, hunts }
 })
 

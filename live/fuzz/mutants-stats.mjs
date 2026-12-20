@@ -28,6 +28,15 @@ function row (label, outcomes, budget) {
   return [label, String(outcomes.length), ...VERDICTS.map((v) => String(count(v))), seeds, judged.length === 0 ? '-' : secondsText(medianSeconds(judged), budget)]
 }
 
+/** @param {{ file: string, family: string, invisible?: string }} mutant @param {{ caught: boolean, seconds?: number, reached?: boolean }[]} runs */
+export const outcomeOf = (mutant, runs) => ({ mutant, verdict: mutantVerdict(runs, { invisible: Boolean(mutant.invisible) }), runs })
+
+// What to print when a catch that repeats shows a marking wrong, or null.
+/** @param {{ id: string, invisible?: string }} mutant @param {{ caught: boolean, replayed?: boolean }[]} runs */
+export const wrongMark = (mutant, runs) => mutant.invisible && runs.some((r) => r.caught && r.replayed !== false)
+  ? `${mutant.id}: caught, so marking it invisible (${mutant.invisible}) is wrong: fix live/fuzz/invisible.mjs`
+  : null
+
 // `families` is the order of the rows.
 /** @param {Outcome[]} outcomes @param {{ files: string[], families: string[], budget: number }} options */
 export function mutantTables (outcomes, { files, families, budget }) {

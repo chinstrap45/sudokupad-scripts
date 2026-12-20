@@ -13,7 +13,7 @@ import { configOptions, DEFAULT_CONFIG } from './configs.mjs'
 import { createCoverage, neverRunReport } from './coverage.mjs'
 import { fuzz, openTarget } from './fuzz.mjs'
 import { FAMILIES, mutantPlant, mutantReached, mutantsOf, sampleMutants } from './mutants.mjs'
-import { mutantLoadProblem, mutantTables, mutantVerdict } from './mutants-stats.mjs'
+import { mutantLoadProblem, mutantTables, outcomeOf, wrongMark, mutantVerdict } from './mutants-stats.mjs'
 import { FUZZ_PUZZLES } from './puzzle-set.mjs'
 import { seedList, sweep } from './plants-sweep.mjs'
 
@@ -82,9 +82,9 @@ try {
     })
     for (const mutant of loadable) {
       const runs = byConfig[config].filter((r) => r.plant === mutant.id).map((r) => ({ ...r, reached: reached.get(runKey(r.plant, r.seed)) }))
-      const verdict = mutantVerdict(runs, { invisible: Boolean(mutant.invisible) })
-      if (mutant.invisible && verdict === 'caught') console.log(`${mutant.id}: caught, so marking it invisible (${mutant.invisible}) is wrong: fix live/fuzz/invisible.mjs`)
-      outcomes.push({ mutant, verdict, runs })
+      const wrong = wrongMark(mutant, runs)
+      if (wrong) console.log(wrong)
+      outcomes.push(outcomeOf(mutant, runs))
     }
   }
   console.log(`\n${mutantTables(outcomes, { files, families: FAMILIES, budget }).join('\n')}`)

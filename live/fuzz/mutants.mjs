@@ -3,7 +3,7 @@
 // deletion (a call, assignment or update statement dropped). Found on the script's AST with acorn; the files on disk never change. Not a check itself.
 import { parse } from 'acorn'
 import { SCRIPT_FILES, scriptSource } from '../session.mjs'
-import { invisibility, REVIEWED } from './invisible.mjs'
+import { invisibility, REVIEWED, stringsOf, walk } from './invisible.mjs'
 
 export const FAMILIES = ['relational', 'conditional', 'deletion']
 
@@ -16,11 +16,10 @@ const TESTED = new Set(['IfStatement', 'ConditionalExpression', 'WhileStatement'
 
 const parseScript = (code) => parse(code, { ecmaVersion: 'latest', sourceType: 'script', locations: true })
 
-function walk (node, visit) {
-  visit(node)
-  for (const value of Object.values(node)) {
-    for (const child of Array.isArray(value) ? value : [value]) if (child && typeof child.type === 'string') walk(child, visit)
-  }
+const scriptStrings = new Map()
+const stringsOfScript = (file) => {
+  if (!scriptStrings.has(file)) scriptStrings.set(file, stringsOf(parseScript(scriptSource(file))))
+  return scriptStrings.get(file)
 }
 
 // Deleting the call that runs the whole script is no fault of a statement.
@@ -34,9 +33,9 @@ const snippet = (text) => { const one = text.replace(/\s+/g, ' '); return one.le
 export function mutantsOf (file, code) {
   /** @type {{ family: string, start: number, end: number, text: string, line: number, reachAt: number, invisible?: string }[]} */
   const edits = []
-  const add = (/** @type {string} */ family, /** @type {number} */ start, /** @type {number} */ end, /** @type {string} */ text, /** @type {number} */ line, reachAt = start, /** @type {string | undefined} */ invisible = undefined) => edits.push({ family, start, end, text, line, reachAt, invisible })
+  const add = (/** @type {string} */ family, /** @type {number} */ start, /** @type {number} */ end, /** @type {string} */ text, /** @type {number} */ line, /** @type {{ reachAt?: number, invisible?: string }} */ { reachAt = start, invisible } = {}) => edits.push({ family, start, end, text, line, reachAt, invisible })
   const ast = parseScript(code)
-  const invisible = invisibility(ast)
+  const invisible = invisibility(ast, SCRIPT_FILES.filter((other) => other !== file).flatMap(stringsOfScript))
   walk(ast, (node) => {
     const line = node.loc.start.line
     if (node.type === 'BinaryExpression' && RELATIONAL[node.operator]) {
@@ -45,10 +44,10 @@ export function mutantsOf (file, code) {
     }
     if (node.type === 'LogicalExpression' && LOGICAL[node.operator]) {
       const at = code.indexOf(node.operator, node.left.end)
-      add('conditional', at, at + node.operator.length, LOGICAL[node.operator], line, node.start)
+      add('conditional', at, at + node.operator.length, LOGICAL[node.operator], line, { reachAt: node.start })
     }
     if (TESTED.has(node.type)) add('conditional', node.test.start, node.test.end, `!(${code.slice(node.test.start, node.test.end)})`, line)
-    if (node.type === 'ExpressionStatement' && !node.directive && DELETABLE.has(node.expression.type) && !isIife(node.expression)) add('deletion', node.start, node.end, ';', line, node.start, invisible(node.expression))
+    if (node.type === 'ExpressionStatement' && !node.directive && DELETABLE.has(node.expression.type) && !isIife(node.expression)) add('deletion', node.start, node.end, ';', line, { invisible: invisible(node.expression) })
   })
   const lines = code.split('\n')
   const reviewed = (e) => REVIEWED.some((r) => r.file === file && r.family === e.family && r.original === code.slice(e.start, e.end) && lines[e.line - 1].includes(r.at))
