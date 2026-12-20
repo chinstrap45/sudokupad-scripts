@@ -131,8 +131,8 @@ test('a link to another site, to SudokuPad\'s root or too long to be a short id,
 test('a page with no difficulty picture, or one that is no puzzle page, gives nothing', () => {
   assert.equal(readPuzzlePage(lmdPage({ text: anchor('https://sudokupad.app/abc'), level: 'N/A' })), null)
   assert.equal(readPuzzlePage('<div class="rightcolumn"><p>a list</p></div>'), null)
-  // A picture of a level in the setter's own text is not the puzzle's difficulty.
-  assert.equal(readPuzzlePage(lmdPage({ text: '<img src="/Raetselportal/bilder/level2.png">', level: '' })), null)
+  // A level picture in the setter's own text is not the puzzle's difficulty, even in a column of its own.
+  assert.equal(readPuzzlePage(lmdPage({ text: '<div class="rightcolumn"><img src="/Raetselportal/bilder/level2.png"></div>', level: '' })), null)
 })
 
 test('a row takes the difficulty saved under its short id or its puzzle id, and has none when neither is saved', () => {
