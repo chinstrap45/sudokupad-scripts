@@ -323,7 +323,7 @@ describe('the rules', () => {
   })
 
   describe('undo-keeps-mode', () => {
-    const shown = (mode, cells = [['']]) => ({ colorByDigit: colorByDigit(mode, cells) })
+    const shown = (mode, /** @type {any[][]} */ cells = [['']]) => ({ colorByDigit: colorByDigit(mode, cells) })
     it('reports an Undo that moved the mode button and no cell color, either way', () => {
       assert.deepEqual(check('undo-keeps-mode', shown('Off'), { before: shown('On'), action: 'undo' }), ['an Undo took the mode from On to Off and changed no cell\'s color'])
       assert.deepEqual(check('undo-keeps-mode', shown('On', [['', ['5']]]), { before: shown('Off', [['', ['5']]]), action: 'undo' }), ['an Undo took the mode from Off to On and changed no cell\'s color'])
