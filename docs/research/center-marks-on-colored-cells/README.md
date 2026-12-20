@@ -50,7 +50,64 @@ Large digits did not change its measured width, so the plain width is used, whic
 Playwright's Firefox 157 sets the same digits at other widths (#1813), measured the same way, on the recording's board, at viewports
 from 800x600 to 2560x1440 and every size from 100 to 150% of SudokuPad's own, the widest reading kept: 1 to 10 digits are 11.92,
 23.83, 35.75, 47.67, 59.56, 57.83, 62.63, 63.58, 62.63 and 64.62 px, and under Large digits 1 to 5 are 12.92, 25.83, 38.75, 51.67
-and 64.59 and 9 is 58.16. Chromium's widths above are read at 100%; at some other sizes its hinting sets a 7 to 10 digit mark wider.
+and 64.59 and 9 is 58.16. Chromium's widths above are read with digits rounded to whole pixels; § The Chromium sweep has the wider ones it sets without.
+
+## The Chromium sweep (#1826)
+
+2026-12-20, SudokuPad 0.616.0 from the recording, `center-mark-width-sweep.mjs` in this folder: center marks of 6 to 10 digits, with
+and without Large digits, at every UI Tweaks step from 105 to 150%, at window sizes from 400x400 to 3840x2160 (cells 23.55 to
+212.03 px).
+
+- **The window size changes nothing.** A mark's width over its cell's is the same at every one: Chromium sets the text in board units
+  and scales the board.
+- **Digit rounding does.** Headless Chromium on Linux rounds each digit to a whole pixel, which is what the first widths were read
+  with. Without rounding (`--font-render-hinting=none`), Roboto's 7, 8 and 9 digit marks are 62.49, 63.56 and 62.51 px in a 70.59 px
+  cell, not 61.77, 61.77 and 59.56. The caps from the first widths let a 9-digit mark run 4.4% past its cell (1.5% in Tahoma).
+- **Windows Chrome does not round.** Read in Chris's installed Chrome (headless, Tahoma, forced scale factors 0.67 to 2, one run of text
+  per mark, not in the script): 6 to 10 digits are 0.794, 0.860, 0.874, 0.860 and 0.887 of the cell at every factor, and the first
+  step that spills is 126, 117, 115, 117 and 113%. The old 9-digit cap, 118%, was past it.
+
+**The caps now** take, for each of 6 to 10 digits, the wider of the two Roboto readings: 118, 112, 111, 112 and 106% (under Large
+digits 9 is 118%). The widest mark at each window size, in CSS px, with those caps:
+
+| Window | Roboto, rounded | Tahoma, rounded | Roboto, not rounded | Tahoma, not rounded |
+|---|---|---|---|---|
+| 400x400 | 23.55 in 23.55 (8 digits at 110%) | 23.55 in 23.55 (8 digits at 110%) | 23.51 in 23.55 (8 digits at 115%) | 22.82 in 23.55 (8 digits at 115%) |
+| 500x800 | 52.10 in 52.10 (8 digits at 110%) | 52.10 in 52.10 (8 digits at 110%) | 51.99 in 52.10 (8 digits at 115%) | 50.47 in 52.10 (8 digits at 115%) |
+| 600x600 | 35.26 in 35.26 (8 digits at 110%) | 35.26 in 35.26 (8 digits at 110%) | 35.20 in 35.26 (8 digits at 115%) | 34.16 in 35.26 (8 digits at 115%) |
+| 800x600 | 47.04 in 47.04 (8 digits at 110%) | 47.04 in 47.04 (8 digits at 110%) | 46.95 in 47.04 (8 digits at 115%) | 45.57 in 47.04 (8 digits at 115%) |
+| 1000x700 | 58.82 in 58.82 (8 digits at 110%) | 58.82 in 58.82 (8 digits at 110%) | 58.70 in 58.82 (8 digits at 115%) | 56.98 in 58.82 (8 digits at 115%) |
+| 1024x768 | 60.22 in 60.22 (8 digits at 110%) | 60.22 in 60.22 (8 digits at 110%) | 60.11 in 60.22 (8 digits at 115%) | 58.34 in 60.22 (8 digits at 115%) |
+| 1200x900 | 70.59 in 70.59 (8 digits at 110%) | 70.59 in 70.59 (8 digits at 110%) | 70.45 in 70.59 (8 digits at 115%) | 68.39 in 70.59 (8 digits at 115%) |
+| 1280x720 | 68.03 in 68.03 (8 digits at 110%) | 68.03 in 68.03 (8 digits at 110%) | 67.90 in 68.03 (8 digits at 115%) | 65.91 in 68.03 (8 digits at 115%) |
+| 1366x768 | 72.77 in 72.77 (8 digits at 110%) | 72.77 in 72.77 (8 digits at 110%) | 72.63 in 72.77 (8 digits at 115%) | 70.49 in 72.77 (8 digits at 115%) |
+| 1600x900 | 86.02 in 86.02 (8 digits at 110%) | 86.02 in 86.02 (8 digits at 110%) | 85.85 in 86.02 (8 digits at 115%) | 83.33 in 86.02 (8 digits at 115%) |
+| 1920x1080 | 104.00 in 104.00 (8 digits at 110%) | 104.00 in 104.00 (8 digits at 110%) | 103.80 in 104.00 (8 digits at 115%) | 100.75 in 104.00 (8 digits at 115%) |
+| 2560x1440 | 140.03 in 140.03 (8 digits at 110%) | 140.03 in 140.03 (8 digits at 110%) | 139.76 in 140.03 (8 digits at 115%) | 135.66 in 140.03 (8 digits at 115%) |
+| 3840x2160 | 212.03 in 212.03 (8 digits at 110%) | 212.03 in 212.03 (8 digits at 110%) | 211.62 in 212.03 (8 digits at 115%) | 205.41 in 212.03 (8 digits at 115%) |
+
+With the caps before #1826:
+
+| Window | Roboto, rounded | Tahoma, rounded | Roboto, not rounded | Tahoma, not rounded |
+|---|---|---|---|---|
+| 400x400 | 23.55 in 23.55 (8 digits at 110%) | 23.55 in 23.55 (8 digits at 110%) | 24.58 in 23.55 (9 digits at 120%) | 23.91 in 23.55 (9 digits at 120%) |
+| 500x800 | 52.10 in 52.10 (8 digits at 110%) | 52.10 in 52.10 (8 digits at 110%) | 54.37 in 52.10 (9 digits at 120%) | 52.88 in 52.10 (9 digits at 120%) |
+| 600x600 | 35.26 in 35.26 (8 digits at 110%) | 35.26 in 35.26 (8 digits at 110%) | 36.81 in 35.26 (9 digits at 120%) | 35.80 in 35.26 (9 digits at 120%) |
+| 800x600 | 47.04 in 47.04 (8 digits at 110%) | 47.04 in 47.04 (8 digits at 110%) | 49.10 in 47.04 (9 digits at 120%) | 47.75 in 47.04 (9 digits at 120%) |
+| 1000x700 | 58.82 in 58.82 (8 digits at 110%) | 58.82 in 58.82 (8 digits at 110%) | 61.39 in 58.82 (9 digits at 120%) | 59.71 in 58.82 (9 digits at 120%) |
+| 1024x768 | 60.22 in 60.22 (8 digits at 110%) | 60.22 in 60.22 (8 digits at 110%) | 62.86 in 60.22 (9 digits at 120%) | 61.14 in 60.22 (9 digits at 120%) |
+| 1200x900 | 70.59 in 70.59 (8 digits at 110%) | 70.59 in 70.59 (8 digits at 110%) | 73.68 in 70.59 (9 digits at 120%) | 71.66 in 70.59 (9 digits at 120%) |
+| 1280x720 | 68.03 in 68.03 (8 digits at 110%) | 68.03 in 68.03 (8 digits at 110%) | 71.01 in 68.03 (9 digits at 120%) | 69.06 in 68.03 (9 digits at 120%) |
+| 1366x768 | 72.77 in 72.77 (8 digits at 110%) | 72.77 in 72.77 (8 digits at 110%) | 75.95 in 72.77 (9 digits at 120%) | 73.87 in 72.77 (9 digits at 120%) |
+| 1600x900 | 86.02 in 86.02 (8 digits at 110%) | 86.02 in 86.02 (8 digits at 110%) | 89.77 in 86.02 (9 digits at 120%) | 87.32 in 86.02 (9 digits at 120%) |
+| 1920x1080 | 104.00 in 104.00 (8 digits at 110%) | 104.00 in 104.00 (8 digits at 110%) | 108.54 in 104.00 (9 digits at 120%) | 105.57 in 104.00 (9 digits at 120%) |
+| 2560x1440 | 140.03 in 140.03 (8 digits at 110%) | 140.03 in 140.03 (8 digits at 110%) | 146.15 in 140.03 (9 digits at 120%) | 142.15 in 140.03 (9 digits at 120%) |
+| 3840x2160 | 212.03 in 212.03 (8 digits at 110%) | 212.03 in 212.03 (8 digits at 110%) | 221.30 in 212.03 (9 digits at 120%) | 215.24 in 212.03 (9 digits at 120%) |
+
+**Not covered: rounded digits at other device scale factors.** Forced on headless Chromium (0.5 to 3 in steps of 0.05, Roboto),
+rounding goes up at some factors and down at others. UI Tweaks' steps then reach 1.125 of the cell (at factor 0.5; 1.000 at factor
+1, which the harness runs at), and SudokuPad's own 10-digit mark is 1.042 of it at factor 0.6. No cap above 100% holds at every
+factor, so the caps are not set from these. Whether a desktop Linux Chrome rounds this way was not checked. macOS was not measured.
 
 ## What each variant does
 
