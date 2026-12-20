@@ -72,6 +72,10 @@ test('a name or attribute another script selects is visible, since the scripts r
   assert.deepEqual(marks('css((tray) => `.te-${tray} {}`)'), [undefined, 'aria'])
 })
 
+test('the scripts that run beside one are read for it: Dark Page selects a pressed state', () => {
+  assert.equal(why("box.setAttribute('aria-pressed', 'true')"), undefined)
+})
+
 test('aria: a value that does something when computed is not invisible', () => {
   assert.equal(why("box.setAttribute('aria-label', label())"), undefined)
   assert.equal(why("box.setAttribute('aria-label', n++)"), undefined)
