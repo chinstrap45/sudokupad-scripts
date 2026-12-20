@@ -274,6 +274,20 @@ describe('Adjustable Grid Labels\' pick, on an outer-ring grid', { concurrency: 
     assert.equal(await settle(async () => (await board(p)) !== before, true), true, 'a later press on a cell selects it')
   })
 
+  it('a press with no screen matrix ends pick mode and leaves pick mode working', async () => {
+    await open(RING)
+    await startPick(p)
+    await p.evaluate(() => { Framework.app.svgRenderer.getElem().getScreenCTM = () => null })
+    await pressCell(p, 4, 4)
+    await pickModeEnded(p)
+    await p.evaluate(() => { delete Framework.app.svgRenderer.getElem().getScreenCTM })
+    assert.deepEqual(await sidesNow(p), expectedFor([1, 1]))
+    await startPick(p)
+    await pressCell(p, 3, 2)
+    await pickModeEnded(p)
+    assert.deepEqual(await labelsAre(p, expectedFor([3, 2])), expectedFor([3, 2]), 'pick mode still works')
+  })
+
   for (const [name, first] of [['Adjustable Grid Labels', GRID], ['Pen Tool Extras', PEN]]) {
     it(`the pick press leaves no digit, selection, pen mark, erased line or undo step with the pen tool on and ${name} installed first`, async () => {
       await open(RING, { first })
