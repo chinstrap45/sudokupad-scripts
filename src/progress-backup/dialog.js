@@ -37,8 +37,6 @@ const LIST_CSS = [
   `#${BODY_ID} li span + span { font-size: .8rem; opacity: .75; }`
 ].join('\n')
 
-const STATE_WORDS = { solved: 'Solved', 'in progress': 'In progress', 'not known': 'Not known' }
-
 // A title and a setter are the puzzle's own text, so they go in as text, never as HTML.
 function rowElement ({ title, setter, href, state, time }) {
   const link = document.createElement('a')
@@ -49,13 +47,12 @@ function rowElement ({ title, setter, href, state, time }) {
     link.append(span)
   }
   line(title || href)
-  line([setter && `by ${setter}`, STATE_WORDS[state], new Date(time).toLocaleDateString()].filter(Boolean).join(' · '))
+  line([setter && `by ${setter}`, state, new Date(time).toLocaleDateString()].filter(Boolean).join(' · '))
   const item = document.createElement('li')
   item.append(link)
   return item
 }
 
-// The search box and the list under the count line; nothing with no puzzle to list.
 function showList (body, rows) {
   if (rows.length === 0) return
   const search = document.createElement('input')

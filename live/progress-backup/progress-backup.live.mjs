@@ -5,10 +5,10 @@
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { clickCell, placeNote, texts } from '../board.mjs'
-import { gotoPuzzle, newPage, PICTURE_CONTEXT, startPuzzle } from '../page.mjs'
+import { gotoPuzzle, newPage, PICTURE_CONTEXT, saveSettings, startPuzzle } from '../page.mjs'
 import { CLASSIC_SOLUTION, puzzleData, puzzleIdFor, answerTagManager } from '../puzzles.mjs'
 import { PROGRESS_BACKUP_DIALOG } from '../scripts.mjs'
-import { GM_PREFIX, installAtIdle, useBrowser } from '../session.mjs'
+import { addScripts, GM_PREFIX, installAtIdle, useBrowser } from '../session.mjs'
 import { closeDialogWith, openScriptDialog } from '../settings.mjs'
 import { settle } from '../settle.mjs'
 
@@ -67,16 +67,15 @@ const ROWS = `${PROGRESS_BACKUP_DIALOG} li a`
 const openDialog = (p) => openScriptDialog(p, 'Progress Backup', PROGRESS_BACKUP_DIALOG)
 const rowTexts = (p) => p.locator(ROWS).evaluateAll((links) => links.map((link) => [...link.children].map((line) => line.textContent)))
 const stateOf = (line) => line.split(' · ').at(-2)
-// A digit typed, saved and copied.
+const saveAndCopy = (p) => p.evaluate(() => {
+  Framework.app.puzzle.saveProgress(true)
+  window.dispatchEvent(new PageTransitionEvent('pagehide'))
+})
 async function play (p, open, name) {
   await open(name)
   await typeDigit(p, 1, 2, '5')
-  await p.evaluate(() => {
-    Framework.app.puzzle.saveProgress(true)
-    window.dispatchEvent(new PageTransitionEvent('pagehide'))
-  })
+  await saveAndCopy(p)
 }
-// A puzzle with every digit given but the one at row 1, column 3.
 const NEARLY_SOLVED = {
   givens: CLASSIC_GIVENS_BUT_ONE,
   metadata: { title: 'Nearly solved', author: 'Sol', solution: CLASSIC_SOLUTION }
@@ -86,10 +85,7 @@ const solve = async (p) => {
   await typeDigit(p, 0, 2, CLASSIC_SOLUTION[2])
   await p.locator('.dialog', { hasText: 'You solved the puzzle!' }).waitFor()
   await closeDialogWith(p, 'OK', '.dialog')
-  await p.evaluate(() => {
-    Framework.app.puzzle.saveProgress(true)
-    window.dispatchEvent(new PageTransitionEvent('pagehide'))
-  })
+  await saveAndCopy(p)
 }
 
 describe('Progress Backup', { concurrency: 3 }, () => {
@@ -138,6 +134,50 @@ describe('Progress Backup', { concurrency: 3 }, () => {
     await solve(p)
     await openDialog(p)
     assert.equal(stateOf((await rowTexts(p))[0][1]), 'Solved')
+  }))
+
+  it('a solved puzzle opened again keeps its solved mark', () => withPage(async ({ p, open, add }) => {
+    await add('solve', NEARLY_SOLVED)
+    await open('solve')
+    await solve(p)
+    // With no "already solved" dialog on the reload, only the kept record can say solved.
+    await p.evaluate(() => Framework.setSetting('hidesolved', false))
+    await saveSettings(p)
+    await p.reload({ waitUntil: 'load' })
+    // A solved puzzle shows no Start button.
+    await p.waitForFunction(() => Framework.app.puzzle.isCompleted())
+    assert.equal(await p.locator('.dialog', { hasText: 'already solved' }).count(), 0)
+    await openDialog(p)
+    assert.equal(stateOf((await rowTexts(p))[0][1]), 'Solved')
+  }))
+
+  it('a dialog that does not claim a solve does not mark the row solved', () => withPage(async ({ p, open, add }) => {
+    // No solution, no regions and two givens of 3 in the first row, so SudokuPad passes the full grid without calling it solved.
+    await add('clash', { regions: [], givens: CLASSIC_GIVENS_BUT_ONE.map(([r, c, v]) => [r, c, r === 0 && c === 0 ? 3 : v]) })
+    await open('clash')
+    await typeDigit(p, 0, 2, CLASSIC_SOLUTION[2])
+    await p.locator('.dialog', { hasText: 'let you do that' }).waitFor()
+    await closeDialogWith(p, 'OK', '.dialog')
+    await saveAndCopy(p)
+    await openDialog(p)
+    assert.equal(stateOf((await rowTexts(p))[0][1]), 'In progress')
+  }))
+
+  it('added to a page whose solved puzzle is already up, it records the title and the solved mark', () => withPage(async ({ p, open, add }) => {
+    await add('solve', NEARLY_SOLVED)
+    await open('solve')
+    await solve(p)
+    await p.evaluate((prefix) => window.localStorage.removeItem(`${prefix}record_backup-solve`), GM_PREFIX)
+    // A second page of the same site has no script at load, so it is added once the "already solved" dialog is up.
+    const { p: late, errors } = await newPage(p.context())
+    await answerTagManager(late)
+    await late.goto(p.url(), { waitUntil: 'load' })
+    await late.locator('.dialog', { hasText: 'already solved this puzzle' }).waitFor()
+    await addScripts(late, ['progress-backup.user.js'])
+    await closeDialogWith(late, 'View Solution', '.dialog')
+    await openDialog(late)
+    assert.deepEqual((await rowTexts(late)).map(([title, line]) => [title, stateOf(line)]), [['Nearly solved', 'Solved']])
+    assert.deepEqual(errors, [])
   }))
 
   it('reloading a solved puzzle that shows "already solved" marks its row solved', () => withPage(async ({ p, open, add }) => {
@@ -190,10 +230,7 @@ describe('Progress Backup', { concurrency: 3 }, () => {
     await p.locator(BAR).waitFor()
     const moveAndHide = async (digit) => {
       await typeDigit(p, 3, 3, digit)
-      await p.evaluate(() => {
-        Framework.app.puzzle.saveProgress(true)
-        window.dispatchEvent(new PageTransitionEvent('pagehide'))
-      })
+      await saveAndCopy(p)
     }
     await moveAndHide('7')
     assert.equal(await copiedReplay(p, 'first'), replay)

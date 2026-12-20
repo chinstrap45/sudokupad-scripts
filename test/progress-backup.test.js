@@ -69,11 +69,11 @@ test('a notes index that holds no list is warned about, never copied and never s
 })
 
 test('a row is solved by its solved record, in progress once its title is recorded, and not known before', () => {
-  assert.equal(rowState({ title: 'A', solved: true }), 'solved')
-  assert.equal(rowState({ solved: true }), 'solved')
-  assert.equal(rowState({ title: '' }), 'in progress')
-  assert.equal(rowState({ link: 'https://sudokupad.app/a' }), 'not known')
-  assert.equal(rowState(undefined), 'not known')
+  assert.equal(rowState({ title: 'A', solved: true }), 'Solved')
+  assert.equal(rowState({ solved: true }), 'Solved')
+  assert.equal(rowState({ title: '' }), 'In progress')
+  assert.equal(rowState({ link: 'https://sudokupad.app/a' }), 'Not known')
+  assert.equal(rowState(undefined), 'Not known')
 })
 
 const copyAt = (time, extra = {}) => ({ text: JSON.stringify({ time, replay: 'r', ...extra }), time })
@@ -87,9 +87,9 @@ test('the puzzle list has one row a progress copy, newest last played first, wit
     ['progress_packed/id', copyAt(2, { shortid: 'short one' })]
   ], (id) => records[id])
   assert.deepEqual(rows, [
-    { title: '', setter: '', href: 'https://sudokupad.app/new', state: 'not known', time: 3 },
-    { title: '', setter: '', href: 'https://sudokupad.app/short%20one', state: 'not known', time: 2 },
-    { title: 'Old one', setter: 'Ann', href: 'https://sudokupad.app/old-link', state: 'solved', time: 1 }
+    { title: '', setter: '', href: 'https://sudokupad.app/new', state: 'Not known', time: 3 },
+    { title: '', setter: '', href: 'https://sudokupad.app/short%20one', state: 'Not known', time: 2 },
+    { title: 'Old one', setter: 'Ann', href: 'https://sudokupad.app/old-link', state: 'Solved', time: 1 }
   ])
 })
 

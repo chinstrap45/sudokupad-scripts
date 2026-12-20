@@ -10,7 +10,7 @@ export function recordPuzzles (guard) {
   // SudokuPad saves a puzzle's progress under this same text, `undefined` for one with no id.
   const record = (seen) => saveRecord(String(app.puzzle.puzzleId), seen)
   const opened = () => {
-    const puzzle = app.currentPuzzle
+    const puzzle = app.puzzle.currentPuzzle
     if (puzzle) record({ title: String(puzzle.title ?? ''), setter: String(puzzle.author ?? ''), link: window.location.href })
   }
   // `dialognoerrors` follows a check that found no error. With no solution and a sudoku conflict the dialog does not claim a solve.
@@ -18,6 +18,7 @@ export function recordPuzzles (guard) {
   // `dialogsolved` is the "already solved" dialog, which a reload shows only with SudokuPad's Hide Already Solved on.
   app.on('dialogsolved', feature.bind(() => record({ solved: true })))
   app.puzzle.on('loaded', feature.bind(opened))
-  // The puzzle may have loaded before this ran.
+  // The puzzle may have loaded before this ran, and its "already solved" dialog been shown: SudokuPad shows it on this condition.
   opened()
+  if (app.puzzle.currentPuzzle && Framework.getSetting('hidesolved') && app.puzzle.isCompleted()) record({ solved: true })
 }

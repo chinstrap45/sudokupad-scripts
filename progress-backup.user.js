@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Progress Backup
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.1.15
+// @version      0.1.16
 // @author       ChinStrap
 // @description  Keeps a copy of your saved progress and Text Anywhere notes in Tampermonkey's storage, outside the browser's site data, and offers to restore it.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/
@@ -1051,8 +1051,8 @@ ${stack}`;
 
   // src/progress-backup/puzzle-list.js
   function rowState(record) {
-    if (record?.solved) return "solved";
-    return typeof record?.title === "string" ? "in progress" : "not known";
+    if (record?.solved) return "Solved";
+    return typeof record?.title === "string" ? "In progress" : "Not known";
   }
   function puzzleRows(copies, recordOf2) {
     return copies.filter(([key]) => isProgress(key)).map(([key, copy]) => {
@@ -1097,7 +1097,6 @@ ${stack}`;
     `#${BODY_ID} li span { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }`,
     `#${BODY_ID} li span + span { font-size: .8rem; opacity: .75; }`
   ].join("\n");
-  var STATE_WORDS = { solved: "Solved", "in progress": "In progress", "not known": "Not known" };
   function rowElement({ title, setter, href, state, time }) {
     const link = document.createElement("a");
     link.href = href;
@@ -1107,7 +1106,7 @@ ${stack}`;
       link.append(span);
     };
     line(title || href);
-    line([setter && `by ${setter}`, STATE_WORDS[state], new Date(time).toLocaleDateString()].filter(Boolean).join(" \xB7 "));
+    line([setter && `by ${setter}`, state, new Date(time).toLocaleDateString()].filter(Boolean).join(" \xB7 "));
     const item = document.createElement("li");
     item.append(link);
     return item;
@@ -1163,7 +1162,7 @@ ${stack}`;
     const { app } = Framework;
     const record = (seen) => saveRecord(String(app.puzzle.puzzleId), seen);
     const opened = () => {
-      const puzzle = app.currentPuzzle;
+      const puzzle = app.puzzle.currentPuzzle;
       if (puzzle) record({ title: String(puzzle.title ?? ""), setter: String(puzzle.author ?? ""), link: window.location.href });
     };
     app.on("dialognoerrors", feature.bind(() => {
@@ -1172,6 +1171,7 @@ ${stack}`;
     app.on("dialogsolved", feature.bind(() => record({ solved: true })));
     app.puzzle.on("loaded", feature.bind(opened));
     opened();
+    if (app.puzzle.currentPuzzle && Framework.getSetting("hidesolved") && app.puzzle.isCompleted()) record({ solved: true });
   }
 
   // lib/welcome-bar.js
@@ -1269,7 +1269,7 @@ ${stack}`;
   }
 
   // src/progress-backup/progress-backup.js
-  var VERSION = "0.1.15";
+  var VERSION = "0.1.16";
   var SCRIPT_ID = "progress-backup";
   var SCRIPT_NAME = "Progress Backup";
   var COPY_EVERY_MS = 6e4;
@@ -1285,7 +1285,7 @@ ${stack}`;
     },
     records: {
       label: "puzzle records",
-      needs: { "Framework.app.on": "function", "Framework.app.puzzle.on": "function" }
+      needs: { "Framework.app.on": "function", "Framework.app.puzzle.on": "function", "Framework.getSetting": "function" }
     },
     settings: {
       label: "settings",

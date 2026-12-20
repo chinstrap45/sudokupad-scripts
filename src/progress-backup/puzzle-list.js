@@ -3,13 +3,13 @@ import { isProgress, puzzleIdOf } from './copies.js'
 /** @import { Copy } from './copies.js' */
 
 /** @typedef {{ title?: string, setter?: string, link?: string, solved?: boolean }} PuzzleRecord what was seen of a puzzle while it was open */
-/** @typedef {{ title: string, setter: string, href: string, state: 'solved' | 'in progress' | 'not known', time: number }} Row */
+/** @typedef {{ title: string, setter: string, href: string, state: 'Solved' | 'In progress' | 'Not known', time: number }} Row */
 
 // A record with a title, the empty title of an untitled puzzle included, was made with the puzzle open.
 /** @param {PuzzleRecord | undefined} record @returns {Row['state']} */
 export function rowState (record) {
-  if (record?.solved) return 'solved'
-  return typeof record?.title === 'string' ? 'in progress' : 'not known'
+  if (record?.solved) return 'Solved'
+  return typeof record?.title === 'string' ? 'In progress' : 'Not known'
 }
 
 // One row a saved progress, newest last played first. With no recorded link, the id of the short link SudokuPad saved, or the puzzle's own.
