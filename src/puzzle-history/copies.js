@@ -66,23 +66,19 @@ export function nextCopy (key, text, held, now) {
   return next === null || held?.text === next ? null : { text: next, time: now }
 }
 
-// What a restore writes to localStorage, newest first: saved progress that is missing or older than its copy, notes that are missing, and
-// the index with the copy's puzzles added. A saved value is never replaced by an older one.
+// What a restore writes to localStorage: the saved progress, over whatever a move made while the offer was up has saved, notes that are
+// missing, and the index with the copy's puzzles added. Notes written since the copy are never replaced.
 /**
  * @param {[string, Copy][]} copies
  * @param {(key: string) => string | null} read the saved value now
  * @returns {[string, string][]}
  */
 export function restoreWrites (copies, read) {
-  return [...copies].sort(([, a], [, b]) => b.time - a.time).flatMap(([key, copy]) => {
-    const current = read(key)
+  return copies.flatMap(([key, copy]) => {
+    const current = isProgress(key) ? null : read(key)
     /** @type {[string, string][]} */
     const write = [[key, copy.text]]
     if (current === null) return write
-    if (isProgress(key)) {
-      const time = savedTime(current)
-      return time !== null && time < copy.time ? write : []
-    }
     if (key !== NOTES_INDEX_KEY) return []
     const merged = mergedIndex(copy.text, current)
     return merged === null || merged === current ? [] : [[key, merged]]
@@ -91,14 +87,10 @@ export function restoreWrites (copies, read) {
 
 // The keys one puzzle is saved under: its progress, its notes and their changes.
 /** @param {string} puzzleId @param {string} href */
-export function puzzleSavedKeys (puzzleId, href) {
+function puzzleSavedKeys (puzzleId, href) {
   const notesKey = puzzleKey(puzzleId, href)
   return [PROGRESS_PREFIX + puzzleId, SAVED_NOTES + notesKey, SAVED_CHANGES + notesKey]
 }
-
-// The values SudokuPad's `beforeunload` may overwrite on a reload of this puzzle: its own keys and the notes index.
-/** @param {string} puzzleId @param {string} href */
-export const puzzleReloadKeys = (puzzleId, href) => [...puzzleSavedKeys(puzzleId, href), NOTES_INDEX_KEY]
 
 // The copies a restore of one puzzle takes: those of its own keys, and its place in the notes index.
 /**

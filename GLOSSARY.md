@@ -299,5 +299,7 @@ Behavior: the README's script notes.
   _Avoid_: Progress Backup.
 - **puzzle list** — Puzzle History's list of the puzzles that have a **backup copy** of their saved progress, each with what is
   known of it: its title and setter, whether it is solved, its Logic Masters difficulty and when it was last played.
+- **Older** — the tab of the **puzzle list** for puzzles last played more than 90 days ago. Such a puzzle is in no other tab
+  until it is played again; the other tabs are **Recent** and, splitting it by state, In progress, Solved and Not known.
 - **restore** — putting a **backup copy** back as the puzzle's saved progress, offered when a puzzle opens with no saved progress
-  of its own, or for every puzzle at once from the dialog.
+  of its own.

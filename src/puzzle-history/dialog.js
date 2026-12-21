@@ -1,79 +1,155 @@
-// The settings dialog: how many puzzles have a backup copy, the puzzle list and Restore all. It saves no setting, so it has no Save row of lib/settings-dialog.js's shell.
+// The settings dialog: the puzzle list, with its tabs, search and sort. It saves no setting, so it has no Save row of lib/settings-dialog.js's shell.
 import {
-  closeDialogKeepingGrid, dialogShellCss, hasSwitchPicture, OFF_NOTE_ATTRIBUTE, renderBottomRow, renderDialogTitle, setDialogStatus, watchDialogClosed, wireDialog
+  BARE_BUTTON, closeDialogKeepingGrid, dialogShellCss, DIALOG_RULE, hasSwitchPicture, OFF_NOTE_ATTRIBUTE, renderBottomRow, renderDialogTitle, TITLE_MUTED,
+  wireDialog
 } from '../../lib/settings-dialog.js'
-import { writeStyle } from '../../lib/basics.js'
+import { MIN_TARGET_PX, writeStyle } from '../../lib/basics.js'
 import { SUDOKUPAD_PURPLE } from '../../lib/sudokupad.js'
-import { allCopies, difficultyOf, recordOf, reloadWith, savedText, writeSaved } from './backups.js'
-import { isProgress, puzzleReloadKeys, puzzleSavedKeys, restoreWrites } from './copies.js'
-import { filterRows, puzzleRows } from './puzzle-list.js'
+import { allCopies, difficultyOf, recordOf } from './backups.js'
+import { filterRows, isInTab, puzzleRows, relativeDate, SORTS, sortRows, tabCounts, TABS } from './puzzle-list.js'
+/** @import { Row } from './puzzle-list.js' */
 
 const PREFIX = 'puzzle-history-'
 const BODY_ID = `${PREFIX}dialog`
-const puzzles = (count) => `${count} puzzle${count === 1 ? '' : 's'}`
+const at = (selector) => `#${BODY_ID} ${selector}`
+// The state chip's ink and face. Each ink is at least 4.5:1 on its face.
+const CHIPS = { 'In progress': ['#8a5200', '#fdf1dc'], Solved: ['#17663a', '#e3f4e9'], 'Not known': ['#555', '#eee'] }
 
-// What Restore all does and then says. The page reloads when this puzzle's own saved values were among those written, so SudokuPad and
-// Text Anywhere read them. A restore cut short keeps the dialog open with its error, and the reload comes at its close, however it closes:
-// the solver may keep solving until then, and the rewrite at `pagehide` is armed only at the reload.
-function restoreAll (dialog, held, entry) {
-  const writes = restoreWrites(allCopies(), savedText)
-  const puzzleId = Framework.app?.puzzle?.puzzleId
-  const written = writeSaved(writes)
-  const restored = writes.slice(0, written)
-  const count = restored.filter(([key]) => isProgress(key)).length
-  const full = written < writes.length
-  setDialogStatus(dialog, `Restored ${puzzles(count)}${full ? '; the browser has no room for the rest' : ''}.`, { error: full })
-  const own = puzzleSavedKeys(puzzleId, window.location.href)
-  if (!restored.some(([key]) => own.includes(key))) return
-  const reload = () => reloadWith(restored, held, puzzleReloadKeys(puzzleId, window.location.href))
-  if (!full) return reload()
-  watchDialogClosed(dialog, reload, entry, { doc: document, win: window })
-}
-
+// SudokuPad styles a dialog's buttons by tag, so each of these is forced.
+const LINK_BUTTON = `${BARE_BUTTON} font: inherit !important; font-size: .85rem !important; color: ${SUDOKUPAD_PURPLE} !important; line-height: ${MIN_TARGET_PX}px !important;`
 const LIST_CSS = [
-  `#${BODY_ID} input[type=search] { box-sizing: border-box; width: 100%; margin: 0 0 6px; padding: 4px 8px; font: inherit; }`,
-  `#${BODY_ID} ul { max-height: 35vh; overflow-y: auto; margin: 0; padding: 0; list-style: none; text-align: left; }`,
-  `#${BODY_ID} li a { display: block; padding: 4px 6px; border-bottom: 1px solid rgba(128, 128, 128, .3); color: inherit; text-decoration: none; }`,
-  `#${BODY_ID} li a:hover { background: rgba(128, 128, 128, .15); }`,
-  `#${BODY_ID} li a:focus-visible { outline: 2px solid ${SUDOKUPAD_PURPLE}; outline-offset: -2px; }`,
+  `#${BODY_ID} { width: 32rem; max-width: 100%; text-align: left; }`,
+  `${at('input[type=search]')} { box-sizing: border-box; width: 100%; margin: 0 0 6px; padding: 6px 10px; font: inherit; border: 1px solid #ccc; border-radius: 8px; }`,
+  `${at(`.${PREFIX}line`)} { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; border-bottom: 1px solid ${DIALOG_RULE}; }`,
+  `${at(`.${PREFIX}tabs`)} { display: flex; flex-wrap: wrap; }`,
+  `${at(`.${PREFIX}tabs button`)} { ${LINK_BUTTON} padding: 0 5px !important; border-bottom: 3px solid transparent !important; white-space: nowrap; }`,
+  `${at(`.${PREFIX}tabs button[aria-pressed="true"]`)} { font-weight: 700 !important; border-bottom-color: ${SUDOKUPAD_PURPLE} !important; }`,
+  `${at(`.${PREFIX}tabs button span`)} { margin-left: 4px; font-size: .75rem; opacity: .6; }`,
+  `${at(`.${PREFIX}line select`)} { margin-left: auto; border-color: transparent; color: ${SUDOKUPAD_PURPLE}; font-size: .85rem; }`,
+  `${at('button:focus-visible')}, ${at('select:focus-visible')}, ${at('input:focus-visible')} { outline: 2px solid ${SUDOKUPAD_PURPLE} !important; outline-offset: -2px; }`,
+  `${at('ul')} { height: min(24rem, 42vh); overflow-y: auto; margin: 0; padding: 0; list-style: none; }`,
+  `${at('li a')} { display: flex; align-items: center; gap: 12px; padding: 7px 6px; border-bottom: 1px solid ${DIALOG_RULE}; color: inherit; text-decoration: none; }`,
+  `${at('li a:hover')} { background: #f7f1fb; }`,
+  `${at('li a:focus-visible')} { outline: 2px solid ${SUDOKUPAD_PURPLE}; outline-offset: -2px; }`,
+  // Where the puzzle's picture goes.
+  `${at(`.${PREFIX}tile`)} { position: relative; flex: none; box-sizing: border-box; width: 56px; height: 56px; border: 1px solid #ddd; border-radius: 5px; background: #f6f6f6; }`,
+  `${at(`.${PREFIX}tick`)} { position: absolute; right: -4px; bottom: -4px; width: 16px; height: 16px; border: 2px solid #fff; border-radius: 50%; background: #17663a; color: #fff; font-size: 11px; line-height: 16px; text-align: center; }`,
+  `${at(`.${PREFIX}about`)} { flex: 1; min-width: 0; }`,
   // A puzzle's link can run to thousands of characters.
-  `#${BODY_ID} li span { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }`,
-  `#${BODY_ID} li span + span { font-size: .8rem; opacity: .75; }`
+  `${at(`.${PREFIX}about > span`)} { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }`,
+  `${at(`.${PREFIX}title`)} { font-weight: 700; }`,
+  `${at(`.${PREFIX}setter`)}, ${at(`.${PREFIX}difficulty`)}, ${at(`.${PREFIX}date`)} { font-size: .8rem; color: ${TITLE_MUTED}; }`,
+  `${at(`.${PREFIX}unknown :is(.${PREFIX}title, .${PREFIX}setter)`)} { font-style: italic; font-weight: 400; color: ${TITLE_MUTED}; }`,
+  `${at(`.${PREFIX}chip`)} { display: inline-block; margin-right: 8px; padding: 1px 8px; border-radius: 9px; font-size: .75rem; font-weight: 700; }`,
+  ...Object.entries(CHIPS).map(([state, [ink, face]]) => `${at(`.${PREFIX}chip[data-state="${state}"]`)} { color: ${ink}; background: ${face}; }`),
+  `${at(`.${PREFIX}date`)} { flex: none; }`,
+  `${at('li p')} { margin: 16px 6px; color: ${TITLE_MUTED}; }`,
+  `${at('li p button')} { ${LINK_BUTTON} display: inline !important; padding: 0 !important; text-decoration: underline !important; }`,
+  // The bottom row: Help and the version at its left, Close at its right.
+  `.${PREFIX}help { display: flex; align-items: baseline; gap: 6px; margin-right: auto; font-size: .8rem; color: ${TITLE_MUTED}; }`,
+  `.${PREFIX}help a { color: ${TITLE_MUTED} !important; line-height: ${MIN_TARGET_PX}px; }`,
+  `.${PREFIX}help .${PREFIX}version { margin: 0; }`
 ].join('\n')
 
 // A title and a setter are the puzzle's own text, so they go in as text, never as HTML.
-function rowElement ({ title, setter, href, difficulty, state, time }) {
-  const link = document.createElement('a')
-  link.href = href
-  const line = (text) => {
-    const span = document.createElement('span')
-    span.textContent = text
-    link.append(span)
-  }
-  line(title || href)
-  line([setter && `by ${setter}`, difficulty && `Logic Masters difficulty ${difficulty}`, state, new Date(time).toLocaleDateString()].filter(Boolean).join(' · '))
-  const item = document.createElement('li')
-  item.append(link)
-  return item
+function element (tag, className, text, ...children) {
+  const node = document.createElement(tag)
+  if (className) node.className = PREFIX + className
+  if (text) node.textContent = text
+  node.append(...children)
+  return node
 }
 
-function showList (body, rows) {
-  if (rows.length === 0) return
-  const search = document.createElement('input')
-  search.type = 'search'
-  search.placeholder = 'Search by title or setter'
+/**
+ * @param {number} now
+ * @param {Row} row
+ */
+function rowElement (now, row) {
+  const { title, setter, href, shortid, difficulty, state, time } = row
+  const unknown = !title && state === 'Not known'
+  const tile = element('span', 'tile', '')
+  if (state === 'Solved') tile.append(element('span', 'tick', '\u2713'))
+  tile.setAttribute('aria-hidden', 'true')
+  const chip = element('span', 'chip', state)
+  chip.dataset.state = state
+  const facts = element('span', 'facts', '', chip)
+  if (difficulty) facts.append(element('span', 'difficulty', `Logic Masters difficulty ${difficulty}`))
+  const about = element('span', 'about', '', element('span', 'title', unknown ? 'Unknown puzzle' : title || href))
+  if (unknown) about.append(element('span', 'setter', shortid || href))
+  else if (setter) about.append(element('span', 'setter', `by ${setter}`))
+  about.append(facts)
+  const date = element('span', 'date', relativeDate(time, now))
+  date.title = new Date(time).toLocaleDateString()
+  const link = /** @type {HTMLAnchorElement} */ (element('a', unknown ? 'unknown' : '', '', tile, about, date))
+  link.href = href
+  return element('li', '', '', link)
+}
+
+/** @param {HTMLElement} body @param {ReturnType<typeof puzzleRows>} rows @param {number} now */
+function showList (body, rows, now) {
+  const search = element('input', 'search', '')
+  Object.assign(search, { type: 'search', placeholder: 'Search title or setter' })
   search.setAttribute('aria-label', search.placeholder)
-  const list = document.createElement('ul')
-  const draw = () => list.replaceChildren(...filterRows(rows, search.value).map(rowElement))
+  const sort = /** @type {HTMLSelectElement} */ (element('select', 'sort', '', ...SORTS.map((by) => element('option', '', by))))
+  sort.setAttribute('aria-label', 'Sort by')
+  const list = element('ul', '', '')
+  let open = TABS[0]
+  const buttons = TABS.map((tab) => {
+    const button = element('button', 'tab', tab, element('span', '', ''))
+    button.setAttribute('type', 'button')
+    button.addEventListener('click', () => show(tab))
+    return button
+  })
+  // The counts and the empty list follow the search.
+  const draw = () => {
+    const found = filterRows(rows, /** @type {HTMLInputElement} */ (search).value)
+    const counts = tabCounts(found, now)
+    TABS.forEach((tab, i) => {
+      buttons[i].setAttribute('aria-pressed', String(tab === open))
+      buttons[i].lastElementChild.textContent = String(counts[tab])
+    })
+    const shown = sortRows(found.filter((row) => isInTab(row, open, now)), /** @type {typeof SORTS[number]} */ (sort.value))
+    list.replaceChildren(...(shown.length > 0 ? shown.map((row) => rowElement(now, row)) : [emptyElement(counts)]))
+  }
+  const show = (tab) => {
+    open = tab
+    draw()
+    list.scrollTop = 0
+  }
+  const emptyElement = (counts) => {
+    const searching = /** @type {HTMLInputElement} */ (search).value.trim() !== ''
+    const note = element('p', '', searching ? `No match in ${open}.` : `No puzzle in ${open}.`)
+    const elsewhere = TABS.find((tab) => counts[tab] > 0)
+    if (elsewhere) {
+      const link = element('button', '', elsewhere)
+      link.setAttribute('type', 'button')
+      // The link goes with the redraw, so the focus moves to the tab it opened.
+      link.addEventListener('click', () => { show(elsewhere); buttons[TABS.indexOf(elsewhere)].focus() })
+      note.append(` ${counts[elsewhere]} in `, link, '.')
+    }
+    return element('li', '', '', note)
+  }
+  // SudokuPad's dialog takes an Enter or a Space it hears as its own, and closes: one pressed on a control of the list stays with that control.
+  for (const type of ['keydown', 'keyup']) {
+    body.addEventListener(type, (/** @type {KeyboardEvent} */ event) => { if (event.key === 'Enter' || event.key === ' ') event.stopPropagation() })
+  }
   search.addEventListener('input', draw)
+  sort.addEventListener('change', draw)
   draw()
-  body.querySelector('p').after(search, list)
+  body.append(search, element('div', 'line', '', element('div', 'tabs', '', ...buttons), sort), list)
+}
+
+// The help link and the version join the dialog's button row, at its left. The error log links stay on their own line above it.
+function joinBottomRow (dialog, version) {
+  const small = dialog.querySelector(`.${PREFIX}version`)
+  small.textContent = `v${version}`
+  dialog.querySelector('.dialog-options').prepend(element('span', 'help', '', dialog.querySelector(`.${PREFIX}bottom-row a`), ' · ', small))
 }
 
 /** @typedef {ReturnType<typeof import('../../lib/sudokupad.js').createGuard>} Guard */
 
-/** @param {Guard} guard @param {{ name: string, version: string, held: Set<string>, copy: () => void }} context */
-export function createDialog (guard, { name, version, held, copy }) {
+/** @param {Guard} guard @param {{ name: string, version: string, copy: () => void }} context */
+export function createDialog (guard, { name, version, copy }) {
   const entry = guard.features.settings
   const dialogs = guard.dialogsFor(entry)
   return function openDialog () {
@@ -82,25 +158,22 @@ export function createDialog (guard, { name, version, held, copy }) {
     // A puzzle opened this minute has no copy yet (the page-load copy ran before SudokuPad saved progress), so copy first, held puzzles staying held.
     copy()
     const rows = puzzleRows(allCopies(), recordOf, difficultyOf)
-    const close = (press) => closeDialogKeepingGrid(dialogs, press, window)
-    const buttons = [
-      { content: 'Restore all', role: 'save', handler: () => entry.run(() => restoreAll(document.getElementById(BODY_ID).closest('.dialog'), held, entry)) },
-      { content: 'Close', role: 'cancel', handler: close }
-    ]
+    const buttons = [{ content: 'Close', role: 'save', handler: (press) => closeDialogKeepingGrid(dialogs, press, window) }]
     dialogs.showDialog({
       centerOverBoard: true,
       parts: [
         { tag: 'text', innerHTML: renderDialogTitle({ prefix: PREFIX, name, copyPaste: false }) },
         { tag: 'text', innerHTML: `<div class="${PREFIX}off-note" ${OFF_NOTE_ATTRIBUTE}></div>` },
-        { tag: 'text', innerHTML: `<div id="${BODY_ID}"><p>${puzzles(rows.length)} backed up. Restore all writes back every saved progress and note that this browser has lost.</p></div>` },
-        { tag: 'options', options: buttons.map(({ content, handler }) => ({ tag: 'button', content, handler })) },
-        { tag: 'text', innerHTML: renderBottomRow({ prefix: PREFIX, name, version }) }
+        { tag: 'text', innerHTML: `<div id="${BODY_ID}"></div>` },
+        { tag: 'text', innerHTML: renderBottomRow({ prefix: PREFIX, name, version, section: 'puzzle-history' }) },
+        { tag: 'options', options: buttons.map(({ content, handler }) => ({ tag: 'button', content, handler })) }
       ]
     })
     const body = document.getElementById(BODY_ID)
     if (!body) return
     const dialog = /** @type {HTMLElement} */ (body.closest('.dialog'))
-    showList(body, rows)
+    showList(body, rows, Date.now())
+    joinBottomRow(dialog, version)
     // No settings to copy or paste, so the only acts are the error log's links.
     wireDialog(dialog, { buttons, off: guard.off, name, acts: { feature: entry } }, { doc: document, win: window })
   }

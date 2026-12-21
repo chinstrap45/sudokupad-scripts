@@ -2,7 +2,7 @@
 import { writeStyle } from '../../lib/basics.js'
 import { actionBarCss, showActionBar } from '../../lib/welcome-bar.js'
 import { backupOf, dismissedTime, rememberDismissed, reloadWith, savedText, writeSaved } from './backups.js'
-import { isProgress, progressKey, puzzleCopies, restoreWrites } from './copies.js'
+import { progressKey, puzzleCopies, restoreWrites } from './copies.js'
 
 export const RESTORE_BAR_CLASS = 'puzzle-history-restore-bar'
 // How long SudokuPad gets to name the puzzle it is loading, and how often it is asked.
@@ -47,7 +47,7 @@ export function offerRestore (guard, { held }) {
     })
     // Pressing Restore asks for the copy, so it replaces progress saved by a move made while the bar was up. Notes written since are kept.
     const restoreThis = () => {
-      const writes = restoreWrites(copies, (saved) => (isProgress(saved) ? null : savedText(saved)))
+      const writes = restoreWrites(copies, savedText)
       if (writeSaved(writes) < writes.length) return bar('Not restored: the browser has no room. Free some space and try again.', 'Retry')
       reloadWith(writes, held)
     }

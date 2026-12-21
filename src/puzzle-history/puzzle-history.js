@@ -5,12 +5,12 @@ import { copier } from './backups.js'
 import { isCopied, nextCopy, puzzleCopies, restoreWrites, savedTime } from './copies.js'
 import { createDialog } from './dialog.js'
 import { readPuzzlePage, recordDifficulty } from './logic-masters.js'
-import { filterRows, puzzleRows, rowState } from './puzzle-list.js'
+import { filterRows, isInTab, puzzleRows, relativeDate, rowState, sortRows, tabCounts } from './puzzle-list.js'
 import { recordPuzzles } from './record.js'
 import { offerRestore, RESTORE_BAR_CLASS } from './restore-bar.js'
 
 // GM_info is not granted, so the script cannot read @version; keep this equal to it.
-const VERSION = '0.1.26'
+const VERSION = '0.1.33'
 // A plain string constant on its own line, which guardId matches.
 const SCRIPT_ID = 'puzzle-history'
 const SCRIPT_NAME = 'Puzzle History'
@@ -43,7 +43,7 @@ const FEATURES = {
 const scriptGuard = createGuard({ script: SCRIPT_ID, name: SCRIPT_NAME, version: VERSION, features: FEATURES })
 
 // The script's exports: the built file's module.exports holds the same names.
-export { VERSION, READERS, FEATURES, isCopied, nextCopy, puzzleCopies, restoreWrites, savedTime, rowState, puzzleRows, filterRows, readPuzzlePage }
+export { VERSION, READERS, FEATURES, isCopied, nextCopy, puzzleCopies, restoreWrites, savedTime, rowState, puzzleRows, filterRows, isInTab, tabCounts, sortRows, relativeDate, readPuzzlePage }
 
 function startBackups () {
   const { backup, records, restore, settings } = scriptGuard.features
@@ -51,7 +51,7 @@ function startBackups () {
   /** @type {Set<string>} */
   const held = new Set()
   const copy = backup.bind(copier(held))
-  addSettingsEntry(dialogs, settings, { name: 'puzzlehistory', content: SCRIPT_NAME, open: createDialog(scriptGuard, { name: SCRIPT_NAME, version: VERSION, held, copy }) })
+  addSettingsEntry(dialogs, settings, { name: 'puzzlehistory', content: SCRIPT_NAME, open: createDialog(scriptGuard, { name: SCRIPT_NAME, version: VERSION, copy }) })
   records.run(() => recordPuzzles(scriptGuard))
   restore.run(() => offerRestore(scriptGuard, { held }))
   copy()
