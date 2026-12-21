@@ -157,3 +157,42 @@ test('a saved list that cannot be read throws and is not taken for an empty one'
   storage.setItem(RANDOMS_KEY, '{not json')
   assert.throws(() => savedRandoms(storage), SyntaxError)
 })
+
+// ---- requests and the opened puzzle ----
+const { request } = require('../src/logic-masters-list-tools/requests.js')
+const { openedPuzzle } = require('../src/logic-masters-list-tools/controls.js')
+
+const realFetch = globalThis.fetch
+test.afterEach(() => { globalThis.fetch = realFetch })
+const answering = (body, status = 200) => { globalThis.fetch = async () => new Response(body, { status }) }
+
+test('a request answered with the login box\'s password field is a failure, whatever the case or quoting of the markup', async () => {
+  for (const field of ['<input type="password" name="pw">', '<INPUT TYPE=PASSWORD>', "<input type = 'password'>"]) {
+    answering(`<body>You are not logged in. ${field}</body>`)
+    await assert.rejects(request('/Raetselportal/Einstellungen/listen.php?list=ignoriert&id=A&aktion=add'), /login box \(logged in\?\)/)
+  }
+})
+
+test('a request answered without a password field returns its response, body still readable', async () => {
+  answering('<body>ok <input type="text"></body>')
+  assert.equal(await (await request('/x')).text(), '<body>ok <input type="text"></body>')
+})
+
+test('a request answered with an error status fails with it', async () => {
+  answering('busy', 503)
+  await assert.rejects(request('/x'), /HTTP 503/)
+})
+
+test('openedPuzzle reads what the script stored for this puzzle, and null for a value that is not JSON', () => {
+  const store = { value: null }
+  globalThis.sessionStorage = /** @type {any} */ ({ getItem: () => store.value })
+  globalThis.location = /** @type {any} */ ({ pathname: '/Raetselportal/Raetsel/zeigen.php', search: '?id=A1' })
+  store.value = JSON.stringify({ url: '/s', id: 'A1' })
+  assert.deepEqual(openedPuzzle(), { opened: { url: '/s', id: 'A1' }, id: 'A1' })
+  store.value = '{not json'
+  assert.equal(openedPuzzle(), null)
+  store.value = JSON.stringify({ url: '/s', id: 'B2' })
+  assert.equal(openedPuzzle(), null)
+  delete globalThis.sessionStorage
+  delete globalThis.location
+})
