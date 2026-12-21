@@ -268,6 +268,9 @@ export function runPage (guard, { version: scriptVersion, skips }) {
   }
 
   // The labels as `next` would have them, nothing saved: each step of a drag, and a dialog's draft. Painting `savedSettings` again undoes it.
+  // The board goes back to the saved settings when a dialog or menu closes with a preview unsaved.
+  function restoreSaved () { if (settings !== savedSettings) previewSettings(savedSettings) }
+
   function previewSettings (next) {
     settings = next
     paintLabels()
@@ -462,7 +465,7 @@ export function runPage (guard, { version: scriptVersion, skips }) {
       styleId: DIALOG_STYLE_ID,
       css: DIALOG_CSS,
       changed: () => changedRows(SETTING_ROWS, draft, savedSettings).length > 0,
-      onClosed: () => { if (settings !== savedSettings) previewSettings(savedSettings) },
+      onClosed: restoreSaved,
       snapshot: snapshotSave,
       feature: settingsEntry,
       save: () => saveAndApply({ ...draft }),
@@ -661,7 +664,7 @@ export function runPage (guard, { version: scriptVersion, skips }) {
     draw: drawMenu,
     act: menuAct,
     // A slider or color picker shows its step on `input` and saves on `change`: a close with no `change` puts the board back as saved.
-    closed: () => { if (settings !== savedSettings) previewSettings(savedSettings) }
+    closed: restoreSaved
   })
 
   // The Look controls: each step shows at once (`input`) and one `change` saves it, on a drag's release or a key step.
