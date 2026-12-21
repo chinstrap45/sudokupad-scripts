@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Logic Masters Puzzle Preview
 // @namespace    http://tampermonkey.net/
-// @version      1.5.5
+// @version      1.5.6
 // @description  Shows puzzle preview images inline on Logic Masters portal pages, cached between visits.
 // @author       juggler (first version); caching and request limits by ChinStrap
 // @match        https://logic-masters.de/Raetselportal/*
@@ -133,44 +133,47 @@ var __exports = (() => {
     open.onerror = () => resolve(null);
   });
   var opened = null;
-  var database = () => opened ??= openDb();
-  async function dbGet(store, key) {
+  var database = () => opened ??= openDb().then((db) => {
+    if (db) db.onclose = db.onversionchange = () => {
+      opened = null;
+    };
+    return db;
+  });
+  async function withStore(store, mode, fallback, use) {
     const db = await database();
-    if (!db) return void 0;
+    if (!db) return fallback;
     return new Promise((resolve) => {
-      const req = db.transaction(store).objectStore(store).get(key);
-      req.onsuccess = () => resolve(req.result);
-      req.onerror = () => resolve(void 0);
-    });
-  }
-  async function dbPut(store, key, value) {
-    const db = await database();
-    if (!db) return;
-    await new Promise((resolve) => {
       try {
-        const tx = db.transaction(store, "readwrite");
-        tx.oncomplete = tx.onerror = tx.onabort = resolve;
-        tx.objectStore(store).put(value, key);
+        const tx = db.transaction(store, mode);
+        use(tx.objectStore(store), tx, resolve);
       } catch (error) {
-        resolve();
+        opened = null;
+        resolve(fallback);
       }
     });
   }
-  async function pruneImages() {
-    const db = await database();
-    if (!db) return;
-    const store = db.transaction("images", "readwrite").objectStore("images");
+  var dbGet = (store, key) => withStore(store, "readonly", void 0, (objects, tx, resolve) => {
+    const req = objects.get(key);
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => resolve(void 0);
+  });
+  var dbPut = (store, key, value) => withStore(store, "readwrite", void 0, (objects, tx, resolve) => {
+    tx.oncomplete = tx.onerror = tx.onabort = () => resolve();
+    objects.put(value, key);
+  });
+  var pruneImages = () => withStore("images", "readwrite", void 0, (objects, tx, resolve) => {
+    tx.oncomplete = tx.onerror = tx.onabort = () => resolve();
     const entries = [];
-    store.openCursor().onsuccess = (e) => {
+    objects.openCursor().onsuccess = (e) => {
       const cursor = e.target.result;
       if (cursor) {
         entries.push([cursor.key, cursor.value.used]);
         cursor.continue();
         return;
       }
-      for (const key of imagesToDrop(entries, MAX_IMAGES)) store.delete(key);
+      for (const key of imagesToDrop(entries, MAX_IMAGES)) objects.delete(key);
     };
-  }
+  });
 
   // src/logic-masters-puzzle-preview/network.js
   var REQUEST_TIMEOUT_MS = 20 * 1e3;
