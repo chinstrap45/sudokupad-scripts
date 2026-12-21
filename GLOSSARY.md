@@ -294,10 +294,10 @@ Behavior: the README's script notes.
 
 - **backup copy** — what Puzzle History holds for one puzzle: its saved progress as SudokuPad last saved it, with when that was.
   Not a checkpoint: it holds no point to go back to, only the latest progress (`.out-of-scope/checkpoints-script.md`).
-- **Older** — the tab of the **puzzle list** for puzzles last played more than 90 days ago. Such a puzzle is in no other tab
-  until it is played again; the other tabs are **Recent** and, splitting it by state, In progress, Solved and Not known.
 - **Find missing titles** — the button of the **puzzle list** that asks SudokuPad for the title and setter of the untitled rows
   on screen, each puzzle once. It is the script's only request to SudokuPad, and only a press makes one.
+- **Older** — the tab of the **puzzle list** for puzzles last played more than 90 days ago. Such a puzzle is in no other tab
+  until it is played again; the other tabs are **Recent** and, splitting it by state, In progress, Solved and Not known.
 - **Puzzle History** — the script `puzzle-history.user.js`. It keeps a **backup copy** of each puzzle's saved progress, and of
   Text Anywhere's notes, outside the browser's site data, so clearing that data loses nothing it has copied.
   _Avoid_: Progress Backup.
