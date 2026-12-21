@@ -98,6 +98,10 @@ export function puzzleSavedKeys (puzzleId, href) {
   return [PROGRESS_PREFIX + puzzleId, SAVED_NOTES + notesKey, SAVED_CHANGES + notesKey]
 }
 
+// The values SudokuPad's `beforeunload` may overwrite on a reload of this puzzle: its own keys and the notes index.
+/** @param {string} puzzleId @param {string} href */
+export const puzzleReloadKeys = (puzzleId, href) => [...puzzleSavedKeys(puzzleId, href), NOTES_INDEX_KEY]
+
 // The copies a restore of one puzzle takes: those of its own keys, and its place in the notes index.
 /**
  * @param {(key: string) => Copy | undefined} lookUp

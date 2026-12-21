@@ -1,11 +1,11 @@
 // The settings dialog: how many puzzles have a backup copy, the puzzle list and Restore all. It saves no setting, so it has no Save row of lib/settings-dialog.js's shell.
 import {
-  closeDialogKeepingGrid, dialogShellCss, hasSwitchPicture, OFF_NOTE_ATTRIBUTE, renderBottomRow, renderDialogTitle, setDialogStatus, wireDialog
+  closeDialogKeepingGrid, dialogShellCss, hasSwitchPicture, OFF_NOTE_ATTRIBUTE, renderBottomRow, renderDialogTitle, setDialogStatus, watchDialogClosed, wireDialog
 } from '../../lib/settings-dialog.js'
 import { writeStyle } from '../../lib/basics.js'
 import { SUDOKUPAD_PURPLE } from '../../lib/sudokupad.js'
 import { allCopies, difficultyOf, recordOf, reloadWith, savedText, writeSaved } from './backups.js'
-import { isProgress, puzzleSavedKeys, restoreWrites } from './copies.js'
+import { isProgress, puzzleReloadKeys, puzzleSavedKeys, restoreWrites } from './copies.js'
 import { filterRows, puzzleRows } from './puzzle-list.js'
 
 const PREFIX = 'progress-backup-'
@@ -13,8 +13,9 @@ const BODY_ID = `${PREFIX}dialog`
 const puzzles = (count) => `${count} puzzle${count === 1 ? '' : 's'}`
 
 // What Restore all does and then says. The page reloads when this puzzle's own saved values were among those written, so SudokuPad and
-// Text Anywhere read them.
-function restoreAll (dialog, held) {
+// Text Anywhere read them. A restore cut short keeps the dialog open with its error, and the reload comes at its close, however it closes:
+// the solver may keep solving until then, and the rewrite at `pagehide` is armed only at the reload.
+function restoreAll (dialog, held, entry) {
   const writes = restoreWrites(allCopies(), savedText)
   const puzzleId = Framework.app?.puzzle?.puzzleId
   const written = writeSaved(writes)
@@ -23,7 +24,10 @@ function restoreAll (dialog, held) {
   const full = written < writes.length
   setDialogStatus(dialog, `Restored ${puzzles(count)}${full ? '; the browser has no room for the rest' : ''}.`, { error: full })
   const own = puzzleSavedKeys(puzzleId, window.location.href)
-  if (restored.some(([key]) => own.includes(key))) reloadWith(restored, held)
+  if (!restored.some(([key]) => own.includes(key))) return
+  const reload = () => reloadWith(restored, held, puzzleReloadKeys(puzzleId, window.location.href))
+  if (!full) return reload()
+  watchDialogClosed(dialog, reload, entry, { doc: document, win: window })
 }
 
 const LIST_CSS = [
@@ -78,7 +82,7 @@ export function createDialog (guard, { name, version, held }) {
     const rows = puzzleRows(allCopies(), recordOf, difficultyOf)
     const close = (press) => closeDialogKeepingGrid(dialogs, press, window)
     const buttons = [
-      { content: 'Restore all', role: 'save', handler: () => entry.run(() => restoreAll(document.getElementById(BODY_ID).closest('.dialog'), held)) },
+      { content: 'Restore all', role: 'save', handler: () => entry.run(() => restoreAll(document.getElementById(BODY_ID).closest('.dialog'), held, entry)) },
       { content: 'Close', role: 'cancel', handler: close }
     ]
     dialogs.showDialog({

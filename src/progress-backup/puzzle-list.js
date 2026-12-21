@@ -24,13 +24,19 @@ export function puzzleRows (copies, lookUp, saved) {
     const puzzleId = puzzleIdOf(key)
     const record = lookUp(puzzleId)
     // A puzzle opened by a short link saves that link's id as `shortid`, and names itself by an id of its own.
-    const { shortid } = JSON.parse(copy.text)
+    let shortid
+    try {
+      shortid = JSON.parse(copy.text)?.shortid
+    } catch (error) {
+      // A damaged copy still has its row, linked by the puzzle's own id.
+      console.warn(`progress-backup: the saved progress ${key} is not JSON:`, error)
+    }
     const difficulty = (shortid && saved(shortid)) || saved(puzzleId)
     return {
       ...(difficulty && { difficulty }),
       title: record?.title ?? '',
       setter: record?.setter ?? '',
-      href: record?.link ?? `https://sudokupad.app/${encodeURI(shortid ?? puzzleId)}`,
+      href: record?.link ?? `https://sudokupad.app/${encodeURI(shortid || puzzleId)}`,
       state: rowState(record),
       time: copy.time
     }

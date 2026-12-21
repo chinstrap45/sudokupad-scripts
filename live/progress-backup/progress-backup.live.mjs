@@ -384,4 +384,31 @@ describe('Progress Backup', { concurrency: 3 }, () => {
     assert.deepEqual(after.slice(2), before.slice(2))
     await closeDialogWith(p, 'Close', PROGRESS_BACKUP_DIALOG)
   }))
+  it('a Restore all cut short by a full browser keeps its error up, and reloads when the dialog closes', () => withPage(async ({ p, open }) => {
+    // The second puzzle first, so the open puzzle's copy is the newer one and is written before the browser refuses the other.
+    await open('second')
+    await typeDigit(p, 4, 4, '6')
+    await saveAndCopy(p)
+    await open('first')
+    await typeDigit(p, 1, 2, '5')
+    await saveAndCopy(p)
+    await leaveAndClear(p)
+    await open('first')
+    await openScriptDialog(p, 'Progress Backup', PROGRESS_BACKUP_DIALOG)
+    await p.evaluate(() => {
+      const { Storage } = window
+      const setItem = Storage.prototype.setItem
+      Storage.prototype.setItem = function (key, text) {
+        if (/^progress_backup-second$/.test(key)) throw new DOMException('full', 'QuotaExceededError')
+        return setItem.call(this, key, text)
+      }
+      window.addEventListener('pagehide', () => window.sessionStorage.setItem('progress-backup-test-unloaded', '1'))
+    })
+    await p.locator('.dialog button').filter({ hasText: /^\s*Restore all\s*$/ }).click()
+    await p.locator('.dialog [data-role="settings-status"]').filter({ hasText: 'the browser has no room' }).waitFor()
+    assert.equal(await p.evaluate(() => window.sessionStorage.getItem('progress-backup-test-unloaded')), null)
+    await Promise.all([p.waitForEvent('load'), p.keyboard.press('Escape')])
+    await startPuzzle(p)
+    assert.equal(await settle(() => digitAt(p, 1, 2), '5'), '5')
+  }))
 })

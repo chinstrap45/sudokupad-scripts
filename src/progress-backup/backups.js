@@ -78,11 +78,13 @@ export function writeSaved (writes) {
 }
 
 // Reloads so the page reads what was just written. SudokuPad's `beforeunload` saves the page's own progress, and removes the key of a board
-// with nothing on it, so the values are written again at `pagehide`, which comes after it; until then `held` keeps the copier off them.
-/** @param {[string, string][]} writes @param {Set<string>} held */
-export function reloadWith (writes, held) {
+// with nothing on it, so the open puzzle's values (`rewrite`, all of `writes` without it) are written again at `pagehide`, which comes after it;
+// until then `held` keeps the copier off them.
+/** @param {[string, string][]} writes @param {Set<string>} held @param {string[]} [rewrite] */
+export function reloadWith (writes, held, rewrite) {
   writes.forEach(([key]) => held.add(key))
-  window.addEventListener('pagehide', () => writeSaved(writes))
+  const again = rewrite ? writes.filter(([key]) => rewrite.includes(key)) : writes
+  window.addEventListener('pagehide', () => writeSaved(again))
   window.location.reload()
 }
 

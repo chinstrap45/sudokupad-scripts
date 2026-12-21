@@ -141,3 +141,58 @@ test('a row takes the difficulty saved under its short id or its puzzle id, and 
   ], () => undefined, (id) => saved[id])
   assert.deepEqual(rows.map((row) => row.difficulty), [2, 5, undefined])
 })
+
+test('a copy whose text is not JSON leaves the list readable, its row linked by the puzzle id, and an empty short id is no link', (t) => {
+  t.mock.method(console, 'warn', () => {})
+  const rows = puzzleRows([
+    ['progress_bad id', { text: '{not json', time: 3 }],
+    ['progress_empty', copyAt(2, { shortid: '' })]
+  ], () => undefined, () => undefined)
+  assert.deepEqual(rows.map((row) => row.href), ['https://sudokupad.app/bad%20id', 'https://sudokupad.app/empty'])
+})
+
+test('opening a puzzle with no id by another link resets solved, and a puzzle with an id keeps it', async (t) => {
+  const page = /** @type {any} */ (globalThis)
+  const before = { GM_getValue: page.GM_getValue, GM_setValue: page.GM_setValue, Framework: page.Framework, window: page.window }
+  t.after(() => Object.assign(page, before))
+  const store = new Map()
+  globalThis.GM_getValue = (key, fallback) => (store.has(key) ? store.get(key) : fallback)
+  globalThis.GM_setValue = (key, value) => store.set(key, value)
+  const { recordPuzzles } = await import('../src/progress-backup/record.js')
+  const { recordOf, saveRecord } = await import('../src/progress-backup/backups.js')
+  const handlers = {}
+  const app = { on: () => {}, puzzle: { puzzleId: undefined, currentPuzzle: { title: 'T', author: 'A' }, on: (name, fn) => { handlers[name] = fn }, hasSolution: () => true, isCompleted: () => false } }
+  page.Framework = { app, getSetting: () => false }
+  page.window = page.window ?? page
+  const feature = /** @type {any} */ ({ bind: (fn) => fn, run: (fn) => fn() })
+  const open = (href, puzzleId) => {
+    page.window.location = { href }
+    app.puzzle.puzzleId = puzzleId
+    recordPuzzles(/** @type {any} */ ({ features: { records: feature } }))
+  }
+  open('https://sudokupad.app/one', undefined)
+  saveRecord('undefined', { solved: true })
+  open('https://sudokupad.app/one', undefined)
+  assert.equal(recordOf('undefined').solved, true)
+  open('https://sudokupad.app/two', undefined)
+  assert.equal(recordOf('undefined').solved, false)
+  open('https://sudokupad.app/x', 'abc')
+  saveRecord('abc', { solved: true })
+  open('https://sudokupad.app/y', 'abc')
+  assert.equal(recordOf('abc').solved, true)
+})
+
+test('the rewrite at pagehide writes only the keys it is given, and every written key is held from the copier', async (t) => {
+  const page = /** @type {any} */ (globalThis)
+  const before = { window: page.window }
+  t.after(() => Object.assign(page, before))
+  const stored = {}
+  const listeners = {}
+  page.window = { localStorage: { setItem: (key, text) => { stored[key] = text } }, addEventListener: (name, fn) => { listeners[name] = fn }, location: { reload () {} } }
+  const { reloadWith } = await import('../src/progress-backup/backups.js')
+  const held = new Set()
+  reloadWith([['progress_own', 'a'], ['progress_other', 'b'], [INDEX, 'c']], held, ['progress_own', INDEX])
+  assert.deepEqual([...held], ['progress_own', 'progress_other', INDEX])
+  listeners.pagehide()
+  assert.deepEqual(stored, { progress_own: 'a', [INDEX]: 'c' })
+})
