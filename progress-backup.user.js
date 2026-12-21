@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Progress Backup
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.1.23
+// @version      0.1.24
 // @author       ChinStrap
 // @description  Keeps a copy of your saved progress and Text Anywhere notes in Tampermonkey's storage, outside the browser's site data, and offers to restore it.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/
@@ -898,7 +898,8 @@ ${stack}`;
   var UNREADABLE_SUFFIX = "_unreadable";
   var isEnvelope = (raw) => isPlainObject(raw) && Number.isInteger(raw.v) && Object.hasOwn(raw, "data") && Object.keys(raw).length === 2;
   var slotName = (key, n) => key + UNREADABLE_SUFFIX + (n === 1 ? "" : n);
-  var isKeptSlot = (key) => new RegExp(`${UNREADABLE_SUFFIX}\\d*$`).test(key);
+  var KEPT_SLOT = new RegExp(`${UNREADABLE_SUFFIX}\\d*$`);
+  var isKeptSlot = (key) => KEPT_SLOT.test(key);
   function keptSlot(store, key, raw) {
     const same = JSON.stringify(raw);
     for (let n = 1; ; n++) {
@@ -1343,7 +1344,7 @@ ${stack}`;
   }
 
   // src/progress-backup/progress-backup.js
-  var VERSION = "0.1.23";
+  var VERSION = "0.1.24";
   var SCRIPT_ID = "progress-backup";
   var SCRIPT_NAME = "Progress Backup";
   var COPY_EVERY_MS = 6e4;

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Auto Color Cells
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.30.20
+// @version      0.30.21
 // @author       ChinStrap
 // @description  Colors cells by digit, with colors you give to groups of digits, and keeps the colors in step as you solve.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/auto-color-cells.html
@@ -1476,6 +1476,7 @@ ${stack}`;
   var UNREADABLE_SUFFIX = "_unreadable";
   var isEnvelope = (raw) => isPlainObject(raw) && Number.isInteger(raw.v) && Object.hasOwn(raw, "data") && Object.keys(raw).length === 2;
   var slotName = (key, n) => key + UNREADABLE_SUFFIX + (n === 1 ? "" : n);
+  var KEPT_SLOT = new RegExp(`${UNREADABLE_SUFFIX}\\d*$`);
   function keptSlot(store, key, raw) {
     const same = JSON.stringify(raw);
     for (let n = 1; ; n++) {
@@ -3022,7 +3023,7 @@ ${stack}`;
   }
 
   // src/auto-color-cells/auto-color-cells.js
-  var VERSION = "0.30.20";
+  var VERSION = "0.30.21";
   var FEATURES = {
     // Without these the script starts from its preloads and keeps nothing: the mode steps in memory until the page reloads, and the editor is off too.
     saved: { label: "saved settings", needs: { "Framework.getData": "function", "Framework.setData": "function", "Framework.removeData": "function" } },

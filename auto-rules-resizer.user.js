@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Auto Rules Resizer
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.7.119
+// @version      0.7.120
 // @author       ChinStrap
 // @description  Fits SudokuPad's rules to the screen in landscape: the rules pane uses the room the page has to spare before it shrinks the text, and you can resize it by hand.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/
@@ -1140,7 +1140,8 @@ ${stack}`;
   var UNREADABLE_SUFFIX = "_unreadable";
   var isEnvelope = (raw) => isPlainObject(raw) && Number.isInteger(raw.v) && Object.hasOwn(raw, "data") && Object.keys(raw).length === 2;
   var slotName = (key, n) => key + UNREADABLE_SUFFIX + (n === 1 ? "" : n);
-  var isKeptSlot = (key) => new RegExp(`${UNREADABLE_SUFFIX}\\d*$`).test(key);
+  var KEPT_SLOT = new RegExp(`${UNREADABLE_SUFFIX}\\d*$`);
+  var isKeptSlot = (key) => KEPT_SLOT.test(key);
   function keptSlot(store, key, raw) {
     const same = JSON.stringify(raw);
     for (let n = 1; ; n++) {
@@ -1961,7 +1962,7 @@ ${stack}`;
   }
 
   // src/auto-rules-resizer/auto-rules-resizer.js
-  var VERSION = "0.7.119";
+  var VERSION = "0.7.120";
   var SCRIPT_ID = "auto-rules-resizer";
   var SCRIPT_NAME = "Auto Rules Resizer";
   var FEATURES = {

@@ -27,7 +27,7 @@ export const DEFAULT_INK = '#525252'
 export const colorVar = (n) => `--text-anywhere-color-${n}`
 
 // The page background, as SudokuPad's buttons use it behind their icons. Dark Page leaves it on the board's box and paints the page around it its own color, which it puts in
-// DARK_PAGE_COLOR_VAR (Dark Page's name; test/cross-script-names.test.js checks it against Dark Page's CSS): a note off the board takes that.
+// DARK_PAGE_COLOR_VAR (lib/page-style-watch.js, which Dark Page sets it by too): a note off the board takes that.
 export const BODY_BG_VAR = '--body-bg'
 export const PAGE_BACKGROUND = `var(${BODY_BG_VAR}, #fff)`
 export const MARGIN_COLOR = `var(${DARK_PAGE_COLOR_VAR}, ${PAGE_BACKGROUND})`

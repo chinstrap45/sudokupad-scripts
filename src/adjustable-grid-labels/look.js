@@ -14,7 +14,7 @@ import { PENPA_LABEL_REM, SIZE_RANGE, DEFAULT_SIZE, QUIET_COLOR, QUIET_GRAY, cho
 // Penpa's gutter behind its coordinates (penpa-edit docs/ui/desk.css, `.ui-coordinates-on` and `.ui-dark`): `#e4e1d8` on a normal page, and on its dark desk numbers `#f3f4f6`
 // (the desk itself is Dark Page's page color here, see `buildCss`). A chosen color sets the numbers on either.
 export const RUN_CLASS = `${CLASS_PREFIX}run`
-// Dark Page's name for its page color on the body (dark-page.user.js; test/cross-script-names.test.js checks it against Dark Page's CSS).
+// Dark Page's page color on the body is DARK_PAGE_COLOR_VAR (lib/page-style-watch.js, which Dark Page sets it by too).
 // On the dark frame (Dark Page on, frame setting Dark) the band and the frame take Dark Page's page color, so the dark area runs into the page whatever dark color the solver chose.
 const PAGE_COLOR = `var(${DARK_PAGE_COLOR_VAR})`
 const NUMBERS_ON_DARK = '#f3f4f6'
