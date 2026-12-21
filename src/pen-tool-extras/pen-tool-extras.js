@@ -19,7 +19,7 @@ import { SCRIPT_ID, SCRIPT_NAME, createRuntime } from './runtime.js'
 import { SETTING_NAMES, inForce, readSettings } from './settings.js'
 
 // GM_info is absent without Tampermonkey, so the script cannot read @version; keep this equal to it.
-const VERSION = '1.34.16'
+const VERSION = '1.34.17'
 
 /** @type {FeatureDeclaration['needs']} */
 const PEN_ACTIONS = {
@@ -121,6 +121,7 @@ export { normalizeLineMode, LINE_MODES, renderPanelSliders, renderLineModeButton
 export { buildPagesCss, pageSwatch, PAGE_BUTTON_ANGLE, renderPageIcon } from './page-look.js'
 export { renderEditor, DIALOG_CSS } from './dialog-view.js'
 export { whenReady } from './pen-tool.js'
+export { installPenPanel, watchControls } from './pen-panel.js'
 
 const scriptGuard = createGuard({ script: SCRIPT_ID, name: SCRIPT_NAME, version: VERSION, features: FEATURES })
 const pageRuntime = createRuntime(scriptGuard, { version: VERSION })

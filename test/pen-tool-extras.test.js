@@ -1837,7 +1837,7 @@ test('saving one mark unticked writes the key, and saving every box ticked remov
 })
 
 test('a slider row built from a range normalizes and saves by that range alone', () => {
-  const row = /** @type {Parameters<typeof saveRow>[1]} */ (/** @type {unknown} */ (slider('New_key', { min: 2, max: 10, step: 2, fallback: 4 }, () => {})))
+  const row = /** @type {Parameters<typeof saveRow>[1]} */ (/** @type {unknown} */ (slider('New_key', { min: 2, max: 10, step: 2, fallback: 4 })))
   assert.equal(row.read(6), 6)
   for (const bad of [0, 12, 5, '6', null, {}]) assert.equal(row.read(bad), undefined, JSON.stringify(bad))
   const calls = []
