@@ -7,7 +7,7 @@ import { homedir } from 'node:os'
 import { pathToFileURL } from 'node:url'
 import { parseArgs as parseFlags } from 'node:util'
 import { chromium } from 'playwright'
-import { harPath } from './cache.mjs'
+import { closeRouted, harPath } from './cache.mjs'
 import { pickTool } from './board.mjs'
 import { SCRIPTS } from './scripts.mjs'
 import { pictureOf } from './page.mjs'
@@ -108,8 +108,11 @@ async function look (options, onErrors) {
   // Replaying never touches the network: a recording past a day old is used as it is, not checked.
   if (options.url === undefined) useReplayEnv(process.env)
   const browser = await chromium.launch()
+  let context
   try {
-    const { p } = await openWith(browser, options.scripts, openOptions(options, onErrors))
+    const opened = await openWith(browser, options.scripts, openOptions(options, onErrors))
+    context = opened.context
+    const { p } = opened
     for (const script of SCRIPTS.filter((s) => options.scripts.includes(s.file))) await script.ready(p)
     try {
       await pickTool(p, options.tool)
@@ -125,6 +128,7 @@ async function look (options, onErrors) {
       console.log(`screenshot: ${options.screenshot}`)
     }
   } finally {
+    if (context) await closeRouted(context)
     await browser.close()
   }
 }

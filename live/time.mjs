@@ -3,6 +3,7 @@
 // live/README.md § The timing script has the metrics, the baseline and who runs it.
 import { pathToFileURL } from 'node:url'
 import { chromium } from 'playwright'
+import { closeRouted } from './cache.mjs'
 import { clickCell, emptyCell, finishNote, pickTool, TEXTS, texts } from './board.mjs'
 import { drawDiagonalLine, fillWithPenLines, noteMover, NOTE_COUNT, plantCrowdedNotes, RESULT_WAIT_MS } from './crowded-board.mjs'
 import { gotoPuzzle, newPage, PICTURE_CONTEXT, startPuzzle } from './page.mjs'
@@ -116,7 +117,7 @@ async function runOnce (browser) {
     if (errors.length) throw new Error(`the page raised errors: ${errors.join('; ')}`)
     return times
   } finally {
-    await context.close()
+    await closeRouted(context)
   }
 }
 

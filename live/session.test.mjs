@@ -47,6 +47,27 @@ describe('the injection mode', () => {
   }
 })
 
+describe('openWith when the page cannot be opened', () => {
+  it('closes the context it opened, whatever the error, and names the browser from the browser itself', async () => {
+    const calls = []
+    const contextOptions = []
+    const context = {
+      newPage: async () => { throw new Error('no page') },
+      setOffline: async () => { calls.push('setOffline') },
+      unrouteAll: async () => {},
+      pages: () => [],
+      close: async () => { calls.push('close') }
+    }
+    const browser = /** @type {any} */ ({
+      browserType: () => ({ name: () => 'firefox' }),
+      newContext: async (options) => { contextOptions.push(options); return context }
+    })
+    await assert.rejects(openWith(browser, []), /no page/)
+    assert.deepEqual(calls, ['setOffline', 'close'])
+    assert.equal(contextOptions.length, 1)
+  })
+})
+
 describe('LIVE_BROWSER', () => {
   const ROOT = fileURLToPath(new URL('../', import.meta.url))
   const run = (/** @type {string[]} */ args, /** @type {string} */ value) => spawnSync(process.execPath, args, { cwd: ROOT, env: { ...process.env, LIVE_BROWSER: value }, encoding: 'utf8' })

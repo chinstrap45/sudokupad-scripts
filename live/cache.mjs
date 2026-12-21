@@ -328,6 +328,21 @@ const recordingState = (file) => {
   }
 }
 
+// Renames a stale lock away before removing it: of two processes taking it over, only one rename finds the lock, so only one removes it. A rename that
+// caught a lock the other process had just made (it is fresh) puts it back.
+/** @param {string} lock */
+function takeOver (lock) {
+  const dead = `${lock}.stale.${process.pid}`
+  try { renameSync(lock, dead) } catch (e) {
+    if (e.code === 'ENOENT') return
+    throw e
+  }
+  let age
+  try { age = Date.now() - statSync(dead).mtimeMs } catch { return }
+  if (age > LOCK_STALE_MS) rmSync(dead, { recursive: true, force: true })
+  else try { renameSync(dead, lock) } catch { rmSync(dead, { recursive: true, force: true }) }
+}
+
 // Holds `<file>.lock` (a directory, since mkdir fails when it exists) while `fn` runs, so test files started
 // together record once. A lock older than LOCK_STALE_MS belongs to a recorder that was killed and is taken over.
 async function withLock (file, fn, waitMs = LOCK_WAIT_MS) {
@@ -341,7 +356,7 @@ async function withLock (file, fn, waitMs = LOCK_WAIT_MS) {
         if (err.code === 'ENOENT') continue // released while we looked
         throw err
       }
-      if (age > LOCK_STALE_MS) { rmSync(lock, { recursive: true, force: true }); continue }
+      if (age > LOCK_STALE_MS) { takeOver(lock); continue }
       if (Date.now() > until) throw new Error(`${lock} is held by another recorder; delete it if none is running`)
       await sleep(250)
     }
@@ -435,7 +450,7 @@ export async function ensureRecording ({ env, home, ppid, record, checkVersion, 
       try { outcome = await checkVersion(file) } catch (e) {
         outcome = 'failed'
         warn(`live cache: could not check SudokuPad's version (${e.message}); replaying the recording in ${file}`)
-        if (key !== null) writeFileSync(failedCheckMarker, key)
+        if (key !== null) writeAtomic(failedCheckMarker, key)
       }
       next = mode(outcome)
     }
@@ -447,7 +462,7 @@ export async function ensureRecording ({ env, home, ppid, record, checkVersion, 
     if (next === 'replay') return
     console.error(`live cache: recording SudokuPad's app from ${SUDOKUPAD_ORIGIN} into ${file}`)
     await record(file)
-    if (key !== null) writeFileSync(refreshMarker, key)
+    if (key !== null) writeAtomic(refreshMarker, key)
   })
   return file
 }
@@ -497,6 +512,17 @@ const answerMiss = (file) => async (/** @type {import('playwright').Route} */ ro
 }
 
 let ready
+// The page URL of each recording file read, by file, so the 2 MB HAR is parsed once per version of it (`mtimeMs` and size).
+const pageUrls = new Map()
+/** @param {string} file */
+function pageUrlOf (file) {
+  const { mtimeMs, size } = statSync(file)
+  const held = pageUrls.get(file)
+  if (held && held.mtimeMs === mtimeMs && held.size === size) return held.url
+  const url = recordedPageUrl(readHar(file) ?? { log: { entries: [] } })
+  pageUrls.set(file, { mtimeMs, size, url })
+  return url
+}
 // Aborts the trackers, answers the solve counter and the replay-test list (#1062), and serves everything else a page makes
 // from the recording. `target` is a page or a context. Playwright runs the most recently registered matching route first,
 // so the order below is the reverse of the order a request meets them: trackers, solve counter and replay-test list (they
@@ -507,7 +533,7 @@ let ready
 export async function routeSudokuPad (target) {
   ready ??= ensureRecording({ env: process.env, home: homedir(), ppid: process.ppid, record, checkVersion, warn: console.error })
   const file = await ready
-  const pageUrl = recordedPageUrl(readHar(file) ?? { log: { entries: [] } })
+  const pageUrl = pageUrlOf(file)
   await target.route('**/*', answerMiss(file))
   await target.routeFromHAR(file, { notFound: 'fallback' })
   await target.route((u) => u.origin === SUDOKUPAD_ORIGIN, (route) => route.request().resourceType() === 'document'
@@ -524,6 +550,9 @@ export async function closeRouted (context) {
   try {
     await context.setOffline(true)
     await Promise.all([context, ...context.pages()].map((target) => target.unrouteAll({ behavior: 'ignoreErrors' })))
+  } catch (e) {
+    // A crashed page rejects both (`Target crashed`); closing the context is still what ends it.
+    console.warn(`live cache: could not drop the routes before closing (${e.message})`)
   } finally {
     await context.close()
   }

@@ -5,6 +5,7 @@ import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
 import { assertNoCrash } from './all-scripts.mjs'
+import { closeRouted } from './cache.mjs'
 import { clickCell, currentTool, selectCell } from './board.mjs'
 import { captureConsoleErrors, openPage, startPuzzle } from './page.mjs'
 import { DARK_PAGE_STYLE, settingsScript } from './scripts.mjs'
@@ -51,7 +52,7 @@ export function welcomeBarSuite (browser, file) {
       await body(p)
       await assertNoCrash(p, errors)
     } finally {
-      await context.close()
+      await closeRouted(context)
     }
   }
 
@@ -108,7 +109,7 @@ export function welcomeBarSuite (browser, file) {
         await bar.waitFor({ state: 'visible' })
         await assertNoCrash(p, errors)
       } finally {
-        await context.close()
+        await closeRouted(context)
       }
     })
 
@@ -163,7 +164,7 @@ export function welcomeBarSuite (browser, file) {
         await p.locator('#sudokupad-scripts-notices [data-script]').filter({ hasText: 'welcome bar is off' }).waitFor({ state: 'visible' })
         await assertNoBar(p)
       } finally {
-        await context.close()
+        await closeRouted(context)
       }
     })
 
