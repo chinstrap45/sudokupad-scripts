@@ -104,7 +104,7 @@ for (const event of ['reset', 'progressloaded']) {
   })
 }
 
-test('the tracker\'s listeners run through the wrapper it is given, so a script\'s guard catches their throws', async () => {
+test('the tracker hands every listener to the wrapper it is given, the Restart\'s microtask body included', async () => {
   const page = restartPage()
   const wrapped = []
   const guard = (fn) => { wrapped.push(fn); return fn }

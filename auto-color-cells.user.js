@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Auto Color Cells
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.30.13
+// @version      0.30.14
 // @author       ChinStrap
 // @description  Colors cells by digit, with colors you give to groups of digits, and keeps the colors in step as you solve.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/auto-color-cells.html
@@ -1778,6 +1778,11 @@ ${stack}`;
       if (after > before) modeHistory.record(after, from, to, profiles);
     });
   }
+  function recolorProfileChange(session, app, oldGroups, groups, profiles) {
+    const { mode, restoredAt } = session;
+    if (!mode.on || sameGroups(oldGroups, groups)) return;
+    recordingModeStep(session, app, mode, mode, () => recolor(session, app, (plans) => planSwitch(plans, oldGroups, groups, restoredAt)), profiles);
+  }
   function setMode(session, app, next) {
     const { loadGroups, restoredAt, showMode } = session;
     const { mode } = session;
@@ -2467,16 +2472,13 @@ ${stack}`;
     }, MENU_BLINK_MS);
   }
   function switchProfile(session, app, index, pickedRow) {
-    const { mode, loadState, saveState, restoredAt } = session;
+    const { loadState, saveState } = session;
     const state = loadState();
     fadeMenu(pickedRow);
     if (index === state.active) return;
     const next = setActive(state, index);
     saveState(next);
-    const [oldGroups, groups] = [activeGroups(state), activeGroups(next)];
-    if (mode.on && !sameGroups(oldGroups, groups)) {
-      recordingModeStep(session, app, mode, mode, () => recolor(session, app, (plans) => planSwitch(plans, oldGroups, groups, restoredAt)), { from: cellProfile(state), to: cellProfile(next) });
-    }
+    recolorProfileChange(session, app, activeGroups(state), activeGroups(next), { from: cellProfile(state), to: cellProfile(next) });
     redraw(session);
   }
   function listenForButton(session, app, openEditor) {
@@ -2596,14 +2598,12 @@ ${stack}`;
   };
   var FOCUSABLE_SLOT = "button";
   function saveDialog(session, app, oldState, draft) {
-    const { mode, saveState, restoredAt } = session;
+    const { saveState } = session;
     saveState(draft);
     const oldGroups = activeGroups(oldState);
     const groups = activeGroups(draft);
     const profiles = { from: cellProfile(oldState, true), to: cellProfile(draft, true) };
-    if (mode.on && !sameGroups(oldGroups, groups)) {
-      recordingModeStep(session, app, mode, mode, () => recolor(session, app, (plans) => planSwitch(plans, oldGroups, groups, restoredAt)), profiles);
-    }
+    recolorProfileChange(session, app, oldGroups, groups, profiles);
     redraw(session);
   }
   var snapshotSave = (session) => snapshotStore(session.savedData, [PROFILES_KEY, ...tableKeys(SETTING_ROWS)], () => () => redraw(session));
@@ -2952,7 +2952,7 @@ ${stack}`;
   }
 
   // src/auto-color-cells/auto-color-cells.js
-  var VERSION = "0.30.13";
+  var VERSION = "0.30.14";
   var FEATURES = {
     // Without these the script starts from its preloads and keeps nothing: the mode steps in memory until the page reloads, and the editor is off too.
     saved: { label: "saved settings", needs: { "Framework.getData": "function", "Framework.setData": "function", "Framework.removeData": "function" } },

@@ -5,12 +5,11 @@ import { showButtonSwitch } from '../../lib/button-switch.js'
 import { nameToolButton } from '../../lib/off-button.js'
 import { PRESS_LAYER } from '../../lib/settings-dialog.js'
 import { writeStyle } from '../../lib/basics.js'
-import { recolor, recordingModeStep, setMode } from './cell-coloring.js'
+import { recolorProfileChange, setMode } from './cell-coloring.js'
 import { buttonLabel, iconHtml } from './chips.js'
-import { planSwitch } from './color-plan.js'
 import { CLASS_PREFIX, MENU, MENU_FADE_MS, STYLE_CSS, STYLE_ID } from './editor-css.js'
 import { drawMenu, renderMenu } from './editor-view.js'
-import { cellChips, sameGroups } from './groups.js'
+import { cellChips } from './groups.js'
 import { paletteKeyColor } from './palette-layout.js'
 import { activeGroups, cellProfile, setActive } from './profiles.js'
 import { modeWord, pressedMode } from './saved-settings.js'
@@ -67,7 +66,7 @@ let menuTimer = null
 // The button and its menu (lib/arrow-menu.js), built once the mode's actions are at hand.
 let buttonMenu = null
 
-// An open menu is drawn again when the feature goes off or on.
+// The open menu drawn again.
 export const redrawMenu = () => buttonMenu?.redraw()
 
 // An open menu shows the profile in force after an Undo or Redo that moved it.
@@ -103,16 +102,13 @@ function fadeMenu (pickedRow) {
 }
 
 function switchProfile (session, app, index, pickedRow) {
-  const { mode, loadState, saveState, restoredAt } = session
+  const { loadState, saveState } = session
   const state = loadState()
   fadeMenu(pickedRow)
   if (index === state.active) return
   const next = setActive(state, index)
   saveState(next)
-  const [oldGroups, groups] = [activeGroups(state), activeGroups(next)]
-  if (mode.on && !sameGroups(oldGroups, groups)) {
-    recordingModeStep(session, app, mode, mode, () => recolor(session, app, (plans) => planSwitch(plans, oldGroups, groups, restoredAt)), { from: cellProfile(state), to: cellProfile(next) })
-  }
+  recolorProfileChange(session, app, activeGroups(state), activeGroups(next), { from: cellProfile(state), to: cellProfile(next) })
   redraw(session)
 }
 

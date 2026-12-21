@@ -1,7 +1,7 @@
+/* global Framework */
 import { after, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
-/* global Framework */
-import { BUTTON, GIVEN_COUNT, cellColorsOn, givensColoredOn, GIVENS, MENU, MODE_STORAGE_KEY, openMenuOn, openSession, ODD_EVEN, SAVED_MODE, savedProfiles } from './auto-color-cells-fixtures.mjs'
+import { BUTTON, GIVEN_COUNT, cellColorsOn, givensColoredOn, toggleColorsOn, GIVENS, MENU, MODE_STORAGE_KEY, openMenuOn, openSession, ODD_EVEN, SAVED_MODE, savedProfiles } from './auto-color-cells-fixtures.mjs'
 import { settle } from '../settle.mjs'
 import { undoDepth } from '../board.mjs'
 import { scriptSource, useBrowser } from '../session.mjs'
@@ -31,13 +31,7 @@ describe('Auto Color Cells\'s button and menu', { concurrency: false }, () => {
     // A color taken off by hand is the one thing a repaint would show: the profile's own plan colors the cell again.
     const index = GIVENS.search(/[1-9]/)
     const colors = (await cellColorsOn(p))[index]
-    await p.evaluate(([i, keys]) => {
-      const a = Framework.app
-      a.deselect()
-      a.select([[].concat(a.puzzle.cells).flat(Infinity)[i]])
-      keys.forEach((key) => a.act({ type: 'colour', arg: key }))
-      a.deselect()
-    }, [index, colors])
+    await toggleColorsOn(p, index, colors)
     const bare = await settle(async () => (await cellColorsOn(p))[index], [])
     assert.deepEqual(bare, [])
     const depth = await undoDepth(p)
@@ -47,5 +41,30 @@ describe('Auto Color Cells\'s button and menu', { concurrency: false }, () => {
     assert.equal(await undoDepth(p), depth)
     assert.deepEqual((await cellColorsOn(p))[index], [])
     assert.deepEqual(errors, [])
+  })
+})
+
+const SKIPS = [/^color-by-digit: cell coloring skipped /]
+// A board that throws when read, then the event that makes the script read it.
+const breakBoardAndRestart = (p) => p.evaluate(() => {
+  Object.defineProperty(Framework.app.puzzle, 'cells', { get () { throw new Error('board gone') }, configurable: true })
+  Framework.app.trigger('restarted')
+})
+
+describe('Auto Color Cells with a throw in its Restart handler', { concurrency: false }, () => {
+  let context, p
+
+  before(async () => {
+    ;({ context, p } = await openSession(browser(), script, { saved: { ...savedProfiles(TWINS), [MODE_STORAGE_KEY]: SAVED_MODE.On }, expectedSkips: SKIPS }))
+  })
+  after(async () => { await context.close() })
+
+  it('turns cell coloring off, takes aria-pressed off the grayed button and draws the open menu again', async () => {
+    assert.equal(await settle(() => p.locator(BUTTON).getAttribute('aria-pressed'), 'true'), 'true')
+    await openMenuOn(p)
+    await p.evaluate((menu) => { document.querySelector(`${menu} [data-act=pick]`).dataset.drawn = 'before' }, MENU)
+    await breakBoardAndRestart(p)
+    assert.equal(await settle(() => p.locator(BUTTON).getAttribute('aria-pressed'), null), null)
+    assert.equal(await settle(() => p.evaluate((menu) => document.querySelector(`${menu} [data-act=pick]`)?.dataset.drawn ?? null, MENU), null), null, 'the menu was drawn again')
   })
 })

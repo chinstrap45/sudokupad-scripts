@@ -1,3 +1,4 @@
+/* global Framework */
 // Not a check itself, so `live/**/*.live.mjs` skips it.
 // The keys are typed out here, not imported from the script (docs/adr/0001-live-tests-type-storage-keys.md).
 
@@ -196,6 +197,15 @@ export const coloredCountOn = (p) => p.evaluate(() => [].concat(Framework.app.pu
 /** @type {(p: Page) => Promise<number>} */
 export const givensColoredOn = (p) => p.evaluate(() => [].concat(Framework.app.puzzle.cells).flat(Infinity).filter((c) => c.given && (c.colours || []).length).length)
 /** @type {(p: Page) => Promise<string[][]>} */
+// Toggles each color key on the cell at `index`, as the color tool does by hand.
+export const toggleColorsOn = (p, index, keys) => p.evaluate(([i, list]) => {
+  const a = Framework.app
+  a.deselect()
+  a.select([[].concat(a.puzzle.cells).flat(Infinity)[i]])
+  list.forEach((key) => a.act({ type: 'colour', arg: key }))
+  a.deselect()
+}, [index, keys])
+
 export const cellColorsOn = (p) => p.evaluate(() => [].concat(Framework.app.puzzle.cells).flat(Infinity).map((c) => [...(c.colours || [])]))
 // The digit in r1c3, the empty cell the suites type in.
 /** @type {(p: Page) => Promise<string | null>} */

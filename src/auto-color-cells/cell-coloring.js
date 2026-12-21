@@ -1,7 +1,7 @@
 // Coloring the board's cells in step with the mode: one undo step per change, the opening and a Restart handled apart.
 import { trackRestartUndo } from './restart-undo.js'
-import { changedIndices, colorSteps, enteredIndices, entrySignature, isEntryAction, isFogged, isSelectionEntry, planCellColors, planClear, toPlanCell } from './color-plan.js'
-import { groupKeys } from './groups.js'
+import { changedIndices, colorSteps, enteredIndices, entrySignature, isEntryAction, isFogged, isSelectionEntry, planCellColors, planClear, planSwitch, toPlanCell } from './color-plan.js'
+import { groupKeys, sameGroups } from './groups.js'
 import { cellProfile, withCellProfile } from './profiles.js'
 import { outsideGroups, restoredColoring, strippedGivens } from './undo-history.js'
 
@@ -85,6 +85,13 @@ export function recordingModeStep (session, app, from, to, step, profiles) {
     const after = app.puzzle.undoStack.length
     if (after > before) modeHistory.record(after, from, to, profiles)
   })
+}
+
+// A change of the cell profile recolors the board as one undo step; a change that leaves the groups as they were colors nothing, so it is none.
+export function recolorProfileChange (session, app, oldGroups, groups, profiles) {
+  const { mode, restoredAt } = session
+  if (!mode.on || sameGroups(oldGroups, groups)) return
+  recordingModeStep(session, app, mode, mode, () => recolor(session, app, (plans) => planSwitch(plans, oldGroups, groups, restoredAt)), profiles)
 }
 
 export function setMode (session, app, next) {
