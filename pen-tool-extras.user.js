@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Pen Tool Extras
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      1.34.16
+// @version      1.34.17
 // @author       ChinStrap
 // @description  Adds to SudokuPad's pen tool: customizable pen colors, dashed and arrow lines, and marks at cell centers, on cell edges and at grid corners. It turns SudokuPad's pen tool on.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/pen-tool-extras.html
@@ -102,6 +102,7 @@ var __exports = (() => {
     hitRadiusAt: () => hitRadiusAt,
     holdsLineOfType: () => holdsLineOfType,
     holdsMark: () => holdsMark,
+    installPenPanel: () => installPenPanel,
     isEdgeActs: () => isEdgeActs,
     lineIdentityOf: () => lineIdentityOf,
     linePoints: () => linePoints,
@@ -139,6 +140,7 @@ var __exports = (() => {
     stepEnabledPage: () => stepEnabledPage,
     stepType: () => stepType,
     thicknessKeyStep: () => thicknessKeyStep,
+    watchControls: () => watchControls,
     whenReady: () => whenReady
   });
 
@@ -1683,38 +1685,35 @@ ${stack}`;
     const saved = isPlainObject(data) ? data : {};
     return Object.fromEntries(names.map((name) => [name, saved[name] !== false]));
   }
-  var doNothing = () => {
-  };
   var OLD_MARK_NAMES = { circle: "dot", cornerCircle: "cornerDot" };
-  function slider(key, range, effect, dialog) {
-    return { key, fallback: range.fallback, read: (data) => savedSliderValue(range, data), effect, range, dialog };
+  function slider(key, range, dialog) {
+    return { key, fallback: range.fallback, read: (data) => savedSliderValue(range, data), range, dialog };
   }
-  function flag(key, effect, dialog) {
-    return { key, fallback: true, read: savedBoolean, effect, dialog };
+  function flag(key, dialog) {
+    return { key, fallback: true, read: savedBoolean, dialog };
   }
-  function flags(key, names, effect, dialog, { normalize = (data) => decodeFlags(names, data), legacyNames = [] } = {}) {
+  function flags(key, names, dialog, { normalize = (data) => decodeFlags(names, data), legacyNames = [] } = {}) {
     const accepts = (data) => isPlainObject(data) && Object.keys(data).length > 0 && Object.entries(data).every(([name, value]) => (names.includes(name) || legacyNames.includes(name)) && typeof value === "boolean");
-    return { key, fallback: decodeFlags(names), read: (data) => accepts(data) ? normalize(data) : void 0, effect, dialog };
+    return { key, fallback: decodeFlags(names), read: (data) => accepts(data) ? normalize(data) : void 0, dialog };
   }
   var SETTING_TABLE = {
-    thickness: slider("PenColor_thickness", THICKNESS, void 0, { label: "Thickness", section: "Line settings", box: "show" }),
-    opacity: slider("PenColor_opacity", OPACITY, void 0, { label: OPACITY_LABEL, section: "Line settings", box: "show" }),
-    dash: slider("PenColor_dash", DASH, void 0, { label: "Dash length", under: "lineStyles.dashed" }),
-    arrowSpacing: slider("PenColor_arrowspacing", ARROW_SPACING, void 0, { label: "Arrow spacing", under: "lineStyles.arrows" }),
-    outlineWidth: slider("PenColor_outlinewidth", OUTLINE_WIDTH, void 0, { label: "Outline width", under: "outline" }),
-    outline: flag("PenColor_outline", void 0, { label: "White outlines", section: "Other" }),
+    thickness: slider("PenColor_thickness", THICKNESS, { label: "Thickness", section: "Line settings", box: "show" }),
+    opacity: slider("PenColor_opacity", OPACITY, { label: OPACITY_LABEL, section: "Line settings", box: "show" }),
+    dash: slider("PenColor_dash", DASH, { label: "Dash length", under: "lineStyles.dashed" }),
+    arrowSpacing: slider("PenColor_arrowspacing", ARROW_SPACING, { label: "Arrow spacing", under: "lineStyles.arrows" }),
+    outlineWidth: slider("PenColor_outlinewidth", OUTLINE_WIDTH, { label: "Outline width", under: "outline" }),
+    outline: flag("PenColor_outline", { label: "White outlines", section: "Other" }),
     // The saved key predates the right click: it keeps its name so old saves read the same.
-    eraseClicks: flag("PenColor_middleerase", doNothing, { label: "Right click erase", section: "Other" }),
-    dragColor: { ...flag("PenColor_dragcolor", doNothing, { label: "Drag from a line uses its color", section: "Other" }), fallback: false },
+    eraseClicks: flag("PenColor_middleerase", { label: "Right click erase", section: "Other" }),
+    dragColor: { ...flag("PenColor_dragcolor", { label: "Drag from a line uses its color", section: "Other" }), fallback: false },
     lineStyles: flags(
       "PenColor_linestyles",
       ["dashed", "arrows"],
-      void 0,
       { section: "Line styles", labels: { dashed: "Dashed lines", arrows: "Directional arrow lines" } }
     ),
-    show: flags("PenColor_sliders", ["thickness", "opacity"], void 0, { title: "Show this slider in the pen panel" }),
+    show: flags("PenColor_sliders", ["thickness", "opacity"], { title: "Show this slider in the pen panel" }),
     // The marks table is built by hand in the dialog, so this row has no section.
-    marks: flags("EdgeMarks_marks", ["x", "directions", "circle", "cornerX", "cornerCircle", "cellCircle", "cellCross", "cellDot"], doNothing, {}, { normalize: normalizeMarkSettings, legacyNames: Object.values(OLD_MARK_NAMES) })
+    marks: flags("EdgeMarks_marks", ["x", "directions", "circle", "cornerX", "cornerCircle", "cellCircle", "cellCross", "cellDot"], {}, { normalize: normalizeMarkSettings, legacyNames: Object.values(OLD_MARK_NAMES) })
   };
   var SETTING_NAMES = Object.keys(SETTING_TABLE);
   var SETTINGS = Object.fromEntries(SETTING_NAMES.map((name) => [name, { name, ...SETTING_TABLE[name] }]));
@@ -2722,9 +2721,10 @@ ${stack}`;
       el.value = inForce.opacity;
     });
   }
+  var lineModes = /* @__PURE__ */ new WeakMap();
   function currentLineMode(runtime) {
-    const { savedData } = runtime;
-    return normalizeLineMode(savedData.getData(LINE_MODE_KEY));
+    if (!lineModes.has(runtime)) lineModes.set(runtime, normalizeLineMode(runtime.savedData.getData(LINE_MODE_KEY)));
+    return lineModes.get(runtime);
   }
   function syncLineModeButton(runtime, pulldown) {
     const lineMode = currentLineMode(runtime);
@@ -2742,6 +2742,7 @@ ${stack}`;
   function applyLineMode(runtime, lineMode) {
     const { savedData } = runtime;
     ToolPen.tool.lineMode = lineMode;
+    lineModes.set(runtime, lineMode);
     savedData.setData(LINE_MODE_KEY, lineMode);
     const select = (
       /** @type {HTMLSelectElement | null} */
@@ -2766,12 +2767,12 @@ ${stack}`;
   function checkPanelRow(runtime, misses = 0) {
     const { steps } = runtime;
     if (panelCheck !== null || !document.querySelector(PEN_PANEL)) return;
-    panelCheck = setTimeout(() => {
+    panelCheck = setTimeout(steps.penPanel.bind(() => {
       panelCheck = null;
       if (!panelWithoutPulldown()) return;
       if (misses + 1 >= PANEL_MISSES) steps.penPanel.skip("the pen tool panel has no .penlinemode");
       else checkPanelRow(runtime, misses + 1);
-    }, PANEL_CHECK_MS);
+    }), PANEL_CHECK_MS);
   }
   function syncPenPanel(runtime) {
     const { steps } = runtime;
@@ -2798,13 +2799,13 @@ ${stack}`;
   }
   function installPenPanel(runtime, { onSave, onOpenSettings }) {
     const { steps } = runtime;
-    document.addEventListener("input", (event) => {
+    document.addEventListener("input", steps.penPanel.bind((event) => {
       const target = (
         /** @type {HTMLInputElement} */
         event.target
       );
       if (target.matches(`.${SLIDERS} input`)) saveSlider(target, onSave);
-    });
+    }));
     const penToolKeyed = (shifted) => Framework.app.tool === "pen" || shifted && Framework.app.tool === "corner" && Framework.app.prevTool === "pen";
     const thicknessKeysLive = (shifted) => penToolKeyed(shifted) && inForce.show.thickness && !document.querySelector(".dialog");
     const thicknessHold = sliderKeyHold((hold) => steps.penPanel.run(() => {
@@ -2823,13 +2824,13 @@ ${stack}`;
     window.addEventListener("blur", () => steps.penPanel.run(thicknessHold.stop));
     let tappedAt = -Infinity;
     const actions = [[LINE_MODE_BUTTON, () => steps.penPanel.run(() => applyLineMode(runtime, nextLineMode(currentLineMode(runtime))))], [SETTINGS_BUTTON, onOpenSettings]];
-    document.addEventListener("mousedown", (event) => {
+    document.addEventListener("mousedown", steps.penPanel.bind((event) => {
       if (
         /** @type {Element} */
         event.target.closest(controlButtonsSelector)
       ) event.stopPropagation();
-    });
-    window.addEventListener("touchstart", (event) => {
+    }));
+    window.addEventListener("touchstart", steps.penPanel.bind((event) => {
       const action = actions.find(([name]) => (
         /** @type {Element} */
         event.target.closest(`.${name}`)
@@ -2838,22 +2839,29 @@ ${stack}`;
       event.stopPropagation();
       tappedAt = Date.now();
       action[1]();
-    }, true);
-    document.addEventListener("click", (event) => {
+    }), true);
+    document.addEventListener("click", steps.penPanel.bind((event) => {
       const action = actions.find(([name]) => (
         /** @type {Element} */
         event.target.closest(`.${name}`)
       ));
       if (action && Date.now() - tappedAt > TAP_CLICK_MS) action[1]();
-    });
+    }));
     installSliderGuards(`.${SLIDERS}`);
   }
   function watchControls(runtime) {
-    new window.MutationObserver(() => syncPenPanel(runtime)).observe(document.body, { childList: true, subtree: true });
+    const { steps } = runtime;
+    const observer = new window.MutationObserver(() => {
+      if (steps.penPanel.off) observer.disconnect();
+      else syncPenPanel(runtime);
+    });
+    observer.observe(document.body, { childList: true, subtree: true });
     syncPenPanel(runtime);
   }
 
   // src/pen-tool-extras/effects.js
+  var doNothing = () => {
+  };
   var EFFECTS = {
     thickness: adoptThickness,
     opacity: adoptOpacity,
@@ -2867,7 +2875,7 @@ ${stack}`;
     },
     show: adoptShow
   };
-  var EFFECT_SETTINGS = Object.fromEntries(SETTING_NAMES.map((name) => [name, { ...SETTINGS[name], effect: EFFECTS[name] ?? SETTINGS[name].effect }]));
+  var EFFECT_SETTINGS = Object.fromEntries(SETTING_NAMES.map((name) => [name, { ...SETTINGS[name], effect: EFFECTS[name] ?? doNothing }]));
   function effectsOf(names) {
     return [...new Set(names.map((name) => EFFECT_SETTINGS[name].effect))];
   }
@@ -3198,9 +3206,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
         copied: () => steps.saved.runInDialog(() => copiedSettings(savedData)),
         readers: READERS,
         apply: (values) => {
-          const pasted = SETTING_NAMES.filter((name) => SETTINGS[name].key in values);
-          const next = { ...inForce, ...Object.fromEntries(pasted.map((name) => [name, values[SETTINGS[name].key]])) };
-          saveSettings(runtime, next);
+          saveSettings(runtime, withPasted(SETTING_ROWS, inForce, values));
           const pastedSet = COLORS_KEY in values ? readPenColors(values[COLORS_KEY]) : null;
           if (pastedSet) saveColors(runtime, pastedSet);
           draft = withPasted(SETTING_ROWS, draft, values);
@@ -3336,7 +3342,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
   }
 
   // src/pen-tool-extras/pen-tool-extras.js
-  var VERSION = "1.34.16";
+  var VERSION = "1.34.17";
   var PEN_ACTIONS = {
     "ToolPen.tool.actStart": "function",
     "ToolPen.tool.actAdd": "function",

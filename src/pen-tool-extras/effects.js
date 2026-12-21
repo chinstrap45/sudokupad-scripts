@@ -12,7 +12,9 @@ import { PANEL_CSS } from './panel-view.js'
 import { CLASS_PREFIX, STYLE_ID } from './runtime.js'
 import { SETTINGS as ROWS, SETTING_NAMES, inForce, saveChangedSettings } from './settings.js'
 
-// What each setting does once `inForce` holds its new value; the style is written after the effects, so an effect need not. A row not here keeps the effect its row has.
+const doNothing = () => {}
+
+// What each setting does once `inForce` holds its new value; the style is written after the effects, so an effect need not. A row not here does nothing.
 const EFFECTS = {
   thickness: adoptThickness,
   opacity: adoptOpacity,
@@ -27,7 +29,7 @@ const EFFECTS = {
   show: adoptShow
 }
 // The settings table's rows, each with its effect.
-export const EFFECT_SETTINGS = Object.fromEntries(SETTING_NAMES.map((name) => [name, { ...ROWS[name], effect: EFFECTS[name] ?? ROWS[name].effect }]))
+export const EFFECT_SETTINGS = Object.fromEntries(SETTING_NAMES.map((name) => [name, { ...ROWS[name], effect: EFFECTS[name] ?? doNothing }]))
 
 /** @param {string[]} names */
 export function effectsOf (names) {

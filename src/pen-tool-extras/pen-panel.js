@@ -21,11 +21,13 @@ export function adoptOpacity () {
   document.querySelectorAll(`#${OPACITY_SLIDER}`).forEach((/** @type {HTMLInputElement} */ el) => { el.value = inForce.opacity })
 }
 
-// The saved mode: SudokuPad's pen tool holds its default until it first opens and reads the saved mode then, and with the pulldown hidden only the panel's button
-// changes it.
+// The saved mode: SudokuPad's pen tool holds its default until it first opens and reads the saved mode then.
+// Read once and kept: with the pulldown hidden only the panel's button changes it, and the page's mutation watcher asks on every change to the page.
+const lineModes = new WeakMap()
+
 function currentLineMode (runtime) {
-  const { savedData } = runtime
-  return normalizeLineMode(savedData.getData(LINE_MODE_KEY))
+  if (!lineModes.has(runtime)) lineModes.set(runtime, normalizeLineMode(runtime.savedData.getData(LINE_MODE_KEY)))
+  return lineModes.get(runtime)
 }
 
 // The button is rewritten only when the mode it shows changed, so the page's mutation watcher does not loop on it.
@@ -45,6 +47,7 @@ function syncPart (pulldown, selector, markup) {
 function applyLineMode (runtime, lineMode) {
   const { savedData } = runtime
   ToolPen.tool.lineMode = lineMode
+  lineModes.set(runtime, lineMode)
   savedData.setData(LINE_MODE_KEY, lineMode)
   const select = /** @type {HTMLSelectElement | null} */ (document.querySelector(`${LINE_MODE_PULLDOWN} select`))
   if (select) select.value = lineMode
@@ -78,12 +81,12 @@ const panelWithoutPulldown = () => Framework.app.tool === 'pen' && Boolean(docum
 function checkPanelRow (runtime, misses = 0) {
   const { steps } = runtime
   if (panelCheck !== null || !document.querySelector(PEN_PANEL)) return
-  panelCheck = setTimeout(() => {
+  panelCheck = setTimeout(steps.penPanel.bind(() => {
     panelCheck = null
     if (!panelWithoutPulldown()) return
     if (misses + 1 >= PANEL_MISSES) steps.penPanel.skip('the pen tool panel has no .penlinemode')
     else checkPanelRow(runtime, misses + 1)
-  }, PANEL_CHECK_MS)
+  }), PANEL_CHECK_MS)
 }
 
 // SudokuPad builds `.penlinemode` each time the pen tool is turned on and removes it when another tool is. The sliders, the tray and the three buttons are added beside it (it is hidden,
@@ -116,10 +119,10 @@ function removePanelParts () {
 
 export function installPenPanel (runtime, { onSave, onOpenSettings }) {
   const { steps } = runtime
-  document.addEventListener('input', (event) => {
+  document.addEventListener('input', steps.penPanel.bind((event) => {
     const target = /** @type {HTMLInputElement} */ (event.target)
     if (target.matches(`.${SLIDERS} input`)) saveSlider(target, onSave)
-  })
+  }))
   // A hidden Thickness slider leaves the keys unused, since a step with nothing to show it on would look like a bug. SudokuPad does not ask a tool for keys while a dialog
   // is open, and a step behind this script's own dialog would be undone by its Save, which writes the settings it opened with.
   // The + of Shift+= arrives with Shift already held, which has switched the tool to Corner until Shift is released; `prevTool` is the pen tool then.
@@ -146,25 +149,31 @@ export function installPenPanel (runtime, { onSave, onOpenSettings }) {
   /** @type {[string, () => unknown][]} */
   const actions = [[LINE_MODE_BUTTON, () => steps.penPanel.run(() => applyLineMode(runtime, nextLineMode(currentLineMode(runtime))))], [SETTINGS_BUTTON, onOpenSettings]]
   // SudokuPad stops `mousedown` on the buttons it knew at startup, so a press on them never reaches its board; the panel's own buttons come later and need the same stop.
-  document.addEventListener('mousedown', (event) => {
+  document.addEventListener('mousedown', steps.penPanel.bind((event) => {
     if (/** @type {Element} */ (event.target).closest(controlButtonsSelector)) event.stopPropagation()
-  })
-  window.addEventListener('touchstart', (event) => {
+  }))
+  window.addEventListener('touchstart', steps.penPanel.bind((event) => {
     const action = actions.find(([name]) => /** @type {Element} */ (event.target).closest(`.${name}`))
     if (!action) return
     event.stopPropagation()
     tappedAt = Date.now()
     action[1]()
-  }, true)
-  document.addEventListener('click', (event) => {
+  }), true)
+  document.addEventListener('click', steps.penPanel.bind((event) => {
     const action = actions.find(([name]) => /** @type {Element} */ (event.target).closest(`.${name}`))
     if (action && Date.now() - tappedAt > TAP_CLICK_MS) action[1]()
-  })
+  }))
   installSliderGuards(`.${SLIDERS}`)
 }
 
 // SudokuPad builds its controls after Start Puzzle and can rebuild them, and builds the line mode pulldown each time the pen tool is turned on, so the panel syncs on every change to the page.
 export function watchControls (runtime) {
-  new window.MutationObserver(() => syncPenPanel(runtime)).observe(document.body, { childList: true, subtree: true })
+  const { steps } = runtime
+  // Once the panel is skipped nothing here has work left, so the watcher stops instead of waking on every change to the page.
+  const observer = new window.MutationObserver(() => {
+    if (steps.penPanel.off) observer.disconnect()
+    else syncPenPanel(runtime)
+  })
+  observer.observe(document.body, { childList: true, subtree: true })
   syncPenPanel(runtime)
 }

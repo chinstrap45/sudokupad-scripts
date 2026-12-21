@@ -79,9 +79,7 @@ export function openDialog (runtime) {
       copied: () => steps.saved.runInDialog(() => copiedSettings(savedData)),
       readers: READERS,
       apply: (values) => {
-        const pasted = SETTING_NAMES.filter((name) => SETTINGS[name].key in values)
-        const next = { ...inForce, ...Object.fromEntries(pasted.map((name) => [name, values[SETTINGS[name].key]])) }
-        saveSettings(runtime, next)
+        saveSettings(runtime, withPasted(SETTING_ROWS, inForce, values))
         // The draft takes the paste only once every write is done, so a paste the snapshot put back leaves the draft as the dialog shows it.
         const pastedSet = COLORS_KEY in values ? readPenColors(values[COLORS_KEY]) : null
         if (pastedSet) saveColors(runtime, pastedSet)
