@@ -2,6 +2,7 @@
 // Not a check itself, so `live/**/*.live.mjs` skips it.
 import assert from 'node:assert/strict'
 import { pickTool } from './board.mjs'
+import { closeRouted } from './cache.mjs'
 import { captureConsoleErrors } from './page.mjs'
 import { seedColorByDigitOn, scriptRecord, SCRIPTS } from './scripts.mjs'
 import { addScripts, openWith, reloadWith } from './session.mjs'
@@ -77,7 +78,7 @@ export async function attack (browser, body) {
     await body(p)
     await assertNoCrash(p, errors)
   } finally {
-    await context.close()
+    await closeRouted(context)
   }
 }
 

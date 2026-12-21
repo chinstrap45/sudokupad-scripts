@@ -4,12 +4,12 @@
 import { after, afterEach, before, beforeEach, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { mkdtempSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync, mkdirSync, existsSync } from 'node:fs'
+import { mkdtempSync, readdirSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync, mkdirSync, existsSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { fileURLToPath } from 'node:url'
 import { join } from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
-import { addToRecording, checkVersion, cleanHar, ensureRecording, hasFabric, writeRecording, harPath, LOCK_STALE_MS, MAX_AGE_MS, misses, modeFor, pageVersion, puzzleUrl, recordedFile, recordedPage, recordedPageUrl, routeSudokuPad } from './cache.mjs'
+import { addToRecording, checkVersion, cleanHar, ensureRecording, hasFabric, writeRecording, harPath, LOCK_STALE_MS, MAX_AGE_MS, misses, modeFor, pageVersion, puzzleUrl, recordedFile, recordedPage, recordedPageUrl, routeSudokuPad, closeRouted } from './cache.mjs'
 
 const HOUR = 60 * 60 * 1000
 
@@ -651,6 +651,49 @@ describe('ensureRecording', () => {
     assert.equal(existsSync(lock), false)
   })
 
+  it('two runs taking over one stale lock record once and leave nothing of it behind', { timeout: 30000 }, async () => {
+    reset()
+    const lock = `${file()}.lock`
+    mkdirSync(lock, { recursive: true })
+    const old = (Date.now() - LOCK_STALE_MS - 60 * 1000) / 1000
+    utimesSync(lock, old, old)
+    await Promise.all([ensure({}), ensure({})])
+    assert.equal(calls.length, 1)
+    assert.deepEqual(readdirSync(join(file(), '..')).filter((name) => name.includes('.lock')), [])
+  })
+
+  it('waits while another process holds a stale lock\'s takeover, then takes it over', { timeout: 30000 }, async () => {
+    reset()
+    const lock = `${file()}.lock`
+    const guard = `${lock}.takeover`
+    mkdirSync(lock, { recursive: true })
+    mkdirSync(guard)
+    const old = (Date.now() - LOCK_STALE_MS - 60 * 1000) / 1000
+    utimesSync(lock, old, old)
+    const running = ensure({})
+    await sleep(400)
+    assert.equal(calls.length, 0, 'recorded while the takeover was held')
+    assert.equal(existsSync(lock), true)
+    rmSync(guard, { recursive: true })
+    await running
+    assert.equal(calls.length, 1)
+    assert.equal(existsSync(lock), false)
+  })
+
+  it('drops a takeover guard left by a dead run', { timeout: 30000 }, async () => {
+    reset()
+    const lock = `${file()}.lock`
+    const guard = `${lock}.takeover`
+    mkdirSync(lock, { recursive: true })
+    mkdirSync(guard)
+    const old = (Date.now() - LOCK_STALE_MS - 60 * 1000) / 1000
+    utimesSync(lock, old, old)
+    utimesSync(guard, old, old)
+    await ensure({})
+    assert.equal(calls.length, 1)
+    assert.equal(existsSync(guard), false)
+  })
+
   it('LIVE_OFFLINE=1 with no recording throws and records nothing', async () => {
     reset()
     await assert.rejects(ensure({ LIVE_OFFLINE: '1' }), /LIVE_OFFLINE=1/)
@@ -719,6 +762,28 @@ describe('routeSudokuPad', () => {
     const t = stubTarget()
     await routeSudokuPad(t)
     assert.deepEqual(await t.request('https://sudokupad.app/framework.js?v=1'), { fulfilled: 'https://sudokupad.app/framework.js?v=1' })
+  })
+
+  it('reads the recording\'s page URL once per version of the file', async () => {
+    const file = harPath(process.env, '')
+    const saved = readFileSync(file)
+    const stamp = Math.floor(Date.now() / 1000) - 3600 // whole seconds, so it can be put back exactly
+    try {
+      utimesSync(file, stamp, stamp)
+      await routeSudokuPad(stubTarget())
+      // Same size and mtime, but not JSON: a second parse would throw.
+      writeFileSync(file, Buffer.alloc(saved.length, 'x'))
+      utimesSync(file, stamp, stamp)
+      await routeSudokuPad(stubTarget())
+      // A changed file is read again.
+      writeFileSync(file, saved.toString().replace(RECORDED_PAGE, 'https://sudokupad.app/moved'))
+      const t = stubTarget()
+      await routeSudokuPad(t)
+      await t.request('https://sudokupad.app/anything', 'document')
+      assert.ok(misses.has('https://sudokupad.app/moved'), 'the document is looked up under the new page URL')
+    } finally {
+      writeFileSync(file, saved)
+    }
   })
 
   it('aborts a request the recording lacks and lists it as a miss', async () => {
@@ -838,6 +903,37 @@ describe('routeSudokuPad', () => {
     const t = stubTarget()
     await routeSudokuPad(t)
     assert.deepEqual(await t.request('https://sudokupad.app/some-other-puzzle', 'document'), { fulfilled: RECORDED_PAGE })
+  })
+})
+
+describe('closeRouted', () => {
+  const contextWith = (overrides = {}) => {
+    const calls = []
+    return { calls, context: { setOffline: async () => { calls.push('setOffline') }, pages: () => [], unrouteAll: async () => { calls.push('unrouteAll') }, close: async () => { calls.push('close') }, ...overrides } }
+  }
+
+  it('goes offline, drops the routes, then closes', async () => {
+    const { calls, context } = contextWith()
+    await closeRouted(/** @type {any} */ (context))
+    assert.deepEqual(calls, ['setOffline', 'unrouteAll', 'close'])
+  })
+
+  it('still closes, and resolves, when a crashed page rejects setOffline', async () => {
+    const { calls, context } = contextWith({ setOffline: async () => { throw new Error('Target crashed') } })
+    const warn = console.warn
+    const warned = []
+    console.warn = (line) => warned.push(line)
+    try { await closeRouted(/** @type {any} */ (context)) } finally { console.warn = warn }
+    assert.deepEqual(calls, ['close'])
+    assert.match(warned[0], /Target crashed/)
+  })
+
+  it('still closes when unrouteAll rejects', async () => {
+    const { calls, context } = contextWith({ unrouteAll: async () => { throw new Error('Target crashed') } })
+    const warn = console.warn
+    console.warn = () => {}
+    try { await closeRouted(/** @type {any} */ (context)) } finally { console.warn = warn }
+    assert.deepEqual(calls, ['setOffline', 'close'])
   })
 })
 

@@ -12,6 +12,9 @@ import { TIMED_OUT, withinLimit } from './time-limit.mjs'
 const VERDICTS = ['caught', 'missed', 'invisible', 'unreachable', 'load-error', 'timed-out']
 // A page opens and answers in seconds; past this it is stuck.
 const LOAD_LIMIT_MS = 120000
+// A page that answered closes in well under this; a longer wait on it is the browser stuck, not a slow close.
+const CLOSE_LIMIT_MS = 10000
+const CLOSE_FAILED = Symbol('close failed')
 
 // `invisible`: no player could see the change (`invisible.mjs`), so a miss of it is no miss; a catch shows the marking wrong and counts as caught.
 // `unreachable` is what the hunts showed, not a proof: no seed's hunt ran the mutated code, so the miss says nothing about the rules. `loadError`: the page crashed when it loaded, so no hunt ran.
@@ -64,9 +67,9 @@ const reasonOf = (error) => String(error?.message || error || 'threw no value')
 /**
  * @param {(options: { plant?: any }) => Promise<{ snapshot: () => Promise<{ errors: string[], notices: string[] }>, close: () => Promise<unknown> }>} openPage
  * @param {Partial<import('./plants.mjs').Plant>} plant
- * @param {{ limitMs?: number }} [options]
+ * @param {{ limitMs?: number, closeLimitMs?: number, onTimeout?: () => unknown }} [options]
  */
-export async function mutantLoadProblem (openPage, plant, { limitMs = LOAD_LIMIT_MS } = {}) {
+export async function mutantLoadProblem (openPage, plant, { limitMs = LOAD_LIMIT_MS, closeLimitMs = Math.min(limitMs, CLOSE_LIMIT_MS), onTimeout = () => {} } = {}) {
   // The control is the unmutated scripts, so one past the limit is the harness's failure.
   const answered = async (promise) => {
     const value = await withinLimit(promise, limitMs)
@@ -99,8 +102,11 @@ export async function mutantLoadProblem (openPage, plant, { limitMs = LOAD_LIMIT
     } catch (error) {
       unread = reasonOf(error)
     }
-    // A page that does not close is stuck too, and the caller has to stop it.
-    if (await withinLimit(mutated.close(), limitMs) === TIMED_OUT) {
+    // A page that does not close is stuck too, and the caller has to stop it. A close that fails (a crashed page) is the same when nothing was read,
+    // and when the page could not be read either its own error is the load error.
+    let closed
+    try { closed = await withinLimit(mutated.close(), closeLimitMs) } catch { closed = CLOSE_FAILED }
+    if (closed === TIMED_OUT || (closed === CLOSE_FAILED && !unread)) {
       snapshot = TIMED_OUT
     } else if (unread) {
       await controlLoads(`the mutant's own error was: ${unread}`, { read: true })
@@ -108,6 +114,7 @@ export async function mutantLoadProblem (openPage, plant, { limitMs = LOAD_LIMIT
     }
   }
   if (snapshot === TIMED_OUT) {
+    await onTimeout()
     await controlLoads('the mutant timed out')
     return TIMED_OUT
   }

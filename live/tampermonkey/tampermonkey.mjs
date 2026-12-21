@@ -18,7 +18,7 @@ import { createServer as createTcpServer } from 'node:net'
 import { homedir, tmpdir } from 'node:os'
 import { basename, dirname, join } from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
-import { harPath, MAX_AGE_MS } from '../cache.mjs'
+import { closeRouted, harPath, MAX_AGE_MS } from '../cache.mjs'
 import { IS_FIREFOX, launchPersistent } from '../session.mjs'
 import { connectRdp } from './rdp.mjs'
 
@@ -192,7 +192,7 @@ async function launchFirefox () {
   const xpi = await ensureXpi()
   const profile = mkdtempSync(join(tmpdir(), 'tampermonkey-profile-'))
   let context, rdp
-  const close = async () => { rdp?.close(); await context?.close(); rmSync(profile, { recursive: true, force: true }) }
+  const close = async () => { rdp?.close(); if (context) await closeRouted(context); rmSync(profile, { recursive: true, force: true }) }
   try {
     mkdirSync(join(profile, 'extensions'))
     copyFileSync(xpi, join(profile, 'extensions', `${ADDON_ID}.xpi`))
@@ -229,7 +229,7 @@ export async function launchTampermonkey () {
     headless: true,
     args: [`--disable-extensions-except=${extension}`, `--load-extension=${extension}`]
   })
-  const close = async () => { await context.close(); rmSync(profile, { recursive: true, force: true }) }
+  const close = async () => { await closeRouted(context); rmSync(profile, { recursive: true, force: true }) }
   try {
     const worker = context.serviceWorkers()[0] ?? await context.waitForEvent('serviceworker', { timeout: PAGE_MS })
     const id = new URL(worker.url()).host

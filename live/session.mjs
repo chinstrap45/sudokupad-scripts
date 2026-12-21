@@ -6,6 +6,7 @@ import { readFileSync } from 'node:fs'
 import { after, before } from 'node:test'
 import { chromium, firefox } from 'playwright'
 import { contextOptionsFor, gotoLivePuzzle, gotoPuzzle, plantPictureSettings, MODES, newPage, PICTURE_CONTEXT, startPuzzle, saveSettings } from './page.mjs'
+import { closeRouted } from './cache.mjs'
 import { BROWSER, browserFrom, IS_FIREFOX } from './run-browser.mjs'
 import { publishedScriptFiles, scriptFiles, scriptSource } from '../script-registry.js'
 
@@ -174,8 +175,14 @@ export async function addPage (context, scripts, { mode = 'after-start', seed, e
  */
 export async function openWith (browser, scripts, { contextOptions = {}, ...options } = {}) {
   checkMode(options.mode ?? 'after-start')
-  const context = await browser.newContext(contextOptionsFor(BROWSER, { ...PICTURE_CONTEXT, ...contextOptions }))
-  return { context, ...await addPage(context, scripts, options) }
+  const context = await browser.newContext(contextOptionsFor(browser.browserType().name(), { ...PICTURE_CONTEXT, ...contextOptions }))
+  try {
+    return { context, ...await addPage(context, scripts, options) }
+  } catch (error) {
+    // The caller never gets this context, so nothing else would close it.
+    await closeRouted(context)
+    throw error
+  }
 }
 
 // `openWith` as a new user meets SudokuPad right after install: `scripts` at `document-idle`, no script setting saved (the harness still

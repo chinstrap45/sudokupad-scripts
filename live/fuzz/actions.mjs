@@ -214,6 +214,7 @@ function pickedCell ({ rows, cols }, where, k) {
   return choiceIn({ 'last cell': [rows - 1, cols - 1], below: [rows, k % cols], right: [k % rows, cols] }, where, 'place to pick')
 }
 
+// The order of the kinds below is pinned: `fc.oneof` picks by position, and the seed digests in `actions.test.mjs` fail when any kind moves. New kinds go at the end.
 // The kinds. `arg(puzzle)` is the arbitrary of an action's numbers (the puzzle's targets and digit keys, `puzzle-set.mjs`); `label(arg, at)` its readable step
 // (no comma, which fast-check joins steps with; `at(i)` names a target); `run(env, arg, model)` does it. `check(model)` says whether it can run now.
 function buildKinds () {
