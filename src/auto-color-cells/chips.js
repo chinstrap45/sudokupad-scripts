@@ -3,6 +3,7 @@ import { arrowBoxHtml } from '../../lib/arrow-menu.js'
 import { buttonSwitchHtml } from '../../lib/button-switch.js'
 import { contrastRatio, parseColor } from '../../lib/color-math.js'
 import { escapeHtml } from '../../lib/basics.js'
+import { shadeToContrast } from '../../lib/oklab.js'
 import { CHIP_MAX_GROUPS } from './groups.js'
 import { SCRIPT_NAME } from './identity.js'
 import { MODE_NAMES } from './saved-settings.js'
@@ -52,23 +53,15 @@ const CHIP_LOOKS = {
 const RUN_CELL = 10
 const CHIP_INK_CONTRAST = 3
 
-// A chip's digit, darkened until it reads at 3:1 on the chip's color, which sits on white; on a chip too dark for that it is lightened instead.
+// A chip's digit, shaded to read on the chip's color, which sits on white.
 // The board's own digit blue falls just short on orange.
 function chipInk (ink, fill, opacity) {
   const under = parseColor(fill)
   const rgb = parseColor(ink)
   if (!under || !rgb) return ink
   const shown = overWhite(under, opacity)
-  const ratio = (text) => contrastRatio(shown, text)
-  const toward = (target) => {
-    let shifted = rgb
-    while (ratio(shifted) < CHIP_INK_CONTRAST && shifted.some((c) => c !== target)) shifted = shifted.map((c) => Math.round(c + (target - c) * 0.05))
-    return shifted
-  }
-  if (ratio(rgb) >= CHIP_INK_CONTRAST) return ink
-  const darker = toward(0)
-  const moved = ratio(darker) >= CHIP_INK_CONTRAST ? darker : toward(255)
-  return `rgb(${moved.join(', ')})`
+  if (contrastRatio(shown, rgb) >= CHIP_INK_CONTRAST) return ink
+  return shadeToContrast(rgb, shown, CHIP_INK_CONTRAST, true)
 }
 const STROKE = 'stroke-width="1" vector-effect="non-scaling-stroke" shape-rendering="crispEdges"'
 

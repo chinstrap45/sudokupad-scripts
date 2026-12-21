@@ -43,8 +43,8 @@ describe('the mode, saved Off, injected after Start Puzzle', { concurrency: fals
     const keys = ['1', '2']
     const color = await Promise.all(keys.map((key) => paletteColorOn(p, key)))
     const cells = {
-      // A blue digit that falls short of 3:1 on its chip is darkened (rgb(25, 86, 187) is the blue on key 2's color).
-      on: keys.map((_, i) => [color[i], i === 1 ? 'rgb(25, 86, 187)' : DEFAULT_FILL]),
+      // A blue digit that falls short of 3:1 on its chip is darkened (rgb(0, 86, 208) is the blue on key 2's color).
+      on: keys.map((_, i) => [color[i], i === 1 ? 'rgb(0, 86, 208)' : DEFAULT_FILL]),
       off: keys.map(() => [WHITE, 'rgb(136, 136, 136)'])
     }[mode]
     return { cells, outline: mode === 'off' ? 'rgb(170, 170, 170)' : BLACK, outlineFill: 'none' }
@@ -369,7 +369,7 @@ describe('the Off chips under Dark Page (#1744)', () => {
     try {
       const off = { cells: [['rgb(42, 42, 42)', 'rgb(187, 187, 187)'], ['rgb(42, 42, 42)', 'rgb(187, 187, 187)']], outline: 'rgb(170, 170, 170)', outlineFill: 'none' }
       const color = await Promise.all(['1', '2'].map((key) => paletteColorOn(p, key)))
-      const on = { cells: [[color[0], DEFAULT_FILL], [color[1], 'rgb(25, 86, 187)']], outline: 'rgb(0, 0, 0)', outlineFill: 'none' }
+      const on = { cells: [[color[0], DEFAULT_FILL], [color[1], 'rgb(0, 86, 208)']], outline: 'rgb(0, 0, 0)', outlineFill: 'none' }
       await modeTo(p, 'Off')
       assert.deepEqual(await settle(() => chipLookOn(p), off), off)
       await modeTo(p, 'On')
