@@ -12,7 +12,7 @@ import { TIMED_OUT, withinLimit } from './time-limit.mjs'
 const VERDICTS = ['caught', 'missed', 'invisible', 'unreachable', 'load-error', 'timed-out']
 // A page opens and answers in seconds; past this it is stuck.
 const LOAD_LIMIT_MS = 120000
-// How long a mutant's page gets to close, and what a close that failed (not timed out) is called inside `mutantLoadProblem`.
+// A page that answered closes in well under this; a longer wait on it is the browser stuck, not a slow close.
 const CLOSE_LIMIT_MS = 10000
 const CLOSE_FAILED = Symbol('close failed')
 
@@ -114,7 +114,7 @@ export async function mutantLoadProblem (openPage, plant, { limitMs = LOAD_LIMIT
     }
   }
   if (snapshot === TIMED_OUT) {
-    await onTimeout() // the stuck browser is restarted before the control opens on it
+    await onTimeout()
     await controlLoads('the mutant timed out')
     return TIMED_OUT
   }

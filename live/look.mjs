@@ -110,9 +110,8 @@ async function look (options, onErrors) {
   const browser = await chromium.launch()
   let context
   try {
-    const opened = await openWith(browser, options.scripts, openOptions(options, onErrors))
-    context = opened.context
-    const { p } = opened
+    let p
+    ({ context, p } = await openWith(browser, options.scripts, openOptions(options, onErrors)))
     for (const script of SCRIPTS.filter((s) => options.scripts.includes(s.file))) await script.ready(p)
     try {
       await pickTool(p, options.tool)

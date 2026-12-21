@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { describe, test } from 'node:test'
+import { describe, mock, test } from 'node:test'
 import { mutantLoadProblem, mutantTables, mutantVerdict, outcomeOf, wrongMark } from './mutants-stats.mjs'
 import { TIMED_OUT } from './time-limit.mjs'
 
@@ -184,6 +184,22 @@ describe('mutantLoadProblem', () => {
     const started = Date.now()
     assert.equal(await mutantLoadProblem(opener(() => ({ ...page(), close: never })), PLANT, { limitMs: 5000, closeLimitMs: 50 }), TIMED_OUT)
     assert.ok(Date.now() - started < 2000)
+  })
+
+  test('a page that does not close is given ten seconds by default, whatever the load limit', async () => {
+    mock.timers.enable({ apis: ['setTimeout'] })
+    try {
+      let settled = false
+      const run = mutantLoadProblem(opener(() => ({ ...page(), close: never })), PLANT, { limitMs: 120000 }).then((v) => { settled = true; return v })
+      for (let i = 0; i < 20; i++) await Promise.resolve()
+      mock.timers.tick(9999)
+      for (let i = 0; i < 20; i++) await Promise.resolve()
+      assert.equal(settled, false)
+      mock.timers.tick(1)
+      assert.equal(await run, TIMED_OUT)
+    } finally {
+      mock.timers.reset()
+    }
   })
 
   test('a timed-out mutant restarts the browser before the control opens', async () => {

@@ -328,19 +328,29 @@ const recordingState = (file) => {
   }
 }
 
-// Renames a stale lock away before removing it: of two processes taking it over, only one rename finds the lock, so only one removes it. A rename that
-// caught a lock the other process had just made (it is fresh) puts it back.
+// Removes a stale lock, once at a time: of several processes that saw it stale, the one holding `<lock>.takeover` (made with mkdir, which fails when it exists)
+// looks again, and removes the lock only if it is still stale, so a lock another process has just made is never removed. Returns false when another process holds
+// the takeover, and the caller waits. A takeover guard older than LOCK_STALE_MS belongs to a process that died and is dropped.
 /** @param {string} lock */
 function takeOver (lock) {
-  const dead = `${lock}.stale.${process.pid}`
-  try { renameSync(lock, dead) } catch (e) {
-    if (e.code === 'ENOENT') return
-    throw e
+  const guard = `${lock}.takeover`
+  try { mkdirSync(guard) } catch (e) {
+    if (e.code !== 'EEXIST') throw e
+    try {
+      if (Date.now() - statSync(guard).mtimeMs > LOCK_STALE_MS) rmSync(guard, { recursive: true, force: true })
+    } catch (err) {
+      if (err.code !== 'ENOENT') throw err // released while we looked
+    }
+    return false
   }
-  let age
-  try { age = Date.now() - statSync(dead).mtimeMs } catch { return }
-  if (age > LOCK_STALE_MS) rmSync(dead, { recursive: true, force: true })
-  else try { renameSync(dead, lock) } catch { rmSync(dead, { recursive: true, force: true }) }
+  try {
+    if (Date.now() - statSync(lock).mtimeMs > LOCK_STALE_MS) rmSync(lock, { recursive: true, force: true })
+  } catch (e) {
+    if (e.code !== 'ENOENT') throw e // released while we looked
+  } finally {
+    rmSync(guard, { recursive: true, force: true })
+  }
+  return true
 }
 
 // Holds `<file>.lock` (a directory, since mkdir fails when it exists) while `fn` runs, so test files started
@@ -356,7 +366,7 @@ async function withLock (file, fn, waitMs = LOCK_WAIT_MS) {
         if (err.code === 'ENOENT') continue // released while we looked
         throw err
       }
-      if (age > LOCK_STALE_MS) { takeOver(lock); continue }
+      if (age > LOCK_STALE_MS && takeOver(lock)) continue
       if (Date.now() > until) throw new Error(`${lock} is held by another recorder; delete it if none is running`)
       await sleep(250)
     }

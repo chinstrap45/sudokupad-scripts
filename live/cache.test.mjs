@@ -662,6 +662,38 @@ describe('ensureRecording', () => {
     assert.deepEqual(readdirSync(join(file(), '..')).filter((name) => name.includes('.lock')), [])
   })
 
+  it('waits while another process holds a stale lock\'s takeover, then takes it over', { timeout: 30000 }, async () => {
+    reset()
+    const lock = `${file()}.lock`
+    const guard = `${lock}.takeover`
+    mkdirSync(lock, { recursive: true })
+    mkdirSync(guard)
+    const old = (Date.now() - LOCK_STALE_MS - 60 * 1000) / 1000
+    utimesSync(lock, old, old)
+    const running = ensure({})
+    await sleep(400)
+    assert.equal(calls.length, 0, 'recorded while the takeover was held')
+    assert.equal(existsSync(lock), true)
+    rmSync(guard, { recursive: true })
+    await running
+    assert.equal(calls.length, 1)
+    assert.equal(existsSync(lock), false)
+  })
+
+  it('drops a takeover guard left by a dead run', { timeout: 30000 }, async () => {
+    reset()
+    const lock = `${file()}.lock`
+    const guard = `${lock}.takeover`
+    mkdirSync(lock, { recursive: true })
+    mkdirSync(guard)
+    const old = (Date.now() - LOCK_STALE_MS - 60 * 1000) / 1000
+    utimesSync(lock, old, old)
+    utimesSync(guard, old, old)
+    await ensure({})
+    assert.equal(calls.length, 1)
+    assert.equal(existsSync(guard), false)
+  })
+
   it('LIVE_OFFLINE=1 with no recording throws and records nothing', async () => {
     reset()
     await assert.rejects(ensure({ LIVE_OFFLINE: '1' }), /LIVE_OFFLINE=1/)
@@ -874,12 +906,10 @@ describe('routeSudokuPad', () => {
   })
 })
 
-// The real wiring of the version check, with `fetch` failing as it does off the network: no browser and no request.
 describe('closeRouted', () => {
   const contextWith = (overrides = {}) => {
     const calls = []
-    const target = { unrouteAll: async () => { calls.push('unrouteAll') } }
-    return { calls, context: { setOffline: async () => { calls.push('setOffline') }, pages: () => [], unrouteAll: target.unrouteAll, close: async () => { calls.push('close') }, ...overrides } }
+    return { calls, context: { setOffline: async () => { calls.push('setOffline') }, pages: () => [], unrouteAll: async () => { calls.push('unrouteAll') }, close: async () => { calls.push('close') }, ...overrides } }
   }
 
   it('goes offline, drops the routes, then closes', async () => {
@@ -907,6 +937,7 @@ describe('closeRouted', () => {
   })
 })
 
+// The real wiring of the version check, with `fetch` failing as it does off the network: no browser and no request.
 describe('routeSudokuPad on a stale recording when the network fails', () => {
   let cache
   before(() => {

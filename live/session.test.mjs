@@ -48,7 +48,7 @@ describe('the injection mode', () => {
 })
 
 describe('openWith when the page cannot be opened', () => {
-  it('closes the context it opened, whatever the error, and names the browser from the browser itself', async () => {
+  it('closes the context it opened, and takes the browser name from the browser itself (Firefox gets no clipboard permission)', async () => {
     const calls = []
     const contextOptions = []
     const context = {
@@ -62,9 +62,9 @@ describe('openWith when the page cannot be opened', () => {
       browserType: () => ({ name: () => 'firefox' }),
       newContext: async (options) => { contextOptions.push(options); return context }
     })
-    await assert.rejects(openWith(browser, []), /no page/)
+    await assert.rejects(openWith(browser, [], { contextOptions: { permissions: ['clipboard-read', 'geolocation'] } }), /no page/)
     assert.deepEqual(calls, ['setOffline', 'close'])
-    assert.equal(contextOptions.length, 1)
+    assert.deepEqual(contextOptions[0].permissions, ['geolocation'])
   })
 })
 
