@@ -174,9 +174,21 @@ describe('Progress Backup', { concurrency: 3 }, () => {
     await typeDigit(p, 1, 2, '5')
     await p.evaluate(() => Framework.app.puzzle.saveProgress(true))
     await openDialog(p)
-    const rows = await rowTexts(p)
-    assert.equal(rows.length, 1)
-    assert.equal(rows[0][0], 'live attack')
+    assert.deepEqual((await rowTexts(p)).map(([title]) => title), ['live attack'])
+  }))
+
+  it('opening the list while the bar is up after a move keeps the held copy', () => withPage(async ({ p, open }) => {
+    await open('first')
+    await typeDigit(p, 1, 2, '5')
+    await p.evaluate(() => Framework.app.puzzle.saveProgress(true))
+    const replay = await replayOf(p, 'first')
+    await leaveAndClear(p)
+    await open('first')
+    await p.locator(BAR).waitFor()
+    await typeDigit(p, 3, 3, '7')
+    await p.evaluate(() => Framework.app.puzzle.saveProgress(true))
+    await openDialog(p)
+    assert.equal(await copiedReplay(p, 'first'), replay)
   }))
 
   it('solving a puzzle marks its row solved', () => withPage(async ({ p, open, add }) => {
