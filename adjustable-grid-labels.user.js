@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Adjustable Grid Labels
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.8.73
+// @version      0.8.74
 // @author       ChinStrap
 // @description  Row and column numbers on the top and left of the grid, or on all four sides. Pick which cell is row 1, column 1, so a puzzle with an outer ring reads right.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/adjustable-grid-labels.html
@@ -1089,6 +1089,7 @@ ${stack}`;
   var ARROW_STEP = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 };
   var ACTIVATE_KEYS = ["Enter", " "];
   function arrowMenu({ feature, button, arrow, menu: menuSelector, pressedClass, press, draw, act, beforeOpen = () => {
+  }, closed = () => {
   } }) {
     let menu = null;
     let releaseClaim = null;
@@ -1108,6 +1109,7 @@ ${stack}`;
       menu = null;
       held = false;
       if (fromKeyboard) document.querySelector(button)?.focus();
+      if (leaving) feature.run(closed);
       return leaving;
     }
     const close = () => release()?.remove();
@@ -2603,7 +2605,11 @@ ${stack}`;
         if (buttonOffNote() === null) changeSettings({ show: !savedSettings.show });
       },
       draw: drawMenu,
-      act: menuAct
+      act: menuAct,
+      // A slider or color picker shows its step on `input` and saves on `change`: a close with no `change` puts the board back as saved.
+      closed: () => {
+        if (settings !== savedSettings) previewSettings(savedSettings);
+      }
     });
     function listenForMenuControls() {
       const nameOf = (event) => event.target.closest?.(MENU) && event.target.dataset.setting;
@@ -2669,7 +2675,7 @@ ${stack}`;
   }
 
   // src/adjustable-grid-labels/adjustable-grid-labels.js
-  var VERSION = "0.8.73";
+  var VERSION = "0.8.74";
   var SCRIPT_ID = "adjustable-grid-labels";
   var pageSkips = {};
   var FEATURES = {

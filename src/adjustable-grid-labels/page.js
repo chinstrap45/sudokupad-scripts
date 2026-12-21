@@ -659,7 +659,9 @@ export function runPage (guard, { version: scriptVersion, skips }) {
     pressedClass: PRESSED_CLASS,
     press: () => { if (buttonOffNote() === null) changeSettings({ show: !savedSettings.show }) },
     draw: drawMenu,
-    act: menuAct
+    act: menuAct,
+    // A slider or color picker shows its step on `input` and saves on `change`: a close with no `change` puts the board back as saved.
+    closed: () => { if (settings !== savedSettings) previewSettings(savedSettings) }
   })
 
   // The Look controls: each step shows at once (`input`) and one `change` saves it, on a drag's release or a key step.
