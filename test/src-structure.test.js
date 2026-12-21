@@ -120,6 +120,11 @@ test('no module keeps the guard, or anything made from it, or any page state, in
   assert.deepEqual(slots.sort(), [])
 })
 
+test('Pen Tool Extras keeps its settings in force on the runtime, so settings.js holds no instance of them', () => {
+  assert.doesNotMatch(read('src/pen-tool-extras/settings.js'), /\binForce\b\s*=/)
+  assert.match(read('src/pen-tool-extras/runtime.js'), /\binForce: settingDefaults\(\)/)
+})
+
 test('no modules of one script import each other in a ring', () => {
   for (const folder of folders) {
     const files = modulesOf(folder)
