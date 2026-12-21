@@ -138,7 +138,7 @@ The full reference, with the page attributes that name the r1c1 cell, is [docs/a
 
 ### Progress Backup
 
-- It copies each puzzle's saved progress and Text Anywhere's notes into Tampermonkey's storage when a puzzle page loads, when the page is hidden, and every 60 seconds. A newer save replaces the copy; an older one does not.
+- It copies each puzzle's saved progress and Text Anywhere's notes into Tampermonkey's storage when a puzzle page loads, when the page is hidden, every 60 seconds, and when you open its list in SudokuPad's settings. A newer save replaces the copy; an older one does not.
 - A puzzle that opens with no saved progress but has a copy shows a bar at the bottom: **Restore your progress (saved date)**. Restore writes the progress back, over any move made while the bar was up, with that puzzle's notes that are missing, and reloads the page. While the bar is up, the copy is not replaced by what you do on the board. The × dismisses it for that copy: the bar comes back only for a newer save.
 - Its entry in SudokuPad's settings lists every puzzle with a copy of its saved progress, newest last played first: its title, setter, Logic Masters difficulty, state and the date it was last played, with a search box over title and setter. A row is a link to the puzzle.
   - **Solved**: SudokuPad showed its solved dialog with the script on, or its "already solved" dialog on a reload, which it shows while its Hide Already Solved setting is on, as it is unless you turn it off.

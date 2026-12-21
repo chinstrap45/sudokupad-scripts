@@ -10,7 +10,7 @@ import { recordPuzzles } from './record.js'
 import { offerRestore, RESTORE_BAR_CLASS } from './restore-bar.js'
 
 // GM_info is not granted, so the script cannot read @version; keep this equal to it.
-const VERSION = '0.1.24'
+const VERSION = '0.1.25'
 // A plain string constant on its own line, which guardId matches.
 const SCRIPT_ID = 'progress-backup'
 const SCRIPT_NAME = 'Progress Backup'
@@ -50,8 +50,8 @@ function startBackups () {
   const dialogs = scriptGuard.dialogsFor(settings)
   /** @type {Set<string>} */
   const held = new Set()
-  addSettingsEntry(dialogs, settings, { name: 'progressbackup', content: SCRIPT_NAME, open: createDialog(scriptGuard, { name: SCRIPT_NAME, version: VERSION, held }) })
   const copy = backup.bind(copier(held))
+  addSettingsEntry(dialogs, settings, { name: 'progressbackup', content: SCRIPT_NAME, open: createDialog(scriptGuard, { name: SCRIPT_NAME, version: VERSION, held, copy }) })
   records.run(() => recordPuzzles(scriptGuard))
   restore.run(() => offerRestore(scriptGuard, { held }))
   copy()

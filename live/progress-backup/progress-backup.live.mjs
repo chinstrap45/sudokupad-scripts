@@ -169,6 +169,28 @@ describe('Progress Backup', { concurrency: 3 }, () => {
     ])
   }))
 
+  it('a fresh puzzle played and listed within the minute has its row, with no tab switch or page leave', () => withPage(async ({ p, open }) => {
+    await open('first')
+    await typeDigit(p, 1, 2, '5')
+    await p.evaluate(() => Framework.app.puzzle.saveProgress(true))
+    await openDialog(p)
+    assert.deepEqual((await rowTexts(p)).map(([title]) => title), ['live attack'])
+  }))
+
+  it('opening the list while the bar is up after a move keeps the held copy', () => withPage(async ({ p, open }) => {
+    await open('first')
+    await typeDigit(p, 1, 2, '5')
+    await p.evaluate(() => Framework.app.puzzle.saveProgress(true))
+    const replay = await replayOf(p, 'first')
+    await leaveAndClear(p)
+    await open('first')
+    await p.locator(BAR).waitFor()
+    await typeDigit(p, 3, 3, '7')
+    await p.evaluate(() => Framework.app.puzzle.saveProgress(true))
+    await openDialog(p)
+    assert.equal(await copiedReplay(p, 'first'), replay)
+  }))
+
   it('solving a puzzle marks its row solved', () => withPage(async ({ p, open, add }) => {
     await add('solve', NEARLY_SOLVED)
     await open('solve')
