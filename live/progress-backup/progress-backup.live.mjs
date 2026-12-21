@@ -169,6 +169,16 @@ describe('Progress Backup', { concurrency: 3 }, () => {
     ])
   }))
 
+  it('a fresh puzzle played and listed within the minute has its row, with no tab switch or page leave', () => withPage(async ({ p, open }) => {
+    await open('first')
+    await typeDigit(p, 1, 2, '5')
+    await p.evaluate(() => Framework.app.puzzle.saveProgress(true))
+    await openDialog(p)
+    const rows = await rowTexts(p)
+    assert.equal(rows.length, 1)
+    assert.equal(rows[0][0], 'live attack')
+  }))
+
   it('solving a puzzle marks its row solved', () => withPage(async ({ p, open, add }) => {
     await add('solve', NEARLY_SOLVED)
     await open('solve')

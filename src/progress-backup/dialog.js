@@ -72,13 +72,15 @@ function showList (body, rows) {
 
 /** @typedef {ReturnType<typeof import('../../lib/sudokupad.js').createGuard>} Guard */
 
-/** @param {Guard} guard @param {{ name: string, version: string, held: Set<string> }} context */
-export function createDialog (guard, { name, version, held }) {
+/** @param {Guard} guard @param {{ name: string, version: string, held: Set<string>, copy: () => void }} context */
+export function createDialog (guard, { name, version, held, copy }) {
   const entry = guard.features.settings
   const dialogs = guard.dialogsFor(entry)
   return function openDialog () {
     writeStyle(`settings-dialog-shell-${BODY_ID}`, dialogShellCss(BODY_ID, hasSwitchPicture(document)))
     writeStyle(`${PREFIX}list-style`, LIST_CSS)
+    // A puzzle opened this minute has no copy yet (the page-load copy ran before SudokuPad saved progress), so copy first, held puzzles staying held.
+    copy()
     const rows = puzzleRows(allCopies(), recordOf, difficultyOf)
     const close = (press) => closeDialogKeepingGrid(dialogs, press, window)
     const buttons = [
