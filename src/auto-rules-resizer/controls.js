@@ -1,6 +1,7 @@
 // The widgets the script puts on the page (the font bar and the two drag corners), and what finds the rules pane and its column.
 import { SUDOKUPAD_PURPLE, CONTROLS_SELECTOR } from '../../lib/sudokupad.js'
 import { CONTROL_HOVER } from '../../lib/settings-dialog.js'
+import { MIN_TARGET_PX } from '../../lib/basics.js'
 import { CLASS_PREFIX, ID, FONT_BAR_ID } from './ids.js'
 import { clearFit } from './fit-pane.js'
 import { watchCornerDrag } from './pointer-drag.js'
@@ -12,9 +13,8 @@ const DRAG_CLASS = `${CLASS_PREFIX}dragging`
 const PANE_PADDING_PX = 16
 const FONT_BAR_GAP_PX = 1 // between the font bar and the rules' first line
 const CORNER_PX = PANE_PADDING_PX
-// WCAG 2.2 SC 2.5.8: a target is at least this many px each way. The A buttons are this tall and at least this wide. A corner's hit area reaches past it, outward from the pane and along
+// The A buttons (MIN_TARGET_PX, the WCAG 2.2 SC 2.5.8 floor) are this tall and at least this wide. A corner's hit area reaches past it, outward from the pane and along
 // its side padding, so it covers neither the text nor the title ribbon above the pane.
-const TARGET_PX = 24
 const CORNER_CURSOR = { ur: 'ne-resize', dl: 'sw-resize' }
 const cornerId = (corner) => `${ID}-drag-${corner}`
 
@@ -30,17 +30,17 @@ const SHOW_WHEN = `body.${SHOWN_CLASS}:is(.${DRAG_CLASS}, :has(.puzzle-rules:hov
 // The A buttons are SudokuPad's own buttons in small: its light gray face, gray border, purple label and hover tint.
 // A grayed one is faded by opacity, which holds on Dark Page's button colors too.
 const STYLE = `
-  #${FONT_BAR_ID} { position: fixed; z-index: 99999; display: none; visibility: hidden; gap: 4px; height: ${TARGET_PX}px; }
-  #${FONT_BAR_ID} button { all: unset; box-sizing: border-box; height: 100%; min-width: ${TARGET_PX}px; padding: 0 4px; text-align: center;
+  #${FONT_BAR_ID} { position: fixed; z-index: 99999; display: none; visibility: hidden; gap: 4px; height: ${MIN_TARGET_PX}px; }
+  #${FONT_BAR_ID} button { all: unset; box-sizing: border-box; height: 100%; min-width: ${MIN_TARGET_PX}px; padding: 0 4px; text-align: center;
     border: 1px solid #ccc; border-radius: 4px; cursor: pointer; background: #eee; color: ${SUDOKUPAD_PURPLE};
-    font: 500 12px/${TARGET_PX - 2}px Roboto, Arial, sans-serif; }
+    font: 500 12px/${MIN_TARGET_PX - 2}px Roboto, Arial, sans-serif; }
   #${FONT_BAR_ID} button[data-step="1"] { font-size: 19px; }
   #${FONT_BAR_ID} button:hover:not([aria-disabled="true"]) { background: ${CONTROL_HOVER}; }
   #${FONT_BAR_ID} button[aria-disabled="true"] { opacity: .45; cursor: default; }
   .${CORNER_CLASS} { position: fixed; z-index: 99999; display: none; width: ${CORNER_PX}px; height: ${CORNER_PX}px;
     box-sizing: border-box; border-radius: 8px; background: rgba(85, 255, 255, .4); border: 1px dotted rgba(85, 255, 255, .8);
     touch-action: none; }
-  .${CORNER_CLASS}::after { content: ''; position: absolute; width: ${TARGET_PX}px; height: ${TARGET_PX}px; }
+  .${CORNER_CLASS}::after { content: ''; position: absolute; width: ${MIN_TARGET_PX}px; height: ${MIN_TARGET_PX}px; }
   #${cornerId('ur')}::after { top: -1px; left: -1px; }
   #${cornerId('dl')}::after { bottom: -1px; right: -1px; }
   body.${SHOWN_CLASS} #${FONT_BAR_ID} { display: flex; }
@@ -49,7 +49,6 @@ const STYLE = `
   .puzzle-rules.${TEXT_CLASS} { line-height: 1.3; text-wrap: pretty; }
 `
 
-const computedStyle = (el) => window.getComputedStyle(el)
 const rulesPane = () => /** @type {HTMLElement} */ (document.querySelector('.puzzle-rules'))
 const controlsColumn = () => /** @type {HTMLElement | null} */ (document.querySelector(CONTROLS_SELECTOR))
 
@@ -123,4 +122,4 @@ function installCorner (corner, { onMove, onPress, onEnd, onReset }) {
   document.body.appendChild(el)
 }
 
-export { CORNER_PX, TARGET_PX, FONT_BAR_GAP_PX, TEXT_CLASS, STYLE, computedStyle, rulesPane, controlsColumn, installFontBar, grayFontButtons, installCorner, placeControls, showControls, takeOffFit }
+export { CORNER_PX, FONT_BAR_GAP_PX, TEXT_CLASS, STYLE, rulesPane, controlsColumn, installFontBar, grayFontButtons, installCorner, placeControls, showControls, takeOffFit }

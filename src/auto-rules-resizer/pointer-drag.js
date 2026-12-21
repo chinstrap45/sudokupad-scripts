@@ -1,28 +1,12 @@
-// The two pointer helpers of the pane's corners: a trailing call, and a corner drag that ends on release, Escape or a lost pointer.
+// The pane's corner drag.
 import { CAPTURE, trackPointer } from '../../lib/pointer-session.js'
-
-/**
- * @param {() => unknown} fn
- * @param {number} ms
- * @param {(fn: () => void, ms: number) => unknown} [schedule]
- * @param {(timer: any) => void} [cancel]
- */
-function makeTrailing (fn, ms, schedule = setTimeout, cancel = clearTimeout) {
-  let timer = null
-  return () => {
-    cancel(timer)
-    timer = schedule(() => {
-      timer = null
-      fn()
-    }, ms)
-  }
-}
+import { PRIMARY_BUTTON, PRIMARY_HELD } from '../../lib/basics.js'
 
 // A hand dragging sideways drifts a few px up or down.
 const VERTICAL_DEAD_PX = 4
 
 // Move and release are heard on the window, so a fast drag that outruns the corner holds. `onEnd(committed)` runs once when the drag ends:
-// true for a release after a move, false for a release with no move, Escape or a lost pointer (#1229).
+// true for a release after a move, false for any other end: a release with no move, Escape, a lost pointer, a move with no button held, a blur (#1229).
 /**
  * @param {HTMLElement} corner
  * @param {PageWindow} win
@@ -31,15 +15,20 @@ const VERTICAL_DEAD_PX = 4
  * @param {(committed: boolean) => unknown} [onEnd]
  */
 function watchCornerDrag (corner, win, onMove, onActive, onEnd = () => {}) {
+  let dragging = false
   corner.addEventListener('pointerdown', (e) => {
+    if (e.button !== PRIMARY_BUTTON || dragging) return
+    dragging = true
     e.preventDefault()
     let x = e.clientX
     let y = e.clientY
     let inDeadZone = true
     let moved = false
     const finish = (committed) => {
+      dragging = false
       stop()
       win.removeEventListener('keydown', escape, CAPTURE)
+      win.removeEventListener('blur', lost)
       onActive(false)
       onEnd(committed)
     }
@@ -49,8 +38,10 @@ function watchCornerDrag (corner, win, onMove, onActive, onEnd = () => {}) {
       k.stopPropagation()
       finish(false)
     }
+    const lost = () => finish(false)
     const stop = trackPointer(win, {
       move: (m) => {
+        if (!(m.buttons & PRIMARY_HELD)) return finish(false)
         const dx = m.clientX - x
         x = m.clientX
         if (Math.abs(m.clientY - e.clientY) >= VERTICAL_DEAD_PX) inDeadZone = false
@@ -64,8 +55,9 @@ function watchCornerDrag (corner, win, onMove, onActive, onEnd = () => {}) {
       end: (up) => finish(moved && up.type === 'pointerup')
     })
     win.addEventListener('keydown', escape, CAPTURE)
+    win.addEventListener('blur', lost)
     onActive(true)
   })
 }
 
-export { makeTrailing, watchCornerDrag }
+export { watchCornerDrag }

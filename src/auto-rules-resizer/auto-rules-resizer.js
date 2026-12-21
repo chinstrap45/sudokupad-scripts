@@ -7,12 +7,13 @@ import { LIMITS, limitFromBox, noLimits, readLimits, saveLimits, READERS, copied
 import { largestSize, rulesRoom, rulesWidth, autoFontPx, offsetFontPx, autoPaneFit, noRulesDrag, dragRulesBox, clampDrag, draggedPane, isLandscape } from './fit-math.js'
 import { rulesContainer, clearFit, fitRulesPane } from './fit-pane.js'
 import { SIZING_KEY_PREFIX, SIZING_INDEX_KEY, noSizing, loadSizing, openSizing, adoptSizings, saveSizing, stepSizing } from './sizing.js'
-import { makeTrailing, watchCornerDrag } from './pointer-drag.js'
+import { watchCornerDrag } from './pointer-drag.js'
 import { rulesPane, controlsColumn, showControls, takeOffFit } from './controls.js'
-import { runPage } from './session.js'
+import { resetSizeIn } from './limits-dialog.js'
+import { runPage, makeTrailing } from './session.js'
 
 // GM_info is absent without Tampermonkey, so the script cannot read @version; keep this equal to it.
-const VERSION = '0.7.116'
+const VERSION = '0.7.118'
 // A plain string constant on its own line, which guardId matches.
 const SCRIPT_ID = 'auto-rules-resizer'
 const SCRIPT_NAME = 'Auto Rules Resizer'
@@ -83,6 +84,7 @@ export {
   noRulesDrag,
   isLandscape,
   makeTrailing,
+  resetSizeIn,
   watchCornerDrag,
   FEATURES,
   FONT_BAR_ID

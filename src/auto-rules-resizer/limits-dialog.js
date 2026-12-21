@@ -1,8 +1,25 @@
 // The settings dialog: the two limits on the automatic fit, and a button that resets this puzzle's size.
-import { showSettingsDialog, refusalSlot, refusedValues, clearRefusal, setDialogStatus, snapshotStore, errorText } from '../../lib/settings-dialog.js'
+import { showSettingsDialog, refusalSlot, refusedValues, clearRefusal, setDialogStatus, snapshotStore, errorText, setOffNote } from '../../lib/settings-dialog.js'
 import { changedRows, withPasted, tableKeys } from '../../lib/settings-table.js'
 import { CLASS_PREFIX } from './ids.js'
 import { LIMITS, limitFromBox, saveLimits, READERS, copiedSettings } from './limits.js'
+
+// A restore that throws turns the fit off, and `fitPage` inside it catches its own throw and turns it off too, so the fit being off afterwards means the reset failed.
+/**
+ * @param {Element} dialog
+ * @param {{ rulesFit: any, guard: any, restoreSizing: () => void }} parts
+ */
+function resetSizeIn (dialog, { rulesFit, guard, restoreSizing }) {
+  const reset = rulesFit.run(() => {
+    restoreSizing()
+    return !rulesFit.off
+  }, () => false)
+  if (reset) setDialogStatus(dialog, 'This puzzle\'s size was reset.')
+  else {
+    setOffNote(dialog, guard.off)
+    setDialogStatus(dialog, 'Could not reset this puzzle\'s size.', { error: true })
+  }
+}
 
 /**
  * `state.limits` is the limits in force; `fitPage` refits the page, and `restoreSizing` puts this puzzle's saved size back to the default.
@@ -78,10 +95,7 @@ function createLimitsDialog ({ guard, state, rulesFit, savedMaxSize, settingsEnt
     })
     if (!body) return
     const dialog = body.closest('.dialog')
-    const resetPuzzleSize = () => {
-      rulesFit.run(restoreSizing)
-      setDialogStatus(dialog, 'This puzzle\'s size was reset.')
-    }
+    const resetPuzzleSize = () => resetSizeIn(dialog, { rulesFit, guard, restoreSizing })
     body.innerHTML = '<div style="margin:6px 0;display:grid;grid-template-columns:auto auto 1fr;gap:6px 8px;align-items:center">' +
       LIMITS.map(row).join('') +
       '</div><small>Empty means no limit. A corner drag can go past both.</small>'
@@ -89,4 +103,4 @@ function createLimitsDialog ({ guard, state, rulesFit, savedMaxSize, settingsEnt
   return { dialogs, openDialog }
 }
 
-export { createLimitsDialog }
+export { createLimitsDialog, resetSizeIn }

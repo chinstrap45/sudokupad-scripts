@@ -1,6 +1,6 @@
 // A running script: the saved sizing of the open puzzle, the fit of the page and what keeps it fitted.
 import { currentPuzzleKey } from '../../lib/store.js'
-import { writeStyle } from '../../lib/basics.js'
+import { writeStyle, MIN_TARGET_PX } from '../../lib/basics.js'
 import { addSettingsEntry } from '../../lib/settings-dialog.js'
 import { offerWelcomeBar } from '../../lib/welcome-bar.js'
 import { ID } from './ids.js'
@@ -9,11 +9,27 @@ import { rulesContainer, fitRulesPane } from './fit-pane.js'
 import { noLimits, readLimits } from './limits.js'
 import { createLimitsDialog } from './limits-dialog.js'
 import { noSizing, openSizing, adoptSizings, saveSizing, stepSizing } from './sizing.js'
-import { makeTrailing } from './pointer-drag.js'
-import { readingPlace, keepReadingPlace, paneScale, readableWidth } from './reading-place.js'
-import { TARGET_PX, FONT_BAR_GAP_PX, CORNER_PX, TEXT_CLASS, STYLE, computedStyle, rulesPane, controlsColumn, installFontBar, grayFontButtons, installCorner, placeControls, showControls, takeOffFit } from './controls.js'
+import { computedStyle, readingPlace, keepReadingPlace, paneScale, readableWidth } from './reading-place.js'
+import { FONT_BAR_GAP_PX, CORNER_PX, TEXT_CLASS, STYLE, rulesPane, controlsColumn, installFontBar, grayFontButtons, installCorner, placeControls, showControls, takeOffFit } from './controls.js'
 
 const RESIZE_MS = 100
+
+/**
+ * @param {() => unknown} fn
+ * @param {number} ms
+ * @param {(fn: () => void, ms: number) => unknown} [schedule]
+ * @param {(timer: any) => void} [cancel]
+ */
+export function makeTrailing (fn, ms, schedule = setTimeout, cancel = clearTimeout) {
+  let timer = null
+  return () => {
+    cancel(timer)
+    timer = schedule(() => {
+      timer = null
+      fn()
+    }, ms)
+  }
+}
 
 /**
  * Starts the script on a SudokuPad page: `guard` and the script's `id`, `name` and `version` are the entry file's.
@@ -100,7 +116,7 @@ export function runPage (guard, script) {
         pageTop: game.getBoundingClientRect().top,
         useSpare: !rulesRefit.off,
         boardRight: board ? board.getBoundingClientRect().right : 0,
-        topClear: TARGET_PX + FONT_BAR_GAP_PX,
+        topClear: MIN_TARGET_PX + FONT_BAR_GAP_PX,
         bottomClear: CORNER_PX,
         fontOffsetPx: now.wanted.fontOffsetPx,
         box: now.wanted.box,
