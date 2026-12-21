@@ -96,7 +96,7 @@ const codeOf = (script) => withGmStorage(typeof script === 'string' ? scriptSour
 
 // Where `withGmStorage` keeps Tampermonkey's storage: a suite that clears the site's data leaves these keys, as a browser leaves the extension's.
 export const GM_PREFIX = '__gm__:'
-// No userscript manager runs here, so a script that is granted Tampermonkey's storage gets the three calls ahead of it, on the page's
+// No userscript manager runs here, so a script that is granted Tampermonkey's storage gets the four calls ahead of it, on the page's
 // localStorage under GM_PREFIX. `npm run test:tampermonkey` runs it on the real ones.
 /** @param {string} code */
 export const withGmStorage = (code) => {
@@ -105,6 +105,7 @@ export const withGmStorage = (code) => {
   window.GM_getValue = (key, fallback) => { const held = window.localStorage.getItem('${GM_PREFIX}' + key); return held === null ? fallback : JSON.parse(held) }
   window.GM_setValue = (key, value) => window.localStorage.setItem('${GM_PREFIX}' + key, JSON.stringify(value))
   window.GM_listValues = () => Object.keys(window.localStorage).filter((key) => key.startsWith('${GM_PREFIX}')).map((key) => key.slice(${GM_PREFIX.length}))
+  window.GM_deleteValue = (key) => window.localStorage.removeItem('${GM_PREFIX}' + key)
 }
 ${code}`
 }

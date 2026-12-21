@@ -5,7 +5,7 @@ import {
 } from '../../lib/settings-dialog.js'
 import { MIN_TARGET_PX, writeStyle } from '../../lib/basics.js'
 import { SUDOKUPAD_PURPLE } from '../../lib/sudokupad.js'
-import { allCopies, difficultyOf, recordOf } from './backups.js'
+import { allCopies, difficultyOf, pictureOf, recordOf, storageState } from './backups.js'
 import { filterRows, isInTab, puzzleRows, relativeDate, SORTS, sortRows, tabCounts, TABS } from './puzzle-list.js'
 import { lookUpTitles, needsTitle } from './titles.js'
 /** @import { Row } from './puzzle-list.js' */
@@ -13,6 +13,9 @@ import { lookUpTitles, needsTitle } from './titles.js'
 const PREFIX = 'puzzle-history-'
 const BODY_ID = `${PREFIX}dialog`
 const FIND_ROLE = `${PREFIX}find`
+export const FULL_LINE = 'New progress is no longer being backed up: Puzzle History is full. Remove old puzzles in Puzzle History.'
+/** @param {number} bytes */
+const warnLine = (bytes) => `Puzzle History holds ${Math.round(bytes / 1e6)} MB. All your Tampermonkey scripts share about 64 MB in Chrome, and past it none of them runs: remove puzzles in Older.`
 const inBody = (selector) => `#${BODY_ID} ${selector}`
 // The state chip's ink and face. Each ink is at least 4.5:1 on its face.
 const CHIPS = { 'In progress': ['#8a5200', '#fdf1dc'], Solved: ['#17663a', '#e3f4e9'], 'Not known': ['#555', '#eee'] }
@@ -21,6 +24,7 @@ const CHIPS = { 'In progress': ['#8a5200', '#fdf1dc'], Solved: ['#17663a', '#e3f
 const LINK_BUTTON = `${BARE_BUTTON} font: inherit !important; font-size: .85rem !important; color: ${SUDOKUPAD_PURPLE} !important; line-height: ${MIN_TARGET_PX}px !important;`
 const LIST_CSS = [
   `#${BODY_ID} { width: 32rem; max-width: 100%; text-align: left; }`,
+  `${inBody(`.${PREFIX}storage`)} { margin: 0 0 6px; padding: 6px 10px; border-radius: 8px; background: #fdf1dc; color: #8a5200; font-size: .85rem; }`,
   `${inBody('input[type=search]')} { box-sizing: border-box; width: 100%; margin: 0 0 6px; padding: 6px 10px; font: inherit; border: 1px solid #ccc; border-radius: 8px; }`,
   `${inBody(`.${PREFIX}line`)} { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; border-bottom: 1px solid ${DIALOG_RULE}; }`,
   `${inBody(`.${PREFIX}tabs`)} { display: flex; flex-wrap: wrap; }`,
@@ -35,6 +39,7 @@ const LIST_CSS = [
   `${inBody('li a:focus-visible')} { outline: 2px solid ${SUDOKUPAD_PURPLE}; outline-offset: -2px; }`,
   // Where the puzzle's picture goes.
   `${inBody(`.${PREFIX}tile`)} { position: relative; flex: none; box-sizing: border-box; width: 56px; height: 56px; border: 1px solid #ddd; border-radius: 5px; background: #f6f6f6; }`,
+  `${inBody(`.${PREFIX}tile img`)} { display: block; width: 100%; height: 100%; border-radius: 4px; }`,
   `${inBody(`.${PREFIX}tick`)} { position: absolute; right: -4px; bottom: -4px; width: 16px; height: 16px; border: 2px solid #fff; border-radius: 50%; background: #17663a; color: #fff; font-size: 11px; line-height: 16px; text-align: center; }`,
   `${inBody(`.${PREFIX}about`)} { flex: 1; min-width: 0; }`,
   // A puzzle's link can run to thousands of characters.
@@ -70,6 +75,8 @@ function rowElement (now, row) {
   const { title, setter, href, shortid, difficulty, state, time } = row
   const unknown = !title && state === 'Not known'
   const tile = element('span', 'tile', '')
+  const picture = pictureOf(row.id)
+  if (picture) tile.append(Object.assign(element('img', '', ''), { alt: '', src: picture.url }))
   if (state === 'Solved') tile.append(element('span', 'tick', '\u2713'))
   tile.setAttribute('aria-hidden', 'true')
   const chip = element('span', 'chip', state)
@@ -177,8 +184,15 @@ function showList (body, rows, now, { findButton, titles }) {
   search.addEventListener('input', draw)
   sort.addEventListener('change', draw)
   draw()
+  const { bytes, warn, full } = storageState()
+  if (full || warn) body.append(element('p', 'storage', full ? FULL_LINE : warnLine(bytes)))
   body.append(search, element('div', 'line', '', element('div', 'tabs', '', ...buttons), sort), list)
-  return find
+  // Draws a row again once its picture is there.
+  const redraw = (id) => {
+    const row = rows.find((each) => each.id === id)
+    if (row) answered(row)
+  }
+  return { find, redraw }
 }
 
 // The help link and the version join the dialog's button row, at its left. The error log links stay on their own line above it.
@@ -190,8 +204,8 @@ function joinBottomRow (dialog, version) {
 
 /** @typedef {ReturnType<typeof import('../../lib/sudokupad.js').createGuard>} Guard */
 
-/** @param {Guard} guard @param {{ name: string, version: string, copy: () => void }} context */
-export function createDialog (guard, { name, version, copy }) {
+/** @param {Guard} guard @param {{ name: string, version: string, copy: () => Promise<void>, dropOld: () => void }} context */
+export function createDialog (guard, { name, version, copy, dropOld }) {
   const entry = guard.features.settings
   const dialogs = guard.dialogsFor(entry)
   const { titles } = guard.features
@@ -201,7 +215,8 @@ export function createDialog (guard, { name, version, copy }) {
     writeStyle(`settings-dialog-shell-${BODY_ID}`, dialogShellCss(BODY_ID, hasSwitchPicture(document)))
     writeStyle(`${PREFIX}list-style`, LIST_CSS)
     // A puzzle opened this minute has no copy yet (the page-load copy ran before SudokuPad saved progress), so copy first, held puzzles staying held.
-    copy()
+    const drawn = copy()
+    guard.features.pictures.run(dropOld)
     const rows = puzzleRows(allCopies(), recordOf, difficultyOf)
     let find = async () => {}
     const pressFind = () => titles.run(async () => {
@@ -230,7 +245,9 @@ export function createDialog (guard, { name, version, copy }) {
     const body = document.getElementById(BODY_ID)
     if (!body) return
     const dialog = /** @type {HTMLElement} */ (body.closest('.dialog'))
-    find = showList(body, rows, Date.now(), { findButton: /** @type {HTMLButtonElement} */ (dialog.querySelector('.dialog-options button')), titles })
+    const list = showList(body, rows, Date.now(), { findButton: /** @type {HTMLButtonElement} */ (dialog.querySelector('.dialog-options button')), titles })
+    find = list.find
+    drawn.then(() => { if (body.isConnected) list.redraw(String(Framework.app.puzzle.puzzleId)) })
     joinBottomRow(dialog, version)
     // No settings to copy or paste, so the only acts are the error log's links.
     wireDialog(dialog, { buttons, off: guard.off, name, acts: { feature: entry } }, { doc: document, win: window })

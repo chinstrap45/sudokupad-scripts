@@ -5,6 +5,7 @@ interface SudokuPadApp {
   act: any
   changeTool: any
   constructor: any
+  currentPuzzle: any
   deselect: any
   getToolNames: any
   grid: any
@@ -48,14 +49,19 @@ declare const Framework: SudokuPadFramework
 // SudokuPad's puzzle loader, which Puzzle History's Find missing titles reads a puzzle with.
 declare const PuzzleLoader: any
 
+// SudokuPad's puzzle tools and renderer, which Puzzle History draws a board's picture with.
+declare const PuzzleTools: any
+declare const SvgRenderer: any
+
 // SudokuPad's pen and letter tools, which pen-tool-extras and ui-tweaks reach.
 declare const ToolPen: { tool: any }
 declare const ToolLetter: { tool: any }
 
-// Tampermonkey's. No script reads GM_info, which is absent without Tampermonkey; Puzzle History is granted the three storage calls.
+// Tampermonkey's. No script reads GM_info, which is absent without Tampermonkey; Puzzle History is granted the four storage calls.
 declare const GM_info: any
 
 // Tampermonkey's storage for one script, which `@grant` gives Puzzle History.
 declare function GM_getValue (key: string, fallback?: unknown): any
 declare function GM_setValue (key: string, value: unknown): void
+declare function GM_deleteValue (key: string): void
 declare function GM_listValues (): string[]

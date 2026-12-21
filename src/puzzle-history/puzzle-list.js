@@ -64,9 +64,12 @@ export function filterRows (rows, query) {
   return rows.filter(({ title, setter }) => [title, setter].some((text) => text.toLowerCase().includes(wanted)))
 }
 
+/** @param {number} time when the puzzle was last played @param {number} now */
+export const isOlder = (time, now) => now - time > RECENT_DAYS * DAY_MS
+
 /** @param {Row} row @param {typeof TABS[number]} tab @param {number} now */
 export function isInTab ({ state, time }, tab, now) {
-  const older = now - time > RECENT_DAYS * DAY_MS
+  const older = isOlder(time, now)
   if (tab === 'Older') return older
   return !older && (tab === 'Recent' || state === tab)
 }

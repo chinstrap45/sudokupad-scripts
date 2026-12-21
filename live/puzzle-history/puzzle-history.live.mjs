@@ -1,18 +1,19 @@
 // Puzzle History on the recorded SudokuPad: the copy survives a cleared site and the restore bar brings a puzzle back; and the dialog's
 // puzzle list, its tabs, search and sorts, with what the script records of each puzzle. Its puzzles carry an id of their own, since SudokuPad saves every puzzle without one under `progress_undefined`.
 // Tampermonkey's storage is stood in by `withGmStorage` (live/session.mjs), whose keys these checks leave alone when they clear the site.
-/* global Framework */
+/* global Framework, PuzzleTools */
 import { describe, it } from 'node:test'
 import { anchor, lmdPage } from '../../test/lmd-page.js'
 import assert from 'node:assert/strict'
-import { clickCell, placeNote, texts } from '../board.mjs'
+import { clickCell, pickTool, placeNote, texts } from '../board.mjs'
 import { ERROR_LOG_KEY, gotoPuzzle, newPage, PICTURE_CONTEXT, saveSettings, startPuzzle } from '../page.mjs'
 import { CLASSIC_SOLUTION, puzzleData, puzzleIdFor, answerTagManager } from '../puzzles.mjs'
 import { PUZZLE_HISTORY_DIALOG } from '../scripts.mjs'
-import { addScripts, GM_PREFIX, installAtIdle, openFresh, openWith, reloadWith, useBrowser } from '../session.mjs'
+import { addScripts, GM_PREFIX, installAtIdle, openFresh, openWith, reloadWith, scriptSource, useBrowser } from '../session.mjs'
 import { actButton, closeDialogWith, openScriptDialog } from '../settings.mjs'
 import { settle } from '../settle.mjs'
 import { closeRouted } from '../cache.mjs'
+import { decode } from '../pixels.mjs'
 import { assertNoBar, WELCOME_BAR } from '../welcome-bar.mjs'
 
 /** @typedef {import('playwright').Page} Page */
@@ -29,13 +30,14 @@ const SHORT_ID = 'backupshortid'
 const browser = useBrowser()
 
 // A page with the two scripts on every load, and `open(id)`, which opens a built puzzle and gets it past Start Puzzle.
-async function withPage (body) {
+/** @param {(tools: any) => Promise<unknown>} body @param {{ scripts?: import('../session.mjs').Script[] }} [options] */
+async function withPage (body, { scripts = ['puzzle-history.user.js', 'text-anywhere.user.js'] } = {}) {
   const context = await browser().newContext(PICTURE_CONTEXT)
   try {
     const { p, errors } = await newPage(context)
     await answerTagManager(p)
     await p.route(EMPTY_PAGE, (route) => route.fulfill({ status: 200, contentType: 'text/html', body: '<!DOCTYPE html>' }))
-    await installAtIdle(p, ['puzzle-history.user.js', 'text-anywhere.user.js'])
+    await installAtIdle(p, scripts)
     await gotoPuzzle(p)
     const ids = {}
     for (const name of ['first', 'second']) ids[name] = await puzzleIdFor(p, puzzleData({ id: `history-${name}` }))
@@ -644,4 +646,228 @@ describe('Puzzle History: the button by the timer', { concurrency: 3 }, () => {
       }
     })
   }
+})
+
+// Puzzle History with its warning and limit, in bytes, made small.
+const smallLimits = (warn, limit) => {
+  const code = scriptSource('puzzle-history.user.js')
+  const small = code.replace('WARN_BYTES = 40 * 1e3 * 1e3', `WARN_BYTES = ${warn}`).replace('LIMIT_BYTES = 50 * 1e3 * 1e3', `LIMIT_BYTES = ${limit}`)
+  assert.equal(small.includes(`WARN_BYTES = ${warn};`) && small.includes(`LIMIT_BYTES = ${limit};`), true, 'both numbers are replaced')
+  return { code: small }
+}
+// A tab switch away and back: the copy run a hidden page makes, which draws the picture too, with SudokuPad's progress saved first.
+const hideAndShow = (p) => p.evaluate(() => {
+  Framework.app.puzzle.saveProgress(true)
+  for (const hidden of [true, false]) {
+    Object.defineProperty(document, 'hidden', { configurable: true, get: () => hidden })
+    document.dispatchEvent(new Event('visibilitychange'))
+  }
+})
+const pictureKey = (name) => `${GM_PREFIX}picture_history-${name}`
+const pictureUrl = async (p, name) => JSON.parse(await saved(p, pictureKey(name)) ?? 'null')?.data.url
+// Draws now and waits for the picture, which replaces `before` when one is named.
+async function drawn (p, name, before) {
+  await hideAndShow(p)
+  const fresh = async () => { const url = await pictureUrl(p, name); return url !== undefined && url !== before }
+  assert.equal(await settle(fresh, true), true, `a picture of ${name} is drawn`)
+  return pictureUrl(p, name)
+}
+// A "nothing happened" window for a draw that must not save.
+async function drawAttempt (p) {
+  await hideAndShow(p)
+  await p.waitForTimeout(700)
+}
+const pixelsOf = (p, url) => decode(p, Buffer.from(url.split(',')[1], 'base64'))
+// How many pixels of the middle of a cell are darker than `under` in red, in a picture whose frame is the grid. A given is black; a digit
+// typed is blue and, this small, pale, so it is asked for with a higher `under`, above the fog's gray.
+function ink ({ width, data }, row, col, { rows = 9, cols = 9, under = 140 } = {}) {
+  const cell = width / Math.max(rows, cols)
+  const [left, top] = [(width - cols * cell) / 2, (width - rows * cell) / 2]
+  let dark = 0
+  for (let y = Math.ceil(top + (row + 0.2) * cell); y < top + (row + 0.8) * cell; y++) {
+    for (let x = Math.ceil(left + (col + 0.2) * cell); x < left + (col + 0.8) * cell; x++) if (data[(y * width + x) * 4] < under) dark++
+  }
+  return dark
+}
+
+// Two fog puzzles with a tenth column outside the sudoku, alike in all but what the fog hides: given digits, a line, a cage with its sum
+// and a clue outside the sudoku.
+const FOG_SHARED = {
+  rows: 9,
+  cols: 10,
+  regions: puzzleData().regions,
+  foglight: [[0, 0], [0, 1], [1, 0], [1, 1]]
+}
+const SHARED_GIVENS = [[0, 0, 5], [2, 2, 8]]
+const fogTwin = ({ givens, line, cage, sum, clueRow, clue }) => ({
+  ...FOG_SHARED,
+  givens: [...SHARED_GIVENS, ...givens],
+  lines: [{ wayPoints: line, color: '#d22', thickness: 12 }],
+  cages: [{ cells: cage, value: sum }],
+  overlays: [{ center: [clueRow, 9.5], text: clue, width: 0.9, height: 0.9, fontSize: 36 }]
+})
+const TWINS = {
+  one: fogTwin({ givens: [[5, 5, 1], [8, 8, 2]], line: [[6.5, 0.5], [8.5, 2.5]], cage: [[6, 4], [6, 5]], sum: '13', clueRow: 6.5, clue: '17' }),
+  two: fogTwin({ givens: [[5, 6, 9], [7, 7, 3]], line: [[5.5, 8.5], [8.5, 5.5]], cage: [[8, 0], [8, 1]], sum: '9', clueRow: 7.5, clue: '22' })
+}
+// Each twin opened with a center mark, which lifts no fog, then a digit, which lights the cells around it.
+async function twinPictures (p, open, add) {
+  const pictures = {}
+  for (const [name, data] of Object.entries(TWINS)) {
+    await add(name, data)
+    await open(name)
+    await clickCell(p, 1, 1)
+    await pickTool(p, 'centre')
+    await p.keyboard.press('4')
+    const before = await drawn(p, name)
+    await pickTool(p, 'normal')
+    await typeDigit(p, 3, 3, '7')
+    // The fog fades for a moment, and no picture is drawn while it does.
+    await p.waitForTimeout(500)
+    const after = await drawn(p, name, before)
+    pictures[name] = { before: await pixelsOf(p, before), after: await pixelsOf(p, after) }
+  }
+  return pictures
+}
+
+describe('Puzzle History: board pictures', { concurrency: 3 }, () => {
+  it('after a move the open puzzle\'s row shows its board with that digit, drawn and shown with no request', () => withPage(async ({ p, open }) => {
+    await open('first')
+    await typeDigit(p, 4, 4, '5')
+    await p.evaluate(() => Framework.app.puzzle.saveProgress(true))
+    const asked = []
+    // SudokuPad's own analytics load whenever they like, and the harness answers them.
+    p.on('request', (request) => { if (/^https?:/.test(request.url()) && !/googletagmanager|cookiebot|plausible/.test(request.url())) asked.push(request.url()) })
+    await openDialog(p)
+    const picture = p.locator(`${ROWS} .puzzle-history-tile img`)
+    await picture.waitFor()
+    const pixels = await pixelsOf(p, await picture.getAttribute('src'))
+    assert.deepEqual([pixels.width, pixels.height, ink(pixels, 4, 4, { under: 210 }) > 3, ink(pixels, 4, 5, { under: 210 })], [96, 96, true, 0])
+    assert.deepEqual(asked, [])
+    const values = await p.evaluate((prefix) => Object.entries(window.localStorage).filter(([key]) => key.startsWith(prefix)).map(([, value]) => value), GM_PREFIX)
+    assert.equal(values.some((value) => value.includes('<svg')), false, 'no SVG is stored')
+    assert.match(await pictureUrl(p, 'first'), /^data:image\/(webp|png);base64,/)
+  }))
+
+  it('fog: twins that differ only in what the fog hides have the same picture, before and after a digit lifts some fog', () => withPage(async ({ p, open, add }) => {
+    const { one, two } = await twinPictures(p, open, add)
+    assert.deepEqual(one.before, two.before)
+    assert.deepEqual(one.after, two.after)
+    const size = { cols: 10 }
+    // The lit given is drawn, and the given at row 3, column 3 only once the digit lights it.
+    // A digit this small is pale, and a lit cell is white, so anything under 230 there is drawn. The fogged cell is read for black alone.
+    const lit = { ...size, under: 230 }
+    assert.deepEqual([ink(one.before, 0, 0, lit) > 3, ink(one.before, 2, 2, size), ink(one.after, 2, 2, lit) > 3, ink(one.after, 3, 3, lit) > 3], [true, 0, true, true])
+  }))
+
+  it('fog: a board with part of the fog missing, or one still fading, gets no picture', () => withPage(async ({ p, open, add }) => {
+    await add('one', TWINS.one)
+    await open('one')
+    await typeDigit(p, 3, 3, '7')
+    await p.waitForTimeout(500)
+    // Each leaves the fog short of one part, and returns what puts it back.
+    const breaks = [
+      () => { const layer = document.querySelector('#svgrenderer #arrows'); layer.removeAttribute('mask'); window.__mend = () => layer.setAttribute('mask', 'url(#fog-mask-fog)') },
+      () => { const cover = document.querySelector('#svgrenderer #fog-fogcover'); const parts = [...cover.children]; cover.replaceChildren(); window.__mend = () => cover.append(...parts) },
+      () => { const cell = Framework.app.puzzle.cells[80]; delete cell.hideclue; window.__mend = () => { cell.hideclue = true } },
+      () => { Framework.features.fog.rafId = 1; window.__mend = () => { Framework.features.fog.rafId = undefined } }
+    ]
+    for (const broken of breaks) {
+      await p.evaluate(broken)
+      await drawAttempt(p)
+      assert.equal(await pictureUrl(p, 'one'), undefined, String(broken))
+      await p.evaluate(() => window.__mend())
+    }
+    await drawn(p, 'one')
+  }))
+
+  it('the solution stored with a puzzle changes nothing in its picture', () => withPage(async ({ p, open, add }) => {
+    const pictures = []
+    for (const [name, metadata] of [['plain', {}], ['solved', { solution: CLASSIC_SOLUTION }]]) {
+      await add(name, { givens: CLASSIC_GIVENS_BUT_ONE.slice(0, 30), metadata })
+      await open(name)
+      await typeDigit(p, 8, 8, '9')
+      pictures.push(await pixelsOf(p, await drawn(p, name)))
+    }
+    assert.deepEqual(pictures[0], pictures[1])
+  }))
+
+  it('drawing a picture leaves the board as it was, and draws again only when the progress changed', () => withPage(async ({ p, open }) => {
+    await open('first')
+    await typeDigit(p, 4, 4, '5')
+    await p.evaluate(() => {
+      const draw = PuzzleTools.puzzleToSvg
+      window.__draws = 0
+      PuzzleTools.puzzleToSvg = (options) => { window.__draws++; return draw(options) }
+    })
+    const board = async () => [await p.locator('#svgrenderer').evaluate((svg) => [[...svg.attributes].map((a) => `${a.name}=${a.value}`).sort(), svg.innerHTML]), (await p.locator('#svgrenderer').screenshot()).toString('base64')]
+    const before = await board()
+    const picture = await drawn(p, 'first')
+    assert.deepEqual(await board(), before)
+    await drawAttempt(p)
+    assert.equal(await p.evaluate(() => window.__draws), 1)
+    await typeDigit(p, 4, 5, '6')
+    await drawn(p, 'first', picture)
+    assert.equal(await p.evaluate(() => window.__draws), 2)
+  }))
+
+  it('a copy made as the page is left does not wait for a picture', () => withPage(async ({ p, open }) => {
+    await open('first')
+    await p.evaluate(() => {
+      window.__draws = 0
+      PuzzleTools.puzzleToSvg = () => { window.__draws++; return new Promise(() => {}) }
+    })
+    await typeDigit(p, 4, 4, '5')
+    await saveAndCopy(p)
+    assert.deepEqual([await copiedReplay(p, 'first'), await p.evaluate(() => window.__draws)], [await replayOf(p, 'first'), 0])
+  }))
+
+  it('a puzzle in Older has its picture deleted, and opening it draws a new one', () => withPage(async ({ p, open }) => {
+    await open('first')
+    await typeDigit(p, 4, 4, '5')
+    await drawn(p, 'first')
+    await p.goto(EMPTY_PAGE)
+    await backdate(p, 'first', 91)
+    await open('second')
+    assert.equal(await settle(() => pictureUrl(p, 'first'), undefined), undefined)
+    await open('first')
+    await drawn(p, 'first')
+  }))
+
+  it('past the warning size the list says so and no picture is saved, while copies are', () => withPage(async ({ p, open }) => {
+    await open('first')
+    await p.evaluate((prefix) => window.localStorage.setItem(`${prefix}filler`, JSON.stringify('x'.repeat(30000))), GM_PREFIX)
+    await p.reload({ waitUntil: 'load' })
+    await startPuzzle(p)
+    await typeDigit(p, 4, 4, '5')
+    await drawAttempt(p)
+    assert.deepEqual([await pictureUrl(p, 'first'), await copiedReplay(p, 'first')], [undefined, await replayOf(p, 'first')])
+    await openDialog(p)
+    assert.match(await p.locator(`${PUZZLE_HISTORY_DIALOG} .puzzle-history-storage`).textContent(), /^Puzzle History holds \d+ MB\. All your Tampermonkey scripts share about 64 MB in Chrome.*Older/)
+  }, { scripts: [smallLimits(20000, 1000000)] }))
+
+  it('at the limit a copy is refused and said once, nothing held changes, and once there is room the next run takes it', () => withPage(async ({ p, open }) => {
+    await open('first')
+    await p.evaluate((prefix) => window.localStorage.setItem(`${prefix}filler`, JSON.stringify('x'.repeat(30000))), GM_PREFIX)
+    await p.reload({ waitUntil: 'load' })
+    await startPuzzle(p)
+    const held = () => p.evaluate((prefix) => Object.keys(window.localStorage).filter((key) => key.startsWith(prefix)).sort().map((key) => [key, window.localStorage.getItem(key)]), GM_PREFIX)
+    const before = await held()
+    await typeDigit(p, 4, 4, '5')
+    await hideAndShow(p)
+    await hideAndShow(p)
+    const bar = p.locator('.puzzle-history-full-bar')
+    await bar.waitFor()
+    assert.equal(await bar.count(), 1)
+    assert.match(await bar.textContent(), /no longer being backed up.*Remove old puzzles in Puzzle History/)
+    assert.deepEqual(await held(), before)
+    await bar.getByRole('button', { name: 'Open Puzzle History' }).click()
+    assert.match(await p.locator(`${PUZZLE_HISTORY_DIALOG} .puzzle-history-storage`).textContent(), /no longer being backed up/)
+    await closeDialogWith(p, 'Close', PUZZLE_HISTORY_DIALOG)
+    // Room is made as another tab would make it: this one adds up again when it is next looked at.
+    await p.evaluate((prefix) => { window.localStorage.removeItem(`${prefix}filler`); window.dispatchEvent(new Event('focus')) }, GM_PREFIX)
+    // A copy run with nothing newly saved: what was refused is taken for that alone.
+    await p.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pagehide')))
+    assert.equal(await copiedReplay(p, 'first'), await replayOf(p, 'first'))
+  }, { scripts: [smallLimits(20000, 20000)] }))
 })
