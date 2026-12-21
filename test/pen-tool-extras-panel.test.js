@@ -29,7 +29,7 @@ function page ({ panel = false } = {}) {
   const saved = { document: g.document, window: g.window, Framework: g.Framework }
   const doc = {
     body: {},
-    querySelector: (selector) => panel && selector.includes('pen') ? {} : null,
+    querySelector: (selector) => panel && selector.includes('controls-input') ? {} : null,
     querySelectorAll: () => [],
     addEventListener: (type, fn) => listeners.push([type, fn])
   }
@@ -47,7 +47,7 @@ function page ({ panel = false } = {}) {
   return { doc, listeners, observers, restore }
 }
 
-const runtimeOf = () => ({ steps: { penPanel: step(), settings: step() }, savedData: { getData: () => undefined, setData () {} } })
+const runtimeOf = () => ({ steps: { penPanel: step(), settings: step(), pages: { off: true, run () {} } }, savedData: { getData: () => undefined, setData () {} } })
 
 test('a throw in a panel listener turns the pen panel off and nothing else', () => {
   const p = page()
@@ -73,6 +73,7 @@ test('the panel row check turns the pen panel off when its timer body throws, an
     watchControls(runtime)
     await new Promise((resolve) => setTimeout(resolve, 1100))
     assert.equal(runtime.steps.penPanel.off, true)
+    assert.match(String(runtime.steps.penPanel.skipped[0]), /boom/)
   } finally { p.restore() }
 })
 
@@ -103,6 +104,7 @@ test('the saved line mode is read once, not on every page mutation', () => {
     const [observer] = p.observers
     p.doc.querySelector = (selector) => selector.includes('penlinemode') ? { insertAdjacentHTML () {} } : null
     for (let i = 0; i < 5; i++) observer.fn()
-    assert.ok(reads <= 1, `read ${reads} times`)
+    assert.deepEqual(runtime.steps.penPanel.skipped, [])
+    assert.equal(reads, 1)
   } finally { p.restore() }
 })
