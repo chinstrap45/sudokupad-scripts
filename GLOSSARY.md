@@ -299,6 +299,8 @@ Behavior: the README's script notes.
   on screen, each puzzle once. It is the script's only request to SudokuPad, and only a press makes one.
 - **Older** — the tab of the **puzzle list** for puzzles last played more than 90 days ago. Such a puzzle is in no other tab
   until it is played again; the other tabs are **Recent** and, splitting it by state, In progress, Solved and Not known.
+- **picture** — the small raster of a board in a row of the **puzzle list**: what the solver saw when it was drawn, never what
+  fog hid then. A puzzle in **Older** keeps none.
 - **Puzzle History** — the script `puzzle-history.user.js`. It keeps a **backup copy** of each puzzle's saved progress, and of
   Text Anywhere's notes, outside the browser's site data, so clearing that data loses nothing it has copied.
   _Avoid_: Progress Backup.

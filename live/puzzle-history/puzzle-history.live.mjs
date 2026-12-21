@@ -13,6 +13,7 @@ import { addScripts, GM_PREFIX, installAtIdle, openFresh, openWith, reloadWith, 
 import { actButton, closeDialogWith, openScriptDialog } from '../settings.mjs'
 import { settle } from '../settle.mjs'
 import { closeRouted } from '../cache.mjs'
+import { decode } from '../pixels.mjs'
 import { assertNoBar, WELCOME_BAR } from '../welcome-bar.mjs'
 
 /** @typedef {import('playwright').Page} Page */
@@ -676,14 +677,7 @@ async function drawAttempt (p) {
   await hideAndShow(p)
   await p.waitForTimeout(700)
 }
-const pixelsOf = (p, url) => p.evaluate(async (src) => {
-  const image = Object.assign(new window.Image(), { src })
-  await image.decode()
-  const canvas = Object.assign(document.createElement('canvas'), { width: image.width, height: image.height })
-  const context = canvas.getContext('2d')
-  context.drawImage(image, 0, 0)
-  return { width: image.width, height: image.height, data: [...context.getImageData(0, 0, image.width, image.height).data] }
-}, url)
+const pixelsOf = (p, url) => decode(p, Buffer.from(url.split(',')[1], 'base64'))
 // How many pixels of the middle of a cell are darker than `under` in red, in a picture whose frame is the grid. A given is black; a digit
 // typed is blue and, this small, pale, so it is asked for with a higher `under`, above the fog's gray.
 function ink ({ width, data }, row, col, { rows = 9, cols = 9, under = 140 } = {}) {
