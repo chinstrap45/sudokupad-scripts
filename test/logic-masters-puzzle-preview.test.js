@@ -176,7 +176,7 @@ async function withFakeDb (fn) {
   const url = require('node:url').pathToFileURL(require.resolve('../src/logic-masters-puzzle-preview/storage.js'))
   const { dbGet, dbPut, pruneImages } = await import(`${url}?copy=${copies++}`)
   const fake = fakeIndexedDb()
-  globalThis.indexedDB = fake
+  globalThis.indexedDB = /** @type {any} */ (fake)
   try { await fn({ dbGet, dbPut, pruneImages, fake }) } finally { delete globalThis.indexedDB }
 }
 
