@@ -17,7 +17,7 @@ export const SVG_NAMESPACE = 'http://www.w3.org/2000/svg'
 export const UNSAVED = 'unsaved'
 
 /**
- * The live pieces one page load holds, which the modules take as their first argument: the guard, its install steps, the saved data and the dialogs.
+ * The live pieces one page load holds, which the modules take as their first argument: the guard, its install steps, the saved data and the dialogs, and the page state that changes: the settings in force, the pen color set, the end of pen edit mode and the pen buttons' state.
  * @param {Guard} guard
  * @param {{ version: string }} entry
  */

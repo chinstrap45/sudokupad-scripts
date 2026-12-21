@@ -107,7 +107,7 @@ test('every entry file starts its script through a wait imported from lib/boot.j
   }
 })
 
-test('no module keeps the guard, or anything made from it, in an exported `let` for another to fill and read', () => {
+test('no module keeps the guard, or anything made from it, or any page state, in an exported `let` for another to fill and read', () => {
   const slots = []
   for (const file of folders.flatMap(modulesOf)) {
     for (const node of astOf(file).body) {

@@ -136,7 +136,7 @@ export function installPenPages (runtime, tool, onPageChange) {
   // The wheel turns the page only over the page button, as SudokuPad's color tool does over its own, and like that one it does not cancel the wheel.
   document.addEventListener('wheel', (event) => steps.pages.run(() => {
     const target = /** @type {Element} */ (event.target)
-    if (event.deltaY === 0 || !hasPageToTurnTo() || !target.closest(`.${PAGE_BUTTON}`)) return
+    if (event.deltaY === 0 || !hasPageToTurnTo(runtime) || !target.closest(`.${PAGE_BUTTON}`)) return
     turnPage(runtime, event.deltaY < 0 ? -1 : 1)
   }))
   if (tool.active) restoreSelectedPen(pageAfterSavedPen(runtime, normalizePen(savedData.getData(PEN_KEY))))
