@@ -881,6 +881,8 @@ describe('The sample board in Board text, with no reload between checks', { conc
     assert.equal((await haloLook(p)).strokeWidth, '8px', 'the real board has the halo while the dialog is open')
     // A drag of a size or strength is a style rule alone: the halo layer is not torn down and drawn again.
     // The layer's outer <g> survives a rebuild of the copies, so the test tags the copies too: one <text> clone of each, which a rebuild replaces.
+    // A dialog just closed holds a press marker on <html> for a moment, and its release restyles the page, which re-copies every text as it should; the copies are tagged after it.
+    await p.waitForFunction(() => !document.documentElement.hasAttribute('data-sudokupad-scripts-press-claimed'))
     const tagged = await p.evaluate(() => {
       document.querySelector('#ui-tweaks-halo-layer').setAttribute('data-kept', '')
       const copies = [...document.querySelectorAll('#ui-tweaks-halo-layer text')]
