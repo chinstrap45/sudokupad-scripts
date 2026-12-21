@@ -306,6 +306,8 @@ export function openDialog (session, app) {
     // The redraw replaced the button; a keyboard user keeps the focus on its successor.
     if (event.detail !== 0) return
     if (act === 'digit') focusDigitKey(el.dataset.digit)
+    // A deleted profile's neighbor slides under the pressed button, so the selected row takes the focus: a second Enter must not delete it too.
+    if (act === 'delete') /** @type {HTMLElement} */ (box.querySelector('[data-role="profile-row"][aria-checked="true"]')).focus()
     // A profile moved to the end of the list disables its button, so the other one takes the focus.
     if (act === 'move') /** @type {HTMLElement} */ (box.querySelector(`[data-act="move"][data-step="${el.dataset.step}"]:enabled`) ?? box.querySelector('[data-act="move"]:enabled')).focus()
   }))
