@@ -13,7 +13,7 @@ import { offerRestore, RESTORE_BAR_CLASS } from './restore-bar.js'
 import { addTopButton, TOP_BUTTON_CLASS } from './top-button.js'
 
 // GM_info is not granted, so the script cannot read @version; keep this equal to it.
-const VERSION = '0.1.38'
+const VERSION = '0.1.39'
 // A plain string constant on its own line, which guardId matches.
 const SCRIPT_ID = 'puzzle-history'
 const SCRIPT_NAME = 'Puzzle History'
@@ -37,7 +37,7 @@ const FEATURES = {
     needs: { 'Framework.app.on': 'function', 'Framework.app.puzzle.on': 'function', 'Framework.getSetting': 'function' }
   },
   topButton: {
-    label: 'the Puzzle History button',
+    label: 'top bar button',
     needs: {},
     onSkip: removeTopButton
   },

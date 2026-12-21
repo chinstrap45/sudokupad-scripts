@@ -564,7 +564,7 @@ async function withButton (body, { before = [], ...options } = {}) {
     await body(p)
     assert.deepEqual(errors, [])
   } finally {
-    await closeRouted(context)
+    await context.close()
   }
 }
 
@@ -616,14 +616,14 @@ describe('Puzzle History: the button by the timer', { concurrency: 3 }, () => {
   }, { contextOptions: { viewport: WIDE } }))
 
   it('turned off by the guard, leaves the copies running', () => withButton(async (p) => {
-    await p.locator('#sudokupad-scripts-notices [data-script]').filter({ hasText: 'the Puzzle History button is off' }).waitFor()
+    await p.locator('#sudokupad-scripts-notices [data-script]').filter({ hasText: 'top bar button is off' }).waitFor()
     assert.equal(await p.locator('.puzzle-history-top-button').count(), 0)
     await typeDigit(p, 1, 2, '5')
     await saveAndCopy(p)
     assert.equal(await p.evaluate((prefix) => Object.keys(window.localStorage).some((key) => key.startsWith(`${prefix}progress_`)), GM_PREFIX), true)
   }, {
     before: [{ code: 'document.querySelector(\'.game-clock\').classList.replace(\'game-clock\', \'moved-clock\')' }],
-    expectedSkips: [/^puzzle-history: the Puzzle History button skipped/]
+    expectedSkips: [/^puzzle-history: top bar button skipped/]
   }))
 
   for (const [answer, dialogs] of /** @type {const} */ ([['Open Puzzle History', 1], ['Dismiss', 0]])) {
