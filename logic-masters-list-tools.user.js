@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Logic Masters List Tools
 // @namespace    http://tampermonkey.net/
-// @version      1.1.5
+// @version      1.1.6
 // @description  One click opens a random unsolved puzzle from your default Logic Masters list; add and manage lists from its menu; take solved puzzles off your observation list
 // @author       ChinStrap
 // @match        https://logic-masters.de/Raetselportal/*
@@ -196,9 +196,11 @@ var __exports = (() => {
   var REQUEST_TIMEOUT_MS = 20 * 1e3;
   var NOTHING_UNSOLVED = "Nothing unsolved here";
   var sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+  var LOGIN_BOX = /type\s*=\s*["']?password/i;
   async function request(url) {
     const response = await fetch(url, { credentials: "same-origin", signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) });
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    if (LOGIN_BOX.test(await response.clone().text())) throw new Error("the site shows its login box (logged in?)");
     return response;
   }
   async function overviewOf(url) {
@@ -255,6 +257,7 @@ var __exports = (() => {
   .lm-lt-separator { flex: none; border-top: 1px solid #000; margin: 3px 0; }
   .lm-lt-hint { font-size: 11px; font-style: italic; color: #555; text-align: center; }
   .lm-lt-input { box-sizing: border-box; min-width: 0; margin: 0; font: 12px sans-serif; color: #000; background: #fff; border: 1px solid #000; border-radius: 3px; padding: 4px 6px; }
+  .lm-lt-dialog::backdrop { background: rgba(0, 0, 0, 0.4); }
   .lm-lt-dialog { border-color: #ccc; border-radius: 8px; box-shadow: 0 8px 30px rgba(0, 0, 0, 0.25); padding: 12px 14px 14px; }
   .lm-lt-dialog .lm-lt-input { border-color: #bbc; }
   .lm-lt-dialog .lm-lt-separator { border-top-color: #ddd; }
@@ -271,7 +274,7 @@ var __exports = (() => {
     if (id) button.id = id;
     return button;
   }
-  var running = 0;
+  var menuBusy = (menu) => Boolean(menu.querySelector(".lm-list-tools-random:disabled"));
   async function withStatus(button, label, work) {
     button.disabled = true;
     let shown;
@@ -302,11 +305,7 @@ var __exports = (() => {
     const url = new URL(link.href, location.href);
     return url.pathname + url.search;
   }
-  async function runRandom(button, label, url, skip = null) {
-    running++;
-    await withStatus(button, label, () => goToRandom(url, null, skip));
-    running--;
-  }
+  var runRandom = (button, label, url) => withStatus(button, label, () => goToRandom(url, null, null));
   var mainLabel = (list = readLists().current) => `Random: ${list.name}`;
   function relabelMain() {
     const main = (
@@ -345,7 +344,7 @@ var __exports = (() => {
           failure.textContent = error.message;
           return;
         }
-        if (running === 0) fillMenu(menu);
+        if (!menuBusy(menu)) fillMenu(menu);
         else slot.replaceWith(addSlot(menu));
       };
       save.addEventListener("click", submit);
@@ -403,14 +402,19 @@ var __exports = (() => {
     items[wrapIndex(at, step, items.length)].focus();
   }
   function openManageDialog() {
-    const backdrop = element("div", { id: "lm-list-tools-dialog" });
-    backdrop.style.cssText = "position: fixed; inset: 0; z-index: 2147483647; display: flex; align-items: center; justify-content: center; background: rgba(0, 0, 0, 0.4);";
+    const opener = (
+      /** @type {HTMLElement | null} */
+      document.querySelector("#lm-list-tools-menu-button")
+    );
+    if (document.getElementById("lm-list-tools-dialog")) return;
     const rows = element("div");
     rows.style.cssText = "display: flex; flex-direction: column; gap: 5px;";
     const failure = element("div", { className: "lm-lt-hint", id: "lm-list-tools-failure" });
     failure.setAttribute("role", "alert");
+    let renameRefused = false;
     const attempt = (change) => {
       failure.textContent = "";
+      renameRefused = false;
       try {
         change();
         relabelMain();
@@ -428,9 +432,11 @@ var __exports = (() => {
         name.setAttribute("aria-label", "Name");
         name.style.flex = "1";
         name.addEventListener("change", () => {
-          if (!attempt(() => {
+          if (attempt(() => {
             list = renameList(localStorage, list, name.value);
-          })) name.value = list.name;
+          })) return;
+          name.value = list.name;
+          renameRefused = true;
         });
         const act = (label, title, off, change) => {
           const button = makeButton(label);
@@ -472,8 +478,8 @@ var __exports = (() => {
     });
     const done = makeButton("Done", "lm-list-tools-done", "lm-lt-primary");
     const box = element(
-      "div",
-      { className: "lm-lt-box lm-lt-dialog" },
+      "dialog",
+      { id: "lm-list-tools-dialog", className: "lm-lt-box lm-lt-dialog" },
       element("h3", { className: "lm-lt-title", textContent: DIALOG_TITLE }),
       rows,
       element("div", { className: "lm-lt-separator" }),
@@ -484,33 +490,44 @@ var __exports = (() => {
     );
     box.style.cssText = "width: min(520px, calc(100vw - 24px)); max-height: calc(100vh - 24px);";
     box.tabIndex = -1;
-    box.setAttribute("role", "dialog");
-    box.setAttribute("aria-modal", "true");
     box.setAttribute("aria-label", DIALOG_TITLE);
-    backdrop.append(box);
     const close = () => {
       const focused = (
         /** @type {HTMLElement | null} */
         document.activeElement
       );
       if (focused && box.contains(focused)) focused.blur();
-      window.removeEventListener("keydown", onKey, true);
-      backdrop.remove();
+      if (renameRefused) {
+        renameRefused = false;
+        return;
+      }
+      box.close();
+      box.remove();
+      opener?.focus();
     };
-    const onKey = (event) => {
-      if (event.key === "Escape") close();
-    };
-    window.addEventListener("keydown", onKey, true);
-    done.addEventListener("click", close);
-    let pressed = null;
-    backdrop.addEventListener("mousedown", (event) => {
-      pressed = event.target;
+    box.addEventListener("cancel", (event) => {
+      event.preventDefault();
+      close();
     });
-    backdrop.addEventListener("click", (event) => {
-      if (event.target === backdrop && pressed === backdrop) close();
+    box.addEventListener("close", () => {
+      box.remove();
+      opener?.focus();
+    });
+    done.addEventListener("click", close);
+    const outside = (event) => {
+      const { left, right, top, bottom } = box.getBoundingClientRect();
+      return event.target === box && (event.clientX < left || event.clientX > right || event.clientY < top || event.clientY > bottom);
+    };
+    let pressed = false;
+    box.addEventListener("mousedown", (event) => {
+      pressed = outside(event);
+    });
+    box.addEventListener("click", (event) => {
+      if (pressed && outside(event)) close();
     });
     attempt(fillRows);
-    document.body.append(backdrop);
+    document.body.append(box);
+    box.showModal();
     box.focus();
   }
   function withUnobserveBeside(split) {
@@ -546,7 +563,7 @@ var __exports = (() => {
     };
     show(false);
     caret.addEventListener("click", (event) => {
-      if (menu.hidden && (running === 0 || !menu.childElementCount)) {
+      if (menu.hidden && !menuBusy(menu)) {
         fillMenu(menu);
         relabelMain();
       }
@@ -590,7 +607,12 @@ var __exports = (() => {
   function openedPuzzle() {
     if (!location.pathname.endsWith(`${PORTAL}${PUZZLE_PAGE}`)) return null;
     const id = new URLSearchParams(location.search).get("id");
-    const opened = JSON.parse(sessionStorage.getItem(OPENED_KEY) || "null");
+    let opened = null;
+    try {
+      opened = JSON.parse(sessionStorage.getItem(OPENED_KEY) || "null");
+    } catch {
+      opened = null;
+    }
     return id && opened && opened.id === id ? { opened, id } : null;
   }
   function addSearchRandom() {

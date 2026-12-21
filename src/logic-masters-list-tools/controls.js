@@ -24,6 +24,7 @@ const CSS = `
   .lm-lt-separator { flex: none; border-top: 1px solid #000; margin: 3px 0; }
   .lm-lt-hint { font-size: 11px; font-style: italic; color: #555; text-align: center; }
   .lm-lt-input { box-sizing: border-box; min-width: 0; margin: 0; font: 12px sans-serif; color: #000; background: #fff; border: 1px solid #000; border-radius: 3px; padding: 4px 6px; }
+  .lm-lt-dialog::backdrop { background: rgba(0, 0, 0, 0.4); }
   .lm-lt-dialog { border-color: #ccc; border-radius: 8px; box-shadow: 0 8px 30px rgba(0, 0, 0, 0.25); padding: 12px 14px 14px; }
   .lm-lt-dialog .lm-lt-input { border-color: #bbc; }
   .lm-lt-dialog .lm-lt-separator { border-top-color: #ddd; }
@@ -43,7 +44,8 @@ function makeButton (label, id, extra = '') {
   return button
 }
 
-let running = 0 // random picks at work: the menu is not rebuilt under them, which would lose their status and let a second run start beside the first
+// A pick started from the menu is at work while its entry is disabled: the menu is not rebuilt under it, which would lose its status and let a second run start beside the first.
+const menuBusy = (menu) => Boolean(menu.querySelector('.lm-list-tools-random:disabled'))
 
 async function withStatus (button, label, work) {
   button.disabled = true
@@ -75,11 +77,7 @@ function searchOnPage () {
   return url.pathname + url.search
 }
 
-async function runRandom (button, label, url, skip = null) {
-  running++
-  await withStatus(button, label, () => goToRandom(url, null, skip))
-  running--
-}
+const runRandom = (button, label, url) => withStatus(button, label, () => goToRandom(url, null, null))
 
 const mainLabel = (list = readLists().current) => `Random: ${list.name}`
 
@@ -119,7 +117,7 @@ function addSlot (menu) {
         failure.textContent = error.message
         return
       }
-      if (running === 0) fillMenu(menu)
+      if (!menuBusy(menu)) fillMenu(menu)
       else slot.replaceWith(addSlot(menu))
     }
     save.addEventListener('click', submit)
@@ -176,16 +174,19 @@ function moveFocus (event, menu) {
   items[wrapIndex(at, step, items.length)].focus()
 }
 
+// A native modal: Tab stays inside it, the page behind it is inert, and the focus goes back on close to the Lists button, which opened the menu the Manage item was in (the item is hidden by then).
 function openManageDialog () {
-  const backdrop = element('div', { id: 'lm-list-tools-dialog' })
-  backdrop.style.cssText = 'position: fixed; inset: 0; z-index: 2147483647; display: flex; align-items: center; justify-content: center; background: rgba(0, 0, 0, 0.4);'
+  const opener = /** @type {HTMLElement | null} */ (document.querySelector('#lm-list-tools-menu-button'))
+  if (document.getElementById('lm-list-tools-dialog')) return // one at a time
   const rows = element('div')
   rows.style.cssText = 'display: flex; flex-direction: column; gap: 5px;'
   const failure = element('div', { className: 'lm-lt-hint', id: 'lm-list-tools-failure' })
   failure.setAttribute('role', 'alert')
   // Every change reads the saved lists afresh, so one made in another tab is kept.
+  let renameRefused = false // a refused rename's error is on show: the next close leaves it standing once
   const attempt = (change) => {
     failure.textContent = ''
+    renameRefused = false
     try {
       change()
       relabelMain()
@@ -205,7 +206,9 @@ function openManageDialog () {
       name.style.flex = '1'
       // A rename leaves the rows standing: rebuilding them here would swallow the click that moved the focus off the name.
       name.addEventListener('change', () => {
-        if (!attempt(() => { list = renameList(localStorage, list, name.value) })) name.value = list.name
+        if (attempt(() => { list = renameList(localStorage, list, name.value) })) return
+        name.value = list.name
+        renameRefused = true
       })
       const act = (label, title, off, change) => {
         const button = makeButton(label)
@@ -240,7 +243,7 @@ function openManageDialog () {
   for (const input of [newName, newLink]) input.addEventListener('keydown', (event) => { if (event.key === 'Enter') submit() })
 
   const done = makeButton('Done', 'lm-list-tools-done', 'lm-lt-primary')
-  const box = element('div', { className: 'lm-lt-box lm-lt-dialog' },
+  const box = element('dialog', { id: 'lm-list-tools-dialog', className: 'lm-lt-box lm-lt-dialog' },
     element('h3', { className: 'lm-lt-title', textContent: DIALOG_TITLE }),
     rows,
     element('div', { className: 'lm-lt-separator' }),
@@ -250,27 +253,35 @@ function openManageDialog () {
     element('div', { className: 'lm-lt-row' }, done))
   box.style.cssText = 'width: min(520px, calc(100vw - 24px)); max-height: calc(100vh - 24px);'
   box.tabIndex = -1
-  box.setAttribute('role', 'dialog')
-  box.setAttribute('aria-modal', 'true')
   box.setAttribute('aria-label', DIALOG_TITLE)
-  backdrop.append(box)
 
   const close = () => {
     const focused = /** @type {HTMLElement | null} */ (document.activeElement)
     if (focused && box.contains(focused)) focused.blur() // a name still being typed is saved by its change event
-    window.removeEventListener('keydown', onKey, true)
-    backdrop.remove()
+    if (renameRefused) { // that name was refused, or was a moment ago: its error stays up for this close
+      renameRefused = false
+      return
+    }
+    box.close()
+    box.remove()
+    opener?.focus()
   }
-  const onKey = (event) => { if (event.key === 'Escape') close() }
-  window.addEventListener('keydown', onKey, true)
+  box.addEventListener('cancel', (event) => { event.preventDefault(); close() }) // Escape
+  // A browser closes a dialog that gets a second Escape with no click between without asking, so that one is only cleaned up after.
+  box.addEventListener('close', () => { box.remove(); opener?.focus() })
   done.addEventListener('click', close)
-  // A click on the backdrop, and not the end of a text selection dragged out of the box.
-  let pressed = null
-  backdrop.addEventListener('mousedown', (event) => { pressed = event.target })
-  backdrop.addEventListener('click', (event) => { if (event.target === backdrop && pressed === backdrop) close() })
+  // A click on the backdrop (the dialog's own area outside its box), and not the end of a text selection dragged out of the box.
+  const outside = (event) => {
+    const { left, right, top, bottom } = box.getBoundingClientRect()
+    return event.target === box && (event.clientX < left || event.clientX > right || event.clientY < top || event.clientY > bottom)
+  }
+  let pressed = false
+  box.addEventListener('mousedown', (event) => { pressed = outside(event) })
+  box.addEventListener('click', (event) => { if (pressed && outside(event)) close() })
 
   attempt(fillRows)
-  document.body.append(backdrop)
+  document.body.append(box)
+  box.showModal()
   box.focus()
 }
 
@@ -312,8 +323,8 @@ export function addCornerMenu () {
   }
   show(false)
   caret.addEventListener('click', (event) => {
-    // A pick still loading keeps a filled menu as it is; a menu never filled is filled all the same.
-    if (menu.hidden && (running === 0 || !menu.childElementCount)) {
+    // A pick from the menu still loading keeps the menu as it is.
+    if (menu.hidden && !menuBusy(menu)) {
       fillMenu(menu)
       relabelMain() // the lists may have changed in another tab
     }
@@ -358,7 +369,12 @@ export function addPuzzleButtons (corner, opened, id) {
 export function openedPuzzle () {
   if (!location.pathname.endsWith(`${PORTAL}${PUZZLE_PAGE}`)) return null
   const id = new URLSearchParams(location.search).get('id')
-  const opened = JSON.parse(sessionStorage.getItem(OPENED_KEY) || 'null')
+  let opened = null
+  try {
+    opened = JSON.parse(sessionStorage.getItem(OPENED_KEY) || 'null')
+  } catch {
+    opened = null // unreadable storage or a value that is not JSON: no puzzle of this script's
+  }
   return id && opened && opened.id === id ? { opened, id } : null
 }
 

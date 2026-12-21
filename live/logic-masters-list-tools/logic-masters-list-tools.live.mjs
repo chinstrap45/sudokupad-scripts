@@ -25,16 +25,19 @@ const overviewHtml = (links) => `<!doctype html><meta charset="utf-8"><body>${li
 const searchHtml = () => `<!doctype html><meta charset="utf-8"><body><div class="rp_navigation">Page 1</div><p class="rp_permalink"><a href="${SEARCH}">permanent link to this search</a></p></body>`
 const puzzleHtml = (id) => `<!doctype html><meta charset="utf-8"><body><h1>Puzzle ${id}</h1></body>`
 const plainHtml = '<!doctype html><meta charset="utf-8"><body>portal</body>'
+// What the site answers a logged-out request with, on the address asked (Chris, 2026-12-20): its message and the login box's password field.
+const loggedOutHtml = '<!doctype html><meta charset="utf-8"><body>You are not logged in. <form><input type="text" name="login"><input type="password" name="pw"></form></body>'
 
 // One browser for the file and a context per session: a browser of its own per test took Firefox about 2 s to start and close.
 const browser = useBrowser()
 const open = []
 
 // One browser session. `overviews` maps an overview's path and query to its links as [[kind, id], ...], to a function of the request's index that
-// returns them or null for a 404, or to LOGIN for an answer that comes from the login page; `answers` maps a listen.php request's query to its status;
-// `actionDelay` holds each listen.php answer that long; `random` is what Math.random returns, so a pick is not left to chance.
+// returns them or null for a 404, or to LOGIN for the logged-out answer and to REDIRECT for one that comes from the login page's address; `answers` maps a listen.php request's query to its status;
+// `loggedOut` answers every listen.php request with the logged-out page; `actionDelay` holds each listen.php answer that long; `random` is what Math.random returns, so a pick is not left to chance.
 const LOGIN = 'login'
-async function session ({ overviews = {}, answers = {}, random = null, actionDelay = 0, overviewDelay = 0 } = {}) {
+const REDIRECT = 'redirect'
+async function session ({ overviews = {}, answers = {}, random = null, actionDelay = 0, overviewDelay = 0, loggedOut = false } = {}) {
   const context = await browser().newContext(PICTURE_CONTEXT)
   open.push(context)
   const hits = { overviews: [], actions: [], aborted: [], times: [] }
@@ -47,7 +50,8 @@ async function session ({ overviews = {}, answers = {}, random = null, actionDel
       hits.overviews.push(url.pathname + url.search)
       if (overviewDelay) await sleep(overviewDelay)
       const entry = overviews[url.pathname + url.search]
-      if (entry === LOGIN) return html(plainHtml)
+      if (entry === LOGIN) return html(loggedOutHtml)
+      if (entry === REDIRECT) return html(plainHtml)
       const links = typeof entry === 'function' ? entry(hits.overviews.length - 1) : entry
       return links ? html(overviewHtml(links)) : route.fulfill({ status: 404, body: '' })
     }
@@ -56,6 +60,7 @@ async function session ({ overviews = {}, answers = {}, random = null, actionDel
       hits.actions.push(url.search)
       hits.times.push(Date.now())
       if (actionDelay) await sleep(actionDelay)
+      if (loggedOut) return html(loggedOutHtml)
       return route.fulfill({ status: answers[url.search] || 200, contentType: 'text/html; charset=utf-8', body: 'ok' })
     }
     if (url.pathname === `${PORTAL}Raetsel/zeigen.php`) return html(puzzleHtml(url.searchParams.get('id')))
@@ -63,7 +68,7 @@ async function session ({ overviews = {}, answers = {}, random = null, actionDel
     return route.fulfill({ status: 404, body: '' })
   })
   // Playwright does not follow a redirect it fulfilled for a fetch, so the page's fetch of an overview reports the login page's address instead, as a followed redirect would.
-  if (Object.values(overviews).includes(LOGIN)) {
+  if (Object.values(overviews).includes(REDIRECT)) {
     const loginAddress = `${PORTAL}Anmelden/login.php`
     const stand = `(() => {
       const real = window.fetch
@@ -344,7 +349,7 @@ describe('Logic Masters List Tools', { timeout: 120000 }, () => {
     const menu = await look('#lm-list-tools-menu')
     assert.deepEqual([menu.borderTopColor, menu.borderTopLeftRadius, menu.boxShadow], ['rgb(0, 0, 0)', '5px', 'rgb(0, 0, 0) 5px 5px 10px 0px'])
     await page.click('#lm-list-tools-menu .lm-list-tools-manage')
-    const box = await look('#lm-list-tools-dialog [role="dialog"]')
+    const box = await look('#lm-list-tools-dialog')
     assert.deepEqual([box.borderTopColor, box.borderTopLeftRadius, box.boxShadow], ['rgb(204, 204, 204)', '8px', 'rgba(0, 0, 0, 0.25) 0px 8px 30px 0px'])
     for (const id of ['#lm-list-tools-new-add', '#lm-list-tools-done']) {
       const primary = await look(id)
@@ -553,8 +558,35 @@ describe('Logic Masters List Tools', { timeout: 120000 }, () => {
     await main(page).filter({ hasText: 'Random: Observation list: HTTP 404' }).waitFor()
   })
 
-  it('an overview the site redirects to its login page is a failure, not an empty search', async () => {
+  it('an overview the site answers with its login box on the address asked is a failure, not an empty search', async () => {
     const { page } = await session({ overviews: { [OBSERVATION_OVERVIEW]: LOGIN } })
+    await openMenu(page)
+    await entry(page, 'Observation list').click()
+    await page.locator('#lm-list-tools-menu button', { hasText: 'logged in?' }).first().waitFor()
+    assert.equal(await entry(page, 'Nothing unsolved here').count(), 0)
+  })
+
+  it('an Ignore the site answers with its login box fails and stays on the puzzle', async () => {
+    const { page } = await session({ overviews: { [OBSERVATION_OVERVIEW]: [['notsolved', 'A']] }, loggedOut: true })
+    await openMenu(page)
+    await entry(page, 'Observation list').click()
+    await page.waitForURL(`**${PORTAL}Raetsel/zeigen.php?id=A`)
+    await page.click('#lm-list-tools-ignore')
+    await page.locator('#lm-list-tools-ignore', { hasText: 'Ignore: the site shows its login box (logged in?)' }).waitFor()
+    assert.equal(currentId(page), 'A')
+  })
+
+  it('Unobserve all solveds stops at the first answer holding the login box', async () => {
+    const { page, hits } = await session({ overviews: { [OBSERVATION_OVERVIEW]: [['solved', 'S1'], ['solved', 'S2']] }, loggedOut: true })
+    page.once('dialog', (dialog) => dialog.accept())
+    await visit(page, OBSERVATION_SEARCH)
+    await unobserveButton(page).click()
+    await unobserveButton(page).filter({ hasText: 'Removed 0 of 2, then stopped: the site shows its login box (logged in?)' }).waitFor()
+    assert.equal(hits.actions.length, 1)
+  })
+
+  it('an overview the site redirects to its login page is a failure, not an empty search', async () => {
+    const { page } = await session({ overviews: { [OBSERVATION_OVERVIEW]: REDIRECT } })
     await openMenu(page)
     await entry(page, 'Observation list').click()
     await page.locator('#lm-list-tools-menu button', { hasText: 'logged in?' }).first().waitFor()
@@ -604,6 +636,52 @@ describe('Logic Masters List Tools', { timeout: 120000 }, () => {
     assert.deepEqual(await menuLabels(page), ['Observation list', 'Saved mid-run'])
     assert.equal(await unobserveButton(page).isDisabled(), true, 'the run is still going')
   })
+
+  it('a pick from the main button does not freeze the menu: a search added meanwhile is in it', async () => {
+    const { page } = await session({ overviews: { [OBSERVATION_OVERVIEW]: [['notsolved', 'A']] }, overviewDelay: 1500 })
+    await visit(page, SEARCH)
+    await main(page).click()
+    await main(page).filter({ hasText: 'Random: Observation list' }).waitFor({ state: 'attached' })
+    await saveSearch(page, 'Mine')
+    assert.deepEqual(await menuLabels(page), ['Observation list', 'Mine'])
+  })
+
+  it('the Manage dialog is a modal: Tab stays inside, a second open does not stack, and closing gives the focus back', async () => {
+    const { page } = await session()
+    await openManage(page)
+    assert.equal(await page.$eval('#lm-list-tools-dialog', (d) => /** @type {HTMLDialogElement} */ (d).matches(':modal')), true)
+    // Past its last control a native modal hands the Tab to the browser's own chrome, never to the page behind it.
+    for (let i = 0; i < 12; i++) {
+      await page.keyboard.press('Tab')
+      assert.equal(await page.evaluate(() => document.activeElement === document.body || Boolean(document.activeElement && document.activeElement.closest('#lm-list-tools-dialog'))), true, `Tab ${i + 1}`)
+    }
+    for (let i = 0; i < 12; i++) {
+      await page.keyboard.press('Shift+Tab')
+      assert.equal(await page.evaluate(() => document.activeElement === document.body || Boolean(document.activeElement && document.activeElement.closest('#lm-list-tools-dialog'))), true, `Shift+Tab ${i + 1}`)
+    }
+    await page.evaluate(() => /** @type {HTMLElement} */ (document.querySelector('#lm-list-tools-menu .lm-list-tools-manage')).click())
+    assert.equal(await page.locator('#lm-list-tools-dialog').count(), 1)
+    await page.click('#lm-list-tools-done')
+    assert.equal(await page.locator('#lm-list-tools-dialog').count(), 0)
+    assert.equal(await page.evaluate(() => document.activeElement && document.activeElement.id), 'lm-list-tools-menu-button')
+  })
+
+  for (const [how, close] of /** @type {[how: string, close: (page: import('playwright').Page) => unknown][]} */ ([
+    ['Done', (page) => page.click('#lm-list-tools-done')],
+    ['Escape', (page) => page.keyboard.press('Escape')]
+  ])) {
+    it(`a rename the site refuses keeps the Manage dialog open on its error at the first ${how}, and the next ${how} closes it`, async () => {
+      const { page } = await session()
+      await openManage(page)
+      await addByLink(page, 'Pasted', `https://${HOST}${SEARCH}`)
+      await rows(page).nth(1).locator('input').fill('Observation list') // a name in use
+      await close(page)
+      assert.equal(await page.locator('#lm-list-tools-dialog').count(), 1)
+      assert.match(await page.textContent('#lm-list-tools-failure'), /\S/)
+      await close(page)
+      assert.equal(await page.locator('#lm-list-tools-dialog').count(), 0)
+    })
+  }
 
   it('saved lists that cannot be read are reported and not written over', async () => {
     const { page } = await session()

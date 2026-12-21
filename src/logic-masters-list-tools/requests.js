@@ -13,13 +13,17 @@ export const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 
 // Unlike Logic Masters Puzzle Preview, which asks for hundreds of pages unprompted, this script asks only when clicked, so a busy answer (503)
 // is shown as the failure it is and the person tries again.
+// A logged-out session is not sent anywhere: the site answers 200 on the address asked, with its login box on the page, and a search or
+// overview then lists every puzzle (Chris, 2026-12-20), so an answer holding the login box's password field is a failure.
+const LOGIN_BOX = /type\s*=\s*["']?password/i
 export async function request (url) {
   const response = await fetch(url, { credentials: 'same-origin', signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) })
   if (!response.ok) throw new Error(`HTTP ${response.status}`)
+  if (LOGIN_BOX.test(await response.clone().text())) throw new Error('the site shows its login box (logged in?)')
   return response
 }
 
-// A logged-out session is sent to a login page that answers 200 and has no puzzle links, which would read as an empty search.
+// A redirect to another page, such as a login page that answers 200 and has no puzzle links, would read as an empty search.
 export async function overviewOf (url) {
   const response = await request(url)
   const wanted = new URL(url, ORIGIN).pathname
