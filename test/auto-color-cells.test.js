@@ -1605,8 +1605,8 @@ test('renderChips draws each mode the way it colors the board: On fills with blu
     const dividers = [...svg.matchAll(/<line [^>]*stroke="([^"]*)"/g)].map((m) => m[1])
     return { cells: runCells(svg).map((c) => [c.fill, c.ink]), outline, dividers }
   }
-  // The blue on the near-black chip is lightened until it reads at 3:1 (the next test); on the pale one it stays SudokuPad's.
-  assert.deepEqual(look('on'), { cells: [['rgb(10, 10, 10)', 'rgb(10, 33, 70)'], ['rgb(240, 240, 240)', 'rgb(29, 106, 229)']], outline: '#000', dividers: ['#000'] })
+  // The blue on the near-black chip, which shows mid-grey at 60% over white, is darkened until it reads at 3:1 (the test after the next); on the pale one it stays SudokuPad's.
+  assert.deepEqual(look('on'), { cells: [['rgb(10, 10, 10)', '#001f56'], ['rgb(240, 240, 240)', 'rgb(29, 106, 229)']], outline: '#000', dividers: ['#000'] })
   assert.deepEqual(look('off'), { cells: [['#fff', '#888'], ['#fff', '#888']], outline: '#aaa', dividers: ['#aaa'] })
 })
 
@@ -1640,6 +1640,18 @@ test('renderChips draws every chip digit at 3:1 or more against its chip over wh
       const shown = parseColor(cell.fill).map((c) => opacity * c + (1 - opacity) * 255)
       assert.equal(contrastRatio(parseColor(cell.ink), shown) >= 3, true, `${style} on ${color}: ${cell.ink} on ${shown}`)
     }
+  }
+})
+
+test('renderChips draws every chip digit at 3:1 against its chip over white for 5,832 sampled colors', () => {
+  const { contrastRatio } = require('./contrast.js')
+  const levels = Array.from({ length: 18 }, (_, i) => Math.round(i * 255 / 17))
+  const samples = levels.flatMap((r) => levels.flatMap((g) => levels.map((b) => `rgb(${r}, ${g}, ${b})`)))
+  assert.equal(samples.length, 5832)
+  for (const color of samples) {
+    const [cell] = runCells(renderChips(cellChips([{ key: 'a', digits: ['3'] }]), () => color, { size: 16, style: 'on' }))
+    const shown = parseColor(cell.fill).map((c) => 0.6 * c + 0.4 * 255)
+    assert.equal(contrastRatio(parseColor(cell.ink), shown) >= 3, true, `${color}: ${cell.ink}`)
   }
 })
 
