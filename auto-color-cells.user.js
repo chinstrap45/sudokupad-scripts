@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Auto Color Cells
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.30.12
+// @version      0.30.13
 // @author       ChinStrap
 // @description  Colors cells by digit, with colors you give to groups of digits, and keeps the colors in step as you solve.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/auto-color-cells.html
@@ -1338,32 +1338,14 @@ ${stack}`;
   function trackRestartUndo(app, wrap) {
     let restartLength = 0;
     const atRestart = () => app.puzzle.undoStack.length <= restartLength;
-    let wasAtRestart = false;
-    const read = () => {
-      wasAtRestart = atRestart();
-    };
-    const callbacks = [];
-    app.on("restarted", wrap(() => queueMicrotask(() => {
+    app.on("restarted", wrap(() => queueMicrotask(wrap(() => {
       restartLength = app.puzzle.undoStack.length;
-      read();
-    })));
+    }))));
     const forgetRestart = wrap(() => {
       restartLength = 0;
-      read();
     });
     for (const event of ["reset", "progressloaded"]) app.puzzle.on(event, forgetRestart);
-    app.puzzle.on("act", wrap((_, action) => {
-      const was = wasAtRestart;
-      read();
-      if (action?.type === "undo" && was) callbacks.forEach((fn) => fn());
-    }));
-    return {
-      loadsBoard: () => atRestart() && app.preRestartSavedProgress !== void 0,
-      // `fn` runs after the Undo that found the stack where the Restart left it, whether or not that Undo loaded a board.
-      onRestartUndo: (fn) => {
-        callbacks.push(fn);
-      }
-    };
+    return { loadsBoard: () => atRestart() && app.preRestartSavedProgress !== void 0 };
   }
 
   // src/auto-color-cells/groups.js
@@ -1949,10 +1931,10 @@ ${stack}`;
         if (hadRedo && app.puzzle.redoStack.length === 0) modeHistory.forgetRedo();
         return result;
       });
-      app.on("restarted", () => {
+      app.on("restarted", coloring.bind(() => {
         modeHistory.restart();
         colorAfterRestart(session, app);
-      });
+      }));
     });
   }
 
@@ -2441,6 +2423,8 @@ ${stack}`;
     if (!button) return;
     const offNote = buttonOffNote(session);
     showButtonSwitch(button, offNote === null && session.mode.on);
+    if (offNote === null) button.setAttribute("aria-pressed", String(session.mode.on));
+    else button.removeAttribute("aria-pressed");
     nameToolButton(button, buttonLabel(modeWord(session.mode)), offNote);
   }
   function redraw(session) {
@@ -2453,6 +2437,7 @@ ${stack}`;
   var leavingMenu = null;
   var menuTimer = null;
   var buttonMenu = null;
+  var redrawMenu = () => buttonMenu?.redraw();
   function followMode(session) {
     session.onModeShown(() => {
       redraw(session);
@@ -2488,8 +2473,9 @@ ${stack}`;
     if (index === state.active) return;
     const next = setActive(state, index);
     saveState(next);
-    if (mode.on) {
-      recordingModeStep(session, app, mode, mode, () => recolor(session, app, (plans) => planSwitch(plans, activeGroups(state), activeGroups(next), restoredAt)), { from: cellProfile(state), to: cellProfile(next) });
+    const [oldGroups, groups] = [activeGroups(state), activeGroups(next)];
+    if (mode.on && !sameGroups(oldGroups, groups)) {
+      recordingModeStep(session, app, mode, mode, () => recolor(session, app, (plans) => planSwitch(plans, oldGroups, groups, restoredAt)), { from: cellProfile(state), to: cellProfile(next) });
     }
     redraw(session);
   }
@@ -2945,7 +2931,10 @@ ${stack}`;
           if (savedData.getData(key) === true) continue;
           const state = made.loadState();
           const added = withAddedPreloads(state, names);
-          if (added.profiles.length !== state.profiles.length) made.saveState(added);
+          if (added.profiles.length !== state.profiles.length) {
+            made.saveState(added);
+            if (made.loadState().profiles.length !== added.profiles.length) continue;
+          }
           savedData.setData(key, true);
         }
       },
@@ -2963,7 +2952,7 @@ ${stack}`;
   }
 
   // src/auto-color-cells/auto-color-cells.js
-  var VERSION = "0.30.12";
+  var VERSION = "0.30.13";
   var FEATURES = {
     // Without these the script starts from its preloads and keeps nothing: the mode steps in memory until the page reloads, and the editor is off too.
     saved: { label: "saved settings", needs: { "Framework.getData": "function", "Framework.setData": "function", "Framework.removeData": "function" } },
@@ -2980,6 +2969,7 @@ ${stack}`;
         "app.puzzle.undoStack": "array",
         "app.puzzle.redoStack": "array",
         "app.puzzle.replayStack": "array",
+        "app.puzzle.on": "function",
         "app.puzzle.saveProgress": "function",
         "app.puzzle.addEventListener": "function",
         "app.puzzle.removeEventListener": "function"
@@ -3043,7 +3033,10 @@ ${stack}`;
     modeButton.run(() => {
       installButton(Framework, app, modeWord(pageSession.mode), cellChips(loadGroups()), paletteKeyColor);
       labelButton(pageSession);
-      scriptGuard.onOff(modeButton, () => labelButton(pageSession));
+      scriptGuard.onOff(modeButton, () => {
+        labelButton(pageSession);
+        redrawMenu();
+      });
     });
     installCellColoring(pageSession, app);
     const colorOpening = createOpening(pageSession, app);

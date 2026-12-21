@@ -9,21 +9,8 @@
 export function trackRestartUndo (app, wrap) {
   let restartLength = 0
   const atRestart = () => app.puzzle.undoStack.length <= restartLength
-  // SudokuPad triggers `act` after the action, so what the stack was before an Undo is read off the event before it.
-  let wasAtRestart = false
-  const read = () => { wasAtRestart = atRestart() }
-  const callbacks = []
-  app.on('restarted', wrap(() => queueMicrotask(() => { restartLength = app.puzzle.undoStack.length; read() })))
-  const forgetRestart = wrap(() => { restartLength = 0; read() })
+  app.on('restarted', wrap(() => queueMicrotask(wrap(() => { restartLength = app.puzzle.undoStack.length }))))
+  const forgetRestart = wrap(() => { restartLength = 0 })
   for (const event of ['reset', 'progressloaded']) app.puzzle.on(event, forgetRestart)
-  app.puzzle.on('act', wrap((_, action) => {
-    const was = wasAtRestart
-    read()
-    if (action?.type === 'undo' && was) callbacks.forEach((fn) => fn())
-  }))
-  return {
-    loadsBoard: () => atRestart() && app.preRestartSavedProgress !== undefined,
-    // `fn` runs after the Undo that found the stack where the Restart left it, whether or not that Undo loaded a board.
-    onRestartUndo: (fn) => { callbacks.push(fn) }
-  }
+  return { loadsBoard: () => atRestart() && app.preRestartSavedProgress !== undefined }
 }

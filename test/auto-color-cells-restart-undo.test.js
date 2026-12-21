@@ -104,41 +104,25 @@ for (const event of ['reset', 'progressloaded']) {
   })
 }
 
-test('onRestartUndo calls back after the Undo that found the stack where the Restart left it, and after no other Undo', async () => {
-  const page = restartPage()
-  const tracker = tracked(page.app)
-  const calls = []
-  tracker.onRestartUndo(() => calls.push('undo'))
-  page.restart({ actsAfter: 5 })
-  await settled()
-  page.step()
-  await page.undo()
-  assert.deepEqual(calls, [], 'the Undo of the step after the Restart')
-  // Auto Color Cells' own Undo empties the stack its Restart coloring left, so SudokuPad loads the board.
-  page.app.puzzle.undoStack.length = 0
-  await page.undo()
-  assert.deepEqual(calls, ['undo'], 'the Undo that loaded the board')
-  await page.undo()
-  assert.deepEqual(calls, ['undo'], 'an Undo inside the loaded board')
-})
-
-test('onRestartUndo calls back after the Undo that follows a Restart with nothing entered, though no board loads', async () => {
-  const page = restartPage()
-  const tracker = tracked(page.app)
-  const calls = []
-  tracker.onRestartUndo(() => calls.push('undo'))
-  page.restart({ entered: false })
-  await settled()
-  await page.undo()
-  assert.deepEqual(calls, ['undo'])
-})
-
 test('the tracker\'s listeners run through the wrapper it is given, so a script\'s guard catches their throws', async () => {
+  const page = restartPage()
+  const wrapped = []
+  const guard = (fn) => { wrapped.push(fn); return fn }
+  trackRestartUndo(/** @type {any} */ (page.app), guard)
+  // 'restarted' and the one listener of the two events.
+  assert.equal(wrapped.length, 2)
+  page.restart()
+  await settled()
+  assert.equal(wrapped.length, 3, 'the microtask\'s body is wrapped when the Restart schedules it')
+})
+
+test('a throw in the microtask a Restart schedules reaches the wrapper too', async () => {
   const page = restartPage()
   const caught = []
   const guard = (fn) => (...args) => { try { return fn(...args) } catch (error) { caught.push(error.name) } }
   trackRestartUndo(/** @type {any} */ (page.app), guard)
+  page.restart()
   page.app.puzzle.undoStack = null
-  for (const event of ['reset', 'progressloaded', 'act']) page.trigger(event)
-  assert.deepEqual(caught, ['TypeError', 'TypeError', 'TypeError'])
+  await settled()
+  assert.deepEqual(caught, ['TypeError'])
 })

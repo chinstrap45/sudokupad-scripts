@@ -10,7 +10,7 @@ import { buttonLabel, iconHtml } from './chips.js'
 import { planSwitch } from './color-plan.js'
 import { CLASS_PREFIX, MENU, MENU_FADE_MS, STYLE_CSS, STYLE_ID } from './editor-css.js'
 import { drawMenu, renderMenu } from './editor-view.js'
-import { cellChips } from './groups.js'
+import { cellChips, sameGroups } from './groups.js'
 import { paletteKeyColor } from './palette-layout.js'
 import { activeGroups, cellProfile, setActive } from './profiles.js'
 import { modeWord, pressedMode } from './saved-settings.js'
@@ -47,6 +47,8 @@ export function labelButton (session) {
   if (!button) return
   const offNote = buttonOffNote(session)
   showButtonSwitch(button, offNote === null && session.mode.on)
+  if (offNote === null) button.setAttribute('aria-pressed', String(session.mode.on))
+  else button.removeAttribute('aria-pressed')
   nameToolButton(button, buttonLabel(modeWord(session.mode)), offNote)
 }
 
@@ -64,6 +66,9 @@ let leavingMenu = null
 let menuTimer = null
 // The button and its menu (lib/arrow-menu.js), built once the mode's actions are at hand.
 let buttonMenu = null
+
+// An open menu is drawn again when the feature goes off or on.
+export const redrawMenu = () => buttonMenu?.redraw()
 
 // An open menu shows the profile in force after an Undo or Redo that moved it.
 export function followMode (session) {
@@ -104,8 +109,9 @@ function switchProfile (session, app, index, pickedRow) {
   if (index === state.active) return
   const next = setActive(state, index)
   saveState(next)
-  if (mode.on) {
-    recordingModeStep(session, app, mode, mode, () => recolor(session, app, (plans) => planSwitch(plans, activeGroups(state), activeGroups(next), restoredAt)), { from: cellProfile(state), to: cellProfile(next) })
+  const [oldGroups, groups] = [activeGroups(state), activeGroups(next)]
+  if (mode.on && !sameGroups(oldGroups, groups)) {
+    recordingModeStep(session, app, mode, mode, () => recolor(session, app, (plans) => planSwitch(plans, oldGroups, groups, restoredAt)), { from: cellProfile(state), to: cellProfile(next) })
   }
   redraw(session)
 }

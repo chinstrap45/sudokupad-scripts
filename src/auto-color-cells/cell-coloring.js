@@ -266,9 +266,9 @@ export function installCellColoring (session, app) {
       if (hadRedo && app.puzzle.redoStack.length === 0) modeHistory.forgetRedo()
       return result
     })
-    app.on('restarted', () => {
+    app.on('restarted', coloring.bind(() => {
       modeHistory.restart()
       colorAfterRestart(session, app)
-    })
+    }))
   })
 }
