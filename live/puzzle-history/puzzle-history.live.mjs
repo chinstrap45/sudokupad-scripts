@@ -872,7 +872,8 @@ describe('Puzzle History: board pictures', { concurrency: 3 }, () => {
     await closeDialogWith(p, 'Close', PUZZLE_HISTORY_DIALOG)
     // Room is made as another tab would make it: this one adds up again when it is next looked at.
     await p.evaluate((prefix) => { window.localStorage.removeItem(`${prefix}filler`); window.dispatchEvent(new Event('focus')) }, GM_PREFIX)
-    await hideAndShow(p)
+    // A copy run with nothing newly saved: what was refused is taken for that alone.
+    await p.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pagehide')))
     assert.equal(await copiedReplay(p, 'first'), await replayOf(p, 'first'))
   }, { scripts: [smallLimits(20000, 20000)] }))
 })
