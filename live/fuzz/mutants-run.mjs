@@ -58,11 +58,10 @@ try {
     const loadable = []
     for (const mutant of sample) {
       console.log(`${mutant.id}: ${mutant.description}`)
-      const problem = await mutantLoadProblem((options) => openTarget(held.browser, FUZZ_PUZZLES[0], options), mutantPlant(mutant))
+      const problem = await mutantLoadProblem((options) => openTarget(held.browser, FUZZ_PUZZLES[0], options), mutantPlant(mutant), { onTimeout: () => held.restart() })
       if (problem === TIMED_OUT) {
         console.log(`${mutant.id}: timed out on load`)
         outcomes.push({ mutant, verdict: mutantVerdict([], { timedOut: true }), runs: [] })
-        await held.restart()
       } else if (problem) {
         console.log(`${mutant.id}: load error: ${problem}`)
         outcomes.push({ mutant, verdict: mutantVerdict([], { loadError: true }), runs: [] })

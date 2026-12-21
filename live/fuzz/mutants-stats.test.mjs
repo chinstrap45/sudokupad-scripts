@@ -170,6 +170,33 @@ describe('mutantLoadProblem', () => {
     assert.equal(await mutantLoadProblem(opener(() => ({ ...page(), close: never })), PLANT, { limitMs: 50 }), TIMED_OUT)
   })
 
+  test('a mutant whose crashed page cannot be read and cannot be closed is a load error, not a harness failure', async () => {
+    const crashed = { snapshot: async () => { throw new Error('Target crashed') }, close: async () => { throw new Error('Target crashed') } }
+    assert.equal(await mutantLoadProblem(opener(() => crashed), PLANT), 'Target crashed')
+  })
+
+  test('a mutant whose page was read but cannot be closed is timed out', async () => {
+    const closeFails = { ...page(), close: async () => { throw new Error('Target crashed') } }
+    assert.equal(await mutantLoadProblem(opener(() => closeFails), PLANT), TIMED_OUT)
+  })
+
+  test('a page that does not close gets the close limit, not the load limit', async () => {
+    const started = Date.now()
+    assert.equal(await mutantLoadProblem(opener(() => ({ ...page(), close: never })), PLANT, { limitMs: 5000, closeLimitMs: 50 }), TIMED_OUT)
+    assert.ok(Date.now() - started < 2000)
+  })
+
+  test('a timed-out mutant restarts the browser before the control opens', async () => {
+    const events = []
+    const open = async (options) => {
+      events.push(options.plant ? 'mutant' : 'control')
+      return options.plant ? { snapshot: never, close: never } : page()
+    }
+    const problem = await mutantLoadProblem(open, PLANT, { limitMs: 50, onTimeout: () => { events.push('restart') } })
+    assert.equal(problem, TIMED_OUT)
+    assert.deepEqual(events, ['mutant', 'restart', 'control'])
+  })
+
   test('an unmutated page that opens and never answers, when the mutant has a crash signal, is the harness\'s failure', async () => {
     await assert.rejects(mutantLoadProblem(opener(() => page(['own']), () => ({ ...page(), snapshot: never })), PLANT, { limitMs: 50 }), /unmutated scripts timed out/)
   })
