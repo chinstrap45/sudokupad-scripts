@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Puzzle History
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.1.33
+// @version      0.1.34
 // @author       ChinStrap
 // @description  Keeps a copy of your saved progress and Text Anywhere notes in Tampermonkey's storage, outside the browser's site data, and offers to restore it.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/
@@ -764,23 +764,23 @@ ${stack}`;
     ].join("\n");
   }
   function dialogFieldsCss(bodyId, switches = false) {
-    const at2 = (selector) => `#${bodyId} ${selector}`;
+    const at = (selector) => `#${bodyId} ${selector}`;
     const switchRules = switches ? [
-      `${at2(`input.${SWITCH_CLASS}`)} { position: relative; flex: none; box-sizing: border-box; width: 2.4rem; height: 1.2rem; margin: 1px 0 0; padding: 0; border: 0; background: none; appearance: none; cursor: pointer; }`,
-      `${at2(`input.${SWITCH_CLASS}:focus-visible`)} { outline: 2px solid ${SUDOKUPAD_PURPLE}; outline-offset: 2px; }`
-    ] : [`${at2(`input.${SWITCH_CLASS}::after`)} { content: none; }`];
+      `${at(`input.${SWITCH_CLASS}`)} { position: relative; flex: none; box-sizing: border-box; width: 2.4rem; height: 1.2rem; margin: 1px 0 0; padding: 0; border: 0; background: none; appearance: none; cursor: pointer; }`,
+      `${at(`input.${SWITCH_CLASS}:focus-visible`)} { outline: 2px solid ${SUDOKUPAD_PURPLE}; outline-offset: 2px; }`
+    ] : [`${at(`input.${SWITCH_CLASS}::after`)} { content: none; }`];
     return [
-      `${at2("label")} { margin: 0; }`,
-      `${at2("label:where(:has(> input[type=checkbox]))")} { box-sizing: border-box; display: flex; align-items: flex-start; gap: ${CHECKBOX_GAP_PX}px; min-height: ${MIN_TARGET_PX}px; padding: 2px 0; cursor: pointer; }`,
-      `${at2("input:where([type=checkbox])")} { flex: none; width: ${CHECKBOX_PX}px; height: ${CHECKBOX_PX}px; margin: 1px 0 0; cursor: pointer; }`,
-      `${at2("input:where([type=range])")} { height: ${MIN_TARGET_PX}px; margin: 0; }`,
-      `${at2("input:where([type=color])")} { flex: none; width: 44px; height: 30px; margin: 0; padding: 0; cursor: pointer; }`,
-      `${at2("input:where([type=number])")} { box-sizing: border-box; margin: 0; padding: 4px 10px; ${FIELD_FACE} }`,
-      `${at2("select")} { box-sizing: border-box; flex: none; margin: 0; padding: 4px 28px 4px 10px; ${SELECT_FACE} appearance: none; background: #fff ${DROPDOWN_ARROW} no-repeat right 10px center; cursor: pointer; }`,
-      `${at2("small")} { display: block; opacity: .65; }`,
-      `${at2('[aria-invalid="true"]')} { border-color: ${STATUS_ERROR_COLOR}; }`,
-      `${at2(`[${REFUSAL_ATTRIBUTE}]`)} { font-size: .8rem; font-weight: 600; color: ${STATUS_ERROR_COLOR}; }`,
-      `${at2(`[${REFUSAL_ATTRIBUTE}]:empty`)} { display: none; }`,
+      `${at("label")} { margin: 0; }`,
+      `${at("label:where(:has(> input[type=checkbox]))")} { box-sizing: border-box; display: flex; align-items: flex-start; gap: ${CHECKBOX_GAP_PX}px; min-height: ${MIN_TARGET_PX}px; padding: 2px 0; cursor: pointer; }`,
+      `${at("input:where([type=checkbox])")} { flex: none; width: ${CHECKBOX_PX}px; height: ${CHECKBOX_PX}px; margin: 1px 0 0; cursor: pointer; }`,
+      `${at("input:where([type=range])")} { height: ${MIN_TARGET_PX}px; margin: 0; }`,
+      `${at("input:where([type=color])")} { flex: none; width: 44px; height: 30px; margin: 0; padding: 0; cursor: pointer; }`,
+      `${at("input:where([type=number])")} { box-sizing: border-box; margin: 0; padding: 4px 10px; ${FIELD_FACE} }`,
+      `${at("select")} { box-sizing: border-box; flex: none; margin: 0; padding: 4px 28px 4px 10px; ${SELECT_FACE} appearance: none; background: #fff ${DROPDOWN_ARROW} no-repeat right 10px center; cursor: pointer; }`,
+      `${at("small")} { display: block; opacity: .65; }`,
+      `${at('[aria-invalid="true"]')} { border-color: ${STATUS_ERROR_COLOR}; }`,
+      `${at(`[${REFUSAL_ATTRIBUTE}]`)} { font-size: .8rem; font-weight: 600; color: ${STATUS_ERROR_COLOR}; }`,
+      `${at(`[${REFUSAL_ATTRIBUTE}]:empty`)} { display: none; }`,
       ...switchRules
     ].join("\n");
   }
@@ -827,18 +827,18 @@ ${stack}`;
         dialog.querySelectorAll(TAB_STOPS)
       ).filter((el) => el.tabIndex >= 0 && !el.disabled && el.getClientRects().length > 0);
       const focused = doc.activeElement;
-      const at2 = stops.indexOf(
+      const at = stops.indexOf(
         /** @type {HTMLButtonElement} */
         focused
       );
-      if (at2 < 0 && focused !== dialog && dialog.contains(focused)) return;
+      if (at < 0 && focused !== dialog && dialog.contains(focused)) return;
       event.preventDefault();
-      moveFocus(stops, at2, event.shiftKey ? -1 : 1, doc);
+      moveFocus(stops, at, event.shiftKey ? -1 : 1, doc);
     };
     doc.addEventListener("keydown", onKey);
   }
-  function moveFocus(stops, at2, step, doc) {
-    const from = at2 >= 0 || step > 0 ? at2 : stops.length;
+  function moveFocus(stops, at, step, doc) {
+    const from = at >= 0 || step > 0 ? at : stops.length;
     for (let i = 1; i <= stops.length; i++) {
       const next = stops[(from + step * i + stops.length) % stops.length];
       next.focus({ preventScroll: true, focusVisible: true });
@@ -1133,37 +1133,37 @@ ${stack}`;
   // src/puzzle-history/dialog.js
   var PREFIX = "puzzle-history-";
   var BODY_ID = `${PREFIX}dialog`;
-  var at = (selector) => `#${BODY_ID} ${selector}`;
+  var inBody = (selector) => `#${BODY_ID} ${selector}`;
   var CHIPS = { "In progress": ["#8a5200", "#fdf1dc"], Solved: ["#17663a", "#e3f4e9"], "Not known": ["#555", "#eee"] };
   var LINK_BUTTON = `${BARE_BUTTON} font: inherit !important; font-size: .85rem !important; color: ${SUDOKUPAD_PURPLE} !important; line-height: ${MIN_TARGET_PX}px !important;`;
   var LIST_CSS = [
     `#${BODY_ID} { width: 32rem; max-width: 100%; text-align: left; }`,
-    `${at("input[type=search]")} { box-sizing: border-box; width: 100%; margin: 0 0 6px; padding: 6px 10px; font: inherit; border: 1px solid #ccc; border-radius: 8px; }`,
-    `${at(`.${PREFIX}line`)} { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; border-bottom: 1px solid ${DIALOG_RULE}; }`,
-    `${at(`.${PREFIX}tabs`)} { display: flex; flex-wrap: wrap; }`,
-    `${at(`.${PREFIX}tabs button`)} { ${LINK_BUTTON} padding: 0 5px !important; border-bottom: 3px solid transparent !important; white-space: nowrap; }`,
-    `${at(`.${PREFIX}tabs button[aria-pressed="true"]`)} { font-weight: 700 !important; border-bottom-color: ${SUDOKUPAD_PURPLE} !important; }`,
-    `${at(`.${PREFIX}tabs button span`)} { margin-left: 4px; font-size: .75rem; opacity: .6; }`,
-    `${at(`.${PREFIX}line select`)} { margin-left: auto; border-color: transparent; color: ${SUDOKUPAD_PURPLE}; font-size: .85rem; }`,
-    `${at("button:focus-visible")}, ${at("select:focus-visible")}, ${at("input:focus-visible")} { outline: 2px solid ${SUDOKUPAD_PURPLE} !important; outline-offset: -2px; }`,
-    `${at("ul")} { height: min(24rem, 42vh); overflow-y: auto; margin: 0; padding: 0; list-style: none; }`,
-    `${at("li a")} { display: flex; align-items: center; gap: 12px; padding: 7px 6px; border-bottom: 1px solid ${DIALOG_RULE}; color: inherit; text-decoration: none; }`,
-    `${at("li a:hover")} { background: #f7f1fb; }`,
-    `${at("li a:focus-visible")} { outline: 2px solid ${SUDOKUPAD_PURPLE}; outline-offset: -2px; }`,
+    `${inBody("input[type=search]")} { box-sizing: border-box; width: 100%; margin: 0 0 6px; padding: 6px 10px; font: inherit; border: 1px solid #ccc; border-radius: 8px; }`,
+    `${inBody(`.${PREFIX}line`)} { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; border-bottom: 1px solid ${DIALOG_RULE}; }`,
+    `${inBody(`.${PREFIX}tabs`)} { display: flex; flex-wrap: wrap; }`,
+    `${inBody(`.${PREFIX}tabs button`)} { ${LINK_BUTTON} padding: 0 5px !important; border-bottom: 3px solid transparent !important; white-space: nowrap; }`,
+    `${inBody(`.${PREFIX}tabs button[aria-pressed="true"]`)} { font-weight: 700 !important; border-bottom-color: ${SUDOKUPAD_PURPLE} !important; }`,
+    `${inBody(`.${PREFIX}tabs button span`)} { margin-left: 4px; font-size: .75rem; opacity: .6; }`,
+    `${inBody(`.${PREFIX}line select`)} { margin-left: auto; border-color: transparent; color: ${SUDOKUPAD_PURPLE}; font-size: .85rem; }`,
+    `${inBody("button:focus-visible")}, ${inBody("select:focus-visible")}, ${inBody("input:focus-visible")} { outline: 2px solid ${SUDOKUPAD_PURPLE} !important; outline-offset: -2px; }`,
+    `${inBody("ul")} { height: min(24rem, 42vh); overflow-y: auto; margin: 0; padding: 0; list-style: none; }`,
+    `${inBody("li a")} { display: flex; align-items: center; gap: 12px; padding: 7px 6px; border-bottom: 1px solid ${DIALOG_RULE}; color: inherit; text-decoration: none; }`,
+    `${inBody("li a:hover")} { background: #f7f1fb; }`,
+    `${inBody("li a:focus-visible")} { outline: 2px solid ${SUDOKUPAD_PURPLE}; outline-offset: -2px; }`,
     // Where the puzzle's picture goes.
-    `${at(`.${PREFIX}tile`)} { position: relative; flex: none; box-sizing: border-box; width: 56px; height: 56px; border: 1px solid #ddd; border-radius: 5px; background: #f6f6f6; }`,
-    `${at(`.${PREFIX}tick`)} { position: absolute; right: -4px; bottom: -4px; width: 16px; height: 16px; border: 2px solid #fff; border-radius: 50%; background: #17663a; color: #fff; font-size: 11px; line-height: 16px; text-align: center; }`,
-    `${at(`.${PREFIX}about`)} { flex: 1; min-width: 0; }`,
+    `${inBody(`.${PREFIX}tile`)} { position: relative; flex: none; box-sizing: border-box; width: 56px; height: 56px; border: 1px solid #ddd; border-radius: 5px; background: #f6f6f6; }`,
+    `${inBody(`.${PREFIX}tick`)} { position: absolute; right: -4px; bottom: -4px; width: 16px; height: 16px; border: 2px solid #fff; border-radius: 50%; background: #17663a; color: #fff; font-size: 11px; line-height: 16px; text-align: center; }`,
+    `${inBody(`.${PREFIX}about`)} { flex: 1; min-width: 0; }`,
     // A puzzle's link can run to thousands of characters.
-    `${at(`.${PREFIX}about > span`)} { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }`,
-    `${at(`.${PREFIX}title`)} { font-weight: 700; }`,
-    `${at(`.${PREFIX}setter`)}, ${at(`.${PREFIX}difficulty`)}, ${at(`.${PREFIX}date`)} { font-size: .8rem; color: ${TITLE_MUTED}; }`,
-    `${at(`.${PREFIX}unknown :is(.${PREFIX}title, .${PREFIX}setter)`)} { font-style: italic; font-weight: 400; color: ${TITLE_MUTED}; }`,
-    `${at(`.${PREFIX}chip`)} { display: inline-block; margin-right: 8px; padding: 1px 8px; border-radius: 9px; font-size: .75rem; font-weight: 700; }`,
-    ...Object.entries(CHIPS).map(([state, [ink, face]]) => `${at(`.${PREFIX}chip[data-state="${state}"]`)} { color: ${ink}; background: ${face}; }`),
-    `${at(`.${PREFIX}date`)} { flex: none; }`,
-    `${at("li p")} { margin: 16px 6px; color: ${TITLE_MUTED}; }`,
-    `${at("li p button")} { ${LINK_BUTTON} display: inline !important; padding: 0 !important; text-decoration: underline !important; }`,
+    `${inBody(`.${PREFIX}about > span`)} { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }`,
+    `${inBody(`.${PREFIX}title`)} { font-weight: 700; }`,
+    `${inBody(`.${PREFIX}setter`)}, ${inBody(`.${PREFIX}difficulty`)}, ${inBody(`.${PREFIX}date`)} { font-size: .8rem; color: ${TITLE_MUTED}; }`,
+    `${inBody(`.${PREFIX}unknown :is(.${PREFIX}title, .${PREFIX}setter)`)} { font-style: italic; font-weight: 400; color: ${TITLE_MUTED}; }`,
+    `${inBody(`.${PREFIX}chip`)} { display: inline-block; margin-right: 8px; padding: 1px 8px; border-radius: 9px; font-size: .75rem; font-weight: 700; }`,
+    ...Object.entries(CHIPS).map(([state, [ink, face]]) => `${inBody(`.${PREFIX}chip[data-state="${state}"]`)} { color: ${ink}; background: ${face}; }`),
+    `${inBody(`.${PREFIX}date`)} { flex: none; }`,
+    `${inBody("li p")} { margin: 16px 6px; color: ${TITLE_MUTED}; }`,
+    `${inBody("li p button")} { ${LINK_BUTTON} display: inline !important; padding: 0 !important; text-decoration: underline !important; }`,
     // The bottom row: Help and the version at its left, Close at its right.
     `.${PREFIX}help { display: flex; align-items: baseline; gap: 6px; margin-right: auto; font-size: .8rem; color: ${TITLE_MUTED}; }`,
     `.${PREFIX}help a { color: ${TITLE_MUTED} !important; line-height: ${MIN_TARGET_PX}px; }`,
@@ -1453,7 +1453,7 @@ ${stack}`;
   }
 
   // src/puzzle-history/puzzle-history.js
-  var VERSION = "0.1.33";
+  var VERSION = "0.1.34";
   var SCRIPT_ID = "puzzle-history";
   var SCRIPT_NAME = "Puzzle History";
   var COPY_EVERY_MS = 6e4;

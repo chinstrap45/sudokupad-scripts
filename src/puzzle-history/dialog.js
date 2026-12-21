@@ -11,7 +11,7 @@ import { filterRows, isInTab, puzzleRows, relativeDate, SORTS, sortRows, tabCoun
 
 const PREFIX = 'puzzle-history-'
 const BODY_ID = `${PREFIX}dialog`
-const at = (selector) => `#${BODY_ID} ${selector}`
+const inBody = (selector) => `#${BODY_ID} ${selector}`
 // The state chip's ink and face. Each ink is at least 4.5:1 on its face.
 const CHIPS = { 'In progress': ['#8a5200', '#fdf1dc'], Solved: ['#17663a', '#e3f4e9'], 'Not known': ['#555', '#eee'] }
 
@@ -19,32 +19,32 @@ const CHIPS = { 'In progress': ['#8a5200', '#fdf1dc'], Solved: ['#17663a', '#e3f
 const LINK_BUTTON = `${BARE_BUTTON} font: inherit !important; font-size: .85rem !important; color: ${SUDOKUPAD_PURPLE} !important; line-height: ${MIN_TARGET_PX}px !important;`
 const LIST_CSS = [
   `#${BODY_ID} { width: 32rem; max-width: 100%; text-align: left; }`,
-  `${at('input[type=search]')} { box-sizing: border-box; width: 100%; margin: 0 0 6px; padding: 6px 10px; font: inherit; border: 1px solid #ccc; border-radius: 8px; }`,
-  `${at(`.${PREFIX}line`)} { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; border-bottom: 1px solid ${DIALOG_RULE}; }`,
-  `${at(`.${PREFIX}tabs`)} { display: flex; flex-wrap: wrap; }`,
-  `${at(`.${PREFIX}tabs button`)} { ${LINK_BUTTON} padding: 0 5px !important; border-bottom: 3px solid transparent !important; white-space: nowrap; }`,
-  `${at(`.${PREFIX}tabs button[aria-pressed="true"]`)} { font-weight: 700 !important; border-bottom-color: ${SUDOKUPAD_PURPLE} !important; }`,
-  `${at(`.${PREFIX}tabs button span`)} { margin-left: 4px; font-size: .75rem; opacity: .6; }`,
-  `${at(`.${PREFIX}line select`)} { margin-left: auto; border-color: transparent; color: ${SUDOKUPAD_PURPLE}; font-size: .85rem; }`,
-  `${at('button:focus-visible')}, ${at('select:focus-visible')}, ${at('input:focus-visible')} { outline: 2px solid ${SUDOKUPAD_PURPLE} !important; outline-offset: -2px; }`,
-  `${at('ul')} { height: min(24rem, 42vh); overflow-y: auto; margin: 0; padding: 0; list-style: none; }`,
-  `${at('li a')} { display: flex; align-items: center; gap: 12px; padding: 7px 6px; border-bottom: 1px solid ${DIALOG_RULE}; color: inherit; text-decoration: none; }`,
-  `${at('li a:hover')} { background: #f7f1fb; }`,
-  `${at('li a:focus-visible')} { outline: 2px solid ${SUDOKUPAD_PURPLE}; outline-offset: -2px; }`,
+  `${inBody('input[type=search]')} { box-sizing: border-box; width: 100%; margin: 0 0 6px; padding: 6px 10px; font: inherit; border: 1px solid #ccc; border-radius: 8px; }`,
+  `${inBody(`.${PREFIX}line`)} { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; border-bottom: 1px solid ${DIALOG_RULE}; }`,
+  `${inBody(`.${PREFIX}tabs`)} { display: flex; flex-wrap: wrap; }`,
+  `${inBody(`.${PREFIX}tabs button`)} { ${LINK_BUTTON} padding: 0 5px !important; border-bottom: 3px solid transparent !important; white-space: nowrap; }`,
+  `${inBody(`.${PREFIX}tabs button[aria-pressed="true"]`)} { font-weight: 700 !important; border-bottom-color: ${SUDOKUPAD_PURPLE} !important; }`,
+  `${inBody(`.${PREFIX}tabs button span`)} { margin-left: 4px; font-size: .75rem; opacity: .6; }`,
+  `${inBody(`.${PREFIX}line select`)} { margin-left: auto; border-color: transparent; color: ${SUDOKUPAD_PURPLE}; font-size: .85rem; }`,
+  `${inBody('button:focus-visible')}, ${inBody('select:focus-visible')}, ${inBody('input:focus-visible')} { outline: 2px solid ${SUDOKUPAD_PURPLE} !important; outline-offset: -2px; }`,
+  `${inBody('ul')} { height: min(24rem, 42vh); overflow-y: auto; margin: 0; padding: 0; list-style: none; }`,
+  `${inBody('li a')} { display: flex; align-items: center; gap: 12px; padding: 7px 6px; border-bottom: 1px solid ${DIALOG_RULE}; color: inherit; text-decoration: none; }`,
+  `${inBody('li a:hover')} { background: #f7f1fb; }`,
+  `${inBody('li a:focus-visible')} { outline: 2px solid ${SUDOKUPAD_PURPLE}; outline-offset: -2px; }`,
   // Where the puzzle's picture goes.
-  `${at(`.${PREFIX}tile`)} { position: relative; flex: none; box-sizing: border-box; width: 56px; height: 56px; border: 1px solid #ddd; border-radius: 5px; background: #f6f6f6; }`,
-  `${at(`.${PREFIX}tick`)} { position: absolute; right: -4px; bottom: -4px; width: 16px; height: 16px; border: 2px solid #fff; border-radius: 50%; background: #17663a; color: #fff; font-size: 11px; line-height: 16px; text-align: center; }`,
-  `${at(`.${PREFIX}about`)} { flex: 1; min-width: 0; }`,
+  `${inBody(`.${PREFIX}tile`)} { position: relative; flex: none; box-sizing: border-box; width: 56px; height: 56px; border: 1px solid #ddd; border-radius: 5px; background: #f6f6f6; }`,
+  `${inBody(`.${PREFIX}tick`)} { position: absolute; right: -4px; bottom: -4px; width: 16px; height: 16px; border: 2px solid #fff; border-radius: 50%; background: #17663a; color: #fff; font-size: 11px; line-height: 16px; text-align: center; }`,
+  `${inBody(`.${PREFIX}about`)} { flex: 1; min-width: 0; }`,
   // A puzzle's link can run to thousands of characters.
-  `${at(`.${PREFIX}about > span`)} { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }`,
-  `${at(`.${PREFIX}title`)} { font-weight: 700; }`,
-  `${at(`.${PREFIX}setter`)}, ${at(`.${PREFIX}difficulty`)}, ${at(`.${PREFIX}date`)} { font-size: .8rem; color: ${TITLE_MUTED}; }`,
-  `${at(`.${PREFIX}unknown :is(.${PREFIX}title, .${PREFIX}setter)`)} { font-style: italic; font-weight: 400; color: ${TITLE_MUTED}; }`,
-  `${at(`.${PREFIX}chip`)} { display: inline-block; margin-right: 8px; padding: 1px 8px; border-radius: 9px; font-size: .75rem; font-weight: 700; }`,
-  ...Object.entries(CHIPS).map(([state, [ink, face]]) => `${at(`.${PREFIX}chip[data-state="${state}"]`)} { color: ${ink}; background: ${face}; }`),
-  `${at(`.${PREFIX}date`)} { flex: none; }`,
-  `${at('li p')} { margin: 16px 6px; color: ${TITLE_MUTED}; }`,
-  `${at('li p button')} { ${LINK_BUTTON} display: inline !important; padding: 0 !important; text-decoration: underline !important; }`,
+  `${inBody(`.${PREFIX}about > span`)} { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }`,
+  `${inBody(`.${PREFIX}title`)} { font-weight: 700; }`,
+  `${inBody(`.${PREFIX}setter`)}, ${inBody(`.${PREFIX}difficulty`)}, ${inBody(`.${PREFIX}date`)} { font-size: .8rem; color: ${TITLE_MUTED}; }`,
+  `${inBody(`.${PREFIX}unknown :is(.${PREFIX}title, .${PREFIX}setter)`)} { font-style: italic; font-weight: 400; color: ${TITLE_MUTED}; }`,
+  `${inBody(`.${PREFIX}chip`)} { display: inline-block; margin-right: 8px; padding: 1px 8px; border-radius: 9px; font-size: .75rem; font-weight: 700; }`,
+  ...Object.entries(CHIPS).map(([state, [ink, face]]) => `${inBody(`.${PREFIX}chip[data-state="${state}"]`)} { color: ${ink}; background: ${face}; }`),
+  `${inBody(`.${PREFIX}date`)} { flex: none; }`,
+  `${inBody('li p')} { margin: 16px 6px; color: ${TITLE_MUTED}; }`,
+  `${inBody('li p button')} { ${LINK_BUTTON} display: inline !important; padding: 0 !important; text-decoration: underline !important; }`,
   // The bottom row: Help and the version at its left, Close at its right.
   `.${PREFIX}help { display: flex; align-items: baseline; gap: 6px; margin-right: auto; font-size: .8rem; color: ${TITLE_MUTED}; }`,
   `.${PREFIX}help a { color: ${TITLE_MUTED} !important; line-height: ${MIN_TARGET_PX}px; }`,
