@@ -2,7 +2,7 @@
 require('./fake-page-storage.js')
 const test = require('node:test')
 const assert = require('node:assert/strict')
-const { isCopied, nextCopy, puzzleCopies, restoreWrites, savedTime, rowState, puzzleRows, filterRows, isInTab, tabCounts, sortRows, relativeDate, readPuzzlePage } = require('../src/puzzle-history/puzzle-history.js')
+const { isCopied, nextCopy, puzzleCopies, restoreWrites, savedTime, rowState, puzzleRows, filterRows, isInTab, tabCounts, sortRows, relativeDate, readPuzzlePage, createBudget, storedSize, WARN_BYTES, LIMIT_BYTES } = require('../src/puzzle-history/puzzle-history.js')
 const { lmdPage, anchor } = require('./lmd-page.js')
 
 const INDEX = 'svencodes_TextAnywhere_index'
@@ -206,11 +206,12 @@ test('a copy whose text is not JSON leaves the list readable, its row linked by 
 
 test('opening a puzzle with no id by another link resets solved, and a puzzle with an id keeps it', async (t) => {
   const page = /** @type {any} */ (globalThis)
-  const before = { GM_getValue: page.GM_getValue, GM_setValue: page.GM_setValue, Framework: page.Framework, window: page.window }
+  const before = { GM_getValue: page.GM_getValue, GM_setValue: page.GM_setValue, GM_listValues: page.GM_listValues, Framework: page.Framework, window: page.window }
   t.after(() => Object.assign(page, before))
   const store = new Map()
   globalThis.GM_getValue = (key, fallback) => (store.has(key) ? store.get(key) : fallback)
   globalThis.GM_setValue = (key, value) => store.set(key, value)
+  globalThis.GM_listValues = () => [...store.keys()]
   const { recordPuzzles } = await import('../src/puzzle-history/record.js')
   const { recordOf, saveRecord } = await import('../src/puzzle-history/backups.js')
   const handlers = {}
@@ -248,6 +249,84 @@ test('a restore\'s rewrite at pagehide writes every value again, and every writt
   assert.deepEqual([...held], ['progress_own', INDEX])
   listeners.pagehide()
   assert.deepEqual(stored, { progress_own: 'a', [INDEX]: 'c' })
+})
+
+// A storage for the budget, `get` null for a key with no value.
+const heldStore = (values = {}) => {
+  const held = new Map(Object.entries(values))
+  return {
+    held,
+    get: (key) => (held.has(key) ? held.get(key) : null),
+    set: (key, value) => held.set(key, value),
+    remove: (key) => held.delete(key),
+    keys: () => [...held.keys()]
+  }
+}
+
+test('a stored value counts the bytes of its key and of its value as JSON inside JSON', () => {
+  assert.equal(storedSize('ab', 'x'), 2 + '"\\"x\\""'.length)
+  // A quote is escaped twice, and a two-byte letter counts twice.
+  assert.equal(storedSize('k', '"'), 1 + '"\\"\\\\\\"\\""'.length)
+  assert.equal(storedSize('é', 'é'), 2 + '"\\"é\\""'.length + 1)
+})
+
+test('the warning is at 40 MB and the limit at 50 MB', () => {
+  assert.deepEqual([WARN_BYTES, LIMIT_BYTES], [40e6, 50e6])
+})
+
+test('a write that would pass the limit is refused with every value as it was, and a smaller value or a removal always works', () => {
+  const store = heldStore({ a: 'x'.repeat(50), b: 'y'.repeat(50) })
+  const full = storedSize('a', 'x'.repeat(50)) + storedSize('b', 'y'.repeat(50))
+  // Already over a limit of 1: nothing may grow.
+  const budget = createBudget(store, 1)
+  assert.equal(budget.write('c', 'z'), false)
+  assert.equal(budget.write('a', 'x'.repeat(51)), false)
+  assert.deepEqual([...store.held], [['a', 'x'.repeat(50)], ['b', 'y'.repeat(50)]])
+  assert.equal(budget.write('a', 'x'), true)
+  assert.equal(budget.write('b', 'w'.repeat(50)), true)
+  assert.equal(budget.total(), full - 49)
+  budget.remove('b')
+  assert.deepEqual([...store.held.keys()], ['a'])
+  assert.equal(budget.total(), storedSize('a', 'x'))
+})
+
+test('a write up to the limit is taken and one past it refused, a lower cap for one write applying to that write', () => {
+  const budget = createBudget(heldStore(), 2 * storedSize('a', '1234'))
+  assert.equal(budget.write('a', '1234'), true)
+  assert.equal(budget.write('b', '1234', storedSize('a', '1234')), false)
+  assert.equal(budget.write('b', '1234'), true)
+  assert.equal(budget.write('c', ''), false)
+  budget.remove('a')
+  assert.equal(budget.write('c', ''), true)
+})
+
+test('the total is added up once and kept, and added up again only after it is forgotten', () => {
+  const store = heldStore({ a: '1' })
+  let reads = 0
+  const budget = createBudget({ ...store, keys: () => { reads++; return store.keys() } }, 1000)
+  budget.write('b', '2')
+  budget.write('c', '3')
+  assert.deepEqual([budget.total(), reads], [3 * storedSize('a', '1'), 1])
+  // Another tab's write.
+  store.held.set('d', '4')
+  budget.forget()
+  assert.deepEqual([budget.total(), reads], [4 * storedSize('a', '1'), 2])
+})
+
+test('a picture that would take what the script holds past the warning size is not saved', async (t) => {
+  const page = /** @type {any} */ (globalThis)
+  const before = { GM_getValue: page.GM_getValue, GM_setValue: page.GM_setValue, GM_listValues: page.GM_listValues }
+  t.after(() => Object.assign(page, before))
+  const store = new Map([['filler', 'x'.repeat(WARN_BYTES - 1000)]])
+  page.GM_getValue = (key, fallback) => (store.has(key) ? store.get(key) : fallback)
+  page.GM_setValue = (key, value) => store.set(key, value)
+  page.GM_listValues = () => [...store.keys()]
+  const { budget, savePicture } = await import('../src/puzzle-history/backups.js')
+  budget.forget()
+  t.after(budget.forget)
+  savePicture('big', { url: 'y'.repeat(2000), of: '1' })
+  savePicture('small', { url: 'y', of: '1' })
+  assert.deepEqual([...store.keys()], ['filler', 'picture_small'])
 })
 
 // The script's old name stays only in docs/research's records, changelog-history.json and the glossary's _Avoid_ line (#1885).

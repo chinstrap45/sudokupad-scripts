@@ -1,15 +1,45 @@
 // The backup copies in Tampermonkey's storage, one value a saved key, and the writes back into localStorage.
 import { isRefusedWrite } from '../../lib/sudokupad.js'
 import { isPlainObject } from '../../lib/basics.js'
-import { loadEnveloped, saveEnveloped } from '../../lib/store.js'
+import { isKeptSlot, loadEnveloped, saveEnveloped, STORE_VERSION } from '../../lib/store.js'
+import { createBudget, LIMIT_BYTES, WARN_BYTES } from './budget.js'
 import { isCopied, nextCopy } from './copies.js'
 /** @import { Copy } from './copies.js' */
 /** @import { PuzzleRecord } from './puzzle-list.js' */
 
+export const budget = createBudget({
+  get: (key) => GM_getValue(key, null),
+  set: (key, value) => GM_setValue(key, value),
+  remove: (key) => GM_deleteValue(key),
+  keys: () => GM_listValues()
+}, LIMIT_BYTES)
+// The writes the limit refused, the last one of each key. The next copy run tries them again.
+const refused = new Map()
 const gmStore = {
   getData: (key) => GM_getValue(key, null),
-  setData: (key, value) => GM_setValue(key, value)
+  setData: (key, value) => {
+    if (budget.write(key, value)) refused.delete(key)
+    else refused.set(key, value)
+  }
 }
+export const hasRefused = () => refused.size > 0
+/** @returns {{ bytes: number, warn: boolean, full: boolean }} how much the script holds, for the list to say */
+export function storageState () {
+  const bytes = budget.total()
+  return { bytes, warn: bytes > WARN_BYTES, full: hasRefused() || bytes >= LIMIT_BYTES }
+}
+
+// A puzzle's picture, a value apart from its copies: the raster and a mark of the progress it shows.
+const PICTURE_PREFIX = 'picture_'
+/** @typedef {{ url: string, of: string }} Picture */
+/** @param {string} puzzleId @returns {Picture | undefined} */
+export const pictureOf = (puzzleId) => loadEnveloped(gmStore, { key: PICTURE_PREFIX + puzzleId, read: (data) => (isPlainObject(data) && typeof data.url === 'string' && typeof data.of === 'string' ? data : undefined) }).value
+// Never one that takes what the script holds past the warning's size; a refused picture is not kept for later.
+/** @param {string} puzzleId @param {Picture} picture */
+export const savePicture = (puzzleId, picture) => budget.write(PICTURE_PREFIX + puzzleId, { v: STORE_VERSION, data: picture }, WARN_BYTES)
+export const picturedIds = () => GM_listValues().filter((key) => key.startsWith(PICTURE_PREFIX) && !isKeptSlot(key)).map((key) => key.slice(PICTURE_PREFIX.length))
+/** @param {string} puzzleId */
+export const removePicture = (puzzleId) => budget.remove(PICTURE_PREFIX + puzzleId)
 const readCopy = (data) => (isPlainObject(data) && typeof data.text === 'string' && Number.isFinite(data.time) ? data : undefined)
 
 /**
@@ -49,6 +79,7 @@ export function copier (held) {
   // The text each key had when last looked at: a run every minute then reads and parses only what has changed.
   const seen = new Map()
   return () => {
+    for (const [key, value] of refused) gmStore.setData(key, value)
     const storage = window.localStorage
     for (let i = 0; i < storage.length; i++) {
       const key = storage.key(i)

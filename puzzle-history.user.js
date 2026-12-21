@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Puzzle History
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.1.39
+// @version      0.1.42
 // @author       ChinStrap
 // @description  Keeps a copy of your saved progress and Text Anywhere notes in Tampermonkey's storage, outside the browser's site data, and offers to restore it.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/
@@ -15,6 +15,7 @@
 // @grant        GM_getValue
 // @grant        GM_setValue
 // @grant        GM_listValues
+// @grant        GM_deleteValue
 // @updateURL    https://raw.githubusercontent.com/chinstrap45/sudokupad-scripts/main/puzzle-history.user.js
 // @downloadURL  https://raw.githubusercontent.com/chinstrap45/sudokupad-scripts/main/puzzle-history.user.js
 // ==/UserScript==
@@ -44,8 +45,11 @@ var __exports = (() => {
   var puzzle_history_exports = {};
   __export(puzzle_history_exports, {
     FEATURES: () => FEATURES,
+    LIMIT_BYTES: () => LIMIT_BYTES,
     READERS: () => READERS,
     VERSION: () => VERSION,
+    WARN_BYTES: () => WARN_BYTES,
+    createBudget: () => createBudget,
     filterRows: () => filterRows,
     isCopied: () => isCopied,
     isInTab: () => isInTab,
@@ -58,6 +62,7 @@ var __exports = (() => {
     rowState: () => rowState,
     savedTime: () => savedTime,
     sortRows: () => sortRows,
+    storedSize: () => storedSize,
     tabCounts: () => tabCounts
   });
 
@@ -1063,6 +1068,41 @@ ${stack}`;
     store.setData(key, envelope);
   }
 
+  // src/puzzle-history/budget.js
+  var WARN_BYTES = 40 * 1e3 * 1e3;
+  var LIMIT_BYTES = 50 * 1e3 * 1e3;
+  var bytesOf = (text) => new TextEncoder().encode(text).length;
+  var storedSize = (key, value) => bytesOf(key) + bytesOf(JSON.stringify(JSON.stringify(value)));
+  function createBudget(held, limit) {
+    let total = null;
+    const sizeOf = (key) => {
+      const value = held.get(key);
+      return value === null ? 0 : storedSize(key, value);
+    };
+    const sum = () => total ??= held.keys().reduce((bytes, key) => bytes + sizeOf(key), 0);
+    return {
+      total: sum,
+      forget() {
+        total = null;
+      },
+      // False, with nothing written, for a write that would take the total past `cap`. One that makes a value no bigger is always taken.
+      /** @param {string} key @param {unknown} value */
+      write(key, value, cap = limit) {
+        const grows = storedSize(key, value) - sizeOf(key);
+        if (grows > 0 && sum() + grows > cap) return false;
+        held.set(key, value);
+        if (total !== null) total += grows;
+        return true;
+      },
+      /** @param {string} key */
+      remove(key) {
+        const bytes = sizeOf(key);
+        held.remove(key);
+        if (total !== null) total -= bytes;
+      }
+    };
+  }
+
   // lib/note-keys.js
   var KEY_PREFIX = "TextAnywhere_";
   var NOTES_PREFIX = KEY_PREFIX + "notes_";
@@ -1138,10 +1178,30 @@ ${stack}`;
   var puzzleIdOf = (key) => key.slice(PROGRESS_PREFIX.length);
 
   // src/puzzle-history/backups.js
+  var budget = createBudget({
+    get: (key) => GM_getValue(key, null),
+    set: (key, value) => GM_setValue(key, value),
+    remove: (key) => GM_deleteValue(key),
+    keys: () => GM_listValues()
+  }, LIMIT_BYTES);
+  var refused = /* @__PURE__ */ new Map();
   var gmStore = {
     getData: (key) => GM_getValue(key, null),
-    setData: (key, value) => GM_setValue(key, value)
+    setData: (key, value) => {
+      if (budget.write(key, value)) refused.delete(key);
+      else refused.set(key, value);
+    }
   };
+  var hasRefused = () => refused.size > 0;
+  function storageState() {
+    const bytes = budget.total();
+    return { bytes, warn: bytes > WARN_BYTES, full: hasRefused() || bytes >= LIMIT_BYTES };
+  }
+  var PICTURE_PREFIX = "picture_";
+  var pictureOf = (puzzleId) => loadEnveloped(gmStore, { key: PICTURE_PREFIX + puzzleId, read: (data) => isPlainObject(data) && typeof data.url === "string" && typeof data.of === "string" ? data : void 0 }).value;
+  var savePicture = (puzzleId, picture) => budget.write(PICTURE_PREFIX + puzzleId, { v: STORE_VERSION, data: picture }, WARN_BYTES);
+  var picturedIds = () => GM_listValues().filter((key) => key.startsWith(PICTURE_PREFIX) && !isKeptSlot(key)).map((key) => key.slice(PICTURE_PREFIX.length));
+  var removePicture = (puzzleId) => budget.remove(PICTURE_PREFIX + puzzleId);
   var readCopy = (data) => isPlainObject(data) && typeof data.text === "string" && Number.isFinite(data.time) ? data : void 0;
   var backupOf = (key) => loadEnveloped(gmStore, { key, read: readCopy }).value;
   var allCopies = () => GM_listValues().filter(isCopied).flatMap((key) => {
@@ -1161,6 +1221,7 @@ ${stack}`;
   function copier(held) {
     const seen = /* @__PURE__ */ new Map();
     return () => {
+      for (const [key, value] of refused) gmStore.setData(key, value);
       const storage = window.localStorage;
       for (let i = 0; i < storage.length; i++) {
         const key = storage.key(i);
@@ -1239,8 +1300,9 @@ ${stack}`;
     const wanted = query.trim().toLowerCase();
     return rows.filter(({ title, setter }) => [title, setter].some((text) => text.toLowerCase().includes(wanted)));
   }
+  var isOlder = (time, now) => now - time > RECENT_DAYS * DAY_MS;
   function isInTab({ state, time }, tab, now) {
-    const older = now - time > RECENT_DAYS * DAY_MS;
+    const older = isOlder(time, now);
     if (tab === "Older") return older;
     return !older && (tab === "Recent" || state === tab);
   }
@@ -1291,11 +1353,14 @@ ${stack}`;
   var PREFIX = "puzzle-history-";
   var BODY_ID = `${PREFIX}dialog`;
   var FIND_ROLE = `${PREFIX}find`;
+  var FULL_LINE = "New progress is no longer being backed up: Puzzle History is full. Remove old puzzles in Puzzle History.";
+  var warnLine = (bytes) => `Puzzle History holds ${Math.round(bytes / 1e6)} MB. Past about 64 MB Chrome runs none of your userscripts here: remove puzzles in Older. No new pictures are saved.`;
   var inBody = (selector) => `#${BODY_ID} ${selector}`;
   var CHIPS = { "In progress": ["#8a5200", "#fdf1dc"], Solved: ["#17663a", "#e3f4e9"], "Not known": ["#555", "#eee"] };
   var LINK_BUTTON = `${BARE_BUTTON} font: inherit !important; font-size: .85rem !important; color: ${SUDOKUPAD_PURPLE} !important; line-height: ${MIN_TARGET_PX}px !important;`;
   var LIST_CSS = [
     `#${BODY_ID} { width: 32rem; max-width: 100%; text-align: left; }`,
+    `${inBody(`.${PREFIX}storage`)} { margin: 0 0 6px; padding: 6px 10px; border-radius: 8px; background: #fdf1dc; color: #8a5200; font-size: .85rem; }`,
     `${inBody("input[type=search]")} { box-sizing: border-box; width: 100%; margin: 0 0 6px; padding: 6px 10px; font: inherit; border: 1px solid #ccc; border-radius: 8px; }`,
     `${inBody(`.${PREFIX}line`)} { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; border-bottom: 1px solid ${DIALOG_RULE}; }`,
     `${inBody(`.${PREFIX}tabs`)} { display: flex; flex-wrap: wrap; }`,
@@ -1310,6 +1375,7 @@ ${stack}`;
     `${inBody("li a:focus-visible")} { outline: 2px solid ${SUDOKUPAD_PURPLE}; outline-offset: -2px; }`,
     // Where the puzzle's picture goes.
     `${inBody(`.${PREFIX}tile`)} { position: relative; flex: none; box-sizing: border-box; width: 56px; height: 56px; border: 1px solid #ddd; border-radius: 5px; background: #f6f6f6; }`,
+    `${inBody(`.${PREFIX}tile img`)} { display: block; width: 100%; height: 100%; border-radius: 4px; }`,
     `${inBody(`.${PREFIX}tick`)} { position: absolute; right: -4px; bottom: -4px; width: 16px; height: 16px; border: 2px solid #fff; border-radius: 50%; background: #17663a; color: #fff; font-size: 11px; line-height: 16px; text-align: center; }`,
     `${inBody(`.${PREFIX}about`)} { flex: 1; min-width: 0; }`,
     // A puzzle's link can run to thousands of characters.
@@ -1338,6 +1404,8 @@ ${stack}`;
     const { title, setter, href, shortid, difficulty, state, time } = row;
     const unknown = !title && state === "Not known";
     const tile = element("span", "tile", "");
+    const picture = pictureOf(row.id);
+    if (picture) tile.append(Object.assign(element("img", "", ""), { alt: "", src: picture.url }));
     if (state === "Solved") tile.append(element("span", "tick", "\u2713"));
     tile.setAttribute("aria-hidden", "true");
     const chip = element("span", "chip", state);
@@ -1456,15 +1524,21 @@ ${stack}`;
     search.addEventListener("input", draw);
     sort.addEventListener("change", draw);
     draw();
+    const { bytes, warn, full } = storageState();
+    if (full || warn) body.append(element("p", "storage", full ? FULL_LINE : warnLine(bytes)));
     body.append(search, element("div", "line", "", element("div", "tabs", "", ...buttons), sort), list);
-    return find;
+    const redraw = (id) => {
+      const row = rows.find((each) => each.id === id);
+      if (row) answered(row);
+    };
+    return { find, redraw };
   }
   function joinBottomRow(dialog, version) {
     const small = dialog.querySelector(`.${PREFIX}version`);
     small.textContent = `v${version}`;
     dialog.querySelector(".dialog-options").prepend(element("span", "help", "", dialog.querySelector(`.${PREFIX}bottom-row a`), " \xB7 ", small));
   }
-  function createDialog(guard, { name, version, copy }) {
+  function createDialog(guard, { name, version, copy, dropOld }) {
     const entry = guard.features.settings;
     const dialogs = guard.dialogsFor(entry);
     const { titles } = guard.features;
@@ -1472,7 +1546,8 @@ ${stack}`;
     return function openDialog() {
       writeStyle(`settings-dialog-shell-${BODY_ID}`, dialogShellCss(BODY_ID, hasSwitchPicture(document)));
       writeStyle(`${PREFIX}list-style`, LIST_CSS);
-      copy();
+      const drawn = copy();
+      guard.features.pictures.run(dropOld);
       const rows = puzzleRows(allCopies(), recordOf, difficultyOf);
       let find = async () => {
       };
@@ -1505,10 +1580,14 @@ ${stack}`;
         /** @type {HTMLElement} */
         body.closest(".dialog")
       );
-      find = showList(body, rows, Date.now(), { findButton: (
+      const list = showList(body, rows, Date.now(), { findButton: (
         /** @type {HTMLButtonElement} */
         dialog.querySelector(".dialog-options button")
       ), titles });
+      find = list.find;
+      drawn.then(() => {
+        if (body.isConnected) list.redraw(String(Framework.app.puzzle.puzzleId));
+      });
       joinBottomRow(dialog, version);
       wireDialog(dialog, { buttons, off: guard.off, name, acts: { feature: entry } }, { doc: document, win: window });
     };
@@ -1545,6 +1624,110 @@ ${stack}`;
     if (window.location?.hostname !== HOST || !window.location.pathname.endsWith(PUZZLE_PAGE)) return;
     const found = readPuzzlePage(document.documentElement.outerHTML);
     found?.ids.forEach((id) => saveDifficulty(id, found.difficulty));
+  }
+
+  // src/puzzle-history/pictures.js
+  var FOGGED_LAYERS = ["background", "underlay", "arrows", "cages", "overlay", "cell-givens"];
+  var FOG_MASK = "url(#fog-mask-fog)";
+  var SIZE_PX = 96;
+  var MARGIN_CELLS = 3;
+  var CELL_PX = 32;
+  var openId = () => String(Framework.app.puzzle.puzzleId);
+  function canDraw() {
+    const { app } = Framework;
+    const { puzzle } = app;
+    if (puzzle.replayPlaying || puzzle.replayStack.length <= 1) return false;
+    if (![app.currentPuzzle, puzzle.currentPuzzle].some((each) => each?.foglight !== void 0)) return true;
+    const fog = Framework.features?.fog;
+    const svg = app.svgRenderer.getElem();
+    return Boolean(fog) && fog.rafId === void 0 && Boolean(svg.querySelector("#fog-fogcover > rect") && svg.querySelector("#fog-mask-fog")) && FOGGED_LAYERS.every((id) => svg.querySelector(`#${id}`)?.getAttribute("mask") === FOG_MASK) && puzzle.cells.every((cell) => typeof cell.hideclue === "boolean");
+  }
+  function drawnBounds({ data, width }, frame) {
+    const bounds = [...frame];
+    for (let i = 0; i < data.length; i += 4) {
+      if (data[i] > 250 && data[i + 1] > 250 && data[i + 2] > 250) continue;
+      const x = i / 4 % width;
+      const y = Math.floor(i / 4 / width);
+      bounds[0] = Math.min(bounds[0], x);
+      bounds[1] = Math.min(bounds[1], y);
+      bounds[2] = Math.max(bounds[2], x + 1);
+      bounds[3] = Math.max(bounds[3], y + 1);
+    }
+    return bounds;
+  }
+  var canvasOf = (width, height) => Object.assign(document.createElement("canvas"), { width, height });
+  async function rasterOf(text) {
+    const { rows, cols } = Framework.app.puzzle;
+    const cell = SvgRenderer.CellSize;
+    const margin = MARGIN_CELLS * cell;
+    const root = new window.DOMParser().parseFromString(text, "image/svg+xml").documentElement;
+    const scale = CELL_PX / cell;
+    const width = (cols * cell + 2 * margin) * scale;
+    const height = (rows * cell + 2 * margin) * scale;
+    root.setAttribute("viewBox", `${-margin} ${-margin} ${cols * cell + 2 * margin} ${rows * cell + 2 * margin}`);
+    root.setAttribute("width", String(width));
+    root.setAttribute("height", String(height));
+    const url = window.URL.createObjectURL(new window.Blob([new window.XMLSerializer().serializeToString(root)], { type: "image/svg+xml" }));
+    try {
+      const image = Object.assign(new window.Image(), { src: url });
+      await image.decode();
+      const full = canvasOf(width, height);
+      const context = full.getContext("2d", { willReadFrequently: true });
+      context.drawImage(image, 0, 0, width, height);
+      const grid = margin * scale;
+      const [left, top, right, bottom] = drawnBounds(context.getImageData(0, 0, width, height), [grid, grid, width - grid, height - grid]);
+      const out = canvasOf(SIZE_PX, SIZE_PX);
+      const small = out.getContext("2d");
+      small.fillStyle = "#fff";
+      small.fillRect(0, 0, SIZE_PX, SIZE_PX);
+      small.imageSmoothingQuality = "high";
+      const fit = SIZE_PX / Math.max(right - left, bottom - top);
+      const [w, h] = [(right - left) * fit, (bottom - top) * fit];
+      small.drawImage(full, left, top, right - left, bottom - top, (SIZE_PX - w) / 2, (SIZE_PX - h) / 2, w, h);
+      return out.toDataURL("image/webp", 0.8);
+    } finally {
+      window.URL.revokeObjectURL(url);
+    }
+  }
+  function markOf(text) {
+    let replay;
+    try {
+      replay = String(JSON.parse(text)?.replay);
+    } catch (error) {
+      console.warn("puzzle-history: a saved progress is not JSON:", error);
+      replay = text;
+    }
+    let hash = 0;
+    for (let i = 0; i < replay.length; i++) hash = Math.imul(hash, 31) + replay.charCodeAt(i) | 0;
+    return `${replay.length}.${hash}`;
+  }
+  function createPictures({ feature, held }) {
+    let drawing = Promise.resolve();
+    const draw = async () => {
+      const id = openId();
+      const key = progressKey(id);
+      const copy = backupOf(key);
+      if (!copy || held.has(key) || budget.total() > WARN_BYTES || !canDraw()) return;
+      const of = markOf(copy.text);
+      if (pictureOf(id)?.of === of) return;
+      const text = await PuzzleTools.puzzleToSvg({ width: SIZE_PX, height: SIZE_PX, background: "#fff", showselection: false });
+      if (id !== openId() || !canDraw()) return;
+      savePicture(id, { url: await rasterOf(text), of });
+    };
+    return {
+      // Draws the open puzzle's picture if its progress has changed. One draw at a time; a failed one turns the pictures off.
+      draw() {
+        if (!feature.off) drawing = drawing.then(draw).catch((error) => feature.skip(error));
+        return drawing;
+      },
+      // A puzzle in Older keeps no picture. The open one is being played, or has just been opened to draw it.
+      dropOld(now = Date.now()) {
+        for (const id of picturedIds()) {
+          const copy = backupOf(progressKey(id));
+          if (id !== openId() && (!copy || isOlder(copy.time, now))) removePicture(id);
+        }
+      }
+    };
   }
 
   // src/puzzle-history/record.js
@@ -1672,10 +1855,11 @@ ${stack}`;
   }
 
   // src/puzzle-history/puzzle-history.js
-  var VERSION = "0.1.39";
+  var VERSION = "0.1.42";
   var SCRIPT_ID = "puzzle-history";
   var SCRIPT_NAME = "Puzzle History";
   var COPY_EVERY_MS = 6e4;
+  var FULL_BAR_CLASS = "puzzle-history-full-bar";
   var WELCOME = { line: `The ${SCRIPT_NAME} button by the timer lists your puzzles.`, button: `Open ${SCRIPT_NAME}` };
   var READERS = {};
   var FEATURES = {
@@ -1697,6 +1881,10 @@ ${stack}`;
       onSkip: removeTopButton
     },
     welcomeBar: welcomeBarFeature(SCRIPT_ID),
+    pictures: {
+      label: "board pictures",
+      needs: { "PuzzleTools.puzzleToSvg": "function", "SvgRenderer.CellSize": "number", "Framework.app.svgRenderer.getElem": "function", "Framework.app.puzzle.cells": "array" }
+    },
     titles: { label: "missing titles", needs: { "PuzzleLoader.parsePuzzleData": "function" } },
     settings: {
       label: "settings",
@@ -1716,20 +1904,45 @@ ${stack}`;
     const dialogs = scriptGuard.dialogsFor(settings);
     const held = /* @__PURE__ */ new Set();
     const copy = backup.bind(copier(held));
-    const open = createDialog(scriptGuard, { name: SCRIPT_NAME, version: VERSION, copy });
+    const pictures = createPictures({ feature: scriptGuard.features.pictures, held });
+    let toldFull = false;
+    const copyAndDraw = () => {
+      copy();
+      if (!toldFull && hasRefused()) {
+        toldFull = true;
+        tellFull();
+      }
+      return pictures.draw();
+    };
+    const open = createDialog(scriptGuard, { name: SCRIPT_NAME, version: VERSION, copy: copyAndDraw, dropOld: pictures.dropOld });
+    const tellFull = () => backup.run(() => {
+      writeStyle(`${FULL_BAR_CLASS}-style`, actionBarCss(FULL_BAR_CLASS, "open-list"));
+      const action = { act: "open-list", label: `Open ${SCRIPT_NAME}` };
+      showActionBar({ feature: backup, className: FULL_BAR_CLASS, attribute: ["data-full-bar", ""], text: FULL_LINE, action, onAction: () => settings.run(open), onDismiss() {
+      } });
+    });
     addSettingsEntry(dialogs, settings, { name: "puzzlehistory", content: SCRIPT_NAME, open });
     if (!settings.off) topButton.run(() => addTopButton({ feature: topButton, name: SCRIPT_NAME, open: () => settings.run(open) }));
     if (!topButton.off) offerWelcomeBar({ script: SCRIPT_ID, name: SCRIPT_NAME, about: WELCOME, store: scriptGuard.storeFor(welcomeBar), feature: welcomeBar, settings, open });
     records.run(() => recordPuzzles(scriptGuard));
     restore.run(() => offerRestore(scriptGuard, { held }));
-    copy();
+    scriptGuard.features.pictures.run(pictures.dropOld);
+    copyAndDraw();
+    window.addEventListener("focus", budget.forget);
     document.addEventListener("visibilitychange", () => {
-      if (document.hidden) copy();
+      if (document.hidden) copyAndDraw();
+      else budget.forget();
     });
     window.addEventListener("pagehide", copy);
-    backup.run(() => window.setInterval(copy, COPY_EVERY_MS));
+    backup.run(() => window.setInterval(copyAndDraw, COPY_EVERY_MS));
   }
-  onSudokuPad(() => scriptGuard.start(startBackups, { roots: () => ({ PuzzleLoader: typeof PuzzleLoader === "undefined" ? void 0 : PuzzleLoader }) }));
+  onSudokuPad(() => scriptGuard.start(startBackups, {
+    roots: () => ({
+      PuzzleLoader: typeof PuzzleLoader === "undefined" ? void 0 : PuzzleLoader,
+      PuzzleTools: typeof PuzzleTools === "undefined" ? void 0 : PuzzleTools,
+      SvgRenderer: typeof SvgRenderer === "undefined" ? void 0 : SvgRenderer
+    })
+  }));
   onDocumentReady(recordDifficulty);
   return __toCommonJS(puzzle_history_exports);
 })();

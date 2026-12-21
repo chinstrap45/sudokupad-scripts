@@ -1,23 +1,27 @@
-/* global PuzzleLoader */
+/* global PuzzleLoader, PuzzleTools, SvgRenderer */
 import { onDocumentReady, onSudokuPad } from '../../lib/boot.js'
 import { createGuard } from '../../lib/sudokupad.js'
 import { addSettingsEntry, SETTINGS_DIALOG_NEEDS } from '../../lib/settings-dialog.js'
-import { offerWelcomeBar, welcomeBarFeature } from '../../lib/welcome-bar.js'
-import { copier } from './backups.js'
+import { actionBarCss, offerWelcomeBar, showActionBar, welcomeBarFeature } from '../../lib/welcome-bar.js'
+import { writeStyle } from '../../lib/basics.js'
+import { budget, copier, hasRefused } from './backups.js'
+import { createBudget, LIMIT_BYTES, storedSize, WARN_BYTES } from './budget.js'
 import { isCopied, nextCopy, puzzleCopies, restoreWrites, savedTime } from './copies.js'
-import { createDialog } from './dialog.js'
+import { createDialog, FULL_LINE } from './dialog.js'
 import { readPuzzlePage, recordDifficulty } from './logic-masters.js'
+import { createPictures } from './pictures.js'
 import { filterRows, isInTab, puzzleRows, relativeDate, rowState, sortRows, tabCounts } from './puzzle-list.js'
 import { recordPuzzles } from './record.js'
 import { offerRestore, RESTORE_BAR_CLASS } from './restore-bar.js'
 import { addTopButton, TOP_BUTTON_CLASS } from './top-button.js'
 
 // GM_info is not granted, so the script cannot read @version; keep this equal to it.
-const VERSION = '0.1.39'
+const VERSION = '0.1.42'
 // A plain string constant on its own line, which guardId matches.
 const SCRIPT_ID = 'puzzle-history'
 const SCRIPT_NAME = 'Puzzle History'
 const COPY_EVERY_MS = 60000
+const FULL_BAR_CLASS = 'puzzle-history-full-bar'
 const WELCOME = { line: `The ${SCRIPT_NAME} button by the timer lists your puzzles.`, button: `Open ${SCRIPT_NAME}` }
 // The dialog saves no setting.
 const READERS = {}
@@ -42,6 +46,10 @@ const FEATURES = {
     onSkip: removeTopButton
   },
   welcomeBar: welcomeBarFeature(SCRIPT_ID),
+  pictures: {
+    label: 'board pictures',
+    needs: { 'PuzzleTools.puzzleToSvg': 'function', 'SvgRenderer.CellSize': 'number', 'Framework.app.svgRenderer.getElem': 'function', 'Framework.app.puzzle.cells': 'array' }
+  },
   titles: { label: 'missing titles', needs: { 'PuzzleLoader.parsePuzzleData': 'function' } },
   settings: {
     label: 'settings',
@@ -58,7 +66,7 @@ function removeTopButton () {
 const scriptGuard = createGuard({ script: SCRIPT_ID, name: SCRIPT_NAME, version: VERSION, features: FEATURES })
 
 // The script's exports: the built file's module.exports holds the same names.
-export { VERSION, READERS, FEATURES, isCopied, nextCopy, puzzleCopies, restoreWrites, savedTime, rowState, puzzleRows, filterRows, isInTab, tabCounts, sortRows, relativeDate, readPuzzlePage }
+export { VERSION, READERS, FEATURES, createBudget, storedSize, WARN_BYTES, LIMIT_BYTES, isCopied, nextCopy, puzzleCopies, restoreWrites, savedTime, rowState, puzzleRows, filterRows, isInTab, tabCounts, sortRows, relativeDate, readPuzzlePage }
 
 function startBackups () {
   const { backup, records, restore, settings, topButton, welcomeBar } = scriptGuard.features
@@ -66,21 +74,49 @@ function startBackups () {
   /** @type {Set<string>} */
   const held = new Set()
   const copy = backup.bind(copier(held))
-  const open = createDialog(scriptGuard, { name: SCRIPT_NAME, version: VERSION, copy })
+  const pictures = createPictures({ feature: scriptGuard.features.pictures, held })
+  let toldFull = false
+  // Copies, then draws the open puzzle's picture, which nothing has to wait for. The answer is for the list, to show the picture once drawn.
+  const copyAndDraw = () => {
+    copy()
+    if (!toldFull && hasRefused()) {
+      toldFull = true
+      tellFull()
+    }
+    return pictures.draw()
+  }
+  const open = createDialog(scriptGuard, { name: SCRIPT_NAME, version: VERSION, copy: copyAndDraw, dropOld: pictures.dropOld })
+  const tellFull = () => backup.run(() => {
+    writeStyle(`${FULL_BAR_CLASS}-style`, actionBarCss(FULL_BAR_CLASS, 'open-list'))
+    const action = { act: 'open-list', label: `Open ${SCRIPT_NAME}` }
+    showActionBar({ feature: backup, className: FULL_BAR_CLASS, attribute: ['data-full-bar', ''], text: FULL_LINE, action, onAction: () => settings.run(open), onDismiss () {} })
+  })
   addSettingsEntry(dialogs, settings, { name: 'puzzlehistory', content: SCRIPT_NAME, open })
   if (!settings.off) topButton.run(() => addTopButton({ feature: topButton, name: SCRIPT_NAME, open: () => settings.run(open) }))
   // The bar points at the button, so it says nothing without one.
   if (!topButton.off) offerWelcomeBar({ script: SCRIPT_ID, name: SCRIPT_NAME, about: WELCOME, store: scriptGuard.storeFor(welcomeBar), feature: welcomeBar, settings, open })
   records.run(() => recordPuzzles(scriptGuard))
   restore.run(() => offerRestore(scriptGuard, { held }))
-  copy()
-  document.addEventListener('visibilitychange', () => { if (document.hidden) copy() })
+  scriptGuard.features.pictures.run(pictures.dropOld)
+  copyAndDraw()
+  // Another tab may have written while this one was in the background, so what the script holds is added up again.
+  window.addEventListener('focus', budget.forget)
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) copyAndDraw()
+    else budget.forget()
+  })
   window.addEventListener('pagehide', copy)
-  backup.run(() => window.setInterval(copy, COPY_EVERY_MS))
+  backup.run(() => window.setInterval(copyAndDraw, COPY_EVERY_MS))
 }
 
-// SudokuPad declares PuzzleLoader with `const`, so the guard is handed it.
-onSudokuPad(() => scriptGuard.start(startBackups, { roots: () => ({ PuzzleLoader: typeof PuzzleLoader === 'undefined' ? undefined : PuzzleLoader }) }))
+// SudokuPad declares PuzzleLoader, PuzzleTools and SvgRenderer with `const`, so the guard is handed them.
+onSudokuPad(() => scriptGuard.start(startBackups, {
+  roots: () => ({
+    PuzzleLoader: typeof PuzzleLoader === 'undefined' ? undefined : PuzzleLoader,
+    PuzzleTools: typeof PuzzleTools === 'undefined' ? undefined : PuzzleTools,
+    SvgRenderer: typeof SvgRenderer === 'undefined' ? undefined : SvgRenderer
+  })
+}))
 // The header also matches Logic Masters, where this read is all the script does. It has no FEATURES entry: the guard watches SudokuPad's
 // internals and turns a part off with a notice for a SudokuPad change, and that site has neither.
 onDocumentReady(recordDifficulty)
