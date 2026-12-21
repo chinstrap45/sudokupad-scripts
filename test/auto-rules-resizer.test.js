@@ -9,7 +9,7 @@ const { startScript } = require('./unit-start.js')
 const {
   LIMITS, limitFromBox, readLimits, saveLimits, noLimits, autoPaneFit,
   largestSize, rulesRoom, rulesContainer, rulesWidth, autoFontPx, offsetFontPx, fitRulesPane, clearFit,
-  copiedSettings, READERS, dragRulesBox, clampDrag, draggedPane, loadSizing, openSizing, adoptSizings, saveSizing, stepSizing, noSizing, SIZING_KEY_PREFIX, SIZING_INDEX_KEY, noRulesDrag, isLandscape, makeTrailing, watchCornerDrag, FEATURES
+  copiedSettings, READERS, dragRulesBox, clampDrag, draggedPane, loadSizing, openSizing, adoptSizings, saveSizing, stepSizing, noSizing, SIZING_KEY_PREFIX, SIZING_INDEX_KEY, noRulesDrag, isLandscape, makeTrailing, watchCornerDrag, resetSizeIn, FEATURES
 } = require('../src/auto-rules-resizer/auto-rules-resizer.js')
 const { pastedSettings } = require('../lib/settings-dialog.js')
 const { lackingInternals } = require('../lib/sudokupad.js')
@@ -834,7 +834,7 @@ function fakeTarget () {
   return /** @type {ReturnType<typeof fakeTarget>} */ (/** @type {unknown} */ ({
     addEventListener: (type, fn) => { (listeners[type] ||= []).push(fn) },
     removeEventListener: (type, fn) => { listeners[type] = (listeners[type] || []).filter((f) => f !== fn) },
-    fire: (type, x, y, extra = {}) => { for (const fn of [...(listeners[type] || [])]) fn({ type, clientX: x, clientY: y, preventDefault () {}, stopPropagation () {}, ...extra }) }
+    fire: (type, x, y, extra = {}) => { for (const fn of [...(listeners[type] || [])]) fn({ type, clientX: x, clientY: y, button: 0, buttons: 1, preventDefault () {}, stopPropagation () {}, ...extra }) }
   }))
 }
 
@@ -1054,3 +1054,73 @@ for (const [name, saved, act, after] of /** @type {Array<[string, boolean, (stor
     }
   })
 }
+
+test('watchCornerDrag: a right press starts no drag, and a second press while one is under way stacks nothing', () => {
+  const corner = fakeTarget()
+  const win = fakeTarget()
+  const moves = []
+  const active = []
+  const outcomes = []
+  watchCornerDrag(corner, win, (dx, dy) => moves.push([dx, dy]), (on) => active.push(on), (committed) => outcomes.push(committed))
+  corner.fire('pointerdown', 100, 100, { button: 2, buttons: 2 })
+  win.fire('pointermove', 110, 100, { buttons: 2 })
+  assert.deepEqual([moves, active], [[], []])
+  corner.fire('pointerdown', 100, 100)
+  corner.fire('pointerdown', 150, 150)
+  win.fire('pointermove', 110, 100)
+  assert.deepEqual(moves, [[10, 0]], 'the second press changed nothing: one listener, the first press\'s origin')
+  win.fire('pointerup')
+  assert.deepEqual([active, outcomes], [[true, false], [true]])
+})
+
+test('watchCornerDrag: a move with no button held, and a window blur, end the drag uncommitted', () => {
+  for (const lose of [(win) => win.fire('pointermove', 120, 100, { buttons: 0 }), (win) => win.fire('blur')]) {
+    const corner = fakeTarget()
+    const win = fakeTarget()
+    const moves = []
+    const active = []
+    const outcomes = []
+    watchCornerDrag(corner, win, (dx, dy) => moves.push([dx, dy]), (on) => active.push(on), (committed) => outcomes.push(committed))
+    corner.fire('pointerdown', 100, 100)
+    win.fire('pointermove', 110, 100)
+    lose(win)
+    win.fire('pointermove', 200, 100)
+    win.fire('pointerup')
+    win.fire('blur')
+    assert.deepEqual([moves, active, outcomes], [[[10, 0]], [true, false], [false]])
+    corner.fire('pointerdown', 100, 100)
+    win.fire('pointerup')
+    assert.deepEqual(active, [true, false, true, false], 'a later press starts a drag again')
+  }
+})
+
+test('resetSizeIn: the success line only when the restore ran; off or throwing, an error and the off note', () => {
+  const make = () => {
+    const status = { textContent: '', dataset: {} }
+    const note = { textContent: '' }
+    const dialog = /** @type {any} */ ({ querySelector: (selector) => selector === '[data-role="settings-status"]' ? status : note })
+    return { dialog, status, note }
+  }
+  const feature = (off, restoreThrows) => {
+    const guard = { off: [] }
+    const rulesFit = {
+      run (fn, fallback) {
+        if (off) return fallback()
+        try { return fn() } catch (error) { guard.off = ['rules fit']; return fallback() }
+      }
+    }
+    return { guard, rulesFit, restoreSizing () { if (restoreThrows) throw new Error('no') } }
+  }
+  const ok = make()
+  resetSizeIn(ok.dialog, feature(false, false))
+  assert.deepEqual([ok.status.textContent, ok.status.dataset.tone], ['This puzzle\'s size was reset.', undefined])
+  for (const [off, throws] of [[true, false], [false, true]]) {
+    const bad = make()
+    const parts = feature(off, throws)
+    if (off) parts.guard.off = ['rules fit']
+    resetSizeIn(bad.dialog, parts)
+    assert.equal(bad.status.dataset.tone, 'error')
+    assert.doesNotMatch(bad.status.textContent, /was reset/)
+    assert.match(bad.note.textContent, /rules fit/)
+  }
+})

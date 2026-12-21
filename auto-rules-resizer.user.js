@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Auto Rules Resizer
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.7.116
+// @version      0.7.117
 // @author       ChinStrap
 // @description  Fits SudokuPad's rules to the screen in landscape: the rules pane uses the room the page has to spare before it shrinks the text, and you can resize it by hand.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/
@@ -73,6 +73,7 @@ var __exports = (() => {
     offsetFontPx: () => offsetFontPx,
     openSizing: () => openSizing,
     readLimits: () => readLimits,
+    resetSizeIn: () => resetSizeIn,
     rulesContainer: () => rulesContainer,
     rulesRoom: () => rulesRoom,
     rulesWidth: () => rulesWidth,
@@ -453,6 +454,8 @@ ${stack}`;
 
   // lib/basics.js
   var isPlainObject = (value) => Boolean(value) && typeof value === "object" && !Array.isArray(value);
+  var PRIMARY_BUTTON = 0;
+  var PRIMARY_HELD = 1;
   var DIALOG_PURPLE = "#6b3fa0";
   var MIN_TARGET_PX = 24;
   function writeStyle(id, css, doc = document) {
@@ -1526,28 +1529,24 @@ ${stack}`;
   }
 
   // src/auto-rules-resizer/pointer-drag.js
-  function makeTrailing(fn, ms, schedule = setTimeout, cancel = clearTimeout) {
-    let timer = null;
-    return () => {
-      cancel(timer);
-      timer = schedule(() => {
-        timer = null;
-        fn();
-      }, ms);
-    };
-  }
   var VERTICAL_DEAD_PX = 4;
   function watchCornerDrag(corner, win, onMove, onActive, onEnd = () => {
   }) {
+    let dragging = false;
     corner.addEventListener("pointerdown", (e) => {
+      if (e.button !== PRIMARY_BUTTON || dragging) return;
+      dragging = true;
       e.preventDefault();
       let x = e.clientX;
       let y = e.clientY;
       let inDeadZone = true;
       let moved = false;
       const finish = (committed) => {
+        if (!dragging) return;
+        dragging = false;
         stop();
         win.removeEventListener("keydown", escape, CAPTURE);
+        win.removeEventListener("blur", lost);
         onActive(false);
         onEnd(committed);
       };
@@ -1557,8 +1556,10 @@ ${stack}`;
         k.stopPropagation();
         finish(false);
       };
+      const lost = () => finish(false);
       const stop = trackPointer(win, {
         move: (m) => {
+          if (!(m.buttons & PRIMARY_HELD)) return finish(false);
           const dx = m.clientX - x;
           x = m.clientX;
           if (Math.abs(m.clientY - e.clientY) >= VERTICAL_DEAD_PX) inDeadZone = false;
@@ -1572,6 +1573,7 @@ ${stack}`;
         end: (up) => finish(moved && up.type === "pointerup")
       });
       win.addEventListener("keydown", escape, CAPTURE);
+      win.addEventListener("blur", lost);
       onActive(true);
     });
   }
@@ -1583,24 +1585,23 @@ ${stack}`;
   var PANE_PADDING_PX = 16;
   var FONT_BAR_GAP_PX = 1;
   var CORNER_PX = PANE_PADDING_PX;
-  var TARGET_PX = 24;
   var CORNER_CURSOR = { ur: "ne-resize", dl: "sw-resize" };
   var cornerId = (corner) => `${ID}-drag-${corner}`;
   var COPY_ICON = ".rules-copy";
   var TEXT_CLASS = `${CLASS_PREFIX}text`;
   var SHOW_WHEN = `body.${SHOWN_CLASS}:is(.${DRAG_CLASS}, :has(.puzzle-rules:hover, .${CORNER_CLASS}:hover, #${FONT_BAR_ID}:hover))`;
   var STYLE = `
-  #${FONT_BAR_ID} { position: fixed; z-index: 99999; display: none; visibility: hidden; gap: 4px; height: ${TARGET_PX}px; }
-  #${FONT_BAR_ID} button { all: unset; box-sizing: border-box; height: 100%; min-width: ${TARGET_PX}px; padding: 0 4px; text-align: center;
+  #${FONT_BAR_ID} { position: fixed; z-index: 99999; display: none; visibility: hidden; gap: 4px; height: ${MIN_TARGET_PX}px; }
+  #${FONT_BAR_ID} button { all: unset; box-sizing: border-box; height: 100%; min-width: ${MIN_TARGET_PX}px; padding: 0 4px; text-align: center;
     border: 1px solid #ccc; border-radius: 4px; cursor: pointer; background: #eee; color: ${SUDOKUPAD_PURPLE};
-    font: 500 12px/${TARGET_PX - 2}px Roboto, Arial, sans-serif; }
+    font: 500 12px/${MIN_TARGET_PX - 2}px Roboto, Arial, sans-serif; }
   #${FONT_BAR_ID} button[data-step="1"] { font-size: 19px; }
   #${FONT_BAR_ID} button:hover:not([aria-disabled="true"]) { background: ${CONTROL_HOVER}; }
   #${FONT_BAR_ID} button[aria-disabled="true"] { opacity: .45; cursor: default; }
   .${CORNER_CLASS} { position: fixed; z-index: 99999; display: none; width: ${CORNER_PX}px; height: ${CORNER_PX}px;
     box-sizing: border-box; border-radius: 8px; background: rgba(85, 255, 255, .4); border: 1px dotted rgba(85, 255, 255, .8);
     touch-action: none; }
-  .${CORNER_CLASS}::after { content: ''; position: absolute; width: ${TARGET_PX}px; height: ${TARGET_PX}px; }
+  .${CORNER_CLASS}::after { content: ''; position: absolute; width: ${MIN_TARGET_PX}px; height: ${MIN_TARGET_PX}px; }
   #${cornerId("ur")}::after { top: -1px; left: -1px; }
   #${cornerId("dl")}::after { bottom: -1px; right: -1px; }
   body.${SHOWN_CLASS} #${FONT_BAR_ID} { display: flex; }
@@ -1608,7 +1609,6 @@ ${stack}`;
   ${SHOW_WHEN} .${CORNER_CLASS} { display: block; }
   .puzzle-rules.${TEXT_CLASS} { line-height: 1.3; text-wrap: pretty; }
 `;
-  var computedStyle = (el) => window.getComputedStyle(el);
   var rulesPane = () => (
     /** @type {HTMLElement} */
     document.querySelector(".puzzle-rules")
@@ -1677,6 +1677,17 @@ ${stack}`;
   }
 
   // src/auto-rules-resizer/limits-dialog.js
+  function resetSizeIn(dialog, { rulesFit, guard, restoreSizing }) {
+    const reset = rulesFit.run(() => {
+      restoreSizing();
+      return true;
+    }, () => false);
+    if (reset) setDialogStatus(dialog, "This puzzle's size was reset.");
+    else {
+      setOffNote(dialog, guard.off);
+      setDialogStatus(dialog, "Could not reset this puzzle's size.", { error: true });
+    }
+  }
   function createLimitsDialog({ guard, state, rulesFit, savedMaxSize, settingsEntry, name: scriptName, version: scriptVersion, fitPage, restoreSizing }) {
     const DIALOG_ID = `${CLASS_PREFIX}dialog`;
     const dialogs = guard.dialogsFor(settingsEntry);
@@ -1748,16 +1759,14 @@ ${stack}`;
       });
       if (!body) return;
       const dialog = body.closest(".dialog");
-      const resetPuzzleSize = () => {
-        rulesFit.run(restoreSizing);
-        setDialogStatus(dialog, "This puzzle's size was reset.");
-      };
+      const resetPuzzleSize = () => resetSizeIn(dialog, { rulesFit, guard, restoreSizing });
       body.innerHTML = '<div style="margin:6px 0;display:grid;grid-template-columns:auto auto 1fr;gap:6px 8px;align-items:center">' + LIMITS.map(row).join("") + "</div><small>Empty means no limit. A corner drag can go past both.</small>";
     }
     return { dialogs, openDialog };
   }
 
   // src/auto-rules-resizer/reading-place.js
+  var computedStyle = (el) => window.getComputedStyle(el);
   var READABLE_CHARS = 90;
   function readingPlace(rules) {
     if (rules.scrollTop === 0) return null;
@@ -1804,6 +1813,16 @@ ${stack}`;
 
   // src/auto-rules-resizer/session.js
   var RESIZE_MS = 100;
+  function makeTrailing(fn, ms, schedule = setTimeout, cancel = clearTimeout) {
+    let timer = null;
+    return () => {
+      cancel(timer);
+      timer = schedule(() => {
+        timer = null;
+        fn();
+      }, ms);
+    };
+  }
   function runPage(guard, script) {
     const { features } = guard;
     const { fit: rulesFit, refit: rulesRefit, sizing: savedSizing, savedMaxSize, welcomeBar, settings: settingsEntry } = features;
@@ -1868,7 +1887,7 @@ ${stack}`;
           pageTop: game.getBoundingClientRect().top,
           useSpare: !rulesRefit.off,
           boardRight: board ? board.getBoundingClientRect().right : 0,
-          topClear: TARGET_PX + FONT_BAR_GAP_PX,
+          topClear: MIN_TARGET_PX + FONT_BAR_GAP_PX,
           bottomClear: CORNER_PX,
           fontOffsetPx: now.wanted.fontOffsetPx,
           box: now.wanted.box,
@@ -1943,7 +1962,7 @@ ${stack}`;
   }
 
   // src/auto-rules-resizer/auto-rules-resizer.js
-  var VERSION = "0.7.116";
+  var VERSION = "0.7.117";
   var SCRIPT_ID = "auto-rules-resizer";
   var SCRIPT_NAME = "Auto Rules Resizer";
   var FEATURES = {

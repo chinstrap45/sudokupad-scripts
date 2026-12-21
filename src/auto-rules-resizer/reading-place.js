@@ -1,6 +1,5 @@
 // Where the reader is in the rules (kept across a fit) and how wide a line of them is: reads of the pane's text and its layout.
-import { computedStyle } from './controls.js'
-
+const computedStyle = (el) => window.getComputedStyle(el)
 const READABLE_CHARS = 90
 
 function readingPlace (rules) {
@@ -57,4 +56,4 @@ function readableWidth (rules, fontPx) {
   return Math.ceil(READABLE_CHARS * average + sides.reduce((sum, k) => sum + (parseFloat(style[k]) || 0), 0))
 }
 
-export { readingPlace, keepReadingPlace, paneScale, readableWidth }
+export { computedStyle, readingPlace, keepReadingPlace, paneScale, readableWidth }
