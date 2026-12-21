@@ -1605,7 +1605,7 @@ test('renderChips draws each mode the way it colors the board: On fills with blu
     const dividers = [...svg.matchAll(/<line [^>]*stroke="([^"]*)"/g)].map((m) => m[1])
     return { cells: runCells(svg).map((c) => [c.fill, c.ink]), outline, dividers }
   }
-  // The blue on the near-black chip, which shows mid-grey at 60% over white, is darkened until it reads at 3:1 (the test after the next); on the pale one it stays SudokuPad's.
+  // The blue on the near-black chip, which shows mid-grey at 60% over white, is darkened until it reads at 3:1 (see the 3:1 tests, 'draws every chip digit at 3:1'); on the pale one it stays SudokuPad's.
   assert.deepEqual(look('on'), { cells: [['rgb(10, 10, 10)', '#001f56'], ['rgb(240, 240, 240)', 'rgb(29, 106, 229)']], outline: '#000', dividers: ['#000'] })
   assert.deepEqual(look('off'), { cells: [['#fff', '#888'], ['#fff', '#888']], outline: '#aaa', dividers: ['#aaa'] })
 })
@@ -1650,7 +1650,8 @@ test('renderChips draws every chip digit at 3:1 against its chip over white for 
   assert.equal(samples.length, 5832)
   for (const color of samples) {
     const [cell] = runCells(renderChips(cellChips([{ key: 'a', digits: ['3'] }]), () => color, { size: 16, style: 'on' }))
-    const shown = parseColor(cell.fill).map((c) => 0.6 * c + 0.4 * 255)
+    const opacity = Number(cell.opacity ?? 1)
+    const shown = parseColor(cell.fill).map((c) => opacity * c + (1 - opacity) * 255)
     assert.equal(contrastRatio(parseColor(cell.ink), shown) >= 3, true, `${color}: ${cell.ink}`)
   }
 })

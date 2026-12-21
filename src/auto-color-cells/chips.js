@@ -53,7 +53,7 @@ const CHIP_LOOKS = {
 const RUN_CELL = 10
 const CHIP_INK_CONTRAST = 3
 
-// A chip's digit, shaded until it reads at 3:1 on the chip's color, which sits on white: darker where that reaches 3:1, lighter on a chip too dark for it.
+// A chip's digit, shaded to read on the chip's color, which sits on white.
 // The board's own digit blue falls just short on orange.
 function chipInk (ink, fill, opacity) {
   const under = parseColor(fill)
