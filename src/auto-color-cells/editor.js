@@ -1,7 +1,7 @@
 // The editor dialog: opening it, wiring its controls and saving what it holds.
 import { PRIMARY_BUTTON, hasChord } from '../../lib/basics.js'
 import { trackPointer } from '../../lib/pointer-session.js'
-import { showSettingsDialog, snapshotStore } from '../../lib/settings-dialog.js'
+import { redrawKeepingFocus, showSettingsDialog, snapshotStore } from '../../lib/settings-dialog.js'
 import { saveTable, tableKeys } from '../../lib/settings-table.js'
 import { redraw } from './button.js'
 import { recolorProfileChange } from './cell-coloring.js'
@@ -90,7 +90,7 @@ export function openDialog (session, app) {
   const draw = () => {
     const { state, selected, pages, page, brush } = draft
     const scrolled = box.querySelector(PROFILE_LIST)?.scrollTop ?? 0
-    box.innerHTML = renderEditor({ groups: state.profiles[selected].groups, pages, page, brush, paletteNote: palette.note, pulldownsHtml: renderPulldowns(state), profilesHtml: renderProfiles(state, paletteKeyColor, selected), unreadableSlots: keptSlots, confirmHtml: confirming ? renderRestoreConfirm() : '' })
+    redrawKeepingFocus(box, () => { box.innerHTML = renderEditor({ groups: state.profiles[selected].groups, pages, page, brush, paletteNote: palette.note, pulldownsHtml: renderPulldowns(state), profilesHtml: renderProfiles(state, paletteKeyColor, selected), unreadableSlots: keptSlots, confirmHtml: confirming ? renderRestoreConfirm() : '' }) })
     box.querySelector(PROFILE_LIST).scrollTop = scrolled
     box.querySelectorAll(PAINT_GRIDS).forEach((grid) => setStop(grid, grid.querySelector('[aria-pressed="true"]') || grid.querySelector('button')))
   }
@@ -306,6 +306,8 @@ export function openDialog (session, app) {
     // The redraw replaced the button; a keyboard user keeps the focus on its successor.
     if (event.detail !== 0) return
     if (act === 'digit') focusDigitKey(el.dataset.digit)
+    // A deleted profile's neighbor slides under the pressed button, so the selected row takes the focus: a second Enter must not delete it too.
+    if (act === 'delete') /** @type {HTMLElement} */ (box.querySelector('[data-role="profile-row"][aria-checked="true"]')).focus()
     // A profile moved to the end of the list disables its button, so the other one takes the focus.
     if (act === 'move') /** @type {HTMLElement} */ (box.querySelector(`[data-act="move"][data-step="${el.dataset.step}"]:enabled`) ?? box.querySelector('[data-act="move"]:enabled')).focus()
   }))
