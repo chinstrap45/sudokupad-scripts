@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Auto Color Cells
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.30.18
+// @version      0.30.19
 // @author       ChinStrap
 // @description  Colors cells by digit, with colors you give to groups of digits, and keeps the colors in step as you solve.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/auto-color-cells.html
@@ -916,7 +916,8 @@ ${stack}`;
     draw();
     if (!focused) return;
     const name = (el) => JSON.stringify([el.tagName, { ...el.dataset }]);
-    const successor = [...body.querySelectorAll(TAB_STOPS)].find((el) => !el.disabled && name(el) === name(focused));
+    const successor = [...body.querySelectorAll(TAB_STOPS)].find((el) => !/** @type {HTMLButtonElement} */
+    el.disabled && name(el) === name(focused));
     (successor ?? body.closest(".dialog")).focus({ preventScroll: true });
   }
   function watchDialogClosed(body, onClosed, feature, { doc, win }) {
@@ -3021,7 +3022,7 @@ ${stack}`;
   }
 
   // src/auto-color-cells/auto-color-cells.js
-  var VERSION = "0.30.18";
+  var VERSION = "0.30.19";
   var FEATURES = {
     // Without these the script starts from its preloads and keeps nothing: the mode steps in memory until the page reloads, and the editor is off too.
     saved: { label: "saved settings", needs: { "Framework.getData": "function", "Framework.setData": "function", "Framework.removeData": "function" } },
