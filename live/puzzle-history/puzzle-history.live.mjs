@@ -1,16 +1,16 @@
-// Puzzle History on the recorded SudokuPad: the copy survives a cleared site, the restore bar brings a puzzle back, and Restore all brings
-// every puzzle back; and the dialog's puzzle list, with what the script records of each puzzle. Its puzzles carry an id of their own, since SudokuPad saves every puzzle without one under `progress_undefined`.
+// Puzzle History on the recorded SudokuPad: the copy survives a cleared site and the restore bar brings a puzzle back; and the dialog's
+// puzzle list, its tabs, search and sorts, with what the script records of each puzzle. Its puzzles carry an id of their own, since SudokuPad saves every puzzle without one under `progress_undefined`.
 // Tampermonkey's storage is stood in by `withGmStorage` (live/session.mjs), whose keys these checks leave alone when they clear the site.
 /* global Framework */
 import { describe, it } from 'node:test'
 import { anchor, lmdPage } from '../../test/lmd-page.js'
 import assert from 'node:assert/strict'
 import { clickCell, placeNote, texts } from '../board.mjs'
-import { gotoPuzzle, newPage, PICTURE_CONTEXT, saveSettings, startPuzzle } from '../page.mjs'
+import { ERROR_LOG_KEY, gotoPuzzle, newPage, PICTURE_CONTEXT, saveSettings, startPuzzle } from '../page.mjs'
 import { CLASSIC_SOLUTION, puzzleData, puzzleIdFor, answerTagManager } from '../puzzles.mjs'
 import { PUZZLE_HISTORY_DIALOG } from '../scripts.mjs'
 import { addScripts, GM_PREFIX, installAtIdle, useBrowser } from '../session.mjs'
-import { closeDialogWith, openScriptDialog } from '../settings.mjs'
+import { actButton, closeDialogWith, openScriptDialog } from '../settings.mjs'
 import { settle } from '../settle.mjs'
 
 /** @typedef {import('playwright').Page} Page */
@@ -70,8 +70,28 @@ async function typeDigit (p, row, col, digit) {
 
 const ROWS = `${PUZZLE_HISTORY_DIALOG} li a`
 const openDialog = (p) => openScriptDialog(p, 'Puzzle History', PUZZLE_HISTORY_DIALOG)
-const rowTexts = (p) => p.locator(ROWS).evaluateAll((links) => links.map((link) => [...link.children].map((line) => line.textContent)))
-const stateOf = (line) => line.split(' · ').at(-2)
+// Each row as [title, setter line, state, difficulty, date], an absent part being null.
+const rowTexts = (p) => p.locator(ROWS).evaluateAll((links) => links.map((link) =>
+  ['title', 'setter', 'chip', 'difficulty', 'date'].map((part) => link.querySelector(`.puzzle-history-${part}`)?.textContent ?? null)))
+const titlesOf = async (p) => (await rowTexts(p)).map(([title]) => title)
+const statesOf = async (p) => (await rowTexts(p)).map(([, , state]) => state)
+const TAB = `${PUZZLE_HISTORY_DIALOG} .puzzle-history-tab`
+const tab = (p, name) => p.locator(TAB).filter({ hasText: new RegExp(`^${name}\\d`) })
+// Every tab's text, its count included.
+const tabTexts = (p) => p.locator(TAB).allTextContents()
+const search = (p) => p.locator(`${PUZZLE_HISTORY_DIALOG} input[type=search]`)
+const sortBy = (p, by) => p.locator(`${PUZZLE_HISTORY_DIALOG} select`).selectOption(by)
+const DAY_MS = 24 * 60 * 60 * 1000
+// Backdates a puzzle's saved progress and its copy by whole days.
+const backdate = (p, name, days) => p.evaluate(([prefix, id, ms]) => {
+  const time = Date.now() - ms
+  const progress = JSON.stringify({ ...JSON.parse(window.localStorage.getItem(`progress_${id}`)), time })
+  window.localStorage.setItem(`progress_${id}`, progress)
+  const key = `${prefix}progress_${id}`
+  const held = JSON.parse(window.localStorage.getItem(key))
+  held.data = { text: progress, time }
+  window.localStorage.setItem(key, JSON.stringify(held))
+}, [GM_PREFIX, `history-${name}`, days * DAY_MS])
 const saveAndCopy = (p) => p.evaluate(() => {
   Framework.app.puzzle.saveProgress(true)
   window.dispatchEvent(new PageTransitionEvent('pagehide'))
@@ -105,16 +125,115 @@ describe('Puzzle History', { concurrency: 3 }, () => {
     await p.evaluate((prefix) => window.localStorage.removeItem(`${prefix}record_history-old`), GM_PREFIX)
     await openDialog(p)
     const date = await p.evaluate(() => new Date().toLocaleDateString())
-    const rows = await rowTexts(p)
     const oldLink = await p.locator(ROWS).nth(2).getAttribute('href')
-    assert.deepEqual(rows, [
-      ['Thermo', `by Bob · In progress · ${date}`],
-      ['Ann\'s <b>killer</b>', `by Annika · In progress · ${date}`],
-      [oldLink, `Not known · ${date}`]
-    ])
     assert.equal(oldLink, 'https://sudokupad.app/history-old')
-    await p.locator(`${PUZZLE_HISTORY_DIALOG} input[type=search]`).pressSequentially('NIK')
-    assert.deepEqual((await rowTexts(p)).map(([title]) => title), ['Ann\'s <b>killer</b>'])
+    assert.deepEqual(await rowTexts(p), [
+      ['Thermo', 'by Bob', 'In progress', null, 'Today'],
+      ['Ann\'s <b>killer</b>', 'by Annika', 'In progress', null, 'Today'],
+      ['Unknown puzzle', oldLink, 'Not known', null, 'Today']
+    ])
+    assert.equal(await p.locator(`${ROWS} .puzzle-history-date`).first().getAttribute('title'), date)
+    await search(p).pressSequentially('NIK')
+    assert.deepEqual(await titlesOf(p), ['Ann\'s <b>killer</b>'])
+    assert.deepEqual(await tabTexts(p), ['Recent1', 'In progress1', 'Solved0', 'Not known0', 'Older0'])
+  }))
+
+  it('a puzzle not played for more than 90 days is only in Older, and playing it brings it back', () => withPage(async ({ p, open, add }) => {
+    await add('ann', { metadata: { title: 'Arrows', author: 'Ann' } })
+    await add('old', { metadata: { title: 'Old one', author: 'Cy' } })
+    await play(p, open, 'old')
+    await play(p, open, 'ann')
+    await p.goto(EMPTY_PAGE)
+    await backdate(p, 'old', 91)
+    await open('ann')
+    await openDialog(p)
+    assert.deepEqual(await titlesOf(p), ['Arrows'])
+    assert.deepEqual(await tabTexts(p), ['Recent1', 'In progress1', 'Solved0', 'Not known0', 'Older1'])
+    await tab(p, 'Older').click()
+    assert.deepEqual(await titlesOf(p), ['Old one'])
+    assert.equal(await tab(p, 'Older').getAttribute('aria-pressed'), 'true')
+
+    // A search whose only match is in another tab says where, and the link opens it.
+    await tab(p, 'Recent').click()
+    await search(p).fill('old')
+    const empty = p.locator(`${PUZZLE_HISTORY_DIALOG} li p`)
+    assert.equal(await empty.textContent(), 'No match in Recent. 1 in Older.')
+    await empty.getByRole('button', { name: 'Older' }).click()
+    assert.deepEqual(await titlesOf(p), ['Old one'])
+    assert.equal(await p.evaluate(() => document.activeElement.textContent), 'Older1')
+    await closeDialogWith(p, 'Close', PUZZLE_HISTORY_DIALOG)
+
+    await p.locator('.dialog').waitFor({ state: 'detached' })
+    await play(p, open, 'old')
+    await openDialog(p)
+    assert.deepEqual(await titlesOf(p), ['Old one', 'Arrows'])
+    assert.deepEqual(await tabTexts(p), ['Recent2', 'In progress2', 'Solved0', 'Not known0', 'Older0'])
+  }))
+
+  it('the list opens sorted by last played, and sorts by title and by difficulty', () => withPage(async ({ p, open, add }) => {
+    for (const title of ['beta', 'Alpha', 'Gamma']) {
+      await add(title, { metadata: { title, author: 'Ann' } })
+      await play(p, open, title)
+    }
+    await p.evaluate((prefix) => {
+      for (const [id, level] of [['history-beta', 5], ['history-Gamma', 2]]) window.localStorage.setItem(`${prefix}difficulty_${id}`, JSON.stringify({ v: 0, data: level }))
+    }, GM_PREFIX)
+    await openDialog(p)
+    assert.deepEqual(await titlesOf(p), ['Gamma', 'Alpha', 'beta'])
+    await sortBy(p, 'Title')
+    assert.deepEqual(await titlesOf(p), ['Alpha', 'beta', 'Gamma'])
+    await sortBy(p, 'Difficulty')
+    assert.deepEqual((await rowTexts(p)).map(([title, , , difficulty]) => [title, difficulty]),
+      [['beta', 'Logic Masters difficulty 5'], ['Gamma', 'Logic Masters difficulty 2'], ['Alpha', null]])
+  }))
+
+  it('on a page Dark Page has darkened, the list keeps its dark text on the dialog\'s white', () => withPage(async ({ p, open }) => {
+    await play(p, open, 'first')
+    await addScripts(p, ['dark-page.user.js'])
+    assert.equal(await p.locator('style[id^=dark-page]').count() > 0, true, 'Dark Page is on')
+    await openDialog(p)
+    const styleOf = (selector, property) => p.locator(selector).first().evaluate((el, name) => window.getComputedStyle(el)[name], property)
+    assert.equal(await styleOf('.dialog', 'backgroundColor'), 'rgb(255, 255, 255)')
+    assert.equal(await styleOf(`${PUZZLE_HISTORY_DIALOG} .puzzle-history-title`, 'color'), 'rgb(0, 0, 0)')
+  }))
+
+  it('by keyboard alone, the search, the tabs, the sort, a row, Help and Close are all reached and used', () => withPage(async ({ p, open, ids }) => {
+    await play(p, open, 'first')
+    await openDialog(p)
+    const focused = () => p.evaluate(() => document.activeElement.getAttribute('aria-label') ?? document.activeElement.textContent)
+    const stops = []
+    for (let i = 0; i < 10; i++) {
+      await p.keyboard.press('Tab')
+      stops.push(await focused())
+    }
+    const [searchStop, recent, inProgress, solved, notKnown, older, sort, row, help, close] = stops
+    assert.deepEqual([searchStop, recent, inProgress, solved, notKnown, older, sort, help, close.trim()],
+      ['Search title or setter', 'Recent1', 'In progress1', 'Solved0', 'Not known0', 'Older0', 'Sort by', 'Help', 'Close'])
+    assert.match(row, /live attack/)
+    await p.locator(`${TAB}`).nth(4).focus()
+    await p.keyboard.press('Enter')
+    assert.equal(await tab(p, 'Older').getAttribute('aria-pressed'), 'true')
+    await p.locator(`${TAB}`).nth(0).focus()
+    await p.keyboard.press('Space')
+    await p.locator(ROWS).focus()
+    await Promise.all([p.waitForURL(`https://sudokupad.app/${ids.first}`), p.keyboard.press('Enter')])
+  }))
+
+  it('Help goes to the script\'s section of the homepage, and an error log takes a line above the bottom row', () => withPage(async ({ p, open }) => {
+    await open('first')
+    await p.evaluate((key) => window.localStorage.setItem(key, JSON.stringify([{ time: '2026-12-03T00:00:00.000Z', script: 'puzzle-history', version: '1.0.0', sudokupad: '0.616.0', feature: 'planted', url: 'https://sudokupad.app/', message: 'planted', stack: '' }])), ERROR_LOG_KEY)
+    await openDialog(p)
+    const dialog = p.locator('.dialog')
+    const help = dialog.locator('a', { hasText: /^Help$/ })
+    assert.equal(await help.getAttribute('href'), 'https://chinstrap45.github.io/sudokupad-scripts/#puzzle-history')
+    const close = dialog.locator('.dialog-options button')
+    const version = dialog.locator('.puzzle-history-version')
+    const copyLog = actButton(p, 'copy-error-log')
+    const [link, number, button, log] = await Promise.all([help, version, close, copyLog].map((each) => each.boundingBox()))
+    assert.match(await version.textContent(), /^v\d+\.\d+\.\d+$/)
+    assert.ok(log.y + log.height <= button.y, `the error log is above the bottom row: ${JSON.stringify([log, button])}`)
+    assert.ok(link.x + link.width <= number.x && number.x + number.width < button.x, 'Help, the version, then Close')
+    assert.ok(link.y < button.y + button.height && button.y < link.y + link.height, 'on one row')
   }))
 
   it('a row opens its puzzle in this tab, and the list is the same after the site\'s data is cleared', () => withPage(async ({ p, open, ids }) => {
@@ -127,6 +246,9 @@ describe('Puzzle History', { concurrency: 3 }, () => {
     assert.equal(before[0][0], 'live attack')
     await Promise.all([p.waitForURL(`https://sudokupad.app/${ids.first}`), p.locator(ROWS).click()])
     assert.equal(p.context().pages().length, 1)
+    // Its progress went with the site's data, so the puzzle offers it back.
+    await startPuzzle(p)
+    await p.locator(BAR).waitFor()
     await leaveAndClear(p)
     await open('second')
     await openDialog(p)
@@ -162,10 +284,9 @@ describe('Puzzle History', { concurrency: 3 }, () => {
     await typeDigit(p, 1, 2, '5')
     await saveAndCopy(p)
     await openDialog(p)
-    const date = await p.evaluate(() => new Date().toLocaleDateString())
-    assert.deepEqual((await rowTexts(p)).map(([, line]) => line), [
-      `Logic Masters difficulty 4 · In progress · ${date}`,
-      `In progress · ${date}`
+    assert.deepEqual((await rowTexts(p)).map(([, , state, difficulty]) => [state, difficulty]), [
+      ['In progress', 'Logic Masters difficulty 4'],
+      ['In progress', null]
     ])
   }))
 
@@ -174,7 +295,7 @@ describe('Puzzle History', { concurrency: 3 }, () => {
     await typeDigit(p, 1, 2, '5')
     await p.evaluate(() => Framework.app.puzzle.saveProgress(true))
     await openDialog(p)
-    assert.deepEqual((await rowTexts(p)).map(([title]) => title), ['live attack'])
+    assert.deepEqual(await titlesOf(p), ['live attack'])
   }))
 
   it('opening the list while the bar is up after a move keeps the held copy', () => withPage(async ({ p, open }) => {
@@ -196,7 +317,7 @@ describe('Puzzle History', { concurrency: 3 }, () => {
     await open('solve')
     await solve(p)
     await openDialog(p)
-    assert.equal(stateOf((await rowTexts(p))[0][1]), 'Solved')
+    assert.equal((await statesOf(p))[0], 'Solved')
   }))
 
   it('a solved puzzle opened again keeps its solved mark', () => withPage(async ({ p, open, add }) => {
@@ -211,7 +332,7 @@ describe('Puzzle History', { concurrency: 3 }, () => {
     await p.waitForFunction(() => Framework.app.puzzle.isCompleted())
     assert.equal(await p.locator('.dialog', { hasText: 'already solved' }).count(), 0)
     await openDialog(p)
-    assert.equal(stateOf((await rowTexts(p))[0][1]), 'Solved')
+    assert.equal((await statesOf(p))[0], 'Solved')
   }))
 
   it('a dialog that does not claim a solve does not mark the row solved', () => withPage(async ({ p, open, add }) => {
@@ -223,7 +344,7 @@ describe('Puzzle History', { concurrency: 3 }, () => {
     await closeDialogWith(p, 'OK', '.dialog')
     await saveAndCopy(p)
     await openDialog(p)
-    assert.equal(stateOf((await rowTexts(p))[0][1]), 'In progress')
+    assert.equal((await statesOf(p))[0], 'In progress')
   }))
 
   it('added to a page whose solved puzzle is already up, it records the title and the solved mark', () => withPage(async ({ p, open, add }) => {
@@ -239,7 +360,7 @@ describe('Puzzle History', { concurrency: 3 }, () => {
     await addScripts(late, ['puzzle-history.user.js'])
     await closeDialogWith(late, 'View Solution', '.dialog')
     await openDialog(late)
-    assert.deepEqual((await rowTexts(late)).map(([title, line]) => [title, stateOf(line)]), [['Nearly solved', 'Solved']])
+    assert.deepEqual((await rowTexts(late)).map(([title, , state]) => [title, state]), [['Nearly solved', 'Solved']])
     assert.deepEqual(errors, [])
   }))
 
@@ -257,7 +378,7 @@ describe('Puzzle History', { concurrency: 3 }, () => {
     await solved.waitFor()
     await closeDialogWith(p, 'View Solution', '.dialog')
     await openDialog(p)
-    assert.equal(stateOf((await rowTexts(p))[0][1]), 'Solved')
+    assert.equal((await statesOf(p))[0], 'Solved')
   }))
 
   it('after a move, leaving and clearing the site, the puzzle offers the bar and Restore brings back the replay and the note', () => withPage(async ({ p, open }) => {
@@ -332,40 +453,6 @@ describe('Puzzle History', { concurrency: 3 }, () => {
     assert.equal(await p.locator(BAR).count(), 0)
   }))
 
-  it('Restore all on the puzzle that lost its progress reloads it, and the copy stays the restored one', () => withPage(async ({ p, open }) => {
-    await open('first')
-    await typeDigit(p, 1, 2, '5')
-    await p.evaluate(() => Framework.app.puzzle.saveProgress(true))
-    const replay = await replayOf(p, 'first')
-    await leaveAndClear(p)
-    await open('first')
-    await p.locator(BAR).waitFor()
-    await openScriptDialog(p, 'Puzzle History', PUZZLE_HISTORY_DIALOG)
-    await Promise.all([p.waitForEvent('load'), p.locator('.dialog button').filter({ hasText: /^\s*Restore all\s*$/ }).click()])
-    await startPuzzle(p)
-    assert.equal(await settle(() => digitAt(p, 1, 2), '5'), '5')
-    assert.equal(await replayOf(p, 'first'), replay)
-    assert.equal(await copiedReplay(p, 'first'), replay)
-  }))
-
-  it('Restore all over an older saved board keeps the newer copy through the reload', () => withPage(async ({ p, open }) => {
-    await open('first')
-    await typeDigit(p, 1, 2, '5')
-    await p.evaluate(() => Framework.app.puzzle.saveProgress(true))
-    const older = await saved(p, 'progress_history-first')
-    await typeDigit(p, 3, 3, '7')
-    await p.evaluate(() => Framework.app.puzzle.saveProgress(true))
-    const replay = await replayOf(p, 'first')
-    await p.goto(EMPTY_PAGE)
-    await p.evaluate((text) => window.localStorage.setItem('progress_history-first', text), older)
-    await open('first')
-    await openScriptDialog(p, 'Puzzle History', PUZZLE_HISTORY_DIALOG)
-    await Promise.all([p.waitForEvent('load'), p.locator('.dialog button').filter({ hasText: /^\s*Restore all\s*$/ }).click()])
-    await startPuzzle(p)
-    assert.equal(await settle(() => digitAt(p, 3, 3), '7'), '7')
-    assert.equal(await copiedReplay(p, 'first'), replay)
-  }))
-
   it('a puzzle that has its progress is offered nothing', () => withPage(async ({ p, open }) => {
     await open('first')
     await typeDigit(p, 1, 2, '5')
@@ -375,62 +462,5 @@ describe('Puzzle History', { concurrency: 3 }, () => {
     // The offer is made as the script starts, so by now it would be up: a "nothing happened" window.
     await p.waitForTimeout(500)
     assert.equal(await p.locator(BAR).count(), 0)
-  }))
-
-  it('Restore all on a cleared site brings back every puzzle\'s progress and the notes', () => withPage(async ({ p, open }) => {
-    // The second puzzle first: the note leaves the Text tool picked, which would swallow a digit typed after it.
-    await open('second')
-    await typeDigit(p, 4, 4, '6')
-    await open('first')
-    await typeDigit(p, 1, 2, '5')
-    await placeNote(p, [2.5, 2.5], '15')
-    await p.keyboard.press('Escape')
-    await p.goto(EMPTY_PAGE)
-    const keys = ['progress_history-first', 'progress_history-second', 'svencodes_TextAnywhere_notes_history-first', 'svencodes_TextAnywhere_index']
-    const values = () => Promise.all(keys.map((key) => saved(p, key)))
-    const before = await values()
-    assert.deepEqual(keys.filter((key, i) => before[i] === null), [])
-    await leaveAndClear(p)
-
-    await gotoPuzzle(p)
-    await startPuzzle(p)
-    await openScriptDialog(p, 'Puzzle History', PUZZLE_HISTORY_DIALOG)
-    await p.locator(PUZZLE_HISTORY_DIALOG).filter({ hasText: '2 puzzles backed up' }).waitFor()
-    await p.locator('.dialog button').filter({ hasText: /^\s*Restore all\s*$/ }).click()
-    await p.locator('.dialog [data-role="settings-status"]').filter({ hasText: 'Restored 2 puzzles.' }).waitFor()
-    const [row, status] = await Promise.all(['[class$="title-row"]', '[data-role="settings-status"]'].map((each) => p.locator(`.dialog ${each}`).boundingBox()))
-    assert.equal(status.y >= row.y + row.height, true, `the status is under the title row: ${JSON.stringify([row, status])}`)
-    const replays = (texts) => texts.slice(0, 2).map((text) => JSON.parse(text).replay)
-    const after = await values()
-    assert.deepEqual(replays(after), replays(before))
-    assert.deepEqual(after.slice(2), before.slice(2))
-    await closeDialogWith(p, 'Close', PUZZLE_HISTORY_DIALOG)
-  }))
-  it('a Restore all cut short by a full browser keeps its error up, and reloads when the dialog closes', () => withPage(async ({ p, open }) => {
-    // The second puzzle first, so the open puzzle's copy is the newer one and is written before the browser refuses the other.
-    await open('second')
-    await typeDigit(p, 4, 4, '6')
-    await saveAndCopy(p)
-    await open('first')
-    await typeDigit(p, 1, 2, '5')
-    await saveAndCopy(p)
-    await leaveAndClear(p)
-    await open('first')
-    await openScriptDialog(p, 'Puzzle History', PUZZLE_HISTORY_DIALOG)
-    await p.evaluate(() => {
-      const { Storage } = window
-      const setItem = Storage.prototype.setItem
-      Storage.prototype.setItem = function (key, text) {
-        if (/^progress_history-second$/.test(key)) throw new DOMException('full', 'QuotaExceededError')
-        return setItem.call(this, key, text)
-      }
-      window.addEventListener('pagehide', () => window.sessionStorage.setItem('puzzle-history-test-unloaded', '1'))
-    })
-    await p.locator('.dialog button').filter({ hasText: /^\s*Restore all\s*$/ }).click()
-    await p.locator('.dialog [data-role="settings-status"]').filter({ hasText: 'the browser has no room' }).waitFor()
-    assert.equal(await p.evaluate(() => window.sessionStorage.getItem('puzzle-history-test-unloaded')), null)
-    await Promise.all([p.waitForEvent('load'), p.keyboard.press('Escape')])
-    await startPuzzle(p)
-    assert.equal(await settle(() => digitAt(p, 1, 2), '5'), '5')
   }))
 })

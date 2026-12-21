@@ -2,7 +2,7 @@
 require('./fake-page-storage.js')
 const test = require('node:test')
 const assert = require('node:assert/strict')
-const { isCopied, nextCopy, puzzleCopies, restoreWrites, savedTime, rowState, puzzleRows, filterRows, readPuzzlePage } = require('../src/puzzle-history/puzzle-history.js')
+const { isCopied, nextCopy, puzzleCopies, restoreWrites, savedTime, rowState, puzzleRows, filterRows, isInTab, tabCounts, sortRows, relativeDate, readPuzzlePage } = require('../src/puzzle-history/puzzle-history.js')
 const { lmdPage, anchor } = require('./lmd-page.js')
 
 const INDEX = 'svencodes_TextAnywhere_index'
@@ -37,21 +37,16 @@ test('notes are copied when they change, and the index copy keeps every puzzle i
   assert.deepEqual(nextCopy(INDEX, '["def","ghi"]', { text: '["abc","def"]', time: 5 }, 999), { text: '["abc","def","ghi"]', time: 999 })
 })
 
-test('a restore writes what is missing or older, newest first, and merges the index', () => {
+test('a restore writes saved progress over what is there, notes that are missing, and merges the index', () => {
   /** @type {[string, { text: string, time: number }][]} */
   const copies = [
-    ['progress_old', { text: progress(10), time: 10 }],
-    ['progress_newer', { text: progress(30), time: 30 }],
-    ['progress_behind', { text: progress(20), time: 20 }],
+    ['progress_abc', { text: progress(10), time: 10 }],
     [NOTES, { text: '[1]', time: 5 }],
     [INDEX, { text: '["abc"]', time: 1 }]
   ]
-  assert.deepEqual(restoreWrites(copies, reader({})), [
-    ['progress_newer', progress(30)], ['progress_behind', progress(20)], ['progress_old', progress(10)], [NOTES, '[1]'], [INDEX, '["abc"]']
-  ])
-  assert.deepEqual(restoreWrites(copies, reader({ progress_old: progress(11), progress_newer: progress(30), progress_behind: progress(19), [NOTES]: '[2]', [INDEX]: '["def"]' })), [
-    ['progress_behind', progress(20)], [INDEX, '["abc","def"]']
-  ])
+  assert.deepEqual(restoreWrites(copies, reader({})), [['progress_abc', progress(10)], [NOTES, '[1]'], [INDEX, '["abc"]']])
+  assert.deepEqual(restoreWrites(copies, reader({ progress_abc: progress(11), [NOTES]: '[2]', [INDEX]: '["def"]' })), [['progress_abc', progress(10)], [INDEX, '["abc","def"]']])
+  assert.deepEqual(restoreWrites(copies, reader({ [INDEX]: '["abc"]' })), [['progress_abc', progress(10)], [NOTES, '[1]']])
 })
 
 test('one puzzle\'s restore takes its progress, notes and place in the index, and no other puzzle\'s', () => {
@@ -89,7 +84,7 @@ test('the puzzle list has one row a progress copy, newest last played first, wit
   ], (id) => records[id], () => undefined)
   assert.deepEqual(rows, [
     { title: '', setter: '', href: 'https://sudokupad.app/new', state: 'Not known', time: 3 },
-    { title: '', setter: '', href: 'https://sudokupad.app/short%20one', state: 'Not known', time: 2 },
+    { title: '', setter: '', shortid: 'short one', href: 'https://sudokupad.app/short%20one', state: 'Not known', time: 2 },
     { title: 'Old one', setter: 'Ann', href: 'https://sudokupad.app/old-link', state: 'Solved', time: 1 }
   ])
 })
@@ -103,6 +98,40 @@ test('the search keeps the rows whose title or setter holds the typed text, case
   assert.deepEqual(filterRows(rows, 'two'), [rows[1]])
   assert.deepEqual(filterRows(rows, '  '), rows)
   assert.deepEqual(filterRows(rows, 'zed'), [])
+})
+
+const DAY = 24 * 60 * 60 * 1000
+const NOW = new Date(2026, 5, 15, 12).getTime()
+const listed = (days, extra = {}) => /** @type {any} */ ({ title: '', setter: '', href: 'https://sudokupad.app/x', state: 'Not known', time: NOW - days * DAY, ...extra })
+
+test('a puzzle last played 90 days ago or less is in Recent and in its state\'s tab, and an older one only in Older', () => {
+  const tabsOf = (row) => /** @type {const} */ (['Recent', 'In progress', 'Solved', 'Not known', 'Older']).filter((tab) => isInTab(row, tab, NOW))
+  assert.deepEqual(tabsOf(listed(90, { state: 'Solved' })), ['Recent', 'Solved'])
+  assert.deepEqual(tabsOf(listed(0, { state: 'In progress' })), ['Recent', 'In progress'])
+  assert.deepEqual(tabsOf(listed(1)), ['Recent', 'Not known'])
+  assert.deepEqual(tabsOf(listed(90.001, { state: 'Solved' })), ['Older'])
+})
+
+test('each tab counts the rows it holds', () => {
+  const rows = [listed(0, { state: 'Solved' }), listed(1, { state: 'In progress' }), listed(100), listed(200, { state: 'Solved' })]
+  assert.deepEqual(tabCounts(rows, NOW), { Recent: 2, 'In progress': 1, Solved: 1, 'Not known': 0, Older: 2 })
+})
+
+test('rows sort by last played, by title and by difficulty, untitled and unrated ones last', () => {
+  const rows = [
+    listed(3, { title: 'beta', difficulty: 2 }), listed(1), listed(2, { title: 'Alpha' }), listed(4, { title: 'Gamma', difficulty: 5 })
+  ]
+  const titles = (by) => sortRows(rows, by).map((row) => row.title)
+  assert.deepEqual(titles('Last played'), ['', 'Alpha', 'beta', 'Gamma'])
+  assert.deepEqual(titles('Title'), ['Alpha', 'beta', 'Gamma', ''])
+  assert.deepEqual(titles('Difficulty'), ['Gamma', 'beta', '', 'Alpha'])
+  assert.equal(rows[0].title, 'beta', 'the given list is left alone')
+})
+
+test('a date reads by calendar days: today, yesterday, then days, weeks, months and years', () => {
+  const ago = (days, hours = 0) => relativeDate(new Date(2026, 5, 15 - days, 12 - hours).getTime(), NOW)
+  assert.deepEqual([ago(0), ago(0, 11), ago(1, -11), ago(2), ago(6), ago(7), ago(29), ago(30), ago(364), ago(365), ago(800)],
+    ['Today', 'Today', 'Yesterday', '2 days ago', '6 days ago', '1 wk ago', '4 wk ago', '1 mo ago', '12 mo ago', '1 yr ago', '2 yr ago'])
 })
 
 test('a Logic Masters puzzle page gives its difficulty and the id of each SudokuPad link in the setter\'s text', () => {
@@ -182,7 +211,7 @@ test('opening a puzzle with no id by another link resets solved, and a puzzle wi
   assert.equal(recordOf('abc').solved, true)
 })
 
-test('the rewrite at pagehide writes only the keys it is given, and every written key is held from the copier', async (t) => {
+test('a restore\'s rewrite at pagehide writes every value again, and every written key is held from the copier', async (t) => {
   const page = /** @type {any} */ (globalThis)
   const before = { window: page.window }
   t.after(() => Object.assign(page, before))
@@ -191,8 +220,8 @@ test('the rewrite at pagehide writes only the keys it is given, and every writte
   page.window = { localStorage: { setItem: (key, text) => { stored[key] = text } }, addEventListener: (name, fn) => { listeners[name] = fn }, location: { reload () {} } }
   const { reloadWith } = await import('../src/puzzle-history/backups.js')
   const held = new Set()
-  reloadWith([['progress_own', 'a'], ['progress_other', 'b'], [INDEX, 'c']], held, ['progress_own', INDEX])
-  assert.deepEqual([...held], ['progress_own', 'progress_other', INDEX])
+  reloadWith([['progress_own', 'a'], [INDEX, 'c']], held)
+  assert.deepEqual([...held], ['progress_own', INDEX])
   listeners.pagehide()
   assert.deepEqual(stored, { progress_own: 'a', [INDEX]: 'c' })
 })

@@ -189,7 +189,7 @@ export const SCRIPTS = [
         window.dispatchEvent(new PageTransitionEvent('pagehide'))
       })
       await openScriptDialog(p, 'Puzzle History', PUZZLE_HISTORY_DIALOG)
-      await p.locator(PUZZLE_HISTORY_DIALOG).filter({ hasText: '1 puzzle backed up' }).waitFor()
+      await p.locator(`${PUZZLE_HISTORY_DIALOG} li a`).waitFor()
       await closeDialogWith(p, 'Close', PUZZLE_HISTORY_DIALOG)
     }
   },

@@ -140,12 +140,13 @@ The full reference, with the page attributes that name the r1c1 cell, is [docs/a
 
 - It copies each puzzle's saved progress and Text Anywhere's notes into Tampermonkey's storage when a puzzle page loads, when the page is hidden, every 60 seconds, and when you open its list in SudokuPad's settings. A newer save replaces the copy; an older one does not.
 - A puzzle that opens with no saved progress but has a copy shows a bar at the bottom: **Restore your progress (saved date)**. Restore writes the progress back, over any move made while the bar was up, with that puzzle's notes that are missing, and reloads the page. While the bar is up, the copy is not replaced by what you do on the board. The × dismisses it for that copy: the bar comes back only for a newer save.
-- Its entry in SudokuPad's settings lists every puzzle with a copy of its saved progress, newest last played first: its title, setter, Logic Masters difficulty, state and the date it was last played, with a search box over title and setter. A row is a link to the puzzle.
+- Its entry in SudokuPad's settings lists every puzzle with a copy of its saved progress: its title, setter, state, Logic Masters difficulty and when it was last played. A row is a link to the puzzle. A search box over title and setter narrows the list, and each tab's count follows it.
+  - **Recent** holds the puzzles last played within 90 days, and **In progress**, **Solved** and **Not known** split it by state. **Older** holds the rest; playing one brings it back.
+  - **Sort** by last played (newest first, what the list opens with), title, or difficulty (hardest first, unrated last).
   - **Solved**: SudokuPad showed its solved dialog with the script on, or its "already solved" dialog on a reload, which it shows while its Hide Already Solved setting is on, as it is unless you turn it off.
   - **In progress**: the puzzle has been opened with the script on and no solved dialog was seen.
-  - **Not known**: the script has not seen the puzzle open, so the row shows its link in place of a title. A puzzle you solved before this version is In progress or Not known until one of those dialogs shows again.
+  - **Not known**: the script has not seen the puzzle open, so the row reads Unknown puzzle, with its short id or its link. A puzzle you solved before this version is In progress or Not known until one of those dialogs shows again.
   - **Difficulty**: open a puzzle's Logic Masters page with the script on, and the row of a puzzle played from a short SudokuPad link in the setter's text shows that page's rating, as **Logic Masters difficulty 4**. A row shows none for a puzzle whose page was never opened or was not yet rated, or whose Logic Masters link is a long one that carries the whole puzzle or a tinyurl one. On logic-masters.de the script does nothing else, and it requests no page.
-- **Restore all**, in the same dialog, writes back every copy the browser has lost, and never replaces a newer save with an older copy. A note you deleted comes back too, if its puzzle's notes are gone from the browser altogether, and so does a puzzle you restarted.
 - The copies live in the script's own Tampermonkey storage, in this browser profile. Removing the script removes them. The dev copy keeps its own.
 - SudokuPad's native apps run no userscripts, so their progress is not copied.
 

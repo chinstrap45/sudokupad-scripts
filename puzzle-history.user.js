@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Puzzle History
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.1.26
+// @version      0.1.34
 // @author       ChinStrap
 // @description  Keeps a copy of your saved progress and Text Anywhere notes in Tampermonkey's storage, outside the browser's site data, and offers to restore it.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/
@@ -48,13 +48,17 @@ var __exports = (() => {
     VERSION: () => VERSION,
     filterRows: () => filterRows,
     isCopied: () => isCopied,
+    isInTab: () => isInTab,
     nextCopy: () => nextCopy,
     puzzleCopies: () => puzzleCopies,
     puzzleRows: () => puzzleRows,
     readPuzzlePage: () => readPuzzlePage,
+    relativeDate: () => relativeDate,
     restoreWrites: () => restoreWrites,
     rowState: () => rowState,
-    savedTime: () => savedTime
+    savedTime: () => savedTime,
+    sortRows: () => sortRows,
+    tabCounts: () => tabCounts
   });
 
   // lib/boot.js
@@ -628,8 +632,8 @@ ${stack}`;
       `${row} a:focus-visible, ${row} button:focus-visible { outline: 2px solid ${SUDOKUPAD_PURPLE} !important; outline-offset: 2px; }`
     ].join("\n");
   }
-  function renderBottomRow({ prefix, name, version, detailsPage }) {
-    const help = detailsPage ? `<a href="${HOMEPAGE_URL}${detailsPage}" target="_blank" rel="noopener">Help: the ${name} page</a>` : `<a href="${HOMEPAGE_URL}" target="_blank" rel="noopener">All scripts and help</a>`;
+  function renderBottomRow({ prefix, name, version, detailsPage, section }) {
+    const help = detailsPage ? `<a href="${HOMEPAGE_URL}${detailsPage}" target="_blank" rel="noopener">Help: the ${name} page</a>` : `<a href="${HOMEPAGE_URL}${section ? `#${section}` : ""}" target="_blank" rel="noopener">Help</a>`;
     return `<style>${bottomRowCss(prefix)}</style><div class="${prefix}bottom-row">${help}<span ${ERROR_LOG_ATTRIBUTE} hidden><button type="button" data-act="copy-error-log">Copy error log</button><button type="button" data-act="clear-error-log">Clear error log</button></span><small class="${prefix}version">v${version} by ${AUTHOR}</small></div>`;
   }
   function showErrorLogLinks(dialog, win) {
@@ -808,19 +812,6 @@ ${stack}`;
   function setOffNote(dialog, off) {
     dialog.querySelector(`[${OFF_NOTE_ATTRIBUTE}]`).textContent = off.length > 0 ? `Off because SudokuPad changed: ${off.join(", ")}` : "";
   }
-  function watchDialogClosed(body, onClosed, feature, { doc, win }) {
-    const observer = new win.MutationObserver(() => {
-      if (body.isConnected) return;
-      observer.disconnect();
-      if (!feature.off) return feature.run(onClosed);
-      try {
-        onClosed();
-      } catch (error) {
-        console.warn("could not undo what the settings dialog previewed:", error);
-      }
-    });
-    observer.observe(doc.body, { childList: true, subtree: true });
-  }
   var TAB_STOPS = "a[href], button, input, select, textarea, [tabindex]";
   function keepFocusInDialog(dialog, name, doc) {
     for (const [attribute, value] of [["role", "dialog"], ["aria-modal", "true"], ["aria-label", name]]) dialog.setAttribute(attribute, value);
@@ -984,14 +975,10 @@ ${stack}`;
     return next === null || held?.text === next ? null : { text: next, time: now };
   }
   function restoreWrites(copies, read) {
-    return [...copies].sort(([, a], [, b]) => b.time - a.time).flatMap(([key, copy]) => {
-      const current = read(key);
+    return copies.flatMap(([key, copy]) => {
+      const current = isProgress(key) ? null : read(key);
       const write = [[key, copy.text]];
       if (current === null) return write;
-      if (isProgress(key)) {
-        const time = savedTime(current);
-        return time !== null && time < copy.time ? write : [];
-      }
       if (key !== NOTES_INDEX_KEY) return [];
       const merged = mergedIndex(copy.text, current);
       return merged === null || merged === current ? [] : [[key, merged]];
@@ -1001,7 +988,6 @@ ${stack}`;
     const notesKey = puzzleKey(puzzleId, href);
     return [PROGRESS_PREFIX + puzzleId, SAVED_NOTES + notesKey, SAVED_CHANGES + notesKey];
   }
-  var puzzleReloadKeys = (puzzleId, href) => [...puzzleSavedKeys(puzzleId, href), NOTES_INDEX_KEY];
   function puzzleCopies(lookUp, puzzleId, href) {
     const notesKey = puzzleKey(puzzleId, href);
     const held = puzzleSavedKeys(puzzleId, href).flatMap((key) => {
@@ -1066,10 +1052,9 @@ ${stack}`;
     }
     return written;
   }
-  function reloadWith(writes, held, rewrite) {
+  function reloadWith(writes, held) {
     writes.forEach(([key]) => held.add(key));
-    const again = rewrite ? writes.filter(([key]) => rewrite.includes(key)) : writes;
-    window.addEventListener("pagehide", () => writeSaved(again));
+    window.addEventListener("pagehide", () => writeSaved(writes));
     window.location.reload();
   }
   var dismissedKey = (key) => `dismissed_copy_${key}`;
@@ -1077,6 +1062,16 @@ ${stack}`;
   var rememberDismissed = (key, time) => saveEnveloped(gmStore, dismissedKey(key), time);
 
   // src/puzzle-history/puzzle-list.js
+  var RECENT_DAYS = 90;
+  var DAY_MS = 24 * 60 * 60 * 1e3;
+  var TABS = (
+    /** @type {const} */
+    ["Recent", "In progress", "Solved", "Not known", "Older"]
+  );
+  var SORTS = (
+    /** @type {const} */
+    ["Last played", "Title", "Difficulty"]
+  );
   function rowState(record) {
     if (record?.solved) return "Solved";
     return typeof record?.title === "string" ? "In progress" : "Not known";
@@ -1096,6 +1091,7 @@ ${stack}`;
         ...difficulty && { difficulty },
         title: record?.title ?? "",
         setter: record?.setter ?? "",
+        ...shortid && { shortid },
         href: record?.link ?? `https://sudokupad.app/${encodeURI(shortid || puzzleId)}`,
         state: rowState(record),
         time: copy.time
@@ -1106,62 +1102,177 @@ ${stack}`;
     const wanted = query.trim().toLowerCase();
     return rows.filter(({ title, setter }) => [title, setter].some((text) => text.toLowerCase().includes(wanted)));
   }
+  function isInTab({ state, time }, tab, now) {
+    const older = now - time > RECENT_DAYS * DAY_MS;
+    if (tab === "Older") return older;
+    return !older && (tab === "Recent" || state === tab);
+  }
+  var tabCounts = (rows, now) => (
+    /** @type {any} */
+    Object.fromEntries(TABS.map((tab) => [tab, rows.filter((row) => isInTab(row, tab, now)).length]))
+  );
+  var ORDERS = {
+    "Last played": (a, b) => b.time - a.time,
+    // An untitled row goes last.
+    Title: (a, b) => Number(!a.title) - Number(!b.title) || a.title.localeCompare(b.title, void 0, { sensitivity: "base" }),
+    // Hardest first, an unrated row last.
+    Difficulty: (a, b) => (b.difficulty ?? 0) - (a.difficulty ?? 0)
+  };
+  var sortRows = (rows, by) => [...rows].sort((a, b) => ORDERS[by](a, b) || b.time - a.time);
+  function relativeDate(time, now) {
+    const startOfDay = (ms) => new Date(ms).setHours(0, 0, 0, 0);
+    const days = Math.round((startOfDay(now) - startOfDay(time)) / DAY_MS);
+    if (days < 1) return "Today";
+    if (days === 1) return "Yesterday";
+    if (days < 7) return `${days} days ago`;
+    if (days < 30) return `${Math.floor(days / 7)} wk ago`;
+    if (days < 365) return `${Math.max(1, Math.floor(days / 30))} mo ago`;
+    return `${Math.floor(days / 365)} yr ago`;
+  }
 
   // src/puzzle-history/dialog.js
   var PREFIX = "puzzle-history-";
   var BODY_ID = `${PREFIX}dialog`;
-  var puzzles = (count) => `${count} puzzle${count === 1 ? "" : "s"}`;
-  function restoreAll(dialog, held, entry) {
-    const writes = restoreWrites(allCopies(), savedText);
-    const puzzleId = Framework.app?.puzzle?.puzzleId;
-    const written = writeSaved(writes);
-    const restored = writes.slice(0, written);
-    const count = restored.filter(([key]) => isProgress(key)).length;
-    const full = written < writes.length;
-    setDialogStatus(dialog, `Restored ${puzzles(count)}${full ? "; the browser has no room for the rest" : ""}.`, { error: full });
-    const own = puzzleSavedKeys(puzzleId, window.location.href);
-    if (!restored.some(([key]) => own.includes(key))) return;
-    const reload = () => reloadWith(restored, held, puzzleReloadKeys(puzzleId, window.location.href));
-    if (!full) return reload();
-    watchDialogClosed(dialog, reload, entry, { doc: document, win: window });
-  }
+  var inBody = (selector) => `#${BODY_ID} ${selector}`;
+  var CHIPS = { "In progress": ["#8a5200", "#fdf1dc"], Solved: ["#17663a", "#e3f4e9"], "Not known": ["#555", "#eee"] };
+  var LINK_BUTTON = `${BARE_BUTTON} font: inherit !important; font-size: .85rem !important; color: ${SUDOKUPAD_PURPLE} !important; line-height: ${MIN_TARGET_PX}px !important;`;
   var LIST_CSS = [
-    `#${BODY_ID} input[type=search] { box-sizing: border-box; width: 100%; margin: 0 0 6px; padding: 4px 8px; font: inherit; }`,
-    `#${BODY_ID} ul { max-height: 35vh; overflow-y: auto; margin: 0; padding: 0; list-style: none; text-align: left; }`,
-    `#${BODY_ID} li a { display: block; padding: 4px 6px; border-bottom: 1px solid rgba(128, 128, 128, .3); color: inherit; text-decoration: none; }`,
-    `#${BODY_ID} li a:hover { background: rgba(128, 128, 128, .15); }`,
-    `#${BODY_ID} li a:focus-visible { outline: 2px solid ${SUDOKUPAD_PURPLE}; outline-offset: -2px; }`,
+    `#${BODY_ID} { width: 32rem; max-width: 100%; text-align: left; }`,
+    `${inBody("input[type=search]")} { box-sizing: border-box; width: 100%; margin: 0 0 6px; padding: 6px 10px; font: inherit; border: 1px solid #ccc; border-radius: 8px; }`,
+    `${inBody(`.${PREFIX}line`)} { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; border-bottom: 1px solid ${DIALOG_RULE}; }`,
+    `${inBody(`.${PREFIX}tabs`)} { display: flex; flex-wrap: wrap; }`,
+    `${inBody(`.${PREFIX}tabs button`)} { ${LINK_BUTTON} padding: 0 5px !important; border-bottom: 3px solid transparent !important; white-space: nowrap; }`,
+    `${inBody(`.${PREFIX}tabs button[aria-pressed="true"]`)} { font-weight: 700 !important; border-bottom-color: ${SUDOKUPAD_PURPLE} !important; }`,
+    `${inBody(`.${PREFIX}tabs button span`)} { margin-left: 4px; font-size: .75rem; opacity: .6; }`,
+    `${inBody(`.${PREFIX}line select`)} { margin-left: auto; border-color: transparent; color: ${SUDOKUPAD_PURPLE}; font-size: .85rem; }`,
+    `${inBody("button:focus-visible")}, ${inBody("select:focus-visible")}, ${inBody("input:focus-visible")} { outline: 2px solid ${SUDOKUPAD_PURPLE} !important; outline-offset: -2px; }`,
+    `${inBody("ul")} { height: min(24rem, 42vh); overflow-y: auto; margin: 0; padding: 0; list-style: none; }`,
+    `${inBody("li a")} { display: flex; align-items: center; gap: 12px; padding: 7px 6px; border-bottom: 1px solid ${DIALOG_RULE}; color: inherit; text-decoration: none; }`,
+    `${inBody("li a:hover")} { background: #f7f1fb; }`,
+    `${inBody("li a:focus-visible")} { outline: 2px solid ${SUDOKUPAD_PURPLE}; outline-offset: -2px; }`,
+    // Where the puzzle's picture goes.
+    `${inBody(`.${PREFIX}tile`)} { position: relative; flex: none; box-sizing: border-box; width: 56px; height: 56px; border: 1px solid #ddd; border-radius: 5px; background: #f6f6f6; }`,
+    `${inBody(`.${PREFIX}tick`)} { position: absolute; right: -4px; bottom: -4px; width: 16px; height: 16px; border: 2px solid #fff; border-radius: 50%; background: #17663a; color: #fff; font-size: 11px; line-height: 16px; text-align: center; }`,
+    `${inBody(`.${PREFIX}about`)} { flex: 1; min-width: 0; }`,
     // A puzzle's link can run to thousands of characters.
-    `#${BODY_ID} li span { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }`,
-    `#${BODY_ID} li span + span { font-size: .8rem; opacity: .75; }`
+    `${inBody(`.${PREFIX}about > span`)} { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }`,
+    `${inBody(`.${PREFIX}title`)} { font-weight: 700; }`,
+    `${inBody(`.${PREFIX}setter`)}, ${inBody(`.${PREFIX}difficulty`)}, ${inBody(`.${PREFIX}date`)} { font-size: .8rem; color: ${TITLE_MUTED}; }`,
+    `${inBody(`.${PREFIX}unknown :is(.${PREFIX}title, .${PREFIX}setter)`)} { font-style: italic; font-weight: 400; color: ${TITLE_MUTED}; }`,
+    `${inBody(`.${PREFIX}chip`)} { display: inline-block; margin-right: 8px; padding: 1px 8px; border-radius: 9px; font-size: .75rem; font-weight: 700; }`,
+    ...Object.entries(CHIPS).map(([state, [ink, face]]) => `${inBody(`.${PREFIX}chip[data-state="${state}"]`)} { color: ${ink}; background: ${face}; }`),
+    `${inBody(`.${PREFIX}date`)} { flex: none; }`,
+    `${inBody("li p")} { margin: 16px 6px; color: ${TITLE_MUTED}; }`,
+    `${inBody("li p button")} { ${LINK_BUTTON} display: inline !important; padding: 0 !important; text-decoration: underline !important; }`,
+    // The bottom row: Help and the version at its left, Close at its right.
+    `.${PREFIX}help { display: flex; align-items: baseline; gap: 6px; margin-right: auto; font-size: .8rem; color: ${TITLE_MUTED}; }`,
+    `.${PREFIX}help a { color: ${TITLE_MUTED} !important; line-height: ${MIN_TARGET_PX}px; }`,
+    `.${PREFIX}help .${PREFIX}version { margin: 0; }`
   ].join("\n");
-  function rowElement({ title, setter, href, difficulty, state, time }) {
-    const link = document.createElement("a");
+  function element(tag, className, text, ...children) {
+    const node = document.createElement(tag);
+    if (className) node.className = PREFIX + className;
+    if (text) node.textContent = text;
+    node.append(...children);
+    return node;
+  }
+  function rowElement(now, row) {
+    const { title, setter, href, shortid, difficulty, state, time } = row;
+    const unknown = !title && state === "Not known";
+    const tile = element("span", "tile", "");
+    if (state === "Solved") tile.append(element("span", "tick", "\u2713"));
+    tile.setAttribute("aria-hidden", "true");
+    const chip = element("span", "chip", state);
+    chip.dataset.state = state;
+    const facts = element("span", "facts", "", chip);
+    if (difficulty) facts.append(element("span", "difficulty", `Logic Masters difficulty ${difficulty}`));
+    const about = element("span", "about", "", element("span", "title", unknown ? "Unknown puzzle" : title || href));
+    if (unknown) about.append(element("span", "setter", shortid || href));
+    else if (setter) about.append(element("span", "setter", `by ${setter}`));
+    about.append(facts);
+    const date = element("span", "date", relativeDate(time, now));
+    date.title = new Date(time).toLocaleDateString();
+    const link = (
+      /** @type {HTMLAnchorElement} */
+      element("a", unknown ? "unknown" : "", "", tile, about, date)
+    );
     link.href = href;
-    const line = (text) => {
-      const span = document.createElement("span");
-      span.textContent = text;
-      link.append(span);
-    };
-    line(title || href);
-    line([setter && `by ${setter}`, difficulty && `Logic Masters difficulty ${difficulty}`, state, new Date(time).toLocaleDateString()].filter(Boolean).join(" \xB7 "));
-    const item = document.createElement("li");
-    item.append(link);
-    return item;
+    return element("li", "", "", link);
   }
-  function showList(body, rows) {
-    if (rows.length === 0) return;
-    const search = document.createElement("input");
-    search.type = "search";
-    search.placeholder = "Search by title or setter";
+  function showList(body, rows, now) {
+    const search = element("input", "search", "");
+    Object.assign(search, { type: "search", placeholder: "Search title or setter" });
     search.setAttribute("aria-label", search.placeholder);
-    const list = document.createElement("ul");
-    const draw = () => list.replaceChildren(...filterRows(rows, search.value).map(rowElement));
+    const sort = (
+      /** @type {HTMLSelectElement} */
+      element("select", "sort", "", ...SORTS.map((by) => element("option", "", by)))
+    );
+    sort.setAttribute("aria-label", "Sort by");
+    const list = element("ul", "", "");
+    let open = TABS[0];
+    const buttons = TABS.map((tab) => {
+      const button = element("button", "tab", tab, element("span", "", ""));
+      button.setAttribute("type", "button");
+      button.addEventListener("click", () => show(tab));
+      return button;
+    });
+    const draw = () => {
+      const found = filterRows(
+        rows,
+        /** @type {HTMLInputElement} */
+        search.value
+      );
+      const counts = tabCounts(found, now);
+      TABS.forEach((tab, i) => {
+        buttons[i].setAttribute("aria-pressed", String(tab === open));
+        buttons[i].lastElementChild.textContent = String(counts[tab]);
+      });
+      const shown = sortRows(
+        found.filter((row) => isInTab(row, open, now)),
+        /** @type {typeof SORTS[number]} */
+        sort.value
+      );
+      list.replaceChildren(...shown.length > 0 ? shown.map((row) => rowElement(now, row)) : [emptyElement(counts)]);
+    };
+    const show = (tab) => {
+      open = tab;
+      draw();
+      list.scrollTop = 0;
+    };
+    const emptyElement = (counts) => {
+      const searching = (
+        /** @type {HTMLInputElement} */
+        search.value.trim() !== ""
+      );
+      const note = element("p", "", searching ? `No match in ${open}.` : `No puzzle in ${open}.`);
+      const elsewhere = TABS.find((tab) => counts[tab] > 0);
+      if (elsewhere) {
+        const link = element("button", "", elsewhere);
+        link.setAttribute("type", "button");
+        link.addEventListener("click", () => {
+          show(elsewhere);
+          buttons[TABS.indexOf(elsewhere)].focus();
+        });
+        note.append(` ${counts[elsewhere]} in `, link, ".");
+      }
+      return element("li", "", "", note);
+    };
+    for (const type of ["keydown", "keyup"]) {
+      body.addEventListener(type, (event) => {
+        if (event.key === "Enter" || event.key === " ") event.stopPropagation();
+      });
+    }
     search.addEventListener("input", draw);
+    sort.addEventListener("change", draw);
     draw();
-    body.querySelector("p").after(search, list);
+    body.append(search, element("div", "line", "", element("div", "tabs", "", ...buttons), sort), list);
   }
-  function createDialog(guard, { name, version, held, copy }) {
+  function joinBottomRow(dialog, version) {
+    const small = dialog.querySelector(`.${PREFIX}version`);
+    small.textContent = `v${version}`;
+    dialog.querySelector(".dialog-options").prepend(element("span", "help", "", dialog.querySelector(`.${PREFIX}bottom-row a`), " \xB7 ", small));
+  }
+  function createDialog(guard, { name, version, copy }) {
     const entry = guard.features.settings;
     const dialogs = guard.dialogsFor(entry);
     return function openDialog() {
@@ -1169,19 +1280,15 @@ ${stack}`;
       writeStyle(`${PREFIX}list-style`, LIST_CSS);
       copy();
       const rows = puzzleRows(allCopies(), recordOf, difficultyOf);
-      const close = (press) => closeDialogKeepingGrid(dialogs, press, window);
-      const buttons = [
-        { content: "Restore all", role: "save", handler: () => entry.run(() => restoreAll(document.getElementById(BODY_ID).closest(".dialog"), held, entry)) },
-        { content: "Close", role: "cancel", handler: close }
-      ];
+      const buttons = [{ content: "Close", role: "save", handler: (press) => closeDialogKeepingGrid(dialogs, press, window) }];
       dialogs.showDialog({
         centerOverBoard: true,
         parts: [
           { tag: "text", innerHTML: renderDialogTitle({ prefix: PREFIX, name, copyPaste: false }) },
           { tag: "text", innerHTML: `<div class="${PREFIX}off-note" ${OFF_NOTE_ATTRIBUTE}></div>` },
-          { tag: "text", innerHTML: `<div id="${BODY_ID}"><p>${puzzles(rows.length)} backed up. Restore all writes back every saved progress and note that this browser has lost.</p></div>` },
-          { tag: "options", options: buttons.map(({ content, handler }) => ({ tag: "button", content, handler })) },
-          { tag: "text", innerHTML: renderBottomRow({ prefix: PREFIX, name, version }) }
+          { tag: "text", innerHTML: `<div id="${BODY_ID}"></div>` },
+          { tag: "text", innerHTML: renderBottomRow({ prefix: PREFIX, name, version, section: "puzzle-history" }) },
+          { tag: "options", options: buttons.map(({ content, handler }) => ({ tag: "button", content, handler })) }
         ]
       });
       const body = document.getElementById(BODY_ID);
@@ -1190,7 +1297,8 @@ ${stack}`;
         /** @type {HTMLElement} */
         body.closest(".dialog")
       );
-      showList(body, rows);
+      showList(body, rows, Date.now());
+      joinBottomRow(dialog, version);
       wireDialog(dialog, { buttons, off: guard.off, name, acts: { feature: entry } }, { doc: document, win: window });
     };
   }
@@ -1335,7 +1443,7 @@ ${stack}`;
         }
       });
       const restoreThis = () => {
-        const writes = restoreWrites(copies, (saved) => isProgress(saved) ? null : savedText(saved));
+        const writes = restoreWrites(copies, savedText);
         if (writeSaved(writes) < writes.length) return bar("Not restored: the browser has no room. Free some space and try again.", "Retry");
         reloadWith(writes, held);
       };
@@ -1345,7 +1453,7 @@ ${stack}`;
   }
 
   // src/puzzle-history/puzzle-history.js
-  var VERSION = "0.1.26";
+  var VERSION = "0.1.34";
   var SCRIPT_ID = "puzzle-history";
   var SCRIPT_NAME = "Puzzle History";
   var COPY_EVERY_MS = 6e4;
@@ -1377,7 +1485,7 @@ ${stack}`;
     const dialogs = scriptGuard.dialogsFor(settings);
     const held = /* @__PURE__ */ new Set();
     const copy = backup.bind(copier(held));
-    addSettingsEntry(dialogs, settings, { name: "puzzlehistory", content: SCRIPT_NAME, open: createDialog(scriptGuard, { name: SCRIPT_NAME, version: VERSION, held, copy }) });
+    addSettingsEntry(dialogs, settings, { name: "puzzlehistory", content: SCRIPT_NAME, open: createDialog(scriptGuard, { name: SCRIPT_NAME, version: VERSION, copy }) });
     records.run(() => recordPuzzles(scriptGuard));
     restore.run(() => offerRestore(scriptGuard, { held }));
     copy();
