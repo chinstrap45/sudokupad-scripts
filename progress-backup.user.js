@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Progress Backup
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.1.24
+// @version      0.1.25
 // @author       ChinStrap
 // @description  Keeps a copy of your saved progress and Text Anywhere notes in Tampermonkey's storage, outside the browser's site data, and offers to restore it.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/
@@ -1161,12 +1161,13 @@ ${stack}`;
     draw();
     body.querySelector("p").after(search, list);
   }
-  function createDialog(guard, { name, version, held }) {
+  function createDialog(guard, { name, version, held, copy }) {
     const entry = guard.features.settings;
     const dialogs = guard.dialogsFor(entry);
     return function openDialog() {
       writeStyle(`settings-dialog-shell-${BODY_ID}`, dialogShellCss(BODY_ID, hasSwitchPicture(document)));
       writeStyle(`${PREFIX}list-style`, LIST_CSS);
+      copy();
       const rows = puzzleRows(allCopies(), recordOf, difficultyOf);
       const close = (press) => closeDialogKeepingGrid(dialogs, press, window);
       const buttons = [
@@ -1344,7 +1345,7 @@ ${stack}`;
   }
 
   // src/progress-backup/progress-backup.js
-  var VERSION = "0.1.24";
+  var VERSION = "0.1.25";
   var SCRIPT_ID = "progress-backup";
   var SCRIPT_NAME = "Progress Backup";
   var COPY_EVERY_MS = 6e4;
@@ -1375,8 +1376,8 @@ ${stack}`;
     const { backup, records, restore, settings } = scriptGuard.features;
     const dialogs = scriptGuard.dialogsFor(settings);
     const held = /* @__PURE__ */ new Set();
-    addSettingsEntry(dialogs, settings, { name: "progressbackup", content: SCRIPT_NAME, open: createDialog(scriptGuard, { name: SCRIPT_NAME, version: VERSION, held }) });
     const copy = backup.bind(copier(held));
+    addSettingsEntry(dialogs, settings, { name: "progressbackup", content: SCRIPT_NAME, open: createDialog(scriptGuard, { name: SCRIPT_NAME, version: VERSION, held, copy }) });
     records.run(() => recordPuzzles(scriptGuard));
     restore.run(() => offerRestore(scriptGuard, { held }));
     copy();
