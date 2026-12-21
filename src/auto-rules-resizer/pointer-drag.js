@@ -1,4 +1,4 @@
-// The pane's corner drag: it starts on the primary button and ends on release, Escape, a lost pointer, a move with no button held, or the window losing focus.
+// The pane's corner drag.
 import { CAPTURE, trackPointer } from '../../lib/pointer-session.js'
 import { PRIMARY_BUTTON, PRIMARY_HELD } from '../../lib/basics.js'
 
@@ -6,7 +6,7 @@ import { PRIMARY_BUTTON, PRIMARY_HELD } from '../../lib/basics.js'
 const VERTICAL_DEAD_PX = 4
 
 // Move and release are heard on the window, so a fast drag that outruns the corner holds. `onEnd(committed)` runs once when the drag ends:
-// true for a release after a move, false for a release with no move, Escape, a lost pointer, a move with no button held or a blur (#1229). A press that is not the primary button, or comes while a drag is under way, starts nothing.
+// true for a release after a move, false for any other end: a release with no move, Escape, a lost pointer, a move with no button held, a blur (#1229).
 /**
  * @param {HTMLElement} corner
  * @param {PageWindow} win
@@ -25,7 +25,6 @@ function watchCornerDrag (corner, win, onMove, onActive, onEnd = () => {}) {
     let inDeadZone = true
     let moved = false
     const finish = (committed) => {
-      if (!dragging) return
       dragging = false
       stop()
       win.removeEventListener('keydown', escape, CAPTURE)

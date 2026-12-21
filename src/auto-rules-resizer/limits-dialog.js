@@ -4,7 +4,7 @@ import { changedRows, withPasted, tableKeys } from '../../lib/settings-table.js'
 import { CLASS_PREFIX } from './ids.js'
 import { LIMITS, limitFromBox, saveLimits, READERS, copiedSettings } from './limits.js'
 
-// The success line prints only when the restore ran: with the fit off, or a restore that throws (which turns it off), the dialog says so and shows the off note.
+// A restore that throws turns the fit off, and `fitPage` inside it catches its own throw and turns it off too, so the fit being off afterwards means the reset failed.
 /**
  * @param {Element} dialog
  * @param {{ rulesFit: any, guard: any, restoreSizing: () => void }} parts
@@ -12,7 +12,7 @@ import { LIMITS, limitFromBox, saveLimits, READERS, copiedSettings } from './lim
 function resetSizeIn (dialog, { rulesFit, guard, restoreSizing }) {
   const reset = rulesFit.run(() => {
     restoreSizing()
-    return true
+    return !rulesFit.off
   }, () => false)
   if (reset) setDialogStatus(dialog, 'This puzzle\'s size was reset.')
   else {

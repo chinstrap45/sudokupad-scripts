@@ -1094,31 +1094,30 @@ test('watchCornerDrag: a move with no button held, and a window blur, end the dr
   }
 })
 
-test('resetSizeIn: the success line only when the restore ran; off or throwing, an error and the off note', () => {
+test('resetSizeIn: the success line only when the restore ran; off, throwing, or a throw its own fit caught, an error and the off note', () => {
+  const { createGuard } = require('../lib/sudokupad.js')
   const make = () => {
     const status = { textContent: '', dataset: {} }
     const note = { textContent: '' }
     const dialog = /** @type {any} */ ({ querySelector: (selector) => selector === '[data-role="settings-status"]' ? status : note })
     return { dialog, status, note }
   }
-  const feature = (off, restoreThrows) => {
-    const guard = { off: [] }
-    const rulesFit = {
-      run (fn, fallback) {
-        if (off) return fallback()
-        try { return fn() } catch (error) { guard.off = ['rules fit']; return fallback() }
-      }
-    }
-    return { guard, rulesFit, restoreSizing () { if (restoreThrows) throw new Error('no') } }
-  }
-  const ok = make()
-  resetSizeIn(ok.dialog, feature(false, false))
-  assert.deepEqual([ok.status.textContent, ok.status.dataset.tone], ['This puzzle\'s size was reset.', undefined])
-  for (const [off, throws] of [[true, false], [false, true]]) {
-    const bad = make()
-    const parts = feature(off, throws)
-    if (off) parts.guard.off = ['rules fit']
-    resetSizeIn(bad.dialog, parts)
+  const run = (restore, { startOff = false } = {}) => quietly(() => {
+    const guard = createGuard({ script: 'arr', name: 'ARR', version: '1', features: { fit: { label: 'rules fit', needs: {} } } })
+    const rulesFit = guard.features.fit
+    if (startOff) rulesFit.skip(new Error('gone'))
+    const ui = make()
+    resetSizeIn(ui.dialog, { rulesFit, guard, restoreSizing: () => restore(rulesFit) })
+    return ui
+  }).result
+  const ok = run(() => {})
+  assert.deepEqual([ok.status.textContent, ok.status.dataset.tone, ok.note.textContent], ['This puzzle\'s size was reset.', undefined, ''])
+  const failures = [
+    run(() => {}, { startOff: true }),
+    run(() => { throw new Error('no') }),
+    run((fit) => fit.run(() => { throw new Error('inner fit') }))
+  ]
+  for (const bad of failures) {
     assert.equal(bad.status.dataset.tone, 'error')
     assert.doesNotMatch(bad.status.textContent, /was reset/)
     assert.match(bad.note.textContent, /rules fit/)

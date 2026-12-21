@@ -20,7 +20,7 @@ const RESIZE_MS = 100
  * @param {(fn: () => void, ms: number) => unknown} [schedule]
  * @param {(timer: any) => void} [cancel]
  */
-function makeTrailing (fn, ms, schedule = setTimeout, cancel = clearTimeout) {
+export function makeTrailing (fn, ms, schedule = setTimeout, cancel = clearTimeout) {
   let timer = null
   return () => {
     cancel(timer)
@@ -192,5 +192,3 @@ export function runPage (guard, script) {
   }
   guard.start(start)
 }
-
-export { makeTrailing }

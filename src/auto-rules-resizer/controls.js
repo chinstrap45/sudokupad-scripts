@@ -13,7 +13,7 @@ const DRAG_CLASS = `${CLASS_PREFIX}dragging`
 const PANE_PADDING_PX = 16
 const FONT_BAR_GAP_PX = 1 // between the font bar and the rules' first line
 const CORNER_PX = PANE_PADDING_PX
-// WCAG 2.2 SC 2.5.8 (MIN_TARGET_PX): a target is at least this many px each way. The A buttons are this tall and at least this wide. A corner's hit area reaches past it, outward from the pane and along
+// The A buttons (MIN_TARGET_PX, the WCAG 2.2 SC 2.5.8 floor) are this tall and at least this wide. A corner's hit area reaches past it, outward from the pane and along
 // its side padding, so it covers neither the text nor the title ribbon above the pane.
 const CORNER_CURSOR = { ur: 'ne-resize', dl: 'sw-resize' }
 const cornerId = (corner) => `${ID}-drag-${corner}`
