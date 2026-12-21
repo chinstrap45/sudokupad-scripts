@@ -1,6 +1,7 @@
 import { after, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
-import { BUTTON, GIVEN_COUNT, givensColoredOn, MENU, MODE_STORAGE_KEY, openMenuOn, openSession, ODD_EVEN, SAVED_MODE, savedProfiles } from './auto-color-cells-fixtures.mjs'
+/* global Framework */
+import { BUTTON, GIVEN_COUNT, cellColorsOn, givensColoredOn, GIVENS, MENU, MODE_STORAGE_KEY, openMenuOn, openSession, ODD_EVEN, SAVED_MODE, savedProfiles } from './auto-color-cells-fixtures.mjs'
 import { settle } from '../settle.mjs'
 import { undoDepth } from '../board.mjs'
 import { scriptSource, useBrowser } from '../session.mjs'
@@ -27,11 +28,24 @@ describe('Auto Color Cells\'s button and menu', { concurrency: false }, () => {
 
   it('a pick of a profile with the active one\'s groups adds no undo step and repaints nothing', async () => {
     assert.equal(await settle(() => givensColoredOn(p), GIVEN_COUNT), GIVEN_COUNT)
+    // A color taken off by hand is the one thing a repaint would show: the profile's own plan colors the cell again.
+    const index = GIVENS.search(/[1-9]/)
+    const colors = (await cellColorsOn(p))[index]
+    await p.evaluate(([i, keys]) => {
+      const a = Framework.app
+      a.deselect()
+      a.select([[].concat(a.puzzle.cells).flat(Infinity)[i]])
+      keys.forEach((key) => a.act({ type: 'colour', arg: key }))
+      a.deselect()
+    }, [index, colors])
+    const bare = await settle(async () => (await cellColorsOn(p))[index], [])
+    assert.deepEqual(bare, [])
     const depth = await undoDepth(p)
     await openMenuOn(p)
     await p.locator(`${MENU} [data-act=pick][data-target=cells][data-index="1"]`).click()
     await p.locator(MENU).waitFor({ state: 'detached' })
     assert.equal(await undoDepth(p), depth)
+    assert.deepEqual((await cellColorsOn(p))[index], [])
     assert.deepEqual(errors, [])
   })
 })
