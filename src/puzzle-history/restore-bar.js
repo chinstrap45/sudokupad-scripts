@@ -4,7 +4,7 @@ import { actionBarCss, showActionBar } from '../../lib/welcome-bar.js'
 import { backupOf, dismissedTime, rememberDismissed, reloadWith, savedText, writeSaved } from './backups.js'
 import { isProgress, progressKey, puzzleCopies, restoreWrites } from './copies.js'
 
-export const RESTORE_BAR_CLASS = 'progress-backup-restore-bar'
+export const RESTORE_BAR_CLASS = 'puzzle-history-restore-bar'
 // How long SudokuPad gets to name the puzzle it is loading, and how often it is asked.
 const PUZZLE_WAIT_MS = 10000
 const PUZZLE_POLL_MS = 100

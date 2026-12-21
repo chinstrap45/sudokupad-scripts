@@ -1,4 +1,4 @@
-// What Progress Backup reads off a Logic Masters puzzle page: the puzzle's difficulty and the SudokuPad links in the setter's text. It
+// What Puzzle History reads off a Logic Masters puzzle page: the puzzle's difficulty and the SudokuPad links in the setter's text. It
 // requests nothing; it reads the page it is on.
 import { saveDifficulty } from './backups.js'
 

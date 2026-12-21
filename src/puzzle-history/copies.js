@@ -24,7 +24,7 @@ export function savedTime (text) {
   try {
     saved = JSON.parse(text)
   } catch (error) {
-    console.warn('progress-backup: a saved progress is not JSON:', error)
+    console.warn('puzzle-history: a saved progress is not JSON:', error)
     return null
   }
   return Number.isFinite(saved?.time) ? saved.time : null
@@ -35,9 +35,9 @@ function keyList (text) {
   try {
     const keys = JSON.parse(text)
     if (Array.isArray(keys)) return keys
-    console.warn('progress-backup: a notes index is not a list:', text)
+    console.warn('puzzle-history: a notes index is not a list:', text)
   } catch (error) {
-    console.warn('progress-backup: a notes index is not JSON:', error)
+    console.warn('puzzle-history: a notes index is not JSON:', error)
   }
   return null
 }

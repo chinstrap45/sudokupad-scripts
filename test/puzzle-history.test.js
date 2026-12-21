@@ -2,7 +2,7 @@
 require('./fake-page-storage.js')
 const test = require('node:test')
 const assert = require('node:assert/strict')
-const { isCopied, nextCopy, puzzleCopies, restoreWrites, savedTime, rowState, puzzleRows, filterRows, readPuzzlePage } = require('../src/progress-backup/progress-backup.js')
+const { isCopied, nextCopy, puzzleCopies, restoreWrites, savedTime, rowState, puzzleRows, filterRows, readPuzzlePage } = require('../src/puzzle-history/puzzle-history.js')
 const { lmdPage, anchor } = require('./lmd-page.js')
 
 const INDEX = 'svencodes_TextAnywhere_index'
@@ -158,8 +158,8 @@ test('opening a puzzle with no id by another link resets solved, and a puzzle wi
   const store = new Map()
   globalThis.GM_getValue = (key, fallback) => (store.has(key) ? store.get(key) : fallback)
   globalThis.GM_setValue = (key, value) => store.set(key, value)
-  const { recordPuzzles } = await import('../src/progress-backup/record.js')
-  const { recordOf, saveRecord } = await import('../src/progress-backup/backups.js')
+  const { recordPuzzles } = await import('../src/puzzle-history/record.js')
+  const { recordOf, saveRecord } = await import('../src/puzzle-history/backups.js')
   const handlers = {}
   const app = { on: () => {}, puzzle: { puzzleId: undefined, currentPuzzle: { title: 'T', author: 'A' }, on: (name, fn) => { handlers[name] = fn }, hasSolution: () => true, isCompleted: () => false } }
   page.Framework = { app, getSetting: () => false }
@@ -189,10 +189,23 @@ test('the rewrite at pagehide writes only the keys it is given, and every writte
   const stored = {}
   const listeners = {}
   page.window = { localStorage: { setItem: (key, text) => { stored[key] = text } }, addEventListener: (name, fn) => { listeners[name] = fn }, location: { reload () {} } }
-  const { reloadWith } = await import('../src/progress-backup/backups.js')
+  const { reloadWith } = await import('../src/puzzle-history/backups.js')
   const held = new Set()
   reloadWith([['progress_own', 'a'], ['progress_other', 'b'], [INDEX, 'c']], held, ['progress_own', INDEX])
   assert.deepEqual([...held], ['progress_own', 'progress_other', INDEX])
   listeners.pagehide()
   assert.deepEqual(stored, { progress_own: 'a', [INDEX]: 'c' })
+})
+
+// The script's old name stays only in docs/research's records, changelog-history.json and the glossary's _Avoid_ line (#1885).
+test('nothing else in the repo still carries the old name of Puzzle History', () => {
+  const fs = require('node:fs')
+  const path = require('node:path')
+  const root = path.join(__dirname, '..')
+  const oldName = /progress.?backup/i
+  const files = require('node:child_process').execFileSync('git', ['ls-files', '--cached', '--others', '--exclude-standard'], { cwd: root, encoding: 'utf8' }).split('\n')
+    .filter((file) => file && !file.startsWith('docs/research/') && file !== 'changelog-history.json' && !/\.(png|jpe?g|gif|webp|ico|har)$/.test(file) && fs.existsSync(path.join(root, file)))
+  const found = files.flatMap((file) => [...(oldName.test(file) ? [file] : []), ...fs.readFileSync(path.join(root, file), 'utf8').split('\n')
+    .flatMap((line, i) => (oldName.test(line) && !(file === 'GLOSSARY.md' && line.trim().startsWith('_Avoid_:')) ? [`${file}:${i + 1}`] : []))])
+  assert.deepEqual(found, [])
 })

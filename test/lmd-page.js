@@ -1,5 +1,5 @@
 'use strict'
-// A Logic Masters puzzle page cut to what Progress Backup reads: the setter's own text, what follows it, then the facts beside them.
+// A Logic Masters puzzle page cut to what Puzzle History reads: the setter's own text, what follows it, then the facts beside them.
 const LEVEL_4 = '<img src="/Raetselportal/bilder/level4.png" alt="4" title="schweres Rätsel">'
 const lmdPage = ({ text = '', level = LEVEL_4, after = '' } = {}) => `<!DOCTYPE html><meta charset="utf-8"><div class="centercolumn"><div class="rp_html">
 ${text}</div>

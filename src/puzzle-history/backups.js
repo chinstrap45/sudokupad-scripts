@@ -73,7 +73,7 @@ export function writeSaved (writes) {
     }
   } catch (error) {
     if (!isRefusedWrite(error)) throw error
-    console.warn('progress-backup: the browser has no room left:', error)
+    console.warn('puzzle-history: the browser has no room left:', error)
   }
   return written
 }

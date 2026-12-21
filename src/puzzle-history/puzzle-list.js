@@ -29,7 +29,7 @@ export function puzzleRows (copies, lookUp, saved) {
       shortid = JSON.parse(copy.text)?.shortid
     } catch (error) {
       // A damaged copy still has its row, linked by the puzzle's own id.
-      console.warn(`progress-backup: the saved progress ${key} is not JSON:`, error)
+      console.warn(`puzzle-history: the saved progress ${key} is not JSON:`, error)
     }
     const difficulty = (shortid && saved(shortid)) || saved(puzzleId)
     return {

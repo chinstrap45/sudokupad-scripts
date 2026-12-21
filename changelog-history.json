@@ -2228,7 +2228,7 @@
     },
     {
       "date": "2026-12-16",
-      "script": "Progress Backup",
+      "script": "Puzzle History",
       "text": "New script: keeps backup copies of your saved progress and Text Anywhere notes, and offers a restore on a puzzle whose progress is gone."
     },
     {
@@ -2383,7 +2383,7 @@
     },
     {
       "date": "2026-12-20",
-      "script": "Progress Backup",
+      "script": "Puzzle History",
       "text": "Supported in Firefox."
     },
     {

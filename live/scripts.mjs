@@ -19,7 +19,7 @@ export const TEXT_ANYWHERE_EDITOR = '#text-anywhere-dialog'
 export const TEXT_ANYWHERE_STYLE = '#text-anywhere-style'
 export const EXTRAS_EDITOR = '#pen-tool-extras-editor'
 export const PEN_TOOL_EXTRAS_STYLE = 'style#pen-tool-extras-style'
-export const PROGRESS_BACKUP_DIALOG = '#progress-backup-dialog'
+export const PUZZLE_HISTORY_DIALOG = '#puzzle-history-dialog'
 const DARK_PAGE_DIALOG = '#dark-page-dialog'
 export const DARK_PAGE_STYLE = '#dark-page-style'
 export const UI_TWEAKS_DIALOG = '#ui-tweaks-dialog'
@@ -174,12 +174,12 @@ export const SCRIPTS = [
     }
   },
   {
-    name: 'Progress Backup',
-    file: 'progress-backup.user.js',
+    name: 'Puzzle History',
+    file: 'puzzle-history.user.js',
     // It starts in the call that injects it and shows nothing until the settings are open, so there is nothing to wait for. Opening them here
     // would press the settings button under another script's notice (attack 56).
     ready: async () => {},
-    control: (p) => settingsEntry(p, /^\s*Progress Backup\s*$/),
+    control: (p) => settingsEntry(p, /^\s*Puzzle History\s*$/),
     // A digit is saved by SudokuPad, and hiding the page copies it; the dialog then counts the one puzzle.
     act: async (p) => {
       await clickCell(p, 1, 2)
@@ -188,9 +188,9 @@ export const SCRIPTS = [
         Framework.app.puzzle.saveProgress(true)
         window.dispatchEvent(new PageTransitionEvent('pagehide'))
       })
-      await openScriptDialog(p, 'Progress Backup', PROGRESS_BACKUP_DIALOG)
-      await p.locator(PROGRESS_BACKUP_DIALOG).filter({ hasText: '1 puzzle backed up' }).waitFor()
-      await closeDialogWith(p, 'Close', PROGRESS_BACKUP_DIALOG)
+      await openScriptDialog(p, 'Puzzle History', PUZZLE_HISTORY_DIALOG)
+      await p.locator(PUZZLE_HISTORY_DIALOG).filter({ hasText: '1 puzzle backed up' }).waitFor()
+      await closeDialogWith(p, 'Close', PUZZLE_HISTORY_DIALOG)
     }
   },
   {

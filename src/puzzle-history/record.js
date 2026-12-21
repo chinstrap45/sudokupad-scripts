@@ -1,4 +1,4 @@
-// What Progress Backup records of a puzzle while it is open: its title, setter and link, and that SudokuPad said it is solved.
+// What Puzzle History records of a puzzle while it is open: its title, setter and link, and that SudokuPad said it is solved.
 import { recordOf, saveRecord } from './backups.js'
 
 /** @typedef {ReturnType<typeof import('../../lib/sudokupad.js').createGuard>} Guard */
