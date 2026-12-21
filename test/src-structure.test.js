@@ -117,11 +117,7 @@ test('no module keeps the guard, or anything made from it, in an exported `let` 
       }
     }
   }
-  // Pen Tool Extras' pen state: what the pointer and the pickers last did, which the module that sets it owns.
-  assert.deepEqual(slots.sort(), [
-    'src/pen-tool-extras/colors.js: active', 'src/pen-tool-extras/colors.js: endPenEditMode',
-    'src/pen-tool-extras/pen-tool.js: lastButton', 'src/pen-tool-extras/pen-tool.js: lentPen'
-  ])
+  assert.deepEqual(slots.sort(), [])
 })
 
 test('no modules of one script import each other in a ring', () => {

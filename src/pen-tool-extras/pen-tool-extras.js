@@ -16,10 +16,10 @@ import { installPenPages, putStockPenBack, setPadPage } from './pen-pages.js'
 import { installPenPanel, syncPenPanel, watchControls } from './pen-panel.js'
 import { trackButton, turnPenToolOn } from './pen-tool.js'
 import { SCRIPT_ID, SCRIPT_NAME, createRuntime } from './runtime.js'
-import { SETTING_NAMES, inForce, readSettings } from './settings.js'
+import { SETTING_NAMES, readSettings } from './settings.js'
 
 // GM_info is absent without Tampermonkey, so the script cannot read @version; keep this equal to it.
-const VERSION = '1.34.17'
+const VERSION = '1.34.18'
 
 /** @type {FeatureDeclaration['needs']} */
 const PEN_ACTIONS = {
@@ -132,10 +132,10 @@ function runPage () {
     const { steps, savedData, dialogs } = pageRuntime
     const app = Framework.app
     // Read before the panel is built, which the first sync does with the pen tool already on.
-    Object.assign(inForce, readSettings(savedData))
+    Object.assign(pageRuntime.inForce, readSettings(savedData))
     // Read before any step runs, so only the startup check can have turned the colors step off.
     const hasColorTool = !steps.colors.off
-    trackButton()
+    trackButton(pageRuntime)
     // SudokuPad's own clickCell, read once before either wrap, so both wraps call SudokuPad's and not each other's whatever their order.
     const sudokupadClick = typeof ToolPen !== 'undefined' && ToolPen.tool ? ToolPen.tool.clickCell : undefined
     steps.penErase.run(() => installPenErase(pageRuntime, app, ToolPen.tool, sudokupadClick))

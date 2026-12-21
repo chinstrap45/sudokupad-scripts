@@ -3,8 +3,7 @@ import { trackPointer } from '../../lib/pointer-session.js'
 import { pressIsClaimed } from '../../lib/press-claim.js'
 import { holdsMark, penValuesOf } from './mark-rules.js'
 import { crossPoint, crossTo, eraseActs, lineAtPoint, lineIdentityOf, lineSegmentsOf } from './pen-lines.js'
-import { cellPixels, isEraseButton, lastButton, lendPen, lentPen, marksAtPointNow, overGridInPenTool, pointerRc, sendActs, stockClickActsAt, withOwnProperty } from './pen-tool.js'
-import { inForce } from './settings.js'
+import { cellPixels, isEraseButton, lendPen, marksAtPointNow, overGridInPenTool, pointerRc, sendActs, stockClickActsAt, withOwnProperty } from './pen-tool.js'
 
 // A corner is taken only when it holds a mark, ticked or not, so a mark drawn before its box was
 // unticked still erases, and an empty corner leaves the edge or cell middle there to be found.
@@ -38,9 +37,9 @@ export function installPenErase (runtime, app, tool, sudokupadClick) {
   let erase = null
   let menuOwed = false
   // A press that was not over the grid (just off its edge) still reaches `clickCell` on the release: it makes no mark.
-  steps.penErase.wrap(tool, 'clickCell', (stock, ...args) => isEraseButton(lastButton) ? undefined : stock(...args))
+  steps.penErase.wrap(tool, 'clickCell', (stock, ...args) => isEraseButton(runtime, runtime.lastButton) ? undefined : stock(...args))
   // A press an open menu or edit mode takes off the grid (lib/press-claim.js) erases nothing.
-  const erasePress = (event) => isEraseButton(event.button) && !pressIsClaimed() && overGridInPenTool(app, event)
+  const erasePress = (event) => isEraseButton(runtime, event.button) && !pressIsClaimed() && overGridInPenTool(app, event)
   const resetErase = () => { erase = null; menuOwed = false }
   window.addEventListener('pointerdown', steps.penErase.bind((event) => {
     resetErase()
@@ -82,7 +81,7 @@ export function installPenErase (runtime, app, tool, sudokupadClick) {
     })
   }
   document.addEventListener('contextmenu', steps.penErase.bind((event) => {
-    const overGrid = inForce.eraseClicks && overGridInPenTool(app, event)
+    const overGrid = runtime.inForce.eraseClicks && overGridInPenTool(app, event)
     if (overGrid || menuOwed) event.preventDefault()
     menuOwed = false
   }, resetErase), true)
@@ -99,17 +98,17 @@ function penAtPoint (point) {
 // after the other wraps, so the arrow lines read the lent pen too.
 export function installDragColor (runtime, app, tool) {
   const { steps } = runtime
-  const borrow = (stock, ...args) => lentPen === null ? stock(...args) : withOwnProperty(tool, 'selectedColor', lentPen, () => stock(...args))
+  const borrow = (stock, ...args) => runtime.lentPen === null ? stock(...args) : withOwnProperty(tool, 'selectedColor', runtime.lentPen, () => stock(...args))
   steps.dragColor.wrap(tool, 'drawLineHint', borrow)
   steps.dragColor.wrap(tool, 'actSend', borrow)
   // A press that ends in a click drew nothing, so the click is the selected pen's.
   steps.dragColor.wrap(tool, 'clickCell', (stock, ...args) => {
-    lendPen(null)
+    lendPen(runtime, null)
     return stock(...args)
   })
   window.addEventListener('pointerdown', steps.dragColor.bind((event) => {
-    lendPen(null)
-    if (!inForce.dragColor || event.button !== PRIMARY_BUTTON || pressIsClaimed() || !overGridInPenTool(app, event)) return
-    lendPen(penAtPoint(pointerRc(event)))
-  }, () => { lendPen(null) }), true)
+    lendPen(runtime, null)
+    if (!runtime.inForce.dragColor || event.button !== PRIMARY_BUTTON || pressIsClaimed() || !overGridInPenTool(app, event)) return
+    lendPen(runtime, penAtPoint(pointerRc(event)))
+  }, () => { lendPen(runtime, null) }), true)
 }

@@ -5,7 +5,6 @@ import { redrawArrowLines } from './line-tools.js'
 import { LINE_MODE_BUTTON, LINE_MODE_KEY, LINE_MODE_PULLDOWN, OPACITY_SLIDER, PEN_PANEL, SETTINGS_BUTTON, SLIDERS, THICKNESS_SLIDER, TRAY_CLASS, controlButtonsSelector, nextLineMode, normalizeLineMode, renderLineModeButton, renderPanelSliders, renderSettingsButton } from './panel-view.js'
 import { removePageButtons, syncPageButton } from './pen-pages.js'
 import { heldThicknessStep, thicknessKeyDirection, thicknessKeyStep } from './pen-values.js'
-import { inForce } from './settings.js'
 
 export function adoptArrowSpacing (runtime) {
   redrawArrowLines(runtime)
@@ -14,11 +13,11 @@ export function adoptArrowSpacing (runtime) {
 
 export function adoptThickness (runtime) {
   redrawArrowLines(runtime)
-  document.querySelectorAll(`#${THICKNESS_SLIDER}`).forEach((/** @type {HTMLInputElement} */ el) => { el.value = inForce.thickness })
+  document.querySelectorAll(`#${THICKNESS_SLIDER}`).forEach((/** @type {HTMLInputElement} */ el) => { el.value = runtime.inForce.thickness })
 }
 
-export function adoptOpacity () {
-  document.querySelectorAll(`#${OPACITY_SLIDER}`).forEach((/** @type {HTMLInputElement} */ el) => { el.value = inForce.opacity })
+export function adoptOpacity (runtime) {
+  document.querySelectorAll(`#${OPACITY_SLIDER}`).forEach((/** @type {HTMLInputElement} */ el) => { el.value = runtime.inForce.opacity })
 }
 
 // The saved mode: SudokuPad's pen tool holds its default until it first opens and reads the saved mode then.
@@ -60,9 +59,9 @@ export function adoptShow (runtime) {
 }
 
 // A panel slider changes no cell, so nothing goes on the undo stack or in the replay.
-function saveSlider (input, onSave) {
+function saveSlider (runtime, input, onSave) {
   const name = input.id === THICKNESS_SLIDER ? 'thickness' : 'opacity'
-  onSave({ ...inForce, [name]: Number(input.value) })
+  onSave({ ...runtime.inForce, [name]: Number(input.value) })
 }
 
 // The panel may be up for a moment without a line mode pulldown, since SudokuPad builds it in steps.
@@ -99,7 +98,7 @@ export function syncPenPanel (runtime) {
       checkPanelRow(runtime)
       return removePanelParts()
     }
-    const markup = renderPanelSliders(inForce.thickness, inForce.opacity, inForce.show)
+    const markup = renderPanelSliders(runtime.inForce.thickness, runtime.inForce.opacity, runtime.inForce.show)
     const sliders = document.querySelector(`.${SLIDERS}`)
     if (!markup && sliders) sliders.remove()
     if (markup) syncPart(pulldown, `.${SLIDERS}`, markup)
@@ -121,24 +120,24 @@ export function installPenPanel (runtime, { onSave, onOpenSettings }) {
   const { steps } = runtime
   document.addEventListener('input', steps.penPanel.bind((event) => {
     const target = /** @type {HTMLInputElement} */ (event.target)
-    if (target.matches(`.${SLIDERS} input`)) saveSlider(target, onSave)
+    if (target.matches(`.${SLIDERS} input`)) saveSlider(runtime, target, onSave)
   }))
   // A hidden Thickness slider leaves the keys unused, since a step with nothing to show it on would look like a bug. SudokuPad does not ask a tool for keys while a dialog
   // is open, and a step behind this script's own dialog would be undone by its Save, which writes the settings it opened with.
   // The + of Shift+= arrives with Shift already held, which has switched the tool to Corner until Shift is released; `prevTool` is the pen tool then.
   const penToolKeyed = (shifted) => Framework.app.tool === 'pen' || (shifted && Framework.app.tool === 'corner' && Framework.app.prevTool === 'pen')
-  const thicknessKeysLive = (shifted) => penToolKeyed(shifted) && inForce.show.thickness && !document.querySelector('.dialog')
+  const thicknessKeysLive = (shifted) => penToolKeyed(shifted) && runtime.inForce.show.thickness && !document.querySelector('.dialog')
   const thicknessHold = sliderKeyHold((hold) => steps.penPanel.run(() => {
     // The key of a + may still be held with Shift, which has switched the tool to Corner.
     if (!thicknessKeysLive(true)) return thicknessHold.stop()
-    const next = heldThicknessStep(hold.direction, Date.now() - hold.start, inForce.thickness)
-    if (next !== inForce.thickness) onSave({ ...inForce, thickness: next })
+    const next = heldThicknessStep(hold.direction, Date.now() - hold.start, runtime.inForce.thickness)
+    if (next !== runtime.inForce.thickness) onSave({ ...runtime.inForce, thickness: next })
   }))
   window.addEventListener('keydown', (event) => steps.penPanel.run(() => {
     if (!thicknessKeysLive(event.shiftKey)) return
-    const next = thicknessKeyStep(event, inForce.thickness)
+    const next = thicknessKeyStep(event, runtime.inForce.thickness)
     if (next === null) return
-    onSave({ ...inForce, thickness: next })
+    onSave({ ...runtime.inForce, thickness: next })
     thicknessHold.press(event.code, thicknessKeyDirection(event))
   }))
   window.addEventListener('keyup', (event) => steps.penPanel.run(() => thicknessHold.release(event.code)))

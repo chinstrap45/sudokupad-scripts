@@ -3,16 +3,16 @@ import { palettePages, readCellColor } from '../../lib/palette.js'
 import { SUDOKUPAD_PRESET, paletteOptions } from '../../lib/pen-presets.js'
 import { redrawKeepingFocus, setOffNote, showSettingsDialog, snapshotStore } from '../../lib/settings-dialog.js'
 import { tableKeys, withPasted } from '../../lib/settings-table.js'
-import { COLORS_KEY, READERS, SUDOKUPAD_COLOR_SET, active, copiedSettings, dialogPalette, readPenColors } from './colors.js'
+import { COLORS_KEY, READERS, SUDOKUPAD_COLOR_SET, copiedSettings, dialogPalette, readPenColors } from './colors.js'
 import { DIALOG_CSS, DIALOG_ID, DIALOG_STYLE_ID, renderEditor } from './dialog-view.js'
 import { adoptColors, effectsOf, saveColors, saveSettings } from './effects.js'
 import { CLASS_PREFIX, SCRIPT_NAME } from './runtime.js'
-import { SETTINGS, SETTING_NAMES, SETTING_ROWS, changedSettings, draftWithBox, inForce, settingDefaults } from './settings.js'
+import { SETTINGS, SETTING_NAMES, SETTING_ROWS, changedSettings, draftWithBox, settingDefaults } from './settings.js'
 
 function snapshotSave (runtime) {
-  const { savedData } = runtime
+  const { savedData, inForce } = runtime
   return snapshotStore(savedData, [COLORS_KEY, ...tableKeys(SETTING_ROWS)], () => {
-    const wasActive = active
+    const wasActive = runtime.active
     const wasSettings = { ...inForce }
     return () => {
       Object.assign(inForce, wasSettings)
@@ -28,9 +28,9 @@ export function openSettings (runtime) {
 }
 
 export function openDialog (runtime) {
-  const { guard, steps, savedData, dialogs, scriptVersion } = runtime
+  const { guard, steps, savedData, dialogs, scriptVersion, inForce } = runtime
   /** @type {ColorSet} */
-  let set = active
+  let set = runtime.active
   // Save writes the colors only once a preset is picked or a picker edited, so opening and saving never stands in for the install save.
   let colorsChosen = false
   let draft = { ...inForce }

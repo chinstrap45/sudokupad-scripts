@@ -4,7 +4,7 @@ const test = require('node:test')
 const { mock } = test
 const assert = require('node:assert/strict')
 const { entryOf } = require('../script-registry.js')
-const { installPenPanel, watchControls } = require(entryOf('pen-tool-extras.user.js'))
+const { installPenPanel, watchControls, settingDefaults } = require(entryOf('pen-tool-extras.user.js'))
 
 /** @type {any} */
 const g = global
@@ -48,7 +48,7 @@ function page ({ panel = false } = {}) {
   return { doc, listeners, observers, restore }
 }
 
-const runtimeOf = () => ({ steps: { penPanel: step(), settings: step(), pages: { off: true, run () {} } }, savedData: { getData: () => undefined, setData () {} } })
+const runtimeOf = () => ({ inForce: settingDefaults(), steps: { penPanel: step(), settings: step(), pages: { off: true, run () {} } }, savedData: { getData: () => undefined, setData () {} } })
 
 test('a throw in a panel listener turns the pen panel off and leaves the settings step on', () => {
   const p = page()
