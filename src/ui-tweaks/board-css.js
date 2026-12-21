@@ -118,7 +118,6 @@ export function buildCss (options) {
  */
 export const buildHaloCss = (options) => haloCss(options[MARK_HALO], options[HALO_STRENGTH]) || ''
 /**
- * Every rule but the halo's.
  * @param {Record<string, any>} options
  */
 export const buildBoardCss = (options) => buildCss({ ...options, [MARK_HALO]: 0 })

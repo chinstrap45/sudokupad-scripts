@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad UI Tweaks
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.1.141
+// @version      0.1.142
 // @author       ChinStrap
 // @description  Small changes to SudokuPad, each chosen in a settings dialog.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/
@@ -1599,8 +1599,9 @@ ${group} { opacity: ${strength / 100}; }`;
     }
     fitCopies(made);
   }
-  var OWN_STYLE = `style[id^="${CLASS_PREFIX}"]`;
-  var holdsHaloGroup = (node) => node instanceof window.Element && (HALO_GROUPS.includes(node.id) || node.querySelector(HALO_GROUPS.map((id) => `#${id}`).join(", ")) !== null);
+  var OWN_STYLE = `style[id^="${CLASS_PREFIX}"]:not(#${STYLE_ID})`;
+  var holdsHaloGroup = (node) => node instanceof window.Element && (HALO_GROUPS.includes(node.id) || node.querySelector(HALO_GROUP_IDS) !== null);
+  var HALO_GROUP_IDS = HALO_GROUPS.map((id) => `#${id}`).join(", ");
   var HALO_GROUP_SELECTOR = HALO_GROUPS.map((id) => `#svgrenderer #${id}`).join(", ");
   function haloPlanOf(records) {
     const plan = /* @__PURE__ */ new Map();
@@ -1942,6 +1943,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
               draft[row.name] = next[row.name];
               showDraft(row.name);
             });
+            drawSample();
           }
         },
         restore: () => restoreDefaults(),
@@ -1960,18 +1962,18 @@ ${editor} .${prefix}divider { margin-left: 0; }
         holder.innerHTML = sampleBoardSvg(draft, { compactMarks: Boolean(Framework.getSetting("compactmarks")) });
         fitCageLabelBox(holder);
       };
-      const showDraft = (name, draw = true) => {
+      const showDraft = (name) => {
         if (SIZE_NAMES.includes(name)) {
           field(name).value = String(draft[name]);
           body.querySelector(`output[data-readout="${name}"]`).textContent = sizeText(name, draft[name]);
         } else field(name).checked = draft[name];
-        if (draw && SIZE_NAMES.includes(name)) drawSample();
       };
       const restoreDefaults = () => {
         OPTION_ROWS.filter((row) => !field(row.name).disabled).forEach((row) => {
           draft[row.name] = DEFAULT_OPTIONS[row.name];
           showDraft(row.name);
         });
+        drawSample();
         colorPages.run(() => {
           const palette = draftPalette();
           if (palette) pages = withoutAddedPages(palette) ?? pages;
@@ -2003,11 +2005,12 @@ ${editor} .${prefix}divider { margin-left: 0; }
       }
       showPageButtons();
       OPTION_ROWS.forEach((row) => {
-        showDraft(row.name, false);
+        showDraft(row.name);
         const sized = SIZE_NAMES.includes(row.name);
         field(row.name).addEventListener(sized ? "input" : "change", settingsEntry.bind((event) => {
           draft[row.name] = sized ? Number(event.target.value) : event.target.checked;
           showDraft(row.name);
+          if (sized) drawSample();
         }));
       });
       drawSample();
@@ -2090,7 +2093,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
   }
 
   // src/ui-tweaks/ui-tweaks.js
-  var VERSION = "0.1.141";
+  var VERSION = "0.1.142";
   var pageSkips = {};
   var FEATURES = {
     saved: { label: "saved options", needs: { "Framework.getData": "function" } },

@@ -133,14 +133,17 @@ describe('the mouse wheel changes mode', { concurrency: false }, () => {
       document.body.append(spacer)
       document.documentElement.style.overflowY = 'scroll'
     })
-    const was = await tool(p)
-    const next = order[(order.indexOf(was) + 1) % order.length]
-    await turn(p, `#control-${order[0]}`, 1)
-    assert.equal(await settle(() => tool(p), next), next)
-    await p.evaluate(() => {
-      document.querySelector('#tall-page-test-spacer').remove()
-      document.documentElement.style.overflowY = ''
-    })
+    try {
+      const was = await tool(p)
+      const next = order[(order.indexOf(was) + 1) % order.length]
+      await turn(p, `#control-${order[0]}`, 1)
+      assert.equal(await settle(() => tool(p), next), next)
+    } finally {
+      await p.evaluate(() => {
+        document.querySelector('#tall-page-test-spacer').remove()
+        document.documentElement.style.overflowY = ''
+      })
+    }
   })
 
   it('a wheel over another button, such as Undo, steps no mode', async () => {

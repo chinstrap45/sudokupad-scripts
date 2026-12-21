@@ -1,4 +1,4 @@
-import { SVG_NS, CLASS_PREFIX } from './names.js'
+import { SVG_NS, CLASS_PREFIX, STYLE_ID } from './names.js'
 import { HALO_LAYER_ID, HALO_CLASS, HALO_TOP_CLASS, HALO_MIXED_GROUPS, HALO_UNDER_GROUPS, HALO_GROUPS, MIXED_SHAPE_SELECTOR } from './board-css.js'
 
 // A copy keeps its text's class and attributes, so SudokuPad's rules place and size it wherever the board is drawn: SudokuPad's Screenshot copies only some
@@ -201,14 +201,15 @@ function drawHaloCopies (plan) {
   fitCopies(made)
 }
 
-// This script's own styles (the options' rules, the halo's, the color pages', the dialog's).
-const OWN_STYLE = `style[id^="${CLASS_PREFIX}"]`
+// This script's own styles that restyle no text: the halo's (written before its copies are made), the color pages' and the dialog's. The options' (`STYLE_ID`) set the digit and mark sizes, so a change to it re-copies.
+const OWN_STYLE = `style[id^="${CLASS_PREFIX}"]:not(#${STYLE_ID})`
 // A node added to or taken from the board itself that is a halo group or holds one; another script's sibling element (a frame) is no change to a text.
 /** @param {Node} node */
-const holdsHaloGroup = (node) => node instanceof window.Element && (HALO_GROUPS.includes(node.id) || node.querySelector(HALO_GROUPS.map((id) => `#${id}`).join(', ')) !== null)
+const holdsHaloGroup = (node) => node instanceof window.Element && (HALO_GROUPS.includes(node.id) || node.querySelector(HALO_GROUP_IDS) !== null)
+const HALO_GROUP_IDS = HALO_GROUPS.map((id) => `#${id}`).join(', ')
 const HALO_GROUP_SELECTOR = HALO_GROUPS.map((id) => `#svgrenderer #${id}`).join(', ')
 // The plan a change to the page makes: the texts a record touched, or a whole group when a record cannot say which text it changed (a shape of one mixed group can cover or uncover a text of another).
-// A class or a style sheet that may have restyled the texts re-copies every group.
+// A class or a style sheet that may have restyled the texts re-copies every group; this script's own halo, color-page and dialog styles restyle none.
 /** @param {MutationRecord[]} records */
 function haloPlanOf (records) {
   /** @type {HaloPlan} */

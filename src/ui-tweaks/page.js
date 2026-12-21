@@ -106,9 +106,9 @@ export function runPage (guard, { version: scriptVersion, skips }) {
   // The board is put at the centre when the option comes on with Large Puzzle UI at zoom 1, since no right-drag can then do it.
   let recentreBoard = () => {}
 
-  // With the halo's copies off, SudokuPad's own outline stays on the text.
   // The halo's rule is its own style, and a style whose text is unchanged is left alone, so a write the page would not show costs nothing.
   const writeChanged = (id, css) => { if (document.getElementById(id)?.textContent !== css) writeStyle(id, css) }
+  // With the halo's copies off, SudokuPad's own outline stays on the text.
   function writeBoardStyle (shown = options) {
     const wanted = digitHalo.off ? { ...shown, [MARK_HALO]: 0 } : shown
     writeChanged(STYLE_ID, buildBoardCss(wanted))
@@ -187,6 +187,7 @@ export function runPage (guard, { version: scriptVersion, skips }) {
             draft[row.name] = next[row.name]
             showDraft(row.name)
           })
+          drawSample()
         }
       },
       restore: () => restoreDefaults(),
@@ -202,13 +203,11 @@ export function runPage (guard, { version: scriptVersion, skips }) {
       holder.innerHTML = sampleBoardSvg(draft, { compactMarks: Boolean(Framework.getSetting('compactmarks')) })
       fitCageLabelBox(holder)
     }
-    const showDraft = (name, draw = true) => {
+    const showDraft = (name) => {
       if (SIZE_NAMES.includes(name)) {
         field(name).value = String(draft[name])
         body.querySelector(`output[data-readout="${name}"]`).textContent = sizeText(name, draft[name])
       } else field(name).checked = draft[name]
-      // A switch changes nothing the sample shows.
-      if (draw && SIZE_NAMES.includes(name)) drawSample()
     }
     const restoreDefaults = () => {
       // A disabled switch keeps its saved value: the player cannot see or undo a change to it.
@@ -216,6 +215,7 @@ export function runPage (guard, { version: scriptVersion, skips }) {
         draft[row.name] = DEFAULT_OPTIONS[row.name]
         showDraft(row.name)
       })
+      drawSample()
       colorPages.run(() => {
         const palette = draftPalette()
         if (palette) pages = withoutAddedPages(palette) ?? pages
@@ -243,12 +243,14 @@ export function runPage (guard, { version: scriptVersion, skips }) {
     }
     showPageButtons()
     OPTION_ROWS.forEach((row) => {
-      showDraft(row.name, false)
+      showDraft(row.name)
       const sized = SIZE_NAMES.includes(row.name)
       // `input` fires at every step of a drag, `change` only when it is let go.
       field(row.name).addEventListener(sized ? 'input' : 'change', settingsEntry.bind((event) => {
         draft[row.name] = sized ? Number(event.target.value) : event.target.checked
         showDraft(row.name)
+        // A switch changes nothing the sample shows.
+        if (sized) drawSample()
       }))
     })
     drawSample()
