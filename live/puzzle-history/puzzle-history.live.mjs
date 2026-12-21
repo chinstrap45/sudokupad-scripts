@@ -9,9 +9,11 @@ import { clickCell, placeNote, texts } from '../board.mjs'
 import { ERROR_LOG_KEY, gotoPuzzle, newPage, PICTURE_CONTEXT, saveSettings, startPuzzle } from '../page.mjs'
 import { CLASSIC_SOLUTION, puzzleData, puzzleIdFor, answerTagManager } from '../puzzles.mjs'
 import { PUZZLE_HISTORY_DIALOG } from '../scripts.mjs'
-import { addScripts, GM_PREFIX, installAtIdle, useBrowser } from '../session.mjs'
+import { addScripts, GM_PREFIX, installAtIdle, openFresh, openWith, reloadWith, useBrowser } from '../session.mjs'
 import { actButton, closeDialogWith, openScriptDialog } from '../settings.mjs'
 import { settle } from '../settle.mjs'
+import { closeRouted } from '../cache.mjs'
+import { assertNoBar, WELCOME_BAR } from '../welcome-bar.mjs'
 
 /** @typedef {import('playwright').Page} Page */
 
@@ -531,4 +533,115 @@ describe('Puzzle History', { concurrency: 3 }, () => {
     await p.waitForTimeout(500)
     assert.equal(await p.locator(BAR).count(), 0)
   }))
+})
+
+const TOP_BUTTON = '.topbar .puzzle-history-top-button'
+const WIDE = { width: 1280, height: 800 }
+// Narrower than the menu, the "Play in SudokuPad" link, the words and the timer need together.
+const NARROW = { width: 480, height: 800 }
+
+// What the top bar shows of the button: whether its words are out, its tooltip and name, and whatever of the bar lies over another part of it.
+const topBar = (p) => p.evaluate((selector) => {
+  const button = document.querySelector(selector)
+  const bar = button.parentElement
+  const box = (el) => el.getBoundingClientRect()
+  const mine = box(button)
+  const others = [...bar.querySelectorAll('*')].filter((el) => !button.contains(el) && !el.contains(button) && box(el).width > 0)
+  return {
+    words: button.querySelector('span').getBoundingClientRect().width > 0,
+    title: button.title,
+    name: button.getAttribute('aria-label'),
+    overlaps: others.filter((el) => box(el).right > mine.left + 0.5 && box(el).left < mine.right - 0.5).map((el) => el.outerHTML.slice(0, 60)),
+    inside: mine.left >= 0 && mine.right <= window.innerWidth && mine.top >= box(bar).top && mine.bottom <= box(bar).bottom
+  }
+}, TOP_BUTTON)
+
+// A page past Start Puzzle with Puzzle History alone, `before` run ahead of it.
+/** @param {(p: Page) => unknown} body @param {import('../session.mjs').OpenOptions & { before?: Array<string | { code: string }> }} [options] */
+async function withButton (body, { before = [], ...options } = {}) {
+  const { context, p, errors } = await openWith(browser(), [...before, 'puzzle-history.user.js'], options)
+  try {
+    await body(p)
+    assert.deepEqual(errors, [])
+  } finally {
+    await context.close()
+  }
+}
+
+describe('Puzzle History: the button by the timer', { concurrency: 3 }, () => {
+  it('sits directly left of the timer, outside it, and a press opens the list without pausing the timer', () => withButton(async (p) => {
+    const place = await p.locator(TOP_BUTTON).evaluate((button) => ({
+      next: button.nextElementSibling?.className,
+      gap: button.nextElementSibling.getBoundingClientRect().left - button.getBoundingClientRect().right,
+      // SudokuPad fills every SVG path in its top bar.
+      fills: [...new Set([...button.querySelectorAll('svg, svg *')].map((el) => window.getComputedStyle(el).fill))]
+    }))
+    assert.deepEqual([place.next, place.gap >= 0 && place.gap <= 20, place.fills], ['game-clock', true, ['none']], `gap ${place.gap}`)
+    const paused = () => p.evaluate(() => Boolean(document.querySelector('.game-clock').closest('.paused')) || document.querySelector('.dialog-overlay')?.textContent.includes('paused'))
+    await p.locator(TOP_BUTTON).click()
+    await p.locator(PUZZLE_HISTORY_DIALOG).waitFor()
+    assert.equal(await paused(), false)
+    await closeDialogWith(p, 'Close', PUZZLE_HISTORY_DIALOG)
+    await p.locator('.dialog').waitFor({ state: 'detached' })
+    // The press that does pause, so the check above can fail.
+    await p.locator('.game-clock').click()
+    assert.equal(await settle(async () => Boolean(await paused()), true), true)
+  }))
+
+  it('Enter on the focused button opens the list and does not check the puzzle', () => withButton(async (p) => {
+    await p.locator(TOP_BUTTON).focus()
+    await p.keyboard.press('Enter')
+    await p.locator(PUZZLE_HISTORY_DIALOG).waitFor()
+    assert.equal(await p.locator('.dialog').count(), 1)
+  }))
+
+  it('stays with SudokuPad\'s Hide Timer on', () => withButton(async (p) => {
+    await p.evaluate(() => Framework.setSetting('hidetimer', true))
+    await p.locator('.game-clock').waitFor({ state: 'hidden' })
+    assert.equal(await p.locator(TOP_BUTTON).isVisible(), true)
+    const { inside, overlaps } = await topBar(p)
+    assert.deepEqual([inside, overlaps], [true, []])
+    await p.locator(TOP_BUTTON).click()
+    await p.locator(PUZZLE_HISTORY_DIALOG).waitFor()
+  }))
+
+  it('shows its words where there is room, and only the icon, named, where there is none', () => withButton(async (p) => {
+    const wide = { words: true, title: '', name: 'Puzzle History', overlaps: [], inside: true }
+    const narrow = { words: false, title: 'Puzzle History', name: 'Puzzle History', overlaps: [], inside: true }
+    assert.deepEqual(await topBar(p), wide)
+    await p.setViewportSize(NARROW)
+    assert.deepEqual(await settle(() => topBar(p), narrow), narrow)
+    await p.setViewportSize(WIDE)
+    assert.deepEqual(await settle(() => topBar(p), wide), wide)
+  }, { contextOptions: { viewport: WIDE } }))
+
+  it('turned off by the guard, leaves the copies running', () => withButton(async (p) => {
+    await p.locator('#sudokupad-scripts-notices [data-script]').filter({ hasText: 'top bar button is off' }).waitFor()
+    assert.equal(await p.locator('.puzzle-history-top-button').count(), 0)
+    await typeDigit(p, 1, 2, '5')
+    await saveAndCopy(p)
+    assert.equal(await p.evaluate((prefix) => Object.keys(window.localStorage).some((key) => key.startsWith(`${prefix}progress_`)), GM_PREFIX), true)
+  }, {
+    before: [{ code: 'document.querySelector(\'.game-clock\').classList.replace(\'game-clock\', \'moved-clock\')' }],
+    expectedSkips: [/^puzzle-history: top bar button skipped/]
+  }))
+
+  for (const [answer, dialogs] of /** @type {const} */ ([['Open Puzzle History', 1], ['Dismiss', 0]])) {
+    it(`a first run shows a bar pointing at the button, and after ${answer} it never returns`, async () => {
+      const { context, p, errors } = await openFresh(browser(), ['puzzle-history.user.js'])
+      try {
+        const bar = p.locator(WELCOME_BAR)
+        await bar.waitFor({ state: 'visible' })
+        assert.equal(await bar.locator('span').textContent(), 'Puzzle History is on. The Puzzle History button by the timer lists your puzzles.')
+        await bar.getByRole('button', { name: answer }).click()
+        await bar.waitFor({ state: 'detached' })
+        await p.locator(PUZZLE_HISTORY_DIALOG).waitFor({ state: dialogs ? 'visible' : 'detached' })
+        await reloadWith(p, [])
+        await assertNoBar(p)
+        assert.deepEqual(errors, [])
+      } finally {
+        await closeRouted(context)
+      }
+    })
+  }
 })

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Puzzle History
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.1.37
+// @version      0.1.39
 // @author       ChinStrap
 // @description  Keeps a copy of your saved progress and Text Anywhere notes in Tampermonkey's storage, outside the browser's site data, and offers to restore it.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/
@@ -82,6 +82,7 @@ var __exports = (() => {
 
   // lib/sudokupad.js
   var NOTICE_HOST_ID = "sudokupad-scripts-notices";
+  var BOARD_SELECTOR = "#board";
   var SUDOKUPAD_PURPLE = "#6a1b9a";
   var REPORT_URL = "https://github.com/chinstrap45/sudokupad-scripts/issues/new";
   var MOVED_FILES = { "color-by-digit": "auto-color-cells" };
@@ -884,6 +885,139 @@ ${stack}`;
     keepFocusInDialog(dialog, name, doc);
   }
 
+  // lib/welcome-bar.js
+  var WELCOME_BAR_CLASS = "sudokupad-scripts-welcome-bar";
+  var WELCOME_BAR_STYLE_ID = "sudokupad-scripts-welcome-bar-style";
+  var actionBarCss = (bar, act) => [
+    // The host is as wide as half the window, which would wrap the text.
+    `.${bar} { ${NOTICE_BAR_CSS} width: max-content; max-width: 96vw; box-sizing: border-box; }`,
+    // It would cover the foot of a SudokuPad dialog, where the settings dialog has the scripts' own entries.
+    `body:has(.dialog-overlay) .${bar} { display: none; }`,
+    // SudokuPad gives every button on the page the size of its own.
+    `.${bar} button { height: 28px; min-width: 28px; flex: none; }`,
+    `.${bar} [data-act="${act}"] { background: #fff; color: ${SUDOKUPAD_PURPLE}; border: none; border-radius: 4px; padding: 4px 10px; font: bold 14px/1.3 sans-serif; white-space: nowrap; cursor: pointer; }`,
+    `.${bar} [data-act="${act}"]:hover { background: ${CONTROL_HOVER}; }`,
+    `.${bar} button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }`
+  ].join("\n");
+  var welcomeBarCss = () => actionBarCss(WELCOME_BAR_CLASS, "open-options");
+  var WELCOME_BAR_SUFFIX = "-welcome-bar";
+  var SHARED = "data-welcome-shared";
+  var SCRIPT = "data-welcome-script";
+  var NAME = "data-welcome-name";
+  var TEXT = "data-welcome-text";
+  var DISMISS = "data-welcome-dismiss";
+  var LINE = "data-welcome-line";
+  var LABEL = "data-welcome-label";
+  var HIDDEN = "data-welcome-hidden";
+  var optionsPath = (name) => `Settings \u203A ${SETTINGS_SECTION.label} \u203A ${name}`;
+  function drawWelcomeBar(bar) {
+    const buttons = [...bar.querySelectorAll(`[${SCRIPT}]`)];
+    if (buttons.length === 0) return bar.remove();
+    const names = buttons.map((button) => button.getAttribute(NAME));
+    const alone = buttons.length === 1;
+    const lines = buttons.map((button) => button.getAttribute(LINE)).filter(Boolean);
+    const state = alone ? `${names[0]} is on.` : `${names.join(" and ")} are on.`;
+    const options = alone && lines.length === 0 ? [`Its options: ${optionsPath(names[0])}`] : lines;
+    bar.querySelector(`[${TEXT}]`).textContent = [state, ...options].join(" ");
+    buttons.forEach((button, i) => {
+      button.textContent = button.getAttribute(LABEL) ?? (alone ? "Open options" : `${names[i]} options`);
+    });
+  }
+  var welcomeBarFeature = (script) => ({
+    label: "welcome bar",
+    needs: { "Framework.getData": "function", "Framework.setData": "function" },
+    onSkip: () => document.querySelectorAll(`[${SCRIPT}="${script}"]`).forEach((button) => {
+      const bar = button.closest(`.${WELCOME_BAR_CLASS}`);
+      button.remove();
+      drawWelcomeBar(bar);
+    })
+  });
+  function offerWelcomeBar({ script, name, about, store, feature, settings, open }) {
+    if (feature.off || settings.off) return;
+    const key = `${script}${WELCOME_BAR_SUFFIX}`;
+    if (store.getData(key) !== null || document.querySelector(`[${HIDDEN}]`)) return;
+    feature.run(() => {
+      writeStyle(WELCOME_BAR_STYLE_ID, welcomeBarCss());
+      let bar = document.querySelector(`.${WELCOME_BAR_CLASS}[${SHARED}]`);
+      if (!bar) {
+        const made = newBar(WELCOME_BAR_CLASS, [SHARED, ""]);
+        made.line.setAttribute(TEXT, "");
+        made.dismiss.setAttribute(DISMISS, "");
+        bar = made.bar;
+      }
+      const button = actionButton("open-options");
+      button.setAttribute(SCRIPT, script);
+      button.setAttribute(NAME, name);
+      if (about) {
+        button.setAttribute(LINE, about.line);
+        button.setAttribute(LABEL, about.button);
+      }
+      const next = [...bar.querySelectorAll(`[${SCRIPT}]`)].find((other) => other.getAttribute(NAME) > name);
+      const dismiss = bar.querySelector(`[${DISMISS}]`);
+      bar.insertBefore(button, next ?? dismiss);
+      drawWelcomeBar(bar);
+      const release = keepPressKeys(feature, bar);
+      const onPress = feature.bind((event) => {
+        if (!event.target.closest?.(BOARD_SELECTOR)) return;
+        noticeHost(document).setAttribute(HIDDEN, "");
+        window.removeEventListener("pointerdown", onPress, true);
+        release();
+        bar.remove();
+      });
+      window.addEventListener("pointerdown", onPress, true);
+      const answer = () => {
+        window.removeEventListener("pointerdown", onPress, true);
+        release();
+        store.setData(key, true);
+        button.remove();
+        drawWelcomeBar(bar);
+      };
+      button.addEventListener("click", feature.bind(() => {
+        answer();
+        settings.run(open);
+      }));
+      dismiss.addEventListener("click", feature.bind(answer));
+    });
+  }
+  function newBar(className, attribute) {
+    const bar = document.createElement("div");
+    bar.className = className;
+    bar.setAttribute(...attribute);
+    const line = document.createElement("span");
+    const dismiss = dismissButton(document);
+    bar.append(line, dismiss);
+    noticeHost(document).append(bar);
+    return { bar, line, dismiss };
+  }
+  function actionButton(act) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.setAttribute("data-act", act);
+    return button;
+  }
+  function keepPressKeys(feature, bar) {
+    const listener = feature.bind((event) => {
+      if (["Enter", "NumpadEnter", "Space"].includes(event.code) && bar.contains(event.target)) event.stopPropagation();
+    });
+    window.addEventListener("keydown", listener, true);
+    return () => window.removeEventListener("keydown", listener, true);
+  }
+  function showActionBar({ feature, className, attribute, text, action, onAction, onDismiss }) {
+    const { bar, line, dismiss } = newBar(className, attribute);
+    line.textContent = text;
+    const button = actionButton(action.act);
+    button.textContent = action.label;
+    bar.insertBefore(button, dismiss);
+    const release = keepPressKeys(feature, bar);
+    const close = (then) => {
+      bar.remove();
+      release();
+      then();
+    };
+    button.addEventListener("click", feature.bind(() => close(onAction)));
+    dismiss.addEventListener("click", feature.bind(() => close(onDismiss)));
+  }
+
   // lib/store.js
   var STORE_VERSION = 0;
   var UNREADABLE_SUFFIX = "_unreadable";
@@ -1435,57 +1569,6 @@ ${stack}`;
     if (app.puzzle.currentPuzzle && Framework.getSetting("hidesolved") && app.puzzle.isCompleted()) record({ solved: true });
   }
 
-  // lib/welcome-bar.js
-  var actionBarCss = (bar, act) => [
-    // The host is as wide as half the window, which would wrap the text.
-    `.${bar} { ${NOTICE_BAR_CSS} width: max-content; max-width: 96vw; box-sizing: border-box; }`,
-    // It would cover the foot of a SudokuPad dialog, where the settings dialog has the scripts' own entries.
-    `body:has(.dialog-overlay) .${bar} { display: none; }`,
-    // SudokuPad gives every button on the page the size of its own.
-    `.${bar} button { height: 28px; min-width: 28px; flex: none; }`,
-    `.${bar} [data-act="${act}"] { background: #fff; color: ${SUDOKUPAD_PURPLE}; border: none; border-radius: 4px; padding: 4px 10px; font: bold 14px/1.3 sans-serif; white-space: nowrap; cursor: pointer; }`,
-    `.${bar} [data-act="${act}"]:hover { background: ${CONTROL_HOVER}; }`,
-    `.${bar} button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }`
-  ].join("\n");
-  function newBar(className, attribute) {
-    const bar = document.createElement("div");
-    bar.className = className;
-    bar.setAttribute(...attribute);
-    const line = document.createElement("span");
-    const dismiss = dismissButton(document);
-    bar.append(line, dismiss);
-    noticeHost(document).append(bar);
-    return { bar, line, dismiss };
-  }
-  function actionButton(act) {
-    const button = document.createElement("button");
-    button.type = "button";
-    button.setAttribute("data-act", act);
-    return button;
-  }
-  function keepPressKeys(feature, bar) {
-    const listener = feature.bind((event) => {
-      if (["Enter", "NumpadEnter", "Space"].includes(event.code) && bar.contains(event.target)) event.stopPropagation();
-    });
-    window.addEventListener("keydown", listener, true);
-    return () => window.removeEventListener("keydown", listener, true);
-  }
-  function showActionBar({ feature, className, attribute, text, action, onAction, onDismiss }) {
-    const { bar, line, dismiss } = newBar(className, attribute);
-    line.textContent = text;
-    const button = actionButton(action.act);
-    button.textContent = action.label;
-    bar.insertBefore(button, dismiss);
-    const release = keepPressKeys(feature, bar);
-    const close = (then) => {
-      bar.remove();
-      release();
-      then();
-    };
-    button.addEventListener("click", feature.bind(() => close(onAction)));
-    dismiss.addEventListener("click", feature.bind(() => close(onDismiss)));
-  }
-
   // src/puzzle-history/restore-bar.js
   var RESTORE_BAR_CLASS = "puzzle-history-restore-bar";
   var PUZZLE_WAIT_MS = 1e4;
@@ -1529,11 +1612,71 @@ ${stack}`;
     look();
   }
 
+  // src/puzzle-history/top-button.js
+  var TOP_BUTTON_CLASS = "puzzle-history-top-button";
+  var ICON_ONLY = "data-icon-only";
+  var ICON = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5.5h17M3 11.5h7M3 17.5h6"/><circle cx="17" cy="16" r="5.2"/><path d="M17 13.4V16l1.8 1.2"/></svg>';
+  var BUTTON = `.topbar .${TOP_BUTTON_CLASS}`;
+  var CSS = [
+    `${BUTTON} { display: flex; flex: none; align-items: center; align-self: center; gap: 7px; box-sizing: border-box; width: auto; height: 30px; margin: 0 10px 0 auto; padding: 0 12px 0 9px; border: 0; border-radius: 8px; background: rgba(255, 255, 255, .16); color: #fff; font: 15px/20px Roboto, Arial, sans-serif; white-space: nowrap; cursor: pointer; }`,
+    `${BUTTON}:hover { background: rgba(255, 255, 255, .28); }`,
+    `${BUTTON}:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }`,
+    `${BUTTON} svg, ${BUTTON} svg * { fill: none !important; }`,
+    `${BUTTON}[${ICON_ONLY}] { margin-right: 6px; padding: 0 5px; }`,
+    `${BUTTON}[${ICON_ONLY}] span { display: none; }`,
+    // The timer's own `margin-left: auto` would share the free space with the button's.
+    `${BUTTON} + .game-clock { margin-left: 0; }`,
+    `.setting-hidetimer ${BUTTON} { margin-right: 1rem; }`
+  ].join("\n");
+  function crowded(button) {
+    const bar = button.parentElement.getBoundingClientRect();
+    const { left } = button.getBoundingClientRect();
+    let before = button.previousElementSibling;
+    while (before) {
+      const over = [before, ...before.querySelectorAll("*")].some((el) => {
+        const box = el.getBoundingClientRect();
+        return box.width > 0 && (box.right > left || box.bottom > bar.bottom);
+      });
+      if (over) return true;
+      before = before.previousElementSibling;
+    }
+    return false;
+  }
+  function addTopButton({ feature, name, open }) {
+    const clock = document.querySelector(".topbar .game-clock");
+    if (!clock) throw new Error("SudokuPad has no timer in its top bar");
+    const bar = clock.parentElement;
+    writeStyle(`${TOP_BUTTON_CLASS}-style`, CSS);
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = TOP_BUTTON_CLASS;
+    button.setAttribute("aria-label", name);
+    button.innerHTML = ICON;
+    const words = document.createElement("span");
+    words.textContent = name;
+    button.append(words);
+    button.addEventListener("click", feature.bind(open));
+    keepPressKeys(feature, button);
+    bar.insertBefore(button, clock);
+    const fit = feature.bind(() => {
+      button.removeAttribute(ICON_ONLY);
+      button.removeAttribute("title");
+      if (!crowded(button)) return;
+      button.setAttribute(ICON_ONLY, "");
+      button.title = name;
+    });
+    const sizes = new window.ResizeObserver(fit);
+    for (const el of [bar, ...bar.children, ...bar.querySelectorAll("a")]) if (el !== button) sizes.observe(el);
+    document.fonts.ready.then(fit);
+    fit();
+  }
+
   // src/puzzle-history/puzzle-history.js
-  var VERSION = "0.1.37";
+  var VERSION = "0.1.39";
   var SCRIPT_ID = "puzzle-history";
   var SCRIPT_NAME = "Puzzle History";
   var COPY_EVERY_MS = 6e4;
+  var WELCOME = { line: `The ${SCRIPT_NAME} button by the timer lists your puzzles.`, button: `Open ${SCRIPT_NAME}` };
   var READERS = {};
   var FEATURES = {
     backup: { label: "backup copies", needs: {} },
@@ -1548,22 +1691,35 @@ ${stack}`;
       label: "puzzle records",
       needs: { "Framework.app.on": "function", "Framework.app.puzzle.on": "function", "Framework.getSetting": "function" }
     },
+    topButton: {
+      label: "top bar button",
+      needs: {},
+      onSkip: removeTopButton
+    },
+    welcomeBar: welcomeBarFeature(SCRIPT_ID),
     titles: { label: "missing titles", needs: { "PuzzleLoader.parsePuzzleData": "function" } },
     settings: {
       label: "settings",
       needs: SETTINGS_DIALOG_NEEDS,
       onSkip() {
+        removeTopButton();
         Framework.closeDialog();
       }
     }
   };
+  function removeTopButton() {
+    document.querySelectorAll(`.${TOP_BUTTON_CLASS}`).forEach((button) => button.remove());
+  }
   var scriptGuard = createGuard({ script: SCRIPT_ID, name: SCRIPT_NAME, version: VERSION, features: FEATURES });
   function startBackups() {
-    const { backup, records, restore, settings } = scriptGuard.features;
+    const { backup, records, restore, settings, topButton, welcomeBar } = scriptGuard.features;
     const dialogs = scriptGuard.dialogsFor(settings);
     const held = /* @__PURE__ */ new Set();
     const copy = backup.bind(copier(held));
-    addSettingsEntry(dialogs, settings, { name: "puzzlehistory", content: SCRIPT_NAME, open: createDialog(scriptGuard, { name: SCRIPT_NAME, version: VERSION, copy }) });
+    const open = createDialog(scriptGuard, { name: SCRIPT_NAME, version: VERSION, copy });
+    addSettingsEntry(dialogs, settings, { name: "puzzlehistory", content: SCRIPT_NAME, open });
+    if (!settings.off) topButton.run(() => addTopButton({ feature: topButton, name: SCRIPT_NAME, open: () => settings.run(open) }));
+    if (!topButton.off) offerWelcomeBar({ script: SCRIPT_ID, name: SCRIPT_NAME, about: WELCOME, store: scriptGuard.storeFor(welcomeBar), feature: welcomeBar, settings, open });
     records.run(() => recordPuzzles(scriptGuard));
     restore.run(() => offerRestore(scriptGuard, { held }));
     copy();

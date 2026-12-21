@@ -176,9 +176,9 @@ export const SCRIPTS = [
   {
     name: 'Puzzle History',
     file: 'puzzle-history.user.js',
-    // It starts in the call that injects it and shows nothing until the settings are open, so there is nothing to wait for. Opening them here
-    // would press the settings button under another script's notice (attack 56).
-    ready: async () => {},
+    // It starts in the call that injects it, its button by the timer included. Opening the settings here would press their button under
+    // another script's notice (attack 56).
+    ready: (p) => p.locator('.puzzle-history-top-button').waitFor({ state: 'attached' }),
     control: (p) => settingsEntry(p, /^\s*Puzzle History\s*$/),
     // A digit is saved by SudokuPad, and hiding the page copies it; the dialog then counts the one puzzle.
     act: async (p) => {

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Auto Rules Resizer
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.7.121
+// @version      0.7.122
 // @author       ChinStrap
 // @description  Fits SudokuPad's rules to the screen in landscape: the rules pane uses the room the page has to spare before it shrinks the text, and you can resize it by hand.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/
@@ -1042,6 +1042,8 @@ ${stack}`;
   var NAME = "data-welcome-name";
   var TEXT = "data-welcome-text";
   var DISMISS = "data-welcome-dismiss";
+  var LINE = "data-welcome-line";
+  var LABEL = "data-welcome-label";
   var HIDDEN = "data-welcome-hidden";
   var optionsPath = (name) => `Settings \u203A ${SETTINGS_SECTION.label} \u203A ${name}`;
   function drawWelcomeBar(bar) {
@@ -1049,9 +1051,12 @@ ${stack}`;
     if (buttons.length === 0) return bar.remove();
     const names = buttons.map((button) => button.getAttribute(NAME));
     const alone = buttons.length === 1;
-    bar.querySelector(`[${TEXT}]`).textContent = alone ? `${names[0]} is on. Its options: ${optionsPath(names[0])}` : `${names.join(" and ")} are on.`;
+    const lines = buttons.map((button) => button.getAttribute(LINE)).filter(Boolean);
+    const state = alone ? `${names[0]} is on.` : `${names.join(" and ")} are on.`;
+    const options = alone && lines.length === 0 ? [`Its options: ${optionsPath(names[0])}`] : lines;
+    bar.querySelector(`[${TEXT}]`).textContent = [state, ...options].join(" ");
     buttons.forEach((button, i) => {
-      button.textContent = alone ? "Open options" : `${names[i]} options`;
+      button.textContent = button.getAttribute(LABEL) ?? (alone ? "Open options" : `${names[i]} options`);
     });
   }
   var welcomeBarFeature = (script) => ({
@@ -1063,7 +1068,7 @@ ${stack}`;
       drawWelcomeBar(bar);
     })
   });
-  function offerWelcomeBar({ script, name, store, feature, settings, open }) {
+  function offerWelcomeBar({ script, name, about, store, feature, settings, open }) {
     if (feature.off || settings.off) return;
     const key = `${script}${WELCOME_BAR_SUFFIX}`;
     if (store.getData(key) !== null || document.querySelector(`[${HIDDEN}]`)) return;
@@ -1079,6 +1084,10 @@ ${stack}`;
       const button = actionButton("open-options");
       button.setAttribute(SCRIPT, script);
       button.setAttribute(NAME, name);
+      if (about) {
+        button.setAttribute(LINE, about.line);
+        button.setAttribute(LABEL, about.button);
+      }
       const next = [...bar.querySelectorAll(`[${SCRIPT}]`)].find((other) => other.getAttribute(NAME) > name);
       const dismiss = bar.querySelector(`[${DISMISS}]`);
       bar.insertBefore(button, next ?? dismiss);
@@ -1962,7 +1971,7 @@ ${stack}`;
   }
 
   // src/auto-rules-resizer/auto-rules-resizer.js
-  var VERSION = "0.7.121";
+  var VERSION = "0.7.122";
   var SCRIPT_ID = "auto-rules-resizer";
   var SCRIPT_NAME = "Auto Rules Resizer";
   var FEATURES = {
