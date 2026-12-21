@@ -827,6 +827,19 @@ describe('The sample board in Board text, with no reload between checks', { conc
   after(async () => { await context.close() })
   closeDialogsAFailedCaseOpens(() => p)
 
+  it('opening the dialog draws the sample once', async () => {
+    await p.evaluate(() => {
+      globalThis.draws = 0
+      new window.MutationObserver((records) => {
+        for (const { target, addedNodes } of records) if (/** @type {Element} */ (target).classList?.contains('ui-tweaks-sample-holder') && addedNodes.length > 0) globalThis.draws++
+      }).observe(document.body, { subtree: true, childList: true })
+    })
+    await openScriptDialog(p, 'UI Tweaks', DIALOG)
+    await p.locator(SAMPLE).waitFor({ state: 'attached' })
+    assert.equal(await p.evaluate(() => globalThis.draws), 1)
+    await closeDialogWith(p, 'Cancel', DIALOG)
+  })
+
   it('sits at the top of Board text, with five cells and one text of each kind', async () => {
     await openScriptDialog(p, 'UI Tweaks', DIALOG)
     assert.equal(await p.locator(`${DIALOG} .ui-tweaks-section-title + .ui-tweaks-sample-holder > #ui-tweaks-sample`).count(), 1)
@@ -855,9 +868,21 @@ describe('The sample board in Board text, with no reload between checks', { conc
     assert.notDeepEqual((await looks(p)).board, before.board, 'the real board shows the sliders while the dialog is open')
     assert.equal((await haloLook(p)).strokeWidth, '8px', 'the real board has the halo while the dialog is open')
     // A drag of a size or strength is a style rule alone: the halo layer is not torn down and drawn again.
-    await p.evaluate(() => document.querySelector('#ui-tweaks-halo-layer').setAttribute('data-kept', ''))
+    // The layer's outer <g> survives a rebuild of the copies, so the test tags the copies too: one <text> clone of each, which a rebuild replaces.
+    const tagged = await p.evaluate(() => {
+      document.querySelector('#ui-tweaks-halo-layer').setAttribute('data-kept', '')
+      const copies = [...document.querySelectorAll('#ui-tweaks-halo-layer text')]
+      for (const copy of copies) copy.setAttribute('data-kept', '')
+      // SudokuPad's own stroke is off before a copy is made, so no copy of the cell groups keeps the white one.
+      return { count: copies.length, stroked: [...document.querySelectorAll('#ui-tweaks-halo-layer .ui-tweaks-halo > .cell-values text, #ui-tweaks-halo-layer .ui-tweaks-halo > .cell-givens text')].filter((copy) => /** @type {SVGElement} */ (copy).style.getPropertyValue('stroke') !== 'none').length }
+    })
+    assert.ok(tagged.count > 0, 'the board has copies to tag')
+    assert.equal(tagged.stroked, 0, 'no copy kept SudokuPad\'s own stroke')
     await dragTo(p, STRENGTH, '90%')
     assert.equal(await p.locator('#ui-tweaks-halo-layer[data-kept]').count(), 1, 'the same halo layer after a drag of Halo strength')
+    assert.equal(await p.locator('#ui-tweaks-halo-layer text[data-kept]').count(), tagged.count, 'every copy is the same node after a drag of Halo strength')
+    await dragTo(p, HALO, '6 px')
+    assert.equal(await p.locator('#ui-tweaks-halo-layer text[data-kept]').count(), tagged.count, 'every copy is the same node after a drag of Halo size')
     assert.equal((await haloLook(p)).opacity, '0.9')
     await closeDialogWith(p, 'Cancel', DIALOG)
     assert.deepEqual((await looks(p)).board, before.board)

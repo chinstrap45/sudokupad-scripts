@@ -5,7 +5,7 @@ const fs = require('node:fs')
 const path = require('node:path')
 const { assertDialogListenersGuarded } = require('./broken-sudokupad.js')
 const { fakeStore } = require('./fake-store.js')
-const { OPTIONS, SIZE_RANGES, MARK_HALO_SIZES, HALO_STRENGTHS, DIGIT_SIZES, MARK_SIZES, SLOW_OPTIONS, SLOW_NOTE, CELL_WIDTH, CENTER_MARK_WIDTHS, LARGE_CENTER_MARK_WIDTHS, FIREFOX_CENTER_MARK_WIDTHS, FIREFOX_LARGE_CENTER_MARK_WIDTHS, centerMarkScale, DEFAULT_OPTIONS, readOptions, saveOptions, READERS, copiedSettings, buildCss, sampleBoardSvg, pastedOptions, withInertTab, ignoreKey, isHeldTabToStop, letterKeyHandlers, setLetterModeUnder, opensOnDigits, FEATURES, limitRightDrag, WHEEL_NOTCH, wheelDelta, accumulateWheel, steppedIndex, colorPageCss, paintablePalette, addColorPage, removeColorPage, addedPageCount, withoutAddedPages, samePalette } = require('../src/ui-tweaks/ui-tweaks.js')
+const { OPTIONS, SIZE_RANGES, MARK_HALO_SIZES, HALO_STRENGTHS, DIGIT_SIZES, MARK_SIZES, SLOW_OPTIONS, SLOW_NOTE, CELL_WIDTH, CENTER_MARK_WIDTHS, LARGE_CENTER_MARK_WIDTHS, FIREFOX_CENTER_MARK_WIDTHS, FIREFOX_LARGE_CENTER_MARK_WIDTHS, centerMarkScale, DEFAULT_OPTIONS, readOptions, saveOptions, READERS, copiedSettings, buildCss, buildBoardCss, buildHaloCss, sampleBoardSvg, pastedOptions, withInertTab, ignoreKey, isHeldTabToStop, letterKeyHandlers, setLetterModeUnder, opensOnDigits, FEATURES, limitRightDrag, WHEEL_NOTCH, wheelDelta, accumulateWheel, steppedIndex, colorPageCss, paintablePalette, addColorPage, removeColorPage, addedPageCount, withoutAddedPages, samePalette } = require('../src/ui-tweaks/ui-tweaks.js')
 const { pastedSettings } = require('../lib/settings-dialog.js')
 const { lackingInternals } = require('../lib/sudokupad.js')
 const { scriptFromSrc } = require('./script-from-src.js')
@@ -436,6 +436,18 @@ test('Halo size: saved under UiTweaks_markHalo, Off leaves no key, and a paste t
   assert.deepEqual(pastedSettings(JSON.stringify({ UiTweaks_markHalo: 8 }), READERS), { values: { UiTweaks_markHalo: 8 }, skipped: 0 })
   assert.deepEqual(pastedSettings(JSON.stringify({ UiTweaks_markHalo: 11 }), READERS), { values: {}, skipped: 1 })
   assert.equal(pastedOptions(DEFAULT_OPTIONS, { UiTweaks_markHalo: 4 }).markHalo, 4)
+})
+
+test('the halo\'s rule is a style of its own: buildHaloCss is the halo rule alone and buildBoardCss everything else, together buildCss', () => {
+  const all = { ...DEFAULT_OPTIONS, markHalo: 4, hideSelect: true, digitSize: 120 }
+  assert.ok(buildHaloCss(all).includes('stroke: none !important'))
+  assert.ok(!buildBoardCss(all).includes('stroke: none'))
+  assert.ok(buildBoardCss(all).includes('data-control="select"'))
+  assert.ok(!buildHaloCss(all).includes('data-control'))
+  assert.equal(buildHaloCss({ ...all, markHalo: 0 }), '')
+  assert.equal(buildBoardCss({ ...all, markHalo: 0 }), buildCss({ ...all, markHalo: 0 }))
+  const lines = (css) => css.split('\n').filter(Boolean).sort()
+  assert.deepEqual(lines(`${buildHaloCss(all)}\n${buildBoardCss(all)}`), lines(buildCss(all)))
 })
 
 test('buildCss: Halo size Off adds no rule', () => {

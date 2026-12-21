@@ -1,4 +1,4 @@
-import { SVG_NS } from './names.js'
+import { SVG_NS, CLASS_PREFIX } from './names.js'
 import { HALO_LAYER_ID, HALO_CLASS, HALO_TOP_CLASS, HALO_MIXED_GROUPS, HALO_UNDER_GROUPS, HALO_GROUPS, MIXED_SHAPE_SELECTOR } from './board-css.js'
 
 // A copy keeps its text's class and attributes, so SudokuPad's rules place and size it wherever the board is drawn: SudokuPad's Screenshot copies only some
@@ -201,6 +201,11 @@ function drawHaloCopies (plan) {
   fitCopies(made)
 }
 
+// This script's own styles (the options' rules, the halo's, the color pages', the dialog's).
+const OWN_STYLE = `style[id^="${CLASS_PREFIX}"]`
+// A node added to or taken from the board itself that is a halo group or holds one; another script's sibling element (a frame) is no change to a text.
+/** @param {Node} node */
+const holdsHaloGroup = (node) => node instanceof window.Element && (HALO_GROUPS.includes(node.id) || node.querySelector(HALO_GROUPS.map((id) => `#${id}`).join(', ')) !== null)
 const HALO_GROUP_SELECTOR = HALO_GROUPS.map((id) => `#svgrenderer #${id}`).join(', ')
 // The plan a change to the page makes: the texts a record touched, or a whole group when a record cannot say which text it changed (a shape of one mixed group can cover or uncover a text of another).
 // A class or a style sheet that may have restyled the texts re-copies every group.
@@ -222,7 +227,10 @@ function haloPlanOf (records) {
   }
   for (const { type, target, addedNodes, removedNodes } of records) {
     const element = target instanceof window.Element ? target : target.parentElement
-    if (!element || element.closest(`#${HALO_LAYER_ID}`)) continue
+    if (!element || element.closest(`#${HALO_LAYER_ID}`) || element.closest(OWN_STYLE)) continue
+    // The nodes a childList record brings or takes, but not this script's own styles: they change no text, and the halo's rule is written to be in place before a copy is made.
+    const changed = [...addedNodes, ...removedNodes].filter((node) => !(node instanceof window.Element && node.matches(OWN_STYLE)))
+    if (type === 'childList' && changed.length === 0) continue
     const group = element.closest(HALO_GROUP_SELECTOR)
     if (group) {
       const ids = HALO_MIXED_GROUPS.includes(group.id) ? HALO_MIXED_GROUPS : [group.id]
@@ -237,8 +245,9 @@ function haloPlanOf (records) {
         }
         touch(group.id)
       }
-    } else if (element.id === 'svgrenderer' || element.closest('head') || (type !== 'childList' && (element === document.body || element === document.documentElement)) ||
-      [...addedNodes, ...removedNodes].some((node) => node instanceof window.Element && (node.id === 'svgrenderer' || node.querySelector('#svgrenderer') || node.matches('style, link')))) {
+    } else if ((element.id === 'svgrenderer' && (type !== 'childList' || changed.some(holdsHaloGroup))) || element.closest('head') ||
+      (type !== 'childList' && (element === document.body || element === document.documentElement)) ||
+      changed.some((node) => node instanceof window.Element && (node.id === 'svgrenderer' || node.querySelector('#svgrenderer') || node.matches('style, link')))) {
       return wholeBoard()
     }
   }
