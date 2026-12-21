@@ -8,8 +8,7 @@ export const roundToTenth = (value) => Math.round(value * 10) / 10
 const cross = ([ax, ay], [bx, by], [cx, cy]) => (bx - ax) * (cy - ay) - (by - ay) * (cx - ax)
 const segmentsCross = (a, b, c, d) => cross(a, b, c) * cross(a, b, d) < 0 && cross(c, d, a) * cross(c, d, b) < 0
 
-// Markers in the order they are tried, each with the flag it sets. `**` comes before `*` and `__` before `_`, so a double marker is never read as two single ones.
-
+// The size a note was last drawn at, in board units, kept on the note under a symbol, which a spread copies and JSON leaves out, so no save stores it.
 export const DRAWN_SIZE = Symbol('drawn size')
 
 function noteSize (note) {
@@ -206,7 +205,5 @@ export const isSmallRectangle = (points) => {
   return Math.abs(bx - ax) < RECTANGLE_CLICK_PX && Math.abs(by - ay) < RECTANGLE_CLICK_PX
 }
 
-// A keypad button's data-value is text, and Framework.getData parses a saved number back as a number.
 /** @param {any} value */
-
 export const isNumber = (value) => typeof value === 'number' && Number.isFinite(value)

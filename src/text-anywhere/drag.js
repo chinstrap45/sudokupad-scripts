@@ -93,4 +93,3 @@ export function viewShift (box, win) {
  * @param {boolean} shift
  */
 export const nudgeStep = (heldMs, shift) => shift ? heldRamp(heldMs, NUDGE_SHIFT_PX, NUDGE_SHIFT_MAX_PX) : heldRamp(heldMs, NUDGE_PX, NUDGE_MAX_PX)
-// Until Text Anywhere is first made current its colors are not copied yet, so a note drawn by an older version shows in the pen color.

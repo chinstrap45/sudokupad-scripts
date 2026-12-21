@@ -21,7 +21,7 @@ export const copiedPenColors = (readPen) => Object.fromEntries(COLOR_NUMBERS.map
 // The dialog names a set's missing pens until the page reloads: a saved set has none.
 /** @param {(pen: number) => string} readPen */
 export const penColorSet = (readPen) => ({ colors: copiedPenColors(readPen), preset: PEN_PRESET, missing: [], fromPreset: null })
-// null when nothing usable is saved, which means the first use's save is still owed.
+// null when nothing usable is saved, which means the first use's save is still owed. Until Text Anywhere is first made current its colors are not copied yet, so a note drawn by an older version shows in the pen color.
 /** @param {any} saved */
 export const readNoteColorSet = (saved) => savedColorSet(saved, NOTE_PRESETS)
 
@@ -89,12 +89,3 @@ export const READERS = { [COLORS_KEY]: (data) => pastedColorSet(data, NOTE_PRESE
  * @param {SettingsRow[]} [looks]
  */
 export const copiedSettings = (store, looks = LOOKS) => copiedSettingsWithColors(looks, store, COLORS_KEY, NOTE_PRESETS)
-
-/**
- * @param {number[]} point
- * @param {string} text
- * @param {number} color
- * @param {number} size
- * @param {boolean} [background]
- * @param {number} [opacity]
- */

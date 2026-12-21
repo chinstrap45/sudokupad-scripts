@@ -93,11 +93,14 @@ export function createLooks ({ boardNotes, presets, savedData, state, parts }) {
     applyLook(change(value), () => setNextLook(name, value), true)
   }
   function stepSize (direction, steps = 1) {
-    for (let i = 0; i < steps; i++) {
-      // The next note takes the first note's new size, as the panel shows it.
-      const next = sizeStep(panelValues().width, direction)
-      applyLook((note) => steppedNote(note, direction), () => setNextLook('width', readWidth(next)), true)
+    // One change, one save and one redraw for all the steps. The next note takes the first note's new size, as the panel shows it.
+    let next = panelValues().width
+    for (let i = 0; i < steps; i++) next = sizeStep(next, direction)
+    const stepped = (note) => {
+      for (let i = 0; i < steps; i++) note = steppedNote(note, direction)
+      return note
     }
+    applyLook(stepped, () => setNextLook('width', readWidth(next)), true)
     parts.panel.showPanelValues()
   }
 

@@ -2,6 +2,7 @@ import { CHAR_WIDTH } from './constants.js'
 /** @import { Run } from './types.js' */
 
 export const FLAGS = ['bold', 'italic', 'strike', 'underline', 'code']
+// Markers in the order they are tried, each with the flag it sets. `**` comes before `*` and `__` before `_`, so a double marker is never read as two single ones.
 const MARKERS = [['**', 'bold'], ['__', 'underline'], ['~~', 'strike'], ['*', 'italic'], ['_', 'italic']]
 // An underscore is not a word character here, so `___a___` opens `_` after the `__`.
 const isWordChar = (char) => char !== undefined && /[^\W_]/.test(char)
@@ -182,8 +183,6 @@ export function lineChars (runs) {
   const markerChars = isBullet(runs) ? (levelIndentEm(runs[0]) + markerIndentEm(runs[0])) / CHAR_WIDTH - runs[0].text.length : 0
   return (shownLength(runs) + markerChars) * lineScale(runs)
 }
-
-// The size a note was last drawn at, in board units, kept on the note under a symbol, which a spread copies and JSON leaves out, so no save stores it.
 
 const isFence = (runs) => Boolean(runs[0]?.fence)
 

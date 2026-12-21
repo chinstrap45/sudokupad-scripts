@@ -31,24 +31,13 @@ export function createSaving ({ textTool, undoMarks, savedData, state, parts }) 
   // The notes as the undo marks on SudokuPad's undo stack describe them (src/text-anywhere/undo-marks.js). Used only while the undo marks feature is on.
   const marks = createMarkTimeline({ pen: UNDO_MARK.pen })
   const marking = () => !undoMarks.off
-  // `before`, the notes before a gesture that sends an undo mark, is given by that gesture only; any other
-  // edit has no mark, so it becomes part of the starting set the marks apply to.
+  // `before` is the notes before the gesture that sends the undo mark; every caller gives it.
   function saveNotes (before) {
     if (!marking()) {
       writeNotes()
       return
     }
-    if (before) {
-      sendMark(before)
-      return
-    }
-    writeNotes()
-    // An edit with no mark of its own is part of the starting set, so what a gesture in progress held is no longer what its mark would change.
-    gestureHold.drop()
-    state.loadedMarks = null
-    if (state.textBox) state.textBox.before = state.puzzleNotes.slice()
-    marks.unmarkedEdit(state.puzzleNotes)
-    savedNotes.saveChanges(marks.snapshot())
+    sendMark(before)
   }
   // A gesture that finished with notes unlike `before` sends one undo mark carrying the change; the notes in memory already hold it. An Undo or Redo in this frame has
   // already moved the notes the marks describe, which `puzzleNotes` show only from the next frame, so the change goes on top of those.
