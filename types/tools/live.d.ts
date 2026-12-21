@@ -22,7 +22,6 @@ interface SudokuPadFramework {
 }
 
 // SudokuPad's own globals that a check reaches for.
-declare const PuzzleLoader: any
 declare const PuzzleTools: any
 declare const Replay: any
 declare const loadFPuzzle: any

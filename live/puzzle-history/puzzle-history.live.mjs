@@ -226,7 +226,7 @@ describe('Puzzle History', { concurrency: 3 }, () => {
     const dialog = p.locator('.dialog')
     const help = dialog.locator('a', { hasText: /^Help$/ })
     assert.equal(await help.getAttribute('href'), 'https://chinstrap45.github.io/sudokupad-scripts/#puzzle-history')
-    const close = dialog.locator('.dialog-options button')
+    const close = dialog.locator('.dialog-options button[data-role="save"]')
     const version = dialog.locator('.puzzle-history-version')
     const copyLog = actButton(p, 'copy-error-log')
     const [link, number, button, log] = await Promise.all([help, version, close, copyLog].map((each) => each.boundingBox()))
@@ -310,6 +310,74 @@ describe('Puzzle History', { concurrency: 3 }, () => {
     await p.evaluate(() => Framework.app.puzzle.saveProgress(true))
     await openDialog(p)
     assert.equal(await copiedReplay(p, 'first'), replay)
+  }))
+
+  it('Find missing titles asks SudokuPad only on a press, one request at a time for the rows on screen, and each puzzle once ever', () => withPage(async ({ p, open, add, ids }) => {
+    // Eight untitled rows with a short id, newest first: more than the list shows at once.
+    const shortids = Array.from({ length: 8 }, (_, i) => `short${i}`)
+    await add('gate', { metadata: { title: 'Opened', author: 'Ann' } })
+    await add('answer', { metadata: { title: 'FEEDING FRIENDSy', author: 'Scojo' } })
+    await add('untitled', { metadata: {} })
+    const asked = []
+    let open1 = 0
+    let most = 0
+    let failing = true
+    await p.route('https://sudokupad.app/api/puzzle/**', async (route) => {
+      const shortid = route.request().url().split('/').pop()
+      asked.push(shortid)
+      most = Math.max(most, ++open1)
+      await new Promise((resolve) => setTimeout(resolve, 50))
+      open1--
+      // short1 has no title, and short2's first request fails.
+      if (shortid === 'short2' && failing) {
+        failing = false
+        return route.fulfill({ status: 500, body: 'no' })
+      }
+      return route.fulfill({ contentType: 'text/plain', body: shortid === 'short1' ? ids.untitled : ids.answer })
+    })
+    await play(p, open, 'gate')
+    await p.evaluate(([prefix, list]) => list.forEach((shortid, i) => {
+      const time = Date.now() - (i + 1) * 1000
+      window.localStorage.setItem(`${prefix}progress_long-${i}`, JSON.stringify({ v: 0, data: { text: JSON.stringify({ time, shortid }), time } }))
+    }), [GM_PREFIX, shortids])
+    await openDialog(p)
+    const find = p.locator('.dialog button', { hasText: 'Find missing titles' })
+    await find.waitFor()
+    // A "nothing happened" window: opening the list asks for nothing.
+    await p.waitForTimeout(500)
+    assert.deepEqual(asked, [])
+    const onScreen = await p.locator(ROWS).evaluateAll((links) => {
+      const box = links[0].closest('ul').getBoundingClientRect()
+      return links.map((link, i) => ({ i, box: link.getBoundingClientRect() })).filter((row) => row.box.top < box.bottom - 1 && row.box.bottom > box.top + 1).map((row) => row.i)
+    })
+    // The first row is the opened puzzle, which has its title.
+    const due = onScreen.filter((i) => i > 0).map((i) => `short${i - 1}`)
+    assert.ok(due.length >= 3 && due.length < shortids.length, `some rows are off screen: ${due}`)
+    await find.click()
+    assert.deepEqual(await settle(() => asked.length, due.length), due.length)
+    await p.waitForTimeout(500)
+    assert.deepEqual(asked, due)
+    assert.equal(most, 1)
+    const rows = await rowTexts(p)
+    assert.deepEqual(rows.slice(1, 4).map(([title, setter, state]) => [title, setter, state]), [
+      ['FEEDING FRIENDSy', 'by Scojo', 'Not known'],
+      ['Unknown puzzle', 'short1', 'Not known'],
+      ['Unknown puzzle', 'short2', 'Not known']
+    ])
+
+    // A second press asks again for the failed one only, among the rows asked before, and goes on to those not on screen then.
+    await closeDialogWith(p, 'Close', PUZZLE_HISTORY_DIALOG)
+    await p.locator('.dialog').waitFor({ state: 'detached' })
+    await openDialog(p)
+    asked.length = 0
+    await find.click()
+    assert.deepEqual(await settle(() => asked.join(), 'short2'), 'short2')
+    for (let i = 0; i < 4 && await find.isVisible(); i++) {
+      await find.click()
+      await p.waitForTimeout(800)
+    }
+    assert.equal(await find.isVisible(), false)
+    assert.deepEqual(asked, ['short2', ...shortids.filter((shortid) => !due.includes(shortid))])
   }))
 
   it('solving a puzzle marks its row solved', () => withPage(async ({ p, open, add }) => {

@@ -45,6 +45,9 @@ interface SudokuPadFramework {
 
 declare const Framework: SudokuPadFramework
 
+// SudokuPad's puzzle loader, which Puzzle History's Find missing titles reads a puzzle with.
+declare const PuzzleLoader: any
+
 // SudokuPad's pen and letter tools, which pen-tool-extras and ui-tweaks reach.
 declare const ToolPen: { tool: any }
 declare const ToolLetter: { tool: any }

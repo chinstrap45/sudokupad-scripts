@@ -70,6 +70,8 @@ test('a row is solved by its solved record, in progress once its title is record
   assert.equal(rowState({ title: '' }), 'In progress')
   assert.equal(rowState({ link: 'https://sudokupad.app/a' }), 'Not known')
   assert.equal(rowState(undefined), 'Not known')
+  // A title found by Find missing titles says nothing of the puzzle having been opened.
+  assert.equal(rowState({ lookup: { shortid: 's', title: 'A', setter: 'B' } }), 'Not known')
 })
 
 const copyAt = (time, extra = {}) => ({ text: JSON.stringify({ time, replay: 'r', ...extra }), time })
@@ -83,9 +85,31 @@ test('the puzzle list has one row a progress copy, newest last played first, wit
     ['progress_packed/id', copyAt(2, { shortid: 'short one' })]
   ], (id) => records[id], () => undefined)
   assert.deepEqual(rows, [
-    { title: '', setter: '', href: 'https://sudokupad.app/new', state: 'Not known', time: 3 },
-    { title: '', setter: '', shortid: 'short one', href: 'https://sudokupad.app/short%20one', state: 'Not known', time: 2 },
-    { title: 'Old one', setter: 'Ann', href: 'https://sudokupad.app/old-link', state: 'Solved', time: 1 }
+    { id: 'new', title: '', setter: '', href: 'https://sudokupad.app/new', state: 'Not known', time: 3 },
+    { id: 'packed/id', title: '', setter: '', shortid: 'short one', href: 'https://sudokupad.app/short%20one', state: 'Not known', time: 2 },
+    { id: 'old', title: 'Old one', setter: 'Ann', href: 'https://sudokupad.app/old-link', state: 'Solved', time: 1 }
+  ])
+})
+
+test('a row takes the title and setter looked up under its own short id, stays Not known, and is marked asked even with no title', () => {
+  const records = {
+    found: { lookup: { shortid: 's1', title: 'Found', setter: 'Sco' } },
+    none: { lookup: { shortid: 's2', title: '', setter: '' } },
+    // The record every puzzle with no id shares, holding another link's answer.
+    undefined: { lookup: { shortid: 'other', title: 'Another', setter: 'X' } },
+    opened: { title: 'Recorded', setter: 'Own', lookup: { shortid: 's4', title: 'Looked up', setter: 'Else' } }
+  }
+  const rows = puzzleRows([
+    ['progress_found', copyAt(4, { shortid: 's1' })],
+    ['progress_none', copyAt(3, { shortid: 's2' })],
+    ['progress_undefined', copyAt(2, { shortid: 's3' })],
+    ['progress_opened', copyAt(1, { shortid: 's4' })]
+  ], (id) => records[id], () => undefined)
+  assert.deepEqual(rows.map(({ title, setter, state, asked }) => [title, setter, state, asked === true]), [
+    ['Found', 'Sco', 'Not known', true],
+    ['', '', 'Not known', true],
+    ['', '', 'Not known', false],
+    ['Recorded', 'Own', 'In progress', true]
   ])
 })
 

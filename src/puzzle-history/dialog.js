@@ -1,4 +1,4 @@
-// The settings dialog: the puzzle list, with its tabs, search and sort. It saves no setting, so it has no Save row of lib/settings-dialog.js's shell.
+// The settings dialog: the puzzle list, with its tabs, search, sort and Find missing titles. It saves no setting, so it has no Save row of lib/settings-dialog.js's shell.
 import {
   BARE_BUTTON, closeDialogKeepingGrid, dialogShellCss, DIALOG_RULE, hasSwitchPicture, OFF_NOTE_ATTRIBUTE, renderBottomRow, renderDialogTitle, TITLE_MUTED,
   wireDialog
@@ -7,10 +7,12 @@ import { MIN_TARGET_PX, writeStyle } from '../../lib/basics.js'
 import { SUDOKUPAD_PURPLE } from '../../lib/sudokupad.js'
 import { allCopies, difficultyOf, recordOf } from './backups.js'
 import { filterRows, isInTab, puzzleRows, relativeDate, SORTS, sortRows, tabCounts, TABS } from './puzzle-list.js'
+import { lookUpTitles, needsTitle } from './titles.js'
 /** @import { Row } from './puzzle-list.js' */
 
 const PREFIX = 'puzzle-history-'
 const BODY_ID = `${PREFIX}dialog`
+const FIND_ROLE = `${PREFIX}find`
 const inBody = (selector) => `#${BODY_ID} ${selector}`
 // The state chip's ink and face. Each ink is at least 4.5:1 on its face.
 const CHIPS = { 'In progress': ['#8a5200', '#fdf1dc'], Solved: ['#17663a', '#e3f4e9'], 'Not known': ['#555', '#eee'] }
@@ -45,7 +47,10 @@ const LIST_CSS = [
   `${inBody(`.${PREFIX}date`)} { flex: none; }`,
   `${inBody('li p')} { margin: 16px 6px; color: ${TITLE_MUTED}; }`,
   `${inBody('li p button')} { ${LINK_BUTTON} display: inline !important; padding: 0 !important; text-decoration: underline !important; }`,
-  // The bottom row: Help and the version at its left, Close at its right.
+  // Find missing titles, outlined beside Close.
+  `.dialog button[data-role="${FIND_ROLE}"] { background: #fff !important; border: 1px solid ${SUDOKUPAD_PURPLE} !important; color: ${SUDOKUPAD_PURPLE} !important; }`,
+  `.dialog button[data-role="${FIND_ROLE}"][hidden] { display: none !important; }`,
+  // The bottom row: Help and the version at its left, the buttons at its right.
   `.${PREFIX}help { display: flex; align-items: baseline; gap: 6px; margin-right: auto; font-size: .8rem; color: ${TITLE_MUTED}; }`,
   `.${PREFIX}help a { color: ${TITLE_MUTED} !important; line-height: ${MIN_TARGET_PX}px; }`,
   `.${PREFIX}help .${PREFIX}version { margin: 0; }`
@@ -85,8 +90,9 @@ function rowElement (now, row) {
   return element('li', '', '', link)
 }
 
-/** @param {HTMLElement} body @param {ReturnType<typeof puzzleRows>} rows @param {number} now */
-function showList (body, rows, now) {
+// Draws the list, and returns what a press of `findButton` does, which shows only while the open tab has a row to ask about.
+/** @param {HTMLElement} body @param {ReturnType<typeof puzzleRows>} rows @param {number} now @param {{ findButton: HTMLButtonElement, titles: Guard['features'][string] }} find */
+function showList (body, rows, now, { findButton, titles }) {
   const search = element('input', 'search', '')
   Object.assign(search, { type: 'search', placeholder: 'Search title or setter' })
   search.setAttribute('aria-label', search.placeholder)
@@ -100,6 +106,15 @@ function showList (body, rows, now) {
     button.addEventListener('click', () => show(tab))
     return button
   })
+  /** @type {Row[]} */
+  let shown = []
+  const items = new Map()
+  const offerFind = () => {
+    const hidden = titles.off || !shown.some(needsTitle)
+    // A button that goes from under the focus hands it to the next one, Close.
+    if (hidden && document.activeElement === findButton) /** @type {HTMLElement} */ (findButton.nextElementSibling).focus()
+    findButton.hidden = hidden
+  }
   // The counts and the empty list follow the search.
   const draw = () => {
     const found = filterRows(rows, /** @type {HTMLInputElement} */ (search).value)
@@ -108,8 +123,37 @@ function showList (body, rows, now) {
       buttons[i].setAttribute('aria-pressed', String(tab === open))
       buttons[i].lastElementChild.textContent = String(counts[tab])
     })
-    const shown = sortRows(found.filter((row) => isInTab(row, open, now)), /** @type {typeof SORTS[number]} */ (sort.value))
-    list.replaceChildren(...(shown.length > 0 ? shown.map((row) => rowElement(now, row)) : [emptyElement(counts)]))
+    shown = sortRows(found.filter((row) => isInTab(row, open, now)), /** @type {typeof SORTS[number]} */ (sort.value))
+    items.clear()
+    shown.forEach((row) => items.set(row, rowElement(now, row)))
+    list.replaceChildren(...(shown.length > 0 ? items.values() : [emptyElement(counts)]))
+    offerFind()
+  }
+  // A row's answer takes its place and no other row moves.
+  const answered = (row) => {
+    const item = items.get(row)
+    if (item) {
+      const focused = item.contains(document.activeElement)
+      const next = rowElement(now, row)
+      item.replaceWith(next)
+      items.set(row, next)
+      if (focused) next.querySelector('a').focus()
+    }
+    offerFind()
+  }
+  // The rows the list shows without a scroll that need a title.
+  const due = () => {
+    const box = list.getBoundingClientRect()
+    return shown.filter((row) => {
+      const { top, bottom } = items.get(row).getBoundingClientRect()
+      return needsTitle(row) && top < box.bottom - 1 && bottom > box.top + 1
+    })
+  }
+  const find = () => {
+    // With none of those on screen, the first one further on is scrolled to.
+    const first = shown.find(needsTitle)
+    if (first && due().length === 0) list.scrollTop += items.get(first).getBoundingClientRect().top - list.getBoundingClientRect().top
+    return lookUpTitles(due(), { stopped: () => !body.isConnected, answered })
   }
   const show = (tab) => {
     open = tab
@@ -137,6 +181,7 @@ function showList (body, rows, now) {
   sort.addEventListener('change', draw)
   draw()
   body.append(search, element('div', 'line', '', element('div', 'tabs', '', ...buttons), sort), list)
+  return find
 }
 
 // The help link and the version join the dialog's button row, at its left. The error log links stay on their own line above it.
@@ -152,13 +197,29 @@ function joinBottomRow (dialog, version) {
 export function createDialog (guard, { name, version, copy }) {
   const entry = guard.features.settings
   const dialogs = guard.dialogsFor(entry)
+  const { titles } = guard.features
+  // One run of requests at a time, a dialog closed and opened again included.
+  let asking = false
   return function openDialog () {
     writeStyle(`settings-dialog-shell-${BODY_ID}`, dialogShellCss(BODY_ID, hasSwitchPicture(document)))
     writeStyle(`${PREFIX}list-style`, LIST_CSS)
     // A puzzle opened this minute has no copy yet (the page-load copy ran before SudokuPad saved progress), so copy first, held puzzles staying held.
     copy()
     const rows = puzzleRows(allCopies(), recordOf, difficultyOf)
-    const buttons = [{ content: 'Close', role: 'save', handler: (press) => closeDialogKeepingGrid(dialogs, press, window) }]
+    let find = async () => {}
+    const pressFind = () => titles.run(async () => {
+      if (asking) return
+      asking = true
+      try {
+        await find()
+      } finally {
+        asking = false
+      }
+    })
+    const buttons = [
+      { content: 'Find missing titles', role: FIND_ROLE, handler: pressFind },
+      { content: 'Close', role: 'save', handler: (press) => closeDialogKeepingGrid(dialogs, press, window) }
+    ]
     dialogs.showDialog({
       centerOverBoard: true,
       parts: [
@@ -172,7 +233,7 @@ export function createDialog (guard, { name, version, copy }) {
     const body = document.getElementById(BODY_ID)
     if (!body) return
     const dialog = /** @type {HTMLElement} */ (body.closest('.dialog'))
-    showList(body, rows, Date.now())
+    find = showList(body, rows, Date.now(), { findButton: /** @type {HTMLButtonElement} */ (dialog.querySelector('.dialog-options button')), titles })
     joinBottomRow(dialog, version)
     // No settings to copy or paste, so the only acts are the error log's links.
     wireDialog(dialog, { buttons, off: guard.off, name, acts: { feature: entry } }, { doc: document, win: window })
