@@ -50,7 +50,11 @@ export function createSession (guard, { version }) {
         if (savedData.getData(key) === true) continue
         const state = made.loadState()
         const added = withAddedPreloads(state, names)
-        if (added.profiles.length !== state.profiles.length) made.saveState(added)
+        if (added.profiles.length !== state.profiles.length) {
+          made.saveState(added)
+          // A refused write leaves the profiles as they were, and a mark written then would never let the preloads be added again.
+          if (made.loadState().profiles.length !== added.profiles.length) continue
+        }
         savedData.setData(key, true)
       }
     },

@@ -4,12 +4,10 @@ import { trackPointer } from '../../lib/pointer-session.js'
 import { showSettingsDialog, snapshotStore } from '../../lib/settings-dialog.js'
 import { saveTable, tableKeys } from '../../lib/settings-table.js'
 import { redraw } from './button.js'
-import { recolor, recordingModeStep } from './cell-coloring.js'
-import { planSwitch } from './color-plan.js'
+import { recolorProfileChange } from './cell-coloring.js'
 import { CLASS_PREFIX, DIALOG_ID, DIALOG_STYLE_ID, RING_PX, STYLE_CSS } from './editor-css.js'
 import { asideOf, dropIndex, gridTarget, openingDraft, reduceDraft, rowAfterKey } from './editor-draft.js'
 import { renderEditor, renderProfiles, renderPulldowns, renderRestoreConfirm, swatchWithKey } from './editor-view.js'
-import { sameGroups } from './groups.js'
 import { SCRIPT_NAME } from './identity.js'
 import { PAGE_COLUMNS, paletteKeyColor, readPalette } from './palette-layout.js'
 import { PROFILES_KEY, activeGroups, cellProfile, preloadedState } from './profiles.js'
@@ -29,14 +27,12 @@ const edgeScroll = (y, rect) => {
 const FOCUSABLE_SLOT = 'button'
 
 function saveDialog (session, app, oldState, draft) {
-  const { mode, saveState, restoredAt } = session
+  const { saveState } = session
   saveState(draft)
   const oldGroups = activeGroups(oldState)
   const groups = activeGroups(draft)
   const profiles = { from: cellProfile(oldState, true), to: cellProfile(draft, true) }
-  if (mode.on && !sameGroups(oldGroups, groups)) {
-    recordingModeStep(session, app, mode, mode, () => recolor(session, app, (plans) => planSwitch(plans, oldGroups, groups, restoredAt)), profiles)
-  }
+  recolorProfileChange(session, app, oldGroups, groups, profiles)
   redraw(session)
 }
 

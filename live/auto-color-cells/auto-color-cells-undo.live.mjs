@@ -1,6 +1,6 @@
 import { after, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
-import { cellColorsOn, deleteProfileRow, r1c3DigitOn, reloadSession, coloredCountOn, EDITOR, GIVEN_COUNT, GIVENS, givensColoredOn, labelOn, MENU, MODE_STORAGE_KEY, savedModeOn, modeTo, openEditorOn, openMenuOn, openSession, pressTo, SAVED_MODE, tools, watch, wrongCountOn } from './auto-color-cells-fixtures.mjs'
+import { toggleColorsOn, cellColorsOn, deleteProfileRow, r1c3DigitOn, reloadSession, coloredCountOn, EDITOR, GIVEN_COUNT, GIVENS, givensColoredOn, labelOn, MENU, MODE_STORAGE_KEY, savedModeOn, modeTo, openEditorOn, openMenuOn, openSession, pressTo, SAVED_MODE, tools, watch, wrongCountOn } from './auto-color-cells-fixtures.mjs'
 import { closeDialogWith, paste, closeDialogsAFailedCaseOpens, closeLeftoverDialog } from '../settings.mjs'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { POLL_MS, settle } from '../settle.mjs'
@@ -424,13 +424,7 @@ describe('Off after Undo brought back a deleted profile\'s coloring', { concurre
       assert.deepEqual(await settle(() => cellColorsOn(p), opened), opened)
       const empty = GIVENS.indexOf('0')
       const hand = opened.find((colours) => colours.length > 0)
-      await p.evaluate(([index, key]) => {
-        const a = Framework.app
-        a.deselect()
-        a.select([[].concat(a.puzzle.cells).flat(Infinity)[index]])
-        a.act({ type: 'colour', arg: key })
-        a.deselect()
-      }, [empty, hand[0]])
+      await toggleColorsOn(p, empty, [hand[0]])
       await pressTo(p, 'Off')
       assert.deepEqual(await settle(async () => (await cellColorsOn(p)).flatMap((colours, i) => (colours.length ? [[i, colours]] : [])), [[empty, hand]]), [[empty, hand]])
       assert.deepEqual(errors, [])

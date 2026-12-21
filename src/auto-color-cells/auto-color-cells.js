@@ -5,7 +5,7 @@ import { BOTTOM_ROW_CSS } from '../../lib/bottom-row.js'
 import { SETTINGS_DIALOG_NEEDS, addSettingsEntry } from '../../lib/settings-dialog.js'
 import { createGuard } from '../../lib/sudokupad.js'
 import { writeStyle } from '../../lib/basics.js'
-import { BOTTOM_ROW_STYLE_ID, BUTTON, BUTTON_CSS, BUTTON_STYLE_ID, closeMenu, installButton, labelButton, listenForButton, followMode, redraw } from './button.js'
+import { BOTTOM_ROW_STYLE_ID, BUTTON, BUTTON_CSS, BUTTON_STYLE_ID, closeMenu, installButton, labelButton, listenForButton, followMode, redraw, redrawMenu } from './button.js'
 import { createOpening, installCellColoring, whenProgressLoaded } from './cell-coloring.js'
 import { buttonLabel, iconHtml, renderChips } from './chips.js'
 import { changedIndices, colorSteps, enteredIndices, entrySignature, isEntryAction, isSelectionEntry, planCellColors, planClear, planSwitch, readCentreMarks, toPlanCell } from './color-plan.js'
@@ -22,7 +22,7 @@ import { createSession } from './session.js'
 import { createModeHistory, restoredColoring, strippedGivens } from './undo-history.js'
 
 // GM_info is absent without Tampermonkey, so the script cannot read @version; keep this equal to it.
-const VERSION = '0.30.12'
+const VERSION = '0.30.14'
 
 // Each feature with the SudokuPad internals it cannot work without. A path's first part is a root of `guard.probe`: `Framework`, or `app`, which is
 // what `Framework.getApp` resolves to. Not declared, because a check at startup cannot tell them from "not there yet": the cells of a puzzle not loaded
@@ -44,6 +44,7 @@ const FEATURES = {
       'app.puzzle.undoStack': 'array',
       'app.puzzle.redoStack': 'array',
       'app.puzzle.replayStack': 'array',
+      'app.puzzle.on': 'function',
       'app.puzzle.saveProgress': 'function',
       'app.puzzle.addEventListener': 'function',
       'app.puzzle.removeEventListener': 'function'
@@ -115,7 +116,7 @@ const startOnApp = (app) => {
   modeButton.run(() => {
     installButton(Framework, app, modeWord(pageSession.mode), cellChips(loadGroups()), paletteKeyColor)
     labelButton(pageSession)
-    scriptGuard.onOff(modeButton, () => labelButton(pageSession))
+    scriptGuard.onOff(modeButton, () => { labelButton(pageSession); redrawMenu() })
   })
   installCellColoring(pageSession, app)
   const colorOpening = createOpening(pageSession, app)
