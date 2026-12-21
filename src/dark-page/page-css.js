@@ -1,3 +1,4 @@
+import { DARK_PAGE_COLOR_VAR } from '../../lib/page-style-watch.js'
 import { textColorFor, LIGHT_TEXT } from '../../lib/color-math.js'
 
 // The rules that make the page dark. The one decision about what a dark page looks like.
@@ -30,8 +31,6 @@ const OFF_CHIP_INK = '#bbbbbb'
 const TRAY_BG = '#1d1a20'
 // SudokuPad's own overlay is rgba(60, 60, 60, .7), which lightens any page darker than #3c3c3c.
 const OVERLAY_BG = 'rgb(0 0 0 / 0.6)'
-// The page color in force, on the body for a script that draws on the page: Text Anywhere's notes off the board take it.
-export const PAGE_COLOR_VAR = '--dark-page-color'
 // Material 3 state layers: BUTTON_ACCENT at 8% (hover) and 10% (press) over BUTTON_BG, worked out by hand; recompute both when either of those changes.
 const BUTTON_HOVER_BG = '#37343a'
 const BUTTON_PRESS_BG = '#3b373e'
@@ -40,7 +39,7 @@ const BUTTON_PRESS_BG = '#3b373e'
 const PAGE_LIGHT_TEXT = '#ffffff'
 const PAGE_DARK_TEXT = '#000000'
 
-// No SudokuPad variable is declared: its theme variables sit on `:root` and color the grid too. PAGE_COLOR_VAR is Dark Page's own.
+// No SudokuPad variable is declared: its theme variables sit on `:root` and color the grid too. DARK_PAGE_COLOR_VAR (lib/page-style-watch.js) is Dark Page's own.
 // `!important` outranks SudokuPad's rules, `.setting-darkmode`'s included. The board's own box
 // (`#svgrenderer`) takes `--body-bg`, what SudokuPad gives `body`: the puzzle has no background and
 // shows `body` through it, and the svg's box clips everything the puzzle draws, so no drawn pixel
@@ -79,7 +78,7 @@ export function buildCss (pageColor) {
     pageRule([`${OFF_CHIPS} text`], `fill: ${OFF_CHIP_INK}`)
   ]
   return [
-    rule(PAGE, `background-color: ${pageColor}`, `${PAGE_COLOR_VAR}: ${pageColor}`),
+    rule(PAGE, `background-color: ${pageColor}`, `${DARK_PAGE_COLOR_VAR}: ${pageColor}`),
     pageRule([`#${BOARD_ID}`], 'background-color: var(--body-bg)'),
     pageRule(['.controls-footer', '.controls-footer a'], `color: ${textColor}`),
     pageRule(['.controls-input::after'], `color: ${textColor}`),

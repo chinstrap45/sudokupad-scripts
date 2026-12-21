@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Progress Backup
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.1.22
+// @version      0.1.24
 // @author       ChinStrap
 // @description  Keeps a copy of your saved progress and Text Anywhere notes in Tampermonkey's storage, outside the browser's site data, and offers to restore it.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/
@@ -441,7 +441,7 @@ ${stack}`;
       style.id = id;
       doc.head.appendChild(style);
     }
-    style.textContent = css;
+    if (style.textContent !== css) style.textContent = css;
   }
 
   // lib/press-end.js
@@ -898,6 +898,8 @@ ${stack}`;
   var UNREADABLE_SUFFIX = "_unreadable";
   var isEnvelope = (raw) => isPlainObject(raw) && Number.isInteger(raw.v) && Object.hasOwn(raw, "data") && Object.keys(raw).length === 2;
   var slotName = (key, n) => key + UNREADABLE_SUFFIX + (n === 1 ? "" : n);
+  var KEPT_SLOT = new RegExp(`${UNREADABLE_SUFFIX}\\d*$`);
+  var isKeptSlot = (key) => KEPT_SLOT.test(key);
   function keptSlot(store, key, raw) {
     const same = JSON.stringify(raw);
     for (let n = 1; ; n++) {
@@ -947,8 +949,7 @@ ${stack}`;
   var SAVED_NOTES = `svencodes_${NOTES_PREFIX}`;
   var SAVED_CHANGES = `svencodes_${CHANGES_PREFIX}`;
   var NOTES_INDEX_KEY = `svencodes_${INDEX_KEY}`;
-  var SET_ASIDE = new RegExp(`${UNREADABLE_SUFFIX}\\d*$`);
-  var isCopied = (key) => key === NOTES_INDEX_KEY || [PROGRESS_PREFIX, SAVED_NOTES, SAVED_CHANGES].some((prefix) => key.startsWith(prefix)) && !SET_ASIDE.test(key);
+  var isCopied = (key) => key === NOTES_INDEX_KEY || [PROGRESS_PREFIX, SAVED_NOTES, SAVED_CHANGES].some((prefix) => key.startsWith(prefix)) && !isKeptSlot(key);
   var isProgress = (key) => key.startsWith(PROGRESS_PREFIX);
   function savedTime(text) {
     let saved;
@@ -1060,7 +1061,7 @@ ${stack}`;
         written++;
       }
     } catch (error) {
-      if (error.name !== "QuotaExceededError") throw error;
+      if (!isRefusedWrite(error)) throw error;
       console.warn("progress-backup: the browser has no room left:", error);
     }
     return written;
@@ -1343,7 +1344,7 @@ ${stack}`;
   }
 
   // src/progress-backup/progress-backup.js
-  var VERSION = "0.1.22";
+  var VERSION = "0.1.24";
   var SCRIPT_ID = "progress-backup";
   var SCRIPT_NAME = "Progress Backup";
   var COPY_EVERY_MS = 6e4;

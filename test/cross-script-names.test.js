@@ -9,6 +9,7 @@ const penToolExtras = require('../src/pen-tool-extras/pen-tool-extras.js')
 const textAnywhere = require('../src/text-anywhere/text-anywhere.js')
 const autoRulesResizer = require('../src/auto-rules-resizer/auto-rules-resizer.js')
 const adjustableGridLabels = require('../src/adjustable-grid-labels/adjustable-grid-labels.js')
+const { DARK_PAGE_COLOR_VAR } = require('../lib/page-style-watch.js')
 const { pastedSettings } = require('../lib/settings-dialog.js')
 
 // Each side names the class, id or variable itself; a rename on either side alone turns one of these red.
@@ -53,13 +54,14 @@ test('Dark Page styles the Auto Rules Resizer font bar by the id Auto Rules Resi
 })
 
 test('Text Anywhere backs a note off the board with the page color variable Dark Page sets', () => {
-  assert.ok(darkCss.includes(`${darkPage.PAGE_COLOR_VAR}: `), `Dark Page's CSS sets no ${darkPage.PAGE_COLOR_VAR}`)
+  assert.ok(darkCss.includes(`${DARK_PAGE_COLOR_VAR}: `), `Dark Page's CSS sets no ${DARK_PAGE_COLOR_VAR}`)
   const board = { left: 100, right: 500, top: 100, bottom: 500 }
-  assert.ok(textAnywhere.noteBackdrop([99, 300], board).startsWith(`var(${darkPage.PAGE_COLOR_VAR}, `), 'an off-board note\'s backdrop reads Dark Page\'s variable')
+  assert.ok(textAnywhere.noteBackdrop([99, 300], board).startsWith(`var(${DARK_PAGE_COLOR_VAR}, `), 'an off-board note\'s backdrop reads Dark Page\'s variable')
 })
 
 test('Adjustable Grid Labels reads Dark Page\'s page color variable by the name Dark Page sets', () => {
-  assert.equal(adjustableGridLabels.DARK_PAGE_COLOR_VAR, darkPage.PAGE_COLOR_VAR)
+  assert.ok(darkCss.includes(`${DARK_PAGE_COLOR_VAR}: `), `Dark Page's CSS sets no ${DARK_PAGE_COLOR_VAR}`)
+  assert.ok(adjustableGridLabels.buildCss(adjustableGridLabels.DEFAULT_SETTINGS, true).includes(`var(${DARK_PAGE_COLOR_VAR})`))
 })
 
 test('Adjustable Grid Labels\' frame paints Dark Page\'s board box in its page color by a rule more specific than Dark Page\'s own, and leaves its hole the box\'s light color', () => {
@@ -67,7 +69,7 @@ test('Adjustable Grid Labels\' frame paints Dark Page\'s board box in its page c
   assert.ok(darkCss.includes(`${darkPage.PAGE} #${darkPage.BOARD_ID} { background-color: ${lightBox} !important }`), 'Dark Page no longer paints the box with --body-bg')
   const css = adjustableGridLabels.buildCss(adjustableGridLabels.DEFAULT_SETTINGS, true)
   assert.ok(css.includes(`#${adjustableGridLabels.FRAME_ID} { fill: ${lightBox};`), 'the hole is not the box\'s own light color')
-  const rule = css.split('\n').find((line) => line.includes(`background-color: var(${darkPage.PAGE_COLOR_VAR})`))
+  const rule = css.split('\n').find((line) => line.includes(`background-color: var(${DARK_PAGE_COLOR_VAR})`))
   assert.match(rule, new RegExp(`^html body:has\\(#${adjustableGridLabels.GROUP_ID}\\) #${darkPage.BOARD_ID} \\{`), 'the box rule is more specific than Dark Page\'s (two ids and two types against two ids and one)')
 })
 

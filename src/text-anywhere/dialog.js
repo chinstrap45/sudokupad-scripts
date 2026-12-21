@@ -3,10 +3,10 @@ import { savedHex } from '../../lib/color-math.js'
 import { editedColorSet, hexColor } from '../../lib/color-set.js'
 import { refreshPickers } from '../../lib/hold-to-edit.js'
 import { paletteNoteHtml, readCellColor, readPenColor } from '../../lib/palette.js'
-import { PRESETS_LEFT_OUT, missingColorsText } from '../../lib/pen-presets.js'
+import { PEN_COLOR_NUMBERS, PRESETS_LEFT_OUT, missingColorsText } from '../../lib/pen-presets.js'
 import { FIELD_INDENT_COLOR, FIELD_INDENT_PX, SWITCH_CLASS, redrawKeepingFocus, showSettingsDialog, snapshotStore } from '../../lib/settings-dialog.js'
 import { changedRows, tableKeys, withPasted } from '../../lib/settings-table.js'
-import { CLASS_PREFIX, COLOR_NUMBERS, SCRIPT_NAME, readOutline } from './constants.js'
+import { CLASS_PREFIX, SCRIPT_NAME, readOutline } from './constants.js'
 import { BOX_KEY, COLORS_KEY, withNewKeys } from './keys.js'
 import { BOX_CUSTOM, BOX_WHITE, readFont, renderFontChoice, renderSamplePicks } from './note-look.js'
 import { LOOKS, PRESET_LABELS, READERS, copiedSettings, dialogDefaults, dialogPalette, noteColorSet, presetOptions } from './saved-looks.js'
@@ -117,7 +117,7 @@ export function createDialog ({ version, guard, storage, settingsUi, presets, sa
       const options = presetChoices(draft.preset, presetOptions(pages.length), PRESET_LABELS)
       const html = `<div class="${CLASS_PREFIX}section-title">Colors</div>` +
         `<div class="${CLASS_PREFIX}colors-row">` +
-        renderColorBlock({ prefix: CLASS_PREFIX, label: 'Text color preset', options, swatches: COLOR_NUMBERS.map((n) => ({ key: String(n), value: draft.colors[n], label: `Text color ${n}` })) }) +
+        renderColorBlock({ prefix: CLASS_PREFIX, label: 'Text color preset', options, swatches: PEN_COLOR_NUMBERS.map((n) => ({ key: String(n), value: draft.colors[n], label: `Text color ${n}` })) }) +
         `<div class="${CLASS_PREFIX}slider-column">${Object.values(SLIDER_LOOKS).map(sliderRowHtml).join('')}</div></div>` +
         paletteNoteHtml(paletteNote, PRESETS_LEFT_OUT) +
         (draft.missing.length ? `<div data-role="missing-note">${missingColorsText(draft.missing, draft.fromPreset)}</div>` : '') +

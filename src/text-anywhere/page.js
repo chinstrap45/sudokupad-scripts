@@ -1,4 +1,4 @@
-import { DARK_PAGE_COLOR_VAR, HELD_CURSOR_CLASS, HELD_CURSOR_VAR, LAYER_ID, SCROLLS_CLASS, TEXT_CLASS } from './constants.js'
+import { HELD_CURSOR_CLASS, HELD_CURSOR_VAR, LAYER_ID, SCROLLS_CLASS, TEXT_CLASS } from './constants.js'
 import { roundToTenth } from './geometry.js'
 import { CONTROLS_SELECTOR } from '../../lib/sudokupad.js'
 
@@ -54,8 +54,6 @@ export function applyNoteStyle (element, style) {
     else element.style[name] = value
   }
 }
-// Dark Page's page color, '' without Dark Page.
-export const darkPageColor = () => window.getComputedStyle(document.body).getPropertyValue(DARK_PAGE_COLOR_VAR).trim()
 // Each drawn note's element is kept on the note under a symbol, which a spread copies and JSON leaves out, so a moved, recolored or retyped note keeps
 // its element and no save stores it. Its scroll position is kept the same way, for an element put back in the page, which starts unscrolled.
 export const NOTE_ELEMENT = Symbol('note element')

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Auto Rules Resizer
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.7.118
+// @version      0.7.120
 // @author       ChinStrap
 // @description  Fits SudokuPad's rules to the screen in landscape: the rules pane uses the room the page has to spare before it shrinks the text, and you can resize it by hand.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/
@@ -465,7 +465,7 @@ ${stack}`;
       style.id = id;
       doc.head.appendChild(style);
     }
-    style.textContent = css;
+    if (style.textContent !== css) style.textContent = css;
   }
 
   // lib/press-end.js
@@ -1140,6 +1140,8 @@ ${stack}`;
   var UNREADABLE_SUFFIX = "_unreadable";
   var isEnvelope = (raw) => isPlainObject(raw) && Number.isInteger(raw.v) && Object.hasOwn(raw, "data") && Object.keys(raw).length === 2;
   var slotName = (key, n) => key + UNREADABLE_SUFFIX + (n === 1 ? "" : n);
+  var KEPT_SLOT = new RegExp(`${UNREADABLE_SUFFIX}\\d*$`);
+  var isKeptSlot = (key) => KEPT_SLOT.test(key);
   function keptSlot(store, key, raw) {
     const same = JSON.stringify(raw);
     for (let n = 1; ; n++) {
@@ -1482,7 +1484,6 @@ ${stack}`;
   }
   var SIZING_INDEX_KEY = "AutoRulesResizer_index";
   var SIZING_KIND = { prefix: SIZING_KEY_PREFIX, indexKey: SIZING_INDEX_KEY, read: savedPuzzleSizing };
-  var UNREADABLE_COPY = /_unreadable\d*$/;
   var loadSizing = (store, puzzle) => loadIndexed(store, SIZING_KIND, puzzle) ?? noSizing();
   function openSizing(store, puzzle) {
     const sizing = loadSizing(store, puzzle);
@@ -1491,7 +1492,7 @@ ${stack}`;
   }
   function adoptSizings(store, storageKeys) {
     if (store.getData(SIZING_INDEX_KEY) !== null) return;
-    const puzzles = storageKeys.filter((key) => !UNREADABLE_COPY.test(key)).map((key) => key.includes(SIZING_KEY_PREFIX) ? key.slice(key.indexOf(SIZING_KEY_PREFIX) + SIZING_KEY_PREFIX.length) : "").filter((puzzle) => puzzle !== "" && store.getData(SIZING_KEY_PREFIX + puzzle) !== null);
+    const puzzles = storageKeys.filter((key) => !isKeptSlot(key)).map((key) => key.includes(SIZING_KEY_PREFIX) ? key.slice(key.indexOf(SIZING_KEY_PREFIX) + SIZING_KEY_PREFIX.length) : "").filter((puzzle) => puzzle !== "" && store.getData(SIZING_KEY_PREFIX + puzzle) !== null);
     if (puzzles.length > 0) store.setData(SIZING_INDEX_KEY, [...new Set(puzzles)]);
   }
   function writeSizing(store, puzzle, sizing) {
@@ -1961,7 +1962,7 @@ ${stack}`;
   }
 
   // src/auto-rules-resizer/auto-rules-resizer.js
-  var VERSION = "0.7.118";
+  var VERSION = "0.7.120";
   var SCRIPT_ID = "auto-rules-resizer";
   var SCRIPT_NAME = "Auto Rules Resizer";
   var FEATURES = {

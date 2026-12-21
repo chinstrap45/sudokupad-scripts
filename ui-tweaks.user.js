@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad UI Tweaks
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.1.142
+// @version      0.1.145
 // @author       ChinStrap
 // @description  Small changes to SudokuPad, each chosen in a settings dialog.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/
@@ -469,7 +469,7 @@ ${stack}`;
       style.id = id;
       doc.head.appendChild(style);
     }
-    style.textContent = css;
+    if (style.textContent !== css) style.textContent = css;
   }
   var wrapIndex = (index, delta, count) => ((index + delta) % count + count) % count;
 
@@ -1873,13 +1873,10 @@ ${editor} .${prefix}divider { margin-left: 0; }
     }
     let recentreBoard = () => {
     };
-    const writeChanged = (id, css) => {
-      if (document.getElementById(id)?.textContent !== css) writeStyle(id, css);
-    };
     function writeBoardStyle(shown = options) {
       const wanted = digitHalo.off ? { ...shown, [MARK_HALO]: 0 } : shown;
-      writeChanged(STYLE_ID, buildBoardCss(wanted));
-      writeChanged(HALO_STYLE_ID, buildHaloCss(wanted));
+      writeStyle(STYLE_ID, buildBoardCss(wanted));
+      writeStyle(HALO_STYLE_ID, buildHaloCss(wanted));
     }
     function previewSizes(draft) {
       const shown = { ...options };
@@ -2093,7 +2090,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
   }
 
   // src/ui-tweaks/ui-tweaks.js
-  var VERSION = "0.1.142";
+  var VERSION = "0.1.145";
   var pageSkips = {};
   var FEATURES = {
     saved: { label: "saved options", needs: { "Framework.getData": "function" } },

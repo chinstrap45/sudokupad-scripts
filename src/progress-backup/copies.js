@@ -1,20 +1,18 @@
 // Which saved keys are copied, when a copy is replaced and what a restore writes. Pure.
 import { CHANGES_PREFIX, INDEX_KEY, NOTES_PREFIX } from '../../lib/note-keys.js'
-import { puzzleKey, UNREADABLE_SUFFIX } from '../../lib/store.js'
+import { puzzleKey, isKeptSlot } from '../../lib/store.js'
 
 const PROGRESS_PREFIX = 'progress_'
 // Framework.setData saves under `svencodes_` (docs/adr/0001-live-tests-type-storage-keys.md); these are Text Anywhere's notes, their change records and its index.
 const SAVED_NOTES = `svencodes_${NOTES_PREFIX}`
 const SAVED_CHANGES = `svencodes_${CHANGES_PREFIX}`
 export const NOTES_INDEX_KEY = `svencodes_${INDEX_KEY}`
-// The name Text Anywhere sets an unreadable value aside under (lib/store.js, `slotName`).
-const SET_ASIDE = new RegExp(`${UNREADABLE_SUFFIX}\\d*$`)
 
 /** @typedef {{ text: string, time: number }} Copy a backup copy: the saved value as text, and when SudokuPad saved it (or, for notes, when it was copied) */
 
 /** @param {string} key a localStorage key */
 export const isCopied = (key) => key === NOTES_INDEX_KEY ||
-  ([PROGRESS_PREFIX, SAVED_NOTES, SAVED_CHANGES].some((prefix) => key.startsWith(prefix)) && !SET_ASIDE.test(key))
+  ([PROGRESS_PREFIX, SAVED_NOTES, SAVED_CHANGES].some((prefix) => key.startsWith(prefix)) && !isKeptSlot(key))
 /** @param {string} key */
 export const isProgress = (key) => key.startsWith(PROGRESS_PREFIX)
 
