@@ -1,10 +1,7 @@
 import { LIGHT_TEXT, parseColor, textColorFor } from '../../lib/color-math.js'
+import { darkPageColor } from '../../lib/page-style-watch.js'
 import { BOARD_SELECTOR, FRAME_ID } from './labels.js'
-import { DARK_PAGE_COLOR_VAR } from './look.js'
 import { GROUP_ID, SOLVER_LAYER_IDS, SUDOKUPAD_LABELS_ID, SVG_NS } from './names.js'
-
-// Dark Page's page color, or an empty string while Dark Page is not on the page.
-export const darkPageColor = () => window.getComputedStyle(document.body).getPropertyValue(DARK_PAGE_COLOR_VAR).trim()
 
 // A page color that takes light text, by Dark Page's own test, is a dark page. No variable, or one that is not a color, is no Dark Page.
 export function darkPage () {

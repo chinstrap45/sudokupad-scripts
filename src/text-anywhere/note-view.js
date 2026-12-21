@@ -1,9 +1,11 @@
+import { PEN_COLOR_NUMBERS } from '../../lib/pen-presets.js'
 import { readPenColor } from '../../lib/palette.js'
-import { BODY_BG_VAR, CHECK_CLASS, CHECK_DONE_CLASS, CODE_BLOCK_CLASS, CODE_CLASS, COLOR_NUMBERS, DEFAULT_COLOR, DONE_OPACITY, MARGIN_COLOR, STRIKE_CLASS, STRIKE_PIECE_CLASS, TEXT_BACKGROUND_CLASS, TEXT_BOX_CLASS, TEXT_CLASS } from './constants.js'
+import { BODY_BG_VAR, CHECK_CLASS, CHECK_DONE_CLASS, CODE_BLOCK_CLASS, CODE_CLASS, DEFAULT_COLOR, DONE_OPACITY, MARGIN_COLOR, STRIKE_CLASS, STRIKE_PIECE_CLASS, TEXT_BACKGROUND_CLASS, TEXT_BOX_CLASS, TEXT_CLASS } from './constants.js'
 import { noteMiddle, screenPoint } from './geometry.js'
 import { FLAGS, SUBTEXT_OPACITY, levelIndentEm, lineScale, markerIndentEm, parsedText, pieceKinds } from './markdown.js'
 import { BOX_WHITE, flagStyle, noteBackdrop, noteColorCss, noteStyle, offBoardInk, shadedAgainst } from './note-look.js'
-import { applyNoteStyle, darkPageColor } from './page.js'
+import { darkPageColor } from '../../lib/page-style-watch.js'
+import { applyNoteStyle } from './page.js'
 
 // How a note's text and look become elements.
 /** @param {import('./types.js').Deps} deps */
@@ -26,7 +28,7 @@ export function createNoteView ({ state }) {
   function shadeKey () {
     const page = darkPageColor()
     if (!page) return ''
-    return JSON.stringify([page, state.colorSet?.colors ?? COLOR_NUMBERS.map(readPenColor)])
+    return JSON.stringify([page, state.colorSet?.colors ?? PEN_COLOR_NUMBERS.map(readPenColor)])
   }
   function styleNote (element, note, map) {
     const backdrop = backdropOf(note, map)

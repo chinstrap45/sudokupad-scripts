@@ -1,4 +1,5 @@
-import { PAGE_PRESETS } from '../../lib/pen-presets.js'
+import { DARK_PAGE_COLOR_VAR } from '../../lib/page-style-watch.js'
+import { PAGE_PRESETS, PEN_COLOR_NUMBERS } from '../../lib/pen-presets.js'
 
 // A plain string constant on its own line, which guardId matches.
 export const SCRIPT_ID = 'text-anywhere'
@@ -18,8 +19,7 @@ export const WIDTH_RANGE = { min: MIN_WIDTH, max: MAX_WIDTH, step: WIDTH_STEP }
 export const OPACITY_RANGE = { min: MIN_OPACITY, max: MAX_OPACITY, step: OPACITY_STEP }
 export const DEFAULT_OPACITY = 100
 // A note saves its color as a number, 1 to 9, the number of one of the nine colors, so a recolor recolors it.
-export const NOTE_COLOR_COUNT = 9
-export const COLOR_NUMBERS = Array.from({ length: NOTE_COLOR_COUNT }, (_, i) => i + 1)
+export const NOTE_COLOR_COUNT = PEN_COLOR_NUMBERS.length
 // On a fresh install color 2 is #525252, 7.81:1 on white; color 1 (#919191) is 3.15:1.
 export const DEFAULT_COLOR = 2
 export const DEFAULT_INK = '#525252'
@@ -30,7 +30,6 @@ export const colorVar = (n) => `--text-anywhere-color-${n}`
 // DARK_PAGE_COLOR_VAR (Dark Page's name; test/cross-script-names.test.js checks it against Dark Page's CSS): a note off the board takes that.
 export const BODY_BG_VAR = '--body-bg'
 export const PAGE_BACKGROUND = `var(${BODY_BG_VAR}, #fff)`
-export const DARK_PAGE_COLOR_VAR = '--dark-page-color'
 export const MARGIN_COLOR = `var(${DARK_PAGE_COLOR_VAR}, ${PAGE_BACKGROUND})`
 export const PEN_PRESET = 'pen'
 // The preset a fresh install starts on and Restore defaults gives: its color 2 is a dark gray.

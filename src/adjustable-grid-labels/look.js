@@ -1,6 +1,7 @@
 import { arrowBoxHtml, MENU_DIVIDER_HTML } from '../../lib/arrow-menu.js'
 import { buttonSwitchHtml } from '../../lib/button-switch.js'
 import { parseColor, toHex } from '../../lib/color-math.js'
+import { DARK_PAGE_COLOR_VAR } from '../../lib/page-style-watch.js'
 import { rem } from '../../lib/basics.js'
 import { DIALOG_BUTTON_FACE, dialogShellCss } from '../../lib/settings-dialog.js'
 import { sliderRowMarkup } from '../../lib/slider-row.js'
@@ -14,7 +15,6 @@ import { PENPA_LABEL_REM, SIZE_RANGE, DEFAULT_SIZE, QUIET_COLOR, QUIET_GRAY, cho
 // (the desk itself is Dark Page's page color here, see `buildCss`). A chosen color sets the numbers on either.
 export const RUN_CLASS = `${CLASS_PREFIX}run`
 // Dark Page's name for its page color on the body (dark-page.user.js; test/cross-script-names.test.js checks it against Dark Page's CSS).
-export const DARK_PAGE_COLOR_VAR = '--dark-page-color'
 // On the dark frame (Dark Page on, frame setting Dark) the band and the frame take Dark Page's page color, so the dark area runs into the page whatever dark color the solver chose.
 const PAGE_COLOR = `var(${DARK_PAGE_COLOR_VAR})`
 const NUMBERS_ON_DARK = '#f3f4f6'

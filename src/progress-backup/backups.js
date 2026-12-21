@@ -1,4 +1,5 @@
 // The backup copies in Tampermonkey's storage, one value a saved key, and the writes back into localStorage.
+import { isRefusedWrite } from '../../lib/sudokupad.js'
 import { isPlainObject } from '../../lib/basics.js'
 import { loadEnveloped, saveEnveloped } from '../../lib/store.js'
 import { isCopied, nextCopy } from './copies.js'
@@ -71,7 +72,7 @@ export function writeSaved (writes) {
       written++
     }
   } catch (error) {
-    if (error.name !== 'QuotaExceededError') throw error
+    if (!isRefusedWrite(error)) throw error
     console.warn('progress-backup: the browser has no room left:', error)
   }
   return written

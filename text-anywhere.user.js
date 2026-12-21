@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Text Anywhere
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.46.192
+// @version      0.46.193
 // @author       ChinStrap
 // @description  Adds a Text Anywhere tool for typed notes on the board or beside it, such as cage sums, in colors of its own. Each puzzle keeps its own notes.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/text-anywhere.html
@@ -578,7 +578,7 @@ ${stack}`;
       style.id = id;
       doc.head.appendChild(style);
     }
-    style.textContent = css;
+    if (style.textContent !== css) style.textContent = css;
   }
 
   // lib/press-end.js
@@ -1267,6 +1267,20 @@ ${stack}`;
     };
   }
 
+  // lib/page-style-watch.js
+  var DARK_PAGE_COLOR_VAR = "--dark-page-color";
+  var darkPageColor = () => window.getComputedStyle(document.body).getPropertyValue(DARK_PAGE_COLOR_VAR).trim();
+  function watchPageStyles(onChange, { attributes = false } = {}) {
+    const root = document.documentElement;
+    const mutations = new window.MutationObserver((records) => {
+      for (const { addedNodes } of records) for (const node of addedNodes) if (node.nodeName === "STYLE" && node.parentNode === root) mutations.observe(node, { childList: true });
+      onChange();
+    });
+    mutations.observe(document.head, { childList: true, subtree: true, characterData: true });
+    mutations.observe(root, { childList: true, attributes });
+    for (const node of root.children) if (node.nodeName === "STYLE") mutations.observe(node, { childList: true });
+  }
+
   // lib/color-math.js
   var clamp255 = (x) => Math.max(0, Math.min(255, x));
   var LIGHT_TEXT = "#dddddd";
@@ -1468,14 +1482,12 @@ ${stack}`;
   var WIDTH_RANGE = { min: MIN_WIDTH, max: MAX_WIDTH, step: WIDTH_STEP };
   var OPACITY_RANGE = { min: MIN_OPACITY, max: MAX_OPACITY, step: OPACITY_STEP };
   var DEFAULT_OPACITY = 100;
-  var NOTE_COLOR_COUNT = 9;
-  var COLOR_NUMBERS = Array.from({ length: NOTE_COLOR_COUNT }, (_, i) => i + 1);
+  var NOTE_COLOR_COUNT = PEN_COLOR_NUMBERS.length;
   var DEFAULT_COLOR = 2;
   var DEFAULT_INK = "#525252";
   var colorVar = (n) => `--text-anywhere-color-${n}`;
   var BODY_BG_VAR = "--body-bg";
   var PAGE_BACKGROUND = `var(${BODY_BG_VAR}, #fff)`;
-  var DARK_PAGE_COLOR_VAR = "--dark-page-color";
   var MARGIN_COLOR = `var(${DARK_PAGE_COLOR_VAR}, ${PAGE_BACKGROUND})`;
   var PEN_PRESET = "pen";
   var START_PRESET = PAGE_PRESETS[0];
@@ -2146,7 +2158,7 @@ ${stack}`;
     ...PALETTE_PRESET_LABELS
   };
   var NOTE_PRESETS = [PEN_PRESET, ...PAGE_PRESETS, SUDOKUPAD_PRESET];
-  var copiedPenColors = (readPen) => Object.fromEntries(COLOR_NUMBERS.map((n) => [n, hexColor(readPen(n)) ?? SUDOKUPAD_PEN_COLORS[n]]));
+  var copiedPenColors = (readPen) => Object.fromEntries(PEN_COLOR_NUMBERS.map((n) => [n, hexColor(readPen(n)) ?? SUDOKUPAD_PEN_COLORS[n]]));
   var penColorSet = (readPen) => ({ colors: copiedPenColors(readPen), preset: PEN_PRESET, missing: [], fromPreset: null });
   var readNoteColorSet = (saved) => savedColorSet(saved, NOTE_PRESETS);
   var dialogPalette = (presetsOff) => presetsOff ? { pages: [], note: "" } : readPalettePages(SCRIPT_ID);
@@ -2653,18 +2665,6 @@ ${stack}`;
     });
   }
 
-  // lib/page-style-watch.js
-  function watchPageStyles(onChange, { attributes = false } = {}) {
-    const root = document.documentElement;
-    const mutations = new window.MutationObserver((records) => {
-      for (const { addedNodes } of records) for (const node of addedNodes) if (node.nodeName === "STYLE" && node.parentNode === root) mutations.observe(node, { childList: true });
-      onChange();
-    });
-    mutations.observe(document.head, { childList: true, subtree: true, characterData: true });
-    mutations.observe(root, { childList: true, attributes });
-    for (const node of root.children) if (node.nodeName === "STYLE") mutations.observe(node, { childList: true });
-  }
-
   // src/text-anywhere/page.js
   var boardSvg = () => Framework.app.svgRenderer.getElem();
   var ABOVE_NOTES = '.dialog-overlay, #appmenu, [role="menu"]';
@@ -2710,7 +2710,6 @@ ${stack}`;
       else element.style[name] = value;
     }
   }
-  var darkPageColor = () => window.getComputedStyle(document.body).getPropertyValue(DARK_PAGE_COLOR_VAR).trim();
   var NOTE_ELEMENT = /* @__PURE__ */ Symbol("note element");
   var SCROLL = /* @__PURE__ */ Symbol("scroll");
   var cornerPoint = (box, corner, opposite = false) => [0, 1].map((i) => corner[i] < 0 !== opposite ? [box.left, box.top][i] : [box.right, box.bottom][i]);
@@ -2927,7 +2926,7 @@ ${stack}`;
     `${PANEL} button.digit { text-indent: -999em; overflow: hidden; color: transparent; }`,
     `${PANEL} button.digit:not(.current) { background-color: var(--body-bg); }`,
     `${PANEL} button.digit::after { content: "Aa"; position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; text-indent: 0; font-size: ${COLOR_LABEL_REM}rem; font-weight: 600; line-height: 1; }`,
-    ...COLOR_NUMBERS.map((n) => `${PANEL} button[data-key="${n}"]::after { color: var(${colorVar(n)}); }`),
+    ...PEN_COLOR_NUMBERS.map((n) => `${PANEL} button[data-key="${n}"]::after { color: var(${colorVar(n)}); }`),
     ...Object.entries(CONTROL_COLUMNS).map(([name, column]) => `${PANEL} button.${name} { grid-column: ${column}; }`),
     `:is(.${CLEAR_CLASS}, .${SETTINGS_CLASS}, .${BACKGROUND_CLASS}) svg { width: 2.6rem; height: 2.6rem; }`,
     // SudokuPad's CSS fills every 'svg path' and the paths in a tool button's icon, which would turn the icons' lines into blobs, the tool button's note into a solid square.
@@ -2940,7 +2939,7 @@ ${stack}`;
     // Hidden notes keep their layout, so they measure and come back in place; a hidden element takes no pointer, so none can be hit.
     `#${LAYER_ID}.${HIDDEN_CLASS} { visibility: hidden; }`,
     `.${BACKGROUND_CLASS}[aria-pressed="mixed"] { outline: 2px dashed ${SUDOKUPAD_PURPLE}; }`,
-    ...COLOR_NUMBERS.map((n) => `${PANEL} button[data-key="${n}"] { grid-row: ${Math.ceil(n / PANEL_COLUMNS)} / span 1; grid-column: ${(n - 1) % PANEL_COLUMNS + 1} / span 1; }`),
+    ...PEN_COLOR_NUMBERS.map((n) => `${PANEL} button[data-key="${n}"] { grid-row: ${Math.ceil(n / PANEL_COLUMNS)} / span 1; grid-column: ${(n - 1) % PANEL_COLUMNS + 1} / span 1; }`),
     pickerCss(CLASS_PREFIX, TOOL_NAME),
     `#${LAYER_ID} { position: fixed; inset: 0; z-index: ${LAYER_Z}; pointer-events: none; overflow: hidden; }`,
     // SudokuPad blurs the board under a dialog opened with `overlayBlur` (`body.overlay-visible .boardsvg > *`), which is how it hides the grid while paused.
@@ -3011,7 +3010,7 @@ ${stack}`;
     function shadeKey() {
       const page = darkPageColor();
       if (!page) return "";
-      return JSON.stringify([page, state.colorSet?.colors ?? COLOR_NUMBERS.map(readPenColor)]);
+      return JSON.stringify([page, state.colorSet?.colors ?? PEN_COLOR_NUMBERS.map(readPenColor)]);
     }
     function styleNote(element, note, map) {
       const backdrop = backdropOf(note, map);
@@ -3340,7 +3339,7 @@ ${stack}`;
       const sliderRowHtml = ({ name, shown, label, range }) => `<div class="${CLASS_PREFIX}slider-setting"><label for="${CLASS_PREFIX}setting-${name}">${label}</label><input type="range" id="${CLASS_PREFIX}setting-${name}" data-role="slider" data-look="${name}" min="${range.min}" max="${range.max}" step="${range.step}" value="${draftLooks[name]}"><output data-readout="${name}">${draftLooks[name]}</output></div><label class="${CLASS_PREFIX}under"><input type="checkbox" class="${SWITCH_CLASS}" data-role="shown" data-look="${shown}"${draftLooks[shown] ? " checked" : ""}>Slider in panel</label>`;
       const draw = () => {
         const options = presetChoices(draft.preset, presetOptions(pages.length), PRESET_LABELS);
-        const html = `<div class="${CLASS_PREFIX}section-title">Colors</div><div class="${CLASS_PREFIX}colors-row">` + renderColorBlock({ prefix: CLASS_PREFIX, label: "Text color preset", options, swatches: COLOR_NUMBERS.map((n) => ({ key: String(n), value: draft.colors[n], label: `Text color ${n}` })) }) + `<div class="${CLASS_PREFIX}slider-column">${Object.values(SLIDER_LOOKS).map(sliderRowHtml).join("")}</div></div>` + paletteNoteHtml(paletteNote, PRESETS_LEFT_OUT) + (draft.missing.length ? `<div data-role="missing-note">${missingColorsText(draft.missing, draft.fromPreset)}</div>` : "") + `<div class="${CLASS_PREFIX}font-row"><span class="${CLASS_PREFIX}section-title">Font</span>${renderFontChoice(draftLooks.noteFont)}</div>` + renderSamplePicks({ outline: draftLooks.outline, box: draftLooks.boxColor, custom: draftCustom, frame: draftLooks.frame, textColor: draft.colors[state.color] });
+        const html = `<div class="${CLASS_PREFIX}section-title">Colors</div><div class="${CLASS_PREFIX}colors-row">` + renderColorBlock({ prefix: CLASS_PREFIX, label: "Text color preset", options, swatches: PEN_COLOR_NUMBERS.map((n) => ({ key: String(n), value: draft.colors[n], label: `Text color ${n}` })) }) + `<div class="${CLASS_PREFIX}slider-column">${Object.values(SLIDER_LOOKS).map(sliderRowHtml).join("")}</div></div>` + paletteNoteHtml(paletteNote, PRESETS_LEFT_OUT) + (draft.missing.length ? `<div data-role="missing-note">${missingColorsText(draft.missing, draft.fromPreset)}</div>` : "") + `<div class="${CLASS_PREFIX}font-row"><span class="${CLASS_PREFIX}section-title">Font</span>${renderFontChoice(draftLooks.noteFont)}</div>` + renderSamplePicks({ outline: draftLooks.outline, box: draftLooks.boxColor, custom: draftCustom, frame: draftLooks.frame, textColor: draft.colors[state.color] });
         redrawKeepingFocus(box, () => {
           box.innerHTML = html;
         });
@@ -4978,7 +4977,7 @@ ${stack}`;
   }
 
   // src/text-anywhere/text-anywhere.js
-  var VERSION = "0.46.192";
+  var VERSION = "0.46.193";
   var pageSkips = {};
   var BOARD = { "Framework.getApp": "function", "Framework.app.svgRenderer.getElem": "function", "Framework.app.puzzle": "object", "app.puzzle.on": "function", "app.on": "function" };
   var FEATURES = {

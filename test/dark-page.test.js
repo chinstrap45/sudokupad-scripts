@@ -7,7 +7,8 @@ const path = require('node:path')
 const { startScript } = require('./unit-start.js')
 const { fakeStore, asStore } = require('./fake-store.js')
 const { assertDialogListenersGuarded } = require('./broken-sudokupad.js')
-const { buildCss, PAGE, BOARD_ID, DEFAULT_COLOR, readPageColor, earlyColor, LOCAL_DATA_KEY, DATA_KEY, FEATURES, copiedSettings, READERS, PAGE_COLOR_VAR, PAGE_SWATCHES, swatchIndexOf } = require('../src/dark-page/dark-page.js')
+const { DARK_PAGE_COLOR_VAR } = require('../lib/page-style-watch.js')
+const { buildCss, PAGE, BOARD_ID, DEFAULT_COLOR, readPageColor, earlyColor, LOCAL_DATA_KEY, DATA_KEY, FEATURES, copiedSettings, READERS, PAGE_SWATCHES, swatchIndexOf } = require('../src/dark-page/dark-page.js')
 const { contrastRatio, hexChannels } = require('./contrast.js')
 const { pastedSettings } = require('../lib/settings-dialog.js')
 const { lackingInternals } = require('../lib/sudokupad.js')
@@ -122,9 +123,9 @@ test('on a light page color SudokuPad\'s buttons, trays, overlay and readout box
 })
 
 test('the page color is on the body as --dark-page-color, which Text Anywhere reads for a note off the board', () => {
-  assert.equal(PAGE_COLOR_VAR, '--dark-page-color')
+  assert.equal(DARK_PAGE_COLOR_VAR, '--dark-page-color')
   for (const color of ['#000000', '#ffcc00']) {
-    assert.equal(buildCss(color).split('\n')[0], `${PAGE} { background-color: ${color} !important; ${PAGE_COLOR_VAR}: ${color} !important }`)
+    assert.equal(buildCss(color).split('\n')[0], `${PAGE} { background-color: ${color} !important; ${DARK_PAGE_COLOR_VAR}: ${color} !important }`)
   }
 })
 
@@ -170,7 +171,7 @@ test('every declaration is !important, so SudokuPad\'s own rules, dark mode incl
 test('no rule declares a theme variable, which would reach the grid through the shared :root; the one variable is Dark Page\'s own', () => {
   for (const { selector, declarations } of rules()) {
     const declared = [...declarations.matchAll(/(?:^|[;\s])(--[\w-]+)\s*:/g)].map((m) => m[1])
-    assert.deepEqual(declared, selector === PAGE ? [PAGE_COLOR_VAR] : [], `${selector} declares a variable`)
+    assert.deepEqual(declared, selector === PAGE ? [DARK_PAGE_COLOR_VAR] : [], `${selector} declares a variable`)
     assert.ok(!/:root|\bhtml\b/.test(selector), `${selector} reaches the root`)
   }
 })

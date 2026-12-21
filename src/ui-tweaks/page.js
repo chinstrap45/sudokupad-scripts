@@ -106,13 +106,11 @@ export function runPage (guard, { version: scriptVersion, skips }) {
   // The board is put at the centre when the option comes on with Large Puzzle UI at zoom 1, since no right-drag can then do it.
   let recentreBoard = () => {}
 
-  // The halo's rule is its own style, and a style whose text is unchanged is left alone, so a write the page would not show costs nothing.
-  const writeChanged = (id, css) => { if (document.getElementById(id)?.textContent !== css) writeStyle(id, css) }
   // With the halo's copies off, SudokuPad's own outline stays on the text.
   function writeBoardStyle (shown = options) {
     const wanted = digitHalo.off ? { ...shown, [MARK_HALO]: 0 } : shown
-    writeChanged(STYLE_ID, buildBoardCss(wanted))
-    writeChanged(HALO_STYLE_ID, buildHaloCss(wanted))
+    writeStyle(STYLE_ID, buildBoardCss(wanted))
+    writeStyle(HALO_STYLE_ID, buildHaloCss(wanted))
   }
 
   // The dialog's size sliders show on the board while they are dragged: the saved options with the draft's sizes, until the dialog closes (#1730).

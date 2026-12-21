@@ -1,7 +1,8 @@
+import { PEN_COLOR_NUMBERS } from '../../lib/pen-presets.js'
 import { pickerCss } from '../../lib/hold-to-edit.js'
 import { PANEL_COLUMNS, TRAY_COLOR, panelCss } from '../../lib/panel.js'
 import { SUDOKUPAD_PURPLE } from '../../lib/sudokupad.js'
-import { ACTIVE_CLASS, BACKGROUND_CLASS, BACKGROUND_FILL_CLASS, BOARD_NOTES_CLASS, BOX_LINES, BOX_SHAPE_CSS, BOX_WIDTH_EM, CHECK_CLASS, CHECK_DONE_CLASS, CLASS_PREFIX, CLEAR_CLASS, CODE_BLOCK_CLASS, CODE_CLASS, COLOR_NUMBERS, DIALOG_BLUR_PX, EMPTY_CLASS, ENTERING_CLASS, FADE_IN_EASE, FADE_IN_MS, GUIDE_CLASS, HANDLE_CLASS, HANDLE_PX, HELD_CURSOR_CLASS, HELD_CURSOR_VAR, HIDDEN_CLASS, HIDE_ALL_CLASS, HOVERED_CLASS, LAYER_ID, LINE_HEIGHT, MOTION_OK, NOTE_COLOR_VAR, NOTE_OPACITY_VAR, NUDGING_CLASS, OPACITY_SLIDER, OPEN_OUTLINE_CLASS, RECTANGLE_CLASS, SCREEN_NOTES_CLASS, SCROLLS_CLASS, SELECTED_CLASS, SELECTION_CLASS, SELECTION_OFFSET_PX, SELECTION_OUTLINE_PX, SELECTION_TINT_PERCENT, SETTINGS_CLASS, SIZE_SLIDER, SLIDERS_CLASS, SLIDER_ROWS_CLASS, SLIDER_ROW_CLASS, STRIKE_CLASS, STRIKE_PIECE_CLASS, TEXT_BOX_CLASS, TEXT_CLASS, TOOL_NAME, TRAY_CLASS, colorVar } from './constants.js'
+import { ACTIVE_CLASS, BACKGROUND_CLASS, BACKGROUND_FILL_CLASS, BOARD_NOTES_CLASS, BOX_LINES, BOX_SHAPE_CSS, BOX_WIDTH_EM, CHECK_CLASS, CHECK_DONE_CLASS, CLASS_PREFIX, CLEAR_CLASS, CODE_BLOCK_CLASS, CODE_CLASS, DIALOG_BLUR_PX, EMPTY_CLASS, ENTERING_CLASS, FADE_IN_EASE, FADE_IN_MS, GUIDE_CLASS, HANDLE_CLASS, HANDLE_PX, HELD_CURSOR_CLASS, HELD_CURSOR_VAR, HIDDEN_CLASS, HIDE_ALL_CLASS, HOVERED_CLASS, LAYER_ID, LINE_HEIGHT, MOTION_OK, NOTE_COLOR_VAR, NOTE_OPACITY_VAR, NUDGING_CLASS, OPACITY_SLIDER, OPEN_OUTLINE_CLASS, RECTANGLE_CLASS, SCREEN_NOTES_CLASS, SCROLLS_CLASS, SELECTED_CLASS, SELECTION_CLASS, SELECTION_OFFSET_PX, SELECTION_OUTLINE_PX, SELECTION_TINT_PERCENT, SETTINGS_CLASS, SIZE_SLIDER, SLIDERS_CLASS, SLIDER_ROWS_CLASS, SLIDER_ROW_CLASS, STRIKE_CLASS, STRIKE_PIECE_CLASS, TEXT_BOX_CLASS, TEXT_CLASS, TOOL_NAME, TRAY_CLASS, colorVar } from './constants.js'
 import { roundToTenth } from './geometry.js'
 import { FIXED_FONT_STACK } from './note-look.js'
 
@@ -33,7 +34,7 @@ export const PANEL_CSS = [
   `${PANEL} button.digit { text-indent: -999em; overflow: hidden; color: transparent; }`,
   `${PANEL} button.digit:not(.current) { background-color: var(--body-bg); }`,
   `${PANEL} button.digit::after { content: "Aa"; position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; text-indent: 0; font-size: ${COLOR_LABEL_REM}rem; font-weight: 600; line-height: 1; }`,
-  ...COLOR_NUMBERS.map((n) => `${PANEL} button[data-key="${n}"]::after { color: var(${colorVar(n)}); }`),
+  ...PEN_COLOR_NUMBERS.map((n) => `${PANEL} button[data-key="${n}"]::after { color: var(${colorVar(n)}); }`),
   ...Object.entries(CONTROL_COLUMNS).map(([name, column]) => `${PANEL} button.${name} { grid-column: ${column}; }`),
   `:is(.${CLEAR_CLASS}, .${SETTINGS_CLASS}, .${BACKGROUND_CLASS}) svg { width: 2.6rem; height: 2.6rem; }`,
   // SudokuPad's CSS fills every 'svg path' and the paths in a tool button's icon, which would turn the icons' lines into blobs, the tool button's note into a solid square.
@@ -46,7 +47,7 @@ export const PANEL_CSS = [
   // Hidden notes keep their layout, so they measure and come back in place; a hidden element takes no pointer, so none can be hit.
   `#${LAYER_ID}.${HIDDEN_CLASS} { visibility: hidden; }`,
   `.${BACKGROUND_CLASS}[aria-pressed="mixed"] { outline: 2px dashed ${SUDOKUPAD_PURPLE}; }`,
-  ...COLOR_NUMBERS.map((n) => `${PANEL} button[data-key="${n}"] { grid-row: ${Math.ceil(n / PANEL_COLUMNS)} / span 1; grid-column: ${(n - 1) % PANEL_COLUMNS + 1} / span 1; }`),
+  ...PEN_COLOR_NUMBERS.map((n) => `${PANEL} button[data-key="${n}"] { grid-row: ${Math.ceil(n / PANEL_COLUMNS)} / span 1; grid-column: ${(n - 1) % PANEL_COLUMNS + 1} / span 1; }`),
   pickerCss(CLASS_PREFIX, TOOL_NAME),
   `#${LAYER_ID} { position: fixed; inset: 0; z-index: ${LAYER_Z}; pointer-events: none; overflow: hidden; }`,
   // SudokuPad blurs the board under a dialog opened with `overlayBlur` (`body.overlay-visible .boardsvg > *`), which is how it hides the grid while paused.

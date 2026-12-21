@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Dark Page
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.7.112
+// @version      0.7.113
 // @author       ChinStrap
 // @description  Makes the page black around the puzzle, or another color chosen in a settings dialog. The control buttons, the two tool panels and the dialog's dimmed background go dark too, and puzzle colors stay as intended, unlike SudokuPad's dark mode.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/
@@ -48,7 +48,6 @@ var __exports = (() => {
     FEATURES: () => FEATURES,
     LOCAL_DATA_KEY: () => LOCAL_DATA_KEY,
     PAGE: () => PAGE,
-    PAGE_COLOR_VAR: () => PAGE_COLOR_VAR,
     PAGE_SWATCHES: () => PAGE_SWATCHES,
     PEN_TOOL_EXTRAS_TRAY_CLASS: () => PEN_TOOL_EXTRAS_TRAY_CLASS,
     READERS: () => READERS,
@@ -447,7 +446,7 @@ ${stack}`;
       style.id = id;
       doc.head.appendChild(style);
     }
-    style.textContent = css;
+    if (style.textContent !== css) style.textContent = css;
   }
 
   // lib/press-end.js
@@ -1093,6 +1092,9 @@ ${stack}`;
   var READERS = pasteReaders(SETTING_ROWS);
   var copiedSettings = (store) => JSON.stringify(copiedTable(SETTING_ROWS, store));
 
+  // lib/page-style-watch.js
+  var DARK_PAGE_COLOR_VAR = "--dark-page-color";
+
   // src/dark-page/page-css.js
   var CLASS_PREFIX = "dark-page-";
   var STYLE_ID = `${CLASS_PREFIX}style`;
@@ -1114,7 +1116,6 @@ ${stack}`;
   var OFF_CHIP_INK = "#bbbbbb";
   var TRAY_BG = "#1d1a20";
   var OVERLAY_BG = "rgb(0 0 0 / 0.6)";
-  var PAGE_COLOR_VAR = "--dark-page-color";
   var BUTTON_HOVER_BG = "#37343a";
   var BUTTON_PRESS_BG = "#3b373e";
   var PAGE_LIGHT_TEXT = "#ffffff";
@@ -1149,7 +1150,7 @@ ${stack}`;
       pageRule([`${OFF_CHIPS} text`], `fill: ${OFF_CHIP_INK}`)
     ];
     return [
-      rule(PAGE, `background-color: ${pageColor}`, `${PAGE_COLOR_VAR}: ${pageColor}`),
+      rule(PAGE, `background-color: ${pageColor}`, `${DARK_PAGE_COLOR_VAR}: ${pageColor}`),
       pageRule([`#${BOARD_ID}`], "background-color: var(--body-bg)"),
       pageRule([".controls-footer", ".controls-footer a"], `color: ${textColor}`),
       pageRule([".controls-input::after"], `color: ${textColor}`),
@@ -1310,7 +1311,7 @@ ${stack}`;
   }
 
   // src/dark-page/dark-page.js
-  var VERSION = "0.7.112";
+  var VERSION = "0.7.113";
   var SCRIPT_ID = "dark-page";
   var SCRIPT_NAME = "Dark Page";
   var FEATURES = {

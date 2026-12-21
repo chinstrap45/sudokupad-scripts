@@ -1,9 +1,9 @@
 import { CUSTOM, copiedSettingsWithColors, hexColor, pastedColorSet, presetColorSet, savedColorSet } from '../../lib/color-set.js'
 import { readPalettePages } from '../../lib/palette.js'
-import { PAGE_PRESETS, PALETTE_PRESET_LABELS, SUDOKUPAD_PEN_COLORS, SUDOKUPAD_PRESET, paletteOptions } from '../../lib/pen-presets.js'
+import { PAGE_PRESETS, PEN_COLOR_NUMBERS, PALETTE_PRESET_LABELS, SUDOKUPAD_PEN_COLORS, SUDOKUPAD_PRESET, paletteOptions } from '../../lib/pen-presets.js'
 import { pasteReaders, readTable, sameValue, saveRow, savedBoolean, tableDefaults } from '../../lib/settings-table.js'
 import { savedSliderValue } from '../../lib/panel.js'
-import { COLOR_NUMBERS, DEFAULT_OPACITY, DEFAULT_WIDTH, OPACITY_RANGE, PEN_PRESET, SCRIPT_ID, START_PRESET, WIDTH_RANGE, readOutline } from './constants.js'
+import { DEFAULT_OPACITY, DEFAULT_WIDTH, OPACITY_RANGE, PEN_PRESET, SCRIPT_ID, START_PRESET, WIDTH_RANGE, readOutline } from './constants.js'
 import { BOX_KEY, COLORS_KEY, FONT_KEY, FRAME_KEY, OPACITY_KEY, OPACITY_SHOWN_KEY, OUTLINE_KEY, SIZE_SHOWN_KEY, WIDTH_KEY, oldKey } from './keys.js'
 import { readBoxColor, readFont, readFrame } from './note-look.js'
 
@@ -16,7 +16,7 @@ export const PRESET_LABELS = {
 const NOTE_PRESETS = [PEN_PRESET, ...PAGE_PRESETS, SUDOKUPAD_PRESET]
 
 /** @param {(pen: number) => string} readPen */
-export const copiedPenColors = (readPen) => Object.fromEntries(COLOR_NUMBERS.map((n) => [n, hexColor(readPen(n)) ?? SUDOKUPAD_PEN_COLORS[n]]))
+export const copiedPenColors = (readPen) => Object.fromEntries(PEN_COLOR_NUMBERS.map((n) => [n, hexColor(readPen(n)) ?? SUDOKUPAD_PEN_COLORS[n]]))
 
 // The dialog names a set's missing pens until the page reloads: a saved set has none.
 /** @param {(pen: number) => string} readPen */

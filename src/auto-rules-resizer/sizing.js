@@ -1,5 +1,6 @@
 // A puzzle's own sizing (the font offset and the corner drag): what is saved for it and how a step changes it.
 import { isPlainObject } from '../../lib/basics.js'
+import { isKeptSlot } from '../../lib/store.js'
 import { loadIndexed, saveIndexed, forgetIndexed } from '../../lib/puzzle-index.js'
 import { noRulesDrag } from './fit-math.js'
 
@@ -22,7 +23,6 @@ function savedPuzzleSizing (data) {
 
 const SIZING_INDEX_KEY = 'AutoRulesResizer_index'
 const SIZING_KIND = { prefix: SIZING_KEY_PREFIX, indexKey: SIZING_INDEX_KEY, read: savedPuzzleSizing }
-const UNREADABLE_COPY = /_unreadable\d*$/
 
 /**
  * @param {Store} store
@@ -49,7 +49,7 @@ function openSizing (store, puzzle) {
 function adoptSizings (store, storageKeys) {
   if (store.getData(SIZING_INDEX_KEY) !== null) return
   const puzzles = storageKeys
-    .filter((key) => !UNREADABLE_COPY.test(key))
+    .filter((key) => !isKeptSlot(key))
     .map((key) => (key.includes(SIZING_KEY_PREFIX) ? key.slice(key.indexOf(SIZING_KEY_PREFIX) + SIZING_KEY_PREFIX.length) : ''))
     .filter((puzzle) => puzzle !== '' && store.getData(SIZING_KEY_PREFIX + puzzle) !== null)
   if (puzzles.length > 0) store.setData(SIZING_INDEX_KEY, [...new Set(puzzles)])

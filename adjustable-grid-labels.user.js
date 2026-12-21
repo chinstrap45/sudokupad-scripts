@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Adjustable Grid Labels
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.8.75
+// @version      0.8.77
 // @author       ChinStrap
 // @description  Row and column numbers on the top and left of the grid, or on all four sides. Pick which cell is row 1, column 1, so a puzzle with an outer ring reads right.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/adjustable-grid-labels.html
@@ -41,7 +41,6 @@ var __exports = (() => {
   // src/adjustable-grid-labels/adjustable-grid-labels.js
   var adjustable_grid_labels_exports = {};
   __export(adjustable_grid_labels_exports, {
-    DARK_PAGE_COLOR_VAR: () => DARK_PAGE_COLOR_VAR,
     DEFAULT_SETTINGS: () => DEFAULT_SETTINGS,
     EARLIER_LOOK: () => EARLIER_LOOK,
     FEATURES: () => FEATURES,
@@ -488,7 +487,7 @@ ${stack}`;
       style.id = id;
       doc.head.appendChild(style);
     }
-    style.textContent = css;
+    if (style.textContent !== css) style.textContent = css;
   }
   var wrapIndex = (index, delta, count) => ((index + delta) % count + count) % count;
 
@@ -1425,6 +1424,8 @@ ${stack}`;
   var saveTable = (store, rows, values) => rows.forEach((row) => saveRow(store, row, values[row.name]));
 
   // lib/page-style-watch.js
+  var DARK_PAGE_COLOR_VAR = "--dark-page-color";
+  var darkPageColor = () => window.getComputedStyle(document.body).getPropertyValue(DARK_PAGE_COLOR_VAR).trim();
   function watchPageStyles(onChange, { attributes = false } = {}) {
     const root = document.documentElement;
     const mutations = new window.MutationObserver((records) => {
@@ -1737,6 +1738,47 @@ ${stack}`;
     return row >= 0 && row < rows && col >= 0 && col < cols ? { row, col } : null;
   }
 
+  // src/adjustable-grid-labels/board.js
+  function darkPage() {
+    const color = darkPageColor();
+    return color !== "" && parseColor(color) !== null && textColorFor(color) === LIGHT_TEXT;
+  }
+  function labelGroup(svg) {
+    let group = document.getElementById(GROUP_ID);
+    if (!group || group.parentNode !== svg) {
+      group?.remove();
+      group = document.createElementNS(SVG_NS, "g");
+      group.id = GROUP_ID;
+      svg.appendChild(group);
+    }
+    return group;
+  }
+  function drawnBoxes(svg) {
+    const toBoard = svg.getScreenCTM()?.inverse();
+    if (!toBoard) return [];
+    const skipped = [GROUP_ID, FRAME_ID, SUDOKUPAD_LABELS_ID, ...SOLVER_LAYER_IDS];
+    return [...svg.children].filter((child) => !skipped.includes(child.id) && typeof child.getBBox === "function").flatMap((child) => {
+      const { x, y, width, height } = child.getBBox();
+      const own = child.getScreenCTM();
+      if (!own) return [];
+      const matrix = toBoard.multiply(own);
+      const corners = [[x, y], [x + width, y], [x, y + height], [x + width, y + height]].map(([cx, cy]) => new window.DOMPoint(cx, cy).matrixTransform(matrix));
+      const xs = corners.map((c) => c.x);
+      const ys = corners.map((c) => c.y);
+      return [{ x: Math.min(...xs), y: Math.min(...ys), width: Math.max(...xs) - Math.min(...xs), height: Math.max(...ys) - Math.min(...ys) }];
+    });
+  }
+  function halfOuterBorder(svg) {
+    const widths = [...svg.querySelector("#cell-grids")?.querySelectorAll("[stroke-width]") ?? []].map((element) => Number.parseFloat(element.getAttribute("stroke-width") ?? ""));
+    return Math.max(0, ...widths.filter(Number.isFinite)) / 2;
+  }
+  var SCREENSHOT_CSS = `svg:not(${BOARD_SELECTOR}) #${GROUP_ID}, svg:not(${BOARD_SELECTOR}) #${FRAME_ID} { display: none; }`;
+  function screenshotRule() {
+    const style = document.createElementNS(SVG_NS, "style");
+    style.textContent = SCREENSHOT_CSS;
+    return style;
+  }
+
   // lib/puzzle-index.js
   var KEPT_PUZZLES = 50;
   function readIndex(saved) {
@@ -1880,7 +1922,6 @@ ${stack}`;
 
   // src/adjustable-grid-labels/look.js
   var RUN_CLASS = `${CLASS_PREFIX}run`;
-  var DARK_PAGE_COLOR_VAR = "--dark-page-color";
   var PAGE_COLOR = `var(${DARK_PAGE_COLOR_VAR})`;
   var NUMBERS_ON_DARK = "#f3f4f6";
   var darkFrame = ({ frame }, darkPageOn) => darkPageOn && frame === "dark";
@@ -1961,48 +2002,6 @@ ${stack}`;
     `${ROW_BUTTON} { padding: 0 18px !important; height: 30px !important; line-height: 28px !important; }`,
     `${ROW_BUTTON}:disabled { opacity: .45; cursor: default; background: ${DIALOG_BUTTON_FACE} !important; box-shadow: none !important; }`
   ].join("\n");
-
-  // src/adjustable-grid-labels/board.js
-  var darkPageColor = () => window.getComputedStyle(document.body).getPropertyValue(DARK_PAGE_COLOR_VAR).trim();
-  function darkPage() {
-    const color = darkPageColor();
-    return color !== "" && parseColor(color) !== null && textColorFor(color) === LIGHT_TEXT;
-  }
-  function labelGroup(svg) {
-    let group = document.getElementById(GROUP_ID);
-    if (!group || group.parentNode !== svg) {
-      group?.remove();
-      group = document.createElementNS(SVG_NS, "g");
-      group.id = GROUP_ID;
-      svg.appendChild(group);
-    }
-    return group;
-  }
-  function drawnBoxes(svg) {
-    const toBoard = svg.getScreenCTM()?.inverse();
-    if (!toBoard) return [];
-    const skipped = [GROUP_ID, FRAME_ID, SUDOKUPAD_LABELS_ID, ...SOLVER_LAYER_IDS];
-    return [...svg.children].filter((child) => !skipped.includes(child.id) && typeof child.getBBox === "function").flatMap((child) => {
-      const { x, y, width, height } = child.getBBox();
-      const own = child.getScreenCTM();
-      if (!own) return [];
-      const matrix = toBoard.multiply(own);
-      const corners = [[x, y], [x + width, y], [x, y + height], [x + width, y + height]].map(([cx, cy]) => new window.DOMPoint(cx, cy).matrixTransform(matrix));
-      const xs = corners.map((c) => c.x);
-      const ys = corners.map((c) => c.y);
-      return [{ x: Math.min(...xs), y: Math.min(...ys), width: Math.max(...xs) - Math.min(...xs), height: Math.max(...ys) - Math.min(...ys) }];
-    });
-  }
-  function halfOuterBorder(svg) {
-    const widths = [...svg.querySelector("#cell-grids")?.querySelectorAll("[stroke-width]") ?? []].map((element) => Number.parseFloat(element.getAttribute("stroke-width") ?? ""));
-    return Math.max(0, ...widths.filter(Number.isFinite)) / 2;
-  }
-  var SCREENSHOT_CSS = `svg:not(${BOARD_SELECTOR}) #${GROUP_ID}, svg:not(${BOARD_SELECTOR}) #${FRAME_ID} { display: none; }`;
-  function screenshotRule() {
-    const style = document.createElementNS(SVG_NS, "style");
-    style.textContent = SCREENSHOT_CSS;
-    return style;
-  }
 
   // src/adjustable-grid-labels/page.js
   function runPage(guard, { version: scriptVersion, skips }) {
@@ -2674,7 +2673,7 @@ ${stack}`;
   }
 
   // src/adjustable-grid-labels/adjustable-grid-labels.js
-  var VERSION = "0.8.75";
+  var VERSION = "0.8.77";
   var SCRIPT_ID = "adjustable-grid-labels";
   var pageSkips = {};
   var FEATURES = {
