@@ -8,7 +8,7 @@ import { SUDOKUPAD_PURPLE } from '../../lib/sudokupad.js'
 import { allCopies, difficultyOf, pictureOf, recordOf, storageState } from './backups.js'
 import { filterRows, isInTab, puzzleRows, relativeDate, SORTS, sortRows, tabCounts, TABS } from './puzzle-list.js'
 import { lookUpTitles, needsTitle } from './titles.js'
-/** @import { Row } from './puzzle-list.js' */
+/** @import { Difficulty, Row } from './puzzle-list.js' */
 
 const PREFIX = 'puzzle-history-'
 const BODY_ID = `${PREFIX}dialog`
@@ -17,6 +17,9 @@ export const FULL_LINE = 'New progress is no longer being backed up: Puzzle Hist
 /** @param {number} bytes */
 const warnLine = (bytes) => `Puzzle History holds ${Math.round(bytes / 1e6)} MB. All your Tampermonkey scripts share about 64 MB in Chrome, and past it none of them runs: remove puzzles in Older.`
 const inBody = (selector) => `#${BODY_ID} ${selector}`
+// Logic Masters' own inks: a rated puzzle's stars are red, the setter's estimate blue; [filled, empty].
+const STARS = { rated: ['#cc3333', '#cccccc'], estimated: ['#418aaf', '#b3d3e4'] }
+const MAX_LEVEL = 5
 // The state chip's ink and face. Each ink is at least 4.5:1 on its face.
 const CHIPS = { 'In progress': ['#8a5200', '#fdf1dc'], Solved: ['#17663a', '#e3f4e9'], 'Not known': ['#555', '#eee'] }
 
@@ -45,10 +48,11 @@ const LIST_CSS = [
   // A puzzle's link can run to thousands of characters.
   `${inBody(`.${PREFIX}about > span`)} { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }`,
   `${inBody(`.${PREFIX}title`)} { font-weight: 700; }`,
-  `${inBody(`.${PREFIX}setter`)}, ${inBody(`.${PREFIX}difficulty`)}, ${inBody(`.${PREFIX}date`)} { font-size: .8rem; color: ${TITLE_MUTED}; }`,
+  `${inBody(`.${PREFIX}setter`)}, ${inBody(`.${PREFIX}date`)} { font-size: .8rem; color: ${TITLE_MUTED}; }`,
   `${inBody(`.${PREFIX}unknown :is(.${PREFIX}title, .${PREFIX}setter)`)} { font-style: italic; font-weight: 400; color: ${TITLE_MUTED}; }`,
   `${inBody(`.${PREFIX}chip`)} { display: inline-block; margin-right: 8px; padding: 1px 8px; border-radius: 9px; font-size: .75rem; font-weight: 700; }`,
   ...Object.entries(CHIPS).map(([state, [ink, face]]) => `${inBody(`.${PREFIX}chip[data-state="${state}"]`)} { color: ${ink}; background: ${face}; }`),
+  ...Object.entries(STARS).flatMap(([kind, inks]) => inks.map((ink, i) => `${inBody(`.${PREFIX}difficulty[data-kind="${kind}"] :nth-child(${i + 1})`)} { color: ${ink}; }`)),
   `${inBody(`.${PREFIX}date`)} { flex: none; }`,
   `${inBody('li p')} { margin: 16px 6px; color: ${TITLE_MUTED}; }`,
   `${inBody('li p button')} { ${LINK_BUTTON} display: inline !important; padding: 0 !important; text-decoration: underline !important; }`,
@@ -67,6 +71,17 @@ function element (tag, className, text, ...children) {
   return node
 }
 
+/** @param {Difficulty} difficulty five stars, `level` of them filled, named for a tooltip and a screen reader */
+function starsElement ({ level, estimated }) {
+  const name = estimated ? `Setter's estimate: ${level} of ${MAX_LEVEL}` : `Logic Masters difficulty ${level} of ${MAX_LEVEL}`
+  const stars = element('span', 'difficulty', '', element('span', '', '\u2605'.repeat(level)), element('span', '', '\u2605'.repeat(MAX_LEVEL - level)))
+  stars.dataset.kind = estimated ? 'estimated' : 'rated'
+  stars.title = name
+  stars.setAttribute('role', 'img')
+  stars.setAttribute('aria-label', name)
+  return stars
+}
+
 /**
  * @param {number} now
  * @param {Row} row
@@ -82,7 +97,7 @@ function rowElement (now, row) {
   const chip = element('span', 'chip', state)
   chip.dataset.state = state
   const facts = element('span', 'facts', '', chip)
-  if (difficulty) facts.append(element('span', 'difficulty', `Logic Masters difficulty ${difficulty}`))
+  if (difficulty) facts.append(starsElement(difficulty))
   const about = element('span', 'about', '', element('span', 'title', unknown ? 'Unknown puzzle' : title || href))
   if (unknown) about.append(element('span', 'setter', shortid || href))
   else if (setter) about.append(element('span', 'setter', `by ${setter}`))

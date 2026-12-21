@@ -295,6 +295,8 @@ Behavior: the README's script notes.
 
 - **backup copy** — what Puzzle History holds for one puzzle: its saved progress as SudokuPad last saved it, with when that was.
   Not a checkpoint: it holds no point to go back to, only the latest progress (`.out-of-scope/checkpoints-script.md`).
+- **difficulty** — Logic Masters' 1 to 5 for a puzzle, shown in a **puzzle list** row as five stars: red when players have rated
+  it, blue when it is only the **setter's estimate**.
 - **Find missing titles** — the button of the **puzzle list** that asks SudokuPad for the title and setter of the untitled rows
   on screen, each puzzle once. It is the script's only request to SudokuPad, and only a press makes one.
 - **Older** — the tab of the **puzzle list** for puzzles last played more than 90 days ago. Such a puzzle is in no other tab
@@ -305,6 +307,8 @@ Behavior: the README's script notes.
   Text Anywhere's notes, outside the browser's site data, so clearing that data loses nothing it has copied.
   _Avoid_: Progress Backup.
 - **puzzle list** — Puzzle History's list of the puzzles that have a **backup copy** of their saved progress, each with what is
-  known of it: its title and setter, whether it is solved, its Logic Masters difficulty and when it was last played.
+  known of it: its title and setter, whether it is solved, its **difficulty** and when it was last played.
 - **restore** — putting a **backup copy** back as the puzzle's saved progress, offered when a puzzle opens with no saved progress
   of its own.
+- **setter's estimate** — the **difficulty** a puzzle's setter guessed, which its Logic Masters page shows until players have
+  rated it.

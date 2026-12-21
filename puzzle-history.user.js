@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Puzzle History
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.1.43
+// @version      0.1.45
 // @author       ChinStrap
 // @description  Keeps a copy of your saved progress and Text Anywhere notes in Tampermonkey's storage, outside the browser's site data, and offers to restore it.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/
@@ -56,6 +56,7 @@ var __exports = (() => {
     nextCopy: () => nextCopy,
     puzzleCopies: () => puzzleCopies,
     puzzleRows: () => puzzleRows,
+    readDifficulty: () => readDifficulty,
     readPuzzlePage: () => readPuzzlePage,
     relativeDate: () => relativeDate,
     restoreWrites: () => restoreWrites,
@@ -1177,85 +1178,6 @@ ${stack}`;
   var progressKey = (puzzleId) => PROGRESS_PREFIX + puzzleId;
   var puzzleIdOf = (key) => key.slice(PROGRESS_PREFIX.length);
 
-  // src/puzzle-history/backups.js
-  var budget = createBudget({
-    get: (key) => GM_getValue(key, null),
-    set: (key, value) => GM_setValue(key, value),
-    remove: (key) => GM_deleteValue(key),
-    keys: () => GM_listValues()
-  }, LIMIT_BYTES);
-  var refused = /* @__PURE__ */ new Map();
-  var gmStore = {
-    getData: (key) => GM_getValue(key, null),
-    setData: (key, value) => {
-      if (budget.write(key, value)) refused.delete(key);
-      else refused.set(key, value);
-    }
-  };
-  var hasRefused = () => refused.size > 0;
-  function storageState() {
-    const bytes = budget.total();
-    return { bytes, warn: bytes > WARN_BYTES, full: hasRefused() || bytes >= LIMIT_BYTES };
-  }
-  var PICTURE_PREFIX = "picture_";
-  var pictureOf = (puzzleId) => loadEnveloped(gmStore, { key: PICTURE_PREFIX + puzzleId, read: (data) => isPlainObject(data) && typeof data.url === "string" && typeof data.of === "string" ? data : void 0 }).value;
-  var savePicture = (puzzleId, picture) => budget.write(PICTURE_PREFIX + puzzleId, { v: STORE_VERSION, data: picture }, WARN_BYTES);
-  var picturedIds = () => GM_listValues().filter((key) => key.startsWith(PICTURE_PREFIX) && !isKeptSlot(key)).map((key) => key.slice(PICTURE_PREFIX.length));
-  var removePicture = (puzzleId) => budget.remove(PICTURE_PREFIX + puzzleId);
-  var readCopy = (data) => isPlainObject(data) && typeof data.text === "string" && Number.isFinite(data.time) ? data : void 0;
-  var backupOf = (key) => loadEnveloped(gmStore, { key, read: readCopy }).value;
-  var allCopies = () => GM_listValues().filter(isCopied).flatMap((key) => {
-    const copy = backupOf(key);
-    return copy ? [
-      /** @type {[string, Copy]} */
-      [key, copy]
-    ] : [];
-  });
-  var recordKey = (puzzleId) => `record_${puzzleId}`;
-  var recordOf = (puzzleId) => loadEnveloped(gmStore, { key: recordKey(puzzleId), read: (data) => isPlainObject(data) ? data : void 0 }).value;
-  var saveRecord = (puzzleId, seen) => saveEnveloped(gmStore, recordKey(puzzleId), { ...recordOf(puzzleId), ...seen });
-  var difficultyKey = (id) => `difficulty_${id}`;
-  var difficultyOf = (id) => loadEnveloped(gmStore, { key: difficultyKey(id), read: (data) => Number.isInteger(data) ? data : void 0 }).value;
-  var saveDifficulty = (id, difficulty) => saveEnveloped(gmStore, difficultyKey(id), difficulty);
-  var savedText = (key) => window.localStorage.getItem(key);
-  function copier(held) {
-    const seen = /* @__PURE__ */ new Map();
-    return () => {
-      for (const [key, value] of refused) gmStore.setData(key, value);
-      const storage = window.localStorage;
-      for (let i = 0; i < storage.length; i++) {
-        const key = storage.key(i);
-        if (!isCopied(key) || held.has(key)) continue;
-        const text = storage.getItem(key);
-        if (seen.get(key) === text) continue;
-        const next = nextCopy(key, text, backupOf(key), Date.now());
-        if (next) saveEnveloped(gmStore, key, next);
-        seen.set(key, text);
-      }
-    };
-  }
-  function writeSaved(writes) {
-    let written = 0;
-    try {
-      for (const [key, text] of writes) {
-        window.localStorage.setItem(key, text);
-        written++;
-      }
-    } catch (error) {
-      if (!isRefusedWrite(error)) throw error;
-      console.warn("puzzle-history: the browser has no room left:", error);
-    }
-    return written;
-  }
-  function reloadWith(writes, held) {
-    writes.forEach(([key]) => held.add(key));
-    window.addEventListener("pagehide", () => writeSaved(writes));
-    window.location.reload();
-  }
-  var dismissedKey = (key) => `dismissed_copy_${key}`;
-  var dismissedTime = (key) => loadEnveloped(gmStore, { key: dismissedKey(key), read: (data) => Number.isFinite(data) ? data : void 0 }).value ?? 0;
-  var rememberDismissed = (key, time) => saveEnveloped(gmStore, dismissedKey(key), time);
-
   // src/puzzle-history/puzzle-list.js
   var RECENT_DAYS = 90;
   var DAY_MS = 24 * 60 * 60 * 1e3;
@@ -1267,6 +1189,11 @@ ${stack}`;
     /** @type {const} */
     ["Last played", "Title", "Difficulty"]
   );
+  function readDifficulty(saved) {
+    const { level, estimated } = typeof saved === "number" ? { level: saved, estimated: false } : saved ?? {};
+    if (!Number.isInteger(level) || level < 1 || level > 5 || typeof estimated !== "boolean") return void 0;
+    return { level, estimated };
+  }
   function rowState(record) {
     if (record?.solved) return "Solved";
     return typeof record?.title === "string" ? "In progress" : "Not known";
@@ -1315,7 +1242,7 @@ ${stack}`;
     // An untitled row goes last.
     Title: (a, b) => Number(!a.title) - Number(!b.title) || a.title.localeCompare(b.title, void 0, { sensitivity: "base" }),
     // Hardest first, an unrated row last.
-    Difficulty: (a, b) => (b.difficulty ?? 0) - (a.difficulty ?? 0)
+    Difficulty: (a, b) => (b.difficulty?.level ?? 0) - (a.difficulty?.level ?? 0)
   };
   var sortRows = (rows, by) => [...rows].sort((a, b) => ORDERS[by](a, b) || b.time - a.time);
   function relativeDate(time, now) {
@@ -1328,6 +1255,85 @@ ${stack}`;
     if (days < 365) return `${Math.max(1, Math.floor(days / 30))} mo ago`;
     return `${Math.floor(days / 365)} yr ago`;
   }
+
+  // src/puzzle-history/backups.js
+  var budget = createBudget({
+    get: (key) => GM_getValue(key, null),
+    set: (key, value) => GM_setValue(key, value),
+    remove: (key) => GM_deleteValue(key),
+    keys: () => GM_listValues()
+  }, LIMIT_BYTES);
+  var refused = /* @__PURE__ */ new Map();
+  var gmStore = {
+    getData: (key) => GM_getValue(key, null),
+    setData: (key, value) => {
+      if (budget.write(key, value)) refused.delete(key);
+      else refused.set(key, value);
+    }
+  };
+  var hasRefused = () => refused.size > 0;
+  function storageState() {
+    const bytes = budget.total();
+    return { bytes, warn: bytes > WARN_BYTES, full: hasRefused() || bytes >= LIMIT_BYTES };
+  }
+  var PICTURE_PREFIX = "picture_";
+  var pictureOf = (puzzleId) => loadEnveloped(gmStore, { key: PICTURE_PREFIX + puzzleId, read: (data) => isPlainObject(data) && typeof data.url === "string" && typeof data.of === "string" ? data : void 0 }).value;
+  var savePicture = (puzzleId, picture) => budget.write(PICTURE_PREFIX + puzzleId, { v: STORE_VERSION, data: picture }, WARN_BYTES);
+  var picturedIds = () => GM_listValues().filter((key) => key.startsWith(PICTURE_PREFIX) && !isKeptSlot(key)).map((key) => key.slice(PICTURE_PREFIX.length));
+  var removePicture = (puzzleId) => budget.remove(PICTURE_PREFIX + puzzleId);
+  var readCopy = (data) => isPlainObject(data) && typeof data.text === "string" && Number.isFinite(data.time) ? data : void 0;
+  var backupOf = (key) => loadEnveloped(gmStore, { key, read: readCopy }).value;
+  var allCopies = () => GM_listValues().filter(isCopied).flatMap((key) => {
+    const copy = backupOf(key);
+    return copy ? [
+      /** @type {[string, Copy]} */
+      [key, copy]
+    ] : [];
+  });
+  var recordKey = (puzzleId) => `record_${puzzleId}`;
+  var recordOf = (puzzleId) => loadEnveloped(gmStore, { key: recordKey(puzzleId), read: (data) => isPlainObject(data) ? data : void 0 }).value;
+  var saveRecord = (puzzleId, seen) => saveEnveloped(gmStore, recordKey(puzzleId), { ...recordOf(puzzleId), ...seen });
+  var difficultyKey = (id) => `difficulty_${id}`;
+  var difficultyOf = (id) => loadEnveloped(gmStore, { key: difficultyKey(id), read: readDifficulty }).value;
+  var saveDifficulty = (id, difficulty) => saveEnveloped(gmStore, difficultyKey(id), difficulty);
+  var savedText = (key) => window.localStorage.getItem(key);
+  function copier(held) {
+    const seen = /* @__PURE__ */ new Map();
+    return () => {
+      for (const [key, value] of refused) gmStore.setData(key, value);
+      const storage = window.localStorage;
+      for (let i = 0; i < storage.length; i++) {
+        const key = storage.key(i);
+        if (!isCopied(key) || held.has(key)) continue;
+        const text = storage.getItem(key);
+        if (seen.get(key) === text) continue;
+        const next = nextCopy(key, text, backupOf(key), Date.now());
+        if (next) saveEnveloped(gmStore, key, next);
+        seen.set(key, text);
+      }
+    };
+  }
+  function writeSaved(writes) {
+    let written = 0;
+    try {
+      for (const [key, text] of writes) {
+        window.localStorage.setItem(key, text);
+        written++;
+      }
+    } catch (error) {
+      if (!isRefusedWrite(error)) throw error;
+      console.warn("puzzle-history: the browser has no room left:", error);
+    }
+    return written;
+  }
+  function reloadWith(writes, held) {
+    writes.forEach(([key]) => held.add(key));
+    window.addEventListener("pagehide", () => writeSaved(writes));
+    window.location.reload();
+  }
+  var dismissedKey = (key) => `dismissed_copy_${key}`;
+  var dismissedTime = (key) => loadEnveloped(gmStore, { key: dismissedKey(key), read: (data) => Number.isFinite(data) ? data : void 0 }).value ?? 0;
+  var rememberDismissed = (key, time) => saveEnveloped(gmStore, dismissedKey(key), time);
 
   // src/puzzle-history/titles.js
   var needsTitle = ({ title, shortid, asked }) => !title && Boolean(shortid) && !asked;
@@ -1356,6 +1362,8 @@ ${stack}`;
   var FULL_LINE = "New progress is no longer being backed up: Puzzle History is full. Remove old puzzles in Puzzle History.";
   var warnLine = (bytes) => `Puzzle History holds ${Math.round(bytes / 1e6)} MB. All your Tampermonkey scripts share about 64 MB in Chrome, and past it none of them runs: remove puzzles in Older.`;
   var inBody = (selector) => `#${BODY_ID} ${selector}`;
+  var STARS = { rated: ["#cc3333", "#cccccc"], estimated: ["#418aaf", "#b3d3e4"] };
+  var MAX_LEVEL = 5;
   var CHIPS = { "In progress": ["#8a5200", "#fdf1dc"], Solved: ["#17663a", "#e3f4e9"], "Not known": ["#555", "#eee"] };
   var LINK_BUTTON = `${BARE_BUTTON} font: inherit !important; font-size: .85rem !important; color: ${SUDOKUPAD_PURPLE} !important; line-height: ${MIN_TARGET_PX}px !important;`;
   var LIST_CSS = [
@@ -1381,10 +1389,11 @@ ${stack}`;
     // A puzzle's link can run to thousands of characters.
     `${inBody(`.${PREFIX}about > span`)} { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }`,
     `${inBody(`.${PREFIX}title`)} { font-weight: 700; }`,
-    `${inBody(`.${PREFIX}setter`)}, ${inBody(`.${PREFIX}difficulty`)}, ${inBody(`.${PREFIX}date`)} { font-size: .8rem; color: ${TITLE_MUTED}; }`,
+    `${inBody(`.${PREFIX}setter`)}, ${inBody(`.${PREFIX}date`)} { font-size: .8rem; color: ${TITLE_MUTED}; }`,
     `${inBody(`.${PREFIX}unknown :is(.${PREFIX}title, .${PREFIX}setter)`)} { font-style: italic; font-weight: 400; color: ${TITLE_MUTED}; }`,
     `${inBody(`.${PREFIX}chip`)} { display: inline-block; margin-right: 8px; padding: 1px 8px; border-radius: 9px; font-size: .75rem; font-weight: 700; }`,
     ...Object.entries(CHIPS).map(([state, [ink, face]]) => `${inBody(`.${PREFIX}chip[data-state="${state}"]`)} { color: ${ink}; background: ${face}; }`),
+    ...Object.entries(STARS).flatMap(([kind, inks]) => inks.map((ink, i) => `${inBody(`.${PREFIX}difficulty[data-kind="${kind}"] :nth-child(${i + 1})`)} { color: ${ink}; }`)),
     `${inBody(`.${PREFIX}date`)} { flex: none; }`,
     `${inBody("li p")} { margin: 16px 6px; color: ${TITLE_MUTED}; }`,
     `${inBody("li p button")} { ${LINK_BUTTON} display: inline !important; padding: 0 !important; text-decoration: underline !important; }`,
@@ -1400,6 +1409,15 @@ ${stack}`;
     node.append(...children);
     return node;
   }
+  function starsElement({ level, estimated }) {
+    const name = estimated ? `Setter's estimate: ${level} of ${MAX_LEVEL}` : `Logic Masters difficulty ${level} of ${MAX_LEVEL}`;
+    const stars = element("span", "difficulty", "", element("span", "", "\u2605".repeat(level)), element("span", "", "\u2605".repeat(MAX_LEVEL - level)));
+    stars.dataset.kind = estimated ? "estimated" : "rated";
+    stars.title = name;
+    stars.setAttribute("role", "img");
+    stars.setAttribute("aria-label", name);
+    return stars;
+  }
   function rowElement(now, row) {
     const { title, setter, href, shortid, difficulty, state, time } = row;
     const unknown = !title && state === "Not known";
@@ -1411,7 +1429,7 @@ ${stack}`;
     const chip = element("span", "chip", state);
     chip.dataset.state = state;
     const facts = element("span", "facts", "", chip);
-    if (difficulty) facts.append(element("span", "difficulty", `Logic Masters difficulty ${difficulty}`));
+    if (difficulty) facts.append(starsElement(difficulty));
     const about = element("span", "about", "", element("span", "title", unknown ? "Unknown puzzle" : title || href));
     if (unknown) about.append(element("span", "setter", shortid || href));
     else if (setter) about.append(element("span", "setter", `by ${setter}`));
@@ -1614,11 +1632,11 @@ ${stack}`;
     const start = html.indexOf('class="rp_html"');
     const end = html.indexOf("<!-- HTML-Code des Raetsels: Ende -->");
     if (start < 0 || end < start) return null;
-    const level = /class="rightcolumn"[\s\S]*?bilder\/level([1-5])\.png/.exec(html.slice(end));
+    const level = /class="rightcolumn"[\s\S]*?bilder\/(u?)level([1-5])\.png/.exec(html.slice(end));
     if (!level) return null;
     const links = [...html.slice(start, end).matchAll(/<a\s[^>]*?href="([^"]*)"/g)];
     const ids = links.map((link) => linkIdOf(link[1])).filter((id) => id !== null);
-    return { difficulty: Number(level[1]), ids: [...new Set(ids)] };
+    return { difficulty: { level: Number(level[2]), estimated: level[1] === "u" }, ids: [...new Set(ids)] };
   }
   function recordDifficulty() {
     if (window.location?.hostname !== HOST || !window.location.pathname.endsWith(PUZZLE_PAGE)) return;
@@ -1855,7 +1873,7 @@ ${stack}`;
   }
 
   // src/puzzle-history/puzzle-history.js
-  var VERSION = "0.1.43";
+  var VERSION = "0.1.45";
   var SCRIPT_ID = "puzzle-history";
   var SCRIPT_NAME = "Puzzle History";
   var COPY_EVERY_MS = 6e4;

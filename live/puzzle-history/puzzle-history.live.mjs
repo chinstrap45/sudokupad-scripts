@@ -3,7 +3,7 @@
 // Tampermonkey's storage is stood in by `withGmStorage` (live/session.mjs), whose keys these checks leave alone when they clear the site.
 /* global Framework, PuzzleTools */
 import { describe, it } from 'node:test'
-import { anchor, lmdPage } from '../../test/lmd-page.js'
+import { anchor, estimate, lmdPage } from '../../test/lmd-page.js'
 import assert from 'node:assert/strict'
 import { clickCell, pickTool, placeNote, texts } from '../board.mjs'
 import { ERROR_LOG_KEY, gotoPuzzle, newPage, PICTURE_CONTEXT, saveSettings, startPuzzle } from '../page.mjs'
@@ -74,9 +74,12 @@ async function typeDigit (p, row, col, digit) {
 
 const ROWS = `${PUZZLE_HISTORY_DIALOG} li a`
 const openDialog = (p) => openScriptDialog(p, 'Puzzle History', PUZZLE_HISTORY_DIALOG)
-// Each row as [title, setter line, state, difficulty, date], an absent part being null.
+// Each row as [title, setter line, state, difficulty, date], an absent part being null. The difficulty is stars, so it reads by its accessible name.
 const rowTexts = (p) => p.locator(ROWS).evaluateAll((links) => links.map((link) =>
-  ['title', 'setter', 'chip', 'difficulty', 'date'].map((part) => link.querySelector(`.puzzle-history-${part}`)?.textContent ?? null)))
+  ['title', 'setter', 'chip', 'difficulty', 'date'].map((part) => {
+    const node = link.querySelector(`.puzzle-history-${part}`)
+    return node ? node.getAttribute('aria-label') ?? node.textContent : null
+  })))
 const titlesOf = async (p) => (await rowTexts(p)).map(([title]) => title)
 const statesOf = async (p) => (await rowTexts(p)).map(([, , state]) => state)
 const TAB = `${PUZZLE_HISTORY_DIALOG} .puzzle-history-tab`
@@ -188,7 +191,34 @@ describe('Puzzle History', { concurrency: 3 }, () => {
     assert.deepEqual(await titlesOf(p), ['Alpha', 'beta', 'Gamma'])
     await sortBy(p, 'Difficulty')
     assert.deepEqual((await rowTexts(p)).map(([title, , , difficulty]) => [title, difficulty]),
-      [['beta', 'Logic Masters difficulty 5'], ['Gamma', 'Logic Masters difficulty 2'], ['Alpha', null]])
+      [['beta', 'Logic Masters difficulty 5 of 5'], ['Gamma', 'Logic Masters difficulty 2 of 5'], ['Alpha', null]])
+  }))
+
+  it('a row\'s difficulty is five stars, red when rated and blue when only the setter\'s estimate, named in its tooltip and the link\'s name; an unrated row has none', () => withPage(async ({ p, open, add }) => {
+    for (const title of ['unrated', 'legacy', 'guessed', 'rated']) {
+      await add(title, { metadata: { title, author: 'Ann' } })
+      await play(p, open, title)
+    }
+    await p.evaluate((prefix) => {
+      const saved = { 'history-rated': { level: 4, estimated: false }, 'history-guessed': { level: 3, estimated: true }, 'history-legacy': 1 }
+      for (const [id, data] of Object.entries(saved)) window.localStorage.setItem(`${prefix}difficulty_${id}`, JSON.stringify({ v: 0, data }))
+    }, GM_PREFIX)
+    await openDialog(p)
+    // Each row's stars as [accessible name, tooltip, [stars, color] of each run], null for none.
+    const stars = await p.locator(ROWS).evaluateAll((links) => links.map((link) => {
+      const node = link.querySelector('.puzzle-history-difficulty')
+      return node && [node.getAttribute('aria-label'), node.title, [...node.children].map((run) => [run.textContent, window.getComputedStyle(run).color])]
+    }))
+    const red = 'rgb(204, 51, 51)'
+    const grey = 'rgb(204, 204, 204)'
+    const rated = (level) => `Logic Masters difficulty ${level} of 5`
+    assert.deepEqual(stars, [
+      [rated(4), rated(4), [['★★★★', red], ['★', grey]]],
+      ['Setter\'s estimate: 3 of 5', 'Setter\'s estimate: 3 of 5', [['★★★', 'rgb(65, 138, 175)'], ['★★', 'rgb(179, 211, 228)']]],
+      [rated(1), rated(1), [['★', red], ['★★★★', grey]]],
+      null
+    ])
+    assert.equal(await p.locator(ROWS).and(p.getByRole('link', { name: /Logic Masters difficulty 4 of 5/ })).count(), 1)
   }))
 
   it('on a page Dark Page has darkened, the list keeps its dark text on the dialog\'s white', () => withPage(async ({ p, open }) => {
@@ -262,9 +292,11 @@ describe('Puzzle History', { concurrency: 3 }, () => {
   it('after its Logic Masters page opens, a puzzle played from its short link shows that difficulty on its row, and another puzzle none', () => withPage(async ({ p, open, ids }) => {
     // Nothing reaches logic-masters.de: the page is synthetic, and every other request to that host is aborted.
     const asked = []
+    // The setter's estimate on the first visit of the puzzle page, the players' rating from the next.
+    let level = estimate(2)
     await p.route('https://logic-masters.de/**', (route) => {
       asked.push(route.request().url())
-      const body = lmdPage({ text: anchor(`https://sudokupad.app/${SHORT_ID}`) })
+      const body = lmdPage({ text: anchor(`https://sudokupad.app/${SHORT_ID}`), ...(level && { level }) })
       return [LMD_PAGE, LMD_OTHER_PAGE].includes(route.request().url()) ? route.fulfill({ contentType: 'text/html; charset=utf-8', body }) : route.abort()
     })
     await p.route(`https://sudokupad.app/api/puzzle/${SHORT_ID}`, (route) => route.fulfill({ contentType: 'text/plain', body: ids.first }))
@@ -273,7 +305,11 @@ describe('Puzzle History', { concurrency: 3 }, () => {
     await p.goto(LMD_PAGE)
     // A saved progress on that site is not SudokuPad's, so the script copies nothing there.
     await p.evaluate(() => window.localStorage.setItem('progress_elsewhere', JSON.stringify({ time: 1 })))
+    const heldDifficulty = () => p.evaluate((key) => JSON.parse(window.localStorage.getItem(key)).data, `${GM_PREFIX}difficulty_${SHORT_ID}`)
+    assert.deepEqual(await heldDifficulty(), { level: 2, estimated: true })
+    level = null
     await p.reload({ waitUntil: 'load' })
+    assert.deepEqual(await heldDifficulty(), { level: 4, estimated: false })
     // Tampermonkey shares a script's storage across the sites it matches; `withGmStorage` stands in with each site's own localStorage, so carry it over.
     const stored = await p.evaluate((prefix) => Object.entries(window.localStorage).filter(([key]) => key.startsWith(prefix)), GM_PREFIX)
     assert.deepEqual(stored.map(([key]) => key), [`${GM_PREFIX}difficulty_${SHORT_ID}`])
@@ -289,7 +325,7 @@ describe('Puzzle History', { concurrency: 3 }, () => {
     await saveAndCopy(p)
     await openDialog(p)
     assert.deepEqual((await rowTexts(p)).map(([, , state, difficulty]) => [state, difficulty]), [
-      ['In progress', 'Logic Masters difficulty 4'],
+      ['In progress', 'Logic Masters difficulty 4 of 5'],
       ['In progress', null]
     ])
   }))

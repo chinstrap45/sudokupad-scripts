@@ -4,8 +4,9 @@ import { isPlainObject } from '../../lib/basics.js'
 import { isKeptSlot, loadEnveloped, saveEnveloped, STORE_VERSION } from '../../lib/store.js'
 import { createBudget, LIMIT_BYTES, WARN_BYTES } from './budget.js'
 import { isCopied, nextCopy } from './copies.js'
+import { readDifficulty } from './puzzle-list.js'
 /** @import { Copy } from './copies.js' */
-/** @import { PuzzleRecord } from './puzzle-list.js' */
+/** @import { Difficulty, PuzzleRecord } from './puzzle-list.js' */
 
 export const budget = createBudget({
   get: (key) => GM_getValue(key, null),
@@ -64,11 +65,11 @@ export const recordOf = (puzzleId) => loadEnveloped(gmStore, { key: recordKey(pu
 /** @param {string} puzzleId @param {PuzzleRecord} seen */
 export const saveRecord = (puzzleId, seen) => saveEnveloped(gmStore, recordKey(puzzleId), { ...recordOf(puzzleId), ...seen })
 
-// The Logic Masters difficulty of the puzzle a link's id names, from 1 to 5. Apart from the copies, as a record is.
+// The Logic Masters difficulty of the puzzle a link's id names. Apart from the copies, as a record is.
 const difficultyKey = (id) => `difficulty_${id}`
-/** @param {string} id @returns {number | undefined} */
-export const difficultyOf = (id) => loadEnveloped(gmStore, { key: difficultyKey(id), read: (data) => (Number.isInteger(data) ? data : undefined) }).value
-/** @param {string} id @param {number} difficulty */
+/** @param {string} id @returns {Difficulty | undefined} */
+export const difficultyOf = (id) => loadEnveloped(gmStore, { key: difficultyKey(id), read: readDifficulty }).value
+/** @param {string} id @param {Difficulty} difficulty */
 export const saveDifficulty = (id, difficulty) => saveEnveloped(gmStore, difficultyKey(id), difficulty)
 
 export const savedText = (key) => window.localStorage.getItem(key)
