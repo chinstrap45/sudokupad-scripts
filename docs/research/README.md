@@ -299,8 +299,14 @@ Research for the setter-hints map (#1167): a format for a setter's own progressi
 - `docs/research/tooling/redraw-probe.mjs` — Times each handler a script runs and counts the page's mutations,
   for the two redraw-cost measurements (#432, 2026-11-07).
 - `docs/research/tooling/progress-backup-storage-limit.md` — How much can one script keep with `GM_setValue`? (2026-12-15, #1693).
-  About 64 MB; past it the script no longer runs at all.
+  About 64 MB; past it the script no longer runs at all. See `docs/research/tooling/progress-backup-more-storage.md`.
 - `docs/research/tooling/progress-backup-storage-probe.mjs` — Takes that measurement in a real Tampermonkey.
+- `docs/research/tooling/progress-backup-more-storage.md` — Can Progress Backup keep more than 64 MB? (2026-12-21). In Chrome the 64 MB is
+  shared by every script on the page, and past it none runs; Firefox has no such limit up to 240 MB. It holds about 11,700 ordinary solves
+  (SudokuPad's own store: about 930). Verdict: a budget of about 40 MB, no second store. Follows the note above.
+- `docs/research/tooling/progress-backup-shared-limit-probe.mjs` — Two storing scripts and a plain one in a real Tampermonkey: which run past
+  64 MB, in Chromium, Firefox and the "Dynamic" setting.
+- `docs/research/tooling/progress-backup-size-measure.mjs` — Sizes of saved progress, and what recompressing gains, from a folder of `.replay` files.
 - `docs/research/tooling/tampermonkey-nightly-failures-1322.md` — Two nightly Tampermonkey test failures (2026-11-29, 11-30):
   the install click that raced the closing tab (fixed), and an `adjustable-grid-labels` puzzle-page timeout that does not repeat
   (evidence only).
