@@ -103,7 +103,7 @@ export const PLANTS = [
     file: 'pen-tool-extras.user.js',
     kind: 'rule',
     bug: 'Pen Tool Extras draws nothing for a page 3 line, though the state holds it',
-    find: 'return forward === null ? stock(opts) : renderArrowLine(this, opts, forward)',
+    find: 'return forward === null ? stock(opts) : renderArrowLine(runtime, this, opts, forward)',
     replace: 'return forward === null ? stock(opts) : undefined',
     expect: /pen-lines-drawn/
   },

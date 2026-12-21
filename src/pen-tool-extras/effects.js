@@ -1,7 +1,7 @@
 import { colorSetCss, editedColorSet, storedColorSet } from '../../lib/color-set.js'
 import { pickerCss } from '../../lib/hold-to-edit.js'
 import { writeStyle } from '../../lib/basics.js'
-import { COLORS_KEY, active, penColorVar, setActiveColors } from './colors.js'
+import { COLORS_KEY, penColorVar, setActiveColors } from './colors.js'
 import { buildFeedbackCss, buildOpacityCss, buildOutlineCss, buildThicknessCss } from './line-css.js'
 import { adoptOutline } from './line-look.js'
 import { DOT_FILL_CSS } from './mark-rules.js'
@@ -10,7 +10,7 @@ import { adoptLineStyles } from './pen-pages.js'
 import { adoptArrowSpacing, adoptOpacity, adoptShow, adoptThickness, syncPenPanel } from './pen-panel.js'
 import { PANEL_CSS } from './panel-view.js'
 import { CLASS_PREFIX, STYLE_ID } from './runtime.js'
-import { SETTINGS as ROWS, SETTING_NAMES, inForce, saveChangedSettings } from './settings.js'
+import { SETTINGS as ROWS, SETTING_NAMES, saveChangedSettings } from './settings.js'
 
 const doNothing = () => {}
 
@@ -38,7 +38,7 @@ export function effectsOf (names) {
 
 // The panel rules are left out once SudokuPad's line mode pulldown, whose row they take, is not ours to hide.
 export function applyStyle (runtime) {
-  const { steps } = runtime
+  const { steps, inForce, active } = runtime
   writeStyle(STYLE_ID, [
     colorSetCss(active.colors, penColorVar),
     buildThicknessCss(inForce.thickness),
@@ -54,14 +54,14 @@ export function applyStyle (runtime) {
 
 export function saveSettings (runtime, draft) {
   const { savedData } = runtime
-  const changed = saveChangedSettings(savedData, draft, inForce)
+  const changed = saveChangedSettings(savedData, draft, runtime.inForce)
   if (!changed.length) return
   effectsOf(changed).forEach((effect) => effect(runtime))
   applyStyle(runtime)
 }
 
 export function adoptColors (runtime, set) {
-  setActiveColors(set)
+  setActiveColors(runtime, set)
   applyStyle(runtime)
 }
 
@@ -72,5 +72,5 @@ export function saveColors (runtime, set) {
 }
 
 export function savePenColor (runtime, pen, value) {
-  saveColors(runtime, editedColorSet(active, pen, value))
+  saveColors(runtime, editedColorSet(runtime.active, pen, value))
 }

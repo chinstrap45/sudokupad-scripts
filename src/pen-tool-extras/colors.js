@@ -1,10 +1,10 @@
 import { CUSTOM, copiedSettingsWithColors, pastedColorSet, presetColorSet, savedColorSet } from '../../lib/color-set.js'
 import { installHoldToEdit, refreshPickers } from '../../lib/hold-to-edit.js'
 import { readPalettePages, readyColorTool } from '../../lib/palette.js'
-import { PAGE_PRESETS, PALETTE_PRESET_LABELS, SUDOKUPAD_PRESET, SUDOKUPAD_SET } from '../../lib/pen-presets.js'
+import { PAGE_PRESETS, PALETTE_PRESET_LABELS, SUDOKUPAD_PRESET } from '../../lib/pen-presets.js'
 import { pasteReaders } from '../../lib/settings-table.js'
 import { whenReady } from './pen-tool.js'
-import { CLASS_PREFIX, SCRIPT_ID } from './runtime.js'
+import { CLASS_PREFIX, SCRIPT_ID, UNSAVED } from './runtime.js'
 import { SETTING_ROWS } from './settings.js'
 
 // The saved pen colors' key, from a script this one replaced, kept so its saved data still reads.
@@ -18,8 +18,6 @@ export function waitForColorTool () {
 
 // A pen color preset's id is saved beside the colors under `preset`; a set with none, or one not in SAVED_PRESETS, is Custom. UNSAVED is SudokuPad's own colors before the install save, never saved.
 const SAVED_PRESETS = [...PAGE_PRESETS, SUDOKUPAD_PRESET]
-
-const UNSAVED = 'unsaved'
 
 // null means the install save is still owed.
 /** @param {any} data */
@@ -57,24 +55,18 @@ export const PRESET_LABELS = {
 // SudokuPad's `tool-pen.css` loads when the pen tool is enabled, so a plain `:root` rule would lose to it by coming first; `:root:root` outranks it whichever loads last.
 export const penColorVar = (n) => `--puzzle-pencolor-${n}`
 
-// The set in force. Until the install save it is SudokuPad's own, which is what the page shows with no override.
-export let active = { ...SUDOKUPAD_SET, preset: UNSAVED, fromPreset: UNSAVED }
-
 // Read once per dialog open, as Text Anywhere's dialog does, so a bad palette warns once and not on every redraw.
 export function dialogPalette (runtime) {
   const { steps } = runtime
   return steps.colors.off ? { pages: [], note: '' } : readPalettePages(SCRIPT_ID)
 }
 
-export function setActiveColors (set) {
-  active = set
+export function setActiveColors (runtime, set) {
+  runtime.active = set
   refreshPickers(CLASS_PREFIX, (n) => set.colors[n])
 }
 
-// A page change before the pickers are installed has no edit mode to end.
-export let endPenEditMode = () => {}
-
 export function installPenPickers (runtime, onSaveColor) {
   const { steps } = runtime
-  endPenEditMode = installHoldToEdit({ prefix: CLASS_PREFIX, tool: 'pen', label: 'Pen color', colorOf: (n) => active.colors[n], save: onSaveColor, guard: (toggle) => steps.colors.run(toggle) }).endEditMode
+  runtime.endPenEditMode = installHoldToEdit({ prefix: CLASS_PREFIX, tool: 'pen', label: 'Pen color', colorOf: (n) => runtime.active.colors[n], save: onSaveColor, guard: (toggle) => steps.colors.run(toggle) }).endEditMode
 }

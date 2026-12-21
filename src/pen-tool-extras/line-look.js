@@ -4,9 +4,9 @@ import { CELL_UNITS, arrowLineWayOf, arrowRun } from './pen-lines.js'
 import { selectedPen } from './pen-pages.js'
 import { layerIn } from './pen-tool.js'
 import { SVG_NAMESPACE } from './runtime.js'
-import { inForce } from './settings.js'
 
-export function adoptOutline () {
+export function adoptOutline (runtime) {
+  const { inForce } = runtime
   const holder = document.getElementById(OUTLINE_HOLDER_ID)
   holder?.remove()
   if (inForce.outline) document.body.insertAdjacentHTML('beforeend', renderOutlineFilter(inForce.outlineWidth))
@@ -23,7 +23,7 @@ export function installHintLayer (runtime, tool) {
     stock(...args)
     const layer = hintLayer()
     if (layer && this.linePart && this.linePart.parentNode !== layer) layer.appendChild(this.linePart)
-    drawHintArrows(this, layer, args[0])
+    drawHintArrows(runtime, this, layer, args[0])
   })
   // SudokuPad removes the hint itself on the release's `mouseup`, and the arrowheads go with the press.
   PRESS_END_EVENTS.forEach((type) => window.addEventListener(type, () => steps.dragHint.run(removeHintArrows), true))
@@ -41,7 +41,7 @@ function hintArrowsPath (path, spacing) {
   return path.slice(1).map((to, i) => arrowRun([path[i].c * CELL_UNITS, path[i].r * CELL_UNITS], [to.c * CELL_UNITS, to.r * CELL_UNITS], HINT_WIDTH, spacing)).join('')
 }
 
-function drawHintArrows (tool, layer, path) {
+function drawHintArrows (runtime, tool, layer, path) {
   const pen = selectedPen()
   if (!layer || !tool.linePart || tool.eraseMode || arrowLineWayOf(pen) === null || !Array.isArray(path) || path.length < 2) return removeHintArrows()
   if (hintArrows === null) {
@@ -49,5 +49,5 @@ function drawHintArrows (tool, layer, path) {
     hintArrows.setAttribute('class', `${HINT_ARROWS_CLASS} pencolor-${pen}`)
     layer.appendChild(hintArrows)
   }
-  hintArrows.setAttribute('d', hintArrowsPath(path, inForce.arrowSpacing))
+  hintArrows.setAttribute('d', hintArrowsPath(path, runtime.inForce.arrowSpacing))
 }

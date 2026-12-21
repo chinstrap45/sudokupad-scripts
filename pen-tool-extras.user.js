@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Pen Tool Extras
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      1.34.17
+// @version      1.34.19
 // @author       ChinStrap
 // @description  Adds to SudokuPad's pen tool: customizable pen colors, dashed and arrow lines, and marks at cell centers, on cell edges and at grid corners. It turns SudokuPad's pen tool on.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/pen-tool-extras.html
@@ -1736,7 +1736,6 @@ ${stack}`;
     });
     return changed;
   }
-  var inForce = settingDefaults();
   function normalizeMarkSettings(data) {
     const saved = isPlainObject(data) ? data : {};
     const underOldNames = Object.fromEntries(Object.entries(OLD_MARK_NAMES).map(([name, old]) => [name, saved[old]]));
@@ -1812,6 +1811,7 @@ ${stack}`;
   var GRID_SELECTOR = "#svgrenderer";
   var PEN_LAYER = "#cell-pen";
   var SVG_NAMESPACE = "http://www.w3.org/2000/svg";
+  var UNSAVED = "unsaved";
   function createRuntime(guard, { version }) {
     const steps = guard.features;
     return {
@@ -1820,7 +1820,19 @@ ${stack}`;
       steps,
       // The saved data is read and written only here: with the saved settings off nothing is read, so the defaults show, and nothing is kept.
       savedData: guard.storeFor(steps.saved),
-      dialogs: guard.dialogsFor(steps.settings)
+      dialogs: guard.dialogsFor(steps.settings),
+      // The settings in force, read from the saved data at start and changed on each save.
+      inForce: settingDefaults(),
+      // The pen color set in force. Until the install save it is SudokuPad's own, which is what the page shows with no override.
+      active: { ...SUDOKUPAD_SET, preset: UNSAVED, fromPreset: UNSAVED },
+      // A page change before the pickers are installed has no edit mode to end.
+      endPenEditMode: () => {
+      },
+      // SudokuPad calls `clickCell` on the release, with no event, so the button is read from the pointer events before it.
+      lastButton: 0,
+      // The pen of the line the current press started on, which the drag draws in instead of the selected pen; else null.
+      /** @type {string | null} */
+      lentPen: null
     };
   }
 
@@ -1971,15 +1983,13 @@ ${stack}`;
   }
 
   // src/pen-tool-extras/pen-tool.js
-  var lastButton = 0;
-  var lentPen = null;
-  var lendPen = (pen) => {
-    lentPen = pen;
+  var lendPen = (runtime, pen) => {
+    runtime.lentPen = pen;
   };
-  var isEraseButton = (button) => button === SECONDARY_BUTTON && inForce.eraseClicks;
-  function trackButton() {
+  var isEraseButton = (runtime, button) => button === SECONDARY_BUTTON && runtime.inForce.eraseClicks;
+  function trackButton(runtime) {
     const remember = (event) => {
-      lastButton = event.button;
+      runtime.lastButton = event.button;
     };
     window.addEventListener("pointerdown", remember, true);
     window.addEventListener("pointerup", remember, true);
@@ -2043,7 +2053,7 @@ ${stack}`;
     }
     return queued;
   }
-  var cornerTicked = () => inForce.marks.cornerX || inForce.marks.cornerCircle;
+  var cornerTicked = (runtime) => runtime.inForce.marks.cornerX || runtime.inForce.marks.cornerCircle;
   var pointerRc = (event) => Framework.app.xyToRCExact(event.clientX, event.clientY);
   function marksAtPointNow(point, takesCorner, stockActs) {
     return marksAtPoint(point, { grid: Framework.app.grid, radius: cornerRadiusNow(), takesCorner, stockActs });
@@ -2074,7 +2084,6 @@ ${stack}`;
     return whenReady(readyColorTool, { timeoutMs: COLOR_TOOL_TIMEOUT_MS, what: "the color tool" });
   }
   var SAVED_PRESETS = [...PAGE_PRESETS, SUDOKUPAD_PRESET];
-  var UNSAVED = "unsaved";
   var readPenColors = (data) => savedColorSet(data, SAVED_PRESETS);
   var READERS = {
     ...pasteReaders(SETTING_ROWS),
@@ -2093,20 +2102,17 @@ ${stack}`;
     [UNSAVED]: "SudokuPad (unsaved)"
   };
   var penColorVar = (n) => `--puzzle-pencolor-${n}`;
-  var active = { ...SUDOKUPAD_SET, preset: UNSAVED, fromPreset: UNSAVED };
   function dialogPalette(runtime) {
     const { steps } = runtime;
     return steps.colors.off ? { pages: [], note: "" } : readPalettePages(SCRIPT_ID);
   }
-  function setActiveColors(set) {
-    active = set;
+  function setActiveColors(runtime, set) {
+    runtime.active = set;
     refreshPickers(CLASS_PREFIX, (n) => set.colors[n]);
   }
-  var endPenEditMode = () => {
-  };
   function installPenPickers(runtime, onSaveColor) {
     const { steps } = runtime;
-    endPenEditMode = installHoldToEdit({ prefix: CLASS_PREFIX, tool: "pen", label: "Pen color", colorOf: (n) => active.colors[n], save: onSaveColor, guard: (toggle) => steps.colors.run(toggle) }).endEditMode;
+    runtime.endPenEditMode = installHoldToEdit({ prefix: CLASS_PREFIX, tool: "pen", label: "Pen color", colorOf: (n) => runtime.active.colors[n], save: onSaveColor, guard: (toggle) => steps.colors.run(toggle) }).endEditMode;
   }
 
   // src/pen-tool-extras/pen-lines.js
@@ -2457,7 +2463,7 @@ ${stack}`;
   function adoptLineStyles(runtime) {
     const { steps, savedData } = runtime;
     steps.pages.run(() => {
-      const pen = pageAfterSave(selectedPen(), inForce.lineStyles);
+      const pen = pageAfterSave(selectedPen(), runtime.inForce.lineStyles);
       if (pen === selectedPen()) return;
       if (ToolPen.tool.active) ToolPen.tool.setSelectedColor(pen);
       else savedData.setData(PEN_KEY, pen);
@@ -2488,7 +2494,7 @@ ${stack}`;
   function syncPageButton(runtime, pulldown) {
     const { guard, steps } = runtime;
     const show = () => {
-      if (!hasPageToTurnTo()) return removePageButtons();
+      if (!hasPageToTurnTo(runtime)) return removePageButtons();
       let button = (
         /** @type {HTMLElement | null} */
         document.querySelector(`.${PAGE_BUTTON}`)
@@ -2500,29 +2506,29 @@ ${stack}`;
       }
       nameToolButton(button, PAGE_BUTTON_LABEL, guard.offNote([steps.pages]));
       const page = steps.pages.off ? 0 : currentPage();
-      const shown = `${page}:${inForce.dash}:${enabledPages(inForce.lineStyles)}`;
+      const shown = `${page}:${runtime.inForce.dash}:${enabledPages(runtime.inForce.lineStyles)}`;
       if (button.dataset.shown === shown) return;
-      button.innerHTML = renderPageIcon(page, inForce.dash, inForce.lineStyles);
+      button.innerHTML = renderPageIcon(page, runtime.inForce.dash, runtime.inForce.lineStyles);
       button.dataset.shown = shown;
     };
     steps.pages.run(show, show);
   }
-  var hasPageToTurnTo = () => enabledPages(inForce.lineStyles).length > 1;
-  function turnPage(delta) {
+  var hasPageToTurnTo = (runtime) => enabledPages(runtime.inForce.lineStyles).length > 1;
+  function turnPage(runtime, delta) {
     const number = penNumber(selectedPen()) || PEN_COLOR_KEYS[0];
-    ToolPen.tool.setSelectedColor(penCharOn(stepEnabledPage(currentPage(), delta, inForce.lineStyles), number));
+    ToolPen.tool.setSelectedColor(penCharOn(stepEnabledPage(currentPage(), delta, runtime.inForce.lineStyles), number));
   }
   function restoreSelectedPen(saved) {
     if (saved && saved !== selectedPen() && penNumber(saved) === selectedPen()) ToolPen.tool.setSelectedColor(saved);
   }
-  var pageAfterSavedPen = (pen) => pen && pageAfterSave(pen, inForce.lineStyles);
+  var pageAfterSavedPen = (runtime, pen) => pen && pageAfterSave(pen, runtime.inForce.lineStyles);
   function installPenPages(runtime, tool, onPageChange) {
     const { steps, savedData } = runtime;
     steps.pages.wrap(tool, "setSelectedColor", function(stock, color) {
       const pen = String(color);
       const page = penPageOf(pen);
       if (page === -1) return stock(color);
-      if (page !== currentPage()) endPenEditMode();
+      if (page !== currentPage()) runtime.endPenEditMode();
       setPadPage(page);
       stock(pen);
       savedData.setData("ToolPen_color", penNumber(pen));
@@ -2530,7 +2536,7 @@ ${stack}`;
       onPageChange();
     });
     steps.pages.wrap(tool, "handleToolEnter", function(stock) {
-      const saved = pageAfterSavedPen(normalizePen(savedData.getData(PEN_KEY)));
+      const saved = pageAfterSavedPen(runtime, normalizePen(savedData.getData(PEN_KEY)));
       stock();
       restoreSelectedPen(saved);
     });
@@ -2547,30 +2553,31 @@ ${stack}`;
         tool.setSelectedColor(digitPen);
         return true;
       }
-      if (!hasPageToTurnTo() || !penToolOn || event.code !== "Tab" || hasModifier(event)) return stock(event);
+      if (!hasPageToTurnTo(runtime) || !penToolOn || event.code !== "Tab" || hasModifier(event)) return stock(event);
       event.preventDefault();
-      turnPage(1);
+      turnPage(runtime, 1);
       return true;
     });
     document.addEventListener("click", (event) => steps.pages.run(() => {
       if (
         /** @type {Element} */
         event.target.closest(`.${PAGE_BUTTON}`)
-      ) turnPage(1);
+      ) turnPage(runtime, 1);
     }));
     document.addEventListener("wheel", (event) => steps.pages.run(() => {
       const target = (
         /** @type {Element} */
         event.target
       );
-      if (event.deltaY === 0 || !hasPageToTurnTo() || !target.closest(`.${PAGE_BUTTON}`)) return;
-      turnPage(event.deltaY < 0 ? -1 : 1);
+      if (event.deltaY === 0 || !hasPageToTurnTo(runtime) || !target.closest(`.${PAGE_BUTTON}`)) return;
+      turnPage(runtime, event.deltaY < 0 ? -1 : 1);
     }));
-    if (tool.active) restoreSelectedPen(pageAfterSavedPen(normalizePen(savedData.getData(PEN_KEY))));
+    if (tool.active) restoreSelectedPen(pageAfterSavedPen(runtime, normalizePen(savedData.getData(PEN_KEY))));
   }
 
   // src/pen-tool-extras/line-look.js
-  function adoptOutline() {
+  function adoptOutline(runtime) {
+    const { inForce } = runtime;
     const holder = document.getElementById(OUTLINE_HOLDER_ID);
     holder?.remove();
     if (inForce.outline) document.body.insertAdjacentHTML("beforeend", renderOutlineFilter(inForce.outlineWidth));
@@ -2584,7 +2591,7 @@ ${stack}`;
       stock(...args);
       const layer = hintLayer();
       if (layer && this.linePart && this.linePart.parentNode !== layer) layer.appendChild(this.linePart);
-      drawHintArrows(this, layer, args[0]);
+      drawHintArrows(runtime, this, layer, args[0]);
     });
     PRESS_END_EVENTS.forEach((type) => window.addEventListener(type, () => steps.dragHint.run(removeHintArrows), true));
   }
@@ -2596,7 +2603,7 @@ ${stack}`;
   function hintArrowsPath(path, spacing) {
     return path.slice(1).map((to, i) => arrowRun([path[i].c * CELL_UNITS, path[i].r * CELL_UNITS], [to.c * CELL_UNITS, to.r * CELL_UNITS], HINT_WIDTH, spacing)).join("");
   }
-  function drawHintArrows(tool, layer, path) {
+  function drawHintArrows(runtime, tool, layer, path) {
     const pen = selectedPen();
     if (!layer || !tool.linePart || tool.eraseMode || arrowLineWayOf(pen) === null || !Array.isArray(path) || path.length < 2) return removeHintArrows();
     if (hintArrows === null) {
@@ -2604,12 +2611,12 @@ ${stack}`;
       hintArrows.setAttribute("class", `${HINT_ARROWS_CLASS} pencolor-${pen}`);
       layer.appendChild(hintArrows);
     }
-    hintArrows.setAttribute("d", hintArrowsPath(path, inForce.arrowSpacing));
+    hintArrows.setAttribute("d", hintArrowsPath(path, runtime.inForce.arrowSpacing));
   }
 
   // src/pen-tool-extras/line-tools.js
-  function renderArrowLine(renderer, opts, forward) {
-    const shape = arrowLine(opts.value, forward, opts.row, opts.col, inForce.thickness, inForce.arrowSpacing);
+  function renderArrowLine(runtime, renderer, opts, forward) {
+    const shape = arrowLine(opts.value, forward, opts.row, opts.col, runtime.inForce.thickness, runtime.inForce.arrowSpacing);
     const group = renderer.renderPart({ target: "cell-pen", type: "g", attr: { class: opts.className } });
     [["line", shape.line], ["arrows", shape.arrows]].forEach(([name, d]) => {
       const path = document.createElementNS(SVG_NAMESPACE, "path");
@@ -2630,7 +2637,7 @@ ${stack}`;
     const byType = function(stock, ...args) {
       const stockHasPen = this.cellHasPen;
       const asStock = (cell, value) => stock.sudokupad(() => stockHasPen.call(this, cell, value), false);
-      const typed = (cell, value) => LINE_VALUES.includes(value) ? steps.lineReplace.run(() => holdsLineOfType(cell, value, lentPen ?? selectedPen()), () => asStock(cell, value)) : asStock(cell, value);
+      const typed = (cell, value) => LINE_VALUES.includes(value) ? steps.lineReplace.run(() => holdsLineOfType(cell, value, runtime.lentPen ?? selectedPen()), () => asStock(cell, value)) : asStock(cell, value);
       return withOwnProperty(this, "cellHasPen", typed, () => stock(...args));
     };
     steps.lineReplace.wrap(tool, "getEraseMode", byType);
@@ -2644,7 +2651,7 @@ ${stack}`;
     const { steps } = runtime;
     steps.arrowLines.wrap(Object.getPrototypeOf(app.svgRenderer), "renderPen", function(stock, opts = {}) {
       const forward = arrowLineOf(opts);
-      return forward === null ? stock(opts) : renderArrowLine(this, opts, forward);
+      return forward === null ? stock(opts) : renderArrowLine(runtime, this, opts, forward);
     });
     steps.arrowLines.wrap(tool, "actSend", function(stock, ...args) {
       if (isDrawingDrag(this) && arrowLineWayOf(selectedPen()) !== null) {
@@ -2713,12 +2720,12 @@ ${stack}`;
   function adoptThickness(runtime) {
     redrawArrowLines(runtime);
     document.querySelectorAll(`#${THICKNESS_SLIDER}`).forEach((el) => {
-      el.value = inForce.thickness;
+      el.value = runtime.inForce.thickness;
     });
   }
-  function adoptOpacity() {
+  function adoptOpacity(runtime) {
     document.querySelectorAll(`#${OPACITY_SLIDER}`).forEach((el) => {
-      el.value = inForce.opacity;
+      el.value = runtime.inForce.opacity;
     });
   }
   var lineModes = /* @__PURE__ */ new WeakMap();
@@ -2755,9 +2762,9 @@ ${stack}`;
     document.querySelectorAll(`.${SLIDERS}`).forEach((el) => el.remove());
     syncPenPanel(runtime);
   }
-  function saveSlider(input, onSave) {
+  function saveSlider(runtime, input, onSave) {
     const name = input.id === THICKNESS_SLIDER ? "thickness" : "opacity";
-    onSave({ ...inForce, [name]: Number(input.value) });
+    onSave({ ...runtime.inForce, [name]: Number(input.value) });
   }
   var PANEL_CHECK_MS = 1e3;
   var PANEL_MISSES = 2;
@@ -2782,7 +2789,7 @@ ${stack}`;
         checkPanelRow(runtime);
         return removePanelParts();
       }
-      const markup = renderPanelSliders(inForce.thickness, inForce.opacity, inForce.show);
+      const markup = renderPanelSliders(runtime.inForce.thickness, runtime.inForce.opacity, runtime.inForce.show);
       const sliders = document.querySelector(`.${SLIDERS}`);
       if (!markup && sliders) sliders.remove();
       if (markup) syncPart(pulldown, `.${SLIDERS}`, markup);
@@ -2804,20 +2811,20 @@ ${stack}`;
         /** @type {HTMLInputElement} */
         event.target
       );
-      if (target.matches(`.${SLIDERS} input`)) saveSlider(target, onSave);
+      if (target.matches(`.${SLIDERS} input`)) saveSlider(runtime, target, onSave);
     }));
     const penToolKeyed = (shifted) => Framework.app.tool === "pen" || shifted && Framework.app.tool === "corner" && Framework.app.prevTool === "pen";
-    const thicknessKeysLive = (shifted) => penToolKeyed(shifted) && inForce.show.thickness && !document.querySelector(".dialog");
+    const thicknessKeysLive = (shifted) => penToolKeyed(shifted) && runtime.inForce.show.thickness && !document.querySelector(".dialog");
     const thicknessHold = sliderKeyHold((hold) => steps.penPanel.run(() => {
       if (!thicknessKeysLive(true)) return thicknessHold.stop();
-      const next = heldThicknessStep(hold.direction, Date.now() - hold.start, inForce.thickness);
-      if (next !== inForce.thickness) onSave({ ...inForce, thickness: next });
+      const next = heldThicknessStep(hold.direction, Date.now() - hold.start, runtime.inForce.thickness);
+      if (next !== runtime.inForce.thickness) onSave({ ...runtime.inForce, thickness: next });
     }));
     window.addEventListener("keydown", (event) => steps.penPanel.run(() => {
       if (!thicknessKeysLive(event.shiftKey)) return;
-      const next = thicknessKeyStep(event, inForce.thickness);
+      const next = thicknessKeyStep(event, runtime.inForce.thickness);
       if (next === null) return;
-      onSave({ ...inForce, thickness: next });
+      onSave({ ...runtime.inForce, thickness: next });
       thicknessHold.press(event.code, thicknessKeyDirection(event));
     }));
     window.addEventListener("keyup", (event) => steps.penPanel.run(() => thicknessHold.release(event.code)));
@@ -2880,7 +2887,7 @@ ${stack}`;
     return [...new Set(names.map((name) => EFFECT_SETTINGS[name].effect))];
   }
   function applyStyle(runtime) {
-    const { steps } = runtime;
+    const { steps, inForce, active } = runtime;
     writeStyle(STYLE_ID, [
       colorSetCss(active.colors, penColorVar),
       buildThicknessCss(inForce.thickness),
@@ -2895,13 +2902,13 @@ ${stack}`;
   }
   function saveSettings(runtime, draft) {
     const { savedData } = runtime;
-    const changed = saveChangedSettings(savedData, draft, inForce);
+    const changed = saveChangedSettings(savedData, draft, runtime.inForce);
     if (!changed.length) return;
     effectsOf(changed).forEach((effect) => effect(runtime));
     applyStyle(runtime);
   }
   function adoptColors(runtime, set) {
-    setActiveColors(set);
+    setActiveColors(runtime, set);
     applyStyle(runtime);
   }
   function saveColors(runtime, set) {
@@ -2910,7 +2917,7 @@ ${stack}`;
     adoptColors(runtime, set);
   }
   function savePenColor(runtime, pen, value) {
-    saveColors(runtime, editedColorSet(active, pen, value));
+    saveColors(runtime, editedColorSet(runtime.active, pen, value));
   }
 
   // lib/pointer-session.js
@@ -2951,13 +2958,13 @@ ${stack}`;
   function wrapClickCell(runtime, tool, original) {
     const { steps } = runtime;
     steps.marks.wrap(tool, "clickCell", function(stock, ...args) {
-      if (isEraseButton(lastButton)) return stock(...args);
-      const { marks, corner, queued } = marksAtPointNow(this.getInputRc(), cornerTicked, () => queuedActs(this, () => stock.sudokupad(() => original.apply(this, args), false)));
+      if (isEraseButton(runtime, runtime.lastButton)) return stock(...args);
+      const { marks, corner, queued } = marksAtPointNow(this.getInputRc(), () => cornerTicked(runtime), () => queuedActs(this, () => stock.sudokupad(() => original.apply(this, args), false)));
       if (marks === null) {
         if (queued !== null) stock.sudokupad(() => sendActs(this, queued));
         return;
       }
-      const plan = marks.plan(penValuesOf(marks.cell), inForce.marks);
+      const plan = marks.plan(penValuesOf(marks.cell), runtime.inForce.marks);
       if (plan === null) return;
       stock.sudokupad(() => {
         if (corner) this.actStart();
@@ -2968,7 +2975,7 @@ ${stack}`;
   function installSlidClick(runtime, app, tool, sudokupadClick) {
     const { steps } = runtime;
     const targetAt = (point) => {
-      const { marks, corner } = marksAtPointNow(point, cornerTicked, () => stockClickActsAt(tool, sudokupadClick, point));
+      const { marks, corner } = marksAtPointNow(point, () => cornerTicked(runtime), () => stockClickActsAt(tool, sudokupadClick, point));
       return marks === null ? null : `${corner}:${marks.cell.row},${marks.cell.col}:${marks.values.join()}`;
     };
     let press = null;
@@ -3141,9 +3148,9 @@ ${editor} .${prefix}divider { margin-left: 0; }
 
   // src/pen-tool-extras/pen-dialog.js
   function snapshotSave(runtime) {
-    const { savedData } = runtime;
+    const { savedData, inForce } = runtime;
     return snapshotStore(savedData, [COLORS_KEY, ...tableKeys(SETTING_ROWS)], () => {
-      const wasActive = active;
+      const wasActive = runtime.active;
       const wasSettings = { ...inForce };
       return () => {
         Object.assign(inForce, wasSettings);
@@ -3157,8 +3164,8 @@ ${editor} .${prefix}divider { margin-left: 0; }
     steps.settings.run(() => openDialog(runtime));
   }
   function openDialog(runtime) {
-    const { guard, steps, savedData, dialogs, scriptVersion } = runtime;
-    let set = active;
+    const { guard, steps, savedData, dialogs, scriptVersion, inForce } = runtime;
+    let set = runtime.active;
     let colorsChosen = false;
     let draft = { ...inForce };
     let box = null;
@@ -3270,8 +3277,8 @@ ${editor} .${prefix}divider { margin-left: 0; }
     const marksAt = (point) => heldMarksAt(tool, sudokupadClick, point);
     let erase = null;
     let menuOwed = false;
-    steps.penErase.wrap(tool, "clickCell", (stock, ...args) => isEraseButton(lastButton) ? void 0 : stock(...args));
-    const erasePress = (event) => isEraseButton(event.button) && !pressIsClaimed() && overGridInPenTool(app, event);
+    steps.penErase.wrap(tool, "clickCell", (stock, ...args) => isEraseButton(runtime, runtime.lastButton) ? void 0 : stock(...args));
+    const erasePress = (event) => isEraseButton(runtime, event.button) && !pressIsClaimed() && overGridInPenTool(app, event);
     const resetErase = () => {
       erase = null;
       menuOwed = false;
@@ -3314,7 +3321,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
       });
     }
     document.addEventListener("contextmenu", steps.penErase.bind((event) => {
-      const overGrid = inForce.eraseClicks && overGridInPenTool(app, event);
+      const overGrid = runtime.inForce.eraseClicks && overGridInPenTool(app, event);
       if (overGrid || menuOwed) event.preventDefault();
       menuOwed = false;
     }, resetErase), true);
@@ -3325,24 +3332,24 @@ ${editor} .${prefix}divider { margin-left: 0; }
   }
   function installDragColor(runtime, app, tool) {
     const { steps } = runtime;
-    const borrow = (stock, ...args) => lentPen === null ? stock(...args) : withOwnProperty(tool, "selectedColor", lentPen, () => stock(...args));
+    const borrow = (stock, ...args) => runtime.lentPen === null ? stock(...args) : withOwnProperty(tool, "selectedColor", runtime.lentPen, () => stock(...args));
     steps.dragColor.wrap(tool, "drawLineHint", borrow);
     steps.dragColor.wrap(tool, "actSend", borrow);
     steps.dragColor.wrap(tool, "clickCell", (stock, ...args) => {
-      lendPen(null);
+      lendPen(runtime, null);
       return stock(...args);
     });
     window.addEventListener("pointerdown", steps.dragColor.bind((event) => {
-      lendPen(null);
-      if (!inForce.dragColor || event.button !== PRIMARY_BUTTON || pressIsClaimed() || !overGridInPenTool(app, event)) return;
-      lendPen(penAtPoint(pointerRc(event)));
+      lendPen(runtime, null);
+      if (!runtime.inForce.dragColor || event.button !== PRIMARY_BUTTON || pressIsClaimed() || !overGridInPenTool(app, event)) return;
+      lendPen(runtime, penAtPoint(pointerRc(event)));
     }, () => {
-      lendPen(null);
+      lendPen(runtime, null);
     }), true);
   }
 
   // src/pen-tool-extras/pen-tool-extras.js
-  var VERSION = "1.34.17";
+  var VERSION = "1.34.19";
   var PEN_ACTIONS = {
     "ToolPen.tool.actStart": "function",
     "ToolPen.tool.actAdd": "function",
@@ -3429,9 +3436,9 @@ ${editor} .${prefix}divider { margin-left: 0; }
     const start = async () => {
       const { steps, savedData, dialogs } = pageRuntime;
       const app = Framework.app;
-      Object.assign(inForce, readSettings(savedData));
+      Object.assign(pageRuntime.inForce, readSettings(savedData));
       const hasColorTool = !steps.colors.off;
-      trackButton();
+      trackButton(pageRuntime);
       const sudokupadClick = typeof ToolPen !== "undefined" && ToolPen.tool ? ToolPen.tool.clickCell : void 0;
       steps.penErase.run(() => installPenErase(pageRuntime, app, ToolPen.tool, sudokupadClick));
       steps.lineReplace.run(() => installLineReplace(pageRuntime, ToolPen.tool));

@@ -1,8 +1,7 @@
 import { trackPointer } from '../../lib/pointer-session.js'
 import { pressIsClaimed } from '../../lib/press-claim.js'
 import { MARKS_LAYER_ID, MARK_VALUES, addedMark, penValuesOf, planActs, shapePath } from './mark-rules.js'
-import { cornerTicked, isEraseButton, lastButton, layerIn, marksAtPointNow, overGridInPenTool, pointerRc, queuedActs, redrawCells, sendActs, stockClickActsAt, withOwnProperty } from './pen-tool.js'
-import { inForce } from './settings.js'
+import { cornerTicked, isEraseButton, layerIn, marksAtPointNow, overGridInPenTool, pointerRc, queuedActs, redrawCells, sendActs, stockClickActsAt, withOwnProperty } from './pen-tool.js'
 
 // A stroke SudokuPad has just added displaces the marks layer, so it goes back as the last child. The cell still holds the same element, so erasing, undo and a redraw remove it from wherever it is.
 function keepMarksAbove (part, isMark) {
@@ -31,15 +30,15 @@ function wrapRenderPenMarks (runtime, renderer) {
 function wrapClickCell (runtime, tool, original) {
   const { steps } = runtime
   steps.marks.wrap(tool, 'clickCell', function (stock, ...args) {
-    if (isEraseButton(lastButton)) return stock(...args)
+    if (isEraseButton(runtime, runtime.lastButton)) return stock(...args)
     // SudokuPad's own `clickCell` hit-tests `getInputRc()`, the pointer in cell units, and so does this.
     // Only SudokuPad's own call is inside `stock.sudokupad`, so the unsent-acts throw of `queuedActs` is the script's and switches marks off.
-    const { marks, corner, queued } = marksAtPointNow(this.getInputRc(), cornerTicked, () => queuedActs(this, () => stock.sudokupad(() => original.apply(this, args), false)))
+    const { marks, corner, queued } = marksAtPointNow(this.getInputRc(), () => cornerTicked(runtime), () => queuedActs(this, () => stock.sudokupad(() => original.apply(this, args), false)))
     if (marks === null) {
       if (queued !== null) stock.sudokupad(() => sendActs(this, queued))
       return
     }
-    const plan = marks.plan(penValuesOf(marks.cell), inForce.marks)
+    const plan = marks.plan(penValuesOf(marks.cell), runtime.inForce.marks)
     if (plan === null) return
     // A corner's acts start their own group: SudokuPad's click, which starts one, did not run.
     stock.sudokupad(() => {
@@ -54,7 +53,7 @@ function wrapClickCell (runtime, tool, original) {
 function installSlidClick (runtime, app, tool, sudokupadClick) {
   const { steps } = runtime
   const targetAt = (point) => {
-    const { marks, corner } = marksAtPointNow(point, cornerTicked, () => stockClickActsAt(tool, sudokupadClick, point))
+    const { marks, corner } = marksAtPointNow(point, () => cornerTicked(runtime), () => stockClickActsAt(tool, sudokupadClick, point))
     return marks === null ? null : `${corner}:${marks.cell.row},${marks.cell.col}:${marks.values.join()}`
   }
   let press = null

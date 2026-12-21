@@ -119,8 +119,6 @@ export function saveChangedSettings (store, draft, current) {
   return changed
 }
 
-export const inForce = settingDefaults()
-
 // Data saved before the corner boxes or the cell boxes existed has no entry for them, so they read as ticked. A circle box saved under its old name reads as the new one, which wins when both are
 // there; the result holds only the new names, so the next save writes those.
 /** @param {any} data */

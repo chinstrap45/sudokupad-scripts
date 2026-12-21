@@ -1,12 +1,11 @@
 import { LINE_VALUES, arrowLine, arrowLineOf, arrowLineWayOf, holdsLineOfType, lineReplaceActs, splitLineActs } from './pen-lines.js'
 import { selectedPen } from './pen-pages.js'
-import { lentPen, redrawCells, withOwnProperty } from './pen-tool.js'
+import { redrawCells, withOwnProperty } from './pen-tool.js'
 import { SVG_NAMESPACE } from './runtime.js'
-import { inForce } from './settings.js'
 
 // The group carries the classes the line would have had, so the color, the opacity and the eraser's lookups act on it as on any stroke; the arrows' fill is set in CSS, with the group's color.
-function renderArrowLine (renderer, opts, forward) {
-  const shape = arrowLine(opts.value, forward, opts.row, opts.col, inForce.thickness, inForce.arrowSpacing)
+function renderArrowLine (runtime, renderer, opts, forward) {
+  const shape = arrowLine(opts.value, forward, opts.row, opts.col, runtime.inForce.thickness, runtime.inForce.arrowSpacing)
   const group = renderer.renderPart({ target: 'cell-pen', type: 'g', attr: { class: opts.className } })
   ;[['line', shape.line], ['arrows', shape.arrows]].forEach(([name, d]) => {
     const path = document.createElementNS(SVG_NAMESPACE, 'path')
@@ -35,7 +34,7 @@ export function installLineReplace (runtime, tool) {
     const asStock = (cell, value) => stock.sudokupad(() => stockHasPen.call(this, cell, value), false)
     // `run`, so a throw of the script's own check inside SudokuPad's call turns the step off rather than passing as SudokuPad's.
     const typed = (cell, value) => LINE_VALUES.includes(value)
-      ? steps.lineReplace.run(() => holdsLineOfType(cell, value, lentPen ?? selectedPen()), () => asStock(cell, value))
+      ? steps.lineReplace.run(() => holdsLineOfType(cell, value, runtime.lentPen ?? selectedPen()), () => asStock(cell, value))
       : asStock(cell, value)
     return withOwnProperty(this, 'cellHasPen', typed, () => stock(...args))
   }
@@ -54,7 +53,7 @@ export function installArrowLines (runtime, app, tool) {
   const { steps } = runtime
   steps.arrowLines.wrap(Object.getPrototypeOf(app.svgRenderer), 'renderPen', function (stock, opts = {}) {
     const forward = arrowLineOf(opts)
-    return forward === null ? stock(opts) : renderArrowLine(this, opts, forward)
+    return forward === null ? stock(opts) : renderArrowLine(runtime, this, opts, forward)
   })
   steps.arrowLines.wrap(tool, 'actSend', function (stock, ...args) {
     if (isDrawingDrag(this) && arrowLineWayOf(selectedPen()) !== null) {

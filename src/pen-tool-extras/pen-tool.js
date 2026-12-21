@@ -1,22 +1,15 @@
 import { SECONDARY_BUTTON } from '../../lib/basics.js'
 import { CORNER_RADIUS, CORNER_RADIUS_MAX, hitRadiusAt, marksAtPoint } from './mark-rules.js'
 import { GRID_SELECTOR, PEN_LAYER, SVG_NAMESPACE } from './runtime.js'
-import { inForce } from './settings.js'
 
-// SudokuPad calls `clickCell` on the release, with no event, so the button is read from the pointer events before it.
-export let lastButton = 0
-
-// The pen of the line the current press started on, which the drag draws in instead of the selected pen; else null.
-export let lentPen = null
-
-export const lendPen = (pen) => {
-  lentPen = pen
+export const lendPen = (runtime, pen) => {
+  runtime.lentPen = pen
 }
 
-export const isEraseButton = (button) => button === SECONDARY_BUTTON && inForce.eraseClicks
+export const isEraseButton = (runtime, button) => button === SECONDARY_BUTTON && runtime.inForce.eraseClicks
 
-export function trackButton () {
-  const remember = (event) => { lastButton = event.button }
+export function trackButton (runtime) {
+  const remember = (event) => { runtime.lastButton = event.button }
   window.addEventListener('pointerdown', remember, true)
   window.addEventListener('pointerup', remember, true)
 }
@@ -96,7 +89,7 @@ export function queuedActs (tool, click) {
   return queued
 }
 
-export const cornerTicked = () => inForce.marks.cornerX || inForce.marks.cornerCircle
+export const cornerTicked = (runtime) => runtime.inForce.marks.cornerX || runtime.inForce.marks.cornerCircle
 
 export const pointerRc = (event) => Framework.app.xyToRCExact(event.clientX, event.clientY)
 

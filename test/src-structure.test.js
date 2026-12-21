@@ -107,7 +107,7 @@ test('every entry file starts its script through a wait imported from lib/boot.j
   }
 })
 
-test('no module keeps the guard, or anything made from it, in an exported `let` for another to fill and read', () => {
+test('no module keeps the guard, or anything made from it, or any page state, in an exported `let` for another to fill and read', () => {
   const slots = []
   for (const file of folders.flatMap(modulesOf)) {
     for (const node of astOf(file).body) {
@@ -117,11 +117,12 @@ test('no module keeps the guard, or anything made from it, in an exported `let` 
       }
     }
   }
-  // Pen Tool Extras' pen state: what the pointer and the pickers last did, which the module that sets it owns.
-  assert.deepEqual(slots.sort(), [
-    'src/pen-tool-extras/colors.js: active', 'src/pen-tool-extras/colors.js: endPenEditMode',
-    'src/pen-tool-extras/pen-tool.js: lastButton', 'src/pen-tool-extras/pen-tool.js: lentPen'
-  ])
+  assert.deepEqual(slots.sort(), [])
+})
+
+test('Pen Tool Extras keeps its settings in force on the runtime, so settings.js holds no instance of them', () => {
+  assert.doesNotMatch(read('src/pen-tool-extras/settings.js'), /\binForce\b\s*=/)
+  assert.match(read('src/pen-tool-extras/runtime.js'), /\binForce: settingDefaults\(\)/)
 })
 
 test('no modules of one script import each other in a ring', () => {
