@@ -15,7 +15,7 @@ const BODY_ID = `${PREFIX}dialog`
 const FIND_ROLE = `${PREFIX}find`
 export const FULL_LINE = 'New progress is no longer being backed up: Puzzle History is full. Remove old puzzles in Puzzle History.'
 /** @param {number} bytes */
-const warnLine = (bytes) => `Puzzle History holds ${Math.round(bytes / 1e6)} MB. Past about 64 MB Chrome runs none of your userscripts here: remove puzzles in Older. No new pictures are saved.`
+const warnLine = (bytes) => `Puzzle History holds ${Math.round(bytes / 1e6)} MB. All your Tampermonkey scripts share about 64 MB in Chrome, and past it none of them runs: remove puzzles in Older.`
 const inBody = (selector) => `#${BODY_ID} ${selector}`
 // The state chip's ink and face. Each ink is at least 4.5:1 on its face.
 const CHIPS = { 'In progress': ['#8a5200', '#fdf1dc'], Solved: ['#17663a', '#e3f4e9'], 'Not known': ['#555', '#eee'] }

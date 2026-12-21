@@ -843,7 +843,7 @@ describe('Puzzle History: board pictures', { concurrency: 3 }, () => {
     await drawAttempt(p)
     assert.deepEqual([await pictureUrl(p, 'first'), await copiedReplay(p, 'first')], [undefined, await replayOf(p, 'first')])
     await openDialog(p)
-    assert.match(await p.locator(`${PUZZLE_HISTORY_DIALOG} .puzzle-history-storage`).textContent(), /^Puzzle History holds \d+ MB\..*Chrome runs none of your userscripts.*Older/)
+    assert.match(await p.locator(`${PUZZLE_HISTORY_DIALOG} .puzzle-history-storage`).textContent(), /^Puzzle History holds \d+ MB\. All your Tampermonkey scripts share about 64 MB in Chrome.*Older/)
   }, { scripts: [smallLimits(20000, 1000000)] }))
 
   it('at the limit a copy is refused and said once, nothing held changes, and once there is room the next run takes it', () => withPage(async ({ p, open }) => {
