@@ -47,8 +47,7 @@ const LIST_CSS = [
   `${inBody(`.${PREFIX}date`)} { flex: none; }`,
   `${inBody('li p')} { margin: 16px 6px; color: ${TITLE_MUTED}; }`,
   `${inBody('li p button')} { ${LINK_BUTTON} display: inline !important; padding: 0 !important; text-decoration: underline !important; }`,
-  // Find missing titles, outlined beside Close.
-  `.dialog button[data-role="${FIND_ROLE}"] { background: #fff !important; border: 1px solid ${SUDOKUPAD_PURPLE} !important; color: ${SUDOKUPAD_PURPLE} !important; }`,
+  // Find missing titles goes when there is nothing to ask about, whatever display SudokuPad gives its buttons.
   `.dialog button[data-role="${FIND_ROLE}"][hidden] { display: none !important; }`,
   // The bottom row: Help and the version at its left, the buttons at its right.
   `.${PREFIX}help { display: flex; align-items: baseline; gap: 6px; margin-right: auto; font-size: .8rem; color: ${TITLE_MUTED}; }`,
