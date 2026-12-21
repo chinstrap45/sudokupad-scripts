@@ -288,15 +288,16 @@ Behavior: `docs/adjustable-grid-labels.md`.
 - **SudokuPad's labels** — the numbers of SudokuPad's own Show Row/Col Labels setting, on the top and the left only, which
   Adjustable Grid Labels hides while its **labels** show.
 
-## Progress Backup
+## Puzzle History
 
 Behavior: the README's script notes.
 
-- **backup copy** — what Progress Backup holds for one puzzle: its saved progress as SudokuPad last saved it, with when that was.
+- **backup copy** — what Puzzle History holds for one puzzle: its saved progress as SudokuPad last saved it, with when that was.
   Not a checkpoint: it holds no point to go back to, only the latest progress (`.out-of-scope/checkpoints-script.md`).
-- **Progress Backup** — the script `progress-backup.user.js`. It keeps a **backup copy** of each puzzle's saved progress, and of
+- **Puzzle History** — the script `puzzle-history.user.js`. It keeps a **backup copy** of each puzzle's saved progress, and of
   Text Anywhere's notes, outside the browser's site data, so clearing that data loses nothing it has copied.
-- **puzzle list** — Progress Backup's list of the puzzles that have a **backup copy** of their saved progress, each with what is
+  _Avoid_: Progress Backup.
+- **puzzle list** — Puzzle History's list of the puzzles that have a **backup copy** of their saved progress, each with what is
   known of it: its title and setter, whether it is solved, its Logic Masters difficulty and when it was last played.
 - **restore** — putting a **backup copy** back as the puzzle's saved progress, offered when a puzzle opens with no saved progress
   of its own, or for every puzzle at once from the dialog.

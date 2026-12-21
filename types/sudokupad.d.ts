@@ -49,10 +49,10 @@ declare const Framework: SudokuPadFramework
 declare const ToolPen: { tool: any }
 declare const ToolLetter: { tool: any }
 
-// Tampermonkey's. No script reads GM_info, which is absent without Tampermonkey; Progress Backup is granted the three storage calls.
+// Tampermonkey's. No script reads GM_info, which is absent without Tampermonkey; Puzzle History is granted the three storage calls.
 declare const GM_info: any
 
-// Tampermonkey's storage for one script, which `@grant` gives Progress Backup.
+// Tampermonkey's storage for one script, which `@grant` gives Puzzle History.
 declare function GM_getValue (key: string, fallback?: unknown): any
 declare function GM_setValue (key: string, value: unknown): void
 declare function GM_listValues (): string[]

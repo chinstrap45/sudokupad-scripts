@@ -1,7 +1,7 @@
 // ==UserScript==
-// @name         SudokuPad Progress Backup
+// @name         SudokuPad Puzzle History
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.1.25
+// @version      0.1.26
 // @author       ChinStrap
 // @description  Keeps a copy of your saved progress and Text Anywhere notes in Tampermonkey's storage, outside the browser's site data, and offers to restore it.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/
@@ -15,8 +15,8 @@
 // @grant        GM_getValue
 // @grant        GM_setValue
 // @grant        GM_listValues
-// @updateURL    https://raw.githubusercontent.com/chinstrap45/sudokupad-scripts/main/progress-backup.user.js
-// @downloadURL  https://raw.githubusercontent.com/chinstrap45/sudokupad-scripts/main/progress-backup.user.js
+// @updateURL    https://raw.githubusercontent.com/chinstrap45/sudokupad-scripts/main/puzzle-history.user.js
+// @downloadURL  https://raw.githubusercontent.com/chinstrap45/sudokupad-scripts/main/puzzle-history.user.js
 // ==/UserScript==
 
 (function () {
@@ -40,9 +40,9 @@ var __exports = (() => {
   };
   var __toCommonJS = (mod) => __copyProps(__defProp({}, "__esModule", { value: true }), mod);
 
-  // src/progress-backup/progress-backup.js
-  var progress_backup_exports = {};
-  __export(progress_backup_exports, {
+  // src/puzzle-history/puzzle-history.js
+  var puzzle_history_exports = {};
+  __export(puzzle_history_exports, {
     FEATURES: () => FEATURES,
     READERS: () => READERS,
     VERSION: () => VERSION,
@@ -944,7 +944,7 @@ ${stack}`;
   var INDEX_KEY = KEY_PREFIX + "index";
   var CHANGES_PREFIX = KEY_PREFIX + "changes_";
 
-  // src/progress-backup/copies.js
+  // src/puzzle-history/copies.js
   var PROGRESS_PREFIX = "progress_";
   var SAVED_NOTES = `svencodes_${NOTES_PREFIX}`;
   var SAVED_CHANGES = `svencodes_${CHANGES_PREFIX}`;
@@ -956,7 +956,7 @@ ${stack}`;
     try {
       saved = JSON.parse(text);
     } catch (error) {
-      console.warn("progress-backup: a saved progress is not JSON:", error);
+      console.warn("puzzle-history: a saved progress is not JSON:", error);
       return null;
     }
     return Number.isFinite(saved?.time) ? saved.time : null;
@@ -965,9 +965,9 @@ ${stack}`;
     try {
       const keys = JSON.parse(text);
       if (Array.isArray(keys)) return keys;
-      console.warn("progress-backup: a notes index is not a list:", text);
+      console.warn("puzzle-history: a notes index is not a list:", text);
     } catch (error) {
-      console.warn("progress-backup: a notes index is not JSON:", error);
+      console.warn("puzzle-history: a notes index is not JSON:", error);
     }
     return null;
   }
@@ -1017,7 +1017,7 @@ ${stack}`;
   var progressKey = (puzzleId) => PROGRESS_PREFIX + puzzleId;
   var puzzleIdOf = (key) => key.slice(PROGRESS_PREFIX.length);
 
-  // src/progress-backup/backups.js
+  // src/puzzle-history/backups.js
   var gmStore = {
     getData: (key) => GM_getValue(key, null),
     setData: (key, value) => GM_setValue(key, value)
@@ -1062,7 +1062,7 @@ ${stack}`;
       }
     } catch (error) {
       if (!isRefusedWrite(error)) throw error;
-      console.warn("progress-backup: the browser has no room left:", error);
+      console.warn("puzzle-history: the browser has no room left:", error);
     }
     return written;
   }
@@ -1076,7 +1076,7 @@ ${stack}`;
   var dismissedTime = (key) => loadEnveloped(gmStore, { key: dismissedKey(key), read: (data) => Number.isFinite(data) ? data : void 0 }).value ?? 0;
   var rememberDismissed = (key, time) => saveEnveloped(gmStore, dismissedKey(key), time);
 
-  // src/progress-backup/puzzle-list.js
+  // src/puzzle-history/puzzle-list.js
   function rowState(record) {
     if (record?.solved) return "Solved";
     return typeof record?.title === "string" ? "In progress" : "Not known";
@@ -1089,7 +1089,7 @@ ${stack}`;
       try {
         shortid = JSON.parse(copy.text)?.shortid;
       } catch (error) {
-        console.warn(`progress-backup: the saved progress ${key} is not JSON:`, error);
+        console.warn(`puzzle-history: the saved progress ${key} is not JSON:`, error);
       }
       const difficulty = shortid && saved(shortid) || saved(puzzleId);
       return {
@@ -1107,8 +1107,8 @@ ${stack}`;
     return rows.filter(({ title, setter }) => [title, setter].some((text) => text.toLowerCase().includes(wanted)));
   }
 
-  // src/progress-backup/dialog.js
-  var PREFIX = "progress-backup-";
+  // src/puzzle-history/dialog.js
+  var PREFIX = "puzzle-history-";
   var BODY_ID = `${PREFIX}dialog`;
   var puzzles = (count) => `${count} puzzle${count === 1 ? "" : "s"}`;
   function restoreAll(dialog, held, entry) {
@@ -1195,7 +1195,7 @@ ${stack}`;
     };
   }
 
-  // src/progress-backup/logic-masters.js
+  // src/puzzle-history/logic-masters.js
   var HOST = "logic-masters.de";
   var PUZZLE_PAGE = "/Raetsel/zeigen.php";
   var SUDOKUPAD_HOST = /(^|\.)(sudokupad\.app|crackingthecryptic\.com)$/;
@@ -1228,7 +1228,7 @@ ${stack}`;
     found?.ids.forEach((id) => saveDifficulty(id, found.difficulty));
   }
 
-  // src/progress-backup/record.js
+  // src/puzzle-history/record.js
   function recordPuzzles(guard) {
     const feature = guard.features.records;
     const { app } = Framework;
@@ -1301,8 +1301,8 @@ ${stack}`;
     dismiss.addEventListener("click", feature.bind(() => close(onDismiss)));
   }
 
-  // src/progress-backup/restore-bar.js
-  var RESTORE_BAR_CLASS = "progress-backup-restore-bar";
+  // src/puzzle-history/restore-bar.js
+  var RESTORE_BAR_CLASS = "puzzle-history-restore-bar";
   var PUZZLE_WAIT_MS = 1e4;
   var PUZZLE_POLL_MS = 100;
   function offerRestore(guard, { held }) {
@@ -1344,10 +1344,10 @@ ${stack}`;
     look();
   }
 
-  // src/progress-backup/progress-backup.js
-  var VERSION = "0.1.25";
-  var SCRIPT_ID = "progress-backup";
-  var SCRIPT_NAME = "Progress Backup";
+  // src/puzzle-history/puzzle-history.js
+  var VERSION = "0.1.26";
+  var SCRIPT_ID = "puzzle-history";
+  var SCRIPT_NAME = "Puzzle History";
   var COPY_EVERY_MS = 6e4;
   var READERS = {};
   var FEATURES = {
@@ -1377,7 +1377,7 @@ ${stack}`;
     const dialogs = scriptGuard.dialogsFor(settings);
     const held = /* @__PURE__ */ new Set();
     const copy = backup.bind(copier(held));
-    addSettingsEntry(dialogs, settings, { name: "progressbackup", content: SCRIPT_NAME, open: createDialog(scriptGuard, { name: SCRIPT_NAME, version: VERSION, held, copy }) });
+    addSettingsEntry(dialogs, settings, { name: "puzzlehistory", content: SCRIPT_NAME, open: createDialog(scriptGuard, { name: SCRIPT_NAME, version: VERSION, held, copy }) });
     records.run(() => recordPuzzles(scriptGuard));
     restore.run(() => offerRestore(scriptGuard, { held }));
     copy();
@@ -1389,7 +1389,7 @@ ${stack}`;
   }
   onSudokuPad(() => scriptGuard.start(startBackups));
   onDocumentReady(recordDifficulty);
-  return __toCommonJS(progress_backup_exports);
+  return __toCommonJS(puzzle_history_exports);
 })();
 
 if (typeof module !== 'undefined' && module.exports) Object.assign(module.exports, __exports)

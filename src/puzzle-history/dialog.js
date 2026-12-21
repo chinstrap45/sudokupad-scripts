@@ -8,7 +8,7 @@ import { allCopies, difficultyOf, recordOf, reloadWith, savedText, writeSaved } 
 import { isProgress, puzzleReloadKeys, puzzleSavedKeys, restoreWrites } from './copies.js'
 import { filterRows, puzzleRows } from './puzzle-list.js'
 
-const PREFIX = 'progress-backup-'
+const PREFIX = 'puzzle-history-'
 const BODY_ID = `${PREFIX}dialog`
 const puzzles = (count) => `${count} puzzle${count === 1 ? '' : 's'}`
 
