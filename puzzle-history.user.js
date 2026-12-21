@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Puzzle History
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.1.36
+// @version      0.1.37
 // @author       ChinStrap
 // @description  Keeps a copy of your saved progress and Text Anywhere notes in Tampermonkey's storage, outside the browser's site data, and offers to restore it.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/
@@ -1188,8 +1188,6 @@ ${stack}`;
     `${inBody(`.${PREFIX}date`)} { flex: none; }`,
     `${inBody("li p")} { margin: 16px 6px; color: ${TITLE_MUTED}; }`,
     `${inBody("li p button")} { ${LINK_BUTTON} display: inline !important; padding: 0 !important; text-decoration: underline !important; }`,
-    // Find missing titles goes when there is nothing to ask about, whatever display SudokuPad gives its buttons.
-    `.dialog button[data-role="${FIND_ROLE}"][hidden] { display: none !important; }`,
     // The bottom row: Help and the version at its left, the buttons at its right.
     `.${PREFIX}help { display: flex; align-items: baseline; gap: 6px; margin-right: auto; font-size: .8rem; color: ${TITLE_MUTED}; }`,
     `.${PREFIX}help a { color: ${TITLE_MUTED} !important; line-height: ${MIN_TARGET_PX}px; }`,
@@ -1532,7 +1530,7 @@ ${stack}`;
   }
 
   // src/puzzle-history/puzzle-history.js
-  var VERSION = "0.1.36";
+  var VERSION = "0.1.37";
   var SCRIPT_ID = "puzzle-history";
   var SCRIPT_NAME = "Puzzle History";
   var COPY_EVERY_MS = 6e4;
