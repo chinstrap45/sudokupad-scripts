@@ -166,6 +166,12 @@ test('saving a record of no changes removes the puzzle\'s changes', () => {
   assert.equal(saved[CHANGES_PREFIX + 'p1'], undefined)
 })
 
+test('saving a record of no changes keeps the index entry of a puzzle whose notes are still saved', () => {
+  const saved = { [INDEX_KEY]: ['p1'], [NOTES_PREFIX + 'p1']: [line], [CHANGES_PREFIX + 'p1']: { v: 0, data: record } }
+  saveChangesTo(fakeStore(saved), 'p1', { start: [sum], changes: [] })
+  assert.deepEqual(saved, { [INDEX_KEY]: ['p1'], [NOTES_PREFIX + 'p1']: [line] })
+})
+
 test('saving a record of no changes for a puzzle with no notes leaves no index entry for it', () => {
   const saved = { [INDEX_KEY]: ['p0', 'p1'], [NOTES_PREFIX + 'p0']: [line], [CHANGES_PREFIX + 'p1']: { v: 0, data: record } }
   saveChangesTo(fakeStore(saved), 'p1', { start: [sum], changes: [] })
@@ -2257,33 +2263,36 @@ test('an off-board note in the default color takes the light ink where it reads;
   assert.equal(offBoardInk('#e87cf1', '#000000'), null, 'a chosen color that reads is left alone')
 })
 
-test('stepSize applies all of a tick\'s steps as one change: one note write and one redraw', () => {
+test('stepSize applies all of a tick\'s steps as one change to the notes and one save of the next note\'s width', () => {
   const { createLooks } = require('../src/text-anywhere/looks.js')
   const notes = [{ ...textNote([1, 1], 'a', 1, 1), size: textSizeFor(DEFAULT_WIDTH) }]
   /** @type {any} */
   const state = { selected: [0], textBox: null, puzzleNotes: notes, look: { width: DEFAULT_WIDTH, opacity: DEFAULT_OPACITY }, color: 1 }
-  const counts = { writes: 0, redraws: 0 }
+  let changes = 0
+  /** @type {any[][]} */
+  const saves = []
   /** @type {any} */
   const parts = {
     noteList: {
       selectedNotes: () => state.selected.map((i) => state.puzzleNotes[i]),
       changeSelected (change) {
         for (const i of state.selected) state.puzzleNotes[i] = change(state.puzzleNotes[i])
-        counts.writes++
-        counts.redraws++
+        changes++
       }
     },
-    panel: { showPanelValues () {} }
+    panel: { showPanelValues () {}, showSliderRows () {} }
   }
   const page = /** @type {any} */ (globalThis)
   page.Framework = { app: { puzzle: { rows: 9, cols: 9 } } }
   try {
-    const looks = createLooks(/** @type {any} */ ({ boardNotes: { run: (f) => f() }, presets: {}, savedData: { setData () {}, getData () {} }, state, parts }))
-    const once = steppedNote(steppedNote(steppedNote(notes[0], 1), 1), 1)
+    const looks = createLooks(/** @type {any} */ ({ boardNotes: { run: (f) => f() }, presets: {}, savedData: { setData: (...args) => saves.push(args), getData () {} }, state, parts }))
+    const stepped = steppedNote(steppedNote(steppedNote(notes[0], 1), 1), 1)
     looks.stepSize(1, 3)
-    assert.equal(counts.writes, 1)
-    assert.equal(counts.redraws, 1)
-    assert.equal(state.puzzleNotes[0].size, once.size)
+    assert.equal(changes, 1)
+    assert.equal(state.puzzleNotes[0].size, stepped.size)
+    assert.equal(saves.length, 1)
+    assert.equal(state.look.width, readWidth(sizeStep(sizeStep(sizeStep(DEFAULT_WIDTH, 1), 1), 1)))
+    assert.notEqual(state.look.width, DEFAULT_WIDTH)
   } finally {
     delete page.Framework
   }

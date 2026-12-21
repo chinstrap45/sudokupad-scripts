@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Text Anywhere
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.46.189
+// @version      0.46.190
 // @author       ChinStrap
 // @description  Adds a Text Anywhere tool for typed notes on the board or beside it, such as cage sums, in colors of its own. Each puzzle keeps its own notes.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/text-anywhere.html
@@ -2478,6 +2478,9 @@ ${stack}`;
     store.removeData(changesKey(key));
   }
   var NOTES_INDEX = { prefix: NOTES_PREFIX, indexKey: INDEX_KEY, forget: forgetPuzzle };
+  function leaveIndexWhenBare(store, key) {
+    if (store.getData(notesKey(key)) == null && store.getData(changesKey(key)) == null) store.setData(INDEX_KEY, readKeptIndex(store, NOTES_INDEX).filter((k) => k !== key));
+  }
   function saveNotesTo(store, key, notes, kept = []) {
     const entries = notes.concat(kept);
     if (entries.length > 0) {
@@ -2485,12 +2488,12 @@ ${stack}`;
       return;
     }
     store.removeData(notesKey(key));
-    if (store.getData(changesKey(key)) == null) store.setData(INDEX_KEY, readKeptIndex(store, NOTES_INDEX).filter((k) => k !== key));
+    leaveIndexWhenBare(store, key);
   }
   function saveChangesTo(store, key, record) {
     if (record.changes.length === 0) {
       store.removeData(changesKey(key));
-      if (store.getData(notesKey(key)) == null) store.setData(INDEX_KEY, readKeptIndex(store, NOTES_INDEX).filter((k) => k !== key));
+      leaveIndexWhenBare(store, key);
       return;
     }
     writeAt(store, NOTES_INDEX, readKeptIndex(store, NOTES_INDEX), key, changesKey(key), record, (k, v) => saveEnveloped(store, k, v));
@@ -3231,7 +3234,10 @@ ${stack}`;
     function stepSize(direction, steps = 1) {
       let next = panelValues().width;
       for (let i = 0; i < steps; i++) next = sizeStep(next, direction);
-      const stepped = (note) => Array.from({ length: steps }).reduce((n) => steppedNote(n, direction), note);
+      const stepped = (note) => {
+        for (let i = 0; i < steps; i++) note = steppedNote(note, direction);
+        return note;
+      };
       applyLook(stepped, () => setNextLook("width", readWidth(next)), true);
       parts.panel.showPanelValues();
     }
@@ -4971,7 +4977,7 @@ ${stack}`;
   }
 
   // src/text-anywhere/text-anywhere.js
-  var VERSION = "0.46.189";
+  var VERSION = "0.46.190";
   var pageSkips = {};
   var BOARD = { "Framework.getApp": "function", "Framework.app.svgRenderer.getElem": "function", "Framework.app.puzzle": "object", "app.puzzle.on": "function", "app.on": "function" };
   var FEATURES = {
