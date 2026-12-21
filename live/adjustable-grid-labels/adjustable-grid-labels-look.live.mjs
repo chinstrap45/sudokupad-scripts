@@ -114,6 +114,18 @@ describe('Adjustable Grid Labels\' Look section', { concurrency: false }, () => 
     assert.equal(await p.evaluate(() => String(window.getSelection())), '')
   })
 
+  it('closing the menu after a slider step with no change puts the labels back as saved and saves nothing', async () => {
+    const saved = await fontSize(p)
+    await openMenu(p)
+    await countWrites(p)
+    await step(p, SIZE, 120)
+    assert.equal(await settle(() => fontSize(p), '38.4px'), '38.4px', 'the step shows')
+    await p.keyboard.press('Escape')
+    assert.equal(await settle(() => fontSize(p), saved), saved, 'Escape puts the saved size back')
+    assert.deepEqual(await writes(p), [], 'nothing was saved')
+    assert.deepEqual(await savedKeys(p), [])
+  })
+
   it('the labels follow the slider on every step before release, and one change saves once', async () => {
     await openMenu(p)
     await countWrites(p)
