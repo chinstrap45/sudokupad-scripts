@@ -147,7 +147,7 @@ describe('the picture options', () => {
 
   const recordingBrowser = () => {
     const seen = []
-    const fake = { newContext: async (options) => { seen.push(options); throw new Error('stop') } }
+    const fake = { browserType: () => ({ name: () => 'chromium' }), newContext: async (options) => { seen.push(options); throw new Error('stop') } }
     return { seen, browser: /** @type {import('playwright').Browser} */ (/** @type {unknown} */ (fake)) }
   }
 
