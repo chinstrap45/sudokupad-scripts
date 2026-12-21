@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Logic Masters Puzzle Preview
 // @namespace    http://tampermonkey.net/
-// @version      1.5.6
+// @version      1.5.7
 // @description  Shows puzzle preview images inline on Logic Masters portal pages, cached between visits.
 // @author       juggler (first version); caching and request limits by ChinStrap
 // @match        https://logic-masters.de/Raetselportal/*
@@ -133,36 +133,53 @@ var __exports = (() => {
     open.onerror = () => resolve(null);
   });
   var opened = null;
-  var database = () => opened ??= openDb().then((db) => {
-    if (db) db.onclose = db.onversionchange = () => {
-      opened = null;
-    };
-    return db;
-  });
-  async function withStore(store, mode, fallback, use) {
+  var openDatabase = null;
+  var database = () => {
+    if (opened) return opened;
+    const mine = opened = openDb().then((db) => {
+      const drop = () => {
+        if (opened === mine) opened = openDatabase = null;
+      };
+      openDatabase = db;
+      if (db) {
+        db.onclose = drop;
+        db.onversionchange = () => {
+          db.close();
+          drop();
+        };
+      }
+      return db;
+    });
+    return mine;
+  };
+  async function withStore(store, mode, use, retry = true) {
     const db = await database();
-    if (!db) return fallback;
-    return new Promise((resolve) => {
-      try {
+    if (!db) return void 0;
+    try {
+      return await new Promise((resolve) => {
         const tx = db.transaction(store, mode);
         use(tx.objectStore(store), tx, resolve);
-      } catch (error) {
-        opened = null;
-        resolve(fallback);
-      }
-    });
+      });
+    } catch (error) {
+      if (error.name !== "InvalidStateError") throw error;
+      if (openDatabase === db) opened = openDatabase = null;
+      return retry ? withStore(store, mode, use, false) : void 0;
+    }
   }
-  var dbGet = (store, key) => withStore(store, "readonly", void 0, (objects, tx, resolve) => {
+  var settles = (tx, resolve) => {
+    tx.oncomplete = tx.onerror = tx.onabort = () => resolve();
+  };
+  var dbGet = (store, key) => withStore(store, "readonly", (objects, tx, resolve) => {
     const req = objects.get(key);
     req.onsuccess = () => resolve(req.result);
     req.onerror = () => resolve(void 0);
   });
-  var dbPut = (store, key, value) => withStore(store, "readwrite", void 0, (objects, tx, resolve) => {
-    tx.oncomplete = tx.onerror = tx.onabort = () => resolve();
+  var dbPut = (store, key, value) => withStore(store, "readwrite", (objects, tx, resolve) => {
+    settles(tx, resolve);
     objects.put(value, key);
   });
-  var pruneImages = () => withStore("images", "readwrite", void 0, (objects, tx, resolve) => {
-    tx.oncomplete = tx.onerror = tx.onabort = () => resolve();
+  var pruneImages = () => withStore("images", "readwrite", (objects, tx, resolve) => {
+    settles(tx, resolve);
     const entries = [];
     objects.openCursor().onsuccess = (e) => {
       const cursor = e.target.result;
