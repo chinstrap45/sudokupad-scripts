@@ -1,3 +1,4 @@
+/* global PuzzleLoader */
 import { onDocumentReady, onSudokuPad } from '../../lib/boot.js'
 import { createGuard } from '../../lib/sudokupad.js'
 import { addSettingsEntry, SETTINGS_DIALOG_NEEDS } from '../../lib/settings-dialog.js'
@@ -10,7 +11,7 @@ import { recordPuzzles } from './record.js'
 import { offerRestore, RESTORE_BAR_CLASS } from './restore-bar.js'
 
 // GM_info is not granted, so the script cannot read @version; keep this equal to it.
-const VERSION = '0.1.34'
+const VERSION = '0.1.37'
 // A plain string constant on its own line, which guardId matches.
 const SCRIPT_ID = 'puzzle-history'
 const SCRIPT_NAME = 'Puzzle History'
@@ -32,6 +33,7 @@ const FEATURES = {
     label: 'puzzle records',
     needs: { 'Framework.app.on': 'function', 'Framework.app.puzzle.on': 'function', 'Framework.getSetting': 'function' }
   },
+  titles: { label: 'missing titles', needs: { 'PuzzleLoader.parsePuzzleData': 'function' } },
   settings: {
     label: 'settings',
     needs: SETTINGS_DIALOG_NEEDS,
@@ -60,7 +62,8 @@ function startBackups () {
   backup.run(() => window.setInterval(copy, COPY_EVERY_MS))
 }
 
-onSudokuPad(() => scriptGuard.start(startBackups))
+// SudokuPad declares PuzzleLoader with `const`, so the guard is handed it.
+onSudokuPad(() => scriptGuard.start(startBackups, { roots: () => ({ PuzzleLoader: typeof PuzzleLoader === 'undefined' ? undefined : PuzzleLoader }) }))
 // The header also matches Logic Masters, where this read is all the script does. It has no FEATURES entry: the guard watches SudokuPad's
 // internals and turns a part off with a notice for a SudokuPad change, and that site has neither.
 onDocumentReady(recordDifficulty)

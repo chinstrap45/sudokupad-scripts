@@ -2,8 +2,8 @@
 import { isProgress, puzzleIdOf } from './copies.js'
 /** @import { Copy } from './copies.js' */
 
-/** @typedef {{ title?: string, setter?: string, link?: string, solved?: boolean }} PuzzleRecord what was seen of a puzzle while it was open */
-/** @typedef {{ title: string, setter: string, href: string, shortid?: string, state: 'Solved' | 'In progress' | 'Not known', time: number, difficulty?: number }} Row */
+/** @typedef {{ title?: string, setter?: string, link?: string, solved?: boolean, lookup?: { shortid: string, title: string, setter: string } }} PuzzleRecord what was seen of a puzzle while it was open, and what SudokuPad answered Find missing titles */
+/** @typedef {{ id: string, title: string, setter: string, href: string, shortid?: string, asked?: boolean, state: 'Solved' | 'In progress' | 'Not known', time: number, difficulty?: number }} Row */
 
 // A puzzle last played longer ago than this is Older.
 const RECENT_DAYS = 90
@@ -38,10 +38,14 @@ export function puzzleRows (copies, lookUp, saved) {
       console.warn(`puzzle-history: the saved progress ${key} is not JSON:`, error)
     }
     const difficulty = (shortid && saved(shortid)) || saved(puzzleId)
+    // An answer is its short id's own: the record every puzzle with no id shares may hold another link's.
+    const lookup = shortid && record?.lookup?.shortid === shortid ? record.lookup : undefined
     return {
+      id: puzzleId,
       ...(difficulty && { difficulty }),
-      title: record?.title ?? '',
-      setter: record?.setter ?? '',
+      ...(lookup && { asked: true }),
+      title: record?.title || lookup?.title || '',
+      setter: record?.setter || lookup?.setter || '',
       ...(shortid && { shortid }),
       href: record?.link ?? `https://sudokupad.app/${encodeURI(shortid || puzzleId)}`,
       state: rowState(record),

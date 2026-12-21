@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Puzzle History
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.1.34
+// @version      0.1.37
 // @author       ChinStrap
 // @description  Keeps a copy of your saved progress and Text Anywhere notes in Tampermonkey's storage, outside the browser's site data, and offers to restore it.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/
@@ -1087,10 +1087,13 @@ ${stack}`;
         console.warn(`puzzle-history: the saved progress ${key} is not JSON:`, error);
       }
       const difficulty = shortid && saved(shortid) || saved(puzzleId);
+      const lookup = shortid && record?.lookup?.shortid === shortid ? record.lookup : void 0;
       return {
+        id: puzzleId,
         ...difficulty && { difficulty },
-        title: record?.title ?? "",
-        setter: record?.setter ?? "",
+        ...lookup && { asked: true },
+        title: record?.title || lookup?.title || "",
+        setter: record?.setter || lookup?.setter || "",
         ...shortid && { shortid },
         href: record?.link ?? `https://sudokupad.app/${encodeURI(shortid || puzzleId)}`,
         state: rowState(record),
@@ -1130,9 +1133,30 @@ ${stack}`;
     return `${Math.floor(days / 365)} yr ago`;
   }
 
+  // src/puzzle-history/titles.js
+  var needsTitle = ({ title, shortid, asked }) => !title && Boolean(shortid) && !asked;
+  async function lookUpTitles(rows, { stopped, answered }) {
+    for (const row of rows) {
+      if (stopped()) return;
+      if (!needsTitle(row)) continue;
+      try {
+        const response = await window.fetch(`/api/puzzle/${encodeURI(row.shortid)}`);
+        if (!response.ok) throw new Error(`SudokuPad answered ${response.status}`);
+        const { metadata } = await PuzzleLoader.parsePuzzleData(await response.text());
+        const found = { shortid: row.shortid, title: String(metadata?.title ?? ""), setter: String(metadata?.author ?? "") };
+        saveRecord(row.id, { lookup: found });
+        Object.assign(row, { title: found.title, setter: found.setter, asked: true });
+        answered(row);
+      } catch (error) {
+        console.warn(`puzzle-history: the title of ${row.shortid} could not be looked up:`, error);
+      }
+    }
+  }
+
   // src/puzzle-history/dialog.js
   var PREFIX = "puzzle-history-";
   var BODY_ID = `${PREFIX}dialog`;
+  var FIND_ROLE = `${PREFIX}find`;
   var inBody = (selector) => `#${BODY_ID} ${selector}`;
   var CHIPS = { "In progress": ["#8a5200", "#fdf1dc"], Solved: ["#17663a", "#e3f4e9"], "Not known": ["#555", "#eee"] };
   var LINK_BUTTON = `${BARE_BUTTON} font: inherit !important; font-size: .85rem !important; color: ${SUDOKUPAD_PURPLE} !important; line-height: ${MIN_TARGET_PX}px !important;`;
@@ -1164,7 +1188,7 @@ ${stack}`;
     `${inBody(`.${PREFIX}date`)} { flex: none; }`,
     `${inBody("li p")} { margin: 16px 6px; color: ${TITLE_MUTED}; }`,
     `${inBody("li p button")} { ${LINK_BUTTON} display: inline !important; padding: 0 !important; text-decoration: underline !important; }`,
-    // The bottom row: Help and the version at its left, Close at its right.
+    // The bottom row: Help and the version at its left, the buttons at its right.
     `.${PREFIX}help { display: flex; align-items: baseline; gap: 6px; margin-right: auto; font-size: .8rem; color: ${TITLE_MUTED}; }`,
     `.${PREFIX}help a { color: ${TITLE_MUTED} !important; line-height: ${MIN_TARGET_PX}px; }`,
     `.${PREFIX}help .${PREFIX}version { margin: 0; }`
@@ -1199,7 +1223,7 @@ ${stack}`;
     link.href = href;
     return element("li", "", "", link);
   }
-  function showList(body, rows, now) {
+  function showList(body, rows, now, { findButton, titles }) {
     const search = element("input", "search", "");
     Object.assign(search, { type: "search", placeholder: "Search title or setter" });
     search.setAttribute("aria-label", search.placeholder);
@@ -1216,6 +1240,13 @@ ${stack}`;
       button.addEventListener("click", () => show(tab));
       return button;
     });
+    let shown = [];
+    const items = /* @__PURE__ */ new Map();
+    const offerFind = () => {
+      const hidden = titles.off || !shown.some(needsTitle);
+      if (hidden && document.activeElement === findButton) findButton.nextElementSibling.focus();
+      findButton.hidden = hidden;
+    };
     const draw = () => {
       const found = filterRows(
         rows,
@@ -1227,12 +1258,38 @@ ${stack}`;
         buttons[i].setAttribute("aria-pressed", String(tab === open));
         buttons[i].lastElementChild.textContent = String(counts[tab]);
       });
-      const shown = sortRows(
+      shown = sortRows(
         found.filter((row) => isInTab(row, open, now)),
         /** @type {typeof SORTS[number]} */
         sort.value
       );
-      list.replaceChildren(...shown.length > 0 ? shown.map((row) => rowElement(now, row)) : [emptyElement(counts)]);
+      items.clear();
+      shown.forEach((row) => items.set(row, rowElement(now, row)));
+      list.replaceChildren(...shown.length > 0 ? items.values() : [emptyElement(counts)]);
+      offerFind();
+    };
+    const answered = (row) => {
+      const item = items.get(row);
+      if (item) {
+        const focused = item.contains(document.activeElement);
+        const next = rowElement(now, row);
+        item.replaceWith(next);
+        items.set(row, next);
+        if (focused) next.querySelector("a").focus();
+      }
+      offerFind();
+    };
+    const due = () => {
+      const box = list.getBoundingClientRect();
+      return shown.filter((row) => {
+        const { top, bottom } = items.get(row).getBoundingClientRect();
+        return needsTitle(row) && top < box.bottom - 1 && bottom > box.top + 1;
+      });
+    };
+    const find = () => {
+      const first = shown.find(needsTitle);
+      if (first && due().length === 0) list.scrollTop += items.get(first).getBoundingClientRect().top - list.getBoundingClientRect().top;
+      return lookUpTitles(due(), { stopped: () => !body.isConnected, answered });
     };
     const show = (tab) => {
       open = tab;
@@ -1266,6 +1323,7 @@ ${stack}`;
     sort.addEventListener("change", draw);
     draw();
     body.append(search, element("div", "line", "", element("div", "tabs", "", ...buttons), sort), list);
+    return find;
   }
   function joinBottomRow(dialog, version) {
     const small = dialog.querySelector(`.${PREFIX}version`);
@@ -1275,12 +1333,28 @@ ${stack}`;
   function createDialog(guard, { name, version, copy }) {
     const entry = guard.features.settings;
     const dialogs = guard.dialogsFor(entry);
+    const { titles } = guard.features;
+    let asking = false;
     return function openDialog() {
       writeStyle(`settings-dialog-shell-${BODY_ID}`, dialogShellCss(BODY_ID, hasSwitchPicture(document)));
       writeStyle(`${PREFIX}list-style`, LIST_CSS);
       copy();
       const rows = puzzleRows(allCopies(), recordOf, difficultyOf);
-      const buttons = [{ content: "Close", role: "save", handler: (press) => closeDialogKeepingGrid(dialogs, press, window) }];
+      let find = async () => {
+      };
+      const pressFind = () => titles.run(async () => {
+        if (asking) return;
+        asking = true;
+        try {
+          await find();
+        } finally {
+          asking = false;
+        }
+      });
+      const buttons = [
+        { content: "Find missing titles", role: FIND_ROLE, handler: pressFind },
+        { content: "Close", role: "save", handler: (press) => closeDialogKeepingGrid(dialogs, press, window) }
+      ];
       dialogs.showDialog({
         centerOverBoard: true,
         parts: [
@@ -1297,7 +1371,10 @@ ${stack}`;
         /** @type {HTMLElement} */
         body.closest(".dialog")
       );
-      showList(body, rows, Date.now());
+      find = showList(body, rows, Date.now(), { findButton: (
+        /** @type {HTMLButtonElement} */
+        dialog.querySelector(".dialog-options button")
+      ), titles });
       joinBottomRow(dialog, version);
       wireDialog(dialog, { buttons, off: guard.off, name, acts: { feature: entry } }, { doc: document, win: window });
     };
@@ -1453,7 +1530,7 @@ ${stack}`;
   }
 
   // src/puzzle-history/puzzle-history.js
-  var VERSION = "0.1.34";
+  var VERSION = "0.1.37";
   var SCRIPT_ID = "puzzle-history";
   var SCRIPT_NAME = "Puzzle History";
   var COPY_EVERY_MS = 6e4;
@@ -1471,6 +1548,7 @@ ${stack}`;
       label: "puzzle records",
       needs: { "Framework.app.on": "function", "Framework.app.puzzle.on": "function", "Framework.getSetting": "function" }
     },
+    titles: { label: "missing titles", needs: { "PuzzleLoader.parsePuzzleData": "function" } },
     settings: {
       label: "settings",
       needs: SETTINGS_DIALOG_NEEDS,
@@ -1495,7 +1573,7 @@ ${stack}`;
     window.addEventListener("pagehide", copy);
     backup.run(() => window.setInterval(copy, COPY_EVERY_MS));
   }
-  onSudokuPad(() => scriptGuard.start(startBackups));
+  onSudokuPad(() => scriptGuard.start(startBackups, { roots: () => ({ PuzzleLoader: typeof PuzzleLoader === "undefined" ? void 0 : PuzzleLoader }) }));
   onDocumentReady(recordDifficulty);
   return __toCommonJS(puzzle_history_exports);
 })();
