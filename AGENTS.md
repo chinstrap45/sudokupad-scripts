@@ -125,4 +125,6 @@ Before you write or review code: read `CODING_STANDARDS.md`.
   SudokuPad now, so no PR, ticket or report names it as owed (Chris, 2026-11-07).
 
 `npm run lint` runs after the tests in `land.testcmd` and in CI: run it before you hand off a change. It is StandardJS (excluding
-`docs/research/`), then `npm run typecheck`; `typecheck.js`'s header explains its two `tsc` passes. Both packages come from `npm ci`.
+`docs/research/`), then `npm run typecheck`; `typecheck.js`'s header explains its two `tsc` passes. Both packages come from `npm ci`,
+run once, in the primary checkout: a worktree under `.claude/worktrees/` finds that copy by itself (one placed elsewhere does not). Install in a
+worktree only when its branch changes `package-lock.json`.
