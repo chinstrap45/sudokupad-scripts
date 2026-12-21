@@ -112,3 +112,12 @@ export const digitSizeCss = (percent, { classes = [`${NO_PUZZLE_FONT} .cell-give
 export function buildCss (options) {
   return [options.hideSelect && HIDE_SELECT_CSS, options.wrapButtons && BOTTOM_ROW_CSS, haloCss(options[MARK_HALO], options[HALO_STRENGTH]), digitSizeCss(options[DIGIT_SIZE]), centerMarkCss(options[CENTER_MARK_SIZE]), cornerMarkCss(options[CORNER_MARK_SIZE])].filter(Boolean).join('\n')
 }
+/**
+ * The halo's rule alone, for its own style: '' with Halo size Off.
+ * @param {Record<string, any>} options
+ */
+export const buildHaloCss = (options) => haloCss(options[MARK_HALO], options[HALO_STRENGTH]) || ''
+/**
+ * @param {Record<string, any>} options
+ */
+export const buildBoardCss = (options) => buildCss({ ...options, [MARK_HALO]: 0 })

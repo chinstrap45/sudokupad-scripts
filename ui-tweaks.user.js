@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad UI Tweaks
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.1.139
+// @version      0.1.142
 // @author       ChinStrap
 // @description  Small changes to SudokuPad, each chosen in a settings dialog.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/
@@ -62,7 +62,9 @@ var __exports = (() => {
     accumulateWheel: () => accumulateWheel,
     addColorPage: () => addColorPage,
     addedPageCount: () => addedPageCount,
+    buildBoardCss: () => buildBoardCss,
     buildCss: () => buildCss,
+    buildHaloCss: () => buildHaloCss,
     centerMarkScale: () => centerMarkScale,
     colorPageCss: () => colorPageCss,
     copiedSettings: () => copiedSettings,
@@ -1162,6 +1164,7 @@ ${stack}`;
   var SCRIPT_NAME = "UI Tweaks";
   var CLASS_PREFIX = "ui-tweaks-";
   var STYLE_ID = `${CLASS_PREFIX}style`;
+  var HALO_STYLE_ID = `${CLASS_PREFIX}halo-style`;
   var SVG_NS = "http://www.w3.org/2000/svg";
 
   // src/ui-tweaks/options.js
@@ -1428,6 +1431,8 @@ ${group} { opacity: ${strength / 100}; }`;
   function buildCss(options) {
     return [options.hideSelect && HIDE_SELECT_CSS, options.wrapButtons && BOTTOM_ROW_CSS, haloCss(options[MARK_HALO], options[HALO_STRENGTH]), digitSizeCss(options[DIGIT_SIZE]), centerMarkCss(options[CENTER_MARK_SIZE]), cornerMarkCss(options[CORNER_MARK_SIZE])].filter(Boolean).join("\n");
   }
+  var buildHaloCss = (options) => haloCss(options[MARK_HALO], options[HALO_STRENGTH]) || "";
+  var buildBoardCss = (options) => buildCss({ ...options, [MARK_HALO]: 0 });
 
   // src/ui-tweaks/halo.js
   var PAINT_STYLES = ["display", "visibility", "opacity", "fill", "fill-opacity", "stroke", "stroke-width", "stroke-opacity", "stroke-linecap", "stroke-linejoin", "paint-order"];
@@ -1594,6 +1599,9 @@ ${group} { opacity: ${strength / 100}; }`;
     }
     fitCopies(made);
   }
+  var OWN_STYLE = `style[id^="${CLASS_PREFIX}"]:not(#${STYLE_ID})`;
+  var holdsHaloGroup = (node) => node instanceof window.Element && (HALO_GROUPS.includes(node.id) || node.querySelector(HALO_GROUP_IDS) !== null);
+  var HALO_GROUP_IDS = HALO_GROUPS.map((id) => `#${id}`).join(", ");
   var HALO_GROUP_SELECTOR = HALO_GROUPS.map((id) => `#svgrenderer #${id}`).join(", ");
   function haloPlanOf(records) {
     const plan = /* @__PURE__ */ new Map();
@@ -1606,7 +1614,9 @@ ${group} { opacity: ${strength / 100}; }`;
     };
     for (const { type, target, addedNodes, removedNodes } of records) {
       const element = target instanceof window.Element ? target : target.parentElement;
-      if (!element || element.closest(`#${HALO_LAYER_ID}`)) continue;
+      if (!element || element.closest(`#${HALO_LAYER_ID}`) || element.closest(OWN_STYLE)) continue;
+      const changed = [...addedNodes, ...removedNodes].filter((node) => !(node instanceof window.Element && node.matches(OWN_STYLE)));
+      if (type === "childList" && changed.length === 0) continue;
       const group = element.closest(HALO_GROUP_SELECTOR);
       if (group) {
         const ids = HALO_MIXED_GROUPS.includes(group.id) ? HALO_MIXED_GROUPS : [group.id];
@@ -1621,7 +1631,7 @@ ${group} { opacity: ${strength / 100}; }`;
           }
           touch(group.id);
         }
-      } else if (element.id === "svgrenderer" || element.closest("head") || type !== "childList" && (element === document.body || element === document.documentElement) || [...addedNodes, ...removedNodes].some((node) => node instanceof window.Element && (node.id === "svgrenderer" || node.querySelector("#svgrenderer") || node.matches("style, link")))) {
+      } else if (element.id === "svgrenderer" && (type !== "childList" || changed.some(holdsHaloGroup)) || element.closest("head") || type !== "childList" && (element === document.body || element === document.documentElement) || changed.some((node) => node instanceof window.Element && (node.id === "svgrenderer" || node.querySelector("#svgrenderer") || node.matches("style, link")))) {
         return wholeBoard();
       }
     }
@@ -1863,27 +1873,32 @@ ${editor} .${prefix}divider { margin-left: 0; }
     }
     let recentreBoard = () => {
     };
+    const writeChanged = (id, css) => {
+      if (document.getElementById(id)?.textContent !== css) writeStyle(id, css);
+    };
     function writeBoardStyle(shown = options) {
-      writeStyle(STYLE_ID, buildCss(digitHalo.off ? { ...shown, [MARK_HALO]: 0 } : shown));
+      const wanted = digitHalo.off ? { ...shown, [MARK_HALO]: 0 } : shown;
+      writeChanged(STYLE_ID, buildBoardCss(wanted));
+      writeChanged(HALO_STYLE_ID, buildHaloCss(wanted));
     }
     function previewSizes(draft) {
       const shown = { ...options };
       for (const name of SIZE_NAMES) shown[name] = draft[name];
+      writeBoardStyle(shown);
       const copiesWanted = Boolean(shown[MARK_HALO]) && !digitHalo.off;
       if (copiesWanted !== (document.getElementById(HALO_LAYER_ID) !== null)) watchHaloCopies(copiesWanted, digitHalo);
-      writeBoardStyle(shown);
     }
     function applyOptions(next) {
       const rightDragTurnedOn = next.rightDrag && !options.rightDrag;
       options = next;
       if (rightDragTurnedOn) recentreBoard();
-      watchHaloCopies(Boolean(next[MARK_HALO]) && !digitHalo.off, digitHalo);
       writeBoardStyle();
+      watchHaloCopies(Boolean(next[MARK_HALO]) && !digitHalo.off, digitHalo);
       applyLetterKeys(next);
     }
     skips.digitHalo = () => {
-      watchHaloCopies(false, digitHalo);
       writeBoardStyle();
+      watchHaloCopies(false, digitHalo);
     };
     const dialogs = guard.dialogsFor(settingsEntry);
     const savedOptionsStore = guard.storeFor(saved);
@@ -1928,6 +1943,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
               draft[row.name] = next[row.name];
               showDraft(row.name);
             });
+            drawSample();
           }
         },
         restore: () => restoreDefaults(),
@@ -1951,13 +1967,13 @@ ${editor} .${prefix}divider { margin-left: 0; }
           field(name).value = String(draft[name]);
           body.querySelector(`output[data-readout="${name}"]`).textContent = sizeText(name, draft[name]);
         } else field(name).checked = draft[name];
-        drawSample();
       };
       const restoreDefaults = () => {
         OPTION_ROWS.filter((row) => !field(row.name).disabled).forEach((row) => {
           draft[row.name] = DEFAULT_OPTIONS[row.name];
           showDraft(row.name);
         });
+        drawSample();
         colorPages.run(() => {
           const palette = draftPalette();
           if (palette) pages = withoutAddedPages(palette) ?? pages;
@@ -1994,8 +2010,10 @@ ${editor} .${prefix}divider { margin-left: 0; }
         field(row.name).addEventListener(sized ? "input" : "change", settingsEntry.bind((event) => {
           draft[row.name] = sized ? Number(event.target.value) : event.target.checked;
           showDraft(row.name);
+          if (sized) drawSample();
         }));
       });
+      drawSample();
     }
     function listenForHeldTab() {
       document.addEventListener("keydown", (event) => {
@@ -2039,7 +2057,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
         );
         const overBoard = target.closest?.(BOARD_SELECTOR);
         if (!overBoard && !target.closest?.(TOOL_BAR)) return;
-        if (scrollsUnder(event.target, overBoard)) return;
+        if (scrollsUnder(event.target, overBoard ?? target.closest?.(TOOL_BAR))) return;
         const delta = wheelDelta(event);
         if (delta === 0) return;
         if (event.shiftKey) {
@@ -2075,7 +2093,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
   }
 
   // src/ui-tweaks/ui-tweaks.js
-  var VERSION = "0.1.139";
+  var VERSION = "0.1.142";
   var pageSkips = {};
   var FEATURES = {
     saved: { label: "saved options", needs: { "Framework.getData": "function" } },

@@ -19,6 +19,9 @@ const slideTo = (p, selector, label) => p.locator(selector).fill(String(parseInt
 // A drag in progress: the `input` event of each step with no `change`, which fires only when the drag is let go.
 const dragTo = (p, selector, label) => p.locator(selector).evaluate((el, value) => { el.value = value; el.dispatchEvent(new Event('input', { bubbles: true })) }, String(parseInt(label) || 0))
 const HALO_GROUP = '#ui-tweaks-halo-layer > .ui-tweaks-halo'
+// The copies, in both layers, that kept SudokuPad's own white stroke: a copy made before the halo's rule took the text's stroke off.
+const whiteStrokes = (p) => p.evaluate(() => [...document.querySelectorAll('#ui-tweaks-halo-layer text')]
+  .map((copy) => /** @type {SVGElement} */ (copy).style.getPropertyValue('stroke')).filter((stroke) => /^rgba?\(255, 255, 255/.test(stroke)))
 // How a halo group draws its copies, as the page computes it: the group's alpha and filter, the stroke of its first text, and the distinct stroke widths and fills of every
 // text and tspan in it (a center mark is one text with a tspan per digit, and each tspan paints the digit).
 const haloLook = (p, group = HALO_GROUP) => p.evaluate((sel) => {
@@ -827,6 +830,28 @@ describe('The sample board in Board text, with no reload between checks', { conc
   after(async () => { await context.close() })
   closeDialogsAFailedCaseOpens(() => p)
 
+  it('opening the dialog draws the sample once', async () => {
+    await p.evaluate(() => {
+      globalThis.draws = 0
+      globalThis.drawWatch = new window.MutationObserver((records) => {
+        for (const { target, addedNodes } of records) if (/** @type {Element} */ (target).classList?.contains('ui-tweaks-sample-holder') && addedNodes.length > 0) globalThis.draws++
+      })
+      globalThis.drawWatch.observe(document.body, { subtree: true, childList: true })
+    })
+    try {
+      await openScriptDialog(p, 'UI Tweaks', DIALOG)
+      await p.locator(SAMPLE).waitFor({ state: 'attached' })
+      assert.equal(await p.evaluate(() => globalThis.draws), 1)
+      // A switch changes nothing the sample shows, so it draws no more.
+      await p.locator(`${DIALOG} input[data-option="hideSelect"]`).setChecked(true)
+      await p.waitForTimeout(200)
+      assert.equal(await p.evaluate(() => globalThis.draws), 1, 'a switch redraws no sample')
+      await closeDialogWith(p, 'Cancel', DIALOG)
+    } finally {
+      await p.evaluate(() => globalThis.drawWatch.disconnect())
+    }
+  })
+
   it('sits at the top of Board text, with five cells and one text of each kind', async () => {
     await openScriptDialog(p, 'UI Tweaks', DIALOG)
     assert.equal(await p.locator(`${DIALOG} .ui-tweaks-section-title + .ui-tweaks-sample-holder > #ui-tweaks-sample`).count(), 1)
@@ -855,10 +880,28 @@ describe('The sample board in Board text, with no reload between checks', { conc
     assert.notDeepEqual((await looks(p)).board, before.board, 'the real board shows the sliders while the dialog is open')
     assert.equal((await haloLook(p)).strokeWidth, '8px', 'the real board has the halo while the dialog is open')
     // A drag of a size or strength is a style rule alone: the halo layer is not torn down and drawn again.
-    await p.evaluate(() => document.querySelector('#ui-tweaks-halo-layer').setAttribute('data-kept', ''))
+    // The layer's outer <g> survives a rebuild of the copies, so the test tags the copies too: one <text> clone of each, which a rebuild replaces.
+    // A dialog just closed holds a press marker on <html> for a moment, and its release restyles the page, which re-copies every text as it should; the copies are tagged after it.
+    await p.waitForFunction(() => !document.documentElement.hasAttribute('data-sudokupad-scripts-press-claimed'))
+    const tagged = await p.evaluate(() => {
+      document.querySelector('#ui-tweaks-halo-layer').setAttribute('data-kept', '')
+      const copies = [...document.querySelectorAll('#ui-tweaks-halo-layer text')]
+      for (const copy of copies) copy.setAttribute('data-kept', '')
+      return { count: copies.length }
+    })
+    assert.deepEqual(await whiteStrokes(p), [], 'no copy kept SudokuPad\'s own white stroke')
+    assert.ok(tagged.count > 0, 'the board has copies to tag')
     await dragTo(p, STRENGTH, '90%')
     assert.equal(await p.locator('#ui-tweaks-halo-layer[data-kept]').count(), 1, 'the same halo layer after a drag of Halo strength')
+    assert.equal(await p.locator('#ui-tweaks-halo-layer text[data-kept]').count(), tagged.count, 'every copy is the same node after a drag of Halo strength')
+    await dragTo(p, HALO, '6 px')
+    assert.equal(await p.locator('#ui-tweaks-halo-layer text[data-kept]').count(), tagged.count, 'every copy is the same node after a drag of Halo size')
     assert.equal((await haloLook(p)).opacity, '0.9')
+    // A frame another script puts under the board is no change to a text: no copy is made again.
+    await p.evaluate(() => { const frame = document.createElementNS('http://www.w3.org/2000/svg', 'g'); frame.id = 'sibling-frame-test'; document.querySelector('#svgrenderer').append(frame) })
+    await p.waitForTimeout(300)
+    assert.equal(await p.locator('#ui-tweaks-halo-layer text[data-kept]').count(), tagged.count, 'every copy is the same node after a sibling element joined the board')
+    await p.evaluate(() => document.querySelector('#sibling-frame-test').remove())
     await closeDialogWith(p, 'Cancel', DIALOG)
     assert.deepEqual((await looks(p)).board, before.board)
     assert.equal(await haloLook(p), null)
@@ -871,6 +914,7 @@ describe('The sample board in Board text, with no reload between checks', { conc
         await openScriptDialog(p, 'UI Tweaks', DIALOG)
         await pick(p, [['markHalo', halo], ['haloStrength', strength], ['centerMarkSize', center], ['cornerMarkSize', corner]])
         await closeDialogWith(p, 'Save', DIALOG)
+        assert.deepEqual(await whiteStrokes(p), [], `${halo}: Save makes the copies after the style, so none keeps the white stroke`)
         await openScriptDialog(p, 'UI Tweaks', DIALOG)
         const now = await looks(p)
         for (const [name] of KINDS) {

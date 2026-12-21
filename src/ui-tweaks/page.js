@@ -4,13 +4,13 @@ import { offerWelcomeBar } from '../../lib/welcome-bar.js'
 import { snapshotStore, writeOrRestore, addSettingsEntry, showSettingsDialog } from '../../lib/settings-dialog.js'
 import { rowIsCapped } from '../../lib/bottom-row.js'
 import { tableKeys, changedRows } from '../../lib/settings-table.js'
-import { SCRIPT_ID, SCRIPT_NAME, CLASS_PREFIX, STYLE_ID } from './names.js'
+import { SCRIPT_ID, SCRIPT_NAME, CLASS_PREFIX, STYLE_ID, HALO_STYLE_ID } from './names.js'
 import { SIZE_NAMES, sizeText, MARK_HALO, OPTION_ROWS, DEFAULT_OPTIONS, readOptions, saveOptions, READERS, copiedSettings, pastedOptions } from './options.js'
 import { LETTER_MODE_KEY, letterKeyHandlers, setLetterModeUnder, opensOnDigits, isHeldTabToStop } from './letter-keys.js'
 import { wheelDelta, accumulateWheel, steppedIndex } from './wheel.js'
 import { limitRightDrag } from './right-drag.js'
 import { colorPageCss, paintablePalette, addColorPage, removeColorPage, withoutAddedPages, samePalette } from './color-pages.js'
-import { buildCss, HALO_LAYER_ID } from './board-css.js'
+import { buildBoardCss, buildHaloCss, HALO_LAYER_ID } from './board-css.js'
 import { watchHaloCopies } from './halo.js'
 import { sampleBoardSvg, fitCageLabelBox } from './sample.js'
 import { DIALOG_ID, DIALOG_STYLE_ID, DIALOG_CSS, dialogBody } from './dialog-rows.js'
@@ -106,9 +106,13 @@ export function runPage (guard, { version: scriptVersion, skips }) {
   // The board is put at the centre when the option comes on with Large Puzzle UI at zoom 1, since no right-drag can then do it.
   let recentreBoard = () => {}
 
+  // The halo's rule is its own style, and a style whose text is unchanged is left alone, so a write the page would not show costs nothing.
+  const writeChanged = (id, css) => { if (document.getElementById(id)?.textContent !== css) writeStyle(id, css) }
   // With the halo's copies off, SudokuPad's own outline stays on the text.
   function writeBoardStyle (shown = options) {
-    writeStyle(STYLE_ID, buildCss(digitHalo.off ? { ...shown, [MARK_HALO]: 0 } : shown))
+    const wanted = digitHalo.off ? { ...shown, [MARK_HALO]: 0 } : shown
+    writeChanged(STYLE_ID, buildBoardCss(wanted))
+    writeChanged(HALO_STYLE_ID, buildHaloCss(wanted))
   }
 
   // The dialog's size sliders show on the board while they are dragged: the saved options with the draft's sizes, until the dialog closes (#1730).
@@ -116,23 +120,24 @@ export function runPage (guard, { version: scriptVersion, skips }) {
     const shown = { ...options }
     for (const name of SIZE_NAMES) shown[name] = draft[name]
     // The copies come and go with Off; a size or strength is a style rule alone, so a drag does not redraw them.
+    // The style comes first: copies made before SudokuPad's own stroke is off would keep it.
+    writeBoardStyle(shown)
     const copiesWanted = Boolean(shown[MARK_HALO]) && !digitHalo.off
     if (copiesWanted !== (document.getElementById(HALO_LAYER_ID) !== null)) watchHaloCopies(copiesWanted, digitHalo)
-    writeBoardStyle(shown)
   }
 
   function applyOptions (next) {
     const rightDragTurnedOn = next.rightDrag && !options.rightDrag
     options = next
     if (rightDragTurnedOn) recentreBoard()
-    watchHaloCopies(Boolean(next[MARK_HALO]) && !digitHalo.off, digitHalo)
     writeBoardStyle()
+    watchHaloCopies(Boolean(next[MARK_HALO]) && !digitHalo.off, digitHalo)
     applyLetterKeys(next)
   }
 
   skips.digitHalo = () => {
-    watchHaloCopies(false, digitHalo)
     writeBoardStyle()
+    watchHaloCopies(false, digitHalo)
   }
   const dialogs = guard.dialogsFor(settingsEntry)
   // Save and Copy go through the store of the feature that reads the options at startup (lib/settings-dialog.js).
@@ -182,6 +187,7 @@ export function runPage (guard, { version: scriptVersion, skips }) {
             draft[row.name] = next[row.name]
             showDraft(row.name)
           })
+          drawSample()
         }
       },
       restore: () => restoreDefaults(),
@@ -202,7 +208,6 @@ export function runPage (guard, { version: scriptVersion, skips }) {
         field(name).value = String(draft[name])
         body.querySelector(`output[data-readout="${name}"]`).textContent = sizeText(name, draft[name])
       } else field(name).checked = draft[name]
-      drawSample()
     }
     const restoreDefaults = () => {
       // A disabled switch keeps its saved value: the player cannot see or undo a change to it.
@@ -210,6 +215,7 @@ export function runPage (guard, { version: scriptVersion, skips }) {
         draft[row.name] = DEFAULT_OPTIONS[row.name]
         showDraft(row.name)
       })
+      drawSample()
       colorPages.run(() => {
         const palette = draftPalette()
         if (palette) pages = withoutAddedPages(palette) ?? pages
@@ -243,8 +249,11 @@ export function runPage (guard, { version: scriptVersion, skips }) {
       field(row.name).addEventListener(sized ? 'input' : 'change', settingsEntry.bind((event) => {
         draft[row.name] = sized ? Number(event.target.value) : event.target.checked
         showDraft(row.name)
+        // A switch changes nothing the sample shows.
+        if (sized) drawSample()
       }))
     })
+    drawSample()
   }
 
   function listenForHeldTab () {
@@ -298,7 +307,8 @@ export function runPage (guard, { version: scriptVersion, skips }) {
       const target = /** @type {Element} */ (event.target)
       const overBoard = target.closest?.(BOARD_SELECTOR)
       if (!overBoard && !target.closest?.(TOOL_BAR)) return
-      if (scrollsUnder(event.target, overBoard)) return
+      // Over the tool bar the walk stops at the bar, so a page that scrolls (a short window) does not take the wheel.
+      if (scrollsUnder(event.target, overBoard ?? target.closest?.(TOOL_BAR))) return
       const delta = wheelDelta(event)
       if (delta === 0) return
       if (event.shiftKey) {
