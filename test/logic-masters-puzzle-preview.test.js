@@ -130,7 +130,7 @@ test('the queue says it is paused for the length of a busy pause, and not for th
 function fakeIndexedDb () {
   const data = { pages: new Map(), images: new Map() }
   const fake = { opens: 0, connections: [] }
-    fake.open = () => {
+  fake.open = () => {
     fake.opens++
     const req = {}
     const db = {
