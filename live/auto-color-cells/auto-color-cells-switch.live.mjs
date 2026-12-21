@@ -45,13 +45,13 @@ describe('Auto Color Cells\'s button and menu', { concurrency: false }, () => {
 })
 
 const SKIPS = [/^color-by-digit: cell coloring skipped /]
-// A board that throws when read, then the event that makes the script read it.
+// A board that throws when read, then a Restart, which makes the script read it.
 const breakBoardAndRestart = (p) => p.evaluate(() => {
   Object.defineProperty(Framework.app.puzzle, 'cells', { get () { throw new Error('board gone') }, configurable: true })
   Framework.app.trigger('restarted')
 })
 
-describe('Auto Color Cells with a throw in its Restart handler', { concurrency: false }, () => {
+describe('Auto Color Cells when a throw turns cell coloring off', { concurrency: false }, () => {
   let context, p
 
   before(async () => {
