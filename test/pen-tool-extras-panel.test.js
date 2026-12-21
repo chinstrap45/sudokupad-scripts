@@ -1,6 +1,7 @@
 'use strict'
 // Blind to real SudokuPad: the panel's own DOM. `npm run test:live` covers it: live/pen-tool-extras/.
 const test = require('node:test')
+const { mock } = test
 const assert = require('node:assert/strict')
 const { entryOf } = require('../script-registry.js')
 const { installPenPanel, watchControls } = require(entryOf('pen-tool-extras.user.js'))
@@ -49,7 +50,7 @@ function page ({ panel = false } = {}) {
 
 const runtimeOf = () => ({ steps: { penPanel: step(), settings: step(), pages: { off: true, run () {} } }, savedData: { getData: () => undefined, setData () {} } })
 
-test('a throw in a panel listener turns the pen panel off and nothing else', () => {
+test('a throw in a panel listener turns the pen panel off and leaves the settings step on', () => {
   const p = page()
   try {
     const runtime = runtimeOf()
@@ -65,32 +66,34 @@ test('a throw in a panel listener turns the pen panel off and nothing else', () 
   } finally { p.restore() }
 })
 
-test('the panel row check turns the pen panel off when its timer body throws, and no timer error escapes', async () => {
+test('a throw in the panel row check timer turns the pen panel off and leaves the settings step on, and no timer error escapes', () => {
   const p = page({ panel: true })
+  mock.timers.enable({ apis: ['setTimeout'] })
   try {
     const runtime = runtimeOf()
     g.Framework = { get app () { throw new Error('boom') } }
     watchControls(runtime)
-    await new Promise((resolve) => setTimeout(resolve, 1100))
+    assert.equal(runtime.steps.penPanel.off, false, 'the check waits for its timer')
+    mock.timers.tick(60000)
     assert.equal(runtime.steps.penPanel.off, true)
     assert.match(String(runtime.steps.penPanel.skipped[0]), /boom/)
-  } finally { p.restore() }
+    assert.equal(runtime.steps.settings.off, false)
+  } finally { mock.timers.reset(); p.restore() }
 })
 
-test('with the pen panel off, a page mutation runs no panel code and the watcher disconnects', () => {
+test('with the pen panel off, a page mutation reaches no panel code and the watcher disconnects', () => {
   const p = page()
   try {
     const runtime = runtimeOf()
-    let reads = 0
-    runtime.savedData.getData = () => { reads++ }
     watchControls(runtime)
     const [observer] = p.observers
     runtime.steps.penPanel.skip('test')
-    const before = reads
-    p.doc.querySelector = () => { throw new Error('panel code ran') }
+    // An off step still runs its fallback, which takes the panel's parts off the page through querySelectorAll.
+    let calls = 0
+    p.doc.querySelectorAll = () => { calls++; return [] }
     observer.fn()
+    assert.equal(calls, 0)
     assert.equal(observer.disconnected, true)
-    assert.equal(reads, before)
   } finally { p.restore() }
 })
 

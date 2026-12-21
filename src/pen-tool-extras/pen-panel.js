@@ -21,9 +21,8 @@ export function adoptOpacity () {
   document.querySelectorAll(`#${OPACITY_SLIDER}`).forEach((/** @type {HTMLInputElement} */ el) => { el.value = inForce.opacity })
 }
 
-// The saved mode: SudokuPad's pen tool holds its default until it first opens and reads the saved mode then, and with the pulldown hidden only the panel's button
-// changes it.
-// Read once and kept: only the panel's button changes it, and the page's mutation watcher asks on every change to the page.
+// The saved mode: SudokuPad's pen tool holds its default until it first opens and reads the saved mode then.
+// Read once and kept: with the pulldown hidden only the panel's button changes it, and the page's mutation watcher asks on every change to the page.
 const lineModes = new WeakMap()
 
 function currentLineMode (runtime) {
