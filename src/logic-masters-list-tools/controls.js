@@ -183,7 +183,8 @@ function openManageDialog () {
   const failure = element('div', { className: 'lm-lt-hint', id: 'lm-list-tools-failure' })
   failure.setAttribute('role', 'alert')
   // Every change reads the saved lists afresh, so one made in another tab is kept.
-  let renameRefused = false // a refused rename's error is on show: the next close leaves it standing once
+  let closing = false // a close is under way (Done pressed, Escape, a click on the backdrop): the blur it causes saves a name being typed
+  let renameRefused = false // that name was refused: its error is on show, and the next close leaves it standing once
   const attempt = (change) => {
     failure.textContent = ''
     renameRefused = false
@@ -208,7 +209,7 @@ function openManageDialog () {
       name.addEventListener('change', () => {
         if (attempt(() => { list = renameList(localStorage, list, name.value) })) return
         name.value = list.name
-        renameRefused = true
+        renameRefused = closing
       })
       const act = (label, title, off, change) => {
         const button = makeButton(label)
@@ -255,20 +256,29 @@ function openManageDialog () {
   box.tabIndex = -1
   box.setAttribute('aria-label', DIALOG_TITLE)
 
+  let gone = false
+  const finish = () => {
+    if (gone) return
+    gone = true
+    box.remove()
+    opener?.focus()
+  }
   const close = () => {
+    closing = true
     const focused = /** @type {HTMLElement | null} */ (document.activeElement)
     if (focused && box.contains(focused)) focused.blur() // a name still being typed is saved by its change event
-    if (renameRefused) { // that name was refused, or was a moment ago: its error stays up for this close
+    closing = false
+    if (renameRefused) { // the error stays up for this close
       renameRefused = false
       return
     }
     box.close()
-    box.remove()
-    opener?.focus()
+    finish()
   }
   box.addEventListener('cancel', (event) => { event.preventDefault(); close() }) // Escape
   // A browser closes a dialog that gets a second Escape with no click between without asking, so that one is only cleaned up after.
-  box.addEventListener('close', () => { box.remove(); opener?.focus() })
+  box.addEventListener('close', finish)
+  done.addEventListener('mousedown', () => { closing = true }) // the press moves the focus off a name before the click closes
   done.addEventListener('click', close)
   // A click on the backdrop (the dialog's own area outside its box), and not the end of a text selection dragged out of the box.
   const outside = (event) => {
@@ -276,7 +286,7 @@ function openManageDialog () {
     return event.target === box && (event.clientX < left || event.clientX > right || event.clientY < top || event.clientY > bottom)
   }
   let pressed = false
-  box.addEventListener('mousedown', (event) => { pressed = outside(event) })
+  box.addEventListener('mousedown', (event) => { pressed = outside(event); if (pressed) closing = true })
   box.addEventListener('click', (event) => { if (pressed && outside(event)) close() })
 
   attempt(fillRows)
@@ -369,12 +379,10 @@ export function addPuzzleButtons (corner, opened, id) {
 export function openedPuzzle () {
   if (!location.pathname.endsWith(`${PORTAL}${PUZZLE_PAGE}`)) return null
   const id = new URLSearchParams(location.search).get('id')
-  let opened = null
+  let opened = null // unreadable storage or a value that is not JSON: no puzzle of this script's
   try {
     opened = JSON.parse(sessionStorage.getItem(OPENED_KEY) || 'null')
-  } catch {
-    opened = null // unreadable storage or a value that is not JSON: no puzzle of this script's
-  }
+  } catch {}
   return id && opened && opened.id === id ? { opened, id } : null
 }
 

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Logic Masters List Tools
 // @namespace    http://tampermonkey.net/
-// @version      1.1.6
+// @version      1.1.7
 // @description  One click opens a random unsolved puzzle from your default Logic Masters list; add and manage lists from its menu; take solved puzzles off your observation list
 // @author       ChinStrap
 // @match        https://logic-masters.de/Raetselportal/*
@@ -411,6 +411,7 @@ var __exports = (() => {
     rows.style.cssText = "display: flex; flex-direction: column; gap: 5px;";
     const failure = element("div", { className: "lm-lt-hint", id: "lm-list-tools-failure" });
     failure.setAttribute("role", "alert");
+    let closing = false;
     let renameRefused = false;
     const attempt = (change) => {
       failure.textContent = "";
@@ -436,7 +437,7 @@ var __exports = (() => {
             list = renameList(localStorage, list, name.value);
           })) return;
           name.value = list.name;
-          renameRefused = true;
+          renameRefused = closing;
         });
         const act = (label, title, off, change) => {
           const button = makeButton(label);
@@ -491,27 +492,35 @@ var __exports = (() => {
     box.style.cssText = "width: min(520px, calc(100vw - 24px)); max-height: calc(100vh - 24px);";
     box.tabIndex = -1;
     box.setAttribute("aria-label", DIALOG_TITLE);
+    let gone = false;
+    const finish = () => {
+      if (gone) return;
+      gone = true;
+      box.remove();
+      opener?.focus();
+    };
     const close = () => {
+      closing = true;
       const focused = (
         /** @type {HTMLElement | null} */
         document.activeElement
       );
       if (focused && box.contains(focused)) focused.blur();
+      closing = false;
       if (renameRefused) {
         renameRefused = false;
         return;
       }
       box.close();
-      box.remove();
-      opener?.focus();
+      finish();
     };
     box.addEventListener("cancel", (event) => {
       event.preventDefault();
       close();
     });
-    box.addEventListener("close", () => {
-      box.remove();
-      opener?.focus();
+    box.addEventListener("close", finish);
+    done.addEventListener("mousedown", () => {
+      closing = true;
     });
     done.addEventListener("click", close);
     const outside = (event) => {
@@ -521,6 +530,7 @@ var __exports = (() => {
     let pressed = false;
     box.addEventListener("mousedown", (event) => {
       pressed = outside(event);
+      if (pressed) closing = true;
     });
     box.addEventListener("click", (event) => {
       if (pressed && outside(event)) close();
@@ -611,7 +621,6 @@ var __exports = (() => {
     try {
       opened = JSON.parse(sessionStorage.getItem(OPENED_KEY) || "null");
     } catch {
-      opened = null;
     }
     return id && opened && opened.id === id ? { opened, id } : null;
   }

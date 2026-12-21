@@ -112,6 +112,8 @@ const unobserveButton = (page) => page.locator('#lm-list-tools .lm-list-tools-un
 const menuLabels = (page) => page.$$eval('#lm-list-tools-menu .lm-list-tools-random', (buttons) => buttons.map((b) => b.textContent))
 // The page's own handler, which keeps the event from any listener further up.
 const stopAtBody = (page, type) => page.evaluate((type) => document.body.addEventListener(type, (event) => event.stopPropagation()), type)
+const TAB_PRESSES = 12 // more than the dialog has controls, so every one is passed and the page behind is tried
+const inDialogOrBody = () => document.activeElement === document.body || Boolean(document.activeElement && document.activeElement.closest('#lm-list-tools-dialog'))
 const currentId = (page) => new URL(page.url()).searchParams.get('id')
 
 describe('Logic Masters List Tools', { timeout: 120000 }, () => {
@@ -646,18 +648,44 @@ describe('Logic Masters List Tools', { timeout: 120000 }, () => {
     assert.deepEqual(await menuLabels(page), ['Observation list', 'Mine'])
   })
 
+  it('a pick from the search button does not freeze the menu either', async () => {
+    const { page } = await session({ overviews: { [SEARCH_OVERVIEW]: [['notsolved', 'A']] }, overviewDelay: 1500 })
+    await visit(page, SEARCH)
+    await page.click('#lm-list-tools-search')
+    await saveSearch(page, 'Mine')
+    assert.deepEqual(await menuLabels(page), ['Observation list', 'Mine'])
+  })
+
+  it('a dialog the browser closes itself is gone, and Manage opens again', async () => {
+    const { page } = await session()
+    await openManage(page)
+    await page.$eval('#lm-list-tools-dialog', (d) => /** @type {HTMLDialogElement} */ (d).close())
+    await page.locator('#lm-list-tools-dialog').waitFor({ state: 'detached' })
+    await openManage(page)
+    assert.equal(await page.locator('#lm-list-tools-dialog').count(), 1)
+  })
+
+  it('a refusal shown before Done is pressed does not hold the dialog: Done closes it', async () => {
+    const { page } = await session()
+    await openManage(page)
+    await addByLink(page, 'Pasted', `https://${HOST}${SEARCH}`)
+    await rows(page).nth(1).locator('input').fill('Observation list')
+    await page.keyboard.press('Tab') // the refusal is on show before the close
+    assert.match(await page.textContent('#lm-list-tools-failure'), /\S/)
+    await page.keyboard.press('Escape')
+    assert.equal(await page.locator('#lm-list-tools-dialog').count(), 0)
+  })
+
   it('the Manage dialog is a modal: Tab stays inside, a second open does not stack, and closing gives the focus back', async () => {
     const { page } = await session()
     await openManage(page)
     assert.equal(await page.$eval('#lm-list-tools-dialog', (d) => /** @type {HTMLDialogElement} */ (d).matches(':modal')), true)
     // Past its last control a native modal hands the Tab to the browser's own chrome, never to the page behind it.
-    for (let i = 0; i < 12; i++) {
-      await page.keyboard.press('Tab')
-      assert.equal(await page.evaluate(() => document.activeElement === document.body || Boolean(document.activeElement && document.activeElement.closest('#lm-list-tools-dialog'))), true, `Tab ${i + 1}`)
-    }
-    for (let i = 0; i < 12; i++) {
-      await page.keyboard.press('Shift+Tab')
-      assert.equal(await page.evaluate(() => document.activeElement === document.body || Boolean(document.activeElement && document.activeElement.closest('#lm-list-tools-dialog'))), true, `Shift+Tab ${i + 1}`)
+    for (const key of ['Tab', 'Shift+Tab']) {
+      for (let i = 0; i < TAB_PRESSES; i++) {
+        await page.keyboard.press(key)
+        assert.equal(await page.evaluate(inDialogOrBody), true, `${key} ${i + 1}`)
+      }
     }
     await page.evaluate(() => /** @type {HTMLElement} */ (document.querySelector('#lm-list-tools-menu .lm-list-tools-manage')).click())
     assert.equal(await page.locator('#lm-list-tools-dialog').count(), 1)
