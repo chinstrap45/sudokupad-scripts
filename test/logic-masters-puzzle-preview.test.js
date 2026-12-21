@@ -125,3 +125,108 @@ test('the queue says it is paused for the length of a busy pause, and not for th
   await runQueue(queue, async (ms) => { seen.push(ms) })
   assert.deepEqual(seen, [200, 'paused true', 30000, 'paused false', 200])
 })
+
+// A fake IndexedDB whose connection the browser can close: `evict()` closes every open connection, firing `onclose` unless `quiet`.
+function fakeIndexedDb () {
+  const data = { pages: new Map(), images: new Map() }
+  const fake = { opens: 0, connections: [] }
+  fake.open = () => {
+    fake.opens++
+    const req = {}
+    const db = {
+      closed: false,
+      close () { db.closed = true },
+      transaction (store) {
+        if (db.closed) throw Object.assign(new Error('closed'), { name: 'InvalidStateError' })
+        const tx = {}
+        const map = data[store]
+        if (!map) throw new TypeError('no such store')
+        tx.objectStore = () => ({
+          get: (key) => { const r = {}; queueMicrotask(() => { r.result = map.get(key); r.onsuccess() }); return r },
+          put: (value, key) => { map.set(key, value); queueMicrotask(() => tx.oncomplete()) },
+          delete: (key) => { map.delete(key) },
+          openCursor: () => {
+            const r = {}
+            const keys = [...map.keys()]
+            let i = 0
+            const step = () => {
+              const cursor = i < keys.length ? { key: keys[i], value: map.get(keys[i]), continue: () => { i++; queueMicrotask(step) } } : null
+              r.onsuccess({ target: { result: cursor } })
+              if (!cursor) tx.oncomplete()
+            }
+            queueMicrotask(step)
+            return r
+          }
+        })
+        return tx
+      }
+    }
+    fake.connections.push(db)
+    queueMicrotask(() => { req.result = db; req.onsuccess() })
+    return req
+  }
+  fake.versionChange = () => { for (const db of fake.connections) db.onversionchange?.() }
+  fake.evict = ({ quiet = false } = {}) => {
+    for (const db of fake.connections) { db.closed = true; if (!quiet) db.onclose?.() }
+  }
+  return fake
+}
+
+let copies = 0
+// storage.js keeps its connection in a module variable, so each test loads its own copy.
+async function withFakeDb (fn) {
+  const url = require('node:url').pathToFileURL(require.resolve('../src/logic-masters-puzzle-preview/storage.js'))
+  const { dbGet, dbPut, pruneImages } = await import(`${url}?copy=${copies++}`)
+  const fake = fakeIndexedDb()
+  globalThis.indexedDB = /** @type {any} */ (fake)
+  try { await fn({ dbGet, dbPut, pruneImages, fake }) } finally { delete globalThis.indexedDB }
+}
+
+test('after the connection closes, the next read and write open it again and succeed', async () => {
+  await withFakeDb(async ({ dbGet, dbPut, fake }) => {
+    await dbPut('pages', 'a', 1)
+    assert.equal(await dbGet('pages', 'a'), 1)
+    fake.evict()
+    await dbPut('pages', 'b', 2)
+    assert.equal(await dbGet('pages', 'b'), 2)
+    assert.equal(fake.opens, 2)
+  })
+})
+
+test('a connection closed with no event is dropped, and the read that finds it opens a new one and succeeds', async () => {
+  await withFakeDb(async ({ dbGet, dbPut, fake }) => {
+    await dbPut('pages', 'a', 1)
+    fake.evict({ quiet: true })
+    assert.equal(await dbGet('pages', 'a'), 1)
+    await dbPut('pages', 'b', 2)
+    assert.equal(await dbGet('pages', 'b'), 2)
+  })
+})
+
+test('when another tab asks for an upgrade, the connection is closed and the next call opens a new one', async () => {
+  await withFakeDb(async ({ dbGet, dbPut, fake }) => {
+    await dbPut('pages', 'a', 1)
+    fake.versionChange()
+    assert.equal(fake.connections[0].closed, true)
+    assert.equal(await dbGet('pages', 'a'), 1)
+    assert.equal(fake.opens, 2)
+  })
+})
+
+test('an error that is not a closed connection surfaces and keeps the connection', async () => {
+  await withFakeDb(async ({ dbGet, fake }) => {
+    await dbGet('pages', 'a')
+    await assert.rejects(dbGet('nope', 'a'), TypeError)
+    assert.equal(fake.opens, 1)
+  })
+})
+
+test('a prune on a closed connection throws nothing, and the prune after it opens again', async () => {
+  await withFakeDb(async ({ pruneImages, fake }) => {
+    await pruneImages()
+    fake.evict({ quiet: true })
+    await pruneImages()
+    await pruneImages()
+    assert.equal(fake.opens, 2)
+  })
+})
