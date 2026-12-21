@@ -48,7 +48,8 @@ const SKIPS = [/^color-by-digit: cell coloring skipped /]
 // A board that throws when read, then a Restart, which makes the script read it.
 const breakBoardAndRestart = (p) => p.evaluate(() => {
   Object.defineProperty(Framework.app.puzzle, 'cells', { get () { throw new Error('board gone') }, configurable: true })
-  Framework.app.trigger('restarted')
+  const app = /** @type {any} */ (Framework.app)
+  app.trigger('restarted')
 })
 
 describe('Auto Color Cells when a throw turns cell coloring off', { concurrency: false }, () => {
@@ -62,9 +63,9 @@ describe('Auto Color Cells when a throw turns cell coloring off', { concurrency:
   it('turns cell coloring off, takes aria-pressed off the grayed button and draws the open menu again', async () => {
     assert.equal(await settle(() => p.locator(BUTTON).getAttribute('aria-pressed'), 'true'), 'true')
     await openMenuOn(p)
-    await p.evaluate((menu) => { document.querySelector(`${menu} [data-act=pick]`).dataset.drawn = 'before' }, MENU)
+    await p.evaluate((menu) => { /** @type {HTMLElement} */ (document.querySelector(`${menu} [data-act=pick]`)).dataset.drawn = 'before' }, MENU)
     await breakBoardAndRestart(p)
     assert.equal(await settle(() => p.locator(BUTTON).getAttribute('aria-pressed'), null), null)
-    assert.equal(await settle(() => p.evaluate((menu) => document.querySelector(`${menu} [data-act=pick]`)?.dataset.drawn ?? null, MENU), null), null, 'the menu was drawn again')
+    assert.equal(await settle(() => p.evaluate((menu) => /** @type {HTMLElement | null} */ (document.querySelector(`${menu} [data-act=pick]`))?.dataset.drawn ?? null, MENU), null), null, 'the menu was drawn again')
   })
 })

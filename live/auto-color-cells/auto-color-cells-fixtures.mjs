@@ -196,16 +196,17 @@ export async function modeTo (p, word) {
 export const coloredCountOn = (p) => p.evaluate(() => [].concat(Framework.app.puzzle.cells).flat(Infinity).filter((c) => (c.colours || []).length).length)
 /** @type {(p: Page) => Promise<number>} */
 export const givensColoredOn = (p) => p.evaluate(() => [].concat(Framework.app.puzzle.cells).flat(Infinity).filter((c) => c.given && (c.colours || []).length).length)
-/** @type {(p: Page) => Promise<string[][]>} */
 // Toggles each color key on the cell at `index`, as the color tool does by hand.
-export const toggleColorsOn = (p, index, keys) => p.evaluate(([i, list]) => {
+/** @type {(p: Page, index: number, keys: string[]) => Promise<void>} */
+export const toggleColorsOn = (p, index, keys) => p.evaluate(({ at, list }) => {
   const a = Framework.app
   a.deselect()
-  a.select([[].concat(a.puzzle.cells).flat(Infinity)[i]])
+  a.select([[].concat(a.puzzle.cells).flat(Infinity)[at]])
   list.forEach((key) => a.act({ type: 'colour', arg: key }))
   a.deselect()
-}, [index, keys])
+}, { at: index, list: keys })
 
+/** @type {(p: Page) => Promise<string[][]>} */
 export const cellColorsOn = (p) => p.evaluate(() => [].concat(Framework.app.puzzle.cells).flat(Infinity).map((c) => [...(c.colours || [])]))
 // The digit in r1c3, the empty cell the suites type in.
 /** @type {(p: Page) => Promise<string | null>} */
