@@ -5,6 +5,9 @@ const assert = require('node:assert/strict')
 const { entryOf } = require('../script-registry.js')
 const { installPenPanel, watchControls } = require(entryOf('pen-tool-extras.user.js'))
 
+/** @type {any} */
+const g = global
+
 // A guard step as the real one behaves for this: a throw turns it off, and an off step runs nothing.
 function step () {
   const feature = {
@@ -23,15 +26,15 @@ function step () {
 function page ({ panel = false } = {}) {
   const listeners = []
   const observers = []
-  const saved = { document: global.document, window: global.window, Framework: global.Framework }
+  const saved = { document: g.document, window: g.window, Framework: g.Framework }
   const doc = {
     body: {},
     querySelector: (selector) => panel && selector.includes('pen') ? {} : null,
     querySelectorAll: () => [],
     addEventListener: (type, fn) => listeners.push([type, fn])
   }
-  global.document = doc
-  global.window = {
+  g.document = doc
+  g.window = {
     addEventListener: (type, fn) => listeners.push([type, fn]),
     MutationObserver: class {
       constructor (fn) { this.fn = fn; this.disconnected = false; observers.push(this) }
@@ -39,8 +42,8 @@ function page ({ panel = false } = {}) {
       disconnect () { this.disconnected = true }
     }
   }
-  global.Framework = { app: { tool: 'pen' } }
-  const restore = () => { for (const [name, value] of Object.entries(saved)) { if (value === undefined) delete global[name]; else global[name] = value } }
+  g.Framework = { app: { tool: 'pen' } }
+  const restore = () => { for (const [name, value] of Object.entries(saved)) { if (value === undefined) delete g[name]; else g[name] = value } }
   return { doc, listeners, observers, restore }
 }
 
@@ -66,7 +69,7 @@ test('the panel row check turns the pen panel off when its timer body throws, an
   const p = page({ panel: true })
   try {
     const runtime = runtimeOf()
-    global.Framework = { get app () { throw new Error('boom') } }
+    g.Framework = { get app () { throw new Error('boom') } }
     watchControls(runtime)
     await new Promise((resolve) => setTimeout(resolve, 1100))
     assert.equal(runtime.steps.penPanel.off, true)
