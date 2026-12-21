@@ -198,6 +198,19 @@ describe('Auto Color Cells: the dialog', { concurrency: false }, () => {
     await p.keyboard.press('4')
     assert.deepEqual(await paintedKeys(p), keys)
   })
+
+  it('C12: a keyboard Clear all keeps the focus on the button, and a keyboard Delete down to one profile leaves it inside the dialog', async () => {
+    const inside = () => p.evaluate((selector) => document.querySelector(selector).closest('.dialog').contains(document.activeElement), EDITOR)
+    const clear = p.getByRole('button', { name: 'Clear all' })
+    await keyboardFocus(p, clear)
+    await p.keyboard.press('Enter')
+    assert.equal(await clear.evaluate((el) => el === document.activeElement), true)
+    const remove = p.locator(`${ROWS}[aria-checked=true] [data-act=delete]`)
+    await keyboardFocus(p, remove)
+    await p.keyboard.press('Enter')
+    assert.equal(await p.locator(ROWS).count(), 1)
+    assert.equal(await inside(), true)
+  })
 })
 
 describe('the mode button and its menu', { concurrency: false }, () => {

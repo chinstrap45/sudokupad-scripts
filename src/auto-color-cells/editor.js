@@ -1,7 +1,7 @@
 // The editor dialog: opening it, wiring its controls and saving what it holds.
 import { PRIMARY_BUTTON, hasChord } from '../../lib/basics.js'
 import { trackPointer } from '../../lib/pointer-session.js'
-import { showSettingsDialog, snapshotStore } from '../../lib/settings-dialog.js'
+import { redrawKeepingFocus, showSettingsDialog, snapshotStore } from '../../lib/settings-dialog.js'
 import { saveTable, tableKeys } from '../../lib/settings-table.js'
 import { redraw } from './button.js'
 import { recolorProfileChange } from './cell-coloring.js'
@@ -90,7 +90,7 @@ export function openDialog (session, app) {
   const draw = () => {
     const { state, selected, pages, page, brush } = draft
     const scrolled = box.querySelector(PROFILE_LIST)?.scrollTop ?? 0
-    box.innerHTML = renderEditor({ groups: state.profiles[selected].groups, pages, page, brush, paletteNote: palette.note, pulldownsHtml: renderPulldowns(state), profilesHtml: renderProfiles(state, paletteKeyColor, selected), unreadableSlots: keptSlots, confirmHtml: confirming ? renderRestoreConfirm() : '' })
+    redrawKeepingFocus(box, () => { box.innerHTML = renderEditor({ groups: state.profiles[selected].groups, pages, page, brush, paletteNote: palette.note, pulldownsHtml: renderPulldowns(state), profilesHtml: renderProfiles(state, paletteKeyColor, selected), unreadableSlots: keptSlots, confirmHtml: confirming ? renderRestoreConfirm() : '' }) })
     box.querySelector(PROFILE_LIST).scrollTop = scrolled
     box.querySelectorAll(PAINT_GRIDS).forEach((grid) => setStop(grid, grid.querySelector('[aria-pressed="true"]') || grid.querySelector('button')))
   }
