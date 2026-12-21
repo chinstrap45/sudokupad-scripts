@@ -109,6 +109,27 @@ rounding goes up at some factors and down at others. UI Tweaks' steps then reach
 1, which the harness runs at), and SudokuPad's own 10-digit mark is 1.042 of it at factor 0.6. No cap above 100% holds at every
 factor, so the caps are not set from these. Whether a desktop Linux Chrome rounds this way was not checked. macOS was not measured.
 
+## Windows Firefox (#1825)
+
+2026-12-21, Firefox 162.0 on Windows (headless, driven over WebDriver BiDi by Windows' own Node), the live sudokupad.app (0.621.1)
+on the recording's puzzle, board font Tahoma (Windows' own). Taken by `windows-firefox-probe.mjs` in this folder, with the rules
+`windows-firefox-css.mjs` prints: UI Tweaks' own center-mark CSS at every step from 105 to 150%, with its Firefox caps
+(`FIREFOX_CENTER_MARK_WIDTHS`, measured on Linux in #1813). The marks are the sweep's own: 6 to 9 digits, and 10 as a copy of the
+9-digit mark. Window sizes 800x600, 1024x768, 1200x900, 1600x900, 1920x1080 and 2560x1440, at device scales 1, 1.25, 1.5, 1.75
+and 2, with and without Large digits: 3,000 readings. At 1366x768 the browser never answered the resize, at every scale, so that
+size is missing.
+
+**No mark runs past its cell.** The widest, all at 800x600 and scale 1 (a 47.03 px cell), as a share of the cell:
+
+| Digits | 6 | 7 | 8 | 9 | 9, Large digits | 10 |
+|---|---|---|---|---|---|---|
+| Text width (`getComputedTextLength`) | 0.969 | 0.963 | 0.969 | 0.963 | 0.966 | 0.966 |
+| Drawn box (`getBoundingClientRect`) | 0.994 | 0.988 | 0.994 | 0.989 | 0.991 | 0.992 |
+
+Windows Firefox sets these digits about 3% narrower than Playwright's Firefox did on Linux (10 digits at their 109% cap: 0.966
+of the cell here, 0.998 by the Linux widths), so the Linux caps leave room: the tightest is 0.6% of the cell, in the drawn box. Not covered: a headed window (the scale is BiDi's override, not Windows' own
+display scaling), 1366x768, and Firefox on macOS.
+
 ## What each variant does
 
 - **Outline (stroke or halo):** puts white at 0.7 between the digit and the cell, so the ratio rises to at least 3.1:1 on the
