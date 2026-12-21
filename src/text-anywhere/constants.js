@@ -135,4 +135,3 @@ export const DEFAULT_OUTLINE = 'medium'
 export const OUTLINE_LABELS = { none: 'None', thin: 'Thin', medium: 'Thick' }
 /** @param {any} saved */
 export const readOutline = (saved) => OUTLINES.includes(saved) ? saved : DEFAULT_OUTLINE
-// text-shadow joins with round corners, which -webkit-text-stroke does not: its miters grow spikes on A, V, W, M and 4. The ring of shadows is in em, so it follows the font size.

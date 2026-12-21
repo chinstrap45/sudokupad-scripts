@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Text Anywhere
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.46.188
+// @version      0.46.189
 // @author       ChinStrap
 // @description  Adds a Text Anywhere tool for typed notes on the board or beside it, such as cage sums, in colors of its own. Each puzzle keeps its own notes.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/text-anywhere.html
@@ -2490,6 +2490,7 @@ ${stack}`;
   function saveChangesTo(store, key, record) {
     if (record.changes.length === 0) {
       store.removeData(changesKey(key));
+      if (store.getData(notesKey(key)) == null) store.setData(INDEX_KEY, readKeptIndex(store, NOTES_INDEX).filter((k) => k !== key));
       return;
     }
     writeAt(store, NOTES_INDEX, readKeptIndex(store, NOTES_INDEX), key, changesKey(key), record, (k, v) => saveEnveloped(store, k, v));
@@ -3228,10 +3229,10 @@ ${stack}`;
       applyLook(change(value), () => setNextLook(name, value), true);
     }
     function stepSize(direction, steps = 1) {
-      for (let i = 0; i < steps; i++) {
-        const next = sizeStep(panelValues().width, direction);
-        applyLook((note) => steppedNote(note, direction), () => setNextLook("width", readWidth(next)), true);
-      }
+      let next = panelValues().width;
+      for (let i = 0; i < steps; i++) next = sizeStep(next, direction);
+      const stepped = (note) => Array.from({ length: steps }).reduce((n) => steppedNote(n, direction), note);
+      applyLook(stepped, () => setNextLook("width", readWidth(next)), true);
       parts.panel.showPanelValues();
     }
     return { showBoxes, showColors, startingColors, applyPasted, setLook, keepStartingColors, saveColors, firstColors, backgroundShown, slideLook, pressBackground, panelValues, stepSize, pickColor };
@@ -3928,16 +3929,7 @@ ${stack}`;
         writeNotes();
         return;
       }
-      if (before) {
-        sendMark(before);
-        return;
-      }
-      writeNotes();
-      gestureHold.drop();
-      state.loadedMarks = null;
-      if (state.textBox) state.textBox.before = state.puzzleNotes.slice();
-      marks.unmarkedEdit(state.puzzleNotes);
-      savedNotes.saveChanges(marks.snapshot());
+      sendMark(before);
     }
     function sendMark(before) {
       const change = diffItems(before, state.puzzleNotes);
@@ -4979,7 +4971,7 @@ ${stack}`;
   }
 
   // src/text-anywhere/text-anywhere.js
-  var VERSION = "0.46.188";
+  var VERSION = "0.46.189";
   var pageSkips = {};
   var BOARD = { "Framework.getApp": "function", "Framework.app.svgRenderer.getElem": "function", "Framework.app.puzzle": "object", "app.puzzle.on": "function", "app.on": "function" };
   var FEATURES = {

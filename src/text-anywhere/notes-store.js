@@ -8,7 +8,14 @@ import { isNumber, roundToTenth } from './geometry.js'
 import { changesKey, notesKey, restartedKey } from './keys.js'
 import { savedColorNumber } from './note-look.js'
 /** @import { TextNote } from './types.js' */
-
+/**
+ * @param {number[]} point
+ * @param {string} text
+ * @param {number} color
+ * @param {number} size
+ * @param {boolean} [background]
+ * @param {number} [opacity]
+ */
 export const textNote = ([x, y], text, color, size, background, opacity = DEFAULT_OPACITY) => ({ kind: TEXT_KIND, color, size, opacity, ...(background ? { bg: true } : {}), text, at: [roundToTenth(x), roundToTenth(y)] })
 
 // A saved note is checked against the stored format only, not the panel's slider ranges, so a later change to a slider cannot make a note saved before it unreadable.
@@ -76,6 +83,7 @@ export function saveNotesTo (store, key, notes, kept = []) {
 export function saveChangesTo (store, key, record) {
   if (record.changes.length === 0) {
     store.removeData(changesKey(key))
+    if (store.getData(notesKey(key)) == null) store.setData(INDEX_KEY, readKeptIndex(store, NOTES_INDEX).filter((k) => k !== key))
     return
   }
   writeAt(store, NOTES_INDEX, readKeptIndex(store, NOTES_INDEX), key, changesKey(key), record, (k, v) => saveEnveloped(store, k, v))

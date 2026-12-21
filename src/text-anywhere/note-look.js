@@ -6,6 +6,7 @@ import { BACKGROUND_RADIUS, BOX_SHAPE_CSS, CLASS_PREFIX, DEFAULT_COLOR, DEFAULT_
 import { inBox, notePadding, roundToTenth } from './geometry.js'
 /** @import { TextNote, Rect, Run } from './types.js' */
 
+// text-shadow joins with round corners, which -webkit-text-stroke does not: its miters grow spikes on A, V, W, M and 4. The ring of shadows is in em, so it follows the font size.
 const HALO_SHADOWS = 16
 /**
  * @param {string} outline
@@ -72,6 +73,8 @@ export function shadedAgainst ({ bg }, boxColor, { ink, page, light }) {
   return toHex(own.map((channel, i) => channel * BOX_TINT_PERCENT / 100 + ground[i] * (1 - BOX_TINT_PERCENT / 100)))
 }
 
+// A keypad button's data-value is text, and Framework.getData parses a saved number back as a number.
+/** @param {any} value */
 export function savedColorNumber (value) {
   const n = typeof value === 'string' && /^[0-9]$/.test(value) ? Number(value) : value
   return Number.isInteger(n) && n >= 1 && n <= NOTE_COLOR_COUNT ? n : undefined
