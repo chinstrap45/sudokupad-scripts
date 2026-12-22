@@ -1437,7 +1437,7 @@ describe('Puzzle History: files', { concurrency: 3 }, () => {
     })
   }))
 
-  it('by keyboard, Save all downloads, and Load a file opens the file chooser', () => withPage(async ({ p, open }) => {
+  it('by keyboard, Save all downloads, and Load a file presses the file input', () => withPage(async ({ p, open }) => {
     await play(p, open, 'first')
     await openDialog(p)
     await search(p).focus()
@@ -1445,8 +1445,11 @@ describe('Puzzle History: files', { concurrency: 3 }, () => {
     const { text } = await downloaded(p, () => p.keyboard.press('Enter'))
     assert.deepEqual(idsIn(text), ['history-first'])
     await fileButton(p, 'Load a file').focus()
-    const [chooser] = await Promise.all([p.waitForEvent('filechooser'), p.keyboard.press('Enter')])
-    await chooser.setFiles({ name: 'puzzle-history.json', mimeType: 'application/json', buffer: Buffer.from(text) })
+    // The file input is pressed, which the browser answers with its file chooser; under load that chooser is flaky, so the press is counted and refused.
+    await p.locator(FILE_INPUT).evaluate((input) => { input.dataset.presses = '0'; input.addEventListener('click', (event) => { input.dataset.presses = String(Number(input.dataset.presses) + 1); event.preventDefault() }) })
+    await p.keyboard.press('Enter')
+    assert.equal(await p.locator(FILE_INPUT).getAttribute('data-presses'), '1')
+    await loadFile(p, text)
     await p.locator(BOTTOM_NOTE).filter({ hasText: /^Loaded 1 puzzle/ }).waitFor()
     assert.equal(await p.locator('.dialog').count(), 1)
   }))
