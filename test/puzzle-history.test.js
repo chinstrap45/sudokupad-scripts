@@ -37,6 +37,16 @@ test('notes are copied when they change, and the index copy keeps every puzzle i
   assert.deepEqual(nextCopy(INDEX, '["def","ghi"]', { text: '["abc","def"]', time: 5 }, 999), { text: '["abc","def","ghi"]', time: 999 })
 })
 
+test('a removed puzzle is not copied again until SudokuPad saves a newer progress; its notes wait for that too', () => {
+  // The marker holds the saved time the removal took.
+  assert.equal(nextCopy('progress_abc', progress(100), undefined, 999, 100), null)
+  assert.equal(nextCopy('progress_abc', progress(50), undefined, 999, 100), null)
+  assert.deepEqual(nextCopy('progress_abc', progress(101), undefined, 999, 100), { text: progress(101), time: 101 })
+  assert.equal(nextCopy(NOTES, '[2]', undefined, 999, 100), null)
+  assert.equal(nextCopy('svencodes_TextAnywhere_changes_abc', '[2]', undefined, 999, 100), null)
+  assert.deepEqual(nextCopy(NOTES, '[2]', undefined, 999), { text: '[2]', time: 999 })
+})
+
 test('a restore writes saved progress over what is there, notes that are missing, and merges the index', () => {
   /** @type {[string, { text: string, time: number }][]} */
   const copies = [

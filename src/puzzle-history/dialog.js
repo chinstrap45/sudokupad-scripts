@@ -5,7 +5,7 @@ import {
 } from '../../lib/settings-dialog.js'
 import { MIN_TARGET_PX, writeStyle } from '../../lib/basics.js'
 import { SUDOKUPAD_PURPLE } from '../../lib/sudokupad.js'
-import { allCopies, difficultyOf, pictureOf, recordOf, storageState } from './backups.js'
+import { allCopies, difficultyOf, pictureOf, recordOf, removePuzzles, storageState, undoRemoval } from './backups.js'
 import { filterRows, isInTab, puzzleRows, relativeDate, SORTS, sortRows, tabCounts, TABS } from './puzzle-list.js'
 import { lookUpTitles, needsTitle } from './titles.js'
 /** @import { Difficulty, Row } from './puzzle-list.js' */
@@ -37,8 +37,19 @@ const LIST_CSS = [
   `${inBody(`.${PREFIX}line select`)} { margin-left: auto; border-color: transparent; color: ${SUDOKUPAD_PURPLE}; font-size: .85rem; }`,
   `${inBody('button:focus-visible')}, ${inBody('select:focus-visible')}, ${inBody('input:focus-visible')} { outline: 2px solid ${SUDOKUPAD_PURPLE} !important; outline-offset: -2px; }`,
   `${inBody('ul')} { height: min(24rem, 42vh); overflow-y: auto; margin: 0; padding: 0; list-style: none; }`,
-  `${inBody('li a')} { display: flex; align-items: center; gap: 12px; padding: 7px 6px; border-bottom: 1px solid ${DIALOG_RULE}; color: inherit; text-decoration: none; }`,
-  `${inBody('li a:hover')} { background: #f7f1fb; }`,
+  `${inBody('li')} { display: flex; align-items: center; border-bottom: 1px solid ${DIALOG_RULE}; }`,
+  `${inBody('li:hover')} { background: #f7f1fb; }`,
+  `${inBody('li a')} { display: flex; flex: 1; min-width: 0; align-items: center; gap: 12px; padding: 7px 6px; color: inherit; text-decoration: none; }`,
+  // The tick box is faint at rest and strong on the row under the pointer, a ticked row, or the box with the focus.
+  `${inBody(`.${PREFIX}pick`)} { flex: none; width: ${MIN_TARGET_PX}px; height: ${MIN_TARGET_PX}px; margin: 0; opacity: .35; accent-color: ${SUDOKUPAD_PURPLE}; cursor: pointer; }`,
+  `${inBody(`li:hover .${PREFIX}pick`)}, ${inBody(`.${PREFIX}pick:checked`)}, ${inBody(`.${PREFIX}pick:focus-visible`)} { opacity: 1; }`,
+  // The bar takes the search box's place at its height.
+  `${inBody(`.${PREFIX}bar`)} { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; box-sizing: border-box; margin: 0 0 6px; padding: 0 4px; }`,
+  `${inBody(`.${PREFIX}bar`)}[hidden], ${inBody('input[type=search]')}[hidden] { display: none; }`,
+  `${inBody(`.${PREFIX}bar button`)} { ${LINK_BUTTON} padding: 0 4px !important; }`,
+  `${inBody(`.${PREFIX}bar .${PREFIX}remove`)} { display: inline-flex !important; align-items: center; gap: 5px; padding: 0 10px !important; border: 1px solid #c0392b !important; border-radius: 8px !important; color: #b02a1c !important; font-weight: 700 !important; }`,
+  `${inBody(`.${PREFIX}bar .${PREFIX}remove svg`)} { width: 14px; height: 14px; }`,
+  `${inBody(`.${PREFIX}count`)} { font-weight: 700; margin-right: auto; }`,
   `${inBody('li a:focus-visible')} { outline: 2px solid ${SUDOKUPAD_PURPLE}; outline-offset: -2px; }`,
   // Where the puzzle's picture goes.
   `${inBody(`.${PREFIX}tile`)} { position: relative; flex: none; box-sizing: border-box; width: 56px; height: 56px; border: 1px solid #ddd; border-radius: 5px; background: #f6f6f6; }`,
@@ -59,7 +70,9 @@ const LIST_CSS = [
   // The bottom row: Help and the version at its left, the buttons at its right.
   `.${PREFIX}help { display: flex; align-items: baseline; gap: 6px; margin-right: auto; font-size: .8rem; color: ${TITLE_MUTED}; }`,
   `.${PREFIX}help a { color: ${TITLE_MUTED} !important; line-height: ${MIN_TARGET_PX}px; }`,
-  `.${PREFIX}help .${PREFIX}version { margin: 0; }`
+  `.${PREFIX}help .${PREFIX}version { margin: 0; }`,
+  `.${PREFIX}removed:empty { display: none; }`,
+  `.${PREFIX}help button { ${LINK_BUTTON} padding: 0 4px !important; text-decoration: underline !important; }`
 ].join('\n')
 
 // A title and a setter are the puzzle's own text, so they go in as text, never as HTML.
@@ -69,6 +82,21 @@ function element (tag, className, text, ...children) {
   if (text) node.textContent = text
   node.append(...children)
   return node
+}
+
+// A bin, drawn with the text's colour.
+function binIcon () {
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
+  svg.setAttribute('viewBox', '0 0 16 16')
+  svg.setAttribute('aria-hidden', 'true')
+  const path = document.createElementNS('http://www.w3.org/2000/svg', 'path')
+  path.setAttribute('d', 'M3 4h10M6 4V2.5h4V4M4.5 4l.6 9.5h5.8l.6-9.5M7 6.5v5M9 6.5v5')
+  path.setAttribute('fill', 'none')
+  path.setAttribute('stroke', 'currentColor')
+  path.setAttribute('stroke-width', '1.4')
+  path.setAttribute('stroke-linecap', 'round')
+  svg.append(path)
+  return svg
 }
 
 /** @param {Difficulty} difficulty five stars, `level` of them filled, named for a tooltip and a screen reader */
@@ -82,11 +110,25 @@ function starsElement ({ level, estimated }) {
   return stars
 }
 
+// The tick box before a row's link. `onPick` hears whether it is now ticked and whether Shift was held.
+/** @param {Row} row @param {boolean} ticked @param {(row: Row, on: boolean, shift: boolean) => void} onPick */
+function pickElement (row, ticked, onPick) {
+  const box = /** @type {HTMLInputElement} */ (element('input', 'pick', ''))
+  box.type = 'checkbox'
+  box.checked = ticked
+  box.setAttribute('aria-label', `Select ${row.title || 'puzzle'}`)
+  // A click and not a change, since a change does not say Shift was held.
+  box.addEventListener('click', (/** @type {MouseEvent} */ event) => onPick(row, box.checked, event.shiftKey))
+  return box
+}
+
 /**
  * @param {number} now
  * @param {Row} row
+ * @param {Set<Row>} picked
+ * @param {(row: Row, on: boolean, shift: boolean) => void} onPick
  */
-function rowElement (now, row) {
+function rowElement (now, row, picked, onPick) {
   const { title, setter, href, shortid, difficulty, state, time } = row
   const unknown = !title && state === 'Not known'
   const tile = element('span', 'tile', '')
@@ -106,12 +148,17 @@ function rowElement (now, row) {
   date.title = new Date(time).toLocaleDateString()
   const link = /** @type {HTMLAnchorElement} */ (element('a', unknown ? 'unknown' : '', '', tile, about, date))
   link.href = href
-  return element('li', '', '', link)
+  return element('li', '', '', pickElement(row, picked.has(row), onPick), link)
 }
 
 // Draws the list, and returns what a press of `findButton` does, which shows only while the open tab has a row to ask about.
-/** @param {HTMLElement} body @param {ReturnType<typeof puzzleRows>} rows @param {number} now @param {{ findButton: HTMLButtonElement, titles: Guard['features'][string] }} find */
-function showList (body, rows, now, { findButton, titles }) {
+/**
+ * @param {HTMLElement} body
+ * @param {ReturnType<typeof puzzleRows>} rows the list, which a removal and its Undo read again from storage
+ * @param {number} now
+ * @param {{ findButton: HTMLButtonElement, titles: Guard['features'][string], undoSlot: HTMLElement, readRows: () => Row[] }} context
+ */
+function showList (body, rows, now, { findButton, titles, undoSlot, readRows }) {
   const search = element('input', 'search', '')
   Object.assign(search, { type: 'search', placeholder: 'Search title or setter' })
   search.setAttribute('aria-label', search.placeholder)
@@ -128,6 +175,71 @@ function showList (body, rows, now, { findButton, titles }) {
   /** @type {Row[]} */
   let shown = []
   const items = new Map()
+  // The ticked rows. A tick is the one the Shift-click range starts from.
+  /** @type {Set<Row>} */
+  const picked = new Set()
+  /** @type {Row | undefined} */
+  let lastPicked
+  const count = element('span', 'count', '')
+  const button = (className, text, press) => {
+    const each = element('button', className, text)
+    each.setAttribute('type', 'button')
+    each.addEventListener('click', press)
+    return each
+  }
+  const selectAll = button('all', '', () => { shown.forEach((row) => picked.add(row)); paintPicks() })
+  const remove = button('remove', '', () => removeTicked())
+  const removeText = document.createTextNode('')
+  remove.append(binIcon(), removeText)
+  const bar = element('div', 'bar', '', count, selectAll, remove, button('cancel', 'Cancel', () => { clearPicks(); search.focus() }))
+  bar.hidden = true
+  bar.setAttribute('role', 'group')
+  bar.setAttribute('aria-label', 'Selected puzzles')
+  // The bar takes the search box's place: the same height, so the list below does not move.
+  const paintPicks = () => {
+    for (const row of shown) {
+      const box = items.get(row)?.querySelector('input')
+      if (box) box.checked = picked.has(row)
+    }
+    const some = picked.size > 0
+    if (some && bar.hidden) bar.style.height = `${search.offsetHeight}px`
+    bar.hidden = !some
+    search.hidden = some
+    count.textContent = `${picked.size} selected`
+    selectAll.textContent = `Select all ${shown.length}`
+    removeText.data = `Remove ${picked.size}`
+  }
+  const clearPicks = () => {
+    picked.clear()
+    lastPicked = undefined
+    paintPicks()
+  }
+  const onPick = (row, on, shift) => {
+    const from = shown.indexOf(lastPicked)
+    const rangeEnd = shown.indexOf(row)
+    const touched = shift && from >= 0 ? shown.slice(Math.min(from, rangeEnd), Math.max(from, rangeEnd) + 1) : [row]
+    touched.forEach((each) => picked[on ? 'add' : 'delete'](each))
+    lastPicked = row
+    paintPicks()
+  }
+  const reload = () => {
+    rows.splice(0, rows.length, ...readRows())
+    clearPicks()
+    draw()
+  }
+  const removeTicked = () => {
+    const removed = removePuzzles([...picked])
+    const said = `Removed ${removed.length} ${removed.length === 1 ? 'puzzle' : 'puzzles'}. `
+    const undo = button('undo', 'Undo', () => {
+      undoRemoval(removed)
+      undoSlot.replaceChildren()
+      reload()
+      search.focus()
+    })
+    undoSlot.replaceChildren(said, undo, ' \u00b7 ')
+    reload()
+    search.focus()
+  }
   const offerFind = () => {
     const hidden = titles.off || !shown.some(needsTitle)
     // A button that goes from under the focus hands it to the next one, Close.
@@ -144,8 +256,10 @@ function showList (body, rows, now, { findButton, titles }) {
     })
     shown = sortRows(found.filter((row) => isInTab(row, open, now)), /** @type {typeof SORTS[number]} */ (sort.value))
     items.clear()
-    shown.forEach((row) => items.set(row, rowElement(now, row)))
+    shown.forEach((row) => items.set(row, rowElement(now, row, picked, onPick)))
     list.replaceChildren(...(shown.length > 0 ? items.values() : [emptyElement(counts)]))
+    for (const row of picked) if (!shown.includes(row)) picked.delete(row)
+    paintPicks()
     offerFind()
   }
   // A row's answer takes its place and no other row moves.
@@ -153,7 +267,7 @@ function showList (body, rows, now, { findButton, titles }) {
     const item = items.get(row)
     if (item) {
       const focused = item.contains(document.activeElement)
-      const next = rowElement(now, row)
+      const next = rowElement(now, row, picked, onPick)
       item.replaceWith(next)
       items.set(row, next)
       if (focused) next.querySelector('a').focus()
@@ -176,6 +290,8 @@ function showList (body, rows, now, { findButton, titles }) {
   }
   const show = (tab) => {
     open = tab
+    picked.clear()
+    lastPicked = undefined
     draw()
     list.scrollTop = 0
   }
@@ -201,7 +317,7 @@ function showList (body, rows, now, { findButton, titles }) {
   draw()
   const { bytes, warn, full } = storageState()
   if (full || warn) body.append(element('p', 'storage', full ? FULL_LINE : warnLine(bytes)))
-  body.append(search, element('div', 'line', '', element('div', 'tabs', '', ...buttons), sort), list)
+  body.append(search, bar, element('div', 'line', '', element('div', 'tabs', '', ...buttons), sort), list)
   // Draws a row again once its picture is there.
   const redraw = (id) => {
     const row = rows.find((each) => each.id === id)
@@ -211,10 +327,14 @@ function showList (body, rows, now, { findButton, titles }) {
 }
 
 // The help link and the version join the dialog's button row, at its left. The error log links stay on their own line above it.
+// Its first part says what was removed, with Undo; it is empty until a removal, and a screen reader hears it fill.
 function joinBottomRow (dialog, version) {
   const small = dialog.querySelector(`.${PREFIX}version`)
   small.textContent = `v${version}`
-  dialog.querySelector('.dialog-options').prepend(element('span', 'help', '', dialog.querySelector(`.${PREFIX}bottom-row a`), ' · ', small))
+  const undoSlot = element('span', 'removed', '')
+  undoSlot.setAttribute('role', 'status')
+  dialog.querySelector('.dialog-options').prepend(element('span', 'help', '', undoSlot, dialog.querySelector(`.${PREFIX}bottom-row a`), ' · ', small))
+  return undoSlot
 }
 
 /** @typedef {ReturnType<typeof import('../../lib/sudokupad.js').createGuard>} Guard */
@@ -260,10 +380,11 @@ export function createDialog (guard, { name, version, copy, dropOld }) {
     const body = document.getElementById(BODY_ID)
     if (!body) return
     const dialog = /** @type {HTMLElement} */ (body.closest('.dialog'))
-    const list = showList(body, rows, Date.now(), { findButton: /** @type {HTMLButtonElement} */ (dialog.querySelector('.dialog-options button')), titles })
+    const undoSlot = joinBottomRow(dialog, version)
+    const readRows = () => puzzleRows(allCopies(), recordOf, difficultyOf)
+    const list = showList(body, rows, Date.now(), { findButton: /** @type {HTMLButtonElement} */ (dialog.querySelector('.dialog-options button')), titles, undoSlot, readRows })
     find = list.find
     drawn.then(() => { if (body.isConnected) list.redraw(String(Framework.app.puzzle.puzzleId)) })
-    joinBottomRow(dialog, version)
     // No settings to copy or paste, so the only acts are the error log's links.
     wireDialog(dialog, { buttons, off: guard.off, name, acts: { feature: entry } }, { doc: document, win: window })
   }

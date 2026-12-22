@@ -236,11 +236,12 @@ describe('Puzzle History', { concurrency: 3 }, () => {
     await openDialog(p)
     const focused = () => p.evaluate(() => document.activeElement.getAttribute('aria-label') ?? document.activeElement.textContent)
     const stops = []
-    for (let i = 0; i < 10; i++) {
+    for (let i = 0; i < 11; i++) {
       await p.keyboard.press('Tab')
       stops.push(await focused())
     }
-    const [searchStop, recent, inProgress, solved, notKnown, older, sort, row, help, close] = stops
+    const [searchStop, recent, inProgress, solved, notKnown, older, sort, pick, row, help, close] = stops
+    assert.match(pick, /^Select .*live attack/)
     assert.deepEqual([searchStop, recent, inProgress, solved, notKnown, older, sort, help, close.trim()],
       ['Search title or setter', 'Recent1', 'In progress1', 'Solved0', 'Not known0', 'Older0', 'Sort by', 'Help', 'Close'])
     assert.match(row, /live attack/)
@@ -906,4 +907,133 @@ describe('Puzzle History: board pictures', { concurrency: 3 }, () => {
     await p.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pagehide')))
     assert.equal(await copiedReplay(p, 'first'), await replayOf(p, 'first'))
   }, { scripts: [smallLimits(20000, 20000)] }))
+})
+
+const PICKS = `${PUZZLE_HISTORY_DIALOG} .puzzle-history-pick`
+const BAR_SELECTOR = `${PUZZLE_HISTORY_DIALOG} .puzzle-history-bar`
+const bar = (p) => p.locator(BAR_SELECTOR)
+const listTop = (p) => p.locator(`${PUZZLE_HISTORY_DIALOG} ul`).evaluate((list) => list.getBoundingClientRect().top)
+const ticked = (p) => p.locator(PICKS).evaluateAll((boxes) => boxes.flatMap((box, i) => (box.checked ? [i] : [])))
+const barButton = (p, name) => bar(p).getByRole('button', { name })
+const gmKeysOf = (p, name) => p.evaluate(([prefix, id]) => Object.keys(window.localStorage).filter((key) => key.startsWith(prefix) && key.includes(id)).map((key) => key.slice(prefix.length)).sort(), [GM_PREFIX, `history-${name}`])
+const siteKeysOf = (p, name) => p.evaluate((id) => Object.keys(window.localStorage).filter((key) => !key.startsWith('__gm__:') && key.includes(id)).sort(), `history-${name}`)
+const REMOVED_TEXT = '.puzzle-history-removed'
+// A solved puzzle with a note and a drawn picture, played and copied.
+async function playSolvedWithNote (p, open, add) {
+  await add('solve', NEARLY_SOLVED)
+  await open('solve')
+  await placeNote(p, [2.5, 2.5], '15')
+  await pickTool(p, 'normal')
+  await solve(p)
+  await drawn(p, 'solve')
+}
+
+describe('Puzzle History: removing', { concurrency: 3 }, () => {
+  it('ticking a row turns the search row into the bar with no jump in the list; Select all takes the rows a search shows; Shift-click ticks between; a tab change clears', () => withPage(async ({ p, open, add }) => {
+    await add('ann', { metadata: { title: 'Ann\'s', author: 'Annika' } })
+    await add('bob', { metadata: { title: 'Thermo', author: 'Bob' } })
+    await add('cy', { metadata: { title: 'Cy', author: 'Cy' } })
+    for (const name of ['cy', 'ann', 'bob']) await play(p, open, name)
+    await openDialog(p)
+    const top = await listTop(p)
+    assert.equal(await bar(p).isHidden(), true)
+    await p.locator(PICKS).nth(0).click()
+    assert.deepEqual([await bar(p).isVisible(), await search(p).isHidden(), await listTop(p)], [true, true, top])
+    assert.deepEqual(await bar(p).locator('> *').allTextContents(), ['1 selected', 'Select all 3', 'Remove 1', 'Cancel'])
+    await p.locator(PICKS).nth(2).click({ modifiers: ['Shift'] })
+    assert.deepEqual(await ticked(p), [0, 1, 2])
+    await barButton(p, 'Cancel').click()
+    assert.deepEqual([await ticked(p), await bar(p).isHidden(), await search(p).isVisible()], [[], true, true])
+    await search(p).fill('Annika')
+    await p.locator(PICKS).nth(0).click()
+    await barButton(p, 'Select all 1').click()
+    assert.deepEqual(await ticked(p), [0])
+    await barButton(p, 'Cancel').click()
+    await search(p).fill('')
+    await p.locator(PICKS).nth(1).click()
+    await tab(p, 'Solved').click()
+    assert.deepEqual([await bar(p).isHidden(), await search(p).isVisible()], [true, true])
+    await tab(p, 'Recent').click()
+    assert.deepEqual(await ticked(p), [])
+  }))
+
+  it('Remove deletes the puzzle\'s copies, record and picture, keeps the site\'s save and notes, stays removed after a reload, and a move brings it back', () => withPage(async ({ p, open, add }) => {
+    await add('second', { metadata: { title: 'Second one', author: 'Sec' } })
+    await open('second')
+    await placeNote(p, [2.5, 2.5], '15')
+    await pickTool(p, 'normal')
+    await typeDigit(p, 4, 4, '5')
+    await saveAndCopy(p)
+    await drawn(p, 'second')
+    const siteBefore = await siteKeysOf(p, 'second')
+    assert.equal(siteBefore.some((key) => key.includes('notes')), true)
+    assert.equal((await gmKeysOf(p, 'second')).some((key) => key.startsWith('picture_')), true)
+    // Another puzzle is the open one: a removed puzzle that is open is played again by the reload's own save.
+    await play(p, open, 'first')
+    await openDialog(p)
+    assert.deepEqual((await titlesOf(p)).sort(), ['Second one', 'live attack'])
+    await p.locator(`${PUZZLE_HISTORY_DIALOG} li`).filter({ hasText: 'Second one' }).locator('.puzzle-history-pick').click()
+    await barButton(p, 'Remove 1').click()
+    assert.equal(await p.locator(ROWS).count(), 1)
+    assert.match(await p.locator(REMOVED_TEXT).textContent(), /^Removed 1 puzzle\. Undo/)
+    assert.deepEqual(await gmKeysOf(p, 'second'), ['removed_history-second'])
+    assert.deepEqual(await siteKeysOf(p, 'second'), siteBefore)
+    // The page's own copy run, and a reload, bring nothing back.
+    await p.reload({ waitUntil: 'load' })
+    await startPuzzle(p)
+    await saveAndCopy(p)
+    assert.deepEqual(await gmKeysOf(p, 'second'), ['removed_history-second'])
+    // A note changed with no move does not bring the progress back, nor copy the notes.
+    const notesKey = siteBefore.find((key) => key.includes('notes'))
+    await p.evaluate((key) => window.localStorage.setItem(key, `${window.localStorage.getItem(key)} `), notesKey)
+    await p.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pagehide')))
+    assert.deepEqual(await gmKeysOf(p, 'second'), ['removed_history-second'])
+    // A move does.
+    await open('second')
+    await typeDigit(p, 4, 5, '6')
+    await saveAndCopy(p)
+    assert.deepEqual(await gmKeysOf(p, 'second'), ['progress_history-second', 'record_history-second', 'svencodes_TextAnywhere_changes_history-second', 'svencodes_TextAnywhere_notes_history-second'])
+    await openDialog(p)
+    assert.equal(await p.locator(ROWS).count(), 2)
+  }))
+
+  it('Undo brings back everything as it was, picture and solved mark included', () => withPage(async ({ p, open, add }) => {
+    await playSolvedWithNote(p, open, add)
+    const keysBefore = await gmKeysOf(p, 'solve')
+    const values = () => p.evaluate((prefix) => Object.entries(window.localStorage).filter(([key]) => key.startsWith(prefix)).sort(), GM_PREFIX)
+    const before = await values()
+    await openDialog(p)
+    await p.locator(PICKS).nth(0).click()
+    await barButton(p, 'Remove 1').click()
+    await p.locator(REMOVED_TEXT).getByRole('button', { name: 'Undo' }).click()
+    assert.deepEqual([await statesOf(p), await p.locator(`${ROWS} .puzzle-history-tile img`).count(), await p.locator(`${ROWS} .puzzle-history-tick`).count()], [['Solved'], 1, 1])
+    assert.deepEqual(await gmKeysOf(p, 'solve'), keysBefore)
+    assert.deepEqual(await values(), before)
+    assert.equal(await p.locator(REMOVED_TEXT).textContent(), '')
+  }))
+
+  it('by keyboard, a tick box takes Space, the bar\'s buttons are reached in turn, and Remove and Undo work with Enter', () => withPage(async ({ p, open }) => {
+    await play(p, open, 'first')
+    await openDialog(p)
+    await p.locator(PICKS).nth(0).focus()
+    await p.keyboard.press('Space')
+    assert.deepEqual(await ticked(p), [0])
+    await p.locator(PICKS).nth(0).focus()
+    await p.keyboard.press('Shift+Tab')
+    const names = []
+    // From the tick box back to the bar's buttons, in the other direction, then forward.
+    await barButton(p, 'Select all 1').focus()
+    for (let i = 0; i < 2; i++) {
+      await p.keyboard.press('Tab')
+      names.push(await p.evaluate(() => document.activeElement.textContent.trim()))
+    }
+    assert.deepEqual(names, ['Remove 1', 'Cancel'])
+    await barButton(p, 'Remove 1').focus()
+    await p.keyboard.press('Enter')
+    assert.equal(await p.locator(ROWS).count(), 0)
+    assert.equal(await p.locator(PUZZLE_HISTORY_DIALOG).isVisible(), true)
+    await p.locator(REMOVED_TEXT).getByRole('button', { name: 'Undo' }).focus()
+    await p.keyboard.press('Enter')
+    assert.equal(await p.locator(ROWS).count(), 1)
+  }))
 })

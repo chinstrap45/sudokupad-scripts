@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Puzzle History
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.1.45
+// @version      0.1.47
 // @author       ChinStrap
 // @description  Keeps a copy of your saved progress and Text Anywhere notes in Tampermonkey's storage, outside the browser's site data, and offers to restore it.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/
@@ -1141,11 +1141,12 @@ ${stack}`;
     const last = keyList(newer);
     return last && JSON.stringify([...(keyList(older) ?? []).filter((key) => !last.includes(key)), ...last]);
   }
-  function nextCopy(key, text, held, now) {
+  function nextCopy(key, text, held, now, removedAt) {
     if (isProgress(key)) {
       const time = savedTime(text);
-      return time === null || held && time <= held.time ? null : { text, time };
+      return time === null || held && time <= held.time || removedAt !== void 0 && time <= removedAt ? null : { text, time };
     }
+    if (removedAt !== void 0 && key !== NOTES_INDEX_KEY) return null;
     const next = key === NOTES_INDEX_KEY ? mergedIndex(held?.text ?? "[]", text) : text;
     return next === null || held?.text === next ? null : { text: next, time: now };
   }
@@ -1296,21 +1297,66 @@ ${stack}`;
   var difficultyKey = (id) => `difficulty_${id}`;
   var difficultyOf = (id) => loadEnveloped(gmStore, { key: difficultyKey(id), read: readDifficulty }).value;
   var saveDifficulty = (id, difficulty) => saveEnveloped(gmStore, difficultyKey(id), difficulty);
+  var REMOVED_PREFIX = "removed_";
+  var removedKey = (puzzleId) => REMOVED_PREFIX + puzzleId;
+  function coveredKeys() {
+    const covered = /* @__PURE__ */ new Map();
+    for (const key of GM_listValues()) {
+      if (!key.startsWith(REMOVED_PREFIX) || isKeptSlot(key)) continue;
+      const id = key.slice(REMOVED_PREFIX.length);
+      const removal = loadEnveloped(gmStore, { key, read: (data) => isPlainObject(data) && Number.isFinite(data.time) && Array.isArray(data.keys) ? data : void 0 }).value;
+      if (removal) removal.keys.forEach((covers) => covered.set(covers, { id, time: removal.time }));
+    }
+    return covered;
+  }
+  function removePuzzles(rows) {
+    return rows.map(({ id, href, time }) => {
+      const keys = puzzleSavedKeys(id, href);
+      const own = [...keys, recordKey(id), PICTURE_PREFIX + id];
+      const saved = own.flatMap((key) => {
+        const raw = gmStore.getData(key);
+        return raw === null ? [] : [
+          /** @type {[string, unknown]} */
+          [key, raw]
+        ];
+      });
+      own.forEach((key) => budget.remove(key));
+      saveEnveloped(gmStore, removedKey(id), { time, keys });
+      return { id, saved };
+    });
+  }
+  function undoRemoval(removed) {
+    for (const { id, saved } of removed) {
+      for (const [key, raw] of saved) if (GM_getValue(key, null) === null) budget.write(key, raw);
+      budget.remove(removedKey(id));
+    }
+  }
   var savedText = (key) => window.localStorage.getItem(key);
   function copier(held) {
     const seen = /* @__PURE__ */ new Map();
-    return () => {
-      for (const [key, value] of refused) gmStore.setData(key, value);
+    const pass = () => {
+      const covered = coveredKeys();
       const storage = window.localStorage;
+      let dropped = false;
       for (let i = 0; i < storage.length; i++) {
         const key = storage.key(i);
         if (!isCopied(key) || held.has(key)) continue;
         const text = storage.getItem(key);
-        if (seen.get(key) === text) continue;
-        const next = nextCopy(key, text, backupOf(key), Date.now());
+        const removal = covered.get(key);
+        if (!removal && seen.get(key) === text) continue;
+        const next = nextCopy(key, text, backupOf(key), Date.now(), removal?.time);
         if (next) saveEnveloped(gmStore, key, next);
-        seen.set(key, text);
+        if (removal && next && isProgress(key)) {
+          budget.remove(removedKey(removal.id));
+          dropped = true;
+        }
+        if (!removal || next) seen.set(key, text);
       }
+      return dropped;
+    };
+    return () => {
+      for (const [key, value] of refused) gmStore.setData(key, value);
+      if (pass()) pass();
     };
   }
   function writeSaved(writes) {
@@ -1378,8 +1424,19 @@ ${stack}`;
     `${inBody(`.${PREFIX}line select`)} { margin-left: auto; border-color: transparent; color: ${SUDOKUPAD_PURPLE}; font-size: .85rem; }`,
     `${inBody("button:focus-visible")}, ${inBody("select:focus-visible")}, ${inBody("input:focus-visible")} { outline: 2px solid ${SUDOKUPAD_PURPLE} !important; outline-offset: -2px; }`,
     `${inBody("ul")} { height: min(24rem, 42vh); overflow-y: auto; margin: 0; padding: 0; list-style: none; }`,
-    `${inBody("li a")} { display: flex; align-items: center; gap: 12px; padding: 7px 6px; border-bottom: 1px solid ${DIALOG_RULE}; color: inherit; text-decoration: none; }`,
-    `${inBody("li a:hover")} { background: #f7f1fb; }`,
+    `${inBody("li")} { display: flex; align-items: center; border-bottom: 1px solid ${DIALOG_RULE}; }`,
+    `${inBody("li:hover")} { background: #f7f1fb; }`,
+    `${inBody("li a")} { display: flex; flex: 1; min-width: 0; align-items: center; gap: 12px; padding: 7px 6px; color: inherit; text-decoration: none; }`,
+    // The tick box is faint at rest and strong on the row under the pointer, a ticked row, or the box with the focus.
+    `${inBody(`.${PREFIX}pick`)} { flex: none; width: ${MIN_TARGET_PX}px; height: ${MIN_TARGET_PX}px; margin: 0; opacity: .35; accent-color: ${SUDOKUPAD_PURPLE}; cursor: pointer; }`,
+    `${inBody(`li:hover .${PREFIX}pick`)}, ${inBody(`.${PREFIX}pick:checked`)}, ${inBody(`.${PREFIX}pick:focus-visible`)} { opacity: 1; }`,
+    // The bar takes the search box's place at its height.
+    `${inBody(`.${PREFIX}bar`)} { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; box-sizing: border-box; margin: 0 0 6px; padding: 0 4px; }`,
+    `${inBody(`.${PREFIX}bar`)}[hidden], ${inBody("input[type=search]")}[hidden] { display: none; }`,
+    `${inBody(`.${PREFIX}bar button`)} { ${LINK_BUTTON} padding: 0 4px !important; }`,
+    `${inBody(`.${PREFIX}bar .${PREFIX}remove`)} { display: inline-flex !important; align-items: center; gap: 5px; padding: 0 10px !important; border: 1px solid #c0392b !important; border-radius: 8px !important; color: #b02a1c !important; font-weight: 700 !important; }`,
+    `${inBody(`.${PREFIX}bar .${PREFIX}remove svg`)} { width: 14px; height: 14px; }`,
+    `${inBody(`.${PREFIX}count`)} { font-weight: 700; margin-right: auto; }`,
     `${inBody("li a:focus-visible")} { outline: 2px solid ${SUDOKUPAD_PURPLE}; outline-offset: -2px; }`,
     // Where the puzzle's picture goes.
     `${inBody(`.${PREFIX}tile`)} { position: relative; flex: none; box-sizing: border-box; width: 56px; height: 56px; border: 1px solid #ddd; border-radius: 5px; background: #f6f6f6; }`,
@@ -1400,7 +1457,9 @@ ${stack}`;
     // The bottom row: Help and the version at its left, the buttons at its right.
     `.${PREFIX}help { display: flex; align-items: baseline; gap: 6px; margin-right: auto; font-size: .8rem; color: ${TITLE_MUTED}; }`,
     `.${PREFIX}help a { color: ${TITLE_MUTED} !important; line-height: ${MIN_TARGET_PX}px; }`,
-    `.${PREFIX}help .${PREFIX}version { margin: 0; }`
+    `.${PREFIX}help .${PREFIX}version { margin: 0; }`,
+    `.${PREFIX}removed:empty { display: none; }`,
+    `.${PREFIX}help button { ${LINK_BUTTON} padding: 0 4px !important; text-decoration: underline !important; }`
   ].join("\n");
   function element(tag, className, text, ...children) {
     const node = document.createElement(tag);
@@ -1408,6 +1467,19 @@ ${stack}`;
     if (text) node.textContent = text;
     node.append(...children);
     return node;
+  }
+  function binIcon() {
+    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    svg.setAttribute("viewBox", "0 0 16 16");
+    svg.setAttribute("aria-hidden", "true");
+    const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+    path.setAttribute("d", "M3 4h10M6 4V2.5h4V4M4.5 4l.6 9.5h5.8l.6-9.5M7 6.5v5M9 6.5v5");
+    path.setAttribute("fill", "none");
+    path.setAttribute("stroke", "currentColor");
+    path.setAttribute("stroke-width", "1.4");
+    path.setAttribute("stroke-linecap", "round");
+    svg.append(path);
+    return svg;
   }
   function starsElement({ level, estimated }) {
     const name = estimated ? `Setter's estimate: ${level} of ${MAX_LEVEL}` : `Logic Masters difficulty ${level} of ${MAX_LEVEL}`;
@@ -1418,7 +1490,18 @@ ${stack}`;
     stars.setAttribute("aria-label", name);
     return stars;
   }
-  function rowElement(now, row) {
+  function pickElement(row, ticked, onPick) {
+    const box = (
+      /** @type {HTMLInputElement} */
+      element("input", "pick", "")
+    );
+    box.type = "checkbox";
+    box.checked = ticked;
+    box.setAttribute("aria-label", `Select ${row.title || "puzzle"}`);
+    box.addEventListener("click", (event) => onPick(row, box.checked, event.shiftKey));
+    return box;
+  }
+  function rowElement(now, row, picked, onPick) {
     const { title, setter, href, shortid, difficulty, state, time } = row;
     const unknown = !title && state === "Not known";
     const tile = element("span", "tile", "");
@@ -1441,9 +1524,9 @@ ${stack}`;
       element("a", unknown ? "unknown" : "", "", tile, about, date)
     );
     link.href = href;
-    return element("li", "", "", link);
+    return element("li", "", "", pickElement(row, picked.has(row), onPick), link);
   }
-  function showList(body, rows, now, { findButton, titles }) {
+  function showList(body, rows, now, { findButton, titles, undoSlot, readRows }) {
     const search = element("input", "search", "");
     Object.assign(search, { type: "search", placeholder: "Search title or setter" });
     search.setAttribute("aria-label", search.placeholder);
@@ -1455,13 +1538,80 @@ ${stack}`;
     const list = element("ul", "", "");
     let open = TABS[0];
     const buttons = TABS.map((tab) => {
-      const button = element("button", "tab", tab, element("span", "", ""));
-      button.setAttribute("type", "button");
-      button.addEventListener("click", () => show(tab));
-      return button;
+      const button2 = element("button", "tab", tab, element("span", "", ""));
+      button2.setAttribute("type", "button");
+      button2.addEventListener("click", () => show(tab));
+      return button2;
     });
     let shown = [];
     const items = /* @__PURE__ */ new Map();
+    const picked = /* @__PURE__ */ new Set();
+    let lastPicked;
+    const count = element("span", "count", "");
+    const button = (className, text, press) => {
+      const each = element("button", className, text);
+      each.setAttribute("type", "button");
+      each.addEventListener("click", press);
+      return each;
+    };
+    const selectAll = button("all", "", () => {
+      shown.forEach((row) => picked.add(row));
+      paintPicks();
+    });
+    const remove = button("remove", "", () => removeTicked());
+    const removeText = document.createTextNode("");
+    remove.append(binIcon(), removeText);
+    const bar = element("div", "bar", "", count, selectAll, remove, button("cancel", "Cancel", () => {
+      clearPicks();
+      search.focus();
+    }));
+    bar.hidden = true;
+    bar.setAttribute("role", "group");
+    bar.setAttribute("aria-label", "Selected puzzles");
+    const paintPicks = () => {
+      for (const row of shown) {
+        const box = items.get(row)?.querySelector("input");
+        if (box) box.checked = picked.has(row);
+      }
+      const some = picked.size > 0;
+      if (some && bar.hidden) bar.style.height = `${search.offsetHeight}px`;
+      bar.hidden = !some;
+      search.hidden = some;
+      count.textContent = `${picked.size} selected`;
+      selectAll.textContent = `Select all ${shown.length}`;
+      removeText.data = `Remove ${picked.size}`;
+    };
+    const clearPicks = () => {
+      picked.clear();
+      lastPicked = void 0;
+      paintPicks();
+    };
+    const onPick = (row, on, shift) => {
+      const from = shown.indexOf(lastPicked);
+      const rangeEnd = shown.indexOf(row);
+      const touched = shift && from >= 0 ? shown.slice(Math.min(from, rangeEnd), Math.max(from, rangeEnd) + 1) : [row];
+      touched.forEach((each) => picked[on ? "add" : "delete"](each));
+      lastPicked = row;
+      paintPicks();
+    };
+    const reload = () => {
+      rows.splice(0, rows.length, ...readRows());
+      clearPicks();
+      draw();
+    };
+    const removeTicked = () => {
+      const removed = removePuzzles([...picked]);
+      const said = `Removed ${removed.length} ${removed.length === 1 ? "puzzle" : "puzzles"}. `;
+      const undo = button("undo", "Undo", () => {
+        undoRemoval(removed);
+        undoSlot.replaceChildren();
+        reload();
+        search.focus();
+      });
+      undoSlot.replaceChildren(said, undo, " \xB7 ");
+      reload();
+      search.focus();
+    };
     const offerFind = () => {
       const hidden = titles.off || !shown.some(needsTitle);
       if (hidden && document.activeElement === findButton) findButton.nextElementSibling.focus();
@@ -1484,15 +1634,17 @@ ${stack}`;
         sort.value
       );
       items.clear();
-      shown.forEach((row) => items.set(row, rowElement(now, row)));
+      shown.forEach((row) => items.set(row, rowElement(now, row, picked, onPick)));
       list.replaceChildren(...shown.length > 0 ? items.values() : [emptyElement(counts)]);
+      for (const row of picked) if (!shown.includes(row)) picked.delete(row);
+      paintPicks();
       offerFind();
     };
     const answered = (row) => {
       const item = items.get(row);
       if (item) {
         const focused = item.contains(document.activeElement);
-        const next = rowElement(now, row);
+        const next = rowElement(now, row, picked, onPick);
         item.replaceWith(next);
         items.set(row, next);
         if (focused) next.querySelector("a").focus();
@@ -1513,6 +1665,8 @@ ${stack}`;
     };
     const show = (tab) => {
       open = tab;
+      picked.clear();
+      lastPicked = void 0;
       draw();
       list.scrollTop = 0;
     };
@@ -1544,7 +1698,7 @@ ${stack}`;
     draw();
     const { bytes, warn, full } = storageState();
     if (full || warn) body.append(element("p", "storage", full ? FULL_LINE : warnLine(bytes)));
-    body.append(search, element("div", "line", "", element("div", "tabs", "", ...buttons), sort), list);
+    body.append(search, bar, element("div", "line", "", element("div", "tabs", "", ...buttons), sort), list);
     const redraw = (id) => {
       const row = rows.find((each) => each.id === id);
       if (row) answered(row);
@@ -1554,7 +1708,10 @@ ${stack}`;
   function joinBottomRow(dialog, version) {
     const small = dialog.querySelector(`.${PREFIX}version`);
     small.textContent = `v${version}`;
-    dialog.querySelector(".dialog-options").prepend(element("span", "help", "", dialog.querySelector(`.${PREFIX}bottom-row a`), " \xB7 ", small));
+    const undoSlot = element("span", "removed", "");
+    undoSlot.setAttribute("role", "status");
+    dialog.querySelector(".dialog-options").prepend(element("span", "help", "", undoSlot, dialog.querySelector(`.${PREFIX}bottom-row a`), " \xB7 ", small));
+    return undoSlot;
   }
   function createDialog(guard, { name, version, copy, dropOld }) {
     const entry = guard.features.settings;
@@ -1598,15 +1755,16 @@ ${stack}`;
         /** @type {HTMLElement} */
         body.closest(".dialog")
       );
+      const undoSlot = joinBottomRow(dialog, version);
+      const readRows = () => puzzleRows(allCopies(), recordOf, difficultyOf);
       const list = showList(body, rows, Date.now(), { findButton: (
         /** @type {HTMLButtonElement} */
         dialog.querySelector(".dialog-options button")
-      ), titles });
+      ), titles, undoSlot, readRows });
       find = list.find;
       drawn.then(() => {
         if (body.isConnected) list.redraw(String(Framework.app.puzzle.puzzleId));
       });
-      joinBottomRow(dialog, version);
       wireDialog(dialog, { buttons, off: guard.off, name, acts: { feature: entry } }, { doc: document, win: window });
     };
   }
@@ -1873,7 +2031,7 @@ ${stack}`;
   }
 
   // src/puzzle-history/puzzle-history.js
-  var VERSION = "0.1.45";
+  var VERSION = "0.1.47";
   var SCRIPT_ID = "puzzle-history";
   var SCRIPT_NAME = "Puzzle History";
   var COPY_EVERY_MS = 6e4;
