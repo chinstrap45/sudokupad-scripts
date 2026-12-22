@@ -118,10 +118,15 @@ export function createPictures ({ feature, held }) {
     if (id !== openId() || !canDraw()) return
     savePicture(id, { url: await rasterOf(text), of })
   }
+  // A decode the page's leaving aborts fails as an EncodingError while the page is hidden. That is no change of SudokuPad's: the next draw tries again.
+  const skipped = (error) => {
+    if (error?.name === 'EncodingError' && document.hidden) return
+    feature.skip(error)
+  }
   return {
     // Draws the open puzzle's picture if its progress has changed. One draw at a time; a failed one turns the pictures off.
     draw () {
-      if (!feature.off) drawing = drawing.then(draw).catch((error) => feature.skip(error))
+      if (!feature.off) drawing = drawing.then(draw).catch(skipped)
       return drawing
     },
     // A puzzle in Older keeps no picture. The open one is being played, or has just been opened to draw it.

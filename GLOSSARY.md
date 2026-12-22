@@ -303,12 +303,15 @@ Behavior: the README's script notes.
   until it is played again; the other tabs are **Recent** and, splitting it by state, In progress, Solved and Not known.
 - **picture** — the small raster of a board in a row of the **puzzle list**: what the solver saw when it was drawn, never what
   fog hid then. A puzzle in **Older** keeps none.
+- **puzzle file** — the `puzzle-history-<date>.json` that **Save all** or the bar's **Save n to a file** writes from the **puzzle list**
+  and **Load a file** reads back: each puzzle's **backup copy** with its notes, title, setter, link, solved mark and **difficulty**, and
+  no **picture**. A load stops before the puzzle that would take the script past 40 MB.
 - **Puzzle History** — the script `puzzle-history.user.js`. It keeps a **backup copy** of each puzzle's saved progress, and of
   Text Anywhere's notes, outside the browser's site data, so clearing that data loses nothing it has copied.
   _Avoid_: Progress Backup.
 - **puzzle list** — Puzzle History's list of the puzzles that have a **backup copy** of their saved progress, each with what is
   known of it: its title and setter, whether it is solved, its **difficulty** and when it was last played.
 - **restore** — putting a **backup copy** back as the puzzle's saved progress, offered when a puzzle opens with no saved progress
-  of its own.
+  of its own, or with one older than the copy, as a copy loaded from a **puzzle file** is.
 - **setter's estimate** — the **difficulty** a puzzle's setter guessed, which its Logic Masters page shows until players have
   rated it.

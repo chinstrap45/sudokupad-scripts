@@ -8,6 +8,7 @@ import { budget, copier, hasRefused } from './backups.js'
 import { createBudget, LIMIT_BYTES, storedSize, WARN_BYTES } from './budget.js'
 import { isCopied, nextCopy, puzzleCopies, restoreWrites, savedMoves, savedTime } from './copies.js'
 import { createDialog, FULL_LINE } from './dialog.js'
+import { fileName, fileText, mergePuzzle, PROBLEMS, readFile } from './file.js'
 import { readPuzzlePage, recordDifficulty } from './logic-masters.js'
 import { createPictures } from './pictures.js'
 import { filterRows, isInTab, puzzleRows, readDifficulty, relativeDate, rowState, sortRows, tabCounts } from './puzzle-list.js'
@@ -16,7 +17,7 @@ import { offerRestore, RESTORE_BAR_CLASS } from './restore-bar.js'
 import { addTopButton, TOP_BUTTON_CLASS } from './top-button.js'
 
 // GM_info is not granted, so the script cannot read @version; keep this equal to it.
-const VERSION = '0.1.50'
+const VERSION = '0.1.61'
 // A plain string constant on its own line, which guardId matches.
 const SCRIPT_ID = 'puzzle-history'
 const SCRIPT_NAME = 'Puzzle History'
@@ -67,7 +68,7 @@ function removeTopButton () {
 const scriptGuard = createGuard({ script: SCRIPT_ID, name: SCRIPT_NAME, version: VERSION, features: FEATURES })
 
 // The script's exports: the built file's module.exports holds the same names.
-export { VERSION, READERS, FEATURES, createBudget, storedSize, WARN_BYTES, LIMIT_BYTES, isCopied, nextCopy, puzzleCopies, restoreWrites, savedTime, savedMoves, rowState, puzzleRows, filterRows, isInTab, tabCounts, sortRows, relativeDate, readPuzzlePage, readDifficulty }
+export { VERSION, READERS, FEATURES, createBudget, storedSize, WARN_BYTES, LIMIT_BYTES, isCopied, nextCopy, puzzleCopies, restoreWrites, savedTime, savedMoves, rowState, puzzleRows, filterRows, isInTab, tabCounts, sortRows, relativeDate, readPuzzlePage, readDifficulty, fileName, fileText, mergePuzzle, PROBLEMS, readFile }
 
 function startBackups () {
   const { backup, records, restore, settings, topButton, welcomeBar } = scriptGuard.features

@@ -55,7 +55,7 @@ for (const puzzle of PUZZLES.toReversed()) {
   })
   // The board's picture is drawn when the list opens.
   await openScriptDialog(p, 'Puzzle History', PUZZLE_HISTORY_DIALOG)
-  await p.locator(`${PUZZLE_HISTORY_DIALOG} .puzzle-history-tile img`).first().waitFor()
+  await p.locator(`${PUZZLE_HISTORY_DIALOG} .puzzle-history-picture img`).first().waitFor()
   await closeDialogWith(p, 'Close', PUZZLE_HISTORY_DIALOG)
 }
 
@@ -78,7 +78,7 @@ await startPuzzle(p)
 await p.addStyleTag({ content: '#svenpeek { display: none !important }' })
 await openScriptDialog(p, 'Puzzle History', PUZZLE_HISTORY_DIALOG)
 await p.locator(`${PUZZLE_HISTORY_DIALOG} li a`).first().waitFor()
-await p.locator(`${PUZZLE_HISTORY_DIALOG} .puzzle-history-tile img`).last().waitFor()
+await p.locator(`${PUZZLE_HISTORY_DIALOG} .puzzle-history-picture img`).last().waitFor()
 await p.mouse.move(0, 0)
 // The dialog, with the page around it, in the card's 16:10, centered on the dialog.
 const box = await p.locator('.dialog').boundingBox()

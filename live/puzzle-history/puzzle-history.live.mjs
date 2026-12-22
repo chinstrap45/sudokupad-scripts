@@ -5,6 +5,7 @@
 import { describe, it } from 'node:test'
 import { anchor, estimate, lmdPage } from '../../test/lmd-page.js'
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import { clickCell, pickTool, placeNote, texts } from '../board.mjs'
 import { ERROR_LOG_KEY, gotoPuzzle, newPage, PICTURE_CONTEXT, saveSettings, startPuzzle } from '../page.mjs'
 import { CLASSIC_SOLUTION, puzzleData, puzzleIdFor, answerTagManager } from '../puzzles.mjs'
@@ -30,11 +31,11 @@ const SHORT_ID = 'backupshortid'
 const browser = useBrowser()
 
 // A page with the two scripts on every load, and `open(id)`, which opens a built puzzle and gets it past Start Puzzle.
-/** @param {(tools: any) => Promise<unknown>} body @param {{ scripts?: import('../session.mjs').Script[] }} [options] */
-async function withPage (body, { scripts = ['puzzle-history.user.js', 'text-anywhere.user.js'] } = {}) {
+/** @param {(tools: any) => Promise<unknown>} body @param {{ scripts?: import('../session.mjs').Script[], expectedSkips?: RegExp[] }} [options] */
+async function withPage (body, { scripts = ['puzzle-history.user.js', 'text-anywhere.user.js'], expectedSkips } = {}) {
   const context = await browser().newContext(PICTURE_CONTEXT)
   try {
-    const { p, errors } = await newPage(context)
+    const { p, errors } = await newPage(context, { expectedSkips })
     await answerTagManager(p)
     await p.route(EMPTY_PAGE, (route) => route.fulfill({ status: 200, contentType: 'text/html', body: '<!DOCTYPE html>' }))
     await installAtIdle(p, scripts)
@@ -81,6 +82,7 @@ async function typeDigitKept (p, row, col, digit) {
 }
 
 const ROWS = `${PUZZLE_HISTORY_DIALOG} li a`
+const fileButton = (p, name) => p.locator(`${PUZZLE_HISTORY_DIALOG} .puzzle-history-search-row`).getByRole('button', { name })
 const openDialog = (p) => openScriptDialog(p, 'Puzzle History', PUZZLE_HISTORY_DIALOG)
 // Each row as [title, setter line, state, difficulty, date], an absent part being null. The difficulty is stars, so it reads by its accessible name.
 const rowTexts = (p) => p.locator(ROWS).evaluateAll((links) => links.map((link) =>
@@ -239,6 +241,8 @@ describe('Puzzle History', { concurrency: 3 }, () => {
     const styleOf = (selector, property) => p.locator(selector).first().evaluate((el, name) => window.getComputedStyle(el)[name], property)
     assert.equal(await styleOf('.dialog', 'backgroundColor'), 'rgb(255, 255, 255)')
     assert.equal(await styleOf(`${PUZZLE_HISTORY_DIALOG} .puzzle-history-title`, 'color'), 'rgb(0, 0, 0)')
+    // The file buttons are the link buttons of the rest of the list, on the same white.
+    assert.deepEqual(await fileButton(p, 'Save all').evaluate((el) => { const style = window.getComputedStyle(el); return [style.color, style.backgroundColor, style.borderTopWidth] }), ['rgb(106, 27, 154)', 'rgba(0, 0, 0, 0)', '0px'])
   }))
 
   it('by keyboard alone, the search, the tabs, the sort, a row, Help and Close are all reached and used', () => withPage(async ({ p, open, ids }) => {
@@ -246,14 +250,14 @@ describe('Puzzle History', { concurrency: 3 }, () => {
     await openDialog(p)
     const focused = () => p.evaluate(() => document.activeElement.getAttribute('aria-label') ?? document.activeElement.textContent)
     const stops = []
-    for (let i = 0; i < 11; i++) {
+    for (let i = 0; i < 13; i++) {
       await p.keyboard.press('Tab')
       stops.push(await focused())
     }
-    const [searchStop, recent, inProgress, solved, notKnown, older, sort, pick, row, help, close] = stops
+    const [searchStop, saveAll, loadFile, recent, inProgress, solved, notKnown, older, sort, pick, row, help, close] = stops
     assert.match(pick, /^Select .*live attack/)
-    assert.deepEqual([searchStop, recent, inProgress, solved, notKnown, older, sort, help, close.trim()],
-      ['Search title or setter', 'Recent1', 'In progress1', 'Solved0', 'Not known0', 'Older0', 'Sort by', 'Help', 'Close'])
+    assert.deepEqual([searchStop, saveAll, loadFile, recent, inProgress, solved, notKnown, older, sort, help, close.trim()],
+      ['Search title or setter', 'Save all', 'Load a file', 'Recent1', 'In progress1', 'Solved0', 'Not known0', 'Older0', 'Sort by', 'Help', 'Close'])
     assert.match(row, /live attack/)
     await p.locator(`${TAB}`).nth(4).focus()
     await p.keyboard.press('Enter')
@@ -905,6 +909,37 @@ describe('Puzzle History: board pictures', { concurrency: 3 }, () => {
     assert.deepEqual([await copiedReplay(p, 'first'), await p.evaluate(() => window.__draws)], [await replayOf(p, 'first'), 0])
   }))
 
+  // A decode the page's leaving aborts fails as Chrome fails it: an EncodingError.
+  const failDecodes = (p) => p.evaluate(() => {
+    window.Image.prototype.decode = () => Promise.reject(new DOMException('The source image cannot be decoded.', 'EncodingError'))
+  })
+  const errorLogOf = async (p) => JSON.parse(await saved(p, ERROR_LOG_KEY) ?? '[]')
+
+  it('a picture whose decode is aborted as the page is left logs nothing', () => withPage(async ({ p, open }) => {
+    await open('first')
+    await typeDigitKept(p, 1, 2, '5')
+    await failDecodes(p)
+    // The page is hidden for good, as one being left is.
+    await p.evaluate(() => {
+      Framework.app.puzzle.saveProgress(true)
+      Object.defineProperty(document, 'hidden', { configurable: true, get: () => true })
+      document.dispatchEvent(new Event('visibilitychange'))
+    })
+    // A "nothing happened" window, as drawAttempt's: a draw that fails logs within it.
+    await p.waitForTimeout(700)
+    assert.deepEqual(await errorLogOf(p), [])
+    assert.equal(await pictureUrl(p, 'first'), undefined)
+  }))
+
+  it('a picture that cannot be decoded on a page that stays open is logged, and the pictures turn off', () => withPage(async ({ p, open }) => {
+    await open('first')
+    await typeDigitKept(p, 1, 2, '5')
+    await failDecodes(p)
+    await hideAndShow(p)
+    assert.equal(await settle(async () => (await errorLogOf(p)).length, 1), 1)
+    assert.deepEqual((await errorLogOf(p)).map(({ feature, message }) => [feature, message]), [['board pictures', 'The source image cannot be decoded.']])
+  }, { expectedSkips: [/board pictures skipped because SudokuPad changed: EncodingError/] }))
+
   it('a puzzle in Older has its picture deleted, and opening it draws a new one', () => withPage(async ({ p, open }) => {
     await open('first')
     await typeDigitKept(p, 4, 4, '5')
@@ -926,7 +961,7 @@ describe('Puzzle History: board pictures', { concurrency: 3 }, () => {
     await drawAttempt(p)
     assert.deepEqual([await pictureUrl(p, 'first'), await copiedReplay(p, 'first')], [undefined, await replayOf(p, 'first')])
     await openDialog(p)
-    assert.match(await p.locator(`${PUZZLE_HISTORY_DIALOG} .puzzle-history-storage`).textContent(), /^Puzzle History holds \d+ MB\. All your Tampermonkey scripts share about 64 MB in Chrome.*Older/)
+    assert.match(await p.locator(`${PUZZLE_HISTORY_DIALOG} .puzzle-history-storage`).textContent(), /^Puzzle History holds \d+ MB\. All your Tampermonkey scripts share about 64 MB in Chrome.*save older puzzles to a file, then remove them\.$/)
   }, { scripts: [smallLimits(20000, 1000000)] }))
 
   it('at the limit a copy is refused and said once, nothing held changes, and once there is room the next run takes it', () => withPage(async ({ p, open }) => {
@@ -987,7 +1022,7 @@ describe('Puzzle History: removing', { concurrency: 3 }, () => {
     assert.equal(await bar(p).isHidden(), true)
     await p.locator(PICKS).nth(0).click()
     assert.deepEqual([await bar(p).isVisible(), await search(p).isHidden(), await listTop(p)], [true, true, top])
-    assert.deepEqual(await bar(p).locator('> *').allTextContents(), ['1 selected', 'Select all 3', 'Remove 1', 'Cancel'])
+    assert.deepEqual(await bar(p).locator('> *').allTextContents(), ['1 selected', 'Select all 3', 'Save 1 to a file', 'Remove 1', 'Cancel'])
     await p.locator(PICKS).nth(2).click({ modifiers: ['Shift'] })
     assert.deepEqual(await ticked(p), [0, 1, 2])
     await barButton(p, 'Cancel').click()
@@ -1075,6 +1110,16 @@ describe('Puzzle History: removing', { concurrency: 3 }, () => {
     assert.equal(await p.locator(REMOVED_TEXT).textContent(), '')
   }))
 
+  it('Undo after a removal is drawn as a link: no border and no background', () => withPage(async ({ p, open }) => {
+    await play(p, open, 'first')
+    await openDialog(p)
+    await p.locator(PICKS).nth(0).click()
+    await barButton(p, 'Remove 1').click()
+    const look = (locator) => locator.evaluate((node) => { const style = window.getComputedStyle(node); return [style.borderTopWidth, style.backgroundColor, style.backgroundImage] })
+    const none = ['0px', 'rgba(0, 0, 0, 0)', 'none']
+    assert.deepEqual(await look(p.locator(REMOVED_TEXT).getByRole('button', { name: 'Undo' })), none)
+  }))
+
   it('Undo at the limit leaves a puzzle whose values do not fit removed, with its marker, and says so', () => withPage(async ({ p, open }) => {
     await play(p, open, 'first')
     await openDialog(p)
@@ -1104,11 +1149,11 @@ describe('Puzzle History: removing', { concurrency: 3 }, () => {
     const names = []
     // From the tick box back to the bar's buttons, in the other direction, then forward.
     await barButton(p, 'Select all 1').focus()
-    for (let i = 0; i < 2; i++) {
+    for (let i = 0; i < 3; i++) {
       await p.keyboard.press('Tab')
       names.push(await p.evaluate(() => document.activeElement.textContent.trim()))
     }
-    assert.deepEqual(names, ['Remove 1', 'Cancel'])
+    assert.deepEqual(names, ['Save 1 to a file', 'Remove 1', 'Cancel'])
     await barButton(p, 'Remove 1').focus()
     await p.keyboard.press('Enter')
     assert.equal(await p.locator(ROWS).count(), 0)
@@ -1116,5 +1161,296 @@ describe('Puzzle History: removing', { concurrency: 3 }, () => {
     await p.locator(REMOVED_TEXT).getByRole('button', { name: 'Undo' }).focus()
     await p.keyboard.press('Enter')
     assert.equal(await p.locator(ROWS).count(), 1)
+  }))
+})
+
+const FILE_INPUT = `${PUZZLE_HISTORY_DIALOG} input[type=file]`
+const BOTTOM_NOTE = '.puzzle-history-removed'
+// Presses a button that saves a file, and returns the file's name and text.
+async function downloaded (p, press) {
+  const [download] = await Promise.all([p.waitForEvent('download'), press()])
+  return { name: download.suggestedFilename(), text: readFileSync(await download.path(), 'utf8') }
+}
+const saveAll = (p) => downloaded(p, () => fileButton(p, 'Save all').click())
+const loadFile = (p, text) => p.locator(FILE_INPUT).setInputFiles({ name: 'puzzle-history.json', mimeType: 'application/json', buffer: Buffer.from(text) })
+const said = (p) => p.locator(BOTTOM_NOTE).textContent()
+const idsIn = (text) => JSON.parse(text).puzzles.map(({ id }) => id).sort()
+// What the script holds, as every key and value, and what SudokuPad's own storage holds.
+const gmEntries = (p) => p.evaluate((prefix) => Object.entries(window.localStorage).filter(([key]) => key.startsWith(prefix)).sort(), GM_PREFIX)
+const siteEntries = (p) => p.evaluate((prefix) => Object.entries(window.localStorage).filter(([key]) => !key.startsWith(prefix)).sort(), GM_PREFIX)
+// The bytes the script counts itself as holding, which are those of each key and of each value as JSON inside JSON, of the keys that hold `include` and do not start `exclude`.
+const gmBytes = (p, include = '', exclude = '\0') => p.evaluate(([prefix, wanted, left]) => {
+  const size = (text) => new TextEncoder().encode(text).length
+  return Object.entries(window.localStorage)
+    .filter(([key]) => key.startsWith(prefix) && key.includes(wanted) && !key.slice(prefix.length).startsWith(left))
+    .reduce((sum, [key, value]) => sum + size(key.slice(prefix.length)) + size(JSON.stringify(value)), 0)
+}, [GM_PREFIX, include, exclude])
+const setDifficulty = (p, name, difficulty) => p.evaluate(([prefix, id, saved]) => window.localStorage.setItem(`${prefix}difficulty_${id}`, JSON.stringify({ v: 0, data: saved })), [GM_PREFIX, `history-${name}`, difficulty])
+
+describe('Puzzle History: files', { concurrency: 3 }, () => {
+  it('Save all and Load a file are there with an empty list, and Save all says it has nothing to save', () => withPage(async ({ p, open }) => {
+    await open('first')
+    await p.evaluate((prefix) => Object.keys(window.localStorage).filter((key) => key.startsWith(prefix) && /(progress|record)_/.test(key)).forEach((key) => window.localStorage.removeItem(key)), GM_PREFIX)
+    await openDialog(p)
+    assert.equal(await p.locator(ROWS).count(), 0)
+    assert.deepEqual(await p.locator(`${PUZZLE_HISTORY_DIALOG} .puzzle-history-search-row`).locator('input[type=search], button').evaluateAll((nodes) => nodes.map((node) => node.getAttribute('aria-label') ?? node.textContent)), ['Search title or setter', 'Save all', 'Load a file'])
+    // At the right of the search box, on its row.
+    const [box, saveBox] = await Promise.all([search(p).boundingBox(), fileButton(p, 'Save all').boundingBox()])
+    assert.equal(saveBox.x >= box.x + box.width - 1 && Math.abs(saveBox.y + saveBox.height / 2 - box.y - box.height / 2) < box.height, true)
+    await fileButton(p, 'Save all').click()
+    assert.match(await said(p), /^No puzzle to save/)
+  }))
+
+  it('Save all writes every puzzle of every tab whatever the search says, with no picture and nothing removed; saving the ticked ones writes only those', () => withPage(async ({ p, open, add }) => {
+    await add('ann', { metadata: { title: 'Ann\'s', author: 'Annika' } })
+    await add('old', { metadata: { title: 'Old one', author: 'Cy' } })
+    await play(p, open, 'old')
+    await play(p, open, 'ann')
+    await placeNote(p, [2.5, 2.5], '15')
+    await saveAndCopy(p)
+    await drawn(p, 'ann')
+    await p.goto(EMPTY_PAGE)
+    await backdate(p, 'old', 100)
+    await setDifficulty(p, 'ann', { level: 4, estimated: true })
+    await open('first')
+    await openDialog(p)
+    assert.deepEqual(await tabTexts(p), ['Recent1', 'In progress1', 'Solved0', 'Not known0', 'Older1'])
+    await search(p).fill('zzz')
+    const before = await gmEntries(p)
+    const { name, text } = await saveAll(p)
+    assert.match(name, /^puzzle-history-\d{4}-\d\d-\d\d\.json$/)
+    assert.deepEqual(idsIn(text), ['history-ann', 'history-old'])
+    assert.equal(/data:image|picture/.test(text), false, 'no picture is in the file')
+    const ann = JSON.parse(text).puzzles.find(({ id }) => id === 'history-ann')
+    assert.deepEqual([ann.record.title, ann.record.setter, ann.difficulty, typeof ann.progress.text, typeof ann.notes.text], ['Ann\'s', 'Annika', { level: 4, estimated: true }, 'string', 'string'])
+    assert.match(await said(p), /^Saved 2 puzzles/)
+    assert.deepEqual(await gmEntries(p), before)
+    // The ticked ones: a file of one, and the list as it was.
+    await search(p).fill('')
+    await p.locator(PICKS).nth(0).click()
+    assert.deepEqual(await bar(p).locator('> *').allTextContents(), ['1 selected', 'Select all 1', 'Save 1 to a file', 'Remove 1', 'Cancel'])
+    const ticked1 = await downloaded(p, () => barButton(p, 'Save 1 to a file').click())
+    assert.deepEqual(idsIn(ticked1.text), ['history-ann'])
+    assert.deepEqual([await tabTexts(p), await titlesOf(p)], [['Recent1', 'In progress1', 'Solved0', 'Not known0', 'Older1'], ['Ann\'s']])
+    assert.deepEqual(await gmEntries(p), before)
+  }))
+
+  it('a file saved in one profile and loaded in an empty one gives the same list, less the pictures, and writes nothing to SudokuPad\'s storage', () => withPage(async ({ p, open, add }) => {
+    await add('first', { metadata: { title: 'First <i>one</i>', author: 'Fay' } })
+    await playSolvedWithNote(p, open, add)
+    await play(p, open, 'first')
+    await setDifficulty(p, 'first', { level: 2, estimated: false })
+    await openDialog(p)
+    const rows = await rowTexts(p)
+    const tabs = await tabTexts(p)
+    assert.deepEqual(rows.map(([, , state]) => state), ['In progress', 'Solved'])
+    const { text } = await saveAll(p)
+    await withPage(async ({ p: other, open: openOther }) => {
+      await openOther('second')
+      await openDialog(other)
+      assert.equal(await other.locator(ROWS).count(), 0)
+      const site = await siteEntries(other)
+      await loadFile(other, text)
+      await other.locator(ROWS).first().waitFor()
+      assert.deepEqual([await rowTexts(other), await tabTexts(other)], [rows, tabs])
+      assert.equal(await said(other), 'Loaded 2 puzzles \u00b7 ')
+      assert.equal(await other.locator('.dialog').count(), 1)
+      assert.equal(await other.locator(`${ROWS} img`).count(), 0)
+      assert.equal(await other.locator(`${ROWS} .puzzle-history-tick`).count(), 1)
+      assert.deepEqual(await siteEntries(other), site)
+      // Kept: the list is the same after a reload.
+      await other.reload({ waitUntil: 'load' })
+      await startPuzzle(other)
+      await openDialog(other)
+      assert.deepEqual(await rowTexts(other), rows)
+    })
+  }))
+
+  it('for a puzzle in both places the newer progress and its notes stay, solved in either stays solved, and what one lacks comes from the other', () => withPage(async ({ p, open, add }) => {
+    await playSolvedWithNote(p, open, add)
+    await openDialog(p)
+    const { text } = await saveAll(p)
+    await withPage(async ({ p: other, open: openOther, add: addOther }) => {
+      await addOther('solve', NEARLY_SOLVED)
+      await openOther('solve')
+      await placeNote(other, [4.5, 4.5], '29')
+      await pickTool(other, 'normal')
+      // A wrong digit in the one cell that is no given.
+      await typeDigitKept(other, 0, 2, CLASSIC_SOLUTION[2] === '1' ? '2' : '1')
+      await saveAndCopy(other)
+      // The harness keeps the script's values in the page's own storage, so a pass that adds a copy can skip the next key: one more.
+      await other.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pagehide')))
+      const replay = await copiedReplay(other, 'solve')
+      assert.equal(typeof replay, 'string')
+      const notes = await other.evaluate((prefix) => Object.entries(window.localStorage).filter(([key]) => key.startsWith(`${prefix}svencodes_TextAnywhere_notes_`)), GM_PREFIX)
+      assert.equal(notes.length, 1)
+      await other.goto(EMPTY_PAGE)
+      // As for a copy made before the script recorded the title.
+      await other.evaluate((prefix) => window.localStorage.removeItem(`${prefix}record_history-solve`), GM_PREFIX)
+      await openOther('first')
+      await openDialog(other)
+      assert.deepEqual(await statesOf(other), ['Not known'])
+      await loadFile(other, text)
+      await other.locator(BOTTOM_NOTE).filter({ hasText: /^Loaded 1 puzzle \u00b7/ }).waitFor()
+      assert.deepEqual(await rowTexts(other), [['Nearly solved', 'by Sol', 'Solved', null, 'Today']])
+      assert.equal(await copiedReplay(other, 'solve'), replay)
+      assert.deepEqual(await other.evaluate((prefix) => Object.entries(window.localStorage).filter(([key]) => key.startsWith(`${prefix}svencodes_TextAnywhere_notes_`)), GM_PREFIX), notes)
+    })
+  }))
+
+  it('a removed puzzle comes back when a file holding it is loaded, and is still there after a reload', () => withPage(async ({ p, open }) => {
+    await play(p, open, 'first')
+    await openDialog(p)
+    const { text } = await saveAll(p)
+    await p.locator(PICKS).nth(0).click()
+    await barButton(p, 'Remove 1').click()
+    assert.equal(await p.locator(ROWS).count(), 0)
+    assert.deepEqual(withoutRecord(await gmKeysOf(p, 'first')), ['removed_history-first'])
+    await loadFile(p, text)
+    await p.locator(ROWS).first().waitFor()
+    // The loaded copy waits for the restore bar's answer, which the marker says.
+    assert.deepEqual(withoutRecord(await gmKeysOf(p, 'first')), ['loaded_copy_history-first', 'progress_history-first'])
+    await p.reload({ waitUntil: 'load' })
+    await startPuzzle(p)
+    await p.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pagehide')))
+    await openDialog(p)
+    assert.equal(await p.locator(ROWS).count(), 1)
+  }))
+
+  it('a file that is not ours, is cut short, is damaged or has a later version changes nothing and says so', () => withPage(async ({ p, open }) => {
+    await play(p, open, 'first')
+    await openDialog(p)
+    const { text } = await saveAll(p)
+    const before = [await gmEntries(p), await siteEntries(p)]
+    const later = JSON.stringify({ ...JSON.parse(text), v: 99 })
+    const damaged = JSON.stringify({ ...JSON.parse(text), puzzles: [{ id: 'x', progress: 'no' }] })
+    for (const [file, words] of [['not a file of ours', /^That is not a Puzzle History file/], [text.slice(0, text.length / 2), /^That is not a Puzzle History file, or it was cut short/], ['{"app":"other","v":0,"puzzles":[]}', /^That is not a Puzzle History file/], [later, /later version of Puzzle History/], [damaged, /damaged/]]) {
+      await loadFile(p, file)
+      await p.locator(BOTTOM_NOTE).filter({ hasText: words }).waitFor()
+      assert.match(await said(p), /Nothing was loaded\./)
+      assert.deepEqual([await gmEntries(p), await siteEntries(p)], before)
+      assert.equal(await p.locator('.dialog').count(), 1)
+    }
+  }))
+
+  it('text in a file is shown as text, and a link to another site or a javascript: link is not used', () => withPage(async ({ p, open }) => {
+    await play(p, open, 'first')
+    await openDialog(p)
+    const { text } = await saveAll(p)
+    await p.locator(PICKS).nth(0).click()
+    await barButton(p, 'Remove 1').click()
+    const file = JSON.parse(text)
+    const title = '<img src=x onerror="window.pwned=1"> and <b>bold</b>'
+    for (const link of ['javascript:window.pwned=1', 'https://example.com/first']) {
+      file.puzzles[0].record = { ...file.puzzles[0].record, title, setter: '<u>S</u>', link }
+      await loadFile(p, JSON.stringify(file))
+      await p.locator(ROWS).first().waitFor()
+      assert.deepEqual(await rowTexts(p), [[title, 'by <u>S</u>', 'In progress', null, 'Today']])
+      assert.equal(await p.locator(`${ROWS} img, ${PUZZLE_HISTORY_DIALOG} li b, ${PUZZLE_HISTORY_DIALOG} li u`).count(), 0)
+      assert.equal(await p.locator(ROWS).first().getAttribute('href'), 'https://sudokupad.app/history-first')
+      assert.equal(await p.evaluate(() => /** @type {any} */ (window).pwned), undefined)
+      await p.locator(PICKS).nth(0).click()
+      await barButton(p, 'Remove 1').click()
+    }
+  }))
+
+  it('a file bigger than the room loads the newest played puzzles, never passes the warning size, and says how many did not fit', () => withPage(async ({ p, open, add }) => {
+    for (const name of ['one', 'two', 'three']) await add(name, { metadata: { title: `Puzzle ${name}`, author: 'Sam' } })
+    // Played oldest first, so `three` is the newest.
+    for (const name of ['one', 'two', 'three']) await play(p, open, name)
+    await openDialog(p)
+    const { text } = await saveAll(p)
+    const stored = (name) => gmBytes(p, `history-${name}`, 'picture_')
+    const sizes = [await stored('one'), await stored('two'), await stored('three')]
+    const warn = 60000
+    await withPage(async ({ p: other, open: openOther }) => {
+      await openOther('second')
+      await openDialog(other)
+      // Room for the two newest and about half of the third: a filler takes up the rest, where the script counts it.
+      const room = sizes[1] + sizes[2] + Math.floor(sizes[0] / 2)
+      const filler = (n) => other.evaluate(([prefix, size]) => window.localStorage.setItem(`${prefix}filler`, JSON.stringify('x'.repeat(size))), [GM_PREFIX, n])
+      await filler(0)
+      const base = await gmBytes(other)
+      await filler(warn - base - room - 20)
+      const used = await gmBytes(other)
+      assert.equal(used < warn - room && used > warn - room - 40, true, `${used} of ${warn}`)
+      await other.evaluate(() => window.dispatchEvent(new Event('focus')))
+      await loadFile(other, text)
+      const dialog = other.locator('.dialog', { hasText: 'Not all puzzles were loaded' })
+      await dialog.waitFor()
+      assert.match(await dialog.textContent(), /Loaded 2 of 3 puzzles\. There was no room for the other 1, the ones played longest ago\. They are still in your file\. To load them, remove some puzzles from the list, then load the file again\./)
+      assert.equal(await gmBytes(other) <= warn, true)
+      assert.deepEqual(await dialog.locator('button').allTextContents(), ['OK'])
+      await dialog.getByRole('button', { name: 'OK' }).click()
+      await other.locator(PUZZLE_HISTORY_DIALOG).waitFor()
+      assert.deepEqual(await titlesOf(other), ['Puzzle three', 'Puzzle two'])
+      // With room made, the same file loads the rest.
+      await other.evaluate((prefix) => { window.localStorage.removeItem(`${prefix}filler`); window.dispatchEvent(new Event('focus')) }, GM_PREFIX)
+      await loadFile(other, text)
+      await other.locator(BOTTOM_NOTE).filter({ hasText: /^Loaded 3 puzzles/ }).waitFor()
+      assert.deepEqual(await titlesOf(other), ['Puzzle three', 'Puzzle two', 'Puzzle one'])
+    }, { scripts: [smallLimits(warn, 1000000), 'text-anywhere.user.js'] })
+  }))
+
+  it('opening a loaded puzzle over an older SudokuPad save offers the bar, a move made while it is up leaves the copy, and Restore brings back the loaded progress and notes', () => withPage(async ({ p, open }) => {
+    await open('first')
+    await typeDigitKept(p, 1, 2, '5')
+    await placeNote(p, [2.5, 2.5], '15')
+    await p.keyboard.press('Escape')
+    await saveAndCopy(p)
+    const replay = await copiedReplay(p, 'first')
+    await openDialog(p)
+    const { text } = await saveAll(p)
+    await withPage(async ({ p: other, open: openOther }) => {
+      await openOther('first')
+      await typeDigitKept(other, 3, 3, '7')
+      await placeNote(other, [4.5, 4.5], '29')
+      await other.keyboard.press('Escape')
+      await saveAndCopy(other)
+      await other.goto(EMPTY_PAGE)
+      await backdate(other, 'first', 1)
+      await openOther('second')
+      await openDialog(other)
+      await loadFile(other, text)
+      await other.locator(BOTTOM_NOTE).filter({ hasText: /^Loaded 1 puzzle/ }).waitFor()
+      assert.equal(await copiedReplay(other, 'first'), replay)
+      await closeDialogWith(other, 'Close', PUZZLE_HISTORY_DIALOG)
+      await openOther('first')
+      await other.locator(BAR).filter({ hasText: /^Restore your progress \(saved .+\)/ }).waitFor()
+      assert.equal(await digitAt(other, 3, 3), '7')
+      // Leaving stamps SudokuPad's save with a newer time: the copy still waits for its answer, and so does the offer.
+      await other.goto(EMPTY_PAGE)
+      assert.equal(await copiedReplay(other, 'first'), replay)
+      await openOther('first')
+      await other.locator(BAR).waitFor()
+      assert.equal(await copiedReplay(other, 'first'), replay)
+      await typeDigitKept(other, 5, 5, '3')
+      await saveAndCopy(other)
+      assert.equal(await copiedReplay(other, 'first'), replay)
+      await Promise.all([other.waitForEvent('load'), other.locator(BAR).getByRole('button', { name: 'Restore' }).click()])
+      await startPuzzle(other)
+      assert.equal(await settle(() => digitAt(other, 1, 2), '5'), '5')
+      assert.equal(await digitAt(other, 3, 3), undefined)
+      assert.equal(await digitAt(other, 5, 5), undefined)
+      assert.deepEqual(await settle(() => texts(other), ['15']), ['15'])
+      assert.equal(await replayOf(other, 'first'), replay)
+    })
+  }))
+
+  it('by keyboard, Save all downloads, and Load a file presses the file input', () => withPage(async ({ p, open }) => {
+    await play(p, open, 'first')
+    await openDialog(p)
+    await search(p).focus()
+    await p.keyboard.press('Tab')
+    const { text } = await downloaded(p, () => p.keyboard.press('Enter'))
+    assert.deepEqual(idsIn(text), ['history-first'])
+    await fileButton(p, 'Load a file').focus()
+    // The file input is pressed, which the browser answers with its file chooser; under load that chooser is flaky, so the press is counted and refused.
+    await p.locator(FILE_INPUT).evaluate((input) => { input.dataset.presses = '0'; input.addEventListener('click', (event) => { input.dataset.presses = String(Number(input.dataset.presses) + 1); event.preventDefault() }) })
+    await p.keyboard.press('Enter')
+    assert.equal(await p.locator(FILE_INPUT).getAttribute('data-presses'), '1')
+    await loadFile(p, text)
+    await p.locator(BOTTOM_NOTE).filter({ hasText: /^Loaded 1 puzzle/ }).waitFor()
+    assert.equal(await p.locator('.dialog').count(), 1)
   }))
 })

@@ -1,7 +1,7 @@
-// The bar that offers a puzzle's backup copy when the puzzle opens with no saved progress.
+// The bar that offers a puzzle's backup copy when the puzzle opens with no saved progress, or when the copy was loaded from a file and its offer is not yet answered.
 import { writeStyle } from '../../lib/basics.js'
 import { actionBarCss, showActionBar } from '../../lib/welcome-bar.js'
-import { backupOf, dismissedTime, rememberDismissed, reloadWith, savedText, writeSaved } from './backups.js'
+import { answerPending, backupOf, dismissedTime, pendingTime, rememberDismissed, reloadWith, savedText, writeSaved } from './backups.js'
 import { progressKey, puzzleCopies, restoreWrites } from './copies.js'
 
 export const RESTORE_BAR_CLASS = 'puzzle-history-restore-bar'
@@ -28,7 +28,10 @@ export function offerRestore (guard, { held }) {
     }
     const key = progressKey(puzzleId)
     const progress = backupOf(key)
-    if (!progress || savedText(key) !== null || progress.time <= dismissedTime(key)) return
+    // A copy loaded from a file is offered over the saved progress SudokuPad holds, until the offer is answered.
+    const loaded = progress !== undefined && pendingTime(puzzleId) === progress.time
+    const over = savedText(key) !== null
+    if (!progress || (over && !loaded) || progress.time <= dismissedTime(key)) return
     const copies = puzzleCopies(backupOf, puzzleId, window.location.href)
     copies.forEach(([copied]) => held.add(copied))
     const release = () => copies.forEach(([copied]) => held.delete(copied))
@@ -42,13 +45,15 @@ export function offerRestore (guard, { held }) {
       onAction: restoreThis,
       onDismiss: () => {
         rememberDismissed(key, progress.time)
+        answerPending(puzzleId)
         release()
       }
     })
-    // Pressing Restore asks for the copy, so it replaces progress saved by a move made while the bar was up. Notes written since are kept.
+    // Pressing Restore asks for the copy, so it replaces progress saved by a move made while the bar was up. Notes written since are kept, except over an older save.
     const restoreThis = () => {
-      const writes = restoreWrites(copies, savedText)
+      const writes = restoreWrites(copies, savedText, { replaceNotes: over })
       if (writeSaved(writes) < writes.length) return bar('Not restored: the browser has no room. Free some space and try again.', 'Retry')
+      answerPending(puzzleId)
       reloadWith(writes, held)
     }
     bar(`Restore your progress (saved ${new Date(progress.time).toLocaleString()})`, 'Restore')
