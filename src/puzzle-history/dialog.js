@@ -181,17 +181,17 @@ function showList (body, rows, now, { findButton, titles, undoSlot, readRows }) 
   /** @type {Row | undefined} */
   let lastPicked
   const count = element('span', 'count', '')
-  const button = (className, text, press) => {
+  const pressButton = (className, text, press) => {
     const each = element('button', className, text)
     each.setAttribute('type', 'button')
     each.addEventListener('click', press)
     return each
   }
-  const selectAll = button('all', '', () => { shown.forEach((row) => picked.add(row)); paintPicks() })
-  const remove = button('remove', '', () => removeTicked())
+  const selectAll = pressButton('all', '', () => { shown.forEach((row) => picked.add(row)); paintPicks() })
+  const remove = pressButton('remove', '', () => removeTicked())
   const removeText = document.createTextNode('')
   remove.append(binIcon(), removeText)
-  const bar = element('div', 'bar', '', count, selectAll, remove, button('cancel', 'Cancel', () => { clearPicks(); search.focus() }))
+  const bar = element('div', 'bar', '', count, selectAll, remove, pressButton('cancel', 'Cancel', () => { clearPicks(); search.focus() }))
   bar.hidden = true
   bar.setAttribute('role', 'group')
   bar.setAttribute('aria-label', 'Selected puzzles')
@@ -230,7 +230,7 @@ function showList (body, rows, now, { findButton, titles, undoSlot, readRows }) 
   const removeTicked = () => {
     const removed = removePuzzles([...picked])
     const said = `Removed ${removed.length} ${removed.length === 1 ? 'puzzle' : 'puzzles'}. `
-    const undo = button('undo', 'Undo', () => {
+    const undo = pressButton('undo', 'Undo', () => {
       undoRemoval(removed)
       undoSlot.replaceChildren()
       reload()

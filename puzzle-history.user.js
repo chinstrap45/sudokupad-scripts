@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Puzzle History
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.1.47
+// @version      0.1.49
 // @author       ChinStrap
 // @description  Keeps a copy of your saved progress and Text Anywhere notes in Tampermonkey's storage, outside the browser's site data, and offers to restore it.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/
@@ -1538,30 +1538,30 @@ ${stack}`;
     const list = element("ul", "", "");
     let open = TABS[0];
     const buttons = TABS.map((tab) => {
-      const button2 = element("button", "tab", tab, element("span", "", ""));
-      button2.setAttribute("type", "button");
-      button2.addEventListener("click", () => show(tab));
-      return button2;
+      const button = element("button", "tab", tab, element("span", "", ""));
+      button.setAttribute("type", "button");
+      button.addEventListener("click", () => show(tab));
+      return button;
     });
     let shown = [];
     const items = /* @__PURE__ */ new Map();
     const picked = /* @__PURE__ */ new Set();
     let lastPicked;
     const count = element("span", "count", "");
-    const button = (className, text, press) => {
+    const pressButton = (className, text, press) => {
       const each = element("button", className, text);
       each.setAttribute("type", "button");
       each.addEventListener("click", press);
       return each;
     };
-    const selectAll = button("all", "", () => {
+    const selectAll = pressButton("all", "", () => {
       shown.forEach((row) => picked.add(row));
       paintPicks();
     });
-    const remove = button("remove", "", () => removeTicked());
+    const remove = pressButton("remove", "", () => removeTicked());
     const removeText = document.createTextNode("");
     remove.append(binIcon(), removeText);
-    const bar = element("div", "bar", "", count, selectAll, remove, button("cancel", "Cancel", () => {
+    const bar = element("div", "bar", "", count, selectAll, remove, pressButton("cancel", "Cancel", () => {
       clearPicks();
       search.focus();
     }));
@@ -1602,7 +1602,7 @@ ${stack}`;
     const removeTicked = () => {
       const removed = removePuzzles([...picked]);
       const said = `Removed ${removed.length} ${removed.length === 1 ? "puzzle" : "puzzles"}. `;
-      const undo = button("undo", "Undo", () => {
+      const undo = pressButton("undo", "Undo", () => {
         undoRemoval(removed);
         undoSlot.replaceChildren();
         reload();
@@ -2031,7 +2031,7 @@ ${stack}`;
   }
 
   // src/puzzle-history/puzzle-history.js
-  var VERSION = "0.1.47";
+  var VERSION = "0.1.49";
   var SCRIPT_ID = "puzzle-history";
   var SCRIPT_NAME = "Puzzle History";
   var COPY_EVERY_MS = 6e4;
