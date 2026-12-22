@@ -72,6 +72,14 @@ async function typeDigit (p, row, col, digit) {
   await p.keyboard.press(digit)
 }
 
+// A digit whose move a reload or a reopened page keeps. When SudokuPad's timer was paused (a page that lost focus beside the others in Firefox) its replay starts with an
+// unpause, and SudokuPad's `Replay.fixReplay` drops a replay's last action when everything before it is an unpause or a selection, so a reload loses a single move. The
+// selection that follows the move is the last action instead. A check of the board's picture that never reloads uses `typeDigit`: a selection after the move changes what is drawn.
+async function typeDigitKept (p, row, col, digit) {
+  await typeDigit(p, row, col, digit)
+  await clickCell(p, row, (col + 1) % 9)
+}
+
 const ROWS = `${PUZZLE_HISTORY_DIALOG} li a`
 const openDialog = (p) => openScriptDialog(p, 'Puzzle History', PUZZLE_HISTORY_DIALOG)
 // Each row as [title, setter line, state, difficulty, date], an absent part being null. The difficulty is stars, so it reads by its accessible name.
@@ -105,7 +113,7 @@ const saveAndCopy = (p) => p.evaluate(() => {
 })
 async function play (p, open, name) {
   await open(name)
-  await typeDigit(p, 1, 2, '5')
+  await typeDigitKept(p, 1, 2, '5')
   await saveAndCopy(p)
 }
 const NEARLY_SOLVED = {
@@ -117,6 +125,8 @@ const solve = async (p) => {
   await typeDigit(p, 0, 2, CLASSIC_SOLUTION[2])
   await p.locator('.dialog', { hasText: 'You solved the puzzle!' }).waitFor()
   await closeDialogWith(p, 'OK', '.dialog')
+  // A selection after the move, as `typeDigitKept` makes: the solving move waits for its dialog, which a click would meet.
+  await clickCell(p, 0, 3)
   await saveAndCopy(p)
 }
 
@@ -322,7 +332,7 @@ describe('Puzzle History', { concurrency: 3 }, () => {
     await play(p, open, 'second')
     await p.goto(`https://sudokupad.app/${SHORT_ID}`, { waitUntil: 'load' })
     await startPuzzle(p)
-    await typeDigit(p, 1, 2, '5')
+    await typeDigitKept(p, 1, 2, '5')
     await saveAndCopy(p)
     await openDialog(p)
     assert.deepEqual((await rowTexts(p)).map(([, , state, difficulty]) => [state, difficulty]), [
@@ -333,7 +343,7 @@ describe('Puzzle History', { concurrency: 3 }, () => {
 
   it('a fresh puzzle played and listed within the minute has its row, with no tab switch or page leave', () => withPage(async ({ p, open }) => {
     await open('first')
-    await typeDigit(p, 1, 2, '5')
+    await typeDigitKept(p, 1, 2, '5')
     await p.evaluate(() => Framework.app.puzzle.saveProgress(true))
     await openDialog(p)
     assert.deepEqual(await titlesOf(p), ['live attack'])
@@ -341,13 +351,13 @@ describe('Puzzle History', { concurrency: 3 }, () => {
 
   it('opening the list while the bar is up after a move keeps the held copy', () => withPage(async ({ p, open }) => {
     await open('first')
-    await typeDigit(p, 1, 2, '5')
+    await typeDigitKept(p, 1, 2, '5')
     await p.evaluate(() => Framework.app.puzzle.saveProgress(true))
     const replay = await replayOf(p, 'first')
     await leaveAndClear(p)
     await open('first')
     await p.locator(BAR).waitFor()
-    await typeDigit(p, 3, 3, '7')
+    await typeDigitKept(p, 3, 3, '7')
     await p.evaluate(() => Framework.app.puzzle.saveProgress(true))
     await openDialog(p)
     assert.equal(await copiedReplay(p, 'first'), replay)
@@ -497,7 +507,7 @@ describe('Puzzle History', { concurrency: 3 }, () => {
 
   it('after a move, leaving and clearing the site, the puzzle offers the bar and Restore brings back the replay and the note', () => withPage(async ({ p, open }) => {
     await open('first')
-    await typeDigit(p, 1, 2, '5')
+    await typeDigitKept(p, 1, 2, '5')
     await placeNote(p, [2.5, 2.5], '15')
     await p.keyboard.press('Escape')
     await p.evaluate(() => Framework.app.puzzle.saveProgress(true))
@@ -520,14 +530,14 @@ describe('Puzzle History', { concurrency: 3 }, () => {
 
   it('a move made while the bar is up does not replace the copy, and after × it does', () => withPage(async ({ p, open }) => {
     await open('first')
-    await typeDigit(p, 1, 2, '5')
+    await typeDigitKept(p, 1, 2, '5')
     await p.evaluate(() => Framework.app.puzzle.saveProgress(true))
     const replay = await replayOf(p, 'first')
     await leaveAndClear(p)
     await open('first')
     await p.locator(BAR).waitFor()
     const moveAndHide = async (digit) => {
-      await typeDigit(p, 3, 3, digit)
+      await typeDigitKept(p, 3, 3, digit)
       await saveAndCopy(p)
     }
     await moveAndHide('7')
@@ -539,13 +549,13 @@ describe('Puzzle History', { concurrency: 3 }, () => {
 
   it('Restore after a move made while the bar was up brings back the copy, not the move', () => withPage(async ({ p, open }) => {
     await open('first')
-    await typeDigit(p, 1, 2, '5')
+    await typeDigitKept(p, 1, 2, '5')
     await p.evaluate(() => Framework.app.puzzle.saveProgress(true))
     const replay = await replayOf(p, 'first')
     await leaveAndClear(p)
     await open('first')
     await p.locator(BAR).waitFor()
-    await typeDigit(p, 3, 3, '7')
+    await typeDigitKept(p, 3, 3, '7')
     await p.evaluate(() => Framework.app.puzzle.saveProgress(true))
     await Promise.all([p.waitForEvent('load'), p.locator(BAR).getByRole('button', { name: 'Restore' }).click()])
     await startPuzzle(p)
@@ -556,7 +566,7 @@ describe('Puzzle History', { concurrency: 3 }, () => {
 
   it('a dismissed offer does not come back for the same copy', () => withPage(async ({ p, open }) => {
     await open('first')
-    await typeDigit(p, 1, 2, '5')
+    await typeDigitKept(p, 1, 2, '5')
     await leaveAndClear(p)
     await open('first')
     await p.locator(BAR).getByRole('button', { name: 'Dismiss' }).click()
@@ -569,7 +579,10 @@ describe('Puzzle History', { concurrency: 3 }, () => {
 
   it('a puzzle that has its progress is offered nothing', () => withPage(async ({ p, open }) => {
     await open('first')
-    await typeDigit(p, 1, 2, '5')
+    await typeDigitKept(p, 1, 2, '5')
+    // The digit is on the board and saved before the reload: Firefox does not always run SudokuPad's save on leaving when it is loaded.
+    assert.equal(await settle(() => digitAt(p, 1, 2), '5'), '5')
+    await saveAndCopy(p)
     await p.reload({ waitUntil: 'load' })
     await startPuzzle(p)
     assert.equal(await settle(() => digitAt(p, 1, 2), '5'), '5')
@@ -662,7 +675,7 @@ describe('Puzzle History: the button by the timer', { concurrency: 3 }, () => {
   it('turned off by the guard, leaves the copies running', () => withButton(async (p) => {
     await p.locator('#sudokupad-scripts-notices [data-script]').filter({ hasText: 'top bar button is off' }).waitFor()
     assert.equal(await p.locator('.puzzle-history-top-button').count(), 0)
-    await typeDigit(p, 1, 2, '5')
+    await typeDigitKept(p, 1, 2, '5')
     await saveAndCopy(p)
     assert.equal(await p.evaluate((prefix) => Object.keys(window.localStorage).some((key) => key.startsWith(`${prefix}progress_`)), GM_PREFIX), true)
   }, {
@@ -894,7 +907,7 @@ describe('Puzzle History: board pictures', { concurrency: 3 }, () => {
 
   it('a puzzle in Older has its picture deleted, and opening it draws a new one', () => withPage(async ({ p, open }) => {
     await open('first')
-    await typeDigit(p, 4, 4, '5')
+    await typeDigitKept(p, 4, 4, '5')
     await drawn(p, 'first')
     await p.goto(EMPTY_PAGE)
     await backdate(p, 'first', 91)
@@ -948,6 +961,8 @@ const bar = (p) => p.locator(BAR_SELECTOR)
 const listTop = (p) => p.locator(`${PUZZLE_HISTORY_DIALOG} ul`).evaluate((list) => list.getBoundingClientRect().top)
 const ticked = (p) => p.locator(PICKS).evaluateAll((boxes) => boxes.flatMap((box, i) => (box.checked ? [i] : [])))
 const barButton = (p, name) => bar(p).getByRole('button', { name })
+// The open puzzle's record is made again as it loads, whenever that is, so a check of what a reload brings back leaves it out.
+const withoutRecord = (keys) => keys.filter((key) => !key.startsWith('record_'))
 const gmKeysOf = (p, name) => p.evaluate(([prefix, id]) => Object.keys(window.localStorage).filter((key) => key.startsWith(prefix) && key.includes(id)).map((key) => key.slice(prefix.length)).sort(), [GM_PREFIX, `history-${name}`])
 const siteKeysOf = (p, name) => p.evaluate((id) => Object.keys(window.localStorage).filter((key) => !key.startsWith('__gm__:') && key.includes(id)).sort(), `history-${name}`)
 const REMOVED_TEXT = '.puzzle-history-removed'
@@ -996,7 +1011,7 @@ describe('Puzzle History: removing', { concurrency: 3 }, () => {
     await open('second')
     await placeNote(p, [2.5, 2.5], '15')
     await pickTool(p, 'normal')
-    await typeDigit(p, 4, 4, '5')
+    await typeDigitKept(p, 4, 4, '5')
     await saveAndCopy(p)
     await drawn(p, 'second')
     const siteBefore = await siteKeysOf(p, 'second')
@@ -1015,15 +1030,16 @@ describe('Puzzle History: removing', { concurrency: 3 }, () => {
     // saves again with the undo marks of Text Anywhere's notes left out, which is another replay.
     await p.reload({ waitUntil: 'load' })
     await p.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pagehide')))
-    assert.deepEqual(await gmKeysOf(p, 'second'), ['removed_history-second'])
+    const kept = async () => withoutRecord(await gmKeysOf(p, 'second'))
+    assert.deepEqual(await kept(), ['removed_history-second'])
     // A note changed with no move does not bring the progress back, nor copy the notes.
     const notesKey = siteBefore.find((key) => key.includes('notes'))
     await p.evaluate((key) => window.localStorage.setItem(key, `${window.localStorage.getItem(key)} `), notesKey)
     await p.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pagehide')))
-    assert.deepEqual(await gmKeysOf(p, 'second'), ['removed_history-second'])
+    assert.deepEqual(await kept(), ['removed_history-second'])
     // A move does.
     await open('second')
-    await typeDigit(p, 4, 5, '6')
+    await typeDigitKept(p, 4, 5, '6')
     await saveAndCopy(p)
     assert.deepEqual(await gmKeysOf(p, 'second'), ['progress_history-second', 'record_history-second', 'svencodes_TextAnywhere_changes_history-second', 'svencodes_TextAnywhere_notes_history-second'])
     await openDialog(p)
@@ -1038,8 +1054,8 @@ describe('Puzzle History: removing', { concurrency: 3 }, () => {
     await p.reload({ waitUntil: 'load' })
     await startPuzzle(p)
     await saveAndCopy(p)
-    assert.deepEqual((await gmKeysOf(p, 'first')).filter((key) => !key.startsWith('record_')), ['removed_history-first'])
-    await typeDigit(p, 4, 4, '6')
+    assert.deepEqual(withoutRecord(await gmKeysOf(p, 'first')), ['removed_history-first'])
+    await typeDigitKept(p, 4, 4, '6')
     await saveAndCopy(p)
     assert.equal((await gmKeysOf(p, 'first')).includes('progress_history-first'), true)
   }))
