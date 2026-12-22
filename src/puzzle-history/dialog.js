@@ -68,12 +68,12 @@ const LIST_CSS = [
   `${inBody(`.${PREFIX}date`)} { flex: none; }`,
   `${inBody('li p')} { margin: 16px 6px; color: ${TITLE_MUTED}; }`,
   `${inBody('li p button')} { ${LINK_BUTTON} display: inline !important; padding: 0 !important; text-decoration: underline !important; }`,
-  // The bottom row: Help and the version at its left, the buttons at its right.
+  // The bottom row: Help and the version at its left, the buttons at its right. The dialog shell styles every button of the options row, so the Undo button's rule is as specific.
   `.${PREFIX}help { display: flex; align-items: baseline; gap: 6px; margin-right: auto; font-size: .8rem; color: ${TITLE_MUTED}; }`,
   `.${PREFIX}help a { color: ${TITLE_MUTED} !important; line-height: ${MIN_TARGET_PX}px; }`,
   `.${PREFIX}help .${PREFIX}version { margin: 0; }`,
   `.${PREFIX}removed:empty { display: none; }`,
-  `.${PREFIX}help button { ${LINK_BUTTON} padding: 0 4px !important; text-decoration: underline !important; }`
+  `.dialog:has(#${BODY_ID}) .dialog-options .${PREFIX}help button { ${LINK_BUTTON} padding: 0 4px !important; text-decoration: underline !important; }`
 ].join('\n')
 
 // A title and a setter are the puzzle's own text, so they go in as text, never as HTML.

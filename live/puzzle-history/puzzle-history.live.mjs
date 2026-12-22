@@ -30,11 +30,11 @@ const SHORT_ID = 'backupshortid'
 const browser = useBrowser()
 
 // A page with the two scripts on every load, and `open(id)`, which opens a built puzzle and gets it past Start Puzzle.
-/** @param {(tools: any) => Promise<unknown>} body @param {{ scripts?: import('../session.mjs').Script[] }} [options] */
-async function withPage (body, { scripts = ['puzzle-history.user.js', 'text-anywhere.user.js'] } = {}) {
+/** @param {(tools: any) => Promise<unknown>} body @param {{ scripts?: import('../session.mjs').Script[], expectedSkips?: RegExp[] }} [options] */
+async function withPage (body, { scripts = ['puzzle-history.user.js', 'text-anywhere.user.js'], expectedSkips } = {}) {
   const context = await browser().newContext(PICTURE_CONTEXT)
   try {
-    const { p, errors } = await newPage(context)
+    const { p, errors } = await newPage(context, { expectedSkips })
     await answerTagManager(p)
     await p.route(EMPTY_PAGE, (route) => route.fulfill({ status: 200, contentType: 'text/html', body: '<!DOCTYPE html>' }))
     await installAtIdle(p, scripts)
@@ -905,6 +905,36 @@ describe('Puzzle History: board pictures', { concurrency: 3 }, () => {
     assert.deepEqual([await copiedReplay(p, 'first'), await p.evaluate(() => window.__draws)], [await replayOf(p, 'first'), 0])
   }))
 
+  // A decode the page's leaving aborts fails as Chrome fails it: an EncodingError.
+  const failDecodes = (p) => p.evaluate(() => {
+    window.Image.prototype.decode = () => Promise.reject(new DOMException('The source image cannot be decoded.', 'EncodingError'))
+  })
+  const errorLogOf = async (p) => JSON.parse(await saved(p, ERROR_LOG_KEY) ?? '[]')
+
+  it('a picture whose decode is aborted as the page is left logs nothing', () => withPage(async ({ p, open }) => {
+    await open('first')
+    await typeDigitKept(p, 1, 2, '5')
+    await failDecodes(p)
+    // The page is hidden for good, as one being left is.
+    await p.evaluate(() => {
+      Framework.app.puzzle.saveProgress(true)
+      Object.defineProperty(document, 'hidden', { configurable: true, get: () => true })
+      document.dispatchEvent(new Event('visibilitychange'))
+    })
+    await p.waitForTimeout(700)
+    assert.deepEqual(await errorLogOf(p), [])
+    assert.equal(await pictureUrl(p, 'first'), undefined)
+  }))
+
+  it('a picture that cannot be decoded on a page that stays open is logged, and the pictures turn off', () => withPage(async ({ p, open }) => {
+    await open('first')
+    await typeDigitKept(p, 1, 2, '5')
+    await failDecodes(p)
+    await hideAndShow(p)
+    assert.equal(await settle(async () => (await errorLogOf(p)).length, 1), 1)
+    assert.deepEqual((await errorLogOf(p)).map(({ feature, message }) => [feature, message]), [['board pictures', 'The source image cannot be decoded.']])
+  }, { expectedSkips: [/board pictures skipped because SudokuPad changed: EncodingError/] }))
+
   it('a puzzle in Older has its picture deleted, and opening it draws a new one', () => withPage(async ({ p, open }) => {
     await open('first')
     await typeDigitKept(p, 4, 4, '5')
@@ -1073,6 +1103,16 @@ describe('Puzzle History: removing', { concurrency: 3 }, () => {
     assert.deepEqual(await gmKeysOf(p, 'solve'), keysBefore)
     assert.deepEqual(await values(), before)
     assert.equal(await p.locator(REMOVED_TEXT).textContent(), '')
+  }))
+
+  it('Undo after a removal is drawn as a link beside Help: no border and no background', () => withPage(async ({ p, open }) => {
+    await play(p, open, 'first')
+    await openDialog(p)
+    await p.locator(PICKS).nth(0).click()
+    await barButton(p, 'Remove 1').click()
+    const look = (locator) => locator.evaluate((node) => { const style = getComputedStyle(node); return [style.borderTopWidth, style.backgroundColor, style.backgroundImage] })
+    const none = ['0px', 'rgba(0, 0, 0, 0)', 'none']
+    assert.deepEqual(await look(p.locator(REMOVED_TEXT).getByRole('button', { name: 'Undo' })), none)
   }))
 
   it('Undo at the limit leaves a puzzle whose values do not fit removed, with its marker, and says so', () => withPage(async ({ p, open }) => {

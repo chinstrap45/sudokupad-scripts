@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Puzzle History
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.1.50
+// @version      0.1.53
 // @author       ChinStrap
 // @description  Lists the puzzles you have played, with a picture of each board, by a button beside the timer, and keeps a copy of your saved progress and Text Anywhere notes in Tampermonkey's storage to restore it.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/
@@ -1485,12 +1485,12 @@ ${stack}`;
     `${inBody(`.${PREFIX}date`)} { flex: none; }`,
     `${inBody("li p")} { margin: 16px 6px; color: ${TITLE_MUTED}; }`,
     `${inBody("li p button")} { ${LINK_BUTTON} display: inline !important; padding: 0 !important; text-decoration: underline !important; }`,
-    // The bottom row: Help and the version at its left, the buttons at its right.
+    // The bottom row: Help and the version at its left, the buttons at its right. The dialog shell styles every button of the options row, so the Undo button's rule is as specific.
     `.${PREFIX}help { display: flex; align-items: baseline; gap: 6px; margin-right: auto; font-size: .8rem; color: ${TITLE_MUTED}; }`,
     `.${PREFIX}help a { color: ${TITLE_MUTED} !important; line-height: ${MIN_TARGET_PX}px; }`,
     `.${PREFIX}help .${PREFIX}version { margin: 0; }`,
     `.${PREFIX}removed:empty { display: none; }`,
-    `.${PREFIX}help button { ${LINK_BUTTON} padding: 0 4px !important; text-decoration: underline !important; }`
+    `.dialog:has(#${BODY_ID}) .dialog-options .${PREFIX}help button { ${LINK_BUTTON} padding: 0 4px !important; text-decoration: underline !important; }`
   ].join("\n");
   function element(tag, className, text, ...children) {
     const node = document.createElement(tag);
@@ -1920,10 +1920,14 @@ ${stack}`;
       if (id !== openId() || !canDraw()) return;
       savePicture(id, { url: await rasterOf(text), of });
     };
+    const skipped = (error) => {
+      if (error?.name === "EncodingError" && document.hidden) return;
+      feature.skip(error);
+    };
     return {
       // Draws the open puzzle's picture if its progress has changed. One draw at a time; a failed one turns the pictures off.
       draw() {
-        if (!feature.off) drawing = drawing.then(draw).catch((error) => feature.skip(error));
+        if (!feature.off) drawing = drawing.then(draw).catch(skipped);
         return drawing;
       },
       // A puzzle in Older keeps no picture. The open one is being played, or has just been opened to draw it.
@@ -2062,7 +2066,7 @@ ${stack}`;
   }
 
   // src/puzzle-history/puzzle-history.js
-  var VERSION = "0.1.50";
+  var VERSION = "0.1.53";
   var SCRIPT_ID = "puzzle-history";
   var SCRIPT_NAME = "Puzzle History";
   var COPY_EVERY_MS = 6e4;
