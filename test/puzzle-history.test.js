@@ -2,8 +2,8 @@
 require('./fake-page-storage.js')
 const test = require('node:test')
 const assert = require('node:assert/strict')
-const { isCopied, nextCopy, puzzleCopies, restoreWrites, savedTime, rowState, puzzleRows, filterRows, isInTab, tabCounts, sortRows, relativeDate, readPuzzlePage, createBudget, storedSize, WARN_BYTES, LIMIT_BYTES } = require('../src/puzzle-history/puzzle-history.js')
-const { lmdPage, anchor } = require('./lmd-page.js')
+const { isCopied, nextCopy, puzzleCopies, restoreWrites, savedTime, rowState, puzzleRows, filterRows, isInTab, tabCounts, sortRows, relativeDate, readPuzzlePage, readDifficulty, createBudget, storedSize, WARN_BYTES, LIMIT_BYTES } = require('../src/puzzle-history/puzzle-history.js')
+const { lmdPage, anchor, estimate } = require('./lmd-page.js')
 
 const INDEX = 'svencodes_TextAnywhere_index'
 const NOTES = 'svencodes_TextAnywhere_notes_abc'
@@ -143,7 +143,7 @@ test('each tab counts the rows it holds', () => {
 
 test('rows sort by last played, by title and by difficulty, untitled and unrated ones last', () => {
   const rows = [
-    listed(3, { title: 'beta', difficulty: 2 }), listed(1), listed(2, { title: 'Alpha' }), listed(4, { title: 'Gamma', difficulty: 5 })
+    listed(3, { title: 'beta', difficulty: { level: 2, estimated: false } }), listed(1), listed(2, { title: 'Alpha' }), listed(4, { title: 'Gamma', difficulty: { level: 5, estimated: true } })
   ]
   const titles = (by) => sortRows(rows, by).map((row) => row.title)
   assert.deepEqual(titles('Last played'), ['', 'Alpha', 'beta', 'Gamma'])
@@ -164,7 +164,7 @@ test('a Logic Masters puzzle page gives its difficulty and the id of each Sudoku
     'https://app.crackingthecryptic.com/sudoku/ctcId2', 'https://sudokupad.app/?puzzleid=query%20id&amp;x=1', 'https://sudokupad.app/ann/my-puzzle', 'https://sudokupad.app/?x=1&amp;puzzleid=later',
     'https://sudokupad.app/ob4b7gr3zr'
   ].map(anchor).join('')
-  assert.deepEqual(readPuzzlePage(lmdPage({ text })), { difficulty: 4, ids: ['ob4b7gr3zr', 'pirifjrbnl', 'oldId1', 'ctcId2', 'query id', 'ann/my-puzzle', 'later'] })
+  assert.deepEqual(readPuzzlePage(lmdPage({ text })), { difficulty: { level: 4, estimated: false }, ids: ['ob4b7gr3zr', 'pirifjrbnl', 'oldId1', 'ctcId2', 'query id', 'ann/my-puzzle', 'later'] })
 })
 
 test('a link to another site, to SudokuPad\'s root or too long to be a short id, and one in a comment, give no id', () => {
@@ -172,7 +172,17 @@ test('a link to another site, to SudokuPad\'s root or too long to be a short id,
     'https://tinyurl.com/abc', 'https://notsudokupad.app/abc', 'https://sudokupad.app/', '/Raetselportal/Raetsel/zeigen.php?id=000NDC',
     `https://sudokupad.app/scl${'x'.repeat(198)}`, 'https://sudokupad.app/bad%'
   ].map(anchor).join('')
-  assert.deepEqual(readPuzzlePage(lmdPage({ text, after: anchor('https://sudokupad.app/incomment') })), { difficulty: 4, ids: [] })
+  assert.deepEqual(readPuzzlePage(lmdPage({ text, after: anchor('https://sudokupad.app/incomment') })), { difficulty: { level: 4, estimated: false }, ids: [] })
+})
+
+test('a page with the setter\'s estimate gives a difficulty marked as estimated', () => {
+  assert.deepEqual(readPuzzlePage(lmdPage({ text: anchor('https://sudokupad.app/abc'), level: estimate(2) })), { difficulty: { level: 2, estimated: true }, ids: ['abc'] })
+})
+
+test('a saved difficulty reads with its kind, a whole number from an earlier version as confirmed, and anything else as none', () => {
+  assert.deepEqual(readDifficulty(3), { level: 3, estimated: false })
+  assert.deepEqual(readDifficulty({ level: 5, estimated: true }), { level: 5, estimated: true })
+  for (const bad of [undefined, null, '3', 0, 6, 2.5, {}, { level: 6, estimated: false }, { level: 3 }]) assert.equal(readDifficulty(bad), undefined, JSON.stringify(bad))
 })
 
 test('a page with no difficulty picture, or one that is no puzzle page, gives nothing', () => {

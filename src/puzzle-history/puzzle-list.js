@@ -3,13 +3,22 @@ import { isProgress, puzzleIdOf } from './copies.js'
 /** @import { Copy } from './copies.js' */
 
 /** @typedef {{ title?: string, setter?: string, link?: string, solved?: boolean, lookup?: { shortid: string, title: string, setter: string } }} PuzzleRecord what was seen of a puzzle while it was open, and what SudokuPad answered Find missing titles */
-/** @typedef {{ id: string, title: string, setter: string, href: string, shortid?: string, asked?: boolean, state: 'Solved' | 'In progress' | 'Not known', time: number, difficulty?: number }} Row */
+/** @typedef {{ level: number, estimated: boolean }} Difficulty Logic Masters' difficulty from 1 to 5: players' rating, or `estimated`, the setter's */
+/** @typedef {{ id: string, title: string, setter: string, href: string, shortid?: string, asked?: boolean, state: 'Solved' | 'In progress' | 'Not known', time: number, difficulty?: Difficulty }} Row */
 
 // A puzzle last played longer ago than this is Older.
 const RECENT_DAYS = 90
 const DAY_MS = 24 * 60 * 60 * 1000
 export const TABS = /** @type {const} */ (['Recent', 'In progress', 'Solved', 'Not known', 'Older'])
 export const SORTS = /** @type {const} */ (['Last played', 'Title', 'Difficulty'])
+
+// What was saved as a difficulty, or undefined when it is none. An earlier version saved the confirmed level alone, as a whole number.
+/** @param {any} saved @returns {Difficulty | undefined} */
+export function readDifficulty (saved) {
+  const { level, estimated } = typeof saved === 'number' ? { level: saved, estimated: false } : saved ?? {}
+  if (!Number.isInteger(level) || level < 1 || level > 5 || typeof estimated !== 'boolean') return undefined
+  return { level, estimated }
+}
 
 // A record with a title, the empty title of an untitled puzzle included, was made with the puzzle open.
 /** @param {PuzzleRecord | undefined} record @returns {Row['state']} */
@@ -22,7 +31,7 @@ export function rowState (record) {
 /**
  * @param {[string, Copy][]} copies
  * @param {(puzzleId: string) => PuzzleRecord | undefined} lookUp
- * @param {(id: string) => number | undefined} saved the Logic Masters difficulty saved under a link's id
+ * @param {(id: string) => Difficulty | undefined} saved the Logic Masters difficulty saved under a link's id
  * @returns {Row[]}
  */
 export function puzzleRows (copies, lookUp, saved) {
@@ -82,7 +91,7 @@ const ORDERS = {
   // An untitled row goes last.
   Title: (a, b) => (Number(!a.title) - Number(!b.title)) || a.title.localeCompare(b.title, undefined, { sensitivity: 'base' }),
   // Hardest first, an unrated row last.
-  Difficulty: (a, b) => (b.difficulty ?? 0) - (a.difficulty ?? 0)
+  Difficulty: (a, b) => (b.difficulty?.level ?? 0) - (a.difficulty?.level ?? 0)
 }
 
 // Rows that tie stay newest last played first.
