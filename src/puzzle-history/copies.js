@@ -49,19 +49,22 @@ function mergedIndex (older, newer) {
 }
 
 // The copy to save for `key`, whose saved value is now `text`, or null to keep `held`. The index is merged, so an index SudokuPad's cleared
-// storage starts over never drops a puzzle from the copy.
+// storage starts over never drops a puzzle from the copy. `removedAt` is the saved time of a removal that covers the key: until SudokuPad
+// saves a newer progress, neither the puzzle's progress nor its notes are copied.
 /**
  * @param {string} key
  * @param {string} text
  * @param {Copy | undefined} held
  * @param {number} now
+ * @param {number} [removedAt]
  * @returns {Copy | null}
  */
-export function nextCopy (key, text, held, now) {
+export function nextCopy (key, text, held, now, removedAt) {
   if (isProgress(key)) {
     const time = savedTime(text)
-    return time === null || (held && time <= held.time) ? null : { text, time }
+    return time === null || (held && time <= held.time) || (removedAt !== undefined && time <= removedAt) ? null : { text, time }
   }
+  if (removedAt !== undefined && key !== NOTES_INDEX_KEY) return null
   const next = key === NOTES_INDEX_KEY ? mergedIndex(held?.text ?? '[]', text) : text
   return next === null || held?.text === next ? null : { text: next, time: now }
 }
@@ -87,7 +90,7 @@ export function restoreWrites (copies, read) {
 
 // The keys one puzzle is saved under: its progress, its notes and their changes.
 /** @param {string} puzzleId @param {string} href */
-function puzzleSavedKeys (puzzleId, href) {
+export function puzzleSavedKeys (puzzleId, href) {
   const notesKey = puzzleKey(puzzleId, href)
   return [PROGRESS_PREFIX + puzzleId, SAVED_NOTES + notesKey, SAVED_CHANGES + notesKey]
 }
