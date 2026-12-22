@@ -10,13 +10,14 @@ jobs:
     timeout-minutes: 90
     env:
       LIVE_BROWSER: firefox
-      LIVE_EVIDENCE_DIR: ${{ runner.temp }}/live-evidence
     steps:
       - uses: actions/checkout@v6
       - uses: ./.github/actions/setup-repo
         with:
           playwright: true
           firefox: true
+      - name: Dir
+        run: echo "LIVE_EVIDENCE_DIR=$RUNNER_TEMP/live-evidence" >> "$GITHUB_ENV"
       - name: Probe
         run: npm run test:live:files -- live/zz-probe-1837.live.mjs 2>&1 | grep -E "PROBE-|✖|ℹ (pass|fail)" || true
       - name: The three files, five runs
