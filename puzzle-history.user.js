@@ -1,9 +1,9 @@
 // ==UserScript==
 // @name         SudokuPad Puzzle History
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.1.49
+// @version      0.1.50
 // @author       ChinStrap
-// @description  Keeps a copy of your saved progress and Text Anywhere notes in Tampermonkey's storage, outside the browser's site data, and offers to restore it.
+// @description  Lists the puzzles you have played, with a picture of each board, by a button beside the timer, and keeps a copy of your saved progress and Text Anywhere notes in Tampermonkey's storage to restore it.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/
 // @supportURL   https://github.com/chinstrap45/sudokupad-scripts/issues
 // @license      MIT
@@ -61,6 +61,7 @@ var __exports = (() => {
     relativeDate: () => relativeDate,
     restoreWrites: () => restoreWrites,
     rowState: () => rowState,
+    savedMoves: () => savedMoves,
     savedTime: () => savedTime,
     sortRows: () => sortRows,
     storedSize: () => storedSize,
@@ -1127,6 +1128,14 @@ ${stack}`;
     }
     return Number.isFinite(saved?.time) ? saved.time : null;
   }
+  function savedMoves(text) {
+    try {
+      const { time, ...moves } = JSON.parse(text);
+      return JSON.stringify(moves);
+    } catch {
+      return null;
+    }
+  }
   function keyList(text) {
     try {
       const keys = JSON.parse(text);
@@ -1141,12 +1150,13 @@ ${stack}`;
     const last = keyList(newer);
     return last && JSON.stringify([...(keyList(older) ?? []).filter((key) => !last.includes(key)), ...last]);
   }
-  function nextCopy(key, text, held, now, removedAt) {
+  function nextCopy(key, text, held, now, removal) {
     if (isProgress(key)) {
       const time = savedTime(text);
-      return time === null || held && time <= held.time || removedAt !== void 0 && time <= removedAt ? null : { text, time };
+      const removed = removal !== void 0 && (time === null || time <= removal.time || removal.moves != null && savedMoves(text) === removal.moves);
+      return time === null || held && time <= held.time || removed ? null : { text, time };
     }
-    if (removedAt !== void 0 && key !== NOTES_INDEX_KEY) return null;
+    if (removal !== void 0 && key !== NOTES_INDEX_KEY) return null;
     const next = key === NOTES_INDEX_KEY ? mergedIndex(held?.text ?? "[]", text) : text;
     return next === null || held?.text === next ? null : { text: next, time: now };
   }
@@ -1180,6 +1190,7 @@ ${stack}`;
   var puzzleIdOf = (key) => key.slice(PROGRESS_PREFIX.length);
 
   // src/puzzle-history/puzzle-list.js
+  var MAX_LEVEL = 5;
   var RECENT_DAYS = 90;
   var DAY_MS = 24 * 60 * 60 * 1e3;
   var TABS = (
@@ -1192,7 +1203,7 @@ ${stack}`;
   );
   function readDifficulty(saved) {
     const { level, estimated } = typeof saved === "number" ? { level: saved, estimated: false } : saved ?? {};
-    if (!Number.isInteger(level) || level < 1 || level > 5 || typeof estimated !== "boolean") return void 0;
+    if (!Number.isInteger(level) || level < 1 || level > MAX_LEVEL || typeof estimated !== "boolean") return void 0;
     return { level, estimated };
   }
   function rowState(record) {
@@ -1305,7 +1316,7 @@ ${stack}`;
       if (!key.startsWith(REMOVED_PREFIX) || isKeptSlot(key)) continue;
       const id = key.slice(REMOVED_PREFIX.length);
       const removal = loadEnveloped(gmStore, { key, read: (data) => isPlainObject(data) && Number.isFinite(data.time) && Array.isArray(data.keys) ? data : void 0 }).value;
-      if (removal) removal.keys.forEach((covers) => covered.set(covers, { id, time: removal.time }));
+      if (removal) removal.keys.forEach((covers) => covered.set(covers, { id, time: removal.time, moves: removal.moves }));
     }
     return covered;
   }
@@ -1320,16 +1331,29 @@ ${stack}`;
           [key, raw]
         ];
       });
+      const progress = backupOf(progressKey(id));
       own.forEach((key) => budget.remove(key));
-      saveEnveloped(gmStore, removedKey(id), { time, keys });
+      saveEnveloped(gmStore, removedKey(id), { time, keys, moves: progress && savedMoves(progress.text) });
       return { id, saved };
     });
   }
   function undoRemoval(removed) {
+    const failed = [];
     for (const { id, saved } of removed) {
-      for (const [key, raw] of saved) if (GM_getValue(key, null) === null) budget.write(key, raw);
-      budget.remove(removedKey(id));
+      const written = [];
+      const restored = saved.every(([key, raw]) => {
+        if (GM_getValue(key, null) !== null) return true;
+        const taken = budget.write(key, raw);
+        if (taken) written.push(key);
+        return taken;
+      });
+      if (restored) budget.remove(removedKey(id));
+      else {
+        written.forEach((key) => budget.remove(key));
+        failed.push(id);
+      }
     }
+    return failed;
   }
   var savedText = (key) => window.localStorage.getItem(key);
   function copier(held) {
@@ -1344,7 +1368,7 @@ ${stack}`;
         const text = storage.getItem(key);
         const removal = covered.get(key);
         if (!removal && seen.get(key) === text) continue;
-        const next = nextCopy(key, text, backupOf(key), Date.now(), removal?.time);
+        const next = nextCopy(key, text, backupOf(key), Date.now(), removal);
         if (next) saveEnveloped(gmStore, key, next);
         if (removal && next && isProgress(key)) {
           budget.remove(removedKey(removal.id));
@@ -1387,17 +1411,24 @@ ${stack}`;
     for (const row of rows) {
       if (stopped()) return;
       if (!needsTitle(row)) continue;
+      let text;
       try {
         const response = await window.fetch(`/api/puzzle/${encodeURI(row.shortid)}`);
         if (!response.ok) throw new Error(`SudokuPad answered ${response.status}`);
-        const { metadata } = await PuzzleLoader.parsePuzzleData(await response.text());
-        const found = { shortid: row.shortid, title: String(metadata?.title ?? ""), setter: String(metadata?.author ?? "") };
-        saveRecord(row.id, { lookup: found });
-        Object.assign(row, { title: found.title, setter: found.setter, asked: true });
-        answered(row);
+        text = await response.text();
       } catch (error) {
         console.warn(`puzzle-history: the title of ${row.shortid} could not be looked up:`, error);
+        continue;
       }
+      const { metadata } = await PuzzleLoader.parsePuzzleData(text);
+      if (!metadata) {
+        console.warn(`puzzle-history: SudokuPad's answer for ${row.shortid} holds no metadata`);
+        continue;
+      }
+      const found = { shortid: row.shortid, title: String(metadata.title ?? ""), setter: String(metadata.author ?? "") };
+      saveRecord(row.id, { lookup: found });
+      Object.assign(row, { title: found.title, setter: found.setter, asked: true });
+      answered(row);
     }
   }
 
@@ -1409,12 +1440,13 @@ ${stack}`;
   var warnLine = (bytes) => `Puzzle History holds ${Math.round(bytes / 1e6)} MB. All your Tampermonkey scripts share about 64 MB in Chrome, and past it none of them runs: remove puzzles in Older.`;
   var inBody = (selector) => `#${BODY_ID} ${selector}`;
   var STARS = { rated: ["#cc3333", "#cccccc"], estimated: ["#418aaf", "#b3d3e4"] };
-  var MAX_LEVEL = 5;
   var CHIPS = { "In progress": ["#8a5200", "#fdf1dc"], Solved: ["#17663a", "#e3f4e9"], "Not known": ["#555", "#eee"] };
+  var [NOTE_INK, NOTE_FACE] = CHIPS["In progress"];
+  var SOLVED_INK = CHIPS.Solved[0];
   var LINK_BUTTON = `${BARE_BUTTON} font: inherit !important; font-size: .85rem !important; color: ${SUDOKUPAD_PURPLE} !important; line-height: ${MIN_TARGET_PX}px !important;`;
   var LIST_CSS = [
     `#${BODY_ID} { width: 32rem; max-width: 100%; text-align: left; }`,
-    `${inBody(`.${PREFIX}storage`)} { margin: 0 0 6px; padding: 6px 10px; border-radius: 8px; background: #fdf1dc; color: #8a5200; font-size: .85rem; }`,
+    `${inBody(`.${PREFIX}storage`)} { margin: 0 0 6px; padding: 6px 10px; border-radius: 8px; background: ${NOTE_FACE}; color: ${NOTE_INK}; font-size: .85rem; }`,
     `${inBody("input[type=search]")} { box-sizing: border-box; width: 100%; margin: 0 0 6px; padding: 6px 10px; font: inherit; border: 1px solid #ccc; border-radius: 8px; }`,
     `${inBody(`.${PREFIX}line`)} { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; border-bottom: 1px solid ${DIALOG_RULE}; }`,
     `${inBody(`.${PREFIX}tabs`)} { display: flex; flex-wrap: wrap; }`,
@@ -1438,10 +1470,9 @@ ${stack}`;
     `${inBody(`.${PREFIX}bar .${PREFIX}remove svg`)} { width: 14px; height: 14px; }`,
     `${inBody(`.${PREFIX}count`)} { font-weight: 700; margin-right: auto; }`,
     `${inBody("li a:focus-visible")} { outline: 2px solid ${SUDOKUPAD_PURPLE}; outline-offset: -2px; }`,
-    // Where the puzzle's picture goes.
-    `${inBody(`.${PREFIX}tile`)} { position: relative; flex: none; box-sizing: border-box; width: 56px; height: 56px; border: 1px solid #ddd; border-radius: 5px; background: #f6f6f6; }`,
-    `${inBody(`.${PREFIX}tile img`)} { display: block; width: 100%; height: 100%; border-radius: 4px; }`,
-    `${inBody(`.${PREFIX}tick`)} { position: absolute; right: -4px; bottom: -4px; width: 16px; height: 16px; border: 2px solid #fff; border-radius: 50%; background: #17663a; color: #fff; font-size: 11px; line-height: 16px; text-align: center; }`,
+    `${inBody(`.${PREFIX}picture`)} { position: relative; flex: none; box-sizing: border-box; width: 56px; height: 56px; border: 1px solid #ddd; border-radius: 5px; background: #f6f6f6; }`,
+    `${inBody(`.${PREFIX}picture img`)} { display: block; width: 100%; height: 100%; border-radius: 4px; }`,
+    `${inBody(`.${PREFIX}tick`)} { position: absolute; right: -4px; bottom: -4px; width: 16px; height: 16px; border: 2px solid #fff; border-radius: 50%; background: ${SOLVED_INK}; color: #fff; font-size: 11px; line-height: 16px; text-align: center; }`,
     `${inBody(`.${PREFIX}about`)} { flex: 1; min-width: 0; }`,
     // A puzzle's link can run to thousands of characters.
     `${inBody(`.${PREFIX}about > span`)} { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }`,
@@ -1504,11 +1535,11 @@ ${stack}`;
   function rowElement(now, row, picked, onPick) {
     const { title, setter, href, shortid, difficulty, state, time } = row;
     const unknown = !title && state === "Not known";
-    const tile = element("span", "tile", "");
+    const frame = element("span", "picture", "");
     const picture = pictureOf(row.id);
-    if (picture) tile.append(Object.assign(element("img", "", ""), { alt: "", src: picture.url }));
-    if (state === "Solved") tile.append(element("span", "tick", "\u2713"));
-    tile.setAttribute("aria-hidden", "true");
+    if (picture) frame.append(Object.assign(element("img", "", ""), { alt: "", src: picture.url }));
+    if (state === "Solved") frame.append(element("span", "tick", "\u2713"));
+    frame.setAttribute("aria-hidden", "true");
     const chip = element("span", "chip", state);
     chip.dataset.state = state;
     const facts = element("span", "facts", "", chip);
@@ -1521,12 +1552,18 @@ ${stack}`;
     date.title = new Date(time).toLocaleDateString();
     const link = (
       /** @type {HTMLAnchorElement} */
-      element("a", unknown ? "unknown" : "", "", tile, about, date)
+      element("a", unknown ? "unknown" : "", "", frame, about, date)
     );
     link.href = href;
     return element("li", "", "", pickElement(row, picked.has(row), onPick), link);
   }
-  function showList(body, rows, now, { findButton, titles, undoSlot, readRows }) {
+  var pressButton = (className, text, press) => {
+    const each = element("button", className, text);
+    each.setAttribute("type", "button");
+    each.addEventListener("click", press);
+    return each;
+  };
+  function showList(body, now, { findButton, titles, undoSlot, readRows }) {
     const search = element("input", "search", "");
     Object.assign(search, { type: "search", placeholder: "Search title or setter" });
     search.setAttribute("aria-label", search.placeholder);
@@ -1535,12 +1572,12 @@ ${stack}`;
       element("select", "sort", "", ...SORTS.map((by) => element("option", "", by)))
     );
     sort.setAttribute("aria-label", "Sort by");
+    let rows = readRows();
     const list = element("ul", "", "");
     let open = TABS[0];
     const buttons = TABS.map((tab) => {
-      const button = element("button", "tab", tab, element("span", "", ""));
-      button.setAttribute("type", "button");
-      button.addEventListener("click", () => show(tab));
+      const button = pressButton("tab", tab, () => show(tab));
+      button.append(element("span", "", ""));
       return button;
     });
     let shown = [];
@@ -1548,12 +1585,6 @@ ${stack}`;
     const picked = /* @__PURE__ */ new Set();
     let lastPicked;
     const count = element("span", "count", "");
-    const pressButton = (className, text, press) => {
-      const each = element("button", className, text);
-      each.setAttribute("type", "button");
-      each.addEventListener("click", press);
-      return each;
-    };
     const selectAll = pressButton("all", "", () => {
       shown.forEach((row) => picked.add(row));
       paintPicks();
@@ -1595,7 +1626,7 @@ ${stack}`;
       paintPicks();
     };
     const reload = () => {
-      rows.splice(0, rows.length, ...readRows());
+      rows = readRows();
       clearPicks();
       draw();
     };
@@ -1603,8 +1634,8 @@ ${stack}`;
       const removed = removePuzzles([...picked]);
       const said = `Removed ${removed.length} ${removed.length === 1 ? "puzzle" : "puzzles"}. `;
       const undo = pressButton("undo", "Undo", () => {
-        undoRemoval(removed);
-        undoSlot.replaceChildren();
+        const failed = undoRemoval(removed);
+        undoSlot.replaceChildren(...failed.length > 0 ? [`${failed.length} could not come back: Puzzle History is full. `] : []);
         reload();
         search.focus();
       });
@@ -1678,9 +1709,7 @@ ${stack}`;
       const note = element("p", "", searching ? `No match in ${open}.` : `No puzzle in ${open}.`);
       const elsewhere = TABS.find((tab) => counts[tab] > 0);
       if (elsewhere) {
-        const link = element("button", "", elsewhere);
-        link.setAttribute("type", "button");
-        link.addEventListener("click", () => {
+        const link = pressButton("", elsewhere, () => {
           show(elsewhere);
           buttons[TABS.indexOf(elsewhere)].focus();
         });
@@ -1713,7 +1742,7 @@ ${stack}`;
     dialog.querySelector(".dialog-options").prepend(element("span", "help", "", undoSlot, dialog.querySelector(`.${PREFIX}bottom-row a`), " \xB7 ", small));
     return undoSlot;
   }
-  function createDialog(guard, { name, version, copy, dropOld }) {
+  function createDialog(guard, { id, name, version, copy, dropOld }) {
     const entry = guard.features.settings;
     const dialogs = guard.dialogsFor(entry);
     const { titles } = guard.features;
@@ -1723,7 +1752,6 @@ ${stack}`;
       writeStyle(`${PREFIX}list-style`, LIST_CSS);
       const drawn = copy();
       guard.features.pictures.run(dropOld);
-      const rows = puzzleRows(allCopies(), recordOf, difficultyOf);
       let find = async () => {
       };
       const pressFind = () => titles.run(async () => {
@@ -1731,6 +1759,8 @@ ${stack}`;
         asking = true;
         try {
           await find();
+        } catch (error) {
+          titles.skip(error);
         } finally {
           asking = false;
         }
@@ -1745,7 +1775,7 @@ ${stack}`;
           { tag: "text", innerHTML: renderDialogTitle({ prefix: PREFIX, name, copyPaste: false }) },
           { tag: "text", innerHTML: `<div class="${PREFIX}off-note" ${OFF_NOTE_ATTRIBUTE}></div>` },
           { tag: "text", innerHTML: `<div id="${BODY_ID}"></div>` },
-          { tag: "text", innerHTML: renderBottomRow({ prefix: PREFIX, name, version, section: "puzzle-history" }) },
+          { tag: "text", innerHTML: renderBottomRow({ prefix: PREFIX, name, version, section: id }) },
           { tag: "options", options: buttons.map(({ content, handler }) => ({ tag: "button", content, handler })) }
         ]
       });
@@ -1757,7 +1787,7 @@ ${stack}`;
       );
       const undoSlot = joinBottomRow(dialog, version);
       const readRows = () => puzzleRows(allCopies(), recordOf, difficultyOf);
-      const list = showList(body, rows, Date.now(), { findButton: (
+      const list = showList(body, Date.now(), { findButton: (
         /** @type {HTMLButtonElement} */
         dialog.querySelector(".dialog-options button")
       ), titles, undoSlot, readRows });
@@ -1897,7 +1927,8 @@ ${stack}`;
         return drawing;
       },
       // A puzzle in Older keeps no picture. The open one is being played, or has just been opened to draw it.
-      dropOld(now = Date.now()) {
+      dropOld() {
+        const now = Date.now();
         for (const id of picturedIds()) {
           const copy = backupOf(progressKey(id));
           if (id !== openId() && (!copy || isOlder(copy.time, now))) removePicture(id);
@@ -2031,12 +2062,13 @@ ${stack}`;
   }
 
   // src/puzzle-history/puzzle-history.js
-  var VERSION = "0.1.49";
+  var VERSION = "0.1.50";
   var SCRIPT_ID = "puzzle-history";
   var SCRIPT_NAME = "Puzzle History";
   var COPY_EVERY_MS = 6e4;
   var FULL_BAR_CLASS = "puzzle-history-full-bar";
-  var WELCOME = { line: `The ${SCRIPT_NAME} button by the timer lists your puzzles.`, button: `Open ${SCRIPT_NAME}` };
+  var OPEN_LABEL = `Open ${SCRIPT_NAME}`;
+  var WELCOME = { line: `The ${SCRIPT_NAME} button by the timer lists your puzzles.`, button: OPEN_LABEL };
   var READERS = {};
   var FEATURES = {
     backup: { label: "backup copies", needs: {} },
@@ -2090,10 +2122,10 @@ ${stack}`;
       }
       return pictures.draw();
     };
-    const open = createDialog(scriptGuard, { name: SCRIPT_NAME, version: VERSION, copy: copyAndDraw, dropOld: pictures.dropOld });
+    const open = createDialog(scriptGuard, { id: SCRIPT_ID, name: SCRIPT_NAME, version: VERSION, copy: copyAndDraw, dropOld: pictures.dropOld });
     const tellFull = () => backup.run(() => {
       writeStyle(`${FULL_BAR_CLASS}-style`, actionBarCss(FULL_BAR_CLASS, "open-list"));
-      const action = { act: "open-list", label: `Open ${SCRIPT_NAME}` };
+      const action = { act: "open-list", label: OPEN_LABEL };
       showActionBar({ feature: backup, className: FULL_BAR_CLASS, attribute: ["data-full-bar", ""], text: FULL_LINE, action, onAction: () => settings.run(open), onDismiss() {
       } });
     });

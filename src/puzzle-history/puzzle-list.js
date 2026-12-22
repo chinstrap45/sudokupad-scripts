@@ -3,9 +3,11 @@ import { isProgress, puzzleIdOf } from './copies.js'
 /** @import { Copy } from './copies.js' */
 
 /** @typedef {{ title?: string, setter?: string, link?: string, solved?: boolean, lookup?: { shortid: string, title: string, setter: string } }} PuzzleRecord what was seen of a puzzle while it was open, and what SudokuPad answered Find missing titles */
-/** @typedef {{ level: number, estimated: boolean }} Difficulty Logic Masters' difficulty from 1 to 5: players' rating, or `estimated`, the setter's */
+/** @typedef {{ level: number, estimated: boolean }} Difficulty Logic Masters' difficulty from 1 to `MAX_LEVEL`: players' rating, or `estimated`, the setter's */
 /** @typedef {{ id: string, title: string, setter: string, href: string, shortid?: string, asked?: boolean, state: 'Solved' | 'In progress' | 'Not known', time: number, difficulty?: Difficulty }} Row */
 
+// The top of Logic Masters' difficulty scale.
+export const MAX_LEVEL = 5
 // A puzzle last played longer ago than this is Older.
 const RECENT_DAYS = 90
 const DAY_MS = 24 * 60 * 60 * 1000
@@ -16,7 +18,7 @@ export const SORTS = /** @type {const} */ (['Last played', 'Title', 'Difficulty'
 /** @param {any} saved @returns {Difficulty | undefined} */
 export function readDifficulty (saved) {
   const { level, estimated } = typeof saved === 'number' ? { level: saved, estimated: false } : saved ?? {}
-  if (!Number.isInteger(level) || level < 1 || level > 5 || typeof estimated !== 'boolean') return undefined
+  if (!Number.isInteger(level) || level < 1 || level > MAX_LEVEL || typeof estimated !== 'boolean') return undefined
   return { level, estimated }
 }
 

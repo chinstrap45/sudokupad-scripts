@@ -125,7 +125,8 @@ export function createPictures ({ feature, held }) {
       return drawing
     },
     // A puzzle in Older keeps no picture. The open one is being played, or has just been opened to draw it.
-    dropOld (now = Date.now()) {
+    dropOld () {
+      const now = Date.now()
       for (const id of picturedIds()) {
         const copy = backupOf(progressKey(id))
         if (id !== openId() && (!copy || isOlder(copy.time, now))) removePicture(id)

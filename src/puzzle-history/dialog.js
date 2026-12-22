@@ -1,4 +1,4 @@
-// The settings dialog: the puzzle list, with its tabs, search, sort and Find missing titles. It saves no setting, so it has no Save row of lib/settings-dialog.js's shell.
+// The settings dialog: the puzzle list, with its tabs, search, sort, ticking and removing with Undo, and Find missing titles. It saves no setting, so it has no Save row of lib/settings-dialog.js's shell.
 import {
   BARE_BUTTON, closeDialogKeepingGrid, dialogShellCss, DIALOG_RULE, hasSwitchPicture, OFF_NOTE_ATTRIBUTE, renderBottomRow, renderDialogTitle, TITLE_MUTED,
   wireDialog
@@ -6,7 +6,7 @@ import {
 import { MIN_TARGET_PX, writeStyle } from '../../lib/basics.js'
 import { SUDOKUPAD_PURPLE } from '../../lib/sudokupad.js'
 import { allCopies, difficultyOf, pictureOf, recordOf, removePuzzles, storageState, undoRemoval } from './backups.js'
-import { filterRows, isInTab, puzzleRows, relativeDate, SORTS, sortRows, tabCounts, TABS } from './puzzle-list.js'
+import { filterRows, isInTab, MAX_LEVEL, puzzleRows, relativeDate, SORTS, sortRows, tabCounts, TABS } from './puzzle-list.js'
 import { lookUpTitles, needsTitle } from './titles.js'
 /** @import { Difficulty, Row } from './puzzle-list.js' */
 
@@ -19,15 +19,17 @@ const warnLine = (bytes) => `Puzzle History holds ${Math.round(bytes / 1e6)} MB.
 const inBody = (selector) => `#${BODY_ID} ${selector}`
 // Logic Masters' own inks: a rated puzzle's stars are red, the setter's estimate blue; [filled, empty].
 const STARS = { rated: ['#cc3333', '#cccccc'], estimated: ['#418aaf', '#b3d3e4'] }
-const MAX_LEVEL = 5
 // The state chip's ink and face. Each ink is at least 4.5:1 on its face.
 const CHIPS = { 'In progress': ['#8a5200', '#fdf1dc'], Solved: ['#17663a', '#e3f4e9'], 'Not known': ['#555', '#eee'] }
+// The storage note wears the In progress chip's colors, and the solved mark on a picture the Solved chip's ink.
+const [NOTE_INK, NOTE_FACE] = CHIPS['In progress']
+const SOLVED_INK = CHIPS.Solved[0]
 
 // SudokuPad styles a dialog's buttons by tag, so each of these is forced.
 const LINK_BUTTON = `${BARE_BUTTON} font: inherit !important; font-size: .85rem !important; color: ${SUDOKUPAD_PURPLE} !important; line-height: ${MIN_TARGET_PX}px !important;`
 const LIST_CSS = [
   `#${BODY_ID} { width: 32rem; max-width: 100%; text-align: left; }`,
-  `${inBody(`.${PREFIX}storage`)} { margin: 0 0 6px; padding: 6px 10px; border-radius: 8px; background: #fdf1dc; color: #8a5200; font-size: .85rem; }`,
+  `${inBody(`.${PREFIX}storage`)} { margin: 0 0 6px; padding: 6px 10px; border-radius: 8px; background: ${NOTE_FACE}; color: ${NOTE_INK}; font-size: .85rem; }`,
   `${inBody('input[type=search]')} { box-sizing: border-box; width: 100%; margin: 0 0 6px; padding: 6px 10px; font: inherit; border: 1px solid #ccc; border-radius: 8px; }`,
   `${inBody(`.${PREFIX}line`)} { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; border-bottom: 1px solid ${DIALOG_RULE}; }`,
   `${inBody(`.${PREFIX}tabs`)} { display: flex; flex-wrap: wrap; }`,
@@ -51,10 +53,9 @@ const LIST_CSS = [
   `${inBody(`.${PREFIX}bar .${PREFIX}remove svg`)} { width: 14px; height: 14px; }`,
   `${inBody(`.${PREFIX}count`)} { font-weight: 700; margin-right: auto; }`,
   `${inBody('li a:focus-visible')} { outline: 2px solid ${SUDOKUPAD_PURPLE}; outline-offset: -2px; }`,
-  // Where the puzzle's picture goes.
-  `${inBody(`.${PREFIX}tile`)} { position: relative; flex: none; box-sizing: border-box; width: 56px; height: 56px; border: 1px solid #ddd; border-radius: 5px; background: #f6f6f6; }`,
-  `${inBody(`.${PREFIX}tile img`)} { display: block; width: 100%; height: 100%; border-radius: 4px; }`,
-  `${inBody(`.${PREFIX}tick`)} { position: absolute; right: -4px; bottom: -4px; width: 16px; height: 16px; border: 2px solid #fff; border-radius: 50%; background: #17663a; color: #fff; font-size: 11px; line-height: 16px; text-align: center; }`,
+  `${inBody(`.${PREFIX}picture`)} { position: relative; flex: none; box-sizing: border-box; width: 56px; height: 56px; border: 1px solid #ddd; border-radius: 5px; background: #f6f6f6; }`,
+  `${inBody(`.${PREFIX}picture img`)} { display: block; width: 100%; height: 100%; border-radius: 4px; }`,
+  `${inBody(`.${PREFIX}tick`)} { position: absolute; right: -4px; bottom: -4px; width: 16px; height: 16px; border: 2px solid #fff; border-radius: 50%; background: ${SOLVED_INK}; color: #fff; font-size: 11px; line-height: 16px; text-align: center; }`,
   `${inBody(`.${PREFIX}about`)} { flex: 1; min-width: 0; }`,
   // A puzzle's link can run to thousands of characters.
   `${inBody(`.${PREFIX}about > span`)} { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }`,
@@ -131,11 +132,11 @@ function pickElement (row, ticked, onPick) {
 function rowElement (now, row, picked, onPick) {
   const { title, setter, href, shortid, difficulty, state, time } = row
   const unknown = !title && state === 'Not known'
-  const tile = element('span', 'tile', '')
+  const frame = element('span', 'picture', '')
   const picture = pictureOf(row.id)
-  if (picture) tile.append(Object.assign(element('img', '', ''), { alt: '', src: picture.url }))
-  if (state === 'Solved') tile.append(element('span', 'tick', '\u2713'))
-  tile.setAttribute('aria-hidden', 'true')
+  if (picture) frame.append(Object.assign(element('img', '', ''), { alt: '', src: picture.url }))
+  if (state === 'Solved') frame.append(element('span', 'tick', '\u2713'))
+  frame.setAttribute('aria-hidden', 'true')
   const chip = element('span', 'chip', state)
   chip.dataset.state = state
   const facts = element('span', 'facts', '', chip)
@@ -146,30 +147,36 @@ function rowElement (now, row, picked, onPick) {
   about.append(facts)
   const date = element('span', 'date', relativeDate(time, now))
   date.title = new Date(time).toLocaleDateString()
-  const link = /** @type {HTMLAnchorElement} */ (element('a', unknown ? 'unknown' : '', '', tile, about, date))
+  const link = /** @type {HTMLAnchorElement} */ (element('a', unknown ? 'unknown' : '', '', frame, about, date))
   link.href = href
   return element('li', '', '', pickElement(row, picked.has(row), onPick), link)
+}
+
+const pressButton = (className, text, press) => {
+  const each = element('button', className, text)
+  each.setAttribute('type', 'button')
+  each.addEventListener('click', press)
+  return each
 }
 
 // Draws the list, and returns what a press of `findButton` does, which shows only while the open tab has a row to ask about.
 /**
  * @param {HTMLElement} body
- * @param {ReturnType<typeof puzzleRows>} rows the list, which a removal and its Undo read again from storage
  * @param {number} now
- * @param {{ findButton: HTMLButtonElement, titles: Guard['features'][string], undoSlot: HTMLElement, readRows: () => Row[] }} context
+ * @param {{ findButton: HTMLButtonElement, titles: Guard['features'][string], undoSlot: HTMLElement, readRows: () => Row[] }} context the rows are read again from storage after a removal and its Undo
  */
-function showList (body, rows, now, { findButton, titles, undoSlot, readRows }) {
+function showList (body, now, { findButton, titles, undoSlot, readRows }) {
   const search = element('input', 'search', '')
   Object.assign(search, { type: 'search', placeholder: 'Search title or setter' })
   search.setAttribute('aria-label', search.placeholder)
   const sort = /** @type {HTMLSelectElement} */ (element('select', 'sort', '', ...SORTS.map((by) => element('option', '', by))))
   sort.setAttribute('aria-label', 'Sort by')
+  let rows = readRows()
   const list = element('ul', '', '')
   let open = TABS[0]
   const buttons = TABS.map((tab) => {
-    const button = element('button', 'tab', tab, element('span', '', ''))
-    button.setAttribute('type', 'button')
-    button.addEventListener('click', () => show(tab))
+    const button = pressButton('tab', tab, () => show(tab))
+    button.append(element('span', '', ''))
     return button
   })
   /** @type {Row[]} */
@@ -181,12 +188,6 @@ function showList (body, rows, now, { findButton, titles, undoSlot, readRows }) 
   /** @type {Row | undefined} */
   let lastPicked
   const count = element('span', 'count', '')
-  const pressButton = (className, text, press) => {
-    const each = element('button', className, text)
-    each.setAttribute('type', 'button')
-    each.addEventListener('click', press)
-    return each
-  }
   const selectAll = pressButton('all', '', () => { shown.forEach((row) => picked.add(row)); paintPicks() })
   const remove = pressButton('remove', '', () => removeTicked())
   const removeText = document.createTextNode('')
@@ -223,7 +224,7 @@ function showList (body, rows, now, { findButton, titles, undoSlot, readRows }) 
     paintPicks()
   }
   const reload = () => {
-    rows.splice(0, rows.length, ...readRows())
+    rows = readRows()
     clearPicks()
     draw()
   }
@@ -231,8 +232,8 @@ function showList (body, rows, now, { findButton, titles, undoSlot, readRows }) 
     const removed = removePuzzles([...picked])
     const said = `Removed ${removed.length} ${removed.length === 1 ? 'puzzle' : 'puzzles'}. `
     const undo = pressButton('undo', 'Undo', () => {
-      undoRemoval(removed)
-      undoSlot.replaceChildren()
+      const failed = undoRemoval(removed)
+      undoSlot.replaceChildren(...(failed.length > 0 ? [`${failed.length} could not come back: Puzzle History is full. `] : []))
       reload()
       search.focus()
     })
@@ -300,10 +301,8 @@ function showList (body, rows, now, { findButton, titles, undoSlot, readRows }) 
     const note = element('p', '', searching ? `No match in ${open}.` : `No puzzle in ${open}.`)
     const elsewhere = TABS.find((tab) => counts[tab] > 0)
     if (elsewhere) {
-      const link = element('button', '', elsewhere)
-      link.setAttribute('type', 'button')
       // The link goes with the redraw, so the focus moves to the tab it opened.
-      link.addEventListener('click', () => { show(elsewhere); buttons[TABS.indexOf(elsewhere)].focus() })
+      const link = pressButton('', elsewhere, () => { show(elsewhere); buttons[TABS.indexOf(elsewhere)].focus() })
       note.append(` ${counts[elsewhere]} in `, link, '.')
     }
     return element('li', '', '', note)
@@ -339,8 +338,8 @@ function joinBottomRow (dialog, version) {
 
 /** @typedef {ReturnType<typeof import('../../lib/sudokupad.js').createGuard>} Guard */
 
-/** @param {Guard} guard @param {{ name: string, version: string, copy: () => Promise<void>, dropOld: () => void }} context */
-export function createDialog (guard, { name, version, copy, dropOld }) {
+/** @param {Guard} guard @param {{ id: string, name: string, version: string, copy: () => Promise<void>, dropOld: () => void }} context */
+export function createDialog (guard, { id, name, version, copy, dropOld }) {
   const entry = guard.features.settings
   const dialogs = guard.dialogsFor(entry)
   const { titles } = guard.features
@@ -352,13 +351,14 @@ export function createDialog (guard, { name, version, copy, dropOld }) {
     // A puzzle opened this minute has no copy yet (the page-load copy ran before SudokuPad saved progress), so copy first, held puzzles staying held.
     const drawn = copy()
     guard.features.pictures.run(dropOld)
-    const rows = puzzleRows(allCopies(), recordOf, difficultyOf)
     let find = async () => {}
     const pressFind = () => titles.run(async () => {
       if (asking) return
       asking = true
       try {
         await find()
+      } catch (error) {
+        titles.skip(error)
       } finally {
         asking = false
       }
@@ -373,7 +373,7 @@ export function createDialog (guard, { name, version, copy, dropOld }) {
         { tag: 'text', innerHTML: renderDialogTitle({ prefix: PREFIX, name, copyPaste: false }) },
         { tag: 'text', innerHTML: `<div class="${PREFIX}off-note" ${OFF_NOTE_ATTRIBUTE}></div>` },
         { tag: 'text', innerHTML: `<div id="${BODY_ID}"></div>` },
-        { tag: 'text', innerHTML: renderBottomRow({ prefix: PREFIX, name, version, section: 'puzzle-history' }) },
+        { tag: 'text', innerHTML: renderBottomRow({ prefix: PREFIX, name, version, section: id }) },
         { tag: 'options', options: buttons.map(({ content, handler }) => ({ tag: 'button', content, handler })) }
       ]
     })
@@ -382,7 +382,7 @@ export function createDialog (guard, { name, version, copy, dropOld }) {
     const dialog = /** @type {HTMLElement} */ (body.closest('.dialog'))
     const undoSlot = joinBottomRow(dialog, version)
     const readRows = () => puzzleRows(allCopies(), recordOf, difficultyOf)
-    const list = showList(body, rows, Date.now(), { findButton: /** @type {HTMLButtonElement} */ (dialog.querySelector('.dialog-options button')), titles, undoSlot, readRows })
+    const list = showList(body, Date.now(), { findButton: /** @type {HTMLButtonElement} */ (dialog.querySelector('.dialog-options button')), titles, undoSlot, readRows })
     find = list.find
     drawn.then(() => { if (body.isConnected) list.redraw(String(Framework.app.puzzle.puzzleId)) })
     // No settings to copy or paste, so the only acts are the error log's links.

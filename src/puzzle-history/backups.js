@@ -3,7 +3,7 @@ import { isRefusedWrite } from '../../lib/sudokupad.js'
 import { isPlainObject } from '../../lib/basics.js'
 import { isKeptSlot, loadEnveloped, saveEnveloped, STORE_VERSION } from '../../lib/store.js'
 import { createBudget, LIMIT_BYTES, WARN_BYTES } from './budget.js'
-import { isCopied, isProgress, nextCopy, puzzleSavedKeys } from './copies.js'
+import { isCopied, isProgress, nextCopy, progressKey, puzzleSavedKeys, savedMoves } from './copies.js'
 import { readDifficulty } from './puzzle-list.js'
 /** @import { Copy } from './copies.js' */
 /** @import { Difficulty, PuzzleRecord, Row } from './puzzle-list.js' */
@@ -72,19 +72,18 @@ export const difficultyOf = (id) => loadEnveloped(gmStore, { key: difficultyKey(
 /** @param {string} id @param {Difficulty} difficulty */
 export const saveDifficulty = (id, difficulty) => saveEnveloped(gmStore, difficultyKey(id), difficulty)
 
-// A removal leaves a marker: the saved time it removed and the keys it covers. The copier skips those keys until SudokuPad saves a newer
-// progress, which drops the marker.
+// A removal leaves a marker: the saved time and moves it removed and the keys it covers. The copier skips those keys until SudokuPad saves a
+// newer progress with other moves, which drops the marker. A save with the same moves is no move: SudokuPad makes one as the page is left.
 const REMOVED_PREFIX = 'removed_'
 const removedKey = (puzzleId) => REMOVED_PREFIX + puzzleId
-/** @typedef {{ time: number, keys: string[] }} Removal */
-/** @returns {Map<string, { id: string, time: number }>} each covered key's removal */
+/** @returns {Map<string, { id: string, time: number, moves?: string | null }>} each covered key's removal */
 function coveredKeys () {
   const covered = new Map()
   for (const key of GM_listValues()) {
     if (!key.startsWith(REMOVED_PREFIX) || isKeptSlot(key)) continue
     const id = key.slice(REMOVED_PREFIX.length)
     const removal = loadEnveloped(gmStore, { key, read: (data) => (isPlainObject(data) && Number.isFinite(data.time) && Array.isArray(data.keys) ? data : undefined) }).value
-    if (removal) removal.keys.forEach((covers) => covered.set(covers, { id, time: removal.time }))
+    if (removal) removal.keys.forEach((covers) => covered.set(covers, { id, time: removal.time, moves: removal.moves }))
   }
   return covered
 }
@@ -98,20 +97,34 @@ export function removePuzzles (rows) {
     const keys = puzzleSavedKeys(id, href)
     const own = [...keys, recordKey(id), PICTURE_PREFIX + id]
     const saved = own.flatMap((key) => { const raw = gmStore.getData(key); return raw === null ? [] : [/** @type {[string, unknown]} */([key, raw])] })
+    const progress = backupOf(progressKey(id))
     own.forEach((key) => budget.remove(key))
     // After the deletes, so the marker finds the room they made.
-    saveEnveloped(gmStore, removedKey(id), { time, keys })
+    saveEnveloped(gmStore, removedKey(id), { time, keys, moves: progress && savedMoves(progress.text) })
     return { id, saved }
   })
 }
 
-// Puts back what a removal took, except a value the puzzle has been saved again under since.
-/** @param {Removed[]} removed */
+// Puts back what a removal took, except a value the puzzle has been saved again under since. A puzzle whose values the limit will not take
+// back is left removed, as it was, with its marker, and its id is returned.
+/** @param {Removed[]} removed @returns {string[]} the ids of the puzzles that did not come back */
 export function undoRemoval (removed) {
+  const failed = []
   for (const { id, saved } of removed) {
-    for (const [key, raw] of saved) if (GM_getValue(key, null) === null) budget.write(key, raw)
-    budget.remove(removedKey(id))
+    const written = []
+    const restored = saved.every(([key, raw]) => {
+      if (GM_getValue(key, null) !== null) return true
+      const taken = budget.write(key, raw)
+      if (taken) written.push(key)
+      return taken
+    })
+    if (restored) budget.remove(removedKey(id))
+    else {
+      written.forEach((key) => budget.remove(key))
+      failed.push(id)
+    }
   }
+  return failed
 }
 
 export const savedText = (key) => window.localStorage.getItem(key)
@@ -133,7 +146,7 @@ export function copier (held) {
       const removal = covered.get(key)
       // A covered key is looked at every run: the marker can go, and then its text is new to the copier.
       if (!removal && seen.get(key) === text) continue
-      const next = nextCopy(key, text, backupOf(key), Date.now(), removal?.time)
+      const next = nextCopy(key, text, backupOf(key), Date.now(), removal)
       if (next) saveEnveloped(gmStore, key, next)
       if (removal && next && isProgress(key)) {
         budget.remove(removedKey(removal.id))

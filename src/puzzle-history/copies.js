@@ -30,6 +30,18 @@ export function savedTime (text) {
   return Number.isFinite(saved?.time) ? saved.time : null
 }
 
+// A saved progress without its `time`, which SudokuPad stamps afresh on every save, the one it makes as the page is left included. Two saves
+// that differ only in `time` hold the same moves. Null for a text that is not JSON.
+/** @param {string} text */
+export function savedMoves (text) {
+  try {
+    const { time, ...moves } = JSON.parse(text)
+    return JSON.stringify(moves)
+  } catch {
+    return null
+  }
+}
+
 // A notes index's puzzle keys, or null, with a warning, for one that holds no list. Text Anywhere sets such a value aside itself.
 function keyList (text) {
   try {
@@ -49,22 +61,23 @@ function mergedIndex (older, newer) {
 }
 
 // The copy to save for `key`, whose saved value is now `text`, or null to keep `held`. The index is merged, so an index SudokuPad's cleared
-// storage starts over never drops a puzzle from the copy. `removedAt` is the saved time of a removal that covers the key: until SudokuPad
-// saves a newer progress, neither the puzzle's progress nor its notes are copied.
+// storage starts over never drops a puzzle from the copy. `removal` is the removal that covers the key, with the saved time and the moves it
+// removed: until SudokuPad saves a newer progress with other moves, neither the puzzle's progress nor its notes are copied.
 /**
  * @param {string} key
  * @param {string} text
  * @param {Copy | undefined} held
  * @param {number} now
- * @param {number} [removedAt]
+ * @param {{ time: number, moves?: string | null }} [removal]
  * @returns {Copy | null}
  */
-export function nextCopy (key, text, held, now, removedAt) {
+export function nextCopy (key, text, held, now, removal) {
   if (isProgress(key)) {
     const time = savedTime(text)
-    return time === null || (held && time <= held.time) || (removedAt !== undefined && time <= removedAt) ? null : { text, time }
+    const removed = removal !== undefined && (time === null || time <= removal.time || (removal.moves != null && savedMoves(text) === removal.moves))
+    return time === null || (held && time <= held.time) || removed ? null : { text, time }
   }
-  if (removedAt !== undefined && key !== NOTES_INDEX_KEY) return null
+  if (removal !== undefined && key !== NOTES_INDEX_KEY) return null
   const next = key === NOTES_INDEX_KEY ? mergedIndex(held?.text ?? '[]', text) : text
   return next === null || held?.text === next ? null : { text: next, time: now }
 }

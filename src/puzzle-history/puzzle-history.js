@@ -6,7 +6,7 @@ import { actionBarCss, offerWelcomeBar, showActionBar, welcomeBarFeature } from 
 import { writeStyle } from '../../lib/basics.js'
 import { budget, copier, hasRefused } from './backups.js'
 import { createBudget, LIMIT_BYTES, storedSize, WARN_BYTES } from './budget.js'
-import { isCopied, nextCopy, puzzleCopies, restoreWrites, savedTime } from './copies.js'
+import { isCopied, nextCopy, puzzleCopies, restoreWrites, savedMoves, savedTime } from './copies.js'
 import { createDialog, FULL_LINE } from './dialog.js'
 import { readPuzzlePage, recordDifficulty } from './logic-masters.js'
 import { createPictures } from './pictures.js'
@@ -16,13 +16,14 @@ import { offerRestore, RESTORE_BAR_CLASS } from './restore-bar.js'
 import { addTopButton, TOP_BUTTON_CLASS } from './top-button.js'
 
 // GM_info is not granted, so the script cannot read @version; keep this equal to it.
-const VERSION = '0.1.49'
+const VERSION = '0.1.50'
 // A plain string constant on its own line, which guardId matches.
 const SCRIPT_ID = 'puzzle-history'
 const SCRIPT_NAME = 'Puzzle History'
 const COPY_EVERY_MS = 60000
 const FULL_BAR_CLASS = 'puzzle-history-full-bar'
-const WELCOME = { line: `The ${SCRIPT_NAME} button by the timer lists your puzzles.`, button: `Open ${SCRIPT_NAME}` }
+const OPEN_LABEL = `Open ${SCRIPT_NAME}`
+const WELCOME = { line: `The ${SCRIPT_NAME} button by the timer lists your puzzles.`, button: OPEN_LABEL }
 // The dialog saves no setting.
 const READERS = {}
 
@@ -66,7 +67,7 @@ function removeTopButton () {
 const scriptGuard = createGuard({ script: SCRIPT_ID, name: SCRIPT_NAME, version: VERSION, features: FEATURES })
 
 // The script's exports: the built file's module.exports holds the same names.
-export { VERSION, READERS, FEATURES, createBudget, storedSize, WARN_BYTES, LIMIT_BYTES, isCopied, nextCopy, puzzleCopies, restoreWrites, savedTime, rowState, puzzleRows, filterRows, isInTab, tabCounts, sortRows, relativeDate, readPuzzlePage, readDifficulty }
+export { VERSION, READERS, FEATURES, createBudget, storedSize, WARN_BYTES, LIMIT_BYTES, isCopied, nextCopy, puzzleCopies, restoreWrites, savedTime, savedMoves, rowState, puzzleRows, filterRows, isInTab, tabCounts, sortRows, relativeDate, readPuzzlePage, readDifficulty }
 
 function startBackups () {
   const { backup, records, restore, settings, topButton, welcomeBar } = scriptGuard.features
@@ -85,10 +86,10 @@ function startBackups () {
     }
     return pictures.draw()
   }
-  const open = createDialog(scriptGuard, { name: SCRIPT_NAME, version: VERSION, copy: copyAndDraw, dropOld: pictures.dropOld })
+  const open = createDialog(scriptGuard, { id: SCRIPT_ID, name: SCRIPT_NAME, version: VERSION, copy: copyAndDraw, dropOld: pictures.dropOld })
   const tellFull = () => backup.run(() => {
     writeStyle(`${FULL_BAR_CLASS}-style`, actionBarCss(FULL_BAR_CLASS, 'open-list'))
-    const action = { act: 'open-list', label: `Open ${SCRIPT_NAME}` }
+    const action = { act: 'open-list', label: OPEN_LABEL }
     showActionBar({ feature: backup, className: FULL_BAR_CLASS, attribute: ['data-full-bar', ''], text: FULL_LINE, action, onAction: () => settings.run(open), onDismiss () {} })
   })
   addSettingsEntry(dialogs, settings, { name: 'puzzlehistory', content: SCRIPT_NAME, open })

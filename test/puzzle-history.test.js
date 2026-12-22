@@ -2,7 +2,7 @@
 require('./fake-page-storage.js')
 const test = require('node:test')
 const assert = require('node:assert/strict')
-const { isCopied, nextCopy, puzzleCopies, restoreWrites, savedTime, rowState, puzzleRows, filterRows, isInTab, tabCounts, sortRows, relativeDate, readPuzzlePage, readDifficulty, createBudget, storedSize, WARN_BYTES, LIMIT_BYTES } = require('../src/puzzle-history/puzzle-history.js')
+const { isCopied, nextCopy, puzzleCopies, restoreWrites, savedTime, savedMoves, rowState, puzzleRows, filterRows, isInTab, tabCounts, sortRows, relativeDate, readPuzzlePage, readDifficulty, createBudget, storedSize, WARN_BYTES, LIMIT_BYTES } = require('../src/puzzle-history/puzzle-history.js')
 const { lmdPage, anchor, estimate } = require('./lmd-page.js')
 
 const INDEX = 'svencodes_TextAnywhere_index'
@@ -39,12 +39,22 @@ test('notes are copied when they change, and the index copy keeps every puzzle i
 
 test('a removed puzzle is not copied again until SudokuPad saves a newer progress; its notes wait for that too', () => {
   // The marker holds the saved time the removal took.
-  assert.equal(nextCopy('progress_abc', progress(100), undefined, 999, 100), null)
-  assert.equal(nextCopy('progress_abc', progress(50), undefined, 999, 100), null)
-  assert.deepEqual(nextCopy('progress_abc', progress(101), undefined, 999, 100), { text: progress(101), time: 101 })
-  assert.equal(nextCopy(NOTES, '[2]', undefined, 999, 100), null)
-  assert.equal(nextCopy('svencodes_TextAnywhere_changes_abc', '[2]', undefined, 999, 100), null)
+  const removal = { time: 100 }
+  assert.equal(nextCopy('progress_abc', progress(100), undefined, 999, removal), null)
+  assert.equal(nextCopy('progress_abc', progress(50), undefined, 999, removal), null)
+  assert.deepEqual(nextCopy('progress_abc', progress(101), undefined, 999, removal), { text: progress(101), time: 101 })
+  assert.equal(nextCopy(NOTES, '[2]', undefined, 999, removal), null)
+  assert.equal(nextCopy('svencodes_TextAnywhere_changes_abc', '[2]', undefined, 999, removal), null)
   assert.deepEqual(nextCopy(NOTES, '[2]', undefined, 999), { text: '[2]', time: 999 })
+})
+
+test('a save SudokuPad makes as the page is left holds no move: a removed puzzle stays removed until its moves differ', () => {
+  const removal = { time: 100, moves: savedMoves(progress(100, 'one move')) }
+  assert.equal(nextCopy('progress_abc', progress(500, 'one move'), undefined, 999, removal), null)
+  assert.deepEqual(nextCopy('progress_abc', progress(500, 'two moves'), undefined, 999, removal), { text: progress(500, 'two moves'), time: 500 })
+  assert.equal(savedMoves(progress(1, 'x')), savedMoves(progress(2, 'x')))
+  assert.notEqual(savedMoves(progress(1, 'x')), savedMoves(progress(1, 'y')))
+  assert.equal(savedMoves('{'), null)
 })
 
 test('a restore writes saved progress over what is there, notes that are missing, and merges the index', () => {
@@ -206,13 +216,13 @@ test('a page with no difficulty picture, or one that is no puzzle page, gives no
 })
 
 test('a row takes the difficulty saved under its short id or its puzzle id, and has none when neither is saved', () => {
-  const saved = { short1: 2, byid: 5 }
+  const saved = { short1: { level: 2, estimated: false }, byid: { level: 5, estimated: true } }
   const rows = puzzleRows([
     ['progress_packed', copyAt(3, { shortid: 'short1' })],
     ['progress_byid', copyAt(2)],
     ['progress_neither', copyAt(1, { shortid: 'other' })]
   ], () => undefined, (id) => saved[id])
-  assert.deepEqual(rows.map((row) => row.difficulty), [2, 5, undefined])
+  assert.deepEqual(rows.map((row) => row.difficulty), [{ level: 2, estimated: false }, { level: 5, estimated: true }, undefined])
 })
 
 test('a copy whose text is not JSON leaves the list readable, its row linked by the puzzle id, and an empty short id is no link', (t) => {
