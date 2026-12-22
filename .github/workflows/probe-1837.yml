@@ -18,19 +18,20 @@ jobs:
           firefox: true
       - name: Dir
         run: echo "LIVE_EVIDENCE_DIR=$RUNNER_TEMP/live-evidence" >> "$GITHUB_ENV"
-      - name: The three files, three runs
+      - name: The three files, five runs
         run: |
           mkdir -p "$LIVE_EVIDENCE_DIR/logs"
-          for i in 1 2 3; do
+          for i in 1 2 3 4 5; do
             npm run test:live:files -- live/puzzle-history/puzzle-history.live.mjs live/text-anywhere/text-anywhere-scroll.live.mjs live/auto-color-cells/auto-color-cells-mode.live.mjs > "$LIVE_EVIDENCE_DIR/logs/run$i.txt" 2>&1 || true
             echo "=== run $i"; grep -E "ℹ (tests|pass|fail|skipped)" "$LIVE_EVIDENCE_DIR/logs/run$i.txt"
             sed -n '/failing tests/,$p' "$LIVE_EVIDENCE_DIR/logs/run$i.txt" | cut -c1-300 | head -150
           done
-      - name: Puzzle History alone
+      - name: Chromium, once
+        env:
+          LIVE_BROWSER: chromium
         run: |
-          npm run test:live:files -- live/puzzle-history/puzzle-history.live.mjs > "$LIVE_EVIDENCE_DIR/logs/alone.txt" 2>&1 || true
-          grep -E "ℹ (tests|pass|fail|skipped)" "$LIVE_EVIDENCE_DIR/logs/alone.txt"
-          sed -n '/failing tests/,$p' "$LIVE_EVIDENCE_DIR/logs/alone.txt" | cut -c1-300 | head -100
+          npm run test:live:files -- live/puzzle-history/puzzle-history.live.mjs live/text-anywhere/text-anywhere-scroll.live.mjs live/auto-color-cells/auto-color-cells-mode.live.mjs > "$LIVE_EVIDENCE_DIR/logs/chromium.txt" 2>&1 || true
+          grep -E "ℹ (tests|pass|fail|skipped)" "$LIVE_EVIDENCE_DIR/logs/chromium.txt"
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
         with:
