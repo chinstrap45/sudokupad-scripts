@@ -444,6 +444,8 @@ test('a puzzle joining the list keeps the newer progress with its notes, whichev
   assert.deepEqual([older.progress.time, older.notes.text], [20, 'file notes'])
   // The older side's notes never join the newer progress that has none.
   assert.equal(mergePuzzle(entry('a', 20), entry('a', 10, { notes: { text: 'old', time: 1 } })).notes, undefined)
+  // The file's newer progress with no notes leaves the list's notes where they are.
+  assert.equal(mergePuzzle(entry('a', 10, { notes: { text: 'held notes', time: 1 } }), entry('a', 20)).notes.text, 'held notes')
   assert.equal(mergePuzzle(undefined, incoming), incoming)
 })
 
@@ -453,6 +455,9 @@ test('a puzzle joining the list stays solved if either side says so, and a title
   assert.deepEqual(mergePuzzle(held, incoming).record, { title: 'File title', setter: 'Held setter', link: 'https://sudokupad.app/a', solved: true })
   assert.deepEqual(mergePuzzle(held, incoming).difficulty, { level: 2, estimated: false })
   assert.equal(mergePuzzle(incoming, held).record.solved, true)
+  // Solved on the older side, which the newer progress does not say.
+  assert.equal(mergePuzzle(entry('a', 20), entry('a', 10, { record: { solved: true } })).record.solved, true)
+  assert.equal(mergePuzzle(entry('a', 10, { record: { solved: true } }), entry('a', 20)).record.solved, true)
   // Both sides' own values: the newer progress's.
   assert.equal(mergePuzzle(entry('a', 20, { record: { title: 'Newer' } }), entry('a', 10, { record: { title: 'Older' } })).record.title, 'Newer')
   // An untitled puzzle that was opened stays one that was opened.
