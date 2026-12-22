@@ -1,0 +1,33 @@
+name: Probe 1837 (temporary)
+on:
+  push:
+    branches: [implement-1837]
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      LIVE_BROWSER: firefox
+      LIVE_EVIDENCE_DIR: ${{ runner.temp }}/live-evidence
+    steps:
+      - uses: actions/checkout@v6
+      - uses: ./.github/actions/setup-repo
+        with:
+          playwright: true
+          firefox: true
+      - name: Probe
+        run: npm run test:live:files -- live/zz-probe-1837.live.mjs 2>&1 | grep -E "PROBE-|✖|ℹ (pass|fail)" || true
+      - name: The three files, five runs
+        run: |
+          for i in 1 2 3 4 5; do
+            echo "=== run $i"
+            npm run test:live:files -- live/puzzle-history/puzzle-history.live.mjs live/text-anywhere/text-anywhere-scroll.live.mjs live/auto-color-cells/auto-color-cells-mode.live.mjs 2>&1 | grep -E "^✖|ℹ (tests|pass|fail|skipped)" || true
+          done
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: evidence
+          path: ${{ runner.temp }}/live-evidence
+          if-no-files-found: ignore
