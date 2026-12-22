@@ -5,6 +5,7 @@ import * as textAnywhere from './text-anywhere-fixtures.mjs'
 import { chromiumOnly, useBrowser } from '../session.mjs'
 import { finishNote, gridPoint } from '../board.mjs'
 import { middleOf } from '../input.mjs'
+import { settle } from '../settle.mjs'
 
 const { DIALOG, TEXT_BOX, TEXTS } = textAnywhere
 const { BOX_WIDTH_EM, BOX_LINES, LINE_HEIGHT } = createRequire(import.meta.url)('../../src/text-anywhere/text-anywhere.js')
@@ -62,6 +63,12 @@ describe('Text Anywhere\'s note box', { concurrency: false }, () => {
   }, [selector, start])
   // Every wheel SudokuPad's document saw since the last call, each as whether something cancelled it.
   const wheelsSeen = () => read(() => window.__wheels.splice(0))
+  // Firefox hands a `mouse.wheel` to the page after the call returns, so a check that expects `count` wheels waits for them: the wheels seen once `count` have come, or what came when no more do.
+  const wheelsArrived = async (count) => {
+    const seen = []
+    await settle(async () => seen.push(...await wheelsSeen()) && seen.length, count)
+    return seen
+  }
 
   before(async () => {
     ;({ context, p, errors } = await textAnywhere.open(browser()))
@@ -139,7 +146,7 @@ describe('Text Anywhere\'s note box', { concurrency: false }, () => {
     const bottom = await note('line 1')
     assert.ok(Math.abs(bottom.scrollTop - bottom.scrollRoom) <= 1, `at the bottom: ${bottom.scrollTop} of ${bottom.scrollRoom}`)
     await p.mouse.wheel(0, 40)
-    assert.deepEqual(await wheelsSeen(), [false], 'at the bottom, the wheel down reaches SudokuPad untouched')
+    assert.deepEqual(await wheelsArrived(1), [false], 'at the bottom, the wheel down reaches SudokuPad untouched')
   })
 
   it('Ctrl+wheel over the tall note stays the browser\'s zoom: the note does not scroll and SudokuPad sees the wheel',
@@ -151,7 +158,7 @@ describe('Text Anywhere\'s note box', { concurrency: false }, () => {
       await p.mouse.wheel(0, -40)
       await p.keyboard.up('Control')
       assert.equal((await note('line 1')).scrollTop, before)
-      assert.equal((await wheelsSeen()).length, 1)
+      assert.equal((await wheelsArrived(1)).length, 1)
     })
 
   it('with SudokuPad\'s settings dialog over the tall note, the wheel goes to the dialog and the note does not scroll', async () => {
@@ -162,7 +169,7 @@ describe('Text Anywhere\'s note box', { concurrency: false }, () => {
     await wheelsSeen()
     await p.mouse.wheel(0, -40)
     assert.equal((await note('line 1')).scrollTop, before)
-    assert.deepEqual(await wheelsSeen(), [false])
+    assert.deepEqual(await wheelsArrived(1), [false])
     await finishNote(p)
     await p.locator(DIALOG).waitFor({ state: 'detached' })
   })
@@ -206,7 +213,7 @@ describe('Text Anywhere\'s note box', { concurrency: false }, () => {
     await p.mouse.wheel(0, 40)
     await moveTo(EMPTY_AT)
     await p.mouse.wheel(0, 40)
-    assert.deepEqual(await wheelsSeen(), [false, false])
+    assert.deepEqual(await wheelsArrived(2), [false, false])
     assert.equal((await note('15')).overflowY, 'hidden', 'a short note has no scroll bar')
   })
 

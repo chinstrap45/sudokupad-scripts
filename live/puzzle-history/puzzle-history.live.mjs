@@ -570,6 +570,9 @@ describe('Puzzle History', { concurrency: 3 }, () => {
   it('a puzzle that has its progress is offered nothing', () => withPage(async ({ p, open }) => {
     await open('first')
     await typeDigit(p, 1, 2, '5')
+    // The digit is on the board and saved before the reload: Firefox does not always run SudokuPad's save on leaving when it is loaded.
+    assert.equal(await settle(() => digitAt(p, 1, 2), '5'), '5')
+    await saveAndCopy(p)
     await p.reload({ waitUntil: 'load' })
     await startPuzzle(p)
     assert.equal(await settle(() => digitAt(p, 1, 2), '5'), '5')
