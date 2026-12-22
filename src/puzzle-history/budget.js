@@ -35,6 +35,12 @@ export function createBudget (held, limit) {
       if (total !== null) total += grows
       return true
     },
+    // Whether every write together fits under `cap`, which is what `write` asks of each one, for a set of writes that is taken whole or not at all.
+    /** @param {[string, unknown][]} writes @param {number} cap */
+    fits (writes, cap) {
+      const grows = writes.reduce((bytes, [key, value]) => bytes + storedSize(key, value) - sizeOf(key), 0)
+      return grows <= 0 || sum() + grows <= cap
+    },
     /** @param {string} key */
     remove (key) {
       const bytes = sizeOf(key)

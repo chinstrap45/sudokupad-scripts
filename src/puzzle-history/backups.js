@@ -3,9 +3,11 @@ import { isRefusedWrite } from '../../lib/sudokupad.js'
 import { isPlainObject } from '../../lib/basics.js'
 import { isKeptSlot, loadEnveloped, saveEnveloped, STORE_VERSION } from '../../lib/store.js'
 import { createBudget, LIMIT_BYTES, WARN_BYTES } from './budget.js'
-import { isCopied, isProgress, nextCopy, progressKey, puzzleSavedKeys, savedMoves } from './copies.js'
+import { isCopied, isProgress, nextCopy, progressKey, progressKeyOfNotes, puzzleSavedKeys, savedMoves, savedTime } from './copies.js'
+import { mergePuzzle } from './file.js'
 import { readDifficulty } from './puzzle-list.js'
 /** @import { Copy } from './copies.js' */
+/** @import { PuzzleEntry } from './file.js' */
 /** @import { Difficulty, PuzzleRecord, Row } from './puzzle-list.js' */
 
 export const budget = createBudget({
@@ -127,6 +129,65 @@ export function undoRemoval (removed) {
   return failed
 }
 
+// What the file holds of a puzzle in the list: its copies, record and difficulty, and no picture. Undefined for a puzzle with no saved progress.
+/** @param {string} id @returns {PuzzleEntry | undefined} */
+export function entryOf (id) {
+  const [progressName, notesName, changesName] = puzzleSavedKeys(id, '')
+  const progress = backupOf(progressName)
+  if (!progress) return undefined
+  const notes = backupOf(notesName)
+  const changes = backupOf(changesName)
+  const { title, setter, link, solved, lookup } = recordOf(id) ?? {}
+  let shortid
+  try {
+    shortid = JSON.parse(progress.text)?.shortid
+  } catch {
+    // A damaged copy has no short link to look a difficulty up by.
+  }
+  const difficulty = (shortid && difficultyOf(shortid)) || difficultyOf(id)
+  return {
+    id,
+    progress,
+    ...(notes && { notes }),
+    ...(changes && { changes }),
+    record: { ...(typeof title === 'string' && { title }), ...(typeof setter === 'string' && { setter }), ...(typeof link === 'string' && { link }), ...(solved && { solved: true }), ...(lookup && { lookup }) },
+    ...(difficulty && { difficulty })
+  }
+}
+
+// Loads a file's puzzles into the list, the newest played first, each whole or not at all, and stops before the one that would take what the script
+// holds past the warning's size. A removed puzzle's marker goes: it comes back. SudokuPad's own storage is not touched.
+/** @param {PuzzleEntry[]} puzzles @returns {{ loaded: number, total: number }} */
+export function loadPuzzles (puzzles) {
+  let loaded = 0
+  for (const puzzle of [...puzzles].sort((a, b) => b.progress.time - a.progress.time)) {
+    const held = entryOf(puzzle.id)
+    const writes = writesFor(puzzle.id, held, mergePuzzle(held, puzzle))
+    if (!budget.fits(writes, WARN_BYTES)) break
+    writes.forEach(([key, value]) => budget.write(key, value))
+    budget.remove(removedKey(puzzle.id))
+    loaded++
+  }
+  return { loaded, total: puzzles.length }
+}
+
+// The values that change when `held` becomes `merged`, as stored.
+/** @param {string} id @param {PuzzleEntry | undefined} held @param {PuzzleEntry} merged @returns {[string, unknown][]} */
+function writesFor (id, held, merged) {
+  const [progressName, notesName, changesName] = puzzleSavedKeys(id, '')
+  /** @type {[string, unknown, unknown][]} */
+  const wanted = [[progressName, merged.progress, held?.progress], [notesName, merged.notes, held?.notes], [changesName, merged.changes, held?.changes]]
+  let shortid
+  try {
+    shortid = JSON.parse(merged.progress.text)?.shortid
+  } catch {
+    // Read before, so it parses; a damaged held copy that won stays as it is.
+  }
+  if (Object.keys(merged.record).length > 0) wanted.push([recordKey(id), { ...recordOf(id), ...merged.record }, recordOf(id)])
+  if (merged.difficulty) wanted.push([difficultyKey(shortid || id), merged.difficulty, held?.difficulty])
+  return wanted.flatMap(([key, value, had]) => (value === undefined || JSON.stringify(value) === JSON.stringify(had) ? [] : [/** @type {[string, unknown]} */([key, { v: STORE_VERSION, data: value }])]))
+}
+
 export const savedText = (key) => window.localStorage.getItem(key)
 
 // A function that copies every saved value that has changed since its last run, leaving out the keys in `held`.
@@ -134,6 +195,14 @@ export const savedText = (key) => window.localStorage.getItem(key)
 export function copier (held) {
   // The text each key had when last looked at: a run every minute then reads and parses only what has changed.
   const seen = new Map()
+  // Notes of a puzzle whose copy is newer than the progress SudokuPad holds, as a copy loaded from a file is, wait: they are the copy's notes, which a Restore brings back.
+  const awaitsRestore = (key) => {
+    const owner = progressKeyOfNotes(key)
+    if (owner === null) return false
+    const copy = backupOf(owner)
+    const saved = window.localStorage.getItem(owner)
+    return copy !== undefined && saved !== null && (savedTime(saved) ?? Infinity) < copy.time
+  }
   // One pass over the saved keys. True when it dropped a removal's marker: the puzzle's notes it passed by are then copied by one more.
   const pass = () => {
     const covered = coveredKeys()
@@ -146,6 +215,7 @@ export function copier (held) {
       const removal = covered.get(key)
       // A covered key is looked at every run: the marker can go, and then its text is new to the copier.
       if (!removal && seen.get(key) === text) continue
+      if (awaitsRestore(key)) continue
       const next = nextCopy(key, text, backupOf(key), Date.now(), removal)
       if (next) saveEnveloped(gmStore, key, next)
       if (removal && next && isProgress(key)) {

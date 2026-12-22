@@ -2,7 +2,7 @@
 require('./fake-page-storage.js')
 const test = require('node:test')
 const assert = require('node:assert/strict')
-const { isCopied, nextCopy, puzzleCopies, restoreWrites, savedTime, savedMoves, rowState, puzzleRows, filterRows, isInTab, tabCounts, sortRows, relativeDate, readPuzzlePage, readDifficulty, createBudget, storedSize, WARN_BYTES, LIMIT_BYTES } = require('../src/puzzle-history/puzzle-history.js')
+const { isCopied, nextCopy, puzzleCopies, restoreWrites, savedTime, savedMoves, rowState, puzzleRows, filterRows, isInTab, tabCounts, sortRows, relativeDate, readPuzzlePage, readDifficulty, createBudget, storedSize, WARN_BYTES, LIMIT_BYTES, fileName, fileText, mergePuzzle, PROBLEMS, readFile } = require('../src/puzzle-history/puzzle-history.js')
 const { lmdPage, anchor, estimate } = require('./lmd-page.js')
 
 const INDEX = 'svencodes_TextAnywhere_index'
@@ -370,4 +370,91 @@ test('nothing else in the repo still carries the old name of Puzzle History', ()
   const found = files.flatMap((file) => [...(oldName.test(file) ? [file] : []), ...fs.readFileSync(path.join(root, file), 'utf8').split('\n')
     .flatMap((line, i) => (oldName.test(line) && !(file === 'GLOSSARY.md' && line.trim().startsWith('_Avoid_:')) ? [`${file}:${i + 1}`] : []))])
   assert.deepEqual(found, [])
+})
+
+test('a set of writes fits when its growth does, a value that is replaced freeing what it held', () => {
+  const store = heldStore({ a: 'x'.repeat(50) })
+  const budget = createBudget(store, storedSize('a', 'x'.repeat(50)) + 10)
+  assert.equal(budget.fits([['b', 'y'.repeat(50)]], storedSize('a', 'x'.repeat(50)) + 10), false)
+  assert.equal(budget.fits([['a', 'z'.repeat(50)]], storedSize('a', 'x'.repeat(50))), true)
+  assert.equal(budget.fits([['a', 'z'], ['b', 'y'.repeat(10)]], storedSize('a', 'x'.repeat(50))), true)
+  assert.equal(budget.fits([['a', 'z'], ['b', 'y'.repeat(100)]], storedSize('a', 'x'.repeat(50))), false)
+  // Nothing was written.
+  assert.deepEqual([...store.held.keys()], ['a'])
+})
+
+test('a restore over an older saved progress replaces the notes it finds, and otherwise never does', () => {
+  /** @type {[string, { text: string, time: number }][]} */
+  const copies = [['progress_abc', { text: progress(10), time: 10 }], [NOTES, { text: '[1]', time: 5 }]]
+  const now = reader({ progress_abc: progress(5), [NOTES]: '[2]' })
+  assert.deepEqual(restoreWrites(copies, now), [['progress_abc', progress(10)]])
+  assert.deepEqual(restoreWrites(copies, now, { replaceNotes: true }), [['progress_abc', progress(10)], [NOTES, '[1]']])
+})
+
+const entry = (id, time, extra = {}) => ({ id, progress: copyAt(time), record: {}, ...extra })
+
+test('a file is named by the date on this computer', () => {
+  assert.equal(fileName(new Date(2026, 11, 2, 23, 59).getTime()), 'puzzle-history-2026-12-02.json')
+})
+
+test('a file read back holds the puzzles it was saved with, and nothing else', () => {
+  const puzzles = [entry('a', 2, { notes: { text: '[1]', time: 7 }, changes: { text: '[]', time: 7 }, difficulty: { level: 3, estimated: true }, record: { title: 'A', setter: 'B', link: 'https://sudokupad.app/a', solved: true, lookup: { shortid: 's', title: 'T', setter: 'U' } } })]
+  assert.deepEqual(readFile(fileText(puzzles, 0)), { puzzles })
+  assert.deepEqual(readFile(fileText([], 0)), { puzzles: [] })
+})
+
+test('a file that is not ours, cut short, damaged or from a later version is refused', (t) => {
+  t.mock.method(console, 'warn', () => {})
+  const ours = JSON.parse(fileText([entry('a', 2)], 0))
+  const problem = (text) => /** @type {any} */ (readFile(typeof text === 'string' ? text : JSON.stringify(text))).problem
+  assert.equal(problem('not json'), 'not ours')
+  assert.equal(problem(fileText([entry('a', 2)], 0).slice(0, 40)), 'not ours')
+  assert.equal(problem({ puzzles: [] }), 'not ours')
+  assert.equal(problem([]), 'not ours')
+  assert.equal(problem({ ...ours, v: 99 }), 'later version')
+  assert.equal(problem({ ...ours, puzzles: [{ ...ours.puzzles[0], progress: { text: '{', time: 2 } }] }), 'damaged')
+  assert.equal(problem({ ...ours, puzzles: [{ ...ours.puzzles[0], progress: { text: progress(3), time: 2 } }] }), 'damaged')
+  assert.equal(problem({ ...ours, puzzles: [{ ...ours.puzzles[0], record: { title: 7 } }] }), 'damaged')
+  assert.equal(problem({ ...ours, puzzles: [{ ...ours.puzzles[0], id: '' }] }), 'damaged')
+  assert.equal(problem({ ...ours, puzzles: [null] }), 'damaged')
+  for (const text of Object.values(PROBLEMS)) assert.match(text, /Nothing was loaded\.$/)
+})
+
+test('a link that is no SudokuPad address is left out of what is read, and a title with HTML is kept as the text it is', () => {
+  const read = (link) => /** @type {any} */ (readFile(JSON.stringify({ ...JSON.parse(fileText([], 0)), puzzles: [entry('a', 2, { record: { title: '<img src=x onerror=1>', link } })] }))).puzzles[0].record
+  assert.equal(read('https://sudokupad.app/a').link, 'https://sudokupad.app/a')
+  assert.equal(read('https://app.sudokupad.app/a').link, 'https://app.sudokupad.app/a')
+  for (const link of ['javascript:alert(1)', 'https://example.com/a', 'https://sudokupad.app.evil.com/a', 'http://sudokupad.app/a', 'data:text/html,x', 'not a link']) assert.equal(read(link).link, undefined, link)
+  assert.equal(read('https://example.com').title, '<img src=x onerror=1>')
+})
+
+test('a puzzle listed twice in a file counts once, the one with the newer progress', () => {
+  const file = { ...JSON.parse(fileText([], 0)), puzzles: [entry('a', 5, { record: { title: 'new' } }), entry('a', 2, { record: { title: 'old' } }), entry('b', 1)] }
+  assert.deepEqual(/** @type {any} */ (readFile(JSON.stringify(file))).puzzles.map(({ id, record }) => [id, record.title]), [['a', 'new'], ['b', undefined]])
+})
+
+test('a puzzle joining the list keeps the newer progress with its notes, whichever side holds it', () => {
+  const held = entry('a', 10, { notes: { text: 'held notes', time: 1 }, changes: { text: 'held changes', time: 1 } })
+  const incoming = entry('a', 20, { notes: { text: 'file notes', time: 2 } })
+  const newer = mergePuzzle(held, incoming)
+  assert.deepEqual([newer.progress.time, newer.notes.text], [20, 'file notes'])
+  // The file's progress has no changes record: the held one stays rather than go.
+  assert.equal(newer.changes.text, 'held changes')
+  const older = mergePuzzle(incoming, held)
+  assert.deepEqual([older.progress.time, older.notes.text], [20, 'file notes'])
+  // The older side's notes never join the newer progress that has none.
+  assert.equal(mergePuzzle(entry('a', 20), entry('a', 10, { notes: { text: 'old', time: 1 } })).notes, undefined)
+  assert.equal(mergePuzzle(undefined, incoming), incoming)
+})
+
+test('a puzzle joining the list stays solved if either side says so, and a title, setter, link and difficulty missing from one come from the other', () => {
+  const held = entry('a', 20, { record: { title: '', setter: 'Held setter', solved: true } })
+  const incoming = entry('a', 10, { record: { title: 'File title', setter: 'File setter', link: 'https://sudokupad.app/a' }, difficulty: { level: 2, estimated: false } })
+  assert.deepEqual(mergePuzzle(held, incoming).record, { title: 'File title', setter: 'Held setter', link: 'https://sudokupad.app/a', solved: true })
+  assert.deepEqual(mergePuzzle(held, incoming).difficulty, { level: 2, estimated: false })
+  assert.equal(mergePuzzle(incoming, held).record.solved, true)
+  // Both sides' own values: the newer progress's.
+  assert.equal(mergePuzzle(entry('a', 20, { record: { title: 'Newer' } }), entry('a', 10, { record: { title: 'Older' } })).record.title, 'Newer')
+  // An untitled puzzle that was opened stays one that was opened.
+  assert.equal(mergePuzzle(entry('a', 2, { record: { title: '' } }), entry('a', 1)).record.title, '')
 })

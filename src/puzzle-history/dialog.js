@@ -5,7 +5,8 @@ import {
 } from '../../lib/settings-dialog.js'
 import { MIN_TARGET_PX, writeStyle } from '../../lib/basics.js'
 import { SUDOKUPAD_PURPLE } from '../../lib/sudokupad.js'
-import { allCopies, difficultyOf, pictureOf, recordOf, removePuzzles, storageState, undoRemoval } from './backups.js'
+import { allCopies, difficultyOf, entryOf, loadPuzzles, pictureOf, recordOf, removePuzzles, storageState, undoRemoval } from './backups.js'
+import { fileName, fileText, PROBLEMS, readFile } from './file.js'
 import { filterRows, isInTab, MAX_LEVEL, puzzleRows, relativeDate, SORTS, sortRows, tabCounts, TABS } from './puzzle-list.js'
 import { lookUpTitles, needsTitle } from './titles.js'
 /** @import { Difficulty, Row } from './puzzle-list.js' */
@@ -15,7 +16,7 @@ const BODY_ID = `${PREFIX}dialog`
 const FIND_ROLE = `${PREFIX}find`
 export const FULL_LINE = 'New progress is no longer being backed up: Puzzle History is full. Remove old puzzles in Puzzle History.'
 /** @param {number} bytes */
-const warnLine = (bytes) => `Puzzle History holds ${Math.round(bytes / 1e6)} MB. All your Tampermonkey scripts share about 64 MB in Chrome, and past it none of them runs: remove puzzles in Older.`
+const warnLine = (bytes) => `Puzzle History holds ${Math.round(bytes / 1e6)} MB. All your Tampermonkey scripts share about 64 MB in Chrome, and past it none of them runs: save older puzzles to a file, then remove them.`
 const inBody = (selector) => `#${BODY_ID} ${selector}`
 // Logic Masters' own inks: a rated puzzle's stars are red, the setter's estimate blue; [filled, empty].
 const STARS = { rated: ['#cc3333', '#cccccc'], estimated: ['#418aaf', '#b3d3e4'] }
@@ -30,7 +31,11 @@ const LINK_BUTTON = `${BARE_BUTTON} font: inherit !important; font-size: .85rem 
 const LIST_CSS = [
   `#${BODY_ID} { width: 32rem; max-width: 100%; text-align: left; }`,
   `${inBody(`.${PREFIX}storage`)} { margin: 0 0 6px; padding: 6px 10px; border-radius: 8px; background: ${NOTE_FACE}; color: ${NOTE_INK}; font-size: .85rem; }`,
-  `${inBody('input[type=search]')} { box-sizing: border-box; width: 100%; margin: 0 0 6px; padding: 6px 10px; font: inherit; border: 1px solid #ccc; border-radius: 8px; }`,
+  `${inBody('input[type=search]')} { box-sizing: border-box; flex: 1; min-width: 0; margin: 0; padding: 6px 10px; font: inherit; border: 1px solid #ccc; border-radius: 8px; }`,
+  // The search box and the file buttons share a row, which the bar takes the place of.
+  `${inBody(`.${PREFIX}search-row`)} { display: flex; align-items: center; gap: 4px 8px; margin: 0 0 6px; }`,
+  `${inBody(`.${PREFIX}search-row`)}[hidden] { display: none; }`,
+  `${inBody(`.${PREFIX}search-row button`)} { ${LINK_BUTTON} padding: 0 4px !important; white-space: nowrap; }`,
   `${inBody(`.${PREFIX}line`)} { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; border-bottom: 1px solid ${DIALOG_RULE}; }`,
   `${inBody(`.${PREFIX}tabs`)} { display: flex; flex-wrap: wrap; }`,
   `${inBody(`.${PREFIX}tabs button`)} { ${LINK_BUTTON} padding: 0 5px !important; border-bottom: 3px solid transparent !important; white-space: nowrap; }`,
@@ -163,15 +168,20 @@ const pressButton = (className, text, press) => {
 /**
  * @param {HTMLElement} body
  * @param {number} now
- * @param {{ findButton: HTMLButtonElement, titles: Guard['features'][string], undoSlot: HTMLElement, readRows: () => Row[] }} context the rows are read again from storage after a removal and its Undo
+ * @param {{ findButton: HTMLButtonElement, titles: Guard['features'][string], undoSlot: HTMLElement, readRows: () => Row[], guarded: (fn: () => void) => void, tellPartial: (loaded: number, total: number) => void }} context the rows are read again from storage after a removal and its Undo and a load; `guarded` runs under the dialog's feature
  */
-function showList (body, now, { findButton, titles, undoSlot, readRows }) {
+function showList (body, now, { findButton, titles, undoSlot, readRows, guarded, tellPartial }) {
   const search = element('input', 'search', '')
   Object.assign(search, { type: 'search', placeholder: 'Search title or setter' })
   search.setAttribute('aria-label', search.placeholder)
   const sort = /** @type {HTMLSelectElement} */ (element('select', 'sort', '', ...SORTS.map((by) => element('option', '', by))))
   sort.setAttribute('aria-label', 'Sort by')
   let rows = readRows()
+  // Save all and Load a file sit at the search box's right, always: an empty list can be loaded into.
+  const fileInput = /** @type {HTMLInputElement} */ (element('input', 'file', ''))
+  Object.assign(fileInput, { type: 'file', accept: '.json,application/json', hidden: true })
+  fileInput.setAttribute('aria-label', 'Puzzle History file')
+  const searchRow = element('div', 'search-row', '', search, pressButton('save-all', 'Save all', () => saveFile(rows)), pressButton('load-file', 'Load a file', () => fileInput.click()), fileInput)
   const list = element('ul', '', '')
   let open = TABS[0]
   const buttons = TABS.map((tab) => {
@@ -192,7 +202,8 @@ function showList (body, now, { findButton, titles, undoSlot, readRows }) {
   const remove = pressButton('remove', '', () => removeTicked())
   const removeText = document.createTextNode('')
   remove.append(binIcon(), removeText)
-  const bar = element('div', 'bar', '', count, selectAll, remove, pressButton('cancel', 'Cancel', () => { clearPicks(); search.focus() }))
+  const saveTicked = pressButton('save-picked', '', () => saveFile([...picked]))
+  const bar = element('div', 'bar', '', count, selectAll, saveTicked, remove, pressButton('cancel', 'Cancel', () => { clearPicks(); search.focus() }))
   bar.hidden = true
   bar.setAttribute('role', 'group')
   bar.setAttribute('aria-label', 'Selected puzzles')
@@ -203,11 +214,12 @@ function showList (body, now, { findButton, titles, undoSlot, readRows }) {
       if (box) box.checked = picked.has(row)
     }
     const some = picked.size > 0
-    if (some && bar.hidden) bar.style.height = `${search.offsetHeight}px`
+    if (some && bar.hidden) bar.style.height = `${searchRow.offsetHeight}px`
     bar.hidden = !some
-    search.hidden = some
+    searchRow.hidden = some
     count.textContent = `${picked.size} selected`
     selectAll.textContent = `Select all ${shown.length}`
+    saveTicked.textContent = `Save ${picked.size} to a file`
     removeText.data = `Remove ${picked.size}`
   }
   const clearPicks = () => {
@@ -241,6 +253,41 @@ function showList (body, now, { findButton, titles, undoSlot, readRows }) {
     reload()
     search.focus()
   }
+  // What the last file action did, in the bottom row where a removal says what it removed.
+  const say = (text) => undoSlot.replaceChildren(text, ' \u00b7 ')
+  const saveFile = (saved) => {
+    if (saved.length === 0) return say('No puzzle to save')
+    const puzzles = saved.flatMap(({ id }) => entryOf(id) ?? [])
+    const url = URL.createObjectURL(new Blob([fileText(puzzles, Date.now())], { type: 'application/json' }))
+    const link = Object.assign(document.createElement('a'), { href: url, download: fileName(Date.now()) })
+    document.body.append(link)
+    link.click()
+    link.remove()
+    // The download has been handed over by the time the click returns.
+    window.setTimeout(() => URL.revokeObjectURL(url), 0)
+    say(`Saved ${puzzles.length} ${puzzles.length === 1 ? 'puzzle' : 'puzzles'}`)
+  }
+  fileInput.addEventListener('change', async () => {
+    const [chosen] = fileInput.files
+    // Cleared so the same file can be chosen again.
+    fileInput.value = ''
+    if (!chosen) return
+    let text
+    try {
+      text = await chosen.text()
+    } catch {
+      guarded(() => say(PROBLEMS.damaged))
+      return
+    }
+    guarded(() => {
+      const read = readFile(text)
+      if ('problem' in read) return say(PROBLEMS[read.problem])
+      const { loaded, total } = loadPuzzles(read.puzzles)
+      if (loaded < total) return tellPartial(loaded, total)
+      reload()
+      say(`Loaded ${total} ${total === 1 ? 'puzzle' : 'puzzles'}`)
+    })
+  })
   const offerFind = () => {
     const hidden = titles.off || !shown.some(needsTitle)
     // A button that goes from under the focus hands it to the next one, Close.
@@ -316,7 +363,7 @@ function showList (body, now, { findButton, titles, undoSlot, readRows }) {
   draw()
   const { bytes, warn, full } = storageState()
   if (full || warn) body.append(element('p', 'storage', full ? FULL_LINE : warnLine(bytes)))
-  body.append(search, bar, element('div', 'line', '', element('div', 'tabs', '', ...buttons), sort), list)
+  body.append(searchRow, bar, element('div', 'line', '', element('div', 'tabs', '', ...buttons), sort), list)
   // Draws a row again once its picture is there.
   const redraw = (id) => {
     const row = rows.find((each) => each.id === id)
@@ -345,7 +392,19 @@ export function createDialog (guard, { id, name, version, copy, dropOld }) {
   const { titles } = guard.features
   // One run of requests at a time, a dialog closed and opened again included.
   let asking = false
-  return function openDialog () {
+  // The list closes for the dialog that says some puzzles did not fit, and opens again at its OK.
+  const tellPartial = (loaded, total) => {
+    dialogs.closeDialog()
+    window.setTimeout(() => entry.run(() => dialogs.showDialog({
+      centerOverBoard: true,
+      parts: [
+        { tag: 'text', innerHTML: '<strong>Not all puzzles were loaded</strong>' },
+        { tag: 'text', content: `Loaded ${loaded} of ${total} puzzles. There was no room for the other ${total - loaded}, the ones played longest ago. They are still in your file. To load them, remove some puzzles from the list, then load the file again.` },
+        { tag: 'options', options: [{ tag: 'button', content: 'OK', handler: (press) => { closeDialogKeepingGrid(dialogs, press, window); window.setTimeout(() => entry.run(openDialog), 0) } }] }
+      ]
+    })), 0)
+  }
+  function openDialog () {
     writeStyle(`settings-dialog-shell-${BODY_ID}`, dialogShellCss(BODY_ID, hasSwitchPicture(document)))
     writeStyle(`${PREFIX}list-style`, LIST_CSS)
     // A puzzle opened this minute has no copy yet (the page-load copy ran before SudokuPad saved progress), so copy first, held puzzles staying held.
@@ -382,10 +441,12 @@ export function createDialog (guard, { id, name, version, copy, dropOld }) {
     const dialog = /** @type {HTMLElement} */ (body.closest('.dialog'))
     const undoSlot = joinBottomRow(dialog, version)
     const readRows = () => puzzleRows(allCopies(), recordOf, difficultyOf)
-    const list = showList(body, Date.now(), { findButton: /** @type {HTMLButtonElement} */ (dialog.querySelector('.dialog-options button')), titles, undoSlot, readRows })
+    const guarded = (fn) => entry.run(fn)
+    const list = showList(body, Date.now(), { findButton: /** @type {HTMLButtonElement} */ (dialog.querySelector('.dialog-options button')), titles, undoSlot, readRows, guarded, tellPartial })
     find = list.find
     drawn.then(() => { if (body.isConnected) list.redraw(String(Framework.app.puzzle.puzzleId)) })
     // No settings to copy or paste, so the only acts are the error log's links.
     wireDialog(dialog, { buttons, off: guard.off, name, acts: { feature: entry } }, { doc: document, win: window })
   }
+  return openDialog
 }

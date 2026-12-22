@@ -83,19 +83,21 @@ export function nextCopy (key, text, held, now, removal) {
 }
 
 // What a restore writes to localStorage: the saved progress, over whatever a move made while the offer was up has saved, notes that are
-// missing, and the index with the copy's puzzles added. Notes written since the copy are never replaced.
+// missing, and the index with the copy's puzzles added. Notes written since the copy are never replaced, unless the offer was made over an
+// older saved progress (`replaceNotes`): the notes of a copy loaded from a file are those of the progress it brings.
 /**
  * @param {[string, Copy][]} copies
  * @param {(key: string) => string | null} read the saved value now
+ * @param {{ replaceNotes?: boolean }} [options]
  * @returns {[string, string][]}
  */
-export function restoreWrites (copies, read) {
+export function restoreWrites (copies, read, { replaceNotes = false } = {}) {
   return copies.flatMap(([key, copy]) => {
     const current = isProgress(key) ? null : read(key)
     /** @type {[string, string][]} */
     const write = [[key, copy.text]]
     if (current === null) return write
-    if (key !== NOTES_INDEX_KEY) return []
+    if (key !== NOTES_INDEX_KEY) return replaceNotes && current !== copy.text ? write : []
     const merged = mergedIndex(copy.text, current)
     return merged === null || merged === current ? [] : [[key, merged]]
   })
@@ -121,6 +123,13 @@ export function puzzleCopies (lookUp, puzzleId, href) {
     .flatMap((key) => { const copy = lookUp(key); return copy ? [/** @type {[string, Copy]} */([key, copy])] : [] })
   const notes = held.find(([key]) => !isProgress(key))
   return notes ? [...held, [NOTES_INDEX_KEY, { text: JSON.stringify([notesKey]), time: notes[1].time }]] : held
+}
+
+// The key of the saved progress a puzzle's notes or changes key belongs to, or null for any other key.
+/** @param {string} key */
+export function progressKeyOfNotes (key) {
+  const prefix = [SAVED_NOTES, SAVED_CHANGES].find((each) => key.startsWith(each))
+  return prefix === undefined ? null : PROGRESS_PREFIX + key.slice(prefix.length)
 }
 
 /** @param {string} puzzleId */

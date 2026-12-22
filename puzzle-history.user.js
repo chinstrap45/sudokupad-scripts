@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Puzzle History
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.1.53
+// @version      0.1.59
 // @author       ChinStrap
 // @description  Lists the puzzles you have played, with a picture of each board, by a button beside the timer, and keeps a copy of your saved progress and Text Anywhere notes in Tampermonkey's storage to restore it.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/
@@ -46,17 +46,22 @@ var __exports = (() => {
   __export(puzzle_history_exports, {
     FEATURES: () => FEATURES,
     LIMIT_BYTES: () => LIMIT_BYTES,
+    PROBLEMS: () => PROBLEMS,
     READERS: () => READERS,
     VERSION: () => VERSION,
     WARN_BYTES: () => WARN_BYTES,
     createBudget: () => createBudget,
+    fileName: () => fileName,
+    fileText: () => fileText,
     filterRows: () => filterRows,
     isCopied: () => isCopied,
     isInTab: () => isInTab,
+    mergePuzzle: () => mergePuzzle,
     nextCopy: () => nextCopy,
     puzzleCopies: () => puzzleCopies,
     puzzleRows: () => puzzleRows,
     readDifficulty: () => readDifficulty,
+    readFile: () => readFile,
     readPuzzlePage: () => readPuzzlePage,
     relativeDate: () => relativeDate,
     restoreWrites: () => restoreWrites,
@@ -1096,6 +1101,12 @@ ${stack}`;
         if (total !== null) total += grows;
         return true;
       },
+      // Whether every write together fits under `cap`, which is what `write` asks of each one, for a set of writes that is taken whole or not at all.
+      /** @param {[string, unknown][]} writes @param {number} cap */
+      fits(writes, cap) {
+        const grows = writes.reduce((bytes, [key, value]) => bytes + storedSize(key, value) - sizeOf(key), 0);
+        return grows <= 0 || sum() + grows <= cap;
+      },
       /** @param {string} key */
       remove(key) {
         const bytes = sizeOf(key);
@@ -1160,12 +1171,12 @@ ${stack}`;
     const next = key === NOTES_INDEX_KEY ? mergedIndex(held?.text ?? "[]", text) : text;
     return next === null || held?.text === next ? null : { text: next, time: now };
   }
-  function restoreWrites(copies, read) {
+  function restoreWrites(copies, read, { replaceNotes = false } = {}) {
     return copies.flatMap(([key, copy]) => {
       const current = isProgress(key) ? null : read(key);
       const write = [[key, copy.text]];
       if (current === null) return write;
-      if (key !== NOTES_INDEX_KEY) return [];
+      if (key !== NOTES_INDEX_KEY) return replaceNotes && current !== copy.text ? write : [];
       const merged = mergedIndex(copy.text, current);
       return merged === null || merged === current ? [] : [[key, merged]];
     });
@@ -1185,6 +1196,10 @@ ${stack}`;
     });
     const notes = held.find(([key]) => !isProgress(key));
     return notes ? [...held, [NOTES_INDEX_KEY, { text: JSON.stringify([notesKey]), time: notes[1].time }]] : held;
+  }
+  function progressKeyOfNotes(key) {
+    const prefix = [SAVED_NOTES, SAVED_CHANGES].find((each) => key.startsWith(each));
+    return prefix === void 0 ? null : PROGRESS_PREFIX + key.slice(prefix.length);
   }
   var progressKey = (puzzleId) => PROGRESS_PREFIX + puzzleId;
   var puzzleIdOf = (key) => key.slice(PROGRESS_PREFIX.length);
@@ -1267,6 +1282,92 @@ ${stack}`;
     if (days < 365) return `${Math.max(1, Math.floor(days / 30))} mo ago`;
     return `${Math.floor(days / 365)} yr ago`;
   }
+
+  // src/puzzle-history/file.js
+  var FILE_APP = "puzzle-history";
+  function fileName(now) {
+    const day = new Date(now);
+    const part = (number) => String(number).padStart(2, "0");
+    return `puzzle-history-${day.getFullYear()}-${part(day.getMonth() + 1)}-${part(day.getDate())}.json`;
+  }
+  var fileText = (puzzles, now) => JSON.stringify({ app: FILE_APP, v: STORE_VERSION, saved: new Date(now).toISOString(), puzzles });
+  var HOSTS = ["sudokupad.app", "crackingthecryptic.com"];
+  function isPuzzleLink(link) {
+    try {
+      const { protocol, hostname } = new URL(link);
+      return protocol === "https:" && HOSTS.some((host) => hostname === host || hostname.endsWith(`.${host}`));
+    } catch {
+      return false;
+    }
+  }
+  var isText = (value) => typeof value === "string";
+  var filedCopy = (saved) => isPlainObject(saved) && isText(saved.text) && Number.isFinite(saved.time) ? { text: saved.text, time: saved.time } : void 0;
+  function readRecord(saved) {
+    if (!isPlainObject(saved)) return void 0;
+    const { title, setter, link, solved, lookup } = saved;
+    if ([title, setter, link].some((field) => field !== void 0 && !isText(field)) || solved !== void 0 && typeof solved !== "boolean") return void 0;
+    const asked = lookup !== void 0 && (isPlainObject(lookup) && [lookup.shortid, lookup.title, lookup.setter].every(isText)) ? { shortid: lookup.shortid, title: lookup.title, setter: lookup.setter } : void 0;
+    if (lookup !== void 0 && !asked) return void 0;
+    return { ...title !== void 0 && { title }, ...setter !== void 0 && { setter }, ...link !== void 0 && isPuzzleLink(link) && { link }, ...solved && { solved }, ...asked && { lookup: asked } };
+  }
+  function readPuzzle(saved) {
+    if (!isPlainObject(saved) || !isText(saved.id) || saved.id === "") return void 0;
+    const progress = filedCopy(saved.progress);
+    const record = readRecord(saved.record ?? {});
+    const optional = ["notes", "changes"].map((name) => saved[name] === void 0 ? null : filedCopy(saved[name]));
+    const difficulty = saved.difficulty === void 0 ? null : readDifficulty(saved.difficulty);
+    if (!progress || savedTime(progress.text) !== progress.time || !record || optional.includes(void 0) || difficulty === void 0) return void 0;
+    const [notes, changes] = optional;
+    return { id: saved.id, progress, record, ...notes && { notes }, ...changes && { changes }, ...difficulty && { difficulty } };
+  }
+  function readFile(text) {
+    let saved;
+    try {
+      saved = JSON.parse(text);
+    } catch {
+      return { problem: "not ours" };
+    }
+    if (!isPlainObject(saved) || saved.app !== FILE_APP || !Number.isInteger(saved.v) || !Array.isArray(saved.puzzles)) return { problem: "not ours" };
+    if (saved.v > STORE_VERSION) return { problem: "later version" };
+    const read = saved.puzzles.map(readPuzzle);
+    if (read.includes(void 0)) return { problem: "damaged" };
+    const byId = /* @__PURE__ */ new Map();
+    for (
+      const puzzle of
+      /** @type {PuzzleEntry[]} */
+      read
+    ) {
+      const had = byId.get(puzzle.id);
+      if (!had || puzzle.progress.time > had.progress.time) byId.set(puzzle.id, puzzle);
+    }
+    return { puzzles: [...byId.values()] };
+  }
+  var firstText = (...texts) => texts.find((text) => text) ?? texts.find(isText);
+  function mergePuzzle(held, incoming) {
+    if (!held) return incoming;
+    const [winner, other] = incoming.progress.time > held.progress.time ? [incoming, held] : [held, incoming];
+    const [a, b] = [winner.record, other.record];
+    const title = firstText(a.title, b.title);
+    const setter = firstText(a.setter, b.setter);
+    const link = firstText(a.link, b.link);
+    const lookup = a.lookup ?? b.lookup;
+    const notes = winner.notes ?? held.notes;
+    const changes = winner.changes ?? held.changes;
+    const difficulty = winner.difficulty ?? other.difficulty;
+    return {
+      id: held.id,
+      progress: winner.progress,
+      ...notes && { notes },
+      ...changes && { changes },
+      record: { ...title !== void 0 && { title }, ...setter !== void 0 && { setter }, ...link !== void 0 && { link }, ...(a.solved || b.solved) && { solved: true }, ...lookup && { lookup } },
+      ...difficulty && { difficulty }
+    };
+  }
+  var PROBLEMS = {
+    "not ours": "That is not a Puzzle History file, or it was cut short. Nothing was loaded.",
+    damaged: "That Puzzle History file is damaged. Nothing was loaded.",
+    "later version": "That file was saved by a later version of Puzzle History. Update the script to load it. Nothing was loaded."
+  };
 
   // src/puzzle-history/backups.js
   var budget = createBudget({
@@ -1355,9 +1456,65 @@ ${stack}`;
     }
     return failed;
   }
+  function entryOf(id) {
+    const [progressName, notesName, changesName] = puzzleSavedKeys(id, "");
+    const progress = backupOf(progressName);
+    if (!progress) return void 0;
+    const notes = backupOf(notesName);
+    const changes = backupOf(changesName);
+    const { title, setter, link, solved, lookup } = recordOf(id) ?? {};
+    let shortid;
+    try {
+      shortid = JSON.parse(progress.text)?.shortid;
+    } catch {
+    }
+    const difficulty = shortid && difficultyOf(shortid) || difficultyOf(id);
+    return {
+      id,
+      progress,
+      ...notes && { notes },
+      ...changes && { changes },
+      record: { ...typeof title === "string" && { title }, ...typeof setter === "string" && { setter }, ...typeof link === "string" && { link }, ...solved && { solved: true }, ...lookup && { lookup } },
+      ...difficulty && { difficulty }
+    };
+  }
+  function loadPuzzles(puzzles) {
+    let loaded = 0;
+    for (const puzzle of [...puzzles].sort((a, b) => b.progress.time - a.progress.time)) {
+      const held = entryOf(puzzle.id);
+      const writes = writesFor(puzzle.id, held, mergePuzzle(held, puzzle));
+      if (!budget.fits(writes, WARN_BYTES)) break;
+      writes.forEach(([key, value]) => budget.write(key, value));
+      budget.remove(removedKey(puzzle.id));
+      loaded++;
+    }
+    return { loaded, total: puzzles.length };
+  }
+  function writesFor(id, held, merged) {
+    const [progressName, notesName, changesName] = puzzleSavedKeys(id, "");
+    const wanted = [[progressName, merged.progress, held?.progress], [notesName, merged.notes, held?.notes], [changesName, merged.changes, held?.changes]];
+    let shortid;
+    try {
+      shortid = JSON.parse(merged.progress.text)?.shortid;
+    } catch {
+    }
+    if (Object.keys(merged.record).length > 0) wanted.push([recordKey(id), { ...recordOf(id), ...merged.record }, recordOf(id)]);
+    if (merged.difficulty) wanted.push([difficultyKey(shortid || id), merged.difficulty, held?.difficulty]);
+    return wanted.flatMap(([key, value, had]) => value === void 0 || JSON.stringify(value) === JSON.stringify(had) ? [] : [
+      /** @type {[string, unknown]} */
+      [key, { v: STORE_VERSION, data: value }]
+    ]);
+  }
   var savedText = (key) => window.localStorage.getItem(key);
   function copier(held) {
     const seen = /* @__PURE__ */ new Map();
+    const awaitsRestore = (key) => {
+      const owner = progressKeyOfNotes(key);
+      if (owner === null) return false;
+      const copy = backupOf(owner);
+      const saved = window.localStorage.getItem(owner);
+      return copy !== void 0 && saved !== null && (savedTime(saved) ?? Infinity) < copy.time;
+    };
     const pass = () => {
       const covered = coveredKeys();
       const storage = window.localStorage;
@@ -1368,6 +1525,7 @@ ${stack}`;
         const text = storage.getItem(key);
         const removal = covered.get(key);
         if (!removal && seen.get(key) === text) continue;
+        if (awaitsRestore(key)) continue;
         const next = nextCopy(key, text, backupOf(key), Date.now(), removal);
         if (next) saveEnveloped(gmStore, key, next);
         if (removal && next && isProgress(key)) {
@@ -1437,7 +1595,7 @@ ${stack}`;
   var BODY_ID = `${PREFIX}dialog`;
   var FIND_ROLE = `${PREFIX}find`;
   var FULL_LINE = "New progress is no longer being backed up: Puzzle History is full. Remove old puzzles in Puzzle History.";
-  var warnLine = (bytes) => `Puzzle History holds ${Math.round(bytes / 1e6)} MB. All your Tampermonkey scripts share about 64 MB in Chrome, and past it none of them runs: remove puzzles in Older.`;
+  var warnLine = (bytes) => `Puzzle History holds ${Math.round(bytes / 1e6)} MB. All your Tampermonkey scripts share about 64 MB in Chrome, and past it none of them runs: save older puzzles to a file, then remove them.`;
   var inBody = (selector) => `#${BODY_ID} ${selector}`;
   var STARS = { rated: ["#cc3333", "#cccccc"], estimated: ["#418aaf", "#b3d3e4"] };
   var CHIPS = { "In progress": ["#8a5200", "#fdf1dc"], Solved: ["#17663a", "#e3f4e9"], "Not known": ["#555", "#eee"] };
@@ -1447,7 +1605,11 @@ ${stack}`;
   var LIST_CSS = [
     `#${BODY_ID} { width: 32rem; max-width: 100%; text-align: left; }`,
     `${inBody(`.${PREFIX}storage`)} { margin: 0 0 6px; padding: 6px 10px; border-radius: 8px; background: ${NOTE_FACE}; color: ${NOTE_INK}; font-size: .85rem; }`,
-    `${inBody("input[type=search]")} { box-sizing: border-box; width: 100%; margin: 0 0 6px; padding: 6px 10px; font: inherit; border: 1px solid #ccc; border-radius: 8px; }`,
+    `${inBody("input[type=search]")} { box-sizing: border-box; flex: 1; min-width: 0; margin: 0; padding: 6px 10px; font: inherit; border: 1px solid #ccc; border-radius: 8px; }`,
+    // The search box and the file buttons share a row, which the bar takes the place of.
+    `${inBody(`.${PREFIX}search-row`)} { display: flex; align-items: center; gap: 4px 8px; margin: 0 0 6px; }`,
+    `${inBody(`.${PREFIX}search-row`)}[hidden] { display: none; }`,
+    `${inBody(`.${PREFIX}search-row button`)} { ${LINK_BUTTON} padding: 0 4px !important; white-space: nowrap; }`,
     `${inBody(`.${PREFIX}line`)} { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; border-bottom: 1px solid ${DIALOG_RULE}; }`,
     `${inBody(`.${PREFIX}tabs`)} { display: flex; flex-wrap: wrap; }`,
     `${inBody(`.${PREFIX}tabs button`)} { ${LINK_BUTTON} padding: 0 5px !important; border-bottom: 3px solid transparent !important; white-space: nowrap; }`,
@@ -1563,7 +1725,7 @@ ${stack}`;
     each.addEventListener("click", press);
     return each;
   };
-  function showList(body, now, { findButton, titles, undoSlot, readRows }) {
+  function showList(body, now, { findButton, titles, undoSlot, readRows, guarded, tellPartial }) {
     const search = element("input", "search", "");
     Object.assign(search, { type: "search", placeholder: "Search title or setter" });
     search.setAttribute("aria-label", search.placeholder);
@@ -1573,6 +1735,13 @@ ${stack}`;
     );
     sort.setAttribute("aria-label", "Sort by");
     let rows = readRows();
+    const fileInput = (
+      /** @type {HTMLInputElement} */
+      element("input", "file", "")
+    );
+    Object.assign(fileInput, { type: "file", accept: ".json,application/json", hidden: true });
+    fileInput.setAttribute("aria-label", "Puzzle History file");
+    const searchRow = element("div", "search-row", "", search, pressButton("save-all", "Save all", () => saveFile(rows)), pressButton("load-file", "Load a file", () => fileInput.click()), fileInput);
     const list = element("ul", "", "");
     let open = TABS[0];
     const buttons = TABS.map((tab) => {
@@ -1592,7 +1761,8 @@ ${stack}`;
     const remove = pressButton("remove", "", () => removeTicked());
     const removeText = document.createTextNode("");
     remove.append(binIcon(), removeText);
-    const bar = element("div", "bar", "", count, selectAll, remove, pressButton("cancel", "Cancel", () => {
+    const saveTicked = pressButton("save-picked", "", () => saveFile([...picked]));
+    const bar = element("div", "bar", "", count, selectAll, saveTicked, remove, pressButton("cancel", "Cancel", () => {
       clearPicks();
       search.focus();
     }));
@@ -1605,11 +1775,12 @@ ${stack}`;
         if (box) box.checked = picked.has(row);
       }
       const some = picked.size > 0;
-      if (some && bar.hidden) bar.style.height = `${search.offsetHeight}px`;
+      if (some && bar.hidden) bar.style.height = `${searchRow.offsetHeight}px`;
       bar.hidden = !some;
-      search.hidden = some;
+      searchRow.hidden = some;
       count.textContent = `${picked.size} selected`;
       selectAll.textContent = `Select all ${shown.length}`;
+      saveTicked.textContent = `Save ${picked.size} to a file`;
       removeText.data = `Remove ${picked.size}`;
     };
     const clearPicks = () => {
@@ -1643,6 +1814,38 @@ ${stack}`;
       reload();
       search.focus();
     };
+    const say = (text) => undoSlot.replaceChildren(text, " \xB7 ");
+    const saveFile = (saved) => {
+      if (saved.length === 0) return say("No puzzle to save");
+      const puzzles = saved.flatMap(({ id }) => entryOf(id) ?? []);
+      const url = URL.createObjectURL(new Blob([fileText(puzzles, Date.now())], { type: "application/json" }));
+      const link = Object.assign(document.createElement("a"), { href: url, download: fileName(Date.now()) });
+      document.body.append(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 0);
+      say(`Saved ${puzzles.length} ${puzzles.length === 1 ? "puzzle" : "puzzles"}`);
+    };
+    fileInput.addEventListener("change", async () => {
+      const [chosen] = fileInput.files;
+      fileInput.value = "";
+      if (!chosen) return;
+      let text;
+      try {
+        text = await chosen.text();
+      } catch {
+        guarded(() => say(PROBLEMS.damaged));
+        return;
+      }
+      guarded(() => {
+        const read = readFile(text);
+        if ("problem" in read) return say(PROBLEMS[read.problem]);
+        const { loaded, total } = loadPuzzles(read.puzzles);
+        if (loaded < total) return tellPartial(loaded, total);
+        reload();
+        say(`Loaded ${total} ${total === 1 ? "puzzle" : "puzzles"}`);
+      });
+    });
     const offerFind = () => {
       const hidden = titles.off || !shown.some(needsTitle);
       if (hidden && document.activeElement === findButton) findButton.nextElementSibling.focus();
@@ -1727,7 +1930,7 @@ ${stack}`;
     draw();
     const { bytes, warn, full } = storageState();
     if (full || warn) body.append(element("p", "storage", full ? FULL_LINE : warnLine(bytes)));
-    body.append(search, bar, element("div", "line", "", element("div", "tabs", "", ...buttons), sort), list);
+    body.append(searchRow, bar, element("div", "line", "", element("div", "tabs", "", ...buttons), sort), list);
     const redraw = (id) => {
       const row = rows.find((each) => each.id === id);
       if (row) answered(row);
@@ -1747,7 +1950,21 @@ ${stack}`;
     const dialogs = guard.dialogsFor(entry);
     const { titles } = guard.features;
     let asking = false;
-    return function openDialog() {
+    const tellPartial = (loaded, total) => {
+      dialogs.closeDialog();
+      window.setTimeout(() => entry.run(() => dialogs.showDialog({
+        centerOverBoard: true,
+        parts: [
+          { tag: "text", innerHTML: "<strong>Not all puzzles were loaded</strong>" },
+          { tag: "text", content: `Loaded ${loaded} of ${total} puzzles. There was no room for the other ${total - loaded}, the ones played longest ago. They are still in your file. To load them, remove some puzzles from the list, then load the file again.` },
+          { tag: "options", options: [{ tag: "button", content: "OK", handler: (press) => {
+            closeDialogKeepingGrid(dialogs, press, window);
+            window.setTimeout(() => entry.run(openDialog), 0);
+          } }] }
+        ]
+      })), 0);
+    };
+    function openDialog() {
       writeStyle(`settings-dialog-shell-${BODY_ID}`, dialogShellCss(BODY_ID, hasSwitchPicture(document)));
       writeStyle(`${PREFIX}list-style`, LIST_CSS);
       const drawn = copy();
@@ -1787,16 +2004,18 @@ ${stack}`;
       );
       const undoSlot = joinBottomRow(dialog, version);
       const readRows = () => puzzleRows(allCopies(), recordOf, difficultyOf);
+      const guarded = (fn) => entry.run(fn);
       const list = showList(body, Date.now(), { findButton: (
         /** @type {HTMLButtonElement} */
         dialog.querySelector(".dialog-options button")
-      ), titles, undoSlot, readRows });
+      ), titles, undoSlot, readRows, guarded, tellPartial });
       find = list.find;
       drawn.then(() => {
         if (body.isConnected) list.redraw(String(Framework.app.puzzle.puzzleId));
       });
       wireDialog(dialog, { buttons, off: guard.off, name, acts: { feature: entry } }, { doc: document, win: window });
-    };
+    }
+    return openDialog;
   }
 
   // src/puzzle-history/logic-masters.js
@@ -1979,7 +2198,9 @@ ${stack}`;
       }
       const key = progressKey(puzzleId);
       const progress = backupOf(key);
-      if (!progress || savedText(key) !== null || progress.time <= dismissedTime(key)) return;
+      const saved = savedText(key);
+      const older = saved !== null && (savedTime(saved) ?? Infinity) < (progress?.time ?? 0);
+      if (!progress || saved !== null && !older || progress.time <= dismissedTime(key)) return;
       const copies = puzzleCopies(backupOf, puzzleId, window.location.href);
       copies.forEach(([copied]) => held.add(copied));
       const release = () => copies.forEach(([copied]) => held.delete(copied));
@@ -1997,7 +2218,7 @@ ${stack}`;
         }
       });
       const restoreThis = () => {
-        const writes = restoreWrites(copies, savedText);
+        const writes = restoreWrites(copies, savedText, { replaceNotes: older });
         if (writeSaved(writes) < writes.length) return bar("Not restored: the browser has no room. Free some space and try again.", "Retry");
         reloadWith(writes, held);
       };
@@ -2066,7 +2287,7 @@ ${stack}`;
   }
 
   // src/puzzle-history/puzzle-history.js
-  var VERSION = "0.1.53";
+  var VERSION = "0.1.59";
   var SCRIPT_ID = "puzzle-history";
   var SCRIPT_NAME = "Puzzle History";
   var COPY_EVERY_MS = 6e4;
