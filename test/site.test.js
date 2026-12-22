@@ -762,3 +762,18 @@ test(`${HOME} and ${TROUBLE} link changelog.html, and each details page links ch
     assert.ok(read(page).includes(`href="changelog.html#${stem}"`), `site/${page} has no link to changelog.html#${stem}`)
   }
 })
+
+// #1891: Puzzle History's card leads with the list, in words and in its picture; the dialog's Help link lands on it.
+test("Puzzle History's card leads with the list and its picture, the backup follows, and the Help link lands on it", () => {
+  const row = rowsOf(read(HOME)).find(r => r.includes('<h2>Puzzle History</h2>'))
+  assert.match(read(HOME), /<section class="row" id="puzzle-history">/)
+  assert.match(cardOf('Puzzle History'), /^A list of the puzzles you have played/)
+  assert.match(row, /src="\.\.\/docs\/research\/puzzle-history\/puzzle-history-list\.png"/)
+  assert.ok(row.indexOf('list of the puzzles') < row.indexOf('backup'), 'the list comes before the backup')
+  assert.match(fs.readFileSync(path.join(ROOT, 'live/puzzle-history/puzzle-history.live.mjs'), 'utf8'), /scripts\/#puzzle-history'/)
+})
+
+test('neither the README nor the homepage mentions Restore all', () => {
+  assert.doesNotMatch(README, /restore all/i)
+  assert.doesNotMatch(read(HOME), /restore all/i)
+})
