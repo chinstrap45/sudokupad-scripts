@@ -63,14 +63,12 @@ describe('Text Anywhere\'s note box', { concurrency: false }, () => {
   }, [selector, start])
   // Every wheel SudokuPad's document saw since the last call, each as whether something cancelled it.
   const wheelsSeen = () => read(() => window.__wheels.splice(0))
-  // Firefox scrolls a note after `mouse.wheel` returns, so a check that expects a scroll waits for the note to show it, and returns what it read last when it never does.
-  const scrolledTo = async (start, scrolled) => {
-    try { return await readUntil(() => note(start), scrolled) } catch { return note(start) }
-  }
+  // Firefox scrolls a note after `mouse.wheel` returns, so a check that expects a scroll waits for the note to show it, and fails, naming the last reading, when it never does.
+  const scrolledTo = (start, scrolled) => readUntil(() => note(start), scrolled)
   // Firefox hands a `mouse.wheel` to the page after the call returns, so a check that expects `count` wheels waits for them: the wheels seen once `count` have come, or what came when no more do.
   const wheelsArrived = async (count) => {
     const seen = []
-    await settle(async () => seen.push(...await wheelsSeen()) && seen.length, count)
+    await settle(async () => seen.push(...await wheelsSeen()), count)
     return seen
   }
 

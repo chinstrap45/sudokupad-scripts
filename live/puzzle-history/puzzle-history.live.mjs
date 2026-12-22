@@ -72,9 +72,9 @@ async function typeDigit (p, row, col, digit) {
   await p.keyboard.press(digit)
 }
 
-// A digit whose move a reload keeps. When SudokuPad's timer was paused (a page that lost focus beside the others in Firefox) its replay starts with an unpause, and SudokuPad's
-// `Replay.fixReplay` drops a replay's last action when everything before it is an unpause or a selection, so a reload loses a single move. The selection that follows the move
-// is the last action instead. Not for a check that reads the board's picture straight after the move, which a selection after the move keeps from being drawn (#1837).
+// A digit whose move a reload or a reopened page keeps. When SudokuPad's timer was paused (a page that lost focus beside the others in Firefox) its replay starts with an
+// unpause, and SudokuPad's `Replay.fixReplay` drops a replay's last action when everything before it is an unpause or a selection, so a reload loses a single move. The
+// selection that follows the move is the last action instead. A check of the board's picture that never reloads uses `typeDigit`: a selection after the move changes what is drawn.
 async function typeDigitKept (p, row, col, digit) {
   await typeDigit(p, row, col, digit)
   await clickCell(p, row, (col + 1) % 9)
@@ -785,7 +785,7 @@ async function twinPictures (p, open, add) {
     await p.keyboard.press('4')
     const before = await drawn(p, name)
     await pickTool(p, 'normal')
-    await typeDigitKept(p, 3, 3, '7')
+    await typeDigit(p, 3, 3, '7')
     await fogSettled(p)
     const after = await drawn(p, name, before)
     pictures[name] = { before: await pixelsOf(p, before), after: await pixelsOf(p, after) }
@@ -961,6 +961,8 @@ const bar = (p) => p.locator(BAR_SELECTOR)
 const listTop = (p) => p.locator(`${PUZZLE_HISTORY_DIALOG} ul`).evaluate((list) => list.getBoundingClientRect().top)
 const ticked = (p) => p.locator(PICKS).evaluateAll((boxes) => boxes.flatMap((box, i) => (box.checked ? [i] : [])))
 const barButton = (p, name) => bar(p).getByRole('button', { name })
+// The open puzzle's record is made again as it loads, whenever that is, so a check of what a reload brings back leaves it out.
+const withoutRecord = (keys) => keys.filter((key) => !key.startsWith('record_'))
 const gmKeysOf = (p, name) => p.evaluate(([prefix, id]) => Object.keys(window.localStorage).filter((key) => key.startsWith(prefix) && key.includes(id)).map((key) => key.slice(prefix.length)).sort(), [GM_PREFIX, `history-${name}`])
 const siteKeysOf = (p, name) => p.evaluate((id) => Object.keys(window.localStorage).filter((key) => !key.startsWith('__gm__:') && key.includes(id)).sort(), `history-${name}`)
 const REMOVED_TEXT = '.puzzle-history-removed'
@@ -1026,10 +1028,9 @@ describe('Puzzle History: removing', { concurrency: 3 }, () => {
     assert.deepEqual(await siteKeysOf(p, 'second'), siteBefore)
     // The reload's own save, and the copy run at the page's load and as it is left, bring nothing back. The page is not started: Start Puzzle
     // saves again with the undo marks of Text Anywhere's notes left out, which is another replay.
-    // The open puzzle's record is made again as it loads, whenever that is, so these leave it out.
     await p.reload({ waitUntil: 'load' })
     await p.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pagehide')))
-    const kept = async () => (await gmKeysOf(p, 'second')).filter((key) => !key.startsWith('record_'))
+    const kept = async () => withoutRecord(await gmKeysOf(p, 'second'))
     assert.deepEqual(await kept(), ['removed_history-second'])
     // A note changed with no move does not bring the progress back, nor copy the notes.
     const notesKey = siteBefore.find((key) => key.includes('notes'))
@@ -1053,7 +1054,7 @@ describe('Puzzle History: removing', { concurrency: 3 }, () => {
     await p.reload({ waitUntil: 'load' })
     await startPuzzle(p)
     await saveAndCopy(p)
-    assert.deepEqual((await gmKeysOf(p, 'first')).filter((key) => !key.startsWith('record_')), ['removed_history-first'])
+    assert.deepEqual(withoutRecord(await gmKeysOf(p, 'first')), ['removed_history-first'])
     await typeDigitKept(p, 4, 4, '6')
     await saveAndCopy(p)
     assert.equal((await gmKeysOf(p, 'first')).includes('progress_history-first'), true)
