@@ -1,0 +1,373 @@
+'use strict'
+require('./fake-page-storage.js')
+const test = require('node:test')
+const assert = require('node:assert/strict')
+const { isCopied, nextCopy, puzzleCopies, restoreWrites, savedTime, savedMoves, rowState, puzzleRows, filterRows, isInTab, tabCounts, sortRows, relativeDate, readPuzzlePage, readDifficulty, createBudget, storedSize, WARN_BYTES, LIMIT_BYTES } = require('../src/puzzle-history/puzzle-history.js')
+const { lmdPage, anchor, estimate } = require('./lmd-page.js')
+
+const INDEX = 'svencodes_TextAnywhere_index'
+const NOTES = 'svencodes_TextAnywhere_notes_abc'
+const progress = (time, replay = 'r') => JSON.stringify({ puzzleId: 'abc', time, replay })
+const reader = (saved) => (key) => (key in saved ? saved[key] : null)
+
+test('saved progress, Text Anywhere notes, changes and index are copied, and nothing else', () => {
+  for (const key of ['progress_abc', NOTES, 'svencodes_TextAnywhere_changes_abc', INDEX]) assert.equal(isCopied(key), true, key)
+  for (const key of ['svencodes_settings', 'svencodes_TextAnywhere_color', `${NOTES}_unreadable`, 'progress_abc_unreadable2', `${INDEX}_unreadable`]) assert.equal(isCopied(key), false, key)
+})
+
+test('a newer saved time replaces the backup copy, and an older or equal one does not', () => {
+  const held = { text: progress(100), time: 100 }
+  assert.deepEqual(nextCopy('progress_abc', progress(101), held, 999), { text: progress(101), time: 101 })
+  assert.equal(nextCopy('progress_abc', progress(99), held, 999), null)
+  assert.equal(nextCopy('progress_abc', progress(100, 'other'), held, 999), null)
+  assert.deepEqual(nextCopy('progress_abc', progress(5), undefined, 999), { text: progress(5), time: 5 })
+})
+
+test('a saved progress with no time never replaces a copy', (t) => {
+  t.mock.method(console, 'warn', () => {})
+  assert.equal(savedTime('{'), null)
+  assert.equal(nextCopy('progress_abc', '{', { text: progress(1), time: 1 }, 999), null)
+  assert.equal(nextCopy('progress_abc', '{}', undefined, 999), null)
+})
+
+test('notes are copied when they change, and the index copy keeps every puzzle it has held', () => {
+  assert.equal(nextCopy(NOTES, '[1]', { text: '[1]', time: 5 }, 999), null)
+  assert.deepEqual(nextCopy(NOTES, '[2]', { text: '[1]', time: 5 }, 999), { text: '[2]', time: 999 })
+  assert.deepEqual(nextCopy(INDEX, '[]', { text: '["abc","def"]', time: 5 }, 999), null)
+  assert.deepEqual(nextCopy(INDEX, '["def","ghi"]', { text: '["abc","def"]', time: 5 }, 999), { text: '["abc","def","ghi"]', time: 999 })
+})
+
+test('a removed puzzle is not copied again until SudokuPad saves a newer progress; its notes wait for that too', () => {
+  // The marker holds the saved time the removal took.
+  const removal = { time: 100 }
+  assert.equal(nextCopy('progress_abc', progress(100), undefined, 999, removal), null)
+  assert.equal(nextCopy('progress_abc', progress(50), undefined, 999, removal), null)
+  assert.deepEqual(nextCopy('progress_abc', progress(101), undefined, 999, removal), { text: progress(101), time: 101 })
+  assert.equal(nextCopy(NOTES, '[2]', undefined, 999, removal), null)
+  assert.equal(nextCopy('svencodes_TextAnywhere_changes_abc', '[2]', undefined, 999, removal), null)
+  assert.deepEqual(nextCopy(NOTES, '[2]', undefined, 999), { text: '[2]', time: 999 })
+})
+
+test('a save SudokuPad makes as the page is left holds no move: a removed puzzle stays removed until its moves differ', () => {
+  const removal = { time: 100, moves: savedMoves(progress(100, 'one move')) }
+  assert.equal(nextCopy('progress_abc', progress(500, 'one move'), undefined, 999, removal), null)
+  assert.deepEqual(nextCopy('progress_abc', progress(500, 'two moves'), undefined, 999, removal), { text: progress(500, 'two moves'), time: 500 })
+  assert.equal(savedMoves(progress(1, 'x')), savedMoves(progress(2, 'x')))
+  assert.notEqual(savedMoves(progress(1, 'x')), savedMoves(progress(1, 'y')))
+  assert.equal(savedMoves('{'), null)
+})
+
+test('a restore writes saved progress over what is there, notes that are missing, and merges the index', () => {
+  /** @type {[string, { text: string, time: number }][]} */
+  const copies = [
+    ['progress_abc', { text: progress(10), time: 10 }],
+    [NOTES, { text: '[1]', time: 5 }],
+    [INDEX, { text: '["abc"]', time: 1 }]
+  ]
+  assert.deepEqual(restoreWrites(copies, reader({})), [['progress_abc', progress(10)], [NOTES, '[1]'], [INDEX, '["abc"]']])
+  assert.deepEqual(restoreWrites(copies, reader({ progress_abc: progress(11), [NOTES]: '[2]', [INDEX]: '["def"]' })), [['progress_abc', progress(10)], [INDEX, '["abc","def"]']])
+  assert.deepEqual(restoreWrites(copies, reader({ [INDEX]: '["abc"]' })), [['progress_abc', progress(10)], [NOTES, '[1]']])
+})
+
+test('one puzzle\'s restore takes its progress, notes and place in the index, and no other puzzle\'s', () => {
+  const held = { progress_abc: { text: progress(1), time: 1 }, progress_def: { text: progress(2), time: 2 }, [NOTES]: { text: '[1]', time: 3 } }
+  const copies = puzzleCopies((key) => held[key], 'abc', 'https://sudokupad.app/abc')
+  assert.deepEqual(copies, [['progress_abc', held.progress_abc], [NOTES, held[NOTES]], [INDEX, { text: '["abc"]', time: 3 }]])
+  assert.deepEqual(puzzleCopies((key) => held[key], 'def', 'https://sudokupad.app/def'), [['progress_def', held.progress_def]])
+})
+
+test('a notes index that holds no list is warned about, never copied and never stops a restore', (t) => {
+  t.mock.method(console, 'warn', () => {})
+  assert.equal(nextCopy(INDEX, '{', undefined, 999), null)
+  assert.equal(nextCopy(INDEX, '7', { text: '["abc"]', time: 5 }, 999), null)
+  assert.deepEqual(nextCopy(INDEX, '["def"]', { text: '{', time: 5 }, 999), { text: '["def"]', time: 999 })
+  assert.deepEqual(restoreWrites([[INDEX, { text: '["abc"]', time: 1 }]], reader({ [INDEX]: '{' })), [])
+})
+
+test('a row is solved by its solved record, in progress once its title is recorded, and not known before', () => {
+  assert.equal(rowState({ title: 'A', solved: true }), 'Solved')
+  assert.equal(rowState({ solved: true }), 'Solved')
+  assert.equal(rowState({ title: '' }), 'In progress')
+  assert.equal(rowState({ link: 'https://sudokupad.app/a' }), 'Not known')
+  assert.equal(rowState(undefined), 'Not known')
+  // A title found by Find missing titles says nothing of the puzzle having been opened.
+  assert.equal(rowState({ lookup: { shortid: 's', title: 'A', setter: 'B' } }), 'Not known')
+})
+
+const copyAt = (time, extra = {}) => ({ text: JSON.stringify({ time, replay: 'r', ...extra }), time })
+
+test('the puzzle list has one row a progress copy, newest last played first, with its record and no row for notes', () => {
+  const records = { old: { title: 'Old one', setter: 'Ann', link: 'https://sudokupad.app/old-link', solved: true } }
+  const rows = puzzleRows([
+    ['progress_old', copyAt(1)],
+    [NOTES, { text: '[1]', time: 9 }],
+    ['progress_new', copyAt(3)],
+    ['progress_packed/id', copyAt(2, { shortid: 'short one' })]
+  ], (id) => records[id], () => undefined)
+  assert.deepEqual(rows, [
+    { id: 'new', title: '', setter: '', href: 'https://sudokupad.app/new', state: 'Not known', time: 3 },
+    { id: 'packed/id', title: '', setter: '', shortid: 'short one', href: 'https://sudokupad.app/short%20one', state: 'Not known', time: 2 },
+    { id: 'old', title: 'Old one', setter: 'Ann', href: 'https://sudokupad.app/old-link', state: 'Solved', time: 1 }
+  ])
+})
+
+test('a row takes the title and setter looked up under its own short id, stays Not known, and is marked asked even with no title', () => {
+  const records = {
+    found: { lookup: { shortid: 's1', title: 'Found', setter: 'Sco' } },
+    none: { lookup: { shortid: 's2', title: '', setter: '' } },
+    // The record every puzzle with no id shares, holding another link's answer.
+    undefined: { lookup: { shortid: 'other', title: 'Another', setter: 'X' } },
+    opened: { title: 'Recorded', setter: 'Own', lookup: { shortid: 's4', title: 'Looked up', setter: 'Else' } }
+  }
+  const rows = puzzleRows([
+    ['progress_found', copyAt(4, { shortid: 's1' })],
+    ['progress_none', copyAt(3, { shortid: 's2' })],
+    ['progress_undefined', copyAt(2, { shortid: 's3' })],
+    ['progress_opened', copyAt(1, { shortid: 's4' })]
+  ], (id) => records[id], () => undefined)
+  assert.deepEqual(rows.map(({ title, setter, state, asked }) => [title, setter, state, asked === true]), [
+    ['Found', 'Sco', 'Not known', true],
+    ['', '', 'Not known', true],
+    ['', '', 'Not known', false],
+    ['Recorded', 'Own', 'In progress', true]
+  ])
+})
+
+test('the search keeps the rows whose title or setter holds the typed text, case ignored', () => {
+  const rows = [
+    { title: 'Killer One', setter: 'Ann', href: 'https://sudokupad.app/zed' },
+    { title: 'Two', setter: 'Bob', href: 'https://sudokupad.app/ann' }
+  ]
+  assert.deepEqual(filterRows(rows, 'aN'), [rows[0]])
+  assert.deepEqual(filterRows(rows, 'two'), [rows[1]])
+  assert.deepEqual(filterRows(rows, '  '), rows)
+  assert.deepEqual(filterRows(rows, 'zed'), [])
+})
+
+const DAY = 24 * 60 * 60 * 1000
+const NOW = new Date(2026, 5, 15, 12).getTime()
+const listed = (days, extra = {}) => /** @type {any} */ ({ title: '', setter: '', href: 'https://sudokupad.app/x', state: 'Not known', time: NOW - days * DAY, ...extra })
+
+test('a puzzle last played 90 days ago or less is in Recent and in its state\'s tab, and an older one only in Older', () => {
+  const tabsOf = (row) => /** @type {const} */ (['Recent', 'In progress', 'Solved', 'Not known', 'Older']).filter((tab) => isInTab(row, tab, NOW))
+  assert.deepEqual(tabsOf(listed(90, { state: 'Solved' })), ['Recent', 'Solved'])
+  assert.deepEqual(tabsOf(listed(0, { state: 'In progress' })), ['Recent', 'In progress'])
+  assert.deepEqual(tabsOf(listed(1)), ['Recent', 'Not known'])
+  assert.deepEqual(tabsOf(listed(90.001, { state: 'Solved' })), ['Older'])
+})
+
+test('each tab counts the rows it holds', () => {
+  const rows = [listed(0, { state: 'Solved' }), listed(1, { state: 'In progress' }), listed(100), listed(200, { state: 'Solved' })]
+  assert.deepEqual(tabCounts(rows, NOW), { Recent: 2, 'In progress': 1, Solved: 1, 'Not known': 0, Older: 2 })
+})
+
+test('rows sort by last played, by title and by difficulty, untitled and unrated ones last', () => {
+  const rows = [
+    listed(3, { title: 'beta', difficulty: { level: 2, estimated: false } }), listed(1), listed(2, { title: 'Alpha' }), listed(4, { title: 'Gamma', difficulty: { level: 5, estimated: true } })
+  ]
+  const titles = (by) => sortRows(rows, by).map((row) => row.title)
+  assert.deepEqual(titles('Last played'), ['', 'Alpha', 'beta', 'Gamma'])
+  assert.deepEqual(titles('Title'), ['Alpha', 'beta', 'Gamma', ''])
+  assert.deepEqual(titles('Difficulty'), ['Gamma', 'beta', '', 'Alpha'])
+  assert.equal(rows[0].title, 'beta', 'the given list is left alone')
+})
+
+test('a date reads by calendar days: today, yesterday, then days, weeks, months and years', () => {
+  const ago = (days, hours = 0) => relativeDate(new Date(2026, 5, 15 - days, 12 - hours).getTime(), NOW)
+  assert.deepEqual([ago(0), ago(0, 11), ago(1, -11), ago(2), ago(6), ago(7), ago(29), ago(30), ago(364), ago(365), ago(800)],
+    ['Today', 'Today', 'Yesterday', '2 days ago', '6 days ago', '1 wk ago', '4 wk ago', '1 mo ago', '12 mo ago', '1 yr ago', '2 yr ago'])
+})
+
+test('a Logic Masters puzzle page gives its difficulty and the id of each SudokuPad link in the setter\'s text', () => {
+  const text = [
+    'https://sudokupad.app/ob4b7gr3zr', 'https://sudokupad.app/pirifjrbnl?setting-nogrid=true&amp;x=1', 'https://beta.sudokupad.app/sudoku/oldId1',
+    'https://app.crackingthecryptic.com/sudoku/ctcId2', 'https://sudokupad.app/?puzzleid=query%20id&amp;x=1', 'https://sudokupad.app/ann/my-puzzle', 'https://sudokupad.app/?x=1&amp;puzzleid=later',
+    'https://sudokupad.app/ob4b7gr3zr'
+  ].map(anchor).join('')
+  assert.deepEqual(readPuzzlePage(lmdPage({ text })), { difficulty: { level: 4, estimated: false }, ids: ['ob4b7gr3zr', 'pirifjrbnl', 'oldId1', 'ctcId2', 'query id', 'ann/my-puzzle', 'later'] })
+})
+
+test('a link to another site, to SudokuPad\'s root or too long to be a short id, and one in a comment, give no id', () => {
+  const text = [
+    'https://tinyurl.com/abc', 'https://notsudokupad.app/abc', 'https://sudokupad.app/', '/Raetselportal/Raetsel/zeigen.php?id=000NDC',
+    `https://sudokupad.app/scl${'x'.repeat(198)}`, 'https://sudokupad.app/bad%'
+  ].map(anchor).join('')
+  assert.deepEqual(readPuzzlePage(lmdPage({ text, after: anchor('https://sudokupad.app/incomment') })), { difficulty: { level: 4, estimated: false }, ids: [] })
+})
+
+test('a page with the setter\'s estimate gives a difficulty marked as estimated', () => {
+  assert.deepEqual(readPuzzlePage(lmdPage({ text: anchor('https://sudokupad.app/abc'), level: estimate(2) })), { difficulty: { level: 2, estimated: true }, ids: ['abc'] })
+})
+
+test('a saved difficulty reads with its kind, a whole number from an earlier version as confirmed, and anything else as none', () => {
+  assert.deepEqual(readDifficulty(3), { level: 3, estimated: false })
+  assert.deepEqual(readDifficulty({ level: 5, estimated: true }), { level: 5, estimated: true })
+  for (const bad of [undefined, null, '3', 0, 6, 2.5, {}, { level: 6, estimated: false }, { level: 3 }]) assert.equal(readDifficulty(bad), undefined, JSON.stringify(bad))
+})
+
+test('a page with no difficulty picture, or one that is no puzzle page, gives nothing', () => {
+  assert.equal(readPuzzlePage(lmdPage({ text: anchor('https://sudokupad.app/abc'), level: 'N/A' })), null)
+  assert.equal(readPuzzlePage('<div class="rightcolumn"><p>a list</p></div>'), null)
+  assert.equal(readPuzzlePage(lmdPage().replace('class="rp_html"', '')), null)
+  // A level picture in a comment is not the puzzle's difficulty.
+  assert.equal(readPuzzlePage(lmdPage({ level: '', after: '<img src="/Raetselportal/bilder/level2.png">' })), null)
+  // A level picture in the setter's own text is not the puzzle's difficulty, even in a column of its own.
+  assert.equal(readPuzzlePage(lmdPage({ text: '<div class="rightcolumn"><img src="/Raetselportal/bilder/level2.png"></div>', level: '' })), null)
+})
+
+test('a row takes the difficulty saved under its short id or its puzzle id, and has none when neither is saved', () => {
+  const saved = { short1: { level: 2, estimated: false }, byid: { level: 5, estimated: true } }
+  const rows = puzzleRows([
+    ['progress_packed', copyAt(3, { shortid: 'short1' })],
+    ['progress_byid', copyAt(2)],
+    ['progress_neither', copyAt(1, { shortid: 'other' })]
+  ], () => undefined, (id) => saved[id])
+  assert.deepEqual(rows.map((row) => row.difficulty), [{ level: 2, estimated: false }, { level: 5, estimated: true }, undefined])
+})
+
+test('a copy whose text is not JSON leaves the list readable, its row linked by the puzzle id, and an empty short id is no link', (t) => {
+  t.mock.method(console, 'warn', () => {})
+  const rows = puzzleRows([
+    ['progress_bad id', { text: '{not json', time: 3 }],
+    ['progress_empty', copyAt(2, { shortid: '' })]
+  ], () => undefined, () => undefined)
+  assert.deepEqual(rows.map((row) => row.href), ['https://sudokupad.app/bad%20id', 'https://sudokupad.app/empty'])
+})
+
+test('opening a puzzle with no id by another link resets solved, and a puzzle with an id keeps it', async (t) => {
+  const page = /** @type {any} */ (globalThis)
+  const before = { GM_getValue: page.GM_getValue, GM_setValue: page.GM_setValue, GM_listValues: page.GM_listValues, Framework: page.Framework, window: page.window }
+  t.after(() => Object.assign(page, before))
+  const store = new Map()
+  globalThis.GM_getValue = (key, fallback) => (store.has(key) ? store.get(key) : fallback)
+  globalThis.GM_setValue = (key, value) => store.set(key, value)
+  globalThis.GM_listValues = () => [...store.keys()]
+  const { recordPuzzles } = await import('../src/puzzle-history/record.js')
+  const { recordOf, saveRecord } = await import('../src/puzzle-history/backups.js')
+  const handlers = {}
+  const app = { on: () => {}, puzzle: { puzzleId: undefined, currentPuzzle: { title: 'T', author: 'A' }, on: (name, fn) => { handlers[name] = fn }, hasSolution: () => true, isCompleted: () => false } }
+  page.Framework = { app, getSetting: () => false }
+  page.window = page.window ?? page
+  const feature = /** @type {any} */ ({ bind: (fn) => fn, run: (fn) => fn() })
+  const open = (href, puzzleId) => {
+    page.window.location = { href }
+    app.puzzle.puzzleId = puzzleId
+    recordPuzzles(/** @type {any} */ ({ features: { records: feature } }))
+  }
+  open('https://sudokupad.app/one', undefined)
+  saveRecord('undefined', { solved: true })
+  open('https://sudokupad.app/one', undefined)
+  assert.equal(recordOf('undefined').solved, true)
+  open('https://sudokupad.app/two', undefined)
+  assert.equal(recordOf('undefined').solved, false)
+  open('https://sudokupad.app/x', 'abc')
+  saveRecord('abc', { solved: true })
+  open('https://sudokupad.app/y', 'abc')
+  assert.equal(recordOf('abc').solved, true)
+})
+
+test('a restore\'s rewrite at pagehide writes every value again, and every written key is held from the copier', async (t) => {
+  const page = /** @type {any} */ (globalThis)
+  const before = { window: page.window }
+  t.after(() => Object.assign(page, before))
+  const stored = {}
+  const listeners = {}
+  page.window = { localStorage: { setItem: (key, text) => { stored[key] = text } }, addEventListener: (name, fn) => { listeners[name] = fn }, location: { reload () {} } }
+  const { reloadWith } = await import('../src/puzzle-history/backups.js')
+  const held = new Set()
+  reloadWith([['progress_own', 'a'], [INDEX, 'c']], held)
+  assert.deepEqual([...held], ['progress_own', INDEX])
+  listeners.pagehide()
+  assert.deepEqual(stored, { progress_own: 'a', [INDEX]: 'c' })
+})
+
+// A storage for the budget, `get` null for a key with no value.
+const heldStore = (values = {}) => {
+  const held = new Map(Object.entries(values))
+  return {
+    held,
+    get: (key) => (held.has(key) ? held.get(key) : null),
+    set: (key, value) => held.set(key, value),
+    remove: (key) => held.delete(key),
+    keys: () => [...held.keys()]
+  }
+}
+
+test('a stored value counts the bytes of its key and of its value as JSON inside JSON', () => {
+  assert.equal(storedSize('ab', 'x'), 2 + '"\\"x\\""'.length)
+  // A quote is escaped twice, and a two-byte letter counts twice.
+  assert.equal(storedSize('k', '"'), 1 + '"\\"\\\\\\"\\""'.length)
+  assert.equal(storedSize('é', 'é'), 2 + '"\\"é\\""'.length + 1)
+})
+
+test('the warning is at 40 MB and the limit at 50 MB', () => {
+  assert.deepEqual([WARN_BYTES, LIMIT_BYTES], [40e6, 50e6])
+})
+
+test('a write that would pass the limit is refused with every value as it was, and a smaller value or a removal always works', () => {
+  const store = heldStore({ a: 'x'.repeat(50), b: 'y'.repeat(50) })
+  const full = storedSize('a', 'x'.repeat(50)) + storedSize('b', 'y'.repeat(50))
+  // Already over a limit of 1: nothing may grow.
+  const budget = createBudget(store, 1)
+  assert.equal(budget.write('c', 'z'), false)
+  assert.equal(budget.write('a', 'x'.repeat(51)), false)
+  assert.deepEqual([...store.held], [['a', 'x'.repeat(50)], ['b', 'y'.repeat(50)]])
+  assert.equal(budget.write('a', 'x'), true)
+  assert.equal(budget.write('b', 'w'.repeat(50)), true)
+  assert.equal(budget.total(), full - 49)
+  budget.remove('b')
+  assert.deepEqual([...store.held.keys()], ['a'])
+  assert.equal(budget.total(), storedSize('a', 'x'))
+})
+
+test('a write up to the limit is taken and one past it refused, a lower cap for one write applying to that write', () => {
+  const budget = createBudget(heldStore(), 2 * storedSize('a', '1234'))
+  assert.equal(budget.write('a', '1234'), true)
+  assert.equal(budget.write('b', '1234', storedSize('a', '1234')), false)
+  assert.equal(budget.write('b', '1234'), true)
+  assert.equal(budget.write('c', ''), false)
+  budget.remove('a')
+  assert.equal(budget.write('c', ''), true)
+})
+
+test('the total is added up once and kept, and added up again only after it is forgotten', () => {
+  const store = heldStore({ a: '1' })
+  let reads = 0
+  const budget = createBudget({ ...store, keys: () => { reads++; return store.keys() } }, 1000)
+  budget.write('b', '2')
+  budget.write('c', '3')
+  assert.deepEqual([budget.total(), reads], [3 * storedSize('a', '1'), 1])
+  // Another tab's write.
+  store.held.set('d', '4')
+  budget.forget()
+  assert.deepEqual([budget.total(), reads], [4 * storedSize('a', '1'), 2])
+})
+
+test('a picture that would take what the script holds past the warning size is not saved', async (t) => {
+  const page = /** @type {any} */ (globalThis)
+  const before = { GM_getValue: page.GM_getValue, GM_setValue: page.GM_setValue, GM_listValues: page.GM_listValues }
+  t.after(() => Object.assign(page, before))
+  const store = new Map([['filler', 'x'.repeat(WARN_BYTES - 1000)]])
+  page.GM_getValue = (key, fallback) => (store.has(key) ? store.get(key) : fallback)
+  page.GM_setValue = (key, value) => store.set(key, value)
+  page.GM_listValues = () => [...store.keys()]
+  const { budget, savePicture } = await import('../src/puzzle-history/backups.js')
+  budget.forget()
+  t.after(budget.forget)
+  savePicture('big', { url: 'y'.repeat(2000), of: '1' })
+  savePicture('small', { url: 'y', of: '1' })
+  assert.deepEqual([...store.keys()], ['filler', 'picture_small'])
+})
+
+// The script's old name stays only in docs/research's records, changelog-history.json and the glossary's _Avoid_ line (#1885).
+test('nothing else in the repo still carries the old name of Puzzle History', () => {
+  const fs = require('node:fs')
+  const path = require('node:path')
+  const root = path.join(__dirname, '..')
+  const oldName = /progress.?backup/i
+  const files = require('node:child_process').execFileSync('git', ['ls-files', '--cached', '--others', '--exclude-standard'], { cwd: root, encoding: 'utf8' }).split('\n')
+    .filter((file) => file && !file.startsWith('docs/research/') && file !== 'changelog-history.json' && !/\.(png|jpe?g|gif|webp|ico|har)$/.test(file) && fs.existsSync(path.join(root, file)))
+  const found = files.flatMap((file) => [...(oldName.test(file) ? [file] : []), ...fs.readFileSync(path.join(root, file), 'utf8').split('\n')
+    .flatMap((line, i) => (oldName.test(line) && !(file === 'GLOSSARY.md' && line.trim().startsWith('_Avoid_:')) ? [`${file}:${i + 1}`] : []))])
+  assert.deepEqual(found, [])
+})

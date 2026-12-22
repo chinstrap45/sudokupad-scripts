@@ -65,8 +65,9 @@ Behavior: `docs/shared.md`. The harness words: `live/README.md`.
   pen color button.
 - **unreadable value** — a saved value its script's reader refuses, as a later version's shape would be after a downgrade. It is
   kept under a copy of its key before any save can write over it.
-- **welcome bar** — the bar at the bottom of the page by which UI Tweaks and Auto Rules Resizer say they are on after install, with
-  an Open options button, until it is answered. Not the **notice bar**, which reports a fault.
+- **welcome bar** — the bar at the bottom of the page by which UI Tweaks, Auto Rules Resizer and Puzzle History say they are on after
+  install, until it is answered. Its button opens the script's options, or for Puzzle History its list. Not the **notice bar**, which
+  reports a fault.
 
 ## SudokuPad
 
@@ -288,15 +289,26 @@ Behavior: `docs/adjustable-grid-labels.md`.
 - **SudokuPad's labels** — the numbers of SudokuPad's own Show Row/Col Labels setting, on the top and the left only, which
   Adjustable Grid Labels hides while its **labels** show.
 
-## Progress Backup
+## Puzzle History
 
 Behavior: the README's script notes.
 
-- **backup copy** — what Progress Backup holds for one puzzle: its saved progress as SudokuPad last saved it, with when that was.
+- **backup copy** — what Puzzle History holds for one puzzle: its saved progress as SudokuPad last saved it, with when that was.
   Not a checkpoint: it holds no point to go back to, only the latest progress (`.out-of-scope/checkpoints-script.md`).
-- **Progress Backup** — the script `progress-backup.user.js`. It keeps a **backup copy** of each puzzle's saved progress, and of
+- **difficulty** — Logic Masters' 1 to 5 for a puzzle, shown in a **puzzle list** row as five stars: red when players have rated
+  it, blue when it is only the **setter's estimate**.
+- **Find missing titles** — the button of the **puzzle list** that asks SudokuPad for the title and setter of the untitled rows
+  on screen, each puzzle once. It is the script's only request to SudokuPad, and only a press makes one.
+- **Older** — the tab of the **puzzle list** for puzzles last played more than 90 days ago. Such a puzzle is in no other tab
+  until it is played again; the other tabs are **Recent** and, splitting it by state, In progress, Solved and Not known.
+- **picture** — the small raster of a board in a row of the **puzzle list**: what the solver saw when it was drawn, never what
+  fog hid then. A puzzle in **Older** keeps none.
+- **Puzzle History** — the script `puzzle-history.user.js`. It keeps a **backup copy** of each puzzle's saved progress, and of
   Text Anywhere's notes, outside the browser's site data, so clearing that data loses nothing it has copied.
-- **puzzle list** — Progress Backup's list of the puzzles that have a **backup copy** of their saved progress, each with what is
-  known of it: its title and setter, whether it is solved, its Logic Masters difficulty and when it was last played.
+  _Avoid_: Progress Backup.
+- **puzzle list** — Puzzle History's list of the puzzles that have a **backup copy** of their saved progress, each with what is
+  known of it: its title and setter, whether it is solved, its **difficulty** and when it was last played.
 - **restore** — putting a **backup copy** back as the puzzle's saved progress, offered when a puzzle opens with no saved progress
-  of its own, or for every puzzle at once from the dialog.
+  of its own.
+- **setter's estimate** — the **difficulty** a puzzle's setter guessed, which its Logic Masters page shows until players have
+  rated it.

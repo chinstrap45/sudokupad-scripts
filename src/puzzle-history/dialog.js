@@ -1,0 +1,391 @@
+// The settings dialog: the puzzle list, with its tabs, search, sort, ticking and removing with Undo, and Find missing titles. It saves no setting, so it has no Save row of lib/settings-dialog.js's shell.
+import {
+  BARE_BUTTON, closeDialogKeepingGrid, dialogShellCss, DIALOG_RULE, hasSwitchPicture, OFF_NOTE_ATTRIBUTE, renderBottomRow, renderDialogTitle, TITLE_MUTED,
+  wireDialog
+} from '../../lib/settings-dialog.js'
+import { MIN_TARGET_PX, writeStyle } from '../../lib/basics.js'
+import { SUDOKUPAD_PURPLE } from '../../lib/sudokupad.js'
+import { allCopies, difficultyOf, pictureOf, recordOf, removePuzzles, storageState, undoRemoval } from './backups.js'
+import { filterRows, isInTab, MAX_LEVEL, puzzleRows, relativeDate, SORTS, sortRows, tabCounts, TABS } from './puzzle-list.js'
+import { lookUpTitles, needsTitle } from './titles.js'
+/** @import { Difficulty, Row } from './puzzle-list.js' */
+
+const PREFIX = 'puzzle-history-'
+const BODY_ID = `${PREFIX}dialog`
+const FIND_ROLE = `${PREFIX}find`
+export const FULL_LINE = 'New progress is no longer being backed up: Puzzle History is full. Remove old puzzles in Puzzle History.'
+/** @param {number} bytes */
+const warnLine = (bytes) => `Puzzle History holds ${Math.round(bytes / 1e6)} MB. All your Tampermonkey scripts share about 64 MB in Chrome, and past it none of them runs: remove puzzles in Older.`
+const inBody = (selector) => `#${BODY_ID} ${selector}`
+// Logic Masters' own inks: a rated puzzle's stars are red, the setter's estimate blue; [filled, empty].
+const STARS = { rated: ['#cc3333', '#cccccc'], estimated: ['#418aaf', '#b3d3e4'] }
+// The state chip's ink and face. Each ink is at least 4.5:1 on its face.
+const CHIPS = { 'In progress': ['#8a5200', '#fdf1dc'], Solved: ['#17663a', '#e3f4e9'], 'Not known': ['#555', '#eee'] }
+// The storage note wears the In progress chip's colors, and the solved mark on a picture the Solved chip's ink.
+const [NOTE_INK, NOTE_FACE] = CHIPS['In progress']
+const SOLVED_INK = CHIPS.Solved[0]
+
+// SudokuPad styles a dialog's buttons by tag, so each of these is forced.
+const LINK_BUTTON = `${BARE_BUTTON} font: inherit !important; font-size: .85rem !important; color: ${SUDOKUPAD_PURPLE} !important; line-height: ${MIN_TARGET_PX}px !important;`
+const LIST_CSS = [
+  `#${BODY_ID} { width: 32rem; max-width: 100%; text-align: left; }`,
+  `${inBody(`.${PREFIX}storage`)} { margin: 0 0 6px; padding: 6px 10px; border-radius: 8px; background: ${NOTE_FACE}; color: ${NOTE_INK}; font-size: .85rem; }`,
+  `${inBody('input[type=search]')} { box-sizing: border-box; width: 100%; margin: 0 0 6px; padding: 6px 10px; font: inherit; border: 1px solid #ccc; border-radius: 8px; }`,
+  `${inBody(`.${PREFIX}line`)} { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; border-bottom: 1px solid ${DIALOG_RULE}; }`,
+  `${inBody(`.${PREFIX}tabs`)} { display: flex; flex-wrap: wrap; }`,
+  `${inBody(`.${PREFIX}tabs button`)} { ${LINK_BUTTON} padding: 0 5px !important; border-bottom: 3px solid transparent !important; white-space: nowrap; }`,
+  `${inBody(`.${PREFIX}tabs button[aria-pressed="true"]`)} { font-weight: 700 !important; border-bottom-color: ${SUDOKUPAD_PURPLE} !important; }`,
+  `${inBody(`.${PREFIX}tabs button span`)} { margin-left: 4px; font-size: .75rem; opacity: .6; }`,
+  `${inBody(`.${PREFIX}line select`)} { margin-left: auto; border-color: transparent; color: ${SUDOKUPAD_PURPLE}; font-size: .85rem; }`,
+  `${inBody('button:focus-visible')}, ${inBody('select:focus-visible')}, ${inBody('input:focus-visible')} { outline: 2px solid ${SUDOKUPAD_PURPLE} !important; outline-offset: -2px; }`,
+  `${inBody('ul')} { height: min(24rem, 42vh); overflow-y: auto; margin: 0; padding: 0; list-style: none; }`,
+  `${inBody('li')} { display: flex; align-items: center; border-bottom: 1px solid ${DIALOG_RULE}; }`,
+  `${inBody('li:hover')} { background: #f7f1fb; }`,
+  `${inBody('li a')} { display: flex; flex: 1; min-width: 0; align-items: center; gap: 12px; padding: 7px 6px; color: inherit; text-decoration: none; }`,
+  // The tick box is faint at rest and strong on the row under the pointer, a ticked row, or the box with the focus.
+  `${inBody(`.${PREFIX}pick`)} { flex: none; width: ${MIN_TARGET_PX}px; height: ${MIN_TARGET_PX}px; margin: 0; opacity: .35; accent-color: ${SUDOKUPAD_PURPLE}; cursor: pointer; }`,
+  `${inBody(`li:hover .${PREFIX}pick`)}, ${inBody(`.${PREFIX}pick:checked`)}, ${inBody(`.${PREFIX}pick:focus-visible`)} { opacity: 1; }`,
+  // The bar takes the search box's place at its height.
+  `${inBody(`.${PREFIX}bar`)} { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; box-sizing: border-box; margin: 0 0 6px; padding: 0 4px; }`,
+  `${inBody(`.${PREFIX}bar`)}[hidden], ${inBody('input[type=search]')}[hidden] { display: none; }`,
+  `${inBody(`.${PREFIX}bar button`)} { ${LINK_BUTTON} padding: 0 4px !important; }`,
+  `${inBody(`.${PREFIX}bar .${PREFIX}remove`)} { display: inline-flex !important; align-items: center; gap: 5px; padding: 0 10px !important; border: 1px solid #c0392b !important; border-radius: 8px !important; color: #b02a1c !important; font-weight: 700 !important; }`,
+  `${inBody(`.${PREFIX}bar .${PREFIX}remove svg`)} { width: 14px; height: 14px; }`,
+  `${inBody(`.${PREFIX}count`)} { font-weight: 700; margin-right: auto; }`,
+  `${inBody('li a:focus-visible')} { outline: 2px solid ${SUDOKUPAD_PURPLE}; outline-offset: -2px; }`,
+  `${inBody(`.${PREFIX}picture`)} { position: relative; flex: none; box-sizing: border-box; width: 56px; height: 56px; border: 1px solid #ddd; border-radius: 5px; background: #f6f6f6; }`,
+  `${inBody(`.${PREFIX}picture img`)} { display: block; width: 100%; height: 100%; border-radius: 4px; }`,
+  `${inBody(`.${PREFIX}tick`)} { position: absolute; right: -4px; bottom: -4px; width: 16px; height: 16px; border: 2px solid #fff; border-radius: 50%; background: ${SOLVED_INK}; color: #fff; font-size: 11px; line-height: 16px; text-align: center; }`,
+  `${inBody(`.${PREFIX}about`)} { flex: 1; min-width: 0; }`,
+  // A puzzle's link can run to thousands of characters.
+  `${inBody(`.${PREFIX}about > span`)} { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }`,
+  `${inBody(`.${PREFIX}title`)} { font-weight: 700; }`,
+  `${inBody(`.${PREFIX}setter`)}, ${inBody(`.${PREFIX}date`)} { font-size: .8rem; color: ${TITLE_MUTED}; }`,
+  `${inBody(`.${PREFIX}unknown :is(.${PREFIX}title, .${PREFIX}setter)`)} { font-style: italic; font-weight: 400; color: ${TITLE_MUTED}; }`,
+  `${inBody(`.${PREFIX}chip`)} { display: inline-block; margin-right: 8px; padding: 1px 8px; border-radius: 9px; font-size: .75rem; font-weight: 700; }`,
+  ...Object.entries(CHIPS).map(([state, [ink, face]]) => `${inBody(`.${PREFIX}chip[data-state="${state}"]`)} { color: ${ink}; background: ${face}; }`),
+  ...Object.entries(STARS).flatMap(([kind, inks]) => inks.map((ink, i) => `${inBody(`.${PREFIX}difficulty[data-kind="${kind}"] :nth-child(${i + 1})`)} { color: ${ink}; }`)),
+  `${inBody(`.${PREFIX}date`)} { flex: none; }`,
+  `${inBody('li p')} { margin: 16px 6px; color: ${TITLE_MUTED}; }`,
+  `${inBody('li p button')} { ${LINK_BUTTON} display: inline !important; padding: 0 !important; text-decoration: underline !important; }`,
+  // The bottom row: Help and the version at its left, the buttons at its right.
+  `.${PREFIX}help { display: flex; align-items: baseline; gap: 6px; margin-right: auto; font-size: .8rem; color: ${TITLE_MUTED}; }`,
+  `.${PREFIX}help a { color: ${TITLE_MUTED} !important; line-height: ${MIN_TARGET_PX}px; }`,
+  `.${PREFIX}help .${PREFIX}version { margin: 0; }`,
+  `.${PREFIX}removed:empty { display: none; }`,
+  `.${PREFIX}help button { ${LINK_BUTTON} padding: 0 4px !important; text-decoration: underline !important; }`
+].join('\n')
+
+// A title and a setter are the puzzle's own text, so they go in as text, never as HTML.
+function element (tag, className, text, ...children) {
+  const node = document.createElement(tag)
+  if (className) node.className = PREFIX + className
+  if (text) node.textContent = text
+  node.append(...children)
+  return node
+}
+
+// A bin, drawn with the text's colour.
+function binIcon () {
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
+  svg.setAttribute('viewBox', '0 0 16 16')
+  svg.setAttribute('aria-hidden', 'true')
+  const path = document.createElementNS('http://www.w3.org/2000/svg', 'path')
+  path.setAttribute('d', 'M3 4h10M6 4V2.5h4V4M4.5 4l.6 9.5h5.8l.6-9.5M7 6.5v5M9 6.5v5')
+  path.setAttribute('fill', 'none')
+  path.setAttribute('stroke', 'currentColor')
+  path.setAttribute('stroke-width', '1.4')
+  path.setAttribute('stroke-linecap', 'round')
+  svg.append(path)
+  return svg
+}
+
+/** @param {Difficulty} difficulty five stars, `level` of them filled, named for a tooltip and a screen reader */
+function starsElement ({ level, estimated }) {
+  const name = estimated ? `Setter's estimate: ${level} of ${MAX_LEVEL}` : `Logic Masters difficulty ${level} of ${MAX_LEVEL}`
+  const stars = element('span', 'difficulty', '', element('span', '', '\u2605'.repeat(level)), element('span', '', '\u2605'.repeat(MAX_LEVEL - level)))
+  stars.dataset.kind = estimated ? 'estimated' : 'rated'
+  stars.title = name
+  stars.setAttribute('role', 'img')
+  stars.setAttribute('aria-label', name)
+  return stars
+}
+
+// The tick box before a row's link. `onPick` hears whether it is now ticked and whether Shift was held.
+/** @param {Row} row @param {boolean} ticked @param {(row: Row, on: boolean, shift: boolean) => void} onPick */
+function pickElement (row, ticked, onPick) {
+  const box = /** @type {HTMLInputElement} */ (element('input', 'pick', ''))
+  box.type = 'checkbox'
+  box.checked = ticked
+  box.setAttribute('aria-label', `Select ${row.title || 'puzzle'}`)
+  // A click and not a change, since a change does not say Shift was held.
+  box.addEventListener('click', (/** @type {MouseEvent} */ event) => onPick(row, box.checked, event.shiftKey))
+  return box
+}
+
+/**
+ * @param {number} now
+ * @param {Row} row
+ * @param {Set<Row>} picked
+ * @param {(row: Row, on: boolean, shift: boolean) => void} onPick
+ */
+function rowElement (now, row, picked, onPick) {
+  const { title, setter, href, shortid, difficulty, state, time } = row
+  const unknown = !title && state === 'Not known'
+  const frame = element('span', 'picture', '')
+  const picture = pictureOf(row.id)
+  if (picture) frame.append(Object.assign(element('img', '', ''), { alt: '', src: picture.url }))
+  if (state === 'Solved') frame.append(element('span', 'tick', '\u2713'))
+  frame.setAttribute('aria-hidden', 'true')
+  const chip = element('span', 'chip', state)
+  chip.dataset.state = state
+  const facts = element('span', 'facts', '', chip)
+  if (difficulty) facts.append(starsElement(difficulty))
+  const about = element('span', 'about', '', element('span', 'title', unknown ? 'Unknown puzzle' : title || href))
+  if (unknown) about.append(element('span', 'setter', shortid || href))
+  else if (setter) about.append(element('span', 'setter', `by ${setter}`))
+  about.append(facts)
+  const date = element('span', 'date', relativeDate(time, now))
+  date.title = new Date(time).toLocaleDateString()
+  const link = /** @type {HTMLAnchorElement} */ (element('a', unknown ? 'unknown' : '', '', frame, about, date))
+  link.href = href
+  return element('li', '', '', pickElement(row, picked.has(row), onPick), link)
+}
+
+const pressButton = (className, text, press) => {
+  const each = element('button', className, text)
+  each.setAttribute('type', 'button')
+  each.addEventListener('click', press)
+  return each
+}
+
+// Draws the list, and returns what a press of `findButton` does, which shows only while the open tab has a row to ask about.
+/**
+ * @param {HTMLElement} body
+ * @param {number} now
+ * @param {{ findButton: HTMLButtonElement, titles: Guard['features'][string], undoSlot: HTMLElement, readRows: () => Row[] }} context the rows are read again from storage after a removal and its Undo
+ */
+function showList (body, now, { findButton, titles, undoSlot, readRows }) {
+  const search = element('input', 'search', '')
+  Object.assign(search, { type: 'search', placeholder: 'Search title or setter' })
+  search.setAttribute('aria-label', search.placeholder)
+  const sort = /** @type {HTMLSelectElement} */ (element('select', 'sort', '', ...SORTS.map((by) => element('option', '', by))))
+  sort.setAttribute('aria-label', 'Sort by')
+  let rows = readRows()
+  const list = element('ul', '', '')
+  let open = TABS[0]
+  const buttons = TABS.map((tab) => {
+    const button = pressButton('tab', tab, () => show(tab))
+    button.append(element('span', '', ''))
+    return button
+  })
+  /** @type {Row[]} */
+  let shown = []
+  const items = new Map()
+  // The ticked rows. A tick is the one the Shift-click range starts from.
+  /** @type {Set<Row>} */
+  const picked = new Set()
+  /** @type {Row | undefined} */
+  let lastPicked
+  const count = element('span', 'count', '')
+  const selectAll = pressButton('all', '', () => { shown.forEach((row) => picked.add(row)); paintPicks() })
+  const remove = pressButton('remove', '', () => removeTicked())
+  const removeText = document.createTextNode('')
+  remove.append(binIcon(), removeText)
+  const bar = element('div', 'bar', '', count, selectAll, remove, pressButton('cancel', 'Cancel', () => { clearPicks(); search.focus() }))
+  bar.hidden = true
+  bar.setAttribute('role', 'group')
+  bar.setAttribute('aria-label', 'Selected puzzles')
+  // The bar takes the search box's place: the same height, so the list below does not move.
+  const paintPicks = () => {
+    for (const row of shown) {
+      const box = items.get(row)?.querySelector('input')
+      if (box) box.checked = picked.has(row)
+    }
+    const some = picked.size > 0
+    if (some && bar.hidden) bar.style.height = `${search.offsetHeight}px`
+    bar.hidden = !some
+    search.hidden = some
+    count.textContent = `${picked.size} selected`
+    selectAll.textContent = `Select all ${shown.length}`
+    removeText.data = `Remove ${picked.size}`
+  }
+  const clearPicks = () => {
+    picked.clear()
+    lastPicked = undefined
+    paintPicks()
+  }
+  const onPick = (row, on, shift) => {
+    const from = shown.indexOf(lastPicked)
+    const rangeEnd = shown.indexOf(row)
+    const touched = shift && from >= 0 ? shown.slice(Math.min(from, rangeEnd), Math.max(from, rangeEnd) + 1) : [row]
+    touched.forEach((each) => picked[on ? 'add' : 'delete'](each))
+    lastPicked = row
+    paintPicks()
+  }
+  const reload = () => {
+    rows = readRows()
+    clearPicks()
+    draw()
+  }
+  const removeTicked = () => {
+    const removed = removePuzzles([...picked])
+    const said = `Removed ${removed.length} ${removed.length === 1 ? 'puzzle' : 'puzzles'}. `
+    const undo = pressButton('undo', 'Undo', () => {
+      const failed = undoRemoval(removed)
+      undoSlot.replaceChildren(...(failed.length > 0 ? [`${failed.length} could not come back: Puzzle History is full. `] : []))
+      reload()
+      search.focus()
+    })
+    undoSlot.replaceChildren(said, undo, ' \u00b7 ')
+    reload()
+    search.focus()
+  }
+  const offerFind = () => {
+    const hidden = titles.off || !shown.some(needsTitle)
+    // A button that goes from under the focus hands it to the next one, Close.
+    if (hidden && document.activeElement === findButton) /** @type {HTMLElement} */ (findButton.nextElementSibling).focus()
+    findButton.hidden = hidden
+  }
+  // The counts and the empty list follow the search.
+  const draw = () => {
+    const found = filterRows(rows, /** @type {HTMLInputElement} */ (search).value)
+    const counts = tabCounts(found, now)
+    TABS.forEach((tab, i) => {
+      buttons[i].setAttribute('aria-pressed', String(tab === open))
+      buttons[i].lastElementChild.textContent = String(counts[tab])
+    })
+    shown = sortRows(found.filter((row) => isInTab(row, open, now)), /** @type {typeof SORTS[number]} */ (sort.value))
+    items.clear()
+    shown.forEach((row) => items.set(row, rowElement(now, row, picked, onPick)))
+    list.replaceChildren(...(shown.length > 0 ? items.values() : [emptyElement(counts)]))
+    for (const row of picked) if (!shown.includes(row)) picked.delete(row)
+    paintPicks()
+    offerFind()
+  }
+  // A row's answer takes its place and no other row moves.
+  const answered = (row) => {
+    const item = items.get(row)
+    if (item) {
+      const focused = item.contains(document.activeElement)
+      const next = rowElement(now, row, picked, onPick)
+      item.replaceWith(next)
+      items.set(row, next)
+      if (focused) next.querySelector('a').focus()
+    }
+    offerFind()
+  }
+  // The rows the list shows without a scroll that need a title.
+  const due = () => {
+    const box = list.getBoundingClientRect()
+    return shown.filter((row) => {
+      const { top, bottom } = items.get(row).getBoundingClientRect()
+      return needsTitle(row) && top < box.bottom - 1 && bottom > box.top + 1
+    })
+  }
+  const find = () => {
+    // With none of those on screen, the first one further on is scrolled to.
+    const first = shown.find(needsTitle)
+    if (first && due().length === 0) list.scrollTop += items.get(first).getBoundingClientRect().top - list.getBoundingClientRect().top
+    return lookUpTitles(due(), { stopped: () => !body.isConnected, answered })
+  }
+  const show = (tab) => {
+    open = tab
+    picked.clear()
+    lastPicked = undefined
+    draw()
+    list.scrollTop = 0
+  }
+  const emptyElement = (counts) => {
+    const searching = /** @type {HTMLInputElement} */ (search).value.trim() !== ''
+    const note = element('p', '', searching ? `No match in ${open}.` : `No puzzle in ${open}.`)
+    const elsewhere = TABS.find((tab) => counts[tab] > 0)
+    if (elsewhere) {
+      // The link goes with the redraw, so the focus moves to the tab it opened.
+      const link = pressButton('', elsewhere, () => { show(elsewhere); buttons[TABS.indexOf(elsewhere)].focus() })
+      note.append(` ${counts[elsewhere]} in `, link, '.')
+    }
+    return element('li', '', '', note)
+  }
+  // SudokuPad's dialog takes an Enter or a Space it hears as its own, and closes: one pressed on a control of the list stays with that control.
+  for (const type of ['keydown', 'keyup']) {
+    body.addEventListener(type, (/** @type {KeyboardEvent} */ event) => { if (event.key === 'Enter' || event.key === ' ') event.stopPropagation() })
+  }
+  search.addEventListener('input', draw)
+  sort.addEventListener('change', draw)
+  draw()
+  const { bytes, warn, full } = storageState()
+  if (full || warn) body.append(element('p', 'storage', full ? FULL_LINE : warnLine(bytes)))
+  body.append(search, bar, element('div', 'line', '', element('div', 'tabs', '', ...buttons), sort), list)
+  // Draws a row again once its picture is there.
+  const redraw = (id) => {
+    const row = rows.find((each) => each.id === id)
+    if (row) answered(row)
+  }
+  return { find, redraw }
+}
+
+// The help link and the version join the dialog's button row, at its left. The error log links stay on their own line above it.
+// Its first part says what was removed, with Undo; it is empty until a removal, and a screen reader hears it fill.
+function joinBottomRow (dialog, version) {
+  const small = dialog.querySelector(`.${PREFIX}version`)
+  small.textContent = `v${version}`
+  const undoSlot = element('span', 'removed', '')
+  undoSlot.setAttribute('role', 'status')
+  dialog.querySelector('.dialog-options').prepend(element('span', 'help', '', undoSlot, dialog.querySelector(`.${PREFIX}bottom-row a`), ' · ', small))
+  return undoSlot
+}
+
+/** @typedef {ReturnType<typeof import('../../lib/sudokupad.js').createGuard>} Guard */
+
+/** @param {Guard} guard @param {{ id: string, name: string, version: string, copy: () => Promise<void>, dropOld: () => void }} context */
+export function createDialog (guard, { id, name, version, copy, dropOld }) {
+  const entry = guard.features.settings
+  const dialogs = guard.dialogsFor(entry)
+  const { titles } = guard.features
+  // One run of requests at a time, a dialog closed and opened again included.
+  let asking = false
+  return function openDialog () {
+    writeStyle(`settings-dialog-shell-${BODY_ID}`, dialogShellCss(BODY_ID, hasSwitchPicture(document)))
+    writeStyle(`${PREFIX}list-style`, LIST_CSS)
+    // A puzzle opened this minute has no copy yet (the page-load copy ran before SudokuPad saved progress), so copy first, held puzzles staying held.
+    const drawn = copy()
+    guard.features.pictures.run(dropOld)
+    let find = async () => {}
+    const pressFind = () => titles.run(async () => {
+      if (asking) return
+      asking = true
+      try {
+        await find()
+      } catch (error) {
+        titles.skip(error)
+      } finally {
+        asking = false
+      }
+    })
+    const buttons = [
+      { content: 'Find missing titles', role: FIND_ROLE, handler: pressFind },
+      { content: 'Close', role: 'save', handler: (press) => closeDialogKeepingGrid(dialogs, press, window) }
+    ]
+    dialogs.showDialog({
+      centerOverBoard: true,
+      parts: [
+        { tag: 'text', innerHTML: renderDialogTitle({ prefix: PREFIX, name, copyPaste: false }) },
+        { tag: 'text', innerHTML: `<div class="${PREFIX}off-note" ${OFF_NOTE_ATTRIBUTE}></div>` },
+        { tag: 'text', innerHTML: `<div id="${BODY_ID}"></div>` },
+        { tag: 'text', innerHTML: renderBottomRow({ prefix: PREFIX, name, version, section: id }) },
+        { tag: 'options', options: buttons.map(({ content, handler }) => ({ tag: 'button', content, handler })) }
+      ]
+    })
+    const body = document.getElementById(BODY_ID)
+    if (!body) return
+    const dialog = /** @type {HTMLElement} */ (body.closest('.dialog'))
+    const undoSlot = joinBottomRow(dialog, version)
+    const readRows = () => puzzleRows(allCopies(), recordOf, difficultyOf)
+    const list = showList(body, Date.now(), { findButton: /** @type {HTMLButtonElement} */ (dialog.querySelector('.dialog-options button')), titles, undoSlot, readRows })
+    find = list.find
+    drawn.then(() => { if (body.isConnected) list.redraw(String(Framework.app.puzzle.puzzleId)) })
+    // No settings to copy or paste, so the only acts are the error log's links.
+    wireDialog(dialog, { buttons, off: guard.off, name, acts: { feature: entry } }, { doc: document, win: window })
+  }
+}

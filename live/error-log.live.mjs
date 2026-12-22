@@ -7,7 +7,7 @@ import { openWith, reloadWith, scriptSource, useBrowser } from './session.mjs'
 const SCRIPT_FILE = 'dark-page.user.js'
 const EDITOR = '#dark-page-input'
 const HOMEPAGE = 'https://chinstrap45.github.io/sudokupad-scripts/'
-const homepageLink = (p) => p.locator('.dialog a', { hasText: 'All scripts and help' })
+const homepageLink = (p) => p.locator('.dialog a', { hasText: /^Help$/ })
 // The planted failure: Framework.getData throws while the script starts, which is inside the script's saved color feature, so the guard
 // turns it off on a real throw, and it is put back once that task ends. A call from SudokuPad's own settings save gets the real one,
 // because that save can run inside the same task and would meet the throw as a page error nobody planted (#1218).
@@ -53,7 +53,7 @@ describe('the error log', { concurrency: false }, () => {
     await reloadWith(p, [SCRIPT_FILE])
     await openScriptDialog(p, 'Dark Page', EDITOR)
     const row = [homepageLink(p), actButton(p, 'copy-error-log'), actButton(p, 'clear-error-log')]
-    assert.deepEqual(await Promise.all(row.map((control) => control.innerText())), ['All scripts and help', 'Copy error log', 'Clear error log'])
+    assert.deepEqual(await Promise.all(row.map((control) => control.innerText())), ['Help', 'Copy error log', 'Clear error log'])
     const [link, copy, clear] = await Promise.all(row.map((control) => control.boundingBox()))
     const footer = await p.locator('.dialog .dialog-options').boundingBox()
     assert.ok(link.y >= footer.y + footer.height, 'below the footer')

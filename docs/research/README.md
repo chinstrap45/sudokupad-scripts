@@ -229,8 +229,8 @@ Includes No Tab Letters, once its own script.
 - `docs/research/ui-tweaks/ui-tweaks-sample-screenshot.mjs` — Takes `docs/research/ui-tweaks/marks-sample-vs-board.png` (#1653): the sample board in
   Board text above the real board's first row set up the same way, at Halo size 6 px, Halo strength 85% and both mark sizes 120%.
 
-- `docs/research/progress-backup/progress-backup-screenshot.mjs` — Takes `docs/research/progress-backup/progress-backup.png`, the
-  homepage's picture of the restore bar (#1693).
+- `docs/research/puzzle-history/puzzle-history-list-screenshot.mjs` — Takes `docs/research/puzzle-history/puzzle-history-list.png`, the
+  homepage's picture of the list, of four invented puzzles (#1891).
 
 ## Co-op room
 
@@ -372,7 +372,7 @@ Every path:
 - `docs/research/logic-masters-list-tools/logic-masters-list-tools.png`
 - `docs/research/logic-masters-puzzle-preview/logic-masters-puzzle-preview.png`
 - `docs/research/penpa-redirect/penpa-redirect.png`
-- `docs/research/progress-backup/progress-backup.png`
+- `docs/research/puzzle-history/puzzle-history-list.png`
 - `docs/research/pen-tool-extras/pen-tool-extras-lead.png`
 - `docs/research/pen-tool-extras/pen-tool-extras-panel-annotated.png`
 - `docs/research/pen-tool-extras/pen-tool-extras-slide-1-color.png`

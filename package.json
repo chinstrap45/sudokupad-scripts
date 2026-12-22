@@ -37,6 +37,7 @@
       "GM_getValue",
       "PageTransitionEvent",
       "GM_listValues",
+      "GM_deleteValue",
       "GM_setValue",
       "Framework",
       "ToolLetter"
@@ -50,7 +51,7 @@
       "logic-masters-list-tools.user.js",
       "logic-masters-puzzle-preview.user.js",
       "pen-tool-extras.user.js",
-      "progress-backup.user.js",
+      "puzzle-history.user.js",
       "text-anywhere.user.js",
       "ui-tweaks.user.js"
     ]

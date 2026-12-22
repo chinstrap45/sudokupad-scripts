@@ -22,8 +22,6 @@ interface SudokuPadFramework {
 }
 
 // SudokuPad's own globals that a check reaches for.
-declare const PuzzleLoader: any
-declare const PuzzleTools: any
 declare const Replay: any
 declare const loadFPuzzle: any
 
@@ -34,6 +32,9 @@ interface Element {
 
 // What a check's own page code keeps on `window` between two `evaluate` calls.
 interface Window {
+  __draws: number
+  __mend: () => void
+  __restore: () => void
   firstRowHeights: number[]
   __added: string[]
   __backAt: number

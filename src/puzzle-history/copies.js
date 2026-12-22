@@ -24,10 +24,22 @@ export function savedTime (text) {
   try {
     saved = JSON.parse(text)
   } catch (error) {
-    console.warn('progress-backup: a saved progress is not JSON:', error)
+    console.warn('puzzle-history: a saved progress is not JSON:', error)
     return null
   }
   return Number.isFinite(saved?.time) ? saved.time : null
+}
+
+// A saved progress without its `time`, which SudokuPad stamps afresh on every save, the one it makes as the page is left included. Two saves
+// that differ only in `time` hold the same moves. Null for a text that is not JSON.
+/** @param {string} text */
+export function savedMoves (text) {
+  try {
+    const { time, ...moves } = JSON.parse(text)
+    return JSON.stringify(moves)
+  } catch {
+    return null
+  }
 }
 
 // A notes index's puzzle keys, or null, with a warning, for one that holds no list. Text Anywhere sets such a value aside itself.
@@ -35,9 +47,9 @@ function keyList (text) {
   try {
     const keys = JSON.parse(text)
     if (Array.isArray(keys)) return keys
-    console.warn('progress-backup: a notes index is not a list:', text)
+    console.warn('puzzle-history: a notes index is not a list:', text)
   } catch (error) {
-    console.warn('progress-backup: a notes index is not JSON:', error)
+    console.warn('puzzle-history: a notes index is not JSON:', error)
   }
   return null
 }
@@ -49,40 +61,40 @@ function mergedIndex (older, newer) {
 }
 
 // The copy to save for `key`, whose saved value is now `text`, or null to keep `held`. The index is merged, so an index SudokuPad's cleared
-// storage starts over never drops a puzzle from the copy.
+// storage starts over never drops a puzzle from the copy. `removal` is the removal that covers the key, with the saved time and the moves it
+// removed: until SudokuPad saves a newer progress with other moves, neither the puzzle's progress nor its notes are copied.
 /**
  * @param {string} key
  * @param {string} text
  * @param {Copy | undefined} held
  * @param {number} now
+ * @param {{ time: number, moves?: string | null }} [removal]
  * @returns {Copy | null}
  */
-export function nextCopy (key, text, held, now) {
+export function nextCopy (key, text, held, now, removal) {
   if (isProgress(key)) {
     const time = savedTime(text)
-    return time === null || (held && time <= held.time) ? null : { text, time }
+    const removed = removal !== undefined && (time === null || time <= removal.time || (removal.moves != null && savedMoves(text) === removal.moves))
+    return time === null || (held && time <= held.time) || removed ? null : { text, time }
   }
+  if (removal !== undefined && key !== NOTES_INDEX_KEY) return null
   const next = key === NOTES_INDEX_KEY ? mergedIndex(held?.text ?? '[]', text) : text
   return next === null || held?.text === next ? null : { text: next, time: now }
 }
 
-// What a restore writes to localStorage, newest first: saved progress that is missing or older than its copy, notes that are missing, and
-// the index with the copy's puzzles added. A saved value is never replaced by an older one.
+// What a restore writes to localStorage: the saved progress, over whatever a move made while the offer was up has saved, notes that are
+// missing, and the index with the copy's puzzles added. Notes written since the copy are never replaced.
 /**
  * @param {[string, Copy][]} copies
  * @param {(key: string) => string | null} read the saved value now
  * @returns {[string, string][]}
  */
 export function restoreWrites (copies, read) {
-  return [...copies].sort(([, a], [, b]) => b.time - a.time).flatMap(([key, copy]) => {
-    const current = read(key)
+  return copies.flatMap(([key, copy]) => {
+    const current = isProgress(key) ? null : read(key)
     /** @type {[string, string][]} */
     const write = [[key, copy.text]]
     if (current === null) return write
-    if (isProgress(key)) {
-      const time = savedTime(current)
-      return time !== null && time < copy.time ? write : []
-    }
     if (key !== NOTES_INDEX_KEY) return []
     const merged = mergedIndex(copy.text, current)
     return merged === null || merged === current ? [] : [[key, merged]]
@@ -95,10 +107,6 @@ export function puzzleSavedKeys (puzzleId, href) {
   const notesKey = puzzleKey(puzzleId, href)
   return [PROGRESS_PREFIX + puzzleId, SAVED_NOTES + notesKey, SAVED_CHANGES + notesKey]
 }
-
-// The values SudokuPad's `beforeunload` may overwrite on a reload of this puzzle: its own keys and the notes index.
-/** @param {string} puzzleId @param {string} href */
-export const puzzleReloadKeys = (puzzleId, href) => [...puzzleSavedKeys(puzzleId, href), NOTES_INDEX_KEY]
 
 // The copies a restore of one puzzle takes: those of its own keys, and its place in the notes index.
 /**
