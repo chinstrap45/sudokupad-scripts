@@ -74,7 +74,7 @@ async function typeDigit (p, row, col, digit) {
 
 // A digit whose move a reload keeps. When SudokuPad's timer was paused (a page that lost focus beside the others in Firefox) its replay starts with an unpause, and SudokuPad's
 // `Replay.fixReplay` drops a replay's last action when everything before it is an unpause or a selection, so a reload loses a single move. The selection that follows the move
-// is the last action instead. Not for a check of the board's picture, which a selection after the move keeps from being drawn.
+// is the last action instead. Not for a check that reads the board's picture straight after the move, which a selection after the move keeps from being drawn (#1837).
 async function typeDigitKept (p, row, col, digit) {
   await typeDigit(p, row, col, digit)
   await clickCell(p, row, (col + 1) % 9)
@@ -907,7 +907,7 @@ describe('Puzzle History: board pictures', { concurrency: 3 }, () => {
 
   it('a puzzle in Older has its picture deleted, and opening it draws a new one', () => withPage(async ({ p, open }) => {
     await open('first')
-    await typeDigit(p, 4, 4, '5')
+    await typeDigitKept(p, 4, 4, '5')
     await drawn(p, 'first')
     await p.goto(EMPTY_PAGE)
     await backdate(p, 'first', 91)
