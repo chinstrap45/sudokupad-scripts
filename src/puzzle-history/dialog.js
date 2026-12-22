@@ -441,8 +441,7 @@ export function createDialog (guard, { id, name, version, copy, dropOld }) {
     const dialog = /** @type {HTMLElement} */ (body.closest('.dialog'))
     const undoSlot = joinBottomRow(dialog, version)
     const readRows = () => puzzleRows(allCopies(), recordOf, difficultyOf)
-    const guarded = (fn) => entry.run(fn)
-    const list = showList(body, Date.now(), { findButton: /** @type {HTMLButtonElement} */ (dialog.querySelector('.dialog-options button')), titles, undoSlot, readRows, guarded, tellPartial })
+    const list = showList(body, Date.now(), { findButton: /** @type {HTMLButtonElement} */ (dialog.querySelector('.dialog-options button')), titles, undoSlot, readRows, guarded: entry.run, tellPartial })
     find = list.find
     drawn.then(() => { if (body.isConnected) list.redraw(String(Framework.app.puzzle.puzzleId)) })
     // No settings to copy or paste, so the only acts are the error log's links.

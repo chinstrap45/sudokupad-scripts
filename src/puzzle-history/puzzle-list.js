@@ -1,11 +1,13 @@
 // The puzzle list: its rows, how a row's state is told, its tabs, search, sorts and dates. Pure.
-import { isProgress, puzzleIdOf } from './copies.js'
+import { isProgress, puzzleIdOf, shortidOf } from './copies.js'
 /** @import { Copy } from './copies.js' */
 
 /** @typedef {{ title?: string, setter?: string, link?: string, solved?: boolean, lookup?: { shortid: string, title: string, setter: string } }} PuzzleRecord what was seen of a puzzle while it was open, and what SudokuPad answered Find missing titles */
 /** @typedef {{ level: number, estimated: boolean }} Difficulty Logic Masters' difficulty from 1 to `MAX_LEVEL`: players' rating, or `estimated`, the setter's */
 /** @typedef {{ id: string, title: string, setter: string, href: string, shortid?: string, asked?: boolean, state: 'Solved' | 'In progress' | 'Not known', time: number, difficulty?: Difficulty }} Row */
 
+// The hosts the script's header matches for SudokuPad, so a link to one of them opens with the script running.
+export const SUDOKUPAD_HOST = /(^|\.)(sudokupad\.app|crackingthecryptic\.com)$/
 // The top of Logic Masters' difficulty scale.
 export const MAX_LEVEL = 5
 // A puzzle last played longer ago than this is Older.
@@ -41,13 +43,8 @@ export function puzzleRows (copies, lookUp, saved) {
     const puzzleId = puzzleIdOf(key)
     const record = lookUp(puzzleId)
     // A puzzle opened by a short link saves that link's id as `shortid`, and names itself by an id of its own.
-    let shortid
-    try {
-      shortid = JSON.parse(copy.text)?.shortid
-    } catch (error) {
-      // A damaged copy still has its row, linked by the puzzle's own id.
-      console.warn(`puzzle-history: the saved progress ${key} is not JSON:`, error)
-    }
+    // A damaged copy still has its row, linked by the puzzle's own id.
+    const shortid = shortidOf(copy.text)
     const difficulty = (shortid && saved(shortid)) || saved(puzzleId)
     // An answer is its short id's own: the record every puzzle with no id shares may hold another link's.
     const lookup = shortid && record?.lookup?.shortid === shortid ? record.lookup : undefined

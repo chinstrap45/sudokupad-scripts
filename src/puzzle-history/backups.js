@@ -3,8 +3,8 @@ import { isRefusedWrite } from '../../lib/sudokupad.js'
 import { isPlainObject } from '../../lib/basics.js'
 import { isKeptSlot, loadEnveloped, saveEnveloped, STORE_VERSION } from '../../lib/store.js'
 import { createBudget, LIMIT_BYTES, WARN_BYTES } from './budget.js'
-import { isCopied, isProgress, nextCopy, progressKey, progressKeyOfNotes, puzzleSavedKeys, savedMoves, savedTime } from './copies.js'
-import { mergePuzzle } from './file.js'
+import { isCopied, isProgress, nextCopy, ownerProgressKey, progressKey, puzzleIdOf, puzzleSavedKeys, savedMoves, shortidOf } from './copies.js'
+import { compactRecord, mergePuzzle } from './file.js'
 import { readDifficulty } from './puzzle-list.js'
 /** @import { Copy } from './copies.js' */
 /** @import { PuzzleEntry } from './file.js' */
@@ -97,7 +97,7 @@ function coveredKeys () {
 export function removePuzzles (rows) {
   return rows.map(({ id, href, time }) => {
     const keys = puzzleSavedKeys(id, href)
-    const own = [...keys, recordKey(id), PICTURE_PREFIX + id]
+    const own = [...keys, recordKey(id), PICTURE_PREFIX + id, pendingKey(id)]
     const saved = own.flatMap((key) => { const raw = gmStore.getData(key); return raw === null ? [] : [/** @type {[string, unknown]} */([key, raw])] })
     const progress = backupOf(progressKey(id))
     own.forEach((key) => budget.remove(key))
@@ -137,20 +137,14 @@ export function entryOf (id) {
   if (!progress) return undefined
   const notes = backupOf(notesName)
   const changes = backupOf(changesName)
-  const { title, setter, link, solved, lookup } = recordOf(id) ?? {}
-  let shortid
-  try {
-    shortid = JSON.parse(progress.text)?.shortid
-  } catch {
-    // A damaged copy has no short link to look a difficulty up by.
-  }
+  const shortid = shortidOf(progress.text)
   const difficulty = (shortid && difficultyOf(shortid)) || difficultyOf(id)
   return {
     id,
     progress,
     ...(notes && { notes }),
     ...(changes && { changes }),
-    record: { ...(typeof title === 'string' && { title }), ...(typeof setter === 'string' && { setter }), ...(typeof link === 'string' && { link }), ...(solved && { solved: true }), ...(lookup && { lookup }) },
+    record: compactRecord(recordOf(id) ?? {}),
     ...(difficulty && { difficulty })
   }
 }
@@ -177,12 +171,9 @@ function writesFor (id, held, merged) {
   const [progressName, notesName, changesName] = puzzleSavedKeys(id, '')
   /** @type {[string, unknown, unknown][]} */
   const wanted = [[progressName, merged.progress, held?.progress], [notesName, merged.notes, held?.notes], [changesName, merged.changes, held?.changes]]
-  let shortid
-  try {
-    shortid = JSON.parse(merged.progress.text)?.shortid
-  } catch {
-    // Read before, so it parses; a damaged held copy that won stays as it is.
-  }
+  const shortid = shortidOf(merged.progress.text)
+  // A copy that came from the file waits for an answer at the restore bar, until then the copier leaves it be.
+  if (merged.progress !== held?.progress && merged.progress.time > dismissedTime(progressName)) wanted.push([pendingKey(id), merged.progress.time, undefined])
   if (Object.keys(merged.record).length > 0) wanted.push([recordKey(id), { ...recordOf(id), ...merged.record }, recordOf(id)])
   if (merged.difficulty) wanted.push([difficultyKey(shortid || id), merged.difficulty, held?.difficulty])
   return wanted.flatMap(([key, value, had]) => (value === undefined || JSON.stringify(value) === JSON.stringify(had) ? [] : [/** @type {[string, unknown]} */([key, { v: STORE_VERSION, data: value }])]))
@@ -195,13 +186,12 @@ export const savedText = (key) => window.localStorage.getItem(key)
 export function copier (held) {
   // The text each key had when last looked at: a run every minute then reads and parses only what has changed.
   const seen = new Map()
-  // Notes of a puzzle whose copy is newer than the progress SudokuPad holds, as a copy loaded from a file is, wait: they are the copy's notes, which a Restore brings back.
-  const awaitsRestore = (key) => {
-    const owner = progressKeyOfNotes(key)
-    if (owner === null) return false
-    const copy = backupOf(owner)
-    const saved = window.localStorage.getItem(owner)
-    return copy !== undefined && saved !== null && (savedTime(saved) ?? Infinity) < copy.time
+  // A puzzle's copies, a loaded copy among them, wait for the restore bar's answer: SudokuPad stamps a save with the time the page is left, which no
+  // later visit tells from a newer board.
+  const awaitsAnswer = (key) => {
+    const owner = isProgress(key) ? key : ownerProgressKey(key)
+    const waiting = owner === null ? undefined : pendingTime(puzzleIdOf(owner))
+    return waiting !== undefined && waiting === backupOf(/** @type {string} */ (owner))?.time
   }
   // One pass over the saved keys. True when it dropped a removal's marker: the puzzle's notes it passed by are then copied by one more.
   const pass = () => {
@@ -215,7 +205,7 @@ export function copier (held) {
       const removal = covered.get(key)
       // A covered key is looked at every run: the marker can go, and then its text is new to the copier.
       if (!removal && seen.get(key) === text) continue
-      if (awaitsRestore(key)) continue
+      if (awaitsAnswer(key)) continue
       const next = nextCopy(key, text, backupOf(key), Date.now(), removal)
       if (next) saveEnveloped(gmStore, key, next)
       if (removal && next && isProgress(key)) {
@@ -256,6 +246,13 @@ export function reloadWith (writes, held) {
   window.addEventListener('pagehide', () => writeSaved(writes))
   window.location.reload()
 }
+
+// The `time` of a copy loaded from a file whose restore bar has not been answered, kept until it is.
+const pendingKey = (puzzleId) => `loaded_copy_${puzzleId}`
+/** @param {string} puzzleId @returns {number | undefined} */
+export const pendingTime = (puzzleId) => loadEnveloped(gmStore, { key: pendingKey(puzzleId), read: (data) => (Number.isFinite(data) ? data : undefined) }).value
+/** @param {string} puzzleId */
+export const answerPending = (puzzleId) => budget.remove(pendingKey(puzzleId))
 
 // The `time` of the copy whose offer was dismissed, so the same copy is not offered at every visit: a restarted puzzle has no saved progress.
 const dismissedKey = (key) => `dismissed_copy_${key}`

@@ -925,6 +925,7 @@ describe('Puzzle History: board pictures', { concurrency: 3 }, () => {
       Object.defineProperty(document, 'hidden', { configurable: true, get: () => true })
       document.dispatchEvent(new Event('visibilitychange'))
     })
+    // A "nothing happened" window, as drawAttempt's: a draw that fails logs within it.
     await p.waitForTimeout(700)
     assert.deepEqual(await errorLogOf(p), [])
     assert.equal(await pictureUrl(p, 'first'), undefined)
@@ -1109,7 +1110,7 @@ describe('Puzzle History: removing', { concurrency: 3 }, () => {
     assert.equal(await p.locator(REMOVED_TEXT).textContent(), '')
   }))
 
-  it('Undo after a removal is drawn as a link beside Help: no border and no background', () => withPage(async ({ p, open }) => {
+  it('Undo after a removal is drawn as a link: no border and no background', () => withPage(async ({ p, open }) => {
     await play(p, open, 'first')
     await openDialog(p)
     await p.locator(PICKS).nth(0).click()
@@ -1307,7 +1308,8 @@ describe('Puzzle History: files', { concurrency: 3 }, () => {
     assert.deepEqual(withoutRecord(await gmKeysOf(p, 'first')), ['removed_history-first'])
     await loadFile(p, text)
     await p.locator(ROWS).first().waitFor()
-    assert.deepEqual(withoutRecord(await gmKeysOf(p, 'first')), ['progress_history-first'])
+    // The loaded copy waits for the restore bar's answer, which the marker says.
+    assert.deepEqual(withoutRecord(await gmKeysOf(p, 'first')), ['loaded_copy_history-first', 'progress_history-first'])
     await p.reload({ waitUntil: 'load' })
     await startPuzzle(p)
     await p.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pagehide')))
@@ -1416,6 +1418,12 @@ describe('Puzzle History: files', { concurrency: 3 }, () => {
       await openOther('first')
       await other.locator(BAR).filter({ hasText: /^Restore your progress \(saved .+\)/ }).waitFor()
       assert.equal(await digitAt(other, 3, 3), '7')
+      // Leaving stamps SudokuPad's save with a newer time: the copy still waits for its answer, and so does the offer.
+      await other.goto(EMPTY_PAGE)
+      assert.equal(await copiedReplay(other, 'first'), replay)
+      await openOther('first')
+      await other.locator(BAR).waitFor()
+      assert.equal(await copiedReplay(other, 'first'), replay)
       await typeDigitKept(other, 5, 5, '3')
       await saveAndCopy(other)
       assert.equal(await copiedReplay(other, 'first'), replay)
@@ -1436,7 +1444,7 @@ describe('Puzzle History: files', { concurrency: 3 }, () => {
     await p.keyboard.press('Tab')
     const { text } = await downloaded(p, () => p.keyboard.press('Enter'))
     assert.deepEqual(idsIn(text), ['history-first'])
-    await p.keyboard.press('Tab')
+    await fileButton(p, 'Load a file').focus()
     const [chooser] = await Promise.all([p.waitForEvent('filechooser'), p.keyboard.press('Enter')])
     await chooser.setFiles({ name: 'puzzle-history.json', mimeType: 'application/json', buffer: Buffer.from(text) })
     await p.locator(BOTTOM_NOTE).filter({ hasText: /^Loaded 1 puzzle/ }).waitFor()

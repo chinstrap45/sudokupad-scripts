@@ -3,12 +3,11 @@
 import { isPlainObject } from '../../lib/basics.js'
 import { STORE_VERSION } from '../../lib/store.js'
 import { savedTime } from './copies.js'
-import { readDifficulty } from './puzzle-list.js'
+import { readDifficulty, SUDOKUPAD_HOST } from './puzzle-list.js'
 /** @import { Copy } from './copies.js' */
 /** @import { Difficulty } from './puzzle-list.js' */
 
-// What marks a file as this script's.
-export const FILE_APP = 'puzzle-history'
+const FILE_APP = 'puzzle-history'
 /** @typedef {{ title?: string, setter?: string, link?: string, solved?: boolean, lookup?: { shortid: string, title: string, setter: string } }} FileRecord */
 /** @typedef {{ id: string, progress: Copy, notes?: Copy, changes?: Copy, record: FileRecord, difficulty?: Difficulty }} PuzzleEntry one puzzle: its copies, record and difficulty, and no picture */
 
@@ -22,19 +21,23 @@ export function fileName (now) {
 /** @param {PuzzleEntry[]} puzzles @param {number} now */
 export const fileText = (puzzles, now) => JSON.stringify({ app: FILE_APP, v: STORE_VERSION, saved: new Date(now).toISOString(), puzzles })
 
-// The hosts a puzzle's link can have: the ones the script runs on for SudokuPad, which a link recorded as a puzzle was open has.
-const HOSTS = ['sudokupad.app', 'crackingthecryptic.com']
 /** @param {string} link */
 export function isPuzzleLink (link) {
   try {
     const { protocol, hostname } = new URL(link)
-    return protocol === 'https:' && HOSTS.some((host) => hostname === host || hostname.endsWith(`.${host}`))
+    return protocol === 'https:' && SUDOKUPAD_HOST.test(hostname)
   } catch {
     return false
   }
 }
 
 const isText = (value) => typeof value === 'string'
+
+// A record with only the fields that are there: `solved` only when true.
+/** @param {FileRecord} fields @returns {FileRecord} */
+export const compactRecord = ({ title, setter, link, solved, lookup }) => ({
+  ...(title !== undefined && { title }), ...(setter !== undefined && { setter }), ...(link !== undefined && { link }), ...(solved && { solved: true }), ...(lookup && { lookup })
+})
 const filedCopy = (saved) => (isPlainObject(saved) && isText(saved.text) && Number.isFinite(saved.time) ? { text: saved.text, time: saved.time } : undefined)
 
 // The record the file holds, or undefined when a field is of the wrong kind. A link that is no puzzle's is left out.
@@ -45,7 +48,7 @@ function readRecord (saved) {
   if ([title, setter, link].some((field) => field !== undefined && !isText(field)) || (solved !== undefined && typeof solved !== 'boolean')) return undefined
   const asked = lookup !== undefined && (isPlainObject(lookup) && [lookup.shortid, lookup.title, lookup.setter].every(isText)) ? { shortid: lookup.shortid, title: lookup.title, setter: lookup.setter } : undefined
   if (lookup !== undefined && !asked) return undefined
-  return { ...(title !== undefined && { title }), ...(setter !== undefined && { setter }), ...(link !== undefined && isPuzzleLink(link) && { link }), ...(solved && { solved }), ...(asked && { lookup: asked }) }
+  return compactRecord({ title, setter, link: link !== undefined && isPuzzleLink(link) ? link : undefined, solved, lookup: asked })
 }
 
 /** @returns {PuzzleEntry | undefined} */
@@ -55,7 +58,7 @@ function readPuzzle (saved) {
   const record = readRecord(saved.record ?? {})
   const optional = ['notes', 'changes'].map((name) => (saved[name] === undefined ? null : filedCopy(saved[name])))
   const difficulty = saved.difficulty === undefined ? null : readDifficulty(saved.difficulty)
-  // A progress that is no saved progress of SudokuPad's could never be restored.
+  // A progress that is no saved progress of SudokuPad's, with its own time, could never be restored.
   if (!progress || savedTime(progress.text) !== progress.time || !record || optional.includes(undefined) || difficulty === undefined) return undefined
   const [notes, changes] = optional
   return { id: saved.id, progress, record, ...(notes && { notes }), ...(changes && { changes }), ...(difficulty && { difficulty }) }
@@ -111,12 +114,12 @@ export function mergePuzzle (held, incoming) {
     progress: winner.progress,
     ...(notes && { notes }),
     ...(changes && { changes }),
-    record: { ...(title !== undefined && { title }), ...(setter !== undefined && { setter }), ...(link !== undefined && { link }), ...((a.solved || b.solved) && { solved: true }), ...(lookup && { lookup }) },
+    record: compactRecord({ title, setter, link, solved: a.solved || b.solved, lookup }),
     ...(difficulty && { difficulty })
   }
 }
 
-// The words for a file that could not be loaded.
+// The line the bottom row says for a file that could not be loaded.
 export const PROBLEMS = {
   'not ours': 'That is not a Puzzle History file, or it was cut short. Nothing was loaded.',
   damaged: 'That Puzzle History file is damaged. Nothing was loaded.',

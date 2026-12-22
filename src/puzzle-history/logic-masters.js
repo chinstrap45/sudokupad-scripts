@@ -1,12 +1,11 @@
 // What Puzzle History reads off a Logic Masters puzzle page: the puzzle's difficulty and the SudokuPad links in the setter's text. It
 // requests nothing; it reads the page it is on.
 import { saveDifficulty } from './backups.js'
+import { SUDOKUPAD_HOST } from './puzzle-list.js'
 /** @import { Difficulty } from './puzzle-list.js' */
 
 const HOST = 'logic-masters.de'
 const PUZZLE_PAGE = '/Raetsel/zeigen.php'
-// The hosts the header matches, so a link to one of them opens with this script running.
-const SUDOKUPAD_HOST = /(^|\.)(sudokupad\.app|crackingthecryptic\.com)$/
 // SudokuPad saves a `shortid` no longer than this (its `MaxShortidLength`).
 const LONGEST_SHORTID = 200
 

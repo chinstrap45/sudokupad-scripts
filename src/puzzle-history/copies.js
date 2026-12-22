@@ -125,11 +125,22 @@ export function puzzleCopies (lookUp, puzzleId, href) {
   return notes ? [...held, [NOTES_INDEX_KEY, { text: JSON.stringify([notesKey]), time: notes[1].time }]] : held
 }
 
-// The key of the saved progress a puzzle's notes or changes key belongs to, or null for any other key.
+// The key of the saved progress a puzzle's notes, or the changes to them, belong to, or null for any other key.
 /** @param {string} key */
-export function progressKeyOfNotes (key) {
+export function ownerProgressKey (key) {
   const prefix = [SAVED_NOTES, SAVED_CHANGES].find((each) => key.startsWith(each))
   return prefix === undefined ? null : PROGRESS_PREFIX + key.slice(prefix.length)
+}
+
+// The `shortid` SudokuPad saved with a progress, which a puzzle opened by a short link has; undefined for none or a text that is not JSON.
+/** @param {string} text @returns {string | undefined} */
+export function shortidOf (text) {
+  try {
+    return JSON.parse(text)?.shortid
+  } catch (error) {
+    console.warn('puzzle-history: a saved progress is not JSON:', error)
+    return undefined
+  }
 }
 
 /** @param {string} puzzleId */

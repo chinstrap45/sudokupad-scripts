@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Puzzle History
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.1.59
+// @version      0.1.61
 // @author       ChinStrap
 // @description  Lists the puzzles you have played, with a picture of each board, by a button beside the timer, and keeps a copy of your saved progress and Text Anywhere notes in Tampermonkey's storage to restore it.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/
@@ -1197,14 +1197,23 @@ ${stack}`;
     const notes = held.find(([key]) => !isProgress(key));
     return notes ? [...held, [NOTES_INDEX_KEY, { text: JSON.stringify([notesKey]), time: notes[1].time }]] : held;
   }
-  function progressKeyOfNotes(key) {
+  function ownerProgressKey(key) {
     const prefix = [SAVED_NOTES, SAVED_CHANGES].find((each) => key.startsWith(each));
     return prefix === void 0 ? null : PROGRESS_PREFIX + key.slice(prefix.length);
+  }
+  function shortidOf(text) {
+    try {
+      return JSON.parse(text)?.shortid;
+    } catch (error) {
+      console.warn("puzzle-history: a saved progress is not JSON:", error);
+      return void 0;
+    }
   }
   var progressKey = (puzzleId) => PROGRESS_PREFIX + puzzleId;
   var puzzleIdOf = (key) => key.slice(PROGRESS_PREFIX.length);
 
   // src/puzzle-history/puzzle-list.js
+  var SUDOKUPAD_HOST = /(^|\.)(sudokupad\.app|crackingthecryptic\.com)$/;
   var MAX_LEVEL = 5;
   var RECENT_DAYS = 90;
   var DAY_MS = 24 * 60 * 60 * 1e3;
@@ -1229,12 +1238,7 @@ ${stack}`;
     return copies.filter(([key]) => isProgress(key)).map(([key, copy]) => {
       const puzzleId = puzzleIdOf(key);
       const record = lookUp(puzzleId);
-      let shortid;
-      try {
-        shortid = JSON.parse(copy.text)?.shortid;
-      } catch (error) {
-        console.warn(`puzzle-history: the saved progress ${key} is not JSON:`, error);
-      }
+      const shortid = shortidOf(copy.text);
       const difficulty = shortid && saved(shortid) || saved(puzzleId);
       const lookup = shortid && record?.lookup?.shortid === shortid ? record.lookup : void 0;
       return {
@@ -1291,16 +1295,22 @@ ${stack}`;
     return `puzzle-history-${day.getFullYear()}-${part(day.getMonth() + 1)}-${part(day.getDate())}.json`;
   }
   var fileText = (puzzles, now) => JSON.stringify({ app: FILE_APP, v: STORE_VERSION, saved: new Date(now).toISOString(), puzzles });
-  var HOSTS = ["sudokupad.app", "crackingthecryptic.com"];
   function isPuzzleLink(link) {
     try {
       const { protocol, hostname } = new URL(link);
-      return protocol === "https:" && HOSTS.some((host) => hostname === host || hostname.endsWith(`.${host}`));
+      return protocol === "https:" && SUDOKUPAD_HOST.test(hostname);
     } catch {
       return false;
     }
   }
   var isText = (value) => typeof value === "string";
+  var compactRecord = ({ title, setter, link, solved, lookup }) => ({
+    ...title !== void 0 && { title },
+    ...setter !== void 0 && { setter },
+    ...link !== void 0 && { link },
+    ...solved && { solved: true },
+    ...lookup && { lookup }
+  });
   var filedCopy = (saved) => isPlainObject(saved) && isText(saved.text) && Number.isFinite(saved.time) ? { text: saved.text, time: saved.time } : void 0;
   function readRecord(saved) {
     if (!isPlainObject(saved)) return void 0;
@@ -1308,7 +1318,7 @@ ${stack}`;
     if ([title, setter, link].some((field) => field !== void 0 && !isText(field)) || solved !== void 0 && typeof solved !== "boolean") return void 0;
     const asked = lookup !== void 0 && (isPlainObject(lookup) && [lookup.shortid, lookup.title, lookup.setter].every(isText)) ? { shortid: lookup.shortid, title: lookup.title, setter: lookup.setter } : void 0;
     if (lookup !== void 0 && !asked) return void 0;
-    return { ...title !== void 0 && { title }, ...setter !== void 0 && { setter }, ...link !== void 0 && isPuzzleLink(link) && { link }, ...solved && { solved }, ...asked && { lookup: asked } };
+    return compactRecord({ title, setter, link: link !== void 0 && isPuzzleLink(link) ? link : void 0, solved, lookup: asked });
   }
   function readPuzzle(saved) {
     if (!isPlainObject(saved) || !isText(saved.id) || saved.id === "") return void 0;
@@ -1359,7 +1369,7 @@ ${stack}`;
       progress: winner.progress,
       ...notes && { notes },
       ...changes && { changes },
-      record: { ...title !== void 0 && { title }, ...setter !== void 0 && { setter }, ...link !== void 0 && { link }, ...(a.solved || b.solved) && { solved: true }, ...lookup && { lookup } },
+      record: compactRecord({ title, setter, link, solved: a.solved || b.solved, lookup }),
       ...difficulty && { difficulty }
     };
   }
@@ -1424,7 +1434,7 @@ ${stack}`;
   function removePuzzles(rows) {
     return rows.map(({ id, href, time }) => {
       const keys = puzzleSavedKeys(id, href);
-      const own = [...keys, recordKey(id), PICTURE_PREFIX + id];
+      const own = [...keys, recordKey(id), PICTURE_PREFIX + id, pendingKey(id)];
       const saved = own.flatMap((key) => {
         const raw = gmStore.getData(key);
         return raw === null ? [] : [
@@ -1462,19 +1472,14 @@ ${stack}`;
     if (!progress) return void 0;
     const notes = backupOf(notesName);
     const changes = backupOf(changesName);
-    const { title, setter, link, solved, lookup } = recordOf(id) ?? {};
-    let shortid;
-    try {
-      shortid = JSON.parse(progress.text)?.shortid;
-    } catch {
-    }
+    const shortid = shortidOf(progress.text);
     const difficulty = shortid && difficultyOf(shortid) || difficultyOf(id);
     return {
       id,
       progress,
       ...notes && { notes },
       ...changes && { changes },
-      record: { ...typeof title === "string" && { title }, ...typeof setter === "string" && { setter }, ...typeof link === "string" && { link }, ...solved && { solved: true }, ...lookup && { lookup } },
+      record: compactRecord(recordOf(id) ?? {}),
       ...difficulty && { difficulty }
     };
   }
@@ -1493,11 +1498,8 @@ ${stack}`;
   function writesFor(id, held, merged) {
     const [progressName, notesName, changesName] = puzzleSavedKeys(id, "");
     const wanted = [[progressName, merged.progress, held?.progress], [notesName, merged.notes, held?.notes], [changesName, merged.changes, held?.changes]];
-    let shortid;
-    try {
-      shortid = JSON.parse(merged.progress.text)?.shortid;
-    } catch {
-    }
+    const shortid = shortidOf(merged.progress.text);
+    if (merged.progress !== held?.progress && merged.progress.time > dismissedTime(progressName)) wanted.push([pendingKey(id), merged.progress.time, void 0]);
     if (Object.keys(merged.record).length > 0) wanted.push([recordKey(id), { ...recordOf(id), ...merged.record }, recordOf(id)]);
     if (merged.difficulty) wanted.push([difficultyKey(shortid || id), merged.difficulty, held?.difficulty]);
     return wanted.flatMap(([key, value, had]) => value === void 0 || JSON.stringify(value) === JSON.stringify(had) ? [] : [
@@ -1508,12 +1510,13 @@ ${stack}`;
   var savedText = (key) => window.localStorage.getItem(key);
   function copier(held) {
     const seen = /* @__PURE__ */ new Map();
-    const awaitsRestore = (key) => {
-      const owner = progressKeyOfNotes(key);
-      if (owner === null) return false;
-      const copy = backupOf(owner);
-      const saved = window.localStorage.getItem(owner);
-      return copy !== void 0 && saved !== null && (savedTime(saved) ?? Infinity) < copy.time;
+    const awaitsAnswer = (key) => {
+      const owner = isProgress(key) ? key : ownerProgressKey(key);
+      const waiting = owner === null ? void 0 : pendingTime(puzzleIdOf(owner));
+      return waiting !== void 0 && waiting === backupOf(
+        /** @type {string} */
+        owner
+      )?.time;
     };
     const pass = () => {
       const covered = coveredKeys();
@@ -1525,7 +1528,7 @@ ${stack}`;
         const text = storage.getItem(key);
         const removal = covered.get(key);
         if (!removal && seen.get(key) === text) continue;
-        if (awaitsRestore(key)) continue;
+        if (awaitsAnswer(key)) continue;
         const next = nextCopy(key, text, backupOf(key), Date.now(), removal);
         if (next) saveEnveloped(gmStore, key, next);
         if (removal && next && isProgress(key)) {
@@ -1559,6 +1562,9 @@ ${stack}`;
     window.addEventListener("pagehide", () => writeSaved(writes));
     window.location.reload();
   }
+  var pendingKey = (puzzleId) => `loaded_copy_${puzzleId}`;
+  var pendingTime = (puzzleId) => loadEnveloped(gmStore, { key: pendingKey(puzzleId), read: (data) => Number.isFinite(data) ? data : void 0 }).value;
+  var answerPending = (puzzleId) => budget.remove(pendingKey(puzzleId));
   var dismissedKey = (key) => `dismissed_copy_${key}`;
   var dismissedTime = (key) => loadEnveloped(gmStore, { key: dismissedKey(key), read: (data) => Number.isFinite(data) ? data : void 0 }).value ?? 0;
   var rememberDismissed = (key, time) => saveEnveloped(gmStore, dismissedKey(key), time);
@@ -2004,11 +2010,10 @@ ${stack}`;
       );
       const undoSlot = joinBottomRow(dialog, version);
       const readRows = () => puzzleRows(allCopies(), recordOf, difficultyOf);
-      const guarded = (fn) => entry.run(fn);
       const list = showList(body, Date.now(), { findButton: (
         /** @type {HTMLButtonElement} */
         dialog.querySelector(".dialog-options button")
-      ), titles, undoSlot, readRows, guarded, tellPartial });
+      ), titles, undoSlot, readRows, guarded: entry.run, tellPartial });
       find = list.find;
       drawn.then(() => {
         if (body.isConnected) list.redraw(String(Framework.app.puzzle.puzzleId));
@@ -2021,7 +2026,6 @@ ${stack}`;
   // src/puzzle-history/logic-masters.js
   var HOST = "logic-masters.de";
   var PUZZLE_PAGE = "/Raetsel/zeigen.php";
-  var SUDOKUPAD_HOST = /(^|\.)(sudokupad\.app|crackingthecryptic\.com)$/;
   var LONGEST_SHORTID = 200;
   function linkIdOf(href) {
     try {
@@ -2198,9 +2202,9 @@ ${stack}`;
       }
       const key = progressKey(puzzleId);
       const progress = backupOf(key);
-      const saved = savedText(key);
-      const older = saved !== null && (savedTime(saved) ?? Infinity) < (progress?.time ?? 0);
-      if (!progress || saved !== null && !older || progress.time <= dismissedTime(key)) return;
+      const loaded = progress !== void 0 && pendingTime(puzzleId) === progress.time;
+      const over = savedText(key) !== null;
+      if (!progress || over && !loaded || progress.time <= dismissedTime(key)) return;
       const copies = puzzleCopies(backupOf, puzzleId, window.location.href);
       copies.forEach(([copied]) => held.add(copied));
       const release = () => copies.forEach(([copied]) => held.delete(copied));
@@ -2214,12 +2218,14 @@ ${stack}`;
         onAction: restoreThis,
         onDismiss: () => {
           rememberDismissed(key, progress.time);
+          answerPending(puzzleId);
           release();
         }
       });
       const restoreThis = () => {
-        const writes = restoreWrites(copies, savedText, { replaceNotes: older });
+        const writes = restoreWrites(copies, savedText, { replaceNotes: over });
         if (writeSaved(writes) < writes.length) return bar("Not restored: the browser has no room. Free some space and try again.", "Retry");
+        answerPending(puzzleId);
         reloadWith(writes, held);
       };
       bar(`Restore your progress (saved ${new Date(progress.time).toLocaleString()})`, "Restore");
@@ -2287,7 +2293,7 @@ ${stack}`;
   }
 
   // src/puzzle-history/puzzle-history.js
-  var VERSION = "0.1.59";
+  var VERSION = "0.1.61";
   var SCRIPT_ID = "puzzle-history";
   var SCRIPT_NAME = "Puzzle History";
   var COPY_EVERY_MS = 6e4;

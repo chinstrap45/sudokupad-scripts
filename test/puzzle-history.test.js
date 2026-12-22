@@ -383,6 +383,12 @@ test('a set of writes fits when its growth does, a value that is replaced freein
   assert.deepEqual([...store.held.keys()], ['a'])
 })
 
+test('a store already over its cap still takes a set of writes that grow nothing, and refuses one that grows', () => {
+  const budget = createBudget(heldStore({ a: 'x'.repeat(50) }), 1)
+  assert.equal(budget.fits([['a', 'x'.repeat(50)]], 1), true)
+  assert.equal(budget.fits([['a', 'x'.repeat(51)]], 1), false)
+})
+
 test('a restore over an older saved progress replaces the notes it finds, and otherwise never does', () => {
   /** @type {[string, { text: string, time: number }][]} */
   const copies = [['progress_abc', { text: progress(10), time: 10 }], [NOTES, { text: '[1]', time: 5 }]]
