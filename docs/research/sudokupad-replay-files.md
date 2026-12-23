@@ -20,7 +20,7 @@ SudokuPad's pen tool setting off loses pen colors, with every script or none (#1
 `docs/research/sudokupad-replay-files.mjs` (`record`, then `play`). All input is real mouse and keyboard except the
 selection of a cell and the replay tool's Play and jump calls, which use `Framework.app.select` and `ToolReplay.tool`.
 
-**The recording** (`replay-files/recorded.replay`, 235 actions, 8.65 s long, all five scripts installed): five entered digits,
+**The recording** (the figures in this note are of the first recording; `replay-files/recorded.replay` was made again on 2026-12-23 on a generated grid, #1913, and holds a few more actions and a newer SudokuPad version) (`replay-files/recorded.replay`, 235 actions, 8.65 s long, all five scripts installed): five entered digits,
 two of them in conflict; corner and centre marks; two cell colors; Color by Digit pressed, undone and pressed again; one
 line on each of pen pages 1, 2 and 3 with a bend; edge marks (X, arrows, circle) and grid-corner marks, outer corners
 included; a cell circle and cross; a page 2 line erased with a middle click, the erase undone, and erased again. Digit
