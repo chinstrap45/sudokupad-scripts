@@ -51,18 +51,18 @@ describe('parseArgs', () => {
   }
 
   it('takes a SudokuPad puzzle URL to open instead of the recorded puzzle', () => {
-    assert.equal(parseArgs(['--url', 'https://sudokupad.app/hba1a9t660', '--screenshot', 'a.png'], FILES).url, 'https://sudokupad.app/hba1a9t660')
+    assert.equal(parseArgs(['--url', 'https://sudokupad.app/demo7k2m9q', '--screenshot', 'a.png'], FILES).url, 'https://sudokupad.app/demo7k2m9q')
   })
 
   it('takes the puzzleid form of a SudokuPad URL', () => {
-    assert.equal(parseArgs(['--url', 'https://sudokupad.app/?puzzleid=hba1a9t660', '--eval', 's.js'], FILES).url, 'https://sudokupad.app/?puzzleid=hba1a9t660')
+    assert.equal(parseArgs(['--url', 'https://sudokupad.app/?puzzleid=demo7k2m9q', '--eval', 's.js'], FILES).url, 'https://sudokupad.app/?puzzleid=demo7k2m9q')
   })
 
   for (const [why, url] of [
-    ['a URL on another site', 'https://example.com/hba1a9t660'],
-    ['SudokuPad over http', 'http://sudokupad.app/hba1a9t660'],
+    ['a URL on another site', 'https://example.com/demo7k2m9q'],
+    ['SudokuPad over http', 'http://sudokupad.app/demo7k2m9q'],
     ['SudokuPad with no puzzle in it', 'https://sudokupad.app/'],
-    ['text that is no URL', 'hba1a9t660']
+    ['text that is no URL', 'demo7k2m9q']
   ]) {
     it(`refuses --url given ${why}, ending with the usage`, () => {
       assert.throws(() => parseArgs(['--url', url, '--eval', 's.js'], FILES), (/** @type {Error} */ e) => /--url wants a SudokuPad puzzle URL/.test(e.message) && e.message.endsWith(USAGE))
@@ -79,7 +79,7 @@ describe('--keep-dialog', () => {
 
 describe('openOptions', () => {
   it('hands openWith the puzzle URL, which is how a run opens that puzzle and not the recorded one', () => {
-    assert.equal(openOptions({ settings: [], url: 'https://sudokupad.app/hba1a9t660' }, () => {}).url, 'https://sudokupad.app/hba1a9t660')
+    assert.equal(openOptions({ settings: [], url: 'https://sudokupad.app/demo7k2m9q' }, () => {}).url, 'https://sudokupad.app/demo7k2m9q')
     assert.equal(openOptions({ settings: [] }, () => {}).url, undefined)
   })
 })

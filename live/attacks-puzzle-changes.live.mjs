@@ -132,7 +132,7 @@ describe('attacks on the puzzle changing under every script', { concurrency: fal
     await pickTool(p, 'normal')
     await clickCell(p, 0, 2)
     await p.keyboard.press('Backspace')
-    await p.keyboard.press('4')
+    await p.keyboard.press(CLASSIC_SOLUTION[2])
     await dialogWith(p, CONGRATS).waitFor({ state: 'visible' })
     await dialogWith(p, CONGRATS).locator('button', { hasText: OK }).click()
     await p.locator('.dialog').waitFor({ state: 'detached' })

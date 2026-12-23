@@ -371,7 +371,7 @@ describe('Puzzle History', { concurrency: 3 }, () => {
     // Eight untitled rows with a short id, newest first: more than the list shows at once.
     const shortids = Array.from({ length: 8 }, (_, i) => `short${i}`)
     await add('gate', { metadata: { title: 'Opened', author: 'Ann' } })
-    await add('answer', { metadata: { title: 'FEEDING FRIENDSy', author: 'Scojo' } })
+    await add('answer', { metadata: { title: 'Linked rows', author: 'Ravi' } })
     await add('untitled', { metadata: {} })
     const asked = []
     let open1 = 0
@@ -416,7 +416,7 @@ describe('Puzzle History', { concurrency: 3 }, () => {
     assert.equal(most, 1)
     const rows = await rowTexts(p)
     assert.deepEqual(rows.slice(1, 4).map(([title, setter, state]) => [title, setter, state]), [
-      ['FEEDING FRIENDSy', 'by Scojo', 'Not known'],
+      ['Linked rows', 'by Ravi', 'Not known'],
       ['Unknown puzzle', 'short1', 'Not known'],
       ['Unknown puzzle', 'short2', 'Not known']
     ])
@@ -464,8 +464,8 @@ describe('Puzzle History', { concurrency: 3 }, () => {
   }))
 
   it('a dialog that does not claim a solve does not mark the row solved', () => withPage(async ({ p, open, add }) => {
-    // No solution, no regions and two givens of 3 in the first row, so SudokuPad passes the full grid without calling it solved.
-    await add('clash', { regions: [], givens: CLASSIC_GIVENS_BUT_ONE.map(([r, c, v]) => [r, c, r === 0 && c === 0 ? 3 : v]) })
+    // No solution, no regions and two givens of one digit in the first row, so SudokuPad passes the full grid without calling it solved.
+    await add('clash', { regions: [], givens: CLASSIC_GIVENS_BUT_ONE.map(([r, c, v]) => [r, c, r === 0 && c === 0 ? Number(CLASSIC_SOLUTION[1]) : v]) })
     await open('clash')
     await typeDigit(p, 0, 2, CLASSIC_SOLUTION[2])
     await p.locator('.dialog', { hasText: 'let you do that' }).waitFor()

@@ -1,6 +1,6 @@
 // SCRATCH live check of auto-color-cells.user.js on sudokupad.app. Injected at DOMContentLoaded, not installed via Tampermonkey.
 import { chromium, open, injectLate } from './lib.mjs';
-const G = '530070000600195000098000060800060003400803001700020006060000280000419005000080079';
+const G = '530090000600173000078000040400060007200409005100080004040000860000257003000040079';
 const results = [];
 const check = (name, ok, detail = '') => { results.push({ name, ok: !!ok, detail }); console.log((ok ? 'PASS ' : 'FAIL ') + name + (detail ? '  :: ' + detail : '')); };
 const eq = (a, b) => JSON.stringify(a) === JSON.stringify(b);
