@@ -73,7 +73,7 @@ Run in headless Chromium on the recorded SudokuPad (`npm run look`), with Adjust
 
 ## Run live for #1285 (2026-11-28, SudokuPad 0.616.0, script at 0.2.3)
 
-Chris's example, https://sudokupad.app/hba1a9t660 (a 9x9, 576 units, with an art frame): bounding boxes of the board SVG's layers in board units.
+Chris's example (a 9x9, 576 units, with an art frame; its link is left out): bounding boxes of the board SVG's layers in board units.
 
 | Layer | x | y |
 | --- | --- | --- |
@@ -88,7 +88,7 @@ The labels' offset from the grid is now the drawing's reach on that side plus th
 
 ## Run live for #1291 (2026-11-28, SudokuPad 0.616.0, script at 0.2.4)
 
-Chris's example, https://sudokupad.app/hba1a9t660 under Dark Page: the labels were cut at the white box's edge. Reproduced with `openWith` of
+Chris's example under Dark Page: the labels were cut at the white box's edge. Reproduced with `openWith` of
 `dark-page.user.js` and
 `adjustable-grid-labels.user.js` at each install timing:
 
