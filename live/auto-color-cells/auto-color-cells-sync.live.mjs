@@ -80,8 +80,8 @@ describe('the profile picks, saved on, injected after Start Puzzle', { concurren
 
   it('nothing colors entered digits, corner marks or centre marks, and the script adds no digit stylesheet, circle layer or digit attribute', async () => {
     await markMode(p, '#control-corner', () => enter(p, 0, 5, '8'))
-    await markMode(p, '#control-centre', () => enter(p, 1, 6, '8'))
-    for (const [place, digit] of [['entered', '4'], ['corner', '8'], ['centre', '8']]) {
+    await markMode(p, '#control-centre', () => enter(p, 1, 6, '2'))
+    for (const [place, digit] of [['entered', '4'], ['corner', '8'], ['centre', '2']]) {
       assert.deepEqual(await watch(allFillsOn(p, place, digit)), [[DEFAULT_FILL]], place)
     }
     assert.deepEqual(await t.digitColoring(), [])

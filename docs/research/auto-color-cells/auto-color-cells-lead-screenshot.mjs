@@ -6,9 +6,9 @@ import { boardClip, GRID_CROP, writeLead } from '../site/lead-picture.mjs'
 import { openExample, SETTLE_MS } from './auto-color-cells-example.mjs'
 
 const out = new URL('./auto-color-cells-lead.png', import.meta.url).pathname
-// A solved sudoku with about a third of its digits left out, in SudokuPad's compact classic format.
-const GIVENS = '530678010' + '602195308' + '198040567' + '859060423' + '420803790' + '713924006' +
-  '061537280' + '287419605' + '305086179'
+// A generated solved sudoku with a third of its digits left out, in SudokuPad's compact classic format.
+const GIVENS = '501804706' + '604103908' + '908506301' + '409302107' + '207409605' + '103705204' +
+  '705901802' + '806207403' + '302608509'
 
 const browser = await chromium.launch()
 const p = await openExample(browser, { givens: GIVENS })

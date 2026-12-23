@@ -52,8 +52,9 @@ async function enableTools (p) {
   for (const script of SCRIPTS.filter((s) => s.button)) await p.locator(script.button).waitFor({ state: 'visible' })
 }
 
-export const CLASSIC_SOLUTION = '534678912672195348198342567859761423426853791713924856961537284287419635345286179'
-export const CLASSIC_GRID = '530070000600195000098000060800060003400803001700020006060000280000419005000080079'
+// A generated 9x9 with one solution and 30 givens (the grid of `live/puzzle-url.txt`); no one's puzzle.
+export const CLASSIC_SOLUTION = '531894726624173958978526341459362187287419635163785294745931862896257413312648579'
+export const CLASSIC_GRID = '530090000600173000078000040400060007200409005100080004040000860000257003000040079'
 export const CLASSIC_GIVENS = [...CLASSIC_GRID].flatMap((d, i) => d === '0' ? [] : [[Math.floor(i / 9), i % 9, Number(d)]])
 
 // A puzzle's data; `givens` are `[row, col, value]` and `extra` (overlays, foglight) is merged in.
