@@ -64,6 +64,7 @@ one file (the **A script built from `src/`** bullet), and shared code lives in `
 - **A SudokuPad page is opened through the harness** (`npm run look`, or the `live/` helpers), never a hand-rolled Playwright page, because the harness is what turns the peeking mascot off (Chris, 2026-11-28; `live/README.md` § Peeking Sven). The scripts under `docs/research/` are left as they are.
 - **A visual check uses the picture options** (Chris, 2026-11-28), so two looks at the same thing compare: before you take a picture, read `live/README.md` § The picture options, and take it with `npm run look` or `pictureOf`.
 - **SudokuPad's own code is never published** (Chris, 2026-11-29): no artifact, upload, commit or page of this repo holds a file sudokupad.app served (its scripts, styles or the recording). A Playwright trace of a page served by `route.fulfill` holds every served body (#1318), so a trace is uploaded only once that is stripped.
+- **Nothing is reported to SudokuPad** (Chris, 2026-12-23): no bug report, message or issue goes to SudokuPad's author or site. A bug in SudokuPad's own code is worked around here and noted in a comment (#1914).
 - **Keys**: before you propose, add or change a keyboard shortcut: read `docs/agents/keys.md`. A key SudokuPad's own pen tool acts on is never a script's shortcut.
 - **Pen values are not scarce** (#721): Pen Tool Extras is not running out. Before you say it is, read `docs/research/sudokupad-pen-edge-marks.md`
   § Pen values past `z` (which characters work as a pen value). `lib/pen-claims.js`
