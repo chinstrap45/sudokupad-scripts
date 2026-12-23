@@ -68,6 +68,12 @@ one file (the **A script built from `src/`** bullet), and shared code lives in `
 - **Pen values are not scarce** (#721): Pen Tool Extras is not running out. Before you say it is, read `docs/research/sudokupad-pen-edge-marks.md`
   § Pen values past `z` (which characters work as a pen value). `lib/pen-claims.js`
   lists the values claimed (#1580): a new one goes there, and its test fails on a value claimed twice.
+- **Test data holds only made-up puzzles or ChinStrap's own** (ChinStrap is
+  Chris's setter name). Nobody else's real puzzle goes into a test, fixture,
+  corpus, benchmark or live test: not its link, id, grid, rules text, solution
+  or picture. A test that needs a real link form encodes a made-up puzzle in
+  that form. (Chris, 2026-12-23: "only use chinstrap puzzles or simulated
+  ones".)
 
 ## Agent skills
 
