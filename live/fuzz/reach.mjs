@@ -141,6 +141,11 @@ export function reachFor (p, { layer, notes, open, nudged }) {
     visiblePoint,
     hover,
 
+    // Whether notes cover every part of `target` that lies in the window, so a player cannot press it (#1905); false for any other cover, which is a script's fault, and for a target not on the page.
+    async underNote (target) {
+      return (await read(target))?.underNote ?? false
+    },
+
     // A real press, which waits for nothing about the target's state: a button that cannot be pressed now (Undo with nothing to undo) is pressed like a user presses it, and nothing happens.
     // A target that is not there is a crash: a script lost its control. With `shows`, the press is made until that shows.
     async press (target, /** @type {{ shows?: string }} */ { shows } = {}) {
