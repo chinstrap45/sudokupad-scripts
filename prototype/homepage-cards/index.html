@@ -202,7 +202,7 @@ const VARIANTS = {
     </div><div class="e-side"><img class="show" src="${P}${SCRIPTS[0].pic}" alt=""><p>${SCRIPTS[0].name}</p></div></div></div>`]
 }
 const keys = Object.keys(VARIANTS)
-const current = () => { const v = new URLSearchParams(location.search).get('variant'); return VARIANTS[v] ? v : 'A' }
+const current = () => { const v = new URLSearchParams(location.search).get('variant'); return VARIANTS[v] ? v : 'D' }
 function render () {
   const v = current()
   document.body.className = 'v-' + v
