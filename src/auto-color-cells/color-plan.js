@@ -37,6 +37,25 @@ export const changedIndices = (before, after) => before.flatMap((sig, i) => (sig
 // A replay entry SudokuPad counts as selection, an unpause among them: not a move.
 export const isSelectionEntry = (entry) => /^(sl|ds|hl|up)(?![a-z])/.test(entry)
 
+export const isUndoEntry = (entry) => /^(ud|rd)(?![a-z])/.test(entry)
+
+const elapsedOf = (entry) => Number(entry.split('/')[1]) || 0
+
+// The replay entries (`act/elapsed`) of a puzzle where only selections were made, with those an Undo took back left out: `undoStack` holds the ones that stand.
+// The unpauses stay, and the first entry takes over the time the dropped ones had, so the timer reads the same.
+/**
+ * @param {string[]} replay
+ * @param {string[]} undoStack
+ * @returns {string[]}
+ */
+export function selectionsMade (replay, undoStack) {
+  if (!replay.some(isUndoEntry)) return [...replay]
+  const unpauses = replay.filter((entry) => entry.startsWith('up'))
+  const dropped = replay.filter((entry) => !entry.startsWith('up')).reduce((sum, entry) => sum + elapsedOf(entry), 0)
+  const standing = undoStack.map(String)
+  return [...unpauses, ...standing.map((act, i) => `${act}/${i === 0 ? dropped : 0}`)]
+}
+
 // `managedKeys` is wider than the groups' keys when a Save drops an old group whose color must come off too, and `alsoAt` names more colors to manage on one cell.
 /**
  * @param {PlanCell[]} cells

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Auto Color Cells
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.30.31
+// @version      0.30.33
 // @author       ChinStrap
 // @description  Colors cells by digit as you solve. You choose the groups of digits and their colors.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/auto-color-cells.html
@@ -96,6 +96,7 @@ var __exports = (() => {
     renderPulldowns: () => renderPulldowns,
     restoredColoring: () => restoredColoring,
     rowAfterKey: () => rowAfterKey,
+    selectionsMade: () => selectionsMade,
     setActive: () => setActive,
     setDigitGroup: () => setDigitGroup,
     setProfileGroups: () => setProfileGroups,
@@ -1435,6 +1436,15 @@ ${stack}`;
   var entrySignature = (cell) => JSON.stringify([cell.value, [...cell.centre].sort()]);
   var changedIndices = (before, after) => before.flatMap((sig, i) => sig === after[i] ? [] : [i]);
   var isSelectionEntry = (entry) => /^(sl|ds|hl|up)(?![a-z])/.test(entry);
+  var isUndoEntry = (entry) => /^(ud|rd)(?![a-z])/.test(entry);
+  var elapsedOf = (entry) => Number(entry.split("/")[1]) || 0;
+  function selectionsMade(replay, undoStack) {
+    if (!replay.some(isUndoEntry)) return [...replay];
+    const unpauses = replay.filter((entry) => entry.startsWith("up"));
+    const dropped = replay.filter((entry) => !entry.startsWith("up")).reduce((sum, entry) => sum + elapsedOf(entry), 0);
+    const standing = undoStack.map(String);
+    return [...unpauses, ...standing.map((act, i) => `${act}/${i === 0 ? dropped : 0}`)];
+  }
   function planCellColors(cells, groups, indices, managedKeys = groupKeys(groups), alsoAt = () => []) {
     const keyOfDigit = keyOfDigitMap(groups);
     const removals = /* @__PURE__ */ new Map();
@@ -1843,13 +1853,18 @@ ${stack}`;
     let held = null;
     const putBack = () => {
       if (!held) return;
-      app.puzzle.replayStack.unshift(...held);
+      const { puzzle } = app;
+      const { undo, states, replay } = held;
       held = null;
+      puzzle.replayStack.splice(0, Infinity, ...replay, ...selectionsMade(puzzle.replayStack, puzzle.undoStack));
+      puzzle.undoStack.unshift(...undo);
+      const later = puzzle.stateStack.slice(1).map((state) => Object.assign(state, { actions: state.actions + undo.length }));
+      puzzle.stateStack.splice(0, Infinity, ...states, ...later);
     };
     opening.run(() => {
       const { puzzle } = app;
       opening.wrap(puzzle, "logReplayAct", function(stock, act, elapsed) {
-        if (!isSelectionEntry(String(act))) putBack();
+        if (!isSelectionEntry(String(act)) && !isUndoEntry(String(act))) putBack();
         return stock(act, elapsed);
       });
       opening.wrap(puzzle, "replayPlay", function(stock, ...args) {
@@ -1868,10 +1883,8 @@ ${stack}`;
       colorEnteredCells(session, app);
       opening.run(() => {
         const { puzzle } = app;
-        puzzle.undoStack.length = 0;
-        puzzle.stateStack.length = 0;
+        held = { undo: puzzle.undoStack.splice(0), states: puzzle.stateStack.splice(0), replay: puzzle.replayStack.splice(0) };
         puzzle.stateStack.push(puzzle.createState());
-        held = puzzle.replayStack.splice(0);
       });
     };
   }
@@ -3032,7 +3045,7 @@ ${stack}`;
   }
 
   // src/auto-color-cells/auto-color-cells.js
-  var VERSION = "0.30.31";
+  var VERSION = "0.30.33";
   var FEATURES = {
     // Without these nothing is kept: the script starts from its preloads, mode steps last until reload, and the editor is off.
     saved: { label: "saved settings", needs: { "Framework.getData": "function", "Framework.setData": "function", "Framework.removeData": "function" } },
@@ -3055,7 +3068,7 @@ ${stack}`;
         "app.puzzle.removeEventListener": "function"
       }
     },
-    // Without these an unplayed puzzle's coloring is an ordinary undo step, saved with the progress.
+    // Without these an unplayed puzzle's coloring is an undo step at once, saved with the progress.
     opening: {
       label: "opening coloring outside undo",
       needs: {

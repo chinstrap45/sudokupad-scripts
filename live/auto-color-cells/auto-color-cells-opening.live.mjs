@@ -49,16 +49,80 @@ describe('An unplayed puzzle opened with coloring on', { concurrency: false }, (
     assert.equal(await undoDepth(p), 0)
   }))
 
-  it('keeps the givens colored when the Undos go back past the first digit, and no digit is lost', () => withPage({ saved: SAVED_ON }, async (p) => {
+  // As after a reload: the opening coloring is the step under the first move (Chris, 2026-12-24, #2031).
+  it('takes the givens\' colors off and reads Off when the Undos go back past the first digit, and Redo puts it all back', () => withPage({ saved: SAVED_ON }, async (p) => {
     await typeDigit(p, '4')
     await undo(p)
     assert.equal(await settle(() => r1c3DigitOn(p), null), null)
-    await undo(p)
     assert.equal(await givensColoredOn(p), GIVEN_COUNT)
     assert.equal(await labelOn(p), 'On')
+    await undo(p)
+    assert.equal(await settle(() => givensColoredOn(p), 0), 0)
+    assert.equal(await settle(() => labelOn(p), 'Off'), 'Off')
     assert.equal(await undoDepth(p), 0)
     await redo(p)
+    assert.equal(await settle(() => givensColoredOn(p), GIVEN_COUNT), GIVEN_COUNT)
+    assert.equal(await settle(() => labelOn(p), 'On'), 'On')
+    await redo(p)
     assert.equal(await settle(() => r1c3DigitOn(p), '4'), '4')
+  }))
+
+  // The saved game replays the player's Undos and Redos, so it must find the steps they were pressed on (#2031).
+  /** @type {[number, number][]} */
+  const EMPTY = [[0, 2], [0, 3], [0, 5]]
+  const valuesOn = (p) => p.evaluate((cells) => cells.map(([row, col]) => Framework.app.puzzle.cells.find((c) => c.row === row && c.col === col).value ?? null), EMPTY)
+  const colorsOn = (p) => p.evaluate((cells) => cells.map(([row, col]) => [...(Framework.app.puzzle.cells.find((c) => c.row === row && c.col === col).colour ?? [])].map(String)), EMPTY)
+  const boardOn = async (p) => ({ values: await valuesOn(p), colors: await colorsOn(p), givens: await givensColoredOn(p), undo: await undoDepth(p), redo: await p.evaluate(() => Framework.app.puzzle.redoStack.length) })
+  const undoAll = async (p) => { while (await undoDepth(p) > 0) await undo(p) }
+  const redoAll = async (p) => { while (await p.evaluate(() => Framework.app.puzzle.redoStack.length) > 0) await redo(p) }
+  const paint = async (p, [row, col]) => {
+    await p.evaluate(([r, c]) => { const { app } = Framework; app.deselect(); app.select([app.puzzle.cells.find((x) => x.row === r && x.col === c)]); app.act({ type: 'colour', arg: '3' }) }, [row, col])
+  }
+  const type = (digits) => async (p) => { for (const [i, digit] of digits) await enter(p, ...EMPTY[i], digit) }
+  /** @type {[string, (p: import('playwright').Page) => Promise<void>, (p: import('playwright').Page) => Promise<void>, (string | null)[]][]} */
+  const RELOADS = [
+    ['two digits', type([[0, '4'], [1, '6']]), async () => {}, ['4', '6', null]],
+    ['two digits and a third after the redo', type([[0, '4'], [1, '6']]), type([[2, '8']]), ['4', '6', '8']],
+    ['two cells colored by hand and a third after the redo', async (p) => { await paint(p, EMPTY[0]); await paint(p, EMPTY[1]) }, (p) => paint(p, EMPTY[2]), [null, null, null]]
+  ]
+  for (const [name, first, later, values] of RELOADS) {
+    it(`shows the same board after a reload when everything was undone and redone: ${name}`, () => withPage({ saved: SAVED_ON }, async (p) => {
+      await first(p)
+      await undoAll(p)
+      await redoAll(p)
+      await later(p)
+      const live = await boardOn(p)
+      assert.deepEqual(live.values.map((v) => v && String(v)), values)
+      await flushSave(p)
+      await reloadSession(p, script)
+      assert.deepEqual(await settle(() => boardOn(p), live), live)
+    }))
+  }
+
+  it('keeps the board through a reload when a selection was undone before the first move', () => withPage({ saved: SAVED_ON }, async (p) => {
+    await p.evaluate(() => { const { app } = Framework; app.select([app.puzzle.cells.find((c) => c.row === 0 && c.col === 3)]) })
+    await undo(p)
+    assert.equal(await givensColoredOn(p), GIVEN_COUNT, 'an Undo of a selection leaves the coloring')
+    assert.equal(await labelOn(p), 'On')
+    await typeDigit(p, '4')
+    const live = await boardOn(p)
+    await flushSave(p)
+    await reloadSession(p, script)
+    assert.deepEqual(await settle(() => boardOn(p), live), live)
+  }))
+
+  // The default profile: its opening coloring is a longer step than Off's, so a count that leaves it out is a whole step wrong.
+  it('matches the button to the board at each Undo after a digit, Off and a Restart', () => withPage({ saved: { [MODE_STORAGE_KEY]: SAVED_MODE.On } }, async (p) => {
+    await typeDigit(p, '4')
+    await pressTo(p, 'Off')
+    await flushSave(p)
+    await p.evaluate(() => Framework.app.restartPuzzle())
+    for (let press = 1; press <= 3; press++) {
+      await undo(p)
+      if (press === 1) await settle(() => p.evaluate(() => Framework.app.preRestartSavedProgress === undefined && Framework.app.puzzle.undoStack.length > 0), true)
+      const label = (await givensColoredOn(p)) > 0 ? 'On' : 'Off'
+      assert.equal(await settle(() => labelOn(p), label), label, `Undo ${press}`)
+    }
     assert.equal(await givensColoredOn(p), GIVEN_COUNT)
   }))
 
