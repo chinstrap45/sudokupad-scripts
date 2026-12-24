@@ -372,32 +372,6 @@ describe('the sticker', { concurrency: false }, () => {
     })
   }
 
-  // As the changelog's filters do: build-site.js writes that page, so its listener is played here on another one.
-  for (const start of ['part way down', 'at the top']) {
-    it(`a filter of a page ${start} leaves the text where it is, and Back returns there`, async () => {
-      await openPage(LONG, WIDE)
-      await page.evaluate(() => {
-        const filter = () => { /** @type {HTMLElement} */ (document.querySelector('.slideshow')).hidden = window.location.hash !== '' }
-        document.head.append(Object.assign(document.createElement('style'), { textContent: '.details .slideshow[hidden] { display: none }' }))
-        // Ahead of scroll.js's listener, as the changelog's is.
-        window.addEventListener('hashchange', filter, true)
-      })
-      if (start === 'part way down') {
-        await page.keyboard.press('PageDown')
-        await textPast(0)
-      }
-      const { text: left } = await scrolled()
-      await page.evaluate(() => { window.location.hash = '#filter' })
-      await page.waitForFunction(() => document.querySelector('.slideshow').matches('[hidden]'))
-      await rests(left)
-      await page.keyboard.press(left ? 'Home' : 'PageDown')
-      await (left ? rests(0) : textPast(0))
-      await page.goBack()
-      await page.waitForFunction(() => !document.querySelector('.slideshow').matches('[hidden]'))
-      await rests(left)
-    })
-  }
-
   it('a menu link followed while the text still moves leaves its place for Back', async () => {
     await openPage(LONG, WIDE)
     await page.keyboard.press('End')

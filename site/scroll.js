@@ -35,9 +35,6 @@ for (const type of ['wheel', 'keydown', 'pointerdown']) addEventListener(type, (
 addEventListener('load', () => setTimeout(() => putBack(left)))
 main.addEventListener('scrollend', keep)
 addEventListener('click', keep, true)
-// Another address of the same page, a filter of the changelog: its own listener, ahead of this one, has shown that filter's lines. An entry
-// with no state is new, not come back to.
-addEventListener('hashchange', () => history.state ? putBack(history.state) : keep())
 
 // A resize or a zoom past the width where the document scrolls instead: the part being read is brought back into view.
 const scrollsInside = () => getComputedStyle(main).overflowY === 'auto'

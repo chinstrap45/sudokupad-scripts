@@ -19,20 +19,14 @@ Read this before you change `site/`, retake a picture, edit a slideshow or touch
   copies share saved settings (Chris, 2026-12-05). Penpa+ Redirect's dev copy (`penpaDevCopy`) also sends links to the fork's dev site
   (`https://chinstrap45.github.io/penpa-edit/dev/`), catches links to the fork's public site, and stays off the dev site's own pages.
   The builder stops at a script lacking a line to rewrite, and refuses an out folder that holds files.
-- **The changelog page** (#1763): the page changelog.html is not in `site/`: `build-site.js` writes it at the root and under `/dev/`, each from
-  its own checkout's git history (prod from `main`, `/dev/` from `dev`; the Pages workflow checks both out with `fetch-depth: 0`) and
-  with that checkout's own scripts and names, one entry per distinct changelog line of a commit (the GLOSSARY's changelog line),
-  newest first under the commit's UTC date. A line naming no published script, or with no sentence, is left out with a warning in the
-  build log. The prod page leaves out a `DEV_SCRIPTS` script's lines and filter. The address with `#<script file stem>` opens it
-  filtered; the homepage, the troubleshooting page and each details page link it (changelog.html). It has the details pages' frame
-  (side menu, `<h1>`, footer), with the menu its checkout's homepage has. Built from a `main` whose homepage has no side menu yet, it keeps
-  the frame from before it, which that `main`'s `style.css` has rules for.
-- **The changelog history** (#1764): `changelog-history.json` at the root holds the changes made before the changelog line existed,
-  2026-11-02 to its `cutoff`, as `{ date, script, text }` entries (the script named as a changelog line names it), oldest first,
-  drafted from the commits and approved by Chris. The builder lists them with the git lines and reads git lines only from commits
-  not in the cutoff's history, so a change is listed once; it stops at an entry naming no published script or with a date that is
-  no `YYYY-MM-DD`, and at a cutoff that is not in the checkout's history. A history entry naming a `DEV_SCRIPTS` script is on
-  `/dev/` only, as a git line is.
+- **The changelog page** (#1763, #1994): the page changelog.html is not in `site/`: `build-site.js` writes it at the root and under `/dev/`, each
+  from its own checkout's `changelog-history.json`, or saying that nothing is listed when that checkout has none. The file is a short list of
+  big changes only (new scripts, new features, big changes to how something works or how fast it is), newest first: a heading, then the
+  scripts under it in the side menu's order, "All SudokuPad scripts" first, `"new": true` on a script's first release. Chris approves
+  every line, and only a promotion adds any (`docs/agents/promotion.md`). An entry naming no published script stops the build, and the prod
+  page leaves out a `DEV_SCRIPTS` script's. The homepage, the troubleshooting page and each details page link it (changelog.html). It has the
+  details pages' frame (side menu, `<h1>`, footer), with the menu its checkout's homepage has. Built from a `main` whose homepage has no side
+  menu yet, it keeps the frame from before it, which that `main`'s `style.css` has rules for.
 - **Install help** (#1537): `site/troubleshooting.html` holds the Chrome switch, the can-break warning, the install-page fix, where
   settings are and phones. The homepage and every details page link it and repeat none of it,
   except the homepage's one sentence that the scripts can break (#1776; `test/site.test.js`).

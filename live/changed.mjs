@@ -19,7 +19,7 @@ const RUNNER_CHECK = 'live/startup.live.mjs'
 // Loaded by nearly every suite: in a slice a change to one selects the top-level live files and no folder; locally the 10-importer limit leaves it out. A row's script changes in the same diff and selects its own folder.
 const SCRIPT_TABLES = ['live/scripts.mjs', 'live/all-scripts.mjs']
 export const NO_LIVE_DIRS = ['docs', 'test', 'hooks', '.github', 'lib', 'types']
-export const NO_LIVE_FILES = ['LICENSE', '.gitignore', 'build.js', 'sync-menu.js', 'sync-slides.js', 'site-pages.js', 'landing-ref.js', 'perf-baseline.json', 'changelog-check.js', 'changelog-history.json', 'typecheck.js', 'tsconfig.json', 'tsconfig.tools.json']
+export const NO_LIVE_FILES = ['LICENSE', '.gitignore', 'build.js', 'sync-menu.js', 'sync-slides.js', 'site-pages.js', 'landing-ref.js', 'perf-baseline.json', 'changelog-history.json', 'typecheck.js', 'tsconfig.json', 'tsconfig.tools.json']
 const NO_LIVE_EFFECT = [(path) => NO_LIVE_DIRS.some((dir) => path.startsWith(`${dir}/`)), (path) => path.endsWith('.md') || path.startsWith('live/'), (path) => NO_LIVE_FILES.includes(path)]
 const sorted = (files) => [...new Set(files)].sort()
 
