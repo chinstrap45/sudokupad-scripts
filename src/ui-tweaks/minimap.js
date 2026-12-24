@@ -1,7 +1,7 @@
 /* global PuzzleTools, SvgRenderer */
 // The minimap: while Test Large Puzzle UI is zoomed in, a small picture of the whole board in a corner of the window, with a box round the part on screen.
 import { PRIMARY_BUTTON, writeStyle } from '../../lib/basics.js'
-import { MARGIN_CELLS, canvasOf, drawnBounds, fogReady, withBoardImage } from '../../lib/board-picture.js'
+import { fogReady, scanBoard, withBoardImage } from '../../lib/board-picture.js'
 import { GRID_LABELS_GROUP_ID, GRID_LABELS_SELECTION_CLASSES } from '../../lib/grid-labels-marks.js'
 import { trackPointer } from '../../lib/pointer-session.js'
 import { CLASS_PREFIX } from './names.js'
@@ -80,17 +80,7 @@ export function createMinimap (guard, { options }) {
     const key = `${[bounds.x, bounds.y, bounds.x + bounds.width, bounds.y + bounds.height].map(Math.round).join(',')}:${revealed}`
     if (key === cropKey && frame) return frame
     const { cell: cellSize } = grid
-    const margin = MARGIN_CELLS * cellSize
-    const view = { x: -margin, y: -margin, width: grid.cols * cellSize + 2 * margin, height: grid.rows * cellSize + 2 * margin }
-    const scale = SCAN_CELL_PX / cellSize
-    const [width, height] = [view.width * scale, view.height * scale]
-    const found = await withBoardImage(text, { viewBox: [view.x, view.y, view.width, view.height], width, height }, (image) => {
-      const scan = canvasOf(width, height)
-      const context = scan.getContext('2d', { willReadFrequently: true })
-      context.drawImage(image, 0, 0, width, height)
-      const inner = margin * scale
-      return snapToGrid(frameOfPixels(drawnBounds(context.getImageData(0, 0, width, height), [inner, inner, width - inner, height - inner]), view, scale), grid)
-    })
+    const found = await scanBoard(text, { rows: grid.rows, cols: grid.cols, cell: cellSize, cellPx: SCAN_CELL_PX }, ({ bounds: drawn, view, scale }) => snapToGrid(frameOfPixels(drawn, view, scale), grid))
     cropKey = key
     return found
   }

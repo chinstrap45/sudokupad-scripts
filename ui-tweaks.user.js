@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad UI Tweaks
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.1.169
+// @version      0.1.171
 // @author       ChinStrap
 // @description  Small changes to SudokuPad, each chosen in a settings dialog.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/ui-tweaks.html
@@ -81,7 +81,6 @@ var __exports = (() => {
     ignoreKey: () => ignoreKey,
     isHeldTabToStop: () => isHeldTabToStop,
     letterKeyHandlers: () => letterKeyHandlers,
-    limitRightDrag: () => limitRightDrag,
     mapSize: () => mapSize,
     mapToScreen: () => mapToScreen,
     opensOnDigits: () => opensOnDigits,
@@ -334,12 +333,16 @@ ${stack}`;
         run(fn, fallback = () => {
         }) {
           if (feature.off) return fallback();
-          try {
-            return fn();
-          } catch (error) {
+          const failed = (error) => {
             if (storeFailures.has(error)) throw error;
             feature.skip(error);
             return fallback();
+          };
+          try {
+            const result = fn();
+            return typeof result?.then === "function" ? result.then(void 0, failed) : result;
+          } catch (error) {
+            return failed(error);
           }
         },
         bind(handler, fallback) {
@@ -1232,6 +1235,20 @@ ${stack}`;
       window.URL.revokeObjectURL(url);
     }
   }
+  function scanBoard(text, { rows, cols, cell, cellPx }, use) {
+    const margin = MARGIN_CELLS * cell;
+    const view = { x: -margin, y: -margin, width: cols * cell + 2 * margin, height: rows * cell + 2 * margin };
+    const scale = cellPx / cell;
+    const [width, height] = [view.width * scale, view.height * scale];
+    return withBoardImage(text, { viewBox: [view.x, view.y, view.width, view.height], width, height }, (image) => {
+      const canvas = canvasOf(width, height);
+      const context = canvas.getContext("2d", { willReadFrequently: true });
+      context.drawImage(image, 0, 0, width, height);
+      const inner = margin * scale;
+      const bounds = drawnBounds(context.getImageData(0, 0, width, height), [inner, inner, width - inner, height - inner]);
+      return use({ canvas, bounds, view, scale, width, height });
+    });
+  }
 
   // src/ui-tweaks/minimap-geometry.js
   var MINIMAP_CORNERS = ["bottom-left", "bottom-right", "top-left", "top-right"];
@@ -1443,24 +1460,23 @@ ${stack}`;
   }
   var steppedIndex = (index, count, steps) => wrapIndex(index < 0 && steps < 0 ? 0 : index, steps, count);
 
-  // src/ui-tweaks/right-drag.js
-  function limitRightDrag(feature, isOn) {
-    const { handleMousemove, handleZoomInOut } = feature;
+  // lib/right-drag.js
+  function limitRightDrag(guarded, feature, isOn) {
     const atZoom1 = () => isOn() && feature.zoomLevel <= 1;
-    const recentre = () => {
+    const centre = () => {
       if (!atZoom1() || !feature.panPos) return;
       feature.panPos = [0, 0];
       feature.updateTransform();
     };
-    feature.handleMousemove = function(...args) {
-      if (!atZoom1()) return handleMousemove.apply(this, args);
-    };
-    feature.handleZoomInOut = function(...args) {
-      const result = handleZoomInOut.apply(this, args);
-      recentre();
+    guarded.wrap(feature, "handleMousemove", (stock, ...args) => {
+      if (!atZoom1()) return stock(...args);
+    });
+    guarded.wrap(feature, "handleZoomInOut", (stock, ...args) => {
+      const result = stock(...args);
+      centre();
       return result;
-    };
-    return recentre;
+    });
+    return () => guarded.run(centre);
   }
 
   // lib/grid-labels-marks.js
@@ -1622,17 +1638,7 @@ ${selectors.join(", ")} { stroke-width: ${size + weight}px !important; }` : "";
       const key = `${[bounds.x, bounds.y, bounds.x + bounds.width, bounds.y + bounds.height].map(Math.round).join(",")}:${revealed}`;
       if (key === cropKey && frame) return frame;
       const { cell: cellSize } = grid;
-      const margin = MARGIN_CELLS * cellSize;
-      const view = { x: -margin, y: -margin, width: grid.cols * cellSize + 2 * margin, height: grid.rows * cellSize + 2 * margin };
-      const scale = SCAN_CELL_PX / cellSize;
-      const [width, height] = [view.width * scale, view.height * scale];
-      const found = await withBoardImage(text, { viewBox: [view.x, view.y, view.width, view.height], width, height }, (image) => {
-        const scan = canvasOf(width, height);
-        const context = scan.getContext("2d", { willReadFrequently: true });
-        context.drawImage(image, 0, 0, width, height);
-        const inner = margin * scale;
-        return snapToGrid(frameOfPixels(drawnBounds(context.getImageData(0, 0, width, height), [inner, inner, width - inner, height - inner]), view, scale), grid);
-      });
+      const found = await scanBoard(text, { rows: grid.rows, cols: grid.cols, cell: cellSize, cellPx: SCAN_CELL_PX }, ({ bounds: drawn, view, scale }) => snapToGrid(frameOfPixels(drawn, view, scale), grid));
       cropKey = key;
       return found;
     }
@@ -2544,7 +2550,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
       applyOptions(saved.run(() => readOptions(Framework), () => DEFAULT_OPTIONS));
       openOnDigits(savedOptionsStore);
       rightDrag.whenPresent(() => {
-        recentreBoard = limitRightDrag(Framework.features.largepuzzle, () => options.rightDrag);
+        recentreBoard = limitRightDrag(rightDrag, Framework.features.largepuzzle, () => options.rightDrag);
       });
       minimap.whenPresent(startMinimap);
       listenForHeldTab();
@@ -2562,7 +2568,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
   }
 
   // src/ui-tweaks/ui-tweaks.js
-  var VERSION = "0.1.169";
+  var VERSION = "0.1.171";
   var pageSkips = {};
   var FEATURES = {
     saved: { label: "saved options", needs: { "Framework.getData": "function" } },

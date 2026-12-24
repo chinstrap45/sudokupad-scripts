@@ -50,8 +50,8 @@ Each row is a candidate for reading SudokuPad's own state instead of replacing i
 | `pen-tool-extras.user.js` | svg renderer prototype | `renderPen` | replaces | Draws the mark values and the arrow lines, which SudokuPad's `renderPen` has no case for. |
 | `text-anywhere.user.js` | `app` | `getToolNames` | replaces | Adds the text tool to the tool list for the current event. |
 | `ui-tweaks.user.js` | color tool | `setPalette` | replaces | Renames a key SudokuPad cannot paint with, and writes the stylesheet rules for keys past its thirty after each palette change. |
-| `ui-tweaks.user.js` | large puzzle feature | `handleMousemove` | writes | Drops the feature's right-button move at zoom 1, so the board cannot be panned off centre. |
-| `ui-tweaks.user.js` | large puzzle feature | `handleZoomInOut` | writes | Puts the board back at the centre when a zoom returns to 1. |
+| `ui-tweaks.user.js` | large puzzle feature | `handleMousemove` | replaces | Drops the feature's right-button move at zoom 1, so the board cannot be panned off centre. |
+| `ui-tweaks.user.js` | large puzzle feature | `handleZoomInOut` | replaces | Puts the board back at the centre when a zoom returns to 1. |
 | `ui-tweaks.user.js` | large puzzle feature | `panPos` | writes | Sets the pan to the centre when the right-drag limit is in force, and to the spot a press on the minimap centres. |
 | `ui-tweaks.user.js` | letter tool | `keyHandlers` | writes | Swaps the letter tool's Tab binding for the toggle, and puts the original back when the option goes off. |
 | `ui-tweaks.user.js` | letter tool | `letterMode` | writes | Sets digit mode directly when the tool is not enabled, so there is no number pad to redraw. |

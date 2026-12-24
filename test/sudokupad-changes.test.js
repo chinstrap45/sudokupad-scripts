@@ -3,7 +3,7 @@ const test = require('node:test')
 const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const path = require('node:path')
-const { scriptFiles, ownCode } = require('../script-registry.js')
+const { scriptFiles, ownCode, libsOf } = require('../script-registry.js')
 
 const LIST = path.join(__dirname, '..', 'docs', 'sudokupad-changes.md')
 const KINDS = ['replaces', 'writes']
@@ -79,9 +79,13 @@ test('listedChanges reads the table rows and refuses a row with no reason', () =
   assert.throws(() => listedChanges(`${row}\n${row}`), /twice/)
 })
 
+// A script's own modules and the shared modules it imports: a change a `lib/` module makes is made by each script that imports it. The guard (`sudokupad.js`)
+// is left out: its `feature` is its own object, not SudokuPad's.
+const codeOf = (file) => [ownCode(file), ...libsOf(file).filter((name) => name !== 'sudokupad').map((name) => fs.readFileSync(path.join(__dirname, '..', 'lib', `${name}.js`), 'utf8'))].join('\n')
+
 test('docs/sudokupad-changes.md lists every SudokuPad member a script replaces or writes, and none a script does not', () => {
   const listed = new Set(listedChanges(fs.readFileSync(LIST, 'utf8')))
-  const made = new Set(scriptFiles().flatMap((file) => changesIn(ownCode(file)).map((change) => `${file}|${change}`)))
+  const made = new Set(scriptFiles().flatMap((file) => changesIn(codeOf(file)).map((change) => `${file}|${change}`)))
   assert.deepEqual([...made].filter((change) => !listed.has(change)).sort(), [], 'a script changes SudokuPad where the list does not say so')
   assert.deepEqual([...listed].filter((change) => !made.has(change)).sort(), [], 'the list names a change no script makes')
 })

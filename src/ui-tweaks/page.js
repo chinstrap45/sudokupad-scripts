@@ -9,7 +9,7 @@ import { SCRIPT_ID, SCRIPT_NAME, CLASS_PREFIX, STYLE_ID, HALO_STYLE_ID } from '.
 import { SIZE_NAMES, CHOICE_NAMES, MINIMAP_OPTION_ID, MINIMAP_ASKED_KEY, firstMinimapChoice, sizeText, MARK_HALO, OPTION_ROWS, DEFAULT_OPTIONS, readOptions, saveOptions, READERS, copiedSettings, pastedOptions } from './options.js'
 import { LETTER_MODE_KEY, letterKeyHandlers, setLetterModeUnder, opensOnDigits, isHeldTabToStop } from './letter-keys.js'
 import { wheelDelta, accumulateWheel, steppedIndex } from './wheel.js'
-import { limitRightDrag } from './right-drag.js'
+import { limitRightDrag } from '../../lib/right-drag.js'
 import { createMinimap, LARGE_PUZZLE } from './minimap.js'
 import { colorPageCss, paintablePalette, addColorPage, removeColorPage, withoutAddedPages, samePalette } from './color-pages.js'
 import { buildBoardCss, buildHaloCss, HALO_LAYER_ID } from './board-css.js'
@@ -372,7 +372,7 @@ export function runPage (guard, { version: scriptVersion, skips }) {
     wrapSetLetterMode()
     applyOptions(saved.run(() => readOptions(Framework), () => DEFAULT_OPTIONS))
     openOnDigits(savedOptionsStore)
-    rightDrag.whenPresent(() => { recentreBoard = limitRightDrag(Framework.features.largepuzzle, () => options.rightDrag) })
+    rightDrag.whenPresent(() => { recentreBoard = limitRightDrag(rightDrag, Framework.features.largepuzzle, () => options.rightDrag) })
     minimap.whenPresent(startMinimap)
     listenForHeldTab()
     listenForBlur()
