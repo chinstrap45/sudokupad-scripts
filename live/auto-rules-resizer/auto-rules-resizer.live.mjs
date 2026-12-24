@@ -1447,6 +1447,134 @@ describe('sizing kept per puzzle', { concurrency: false }, () => {
     }
   })
 
+  // A press on a font button with the real mouse, held until `release`; the font is read each 50 ms into `sizes`.
+  const holdFont = async (p, step, release) => {
+    await hoverPane(p)
+    await p.locator(FONT_BAR).waitFor({ state: 'visible' })
+    const box = await p.locator(FONT_BUTTON(step)).boundingBox()
+    await p.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+    await p.mouse.down()
+    // The font is read in a loop, so a failed read fails the test, and each sample follows the last by one read.
+    const sizes = []
+    const state = { reading: true }
+    const sampling = (async () => {
+      while (state.reading) {
+        sizes.push(await fontPx(p))
+        await p.waitForTimeout(50)
+      }
+    })()
+    try {
+      await release(p, box)
+    } finally {
+      state.reading = false
+      await sampling
+    }
+    return sizes
+  }
+
+  it('holding the large A grows the font a px at a time, and it stops growing on release, with one save for the whole hold (#1235)', async () => {
+    const plain = await startedFont(null, MID_RULES)
+    try {
+      await plain.p.evaluate(() => {
+        window.__saves = 0
+        const set = Framework.setData
+        Framework.setData = function (key, ...rest) {
+          if (String(key).startsWith('AutoRulesResizer_sizing_')) window.__saves++
+          return set.call(this, key, ...rest)
+        }
+      })
+      const sizes = await holdFont(plain.p, 1, async (p) => {
+        await p.waitForTimeout(1000)
+        await p.mouse.up()
+      })
+      const held = await stable(() => fontPx(plain.p))
+      assert.ok(held > plain.font + 1, `the font grew by more than 1 px: ${plain.font} to ${held}: ${sizes}`)
+      for (let i = 1; i < sizes.length; i++) assert.ok(sizes[i] - sizes[i - 1] <= 1 + 1e-6, `a step of more than 1 px at sample ${i}: ${sizes}`)
+      await plain.p.waitForTimeout(500)
+      assert.equal(await fontPx(plain.p), held, 'no growth after the release')
+      assert.equal(await plain.p.evaluate(() => window.__saves), 1, 'one save for the whole hold')
+      assert.equal((await savedSizing(plain.p)).data.nudgePx, Math.round(held - plain.font), 'the held size is saved')
+      const again = await startedFont(plantSizing(await savedSizing(plain.p)), MID_RULES)
+      try {
+        assert.equal(again.font, held, 'the held size is back after a reload')
+      } finally {
+        await again.context.close()
+      }
+      assert.deepEqual(plain.errors, [])
+    } finally {
+      await plain.context.close()
+    }
+  })
+
+  it('holding a button to the end of its range grays it and stops the repeat, and the other button then steps back 1 px on one press (#1235)', async () => {
+    const plain = await startedFont(null)
+    try {
+      await holdFont(plain.p, 1, async (p) => {
+        await settle(() => grayed(p), [false, true])
+      })
+      const end = await stable(() => fontPx(plain.p))
+      await plain.p.waitForTimeout(500)
+      assert.equal(await fontPx(plain.p), end, 'the repeat stopped at the end')
+      assert.equal((await savedSizing(plain.p)).data.nudgePx > 0, true, 'the hold saved when the button grayed, before the release')
+      await plain.p.mouse.up()
+      await plain.p.waitForTimeout(300)
+      assert.equal(await fontPx(plain.p), end, 'the release adds nothing')
+      await clickFont(plain.p, -1)
+      assert.equal(await settle(() => fontPx(plain.p), end - 1), end - 1, 'one px back on one press')
+      assert.deepEqual(plain.errors, [])
+    } finally {
+      await plain.context.close()
+    }
+  })
+
+  it('a short press moves the font 1 px, and so does Enter on a focused button (#1235)', async () => {
+    const plain = await startedFont(null)
+    try {
+      await clickFont(plain.p, 1)
+      assert.equal(await settle(() => fontPx(plain.p), plain.font + 1), plain.font + 1, 'one press, one px')
+      await plain.p.waitForTimeout(600)
+      assert.equal(await fontPx(plain.p), plain.font + 1, 'no step after the press')
+      // The press moves the bar from under the pointer, so the click that ends it may land elsewhere: send one to the button as a mouse makes it (`detail` 1).
+      await plain.p.locator(FONT_BUTTON(1)).dispatchEvent('click', { detail: 1 })
+      await plain.p.waitForTimeout(300)
+      assert.equal(await fontPx(plain.p), plain.font + 1, 'the click that ends a press adds no second step')
+      await plain.p.locator(FONT_BUTTON(1)).focus()
+      await plain.p.keyboard.press('Enter')
+      assert.equal(await settle(() => fontPx(plain.p), plain.font + 2), plain.font + 2, 'Enter, one px')
+      assert.deepEqual(plain.errors, [])
+    } finally {
+      await plain.context.close()
+    }
+  })
+
+  it('a hold ends when the pointer moves off the button, and when the window loses focus, with room left to grow (#1235)', async () => {
+    const ends = {
+      'the pointer moved off': async (p, box) => {
+        await p.waitForTimeout(700)
+        await p.mouse.move(box.x + box.width / 2, box.y - 60)
+      },
+      'the window blurred': async (p) => {
+        await p.waitForTimeout(700)
+        await p.evaluate(() => window.dispatchEvent(new Event('blur')))
+      }
+    }
+    for (const [why, release] of Object.entries(ends)) {
+      const plain = await startedFont(null, MID_RULES)
+      try {
+        await holdFont(plain.p, 1, release)
+        const ended = await fontPx(plain.p)
+        assert.ok(ended > plain.font + 1, `${why}: the hold grew the font first (${plain.font} to ${ended})`)
+        assert.deepEqual(await grayed(plain.p), [false, false], `${why}: room is left, so only the end of the hold stops the growth`)
+        await plain.p.waitForTimeout(600)
+        assert.equal(await fontPx(plain.p), ended, `${why}: no more growth`)
+        await plain.p.mouse.up()
+        assert.deepEqual(plain.errors, [])
+      } finally {
+        await plain.context.close()
+      }
+    }
+  })
+
   it('a dragged pane is saved, and a page that starts with it saved shows the pane and the controls where the drag left them', async () => {
     const plain = await startedFont(null)
     try {
@@ -1491,6 +1619,26 @@ describe('sizing kept per puzzle', { concurrency: false }, () => {
     }
   })
 
+  it('a pointer press on the small A while the fit bails saves nothing over the saved sizing either (#1235)', async () => {
+    const saved = { v: 0, data: { nudgePx: 2, box: { w: 900, h: 0, x: -900, y: 0 } } }
+    const opened = await startedFont(plantSizing(saved), RULES)
+    try {
+      await stable(() => pane(opened.p))
+      await hoverPane(opened.p)
+      await opened.p.locator(FONT_BAR).waitFor({ state: 'visible' })
+      await opened.p.evaluate((button) => {
+        ;/** @type {HTMLElement} */ (document.querySelector('.puzzle-rules')).style.display = 'none'
+        const el = /** @type {HTMLElement} */ (document.querySelector(button))
+        el.dispatchEvent(new window.PointerEvent('pointerdown', { button: 0, buttons: 1, bubbles: true, clientX: 1, clientY: 1 }))
+        window.dispatchEvent(new window.PointerEvent('pointerup', { button: 0, bubbles: true, clientX: 1, clientY: 1 }))
+      }, FONT_BUTTON(-1))
+      assert.deepEqual(await savedSizing(opened.p), saved)
+      assert.deepEqual(opened.errors, [])
+    } finally {
+      await opened.context.close()
+    }
+  })
+
   // Saved in a larger window: the drag runs past the board here, and the automatic font of short rules is at the 150% cap, so neither
   // the drag nor the font offset applies in full.
   it('a fit that applies less of a saved sizing than was saved leaves the saved sizing as it was', async () => {
@@ -1504,6 +1652,10 @@ describe('sizing kept per puzzle', { concurrency: false }, () => {
       // The large A is grayed here, and its press must not save the capped offset over the saved one.
       await pressFont(opened.p, 1)
       assert.deepEqual(await savedSizing(opened.p), saved, 'after a press on the grayed large A')
+      await opened.p.locator(FONT_BUTTON(1)).focus()
+      await opened.p.keyboard.press('Enter')
+      await opened.p.waitForTimeout(300)
+      assert.deepEqual(await savedSizing(opened.p), saved, 'after Enter on the grayed large A')
       assert.deepEqual(opened.errors, [])
     } finally {
       await opened.context.close()

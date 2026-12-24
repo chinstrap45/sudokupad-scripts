@@ -9,7 +9,7 @@ const { startScript } = require('./unit-start.js')
 const {
   LIMITS, limitFromBox, readLimits, saveLimits, noLimits, autoPaneFit,
   largestSize, rulesRoom, rulesContainer, rulesWidth, autoFontPx, offsetFontPx, fitRulesPane, clearFit,
-  copiedSettings, READERS, dragRulesBox, clampDrag, draggedPane, loadSizing, openSizing, adoptSizings, saveSizing, stepSizing, noSizing, SIZING_KEY_PREFIX, SIZING_INDEX_KEY, noRulesDrag, isLandscape, makeTrailing, watchCornerDrag, resetSizeIn, FEATURES
+  copiedSettings, READERS, dragRulesBox, clampDrag, draggedPane, loadSizing, openSizing, adoptSizings, saveSizing, stepSizing, noSizing, SIZING_KEY_PREFIX, SIZING_INDEX_KEY, noRulesDrag, isLandscape, makeTrailing, watchCornerDrag, watchFontHold, resetSizeIn, FEATURES
 } = require('../src/auto-rules-resizer/auto-rules-resizer.js')
 const { pastedSettings } = require('../lib/settings-dialog.js')
 const { lackingInternals } = require('../lib/sudokupad.js')
@@ -1122,4 +1122,110 @@ test('resetSizeIn: the success line only when the restore ran; off, throwing, or
     assert.doesNotMatch(bad.status.textContent, /was reset/)
     assert.match(bad.note.textContent, /rules fit/)
   }
+})
+
+// The A buttons' hold (#1235): a press steps at once, after HELD_REPEAT_MS (300) it steps every 100 ms, and the end of the hold is told once.
+// A timer set inside a callback is not reached by one long tick, so time passes 100 ms at a time.
+const pass = (t, ms) => { for (let left = ms; left > 0; left -= 100) t.mock.timers.tick(Math.min(100, left)) }
+
+/** @param {(log: { steps: number, ends: number }) => boolean} [grayed] */
+function heldButton (grayed = () => false) {
+  /** @type {any} */
+  const button = fakeTarget()
+  button.getBoundingClientRect = () => ({ left: 90, right: 110, top: 90, bottom: 110 })
+  const win = fakeTarget()
+  const log = { steps: 0, ends: 0 }
+  watchFontHold(button, win, () => { log.steps++ }, () => { log.ends++ }, () => grayed(log))
+  return { button, win, log }
+}
+
+test('watchFontHold: a press steps at once, 300 ms later it steps every 100 ms, and a release ends the hold once', (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout', 'setInterval'] })
+  const { button, win, log } = heldButton()
+  button.fire('pointerdown', 100, 100)
+  assert.equal(log.steps, 1, 'at once')
+  pass(t, 299)
+  assert.equal(log.steps, 1, 'not before the pause')
+  t.mock.timers.tick(1)
+  assert.equal(log.steps, 2, 'the pause is over')
+  t.mock.timers.tick(100)
+  t.mock.timers.tick(100)
+  assert.equal(log.steps, 4, 'every 100 ms')
+  assert.equal(log.ends, 0)
+  win.fire('pointerup')
+  pass(t, 1000)
+  assert.deepEqual(log, { steps: 4, ends: 1 }, 'no step after the release, and one end')
+})
+
+test('watchFontHold: a short press is one step and one end', (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout', 'setInterval'] })
+  const { button, win, log } = heldButton()
+  button.fire('pointerdown', 100, 100)
+  t.mock.timers.tick(100)
+  win.fire('pointerup')
+  pass(t, 1000)
+  assert.deepEqual(log, { steps: 1, ends: 1 })
+})
+
+test('watchFontHold: the pointer moving off the button, a cancelled pointer and a window blur each end the hold; a move that stays on it, or a repeat of the last place, does not', (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout', 'setInterval'] })
+  for (const [type, x, y] of /** @type {[string, number?, number?][]} */ ([['pointermove', 100, 140], ['pointercancel'], ['blur']])) {
+    const held = heldButton()
+    held.button.fire('pointerdown', 100, 100)
+    pass(t, 500)
+    held.win.fire('pointermove', 105, 105)
+    held.win.fire('pointermove', 105, 105)
+    const before = held.log.steps
+    held.win.fire(type, x, y)
+    pass(t, 1000)
+    assert.deepEqual(held.log, { steps: before, ends: 1 }, type)
+  }
+  /** @type {any} */
+  const still = heldButton() // the bar carried off from under a still pointer, then the browser's own move at the same place
+  still.button.getBoundingClientRect = () => ({ left: 90, right: 110, top: 50, bottom: 70 })
+  still.button.fire('pointerdown', 100, 100)
+  still.win.fire('pointermove', 100, 100)
+  pass(t, 500)
+  still.win.fire('pointermove', 103, 102)
+  pass(t, 500)
+  assert.deepEqual([still.log.ends, still.log.steps > 1], [0, true], 'a hand\'s drift of a few px off the moved button ends nothing')
+  still.win.fire('pointermove', 100, 130)
+  assert.equal(still.log.ends, 1, 'a move of 30 px does')
+})
+
+test('watchFontHold: a press on a grayed button, or on another mouse button, does nothing; a button that grays during the hold ends it', (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout', 'setInterval'] })
+  const grayed = heldButton(() => true)
+  grayed.button.fire('pointerdown', 100, 100)
+  pass(t, 1000)
+  assert.deepEqual(grayed.log, { steps: 0, ends: 0 })
+  const right = heldButton()
+  right.button.fire('pointerdown', 0, 0, { button: 2, buttons: 2 })
+  pass(t, 1000)
+  assert.deepEqual(right.log, { steps: 0, ends: 0 })
+  const toTheEnd = heldButton((log) => log.steps >= 3)
+  toTheEnd.button.fire('pointerdown', 100, 100)
+  pass(t, 1000)
+  assert.deepEqual(toTheEnd.log, { steps: 3, ends: 1 }, 'the third step grayed it: the repeat stops')
+})
+
+test('watchFontHold: a button that grays at the first step, or at the 300 ms step, ends the hold once with no more steps', (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout', 'setInterval'] })
+  for (const at of [1, 2]) {
+    const { button, log } = heldButton((l) => l.steps >= at)
+    button.fire('pointerdown', 100, 100)
+    pass(t, 1000)
+    assert.deepEqual(log, { steps: at, ends: 1 }, `grayed after step ${at}`)
+  }
+})
+
+test('watchFontHold: a second press while one is held stacks no second repeat', (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout', 'setInterval'] })
+  const { button, win, log } = heldButton()
+  button.fire('pointerdown', 100, 100)
+  button.fire('pointerdown', 100, 100)
+  pass(t, 400)
+  assert.equal(log.steps, 3, 'one step at the press, then at 300 and 400')
+  win.fire('pointerup')
+  assert.equal(log.ends, 1)
 })

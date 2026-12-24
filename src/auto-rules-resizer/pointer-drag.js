@@ -1,6 +1,7 @@
-// The pane's corner drag.
+// The pane's corner drag and the A buttons' hold.
 import { CAPTURE, trackPointer } from '../../lib/pointer-session.js'
 import { PRIMARY_BUTTON, PRIMARY_HELD } from '../../lib/basics.js'
+import { HELD_REPEAT_MS } from '../../lib/panel.js'
 
 // A hand dragging sideways drifts a few px up or down.
 const VERTICAL_DEAD_PX = 4
@@ -60,4 +61,54 @@ function watchCornerDrag (corner, win, onMove, onActive, onEnd = () => {}) {
   })
 }
 
-export { watchCornerDrag }
+// The A buttons' hold (#1235): a press steps at once, `HELD_REPEAT_MS` later it steps every `REPEAT_EVERY_MS`, at a steady rate (not the shared ramp, which would
+// cross the font's range of about 14 px in under a second). `onEnd` runs once when the hold ends. A step can carry the bar from under a still pointer (a pane that
+// grows upward takes it up), so `pointerleave` is no end, and a pointer off the button's box ends it only once it has moved `DRIFT_PX` from the press, which a hand's drift stays under.
+const REPEAT_EVERY_MS = 100
+const DRIFT_PX = 8
+/**
+ * @param {HTMLElement} button
+ * @param {PageWindow} win
+ * @param {() => void} onStep
+ * @param {() => void} onEnd
+ * @param {() => boolean} atEnd
+ */
+function watchFontHold (button, win, onStep, onEnd, atEnd) {
+  let holding = false
+  let wait = null
+  let every = null
+  button.addEventListener('pointerdown', (e) => {
+    if (e.button !== PRIMARY_BUTTON || holding || atEnd()) return
+    holding = true
+    const finish = () => {
+      holding = false
+      clearTimeout(wait)
+      clearInterval(every)
+      stop()
+      win.removeEventListener('blur', finish)
+      onEnd()
+    }
+    const step = () => {
+      if (atEnd()) return finish()
+      onStep()
+    }
+    const { clientX: x0, clientY: y0 } = e
+    let { clientX: x, clientY: y } = e
+    const stop = trackPointer(win, {
+      move: (m) => {
+        if (m.clientX === x && m.clientY === y) return // the browser's own move after a layout change
+        x = m.clientX
+        y = m.clientY
+        const box = button.getBoundingClientRect()
+        const off = x < box.left || x > box.right || y < box.top || y > box.bottom
+        if (off && Math.hypot(x - x0, y - y0) > DRIFT_PX) finish()
+      },
+      end: finish
+    })
+    win.addEventListener('blur', finish)
+    step()
+    wait = setTimeout(() => { step(); if (holding) every = setInterval(step, REPEAT_EVERY_MS) }, HELD_REPEAT_MS)
+  })
+}
+
+export { watchCornerDrag, watchFontHold }

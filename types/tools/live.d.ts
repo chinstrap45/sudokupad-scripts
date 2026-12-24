@@ -82,6 +82,7 @@ interface Window {
   __rightLog: Array<[type: string, button: number, defaultPrevented: boolean]>
   __rightPresses: string[]
   __saved: boolean
+  __saves: number
   __selectCalls: number
   __startShownAtInjection: boolean
   __stockSelect: Function
