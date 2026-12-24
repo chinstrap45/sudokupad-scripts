@@ -3,6 +3,7 @@ import { sliderKeyHold } from '../../lib/panel.js'
 import { installSliderGuards } from '../../lib/slider-row.js'
 import { redrawArrowLines } from './line-tools.js'
 import { LINE_MODE_BUTTON, LINE_MODE_KEY, LINE_MODE_PULLDOWN, OPACITY_SLIDER, PEN_PANEL, SETTINGS_BUTTON, SLIDERS, THICKNESS_SLIDER, TRAY_CLASS, controlButtonsSelector, nextLineMode, normalizeLineMode, renderLineModeButton, renderPanelSliders, renderSettingsButton } from './panel-view.js'
+import { PAGE_BUTTON } from './page-look.js'
 import { removePageButtons, syncPageButton } from './pen-pages.js'
 import { heldThicknessStep, thicknessKeyDirection, thicknessKeyStep } from './pen-values.js'
 
@@ -169,9 +170,13 @@ export function installPenPanel (runtime, { onSave, onOpenSettings }) {
 export function watchControls (runtime) {
   const { steps } = runtime
   // Once the panel is skipped nothing here has work left, so the watcher stops instead of waking on every change to the page.
-  const observer = new window.MutationObserver(() => {
+  // SudokuPad adds and takes away nodes for every mark, and the sync searches the whole page, so only a change that adds or takes away the pen panel, its pulldown or one of our parts
+  // (or a node holding them) runs it. A node taken away can still be asked what it held.
+  const watched = [LINE_MODE_PULLDOWN, PEN_PANEL, `.${SLIDERS}`, `.${LINE_MODE_BUTTON}`, `.${SETTINGS_BUTTON}`, `.${TRAY_CLASS}`, `.${PAGE_BUTTON}`].join(',')
+  const isControl = (node) => node.nodeType === 1 && (node.matches(watched) || Boolean(node.querySelector(watched)))
+  const observer = new window.MutationObserver((records) => {
     if (steps.penPanel.off) observer.disconnect()
-    else syncPenPanel(runtime)
+    else if (records.some(({ addedNodes, removedNodes }) => [...addedNodes, ...removedNodes].some(isControl))) syncPenPanel(runtime)
   })
   observer.observe(document.body, { childList: true, subtree: true })
   syncPenPanel(runtime)

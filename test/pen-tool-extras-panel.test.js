@@ -91,7 +91,7 @@ test('with the pen panel off, a page mutation reaches no panel code and the watc
     // An off step still runs its fallback, which takes the panel's parts off the page through querySelectorAll.
     let calls = 0
     p.doc.querySelectorAll = () => { calls++; return [] }
-    observer.fn()
+    observer.fn([])
     assert.equal(calls, 0)
     assert.equal(observer.disconnected, true)
   } finally { p.restore() }
@@ -106,8 +106,32 @@ test('the saved line mode is read once, not on every page mutation', () => {
     watchControls(runtime)
     const [observer] = p.observers
     p.doc.querySelector = (selector) => selector.includes('penlinemode') ? { insertAdjacentHTML () {} } : null
-    for (let i = 0; i < 5; i++) observer.fn()
+    for (let i = 0; i < 5; i++) observer.fn([])
     assert.deepEqual(runtime.steps.penPanel.skipped, [])
     assert.equal(reads, 1)
+  } finally { p.restore() }
+})
+
+// A made-up board of 2,000 marks: each mark SudokuPad adds or takes away is a node with nothing of the panel in it.
+const markNode = () => ({ nodeType: 1, matches: () => false, querySelector: () => null })
+const panelNode = (selector) => ({ nodeType: 1, matches: (s) => s.includes(selector), querySelector: () => null })
+
+test('a mark added or taken away runs no search of the page, and the panel still follows its own controls', () => {
+  const p = page()
+  try {
+    const runtime = runtimeOf()
+    watchControls(runtime)
+    const [observer] = p.observers
+    let searches = 0
+    p.doc.querySelector = () => { searches++; return null }
+    p.doc.querySelectorAll = () => { searches++; return [] }
+    for (let i = 0; i < 2000; i++) observer.fn([{ addedNodes: [markNode()], removedNodes: [markNode()] }])
+    observer.fn([{ addedNodes: [], removedNodes: [] }])
+    assert.equal(searches, 0)
+    for (const [kind, record] of [['added', { addedNodes: [panelNode('penlinemode')], removedNodes: [] }], ['removed', { addedNodes: [], removedNodes: [panelNode('penlinemode')] }]]) {
+      searches = 0
+      observer.fn([record])
+      assert.ok(searches > 0, `a controls node ${kind} syncs the panel`)
+    }
   } finally { p.restore() }
 })
