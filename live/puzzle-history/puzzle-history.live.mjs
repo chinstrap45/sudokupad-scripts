@@ -9,9 +9,10 @@ import { readFileSync } from 'node:fs'
 import { clickCell, pickTool, placeNote, texts } from '../board.mjs'
 import { ERROR_LOG_KEY, gotoPuzzle, newPage, PICTURE_CONTEXT, saveSettings, startPuzzle } from '../page.mjs'
 import { CLASSIC_SOLUTION, puzzleData, puzzleIdFor, answerTagManager } from '../puzzles.mjs'
-import { PUZZLE_HISTORY_DIALOG } from '../scripts.mjs'
+import { PUZZLE_HISTORY_DIALOG, UI_TWEAKS_DIALOG } from '../scripts.mjs'
 import { addScripts, GM_PREFIX, installAtIdle, openFresh, openWith, reloadWith, scriptSource, useBrowser } from '../session.mjs'
 import { actButton, closeDialogWith, openScriptDialog } from '../settings.mjs'
+import { setInputValue } from '../input.mjs'
 import { settle, stable } from '../settle.mjs'
 import { closeRouted } from '../cache.mjs'
 import { decode } from '../pixels.mjs'
@@ -1468,4 +1469,60 @@ describe('Puzzle History: files', { concurrency: 3 }, () => {
     await p.locator(BOTTOM_NOTE).filter({ hasText: /^Loaded 1 puzzle/ }).waitFor()
     assert.equal(await p.locator('.dialog').count(), 1)
   }))
+})
+
+// A color page UI Tweaks added (#1911): SudokuPad's puzzleToSvg copies only the color variables a `:root` rule names, and the added pages' are set inline.
+describe('Puzzle History: pictures of cells colored from a UI Tweaks color page', { concurrency: 3 }, () => {
+  const scripts = ['puzzle-history.user.js', 'ui-tweaks.user.js']
+  // The middle pixel of cell (0, 0) in a picture whose frame is the grid.
+  const middleOfFirstCell = ({ width, data }) => {
+    const at = (Math.floor(width / 18) * width + Math.floor(width / 18)) * 4
+    return [data[at], data[at + 1], data[at + 2]]
+  }
+  // Adds a page in UI Tweaks' dialog, then paints the first cell with the page's `u1`.
+  async function paintFromAddedPage (p) {
+    await openScriptDialog(p, 'UI Tweaks', UI_TWEAKS_DIALOG)
+    await p.locator(`${UI_TWEAKS_DIALOG} [data-color-page="add"]`).click()
+    await closeDialogWith(p, 'Save', UI_TWEAKS_DIALOG)
+    await clickCell(p, 0, 0)
+    await pickTool(p, 'colour')
+    for (let step = 0; step < 8 && await p.evaluate(() => Framework.app.tools.colour.currentPage) !== 3; step++) await p.locator('button[data-control="selectpalette"]').click()
+    await p.locator('.controls-input button.digit[data-value="u1"]').click()
+    await clickCell(p, 0, 1)
+  }
+
+  it('the picture holds the added color, a color changed in the picker shows in the next picture, and so does the svg Screenshot uses', () => withPage(async ({ p, open }) => {
+    await open('first')
+    await paintFromAddedPage(p)
+    const svg = await p.evaluate(() => PuzzleTools.puzzleToSvg({ width: 200, height: 200, background: '#fff', showselection: false }))
+    assert.match(svg, /--cell-color-u1:\s*rgb\(255, 179, 186\)/, 'the svg names the added color')
+    const first = await drawn(p, 'first')
+    const [red, green, blue] = middleOfFirstCell(await pixelsOf(p, first))
+    assert.equal(red > 200 && red - green > 15 && red - blue > 10, true, `pink, not gray: rgb(${red}, ${green}, ${blue})`)
+    await p.keyboard.down('AltLeft')
+    await setInputValue(p.locator('.controls-input input[type="color"][data-val="u1"]'), '#102030')
+    await p.keyboard.up('AltLeft')
+    await typeDigit(p, 4, 4, '7')
+    const [r, g, b] = middleOfFirstCell(await pixelsOf(p, await drawn(p, 'first', first)))
+    assert.equal(b > r + 5 && r < 200, true, `the picked blue: rgb(${r}, ${g}, ${b})`)
+  }, { scripts }))
+
+  it('a picture saved under the old mark is drawn again when its puzzle is opened, with no move made', () => withPage(async ({ p, open }) => {
+    await open('first')
+    await paintFromAddedPage(p)
+    await drawn(p, 'first')
+    // The mark as it was before #1911: the replay's length and a hash of it.
+    const old = await p.evaluate(([key]) => {
+      const replay = String(JSON.parse(window.localStorage.getItem('progress_history-first')).replay)
+      let hash = 0
+      for (let i = 0; i < replay.length; i++) hash = (Math.imul(hash, 31) + replay.charCodeAt(i)) | 0
+      const picture = JSON.parse(window.localStorage.getItem(key))
+      picture.data = { url: 'data:image/png;base64,AAAA', of: `${replay.length}.${hash}` }
+      window.localStorage.setItem(key, JSON.stringify(picture))
+      return picture.data.of
+    }, [pictureKey('first')])
+    assert.equal(typeof old, 'string')
+    await open('first')
+    assert.notEqual(await drawn(p, 'first', 'data:image/png;base64,AAAA'), 'data:image/png;base64,AAAA', 'the picture is drawn again')
+  }, { scripts }))
 })
