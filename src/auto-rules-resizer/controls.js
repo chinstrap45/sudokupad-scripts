@@ -92,11 +92,11 @@ function installFontBar (onStep, onEnd, onKeyStep) {
     button.title = step > 0 ? 'Larger rules font' : 'Smaller rules font'
     button.setAttribute('aria-label', button.title)
     // A grayed button is not `disabled`, which could let its press through to the board; the step is skipped here, or it would save over an offset a roomier window can apply.
-    const grayed = () => button.getAttribute('aria-disabled') === 'true'
-    watchFontHold(button, window, () => onStep(step), onEnd, grayed)
+    const atEnd = () => button.getAttribute('aria-disabled') === 'true'
+    watchFontHold(button, window, () => onStep(step), onEnd, atEnd)
     // A click a pointer makes follows its press, which stepped already (`detail` is 0 for one a key makes).
     button.addEventListener('click', (event) => {
-      if (event.detail === 0 && !grayed()) onKeyStep(step)
+      if (event.detail === 0 && !atEnd()) onKeyStep(step)
     })
     bar.appendChild(button)
   }

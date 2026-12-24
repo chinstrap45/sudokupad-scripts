@@ -1,4 +1,4 @@
-// The pane's corner drag.
+// The pane's corner drag and the A buttons' hold.
 import { CAPTURE, trackPointer } from '../../lib/pointer-session.js'
 import { PRIMARY_BUTTON, PRIMARY_HELD } from '../../lib/basics.js'
 import { HELD_REPEAT_MS } from '../../lib/panel.js'
@@ -61,24 +61,24 @@ function watchCornerDrag (corner, win, onMove, onActive, onEnd = () => {}) {
   })
 }
 
-// The A buttons' hold (#1235): a press steps at once, `HELD_REPEAT_MS` later it steps every `REPEAT_EVERY_MS` at a steady rate (not the shared ramp, which
-// would cross the font's range of about 14 px in under a second). `onEnd` runs once when the hold ends: on release, a cancelled pointer, a blur, the pointer
-// moving off the button, or the button graying (`isGrayed`) at the end of the range. A press on a grayed button does nothing. A step can move the bar from under
-// a still pointer (a pane that grows upward carries it up), so `pointerleave` is not the end: a move to another place that is off the button's box now is.
+// The A buttons' hold (#1235): a press steps at once, `HELD_REPEAT_MS` later it steps every `REPEAT_EVERY_MS`, at a steady rate (not the shared ramp, which would
+// cross the font's range of about 14 px in under a second). `onEnd` runs once when the hold ends. A step can carry the bar from under a still pointer (a pane that
+// grows upward takes it up), so `pointerleave` is no end, and a pointer off the button's box ends it only once it has moved `DRIFT_PX` from the press, which a hand's drift stays under.
 const REPEAT_EVERY_MS = 100
+const DRIFT_PX = 8
 /**
  * @param {HTMLElement} button
  * @param {PageWindow} win
  * @param {() => void} onStep
  * @param {() => void} onEnd
- * @param {() => boolean} isGrayed
+ * @param {() => boolean} atEnd
  */
-function watchFontHold (button, win, onStep, onEnd, isGrayed) {
+function watchFontHold (button, win, onStep, onEnd, atEnd) {
   let holding = false
   let wait = null
   let every = null
   button.addEventListener('pointerdown', (e) => {
-    if (e.button !== PRIMARY_BUTTON || holding || isGrayed()) return
+    if (e.button !== PRIMARY_BUTTON || holding || atEnd()) return
     holding = true
     const finish = () => {
       holding = false
@@ -89,9 +89,10 @@ function watchFontHold (button, win, onStep, onEnd, isGrayed) {
       onEnd()
     }
     const step = () => {
-      if (isGrayed()) return finish()
+      if (atEnd()) return finish()
       onStep()
     }
+    const { clientX: x0, clientY: y0 } = e
     let { clientX: x, clientY: y } = e
     const stop = trackPointer(win, {
       move: (m) => {
@@ -99,13 +100,14 @@ function watchFontHold (button, win, onStep, onEnd, isGrayed) {
         x = m.clientX
         y = m.clientY
         const box = button.getBoundingClientRect()
-        if (x < box.left || x > box.right || y < box.top || y > box.bottom) finish()
+        const off = x < box.left || x > box.right || y < box.top || y > box.bottom
+        if (off && Math.hypot(x - x0, y - y0) > DRIFT_PX) finish()
       },
       end: finish
     })
     win.addEventListener('blur', finish)
     step()
-    if (holding) wait = setTimeout(() => { step(); if (holding) every = setInterval(step, REPEAT_EVERY_MS) }, HELD_REPEAT_MS)
+    wait = setTimeout(() => { step(); if (holding) every = setInterval(step, REPEAT_EVERY_MS) }, HELD_REPEAT_MS)
   })
 }
 

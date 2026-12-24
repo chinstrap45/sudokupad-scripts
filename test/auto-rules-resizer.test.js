@@ -1186,7 +1186,11 @@ test('watchFontHold: the pointer moving off the button, a cancelled pointer and 
   still.button.fire('pointerdown', 100, 100)
   still.win.fire('pointermove', 100, 100)
   pass(t, 500)
-  assert.deepEqual([still.log.ends, still.log.steps > 1], [0, true])
+  still.win.fire('pointermove', 103, 102)
+  pass(t, 500)
+  assert.deepEqual([still.log.ends, still.log.steps > 1], [0, true], 'a hand\'s drift of a few px off the moved button ends nothing')
+  still.win.fire('pointermove', 100, 130)
+  assert.equal(still.log.ends, 1, 'a move of 30 px does')
 })
 
 test('watchFontHold: a press on a grayed button, or on another mouse button, does nothing; a button that grays during the hold ends it', (t) => {
@@ -1203,6 +1207,16 @@ test('watchFontHold: a press on a grayed button, or on another mouse button, doe
   toTheEnd.button.fire('pointerdown', 100, 100)
   pass(t, 1000)
   assert.deepEqual(toTheEnd.log, { steps: 3, ends: 1 }, 'the third step grayed it: the repeat stops')
+})
+
+test('watchFontHold: a button that grays at the first step, or at the 300 ms step, ends the hold once with no more steps', (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout', 'setInterval'] })
+  for (const at of [1, 2]) {
+    const { button, log } = heldButton((l) => l.steps >= at)
+    button.fire('pointerdown', 100, 100)
+    pass(t, 1000)
+    assert.deepEqual(log, { steps: at, ends: 1 }, `grayed after step ${at}`)
+  }
 })
 
 test('watchFontHold: a second press while one is held stacks no second repeat', (t) => {

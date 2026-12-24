@@ -71,12 +71,17 @@ export function runPage (guard, script) {
     stepSizing(sizingStore, now, part, change, fitPage, save)
   }
 
+  function saveCurrent () {
+    const now = currentSizing()
+    saveSizing(sizingStore, now.puzzle, now.wanted)
+  }
+
   /** @param {(wanted: any) => any} [restore] */
   function restoreSizing (restore = noSizing) {
     const now = currentSizing()
     now.wanted = restore(now.wanted)
     fitPage()
-    saveSizing(sizingStore, now.puzzle, now.wanted)
+    saveCurrent()
   }
 
   const withoutBox = (wanted) => ({ ...wanted, box: noRulesDrag() })
@@ -173,7 +178,7 @@ export function runPage (guard, script) {
     // A hold fits on each step and saves once, when it ends, as a corner drag does (#1229).
     installFontBar(
       (step) => rulesFit.run(() => changeSizing('fontOffsetPx', (px) => px + step, false)),
-      () => rulesFit.run(() => { const now = currentSizing(); saveSizing(sizingStore, now.puzzle, now.wanted) }),
+      () => rulesFit.run(saveCurrent),
       (step) => rulesFit.run(() => changeSizing('fontOffsetPx', (px) => px + step))
     )
     for (const corner of RULES_CORNERS) installCorner(corner, cornerHandlers(corner))

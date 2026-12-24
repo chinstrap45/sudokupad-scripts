@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Auto Rules Resizer
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.7.125
+// @version      0.7.126
 // @author       ChinStrap
 // @description  Fits SudokuPad's rules to the screen in landscape: the rules pane uses the room the page has to spare before it shrinks the text, and you can resize it by hand.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/
@@ -1617,12 +1617,13 @@ ${stack}`;
     });
   }
   var REPEAT_EVERY_MS = 100;
-  function watchFontHold(button, win, onStep, onEnd, isGrayed) {
+  var DRIFT_PX = 8;
+  function watchFontHold(button, win, onStep, onEnd, atEnd) {
     let holding = false;
     let wait = null;
     let every = null;
     button.addEventListener("pointerdown", (e) => {
-      if (e.button !== PRIMARY_BUTTON || holding || isGrayed()) return;
+      if (e.button !== PRIMARY_BUTTON || holding || atEnd()) return;
       holding = true;
       const finish = () => {
         holding = false;
@@ -1633,9 +1634,10 @@ ${stack}`;
         onEnd();
       };
       const step = () => {
-        if (isGrayed()) return finish();
+        if (atEnd()) return finish();
         onStep();
       };
+      const { clientX: x0, clientY: y0 } = e;
       let { clientX: x, clientY: y } = e;
       const stop = trackPointer(win, {
         move: (m) => {
@@ -1643,13 +1645,14 @@ ${stack}`;
           x = m.clientX;
           y = m.clientY;
           const box = button.getBoundingClientRect();
-          if (x < box.left || x > box.right || y < box.top || y > box.bottom) finish();
+          const off = x < box.left || x > box.right || y < box.top || y > box.bottom;
+          if (off && Math.hypot(x - x0, y - y0) > DRIFT_PX) finish();
         },
         end: finish
       });
       win.addEventListener("blur", finish);
       step();
-      if (holding) wait = setTimeout(() => {
+      wait = setTimeout(() => {
         step();
         if (holding) every = setInterval(step, REPEAT_EVERY_MS);
       }, HELD_REPEAT_MS);
@@ -1724,10 +1727,10 @@ ${stack}`;
       button.setAttribute("data-step", String(step));
       button.title = step > 0 ? "Larger rules font" : "Smaller rules font";
       button.setAttribute("aria-label", button.title);
-      const grayed = () => button.getAttribute("aria-disabled") === "true";
-      watchFontHold(button, window, () => onStep(step), onEnd, grayed);
+      const atEnd = () => button.getAttribute("aria-disabled") === "true";
+      watchFontHold(button, window, () => onStep(step), onEnd, atEnd);
       button.addEventListener("click", (event) => {
-        if (event.detail === 0 && !grayed()) onKeyStep(step);
+        if (event.detail === 0 && !atEnd()) onKeyStep(step);
       });
       bar.appendChild(button);
     }
@@ -1929,11 +1932,15 @@ ${stack}`;
       const now = currentSizing();
       stepSizing(sizingStore, now, part, change, fitPage, save);
     }
+    function saveCurrent() {
+      const now = currentSizing();
+      saveSizing(sizingStore, now.puzzle, now.wanted);
+    }
     function restoreSizing(restore = noSizing) {
       const now = currentSizing();
       now.wanted = restore(now.wanted);
       fitPage();
-      saveSizing(sizingStore, now.puzzle, now.wanted);
+      saveCurrent();
     }
     const withoutBox = (wanted) => ({ ...wanted, box: noRulesDrag() });
     function watchText(rules) {
@@ -2020,10 +2027,7 @@ ${stack}`;
       writeStyle(`${ID}-style`, STYLE);
       installFontBar(
         (step) => rulesFit.run(() => changeSizing("fontOffsetPx", (px) => px + step, false)),
-        () => rulesFit.run(() => {
-          const now = currentSizing();
-          saveSizing(sizingStore, now.puzzle, now.wanted);
-        }),
+        () => rulesFit.run(saveCurrent),
         (step) => rulesFit.run(() => changeSizing("fontOffsetPx", (px) => px + step))
       );
       for (const corner of RULES_CORNERS) installCorner(corner, cornerHandlers(corner));
@@ -2049,7 +2053,7 @@ ${stack}`;
   }
 
   // src/auto-rules-resizer/auto-rules-resizer.js
-  var VERSION = "0.7.125";
+  var VERSION = "0.7.126";
   var SCRIPT_ID = "auto-rules-resizer";
   var SCRIPT_NAME = "Auto Rules Resizer";
   var FEATURES = {
