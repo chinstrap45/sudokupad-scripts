@@ -47,7 +47,7 @@ Page](dark-page.md), [Adjustable Grid Labels](adjustable-grid-labels.md) and [Pu
   1366x650 and the third to leave the labels it previews in sight.
 - **The help row**: under its buttons, each dialog has one help link, which opens in a new tab: Help: the (script) page for
   a script with its own details page, Help (the homepage) for one with none. The version and "by ChinStrap"
-  are at the right end of the row (#1538). Puzzle History's Help goes to its own section of the homepage, and it has one bottom
+  are at the right end of the row (#1538). Puzzle History's Help goes to `#puzzle-history` on the homepage, which leads to its page, and it has one bottom
   row, Help and the version at the left and Close at the right (#1886). Beside the link, while the error log has entries, are a Copy error log button (the
   whole log, newest first, as text) and a Clear error log button. An empty log shows neither, and a log that cannot be read
   counts as having entries, so it can be cleared.

@@ -10,13 +10,13 @@ const { headerField } = require('./userscript-header.js')
 // docs/adr/0012-color-by-digit-hands-over-to-auto-color-cells.md, and docs/research/tooling/tampermonkey-in-playwright.md § Driving
 // an update check has what is known of how).
 const HANDOVERS = { 'color-by-digit.user.js': 'auto-color-cells.user.js' }
-// Scripts for another site than SudokuPad: published like the others (install link on the homepage; @version raised on a change) but
+// Scripts for another site than SudokuPad: published like the others (a line in the side menu and in the homepage's <link> list; @version raised on a change) but
 // with no Framework, guard, shared modules or settings dialog, so every loop over SudokuPad's scripts (scriptFiles) leaves them out.
 const OTHER_SITE_SCRIPTS = ['logic-masters-puzzle-preview.user.js', 'logic-masters-list-tools.user.js', 'penpa-redirect.user.js']
 // SudokuPad scripts that also run on Logic Masters. scriptFiles lists them and OTHER_SITE_SCRIPTS does not, so every check of a SudokuPad
 // script covers them.
 const BOTH_SITE_SCRIPTS = ['puzzle-history.user.js']
-// Scripts not in prod yet (#1348): build-site.js leaves their homepage entry off the prod site and keeps it on the dev site, and the
+// Scripts not in prod yet (#1348): build-site.js leaves their menu line, homepage <link> and details page off the prod site and keeps them on the dev site, and the
 // README's table never lists them. They keep their root path and @updateURL, so copies already installed still update.
 const DEV_SCRIPTS = ['logic-masters-list-tools.user.js']
 // SudokuPad scripts whose settings dialog saves no setting, so the loops over dialogs of settings leave them out.
@@ -27,14 +27,8 @@ const savesSettings = (file) => !NO_SETTINGS_SCRIPTS.includes(file)
 // Every published script is here; test/build.test.js asserts it.
 const SOURCE_FOLDERS = { 'adjustable-grid-labels.user.js': 'src/adjustable-grid-labels', 'auto-color-cells.user.js': 'src/auto-color-cells', 'auto-rules-resizer.user.js': 'src/auto-rules-resizer', 'dark-page.user.js': 'src/dark-page', 'logic-masters-list-tools.user.js': 'src/logic-masters-list-tools', 'logic-masters-puzzle-preview.user.js': 'src/logic-masters-puzzle-preview', 'pen-tool-extras.user.js': 'src/pen-tool-extras', 'penpa-redirect.user.js': 'src/penpa-redirect', 'puzzle-history.user.js': 'src/puzzle-history', 'text-anywhere.user.js': 'src/text-anywhere', 'ui-tweaks.user.js': 'src/ui-tweaks' }
 const publishedScriptFiles = () => fs.readdirSync(__dirname).filter((f) => f.endsWith('.user.js') && !(f in HANDOVERS)).sort()
-// A script the site calls something else than its @name, which stays because a changed one installs as a second script
-// (docs/adr/0017-penpa-redirect-moves-here-from-penpa-edit.md).
-const SITE_NAMES = { 'Penpa+ to ChinStrap': 'Penpa+ Redirect' }
-// A script's name as the site and a changelog line give it, from its source: its @name without the "SudokuPad " lead and any "(dev)" suffix, so "SudokuPad UI Tweaks" is "UI Tweaks".
-function nameOf (source) {
-  const name = headerField(source, 'name').replace(/^SudokuPad /, '').replace(/\s*\(dev\)$/i, '')
-  return SITE_NAMES[name] ?? name
-}
+// A script's name as a changelog line gives it, from its source: its @name without the "SudokuPad " lead and any "(dev)" suffix, so "SudokuPad UI Tweaks" is "UI Tweaks".
+const nameOf = (source) => headerField(source, 'name').replace(/^SudokuPad /, '').replace(/\s*\(dev\)$/i, '')
 const scriptName = (file) => nameOf(fs.readFileSync(path.join(__dirname, file), 'utf8'))
 const scriptFileByName = (name) => publishedScriptFiles().find((file) => scriptName(file) === name)
 const scriptFiles = () => publishedScriptFiles().filter((f) => !OTHER_SITE_SCRIPTS.includes(f))

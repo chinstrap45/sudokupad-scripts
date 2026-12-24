@@ -5,31 +5,28 @@
   color-scheme: light;
   /* The stream's banner purple. */
   --accent: #5f519e; --on-accent: #fff;
-  --blue: #a9d4f5; --pink: #f9b7c6; --yellow: #fcd598; --mint: #b1e6c6; --lavender: #c9b8f2; --peach: #fcbf98;
-  --blue-fill: #eaf4fd; --pink-fill: #fdeaef; --yellow-fill: #fff8eb; --mint-fill: #eefaf2; --lavender-fill: #f5f1fe; --peach-fill: #fff3ea;
+  --lavender: #c9b8f2; --lavender-fill: #f5f1fe;
+  /* Read by the link-preview card alone (docs/research/site/site-preview-card-screenshot.mjs). */
+  --pink: #f9b7c6; --yellow: #fcd598; --mint: #b1e6c6; --pink-fill: #fdeaef; --yellow-fill: #fff8eb; --mint-fill: #eefaf2;
   --accent-strong: #3f3577;
   --frame-bg: #fdfdf7; --frame-edge: #e9e4f7;
-  /* A sticker is a pastel border inside a white ring; one gap between stickers, measured ring to ring. */
-  --title-ring-width: 6px; --card-ring-width: 7px; --warn-ring-width: 5px;
-  --warn-stripe: #f5b52e; --warn-dark: #3d2a05; --warn-bg: #fff3d6; --install-ring-width: 4px;
-  --title-ring: 0 0 0 var(--title-ring-width) #fff, 0 6px 14px color-mix(in srgb, var(--accent) 25%, transparent);
-  --card-ring: 0 0 0 var(--card-ring-width) #fff, 0 8px 18px rgb(0 0 0 / .12);
-  --ring-gap: 14px;
+  --soft: #5d5670; --menu-line: #d9cff2; --menu-hover: #e6defa;
+  --warn-stripe: #f5b52e; --warn-dark: #3d2a05; --warn-bg: #fff3d6;
 }
 html { background: repeating-linear-gradient(118deg, #ffc9d2 0 90px, #ffe0bd 90px 180px, #fff3c0 180px 270px, #cff5dc 270px 360px, #cdeaff 360px 450px, #ddd2ff 450px 540px, #ffd4ea 540px 630px) fixed; }
-body { max-width: 72rem; margin: 0 auto; padding: 1.5rem; font: 1.0625rem/1.5 Nunito, system-ui, sans-serif; color: #3b3350; }
+body { max-width: 78rem; margin: 0 auto; padding: 1.5rem; font: 1.0625rem/1.5 Nunito, system-ui, sans-serif; color: #3b3350; }
 a { color: var(--accent); }
 h1, h2 { margin: 0 0 .5rem; font-family: Fredoka, sans-serif; font-weight: 600; color: var(--accent); }
 h1 { font-size: 2.6rem; letter-spacing: -.01em; }
 h2 { font-size: 1.2rem; }
 p { margin: 0 0 .5rem; }
-.install { display: inline-flex; align-items: center; gap: .55rem; padding: .6rem 1.4rem .6rem 1.1rem; border-radius: 999px; background: var(--accent); color: var(--on-accent); font-family: Fredoka, sans-serif; font-size: 1.05rem; font-weight: 600; text-decoration: none; box-shadow: 0 0 0 var(--install-ring-width) #fff, 0 3px 8px color-mix(in srgb, var(--accent) 35%, transparent); }
+.install { display: inline-flex; align-items: center; gap: .55rem; padding: .6rem 1.4rem .6rem 1.1rem; border-radius: 999px; background: var(--accent); color: var(--on-accent); font-family: Fredoka, sans-serif; font-size: 1.05rem; font-weight: 600; text-decoration: none; }
 .install::before { content: ""; width: 1.3em; height: 1.3em; background: currentColor; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3v12M6.5 9.5 12 15l5.5-5.5M4 17v3h16v-3'/%3E%3C/svg%3E") center / contain no-repeat; }
-.install:hover { filter: brightness(1.15); box-shadow: 0 0 0 var(--install-ring-width) #fff, 0 4px 10px color-mix(in srgb, var(--accent) 45%, transparent); }
+.install:hover { filter: brightness(1.15); }
 .install:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
-/* The dev homepage's warning sticker, edged in caution tape (build-site.js puts it there). */
-.warning { margin: .5rem 0 1rem; padding: 1rem 1.4rem; border: 10px solid transparent; border-image: repeating-linear-gradient(45deg, var(--warn-stripe) 0 14px, var(--warn-dark) 14px 28px) 10; background: var(--warn-bg); color: var(--warn-dark); font-size: 1.3rem; font-weight: 700; box-shadow: 0 0 0 var(--warn-ring-width) #fff; }
+/* The dev homepage's warning, edged in caution tape (build-site.js puts it there). */
+.warning { margin: .5rem 0 1rem; padding: 1rem 1.4rem; border: 10px solid transparent; border-image: repeating-linear-gradient(45deg, var(--warn-stripe) 0 14px, var(--warn-dark) 14px 28px) 10; background: var(--warn-bg); color: var(--warn-dark); font-size: 1.3rem; font-weight: 700; }
 
 /* slides.js adds the pager. */
 .slideshow { display: flex; flex-direction: column; }
@@ -54,46 +51,52 @@ p { margin: 0 0 .5rem; }
 .slide-pager button:active { transform: scale(.9); }
 .slide-pager button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 6px; }
 
-body.details { max-width: 62rem; margin: 2rem auto; padding: 1.5rem 2rem; background: #fff; border: 12px solid var(--lavender); border-radius: 30px; box-shadow: var(--card-ring); }
-.banner, .details h1 { background: var(--lavender-fill); border: 10px solid var(--lavender); border-radius: 24px; box-shadow: var(--title-ring); }
-.banner .credit { margin: .3rem 0 0; font-size: .85rem; }
-.details h1 { display: inline-block; padding: .6rem 1.4rem; }
-.details .back { font-size: .95rem; margin: .25rem 0 1rem; }
+/* The whole page is one sticker, a pastel border inside a white ring: the side menu (sync-menu.js writes it) beside the page's own text. */
+.page { display: grid; grid-template-columns: 20.75rem 1fr; background: #fff; border: 12px solid var(--lavender); border-radius: 30px; box-shadow: 0 0 0 7px #fff, 0 8px 18px rgb(0 0 0 / .12); }
+main { min-width: 0; padding: 2.2rem 2.6rem 1.2rem; }
+main > h1 { line-height: 1.1; overflow-wrap: anywhere; }
+main > footer { margin-top: 2.5rem; padding-top: 1rem; border-top: 1px solid var(--frame-edge); font-size: .95rem; }
+.menu { background: var(--lavender-fill); border-radius: 18px 0 0 18px; }
+/* It stays in view on a long page, and scrolls by itself in a window shorter than it is. */
+.menu-stay { position: sticky; top: 0; max-height: 100vh; box-sizing: border-box; overflow-y: auto; padding: 1.6rem 1rem 1.2rem; }
+.menu a { text-decoration: none; font-weight: 600; border-radius: 9px; }
+.menu .brand { display: block; margin-bottom: .8rem; padding: .32rem .7rem; font: 600 1.35rem/1.15 Fredoka, sans-serif; }
+.menu .item { display: flex; align-items: center; gap: .65rem; padding: .36rem .6rem; }
+.menu .item:hover { background: var(--menu-hover); }
+.menu .item[aria-current] { background: var(--accent); color: var(--on-accent); }
+.menu a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.menu svg { flex: none; width: 1.35rem; height: 1.35rem; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+.menu .box { margin-top: .6rem; padding: .85rem .5rem .5rem; background: #fff; border-radius: 16px; box-shadow: 0 0 0 1px var(--menu-line); }
+.menu .box > strong { display: block; margin: 0 .6rem .55rem; font: 600 1.05rem/1.2 Fredoka, sans-serif; color: var(--accent); }
+@media (max-width: 58rem) {
+  body { padding: 1rem; }
+  .page { grid-template-columns: 1fr; }
+  main { padding: 1.5rem; }
+  main > h1 { font-size: 2.1rem; }
+  .menu { border-radius: 18px 18px 0 0; }
+  .menu-stay { position: static; max-height: none; }
+  .menu .box { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(16.5rem, 100%), 1fr)); }
+  .menu .box > strong { grid-column: 1 / -1; }
+}
+
 .details .slide-caption { font-size: 1.25rem; }
-/* On a details page the frame takes the slides' own shape: the pictures stack in one grid cell at their own width (never larger), shrinking to fit a narrow window, so the frame is as wide and tall as the biggest. */
-.details .slideshow { display: grid; width: fit-content; max-width: 100%; }
-.details .slide-frame { display: grid; aspect-ratio: auto; padding: var(--slide-inset); }
-.details .slide-frame img { position: static; grid-area: 1 / 1; margin: 0; max-width: 100%; max-height: none; }
-/* The bar adds nothing to the slideshow's width, so the caption and pager sit under the frame at its width. */
-.details .slide-bar { contain: inline-size; }
+/* On a details page a frame is as wide as the text and as tall as its biggest picture: the pictures stack in one centered grid cell, each at its own size unless that is taller than 24rem or wider than the page. */
+.details .slideshow { display: grid; }
+.details .slide-frame { display: grid; place-items: center; aspect-ratio: auto; padding: var(--slide-inset); background: #fff; }
+.details .slide-frame img { position: static; grid-area: 1 / 1; margin: 0; max-width: 100%; max-height: 24rem; }
 .details .lede { font-size: 1.1rem; }
 .details .actions { margin: .75rem 0 1.5rem; }
 .details h2 { font-size: 1.35rem; margin: 2.25rem 0 .75rem; padding-top: 1.25rem; border-top: 1px solid var(--frame-edge); }
 .details .features { display: grid; grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr)); gap: 1rem 2rem; margin: 0; padding: 0; list-style: none; }
-.details .features li { background: var(--tile); border: 3px solid var(--tile-edge); border-radius: 16px; padding: .6rem .8rem; }
-.details .features li:nth-child(6n+1) { --tile: var(--blue-fill); --tile-edge: var(--blue); }
-.details .features li:nth-child(6n+2) { --tile: var(--pink-fill); --tile-edge: var(--pink); }
-.details .features li:nth-child(6n+3) { --tile: var(--yellow-fill); --tile-edge: var(--yellow); }
-.details .features li:nth-child(6n+4) { --tile: var(--mint-fill); --tile-edge: var(--mint); }
-.details .features li:nth-child(6n+5) { --tile: var(--lavender-fill); --tile-edge: var(--lavender); }
-.details .features li:nth-child(6n+6) { --tile: var(--peach-fill); --tile-edge: var(--peach); }
-.details .features strong { display: block; margin-bottom: .15rem; }
+/* A feature's name, not a bold word inside its text. */
+.details .features li > strong { display: block; margin-bottom: .15rem; }
 .details .features p { margin: 0; }
 .details .figure { margin: 1rem 0; }
 .details .figure img { display: block; max-width: 100%; height: auto; }
 .details .notes li { margin-bottom: .45rem; }
 .details .notes { padding-left: 1.4rem; }
-.details footer { margin: 2.5rem 0 1rem; padding-top: 1rem; border-top: 1px solid var(--frame-edge); font-size: .95rem; }
-
-/* The script cards of index.html. */
-.row { display: grid; grid-template-columns: 30rem 1fr; gap: 2rem; align-items: center; padding: 1.2rem 1.4rem; background: #fff; border: 12px solid var(--card); border-radius: 30px; box-shadow: var(--card-ring); }
-.row-text { max-width: 36rem; }
-.row h2 { font-size: 1.25rem; margin-bottom: .35rem; }
-.row-text p { margin-bottom: .75rem; }
 .actions { display: flex; align-items: center; gap: 1.25rem; flex-wrap: wrap; }
 .actions .trouble { font-size: .85rem; color: #555; }
-.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-@media (max-width: 44rem) { .row { grid-template-columns: 1fr; gap: .9rem; } }
 .details .filters { display: flex; flex-wrap: wrap; gap: .5rem; margin: 1rem 0 0; }
 .details .filters a { padding: .25rem .8rem; border: 3px solid var(--lavender); border-radius: 999px; background: var(--lavender-fill); text-decoration: none; }
 .details .filters a.current { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }

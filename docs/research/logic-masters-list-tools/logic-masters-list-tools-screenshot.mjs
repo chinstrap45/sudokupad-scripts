@@ -1,8 +1,8 @@
-// Takes docs/research/logic-masters-list-tools/logic-masters-list-tools.png, the homepage's picture of Logic Masters List Tools: the observation list's
+// Takes docs/research/logic-masters-list-tools/logic-masters-list-tools.png, the site's picture of Logic Masters List Tools: the observation list's
 // search with "Random from this search" beside the permanent link, the menu open and "Unobserve all solveds" beside the split button. Also three
-// pictures for review, beside it: the corner closed, a search being added from the menu and the Manage lists dialog. Every request is answered by
+// slides of its page, beside it: the corner closed, a search being added from the menu and the Manage lists dialog. Every request is answered by
 // this file's own routes or aborted, so nothing reaches logic-masters.de (AGENTS.md): the results, titles and authors are made up here.
-// 760 x 421 px, the homepage's picture frame. Run from the repo root:
+// A 760 x 475 px window at 2x, tall enough that the menu and the corner buttons stay clear of the results. Run from the repo root:
 // node docs/research/logic-masters-list-tools/logic-masters-list-tools-screenshot.mjs
 import { chromium } from 'playwright'
 import { readFileSync } from 'node:fs'
@@ -25,13 +25,13 @@ const searchHtml = ({ pathname, search }) => `<!doctype html><meta charset="utf-
 <h3 style="margin:0 0 4px">Extended search</h3>
 <p style="margin:0 0 12px;color:#444">89 entries have been found.</p>
 <table style="border-collapse:collapse;width:100%;background:#fff">${RESULTS.map(([title, author, state]) => `
-<tr style="border-bottom:1px solid #ddd"><td style="padding:8px"><a href="#">${title}</a><br><small style="color:#666">by ${author}</small></td><td style="padding:8px;color:#666">${state}</td></tr>`).join('')}
+<tr style="border-bottom:1px solid #ddd"><td style="padding:8px;width:42%"><a href="#">${title}</a><br><small style="color:#666">by ${author}</small></td><td style="padding:8px;color:#666">${state}</td></tr>`).join('')}
 </table>
 <div class="rp_navigation" style="margin-top:8px">Page 1 <a href="#">Page 2</a> <a href="#">Page 3</a> ...</div>
 <p class="rp_permalink" style="margin-top:8px"><a href="${pathname + search}">permanent link to this search</a></p></body>`
 
 const browser = await chromium.launch()
-const context = await browser.newContext({ viewport: { width: 760, height: 421 } })
+const context = await browser.newContext({ viewport: { width: 760, height: 475 }, deviceScaleFactor: 2 })
 await context.route('**/*', (route) => {
   const url = new URL(route.request().url())
   if (url.hostname !== HOST) return route.abort()

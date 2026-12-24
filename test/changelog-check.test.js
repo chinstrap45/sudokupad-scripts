@@ -104,7 +104,7 @@ describe('scriptFileByName', () => {
     assert.equal(scriptFileByName('Nope'), undefined)
   })
 
-  it('finds Penpa+ Redirect by the name the site gives it, not by its @name', () => {
+  it('finds Penpa+ Redirect by its @name, not by the one it had in penpa-edit', () => {
     assert.equal(scriptFileByName('Penpa+ Redirect'), 'penpa-redirect.user.js')
     assert.equal(scriptFileByName('Penpa+ to ChinStrap'), undefined)
   })

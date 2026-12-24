@@ -1,4 +1,4 @@
-// Takes docs/research/ui-tweaks/ui-tweaks.png, the homepage's picture of UI Tweaks (#1516): its options dialog, with every option
+// Takes docs/research/ui-tweaks/ui-tweaks.png, the site's picture of UI Tweaks (#1516): its options dialog, with every option
 // and the line under each, as it opens from SudokuPad's settings on the default settings (Chris, 2026-12-11; before that, the
 // controls side by side with and without the script). The dialog is centered on white in a frame of LEAD's shape. Mascot hidden.
 // Run from the repo root: node docs/research/ui-tweaks/ui-tweaks-screenshot.mjs

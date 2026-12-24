@@ -1,4 +1,4 @@
-// Takes docs/research/puzzle-history/puzzle-history-list.png, the homepage's picture of Puzzle History: its list of puzzles, with each
+// Takes docs/research/puzzle-history/puzzle-history-list.png, the site's picture of Puzzle History: its list of puzzles, with each
 // board's picture, state, difficulty stars and when it was last played (#1891). The puzzles are made up here, with invented titles and setters
 // that are no real person's, and played on the recorded SudokuPad so the script records them as it does for a player. Mascot hidden.
 // Run from the repo root: node docs/research/puzzle-history/puzzle-history-list-screenshot.mjs
@@ -21,8 +21,9 @@ const PUZZLES = [
   { name: 'ridge', title: 'The Long Ridge', setter: 'Invented Name', given: 26, days: 9, level: 5, estimated: false }
 ]
 
+// Wide, because the dialog sits over the board at the left and the picture is centered on it.
 const browser = await chromium.launch()
-const context = await browser.newContext({ ...PICTURE_CONTEXT, viewport: { width: 1200, height: 900 }, deviceScaleFactor: LEAD_SCALE, locale: 'en-US' })
+const context = await browser.newContext({ ...PICTURE_CONTEXT, viewport: { width: 2100, height: 900 }, deviceScaleFactor: LEAD_SCALE, locale: 'en-US' })
 const { p, errors } = await newPage(context)
 await answerTagManager(p)
 await installAtIdle(p, ['puzzle-history.user.js'])
@@ -80,7 +81,7 @@ await openScriptDialog(p, 'Puzzle History', PUZZLE_HISTORY_DIALOG)
 await p.locator(`${PUZZLE_HISTORY_DIALOG} li a`).first().waitFor()
 await p.locator(`${PUZZLE_HISTORY_DIALOG} .puzzle-history-picture img`).last().waitFor()
 await p.mouse.move(0, 0)
-// The dialog, with the page around it, in the card's 16:10, centered on the dialog.
+// The dialog, with the page around it, in the frame's 16:10, centered on the dialog.
 const box = await p.locator('.dialog').boundingBox()
 const height = Math.max(box.height + 40, (box.width + 40) * LEAD[1] / LEAD[0])
 const width = height * LEAD[0] / LEAD[1]

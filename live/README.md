@@ -50,7 +50,7 @@ except its `@version`, and a `const VERSION = '...'` line (`var` in a built file
 bump the build makes to its root file select nothing.
 
 A path under `docs/`, `test/`, `.github/`, `hooks/`, `types/` or `lib/`, any `*.md`, a `live/` file no live file loads (`watch.mjs`, `look.mjs`, `fuzz/`), `LICENSE`,
-`.gitignore`, `build.js`, `sync-slides.js`, `site-pages.js`, `landing-ref.js`, `perf-baseline.json`, `changelog-check.js`, `changelog-history.json`, `typecheck.js`, `tsconfig.json` and
+`.gitignore`, `build.js`, `sync-menu.js`, `sync-slides.js`, `site-pages.js`, `landing-ref.js`, `perf-baseline.json`, `changelog-check.js`, `changelog-history.json`, `typecheck.js`, `tsconfig.json` and
 `tsconfig.tools.json` touch no live file by themselves: their tests run in `npm test` and `npm run lint`. A `lib/` module a script imports still selects that script's files, as above.
 A path it cannot place widens the run to every live file, and says which path: `package-lock.json` (a new Playwright is a new Chromium), `.nvmrc`, a new top-level directory. Its last line says `(narrowed: <k> of <n> live files)` or `(widened: <path> ...)`, and an empty selection prints
 `no live file touched`, never nothing. A file it cannot read (anything but "no such file") stops it with the error. `--list` prints the files one per line and runs none. The run goes through `npm run test:live:files`, so it has the time limit and the width cap.
