@@ -305,8 +305,9 @@ describe('with Adjustable Grid Labels', { concurrency: false }, () => {
   it('a change to the labels still draws', async () => {
     await countDraws(p)
     await p.evaluate(() => {
-      const text = document.querySelector('#adjustable-grid-labels text')
-      text.textContent = 'Z'
+      // A label put in the group beside the bands: a change in the same group that is no highlight.
+      const group = document.getElementById('adjustable-grid-labels')
+      group.append(document.createElementNS('http://www.w3.org/2000/svg', 'text'))
     })
     assert.equal(await settle(async () => (await draws(p)).calls > 0, true), true)
   })
