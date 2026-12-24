@@ -2,9 +2,10 @@ import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
-import { changedPaths, installersOf, isAbsent, libImportersOf, liveFilesIn, NO_LIVE_DIRS, NO_LIVE_FILES, plan, planFor, reachOf, referencesOf, runLiveFiles, selectLiveFiles } from './changed.mjs'
+import { changedPaths, commentOnlyPaths, isAbsent, isCommentOnly, libImportersOf, liveFilesIn, NO_LIVE_DIRS, NO_LIVE_FILES, plan, planFor, reachOf, referencesOf, runLiveFiles, selectLiveFiles } from './changed.mjs'
 
 // The two tables of every script, which select the top-level live files only (#1276).
 const TABLES = ['live/scripts.mjs', 'live/all-scripts.mjs']
@@ -88,64 +89,23 @@ describe('reachOf', () => {
   })
 })
 
-describe('installersOf', () => {
-  const installers = (files) => {
-    const read = (path) => files[path] ?? null
-    const roots = Object.keys(files).filter((f) => f.endsWith('.live.mjs'))
-    return [...installersOf(roots, reachOf(roots, read), read)].sort()
-  }
-
-  it('names a live file that calls a helper reading the whole list, through the SCRIPT_FILES or the SCRIPTS table', () => {
-    assert.deepEqual(installers({
-      'live/a.live.mjs': "import { installAll } from './p.mjs'\ndescribe('x', () => { installAll(page) })",
-      'live/b.live.mjs': "import { SCRIPT_FILES } from './s.mjs'\nrulesPage(size, SCRIPT_FILES)",
-      'live/c.live.mjs': "import { openWithAll } from './t.mjs'\nawait openWithAll(browser())",
-      'live/p.mjs': 'export async function installAll (p) {\n  const files = SCRIPT_FILES.filter(Boolean)\n}',
-      'live/t.mjs': 'const FILES = SCRIPTS.map((script) => script.file)\nexport async function openWithAll (b) {\n  return openWith(b, FILES)\n}',
-      'live/s.mjs': 'export const SCRIPT_FILES = scriptFiles()'
-    }), ['live/a.live.mjs', 'live/b.live.mjs', 'live/c.live.mjs'])
-  })
-
-  it('follows a helper that calls another helper, however deep, and a constant holding the list', () => {
-    assert.deepEqual(installers({
-      'live/a.live.mjs': "import { attack } from './h.mjs'\nattack(page)",
-      'live/b.live.mjs': "const ORDERS = [['a', SCRIPT_FILES]]\ndescribe('x', () => ORDERS.forEach(run))",
-      'live/h.mjs': "import { loadScripts } from './t.mjs'\nexport async function attack (p) {\n  await loadScripts(p)\n}",
-      'live/t.mjs': 'const FILES = SCRIPTS.map((script) => script.file)\nexport async function loadScripts (p) {\n  await addScripts(p, FILES)\n}'
-    }), ['live/a.live.mjs', 'live/b.live.mjs'])
-  })
-
-  it('names no live file that only imports another export of a helper module, or reads SCRIPT_FILES as names, or mentions a helper in a comment', () => {
-    assert.deepEqual(installers({
-      'live/a.live.mjs': "import { openPuzzleId, NOTICE_BAR } from './p.mjs'\nimport { isSkipLine } from './g.mjs'\n// installAll(page) is not called here\nopenPuzzleId(page)",
-      'live/p.mjs': "export const NOTICE_BAR = '#n'\nexport const openPuzzleId = async (p) => p\nexport async function installAll (p) {\n  return SCRIPT_FILES\n}",
-      'live/g.mjs': 'export const isSkipLine = (text) => SCRIPT_FILES.map((f) => f).includes(text) && SCRIPT_FILES.includes(text)'
-    }), [])
-  })
-})
-
 describe('selectLiveFiles', () => {
   const liveFiles = ['live/startup.live.mjs', 'live/pen-tool-extras/pen.live.mjs', 'live/pen-tool-extras/pen-two.live.mjs', 'live/dark-page/dark.live.mjs', 'live/site-slideshow.live.mjs', 'live/logic-masters-puzzle-preview/lm.live.mjs']
   const reach = new Map(liveFiles.map((f) => [f, new Set(['live/session.mjs'])]))
   reach.get('live/dark-page/dark.live.mjs').add('live/dark-page/dark-fixtures.mjs')
   reach.get('live/startup.live.mjs').add('script-registry.js')
-  const scripts = ['pen-tool-extras.user.js', 'dark-page.user.js']
-  const select = (...changed) => selectLiveFiles({ changed, liveFiles, reach, scripts })
+  reach.get('live/pen-tool-extras/pen.live.mjs').add('dark-page.user.js')
+  const full = (changed, more = {}) => selectLiveFiles({ changed, liveFiles, reach, ...more })
+  const select = (...changed) => { const { files, widenedBy } = full(changed); return { files, widenedBy } }
 
   it('selects a changed live file, and nothing for a deleted one', () => {
     assert.deepEqual(select('live/startup.live.mjs'), { files: ['live/startup.live.mjs'], widenedBy: null })
     assert.deepEqual(select('live/gone.live.mjs'), { files: [], widenedBy: null })
   })
 
-  it('selects a changed script\'s own live folder and every top-level live file, which load every script', () => {
-    assert.deepEqual(select('pen-tool-extras.user.js').files, ['live/pen-tool-extras/pen-two.live.mjs', 'live/pen-tool-extras/pen.live.mjs', 'live/site-slideshow.live.mjs', 'live/startup.live.mjs'])
-  })
-
-  it('selects the live files that install every SudokuPad script for a change to any SudokuPad script, and for no other script', () => {
-    const installers = new Set(['live/dark-page/dark.live.mjs'])
-    const pick = (...changed) => selectLiveFiles({ changed, liveFiles, reach, scripts, installers }).files
-    assert.ok(pick('pen-tool-extras.user.js').includes('live/dark-page/dark.live.mjs'))
-    assert.deepEqual(pick('logic-masters-puzzle-preview.user.js'), ['live/logic-masters-puzzle-preview/lm.live.mjs'])
+  it('selects a changed script\'s own live folder and no top-level file, nor a suite that names the script (#1932)', () => {
+    assert.deepEqual(select('pen-tool-extras.user.js').files, ['live/pen-tool-extras/pen-two.live.mjs', 'live/pen-tool-extras/pen.live.mjs'])
+    assert.deepEqual(select('dark-page.user.js').files, ['live/dark-page/dark.live.mjs'])
   })
 
   it('selects only the folder of a script that is not a SudokuPad one, and nothing for the frozen handover', () => {
@@ -155,22 +115,25 @@ describe('selectLiveFiles', () => {
 
   it('selects the live files whose references reach a changed helper, however deep', () => {
     assert.deepEqual(select('live/dark-page/dark-fixtures.mjs').files, ['live/dark-page/dark.live.mjs'])
-    assert.deepEqual(select('live/session.mjs').files, [...liveFiles].sort())
     assert.deepEqual(select('script-registry.js').files, ['live/startup.live.mjs'])
   })
 
-  it('selects only the top-level live files for a change to a script table, though every live file reaches it', () => {
-    const tableReach = new Map(liveFiles.map((f) => [f, new Set(TABLES)]))
-    const pick = (...changed) => selectLiveFiles({ changed, liveFiles, reach: tableReach, scripts })
-    for (const table of TABLES) {
-      assert.deepEqual(pick(table), { files: ['live/site-slideshow.live.mjs', 'live/startup.live.mjs'], widenedBy: null }, table)
-    }
+  it('selects no importer of a helper more than the limit import, and names the helper with its count (#1932)', () => {
+    assert.deepEqual(full(['live/session.mjs'], { helperLimit: 5 }), { files: [], widenedBy: null, leftOut: [{ path: 'live/session.mjs', importers: 6 }], commentOnly: [] })
+    assert.deepEqual(full(['live/session.mjs'], { helperLimit: 6 }).files, [...liveFiles].sort())
+    assert.equal(full(['live/session.mjs']).leftOut.length, 0, 'the limit is ten by default')
   })
 
-  it('takes a script\'s folder from its own changed script, not from a table changed beside it', () => {
-    const tableReach = new Map(liveFiles.map((f) => [f, new Set(['live/scripts.mjs'])]))
-    const { files } = selectLiveFiles({ changed: ['live/scripts.mjs', 'pen-tool-extras.user.js'], liveFiles, reach: tableReach, scripts })
-    assert.deepEqual(files, ['live/pen-tool-extras/pen-two.live.mjs', 'live/pen-tool-extras/pen.live.mjs', 'live/site-slideshow.live.mjs', 'live/startup.live.mjs'])
+  it('leaves a script table\'s importers out the same way, and takes a script\'s folder from its own change (#1932)', () => {
+    const tableReach = new Map(liveFiles.map((f) => [f, new Set(TABLES)]))
+    const pick = (changed, more) => selectLiveFiles({ changed, liveFiles, reach: tableReach, helperLimit: 2, ...more })
+    for (const table of TABLES) assert.deepEqual(pick([table]).files, [], table)
+    assert.deepEqual(pick(['live/scripts.mjs', 'pen-tool-extras.user.js']).files, ['live/pen-tool-extras/pen-two.live.mjs', 'live/pen-tool-extras/pen.live.mjs'])
+  })
+
+  it('skips a path in the comment-only set, names it, and does not widen for it (#1932)', () => {
+    const { files, commentOnly, widenedBy } = full(['pen-tool-extras.user.js', 'surprise.txt'], { commentOnly: new Set(['pen-tool-extras.user.js', 'surprise.txt']) })
+    assert.deepEqual({ files, commentOnly, widenedBy }, { files: [], commentOnly: ['pen-tool-extras.user.js', 'surprise.txt'], widenedBy: null })
   })
 
   it('selects the page checks for a change under site/', () => {
@@ -182,11 +145,12 @@ describe('selectLiveFiles', () => {
     assert.deepEqual(select('node-test.js').files, ['live/startup.live.mjs'])
   })
 
-  it('selects a script\'s live files for a change under its src/ folder, and for a shared module its source imports', () => {
+  it('selects a script\'s live folder for a change under its src/ folder, and for a shared module its source imports, with its rebuilt root file (#1932)', () => {
     const libImporters = new Map([['lib/colors.js', ['dark-page.user.js']]])
-    const pick = (...changed) => selectLiveFiles({ changed, liveFiles, reach, scripts, libImporters })
+    const pick = (...changed) => { const { files, widenedBy } = full(changed, { libImporters }); return { files, widenedBy } }
     assert.deepEqual(pick('src/dark-page/page-css.js'), select('dark-page.user.js'))
     assert.deepEqual(pick('lib/colors.js'), select('dark-page.user.js'))
+    assert.deepEqual(pick('lib/colors.js', 'dark-page.user.js'), select('dark-page.user.js'))
     assert.deepEqual(pick('lib/other.js'), { files: [], widenedBy: null }, 'a module no built script imports touches none')
   })
 
@@ -213,15 +177,65 @@ describe('selectLiveFiles', () => {
   })
 })
 
+describe('isCommentOnly (#1932)', () => {
+  const same = (a, b) => assert.equal(isCommentOnly(a, b), true)
+  const differ = (a, b) => assert.equal(isCommentOnly(a, b), false)
+
+  it('is true when only whole comment lines and blank lines differ, line comments and block comments alike', () => {
+    same('const a = 1\n// old\nconst b = 2', 'const a = 1\n\n// new note\n// more\nconst b = 2')
+    same('const a = 1\n/* one */\nconst b = 2', 'const a = 1\n/*\n * two\n * lines\n */\nconst b = 2')
+    same('/** @param {number} x */\nf(x)', '/** @param {string} x */\nf(x)')
+  })
+
+  it('is false when a code line differs, and for a line holding code and a trailing comment, whose comment counts as code', () => {
+    differ('const a = 1', 'const a = 2')
+    differ('const a = 1 // one', 'const a = 1 // two')
+    differ('f() /* one */', 'f() /* two */')
+    differ('/* c */ f(1)', '/* c */ f(2)')
+    differ('a()\n/* c */ b()', 'a()\n/* d */ b()')
+    differ('a()', 'a()\nb()')
+  })
+
+  it('reads a userscript header as code, except @version, and a const VERSION line as the version only', () => {
+    const head = (extra, version) => `// ==UserScript==\n// @name  A\n// @version ${version}\n${extra}// ==/UserScript==\nconst VERSION = '${version}'\nrun()`
+    same(head('', '1.0.1'), head('', '1.0.2'))
+    differ(head('', '1.0.1'), head('// @match https://x/*\n', '1.0.1'))
+    differ(head('', '1.0.1').replace('run()', 'run(1)'), head('', '1.0.2'))
+  })
+})
+
+describe('commentOnlyPaths (#1932)', () => {
+  const git = (cwd, ...args) => execFileSync('git', args, { cwd, encoding: 'utf8' })
+
+  it('names the changed .js and .mjs files whose changes since the ref are comments only, and no new, deleted or other file', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'comment-only-'))
+    try {
+      git(dir, 'init', '-q', '-b', 'dev')
+      git(dir, 'config', 'user.email', 't@example.com')
+      git(dir, 'config', 'user.name', 't')
+      writeFileSync(join(dir, 'a.js'), 'const a = 1\n// c\n')
+      writeFileSync(join(dir, 'b.mjs'), 'const b = 1\n')
+      writeFileSync(join(dir, 'gone.js'), '// c\n')
+      writeFileSync(join(dir, 'n.md'), 'x\n')
+      git(dir, 'add', '.')
+      git(dir, 'commit', '-q', '-m', 'base')
+      writeFileSync(join(dir, 'a.js'), 'const a = 1\n// changed\n// more\n')
+      writeFileSync(join(dir, 'b.mjs'), 'const b = 2\n')
+      rmSync(join(dir, 'gone.js'))
+      writeFileSync(join(dir, 'n.md'), 'y\n')
+      writeFileSync(join(dir, 'new.js'), '// c\n')
+      assert.deepEqual(commentOnlyPaths('HEAD', ['a.js', 'b.mjs', 'gone.js', 'n.md', 'new.js'], dir), ['a.js'])
+    } finally { rmSync(dir, { recursive: true, force: true }) }
+  })
+})
+
 describe('selectLiveFiles with wholeScripts: the slice scope (#1698)', () => {
   const liveFiles = ['live/startup.live.mjs', 'live/dark-page/dark.live.mjs', 'live/pen-tool-extras/pen.live.mjs', 'live/pen-tool-extras/pen-two.live.mjs', 'live/site-slideshow.live.mjs']
   const reach = new Map(liveFiles.map((f) => [f, new Set([f])]))
   reach.get('live/pen-tool-extras/pen.live.mjs').add('dark-page.user.js').add('lib/colors.js')
   reach.get('live/startup.live.mjs').add('live/session.mjs')
-  const scripts = ['pen-tool-extras.user.js', 'dark-page.user.js']
-  const installers = new Set(['live/pen-tool-extras/pen-two.live.mjs'])
   const libImporters = new Map([['lib/colors.js', ['dark-page.user.js']]])
-  const select = (...changed) => selectLiveFiles({ changed, liveFiles, reach, scripts, installers, libImporters, wholeScripts: true })
+  const select = (...changed) => { const { files, widenedBy } = selectLiveFiles({ changed, liveFiles, reach, libImporters, wholeScripts: true }); return { files, widenedBy } }
 
   it('selects every live file of a changed script\'s folder and no other, not the suites that name or install it', () => {
     for (const path of ['dark-page.user.js', 'src/dark-page/page-css.js', 'lib/colors.js']) {
@@ -322,14 +336,13 @@ describe('the real tree', () => {
     assert.ok(liveFilesIn().every((f) => f.endsWith('.live.mjs')))
   })
 
-  it('maps a script to its folder, the top-level files and startup', () => {
+  it('maps a script to its own folder only, no top-level file (#1932)', () => {
     const { files } = pick('pen-tool-extras.user.js')
-    assert.ok(files.includes('live/startup.live.mjs'))
-    assert.ok(files.some((f) => f.startsWith('live/pen-tool-extras/')))
-    assert.ok(!files.some((f) => f.startsWith('live/auto-rules-resizer/')))
+    assert.ok(files.length > 0)
+    assert.ok(files.every((f) => f.startsWith('live/pen-tool-extras/')), `${files.length} files`)
   })
 
-  it('selects only a Logic Masters script\'s own folder for a change to it, on SudokuPad\'s live files', () => {
+  it('selects only a Logic Masters script\'s own folder for a change to it', () => {
     for (const name of ['logic-masters-puzzle-preview', 'logic-masters-list-tools']) {
       const { files } = pick(`${name}.user.js`)
       assert.ok(files.length > 0, name)
@@ -337,36 +350,27 @@ describe('the real tree', () => {
     }
   })
 
-  it('selects a suite in another script\'s folder that names the changed script by bare name', () => {
-    assert.ok(pick('dark-page.user.js').files.some((f) => f.startsWith('live/pen-tool-extras/')))
+  it('selects no importer of live/board.mjs, which more than ten live files import, and names it with its count (#1932)', () => {
+    const { files, leftOut } = pick('live/board.mjs')
+    assert.deepEqual(files, [])
+    assert.equal(leftOut.length, 1)
+    assert.equal(leftOut[0].path, 'live/board.mjs')
+    assert.ok(leftOut[0].importers > 10)
   })
 
-  it('selects the suites that install every SudokuPad script, wherever they are, for a change to a SudokuPad script, and not for a Logic Masters one', () => {
-    const { files } = pick('text-anywhere.user.js')
-    for (const f of ['live/adjustable-grid-labels/adjustable-grid-labels.live.mjs', 'live/attacks-replay.live.mjs', 'live/attacks-puzzle-shapes.live.mjs', 'live/attacks-puzzle-changes.live.mjs', 'live/dark-page/dark-page.live.mjs']) assert.ok(files.includes(f), f)
-    assert.equal(pick('logic-masters-list-tools.user.js').files.length, 1)
+  it('leaves out the importers of session.mjs, script-registry.js and a script table, none of which selects a live file (#1932)', () => {
+    for (const path of ['live/session.mjs', 'script-registry.js', ...TABLES]) {
+      const { files, leftOut } = pick(path)
+      assert.deepEqual([files, leftOut.map((l) => l.path)], [[], [path]], path)
+    }
   })
 
-  it('selects, for a changed script-registry.js, every live file that imports session.mjs, which requires it', () => {
-    const { files } = pick('script-registry.js')
-    const naming = liveFilesIn().filter((f) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8').includes('session.mjs'))
-    assert.ok(naming.length > 20)
-    assert.deepEqual(naming.filter((f) => !files.includes(f)), [])
-  })
-
-  it('maps a shared helper to everything that loads it', () => {
-    assert.ok(pick('live/session.mjs').files.includes('live/startup.live.mjs'))
-    assert.ok(pick('live/board.mjs').files.length > 5)
-    assert.ok(pick('live/board.mjs').files.length < liveFilesIn().length)
-  })
-
-  it('maps a script table to the top-level live files only, and a table with a script to that script\'s folder too', () => {
-    const topLevel = liveFilesIn().filter((f) => !f.slice('live/'.length).includes('/'))
-    for (const table of TABLES) assert.deepEqual(pick(table), { files: topLevel, widenedBy: null, total: liveFilesIn().length }, table)
-    const { files } = pick(...TABLES, 'auto-color-cells.user.js')
-    assert.deepEqual(files, pick('auto-color-cells.user.js').files)
-    assert.ok(files.some((f) => f.startsWith('live/auto-color-cells/')))
-    assert.ok(!files.some((f) => f.startsWith('live/pen-tool-extras/')))
+  it('selects, for a lib/ edit and its rebuilt root files, only the folders of the scripts that import it (#1932)', () => {
+    const importers = libImportersOf(createRequire(import.meta.url)('../script-registry.js').SOURCE_FOLDERS).get('lib/hold-to-edit.js')
+    assert.ok(importers.length > 0)
+    const { files } = pick('lib/hold-to-edit.js', ...importers)
+    assert.ok(files.length > 0)
+    assert.deepEqual(files, [...new Set(importers.flatMap((root) => liveFilesIn().filter((f) => f.startsWith(`live/${root.replace('.user.js', '')}/`))))].sort())
   })
 
   it('maps site/ to the slideshow check, and docs to nothing', () => {
