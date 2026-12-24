@@ -572,7 +572,7 @@ describe('Puzzle History', { concurrency: 3 }, () => {
     await addScripts(late, ['puzzle-history.user.js'])
     await closeDialogWith(late, 'View Solution', '.dialog')
     await openDialog(late)
-    assert.deepEqual((await rowTexts(late)).map(([title, , state]) => [title, state]), [['Nearly solved', 'Solved']])
+    assert.deepEqual((await rowTexts(late)).map(([title, setter, state]) => [title, setter, state]), [['Nearly solved', 'by Sol', 'Solved']])
     assert.deepEqual(errors, [])
   }))
 

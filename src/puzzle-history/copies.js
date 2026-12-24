@@ -68,17 +68,21 @@ export function savedMoves (text) {
   return JSON.stringify(actions ? { ...moves, replay: actions } : moves)
 }
 
-// A short mark of a saved progress's moves, which a removal's marker holds in place of the replay (#1944). `savedMoves` of a text, hashed, as `pictures.js`
-// marks a replay. Applied to a mark, or to a marker saved before, which holds the progress without its `time`, it gives the mark of those moves. Null for a
-// text that is not JSON.
+// A 32-bit hash of a text, for the short marks of a replay and of moves.
+/** @param {string} text */
+export function hashOf (text) {
+  let hash = 0
+  for (let i = 0; i < text.length; i++) hash = (Math.imul(hash, 31) + text.charCodeAt(i)) | 0
+  return hash
+}
+
+// The short mark a removal's marker holds in place of the replay (#1944). A mark, or a marker saved before, which holds the progress without its `time`,
+// gives the mark of those moves. Null for a text that is not JSON.
 /** @param {string} text */
 export function movesMark (text) {
   if (text.startsWith(MARK_PREFIX)) return text
   const moves = savedMoves(text)
-  if (moves === null) return null
-  let hash = 0
-  for (let i = 0; i < moves.length; i++) hash = (Math.imul(hash, 31) + moves.charCodeAt(i)) | 0
-  return `${MARK_PREFIX}${moves.length}.${hash}`
+  return moves === null ? null : `${MARK_PREFIX}${moves.length}.${hashOf(moves)}`
 }
 const MARK_PREFIX = 'm:'
 

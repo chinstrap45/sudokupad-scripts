@@ -17,7 +17,7 @@ import { offerRestore, RESTORE_BAR_CLASS } from './restore-bar.js'
 import { addTopButton, TOP_BUTTON_CLASS } from './top-button.js'
 
 // GM_info is not granted, so the script cannot read @version; keep this equal to it.
-const VERSION = '0.1.68'
+const VERSION = '0.1.69'
 // A plain string constant on its own line, which guardId matches.
 const SCRIPT_ID = 'puzzle-history'
 const SCRIPT_NAME = 'Puzzle History'
@@ -81,8 +81,8 @@ function startBackups () {
   // Copies, then draws the open puzzle's picture, which nothing has to wait for. The answer is for the list, to show the picture once drawn.
   let ensureRecord = () => {}
   const copyAndDraw = () => {
-    ensureRecord()
     copy()
+    ensureRecord()
     if (!toldFull && hasRefused()) {
       toldFull = true
       tellFull()

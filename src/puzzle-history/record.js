@@ -1,10 +1,11 @@
 // What Puzzle History records of a puzzle while it is open: its title, setter and link, and that SudokuPad said it is solved.
-import { recordOf, saveRecord } from './backups.js'
+import { backupOf, recordOf, saveRecord } from './backups.js'
+import { progressKey } from './copies.js'
 
 /** @typedef {ReturnType<typeof import('../../lib/sudokupad.js').createGuard>} Guard */
 
-// Returns a function that writes the open puzzle's record again when it has none with a link: Remove deletes the record, and a move made
-// since brings the copy back but loads nothing that would write it (#1945).
+// Returns a function that writes the open puzzle's record again when it has a copy and no record with a link: Remove deletes the record, and a
+// move made since brings the copy back but loads nothing that would write it (#1945). A removed puzzle with no copy keeps no record.
 /** @param {Guard} guard */
 export function recordPuzzles (guard) {
   const feature = guard.features.records
@@ -27,7 +28,9 @@ export function recordPuzzles (guard) {
   app.puzzle.on('loaded', feature.bind(opened))
   // The puzzle may have loaded before this ran, and its "already solved" dialog been shown: SudokuPad shows it on this condition.
   opened()
-  const ensure = feature.bind(() => { if (recordOf(String(app.puzzle.puzzleId))?.link === undefined) opened() })
   if (app.puzzle.currentPuzzle && Framework.getSetting('hidesolved') && app.puzzle.isCompleted()) record({ solved: true })
-  return ensure
+  return feature.bind(() => {
+    const id = String(app.puzzle.puzzleId)
+    if (backupOf(progressKey(id)) && recordOf(id)?.link === undefined) opened()
+  })
 }

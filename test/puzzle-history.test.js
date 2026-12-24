@@ -315,6 +315,10 @@ test('a record removed while its puzzle is open is written again by the next cop
   store.set('progress_abc', { v: 0, data: { text: progress(5), time: 5 } })
   removePuzzles([{ id: 'abc', href: '', time: 5 }])
   assert.equal(recordOf('abc'), undefined)
+  // No move yet, so no copy: no record either.
+  ensureRecord()
+  assert.equal(recordOf('abc'), undefined)
+  store.set('progress_abc', { v: 0, data: { text: progress(9), time: 9 } })
   ensureRecord()
   assert.deepEqual([recordOf('abc').title, recordOf('abc').setter], ['T', 'A'])
   // Solved before the record came back: the solved mark has no title with it, and the title is added.

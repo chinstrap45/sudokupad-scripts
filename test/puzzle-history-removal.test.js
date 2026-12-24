@@ -28,6 +28,7 @@ const LIMIT = 50e6
 
 // Fills the store so that `left` bytes remain under the limit.
 const fill = (backups, left) => {
+  // Two passes: the size of the filler's own key and JSON escaping are only known once it is set.
   gm.delete('filler')
   backups.budget.forget()
   const base = backups.budget.total()
@@ -54,7 +55,7 @@ test('removing a puzzle frees most of what it held, and a marker already stored 
   site.set('progress_abc', progress(600, big + 'more'))
   backups.copier(new Set())()
   assert.equal(GM('progress_abc').data.time, 600)
-  // A marker the current version wrote, holding the whole progress.
+  // A marker saved before this change, holding the whole progress.
   reset(backups)
   gm.set('removed_abc', { v: 0, data: { time: 100, keys: ['progress_abc'], moves: JSON.stringify({ puzzleId: 'abc', replay: big }) } })
   site.set('progress_abc', progress(500, big))
@@ -135,4 +136,34 @@ test('loading a file offers a copy again whether or not it was dismissed, and wi
   site.set('progress_abc', progress(900, 'c'))
   backups.loadPuzzles([entry])
   assert.equal(backups.pendingTime('abc'), undefined)
+})
+
+test('with the storage full, removing one puzzle makes room for another puzzle\'s refused progress', async (t) => {
+  const backups = await import('../src/puzzle-history/backups.js')
+  t.after(() => reset(backups))
+  const big = 'x'.repeat(5000)
+  gm.set('progress_abc', copyOf(100, big))
+  site.set('progress_def', JSON.stringify({ puzzleId: 'def', time: 200, replay: 'y'.repeat(3000) }))
+  fill(backups, 100)
+  backups.copier(new Set())()
+  assert.equal(backups.hasRefused(), true)
+  backups.removePuzzles([row(100)])
+  backups.copier(new Set())()
+  assert.equal(backups.backupOf('progress_def')?.time, 200)
+  assert.equal(backups.hasRefused(), false)
+})
+
+test('a refused save newer than the file\'s copy is still copied after the file loads', async (t) => {
+  const backups = await import('../src/puzzle-history/backups.js')
+  t.after(() => reset(backups))
+  gm.set('progress_abc', copyOf(100, 'a'))
+  site.set('progress_abc', progress(300, 'a'.repeat(3000)))
+  fill(backups, 200)
+  backups.copier(new Set())()
+  assert.equal(backups.hasRefused(), true)
+  gm.delete('filler')
+  backups.budget.forget()
+  backups.loadPuzzles([{ id: 'abc', progress: { text: progress(200, 'b'), time: 200 }, record: {} }])
+  backups.copier(new Set())()
+  assert.equal(backups.backupOf('progress_abc')?.time, 300)
 })
