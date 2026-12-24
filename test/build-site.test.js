@@ -365,6 +365,7 @@ test("the repo's own tree, as both checkouts, builds a dev copy of every publish
   }
   const prodPages = fs.readdirSync(out).filter((name) => name.endsWith('.html'))
   assert.ok(prodPages.includes('changelog.html'))
+  for (const name of ['changelog.html', 'dev/changelog.html']) assert.match(read(name), /<h2>[\s\S]*<h3>[\s\S]*<li>/, `${name} lists nothing: is changelog-history.json there?`)
   for (const name of prodPages) {
     for (const file of DEV_SCRIPTS) {
       assert.ok(!read(name).includes(file.replace(/\.user\.js$/, '')) && !read(name).includes(scriptName(file)), `prod's ${name} names ${file}, a DEV_SCRIPTS script`)
@@ -411,4 +412,10 @@ test("a changelog entry naming no script its own checkout publishes stops the bu
   const read = build(t, withChangelog(t, 'prod', CHANGELOG), withChangelog(t, 'dev', uno, renamed))
   assert.ok(read('changelog.html').includes('<h3>One</h3>'))
   assert.ok(read('dev/changelog.html').includes('<h3>Uno</h3>'))
+})
+
+test('a changelog section with no heading stops the build', (t) => {
+  const result = run(checkout(t, 'prod'), withChangelog(t, 'dev', [{ header: 'December 2026', scripts: [] }]), path.join(tempDir(t), 'out'))
+  assert.equal(result.status, 1)
+  assert.match(result.stderr, /changelog-history\.json: a section has no heading/)
 })

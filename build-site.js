@@ -125,28 +125,24 @@ function copySite (checkout, to, pages, rewrite, omit = []) {
 
 const HISTORY_FILE = 'changelog-history.json'
 
-// The heading a change to every SudokuPad script goes under.
+// The `script` value of a change to every SudokuPad script.
 const ALL_SCRIPTS = 'All SudokuPad scripts'
 
-// A checkout's changelog, newest first: changelog-history.json, [{ heading, scripts: [{ script, new, changes: [sentence] }] }], written by hand and
-// approved by Chris (#1994). A script in `leaveOut` is left out, and a heading with none left. A name that is no published script stops the build.
-function changelogSections (checkout, fileByName, leaveOut) {
+// changelog-history.json, newest first: [{ heading, scripts: [{ script, new, changes: [sentence] }] }] (docs/agents/site.md § The changelog page).
+// Names are read from the checkout's own files: prod's page is built from what main publishes and calls it, not dev's.
+function changelogSections (checkout, leaveOut) {
   const file = path.join(checkout, HISTORY_FILE)
   // main has none until the first promotion that ships it.
   const sections = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : []
-  return sections.map(({ heading, scripts }) => ({
-    heading,
-    scripts: scripts.filter(({ script }) => {
-      if (script !== ALL_SCRIPTS && fileByName(script) === undefined) throw new Error(`${HISTORY_FILE}: "${script}" (${heading}) names no published script`)
-      return !leaveOut.includes(fileByName(script))
+  const files = new Map(registryOf(checkout).publishedScriptFiles().map((name) => [nameOf(fs.readFileSync(path.join(checkout, name), 'utf8')), name]))
+  return sections.map(({ heading, scripts }) => {
+    if (!heading) throw new Error(`${HISTORY_FILE}: a section has no heading`)
+    const kept = scripts.filter(({ script }) => {
+      if (script !== ALL_SCRIPTS && !files.has(script)) throw new Error(`${HISTORY_FILE}: "${script}" (${heading}) names no published script`)
+      return !leaveOut.includes(files.get(script))
     })
-  })).filter(({ scripts }) => scripts.length > 0)
-}
-
-// Named from the checkout's own files: prod's page is built from what main publishes and calls it, not dev's.
-function changelogFor (checkout, leaveOut) {
-  const files = new Map(registryOf(checkout).publishedScriptFiles().map((file) => [nameOf(fs.readFileSync(path.join(checkout, file), 'utf8')), file]))
-  return changelogPage(changelogSections(checkout, (name) => files.get(name), leaveOut), menuOf(checkout, leaveOut))
+    return { heading, scripts: kept }
+  }).filter(({ scripts }) => scripts.length > 0)
 }
 
 // The side menu as the checkout's own homepage has it, with no line marked, since the changelog page is not in it. Undefined for a main
@@ -201,8 +197,8 @@ function buildSite (prod, dev, out) {
   const copies = files.map((file) => [file, devCopyOf(file, fs.readFileSync(path.join(dev, file), 'utf8'), !OTHER_SITE_SCRIPTS.includes(file))])
   copySite(prod, out, PROD_PAGES, (html) => prodPage(html, prodDevScripts), prodDevScripts.map(pageOf))
   copySite(dev, path.join(out, 'dev'), DEV_PAGES, (html, name) => devPage(html, files, name))
-  fs.writeFileSync(path.join(out, 'changelog.html'), changelogFor(prod, prodDevScripts))
-  fs.writeFileSync(path.join(out, 'dev', 'changelog.html'), devPage(changelogFor(dev, []), files, 'changelog.html').text)
+  fs.writeFileSync(path.join(out, 'changelog.html'), changelogPage(changelogSections(prod, prodDevScripts), menuOf(prod, prodDevScripts)))
+  fs.writeFileSync(path.join(out, 'dev', 'changelog.html'), devPage(changelogPage(changelogSections(dev, []), menuOf(dev, [])), files, 'changelog.html').text)
   for (const [file, copy] of copies) fs.writeFileSync(path.join(out, 'dev', file), copy)
 }
 
