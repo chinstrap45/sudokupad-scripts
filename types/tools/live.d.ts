@@ -22,7 +22,6 @@ interface SudokuPadFramework {
 }
 
 // SudokuPad's own globals that a check reaches for.
-declare const Replay: any
 declare const loadFPuzzle: any
 
 // The DOM turns a number into its string, and the checks' planted art passes one.

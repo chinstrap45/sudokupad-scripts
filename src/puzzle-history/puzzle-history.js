@@ -6,7 +6,7 @@ import { actionBarCss, offerWelcomeBar, showActionBar, welcomeBarFeature } from 
 import { writeStyle } from '../../lib/basics.js'
 import { budget, copier, hasRefused } from './backups.js'
 import { createBudget, LIMIT_BYTES, storedSize, WARN_BYTES } from './budget.js'
-import { isCopied, nextCopy, puzzleCopies, restoreWrites, savedMoves, savedTime } from './copies.js'
+import { isCopied, nextCopy, progressWithoutTime, puzzleCopies, restoreWrites, savedMoves, savedTime } from './copies.js'
 import { createDialog, FULL_LINE } from './dialog.js'
 import { fileName, fileText, mergePuzzle, PROBLEMS, readFile } from './file.js'
 import { readPuzzlePage, recordDifficulty } from './logic-masters.js'
@@ -17,7 +17,7 @@ import { offerRestore, RESTORE_BAR_CLASS } from './restore-bar.js'
 import { addTopButton, TOP_BUTTON_CLASS } from './top-button.js'
 
 // GM_info is not granted, so the script cannot read @version; keep this equal to it.
-const VERSION = '0.1.61'
+const VERSION = '0.1.65'
 // A plain string constant on its own line, which guardId matches.
 const SCRIPT_ID = 'puzzle-history'
 const SCRIPT_NAME = 'Puzzle History'
@@ -52,7 +52,7 @@ const FEATURES = {
     label: 'board pictures',
     needs: { 'PuzzleTools.puzzleToSvg': 'function', 'SvgRenderer.CellSize': 'number', 'Framework.app.svgRenderer.getElem': 'function', 'Framework.app.puzzle.cells': 'array' }
   },
-  titles: { label: 'missing titles', needs: { 'PuzzleLoader.parsePuzzleData': 'function' } },
+  titles: { label: 'missing titles', needs: { 'PuzzleLoader.fetchPuzzle': 'function', 'PuzzleLoader.parsePuzzleData': 'function', 'Framework.app.extractPuzzleMeta': 'function' } },
   settings: {
     label: 'settings',
     needs: SETTINGS_DIALOG_NEEDS,
@@ -68,7 +68,7 @@ function removeTopButton () {
 const scriptGuard = createGuard({ script: SCRIPT_ID, name: SCRIPT_NAME, version: VERSION, features: FEATURES })
 
 // The script's exports: the built file's module.exports holds the same names.
-export { VERSION, READERS, FEATURES, createBudget, storedSize, WARN_BYTES, LIMIT_BYTES, isCopied, nextCopy, puzzleCopies, restoreWrites, savedTime, savedMoves, rowState, puzzleRows, filterRows, isInTab, tabCounts, sortRows, relativeDate, readPuzzlePage, readDifficulty, fileName, fileText, mergePuzzle, PROBLEMS, readFile }
+export { VERSION, READERS, FEATURES, createBudget, storedSize, WARN_BYTES, LIMIT_BYTES, isCopied, nextCopy, puzzleCopies, restoreWrites, savedTime, savedMoves, progressWithoutTime, rowState, puzzleRows, filterRows, isInTab, tabCounts, sortRows, relativeDate, readPuzzlePage, readDifficulty, fileName, fileText, mergePuzzle, PROBLEMS, readFile }
 
 function startBackups () {
   const { backup, records, restore, settings, topButton, welcomeBar } = scriptGuard.features

@@ -9,9 +9,10 @@ import { readFileSync } from 'node:fs'
 import { clickCell, pickTool, placeNote, texts } from '../board.mjs'
 import { ERROR_LOG_KEY, gotoPuzzle, newPage, PICTURE_CONTEXT, saveSettings, startPuzzle } from '../page.mjs'
 import { CLASSIC_SOLUTION, puzzleData, puzzleIdFor, answerTagManager } from '../puzzles.mjs'
-import { PUZZLE_HISTORY_DIALOG } from '../scripts.mjs'
+import { PUZZLE_HISTORY_DIALOG, UI_TWEAKS_DIALOG } from '../scripts.mjs'
 import { addScripts, GM_PREFIX, installAtIdle, openFresh, openWith, reloadWith, scriptSource, useBrowser } from '../session.mjs'
 import { actButton, closeDialogWith, openScriptDialog } from '../settings.mjs'
+import { setInputValue } from '../input.mjs'
 import { settle, stable } from '../settle.mjs'
 import { closeRouted } from '../cache.mjs'
 import { decode } from '../pixels.mjs'
@@ -390,11 +391,10 @@ describe('Puzzle History', { concurrency: 3 }, () => {
       }
       return route.fulfill({ contentType: 'text/plain', body: shortid === 'short1' ? ids.untitled : ids.answer })
     })
+    // The older addresses SudokuPad tries after a failed first one have nothing (#1910).
+    await p.route(/^https:\/\/(sudokupad\.svencodes\.com\/ctclegacy|firebasestorage\.googleapis\.com)\//, (route) => route.fulfill({ status: 404, body: 'no' }))
     await play(p, open, 'gate')
-    await p.evaluate(([prefix, list]) => list.forEach((shortid, i) => {
-      const time = Date.now() - (i + 1) * 1000
-      window.localStorage.setItem(`${prefix}progress_long-${i}`, JSON.stringify({ v: 0, data: { text: JSON.stringify({ time, shortid }), time } }))
-    }), [GM_PREFIX, shortids])
+    await putShortids(p, shortids)
     await openDialog(p)
     const find = p.locator('.dialog button', { hasText: 'Find missing titles' })
     await find.waitFor()
@@ -418,10 +418,10 @@ describe('Puzzle History', { concurrency: 3 }, () => {
     assert.deepEqual(rows.slice(1, 4).map(([title, setter, state]) => [title, setter, state]), [
       ['Linked rows', 'by Ravi', 'Not known'],
       ['Unknown puzzle', 'short1', 'Not known'],
-      ['Unknown puzzle', 'short2', 'Not known']
+      ['Unknown puzzle', 'short2 (title not found)', 'Not known']
     ])
 
-    // A second press asks again for the failed one only, among the rows asked before, and goes on to those not on screen then.
+    // Closing the list and opening it again tries the failed one again, among the rows asked before, and the next press goes on to those not on screen then.
     await closeDialogWith(p, 'Close', PUZZLE_HISTORY_DIALOG)
     await p.locator('.dialog').waitFor({ state: 'detached' })
     await openDialog(p)
@@ -438,6 +438,90 @@ describe('Puzzle History', { concurrency: 3 }, () => {
     const expected = ['short2', ...shortids.filter((shortid) => !due.includes(shortid))]
     assert.deepEqual(await settle(() => asked.join(), expected.join()), expected.join())
     assert.equal(await settle(() => find.isVisible(), false), false)
+  }))
+
+  // The three addresses SudokuPad's own loader tries, answered here so nothing reaches the network (#1910). Each table maps a short id to a puzzle's text; an id it lacks gets a 404.
+  // Returns the short ids asked at each address, in order.
+  async function answerEveryAddress (p, { api = {}, proxy = {}, firebase = {} }) {
+    const asked = { api: [], proxy: [], firebase: [] }
+    const answer = (name, table) => (route) => {
+      const shortid = decodeURIComponent(route.request().url().split('/').pop().split('?')[0])
+      asked[name].push(shortid)
+      return table[shortid] === undefined ? route.fulfill({ status: 404, body: 'no' }) : route.fulfill({ contentType: 'text/plain', body: table[shortid] })
+    }
+    await p.route('https://sudokupad.app/api/puzzle/**', answer('api', api))
+    await p.route('https://sudokupad.svencodes.com/ctclegacy/**', answer('proxy', proxy))
+    await p.route('https://firebasestorage.googleapis.com/**', answer('firebase', firebase))
+    return asked
+  }
+  // Gives each short id a saved progress of its own, newest first, so the list has a row for it.
+  const putShortids = (p, shortids) => p.evaluate(([prefix, list]) => list.forEach((shortid, i) => {
+    const time = Date.now() - (i + 1) * 1000
+    window.localStorage.setItem(`${prefix}progress_long-${i}`, JSON.stringify({ v: 0, data: { text: JSON.stringify({ time, shortid }), time } }))
+  }), [GM_PREFIX, shortids])
+  const NOT_FOUND_NOTE = 'title not found'
+
+  it('Find missing titles names a puzzle whose title is only in its cages, and one only an older address answers; the older addresses are asked only after the first failed (#1910)', () => withPage(async ({ p, open, add, ids }) => {
+    await add('gate', { metadata: { title: 'Opened', author: 'Ann' } })
+    await add('caged', { metadata: {}, cages: [{ value: 'title: Caged title' }, { value: 'author: Cora' }] })
+    await add('metadata', { metadata: { title: 'From metadata', author: 'Meta' } })
+    const asked = await answerEveryAddress(p, { api: { cage1: ids.caged, plain1: ids.metadata }, proxy: { older1: ids.metadata } })
+    await play(p, open, 'gate')
+    await putShortids(p, ['cage1', 'older1', 'plain1'])
+    await openDialog(p)
+    await p.locator('.dialog button', { hasText: 'Find missing titles' }).click()
+    assert.equal(await settle(async () => (await titlesOf(p)).includes('Unknown puzzle'), false), false)
+    assert.deepEqual((await rowTexts(p)).slice(1).map(([title, setter]) => [title, setter]), [['Caged title', 'by Cora'], ['From metadata', 'by Meta'], ['From metadata', 'by Meta']])
+    assert.deepEqual(asked, { api: ['cage1', 'older1', 'plain1'], proxy: ['older1'], firebase: [] })
+  }))
+
+  it('Find missing titles says in the row that a puzzle could not be named, skips it at later presses and goes on to the rows not tried yet; closing the list and opening it tries it again (#1910)', () => withPage(async ({ p, open, add, ids }) => {
+    await add('gate', { metadata: { title: 'Opened', author: 'Ann' } })
+    const shortids = Array.from({ length: 10 }, (_, i) => `miss${i}`)
+    const asked = await answerEveryAddress(p, {})
+    await play(p, open, 'gate')
+    await putShortids(p, shortids)
+    await openDialog(p)
+    const find = p.locator('.dialog button', { hasText: 'Find missing titles' })
+    await find.waitFor()
+    const onScreen = await p.locator(ROWS).evaluateAll((links) => {
+      const box = links[0].closest('ul').getBoundingClientRect()
+      return links.map((link, i) => ({ i, box: link.getBoundingClientRect() })).filter((row) => row.box.top < box.bottom - 1 && row.box.bottom > box.top + 1).map((row) => row.i)
+    })
+    const due = onScreen.filter((i) => i > 0).map((i) => `miss${i - 1}`)
+    assert.ok(due.length >= 3 && due.length < shortids.length, `some rows are off screen: ${due}`)
+    const texts = async () => (await rowTexts(p)).slice(1).map(([title, setter]) => [title, setter])
+    let presses = 0
+    for (; presses < 10 && await find.isVisible(); presses++) {
+      const before = asked.api.length
+      await find.click()
+      // The press has asked, and then nothing more is asked.
+      await settle(() => asked.api.length > before, true)
+      await stable(() => asked.api.length)
+      if (presses === 0) {
+        assert.deepEqual(asked.api, due, 'the first press asks the rows on screen')
+        assert.deepEqual((await texts()).slice(0, due.length), due.map((shortid) => ['Unknown puzzle', `${shortid} (${NOT_FOUND_NOTE})`]), 'each says so')
+        assert.deepEqual((await texts()).slice(due.length).map(([, setter]) => setter), shortids.slice(due.length), 'the rows not asked say nothing')
+      }
+    }
+    assert.deepEqual(asked.api, shortids, 'every row is asked once, in the list\'s order')
+    assert.equal(await find.isVisible(), false)
+    assert.deepEqual((await texts()).map(([, setter]) => setter), shortids.map((shortid) => `${shortid} (${NOT_FOUND_NOTE})`))
+    // Each failed row was tried at the three addresses.
+    assert.deepEqual([asked.proxy.length, asked.firebase.length], [10, 10])
+    // The rows are read again after a removal and its Undo, and the failed ones stay failed.
+    await p.locator(PICKS).nth(0).click()
+    await barButton(p, 'Remove 1').click()
+    await p.locator(REMOVED_TEXT).getByRole('button', { name: 'Undo' }).click()
+    assert.deepEqual((await texts()).map(([, setter]) => setter), shortids.map((shortid) => `${shortid} (${NOT_FOUND_NOTE})`))
+    assert.equal(await find.isVisible(), false)
+    await closeDialogWith(p, 'Close', PUZZLE_HISTORY_DIALOG)
+    await p.locator('.dialog').waitFor({ state: 'detached' })
+    await openDialog(p)
+    assert.deepEqual((await texts()).map(([, setter]) => setter), shortids)
+    asked.api.length = 0
+    await find.click()
+    assert.deepEqual(await settle(() => asked.api.join(), due.join()), due.join())
   }))
 
   it('solving a puzzle marks its row solved', () => withPage(async ({ p, open, add }) => {
@@ -1095,6 +1179,21 @@ describe('Puzzle History: removing', { concurrency: 3 }, () => {
     assert.equal((await gmKeysOf(p, 'first')).includes('progress_history-first'), true)
   }))
 
+  it('the open puzzle, removed, stays removed when Start Puzzle is pressed after a pause of 1.5 s, and a move still brings it back (#1908)', () => withPage(async ({ p, open }) => {
+    await play(p, open, 'first')
+    await openDialog(p)
+    await p.locator(PICKS).nth(0).click()
+    await barButton(p, 'Remove 1').click()
+    await p.reload({ waitUntil: 'load' })
+    // SudokuPad's timer logs an unpause entry in the replay when Start Puzzle comes 1000 ms or more after the page loaded.
+    await startPuzzle(p, { beforeStart: () => p.waitForTimeout(1500) })
+    await saveAndCopy(p)
+    assert.deepEqual(withoutRecord(await gmKeysOf(p, 'first')), ['removed_history-first'])
+    await typeDigitKept(p, 4, 4, '6')
+    await saveAndCopy(p)
+    assert.equal((await gmKeysOf(p, 'first')).includes('progress_history-first'), true)
+  }))
+
   it('Undo brings back everything as it was, picture and solved mark included', () => withPage(async ({ p, open, add }) => {
     await playSolvedWithNote(p, open, add)
     const keysBefore = await gmKeysOf(p, 'solve')
@@ -1453,4 +1552,58 @@ describe('Puzzle History: files', { concurrency: 3 }, () => {
     await p.locator(BOTTOM_NOTE).filter({ hasText: /^Loaded 1 puzzle/ }).waitFor()
     assert.equal(await p.locator('.dialog').count(), 1)
   }))
+})
+
+// A color page UI Tweaks added (#1911): SudokuPad's puzzleToSvg copies only the color variables a `:root` rule names, and the added pages' are set inline.
+describe('Puzzle History: pictures of cells colored from a UI Tweaks color page', { concurrency: 3 }, () => {
+  const scripts = ['puzzle-history.user.js', 'ui-tweaks.user.js']
+  // The middle pixel of cell (0, 0) in a picture whose frame is the grid.
+  const middleOfFirstCell = ({ width, data }) => {
+    const at = (Math.floor(width / 18) * width + Math.floor(width / 18)) * 4
+    return [data[at], data[at + 1], data[at + 2]]
+  }
+  // Adds a page in UI Tweaks' dialog, then paints the first cell with the page's `u1`.
+  async function paintFromAddedPage (p) {
+    await openScriptDialog(p, 'UI Tweaks', UI_TWEAKS_DIALOG)
+    await p.locator(`${UI_TWEAKS_DIALOG} [data-color-page="add"]`).click()
+    await closeDialogWith(p, 'Save', UI_TWEAKS_DIALOG)
+    await clickCell(p, 0, 0)
+    await pickTool(p, 'colour')
+    for (let step = 0; step < 8 && await p.evaluate(() => Framework.app.tools.colour.currentPage) !== 3; step++) await p.locator('button[data-control="selectpalette"]').click()
+    await p.locator('.controls-input button.digit[data-value="u1"]').click()
+    await clickCell(p, 0, 1)
+  }
+
+  it('the picture holds the added color, a color changed in the picker shows in the next picture, and so does the svg Screenshot uses', () => withPage(async ({ p, open }) => {
+    await open('first')
+    await paintFromAddedPage(p)
+    const svg = await p.evaluate(() => PuzzleTools.puzzleToSvg({ width: 200, height: 200, background: '#fff', showselection: false }))
+    assert.match(svg, /--cell-color-u1:\s*rgb\(255, 179, 186\)/, 'the svg names the added color')
+    const first = await drawn(p, 'first')
+    const [red, green, blue] = middleOfFirstCell(await pixelsOf(p, first))
+    assert.equal(red > 200 && red - green > 15 && red - blue > 10, true, `pink, not gray: rgb(${red}, ${green}, ${blue})`)
+    await p.keyboard.down('AltLeft')
+    await setInputValue(p.locator('.controls-input input[type="color"][data-val="u1"]'), '#102030')
+    await p.keyboard.up('AltLeft')
+    await typeDigit(p, 4, 4, '7')
+    const [r, g, b] = middleOfFirstCell(await pixelsOf(p, await drawn(p, 'first', first)))
+    assert.equal(b > r + 5 && r < 200, true, `the picked blue: rgb(${r}, ${g}, ${b})`)
+  }, { scripts }))
+
+  it('a picture saved under the old mark is drawn again when its puzzle is opened, with no move made', () => withPage(async ({ p, open }) => {
+    await open('first')
+    await paintFromAddedPage(p)
+    await drawn(p, 'first')
+    // The mark as it was before #1911: the replay's length and a hash of it.
+    await p.evaluate(([key]) => {
+      const replay = String(JSON.parse(window.localStorage.getItem('progress_history-first')).replay)
+      let hash = 0
+      for (let i = 0; i < replay.length; i++) hash = (Math.imul(hash, 31) + replay.charCodeAt(i)) | 0
+      const picture = JSON.parse(window.localStorage.getItem(key))
+      picture.data = { url: 'data:image/png;base64,AAAA', of: `${replay.length}.${hash}` }
+      window.localStorage.setItem(key, JSON.stringify(picture))
+    }, [pictureKey('first')])
+    await open('first')
+    assert.notEqual(await drawn(p, 'first', 'data:image/png;base64,AAAA'), 'data:image/png;base64,AAAA', 'the picture is drawn again')
+  }, { scripts }))
 })

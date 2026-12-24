@@ -1,3 +1,4 @@
+/* global Replay */
 // Which saved keys are copied, when a copy is replaced and what a restore writes. Pure.
 import { CHANGES_PREFIX, INDEX_KEY, NOTES_PREFIX } from '../../lib/note-keys.js'
 import { puzzleKey, isKeptSlot } from '../../lib/store.js'
@@ -30,16 +31,41 @@ export function savedTime (text) {
   return Number.isFinite(saved?.time) ? saved.time : null
 }
 
-// A saved progress without its `time`, which SudokuPad stamps afresh on every save, the one it makes as the page is left included. Two saves
-// that differ only in `time` hold the same moves. Null for a text that is not JSON.
+// A saved replay's actions that are moves: SudokuPad's timer adds `up:` (an unpause, when Start Puzzle comes 1000 ms or more after the page loads)
+// and `wt:` entries with no move made (#1908). Null when `Replay.decode` is missing or throws, or the replay is no text it reads.
+/** @param {unknown} replay */
+function moveActions (replay) {
+  if (Array.isArray(replay)) return replay.filter((action) => !/^(up|wt):/.test(action))
+  if (typeof replay !== 'string' || typeof Replay === 'undefined') return null
+  try {
+    const { actions } = Replay.decode(replay)
+    return Array.isArray(actions) ? moveActions(actions) : null
+  } catch {
+    return null
+  }
+}
+
+// A saved progress without its `time`, which SudokuPad stamps afresh on every save. Null for a text that is not JSON.
 /** @param {string} text */
-export function savedMoves (text) {
+export function progressWithoutTime (text) {
   try {
     const { time, ...moves } = JSON.parse(text)
     return JSON.stringify(moves)
   } catch {
     return null
   }
+}
+
+// The moves of a saved progress: it without its `time` and with its replay cut to the actions that are moves, so two saves that differ in
+// neither hold the same moves. Where the replay cannot be read the whole progress stays. Applying it to its own result, or to a removal
+// marker's `moves` (a progress without its `time`), changes nothing more. Null for a text that is not JSON.
+/** @param {string} text */
+export function savedMoves (text) {
+  const bare = progressWithoutTime(text)
+  if (bare === null) return null
+  const moves = JSON.parse(bare)
+  const actions = moveActions(moves.replay)
+  return JSON.stringify(actions ? { ...moves, replay: actions } : moves)
 }
 
 // A notes index's puzzle keys, or null, with a warning, for one that holds no list. Text Anywhere sets such a value aside itself.
@@ -74,7 +100,7 @@ function mergedIndex (older, newer) {
 export function nextCopy (key, text, held, now, removal) {
   if (isProgress(key)) {
     const time = savedTime(text)
-    const removed = removal !== undefined && (time === null || time <= removal.time || (removal.moves != null && savedMoves(text) === removal.moves))
+    const removed = removal !== undefined && (time === null || time <= removal.time || (removal.moves != null && savedMoves(text) === savedMoves(removal.moves)))
     return time === null || (held && time <= held.time) || removed ? null : { text, time }
   }
   if (removal !== undefined && key !== NOTES_INDEX_KEY) return null

@@ -7,6 +7,7 @@ interface SudokuPadApp {
   constructor: any
   currentPuzzle: any
   deselect: any
+  extractPuzzleMeta: any
   getToolNames: any
   grid: any
   off: any
@@ -48,6 +49,9 @@ declare const Framework: SudokuPadFramework
 
 // SudokuPad's puzzle loader, which Puzzle History's Find missing titles reads a puzzle with.
 declare const PuzzleLoader: any
+
+// SudokuPad's replay codec: Puzzle History reads a saved progress's replay with `Replay.decode`, which gives `{ actions: string[] }`.
+declare const Replay: any
 
 // SudokuPad's puzzle tools and renderer, which Puzzle History draws a board's picture with.
 declare const PuzzleTools: any

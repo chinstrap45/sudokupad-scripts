@@ -88,7 +88,8 @@ async function rasterOf (text) {
   }
 }
 
-// A short mark of a saved progress's replay, so a save that moved only its time draws nothing.
+// A short mark of a saved progress's replay, so a save that moved only its time draws nothing. The `2:` makes a picture saved under an older mark
+// drawn again (#1911).
 function markOf (text) {
   let replay
   try {
@@ -99,7 +100,7 @@ function markOf (text) {
   }
   let hash = 0
   for (let i = 0; i < replay.length; i++) hash = (Math.imul(hash, 31) + replay.charCodeAt(i)) | 0
-  return `${replay.length}.${hash}`
+  return `2:${replay.length}.${hash}`
 }
 
 /** @param {{ feature: Guard['features'][string], held: Set<string> }} context */

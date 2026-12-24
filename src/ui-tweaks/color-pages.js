@@ -14,16 +14,17 @@ const cssName = (key) => key.replace(/[^\w-]/g, (c) => `\\${c.codePointAt(0).toS
 
 // The button rule names `.digit` so that it outranks SudokuPad's blank `button.digit:after`, whose stylesheet is linked after the scripts' styles.
 /** @param {{ colors: Record<string, string> }} palette */
-export const colorPageCss = (palette) => Object.keys(palette.colors)
-  .filter((key) => !STOCK_COLOR_KEYS.has(key))
-  .flatMap((key) => {
-    const name = cssName(key)
-    return [
-      `.tool-colour button.digit[data-value="${name}"]:after { background: var(--cell-color-${name}); }`,
-      `.color-${name} { fill: var(--cell-color-${name}); }`
-    ]
-  })
-  .join('\n')
+export const colorPageCss = (palette) => {
+  const names = Object.keys(palette.colors).filter((key) => !STOCK_COLOR_KEYS.has(key)).map(cssName)
+  // SudokuPad's PuzzleTools.puzzleToSvg, which Screenshot and Puzzle History's pictures use, copies only the color variables a `:root` rule
+  // names, with their computed values (#1911). The added keys' variables are set inline on the root, which outranks this rule, so `initial`
+  // changes no color on the page.
+  const root = names.length ? [`:root { ${names.map((name) => `--cell-color-${name}: initial;`).join(' ')} }`] : []
+  return [...root, ...names.flatMap((name) => [
+    `.tool-colour button.digit[data-value="${name}"]:after { background: var(--cell-color-${name}); }`,
+    `.color-${name} { fill: var(--cell-color-${name}); }`
+  ])].join('\n')
+}
 
 /** @param {string} key */
 const canPaint = (key) => key === key.toLowerCase() && !/[/,_]/.test(key)

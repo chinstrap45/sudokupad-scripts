@@ -695,10 +695,18 @@ test('colorPageCss: the stock palette needs no rule', () => {
   assert.equal(colorPageCss(stockPalette()), '')
 })
 
+test('colorPageCss: a :root rule names every extra key\'s variable, so SudokuPad\'s picture copies it (#1911); it sets no value, so the page\'s colors stay as the inline ones', () => {
+  const palette = stockPalette()
+  palette.colors.u0 = 'rgb(1, 2, 3)'
+  palette.colors.u1 = 'rgb(4, 5, 6)'
+  assert.equal(colorPageCss(palette).split('\n')[0], ':root { --cell-color-u0: initial; --cell-color-u1: initial; }')
+})
+
 test('colorPageCss: an extra key gets a button rule that outranks SudokuPad\'s blank one, and a cell rule', () => {
   const palette = stockPalette()
   palette.colors.u = 'rgb(1, 2, 3)'
   assert.equal(colorPageCss(palette), [
+    ':root { --cell-color-u: initial; }',
     '.tool-colour button.digit[data-value="u"]:after { background: var(--cell-color-u); }',
     '.color-u { fill: var(--cell-color-u); }'
   ].join('\n'))
@@ -708,6 +716,7 @@ test('colorPageCss: a key that is no CSS name is escaped', () => {
   const palette = stockPalette()
   palette.colors['"'] = 'red'
   assert.equal(colorPageCss(palette), [
+    ':root { --cell-color-\\22 : initial; }',
     '.tool-colour button.digit[data-value="\\22 "]:after { background: var(--cell-color-\\22 ); }',
     '.color-\\22  { fill: var(--cell-color-\\22 ); }'
   ].join('\n'))
