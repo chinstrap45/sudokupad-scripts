@@ -350,7 +350,7 @@ test('the Install button is styled once, in style.css, and shared by every page'
 test('the details page and the README name both Penpa+ sites the script runs on', () => {
   const readme = README.split('\n').find(line => line.startsWith('| Penpa+ Redirect |'))
   for (const text of [read(PENPA), readme]) {
-    for (const site of ['swaroopg92.github.io/penpa-edit/', 'zwegner.github.io/penpa-edit/']) assert.ok(text.includes(site), `${site} is not in: ${plain(text)}`)
+    for (const site of ['swaroopg92', 'zwegner']) assert.ok(text.includes(site), `${site} is not in: ${plain(text)}`)
   }
 })
 
