@@ -56,7 +56,7 @@ describe('changedLiveFiles', () => {
 describe('runFiles', () => {
   const BODIES = {
     passes: "test('fine', () => {}); test('later', { todo: true }, () => { throw new Error('not yet') })",
-    'fails-a-check': "test.describe('group', () => { test('broken', () => { throw new Error('red') }) })",
+    'fails-a-check': "test.describe('group', () => { test('broken', () => { throw new Error('red') }) }); test('later', { todo: true }, () => { throw new Error('not yet') })",
     'fails-in-a-helper': "const { shared } = await import('./helper.mjs'); shared()",
     'fails-a-hook': "test.describe('group', () => { test.before(() => { throw new Error('no browser') }); test('inside', () => {}) })",
     'does-not-load': "import './not-there.mjs'",
