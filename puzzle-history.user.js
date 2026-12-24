@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Puzzle History
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.1.64
+// @version      0.1.65
 // @author       ChinStrap
 // @description  Lists the puzzles you have played, with a picture of each board, by a button beside the timer, and keeps a copy of your saved progress and Text Anywhere notes in Tampermonkey's storage to restore it.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/
@@ -58,6 +58,7 @@ var __exports = (() => {
     isInTab: () => isInTab,
     mergePuzzle: () => mergePuzzle,
     nextCopy: () => nextCopy,
+    progressWithoutTime: () => progressWithoutTime,
     puzzleCopies: () => puzzleCopies,
     puzzleRows: () => puzzleRows,
     readDifficulty: () => readDifficulty,
@@ -1149,14 +1150,20 @@ ${stack}`;
       return null;
     }
   }
-  function savedMoves(text) {
+  function progressWithoutTime(text) {
     try {
       const { time, ...moves } = JSON.parse(text);
-      const actions = moveActions(moves.replay);
-      return JSON.stringify(actions ? { ...moves, replay: actions } : moves);
+      return JSON.stringify(moves);
     } catch {
       return null;
     }
+  }
+  function savedMoves(text) {
+    const bare = progressWithoutTime(text);
+    if (bare === null) return null;
+    const moves = JSON.parse(bare);
+    const actions = moveActions(moves.replay);
+    return JSON.stringify(actions ? { ...moves, replay: actions } : moves);
   }
   function keyList(text) {
     try {
@@ -1455,7 +1462,7 @@ ${stack}`;
       });
       const progress = backupOf(progressKey(id));
       own.forEach((key) => budget.remove(key));
-      saveEnveloped(gmStore, removedKey(id), { time, keys, moves: progress && savedMoves(progress.text) });
+      saveEnveloped(gmStore, removedKey(id), { time, keys, moves: progress && progressWithoutTime(progress.text) });
       return { id, saved };
     });
   }
@@ -1586,12 +1593,13 @@ ${stack}`;
     for (const row of rows) {
       if (stopped()) return;
       if (!needsTitle(row)) continue;
-      let puzzle;
+      let text;
       try {
-        puzzle = await PuzzleLoader.parsePuzzleData(await PuzzleLoader.fetchPuzzle(row.shortid));
+        text = await PuzzleLoader.fetchPuzzle(row.shortid);
       } catch (error) {
         console.warn(`puzzle-history: the title of ${row.shortid} could not be looked up:`, error);
       }
+      const puzzle = text === void 0 ? void 0 : await PuzzleLoader.parsePuzzleData(text);
       if (typeof puzzle !== "object" || puzzle === null) {
         Object.assign(row, { failed: true });
         answered(row);
@@ -1722,7 +1730,8 @@ ${stack}`;
     const facts = element("span", "facts", "", chip);
     if (difficulty) facts.append(starsElement(difficulty));
     const about = element("span", "about", "", element("span", "title", unknown ? "Unknown puzzle" : title || href));
-    if (unknown) about.append(element("span", "setter", row.failed ? `${shortid || href} (title not found)` : shortid || href));
+    const where = shortid || href;
+    if (unknown) about.append(element("span", "setter", row.failed ? `${where} (title not found)` : where));
     else if (setter) about.append(element("span", "setter", `by ${setter}`));
     about.append(facts);
     const date = element("span", "date", relativeDate(time, now));
@@ -2305,7 +2314,7 @@ ${stack}`;
   }
 
   // src/puzzle-history/puzzle-history.js
-  var VERSION = "0.1.64";
+  var VERSION = "0.1.65";
   var SCRIPT_ID = "puzzle-history";
   var SCRIPT_NAME = "Puzzle History";
   var COPY_EVERY_MS = 6e4;

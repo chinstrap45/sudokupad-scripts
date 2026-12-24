@@ -3,7 +3,7 @@ import { isRefusedWrite } from '../../lib/sudokupad.js'
 import { isPlainObject } from '../../lib/basics.js'
 import { isKeptSlot, loadEnveloped, saveEnveloped, STORE_VERSION } from '../../lib/store.js'
 import { createBudget, LIMIT_BYTES, WARN_BYTES } from './budget.js'
-import { isCopied, isProgress, nextCopy, ownerProgressKey, progressKey, puzzleIdOf, puzzleSavedKeys, savedMoves, shortidOf } from './copies.js'
+import { isCopied, isProgress, nextCopy, ownerProgressKey, progressKey, puzzleIdOf, puzzleSavedKeys, progressWithoutTime, shortidOf } from './copies.js'
 import { compactRecord, mergePuzzle } from './file.js'
 import { readDifficulty } from './puzzle-list.js'
 /** @import { Copy } from './copies.js' */
@@ -102,7 +102,7 @@ export function removePuzzles (rows) {
     const progress = backupOf(progressKey(id))
     own.forEach((key) => budget.remove(key))
     // After the deletes, so the marker finds the room they made.
-    saveEnveloped(gmStore, removedKey(id), { time, keys, moves: progress && savedMoves(progress.text) })
+    saveEnveloped(gmStore, removedKey(id), { time, keys, moves: progress && progressWithoutTime(progress.text) })
     return { id, saved }
   })
 }

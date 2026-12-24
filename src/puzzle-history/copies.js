@@ -31,9 +31,8 @@ export function savedTime (text) {
   return Number.isFinite(saved?.time) ? saved.time : null
 }
 
-// A saved replay's actions without the pause and unpause entries (`up:`, `wt:`), which SudokuPad's timer adds with no move made: an unpause
-// when Start Puzzle is pressed 1000 ms or more after the page loaded (#1908). Read with SudokuPad's own `Replay.decode`; null when that is
-// missing, throws, or the replay is not a text it can read.
+// A saved replay's actions that are moves: SudokuPad's timer adds `up:` (an unpause, when Start Puzzle comes 1000 ms or more after the page loads)
+// and `wt:` entries with no move made (#1908). Null when `Replay.decode` is missing or throws, or the replay is no text it reads.
 /** @param {unknown} replay */
 function moveActions (replay) {
   if (Array.isArray(replay)) return replay.filter((action) => !/^(up|wt):/.test(action))
@@ -46,19 +45,27 @@ function moveActions (replay) {
   }
 }
 
-// A saved progress without its `time`, which SudokuPad stamps afresh on every save, the one it makes as the page is left included, and with
-// its replay cut to the actions that are moves. Two saves that differ only in those hold the same moves. Where the replay cannot be read the
-// whole progress stays, as it did before. Applying it to its own result changes nothing, so a removal marker that holds the old form is read
-// through it too. Null for a text that is not JSON.
+// A saved progress without its `time`, which SudokuPad stamps afresh on every save. Null for a text that is not JSON.
 /** @param {string} text */
-export function savedMoves (text) {
+export function progressWithoutTime (text) {
   try {
     const { time, ...moves } = JSON.parse(text)
-    const actions = moveActions(moves.replay)
-    return JSON.stringify(actions ? { ...moves, replay: actions } : moves)
+    return JSON.stringify(moves)
   } catch {
     return null
   }
+}
+
+// The moves of a saved progress: it without its `time` and with its replay cut to the actions that are moves, so two saves that differ in
+// neither hold the same moves. Where the replay cannot be read the whole progress stays. Applying it to its own result, or to a removal
+// marker's `moves` (a progress without its `time`), changes nothing more. Null for a text that is not JSON.
+/** @param {string} text */
+export function savedMoves (text) {
+  const bare = progressWithoutTime(text)
+  if (bare === null) return null
+  const moves = JSON.parse(bare)
+  const actions = moveActions(moves.replay)
+  return JSON.stringify(actions ? { ...moves, replay: actions } : moves)
 }
 
 // A notes index's puzzle keys, or null, with a warning, for one that holds no list. Text Anywhere sets such a value aside itself.

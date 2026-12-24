@@ -2,7 +2,7 @@
 require('./fake-page-storage.js')
 const test = require('node:test')
 const assert = require('node:assert/strict')
-const { isCopied, nextCopy, puzzleCopies, restoreWrites, savedTime, savedMoves, rowState, puzzleRows, filterRows, isInTab, tabCounts, sortRows, relativeDate, readPuzzlePage, readDifficulty, createBudget, storedSize, WARN_BYTES, LIMIT_BYTES, fileName, fileText, mergePuzzle, PROBLEMS, readFile } = require('../src/puzzle-history/puzzle-history.js')
+const { isCopied, nextCopy, puzzleCopies, restoreWrites, savedTime, savedMoves, progressWithoutTime, rowState, puzzleRows, filterRows, isInTab, tabCounts, sortRows, relativeDate, readPuzzlePage, readDifficulty, createBudget, storedSize, WARN_BYTES, LIMIT_BYTES, fileName, fileText, mergePuzzle, PROBLEMS, readFile } = require('../src/puzzle-history/puzzle-history.js')
 const { lmdPage, anchor, estimate } = require('./lmd-page.js')
 
 const INDEX = 'svencodes_TextAnywhere_index'
@@ -71,14 +71,19 @@ test('pause and unpause entries are no move: a removed puzzle stays removed afte
     assert.equal(nextCopy('progress_abc', progress(500, 'sl:r1c1/0,vl:5/1,up:35/35'), undefined, 999, old), null)
     assert.notEqual(nextCopy('progress_abc', progress(500, 'sl:r1c1/0,vl:6/1'), undefined, 999, old), null)
     // A replay the decoder throws on keeps the whole-progress comparison, and the copier goes on.
+    // A marker made while the decoder throws holds the progress as it was, and a save that only moved its time is no move.
+    const bad = { time: 100, moves: savedMoves(progress(100, 'bad')) }
+    assert.equal(nextCopy('progress_abc', progress(500, 'bad'), undefined, 999, bad), null)
+    assert.notEqual(nextCopy('progress_abc', progress(500, 'bad,vl:5/1'), undefined, 999, bad), null)
     assert.equal(savedMoves(progress(1, 'bad')), savedMoves(progress(2, 'bad')))
     assert.notEqual(savedMoves(progress(1, 'bad')), savedMoves(progress(1, 'bad,up:3/3')))
     assert.equal(savedMoves(savedMoves(progress(1, 'a,up:3/3'))), savedMoves(progress(1, 'a')))
   } finally {
     delete page.Replay
   }
-  // No Replay on the page: today's comparison.
+  // No Replay on the page: today's comparison, also against a marker made while it was there.
   assert.notEqual(savedMoves(progress(1, 'a')), savedMoves(progress(1, 'a,up:3/3')))
+  assert.equal(nextCopy('progress_abc', progress(500, 'a'), undefined, 999, { time: 100, moves: progressWithoutTime(progress(100, 'a')) }), null)
 })
 
 test('a restore writes saved progress over what is there, notes that are missing, and merges the index', () => {

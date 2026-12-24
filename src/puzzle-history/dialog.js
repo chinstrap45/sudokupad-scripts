@@ -147,7 +147,8 @@ function rowElement (now, row, picked, onPick) {
   const facts = element('span', 'facts', '', chip)
   if (difficulty) facts.append(starsElement(difficulty))
   const about = element('span', 'about', '', element('span', 'title', unknown ? 'Unknown puzzle' : title || href))
-  if (unknown) about.append(element('span', 'setter', row.failed ? `${shortid || href} (title not found)` : shortid || href))
+  const where = shortid || href
+  if (unknown) about.append(element('span', 'setter', row.failed ? `${where} (title not found)` : where))
   else if (setter) about.append(element('span', 'setter', `by ${setter}`))
   about.append(facts)
   const date = element('span', 'date', relativeDate(time, now))

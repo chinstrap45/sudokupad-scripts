@@ -88,8 +88,8 @@ async function rasterOf (text) {
   }
 }
 
-// A short mark of a saved progress's replay, so a save that moved only its time draws nothing. The `2:` is the picture's own version: a picture saved
-// under a mark without it was drawn with an added color page gray (#1911), and is drawn again the next time its puzzle is opened.
+// A short mark of a saved progress's replay, so a save that moved only its time draws nothing. The `2:` makes a picture saved under an older mark
+// drawn again (#1911).
 function markOf (text) {
   let replay
   try {

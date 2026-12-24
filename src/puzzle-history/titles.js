@@ -18,12 +18,13 @@ export async function lookUpTitles (rows, { stopped, answered }) {
   for (const row of rows) {
     if (stopped()) return
     if (!needsTitle(row)) continue
-    let puzzle
+    let text
     try {
-      puzzle = await PuzzleLoader.parsePuzzleData(await PuzzleLoader.fetchPuzzle(row.shortid))
+      text = await PuzzleLoader.fetchPuzzle(row.shortid)
     } catch (error) {
       console.warn(`puzzle-history: the title of ${row.shortid} could not be looked up:`, error)
     }
+    const puzzle = text === undefined ? undefined : await PuzzleLoader.parsePuzzleData(text)
     // SudokuPad's reader answers with the text it was given when it cannot read it.
     if (typeof puzzle !== 'object' || puzzle === null) {
       Object.assign(row, { failed: true })

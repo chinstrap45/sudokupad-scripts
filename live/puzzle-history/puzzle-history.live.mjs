@@ -394,10 +394,7 @@ describe('Puzzle History', { concurrency: 3 }, () => {
     // The older addresses SudokuPad tries after a failed first one have nothing (#1910).
     await p.route(/^https:\/\/(sudokupad\.svencodes\.com\/ctclegacy|firebasestorage\.googleapis\.com)\//, (route) => route.fulfill({ status: 404, body: 'no' }))
     await play(p, open, 'gate')
-    await p.evaluate(([prefix, list]) => list.forEach((shortid, i) => {
-      const time = Date.now() - (i + 1) * 1000
-      window.localStorage.setItem(`${prefix}progress_long-${i}`, JSON.stringify({ v: 0, data: { text: JSON.stringify({ time, shortid }), time } }))
-    }), [GM_PREFIX, shortids])
+    await putShortids(p, shortids)
     await openDialog(p)
     const find = p.locator('.dialog button', { hasText: 'Find missing titles' })
     await find.waitFor()
@@ -443,12 +440,13 @@ describe('Puzzle History', { concurrency: 3 }, () => {
     assert.equal(await settle(() => find.isVisible(), false), false)
   }))
 
-  // The three addresses SudokuPad's own loader tries, answered by the test, so nothing reaches the network (#1910). `answers` maps a short id to a puzzle's text, by address.
-  async function answerEveryAddress (p, { api = {}, proxy = {}, firebase = {} }, asked = { api: [], proxy: [], firebase: [] }) {
-    const answer = (name, table, delay = 0) => async (route) => {
+  // The three addresses SudokuPad's own loader tries, answered here so nothing reaches the network (#1910). Each table maps a short id to a puzzle's text; an id it lacks gets a 404.
+  // Returns the short ids asked at each address, in order.
+  async function answerEveryAddress (p, { api = {}, proxy = {}, firebase = {} }) {
+    const asked = { api: [], proxy: [], firebase: [] }
+    const answer = (name, table) => (route) => {
       const shortid = decodeURIComponent(route.request().url().split('/').pop().split('?')[0])
       asked[name].push(shortid)
-      if (delay) await new Promise((resolve) => setTimeout(resolve, delay))
       return table[shortid] === undefined ? route.fulfill({ status: 404, body: 'no' }) : route.fulfill({ contentType: 'text/plain', body: table[shortid] })
     }
     await p.route('https://sudokupad.app/api/puzzle/**', answer('api', api))
@@ -456,18 +454,18 @@ describe('Puzzle History', { concurrency: 3 }, () => {
     await p.route('https://firebasestorage.googleapis.com/**', answer('firebase', firebase))
     return asked
   }
+  // Gives each short id a saved progress of its own, newest first, so the list has a row for it.
   const putShortids = (p, shortids) => p.evaluate(([prefix, list]) => list.forEach((shortid, i) => {
     const time = Date.now() - (i + 1) * 1000
     window.localStorage.setItem(`${prefix}progress_long-${i}`, JSON.stringify({ v: 0, data: { text: JSON.stringify({ time, shortid }), time } }))
   }), [GM_PREFIX, shortids])
-  const FOUND_TEXT = 'title not found'
+  const NOT_FOUND_NOTE = 'title not found'
 
   it('Find missing titles names a puzzle whose title is only in its cages, and one only an older address answers; the older addresses are asked only after the first failed (#1910)', () => withPage(async ({ p, open, add, ids }) => {
     await add('gate', { metadata: { title: 'Opened', author: 'Ann' } })
     await add('caged', { metadata: {}, cages: [{ value: 'title: Caged title' }, { value: 'author: Cora' }] })
     await add('metadata', { metadata: { title: 'From metadata', author: 'Meta' } })
-    const asked = await answerEveryAddress(p, { api: { cage1: ids.caged, plain1: ids.metadata } }, undefined)
-    await p.route('https://sudokupad.svencodes.com/ctclegacy/older1', (route) => { asked.proxy.push('older1'); return route.fulfill({ contentType: 'text/plain', body: ids.metadata }) })
+    const asked = await answerEveryAddress(p, { api: { cage1: ids.caged, plain1: ids.metadata }, proxy: { older1: ids.metadata } })
     await play(p, open, 'gate')
     await putShortids(p, ['cage1', 'older1', 'plain1'])
     await openDialog(p)
@@ -502,15 +500,21 @@ describe('Puzzle History', { concurrency: 3 }, () => {
       await stable(() => asked.api.length)
       if (presses === 0) {
         assert.deepEqual(asked.api, due, 'the first press asks the rows on screen')
-        assert.deepEqual((await texts()).slice(0, due.length), due.map((shortid) => ['Unknown puzzle', `${shortid} (${FOUND_TEXT})`]), 'each says so')
+        assert.deepEqual((await texts()).slice(0, due.length), due.map((shortid) => ['Unknown puzzle', `${shortid} (${NOT_FOUND_NOTE})`]), 'each says so')
         assert.deepEqual((await texts()).slice(due.length).map(([, setter]) => setter), shortids.slice(due.length), 'the rows not asked say nothing')
       }
     }
     assert.deepEqual(asked.api, shortids, 'every row is asked once, in the list\'s order')
     assert.equal(await find.isVisible(), false)
-    assert.deepEqual((await texts()).map(([, setter]) => setter), shortids.map((shortid) => `${shortid} (${FOUND_TEXT})`))
+    assert.deepEqual((await texts()).map(([, setter]) => setter), shortids.map((shortid) => `${shortid} (${NOT_FOUND_NOTE})`))
     // Each failed row was tried at the three addresses.
     assert.deepEqual([asked.proxy.length, asked.firebase.length], [10, 10])
+    // The rows are read again after a removal and its Undo, and the failed ones stay failed.
+    await p.locator(PICKS).nth(0).click()
+    await barButton(p, 'Remove 1').click()
+    await p.locator(REMOVED_TEXT).getByRole('button', { name: 'Undo' }).click()
+    assert.deepEqual((await texts()).map(([, setter]) => setter), shortids.map((shortid) => `${shortid} (${NOT_FOUND_NOTE})`))
+    assert.equal(await find.isVisible(), false)
     await closeDialogWith(p, 'Close', PUZZLE_HISTORY_DIALOG)
     await p.locator('.dialog').waitFor({ state: 'detached' })
     await openDialog(p)
@@ -1591,16 +1595,14 @@ describe('Puzzle History: pictures of cells colored from a UI Tweaks color page'
     await paintFromAddedPage(p)
     await drawn(p, 'first')
     // The mark as it was before #1911: the replay's length and a hash of it.
-    const old = await p.evaluate(([key]) => {
+    await p.evaluate(([key]) => {
       const replay = String(JSON.parse(window.localStorage.getItem('progress_history-first')).replay)
       let hash = 0
       for (let i = 0; i < replay.length; i++) hash = (Math.imul(hash, 31) + replay.charCodeAt(i)) | 0
       const picture = JSON.parse(window.localStorage.getItem(key))
       picture.data = { url: 'data:image/png;base64,AAAA', of: `${replay.length}.${hash}` }
       window.localStorage.setItem(key, JSON.stringify(picture))
-      return picture.data.of
     }, [pictureKey('first')])
-    assert.equal(typeof old, 'string')
     await open('first')
     assert.notEqual(await drawn(p, 'first', 'data:image/png;base64,AAAA'), 'data:image/png;base64,AAAA', 'the picture is drawn again')
   }, { scripts }))
