@@ -1,14 +1,12 @@
 // The fuzz on real SudokuPad: opens a page of `live/page.mjs` (on the puzzle a list names) with every SudokuPad script installed the way a userscript manager does (at
 // DOMContentLoaded of every load, so a reload keeps them), gives the engine (`engine.mjs`) a page of its own for every action list, and reads the crash
 // signals (`signals.mjs`) from it. Each list names its puzzle (`puzzle-set.mjs`, #679). Not a check itself.
-import assert from 'node:assert/strict'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { closeRouted } from '../cache.mjs'
 import { ERROR_LOG_KEY, captureConsoleErrors, openPage, restartPuzzle, saveSettings, startPuzzle, START } from '../page.mjs'
 import { NOTICE_BAR } from '../all-scripts.mjs'
-import { cellCentre, finishNote, gridPoint, undoDepth } from '../board.mjs'
+import { cellCentre, finishNote, gridPoint, undoAll } from '../board.mjs'
 import { goToPenPage, openPenTool, PAGE_BUTTON, PAGE_THREE } from '../pen.mjs'
-import { settle } from '../settle.mjs'
 import { holdUntil, middleOf, setInputValue } from '../input.mjs'
 import { actButton, animationsDone, closeDialogWith, dialogButton, paste, STATUS } from '../settings.mjs'
 import { closeExtrasEditorWith, COLOR_BY_DIGIT_DIALOG, EXTRAS_EDITOR, GRID_LABELS_BUTTON, GRID_LABELS_MENU, openExtrasEditor, SETTINGS_SCRIPTS, settingsScript } from '../scripts.mjs'
@@ -262,14 +260,11 @@ function envFor (p, puzzle, { beforeReload, reads }) {
     },
     undo: () => reach.press('#control-undo'),
     redo: () => reach.press('#control-redo'),
-    // Presses Undo until the undo stack is empty. A note that an Undo puts back over the button (the drag that cleared it is on the stack) is passed with Ctrl+Z, as a player would; a cover that is no note still fails (#1905).
-    async undoAll () {
-      for (let now = await undoDepth(p); now > 0; now = await undoDepth(p)) {
-        if (await reach.underNote('#control-undo')) await p.keyboard.press('Control+z')
-        else await p.click('#control-undo')
-        assert.equal(await settle(async () => (await undoDepth(p)) !== now, true), true, 'an undo changes the undo stack')
-      }
-    },
+    // A note that an Undo puts back over the button (the drag that cleared it is on the stack) is passed with Ctrl+Z, as a player would; a cover that is no note fails the step (#1905).
+    undoAll: () => undoAll(p, async () => {
+      if (await reach.underNote('#control-undo')) await p.keyboard.press('Control+z')
+      else await reach.press('#control-undo')
+    }),
     clickColorMode: () => reach.press(COLOR_BUTTON),
     holdColorMode: async (drift) => {
       const { x, y } = await buttonPoint(p)

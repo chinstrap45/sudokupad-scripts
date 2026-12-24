@@ -232,7 +232,7 @@ describe('the fuzz on SudokuPad', { concurrency: false, ...chromiumOnly('the fuz
     await fuzzScripted({ browser: browser(), puzzle: puzzleByName('4x4'), steps: [['restart', false], ['undo all', null], ['reload', null]] })
   })
 
-  it('undo back to the start presses Ctrl+Z when a note the last Undo put back covers the Undo button (#1905)', async () => {
+  it('undo back to the start gets past a note that an Undo puts back over the Undo button (#1905)', async () => {
     // Seed 2088163992: the rules drag moves the buttons, so after a Restart the r7c7 note lies over Undo; clearControls' drag is on the undo stack, and its Undo puts the note back over the button.
     const puzzle = puzzleByName('cages 9x9, long rules')
     const steps = [['rules drag', ['dl', -156, -234]], ['restart', null], ['rich note', [4, targetAt(puzzle, 6, 6)]], ['undo all', null]]
