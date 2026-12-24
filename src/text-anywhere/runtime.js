@@ -98,8 +98,7 @@ export function runPage (guard, { version, skips = {} }) {
       if (event.button === SECONDARY_BUTTON) {
         if (state.notesHidden) return true
         // An erase works on the notes as they are, so no arrow or size hold goes on under it.
-        parts.keyHolds.endNudge()
-        parts.keyHolds.stopSizeHold()
+        parts.keyHolds.endHolds()
         const at = map.toBoard(point)
         state.erasing = { last: at, pending: [], touched: new Set() }
         state.pressHeld = true

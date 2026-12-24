@@ -234,8 +234,10 @@ export function createMarkTimeline ({ pen, start = [], changes = [] }) {
       }
     },
     // Restart empties SudokuPad's stack and the starting set. The changes stay, and what was shown waits for the Undo after Restart, which loads the old stack back.
+    // A second Restart with no mark or edit since the first keeps what the first set aside: SudokuPad still holds the board from before the first, and the starting set
+    // now is the empty one the first left.
     restart () {
-      const before = { start: startSet, items, applied }
+      const before = beforeRestart ?? { start: startSet, items, applied }
       load({ changes: markChanges })
       beforeRestart = before
     },

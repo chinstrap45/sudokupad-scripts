@@ -98,6 +98,12 @@ export function createKeyHolds ({ state, parts }) {
     sizeKey = null
     sizeHold.stop()
   }
+  // An edit with a mark of its own (an erase, a delete, a tick, an opened note) works on the notes as they are: no arrow or size hold goes on under it, and the hold's
+  // release sends no second mark from the notes as they were before it.
+  function endHolds () {
+    endNudge()
+    stopSizeHold()
+  }
 
-  return { endNudge, stopHold, stopSizeHold, showChrome, pressArrow, pressSizeKey, releaseKey }
+  return { endNudge, endHolds, stopHold, stopSizeHold, showChrome, pressArrow, pressSizeKey, releaseKey }
 }

@@ -294,6 +294,34 @@ test('the Undo after Restart brings back notes no mark carries, on a stack with 
   assert.equal(texts(timeline.shown()), 'old3')
 })
 
+test('a second Restart with nothing marked or edited since the first keeps the notes the first set aside: the Undo after it brings them back (#1946)', () => {
+  const old = note('old', 3)
+  const stack = ['sl:r2c2', 'pm:5']
+  const timeline = timelineOf(stack, { start: [old] })
+  timeline.restart()
+  stack.length = 0
+  // A digit entered after the first Restart carries no mark, so the second Restart finds the notes empty and the changes untouched.
+  timeline.restart()
+  assert.deepEqual(timeline.shown(), [])
+  stack.push('sl:r2c2', 'pm:5', 'cl')
+  assert.deepEqual(timeline.rebuild(stack), { save: true })
+  assert.equal(texts(timeline.shown()), 'old3')
+  assert.equal(texts(timeline.snapshot().start), 'old3')
+})
+
+test('a marked note after two Restarts and the Undo after them still returns (#1946)', () => {
+  const [a] = [note('a')]
+  const stack = [...MARK_GROUP]
+  const timeline = timelineOf(stack, { start: [], changes: [changeTo([], [a])] })
+  assert.equal(texts(timeline.shown()), 'a0')
+  timeline.restart()
+  stack.length = 0
+  timeline.restart()
+  stack.push(...MARK_GROUP, 'cl')
+  timeline.rebuild(stack)
+  assert.equal(texts(timeline.shown()), 'a0')
+})
+
 test('the Undo after Restart shows the notes as they were, even where an edit with no mark left changes that no longer apply cleanly', () => {
   const [a, b, c] = [note('a'), note('b', 1), note('c', 2)]
   const stack = [...MARK_GROUP]

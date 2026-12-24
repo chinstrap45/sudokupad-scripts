@@ -196,6 +196,26 @@ describe('Text Anywhere\'s nudge and bullets', { concurrency: false }, () => {
     assert.equal((await saved()).some((note) => note.text === 'N'), true, 'the notes brought back are saved')
   })
 
+  it('Delete while the key is held leaves one mark for the nudge and one for the delete, so one Undo brings the note back once (#1956)', async () => {
+    await selectNote('N')
+    const x0 = (await noteBox('N')).x
+    const marks = await textAnywhere.undoMarkCount(p)
+    await p.keyboard.down('ArrowRight')
+    try {
+      assert.equal(await settle(async () => (await noteBox('N')).x - x0 > HELD_FAR_PX, true), true, 'the held key moved the note')
+      await p.keyboard.press('Delete')
+    } finally {
+      await p.keyboard.up('ArrowRight')
+    }
+    assert.equal(await settle(() => textAnywhere.undoMarkCount(p), marks + 2), marks + 2, 'the nudge and the delete each sent a mark, the release none')
+    await p.click('#control-undo')
+    assert.deepEqual(await settle(async () => (await textAnywhere.texts(p)).filter((text) => text === 'N'), ['N']), ['N'], 'one Undo shows the note once')
+    const moved = (await noteBox('N')).x
+    await p.click('#control-undo')
+    assert.equal(await settle(async () => Math.abs((await noteBox('N')).x - x0) <= NEAR_PX, true), true, `a second Undo puts the note back where it was, not at ${moved}`)
+    assert.deepEqual((await textAnywhere.texts(p)).filter((text) => text === 'N'), ['N'])
+  })
+
   it('with nothing selected the arrow keys move the cell cursor', async () => {
     await putCursorAt(CURSOR_AT)
     const before = await cursor()

@@ -274,7 +274,7 @@ export function installCellColoring (session, app) {
       return result
     })
     app.on('restarted', coloring.bind(() => {
-      modeHistory.restart()
+      modeHistory.restart(restartUndo.sameBoard())
       colorAfterRestart(session, app)
     }))
   })

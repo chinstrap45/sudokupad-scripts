@@ -166,6 +166,23 @@ describe('Text Anywhere\'s moves are undo marks', { concurrency: false }, () => 
     assert.equal(await markCount(), 0)
   })
 
+  it('an unmarked note, a digit, two Restarts and an Undo bring the note back, and a reload keeps it (#1946)', async () => {
+    await restart(p)
+    await textAnywhere.forgetNotes(p)
+    await plantNotes(p, [{ kind: 'text', color: 1, size: 20, opacity: 100, text: 'old', at: [100, 100] }])
+    await reload()
+    assert.deepEqual(await textAnywhere.texts(p), ['old'])
+    await digit(0, 1, '4')
+    await restart(p)
+    await restart(p)
+    assert.deepEqual(await textAnywhere.texts(p), [])
+    await p.click('#control-undo')
+    assert.deepEqual(await settle(() => textAnywhere.texts(p), ['old']), ['old'], 'the Undo after the second Restart brings the note back')
+    await flushSave(p)
+    await reload()
+    assert.deepEqual(await textAnywhere.texts(p), ['old'], 'and a reload keeps it')
+  })
+
   // An Undo saves the notes it leaves in the next frame (#1592): a test that forgets the notes right after one must not have them written back.
   it('forgetNotes right after an Undo leaves no notes saved once the Undo\'s frame has run', async () => {
     await restart(p)
