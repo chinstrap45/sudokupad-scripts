@@ -42,6 +42,6 @@ describe('Penpa+ Redirect', () => {
   }
 
   for (const site of [PENPA, ZWEGNER, FORK]) {
-    it(`as the dev copy, opens a solve link to ${site} on the dev site's solve page, and stays there`, (t) => follow(t, DEV_COPY, `${site}index.html#m=solve&p=abc%2Fdef`, `${FORK}dev/solve.html#m=solve&p=abc%2Fdef`))
+    it(`as the dev copy, opens an edit link to ${site} on the dev site, and stays there`, (t) => follow(t, DEV_COPY, `${site}index.html#m=edit&p=abc%2Fdef`, `${FORK}dev/index.html#m=edit&p=abc%2Fdef`))
   }
 })
