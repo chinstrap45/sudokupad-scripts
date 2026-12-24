@@ -35,8 +35,8 @@ const boardSvg = () => Framework.app.svgRenderer.getElem()
 const windowArea = () => ({ left: 0, top: document.querySelector('.topbar')?.getBoundingClientRect().bottom ?? 0, right: window.innerWidth, bottom: window.innerHeight })
 const rectOf = (element) => { const { left, top, right, bottom } = element.getBoundingClientRect(); return { left, top, right, bottom } }
 
-// `options` reads the saved options at each call: `minimap`, `minimapCorner` and `minimapSize`. Returns `start`, which watches the board, `refresh` and `repaint`, to call when an
-// option changes, and `remove`, for a feature that has turned off.
+// `options` reads the saved options at each call: `minimap`, `minimapCorner` and `minimapSize`. Returns `start`, which watches the board, `optionsChanged`, to call when an
+// option or the halo changes, and `remove`, for a feature that has turned off.
 /**
  * @param {ReturnType<typeof import('../../lib/sudokupad.js').createGuard>} guard
  * @param {{ options: () => Record<string, any> }} setup
@@ -165,10 +165,9 @@ export function createMinimap (guard, { options }) {
   // Adjustable Grid Labels' selection highlight is no change to the board either: what it paints in the labels' group on every selection, the bands and the corner name (lib/grid-labels-marks.js).
   const isSelectionMark = (node) => GRID_LABELS_SELECTION_CLASSES.some((name) => node.classList?.contains(name))
   const selectionMarksOnly = (record) => record.type === 'childList' && record.target.id === GRID_LABELS_GROUP_ID && [...record.addedNodes, ...record.removedNodes].every(isSelectionMark)
-  // The halo's layer is a copy of the board's texts that changes whenever the picture's own work changes the board, so a change in it asks for no picture (#1975); a change to the halo setting asks through `refresh`.
-  const isHaloLayer = (node) => node.id === HALO_LAYER_ID
-  const haloLayerOnly = (record) => record.target.closest?.(`#${HALO_LAYER_ID}`) || (record.type === 'childList' && [...record.addedNodes, ...record.removedNodes].every(isHaloLayer) && record.addedNodes.length + record.removedNodes.length > 0)
-  const matters = (record) => record.target !== boardSvg() && !record.target.closest?.('defs, #cell-highlights') && !selectionMarksOnly(record) && !haloLayerOnly(record)
+  // The halo's layer is a copy of the board's texts that changes whenever the picture's own work changes the board, so a change in it asks for no picture (#1975); a change to the halo itself asks through `optionsChanged`.
+  const inHaloLayer = (record) => record.target.closest?.(`#${HALO_LAYER_ID}`)
+  const matters = (record) => record.target !== boardSvg() && !record.target.closest?.('defs, #cell-highlights') && !selectionMarksOnly(record) && !inHaloLayer(record)
   const watcher = new window.MutationObserver(feature.bind((records) => { if (records.some(matters)) schedule() }))
 
   function build () {
@@ -204,8 +203,9 @@ export function createMinimap (guard, { options }) {
     })
   }
 
-  // A new picture when the options change: the map shows the halo, whose own changes `matters` leaves out.
-  function repaint () {
+  // Asks for a new picture too: the map shows the halo, whose own changes `matters` leaves out.
+  function optionsChanged () {
+    refresh()
     feature.run(() => { if (shown) schedule() })
   }
 
@@ -251,5 +251,5 @@ export function createMinimap (guard, { options }) {
     root?.remove()
   }
 
-  return { start, refresh, repaint, remove }
+  return { start, optionsChanged, remove }
 }

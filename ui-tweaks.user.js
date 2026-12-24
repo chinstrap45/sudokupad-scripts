@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad UI Tweaks
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.1.164
+// @version      0.1.165
 // @author       ChinStrap
 // @description  Small changes to SudokuPad, each chosen in a settings dialog.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/ui-tweaks.html
@@ -1666,9 +1666,8 @@ ${group} { opacity: ${strength / 100}; }`;
     }
     const isSelectionMark = (node) => GRID_LABELS_SELECTION_CLASSES.some((name) => node.classList?.contains(name));
     const selectionMarksOnly = (record) => record.type === "childList" && record.target.id === GRID_LABELS_GROUP_ID && [...record.addedNodes, ...record.removedNodes].every(isSelectionMark);
-    const isHaloLayer = (node) => node.id === HALO_LAYER_ID;
-    const haloLayerOnly = (record) => record.target.closest?.(`#${HALO_LAYER_ID}`) || record.type === "childList" && [...record.addedNodes, ...record.removedNodes].every(isHaloLayer) && record.addedNodes.length + record.removedNodes.length > 0;
-    const matters = (record) => record.target !== boardSvg() && !record.target.closest?.("defs, #cell-highlights") && !selectionMarksOnly(record) && !haloLayerOnly(record);
+    const inHaloLayer = (record) => record.target.closest?.(`#${HALO_LAYER_ID}`);
+    const matters = (record) => record.target !== boardSvg() && !record.target.closest?.("defs, #cell-highlights") && !selectionMarksOnly(record) && !inHaloLayer(record);
     const watcher = new window.MutationObserver(feature.bind((records) => {
       if (records.some(matters)) schedule();
     }));
@@ -1713,7 +1712,8 @@ ${group} { opacity: ${strength / 100}; }`;
         moveBox();
       });
     }
-    function repaint() {
+    function optionsChanged() {
+      refresh();
       feature.run(() => {
         if (shown) schedule();
       });
@@ -1759,7 +1759,7 @@ ${group} { opacity: ${strength / 100}; }`;
       clearTimeout(timer);
       root?.remove();
     }
-    return { start, refresh, repaint, remove };
+    return { start, optionsChanged, remove };
   }
 
   // src/ui-tweaks/color-pages.js
@@ -2267,9 +2267,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
       });
     }
     const minimapOf = createMinimap(guard, { options: () => options });
-    let refreshMinimap = () => {
-    };
-    let repaintMinimap = () => {
+    let updateMinimap = () => {
     };
     let recentreBoard = () => {
     };
@@ -2283,7 +2281,9 @@ ${editor} .${prefix}divider { margin-left: 0; }
       for (const name of SIZE_NAMES) shown[name] = draft[name];
       writeBoardStyle(shown);
       const copiesWanted = Boolean(shown[MARK_HALO]) && !digitHalo.off;
-      if (copiesWanted !== (document.getElementById(HALO_LAYER_ID) !== null)) watchHaloCopies(copiesWanted, digitHalo);
+      if (copiesWanted === (document.getElementById(HALO_LAYER_ID) !== null)) return;
+      watchHaloCopies(copiesWanted, digitHalo);
+      updateMinimap();
     }
     function applyOptions(next) {
       const rightDragTurnedOn = next.rightDrag && !options.rightDrag;
@@ -2292,8 +2292,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
       writeBoardStyle();
       watchHaloCopies(Boolean(next[MARK_HALO]) && !digitHalo.off, digitHalo);
       applyLetterKeys(next);
-      refreshMinimap();
-      repaintMinimap();
+      updateMinimap();
     }
     const turnsOnLargePuzzle = (next) => {
       if (next.minimap && !options.minimap) minimap.runInDialog(() => Framework.setSetting(LARGE_PUZZLE, true));
@@ -2302,6 +2301,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
     skips.digitHalo = () => {
       writeBoardStyle();
       watchHaloCopies(false, digitHalo);
+      updateMinimap();
     };
     const dialogs = guard.dialogsFor(settingsEntry);
     const savedOptionsStore = guard.storeFor(saved);
@@ -2498,8 +2498,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
         saveOptions(savedOptionsStore, next);
         options = next;
       }
-      refreshMinimap = minimapOf.refresh;
-      repaintMinimap = minimapOf.repaint;
+      updateMinimap = minimapOf.optionsChanged;
       minimapOf.start();
     }
     const start = () => {
@@ -2527,7 +2526,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
   }
 
   // src/ui-tweaks/ui-tweaks.js
-  var VERSION = "0.1.164";
+  var VERSION = "0.1.165";
   var pageSkips = {};
   var FEATURES = {
     saved: { label: "saved options", needs: { "Framework.getData": "function" } },
