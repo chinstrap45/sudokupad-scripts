@@ -1,5 +1,5 @@
 // `npm run watch:live`: the nightly full live suite. A red night files a `bug` and `needs-info` issue naming the failing tests; a night that cannot
-// be called green files a "did not run" issue and exits 1. No merge gate: a worker runs only the live files a change touches (`live/changed.mjs`).
+// be called green files a "did not run" issue and exits 1. CI runs the same files on a pull request, with a second run for a failed file (`live/run-live.mjs`); this has none.
 // SudokuPad is recorded again for every run (LIVE_REFRESH=1), since `?v=` may not move when its assets do (docs/research/sudokupad-version-signal.md).
 // `watch.yml` runs it once per browser (`LIVE_BROWSER`), and every title names the browser, so a red Firefox night files its own issue.
 

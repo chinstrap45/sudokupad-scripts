@@ -7,10 +7,14 @@ const ROOT = fileURLToPath(new URL('../..', import.meta.url))
 // Every way a fuzz module loads a file: import, require, `createRequire(import.meta.url)('…')` and a data file read through `new URL('…', import.meta.url)`.
 const LOADS = /(?:from|import\(|require\(|\)\(|new URL\()\s*'(\.[^']+)'/g
 
-// The harness's own modules and every file they load, and what those load in turn, as paths from the repo root.
-export function fuzzImports () {
+// The harness's own modules and every file they load.
+export const fuzzImports = () => importsOf(readdirSync(`${ROOT}live/fuzz`).filter((f) => f.endsWith('.mjs') && !f.endsWith('.test.mjs')).map((f) => `live/fuzz/${f}`))
+
+// `files`, every file they load, and what those load in turn, as paths from the repo root.
+/** @param {string[]} files @returns {Set<string>} */
+export function importsOf (files) {
   const seen = new Set()
-  const queue = readdirSync(`${ROOT}live/fuzz`).filter((f) => f.endsWith('.mjs') && !f.endsWith('.test.mjs')).map((f) => `live/fuzz/${f}`)
+  const queue = [...files]
   while (queue.length) {
     const file = queue.pop()
     if (seen.has(file)) continue
