@@ -20,5 +20,6 @@ putBack(left)
 // has begun to scroll is left alone.
 for (const type of ['wheel', 'keydown', 'pointerdown']) addEventListener(type, () => { left = null }, { passive: true })
 addEventListener('load', () => setTimeout(() => putBack(left)))
-addEventListener('popstate', (event) => putBack(event.state))
+// Back to another address of the same page, a filter of the changelog: its own listener, ahead of this one, has shown that filter's lines.
+addEventListener('hashchange', () => putBack(history.state))
 main.addEventListener('scrollend', () => history.replaceState({ top: main.scrollTop }, ''))

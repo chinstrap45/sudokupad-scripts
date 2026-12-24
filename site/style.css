@@ -71,8 +71,8 @@ main > footer { margin-top: 2.5rem; padding-top: 1rem; border-top: 1px solid var
 /* The sticker fits the window and the text scrolls inside it (frame.js: its keys, and Back). Paper, a narrow window and a very short one keep a page that scrolls whole. */
 @media screen and (width > 58rem) and (height >= 30rem) {
   .page { height: calc(100dvh - 3rem); box-sizing: border-box; grid-template-rows: minmax(0, 1fr); }
-  /* The margin keeps the scrollbar off the rounded corners. */
-  main { overflow-y: auto; margin: 6px 6px 6px 0; }
+  /* The margin keeps the scrollbar off the rounded corners. No anchor: a filter of the changelog must not move the text. */
+  main { overflow-y: auto; overflow-anchor: none; margin: 6px 6px 6px 0; }
   main:focus { outline: none; }
   .menu-stay { max-height: 100%; }
 }

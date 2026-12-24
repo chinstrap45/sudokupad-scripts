@@ -382,6 +382,30 @@ describe('the sticker', { concurrency: false }, () => {
     })
   }
 
+  // As the changelog's filters do: build-site.js writes that page, so its listener is played here on another one.
+  it('a filter of the page leaves the text where it is, and Back returns to where the page was left', async () => {
+    await openPage(LONG, WIDE)
+    await page.evaluate(() => {
+      const filter = () => { document.querySelector('.slideshow').hidden = window.location.hash !== '' }
+      document.head.append(Object.assign(document.createElement('style'), { textContent: '.details .slideshow[hidden] { display: none }' }))
+      // Ahead of frame.js's listener, as the changelog's is.
+      window.addEventListener('hashchange', filter, true)
+    })
+    const end = () => page.evaluate(() => { const main = document.querySelector('main'); return main.scrollHeight - main.clientHeight })
+    await page.keyboard.press('PageDown')
+    await textPast(0)
+    const { text: left } = await scrolled()
+    assert.ok(left > 0 && left < await end())
+    await page.evaluate(() => { window.location.hash = '#filter' })
+    await page.waitForFunction(() => document.querySelector('.slideshow').hidden)
+    await rests(left)
+    await page.keyboard.press('Home')
+    await rests(0)
+    await page.goBack()
+    await page.waitForFunction(() => !document.querySelector('.slideshow').hidden)
+    await rests(left)
+  })
+
   it('the menu link to the page it is on opens it at the top', async () => {
     await openPage(LONG, WIDE)
     await page.keyboard.press('PageDown')
