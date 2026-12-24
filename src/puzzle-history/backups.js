@@ -97,7 +97,7 @@ function coveredKeys () {
 /** @typedef {{ id: string, saved: [string, unknown][] }} Removed what a removal took, for Undo to put back */
 // Deletes each puzzle's copies, record and picture, and leaves a marker so the copier does not copy it again. SudokuPad's own save and
 // Text Anywhere's notes are in the site's storage and are not touched.
-/** @param {Row[]} rows @returns {Removed[]} */
+/** @param {Pick<Row, 'id' | 'href' | 'time'>[]} rows @returns {Removed[]} */
 export function removePuzzles (rows) {
   return rows.map(({ id, href, time }) => {
     const keys = puzzleSavedKeys(id, href)
