@@ -4,14 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Penpa+ Redirect: ChinStrap's Puzzle Scripts</title>
-<meta name="description" content="Opens every Penpa+ link on ChinStrap's version of Penpa+, with the same puzzle, so shared puzzle links open there.">
+<meta name="description" content="Opens Penpa+ links on ChinStrap's version of Penpa+, with your tools on keys, a card that says what each click does, and your solves saved as you go.">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Penpa+ Redirect: ChinStrap's Puzzle Scripts">
-<meta property="og:description" content="Opens every Penpa+ link on ChinStrap's version of Penpa+, with the same puzzle, so shared puzzle links open there.">
-<meta property="og:image" content="../docs/research/penpa-redirect/penpa-redirect.png">
-<meta property="og:image:width" content="1200">
-<meta property="og:image:height" content="720">
-<meta property="og:image:alt" content="The new Penpa+ solve page, showing a 9x9 Sudoku with its controls">
+<meta property="og:description" content="Opens Penpa+ links on ChinStrap's version of Penpa+, with your tools on keys, a card that says what each click does, and your solves saved as you go.">
+<meta property="og:image" content="../docs/research/penpa-redirect/penpa-redirect-slide-1-solve.png">
+<meta property="og:image:width" content="1800">
+<meta property="og:image:height" content="945">
+<meta property="og:image:alt" content="The solve page: the rules and what the mouse does on the left, a part-solved Sudoku with blue digits, corner marks and gray cells in the middle, and the pinned tools and their colors on the right">
 <meta property="og:site_name" content="ChinStrap's Puzzle Scripts">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#5f519e">
@@ -19,6 +19,14 @@
 <link rel="preload" href="Fredoka.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="Nunito.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="style.css">
+<style>
+  /* The page sells the site the script opens, so the pitch is the big line and the script's name sits small above it. */
+  main > h1 { font-size: 1.3rem; }
+  .pitch { margin-bottom: .6rem; text-wrap: balance; font: 600 clamp(1.9rem, 6vw, 2.6rem)/1.1 Fredoka, sans-serif; letter-spacing: -.01em; color: var(--accent); }
+  .try { padding: .45rem 1.2rem; border: 3px solid var(--accent); border-radius: 999px; font-family: Fredoka, sans-serif; font-size: 1.05rem; font-weight: 600; text-decoration: none; }
+  .try:hover { background: var(--lavender-fill); }
+  .try:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+</style>
 </head>
 <body>
 <div class="page">
@@ -46,19 +54,53 @@
   <!-- /menu -->
   <main class="details">
   <h1>Penpa+ Redirect</h1>
-  <p class="lede">Opens every Penpa+ link on ChinStrap's version of Penpa+, with the same puzzle, so shared puzzle links open there.</p>
-  <p class="actions"><a class="install" href="https://raw.githubusercontent.com/chinstrap45/sudokupad-scripts/main/penpa-redirect.user.js">Install Penpa+ Redirect</a><a class="trouble" href="troubleshooting.html">Troubleshooting</a><a class="trouble" href="changelog.html#penpa-redirect">Changelog</a></p>
+  <p class="pitch">Solve Penpa+ puzzles with everything at hand</p>
+  <p class="lede">ChinStrap's version of Penpa+ puts your tools on keys, says what each click does, and saves your solve as you go. This script opens Penpa+ links there.</p>
+  <p class="actions"><a class="install" href="https://raw.githubusercontent.com/chinstrap45/sudokupad-scripts/main/penpa-redirect.user.js">Install Penpa+ Redirect</a><a class="try" href="https://chinstrap45.github.io/penpa-edit/solve.html#m=solve&amp;p=zVVrb6NGFP3uX4FG6qcdrZkBhoe0qpzXStHGTZqkaWxFEbEJEGPIAk5couxv33uHSQdsZ6uuVKnCjO8DzrkP7ky1mheLFfXhsjxqUgaX5Zny9mz8meq6SOssCozz9oXRqk6KMjBoUtePVTAcPq6aSTP5mKX5Yvj4aws79OFisRuL1IvtmMfegrupEzsLNxWJldgpWzixn3J7YcV+LGIvtWMr5vQ0C2eRwYy6MHyjyEFOcyN6isq/jLJ4/oXvG7MiWy1zI8znhrW2jLti/ZH+dnRE78Osiujx9cPewWL0fDj6c+hMLOtyfP/h4eDs8mF+9Qc7M9NhaY4zLz85PdjLPnxuJifJ6Ck6jMRpVcySLArnYTO5Ol5n+ZEXJ/ds/zjZ9+7D3Ky+ehf+097Zp0+DqarLzWBKGKGEw83IzTfSpk6+SbN/M3hpfg9emttgevNKm0stelo8D15gHQcvhHskmGIPEIsSywTV1SoHVWhVgOr9rdrotbVqg8q12n/YQVV7HbdHJBiojlbRq1XX6j3s4cM6Kg95La3iuzoq3+klyMw+EzPxcV/rDP06Tsb6STKOumZjHNk773PMUwfHZAl1GZisYQfPwgZ08GzswBs/NInJVl3L9QK6RxtLrgdyNeXqyPWLfOYQmso8CMD3ScABxfcpxyRAhn/KORQEZe5QjuQowyRyBxJH2WGUC0gKZWFT7kKBUHZdyn0IDmUf5tWEpiC+B/imwjcBnyl8Bvj4dUkuwLcVvg34jsJ3AB97LbkA31P4sBdwv8WHf+CCokkcjF/ZuQWywuGA080LmyBlAbLC54DfjYe39YF/qIPitYDXUnEKrIPKSwCvULwCeLv1EYpXAK9QvAJ4u3kJxSuAVyheAbwu8kLTrmTr9uVqy1XIlro4roPBFOLFT7h74Sf8P7LgrnS+Ku9hG4V9qd2zjXFRLsOMwJZEqiK7rVr/bbQOZzUJ2p2z6+nZ8tXyLip7pqwoHmG/34Xw5uoZ0zgvyminC43RPH4PCl07oO6Kcr4R03OYZf1cvq7Csv/yLC1nWd9Ul2lPD0s4Z3qWZVgnPcNdWMOBWCXpYx8pyjeKWYf9EMNFuMG21OV4HZA1kTfsQpzaeH74QTOizeegd9DQ5gwOkJPg7bzBU2RKCLSekuUqq1M4IQsgVjbYjuTrHMRDLV5JP0r7rZGZII+VDOI1iG29br+0ltNg2lxQghHsybdRJMviCVJoI0R9VizvIMkp6ZSJWuBQ4b4xwGyNfiYPgHrLA8U2D5R25IHp/bd5+DevbePMf3Xc/9x58o8b1FoNeFH+YMa1c9O8Y9LB+oNh73h32d+Z64530741xBjs9hyDdccog3VzmsG0PdBg3JppsL0z1oi6OdkY1eZwI9XWfCNVd8ThU8zCqkpnsBdL03c=">Try it on a Sudoku</a><a class="trouble" href="troubleshooting.html">Troubleshooting</a><a class="trouble" href="changelog.html#penpa-redirect">Changelog</a></p>
 
-  <div class="slide-frame"><img src="../docs/research/penpa-redirect/penpa-redirect.png" alt="The new Penpa+ solve page, showing a 9x9 Sudoku with its controls" width="760" height="456"></div>
+  <!-- slideshow:penpa-redirect -->
+  <div class="slideshow">
+    <div class="slide-frame">
+      <img class="slide current" src="../docs/research/penpa-redirect/penpa-redirect-slide-1-solve.png" alt="The solve page: the rules and what the mouse does on the left, a part-solved Sudoku with blue digits, corner marks and gray cells in the middle, and the pinned tools and their colors on the right" width="800" height="420">
+      <img class="slide" src="../docs/research/penpa-redirect/penpa-redirect-slide-2-pins.png" alt="The Pinned card with four Sudoku tools on the keys Z, X, C and V, above an open list of presets grouped by genre, beside the part-solved Sudoku" width="800" height="420">
+      <img class="slide" src="../docs/research/penpa-redirect/penpa-redirect-slide-3-mouse.png" alt="The Mouse card beside a Slitherlink with part of its loop drawn in green: a right click marks an edge with a cross, and a drag draws a line along the grid lines" width="800" height="420">
+      <img class="slide" src="../docs/research/penpa-redirect/penpa-redirect-slide-4-cards.png" alt="The Mouse card dragged by its title: its place on the left is dashed, and a blue line between the Pinned and Mode cards on the right shows where it will land, beside a Star Battle with four stars placed" width="800" height="420">
+      <img class="slide" src="../docs/research/penpa-redirect/penpa-redirect-slide-5-unsolved.png" alt="A box to paste a Penpa+, puzz.link, pzv.jp or pzprxs link into, above a list of three unsolved puzzles, each with a small picture of its board: a Sudoku, a Slitherlink and a Star Battle" width="800" height="420">
+      <img class="slide" src="../docs/research/penpa-redirect/penpa-redirect-slide-6-coordinates.png" alt="A Sudoku with its rows and columns numbered outside the grid and the selected cell's row and column highlighted, beside the open Board coordinates menu" width="800" height="420">
+    </div>
+    <div class="slide-bar" data-name="Penpa+ Redirect">
+      <div class="slide-captions">
+        <p class="slide-caption current">A solve page: rules, board and tools side by side</p>
+        <p class="slide-caption">Your tools on keys, with presets by genre</p>
+        <p class="slide-caption">The Mouse card says what each click does</p>
+        <p class="slide-caption">Drag a card to where you want it</p>
+        <p class="slide-caption">Paste a link, or go on with an unsolved puzzle</p>
+        <p class="slide-caption">Board coordinates, to name a cell to a friend</p>
+      </div>
+    </div>
+  </div>
+  <!-- /slideshow:penpa-redirect -->
 
-  <h2>What it does</h2>
+  <h2>What it adds</h2>
   <ul class="features">
-    <li><strong>swaroopg92 and zwegner links redirect</strong> <p>Both open on ChinStrap's version of Penpa+, with the same puzzle.</p></li>
-    <li><strong>Solve links open to solve</strong> <p>A link shared for solving opens on the new solve page. An edit link opens to edit.</p></li>
-    <li><strong>Penpa+ is still there</strong> <p>The Penpa+ button on the solve page opens the puzzle on Penpa+, and the script leaves it there.</p></li>
+    <li><strong>A page for solving</strong> <p>The rules, the board and your tools sit side by side, and the board takes the room that is left.</p></li>
+    <li><strong>Tools on keys</strong> <p>Pin up to six tools to Z, X, C, V, B and N. Presets pin the right ones for a genre, such as Slitherlink, Nurikabe or Star Battle, and you can save your own.</p></li>
+    <li><strong>The Mouse card</strong> <p>It lists what each click, drag and key does with the tool you are using, and changes when the tool does.</p></li>
+    <li><strong>Cards where you want them</strong> <p>Drag a card by its title to move it. Fold it, resize it or close it, and the page stays that way for the next puzzle.</p></li>
+    <li><strong>Solves saved as you go</strong> <p>Your progress stays in your browser. The solve page lists your unsolved puzzles, and a click opens one where you left it.</p></li>
+    <li><strong>puzz.link links too</strong> <p>Paste a puzz.link, pzv.jp or pzprxs link on the solve page to solve its puzzle there.</p></li>
+    <li><strong>Board coordinates</strong> <p>Number the rows and columns outside the grid, so you can name a cell in chat.</p></li>
+  </ul>
+
+  <h2>What the script does</h2>
+  <ul class="features">
+    <li><strong>Penpa+ links open there</strong> <p>swaroopg92 and zwegner links open on ChinStrap's version of Penpa+, with the same puzzle.</p></li>
+    <li><strong>Solve links open to solve</strong> <p>A link shared for solving opens on the solve page. An edit link opens to edit.</p></li>
+    <li><strong>Penpa+ is one click away</strong> <p>The Penpa+ button on the solve page opens the puzzle in Penpa+'s own page, and the script leaves it there.</p></li>
   </ul>
   <footer><a href="https://github.com/chinstrap45/sudokupad-scripts">Source on GitHub</a> &middot; <a href="changelog.html">Changelog</a><br>Questions, bugs or suggestions? Message me on Discord: <a href="https://discord.com/users/184770560356646923">@ChinStrap</a></footer>
   </main>
 </div>
+<script src="slides.js"></script>
 </body>
 </html>

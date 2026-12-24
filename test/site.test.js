@@ -191,7 +191,7 @@ const DETAIL_PAGES = [
   { page: TWEAKS, script: 'ui-tweaks', name: 'UI Tweaks', noReference: true },
   { page: PREVIEW, script: 'logic-masters-puzzle-preview', name: 'Logic Masters Puzzle Preview', noSlideshow: true, noReference: true },
   { page: LISTS, script: 'logic-masters-list-tools', name: 'Logic Masters List Tools', noReference: true },
-  { page: PENPA, script: 'penpa-redirect', name: 'Penpa+ Redirect', noSlideshow: true, noReference: true }
+  { page: PENPA, script: 'penpa-redirect', name: 'Penpa+ Redirect', noReference: true, tryLink: true }
 ]
 
 for (const { page: file, script, name } of DETAIL_PAGES) {
@@ -257,8 +257,8 @@ test(`${HOME} says the scripts can break, in a link to ${TROUBLE} (#1776)`, () =
 })
 
 test('every details page links it beside its Install button', () => {
-  for (const { page, name } of DETAIL_PAGES) {
-    assert.match(read(page), new RegExp(`<p class="actions"><a class="install" href="[^"]*">Install ${literal(name)}</a><a class="trouble" ${TROUBLE_HREF}>Troubleshooting</a><a class="trouble" href="changelog.html#${page.replace(/\.html$/, '')}">Changelog</a></p>`), page)
+  for (const { page, name, tryLink } of DETAIL_PAGES) {
+    assert.match(read(page), new RegExp(`<p class="actions"><a class="install" href="[^"]*">Install ${literal(name)}</a>${tryLink ? '<a class="try" href="[^"]*">[^<]+</a>' : ''}<a class="trouble" ${TROUBLE_HREF}>Troubleshooting</a><a class="trouble" href="changelog.html#${page.replace(/\.html$/, '')}">Changelog</a></p>`), page)
   }
 })
 
@@ -347,6 +347,17 @@ test('the Install button is styled once, in style.css, and shared by every page'
   }
 })
 
+// #1951: the page sells the fork, then says what the script does. The fork's bare address opens Penpa+'s editor, so the link that tries it
+// opens a puzzle on the solve page.
+test("Penpa+ Redirect's page leads with the fork, links it to try without installing, and comes to the redirect last (#1951)", () => {
+  const page = read(PENPA)
+  const at = ['<h1>', '<p class="pitch">', '<p class="lede">', '<p class="actions">', '<div class="slideshow">', '<h2>What it adds</h2>', '<h2>What the script does</h2>', '<footer>']
+    .map(marker => { assert.equal(page.split(marker).length, 2, marker); return page.indexOf(marker) })
+  assert.deepEqual(at, [...at].sort((a, b) => a - b))
+  const [, link] = page.match(/<a class="try" href="([^"]*)">/)
+  assert.match(link, /^https:\/\/chinstrap45\.github\.io\/penpa-edit\/solve\.html#m=solve&amp;p=./)
+})
+
 test('the details page and the README name both Penpa+ sites the script runs on', () => {
   const readme = README.split('\n').find(line => line.startsWith('| Penpa+ Redirect |'))
   for (const text of [read(PENPA), readme]) {
@@ -363,7 +374,8 @@ const SHOWS = [
   { heading: 'Adjustable Grid Labels', page: LABELS, id: 'adjustable-grid-labels' },
   { heading: 'Dark Page', page: DARK, id: 'dark-page' },
   { heading: 'UI Tweaks', page: TWEAKS, id: 'ui-tweaks' },
-  { heading: 'Logic Masters List Tools', page: LISTS, id: 'logic-masters-list-tools' }
+  { heading: 'Logic Masters List Tools', page: LISTS, id: 'logic-masters-list-tools' },
+  { heading: 'Penpa+ Redirect', page: PENPA, id: 'penpa-redirect' }
 ]
 
 const showOf = html => html.split('<div class="slideshow">')[1].split(/<h2>What it adds<\/h2>|<\/section>/)[0]
@@ -595,6 +607,11 @@ shared({
 shared({
   page: CBD,
   name: 'Auto Color Cells'
+})
+
+shared({
+  page: PENPA,
+  name: 'Penpa+ Redirect'
 })
 
 // The details-page frame is as tall as its tallest slide, so a slideshow whose slides differ in shape leaves empty bands; the live test checks the fit itself.
