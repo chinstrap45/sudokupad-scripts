@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Puzzle History
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.1.75
+// @version      0.1.76
 // @author       ChinStrap
 // @description  A list of the puzzles you have played, with a picture of each board. It keeps a backup of your progress and can restore it when it is lost.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/puzzle-history.html
@@ -1653,6 +1653,7 @@ ${stack}`;
   var CHIPS = { "In progress": ["#8a5200", "#fdf1dc"], Solved: ["#17663a", "#e3f4e9"], "Not known": ["#555", "#eee"] };
   var [NOTE_INK, NOTE_FACE] = CHIPS["In progress"];
   var SOLVED_INK = CHIPS.Solved[0];
+  var OPEN_TAB_FACE = "#ecdff5";
   var LINK_BUTTON = `${BARE_BUTTON} font: inherit !important; font-size: .85rem !important; color: ${SUDOKUPAD_PURPLE} !important; line-height: ${MIN_TARGET_PX}px !important;`;
   var LIST_CSS = [
     `#${BODY_ID} { width: 32rem; max-width: 100%; text-align: left; }`,
@@ -1662,10 +1663,12 @@ ${stack}`;
     `${inBody(`.${PREFIX}search-row`)}[hidden] { display: none; }`,
     `${inBody(`.${PREFIX}search-row button`)} { ${LINK_BUTTON} padding: 0 4px !important; white-space: nowrap; }`,
     `${inBody(`.${PREFIX}line`)} { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; border-bottom: 1px solid ${DIALOG_RULE}; }`,
-    `${inBody(`.${PREFIX}tabs`)} { display: flex; flex-wrap: wrap; }`,
-    `${inBody(`.${PREFIX}tabs button`)} { ${LINK_BUTTON} padding: 0 5px !important; border-bottom: 3px solid transparent !important; white-space: nowrap; }`,
-    `${inBody(`.${PREFIX}tabs button[aria-pressed="true"]`)} { font-weight: 700 !important; border-bottom-color: ${SUDOKUPAD_PURPLE} !important; }`,
+    `${inBody(`.${PREFIX}tabs`)} { display: flex; flex-wrap: wrap; padding: 4px 0; }`,
+    `${inBody(`.${PREFIX}tabs button`)} { ${LINK_BUTTON} padding: 0 7px !important; border-radius: 8px !important; white-space: nowrap; }`,
+    // Bold drawn by a shadow, not the font: bold letters are wider, and the other tabs would move at each switch.
+    `${inBody(`.${PREFIX}tabs button[aria-pressed="true"]`)} { background: ${OPEN_TAB_FACE} !important; text-shadow: .3px 0 currentColor, -.3px 0 currentColor; }`,
     `${inBody(`.${PREFIX}tabs button span`)} { margin-left: 4px; font-size: .75rem; opacity: .6; }`,
+    `${inBody(`.${PREFIX}tabs button[aria-pressed="true"] span`)} { opacity: .85; }`,
     `${inBody(`.${PREFIX}line select`)} { margin-left: auto; border-color: transparent; color: ${SUDOKUPAD_PURPLE}; font-size: .85rem; }`,
     `${inBody("button:focus-visible")}, ${inBody("select:focus-visible")}, ${inBody("input:focus-visible")} { outline: 2px solid ${SUDOKUPAD_PURPLE} !important; outline-offset: -2px; }`,
     `${inBody("ul")} { height: min(24rem, 42vh); overflow-y: auto; margin: 0; padding: 0; list-style: none; }`,
@@ -2354,7 +2357,7 @@ ${stack}`;
   }
 
   // src/puzzle-history/puzzle-history.js
-  var VERSION = "0.1.75";
+  var VERSION = "0.1.76";
   var SCRIPT_ID = "puzzle-history";
   var SCRIPT_NAME = "Puzzle History";
   var COPY_EVERY_MS = 6e4;

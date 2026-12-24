@@ -163,8 +163,11 @@ describe('Puzzle History', { concurrency: 3 }, () => {
     await tab(p, 'Older').click()
     assert.deepEqual(await titlesOf(p), ['Old one'])
     assert.equal(await tab(p, 'Older').getAttribute('aria-pressed'), 'true')
+    const lefts = () => p.locator(`${PUZZLE_HISTORY_DIALOG} .puzzle-history-tabs button`).evaluateAll((all) => all.map((button) => button.getBoundingClientRect().left))
+    const before = await lefts()
 
     await tab(p, 'Recent').click()
+    assert.deepEqual(await lefts(), before, 'a switch moves no tab')
     await search(p).fill('old')
     const empty = p.locator(`${PUZZLE_HISTORY_DIALOG} li p`)
     assert.equal(await empty.textContent(), 'No match in Recent. 1 in Older.')
