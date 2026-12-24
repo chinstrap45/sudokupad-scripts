@@ -48,9 +48,8 @@ one file (the **A script built from `src/`** bullet), and shared code lives in `
   raises its version; `test/build.test.js` fails until you do. The parameters of a `lib/` function and of a function a script exports carry JSDoc
   types; the types modules share are in `types/lib.d.ts`, and SudokuPad's globals in `types/sudokupad.d.ts`, which lists each
   member of `Framework` and of its app that is read (#1409).
-- **A change to a script carries a changelog line** (spec #1761): a commit message in the PR says
-  `Changelog: <script name>: <one sentence of what users will notice>`, or `Changelog: none`; the `test` job's `changelog-check.js`
-  step on pull requests fails without one (`GLOSSARY.md` § changelog line).
+- **The changelog** is one short list of big changes, `changelog-history.json`, that only a promotion adds to (Chris, 2026-12-24, #1994):
+  a pull request never does.
 - **What the scripts change in SudokuPad** is one list, `docs/sudokupad-changes.md`: a new `.wrap(` call, `withOwnProperty` swap or
   direct write to a member of the app, its puzzle or a tool needs a row there, and `test/sudokupad-changes.test.js` fails without it
   (#1579). Before you add one, read the list's own text for what the test cannot see.

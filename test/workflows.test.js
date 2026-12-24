@@ -214,13 +214,6 @@ describe('ci.yml (#1027)', () => {
     assert.match(stepWith(yml, 'actions/checkout@'), /fetch-depth: 0/)
   })
 
-  it('runs the changelog check on a pull request, against its base branch (spec #1761)', () => {
-    const check = stepWith(yml, 'changelog-check.js')
-    assert.match(check, /^ {6}- run: node changelog-check\.js "origin\/\$BASE_REF"$/m)
-    assert.match(check, /if: \$\{\{ github\.event_name == 'pull_request' \}\}/)
-    assert.match(check, /BASE_REF: \$\{\{ github\.base_ref \}\}/)
-  })
-
   it('runs the tests, and runs the lint even when a test fails', () => {
     assert.match(stepWith(yml, 'run: npm test'), /^ {6}- run: npm test$/m)
     const lint = stepWith(yml, 'run: npm run lint')
@@ -334,8 +327,6 @@ describe('pages.yml (#1531)', () => {
   it('checks out main as prod and dev as dev', () => {
     const checkouts = jobs(yml).flatMap((j) => steps(j.block)).filter((s) => s.includes('actions/checkout@'))
     assert.deepEqual(checkouts.map((s) => [/ref: (\S+)/.exec(s)?.[1], /path: (\S+)/.exec(s)?.[1]]), [['main', 'prod'], ['dev', 'dev']])
-    // The changelog page reads each checkout's whole history.
-    for (const s of checkouts) assert.match(s, /fetch-depth: 0$/m)
   })
 
   // Two small checkouts that differ, so a command that reads either one in the other's place builds the wrong site.
@@ -351,10 +342,7 @@ describe('pages.yml (#1531)', () => {
     }
     fs.writeFileSync(path.join(dir, 'prod', 'script-registry.js'), 'module.exports = { DEV_SCRIPTS: [], publishedScriptFiles: () => [] }\n')
     fs.mkdirSync(path.join(dir, 'dev', 'lib'))
-    for (const file of ['build-site.js', 'site-pages.js', 'script-registry.js', 'userscript-header.js', 'changelog-check.js', 'lib/basics.js', 'lib/package.json']) fs.copyFileSync(path.join(ROOT, file), path.join(dir, 'dev', file))
-    for (const name of ['prod', 'dev']) {
-      for (const args of [['init', '-q'], ['add', '-A'], ['-c', 'user.name=t', '-c', 'user.email=t@example.test', 'commit', '-q', '-m', 'files']]) assert.equal(spawnSync('git', ['-C', path.join(dir, name), ...args], { encoding: 'utf8' }).status, 0)
-    }
+    for (const file of ['build-site.js', 'site-pages.js', 'script-registry.js', 'userscript-header.js', 'lib/basics.js', 'lib/package.json']) fs.copyFileSync(path.join(ROOT, file), path.join(dir, 'dev', file))
     const r = spawnSync('bash', ['-e', '-c', command], { cwd: dir, encoding: 'utf8' })
     assert.equal(r.status, 0, r.stderr)
     const out = /path: (\S+)/.exec(stepWith(yml, 'actions/upload-pages-artifact@'))[1]

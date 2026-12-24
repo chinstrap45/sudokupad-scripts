@@ -4,9 +4,7 @@
 const crypto = require('node:crypto')
 const fs = require('node:fs')
 const path = require('node:path')
-const { execFileSync, spawnSync } = require('node:child_process')
 const { RAW, TAG_LENGTH, MENU_BLOCK, mapPictures, pageOf, repoPicture, rewritePages } = require('./site-pages.js')
-const { parseChangelogLines } = require('./changelog-check.js')
 const { escapeHtml } = require('./lib/basics.js')
 const { nameOf } = require('./script-registry.js')
 
@@ -127,58 +125,28 @@ function copySite (checkout, to, pages, rewrite, omit = []) {
 
 const HISTORY_FILE = 'changelog-history.json'
 
-// Changes from before the changelog line existed: changelog-history.json, { cutoff, entries: [{ date, script, text }] }, written by hand and checked
-// by Chris. Git lines are read only from commits not in `cutoff`'s history, so a change is listed once. Without the file, all history is read.
-function historyFile (checkout) {
+// The heading a change to every SudokuPad script goes under.
+const ALL_SCRIPTS = 'All SudokuPad scripts'
+
+// A checkout's changelog, newest first: changelog-history.json, [{ heading, scripts: [{ script, new, changes: [sentence] }] }], written by hand and
+// approved by Chris (#1994). A script in `leaveOut` is left out, and a heading with none left. A name that is no published script stops the build.
+function changelogSections (checkout, fileByName, leaveOut) {
   const file = path.join(checkout, HISTORY_FILE)
-  return fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : { cutoff: undefined, entries: [] }
-}
-
-const DATE = /^\d{4}-\d{2}-\d{2}$/
-const isDate = (date) => DATE.test(date) && !Number.isNaN(Date.parse(`${date}T00:00:00Z`)) && new Date(`${date}T00:00:00Z`).toISOString().startsWith(date)
-
-// A checkout's changelog entries, newest first: { date (UTC, YYYY-MM-DD), file, name, text }, one per distinct changelog line (a squash repeats its
-// branch commits' lines) and one per history file entry. Merge commits are left out, so a promotion that merges lists nothing twice. A bad git line
-// is left out with a warning, since a pushed commit cannot be mended; a bad history entry stops the build.
-function changelogEntries (checkout, fileByName, leaveOut) {
-  const { cutoff, entries: filed } = historyFile(checkout)
-  if (cutoff !== undefined && spawnSync('git', ['-C', checkout, 'merge-base', '--is-ancestor', cutoff, 'HEAD']).status !== 0) {
-    throw new Error(`${HISTORY_FILE}: cutoff ${cutoff} is not in the history of ${checkout}`)
-  }
-  const range = cutoff === undefined ? ['HEAD'] : ['HEAD', `^${cutoff}`]
-  const log = execFileSync('git', ['-C', checkout, 'log', '--no-merges', '--format=%h%x01%ct%x01%B%x00', ...range], { encoding: 'utf8', maxBuffer: 1 << 28 })
-  const fromGit = log.split('\0').filter((commit) => commit.trim() !== '').flatMap((commit) => {
-    const [sha, seconds, message] = commit.trim().split('\x01')
-    const date = new Date(Number(seconds) * 1000).toISOString().slice(0, 10)
-    const lines = new Map()
-    for (const line of parseChangelogLines(message)) {
-      if (line.none) continue
-      const file = fileByName(line.name)
-      if (file === undefined || line.text === '') console.warn(`changelog: ${sha} "${line.raw}" ${file === undefined ? 'names no published script' : 'has no sentence'}; left out`)
-      else lines.set(`${line.name}\0${line.text}`, { date, file, name: line.name, text: line.text })
-    }
-    return [...lines.values()]
-  })
-  // The file is kept oldest first; reversed, a day's later entry comes first, as git's do.
-  const fromFile = filed.map(({ date, script, text }) => {
-    if (!isDate(date)) throw new Error(`${HISTORY_FILE}: "${date}" (${script}) is not a YYYY-MM-DD date`)
-    const file = fileByName(script)
-    if (file === undefined) throw new Error(`${HISTORY_FILE}: "${script}" (${date}) names no published script`)
-    return { date, file, name: script, text }
-  }).reverse()
-  // Array.prototype.sort is stable, so a day keeps git's entries before the file's, each newest first.
-  return [...fromGit, ...fromFile].filter((entry) => !leaveOut.includes(entry.file)).sort((a, b) => b.date.localeCompare(a.date))
+  // main has none until the first promotion that ships it.
+  const sections = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : []
+  return sections.map(({ heading, scripts }) => ({
+    heading,
+    scripts: scripts.filter(({ script }) => {
+      if (script !== ALL_SCRIPTS && fileByName(script) === undefined) throw new Error(`${HISTORY_FILE}: "${script}" (${heading}) names no published script`)
+      return !leaveOut.includes(fileByName(script))
+    })
+  })).filter(({ scripts }) => scripts.length > 0)
 }
 
 // Named from the checkout's own files: prod's page is built from what main publishes and calls it, not dev's.
-function changelogScripts (checkout) {
-  const scripts = registryOf(checkout).publishedScriptFiles().map((file) => [file, nameOf(fs.readFileSync(path.join(checkout, file), 'utf8'))])
-  return { scripts, fileByName: (name) => scripts.find(([, scriptName]) => scriptName === name)?.[0] }
-}
-
 function changelogFor (checkout, leaveOut) {
-  const { scripts, fileByName } = changelogScripts(checkout)
-  return changelogPage(changelogEntries(checkout, fileByName, leaveOut), scripts.filter(([file]) => !leaveOut.includes(file)), menuOf(checkout, leaveOut))
+  const files = new Map(registryOf(checkout).publishedScriptFiles().map((file) => [nameOf(fs.readFileSync(path.join(checkout, file), 'utf8')), file]))
+  return changelogPage(changelogSections(checkout, (name) => files.get(name), leaveOut), menuOf(checkout, leaveOut))
 }
 
 // The side menu as the checkout's own homepage has it, with no line marked, since the changelog page is not in it. Undefined for a main
@@ -194,15 +162,12 @@ function menuOf (checkout, leaveOut) {
   return withoutMenuLines(menu.replace(' aria-current="page"', ''), leaveOut)
 }
 
-const stemOf = (file) => file.replace(/\.user\.js$/, '')
-
-// Built here and not kept in site/, which holds only pages a person writes. `#<script file stem>` opens it filtered.
-function changelogPage (entries, scripts, menu) {
-  const dates = [...new Set(entries.map((entry) => entry.date))]
-  const body = dates.length === 0
+// Built here and not kept in site/, which holds only pages a person writes.
+function changelogPage (sections, menu) {
+  const list = ({ script, new: isNew, changes }) => `  <h3>${escapeHtml(script)}${isNew ? ' (new)' : ''}</h3>\n  <ul>\n${changes.map((change) => `    <li>${escapeHtml(change)}</li>\n`).join('')}  </ul>\n`
+  const body = sections.length === 0
     ? '  <p>Nothing is listed here yet.</p>\n'
-    : dates.map((date) => `  <h2>${date}</h2>\n  <ul class="changelog">\n${entries.filter((entry) => entry.date === date).map((entry) => `    <li data-script="${stemOf(entry.file)}"><strong>${escapeHtml(entry.name)}</strong> ${escapeHtml(entry.text)}</li>`).join('\n')}\n  </ul>\n`).join('')
-  const filters = ['<a href="changelog.html" data-filter="">All</a>', ...scripts.map(([file, name]) => `<a href="changelog.html#${stemOf(file)}" data-filter="${stemOf(file)}">${escapeHtml(name)}</a>`)].join('\n    ')
+    : sections.map(({ heading, scripts }) => `  <h2>${escapeHtml(heading)}</h2>\n${scripts.map(list).join('')}`).join('')
   const [open, close] = menu
     ? [`<body>\n<div class="page">\n${menu}\n  <main class="details">`, '\n  </main>\n</div>']
     : ['<body class="details">\n  <p class="back"><a href="index.html">&larr; All scripts</a></p>', '']
@@ -221,20 +186,7 @@ function changelogPage (entries, scripts, menu) {
 </head>
 ${open}
   <h1>Changelog</h1>
-  <p class="filters">
-    ${filters}
-  </p>
 ${body}  <footer><a href="https://github.com/chinstrap45/sudokupad-scripts">Source on GitHub</a><br>Questions, bugs or suggestions? Message me on Discord: <a href="https://discord.com/users/184770560356646923">@ChinStrap</a></footer>${close}
-  <script>
-    function filterChangelog () {
-      var stem = location.hash.slice(1)
-      document.querySelectorAll('.changelog li').forEach(function (li) { li.hidden = stem !== '' && li.dataset.script !== stem })
-      document.querySelectorAll('h2').forEach(function (h) { h.hidden = !h.nextElementSibling.querySelector('li:not([hidden])') })
-      document.querySelectorAll('[data-filter]').forEach(function (a) { a.classList.toggle('current', a.dataset.filter === stem) })
-    }
-    addEventListener('hashchange', filterChangelog)
-    filterChangelog()
-  </script>
 </body>
 </html>
 `

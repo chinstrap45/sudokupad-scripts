@@ -244,7 +244,7 @@ test(`${HOME} says the scripts can break, in a link to ${TROUBLE} (#1776)`, () =
 
 test('every details page links it beside its Install button', () => {
   for (const { page, name, tryLink } of DETAIL_PAGES) {
-    assert.match(read(page), new RegExp(`<p class="actions"><a class="install" href="[^"]*">Install ${literal(name)}</a>${tryLink ? '<a class="try" href="[^"]*">[^<]+</a>' : ''}<a class="trouble" ${TROUBLE_HREF}>Troubleshooting</a><a class="trouble" href="changelog.html#${page.replace(/\.html$/, '')}">Changelog</a></p>`), page)
+    assert.match(read(page), new RegExp(`<p class="actions"><a class="install" href="[^"]*">Install ${literal(name)}</a>${tryLink ? '<a class="try" href="[^"]*">[^<]+</a>' : ''}<a class="trouble" ${TROUBLE_HREF}>Troubleshooting</a><a class="trouble" href="changelog.html">Changelog</a></p>`), page)
   }
 })
 
@@ -688,13 +688,12 @@ test('site/, the README and GLOSSARY.md spell gray with an a, name the Text Anyw
   assert.doesNotMatch(plain(read(DRAW)), /white outline/i)
 })
 
-test(`${HOME} and ${TROUBLE} link changelog.html, and each details page links changelog.html#<its script> (#1763)`, () => {
+test(`${HOME} and ${TROUBLE} link changelog.html, and so does each details page (#1763)`, () => {
   const footer = read(HOME).match(/<footer>([\s\S]*?)<\/footer>/)[1]
   assert.ok(footer.includes('Source on GitHub</a> &middot; <a href="changelog.html">Changelog</a>'), `${HOME}'s footer has no Changelog link beside the source link (Chris, 2026-12-19)`)
   assert.ok(read(TROUBLE).match(/<footer>([\s\S]*?)<\/footer>/)[1].includes('Source on GitHub</a> &middot; <a href="changelog.html">Changelog</a>'), `${TROUBLE}'s footer has no Changelog link beside the source link`)
   for (const page of PAGES.filter(f => f !== HOME && f !== TROUBLE)) {
-    const stem = page.replace(/\.html$/, '')
-    assert.ok(read(page).includes(`href="changelog.html#${stem}"`), `site/${page} has no link to changelog.html#${stem}`)
+    assert.ok(read(page).includes('<a class="trouble" href="changelog.html">Changelog</a>'), `site/${page} has no link to changelog.html`)
   }
 })
 
