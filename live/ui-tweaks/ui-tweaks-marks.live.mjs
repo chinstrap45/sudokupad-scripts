@@ -166,7 +166,7 @@ describe('Halo size on a puzzle with cages, an overlay and an underlay, with no 
     const range = (selector) => p.locator(selector).evaluate((el) => ({ type: el.type, min: el.min, max: el.max, step: el.step }))
     assert.deepEqual(await range(HALO), { type: 'range', min: '0', max: '10', step: '1' })
     assert.deepEqual(await range(STRENGTH), { type: 'range', min: '20', max: '100', step: '5' })
-    assert.deepEqual(await p.locator(`${DIALOG} output[data-readout]`).allTextContents(), ['200 px', 'Off', '70%', '100%', '100%', '100%', 'Off'])
+    assert.deepEqual(await p.locator(`${DIALOG} output[data-readout]`).allTextContents(), ['Off', '70%', '100%', '100%', '100%', 'Off'])
     await closeDialogWith(p, 'Cancel', DIALOG)
   })
 
