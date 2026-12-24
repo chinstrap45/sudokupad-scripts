@@ -391,6 +391,7 @@ Every path:
 - `docs/research/auto-color-cells/auto-color-cells-slide-9-modular.png`
 - `docs/research/dark-page/dark-page-color.png`
 - `docs/research/dark-page/dark-page.png`
+- `docs/research/large-puzzle-tools/large-puzzle-tools.png`
 - `docs/research/logic-masters-list-tools/corner-closed.png`
 - `docs/research/logic-masters-list-tools/inline-add.png`
 - `docs/research/logic-masters-list-tools/logic-masters-list-tools.png`

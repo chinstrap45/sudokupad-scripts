@@ -294,6 +294,14 @@ Behavior: `docs/adjustable-grid-labels.md`.
 - **SudokuPad's labels** — the numbers of SudokuPad's own Show Row/Col Labels setting, on the top and the left only, which
   Adjustable Grid Labels hides while its **labels** show.
 
+## Large Puzzle Tools
+
+Behavior: `docs/large-puzzle-tools.md`.
+
+- **board lock** — Large Puzzle Tools' guard feature, always on: while the board is not zoomed in, a right-button drag does not move it, and zooming back out centers it. UI Tweaks' "Right-drag pans only when zoomed in" does the same through the same shared module; with both installed the board is locked whatever that option says.
+- **Large Puzzle Tools** — the script `large-puzzle-tools.user.js`: turns on SudokuPad's **Large Puzzle UI** once and keeps the board in place.
+- **turn-on marker** — Large Puzzle Tools' saved note that it has turned on Test Large Puzzle UI once. It is no setting: Copy settings leaves it out and Restore defaults keeps it, so a solver who turns the setting off keeps it off.
+
 ## Puzzle History
 
 Behavior: `docs/puzzle-history.md`.

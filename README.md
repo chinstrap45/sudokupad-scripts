@@ -26,6 +26,7 @@ Browse them with pictures at <https://chinstrap45.github.io/sudokupad-scripts/>.
 | UI Tweaks | Small changes to SudokuPad, each chosen in a settings dialog. | [Install](https://raw.githubusercontent.com/chinstrap45/sudokupad-scripts/main/ui-tweaks.user.js) |
 | Adjustable Grid Labels | Row and column numbers around the grid. You pick which cell is row 1, column 1, which helps when a puzzle has an outer ring. [Details](https://chinstrap45.github.io/sudokupad-scripts/adjustable-grid-labels.html) | [Install](https://raw.githubusercontent.com/chinstrap45/sudokupad-scripts/main/adjustable-grid-labels.user.js) |
 | Puzzle History | A list of the puzzles you have played, with a picture of each board. It keeps a backup of your progress and can restore it when it is lost. [Details](https://chinstrap45.github.io/sudokupad-scripts/puzzle-history.html) | [Install](https://raw.githubusercontent.com/chinstrap45/sudokupad-scripts/main/puzzle-history.user.js) |
+| Large Puzzle Tools | Turns on SudokuPad's Test Large Puzzle UI and keeps the board in place while it is not zoomed in. [Details](https://chinstrap45.github.io/sudokupad-scripts/large-puzzle-tools.html) | [Install](https://raw.githubusercontent.com/chinstrap45/sudokupad-scripts/main/large-puzzle-tools.user.js) |
 | Logic Masters Puzzle Preview | Shows a small picture of each puzzle's grid on Logic Masters portal pages. | [Install](https://raw.githubusercontent.com/chinstrap45/sudokupad-scripts/main/logic-masters-puzzle-preview.user.js) |
 | Penpa+ Redirect | Sends swaroopg92 and zwegner Penpa+ links to ChinStrap's version, so shared puzzle links open there. It runs on Penpa+, not SudokuPad. [Details](https://chinstrap45.github.io/sudokupad-scripts/penpa-redirect.html) | [Install](https://raw.githubusercontent.com/chinstrap45/sudokupad-scripts/main/penpa-redirect.user.js) |
 
@@ -37,7 +38,7 @@ they are waiting, and a click on a **Busy – retry** label tries that picture a
 
 Each SudokuPad script adds an entry to SudokuPad's settings, in the section **ChinStrap's Script Settings** at the bottom. The section is open at first and stays collapsed once you collapse it.
 
-Settings live in the browser's own storage, so another browser profile or device starts with none. Each of those dialogs has **Copy** and **Paste**, two buttons at the right end of the title row: Copy puts that script's settings, as they are now, on the clipboard as one line of JSON, and Paste, in the other browser, saves what the clipboard holds and applies it at once. Paste keeps only that script's own settings, skips any value the script would not accept and says how many, and tells you when the text is not settings. It needs the browser's clipboard permission, which the browser asks for on first use. Puzzle History's dialog saves no setting, so it has no Copy or Paste.
+Settings live in the browser's own storage, so another browser profile or device starts with none. Each of those dialogs has **Copy** and **Paste**, two buttons at the right end of the title row: Copy puts that script's settings, as they are now, on the clipboard as one line of JSON, and Paste, in the other browser, saves what the clipboard holds and applies it at once. Paste keeps only that script's own settings, skips any value the script would not accept and says how many, and tells you when the text is not settings. It needs the browser's clipboard permission, which the browser asks for on first use. Puzzle History's dialog saves no setting, so it has no Copy or Paste. Large Puzzle Tools has no setting to save yet, so its Copy and Paste carry nothing.
 
 If a SudokuPad update changes something a script needs, that part logs a console warning and turns itself off, and a bar at the bottom of the page names it, with a link to check for an update, a link to report it and a × to dismiss it. A script's button whose part is off is grayed and says why. The script's dialog lists the same part as off. Under every dialog, beside the script's version, a help link opens in a new tab: the script's own page (**Help: the (script) page**) for a script with one, and **Help** (the homepage, at the script's card) for the rest. While the error log has entries, **Copy error log** beside it puts the record of each part that has turned off on the clipboard, and **Clear error log** empties it.
 
@@ -144,6 +145,14 @@ The full reference, with the page attributes that name the r1c1 cell, is [docs/a
 It keeps a backup copy of each puzzle's saved progress and Text Anywhere's notes in Tampermonkey's storage, and offers it back when a puzzle opens with its progress gone. A button by the timer opens a list of the puzzles you have played, with a picture of each board, in tabs, with a search and a sort. Remove puzzles from it, or save them to a file and load the file in another browser.
 
 The full reference is [docs/puzzle-history.md](docs/puzzle-history.md).
+
+### Large Puzzle Tools
+
+The first time it runs, it turns on SudokuPad's Test Large Puzzle UI through SudokuPad's own setting. A one-time marker in SudokuPad's storage records that, so a solver who turns the setting off keeps it off: the marker is no setting, Copy settings leaves it out and Restore defaults keeps it.
+
+The board lock is always on. While the board is not zoomed in, a right-button drag does not move it, and zooming back out puts it back at the center. Zoomed in, the drag pans as in SudokuPad. UI Tweaks has the same lock as its option "Right-drag pans only when zoomed in"; with both installed the board is locked whatever that option says. If the lock fails, SudokuPad's own drag works and the rest of the script goes on.
+
+Its settings dialog says when Test Large Puzzle UI is off. It has no setting to save yet. The full reference is [docs/large-puzzle-tools.md](docs/large-puzzle-tools.md).
 
 ### Logic Masters List Tools
 

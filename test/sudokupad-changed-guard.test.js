@@ -55,8 +55,8 @@ test('every listener a script adds to its settings dialog as it opens runs under
     }
     reached[file] = runs.length
   }
-  // Auto Rules Resizer's and Puzzle History's dialogs add no listener of their own.
-  assert.deepEqual(Object.keys(reached).filter((file) => reached[file] === 0), ['auto-rules-resizer.user.js', 'puzzle-history.user.js'])
+  // Auto Rules Resizer's, Large Puzzle Tools' and Puzzle History's dialogs add no listener of their own.
+  assert.deepEqual(Object.keys(reached).filter((file) => reached[file] === 0), ['auto-rules-resizer.user.js', 'large-puzzle-tools.user.js', 'puzzle-history.user.js'])
 })
 
 test('a throw in any script\'s Restore defaults stays in the script and closes the dialog', () => {
