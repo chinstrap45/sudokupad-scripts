@@ -2,18 +2,18 @@ import { onSudokuPad } from '../../lib/boot.js'
 import { SETTINGS_DIALOG_NEEDS } from '../../lib/settings-dialog.js'
 import { createGuard } from '../../lib/sudokupad.js'
 import { welcomeBarFeature } from '../../lib/welcome-bar.js'
-import { FONT_BAR_ID } from './ids.js'
+import { CLASS_PREFIX, FONT_BAR_ID } from './ids.js'
 import { LIMITS, limitFromBox, noLimits, readLimits, saveLimits, READERS, copiedSettings } from './limits.js'
 import { largestSize, rulesRoom, rulesWidth, autoFontPx, offsetFontPx, autoPaneFit, noRulesDrag, dragRulesBox, clampDrag, draggedPane, isLandscape } from './fit-math.js'
 import { rulesContainer, clearFit, fitRulesPane } from './fit-pane.js'
 import { SIZING_KEY_PREFIX, SIZING_INDEX_KEY, noSizing, loadSizing, openSizing, adoptSizings, saveSizing, stepSizing } from './sizing.js'
 import { watchCornerDrag, watchFontHold } from './pointer-drag.js'
-import { rulesPane, controlsColumn, showControls, takeOffFit } from './controls.js'
+import { rulesPane, controlsColumn, showControls, takeOffFit, watchHover, STYLE, HOVER_CLASS } from './controls.js'
 import { resetSizeIn } from './limits-dialog.js'
 import { runPage, makeTrailing } from './session.js'
 
 // GM_info is absent without Tampermonkey, so the script cannot read @version; keep this equal to it.
-const VERSION = '0.7.126'
+const VERSION = '0.7.127'
 // A plain string constant on its own line, which guardId matches.
 const SCRIPT_ID = 'auto-rules-resizer'
 const SCRIPT_NAME = 'Auto Rules Resizer'
@@ -88,7 +88,11 @@ export {
   watchCornerDrag,
   watchFontHold,
   FEATURES,
-  FONT_BAR_ID
+  FONT_BAR_ID,
+  CLASS_PREFIX,
+  STYLE,
+  HOVER_CLASS,
+  watchHover
 }
 
 onSudokuPad(() => runPage(scriptGuard, { id: SCRIPT_ID, name: SCRIPT_NAME, version: VERSION }))

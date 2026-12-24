@@ -9,7 +9,7 @@ const { startScript } = require('./unit-start.js')
 const {
   LIMITS, limitFromBox, readLimits, saveLimits, noLimits, autoPaneFit,
   largestSize, rulesRoom, rulesContainer, rulesWidth, autoFontPx, offsetFontPx, fitRulesPane, clearFit,
-  copiedSettings, READERS, dragRulesBox, clampDrag, draggedPane, loadSizing, openSizing, adoptSizings, saveSizing, stepSizing, noSizing, SIZING_KEY_PREFIX, SIZING_INDEX_KEY, noRulesDrag, isLandscape, makeTrailing, watchCornerDrag, watchFontHold, resetSizeIn, FEATURES
+  copiedSettings, READERS, dragRulesBox, clampDrag, draggedPane, loadSizing, openSizing, adoptSizings, saveSizing, stepSizing, noSizing, SIZING_KEY_PREFIX, SIZING_INDEX_KEY, noRulesDrag, isLandscape, makeTrailing, watchCornerDrag, watchFontHold, watchHover, FONT_BAR_ID, STYLE, HOVER_CLASS, CLASS_PREFIX, resetSizeIn, FEATURES
 } = require('../src/auto-rules-resizer/auto-rules-resizer.js')
 const { pastedSettings } = require('../lib/settings-dialog.js')
 const { lackingInternals } = require('../lib/sudokupad.js')
@@ -920,6 +920,7 @@ function startWith (framework) {
   const document = {
     createElement: element,
     head: { appendChild () {} },
+    addEventListener () {},
     body: { append: (el) => inBody.push(el), appendChild () {}, classList: { toggle () {} } },
     documentElement: { outerHTML: '' },
     getElementById: () => null,
@@ -1228,4 +1229,34 @@ test('watchFontHold: a second press while one is held stacks no second repeat', 
   assert.equal(log.steps, 3, 'one step at the press, then at 300 and 400')
   win.fire('pointerup')
   assert.equal(log.ends, 1)
+})
+
+// #1925: a `:has()` over the pointer's place made every new mark on a big board work out the page's styles again.
+test('the corners and the font bar show on a body class, with no :has() in the stylesheet', () => {
+  assert.doesNotMatch(STYLE, /:has\(/)
+  assert.match(STYLE, new RegExp(`body\\.${CLASS_PREFIX}shown:is\\(\\.${CLASS_PREFIX}dragging, \\.${HOVER_CLASS}\\) #${FONT_BAR_ID} \\{ visibility: visible; \\}`))
+})
+
+test('watchHover: the body wears the hover class while the pointer is over the pane, a corner or the font bar, and loses it anywhere else or out of the window', () => {
+  const listeners = {}
+  const classes = new Set()
+  const doc = {
+    body: { classList: { toggle: (name, on) => { classes[on ? 'add' : 'delete'](name) } } },
+    addEventListener: (type, fn) => { listeners[type] = fn }
+  }
+  watchHover(/** @type {any} */ (doc))
+  const over = (matches) => listeners.mouseover({ target: { closest: (selector) => (matches && selector.split(', ').includes(matches) ? {} : null) } })
+  over('.puzzle-rules')
+  assert.ok(classes.has(HOVER_CLASS), 'the pane')
+  over(`.${CLASS_PREFIX}corner`)
+  assert.ok(classes.has(HOVER_CLASS), 'a corner, the pointer moving from the pane')
+  over(`#${FONT_BAR_ID}`)
+  assert.ok(classes.has(HOVER_CLASS), 'the font bar')
+  over(null)
+  assert.ok(!classes.has(HOVER_CLASS), 'the board')
+  over('.puzzle-rules')
+  listeners.mouseout({ relatedTarget: {} })
+  assert.ok(classes.has(HOVER_CLASS), 'a move to another element is the next mouseover\'s to judge')
+  listeners.mouseout({ relatedTarget: null })
+  assert.ok(!classes.has(HOVER_CLASS), 'out of the window')
 })

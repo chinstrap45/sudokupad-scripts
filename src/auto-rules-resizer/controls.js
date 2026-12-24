@@ -9,6 +9,7 @@ import { watchCornerDrag, watchFontHold } from './pointer-drag.js'
 const CORNER_CLASS = `${CLASS_PREFIX}corner`
 const SHOWN_CLASS = `${CLASS_PREFIX}shown`
 const DRAG_CLASS = `${CLASS_PREFIX}dragging`
+const HOVER_CLASS = `${CLASS_PREFIX}hovered`
 // SudokuPad's rules pane pads its text by 16px, scaled with the controls column: the fit keeps the bottom at least this wide, so a corner this size sits in it, and the top wide enough for the font bar.
 const PANE_PADDING_PX = 16
 const FONT_BAR_GAP_PX = 1 // between the font bar and the rules' first line
@@ -23,9 +24,11 @@ const COPY_ICON = '.rules-copy'
 // reader's own text-spacing override the last word.
 const TEXT_CLASS = `${CLASS_PREFIX}text`
 
-// The corners and the font bar show while the pointer is over the pane, a corner or the bar, or a drag is under
-// way. They sit in the pane's padding, so the pointer never leaves the pane on its way to them.
-const SHOW_WHEN = `body.${SHOWN_CLASS}:is(.${DRAG_CLASS}, :has(.puzzle-rules:hover, .${CORNER_CLASS}:hover, #${FONT_BAR_ID}:hover))`
+// The corners and the font bar show while the pointer is over the pane, a corner or the bar (HOVER_CLASS, set by watchHover), or a drag is under
+// way. They sit in the pane's padding, so the pointer never leaves the pane on its way to them. Not a `:has(:hover)` rule: on a big board
+// it made the browser work out the page's styles again for every mark SudokuPad drew (#1925).
+const SHOW_WHEN = `body.${SHOWN_CLASS}:is(.${DRAG_CLASS}, .${HOVER_CLASS})`
+const HOVER_TARGETS = `.puzzle-rules, .${CORNER_CLASS}, #${FONT_BAR_ID}`
 
 // The A buttons are SudokuPad's own buttons in small: its light gray face, gray border, purple label and hover tint.
 // A grayed one is faded by opacity, which holds on Dark Page's button colors too.
@@ -72,6 +75,18 @@ function placeControls (rules) {
 
 function showControls (on) {
   document.body.classList.toggle(SHOWN_CLASS, on)
+}
+
+// Keeps HOVER_CLASS on the body while the pointer is over the pane, a corner or the font bar.
+/** @param {Pick<Document, 'body' | 'addEventListener'>} doc */
+function watchHover (doc) {
+  doc.addEventListener('mouseover', (event) => {
+    doc.body.classList.toggle(HOVER_CLASS, Boolean(/** @type {Element} */ (event.target).closest?.(HOVER_TARGETS)))
+  })
+  // A pointer that leaves the window fires no `mouseover` after it.
+  doc.addEventListener('mouseout', (event) => {
+    if (!event.relatedTarget) doc.body.classList.toggle(HOVER_CLASS, false)
+  })
 }
 
 function takeOffFit (rules, controls) {
@@ -126,4 +141,4 @@ function installCorner (corner, { onMove, onPress, onEnd, onReset }) {
   document.body.appendChild(el)
 }
 
-export { CORNER_PX, FONT_BAR_GAP_PX, TEXT_CLASS, STYLE, rulesPane, controlsColumn, installFontBar, grayFontButtons, installCorner, placeControls, showControls, takeOffFit }
+export { HOVER_CLASS, CORNER_PX, FONT_BAR_GAP_PX, TEXT_CLASS, STYLE, rulesPane, controlsColumn, installFontBar, grayFontButtons, installCorner, watchHover, placeControls, showControls, takeOffFit }
