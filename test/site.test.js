@@ -239,8 +239,10 @@ test(`every page but ${TROUBLE} links it, and none repeats its text`, () => {
   }
 })
 
-test(`${HOME} says the scripts can break, in a link to ${TROUBLE} (#1776)`, () => {
-  assert.match(read(HOME).match(HELP)[1], new RegExp(`<a ${TROUBLE_HREF}>[^<]*\\bbreak\\b[^<]*</a>`))
+test(`${HOME} says the scripts can break, and links ${TROUBLE} once in its help line`, () => {
+  const help = read(HOME).match(HELP)[1]
+  assert.match(plain(help), TROUBLE_TEXT.canBreak)
+  assert.equal(help.split(TROUBLE_HREF).length, 2)
 })
 
 test('every details page links it beside its Install button', () => {

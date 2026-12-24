@@ -217,4 +217,4 @@ if (require.main === module) {
   }
 }
 
-module.exports = { devCopyOf }
+module.exports = { devCopyOf, DEV_WARNING }

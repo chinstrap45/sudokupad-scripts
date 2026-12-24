@@ -34,18 +34,29 @@
 <link rel="alternate" href="https://raw.githubusercontent.com/chinstrap45/sudokupad-scripts/main/penpa-redirect.user.js">
 <style>
   .overview .lede { font-size: 1.1rem; }
-  .overview .help, .overview .credit { color: var(--soft); }
+  .overview .help, .overview .credit { margin-bottom: .2rem; color: var(--soft); }
   .overview .credit { font-size: .85rem; }
-  .overview .pick { margin-top: 1.4rem; }
+  .overview .pick { margin-top: .6rem; }
+  .overview footer { margin-top: .6rem; padding-top: .6rem; }
+  /* --caption is the caption's height, its gap above it included. */
+  .compare-room { --ratio: 1440 / 940; --caption: 2.1rem; margin-top: .8rem; }
+  /* Where the sticker fits the window (style.css), the pictures take the height the text leaves, down to a floor (a small laptop's window, which then scrolls a little). */
+  @media screen and (width > 58rem) and (height >= 30rem) {
+    .overview { container-type: inline-size; display: flex; flex-direction: column; padding-block: 1.4rem .8rem; }
+    .overview > * { flex: none; }
+    .overview .warning { margin: .2rem 0 .7rem; padding: .3rem 1rem; border-width: 7px; font-size: 1rem; }
+    .compare-room { flex: 1 0 15rem; max-height: min(36rem, 100cqw / (var(--ratio)) + var(--caption)); container-type: size; }
+    .compare-room > .compare, .compare-room > .compare-caption { width: min(100cqw, (100cqh - var(--caption)) * var(--ratio)); margin-inline: auto; }
+  }
   /* --at is how far from the left the second picture starts; homepage.js sets it from the divider. */
-  .compare { position: relative; margin-top: 1.3rem; aspect-ratio: 1440 / 940; border-radius: 16px; overflow: hidden; box-shadow: 0 0 0 1px var(--frame-edge); }
+  .compare { position: relative; aspect-ratio: var(--ratio); border-radius: 16px; overflow: hidden; box-shadow: 0 0 0 1px var(--frame-edge); }
   .compare img { position: absolute; inset: 0; width: 100%; height: 100%; }
   .compare .with { clip-path: inset(0 0 0 var(--at)); }
   .compare .bar { position: absolute; top: 0; bottom: 0; left: var(--at); width: 4px; margin-left: -2px; background: var(--accent); }
   .compare .bar::after { content: "\2194"; position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); display: grid; place-items: center; width: 2.6rem; height: 2.6rem; border-radius: 50%; background: var(--accent); color: var(--on-accent); font-size: 1.3rem; }
   .compare input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: ew-resize; }
   .compare:focus-within { outline: 3px solid var(--accent); outline-offset: 3px; }
-  .compare-caption { display: flex; justify-content: space-between; gap: 1rem; margin: .5rem 0 0; color: var(--soft); font-size: .95rem; }
+  .compare-caption { display: flex; justify-content: space-between; gap: 1rem; height: calc(var(--caption) - .5rem); margin: .5rem 0 0; color: var(--soft); font-size: .95rem; }
 </style>
 </head>
 <body>
@@ -77,15 +88,17 @@
   <main class="overview">
   <h1>Small scripts that add to SudokuPad</h1>
   <p class="lede">Colors by digit, better pen lines, notes on the board, a dark page and more. A few are for Logic Masters and Penpa+.</p>
+  <div class="compare-room">
   <div class="compare" style="--at: 34%">
     <img src="../docs/research/site/site-homepage-without.png" alt="A sudoku in SudokuPad with no scripts" width="1440" height="940">
-    <img class="with" src="../docs/research/site/site-homepage-with.png" alt="The same sudoku with five scripts on: cells colored by digit, row and column numbers, a black page, a solid blue and a dashed red pen line, and the typed note A+B=11" width="1440" height="940">
+    <img class="with" src="../docs/research/site/site-homepage-with.png" alt="The same sudoku with five scripts on: cells colored by digit, row and column numbers, a black page, arrow lines and a dashed box drawn with the pen, the typed note 3 of each color, and the pen panel with its colors and sliders" width="1440" height="940">
     <span class="bar"></span>
     <input type="range" min="0" max="100" value="34" autocomplete="off" aria-label="Compare the board without and with the scripts">
   </div>
   <p class="compare-caption"><span>&larr; Without</span><span>With five of the scripts on &rarr;</span></p>
+  </div>
   <p class="pick">Pick a script from the menu.</p>
-  <p class="help">They need <a href="https://www.tampermonkey.net/">Tampermonkey</a>, in Chrome or Firefox on desktop. <a href="troubleshooting.html">Install not working?</a> They <a href="troubleshooting.html">can break at any time</a>.</p>
+  <p class="help">They need <a href="https://www.tampermonkey.net/">Tampermonkey</a>, in Chrome or Firefox on desktop. <a href="troubleshooting.html">Install not working?</a> They can break at any time.</p>
   <p class="credit">Designed by ChinStrap; the code is written by Claude, an AI.</p>
   <footer><a href="https://github.com/chinstrap45/sudokupad-scripts">Source on GitHub</a> &middot; <a href="changelog.html">Changelog</a><br>Questions, bugs or suggestions? Message me on Discord: <a href="https://discord.com/users/184770560356646923">@ChinStrap</a></footer>
   </main>
