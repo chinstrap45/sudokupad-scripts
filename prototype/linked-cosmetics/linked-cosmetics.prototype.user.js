@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         PROTOTYPE Linked Cosmetics for SudokuMaker
 // @namespace    https://github.com/chinstrap45/sudokupad-scripts
-// @version      0.0.3
+// @version      0.0.4
 // @author       ChinStrap
 // @description  Throwaway prototype: a custom constraint takes its cells from a cosmetic line or cage element.
 // @match        https://sudokumaker.app/*
@@ -123,12 +123,19 @@
     d.config[list] = d.config[list].filter((_, n) => n !== from[i])
     c.config.input[inputId(c)] = groupsOf(c).filter((_, n) => n !== i)
   }, 'Delete group and its drawing')
+  // A cage's value is its own number, so it is written on the cage as well.
+  const setValue = (customId, i, value) => Api.updatePuzzle((p) => {
+    const all = p.allConstraints; const c = all.find((x) => x.id === customId); const d = drawingFor(all, c)
+    const { from } = wanted(d, groupsOf(c), toIdOf(p))
+    if (d.config.type === CAGE) d.config.cages[from[i]].value = value
+    groupsOf(c)[i].value = value
+  }, 'Set group value')
   window.linkedCosmetics = { link, flip, cellName } // for the check script
 
   // The app's own group tabs hold which group is selected, and it highlights that group's cells on the board.
   const tabs = () => [...document.querySelectorAll('.ConstraintEditorUI .GroupsTabStrip .mainTabs .tab')]
   const selected = () => tabs().findIndex((t) => t.classList.contains('active'))
-  const select = (i) => { tabs()[i]?.click(); setTimeout(() => { paint(); document.querySelector('#linked-cosmetics .on')?.scrollIntoView({ block: 'nearest' }) }, 0) }
+  const select = (i) => { tabs()[i]?.click(); setTimeout(() => { mark(); document.querySelector('#linked-cosmetics .on')?.scrollIntoView({ block: 'nearest' }) }, 0) }
 
   // While the open constraint is linked, a press on the board picks the line or cage under it, and the app never sees it (it would edit the cells).
   // Pressing where several cross goes from one to the next.
@@ -158,15 +165,35 @@
   }
 
   const el = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids); return n }
-  function icon (title, path, on, act) {
+  function icon (title, path, act) {
     const button = el('button', { type: 'button', title, style: 'display:flex;padding:.2em;cursor:pointer;border:0;border-radius:3px;background:none;color:inherit' })
     button.setAttribute('aria-label', title)
     button.innerHTML = `<svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${path}"/></svg>`
-    button.addEventListener('pointerenter', () => { button.style.background = on ? '#ffffff40' : '#0001' }); button.addEventListener('pointerleave', () => { button.style.background = 'none' })
     button.addEventListener('click', (event) => { event.stopPropagation(); act() })
     return button
   }
-  let painted = ''
+  // The selected row, marked without rebuilding the list, so a value being typed keeps its box.
+  function mark () {
+    const at = selected()
+    document.querySelectorAll('#linked-cosmetics .row').forEach((row, i) => { row.classList.toggle('on', i === at) })
+  }
+  document.head.append(el('style', { textContent: `
+    #linked-cosmetics { margin: .6em; cursor: default; font-size: .95em }
+    #linked-cosmetics .from { display: flex; gap: .5em; align-items: center }
+    #linked-cosmetics .from label { display: flex; gap: .5em; align-items: center; flex: 1; min-width: 0; white-space: nowrap }
+    #linked-cosmetics select { flex: 1; min-width: 0; font: inherit; padding: .25em }
+    #linked-cosmetics .draw { font: inherit; padding: .25em .7em; cursor: pointer; border: 1px solid currentColor; border-radius: 3px; background: none; color: inherit }
+    #linked-cosmetics .note { margin-top: .5em; color: #a04000 }
+    #linked-cosmetics .hint { margin-top: .5em; opacity: .7 }
+    #linked-cosmetics .list { margin-top: .6em; max-height: calc(5.4 * 2.2em + 10px); overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable; scrollbar-width: thin; display: grid; gap: 2px }
+    #linked-cosmetics .row, #linked-cosmetics .head { display: grid; grid-template-columns: 1.5em minmax(0, 1fr) 4.5em auto; gap: .4em; align-items: center; padding: .25em .4em; border-radius: 4px }
+    #linked-cosmetics .head { overflow-y: auto; scrollbar-gutter: stable; scrollbar-width: thin; font-size: .85em; opacity: .7; padding-bottom: 0; margin-top: .6em } #linked-cosmetics .head + .list { margin-top: 0 }
+    #linked-cosmetics .row { cursor: pointer; height: 2.2em; box-sizing: border-box; white-space: nowrap } #linked-cosmetics .row:hover { background: #7b94f030 } #linked-cosmetics .row.on { background: #7b94f0; color: #fff }
+    #linked-cosmetics .row small { opacity: .75; margin-left: .4em }
+    #linked-cosmetics .row input { width: 100%; box-sizing: border-box; font: inherit; font-weight: bold; text-align: center; padding: .15em .3em; border: 1px solid #0004; border-radius: 3px; background: #fff; color: #222 }
+    #linked-cosmetics .icons { display: flex; gap: .2em; min-width: 3.6em; justify-content: flex-end }` }))
+
+  let painted = ''; let redrawing = false
   function paint () {
     const strip = document.querySelector('.ConstraintEditorUI .GroupsTabStrip')
     const card = strip?.closest('.ConstraintEditorUI'); const old = document.querySelector('#linked-cosmetics')
@@ -175,39 +202,60 @@
     const puzzle = Api.getPuzzle(); const all = puzzle.allConstraints
     const custom = all[[...document.querySelectorAll('.ConstraintEditorUI')].indexOf(card)]
     if (custom?.config.type !== CUSTOM) return
-    const drawing = drawingFor(all, custom); const broken = custom.config.style?.[KEY] && !drawing
+    const drawing = drawingFor(all, custom); const broken = custom.config.style?.[KEY] && !drawing; const isLine = drawing?.config.type === LINE
     const drawings = all.filter(isDrawing); const groups = groupsOf(custom)
-    // The app's own add and delete would be undone by the link at once, so they are hidden while it is on.
-    const own = [strip.querySelector('.addTab')?.closest('.TabStrip'), ...[...card.querySelectorAll('.Icon.TrashBin, .TrashBin')].map((n) => n.closest('button') ?? n)]
-    for (const n of own) if (n) n.style.visibility = drawing ? 'hidden' : ''
-    if (drawing) open = { customId: custom.id, isLine: drawing.config.type === LINE }
-    const now = JSON.stringify([selected(), custom.id, drawing?.id, broken, drawings.map((d) => [d.id, nameOf(d)]), groups.map((g) => [...g.cells]), drawing?.config.lines, drawing?.config.cages])
-    if (old?.parentElement === card && now === painted) return
-    painted = now; old?.remove()
-    const pick = el('select', { style: 'flex:1;min-width:0;font:inherit;padding:.25em' }, el('option', { value: '', textContent: 'Set by hand' }), ...drawings.map((d) => el('option', { value: d.id, textContent: nameOf(d), selected: d === drawing || d.id === drawing?.id })))
+    if (drawing) open = { customId: custom.id, isLine }
+    // One or the other: the app's tabs and Value box when set by hand, the list when linked. The tabs stay in the page, since they hold the selection.
+    const own = strip.parentElement; own.style.display = drawing ? 'none' : ''
+    const now = JSON.stringify([custom.id, drawing?.id, broken, drawings.map((d) => [d.id, nameOf(d)]), groups.map((g) => [g.value, ...g.cells]), drawing?.config.lines, drawing?.config.cages])
+    if (old?.nextElementSibling === own && now === painted) { mark(); return }
+    painted = now
+    const active = old?.contains(document.activeElement) && document.activeElement.matches('input') ? document.activeElement : null
+    const typing = active && { i: Number(active.dataset.i), text: active.value, dirty: active.value !== active.defaultValue, start: active.selectionStart, end: active.selectionEnd }
+
+    const pick = el('select', {}, el('option', { value: '', textContent: 'Set by hand' }), ...drawings.map((d) => el('option', { value: d.id, textContent: nameOf(d), selected: d.id === drawing?.id })))
     pick.addEventListener('change', () => link(custom.id, drawings.find((d) => String(d.id) === pick.value)?.id))
-    const box = el('div', { id: 'linked-cosmetics', style: 'margin:.6em .6em;padding-top:.6em;border-top:1px solid #ddd;font-size:.95em;cursor:default' }, el('label', { style: 'display:flex;gap:.5em;align-items:center' }, 'Cells from:', pick))
-    const note = (text) => box.append(el('div', { style: 'margin-top:.4em;color:#a04000', textContent: text }))
-    if (!drawings.length) box.append(el('div', { style: 'margin-top:.4em;color:#666', textContent: 'Add a Cosmetic lines or Cosmetic cages element to link one.' }))
-    if (broken) note('The linked drawing is gone. The cells are kept.')
+    const from = el('div', { className: 'from' }, el('label', {}, 'Cells from:', pick)); const box = el('div', { id: 'linked-cosmetics' }, from)
+    const say = (className, textContent) => box.append(el('div', { className, textContent }))
+    if (!drawings.length) say('hint', 'Add a Cosmetic lines or Cosmetic cages element to link one.')
+    if (broken) say('note', 'The linked drawing is gone. The cells are kept.')
     if (drawing) {
+      const draw = el('button', { type: 'button', className: 'draw', textContent: 'Draw', title: `Open ${nameOf(drawing)} to draw` })
+      draw.addEventListener('click', () => document.querySelectorAll('.ConstraintEditorUI')[all.findIndex((c) => c.id === drawing.id)].querySelector('.name').click())
+      from.append(draw)
       const { outside, dropped } = wanted(drawing, groups, toIdOf(puzzle))
-      if (outside) note(`${outside} line(s) reach outside the grid; those cells are left out.`)
-      if (dropped) note(`${dropped} line(s) cross no cell center and give no group.`)
+      if (outside) say('note', `${outside} line(s) reach outside the grid; those cells are left out.`)
+      if (dropped) say('note', `${dropped} line(s) cross no cell center and give no group.`)
+      if (!groups.length) say('hint', `Press Draw: each ${isLine ? 'line' : 'cage'} becomes a group.`)
+      else box.append(el('div', { className: 'head' }, el('span', { textContent: '#' }), el('span', { textContent: isLine ? 'Line' : 'Cage' }), el('span', { textContent: 'Value', style: 'text-align:center' }), el('span', { className: 'icons' })))
+      const list = el('div', { className: 'list' })
       groups.forEach((g, i) => {
-        const cells = [...g.cells]; const on = i === selected()
-        const text = drawing.config.type === LINE ? `${cellName(puzzle, cells[0])} → ${cellName(puzzle, cells.at(-1))}` : `${cells.length} cells from ${cellName(puzzle, cells[0])}${g.value ? `, ${g.value}` : ''}`
-        const row = el('div', { className: on ? 'on' : '', style: `display:flex;justify-content:space-between;align-items:center;margin-top:.25em;padding:.2em .4em;border-radius:4px;cursor:pointer;${on ? 'background:#7b94f0;color:#fff' : ''}` }, `Group ${i + 1}: ${text}`)
-        row.addEventListener('click', () => select(i))
-        const icons = el('span', { style: 'display:flex;gap:.3em' })
-        if (drawing.config.type === LINE) icons.append(icon('Flip direction', 'M3 7h13M12 3l4 4-4 4M17 14H4M8 10l-4 4 4 4', on, () => { flip(custom.id, i); select(i) }))
-        icons.append(icon(drawing.config.type === LINE ? 'Delete this line and its group' : 'Delete this cage and its group', 'M4 6h12M8 6V3.5h4V6M5.5 6l.8 11h7.4l.8-11M8.5 9v5M11.5 9v5', on, () => remove(custom.id, i)))
-        row.append(icons)
-        box.append(row)
+        const cells = [...g.cells]; const text = isLine ? `${cellName(puzzle, cells[0])} → ${cellName(puzzle, cells.at(-1))}` : cellName(puzzle, cells[0])
+        const value = el('input', { type: 'text', defaultValue: g.value ?? '', title: 'The value the constraint\'s code reads for this group' }); value.dataset.i = i; value.setAttribute('aria-label', `Value of group ${i + 1}`)
+        value.addEventListener('focus', () => select(i))
+        // On leaving the box, not on change: a redraw moves a half-typed value into a new box, which fires no change event later.
+        value.addEventListener('blur', () => { if (!redrawing && value.value !== (g.value ?? '')) setValue(custom.id, i, value.value) })
+        value.addEventListener('keydown', (event) => {
+          if (event.key === 'Enter') { const next = list.querySelectorAll('input')[i + 1]; if (next) { next.focus(); next.select() } else value.blur() }
+          if (event.key === 'Escape') { value.value = value.defaultValue; value.blur() }
+          const undo = (event.ctrlKey || event.metaKey) && { z: event.shiftKey ? 'redo' : 'undo', y: 'redo' }[event.key.toLowerCase()]
+          if (undo && value.value === value.defaultValue) { event.preventDefault(); Api.triggerAction(undo) }
+        })
+        const icons = el('span', { className: 'icons' })
+        if (isLine) icons.append(icon('Flip direction', 'M3 7h13M12 3l4 4-4 4M17 14H4M8 10l-4 4 4 4', () => { flip(custom.id, i); select(i) }))
+        icons.append(icon(`Delete this ${isLine ? 'line' : 'cage'} and its group`, 'M4 6h12M8 6V3.5h4V6M5.5 6l.8 11h7.4l.8-11M8.5 9v5M11.5 9v5', () => remove(custom.id, i)))
+        const row = el('div', { className: 'row' }, el('span', { textContent: i + 1 }), el('span', {}, text, el('small', { textContent: `(${cells.length})`, title: `${cells.length} cell${cells.length === 1 ? '' : 's'}` })), value, icons)
+        row.addEventListener('click', (event) => { if (event.target !== value) select(i) })
+        list.append(row)
       })
+      box.append(list)
     }
-    for (const e of ['pointerdown', 'mousedown', 'click', 'keydown']) box.addEventListener(e, (event) => event.stopPropagation())
-    card.append(box)
+    for (const e of ['pointerdown', 'mousedown', 'click', 'keydown', 'keyup', 'keypress']) box.addEventListener(e, (event) => event.stopPropagation())
+    const top = old?.querySelector('.list')?.scrollTop ?? 0
+    redrawing = true; old?.remove(); redrawing = false; own.before(box); mark()
+    const list = box.querySelector('.list'); if (list) list.scrollTop = top
+    const again = typing && box.querySelector(`input[data-i="${typing.i}"]`)
+    if (again) { again.focus(); if (typing.dirty) again.value = typing.text; again.setSelectionRange(typing.start, typing.end) }
   }
   setInterval(() => { if (window.Api) sync().then(paint) }, 100)
 })()
