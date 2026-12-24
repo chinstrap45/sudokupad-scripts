@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad UI Tweaks
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.1.151
+// @version      0.1.153
 // @author       ChinStrap
 // @description  Small changes to SudokuPad, each chosen in a settings dialog.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/
@@ -95,6 +95,7 @@ var __exports = (() => {
     saveOptions: () => saveOptions,
     screenToMap: () => screenToMap,
     setLetterModeUnder: () => setLetterModeUnder,
+    snapToGrid: () => snapToGrid,
     steppedIndex: () => steppedIndex,
     wheelDelta: () => wheelDelta,
     withInertTab: () => withInertTab,
@@ -1234,15 +1235,21 @@ ${stack}`;
 
   // src/ui-tweaks/minimap-geometry.js
   var MINIMAP_CORNERS = ["bottom-left", "bottom-right", "top-left", "top-right"];
-  var MINIMAP_CORNER_LABELS = { "bottom-left": "Bottom left", "bottom-right": "Bottom right", "top-left": "Top left", "top-right": "Top right" };
   var EDGE_PX = 8;
   var BORDER_PX = 1;
-  var EDGE_SLACK = 0.01;
+  var EDGE_SLACK = 0.1;
   var gridFrame = ({ rows, cols, cell }) => ({ x: 0, y: 0, width: cols * cell, height: rows * cell });
   function reachPastGrid(bounds, { rows, cols, cell }) {
     const past = [-bounds.x, -bounds.y, bounds.x + bounds.width - cols * cell, bounds.y + bounds.height - rows * cell];
     const reach = past.map((value) => Math.min(MARGIN_CELLS, Math.max(0, Math.ceil(value / cell - EDGE_SLACK))));
     return reach.some(Boolean) ? reach : null;
+  }
+  function snapToGrid(frame, grid) {
+    const own = gridFrame(grid);
+    const snap = (value, edge) => Math.abs(value - edge) <= EDGE_SLACK * grid.cell ? edge : value;
+    const [left, top] = [snap(frame.x, own.x), snap(frame.y, own.y)];
+    const [right, bottom] = [snap(frame.x + frame.width, own.width), snap(frame.y + frame.height, own.height)];
+    return { x: left, y: top, width: right - left, height: bottom - top };
   }
   var frameOfPixels = ([left, top, right, bottom], view, scale) => ({ x: view.x + left / scale, y: view.y + top / scale, width: (right - left) / scale, height: (bottom - top) / scale });
   function mapSize(frame, long, room) {
@@ -1281,6 +1288,7 @@ ${stack}`;
   }
 
   // src/ui-tweaks/options.js
+  var MINIMAP_OPTION_ID = "minimap";
   var OPTIONS = [
     { id: "tab", key: "UiTweaks_tab", label: "Tab never switches to letters", hint: "The button and / still switch. Alt, Shift and Alt+Tab leave the pad as it was.", default: true },
     { id: "buttonOnly", key: "UiTweaks_buttonOnly", label: "Only the letter button switches to letters", hint: "No key turns letters on, / still turns them off, and puzzles open on digits.", default: false },
@@ -1288,7 +1296,7 @@ ${stack}`;
     { id: "wrapButtons", key: "UiTweaks_wrapButtons", label: "Wrap buttons", hint: "The bottom row of tool buttons wraps onto a second line after five. It has no effect with Auto Color Cells or Adjustable Grid Labels installed, which already wrap it.", default: false },
     { id: "rightDrag", key: "UiTweaks_rightDrag", label: "Right-drag pans only when zoomed in", hint: "With SudokuPad's Test Large Puzzle UI on, a right-drag pans the board only after you zoom in, and zooming back out centers it again.", default: true },
     { id: "wheelMode", key: "UiTweaks_wheelMode", label: "Mouse wheel changes mode", hint: "Over the board or the tool buttons, the wheel selects the next or previous tool button, wrapping round. With Test Large Puzzle UI on, Shift+wheel zooms the board instead.", default: false },
-    { id: "minimap", key: "UiTweaks_minimap", label: "Minimap when zoomed in", hint: "With SudokuPad's Test Large Puzzle UI on and the board zoomed in, a small picture of the whole board sits in a corner of the window, with a box round the part on screen. Press it to move the board there. Turning this on turns on Test Large Puzzle UI.", default: false }
+    { id: MINIMAP_OPTION_ID, key: "UiTweaks_minimap", label: "Minimap when zoomed in", hint: "With SudokuPad's Test Large Puzzle UI on and the board zoomed in, a small picture of the whole board sits in a corner of the window, with a box round the part on screen. Press it to move the board there. Turning this on turns on Test Large Puzzle UI.", default: false }
   ];
   var stepsOf = ({ min, max, step }) => Array.from({ length: (max - min) / step + 1 }, (_, i) => min + i * step);
   var MARK_RANGE = { min: 100, max: 150, step: 5 };
@@ -1306,10 +1314,7 @@ ${stack}`;
   var MARK_HALO_SIZES = stepsOf(SIZE_RANGES.markHalo);
   var MARK_HALO_KEY = "UiTweaks_markHalo";
   var MARK_HALO_DEFAULT = 0;
-  var sizeText = (name, value) => {
-    if (name === MINIMAP_SIZE) return `${value} px`;
-    return name !== MARK_HALO ? `${value}%` : value === MARK_HALO_DEFAULT ? "Off" : `${value} px`;
-  };
+  var sizeText = (name, value) => name === MINIMAP_SIZE || name === MARK_HALO && value !== MARK_HALO_DEFAULT ? `${value} px` : name === MARK_HALO ? "Off" : `${value}%`;
   var savedMarkHalo = (data) => MARK_HALO_SIZES.includes(data) ? data : void 0;
   var HALO_STRENGTH = "haloStrength";
   var HALO_STRENGTH_LABEL = "Halo strength";
@@ -1466,6 +1471,7 @@ ${stack}`;
   var MINIMAP_ID = `${CLASS_PREFIX}minimap`;
   var MINIMAP_STYLE_ID = `${MINIMAP_ID}-style`;
   var REDRAW_WAIT_MS = 0;
+  var SVG_REQUEST_PX = 96;
   var SCAN_CELL_PX = 8;
   var MAP_Z_INDEX = 20;
   var KEPT_EVENTS = ["pointermove", "pointerup", "mousedown", "mouseup", "touchstart", "touchend", "click", "dblclick", "contextmenu", "wheel"];
@@ -1482,7 +1488,7 @@ ${stack}`;
     const { left, top, right, bottom } = element.getBoundingClientRect();
     return { left, top, right, bottom };
   };
-  function createMinimap(guard, { options, waitMs = REDRAW_WAIT_MS }) {
+  function createMinimap(guard, { options }) {
     const { minimap: feature } = guard.features;
     const largePuzzle = () => Framework.features[LARGE_PUZZLE];
     let root;
@@ -1502,13 +1508,14 @@ ${stack}`;
     const currentFrame = () => frame ?? gridFrame(gridOfPuzzle());
     async function frameFor(text) {
       const grid = gridOfPuzzle();
-      const reach = reachPastGrid(boardSvg().getBBox(), grid);
+      const bounds = boardSvg().getBBox();
+      const reach = reachPastGrid(bounds, grid);
       if (!reach) {
         cropKey = null;
         return gridFrame(grid);
       }
       const revealed = Framework.app.puzzle.cells.reduce((count, cell) => count + (cell.hideclue === false ? 1 : 0), 0);
-      const key = `${reach.join(",")}:${revealed}`;
+      const key = `${[bounds.x, bounds.y, bounds.x + bounds.width, bounds.y + bounds.height].map(Math.round).join(",")}:${revealed}`;
       if (key === cropKey && frame) return frame;
       const { cell: cellSize } = grid;
       const margin = MARGIN_CELLS * cellSize;
@@ -1520,14 +1527,14 @@ ${stack}`;
         const context = scan.getContext("2d", { willReadFrequently: true });
         context.drawImage(image, 0, 0, width, height);
         const inner = margin * scale;
-        return frameOfPixels(drawnBounds(context.getImageData(0, 0, width, height), [inner, inner, width - inner, height - inner]), view, scale);
+        return snapToGrid(frameOfPixels(drawnBounds(context.getImageData(0, 0, width, height), [inner, inner, width - inner, height - inner]), view, scale), grid);
       });
       cropKey = key;
       return found;
     }
     async function drawPicture() {
       if (!fogReady()) return false;
-      const text = await PuzzleTools.puzzleToSvg({ width: 96, height: 96, background: "#fff", showselection: false });
+      const text = await PuzzleTools.puzzleToSvg({ width: SVG_REQUEST_PX, height: SVG_REQUEST_PX, background: "#fff", showselection: false });
       if (!fogReady()) return false;
       frame = await frameFor(text);
       placeMap();
@@ -1578,7 +1585,7 @@ ${stack}`;
     }
     function schedule() {
       clearTimeout(timer);
-      timer = setTimeout(feature.bind(redraw), waitMs);
+      timer = setTimeout(feature.bind(redraw), REDRAW_WAIT_MS);
     }
     function moveBox() {
       if (placeMap()) schedule();
@@ -2139,6 +2146,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
   };
 
   // src/ui-tweaks/dialog-rows.js
+  var MINIMAP_CORNER_LABELS = { "bottom-left": "Bottom left", "bottom-right": "Bottom right", "top-left": "Top left", "top-right": "Top right" };
   var DIALOG_ID = `${CLASS_PREFIX}dialog`;
   var DIALOG_STYLE_ID = `${DIALOG_ID}-style`;
   var COLUMNS = "minmax(0, 400px) minmax(0, 450px)";
@@ -2166,7 +2174,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
   var choiceRow = (name, label, hint, choices) => `<div class="${CLASS_PREFIX}option"><label class="${CLASS_PREFIX}choice"><span>${label}</span><select data-option="${name}">${choices.map(([value, text]) => `<option value="${value}">${text}</option>`).join("")}</select><span></span></label><small>${hint}</small></div>`;
   var { layout, sectionTitle, divider } = twoColumnHtml(CLASS_PREFIX);
   var SWITCH_ROWS_TITLE = sectionTitle("Keys and buttons");
-  var MINIMAP_OPTION = OPTIONS.find((option) => option.id === "minimap");
+  var MINIMAP_OPTION = OPTIONS.find((option) => option.id === MINIMAP_OPTION_ID);
   var MINIMAP_ROWS = `<div class="${CLASS_PREFIX}minimap-section">` + sectionTitle("Minimap") + optionRow(MINIMAP_OPTION) + `<small class="${CLASS_PREFIX}minimap-note" data-minimap-note></small>` + choiceRow(MINIMAP_CORNER, "Corner", "The map sits in this corner of the window. The top corners are below the top bar.", MINIMAP_CORNERS.map((corner) => [corner, MINIMAP_CORNER_LABELS[corner]])) + sliderRow(MINIMAP_SIZE, MINIMAP_SIZE_LABEL, "The map's longer side, in px. It shrinks to fit a small window.") + "</div>";
   var BOARD_TEXT_ROWS = sectionTitle("Board text") + `<div class="${CLASS_PREFIX}sample-holder"></div>` + sliderRow(MARK_HALO, MARK_HALO_LABEL, "An outline in SudokuPad's outline color behind every number on the board (givens, entered digits, center and corner marks, cage totals and the text of overlays and underlays), so they read on colored cells. While it is on, SudokuPad's own outline is off on that text. Larger sizes cost more on big puzzles.") + sliderRow(HALO_STRENGTH, HALO_STRENGTH_LABEL, "How solid the halo is. Lower is fainter.") + sliderRow(DIGIT_SIZE, "Digit size", "Bigger givens and entered digits. A custom puzzle font keeps its own size.") + sliderRow(CENTER_MARK_SIZE, "Center mark size", "Bigger center marks. A mark stops growing where it would run past its cell.") + sliderRow(CORNER_MARK_SIZE, "Corner mark size", "Bigger corner marks. They stay in their cell but may overlap each other or a center mark.") + // The note explains the *, so it shows only while an option is starred.
   (SLOW_OPTIONS.length ? `<small class="${CLASS_PREFIX}slow-note">${SLOW_NOTE}</small>` : "");
@@ -2270,7 +2278,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
       refreshMinimap();
     }
     const turnsOnLargePuzzle = (next) => {
-      if (next.minimap && !options.minimap) minimap.runInDialog(() => Framework.setSetting("largepuzzle", true));
+      if (next.minimap && !options.minimap) minimap.runInDialog(() => Framework.setSetting(LARGE_PUZZLE, true));
     };
     skips.minimap = minimapOf.remove;
     skips.digitHalo = () => {
@@ -2347,10 +2355,10 @@ ${editor} .${prefix}divider { margin-left: 0; }
           body.querySelector(`output[data-readout="${name}"]`).textContent = sizeText(name, draft[name]);
         } else if (CHOICE_NAMES.includes(name)) field(name).value = draft[name];
         else field(name).checked = draft[name];
-        if (name === "minimap") showMinimapNote();
+        if (name === MINIMAP_OPTION_ID) showMinimapNote();
       };
       const showMinimapNote = () => {
-        const off = minimap.run(() => !Framework.getSetting("largepuzzle"), () => false);
+        const off = minimap.run(() => !Framework.getSetting(LARGE_PUZZLE), () => false);
         let text = "";
         if (off) text = options.minimap ? "SudokuPad's Test Large Puzzle UI is off, so no map shows." : "Saving this turns on SudokuPad's Test Large Puzzle UI.";
         body.querySelector("[data-minimap-note]").textContent = draft.minimap ? text : "";
@@ -2464,7 +2472,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
       }), { capture: true, passive: false });
     }
     function startMinimap() {
-      const first = firstMinimapChoice(savedOptionsStore.getData(MINIMAP_ASKED_KEY), Framework.getSetting("largepuzzle"));
+      const first = firstMinimapChoice(savedOptionsStore.getData(MINIMAP_ASKED_KEY), Framework.getSetting(LARGE_PUZZLE));
       if (first.mark) savedOptionsStore.setData(MINIMAP_ASKED_KEY, true);
       if (first.minimap) {
         const next = { ...options, minimap: true };
@@ -2499,7 +2507,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
   }
 
   // src/ui-tweaks/ui-tweaks.js
-  var VERSION = "0.1.151";
+  var VERSION = "0.1.153";
   var pageSkips = {};
   var FEATURES = {
     saved: { label: "saved options", needs: { "Framework.getData": "function" } },

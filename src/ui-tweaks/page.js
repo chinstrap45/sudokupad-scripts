@@ -6,11 +6,11 @@ import { snapshotStore, writeOrRestore, addSettingsEntry, showSettingsDialog } f
 import { rowIsCapped } from '../../lib/bottom-row.js'
 import { tableKeys, changedRows } from '../../lib/settings-table.js'
 import { SCRIPT_ID, SCRIPT_NAME, CLASS_PREFIX, STYLE_ID, HALO_STYLE_ID } from './names.js'
-import { SIZE_NAMES, CHOICE_NAMES, MINIMAP_ASKED_KEY, firstMinimapChoice, sizeText, MARK_HALO, OPTION_ROWS, DEFAULT_OPTIONS, readOptions, saveOptions, READERS, copiedSettings, pastedOptions } from './options.js'
+import { SIZE_NAMES, CHOICE_NAMES, MINIMAP_OPTION_ID, MINIMAP_ASKED_KEY, firstMinimapChoice, sizeText, MARK_HALO, OPTION_ROWS, DEFAULT_OPTIONS, readOptions, saveOptions, READERS, copiedSettings, pastedOptions } from './options.js'
 import { LETTER_MODE_KEY, letterKeyHandlers, setLetterModeUnder, opensOnDigits, isHeldTabToStop } from './letter-keys.js'
 import { wheelDelta, accumulateWheel, steppedIndex } from './wheel.js'
 import { limitRightDrag } from './right-drag.js'
-import { createMinimap } from './minimap.js'
+import { createMinimap, LARGE_PUZZLE } from './minimap.js'
 import { colorPageCss, paintablePalette, addColorPage, removeColorPage, withoutAddedPages, samePalette } from './color-pages.js'
 import { buildBoardCss, buildHaloCss, HALO_LAYER_ID } from './board-css.js'
 import { watchHaloCopies } from './halo.js'
@@ -142,7 +142,7 @@ export function runPage (guard, { version: scriptVersion, skips }) {
 
   // Switching the minimap on switches on SudokuPad's Test Large Puzzle UI, which it needs. In a dialog action, so a refusal goes back to the dialog.
   const turnsOnLargePuzzle = (next) => {
-    if (next.minimap && !options.minimap) minimap.runInDialog(() => Framework.setSetting('largepuzzle', true))
+    if (next.minimap && !options.minimap) minimap.runInDialog(() => Framework.setSetting(LARGE_PUZZLE, true))
   }
 
   skips.minimap = minimapOf.remove
@@ -222,11 +222,11 @@ export function runPage (guard, { version: scriptVersion, skips }) {
         body.querySelector(`output[data-readout="${name}"]`).textContent = sizeText(name, draft[name])
       } else if (CHOICE_NAMES.includes(name)) field(name).value = draft[name]
       else field(name).checked = draft[name]
-      if (name === 'minimap') showMinimapNote()
+      if (name === MINIMAP_OPTION_ID) showMinimapNote()
     }
-    // The note under the minimap's switch: what Test Large Puzzle UI being off means for it.
+    // The note under the minimap's switch: what Test Large Puzzle UI being off means for it. A minimap that has turned itself off reads as the setting on: its own notice bar says so.
     const showMinimapNote = () => {
-      const off = minimap.run(() => !Framework.getSetting('largepuzzle'), () => false)
+      const off = minimap.run(() => !Framework.getSetting(LARGE_PUZZLE), () => false)
       let text = ''
       if (off) text = options.minimap ? "SudokuPad's Test Large Puzzle UI is off, so no map shows." : "Saving this turns on SudokuPad's Test Large Puzzle UI."
       body.querySelector('[data-minimap-note]').textContent = draft.minimap ? text : ''
@@ -352,7 +352,7 @@ export function runPage (guard, { version: scriptVersion, skips }) {
 
   // The first load with the minimap chooses it once: on when Test Large Puzzle UI is already on, whatever the options saved.
   function startMinimap () {
-    const first = firstMinimapChoice(savedOptionsStore.getData(MINIMAP_ASKED_KEY), Framework.getSetting('largepuzzle'))
+    const first = firstMinimapChoice(savedOptionsStore.getData(MINIMAP_ASKED_KEY), Framework.getSetting(LARGE_PUZZLE))
     if (first.mark) savedOptionsStore.setData(MINIMAP_ASKED_KEY, true)
     if (first.minimap) {
       const next = { ...options, minimap: true }

@@ -34,7 +34,7 @@ await p.locator('#ui-tweaks-minimap canvas').waitFor({ state: 'visible' })
 await p.waitForTimeout(3000)
 
 await p.evaluate(() => {
-  const marks = window.__timing = { svg: 0, bounds: 0, draw: 0, start: 0, end: 0, longest: 0, draws: 0 }
+  const marks = window.__timing = { svg: 0, bounds: 0, draw: 0, end: 0, longest: 0, draws: 0 }
   const timed = (owner, name, key) => {
     const stock = owner[name]
     owner[name] = function (...args) {
@@ -54,8 +54,6 @@ await p.evaluate(() => {
     if (this.canvas.closest?.('#ui-tweaks-minimap')) { marks.draw += performance.now() - t0; marks.end = performance.now(); marks.draws++ }
   }
   new PerformanceObserver((list) => { for (const entry of list.getEntries()) marks.longest = Math.max(marks.longest, entry.duration) }).observe({ entryTypes: ['longtask'] })
-  const start = Framework.app.puzzle.on ? null : null
-  void start
 })
 const results = []
 for (let i = 0; i < 5; i++) {

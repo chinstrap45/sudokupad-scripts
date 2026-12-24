@@ -1,16 +1,18 @@
 /* global PuzzleTools, SvgRenderer */
-// The minimap (#1711): while Large Puzzle UI is zoomed in, a small picture of the whole board in a corner of the window, with a box round the part on screen.
+// The minimap (#1711): while Test Large Puzzle UI is zoomed in, a small picture of the whole board in a corner of the window, with a box round the part on screen.
 // The picture is a raster of the board drawn straight at the map's size on a canvas, redrawn after every change to the board.
 import { PRIMARY_BUTTON, writeStyle } from '../../lib/basics.js'
 import { MARGIN_CELLS, canvasOf, drawnBounds, fogReady, withBoardImage } from '../../lib/board-picture.js'
 import { trackPointer } from '../../lib/pointer-session.js'
 import { CLASS_PREFIX } from './names.js'
-import { BORDER_PX, EDGE_PX, boxOf, cornerStyle, frameOfPixels, gridFrame, mapSize, panToCentre, reachPastGrid } from './minimap-geometry.js'
+import { BORDER_PX, EDGE_PX, boxOf, cornerStyle, frameOfPixels, gridFrame, mapSize, panToCentre, reachPastGrid, snapToGrid } from './minimap-geometry.js'
 
 export const MINIMAP_ID = `${CLASS_PREFIX}minimap`
 const MINIMAP_STYLE_ID = `${MINIMAP_ID}-style`
 // How long after the last change to the board the picture is redrawn. 0 draws right after every change; 500 would wait for half a second without one.
 export const REDRAW_WAIT_MS = 0
+// The size asked of SudokuPad's own SVG; the picture sets its own view and size, so only the call's shape needs one.
+const SVG_REQUEST_PX = 96
 // The pixels of one cell while the picture's frame is found, and the layer the map sits in: over the board, under every dialog and the menu (docs/research/sudokupad-page-layers.md).
 const SCAN_CELL_PX = 8
 const MAP_Z_INDEX = 20
@@ -23,9 +25,10 @@ const CSS = `
 #${MINIMAP_ID} canvas { display: block; }
 #${MINIMAP_ID} .${CLASS_PREFIX}minimap-box { position: absolute; box-sizing: border-box; border: 2px solid #d02020; background: rgba(208, 32, 32, 0.12); pointer-events: none; }`
 
-const LARGE_PUZZLE = 'largepuzzle'
+// SudokuPad's own setting and feature for the Test Large Puzzle UI.
+export const LARGE_PUZZLE = 'largepuzzle'
 
-// What the board is, read from the page: its grid, the live SVG and the window the solver sees it in.
+// The grid, the live SVG and the window the solver sees the board in. With no top bar the window starts at the top of the page.
 const gridOfPuzzle = () => ({ rows: Framework.app.puzzle.rows, cols: Framework.app.puzzle.cols, cell: SvgRenderer.CellSize })
 const boardSvg = () => Framework.app.svgRenderer.getElem()
 const windowArea = () => ({ left: 0, top: document.querySelector('.topbar')?.getBoundingClientRect().bottom ?? 0, right: window.innerWidth, bottom: window.innerHeight })
@@ -35,9 +38,9 @@ const rectOf = (element) => { const { left, top, right, bottom } = element.getBo
 // to call when an option changes.
 /**
  * @param {ReturnType<typeof import('../../lib/sudokupad.js').createGuard>} guard
- * @param {{ options: () => Record<string, any>, waitMs?: number }} setup
+ * @param {{ options: () => Record<string, any> }} setup
  */
-export function createMinimap (guard, { options, waitMs = REDRAW_WAIT_MS }) {
+export function createMinimap (guard, { options }) {
   const { minimap: feature } = guard.features
   const largePuzzle = () => Framework.features[LARGE_PUZZLE]
   /** @type {HTMLElement} */
@@ -62,16 +65,18 @@ export function createMinimap (guard, { options, waitMs = REDRAW_WAIT_MS }) {
   const wanted = () => options().minimap && Framework.getSetting(LARGE_PUZZLE) && largePuzzle().zoomLevel > 1
   const currentFrame = () => frame ?? gridFrame(gridOfPuzzle())
 
-  // The frame the picture shows: the grid, and what is drawn past it. Found again only when what reaches past the grid, or the fog, has changed.
+  // The frame the picture shows: the grid, and what is drawn past it. Found again only when the board's bounds, to the unit, or the fog have changed;
+  // the scan is of the drawn pixels, so what the fog hides decides nothing but when it runs.
   async function frameFor (text) {
     const grid = gridOfPuzzle()
-    const reach = reachPastGrid(boardSvg().getBBox(), grid)
+    const bounds = boardSvg().getBBox()
+    const reach = reachPastGrid(bounds, grid)
     if (!reach) {
       cropKey = null
       return gridFrame(grid)
     }
     const revealed = Framework.app.puzzle.cells.reduce((count, cell) => count + (cell.hideclue === false ? 1 : 0), 0)
-    const key = `${reach.join(',')}:${revealed}`
+    const key = `${[bounds.x, bounds.y, bounds.x + bounds.width, bounds.y + bounds.height].map(Math.round).join(',')}:${revealed}`
     if (key === cropKey && frame) return frame
     const { cell: cellSize } = grid
     const margin = MARGIN_CELLS * cellSize
@@ -83,7 +88,7 @@ export function createMinimap (guard, { options, waitMs = REDRAW_WAIT_MS }) {
       const context = scan.getContext('2d', { willReadFrequently: true })
       context.drawImage(image, 0, 0, width, height)
       const inner = margin * scale
-      return frameOfPixels(drawnBounds(context.getImageData(0, 0, width, height), [inner, inner, width - inner, height - inner]), view, scale)
+      return snapToGrid(frameOfPixels(drawnBounds(context.getImageData(0, 0, width, height), [inner, inner, width - inner, height - inner]), view, scale), grid)
     })
     cropKey = key
     return found
@@ -92,7 +97,7 @@ export function createMinimap (guard, { options, waitMs = REDRAW_WAIT_MS }) {
   // Draws the board onto the canvas; false, with the canvas left alone, where the board is not to be shown (fog not all in place).
   async function drawPicture () {
     if (!fogReady()) return false
-    const text = await PuzzleTools.puzzleToSvg({ width: 96, height: 96, background: '#fff', showselection: false })
+    const text = await PuzzleTools.puzzleToSvg({ width: SVG_REQUEST_PX, height: SVG_REQUEST_PX, background: '#fff', showselection: false })
     // The fog can have moved while the board's styles were read.
     if (!fogReady()) return false
     frame = await frameFor(text)
@@ -142,7 +147,7 @@ export function createMinimap (guard, { options, waitMs = REDRAW_WAIT_MS }) {
 
   function schedule () {
     clearTimeout(timer)
-    timer = setTimeout(feature.bind(redraw), waitMs)
+    timer = setTimeout(feature.bind(redraw), REDRAW_WAIT_MS)
   }
 
   // The part of the board in the window, from where the board is now; no new picture.
@@ -174,7 +179,7 @@ export function createMinimap (guard, { options, waitMs = REDRAW_WAIT_MS }) {
     document.body.append(root)
   }
 
-  // Called at each change to the board's transform, to the window and to an option.
+  // Shows, moves or hides the map from the board, the window and the options as they are now.
   function refresh () {
     feature.run(() => {
       if (!wanted()) {

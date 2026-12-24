@@ -130,8 +130,8 @@ const inkOver = async (p, [row, col]) => {
   }
   return ink
 }
-// Counts the board's SVG drawn for a picture, and how many at once.
-const countDraws = (p) => p.evaluate(() => {
+// Counts the board's SVG drawn for a picture, and how many at once; `slowMs` makes each take that much longer, as a big board does.
+const countDraws = (p, slowMs = 0) => p.evaluate((delay) => {
   const stock = PuzzleTools.puzzleToSvg
   const seen = { calls: 0, now: 0, most: 0 }
   const holder = /** @type {any} */ (window)
@@ -140,9 +140,13 @@ const countDraws = (p) => p.evaluate(() => {
     seen.calls++
     seen.now++
     seen.most = Math.max(seen.most, seen.now)
-    try { return await stock(...args) } finally { seen.now-- }
+    try {
+      const text = await stock(...args)
+      await new Promise((resolve) => setTimeout(resolve, delay))
+      return text
+    } finally { seen.now-- }
   }
-})
+}, slowMs)
 const draws = (p) => p.evaluate(() => {
   const holder = /** @type {any} */ (window)
   return { ...holder.__draws }
@@ -208,6 +212,8 @@ describe('pressing the map', { concurrency: false }, () => {
     await p.mouse.move(map.left + map.width / 2 + 10, map.top + map.height / 2 + 5, { steps: 3 })
     await p.mouse.up({ button: 'right' })
     await p.mouse.wheel(0, 100)
+    const kept = await p.locator(MAP).evaluate((map) => !map.dispatchEvent(new window.WheelEvent('wheel', { bubbles: true, cancelable: true, deltaY: 100 })))
+    assert.equal(kept, true, 'the wheel over the map is stopped')
     await p.waitForTimeout(150) // nothing is to happen
     assert.deepEqual(await state(), settled)
   })
@@ -239,6 +245,22 @@ describe('the picture follows the board', { concurrency: false }, () => {
     assert.equal((await draws(p)).calls, calls, 'the picture\'s own work starts no redraw')
   })
 
+  it('on a board that takes long to draw, entries made while a redraw runs lead to one further redraw and the last one shows', async () => {
+    await countDraws(p, 150)
+    const cells = await p.evaluate(() => Framework.app.puzzle.cells.filter((c) => !c.given && !c.propGet('normal') && c.row > 4 && c.col < 8 && c.row < 8).slice(0, 4).map((c) => [c.row, c.col]))
+    assert.equal(cells.length, 4, 'four empty cells')
+    const empty = await Promise.all(cells.map((cell) => inkOver(p, cell)))
+    for (const [i, [row, col]] of cells.entries()) {
+      await enter(p, row, col, String(i + 1))
+      await p.waitForTimeout(40) // entries come faster than a redraw ends
+    }
+    const inks = () => Promise.all(cells.map((cell) => inkOver(p, cell)))
+    assert.equal(await settle(async () => (await inks()).every((ink, i) => ink > empty[i] + 10), true), true, 'every entry is on the picture')
+    const { calls, most } = await draws(p)
+    assert.equal(most, 1, 'one redraw at a time')
+    assert.ok(calls >= 2 && calls < cells.length, `the entries made during a redraw share one: ${calls} redraws`)
+  })
+
   it('a selection alone draws nothing', async () => {
     await countDraws(p)
     await selectCell(p, 6, 6)
@@ -266,8 +288,7 @@ describe('a wait of 500 ms', { concurrency: false }, () => {
       await p.evaluate(() => Framework.setSetting('largepuzzle', true))
       await p.waitForFunction(() => Framework.features.largepuzzle.featureEnabled)
       await zoomIn(p)
-      await settle(() => canvasShown(p), true)
-      await p.waitForTimeout(800) // the opening redraw is to be done
+      assert.equal(await settle(async () => (await inkOver(p, [0, 0])) > 0, true), true, 'the opening redraw is on the picture')
       await countDraws(p)
       for (const [i, [row, col]] of [[0, 2], [1, 1], [2, 0], [3, 3]].entries()) await enter(p, row, col, String(i + 1))
       await p.waitForTimeout(250) // nothing is to be drawn yet
@@ -384,6 +405,24 @@ describe('a first load with Test Large Puzzle UI on', { concurrency: false }, ()
   })
 })
 
+describe('with Right-drag pans only when zoomed in off', { concurrency: false }, () => {
+  it('the map shows and its box follows a right-drag pan at any zoom', async () => {
+    const { context, p } = await open({ saved: { ...SAVED_ON, UiTweaks_rightDrag: 'false' } })
+    try {
+      await zoomIn(p)
+      assert.equal(await settle(() => mapShown(p), true), true)
+      const [x, y] = await boardMiddle(p)
+      await p.mouse.move(x, y)
+      await p.mouse.down({ button: 'right' })
+      await p.mouse.move(x - 50, y - 40, { steps: 8 })
+      await p.mouse.up({ button: 'right' })
+      await assertBoxMatches(p, 'after a right-drag with the limit off')
+    } finally {
+      await context.close()
+    }
+  })
+})
+
 describe('where the map sits', { concurrency: false }, () => {
   let context, p
   before(async () => {
@@ -490,7 +529,7 @@ describe('a puzzle with fog', { concurrency: false }, () => {
         await context.close()
       }
     }
-    assert.ok(pictures[0] === pictures[1], 'the two maps differ')
+    assert.equal(pictures[0], pictures[1], 'the two maps differ')
   })
 
   it('shows the outline while the fog is not in place, and the picture again when it is', async () => {
@@ -503,6 +542,65 @@ describe('a puzzle with fog', { concurrency: false }, () => {
       await assertBoxMatches(p, 'on the outline')
       await p.evaluate(() => document.querySelector('#svgrenderer #cages').setAttribute('mask', 'url(#fog-mask-fog)'))
       assert.equal(await settle(() => canvasShown(p), true), true, 'the picture is back')
+    } finally {
+      await context.close()
+    }
+  })
+})
+
+describe('a fog that starts to lift while the picture is made', { concurrency: false }, () => {
+  it('draws no picture', async () => {
+    const { context, p } = await openPuzzle(fogged('minimap-fog-d', 5, '15'))
+    try {
+      assert.equal(await settle(() => canvasShown(p), true), true)
+      await p.evaluate(() => {
+        const holder = /** @type {any} */ (window)
+        holder.__mapDraws = 0
+        const stockDraw = window.CanvasRenderingContext2D.prototype.drawImage
+        window.CanvasRenderingContext2D.prototype.drawImage = function (...args) {
+          if (this.canvas.closest('#ui-tweaks-minimap')) holder.__mapDraws++
+          return stockDraw.apply(this, args)
+        }
+        const stock = PuzzleTools.puzzleToSvg
+        PuzzleTools.puzzleToSvg = async (...args) => {
+          const text = await stock(...args)
+          document.querySelector('#svgrenderer #cages').removeAttribute('mask')
+          return text
+        }
+      })
+      await enter(p, 0, 2, '4')
+      assert.equal(await settle(() => canvasShown(p), false), false, 'the outline shows')
+      await p.waitForTimeout(300) // nothing is to be drawn
+      assert.equal(await p.evaluate(() => /** @type {any} */ (window).__mapDraws), 0)
+    } finally {
+      await context.close()
+    }
+  })
+})
+
+describe('a mark drawn outside the grid after the map is up', { concurrency: false }, () => {
+  it('is on the map, and a second one further out the same cell is not cut off', async () => {
+    const { context, p } = await openPuzzle(puzzleData({ id: 'minimap-outside-later', givens: CLASSIC_GIVENS }))
+    try {
+      assert.equal(await settle(() => canvasShown(p), true), true)
+      const red = async () => {
+        const { data } = await canvasPixels(p, `${MAP} canvas`)
+        let count = 0
+        for (let i = 0; i < data.length; i += 4) if (data[i] > 200 && data[i + 1] < 80 && data[i + 2] < 80) count++
+        return count
+      }
+      const draw = (x) => p.evaluate((left) => {
+        const rect = document.createElementNS('http://www.w3.org/2000/svg', 'rect')
+        for (const [name, value] of Object.entries({ x: left, y: 100, width: 12, height: 160, fill: '#ff0000' })) rect.setAttribute(name, String(value))
+        document.querySelector('#svgrenderer #cell-pen').append(rect)
+      }, x)
+      assert.equal(await red(), 0)
+      await draw(-20)
+      const first = await settle(async () => ((await red()) > 15 ? await red() : 0), 0, 3000)
+      assert.ok(first > 15, `the first mark is on the map: ${first} red pixels`)
+      await draw(-58)
+      const second = await settle(async () => ((await red()) > first + 15 ? await red() : 0), 0, 3000)
+      assert.ok(second > first + 15, `the second mark, in the same whole cell, is on the map too: ${first} then ${second} red pixels`)
     } finally {
       await context.close()
     }

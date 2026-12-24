@@ -3,12 +3,11 @@
 import { MARGIN_CELLS } from '../../lib/board-picture.js'
 
 export const MINIMAP_CORNERS = ['bottom-left', 'bottom-right', 'top-left', 'top-right']
-export const MINIMAP_CORNER_LABELS = { 'bottom-left': 'Bottom left', 'bottom-right': 'Bottom right', 'top-left': 'Top left', 'top-right': 'Top right' }
 // The gap between the map and the window's edge, and the border's width, in px.
 export const EDGE_PX = 8
 export const BORDER_PX = 1
-// A drawing past the grid by less than this share of a cell is the grid's own edge.
-const EDGE_SLACK = 0.01
+// A drawing past the grid by less than this share of a cell is the grid's own edge: a grid line's stroke reaches half its width outside it.
+const EDGE_SLACK = 0.1
 
 /**
  * @typedef {{ x: number, y: number, width: number, height: number }} Frame
@@ -16,7 +15,6 @@ const EDGE_SLACK = 0.01
  * @typedef {{ svgRect: Area, viewBox: Frame, frame: Frame, size: { width: number, height: number } }} Geometry
  */
 
-// The grid, as a frame of the board.
 /**
  * @param {{ rows: number, cols: number, cell: number }} grid
  * @returns {Frame}
@@ -34,6 +32,20 @@ export function reachPastGrid (bounds, { rows, cols, cell }) {
   return reach.some(Boolean) ? reach : null
 }
 
+// `frame` with each side that lies within EDGE_SLACK of a cell of the grid's own side put on it, so the stroke of the grid's outline widens no frame.
+/**
+ * @param {Frame} frame
+ * @param {{ rows: number, cols: number, cell: number }} grid
+ * @returns {Frame}
+ */
+export function snapToGrid (frame, grid) {
+  const own = gridFrame(grid)
+  const snap = (value, edge) => (Math.abs(value - edge) <= EDGE_SLACK * grid.cell ? edge : value)
+  const [left, top] = [snap(frame.x, own.x), snap(frame.y, own.y)]
+  const [right, bottom] = [snap(frame.x + frame.width, own.width), snap(frame.y + frame.height, own.height)]
+  return { x: left, y: top, width: right - left, height: bottom - top }
+}
+
 // The frame of the pixels `[left, top, right, bottom]` of a raster drawn over `view`, a frame of the board, `scale` px to a board unit.
 /**
  * @param {number[]} bounds
@@ -44,7 +56,7 @@ export function reachPastGrid (bounds, { rows, cols, cell }) {
 export const frameOfPixels = ([left, top, right, bottom], view, scale) =>
   ({ x: view.x + left / scale, y: view.y + top / scale, width: (right - left) / scale, height: (bottom - top) / scale })
 
-// The map's size: the longer side of `frame` at `long` px, cut down to fit `room`.
+// The longer side of `frame` at `long` px, cut down to fit `room`.
 /**
  * @param {Frame} frame
  * @param {number} long

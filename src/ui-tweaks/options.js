@@ -1,6 +1,8 @@
 import { MINIMAP_CORNERS } from './minimap-geometry.js'
 import { savedBoolean, tableDefaults, readTable, copiedTable, pasteReaders, withPasted, saveTable } from '../../lib/settings-table.js'
 
+export const MINIMAP_OPTION_ID = 'minimap'
+
 // Each option's saved boolean is kept under its own key, which is also its name in Copy settings.
 export const OPTIONS = [
   { id: 'tab', key: 'UiTweaks_tab', label: 'Tab never switches to letters', hint: 'The button and / still switch. Alt, Shift and Alt+Tab leave the pad as it was.', default: true },
@@ -9,7 +11,7 @@ export const OPTIONS = [
   { id: 'wrapButtons', key: 'UiTweaks_wrapButtons', label: 'Wrap buttons', hint: 'The bottom row of tool buttons wraps onto a second line after five. It has no effect with Auto Color Cells or Adjustable Grid Labels installed, which already wrap it.', default: false },
   { id: 'rightDrag', key: 'UiTweaks_rightDrag', label: 'Right-drag pans only when zoomed in', hint: 'With SudokuPad\'s Test Large Puzzle UI on, a right-drag pans the board only after you zoom in, and zooming back out centers it again.', default: true },
   { id: 'wheelMode', key: 'UiTweaks_wheelMode', label: 'Mouse wheel changes mode', hint: 'Over the board or the tool buttons, the wheel selects the next or previous tool button, wrapping round. With Test Large Puzzle UI on, Shift+wheel zooms the board instead.', default: false },
-  { id: 'minimap', key: 'UiTweaks_minimap', label: 'Minimap when zoomed in', hint: 'With SudokuPad\'s Test Large Puzzle UI on and the board zoomed in, a small picture of the whole board sits in a corner of the window, with a box round the part on screen. Press it to move the board there. Turning this on turns on Test Large Puzzle UI.', default: false }
+  { id: MINIMAP_OPTION_ID, key: 'UiTweaks_minimap', label: 'Minimap when zoomed in', hint: 'With SudokuPad\'s Test Large Puzzle UI on and the board zoomed in, a small picture of the whole board sits in a corner of the window, with a box round the part on screen. Press it to move the board there. Turning this on turns on Test Large Puzzle UI.', default: false }
 ]
 // The size rows are sliders (#1730): each range holds every step an earlier pulldown offered, so a saved value still reads as it is.
 const stepsOf = ({ min, max, step }) => Array.from({ length: (max - min) / step + 1 }, (_, i) => min + i * step)
@@ -31,10 +33,7 @@ export const MARK_HALO_SIZES = stepsOf(SIZE_RANGES.markHalo)
 const MARK_HALO_KEY = 'UiTweaks_markHalo'
 export const MARK_HALO_DEFAULT = 0
 // The readout beside a size slider: Halo size and the minimap's in px (the halo's also Off), the rest in percent.
-export const sizeText = (name, value) => {
-  if (name === MINIMAP_SIZE) return `${value} px`
-  return name !== MARK_HALO ? `${value}%` : value === MARK_HALO_DEFAULT ? 'Off' : `${value} px`
-}
+export const sizeText = (name, value) => (name === MINIMAP_SIZE || (name === MARK_HALO && value !== MARK_HALO_DEFAULT) ? `${value} px` : name === MARK_HALO ? 'Off' : `${value}%`)
 const savedMarkHalo = (data) => (MARK_HALO_SIZES.includes(data) ? data : undefined)
 
 // How solid the halo is, in percent: the alpha of its color.

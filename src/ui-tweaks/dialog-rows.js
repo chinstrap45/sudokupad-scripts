@@ -3,8 +3,10 @@ import { NOTICE_HOST_ID } from '../../lib/sudokupad.js'
 import { SWITCH_CLASS } from '../../lib/settings-dialog.js'
 import { twoColumnCss, twoColumnHtml } from '../../lib/two-column.js'
 import { CLASS_PREFIX } from './names.js'
-import { SIZE_RANGES, MARK_HALO, MARK_HALO_LABEL, HALO_STRENGTH, HALO_STRENGTH_LABEL, DIGIT_SIZE, CENTER_MARK_SIZE, CORNER_MARK_SIZE, MINIMAP_CORNER, MINIMAP_SIZE, MINIMAP_SIZE_LABEL, SLOW_OPTIONS, SLOW_NOTE, OPTIONS } from './options.js'
-import { MINIMAP_CORNERS, MINIMAP_CORNER_LABELS } from './minimap-geometry.js'
+import { SIZE_RANGES, MARK_HALO, MARK_HALO_LABEL, HALO_STRENGTH, HALO_STRENGTH_LABEL, DIGIT_SIZE, CENTER_MARK_SIZE, CORNER_MARK_SIZE, MINIMAP_OPTION_ID, MINIMAP_CORNER, MINIMAP_SIZE, MINIMAP_SIZE_LABEL, SLOW_OPTIONS, SLOW_NOTE, OPTIONS } from './options.js'
+import { MINIMAP_CORNERS } from './minimap-geometry.js'
+
+const MINIMAP_CORNER_LABELS = { 'bottom-left': 'Bottom left', 'bottom-right': 'Bottom right', 'top-left': 'Top left', 'top-right': 'Top right' }
 
 export const DIALOG_ID = `${CLASS_PREFIX}dialog`
 export const DIALOG_STYLE_ID = `${DIALOG_ID}-style`
@@ -51,7 +53,7 @@ const choiceRow = (name, label, hint, choices) =>
   `<div class="${CLASS_PREFIX}option"><label class="${CLASS_PREFIX}choice"><span>${label}</span><select data-option="${name}">${choices.map(([value, text]) => `<option value="${value}">${text}</option>`).join('')}</select><span></span></label><small>${hint}</small></div>`
 const { layout, sectionTitle, divider } = twoColumnHtml(CLASS_PREFIX)
 const SWITCH_ROWS_TITLE = sectionTitle('Keys and buttons')
-const MINIMAP_OPTION = OPTIONS.find((option) => option.id === 'minimap')
+const MINIMAP_OPTION = OPTIONS.find((option) => option.id === MINIMAP_OPTION_ID)
 // The note names Test Large Puzzle UI while it is off, which page.js fills.
 const MINIMAP_ROWS = `<div class="${CLASS_PREFIX}minimap-section">` + sectionTitle('Minimap') + optionRow(MINIMAP_OPTION) + `<small class="${CLASS_PREFIX}minimap-note" data-minimap-note></small>` +
   choiceRow(MINIMAP_CORNER, 'Corner', 'The map sits in this corner of the window. The top corners are below the top bar.', MINIMAP_CORNERS.map((corner) => [corner, MINIMAP_CORNER_LABELS[corner]])) +
@@ -69,7 +71,7 @@ const COLOR_PAGE_ROWS = sectionTitle('Color pages') + `<div class="${CLASS_PREFI
   '<button type="button" data-color-page="add">Add color page</button> <button type="button" data-color-page="remove">Remove last added page</button>' +
   "<small>A page of nine more cell colors, after SudokuPad's three. Recolor a page with SudokuPad's Alt edit mode.</small></div>"
 
-// The dialog's body: the switches on the left, Board text then Color pages on the right.
+// The dialog's body: the switches, then the Minimap section, on the left; Board text then Color pages on the right.
 export const dialogBody = () => layout(
   SWITCH_ROWS_TITLE + OPTIONS.filter((option) => option !== MINIMAP_OPTION).map(optionRow).join('') + MINIMAP_ROWS,
   BOARD_TEXT_ROWS + divider + COLOR_PAGE_ROWS)
