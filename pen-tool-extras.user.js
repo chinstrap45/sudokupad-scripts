@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Pen Tool Extras
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      1.34.28
+// @version      1.34.29
 // @author       ChinStrap
 // @description  Adds to SudokuPad's pen tool: customizable pen colors, dashed and arrow lines, and marks at cell centers, on cell edges and at grid corners. It turns SudokuPad's pen tool on.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/pen-tool-extras.html
@@ -1142,7 +1142,7 @@ ${stack}`;
       `${at("input:where([type=color])")} { flex: none; width: 44px; height: 30px; margin: 0; padding: 0; cursor: pointer; }`,
       `${at("input:where([type=number])")} { box-sizing: border-box; margin: 0; padding: 4px 10px; ${FIELD_FACE} }`,
       `${at("select")} { box-sizing: border-box; flex: none; margin: 0; padding: 4px 28px 4px 10px; ${SELECT_FACE} appearance: none; background: #fff ${DROPDOWN_ARROW} no-repeat right 10px center; cursor: pointer; }`,
-      `${at("small")} { display: block; opacity: .65; }`,
+      `${at("small")} { display: block; line-height: 1.125; opacity: .65; }`,
       `${at('[aria-invalid="true"]')} { border-color: ${STATUS_ERROR_COLOR}; }`,
       `${at(`[${REFUSAL_ATTRIBUTE}]`)} { font-size: .8rem; font-weight: 600; color: ${STATUS_ERROR_COLOR}; }`,
       `${at(`[${REFUSAL_ATTRIBUTE}]:empty`)} { display: none; }`,
@@ -3349,7 +3349,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
   }
 
   // src/pen-tool-extras/pen-tool-extras.js
-  var VERSION = "1.34.28";
+  var VERSION = "1.34.29";
   var PEN_ACTIONS = {
     "ToolPen.tool.actStart": "function",
     "ToolPen.tool.actAdd": "function",
