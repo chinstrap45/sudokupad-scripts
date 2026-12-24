@@ -32,7 +32,7 @@ describe('landingRef (#1531)', () => {
     assert.equal(landingRef(repoWith(t, ['origin/main', 'origin/dev/x'])), 'origin/main')
   })
 
-  for (const file of ['test/version-bump.test.js', 'live/changed.mjs']) {
+  for (const file of ['test/version-bump.test.js', 'live/run-live.mjs']) {
     it(`is the base ${file} measures against`, () => {
       const source = fs.readFileSync(path.join(__dirname, '..', file), 'utf8')
       assert.match(source, /\blandingRef\(ROOT\)/)

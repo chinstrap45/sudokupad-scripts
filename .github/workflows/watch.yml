@@ -1,6 +1,6 @@
 name: Watch SudokuPad
 
-# The full live suite on dev, every night: the backstop for a merge that ran only the live files its change touched (live/README.md § The daily watch).
+# The full live suite on dev, every night: a fresh recording, both browsers and no second run for a flaky check (live/README.md § The daily watch).
 
 on:
   schedule:

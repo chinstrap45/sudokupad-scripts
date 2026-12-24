@@ -92,6 +92,7 @@ const stepWith = (yml, needle) => {
   assert.equal(found.length, 1, `exactly one step with ${needle}`)
   return found[0]
 }
+const jobNamed = (yml, name) => jobs(yml).find((j) => j.name === name)?.block ?? assert.fail(`no job ${name}`)
 const cancelInProgress = (yml) => /^ {2}cancel-in-progress: (.+)$/m.exec(section(yml, 'concurrency'))?.[1]
 
 describe('every workflow', () => {
@@ -175,13 +176,14 @@ describe('the setup action', () => {
     assert.deepEqual(asking, ['watch.yml watch-firefox'])
   })
 
-  const USERS = { 'ci.yml': false, 'fuzz-pr.yml': true, 'fuzz.yml': true }
-  for (const [name, playwright] of Object.entries(USERS)) {
-    it(`${name} sets up through the action after its checkout, and repeats none of it${playwright ? ', asking for Chromium' : ', without Chromium'}`, () => {
+  const USERS = [['ci.yml', 'unit', false], ['ci.yml', 'live', true], ['fuzz-pr.yml', 'fuzz', true], ['fuzz.yml', 'fuzz', true]]
+  for (const [name, job, playwright] of USERS) {
+    it(`${name} ${job} sets up through the action after its checkout, and repeats none of it${playwright ? ', asking for Chromium' : ', without Chromium'}`, () => {
       const yml = read(name)
-      const setup = stepWith(yml, `uses: ${SETUP_ACTION}`)
-      assert.equal(/playwright: '?true'?/.test(setup), playwright)
-      const all = jobs(yml).flatMap((j) => steps(j.block))
+      const all = steps(jobNamed(yml, job))
+      const setup = all.filter((s) => s.includes(`uses: ${SETUP_ACTION}`))
+      assert.equal(setup.length, 1)
+      assert.equal(/playwright: '?true'?/.test(setup[0]), playwright)
       const checkout = all.findIndex((s) => s.includes('actions/checkout@'))
       assert.ok(checkout >= 0, 'a checkout step')
       assert.ok(checkout < all.findIndex((s) => s.includes(SETUP_ACTION)), 'a local action exists only after the checkout')
@@ -205,13 +207,63 @@ describe('ci.yml (#1027)', () => {
     assert.match(cancelInProgress(yml), /github\.event_name == 'pull_request'/)
   })
 
-  it('keeps the job named test, so the check a pull request shows is the same one', () => {
-    assert.deepEqual(jobs(yml).map((j) => j.name), ['test'])
-    assert.doesNotMatch(jobs(yml)[0].block, /^ {4}name:/m)
+  const live = jobNamed(yml, 'live')
+  const test = jobNamed(yml, 'test')
+  const shellOf = (step) => step.split('run: |\n')[1].replace(/^ {10}/gm, '')
+
+  it('ends in one job named test, which runs whatever its parts did and passes only when the unit tests and the live job both did', () => {
+    assert.doesNotMatch(test, /^ {4}name:/m)
+    assert.match(test, /^ {4}needs: \[unit, live\]$/m)
+    assert.match(test, /^ {4}if: \$\{\{ always\(\) \}\}$/m)
+    assert.match(test, /UNIT: \$\{\{ needs\.unit\.result \}\}\n +LIVE: \$\{\{ needs\.live\.result \}\}/)
+    const passes = (UNIT, LIVE) => spawnSync('bash', ['-e', '-c', shellOf(test)], { env: { ...process.env, UNIT, LIVE } }).status === 0
+    assert.equal(passes('success', 'success'), true)
+    for (const bad of ['failure', 'cancelled', 'skipped']) {
+      assert.equal(passes(bad, 'success'), false, `unit ${bad}`)
+      assert.equal(passes('success', bad), false, `live ${bad}`)
+    }
+  })
+
+  it('runs every part of the live files, one failed part not stopping the rest', () => {
+    const count = /part: \[(.*)\]/.exec(live)[1].split(', ').map(Number)
+    assert.deepEqual(count, count.map((_, i) => i + 1))
+    assert.match(live, /run: node live\/run-live\.mjs --part \$\{\{ matrix\.part \}\}\/\$\{\{ strategy\.job-total \}\}$/m)
+    assert.match(live, /fail-fast: false/)
+  })
+
+  it('keeps the recording, which is SudokuPad\'s own code, nowhere: no artifact and no cache of its own', () => {
+    assert.doesNotMatch(yml, /upload-artifact|actions\/cache/)
+  })
+
+  it('skips the live files for a pull request that changes only docs, and for nothing else', (t) => {
+    const only = (...files) => {
+      const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ci-docs-'))
+      t.after(() => fs.rmSync(dir, { recursive: true, force: true }))
+      const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith('GIT_')))
+      const git = (...args) => assert.equal(spawnSync('git', ['-c', 'user.email=t@t', '-c', 'user.name=t', ...args], { cwd: dir, env }).status, 0, args.join(' '))
+      git('init', '-q')
+      git('commit', '-q', '--allow-empty', '-m', 'base')
+      for (const file of files) {
+        fs.mkdirSync(path.dirname(path.join(dir, file)), { recursive: true })
+        fs.writeFileSync(path.join(dir, file), 'x\n')
+      }
+      git('add', '-A')
+      git('commit', '-q', '--allow-empty', '-m', 'change')
+      const output = path.join(dir, '.git', 'output')
+      fs.writeFileSync(output, '')
+      const docs = steps(live).find((s) => s.includes('id: docs'))
+      assert.equal(spawnSync('bash', ['-e', '-c', shellOf(docs)], { cwd: dir, env: { ...env, GITHUB_OUTPUT: output } }).status, 0)
+      return fs.readFileSync(output, 'utf8') === 'only=true\n'
+    }
+    assert.equal(only('README.md', 'docs/research/a.png', 'live/README.md'), true)
+    assert.equal(only('README.md', 'lib/basics.js'), false)
+    assert.equal(only('site/docs/a.js'), false)
+    assert.equal(only(), false)
+    assert.equal(live.match(/if: \$\{\{ steps\.docs\.outputs\.only != 'true' \}\}/g).length, 2)
   })
 
   it('has the history, for the version-bump test', () => {
-    assert.match(stepWith(yml, 'actions/checkout@'), /fetch-depth: 0/)
+    assert.match(jobNamed(yml, 'unit'), /fetch-depth: 0/)
   })
 
   it('runs the tests, and runs the lint even when a test fails', () => {

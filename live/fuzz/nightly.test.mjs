@@ -411,7 +411,7 @@ const ask = (changed, options, env = SCHEDULE) => unchangedSince(env, since(chan
 describe('skipping a night with nothing changed (#1750)', () => {
   it('skips when nothing changed, and when only what the fuzz does not test changed', async () => {
     assert.equal(await ask([]), GREEN_SHA)
-    assert.equal(await ask(['README.md', 'site/index.html', 'test/site.test.js', 'logic-masters-list-tools.user.js', 'src/logic-masters-list-tools/header.txt', 'color-by-digit.user.js', 'live/watch.mjs', 'live/changed.mjs']), GREEN_SHA)
+    assert.equal(await ask(['README.md', 'site/index.html', 'test/site.test.js', 'logic-masters-list-tools.user.js', 'src/logic-masters-list-tools/header.txt', 'color-by-digit.user.js', 'live/watch.mjs', 'live/run-live.mjs']), GREEN_SHA)
   })
 
   it('hunts when a SudokuPad script, its source or lib/ changed', async () => {
