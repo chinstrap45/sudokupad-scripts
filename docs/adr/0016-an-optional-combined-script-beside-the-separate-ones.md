@@ -8,15 +8,17 @@ published at their own addresses, and nobody is moved off them. The scripts for 
 
 Why: with eight SudokuPad scripts and more to come, one Tampermonkey row per script is too many (Chris). No user had asked for it.
 
-**A part never runs twice.** When a separate copy of a part is installed too, only one of the two runs, and the combined script tells the user to
-remove the separate one.
+**A part never runs twice, and the Megapack wins** (Chris, 2026-12-24). A separate copy that finds the Megapack running its part does not start, and starts
+again once the Megapack is gone. A copy too old to look keeps running, and the Megapack leaves that part off until the copy is updated or
+removed. Either way the Megapack tells the user which separate copies to remove. No script can switch off another in Tampermonkey
+(`docs/research/tooling/tampermonkey-control-other-scripts.md`), so the separate scripts have to do this themselves.
 
 **Its name is ChinStrap's SudokuPad Megapack** (Chris, 2026-12-24). Tampermonkey tells scripts apart by name and namespace, so the name stays.
 
 **What is on after install** (Chris, 2026-12-24): the parts whose separate copy is installed are switched on, and the rest are off. The switches are
 in one list, opened by a button at the top of the scripts' section of SudokuPad's settings.
 
-What it costs: that check, a real Tampermonkey run and a live test of the switches for one more built file, and a choice between two ways to
+What it costs: that check in every separate script, a real Tampermonkey run and a live test of the switches for one more built file, and a choice between two ways to
 install on the homepage. One bad release of the combined script reaches every part of it.
 
 Puzzle History keeps its copies in Tampermonkey's storage, which belongs to the installed script, so they do not follow a user from one form to the
