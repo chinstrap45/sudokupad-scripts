@@ -57,7 +57,7 @@ main { min-width: 0; padding: 2.2rem 2.6rem 1.2rem; }
 main > h1 { line-height: 1.1; overflow-wrap: anywhere; }
 main > footer { margin-top: 2.5rem; padding-top: 1rem; border-top: 1px solid var(--frame-edge); font-size: .95rem; }
 .menu { background: var(--lavender-fill); border-radius: 18px 0 0 18px; }
-/* It stays in view on a long page, and scrolls by itself in a window shorter than it is. */
+/* It stays in view beside a long page, and scrolls by itself in a window shorter than it is. */
 .menu-stay { position: sticky; top: 0; max-height: 100vh; box-sizing: border-box; overflow-y: auto; padding: 1.6rem 1rem 1.2rem; }
 .menu a { text-decoration: none; font-weight: 600; border-radius: 9px; }
 .menu .brand { display: block; margin-bottom: .8rem; padding: .32rem .7rem; font: 600 1.35rem/1.15 Fredoka, sans-serif; }
@@ -68,6 +68,14 @@ main > footer { margin-top: 2.5rem; padding-top: 1rem; border-top: 1px solid var
 .menu svg { flex: none; width: 1.35rem; height: 1.35rem; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
 .menu .box { margin-top: .6rem; padding: .85rem .5rem .5rem; background: #fff; border-radius: 16px; box-shadow: 0 0 0 1px var(--menu-line); }
 .menu .box > strong { display: block; margin: 0 .6rem .55rem; font: 600 1.05rem/1.2 Fredoka, sans-serif; color: var(--accent); }
+/* The sticker fits the window and the text scrolls inside it (frame.js: its keys, and Back). Paper, a narrow window and a very short one keep a page that scrolls whole. */
+@media screen and (width > 58rem) and (height >= 30rem) {
+  .page { height: calc(100dvh - 3rem); box-sizing: border-box; grid-template-rows: minmax(0, 1fr); }
+  /* The margin keeps the scrollbar off the rounded corners. */
+  main { overflow-y: auto; margin: 6px 6px 6px 0; }
+  main:focus { outline: none; }
+  .menu-stay { max-height: 100%; }
+}
 @media (max-width: 58rem) {
   body { padding: 1rem; }
   .page { grid-template-columns: 1fr; }

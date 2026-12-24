@@ -1,7 +1,8 @@
-// The pages of site/ in a browser: the details pages' slideshows, the homepage's divider and old addresses, and the side menu.
+// The pages of site/ in a browser: the details pages' slideshows, the homepage's divider and old addresses, the side menu, and the
+// sticker that fits the window with the text scrolling inside it.
 import { after, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
 import { useBrowser } from './session.mjs'
 import { openSitePage, siteAddress } from './site-page.mjs'
 import { publishedScriptFiles } from '../script-registry.js'
@@ -129,6 +130,17 @@ const openPage = async (file, viewport = DEFAULT_VIEWPORT) => {
   await page.goto(siteAddress(file), { waitUntil: 'load' })
 }
 
+// How far the document and the page's text are scrolled, in px.
+const scrolled = () => page.evaluate(() => ({ page: Math.round(window.scrollY), text: Math.round(document.querySelector('main').scrollTop) }))
+// Resolves once the text has scrolled past `from` px and come to rest.
+const textPast = (from) => page.waitForFunction((from) => {
+  const main = document.querySelector('main')
+  const { scrollTop: now } = main
+  const rested = now === Number(main.dataset.last)
+  main.dataset.last = String(now)
+  return rested && now > from
+}, from, { polling: 100 })
+
 // Every picture frame of a details page, a slideshow's and a single picture's (#1939: at their own size some filled the window).
 describe('the pictures of the details pages', { concurrency: false }, () => {
   after(() => page.setViewportSize(DEFAULT_VIEWPORT))
@@ -235,16 +247,25 @@ describe('the side menu', { concurrency: false }, () => {
     }
   })
 
-  it('stays in view beside a long page that scrolls, all of it in reach in a short window', async () => {
+  it('stays in view beside a long page that scrolls, all of it in reach in a window shorter than it is', async () => {
+    await openPage('pen-tool-extras.html', { width: 1280, height: 520 })
+    const before = await menuBox()
+    await page.evaluate(() => { document.querySelector('main').scrollTop = 1000 })
+    assert.deepEqual(await menuBox(), before)
+    assert.ok(before.y >= 0 && before.y + before.height <= 520, JSON.stringify(before))
+    const last = page.locator('.menu .item').last()
+    await last.scrollIntoViewIfNeeded()
+    const box = await last.boundingBox()
+    assert.ok(box.y >= before.y && box.y + box.height <= before.y + before.height, JSON.stringify(box))
+    assert.equal((await scrolled()).text, 1000)
+  })
+
+  it('stays in view in a window too short for the sticker, where the whole page scrolls', async () => {
     await openPage('pen-tool-extras.html', { width: 1280, height: 400 })
     await page.evaluate(() => window.scrollTo(0, 1000))
     const { y, height } = await menuBox()
     assert.deepEqual([y, height], [0, 400])
-    const last = page.locator('.menu .item').last()
-    await last.scrollIntoViewIfNeeded()
-    const box = await last.boundingBox()
-    assert.ok(box.y >= 0 && box.y + box.height <= 400, JSON.stringify(box))
-    assert.equal(await page.evaluate(() => window.scrollY), 1000)
+    assert.deepEqual(await scrolled(), { page: 1000, text: 0 })
   })
 
   it('goes above the page in a narrow window', async () => {
@@ -270,4 +291,121 @@ describe('the side menu', { concurrency: false }, () => {
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), 'the page scrolls sideways')
     })
   }
+})
+
+describe('the sticker', { concurrency: false }, () => {
+  after(() => page.setViewportSize(DEFAULT_VIEWPORT))
+  const LONG = 'pen-tool-extras.html'
+  const WIDE = { width: 1366, height: 900 }
+  const NARROW = { width: 700, height: 900 }
+  // Every page with a side menu; the others only forward.
+  const files = readdirSync(new URL('site/', ROOT)).filter((file) => file.endsWith('.html') && readFileSync(new URL(`site/${file}`, ROOT), 'utf8').includes('<!-- menu -->'))
+
+  for (const viewport of [WIDE, { width: 1920, height: 1080 }, { width: 1000, height: 700 }]) {
+    it(`fits a ${viewport.width}x${viewport.height} window on every page, and all of the text is in reach inside it`, async () => {
+      assert.ok(files.length > publishedScriptFiles().length, `only ${files}`)
+      for (const file of files) {
+        await openPage(file, viewport)
+        const seen = await page.evaluate(() => {
+          const main = document.querySelector('main')
+          main.scrollTop = main.scrollHeight
+          window.scrollTo(0, document.documentElement.scrollHeight)
+          const { left, top, bottom, right } = document.querySelector('.page').getBoundingClientRect()
+          const padding = parseFloat(window.getComputedStyle(document.body).paddingTop)
+          return { page: window.scrollY, gaps: [top, window.innerHeight - bottom].map((gap) => gap - padding), sides: left >= padding && window.innerWidth - right >= padding, end: main.querySelector('footer').getBoundingClientRect().bottom <= main.getBoundingClientRect().bottom, sideways: main.scrollWidth - main.clientWidth }
+        })
+        assert.deepEqual(seen, { page: 0, gaps: [0, 0], sides: true, end: true, sideways: 0 }, file)
+      }
+    })
+  }
+
+  it('keeps the box of the text, its scrollbar with it, off the rounded corners', async () => {
+    await openPage(LONG, WIDE)
+    const out = await page.evaluate(() => {
+      const sticker = document.querySelector('.page')
+      const { borderTopWidth, borderTopRightRadius } = window.getComputedStyle(sticker)
+      const edge = parseFloat(borderTopWidth)
+      const radius = parseFloat(borderTopRightRadius) - edge
+      const [s, m] = [sticker, document.querySelector('main')].map((el) => el.getBoundingClientRect())
+      const right = radius - (s.right - edge - m.right)
+      return [m.top - s.top - edge, s.bottom - edge - m.bottom].map((gap) => Math.hypot(right, radius - gap) - radius)
+    })
+    for (const past of out) assert.ok(past <= 0, `a corner of the text's box is ${past} px past the rounded edge`)
+  })
+
+  for (const key of ['Space', 'PageDown', 'End', 'ArrowDown']) {
+    it(`${key} scrolls the text of a page just opened, with no ring round it`, async () => {
+      await openPage(LONG, WIDE)
+      await page.keyboard.press(key)
+      await textPast(0)
+      assert.equal((await scrolled()).page, 0)
+      assert.equal(await page.locator('main').evaluate((el) => window.getComputedStyle(el).outlineStyle), 'none')
+    })
+  }
+
+  it('Tab on a page just opened still starts at the menu', async () => {
+    await openPage(LONG, WIDE)
+    await page.keyboard.press('Tab')
+    assert.equal(await page.evaluate(() => document.activeElement.className), 'brand')
+  })
+
+  it('a link to a heading lands on it, and the keys scroll on from there', async () => {
+    await openPage('index.html', { width: 1366, height: 600 })
+    await page.goto(`${siteAddress('troubleshooting.html')}#stopped`, { waitUntil: 'load' })
+    const gap = await page.evaluate(() => document.querySelector('#stopped').getBoundingClientRect().top - document.querySelector('main').getBoundingClientRect().top)
+    assert.ok(Math.abs(gap) <= 1, `the heading is ${gap} px below the top of the text`)
+    const { text } = await scrolled()
+    await page.keyboard.press('ArrowDown')
+    await textPast(text)
+  })
+
+  // Loaded and at rest: a browser may scroll to the address's heading after the load.
+  const rests = (at) => page.waitForFunction((at) => {
+    const { scrollTop } = document.querySelector('main')
+    return document.readyState === 'complete' && Math.abs(scrollTop - at) <= 1
+  }, at)
+
+  for (const hash of ['', '#stopped']) {
+    it(`Back and a reload return to where the text of a page opened ${hash ? 'at a heading' : 'at the top'} was left`, async () => {
+      await openPage('index.html', { width: 1366, height: 600 })
+      await page.goto(`${siteAddress('troubleshooting.html')}${hash}`, { waitUntil: 'load' })
+      const { text: opened } = await scrolled()
+      await page.keyboard.press('PageDown')
+      await textPast(opened)
+      const { text: left } = await scrolled()
+      await page.click('.menu .item[href="text-anywhere.html"]')
+      await page.waitForURL(siteAddress('text-anywhere.html'))
+      await page.goBack({ waitUntil: 'load' })
+      await rests(left)
+      await page.reload({ waitUntil: 'load' })
+      await rests(left)
+    })
+  }
+
+  it('the menu link to the page it is on opens it at the top', async () => {
+    await openPage(LONG, WIDE)
+    await page.keyboard.press('PageDown')
+    await textPast(0)
+    await page.click(`.menu .item[href="${LONG}"]`)
+    await rests(0)
+  })
+
+  it('in a narrow window the whole page scrolls, by the keys too', async () => {
+    await openPage(LONG, NARROW)
+    await page.keyboard.press('PageDown')
+    await page.waitForFunction(() => window.scrollY > 0)
+    assert.equal((await scrolled()).text, 0)
+  })
+
+  it('prints the whole page, not one window of it', async () => {
+    await openPage(LONG, WIDE)
+    await page.emulateMedia({ media: 'print' })
+    try {
+      const { shown, whole } = await page.locator('main').evaluate((el) => ({ shown: el.clientHeight, whole: el.scrollHeight }))
+      assert.ok(whole > WIDE.height, `the page is ${whole} px tall`)
+      assert.equal(shown, whole)
+    } finally {
+      await page.emulateMedia({ media: null })
+    }
+  })
 })
