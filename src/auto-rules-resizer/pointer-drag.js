@@ -91,7 +91,6 @@ function watchFontHold (button, win, onStep, onEnd, isGrayed) {
     const step = () => {
       if (isGrayed()) return finish()
       onStep()
-      if (isGrayed()) finish()
     }
     let { clientX: x, clientY: y } = e
     const stop = trackPointer(win, {
