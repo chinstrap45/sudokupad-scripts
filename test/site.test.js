@@ -456,9 +456,9 @@ const assertSectionsInOrder = (file, markers) => {
   assert.deepEqual(order, [...order].sort((a, b) => a - b))
 }
 
-const DETAIL_CONTENT = DETAIL_PAGES.filter(({ noSlideshow }) => !noSlideshow).map(({ page }) => page)
+const DETAIL_CONTENT = DETAIL_PAGES.map(({ page }) => page)
 
-for (const file of DETAIL_CONTENT) {
+for (const file of DETAIL_PAGES.filter(({ noSlideshow }) => !noSlideshow).map(({ page }) => page)) {
   test(`${file} has the slideshow between the install link and "What it adds"`, () => {
     assertSectionsInOrder(file, ['<p class="lede">', 'class="install"', '<div class="slideshow">', '<h2>What it adds</h2>'])
   })
@@ -549,7 +549,7 @@ test('every page asks for a large link preview: card, site name, picture size an
   const slides = Object.values(SOURCE).flatMap(show => show.slides.map(slide => ({ file: show.dir + slide.picture, alt: slide.alt })))
   // The page's own picture, which is no slide: its alt is the page's own.
   const list = imgs(read(HISTORY))[0]
-  slides.push({ file: repoPicture(list.match(/src="([^"]*)"/)[1]), alt: escapeHtml(altOf(list)) })
+  slides.push({ file: repoPicture(list.match(/src="([^"]*)"/)[1]), escaped: altOf(list) })
   const siteName = read(HOME).match(/<title>([^<]*)<\/title>/)[1]
   const accent = fs.readFileSync(path.join(SITE_DIR, 'style.css'), 'utf8').match(/--accent:\s*(#[0-9a-f]{6})/i)[1]
   for (const name of PAGES) {
@@ -573,7 +573,7 @@ test('every page asks for a large link preview: card, site name, picture size an
     }
     const slide = slides.find(s => s.file === file)
     assert.ok(slide, `${file} is no slide of slideshows.json`)
-    assert.equal(meta('og:image:alt'), escapeHtml(slide.alt), `${where}: og:image:alt is not the alt of ${file}`)
+    assert.equal(meta('og:image:alt'), slide.escaped ?? escapeHtml(slide.alt), `${where}: og:image:alt is not the alt of ${file}`)
   }
 })
 
