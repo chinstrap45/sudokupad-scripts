@@ -25,6 +25,7 @@ const DETAILS = 'pen-tool-extras.html'
 const DRAW = 'text-anywhere.html'
 const CBD = 'auto-color-cells.html'
 const LABELS = 'adjustable-grid-labels.html'
+const HISTORY = 'puzzle-history.html'
 // The settings help, said on the troubleshooting page alone (#1537).
 const SETTINGS_SENTENCE = "Each SudokuPad script's settings are in SudokuPad's settings, in the section ChinStrap's Script Settings at the bottom, and every dialog has Restore defaults."
 // The one page that holds the install help and the can-break warning (#1537); it names no script and shows no picture of its own.
@@ -173,7 +174,8 @@ const DETAIL_PAGES = [
   { page: DETAILS, script: 'pen-tool-extras', name: 'Pen Tool Extras' },
   { page: DRAW, script: 'text-anywhere', name: 'Text Anywhere' },
   { page: CBD, script: 'auto-color-cells', name: 'Auto Color Cells' },
-  { page: LABELS, script: 'adjustable-grid-labels', name: 'Adjustable Grid Labels' }
+  { page: LABELS, script: 'adjustable-grid-labels', name: 'Adjustable Grid Labels' },
+  { page: HISTORY, script: 'puzzle-history', name: 'Puzzle History', noSlideshow: true }
 ]
 
 for (const { page: file, script, name } of DETAIL_PAGES) {
@@ -313,7 +315,7 @@ test(`${DETAILS} has no picture inside its feature grid, and no figure but the p
 
 // One row per script, in this order, each script's file named for its shown name; Details only where a details page exists.
 const ROWS = [
-  ['Pen Tool Extras', DETAILS], ['Text Anywhere', DRAW], ['Auto Color Cells', CBD], ['Dark Page', undefined], ['Auto Rules Resizer', undefined], ['UI Tweaks', undefined], ['Adjustable Grid Labels', LABELS], ['Puzzle History', undefined], ['Logic Masters Puzzle Preview', undefined], ['Logic Masters List Tools', undefined], [PENPA_REDIRECT_NAME, undefined]
+  ['Pen Tool Extras', DETAILS], ['Text Anywhere', DRAW], ['Auto Color Cells', CBD], ['Dark Page', undefined], ['Auto Rules Resizer', undefined], ['UI Tweaks', undefined], ['Adjustable Grid Labels', LABELS], ['Puzzle History', HISTORY], ['Logic Masters Puzzle Preview', undefined], ['Logic Masters List Tools', undefined], [PENPA_REDIRECT_NAME, undefined]
 ]
 const rowsOf = html => html.split(/<section class="row"(?: id="[^"]*")?>/).slice(1)
 
@@ -454,7 +456,8 @@ const assertSectionsInOrder = (file, markers) => {
   assert.deepEqual(order, [...order].sort((a, b) => a - b))
 }
 
-const DETAIL_CONTENT = DETAIL_PAGES.map(({ page }) => page)
+// Puzzle History's page has one picture and no slideshow (#1912).
+const DETAIL_CONTENT = DETAIL_PAGES.filter(({ noSlideshow }) => !noSlideshow).map(({ page }) => page)
 
 for (const file of DETAIL_CONTENT) {
   test(`${file} has the slideshow between the install link and "What it adds"`, () => {
@@ -545,6 +548,9 @@ test('the homepage preview card has the screenshot script beside it, and the scr
 
 test('every page asks for a large link preview: card, site name, picture size and alt, accent color', () => {
   const slides = Object.values(SOURCE).flatMap(show => show.slides.map(slide => ({ file: show.dir + slide.picture, alt: slide.alt })))
+  // Puzzle History's page has one picture and no slideshow (#1912): its alt is the page's own.
+  const list = imgs(read(HISTORY))[0]
+  slides.push({ file: repoPicture(list.match(/src="([^"]*)"/)[1]), alt: escapeHtml(altOf(list)) })
   const siteName = read(HOME).match(/<title>([^<]*)<\/title>/)[1]
   const accent = fs.readFileSync(path.join(SITE_DIR, 'style.css'), 'utf8').match(/--accent:\s*(#[0-9a-f]{6})/i)[1]
   for (const name of PAGES) {
