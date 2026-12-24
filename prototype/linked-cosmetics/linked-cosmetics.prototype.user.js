@@ -1,9 +1,9 @@
 // ==UserScript==
 // @name         PROTOTYPE Linked Cosmetics for SudokuMaker
 // @namespace    https://github.com/chinstrap45/sudokupad-scripts
-// @version      0.0.4
+// @version      0.0.5
 // @author       ChinStrap
-// @description  Throwaway prototype: a custom constraint takes its cells from a cosmetic line or cage element.
+// @description  Throwaway prototype: a custom constraint takes its cells from a cosmetic line, cage or symbol element.
 // @match        https://sudokumaker.app/*
 // @grant        none
 // ==/UserScript==
@@ -11,13 +11,21 @@
 /* global Api */
 (() => {
   'use strict'
-  const LINE = 2000; const CAGE = 2001; const CUSTOM = 1000
-  const KEY = 'linkedCosmetics' // kept in both elements' config.style, which the app saves and never reads
-  const isDrawing = (c) => c.config.type === LINE || c.config.type === CAGE
+  const LINE = 2000; const CAGE = 2001; const SYMBOL = 2002; const CUSTOM = 1000
+  // Kept in both elements' config.style, which the app saves and never reads. A symbols element has no style, and the app saves only its symbols, so
+  // there the key sits in the params of one symbol. With no symbol left to hold it, `held` keeps the link until the page is closed.
+  const KEY = 'linkedCosmetics'
+  const held = new Map()
+  const LIST = { [LINE]: 'lines', [CAGE]: 'cages', [SYMBOL]: 'symbols' }; const NOUN = { [LINE]: 'line', [CAGE]: 'cage', [SYMBOL]: 'symbol' }
+  const listOf = (d) => d.config[LIST[d.config.type]]
+  const marked = (d) => d.config.symbols.find((s) => s.params[KEY])?.params[KEY]
+  const keyOf = (d) => d.config.type === SYMBOL ? marked(d) ?? held.get(d.id) : d.config.style?.[KEY]
+  const mark1 = (d, key) => { held.set(d.id, key); if (d.config.type !== SYMBOL) d.config.style[KEY] = key; else if (d.config.symbols.length && !marked(d)) d.config.symbols[0].params = { ...d.config.symbols[0].params, [KEY]: key } }
+  const isDrawing = (c) => c.config.type in LIST
   const inputId = (c) => c.config.definition?.input?.[0]?.id
   const groupsOf = (c) => c.config.input?.[inputId(c)] ?? []
-  const nameOf = (c) => c.name || { [LINE]: 'Cosmetic lines', [CAGE]: 'Cosmetic cages' }[c.config.type] || c.config.definition?.name || 'Element'
-  const drawingFor = (all, custom) => { const key = custom.config.style?.[KEY]; return key && all.find((c) => isDrawing(c) && c.config.style?.[KEY] === key) }
+  const nameOf = (c) => c.name || { [LINE]: 'Cosmetic lines', [CAGE]: 'Cosmetic cages', [SYMBOL]: 'Cosmetic symbols' }[c.config.type] || c.config.definition?.name || 'Element'
+  const drawingFor = (all, custom) => { const key = custom.config.style?.[KEY]; return key && all.find((c) => isDrawing(c) && keyOf(c) === key) }
 
   // A line's cells in order. Points off the cell centers are dropped; a straight run between two centers takes the cells it passes.
   function lineCells (line, toId) {
@@ -36,26 +44,42 @@
     return { cells, outside }
   }
 
+  // A symbol in a cell takes that cell, one on an edge the two beside it, one on a corner the four around it. Symbols at one point, such as a circle
+  // with text in it, are one shape, and the text is its value.
+  function symbolShapes (symbols, toId) {
+    const at = new Map()
+    symbols.forEach((s, i) => { const k = `${s.position.x.toFixed(3)},${s.position.y.toFixed(3)}`; if (!at.has(k)) at.set(k, []); at.get(k).push(i) })
+    const span = (v) => Math.abs(v - Math.round(v)) < 0.02 ? [Math.round(v) - 1, Math.round(v)] : [Math.floor(v)]
+    return [...at.values()].map((src) => {
+      const { x, y } = symbols[src[0]].position
+      const cells = span(y).flatMap((row) => span(x).map((col) => toId({ x: col, y: row }))).filter((id) => id !== undefined)
+      return { cells, src, point: { x, y }, value: src.map((i) => symbols[i].params).filter((q) => q.type === 'text').map((q) => q.text).join('') }
+    })
+  }
+
   // The groups the drawing asks for. Each keeps the direction and the value of the old group it shares most cells with.
   function wanted (drawing, old, toId) {
     const left = new Set(old)
-    const shapes = drawing.config.type === LINE
-      ? drawing.config.lines.map((l) => ({ ...lineCells(l, toId), value: '' }))
-      : drawing.config.cages.map((c) => ({ cells: [...c.cells], outside: false, value: String(c.value ?? '') }))
+    const type = drawing.config.type
+    const shapes = type === SYMBOL
+      ? symbolShapes(drawing.config.symbols, toId)
+      : type === LINE
+        ? drawing.config.lines.map((l, i) => ({ ...lineCells(l, toId), src: [i], value: '' }))
+        : drawing.config.cages.map((c, i) => ({ cells: [...c.cells], src: [i], value: String(c.value ?? '') }))
     const usable = shapes.filter((s) => s.cells.length)
     const match = new Map()
-    const pairs = usable.flatMap((s) => old.map((g) => ({ s, g, n: s.cells.filter((c) => g.cells.includes(c)).length }))).filter((p) => p.n).sort((a, b) => b.n - a.n)
+    const pairs = usable.flatMap((s) => old.map((g) => ({ s, g, n: s.cells.filter((c) => g.cells.includes(c)).length, all: s.cells.length + g.cells.length }))).filter((p) => p.n).sort((a, b) => b.n - a.n || a.all - b.all)
     for (const { s, g } of pairs) if (!match.has(s) && left.has(g)) { match.set(s, g); left.delete(g) }
     const groups = usable.map((s) => {
       const g = match.get(s); let cells = s.cells
-      if (g && drawing.config.type === LINE) {
+      if (g && type !== CAGE) {
         const at = cells.map((c) => g.cells.indexOf(c)).filter((i) => i >= 0)
         let up = 0; for (let i = 1; i < at.length; i++) up += Math.sign(at[i] - at[i - 1])
         if (up < 0) cells = [...cells].reverse()
       }
       return { ...(g ?? {}), value: s.value || g?.value || '', cells }
     })
-    return { groups, from: usable.map((s) => shapes.indexOf(s)), outside: shapes.filter((s) => s.outside).length, dropped: shapes.length - usable.length }
+    return { groups, usable, outside: shapes.filter((s) => s.outside).length, dropped: shapes.length - usable.length }
   }
 
   // ---- keeping in step, with undo ----
@@ -73,7 +97,7 @@
       const drawing = drawingFor(all, custom); if (!drawing) continue
       const old = groupsOf(custom); const { groups } = wanted(drawing, old, toIdOf(puzzle))
       const plain = (gs) => JSON.stringify(gs.map((g) => [g.value ?? '', [...g.cells]]))
-      if (plain(groups) !== plain(old)) out.push({ id: custom.id, groups })
+      if (plain(groups) !== plain(old) || (drawing.config.symbols?.length && !marked(drawing))) out.push({ id: custom.id, groups, from: drawing.id, key: custom.config.style[KEY] })
     }
     return out
   }
@@ -92,7 +116,7 @@
           const still = pending(Api.getPuzzle())
           if (still.length) {
             const before = stateOf(Api.getPuzzle())
-            Api.updatePuzzle((p) => { for (const { id, groups } of still) { const c = p.allConstraints.find((x) => x.id === id); c.config.input[inputId(c)] = groups } }, 'Fill cells from drawing')
+            Api.updatePuzzle((p) => { for (const { id, groups, from, key } of still) { const c = p.allConstraints.find((x) => x.id === id); c.config.input[inputId(c)] = groups; mark1(p.allConstraints.find((x) => x.id === from), key) } }, 'Fill cells from drawing')
             writes.set(before, stateOf(Api.getPuzzle())); log.push('write')
           }
         }
@@ -111,7 +135,7 @@
       const c = p.allConstraints.find((x) => x.id === customId); const d = p.allConstraints.find((x) => x.id === drawingId)
       c.config.style ??= {}
       if (!d) { delete c.config.style[KEY]; return }
-      c.config.style[KEY] = d.config.style[KEY] ??= Math.random().toString(36).slice(2, 10)
+      const key = keyOf(d) ?? Math.random().toString(36).slice(2, 10); c.config.style[KEY] = key; mark1(d, key)
       c.config.input[inputId(c)] = wanted(d, groupsOf(c), toIdOf(p)).groups
     }, drawingId === undefined ? 'Unlink from drawing' : 'Link to drawing')
   }
@@ -119,15 +143,16 @@
   // Deleting a group deletes its line or cage with it, as one undo step.
   const remove = (customId, i) => Api.updatePuzzle((p) => {
     const all = p.allConstraints; const c = all.find((x) => x.id === customId); const d = drawingFor(all, c)
-    const { from } = wanted(d, groupsOf(c), toIdOf(p)); const list = d.config.type === LINE ? 'lines' : 'cages'
-    d.config[list] = d.config[list].filter((_, n) => n !== from[i])
+    const { src } = wanted(d, groupsOf(c), toIdOf(p)).usable[i]
+    d.config[LIST[d.config.type]] = listOf(d).filter((_, n) => !src.includes(n)); mark1(d, c.config.style[KEY])
     c.config.input[inputId(c)] = groupsOf(c).filter((_, n) => n !== i)
   }, 'Delete group and its drawing')
-  // A cage's value is its own number, so it is written on the cage as well.
+  // A cage's value is its own number and a text symbol's is its text, so it is written on the drawing as well.
   const setValue = (customId, i, value) => Api.updatePuzzle((p) => {
     const all = p.allConstraints; const c = all.find((x) => x.id === customId); const d = drawingFor(all, c)
-    const { from } = wanted(d, groupsOf(c), toIdOf(p))
-    if (d.config.type === CAGE) d.config.cages[from[i]].value = value
+    const { src } = wanted(d, groupsOf(c), toIdOf(p)).usable[i]
+    if (d.config.type === CAGE) d.config.cages[src[0]].value = value
+    if (d.config.type === SYMBOL) src.map((n) => d.config.symbols[n]).filter((q) => q.params.type === 'text').forEach((q, n) => { q.params = { ...q.params, text: n ? '' : value } })
     groupsOf(c)[i].value = value
   }, 'Set group value')
   window.linkedCosmetics = { link, flip, cellName } // for the check script
@@ -149,10 +174,15 @@
   function pickAt (event) {
     const point = cellPoint(event); if (!point) return
     const puzzle = Api.getPuzzle(); const custom = puzzle.allConstraints.find((c) => c.id === open.customId)
+    if (open.type === SYMBOL) {
+      const near = wanted(drawingFor(puzzle.allConstraints, custom), groupsOf(custom), toIdOf(puzzle)).usable.map((s, i) => ({ i, far: Math.hypot(s.point.x - point.x, s.point.y - point.y) })).sort((a, b) => a.far - b.far)[0]
+      if (near?.far < 0.6) select(near.i)
+      return
+    }
     const paths = groupsOf(custom).map((g) => [...g.cells].map((id) => puzzle.helpers.cellIds.getCellCenterFromId(id)))
     const inCell = (path) => path.some((c) => Math.abs(c.x - point.x) <= 0.5 && Math.abs(c.y - point.y) <= 0.5)
     const near = (path) => path.some((c, i) => toSegment(point, path[Math.max(0, i - 1)], c) < 0.2)
-    let hits = open.isLine ? paths.flatMap((path, i) => near(path) ? [i] : []) : []
+    let hits = open.type === LINE ? paths.flatMap((path, i) => near(path) ? [i] : []) : []
     if (!hits.length) hits = paths.flatMap((path, i) => inCell(path) ? [i] : [])
     if (hits.length) select(hits[(hits.indexOf(selected()) + 1) % hits.length])
   }
@@ -202,12 +232,12 @@
     const puzzle = Api.getPuzzle(); const all = puzzle.allConstraints
     const custom = all[[...document.querySelectorAll('.ConstraintEditorUI')].indexOf(card)]
     if (custom?.config.type !== CUSTOM) return
-    const drawing = drawingFor(all, custom); const broken = custom.config.style?.[KEY] && !drawing; const isLine = drawing?.config.type === LINE
+    const drawing = drawingFor(all, custom); const broken = custom.config.style?.[KEY] && !drawing; const type = drawing?.config.type; const noun = NOUN[type]
     const drawings = all.filter(isDrawing); const groups = groupsOf(custom)
-    if (drawing) open = { customId: custom.id, isLine }
+    if (drawing) open = { customId: custom.id, type }
     // One or the other: the app's tabs and Value box when set by hand, the list when linked. The tabs stay in the page, since they hold the selection.
     const own = strip.parentElement; own.style.display = drawing ? 'none' : ''
-    const now = JSON.stringify([custom.id, drawing?.id, broken, drawings.map((d) => [d.id, nameOf(d)]), groups.map((g) => [g.value, ...g.cells]), drawing?.config.lines, drawing?.config.cages])
+    const now = JSON.stringify([custom.id, drawing?.id, broken, drawings.map((d) => [d.id, nameOf(d)]), groups.map((g) => [g.value, ...g.cells]), drawing && listOf(drawing)])
     if (old?.nextElementSibling === own && now === painted) { mark(); return }
     painted = now
     const active = old?.contains(document.activeElement) && document.activeElement.matches('input') ? document.activeElement : null
@@ -217,7 +247,7 @@
     pick.addEventListener('change', () => link(custom.id, drawings.find((d) => String(d.id) === pick.value)?.id))
     const from = el('div', { className: 'from' }, el('label', {}, 'Cells from:', pick)); const box = el('div', { id: 'linked-cosmetics' }, from)
     const say = (className, textContent) => box.append(el('div', { className, textContent }))
-    if (!drawings.length) say('hint', 'Add a Cosmetic lines or Cosmetic cages element to link one.')
+    if (!drawings.length) say('hint', 'Add a Cosmetic lines, cages or symbols element to link one.')
     if (broken) say('note', 'The linked drawing is gone. The cells are kept.')
     if (drawing) {
       const draw = el('button', { type: 'button', className: 'draw', textContent: 'Draw', title: `Open ${nameOf(drawing)} to draw` })
@@ -225,12 +255,12 @@
       from.append(draw)
       const { outside, dropped } = wanted(drawing, groups, toIdOf(puzzle))
       if (outside) say('note', `${outside} line(s) reach outside the grid; those cells are left out.`)
-      if (dropped) say('note', `${dropped} line(s) cross no cell center and give no group.`)
-      if (!groups.length) say('hint', `Press Draw: each ${isLine ? 'line' : 'cage'} becomes a group.`)
-      else box.append(el('div', { className: 'head' }, el('span', { textContent: '#' }), el('span', { textContent: isLine ? 'Line' : 'Cage' }), el('span', { textContent: 'Value', style: 'text-align:center' }), el('span', { className: 'icons' })))
+      if (dropped) say('note', type === LINE ? `${dropped} line(s) cross no cell center and give no group.` : `${dropped} ${noun}(s) touch no cell and give no group.`)
+      if (!groups.length) say('hint', `Press Draw: each ${noun} becomes a group.`)
+      else box.append(el('div', { className: 'head' }, el('span', { textContent: '#' }), el('span', { textContent: noun[0].toUpperCase() + noun.slice(1) }), el('span', { textContent: 'Value', style: 'text-align:center' }), el('span', { className: 'icons' })))
       const list = el('div', { className: 'list' })
       groups.forEach((g, i) => {
-        const cells = [...g.cells]; const text = isLine ? `${cellName(puzzle, cells[0])} → ${cellName(puzzle, cells.at(-1))}` : cellName(puzzle, cells[0])
+        const cells = [...g.cells]; const text = cellName(puzzle, cells[0]) + (cells.length > 1 && (type === LINE || (type === SYMBOL && cells.length === 2)) ? ` → ${cellName(puzzle, cells.at(-1))}` : '')
         const value = el('input', { type: 'text', defaultValue: g.value ?? '', title: 'The value the constraint\'s code reads for this group' }); value.dataset.i = i; value.setAttribute('aria-label', `Value of group ${i + 1}`)
         value.addEventListener('focus', () => select(i))
         // On leaving the box, not on change: a redraw moves a half-typed value into a new box, which fires no change event later.
@@ -242,8 +272,8 @@
           if (undo && value.value === value.defaultValue) { event.preventDefault(); Api.triggerAction(undo) }
         })
         const icons = el('span', { className: 'icons' })
-        if (isLine) icons.append(icon('Flip direction', 'M3 7h13M12 3l4 4-4 4M17 14H4M8 10l-4 4 4 4', () => { flip(custom.id, i); select(i) }))
-        icons.append(icon(`Delete this ${isLine ? 'line' : 'cage'} and its group`, 'M4 6h12M8 6V3.5h4V6M5.5 6l.8 11h7.4l.8-11M8.5 9v5M11.5 9v5', () => remove(custom.id, i)))
+        if (type === LINE || (type === SYMBOL && cells.length === 2)) icons.append(icon('Flip direction', 'M3 7h13M12 3l4 4-4 4M17 14H4M8 10l-4 4 4 4', () => { flip(custom.id, i); select(i) }))
+        icons.append(icon(`Delete this ${noun} and its group`, 'M4 6h12M8 6V3.5h4V6M5.5 6l.8 11h7.4l.8-11M8.5 9v5M11.5 9v5', () => remove(custom.id, i)))
         const row = el('div', { className: 'row' }, el('span', { textContent: i + 1 }), el('span', {}, text, el('small', { textContent: `(${cells.length})`, title: `${cells.length} cell${cells.length === 1 ? '' : 's'}` })), value, icons)
         row.addEventListener('click', (event) => { if (event.target !== value) select(i) })
         list.append(row)
