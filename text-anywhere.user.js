@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Text Anywhere
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.46.197
+// @version      0.46.199
 // @author       ChinStrap
 // @description  Adds a Text Anywhere tool for typed notes on the board or beside it, such as cage sums, in colors of its own. Each puzzle keeps its own notes.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/text-anywhere.html
@@ -2450,8 +2450,10 @@ ${stack}`;
         }
       },
       // Restart empties SudokuPad's stack and the starting set. The changes stay, and what was shown waits for the Undo after Restart, which loads the old stack back.
+      // A second Restart with no mark or edit since the first keeps what the first set aside: SudokuPad still holds the board from before the first, and the starting set
+      // now is the empty one the first left.
       restart() {
-        const before = { start: startSet, items, applied };
+        const before = beforeRestart ?? { start: startSet, items, applied };
         load({ changes: markChanges });
         beforeRestart = before;
       },
@@ -3838,7 +3840,12 @@ ${stack}`;
       if (state.textBox) state.textBox.index = next.textBoxIndex;
       state.resizing = next.resizing;
     }
+    function endHolds() {
+      parts.keyHolds.endNudge();
+      parts.keyHolds.stopSizeHold();
+    }
     function deleteSelected() {
+      endHolds();
       if (pressCancelledByDelete(state.drag)) parts.gestures.cancelDrag();
       if (state.resizing && !state.resizing.cancelled) parts.resize.cancelResize();
       const gone = state.selected;
@@ -3848,6 +3855,7 @@ ${stack}`;
       redraw();
     }
     function tickCheck(element, box) {
+      endHolds();
       const index = parts.board.indexOfNote(element);
       if (index === -1) return;
       const before = state.puzzleNotes.slice();
@@ -4078,6 +4086,8 @@ ${stack}`;
       return range.toString().length;
     }
     function openText(index, point) {
+      parts.keyHolds.endNudge();
+      parts.keyHolds.stopSizeHold();
       const map = boardMap();
       if (!map) return;
       parts.noteList.setNotesHidden(false);
@@ -4987,7 +4997,7 @@ ${stack}`;
   }
 
   // src/text-anywhere/text-anywhere.js
-  var VERSION = "0.46.197";
+  var VERSION = "0.46.199";
   var pageSkips = {};
   var BOARD = { "Framework.getApp": "function", "Framework.app.svgRenderer.getElem": "function", "Framework.app.puzzle": "object", "app.puzzle.on": "function", "app.on": "function" };
   var FEATURES = {
