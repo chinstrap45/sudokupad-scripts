@@ -1,9 +1,9 @@
 // ==UserScript==
 // @name         SudokuPad Adjustable Grid Labels
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.8.83
+// @version      0.8.84
 // @author       ChinStrap
-// @description  Row and column numbers on the top and left of the grid, or on all four sides. Pick which cell is row 1, column 1, so a puzzle with an outer ring reads right.
+// @description  Row and column numbers around the grid. You pick which cell is row 1, column 1, which helps when a puzzle has an outer ring.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/adjustable-grid-labels.html
 // @supportURL   https://github.com/chinstrap45/sudokupad-scripts/issues
 // @license      MIT
@@ -2683,7 +2683,7 @@ ${stack}`;
   }
 
   // src/adjustable-grid-labels/adjustable-grid-labels.js
-  var VERSION = "0.8.83";
+  var VERSION = "0.8.84";
   var SCRIPT_ID = "adjustable-grid-labels";
   var pageSkips = {};
   var FEATURES = {

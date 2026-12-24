@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Text Anywhere: ChinStrap's Puzzle Scripts</title>
-<meta name="description" content="Adds a Text Anywhere tool for typed notes on the board or beside it, such as cage sums, in colors of its own. Each puzzle keeps its own notes.">
+<meta name="description" content="Type notes on the board or beside it, such as cage sums. Each puzzle keeps its own notes.">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Text Anywhere: ChinStrap's Puzzle Scripts">
-<meta property="og:description" content="Adds a Text Anywhere tool for typed notes on the board or beside it, such as cage sums, in colors of its own. Each puzzle keeps its own notes.">
+<meta property="og:description" content="Type notes on the board or beside it, such as cage sums. Each puzzle keeps its own notes.">
 <meta property="og:image" content="../docs/research/text-anywhere/text-anywhere-slide-1-type.png">
 <meta property="og:image:width" content="800">
 <meta property="og:image:height" content="500">
@@ -47,7 +47,7 @@
   <!-- /menu -->
   <main class="details">
   <h1>Text Anywhere</h1>
-  <p class="lede">Adds a Text Anywhere tool for typed notes on the board or beside it, such as cage sums, in colors of its own. Each puzzle keeps its own notes.</p>
+  <p class="lede">Type notes on the board or beside it, such as cage sums. Each puzzle keeps its own notes.</p>
   <p class="actions"><a class="install" href="https://raw.githubusercontent.com/chinstrap45/sudokupad-scripts/main/text-anywhere.user.js">Install Text Anywhere</a><a class="trouble" href="troubleshooting.html">Troubleshooting</a><a class="trouble" href="changelog.html#text-anywhere">Changelog</a></p>
 
   <!-- slideshow:text-anywhere -->
@@ -96,17 +96,15 @@
 
   <h2>What it adds</h2>
   <ul class="features">
-    <li><strong>Typed notes anywhere</strong> <p>Click to type; Esc, Ctrl+Enter or a click elsewhere finishes; Ctrl+Z and Ctrl+Y undo and redo the typing; double-click a note to edit, in any mode; closing it takes you back to the mode you were in.</p></li>
-    <li><strong>Formatting</strong> <p>Discord-style bold, italic, underline, strikethrough, headers, subtext, bullets, numbered and checklist items, and code, and <code>-></code>, <code>!=</code> or <code>sum</code> typed as → ≠ Σ. One note below shows every style, and the text that made it.</p></li>
-    <li><strong>Long notes</strong> <p>Wraps and scrolls; drag a corner to resize. A note beside the board stays beside the same cells when SudokuPad rearranges the page.</p></li>
-    <li><strong>Readable over digits</strong> <p>A halo round the letters, and an optional box behind them. Under Dark Page, a default-color note beside the board draws in light ink, and a dark chosen color draws lighter.</p></li>
-    <li><strong>Colors, size and opacity</strong> <p>Nine colors of its own (keys 1-9), plus Size and Opacity sliders, and + and - keys that step the size. What you set on a note also becomes the setting for the next one.</p></li>
-    <li><strong>Select and move</strong> <p>Click a note or drag a box round several; drag to move, arrow keys nudge.</p></li>
-    <li><strong>Key to switch on</strong> <p>Press <code>T</code> to pick the Text Anywhere tool (not while you are typing in a note, a dialog or the Letter tool).</p></li>
-    <li><strong>Hide all notes</strong> <p>The eye beside the sliders hides every note to show the board, and shows them again. Placing a note shows them too, and a reload does.</p></li>
-    <li><strong>Erase</strong> <p>Right-click a note, or drag with the right button across several, or press Delete on selected ones. Each is one step of SudokuPad's Undo, which brings the notes back, and Redo removes them again.</p></li>
-    <li><strong>Kept per puzzle</strong> <p>Notes survive a reload, for the last 50 puzzles you opened or noted on.</p></li>
-    <li><strong>Settings</strong> <p>Color presets, Size and Opacity (each with a box to keep its slider out of the panel), font (proportional or fixed width), halo, box color and border by sample; Copy and Paste to another browser.</p></li>
+    <li><strong>Type anywhere</strong> <p>Press <code>T</code> to pick the tool, then click and type. Esc or a click elsewhere finishes. Double-click a note to edit it.</p></li>
+    <li><strong>Formatting</strong> <p>Discord-style bold, headers, lists, checklists and code. <code>-></code>, <code>!=</code> and <code>sum</code> turn into →, ≠ and Σ.</p></li>
+    <li><strong>Long notes</strong> <p>They wrap and scroll. Drag a corner to resize.</p></li>
+    <li><strong>Readable over digits</strong> <p>A halo around the letters, and a box behind them if you want one.</p></li>
+    <li><strong>Colors, size and opacity</strong> <p>Keys 1 to 9 pick a color, and + and - change the size. The next note uses what you set last.</p></li>
+    <li><strong>Select and move</strong> <p>Click a note or drag a box around several. Drag them, or nudge them with the arrow keys.</p></li>
+    <li><strong>Hide all notes</strong> <p>The eye hides every note so you can see the board, and brings them back.</p></li>
+    <li><strong>Erase</strong> <p>Right-click a note, or select some and press Delete. Undo brings them back.</p></li>
+    <li><strong>Settings</strong> <p>Change the colors, font, halo and box. Copy and Paste move your settings to another browser.</p></li>
   </ul>
 
   <h2>One note, every style</h2>
@@ -126,13 +124,12 @@
   <!-- /slideshow:text-anywhere-formatting -->
 
   <h2>The Text Anywhere panel</h2>
-  <p>Pick the Text Anywhere tool and its panel opens beside the puzzle.</p>
+  <p>It opens beside the puzzle when you pick the tool.</p>
   <div class="figure"><img src="../docs/research/text-anywhere/text-anywhere-panel-annotated.png" alt="The Text Anywhere panel with each part labelled on its left. Color buttons: click or press 1 to 9, and hold to edit. Background: boxes new or selected notes. Clear all: deletes the selected notes, or all. Settings: opens the settings. Size: a slider for the text size, from small to large. Opacity: a slider from faint to solid. Eye: hides or shows all notes." width="519" height="332"></div>
 
   <h2>Good to know</h2>
   <ul class="notes">
-    <li>The notes are kept in this browser only, so another browser or device does not show them.</li>
-    <li>Undo right after Restart restores the notes. If the notes cannot be saved, a message says so.</li>
+    <li>Notes are kept in this browser only, for the last 50 puzzles you opened or noted on.</li>
   </ul>
   <p>More detail: <a href="https://github.com/chinstrap45/sudokupad-scripts/blob/main/docs/text-anywhere.md">the full reference</a>.</p>
   <footer><a href="https://github.com/chinstrap45/sudokupad-scripts">Source on GitHub</a> &middot; <a href="changelog.html">Changelog</a><br>Questions, bugs or suggestions? Message me on Discord: <a href="https://discord.com/users/184770560356646923">@ChinStrap</a></footer>
