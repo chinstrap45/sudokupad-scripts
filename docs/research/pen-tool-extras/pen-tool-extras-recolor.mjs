@@ -1,10 +1,9 @@
 // Recolors a pen through Pen Tool Extras' own edit mode, for the pictures that show it: a hold on a pen color button turns edit mode on
 // or off, and a color is picked by setting the picker's value and firing the same `input` event a real pick fires. The browser's own
 // color dialog is drawn by the operating system, which a page screenshot cannot capture, so the dialog itself is never shown.
-import { createRequire } from 'node:module'
+import { HOLD_TO_EDIT_MS } from '../../../lib/hold-to-edit.js'
 import { setInputValue } from '../../../live/input.mjs'
 
-const { HOLD_TO_EDIT_MS } = createRequire(import.meta.url)('../../../pen-tool-extras.user.js')
 // A press this much longer than the script's hold is certain to have run it.
 const HOLD_MARGIN_MS = 200
 const EDITING = '.tool-pen.pen-tool-extras-editing'
