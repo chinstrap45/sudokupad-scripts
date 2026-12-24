@@ -2,7 +2,7 @@ import { after, before, beforeEach, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import * as textAnywhere from './text-anywhere-fixtures.mjs'
 import { useBrowser } from '../session.mjs'
-import { finishNote, gridPoint, undoDepth } from '../board.mjs'
+import { emptyCell, finishNote, gridPoint, undoDepth } from '../board.mjs'
 
 const SPOT = [3.5, 3.5]
 
@@ -26,7 +26,8 @@ describe('Text Anywhere\'s undo inside an open note', { concurrency: false }, ()
   it('Ctrl+Z twice after typing abc leaves a, Ctrl+Y gives ab, and SudokuPad\'s undo stack', async () => {
     // A digit in a cell gives SudokuPad's undo something to lose.
     await p.click(textAnywhere.DIGIT_BUTTON)
-    await p.mouse.click(...await gridPoint(p, [0.5, 0.5]))
+    const [row, col] = await emptyCell(p) // the recording's r1c1 is a given, which takes no digit
+    await p.mouse.click(...await gridPoint(p, [row + 0.5, col + 0.5]))
     await p.keyboard.press('5')
     await textAnywhere.pickTextAnywhere(p)
     const before = await undoDepth(p)

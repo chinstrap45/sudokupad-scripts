@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Auto Color Cells
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.30.23
+// @version      0.30.28
 // @author       ChinStrap
 // @description  Colors cells by digit, with colors you give to groups of digits, and keeps the colors in step as you solve.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/auto-color-cells.html
@@ -211,6 +211,7 @@ ${stack}`;
       host = doc.createElement("div");
       host.id = NOTICE_HOST_ID;
       host.style.cssText = NOTICE_HOST_CSS;
+      host.addEventListener("mousedown", (event) => event.stopPropagation());
       doc.body.append(host);
     }
     return host;
@@ -1351,14 +1352,20 @@ ${stack}`;
   function trackRestartUndo(app, wrap) {
     let restartLength = 0;
     const atRestart = () => app.puzzle.undoStack.length <= restartLength;
-    app.on("restarted", wrap(() => queueMicrotask(wrap(() => {
-      restartLength = app.puzzle.undoStack.length;
-    }))));
+    let keptBoard = app.preRestartSavedProgress;
+    let sameBoard = true;
+    app.on("restarted", wrap(() => {
+      sameBoard = app.preRestartSavedProgress === keptBoard;
+      keptBoard = app.preRestartSavedProgress;
+      queueMicrotask(wrap(() => {
+        restartLength = app.puzzle.undoStack.length;
+      }));
+    }));
     const forgetRestart = wrap(() => {
       restartLength = 0;
     });
     for (const event of ["reset", "progressloaded"]) app.puzzle.on(event, forgetRestart);
-    return { loadsBoard: () => atRestart() && app.preRestartSavedProgress !== void 0 };
+    return { loadsBoard: () => atRestart() && app.preRestartSavedProgress !== void 0, sameBoard: () => sameBoard };
   }
 
   // src/auto-color-cells/groups.js
@@ -1699,7 +1706,10 @@ ${stack}`;
         undone.push({ at, from, to, profiles });
       },
       // A Restart empties the undo stack, but SudokuPad's next Undo on the empty stack brings back the board from before it, stack included.
-      restart() {
+      // `sameBoard`: SudokuPad kept the board from before the earlier Restart, because nothing was entered since; when something was, the board it keeps is the later one's,
+      // which holds none of the steps set aside before, and they are dropped.
+      restart(sameBoard) {
+        if (!sameBoard) beforeRestart = null;
         if (done.length > 0 || undone.length > 0) beforeRestart = { done: [...done], undone };
         done.length = 0;
         undone = [];
@@ -1951,7 +1961,7 @@ ${stack}`;
         return result;
       });
       app.on("restarted", coloring.bind(() => {
-        modeHistory.restart();
+        modeHistory.restart(restartUndo.sameBoard());
         colorAfterRestart(session, app);
       }));
     });
@@ -3025,7 +3035,7 @@ ${stack}`;
   }
 
   // src/auto-color-cells/auto-color-cells.js
-  var VERSION = "0.30.23";
+  var VERSION = "0.30.28";
   var FEATURES = {
     // Without these the script starts from its preloads and keeps nothing: the mode steps in memory until the page reloads, and the editor is off too.
     saved: { label: "saved settings", needs: { "Framework.getData": "function", "Framework.setData": "function", "Framework.removeData": "function" } },

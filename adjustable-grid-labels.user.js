@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Adjustable Grid Labels
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.8.80
+// @version      0.8.83
 // @author       ChinStrap
 // @description  Row and column numbers on the top and left of the grid, or on all four sides. Pick which cell is row 1, column 1, so a puzzle with an outer ring reads right.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/adjustable-grid-labels.html
@@ -195,6 +195,7 @@ ${stack}`;
       host = doc.createElement("div");
       host.id = NOTICE_HOST_ID;
       host.style.cssText = NOTICE_HOST_CSS;
+      host.addEventListener("mousedown", (event) => event.stopPropagation());
       doc.body.append(host);
     }
     return host;
@@ -1571,11 +1572,17 @@ ${stack}`;
     return null;
   }
 
+  // lib/grid-labels-marks.js
+  var GRID_LABELS_GROUP_ID = "adjustable-grid-labels";
+  var GRID_LABELS_CLASS_PREFIX = `${GRID_LABELS_GROUP_ID}-`;
+  var GRID_LABELS_BAND_CLASS = `${GRID_LABELS_CLASS_PREFIX}band`;
+  var GRID_LABELS_NAME_CLASS = `${GRID_LABELS_CLASS_PREFIX}name`;
+
   // src/adjustable-grid-labels/names.js
   var SCRIPT_NAME = "Adjustable Grid Labels";
-  var CLASS_PREFIX = "adjustable-grid-labels-";
+  var CLASS_PREFIX = GRID_LABELS_CLASS_PREFIX;
   var STYLE_ID = `${CLASS_PREFIX}style`;
-  var GROUP_ID = "adjustable-grid-labels";
+  var GROUP_ID = GRID_LABELS_GROUP_ID;
   var R1C1_ROW_ATTR = "data-r1c1-row";
   var R1C1_COL_ATTR = "data-r1c1-col";
   var SUDOKUPAD_LABELS_ID = "labels-rowcol";
@@ -2098,7 +2105,7 @@ ${stack}`;
       highlight.run(paintSelection);
       pick.run(paintPick);
     }
-    const BAND_CLASS = `${CLASS_PREFIX}band`;
+    const BAND_CLASS = GRID_LABELS_BAND_CLASS;
     const SELECTION_ACTS = ["select", "deselect", "undo", "redo"];
     const PEN_TOOL = "pen";
     let following = false;
@@ -2108,7 +2115,7 @@ ${stack}`;
       if (selectedCells.length > 0) return selectedCells;
       return pressed ? cellsTouching(pressed, app.puzzle) : [];
     }
-    const NAME_CLASS = `${CLASS_PREFIX}name`;
+    const NAME_CLASS = GRID_LABELS_NAME_CLASS;
     function paintName(group, cells, label) {
       const box = cornerBox(labelBands);
       if (!box) return;
@@ -2676,7 +2683,7 @@ ${stack}`;
   }
 
   // src/adjustable-grid-labels/adjustable-grid-labels.js
-  var VERSION = "0.8.80";
+  var VERSION = "0.8.83";
   var SCRIPT_ID = "adjustable-grid-labels";
   var pageSkips = {};
   var FEATURES = {

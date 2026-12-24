@@ -295,6 +295,39 @@ test('opening a puzzle with no id by another link resets solved, and a puzzle wi
   assert.equal(recordOf('abc').solved, true)
 })
 
+test('a record removed while its puzzle is open is written again by the next copy, with the title and any solved mark (#1945)', async (t) => {
+  const page = /** @type {any} */ (globalThis)
+  const before = { GM_getValue: page.GM_getValue, GM_setValue: page.GM_setValue, GM_deleteValue: page.GM_deleteValue, GM_listValues: page.GM_listValues, Framework: page.Framework, window: page.window }
+  t.after(() => Object.assign(page, before))
+  const store = new Map()
+  page.GM_getValue = (key, fallback) => (store.has(key) ? store.get(key) : fallback)
+  page.GM_setValue = (key, value) => store.set(key, value)
+  page.GM_deleteValue = (key) => store.delete(key)
+  page.GM_listValues = () => [...store.keys()]
+  const { recordPuzzles } = await import('../src/puzzle-history/record.js')
+  const { recordOf, saveRecord, removePuzzles } = await import('../src/puzzle-history/backups.js')
+  const app = { on: () => {}, puzzle: { puzzleId: 'abc', currentPuzzle: { title: 'T', author: 'A' }, on: () => {}, hasSolution: () => true, isCompleted: () => false } }
+  page.Framework = { app, getSetting: () => false }
+  page.window = page.window ?? page
+  page.window.location = { href: 'https://sudokupad.app/abc' }
+  const feature = /** @type {any} */ ({ bind: (fn) => fn, run: (fn) => fn() })
+  const ensureRecord = recordPuzzles(/** @type {any} */ ({ features: { records: feature } }))
+  store.set('progress_abc', { v: 0, data: { text: progress(5), time: 5 } })
+  removePuzzles([{ id: 'abc', href: '', time: 5 }])
+  assert.equal(recordOf('abc'), undefined)
+  // No move yet, so no copy: no record either.
+  ensureRecord()
+  assert.equal(recordOf('abc'), undefined)
+  store.set('progress_abc', { v: 0, data: { text: progress(9), time: 9 } })
+  ensureRecord()
+  assert.deepEqual([recordOf('abc').title, recordOf('abc').setter], ['T', 'A'])
+  // Solved before the record came back: the solved mark has no title with it, and the title is added.
+  store.delete('record_abc')
+  saveRecord('abc', { solved: true })
+  ensureRecord()
+  assert.deepEqual([recordOf('abc').title, recordOf('abc').solved], ['T', true])
+})
+
 test('a restore\'s rewrite at pagehide writes every value again, and every written key is held from the copier', async (t) => {
   const page = /** @type {any} */ (globalThis)
   const before = { window: page.window }

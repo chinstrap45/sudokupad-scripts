@@ -2076,14 +2076,25 @@ test('createModeHistory: a new step or forgetRedo drops the steps that could hav
 test('createModeHistory: a restart sets the steps aside, and the Undo that loads the board from before it brings them back', () => {
   const history = createModeHistory()
   history.record(6, 'off', 'cell', IN_FORCE)
-  history.restart()
+  history.restart(true)
   assert.equal(history.undo(0), undefined)
   history.restoreBeforeRestart()
   assert.equal(history.undo(0).mode, 'off')
-  history.restart()
-  history.restart()
+  history.restart(true)
+  history.restart(true)
   history.restoreBeforeRestart()
   assert.equal(history.redo(99).mode, 'cell')
+})
+
+test('createModeHistory: a Restart after something was entered since the last one sets aside what the second Restart left, not the steps from before the first', () => {
+  const history = createModeHistory()
+  history.record(5, 'off', 'cell', IN_FORCE)
+  history.restart(true)
+  // Something was entered, so SudokuPad's board from before the second Restart is the one with that entry, and the Off step is not on it.
+  history.restart(false)
+  history.restoreBeforeRestart()
+  assert.equal(history.undo(0), undefined)
+  assert.equal(history.redo(99), undefined)
 })
 
 test('unreadableSlots: every slot holding a copy of an unreadable value for the key, in order, and none for a key with none', () => {

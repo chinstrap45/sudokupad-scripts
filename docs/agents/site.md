@@ -49,6 +49,9 @@ Read this before you change `site/`, retake a picture, edit a slideshow or touch
 - **The side menu** is on every page: the site's name, Overview, then every script with an icon. `sync-menu.js` is its one source (order and
   icons; the names come from the scripts). After editing it, run `node sync-menu.js`, which rewrites the `<!-- menu -->` block of every page
   in `site/`. Never edit inside a block; `test/site.test.js` fails until you run it.
+- **The sticker fits the window** (#1953) (Chris, 2026-12-24), and `<main>` scrolls inside it, not the document: a check or a picture that scrolls
+  a page scrolls `main`. `site/scroll.js`, which the menu block loads, gives `main` the scroll keys, the wheel over the menu and the stripes,
+  and its old place on Back and a reload. Paper, a window up to 58rem wide and one under 30rem high keep a page that scrolls whole.
 - **A new script** gets a details page, a line in `sync-menu.js` and a `<link rel="alternate" href="…user.js">` in the homepage's `<head>`.
   The stream rig (`pageScripts` in the twitch-rules-scroller repo) installs what the dev homepage links that
   way, and stops following the site when it finds none.

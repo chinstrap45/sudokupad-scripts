@@ -34,6 +34,7 @@ export function createColorDialog ({ guard, script, dialogs, entry, feature, sto
     const body = showSettingsDialog(dialogs, {
       prefix: CLASS_PREFIX,
       name: script.name,
+      detailsPage: 'dark-page.html',
       version: script.version,
       off: guard.off,
       bodyId: DIALOG_ID,

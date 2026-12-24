@@ -31,7 +31,7 @@ export function offerRestore (guard, { held }) {
     // A copy loaded from a file is offered over the saved progress SudokuPad holds, until the offer is answered.
     const loaded = progress !== undefined && pendingTime(puzzleId) === progress.time
     const over = savedText(key) !== null
-    if (!progress || (over && !loaded) || progress.time <= dismissedTime(key)) return
+    if (!progress || (over && !loaded) || (!loaded && progress.time <= dismissedTime(key))) return
     const copies = puzzleCopies(backupOf, puzzleId, window.location.href)
     copies.forEach(([copied]) => held.add(copied))
     const release = () => copies.forEach(([copied]) => held.delete(copied))

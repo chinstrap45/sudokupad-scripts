@@ -1,9 +1,10 @@
+import { GRID_LABELS_CLASS_PREFIX, GRID_LABELS_GROUP_ID } from '../../lib/grid-labels-marks.js'
 export const SCRIPT_NAME = 'Adjustable Grid Labels'
-export const CLASS_PREFIX = 'adjustable-grid-labels-'
+export const CLASS_PREFIX = GRID_LABELS_CLASS_PREFIX
 export const STYLE_ID = `${CLASS_PREFIX}style`
 // The label group and its two r1c1 attributes are read by the stream rig (caneff/twitch-rules-scroller#1563): fixed in
 // docs/adjustable-grid-labels.md, and changed only with a note there.
-export const GROUP_ID = 'adjustable-grid-labels'
+export const GROUP_ID = GRID_LABELS_GROUP_ID
 export const R1C1_ROW_ATTR = 'data-r1c1-row'
 export const R1C1_COL_ATTR = 'data-r1c1-col'
 // SudokuPad's own Show Row/Col Labels group (docs/research/sudokupad-row-col-labels.md).

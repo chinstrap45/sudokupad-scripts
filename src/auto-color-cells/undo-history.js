@@ -77,7 +77,10 @@ export function createModeHistory () {
     // A step this history never recorded (the load's coloring, or one from before a reload) that an Undo took back: a Redo that brings the stack to `at` puts it back.
     tookBack (at, from, to, profiles) { undone.push({ at, from, to, profiles }) },
     // A Restart empties the undo stack, but SudokuPad's next Undo on the empty stack brings back the board from before it, stack included.
-    restart () {
+    // `sameBoard`: SudokuPad kept the board from before the earlier Restart, because nothing was entered since; when something was, the board it keeps is the later one's,
+    // which holds none of the steps set aside before, and they are dropped.
+    restart (sameBoard) {
+      if (!sameBoard) beforeRestart = null
       if (done.length > 0 || undone.length > 0) beforeRestart = { done: [...done], undone }
       done.length = 0
       undone = []

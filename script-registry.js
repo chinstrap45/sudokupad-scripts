@@ -32,6 +32,8 @@ const nameOf = (source) => headerField(source, 'name').replace(/^SudokuPad /, ''
 const scriptName = (file) => nameOf(fs.readFileSync(path.join(__dirname, file), 'utf8'))
 const scriptFileByName = (name) => publishedScriptFiles().find((file) => scriptName(file) === name)
 const scriptFiles = () => publishedScriptFiles().filter((f) => !OTHER_SITE_SCRIPTS.includes(f))
+// The SudokuPad scripts whose dialog saves settings, as file names.
+const settingsScriptFiles = () => scriptFiles().filter(savesSettings)
 
 // A source folder's entry file, from the repo root.
 const entryIn = (folder) => `${folder}/${path.basename(folder)}.js`
@@ -79,4 +81,4 @@ const guardIds = () => scriptFiles().map((file) => guardId(ownCode(file)))
 // The scripts that import the welcome bar (lib/welcome-bar.js).
 const welcomeBarScripts = () => scriptFiles().filter((file) => libsOf(file).includes('welcome-bar'))
 
-module.exports = { SOURCE_FOLDERS, entryIn, entryOf, srcModules, libsOf, ownCode, HANDOVERS, OTHER_SITE_SCRIPTS, BOTH_SITE_SCRIPTS, DEV_SCRIPTS, savesSettings, publishedScriptFiles, nameOf, scriptName, scriptFileByName, scriptFiles, scriptSource, guardId, guardIds, welcomeBarScripts }
+module.exports = { SOURCE_FOLDERS, entryIn, entryOf, srcModules, libsOf, ownCode, HANDOVERS, OTHER_SITE_SCRIPTS, BOTH_SITE_SCRIPTS, DEV_SCRIPTS, savesSettings, settingsScriptFiles, publishedScriptFiles, nameOf, scriptName, scriptFileByName, scriptFiles, scriptSource, guardId, guardIds, welcomeBarScripts }

@@ -68,6 +68,7 @@ export function createNoteList ({ textTool, state, parts }) {
     state.resizing = next.resizing
   }
   function deleteSelected () {
+    parts.keyHolds.endHolds()
     // Cancelled before the notes go, while its indexes still hold, so its release does nothing.
     if (pressCancelledByDelete(state.drag)) parts.gestures.cancelDrag()
     // A resize in progress is put back first, so Undo returns the note as it was at the press.
@@ -79,6 +80,7 @@ export function createNoteList ({ textTool, state, parts }) {
     redraw()
   }
   function tickCheck (element, box) {
+    parts.keyHolds.endHolds()
     const index = parts.board.indexOfNote(element)
     if (index === -1) return
     const before = state.puzzleNotes.slice()
