@@ -3,8 +3,10 @@
 Status: accepted, 2026-12-24 (Chris, homepage and install grilling). Not built yet. It reverses the ruling of 2026-12-15 on #1684, which was kept in
 `.out-of-scope/script-suite-bundle.md`.
 
-One public userscript will carry every SudokuPad script, with a switch for each, Puzzle History included. The separate scripts stay
-published at their own addresses, and nobody is moved off them. The scripts for other sites (Logic Masters, Penpa+) stay separate only.
+One public userscript will carry every script this repo publishes, with a switch for each: the SudokuPad scripts, Puzzle History included, the
+Logic Masters scripts and Penpa+ Redirect (Chris, 2026-12-24; it was the SudokuPad scripts only until later that day). The separate scripts stay
+published at their own addresses, and nobody is moved off them. Puzzle History already takes the script to Logic Masters, and Penpa+ Redirect's
+source moves into this repo (ADR 0017), so no part is a second copy of anything.
 
 Why: with eight SudokuPad scripts and more to come, one Tampermonkey row per script is too many (Chris). No user had asked for it.
 
@@ -13,10 +15,12 @@ again once the Megapack is gone. A copy too old to look keeps running, and the M
 removed. Either way the Megapack tells the user which separate copies to remove. No script can switch off another in Tampermonkey
 (`docs/research/tooling/tampermonkey-control-other-scripts.md`), so the separate scripts have to do this themselves.
 
-**Its name is ChinStrap's SudokuPad Megapack** (Chris, 2026-12-24). Tampermonkey tells scripts apart by name and namespace, so the name stays.
+**Its name is ChinStrap's Puzzle Megapack** (Chris, 2026-12-24), since it runs on more sites than SudokuPad. Tampermonkey tells scripts apart by name and namespace, so the name stays.
 
 **What is on after install** (Chris, 2026-12-24): the parts whose separate copy is installed are switched on, and the rest are off. The switches are
-in one list, opened by a button at the top of the scripts' section of SudokuPad's settings.
+in one list, opened by a button at the top of the scripts' section of SudokuPad's settings, the parts for other sites too. A page sees only the
+separate copies running on it, so the Megapack looks again on the first visit to Logic Masters. Penpa+ Redirect leaves the page before anything can be
+looked for, and two copies of it do the same thing, so its part gets no look: it starts off.
 
 What it costs: that check in every separate script, a real Tampermonkey run and a live test of the switches for one more built file, and a choice between two ways to
 install on the homepage. One bad release of the combined script reaches every part of it.

@@ -34,9 +34,9 @@ Behavior: `docs/shared.md`. The harness words: `live/README.md`.
   from it move to the new one. Auto Color Cells' is `color-by-digit.user.js`
   (`docs/adr/0012-color-by-digit-hands-over-to-auto-color-cells.md`).
 - **hold to edit** — a long press on a color button, which starts **edit mode**.
-- **Megapack** — ChinStrap's SudokuPad Megapack, the one optional script that holds every SudokuPad script as a **Megapack part**. Not built yet
+- **Megapack** — ChinStrap's Puzzle Megapack, the one optional script that holds every published script as a **Megapack part**. Not built yet
   (`docs/adr/0016-an-optional-combined-script-beside-the-separate-ones.md`). Avoid: bundle, suite, omni script.
-- **Megapack part** — one SudokuPad script as the **Megapack** holds it, with a switch of its own. The same script installed by itself is its
+- **Megapack part** — one script as the **Megapack** holds it, with a switch of its own. The same script installed by itself is its
   **separate copy**.
 - **mutant** — an edit of a script's text made mechanically on its syntax tree, in memory and never in the `*.user.js`, for
   `npm run fuzz:mutants` to catch.
@@ -57,7 +57,7 @@ Behavior: `docs/shared.md`. The harness words: `live/README.md`.
   and saves nothing.
 - **scripts' section** — the **settings group** labelled "ChinStrap's Script Settings", at the bottom of SudokuPad's settings dialog below
   Experimental, that holds every script's **settings entry**. The first script to start adds it.
-- **separate copy** — a SudokuPad script installed by itself, where the **Megapack** holds the same script as a **Megapack part**.
+- **separate copy** — a script installed by itself, where the **Megapack** holds the same script as a **Megapack part**.
 - **settings entry** — the row a script adds to SudokuPad's own settings dialog, in the **scripts' section**, that
   opens the script's dialog.
 - **skip line** — the console line a script logs when a **feature** turns itself off:
