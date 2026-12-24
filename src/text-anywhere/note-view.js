@@ -7,11 +7,10 @@ import { BOX_WHITE, flagStyle, noteBackdrop, noteColorCss, noteStyle, offBoardIn
 import { darkPageColor } from '../../lib/page-style-watch.js'
 import { applyNoteStyle } from './page.js'
 
-// How a note's text and look become elements.
 /** @param {import('./types.js').Deps} deps */
 export function createNoteView ({ state }) {
   // The pen colors the page's styles give. Each read adds a probe element, which has the browser work out the page's styles, so they are read once and again only
-  // when the page's styles change (forgetPenColors), not on every zoom or pan of the board (#1926).
+  // when the page's styles change (forgetPenColors), not on every zoom or pan of the board.
   const penColors = new Map()
   const penColor = (n) => {
     if (penColors.has(n)) return penColors.get(n)

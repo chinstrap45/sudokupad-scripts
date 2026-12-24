@@ -1,4 +1,3 @@
-// #596, from #590.
 import { after, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { EDITOR, openSession, paintedKeys, PROFILES_KEY, PLANTED_PROFILES, openEditorOn } from './auto-color-cells-fixtures.mjs'

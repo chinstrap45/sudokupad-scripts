@@ -1,4 +1,3 @@
-// The helpers for every SudokuPad script on one page: opening and reloading it with every script, and the crash signals the attacks check there.
 // Not a check itself, so `live/**/*.live.mjs` skips it.
 import assert from 'node:assert/strict'
 import { pickTool } from './board.mjs'
@@ -9,14 +8,12 @@ import { addScripts, openWith, reloadWith } from './session.mjs'
 
 export const NOTICE_BAR = '#sudokupad-scripts-notices [data-script]'
 export const NOTES = '#text-anywhere-layer .text-anywhere-text'
-// The tool hotkey the attacks press mid-gesture, and the tool it switches to: the same for every script.
 export const OTHER_TOOL_KEY = 'x'
 export const OTHER_TOOL = 'corner'
 
 const FILES = SCRIPTS.map((script) => script.file)
 
-// Waits for each script to be up. Pen Tool Extras' `ready` leaves the pen tool current, so this ends on the normal tool, where
-// a player starts. Picking Text Anywhere's tool first waits out the moment its button's click is dead.
+// Pen Tool Extras' `ready` leaves the pen tool current, so this ends on the normal tool. Picking Text Anywhere's tool first waits out the moment its button's click is dead.
 async function allReady (p) {
   for (const script of SCRIPTS) await script.ready(p)
   await pickTool(p, 'textanywhere')
@@ -51,7 +48,7 @@ export const rulesWidth = (p) => p.evaluate(() => Math.round(document.querySelec
 /** @param {import('playwright').Page} p */
 export const rulesScroll = (p) => p.evaluate(() => { const r = document.querySelector('.puzzle-rules'); return r.scrollHeight > r.clientHeight })
 
-// Reloads the page and puts all the scripts back, without `ready`, which would turn the settings it needs on again.
+// No `ready` here: it would turn the settings it needs on again.
 /** @param {import('playwright').Page} p */
 export async function reloadWithScripts (p) {
   await reloadWith(p, FILES)
@@ -64,7 +61,6 @@ export async function assertNoCrash (p, errors) {
   assert.equal(await p.locator(NOTICE_BAR).count(), 0, 'a script put up its notice bar')
 }
 
-// SudokuPad's state of every cell (givens, digits, marks, colors, pen), the string it saves and undoes.
 /** @param {import('playwright').Page} p */
 export const cellsState = (p) => p.evaluate(() => Framework.app.puzzle.createState().cells)
 
@@ -88,6 +84,6 @@ export const emptyCells = (state) => state.flatMap((c, i) => c === '' ? [i] : []
 /** @type {(i: number) => [row: number, col: number]} */
 export const rowCol = (i) => [Math.floor(i / 9), i % 9]
 
-// Undo after Restart loads the progress SudokuPad saves a moment after an action; a player pauses that long, so the save is forced.
+// Undo after Restart loads the progress SudokuPad saves a moment after an action, so the save is forced.
 /** @param {import('playwright').Page} p */
 export const flushSave = (p) => p.evaluate(() => Framework.app.puzzle.saveProgress(true))

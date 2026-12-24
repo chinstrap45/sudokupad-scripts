@@ -1,4 +1,3 @@
-// UI Tweaks' welcome bar, and the two scripts that have one installed together.
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { assertNoCrash } from '../all-scripts.mjs'

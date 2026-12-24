@@ -21,9 +21,8 @@ export const MIXED_SHAPE_SELECTOR = ':is(rect, circle, ellipse, path, polygon)'
 const SETTER_STROKE = ':not([style*="stroke:"])'
 // The halo's color is --puzzle-outlines' color alone: the variable is itself translucent (alpha 0.7), and the strength is the halo's whole alpha.
 const HALO_COLOR = 'rgb(from var(--puzzle-outlines) r g b / 1)'
-// A copy is filled and stroked in the halo color, so the stroke of width `size` reaches size / 2 past the glyph, as SudokuPad's own stroke of that width does.
-// The strength is the opacity of the whole group, so two strokes that overlap show one even shade. A copy's own styles are inline, on its tspans too
-// (a center mark is one <text> with a <tspan> per digit), hence !important and both selectors.
+// A copy is filled and stroked in the halo color, so a stroke of width `size` reaches size / 2 past the glyph, as SudokuPad's own does. The strength is the whole group's opacity,
+// so overlapping strokes show one even shade. A copy's own styles are inline, on its tspans too (a center mark is one <text> with a <tspan> per digit), hence !important and both selectors.
 /**
  * @param {string} group the selector of the group that holds the copies
  * @param {number} size
@@ -56,7 +55,7 @@ export const FIREFOX_LARGE_CENTER_MARK_WIDTHS = { ...FIREFOX_CENTER_MARK_WIDTHS,
 const CENTER_COUNT_PERCENTS = { 6: 97, 7: 90, 8: 80, 9: 70, 10: 65 }
 const LARGE_DIGITS_COUNT_PERCENTS = { 9: 65 }
 /**
- * The scale of a center mark of `count` digits at a step of `percent`: the step, held to the largest hundredth at which the mark still fits its cell's width.
+ * The step `percent`, held to the largest hundredth at which a mark of `count` digits still fits its cell's width.
  * @param {number} percent
  * @param {number} count
  * @param {boolean} [large] under Large digits

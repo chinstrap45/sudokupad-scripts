@@ -8,8 +8,6 @@ import { ACTION_SETTLE_MS, runFuzz, runScript } from './engine.mjs'
 import { fakeTargets, quietPage } from './fake-target.mjs'
 import { FUZZ_PUZZLES } from './puzzle-set.mjs'
 
-// The engine's own vocabulary: the few actions its tests need, with the facts `actions.mjs` asks of a kind, so a new real kind moves no seed here. The shapes are the real kinds'
-// (`click cell`, `pen drag, Escape`): each runs on the fake page's `env`, and `start` marks the kinds a busy start may draw.
 const PEN = 'pen-tool-extras.user.js'
 const cell = (puzzle) => fc.nat(puzzle.cells.length - 1)
 const KINDS = [
@@ -40,16 +38,12 @@ const KINDS = [
 const CELLS = Array.from({ length: 12 }, (_, i) => [Math.floor(i / 4), i % 4])
 const PUZZLES = [{ name: 'fake', rows: 3, cols: 4, keys: ['1', '2', '3', '4'], free: CELLS, cells: CELLS }]
 const SEED = 7
-// The seeds that shrink a planted race to its two Tabs alone, and that find a failure needing the busy board; the fixed vocabulary above decides them, and `actions.mjs` does not.
 const RACE_SEED = 1
 const BUSY_SEED = 1
-// The seeds whose lists put a Tab after a blur, and whose busy start is two clicks; the fixed vocabulary decides them too.
 const BLUR_SEED = 1
 const START_SEED = 6
-// The seeds of two tests that each need one particular shrunk list: a blur with a step after it that the page whitens late, and a planted race that shrinks to two Tabs and one stray step. The fixed vocabulary decides them.
 const WAIT_BLAME_SEED = 2
 const STRAY_STEP_SEED = 2
-// The engine's fixed wait after an action, and a landing wait of 1 ms: the fake waits for nothing, and its planted error lands on the first wait of more than 0 ms.
 const FIXED_WAIT = { landMs: 1, settleMs: ACTION_SETTLE_MS }
 
 describe('a stroke that comes back in color 1 (#1557)', () => {
@@ -96,8 +90,6 @@ describe('SudokuPad\'s solved dialog (#1062)', () => {
 })
 
 describe('a note moved off a button the step presses (#1006)', () => {
-  // A finished note covers a button: the page drags it off before the step presses the button, as a player would, and the note stays where it was dropped.
-  // `dragAt` is the clear that finds it covered (1 is the undo's, 2 the redo's).
   const coveredPage = (dragAt) => {
     let at = [1, 1]
     let clears = 0
@@ -297,7 +289,6 @@ describe('the fuzz engine on a fake page', () => {
     })
 
     it('each rule compares an action with the snapshot just before it, not the one at the start of the list', async () => {
-      // Letters from a blur on are no Tab's doing: a Tab after it sees letters before and after.
       const { openTarget, targets } = fakeTargets({ lettersOnBlur: true })
       const result = await runFuzz({ openTarget, puzzles: PUZZLES, kinds: KINDS, seed: BLUR_SEED, runs: 300, ...FIXED_WAIT })
       assert.equal(result.failed, false, result.error)
@@ -360,7 +351,6 @@ describe('the fuzz engine on a fake page', () => {
     })
 
     it('a race whose shrink keeps a stray step after the two Tabs still blames the second Tab, not the stray step', async () => {
-      // This seed shrinks to the two Tabs and one step after them, which a list that does not wait reads the late error after.
       const { openTarget } = fakeTargets({ raceOnFastTabs: true })
       const found = await runFuzz({ openTarget, puzzles: PUZZLES, kinds: KINDS, seed: STRAY_STEP_SEED, runs: 600, ...VARIED })
       assert.deepEqual({ waitMs: found.waitMs, steps: found.sequence.length, tabs: found.sequence.slice(0, 2) }, { waitMs: 0, steps: 3, tabs: ['press Tab', 'press Tab'] })
@@ -377,7 +367,6 @@ describe('the fuzz engine on a fake page', () => {
     it('every wait of the set is drawn, by lists of their own', async () => {
       const { openTarget, targets } = fakeTargets()
       await runFuzz({ openTarget, puzzles: PUZZLES, kinds: KINDS, seed: SEED, runs: 120, ...VARIED })
-      // The wait after the first action of each list that has one, leaving out the last wait of the list, which is the landing read.
       const drawn = new Set(targets.flatMap((t) => t.waited.slice(0, -1).slice(0, 1)))
       assert.deepEqual([...drawn].sort((a, b) => a - b), [0, 40, 300])
     })
@@ -385,7 +374,6 @@ describe('the fuzz engine on a fake page', () => {
     it('a set of one wait is waited after every action, and gives the lists of a fixed wait that long', async () => {
       const { openTarget, targets } = fakeTargets()
       await runFuzz({ openTarget, puzzles: PUZZLES, kinds: KINDS, seed: SEED, runs: 20, waits: [0], landMs: 1 })
-      // Every wait of each list but its last, the landing read's.
       assert.deepEqual([...new Set(targets.flatMap((t) => t.waited.slice(0, -1)))], [0])
       const one = await runFuzz({ openTarget: fakeTargets({ plantEscapeError: true }).openTarget, puzzles: PUZZLES, kinds: KINDS, seed: SEED, runs: 200, waits: [0], landMs: 1 })
       const fixed = await runFuzz({ openTarget: fakeTargets({ plantEscapeError: true }).openTarget, puzzles: PUZZLES, kinds: KINDS, seed: SEED, runs: 200, landMs: 1, settleMs: 0 })
@@ -414,7 +402,6 @@ describe('the fuzz engine on a fake page', () => {
   })
 
   describe('a reload after the settings actions (#936)', () => {
-    // A vocabulary with a settings kind of the real name and a reload; the reloads the fake page logs are the run's.
     const SETTINGS = { kind: 'color mode', group: 'ordinary', scripts: [], start: true, weight: 6, arg: () => fc.constant(null), label: () => 'press the Auto Color Cells button', run: (env) => env.clickColorMode() }
     const RELOADS = [SETTINGS, KINDS.find((k) => k.kind === 'reload'), KINDS.find((k) => k.kind === 'tab')]
     const reloadsOf = async (options) => {

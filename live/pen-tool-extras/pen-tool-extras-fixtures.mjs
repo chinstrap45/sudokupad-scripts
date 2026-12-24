@@ -1,8 +1,5 @@
 /* global Framework */
-// Pen Tool Extras' live fixtures: the script, its stylesheet's selector, and the helpers that open SudokuPad with it, reload it and
-// turn on and open the pen tool, and the readers every suite shares: `tools` (a page evaluate and the settings dialog's locator), `effectiveOpacities` (what shows
-// of a mark's opacity) and `drawnWidth` (a stroke's width as drawn, scale included), with the cycle suites' press points and reads and the backing
-// rectangle for screenshots. Not a check itself, so `live/**/*.live.mjs` skips it.
+// Pen Tool Extras' live fixtures: the script, its stylesheet's selector, the helpers that open SudokuPad with it, reload it and open the pen tool, and the readers and press points the suites share. Not a check itself, so `live/**/*.live.mjs` skips it.
 
 import { createRequire } from 'node:module'
 import { HOLD_TO_EDIT_MS } from '../../lib/hold-to-edit.js'
@@ -57,7 +54,6 @@ export async function reload (p, { scripts = [SCRIPT_FILE], penTool, settings } 
   await ready(p, { penTool, settings })
 }
 
-// Helpers bound to page `p`: `read` runs a function in the page, `editor` is the settings dialog's locator.
 /** @param {Page} p */
 export const tools = (p) => ({
   read: (fn, arg) => p.evaluate(fn, arg),
@@ -73,7 +69,6 @@ export const effectiveOpacities = (page, selector) => page.evaluate((sel) => [..
   return Math.round(product * 1000) / 1000
 }), selector)
 
-// The width a stroke shows on screen: its stroke width times its computed `transform`'s scale.
 /** @type {(stroke: { strokeWidth: string, transform: string }) => number} */
 export const drawnWidth = ({ strokeWidth, transform }) => Math.round(parseFloat(strokeWidth) * scaleOf(transform) * 1e4) / 1e4
 
@@ -89,7 +84,6 @@ export const innerCorner = (page) => page.evaluate(() => {
   return /** @type {[number, number]} */ ([e.x, e.y])
 })
 
-// The pen values cell `[row, col]` holds, with the number of pen marks drawn on the board.
 /** @type {(page: Page, cell: number[]) => Promise<{ held: string[], drawn: number }>} */
 export const shown = async (page, cell) => ({ held: await penValuesAt(page, ...cell), drawn: await penDrawnCount(page) })
 

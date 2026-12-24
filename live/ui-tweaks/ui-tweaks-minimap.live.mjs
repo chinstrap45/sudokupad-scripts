@@ -22,7 +22,6 @@ const TOLERANCE_PX = 2
 
 const browser = useBrowser()
 
-// The minimap on and its first-load choice made, as a page that has been through a first load.
 const SAVED_ON = /** @type {Record<string, string>} */ ({ UiTweaks_minimap: 'true', UiTweaks_minimapAsked: 'true' })
 const plant = (saved) => (p) => p.addInitScript((entries) => {
   if (window.location.hostname !== 'sudokupad.app') return
@@ -53,7 +52,6 @@ const zoomIn = async (p) => {
 }
 const mapShown = (p) => p.locator(MAP).isVisible().catch(() => false)
 
-// Where the grid is on the screen, from its own corner cells.
 const gridRect = (p) => p.evaluate(() => {
   const { puzzle, grid } = Framework.app
   const first = grid.getCell(0, 0).elem.getBoundingClientRect()
@@ -66,7 +64,6 @@ const rectOf = (p, selector) => p.locator(selector).evaluate((element) => {
   return { left, top, right, bottom, width, height }
 })
 
-// The box a reader of the screen expects: the part of the grid inside the window, as a share of the grid, on the map's size.
 async function expectedBox (p) {
   const [grid, area, map] = [await gridRect(p), await windowArea(p), await rectOf(p, MAP)]
   const inner = { width: map.width - 2, height: map.height - 2 }
@@ -117,10 +114,9 @@ describe('the map while the board is zoomed', { concurrency: false }, () => {
   })
 })
 
-// The map's picture, as the canvas holds it.
 const picture = (p) => p.locator(`${MAP} canvas`).evaluate((canvas) => canvas.toDataURL())
 const canvasShown = (p) => p.locator(`${MAP} canvas`).isVisible()
-// How many dark or blue pixels (a given is black, an entered digit blue) the picture has in the part of the map over the cell [row, col] of a 9 by 9 board.
+// A given is black and an entered digit blue.
 const inkOver = async (p, [row, col]) => {
   const { width, height, data } = await canvasPixels(p, `${MAP} canvas`)
   const [w, h] = [width / 9, height / 9]
@@ -130,7 +126,6 @@ const inkOver = async (p, [row, col]) => {
   }
   return ink
 }
-// Counts the board's SVG drawn for a picture, and how many at once; `slowMs` makes each take that much longer, as a big board does.
 const countDraws = (p, slowMs = 0) => p.evaluate((delay) => {
   const stock = PuzzleTools.puzzleToSvg
   const seen = { calls: 0, now: 0, most: 0 }
@@ -161,7 +156,6 @@ describe('pressing the map', { concurrency: false }, () => {
   })
   after(async () => { await context.close() })
 
-  // The grid point under a map point, as a share of the grid.
   async function pressAt (shareX, shareY, { drag = [] } = {}) {
     const map = await rectOf(p, MAP)
     /** @returns {[number, number]} */
@@ -411,7 +405,6 @@ describe('the option and Test Large Puzzle UI', { concurrency: false }, () => {
   })
 })
 
-// A first load with SudokuPad's own Test Large Puzzle UI already on.
 const plantLargePuzzle = (p) => p.addInitScript(() => {
   if (window.location.hostname !== 'sudokupad.app') return
   let settings = {}
@@ -501,7 +494,6 @@ describe('where the map sits', { concurrency: false }, () => {
         assert.equal(await fromTopBar(), true)
         const { left, top, right, bottom } = await rectOf(p, MAP)
         const area = await windowArea(p)
-        // A corner is the pair of edges the map is nearer to.
         const [nearLeft, nearTop] = [left - area.left < area.right - right, top - area.top < area.bottom - bottom]
         assert.deepEqual([nearLeft, nearTop], [corner.endsWith('left'), corner.startsWith('top')], `${corner}: ${left},${top},${right},${bottom}`)
       })
@@ -542,7 +534,6 @@ describe('when no picture can be drawn', { concurrency: false }, () => {
   })
 })
 
-// Fog over all but r5c5 and r5c6, hiding a given and a cage total, and a puzzle with a line outside the grid. Made up.
 const fogged = (id, hiddenGiven, total) => puzzleData({ id, givens: [[0, 0, hiddenGiven], [4, 4, 3]], foglight: [[4, 4], [4, 5]], cages: [{ cells: [[2, 2], [2, 3]], value: total }] })
 async function openPuzzle (data) {
   const opened = await openWith(browser(), [], { contextOptions: { viewport: SCALED_DOWN }, seed: plant(SAVED_ON) })

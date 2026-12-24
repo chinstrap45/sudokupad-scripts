@@ -6,7 +6,6 @@ const { trackRestartUndo } = require('../src/auto-color-cells/restart-undo.js')
 const settled = () => new Promise((resolve) => queueMicrotask(() => resolve(undefined)))
 const tracked = (/** @type {any} */ app) => trackRestartUndo(app, (fn) => fn)
 
-// SudokuPad's app and puzzle as the Restart-Undo tracker sees them: PortableEvents' `on`, the undo stack and the board a Restart kept.
 function restartPage () {
   const listen = (handlers) => (event, fn) => { (handlers[event] ??= []).push(fn) }
   const appHandlers = {}
@@ -16,7 +15,7 @@ function restartPage () {
   const act = (type) => fire(puzzleHandlers, 'act', 'act', { type })
   return {
     app,
-    // SudokuPad's own Restart: the board is kept when something was entered, the stack emptied, and 'restarted' triggered, where another script may act.
+    // SudokuPad's own Restart: the board is kept when something was entered, the stack emptied, and 'restarted' triggered.
     restart ({ entered = true, actsAfter = 0 } = {}) {
       if (entered) app.preRestartSavedProgress = { replay: 'kept' }
       app.puzzle.undoStack.length = 0

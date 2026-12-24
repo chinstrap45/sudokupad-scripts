@@ -14,7 +14,6 @@
  * @typedef {{ [K in keyof T]: T[K] }} Closed
  */
 /**
- * What each factory returns, by the name the others reach it by.
  * @typedef {{
  *   noteView: Closed<ReturnType<typeof import('./note-view.js').createNoteView>>,
  *   toolButton: Closed<ReturnType<typeof import('./tool-button.js').createToolButton>>,
@@ -31,7 +30,6 @@
  * }} Parts
  */
 /**
- * What runPage hands every factory.
  * @typedef {{ version: string, guard: any, storage: any, boardNotes: any, textTool: any, settingsUi: any, presets: any, undoMarks: any, savedData: any, dialogs: any, state: Closed<ReturnType<typeof import('./state.js').createState>>, parts: Parts }} Deps
  */
 

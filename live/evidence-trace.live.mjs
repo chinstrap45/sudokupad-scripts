@@ -1,5 +1,3 @@
-// The saved failure evidence holds none of SudokuPad's served files (#1318). A real Playwright trace of a page the harness serves the way it serves
-// SudokuPad (a recording replayed with `routeFromHAR`, whose answers are `route.fulfill` calls), saved by `finishEvidence`, then every file of the zip read for the served text.
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'

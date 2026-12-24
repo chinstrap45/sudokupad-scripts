@@ -1,5 +1,3 @@
-// #547.
-// The floor is checked on a grid scaled to half size (a 35 px cell at 1200 x 900), which is what a big grid does to its cells.
 /* global getComputedStyle */
 import { after, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
@@ -23,7 +21,6 @@ const PANEL_BUTTONS = { 'a color button': '.tool-pen button[data-key="2"]', 'the
 
 const browser = useBrowser()
 
-// Opens the page with the marks planted before the script reads them, and pen color 1 picked.
 const open = async (options = {}) => {
   const opened = await extras.open(browser(), {
     ...options,
@@ -33,8 +30,7 @@ const open = async (options = {}) => {
   return opened
 }
 
-// From now until `stopWatchingCopies`, the SVG elements that join the page, whatever their class, except in SudokuPad's own cell highlights, which the click redraws: an erase only takes strokes away,
-// so any other that join are a copy of the erased line.
+// SudokuPad's own cell highlights are left out: the click redraws them.
 const watchCopies = (p) => p.evaluate(() => {
   window.__added = []
   window.__copyWatch = new window.MutationObserver((records) => {
@@ -171,7 +167,6 @@ describe('Pen Tool Extras: the hit floor on a grid with small cells', { concurre
     const [ox, oy] = await nearCorner(6, 4, -outside, 0)
     await p.mouse.click(ox, oy)
     assert.deepEqual(await settle(() => penValuesAt(p, 5, 3), ['3']), ['3'], `${outside} cells above a corner, past the floor, is the edge mark`)
-    // the line along row 0.5 is hit 0.22 cells off (past the base 0.2, within the 0.24 cap), and not 0.27 off
     assert.equal(LINE_HIT_RADIUS < 0.22 && LINE_HIT_RADIUS_MAX > 0.22 && LINE_HIT_RADIUS_MAX < 0.27, true, `the test's 0.22 and 0.27 straddle the line cap ${LINE_HIT_RADIUS_MAX} above the base ${LINE_HIT_RADIUS}`)
     const [fx, fy] = await gridPoint(p, [0.5 + 0.27, 3])
     await p.mouse.click(fx, fy, { button: 'right' })
@@ -182,19 +177,17 @@ describe('Pen Tool Extras: the hit floor on a grid with small cells', { concurre
   })
 })
 
-// #955: the selected pen and the pickers' inset. The line mode icon's grid stays as it was: docs/research/pen-tool-extras/line-icon-grid-scaling.md.
+// The line mode icon's grid stays as it was: docs/research/pen-tool-extras/line-icon-grid-scaling.md.
 const PURPLE = 'rgb(106, 27, 154)'
 const RING_PX = 3
 const PICKER_INSET_PX = 3.5
 const MIN_CONTRAST = 3
 
-// A computed color, `rgb()`, `rgba()` or `color(srgb ...)`, as [r, g, b] on 0-255 and its alpha.
 const channelsOf = (css) => {
   const [r, g, b, alpha = 1] = css.match(/[\d.]+/g).map(Number)
   const scale = css.startsWith('color(') ? 255 : 1
   return { rgb: [r, g, b].map((c) => c * scale), alpha }
 }
-// A see-through color over an opaque one, so a transparent line reads as the face it lets through.
 const over = (top, face) => face.map((c, i) => top.alpha * top.rgb[i] + (1 - top.alpha) * c)
 
 const rectOf = (p, selector) => p.locator(selector).evaluate((el) => { const r = el.getBoundingClientRect(); return { x: r.x, y: r.y, width: r.width, height: r.height, right: r.right, bottom: r.bottom } })

@@ -18,8 +18,8 @@ import { trackButton, turnPenToolOn } from './pen-tool.js'
 import { SCRIPT_ID, SCRIPT_NAME, createRuntime } from './runtime.js'
 import { SETTING_NAMES, readSettings } from './settings.js'
 
-// GM_info is absent without Tampermonkey, so the script cannot read @version; keep this equal to it.
-const VERSION = '1.34.27'
+// Keep equal to @version: GM_info is absent without Tampermonkey.
+const VERSION = '1.34.28'
 
 /** @type {FeatureDeclaration['needs']} */
 const PEN_ACTIONS = {
@@ -33,7 +33,7 @@ const PEN_ACTIONS = {
 const GRID_SIZE = { 'Framework.app.grid.getCell': 'function', 'Framework.app.grid.rows': 'integer', 'Framework.app.grid.cols': 'integer' }
 /** @type {FeatureDeclaration['needs']} */
 const CELLS = { 'Framework.app.puzzle.cells': 'array' }
-// Each install step starts once `Framework.getApp` says the app is ready, so without it every one is off.
+// Every install step waits for `Framework.getApp`, so without it all are off.
 /** @type {FeatureDeclaration['needs']} */
 const APP = { 'Framework.getApp': 'function' }
 /** @type {Record<string, FeatureDeclaration>} */
@@ -81,7 +81,7 @@ const FEATURES = {
       ...CELLS
     }
   },
-  // `lineMode` is not on the tool on every page load, so the pulldown the sliders sit beside is what is watched (checkPanelRow).
+  // `ToolPen.tool.lineMode` can be null on a fresh page, so the pulldown the sliders sit beside is what is watched (checkPanelRow).
   penPanel: {
     label: 'pen panel',
     needs: { ...APP, 'ToolPen.tool': 'object' },
@@ -108,7 +108,7 @@ const FEATURES = {
   }
 }
 
-// The script's exports: the built file's module.exports holds the same names.
+// The built file's module.exports holds these names.
 export { VERSION, FEATURES }
 export { clickedMarks, cornerMarks, marksAtPoint, holdsMark, DOT_FILL_CSS, MARK_VALUES, MARKS_LAYER_ID, hitRadiusAt, HIT_FLOOR_PX, CORNER_RADIUS_MAX, LINE_HIT_RADIUS_MAX, stepType, addedMark, isEdgeActs, penValuesOf, planActs, cornerAt, cornerStorage, shapePath, EDGE_CYCLE, CORNER_RADIUS, CORNER_VALUES } from './mark-rules.js'
 export { READERS, copiedSettings, readPenColors, startupPenColors, PRESET_LABELS } from './colors.js'
@@ -127,7 +127,7 @@ const scriptGuard = createGuard({ script: SCRIPT_ID, name: SCRIPT_NAME, version:
 const pageRuntime = createRuntime(scriptGuard, { version: VERSION })
 
 function runPage () {
-  // A Framework without `getApp` holds every install step off, which the probe reports.
+  // Without `getApp` no step starts (see APP), which the probe reports.
   const start = async () => {
     const { steps, savedData, dialogs } = pageRuntime
     const app = Framework.app
@@ -154,7 +154,6 @@ function runPage () {
     turnPenToolOn(pageRuntime)
     const colorsAtStart = startupPenColors(savedData.getData(COLORS_KEY), hasColorTool)
     if (colorsAtStart.load) return adoptColors(pageRuntime, colorsAtStart.load)
-    // The install save, once. Off (no Framework.setData) there is nothing to save with.
     if (steps.colorSave.off) return
     if (colorsAtStart.save) return saveColors(pageRuntime, colorsAtStart.save)
     let tool

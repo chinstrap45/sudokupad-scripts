@@ -11,8 +11,6 @@ const { landingRef } = require('../landing-ref.js')
 const ROOT = path.join(__dirname, '..')
 const BASE_REF = landingRef(ROOT)
 
-// One message per script this branch changed since the merge base whose @version is not above the one on `baseRef`.
-// `current`, `mergeBase` and `tip` each take a file name and return its text there, or null when the file does not exist there.
 function versionProblems (files, { current, mergeBase, tip }, baseRef) {
   const problems = []
   for (const file of files) {
@@ -66,7 +64,6 @@ function git (...args) {
   return r.stdout
 }
 
-// The file's text at a revision, or null when the revision has no such file; any other git failure throws.
 function fileAt (rev, file) {
   return git('ls-tree', rev, '--', file) === '' ? null : git('show', `${rev}:${file}`)
 }
@@ -80,7 +77,7 @@ describe(`this checkout against ${BASE_REF}`, () => {
       return t.skip(`${BASE_REF} is not fetched`)
     }
     const mergeBase = git('merge-base', BASE_REF, 'HEAD').trim()
-    // A handover is frozen at one version (#711, #1620), so it is not one of the scripts whose bump is checked.
+    // A handover is frozen at one version, so its bump is not checked.
     const tracked = new Set(git('ls-files', '*.user.js').split('\n').filter(Boolean))
     const files = publishedScriptFiles().filter((file) => tracked.has(file))
     assert.notEqual(files.length, 0, 'git ls-files found no *.user.js')

@@ -1,22 +1,20 @@
 'use strict'
-// Which scripts the repo publishes, and how one is read.
 const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const path = require('node:path')
 const { headerField } = require('./userscript-header.js')
 
-// A script's old install address, which every copy installed from it still checks for updates, to its new one. The old file stays
-// frozen at one handover version whose @updateURL and @downloadURL name the new file, so those copies' next update leads there (#1620;
-// docs/adr/0012-color-by-digit-hands-over-to-auto-color-cells.md, and docs/research/tooling/tampermonkey-in-playwright.md § Driving
-// an update check has what is known of how).
+// A script's old install address to its new one. The old file stays frozen at one handover version whose @updateURL and @downloadURL name the new
+// file, so copies installed from it update there (docs/adr/0012-color-by-digit-hands-over-to-auto-color-cells.md;
+// docs/research/tooling/tampermonkey-in-playwright.md § Driving an update check).
 const HANDOVERS = { 'color-by-digit.user.js': 'auto-color-cells.user.js' }
 // Scripts for another site than SudokuPad: published like the others (a line in the side menu and in the homepage's <link> list; @version raised on a change) but
-// with no Framework, guard, shared modules or settings dialog, so every loop over SudokuPad's scripts (scriptFiles) leaves them out.
+// with no Framework, guard or settings dialog, so every loop over SudokuPad's scripts (scriptFiles) leaves them out.
 const OTHER_SITE_SCRIPTS = ['logic-masters-puzzle-preview.user.js', 'logic-masters-list-tools.user.js', 'penpa-redirect.user.js']
 // SudokuPad scripts that also run on Logic Masters. scriptFiles lists them and OTHER_SITE_SCRIPTS does not, so every check of a SudokuPad
 // script covers them.
 const BOTH_SITE_SCRIPTS = ['puzzle-history.user.js']
-// Scripts not in prod yet (#1348): build-site.js leaves their menu line, homepage <link> and details page off the prod site and keeps them on the dev site, and the
+// Scripts not in prod yet: build-site.js leaves their menu line, homepage <link> and details page off the prod site and keeps them on the dev site, and the
 // README's table never lists them. They keep their root path and @updateURL, so copies already installed still update.
 const DEV_SCRIPTS = ['logic-masters-list-tools.user.js']
 // SudokuPad scripts whose settings dialog saves no setting, so the loops over dialogs of settings leave them out.
@@ -35,9 +33,7 @@ const scriptFiles = () => publishedScriptFiles().filter((f) => !OTHER_SITE_SCRIP
 // The SudokuPad scripts whose dialog saves settings, as file names.
 const settingsScriptFiles = () => scriptFiles().filter(savesSettings)
 
-// A source folder's entry file, from the repo root.
 const entryIn = (folder) => `${folder}/${path.basename(folder)}.js`
-// The path of the entry file a published script is built from.
 const entryOf = (file) => path.join(__dirname, entryIn(SOURCE_FOLDERS[file]))
 
 // Every file esbuild reads to build a script, from the repo root, each with what it imports. esbuild is loaded here so that only a caller of this needs it.
@@ -76,9 +72,7 @@ function guardId (source) {
   return found[1]
 }
 
-// Here and not in live/: live/changed.mjs counts a harness constant built from the whole list as installing every script.
 const guardIds = () => scriptFiles().map((file) => guardId(ownCode(file)))
-// The scripts that import the welcome bar (lib/welcome-bar.js).
 const welcomeBarScripts = () => scriptFiles().filter((file) => libsOf(file).includes('welcome-bar'))
 
 module.exports = { SOURCE_FOLDERS, entryIn, entryOf, srcModules, libsOf, ownCode, HANDOVERS, OTHER_SITE_SCRIPTS, BOTH_SITE_SCRIPTS, DEV_SCRIPTS, savesSettings, settingsScriptFiles, publishedScriptFiles, nameOf, scriptName, scriptFileByName, scriptFiles, scriptSource, guardId, guardIds, welcomeBarScripts }

@@ -1,4 +1,3 @@
-// Live attacks 69 to 72 (#628, from #590).
 /* global Framework */
 import { afterEach, beforeEach, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
@@ -24,14 +23,13 @@ describe('attacks on input', { concurrency: false }, () => {
   const clipboard = () => p.evaluate(() => navigator.clipboard.readText())
 
   it('attack 69: Ctrl+wheel, the wheel and a middle click in the middle of a pen line and of a note move leave a whole line and a whole note, and the next drag works', chromiumOnly('headless Chromium does not zoom the page on Ctrl+wheel; Firefox does, and the zoom outlives the test'), async () => {
-    // What each interruption does to a drag in its middle. SudokuPad's own pen line behaves the same without these scripts: a middle click ends the line there.
+    // SudokuPad's own pen line behaves the same without these scripts: a middle click ends the line there.
     const interruptions = [
       ['the wheel', () => p.mouse.wheel(0, 300), true],
       ['Ctrl+wheel', async () => { await p.keyboard.down('Control'); await p.mouse.wheel(0, -300); await p.keyboard.up('Control') }, true],
       ['a middle click', async () => { await p.mouse.down({ button: 'middle' }); await p.mouse.up({ button: 'middle' }) }, false]
     ]
 
-    // The pen line: a drag along a row from column 1.5 to 4.5 with the interruption at 2.5. An undisturbed one first says what a whole line is.
     await pickTool(p, 'pen')
     const lineOnRow = async (row, interrupt) => {
       await p.mouse.move(...await gridPoint(p, [row + 0.5, 1.5]))
@@ -54,7 +52,6 @@ describe('attacks on input', { concurrency: false }, () => {
     assert.equal(await textAnywhere.tool(p), 'pen', 'the pen is still the tool')
     await assertNoCrash(p, errors)
 
-    // The note move: a drag from a note's middle by two cells with the interruption at one cell.
     await pickTool(p, 'textanywhere')
     const [, , size] = await cellCentre(p, 0, 0)
     const notes = /** @type {[text: string, row: number][]} */ ([['11', 1.5], ['22', 3.5], ['33', 5.5], ['44', 7.5]])
@@ -70,7 +67,6 @@ describe('attacks on input', { concurrency: false }, () => {
       await p.mouse.up()
       await textAnywhere.frames(p)
       const moved = (await textAnywhere.noteInCells(p, text))[1] - before
-      // No button is held, so the note must stay put under further mouse moves.
       await p.mouse.move(x + 3 * size, y + size, { steps: 4 })
       await textAnywhere.frames(p)
       assert.equal(Math.abs((await textAnywhere.noteInCells(p, text))[1] - before - moved) < 0.15, true, `${text}: the note does not follow a mouse with no button held`)
@@ -81,7 +77,7 @@ describe('attacks on input', { concurrency: false }, () => {
     for (const [i, [name, interrupt]] of interruptions.entries()) {
       const moved = await moveNote(notes[i + 1], interrupt)
       if (name === 'the wheel') assert.equal(Math.abs(moved - full) < 0.3, true, `${name} in the middle of a move leaves the note moved the whole way: ${moved}`)
-      // Ctrl is SudokuPad's temporary Centre tool, which ends the gesture; a middle click ends it as a release does. Either way the note rests where the pointer was.
+      // Ctrl is SudokuPad's temporary Centre tool, which ends the gesture; a middle click ends it as a release does.
       else assert.equal(moved > 0.5 && moved < 1.5, true, `${name} ends the move where it fell: moved ${moved} of ${full}`)
     }
     assert.equal(await textAnywhere.tool(p), 'textanywhere', 'Text Anywhere is the tool again once Ctrl is up')
@@ -92,7 +88,7 @@ describe('attacks on input', { concurrency: false }, () => {
   })
 
   it('attack 70: double- and triple-clicks at speed on cells, notes and the hold-to-edit buttons open nothing half done', async () => {
-    // Cells: ten double-clicks in a row with no pause, then a triple-click. A double-click selects the cells like the one clicked, so what stays selected is SudokuPad's; an ordinary click afterward selects just its cell.
+    // A double-click selects the cells like the one clicked, so what stays selected is SudokuPad's.
     await pickTool(p, 'normal')
     for (let i = 0; i < 10; i++) await p.mouse.click(...await gridPoint(p, [i % 9 + 0.5, (i * 2) % 9 + 0.5]), { clickCount: 2, delay: 0 })
     await p.mouse.click(...await gridPoint(p, [4.5, 4.5]), { clickCount: 3, delay: 0 })
@@ -100,7 +96,6 @@ describe('attacks on input', { concurrency: false }, () => {
     assert.deepEqual(await selectedCells(), ['6,6'], 'an ordinary click afterward selects just its cell')
     await assertNoCrash(p, errors)
 
-    // Notes: a double-click on a note opens it once, a triple-click inside keeps it one box, and Escape keeps the text; the same on empty space leaves no note.
     await pickTool(p, 'textanywhere')
     await typeText(p, [4.5, 4.5], '15')
     const middle = await textAnywhere.noteAt(p, [4.5, 4.5])
@@ -119,13 +114,12 @@ describe('attacks on input', { concurrency: false }, () => {
     assert.equal((await textAnywhere.saved(p)).length, 1, 'one note is saved')
     await assertNoCrash(p, errors)
 
-    // Hold-to-edit buttons: fast clicks pick the color and open no picker (a hold of a second does).
     const colorOf = () => p.evaluate((key) => Framework.getData(key), textAnywhere.COLOR_KEY)
     const textButton = await p.locator(`${textAnywhere.KEYPAD} button[data-key="4"]`).boundingBox()
     for (const clickCount of [2, 3]) await p.mouse.click(...middleOf(textButton), { clickCount, delay: 0 })
     assert.equal(await settle(colorOf, 4), 4, 'fast clicks on Text Anywhere\'s color button pick it')
     const holdQuietMs = textAnywhere.HOLD_TO_EDIT_MS + 500
-    // A "nothing happened" wait that runs past the hold's end, where a picker would open if the fast clicks had started a hold that did not end.
+    // "Nothing happened" wait past the hold's end, where a picker would open had the fast clicks started a hold.
     await p.waitForTimeout(holdQuietMs)
     assert.equal(await p.locator(textAnywhere.PICKER).count(), 0, 'no color picker opens on Text Anywhere\'s button')
     await pickTool(p, 'pen')
@@ -134,14 +128,12 @@ describe('attacks on input', { concurrency: false }, () => {
     await p.waitForTimeout(holdQuietMs)
     assert.equal(await p.locator('.pen-tool-extras-picker').count(), 0, 'no color picker opens on the pen\'s button')
     await mouseDrag(p, [[7.5, 1.5], [7.5, 3.5]])
-    // The note placed above sent Text Anywhere's undo mark, a pen stroke of color 1 that draws nothing (#1572), so the colors read are the lines'.
     const lines = withoutUndoMarks(await penEntries(p), textAnywhere.UNDO_MARK_PEN)
     assert.deepEqual([...new Set(lines.map((entry) => entry.split(':')[1][1]))], ['4'], 'the pen draws in the color the fast clicks picked')
     await assertNoCrash(p, errors)
   })
 
   it('attack 71: Ctrl+A, Ctrl+C and Ctrl+V in a note being edited work on its text and leave SudokuPad\'s cells alone', async () => {
-    // SudokuPad's own cell copy first: a value in one cell, copied, with another cell selected for the paste a stray Ctrl+V would fill.
     const [row, col] = await emptyCell(p)
     await pickTool(p, 'normal')
     await p.mouse.click(...await gridPoint(p, [row + 0.5, col + 0.5]))
@@ -154,7 +146,6 @@ describe('attacks on input', { concurrency: false }, () => {
     const depthBefore = await undoDepth(p)
     await pickTool(p, 'textanywhere')
     await typeText(p, [4.5, 4.5], '15')
-    // Placing the note is a finished change, so it sends Text Anywhere's one undo mark (#1572); the editing below ends on the text it started with and sends none.
     assert.equal(await settle(() => textAnywhere.undoMarkCount(p), 1), 1, 'placing the note sends one undo mark')
     const depthPlaced = await undoDepth(p)
     assert.equal(textAnywhere.MARK_ENTRIES.includes(depthPlaced - depthBefore), true, `the mark is all the stack took for the note: ${depthPlaced - depthBefore} entries`)
@@ -206,11 +197,11 @@ describe('attacks on input', { concurrency: false }, () => {
       await cdp.send('Input.dispatchKeyEvent', { type: 'keyUp', ...key })
     }
     const press = (key) => key.startsWith('Numpad') ? numpad(key.slice(-1)) : p.keyboard.press(key)
-    // The board after `keys` pressed in a clean cell. A click in a probe cell afterward shows the color the pen picked, which no key leaves in the cell itself.
+    // A click in a probe cell afterward shows the color the pen picked, which no key leaves in the cell itself.
     const trial = async (tool, keys) => {
       const [cell, probe] = [cells.shift(), cells.shift()]
       await pickTool(p, tool)
-      // A tool's picked color is kept between cells, so each trial starts from color 1, picked in a cell of its own.
+      // A tool's picked color is kept between cells, so each trial starts from color 1.
       await clickCell(p, ...scratch)
       await p.keyboard.press('Digit1')
       await clickCell(p, ...cell)
@@ -229,7 +220,7 @@ describe('attacks on input', { concurrency: false }, () => {
       const numpad = await trial(tool, ['Numpad4'])
       assert.notEqual(numpad, none, `${tool}: a number-pad 4 does something`)
       assert.equal(await trial(tool, ['Digit4']), numpad, `${tool}: a number-pad 4 does what the digit row's 4 does`)
-      // The browser here cannot turn the lock on, so the key is pressed and the capital letter the lock types is sent: a tool hotkey in capitals does what the lowercase one does.
+      // The browser here cannot turn the lock on, so the key is pressed and the capital letter the lock types is sent.
       assert.equal(await trial(tool, ['CapsLock', 'Numpad4', 'CapsLock']), numpad, `${tool}: the Caps Lock key changes nothing`)
       assert.equal(await toolAfter(tool, 'X'), await toolAfter(tool, 'x'), `${tool}: a capital hotkey does what the lowercase one does`)
       await assertNoCrash(p, errors)

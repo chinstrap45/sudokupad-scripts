@@ -23,9 +23,8 @@ export const TOOL_KEYS = ['z', 'x', 'c', 'v', 'b', 'n', 'm']
 
 export { TOOL_BUTTON, SETTINGS_EDITOR }
 export const DIGIT_BUTTON = '#control-normal'
-// The layer's two groups of notes: those on the board, and the fixed ones.
 const NOTE_GROUPS = '.text-anywhere-board, .text-anywhere-screen'
-// Anything in the notes' layer that is not a note, a resize handle, a selection outline or one of the groups, such as a stroke or shape an earlier version drew: none is drawn now.
+// Anything in the layer that is not a note, a handle, a selection outline or a group, such as a stroke or shape an earlier version drew: none is drawn now.
 export const NOT_NOTES = `#text-anywhere-layer > :not(.text-anywhere-text, .text-anywhere-resize, .text-anywhere-selection, ${NOTE_GROUPS}), :is(${NOTE_GROUPS}) > :not(.text-anywhere-text)`
 export const IN_LAYER = `#text-anywhere-layer > :not(${NOTE_GROUPS}), :is(${NOTE_GROUPS}) > *`
 // The notes with Background on, leaving out the one open for typing.
@@ -81,7 +80,6 @@ export const BOX_PICKS = `${SETTINGS_EDITOR} button[data-role="box-pick"]`
 export const BOX_CUSTOM_INPUT = `${SETTINGS_EDITOR} input[data-role="box-custom"]`
 export const PICKER_BOX = '.text-anywhere-picker'
 
-// Holds `button` on what `selector` finds until Text Anywhere's pickers reach `state`.
 /** @type {(p: Page, selector: string, button: 'left' | 'middle' | 'right', state: 'attached' | 'detached' | 'visible' | 'hidden') => Promise<void>} */
 export const holdForPickers = (p, selector, button, state) => holdUntil(p, selector, PICKER, { button, state, timeout: HOLD_WAIT_MS })
 
@@ -103,20 +101,16 @@ export const notesOf = (value) => {
 /** @type {(p: Page) => Promise<any[]>} */
 export const saved = async (p) => notesOf(await p.evaluate((key) => Framework.getData(key), NOTES_PREFIX + await puzzleKey(p)))
 
-// One note of the saved list, by its text.
 /** @type {(p: Page, text: string) => Promise<any>} */
 const savedNote = async (p, text) => (await saved(p)).find((note) => note.text === text)
-// The text in the open note box.
 /** @type {(p: Page) => Promise<string>} */
 const boxText = (p) => p.locator(TEXT_BOX).textContent()
-// The screen box of the closed note whose whole text is `text`.
 /** @type {(p: Page, text: string) => ReturnType<import('playwright').Locator['boundingBox']>} */
 const noteBox = (p, text) => p.locator(TEXTS).filter({ hasText: new RegExp(`^${text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`) }).boundingBox()
-// How many notes are selected.
 /** @type {(p: Page) => Promise<number>} */
 const selectedCount = (p) => p.locator(SELECTED).count()
 
-// Helpers bound to page `p`, the suites' one set: `savedNote(text)`, `boxText()`, `noteBox(text)` and `selectedCount()`.
+// Helpers bound to page `p`: the suites' one set.
 /** @param {Page} p */
 export const tools = (p) => ({
   savedNote: (/** @type {string} */ text) => savedNote(p, text),
@@ -153,7 +147,7 @@ export async function noteInCells (p, text) {
   return [(y - cell.y) / cell.height, (x - cell.x) / cell.width].map((v) => Math.round(v * 10) / 10)
 }
 
-// The middle of the closed note that starts nearest screen point `[x, y]`: a note starts at the click that made it, so a press on it, which a handle or the edge may take at its start, goes to its middle.
+// The middle of the closed note that starts nearest `[x, y]`: a note starts at the click that made it, where a handle or the edge may take a press, so a press goes to its middle.
 /** @type {(p: Page, point: Point) => Promise<[number, number]>} */
 export const middleAt = (p, point) => p.evaluate(([selector, [x, y]]) => {
   const boxes = [...document.querySelectorAll(selector)].map((e) => e.getBoundingClientRect())
@@ -187,7 +181,7 @@ export const noteColor = async (p, n) => rgb(await p.evaluate(([key, i]) => Fram
 /** @type {(p: Page) => Promise<number>} */
 export const sizeShown = async (p) => 2 * await valueOf(p, SIZE_SLIDER) + 8
 
-// Opens the closed note that starts nearest screen point `point` with a double-click in its middle, and takes the caret to the end of its text, where the cases type.
+// Double-clicks the middle of the closed note that starts nearest `point` and takes the caret to the end of its text, where the cases type.
 /** @param {Page} p @param {Point} point */
 export async function reopen (p, point) {
   await p.mouse.dblclick(...await middleAt(p, point))
@@ -222,7 +216,7 @@ export const moveWithButtonUp = (p, at) => p.evaluate(([x, y]) => document.eleme
 /** @type {(p: Page) => Promise<unknown>} */
 export const frames = (p) => p.evaluate(() => new Promise((resolve) => window.requestAnimationFrame(() => window.requestAnimationFrame(resolve))))
 
-// The frames come first: an Undo or Redo saves the notes it leaves in the next one (#1592), which would write them back.
+// The frames come first: an Undo or Redo saves the notes it leaves in the next one, which would write them back.
 /** @type {(p: Page) => Promise<void>} */
 export const forgetNotes = async (p) => {
   await frames(p)
@@ -235,8 +229,7 @@ export const forgetNotes = async (p) => {
 /** @type {(p: Page) => Promise<void>} */
 const ready = (p) => p.locator(TOOL_BUTTON).waitFor({ state: 'visible' })
 
-// Opens SudokuPad with Text Anywhere injected (after Start Puzzle unless `mode` says otherwise) and returns `{ context, p, errors }`
-// once its button shows. The options are `openWith`'s (live/session.mjs).
+// Returns `{ context, p, errors }` once Text Anywhere's button shows. The options are `openWith`'s (live/session.mjs).
 /** @param {import('playwright').Browser} browser @param {import('../session.mjs').OpenOptions} [options] */
 export async function open (browser, options) {
   const opened = await openWith(browser, [SCRIPT_FILE], options)

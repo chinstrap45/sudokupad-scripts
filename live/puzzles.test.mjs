@@ -2,7 +2,6 @@ import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { CLASSIC_GIVENS, CLASSIC_GRID, CLASSIC_SOLUTION } from './puzzles.mjs'
 
-// Up to `limit` grids that fill `cells` (0 for empty), always branching on the cell with the fewest digits left.
 const solutions = (cells, limit) => {
   const fits = (at, digit) => !cells.some((d, i) => d === digit && (Math.floor(i / 9) === Math.floor(at / 9) || i % 9 === at % 9 ||
     (Math.floor(i / 27) === Math.floor(at / 27) && Math.floor((i % 9) / 3) === Math.floor((at % 9) / 3))))

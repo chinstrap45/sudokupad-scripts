@@ -7,8 +7,7 @@ import { fileURLToPath } from 'node:url'
 import { SETTINGS_SCRIPTS } from '../live/scripts.mjs'
 import { filesUnder, read, ROOT } from './repo-files.mjs'
 
-// The repo's conventions, each a rule that guarded later work in the closing tests of specs 334, 449, 685, 688, 834 and 835 (retired in #1029) and of spec 1074, read off the
-// tree as text. Blind to real SudokuPad: that the suites and scripts still work there is `npm run test:live`'s to show.
+// Blind to real SudokuPad: that the suites and scripts still work there is `npm run test:live`'s to show.
 const require = createRequire(import.meta.url)
 const { fakeStore } = require('./fake-store.js')
 const { scriptFiles, libsOf, ownCode, savesSettings } = require('../script-registry.js')
@@ -30,7 +29,6 @@ test('no live suite launches a browser itself: live/session.mjs does', () => {
 test('no unit test builds a store that reads undefined for a missing key, and the shared fake store reads null', () => {
   const tests = filesUnder('test', /\.m?js$/).filter((file) => file !== 'test/repo-conventions.test.mjs')
   assert.ok(tests.length > 30, `${tests.length} test files are read`)
-  // `getData: (key) => saved[key]`, a lookup with nothing after it to turn a missing key into null.
   assert.deepEqual(hits(tests, /getData\s*:\s*\(?\w+\)?\s*=>\s*[\w.]+\[\w+\]\s*(,|\}|$)/), [])
   assert.equal(fakeStore({}).getData('missing'), null)
   assert.equal(fakeStore({ kept: 0 }).getData('kept'), 0)
@@ -77,7 +75,6 @@ test('every script declares its features through the shared guard', () => {
 test('the tests read the script list from the registry, and the contract test loops over it', () => {
   const tests = filesUnder('test', /\.test\.m?js$/).filter((file) => !['test/script-registry.test.js', 'test/repo-conventions.test.mjs'].includes(file))
   assert.ok(tests.length > 30, `${tests.length} test files are read`)
-  // A listing of the root by extension is the registry's written again. A pattern for `@version` is test/userscript-header.test.js's to catch.
   assert.deepEqual(hits(tests, /endsWith\('\.user\.js'\)/), [])
   assert.match(read('test/script-contract.test.js'), /for \(const \w+ of scriptFiles\(\)\)|scriptFiles\(\)\.(map|forEach|filter)/)
 })
@@ -88,9 +85,8 @@ test('the helpers for a broken SudokuPad sit in the unit tests\' folder, not a s
   assert.deepEqual(hits(filesUnder('test', /\.m?js$/).filter((file) => file !== 'test/repo-conventions.test.mjs'), /specs\/broken-sudokupad/), [])
 })
 
-// The repo lives at chinstrap45 (#1055). Pages answers 404 at the caneff host, and a caneff raw address works only while no
-// repo is made there: copies installed before the move still check it, so no repo of that owner and name may ever be made again.
-// The dated research notes keep it; each other line that may is named.
+// Pages answers 404 at the caneff host, and a caneff raw address works only while no repo is made there: copies installed before
+// the move still check it, so no repo of that owner and name may ever be made again.
 test('no tracked text names the caneff repo or Pages host, but the lines that must', () => {
   const tracked = execFileSync('git', ['ls-files'], { cwd: fileURLToPath(ROOT), encoding: 'utf8' }).split('\n')
     .filter((file) => /\.(?:m?js|md|html|json|ya?ml|txt|css|toml)$/.test(file) && file !== 'test/repo-conventions.test.mjs' && !file.startsWith('docs/research/'))
@@ -116,7 +112,6 @@ test('the research index gives every note under docs/research/ a line of its own
   assert.deepEqual(notes.filter((note) => !ownLines.has(note)), [])
 })
 
-// Each glossary entry is a definition of one or two sentences (spec #1074), with behavior on the reference pages; 600 characters is the ceiling such an entry stays under.
 test('GLOSSARY.md opens with Shared and SudokuPad, each section is in alphabetical order, and no entry runs past 600 characters', () => {
   const sections = read('GLOSSARY.md').split(/^## /m).slice(1).map((text) => {
     const [title, ...lines] = text.split('\n')
@@ -128,7 +123,6 @@ test('GLOSSARY.md opens with Shared and SudokuPad, each section is in alphabetic
   assert.deepEqual(sections.flatMap((section) => section.entries).filter((entry) => entry.length > 600), [])
 })
 
-// Reads a literal name at the start of a line, given to `describe` or to a file's own `group` helper.
 test('no two test files give `describe` or `group` the same top-level name', () => {
   const files = ['test', 'live', 'lib'].flatMap((dir) => filesUnder(dir, /\.(test|live|smoke|tampermonkey)\.m?js$/))
   assert.ok(files.length > 100, `${files.length} test files are read`)

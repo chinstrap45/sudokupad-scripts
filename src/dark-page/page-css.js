@@ -1,31 +1,29 @@
 import { DARK_PAGE_COLOR_VAR } from '../../lib/page-style-watch.js'
 import { textColorFor, LIGHT_TEXT } from '../../lib/color-math.js'
 
-// The rules that make the page dark. The one decision about what a dark page looks like.
 export const CLASS_PREFIX = 'dark-page-'
 export const STYLE_ID = `${CLASS_PREFIX}style`
 export const BOARD_ID = 'svgrenderer'
-// The page color and every other rule apply only while a board is on the page; a page with none keeps its own colors.
+// Every rule applies only while a board is on the page; a page with none keeps its own colors.
 export const PAGE = `body:has(#${BOARD_ID})`
-// SudokuPad's own buttons are light `#eee`, which glare on a dark page. An on button (`.selected`,
-// or `.selectedperm` on Select) keeps SudokuPad's fill and gets BUTTON_ACCENT as its border.
+// SudokuPad's own buttons are light `#eee`, which glare on a dark page; an on button keeps SudokuPad's fill.
 const BUTTON_BG = '#2a2a2a'
 const BUTTON_ACCENT = '#d2a8f0'
 const BUTTON_BORDER = '#4a4a4a'
 const BUTTON_GROUPS = ['.controls-app', '.controls-tool', '.controls-aux']
-// Pen Tool Extras' and Text Anywhere's trays, light purple boxes behind their panels' control buttons. Each panel's color buttons carry a `data-key`; every other button in it sits on the tray.
-// These names are the other scripts'; test/cross-script-names.test.js holds them equal.
+// Pen Tool Extras' and Text Anywhere's trays behind their panels' control buttons. A panel's color buttons carry a `data-key`; every other button in it sits on the tray.
+// The names are the other scripts'; test/cross-script-names.test.js holds them equal.
 export const PEN_TOOL_EXTRAS_TRAY_CLASS = 'pen-tool-extras-tray'
 export const TEXT_ANYWHERE_TRAY_CLASS = 'text-anywhere-tray'
 const TRAYS = [PEN_TOOL_EXTRAS_TRAY_CLASS, TEXT_ANYWHERE_TRAY_CLASS].map((tray) => `.${tray}`)
 const TRAY_PANELS = TRAYS.map((tray) => `.controls-input:has(${tray})`)
 const TRAY_BUTTON = 'button:not([data-key])'
-// Auto Rules Resizer's font bar, on the page's body beside the rules pane, wears SudokuPad's button face, so it goes dark with SudokuPad's buttons.
+// Auto Rules Resizer's font bar wears SudokuPad's button face, so it goes dark with SudokuPad's buttons.
 export const RULES_FONT_BAR_ID = 'auto-rules-resizer-font'
 const SCRIPT_BUTTONS = [`#${RULES_FONT_BAR_ID} button`]
 // Auto Color Cells' button, whose chips are white with gray digits while its switch is off. Its name; test/cross-script-names.test.js holds it equal.
 export const CHIP_BUTTON_ID = 'control-colorbydigit'
-// The icon says the switch's state in its own `data-on`, so no `:has()` is needed: one over the button made the browser redo the page's styles on every mark a big board drew (#1924).
+// The icon says the switch's state in its own `data-on`, so no `:has()` is needed: one over the button made the browser redo the page's styles on every mark a big board drew.
 const OFF_CHIPS = `#${CHIP_BUTTON_ID} .icon[data-on="false"] [data-role="chips"]`
 const OFF_CHIP_INK = '#bbbbbb'
 // A step above a black page and below BUTTON_BG, as the light tray sits between SudokuPad's white page and its white buttons.
@@ -44,8 +42,7 @@ const PAGE_DARK_TEXT = '#000000'
 // `!important` outranks SudokuPad's rules, `.setting-darkmode`'s included. The board's own box
 // (`#svgrenderer`) takes `--body-bg`, what SudokuPad gives `body`: the puzzle has no background and
 // shows `body` through it, and the svg's box clips everything the puzzle draws, so no drawn pixel
-// lies on the page color. The replay readout is the `::after` of `.controls-input`, drawn on the
-// page. Svg-painted icons and color swatch fills keep their colors.
+// lies on the page color. The replay readout is the `::after` of `.controls-input`, drawn on the page.
 /** @param {string} pageColor */
 export function buildCss (pageColor) {
   const rule = (selector, ...declarations) => `${selector} { ${declarations.map((d) => `${d} !important`).join('; ')} }`
@@ -54,7 +51,7 @@ export function buildCss (pageColor) {
   const trayButtons = (state) => TRAY_PANELS.map((panel) => `${panel} ${TRAY_BUTTON}${state}`)
   // A tray button that is on (`aria-pressed`) keeps the tray's fill under its outline, as it does on a light page.
   const offTrayButton = ':not([aria-pressed="true"])'
-  // Every button that wears SudokuPad's dark face while it is off: SudokuPad's, the trays' and the other scripts'. `state` is a pseudo-class, none at rest.
+  // `state` is a pseudo-class, none at rest.
   const offButtons = (state = '') => [
     ...BUTTON_GROUPS.map((group) => `${group} button:not(.selected):not(.selectedperm)${state}`),
     ...trayButtons(`${offTrayButton}${state}`),

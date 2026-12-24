@@ -1,4 +1,3 @@
-// How SudokuPad's color palette is laid out in the editor's pages, and which color a key shows. Reads the palette only through its argument or the page.
 import { PICKER_COLUMNS } from '../../lib/color-block.js'
 import { isTransparent } from '../../lib/color-math.js'
 import { colorTool, readCellColor, readPalettePages } from '../../lib/palette.js'

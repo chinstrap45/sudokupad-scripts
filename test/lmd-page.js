@@ -1,5 +1,5 @@
 'use strict'
-// A Logic Masters puzzle page cut to what Puzzle History reads: the setter's own text, what follows it, then the facts beside them.
+// A Logic Masters puzzle page cut to what Puzzle History reads.
 const LEVEL_4 = '<img src="/Raetselportal/bilder/level4.png" alt="4" title="schweres Rätsel">'
 // The setter's own guess, shown until players have rated the puzzle.
 const estimate = (level) => `<img src="/Raetselportal/bilder/ulevel${level}.png" alt="${level}" title="Vom Rätselautor geschätzt">`

@@ -1,11 +1,3 @@
-// Live check of every script's startup on sudokupad.app, in headless Chromium, at each injection time.
-// The injection time matters only while a script starts up, so this file runs each script at all three:
-//   document-idle: at DOMContentLoaded, as `@run-at document-idle` approximates it
-//   before-start:  after the page loads, before Start Puzzle
-//   after-start:   after Start Puzzle, when the controls already exist
-// For each script and time: the page raises no error, the script's control appears, and one representative
-// action works. At document-idle, SudokuPad's `Framework` and `getApp` also exist when the script runs.
-// The last block runs each script before SudokuPad's deferred scripts instead, as real Tampermonkey sometimes does (#1641).
 import { after, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { captureConsoleErrors, MODES, openPage, START, startPuzzle } from './page.mjs'

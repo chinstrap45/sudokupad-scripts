@@ -8,11 +8,8 @@ const SCRIPT_FILE = 'dark-page.user.js'
 const EDITOR = '#dark-page-input'
 const HOMEPAGE = 'https://chinstrap45.github.io/sudokupad-scripts/'
 const homepageLink = (p) => p.locator('.dialog a', { hasText: /^Help$/ })
-// The planted failure: Framework.getData throws while the script starts, which is inside the script's saved color feature, so the guard
-// turns it off on a real throw, and it is put back once that task ends. A call from SudokuPad's own settings save gets the real one,
-// because that save can run inside the same task and would meet the throw as a page error nobody planted (#1218).
+// A call from SudokuPad's own settings save gets the real getData: that save can run inside the same task and would meet the throw as a page error nobody planted.
 const PLANT_THROWING_GET_DATA = `{ const original = Framework.getData; Framework.getData = function (...args) { if (new RegExp(${JSON.stringify(SAVE_SETTINGS_FRAME.source)}).test(new Error().stack)) return original.apply(this, args); throw new TypeError('planted failure') }; setTimeout(() => { Framework.getData = original }, 0) }`
-// In front of a script, so a `;` ends whatever precedes it.
 const WITH_THROWING_GET_DATA = `;${PLANT_THROWING_GET_DATA}\n`
 
 const browser = useBrowser()
@@ -20,7 +17,6 @@ const browser = useBrowser()
 describe('the error log', { concurrency: false }, () => {
   let context, p, errors
   before(async () => {
-    // The skip line is the planted break's own.
     ;({ context, p, errors } = await openWith(browser(), [{ code: `${WITH_THROWING_GET_DATA}${scriptSource(SCRIPT_FILE)}` }], {
       contextOptions: { permissions: ['clipboard-read', 'clipboard-write'] },
       expectedSkips: [/^dark-page: saved color skipped because SudokuPad changed: TypeError: planted failure/]
@@ -95,7 +91,6 @@ describe('the error log', { concurrency: false }, () => {
     await tab.waitForURL(HOMEPAGE)
     await tab.close()
     assert.equal(await p.locator(EDITOR).isVisible(), true, 'the dialog stays open behind')
-    // The link is a Tab stop like the buttons, and Enter follows it too.
     await homepageLink(p).focus()
     const again = context.waitForEvent('page')
     await p.keyboard.press('Enter')

@@ -1,6 +1,4 @@
-// Files an issue on this repo through gh, or comments on the open one with the same title, and builds the trailer every filed issue ends with.
-// `run` is the process runner gh goes through.
-// Not a check, so `live/**/*.live.mjs` skips it.
+// Files an issue on this repo through gh, or comments on the open one with the same title, and builds the trailer every filed issue ends with. Not a check, so `live/**/*.live.mjs` skips it.
 
 import { spawn } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
@@ -38,7 +36,6 @@ export async function gh (args, runGh = run, options) {
   return output ?? ''
 }
 
-// The page of the Actions run `env` is in, or undefined outside one.
 /** @param {Record<string, string | undefined>} env */
 export const runUrlOf = (env) => env.GITHUB_RUN_ID ? `${env.GITHUB_SERVER_URL}/${env.GITHUB_REPOSITORY}/actions/runs/${env.GITHUB_RUN_ID}` : undefined
 

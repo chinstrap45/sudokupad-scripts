@@ -1,4 +1,3 @@
-// What the portal's pages and links look like, and the pure reading of them: no page, no storage, no request.
 export const PORTAL = '/Raetselportal/'
 export const ORIGIN = 'https://logic-masters.de'
 export const OBSERVATION_KEY = 'beobachtung' // the site's name for the observation list, in its addresses
@@ -8,7 +7,6 @@ export const OVERVIEW_PAGE = 'Statistik/uebersicht.php'
 export const PUZZLE_PAGE = 'Raetsel/zeigen.php'
 export const LIST_PAGE = 'Einstellungen/listen.php'
 
-// ---- what the site's pages and links look like ----
 /** @param {string} id */
 export const puzzleUrl = (id) => `${PORTAL}${PUZZLE_PAGE}?id=${encodeURIComponent(id)}`
 const listActionUrl = (list, id, action) => `${PORTAL}${LIST_PAGE}?list=${list}&id=${encodeURIComponent(id)}&aktion=${action}`

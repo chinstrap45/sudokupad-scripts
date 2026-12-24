@@ -32,7 +32,7 @@ import { createState } from './state.js'
  */
 export function runPage (guard, { version, skips = {} }) {
   const { saved: storage, notes: boardNotes, tool: textTool, settings: settingsUi, presets, undoMarks } = guard.features
-  // The saved data is read and written only here: with no getData, setData or removeData nothing is read, so the defaults show, and nothing is kept.
+  // The only reader and writer of saved data: with no getData, setData or removeData the defaults show and nothing is kept.
   const savedData = guard.storeFor(storage)
   const dialogs = guard.dialogsFor(settingsUi)
 
@@ -53,9 +53,8 @@ export function runPage (guard, { version, skips = {} }) {
   parts.gestures = createGestures(deps)
   parts.keyHolds = createKeyHolds(deps)
 
-  // A note change sends its undo mark only when the press ends (ADR 0010), so an Undo mid-gesture would take off the step before it, under a note still being dragged (#1308).
-  // The press stays held after Ctrl has switched SudokuPad to Centre and ended the drag, so the tool is read as stopCellCopy reads it. The key's default is left alone.
-  // Pen Tool Extras has no twin: its strokes are SudokuPad's own undo steps, so an Undo mid-stroke is SudokuPad's to act on (docs/agents/keys.md).
+  // A note change sends its undo mark only when the press ends (ADR 0010), so an Undo mid-gesture would take off the step before it. The press stays held after Ctrl
+  // has switched SudokuPad to Centre, so the tool is read as stopCellCopy reads it. Pen Tool Extras has no twin: its strokes are SudokuPad's own undo steps (docs/agents/keys.md).
   function stopUndoInGesture (event) {
     if (state.pressHeld && (isCommandKey(event, 'KeyZ') || isCommandKey(event, 'KeyY')) && underTextAnywhere()) event.stopImmediatePropagation()
   }
@@ -70,25 +69,22 @@ export function runPage (guard, { version, skips = {} }) {
     event.preventDefault()
     Framework.app.changeTool(TOOL_NAME)
   }
-  // SudokuPad's cell copy (feature-cellpaste.js) runs on Ctrl+C or Cmd+C and throws for a tool with no entry in its SmartSelectToolOrder, which Text Anywhere lacks.
-  // It reads the tool the key was pressed under (prevTool while Ctrl has switched to Centre), so Ctrl still switches and only the copy is stopped. The key's default is left
-  // alone, so a copy in an open note is still the browser's.
+  // SudokuPad's cell copy (feature-cellpaste.js) throws on Ctrl+C or Cmd+C for a tool not in its SmartSelectToolOrder, as Text Anywhere is not. It reads the tool the key was
+  // pressed under (prevTool while Ctrl has switched to Centre). The key's default is left alone, so a copy in an open note is still the browser's.
   const underTextAnywhere = () => (Framework.app.prevTool || Framework.app.tool) === TOOL_NAME
   const isCommandKey = (event, code) => (event.ctrlKey || event.metaKey) && event.code === code
   function stopCellCopy (event) {
     if (isCommandKey(event, 'KeyC') && underTextAnywhere()) event.stopImmediatePropagation()
   }
-  // SudokuPad gives a tool every button's mousedown; the browser opens its menu on the press on Linux and on the
-  // release on Windows, so it is suppressed everywhere but over the controls for as long as Text Anywhere is current.
-  // On Windows a right-drag that ends over a control still opens the menu there.
+  // SudokuPad gives a tool every button's mousedown. The browser opens its menu on the press on Linux and on the release on Windows, so it is suppressed off the controls
+  // while Text Anywhere is current. On Windows a right-drag that ends over a control still opens the menu there.
   function suppressMenu (event) {
     if (Framework.app.tool === TOOL_NAME && !overControl(event)) event.preventDefault()
   }
   const toolHandlers = {
     name: TOOL_NAME,
     isTool: true,
-    // A press that starts a drag returns true, so SudokuPad starts no drag of its own and selects no cell. A press that
-    // only finished a text box does nothing else on the page.
+    // True from a press that starts a drag, so SudokuPad starts no drag of its own and selects no cell; a press that only finished a text box does nothing else.
     handleInputdown (event) {
       if (event.type !== 'mousedown' || state.drag || state.erasing || state.resizing || overControl(event)) return false
       if (state.pressFinishedText) return true
@@ -143,7 +139,7 @@ export function runPage (guard, { version, skips = {} }) {
       return true
     },
     handleInputup (event) {
-      // The other of the two buttons' release is not the end of this press (a middle click still ends a move, as a release does: live/attacks-input.live.mjs, attack 69).
+      // The other button's release does not end this press (a middle click still ends a move: live/attacks-input.live.mjs, attack 69).
       if (event.type === 'mouseup' && (state.erasing ? event.button === PRIMARY_BUTTON : state.drag && event.button === SECONDARY_BUTTON)) return true
       parts.board.flushFrame()
       if (state.erasing) {
@@ -175,16 +171,14 @@ export function runPage (guard, { version, skips = {} }) {
       parts.panel.hidePanel()
       parts.panel.unmarkColor()
     },
-    // A digit key or keypad button gets the button's data-value. With Text Anywhere current it picks a color, and no key
-    // or button enters anything in a cell.
+    // A digit key or keypad button sends the button's data-value: here it picks a color, and true keeps it from entering anything in a cell.
     handleToolButton (value) {
       const picked = savedColorNumber(value)
       // A held erase, move or resize keeps the notes as they were at the press, and a color pick would be put back by its end.
       if (picked !== undefined && !state.erasing && !state.drag && !state.resizing) parts.looks.pickColor(picked)
       return true
     },
-    // SudokuPad calls every tool's handleKeydown first, and true ends the keydown there. Shift would otherwise switch to Corner for as long as it is held (that
-    // tool's tempKey), and a drag with it held would never reach Text Anywhere.
+    // SudokuPad calls every tool's handleKeydown first, and true ends the keydown there: Shift would otherwise switch to Corner while held (its tempKey), and a Shift-drag would never reach Text Anywhere.
     handleKeydown (event) {
       if (Framework.app.tool !== TOOL_NAME) return false
       state.holdShift = event.shiftKey
@@ -211,7 +205,7 @@ export function runPage (guard, { version, skips = {} }) {
         parts.textBox.openText(state.selected[0])
         return true
       }
-      // With the Size slider out of the panel a step would have nothing to show it on, as Pen Tool Extras' + and - with its Thickness slider hidden.
+      // With the Size slider hidden a step would have nothing to show on, as Pen Tool Extras' + and - with its Thickness slider hidden.
       const sizeDirection = hasChord(event) || !state.look.sizeShown ? undefined : SLIDER_STEP_KEYS[event.key]
       if (sizeDirection && !state.textBox) {
         // A gesture holds its notes as they were at the press, and its release would put the old size back.
@@ -227,8 +221,8 @@ export function runPage (guard, { version, skips = {} }) {
       else return false
       return true
     },
-    // SudokuPad calls every tool's handleKeyup too. An arrow, Delete or Backspace released with Shift still held would otherwise switch to Corner (its tempKey), which leaves
-    // this tool and ends the selection. A Delete or Backspace leaves nothing selected, so its release is claimed with or without a selection, whether or not its press deleted a note.
+    // SudokuPad calls every tool's handleKeyup too. An arrow, Delete or Backspace released with Shift held would switch to Corner (its tempKey), which leaves this tool and ends
+    // the selection. A Delete or Backspace leaves nothing selected, so its release is claimed with or without a selection.
     handleKeyup (event) {
       state.holdShift = event.shiftKey
       if (event.key === 'Shift' && state.drag?.move) parts.board.inFrame('drag', parts.gestures.dragMoves)
@@ -237,7 +231,7 @@ export function runPage (guard, { version, skips = {} }) {
       return state.selected.length > 0 && Boolean(ARROWS[event.key])
     }
   }
-  // SudokuPad calls these. A throw from one turns the Text Anywhere tool off, and the event goes on to SudokuPad's own tools.
+  // A throw from one turns the Text Anywhere tool off, and the event goes on to SudokuPad's own tools.
   const tool = Object.fromEntries(Object.entries(toolHandlers).map(([name, handler]) => [name, typeof handler === 'function' ? (...args) => textTool.run(() => handler(...args), () => false) : handler]))
   const startOnApp = (app) => {
     if (!storage.off) copyOldKeys(savedData)
@@ -309,7 +303,6 @@ export function runPage (guard, { version, skips = {} }) {
       if (app.puzzle.currentPuzzle) parts.noteList.showSavedNotes()
     })
   }
-  // The features' skips undo what the tool button and the panel put on the page.
   skips.grayToolButton = parts.toolButton.grayToolButton
   skips.hidePanel = parts.panel.hidePanel
   guard.start(startOnApp)

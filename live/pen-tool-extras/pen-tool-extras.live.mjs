@@ -17,18 +17,15 @@ const { HOLD_TO_EDIT_MS, HOLD_WAIT_MS, STYLE } = extras
 const DATA_KEY = 'PenColor_colors'
 const COLOR_TOOL_TIMEOUT_MS = 10000
 const THICKNESS_KEY = 'PenColor_thickness'
-// SudokuPad's cell color pages, darkened: the pen color presets. Typed out
-// here from the script's own darkening of SudokuPad's default palette (tool-color.js) as the
-// expected result; the three entries are the default pages 0-2, pen colors 1-9 in order.
+// Typed out from the script's own darkening of SudokuPad's default palette (tool-color.js): pages 0-2, pen colors 1-9 in order.
 const PAGE_PENS = [
   ['#919191', '#525252', '#000000', '#719f17', '#aa40b3', '#a06200', '#b10011', '#ada000', '#0065b5'],
   ['#8d1a00', '#004f1d', '#002b85', '#ad5f70', '#aeae00', '#ac00ae', '#6f3800', '#007fa6', '#64007f'],
   ['#b10011', '#007b18', '#0065b5', '#b84e4f', '#58915b', '#5f8bb6', '#740001', '#07490f', '#003a74']
 ]
-// SudokuPad's own pen colors (tool-pen.css), read off the page with no script installed.
+// SudokuPad's own pen colors (tool-pen.css).
 const OWN_PEN_HEX = ['#1f8020', '#e87cf1', '#e49632', '#f53a37', '#d2be32', '#3d99f5', '#d6d6d6', '#7c7c7c', '#000000']
 const toObject = (list) => Object.fromEntries(list.map((hex, i) => [String(i + 1), hex]))
-// What the install save stores: Darker page 1, with its preset name.
 const INSTALLED = { ...toObject(PAGE_PENS[0]), preset: 'page-1' }
 const PRESET_OPTIONS = [['page-1', 'Darker page 1'], ['page-2', 'Darker page 2'], ['page-3', 'Darker page 3'], ['sudokupad', 'SudokuPad colors']]
 const rgbOf = (hex) => `rgb(${[1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(', ')})`
@@ -36,8 +33,7 @@ const rgbOf = (hex) => `rgb(${[1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2),
 const CELL_VARS = ['transparent', 'rgb(214, 214, 214)', 'rgb(124, 124, 124)', 'rgb(-36, -36, -36)', 'rgb(179, 229, 106)', 'rgb(232, 124, 241)', 'rgb(228, 150, 50)', 'rgb(245, 58, 55)', 'rgb(252, 235, 63)', 'rgb(61, 153, 245)']
 const FOUR = { hex: '#ff00ff', rgb: 'rgb(255, 0, 255)' }
 const NINE = { hex: '#00cccc', rgb: 'rgb(0, 204, 204)' }
-// A customized cell color on page 0, key 4, and the pen color it darkens to (computed by the
-// script's darkening of rgb(10, 20, 200)).
+// The pen color is the script's darkening of rgb(10, 20, 200).
 const CUSTOM_CELL = { css: 'rgb(10, 20, 200)', pen: '#05008c' }
 
 // The pickers appear only when the hold timer fires, so a count that has not moved yet is not a count that stopped.
@@ -231,8 +227,6 @@ describe('Pen Tool Extras: injected after Start Puzzle', { concurrency: false },
     await p.click('#control-redo')
     assert.equal(await settle(() => penDrawnCount(p), before), before)
     assert.deepEqual(await settle(allStrokes(1), [rgbOf(PAGE_PENS[0][0])]), [rgbOf(PAGE_PENS[0][0])])
-    // Three more undos take the strokes drawn last (pen colors 1, 9 and 4); what remains is
-    // the pen color 4 stroke drawn before the edit, still in the edited color.
     await p.click('#control-undo')
     await p.click('#control-undo')
     await p.click('#control-undo')
@@ -340,10 +334,8 @@ describe('Pen Tool Extras: injected after Start Puzzle', { concurrency: false },
     assert.deepEqual(values.slice(3), OWN_PEN_HEX.slice(3))
     assert.equal(values.slice(0, 3).filter((v, i) => OWN_PEN_HEX[i] !== v).length, 3)
     assert.match(await editor().innerText(), /Cell color page 1 has no usable color at the matching button, so pen colors 4, 5, 6, 7, 8, 9 keep SudokuPad's own/)
-    // Picking a pen color by hand takes it off the list; the others stay on it.
     await pick('4', FOUR.hex)
     assert.match(await editor().innerText(), /pen colors 5, 6, 7, 8, 9 keep SudokuPad's own/)
-    // Saved as Custom and opened again, the note still names the page the colors came from.
     await closeExtrasEditorWith(p, 'Save')
     await openExtrasEditor(p)
     assert.equal(await presetShown(), 'custom')
@@ -375,8 +367,7 @@ describe('Pen Tool Extras: injected after Start Puzzle', { concurrency: false },
   it('pen buttons line up with the cell color page\'s buttons: a colored index 0 shifts nothing, and the darkest grey is black', async () => {
     // Index 0 holds a near-white color; pen N must take index N, whatever index 0 holds.
     const cells = ['rgb(250, 250, 250)', 'rgb(204, 51, 17)', 'rgb(17, 119, 51)', 'rgb(0, 68, 136)', 'rgb(187, 85, 0)', 'rgb(0, 153, 136)', 'rgb(100, 100, 100)', 'rgb(136, 136, 34)', 'rgb(238, 153, 170)', 'rgb(120, 80, 200)']
-    // The pens for indexes 1-9: each cell color darkened (the grey at index 6 is the only
-    // grey, so it is black), typed out as the expected result.
+    // Each cell color darkened by the script; the only grey, at index 6, is black.
     const pens = ['#8d1a00', '#004f1d', '#002b5b', '#7e3700', '#00675b', '#000000', '#5b5b00', '#ad5f70', '#54249c']
     await read((cells) => {
       const t = Framework.app.tools.colour
@@ -388,8 +379,6 @@ describe('Pen Tool Extras: injected after Start Puzzle', { concurrency: false },
     await restoreDefaults()
     await closeExtrasEditorWith(p, 'Save')
     await p.click('#control-colour')
-    // A cell button shows the page's color at its data-key: its data-value names the color key,
-    // and that key's `--cell-color-<key>` variable is the color it shows.
     const cellButtons = () => read(() => [1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => {
       const key = /** @type {HTMLElement} */ (document.querySelector(`.tool-colour button[data-key="${n}"]`)).dataset.value
       return window.getComputedStyle(document.documentElement).getPropertyValue(`--cell-color-${key}`).trim()
@@ -493,7 +482,6 @@ describe('Pen Tool Extras: injected after Start Puzzle', { concurrency: false },
     })
 
     it('the widths hold whichever stylesheet loads last', async () => {
-      // The tool\'s own stylesheet is added again after the script\'s.
       await read(() => {
         const css = document.createElement('style')
         css.textContent = '.cell-pen { stroke-width: 5 } .pen-3, .pen-4, .pen-b, .pen-c { stroke-width: 2.5 }'
@@ -605,17 +593,14 @@ describe('Pen Tool Extras: injected after Start Puzzle', { concurrency: false },
 
     it('the context menu is suppressed during a hold on a pen color button, and not over the undo button or a quick press', async () => {
       const button4 = '.tool-pen button[data-value="4"]'
-      // A quick press (released before the delay) keeps its menu.
       await press(4, 'right')
       await p.mouse.up({ button: 'right' })
       assert.equal(await menuAllowed(button4), true)
-      // Press still going: the menu is suppressed over the held button, and only there.
       await press(4, 'right')
       assert.equal(await menuAllowed(button4), false)
       assert.equal(await menuAllowed('#control-undo'), true)
       assert.equal(await menuAllowed('.tool-pen button[data-control="delete"]'), true)
-      // The hold has run its course and the button is released over a picker, where Windows
-      // opens the menu: it is suppressed there, and no longer once a later press starts elsewhere.
+      // Windows opens the menu on the release over a picker: it is suppressed there, and no longer once a later press starts elsewhere.
       assert.equal(await settle(pickerCount, 9, HOLD_WAIT_MS, HOLD_QUIET_MS), 9)
       await p.mouse.up({ button: 'right' })
       assert.equal(await menuAllowed('.tool-pen .pen-tool-extras-picker input'), false)
@@ -656,7 +641,6 @@ describe('Pen Tool Extras: injected after Start Puzzle', { concurrency: false },
       assert.equal(await settle(() => swatch(4), FOUR.rgb), FOUR.rgb)
       assert.deepEqual(await settle(allStrokes(4), [FOUR.rgb]), [FOUR.rgb])
       assert.deepEqual(await saved(), { ...toObject(PAGE_PENS[0]), 4: FOUR.hex })
-      // The edit saves the colors only: no thickness is written, and the lines keep SudokuPad's 5.
       assert.equal(await read((k) => Framework.getData(k), THICKNESS_KEY), null)
       assert.equal(await read(() => window.getComputedStyle(document.querySelector('#cell-pen .cell-pen.pencolor-4:not(.pen-5)')).strokeWidth), '5px')
       assert.equal(await undoDepth(p), depth)
@@ -793,7 +777,6 @@ describe('Pen Tool Extras: injected after Start Puzzle', { concurrency: false },
       }
     })
 
-    // Runs before the checks after this group.
     after(async () => {
       await leaveEditMode()
       // Put back the installed colors for the checks below.
@@ -837,15 +820,13 @@ describe('the color tool is not ready yet', { concurrency: false }, () => {
       await openExtrasEditor(p)
       const editor = p.locator(EXTRAS_EDITOR)
       assert.deepEqual(await editor.locator('input[type=color]').evaluateAll((/** @type {HTMLInputElement[]} */ es) => es.map((e) => e.value)), OWN_PEN_HEX)
-      // The unsaved colors are shown first and cannot be picked, so SudokuPad colors stays pickable.
       assert.deepEqual(await editor.locator('select[data-role="color-choice"] option').evaluateAll((/** @type {HTMLOptionElement[]} */ os) => os.map((o) => [o.value, o.disabled])), [['unsaved', true], ['sudokupad', false]])
       assert.equal(await editor.locator('select[data-role="color-choice"]').evaluate((/** @type {HTMLSelectElement} */ el) => el.value), 'unsaved')
-      // With no page 1 to read, Restore defaults gives SudokuPad colors.
       await dialogButton(p, 'Restore defaults').click()
       assert.equal(await editor.locator('select[data-role="color-choice"]').evaluate((/** @type {HTMLSelectElement} */ el) => el.value), 'sudokupad')
       await closeExtrasEditorWith(p, 'Cancel')
       await putBackRemovedPalette(p)
-      // The save gave up, so a palette that comes late saves nothing until the next page load. The check is that nothing happens, so this one is a sleep past the 100 ms poll.
+      // The save gave up, so a late palette saves nothing until the next load: a "nothing happens" sleep past the 100 ms poll.
       await sleep(1500)
       assert.equal(await p.evaluate((k) => Framework.getData(k), DATA_KEY), null)
       assert.deepEqual(await pens(), OWN_PEN_HEX)
@@ -865,7 +846,7 @@ describe('the color tool is not ready yet', { concurrency: false }, () => {
       const own = { ...toObject(OWN_PEN_HEX), preset: 'sudokupad' }
       assert.deepEqual(await p.evaluate((k) => Framework.getData(k), DATA_KEY), own)
       await putBackRemovedPalette(p)
-      // The script polls every 100ms, so by 1.5s it has seen the tool and decided; the check is that nothing then replaced the saved colors.
+      // A "nothing happened" sleep: the script polls every 100 ms, so by 1.5 s it has seen the tool and decided.
       await sleep(1500)
       assert.deepEqual(await p.evaluate((k) => Framework.getData(k), DATA_KEY), own)
     } finally {
@@ -881,7 +862,6 @@ describe('the color tool is not ready yet', { concurrency: false }, () => {
       await p.locator('#control-pen').waitFor({ state: 'visible' })
       await setSlider(p, '#pen-tool-extras-thickness', 11)
       await putBackRemovedPalette(p)
-      // The script polls every 100 ms and then saves darker page 1; wait for it.
       const pen1 = () => p.evaluate(() => window.getComputedStyle(document.documentElement).getPropertyValue('--puzzle-pencolor-1').trim())
       assert.equal(await settle(pen1, PAGE_PENS[0][0]), PAGE_PENS[0][0])
       assert.equal(await probeStrokeWidth(p, 1, '#svgrenderer'), 11)
@@ -898,8 +878,7 @@ describe('the color tool is not ready yet', { concurrency: false }, () => {
       await p.locator(`${EXTRAS_EDITOR} input[data-key="4"]`).fill(FOUR.hex)
       await closeExtrasEditorWith(p, 'Save')
       await putBackRemovedPalette(p)
-      // The script polls every 100ms, so by 1.5s it has seen the tool and decided; the check is
-      // that nothing then replaced the saved colors.
+      // A "nothing happened" sleep: the script polls every 100 ms, so by 1.5 s it has seen the tool and decided.
       await sleep(1500)
       const pens = await p.evaluate(() => [1, 4].map((n) => window.getComputedStyle(document.documentElement).getPropertyValue(`--puzzle-pencolor-${n}`).trim()))
       assert.deepEqual(pens, [OWN_PEN_HEX[0], FOUR.hex])

@@ -1,5 +1,3 @@
-// `npm run look --screenshot` takes its picture with the picture options (live/README.md § The picture options): a run that leaves a cell selected
-// writes the same bytes as one that selects nothing, whatever time SudokuPad's timer has reached, which only holds while `look` quiets the page before the picture.
 import { after, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
@@ -27,7 +25,6 @@ describe('npm run look --screenshot', () => {
 
   it('writes the same picture when SudokuPad\'s timer in the header has moved on', () => {
     const plain = lookAt('sooner', 'return 1')
-    // An hour on, which setStartTime redraws at once: a time the other run cannot show, however slow the machine.
     const later = lookAt('later', 'Framework.app.timer.setStartTime(Date.now() - 3600000); return 1')
     assert.ok(plain.equals(later), 'the timer is in the picture')
   })

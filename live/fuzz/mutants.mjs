@@ -1,6 +1,4 @@
-// Mutants of the scripts (#723): each is one standard mutation operator applied to one place of a script's text, in memory, as a planted bug that no author chose. The families are
-// the ones real faults couple to (Just et al., FSE 2014): relational (`<` to `<=`, `===` to `!==`, ...), conditional (a tested condition negated, `&&` and `||` swapped) and statement
-// deletion (a call, assignment or update statement dropped). Found on the script's AST with acorn; the files on disk never change. Not a check itself.
+// Mutants of the scripts: each is one standard mutation operator applied to one place of a script's text, in memory; the files on disk never change. The families are the ones real faults couple to (Just et al., FSE 2014): relational (`<` to `<=`, `===` to `!==`, ...), conditional (a tested condition negated, `&&` and `||` swapped) and statement deletion (a call, assignment or update statement dropped). Not a check itself.
 import { parse } from 'acorn'
 import { SCRIPT_FILES, scriptSource } from '../session.mjs'
 import { invisibility, REVIEWED, stringsOf, walk } from './invisible.mjs'
@@ -27,8 +25,7 @@ const isIife = (expression) => expression.type === 'CallExpression' && /^(?:Arro
 
 const snippet = (text) => { const one = text.replace(/\s+/g, ' '); return one.length > 50 ? `${one.slice(0, 47)}...` : one }
 
-// Every mutant of the script `file` whose text is `code`: `{ id, file, family, start, end, reachAt, original, text, line, description, invisible }`, `invisible` saying why no player could see it (`invisible.mjs`) or undefined, the edit being `code.slice(start, end)` (`original`) replaced
-// by `text`. `reachAt` is the offset coverage is asked about: V8 counts a logical operator with its right-hand side, which runs only when the swap matters, so a swap is reached where its expression starts.
+// Every mutant of `file`'s text `code`. The edit is `code.slice(start, end)` (`original`) replaced by `text`; `invisible` says why no player could see it (`invisible.mjs`), or is undefined. `reachAt` is the offset coverage is asked about: V8 counts a logical operator with its right-hand side, which runs only when the swap matters, so a swap is reached where its expression starts.
 /** @param {string} file @param {string} code @returns {Mutant[]} */
 export function mutantsOf (file, code) {
   /** @type {{ family: string, start: number, end: number, text: string, line: number, reachAt: number, invisible?: string }[]} */
@@ -54,7 +51,6 @@ export function mutantsOf (file, code) {
   return edits.map((e) => ({ ...e, invisible: reviewed(e) ? 'reviewed' : e.invisible, id: `mutant:${file}:${e.start}-${e.end}:${e.family}`, file, original: code.slice(e.start, e.end), description: `line ${e.line}: ${e.family}, \`${snippet(code.slice(e.start, e.end))}\` becomes \`${snippet(e.text)}\`` }))
 }
 
-// Whether `coverage` (`coverage.mjs`) saw the mutant's code run, asked at its `reachAt`.
 /** @type {(coverage: { ranAt: (file: string, offset: number) => boolean | null }, mutant: Mutant) => boolean | null} */
 export const mutantReached = (coverage, mutant) => coverage.ranAt(mutant.file, mutant.reachAt)
 
@@ -92,8 +88,7 @@ export function seededRandom (seed) {
   }
 }
 
-// `count` of `candidates`, the same ones for the same seed: each family in turn gets one, so no family (statement deletions are the most) fills the sample, and a family that
-// runs out leaves its share to the others. In the order they were drawn.
+// The same sample for the same seed, in the order drawn: each family in turn gets one, so no family (statement deletions are the most) fills the sample, and a family that runs out leaves its share to the others.
 /** @template {{ family: string }} T @param {T[]} candidates @param {number} count @param {number} seed @returns {T[]} */
 export function sampleMutants (candidates, count, seed) {
   const random = seededRandom(seed)

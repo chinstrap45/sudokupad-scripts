@@ -35,8 +35,7 @@ const CORNER_CYCLE = {
 // of an edge click (SudokuPad's edge zone reaches 0.57 along the side from the midpoint).
 export const CORNER_RADIUS = 0.2
 
-// On a big grid the cells are small, and a zone in cell units shrinks with them: at a 40 px cell 0.2 is 8 px. Both zones are held to at least this many screen pixels (Excalidraw and tldraw keep their
-// hit margin a constant size on screen too), and each stops at a cap: an edge click 0.3 from a corner stays an edge, and a centre line and the edge line beside it (0.5 apart) never both hit.
+// A zone in cell units shrinks with the cells: at a 40 px cell 0.2 is 8 px. Both zones are held to at least this many screen pixels (Excalidraw and tldraw keep a constant on-screen hit margin too), each up to a cap: an edge click 0.3 from a corner stays an edge, and a centre line and the edge line beside it (0.5 apart) never both hit.
 export const HIT_FLOOR_PX = 10
 
 export const CORNER_RADIUS_MAX = 0.3
@@ -67,7 +66,6 @@ const DOT_RADIUS_PER_HALF_SIZE = 0.65
 // A pen stroke has no fill, so the dot is filled in its pen's color by the color character it was stored with, on every page.
 export const DOT_FILL_CSS = [...COLOR_CHARS].map(([c, { number }]) => `:root:root .cell-pen.pen-${CELL_CYCLE.values.dot}.pencolor-${c} { fill: var(--puzzle-pencolor-${number}); }`).join('\n')
 
-// The shape each added value draws.
 /** @type {Map<string, string>} */
 const ADDED_MARKS = new Map([
   ...Object.values(EDGES).flatMap(({ added, directions }) =>
@@ -104,7 +102,7 @@ function planCycleClick (cycle, valueOf, present, settings) {
   }
 }
 
-// The marks a click at one place steps through: the cell that stores them, every value of theirs, and `plan(present, settings)`, the click's step. `valueOf` maps each type of `cycle` to its pen value.
+// `valueOf` maps each type of `cycle` to its pen value.
 function marksOf (cell, cycle, valueOf) {
   return { cell, values: Object.values(valueOf), plan: (present, settings) => planCycleClick(cycle, valueOf, present, settings) }
 }
@@ -222,9 +220,9 @@ export function holdsMark (marks) {
   return marks.values.some((value) => penValuesOf(marks.cell).includes(value))
 }
 
-// The marks a click at `point` reaches, for the click and the erase alike: `marks` is marksOf's `{ cell, values, plan }`, or null.
+// The marks a click or an erase at `point` reaches: `marks` is marksOf's result, or null.
 // A grid corner within `radius` is checked first, and taken when `takesCorner(marks)` says so: `corner` is then true, and SudokuPad's own click does not run.
-// Otherwise `corner` is false and `queued` is what `stockActs(point)`, SudokuPad's own click there, queued, null when it queued nothing.
+// Otherwise `queued` is what SudokuPad's own click there (`stockActs(point)`) queued, null when it queued nothing.
 /**
  * @param {Rc} point
  * @param {{ grid: any, radius: number, takesCorner: (marks: HeldMarks) => boolean, stockActs: (point: Rc) => Act[] | null }} options

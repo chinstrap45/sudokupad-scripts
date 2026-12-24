@@ -33,7 +33,6 @@ describe('UI Tweaks tab: injected after Start Puzzle', { concurrency: false }, (
   })
   after(async () => { await context.close() })
 
-  // Records each Tab keydown's repeat flag and whether it was prevented once every listener has run, in a fresh list.
   const watchTab = () => p.evaluate(() => {
     window.__held = []
     if (window.__watchingTab) return
@@ -137,8 +136,6 @@ describe('the Tab binding is not found', () => {
   })
 })
 
-// The letter tool's key list is missing before the script loads: the letter key handling is off, so SudokuPad's own Tab toggle works, and its "/" does.
-// The snippet runs ahead of the script's own startup check and puts the list back after it.
 describe('SudokuPad has no ToolLetter.tool.keyHandlers', { concurrency: false }, () => {
   let context, p, errors
   const warned = []
@@ -184,7 +181,6 @@ describe('SudokuPad has no ToolLetter.tool.keyHandlers', { concurrency: false },
   })
 })
 
-// Each of these breaks one SudokuPad internal at startup or after it, and the script's guard turns off only what needs it.
 describe('SudokuPad has no Framework.getData', { concurrency: false }, () => {
   let context, p, errors
   const warned = []

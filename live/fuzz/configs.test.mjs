@@ -3,7 +3,6 @@ import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
 import { CONFIGS, configNames, configOptions } from './configs.mjs'
 
-// A browser path with no browser in it: a command that got as far as starting Chromium fails on that, not on the name it was given.
 const NO_BROWSER = { ...process.env, PLAYWRIGHT_BROWSERS_PATH: '/nonexistent-playwright-browsers' }
 const runCommand = (file, args) => spawnSync(process.execPath, [new URL(file, import.meta.url).pathname, ...args], { encoding: 'utf8', timeout: 20000, env: NO_BROWSER })
 

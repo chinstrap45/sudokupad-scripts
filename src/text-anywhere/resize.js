@@ -2,11 +2,10 @@ import { PRIMARY_BUTTON, PRIMARY_HELD } from '../../lib/basics.js'
 import { autoSized, resizedNote } from './geometry.js'
 import { NOTE_ELEMENT, boardMap, contentBox, cornerCursor, cornerPoint, eventPoint, holdCursor } from './page.js'
 
-// A drag of a resize handle, and a double click that resets the size.
 /** @param {import('./types.js').Deps} deps */
 export function createResize ({ state, parts }) {
   const resizedIndex = () => state.textBox ? state.textBox.index : state.selected.length === 1 ? state.selected[0] : null
-  // A press on a handle, with any button, keeps the note's focus and never reaches SudokuPad; only the left button resizes.
+  // Any button's press on a handle keeps the note's focus and never reaches SudokuPad; only the left resizes.
   function startResize (event, corner) {
     event.preventDefault()
     event.stopPropagation()
@@ -28,8 +27,7 @@ export function createResize ({ state, parts }) {
     state.resizing = { index, note, corner, anchor, offset: [grabbed[0] - x, grabbed[1] - y], autoSize, to: null }
     holdCursor(cornerCursor(corner))
   }
-  // The size in board units the note has with no box, measured live because a typed or resized note's stored size is stale. Clearing the box styles for one synchronous
-  // read paints nothing between, but resets the scroll, so it is put back.
+  // Measured live: a typed or resized note's stored size is stale. Clearing the box styles for one synchronous read paints nothing but resets the scroll, so it is put back.
   function unresizedSize (element, unit, scale) {
     const { style } = element
     const kept = ['width', 'height', 'maxWidth', 'maxHeight'].map((name) => [name, style[name]])
@@ -80,7 +78,7 @@ export function createResize ({ state, parts }) {
     if (cancelled || state.textBox || String(state.puzzleNotes[index]?.box) === String(note.box)) return
     // The note as it was at the press is the notes before the resize; the drag's moves changed only it.
     const map = boardMap()
-    // With no screen matrix the resize cannot be placed or saved, so the note goes back as it was at the press, as a lost pointer does.
+    // No screen matrix: the resize cannot be placed or saved, so the note goes back as it was at the press.
     if (!map) return parts.noteList.writeNote(index, note)
     const before = state.puzzleNotes.slice()
     before[index] = note

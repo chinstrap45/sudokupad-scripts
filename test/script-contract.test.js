@@ -10,9 +10,6 @@ const { startScript, withScript } = require('./unit-start.js')
 const { headerVersion, headerField } = require('../userscript-header.js')
 const { scriptFromSrc } = require('./script-from-src.js')
 
-// The startup promises every script makes, checked once for each file `scriptFiles()` lists, and the header promises, for every
-// published script. Each script's own test file keeps its table of which internal holds back which feature; this file holds what is
-// the same for all of them.
 const startOnPage = (file, framework) => startScript(scriptFromSrc(file), { ...pageStandIn(), Framework: framework }).warnings
 
 // A literal, not site-pages.js's RAW, so the headers and RAW are each checked against it rather than against each other.
@@ -42,8 +39,7 @@ for (const file of publishedScriptFiles()) {
   })
 }
 
-// A new @namespace installs a second copy beside the old (docs/research/tooling/tampermonkey-in-playwright.md), so each script keeps the one
-// its installed copies have, which the frozen handover (color-by-digit.user.js) carries too.
+// A new @namespace installs a second copy beside the old (docs/research/tooling/tampermonkey-in-playwright.md), so each script keeps the one its installed copies have.
 for (const file of scriptFiles()) {
   test(`${file}: @namespace is the one installed copies were given`, () => {
     assert.equal(headerField(fs.readFileSync(path.join(__dirname, '..', file), 'utf8'), 'namespace'), 'https://github.com/caneff/sudokupad-scripts')
@@ -71,7 +67,7 @@ for (const file of scriptFiles()) {
     assert.deepEqual(startOnPage(file, undefined), [])
   })
 
-  // Tampermonkey can run a script before SudokuPad's deferred scripts have run (#1641).
+  // Tampermonkey can run a script before SudokuPad's deferred scripts have run.
   test(`${id}: run before Framework exists, the script starts at DOMContentLoaded`, async () => {
     const added = []
     const page = pageStandIn()
@@ -91,7 +87,6 @@ for (const file of scriptFiles()) {
     for (const warning of warnings) assert.ok(warning.startsWith(`${guard}: `), warning)
   })
 
-  // The settings wiring rule (lib/settings-dialog.js): the settings feature never needs getApp.
   test(`${id}: a Framework without getApp but with every settings call still gets the settings entry`, () => {
     const added = []
     const framework = {
@@ -121,10 +116,9 @@ for (const file of scriptFiles()) {
     })
   })
 
-  // A feature that needs no internal (`needs: {}`) has none to lack: it turns itself off only when its own work fails. A `late` feature's
-  // internals are read by its `whenPresent` after a wait, not by the start's probe.
+  // A `late` feature's internals are read by its `whenPresent` after a wait, not by the start's probe.
   test(`${id}: every feature that needs an internal can be lacking, so a Framework with nothing turns each one off`, () => {
-    // A warning is `<id>: <label>, <label> skipped because ...`; a label counts only as a whole name in that list, so 'settings' is not found inside 'saved notes and settings'.
+    // A label counts only as a whole name in the warning's list, so 'settings' is not found inside 'saved notes and settings'.
     const named = startOnPage(file, {}).flatMap((warning) => warning.slice(guard.length + 2).split(' skipped because ')[0].split(', '))
     for (const [name, { label }] of Object.entries(FEATURES).filter(([, { needs, late }]) => Object.keys(needs).length > 0 && !late)) assert.ok(named.includes(label), `no warning turns ${name} (${label}) off`)
   })

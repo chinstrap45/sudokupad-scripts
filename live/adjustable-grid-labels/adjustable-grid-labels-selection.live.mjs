@@ -81,7 +81,6 @@ describe('Adjustable Grid Labels\' selection highlight', { concurrency: false },
         const depth = across(b, b.side)
         assert.ok(bandBoxes.some((box) => across(box, b.side).every((v, i) => full(v, depth[i]))), `${b.side} band is a label band's whole depth`)
       }
-      // Moving the mouse elsewhere leaves the band on the selection.
       await p.mouse.move(...await gridPoint(p, [6.5, 7.5]), { steps: 4 })
       await p.waitForTimeout(300) // "nothing happened" check: the band does not follow the mouse
       assert.deepEqual(await banded(p), { bottom: [3], left: [2], right: [2], top: [3] })
@@ -130,7 +129,6 @@ describe('Adjustable Grid Labels\' selection highlight', { concurrency: false },
       await clickCell(p, 6, 1)
       await bandsAre(p, 4)
       await p.keyboard.press('Control+z')
-      // Undo of a selection alone changes the selection, and the band is on whatever SudokuPad's selection now is.
       await readUntil(() => selected(p), (cells) => JSON.stringify(cells) !== '[[6,1]]')
       await bandsFollowSelection(p)
     })
@@ -177,7 +175,7 @@ describe('Adjustable Grid Labels\' selection highlight', { concurrency: false },
     it('a page that turns dark after the load gives a selection band the dark page\'s fill, not the cached light one', async () => {
       await p.evaluate((name) => {
         document.body.style.setProperty(name, '#000', 'important')
-        // The labels look at the page again on a change of its elements, not of an attribute.
+        // An added style element is what makes the labels look at the page again.
         document.head.append(document.createElement('style'))
       }, DARK_PAGE_COLOR_VAR)
       await readUntil(() => p.locator(`#${FRAME_ID}`).count(), (count) => count === 1)
@@ -251,7 +249,7 @@ describe('Adjustable Grid Labels\' selection highlight', { concurrency: false },
     it('a press on the board outside every cell clears the mark', async () => {
       await penPress([4.5, 4.5])
       await marked([4], [4])
-      // Past the grid's corner and over a cell from any edge's middle, so the pen marks nothing there either (docs/research/sudokupad-pen-edge-marks.md).
+      // SudokuPad's pen marks nothing here (docs/research/sudokupad-pen-edge-marks.md).
       await p.mouse.click(...await gridPoint(p, [-0.6, -0.6]))
       await bandsAre(p, 0)
     })
@@ -365,7 +363,6 @@ describe('Adjustable Grid Labels\' selection highlight', { concurrency: false },
       await openScriptDialog(p, 'Adjustable Grid Labels', DIALOG)
       await dialogButton(p, 'Restore defaults').click()
       await closeDialogWith(p, 'Save', DIALOG)
-      // The defaults are 2 sides, the top and the left (#1519).
       await bandsFollowSelection(p, ['left', 'top'])
       assert.equal(await p.locator(BANDS).count(), 2)
     })
@@ -417,7 +414,7 @@ describe('Adjustable Grid Labels\' selection highlight', { concurrency: false },
       await p.keyboard.press('ArrowDown')
       await readUntil(() => selected(p), (cells) => JSON.stringify(cells) === '[[4,3]]')
       assert.equal(await p.locator(BANDS).count(), 0)
-      // The highlight's press listener reads the board's element on every press; SudokuPad reads it on none off the board. No read means it is not listening.
+      // The highlight's press listener reads the board's element on every press and SudokuPad on none off the board, so no read means it is not listening.
       const reads = await p.evaluate(() => {
         const renderer = Framework.app.svgRenderer
         const original = renderer.getElem

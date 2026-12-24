@@ -1,9 +1,8 @@
-// What "working" means for each script in a fuzz run, a rule or more per script, and some for every script at once (#590 Q10, #594, #677), as pure functions over page snapshots.
+// What "working" means for each script in a fuzz run, as pure functions over page snapshots.
 // The engine (`engine.mjs`) checks every rule after every action; `page-state.mjs` reads a snapshot's `page`. Not a check itself.
 //
 // A rule is `{ name, check({ now, before, action, earlier }) }`: `now` is the snapshot after the action, `before` the one before it and `action` the action's
 // kind (`actions.mjs`); `earlier` is the step before that, `{ action, before, earlier }` with its own `earlier` (the step before it, without one of its own), or null for the first. It returns one readable line per violation; none means the rule holds. A snapshot's `page` is:
-//   undoDepth     how many steps SudokuPad's undo stack holds
 //   cells         SudokuPad's serialized state of every cell, in row order: '' for a cell that holds nothing
 //   penState      one `pen-<value> pencolor-<color>` per pen entry in the cells, as SudokuPad names the stroke it draws
 //   penDrawn      the same for every stroke on the board
@@ -13,8 +12,7 @@
 //   colorByDigit  { mode: 'On' | 'Off', savedMode, groups: [{ key, digits }], cells: [{ digit, given, colours }] with `colours` the keys the cell holds };
 //                 `mode` is what the button reads, `savedMode` the same word for the mode a load would open with, from what the script has saved
 //   pageColor     the page's background as a computed `rgb(r, g, b)`
-//   rulesPane     the pane that shows the puzzle's rules: { fontPx, ownFontPx, scrollHeight, clientHeight, fontOffsetPx }; null on a puzzle with no rules text (#679)
-//   letterMode    whether the number pad shows letters
+//   rulesPane     the pane that shows the puzzle's rules: { fontPx, ownFontPx, scrollHeight, clientHeight, fontOffsetPx }; null on a puzzle with no rules text
 //   penTool       { selected, lineMode } of Pen Tool Extras' pen while the pen tool is current; null otherwise (SudokuPad leaves the pen tool after a reload, so a reload compares it only if that changes)
 //   penColors     the nine pen colors, `--puzzle-pencolor-N` as computed
 //   noteLooks     { color, background } the Text Anywhere panel shows (the color key marked current, the Background button's `aria-pressed`) while its tool is current with no note selected or open; null otherwise
@@ -37,8 +35,7 @@ const FONT_TOLERANCE_PX = 0.01
 
 // A note's letters and digits alone, after the check box markers a line carries, which are drawn as boxes. The marker is `CHECK_MARK`'s in text-anywhere.user.js: the dash is optional and the box may end the line.
 const wordsOf = (text) => text.replace(/^\s*(?:[-*+] )?\[[ xX]?\](?: |$)/gm, '').replace(/[^\p{L}\p{N}]/gu, '')
-// A note's text without its code fences' language tags, which are not drawn. The two patterns are `FENCE_OPEN` and `FENCE_CLOSE` in text-anywhere.user.js, typed out here
-// because the script does not export them (rules.test.mjs fails when the two differ). For the saved text only: a drawn line that looks like a fence is code.
+// A note's text without its code fences' language tags, which are not drawn. `FENCE_OPEN` and `FENCE_CLOSE` of text-anywhere.user.js, typed out because the script does not export them (rules.test.mjs fails when the two differ). For the saved text only: a drawn line that looks like a fence is code.
 export const FENCE_OPEN = /^```[^\s`]*[ \t]*$/
 export const FENCE_CLOSE = /^```[ \t]*$/
 function withoutLanguageTags (text) {
@@ -68,10 +65,8 @@ export const UNDOING_KINDS = ['undo', 'undo all', 'redo', 'pen drag, undo', 'not
 
 const digitsChanged = (now, before) => now.cells.flatMap((cell, i) => (cell.digit === before.cells[i]?.digit ? [] : [i]))
 
-// What a rule that compares two snapshots reads, leaving out `rulesPane`, which is a measure of the layout and is checked by its own rule.
-// The strokes and the notes are compared as sets: the order they sit in on the page is not something a player sees.
-// When `openNote` is set, `notesDrawn` and `notesSaved` are left out too (#902): an Undo or Redo closes a note open for typing, which moves it from `notesSeen`
-// alone into both, and a note open for typing is no undo step until it closes (AGENTS.md). With no note open, a finished note's text, place, color and size are compared as well.
+// What a rule that compares two snapshots reads. `rulesPane` is left out: a layout measure with its own rule. Strokes and notes are compared as sets: their order on the page is not something a player sees.
+// With `openNote`, `notesDrawn` and `notesSaved` are left out too: an Undo or Redo closes a note open for typing, which moves it from `notesSeen` alone into both, and an open note is no undo step until it closes (AGENTS.md).
 const sorted = (list) => [...list].sort()
 const comparable = (page, openNote) => {
   // The pen and note settings are `reload-changes-nothing`'s: the panel's reading is null while a note is open and an object once an undo or redo has finished it.
@@ -88,15 +83,14 @@ const OPENING_CELL = /^\/\/\/[^/]+$/
 const viewDifferences = (was, now) => Object.keys(was).filter((field) => JSON.stringify(was[field]) !== JSON.stringify(now[field]))
   .map((field) => `${field} was ${JSON.stringify(was[field])} and is now ${JSON.stringify(now[field])}`)
 
-// A cell's serialized state holds SudokuPad's selection flag (`hl`) in its fifth field. SudokuPad saves no progress for a selection, only for the next step that is not one,
-// so a reload can drop the cells selected, as it does for a selection made straight after a Restart (#943). The selection is left out of what a reload must keep.
+// SudokuPad's selection flag (`hl`) is a cell's fifth serialized field. SudokuPad saves no progress for a selection, only for the next step that is not one, so a reload can drop the cells selected: left out of what a reload must keep.
 const CELL_SELECTED_FIELD = 4
 const withoutCellSelection = (page) => ({
   ...page,
   cells: page.cells.map((cell) => cell.split('/').map((field, i) => (i === CELL_SELECTED_FIELD ? '' : field)).join('/').replace(/\/+$/, ''))
 })
 
-// An Undo that takes the colors off the givens shows On as Off on that page only: the saved mode stays, and a reload opens with it (#1496).
+// An Undo that takes the colors off the givens shows On as Off on that page only: the saved mode stays, and a reload opens with it.
 // A press that fails to save leaves the same page, so `mode-change-saved` reads that at the press.
 const BARED_MODE = { On: 'Off' }
 const hasBareGiven = ({ groups, cells }) => cells.some((cell) => cell.given && !groups.some(({ key }) => cell.colours.includes(key)))
@@ -106,10 +100,7 @@ const asReopened = (page) => {
   return bared ? { ...page, colorByDigit: { ...shown, mode: shown.savedMode } } : page
 }
 
-// What a reload must leave as it was, but for that mode. Auto Color Cells colors the entered cells every time the page opens in On mode, as one undo step, so a coloring
-// undone before the reload comes back by design: in those modes the cells' colors (and the serialized cells that hold them) are left out. Not read: the notes
-// (notes-survive-reload counts a note still open for typing), the cells selected, the undo stack depth and the letter pad, none of which a reload promises to keep. Read too: the settings the scripts save
-// (the selected pen, the pen line mode and the pen colors; the note color, background and colors), as the page shows them, since a deleted save shows only after a reload (#935).
+// What a reload must leave as it was, but for that mode. Auto Color Cells colors the entered cells every time the page opens in On mode, as one undo step, so a coloring undone before the reload comes back by design: in those modes the cells' colors (and the serialized cells that hold them) are left out. Not read: the notes (notes-survive-reload's), the cells selected, the undo depth and the letter pad, which a reload does not promise to keep. Read too: the settings the scripts save, as the page shows them, since a deleted save shows only after a reload.
 const reloadView = (page) => {
   const { mode, groups, cells } = page.colorByDigit
   const shown = withoutCellSelection(page)
@@ -131,10 +122,7 @@ export function rulesPaneFits (pane) {
 export const RULES = [
   {
     name: 'undo-to-start',
-    // All scripts: SudokuPad's own start is a board with nothing but its givens, which its serialized state leaves out. Pen strokes and cell colors ride the undo
-    // stack, so what is drawn goes too; Text Anywhere's notes are not read here (a note's undo mark is an invisible stroke that goes with the rest). Two exceptions: Auto Color Cells' coloring of an unplayed puzzle is the board Undo
-    // rebuilds from, so in On mode a given may hold colors and nothing else; and a cell's selection flag is left out, since a reload brings back the cells
-    // SudokuPad saved as selected with an empty undo stack (#1788), and a selection is no board content.
+    // All scripts: SudokuPad's own start is a board with nothing but its givens, which its serialized state leaves out. Pen strokes and cell colors ride the undo stack, so what is drawn goes too; Text Anywhere's notes are not read here. Two exceptions: Auto Color Cells' coloring of an unplayed puzzle is the board Undo rebuilds from, so in On mode a given may hold colors and nothing else; and a cell's selection flag is left out, since a reload brings back the cells SudokuPad saved as selected with an empty undo stack.
     check: ({ now }) => {
       if (now.page.undoDepth !== 0) return []
       const { mode, cells } = now.page.colorByDigit
@@ -198,9 +186,7 @@ export const RULES = [
   },
   {
     name: 'undo-redo-restores',
-    // All scripts: a redo straight after an undo puts the page back as it was before the undo, as `comparable` reads it. Read only when the undo took some steps off the stack and the
-    // redo put the same number back: an undo on an empty stack does nothing and leaves the redo stack for the next redo, and an undo that also drops SudokuPad's selection
-    // entry gets back only the rest.
+    // All scripts: a redo straight after an undo puts the page back as it was before the undo, as `comparable` reads it. Read only when the undo took steps off the stack and the redo put the same number back: an undo on an empty stack leaves the redo stack for the next redo, and an undo that also drops SudokuPad's selection entry gets back only the rest.
     check: ({ now, before, action, earlier }) => {
       if (action !== 'redo' || earlier?.action !== 'undo') return []
       const took = earlier.before.page.undoDepth - before.page.undoDepth
@@ -211,7 +197,7 @@ export const RULES = [
   },
   {
     name: 'mode-change-saved',
-    // Auto Color Cells: a mode change is saved as it is made. An Undo (a Restart's own among them) may move the button and keep the saved mode (#1496), and a reload
+    // Auto Color Cells: a mode change is saved as it is made. An Undo (a Restart's own among them) may move the button and keep the saved mode, and a reload
     // is `reload-changes-nothing`'s.
     check: ({ now, before, action }) => {
       if (UNDOING_KINDS.includes(action) || action === 'restart' || action === 'reload') return []
@@ -222,7 +208,7 @@ export const RULES = [
   },
   {
     name: 'undo-keeps-mode',
-    // Auto Color Cells: an Undo moves the mode button only with the coloring it takes back (#1496). A mode press that left no undo step is not the Undo's to take
+    // Auto Color Cells: an Undo moves the mode button only with the coloring it takes back. A mode press that left no undo step is not the Undo's to take
     // back, an Undo of another step takes no color off a board that holds none, and a mode press enters no digit. The Undo straight after a Restart brings back a
     // whole board. `undo all` is not read: its steps together can end on the colors they began with.
     check: ({ now, before, action, earlier }) => {
@@ -248,7 +234,7 @@ export const RULES = [
     name: 'digit-cells-colored',
     // Auto Color Cells: in On mode a cell that has an entered digit holds its group's color. Checked on the cells whose digit just changed and, when the
     // mode or the groups (a profile switch, a saved dialog) just changed, on every cell, except after an Undo or Redo: it brings back a board as it was, hand-colored cells
-    // included (#1143). A color taken off by hand with the color tool is the player's, and stays.
+    // included. A color taken off by hand with the color tool is the player's, and stays.
     check: ({ now, before, action }) => {
       const { mode, groups, cells } = now.page.colorByDigit
       if (!colorsCells(mode)) return []
@@ -287,8 +273,7 @@ export const RULES = [
   },
   {
     name: 'ui-tweaks-off-note-empty',
-    // UI Tweaks: the dialog's off-note says which features are off, so it is empty on a healthy page (a page with a feature off shows a notice, which fails the run before any rule).
-    // Read only after a UI Tweaks dialog action: `uiTweaksOffNote` keeps its last reading, which no other action refreshes.
+    // UI Tweaks: the dialog's off-note says which features are off, so it is empty on a healthy page. Read only after a UI Tweaks dialog action: `uiTweaksOffNote` keeps its last reading, which no other action refreshes.
     check: ({ now, action }) => {
       if (action !== 'ui tweaks dialog') return []
       const note = now.page.uiTweaksOffNote

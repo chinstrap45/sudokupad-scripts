@@ -23,15 +23,12 @@ const WARNING = /^pen-tool-extras: /
 const missing = (steps, internal) => new RegExp(`^pen-tool-extras: ${steps} skipped because SudokuPad has no ${internal.replaceAll('.', '\\.')}$`)
 const changed = (step) => new RegExp(`^pen-tool-extras: ${step} skipped because SudokuPad changed: `)
 
-// The script (as built, so semicolons and esbuild's spacing) with `line` put in after `anchor`, which it must hold exactly once, so a moved anchor fails here and not as a quiet pass.
 function planted (anchor, line) {
   assert.equal(script.split(anchor).length, 2, `the script holds ${JSON.stringify(anchor)} once`)
   return script.replace(anchor, anchor + line)
 }
 
-// What each case leaves different: `pageButtonOff` for a page button grayed with the off sentence, `noPageButton` and `noSettings` for a panel without those buttons, `noSliders` for a panel without the
-// sliders, `pulldown` for SudokuPad's line mode pulldown ('hidden' unless the pen panel step is skipped), `edgeAgain` null when a second
-// click on an edge is SudokuPad's own toggle off rather than this script's arrow 'm', `noDrag` for a case that removes what a drag needs.
+// `pulldown` is SudokuPad's line mode pulldown ('hidden' unless the pen panel step is skipped); `edgeAgain` is null when a second click on an edge is SudokuPad's own toggle off rather than this script's arrow 'm'.
 const CASES = [
   { name: 'pen pages missing', off: 'pen pages', warns: missing('pen pages', 'ToolPen.tool.handleToolExit'), pageButtonOff: true, breaks: 'ToolPen.tool.handleToolExit = undefined' },
   { name: 'line preview missing', off: 'line preview, line color pickup', warns: missing('line preview, line color pickup', 'ToolPen.tool.drawLineHint'), noDrag: true, breaks: 'ToolPen.tool.drawLineHint = undefined' },
@@ -45,7 +42,6 @@ const CASES = [
     breaks: `Framework.app.xyToRCExact = undefined
       Framework.getApp().then(() => { delete Framework.app.xyToRCExact })`
   },
-  // Cell color page 1 cannot be read when the install save darkens it.
   {
     name: 'colors',
     off: 'colors',
@@ -53,7 +49,6 @@ const CASES = [
     breaks: `const pages = Framework.app.tools.colour.palette.pages
       pages[0] = new Proxy(pages[0], { get (page, key) { if (key === 'length') throw new TypeError('no length'); return page[key] } })`
   },
-  // SudokuPad builds the pen tool's panel without the element the sliders and the buttons sit beside.
   {
     name: 'panel row',
     off: 'pen panel',
@@ -65,7 +60,6 @@ const CASES = [
     breaks: `new MutationObserver(() => document.querySelectorAll('.penlinemode').forEach((el) => el.classList.replace('penlinemode', 'renamed')))
       .observe(document.documentElement, { childList: true, subtree: true })`
   },
-  // The arrows' own group is the only thing the script asks the renderer for that SudokuPad's pen does not.
   {
     name: 'arrow lines',
     off: 'arrow lines',
@@ -73,7 +67,6 @@ const CASES = [
     breaks: `const renderPart = Framework.app.svgRenderer.renderPart
       Framework.app.svgRenderer.renderPart = function (opts) { if (opts && opts.type === 'g') throw new TypeError('renderPart has no group'); return renderPart.apply(this, arguments) }`
   },
-  // `xyToRCExact` failing only while the right press is handled: the erase is skipped, and the press, the click and the menu are SudokuPad's own.
   {
     name: 'right click',
     off: 'pen erase',
@@ -82,7 +75,6 @@ const CASES = [
       window.addEventListener('pointerdown', (e) => { window.right = e.button === 2 && !window.rightFailed; setTimeout(() => { window.right = false }) }, true)
       Framework.app.xyToRCExact = function () { if (window.right) { window.right = false; window.rightFailed = true; throw new TypeError('xyToRCExact is gone') } return xyToRCExact.apply(this, arguments) }`
   },
-  // A throw in the click wrapper's own code, after SudokuPad's click has queued its actions and before they are sent.
   {
     name: 'click wrapper throws',
     off: 'marks',
@@ -90,7 +82,6 @@ const CASES = [
     edgeAgain: null,
     source: planted('      const plan = marks.plan(penValuesOf(marks.cell), runtime.inForce.marks);\n', "        throw new Error('planted in the click wrapper');\n")
   },
-  // SudokuPad's click queues its actions and never calls `actSend`: marks go off and the click lands as SudokuPad's own, the next one with `actSend` as before.
   {
     name: 'click queues but never sends',
     off: 'marks',
@@ -107,7 +98,6 @@ const CASES = [
         try { return click.apply(this, arguments) } finally { if (hadOwn) this.actSend = own; else delete this.actSend }
       }`
   },
-  // A throw in the render wrapper's own code, after SudokuPad's renderPen has drawn the mark.
   {
     name: 'render wrapper throws',
     off: 'marks',
@@ -115,7 +105,6 @@ const CASES = [
     edgeAgain: null,
     source: planted('  function keepMarksAbove(part, isMark) {\n', "    if (isMark) throw new Error('planted in the render wrapper');\n")
   },
-  // The color tool never holds a palette, so the install save gives up after 10 s, naming what it waited for, and skips only the color save.
   {
     name: 'color tool never ready',
     off: 'color save',
@@ -135,7 +124,6 @@ async function dialogLineOf (p) {
   return line ? line[1].trim() : NOTHING_OFF
 }
 
-// The snippet runs on `Framework.getApp()` before the script's own, so the script's startup check sees the internal already broken.
 const withBreak = (kase) => `;Framework.getApp().then(() => { ${kase.breaks || ''} });\n${kase.source || script}`
 
 const watchWarnings = (warned) => (page, errors) => {
@@ -148,12 +136,10 @@ describe('Pen Tool Extras guard: injected after Start Puzzle', { concurrency: fa
     describe(kase.name, { concurrency: false }, () => {
       let context, p, errors, warned, read
 
-      // A click 2 px inside the top edge of cell (2, 2): an edge click, which SudokuPad stores as its X.
       const clickEdge = async (button = 'left') => {
         const [x, y] = await gridPoint(p, [2, 2.5])
         await p.mouse.click(x, y + 2, { button })
       }
-      // The pen value of each stored entry, without its color character.
       const edgeValues = async () => (await penEntries(p)).map((v) => v.split(':')[1][0])
       const dialogLine = () => dialogLineOf(p)
 
@@ -161,7 +147,6 @@ describe('Pen Tool Extras guard: injected after Start Puzzle', { concurrency: fa
         warned = []
         ;({ context, p, errors } = await extras.open(browser(), {
           scripts: [{ code: withBreak(kase) }],
-          // The case plants its own breakage, so its skip lines are expected: `warned` holds them and is checked.
           expectedSkips: [WARNING],
           seed: watchWarnings(warned),
           // A broken panel may lack the page button, so the tool is opened here.
@@ -175,8 +160,7 @@ describe('Pen Tool Extras guard: injected after Start Puzzle', { concurrency: fa
         await context.close()
       })
 
-      // Some failures show only when the step is used: a page 3 line is drawn, a context menu, an edge click. The panel check
-      // and the color tool wait are the script's own timers (PANEL_CHECK_MS twice and COLOR_TOOL_TIMEOUT_MS), so an infinite quiet window waits them out.
+      // The panel check and the color tool wait are the script's own timers (PANEL_CHECK_MS twice and COLOR_TOOL_TIMEOUT_MS), so an infinite quiet window waits them out.
       const triggerFailure = async () => {
         if (kase.name === 'arrow lines') {
           await p.locator(PAGE_BUTTON).click()
@@ -306,8 +290,6 @@ describe('Pen Tool Extras guard: injected after Start Puzzle', { concurrency: fa
   }
 })
 
-// SudokuPad's own `actSend` throws once, after it has sent a click's actions (a render that fails, say). That throw is SudokuPad's: no
-// step is skipped, and the click is not sent a second time, which would step the mark on again.
 describe('SudokuPad throws after sending a click', { concurrency: false }, () => {
   let context, p, errors, warned, read
   const clickEdge = async () => {
@@ -355,7 +337,6 @@ describe('the pulldown is missing at one look of the panel check only', { concur
   after(async () => { await context.close() })
 
   it('the step stays on and the panel keeps its buttons', async () => {
-    // Out for 1.5 panel checks: the first look (PANEL_CHECK_MS after the removal) misses, and the pulldown is back before the second.
     await p.evaluate(async (ms) => {
       const box = document.querySelector('.tool-pen .penlinemode')
       const parent = box.parentNode
@@ -363,7 +344,7 @@ describe('the pulldown is missing at one look of the panel check only', { concur
       await new Promise((resolve) => setTimeout(resolve, ms))
       parent.prepend(box)
     }, PANEL_CHECK_MS * 1.5)
-    // Past the second look; the check is that nothing is skipped, so this one is a sleep.
+    // A "nothing happened" check past the second look.
     await sleep(PANEL_CHECK_MS * 2)
     assert.deepEqual(warned, [])
     assert.equal(await p.locator(PAGE_BUTTON).count(), 1)

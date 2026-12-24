@@ -1,7 +1,6 @@
 'use strict'
-// The guard records every feature it turns off in the page's localStorage, with the page's URL inside each record (lib/sudokupad.js), so a
-// test that starts a whole script needs both. Requiring this file gives the process an empty storage and a URL; `memoryStorage` makes
-// another storage with the same methods.
+// The guard records each feature it turns off in the page's localStorage, with the page's URL, so a test that starts a whole script needs both:
+// requiring this file sets an empty storage and a URL.
 const memoryStorage = () => {
   const held = new Map()
   return /** @type {Storage} */ ({

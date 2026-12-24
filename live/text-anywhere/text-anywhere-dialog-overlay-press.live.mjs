@@ -7,8 +7,8 @@ import { draw, openPenTool, penEntries } from '../pen.mjs'
 import { openWith, useBrowser } from '../session.mjs'
 import { clickUntil, SETTLE_MS } from '../settle.mjs'
 
-// #1272: Text Anywhere opens its failure report (`report`, here the one for saved notes that cannot be read) straight through Framework.showDialog, not through the shared settings dialog,
-// so a press on its dim background must still leave no pen mark (#1248, #66) while the pen tool is on and Pen Tool Extras is installed.
+// The failure report (`report`) opens straight through Framework.showDialog, not the shared settings dialog, so a press on its dim background
+// must still leave no pen mark with the pen tool on and Pen Tool Extras installed.
 const EXTRAS = 'pen-tool-extras.user.js'
 const browser = useBrowser()
 
@@ -22,8 +22,8 @@ describe("a press on the dim background of Text Anywhere's failure report", { co
   })
   after(async () => { await context?.close() })
 
-  // The report is the only one of its two direct dialogs (this and the Clear confirmation, `confirmClear`) that shows with the pen tool on: Clear's button is in a panel that goes when the tool changes, and SudokuPad ignores a tool pick while a dialog is up.
-  // A puzzle's saved notes that cannot be read are told when the puzzle loads; the page's own `loaded` event is triggered again with the pen tool on, so the report opens over it.
+  // Of the two direct dialogs only the report shows with the pen tool on: Clear's button is in a panel that goes when the tool changes, and SudokuPad
+  // ignores a tool pick while a dialog is up. The page's own `loaded` event is triggered again with the pen tool on, so the report opens over it.
   it('the failure report closes and leaves no pen mark', async () => {
     await textAnywhere.pickTextAnywhere(p)
     await p.evaluate(([k]) => Framework.setData(k, 'not a list {'), [NOTES_PREFIX + await textAnywhere.puzzleKey(p)])

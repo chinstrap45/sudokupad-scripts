@@ -7,10 +7,8 @@ import { penEntries, penValuesNoColor } from '../pen.mjs'
 import { stable } from '../settle.mjs'
 import { useBrowser } from '../session.mjs'
 
-// #1065: SudokuPad calls `clickCell` only for a press that moved less than `App.DoubleInputDistance` (6 px), and a pen line needs about 0.7 of a cell, so a press between the two did
-// nothing. Pen Tool Extras counts such a press as a click when it drew no line and ended on the target it started on.
+// SudokuPad calls `clickCell` only for a press that moved less than `App.DoubleInputDistance` (6 px), and a pen line needs about 0.7 of a cell, so a press between the two did nothing.
 const SLIDE = 7
-// `slide` is the way a slid press moves, along the edge for an edge so it stays on it.
 const TARGETS = {
   'cell centre': { cell: [4, 4], at: (page) => cellCentre(page, 4, 4), cycle: ['5', '6', 'z'], slide: [SLIDE, 0] },
   'edge right of (4,4)': { cell: [3, 3], at: extras.edgeRight, cycle: ['3', 'j', 'h', 'i'], slide: [0, SLIDE] },

@@ -5,7 +5,6 @@ import { toggledCheck } from './markdown.js'
 import { clearAsk, followKept, pressCancelledByDelete } from './note-changes.js'
 import { boardMap, holdCursor, notesLayer } from './page.js'
 
-// The notes held and selected, and what an edit of the whole list does.
 /** @param {import('./types.js').Deps} deps */
 export function createNoteList ({ textTool, state, parts }) {
   const selectedNotes = () => state.selected.map((i) => state.puzzleNotes[i])
@@ -42,7 +41,6 @@ export function createNoteList ({ textTool, state, parts }) {
   function changeSelected (change, continuing) {
     parts.saving.startHold()
     for (const i of state.selected) state.puzzleNotes[i] = change(state.puzzleNotes[i])
-    // A change still going on is saved as it goes, with no mark.
     if (continuing) parts.saving.writeNotes()
     else parts.saving.releaseHeld()
     redraw()

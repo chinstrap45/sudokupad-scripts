@@ -1,4 +1,3 @@
-// The editor dialog's and the profile menu's HTML, drawn from a draft or a profile list.
 import { MENU_ACTIVE_FILL, MENU_ACTIVE_INK, MENU_DIVIDER_HTML, MENU_FOOT_CSS, MENU_ROW_CSS } from '../../lib/arrow-menu.js'
 import { fillWithOpacity, renderColorBlock } from '../../lib/color-block.js'
 import { paletteNoteHtml } from '../../lib/palette.js'
@@ -34,8 +33,7 @@ function renderPad (groups, colors) {
   return `<div data-role="paint">${lines.join('')}</div>`
 }
 
-// The shown page's swatches in the shared color block, its index 0 color after 1 to 9, so it sits on a fourth row
-// beside the 0 key, which the pad puts under 7.
+// The page's index 0 color comes after 1 to 9, so it sits on a fourth row beside the 0 key.
 function renderPaint (groups, pages, shown, brush, colors) {
   return renderColorBlock({
     prefix: CLASS_PREFIX,
@@ -76,10 +74,9 @@ export function renderProfiles (state, colorOf, selected) {
     (full ? `<div class="${CLASS_PREFIX}note" data-role="full-note">${FULL_NOTE}</div>` : '')
 }
 
-// The name column's width: it fits every preloaded name and an ordinary name of about 17 characters (the site's 'Entropic, no blue'),
-// and a longer name is cut with an ellipsis, so no name changes the menu's width.
+// Fits every preloaded name and an ordinary one of about 17 characters (the site's 'Entropic, no blue'); a longer name gets an ellipsis, so no name changes the menu's width.
 const MENU_NAME_EM = 10
-// The room a menu row's focus ring takes around it, which the rows' scroll area would otherwise cut off.
+// The room a menu row's focus ring takes, which the rows' scroll area would otherwise cut off.
 const MENU_RING_PX = 3
 const MENU_ROWS_ROLE = 'menu-rows'
 const MENU_ROWS = `[data-role="${MENU_ROWS_ROLE}"]`
@@ -99,15 +96,14 @@ export function renderMenu (state, colorOf, { edit = true } = {}) {
     return `<div data-role="menu-row" data-act="pick" data-target="cells" data-index="${i}" aria-checked="${active}" style="${MENU_ROW_CSS};cursor:pointer` +
       `${active ? `;background:${MENU_ACTIVE_FILL};color:${MENU_ACTIVE_INK};font-weight:600` : ''}" role="menuitemradio" tabindex="0">${cells}</div>`
   }).join('')
-  // In a window too short for the menu the profile rows alone scroll (`drawMenu` makes the menu a column that they give way in),
-  // so Edit profiles… below them stays in view.
+  // In a window too short for the menu only the profile rows scroll (`drawMenu` makes the menu a column), so Edit profiles… stays in view.
   const foot = `<div data-role="menu-foot">${MENU_DIVIDER_HTML}` +
     `<div role="menuitem" tabindex="0" data-act="edit" style="${MENU_FOOT_CSS}">&#9881; Edit profiles…</div></div>`
   return `<div data-role="${MENU_ROWS_ROLE}" style="min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:${MENU_RING_PX}px;margin:-${MENU_RING_PX}px">${rows}</div>` +
     (edit ? foot : '')
 }
 
-// A redraw of the open menu (an Undo or Redo that moved the mode or the profile) keeps its rows scrolled where they were.
+// A redraw of the open menu (an Undo or Redo moved the mode or the profile) keeps its rows' scroll.
 /**
  * @param {HTMLElement} element
  * @param {string} html

@@ -1,5 +1,4 @@
 /* global Framework */
-// #1291.
 import { afterEach, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { setTimeout as sleep } from 'node:timers/promises'
@@ -20,7 +19,6 @@ const extents = (p) => p.evaluate((groupId) => {
     view: [view.x, view.y, view.width, view.height].join(' ')
   }
 }, GROUP_ID)
-// Art `reach` units past the grid on every side, in SudokuPad's overlay layer, then a redraw as a puzzle load makes it; the fits are counted from here.
 const plant = (p, reach) => p.evaluate((r) => {
   window.__fits = 0
   window.addEventListener('resize', () => { window.__fits += 1 })
@@ -35,7 +33,7 @@ const plant = (p, reach) => p.evaluate((r) => {
 }, reach)
 const redraw = (p) => p.evaluate(() => Framework.app.puzzle.trigger('progressloaded'))
 const fits = (p) => p.evaluate(() => window.__fits)
-// A redraw's fit, if any, is sent in the same task; this is the wait that shows none came.
+// A redraw's fit is sent in the same task; this wait shows none came.
 const QUIET_MS = 500
 const quiet = () => sleep(QUIET_MS)
 
@@ -70,7 +68,6 @@ describe('Adjustable Grid Labels refit the board after a redraw', { concurrency:
   it('a redraw that changes nothing asks for no fit, even when the fit did not hold the labels', async () => {
     let p
     ;({ context, p } = await openWith(browser(), [FILE], { seed: plantEarlierInstall }))
-    // A board that keeps its box whatever SudokuPad's fit asks: the fit does not hold the labels.
     await p.evaluate(() => {
       const board = Framework.app.svgRenderer.getElem()
       const set = board.setAttribute.bind(board)

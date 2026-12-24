@@ -1,5 +1,3 @@
-// The scripts' one section of SudokuPad's settings dialog, on the recorded SudokuPad: with every script and with each one alone, its
-// collapsed state, and the Experimental group in its place when SudokuPad will not take the section.
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { SETTINGS_SCRIPTS } from './scripts.mjs'
@@ -20,8 +18,7 @@ const onPage = async (scripts, body, options) => {
   }
 }
 
-// Opens the settings dialog and reads its groups, top to bottom, waiting until the scripts' entries named `entries` are all there: a
-// script adds its own a moment after the injection.
+// Waits until the scripts' `entries` are all there before reading the groups: a script adds its own a moment after the injection.
 const groupsWith = async (p, entries) => {
   await p.waitForFunction((names) => names.every((name) => Framework.settingsOpts.some((o) => o.content === name)), entries)
   const dialog = await openSettingsDialog(p)

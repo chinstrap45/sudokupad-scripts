@@ -1,4 +1,3 @@
-// `reachFor` on a fake page of boxes: where the fuzz presses a target that is covered, past the window's edge or moving, and when it gives up (#880, #944, #1054, #1060, #1002, #1067, #1068, #1187, #1188).
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { createContext, runInContext } from 'node:vm'
@@ -12,8 +11,6 @@ const OPEN = '.open'
 const timeout = (what) => Object.assign(new Error(`Timeout waiting for ${what}`), { name: 'TimeoutError' })
 const holds = ({ x, y, width, height }, [px, py]) => px >= x && px < x + width && py >= y && py < y + height
 
-// A page of `elements`, the later ones on top: `{ names, x, y, width, height }`, `names` the selectors that find it, `hidden` for one that is laid out but not shown, `gone` for one that is not laid out.
-// `on(event, page)` runs after every mouse event, so a test moves, shows or covers an element when the pointer comes. `events` is every mouse event, and `waits` every wait for a target to show.
 /**
  * @param {any[]} elements
  * @param {(event: string, page: any) => unknown} [on]
@@ -39,7 +36,7 @@ function fakePage (elements, on = () => {}) {
   }
   const topAt = (point) => (holds({ x: 0, y: 0, width: WINDOW[0], height: WINDOW[1] }, point) ? elements.findLast((el) => isShown(el) && holds(el, point)) : undefined)
   const find = (selector) => elements.filter((el) => el.names.some((name) => selector.split(', ').includes(name)))
-  // Playwright sends a function to the page as its text, so one that reads a name of its module fails there, and here. What it answers comes back as a copy.
+  // Playwright sends a function to the page as its text, so one that reads a name of its module fails there, and here.
   const context = createContext({
     window: { innerWidth: WINDOW[0], innerHeight: WINDOW[1] },
     document: {
@@ -69,7 +66,6 @@ function fakePage (elements, on = () => {}) {
         if (state === 'visible') waits.push([selector, ms])
         if (!find(selector).some((el) => state === 'attached' || isShown(el))) throw timeout(selector)
       },
-      // Playwright's own click: at `position` (the middle with none) of the element as it is now, refused when the element does not take the press there.
       click: async ({ position }) => {
         const el = find(selector)[0]
         const point = position ? [el.x + position.x, el.y + position.y] : [el.x + el.width / 2, el.y + el.height / 2]
@@ -86,7 +82,6 @@ const reach = (page) => reachFor(page, { layer: LAYER, notes: NOTE, open: OPEN, 
 const box = (name, x, y, width, height, more) => ({ names: [name], x, y, width, height, ...more })
 const note = (x, y, width, height) => ({ names: [NOTE, LAYER], x, y, width, height })
 const named = (page, name) => page.events.filter(([event]) => event === name).map(([, ...at]) => at)
-// The element the last `name` event went to.
 const hit = (page, name) => page.topAt(named(page, name).at(-1))?.names[0]
 
 describe('press', () => {
@@ -226,7 +221,6 @@ describe('visiblePoint', () => {
   })
 })
 
-// The rules pane, whose corner and font button show only while the pointer is over the pane or one of them.
 const PANE = box('#pane', 700, 100, 400, 300)
 /** @type {(over?: any[], on?: (event: string, page: any) => unknown) => any} */
 const rulesPage = (over = [], on = () => {}) => {
@@ -319,7 +313,6 @@ describe('dragOver', () => {
     }
   })
 
-  // The corner hides again right after it showed, the first `times` times: the pane moved from under the pointer.
   const hidesAgain = (times) => {
     const page = rulesPage()
     const { locator } = page
@@ -414,7 +407,6 @@ describe('pressOver', () => {
 
 describe('clearButtons', () => {
   const MIDDLE = [427, 544]
-  // A drag that starts on a note moves it, the note's middle to where the pointer lets go.
   const draggable = (elements) => {
     let dragged = null
     return fakePage(elements, (event, page) => {
@@ -475,7 +467,6 @@ describe('clearButtons', () => {
     for (const at of buttons) assert.equal(page.topAt(at).names[0], 'button')
   })
 
-  // The box open for typing is not one of the `notes`, and a drag inside it selects its text, so it stays put until Escape makes it a note.
   const openBox = (x, y, width, height) => ({ names: [OPEN, LAYER], x, y, width, height })
   const closesOnEscape = (page, open, gone = []) => {
     page.keyboard.press = ((press) => async (key) => {

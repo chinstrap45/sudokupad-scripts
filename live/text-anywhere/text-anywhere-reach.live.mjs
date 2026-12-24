@@ -113,7 +113,7 @@ describe('Text Anywhere\'s fixed note after the window changes', { concurrency: 
     const dropped = (await saved())[0]
     assert.equal(dropped.fixed, undefined, 'a note the solver moved is stored in board units')
     assert.equal(dropped.at.length, 2)
-    // Drawn on a whole device pixel, so within a pixel or two of where it was dropped.
+    // Drawn on a whole device pixel.
     const drawn = (await boxes()).point
     assert.equal(drawn.every((v, i) => Math.abs(v - expected[i]) <= 2.5), true, `drawn from ${drawn}, dropped at ${expected}`)
     const cells = await textAnywhere.noteInCells(p, 'fixed')

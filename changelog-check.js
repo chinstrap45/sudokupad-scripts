@@ -1,7 +1,6 @@
 'use strict'
-// The changelog check (spec #1761): every change to a published script says in a commit message what users will notice, as
-// `Changelog: <script name>: <one sentence>`, or `Changelog: none` when they will notice nothing. Run as `node changelog-check.js <base>`
-// in a checkout: it reads the commits of base..HEAD and exits 1 with one line per problem.
+// The changelog check: every change to a published script says in a commit message what users will notice, as
+// `Changelog: <script name>: <one sentence>`, or `Changelog: none`. `node changelog-check.js <base>` reads base..HEAD and exits 1 with one line per problem.
 const { execFileSync } = require('node:child_process')
 const { publishedScriptFiles, scriptFileByName } = require('./script-registry.js')
 

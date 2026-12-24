@@ -6,12 +6,10 @@ import { boxOpen, cellProps, clickAt, finishNote, gridPoint, typeText } from '..
 import { cornerPress } from './corner-press.mjs'
 
 const { HANDLES, SELECTED, SELECTION_RECTANGLE, TEXT_BOX, TEXTS } = textAnywhere
-// In cells from the grid's top left: two notes, and empty space for new ones.
 const A_AT = [1.5, 1.5]
 const B_AT = [4.5, 4.5]
 const EMPTY = [7.5, 1.5]
 const EMPTY_TWO = [7.5, 6.5]
-// Still empty once the notes above are typed.
 const FREE = [2.5, 7.5]
 const BOTTOM_RIGHT = 3
 const NEAR_CELLS = 0.1
@@ -100,7 +98,6 @@ describe('Text Anywhere\'s endings, clicks and cancelled drags', { concurrency: 
     await clickAt(p, EMPTY_TWO)
     await p.keyboard.press('5')
     assert.equal(await color(), 5)
-    // Color 2 is the one a new note starts in.
     await p.keyboard.press('2')
     assert.equal(await color(), 2)
     assert.deepEqual(await texts(), ['A', 'B', 'X'])

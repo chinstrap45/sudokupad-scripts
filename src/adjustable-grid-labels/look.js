@@ -9,13 +9,12 @@ import { BOARD_SELECTOR, FRAME_ID } from './labels.js'
 import { SCRIPT_NAME, CLASS_PREFIX, GROUP_ID, SUDOKUPAD_LABELS_ID } from './names.js'
 import { PENPA_LABEL_REM, SIZE_RANGE, DEFAULT_SIZE, QUIET_COLOR, QUIET_GRAY, chosenHex, SIDE_CHOICES, FRAME_CHOICES } from './saved.js'
 
-// SVG text fills black unless told, so `currentColor` makes the labels the board's text color, which is what SudokuPad's labels
-// compute to, when that is the color chosen. One rule hides SudokuPad's labels while these show; its setting is never changed.
-// Penpa's gutter behind its coordinates (penpa-edit docs/ui/desk.css, `.ui-coordinates-on` and `.ui-dark`): `#e4e1d8` on a normal page, and on its dark desk numbers `#f3f4f6`
-// (the desk itself is Dark Page's page color here, see `buildCss`). A chosen color sets the numbers on either.
+// SVG text fills black unless told, so `currentColor` makes the labels the board's text color, as SudokuPad's labels compute to, when that color is chosen.
+// One rule hides SudokuPad's labels while these show; its setting is never changed. On the dark frame the numbers are Penpa's dark-desk `#f3f4f6`
+// (penpa-edit docs/ui/desk.css, `.ui-dark`).
 export const RUN_CLASS = `${CLASS_PREFIX}run`
-// Dark Page's page color on the body is DARK_PAGE_COLOR_VAR (lib/page-style-watch.js, which Dark Page sets it by too).
-// On the dark frame (Dark Page on, frame setting Dark) the band and the frame take Dark Page's page color, so the dark area runs into the page whatever dark color the solver chose.
+// DARK_PAGE_COLOR_VAR (lib/page-style-watch.js) is Dark Page's page color on the body. On the dark frame (Dark Page on, frame setting Dark) the band and the
+// frame take it, so the dark area runs into the page whatever dark color the solver chose.
 const PAGE_COLOR = `var(${DARK_PAGE_COLOR_VAR})`
 const NUMBERS_ON_DARK = '#f3f4f6'
 /**
@@ -30,7 +29,6 @@ const NUMBERS_ON_LIGHT_FRAME = '#222222'
  * @param {boolean} darkPageOn
  */
 export const fixedNumbers = (settings, darkPageOn) => (darkFrame(settings, darkPageOn) ? NUMBERS_ON_DARK : settings.color === QUIET_COLOR ? QUIET_GRAY : darkPageOn ? NUMBERS_ON_LIGHT_FRAME : null)
-// The highlight's tint on a light band and on the dark frame.
 const SELECTION_TINT = { ink: [17, 24, 39], alpha: 0.08 }
 const SELECTION_TINT_DARK_PAGE = { ink: [255, 255, 255], alpha: 0.15 }
 const tintFill = ({ ink, alpha }) => `rgba(${ink.join(', ')}, ${alpha})`
@@ -67,8 +65,8 @@ export const buildCss = (settings, darkPageOn = false) => {
     `#${GROUP_ID} text { font-size: ${rem(PENPA_LABEL_REM * size / 100)}rem; font-weight: ${bold ? 'bold' : 'normal'}; font-variant-numeric: tabular-nums; fill: ${chosenHex(color) || fixedNumbers(settings, darkPageOn) || 'currentColor'}; stroke: none !important; stroke-width: 0 !important; paint-order: normal !important; }`,
     `#${GROUP_ID} rect { fill: ${onDarkFrame ? PAGE_COLOR : band}; }`,
     `#${GROUP_ID} feFlood { flood-color: ${onDarkFrame ? PAGE_COLOR : band}; }`,
-    // The box's own rule in Dark Page's CSS is `body:has(#svgrenderer) #svgrenderer`; this one is more specific, whichever script's style comes last.
-    // The box sits at a fraction of a pixel (SudokuPad scales its board), and the hole's light fill showed through the box's last, partly covered pixel column and row, the right and the bottom: a page-colored shadow round the box covers it.
+    // More specific than Dark Page's own `body:has(#svgrenderer) #svgrenderer`, whichever script's style comes last. The box sits at a fraction of a pixel, and
+    // the hole's light fill showed through its partly covered last pixel column and row: a page-colored shadow round the box covers it.
     ...(onDarkFrame ? [`#${FRAME_ID} { fill: var(--body-bg); pointer-events: none; }`, `html body:has(#${GROUP_ID}) ${BOARD_SELECTOR} { background-color: ${PAGE_COLOR} !important; box-shadow: 0 0 0 2px ${PAGE_COLOR}; }`] : []),
     `#${SUDOKUPAD_LABELS_ID} { display: none !important; }`
   ].join('\n')
@@ -85,8 +83,8 @@ const MENU_COLOR_ID = `${CLASS_PREFIX}menu-color`
 export const ROW_CLASS = `${CLASS_PREFIX}row`
 export const sizeRow = (id, name) => `<div class="${ROW_CLASS}"><label class="${CLASS_PREFIX}row-name" for="${id}">${name}</label>` +
   `<input type="range" id="${id}" data-setting="size" min="${SIZE_RANGE.min}" max="${SIZE_RANGE.max}" step="${SIZE_RANGE.step}"><output data-readout="size"></output></div>`
-// The slider is the pen panel's (lib/slider-row.js), its wedge track on the input's own id; its value is a placeholder, since the menu is drawn from the saved settings after it is built.
-// The dialog's Default color button is the one way to unset the color (a color input has no empty value), so the menu's swatch says where it is.
+// The slider is the pen panel's (lib/slider-row.js); its value is a placeholder, since the menu is drawn from the saved settings after it is built.
+// A color input has no empty value, so the dialog's Default color button is the one way to unset the color, and the menu's swatch says where it is.
 export const MENU_SLIDER_ROW = `${CLASS_PREFIX}menu-slider`
 const menuLookRows = (more) => `<label class="${ROW_CLASS}"><input type="color" id="${MENU_COLOR_ID}" data-setting="color" aria-label="Number color" title="Number color${more ? '. The default color is set in Settings.' : ''}"><span>Number color</span></label>` +
   `<div class="${ROW_CLASS}"><span>Size</span>${sliderRowMarkup(MENU_SLIDER_ROW, true, { id: MENU_SIZE_ID, label: 'Size', range: SIZE_RANGE, value: DEFAULT_SIZE }).replace('<input ', '<input data-setting="size" ')}<output data-readout="size"></output></div>`
@@ -126,8 +124,7 @@ export const buttonLabel = (show) => `${SCRIPT_NAME}: ${show ? 'on' : 'off'}`
 export const ICON_INK_VAR = '--agl-icon-ink'
 export const ICON_INK = '#fff'
 export const ICON_INK_ON_DARK = '#2a2a2a'
-// The cells are fainter than the band so the band leads; the arrow box sits in the lower right.
-// The switch starts off; showButtonState draws the real state as the button goes in.
+// The cells are fainter than the band so the band leads. The switch starts off; showButtonState draws the real state as the button goes in.
 export const iconHtml = () => {
   const band = '<path data-id="band" d="M11 8H53a3 3 0 0 1 3 3V23H23V53a3 3 0 0 1-3 3H11a3 3 0 0 1-3-3V11a3 3 0 0 1 3-3Z"/>'
   const cells = [0, 1].map((r) => [0, 1].map((c) => `<rect data-id="cell" x="${26 + c * 15}" y="${26 + r * 15}" width="15" height="15"/>`).join('')).join('')

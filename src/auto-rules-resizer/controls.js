@@ -1,4 +1,3 @@
-// The widgets the script puts on the page (the font bar and the two drag corners), and what finds the rules pane and its column.
 import { SUDOKUPAD_PURPLE, CONTROLS_SELECTOR } from '../../lib/sudokupad.js'
 import { CONTROL_HOVER } from '../../lib/settings-dialog.js'
 import { MIN_TARGET_PX } from '../../lib/basics.js'
@@ -14,8 +13,8 @@ const HOVER_CLASS = `${CLASS_PREFIX}hovered`
 const PANE_PADDING_PX = 16
 const FONT_BAR_GAP_PX = 1 // between the font bar and the rules' first line
 const CORNER_PX = PANE_PADDING_PX
-// The A buttons (MIN_TARGET_PX, the WCAG 2.2 SC 2.5.8 floor) are this tall and at least this wide. A corner's hit area reaches past it, outward from the pane and along
-// its side padding, so it covers neither the text nor the title ribbon above the pane.
+// A corner's hit area is MIN_TARGET_PX (the WCAG 2.2 SC 2.5.8 floor), as the A buttons are: it reaches outward from the pane and along its side padding,
+// so it covers neither the text nor the title ribbon above the pane.
 const CORNER_CURSOR = { ur: 'ne-resize', dl: 'sw-resize' }
 const cornerId = (corner) => `${ID}-drag-${corner}`
 
@@ -24,14 +23,12 @@ const COPY_ICON = '.rules-copy'
 // reader's own text-spacing override the last word.
 const TEXT_CLASS = `${CLASS_PREFIX}text`
 
-// The corners and the font bar show while the pointer is over the pane, a corner or the bar (HOVER_CLASS, set by watchHover), or a drag is under
-// way. They sit in the pane's padding, so the pointer never leaves the pane on its way to them. Not a `:has(:hover)` rule: on a big board
-// it made the browser work out the page's styles again for every mark SudokuPad drew (#1925).
+// Shown while the pointer is over the pane, a corner or the bar (HOVER_CLASS, set by watchHover) or a drag is under way; they sit in the pane's padding, so the pointer never leaves the pane on its way.
+// Not `:has(:hover)`: on a big board it made the browser restyle the page for every mark SudokuPad drew.
 const SHOW_WHEN = `body.${SHOWN_CLASS}:is(.${DRAG_CLASS}, .${HOVER_CLASS})`
 const HOVER_TARGETS = `.puzzle-rules, .${CORNER_CLASS}, #${FONT_BAR_ID}`
 
-// The A buttons are SudokuPad's own buttons in small: its light gray face, gray border, purple label and hover tint.
-// A grayed one is faded by opacity, which holds on Dark Page's button colors too.
+// SudokuPad's own button look, in small. A grayed one fades by opacity, which holds on Dark Page's button colors too.
 const STYLE = `
   #${FONT_BAR_ID} { position: fixed; z-index: 99999; display: none; visibility: hidden; gap: 4px; height: ${MIN_TARGET_PX}px; }
   #${FONT_BAR_ID} button { all: unset; box-sizing: border-box; height: 100%; min-width: ${MIN_TARGET_PX}px; padding: 0 4px; text-align: center;
@@ -61,9 +58,7 @@ function place (el, left, top, width, height) {
   el.style.top = `${Math.max(0, Math.min(top, window.innerHeight - height))}px`
 }
 
-// The font bar sits in the pane's top padding at its top-left corner, which a widening pane leaves where it is,
-// so it covers neither the title ribbon above the pane nor a line of the rules. It starts right of SudokuPad's
-// copy-rules icon, which hangs over that corner.
+// The font bar sits in the pane's top padding at the top-left corner, which a widening pane leaves in place, so it covers neither the title ribbon nor a line of the rules. It starts right of SudokuPad's copy-rules icon, which hangs over that corner.
 function placeControls (rules) {
   const r = rules.getBoundingClientRect()
   const bar = document.getElementById(FONT_BAR_ID)
@@ -93,8 +88,7 @@ function takeOffFit (rules, controls) {
   rules.classList.remove(TEXT_CLASS)
 }
 
-// `onStep(step)` is one step of a font button: -1 smaller, 1 larger. A press steps at once and, held, repeats; `onEnd` runs when the hold ends, and saves what it moved.
-// `onKeyStep(step)` is a click a key makes (Enter or Space on a focused button), one step and one save.
+// `onStep(step)`: -1 smaller, 1 larger; a press steps at once and repeats while held, and `onEnd` saves when the hold ends. `onKeyStep(step)` is a key's click (Enter or Space): one step and one save.
 function installFontBar (onStep, onEnd, onKeyStep) {
   const bar = document.createElement('div')
   bar.id = FONT_BAR_ID
@@ -126,7 +120,6 @@ function grayFontButtons (ends) {
   }
 }
 
-// `onMove(dx, dy)` is a move of the drag; `onPress` runs when it starts, `onEnd(committed)` when it ends, and `onReset` is a double click.
 function installCorner (corner, { onMove, onPress, onEnd, onReset }) {
   const el = document.createElement('div')
   el.id = cornerId(corner)

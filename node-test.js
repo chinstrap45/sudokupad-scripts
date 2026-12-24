@@ -1,9 +1,7 @@
 'use strict'
-// `node node-test.js <node --test arguments>`: what `npm test` and `npm run test:live:files` run (#1090). A bare `node --test` starts about
-// one file per core (31 on the dev box), so a worker's plain `npm test` loaded the shared machine; this caps it at DEFAULT_JOBS files at once.
-// TESTS_JOBS, a whole number of 1 or more, sets the width instead, above the default as well as below it: a worker raises it only after
-// recording a parallel job. Unset or empty is the default; any other value stops the run with exit 2 rather than running at some other width.
-// A bad LIVE_BROWSER stops it the same way, so a typo never runs Chromium unnoticed (live/session.mjs has the check).
+// `node node-test.js <node --test arguments>`: what `npm test` and `npm run test:live:files` run. A bare `node --test` starts about one file per core
+// (31 on the dev box), which loaded the shared machine; this caps it at DEFAULT_JOBS. TESTS_JOBS, a whole number of 1 or more, sets the width: a worker raises
+// it only after recording a parallel job. Any other value, or a bad LIVE_BROWSER, stops the run with exit 2.
 const { spawn } = require('node:child_process')
 
 const DEFAULT_JOBS = 4

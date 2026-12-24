@@ -1,6 +1,5 @@
-// `node live/time.mjs`: times five user-visible steps as six metrics on the recorded SudokuPad and prints `{ "<metric>": <seconds> }` as JSON on stdout (#1156).
-// A measurement tool, not a check: `live/**/*.live.mjs` skips it, and `npm test` runs only the pure parts of it (live/time.test.mjs).
-// live/README.md § The timing script has the metrics, the baseline and who runs it.
+// `node live/time.mjs` prints `{ "<metric>": <seconds> }` as JSON on stdout. A measurement tool, not a check: `live/**/*.live.mjs` skips it, and
+// `npm test` runs only its pure parts (live/time.test.mjs). live/README.md § The timing script has the metrics, the baseline and who runs it.
 import { pathToFileURL } from 'node:url'
 import { chromium } from 'playwright'
 import { closeRouted } from './cache.mjs'
@@ -85,7 +84,6 @@ async function runOnce (browser) {
     await p.click('#control-undo')
     await waitForPen(p, backTo(bare))
 
-    // Attack 78's board: 200 notes, then a line along every row and every column.
     await plantCrowdedNotes(p)
     await p.evaluate(() => Framework.saveSettings())
     await p.reload({ waitUntil: 'load' })
@@ -100,14 +98,12 @@ async function runOnce (browser) {
     times['pen-line-full-board'] = await timed(p, () => drawDiagonalLine(p), `${PEN_TOTAL} ${grewPast(full)}`)
     times['undo-full-board'] = await timed(p, () => p.click('#control-undo'), `${PEN_TOTAL} ${backTo(full)}`)
 
-    // One of the 200 notes, moved by a cell: done once it is drawn somewhere else.
     await pickTool(p, 'textanywhere')
     const move = await noteMover(p, 'n105')
     const left = await p.evaluate(noteLeft('n105'))
     times['note-move-200-notes'] = await timed(p, move, `(() => { const left = ${noteLeft('n105')}; return left !== undefined && left !== ${left} })()`)
     await finishNote(p)
 
-    // A digit in an empty cell, until the cell shows its color (Auto Color Cells' On mode, saved before the page loads).
     await p.click('#control-normal')
     const [row, col] = await emptyCell(p)
     await clickCell(p, row, col)

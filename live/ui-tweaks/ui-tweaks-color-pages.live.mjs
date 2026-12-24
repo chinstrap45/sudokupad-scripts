@@ -1,5 +1,4 @@
 /* global Framework */
-// UI Tweaks' extra color pages (#1666), on the real color tool: each added button shows its color and paints a cell in it.
 import { after, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { clickCell, pickTool } from '../board.mjs'
@@ -19,7 +18,6 @@ const pageNumber = (p) => p.evaluate(() => Framework.app.tools.colour.currentPag
 const colorButton = (p, key) => p.locator(`.controls-input button.digit[data-value="${key}"]`)
 const pageButton = (p) => p.locator('button[data-control="selectpalette"]')
 
-// The palette's color for `key`, and what the key's button and painted cell show, each as the browser computes it.
 const wanted = (p, key) => p.evaluate((k) => {
   const probe = document.body.appendChild(document.createElement('div'))
   probe.style.color = Framework.app.tools.colour.palette.colors[k]

@@ -5,14 +5,10 @@ import { openPenTool, penEntries } from './pen.mjs'
 import { SETTINGS_SCRIPTS } from './scripts.mjs'
 import { openWith, useBrowser } from './session.mjs'
 
-// #1248: SudokuPad closes a dialog on a press on its overlay, so the grid never sees the press. Pen Tool Extras
-// catches the release of such a press on its own dialog (#66). This checks that a press on the dim background of
-// every other script's dialog leaves no pen mark while the pen tool is on, with Pen Tool Extras installed too.
+// SudokuPad closes a dialog on a press on its overlay, so the grid never sees the press; the shared dialog code keeps that press's release off the grid (`keepOverlayPressOffGrid`, lib/settings-dialog.js).
 const EXTRAS = 'pen-tool-extras.user.js'
 const browser = useBrowser()
-// A window big enough that the top and bottom rows of cells show outside the tallest dialog, so the pointer can rest on a cell the dialog
-// does not cover. UI Tweaks' with its Board text section fills the harness's 1200x900 and is 922 px at 1600x1200, where the board is
-// narrower than it; at 2400x1600 it is 847 px over a board of 141 px cells, which leaves the first row's centers 121 px above it.
+// Measured: UI Tweaks' dialog is 922 px tall at 1600x1200 and 847 px at 2400x1600, where a row of 141 px cells shows above it for the pointer to rest on.
 const ROOMY = { viewport: { width: 2400, height: 1600 } }
 
 for (const { file, entry, editor, open } of SETTINGS_SCRIPTS.filter((script) => script.file !== EXTRAS)) {

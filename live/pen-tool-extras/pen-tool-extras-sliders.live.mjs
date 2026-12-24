@@ -1,4 +1,4 @@
-// SudokuPad cancels every mouse move on the page, which stops the browser dragging a thumb unless the script keeps the move from it.
+// SudokuPad cancels the mouse moves of a press outside the grid, which stops the browser dragging a thumb unless the script keeps the move from it.
 import { after, before, describe, it } from 'node:test'
 import * as extras from './pen-tool-extras-fixtures.mjs'
 import { readUntil } from '../settle.mjs'

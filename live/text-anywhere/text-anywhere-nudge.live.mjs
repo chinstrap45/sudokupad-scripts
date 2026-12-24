@@ -7,7 +7,6 @@ import { finishNote, gridPoint, restart } from '../board.mjs'
 import { middleOf } from '../input.mjs'
 
 const { TEXTS } = textAnywhere
-// In cells from the grid's top left.
 const NOTE_AT = [4.5, 4.5]
 const CURSOR_AT = [8.5, 0.5]
 const EDGE_AT = [2.5, 2.5]
@@ -24,7 +23,6 @@ describe('Text Anywhere\'s nudge and bullets', { concurrency: false }, () => {
   const saved = () => textAnywhere.saved(p)
   const savedAt = async (text) => (await saved()).find((note) => note.text === text).at
   const cursor = () => textAnywhere.cellCursor(p)
-  // SudokuPad's cell cursor is set under the digit tool, then Text Anywhere is picked again with nothing selected.
   const putCursorAt = async (at) => {
     await p.click(textAnywhere.DIGIT_BUTTON)
     await p.mouse.click(...await gridPoint(p, at))

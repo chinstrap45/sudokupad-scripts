@@ -13,7 +13,6 @@ const { CHANGES_PREFIX, DIALOG, DIGIT_BUTTON, NOTES_PREFIX, INDEX_KEY, NOT_NOTES
 // What an earlier version saved, planted as it wrote it.
 const OLD_STROKE = { kind: 'stroke', color: 2, width: 6, opacity: 100, points: [[100, 100], [300, 200], [500, 100]] }
 const OLD_SHAPE = { kind: 'shape', shape: 'rect', color: 3, width: 4, opacity: 60, box: [64, 320, 256, 448] }
-// r1c3 of the recorded puzzle has no given.
 const EMPTY_CELL = /** @type {[number, number]} */ ([0, 2])
 const B_ID = 'puzzle-b-490'
 const NOTE = { kind: 'text', color: 1, size: 20, opacity: 100, text: '15', at: [160, 160] }
@@ -50,8 +49,8 @@ describe('Text Anywhere\'s saved notes', { concurrency: false }, () => {
     assert.equal(await kept(), null, 'Restart keeps no copy of the notes')
     await reload()
   }
-  // After a reload SudokuPad no longer holds the board from before a Restart, so an Undo on the emptied stack loads nothing and no note can come back. A click right after a reload can be dead,
-  // and a digit entered before the Restart does not survive the reload to witness the Undo, so the puzzle's own `act` event is: Undo clicks until it has reported an undo, and only then is "nothing came back" read.
+  // After a reload SudokuPad no longer holds the board from before a Restart, so an Undo loads nothing and no note can come back. A click right after a reload
+  // can be dead and no digit survives to witness the Undo, so Undo clicks until the puzzle's `act` event reports one, and only then is "nothing came back" read.
   const undoTakesRestart = async () => {
     await read(() => {
       window.undoActs = 0
@@ -98,8 +97,7 @@ describe('Text Anywhere\'s saved notes', { concurrency: false }, () => {
     assert.deepEqual(await read((key) => Framework.getData(key), INDEX_KEY), [await puzzleKey()])
   })
 
-  // The recorded puzzle has no id, so its key is the page URL. Notes are planted under each key a keying mistake
-  // would read instead: the missing id as text, no key, the URL's path with and without its slash, and another puzzle's id.
+  // The recorded puzzle has no id, so its key is the page URL. Notes are planted under each key a keying mistake would read instead.
   it('another puzzle\'s notes never load on this one', async () => {
     const wrongKeys = await read(() => ['undefined', '', window.location.pathname, window.location.pathname.slice(1), 'scl123abc'])
     const others = wrongKeys.map((key) => NOTES_PREFIX + key)
@@ -141,7 +139,6 @@ describe('Text Anywhere\'s saved notes', { concurrency: false }, () => {
     assert.deepEqual(await settle(texts, ['15', '20']), ['15', '20'])
     assert.deepEqual(await savedTexts(), ['15', '20'])
     assert.equal(await kept(), null, 'no copy of the notes is kept for the Restart')
-    // The first Undo loaded the board, ending in the Restart's clears; the Undo after it steps back through the notes.
     await undo()
     await undo()
     assert.deepEqual(await settle(texts, ['15']), ['15'], 'Undo takes the second note back')
@@ -203,14 +200,12 @@ describe('Text Anywhere\'s saved notes', { concurrency: false }, () => {
     await reload()
     assert.deepEqual(await settle(texts, ['9']), ['9'])
     await undoTakesRestart()
-    // The Undo took the typed note's mark back, and the notes Restart cleared are not in the record any more.
     assert.deepEqual(await settle(texts, []), [])
     assert.deepEqual(await savedTexts(), [])
     await p.click('#control-redo')
     assert.deepEqual(await settle(texts, ['9']), ['9'], 'Redo brings the typed note back')
   })
 
-  // SudokuPad keeps the board from before the first Restart while the second finds nothing entered, so its Undo loads that board and the notes come back with it.
   it('a note typed after Restart, then Undo twice with no reload: the notes shown are none, never the typed note or a mix with the old ones', async () => {
     await textAnywhere.forgetNotes(p)
     await reload()
@@ -260,7 +255,6 @@ describe('Text Anywhere\'s saved notes', { concurrency: false }, () => {
     await undo()
     assert.deepEqual(await settle(saved, moved), moved, 'every note is back, the moved one where it was moved to')
     assert.deepEqual(await texts(), ['15', '30'])
-    // The next Undos take back the Restart's clears, then the move.
     for (let i = 0; i < 4 && JSON.stringify(await saved()) !== JSON.stringify([NOTE, older]); i++) {
       await undo()
       await textAnywhere.frames(p)
@@ -315,7 +309,6 @@ describe('Text Anywhere\'s saved notes', { concurrency: false }, () => {
     await mouseDrag(p, [[6.5, 6], [6.5, 7]], { button: 'right' })
     assert.deepEqual(await texts(), ['15'])
     assert.deepEqual(await old(), [OLD_STROKE, OLD_SHAPE], 'after erasing')
-    // Right-drags along the stroke's peak and the shape's bottom edge, clear of every note.
     await mouseDrag(p, [[3.125, 4], [3.125, 5.3]], { button: 'right' })
     await mouseDrag(p, [[7, 1.5], [7, 3]], { button: 'right' })
     assert.deepEqual(await texts(), ['15'], 'those drags crossed no note')
@@ -332,7 +325,6 @@ describe('Text Anywhere\'s saved notes', { concurrency: false }, () => {
     assert.deepEqual(await settle(texts, ['15']), ['15'])
     await pickTextAnywhere()
     await p.click('.text-anywhere-clear')
-    // One note on the page, so the question names one note and its button is Delete.
     await p.locator(`${DIALOG} button`).filter({ hasText: /^\s*Delete\s*$/ }).click()
     assert.deepEqual(await settle(texts, []), [])
     assert.deepEqual(await saved(), [OLD_STROKE, OLD_SHAPE])
@@ -405,8 +397,8 @@ describe('Text Anywhere\'s saved notes', { concurrency: false }, () => {
     }
   })
 
-  // The plant removes the size slider while the panel stays on the page, so showPanelValues throws. The SudokuPad guard holds the throw and
-  // turns the feature it ran under off, with one warning; a page error it still lets through is taken out of `errors`. Either shows the plant took.
+  // Removing the size slider makes showPanelValues throw. The SudokuPad guard holds the throw and turns its feature off with one warning, or lets a
+  // page error through, which is taken out of `errors`: either shows the plant took.
   const plantRedrawFailure = () => p.evaluate((slider) => document.querySelector(slider).remove(), textAnywhere.SIZE_SLIDER)
   const planted = (first, warnedBefore) => {
     const raised = errors.splice(first)
@@ -483,7 +475,6 @@ describe('Text Anywhere\'s saved notes', { concurrency: false }, () => {
     const storedNotes = async () => textAnywhere.notesOf(await read((k) => Framework.getData(k), NOTES_PREFIX + a))
     const [{ at: atBefore }] = await storedNotes()
     await p.keyboard.down('ArrowRight')
-    // The puzzle's id is watched: the moment it becomes B's, the key goes up, before the puzzle triggers 'loaded'.
     await read((bId) => {
       const puzzle = Framework.app.puzzle
       let id = puzzle.puzzleId

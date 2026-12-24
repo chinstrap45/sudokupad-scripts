@@ -1,4 +1,3 @@
-// The two openers of an audit or a mock-up: a page of site/ with its pictures from this checkout, and SudokuPad as a new install.
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { openFresh, useBrowser } from './session.mjs'
@@ -29,11 +28,10 @@ describe('openSitePage', () => {
 
 describe('openFresh', () => {
   it('runs a script at document-idle on a page with no script setting saved', async () => {
-    // A script of the test's own, which saves nothing: a published one may save a key on its first load (Grid Labels does, #1519), and that is no planted setting.
+    // A script of the test's own, which saves nothing: a published one may save a key on its first load (Grid Labels does), and that is no planted setting.
     const { context, p, errors } = await openFresh(browser(), [{ code: 'document.documentElement.dataset.sampleRan = "yes"' }])
     const { ran, atIdle, keys } = await p.evaluate(() => ({ ran: document.documentElement.dataset.sampleRan, atIdle: typeof window.__fwAtIdle, keys: Object.keys(window.localStorage) }))
     await context.close()
-    // Every script's keys: a harness that planted any of them is no fresh install.
     const saved = keys.filter((key) => SCRIPTS.some(({ dialog }) => dialog?.owns.test(key.replace(/^svencodes_/, ''))))
     assert.deepEqual({ ran, atIdle, saved }, { ran: 'yes', atIdle: 'string', saved: [] })
     assert.deepEqual(errors, [])

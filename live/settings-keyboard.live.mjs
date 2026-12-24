@@ -10,9 +10,7 @@ import { openWith, useBrowser } from './session.mjs'
 
 const { contrastRatio } = createRequire(import.meta.url)('../test/contrast.js')
 
-// Each script's settings dialog worked from the keyboard alone (#1472).
 const KEYS = ['Enter', 'Space']
-// More Tab presses than any dialog has stops.
 const MOST_STOPS = 80
 
 const browser = useBrowser()
@@ -23,7 +21,6 @@ const selected = (p) => p.evaluate(() => Framework.app.puzzle.selectedCells.map(
 const puzzle = async (p) => ({ board: await boardState(p), tool: await currentTool(p), selected: await selected(p), undoDepth: await undoDepth(p) })
 const firstValue = (p, editor) => p.locator(`${editor} input:not([type=hidden]), ${editor} select`).first().evaluate((el) => el.type === 'checkbox' ? el.checked : el.value)
 
-// Presses `key` until the focus is back on the control the first press gave it, and returns what each press focused, by its place among the dialog's elements.
 async function walk (p, key) {
   const seen = []
   for (let i = 0; i < MOST_STOPS; i++) {
@@ -36,7 +33,6 @@ async function walk (p, key) {
   assert.fail(`${key} never came back round`)
 }
 
-// Tabs to the button, as a keyboard user does.
 async function tabTo (p, role) {
   for (let i = 0; i < MOST_STOPS; i++) {
     await p.keyboard.press('Shift+Tab')
@@ -56,7 +52,6 @@ for (const script of SETTINGS_SCRIPTS) {
     after(async () => { await context?.close() })
     closeDialogsAFailedCaseOpens(() => p)
 
-    // The digit goes in the selected cell and comes out again, so each check starts from the same board.
     const keysReachThePuzzle = async () => {
       await p.locator('.dialog').waitFor({ state: 'detached' })
       await selectCell(p, ...cell)

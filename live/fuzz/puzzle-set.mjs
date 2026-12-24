@@ -1,10 +1,6 @@
-// The puzzles a fuzz list can run on (#679), each built in code with `puzzleData` and opened by its id, so none costs a request to sudokupad.app, plus the
-// recorded 9x9 of `live/puzzle-url.txt`. The set is data with no browser: the generator (`actions.mjs`) reads each puzzle's targets and digit keys from it,
-// so a list names its puzzle and a replay path finds it again. Not a check itself.
+// The puzzles a fuzz list can run on: each is built in code with `puzzleData` and opened by its id, so none costs a request to sudokupad.app, plus the recorded 9x9 of `live/puzzle-url.txt`. Data with no browser: the generator (`actions.mjs`) reads targets and digit keys from it, so a list names its puzzle and a replay path finds it again. Not a check itself.
 //
-// A puzzle is: `name` (what a report prints), `rows` and `cols`, `data` (the SCL for `puzzleData`; null for the recorded one), `rules` ('long', 'short' or 'none':
-// the rules text its page shows), `keys` (the digit keys SudokuPad takes on it), `free` (the cells a digit can go in, `[row, col]`, 0-based) and `cells`
-// (the targets an action can pick: the free cells, then, when `margin` is set, the cells just outside the grid where the clues are).
+// A puzzle: `name` is what a report prints, `data` the SCL for `puzzleData` (null for the recorded one), `rules` 'long', 'short' or 'none', `keys` the digit keys SudokuPad takes on it, `free` the cells a digit can go in (`[row, col]`, 0-based) and `cells` the targets an action can pick: the free cells, then, when `margin` is set, the cells just outside the grid where the clues are.
 import { CLASSIC_GIVENS, CLASSIC_SOLUTION, puzzleData } from '../puzzles.mjs'
 
 // The rules text every long-rules page shows: twenty times a short paragraph, which at every fuzz window size Auto Rules Resizer has to shrink below SudokuPad's own font
@@ -111,7 +107,7 @@ export const puzzleByName = (name) => {
   return puzzle
 }
 
-// The index of the target at `row`, `col` (0-based) of `puzzle`; a cell that is no target throws, so a mistyped cell in a test fails here and not as an action on index -1.
+// A cell that is no target throws, so a mistyped cell in a test fails here and not as an action on index -1.
 /** @type {(puzzle: Pick<Puzzle, 'cells' | 'name'>, row: number, col: number) => number} */
 export const targetAt = (puzzle, row, col) => {
   const i = puzzle.cells.findIndex(([r, c]) => r === row && c === col)

@@ -11,7 +11,7 @@ const NAME = 'Adjustable Grid Labels'
 const browser = useBrowser()
 
 const SIZE = `${MENU} [data-setting="size"]`
-// The pen panel's thumb: 1.1rem across, ringed in SudokuPad's purple (lib/slider-row.js).
+// The pen panel's thumb, as lib/slider-row.js draws it.
 const THUMB_REM = 1.1
 const PANEL_PURPLE = 'rgb(106, 27, 154)'
 const COLOR = `${MENU} [data-setting="color"]`
@@ -22,7 +22,7 @@ const countWrites = (p) => p.evaluate(() => {
   Framework.setData = function (key, value) { window.__writes.push(key); return original.call(this, key, value) }
 })
 const writes = (p) => p.evaluate(() => window.__writes.filter((key) => key.startsWith('AdjustableGridLabels_')))
-// The slider's value as a user's step sets it: an `input` event with no `change`, which a drag sends on each step before release.
+// A drag sends `input` on each step and no `change` before release.
 const step = (p, selector, value) => p.locator(selector).evaluate((input, v) => {
   input.value = String(v)
   input.dispatchEvent(new window.Event('input', { bubbles: true }))
@@ -69,7 +69,6 @@ describe('Adjustable Grid Labels\' Look section', { concurrency: false }, () => 
     assert.deepEqual(rows.map((row) => row.act), ['sides', 'sides', 'pick', 'pick-range', 'more'])
     for (const row of rows) {
       assert.deepEqual([row.border, row.underline], ['none', 'none'], row.act)
-      // A Sides row's words come after its 12px dot and the row's 8px gap.
       assert.ok(row.indent <= (row.act === 'sides' ? 26 : 8), `${row.act} starts ${row.indent}px in`)
     }
   })
@@ -145,7 +144,7 @@ describe('Adjustable Grid Labels\' Look section', { concurrency: false }, () => 
     await openMenu(p)
     const box = await p.locator(SIZE).boundingBox()
     await countWrites(p)
-    // The press goes on the thumb, at 100% of the 20 to 120 range: a press on the track only jumps the thumb.
+    // The press goes on the thumb: a press on the track only jumps it.
     await p.mouse.move(box.x + 8 + (box.width - 16) * 0.8, box.y + box.height / 2)
     await p.mouse.down()
     await p.mouse.move(box.x + box.width - 2, box.y + box.height / 2, { steps: 6 })
@@ -178,8 +177,8 @@ describe('Adjustable Grid Labels\' Look section', { concurrency: false }, () => 
     assert.deepEqual(await selected(), ['2,2'], 'the arrow keys did not move the selected cell')
   })
 
-  // SudokuPad strokes board text white: `#svgrenderer text { stroke: var(--puzzle-outlines); stroke-width: var(--text-stroke-width); paint-order: stroke fill }`,
-  // a 0 width unless its Outlines on digits setting is on (`.setting-outlinesondigits { --text-stroke-width: 2px }`). The numbers take no stroke at all.
+  // SudokuPad strokes board text white (`#svgrenderer text { stroke: var(--puzzle-outlines); stroke-width: var(--text-stroke-width); paint-order: stroke fill }`),
+  // at 0 width unless its Outlines on digits setting is on. The numbers take no stroke at all.
   const stroke = (page) => page.locator(LABELS).first().evaluate((text) => {
     const style = window.getComputedStyle(text)
     return { stroke: style.stroke, width: style.strokeWidth, order: style.paintOrder }
@@ -296,7 +295,6 @@ describe('Adjustable Grid Labels\' Look section', { concurrency: false }, () => 
     await p.setViewportSize({ width: 1200, height: 600 })
     await openMenu(p)
     assert.equal((await onPage()).inside, true, '600 high')
-    // A resize closes the menu, so a window too short for it is set first and the menu opened in it.
     await p.keyboard.press('Escape')
     await p.setViewportSize({ width: 1200, height: 260 })
     await openMenu(p)

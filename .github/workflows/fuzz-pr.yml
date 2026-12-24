@@ -1,9 +1,8 @@
 name: Fuzz smoke on a pull request
 
-# Advisory (#1030): dev has no branch protection, so this is not a required check; a red run is read, not waited on, and it files no issue. It runs the fuzz
-# smoke (`npm run test:fuzz:smoke`), the live test of the fuzz harness itself, when the pull request changes the harness (live/fuzz/**), a live module or the
-# script registry the fuzz imports (test/workflows.test.js walks the imports, so a new one fails there until it is listed) or the lockfile. A script, its src/ or
-# lib/ is the code under test, not the harness, and starts nothing. It hunts for no bug: the nightly does (#1747, live/README.md § The pull-request fuzz smoke).
+# Advisory: not a required check, and it files no issue. It runs the fuzz smoke when the pull request changes the harness, a module the fuzz
+# imports or the lockfile (test/workflows.test.js fails on an unlisted import). A script, its src/ or lib/ is the code under test and starts nothing;
+# the nightly hunts bugs (live/README.md § The pull-request fuzz smoke).
 on:
   pull_request:
     paths:
@@ -35,7 +34,6 @@ on:
 permissions:
   contents: read
 
-# A new push to the pull request makes the run on the old one worthless.
 concurrency:
   group: fuzz-pr-${{ github.event.pull_request.number }}
   cancel-in-progress: true

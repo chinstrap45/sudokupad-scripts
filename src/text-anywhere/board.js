@@ -3,7 +3,6 @@ import { CORNERS, DRAWN_SIZE, PIXEL_SNAP_EPSILON_PX, SHOWN_AT, drawnPoint, inBox
 import { noteFontFamily, noteStyle } from './note-look.js'
 import { ABOVE_NOTES, NOTE_ELEMENT, SCROLL, applyNoteStyle, boardMap, boardSvg, contentBox, cornerCursor, cornerPoint, eventPoint, noteOf, notesLayer, placeOver, scrollRoom } from './page.js'
 
-// Where and how the closed notes, their outlines and handles are drawn, and which note is under a point.
 /** @param {import('./types.js').Deps} deps */
 export function createBoard ({ boardNotes, textTool, state, parts }) {
   let handles = []
@@ -31,9 +30,8 @@ export function createBoard ({ boardNotes, textTool, state, parts }) {
     if (frameRequest) runFrame()
   }
   const layoutKey = (map) => JSON.stringify([map.matrix, map.box, window.innerWidth, window.innerHeight])
-  // The board moves and scales with the window and SudokuPad's layout, which sets the styles of the board and the boxes round it, so the notes are
-  // placed again whenever those change, and the board or the window has moved. A scroll of the page moves the board under the notes' layer, which stays on the window,
-  // and writes no attribute, so it is heard on its own.
+  // SudokuPad's layout sets the styles of the board and the boxes round it, so the notes are placed again whenever those change and the board or the window has moved.
+  // A page scroll moves the board under the notes' layer, which stays on the window, and writes no attribute, so it is heard on its own.
   const watchedBoards = new WeakSet()
   const placeIfMoved = () => { const map = boardMap(); if (map && layoutKey(map) !== lastLayout) renderNotes() }
   const placeSoon = () => inFrame('place', placeIfMoved, boardNotes)
@@ -72,7 +70,7 @@ export function createBoard ({ boardNotes, textTool, state, parts }) {
     }
     shownNotes.set(element, { ...shown, note, text: note.text, drawn })
   }
-  // Puts each group's notes in the order of `puzzleNotes`, moving only the elements out of place. The elements it put back in the page.
+  // Moves only the elements out of place; returns those it put in the page.
   function orderNotes (notes) {
     const kept = new Set(notes.map(({ element }) => element))
     for (const group of [groups.board, groups.screen]) for (const child of [...group.children]) if (!kept.has(child)) child.remove()
@@ -107,7 +105,7 @@ export function createBoard ({ boardNotes, textTool, state, parts }) {
     return stale
   }
   // The open note's element, its outline, the selection outlines, the handles and the selection rectangle sit in the layer beside the two groups, where a redraw leaves them, so the note
-  // keeps the focus. Each note keeps its element, and only what changed is written: a board change is one write to the board group.
+  // keeps the focus. Each note keeps its element, and only what changed is written.
   function renderNotes () {
     const layer = notesLayer()
     const svg = boardSvg()
@@ -141,14 +139,13 @@ export function createBoard ({ boardNotes, textTool, state, parts }) {
     if (!state.drag?.move) showSelection(map)
     if (state.hoverPoint) showHover()
   }
-  // A note the window or the layout has put out of reach is drawn at the nearest point inside the window, and its stored
-  // point is left as it is: a short-lived small window (devtools opened, a window snap) never moves a note for good. Only the solver's own move or resize saves
-  // a new point. A note being dragged or resized is left to follow the pointer, and is drawn in reach once it is let go.
+  // A note the window or the layout has put out of reach is drawn at the nearest point inside the window, its stored point untouched: a short-lived small window (devtools, a window snap) never moves a note for good; only the solver's own move or resize saves a new point.
+  // A note being dragged or resized follows the pointer, and is drawn in reach once let go.
   function showReachable (notes, map) {
     for (const { element, note } of notes) {
       const stored = storedPoint(note)
       const point = reachOf(note, map)
-      // Within float noise of the stored point (the epsilon is a screen pixel's, far finer than a board unit's rounding).
+      // Within float noise of the stored point: the epsilon is half the hundredth a stored point is rounded to.
       if (point.every((v, i) => Math.abs(v - stored[i]) <= PIXEL_SNAP_EPSILON_PX)) delete note[SHOWN_AT]
       else note[SHOWN_AT] = { from: stored, point }
       showNote(element, note, map)

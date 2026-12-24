@@ -18,14 +18,12 @@ const { contrastRatio } = createRequire(import.meta.url)('../test/contrast.js')
 
 export const WELCOME_BAR = '.sudokupad-scripts-welcome-bar'
 const READABLE = 4.5
-// More than the controls between the board and the bar.
 const TABS = 40
 
 const openOptions = (bar) => bar.getByRole('button', { name: 'Open options' })
 const dismiss = (bar) => bar.getByRole('button', { name: 'Dismiss' })
 const selected = (p) => p.evaluate(() => Framework.app.puzzle.selectedCells.map((c) => [c.row, c.col]))
 
-// Focus moves as a user moves it: from the board, past SudokuPad's own controls.
 async function tabTo (p, button) {
   for (let i = 0; i < TABS; i++) {
     await p.keyboard.press('Tab')

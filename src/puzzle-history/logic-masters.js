@@ -1,5 +1,4 @@
-// What Puzzle History reads off a Logic Masters puzzle page: the puzzle's difficulty and the SudokuPad links in the setter's text. It
-// requests nothing; it reads the page it is on.
+// It requests nothing; it reads the page it is on.
 import { saveDifficulty } from './backups.js'
 import { SUDOKUPAD_HOST } from './puzzle-list.js'
 /** @import { Difficulty } from './puzzle-list.js' */
@@ -26,8 +25,7 @@ function linkIdOf (href) {
 }
 
 // The setter's text is between `rp_html` and the site's end comment, so a link in a comment below it is not the puzzle's. The difficulty is the
-// level picture in the column beside it: `level` once players have rated the puzzle, `ulevel` for the setter's estimate until then; a page with
-// neither gives null.
+// level picture in the column beside it: `level` once players have rated the puzzle, `ulevel` for the setter's estimate until then.
 /** @param {string} html a Logic Masters page @returns {{ difficulty: Difficulty, ids: string[] } | null} */
 export function readPuzzlePage (html) {
   const start = html.indexOf('class="rp_html"')

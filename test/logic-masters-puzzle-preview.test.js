@@ -1,12 +1,9 @@
 'use strict'
-// Puzzle Preview's pure functions. Nothing here makes a request: every job, lookup and pause is the test's own.
 const test = require('node:test')
 const assert = require('node:assert/strict')
 const { setImmediate: nextTurn } = require('node:timers/promises')
 const { runQueue, currentAddress, imagesToDrop } = require('../src/logic-masters-puzzle-preview/logic-masters-puzzle-preview.js')
 
-// Runs a queue holding one job per `[name, rank, status, clicked]` until it is empty. `log` holds each request, its answer a turn later, and each
-// pause's length, in the order they happened; no pause is waited out.
 async function drain (jobs) {
   const asked = []
   const log = []
@@ -61,7 +58,6 @@ const DAY = 24 * 3600 * 1000
 const SAVED = 'https://example.invalid/saved.png'
 const NEW = 'https://example.invalid/new.png'
 
-// Asks for a page's image address given its saved entry, with a lookup that answers `found` or throws it when it is an Error.
 async function ask (saved, /** @type {string | Error} */ found = NEW) {
   let lookups = 0
   const writes = []
@@ -130,7 +126,7 @@ test('the queue says it is paused for the length of a busy pause, and not for th
   assert.deepEqual(seen, [200, 'paused true', 30000, 'paused false', 200])
 })
 
-// A fake IndexedDB whose connection the browser can close: `evict()` closes every open connection, firing `onclose` unless `quiet`.
+// The browser can close an IndexedDB connection: `evict()` closes every open one, firing `onclose` unless `quiet`.
 function fakeIndexedDb () {
   const data = { pages: new Map(), images: new Map() }
   const fake = { opens: 0, connections: [] }

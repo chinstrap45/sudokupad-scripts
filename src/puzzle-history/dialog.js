@@ -1,4 +1,4 @@
-// The settings dialog: the puzzle list, with its tabs, search, sort, ticking and removing with Undo, and Find missing titles. It saves no setting, so it has no Save row of lib/settings-dialog.js's shell.
+// The puzzle list saves no setting, so it has no Save row of lib/settings-dialog.js's shell.
 import {
   BARE_BUTTON, closeDialogKeepingGrid, dialogShellCss, DIALOG_RULE, hasSwitchPicture, OFF_NOTE_ATTRIBUTE, renderBottomRow, renderDialogTitle, TITLE_MUTED,
   wireDialog
@@ -20,9 +20,8 @@ const warnLine = (bytes) => `Puzzle History holds ${Math.round(bytes / 1e6)} MB.
 const inBody = (selector) => `#${BODY_ID} ${selector}`
 // Logic Masters' own inks: a rated puzzle's stars are red, the setter's estimate blue; [filled, empty].
 const STARS = { rated: ['#cc3333', '#cccccc'], estimated: ['#418aaf', '#b3d3e4'] }
-// The state chip's ink and face. Each ink is at least 4.5:1 on its face.
+// [ink, face]; each ink is at least 4.5:1 on its face.
 const CHIPS = { 'In progress': ['#8a5200', '#fdf1dc'], Solved: ['#17663a', '#e3f4e9'], 'Not known': ['#555', '#eee'] }
-// The storage note wears the In progress chip's colors, and the solved mark on a picture the Solved chip's ink.
 const [NOTE_INK, NOTE_FACE] = CHIPS['In progress']
 const SOLVED_INK = CHIPS.Solved[0]
 
@@ -32,7 +31,6 @@ const LIST_CSS = [
   `#${BODY_ID} { width: 32rem; max-width: 100%; text-align: left; }`,
   `${inBody(`.${PREFIX}storage`)} { margin: 0 0 6px; padding: 6px 10px; border-radius: 8px; background: ${NOTE_FACE}; color: ${NOTE_INK}; font-size: .85rem; }`,
   `${inBody('input[type=search]')} { box-sizing: border-box; flex: 1; min-width: 0; margin: 0; padding: 6px 10px; font: inherit; border: 1px solid #ccc; border-radius: 8px; }`,
-  // The search box and the file buttons share a row, which the bar takes the place of.
   `${inBody(`.${PREFIX}search-row`)} { display: flex; align-items: center; gap: 4px 8px; margin: 0 0 6px; }`,
   `${inBody(`.${PREFIX}search-row`)}[hidden] { display: none; }`,
   `${inBody(`.${PREFIX}search-row button`)} { ${LINK_BUTTON} padding: 0 4px !important; white-space: nowrap; }`,
@@ -47,10 +45,8 @@ const LIST_CSS = [
   `${inBody('li')} { display: flex; align-items: center; border-bottom: 1px solid ${DIALOG_RULE}; }`,
   `${inBody('li:hover')} { background: #f7f1fb; }`,
   `${inBody('li a')} { display: flex; flex: 1; min-width: 0; align-items: center; gap: 12px; padding: 7px 6px; color: inherit; text-decoration: none; }`,
-  // The tick box is faint at rest and strong on the row under the pointer, a ticked row, or the box with the focus.
   `${inBody(`.${PREFIX}pick`)} { flex: none; width: ${MIN_TARGET_PX}px; height: ${MIN_TARGET_PX}px; margin: 0; opacity: .35; accent-color: ${SUDOKUPAD_PURPLE}; cursor: pointer; }`,
   `${inBody(`li:hover .${PREFIX}pick`)}, ${inBody(`.${PREFIX}pick:checked`)}, ${inBody(`.${PREFIX}pick:focus-visible`)} { opacity: 1; }`,
-  // The bar takes the search box's place at its height.
   `${inBody(`.${PREFIX}bar`)} { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; box-sizing: border-box; margin: 0 0 6px; padding: 0 4px; }`,
   `${inBody(`.${PREFIX}bar`)}[hidden], ${inBody('input[type=search]')}[hidden] { display: none; }`,
   `${inBody(`.${PREFIX}bar button`)} { ${LINK_BUTTON} padding: 0 4px !important; }`,
@@ -73,7 +69,7 @@ const LIST_CSS = [
   `${inBody(`.${PREFIX}date`)} { flex: none; }`,
   `${inBody('li p')} { margin: 16px 6px; color: ${TITLE_MUTED}; }`,
   `${inBody('li p button')} { ${LINK_BUTTON} display: inline !important; padding: 0 !important; text-decoration: underline !important; }`,
-  // The bottom row: Help and the version at its left, the buttons at its right. The dialog shell styles every button of the options row, so the Undo button's rule is as specific.
+  // The dialog shell styles every button of the options row, so the Undo button's rule is as specific.
   `.${PREFIX}help { display: flex; align-items: baseline; gap: 6px; margin-right: auto; font-size: .8rem; color: ${TITLE_MUTED}; }`,
   `.${PREFIX}help a { color: ${TITLE_MUTED} !important; line-height: ${MIN_TARGET_PX}px; }`,
   `.${PREFIX}help .${PREFIX}version { margin: 0; }`,
@@ -90,7 +86,6 @@ function element (tag, className, text, ...children) {
   return node
 }
 
-// A bin, drawn with the text's colour.
 function binIcon () {
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
   svg.setAttribute('viewBox', '0 0 16 16')
@@ -116,7 +111,6 @@ function starsElement ({ level, estimated }) {
   return stars
 }
 
-// The tick box before a row's link. `onPick` hears whether it is now ticked and whether Shift was held.
 /** @param {Row} row @param {boolean} ticked @param {(row: Row, on: boolean, shift: boolean) => void} onPick */
 function pickElement (row, ticked, onPick) {
   const box = /** @type {HTMLInputElement} */ (element('input', 'pick', ''))
@@ -165,7 +159,7 @@ const pressButton = (className, text, press) => {
   return each
 }
 
-// Draws the list, and returns what a press of `findButton` does, which shows only while the open tab has a row to ask about.
+// Draws the list. Returns `find`, what a press of `findButton` does (the button shows only while the open tab has a row to ask about), and `redraw`, which draws one row again.
 /**
  * @param {HTMLElement} body
  * @param {number} now
@@ -197,7 +191,7 @@ function showList (body, now, { findButton, titles, undoSlot, readRows, guarded,
   /** @type {Row[]} */
   let shown = []
   const items = new Map()
-  // The ticked rows. A tick is the one the Shift-click range starts from.
+  // `lastPicked` is where a Shift-click range starts.
   /** @type {Set<Row>} */
   const picked = new Set()
   /** @type {Row | undefined} */
@@ -299,7 +293,6 @@ function showList (body, now, { findButton, titles, undoSlot, readRows, guarded,
     if (hidden && document.activeElement === findButton) /** @type {HTMLElement} */ (findButton.nextElementSibling).focus()
     findButton.hidden = hidden
   }
-  // The counts and the empty list follow the search.
   const draw = () => {
     const found = filterRows(rows, /** @type {HTMLInputElement} */ (search).value)
     const counts = tabCounts(found, now)
@@ -370,7 +363,7 @@ function showList (body, now, { findButton, titles, undoSlot, readRows, guarded,
   const { bytes, warn, full } = storageState()
   if (full || warn) body.append(element('p', 'storage', full ? FULL_LINE : warnLine(bytes)))
   body.append(searchRow, bar, element('div', 'line', '', element('div', 'tabs', '', ...buttons), sort), list)
-  // Draws a row again once its picture is there.
+  // Called once a row's picture is there.
   const redraw = (id) => {
     const row = rows.find((each) => each.id === id)
     if (row) answered(row)
@@ -378,8 +371,8 @@ function showList (body, now, { findButton, titles, undoSlot, readRows, guarded,
   return { find, redraw }
 }
 
-// The help link and the version join the dialog's button row, at its left. The error log links stay on their own line above it.
-// Its first part says what was removed, with Undo; it is empty until a removal, and a screen reader hears it fill.
+// The help link and the version join the dialog's button row, at its left; the error log links stay on their own line above it.
+// Its first part says what the last removal (with Undo) or file action did, and a screen reader hears it fill.
 function joinBottomRow (dialog, version) {
   const small = dialog.querySelector(`.${PREFIX}version`)
   small.textContent = `v${version}`

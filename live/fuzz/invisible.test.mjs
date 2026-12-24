@@ -7,7 +7,6 @@ import { SCRIPT_FILES, scriptSource } from '../session.mjs'
 import { invisibility, REVIEWED, stringsOf } from './invisible.mjs'
 import { mutantsOf } from './mutants.mjs'
 
-// Why the deletion of `statement` is invisible in a script that declares `before` and also runs `after`, or undefined when it is not.
 const why = (statement, after = '', before = '') => {
   const code = `(function () {
   const link = document.createElement('a')
@@ -154,6 +153,5 @@ test('every reviewed entry names exactly one mutant of the scripts as they are',
     assert.equal(found.length, 1, `${file} ${family} ${original} at ${at}`)
     assert.equal(found[0].invisible, 'reviewed')
   }
-  // And no other mutant is marked by an entry.
   assert.equal(SCRIPT_FILES.flatMap((file) => mutantsOf(file, scriptSource(file))).filter((m) => m.invisible === 'reviewed').length, REVIEWED.length)
 })

@@ -20,7 +20,6 @@ const CASES = [
     off: 'cell coloring',
     saved: { ...PLANTED_OFF, [MODE_STORAGE_KEY]: SAVED_MODE.On },
     buttonExpected: true,
-    // Cell coloring is off, so the saved On colors no cell, and the editor still opens.
     works: async (p) => {
       assert.equal(await coloredCountOn(p), 0, 'no cell is colored')
       await openEditorOn(p)
@@ -34,7 +33,6 @@ const CASES = [
     off: 'settings',
     saved: { ...savedProfiles({ profiles: [{ name: 'Odd/Even', groups: ODD_EVEN }], active: 0 }), [MODE_STORAGE_KEY]: SAVED_MODE.On },
     buttonExpected: true,
-    // The dialog is off, so the profile menu lists the profiles with no Edit profiles….
     works: async (p) => {
       await openMenuOn(p)
       assert.equal(await p.locator(`${MENU} [data-act="pick"]`).count(), 1, 'the profiles are listed')
@@ -48,7 +46,6 @@ const CASES = [
     off: 'mode button',
     saved: { ...savedProfiles({ profiles: [{ name: 'Odd/Even', groups: ODD_EVEN }], active: 0 }), [MODE_STORAGE_KEY]: SAVED_MODE.On },
     buttonExpected: false,
-    // There is no button, but the saved On still colors the givens, and the editor opens from the settings.
     works: async (p) => {
       assert.equal(await p.locator(BUTTON).count(), 0, 'no button')
       assert.equal(await settle(() => coloredCountOn(p), GIVEN_COUNT), GIVEN_COUNT, 'the givens are colored')

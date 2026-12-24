@@ -80,9 +80,7 @@ test('the replay tool\'s readout (the ::after of .controls-input) takes the text
 })
 
 const TRAYS = ['.pen-tool-extras-tray', '.text-anywhere-tray']
-// The script panels' buttons on a tray: every button of the panel but its color buttons, which carry a `data-key`.
 const TRAY_PANELS = TRAYS.map((tray) => `.controls-input:has(${tray})`)
-// Every rule but the four a page of any color gets: its color, the board box, the credit line and the readout's text.
 const ALWAYS = [`${PAGE} {`, `${PAGE} #${BOARD_ID} {`, `${PAGE} .controls-footer,`, `${PAGE} .controls-input::after { color:`]
 const darkRules = (color) => buildCss(color).split('\n').filter((line) => !ALWAYS.some((start) => line.startsWith(start)))
 const buttonRules = (color) => buildCss(color).split('\n').filter((line) => /button/.test(line.split(' {')[0]))
@@ -268,7 +266,7 @@ test('without one internal, only the feature that needs it is lacking', () => {
 })
 
 test('a settings dialog listener whose own code throws turns only the settings off, logs it, closes the dialog, and the throw stays in the script', () => {
-  // The color input listener throws on the stand-in input's empty value, and the one click listener on the dialog body throws on reading its event.
+  // The two: the color input's listener and the dialog body's click listener.
   assertDialogListenersGuarded(scriptFromSrc('dark-page.user.js'), FEATURES, { count: 2, warning: /^dark-page: settings skipped because SudokuPad changed: / })
 })
 

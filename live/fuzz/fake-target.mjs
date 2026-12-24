@@ -1,5 +1,5 @@
 // A fake page for the fuzz's unit tests. Not a check itself.
-// A snapshot `page` (shape in `rules.mjs`) in which every rule holds: a board with nothing on it, a dark page, rules that fit and a number pad of digits.
+// A snapshot `page` (shape in `rules.mjs`) in which every rule holds.
 /** @type {(overrides?: Record<string, unknown>) => Record<string, any>} */
 export const quietPage = (overrides = {}) => ({
   undoDepth: 3,
@@ -21,12 +21,10 @@ export const quietPage = (overrides = {}) => ({
 
 const RACE_MS = 10
 
-// Opens fake targets; each has the `log` of every env and Playwright call it saw. `plantEscapeError` (true, or the name of the one puzzle it happens on) throws a page error when Escape is pressed
-// while a mouse button is down, the interruption the live smoke test plants on the real page too; it lands only after the next `wait`, as a
-// timer's error lands after the action returned, so the tests need no real clock. `withNote` starts the page with a note drawn. `whitenOnBlur` turns the page
-// white when the window blurs, which breaks the Dark Page rule; `whitenOnWait` makes it so only after the next wait; `lettersOnTab` turns the number pad to letters on Tab, which breaks the Tab rule, and `lettersOnBlur` does it on a blur, which breaks no rule; `lettersOnRedo` does it on a redo, which breaks only the rule that a redo after an undo restores the page (the fake's undo stack is a count: undo takes one off, redo puts one back).
-// The fake keeps a virtual clock that only `wait` moves: `raceOnFastTabs` throws a page error (landing after the next wait) when a Tab comes under 10 ms of virtual time after another, the
-// bug that shows only when two inputs land close together; `whiteForWaits` turns the page white on a blur for that many waits of more than 0 ms, a page that has not settled yet; `errorAtClicks` throws a page error when the list's clicks reach that many, a bug that wants a busy board.
+// Opens fake targets; each has the `log` of every env and Playwright call it saw. A planted error lands only after the next `wait`, as a timer's error lands after the action returned, so the tests need no real clock; the virtual clock moves only on `wait`.
+// `plantEscapeError` (true, or the one puzzle's name): a page error when Escape is pressed with a mouse button down, the interruption the live smoke test plants too. `withNote`: the page starts with a note drawn.
+// `whitenOnBlur` breaks the Dark Page rule on a blur, `whitenOnWait` only after the next wait, and `whiteForWaits` for that many waits of more than 0 ms (a page not yet settled). `lettersOnTab` breaks the Tab rule; `lettersOnBlur` breaks none; `lettersOnRedo` breaks only the rule that a redo after an undo restores the page (the fake's undo stack is a count).
+// `raceOnFastTabs`: a page error when a Tab comes under 10 ms of virtual time after another. `errorAtClicks`: a page error when the list's clicks reach that many, a bug that wants a busy board.
 /** @param {{ plantEscapeError?: boolean | string, withNote?: boolean, whitenOnBlur?: boolean, whitenOnWait?: boolean, lettersOnTab?: boolean, lettersOnBlur?: boolean, lettersOnRedo?: boolean, raceOnFastTabs?: boolean, whiteForWaits?: number, errorAtClicks?: number }} [options] */
 export function fakeTargets ({ plantEscapeError = false, withNote = true, whitenOnBlur = false, whitenOnWait = false, lettersOnTab = false, lettersOnBlur = false, lettersOnRedo = false, raceOnFastTabs = false, whiteForWaits = 0, errorAtClicks = 0 } = {}) {
   const targets = []

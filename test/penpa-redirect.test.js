@@ -1,5 +1,4 @@
 'use strict'
-// Penpa+ Redirect run on a page as the browser runs it: a link in, the address it moves the page to out, or null when it leaves the page alone.
 const { describe, it } = require('node:test')
 const assert = require('node:assert/strict')
 const fs = require('node:fs')
@@ -79,8 +78,7 @@ describe('Penpa+ Redirect', () => {
 describe('Penpa+ Redirect\'s header', () => {
   const header = fs.readFileSync(path.join(__dirname, '..', 'src', 'penpa-redirect', 'header.txt'), 'utf8')
 
-  // The copies from penpa-edit are "Penpa+ to ChinStrap" in this @namespace, and update to this name through the handover there
-  // (docs/adr/0017-penpa-redirect-moves-here-from-penpa-edit.md).
+  // Copies installed from penpa-edit are in this @namespace and update here through the handover (docs/adr/0017-penpa-redirect-moves-here-from-penpa-edit.md).
   it('has the name the site gives it, and the @namespace of the copies installed from penpa-edit, at a version above their last', () => {
     assert.equal(headerField(header, 'name'), 'Penpa+ Redirect')
     assert.equal(headerField(header, 'namespace'), 'https://github.com/chinstrap45/penpa-edit')

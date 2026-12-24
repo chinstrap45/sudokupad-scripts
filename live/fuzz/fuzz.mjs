@@ -1,6 +1,4 @@
-// The fuzz on real SudokuPad: opens a page of `live/page.mjs` (on the puzzle a list names) with every SudokuPad script installed the way a userscript manager does (at
-// DOMContentLoaded of every load, so a reload keeps them), gives the engine (`engine.mjs`) a page of its own for every action list, and reads the crash
-// signals (`signals.mjs`) from it. Each list names its puzzle (`puzzle-set.mjs`, #679). Not a check itself.
+// The fuzz on real SudokuPad: `engine.mjs` gets a page of its own (`live/page.mjs`) for every action list, on the puzzle the list names (`puzzle-set.mjs`), with every script installed at DOMContentLoaded of every load, as a userscript manager does, so a reload keeps them. Not a check itself.
 import { setTimeout as sleep } from 'node:timers/promises'
 import { closeRouted } from '../cache.mjs'
 import { ERROR_LOG_KEY, captureConsoleErrors, openPage, restartPuzzle, saveSettings, startPuzzle, START } from '../page.mjs'
@@ -43,7 +41,7 @@ async function showRules (p, puzzle) {
   }, rules)
 }
 
-// Each slider `actions.mjs` names: its selector, whether the pen tool or Text Anywhere's tool shows it, and for a pen slider the key of the slider box that can hide it. Pen Tool Extras' ids are typed out, as the live tests type them.
+// `shown`: the key of the slider box that can hide a pen slider. Pen Tool Extras' ids are typed out, as the live tests type them.
 const SLIDER_SELECTORS = {
   'pen thickness': { selector: '#pen-tool-extras-thickness', tool: 'pen', shown: 'thickness' },
   'pen opacity': { selector: '#pen-tool-extras-opacity', tool: 'pen', shown: 'opacity' },
@@ -66,7 +64,7 @@ const DARK_PAGE_INPUT = '#dark-page-input'
 const SETTINGS_DIALOGS = Object.fromEntries(SETTINGS_SCRIPTS.map((script) => [script.entry.toLowerCase(), script]))
 const PEN_SETTINGS_BUTTON = '.pen-tool-extras-settings'
 const NOTE_COLOR_PRESET = `${SETTINGS_EDITOR} select[data-role="color-choice"]`
-// What a press of Copy error log or Clear error log is answered with on a page where nothing is broken. The links show only while the log has records, so an answer that it is empty is a failure too.
+// The answers on a page where nothing is broken. The links show only while the log has records, so an answer that it is empty is a failure too.
 const ERROR_LOG_ANSWERS = { copy: /^Error log copied\.$/, clear: /^Error log cleared\.$/ }
 const isSettingsObject = (text) => {
   try {
@@ -82,8 +80,7 @@ const COLOR_CHOICE = `${EXTRAS_EDITOR} select[data-role="color-choice"]`
 // A click this far (in cells) inside the edge of a cell is an edge click, and a corner's own point is a corner click.
 const EDGE_INSET = 0.04
 
-// The option at position `pick` (wrapped to the options there are) of a color preset pulldown. The option that is the colors in force (Custom after a hand edit) is selected and
-// disabled, and a disabled option cannot be picked.
+// `pick` wraps to the options that can be picked: the option for the colors in force (Custom after a hand edit) is selected and disabled.
 async function pickPreset (p, selector, pick) {
   const values = await p.locator(selector).evaluate((el) => [...el.options].filter((o) => !o.disabled).map((o) => o.value))
   await p.locator(selector).selectOption(values[pick % values.length])
@@ -167,9 +164,7 @@ export async function makeProfileEdits (p, edits) {
   for (const [op, ...numbers] of edits) await choiceIn(PROFILE_EDITS, op, 'profile edit')(p, ...numbers)
 }
 
-// Auto Color Cells' profiles dialog (#814): opens it the way a user finds it, makes each edit of `actions.mjs`'s `profileEdit` on the dialog as it stands (a row, a
-// swatch or an option is counted from 0 and wrapped to how many there are, an edit the dialog's state does not allow, such as a delete of the only profile, is
-// not made), and presses Save or Cancel.
+// Auto Color Cells' profiles dialog. A row, a swatch or an option is counted from 0 and wrapped to how many there are; an edit the dialog's state does not allow, such as a delete of the only profile, is not made.
 async function editProfiles (p, edits, save, fromMenu) {
   if (fromMenu) {
     await openPadMenu(p)
@@ -183,7 +178,6 @@ async function editProfiles (p, edits, save, fromMenu) {
   await closeDialogWith(p, save ? 'Save' : 'Cancel', PROFILE_EDITOR)
 }
 
-// Picks the profile at row `i` (wrapped) for the cells from the menu on the Auto Color Cells button's arrow.
 async function pickProfileFromMenu (p, i) {
   await openPadMenu(p)
   const picks = p.locator(`${PROFILE_MENU} [data-act=pick][data-target=cells]`)
@@ -191,7 +185,7 @@ async function pickProfileFromMenu (p, i) {
   await p.locator(PROFILE_MENU).waitFor({ state: 'detached' })
 }
 
-// A press on the page's corner, clear of the dialog and the board, which a player makes to close a dialog that covers the page; waits until `dialog` is gone.
+// A press on the page's corner, clear of the dialog and the board, as a player closes a dialog that covers the page.
 const pressOverlayAway = async (p, dialog) => {
   await p.mouse.click(2, 2)
   await dialog.waitFor({ state: 'detached', timeout: BOX_TIMEOUT_MS })
@@ -203,15 +197,13 @@ function envFor (p, puzzle, { beforeReload, reads }) {
     if (!await openPenTool(p)) throw new Error('the pen tool could not be opened')
   }
   const pickPenColor = (color) => reach.press(`.tool-pen button[data-key="${color}"]`)
-  // SudokuPad's solved dialog sits over the whole page until a press on its overlay, which a player makes before the next move. The press goes to the page's corner, clear of the dialog and the board.
-  // Only that dialog is pressed away: a script's dialog left open stays what blocks the next click, and the run fails on it.
+  // Only the solved dialog is pressed away: a script's dialog left open stays what blocks the next click, and the run fails on it.
   const dismissSolvedDialog = async () => {
     const dialog = p.locator('.dialog-overlay .dialog', { hasText: 'Congrats' })
     if (await dialog.count() === 0) return
     await pressOverlayAway(p, dialog)
   }
   const clearControls = () => reach.clearButtons(async () => (await cellCentre(p, Math.floor(puzzle.rows / 2), Math.floor(puzzle.cols / 2))).slice(0, 2))
-  // Holds the left button on a color button until the nine color pickers show, then lets go; a hold that shows none is a failure: the player's hold opens them.
   const holdColor = (button, pickers) => holdUntil(p, button, pickers, { timeout: HOLD_WAIT_MS, boxTimeout: BOX_TIMEOUT_MS })
   const pickNotes = async () => {
     if (await pickTextAnywhere(p) !== 'textanywhere') throw new Error('Text Anywhere\'s tool could not be picked')
@@ -260,7 +252,7 @@ function envFor (p, puzzle, { beforeReload, reads }) {
     },
     undo: () => reach.press('#control-undo'),
     redo: () => reach.press('#control-redo'),
-    // A note that an Undo puts back over the button (the drag that cleared it is on the stack) is passed with Ctrl+Z, as a player would; a cover that is no note fails the step (#1905).
+    // A note that an Undo puts back over the button (the drag that cleared it is on the stack) is passed with Ctrl+Z, as a player would; a cover that is no note fails the step.
     undoAll: () => undoAll(p, async () => {
       if (await reach.underNote('#control-undo')) await p.keyboard.press('Control+z')
       else await reach.press('#control-undo')
@@ -289,7 +281,7 @@ function envFor (p, puzzle, { beforeReload, reads }) {
     },
     profileEditor: (edits, save, fromMenu) => editProfiles(p, edits, save, fromMenu),
     pickProfile: (i) => pickProfileFromMenu(p, i),
-    // The menu's "Choose r1c1" item, then a press on the board at the cell's middle; a cell past the grid has no element, so the point is the grid's own.
+    // A cell past the grid has no element, so the point is the grid's own.
     async pickNumbering (row, col) {
       await reach.press(`${GRID_LABELS_BUTTON} [data-role="menu"]`, { shows: GRID_LABELS_MENU })
       await reach.press(`${GRID_LABELS_MENU} [data-act="pick"]`)
@@ -332,7 +324,6 @@ function envFor (p, puzzle, { beforeReload, reads }) {
       for (const name of MARK_BOXES) await p.locator(`${EXTRAS_EDITOR} input[data-box="marks.${name}"]`).setChecked(names.includes(name))
       await closeExtrasEditorWith(p, 'Save')
     },
-    // A cell outside the grid is the nearest one in it; the target's side is the cell's own edge or corner.
     async markPoint (i, side) {
       const row = Math.min(Math.max(puzzle.cells[i][0], 0), puzzle.rows - 1)
       const col = Math.min(Math.max(puzzle.cells[i][1], 0), puzzle.cols - 1)
@@ -381,7 +372,6 @@ function envFor (p, puzzle, { beforeReload, reads }) {
     // With a note selected the button deletes it and asks nothing, and with no notes there is nothing to ask; otherwise it asks, and the question is
     // answered like a player does: ok presses its Delete button ("Delete" for one note, "Delete all" for more).
     async clearNotes (ok) {
-      // Picking the tool again ends the selection, which a clear after a click on a note needs kept.
       if (await noteTool(p) !== 'textanywhere') await pickNotes()
       const asks = await p.locator(SELECTED).count() === 0 && await p.locator(TEXTS).count() > 0
       await reach.press(CLEAR_BUTTON)
@@ -409,7 +399,7 @@ function envFor (p, puzzle, { beforeReload, reads }) {
       await saveSettings(p)
       await p.reload({ waitUntil: 'load' })
       // The intro dialog (Resume Puzzle) can show after the board does, which `resumeAfterHistory` alone would not wait for.
-      // A solved board shows SudokuPad's "You've already solved this puzzle" dialog instead of an intro (#1212): a player presses its overlay, as `dismissSolvedDialog` does.
+      // A solved board shows SudokuPad's "You've already solved this puzzle" dialog instead of an intro: a player presses its overlay, as `dismissSolvedDialog` does.
       const solved = p.locator('.dialog-overlay .dialog', { hasText: 'already solved' })
       await p.getByRole('button', { name: START }).first().or(solved).waitFor({ state: 'visible' })
       if (await solved.count() > 0) await pressOverlayAway(p, solved)
@@ -438,7 +428,7 @@ function envFor (p, puzzle, { beforeReload, reads }) {
       await p.locator(MAX_HEIGHT_INPUT).fill(maxHeight)
       if (restore) await dialogButton(p, 'Restore defaults').click()
       if (save) {
-        // A text the script refuses leaves the dialog open with "Not saved" under its box (a failed write says it in the status line); that is its answer, so the dialog is then cancelled.
+        // A refused text leaves the dialog open with "Not saved" under its box (a failed write says it in the status line); that is its answer, so the dialog is then cancelled.
         await dialogButton(p, 'Save').click()
         const refused = p.locator(`${STATUS}, ${REFUSAL}`).filter({ hasText: 'Not saved' }).first()
         const closed = p.locator(MAX_WIDTH_INPUT).waitFor({ state: 'detached' }).then(() => false)
@@ -453,7 +443,7 @@ function envFor (p, puzzle, { beforeReload, reads }) {
       if (restore) await dialogButton(p, 'Restore defaults').click()
       await closeDialogWith(p, save ? 'Save' : 'Cancel', DARK_PAGE_INPUT)
     },
-    // Copy settings answers on the dialog's status line, which is waited for: a press with no answer is a failure. Paste settings is `paste` of settings.mjs, which waits for the same line.
+    // Copy settings answers on the dialog's status line, which is waited for: a press with no answer is a failure. `paste` of settings.mjs waits for the same line.
     async settingsText (script, text, save) {
       const { entry, editor, open } = SETTINGS_DIALOGS[script]
       await open(p)
@@ -476,8 +466,8 @@ function envFor (p, puzzle, { beforeReload, reads }) {
       if (await ask.count()) await ask.getByRole('button', { name: 'Restore defaults' }).click()
       await closeDialogWith(p, save ? 'Save' : 'Cancel', editor)
     },
-    // Clear error log empties the shared log the run reads its failure's records from, which is a report's context only: a failure is a crash signal or a broken rule, read from the page.
-    // The links show only while the log has entries, so on an empty log there is nothing to press, and a link missing from a log with entries is the failure.
+    // Clear error log empties the shared log, which is only a report's context: a failure is a crash signal or a broken rule, read from the page.
+    // The links show only while the log has entries, so a link missing from a log with entries is the failure.
     async errorLogButton (script, clear) {
       const { editor, open } = SETTINGS_DIALOGS[script]
       await open(p)
@@ -541,7 +531,7 @@ function envFor (p, puzzle, { beforeReload, reads }) {
   }
 }
 
-// `coverage` (`coverage.mjs`'s `createCoverage`) hears the coverage of the scripts on this page: V8 keeps it per script load, so it is read before a reload and at the end.
+// `coverage` (`createCoverage`) hears this page's script coverage: V8 keeps it per script load, so it is read before a reload and at the end.
 /** @param {import('playwright').Browser} browser @param {any} puzzle @param {{ planted?: boolean, plant?: any, coverage?: any }} options */
 export async function openTarget (browser, puzzle, { planted, plant, coverage }) {
   const patch = plant && plantPatch(plant)
@@ -590,8 +580,7 @@ export async function openTarget (browser, puzzle, { planted, plant, coverage })
 const freeCells = (p) => p.evaluate(() => Framework.app.puzzle.cells.filter((c) => !c.given).map((c) => [c.row, c.col]))
 const sortedCells = (cells) => [...cells].sort(([r1, c1], [r2, c2]) => r1 - r2 || c1 - c2)
 
-// Fuzzes with `seed` (a number) for `minutes` or `runs` action lists, each on a puzzle of the set that the list names, then shrinks a failure. `path` is a printed replay
-// path, `<fast-check path>@<command path>`, which replays that one failure on its puzzle. `planted` plants the Escape-during-drag page error; `plant` (`plants.mjs`) swaps one script's text for a planted bug. `config` names the generator's configuration (`configs.mjs`). `coverage` is a `createCoverage` that hears the scripts' V8 coverage of every page (`coverage.mjs`). `focus` is script files (`focusFiles` of `actions.mjs`) whose actions come up more often.
+// `path` is a printed replay path, `<fast-check path>@<command path>`, which replays that one failure on its puzzle. `planted` plants the Escape-during-drag page error; `plant` (`plants.mjs`) swaps one script's text for a planted bug. `config`: a name of `configs.mjs`. `coverage`: a `createCoverage`. `focus`: script files (`focusFiles` of `actions.mjs`) whose actions come up more often.
 /**
  * @param {{ browser: import('playwright').Browser, seed: number, runs?: number, minutes?: number, shrinkMinutes?: number, path?: string, planted?: boolean, plant?: any, focus?: string[], config?: string, coverage?: any }} options
  * @returns {Promise<import('./engine.mjs').FuzzResult>}
@@ -612,14 +601,14 @@ export async function fuzz ({ browser, seed, runs, minutes, shrinkMinutes, path,
     focus,
     ...configOptions(config)
   })
-  // The time limit returns while the last list goes on: closing the browser under it would end the process from a route still in flight (#1429),
+  // The time limit returns while the last list goes on: closing the browser under it would end the process from a route still in flight,
   // and its page's coverage comes with its close.
   await tracked.allClosed()
   if (!result.failed) return result
   return { ...result, path: `${result.path}@${result.replayPath}`, replayCommand: replayCommand({ seed: result.seed, path: `${result.path}@${result.replayPath}`, planted, plant, focus, config }) }
 }
 
-// Runs one list written by hand (`steps`: `[kind, arg]`, `actions.mjs`) on `puzzle` with the checks of every run; resolves to nothing, or throws the failure.
+// Runs one hand-written list (`scriptedList`) on `puzzle` with the checks of every run; throws the failure.
 /** @param {{ browser: import('playwright').Browser, puzzle: import('./puzzle-set.mjs').Puzzle, steps: any[][] }} options */
 export function fuzzScripted ({ browser, puzzle, steps }) {
   return runScript({ openTarget: (p) => openTarget(browser, p, { planted: false }), puzzle, actions: scriptedList(puzzle, steps) })

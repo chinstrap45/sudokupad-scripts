@@ -26,7 +26,7 @@ describe('Text Anywhere\'s struck text under the halo', { concurrency: false }, 
     for (let i = 0; i < data.length; i += 4) flags.push(data[i + 1] - data[i] > GREEN_LEAD && data[i + 1] - data[i + 2] > GREEN_LEAD)
     return { width, flags }
   }
-  // The rectangle of what the first element matching `selector` holds that reads `text`: the text's own extent, the same whatever the halo's padding.
+  // A range's rect is the text's own extent, the same whatever the halo's padding.
   const textRect = (selector, text) => p.evaluate(([sel, want]) => {
     const element = [...document.querySelectorAll(sel)].find((e) => e.textContent.includes(want))
     const range = document.createRange()

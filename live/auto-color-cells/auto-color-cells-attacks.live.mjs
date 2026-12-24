@@ -12,7 +12,7 @@ const script = scriptSource('auto-color-cells.user.js')
 
 const NEW_PROFILE = `${EDITOR} button[data-act=new-profile]`
 const MAX_NAME_LENGTH = 24
-// Row 9 of the puzzle; no row has more empty cells.
+// No row of the recorded puzzle has more empty cells.
 const ROW = 8
 const EMPTY_COLS = [0, 1, 2, 3, 5, 6]
 
@@ -151,7 +151,6 @@ describe('attacks on Auto Color Cells', { concurrency: false }, () => {
     assert.equal(depth > 0, true, 'the pick left a step to undo')
     await undo()
     assert.equal(await settle(async () => (await undoDepth(p)) < depth, true), true, 'the Undo landed: the undo stack shrank')
-    // The profile the undo would name is gone, so the saved profile is left as it is.
     const after = await getState()
     assert.deepEqual(after.profiles.map((x) => [x.name, x.groups]), [['Low/5/High', lowFiveHigh]])
   })
@@ -178,7 +177,6 @@ describe('attacks on Auto Color Cells', { concurrency: false }, () => {
     while ((await rowNames()).length < MAX_PROFILES) await p.click(NEW_PROFILE)
     assert.match(await editor().innerText(), new RegExp(`${MAX_PROFILES} profiles is the most`))
     assert.equal(await p.locator(NEW_PROFILE).isDisabled(), true, '+ New profile is off at twenty')
-    // Move: the last row up to the first, then the first down to the end.
     const names = await rowNames()
     const last = MAX_PROFILES - 1
     await dragProfileRowToEnd(p, last, 'top')
@@ -188,7 +186,6 @@ describe('attacks on Auto Color Cells', { concurrency: false }, () => {
     await closeEditor('Save')
     assert.deepEqual((await getState()).profiles.map((x) => x.name), names)
     await openEditorOn(p)
-    // The last profile cannot be deleted, so the loop stops at one.
     for (let left = MAX_PROFILES; left > 1; left--) {
       await deleteProfileRow(p, 1)
       assert.equal(await settle(async () => (await rowNames()).length, left - 1), left - 1, 'a delete removes one row')

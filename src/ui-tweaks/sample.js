@@ -3,7 +3,7 @@ import { CLASS_PREFIX } from './names.js'
 import { MARK_HALO, HALO_STRENGTH, DIGIT_SIZE, CENTER_MARK_SIZE, CORNER_MARK_SIZE } from './options.js'
 import { HALO_CLASS, haloStrokeCss, centerMarkCss, cornerMarkCss, digitSizeCss } from './board-css.js'
 
-// The sample board at the top of Board text: one row of five cells, each holding one kind of board text, drawn with the draft options.
+// The sample board at the top of Board text: one row of five cells (a given, an entered digit, a center mark, corner marks round a center mark, a cage total), drawn with the draft options.
 // Most of SudokuPad's board rules are scoped to #svgrenderer, so the sample carries its own copy of the stroke, fill and sizes (docs/research/sudokupad-digit-size.md,
 // sudokupad-text-stroke.md, sudokupad-board-text-groups.md), and its halo is drawn by the same rules as the board's.
 const SAMPLE_ID = `${CLASS_PREFIX}sample`

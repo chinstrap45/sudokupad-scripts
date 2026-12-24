@@ -1,9 +1,7 @@
 // SudokuPad's Large Puzzle UI pans on a right-drag at every zoom, because its size guard compares with a limit that is never reached
-// (docs/research/large-puzzle-ui-right-drag.md). The feature binds its handlers as properties of itself and reads them off `this` each time
-// it adds or removes one, so a wrapper put there before any pan starts is the one both calls see. Wrapping `handleMousemove` rather than
-// listening on `window` leaves `mousedown` and `mouseup` alone, so a right click still reaches the scripts. The feature's own handler stops
-// every right-button move it handles, so at zoom 1 those moves now reach the page and the scripts too. `isOn` is read at each call, so the
-// wrapper stays in place when the option is turned off. Returns `recentre`, which puts the board at the centre when the limit is in force.
+// (docs/research/large-puzzle-ui-right-drag.md). The feature reads its handlers off `this` each time it adds or removes one, so a wrapper put there before any pan starts is
+// the one both calls see. Wrapping `handleMousemove`, not listening on `window`, leaves `mousedown` and `mouseup` alone, so a right click still reaches the scripts; at zoom 1
+// the moves the feature's handler used to stop reach the page too. `isOn` is read at each call, so the wrapper stays when the option is off. Returns `recentre`.
 /**
  * @param {any} feature
  * @param {() => unknown} isOn

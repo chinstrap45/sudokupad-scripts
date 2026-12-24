@@ -10,9 +10,8 @@ import { closeClean, DIALOG, expectedLabels, FILE, fontSize, LABELS, open, readL
 const NAME = 'Adjustable Grid Labels'
 const ALL_SIDES = expectedLabels({ rows: 9, cols: 9, r1c1: [0, 0] })
 const TWO_SIDES = { ...ALL_SIDES, bottom: [], right: [] }
-// The default size, 60% of Penpa's coordinate size of half a cell of 64 board units.
+// 60% of Penpa's coordinate size, half a cell of 64 board units.
 const DEFAULT_PX = '19.2px'
-// The default numbers on a light page, #8a8a8a.
 const GRAY = 'rgb(138, 138, 138)'
 const browser = useBrowser()
 
@@ -44,7 +43,7 @@ describe('Adjustable Grid Labels\' settings dialog', { concurrency: false }, () 
     await openDialog(p)
     assert.equal(await field(p, 'frame').count(), 0)
     assert.doesNotMatch(await p.locator(DIALOG).textContent(), /Dark Page/)
-    // 8% of #111827 over the default white band, then over Penpa's gutter.
+    // 8% of #111827 over the default white band.
     assert.equal(await field(p, 'highlightColor').inputValue(), '#ecedee')
     assert.equal(await p.locator(`${DIALOG} [data-readout="highlightColor"]`).textContent(), 'band tint')
     await field(p, 'band').fill('#e4e1d8')
@@ -56,7 +55,7 @@ describe('Adjustable Grid Labels\' settings dialog', { concurrency: false }, () 
   })
 
   it('changing only the Band color and saving leaves the numbers\' Color as it was, the page\'s text color included', async () => {
-    // An earlier install: Color is the empty string, which the color input cannot hold, so it shows the page's text color in its place (#1782).
+    // An earlier install: Color is the empty string, which the color input cannot hold, so it shows the page's text color in its place.
     await context.close()
     ;({ context, p, errors } = await open(browser(), { seed: plantEarlierInstall }))
     const look = () => p.evaluate((selector) => ({ fill: window.getComputedStyle(document.querySelector(selector)).fill, saved: Framework.getData('AdjustableGridLabels_color') }), LABELS)

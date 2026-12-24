@@ -8,17 +8,15 @@ const { compareVersions, headerField, headerVersion } = require('../userscript-h
 const { RAW } = require('../site-pages.js')
 const { HANDOVERS } = require('../script-registry.js')
 
-// color-by-digit.user.js, Auto Color Cells' old install address, stays frozen as its handover (#1620,
-// docs/adr/0012-color-by-digit-hands-over-to-auto-color-cells.md): a copy installed from it updates to this file, whose @updateURL and
-// @downloadURL send every later update to auto-color-cells.user.js. `npm run test:tampermonkey` follows the move in a real Tampermonkey.
+// The handover is frozen by docs/adr/0012-color-by-digit-hands-over-to-auto-color-cells.md; `npm run test:tampermonkey` follows the move in a real Tampermonkey.
 const OLD_ADDRESS = 'color-by-digit.user.js'
 const NEW_ADDRESS = 'auto-color-cells.user.js'
 const OLD_PAGE = 'site/color-by-digit.html'
 // The last @version main served from the old address, before the move.
 const LAST_OLD_VERSION = '0.27.64'
 const HANDOVER_VERSION = '0.28.1'
-// The SHA-256 of color-by-digit.user.js as the handover shipped it: Color by Digit 0.28.0 (#1619) with its version raised, and its
-// addresses and its dialog's help link moved to Auto Color Cells'. Auto Color Cells' later changes never reach it: nobody installs from it.
+// The SHA-256 of color-by-digit.user.js as the handover shipped it: Color by Digit 0.28.0 with its version raised, and its
+// addresses and its dialog's help link moved to Auto Color Cells'.
 const HANDOVER_SHA256 = 'e23126425d99a432f2b41400579c61b60c471728e7650a25f9e86f7f12baf18f'
 const read = (file) => fs.readFileSync(path.join(__dirname, '..', file), 'utf8')
 const newerThan = (a, b) => compareVersions(a, b) > 0
@@ -39,10 +37,8 @@ test('color-by-digit.user.js is the frozen handover: it sends updates to auto-co
   assert.ok(newerThan(headerVersion(script), HANDOVER_VERSION), 'the handover updates to auto-color-cells.user.js')
 })
 
-// "Color by Digit", Auto Color Cells' old name, stays only in the handover, which is its old copy, in the ADRs, docs/research and changelog-history.json
-// (#1764), which record history, and in the glossary's line saying what the script was called. The ColorByDigit_ keys, the script id color-by-digit and the
-// DOM ids built from it stay too (#1620): renaming them would lose saved data. No tracked path but the handover's and the old details page's
-// redirect (site/color-by-digit.html, so an old copy's help link still lands) is named for the old name.
+// The ColorByDigit_ keys, the script id color-by-digit and the DOM ids built from it stay: renaming them would lose saved data.
+// site/color-by-digit.html stays so an old copy's help link still lands.
 const OLD_NAME = /color by digit/i
 const KEPT_LINES = [/Called Color by Digit before 0\.29\.0/]
 const BINARY = /\.(png|jpe?g|gif|webp|ico|har)$/

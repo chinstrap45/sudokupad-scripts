@@ -1,4 +1,3 @@
-// How a profile's chips and the mode button's icon look.
 import { arrowBoxHtml } from '../../lib/arrow-menu.js'
 import { buttonSwitchHtml } from '../../lib/button-switch.js'
 import { contrastRatio, parseColor } from '../../lib/color-math.js'
@@ -10,15 +9,13 @@ import { MODE_NAMES } from './saved-settings.js'
 
 /** @typedef {import('./types.js').Chip} Chip */
 
-// SudokuPad draws a cell color at `CELL_COLOR_OPACITY` over its white board.
 const overWhite = (rgb, opacity) => rgb.map((c) => opacity * c + (1 - opacity) * 255)
 
 const UNREADABLE_FILL = '#ccc'
 // SudokuPad draws a cell color this strong on the board and on its own color buttons (tool-color.css, --cell-color-opacity).
 export const CELL_COLOR_OPACITY = 0.6
 
-// The icon is drawn in 100 by 100 units. A run of three cells reaches a little past its sides, into the button's margin,
-// and stays above the arrow box in the lower right.
+// In the icon's 100-unit box three cells run a little past the sides, into the button's margin, and stay above the arrow box.
 const ICON_CELL = 38
 /**
  * @param {string} word
@@ -41,11 +38,10 @@ export const iconHtml = (word, chips, colorOf) =>
 
 /** @param {string} word */
 export const buttonLabel = (word) => `${SCRIPT_NAME}: ${MODE_NAMES[word]}`
-// SudokuPad's own color for an entered digit, which a painted digit key shows on its group's color.
+// SudokuPad's own color for an entered digit.
 export const ENTERED_DIGIT_BLUE = 'rgb(29, 106, 229)'
 
 const DIM_LINE = '#aaa'
-// On, a chip is filled with its group's color (`tints`) and its digit is SudokuPad's own blue; off, it is white with a grey digit.
 const CHIP_LOOKS = {
   on: { tints: true, ink: ENTERED_DIGIT_BLUE, line: '#000' },
   off: { tints: false, ink: '#888', line: DIM_LINE }
@@ -53,8 +49,7 @@ const CHIP_LOOKS = {
 const RUN_CELL = 10
 const CHIP_INK_CONTRAST = 3
 
-// A chip's digit, shaded to read on the chip's color, which sits on white.
-// The board's own digit blue falls just short on orange.
+// Shaded to read on the chip's color over white: the board's digit blue falls just short on orange.
 function chipInk (ink, fill, opacity) {
   const under = parseColor(fill)
   const rgb = parseColor(ink)
@@ -74,7 +69,7 @@ function chipRun (count, size, x, y, inner, outline) {
 
 const verticalLine = (i, attrs) => `<line x1="${i * RUN_CELL}" y1="0" x2="${i * RUN_CELL}" y2="${RUN_CELL}" ${attrs} ${STROKE}/>`
 
-// A profile with no groups shows three blank cells, dashed like a color on no page, so the run does not read as broken.
+// Three dashed blank cells, so a profile with no groups does not read as broken.
 function renderBlankChips (size, x, y) {
   const dash = `stroke="${DIM_LINE}" stroke-dasharray="2 2"`
   const cells = Array.from({ length: CHIP_MAX_GROUPS }, (_, i) => `<rect data-role="blank-chip" x="${i * RUN_CELL}" y="0" width="${RUN_CELL}" height="${RUN_CELL}" fill="#fff"/>`).join('')
@@ -82,8 +77,7 @@ function renderBlankChips (size, x, y) {
   return chipRun(CHIP_MAX_GROUPS, size, x, y, cells + dividers, dash)
 }
 
-// A run of joined cells, one per chip: fills first, then single dividers and one outline over them, so no line is doubled.
-// `size` is one cell's width, in pixels or in the units of an enclosing SVG, which `x` and `y` place it in.
+// Fills first, then single dividers and one outline over them, so no line is doubled. `size` is one cell's width, in pixels or an enclosing SVG's units.
 /**
  * @param {Chip[]} chips
  * @param {(key: string) => string} colorOf

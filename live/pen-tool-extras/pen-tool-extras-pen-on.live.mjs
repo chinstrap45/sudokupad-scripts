@@ -1,4 +1,4 @@
-// Pen Tool Extras turns SudokuPad's pen tool on at start. Opened with `openFresh` and `openWith`, not this script's fixtures, which turn the pen tool on.
+// Opened with `openFresh` and `openWith`, not this script's fixtures, which turn the pen tool on.
 /* global Framework */
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
@@ -8,7 +8,6 @@ import { openFresh, openWith, reloadWith, useBrowser } from '../session.mjs'
 import { SCRIPT_FILE } from './pen-tool-extras-fixtures.mjs'
 
 const PEN_BUTTON = '#control-pen'
-// Any bar at the bottom of the page, a fault's or not.
 const ANY_BAR = '#sudokupad-scripts-notices > *'
 
 const browser = useBrowser()

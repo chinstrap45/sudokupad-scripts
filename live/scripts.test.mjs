@@ -7,7 +7,7 @@ import { SETTINGS_SCRIPTS } from './scripts.mjs'
 import { headerField } from '../userscript-header.js'
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url))
-// The frozen handovers (AGENTS.md): each has no source folder and no live check of its own, and is never edited.
+// Frozen handovers (AGENTS.md) have no source folder and no live check, and are never edited.
 const { HANDOVERS, savesSettings, libsOf } = createRequire(import.meta.url)('../script-registry.js')
 const FROZEN = Object.keys(HANDOVERS)
 const importsSettingsDialog = (file) => libsOf(file).includes('settings-dialog')

@@ -1,13 +1,7 @@
-// Shared by `npm run test:tampermonkey`: a real Tampermonkey in Playwright's Chromium, or in its Firefox under
-// `LIVE_BROWSER=firefox`, the way a user installs a script (open its URL, click Install). Not a check itself.
-// docs/research/tooling/tampermonkey-in-playwright.md and firefox-in-playwright.md have the recipes and their caveats.
-// Playwright cannot reach Firefox's extension pages, so those are read and clicked over Firefox's remote debugging
-// protocol (rdp.mjs, docs/adr/0014-firefox-tampermonkey-is-driven-over-remote-debugging.md).
-//
-// Tampermonkey is closed-source freeware with no redistribution grant, so its CRX (from Google's update endpoint) and
-// its signed xpi (from addons.mozilla.org) are fetched at run time into the live cache, beside the SudokuPad recording,
-// and never committed. A copy a day old is fetched again. live/README.md § The Tampermonkey test has what the test
-// covers and needs.
+// Not a check itself. Playwright cannot reach Firefox's extension pages, so those are driven over Firefox's remote debugging protocol (rdp.mjs,
+// docs/adr/0014-firefox-tampermonkey-is-driven-over-remote-debugging.md); docs/research/tooling/tampermonkey-in-playwright.md and firefox-in-playwright.md
+// have the recipes, live/README.md § The Tampermonkey test what the test covers. Tampermonkey is closed-source freeware with no redistribution grant,
+// so its CRX and signed xpi are fetched at run time into the live cache and never committed.
 
 import { chromium, errors } from 'playwright'
 import { execFileSync } from 'node:child_process'
@@ -27,7 +21,6 @@ const STORE_ID = 'dhdgffkkebhmkfjojejmpbldmpobfkfo'
 // `prodversion` must be at least the extension's `minimum_chrome_version` (120 for 5.5.1).
 const CRX_URL = `https://clients2.google.com/service/update2/crx?response=redirect&prodversion=140.0.0.0&acceptformat=crx3&x=id%3D${STORE_ID}%26uc`
 const FETCH_MS = 60000
-// Tampermonkey's add-on id in Firefox, and addons.mozilla.org's record of it, which names the current signed xpi.
 const ADDON_ID = 'firefox@tampermonkey.net'
 const AMO_URL = 'https://addons.mozilla.org/api/v5/addons/addon/tampermonkey/'
 // How often a Firefox tab is looked at again, having no event to wait for.
@@ -59,7 +52,6 @@ export function crxZip (bytes) {
   return bytes.subarray(start)
 }
 
-// The copy the stamp file `stamp` of `dir` names, while the stamp is under a day old and the copy holds `proof`; else null.
 /** @param {string} dir @param {string} stamp @param {string} proof */
 function freshCopy (dir, stamp, proof = '') {
   try {
@@ -135,8 +127,7 @@ async function ensureTampermonkey () {
   }
 }
 
-// Serves `files` (a name -> text map) on 127.0.0.1 as text/plain, as raw.githubusercontent.com serves a script.
-// Resolves to the base URL and a `close()`.
+// Served as text/plain, as raw.githubusercontent.com serves a script. Resolves to the base URL and a `close()`.
 /** @param {Record<string, string>} files */
 export async function serveFiles (files) {
   const server = createServer((req, res) => {
@@ -150,8 +141,8 @@ export async function serveFiles (files) {
   return { url: `http://127.0.0.1:${/** @type {import('node:net').AddressInfo} */ (server.address()).port}/`, close }
 }
 
-// `read`'s first answer that is not null or false, looked for until `ms` are up; an error on the way is another look, since
-// a Firefox tab that is loading answers with one. When the time runs out it throws the last look's error, or resolves to null when that look raised none.
+// `read`'s first answer that is not null or false, looked for until `ms` are up. An error is another look, since a loading Firefox tab answers with
+// one; when the time runs out the last look's error is thrown, or null returned when it raised none.
 /** @template T @param {number} ms @param {() => Promise<T>} read @returns {Promise<T | null>} */
 async function look (ms, read) {
   const end = Date.now() + ms
@@ -187,7 +178,6 @@ const freePort = () => new Promise((resolve, reject) => {
   })
 })
 
-// A Firefox with the signed xpi in a fresh profile, and its own debugging server beside Playwright.
 async function launchFirefox () {
   const xpi = await ensureXpi()
   const profile = mkdtempSync(join(tmpdir(), 'tampermonkey-profile-'))
@@ -250,10 +240,9 @@ const noInstallPage = (url, refused) => new Error(`Tampermonkey showed no instal
 
 const isAsk = (id) => (p) => p.url().startsWith(`chrome-extension://${id}/ask.html`)
 
-// Opens `url` the way a user does and clicks the install page's action, its first button. Resolves to that
-// button's label: "Install" for a script Tampermonkey does not have, another ("Update", "Reinstall") for one it does.
-// Tampermonkey shows no install page for a URL opened while it is still starting, and nothing marks when it is
-// ready, so the URL is opened again until the page shows.
+// Clicks the install page's first button and resolves to its label: "Install" for a script Tampermonkey does not have, another ("Update", "Reinstall")
+// for one it does. Tampermonkey shows no install page for a URL opened while it is still starting, and nothing marks when it is ready, so the URL is
+// opened again until the page shows.
 /** @param {{ context: Opener, id: string, rdp?: Rdp }} tampermonkey @param {string} url */
 export async function installScript ({ context, id, rdp }, url) {
   if (rdp) return installInFirefox({ context, id, rdp }, url)
@@ -290,14 +279,13 @@ async function clickAction (ask) {
 
 const extensionPage = (id, page) => `moz-extension://${id}/${page}`
 
-// Evaluates `expression` in a Firefox tab, found afresh each time: a tab that moves to another page gets another console.
+// The console actor is found afresh each time: a tab that moves to another page gets another console.
 /** @param {Rdp} rdp @param {string} tab @param {string} expression */
 const inTab = async (rdp, tab, expression) => rdp.evaluate(await rdp.consoleActor(tab), expression)
 
 // Tampermonkey's install pages in Firefox, which are tabs only the debugging protocol lists.
 const askTabs = async (rdp, id) => (await rdp.listTabs()).filter((tab) => tab.url?.startsWith(extensionPage(id, 'ask.html')))
 
-// Waits up to `ms` for an install page that is not among `before`; resolves to its tab's actor, or null.
 /** @param {Rdp} rdp @param {string} id @param {Set<string>} before @param {number} ms */
 const newAsk = (rdp, id, before, ms) => look(ms, async () => (await askTabs(rdp, id)).find((tab) => !before.has(tab.actor))?.actor)
 
@@ -377,9 +365,8 @@ const DASHBOARD = (id) => `chrome-extension://${id}/options.html#nav=dashboard`
 // A script's "last updated" time on the dashboard, which checks that script for an update when clicked.
 const CHECK_FOR_UPDATE = 'tr.scripttr span.script_update .clickable[title="Check for updates"]'
 
-// Clicks "Check for updates" on the dashboard's one installed script, as a user does, and clicks the action of the
-// install page Tampermonkey opens for an update whose @updateURL changed. An update that keeps its address installs
-// with no page, and so does none at all, so the caller reads the dashboard for the version it expects.
+// Clicks "Check for updates" on the dashboard's one installed script, then the action of the install page Tampermonkey opens when the @updateURL changed.
+// An update that keeps its address installs with no page, and so does none at all, so the caller reads the dashboard for the version it expects.
 /** @param {Pick<Tampermonkey, 'context' | 'id' | 'rdp'>} tampermonkey */
 export async function checkForUpdate ({ context, id, rdp }) {
   if (rdp) return updateInFirefox({ context, id, rdp })
@@ -388,7 +375,6 @@ export async function checkForUpdate ({ context, id, rdp }) {
     await page.goto(DASHBOARD(id))
     const check = page.locator(CHECK_FOR_UPDATE)
     await check.waitFor({ state: 'visible', timeout: PAGE_MS })
-    // Only the wait running out means no page opened; any other failure is thrown.
     const shown = context.waitForEvent('page', { predicate: isAsk(id), timeout: ASK_MS })
       .catch((error) => { if (error instanceof errors.TimeoutError) return null; throw error })
     await check.click()

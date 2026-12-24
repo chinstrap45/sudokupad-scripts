@@ -27,7 +27,6 @@ describe('Adjustable Grid Labels\' button with the labels off', { concurrency: f
   it('is grayed, not shown as on, and says why in its tooltip and accessible name', async () => {
     assert.deepEqual(await settle(() => buttonLook(p, BUTTON), OFF), OFF)
     assert.equal(await p.locator(BUTTON).getAttribute('aria-pressed'), null)
-    // Show labels is saved on, so only the labels being off keeps the switch off.
     assert.deepEqual(await switchOn(p, BUTTON), SWITCH_OFF)
   })
 
@@ -81,7 +80,6 @@ describe('Adjustable Grid Labels\' button when the labels turn off at a press', 
         if (caller.includes(`${origin}/`) && /\.js[?:]/.test(caller)) return getElem.call(this)
         throw new Error('planted')
       }
-      // The redraw a loaded puzzle asks for, which changes no setting.
       try {
         Framework.app.puzzle.dispatchEvent(new window.CustomEvent('progressloaded'))
       } finally {

@@ -11,12 +11,10 @@ import { headerVersion } from '../../userscript-header.js'
 const script = scriptSource('auto-color-cells.user.js')
 
 const GIVEN_COUNT = [...GIVENS].filter((d) => d !== '0').length
-// Two entered digits sit on empty cells: r1c3 = 4, r1c4 = 7.
 const ENTERED = { '0,2': '4', '0,3': '7' }
 const DIGIT_CELLS = GIVEN_COUNT + Object.keys(ENTERED).length
 
 const FIT_SLACK_PX = 1
-// How many stand-in buttons another script's row gets in the wrap test; enough to fill a second row.
 const OTHER_BUTTONS = 8
 
 const browser = useBrowser()
@@ -284,8 +282,6 @@ describe('Auto Color Cells: injected after Start Puzzle', { concurrency: false }
     await reopen()
     await swatch('5').click()
     const [one, two, three] = await Promise.all(['1', '2', '3'].map((d) => restingMiddle(digitKey(d))))
-    // The press is in the gap between the swatch grid and key 1.
-    // Then it runs on over the headings' text, which an unprotected press would select.
     const headings = await Promise.all([2, 1].map((column) => restingMiddle(p.locator(`${EDITOR} .cbd-column:nth-child(${column}) .cbd-heading`).first())))
     const [grid, key] = await Promise.all([p.locator(`${EDITOR} .cbd-swatches`).boundingBox(), digitKey('1').boundingBox()])
     await dragThrough([(grid.x + grid.width + key.x) / 2, one[1]], [one, two, three, ...headings])
@@ -314,7 +310,6 @@ describe('Auto Color Cells: injected after Start Puzzle', { concurrency: false }
       const saved = await getData()
       await reloadSession(p, script)
       assert.deepEqual(await getData(), saved)
-      // Clear whatever progress the reload restored, then color with the saved list.
       await read(() => {
         const a = Framework.app
         ;[].concat(a.puzzle.cells).flat(Infinity).forEach((c) => {
@@ -332,7 +327,6 @@ describe('Auto Color Cells: injected after Start Puzzle', { concurrency: false }
       await modeTo(p, 'Off')
     })
 
-    // Saved groups are Low/5/High here, so centre marks 6, 7 and 9 all belong to key 9.
     it('a step to On also colors an empty cell whose centre marks fit one group, leaves one spanning two groups, and one undo removes it', async () => {
       await selectCell(p, 8, 0); await p.click('#control-centre')
       for (const k of ['6', '7', '9']) await p.keyboard.press(k)
@@ -353,7 +347,6 @@ describe('Auto Color Cells: injected after Start Puzzle', { concurrency: false }
     })
 
     it('a color and a digit painted are saved with the emptied group gone, and the cells recolor at once', async () => {
-      // The earlier test left centre marks 6, 7 and 9 on r9c1, which key 9 colors, and 1 and 7 on r9c2, which no key does.
       const withMarks = (expected) => (x) => (x.r === 8 && x.c === 0 ? ['9'] : expected(x))
       await modeTo(p, 'On')
       assert.equal(await settle(() => wrongCount(withMarks(lowFiveHigh)), 0), 0)
@@ -365,7 +358,6 @@ describe('Auto Color Cells: injected after Start Puzzle', { concurrency: false }
       assert.deepEqual(await settle(async () => (await getGroups())[1].key, free), free)
       assert.deepEqual(await getGroups(), [{ key: '1', digits: ['0', '1', '2', '3', '4'] }, { key: free, digits: ['5'] }, { key: '9', digits: ['6', '7', '8', '9'] }])
       assert.equal(await settle(() => wrongCount(withMarks(expectedColours((d) => (Number(d) < 5 ? '1' : d === '5' ? free : '9')))), 0), 0)
-      // Back to Off, which takes the cell colors off again.
       await modeTo(p, 'Off')
       assert.equal(await settle(coloredCount, 0), 0)
     })
@@ -390,9 +382,6 @@ describe('Auto Color Cells: injected after Start Puzzle', { concurrency: false }
     })
   })
 
-  // A custom palette, with page 4 current: page 1 has a color at index 0 and a transparent index 4,
-  // and a fourth page of four colors: u and v on keys the default palette lacks, w on a color the browser cannot draw. Three saved
-  // groups: key 8 (on pages 1 and 4), key 6 (on page 1) and key nope (on none).
   describe('custom palette', { concurrency: false }, () => {
     const pageSelect = () => p.locator(`${EDITOR} select[data-role="color-choice"]`)
     const labels = () => p.$$eval(`${EDITOR} select[data-role="color-choice"] option`, (es) => es.map((e) => e.textContent))
@@ -443,7 +432,6 @@ describe('Auto Color Cells: injected after Start Puzzle', { concurrency: false }
 
     it('shows the fourth page, with its index 0 below, and an empty slot where the palette holds a color the browser cannot draw', async () => {
       assert.deepEqual(await swatchKeys(), ['v', '8', 'u'])
-      // Index 2 holds 'w', whose color is 'notacolor': its slot stays empty and 8 stays at index 3.
       const firstRow = await p.$eval(`${EDITOR} .cbd-swatches`, (e) => [...e.children].slice(0, 3).map((c) => c.dataset.key || c.dataset.empty))
       assert.deepEqual(firstRow, ['v', 'slot', '8'])
     })
@@ -452,12 +440,10 @@ describe('Auto Color Cells: injected after Start Puzzle', { concurrency: false }
       await pageSelect().selectOption('0')
       assert.deepEqual(await swatchKeys(), ['1', '2', '3', '5', '6', '7', '8', '9', '4'])
       const [one, two, five, nine, zero] = await Promise.all(['1', '2', '5', '9', '4'].map(boxOf))
-      // Index 4 is empty, so index 5 stays under index 2 in the second column of row 2.
       assert.equal(five.x, two.x)
       assert.equal(five.y > two.y, true)
       assert.equal(zero.x, one.x)
       assert.equal(zero.y > nine.y, true)
-      // Every swatch and digit key is the same square, whatever height SudokuPad's own button styles ask for.
       const sizes = await p.$$eval(`${EDITOR} button[data-role="swatch"], ${EDITOR} button[data-act="digit"]`, (es) => [...new Set(es.map((e) => { const r = e.getBoundingClientRect(); return `${Math.round(r.width)}x${Math.round(r.height)}` }))])
       assert.deepEqual(sizes, ['34x34'])
     })
@@ -477,7 +463,7 @@ describe('Auto Color Cells: injected after Start Puzzle', { concurrency: false }
     it('painting with a key the default palette lacks colors the digit key in the page\'s color', async () => {
       await digitKey('4').click()
       assert.equal(await keyOf('4'), 'u')
-      // rgb(10, 20, 30) at SudokuPad's 60% cell opacity, read as channels and alpha whatever notation Chromium serializes it in (rgba() or color(srgb ...))
+      // Read as channels and alpha: Chromium serializes the color as rgba() or color(srgb ...).
       const bg = await digitKey('4').evaluate((e) => window.getComputedStyle(e).backgroundColor)
       const numbers = bg.match(/[\d.]+/g).map(Number)
       const [r, g, b] = bg.startsWith('color(srgb') ? numbers.slice(0, 3).map((v) => v * 255) : numbers.slice(0, 3)

@@ -1,5 +1,4 @@
-// Every request the browser makes is answered by this file's own routes, or aborted: nothing reaches logic-masters.de, whose pages
-// and pictures are other authors' work. The pages and the PNG are synthetic.
+// Every request is answered by this file's own routes, or aborted: nothing reaches logic-masters.de, whose pages and pictures are other authors' work.
 import { after, afterEach, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
@@ -16,26 +15,25 @@ const LINK_COUNT = 40
 const ROW_HEIGHT = 150
 const VIEWPORT = { width: 1200, height: 768 }
 const NEAR_MARGIN = 400 // the script's NEAR_SCREEN_PX
-const LOADING_DELAY_MS = 100 // each answer is held this long, so the Loading... labels are still up when the test looks
-const ANSWER_MS = 300 // long enough that two requests in flight would overlap
-const QUIET_MS = 2000 // "nothing more is fetched" window
-const REQUEST_GAP_MS = 200 // the script's REQUEST_GAP_MS: from the end of one request to the start of the next
-const BUSY_PAUSE_MS = 1500 // stands in for the script's 30 s pause so a run takes seconds; the module-level assert on PAUSE_LINE pins the script's own value
-const CLOCK_SLACK_MS = 30 // a response takes a few ms to reach the page, which the gap is measured from on the script's side
+const LOADING_DELAY_MS = 100
+const ANSWER_MS = 300
+const QUIET_MS = 2000
+const REQUEST_GAP_MS = 200 // the script's REQUEST_GAP_MS
+const BUSY_PAUSE_MS = 1500 // stands in for the script's 30 s pause
+const CLOCK_SLACK_MS = 30
 const HOLD_WRITE_MS = 3000
 const BUSY_TEXT = 'Busy – retry'
 const WAITING_TEXT = 'Waiting – the site is busy'
-const LONG_PAUSE_MS = 5000 // a pause long enough to look at the page and click in it
-const BOX_PX = 100 // stated again from the script's PREVIEW_PX, which the module-level assert on BOX_LINE pins
+const LONG_PAUSE_MS = 5000
+const BOX_PX = 100 // the script's PREVIEW_PX
 const SQUARE = { width: 184, height: 184 }
-const WIDE = { width: 400, height: 100 } // shown 100 x 25
+const WIDE = { width: 400, height: 100 }
 const TALL = { width: 100, height: 160 }
 const TIMEOUT_MS = 1500 // stands in for the script's REQUEST_TIMEOUT_MS
 const PUZZLE_LINKS = 'a[href*="Raetsel/zeigen.php?id="]'
-// A 1x1 PNG.
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64')
 
-// The lines as the build writes them (`npm run build`: esbuild spells const as var and 1000 as 1e3).
+// esbuild spells const as var and 1000 as 1e3 (`npm run build`).
 const PAUSE_LINE = 'var BUSY_PAUSE_MS = 30 * 1e3'
 const TIMEOUT_LINE = 'var REQUEST_TIMEOUT_MS = 20 * 1e3'
 const BOX_LINE = `var PREVIEW_PX = ${BOX_PX};`
@@ -51,26 +49,18 @@ const portalHtml = (links, rowHeight) => `<!doctype html><meta charset="utf-8"><
 const puzzleHtml = (id) => `<!doctype html><meta charset="utf-8"><body><img src="bild.php?data=synthetic-${id}"></body>`
 const svg = ({ width, height }) => `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><rect width="100%" height="100%" fill="#888"/></svg>`
 
-// Run in the page, straight after the script and so before any cache read returns, and again later.
 const rowHeights = () => [...document.querySelectorAll('body > div')].map((row) => row.getBoundingClientRect().height)
 
-// Every context a test opens, closed after it whether the test passed or not: an open Chromium keeps the process alive.
+// Closed whether the test passed or not: an open Chromium keeps the process alive.
 const open = []
-// For a session with no profile to come back to: a browser of its own takes Firefox about 2 s more to start and close.
 const browser = useBrowser()
 
-// One browser session, on the folder `profile` that a later session finds again, or null when none does, with the script injected at DOMContentLoaded as a userscript manager does.
-// `busyPages` and `busyImages` are the ids whose puzzle page or image the site answers 503;
-// `delay` holds each answer that long; `scrollTo` scrolls the page before the script runs;
-// `links` is how many puzzles the list holds and `rowHeight` their rows' fixed height, 0 for a row as tall as what is in it;
-// `picture` is the size of the picture every puzzle has in place of the 1x1 PNG; `noImagePages` are the ids whose puzzle page has none.
-// `holdWrite` is a cache key that the browser commits only HOLD_WRITE_MS after the script writes it, as a slow disk would.
+// `profile` is the folder a later session finds again, or null. `rowHeight` 0 is a row as tall as what is in it; `picture` replaces the 1x1 PNG; `holdWrite` is a cache key the browser commits only HOLD_WRITE_MS after the script writes it, as a slow disk would.
 async function session (profile, { busyPages = [], busyImages = [], hangPages = [], delay = 0, scrollTo = 0, holdWrite = '', links = LINK_COUNT, rowHeight = ROW_HEIGHT, picture = null, noImagePages = [], pause = BUSY_PAUSE_MS } = {}) {
   const context = profile
     ? await launchPersistent(profile, { headless: true, viewport: VIEWPORT })
     : await browser().newContext({ ...PICTURE_CONTEXT, viewport: VIEWPORT })
   open.push(context)
-  // `log` holds each puzzle page and image request in the order the site saw them, with its start and end on this process's clock.
   const hits = { pages: [], images: [], aborted: [], requested: [], log: [], inFlight: 0, maxInFlight: 0 }
   await context.route('**/*', async (route) => {
     const url = new URL(route.request().url())
@@ -87,7 +77,7 @@ async function session (profile, { busyPages = [], busyImages = [], hangPages = 
     entry.end = Date.now()
     if (entry.kind === 'page') {
       const id = url.searchParams.get('id')
-      if (hangPages.includes(id)) return new Promise(() => {}) // never answered
+      if (hangPages.includes(id)) return new Promise(() => {})
       hits.pages.push(id)
       if (busyPages.includes(id)) return route.fulfill({ status: 503, body: 'busy' })
       return route.fulfill({ contentType: 'text/html; charset=utf-8', body: noImagePages.includes(id) ? '<!doctype html><body>no picture</body>' : puzzleHtml(id) })
@@ -126,11 +116,9 @@ async function session (profile, { busyPages = [], busyImages = [], hangPages = 
   return { context, page, hits, errors }
 }
 
-// Clicks the Busy label of puzzle `id`.
 const retry = (page, id) => page.locator(`body > div:has(a[href$="id=${id}"]) .puzzle-preview`).getByRole('button', { name: BUSY_TEXT }).click()
 const times = (hits, id) => hits.filter((hit) => hit === id).length
 
-// The ids of the links the script puts first: those within the margin of the viewport, in page order.
 const nearIds = (page) => page.evaluate(({ margin, links }) => [...document.querySelectorAll(links)]
   .filter((a) => { const r = a.getBoundingClientRect(); return r.bottom > -margin && r.top < window.innerHeight + margin })
   .map((a) => new URL(a.href).searchParams.get('id')), { margin: NEAR_MARGIN, links: PUZZLE_LINKS })
@@ -145,7 +133,6 @@ const idsLabelled = (page, text) => page.evaluate((text) => [...document.querySe
 const boxSizes = (page) => page.$$eval('.puzzle-preview', (boxes) => boxes.map((b) => { const r = b.getBoundingClientRect(); return [r.width, r.height] }))
 const imageSizes = (page) => page.$$eval('.puzzle-preview img', (imgs) => imgs.map((i) => { const r = i.getBoundingClientRect(); return [r.width, r.height] }))
 
-// Each status label saying `text`: its size, its border, and how far the middle of its words is from the middle of its box.
 const labelLooks = (page, text) => page.$$eval('.puzzle-preview > div', (labels, text) => labels.filter((label) => label.textContent === text).map((label) => {
   const range = document.createRange()
   range.selectNodeContents(label)
@@ -164,7 +151,6 @@ const assertPlaceholders = async (page, text) => {
   }
 }
 
-// Runs `use`, a page function (or its source) given the script's image store, and answers its request's result once the transaction is done.
 const imageStore = (page, mode, use) => page.evaluate(({ mode, use }) => new Promise((resolve, reject) => {
   const run = new Function(`return ${use}`)() // eslint-disable-line no-new-func
   const open = window.indexedDB.open('lm-puzzle-preview', 1)
@@ -177,7 +163,6 @@ const imageStore = (page, mode, use) => page.evaluate(({ mode, use }) => new Pro
   }
 }), { mode, use: use.toString() })
 
-// Puts what `change`, a function of one entry, returns in place of every entry of the image cache.
 const rewriteImages = (page, change) => imageStore(page, 'readwrite', `(store) => {
   store.openCursor().onsuccess = (e) => {
     const cursor = e.target.result
@@ -187,7 +172,6 @@ const rewriteImages = (page, change) => imageStore(page, 'readwrite', `(store) =
   }
 }`)
 
-// What `read` answers once `done` accepts it, or its last answer after 20 s, for the assert to show.
 async function settled (read, done) {
   const deadline = Date.now() + 20000
   let value = await read()
@@ -198,8 +182,7 @@ async function settled (read, done) {
 // A pause that proves a negative: nothing more was fetched in this time.
 const quiet = sleep
 
-// Most of the time is the script's own 200 ms between requests, waited out in full. Alone it takes about 240 s in Chromium and 275 to
-// 295 s in Firefox (measured 2026-12-19); the limit leaves the full run, where the box is loaded, well over half as long again.
+// Alone it takes about 240 s in Chromium and 275 to 295 s in Firefox (measured 2026-12-19), most of it the script's own 200 ms between requests; the limit leaves a loaded box well over half as long again.
 describe('Logic Masters Puzzle Preview', { timeout: 480000 }, () => {
   let dir
   before(() => { dir = mkdtempSync(join(tmpdir(), 'lm-preview-')) })
@@ -269,13 +252,12 @@ describe('Logic Masters Puzzle Preview', { timeout: 480000 }, () => {
   })
 
   it('stored pictures over 600 are trimmed after a page load, the least recently used first', async () => {
-    // No puzzle page answers, so the script stores no picture of its own.
     const { page } = await session(null, { hangPages: Array.from({ length: LINK_COUNT }, (_, i) => String(i + 1)) })
     await imageStore(page, 'readwrite', (store) => {
-      for (let i = 0; i < 603; i++) store.put({ blob: new Blob(), used: 1000 - i }, `image${i}`) // image602 is the oldest
+      for (let i = 0; i < 603; i++) store.put({ blob: new Blob(), used: 1000 - i }, `image${i}`)
     })
     await page.reload({ waitUntil: 'domcontentloaded' })
-    const keys = await settled(() => imageStore(page, 'readonly', (store) => store.getAllKeys()), (found) => found.length !== 603) // the script trims 5 s after the load
+    const keys = await settled(() => imageStore(page, 'readonly', (store) => store.getAllKeys()), (found) => found.length !== 603)
     assert.deepEqual(keys.sort(), Array.from({ length: 600 }, (_, i) => `image${i}`).sort())
   })
 
@@ -284,7 +266,7 @@ describe('Logic Masters Puzzle Preview', { timeout: 480000 }, () => {
     await waitForShown(page, LINK_COUNT - 1, 120000)
     await waitForLabels(page, 'No preview', 1, 5000)
     const color = await page.$$eval('.puzzle-preview div', (labels) => window.getComputedStyle(labels.find((d) => d.textContent === 'No preview')).color)
-    assert.equal(color, 'rgb(102, 102, 102)') // #666
+    assert.equal(color, 'rgb(102, 102, 102)')
     assert.deepEqual(await page.$$eval('.puzzle-preview', (boxes) => boxes.filter((b) => b.textContent === 'No preview').map((b) => b.querySelector('img').getAttribute('alt'))), [''])
     assert.equal(await page.$$eval('.puzzle-preview div', (labels) => labels.filter((d) => d.textContent === 'Loading...').length), 0)
   })
@@ -308,7 +290,6 @@ describe('Logic Masters Puzzle Preview', { timeout: 480000 }, () => {
     assert.deepEqual(second.errors, [])
   })
 
-  // The site's page entry and picture entry are two writes; each is held in turn, and the last preview must not show before its write is saved.
   for (const [what, holdWrite] of [['picture', `synthetic-${LINK_COUNT}`], ['page entry', `zeigen.php?id=${LINK_COUNT}`]]) {
     it(`a preview shows only once its ${what} is saved, so closing the tab at that moment loses no entry`, async () => {
       const profile = join(dir, `close-${what.replace(' ', '-')}-profile`)
@@ -351,7 +332,6 @@ describe('Logic Masters Puzzle Preview', { timeout: 480000 }, () => {
     assert.deepEqual(await idsLabelled(first.page, BUSY_TEXT), ['5', '9', '13'])
     assert.equal(first.hits.pages.length, LINK_COUNT)
     assert.equal(await first.page.evaluate(() => window.localStorage.length), 0)
-    // The request after a busy answer starts a whole pause after it ended.
     const { log } = first.hits
     const at = log.findIndex((e) => e.kind === 'page' && e.id === '5')
     assert.ok(log[at + 1].start - log[at].end >= BUSY_PAUSE_MS - CLOCK_SLACK_MS, `pause ${log[at + 1].start - log[at].end} ms`)
@@ -396,7 +376,6 @@ describe('Logic Masters Puzzle Preview', { timeout: 480000 }, () => {
       document.body.append(row)
     })
     await waitForLabels(page, WAITING_TEXT, 4, 2000)
-    // The pause over, they are loading again.
     await waitForLabels(page, WAITING_TEXT, 0, 10000)
     await waitForShown(page, 5, 30000)
     assert.deepEqual(errors, [])

@@ -1,4 +1,4 @@
-// The planted-bug sweep (#727): every plant on every seed under every configuration, each hunt for a fixed budget, each catch replayed from its own path. Not a check itself.
+// The planted-bug sweep: every plant on every seed under every configuration, each hunt for a fixed budget, each catch replayed from its own path. Not a check itself.
 import { TIMED_OUT, withinLimit } from './time-limit.mjs'
 
 // Past its hunt and shrink, what one `fuzz` call may still take: the last list's overrun and the pages it opens, on a loaded box.
@@ -17,10 +17,8 @@ export const seedList = ({ base, count }) => Array.from({ length: count }, (_, i
 
 const round1 = (ms) => Math.round(ms / 100) / 10
 
-// Resolves to `{ <configuration>: runs }`, a run being `{ plant, config, seed, caught, other, seconds, error?, replayCommand?, replayed?, timedOut? }` (`plants-stats.mjs`); a failed
-// hunt keeps its error and the command that replays it, since a failure that is not the plant's is a bug of the shipped scripts. `onStart` hears each run as it starts and `onRun` as it finishes.
-// A hunt that finds nothing in the budget is a miss costing the whole budget; a failure that is not the plant's ends the hunt and is a miss too (`other`).
-// A `fuzz` call past `limitSeconds` is abandoned and `onTimeout` awaited, which must stop it: the run is marked `timedOut` and the sweep goes on.
+// Resolves to `{ <configuration>: runs }` (`Run` of `plants-stats.mjs`, plus `config`, `seed`, `error?` and `replayCommand?`): a failed hunt keeps its error and replay command, since a failure that is not the plant's is a bug of the shipped scripts.
+// A hunt that finds nothing in the budget is a miss costing the whole budget; a failure that is not the plant's ends the hunt and is a miss too (`other`). A `fuzz` call past `limitSeconds` is abandoned and `onTimeout` awaited, which must stop it: the run is marked `timedOut` and the sweep goes on.
 /**
  * @param {{ fuzz: (options: any) => Promise<any>, plants: any[], configs: string[], seeds: number[], budgetSeconds: number, shrinkMinutes: number, checkReplay?: boolean, limitSeconds?: number, onTimeout?: () => unknown, onStart?: (run: { plant: string, config: string, seed: number }) => unknown, onRun?: (run: any) => unknown }} options
  */

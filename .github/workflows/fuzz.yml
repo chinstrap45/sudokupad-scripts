@@ -1,6 +1,6 @@
 name: Fuzz SudokuPad
 
-# Its own workflow, not a job of watch.yml: 30 minutes must not hold up the watch, and the two have their own concurrency groups.
+# Its own workflow, not a job of watch.yml: 30 minutes must not hold up the watch.
 on:
   schedule:
     - cron: '47 7 * * *'
@@ -14,7 +14,7 @@ on:
 permissions:
   contents: read
   issues: write
-  # live/fuzz/nightly.mjs reads the last green run of this workflow, to skip a night with nothing changed (#1750).
+  # live/fuzz/nightly.mjs reads the last green run of this workflow, to skip a night with nothing changed.
   actions: read
 
 # Two overlapping runs could file the same failure twice.
@@ -39,8 +39,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           FUZZ_HUNTS: ${{ inputs.hunts }}
-      # A step before the fuzz (npm ci, the Chromium install) failed, so live/fuzz/nightly.mjs never ran and filed nothing. Same title as
-      # nightly.mjs's own "did not run" issue, and filed only when none is open.
+      # live/fuzz/nightly.mjs never ran, so it filed nothing. Same title as its own "did not run" issue, so only one is ever open.
       - name: File the did-not-run issue
         if: ${{ failure() && steps.fuzz.outcome == 'skipped' }}
         uses: ./.github/actions/file-issue-once

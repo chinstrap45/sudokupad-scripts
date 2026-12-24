@@ -9,7 +9,6 @@ const CODE_AT = [1.5, 1.5]
 const INLINE = '.text-anywhere-code:not(.text-anywhere-code-block)'
 const BLOCK = '.text-anywhere-code-block'
 const NOTE_TEXT = 'a `x->y` b **c**\n```js\n  - [ ] k ->\n**b** sum\n    z=1 <=\n```\nafter -> z'
-// What typing leaves: only the pair outside code became a sign.
 const TYPED_TEXT = NOTE_TEXT.replace('after -> z', 'after → z')
 const BLOCK_TEXT = '  - [ ] k ->\n**b** sum\n    z=1 <='
 const MID_AT = [3.5, 3.5]

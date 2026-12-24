@@ -16,7 +16,7 @@ export function waitForColorTool () {
   return whenReady(readyColorTool, { timeoutMs: COLOR_TOOL_TIMEOUT_MS, what: 'the color tool' })
 }
 
-// A pen color preset's id is saved beside the colors under `preset`; a set with none, or one not in SAVED_PRESETS, is Custom. UNSAVED is SudokuPad's own colors before the install save, never saved.
+// A pen color preset's id is saved beside the colors under `preset`; a set with none, or one not in SAVED_PRESETS, is Custom.
 const SAVED_PRESETS = [...PAGE_PRESETS, SUDOKUPAD_PRESET]
 
 // null means the install save is still owed.

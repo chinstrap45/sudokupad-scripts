@@ -1,4 +1,4 @@
-// A touch screen stays untested. A line's direction is stored in its color character (a page 3 pen is two characters), so the checks read both what is stored (`cell.pen`) and what is drawn.
+// A touch screen stays untested.
 /* global Framework, ToolPen */
 import { after, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
@@ -11,7 +11,6 @@ import { settle } from '../settle.mjs'
 import { useBrowser } from '../session.mjs'
 import { closeExtrasEditorWith, openExtrasEditor } from '../scripts.mjs'
 
-// The sizes of an arrow line are the script's own, so the checks read them from it and a retuning moves both.
 const { ARROW_LINE, ARROW_SPACING } = extras.scriptExports
 
 const PEN_KEY = 'PenColor_pen'
@@ -22,8 +21,6 @@ const ARROW_SPACING_KEY = 'PenColor_arrowspacing'
 
 const browser = useBrowser()
 
-// The way each arrow of a group points, as a compass point, read from its drawn path: wing, tip, wing; the tip's offset from
-// the middle of the wings is the way. y grows downward, so S is down the screen.
 const COMPASS = ['E', 'SE', 'S', 'SW', 'W', 'NW', 'N', 'NE']
 const headings = (arrowsPath) => {
   const n = arrowsPath.match(/-?\d+(?:\.\d+)?/g).map(Number)
@@ -75,7 +72,6 @@ describe('Pen Tool Extras arrow lines: injected after Start Puzzle', { concurren
   it('page 3 is the nine arrow line pens: the buttons carry the forward characters j, l, n, ... and each has an arrow line swatch in its pen color', async () => {
     assert.equal(await padValues(p), PAGE_THREE)
     assert.equal(await selected(), 'n')
-    // each swatch is a mask over a background of the pen color: the color a probe element resolves --puzzle-pencolor-N to
     const swatches = await read(() => [1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => {
       const after = window.getComputedStyle(document.querySelector(`.tool-pen button[data-key="${n}"]`), ':after')
       const probe = document.createElement('span')
@@ -87,7 +83,6 @@ describe('Pen Tool Extras arrow lines: injected after Start Puzzle', { concurren
     }))
     for (const [i, sw] of swatches.entries()) {
       const svg = decodeURIComponent(/^url\("data:image\/svg\+xml,([^"]*)"/.exec(sw.mask)[1])
-      // Only an arrowhead is a closed path.
       assert.equal((svg.match(/Z/g) || []).length, 2, `swatch ${i + 1} has its two arrowheads: ${svg}`)
       assert.equal(sw.color, sw.pen, `swatch ${i + 1} is the color of pen ${i + 1}`)
     }
@@ -116,7 +111,6 @@ describe('Pen Tool Extras arrow lines: injected after Start Puzzle', { concurren
   })
 
   it('a drag that turns stores the right character per segment, draws each segment pointing the way it went, and is one undo step', async () => {
-    // right along row 6, down column 4, then left along row 7
     await drag(p, [[6.5, 2.5], [6.5, 4.5], [7.5, 4.5], [7.5, 2.5]])
     assert.deepEqual(await penOf(['6,2', '6,3', '6,4', '7,2', '7,3']), ['6,2:1n', '6,3:1n', '6,4:2n', '7,2:1o', '7,3:1o'])
     const byClass = async (cls) => (await arrowLineGroups()).filter((g) => g.cls === cls)
@@ -141,15 +135,12 @@ describe('Pen Tool Extras arrow lines: injected after Start Puzzle', { concurren
   })
 
   it('center diagonals and edge lines (straight and diagonal) store their way too: down-right is forward, up-left is the reverse character', async () => {
-    // center diagonal e, dragged down and right, then up and left in other columns
     await drag(p, [[0.5, 5.5], [1.5, 6.5]])
     await drag(p, [[1.5, 8.5], [0.5, 7.5]])
     assert.deepEqual(await penOf(['0,5', '0,7']), ['0,5:en', '0,7:eo'])
-    // edge line 8, along grid line 5 (the bottom edge of row 4), dragged right and then another dragged left
     await drag(p, [[5, 6], [5, 7]])
     await drag(p, [[6, 7], [6, 6]])
     assert.deepEqual(await penOf(['4,6', '5,6']), ['4,6:8n', '5,6:8o'])
-    // edge diagonal g (top left to bottom right), dragged down-right and up-left
     await drag(p, [[3, 0], [4, 1]])
     await drag(p, [[8, 2], [7, 1]])
     assert.deepEqual(await penOf(['3,0', '7,1']), ['3,0:gn', '7,1:go'])
@@ -202,7 +193,6 @@ describe('Pen Tool Extras arrow lines: injected after Start Puzzle', { concurren
   })
 
   it('dragging a line over one drawn the other way erases it, and the same the other way round', async () => {
-    // row 2 was drawn right (1n): erase it dragging left; row 4 was drawn left (1o): erase it dragging right
     const drawn = (await arrowLineGroups()).length
     await eraseDrag([[2.5, 4.5], [2.5, 2.5]])
     assert.deepEqual(await settle(() => penOf(['2,2', '2,3']), []), [])
@@ -212,7 +202,6 @@ describe('Pen Tool Extras arrow lines: injected after Start Puzzle', { concurren
   })
 
   it('dragging a line over a run drawn both ways erases all of it: a cell stored in one character is not skipped for the other\'s', async () => {
-    // (5,2) is drawn right (1n) and (5,3) left (1o); one erase drag over both removes both, in either direction
     await drag(p, [[5.5, 2.5], [5.5, 3.5]])
     await drag(p, [[5.5, 4.5], [5.5, 3.5]])
     assert.deepEqual(await penOf(['5,2', '5,3']), ['5,2:1n', '5,3:1o'])
@@ -245,7 +234,6 @@ describe('Pen Tool Extras arrow lines: injected after Start Puzzle', { concurren
     assert.equal(big, ARROW_LINE.line * 16)
     const wide = await sample()
     assert.equal(wide.count < base.count, true, `${wide.count} arrows at 16 against ${base.count} at 5`)
-    // At 1 the line is as wide as a page 1 line, 1, and its smaller heads sit as far apart as at 5, two to a cell.
     await slider(1)
     assert.equal(await settle(async () => (await sample()).lineWidth, 1), 1)
     const small = await sample()
@@ -260,7 +248,6 @@ describe('Pen Tool Extras arrow lines: injected after Start Puzzle', { concurren
     const arrows = async () => (await arrowLineGroups()).reduce((sum, g) => sum + headings(g.arrows).length, 0)
     const base = await arrows()
     assert.equal(base > 0, true)
-    // The arrows in the page 3 pen button's swatch, which the spacing does not set: it has two, a quarter and three quarters along.
     const swatchArrows = () => read((style) => {
       const rule = document.querySelector(style).textContent.split('\n').find((l) => l.startsWith('.tool-pen button[data-key="1"][data-pen-page="3"]:after'))
       return (decodeURIComponent(/data:image\/svg\+xml,([^"]*)"/.exec(rule)[1]).match(/Z/g) || []).length

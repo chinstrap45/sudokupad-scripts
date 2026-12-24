@@ -2,9 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { filesUnder, read } from './repo-files.mjs'
 
-// The live harness's shared helpers each have one home: the cell actions and board reads in live/board.mjs, middleOf and the hold-for-pickers gesture in
-// live/input.mjs, the saved-value reads in live/settings.mjs, a screenshot's pixels in live/pixels.mjs, and each script's own helpers in its fixtures. A check by name misses a copy
-// under a new name, so these read the bodies too. Blind to real SudokuPad: that the helpers still work on sudokupad.app is `npm run test:live`'s to show.
+// A check by name misses a copy under a new name, so these read the bodies too.
+// Blind to real SudokuPad: that the helpers still work on sudokupad.app is `npm run test:live`'s to show.
 const liveFiles = filesUnder('live', /\.mjs$/)
 const declares = (text, name) => new RegExp(`^\\s*(?:export\\s+)?(?:(?:async\\s+)?function\\s+|(?:const|let|var)\\s+)${name}\\b`, 'm').test(text)
 const declarersOf = (name) => liveFiles.filter((file) => declares(read(file), name))
@@ -15,7 +14,6 @@ test('board.mjs is the only home of the cell actions and the board reads, and at
   assert.equal(liveFiles.includes('live/attack-fixtures.mjs'), false)
   for (const name of ['pickTool', 'emptyCell', 'cellState', 'boardState', 'cellProps']) assert.deepEqual(declarersOf(name), ['live/board.mjs'], name)
   assert.deepEqual(declarersOf('paintOn'), [], 'paintOn is colorCell under another name')
-  // SudokuPad's select call on a cell given by variables, as selectCell makes it, and a cell's box read off its element, as cellCentre reads it.
   assert.deepEqual(liveFiles.filter((file) => /a\.deselect\(\); a\.select\(a\.grid\.getCell\([a-z]\w*, [a-z]\w*\)\)/.test(read(file))), ['live/board.mjs'])
   assert.doesNotMatch(read('live/scripts.mjs'), /getBoundingClientRect/, 'Pen Tool Extras\' act finds its point through board.mjs')
   assert.deepEqual(liveFiles.filter((file) => read(file).includes("c.propGet('normal'), c.propGet('corner'), c.propGet('centre'), c.propGet('colour')")), ['live/board.mjs'])
@@ -75,7 +73,6 @@ test('Auto Color Cells\'s profiles suite drags rows and types names through its 
   assert.match(suite, /\btypeProfileName\b/)
 })
 
-// The top-level suites (live/*.live.mjs), whose tests run the attacks of #590 and #628 with every SudokuPad script on one page.
 const topLevelSuites = liveFiles.filter((file) => /^live\/[^/]+\.live\.mjs$/.test(file))
 const attackNumbers = (file) => [...read(file).matchAll(/\bit\(['`]attack (\d+):/g)].map((m) => Number(m[1]))
 
@@ -93,7 +90,6 @@ test('every top-level attack number belongs to one suite, and its suite is named
 test('the suites that test the harness itself are named harness-*', () => {
   for (const file of ['live/harness-settings-dialog.live.mjs', 'live/harness-page-errors.live.mjs']) assert.ok(liveFiles.includes(file), file)
   assert.match(read('live/harness-settings-dialog.live.mjs'), /\bopenScriptDialog\b/)
-  // It plants console warnings and reads them back from the error list openWith collects: what makes it a test of the harness.
   const pageErrors = read('live/harness-page-errors.live.mjs')
   assert.match(pageErrors, /\{[^}]*\berrors\b[^}]*\} = await openWith\(/)
   assert.match(pageErrors, /console\.warn\(/)
@@ -113,9 +109,6 @@ test('the slider helper reads the thumb\'s size from lib/slider-row.js, not a co
 })
 
 test('each script\'s element ids sit on its record in scripts.mjs, and settings.mjs keeps only the dialog mechanics', () => {
-  // Every id scripts.mjs names as a constant, used again as a selector (`'#id'`, `'style#id'`) or read by `getElementById` anywhere else in live/. A bare id
-  // in a list of a button row's ids is an expected value beside SudokuPad's own, not a selector. The harness's own unit tests (`*.test.mjs`) are
-  // left out: an id there is data in a fake message.
   const ids = [...read('live/scripts.mjs').matchAll(/^(?:export )?const [A-Z_]+ = '(?:style)?#([a-z-]+)'$/gm)].map((m) => m[1])
   assert.ok(ids.includes('control-colorbydigit') && ids.includes('pen-tool-extras-style') && ids.includes('text-anywhere-style'), `the ids read from scripts.mjs: ${ids}`)
   const copies = liveFiles.filter((file) => file !== 'live/scripts.mjs' && !file.endsWith('.test.mjs'))

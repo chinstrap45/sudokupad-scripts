@@ -1,8 +1,4 @@
-// Live check of pen-tool-extras.user.js's second page of pens (color characters a to i, drawn dashed)
-// on sudokupad.app in headless Chromium.
-//
-// The script is injected into the page, not installed through Tampermonkey, so a touch screen stays untested. The script goes in after Start Puzzle, when the controls already exist; startup.live.mjs checks the other injection times.
-// Every press, wheel turn and line is real input. The second group runs with UI Tweaks installed too.
+// A touch screen stays untested.
 /* global Framework, ToolPen */
 import { after, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
@@ -126,7 +122,7 @@ function group (title, extra = []) {
       assert.deepEqual((await penStrings(p)).filter((v) => v.endsWith('c')), ['1c'])
       const dashed = await styleOf('#cell-pen .cell-pen.pencolor-c')
       assert.notEqual(dashed.dash, 'none')
-      // 3 line widths of 5 is a dash of 15 on a cell of 64, which holds whole periods.
+      // A dash of 3 line widths of 5.
       assert.match(dashed.dash, /^15(px)?[ ,]+\d/)
       assert.equal(await read((c) => { const probe = document.createElement('span'); probe.style.color = c; document.body.appendChild(probe); const v = window.getComputedStyle(probe).color; probe.remove(); return v }, colorOf3), dashed.stroke)
       await goToPage(PAGE_ONE)
@@ -156,7 +152,6 @@ function group (title, extra = []) {
     })
 
     const dashOn = () => read(() => parseFloat(window.getComputedStyle(document.querySelector('#cell-pen .cell-pen.pen-1.pencolor-c')).strokeDasharray))
-    // The page the button shows the line of, and the first dash of that line (0 for dots).
     const sample = () => p.locator(`${PAGE_BUTTON} [data-page-sample]`).getAttribute('data-page-sample')
     const sampleDash = () => p.locator(`${PAGE_BUTTON} [data-page-sample] path[stroke-dasharray]`).getAttribute('stroke-dasharray').then((v) => parseFloat(v))
     const range = () => editor().locator('input[data-setting="dash"]')
@@ -165,7 +160,6 @@ function group (title, extra = []) {
       const solidOn = () => read(() => window.getComputedStyle(document.querySelector('#cell-pen .cell-pen.pen-1.pencolor-3')).strokeDasharray)
       await read(([k]) => Framework.removeData(k), [DASH_KEY])
       await read(([k]) => Framework.removeData(k), [THICKNESS_KEY])
-      // 3 dashes of a line width of 5
       assert.equal(await settle(dashOn, 15), 15, 'dashes to start with')
       await openExtrasEditor(p)
       assert.deepEqual(await range().evaluate((el) => [el.min, el.max, el.step, el.value]), ['0', '8', '1', '3'])
@@ -195,15 +189,12 @@ function group (title, extra = []) {
       await closeExtrasEditorWith(p, 'Save')
       assert.equal(await settle(dashOn, 15), 15, 'the dashes are back')
       assert.equal(await saved(DASH_KEY), null)
-      // Each segment starts half a dash in, so it is inked at both ends and the halves at a cell boundary make one whole dash.
       const pattern = await read(() => { const st = window.getComputedStyle(document.querySelector('#cell-pen .cell-pen.pen-1.pencolor-c')); return { array: st.strokeDasharray.split(/[ ,]+/).map(parseFloat), offset: parseFloat(st.strokeDashoffset) } })
       assert.equal(Math.abs(pattern.offset - pattern.array[0] / 2) < 1e-6, true, JSON.stringify(pattern))
     })
 
     it('the page button shows the line of the page it turns to: arrows from page 2, solid from page 3, dashes from page 1', async () => {
       await openToolAndPageButton()
-      // The button shows the line of the page it turns to: from page 2 the arrows of page 3, from page 3 page 1's solid line,
-      // from page 1 the dashes.
       assert.equal(await settle(sample, '3'), '3')
       await goToPage(PAGE_THREE)
       assert.equal(await settle(sample, '1'), '1')
@@ -226,11 +217,10 @@ function group (title, extra = []) {
       const colorOf3 = () => read(() => window.getComputedStyle(document.documentElement).getPropertyValue('--puzzle-pencolor-3').trim())
       const pickers = () => editor().locator('input[type="color"]').evaluateAll((els) => els.map((el) => el.value))
       const pickSudokuPad = () => editor().locator('select[data-role="color-choice"]').selectOption('sudokupad')
-      // SudokuPad's own pen colors, typed out here from tool-pen.css as the independent source.
+      // SudokuPad's own pen colors, typed out from tool-pen.css.
       const own = ['#1f8020', '#e87cf1', '#e49632', '#f53a37', '#d2be32', '#3d99f5', '#d6d6d6', '#7c7c7c', '#000000']
       const rgbOf = (hex) => `rgb(${[1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(', ')})`
       const ownSaved = { ...Object.fromEntries(own.map((c, i) => [i + 1, c])), preset: 'sudokupad' }
-      // The colors in force start as the install save's darker page 1, which are not SudokuPad's own.
       assert.equal(await settle(async () => (await saved(COLORS_KEY) || {}).preset, 'page-1'), 'page-1')
       const installed = await saved(COLORS_KEY)
       const before = await colorOf3()
@@ -257,7 +247,6 @@ function group (title, extra = []) {
       assert.equal((await styleOf('#cell-pen .cell-pen.pencolor-3')).stroke, rgbOf(own[2]))
       await reload()
       assert.equal(await settle(colorOf3, own[2]), own[2], 'the saved colors are kept after a reload')
-      // Restore defaults picks darker page 1 as a draft, and a later pick replaces it.
       await openExtrasEditor(p)
       await dialogButton(p, 'Restore defaults').click()
       assert.deepEqual(await pickers(), Object.values(installed).filter((v) => v.startsWith('#')))
@@ -331,7 +320,6 @@ function group (title, extra = []) {
     }
     const toPage = async (values, key) => { await goToPage(values); await press(key) }
 
-    // Runs a check that changes the line styles, and whatever way it ends, closes its dialog, puts both styles back on and returns to page 2 pen 3, which the checks after it expect.
     const withStyles = async (body) => {
       try {
         await body()
@@ -347,7 +335,6 @@ function group (title, extra = []) {
 
     it('Dashed lines unticked: Save moves a page 2 pen to page 1, the button, Tab and the wheel skip page 2, lines already drawn in it still draw, and it survives a reload', () => withStyles(async () => {
       await toPage(PAGE_TWO, 3)
-      // The page 2 line the checks before this one left on the grid.
       const before = await styleOf('#cell-pen .cell-pen.pencolor-c')
       assert.notEqual(before.dash, 'none', 'a page 2 line is dashed')
       await openExtrasEditor(p)
@@ -406,7 +393,6 @@ function group (title, extra = []) {
       await setStyles({ dashed: false, arrows: false })
       assert.equal(await p.locator(PAGE_BUTTON).count(), 0, 'no page button')
       assert.equal(await selected(), '3')
-      // The script's Tab turn selects a pen through the tool's setSelectedColor, even on the one page there is; counting those calls sees a Tab it took.
       await read(() => {
         window.__selectCalls = 0
         const select = ToolPen.tool.setSelectedColor
@@ -499,8 +485,6 @@ function group (title, extra = []) {
 group('Pen Tool Extras pages: injected after Start Puzzle')
 group('Pen Tool Extras pages: injected after Start Puzzle, with UI Tweaks installed too', [UI_TWEAKS_FILE])
 
-// The script installed while the pen tool is already on, with SudokuPad's own selection of pen 3 read from storage
-// as the number 3: the first page turn must keep color number 3.
 describe('injected after the pen tool is already on', { concurrency: false }, () => {
   let context, p, errors
   before(async () => {

@@ -1,61 +1,37 @@
-// The fuzz's action vocabulary (#590 Q6 c, #593): what a user does with the scripts on SudokuPad, weighted so ordinary use is the bulk, then
-// interruptions in the middle of a gesture, then page-level events. Each action is one step that leaves the mouse up and no key held, so a shrunk
-// list reads as plain steps and replays from the numbers alone. A list names its puzzle (`puzzle-set.mjs`, #679): the puzzle is the first thing a list
-// generates, so its path replays on the same puzzle, and an action reads the digit keys and the targets from the puzzle it runs on. Not a check itself.
+// The fuzz's action vocabulary: what a user does with the scripts on SudokuPad, weighted so ordinary use is the bulk, then interruptions in the middle of a gesture, then page-level events. Each action is one step that leaves the mouse up and no key held, so a shrunk list reads as plain steps and replays from the numbers alone.
+// A list names its puzzle (`puzzle-set.mjs`): it is drawn first, so a path replays on the same puzzle, and an action reads the digit keys and targets from it. Not a check itself.
 //
-// An action runs on an `env`, never on Playwright directly, so the unit tests drive the same code with a fake one (`fake-target.mjs`). The env is:
-//   env.page.mouse {move, down, up, click, dblclick, wheel}   env.page.keyboard {press, type, down, up}      Playwright's, used as they are
-//   env.cellPoint(i) -> [x, y]               the page point at the centre of target `i` of the puzzle (a free cell, or a cell just outside the grid)
-//   env.usePen(color)                        opens the pen tool and picks its pen color 1 to 9
-//   env.dismissSolvedDialog()                SudokuPad's solved dialog (the one that says Congrats) covers the page when an action starts: it presses the overlay, as a player does; any other open dialog is left
-//   env.clearControls()                      no Text Anywhere note covers a button when an action starts: it drags one off any button it covers, finishing an open one first, as a player does, and says whether it did; throws when one stays covered
-//   env.useNotes()                           picks Text Anywhere's tool
-//   env.turnPenPage()  env.undo()  env.redo()  env.clickColorMode()
+// An action runs on an `env`, never on Playwright directly, so the unit tests drive the same code with a fake one (`fake-target.mjs`; the real one is `envFor` of `fuzz.mjs`). `env.page.mouse` and `env.page.keyboard` are Playwright's.
+// A dialog method opens its script's dialog, makes the changes it is given and presses Save or Cancel (`save`); a position or row past what the page holds wraps; a point is `[x, y]` on the page. What the names do not say:
+//   env.cellPoint(i)                         the centre of target `i` of the puzzle: a free cell, or a cell just outside the grid
+//   env.markPoint(i, where)                  side `where` of target `i`: 0 to 3 an edge a click reads as an edge click (top, right, bottom, left), 4 to 7 a corner (top left, top right, bottom left, bottom right)
+//   env.dismissSolvedDialog()                presses the overlay of SudokuPad's solved dialog (Congrats) as a player does; any other open dialog is left
+//   env.clearControls()                      drags a Text Anywhere note off any button it covers, finishing an open one first, and says whether it did; throws when one stays covered
 //   env.undoAll()                            Ctrl+Z stands in for a step where a note covers the button; Undo covered by anything else fails
-//   env.extrasSettings({ arrowSpacing, dash, thickness }, save)   opens Pen Tool Extras' settings dialog, sets the values it is given and presses Save or Cancel
-//   env.sliderPoint(name, fraction, keepTool) -> [x, y] | null   the page point `fraction` (0 to 1) along the track of slider `name` (`SLIDERS`), opening the tool that shows it; null for a pen slider the player hid in Pen Tool Extras' dialog.
-//                                            A note slider picks Text Anywhere's tool again unless `keepTool` is true, which ends a selection, so a note chosen stays chosen only with it
-//   env.focusSlider(name) -> boolean  env.leaveSlider(name)   puts the keyboard focus on a slider (false for a hidden one, which takes none), and takes it off
-//   env.noteBoxDialog(choice, color, save)   opens Text Anywhere's settings dialog, picks the Box color `choice` (`BOX_CHOICES`; `color` is the Own color) and presses Save or Cancel
-//   env.pressNotePanel(what)                 presses a button of Text Anywhere's panel: a color 1 to 9, 'background' or 'hide all', picking the tool only when it is not current, so a selected or open note stays chosen
-//   env.setNoteBackground(on)                presses Text Anywhere's Background button when it is not as `on` says
-//   env.useArrowPen(color)                   opens the pen tool, turns it to the arrow lines page (page 3) and picks its pen color 1 to 9
-//   env.placeNote(text, i)                   a note with `text` at cell `i`, finished with Escape
-//   env.noteCentre() -> [x, y] | null        the middle of the first note drawn
-//   env.pickNumbering(row, col)              chooses Adjustable Grid Labels' pick of row 1 column 1 from its menu and presses the board at cell `row`, `col`, which may be one past the grid
-//   env.profileEditor(edits, save, fromMenu) opens Auto Color Cells' settings dialog (from the pad menu's Edit profiles when `fromMenu`, else from the settings), makes each edit (`[op, ...numbers]`, `PROFILE_EDIT_WORDS`) and presses Save or Cancel
-//   env.holdColorMode(drift)                 holds the left button on the Auto Color Cells button: until its menu opens, then lets go and presses Escape; or, with `drift`, moves off the button past the hold's slop, waits out the hold, lets go and checks no menu opened
-//   env.pickProfile(i)                       picks profile `i` (counted from 0, wrapped to the profiles there are) from the pad button's menu
-//   env.restartPuzzle()                      restarts the puzzle, as SudokuPad's own Restart does
-//   env.noteHandle(corner) -> [x, y] | null  the middle of the resize handle at `corner` (0 to 3) of the one note selected; null when the page shows no four handles
-//   env.visibleHandlePoint(corner) -> [x, y] | null  the point nearest the middle of the resize handle's part in the browser window that nothing covers, where a player can press it; null when the handle at `corner` is past the window's edge or covered whole
-//   env.checkBoxPoint() -> [x, y] | null     the middle of the first check box drawn in a note
-//   env.clearNotes(ok)                       presses Text Anywhere's Clear all button, and answers the question it asks (when a note is selected it asks none) with OK or Cancel
+//   env.sliderPoint(name, fraction, keepTool)  the point `fraction` (0 to 1) along the track of slider `name` (`SLIDERS`), opening the tool that shows it; null for a pen slider hidden in Pen Tool Extras' dialog.
+//                                            A note slider picks Text Anywhere's tool again unless `keepTool`, which ends a selection, so a note chosen stays chosen only with it
+//   env.focusSlider(name)                    false for a hidden slider, which takes no focus
+//   env.pressNotePanel(what)                 a color 1 to 9, 'background' or 'hide all'; picks the tool only when it is not current, so a selected or open note stays chosen
+//   env.usePen(color)  env.useArrowPen(color)   pen color 1 to 9; the arrow pen is on the arrow lines page (page 3)
+//   env.placeNote(text, i)  env.finishNote()   a note is finished with Escape
+//   env.noteBoxDialog(choice, color, save)   `choice` is one of `BOX_CHOICES`; `color` is the Own color
+//   env.tickMarks(names)                     ticks exactly the mark boxes `names` (`MARK_BOXES`) and always saves
+//   env.holdPenColor(color)  env.holdNoteColor(color)   holds until the nine color pickers show, then lets go
+//   env.noteCentre()                         the middle of the first note drawn, or null
+//   env.pickNumbering(row, col)              Adjustable Grid Labels' pick of row 1 column 1, pressed at a cell that may be one past the grid
+//   env.profileEditor(edits, save, fromMenu) each edit is `[op, ...numbers]` (`PROFILE_EDIT_WORDS`); opened from the pad menu's Edit profiles when `fromMenu`, else from the settings
+//   env.holdColorMode(drift)                 holds the Auto Color Cells button until its menu opens, then lets go and presses Escape; with `drift`, moves off past the hold's slop, waits out the hold, lets go and checks no menu opened
+//   env.noteHandle(corner)                   the middle of resize handle `corner` (0 to 3) of the one note selected; null when the page shows no four handles
+//   env.visibleHandlePoint(corner)           the point nearest that handle's middle that is in the window and uncovered, where a player can press it; null when the handle is past the window's edge or covered whole
+//   env.clearNotes(ok)                       answers the question Clear all asks with OK or Cancel; with a note selected it asks none
 //   env.holdFor(ms)                          lets `ms` of the page's time pass while a key stays down
-//   env.finishNote()                         finishes the open note with Escape
-//   env.stepLineMode()                       opens the pen tool and presses the pen panel's line mode button once
-//   env.tickMarks(names)                     opens Pen Tool Extras' settings dialog, ticks exactly the mark boxes `names` (`MARK_BOXES`) and presses Save
-//   env.markPoint(i, where) -> [x, y]        the page point at side `where` of target `i`: 0 to 3 an edge (top, right, bottom, left) a click reads as an edge click, 4 to 7 a corner (top left, top right, bottom left, bottom right)
-//   env.holdPenColor(color)                  holds the left button on the pen's color button `color` until the nine color pickers show, then lets go
-//   env.setPenPicker(color, hex)             sets the open color picker of pen `color` to `hex`
-//   env.holdNoteColor(color)                 picks Text Anywhere's tool, holds the left button on its text color button `color` until the nine color pickers show, then lets go
-//   env.setNotePicker(color, hex)            sets the open color picker of text color `color` to `hex`
-//   env.penPresets(pick, restore, save)      opens Pen Tool Extras' settings dialog, picks the color preset at position `pick` (wrapped to the pulldown's options) or, when `restore`, presses Restore defaults, and presses Save or Cancel
-//   env.uiTweaks({ hideSelect, wrapButtons, toggleTab, restore }, save)   opens UI Tweaks' dialog, sets the Hide the Toggle Selection button and Wrap buttons boxes, clicks the Tab box off and on again, presses Restore defaults when `restore`, and presses Save or Cancel
-//   env.settingsText(script, text, save)     opens the dialog of `script` (one of `ERROR_LOG_SCRIPTS`' words), presses Copy settings when `text` is null and else puts `text` on the clipboard and presses Paste settings, then presses Save or Cancel
-//   env.dragRules(corner, dx, dy)            hovers the rules box, presses its `corner` ('ur' or 'dl') and moves it by (dx, dy), then lets go; does nothing on a page with no rules box
-//   env.rulesFont(step, times)               presses the rules box's large A (step 1) or small A (step -1) `times` times; does nothing on a page with no rules box
-//   env.scrollRules(dy)                      hovers the rules box and turns the mouse wheel `dy` pixels over it; does nothing on a page with no rules box
-//   env.rulesDialog({ maxWidth, maxHeight, restore }, save)   opens Auto Rules Resizer's dialog, types both limits (text, as a user types them), presses Restore defaults when `restore`, and presses Save or Cancel
-//   env.resize({ width, height })  env.blurFocus()  env.reload()
-//   env.darkPage(color, save, restore)       opens Dark Page's dialog, picks `color`, presses Restore defaults when `restore`, and presses Save or Cancel
-//   env.restoreDefaults(script, save)        opens the dialog of `script` ('auto color cells' or 'text anywhere'), presses Restore defaults, and presses Save or Cancel
-//   env.errorLogButton(script, clear)        opens the dialog of `script` (`ERROR_LOG_SCRIPTS`) and presses Clear when `clear`, else Copy error log, and waits for its answer
-//   env.noteColorPreset(pick, save)          opens Text Anywhere's dialog, picks the Text color preset at position `pick` (wrapped to the pulldown's options), and presses Save or Cancel
-//   env.noteDialogFromMenu(save)             opens Text Anywhere's dialog from SudokuPad's settings menu, and presses Save or Cancel
-//   env.penDialogFromSettingsButton(save)    opens Pen Tool Extras' dialog from the pen panel's settings button, and presses Save or Cancel
-//   env.penSliderBoxes({ thickness, opacity }, save)   sets the boxes that show or hide the pen panel's two sliders in Pen Tool Extras' dialog, and presses Save or Cancel
-//   env.penSwatchEdit(pick, pen, hex, save)  opens Pen Tool Extras' dialog, picks color preset `pick` and sets the swatch of pen `pen` to `hex` in it, and presses Save or Cancel
+//   env.penPresets(pick, restore, save)      picks color preset `pick` or, when `restore`, presses Restore defaults
+//   env.uiTweaks({ hideSelect, wrapButtons, toggleTab, restore }, save)   `toggleTab` clicks the Tab box off and on again
+//   env.settingsText(script, text, save)     `script` is one of `ERROR_LOG_SCRIPTS`; presses Copy settings when `text` is null, else pastes `text` from the clipboard
+//   env.dragRules(corner, dx, dy)  env.rulesFont(step, times)  env.scrollRules(dy)   `corner` is 'ur' or 'dl'; `step` 1 is the large A, -1 the small; each does nothing on a page with no rules box
+//   env.rulesDialog({ maxWidth, maxHeight, restore }, save)   types both limits as text, as a user types them
+//   env.restoreDefaults(script, save)        `script` is 'auto color cells' or 'text anywhere'
+//   env.errorLogButton(script, clear)        `script` is one of `ERROR_LOG_SCRIPTS`; presses Clear when `clear`, else Copy error log, and waits for its answer
 import { createRequire } from 'node:module'
 import fc from 'fast-check'
 import { SETTINGS_SCRIPTS } from '../scripts.mjs'
@@ -80,19 +56,16 @@ const UI_TWEAKS = scriptFile('ui-tweaks')
 export const TOOL_KEYS = ['z', 'x', 'c', 'v']
 const WINDOW_SIZES = [{ width: 1024, height: 600 }, { width: 1200, height: 900 }, { width: 1400, height: 1000 }]
 const NOTE_TEXTS = ['15', 'a->b', 'sum 12', '!= 3', 'x\ny']
-// Dark colors only: Dark Page has no off switch, its page color is the setting, and a rule says it stays dark (#590).
+// Dark colors only: Dark Page has no off switch, its page color is the setting, and a rule says it stays dark.
 export const DARK_COLORS = ['#000000', '#101030', '#002010', '#201010']
-// How much likelier a press of Copy settings is than any one text: it is one of the nine, and a 4-minute run drew it too rarely for UI Tweaks (#817).
+// A 4-minute run drew Copy settings, one of the nine, too rarely for UI Tweaks.
 const COPY_WEIGHT = 3
 const textOrCopy = (texts) => fc.oneof({ weight: COPY_WEIGHT, arbitrary: fc.constant(null) }, { weight: texts.length - 1, arbitrary: fc.constantFrom(...texts.filter((t) => t !== null)) })
-// The text Copy settings and Paste settings of UI Tweaks and Dark Page work on (#817): null is a press of Copy settings, the rest is put on the clipboard and pasted.
-// No text turns UI Tweaks' Tab option off (a rule says Tab never switches to letters), and no valid text gives Dark Page a color that is not dark (the rule of #590);
-// a text each script refuses (a wrong type, a color that is no hex, a foreign key, not JSON, empty, not an object) is the other half.
+// null is a press of Copy settings; any other text is pasted. No text turns UI Tweaks' Tab option off (a rule says Tab never switches to letters), and no valid text gives Dark Page a color that is not dark; the rest are texts each script refuses.
 export const UI_TWEAKS_TEXTS = [null, '{"UiTweaks_hideSelect":true}', '{"UiTweaks_wrapButtons":true,"UiTweaks_hideSelect":false}', '{"UiTweaks_tab":true,"UiTweaks_hideSelect":true,"UiTweaks_wrapButtons":true}', '{"UiTweaks_hideSelect":"yes"}', '{"Other_key":1}', '[]', 'not json', '']
 export const DARK_PAGE_TEXTS = [null, '{"DarkPage_color":"#101030"}', '{"DarkPage_color":"#002010"}', '{"DarkPage_color":"#000000","Other_key":1}', '{"DarkPage_color":"blue"}', '{"Other_key":1}', '[]', 'not json', '']
-// The texts of the other four dialogs (#928), each a Copy press (null), settings its own reader takes (the shapes its Copy writes) and texts it takes none from;
-// `actions.test.mjs` checks each with `pastedSettings` and the script's readers. Auto Color Cells' `ColorByDigit_mode`, `ColorByDigit_auto` and `ColorByDigit_ticks` are a mode in the shapes copies have carried it, which a paste ignores (#1625),
-// `active` as high as the count of profiles is one past the last profile a paste may pick (#1753), a preload mark pasted at its default removes the key (the store's `removeData`), and a limit of null is no limit (`savedLimit`).
+// The texts of Auto Color Cells', Text Anywhere's, Pen Tool Extras' and Auto Rules Resizer's dialogs: null (a Copy press), settings each reader takes (the shapes its Copy writes) and texts it takes none from; `actions.test.mjs` checks each with `pastedSettings` and the script's readers.
+// Auto Color Cells' `ColorByDigit_mode`, `ColorByDigit_auto` and `ColorByDigit_ticks` are a mode in shapes old copies carried, which a paste ignores; `active` equal to the profile count is one past the last a paste may pick; a preload mark pasted at its default removes the key (the store's `removeData`); a limit of null is no limit (`savedLimit`).
 const PROFILES_TEXT = '{"ColorByDigit_profiles":{"profiles":[{"name":"Mine","groups":[{"key":"1","digits":["1","3","5","7","9"]},{"key":"2","digits":["0","2","4","6","8"]}]}],"active":0}}'
 const PROFILE_PAST_END_TEXT = PROFILES_TEXT.replace('"active":0', '"active":1')
 const NOTE_COLORS_TEXT = `{"TextAnywhere_colors":{${Array.from({ length: 9 }, (_, i) => `"${i + 1}":"#${String(i + 1).repeat(2)}33aa"`).join(',')}}}`
@@ -100,19 +73,16 @@ export const COLOR_BY_DIGIT_TEXTS = [null, '{"ColorByDigit_mode":"digit"}', '{"C
 export const TEXT_ANYWHERE_TEXTS = [null, '{"TextAnywhere_width":3.5,"TextAnywhere_opacity":50}', '{"TextAnywhere_outline":"thin","TextAnywhere_frame":true,"TextAnywhere_font":"fixed"}', '{"TextAnywhere_box":"yellow"}', NOTE_COLORS_TEXT, '{"TextAnywhere_width":500}', '{"TextAnywhere_colors":{"1":"red"}}', '{"Other_key":1}', '[]', 'not json', '']
 export const PEN_TOOL_EXTRAS_TEXTS = [null, '{"PenColor_thickness":9}', '{"PenColor_colors":{"3":"#123456"}}', '{"EdgeMarks_marks":{"x":true,"circle":true}}', '{"PenColor_opacity":7}', '{"PenColor_thickness":"thick"}', '{"Other_key":1}', '[]', 'not json', '']
 export const AUTO_RULES_RESIZER_TEXTS = [null, '{"AutoRulesResizer_maxWidth":640,"AutoRulesResizer_maxHeight":480}', '{"AutoRulesResizer_maxWidth":null}', '{"AutoRulesResizer_maxHeight":300}', '{"AutoRulesResizer_maxWidth":"tall"}', '{"AutoRulesResizer_maxHeight":0}', '{"Other_key":1}', '[]', 'not json', '']
-// The scripts with a settings dialog, by the lower-case words of the dialog's entry in SudokuPad's settings menu (`SETTINGS_SCRIPTS` of `live/scripts.mjs`): what `env.settingsText`,
-// `env.restoreDefaults` and `env.errorLogButton` take. A step names the dialog by its entry.
+// The scripts with a settings dialog, by the lower-case words of the dialog's entry in SudokuPad's settings menu (`SETTINGS_SCRIPTS` of `live/scripts.mjs`): what `env.settingsText`, `env.restoreDefaults` and `env.errorLogButton` take.
 export const ERROR_LOG_SCRIPTS = SETTINGS_SCRIPTS.map(({ entry }) => entry.toLowerCase())
 const dialogEntry = (words) => SETTINGS_SCRIPTS.find(({ entry }) => entry.toLowerCase() === words).entry
 const settingsTextLabel = (name, text, save) => `${name} dialog: ${text === null ? 'Copy settings' : `Paste settings ${jsonWords(text)}`} ${save ? 'Save' : 'Cancel'}`
 
-// The rules box's two drag corners (`RULES_CORNERS` of auto-rules-resizer.user.js, which does not export it; the fake-page test checks them against `dragRulesBox`), and how far a drag goes either way:
-// far enough to grow the box past the window and to shrink it to its floor, so the script's clamps get reached.
+// The rules box's two drag corners (`RULES_CORNERS` of auto-rules-resizer.user.js is not exported; `actions.test.mjs` checks these against `dragRulesBox`), and a drag reach far enough to grow the box past the window and shrink it to its floor, so the script's clamps are reached.
 export const RULES_CORNERS = ['ur', 'dl']
 export const RULES_DRAG_REACH_PX = 500
 const CORNER_NAMES = { ur: 'top-right', dl: 'bottom-left' }
-// What is typed into a Max auto width or height box (a number box, which takes digits, a minus sign and an e): blank (no limit), sizes from under the rules box's floor to wider than the window,
-// and numbers the box refuses (0 and a negative), which leave the dialog open with "Not saved" under the box.
+// What is typed into a Max auto width or height box: blank (no limit), sizes from under the rules box's floor to wider than the window, and numbers the box refuses (0 and a negative), which leave the dialog open with "Not saved" under the box.
 export const RULES_LIMIT_TEXTS = ['', '200', '400', '700', '2000', '0', '-5']
 const limitWords = (text) => (text === '' ? 'none' : text)
 
@@ -123,9 +93,7 @@ const SLIDER_KEYS = ['ArrowLeft', 'ArrowRight', 'ArrowDown', 'ArrowUp', 'Home', 
 // The dialog's thickness slider moves in steps of `THICKNESS.step`, so it is drawn as a count of steps.
 const THICKNESS_STEPS = { min: THICKNESS.min / THICKNESS.step, max: THICKNESS.max / THICKNESS.step }
 
-// Auto Color Cells' profile editor (#814): the names a rename types, and the edits a dialog action makes before it saves or cancels. A row, a brush and a profile
-// are counted from 0 and wrapped by the env to what the dialog holds (a row is drawn below `MAX_PROFILES`), so a list replays on a dialog of any size.
-// The last name holds the four characters `escapeHtml` replaces (#931).
+// Auto Color Cells' profile editor. A row, a brush and a profile are counted from 0 and wrapped by the env to what the dialog holds, so a list replays on a dialog of any size. The last name holds the four characters `escapeHtml` replaces.
 export const PROFILE_NAMES = ['Mine', 'Tens', 'A B', 'x', 'Twenty four letters long!', 'R&D <b> "q"']
 // The fuzz's own bound on the rows it draws, below the script's limit: raising it would redraw every recorded seed's list.
 export const MAX_PROFILES = 6
@@ -133,18 +101,16 @@ const PROFILE_BRUSHES = 10
 export const DIGITS = '0123456789'
 export const MAX_PROFILE_EDITS = 4
 export const ARROW_KEYS = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown']
-// The keys the editor takes from the keyboard (#931): arrows and Enter on a swatch, arrows and a digit on a digit key, arrows, Enter and Space on a profile row.
 export const SWATCH_KEYS = [...ARROW_KEYS, 'Enter']
 export const DIGIT_KEYS = [...ARROW_KEYS, ...DIGITS]
 export const ROW_KEYS = [...ARROW_KEYS, 'Enter', 'Space']
 
-// Notes whose text draws as a list, a check box, a code block, and a note taller than its box (#815), which the wheel scrolls.
-// The last one (#930) holds a header, a subtext line, an _italic_, inline code and a snake_case word, whose underscores are no italic.
+// Notes that draw as a list, a check box, a code block, and one taller than its box, which the wheel scrolls. The last holds a header, a subtext line, an _italic_, inline code and a snake_case word, whose underscores are no italic.
 export const RICH_NOTES = ['- one\n- **two**', '- [ ] buy\n- [x] sold', '```\nsum ->\n  x=1\n```', Array.from({ length: 12 }, (_, i) => `line ${i + 1}`).join('\n'), '# Title\n-# small print\n_slow_ and snake_case and `x = 1`']
 const CHECK_BOX_NOTE = RICH_NOTES[1]
 const TALL_NOTE = RICH_NOTES.find((text) => text.split('\n').length > BOX_LINES)
 export const NOTE_SLIDERS = SLIDERS.filter((name) => name.startsWith('note '))
-// What a note edit types into a reopened note, and the size keys (`SLIDER_STEP_KEYS` of lib/panel.js).
+// `SIZE_KEYS`: `SLIDER_STEP_KEYS` of lib/panel.js.
 export const MORE_TEXT = 'ab'
 export const SIZE_KEYS = ['+', '=', '-']
 const MAX_SIZE_PRESSES = 3
@@ -156,7 +122,7 @@ const MAX_NUDGE_TAPS = 4
 const NUDGE_HOLD_EXTRA_MS = 200
 const jsonWords = (text) => JSON.stringify(text).replace(/,/g, ';')
 
-// Pen Tool Extras' mark boxes (the checkboxes of its marks table), by the name the dialog's `data-box` path has after `marks.`.
+// Pen Tool Extras' mark checkboxes, by the name after `marks.` in the dialog's `data-box` path.
 export const MARK_BOXES = ['x', 'directions', 'circle', 'cornerX', 'cornerCircle', 'cellCircle', 'cellCross', 'cellDot']
 const MARK_SIDES = 8
 const MAX_LINE_MODE_PRESSES = 3
@@ -167,15 +133,14 @@ export const NOTE_SETTLE_MS = SPEED_WINDOW_MS + 20 + 80
 const NOTE_DRAG = [70, 40]
 const ownColor = (rgb) => `#${rgb.toString(16).padStart(6, '0')}`
 
-// The entry a drawn choice names. A choice with no entry is a mistake in a table or a hand-written step: it throws, so the fuzz never reports a step it did not do.
+// A choice with no entry is a mistake in a table or a hand-written step: it throws, so the fuzz never reports a step it did not do.
 /** @template T @param {Record<string, T>} table @param {string} choice @param {string} what @returns {T} */
 export function choiceIn (table, choice, what) {
   if (!Object.hasOwn(table, choice)) throw new Error(`no ${what} "${choice}"`)
   return table[choice]
 }
 
-// The ways a color edit ends once the hold has opened the pickers, each with its step's words and what it does. A seed draws an ending by its place, so a new one goes at the end of `PEN_ENDS`
-// or `NOTE_ENDS`, never in this list: the pen's own ending comes after it and would move.
+// The ways a color edit ends once the hold has opened the pickers. A seed draws an ending by its place, so a new one goes at the end of `PEN_ENDS` or `NOTE_ENDS`, never in this list: the pen's own ending comes after it and would move.
 const colorEditEnds = (setPicker) => [
   { words: () => 'press Escape', run: (env) => env.page.keyboard.press('Escape') },
   {
@@ -191,7 +156,7 @@ const colorEditEnds = (setPicker) => [
 const PEN_ENDS = [...colorEditEnds('setPenPicker'), { words: () => 'turn the pen page', run: (env) => env.turnPenPage() }]
 const NOTE_ENDS = colorEditEnds('setNotePicker')
 
-// The words of each edit of the profiles dialog (`[op, ...numbers]`), by its op; `PROFILE_EDITS` of fuzz.mjs makes them on the page.
+// `PROFILE_EDITS` of fuzz.mjs makes each edit (`[op, ...numbers]`) on the page.
 export const PROFILE_EDIT_WORDS = {
   new: () => 'new profile',
   rename: (a) => `rename to ${PROFILE_NAMES[a]}`,
@@ -209,21 +174,19 @@ export const PROFILE_EDIT_WORDS = {
 const profileEditWords = ([op, ...numbers]) => choiceIn(PROFILE_EDIT_WORDS, op, 'profile edit')(...numbers)
 const OUTSIDE = [-5, -5]
 
-// The cell the `numbering pick` action presses: the grid's last one, or the one a cell past its bottom or right edge, in the column or row `k` wrapped to the grid.
 function pickedCell ({ rows, cols }, where, k) {
   return choiceIn({ 'last cell': [rows - 1, cols - 1], below: [rows, k % cols], right: [k % rows, cols] }, where, 'place to pick')
 }
 
-// The order of the kinds below is pinned: `fc.oneof` picks by position, and the seed digests in `actions.test.mjs` fail when any kind moves. New kinds go at the end.
-// The kinds. `arg(puzzle)` is the arbitrary of an action's numbers (the puzzle's targets and digit keys, `puzzle-set.mjs`); `label(arg, at)` its readable step
-// (no comma, which fast-check joins steps with; `at(i)` names a target); `run(env, arg, model)` does it. `check(model)` says whether it can run now.
+// The order of the kinds is pinned: `fc.oneof` picks by position, and the seed digests in `actions.test.mjs` fail when any kind moves. New kinds go at the end.
+// `arg(puzzle)` is the arbitrary of an action's numbers (the puzzle's targets and digit keys, `puzzle-set.mjs`); `label(arg, at)` its readable step (no comma, which fast-check joins steps with; `at(i)` names a target); `run(env, arg, model)` does it; `check(model)` says whether it can run now.
 function buildKinds () {
   const cell = (puzzle) => fc.nat(puzzle.cells.length - 1)
   const digit = (puzzle) => fc.constantFrom(...puzzle.keys)
   const color = fc.integer({ min: 1, max: 9 })
   const toolKey = fc.constantFrom(...TOOL_KEYS)
   const row = fc.nat(MAX_PROFILES - 1)
-  // One edit of the profiles dialog: `[op, ...numbers]`. `cell profile` chooses the Profile pulldown's option, counted from 0 and wrapped to the options there are.
+  // `[op, ...numbers]`. `cell profile` chooses the Profile pulldown's option, counted from 0 and wrapped to the options there are.
   const profileEdit = fc.oneof(
     fc.constant(['new']),
     fc.tuple(fc.constant('rename'), fc.nat(PROFILE_NAMES.length - 1)),
@@ -304,7 +267,7 @@ function buildKinds () {
   async function noteDragStart (env, [t, a]) {
     await dragNote(env, await firstNote(env, NOTE_TEXTS[t], a))
   }
-  // Selects the first note with a click of the notes tool, and gives its middle; null when placing the note opened none (a click that landed on a note selects it instead), and nothing is clicked.
+  // Gives the note's middle; null, with nothing clicked, when placing the note opened none (a click that landed on a note selects it instead).
   async function selectFirstNote (env, text, a) {
     const centre = await firstNote(env, text, a)
     if (!centre) return null
@@ -335,7 +298,7 @@ function buildKinds () {
     }
   })
   const press = (key) => (env) => env.page.keyboard.press(key)
-  // Copy settings or one text pasted into the dialog of `script` (#928), then Save or Cancel. `group` is 'page' for the scripts that change the page itself.
+  // `group` is 'page' for the scripts that change the page itself.
   const settingsTextKind = (script, file, texts, group = 'ordinary') => ({
     kind: `${script} settings text`,
     group,
@@ -728,8 +691,7 @@ function buildKinds () {
       scripts: [TEXT_ANYWHERE],
       start: false,
       weight: 2,
-      // `click` is a right click on the note; `drag` presses the right button on cell `from`, goes over the note and on to cell `to` (the tool's erase, which a right-drag only extends: AGENTS.md).
-      // A note open for typing is finished by any press outside it and a press inside it starts no erase, so there is no erase with a note open.
+      // `drag` presses the right button on cell `from`, goes over the note and on to cell `to` (the tool's erase, which a right-drag only extends: AGENTS.md). A note open for typing is finished by any press outside it and a press inside starts no erase, so no erase runs with a note open.
       arg: (puzzle) => fc.tuple(note(puzzle), cell(puzzle), cell(puzzle), fc.constantFrom('click', 'drag')),
       label: ([[t, a], from, to, how], at) => how === 'click'
         ? `right-click the first note ${ifNone(t, a, at)}`
@@ -880,7 +842,7 @@ function buildKinds () {
       scripts: [TEXT_ANYWHERE],
       start: false,
       weight: 1,
-      // A press that never moves and then loses the pointer to a window blur (`endGesture`, on the window's blur): the press ends as a click on its own (`endDrag`'s default), and the later release does nothing.
+      // A press that never moves and then loses the pointer to a window blur (`endGesture`, on the window's blur): the press is cancelled, and the later release does nothing.
       arg: (puzzle) => note(puzzle),
       label: ([t, a], at) => `press the first note ${ifNone(t, a, at)} then blur the window and let go`,
       run: async (env, [t, a]) => {
@@ -911,7 +873,7 @@ function buildKinds () {
       scripts: [TEXT_ANYWHERE],
       start: false,
       weight: 1,
-      // A note resized by its handle and then, when the handle is in the window, put back to its own size by a double-click on it; selected, a note with no box is not resized by it, so half the draws open the note.
+      // The double-click on the handle puts the note back to its own size. Selected, a note with no box is not resized by a handle, so half the draws open the note.
       arg: (puzzle) => fc.tuple(note(puzzle), fc.nat(RESIZE_CORNERS - 1), fc.boolean(), fc.integer({ min: -RESIZE_REACH_PX, max: RESIZE_REACH_PX }), fc.integer({ min: -RESIZE_REACH_PX, max: RESIZE_REACH_PX })),
       label: ([[t, a], corner, open, dx, dy], at) => `drag corner ${corner} of the first note ${open ? 'open' : 'selected'} ${ifNone(t, a, at)} by ${dx} x ${dy} then double-click it`,
       run: async (env, [[t, a], corner, open, dx, dy]) => {
@@ -928,7 +890,7 @@ function buildKinds () {
         if (open) await env.finishNote()
       }
     },
-    // The grid's last row or column and one past it (#1753): a press there is where a pick starts to be no cell.
+    // The grid's last row or column and one past it: a press there is where a pick starts to be no cell.
     {
       kind: 'numbering pick',
       group: 'ordinary',
@@ -1084,7 +1046,7 @@ function buildKinds () {
       label: ([step, times]) => `press the ${step > 0 ? 'large' : 'small'} A on the rules box ${times} time${times === 1 ? '' : 's'}`,
       run: (env, [step, times]) => env.rulesFont(step, times)
     },
-    // The wheel over the rules box (#932) gives a later drag or font press a scrolled box, so `readingPlace` has a place to keep across the fit; a rules text that does not scroll takes it as nothing.
+    // The wheel over the rules box gives a later drag or font press a scrolled box, so `readingPlace` has a place to keep across the fit; a rules text that does not scroll takes it as nothing.
     {
       kind: 'rules wheel',
       group: 'page',
@@ -1175,7 +1137,6 @@ function buildKinds () {
       kind: 'pen dialog from settings button',
       group: 'ordinary',
       scripts: [PEN_TOOL_EXTRAS],
-      // Like 'pen settings': nothing is changed in it.
       start: false,
       weight: 1,
       arg: () => fc.boolean(),
@@ -1220,7 +1181,7 @@ export const KINDS = buildKinds()
 export const KIND_NAMES = KINDS.map((k) => k.kind)
 export const KIND_GROUPS = Object.fromEntries(KINDS.map((k) => [k.kind, k.group]))
 
-// The name of target `i` of `puzzle` in a step: `r3c4`, with row 0 and a column 0 for the cells just outside the grid on its top and left.
+// `r3c4`; row 0 and column 0 are the cells just outside the grid on its top and left.
 const nameTarget = (puzzle) => (i) => `r${puzzle.cells[i][0] + 1}c${puzzle.cells[i][1] + 1}`
 
 const commandOf = (k, puzzle, arg) => ({
@@ -1250,25 +1211,21 @@ function actionArbitrary (puzzle, weights, kinds) {
   return /** @type {fc.Arbitrary<import('fast-check').Command<any, any>>} */ (fc.oneof(...kinds.map((k) => ({ weight: weights[k.kind], arbitrary: k.arg(puzzle).map((arg) => commandOf(k, puzzle, arg)) }))))
 }
 
-// The most steps a busy start has; its length is drawn up to it, so some starts are short and some are empty.
+// A busy start's length is drawn up to this, so some starts are short and some empty.
 export const MAX_START_STEPS = 30
 
-// A busy start (#726) is built from the kinds that declare `start`: what puts something on the board or into the saved data, and nothing that takes it away (undo, a reload) or holds a gesture open.
-// Digits, marks (a tool key, then a digit), colors, pen lines on every pen page, notes with their box settings, and the settings the scripts save.
-// The arbitrary of a busy start's steps over `puzzle`: commands like a list's, weighted alike (`--focus` included), run first, each printed with `(start) ` before it.
+// A busy start is built from the kinds that declare `start`: what puts something on the board or into the saved data, and nothing that takes it away (undo, a reload) or holds a gesture open. Its steps are weighted like a list's (`--focus` included), run first, and print with `(start) ` before each.
 const startArbitrary = (puzzle, weights, kinds) => fc.array(actionArbitrary(puzzle, weights, kinds.filter((k) => k.start)), { maxLength: MAX_START_STEPS, size: 'max' })
 
 export const DEFAULT_MAX_COMMANDS = 20
 
-// The kinds that save a setting or an index, whose deleted save shows only after a reload (#936): Auto Color Cells' mode, Pen Tool Extras' line mode, Text Anywhere's note color, background, the
-// color presets and restyle, and the two that can remove the last note (they write the notes index). `reloadAfterSettings` draws a reload after them.
+// The kinds that save a setting or an index, whose deleted save shows only after a reload; the last two can remove the last note, which writes the notes index. `reloadAfterSettings` draws a reload after them.
 export const SETTINGS_KINDS = ['color mode', 'pen line mode', 'note box color', 'note background', 'note color preset', 'note restyle', 'clear notes', 'note erase']
 
 // The replay path fast-check prints after a list of commands (`/*replayPath="..."*/`), which the engine reads back out of a failure's printed list.
 export const REPLAY_PATH = /\/\*replayPath="([^"]*)"\*\//
 
-// `commands` (the fast-check list) with a reload after each settings action whose coin is true, and with `lead` true a reload before the first action. The coins are drawn beside the list, so a
-// shrink drops them with it and a seed gives the same list. Like fast-check's own list, the printed form names only the steps that ran, then the replay path of `commands`.
+// `commands` with a reload after each settings action whose coin is true, and before the first action when `lead`. The coins are drawn beside the list, so a shrink drops them with it and a seed gives the same list. Like fast-check's own list, the printed form names only the steps that ran, then the replay path of `commands`.
 function withReloads (commands, coins, lead, puzzle, kinds) {
   const reload = kinds.find((k) => k.kind === 'reload')
   const added = () => {
@@ -1287,15 +1244,10 @@ function withReloads (commands, coins, lead, puzzle, kinds) {
   return Object.assign(steps, { toString: () => `${steps.filter((step) => step.hasRan).map(String).join(',')}${replay()}` })
 }
 
-// The generator of whole lists, each `{ puzzle, start, commands, waitMs }`: a puzzle of `puzzles`, then (with `busyStart`, #726) a start of up to `MAX_START_STEPS` steps that builds a
-// busy board, then at most `maxCommands` actions on it. `replayPath` replays a shrunk list (what `String()` of a failing list prints, which is the start's steps and then the
-// actions'); the puzzle is drawn first, so the same path gives the same puzzle. `focus` is script files (`focusFiles`) whose actions weigh more; a path replays only with the
-// focus it was found with. A start is an array, so a shrink drops its steps and leaves a list that begins on the empty board when the failure does not need it.
-// `waits` (#725) is the milliseconds the engine may wait after each action: each list draws its own, beside its actions, so a path replays it and a shrink moves it
-// to the first of the set; with none, `waitMs` is undefined and the engine's own wait stands.
-// `nonEmpty` (#730) refuses a list with no action, which fast-check otherwise draws 1 time in `maxCommands + 1`.
-// `reloadAfterSettings` (#936) puts a reload after about half the settings actions (`SETTINGS_KINDS`), and before the first action when the start saved a setting; the printed list names the reloads that ran,
-// and a replay needs the same option, as with the others, since the coins are part of what the path replays.
+// Each list is `{ puzzle, start, commands, waitMs }`. The puzzle is drawn first, so the same `replayPath` (what `String()` of a failing list prints) gives the same puzzle; a path replays only under the options it was found with.
+// `busyStart`: a start of up to `MAX_START_STEPS` steps; it is an array, so a shrink drops the steps a failure does not need. `focus`: script files (`focusFiles`) whose actions weigh more.
+// `waits`: the milliseconds the engine may wait after each action, drawn per list so a path replays it and a shrink moves to the first; with none, `waitMs` is undefined and the engine's own wait stands.
+// `nonEmpty` refuses a list with no action, which fast-check otherwise draws 1 time in `maxCommands + 1`. `reloadAfterSettings` puts a reload after about half the settings actions (`SETTINGS_KINDS`), and before the first action when the start saved a setting.
 /**
  * @typedef {object} ListOptions
  * @property {any[]} [kinds] the action kinds, in the shape of `KINDS`; required
@@ -1315,7 +1267,7 @@ export const actionList = (puzzles, { kinds, maxCommands = DEFAULT_MAX_COMMANDS,
   // A single wait is a constant, which draws nothing, so its lists are those of no set.
   const waitMs = waits.length > 1 ? fc.constantFrom(...waits) : fc.constant(waits[0])
   const start = busyStart ? startArbitrary(puzzle, weights, kinds) : fc.constant([])
-  // One coin for each action and one more for the start (#936); a list with no option draws none, so its lists are those of before the option.
+  // One coin for each action and one more for the start; a list with no option draws none, so its lists are those of before the option.
   const coins = reloadAfterSettings ? fc.array(fc.boolean(), { minLength: maxCommands + 1, maxLength: maxCommands + 1 }) : fc.constant([])
   return fc.tuple(waitMs, start, drawn, coins).map(([wait, steps, drawnCommands, [lead, ...after]]) => {
     const commands = reloadAfterSettings ? withReloads(drawnCommands, after, lead && steps.some((step) => SETTINGS_KINDS.includes(step.kind)), puzzle, kinds) : drawnCommands
@@ -1329,7 +1281,7 @@ export const actionList = (puzzles, { kinds, maxCommands = DEFAULT_MAX_COMMANDS,
   })
 })
 
-// A list written out by hand, for a regression that is one known sequence: `steps` are `[kind, arg]` of the kinds above, in the shape fast-check wraps them in.
+// A hand-written list, for a regression that is one known sequence, in the shape fast-check wraps commands in.
 /** @param {import('./puzzle-set.mjs').Puzzle} puzzle @param {any[][]} steps each `[kind, arg]` */
 export function scriptedList (puzzle, steps) {
   return steps.map(([kind, arg]) => {

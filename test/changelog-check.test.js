@@ -10,7 +10,6 @@ const { scriptFileByName } = require('../script-registry.js')
 
 const SCRIPT = path.join(__dirname, '..', 'changelog-check.js')
 
-// A temporary repo with one commit, then `commit(files, message)` adds more; `check()` runs the script over base..HEAD.
 function makeRepo () {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'changelog-check-'))
   const git = (...args) => {

@@ -13,17 +13,13 @@ const SUDOKUPAD = 'https://sudokupad.app/'
 
 const PIXEL = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64')
 
-// Registers every script to run at DOMContentLoaded on every load of `p`, as Tampermonkey runs them at document-idle.
-// Tag Manager's script is answered with an empty one: the harness aborts it, and SudokuPad loads it again on a second
-// puzzle in a tab (it has saved progress by then) and leaves the abort an uncaught `Event` rejection that no script caused.
-// The two pictures of the solved dialog are answered with an empty one too: the recording never loaded the dialog, and a request it lacks fails the run.
-// Answers SudokuPad's Tag Manager request with an empty script. SudokuPad loads it again on a second puzzle in a tab, and the harness's abort of it
-// leaves an uncaught `Event` rejection no script caused.
+// SudokuPad loads Tag Manager again on a second puzzle in a tab, and the harness's abort of it leaves an uncaught `Event` rejection no
+// script caused, so it is answered with an empty script.
 /** @param {Page} p */
 export const answerTagManager = (p) => p.route(/googletagmanager/, (route) => route.fulfill({ status: 200, contentType: 'application/javascript', body: '' }))
 
-// `patch(file, code)` returns the text to inject for a script; the files on disk are never touched. `first` names a script to run ahead of the rest,
-// as a userscript manager runs the one installed first.
+// `patch(file, code)` returns the text to inject; the files on disk are never touched. `first` runs ahead of the rest, as the script a userscript
+// manager installed first does. The solved dialog's two pictures are answered here: the recording lacks them, and a missing request fails the run.
 /**
  * @param {Page} p
  * @param {(file: string, code: string) => string} [patch]
@@ -43,7 +39,7 @@ export async function startWithTools (p) {
   await enableTools(p)
 }
 
-// Turns on the pen and replay tools, which a page load leaves off, and waits for every script's control.
+// A page load leaves the pen and replay tools off.
 /** @param {Page} p */
 async function enableTools (p) {
   await p.evaluate(() => { Framework.setSetting('toolpen', true); Framework.setSetting('toolreplay', true) })
@@ -57,9 +53,8 @@ export const CLASSIC_SOLUTION = '53189472662417395897852634145936218728741963516
 export const CLASSIC_GRID = '530090000600173000078000040400060007200409005100080004040000860000257003000040079'
 export const CLASSIC_GIVENS = [...CLASSIC_GRID].flatMap((d, i) => d === '0' ? [] : [[Math.floor(i / 9), i % 9, Number(d)]])
 
-// A puzzle's data; `givens` are `[row, col, value]` and `extra` (overlays, foglight) is merged in.
-// An inline `scl` puzzle has no id of its own and SudokuPad then saves its progress under `progress_undefined`, shared by every such
-// puzzle, so each built puzzle carries its own `id`.
+// `givens` are `[row, col, value]`; `extra` (overlays, foglight) is merged in. Each built puzzle carries its own `id`: SudokuPad saves an
+// inline `scl` puzzle without one under `progress_undefined`, shared by every such puzzle.
 /**
  * @param {{ id?: string, rows?: number, cols?: number, boxRows?: number, boxCols?: number, givens?: number[][], metadata?: Record<string, unknown>, [extra: string]: unknown }} [options]
  * @returns {{ id: string, size: number, metadata: Record<string, unknown>, cells: { value?: number }[][], regions: number[][][], [extra: string]: unknown }}
@@ -90,9 +85,8 @@ export async function openPuzzleId (p, id) {
   await startWithTools(p)
 }
 
-// Loads a puzzle in the tab again through the page's own loader, in place and with no reload, as the puzzle with `id` (none: under its own), and waits for the page's puzzleId to be that id.
-// `source` is the page's first path, which a load in place changes, so a second call on one page passes it; the default is the current one.
-// Tag Manager is answered first (`answerTagManager`), since SudokuPad loads it again on a second puzzle in a tab once it has saved progress.
+// Loads puzzle `id` (none: under its own) through the page's own loader, with no reload, and waits for the page's puzzleId to match.
+// `source` is the page's first path, which a load in place changes: a second call on one page passes it.
 /** @param {Page} p @param {string} [id] @param {{ source?: string }} [options] */
 export async function loadInPlace (p, id, { source = new URL(p.url()).pathname.slice(1) } = {}) {
   await answerTagManager(p)
@@ -133,7 +127,6 @@ export const OVERLAY_DRAG = [[4.5, 0.6], [4.5, 1.5]]
 /** @type {(p: Page, text: string | RegExp) => import('playwright').Locator} */
 export const dialogWith = (p, text) => p.locator('.dialog', { hasText: text })
 
-// SudokuPad's pause dialog: opened by the timer button, closed by its Stay Paused or Resume button.
 export const PAUSED = 'Game paused'
 /** @param {Page} p */
 export async function pauseGame (p) {

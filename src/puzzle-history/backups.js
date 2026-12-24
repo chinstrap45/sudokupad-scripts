@@ -1,4 +1,3 @@
-// The backup copies in Tampermonkey's storage, one value a saved key, and the writes back into localStorage.
 import { isRefusedWrite } from '../../lib/sudokupad.js'
 import { isPlainObject } from '../../lib/basics.js'
 import { isKeptSlot, loadEnveloped, saveEnveloped, STORE_VERSION } from '../../lib/store.js'
@@ -95,8 +94,7 @@ function coveredKeys () {
 }
 
 /** @typedef {{ id: string, saved: [string, unknown][] }} Removed what a removal took, for Undo to put back */
-// Deletes each puzzle's copies, record and picture, and leaves a marker so the copier does not copy it again. SudokuPad's own save and
-// Text Anywhere's notes are in the site's storage and are not touched.
+// Leaves a marker so the copier does not copy the puzzle again. SudokuPad's own save and Text Anywhere's notes, in the site's storage, are not touched.
 /** @param {Pick<Row, 'id' | 'href' | 'time'>[]} rows @returns {Removed[]} */
 export function removePuzzles (rows) {
   return rows.map(({ id, href, time }) => {
@@ -136,7 +134,7 @@ export function undoRemoval (removed) {
   return failed
 }
 
-// What the file holds of a puzzle in the list: its copies, record and difficulty, and no picture. Undefined for a puzzle with no saved progress.
+// A puzzle's entry in the file: no picture; undefined without saved progress.
 /** @param {string} id @returns {PuzzleEntry | undefined} */
 export function entryOf (id) {
   const [progressName, notesName, changesName] = puzzleSavedKeys(id, '')
@@ -156,8 +154,7 @@ export function entryOf (id) {
   }
 }
 
-// Loads a file's puzzles into the list, the newest played first, each whole or not at all, and stops before the one that would take what the script
-// holds past the warning's size. A removed puzzle's marker goes: it comes back. SudokuPad's own storage is not touched.
+// Newest played first, each whole or not at all, stopping before the one that would pass the warning's size. A removed puzzle's marker goes, so it comes back. SudokuPad's own storage is not touched.
 /** @param {PuzzleEntry[]} puzzles @returns {{ loaded: number, total: number }} */
 export function loadPuzzles (puzzles) {
   let loaded = 0
@@ -237,7 +234,7 @@ export function copier (held) {
   }
 }
 
-// Writes each value in the order given and stops at the first the browser refuses. Returns how many were written.
+// Stops at the first write the browser refuses; returns how many were written.
 /** @param {[string, string][]} writes */
 export function writeSaved (writes) {
   let written = 0

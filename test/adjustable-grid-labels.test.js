@@ -6,7 +6,6 @@ const { fakeStore, quietly } = require('./fake-store.js')
 const { pastedSettings } = require('../lib/settings-dialog.js')
 const { lackingInternals } = require('../lib/sudokupad.js')
 
-// The settings with the look an install from before the quiet one keeps.
 const EARLIER = { ...DEFAULT_SETTINGS, ...EARLIER_LOOK }
 
 test('labelOf: the r1c1 row or column is 1 and the one after it 2', () => {
@@ -45,11 +44,10 @@ test('sideLabels: every row and column of an outer ring is labelled, 0 before la
   assert.deepEqual(sideLabels({ rows: 2, cols: 3 }, { row: 1, col: 2 }), { rows: ['0', '1'], cols: ['-1', '0', '1'] })
 })
 
-// A digit whose ink sits left of its advance, as a tabular "1" does, in board units from the origin: the gaps must still come out equal.
+// Ink left of its advance, as a tabular "1" has: the gaps must still come out equal.
 const LOPSIDED_INK = { left: -1, right: 5, ascent: 10, descent: 0.5 }
 const ALL_SIDES = { top: true, bottom: true, left: true, right: true }
 const BAND = 48
-// The labels of a grid with 64-unit cells, placed on the bands `bandRects` gives it.
 const placed64 = (grid, r1c1, sides, ink = () => LOPSIDED_INK, reach, labelling) => labelPlacements(sideLabels(grid, r1c1, labelling), 64, bandRects(grid, 64, sides, BAND, reach), ink)
 const placedFor = (sides, ink) => placed64({ rows: 3, cols: 2 }, { row: 1, col: 0 }, sides, ink)
 
@@ -108,7 +106,6 @@ test('labelPlacements: each side\'s labels sit across the middle of the band it 
   ])
 })
 
-// A viewBox of 100 by 100 at the origin, and a drawing well inside it.
 const VIEW = { x: 0, y: 0, width: 100, height: 100 }
 const INSIDE = { x: 10, y: 10, width: 80, height: 80 }
 
@@ -193,14 +190,13 @@ test('bandRects: with art past the grid, the corner is filled out to the neighbo
 test('bandRuns: with 2 sides, a line at each band\'s far end and the area past it, to flood wider than the board', () => {
   const runs = Object.fromEntries(bandRuns(bandRects({ rows: 3, cols: 2 }, 64, sidesOn(2), 48)).map((run) => [run.side, run]))
   const reach = 240 + 64
-  // The line is a sliver at the band's end, so it adds nothing to what SudokuPad fits the box to; the flood starts a unit inside the band and runs on to the box's edge.
+  // The line is a sliver at the band's end, so it adds nothing to what SudokuPad fits the box to.
   assert.deepEqual(runs.top, { side: 'top', x1: 128, y1: -48, x2: 128, y2: 0, flood: { x: 127, y: -48, width: reach + 1, height: 48 } })
   assert.deepEqual(runs.left, { side: 'left', x1: -48, y1: 192, x2: 0, y2: 192, flood: { x: -48, y: 191, width: 48, height: reach + 1 } })
 })
 
 test('bandRuns: with art past the grid, each line is at the far end of its band, which sits past the art', () => {
   const runs = Object.fromEntries(bandRuns(bandRects({ rows: 3, cols: 2 }, 64, sidesOn(2), 48, { top: 32, left: 10, right: 20, bottom: 5 })).map((run) => [run.side, run]))
-  // The top band is 80 out and the left 58 out; each ends at the grid's far edge, as the band does with that side off, whatever the art's reach there.
   assert.deepEqual([runs.top.x1, runs.top.y1, runs.top.y2], [128, -80, -32])
   assert.deepEqual([runs.left.y1, runs.left.x1, runs.left.x2], [192, -58, -10])
 })
@@ -502,7 +498,7 @@ test('highlightFill: unset is the light band\'s or the dark frame\'s own tint, a
 })
 
 test('shownHighlight: an unset highlight shows as its tint over the band it is drawn on, a chosen color as itself', () => {
-  // rgb(17, 24, 39) at 8% over Penpa's gutter #e4e1d8 and over white, and white at 15% over a dark page color #223344.
+  // rgb(17, 24, 39) at 8%, and white at 15% on a dark page; #e4e1d8 is Penpa's gutter.
   assert.equal(shownHighlight({ ...DEFAULT_SETTINGS, band: '#e4e1d8' }, false), '#d3d1ca')
   assert.equal(shownHighlight({ ...DEFAULT_SETTINGS, band: '#ffffff' }, false), '#ecedee')
   assert.equal(shownHighlight({ ...DEFAULT_SETTINGS, frame: 'light', band: '#ffffff' }, true, '#223344'), '#ecedee')
@@ -522,7 +518,7 @@ test('fixedNumbers: with the page\'s text color the dark frame is Penpa\'s light
   assert.equal(fixedNumbers({ frame: 'dark' }, false), null)
 })
 
-// The four side keys of 0.3.2 and earlier become the choice once: all four on, or none saved, is 4 sides, and anything else is 2.
+// The four side keys of 0.3.2 and earlier.
 const old = (side, data) => [`AdjustableGridLabels_${side}`, { v: 0, data }]
 const migrated = (entries) => {
   const store = fakeStore(Object.fromEntries(entries))
@@ -808,7 +804,6 @@ test('savePick: the 51st puzzle with a pick drops the oldest puzzle\'s and keeps
   assert.deepEqual(loadPick(store, 'p51'), { row: 1, col: 1 })
 })
 
-// How far the middle of a label's ink is from the grid's edge on its side.
 const inkMiddle = (placed, side, text) => {
   const at = placed.find((p) => p.side === side && p.text === text)
   const size = 64
@@ -875,8 +870,6 @@ test('pairedReach: opposite sides take the larger of their two reaches, so a dra
   assert.deepEqual(pairedReach([{ x: -3, y: -32, width: 151, height: 214 }], { rows: 3, cols: 2 }, 64), { top: 32, bottom: 32, left: 20, right: 20 })
 })
 
-// The selection highlight: on every side that is on, a square box filling the label band's whole cell for each row and each column that holds a selected
-// cell: the cell's whole length along the side and the band's whole depth across it, with no inset and no radius.
 const selectionFor = (cells, sides, reach) => selectionBands(cells, 64, bandRects({ rows: 3, cols: 2 }, 64, sides, BAND, reach), sideLabels({ rows: 3, cols: 2 }, { row: 0, col: 0 }))
 const bySide = (bands) => Object.fromEntries(bands.map((band) => [band.side, band]))
 const near = (actual, expected, message) => assert.ok(Math.abs(actual - expected) < 1e-9, `${message}: ${actual} is not ${expected}`)
@@ -928,7 +921,6 @@ test('selectionBands: a band is the label band\'s whole depth with no inset, whe
   }
 })
 
-// The last-press mark: where the pen put a press, in cell units from the grid's top left (a cell's middle is at .5, its edges at whole numbers).
 const GRID9 = { rows: 9, cols: 9 }
 const sorted = (cells) => cells.map(({ row, col }) => [row, col]).sort((a, b) => a[0] - b[0] || a[1] - b[1])
 
@@ -994,7 +986,6 @@ test('iconHtml: one joined L band with white 1 and 2 across and down, a 2x2 of f
   assert.match(html, /data-role="menu"/, 'the corner arrow stays')
 })
 
-// The selected cells' name in the top-left corner (#1335), counted from the r1c1 cell as the labels are.
 const R1C1 = { row: 0, col: 0 }
 const at = (...pairs) => pairs.map(([row, col]) => ({ row, col }))
 
@@ -1045,7 +1036,6 @@ test('cornerBox: no top or no left band has no corner', () => {
   assert.equal(cornerBox([]), null)
 })
 
-// A canvas-like ink: each character 10 wide at font size 20, 14 high, so the ink scales with the font size asked for.
 const inkAt = (size) => (text) => ({ left: size * 0.1, right: text.length * size / 2, ascent: size * 0.7, descent: size * 0.2 })
 
 test('cornerName: a short name is drawn at the cap of the label\'s size, centred in the corner on its ink', () => {

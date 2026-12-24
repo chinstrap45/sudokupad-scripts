@@ -94,7 +94,7 @@ export const roundPoint = ([x, y]) => [rem(x), rem(y)]
 
 // A note put down at screen point `point` is stored in board units under `at`, over the board or beside it, so SudokuPad's own relayout (the window, long rules,
 // Auto Rules Resizer) moves it with the board. A note saved by an earlier version with a `fixed` screen point is read as it was and takes board units when it is next
-// placed. `board` is the map from a screen point to board units.
+// placed.
 /**
  * @param {TextNote} note
  * @param {number[]} point
@@ -106,9 +106,8 @@ export function placedNote (note, point, board) {
   return { ...rest, at: roundPoint(board.toBoard(point)) }
 }
 
-// A note whose point the window or the layout has put out of reach is drawn at a point it can be reached at, kept on the note under this symbol with
-// the stored point it was worked out for, in the stored point's own units (board units for `at`, screen pixels for `fixed`): a spread copies it and JSON leaves it
-// out, so no save stores it, and a note given a new point is drawn at that one.
+// A note out of reach is drawn at a point it can be reached at, kept under this symbol with the stored point it was worked out for, in that point's own units (board units for `at`, screen pixels for `fixed`).
+// Never saved, as DRAWN_SIZE; a note given a new point is drawn at that one.
 export const SHOWN_AT = Symbol('shown at')
 
 // The note's stored point: screen pixels for an earlier version's `fixed` note, board units for the rest.
@@ -171,9 +170,8 @@ export function reachablePoint ([x, y], [width, height], win) {
 
 export const CORNERS = { topLeft: [-1, -1], topRight: [1, -1], bottomLeft: [-1, 1], bottomRight: [1, 1] }
 
-// The note with the box corner `corner` of CORNERS dragged to screen point `point`, the opposite corner kept at screen point `anchor`. The box is in board
-// units on the board and off it, since a note off the board is drawn at the board's scale too; the note's point moves to the box's new top left, in board units.
-// A short note can shrink back to its `autoSize` in board units, which is why the floor is not MIN_BOX_EM alone.
+// `anchor` and `point` are screen points. The box is in board units on the board and off it, since a note off the board is drawn at the board's scale too; the note's point moves to the box's new top left.
+// A short note can shrink back to its `autoSize`, which is why the floor is not MIN_BOX_EM alone.
 /**
  * @param {TextNote} note
  * @param {number[]} anchor

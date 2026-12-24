@@ -1,4 +1,3 @@
-// A puzzle's own sizing (the font offset and the corner drag): what is saved for it and how a step changes it.
 import { isPlainObject } from '../../lib/basics.js'
 import { isKeptSlot } from '../../lib/store.js'
 import { loadIndexed, saveIndexed, forgetIndexed } from '../../lib/puzzle-index.js'
@@ -40,8 +39,7 @@ function openSizing (store, puzzle) {
   return sizing
 }
 
-// The first run with an index: every sizing saved before it is listed, in the order `storageKeys` (the page's localStorage keys, whatever profile prefix
-// SudokuPad puts on them) gave them, since nothing says which is oldest. Nothing is removed; the next save trims the list to the newest 50.
+// The first run with an index lists every sizing saved before it, in the order of `storageKeys` (the page's localStorage keys, whatever profile prefix SudokuPad puts on them), since nothing says which is oldest. Nothing is removed; the next save trims the list to the newest 50.
 /**
  * @param {Store} store
  * @param {string[]} storageKeys
@@ -68,7 +66,7 @@ function writeSizing (store, puzzle, sizing) {
 const saveSizing = (store, puzzle, sizing) => (isDefaultSizing(sizing) ? forgetIndexed(store, SIZING_KIND, puzzle) : writeSizing(store, puzzle, sizing))
 
 // `part` is saved as the fit applied it, so a press the floor or cap cancelled, or a drag past the board, is not kept; a fit that bailed
-// (null) leaves the saved sizing as it was. `save` false fits without writing, for a change saved later (#1229).
+// (null) leaves the saved sizing as it was. `save` false fits without writing, for a change saved later.
 /**
  * @param {Store} store
  * @param {{ puzzle: string, wanted: Sizing, applied: Sizing }} now

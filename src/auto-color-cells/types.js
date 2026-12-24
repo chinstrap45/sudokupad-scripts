@@ -1,4 +1,3 @@
-// The shapes the modules share.
 /**
  * @typedef {{ key: string, digits: string[] }} Group
  * @typedef {{ on: boolean }} Mode

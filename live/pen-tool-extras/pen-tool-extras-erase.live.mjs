@@ -39,20 +39,15 @@ describe('Pen Tool Extras erase: injected after Start Puzzle', { concurrency: fa
     await context.close()
   })
 
-  // A line on each pen page: a row of four segments (two dragged right, two dragged left, so page 3 stores both direction
-  // characters), a branch down from the row's second point, and a line of another pen crossing it. The right
-  // click on the row removes the row and its branch and leaves the other pen's line, in one undo step.
   for (const page of [1, 2, 3]) {
     it(`page ${page}: a right click erases the whole line with its branch, leaves a crossing from another pen, and one undo brings it all back`, async () => {
       await restartPuzzle(p)
-      // the other pen: a vertical line through the row, drawn first with the pen on button 6 of the same page
       await selectPenOnPage(p, page, 6)
       await drag(p, [[0.5, 4.5], [4.5, 4.5]])
       const otherPen = await penEntries(p)
       assert.equal(otherPen.length, 4)
       await selectPenOnPage(p, page, 3)
       await drag(p, [[2.5, 2.5], [2.5, 4.5]])
-      // the second half is drawn from its right end to the left, which page 3 stores in the reverse character
       await drag(p, [[2.5, 6.5], [2.5, 4.5]])
       await drag(p, [[2.5, 3.5], [3.5, 3.5], [3.5, 2.5]])
       const drawn = await penEntries(p)
@@ -103,7 +98,6 @@ describe('Pen Tool Extras erase: injected after Start Puzzle', { concurrency: fa
     await closeExtrasEditorWith(p, 'Save')
     assert.equal(await read((k) => Framework.getData(k), ERASE_KEY), false)
     await watchPresses()
-    // a right click: SudokuPad's own, which prevents nothing and draws the edge X as a left click does
     await read(() => {
       window.__pressLog = []
       if (!window.__menuLogged) {
@@ -135,7 +129,6 @@ describe('Pen Tool Extras erase: injected after Start Puzzle', { concurrency: fa
     await openExtrasEditor(p)
     await box.uncheck()
     await closeExtrasEditorWith(p, 'Save')
-    // The cell's mark values, without their color character.
     const marksAt = async () => (await penEntries(p)).filter((e) => e.startsWith('4,4:')).map((e) => e[4])
     try {
       for (const value of ['5', '6', 'z', null]) {
@@ -189,7 +182,6 @@ describe('Pen Tool Extras erase: injected after Start Puzzle', { concurrency: fa
     await undoAll(p)
   })
 
-  // A cell circle, a cross and an edge X off the line: left clicks in cell middles (twice for the cross) and on a cell's right edge.
   const markOffLine = async () => {
     const [cx, cy] = await cellCentre(p, 6, 1)
     await p.mouse.click(cx, cy)
@@ -224,7 +216,6 @@ describe('Pen Tool Extras erase: injected after Start Puzzle', { concurrency: fa
     await selectPenOnPage(p, 1, 3)
     await drag(p, [[3.5, 3.5], [3.5, 5.5]])
     const line = await penEntries(p)
-    // the edge X on the right of cell (3,3), which is the line's own midpoint region: a left click there would draw the X
     await p.mouse.click(...(await gridPoint(p, [3.5, 4.0])))
     const both = await penEntries(p)
     assert.ok(both.length > line.length, 'the left click on the line makes an edge X')
@@ -244,7 +235,6 @@ describe('Pen Tool Extras erase: injected after Start Puzzle', { concurrency: fa
     const withMark = await penEntries(p)
     const mark = withMark.filter((v) => !lines.includes(v))
     assert.equal(mark.length, 1)
-    // a third line the drag stays clear of
     await drag(p, [[7.5, 5.5], [7.5, 7.5]])
     const third = (await penEntries(p)).filter((v) => !withMark.includes(v))
     const depth = await undoDepth(p)
@@ -265,7 +255,6 @@ describe('Pen Tool Extras erase: injected after Start Puzzle', { concurrency: fa
     const both = await penEntries(p)
     const second = both.filter((v) => v.startsWith('5,'))
     assert.ok(second.length > 0 && second.length < both.length)
-    // press and release in the same empty place, with the first line between them on the way
     await mouseDrag(p, [[3.5, 2.5], [1.5, 2.0], [3.5, 2.5]], { button: 'right' })
     assert.deepEqual(await settle(() => penEntries(p), second), second, 'only the first line went')
     await undoAll(p)
@@ -280,7 +269,7 @@ describe('Pen Tool Extras erase: injected after Start Puzzle', { concurrency: fa
     await p.mouse.move(...await gridPoint(p, [0.5, 2.0]), { steps: 8 })
     await p.mouse.down({ button: 'middle' })
     await p.mouse.up({ button: 'right' })
-    await p.mouse.up({ button: 'middle' }) // the only `pointerup`, and it is the other button's
+    await p.mouse.up({ button: 'middle' })
     assert.deepEqual(await settle(() => penEntries(p), []), [], 'the line the drag crossed is erased')
     await p.mouse.click(5, 5) // as after any middle press: a click off the grid, or the next drag draws nothing
     await undoAll(p)
@@ -339,7 +328,6 @@ describe('Pen Tool Extras erase: injected after Start Puzzle', { concurrency: fa
     await read(() => Framework.showDialog({ content: 'A dialog', buttons: [{ tag: 'button', content: 'Close', handler: () => Framework.closeDialog() }] }))
     await p.mouse.move(...await gridPoint(p, [6.5, 6.5]))
     await read(() => Framework.closeDialog())
-    // no move between the close and the press: the pointer is over empty space
     await p.mouse.down({ button: 'right' })
     await p.mouse.up({ button: 'right' })
     await sleep(150) // "nothing happened in 150 ms" check

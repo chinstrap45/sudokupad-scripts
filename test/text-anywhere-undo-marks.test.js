@@ -10,7 +10,6 @@ const texts = (items) => items.map((item) => item.text + item.at[0]).join(',')
 // The entries the pen tool sends for one stroke, as SudokuPad stores them.
 const MARK_GROUP = ['gs', 'ds', 'sl:r1c1', MARK, 'ds', 'ge']
 
-// A stack and the page's `act` listener: `push` is an action that adds entries, `undoTo` an Undo that leaves `length` entries, as SudokuPad does.
 function page (initial = []) {
   const stack = [...initial]
   const reads = { count: 0 }
@@ -43,7 +42,6 @@ test('applyChange and unapplyChange are inverses, and leave the other items as t
 test('applyChange finds the item where an unmarked edit moved its place', () => {
   const [a, b, c] = [note('a'), note('b', 1), note('c', 2)]
   const change = diffItems([a, b, c], [a, c])
-  // A note put in front of everything, with no mark, shifts b to index 2.
   assert.equal(texts(applyChange([note('z'), a, b, c], change)), 'z0,a0,c2')
 })
 
@@ -81,7 +79,6 @@ test('sendUndoMark acts through app.act only, and closes the group when an act t
   assert.equal(acts.at(-1), 'groupend')
 })
 
-// A timeline over a starting set A and three marks' changes; `stack` is SudokuPad's undo stack.
 function timelineOf (stack, { start = [note('a')], changes = [] } = {}) {
   const timeline = createMarkTimeline({ pen: PEN, start, changes })
   timeline.rebuild(stack)
@@ -103,7 +100,7 @@ test('Undo of a mark applies its one change back, Redo applies it again', () => 
   const stack = [...MARK_GROUP, ...MARK_GROUP]
   const timeline = timelineOf(stack, { start: [a], changes })
   assert.equal(texts(timeline.shown()), 'a0,b1,c2')
-  stack.length = 6 // Undo takes the second group
+  stack.length = 6
   assert.equal(timeline.step(stack).changed, true)
   assert.equal(texts(timeline.shown()), 'a0,b1')
   stack.length = 0
@@ -158,7 +155,6 @@ test('a selection act costs no scan of the stack, however long it is', () => {
   reads.count = 0
   assert.equal(timeline.step(counted).changed, false)
   assert.ok(reads.count <= 2, `read ${reads.count} entries`)
-  // One Undo of the top mark reads no entry at all.
   live.length = live.length - 1 - 6
   reads.count = 0
   assert.equal(timeline.step(counted).changed, true)
@@ -183,7 +179,6 @@ test('a loaded stack is read by one rebuild: the acts before it read no entry, h
   const timeline = createMarkTimeline({ pen: PEN, start: [a], changes: [changeTo([a], [a, b]), changeTo([a, b], [b])] })
   timeline.rebuild(live)
   assert.equal(texts(timeline.shown()), 'b1')
-  // Three loads and three acts in one frame, each load a whole new stack.
   reads.count = 0
   for (let i = 0; i < 3; i++) {
     live.length = 6
@@ -223,7 +218,6 @@ test('unmarkedEdit makes the notes shown the new current ones and moves the star
   const stack = [...MARK_GROUP]
   const timeline = timelineOf(stack, { start: [a], changes: [changeTo([a], [{ ...a, at: [7, 0] }])] })
   assert.equal(texts(timeline.shown()), 'a7')
-  // An edit with no mark: a note added.
   timeline.unmarkedEdit([note('a', 7), b])
   assert.equal(texts(timeline.snapshot().start), 'a0,b1')
   stack.length = 0
@@ -255,17 +249,15 @@ test('load replaces the starting set and the changes, and with none empties the 
 
 test('Restart empties the starting set and keeps the changes: the Undo after it, which brings the stack back, brings back the starting set and every note with it', () => {
   const [a, b, old] = [note('a'), note('b', 1), note('old', 3)]
-  // `old` was saved before undo marks: it is the starting set, and the first mark moves it.
+  // `old` was saved before undo marks.
   const kept = [changeTo([old], [{ ...old, at: [5, 0] }]), changeTo([{ ...old, at: [5, 0] }], [{ ...old, at: [5, 0] }, a]), changeTo([{ ...old, at: [5, 0] }, a], [{ ...old, at: [5, 0] }, a, b])]
   const stack = [...MARK_GROUP, ...MARK_GROUP, ...MARK_GROUP]
   const timeline = timelineOf(stack, { start: [old], changes: kept })
   assert.equal(texts(timeline.shown()), 'old5,a0,b1')
-  // Restart: the stack empties, and the starting set with it.
   timeline.restart()
   stack.length = 0
   assert.deepEqual(timeline.shown(), [])
   assert.deepEqual(timeline.snapshot().start, [], 'the starting set saved for what follows is empty')
-  // A load of the empty stack is not the Undo after Restart, which loads a stack with something on it.
   assert.deepEqual(timeline.rebuild(stack), { save: false })
   assert.deepEqual(timeline.shown(), [])
   // The Undo after Restart loads the stack from before it, marks included, ending in the Restart's clears.
@@ -273,7 +265,6 @@ test('Restart empties the starting set and keeps the changes: the Undo after it,
   assert.deepEqual(timeline.rebuild(stack), { save: true }, 'the starting set brought back is saved')
   assert.equal(texts(timeline.shown()), 'old5,a0,b1')
   assert.equal(texts(timeline.snapshot().start), 'old3')
-  // Undo then steps back through the notes as before, the first mark's move included.
   stack.length = 12
   timeline.step(stack)
   assert.equal(texts(timeline.shown()), 'old5,a0')
@@ -326,7 +317,6 @@ test('the Undo after Restart shows the notes as they were, even where an edit wi
   const [a, b, c] = [note('a'), note('b', 1), note('c', 2)]
   const stack = [...MARK_GROUP]
   const timeline = timelineOf(stack, { start: [a], changes: [changeTo([a], [a, b])] })
-  // A reload mid-typing: the saved notes are none of what the changes made, so taking the change back off them finds nothing to take.
   timeline.unmarkedEdit([c])
   assert.equal(texts(timeline.shown()), 'c2')
   timeline.restart()
@@ -364,7 +354,6 @@ test('after Restart a new mark makes the old changes stale: the Undo that loads 
   stack.length = 0
   timeline.step(stack)
   assert.deepEqual(timeline.shown(), [])
-  // Undo with the stack empty loads the old stack, two marks.
   stack.push(...MARK_GROUP, ...MARK_GROUP)
   timeline.rebuild(stack)
   assert.deepEqual(timeline.shown(), [])

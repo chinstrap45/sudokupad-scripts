@@ -75,7 +75,7 @@ export function openDialog (runtime) {
       saveSettings(runtime, draft)
     },
     copyPaste: {
-      // A copy with the saved settings off says so in the dialog's status line, rather than copy the defaults as if they were saved.
+      // A copy with the saved settings off says so, not the defaults as if saved.
       copied: () => steps.saved.runInDialog(() => copiedSettings(savedData)),
       readers: READERS,
       apply: (values) => {

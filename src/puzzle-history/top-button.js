@@ -6,11 +6,10 @@ import { keepPressKeys } from '../../lib/welcome-bar.js'
 export const TOP_BUTTON_CLASS = 'puzzle-history-top-button'
 // On the button while the top bar has no room for its words.
 const ICON_ONLY = 'data-icon-only'
-// A list with a clock, stroked in the bar's white.
 const ICON = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5.5h17M3 11.5h7M3 17.5h6"/><circle cx="17" cy="16" r="5.2"/><path d="M17 13.4V16l1.8 1.2"/></svg>'
 
 const BUTTON = `.topbar .${TOP_BUTTON_CLASS}`
-// SudokuPad styles buttons by tag and fills every SVG path in its top bar.
+// SudokuPad styles buttons by tag and gives every button's svg `fill: currentColor`.
 const CSS = [
   `${BUTTON} { display: flex; flex: none; align-items: center; align-self: center; gap: 7px; box-sizing: border-box; width: auto; height: 30px; margin: 0 10px 0 auto; padding: 0 12px 0 9px; border: 0; border-radius: 8px; background: rgba(255, 255, 255, .16); color: #fff; font: 15px/20px Roboto, Arial, sans-serif; white-space: nowrap; cursor: pointer; }`,
   `${BUTTON}:hover { background: rgba(255, 255, 255, .28); }`,

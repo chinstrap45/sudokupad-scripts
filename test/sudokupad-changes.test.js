@@ -8,19 +8,14 @@ const { scriptFiles, ownCode } = require('../script-registry.js')
 const LIST = path.join(__dirname, '..', 'docs', 'sudokupad-changes.md')
 const KINDS = ['replaces', 'writes']
 
-// The receivers a script writes SudokuPad members through: the app, its puzzle, the pen and letter tools, and the large puzzle feature.
 const WRITE_RECEIVER = String.raw`(?:Framework\.)?app(?:\.puzzle)?|puzzle|tool|ToolLetter\.tool|ToolPen\.tool|feature`
 const WRITE = new RegExp(String.raw`\b(?:${WRITE_RECEIVER})\.(\w+)(?:\.length)? (?:\|\||&&|\?\?|[-+*/])?= `, 'g')
-// A call that puts a function or value in place of a SudokuPad member: the shared `.wrap(owner, 'method', ...)` and Pen Tool Extras'
-// `withOwnProperty(owner, 'name', ...)`, each as the call and as the call with its member named, in either quote (a `function withOwnProperty(` declaration is no call).
 const REPLACE_CALLS = [
   { call: /\.wrap\(/g, named: /\.wrap\(\s*[^,]+?,\s*['"](\w+)['"]/g },
   { call: /(?<!function )\bwithOwnProperty\(/g, named: /\bwithOwnProperty\(\s*[^,]+?,\s*['"](\w+)['"]/g }
 ]
 
-// Each SudokuPad member a script's code changes, as `<kind>:<member>`: `replaces` for a call above, `writes` for a member assigned
-// directly (`app.puzzle.inGroup = true`, or `puzzle.undoStack.length = 0` for a stack emptied in place). It is given a script's own code, so `lib/` is left out. A call whose member is not a
-// quoted name throws, so a change the scan cannot read never passes as none.
+// A call whose member is not a quoted name throws, so a change the scan cannot read never passes as none.
 function changesIn (source) {
   const body = source.split('\n').filter((line) => !/^\s*(?:\/\/|\*|\/\*)/.test(line)).join('\n')
   const found = new Set()

@@ -16,7 +16,7 @@ const swatchRule = (n, page, svg) => {
 }
 
 // A dash of 0 is a zero-length dash with the round cap `.cell-pen` already has.
-// `:root:root` outranks SudokuPad's own rules whichever stylesheet loads last.
+// `:root:root`: as penColorVar's (colors.js).
 /**
  * @param {number} thickness
  * @param {number} dash
@@ -70,10 +70,9 @@ const DOT_SPACING_PER_THICKNESS = 2
 // shrinking the spacing puts it a hair before the end (0.0064 of a unit on a cell of 64).
 const END_DOT_SHRINK = 0.9999
 
-// Each segment of a line is its own path with its own pattern, so a whole number of periods is fitted to the segment's `length`. A dash of 0 is dots (a zero-length dash
-// with the round cap), with a dot on both ends of the segment. With a dash, the pattern is shifted to start half a dash in, so a segment starts and ends with half a dash and
-// the two halves at a cell boundary make one whole dash: the ends of a line, every turn and every join between cells are inked, as a solid line has a point there. A dash too
-// long for the segment to hold a gap of MIN_DASH_GAP_PER_THICKNESS line widths is shortened to leave one, so a page 2 line never draws solid.
+// Each segment is its own path with its own pattern, so a whole number of periods is fitted to the segment's `length`. A dash of 0 is dots (a zero-length dash with the round cap), one on each end of the segment.
+// A dash's pattern starts half a dash in, so the two halves at a cell boundary make one whole dash: the ends of a line, every turn and every join are inked, as on a solid line.
+// A dash too long to leave a gap of MIN_DASH_GAP_PER_THICKNESS line widths is shortened, so a page 2 line never draws solid.
 function dashPattern (thickness, dash, length) {
   if (dash === 0) {
     return { on: 0, gap: END_DOT_SHRINK * length / Math.max(1, Math.round(length / (DOT_SPACING_PER_THICKNESS * thickness))), offset: 0 }

@@ -1,4 +1,3 @@
-// When a saved answer is still good, and which saved images go first. Pure: no storage, no request.
 const PAGE_TTL = 7 * 24 * 3600 * 1000
 const MISS_TTL = 24 * 3600 * 1000
 
@@ -22,7 +21,6 @@ export async function currentAddress (saved, lookUp, save) {
   }
 }
 
-// ---- pruning ----
 // `entries` are [image address, time last used] pairs.
 /**
  * @param {[any, number][]} entries

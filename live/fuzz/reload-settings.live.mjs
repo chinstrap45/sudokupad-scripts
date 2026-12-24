@@ -1,5 +1,4 @@
-// The fuzz's reload keeps a SudokuPad setting changed just before it (#1557). SudokuPad saves its settings late, through a throttle, so a quicker
-// reload loads with the pen tool off, and SudokuPad then replays every saved pen stroke in color 1 (docs/research/pen-reload-color.md).
+// SudokuPad saves its settings late, through a throttle, so a quicker reload loads with the pen tool off, and SudokuPad then replays every saved pen stroke in color 1 (docs/research/pen-reload-color.md).
 /* global Framework */
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
@@ -15,7 +14,6 @@ describe('the fuzz\'s reload', () => {
     try {
       const p = target.env.page
       await p.evaluate(() => {
-        // Saved off, then turned on with no time to save: what a reload straight after the page opens meets.
         Framework.setSetting('toolpen', false)
         Framework.saveSettings()
         Framework.setSetting('toolpen', true)

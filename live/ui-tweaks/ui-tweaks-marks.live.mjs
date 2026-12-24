@@ -14,7 +14,6 @@ const SCRIPT_FILE = 'ui-tweaks.user.js'
 const DIALOG = UI_TWEAKS_DIALOG
 const HALO = `${DIALOG} input[data-option="markHalo"]`
 const STRENGTH = `${DIALOG} input[data-option="haloStrength"]`
-// A slider row is set the way a drag ends on a step: its `input` event fires, so the board and the sample show it at once. `label` is the readout's text: 'Off', '8 px' or '85%'.
 const slideTo = (p, selector, label) => p.locator(selector).fill(String(parseInt(label) || 0))
 // A drag in progress: the `input` event of each step with no `change`, which fires only when the drag is let go.
 const dragTo = (p, selector, label) => p.locator(selector).evaluate((el, value) => { el.value = value; el.dispatchEvent(new Event('input', { bubbles: true })) }, String(parseInt(label) || 0))
@@ -22,8 +21,7 @@ const HALO_GROUP = '#ui-tweaks-halo-layer > .ui-tweaks-halo'
 // The copies, in both layers, that kept SudokuPad's own white stroke: a copy made before the halo's rule took the text's stroke off.
 const whiteStrokes = (p) => p.evaluate(() => [...document.querySelectorAll('#ui-tweaks-halo-layer text')]
   .map((copy) => /** @type {SVGElement} */ (copy).style.getPropertyValue('stroke')).filter((stroke) => /^rgba?\(255, 255, 255/.test(stroke)))
-// How a halo group draws its copies, as the page computes it: the group's alpha and filter, the stroke of its first text, and the distinct stroke widths and fills of every
-// text and tspan in it (a center mark is one text with a tspan per digit, and each tspan paints the digit).
+// How a halo group draws its copies, as the page computes it. Tspans are read too: a center mark is one text with a tspan per digit, and each tspan paints the digit.
 const haloLook = (p, group = HALO_GROUP) => p.evaluate((sel) => {
   const el = document.querySelector(sel)
   if (!el) return null
@@ -53,7 +51,7 @@ const browser = useBrowser()
 
 // A setter's text with a stroke of its own, as SudokuPad's f-puzzles import gives white text a black one; it comes after the first overlay's text, which `state` reads.
 const SETTER_TEXT = 'W'
-// A puzzle with a given, killer cages, an overlay and an underlay that each carry text, and a rect beside that text (docs/research/sudokupad-board-text-groups.md).
+// One text in each board-text group, each beside a rect (docs/research/sudokupad-board-text-groups.md).
 const BOARD = puzzleData({
   id: 'ui-tweaks-board-text',
   givens: [[4, 4, 5]],
@@ -64,7 +62,6 @@ const BOARD = puzzleData({
   underlays: [{ center: [7, 2], width: 0.8, height: 0.8, backgroundColor: '#cccccc', borderColor: '#cccccc', borderThickness: 1, text: '9', fontSize: 16, color: '#000000' }]
 })
 
-// A page on BOARD with UI Tweaks injected and SudokuPad's Outlines on digits on. A second puzzle in the tab makes SudokuPad load Tag Manager again (`answerTagManager`).
 async function openBoard (board = BOARD) {
   const opened = await openWith(browser(), [])
   const { p } = opened
@@ -77,8 +74,6 @@ async function openBoard (board = BOARD) {
   return opened
 }
 
-// A center mark, a corner mark and an entered digit, through SudokuPad's own actions as the number pad does.
-// `more` is further cells as [row, col, action type, the digits to enter].
 const putMarks = (p, more = []) => p.evaluate((entries) => {
   const a = Framework.app
   for (const [row, col, type, digits] of entries) {
@@ -89,7 +84,6 @@ const putMarks = (p, more = []) => p.evaluate((entries) => {
   a.deselect()
 }, [[0, 2, 'candidates', '4'], [1, 1, 'pencilmarks', '5'], [3, 1, 'value', '6'], ...more])
 
-// Each kind of board text as the page computes it: the filter and stroke of the text and of its group, the group's other children, and whether a text of that kind exists.
 const state = (p) => p.evaluate(([groups, setterText]) => {
   const read = (text) => {
     const style = window.getComputedStyle(text)
@@ -121,19 +115,14 @@ const state = (p) => p.evaluate(([groups, setterText]) => {
   return out
 }, [CELL_GROUPS, SETTER_TEXT])
 
-// A channel at or below this is a glyph's dark ink.
 const INK_MAX = 80
-// A pixel of the row through an image's middle, as [r, g, b].
 const midRowPixel = (image, x) => [0, 1, 2].map((channel) => image.data[(Math.floor(image.height / 2) * image.width + x) * 4 + channel])
-// The first dark pixel from the left, past the cell's edge, on the row through the middle; the image's last column when there is none.
 function firstInk (image) {
   let ink = Math.floor(image.width / 8)
   while (ink < image.width - 1 && midRowPixel(image, ink).some((channel) => channel > INK_MAX)) ink++
   return ink
 }
-// SudokuPad's outline color, as [r, g, b].
 const outlineColor = (p) => p.evaluate(() => window.getComputedStyle(document.documentElement).getPropertyValue('--puzzle-outlines').match(/[\d.]+/g).slice(0, 3).map(Number))
-// Some pixel 2 to 4 left of the ink is exactly the outline color.
 function assertHaloLeftOf (image, ink, halo) {
   const outside = [2, 3, 4].map((back) => midRowPixel(image, ink - back))
   assert.ok(outside.some((pixel) => pixel.every((channel, i) => channel === halo[i])), `left of the ink at ${ink}: ${JSON.stringify(outside)}, outline ${halo}`)
@@ -201,7 +190,6 @@ describe('Halo size on a puzzle with cages, an overlay and an underlay, with no 
     assert.equal(look.linejoin, 'round')
     assert.equal(look.linecap, 'round')
     assert.match(look.stroke, /^(rgb|color)\(/)
-    // Every part of every copy, a center mark's tspans included, is stroked and filled in the one halo color at the one size.
     assert.ok(look.tspans > 0, 'the board has a center mark to check')
     assert.deepEqual(look.widths, ['8px'])
     assert.deepEqual(look.fills, [look.stroke])
@@ -254,7 +242,6 @@ describe('Halo size on a puzzle with cages, an overlay and an underlay, with no 
       return { x, y, width, height }
     })
     const image = await decode(p, await p.screenshot({ clip, animations: 'disabled' }))
-    // The row through the glyph's middle, from the left: cell color, halo, then the glyph's dark ink.
     const ink = firstInk(image)
     assert.ok(ink < image.width - 1, 'the row crosses the glyph')
     assertHaloLeftOf(image, ink, await outlineColor(p))
@@ -324,7 +311,6 @@ describe('Halo size on a puzzle with cages, an overlay and an underlay, with no 
   it('no page error', () => { assert.deepEqual(errors, []) })
 })
 
-// The layer lies over SudokuPad's pen and under the marks (#1720), so the halo cuts a pen line round a given, and the given's ink is copied over the halo.
 describe('Halo size over a pen line', { concurrency: false }, () => {
   it('beside a given a pen line through it shows the halo, and the given\'s ink shows over both', async () => {
     const { context, p, errors } = await openBoard()
@@ -335,10 +321,8 @@ describe('Halo size over a pen line', { concurrency: false }, () => {
     })
     const shot = async () => decode(p, await p.screenshot({ clip, animations: 'disabled' }))
     const before = await shot()
-    // The given's first dark pixel from the left on the row through its middle, read with no pen on the board.
     const ink = firstInk(before)
     assert.ok(ink < before.width - 1, 'the row crosses the glyph')
-    // A free pen line along that row, from the middle of the cell to the right across the whole cell.
     await p.evaluate(() => Framework.setSetting('toolpen', true))
     await draw(p, 4, { col: 5, dx: -110, dy: 0 })
     const after = await shot()
@@ -352,7 +336,7 @@ describe('Halo size over a pen line', { concurrency: false }, () => {
   })
 })
 
-// Fog over all but r5c5 and r5c6, hiding a given and a cage total; and an underlay's text under an opaque overlay (a color with an alpha keeps SudokuPad from halving the shape's opacity).
+// The overlay's color carries an alpha, which keeps SudokuPad from halving the shape's opacity.
 const FOGGED = puzzleData({
   id: 'ui-tweaks-halo-fog',
   givens: [[0, 0, 5], [4, 4, 3]],
@@ -416,7 +400,6 @@ describe('Halo size on puzzles that hide text', { concurrency: false }, () => {
   }
 })
 
-// An entry in one cell re-copies that cell's text and no other (#1695): the halo's other copies stay the same nodes, so a board of thousands of texts costs one text a change.
 describe('Halo upkeep after an entry', { concurrency: false }, () => {
   const act = (p, row, col, type, arg) => p.evaluate(([r, c, t, a]) => {
     const app = Framework.app
@@ -425,7 +408,6 @@ describe('Halo upkeep after an entry', { concurrency: false }, () => {
     app.act({ type: t, arg: a })
     app.deselect()
   }, [row, col, type, arg])
-  // The copies of a group by their text, each marked once so a later read tells a kept node from a new one.
   const mark = (p) => p.evaluate(() => {
     const out = []
     for (const group of ['cell-values', 'cell-candidates']) {
@@ -453,7 +435,6 @@ describe('Halo upkeep after an entry', { concurrency: false }, () => {
     // The copies stay in the texts' order, whichever cell was entered last.
     const [board, copies] = await order(p)
     assert.deepEqual(copies, board)
-    // Clearing the entry takes its copy away and leaves the rest.
     await act(p, 0, 2, 'clear', 'normal')
     assert.deepEqual((await fresh(p, 'cell-values')).sort(), ['5:yes', '6:yes'])
     assert.deepEqual(errors, [])
@@ -498,7 +479,7 @@ describe('Halo upkeep after an entry', { concurrency: false }, () => {
     await context.close()
   })
 
-  // The work of one entry counts the page's texts it lists and the containment checks it makes, which a full listing of a group or a check of every saved copy grows with the marks already there (#1928).
+  // A full listing of a group, or a check of every saved copy, grows with the marks already there; the two counts show either.
   it('one entry lists and checks no more texts on a board of many entries than on an empty one', async () => {
     const { context, p, errors } = await openBoard()
     await choose(p, '8 px')
@@ -542,7 +523,6 @@ const BASE_PX = { candidate: { plain: 19.2, large: 20.8 }, pencilmark: { plain: 
 // SudokuPad's 9-digit center mark at a 16px root without Large digits: 70% of its parent's size.
 const NINE_DIGIT_PX = 11.2
 
-// An empty cell for each mark: a center mark of 1, 5, 6, 7, 8, 9 digits and a corner mark; the recording's puzzle has givens in some cells.
 const putSizedMarks = (p) => p.evaluate(() => {
   const a = Framework.app
   const cells = []
@@ -560,7 +540,7 @@ const putSizedMarks = (p) => p.evaluate(() => {
   return cells.slice(0, center.length + 1).map((cell) => cell.elem.getBoundingClientRect().width)
 })
 
-// The computed font-size of each mark by its count, and for a 10-digit mark (a 9x9 holds no tenth digit) the 9-digit mark's element cloned with data-count 10.
+// A 9x9 holds no tenth digit, so the 10-digit mark is the 9-digit mark's element cloned with data-count 10.
 const sizes = (p) => p.evaluate(() => {
   document.querySelectorAll('#cell-candidates text.ten').forEach((t) => t.remove())
   const nine = /** @type {SVGTextElement} */ (document.querySelector('#cell-candidates text[data-count="9"]'))
@@ -636,7 +616,7 @@ describe('Center mark size and Corner mark size on the recording, with no reload
   it('no page error', () => { assert.deepEqual(errors, []) })
 })
 
-// Headless Chromium rounds each digit to a whole pixel by default. A real Chrome on Windows does not, and sets a 7 to 9 digit mark wider (#1826).
+// Headless Chromium rounds each digit to a whole pixel by default. A real Chrome on Windows does not, and sets a 7 to 9 digit mark wider.
 describe('Center mark size where Chromium does not round digit widths', { concurrency: false, ...chromiumOnly('--font-render-hinting is a Chromium switch') }, () => {
   const unhinted = useBrowser({ args: ['--font-render-hinting=none'] })
   let context, p, errors
@@ -665,7 +645,6 @@ describe('Center mark size where Chromium does not round digit widths', { concur
 const SAMPLE = `${DIALOG} #ui-tweaks-sample`
 const SAMPLE_HALO = `${SAMPLE} > .ui-tweaks-halo`
 
-// One of each kind of text on the board, as the sample has: a given (BOARD's), an entered digit, 4 and 9-digit center marks, corner marks and a cage total.
 const putSampleMarks = (p) => p.evaluate(() => {
   const a = Framework.app
   const put = (row, col, type, args) => {
@@ -680,7 +659,6 @@ const putSampleMarks = (p) => p.evaluate(() => {
   a.deselect()
 })
 
-// What each kind of text computes to: the board's by selector, the sample's by class, the halo group's alpha and stroke.
 const KINDS = [
   ['given', '#svgrenderer #cell-givens text', '.sample-given'],
   ['value', '#svgrenderer #cell-values text', '.sample-value'],
@@ -690,7 +668,6 @@ const KINDS = [
   ['cage total', '#svgrenderer #cages text', '.sample-label']
 ]
 const looks = (p) => p.evaluate(([kinds, sampleSel]) => {
-  // A text is haloed when a copy of it, at the same place and size, is in a halo group that strokes it, every tspan of the copy included.
   const read = (text, copies) => {
     const style = window.getComputedStyle(text)
     const place = (el) => JSON.stringify([el.textContent, window.getComputedStyle(el).fontSize, ...['x', 'y', 'width', 'height'].map((side) => Math.round(/** @type {any} */ (window).__shapeBox(el)[side]))])
@@ -711,8 +688,6 @@ async function pick (p, selects) {
   for (const [select, label] of selects) await slideTo(p, `${DIALOG} input[data-option="${select}"]`, label)
 }
 
-// Where each given, entered digit, center mark, corner mark, cage and cage total sits in its own cell, in board units (a cell is 64): the board's cells are SudokuPad's, the
-// sample's are its first five rects.
 // Under Compact marks SudokuPad writes the 9-digit mark as the range 1-9, and `data-count` counts the characters written.
 const geometry = async (p) => p.evaluate(([sampleSel, nine]) => {
   const svg = document.querySelector(sampleSel)
@@ -910,13 +885,11 @@ describe('The sample board in Board text, with no reload between checks', { conc
     assert.ok(parseFloat(bigger.sample['center mark, 4 digits'].fontSize) > parseFloat(shown.sample['center mark, 4 digits'].fontSize), 'Center mark size')
     await pick(p, [['cornerMarkSize', '130%']])
     assert.ok(parseFloat((await looks(p)).sample['corner mark'].fontSize) > parseFloat(shown.sample['corner mark'].fontSize), 'Corner mark size')
-    // The board follows the sliders while the dialog is open (#1730), and Cancel puts it back.
     await p.locator(HALO_GROUP).waitFor({ state: 'attached' })
     assert.notDeepEqual((await looks(p)).board, before.board, 'the real board shows the sliders while the dialog is open')
     assert.equal((await haloLook(p)).strokeWidth, '8px', 'the real board has the halo while the dialog is open')
-    // A drag of a size or strength is a style rule alone: the halo layer is not torn down and drawn again.
-    // The layer's outer <g> survives a rebuild of the copies, so the test tags the copies too: one <text> clone of each, which a rebuild replaces.
-    // A dialog just closed holds a press marker on <html> for a moment, and its release restyles the page, which re-copies every text as it should; the copies are tagged after it.
+    // A drag of a size or strength is a style rule alone: the halo layer is not rebuilt. The layer's outer <g> survives a rebuild of the copies, so the copies are
+    // tagged too. A dialog just closed holds a press marker on <html> for a moment, and its release rightly re-copies every text; the copies are tagged after it.
     await p.waitForFunction(() => !document.documentElement.hasAttribute('data-sudokupad-scripts-press-claimed'))
     const tagged = await p.evaluate(() => {
       document.querySelector('#ui-tweaks-halo-layer').setAttribute('data-kept', '')
@@ -974,11 +947,10 @@ describe('The sample board in Board text, with no reload between checks', { conc
 })
 
 // SudokuPad's Screenshot copies only some of the page's rules (docs/research/sudokupad-screenshot-tool.md), Large digits' and Digit size's not among them,
-// so a copy has to take its place and size from the same rules as its text (#1787).
+// so a copy has to take its place and size from the same rules as its text.
 describe('Each halo copy lies on its text, on the board and in SudokuPad\'s screenshot', { concurrency: false }, () => {
-  // The groups whose texts are copied over the layer as well as under it: the givens and the mixed groups.
   const layersOf = (id) => id === 'cell-givens' || !CELL_GROUPS.includes(id) ? ['ui-tweaks-halo', 'ui-tweaks-halo-top'] : ['ui-tweaks-halo']
-  // Each text's box and its copy's, on the page and in the screenshot, read in an iframe of its own so the page's rules do not reach it.
+  // The screenshot is read in an iframe of its own, so the page's rules do not reach it.
   const boxes = (p) => p.evaluate(async (groups) => {
     const read = (doc) => groups.flatMap(([id, layers]) => layers.map((layer) => {
       const box = (el) => { const { x, y, width, height } = /** @type {any} */ (window).__shapeBox(el); return [x, y, width, height] }
@@ -1016,7 +988,6 @@ describe('Each halo copy lies on its text, on the board and in SudokuPad\'s scre
       const { context, p, errors } = await openBoard()
       try {
         await p.evaluate((values) => Object.entries(values).forEach(([setting, on]) => Framework.setSetting(setting, on)), settings)
-        // A center mark of five digits, which Compact marks draws as a range, and four corner marks in one cell.
         await putMarks(p, [[5, 5, 'candidates', '12345'], [6, 2, 'pencilmarks', '1267']])
         await openScriptDialog(p, 'UI Tweaks', DIALOG)
         for (const [selector, label] of [[HALO, '5 px'], [STRENGTH, '100%'], [DIGIT, digit], [CENTER, '115%'], [CORNER, '105%']]) await slideTo(p, selector, label)

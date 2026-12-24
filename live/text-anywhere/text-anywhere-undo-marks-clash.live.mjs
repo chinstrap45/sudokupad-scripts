@@ -1,4 +1,3 @@
-// Text Anywhere's undo marks (#1572) next to the other scripts, on a puzzle that hides r1c1, over r1c1's own pen marks, and in replays (#1578).
 import { afterEach, beforeEach, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { openPage, startPuzzle } from '../page.mjs'
@@ -13,7 +12,7 @@ import { texts } from './text-anywhere-fixtures.mjs'
 
 const browser = useBrowser()
 
-// What the pen layer draws: the elements with a path that has a shape. The mark is an element with a path that has no `d`.
+// The mark is an element with a path that has no `d`, so only paths with a shape count as drawn.
 const shown = (page) => page.evaluate(() => [...document.querySelectorAll('#cell-pen .cell-pen')].filter((e) => [...e.querySelectorAll('path, line, circle, rect, text')].some((x) => x.tagName !== 'path' || (x.getAttribute('d') !== '' && x.getAttribute('d') !== null))).length)
 const penLayer = (page) => page.evaluate(() => document.querySelector('#cell-pen')?.innerHTML ?? null)
 
@@ -40,7 +39,7 @@ describe('Text Anywhere\'s undo marks beside the other scripts', { concurrency: 
   const undoStack = () => p.evaluate(() => JSON.stringify(Framework.app.puzzle.undoStack))
   const mark = (...cell) => p.evaluate(([r, c]) => Framework.app.puzzle.cells.find((x) => x.row === r && x.col === c).pen.filter((v) => v[0] === 'ß'), cell)
   const corner = async () => (await penEntries(p)).filter((entry) => entry.startsWith('0,0:') && !entry.endsWith(`:${MARK}`))
-  // Presses Undo (or Redo) until the notes read `want`, at most a few times: a selection is a step of its own.
+  // At most a few presses: a selection is an undo step of its own.
   const step = async (button, want) => {
     for (let i = 0; i < 6 && JSON.stringify(await texts(p)) !== JSON.stringify(want); i++) {
       const depth = await undoDepth(p)

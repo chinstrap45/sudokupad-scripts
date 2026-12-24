@@ -10,7 +10,6 @@ import { slideTo } from '../slider.mjs'
 import { savedValue } from '../settings.mjs'
 
 const { BACKGROUND_BUTTON, BACKGROUND_KEY, CLEAR_BUTTON, COLOR_KEY, COLORS_KEY, DIGIT_BUTTON, NEAR_PX, NINE, PICKER, SETTINGS_BUTTON, SIZE_SLIDER, OPACITY_SLIDER, SLIDERS, TEXTS, WIDTH_KEY, rgb, valueOf } = textAnywhere
-// r1c3 of the recorded puzzle, empty.
 const EMPTY_CELL = [0, 2]
 
 const browser = useBrowser()
@@ -34,7 +33,6 @@ for (const viewport of [{ width: 1200, height: 900 }, { width: 1280, height: 720
     it('keeps the height SudokuPad gives the keypad, and its buttons, the controls row and the sliders all fit inside it', async () => {
       await textAnywhere.pickTextAnywhere(p)
       await p.locator(SLIDERS).waitFor({ state: 'visible' })
-      // SudokuPad's own keypad for this tool: the script's stylesheet off and the parts it adds hidden, for one reading.
       const own = await p.evaluate(([styleSelector, parts]) => {
         const style = document.querySelector(styleSelector)
         const added = [...document.querySelectorAll(parts)]

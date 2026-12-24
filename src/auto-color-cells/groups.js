@@ -1,5 +1,3 @@
-// Digit groups: which digits share a color key, how a stroke of the editor's brush changes them, and the chips that show them. Pure.
-
 /** @typedef {import('./types.js').Group} Group */
 /** @typedef {import('./types.js').Chip} Chip */
 
@@ -89,7 +87,6 @@ function shownDigit (digits) {
   return nonZero[Math.ceil(nonZero.length / 2) - 1]
 }
 
-// The chips a profile draws: one digit for each of its first groups, with that group's key.
 /**
  * @param {Group[]} groups
  * @returns {Chip[]}

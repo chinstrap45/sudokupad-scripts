@@ -134,14 +134,12 @@ describe('Text Anywhere\'s settings dialog', { concurrency: false }, () => {
       assert.equal(await note().count(), 0)
       await p.locator(PRESET).selectOption('page-1')
       assert.match(await note().textContent(), /^Cell color page 1 has no usable color at the matching button, so pen colors 4, 6 keep SudokuPad's own\.$/)
-      // Saved, the note is there again when the dialog is reopened; fixing one pen in the dialog takes only that pen off the note.
       await closeDialogWith(p, 'Save', EDITOR)
       await p.click(SETTINGS_BUTTON)
       assert.match(await note().textContent(), /pen colors 4, 6 keep/)
       await p.locator(`${EDITOR} input[data-role="swatch"][data-key="4"]`).fill('#123456')
       assert.match(await note().textContent(), /so pen color 6 keeps SudokuPad's own\.$/)
       await closeDialogWith(p, 'Save', EDITOR)
-      // A hold-to-edit change of the other pen takes the last one off.
       await pickTextAnywhere(p)
       await holdForPickers(p, `.tool-textanywhere ${KEYPAD} button[data-key="6"]`, 'left', 'visible')
       await read(p, (picker) => {

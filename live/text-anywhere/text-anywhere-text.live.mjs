@@ -8,7 +8,6 @@ import { boxOpen, cellProps, clickAt, finishNote, gridPoint } from '../board.mjs
 import { slideTo } from '../slider.mjs'
 
 const { COLOR_KEY, DIALOG, TEXTS, STRIKE_PIECE, SIZE_SLIDER, WIDTH_KEY } = textAnywhere
-// In cells from the grid's top left. SUM_AT is r2c2's top left corner, where a cage sum goes.
 const SUM_AT = [1.2, 1.2]
 const SECOND_AT = [6.2, 3.25]
 const THIRD_AT = [4.5, 7.5]
@@ -55,7 +54,6 @@ describe('Text Anywhere\'s typed text', { concurrency: false }, () => {
     assert.deepEqual(await texts(), ['15'])
     assert.equal(await boxOpen(p), false, 'the box is closed')
     assert.equal(await cellProps(p), cells)
-    // The note's one undo mark is in the replay; it is no digit and no cell.
     assert.notEqual(await read(() => Framework.app.getReplay()), replay)
     assert.equal(await textAnywhere.undoMarkCount(p), 1, 'one undo mark')
     assert.equal(await tool(), 'textanywhere')
@@ -220,7 +218,6 @@ describe('Text Anywhere\'s typed text', { concurrency: false }, () => {
     assert.equal(await boxText(), '**a** *b* ~~c~~', 'the markers show while typing')
     await finishNote(p)
     assert.deepEqual((await saved()).map((note) => note.text).slice(-1), ['**a** *b* ~~c~~'], 'the raw markdown is stored')
-    // A struck run is drawn by a line across each of its pieces: the piece's ::after has a height and the run's color.
     const spans = await read(([selector, piece]) => [...document.querySelectorAll(`${selector} span:not(${piece})`)].map((e) => {
       const style = window.getComputedStyle(e)
       const line = e.querySelector(piece) && window.getComputedStyle(e.querySelector(piece), '::after')

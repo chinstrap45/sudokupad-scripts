@@ -20,7 +20,6 @@ describe('Text Anywhere\'s Opacity fades the whole note', { concurrency: false }
     const style = window.getComputedStyle(e)
     return [e.textContent, { opacity: style.opacity, color: style.color, fill: style.backgroundColor, shadow: style.boxShadow }]
   })), TEXTS)
-  // The computed opacity of the element and of every ancestor up to the body: what actually multiplies into how it draws.
   const drawnOpacity = (selector) => p.evaluate((s) => {
     let product = 1
     for (let e = document.querySelector(s); e && e !== document.body; e = e.parentElement) product *= Number(window.getComputedStyle(e).opacity)
