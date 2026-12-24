@@ -62,9 +62,9 @@ function watchCornerDrag (corner, win, onMove, onActive, onEnd = () => {}) {
 }
 
 // The A buttons' hold (#1235): a press steps at once, `HELD_REPEAT_MS` later it steps every `REPEAT_EVERY_MS` at a steady rate (not the shared ramp, which
-// would cross the font's range of about 14 px in under a second). A step can move the bar from under a still pointer (a pane that grows upward carries it up),
-// so `pointerleave` is not the end: a move to another place that is off the button's box now is. `onEnd` runs once when the hold ends, if it stepped: on release, a cancelled pointer,
-// a blur, the pointer moving off the button, or the button graying (`isGrayed`) at the end of the range. A press on a grayed button does nothing.
+// would cross the font's range of about 14 px in under a second). `onEnd` runs once when the hold ends: on release, a cancelled pointer, a blur, the pointer
+// moving off the button, or the button graying (`isGrayed`) at the end of the range. A press on a grayed button does nothing. A step can move the bar from under
+// a still pointer (a pane that grows upward carries it up), so `pointerleave` is not the end: a move to another place that is off the button's box now is.
 const REPEAT_EVERY_MS = 100
 /**
  * @param {HTMLElement} button
