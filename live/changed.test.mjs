@@ -186,11 +186,13 @@ describe('isCommentOnly (#1932)', () => {
     differ('a()', 'a()\nb()')
   })
 
-  it('reads a userscript header as code, except @version, and a const VERSION line as the version only', () => {
+  it('reads a userscript header as code, except @version and @description (#1993), and a const VERSION line as the version only', () => {
     const head = (extra, version) => `// ==UserScript==\n// @name  A\n// @version ${version}\n${extra}// ==/UserScript==\nvar VERSION = "${version}";\nrun()`
     same(head('', '1.0.1'), head('', '1.0.2'))
     same(head('', '1.0.1').replace('var', 'const'), head('', '1.0.2').replace('var', 'const'))
     same('// ==UserScript==\n// @version 1.0.1\n// ==/UserScript==', '// ==UserScript==\n// @version 1.0.2\n// ==/UserScript==')
+    same(head('// @description Old words.\n', '1.0.1'), head('// @description New words.\n', '1.0.2'))
+    differ(head('// @description Old words.\n// @match https://x/*\n', '1.0.1'), head('// @description New words.\n// @match https://y/*\n', '1.0.1'))
     differ(head('', '1.0.1'), head('// @match https://x/*\n', '1.0.1'))
     differ(head('', '1.0.1').replace('run()', 'run(1)'), head('', '1.0.2'))
   })

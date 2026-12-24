@@ -1224,7 +1224,7 @@ const HEADER = fs.readFileSync(path.join(__dirname, '..', 'src', 'pen-tool-extra
 const headerField = (name) => (new RegExp(`^// @${name}\\s+(.+)$`, 'm').exec(HEADER) || [])[1]
 
 test('the header describes the script in Chris\'s approved intro and links its details page', () => {
-  assert.equal(headerField('description'), 'Adds to SudokuPad\'s pen tool: customizable pen colors, dashed and arrow lines, and marks at cell centers, on cell edges and at grid corners. It turns SudokuPad\'s pen tool on.')
+  assert.equal(headerField('description'), 'Adds to SudokuPad\'s pen tool: pen colors you choose, dashed and arrow lines, and marks on cells, edges and corners.')
   assert.equal(headerField('homepageURL'), 'https://chinstrap45.github.io/sudokupad-scripts/pen-tool-extras.html')
 })
 

@@ -142,7 +142,7 @@ export function selectLiveFiles ({ changed, liveFiles, reach, libImporters = new
 }
 
 // Whether `before` and `after` differ in comments and blank lines only (#1932). By line, failing safe: a whole line that starts `//`, or sits in a `/* */` that starts a line, is
-// a comment; a line holding code and a comment is code, its comment included. A userscript header is code, except its `@version`, and a `const VERSION = '...'` line (`var` in a built file) is
+// a comment; a line holding code and a comment is code, its comment included. A userscript header is code, except its `@version` and its `@description`, which no page runs (#1993), and a `const VERSION = '...'` line (`var` in a built file) is
 // its name only, as `npm run build` raises both. A line inside a multi-line template that starts `//` reads as a comment, so a change to only such a line is skipped.
 const codeLinesOf = (text) => {
   const code = []
@@ -151,7 +151,7 @@ const codeLinesOf = (text) => {
   for (const raw of text.split('\n')) {
     const line = raw.trim()
     if (header) {
-      code.push(/@version\b/.test(line) ? '// @version' : line)
+      code.push(line.replace(/^(\/\/ @(?:version|description))\s.*/, '$1'))
       header = line !== '// ==/UserScript=='
     } else if (block) {
       block = !line.includes('*/')
