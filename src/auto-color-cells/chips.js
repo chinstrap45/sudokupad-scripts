@@ -36,7 +36,7 @@ function iconRun (word, chips, colorOf) {
  * @param {(key: string) => string} colorOf
  */
 export const iconHtml = (word, chips, colorOf) =>
-  '<div class="icon" style="position:relative"><svg viewBox="0 0 100 100" overflow="visible" xmlns="http://www.w3.org/2000/svg">' +
+  `<div class="icon" data-on="${word !== 'off'}" style="position:relative"><svg viewBox="0 0 100 100" overflow="visible" xmlns="http://www.w3.org/2000/svg">` +
   iconRun(word, chips, colorOf) + '</svg>' + buttonSwitchHtml(word !== 'off') + arrowBoxHtml('Auto Color Cells profiles', 'Profiles') + '</div>'
 
 /** @param {string} word */

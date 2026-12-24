@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Auto Rules Resizer
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.7.126
+// @version      0.7.127
 // @author       ChinStrap
 // @description  Fits SudokuPad's rules to the screen in landscape: the rules pane uses the room the page has to spare before it shrinks the text, and you can resize it by hand.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/
@@ -46,12 +46,15 @@ var __exports = (() => {
   // src/auto-rules-resizer/auto-rules-resizer.js
   var auto_rules_resizer_exports = {};
   __export(auto_rules_resizer_exports, {
+    CLASS_PREFIX: () => CLASS_PREFIX,
     FEATURES: () => FEATURES,
     FONT_BAR_ID: () => FONT_BAR_ID,
+    HOVER_CLASS: () => HOVER_CLASS,
     LIMITS: () => LIMITS,
     READERS: () => READERS,
     SIZING_INDEX_KEY: () => SIZING_INDEX_KEY,
     SIZING_KEY_PREFIX: () => SIZING_KEY_PREFIX,
+    STYLE: () => STYLE,
     VERSION: () => VERSION,
     adoptSizings: () => adoptSizings,
     autoFontPx: () => autoFontPx,
@@ -81,7 +84,8 @@ var __exports = (() => {
     saveSizing: () => saveSizing,
     stepSizing: () => stepSizing,
     watchCornerDrag: () => watchCornerDrag,
-    watchFontHold: () => watchFontHold
+    watchFontHold: () => watchFontHold,
+    watchHover: () => watchHover
   });
 
   // lib/boot.js
@@ -1663,6 +1667,7 @@ ${stack}`;
   var CORNER_CLASS = `${CLASS_PREFIX}corner`;
   var SHOWN_CLASS = `${CLASS_PREFIX}shown`;
   var DRAG_CLASS = `${CLASS_PREFIX}dragging`;
+  var HOVER_CLASS = `${CLASS_PREFIX}hovered`;
   var PANE_PADDING_PX = 16;
   var FONT_BAR_GAP_PX = 1;
   var CORNER_PX = PANE_PADDING_PX;
@@ -1670,7 +1675,8 @@ ${stack}`;
   var cornerId = (corner) => `${ID}-drag-${corner}`;
   var COPY_ICON = ".rules-copy";
   var TEXT_CLASS = `${CLASS_PREFIX}text`;
-  var SHOW_WHEN = `body.${SHOWN_CLASS}:is(.${DRAG_CLASS}, :has(.puzzle-rules:hover, .${CORNER_CLASS}:hover, #${FONT_BAR_ID}:hover))`;
+  var SHOW_WHEN = `body.${SHOWN_CLASS}:is(.${DRAG_CLASS}, .${HOVER_CLASS})`;
+  var HOVER_TARGETS = `.puzzle-rules, .${CORNER_CLASS}, #${FONT_BAR_ID}`;
   var STYLE = `
   #${FONT_BAR_ID} { position: fixed; z-index: 99999; display: none; visibility: hidden; gap: 4px; height: ${MIN_TARGET_PX}px; }
   #${FONT_BAR_ID} button { all: unset; box-sizing: border-box; height: 100%; min-width: ${MIN_TARGET_PX}px; padding: 0 4px; text-align: center;
@@ -1712,6 +1718,17 @@ ${stack}`;
   }
   function showControls(on) {
     document.body.classList.toggle(SHOWN_CLASS, on);
+  }
+  function watchHover(doc) {
+    doc.addEventListener("mouseover", (event) => {
+      doc.body.classList.toggle(HOVER_CLASS, Boolean(
+        /** @type {Element} */
+        event.target.closest?.(HOVER_TARGETS)
+      ));
+    });
+    doc.addEventListener("mouseout", (event) => {
+      if (!event.relatedTarget) doc.body.classList.toggle(HOVER_CLASS, false);
+    });
   }
   function takeOffFit(rules, controls) {
     clearFit(rules, controls);
@@ -2031,6 +2048,7 @@ ${stack}`;
         (step) => rulesFit.run(() => changeSizing("fontOffsetPx", (px) => px + step))
       );
       for (const corner of RULES_CORNERS) installCorner(corner, cornerHandlers(corner));
+      watchHover(document);
       rulesRefit.run(() => rulesRefit.wrap(app, "resize", (stock, ...args) => {
         const rules = rulesPane();
         const controls = controlsColumn();
@@ -2053,7 +2071,7 @@ ${stack}`;
   }
 
   // src/auto-rules-resizer/auto-rules-resizer.js
-  var VERSION = "0.7.126";
+  var VERSION = "0.7.127";
   var SCRIPT_ID = "auto-rules-resizer";
   var SCRIPT_NAME = "Auto Rules Resizer";
   var FEATURES = {

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Auto Color Cells
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.30.22
+// @version      0.30.23
 // @author       ChinStrap
 // @description  Colors cells by digit, with colors you give to groups of digits, and keeps the colors in step as you solve.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/auto-color-cells.html
@@ -1317,7 +1317,9 @@ ${stack}`;
   }
   function showButtonSwitch(button, on) {
     const drawn = button.querySelector('[data-role="switch"]');
-    if (drawn) drawn.outerHTML = buttonSwitchHtml(on);
+    if (!drawn) return;
+    drawn.parentElement?.setAttribute("data-on", String(on));
+    drawn.outerHTML = buttonSwitchHtml(on);
   }
 
   // lib/off-button.js
@@ -2144,7 +2146,7 @@ ${stack}`;
   function iconRun(word, chips, colorOf) {
     return renderChips(chips, colorOf, { size: ICON_CELL, style: word, x: 50 - (chips.length || CHIP_MAX_GROUPS) * ICON_CELL / 2, y: 50 - ICON_CELL / 2 });
   }
-  var iconHtml = (word, chips, colorOf) => '<div class="icon" style="position:relative"><svg viewBox="0 0 100 100" overflow="visible" xmlns="http://www.w3.org/2000/svg">' + iconRun(word, chips, colorOf) + "</svg>" + buttonSwitchHtml(word !== "off") + arrowBoxHtml("Auto Color Cells profiles", "Profiles") + "</div>";
+  var iconHtml = (word, chips, colorOf) => `<div class="icon" data-on="${word !== "off"}" style="position:relative"><svg viewBox="0 0 100 100" overflow="visible" xmlns="http://www.w3.org/2000/svg">` + iconRun(word, chips, colorOf) + "</svg>" + buttonSwitchHtml(word !== "off") + arrowBoxHtml("Auto Color Cells profiles", "Profiles") + "</div>";
   var buttonLabel = (word) => `${SCRIPT_NAME}: ${MODE_NAMES[word]}`;
   var ENTERED_DIGIT_BLUE = "rgb(29, 106, 229)";
   var DIM_LINE = "#aaa";
@@ -3023,7 +3025,7 @@ ${stack}`;
   }
 
   // src/auto-color-cells/auto-color-cells.js
-  var VERSION = "0.30.22";
+  var VERSION = "0.30.23";
   var FEATURES = {
     // Without these the script starts from its preloads and keeps nothing: the mode steps in memory until the page reloads, and the editor is off too.
     saved: { label: "saved settings", needs: { "Framework.getData": "function", "Framework.setData": "function", "Framework.removeData": "function" } },

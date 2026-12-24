@@ -10,6 +10,17 @@ import { applyNoteStyle } from './page.js'
 // How a note's text and look become elements.
 /** @param {import('./types.js').Deps} deps */
 export function createNoteView ({ state }) {
+  // The pen colors the page's styles give. Each read adds a probe element, which has the browser work out the page's styles, so they are read once and again only
+  // when the page's styles change (forgetPenColors), not on every zoom or pan of the board (#1926).
+  const penColors = new Map()
+  const penColor = (n) => {
+    if (penColors.has(n)) return penColors.get(n)
+    const color = readPenColor(n)
+    // An empty answer (a palette not applied yet) is read again, never kept.
+    if (color) penColors.set(n, color)
+    return color
+  }
+  const forgetPenColors = () => penColors.clear()
   // `offset` is how far on screen a move has the note from where it is saved.
   const backdropOf = (note, map, offset = [0, 0]) => noteBackdrop(noteMiddle(note, map, state.look.outline).map((v, i) => v + offset[i]), map.box)
   // The color a note's text is drawn in: its own, or, off the board on Dark Page's color or in a box it does not read on, offBoardInk's. The saved color number stays.
@@ -18,7 +29,7 @@ export function createNoteView ({ state }) {
     if (backdrop !== MARGIN_COLOR) return css
     const page = darkPageColor()
     if (!page) return css
-    const ink = state.colorSet ? state.colorSet.colors[note.color] : readPenColor(note.color)
+    const ink = state.colorSet ? state.colorSet.colors[note.color] : penColor(note.color)
     const light = window.getComputedStyle(document.body).getPropertyValue(BODY_BG_VAR).trim() || BOX_WHITE
     const behind = shadedAgainst(note, state.look.boxColor, { ink, page, light })
     if (!behind) return css
@@ -28,7 +39,7 @@ export function createNoteView ({ state }) {
   function shadeKey () {
     const page = darkPageColor()
     if (!page) return ''
-    return JSON.stringify([page, state.colorSet?.colors ?? PEN_COLOR_NUMBERS.map(readPenColor)])
+    return JSON.stringify([page, state.colorSet?.colors ?? PEN_COLOR_NUMBERS.map(penColor)])
   }
   function styleNote (element, note, map) {
     const backdrop = backdropOf(note, map)
@@ -108,5 +119,5 @@ export function createNoteView ({ state }) {
     return element
   }
 
-  return { noteInk, noteContent, backdropOf, shadeKey, styleNote, newTextBox }
+  return { noteInk, noteContent, backdropOf, shadeKey, forgetPenColors, styleNote, newTextBox }
 }

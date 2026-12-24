@@ -10,7 +10,7 @@ import { noLimits, readLimits } from './limits.js'
 import { createLimitsDialog } from './limits-dialog.js'
 import { noSizing, openSizing, adoptSizings, saveSizing, stepSizing } from './sizing.js'
 import { computedStyle, readingPlace, keepReadingPlace, paneScale, readableWidth } from './reading-place.js'
-import { FONT_BAR_GAP_PX, CORNER_PX, TEXT_CLASS, STYLE, rulesPane, controlsColumn, installFontBar, grayFontButtons, installCorner, placeControls, showControls, takeOffFit } from './controls.js'
+import { FONT_BAR_GAP_PX, CORNER_PX, TEXT_CLASS, STYLE, rulesPane, controlsColumn, installFontBar, grayFontButtons, installCorner, watchHover, placeControls, showControls, takeOffFit } from './controls.js'
 
 const RESIZE_MS = 100
 
@@ -182,6 +182,7 @@ export function runPage (guard, script) {
       (step) => rulesFit.run(() => changeSizing('fontOffsetPx', (px) => px + step))
     )
     for (const corner of RULES_CORNERS) installCorner(corner, cornerHandlers(corner))
+    watchHover(document)
     // SudokuPad calls resize on every layout: a new puzzle, a resize, a turn of the device. It scales the controls column to fit the
     // page as it measures it, so it measures with the fit off, or the taller pane would shrink the whole column.
     rulesRefit.run(() => rulesRefit.wrap(app, 'resize', (stock, ...args) => {

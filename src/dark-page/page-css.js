@@ -25,7 +25,8 @@ export const RULES_FONT_BAR_ID = 'auto-rules-resizer-font'
 const SCRIPT_BUTTONS = [`#${RULES_FONT_BAR_ID} button`]
 // Auto Color Cells' button, whose chips are white with gray digits while its switch is off. Its name; test/cross-script-names.test.js holds it equal.
 export const CHIP_BUTTON_ID = 'control-colorbydigit'
-const OFF_CHIPS = `#${CHIP_BUTTON_ID}:has([data-role="switch"][data-on="false"]) [data-role="chips"]`
+// The icon says the switch's state in its own `data-on`, so no `:has()` is needed: one over the button made the browser redo the page's styles on every mark a big board drew (#1924).
+const OFF_CHIPS = `#${CHIP_BUTTON_ID} .icon[data-on="false"] [data-role="chips"]`
 const OFF_CHIP_INK = '#bbbbbb'
 // A step above a black page and below BUTTON_BG, as the light tray sits between SudokuPad's white page and its white buttons.
 const TRAY_BG = '#1d1a20'
