@@ -193,6 +193,7 @@ describe('isCommentOnly (#1932)', () => {
     differ('f() /* one */', 'f() /* two */')
     differ('/* c */ f(1)', '/* c */ f(2)')
     differ('a()\n/* c */ b()', 'a()\n/* d */ b()')
+    differ('/*\n * c\n */ f(1)', '/*\n * c\n */ f(2)')
     differ('a()', 'a()\nb()')
   })
 
