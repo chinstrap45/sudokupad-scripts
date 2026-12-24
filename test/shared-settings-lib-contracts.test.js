@@ -3,9 +3,10 @@
 // the dialog shell once per migrated script) and each script's own dialog suite.
 const test = require('node:test')
 const assert = require('node:assert/strict')
-const { entryOf } = require('../script-registry.js')
+const { entryOf, scriptFiles, savesSettings } = require('../script-registry.js')
 
-const SCRIPTS = ['adjustable-grid-labels', 'auto-color-cells', 'auto-rules-resizer', 'dark-page', 'pen-tool-extras', 'text-anywhere', 'ui-tweaks']
+// The list is the registry's, so a script added later is checked without a line here (#1962).
+const SCRIPTS = scriptFiles().filter(savesSettings).map((file) => file.replace(/\.user\.js$/, ''))
 const scripts = Object.fromEntries(SCRIPTS.map((name) => [name, require(entryOf(`${name}.user.js`))]))
 
 const { lackingInternals } = require('../lib/sudokupad.js')
@@ -23,6 +24,10 @@ const rootsFor = (needs, omit) => {
   }
   return roots
 }
+
+test('the registry lists the scripts that save settings', () => {
+  assert.ok(SCRIPTS.length > 0)
+})
 
 test('every script\'s settings feature declares the three dialog calls, and a SudokuPad lacking one turns the feature off', () => {
   const NEEDED = ['Framework.addSetting', 'Framework.showDialog', 'Framework.closeDialog']
