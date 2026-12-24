@@ -28,23 +28,35 @@
 <link rel="alternate" href="https://raw.githubusercontent.com/chinstrap45/sudokupad-scripts/main/ui-tweaks.user.js">
 <link rel="alternate" href="https://raw.githubusercontent.com/chinstrap45/sudokupad-scripts/main/adjustable-grid-labels.user.js">
 <link rel="alternate" href="https://raw.githubusercontent.com/chinstrap45/sudokupad-scripts/main/puzzle-history.user.js">
+<link rel="alternate" href="https://raw.githubusercontent.com/chinstrap45/sudokupad-scripts/main/large-puzzle-tools.user.js">
 <link rel="alternate" href="https://raw.githubusercontent.com/chinstrap45/sudokupad-scripts/main/logic-masters-puzzle-preview.user.js">
 <link rel="alternate" href="https://raw.githubusercontent.com/chinstrap45/sudokupad-scripts/main/logic-masters-list-tools.user.js">
 <link rel="alternate" href="https://raw.githubusercontent.com/chinstrap45/sudokupad-scripts/main/penpa-redirect.user.js">
 <style>
   .overview .lede { font-size: 1.1rem; }
-  .overview .help, .overview .credit { color: var(--soft); }
+  .overview .help, .overview .credit { margin-bottom: .2rem; color: var(--soft); }
   .overview .credit { font-size: .85rem; }
-  .overview .pick { margin-top: 1.4rem; }
+  .overview .pick { margin-top: .6rem; }
+  .overview footer { margin-top: .6rem; padding-top: .6rem; }
+  /* --caption is the caption's height, its gap above it included. */
+  .compare-room { --ratio: 1440 / 940; --caption: 2.1rem; margin-top: .8rem; }
+  /* Where the sticker fits the window (style.css), the pictures take the height the text leaves, down to a floor (a small laptop's window, which then scrolls a little). */
+  @media screen and (width > 58rem) and (height >= 30rem) {
+    .overview { container-type: inline-size; display: flex; flex-direction: column; padding-block: 1.4rem .8rem; }
+    .overview > * { flex: none; }
+    .overview .warning { margin: .2rem 0 .7rem; padding: .3rem 1rem; border-width: 7px; font-size: 1rem; }
+    .compare-room { flex: 1 0 15rem; max-height: min(36rem, 100cqw / (var(--ratio)) + var(--caption)); container-type: size; }
+    .compare-room > .compare, .compare-room > .compare-caption { width: min(100cqw, (100cqh - var(--caption)) * var(--ratio)); margin-inline: auto; }
+  }
   /* --at is how far from the left the second picture starts; homepage.js sets it from the divider. */
-  .compare { position: relative; margin-top: 1.3rem; aspect-ratio: 1440 / 940; border-radius: 16px; overflow: hidden; box-shadow: 0 0 0 1px var(--frame-edge); }
+  .compare { position: relative; aspect-ratio: var(--ratio); border-radius: 16px; overflow: hidden; box-shadow: 0 0 0 1px var(--frame-edge); }
   .compare img { position: absolute; inset: 0; width: 100%; height: 100%; }
   .compare .with { clip-path: inset(0 0 0 var(--at)); }
   .compare .bar { position: absolute; top: 0; bottom: 0; left: var(--at); width: 4px; margin-left: -2px; background: var(--accent); }
   .compare .bar::after { content: "\2194"; position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); display: grid; place-items: center; width: 2.6rem; height: 2.6rem; border-radius: 50%; background: var(--accent); color: var(--on-accent); font-size: 1.3rem; }
   .compare input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: ew-resize; }
   .compare:focus-within { outline: 3px solid var(--accent); outline-offset: 3px; }
-  .compare-caption { display: flex; justify-content: space-between; gap: 1rem; margin: .5rem 0 0; color: var(--soft); font-size: .95rem; }
+  .compare-caption { display: flex; justify-content: space-between; gap: 1rem; height: calc(var(--caption) - .5rem); margin: .5rem 0 0; color: var(--soft); font-size: .95rem; }
 </style>
 </head>
 <body>
@@ -64,6 +76,7 @@
         <a class="item" href="ui-tweaks.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg>UI Tweaks</a>
         <a class="item" href="adjustable-grid-labels.html"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="1"/><path d="M14 8v12M8 14h12M11 3.5v1.5M17 3.5v1.5M3.5 11h1.5M3.5 17h1.5"/></svg>Adjustable Grid Labels</a>
         <a class="item" href="puzzle-history.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.5-5.8L4 8.5M4 4v4.5h4.5M12 8v4.5l3 1.8"/></svg>Puzzle History</a>
+        <a class="item" href="large-puzzle-tools.html"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="17" height="17" rx="1.5"/><path d="M3.5 9.2h17M3.5 14.8h17M9.2 3.5v17M14.8 3.5v17"/><rect x="9.2" y="9.2" width="5.6" height="5.6" fill="currentColor" fill-opacity=".35"/></svg>Large Puzzle Tools</a>
         <a class="item" href="logic-masters-puzzle-preview.html"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="14" rx="1.5"/><circle cx="9" cy="10" r="1.5"/><path d="M4 17l5-4 3 2.5 4-4.5 4.5 4"/></svg>Logic Masters Puzzle Preview</a>
         <a class="item" href="logic-masters-list-tools.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6h11M9 12h5M9 18h3M4.5 6h.01M4.5 12h.01M4.5 18h.01"/><path d="M15 17l5-5M20 12h-3.5M20 12v3.5"/></svg>Logic Masters List Tools</a>
         <a class="item" href="penpa-redirect.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5H5v14h14v-6M14 4h6v6M20 4l-9 9"/></svg>Penpa+ Redirect</a>
@@ -75,15 +88,17 @@
   <main class="overview">
   <h1>Small scripts that add to SudokuPad</h1>
   <p class="lede">Colors by digit, better pen lines, notes on the board, a dark page and more. A few are for Logic Masters and Penpa+.</p>
+  <div class="compare-room">
   <div class="compare" style="--at: 34%">
     <img src="../docs/research/site/site-homepage-without.png" alt="A sudoku in SudokuPad with no scripts" width="1440" height="940">
-    <img class="with" src="../docs/research/site/site-homepage-with.png" alt="The same sudoku with five scripts on: cells colored by digit, row and column numbers, a black page, a solid blue and a dashed red pen line, and the typed note A+B=11" width="1440" height="940">
+    <img class="with" src="../docs/research/site/site-homepage-with.png" alt="The same sudoku with five scripts on: cells colored by digit, row and column numbers, a black page, arrow lines and a dashed box drawn with the pen, the typed note 3 of each color, and the pen panel with its colors and sliders" width="1440" height="940">
     <span class="bar"></span>
     <input type="range" min="0" max="100" value="34" autocomplete="off" aria-label="Compare the board without and with the scripts">
   </div>
   <p class="compare-caption"><span>&larr; Without</span><span>With five of the scripts on &rarr;</span></p>
+  </div>
   <p class="pick">Pick a script from the menu.</p>
-  <p class="help">They need <a href="https://www.tampermonkey.net/">Tampermonkey</a>, in Chrome or Firefox on desktop. <a href="troubleshooting.html">Install not working?</a> They <a href="troubleshooting.html">can break at any time</a>.</p>
+  <p class="help">They need <a href="https://www.tampermonkey.net/">Tampermonkey</a>, in Chrome or Firefox on desktop. <a href="troubleshooting.html">Install not working?</a> They can break at any time.</p>
   <p class="credit">Designed by ChinStrap; the code is written by Claude, an AI.</p>
   <footer><a href="https://github.com/chinstrap45/sudokupad-scripts">Source on GitHub</a> &middot; <a href="changelog.html">Changelog</a><br>Questions, bugs or suggestions? Message me on Discord: <a href="https://discord.com/users/184770560356646923">@ChinStrap</a></footer>
   </main>

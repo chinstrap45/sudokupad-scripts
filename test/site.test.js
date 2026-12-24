@@ -26,6 +26,7 @@ const HISTORY = 'puzzle-history.html'
 const PENPA = 'penpa-redirect.html'
 const DARK = 'dark-page.html'
 const RESIZER = 'auto-rules-resizer.html'
+const LARGE = 'large-puzzle-tools.html'
 const TWEAKS = 'ui-tweaks.html'
 const PREVIEW = 'logic-masters-puzzle-preview.html'
 const LISTS = 'logic-masters-list-tools.html'
@@ -178,6 +179,7 @@ const DETAIL_PAGES = [
   { page: HISTORY, script: 'puzzle-history', name: 'Puzzle History', noSlideshow: true },
   { page: DARK, script: 'dark-page', name: 'Dark Page' },
   { page: RESIZER, script: 'auto-rules-resizer', name: 'Auto Rules Resizer', noSlideshow: true },
+  { page: LARGE, script: 'large-puzzle-tools', name: 'Large Puzzle Tools', noSlideshow: true },
   { page: TWEAKS, script: 'ui-tweaks', name: 'UI Tweaks', noReference: true },
   { page: PREVIEW, script: 'logic-masters-puzzle-preview', name: 'Logic Masters Puzzle Preview', noSlideshow: true, noReference: true },
   { page: LISTS, script: 'logic-masters-list-tools', name: 'Logic Masters List Tools', noReference: true },
@@ -237,8 +239,10 @@ test(`every page but ${TROUBLE} links it, and none repeats its text`, () => {
   }
 })
 
-test(`${HOME} says the scripts can break, in a link to ${TROUBLE} (#1776)`, () => {
-  assert.match(read(HOME).match(HELP)[1], new RegExp(`<a ${TROUBLE_HREF}>[^<]*\\bbreak\\b[^<]*</a>`))
+test(`${HOME} says the scripts can break, and links ${TROUBLE} once in its help line`, () => {
+  const help = read(HOME).match(HELP)[1]
+  assert.match(plain(help), TROUBLE_TEXT.canBreak)
+  assert.equal(help.split(TROUBLE_HREF).length, 2)
 })
 
 test('every details page links it beside its Install button', () => {
@@ -613,7 +617,8 @@ const SUMMARY_SCRIPTS = [
   { name: 'Auto Color Cells', details: CBD },
   { name: 'Dark Page', details: DARK },
   { name: 'Auto Rules Resizer', details: RESIZER },
-  { name: 'UI Tweaks', details: TWEAKS }
+  { name: 'UI Tweaks', details: TWEAKS },
+  { name: 'Large Puzzle Tools', details: LARGE }
 ]
 const fileOf = name => stemOf(name) + SCRIPT_SUFFIX
 const descriptionOf = name => headerField(fs.readFileSync(path.join(ROOT, fileOf(name)), 'utf8'), 'description')

@@ -163,8 +163,22 @@ describe('Puzzle History', { concurrency: 3 }, () => {
     await tab(p, 'Older').click()
     assert.deepEqual(await titlesOf(p), ['Old one'])
     assert.equal(await tab(p, 'Older').getAttribute('aria-pressed'), 'true')
+    const lefts = () => p.locator(`${PUZZLE_HISTORY_DIALOG} .puzzle-history-tabs button`).evaluateAll((all) => all.map((button) => button.getBoundingClientRect().left))
+    const before = await lefts()
 
     await tab(p, 'Recent').click()
+    assert.deepEqual(await lefts(), before, 'a switch moves no tab')
+    const wrapped = await p.locator(`${PUZZLE_HISTORY_DIALOG} .puzzle-history-line`).evaluate((line) => {
+      const spans = [...line.querySelectorAll('.puzzle-history-tabs button span')]
+      const counts = spans.map((span) => span.textContent)
+      spans.forEach((span) => { span.textContent = '888' })
+      const tops = [...line.querySelectorAll('.puzzle-history-tabs button')].map((button) => button.getBoundingClientRect().top)
+      const sortTop = line.querySelector('select').getBoundingClientRect().top
+      const tabsBottom = line.querySelector('.puzzle-history-tabs').getBoundingClientRect().bottom
+      spans.forEach((span, i) => { span.textContent = counts[i] })
+      return new Set(tops).size > 1 || sortTop >= tabsBottom - 1
+    })
+    assert.equal(wrapped, false, 'with three-digit counts the tabs and the sort menu share one line')
     await search(p).fill('old')
     const empty = p.locator(`${PUZZLE_HISTORY_DIALOG} li p`)
     assert.equal(await empty.textContent(), 'No match in Recent. 1 in Older.')

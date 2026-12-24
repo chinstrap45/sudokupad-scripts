@@ -40,6 +40,7 @@ interface SudokuPadFramework {
   removeData (key: string): any
   setData (key: string, value: unknown): any
   setSetting: any
+  saveSettings: any
   settingGroups: any
   settingsInitialized: any
   showDialog: any

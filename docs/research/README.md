@@ -358,6 +358,8 @@ Research for the setter-hints map (#1167): a format for a setter's own progressi
   faults, one page helper, shared behaviour tested once.
 - `docs/research/tooling/test-cut/trial-planted-faults.md` — Can planted faults name the redundant unit tests (2026-12-24, #2014)? Not alone: 8 of 20 it named
   were worth keeping. One file still shrank by 37%, read by hand and checked with the faults.
+- `docs/research/tooling/test-cut/trial-use-page.md` — Does a page helper with parameterized cases shrink the live tests (2026-12-24, #2014)? Little: 35% on a
+  repetitive file, 18% on a median one, about 10% expected elsewhere and almost no time. Of 27 planted faults, one was caught by no test (B5, the menu after an erase drag on Windows).
 
 ## The site
 
@@ -391,6 +393,7 @@ Every path:
 - `docs/research/auto-color-cells/auto-color-cells-slide-9-modular.png`
 - `docs/research/dark-page/dark-page-color.png`
 - `docs/research/dark-page/dark-page.png`
+- `docs/research/large-puzzle-tools/large-puzzle-tools.png`
 - `docs/research/logic-masters-list-tools/corner-closed.png`
 - `docs/research/logic-masters-list-tools/inline-add.png`
 - `docs/research/logic-masters-list-tools/logic-masters-list-tools.png`

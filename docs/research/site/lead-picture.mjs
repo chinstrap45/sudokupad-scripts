@@ -9,10 +9,14 @@ const RESIZE = `
 import io, sys
 from PIL import Image
 size, crop = [tuple(map(int, a.split(','))) if a else None for a in sys.argv[2:]]
-Image.open(io.BytesIO(sys.stdin.buffer.read())).convert('RGB').crop(crop).resize(size, Image.Resampling.LANCZOS).save(sys.argv[1])
+page = Image.open(io.BytesIO(sys.stdin.buffer.read())).convert('RGB')
+left, top, right, bottom = crop or (0, 0, *page.size)
+cut = Image.new('RGB', (right - left, bottom - top), page.getpixel((2, 2)))
+cut.paste(page, (-left, -top))
+cut.resize(size, Image.Resampling.LANCZOS).save(sys.argv[1])
 `
 
-// `crop` is [left, top, right, bottom] in the screenshot's pixels; none is the whole of it. A picture of another shape than `size` would come out
+// `crop` is [left, top, right, bottom] in the screenshot's pixels; none is the whole of it, and one past its edge is filled with the page's color. A picture of another shape than `size` would come out
 // stretched, so it is refused: Playwright cuts a clip that runs past the viewport to the viewport, with no error. A px of the result is rounding.
 export function writePicture (png, out, size, crop = []) {
   // A PNG's width and height are the first two numbers of its header.
