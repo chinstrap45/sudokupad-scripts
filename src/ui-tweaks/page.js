@@ -173,6 +173,7 @@ export function runPage (guard, { version: scriptVersion, skips }) {
       prefix: CLASS_PREFIX,
       name: SCRIPT_NAME,
       version: scriptVersion,
+      detailsPage: 'ui-tweaks.html',
       off: guard.off,
       bodyId: DIALOG_ID,
       styleId: DIALOG_STYLE_ID,
