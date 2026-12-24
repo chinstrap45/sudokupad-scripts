@@ -68,6 +68,7 @@ function createLimitsDialog ({ guard, state, rulesFit, savedMaxSize, settingsEnt
     const body = showSettingsDialog(dialogs, {
       prefix: CLASS_PREFIX,
       name: scriptName,
+      detailsPage: 'auto-rules-resizer.html',
       version: scriptVersion,
       off: guard.off,
       bodyId: DIALOG_ID,

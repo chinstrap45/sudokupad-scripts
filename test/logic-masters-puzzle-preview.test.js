@@ -95,6 +95,10 @@ test('a lookup that throws falls back to the saved address, and saves nothing', 
   assert.deepEqual(await ask({ src: SAVED, checked: Date.now() - 8 * DAY }, new Error('offline')), { src: SAVED, lookups: 1, writes: [] })
 })
 
+test('a lookup that throws over a saved miss passes the error on, so a Busy answer can offer its retry', async () => {
+  await assert.rejects(ask({ src: null, checked: Date.now() - 2 * DAY }, new Error('busy')), { message: 'busy' })
+})
+
 test('a lookup that throws with nothing saved passes the error on', async () => {
   await assert.rejects(ask(undefined, new Error('offline')), { message: 'offline' })
 })

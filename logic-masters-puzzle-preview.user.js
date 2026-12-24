@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Logic Masters Puzzle Preview
 // @namespace    http://tampermonkey.net/
-// @version      1.5.8
+// @version      1.5.9
 // @description  Shows puzzle preview images inline on Logic Masters portal pages, cached between visits.
 // @author       juggler (first version); caching and request limits by ChinStrap
 // @match        https://logic-masters.de/Raetselportal/*
@@ -111,7 +111,7 @@ var __exports = (() => {
       await save({ src, checked: Date.now() });
       return src;
     } catch (error) {
-      if (saved) return saved.src;
+      if (saved && saved.src) return saved.src;
       throw error;
     }
   }
