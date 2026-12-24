@@ -1467,6 +1467,14 @@ describe('sizing kept per puzzle', { concurrency: false }, () => {
   it('holding the large A grows the font a px at a time, and it stops growing on release, with one save for the whole hold (#1235)', async () => {
     const plain = await startedFont(null, MID_RULES)
     try {
+      await plain.p.evaluate(() => {
+        window.__saves = 0
+        const set = Framework.setData
+        Framework.setData = function (key, ...rest) {
+          if (String(key).startsWith('AutoRulesResizer_sizing_')) window.__saves++
+          return set.call(this, key, ...rest)
+        }
+      })
       const sizes = await holdFont(plain.p, 1, async (p) => {
         await p.waitForTimeout(1000)
         await p.mouse.up()
@@ -1476,6 +1484,7 @@ describe('sizing kept per puzzle', { concurrency: false }, () => {
       for (let i = 1; i < sizes.length; i++) assert.ok(sizes[i] - sizes[i - 1] <= 1 + 1e-6, `a step of more than 1 px at sample ${i}: ${sizes}`)
       await plain.p.waitForTimeout(500)
       assert.equal(await fontPx(plain.p), held, 'no growth after the release')
+      assert.equal(await plain.p.evaluate(() => window.__saves), 1, 'one save for the whole hold')
       assert.equal((await savedSizing(plain.p)).data.nudgePx, Math.round(held - plain.font), 'the held size is saved')
       const again = await startedFont(plantSizing(await savedSizing(plain.p)), MID_RULES)
       try {
