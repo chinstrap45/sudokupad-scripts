@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Text Anywhere
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.46.195
+// @version      0.46.196
 // @author       ChinStrap
 // @description  Adds a Text Anywhere tool for typed notes on the board or beside it, such as cage sums, in colors of its own. Each puzzle keeps its own notes.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/text-anywhere.html
@@ -2996,13 +2996,19 @@ ${stack}`;
 
   // src/text-anywhere/note-view.js
   function createNoteView({ state }) {
+    const penColors = /* @__PURE__ */ new Map();
+    const penColor = (n) => {
+      if (!penColors.has(n)) penColors.set(n, readPenColor(n));
+      return penColors.get(n);
+    };
+    const forgetPenColors = () => penColors.clear();
     const backdropOf = (note, map, offset = [0, 0]) => noteBackdrop(noteMiddle(note, map, state.look.outline).map((v, i) => v + offset[i]), map.box);
     function noteInk(note, backdrop) {
       const css = noteColorCss(note.color);
       if (backdrop !== MARGIN_COLOR) return css;
       const page = darkPageColor();
       if (!page) return css;
-      const ink = state.colorSet ? state.colorSet.colors[note.color] : readPenColor(note.color);
+      const ink = state.colorSet ? state.colorSet.colors[note.color] : penColor(note.color);
       const light = window.getComputedStyle(document.body).getPropertyValue(BODY_BG_VAR).trim() || BOX_WHITE;
       const behind = shadedAgainst(note, state.look.boxColor, { ink, page, light });
       if (!behind) return css;
@@ -3011,7 +3017,7 @@ ${stack}`;
     function shadeKey() {
       const page = darkPageColor();
       if (!page) return "";
-      return JSON.stringify([page, state.colorSet?.colors ?? PEN_COLOR_NUMBERS.map(readPenColor)]);
+      return JSON.stringify([page, state.colorSet?.colors ?? PEN_COLOR_NUMBERS.map(penColor)]);
     }
     function styleNote(element, note, map) {
       const backdrop = backdropOf(note, map);
@@ -3086,7 +3092,7 @@ ${stack}`;
       styleNote(element, note, map);
       return element;
     }
-    return { noteInk, noteContent, backdropOf, shadeKey, styleNote, newTextBox };
+    return { noteInk, noteContent, backdropOf, shadeKey, forgetPenColors, styleNote, newTextBox };
   }
 
   // lib/off-button.js
@@ -4965,6 +4971,7 @@ ${stack}`;
       });
       boardNotes.run(() => {
         watchPageStyles(() => parts.board.inFrame("shade", () => {
+          parts.noteView.forgetPenColors();
           if (parts.noteView.shadeKey() !== state.shadedFor) parts.looks.showBoxes();
         }, boardNotes));
         app.puzzle.on("loaded", boardNotes.bind(parts.noteList.showSavedNotes));
@@ -4978,7 +4985,7 @@ ${stack}`;
   }
 
   // src/text-anywhere/text-anywhere.js
-  var VERSION = "0.46.195";
+  var VERSION = "0.46.196";
   var pageSkips = {};
   var BOARD = { "Framework.getApp": "function", "Framework.app.svgRenderer.getElem": "function", "Framework.app.puzzle": "object", "app.puzzle.on": "function", "app.on": "function" };
   var FEATURES = {
