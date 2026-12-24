@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad UI Tweaks
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.1.153
+// @version      0.1.156
 // @author       ChinStrap
 // @description  Small changes to SudokuPad, each chosen in a settings dialog.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/
@@ -2158,7 +2158,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
     `#${DIALOG_ID} .${CLASS_PREFIX}range { min-width: 0; }`,
     `#${DIALOG_ID} .${CLASS_PREFIX}minimap-section { margin-top: 18px; }`,
     `#${DIALOG_ID} .${CLASS_PREFIX}minimap-note { display: block; margin: -2px 0 6px 2.6em; }`,
-    `#${DIALOG_ID} .${CLASS_PREFIX}choice select { font: inherit; min-height: ${MIN_TARGET_PX}px; min-width: 0; }`,
+    `#${DIALOG_ID} .${CLASS_PREFIX}choice select { min-width: 0; align-self: center; }`,
     `#${DIALOG_ID} .${CLASS_PREFIX}choice output { text-align: right; }`,
     `#${DIALOG_ID} .${CLASS_PREFIX}sample-holder { margin: 6px 0 10px; }`,
     `#${DIALOG_ID} [data-color-page] { font: inherit; min-height: ${MIN_TARGET_PX}px; margin: 4px 8px 4px 0; padding: 4px 12px; }`,
@@ -2507,7 +2507,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
   }
 
   // src/ui-tweaks/ui-tweaks.js
-  var VERSION = "0.1.153";
+  var VERSION = "0.1.156";
   var pageSkips = {};
   var FEATURES = {
     saved: { label: "saved options", needs: { "Framework.getData": "function" } },

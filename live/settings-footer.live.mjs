@@ -17,7 +17,8 @@ const TALL = { width: 1366, height: 1200 }
 const UNSTUCK_CSS = '.dialog .dialog-options { position: static !important; background: none !important; } .dialog .dialog-options::after { display: none !important; }'
 
 // A pixel channel this far off is the same pixel drawn twice.
-const NOISE = 8
+// 10: the Minimap rows put a glyph edge at the left column's right edge, which the stuck row's layer antialiases 9 off (#1711).
+const NOISE = 10
 
 const browser = useBrowser()
 

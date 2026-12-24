@@ -270,7 +270,7 @@ describe('the dialog\'s two columns', { concurrency: false }, () => {
     const [left, right, ...more] = await columns()
     assert.equal(more.length, 0)
     assert.ok(left.x < right.x)
-    assert.deepEqual([left.headings, left.switches, left.sliders], [['Keys and buttons'], 6, 0])
+    assert.deepEqual([left.headings, left.switches, left.sliders], [['Keys and buttons', 'Minimap'], 7, 1])
     assert.deepEqual([right.headings, right.switches, right.sliders], [['Board text', 'Color pages'], 0, 5])
     await closeDialogWith(p, 'Cancel', DIALOG)
   })
@@ -283,12 +283,12 @@ describe('the dialog\'s two columns', { concurrency: false }, () => {
     await closeDialogWith(p, 'Cancel', DIALOG)
   })
 
-  it('at 1366x650 Save stays in view and at most 105 px is below the fold', async () => {
+  it('at 1366x650 Save stays in view and at most 215 px is below the fold', async () => {
     await p.setViewportSize({ width: 1366, height: 650 })
     await openDialog(p)
     const { scroll, client } = await size()
     // Firefox lays the dialog's controls out about 20 px taller in all.
-    const most = IS_FIREFOX ? 125 : 105
+    const most = IS_FIREFOX ? 235 : 215
     assert.ok(scroll - client <= most, `${scroll - client} px below the fold`)
     assert.equal(await inView(SAVE), true)
     await closeDialogWith(p, 'Cancel', DIALOG)
