@@ -24,12 +24,14 @@ const STARS = { rated: ['#cc3333', '#cccccc'], estimated: ['#418aaf', '#b3d3e4']
 const CHIPS = { 'In progress': ['#8a5200', '#fdf1dc'], Solved: ['#17663a', '#e3f4e9'], 'Not known': ['#555', '#eee'] }
 const [NOTE_INK, NOTE_FACE] = CHIPS['In progress']
 const SOLVED_INK = CHIPS.Solved[0]
+// Darker than the arrow menus' MENU_ACTIVE_FILL, which is too faint on this white dialog: the shade Chris picked (#2020).
 const OPEN_TAB_FACE = '#ecdff5'
 
 // SudokuPad styles a dialog's buttons by tag, so each of these is forced.
 const LINK_BUTTON = `${BARE_BUTTON} font: inherit !important; font-size: .85rem !important; color: ${SUDOKUPAD_PURPLE} !important; line-height: ${MIN_TARGET_PX}px !important;`
 const LIST_CSS = [
-  `#${BODY_ID} { width: 32rem; max-width: 100%; text-align: left; }`,
+  // Wide enough for three-digit counts on every tab with the sort menu beside them.
+  `#${BODY_ID} { width: 36rem; max-width: 100%; text-align: left; }`,
   `${inBody(`.${PREFIX}storage`)} { margin: 0 0 6px; padding: 6px 10px; border-radius: 8px; background: ${NOTE_FACE}; color: ${NOTE_INK}; font-size: .85rem; }`,
   `${inBody('input[type=search]')} { box-sizing: border-box; flex: 1; min-width: 0; margin: 0; padding: 6px 10px; font: inherit; border: 1px solid #ccc; border-radius: 8px; }`,
   `${inBody(`.${PREFIX}search-row`)} { display: flex; align-items: center; gap: 4px 8px; margin: 0 0 6px; }`,
