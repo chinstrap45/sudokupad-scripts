@@ -239,12 +239,12 @@ Behavior: `docs/text-anywhere.md`.
 Behavior: the README's script notes.
 
 - **Center mark size**, **Corner mark size** — UI Tweaks' two Board text rows that scale SudokuPad's center marks and corner marks.
-- **Mark weight** — UI Tweaks' Board text row that thickens center and corner marks with a round-joined stroke in each mark's own fill color; its slider counts hundredths of a board px, so 0.75 px is a step.
 - **digit halo** — UI Tweaks' outline, in SudokuPad's outline color, behind the board text SudokuPad's Outlines on digits strokes,
   as wide as **Halo size** and as solid as **Halo strength**. Not a Text Anywhere note's **halo**.
 - **Digit size** — UI Tweaks' Board text row that scales SudokuPad's givens and entered digits.
 - **Halo size** — UI Tweaks' first Board text row, which sets the width of the **digit halo**, or turns it off.
 - **Halo strength** — UI Tweaks' Board text row that sets the opacity of the **digit halo**.
+- **Mark weight** — UI Tweaks' Board text row that thickens center and corner marks with a round-joined stroke in each mark's own fill color; its slider counts hundredths of a board px, so 0.75 px is a step.
 - **minimap** — UI Tweaks' small picture of the whole board in a corner of the window, with a box round the part on screen, shown while Test Large Puzzle UI is zoomed in. Its switch is Minimap when zoomed in; **Corner** and **Minimap size** place it.
 - **options** — UI Tweaks' settings, each a switch, a Board text row or a Minimap row, all in its one dialog.
 - **UI Tweaks** — the script `ui-tweaks.user.js`: **options** for SudokuPad's keys, buttons and board text.
