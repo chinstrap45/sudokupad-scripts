@@ -116,8 +116,9 @@ for (const name of PAGES) {
     for (const f of shots) assert.ok(tracked.includes(f), `site/${name} loads ${f}, which git does not track`)
   })
 
-  test(`${name} loads no script but ${name === HOME ? 'the divider\'s' : 'the shared slideshow script'}`, () => {
-    const scripts = [...page.matchAll(/<script\b[^>]*>/gi)].map(m => m[0])
+  test(`${name} loads the scrolling script, and no other but ${name === HOME ? 'the divider\'s' : 'the shared slideshow script'}`, () => {
+    const [scrolling, ...scripts] = [...page.matchAll(/<script\b[^>]*>/gi)].map(m => m[0])
+    assert.equal(scrolling, '<script src="scroll.js" defer>')
     for (const tag of scripts) assert.equal(tag, `<script src="${name === HOME ? 'homepage.js' : 'slides.js'}">`)
     assert.doesNotMatch(page, /<script\b[^>]*>\s*[^<\s]/i, 'a script tag holds code')
   })
