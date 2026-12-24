@@ -2,7 +2,7 @@
 // A press that opens or closes a script's dialog lands on the dialog, yet SudokuPad puts its board listeners back while the press is still on.
 import { after, before, beforeEach, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
-import { boardState, pickTool, selectCell } from './board.mjs'
+import { boardState, cellCentre, pickTool, selectCell } from './board.mjs'
 import { cellOutsideDialog, OFF_DIALOG } from './dialog-point.mjs'
 import { restingMiddle } from './input.mjs'
 import { gotoPuzzle, newPage, PICTURE_CONTEXT } from './page.mjs'
@@ -83,10 +83,18 @@ async function pressLeavesBoard (p, point, press) {
 const onDigit = async (p, point) => assert.equal(await digitAt(p, point), DIGIT, 'the press is over an entered digit')
 
 const OVER_BOARD_X = 400
+// A row of the board that holds a digit whatever the window's height: the button is moved up to it when it rests below the board (Firefox still wraps some help text onto more lines than Chromium).
+const OVER_BOARD_ROW = 7
 async function bringOverBoard (p, button) {
   const [x, y] = await restingMiddle(button)
   if (await digitAt(p, [x, y]) === DIGIT) return
-  await p.locator('.dialog').evaluate((dialog, by) => { /** @type {HTMLElement} */ (dialog).style.marginLeft = `${by}px` }, OVER_BOARD_X - x)
+  const [, rowY] = await cellCentre(p, OVER_BOARD_ROW, 4)
+  const up = await digitAt(p, [OVER_BOARD_X, y]) === DIGIT ? 0 : y - rowY
+  await p.locator('.dialog').evaluate((dialog, [by, lift]) => {
+    const { style } = /** @type {HTMLElement} */ (dialog)
+    style.marginLeft = `${by}px`
+    if (lift) Object.assign(style, { position: 'relative', top: `${-lift}px` })
+  }, [OVER_BOARD_X - x, up])
 }
 
 async function typeLandsInTheEmptyCell (p) {
