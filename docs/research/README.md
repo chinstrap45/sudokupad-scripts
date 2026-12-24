@@ -423,4 +423,8 @@ Every path:
 - `docs/research/text-anywhere/text-anywhere-slide-8-erase.png`
 - `docs/research/text-anywhere/text-anywhere-slide-8-erase.webp`
 - `docs/research/text-anywhere/text-anywhere-slide-9-settings.png`
+- `docs/research/ui-tweaks/marks-halo-board-2.png`
+- `docs/research/ui-tweaks/marks-halo-board-4.png`
+- `docs/research/ui-tweaks/marks-halo-board-8.png`
+- `docs/research/ui-tweaks/marks-halo-dark-page.png`
 - `docs/research/ui-tweaks/ui-tweaks.png`

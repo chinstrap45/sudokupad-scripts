@@ -36,6 +36,8 @@ function devCopy (file, source, needsName) {
   for (const field of ['updateURL', 'downloadURL']) {
     head = rewriteLine(head, `^(// @${field}[ \\t]+).*$`, `$1${DEV_PAGES}${file}`, `${file}: @${field}`)
   }
+  // A dev copy's homepage link opens the dev site's page: the prod site has no page for a DEV_SCRIPTS script, and main lacks a new one until a promotion (#1938).
+  head = head.replace(new RegExp(`^(// @homepageURL[ \\t]+)${PROD_PAGES.replace(/[.]/g, '\\.')}`, 'm'), `$1${DEV_PAGES}`)
   const copy = source.replace(header[0], () => head)
   const declaration = '^[ \\t]*(?:const|var) SCRIPT_NAME\\b.*$'
   if (!needsName && !new RegExp(declaration, 'm').test(copy)) return copy
@@ -46,10 +48,15 @@ function devCopy (file, source, needsName) {
   }, `${file}: SCRIPT_NAME`)
 }
 
+// A script's own details page, which a DEV_SCRIPTS script has no prod copy of (#1938): details pages are named for their script's file.
+const ownPage = (file) => file.replace(/\.user\.js$/, '.html')
+
 function prodPage (html, devScripts) {
   const links = devScripts.map((file) => `${RAW}${file}"`)
   const text = html.replace(ROW, (row) => links.some((link) => row.includes(link)) ? '' : row)
   const problems = devScripts.filter((file) => text.includes(`/${file}"`)).map((file) => `names ${file}, a DEV_SCRIPTS script, outside a homepage row`)
+  // The details page the prod site leaves off (#1938), linked by its relative name.
+  for (const file of devScripts) if (text.includes(`"${ownPage(file)}`)) problems.push(`links ${ownPage(file)}, the details page of ${file}, a DEV_SCRIPTS script, outside a homepage row`)
   return { text, problems }
 }
 
@@ -89,9 +96,6 @@ function placePictures (html, checkout, to, pages) {
   })
   return { text, problems }
 }
-
-// A script's own details page, which a DEV_SCRIPTS script has no prod copy of (#1938): details pages are named for their script's file.
-const ownPage = (file) => file.replace(/\.user\.js$/, '.html')
 
 // `omit` names pages left off the copy, so they are neither rewritten nor checked.
 function copySite (checkout, to, pages, rewrite, omit = []) {

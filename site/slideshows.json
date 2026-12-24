@@ -297,5 +297,33 @@
         "caption": "Manage lists: rename, reorder, remove, or add one from a permanent link"
       }
     ]
+  },
+  "ui-tweaks": {
+    "name": "UI Tweaks",
+    "dir": "docs/research/ui-tweaks/",
+    "width": 635,
+    "height": 635,
+    "slides": [
+      {
+        "picture": "marks-halo-board-2.png",
+        "alt": "A sudoku board with cages, an overlay and a few colored cells holding digits and pencil marks, each number with a thin white halo behind it, at Halo size 2 px",
+        "caption": "Halo size 2 px"
+      },
+      {
+        "picture": "marks-halo-board-4.png",
+        "alt": "The same board with a thicker halo behind every number, at Halo size 4 px",
+        "caption": "Halo size 4 px"
+      },
+      {
+        "picture": "marks-halo-board-8.png",
+        "alt": "The same board with a wide halo behind every number, at Halo size 8 px, so the pencil marks blur into one soft outline",
+        "caption": "Halo size 8 px"
+      },
+      {
+        "picture": "marks-halo-dark-page.png",
+        "alt": "A block of cells in grays, greens, pinks, oranges, reds, yellow and blue, each holding the same digits and pencil marks in blue with a pale halo, so they read on every cell color",
+        "caption": "The halo keeps numbers readable on every cell color"
+      }
+    ]
   }
 }

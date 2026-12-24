@@ -183,9 +183,9 @@ const DETAIL_PAGES = [
   { page: HISTORY, script: 'puzzle-history', name: 'Puzzle History', noSlideshow: true }, // one picture, no slideshow (#1912)
   { page: DARK, script: 'dark-page', name: 'Dark Page' },
   { page: RESIZER, script: 'auto-rules-resizer', name: 'Auto Rules Resizer', noSlideshow: true },
-  { page: TWEAKS, script: 'ui-tweaks', name: 'UI Tweaks', noSlideshow: true },
-  { page: PREVIEW, script: 'logic-masters-puzzle-preview', name: 'Logic Masters Puzzle Preview', noSlideshow: true },
-  { page: LISTS, script: 'logic-masters-list-tools', name: 'Logic Masters List Tools' }
+  { page: TWEAKS, script: 'ui-tweaks', name: 'UI Tweaks', pictureAboveShow: true, noReference: true },
+  { page: PREVIEW, script: 'logic-masters-puzzle-preview', name: 'Logic Masters Puzzle Preview', noSlideshow: true, noReference: true },
+  { page: LISTS, script: 'logic-masters-list-tools', name: 'Logic Masters List Tools', noReference: true }
 ]
 
 for (const { page: file, script, name } of DETAIL_PAGES) {
@@ -396,6 +396,7 @@ const SHOWS = [
   { heading: 'Adjustable Grid Labels', page: LABELS, id: 'adjustable-grid-labels' },
   // A details page's slideshow that the homepage does not show: its card keeps one picture (#1938).
   { heading: 'Dark Page', page: DARK, id: 'dark-page', detailsOnly: true },
+  { heading: 'UI Tweaks', page: TWEAKS, id: 'ui-tweaks', detailsOnly: true },
   { heading: 'Logic Masters List Tools', page: LISTS, id: 'logic-masters-list-tools', detailsOnly: true }
 ]
 
@@ -562,7 +563,7 @@ test('the homepage preview card has the screenshot script beside it, and the scr
 test('every page asks for a large link preview: card, site name, picture size and alt, accent color', () => {
   const slides = Object.values(SOURCE).flatMap(show => show.slides.map(slide => ({ file: show.dir + slide.picture, alt: slide.alt })))
   // The page's own picture, which is no slide: its alt is the page's own.
-  for (const { page } of DETAIL_PAGES.filter(({ noSlideshow }) => noSlideshow)) {
+  for (const { page } of DETAIL_PAGES.filter(({ noSlideshow, pictureAboveShow }) => noSlideshow || pictureAboveShow)) {
     const own = imgs(read(page))[0]
     slides.push({ file: repoPicture(own.match(/src="([^"]*)"/)[1]), escaped: altOf(own) })
   }
@@ -751,9 +752,8 @@ test('the homepage, every details page\'s footer and the troubleshooting page\'s
   assert.match(README, /github\.com\/chinstrap45\/sudokupad-scripts\/issues/)
 })
 
-// Only a script with a reference page in docs/ has one to link (#1938).
-test('every details page links its script\'s reference page, where the script has one', () => {
-  for (const file of DETAIL_CONTENT.filter(f => fs.existsSync(path.join(ROOT, 'docs', f.replace(/\.html$/, '.md'))))) {
+test('every details page but those flagged noReference links its script\'s reference page', () => {
+  for (const file of DETAIL_PAGES.filter(({ noReference }) => !noReference).map(({ page }) => page)) {
     const doc = `docs/${file.replace(/\.html$/, '.md')}`
     assert.ok(fs.existsSync(path.join(ROOT, doc)), `${doc} is missing`)
     assert.ok(targets(read(file)).includes(`https://github.com/chinstrap45/sudokupad-scripts/blob/main/${doc}`), `site/${file} does not link ${doc}`)
