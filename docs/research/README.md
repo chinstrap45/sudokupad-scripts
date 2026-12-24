@@ -150,7 +150,7 @@ the first version.
   `sort=zufall` is not random. Ignore, Stop observing and the search's batch actions are plain `GET` links to
   the site's `listen.php?list=…` (`aktion=add`, `delete`, `massadd`, `massdel`).
 
-`docs/research/logic-masters-list-tools/logic-masters-list-tools-screenshot.mjs` takes the picture on the homepage entry, which only the dev site keeps, from made-up pages, and three for review beside it:
+`docs/research/logic-masters-list-tools/logic-masters-list-tools-screenshot.mjs` takes the picture on the homepage entry, which only the dev site keeps, from made-up pages, and three beside it that its details page shows:
 `docs/research/logic-masters-list-tools/corner-closed.png`, `docs/research/logic-masters-list-tools/inline-add.png` and
 `docs/research/logic-masters-list-tools/manage-lists.png`.
 
@@ -375,8 +375,13 @@ Every path:
 - `docs/research/auto-color-cells/auto-color-cells-slide-7-off.png`
 - `docs/research/auto-color-cells/auto-color-cells-slide-8-menu.png`
 - `docs/research/auto-color-cells/auto-color-cells-slide-9-modular.png`
+- `docs/research/dark-page/dark-page-color.png`
 - `docs/research/dark-page/dark-page-split.png`
+- `docs/research/dark-page/dark-page.png`
+- `docs/research/logic-masters-list-tools/corner-closed.png`
+- `docs/research/logic-masters-list-tools/inline-add.png`
 - `docs/research/logic-masters-list-tools/logic-masters-list-tools.png`
+- `docs/research/logic-masters-list-tools/manage-lists.png`
 - `docs/research/logic-masters-puzzle-preview/logic-masters-puzzle-preview.png`
 - `docs/research/penpa-redirect/penpa-redirect.png`
 - `docs/research/puzzle-history/puzzle-history-list.png`

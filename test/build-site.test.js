@@ -102,6 +102,7 @@ const checkout = (t, label, extra = {}, history = []) => {
     'new.user.js': script('new.user.js', 'New Thing', { constant: null }),
     'site/index.html': page(`${label} home`, BANNER + row('one.user.js', 'One') + row('new.user.js', 'New Thing') + row('last.user.js', 'Last')),
     'site/one.html': page(`${label} one`, `  <a class="install" href="${MAIN}one.user.js">Install</a>\n`),
+    'site/new.html': page(`${label} new`, `  <a class="install" href="${MAIN}new.user.js">Install</a>\n`),
     'site/style.css': `/* ${label} */\n`,
     ...picturesOf(label),
     ...extra
@@ -202,6 +203,14 @@ test('a DEV_SCRIPTS entry is left off the prod homepage, its neighbours kept, an
   const read = sample(t)
   assert.equal(read('index.html').replace(new RegExp(`img/\\w{${TAG_LENGTH}}-([\\w.]+)\\.png"`, 'g'), (_, name) => `../docs/${name}.png"`).replace(PROD_PAGES, ''), page('prod home', BANNER + row('one.user.js', 'One') + row('last.user.js', 'Last')))
   assert.match(read('dev/index.html'), /<h2>New Thing<\/h2>\s*<a class="install" href="new\.user\.js">/)
+})
+
+test("a DEV_SCRIPTS script's own details page is left off the prod site and is on the dev site, and a prod page of another name that names it still stops the build (#1938)", (t) => {
+  const out = buildOut(t, checkout(t, 'prod'), checkout(t, 'dev'))
+  assert.equal(fs.existsSync(path.join(out, 'new.html')), false, 'prod has new.html')
+  assert.equal(fs.existsSync(path.join(out, 'one.html')), true, 'prod lacks its other page')
+  assert.match(fs.readFileSync(path.join(out, 'dev', 'new.html'), 'utf8'), /<title>dev new<\/title>/)
+  assert.match(fs.readFileSync(path.join(out, 'dev', 'new.html'), 'utf8'), /<a class="install" href="new\.user\.js">/)
 })
 
 test('the dev homepage has its warning sticker under the header, and prod does not', (t) => {

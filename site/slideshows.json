@@ -251,5 +251,51 @@
         "caption": "Letters for the labels before 1, and a range that leaves the rest unlabelled"
       }
     ]
+  },
+  "dark-page": {
+    "name": "Dark Page",
+    "dir": "docs/research/dark-page/",
+    "width": 1200,
+    "height": 900,
+    "slides": [
+      {
+        "picture": "dark-page.png",
+        "alt": "A SudokuPad puzzle page with Dark Page on: the white board and the purple number pad sit on a black page, and the other buttons are dark",
+        "caption": "The page goes black around the puzzle; the board keeps its colors"
+      },
+      {
+        "picture": "dark-page-color.png",
+        "alt": "The Dark Page dialog over a plum page: a row of six swatches, black, navy, green, plum, brown and slate, with plum ringed, a Custom button, and Save, Cancel and Restore defaults below",
+        "caption": "Pick one of six swatches or a color of your own; the page behind the dialog shows it"
+      }
+    ]
+  },
+  "logic-masters-list-tools": {
+    "name": "Logic Masters List Tools",
+    "dir": "docs/research/logic-masters-list-tools/",
+    "width": 760,
+    "height": 421,
+    "slides": [
+      {
+        "picture": "logic-masters-list-tools.png",
+        "alt": "The Logic Masters observation list with a Random from this search button beside the permanent link, a Random from menu listing two saved lists, and Unobserve all solveds beside the Random: Observation list button",
+        "caption": "Random from this search, the Random from menu and Unobserve all solveds"
+      },
+      {
+        "picture": "corner-closed.png",
+        "alt": "A Logic Masters search page with Unobserve all solveds and the Random: Observation list button and its arrow in the bottom right corner of the window",
+        "caption": "The corner buttons, closed"
+      },
+      {
+        "picture": "inline-add.png",
+        "alt": "The Random from menu open above the corner button, listing the Observation list, highlighted, and Easy classics, with a name box holding Unrated, played often and a Save button, then Manage lists",
+        "caption": "The menu: pick a list, or save the search you are on under a name"
+      },
+      {
+        "picture": "manage-lists.png",
+        "alt": "The Manage lists dialog over a search page: three lists, each with a name box, up and down arrows and Remove, an Add row with a name and a permanent link, and Done",
+        "caption": "Manage lists: rename, reorder, remove, or add one from a permanent link"
+      }
+    ]
   }
 }
