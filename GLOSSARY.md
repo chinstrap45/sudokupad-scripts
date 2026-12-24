@@ -34,7 +34,7 @@ Behavior: `docs/shared.md`. The harness words: `live/README.md`.
   from it move to the new one. Auto Color Cells' is `color-by-digit.user.js`
   (`docs/adr/0012-color-by-digit-hands-over-to-auto-color-cells.md`).
 - **hold to edit** — a long press on a color button, which starts **edit mode**.
-- **Megapack** — ChinStrap SudokuPad Megapack, the one optional script that holds every SudokuPad script as a **Megapack part**. Not built yet
+- **Megapack** — ChinStrap's SudokuPad Megapack, the one optional script that holds every SudokuPad script as a **Megapack part**. Not built yet
   (`docs/adr/0016-an-optional-combined-script-beside-the-separate-ones.md`). Avoid: bundle, suite, omni script.
 - **Megapack part** — one SudokuPad script as the **Megapack** holds it, with a switch of its own. The same script installed by itself is its
   **separate copy**.

@@ -11,7 +11,7 @@ Why: with eight SudokuPad scripts and more to come, one Tampermonkey row per scr
 **A part never runs twice.** When a separate copy of a part is installed too, only one of the two runs, and the combined script tells the user to
 remove the separate one.
 
-**Its name is ChinStrap SudokuPad Megapack** (Chris, 2026-12-24). Tampermonkey tells scripts apart by name and namespace, so the name stays.
+**Its name is ChinStrap's SudokuPad Megapack** (Chris, 2026-12-24). Tampermonkey tells scripts apart by name and namespace, so the name stays.
 
 **What is on after install** (Chris, 2026-12-24): the parts whose separate copy is installed are switched on, and the rest are off. The switches are
 in one list, opened by a button at the top of the scripts' section of SudokuPad's settings.
