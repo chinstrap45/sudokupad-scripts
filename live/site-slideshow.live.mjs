@@ -5,6 +5,7 @@ import { chromiumOnly, useBrowser } from './session.mjs'
 import { openSitePage, siteAddress } from './site-page.mjs'
 import { publishedScriptFiles } from '../script-registry.js'
 import { pageOf } from '../site-pages.js'
+import { DEV_WARNING } from '../build-site.js'
 
 const ROOT = new URL('../', import.meta.url)
 const SOURCE = JSON.parse(readFileSync(new URL('site/slideshows.json', ROOT), 'utf8'))
@@ -217,17 +218,27 @@ describe('the homepage divider', { concurrency: false }, () => {
   })
 })
 
-// Chris's window: 2560 x 1440 at 125% zoom, less Chrome's bars.
-it('the homepage fits that window without scrolling, its pictures not stretched', async () => {
-  const { context, p } = await openSitePage(browser(), 'index.html', { viewport: { width: 2048, height: 1052 } })
-  const seen = await p.evaluate(() => {
-    const main = document.querySelector('main')
-    const { width, height } = document.querySelector('.compare').getBoundingClientRect()
-    return { hidden: main.scrollHeight - main.clientHeight, ratio: width / height }
+// Chris's window, 2560 x 1440 less Chrome's bars, at 125% and 150% zoom, with the dev site's warning, which takes the most room.
+for (const [zoom, viewport] of Object.entries({ 125: { width: 2048, height: 1052 }, 150: { width: 1707, height: 877 } })) {
+  it(`the homepage with the dev warning fits a 2560 x 1440 screen at ${zoom}% without scrolling, its pictures not stretched`, async () => {
+    const { context, p } = await openSitePage(browser(), 'index.html', { viewport })
+    const seen = await p.evaluate((warning) => {
+      const main = document.querySelector('main')
+      main.insertAdjacentHTML('afterbegin', warning)
+      const { width, height } = document.querySelector('.compare').getBoundingClientRect()
+      return { hidden: main.scrollHeight - main.clientHeight, ratio: width / height }
+    }, DEV_WARNING)
+    await context.close()
+    assert.equal(seen.hidden, 0)
+    assert.ok(Math.abs(seen.ratio - 1440 / 940) < 0.01, `the pictures are ${seen.ratio} wide to tall`)
   })
+}
+
+it('a tall, narrow window leaves no gap under the homepage pictures', async () => {
+  const { context, p } = await openSitePage(browser(), 'index.html', { viewport: { width: 1000, height: 1200 } })
+  const gap = await p.evaluate(() => document.querySelector('.pick').getBoundingClientRect().top - document.querySelector('.compare-caption').getBoundingClientRect().bottom)
   await context.close()
-  assert.equal(seen.hidden, 0)
-  assert.ok(Math.abs(seen.ratio - 1440 / 940) < 0.01, `the pictures are ${seen.ratio} wide to tall`)
+  assert.ok(gap < 24, `${gap} px between the caption and the next line`)
 })
 
 describe("the homepage's old addresses", () => {

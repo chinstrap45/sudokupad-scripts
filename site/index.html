@@ -33,29 +33,29 @@
 <link rel="alternate" href="https://raw.githubusercontent.com/chinstrap45/sudokupad-scripts/main/penpa-redirect.user.js">
 <style>
   .overview .lede { font-size: 1.1rem; }
-  .overview .help, .overview .credit { color: var(--soft); }
+  .overview .help, .overview .credit { margin-bottom: .2rem; color: var(--soft); }
   .overview .credit { font-size: .85rem; }
   .overview .pick { margin-top: .6rem; }
-  .overview .help, .overview .credit { margin-bottom: .2rem; }
   .overview footer { margin-top: .6rem; padding-top: .6rem; }
-  .compare-room { margin-top: .8rem; }
-  /* Where the sticker fits the window (style.css), the pictures take the height the text leaves, so nothing scrolls until they would be too small to read. */
+  /* --caption is the caption's height, its gap above it included. */
+  .compare-room { --ratio: 1440 / 940; --caption: 2.1rem; margin-top: .8rem; }
+  /* Where the sticker fits the window (style.css), the pictures take the height the text leaves, down to a floor (a small laptop's window, which then scrolls a little). */
   @media screen and (width > 58rem) and (height >= 30rem) {
-    .overview { display: flex; flex-direction: column; padding-block: 1.4rem .8rem; }
+    .overview { container-type: inline-size; display: flex; flex-direction: column; padding-block: 1.4rem .8rem; }
     .overview > * { flex: none; }
     .overview .warning { margin: .2rem 0 .7rem; padding: .3rem 1rem; border-width: 7px; font-size: 1rem; }
-    .compare-room { flex: 1 0 15rem; max-height: 36rem; container-type: size; }
-    .compare-room > .compare, .compare-room > .compare-caption { width: min(100cqw, (100cqh - 2.1rem) * 1440 / 940); margin-inline: auto; }
+    .compare-room { flex: 1 0 15rem; max-height: min(36rem, 100cqw / (var(--ratio)) + var(--caption)); container-type: size; }
+    .compare-room > .compare, .compare-room > .compare-caption { width: min(100cqw, (100cqh - var(--caption)) * var(--ratio)); margin-inline: auto; }
   }
   /* --at is how far from the left the second picture starts; homepage.js sets it from the divider. */
-  .compare { position: relative; aspect-ratio: 1440 / 940; border-radius: 16px; overflow: hidden; box-shadow: 0 0 0 1px var(--frame-edge); }
+  .compare { position: relative; aspect-ratio: var(--ratio); border-radius: 16px; overflow: hidden; box-shadow: 0 0 0 1px var(--frame-edge); }
   .compare img { position: absolute; inset: 0; width: 100%; height: 100%; }
   .compare .with { clip-path: inset(0 0 0 var(--at)); }
   .compare .bar { position: absolute; top: 0; bottom: 0; left: var(--at); width: 4px; margin-left: -2px; background: var(--accent); }
   .compare .bar::after { content: "\2194"; position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); display: grid; place-items: center; width: 2.6rem; height: 2.6rem; border-radius: 50%; background: var(--accent); color: var(--on-accent); font-size: 1.3rem; }
   .compare input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: ew-resize; }
   .compare:focus-within { outline: 3px solid var(--accent); outline-offset: 3px; }
-  .compare-caption { display: flex; justify-content: space-between; gap: 1rem; margin: .5rem 0 0; color: var(--soft); font-size: .95rem; }
+  .compare-caption { display: flex; justify-content: space-between; gap: 1rem; height: calc(var(--caption) - .5rem); margin: .5rem 0 0; color: var(--soft); font-size: .95rem; }
 </style>
 </head>
 <body>

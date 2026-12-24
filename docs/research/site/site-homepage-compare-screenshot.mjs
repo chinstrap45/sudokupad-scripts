@@ -5,7 +5,6 @@
 // Run from the repo root: node docs/research/site/site-homepage-compare-screenshot.mjs
 /* global Framework, ToolPen */
 import { chromium } from 'playwright'
-import { spawnSync } from 'node:child_process'
 import { savedProfiles } from '../../../live/auto-color-cells/auto-color-cells-fixtures.mjs'
 import { enter, markMode, pickTool, placeNote } from '../../../live/board.mjs'
 import { openPage, startPuzzle } from '../../../live/page.mjs'
@@ -13,7 +12,8 @@ import { drag, openPenTool, PAGE_BUTTON } from '../../../live/pen.mjs'
 import { CLASSIC_SOLUTION, puzzleData, puzzleIdFor } from '../../../live/puzzles.mjs'
 import { addScripts } from '../../../live/session.mjs'
 import { slideTo } from '../../../live/slider.mjs'
-import { DEVICE_SCALE, SETTLE_MS, showMode } from '../auto-color-cells/auto-color-cells-example.mjs'
+import { DEVICE_SCALE, seedOf, SETTLE_MS, showMode } from '../auto-color-cells/auto-color-cells-example.mjs'
+import { writePicture } from './lead-picture.mjs'
 
 const SIZE = [1440, 940]
 // The grid's left, top and width in both pictures. The left leaves room for the row numbers.
@@ -32,8 +32,11 @@ const THERMOS = [
 ]
 const CAGES = [[[0, 7], [0, 8], [1, 8]], [[7, 7], [8, 7], [8, 8]], [[4, 4], [4, 5], [5, 4]], [[0, 0], [0, 1], [1, 0]]]
 const GIVENS = [[2, 4], [4, 0], [6, 8], [8, 4]]
-// The open cells: each holds two corner marks, but the three the note lies on.
-const MARKED = [[0, 4], [0, 5], [1, 6], [1, 7], [2, 7], [2, 0], [2, 1], [3, 1], [3, 3], [3, 4], [4, 2], [4, 3], [5, 7], [5, 8], [6, 7], [7, 1], [8, 6]]
+// The open cells and their corner marks: every digit the finished ones and the thermometers leave them. The note lies on three more open cells.
+const MARKED = [
+  [2, 3, '56'], [2, 5, '56'], [3, 1, '568'], [3, 2, '569'], [3, 4, '56'], [3, 7, '68'], [4, 1, '568'], [4, 6, '568'], [4, 7, '368'],
+  [4, 8, '35'], [5, 1, '56'], [5, 5, '56'], [6, 2, '56'], [6, 5, '156'], [6, 6, '568'], [6, 7, '68'], [7, 2, '56'], [7, 8, '35'], [8, 2, '256'], [8, 3, '256'], [8, 6, '56']
+]
 const NOTE_CELLS = [[7, 3], [7, 4], [7, 5]]
 const PROFILE = { name: 'Low, middle, high', groups: [{ key: '5', digits: ['1', '2', '3'] }, { key: '8', digits: ['4', '5', '6'] }, { key: '4', digits: ['7', '8', '9'] }] }
 
@@ -51,34 +54,17 @@ const puzzle = puzzleData({
 const browser = await chromium.launch()
 const { p } = await openPage(browser, {
   contextOptions: { deviceScaleFactor: DEVICE_SCALE },
-  seed: (page) => page.addInitScript((saved) => Object.entries(saved).forEach(([key, value]) => window.localStorage.setItem(key, JSON.stringify(value))), savedProfiles({ profiles: [PROFILE], active: 0 }))
+  seed: seedOf(savedProfiles({ profiles: [PROFILE], active: 0 }))
 })
 await p.goto(`https://sudokupad.app/${await puzzleIdFor(p, puzzle)}`)
 await startPuzzle(p)
-await p.addStyleTag({ content: '#svenpeek { display: none !important }' })
-// The marks stand for a solve in progress: SudokuPad would turn those the finished digits rule out red.
-await p.evaluate(() => Framework.setSetting('checkpencilmarks', false))
 await markMode(p, '#control-corner', async () => {
-  for (const [row, col] of MARKED) {
-    const value = digit(row, col)
-    const other = value % 3 === 0 ? value - 1 : value + 1
-    for (const key of [value, other].sort()) await enter(p, row, col, String(key))
-  }
+  for (const [row, col, marks] of MARKED) for (const key of marks) await enter(p, row, col, key)
 })
-const open = new Set([...MARKED, ...NOTE_CELLS, ...GIVENS].map(String))
+const open = new Set([...MARKED, ...NOTE_CELLS, ...GIVENS].map(([row, col]) => String([row, col])))
 for (let row = 0; row < 9; row++) for (let col = 0; col < 9; col++) if (!open.has(String([row, col]))) await enter(p, row, col, String(digit(row, col)))
 await p.waitForTimeout(BURST_MS)
 
-// `writePicture` (lead-picture.mjs) crops inside the screenshot; this crop, placed by the grid, may reach past its edge, which is filled with the page's color.
-const CROP = `
-import io, sys
-from PIL import Image
-page = Image.open(io.BytesIO(sys.stdin.buffer.read())).convert('RGB')
-size, (left, top, right, bottom) = [tuple(map(int, a.split(','))) for a in sys.argv[2:]]
-crop = Image.new('RGB', (right - left, bottom - top), page.getpixel((2, 2)))
-crop.paste(page, (-left, -top))
-crop.resize(size, Image.Resampling.LANCZOS).save(sys.argv[1])
-`
 const shoot = async (name) => {
   await p.evaluate(() => Framework.app.deselect())
   await p.mouse.move(2, 2)
@@ -91,9 +77,7 @@ const shoot = async (name) => {
   const [x, y] = [left * DEVICE_SCALE - GRID_LEFT * scale, top * DEVICE_SCALE - GRID_TOP * scale]
   const crop = [x, y, x + SIZE[0] * scale, y + SIZE[1] * scale].map(Math.round)
   const out = new URL(`./site-homepage-${name}.png`, import.meta.url).pathname
-  const cropped = spawnSync('python3', ['-I', '-c', CROP, out, SIZE.join(), crop.join()], { input: await p.screenshot() })
-  if (cropped.status !== 0) throw new Error(`cropping ${out} failed: ${cropped.error ?? cropped.stderr}`)
-  console.log(`wrote ${out}`)
+  writePicture(await p.screenshot(), out, SIZE, crop)
 }
 await shoot('without')
 
@@ -116,11 +100,11 @@ const line = async (key, points) => { await pen(key); await drag(p, points) }
 // Page 2, dashed: around the box the note is about.
 await p.click(PAGE_BUTTON)
 await line(9, [[6, 3], [6, 6], [9, 6], [9, 3], [6, 3]])
-// Page 3, arrows: through open cells only, so none lies over a digit.
+// Page 3, arrows: each a chain of open cells, every one sharing a mark with the next.
 await p.click(PAGE_BUTTON)
-await line(7, [[4.5, 2.5], [4.5, 3.5], [3.5, 3.5], [3.5, 4.5]])
-await line(6, [[1.5, 6.5], [1.5, 7.5], [2.5, 7.5]])
-await line(5, [[2.5, 0.5], [2.5, 1.5], [3.5, 1.5]])
+await line(7, [[5.5, 1.5], [4.5, 1.5], [3.5, 1.5], [3.5, 2.5]])
+await line(6, [[4.5, 8.5], [4.5, 7.5], [4.5, 6.5]])
+await line(5, [[8.5, 2.5], [7.5, 2.5], [6.5, 2.5]])
 await p.click(PAGE_BUTTON)
 
 await add('text-anywhere', '#control-textanywhere')
