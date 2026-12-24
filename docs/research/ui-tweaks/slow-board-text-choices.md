@@ -115,7 +115,8 @@ What it shows:
 - **Painting** varies more between rounds than between rows (Board text all off ranged 111 to 208 ms): no row is slower than another past that.
 - **Everything else installed** (the other scripts and UI Tweaks' other options) adds about 18 ms to an entry, 77 ms to a redraw and 1.6 s to a load over
   no scripts. This run does not split that between the scripts.
-- **The 39 s load** is SudokuPad's own: no scripts load in 39.0 s, and the slowest single fetch took under 250 ms.
+- **The 39 s load is wrong** (found 2026-12-23): it is the trace script's own time limit. The board draws in one to two seconds
+  (`docs/research/large-puzzle-speed.md`).
 
 ### Zoom and pan (#1672)
 

@@ -41,4 +41,5 @@ JavaScript call (style, layout and paint SudokuPad's own redraw sets off) is not
 - **Auto Rules Resizer** costs about 3 ms per board change. Its fit search runs per `resize`, which this run did not time on its own.
 - **Auto Color Cells, Dark Page and Text Anywhere** cost next to nothing on these steps. The static read's suspicions about Auto Color Cells' second
   color pass and Text Anywhere's zoom work did not show up in the profile.
-- **The load's 39 s** is idle main thread: SudokuPad waits on itself, not on any script.
+- **The load's 39 s is wrong** (found 2026-12-23): it is this script's own time limit, because it waits for `window.Framework`, which never exists. The
+  board draws in one to two seconds (`docs/research/large-puzzle-speed.md`).
