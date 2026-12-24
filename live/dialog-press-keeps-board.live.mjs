@@ -83,7 +83,7 @@ async function pressLeavesBoard (p, point, press) {
 const onDigit = async (p, point) => assert.equal(await digitAt(p, point), DIGIT, 'the press is over an entered digit')
 
 const OVER_BOARD_X = 400
-// A row of the board that holds a digit whatever the window's height: the button is moved up to it when it rests below the board (Firefox lays the dialog out taller).
+// A row of the board that holds a digit whatever the window's height: the button is moved up to it when it rests below the board (Firefox still wraps some help text onto more lines than Chromium).
 const OVER_BOARD_ROW = 7
 async function bringOverBoard (p, button) {
   const [x, y] = await restingMiddle(button)

@@ -116,6 +116,11 @@ describe('the map while the board is zoomed', { concurrency: false }, () => {
   })
 })
 
+// The picture as pixels, not `toDataURL()` text: Firefox encodes the same canvas to different text from one load to the next.
+const picture = async (p) => {
+  const { width, height, data } = await canvasPixels(p, `${MAP} canvas`)
+  return `${width}x${height} ${data.toString('base64')}`
+}
 const lastEmptyCell = (p) => p.evaluate(() => Framework.app.puzzle.cells.filter((c) => !c.given && !c.propGet('normal')).map((c) => [c.row, c.col]).pop())
 const canvasShown = (p) => p.locator(`${MAP} canvas`).isVisible()
 // A given is black and an entered digit blue.
@@ -575,7 +580,7 @@ describe('when no picture can be drawn', { concurrency: false }, () => {
     const map = await rectOf(p, MAP)
     await p.mouse.click(map.left + map.width * 0.3, map.top + map.height * 0.6)
     const area = await windowArea(p)
-    // A press lands on a whole map pixel, which is as many board pixels as the grid is wide over the map's width (Firefox rounds the press, so it is off by up to one, and the rects add a fraction): the tolerance is that, rounded up, in place of TOLERANCE_PX.
+    // A press lands on a whole map pixel, which is as many board pixels as the grid is wide over the map's width (Firefox rounds the press, so it is off by up to one, and the rects add a fraction).
     const mapPixel = (await gridRect(p).then((grid) => grid.right - grid.left)) / await p.locator(`${MAP} canvas`).evaluate((canvas) => /** @type {HTMLCanvasElement} */ (canvas).width)
     const centred = await settle(async () => {
       const grid = await gridRect(p)
@@ -608,8 +613,7 @@ describe('a puzzle with fog', { concurrency: false }, () => {
       const { context, p } = await openPuzzle(data)
       try {
         assert.equal(await settle(() => canvasShown(p), true), true, 'the picture is drawn once the fog is in place')
-        // Pixels, not `toDataURL()` text: Firefox encodes the same canvas to different text from one load to the next.
-        pictures.push(await settle(async () => { const { width, height, data } = await canvasPixels(p, `${MAP} canvas`); return `${width}x${height} ${data.toString('base64')}` }, undefined, 1500))
+        pictures.push(await settle(() => picture(p), undefined, 1500))
       } finally {
         await context.close()
       }
