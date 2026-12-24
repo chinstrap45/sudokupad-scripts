@@ -23,9 +23,15 @@ const ROW = /[ \t]*<section class="row[\s\S]*?<\/section>\n?/g
 
 const registryOf = (checkout) => require(path.resolve(checkout, 'script-registry.js'))
 
-function rewriteLine (text, line, rewrite, what) {
-  const found = text.match(new RegExp(line, 'gm')) ?? []
+// The match of the one line of `text` that `line` matches.
+function onlyLine (text, line, what) {
+  const found = [...text.matchAll(new RegExp(line, 'gm'))]
   if (found.length !== 1) throw new Error(`${what}: ${found.length} lines, not 1`)
+  return found[0]
+}
+
+function rewriteLine (text, line, rewrite, what) {
+  onlyLine(text, line, what)
   return text.replace(new RegExp(line, 'm'), rewrite)
 }
 
@@ -47,6 +53,19 @@ function devCopy (file, source, needsName) {
     return `${quoted[1]}${SUFFIX}${quoted[3]}`
   }, `${file}: SCRIPT_NAME`)
 }
+
+// Someone trying the fork's dev site wants every puzzle link there, so this copy also catches links to its public site. The dev site's address starts with
+// the public one, hence the @exclude.
+function penpaDevCopy (file, source, needsName) {
+  const copy = devCopy(file, source, needsName)
+  const [, fork] = onlyLine(copy, '^[ \\t]*(?:const|var) FORK_URL = "([^"]+)";?$', `${file}: FORK_URL`)
+  const aimed = rewriteLine(copy, '^([ \\t]*(?:const|var) TARGET_URL = FORK_URL)(;?)$', '$1 + "dev/"$2', `${file}: TARGET_URL`)
+  return rewriteLine(aimed, '^// @updateURL', `// @match        ${fork}*\n// @exclude      ${fork}dev/*\n$&`, `${file}: @updateURL`)
+}
+
+// The scripts whose dev copy changes more than its name and addresses.
+const DEV_COPIES = { 'penpa-redirect.user.js': penpaDevCopy }
+const devCopyOf = (file, source, needsName) => (DEV_COPIES[file] ?? devCopy)(file, source, needsName)
 
 // A script's own details page, which a DEV_SCRIPTS script has no prod copy of (#1938): details pages are named for their script's file.
 const ownPage = (file) => file.replace(/\.user\.js$/, '.html')
@@ -221,7 +240,7 @@ function buildSite (prod, dev, out) {
   const prodDevScripts = registryOf(prod).DEV_SCRIPTS
   const files = publishedScriptFiles()
   // Every copy is made before anything is written, so a script that stops the build leaves no half-built folder.
-  const copies = files.map((file) => [file, devCopy(file, fs.readFileSync(path.join(dev, file), 'utf8'), !OTHER_SITE_SCRIPTS.includes(file))])
+  const copies = files.map((file) => [file, devCopyOf(file, fs.readFileSync(path.join(dev, file), 'utf8'), !OTHER_SITE_SCRIPTS.includes(file))])
   copySite(prod, out, PROD_PAGES, (html) => prodPage(html, prodDevScripts), prodDevScripts.map(ownPage))
   copySite(dev, path.join(out, 'dev'), DEV_PAGES, (html, name) => devPage(html, files, name))
   fs.writeFileSync(path.join(out, 'changelog.html'), changelogFor(prod, prodDevScripts))
@@ -229,15 +248,19 @@ function buildSite (prod, dev, out) {
   for (const [file, copy] of copies) fs.writeFileSync(path.join(out, 'dev', file), copy)
 }
 
-const args = process.argv.slice(2)
-if (args.length !== 3) {
-  console.error('usage: node build-site.js <prod checkout> <dev checkout> <out folder>')
-  process.exitCode = 2
-} else {
-  try {
-    buildSite(args[0], args[1], args[2])
-  } catch (error) {
-    console.error(error.message)
-    process.exitCode = 1
+if (require.main === module) {
+  const args = process.argv.slice(2)
+  if (args.length !== 3) {
+    console.error('usage: node build-site.js <prod checkout> <dev checkout> <out folder>')
+    process.exitCode = 2
+  } else {
+    try {
+      buildSite(args[0], args[1], args[2])
+    } catch (error) {
+      console.error(error.message)
+      process.exitCode = 1
+    }
   }
 }
+
+module.exports = { devCopyOf }

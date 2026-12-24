@@ -15,11 +15,14 @@ test('scriptFiles lists every *.user.js at the root but a handover and a script 
   assert.ok(Object.values(HANDOVERS).every((file) => scriptFiles().includes(file)), 'every handover names a script')
 })
 
-test('a script matches Logic Masters alone, both it and SudokuPad, or SudokuPad alone, as the registry lists it', () => {
+// The site each @match host is of; any other host is SudokuPad's.
+const HOST_SITES = { 'logic-masters.de': 'Logic Masters', 'swaroopg92.github.io': 'Penpa+', 'zwegner.github.io': 'Penpa+' }
+const OTHER_SITES = { 'penpa-redirect.user.js': 'Penpa+' }
+test('a script matches one other site alone, both Logic Masters and SudokuPad, or SudokuPad alone, as the registry lists it', () => {
   for (const file of publishedScriptFiles()) {
     const matches = [...fs.readFileSync(path.join(__dirname, '..', file), 'utf8').matchAll(/^\/\/ @match\s+https:\/\/(?:\*\.)?([^/]+)\//gm)].map((match) => match[1])
-    const sites = [matches.some((host) => host !== 'logic-masters.de') && 'SudokuPad', matches.includes('logic-masters.de') && 'Logic Masters'].filter(Boolean)
-    const listed = OTHER_SITE_SCRIPTS.includes(file) ? ['Logic Masters'] : BOTH_SITE_SCRIPTS.includes(file) ? ['SudokuPad', 'Logic Masters'] : ['SudokuPad']
+    const sites = [...new Set(matches.map((host) => HOST_SITES[host] ?? 'SudokuPad'))]
+    const listed = OTHER_SITE_SCRIPTS.includes(file) ? [OTHER_SITES[file] ?? 'Logic Masters'] : BOTH_SITE_SCRIPTS.includes(file) ? ['SudokuPad', 'Logic Masters'] : ['SudokuPad']
     assert.deepEqual(sites, listed, file)
   }
 })

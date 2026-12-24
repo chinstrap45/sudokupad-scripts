@@ -1,6 +1,6 @@
 # sudokupad-scripts
 
-Standalone Tampermonkey userscripts for SudokuPad, written to be shared, and two for the Logic Masters puzzle portal. Each
+Standalone Tampermonkey userscripts for SudokuPad, written to be shared, two for the Logic Masters puzzle portal and one for Penpa+. Each
 script is one `*.user.js` file with no build step for users. Each script is written as ES modules in `src/<script name>/` and built into that
 one file (the **A script built from `src/`** bullet), and shared code lives in `lib/<name>.js`, which the build bundles in
 (spec #1681, ADR 0013). The handover `color-by-digit.user.js` is the one file not built.
