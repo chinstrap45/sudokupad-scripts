@@ -3,7 +3,7 @@
 One line per note: title, date, the question and the verdict. A note sits in the folder of what it is about: SudokuPad itself at
 the top of `docs/research/`, one script's notes in that script's folder, the repo's own tooling (fuzz, Tampermonkey, shared code,
 hosting) in `docs/research/tooling/`, the site's own mockups in `docs/research/site/`, and a planned feature's research in its own
-folder (`docs/research/setter-hints/`). Paths below are from the repo root;
+folder (`docs/research/setter-hints/`, `docs/research/sudokumaker/`). Paths below are from the repo root;
 `test/doc-paths.test.js` fails when one is missing. A note that is `see`-linked to another chains or overlaps with it.
 
 ## SudokuPad itself
@@ -270,6 +270,12 @@ Research for the setter-hints map (#1167): a format for a setter's own progressi
   Verdict: a custom `metadata` key survives `scl` and `fpuz` and is readable by a script but drawn nowhere. Any `scl` or `fpuz`
   body of 1000 or more characters becomes a short link that anyone can read back. Read from 0.616.0, some run; the probe is
   `docs/research/setter-hints/what-a-puzzle-link-can-carry-probe.mjs`.
+
+## Planned: scripts for SudokuMaker
+
+- `docs/research/sudokumaker/linked-cosmetics-prior-art.md` — How others link a custom constraint's cells to a drawing in SudokuMaker (2026-12-24).
+  Both directions exist: SudokuBank and WiggelMc fill the cells from the drawing, and export hooks draw from the cells. No script was found that draws
+  live from the cells. Undo is the main trap (modeled, not run live).
 
 ## Designer audit
 
