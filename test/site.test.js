@@ -6,13 +6,9 @@ const fs = require('node:fs')
 const path = require('node:path')
 
 const { RAW, pictureAddress, repoPicture, mapPictures, picturesOn } = require('../site-pages.js')
-const { scriptFiles, publishedScriptFiles, DEV_SCRIPTS, HANDOVERS } = require('../script-registry.js')
+const { scriptFiles, publishedScriptFiles, scriptName, DEV_SCRIPTS, HANDOVERS } = require('../script-registry.js')
 const { headerField } = require('../userscript-header.js')
 const SCRIPT_SUFFIX = '.user.js'
-// penpa-edit's Redirect script lives in chinstrap45/penpa-edit, not here (#1174): its entry links out and no file of this repo backs it.
-const PENPA_REDIRECT_RAW = 'https://raw.githubusercontent.com/chinstrap45/penpa-edit/master/userscript/penpa-redirect.user.js'
-const PENPA_REDIRECT_NAME = 'Penpa+ Redirect'
-const PENPA_REDIRECT_SOURCE = 'https://github.com/chinstrap45/penpa-edit/blob/master/userscript/penpa-redirect.user.js'
 const ROOT = path.join(__dirname, '..')
 const SITE_DIR = path.join(ROOT, 'site')
 // Where the site is served from. A link into the site is relative, never by this full address.
@@ -26,6 +22,7 @@ const DRAW = 'text-anywhere.html'
 const CBD = 'auto-color-cells.html'
 const LABELS = 'adjustable-grid-labels.html'
 const HISTORY = 'puzzle-history.html'
+const PENPA = 'penpa-redirect.html'
 // The settings help, said on the troubleshooting page alone (#1537).
 const SETTINGS_SENTENCE = "Each SudokuPad script's settings are in SudokuPad's settings, in the section ChinStrap's Script Settings at the bottom, and every dialog has Restore defaults."
 // The one page that holds the install help and the can-break warning (#1537); it names no script and shows no picture of its own.
@@ -43,7 +40,7 @@ const headOf = name => read(name).split('</head>')[0]
 const metaOf = (head, key) => (head.match(new RegExp(`<meta (?:name|property)="${key}" content="([^"]+)"`)) || [])[1]
 const plain = html => html.replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').trim()
 const targets = page => [...page.matchAll(/\b(?:href|src|srcset)="([^"]*)"/g)].map(m => m[1])
-const scriptLinks = page => targets(page).filter(t => t.endsWith(SCRIPT_SUFFIX) && t !== PENPA_REDIRECT_RAW && t !== PENPA_REDIRECT_SOURCE)
+const scriptLinks = page => targets(page).filter(t => t.endsWith(SCRIPT_SUFFIX))
 const screenshots = page => picturesOn(page).map(repoPicture).filter(file => file !== null)
 // A link into the site itself: not a URL with a scheme and not a fragment. The site is served from a
 // subpath on GitHub Pages, so these must be relative.
@@ -51,10 +48,10 @@ const screenshots = page => picturesOn(page).map(repoPicture).filter(file => fil
 const siteLinks = page => targets(mapPictures(page, () => '#')).filter(t => !/^([a-z][a-z0-9+.-]*:|#)/i.test(t))
 
 // #342: docs/research/ has one folder per script, and site/ for pictures of a whole page.
-// A script's folder is named for the script, from its @name less any SudokuPad prefix (Logic Masters Puzzle Preview has none).
-// Penpa+ Redirect's folder is listed by hand: its script lives in chinstrap45/penpa-edit, so no file of this repo names it.
-const folderOf = file => fs.readFileSync(path.join(ROOT, file), 'utf8').match(/^\/\/ @name\s+(?:SudokuPad )?(.+)$/m)[1].toLowerCase().replace(/ /g, '-')
-const RESEARCH_FOLDERS = [...publishedScriptFiles().map(folderOf), 'penpa-redirect', 'site']
+// A script's file, details page and folder are named for the name the site gives it: lower-case words joined by hyphens, with no "+" (Penpa+ Redirect).
+const stemOf = name => name.trim().toLowerCase().replace(/\+/g, '').split(/\s+/).join('-')
+const literal = text => text.replace(/[.+]/g, '\\$&')
+const RESEARCH_FOLDERS = [...publishedScriptFiles().map(file => stemOf(scriptName(file))), 'site']
 
 test('every picture the site loads is in a script folder of docs/research/ or in docs/research/site/, and one named for a script is in its folder', () => {
   for (const name of PAGES) {
@@ -142,11 +139,11 @@ test('every page has a favicon that exists, a meta description and Open Graph ti
   }
 })
 
-test('each details page is named for its h1: lower-case words joined by hyphens', () => {
+test('each details page is named for its h1', () => {
   for (const name of PAGES.filter(f => f !== HOME)) {
     const h1 = read(name).match(/<h1>([^<]*)<\/h1>/)
     assert.ok(h1, `site/${name} has no <h1>`)
-    assert.equal(name, h1[1].trim().toLowerCase().split(/\s+/).join('-') + '.html')
+    assert.equal(name, stemOf(h1[1]) + '.html')
   }
 })
 
@@ -175,7 +172,8 @@ const DETAIL_PAGES = [
   { page: DRAW, script: 'text-anywhere', name: 'Text Anywhere' },
   { page: CBD, script: 'auto-color-cells', name: 'Auto Color Cells' },
   { page: LABELS, script: 'adjustable-grid-labels', name: 'Adjustable Grid Labels' },
-  { page: HISTORY, script: 'puzzle-history', name: 'Puzzle History', noSlideshow: true } // one picture, no slideshow (#1912)
+  { page: HISTORY, script: 'puzzle-history', name: 'Puzzle History', noSlideshow: true }, // one picture, no slideshow (#1912)
+  { page: PENPA, script: 'penpa-redirect', name: 'Penpa+ Redirect', noSlideshow: true }
 ]
 
 for (const { page: file, script, name } of DETAIL_PAGES) {
@@ -249,7 +247,7 @@ test(`${HOME}'s intro says the scripts can break, in a link to ${TROUBLE} (#1776
 
 test('every details page links it beside its Install button', () => {
   for (const { page, name } of DETAIL_PAGES) {
-    assert.match(read(page), new RegExp(`<p class="actions"><a class="install" href="[^"]*">Install ${name}</a><a class="trouble" ${TROUBLE_HREF}>Troubleshooting</a><a class="trouble" href="changelog.html#${page.replace(/\.html$/, '')}">Changelog</a></p>`), page)
+    assert.match(read(page), new RegExp(`<p class="actions"><a class="install" href="[^"]*">Install ${literal(name)}</a><a class="trouble" ${TROUBLE_HREF}>Troubleshooting</a><a class="trouble" href="changelog.html#${page.replace(/\.html$/, '')}">Changelog</a></p>`), page)
   }
 })
 
@@ -315,7 +313,7 @@ test(`${DETAILS} has no picture inside its feature grid, and no figure but the p
 
 // One row per script, in this order, each script's file named for its shown name; Details only where a details page exists.
 const ROWS = [
-  ['Pen Tool Extras', DETAILS], ['Text Anywhere', DRAW], ['Auto Color Cells', CBD], ['Dark Page', undefined], ['Auto Rules Resizer', undefined], ['UI Tweaks', undefined], ['Adjustable Grid Labels', LABELS], ['Puzzle History', HISTORY], ['Logic Masters Puzzle Preview', undefined], ['Logic Masters List Tools', undefined], [PENPA_REDIRECT_NAME, undefined]
+  ['Pen Tool Extras', DETAILS], ['Text Anywhere', DRAW], ['Auto Color Cells', CBD], ['Dark Page', undefined], ['Auto Rules Resizer', undefined], ['UI Tweaks', undefined], ['Adjustable Grid Labels', LABELS], ['Puzzle History', HISTORY], ['Logic Masters Puzzle Preview', undefined], ['Logic Masters List Tools', undefined], ['Penpa+ Redirect', PENPA]
 ]
 const rowsOf = html => html.split(/<section class="row"(?: id="[^"]*")?>/).slice(1)
 
@@ -324,9 +322,7 @@ test(`${HOME} has one row per script in order, each with an Install button besid
   assert.deepEqual(rows.map(r => (r.match(/<h2>([^<]*)<\/h2>/) || [])[1]), ROWS.map(([n]) => n))
   rows.forEach((row, i) => {
     const [name, details] = ROWS[i]
-    if (name === PENPA_REDIRECT_NAME) return // checked by its own test: the script is not in this repo
-    const script = name.toLowerCase().replace(/ /g, '-') + SCRIPT_SUFFIX
-    assert.match(row, new RegExp(`<p class="actions"><a class="install" href="${RAW.replace(/\./g, '\\.')}${script}">Install<span class="visually-hidden"> ${name}</span></a>${details ? `<a href="${details}">Details &rarr;</a>` : ''}<a class="trouble" ${TROUBLE_HREF}>Troubleshooting</a></p>`), name)
+    assert.match(row, new RegExp(`<p class="actions"><a class="install" href="${literal(RAW + fileOf(name))}">Install<span class="visually-hidden"> ${literal(name)}</span></a>${details ? `<a href="${details}">Details &rarr;</a>` : ''}<a class="trouble" ${TROUBLE_HREF}>Troubleshooting</a></p>`), name)
   })
 })
 
@@ -356,16 +352,19 @@ test(`${HOME}'s other rows show one picture and no pager`, () => {
   }
 })
 
-test(`${HOME} has the ${PENPA_REDIRECT_NAME} entry under id="penpa-redirect", installing and linking the script from chinstrap45/penpa-edit (#1174)`, () => {
+// penpa-edit's Settings links the homepage at this address.
+test(`${HOME} has the Penpa+ Redirect entry under id="penpa-redirect"`, () => {
   const home = read(HOME)
-  assert.equal((home.match(/id="penpa-redirect"/g) || []).length, 1, 'one element carries id="penpa-redirect"')
-  const entry = home.match(/<section class="row[^"]*" id="penpa-redirect">([\s\S]*?)<\/section>/)
-  assert.ok(entry, 'a row section carries id="penpa-redirect"')
-  assert.match(entry[1], new RegExp(`<h2>${PENPA_REDIRECT_NAME.replace('+', '\\+')}</h2>`), 'that section is the Penpa+ Redirect entry')
-  assert.match(entry[1], new RegExp(`<a class="install" href="${PENPA_REDIRECT_RAW.replace(/\./g, '\\.')}">Install<span class="visually-hidden"> ${PENPA_REDIRECT_NAME.replace('+', '\\+')}</span></a>`), 'the Install link')
-  assert.ok(targets(entry[1]).includes(PENPA_REDIRECT_SOURCE), 'a link to the script source on GitHub')
-  assert.equal(imgs(entry[1]).length, 1, 'one picture of the solve page')
-  assert.deepEqual(screenshots(entry[1]), ['docs/research/penpa-redirect/penpa-redirect.png'])
+  assert.equal((home.match(/id="penpa-redirect"/g) || []).length, 1)
+  assert.match(home, /<section class="row" id="penpa-redirect">(?:(?!<\/section>)[\s\S])*<h2>Penpa\+ Redirect<\/h2>/)
+})
+
+test('the homepage entry, the details page and the README name both Penpa+ sites the script runs on', () => {
+  const row = rowsOf(read(HOME)).find(r => r.includes('<h2>Penpa+ Redirect</h2>'))
+  const readme = README.split('\n').find(line => line.startsWith('| Penpa+ Redirect |'))
+  for (const text of [row, read(PENPA), readme]) {
+    for (const site of ['swaroopg92.github.io/penpa-edit/', 'zwegner.github.io/penpa-edit/']) assert.ok(text.includes(site), `${site} is not in: ${plain(text)}`)
+  }
 })
 
 test(`${HOME} splits its rows into a SudokuPad group (the SudokuPad scripts) and an Other group (the Logic Masters scripts, Penpa+ Redirect)`, () => {
@@ -373,7 +372,7 @@ test(`${HOME} splits its rows into a SudokuPad group (the SudokuPad scripts) and
   const groups = [...html.matchAll(/<h2 class="group">([^<]*)<\/h2>([\s\S]*?)(?=<h2 class="group">|<footer>)/g)].map(m => [m[1], rowsOf(m[2]).map(r => r.match(/<h2>([^<]*)<\/h2>/)[1])])
   assert.deepEqual(groups, [
     ['SudokuPad', ['Pen Tool Extras', 'Text Anywhere', 'Auto Color Cells', 'Dark Page', 'Auto Rules Resizer', 'UI Tweaks', 'Adjustable Grid Labels', 'Puzzle History']],
-    ['Other', ['Logic Masters Puzzle Preview', 'Logic Masters List Tools', PENPA_REDIRECT_NAME]]
+    ['Other', ['Logic Masters Puzzle Preview', 'Logic Masters List Tools', 'Penpa+ Redirect']]
   ])
 })
 
@@ -547,9 +546,11 @@ test('the homepage preview card has the screenshot script beside it, and the scr
 
 test('every page asks for a large link preview: card, site name, picture size and alt, accent color', () => {
   const slides = Object.values(SOURCE).flatMap(show => show.slides.map(slide => ({ file: show.dir + slide.picture, alt: slide.alt })))
-  // The page's own picture, which is no slide: its alt is the page's own.
-  const list = imgs(read(HISTORY))[0]
-  slides.push({ file: repoPicture(list.match(/src="([^"]*)"/)[1]), escaped: altOf(list) })
+  // A page with no slideshow has a picture of its own, which is no slide: its alt is the page's own.
+  for (const { page } of DETAIL_PAGES.filter(({ noSlideshow }) => noSlideshow)) {
+    const own = imgs(read(page))[0]
+    slides.push({ file: repoPicture(own.match(/src="([^"]*)"/)[1]), escaped: altOf(own) })
+  }
   const siteName = read(HOME).match(/<title>([^<]*)<\/title>/)[1]
   const accent = fs.readFileSync(path.join(SITE_DIR, 'style.css'), 'utf8').match(/--accent:\s*(#[0-9a-f]{6})/i)[1]
   for (const name of PAGES) {
@@ -667,7 +668,7 @@ const SUMMARY_SCRIPTS = [
   { name: 'Auto Rules Resizer' },
   { name: 'UI Tweaks' }
 ]
-const fileOf = name => name.toLowerCase().replace(/ /g, '-') + SCRIPT_SUFFIX
+const fileOf = name => stemOf(name) + SCRIPT_SUFFIX
 const descriptionOf = name => headerField(fs.readFileSync(path.join(ROOT, fileOf(name)), 'utf8'), 'description')
 const readmeRow = name => {
   const row = README.match(new RegExp(`^\\| ${name} \\| (.*) \\| \\[Install\\]\\(`, 'm'))
@@ -695,9 +696,9 @@ for (const { name, details } of [...SUMMARY_SCRIPTS, { name: 'Logic Masters Puzz
   })
 }
 
-// The README (this repo's published-to-prod scripts) lists neither Penpa+ Redirect, whose script is elsewhere, nor a dev script.
+// The README (this repo's published-to-prod scripts) lists no dev script.
 const homeNames = () => rowsOf(read(HOME)).map(r => r.match(/<h2>([^<]*)<\/h2>/)[1])
-const homeOrder = () => homeNames().filter(n => n !== PENPA_REDIRECT_NAME && !DEV_SCRIPTS.includes(fileOf(n)))
+const homeOrder = () => homeNames().filter(n => !DEV_SCRIPTS.includes(fileOf(n)))
 test("the README's table and its script notes follow the homepage's order", () => {
   const table = [...README.matchAll(/^\| ([^|]*?) \| .* \| \[Install\]\(/gm)].map(m => m[1]).filter(n => n !== 'Script')
   assert.deepEqual(table.filter(n => homeOrder().includes(n)), homeOrder())

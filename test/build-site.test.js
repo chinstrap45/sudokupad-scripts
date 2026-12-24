@@ -6,6 +6,7 @@ const { execFileSync, spawnSync } = require('node:child_process')
 const fs = require('node:fs')
 const os = require('node:os')
 const path = require('node:path')
+const vm = require('node:vm')
 
 const { publishedScriptFiles, scriptFiles, DEV_SCRIPTS } = require('../script-registry.js')
 const { TAG_LENGTH } = require('../site-pages.js')
@@ -239,6 +240,51 @@ test('a script for another site needs no SCRIPT_NAME, and one it has is rewritte
   const named = checkout(t, 'dev', { 'new.user.js': script('new.user.js', 'New Thing') })
   assert.match(build(t, checkout(t, 'prod'), named)('dev/new.user.js'), /^ {2}const SCRIPT_NAME = 'New Thing \(dev\)'$/m)
 })
+
+// Penpa+ Redirect's dev copy sends links to the fork's dev site, as penpa-edit's own dev copy did.
+const PENPA = 'penpa-redirect.user.js'
+const PENPA_SOURCE = fs.readFileSync(path.join(ROOT, PENPA), 'utf8')
+const FORK = 'https://chinstrap45.github.io/penpa-edit/'
+const PENPA_PLUS = ['https://swaroopg92.github.io/penpa-edit/', 'https://zwegner.github.io/penpa-edit/']
+const penpaCheckout = (t, source = PENPA_SOURCE) => checkout(t, 'dev', { 'script-registry.js': REGISTRY([PENPA], { otherSite: [PENPA] }), [PENPA]: source })
+
+test("Penpa+ Redirect's dev copy also matches the fork's public site and excludes its dev site, and keeps the rest of its header", (t) => {
+  const copy = build(t, checkout(t, 'prod'), penpaCheckout(t))(`dev/${PENPA}`)
+  const headerLines = (text, field) => [...text.matchAll(new RegExp(`^// @${field}\\s+(.*)$`, 'gm'))].map((m) => m[1])
+  assert.deepEqual(headerLines(copy, 'match'), [...PENPA_PLUS, FORK].map((url) => `${url}*`))
+  assert.deepEqual(headerLines(copy, 'exclude'), [`${FORK}dev/*`])
+  assert.deepEqual(headerLines(copy, 'name'), ['Penpa+ to ChinStrap (dev)'])
+  for (const field of ['namespace', 'version', 'run-at']) assert.deepEqual(headerLines(copy, field), headerLines(PENPA_SOURCE, field), field)
+})
+
+test("Penpa+ Redirect's dev copy sends Penpa+ links and the fork's public ones to the same path of the dev site, and leaves the dev site alone", (t) => {
+  const copy = build(t, checkout(t, 'prod'), penpaCheckout(t))(`dev/${PENPA}`)
+  const redirectOf = (href) => {
+    let target = null
+    vm.runInNewContext(copy, { document: {}, location: { href, replace: (url) => { target = url } } })
+    return target
+  }
+  for (const from of [...PENPA_PLUS, FORK]) {
+    assert.equal(redirectOf(from + 'index.html#m=solve&p=abc%2Fdef'), `${FORK}dev/solve.html#m=solve&p=abc%2Fdef`, from)
+    assert.equal(redirectOf(from + '?m=solve&p=abc'), `${FORK}dev/solve.html?m=solve&p=abc`, from)
+    assert.equal(redirectOf(from + 'edit.html?x=1#m=edit&p=a%2Bb'), `${FORK}dev/edit.html?x=1#m=edit&p=a%2Bb`, from)
+    assert.equal(redirectOf(from), `${FORK}dev/`, from)
+    assert.equal(redirectOf(from + '#m=solve&p=abc&ui=penpa'), null, from)
+  }
+  for (const tail of ['dev/', 'dev/solve.html#m=solve&p=abc', 'dev/index.html?m=edit&p=abc', 'dev', 'dev?m=solve&p=abc']) assert.equal(redirectOf(FORK + tail), null, tail)
+})
+
+for (const name of ['FORK_URL', 'TARGET_URL']) {
+  test(`a Penpa+ Redirect without exactly one ${name} line stops the build, naming the line`, (t) => {
+    const line = new RegExp(`^ *var ${name} = .*\\n`, 'm')
+    assert.match(PENPA_SOURCE, line)
+    for (const broken of [PENPA_SOURCE.replace(line, ''), PENPA_SOURCE.replace(line, '$&$&')]) {
+      const result = run(checkout(t, 'prod'), penpaCheckout(t, broken), path.join(tempDir(t), 'out'))
+      assert.equal(result.status, 1)
+      assert.match(result.stderr, new RegExp(`penpa-redirect\\.user\\.js: ${name}`))
+    }
+  })
+}
 
 const drop = (source, start) => source.split('\n').filter((line) => !line.startsWith(start)).join('\n')
 const twice = (source, start) => source.split('\n').flatMap((line) => line.startsWith(start) ? [line, line] : [line]).join('\n')

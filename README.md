@@ -5,7 +5,7 @@
 >
 > They are designed by ChinStrap and coded with Claude, an AI.
 
-Tampermonkey userscripts for [SudokuPad](https://sudokupad.app) and for other puzzle sites: the [Logic Masters](https://logic-masters.de/Raetselportal/) puzzle portal so far.
+Tampermonkey userscripts for [SudokuPad](https://sudokupad.app) and for other puzzle sites: the [Logic Masters](https://logic-masters.de/Raetselportal/) puzzle portal and [Penpa+](https://swaroopg92.github.io/penpa-edit/) so far.
 
 Browse them with pictures at <https://chinstrap45.github.io/sudokupad-scripts/>.
 
@@ -27,6 +27,7 @@ Browse them with pictures at <https://chinstrap45.github.io/sudokupad-scripts/>.
 | Adjustable Grid Labels | Row and column numbers on the top and left of the grid, or on all four sides. Pick which cell is row 1, column 1, so a puzzle with an outer ring reads right. [Details](https://chinstrap45.github.io/sudokupad-scripts/adjustable-grid-labels.html) | [Install](https://raw.githubusercontent.com/chinstrap45/sudokupad-scripts/main/adjustable-grid-labels.user.js) |
 | Puzzle History | A list of the puzzles you have played, with pictures, built from a backup that restores lost progress. [Details](https://chinstrap45.github.io/sudokupad-scripts/puzzle-history.html) | [Install](https://raw.githubusercontent.com/chinstrap45/sudokupad-scripts/main/puzzle-history.user.js) |
 | Logic Masters Puzzle Preview | Shows puzzle preview images inline on Logic Masters portal pages, cached between visits. | [Install](https://raw.githubusercontent.com/chinstrap45/sudokupad-scripts/main/logic-masters-puzzle-preview.user.js) |
+| Penpa+ Redirect | Sends every Penpa+ link (`swaroopg92.github.io/penpa-edit/`), and every link to Zach Wegner's copy of Penpa+ (`zwegner.github.io/penpa-edit/`), to ChinStrap's version, so shared puzzle links open there. It runs on Penpa+, not SudokuPad. [Details](https://chinstrap45.github.io/sudokupad-scripts/penpa-redirect.html) | [Install](https://raw.githubusercontent.com/chinstrap45/sudokupad-scripts/main/penpa-redirect.user.js) |
 
 Logic Masters Puzzle Preview's first version is by juggler, published here with their permission. Each of its pictures has its space
 from the start, so the list never grows or jumps while pictures load. When the site answers that it is busy, the rows still to load say

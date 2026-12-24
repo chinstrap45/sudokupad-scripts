@@ -1,6 +1,6 @@
 # Penpa+ Redirect moves here from penpa-edit
 
-Status: accepted, 2026-12-24 (Chris). Not built yet. It reverses the ruling of 2026-11-23 on #1174, that the script stays in `chinstrap45/penpa-edit`.
+Status: accepted, 2026-12-24 (Chris). Built (#1940), but for the handover in `penpa-edit`, which waits for a promotion. It reverses the ruling of 2026-11-23 on #1174, that the script stays in `chinstrap45/penpa-edit`.
 
 Penpa+ Redirect sends Penpa+ links to ChinStrap's version of Penpa+. Its source, tests, dev copy and promotion move to this repo, like every other
 published script, and `penpa-edit` keeps no source of it.

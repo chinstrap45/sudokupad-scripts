@@ -46,6 +46,20 @@ function devCopy (file, source, needsName) {
   }, `${file}: SCRIPT_NAME`)
 }
 
+// Penpa+ Redirect's dev copy sends links to the fork's dev site, also catches links to the fork's public site, and never runs on the dev site's own pages.
+function penpaDevCopy (file, source, needsName) {
+  let fork
+  const copy = rewriteLine(devCopy(file, source, needsName), '^[ \\t]*(?:const|var) FORK_URL = "([^"]+)";?$', (line, url) => {
+    fork = url
+    return line
+  }, `${file}: FORK_URL`)
+  const aimed = rewriteLine(copy, '^([ \\t]*(?:const|var) TARGET_URL = FORK_URL)(;?)$', '$1 + "dev/"$2', `${file}: TARGET_URL`)
+  return rewriteLine(aimed, '^// @updateURL', `// @match        ${fork}*\n// @exclude      ${fork}dev/*\n$&`, `${file}: @updateURL`)
+}
+
+// The scripts whose dev copy changes more than its name and addresses.
+const DEV_COPIES = { 'penpa-redirect.user.js': penpaDevCopy }
+
 function prodPage (html, devScripts) {
   const links = devScripts.map((file) => `${RAW}${file}"`)
   const text = html.replace(ROW, (row) => links.some((link) => row.includes(link)) ? '' : row)
@@ -212,7 +226,7 @@ function buildSite (prod, dev, out) {
   const prodDevScripts = registryOf(prod).DEV_SCRIPTS
   const files = publishedScriptFiles()
   // Every copy is made before anything is written, so a script that stops the build leaves no half-built folder.
-  const copies = files.map((file) => [file, devCopy(file, fs.readFileSync(path.join(dev, file), 'utf8'), !OTHER_SITE_SCRIPTS.includes(file))])
+  const copies = files.map((file) => [file, (DEV_COPIES[file] ?? devCopy)(file, fs.readFileSync(path.join(dev, file), 'utf8'), !OTHER_SITE_SCRIPTS.includes(file))])
   copySite(prod, out, PROD_PAGES, (html) => prodPage(html, prodDevScripts))
   copySite(dev, path.join(out, 'dev'), DEV_PAGES, (html, name) => devPage(html, files, name))
   fs.writeFileSync(path.join(out, 'changelog.html'), changelogFor(prod, prodDevScripts))

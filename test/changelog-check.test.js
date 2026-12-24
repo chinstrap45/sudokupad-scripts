@@ -103,4 +103,9 @@ describe('scriptFileByName', () => {
     assert.equal(scriptFileByName('Logic Masters Puzzle Preview'), 'logic-masters-puzzle-preview.user.js')
     assert.equal(scriptFileByName('Nope'), undefined)
   })
+
+  it('finds Penpa+ Redirect by the name the site gives it, not by its @name', () => {
+    assert.equal(scriptFileByName('Penpa+ Redirect'), 'penpa-redirect.user.js')
+    assert.equal(scriptFileByName('Penpa+ to ChinStrap'), undefined)
+  })
 })

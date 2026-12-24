@@ -39,8 +39,8 @@ for (const [file, folder] of MOVED) {
   test(`${file} starts with its header, is not minified, and keeps the version its header and VERSION share`, () => {
     const text = fs.readFileSync(path.join(ROOT, file), 'utf8')
     assert.ok(text.startsWith('// ==UserScript==\n'), 'the header is first')
-    assert.ok(text.split('\n').length > 200, 'many lines, so not minified')
-    // The Logic Masters scripts, which have no guard, are the only ones with no `const VERSION` to keep equal.
+    assert.ok(text.includes(`\n  // ${folder}/`), 'esbuild names each module in a comment, which a minified build drops')
+    // The scripts for other sites, which have no guard, are the only ones with no `const VERSION` to keep equal.
     if (!OTHER_SITE_SCRIPTS.includes(file)) assert.ok(text.includes(`VERSION = "${headerVersion(text)}"`), 'const VERSION equals @version')
   })
 
