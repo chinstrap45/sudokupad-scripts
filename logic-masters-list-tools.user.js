@@ -1,12 +1,12 @@
 // ==UserScript==
 // @name         Logic Masters List Tools
 // @namespace    http://tampermonkey.net/
-// @version      1.1.7
+// @version      1.1.8
 // @description  One click opens a random unsolved puzzle from your default Logic Masters list; add and manage lists from its menu; take solved puzzles off your observation list
 // @author       ChinStrap
 // @match        https://logic-masters.de/Raetselportal/*
 // @grant        none
-// @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/
+// @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/logic-masters-list-tools.html
 // @supportURL   https://github.com/chinstrap45/sudokupad-scripts/issues
 // @license      MIT
 // @updateURL    https://raw.githubusercontent.com/chinstrap45/sudokupad-scripts/main/logic-masters-list-tools.user.js

@@ -1,6 +1,6 @@
 'use strict'
 // Writes the folder GitHub Pages deploys: node build-site.js <prod checkout> <dev checkout> <out folder>
-// prod's site/ at the root without any DEV_SCRIPTS entry, and under dev/ dev's site/ with a dev copy of every published script (#1529).
+// prod's site/ at the root without any DEV_SCRIPTS entry or that script's own details page, and under dev/ dev's site/ with a dev copy of every published script (#1529).
 const crypto = require('node:crypto')
 const fs = require('node:fs')
 const path = require('node:path')
@@ -36,6 +36,8 @@ function devCopy (file, source, needsName) {
   for (const field of ['updateURL', 'downloadURL']) {
     head = rewriteLine(head, `^(// @${field}[ \\t]+).*$`, `$1${DEV_PAGES}${file}`, `${file}: @${field}`)
   }
+  // A dev copy's homepage link opens the dev site's page: the prod site has no page for a DEV_SCRIPTS script, and main lacks a new one until a promotion (#1938).
+  head = head.replace(new RegExp(`^(// @homepageURL[ \\t]+)${PROD_PAGES.replace(/[.]/g, '\\.')}`, 'm'), `$1${DEV_PAGES}`)
   const copy = source.replace(header[0], () => head)
   const declaration = '^[ \\t]*(?:const|var) SCRIPT_NAME\\b.*$'
   if (!needsName && !new RegExp(declaration, 'm').test(copy)) return copy
@@ -46,10 +48,15 @@ function devCopy (file, source, needsName) {
   }, `${file}: SCRIPT_NAME`)
 }
 
+// A script's own details page, which a DEV_SCRIPTS script has no prod copy of (#1938): details pages are named for their script's file.
+const ownPage = (file) => file.replace(/\.user\.js$/, '.html')
+
 function prodPage (html, devScripts) {
   const links = devScripts.map((file) => `${RAW}${file}"`)
   const text = html.replace(ROW, (row) => links.some((link) => row.includes(link)) ? '' : row)
   const problems = devScripts.filter((file) => text.includes(`/${file}"`)).map((file) => `names ${file}, a DEV_SCRIPTS script, outside a homepage row`)
+  // The details page the prod site leaves off (#1938), linked by its relative name.
+  for (const file of devScripts) if (text.includes(`"${ownPage(file)}`)) problems.push(`links ${ownPage(file)}, the details page of ${file}, a DEV_SCRIPTS script, outside a homepage row`)
   return { text, problems }
 }
 
@@ -90,8 +97,10 @@ function placePictures (html, checkout, to, pages) {
   return { text, problems }
 }
 
-function copySite (checkout, to, pages, rewrite) {
+// `omit` names pages left off the copy, so they are neither rewritten nor checked.
+function copySite (checkout, to, pages, rewrite, omit = []) {
   fs.cpSync(path.join(checkout, 'site'), to, { recursive: true })
+  for (const name of omit) fs.rmSync(path.join(to, name), { force: true })
   const problems = rewritePages(to, (html, name) => {
     const page = rewrite(html, name)
     // After the rewrite, so a picture of an entry it took off the page is not copied.
@@ -213,7 +222,7 @@ function buildSite (prod, dev, out) {
   const files = publishedScriptFiles()
   // Every copy is made before anything is written, so a script that stops the build leaves no half-built folder.
   const copies = files.map((file) => [file, devCopy(file, fs.readFileSync(path.join(dev, file), 'utf8'), !OTHER_SITE_SCRIPTS.includes(file))])
-  copySite(prod, out, PROD_PAGES, (html) => prodPage(html, prodDevScripts))
+  copySite(prod, out, PROD_PAGES, (html) => prodPage(html, prodDevScripts), prodDevScripts.map(ownPage))
   copySite(dev, path.join(out, 'dev'), DEV_PAGES, (html, name) => devPage(html, files, name))
   fs.writeFileSync(path.join(out, 'changelog.html'), changelogFor(prod, prodDevScripts))
   fs.writeFileSync(path.join(out, 'dev', 'changelog.html'), devPage(changelogFor(dev, []), files, 'changelog.html').text)

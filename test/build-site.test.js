@@ -102,6 +102,7 @@ const checkout = (t, label, extra = {}, history = []) => {
     'new.user.js': script('new.user.js', 'New Thing', { constant: null }),
     'site/index.html': page(`${label} home`, BANNER + row('one.user.js', 'One') + row('new.user.js', 'New Thing') + row('last.user.js', 'Last')),
     'site/one.html': page(`${label} one`, `  <a class="install" href="${MAIN}one.user.js">Install</a>\n`),
+    'site/new.html': page(`${label} new`, `  <a class="install" href="${MAIN}new.user.js">Install</a>\n`),
     'site/style.css': `/* ${label} */\n`,
     ...picturesOf(label),
     ...extra
@@ -202,6 +203,28 @@ test('a DEV_SCRIPTS entry is left off the prod homepage, its neighbours kept, an
   const read = sample(t)
   assert.equal(read('index.html').replace(new RegExp(`img/\\w{${TAG_LENGTH}}-([\\w.]+)\\.png"`, 'g'), (_, name) => `../docs/${name}.png"`).replace(PROD_PAGES, ''), page('prod home', BANNER + row('one.user.js', 'One') + row('last.user.js', 'Last')))
   assert.match(read('dev/index.html'), /<h2>New Thing<\/h2>\s*<a class="install" href="new\.user\.js">/)
+})
+
+test("a DEV_SCRIPTS script's own details page is left off the prod site and is on the dev site (#1938)", (t) => {
+  const out = buildOut(t, checkout(t, 'prod'), checkout(t, 'dev'))
+  assert.equal(fs.existsSync(path.join(out, 'new.html')), false, 'prod has new.html')
+  assert.equal(fs.existsSync(path.join(out, 'one.html')), true, 'prod lacks its other page')
+  assert.match(fs.readFileSync(path.join(out, 'dev', 'new.html'), 'utf8'), /<title>dev new<\/title>/)
+  assert.match(fs.readFileSync(path.join(out, 'dev', 'new.html'), 'utf8'), /<a class="install" href="new\.user\.js">/)
+})
+
+test("a prod page that links a DEV_SCRIPTS script's details page outside a homepage entry stops the build, naming the page (#1938)", (t) => {
+  const prod = checkout(t, 'prod', { 'site/one.html': page('one', '  <a href="new.html">New Thing</a>\n') })
+  const result = run(prod, checkout(t, 'dev'), path.join(tempDir(t), 'out'))
+  assert.equal(result.status, 1)
+  assert.match(result.stderr, /one\.html.*new\.html/)
+})
+
+test("a dev copy's @homepageURL names the dev site's page, and a script with none is left as it is (#1938)", (t) => {
+  const withHome = script('one.user.js', 'SudokuPad One', { constant: 'One', version: '2.0.0' }).replace('// @version', `// @homepageURL  ${PROD_PAGES}one.html\n// @version`)
+  const read = build(t, checkout(t, 'prod'), checkout(t, 'dev', { 'one.user.js': withHome }))
+  assert.match(read('dev/one.user.js'), new RegExp(`^// @homepageURL {2}${DEV_PAGES.replace(/\./g, '\\.')}one\\.html$`, 'm'))
+  assert.doesNotMatch(read('dev/new.user.js'), /@homepageURL/)
 })
 
 test('the dev homepage has its warning sticker under the header, and prod does not', (t) => {
