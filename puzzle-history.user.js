@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Puzzle History
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.1.67
+// @version      0.1.70
 // @author       ChinStrap
 // @description  Lists the puzzles you have played, with a picture of each board, by a button beside the timer, and keeps a copy of your saved progress and Text Anywhere notes in Tampermonkey's storage to restore it.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/puzzle-history.html
@@ -1165,6 +1165,17 @@ ${stack}`;
     const actions = moveActions(moves.replay);
     return JSON.stringify(actions ? { ...moves, replay: actions } : moves);
   }
+  function hashOf(text) {
+    let hash = 0;
+    for (let i = 0; i < text.length; i++) hash = Math.imul(hash, 31) + text.charCodeAt(i) | 0;
+    return hash;
+  }
+  function movesMark(text) {
+    if (text.startsWith(MARK_PREFIX)) return text;
+    const moves = savedMoves(text);
+    return moves === null ? null : `${MARK_PREFIX}${moves.length}.${hashOf(moves)}`;
+  }
+  var MARK_PREFIX = "m:";
   function keyList(text) {
     try {
       const keys = JSON.parse(text);
@@ -1182,7 +1193,7 @@ ${stack}`;
   function nextCopy(key, text, held, now, removal) {
     if (isProgress(key)) {
       const time = savedTime(text);
-      const removed = removal !== void 0 && (time === null || time <= removal.time || removal.moves != null && savedMoves(text) === savedMoves(removal.moves));
+      const removed = removal !== void 0 && (time === null || time <= removal.time || removal.moves != null && movesMark(text) === movesMark(removal.moves));
       return time === null || held && time <= held.time || removed ? null : { text, time };
     }
     if (removal !== void 0 && key !== NOTES_INDEX_KEY) return null;
@@ -1445,7 +1456,10 @@ ${stack}`;
       if (!key.startsWith(REMOVED_PREFIX) || isKeptSlot(key)) continue;
       const id = key.slice(REMOVED_PREFIX.length);
       const removal = loadEnveloped(gmStore, { key, read: (data) => isPlainObject(data) && Number.isFinite(data.time) && Array.isArray(data.keys) ? data : void 0 }).value;
-      if (removal) removal.keys.forEach((covers) => covered.set(covers, { id, time: removal.time, moves: removal.moves }));
+      if (!removal) continue;
+      const moves = typeof removal.moves === "string" ? movesMark(removal.moves) : removal.moves;
+      if (moves !== removal.moves && moves !== null) saveEnveloped(gmStore, key, { ...removal, moves });
+      removal.keys.forEach((covers) => covered.set(covers, { id, time: removal.time, moves }));
     }
     return covered;
   }
@@ -1460,9 +1474,14 @@ ${stack}`;
           [key, raw]
         ];
       });
-      const progress = backupOf(progressKey(id));
-      own.forEach((key) => budget.remove(key));
-      saveEnveloped(gmStore, removedKey(id), { time, keys, moves: progress && progressWithoutTime(progress.text) });
+      const current = savedText(progressKey(id));
+      const currentTime = savedTimeOf(progressKey(id));
+      const [text, covers] = current !== null && currentTime !== null && currentTime > time ? [current, currentTime] : [backupOf(progressKey(id))?.text, time];
+      own.forEach((key) => {
+        budget.remove(key);
+        refused.delete(key);
+      });
+      saveEnveloped(gmStore, removedKey(id), { time: covers, keys, moves: text == null ? null : movesMark(text) });
       return { id, saved };
     });
   }
@@ -1507,7 +1526,15 @@ ${stack}`;
       const held = entryOf(puzzle.id);
       const writes = writesFor(puzzle.id, held, mergePuzzle(held, puzzle));
       if (!budget.fits(writes, WARN_BYTES)) break;
-      writes.forEach(([key, value]) => budget.write(key, value));
+      writes.forEach(([key, value]) => {
+        const loadedTime = (
+          /** @type {any} */
+          value.data?.time
+        );
+        budget.write(key, value);
+        if (!isProgress(key) || !/** @type {any} */
+        (refused.get(key)?.data?.time > loadedTime)) refused.delete(key);
+      });
       budget.remove(removedKey(puzzle.id));
       loaded++;
     }
@@ -1517,7 +1544,7 @@ ${stack}`;
     const [progressName, notesName, changesName] = puzzleSavedKeys(id, "");
     const wanted = [[progressName, merged.progress, held?.progress], [notesName, merged.notes, held?.notes], [changesName, merged.changes, held?.changes]];
     const shortid = shortidOf(merged.progress.text);
-    if (merged.progress !== held?.progress && merged.progress.time > dismissedTime(progressName)) wanted.push([pendingKey(id), merged.progress.time, void 0]);
+    if (merged.progress !== held?.progress || merged.progress.time <= dismissedTime(progressName) && (savedTimeOf(progressName) ?? 0) < merged.progress.time) wanted.push([pendingKey(id), merged.progress.time, void 0]);
     if (Object.keys(merged.record).length > 0) wanted.push([recordKey(id), { ...recordOf(id), ...merged.record }, recordOf(id)]);
     if (merged.difficulty) wanted.push([difficultyKey(shortid || id), merged.difficulty, held?.difficulty]);
     return wanted.flatMap(([key, value, had]) => value === void 0 || JSON.stringify(value) === JSON.stringify(had) ? [] : [
@@ -1526,6 +1553,10 @@ ${stack}`;
     ]);
   }
   var savedText = (key) => window.localStorage.getItem(key);
+  var savedTimeOf = (key) => {
+    const text = savedText(key);
+    return text === null ? null : savedTime(text);
+  };
   function copier(held) {
     const seen = /* @__PURE__ */ new Map();
     const awaitsAnswer = (key) => {
@@ -2159,9 +2190,7 @@ ${stack}`;
       console.warn("puzzle-history: a saved progress is not JSON:", error);
       replay = text;
     }
-    let hash = 0;
-    for (let i = 0; i < replay.length; i++) hash = Math.imul(hash, 31) + replay.charCodeAt(i) | 0;
-    return `2:${replay.length}.${hash}`;
+    return `2:${replay.length}.${hashOf(replay)}`;
   }
   function createPictures({ feature, held }) {
     let drawing = Promise.resolve();
@@ -2217,6 +2246,10 @@ ${stack}`;
     app.puzzle.on("loaded", feature.bind(opened));
     opened();
     if (app.puzzle.currentPuzzle && Framework.getSetting("hidesolved") && app.puzzle.isCompleted()) record({ solved: true });
+    return feature.bind(() => {
+      const id = String(app.puzzle.puzzleId);
+      if (backupOf(progressKey(id)) && recordOf(id)?.link === void 0) opened();
+    });
   }
 
   // src/puzzle-history/restore-bar.js
@@ -2237,7 +2270,7 @@ ${stack}`;
       const progress = backupOf(key);
       const loaded = progress !== void 0 && pendingTime(puzzleId) === progress.time;
       const over = savedText(key) !== null;
-      if (!progress || over && !loaded || progress.time <= dismissedTime(key)) return;
+      if (!progress || over && !loaded || !loaded && progress.time <= dismissedTime(key)) return;
       const copies = puzzleCopies(backupOf, puzzleId, window.location.href);
       copies.forEach(([copied]) => held.add(copied));
       const release = () => copies.forEach(([copied]) => held.delete(copied));
@@ -2326,7 +2359,7 @@ ${stack}`;
   }
 
   // src/puzzle-history/puzzle-history.js
-  var VERSION = "0.1.67";
+  var VERSION = "0.1.70";
   var SCRIPT_ID = "puzzle-history";
   var SCRIPT_NAME = "Puzzle History";
   var COPY_EVERY_MS = 6e4;
@@ -2378,8 +2411,11 @@ ${stack}`;
     const copy = backup.bind(copier(held));
     const pictures = createPictures({ feature: scriptGuard.features.pictures, held });
     let toldFull = false;
+    let ensureRecord = () => {
+    };
     const copyAndDraw = () => {
       copy();
+      ensureRecord();
       if (!toldFull && hasRefused()) {
         toldFull = true;
         tellFull();
@@ -2396,7 +2432,9 @@ ${stack}`;
     addSettingsEntry(dialogs, settings, { name: "puzzlehistory", content: SCRIPT_NAME, open });
     if (!settings.off) topButton.run(() => addTopButton({ feature: topButton, name: SCRIPT_NAME, open: () => settings.run(open) }));
     if (!topButton.off) offerWelcomeBar({ script: SCRIPT_ID, name: SCRIPT_NAME, about: WELCOME, store: scriptGuard.storeFor(welcomeBar), feature: welcomeBar, settings, open });
-    records.run(() => recordPuzzles(scriptGuard));
+    records.run(() => {
+      ensureRecord = recordPuzzles(scriptGuard);
+    });
     restore.run(() => offerRestore(scriptGuard, { held }));
     scriptGuard.features.pictures.run(pictures.dropOld);
     copyAndDraw();

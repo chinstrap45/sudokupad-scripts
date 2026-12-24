@@ -17,7 +17,7 @@ import { offerRestore, RESTORE_BAR_CLASS } from './restore-bar.js'
 import { addTopButton, TOP_BUTTON_CLASS } from './top-button.js'
 
 // GM_info is not granted, so the script cannot read @version; keep this equal to it.
-const VERSION = '0.1.67'
+const VERSION = '0.1.70'
 // A plain string constant on its own line, which guardId matches.
 const SCRIPT_ID = 'puzzle-history'
 const SCRIPT_NAME = 'Puzzle History'
@@ -79,8 +79,10 @@ function startBackups () {
   const pictures = createPictures({ feature: scriptGuard.features.pictures, held })
   let toldFull = false
   // Copies, then draws the open puzzle's picture, which nothing has to wait for. The answer is for the list, to show the picture once drawn.
+  let ensureRecord = () => {}
   const copyAndDraw = () => {
     copy()
+    ensureRecord()
     if (!toldFull && hasRefused()) {
       toldFull = true
       tellFull()
@@ -97,7 +99,7 @@ function startBackups () {
   if (!settings.off) topButton.run(() => addTopButton({ feature: topButton, name: SCRIPT_NAME, open: () => settings.run(open) }))
   // The bar points at the button, so it says nothing without one.
   if (!topButton.off) offerWelcomeBar({ script: SCRIPT_ID, name: SCRIPT_NAME, about: WELCOME, store: scriptGuard.storeFor(welcomeBar), feature: welcomeBar, settings, open })
-  records.run(() => recordPuzzles(scriptGuard))
+  records.run(() => { ensureRecord = recordPuzzles(scriptGuard) })
   restore.run(() => offerRestore(scriptGuard, { held }))
   scriptGuard.features.pictures.run(pictures.dropOld)
   copyAndDraw()
