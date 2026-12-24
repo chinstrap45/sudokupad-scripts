@@ -11,12 +11,17 @@ Why: with eight SudokuPad scripts and more to come, one Tampermonkey row per scr
 **A part never runs twice.** When a separate copy of a part is installed too, only one of the two runs, and the combined script tells the user to
 remove the separate one.
 
+**Its name is ChinStrap SudokuPad Megapack** (Chris, 2026-12-24). Tampermonkey tells scripts apart by name and namespace, so the name stays.
+
+**What is on after install** (Chris, 2026-12-24): the parts whose separate copy is installed are switched on, and the rest are off. The switches are
+in one list, opened by a button at the top of the scripts' section of SudokuPad's settings.
+
 What it costs: that check, a real Tampermonkey run and a live test of the switches for one more built file, and a choice between two ways to
 install on the homepage. One bad release of the combined script reaches every part of it.
 
 Puzzle History keeps its copies in Tampermonkey's storage, which belongs to the installed script, so they do not follow a user from one form to the
-other: they are moved with its Save all and Load a file. It was in no promotion when this was decided, so both forms are to go public together and
-nobody has to move at the start.
+other: they are moved with its Save all and Load a file. It was in no promotion when this was decided and is not released before the
+combined script, so it gets no message or handling of its own (Chris, 2026-12-24).
 
 ## Considered Options
 
