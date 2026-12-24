@@ -21,7 +21,8 @@ const renderShow = ({ name, dir, width, height, slides }, indent) => {
     `${at(2)}<div class="slide-frame">`,
     ...slides.flatMap((slide, i) => {
       const { picture, animation, alt } = slide
-      const still = n => `${at(n)}<img class="slide${current(i)}" src="${pictureAddress(dir + picture)}" alt="${escape(alt)}" width="${width}" height="${height}">`
+      const size = `width="${slide.width ?? width}" height="${slide.height ?? height}"`
+      const still = n => `${at(n)}<img class="slide${current(i)}" src="${pictureAddress(dir + picture)}" alt="${escape(alt)}" ${size}>`
       // A visitor who prefers reduced motion gets the still picture alone; the animation is only a <source> for everyone else.
       return animation
         ? [`${at(4)}<picture>`, `${at(6)}<source media="(prefers-reduced-motion: no-preference)" srcset="${pictureAddress(dir + animation)}">`, still(6), `${at(4)}</picture>`]

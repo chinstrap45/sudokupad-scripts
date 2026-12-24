@@ -277,6 +277,13 @@
     "height": 635,
     "slides": [
       {
+        "picture": "ui-tweaks.png",
+        "width": 960,
+        "height": 600,
+        "alt": "The UI Tweaks options dialog in two columns: on the left, under a Keys and buttons heading, six switches, and below them a Minimap heading with its switch, a Corner pulldown and a Minimap size slider; on the right, under a Board text heading a small sample of the board above Halo size, Halo strength, Digit size, Center mark size and Corner mark size sliders, and below them a Color pages heading with the buttons Add color page and Remove last added page",
+        "caption": "Every tweak has its own setting"
+      },
+      {
         "picture": "marks-halo-board-2.png",
         "alt": "A sudoku board with cages, an overlay and a few colored cells holding digits and pencil marks, each number with a thin white halo behind it, at Halo size 2 px",
         "caption": "Halo size 2 px"

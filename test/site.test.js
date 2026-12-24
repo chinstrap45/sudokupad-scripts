@@ -188,7 +188,7 @@ const DETAIL_PAGES = [
   { page: HISTORY, script: 'puzzle-history', name: 'Puzzle History', noSlideshow: true }, // one picture, no slideshow (#1912)
   { page: DARK, script: 'dark-page', name: 'Dark Page' },
   { page: RESIZER, script: 'auto-rules-resizer', name: 'Auto Rules Resizer', noSlideshow: true },
-  { page: TWEAKS, script: 'ui-tweaks', name: 'UI Tweaks', pictureAboveShow: true, noReference: true },
+  { page: TWEAKS, script: 'ui-tweaks', name: 'UI Tweaks', noReference: true },
   { page: PREVIEW, script: 'logic-masters-puzzle-preview', name: 'Logic Masters Puzzle Preview', noSlideshow: true, noReference: true },
   { page: LISTS, script: 'logic-masters-list-tools', name: 'Logic Masters List Tools', noReference: true },
   { page: PENPA, script: 'penpa-redirect', name: 'Penpa+ Redirect', noSlideshow: true, noReference: true }
@@ -518,7 +518,7 @@ test('the homepage preview card has the screenshot script beside it, and the scr
 test('every page asks for a large link preview: card, site name, picture size and alt, accent color', () => {
   const slides = Object.values(SOURCE).flatMap(show => show.slides.map(slide => ({ file: show.dir + slide.picture, alt: slide.alt })))
   // The page's own picture, which is no slide: its alt is the page's own.
-  for (const { page } of DETAIL_PAGES.filter(({ noSlideshow, pictureAboveShow }) => noSlideshow || pictureAboveShow)) {
+  for (const { page } of DETAIL_PAGES.filter(({ noSlideshow }) => noSlideshow)) {
     const own = imgs(read(page))[0]
     slides.push({ file: repoPicture(own.match(/src="([^"]*)"/)[1]), escaped: altOf(own) })
   }
@@ -598,9 +598,11 @@ shared({
 })
 
 // The details-page frame is as tall as its tallest slide, so a slideshow whose slides differ in shape leaves empty bands; the live test checks the fit itself.
+// UI Tweaks' settings dialog is the one slide of another shape (Chris, 2026-12-24).
+const OWN_SIZE = /\/ui-tweaks\.png"/
 for (const { heading, page: file } of SHOWS) {
-  test(`${file}'s ${heading} slides all declare one width and height`, () => {
-    const sizes = new Set([...showOf(read(file)).matchAll(/<img class="slide[^>]*? width="(\d+)" height="(\d+)"/g)].map(m => `${m[1]}x${m[2]}`))
+  test(`${file}'s ${heading} slides all declare one width and height, the settings dialog aside`, () => {
+    const sizes = new Set([...showOf(read(file)).matchAll(/<img class="slide[^>]*? width="(\d+)" height="(\d+)"/g)].filter(([img]) => !OWN_SIZE.test(img)).map(m => `${m[1]}x${m[2]}`))
     assert.equal(sizes.size, 1, `slide sizes: ${[...sizes].join(', ')}`)
   })
 }

@@ -12,8 +12,13 @@ size, crop = [tuple(map(int, a.split(','))) if a else None for a in sys.argv[2:]
 Image.open(io.BytesIO(sys.stdin.buffer.read())).convert('RGB').crop(crop).resize(size, Image.Resampling.LANCZOS).save(sys.argv[1])
 `
 
-// `crop` is [left, top, right, bottom] in the screenshot's pixels; none is the whole of it.
+// `crop` is [left, top, right, bottom] in the screenshot's pixels; none is the whole of it. A picture of another shape than `size` would come out
+// stretched, so it is refused: Playwright cuts a clip that runs past the viewport to the viewport, with no error. A px of the result is rounding.
 export function writePicture (png, out, size, crop = []) {
+  // A PNG's width and height are the first two numbers of its header.
+  const [left, top, right, bottom] = crop.length ? crop : [0, 0, png.readUInt32BE(16), png.readUInt32BE(20)]
+  const [width, height] = [right - left, bottom - top]
+  if (Math.abs(height * size[0] / width - size[1]) > 1) throw new Error(`${out}: a ${width} x ${height} picture would be stretched to ${size.join(' x ')}`)
   const resized = spawnSync('python3', ['-I', '-c', RESIZE, out, size.join(), crop.join()], { input: png })
   if (resized.status !== 0) throw new Error(`resizing ${out} failed: ${resized.error ?? resized.stderr}`)
   console.log(`wrote ${out}`)

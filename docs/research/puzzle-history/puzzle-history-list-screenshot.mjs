@@ -21,8 +21,9 @@ const PUZZLES = [
   { name: 'ridge', title: 'The Long Ridge', setter: 'Invented Name', given: 26, days: 9, level: 5, estimated: false }
 ]
 
+// Wide, because the dialog sits over the board at the left and the picture is centered on it.
 const browser = await chromium.launch()
-const context = await browser.newContext({ ...PICTURE_CONTEXT, viewport: { width: 1200, height: 900 }, deviceScaleFactor: LEAD_SCALE, locale: 'en-US' })
+const context = await browser.newContext({ ...PICTURE_CONTEXT, viewport: { width: 2100, height: 900 }, deviceScaleFactor: LEAD_SCALE, locale: 'en-US' })
 const { p, errors } = await newPage(context)
 await answerTagManager(p)
 await installAtIdle(p, ['puzzle-history.user.js'])

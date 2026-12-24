@@ -74,3 +74,4 @@ The rule is `AGENTS.md`'s (Chris, 2026-11-06). The pictures it retakes are the s
 
 `site/slideshows.json` is the one source of every slideshow's pictures, `alt` text and captions. After editing it, run
 `node sync-slides.js`: it rewrites each `<!-- slideshow:id -->` block on every page in `site/`. Never edit inside a block; `test/site.test.js` fails until you run it.
+A slideshow's `width` and `height` are its slides' size in px; a slide whose picture has another size gives its own.

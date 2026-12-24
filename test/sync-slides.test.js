@@ -28,6 +28,11 @@ test('a rendered show makes the first slide and caption current, addresses each 
   ].join('\n'))
 })
 
+test('a slide with a width and height of its own uses them, and the others keep the slideshow\'s', () => {
+  const html = renderShow({ ...show, slides: [{ ...show.slides[0], width: 30, height: 20 }, show.slides[1]] }, 2)
+  assert.deepEqual([...html.matchAll(/width="(\d+)" height="(\d+)"/g)].map(([, ...size]) => size), [['30', '20'], ['10', '5']])
+})
+
 const animated = { ...show, slides: [{ ...show.slides[0], animation: 'a.webp' }, show.slides[1]] }
 
 test('a slide with an animation is a picture: the WebP for motion, the still PNG as the slide image, each by its repo path', () => {

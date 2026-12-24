@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs'
 import { useBrowser } from './session.mjs'
 import { openSitePage, siteAddress } from './site-page.mjs'
 import { publishedScriptFiles } from '../script-registry.js'
+import { pageOf } from '../site-pages.js'
 
 const ROOT = new URL('../', import.meta.url)
 // The slideshows: the heading, the details page, the slideshow's place on it (the main one follows the Install button), and its id in
@@ -55,17 +56,7 @@ const gaps = (root) => page.evaluate((root) => {
   }
   return { inset: 0.6 * parseFloat(window.getComputedStyle(document.documentElement).fontSize), gaps: [...frame.querySelectorAll('.slide')].map(gap) }
 }, root)
-const sizes = (root) => page.evaluate((root) => {
-  const box = (el) => { const r = el.getBoundingClientRect(); return { left: r.left, width: r.width } }
-  const frame = document.querySelector(`${root} .slide-frame`)
-  return {
-    slides: [...frame.querySelectorAll('.slide')].map((i) => ({ shown: i.getBoundingClientRect().width, own: Number(i.getAttribute('width')) })),
-    lede: box(document.querySelector('.lede')),
-    frame: box(frame),
-    border: parseFloat(window.getComputedStyle(frame).borderLeftWidth),
-    inset: 0.6 * parseFloat(window.getComputedStyle(document.documentElement).fontSize)
-  }
-}, root)
+const sizes = (root) => page.evaluate((root) => [...document.querySelectorAll(`${root} .slide`)].map((i) => ({ shown: i.getBoundingClientRect().width, own: Number(i.getAttribute('width')) })), root)
 const openDetails = async (show, width, height) => {
   await sitePage()
   await page.setViewportSize({ width, height })
@@ -77,21 +68,19 @@ for (const show of SHOWS) {
   for (const [width, height] of [[1280, 720], [1600, 900]]) {
     describe(`${show.heading}'s details page at ${width}x${height}`, () => {
       after(() => page.setViewportSize(DEFAULT_VIEWPORT))
-      // A slide of another shape would sit off the inset on one side, so every slide of a show must share one size.
-      it('every slide fills its frame to the inset on each side', async () => {
+      // A slide of another shape would sit off the inset at the top, so every slide of a show must share one size.
+      it('every slide fills its frame to the inset at the top and bottom, and is centered in it', async () => {
         await openDetails(show, width, height)
         const { inset, gaps: all } = await gaps(show.at)
         assert.equal(all.length, showOf(show.id).slides)
-        for (const g of all) for (const side of ['left', 'right', 'top', 'bottom']) assert.ok(Math.abs(g[side] - inset) <= 1, `${side} gap ${g[side]} px, want ${inset} px: ${JSON.stringify(g)}`)
+        for (const g of all) {
+          for (const side of ['top', 'bottom']) assert.ok(Math.abs(g[side] - inset) <= 1, `${side} gap ${g[side]} px, want ${inset} px: ${JSON.stringify(g)}`)
+          assert.ok(Math.abs(g.left - g.right) <= 1 && g.left >= inset - 1, `not centered: ${JSON.stringify(g)}`)
+        }
       })
-      it('no slide is shown wider than its own width, and the frame is no wider than its widest slide and sits left-aligned with the text', async () => {
+      it('no slide is shown wider than its own width', async () => {
         await openDetails(show, width, height)
-        const { slides, lede, frame, border, inset } = await sizes(show.at)
-        for (const { shown, own } of slides) assert.ok(shown <= own + 1, `slide shown ${shown} px wide, its own width is ${own} px`)
-        assert.ok(Math.abs(frame.left - lede.left) <= 1, `frame left ${frame.left} px, text left ${lede.left} px`)
-        // A caption wider than the slides must not widen the frame, which adds only its inset and border on each side.
-        const widest = Math.max(...slides.map(({ own }) => own))
-        assert.ok(frame.width <= widest + 2 * (inset + border) + 1, `frame ${frame.width} px wide, widest slide ${widest} px, inset ${inset} px, border ${border} px`)
+        for (const { shown, own } of await sizes(show.at)) assert.ok(shown <= own + 1, `slide shown ${shown} px wide, its own width is ${own} px`)
       })
     })
   }
@@ -139,6 +128,43 @@ const openPage = async (file, viewport = DEFAULT_VIEWPORT) => {
   await page.setViewportSize(viewport)
   await page.goto(siteAddress(file), { waitUntil: 'load' })
 }
+
+// Every picture frame of a details page, a slideshow's and a single picture's (#1939: at their own size some filled the window).
+describe('the pictures of the details pages', { concurrency: false }, () => {
+  after(() => page.setViewportSize(DEFAULT_VIEWPORT))
+  const LIMIT_REM = 24
+  const framesOf = async (file, viewport) => {
+    await openPage(file, viewport)
+    return page.evaluate(() => {
+      const box = (el) => { const { left, right, width, height } = el.getBoundingClientRect(); return { left, right, width, height } }
+      const main = document.querySelector('main')
+      const { paddingLeft, paddingRight } = window.getComputedStyle(main)
+      return {
+        rem: parseFloat(window.getComputedStyle(document.documentElement).fontSize),
+        sideways: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+        column: { left: box(main).left + parseFloat(paddingLeft), right: box(main).right - parseFloat(paddingRight) },
+        frames: [...document.querySelectorAll('.slide-frame')].map((frame) => ({ ...box(frame), pictures: [...frame.querySelectorAll('img')].map((img) => ({ ...box(img), shape: img.naturalWidth / img.naturalHeight })) }))
+      }
+    })
+  }
+  for (const file of publishedScriptFiles().map(pageOf)) {
+    it(`${file}: no picture is taller than ${LIMIT_REM}rem or out of shape, and each is centered in a frame as wide as the text`, async () => {
+      const { rem, column, frames } = await framesOf(file, { width: 1366, height: 900 })
+      assert.ok(frames.length > 0, 'the page has no picture')
+      for (const { left, right, pictures } of frames) {
+        assert.ok(Math.abs(left - column.left) <= 1 && Math.abs(right - column.right) <= 1, `the frame spans ${left} to ${right} px, the text column ${column.left} to ${column.right} px`)
+        for (const picture of pictures) {
+          assert.ok(picture.height > 0 && picture.height <= LIMIT_REM * rem + 1, `a picture is ${picture.height} px tall, the limit is ${LIMIT_REM * rem} px`)
+          assert.ok(Math.abs(picture.width - picture.height * picture.shape) <= 2, `a picture is ${picture.width} x ${picture.height} px, its own shape is ${picture.shape}`)
+          assert.ok(Math.abs((picture.left - left) - (right - picture.right)) <= 1, `a picture is ${picture.left - left} px from its frame's left and ${right - picture.right} px from its right`)
+        }
+      }
+    })
+    it(`${file}: does not scroll sideways in a narrow window`, async () => {
+      for (const width of [500, 360]) assert.equal((await framesOf(file, { width, height: 900 })).sideways, 0, `at ${width} px`)
+    })
+  }
+})
 
 describe('the homepage divider', { concurrency: false }, () => {
   // Where the second picture starts and where the bar stands, in percent of the picture's width, as the browser draws them.
