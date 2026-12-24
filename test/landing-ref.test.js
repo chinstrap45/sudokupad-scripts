@@ -4,19 +4,14 @@ const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const os = require('node:os')
 const path = require('node:path')
-const { execFileSync } = require('node:child_process')
 const { landingRef } = require('../landing-ref.js')
+const { throwawayRepo } = require('./throwaway-repo.js')
 
-// Git's own variables must not steer the throwaway repo.
 function repoWith (t, refs) {
-  const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'landing-ref-'))
-  t.after(() => fs.rmSync(cwd, { recursive: true, force: true }))
-  const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith('GIT_')))
-  const git = (...args) => execFileSync('git', ['-c', 'user.email=t@t', '-c', 'user.name=t', ...args], { cwd, env })
-  git('init', '-q')
+  const { dir, git } = throwawayRepo(t)
   git('commit', '-q', '--allow-empty', '-m', 'one')
   for (const ref of refs) git('update-ref', `refs/remotes/${ref}`, 'HEAD')
-  return cwd
+  return dir
 }
 
 describe('landingRef (#1531)', () => {

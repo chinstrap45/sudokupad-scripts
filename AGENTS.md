@@ -104,8 +104,8 @@ Before you write or review code: read `CODING_STANDARDS.md`.
 - **Listing**: `node live/run-live.mjs --list --changed origin/dev`
 - **Slice**: `npm test && npm run lint && npm run test:live:changed -- --changed origin/dev`
 - **Advisory checks**: `fuzz`
-- **The per-change run** is the `Narrowed` line: `npm test`, lint, then the live files the diff itself adds or edits. GitHub runs every live file on
-  the pull request (`live/README.md` § The live gate): merge only on a green `test` check.
+- **The per-change run** is the `Narrowed` line: `npm test`, lint, then the live files the diff itself adds or edits. GitHub runs
+  every live file on the pull request (`live/README.md` § The live gate): merge only on a green `test` check.
 - **Blind to**: real SudokuPad: the `Framework` calls, rendering, undo. `npm run test:live` (every `live/**/*.live.mjs`)
   covers them in headless Chromium (and in Firefox under `LIVE_BROWSER`) on a recording of sudokupad.app (`live/README.md` § The recording), with the script injected
   after Start Puzzle by default.
@@ -114,9 +114,10 @@ Before you write or review code: read `CODING_STANDARDS.md`.
   `TESTS_JOBS=<k>` sets the width instead; a worker sets it only after recording the parallel job (`implement/SKILL.md` § Control). A value that is not a whole number of 1 or more stops the run with exit 2.
 - Before you run `npm run test:live` or `npm run test:tampermonkey`: read `live/README.md` (§ The Tampermonkey test for the
   second); neither is in `npm test` or `land.testcmd`.
-- **Each check runs once** (Chris, 2026-11-28; caneff/agent-skills#2066): the worker runs it before "PR up", and the merge reruns nothing that report names by its
-  command, with a pass count and no failure, at the PR's head, while the base is in that head. A moved base or a run the report does not name is run at the merge.
-  The controller names each run it skipped in a PR comment. GitHub's `test` check (`npm test`, lint and every live file in Chromium) must be green on every PR.
+- **Each check runs once** (Chris, 2026-11-28; caneff/agent-skills#2066): the worker runs it before "PR up", and the merge reruns
+  nothing that report names by its command, with a pass count and no failure, at the PR's head, while the base is in that head. A
+  moved base or a run the report does not name is run at the merge. The controller names each run it skipped in a PR comment.
+  GitHub's `test` check (`npm test`, lint and every live file in Chromium) must be green on every PR.
 - Extra run: a change to a `// ==UserScript==` header line other than `@version`, or a new script, also runs `npm run test:tampermonkey`. A raised
   `@version` alone does not: every script change raises it, and the nightly watch covers a new Tampermonkey.
 - **The fuzz smoke is no gate**: GitHub's run of it (the **The PR fuzz smoke** bullet) is advisory. Read its result on the PR when it is

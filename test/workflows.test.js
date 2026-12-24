@@ -6,6 +6,7 @@ const os = require('node:os')
 const path = require('node:path')
 const { spawnSync } = require('node:child_process')
 const { scriptFiles } = require('../script-registry.js')
+const { throwawayRepo } = require('./throwaway-repo.js')
 
 const ROOT = path.join(__dirname, '..')
 const SCRIPT = path.join(ROOT, '.github', 'actions', 'file-issue-once', 'file-issue-once.sh')
@@ -125,7 +126,7 @@ describe('the setup action', () => {
   const stepIndex = (re) => actionSteps.findIndex((s) => re.test(s))
   const DOWNLOAD = /npx playwright install chromium$/m
 
-  it('installs the packages with npm ci, and Chromium only when asked and not cached, so the CI job stays browserless', () => {
+  it('installs the packages with npm ci, and Chromium only when asked and not cached, so a job that opens no browser installs none', () => {
     assert.match(action, /run: npm ci$/m)
     assert.match(action, /inputs:\n {2}playwright:\n(?: {4}.*\n)*? {4}default: 'false'/)
     const download = actionSteps[stepIndex(DOWNLOAD)]
@@ -236,22 +237,16 @@ describe('ci.yml (#1027)', () => {
   })
 
   it('skips the live files for a pull request that changes only docs, and for nothing else', (t) => {
+    const docs = steps(live).find((s) => s.includes('id: docs'))
+    assert.match(docs, /if: \$\{\{ github\.event_name == 'pull_request' \}\}/, 'a push to dev runs them all')
     const only = (...files) => {
-      const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ci-docs-'))
-      t.after(() => fs.rmSync(dir, { recursive: true, force: true }))
-      const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith('GIT_')))
-      const git = (...args) => assert.equal(spawnSync('git', ['-c', 'user.email=t@t', '-c', 'user.name=t', ...args], { cwd: dir, env }).status, 0, args.join(' '))
-      git('init', '-q')
+      const { dir, env, git, put } = throwawayRepo(t)
       git('commit', '-q', '--allow-empty', '-m', 'base')
-      for (const file of files) {
-        fs.mkdirSync(path.dirname(path.join(dir, file)), { recursive: true })
-        fs.writeFileSync(path.join(dir, file), 'x\n')
-      }
+      for (const file of files) put(file, 'x\n')
       git('add', '-A')
       git('commit', '-q', '--allow-empty', '-m', 'change')
       const output = path.join(dir, '.git', 'output')
       fs.writeFileSync(output, '')
-      const docs = steps(live).find((s) => s.includes('id: docs'))
       assert.equal(spawnSync('bash', ['-e', '-c', shellOf(docs)], { cwd: dir, env: { ...env, GITHUB_OUTPUT: output } }).status, 0)
       return fs.readFileSync(output, 'utf8') === 'only=true\n'
     }

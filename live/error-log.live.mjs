@@ -1,12 +1,13 @@
 import { after, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
+import { HOMEPAGE_URL } from '../lib/settings-dialog.js'
 import { ERROR_LOG_KEY as LOG_KEY } from './page.mjs'
 import { actButton, openScriptDialog, SAVE_SETTINGS_FRAME, STATUS, closeDialogsAFailedCaseOpens } from './settings.mjs'
 import { openWith, reloadWith, scriptSource, useBrowser } from './session.mjs'
 
 const SCRIPT_FILE = 'dark-page.user.js'
 const EDITOR = '#dark-page-input'
-const DETAILS_PAGE = 'https://chinstrap45.github.io/sudokupad-scripts/dark-page.html'
+const DETAILS_PAGE = `${HOMEPAGE_URL}dark-page.html`
 const helpLink = (p) => p.locator('.dialog a', { hasText: /^Help: the Dark Page page$/ })
 // A call from SudokuPad's own settings save gets the real getData: that save can run inside the same task and would meet the throw as a page error nobody planted.
 const PLANT_THROWING_GET_DATA = `{ const original = Framework.getData; Framework.getData = function (...args) { if (new RegExp(${JSON.stringify(SAVE_SETTINGS_FRAME.source)}).test(new Error().stack)) return original.apply(this, args); throw new TypeError('planted failure') }; setTimeout(() => { Framework.getData = original }, 0) }`

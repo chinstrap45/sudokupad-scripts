@@ -13,8 +13,8 @@ naming each missing URL, so a recording with gaps cannot pass.
   checked with one plain request that reads SudokuPad's version (`?v=` on its assets,
   `docs/research/sudokupad-version-signal.md`); the same version keeps it and restamps it, a new version records. A failed check
   replays the recording and warns.
-- **The watch records fresh.** The nightly watch and the fuzz workflows start with no recording and record one, since `?v=` may not
-  move when SudokuPad's assets do. So a SudokuPad change can fail a pull request's fuzz with no change of the pull request's own
-  (`live/README.md` § The daily watch).
+- **The watch records fresh.** The daily watch, CI's `live` job and the fuzz workflows start with no recording and record one, since
+  `?v=` may not move when SudokuPad's assets do. So a SudokuPad change can fail a pull request's live files or fuzz with no change of
+  the pull request's own (`live/README.md` § The daily watch).
 
 `live/README.md` § The recording has the operating rule.

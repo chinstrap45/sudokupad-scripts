@@ -20,13 +20,16 @@ skipped, so there is no list. Only CI's `live` job runs a failed file again (§ 
 
 ## The live gate (#2011)
 
-CI runs every live file in Chromium on every pull request, a slice of a spec included, and on every push to `dev` (`.github/workflows/ci.yml`, job `live`); only a pull request
-that changes nothing but `docs/` and `*.md` files skips them. Wait for the check named `test`: it is red unless the unit tests and every part of `live` passed.
+CI runs every live file in Chromium on every pull request, a slice of a spec included, and on every push to `dev`
+(`.github/workflows/ci.yml`, job `live`); only a pull request that changes nothing but `docs/` and `*.md` files skips them. Wait
+for the check named `test`: it is red unless the unit tests and every part of `live` passed.
 
-- **Four parts**: `node live/run-live.mjs --part <k>/<n>` runs one part a runner. The files are split evenly by `live/file-seconds.json`, longest first; a file with no entry counts as the longest,
-  so a new `*.live.mjs` needs no edit anywhere. Each part's log has a `file seconds: {...}` line: when one part runs much longer than the others, merge the four lines of a green run into that file.
-- **A second run**: a file that fails is run once more on the same runner. If it then passes the part is green, and its log says `needed a second run: <file>: <checks>`.
-  The nightly watch has no second run, so it still files a flaky check (§ The daily watch).
+- **Four parts**: `node live/run-live.mjs --part <k>/<n>` runs one part a runner. The files are split evenly by
+  `live/file-seconds.json`, longest first; a file with no entry counts as the longest, so a new `*.live.mjs` needs no edit
+  anywhere. Each part's log has a `file seconds: {...}` line: when one part runs much longer than the others, merge the four lines
+  of a green run into that file.
+- **A second run**: a file that fails is run once more on the same runner. If it then passes the part is green, and its log says
+  `needed a second run: <file>: <checks>`. The daily watch has no second run, so it still files a flaky check (§ The daily watch).
 - **The recording** is made by each runner and kept nowhere, so a sudokupad.app that is down turns a pull request red.
 
 Before "PR up" a worker runs only the live files its branch adds or edits (`AGENTS.md` § End-to-end seam):
@@ -35,10 +38,11 @@ Before "PR up" a worker runs only the live files its branch adds or edits (`AGEN
 npm run test:live:changed -- [--changed <ref>] [--list]
 ```
 
-`<ref>` is `origin/dev` when left out. `--list` prints the files and runs none. A change to what a script does on purpose also changes the live tests that check the old behavior:
-find them by searching `live/`, or read them off the red CI run.
+`<ref>` is `origin/dev` when left out. `--list` prints the files and runs none. A change to what a script does on purpose also
+changes the live tests that check the old behavior: find them by searching `live/`, or read them off the red CI run.
 
-GitHub runs `npm run test:fuzz:smoke` (§ The fuzz run) on a pull request that changes the harness or what it runs on (§ The pull-request fuzz smoke); it is no merge gate (`AGENTS.md` § End-to-end seam).
+GitHub runs `npm run test:fuzz:smoke` (§ The fuzz run) on a pull request that changes the harness or what it runs on (§ The
+pull-request fuzz smoke); it is no merge gate (`AGENTS.md` § End-to-end seam).
 
 ## Opening SudokuPad
 
@@ -486,9 +490,10 @@ here: they are the code under test, not the harness.
 - **A push to the pull request cancels the run on the old head.**
 - **SudokuPad is recorded fresh on every run, here and in the nightly fuzz** (#1114). A runner starts with no recording
   (`live/cache.mjs` records one when none exists, § The recording), and neither fuzz workflow keeps it between runs (no Actions
-  cache, no artifact). The watch sets `LIVE_REFRESH=1` and so records fresh too, so all three read whatever sudokupad.app serves
+  cache, no artifact). CI's `live` job starts the same way, and the watch
+  sets `LIVE_REFRESH=1`, so all four read whatever sudokupad.app serves
   that minute. Restoring one recording across runs would mean a cache keyed on SudokuPad's version, which the watch deliberately
-  avoids (`?v=` may not move when its assets do). So **a SudokuPad change can fail a pull request's smoke** with no change of the
+  avoids (`?v=` may not move when its assets do). So **a SudokuPad change can fail a pull request's smoke or live files** with no change of the
   pull request's own.
 
 ## The daily watch
