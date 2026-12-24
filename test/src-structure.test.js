@@ -150,18 +150,21 @@ test('no entry file exports a lib/ name, directly or through another src/ module
 function requiredScript (node) {
   if (!node || node.type !== 'CallExpression' || node.arguments.length !== 1) return null
   const arg = node.arguments[0]
-  if (arg.type !== 'Literal' || typeof arg.value !== 'string') return null
   const { callee } = node
   const isRequire = callee.type === 'Identifier' && callee.name === 'require'
   const isCreateRequire = callee.type === 'CallExpression' && callee.callee.type === 'Identifier' && callee.callee.name === 'createRequire'
   if (!isRequire && !isCreateRequire) return null
-  const base = path.basename(arg.value)
+  // Since #1804 a test reads a script as `require(entryOf('<name>.user.js'))`; the older form names the file itself.
+  const named = arg.type === 'CallExpression' && arg.callee.type === 'Identifier' && arg.callee.name === 'entryOf' && arg.arguments.length === 1 ? arg.arguments[0] : arg
+  if (named.type !== 'Literal' || typeof named.value !== 'string') return null
+  const base = path.basename(named.value)
   return base in SOURCE_FOLDERS ? base : null
 }
 
 test('every test and live file that destructures a built script reads only names that script exports', () => {
   const exportsByScript = Object.fromEntries(Object.keys(SOURCE_FOLDERS).map((file) => [file, new Set(Object.keys(require(path.join(ROOT, file))))]))
   const missing = []
+  let checked = 0
   const files = [...filesUnder('test', /\.m?js$/), ...filesUnder('live', /\.m?js$/)]
   for (const file of files) {
     const sourceType = file.endsWith('.mjs') ? 'module' : 'script'
@@ -171,6 +174,7 @@ test('every test and live file that destructures a built script reads only names
     const checkObjectPattern = (pattern, scriptFile) => {
       for (const prop of pattern.properties) {
         if (prop.type !== 'Property' || prop.computed || prop.key.type !== 'Identifier') continue
+        checked++
         if (!exportsByScript[scriptFile].has(prop.key.name)) missing.push(`${file}: ${scriptFile} has no export ${prop.key.name}`)
       }
     }
@@ -193,4 +197,5 @@ test('every test and live file that destructures a built script reads only names
     visit(ast)
   }
   assert.deepEqual(missing, [])
+  assert.ok(checked > 0, 'no name read from a built script was checked, so the test checks nothing')
 })
