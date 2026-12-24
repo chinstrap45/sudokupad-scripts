@@ -217,6 +217,19 @@ describe('the homepage divider', { concurrency: false }, () => {
   })
 })
 
+// Chris's window: 2560 x 1440 at 125% zoom, less Chrome's bars.
+it('the homepage fits that window without scrolling, its pictures not stretched', async () => {
+  const { context, p } = await openSitePage(browser(), 'index.html', { viewport: { width: 2048, height: 1052 } })
+  const seen = await p.evaluate(() => {
+    const main = document.querySelector('main')
+    const { width, height } = document.querySelector('.compare').getBoundingClientRect()
+    return { hidden: main.scrollHeight - main.clientHeight, ratio: width / height }
+  })
+  await context.close()
+  assert.equal(seen.hidden, 0)
+  assert.ok(Math.abs(seen.ratio - 1440 / 940) < 0.01, `the pictures are ${seen.ratio} wide to tall`)
+})
+
 describe("the homepage's old addresses", () => {
   for (const script of ['puzzle-history', 'penpa-redirect']) {
     it(`#${script} leads to that script's page`, async () => {
