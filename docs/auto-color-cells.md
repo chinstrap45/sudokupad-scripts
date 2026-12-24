@@ -42,6 +42,8 @@ group's color and keeps it in step as you solve. The button turns coloring on an
   click on a digit already in the brush color clears it. You can also press on a digit and drag across others to paint them all,
   or start the drag on a digit already in the brush color to clear instead. A group is the digits that share a color, so a color
   with no digits is no group, and the groups run in order of their lowest digit, with 0 after 9. Clear all clears every digit.
+  From the keyboard, the swatches and the digit keys are one Tab stop each, the arrow keys move within them, and typing 0 to 9
+  paints that digit.
   Groups saved with two entries in one color, which the old group editor allowed, are merged into one when the dialog opens.
   Selecting a row changes no color and sets no profile: the list is only for editing, and the **Profile** pulldown at the top of
   the dialog does the picking. The row of the profile it names is tagged **in use**. + New profile, under the list, adds a copy

@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Logic Masters Puzzle Preview: ChinStrap's Puzzle Scripts</title>
-<meta name="description" content="Shows puzzle preview images inline on Logic Masters portal pages, cached between visits.">
+<meta name="description" content="Shows a small picture of each puzzle's grid on Logic Masters portal pages.">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Logic Masters Puzzle Preview: ChinStrap's Puzzle Scripts">
-<meta property="og:description" content="Shows puzzle preview images inline on Logic Masters portal pages, cached between visits.">
+<meta property="og:description" content="Shows a small picture of each puzzle's grid on Logic Masters portal pages.">
 <meta property="og:image" content="../docs/research/logic-masters-puzzle-preview/logic-masters-puzzle-preview.png">
 <meta property="og:image:width" content="1520">
 <meta property="og:image:height" content="842">
@@ -47,22 +47,21 @@
   <!-- /menu -->
   <main class="details">
   <h1>Logic Masters Puzzle Preview</h1>
-  <p class="lede">Shows puzzle preview images inline on Logic Masters portal pages, cached between visits.</p>
+  <p class="lede">Shows a small picture of each puzzle's grid on Logic Masters <a href="https://logic-masters.de/Raetselportal/">portal</a> pages.</p>
   <p class="actions"><a class="install" href="https://raw.githubusercontent.com/chinstrap45/sudokupad-scripts/main/logic-masters-puzzle-preview.user.js">Install Logic Masters Puzzle Preview</a><a class="trouble" href="troubleshooting.html">Troubleshooting</a><a class="trouble" href="changelog.html">Changelog</a></p>
 
   <div class="slide-frame"><img src="../docs/research/logic-masters-puzzle-preview/logic-masters-puzzle-preview.png" alt="A list of puzzles, each link with a small picture of its grid beside it" width="760" height="421"></div>
 
   <h2>What it adds</h2>
   <ul class="features">
-    <li><strong>Pictures in the list</strong> <p>Each puzzle link on a Logic Masters <a href="https://logic-masters.de/Raetselportal/">portal</a> page gets a small picture of its grid beside it, kept between visits.</p></li>
-    <li><strong>No jumping</strong> <p>Each picture has its space from the start, so the list never grows or jumps while pictures load, and a link with no picture to show keeps the space.</p></li>
-    <li><strong>Busy site</strong> <p>When the site answers that it is busy, the rows still to load say they are waiting, and a click on a <strong>Busy – retry</strong> label tries that picture again.</p></li>
-    <li><strong>Gentle on the server</strong> <p>It looks up the puzzle links near the screen first, one request at a time with a pause after each.</p></li>
+    <li><strong>Kept between visits</strong> <p>Pictures are saved, so most you have already seen are there at once.</p></li>
+    <li><strong>No jumping</strong> <p>Each picture's space is there from the start, so the list doesn't move while they load.</p></li>
+    <li><strong>Busy site</strong> <p>If the site is busy, press <strong>Busy – retry</strong> to try a picture again.</p></li>
+    <li><strong>Easy on the site</strong> <p>It looks up the puzzles near the screen first, one at a time, with a pause after each.</p></li>
   </ul>
 
   <h2>Good to know</h2>
   <ul class="notes">
-    <li>It runs on Logic Masters, not SudokuPad.</li>
     <li>It does not run on the search overview page, which lists hundreds of puzzles at once.</li>
     <li>The first version was written by juggler, who gave permission to publish this one.</li>
   </ul>

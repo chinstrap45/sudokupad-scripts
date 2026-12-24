@@ -29,7 +29,7 @@ const RESIZER = 'auto-rules-resizer.html'
 const TWEAKS = 'ui-tweaks.html'
 const PREVIEW = 'logic-masters-puzzle-preview.html'
 const LISTS = 'logic-masters-list-tools.html'
-const SETTINGS_SENTENCE = "Each SudokuPad script's settings are in SudokuPad's settings, in the section ChinStrap's Script Settings at the bottom, and every dialog has Restore defaults."
+const SETTINGS_SENTENCE = "For the SudokuPad scripts: at the bottom of SudokuPad's settings, in the section ChinStrap's Script Settings."
 const TROUBLE = 'troubleshooting.html'
 const GENERATED = 'changelog.html'
 const HTML_FILES = fs.readdirSync(SITE_DIR).filter(f => f.endsWith('.html'))
@@ -200,13 +200,13 @@ const TROUBLE_TEXT = {
   allow: /Allow User Scripts/,
   developer: /Developer mode/,
   canBreak: /can break at any time/,
-  notMade: /n't made or supported by SudokuPad/,
-  guardBar: /a bar at the bottom of the page names it/,
+  notMade: /SudokuPad doesn't make or support/,
+  guardBar: /a bar at the bottom of the page names it/i,
   installPage: /Import from URL/,
   phones: /Not supported: desktop only/,
   supported: /scripts are supported in/,
   noSwitch: /Firefox needs no such switch/,
-  scriptsOffFirst: /turn your scripts off in Tampermonkey, reload and check it still happens/
+  scriptsOffFirst: /turn your scripts off in Tampermonkey and reload/
 }
 
 // The readers' first question is whether their browser works.
@@ -219,13 +219,12 @@ test('the README, the homepage and the troubleshooting page name Chrome and Fire
   assert.match(plain(install), /In Chrome, Tampermonkey needs its "Allow User Scripts" switch on.*Firefox needs no such switch\./)
 })
 
-test(`${TROUBLE} warns that the scripts can break`, () => {
-  assert.match(plain(read(TROUBLE)), /\bbreak\b/i, `site/${TROUBLE} does not warn that the scripts can break`)
-})
-
 // Chris: one page holds the install help and the full warning, and no page has a warning box; the homepage says in one sentence that the scripts can break.
 const HELP = /<p class="help">([\s\S]*?)<\/p>/
 test(`every page but ${TROUBLE} links it, and none repeats its text`, () => {
+  // A phrase the page no longer says would check nothing.
+  for (const [what, re] of Object.entries(TROUBLE_TEXT)) assert.match(plain(read(TROUBLE)), re, `site/${TROUBLE} does not say its ${what} help`)
+  assert.ok(plain(read(TROUBLE)).includes(SETTINGS_SENTENCE), `site/${TROUBLE} does not say its settings help`)
   for (const name of PAGES.filter(f => f !== TROUBLE)) {
     const page = read(name)
     assert.ok(page.includes(TROUBLE_HREF), `site/${name} does not link ${TROUBLE}`)
@@ -623,7 +622,7 @@ const readmeRow = name => {
   assert.ok(row, `the README has no ${name} row`)
   return row[1].replace(/ \[Details\]\([^)]*\)$/, '')
 }
-for (const { name, details } of [...SUMMARY_SCRIPTS, { name: 'Logic Masters Puzzle Preview', details: PREVIEW }]) {
+for (const { name, details } of [...SUMMARY_SCRIPTS, { name: 'Logic Masters Puzzle Preview', details: PREVIEW }, { name: 'Puzzle History', details: HISTORY }]) {
   test(`${name}'s README row says its @description`, () => {
     assert.equal(readmeRow(name), descriptionOf(name))
   })
