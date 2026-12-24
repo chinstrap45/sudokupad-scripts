@@ -193,7 +193,7 @@ const DETAIL_PAGES = [
   { page: TWEAKS, script: 'ui-tweaks', name: 'UI Tweaks', noReference: true },
   { page: PREVIEW, script: 'logic-masters-puzzle-preview', name: 'Logic Masters Puzzle Preview', noSlideshow: true, noReference: true },
   { page: LISTS, script: 'logic-masters-list-tools', name: 'Logic Masters List Tools', noReference: true },
-  { page: PENPA, script: 'penpa-redirect', name: 'Penpa+ Redirect', noReference: true, tryLink: true }
+  { page: PENPA, script: 'penpa-redirect', name: 'Penpa+ Redirect', noReference: true, tryLink: true, firstHeading: 'For solving' }
 ]
 
 for (const { page: file, script, name } of DETAIL_PAGES) {
@@ -350,9 +350,9 @@ test('the Install button is styled once, in style.css, and shared by every page'
 })
 
 // The fork's bare address opens Penpa+'s editor, so the link that tries it opens a puzzle on the solve page.
-test("Penpa+ Redirect's page leads with the fork, links it to try without installing, and comes to the redirect last (#1951)", () => {
+test("Penpa+ Redirect's page leads with the fork, links it to try without installing, and says what is new for solving, then for setting (#1951)", () => {
   const page = read(PENPA)
-  const at = ['<h1>', '<p class="pitch">', '<p class="lede">', '<p class="actions">', '<div class="slideshow">', '<h2>What it adds</h2>', '<h2>What the script does</h2>', '<footer>']
+  const at = ['<h1>', '<p class="pitch">', '<p class="lede">', '<p class="actions">', '<div class="slideshow">', '<h2>For solving</h2>', '<h2>For setting</h2>', '<footer>']
     .map(marker => { assert.equal(page.split(marker).length, 2, marker); return page.indexOf(marker) })
   assert.deepEqual(at, [...at].sort((a, b) => a - b))
   const [, link] = page.match(/<a class="try" href="([^"]*)">/)
@@ -384,7 +384,7 @@ const SHOWS = [
   { heading: 'Penpa+ Redirect', page: PENPA, id: 'penpa-redirect' }
 ]
 
-const showOf = html => html.split('<div class="slideshow">')[1].split(/<h2>What it adds<\/h2>|<\/section>/)[0]
+const showOf = html => html.split('<div class="slideshow">')[1].split(/<h2>|<\/section>/)[0]
 // Text Anywhere's details page has a second slideshow, of one note before and after.
 const FORMATTING = 'text-anywhere-formatting'
 
@@ -446,9 +446,9 @@ const assertSectionsInOrder = (file, markers) => {
 
 const DETAIL_CONTENT = DETAIL_PAGES.map(({ page }) => page)
 
-for (const file of DETAIL_PAGES.filter(({ noSlideshow }) => !noSlideshow).map(({ page }) => page)) {
-  test(`${file} has the slideshow between the install link and "What it adds"`, () => {
-    assertSectionsInOrder(file, ['<p class="lede">', 'class="install"', '<div class="slideshow">', '<h2>What it adds</h2>'])
+for (const { page: file, firstHeading = 'What it adds' } of DETAIL_PAGES.filter(({ noSlideshow }) => !noSlideshow)) {
+  test(`${file} has the slideshow between the install link and "${firstHeading}"`, () => {
+    assertSectionsInOrder(file, ['<p class="lede">', 'class="install"', '<div class="slideshow">', `<h2>${firstHeading}</h2>`])
   })
 }
 
