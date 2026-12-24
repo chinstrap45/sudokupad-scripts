@@ -5,7 +5,12 @@ const assert = require('node:assert/strict')
 const { pageStandIn } = require('./page-stand-in.js')
 const { withScript } = require('./unit-start.js')
 const { scriptFromSrc } = require('./script-from-src.js')
+const { fakeStore } = require('./fake-store.js')
+const { assertDialogListenersGuarded } = require('./broken-sudokupad.js')
+const { pastedSettings } = require('../lib/settings-dialog.js')
+const { lackingInternals } = require('../lib/sudokupad.js')
 const script = require('../src/large-puzzle-tools/large-puzzle-tools.js')
+const { MINIMAP_CORNERS, MINIMAP_SIZES, gridFrame, snapToGrid, reachPastGrid, frameOfPixels, mapSize, cornerStyle, screenToMap, mapToScreen, boxOf, panToCentre, REDRAW_WAIT_MS, DEFAULT_OPTIONS, readOptions, saveOptions, copiedSettings, pastedOptions, sizeText } = script
 
 const FILE = 'large-puzzle-tools.user.js'
 const tick = () => new Promise((resolve) => setTimeout(resolve, 20))
@@ -35,15 +40,18 @@ function sudokupad ({ data = {}, settings = {}, refuseSetting = false } = {}) {
       showDialog () {},
       closeDialog () {},
       features: { largepuzzle: feature },
-      app: {}
+      app: { svgRenderer: { getElem () {} }, puzzle: { cells: [] } }
     }
   }
 }
 
 /** @returns {Promise<string[]>} the script's warnings */
-async function run (page) {
+async function run (page, { board = true } = {}) {
   const stand = pageStandIn()
-  return /** @type {Promise<string[]>} */ (withScript(scriptFromSrc(FILE), { ...stand, Framework: page.Framework }, async ({ warnings }) => {
+  // The script finds #board there when it starts, so a page without one is the odd case; a real observer refuses no node.
+  if (board) stand.document.querySelector = () => stand.document.body
+  stand.window.MutationObserver = class { observe (target) { if (!target) throw new TypeError('no node to observe') } }
+  return /** @type {Promise<string[]>} */ (withScript(scriptFromSrc(FILE), { ...stand, Framework: page.Framework, PuzzleTools: { puzzleToSvg () {} }, SvgRenderer: { CellSize: 64 } }, async ({ warnings }) => {
     await tick()
     return warnings
   }))
@@ -103,4 +111,143 @@ test('only a missing marker turns the setting on', () => {
 test('the dialog says when Test Large Puzzle UI is off', () => {
   assert.match(script.largePuzzleNote(false), /Test Large Puzzle UI is off/)
   assert.doesNotMatch(script.largePuzzleNote(true), /off/)
+})
+
+test('the minimap is on by default, in the bottom left corner at 200 px, and its size runs from 120 to 400', () => {
+  assert.deepEqual(DEFAULT_OPTIONS, { minimap: true, minimapCorner: 'bottom-left', minimapSize: 200 })
+  assert.deepEqual([MINIMAP_SIZES[0], MINIMAP_SIZES.at(-1)], [120, 400])
+  assert.deepEqual(MINIMAP_CORNERS, ['bottom-left', 'bottom-right', 'top-left', 'top-right'])
+})
+
+test('the redraw wait is one named constant, 0 ms', () => {
+  assert.equal(REDRAW_WAIT_MS, 0)
+})
+
+test('readOptions: nothing saved reads as the defaults, a saved value wins, and a corner or size the dialog does not offer reads as the default', () => {
+  assert.deepEqual(readOptions(fakeStore()), DEFAULT_OPTIONS)
+  assert.deepEqual(readOptions(fakeStore({ LargePuzzleTools_minimap: false, LargePuzzleTools_minimapCorner: 'top-right', LargePuzzleTools_minimapSize: 400 })), { minimap: false, minimapCorner: 'top-right', minimapSize: 400 })
+  assert.deepEqual(readOptions(fakeStore({ LargePuzzleTools_minimap: 'yes', LargePuzzleTools_minimapCorner: 'middle', LargePuzzleTools_minimapSize: 205 })), DEFAULT_OPTIONS)
+})
+
+test('saveOptions keeps each option under its own key and leaves none for one at its default, so the default can change for everyone who never chose', () => {
+  const store = fakeStore({ LargePuzzleTools_minimap: false })
+  saveOptions(store, { minimap: true, minimapCorner: 'top-left', minimapSize: 200 })
+  assert.deepEqual(store.data, { LargePuzzleTools_minimapCorner: 'top-left' })
+})
+
+test('Copy settings holds the three options, defaults included, and leaves the turned-on marker out; Paste takes a listed value only', () => {
+  const store = fakeStore({ [script.TURNED_ON_KEY]: true, LargePuzzleTools_minimapSize: 300 })
+  assert.deepEqual(JSON.parse(copiedSettings(store)), { LargePuzzleTools_minimap: true, LargePuzzleTools_minimapCorner: 'bottom-left', LargePuzzleTools_minimapSize: 300 })
+  const pasted = pastedSettings(JSON.stringify({ LargePuzzleTools_minimap: false, LargePuzzleTools_minimapCorner: 'middle', LargePuzzleTools_minimapSize: 150, Other_key: 1 }), script.READERS)
+  assert.deepEqual(pasted, { values: { LargePuzzleTools_minimap: false, LargePuzzleTools_minimapSize: 150 }, skipped: 1 })
+  assert.deepEqual(pastedOptions({ ...DEFAULT_OPTIONS, minimapCorner: 'top-left' }, { LargePuzzleTools_minimapSize: 150 }), { minimap: true, minimapCorner: 'top-left', minimapSize: 150 })
+})
+
+test('sizeText reads the size in px', () => {
+  assert.equal(sizeText(200), '200 px')
+})
+
+test('the minimap watches #board with no wait: it starts at once, and with no #board it is skipped and the rest goes on', async () => {
+  const started = await run(sudokupad())
+  assert.equal(started.some((warning) => warning.includes('minimap')), false, started.join('\n'))
+  const page = sudokupad()
+  const warnings = await run(page, { board: false })
+  assert.ok(warnings.some((warning) => warning.startsWith('large-puzzle-tools: minimap skipped')), warnings.join('\n'))
+  assert.equal(page.calls.added.length, 1)
+})
+
+test('a SudokuPad without one of the minimap\'s internals turns off the minimap alone', () => {
+  const roots = () => ({ Framework: sudokupad().Framework, PuzzleTools: { puzzleToSvg () {} }, SvgRenderer: { CellSize: 64 } })
+  assert.deepEqual(lackingInternals(script.FEATURES, roots()), new Map())
+  /** @type {Array<[string, (r: any) => void, string[]]>} */
+  const removals = [
+    ['Framework.features.largepuzzle.updateTransform', (r) => { delete r.Framework.features.largepuzzle.updateTransform }, ['boardLock', 'minimap']],
+    ['Framework.getSetting', (r) => { delete r.Framework.getSetting }, ['firstRun', 'minimap']],
+    ['Framework.app.svgRenderer.getElem', (r) => { delete r.Framework.app.svgRenderer.getElem }, ['minimap']],
+    ['Framework.app.puzzle.cells', (r) => { delete r.Framework.app.puzzle.cells }, ['minimap']],
+    ['PuzzleTools.puzzleToSvg', (r) => { delete r.PuzzleTools.puzzleToSvg }, ['minimap']],
+    ['SvgRenderer.CellSize', (r) => { delete r.SvgRenderer.CellSize }, ['minimap']],
+    ['Framework.removeData', (r) => { delete r.Framework.removeData }, ['saved']]
+  ]
+  for (const [internal, remove, features] of removals) {
+    const missing = roots()
+    remove(missing)
+    assert.deepEqual(lackingInternals(script.FEATURES, missing), new Map([[internal, features]]), internal)
+  }
+  assert.equal(script.FEATURES.minimap.late, true)
+})
+
+test('a settings dialog listener whose own code throws turns only the settings off, logs it, closes the dialog, and the throw stays in the script', () => {
+  assertDialogListenersGuarded(scriptFromSrc(FILE), script.FEATURES, { count: 3, warning: /^large-puzzle-tools: settings skipped because SudokuPad changed: Error: the listener read event\./ })
+})
+
+test('the minimap reads UI Tweaks\' own ids, which UI Tweaks still writes', async () => {
+  const { HALO_LAYER_ID, UI_TWEAKS_STYLE_IDS } = await import('../src/large-puzzle-tools/names.js')
+  const { HALO_LAYER_ID: layer } = await import('../src/ui-tweaks/board-css.js')
+  const { STYLE_ID, HALO_STYLE_ID } = await import('../src/ui-tweaks/names.js')
+  assert.equal(HALO_LAYER_ID, layer)
+  assert.deepEqual(UI_TWEAKS_STYLE_IDS, [STYLE_ID, HALO_STYLE_ID])
+})
+
+const GRID = { rows: 9, cols: 9, cell: 64 }
+const GEOMETRY = { svgRect: { left: 100, top: 50, right: 1252, bottom: 1202 }, viewBox: { x: 0, y: 0, width: 576, height: 576 }, frame: gridFrame(GRID), size: { width: 200, height: 200 } }
+
+test('screenToMap and mapToScreen are each other\'s inverse, and the grid\'s corners are the map\'s', () => {
+  assert.deepEqual(screenToMap(GEOMETRY, 100, 50), [0, 0])
+  assert.deepEqual(screenToMap(GEOMETRY, 1252, 1202), [200, 200])
+  assert.deepEqual(mapToScreen(GEOMETRY, 100, 50), [100 + 1152 / 2, 50 + 1152 / 4])
+  const [mx, my] = screenToMap(GEOMETRY, 400, 700)
+  const [sx, sy] = mapToScreen(GEOMETRY, mx, my)
+  assert.deepEqual([Math.round(sx), Math.round(sy)], [400, 700])
+})
+
+test('the box is the part of the board in the window, cut to the map', () => {
+  assert.deepEqual(boxOf(GEOMETRY, { left: 0, top: 0, right: 676, bottom: 626 }), { left: 0, top: 0, width: 100, height: 100 })
+  assert.deepEqual(boxOf(GEOMETRY, { left: 388, top: 338, right: 5000, bottom: 5000 }), { left: 50, top: 50, width: 150, height: 150 })
+  assert.deepEqual(boxOf(GEOMETRY, { left: 5000, top: 5000, right: 6000, bottom: 6000 }), { left: 200, top: 200, width: 0, height: 0 })
+})
+
+test('a box over a frame past the grid counts the frame\'s units', () => {
+  const frame = { x: -64, y: 0, width: 640, height: 576 }
+  const geometry = { ...GEOMETRY, frame, size: { width: 200, height: 180 } }
+  assert.deepEqual(screenToMap(geometry, 100, 50), [20, 0])
+})
+
+test('panToCentre gives the pan that puts the pressed spot at the centre of the window', () => {
+  const area = { left: 0, top: 40, right: 700, bottom: 500 }
+  const pan = panToCentre(GEOMETRY, area, [10, -5], 100, 100)
+  assert.deepEqual(pan, [10 + 676 - 350, -5 + 626 - 270])
+})
+
+test('mapSize makes the longer side the length asked for, and shrinks to a room too small', () => {
+  assert.deepEqual(mapSize({ x: 0, y: 0, width: 576, height: 576 }, 200, { width: 1000, height: 1000 }), { width: 200, height: 200 })
+  assert.deepEqual(mapSize({ x: 0, y: 0, width: 640, height: 320 }, 200, { width: 1000, height: 1000 }), { width: 200, height: 100 })
+  assert.deepEqual(mapSize({ x: 0, y: 0, width: 576, height: 576 }, 400, { width: 300, height: 150 }), { width: 150, height: 150 })
+})
+
+test('cornerStyle puts the top corners below the top bar', () => {
+  assert.deepEqual(cornerStyle('bottom-left', 40), { left: '8px', bottom: '8px' })
+  assert.deepEqual(cornerStyle('bottom-right', 40), { right: '8px', bottom: '8px' })
+  assert.deepEqual(cornerStyle('top-left', 40), { left: '8px', top: '48px' })
+  assert.deepEqual(cornerStyle('top-right', 40), { right: '8px', top: '48px' })
+})
+
+test('reachPastGrid is null for a board inside the grid and counts whole cells past it, up to three', () => {
+  assert.equal(reachPastGrid({ x: 0, y: 0, width: 576, height: 576 }, GRID), null)
+  assert.deepEqual(reachPastGrid({ x: -32, y: 0, width: 608, height: 700 }, GRID), [1, 0, 0, 2])
+  assert.deepEqual(reachPastGrid({ x: -1000, y: 0, width: 1576, height: 576 }, GRID), [3, 0, 0, 0])
+})
+
+test('frameOfPixels turns the pixels of a scan back into board units', () => {
+  assert.deepEqual(frameOfPixels([8, 16, 48, 40], { x: -192, y: -192, width: 960, height: 960 }, 0.125), { x: -128, y: -64, width: 320, height: 192 })
+})
+
+test('reachPastGrid takes a drawing less than a tenth of a cell past the grid for the grid\'s own edge, and a bigger one for a reach of a cell', () => {
+  assert.equal(reachPastGrid({ x: -6, y: 0, width: 582, height: 576 }, GRID), null, 'under a tenth of 64')
+  assert.deepEqual(reachPastGrid({ x: -7, y: 0, width: 583, height: 576 }, GRID), [1, 0, 0, 0], 'over it')
+})
+
+test('snapToGrid puts a side within a tenth of a cell of the grid on the grid, and leaves one further out', () => {
+  assert.deepEqual(snapToGrid({ x: -3, y: -3, width: 582, height: 582 }, GRID), gridFrame(GRID))
+  assert.deepEqual(snapToGrid({ x: -64, y: -3, width: 646, height: 582 }, GRID), { x: -64, y: 0, width: 640, height: 576 })
 })

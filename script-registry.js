@@ -17,9 +17,8 @@ const BOTH_SITE_SCRIPTS = ['puzzle-history.user.js']
 // Scripts not in prod yet: build-site.js leaves their menu line, homepage <link> and details page off the prod site and keeps them on the dev site, and the
 // README's table never lists them. They keep their root path and @updateURL, so copies already installed still update.
 const DEV_SCRIPTS = ['logic-masters-list-tools.user.js']
-// SudokuPad scripts whose settings dialog saves no setting, so the loops over dialogs of settings leave them out. Large Puzzle Tools has none until a later ticket of #1929
-// adds its first (its one-time marker is no setting: Copy settings and Restore defaults leave it alone).
-const NO_SETTINGS_SCRIPTS = ['puzzle-history.user.js', 'large-puzzle-tools.user.js']
+// SudokuPad scripts whose settings dialog saves no setting, so the loops over dialogs of settings leave them out.
+const NO_SETTINGS_SCRIPTS = ['puzzle-history.user.js']
 /** @param {string} file */
 const savesSettings = (file) => !NO_SETTINGS_SCRIPTS.includes(file)
 // A script written as ES modules, to the folder its source is in (`npm run build` writes the root file from it; docs/adr/0013-scripts-are-built-from-es-modules.md).

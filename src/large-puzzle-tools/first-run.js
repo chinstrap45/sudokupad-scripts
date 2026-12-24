@@ -17,4 +17,4 @@ export const turnsOnNow = (marker) => marker === null || marker === undefined
  */
 export const largePuzzleNote = (on) => (on
   ? 'SudokuPad\'s Test Large Puzzle UI is on.'
-  : 'SudokuPad\'s Test Large Puzzle UI is off, so the board is not kept in place. Turn it on in SudokuPad\'s settings.')
+  : 'SudokuPad\'s Test Large Puzzle UI is off, so the board is not kept in place and no map shows. Turn it on in SudokuPad\'s settings.')

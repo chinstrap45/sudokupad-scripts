@@ -54,7 +54,7 @@ declare const PuzzleLoader: any
 // SudokuPad's replay codec: Puzzle History reads a saved progress's replay with `Replay.decode`, which gives `{ actions: string[] }`.
 declare const Replay: any
 
-// SudokuPad's puzzle tools and renderer, which Puzzle History's pictures and UI Tweaks' minimap draw a board with.
+// SudokuPad's puzzle tools and renderer, which Puzzle History's pictures and Large Puzzle Tools' minimap draw a board with.
 declare const PuzzleTools: any
 declare const SvgRenderer: any
 

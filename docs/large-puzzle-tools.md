@@ -5,7 +5,7 @@
 
 The full reference. What a solver sees is in the README's script notes; this page adds how it does it. What every script shares,
 the settings dialog and the guard, is in [What every script shares](shared.md). It is the first part of spec #1929; its later parts
-(faster reopening and conflict checks, mark tiles, a minimap) each add their own section here.
+(faster reopening and conflict checks, mark tiles) each add their own section here.
 
 ## Test Large Puzzle UI, once
 
@@ -22,7 +22,22 @@ is 1 or less, and one on `handleZoomInOut` puts `panPos` back at `[0, 0]` after 
 through `stock`, so with both installed a move is stopped when either is on, and UI Tweaks' option off lets nothing through. This feature is
 `boardLock` in the guard, a late one: it waits for the Large Puzzle feature's methods. When it fails, SudokuPad's own drag runs.
 
+## The minimap
+
+While Test Large Puzzle UI is zoomed in (`zoomLevel` above 1) and the minimap switch is on, a small canvas of the whole board sits in a corner of the window, with a box round the part on screen.
+It is the minimap of #1711 as it was built in UI Tweaks, moved here by #1999 (`src/large-puzzle-tools/minimap.js`, its arithmetic in `minimap-geometry.js`), with two rules changed: it starts on, and
+turning it on does not touch Test Large Puzzle UI (the script turns that on once, above). It is the `minimap` guard feature, a late one: its internals are `Framework.features.largepuzzle.updateTransform`,
+`Framework.getSetting`, `Framework.app.svgRenderer.getElem`, `Framework.app.puzzle.cells`, `PuzzleTools.puzzleToSvg` and `SvgRenderer.CellSize`. It waits for nothing else: `#board` is there when the script starts.
+
+The picture is a raster of `PuzzleTools.puzzleToSvg`'s text (`lib/board-picture.js`), never the SVG itself, since the SVG can hold clues the fog hides; while the fog is not all in place the map shows the board's
+outline and the box. A change to the board's marks redraws it (a selection's highlight and Adjustable Grid Labels' selection bands do not, #1958). UI Tweaks' halo layer does not either (#1975), but a change to
+what the halo shows does: the map reads the text of UI Tweaks' two styles (`ui-tweaks-style`, `ui-tweaks-halo-style`) and whether `ui-tweaks-halo-layer` is in the board's SVG, and draws again when that key
+differs from the one its last picture was asked with. The key is looked at when the board's root changes and when the document head does, so an idle page draws nothing. A press on the map centres the board
+on that spot through `panPos` and `updateTransform`.
+
+Its three settings are kept through `saved`, a guard feature: `LargePuzzleTools_minimap` (a boolean, on), `LargePuzzleTools_minimapCorner` (`bottom-left`, `bottom-right`, `top-left` or `top-right`) and
+`LargePuzzleTools_minimapSize` (120 to 400 by 10, 200). A value at its default leaves no key. UI Tweaks' old `UiTweaks_minimap*` keys are read by nothing, and no saved value is carried over.
+
 ## The dialog
 
-One line, saying whether Test Large Puzzle UI is on. It has no setting to save, so Save changes nothing, Copy copies `{}` and the script is in
-`NO_SETTINGS_SCRIPTS` of `script-registry.js` until a later part adds its first setting.
+A line saying whether Test Large Puzzle UI is on, then the minimap's switch, its Corner and its Minimap size. Save, Copy, Paste and Restore defaults work on the three; the turn-on marker is none of them.
