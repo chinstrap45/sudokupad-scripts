@@ -312,6 +312,41 @@ for (const [title, saved] of /** @type {[string, Record<string, string>][]} */ (
   })
 }
 
+describe('with a digit halo set', { concurrency: false }, () => {
+  let context, p
+  before(async () => {
+    ;({ context, p } = await open({ saved: { ...SAVED_ON, UiTweaks_markHalo: '4' } }))
+    await zoomIn(p)
+    await p.locator(MAP).waitFor()
+    await settle(() => canvasShown(p), true)
+    await p.locator('#ui-tweaks-halo-layer').waitFor({ state: 'attached' })
+  })
+  after(async () => { await context.close() })
+  closeDialogsAFailedCaseOpens(() => p)
+
+  it('an idle page draws no new pictures: the halo and the map do not redraw each other', async () => {
+    await p.waitForTimeout(500) // the opening redraws are done
+    await countDraws(p)
+    await p.waitForTimeout(1500) // nobody touches the page
+    assert.equal((await draws(p)).calls, 0)
+  })
+
+  it('a change to the halo setting still draws the map again', async () => {
+    await countDraws(p)
+    await openScriptDialog(p, 'UI Tweaks', DIALOG)
+    await p.locator(`${DIALOG} input[data-option="markHalo"]`).fill('8')
+    await closeDialogWith(p, 'Save', DIALOG)
+    assert.equal(await settle(async () => (await draws(p)).calls > 0, true), true)
+  })
+
+  it('a digit entered still draws it', async () => {
+    const [row, col] = await p.evaluate(() => Framework.app.puzzle.cells.filter((c) => !c.given && !c.propGet('normal')).map((c) => [c.row, c.col]).pop())
+    const empty = await inkOver(p, [row, col])
+    await enter(p, row, col, '9')
+    assert.equal(await settle(async () => (await inkOver(p, [row, col])) > empty + 20, true), true)
+  })
+})
+
 describe('a wait of 500 ms', { concurrency: false }, () => {
   it('redraws once for a run of quick entries', async () => {
     const slow = scriptSource(SCRIPT_FILE).replace('REDRAW_WAIT_MS = 0;', 'REDRAW_WAIT_MS = 500;')

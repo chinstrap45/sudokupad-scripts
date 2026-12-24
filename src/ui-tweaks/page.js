@@ -108,6 +108,7 @@ export function runPage (guard, { version: scriptVersion, skips }) {
   // The minimap reads the options at each call; its `refresh` is put here once Large Puzzle UI is there.
   const minimapOf = createMinimap(guard, { options: () => options })
   let refreshMinimap = () => {}
+  let repaintMinimap = () => {}
 
   // The board is put at the centre when the option comes on with Large Puzzle UI at zoom 1, since no right-drag can then do it.
   let recentreBoard = () => {}
@@ -138,6 +139,7 @@ export function runPage (guard, { version: scriptVersion, skips }) {
     watchHaloCopies(Boolean(next[MARK_HALO]) && !digitHalo.off, digitHalo)
     applyLetterKeys(next)
     refreshMinimap()
+    repaintMinimap()
   }
 
   // Switching the minimap on switches on SudokuPad's Test Large Puzzle UI, which it needs. In a dialog action, so a refusal goes back to the dialog.
@@ -360,6 +362,7 @@ export function runPage (guard, { version: scriptVersion, skips }) {
       options = next
     }
     refreshMinimap = minimapOf.refresh
+    repaintMinimap = minimapOf.repaint
     minimapOf.start()
   }
 
