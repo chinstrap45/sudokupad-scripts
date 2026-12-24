@@ -28,7 +28,7 @@ async function follow (t, script, link, landing) {
   await p.waitForURL(landing)
 }
 
-describe('Penpa+ Redirect', () => {
+describe('Penpa+ Redirect in a browser', () => {
   for (const site of [PENPA, ZWEGNER]) {
     it(`opens a solve link to ${site} on ChinStrap's solve page`, (t) => follow(t, PROD_COPY, `${site}index.html#m=solve&p=abc%2Fdef`, `${FORK}solve.html#m=solve&p=abc%2Fdef`))
   }
