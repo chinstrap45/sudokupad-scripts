@@ -4,8 +4,8 @@ const { describe, it } = require('node:test')
 const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const path = require('node:path')
-const vm = require('node:vm')
 const { compareVersions, headerField, headerVersion } = require('../userscript-header.js')
+const { redirectOf: redirectBy } = require('./redirect-of.js')
 const { scriptFromSrc } = require('./script-from-src.js')
 
 const PENPA = 'https://swaroopg92.github.io/penpa-edit/'
@@ -13,11 +13,7 @@ const ZWEGNER = 'https://zwegner.github.io/penpa-edit/'
 const FORK = 'https://chinstrap45.github.io/penpa-edit/'
 const FILE = 'penpa-redirect.user.js'
 
-function redirectOf (href) {
-  let target = null
-  vm.runInNewContext(fs.readFileSync(scriptFromSrc(FILE), 'utf8'), { document: {}, location: { href, replace: (url) => { target = url } } })
-  return target
-}
+const redirectOf = (href) => redirectBy(fs.readFileSync(scriptFromSrc(FILE), 'utf8'), href)
 
 describe('Penpa+ Redirect', () => {
   it('sends a solve link to solve.html, keeping its # data byte for byte', () => {

@@ -17,8 +17,8 @@ Read this before you change `site/`, retake a picture, edit a slideshow or touch
   `build-site.js`, Chris, 2026-12-19); the builder stops at a dev homepage with no header. A dev copy has " (dev)" on
   its `@name` and `SCRIPT_NAME` and updates from its own Pages address; `SCRIPT_ID`, `@namespace` and `@version` stay, so both
   copies share saved settings (Chris, 2026-12-05). Penpa+ Redirect's dev copy (`penpaDevCopy`) also sends links to the fork's dev site
-  (`https://chinstrap45.github.io/penpa-edit/dev/`), catches links to the fork's public site, and stays off the dev site's own pages. The builder stops at a script lacking a line to rewrite, and refuses an out
-  folder that holds files.
+  (`https://chinstrap45.github.io/penpa-edit/dev/`), catches links to the fork's public site, and stays off the dev site's own pages.
+  The builder stops at a script lacking a line to rewrite, and refuses an out folder that holds files.
 - **The changelog page** (#1763): the page changelog.html is not in `site/`: `build-site.js` writes it at the root and under `/dev/`, each from
   its own checkout's git history (prod from `main`, `/dev/` from `dev`; the Pages workflow checks both out with `fetch-depth: 0`) and
   with that checkout's own scripts and names, one entry per distinct changelog line of a commit (the GLOSSARY's changelog line),

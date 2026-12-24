@@ -144,7 +144,7 @@ describe('selectLiveFiles', () => {
   })
 
   it('places a path no live test reads as touching none: docs, tests, workflows, a helper no live file loads, lib/', () => {
-    for (const p of ['docs/a/b.png', 'README.md', 'test/x.test.js', '.github/workflows/ci.yml', 'live/watch.mjs', 'live/fuzz/run.mjs', 'live/changed.test.mjs', 'lib/settings.js', 'lib/settings.test.js', 'sync-slides.js', 'hooks/pre-push-main-gate.sh', 'perf-baseline.json', 'site-pages.js', 'landing-ref.js', 'build-site.js', 'build.js']) {
+    for (const p of ['docs/a/b.png', 'README.md', 'test/x.test.js', '.github/workflows/ci.yml', 'live/watch.mjs', 'live/fuzz/run.mjs', 'live/changed.test.mjs', 'lib/settings.js', 'lib/settings.test.js', 'sync-slides.js', 'hooks/pre-push-main-gate.sh', 'perf-baseline.json', 'site-pages.js', 'landing-ref.js', 'build.js']) {
       assert.deepEqual(select(p), { files: [], widenedBy: null }, p)
     }
   })
@@ -388,6 +388,10 @@ describe('the real tree', () => {
       assert.ok(files.length > 0, name)
       assert.ok(files.every((f) => f.startsWith(`live/${name}/`)), `${name}: ${files.length} files`)
     }
+  })
+
+  it('selects Penpa+ Redirect\'s live test for a change to build-site.js, which makes the dev copy it runs', () => {
+    assert.deepEqual(pick('build-site.js').files, ['live/penpa-redirect/penpa-redirect.live.mjs'])
   })
 
   it('selects no importer of live/board.mjs, which more than ten live files import, and names it with its count (#1932)', () => {

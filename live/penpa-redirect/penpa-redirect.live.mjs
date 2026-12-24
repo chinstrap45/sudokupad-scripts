@@ -1,26 +1,18 @@
 // Penpa+ Redirect in a browser: a Penpa+ link lands on ChinStrap's version, and with the dev copy build-site.js makes, on its dev site.
 // Every request is answered by this file with a blank page, or aborted: nothing reaches Penpa+ or ChinStrap's version.
-import { after, describe, it } from 'node:test'
-import { execFileSync } from 'node:child_process'
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { describe, it } from 'node:test'
+import { devCopyOf } from '../../build-site.js'
 import { PICTURE_CONTEXT } from '../page.mjs'
-import { useBrowser } from '../session.mjs'
+import { publishedSource, useBrowser } from '../session.mjs'
 
-const REPO = fileURLToPath(new URL('../..', import.meta.url))
 const FILE = 'penpa-redirect.user.js'
 const PENPA = 'https://swaroopg92.github.io/penpa-edit/'
 const ZWEGNER = 'https://zwegner.github.io/penpa-edit/'
 const FORK = 'https://chinstrap45.github.io/penpa-edit/'
 const BLANK = { contentType: 'text/html', body: '<!doctype html><title>blank</title>' }
 
-const scratch = mkdtempSync(join(tmpdir(), 'penpa-redirect-'))
-after(() => rmSync(scratch, { recursive: true, force: true }))
-execFileSync(process.execPath, [join(REPO, 'build-site.js'), REPO, REPO, join(scratch, 'site')], { stdio: 'pipe' })
-const PROD_COPY = readFileSync(join(REPO, FILE), 'utf8')
-const DEV_COPY = readFileSync(join(scratch, 'site', 'dev', FILE), 'utf8')
+const PROD_COPY = publishedSource(FILE)
+const DEV_COPY = devCopyOf(FILE, PROD_COPY, false)
 
 const browser = useBrowser()
 

@@ -6,10 +6,10 @@ const { execFileSync, spawnSync } = require('node:child_process')
 const fs = require('node:fs')
 const os = require('node:os')
 const path = require('node:path')
-const vm = require('node:vm')
 
 const { publishedScriptFiles, scriptFiles, DEV_SCRIPTS } = require('../script-registry.js')
 const { TAG_LENGTH } = require('../site-pages.js')
+const { redirectOf } = require('./redirect-of.js')
 
 const ROOT = path.join(__dirname, '..')
 const BUILDER = path.join(ROOT, 'build-site.js')
@@ -241,7 +241,6 @@ test('a script for another site needs no SCRIPT_NAME, and one it has is rewritte
   assert.match(build(t, checkout(t, 'prod'), named)('dev/new.user.js'), /^ {2}const SCRIPT_NAME = 'New Thing \(dev\)'$/m)
 })
 
-// Penpa+ Redirect's dev copy sends links to the fork's dev site, as penpa-edit's own dev copy did.
 const PENPA = 'penpa-redirect.user.js'
 const PENPA_SOURCE = fs.readFileSync(path.join(ROOT, PENPA), 'utf8')
 const FORK = 'https://chinstrap45.github.io/penpa-edit/'
@@ -259,19 +258,14 @@ test("Penpa+ Redirect's dev copy also matches the fork's public site and exclude
 
 test("Penpa+ Redirect's dev copy sends Penpa+ links and the fork's public ones to the same path of the dev site, and leaves the dev site alone", (t) => {
   const copy = build(t, checkout(t, 'prod'), penpaCheckout(t))(`dev/${PENPA}`)
-  const redirectOf = (href) => {
-    let target = null
-    vm.runInNewContext(copy, { document: {}, location: { href, replace: (url) => { target = url } } })
-    return target
-  }
   for (const from of [...PENPA_PLUS, FORK]) {
-    assert.equal(redirectOf(from + 'index.html#m=solve&p=abc%2Fdef'), `${FORK}dev/solve.html#m=solve&p=abc%2Fdef`, from)
-    assert.equal(redirectOf(from + '?m=solve&p=abc'), `${FORK}dev/solve.html?m=solve&p=abc`, from)
-    assert.equal(redirectOf(from + 'edit.html?x=1#m=edit&p=a%2Bb'), `${FORK}dev/edit.html?x=1#m=edit&p=a%2Bb`, from)
-    assert.equal(redirectOf(from), `${FORK}dev/`, from)
-    assert.equal(redirectOf(from + '#m=solve&p=abc&ui=penpa'), null, from)
+    assert.equal(redirectOf(copy, from + 'index.html#m=solve&p=abc%2Fdef'), `${FORK}dev/solve.html#m=solve&p=abc%2Fdef`, from)
+    assert.equal(redirectOf(copy, from + '?m=solve&p=abc'), `${FORK}dev/solve.html?m=solve&p=abc`, from)
+    assert.equal(redirectOf(copy, from + 'edit.html?x=1#m=edit&p=a%2Bb'), `${FORK}dev/edit.html?x=1#m=edit&p=a%2Bb`, from)
+    assert.equal(redirectOf(copy, from), `${FORK}dev/`, from)
+    assert.equal(redirectOf(copy, from + '#m=solve&p=abc&ui=penpa'), null, from)
   }
-  for (const tail of ['dev/', 'dev/solve.html#m=solve&p=abc', 'dev/index.html?m=edit&p=abc', 'dev', 'dev?m=solve&p=abc']) assert.equal(redirectOf(FORK + tail), null, tail)
+  for (const tail of ['dev/', 'dev/solve.html#m=solve&p=abc', 'dev/index.html?m=edit&p=abc', 'dev', 'dev?m=solve&p=abc']) assert.equal(redirectOf(copy, FORK + tail), null, tail)
 })
 
 for (const name of ['FORK_URL', 'TARGET_URL']) {
