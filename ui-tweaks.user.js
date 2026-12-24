@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad UI Tweaks
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.1.163
+// @version      0.1.165
 // @author       ChinStrap
 // @description  Small changes to SudokuPad, each chosen in a settings dialog.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/ui-tweaks.html
@@ -1472,6 +1472,70 @@ ${stack}`;
     return stop;
   }
 
+  // lib/browser.js
+  var isFirefox = () => globalThis.CSS?.supports("-moz-appearance", "none") === true;
+
+  // src/ui-tweaks/board-css.js
+  var HIDE_SELECT_CSS = `${BOTTOM_ROW} [data-control="select"] { display: none !important; }`;
+  var HALO_LAYER_ID = `${CLASS_PREFIX}halo-layer`;
+  var HALO_CLASS = `${CLASS_PREFIX}halo`;
+  var HALO_TOP_CLASS = `${CLASS_PREFIX}halo-top`;
+  var HALO_CELL_GROUPS = ["cell-givens", "cell-values", "cell-candidates", "cell-pencilmarks"];
+  var HALO_MIXED_GROUPS = ["underlay", "cages", "overlay"];
+  var HALO_GROUPS = [...HALO_MIXED_GROUPS, ...HALO_CELL_GROUPS];
+  var HALO_UNDER_GROUPS = [...HALO_MIXED_GROUPS, "cell-givens"];
+  var MIXED_SHAPE_SELECTOR = ":is(rect, circle, ellipse, path, polygon)";
+  var SETTER_STROKE = ':not([style*="stroke:"])';
+  var HALO_COLOR = "rgb(from var(--puzzle-outlines) r g b / 1)";
+  var haloStrokeCss = (group, size, strength) => `${group} text, ${group} tspan { fill: ${HALO_COLOR} !important; fill-opacity: 1 !important; stroke: ${HALO_COLOR} !important; stroke-opacity: 1 !important; stroke-width: ${size}px !important; stroke-linejoin: round !important; stroke-linecap: round !important; paint-order: normal !important; }
+${group} { opacity: ${strength / 100}; }`;
+  function haloCss(size, strength) {
+    if (!size) return false;
+    const texts = [...HALO_CELL_GROUPS.map((id) => `#svgrenderer #${id} text`), ...HALO_MIXED_GROUPS.map((id) => `#svgrenderer #${id} text${SETTER_STROKE}`)];
+    return `${texts.join(", ")} { stroke: none !important; }
+` + haloStrokeCss(`#${HALO_LAYER_ID} > .${HALO_CLASS}`, size, strength);
+  }
+  var CELL_WIDTH = 70.59;
+  var CENTER_MARK_WIDTHS = { 1: 12.13, 2: 24.27, 3: 36.4, 4: 48.53, 5: 60.67, 6: 59.56, 7: 62.49, 8: 63.56, 9: 62.51, 10: 66.18 };
+  var LARGE_CENTER_MARK_WIDTHS = { ...CENTER_MARK_WIDTHS, 1: 13.24, 2: 26.47, 3: 39.71, 4: 52.94, 5: 66.18, 9: 59.56 };
+  var FIREFOX_CENTER_MARK_WIDTHS = { 1: 11.92, 2: 23.83, 3: 35.75, 4: 47.67, 5: 59.56, 6: 57.83, 7: 62.63, 8: 63.58, 9: 62.63, 10: 64.62 };
+  var FIREFOX_LARGE_CENTER_MARK_WIDTHS = { ...FIREFOX_CENTER_MARK_WIDTHS, 1: 12.92, 2: 25.83, 3: 38.75, 4: 51.67, 5: 64.59, 9: 58.16 };
+  var CENTER_COUNT_PERCENTS = { 6: 97, 7: 90, 8: 80, 9: 70, 10: 65 };
+  var LARGE_DIGITS_COUNT_PERCENTS = { 9: 65 };
+  function centerMarkScale(percent, count, large = false, firefox = isFirefox()) {
+    const widths = firefox ? large ? FIREFOX_LARGE_CENTER_MARK_WIDTHS : FIREFOX_CENTER_MARK_WIDTHS : large ? LARGE_CENTER_MARK_WIDTHS : CENTER_MARK_WIDTHS;
+    const width = widths[
+      /** @type {keyof typeof CENTER_MARK_WIDTHS} */
+      count
+    ];
+    return Math.min(percent / 100, Math.floor(CELL_WIDTH / width * 100) / 100);
+  }
+  function centerMarkCss(percent, { cls = ".cell-candidate", scope = "", always = false } = {}) {
+    if (percent === MARK_SIZE_DEFAULT && !always) return false;
+    const at = (large) => `${large ? ".setting-largedigits " : ""}${scope ? `${scope} ` : ""}${cls}`;
+    const rule = (count, size, large) => `${at(large)}[data-count="${count}"] { font-size: calc(${size} * ${centerMarkScale(percent, count, large)}) !important; }`;
+    const counts = [1, 2, 3, 4, 5];
+    return [
+      `${at(false)} { font-size: calc(1.2rem * ${percent / 100}) !important; }`,
+      `${at(true)} { font-size: calc(1.3rem * ${percent / 100}) !important; }`,
+      ...counts.map((count) => rule(count, "1.2rem", false)),
+      ...Object.entries(CENTER_COUNT_PERCENTS).map(([count, of]) => rule(Number(count), `${of}%`, false)),
+      ...counts.map((count) => rule(count, "1.3rem", true)),
+      ...Object.entries(LARGE_DIGITS_COUNT_PERCENTS).map(([count, of]) => rule(Number(count), `${of}%`, true))
+    ].join("\n");
+  }
+  var cornerMarkCss = (percent, { cls = ".cell-pencilmark", scope = "", always = false } = {}) => (percent !== MARK_SIZE_DEFAULT || always) && [
+    `${scope ? `${scope} ` : ""}${cls} { font-size: calc(1.1rem * ${percent / 100}) !important; }`,
+    `.setting-largedigits ${scope ? `${scope} ` : ""}${cls} { font-size: calc(1.3rem * ${percent / 100}) !important; }`
+  ].join("\n");
+  var NO_PUZZLE_FONT = 'body:not([class*="puzzlefont-"])';
+  var digitSizeCss = (percent, { classes = [`${NO_PUZZLE_FONT} .cell-given`, `${NO_PUZZLE_FONT} .cell-value`], scope = "", always = false } = {}) => (percent !== DIGIT_SIZE_DEFAULT || always) && `${classes.map((cls) => `${scope ? `${scope} ` : ""}${cls}`).join(", ")} { font-size: calc(3rem * ${percent / 100}) !important; }`;
+  function buildCss(options) {
+    return [options.hideSelect && HIDE_SELECT_CSS, options.wrapButtons && BOTTOM_ROW_CSS, haloCss(options[MARK_HALO], options[HALO_STRENGTH]), digitSizeCss(options[DIGIT_SIZE]), centerMarkCss(options[CENTER_MARK_SIZE]), cornerMarkCss(options[CORNER_MARK_SIZE])].filter(Boolean).join("\n");
+  }
+  var buildHaloCss = (options) => haloCss(options[MARK_HALO], options[HALO_STRENGTH]) || "";
+  var buildBoardCss = (options) => buildCss({ ...options, [MARK_HALO]: 0 });
+
   // src/ui-tweaks/minimap.js
   var MINIMAP_ID = `${CLASS_PREFIX}minimap`;
   var MINIMAP_STYLE_ID = `${MINIMAP_ID}-style`;
@@ -1602,7 +1666,8 @@ ${stack}`;
     }
     const isSelectionMark = (node) => GRID_LABELS_SELECTION_CLASSES.some((name) => node.classList?.contains(name));
     const selectionMarksOnly = (record) => record.type === "childList" && record.target.id === GRID_LABELS_GROUP_ID && [...record.addedNodes, ...record.removedNodes].every(isSelectionMark);
-    const matters = (record) => record.target !== boardSvg() && !record.target.closest?.("defs, #cell-highlights") && !selectionMarksOnly(record);
+    const inHaloLayer = (record) => record.target.closest?.(`#${HALO_LAYER_ID}`);
+    const matters = (record) => record.target !== boardSvg() && !record.target.closest?.("defs, #cell-highlights") && !selectionMarksOnly(record) && !inHaloLayer(record);
     const watcher = new window.MutationObserver(feature.bind((records) => {
       if (records.some(matters)) schedule();
     }));
@@ -1647,6 +1712,12 @@ ${stack}`;
         moveBox();
       });
     }
+    function optionsChanged() {
+      refresh();
+      feature.run(() => {
+        if (shown) schedule();
+      });
+    }
     function press(event) {
       if (event.button !== PRIMARY_BUTTON) return;
       const centre = (at) => {
@@ -1688,7 +1759,7 @@ ${stack}`;
       clearTimeout(timer);
       root?.remove();
     }
-    return { start, refresh, remove };
+    return { start, optionsChanged, remove };
   }
 
   // src/ui-tweaks/color-pages.js
@@ -1749,70 +1820,6 @@ ${stack}`;
     return next;
   }
   var samePalette = (a, b) => JSON.stringify(a.pages) === JSON.stringify(b.pages) && Object.keys(a.colors).length === Object.keys(b.colors).length && Object.entries(a.colors).every(([key, color]) => b.colors[key] === color);
-
-  // lib/browser.js
-  var isFirefox = () => globalThis.CSS?.supports("-moz-appearance", "none") === true;
-
-  // src/ui-tweaks/board-css.js
-  var HIDE_SELECT_CSS = `${BOTTOM_ROW} [data-control="select"] { display: none !important; }`;
-  var HALO_LAYER_ID = `${CLASS_PREFIX}halo-layer`;
-  var HALO_CLASS = `${CLASS_PREFIX}halo`;
-  var HALO_TOP_CLASS = `${CLASS_PREFIX}halo-top`;
-  var HALO_CELL_GROUPS = ["cell-givens", "cell-values", "cell-candidates", "cell-pencilmarks"];
-  var HALO_MIXED_GROUPS = ["underlay", "cages", "overlay"];
-  var HALO_GROUPS = [...HALO_MIXED_GROUPS, ...HALO_CELL_GROUPS];
-  var HALO_UNDER_GROUPS = [...HALO_MIXED_GROUPS, "cell-givens"];
-  var MIXED_SHAPE_SELECTOR = ":is(rect, circle, ellipse, path, polygon)";
-  var SETTER_STROKE = ':not([style*="stroke:"])';
-  var HALO_COLOR = "rgb(from var(--puzzle-outlines) r g b / 1)";
-  var haloStrokeCss = (group, size, strength) => `${group} text, ${group} tspan { fill: ${HALO_COLOR} !important; fill-opacity: 1 !important; stroke: ${HALO_COLOR} !important; stroke-opacity: 1 !important; stroke-width: ${size}px !important; stroke-linejoin: round !important; stroke-linecap: round !important; paint-order: normal !important; }
-${group} { opacity: ${strength / 100}; }`;
-  function haloCss(size, strength) {
-    if (!size) return false;
-    const texts = [...HALO_CELL_GROUPS.map((id) => `#svgrenderer #${id} text`), ...HALO_MIXED_GROUPS.map((id) => `#svgrenderer #${id} text${SETTER_STROKE}`)];
-    return `${texts.join(", ")} { stroke: none !important; }
-` + haloStrokeCss(`#${HALO_LAYER_ID} > .${HALO_CLASS}`, size, strength);
-  }
-  var CELL_WIDTH = 70.59;
-  var CENTER_MARK_WIDTHS = { 1: 12.13, 2: 24.27, 3: 36.4, 4: 48.53, 5: 60.67, 6: 59.56, 7: 62.49, 8: 63.56, 9: 62.51, 10: 66.18 };
-  var LARGE_CENTER_MARK_WIDTHS = { ...CENTER_MARK_WIDTHS, 1: 13.24, 2: 26.47, 3: 39.71, 4: 52.94, 5: 66.18, 9: 59.56 };
-  var FIREFOX_CENTER_MARK_WIDTHS = { 1: 11.92, 2: 23.83, 3: 35.75, 4: 47.67, 5: 59.56, 6: 57.83, 7: 62.63, 8: 63.58, 9: 62.63, 10: 64.62 };
-  var FIREFOX_LARGE_CENTER_MARK_WIDTHS = { ...FIREFOX_CENTER_MARK_WIDTHS, 1: 12.92, 2: 25.83, 3: 38.75, 4: 51.67, 5: 64.59, 9: 58.16 };
-  var CENTER_COUNT_PERCENTS = { 6: 97, 7: 90, 8: 80, 9: 70, 10: 65 };
-  var LARGE_DIGITS_COUNT_PERCENTS = { 9: 65 };
-  function centerMarkScale(percent, count, large = false, firefox = isFirefox()) {
-    const widths = firefox ? large ? FIREFOX_LARGE_CENTER_MARK_WIDTHS : FIREFOX_CENTER_MARK_WIDTHS : large ? LARGE_CENTER_MARK_WIDTHS : CENTER_MARK_WIDTHS;
-    const width = widths[
-      /** @type {keyof typeof CENTER_MARK_WIDTHS} */
-      count
-    ];
-    return Math.min(percent / 100, Math.floor(CELL_WIDTH / width * 100) / 100);
-  }
-  function centerMarkCss(percent, { cls = ".cell-candidate", scope = "", always = false } = {}) {
-    if (percent === MARK_SIZE_DEFAULT && !always) return false;
-    const at = (large) => `${large ? ".setting-largedigits " : ""}${scope ? `${scope} ` : ""}${cls}`;
-    const rule = (count, size, large) => `${at(large)}[data-count="${count}"] { font-size: calc(${size} * ${centerMarkScale(percent, count, large)}) !important; }`;
-    const counts = [1, 2, 3, 4, 5];
-    return [
-      `${at(false)} { font-size: calc(1.2rem * ${percent / 100}) !important; }`,
-      `${at(true)} { font-size: calc(1.3rem * ${percent / 100}) !important; }`,
-      ...counts.map((count) => rule(count, "1.2rem", false)),
-      ...Object.entries(CENTER_COUNT_PERCENTS).map(([count, of]) => rule(Number(count), `${of}%`, false)),
-      ...counts.map((count) => rule(count, "1.3rem", true)),
-      ...Object.entries(LARGE_DIGITS_COUNT_PERCENTS).map(([count, of]) => rule(Number(count), `${of}%`, true))
-    ].join("\n");
-  }
-  var cornerMarkCss = (percent, { cls = ".cell-pencilmark", scope = "", always = false } = {}) => (percent !== MARK_SIZE_DEFAULT || always) && [
-    `${scope ? `${scope} ` : ""}${cls} { font-size: calc(1.1rem * ${percent / 100}) !important; }`,
-    `.setting-largedigits ${scope ? `${scope} ` : ""}${cls} { font-size: calc(1.3rem * ${percent / 100}) !important; }`
-  ].join("\n");
-  var NO_PUZZLE_FONT = 'body:not([class*="puzzlefont-"])';
-  var digitSizeCss = (percent, { classes = [`${NO_PUZZLE_FONT} .cell-given`, `${NO_PUZZLE_FONT} .cell-value`], scope = "", always = false } = {}) => (percent !== DIGIT_SIZE_DEFAULT || always) && `${classes.map((cls) => `${scope ? `${scope} ` : ""}${cls}`).join(", ")} { font-size: calc(3rem * ${percent / 100}) !important; }`;
-  function buildCss(options) {
-    return [options.hideSelect && HIDE_SELECT_CSS, options.wrapButtons && BOTTOM_ROW_CSS, haloCss(options[MARK_HALO], options[HALO_STRENGTH]), digitSizeCss(options[DIGIT_SIZE]), centerMarkCss(options[CENTER_MARK_SIZE]), cornerMarkCss(options[CORNER_MARK_SIZE])].filter(Boolean).join("\n");
-  }
-  var buildHaloCss = (options) => haloCss(options[MARK_HALO], options[HALO_STRENGTH]) || "";
-  var buildBoardCss = (options) => buildCss({ ...options, [MARK_HALO]: 0 });
 
   // src/ui-tweaks/halo.js
   var PAINT_STYLES = ["display", "visibility", "opacity", "fill", "fill-opacity", "stroke", "stroke-width", "stroke-opacity", "stroke-linecap", "stroke-linejoin", "paint-order"];
@@ -2260,7 +2267,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
       });
     }
     const minimapOf = createMinimap(guard, { options: () => options });
-    let refreshMinimap = () => {
+    let updateMinimap = () => {
     };
     let recentreBoard = () => {
     };
@@ -2274,7 +2281,9 @@ ${editor} .${prefix}divider { margin-left: 0; }
       for (const name of SIZE_NAMES) shown[name] = draft[name];
       writeBoardStyle(shown);
       const copiesWanted = Boolean(shown[MARK_HALO]) && !digitHalo.off;
-      if (copiesWanted !== (document.getElementById(HALO_LAYER_ID) !== null)) watchHaloCopies(copiesWanted, digitHalo);
+      if (copiesWanted === (document.getElementById(HALO_LAYER_ID) !== null)) return;
+      watchHaloCopies(copiesWanted, digitHalo);
+      updateMinimap();
     }
     function applyOptions(next) {
       const rightDragTurnedOn = next.rightDrag && !options.rightDrag;
@@ -2283,7 +2292,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
       writeBoardStyle();
       watchHaloCopies(Boolean(next[MARK_HALO]) && !digitHalo.off, digitHalo);
       applyLetterKeys(next);
-      refreshMinimap();
+      updateMinimap();
     }
     const turnsOnLargePuzzle = (next) => {
       if (next.minimap && !options.minimap) minimap.runInDialog(() => Framework.setSetting(LARGE_PUZZLE, true));
@@ -2292,6 +2301,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
     skips.digitHalo = () => {
       writeBoardStyle();
       watchHaloCopies(false, digitHalo);
+      updateMinimap();
     };
     const dialogs = guard.dialogsFor(settingsEntry);
     const savedOptionsStore = guard.storeFor(saved);
@@ -2488,7 +2498,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
         saveOptions(savedOptionsStore, next);
         options = next;
       }
-      refreshMinimap = minimapOf.refresh;
+      updateMinimap = minimapOf.optionsChanged;
       minimapOf.start();
     }
     const start = () => {
@@ -2516,7 +2526,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
   }
 
   // src/ui-tweaks/ui-tweaks.js
-  var VERSION = "0.1.163";
+  var VERSION = "0.1.165";
   var pageSkips = {};
   var FEATURES = {
     saved: { label: "saved options", needs: { "Framework.getData": "function" } },

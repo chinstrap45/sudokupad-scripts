@@ -13,6 +13,8 @@ import { settle } from '../settle.mjs'
 const SCRIPT_FILE = 'ui-tweaks.user.js'
 const DIALOG = UI_TWEAKS_DIALOG
 const MAP = '#ui-tweaks-minimap'
+const HALO_LAYER = '#ui-tweaks-halo-layer'
+const HALO_SLIDER = `${DIALOG} input[data-option="markHalo"]`
 const BOX = `${MAP} .ui-tweaks-minimap-box`
 // SudokuPad draws the recorded puzzle at 0.64 of its own size in a window this small, so it is scaled down to fit and can be zoomed.
 const SCALED_DOWN = { width: 700, height: 500 }
@@ -115,6 +117,7 @@ describe('the map while the board is zoomed', { concurrency: false }, () => {
 })
 
 const picture = (p) => p.locator(`${MAP} canvas`).evaluate((canvas) => canvas.toDataURL())
+const lastEmptyCell = (p) => p.evaluate(() => Framework.app.puzzle.cells.filter((c) => !c.given && !c.propGet('normal')).map((c) => [c.row, c.col]).pop())
 const canvasShown = (p) => p.locator(`${MAP} canvas`).isVisible()
 // A given is black and an entered digit blue.
 const inkOver = async (p, [row, col]) => {
@@ -264,7 +267,7 @@ describe('the picture follows the board', { concurrency: false }, () => {
 
   it('a map that opens after changes made while it was hidden shows the current board', async () => {
     // A cell with no given and no entry, which the cases before this one have not filled: a given's own ink would pass the check with no entry made.
-    const [row, col] = await p.evaluate(() => Framework.app.puzzle.cells.filter((c) => !c.given && !c.propGet('normal')).map((c) => [c.row, c.col]).pop())
+    const [row, col] = await lastEmptyCell(p)
     const empty = await inkOver(p, [row, col])
     assert.equal(empty < 10, true, `the picture has no ink over the empty cell: ${empty}`)
     await wheel(p, 100)
@@ -311,6 +314,55 @@ for (const [title, saved] of /** @type {[string, Record<string, string>][]} */ (
     })
   })
 }
+
+describe('with a digit halo set', { concurrency: false }, () => {
+  let context, p
+  before(async () => {
+    ;({ context, p } = await open({ saved: { ...SAVED_ON, UiTweaks_markHalo: '4' } }))
+    await zoomIn(p)
+    await p.locator(MAP).waitFor()
+    await settle(() => canvasShown(p), true)
+    await p.locator(HALO_LAYER).waitFor({ state: 'attached' })
+  })
+  after(async () => { await context.close() })
+  closeDialogsAFailedCaseOpens(() => p)
+
+  it('an idle page draws no new pictures: the halo and the map do not redraw each other', async () => {
+    await countDraws(p)
+    const drawnInASecond = async () => {
+      const before = (await draws(p)).calls
+      await p.waitForTimeout(1000) // nobody touches the page
+      return (await draws(p)).calls - before
+    }
+    // The opening redraws may still be running in the first of them.
+    assert.equal(await settle(drawnInASecond, 0), 0)
+  })
+
+  it('a change to the halo setting still draws the map again', async () => {
+    await countDraws(p)
+    await useDialog(p, () => p.locator(HALO_SLIDER).fill('8'))
+    assert.equal(await settle(async () => (await draws(p)).calls > 0, true), true)
+  })
+
+  it('the slider dragged to Off draws it before Save, and Cancel draws it again', async () => {
+    await countDraws(p)
+    await openScriptDialog(p, 'UI Tweaks', DIALOG)
+    await p.locator(HALO_SLIDER).fill('0')
+    await p.locator(HALO_LAYER).waitFor({ state: 'detached' })
+    assert.equal(await settle(async () => (await draws(p)).calls > 0, true), true, 'after Off')
+    await countDraws(p)
+    await closeDialogWith(p, 'Cancel', DIALOG)
+    await p.locator(HALO_LAYER).waitFor({ state: 'attached' })
+    assert.equal(await settle(async () => (await draws(p)).calls > 0, true), true, 'after Cancel')
+  })
+
+  it('a digit entered still draws it', async () => {
+    const [row, col] = await lastEmptyCell(p)
+    const empty = await inkOver(p, [row, col])
+    await enter(p, row, col, '9')
+    assert.equal(await settle(async () => (await inkOver(p, [row, col])) > empty + 20, true), true)
+  })
+})
 
 describe('a wait of 500 ms', { concurrency: false }, () => {
   it('redraws once for a run of quick entries', async () => {

@@ -105,9 +105,9 @@ export function runPage (guard, { version: scriptVersion, skips }) {
     })
   }
 
-  // The minimap reads the options at each call; its `refresh` is put here once Large Puzzle UI is there.
+  // The minimap reads the options at each call; its `optionsChanged` is put here once Large Puzzle UI is there.
   const minimapOf = createMinimap(guard, { options: () => options })
-  let refreshMinimap = () => {}
+  let updateMinimap = () => {}
 
   // The board is put at the centre when the option comes on with Large Puzzle UI at zoom 1, since no right-drag can then do it.
   let recentreBoard = () => {}
@@ -127,7 +127,9 @@ export function runPage (guard, { version: scriptVersion, skips }) {
     // The style comes first: copies made before SudokuPad's own stroke is off would keep it.
     writeBoardStyle(shown)
     const copiesWanted = Boolean(shown[MARK_HALO]) && !digitHalo.off
-    if (copiesWanted !== (document.getElementById(HALO_LAYER_ID) !== null)) watchHaloCopies(copiesWanted, digitHalo)
+    if (copiesWanted === (document.getElementById(HALO_LAYER_ID) !== null)) return
+    watchHaloCopies(copiesWanted, digitHalo)
+    updateMinimap()
   }
 
   function applyOptions (next) {
@@ -137,7 +139,7 @@ export function runPage (guard, { version: scriptVersion, skips }) {
     writeBoardStyle()
     watchHaloCopies(Boolean(next[MARK_HALO]) && !digitHalo.off, digitHalo)
     applyLetterKeys(next)
-    refreshMinimap()
+    updateMinimap()
   }
 
   // Switching the minimap on switches on SudokuPad's Test Large Puzzle UI, which it needs. In a dialog action, so a refusal goes back to the dialog.
@@ -149,6 +151,7 @@ export function runPage (guard, { version: scriptVersion, skips }) {
   skips.digitHalo = () => {
     writeBoardStyle()
     watchHaloCopies(false, digitHalo)
+    updateMinimap()
   }
   const dialogs = guard.dialogsFor(settingsEntry)
   // Save and Copy go through the store of the feature that reads the options at startup (lib/settings-dialog.js).
@@ -359,7 +362,7 @@ export function runPage (guard, { version: scriptVersion, skips }) {
       saveOptions(savedOptionsStore, next)
       options = next
     }
-    refreshMinimap = minimapOf.refresh
+    updateMinimap = minimapOf.optionsChanged
     minimapOf.start()
   }
 
