@@ -138,10 +138,11 @@ export const withoutUndoMarks = (entries, pen) => entries.filter((entry) => !ent
 export const undoDepth = (page) => page.evaluate(() => Framework.app.puzzle.undoStack.length)
 
 // Presses Undo until the undo stack is empty, each press changing its depth. The first Undo after a Restart brings the board from before it back, which grows the stack.
-/** @param {Page} page */
-export async function undoAll (page) {
+// `press` makes one press (by default a click on the button); a press that changes nothing fails the step.
+/** @param {Page} page @param {() => Promise<unknown>} [press] */
+export async function undoAll (page, press = () => page.click('#control-undo')) {
   for (let now = await undoDepth(page); now > 0; now = await undoDepth(page)) {
-    await page.click('#control-undo')
+    await press()
     assert.equal(await settle(async () => (await undoDepth(page)) !== now, true), true, 'an undo changes the undo stack')
   }
 }

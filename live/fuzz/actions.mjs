@@ -11,7 +11,7 @@
 //   env.clearControls()                      no Text Anywhere note covers a button when an action starts: it drags one off any button it covers, finishing an open one first, as a player does, and says whether it did; throws when one stays covered
 //   env.useNotes()                           picks Text Anywhere's tool
 //   env.turnPenPage()  env.undo()  env.redo()  env.clickColorMode()
-//   env.undoAll()                            presses Undo until the undo stack is empty
+//   env.undoAll()                            Ctrl+Z stands in for a step where a note covers the button; Undo covered by anything else fails
 //   env.extrasSettings({ arrowSpacing, dash, thickness }, save)   opens Pen Tool Extras' settings dialog, sets the values it is given and presses Save or Cancel
 //   env.sliderPoint(name, fraction, keepTool) -> [x, y] | null   the page point `fraction` (0 to 1) along the track of slider `name` (`SLIDERS`), opening the tool that shows it; null for a pen slider the player hid in Pen Tool Extras' dialog.
 //                                            A note slider picks Text Anywhere's tool again unless `keepTool` is true, which ends a selection, so a note chosen stays chosen only with it

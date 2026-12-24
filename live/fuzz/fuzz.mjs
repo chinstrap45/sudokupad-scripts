@@ -260,7 +260,11 @@ function envFor (p, puzzle, { beforeReload, reads }) {
     },
     undo: () => reach.press('#control-undo'),
     redo: () => reach.press('#control-redo'),
-    undoAll: () => undoAll(p),
+    // A note that an Undo puts back over the button (the drag that cleared it is on the stack) is passed with Ctrl+Z, as a player would; a cover that is no note fails the step (#1905).
+    undoAll: () => undoAll(p, async () => {
+      if (await reach.underNote('#control-undo')) await p.keyboard.press('Control+z')
+      else await reach.press('#control-undo')
+    }),
     clickColorMode: () => reach.press(COLOR_BUTTON),
     holdColorMode: async (drift) => {
       const { x, y } = await buttonPoint(p)

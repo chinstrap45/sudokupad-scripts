@@ -242,6 +242,20 @@ const rulesPage = (over = [], on = () => {}) => {
   return page
 }
 
+describe('underNote', () => {
+  const under = (...elements) => reach(fakePage(elements)).underNote('#b')
+
+  it('is true for a target a note covers whole, false for one it leaves a part of (#1905)', async () => {
+    assert.equal(await under(box('#b', 500, 500, 10, 10), note(490, 490, 40, 40)), true)
+    assert.equal(await under(box('#b', 500, 500, 10, 10), note(490, 490, 12, 40)), false)
+  })
+
+  it('is false for a target something other than a note covers, and for one not on the page', async () => {
+    assert.equal(await under(box('#b', 500, 500, 10, 10), box('#stray', 490, 490, 40, 40)), false)
+    assert.equal(await under(), false)
+  })
+})
+
 describe('hover', () => {
   it('goes to the middle of a target that shows, and says it did', async () => {
     const page = rulesPage()
