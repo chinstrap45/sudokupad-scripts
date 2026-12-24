@@ -11,12 +11,10 @@ import { textNote } from './notes-store.js'
 import { ABOVE_NOTES, NOTE_ELEMENT, boardMap, boardSize, eventPoint, holdCursor, markScrolling, notesLayer, overControl } from './page.js'
 import { PANEL } from './styles.js'
 
-// The note open for typing.
 /** @param {import('./types.js').Deps} deps */
 export function createTextBox ({ textTool, state, parts }) {
   let endedByEnter = false
-  // Restyles the open note and puts the handles on its corners. The note is shown moved in from the window's edge when its box would cross it: the view of it,
-  // `textBox.shift`, is a translation of its element, and its note's point is never changed.
+  // The open note is shown moved in from the window's edge when its box would cross it: `textBox.shift` translates its element, and its note's point is never changed.
   function showTextBox (map) {
     if (!map) return
     const { element, note } = state.textBox
@@ -33,7 +31,7 @@ export function createTextBox ({ textTool, state, parts }) {
     parts.board.showSelection(map)
     showEdgeCursor(state.hoverPoint)
   }
-  // A new note starts at screen point `point`: its first line's middle is on the point, so its stored point is a half line up.
+  // A new note's first line has its middle on screen point `point`, so its stored point is a half line up.
   function newNote (point, map) {
     const size = textSizeFor(newNoteWidth(state.look.width, boardSize()))
     const placed = placedNote(textNote(map.toBoard(point), '', state.color, size, state.background, state.look.opacity), point, map)
@@ -55,7 +53,7 @@ export function createTextBox ({ textTool, state, parts }) {
     range.setEnd(caret.node, caret.offset)
     return range.toString().length
   }
-  // The note is typed in place: `index` names the text to reopen, with the caret at screen point `point` (the end of its text with none), or -1 for a new one starting at `point`. Opening a note ends the selection.
+  // `index` names the text to reopen, with the caret at screen point `point` (the end of its text with none), or -1 for a new note starting at `point`. Opening a note ends the selection.
   function openText (index, point) {
     parts.keyHolds.endHolds()
     const map = boardMap()
@@ -63,7 +61,7 @@ export function createTextBox ({ textTool, state, parts }) {
     parts.noteList.setNotesHidden(false)
     state.selected = []
     const note = index === -1 ? newNote(point, map) : { ...state.puzzleNotes[index] }
-    // The note the solver double-clicked shows its text without markers, and the open one shows them, so the caret is worked out against the closed one before it goes.
+    // The closed note shows its text without markers and the open one with them, so the caret is worked out against the closed one before it goes.
     const closed = index === -1 ? null : note[NOTE_ELEMENT]
     const shownIndex = closed && point ? shownCaretIndex(closed, point) : null
     const shownText = closed?.textContent
@@ -115,7 +113,7 @@ export function createTextBox ({ textTool, state, parts }) {
     state.textBox.swapCaret = replaceTypedSymbol()
     splitTypingUndo()
   }
-  // A symbol the last typed character completed is typed over with its sign, as an insertion, so the caret stays after it and the browser's Undo can give the typed characters back.
+  // A completed symbol is typed over with its sign as an insertion, so the caret stays after it and the browser's Undo can give the typed characters back.
   function replaceTypedSymbol () {
     const selection = window.getSelection()
     const { anchorNode, anchorOffset } = selection
@@ -166,7 +164,7 @@ export function createTextBox ({ textTool, state, parts }) {
   // keeps it. The notes in memory are not changed: finishing the note decides them.
   const OPEN_NOTE_SAVE_MS = 500
   let openNoteSaveTimer
-  // What the open note's text becomes when it closes. A last word `sum` becomes a sigma before the trailing spaces go, so a sigma the typist undid stays the word.
+  // A last word `sum` becomes a sigma before the trailing spaces go, so a sigma the typist undid stays the word.
   function closingText ({ index, element }) {
     const typed = typedText(element)
     return typed === (index === -1 ? '' : state.puzzleNotes[index].text) ? typed : closedText(closedSymbols(typed))
@@ -211,8 +209,8 @@ export function createTextBox ({ textTool, state, parts }) {
     if (back && Framework.app.tool === TOOL_NAME) Framework.app.changeTool(back)
     return left
   }
-  // A double click on a note's drawn text opens the note from any other tool, and is SudokuPad's no more: SudokuPad's own double click selects the cells like the one pressed. The first
-  // press of the double click went to SudokuPad as a single click; its second is taken here, in the capture phase before SudokuPad's listeners.
+  // A double click on a note's drawn text opens the note from any other tool, in place of SudokuPad's own double click (which selects the cells like the one pressed). The first
+  // press went to SudokuPad as a single click; the second is taken here, in the capture phase before SudokuPad's listeners.
   function openNoteOnDoubleClick (event) {
     if (event.button !== PRIMARY_BUTTON || event.detail < 2 || state.textBox || Framework.app.tool === TOOL_NAME || !notesLayer() || overControl(event)) return
     if (!(event.target instanceof window.Element) || event.target.closest(ABOVE_NOTES)) return
@@ -221,15 +219,14 @@ export function createTextBox ({ textTool, state, parts }) {
     if (index === -1) return
     event.preventDefault()
     event.stopImmediatePropagation()
-    // The tool the solver is in, not the one a held Shift or Ctrl has switched to for as long as it is held.
+    // The tool the solver is in, not one a held Shift or Ctrl has switched to.
     const before = Framework.app.prevTool || Framework.app.tool
     Framework.app.changeTool(TOOL_NAME)
     openText(index, point)
     state.returnTool = before
   }
-  // SudokuPad's key listeners are on the document and the window, and its App's in the document's capture phase, so
-  // a key typed in the box is stopped in the window's capture phase, before them all. Its default is left alone, so
-  // the note types, edits, pastes and composes as any editable text does, and F5 does what it does anywhere.
+  // SudokuPad's key listeners are on the document and the window, its App's in the document's capture phase, so a key typed in the box is stopped in the window's capture
+  // phase, before them all. Its default is left alone, so the note types, edits, pastes and composes as any editable text does, and F5 still reloads.
   function keepBoxKeys (event) {
     // The Enter that closed a note is released after the box is gone, and SudokuPad would end the selection on it. A key
     // pressed since means that release never came (a Mac sends no keyup for a key released under Cmd).
@@ -267,7 +264,7 @@ export function createTextBox ({ textTool, state, parts }) {
     forgetPress()
     // A press a layer has claimed (leaving color edit mode) is that layer's, and leaves the open note open.
     if (pressIsClaimed() || !state.textBox || state.textBox.element.contains(event.target) || parts.board.isHandle(event.target) || isPanelControl(event.target)) return
-    // A left press on another note goes on to select it, and to drag it. So does one on the open note's edge, on the note as it closes: its closed box is not the open one's
+    // A left press on another note goes on to select and drag it. So does one on the open note's edge, on the note as it closes: its closed box is not the open one's
     // (trailing blank lines go, and the open one may be shifted clear of the window's edge), so it is not looked for again by position.
     const left = event.button === PRIMARY_BUTTON
     const onEdge = left && onOpenEdge(eventPoint(event))
@@ -290,8 +287,7 @@ export function createTextBox ({ textTool, state, parts }) {
     if (over !== edgeCursor) holdCursor(over ? 'move' : null)
     edgeCursor = over
   }
-  // A press on a panel button keeps the focus in the open note, so its caret stays. A slider takes the focus, and the note gets it back when the
-  // pointer is released, even when the slider did not move.
+  // A press on a panel button keeps the focus in the open note, so its caret stays. A slider takes the focus, and the note gets it back at the release, even when the slider did not move.
   function keepNoteFocus (event) {
     if (state.textBox && isPanelControl(event.target) && !event.target.closest(`.${SLIDERS_CLASS} input`)) event.preventDefault()
   }

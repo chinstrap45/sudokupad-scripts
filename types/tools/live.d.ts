@@ -1,5 +1,5 @@
 // Members and page globals that only live/ and test/ reach. Only the tools project (tsconfig.tools.json) includes this file, so a script
-// that reads one of them still fails its own check. What a SudokuPad member holds is SudokuPad's, and stays `any`.
+// that reads one of them still fails its own check.
 
 interface SudokuPadApp {
   getReplay: any
@@ -21,7 +21,6 @@ interface SudokuPadFramework {
   throttledSaveSettings: any
 }
 
-// SudokuPad's own globals that a check reaches for.
 declare const loadFPuzzle: any
 
 // The DOM turns a number into its string, and the checks' planted art passes one.

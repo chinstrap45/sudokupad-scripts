@@ -1,7 +1,6 @@
 name: CI
 
-# One run per push (#1027): a push to a pull request branch also fires `push`, which doubled every run, so `push` is dev only and the pull
-# request's own run is the one that reports.
+# `push` is dev only: a push to a pull request branch fires both events, which doubled every run.
 on:
   push:
     branches: [dev]
@@ -10,8 +9,8 @@ on:
 permissions:
   contents: read
 
-# A new push to a pull request makes the run on its old head worthless. A run on dev is never cancelled: each dev commit has a group of its own (its sha),
-# since GitHub keeps one waiting run per group and cancels an older waiting one even with cancel-in-progress off, which would leave a commit with no verdict.
+# A pull request's older run is cancelled. Each dev commit has its own group (its sha): GitHub cancels an older waiting run in a
+# group even with cancel-in-progress off, which would leave a commit with no verdict.
 concurrency:
   group: ci-${{ github.event.pull_request.number || github.sha }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
@@ -23,12 +22,12 @@ jobs:
     steps:
       - uses: actions/checkout@v6
         with:
-          # test/version-bump.test.js compares each changed *.user.js @version with the one where work lands (landing-ref.js), so it needs the history.
+          # test/version-bump.test.js compares each changed @version with the one where work lands (landing-ref.js), so it needs the history.
           fetch-depth: 0
       - uses: ./.github/actions/setup-repo
       # shellcheck is installed, never downloaded while a check runs (Chris, 2026-11-24): ubuntu-latest ships it, and test/shellcheck.test.js fails when it is missing.
       - run: shellcheck --version
-      # A change to a script carries a changelog line in a commit message (spec #1761): a pull request has the messages, a push to dev is the squash of one already checked.
+      # A script change carries a changelog line in a commit message. Pull requests only: a push to dev is the squash of one already checked.
       - run: node changelog-check.js "origin/$BASE_REF"
         if: ${{ github.event_name == 'pull_request' }}
         env:

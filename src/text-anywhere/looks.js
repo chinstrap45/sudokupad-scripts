@@ -15,7 +15,6 @@ export const SLIDER_LOOKS = {
   [OPACITY_SLIDER]: { name: 'opacity', shown: 'opacityShown', label: OPACITY_LABEL, range: OPACITY_RANGE, read: readOpacity, change: (value) => (note) => ({ ...note, opacity: value }) }
 }
 
-// The color and look choices: what a choice changes, and what is saved of it.
 /** @param {import('./types.js').Deps} deps */
 export function createLooks ({ boardNotes, presets, savedData, state, parts }) {
   function changeOpen (change) {

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad UI Tweaks
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.1.162
+// @version      0.1.163
 // @author       ChinStrap
 // @description  Small changes to SudokuPad, each chosen in a settings dialog.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/ui-tweaks.html
@@ -318,8 +318,7 @@ ${stack}`;
           if (page) showNotice();
           offListeners.forEach((listener) => listener());
         },
-        // For a `late` feature: runs `fn` once its internals are there; if LATE_WAIT_MS passes without them, turns the feature off. Poll on a
-        // timer, since SudokuPad announces no event when a feature file has loaded.
+        // For a `late` feature: runs `fn` once its internals are there, or turns the feature off after LATE_WAIT_MS. Polled, since SudokuPad announces no event when a feature file has loaded.
         async whenPresent(fn) {
           const lacking = () => lackingInternals({ [featureName]: declared }, currentRoots());
           const patience = currentRoots().app === void 0 ? 0 : LATE_WAIT_MS;
@@ -824,12 +823,10 @@ ${stack}`;
     const tools = `.${prefix}tools`;
     return [
       `.${prefix}title-row { display: flex; align-items: center; gap: 12px; }`,
-      // The name takes the room, so the buttons sit at the right end.
       `.${prefix}title-row > span:first-child { flex: 1; }`,
       `${tools} { display: flex; align-items: center; gap: 4px; }`,
       `.${prefix}off-note { margin: 6px 0; font-size: .85rem; color: ${TITLE_MUTED}; }`,
       `.${prefix}off-note:empty { display: none; }`,
-      // SudokuPad styles a dialog's buttons by tag, so each of these is forced.
       `${tools} button { ${BARE_BUTTON} display: inline-flex !important; align-items: center; gap: 4px; padding: 4px 6px !important; font-size: .8rem !important; font-weight: 400 !important; line-height: 1 !important; color: ${TITLE_MUTED} !important; border-radius: 6px !important; }`,
       `${tools} button:hover { background: ${DIALOG_TOOLS_HOVER} !important; }`,
       `${tools} button:focus-visible { outline: 2px solid ${SUDOKUPAD_PURPLE} !important; outline-offset: 0; }`,
@@ -2187,7 +2184,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
   var SWITCH_ROWS_TITLE = sectionTitle("Keys and buttons");
   var MINIMAP_OPTION = OPTIONS.find((option) => option.id === MINIMAP_OPTION_ID);
   var MINIMAP_ROWS = `<div class="${CLASS_PREFIX}minimap-section">` + sectionTitle("Minimap") + optionRow(MINIMAP_OPTION) + `<small class="${CLASS_PREFIX}minimap-note" data-minimap-note></small>` + choiceRow(MINIMAP_CORNER, "Corner", "The map sits in this corner of the window. The top corners are below the top bar.", MINIMAP_CORNERS.map((corner) => [corner, MINIMAP_CORNER_LABELS[corner]])) + sliderRow(MINIMAP_SIZE, MINIMAP_SIZE_LABEL, "The map's longer side, in px. It shrinks to fit a small window.") + "</div>";
-  var BOARD_TEXT_ROWS = sectionTitle("Board text") + `<div class="${CLASS_PREFIX}sample-holder"></div>` + sliderRow(MARK_HALO, MARK_HALO_LABEL, "An outline in SudokuPad's outline color behind every number on the board (givens, entered digits, center and corner marks, cage totals and the text of overlays and underlays), so they read on colored cells. While it is on, SudokuPad's own outline is off on that text. Larger sizes cost more on big puzzles.") + sliderRow(HALO_STRENGTH, HALO_STRENGTH_LABEL, "How solid the halo is. Lower is fainter.") + sliderRow(DIGIT_SIZE, "Digit size", "Bigger givens and entered digits. A custom puzzle font keeps its own size.") + sliderRow(CENTER_MARK_SIZE, "Center mark size", "Bigger center marks. A mark stops growing where it would run past its cell.") + sliderRow(CORNER_MARK_SIZE, "Corner mark size", "Bigger corner marks. They stay in their cell but may overlap each other or a center mark.") + // The note explains the *, so it shows only while an option is starred.
+  var BOARD_TEXT_ROWS = sectionTitle("Board text") + `<div class="${CLASS_PREFIX}sample-holder"></div>` + sliderRow(MARK_HALO, MARK_HALO_LABEL, "An outline in SudokuPad's outline color behind every number on the board (givens, entered digits, center and corner marks, cage totals and the text of overlays and underlays), so they read on colored cells. While it is on, SudokuPad's own outline is off on that text. Larger sizes cost more on big puzzles.") + sliderRow(HALO_STRENGTH, HALO_STRENGTH_LABEL, "How solid the halo is. Lower is fainter.") + sliderRow(DIGIT_SIZE, "Digit size", "Bigger givens and entered digits. A custom puzzle font keeps its own size.") + sliderRow(CENTER_MARK_SIZE, "Center mark size", "Bigger center marks. A mark stops growing where it would run past its cell.") + sliderRow(CORNER_MARK_SIZE, "Corner mark size", "Bigger corner marks. They stay in their cell but may overlap each other or a center mark.") + // The note explains the *.
   (SLOW_OPTIONS.length ? `<small class="${CLASS_PREFIX}slow-note">${SLOW_NOTE}</small>` : "");
   var COLOR_PAGE_ROWS = sectionTitle("Color pages") + `<div class="${CLASS_PREFIX}option"><button type="button" data-color-page="add">Add color page</button> <button type="button" data-color-page="remove">Remove last added page</button><small>A page of nine more cell colors, after SudokuPad's three. Recolor a page with SudokuPad's Alt edit mode.</small></div>`;
   var dialogBody = () => layout(
@@ -2519,7 +2516,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
   }
 
   // src/ui-tweaks/ui-tweaks.js
-  var VERSION = "0.1.162";
+  var VERSION = "0.1.163";
   var pageSkips = {};
   var FEATURES = {
     saved: { label: "saved options", needs: { "Framework.getData": "function" } },

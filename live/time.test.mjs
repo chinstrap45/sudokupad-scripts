@@ -1,6 +1,4 @@
-// The pure parts of `node live/time.mjs` (live/time.mjs, #1156): the median of the runs, the scripts it injects at document-idle,
-// and the baseline file (perf-baseline.json) that names the script and each metric it prints. Blind to real SudokuPad: the timing itself
-// needs a live page, so it runs in the nightly watch and no test here times anything.
+// Blind to real SudokuPad: the timing itself needs a live page, so it runs in the nightly watch and no test here times anything.
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'

@@ -17,7 +17,7 @@ import { watchHaloCopies } from './halo.js'
 import { sampleBoardSvg, fitCageLabelBox } from './sample.js'
 import { DIALOG_ID, DIALOG_STYLE_ID, DIALOG_CSS, dialogBody } from './dialog-rows.js'
 
-// Starts the script on a SudokuPad page: `guard` is the entry's, `skips` is filled with what a feature's failure undoes (`FEATURES`' `onSkip`s).
+// `guard` is the entry's; `skips` is filled with what a feature's failure undoes (`FEATURES`' `onSkip`s).
 /**
  * @param {ReturnType<typeof import('../../lib/sudokupad.js').createGuard>} guard
  * @param {{ version: string, skips: Record<string, () => void> }} entry
@@ -119,7 +119,7 @@ export function runPage (guard, { version: scriptVersion, skips }) {
     writeStyle(HALO_STYLE_ID, buildHaloCss(wanted))
   }
 
-  // The dialog's size sliders show on the board while they are dragged: the saved options with the draft's sizes, until the dialog closes (#1730).
+  // The dialog's size sliders show on the board while they are dragged: the saved options with the draft's sizes, until the dialog closes.
   function previewSizes (draft) {
     const shown = { ...options }
     for (const name of SIZE_NAMES) shown[name] = draft[name]
@@ -225,7 +225,7 @@ export function runPage (guard, { version: scriptVersion, skips }) {
       else field(name).checked = draft[name]
       if (name === MINIMAP_OPTION_ID) showMinimapNote()
     }
-    // The note under the minimap's switch: what Test Large Puzzle UI being off means for it. A minimap that has turned itself off reads as the setting on: its own notice bar says so.
+    // A minimap that has turned itself off reads as the setting on: its own notice bar says so.
     const showMinimapNote = () => {
       const off = minimap.run(() => !Framework.getSetting(LARGE_PUZZLE), () => false)
       let text = ''
@@ -322,8 +322,8 @@ export function runPage (guard, { version: scriptVersion, skips }) {
     return false
   }
 
-  // SudokuPad's Large Puzzle UI zooms on `#board`'s own capture listener, which reads `deltaY` alone, so this window capture listener runs first: it
-  // keeps a plain wheel from reaching the board and passes a Shift+wheel on as a wheel event of its own (docs/research/large-puzzle-ui-right-drag.md).
+  // SudokuPad's Large Puzzle UI zooms on `#board`'s own capture listener, which reads `deltaY` alone, so this window capture listener runs first: it keeps a
+  // plain wheel from the board and passes a Shift+wheel on as its own wheel event (docs/research/large-puzzle-ui-right-drag.md).
   function listenForWheel () {
     let state = { rest: 0, at: 0 }
     window.addEventListener('wheel', (event) => wheel.run(() => {
@@ -351,7 +351,6 @@ export function runPage (guard, { version: scriptVersion, skips }) {
     }), { capture: true, passive: false })
   }
 
-  // The first load with the minimap chooses it once: on when Test Large Puzzle UI is already on, whatever the options saved.
   function startMinimap () {
     const first = firstMinimapChoice(savedOptionsStore.getData(MINIMAP_ASKED_KEY), Framework.getSetting(LARGE_PUZZLE))
     if (first.mark) savedOptionsStore.setData(MINIMAP_ASKED_KEY, true)

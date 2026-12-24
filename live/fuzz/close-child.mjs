@@ -1,6 +1,6 @@
-// One route scenario of `close.live.mjs`, in a process of its own, since what a late route callback does is end the process:
+// One route scenario of `close.live.mjs`, in its own process, since a late route callback ends the process:
 //   node live/fuzz/close-child.mjs <scenario>
-// All but `open-error` load a local server and no SudokuPad, and print the paths the server was asked for after the first load. Not a check itself.
+// All but `open-error` print the paths their local server was asked for after the first load. Not a check itself.
 import { createServer } from 'node:http'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { chromium } from 'playwright'

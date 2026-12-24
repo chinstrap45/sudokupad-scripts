@@ -7,7 +7,6 @@ const vm = require('node:vm')
 
 const SITE = join(__dirname, '..', 'site')
 
-// A minimal stand-in for the page, enough to run site/slides.js as it ships: classes, attributes, click handlers and text.
 const fakeElement = () => {
   const classes = new Set()
   const found = {}

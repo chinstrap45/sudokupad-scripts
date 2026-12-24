@@ -1,4 +1,3 @@
-// The mode button and its profile menu.
 import { MENU_ACTIVE_FILL, arrowMenu, arrowMenuCss } from '../../lib/arrow-menu.js'
 import { installBottomRowButton } from '../../lib/bottom-row.js'
 import { showButtonSwitch } from '../../lib/button-switch.js'
@@ -37,7 +36,7 @@ export const BUTTON_CSS = [
 ].join('\n')
 export const BUTTON_STYLE_ID = 'color-by-digit-button'
 
-// The button turns the cell coloring on and off, so it is off when that is.
+// The button switches the cell coloring, so it is off when that is.
 const buttonOffNote = ({ guard, coloring }) => guard.offNote([coloring])
 
 // SudokuPad gives the button the title it was added with and no aria-label.
@@ -51,7 +50,7 @@ export function labelButton (session) {
   nameToolButton(button, buttonLabel(modeWord(session.mode)), offNote)
 }
 
-// The palette can change after the button was drawn, so the icon is drawn from it again.
+// The palette can change after the button was drawn, so the icon is redrawn.
 export function redraw (session) {
   session.modeButton.run(() => {
     const icon = document.querySelector(`${BUTTON} .icon`)
@@ -63,10 +62,8 @@ export function redraw (session) {
 // The menu after a pick, fading out: no longer the open menu, so a click on the arrow or the button opens a new one.
 let leavingMenu = null
 let menuTimer = null
-// The button and its menu (lib/arrow-menu.js), built once the mode's actions are at hand.
 let buttonMenu = null
 
-// The open menu drawn again.
 export const redrawMenu = () => buttonMenu?.redraw()
 
 // An open menu shows the profile in force after an Undo or Redo that moved it.

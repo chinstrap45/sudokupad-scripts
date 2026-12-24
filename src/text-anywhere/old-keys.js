@@ -4,8 +4,7 @@ import { tableKeys } from '../../lib/settings-table.js'
 import { BACKGROUND_KEY, COLORS_KEY, COLOR_KEY, OLD_KEY_PREFIX, notesKey, oldKey } from './keys.js'
 import { LOOKS } from './saved-looks.js'
 
-// A value is copied as it was saved, unreadable or not, so its new key's reader applies lib/store.js's rule to it; a key already saved is never written.
-// False when the old value is still not saved under its new key: the store drops a write the browser refuses (a full localStorage).
+// Copies the saved value unparsed, so the new key's reader judges it. False when the browser refused the write (a full localStorage).
 function copyOldKey (store, key) {
   if (store.getData(key) !== null) return true
   const saved = store.getData(oldKey(key))
@@ -14,9 +13,8 @@ function copyOldKey (store, key) {
   return store.getData(key) !== null
 }
 
-// The puzzles' notes are copied only while the new index is unsaved, and the index last, once every puzzle's copy is saved: a puzzle cleared
-// since the copy is not brought back from its old notes, and a copy the browser refused is tried again at the next start. An old index that
-// cannot be read lists no puzzles: their notes stay under the old keys only.
+// The index is copied last, after every puzzle's notes: a saved index marks the copy done, so a refused write is retried at the next start and a puzzle
+// cleared since stays cleared. An unreadable old index lists no puzzles: their notes stay under the old keys.
 /** @param {Store} store */
 export function copyOldKeys (store) {
   for (const key of [COLOR_KEY, BACKGROUND_KEY, COLORS_KEY, ...tableKeys(LOOKS)]) copyOldKey(store, key)
@@ -31,8 +29,7 @@ export function copyOldKeys (store) {
   if (copied.every(Boolean)) copyOldKey(store, INDEX_KEY)
 }
 
-// Whether this install has saved any note, color choice or look, so one with no saved colors has been showing the pen colors. The index counts only with a
-// puzzle in it (or unreadable): SudokuPad's Restart saves an empty one on an install that has never had a note.
+// An empty index does not count as saved data: SudokuPad's Restart saves one on an install that has never had a note.
 /** @param {Pick<Store, 'getData'>} store */
 export function hasSavedData (store) {
   const saved = (key) => [key, oldKey(key)].map((name) => store.getData(name)).filter((value) => value !== null)

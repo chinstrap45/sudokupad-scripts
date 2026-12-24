@@ -16,7 +16,7 @@ function hintLayer () {
   return layerIn(HINT_LAYER_ID, true)
 }
 
-// SudokuPad draws the drag highlight inside the pen layer; it moves to the layer beside it, so the pen layer's opacity and outline do not touch it.
+// SudokuPad draws the drag highlight (`.penhint`, also the erase highlight) inside the pen layer; it moves to the layer beside it, so the pen layer's opacity and outline do not touch it.
 export function installHintLayer (runtime, tool) {
   const { steps } = runtime
   steps.dragHint.wrap(tool, 'drawLineHint', function (stock, ...args) {

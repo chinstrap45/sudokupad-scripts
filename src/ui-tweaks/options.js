@@ -13,7 +13,7 @@ export const OPTIONS = [
   { id: 'wheelMode', key: 'UiTweaks_wheelMode', label: 'Mouse wheel changes mode', hint: 'Over the board or the tool buttons, the wheel selects the next or previous tool button, wrapping round. With Test Large Puzzle UI on, Shift+wheel zooms the board instead.', default: false },
   { id: MINIMAP_OPTION_ID, key: 'UiTweaks_minimap', label: 'Minimap when zoomed in', hint: 'With SudokuPad\'s Test Large Puzzle UI on and the board zoomed in, a small picture of the whole board sits in a corner of the window, with a box round the part on screen. Press it to move the board there. Turning this on turns on Test Large Puzzle UI.', default: false }
 ]
-// The size rows are sliders (#1730): each range holds every step an earlier pulldown offered, so a saved value still reads as it is.
+// The size rows are sliders: each range holds every step an earlier pulldown offered, so a saved value still reads as it is.
 const stepsOf = ({ min, max, step }) => Array.from({ length: (max - min) / step + 1 }, (_, i) => min + i * step)
 const MARK_RANGE = { min: 100, max: 150, step: 5 }
 export const SIZE_RANGES = {
@@ -58,7 +58,7 @@ const CENTER_MARK_SIZE_KEY = 'UiTweaks_centerMarkSize'
 const CORNER_MARK_SIZE_KEY = 'UiTweaks_cornerMarkSize'
 const savedMarkSize = (data) => (MARK_SIZES.includes(data) ? data : undefined)
 
-// The minimap's longer side in px, and the window corner it sits in (#1711). The corners are in minimap-geometry.js.
+// The minimap's longer side in px, and the window corner it sits in.
 export const MINIMAP_SIZE = 'minimapSize'
 export const MINIMAP_SIZE_LABEL = 'Minimap size'
 export const MINIMAP_SIZES = stepsOf(SIZE_RANGES.minimapSize)
@@ -72,8 +72,8 @@ const savedMinimapCorner = (data) => (MINIMAP_CORNERS.includes(data) ? data : un
 // The names of the options the dialog shows as a pulldown.
 export const CHOICE_NAMES = [MINIMAP_CORNER]
 
-// Whether the minimap was chosen for the user once already, kept apart from the options: an option at its default saves no key, so a missing
-// option key cannot tell "never asked" from "switched off". It is no option row, so Copy settings leaves it out and Restore defaults keeps it.
+// Whether the minimap was chosen for the user once already. Apart from the options: an option at its default saves no key, so a missing key cannot tell "never asked" from
+// "switched off". No option row, so Copy settings leaves it out and Restore defaults keeps it.
 export const MINIMAP_ASKED_KEY = 'UiTweaks_minimapAsked'
 
 // What the first load with the minimap does: the choice is made once, from SudokuPad's Test Large Puzzle UI at that moment. `asked` is the saved marker.

@@ -14,7 +14,6 @@ const HELD_MS = 900
 
 const browser = useBrowser()
 
-// Each gesture that changes a note adds one undo mark, however many saves it made; Undo takes the gesture back to the notes before it and Redo brings it back.
 describe('Text Anywhere\'s gestures are one undo mark each', { concurrency: false }, () => {
   let context, p, errors
 
@@ -49,7 +48,6 @@ describe('Text Anywhere\'s gestures are one undo mark each', { concurrency: fals
     return [x + width / 2, y + height / 2]
   }
 
-  // Runs `gesture` on a planted note and checks the one mark, the saved notes, Undo and Redo.
   const oneMark = async (gesture, { setup = selectNote, text = '15' } = {}) => {
     await plant(text)
     await setup()
@@ -94,7 +92,6 @@ describe('Text Anywhere\'s gestures are one undo mark each', { concurrency: fals
       await p.mouse.move(x + 60, y + 30, { steps: 10 })
       await p.mouse.up()
     })
-    // The resized note is selected after the redo: a double click on a handle puts its size back.
     await selectNote()
     const marks = await markCount()
     const start = await notes()

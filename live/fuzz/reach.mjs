@@ -17,8 +17,7 @@ const FRACTIONS = [0.5, 0.35, 0.65, 0.2, 0.8, 0.08, 0.92]
 // Fractions of a button's box: its centre, and where `buttonPoint` presses (the Auto Color Cells hold, clear of the arrow).
 const PRESS_POINTS = [[0.5, 0.5], [0.3, 0.6]]
 
-// Runs in the page. null for a target that is not laid out; else whether it is `shown`, the `middle` of its box, and `point`, the place nearest the middle of its part in the window where it is the topmost
-// element (null when there is none, and `underNote` says whether that is because notes cover the part in the window; any other cover is a script's fault). `offset` is `point` from the corner Playwright counts a click's position from.
+// Runs in the page. null for a target that is not laid out; else whether it is `shown`, the `middle` of its box, and `point`: the place nearest the middle of its part in the window where it is the topmost element, or null when there is none (`underNote` says whether notes are what cover it; any other cover is a script's fault). `offset` is `point` from the corner Playwright counts a click's position from.
 const READ_TARGET = (el, [fractions, layer]) => {
   if (el.getClientRects().length === 0) return null
   const box = el.getBoundingClientRect()
@@ -47,12 +46,11 @@ const COVERED_BUTTON_NOTE = ([layer, notes, open, pressPoints, nudged]) => {
     const b = handle.getBoundingClientRect()
     return x >= b.left && x < b.right && y >= b.top && y < b.bottom
   })
-  // The points an action presses on each button: its centre, and the Auto Color Cells hold's (`buttonPoint`), which a note over it only takes (#1015).
   const buttons = [...document.querySelectorAll('button, [id^="control-"]')].flatMap((button) => {
     const box = button.getBoundingClientRect()
     return box.width === 0 || box.height === 0 ? [] : [{ button, points: pressPoints.map(([fx, fy]) => [box.x + box.width * fx, box.y + box.height * fy]) }]
   })
-  // Every button's points, so a drop clears the next button a wide note would cover and not only this one (#1060).
+  // Every button's points, so a drop clears the next button a wide note would cover and not only this one.
   const avoid = buttons.flatMap(({ points }) => points)
   for (const { button, points } of buttons) {
     const [x, y, top] = points
@@ -106,7 +104,7 @@ export function reachFor (p, { layer, notes, open, nudged }) {
     return null
   }
 
-  // Acts on the target until `shows` shows, again only when the target is elsewhere since (#1067, #1068). One that stayed put and showed nothing is the script's failure and gets the full wait, `finalMs`.
+  // Acts on the target until `shows` shows, again only when the target is elsewhere since. One that stayed put and showed nothing is the script's failure and gets the full wait, `finalMs`.
   // false when there is nothing to act on; a press already made is waited out instead, since what covers its target now may be the overlay of the dialog it opens.
   async function actUntil (target, act, { shows, finalMs, press }) {
     const shown = (timeout) => found(shows).waitFor({ state: 'visible', timeout })
@@ -122,7 +120,7 @@ export function reachFor (p, { layer, notes, open, nudged }) {
     return true
   }
 
-  // Moves the pointer onto the target, until `shows` shows when it is given; false when the target is not on the page or nothing of it can be pointed at, a note over it most likely (#1187).
+  // Moves the pointer onto the target, until `shows` shows when it is given; false when the target is not on the page or nothing of it can be pointed at, a note over it most likely.
   const hover = async (target, /** @type {{ shows?: string }} */ { shows } = {}) => shows
     ? actUntil(target, async () => {}, { shows, finalMs: HOVER_SHOWS_MS, press: false })
     : await pointAt(target) !== null
@@ -141,13 +139,12 @@ export function reachFor (p, { layer, notes, open, nudged }) {
     visiblePoint,
     hover,
 
-    // Whether notes cover every part of `target` that lies in the window, so a player cannot press it (#1905); false for any other cover, which is a script's fault, and for a target not on the page.
+    // Whether notes cover every part of `target` that lies in the window, so a player cannot press it; false for any other cover, which is a script's fault, and for a target not on the page.
     async underNote (target) {
       return (await read(target))?.underNote ?? false
     },
 
-    // A real press, which waits for nothing about the target's state: a button that cannot be pressed now (Undo with nothing to undo) is pressed like a user presses it, and nothing happens.
-    // A target that is not there is a crash: a script lost its control. With `shows`, the press is made until that shows.
+    // A real press, which waits for nothing about the target's state: a button that cannot be pressed now (Undo with nothing to undo) is pressed anyway, and nothing happens. A target that is not there is a crash: a script lost its control. With `shows`, the press is made until that shows.
     async press (target, /** @type {{ shows?: string }} */ { shows } = {}) {
       await found(target).waitFor({ state: 'attached', timeout: ATTACHED_MS })
       const click = (/** @type {Point} */ at) => p.mouse.click(...at)
@@ -164,7 +161,7 @@ export function reachFor (p, { layer, notes, open, nudged }) {
 
     // Presses `target`, a button that shows only while the pointer is over `pane`; false when a player could not, since the pane cannot be hovered or notes cover the button.
     // A button covered by anything else is pressed until its wait runs out, and fails: a script drew over it.
-    // The pane can move under the pointer before the press and hide the button (after a restart, #1188), so a press that waits is made again after a new hover.
+    // The pane can move under the pointer before the press and hide the button (after a restart), so a press that waits is made again after a new hover.
     async pressOver (pane, target) {
       for (let tries = 1; ; tries++) {
         const now = await shownOver(pane, target)
@@ -194,7 +191,7 @@ export function reachFor (p, { layer, notes, open, nudged }) {
         const covered = await p.evaluate(COVERED_BUTTON_NOTE, [layer, notes, open, PRESS_POINTS, nudged])
         if (!covered) return i > 0
         if (i === CLEAR_TRIES) throw new Error(`${covered.button} is still covered by a note after ${CLEAR_TRIES} tries to move it off`)
-        // A drag inside the open note selects its text, so a player finishes the note first (#1613).
+        // A drag inside the open note selects its text, so a player finishes the note first.
         if (covered.open) {
           await p.keyboard.press('Escape')
           continue

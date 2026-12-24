@@ -1,4 +1,3 @@
-// What the editor dialog and the profile menu look like: class names, sizes and the stylesheet.
 import { MENU_ACTIVE_FILL, MENU_HOVER_FILL, MENU_MUTED } from '../../lib/arrow-menu.js'
 import { SWATCH_GAP_PX, SWATCH_PX, colorBlockCss } from '../../lib/color-block.js'
 import { MIN_TARGET_PX } from '../../lib/basics.js'
@@ -16,7 +15,6 @@ export const CLASS_PREFIX = 'cbd-'
 
 // Two columns need this much room each; the dialog's 640 px gives them two.
 const COLUMN_MIN = 270
-// Wide enough for the longer of Mode and Cell, so the mode's checkbox and the pulldown start at one edge.
 const PULLDOWN_LABEL_WIDTH = 64
 const DIALOG_WIDTH = 640
 export const DIALOG_ID = 'color-by-digit-editor'
@@ -24,20 +22,19 @@ export const MENU = '#color-by-digit-menu'
 export const STYLE_ID = 'color-by-digit-style'
 export const DIALOG_STYLE_ID = STYLE_ID
 
-// One chip's size in pixels, in the dialog's profile list and the profile menu, and the width of a column of three:
-// a pixel more, for the outline's stroke, which straddles the run's edge.
+// One chip's pixels in the dialog's list and the profile menu; a column of three is a pixel wider, for the outline's stroke straddling the run's edge.
 export const CHIP_PX = 16
 export const CHIP_COLUMN_PX = CHIP_MAX_GROUPS * CHIP_PX + 1
 const ACTIVE_RING = '#b79be0'
 const NAME_PAD = 6
 const ROW_PX = 30
 const ROW_GAP_PX = 2
-// The dialog's list is as tall as this many rows and scrolls past them, so the dialog does not grow with the profiles.
+// The list shows this many rows and scrolls, so the dialog does not grow with the profiles.
 const LIST_ROWS = 6
-// The room a row's focus ring takes around it, which a list that scrolls would otherwise cut off.
+// The room a row's focus ring takes, which a scrolling list would otherwise cut off.
 export const RING_PX = 4
 
-// The editor's id in a dialog rule's selector outranks SudokuPad's own rules for the dialog's selects, buttons and labels, so their sizes need no !important.
+// The editor's id in a selector outranks SudokuPad's own dialog rules, so sizes need no !important.
 const EDITOR = `#${DIALOG_ID}`
 const DIALOG = `.dialog:has(${EDITOR})`
 export const MENU_FADE_MS = 100
@@ -45,7 +42,7 @@ const ROW_SLIDE_MS = 80
 const MOTION_CSS = [
   `${MENU}.${CLASS_PREFIX}closing { pointer-events: none; }`,
   '@media (prefers-reduced-motion: no-preference) {',
-  // Material's standard-accelerate easing, the one for something leaving.
+  // Material's standard-accelerate easing, for something leaving.
   `  ${MENU}.${CLASS_PREFIX}closing { opacity: 0; transition: opacity ${MENU_FADE_MS}ms cubic-bezier(0.3, 0, 1, 1); }`,
   `  ${EDITOR} .${CLASS_PREFIX}profile { transition: transform ${ROW_SLIDE_MS}ms ease-out; }`,
   '}'
@@ -101,6 +98,6 @@ export const STYLE_CSS = [
   [`${EDITOR} [data-role="swatch"]:not([data-empty]):hover`, `box-shadow: 0 0 0 2px ${SUDOKUPAD_PURPLE}`],
   [`${EDITOR} .${CLASS_PREFIX}button:active, ${EDITOR} [data-act="digit"]:active, ${EDITOR} [data-role="swatch"]:not([data-empty]):active`, PRESS_LAYER],
   [`${EDITOR} [data-act="delete"], ${EDITOR} [data-role="handle"]`, `display: inline-flex; align-items: center; justify-content: center; min-width: ${MIN_TARGET_PX}px; min-height: ${MIN_TARGET_PX}px; box-sizing: border-box`],
-  // The handle holds the pointer capture, so its cursor shows wherever the pointer goes; every element has its own, so it is forced.
+  // The handle holds the pointer capture, so its cursor shows wherever the pointer goes; forced, since every element has its own.
   [`${EDITOR}.${CLASS_PREFIX}dragging *`, 'cursor: grabbing !important']
 ].map(([selector, declarations]) => `${selector} {\n  ${declarations.split('; ').join(';\n  ')};\n}`).join('\n') + '\n' + colorBlockCss(CLASS_PREFIX, EDITOR) + '\n' + MOTION_CSS

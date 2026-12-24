@@ -1,8 +1,7 @@
 'use strict'
 // Run after editing src/<script name>/ or lib/: npm run build
-// Each script in SOURCE_FOLDERS is bundled from its entry file (src/<script name>/<script name>.js) into its root *.user.js, the one file users
-// install: an IIFE, not minified, with src/<script name>/header.txt (the `// ==UserScript==` block) as its banner. When the output differs from the
-// committed file other than in its version, the build raises the patch @version and `const VERSION` (in header.txt and the entry file) first.
+// Each SOURCE_FOLDERS script is bundled into its root *.user.js, the one file users install.
+// When the output differs from the committed file other than in its version, the build first raises the patch @version and `const VERSION`.
 const fs = require('node:fs')
 const path = require('node:path')
 const esbuild = require('esbuild')
@@ -10,11 +9,11 @@ const { VERSION_LINE } = require('./userscript-header.js')
 const { SOURCE_FOLDERS, entryIn } = require('./script-registry.js')
 
 const CONST_VERSION = /^(const VERSION = ')(\d+)\.(\d+)\.(\d+)(')$/m
-// The bundle's exports, held in a variable of the function around it so nothing reaches the page, and handed to `module.exports` when there is one (test/build.test.js compares them with the entry file's).
+// Held in a variable of the function around the bundle so nothing reaches the page, and handed to `module.exports` when there is one (test/build.test.js compares them with the entry file's).
 const EXPORTS = '__exports'
 const RUN = 'npm run build'
 
-// How a script's modules are joined into one file; test/script-from-src.js builds its bundles the same way.
+// test/script-from-src.js builds its bundles the same way.
 const BUNDLE = Object.freeze({ bundle: true, format: 'iife', platform: 'browser', target: 'es2023' })
 
 /** @returns {Promise<string>} the script as the sources in `root` build it, with the versions they hold */
@@ -33,8 +32,7 @@ async function render (folder, root = __dirname) {
   return `${header}\n(function () {\n'use strict'\n${outputFiles[0].text}\nif (typeof module !== 'undefined' && module.exports) Object.assign(module.exports, ${EXPORTS})\n})()\n`
 }
 
-// The text with both version lines blanked, so two builds that differ only in version compare equal.
-// The built file's own line is `var VERSION = "x.y.z";`, esbuild's spelling of the source's `const VERSION = 'x.y.z'`.
+// Both version lines blanked, so two builds that differ only in version compare equal. The built line is esbuild's `var VERSION = "x.y.z";`.
 const BUILT_VERSION = /^(\s*(?:const|var) VERSION = ['"])\d+\.\d+\.\d+(['"];?)$/m
 const withoutVersions = (text) => text.replace(VERSION_LINE, '$1').replace(BUILT_VERSION, '$1$2')
 const versionOf = (text) => VERSION_LINE.exec(text).slice(2, 5).join('.')

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Auto Color Cells
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.30.29
+// @version      0.30.30
 // @author       ChinStrap
 // @description  Colors cells by digit as you solve. You choose the groups of digits and their colors.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/auto-color-cells.html
@@ -337,8 +337,7 @@ ${stack}`;
           if (page) showNotice();
           offListeners.forEach((listener) => listener());
         },
-        // For a `late` feature: runs `fn` once its internals are there; if LATE_WAIT_MS passes without them, turns the feature off. Poll on a
-        // timer, since SudokuPad announces no event when a feature file has loaded.
+        // For a `late` feature: runs `fn` once its internals are there, or turns the feature off after LATE_WAIT_MS. Polled, since SudokuPad announces no event when a feature file has loaded.
         async whenPresent(fn) {
           const lacking = () => lackingInternals({ [featureName]: declared }, currentRoots());
           const patience = currentRoots().app === void 0 ? 0 : LATE_WAIT_MS;
@@ -843,12 +842,10 @@ ${stack}`;
     const tools = `.${prefix}tools`;
     return [
       `.${prefix}title-row { display: flex; align-items: center; gap: 12px; }`,
-      // The name takes the room, so the buttons sit at the right end.
       `.${prefix}title-row > span:first-child { flex: 1; }`,
       `${tools} { display: flex; align-items: center; gap: 4px; }`,
       `.${prefix}off-note { margin: 6px 0; font-size: .85rem; color: ${TITLE_MUTED}; }`,
       `.${prefix}off-note:empty { display: none; }`,
-      // SudokuPad styles a dialog's buttons by tag, so each of these is forced.
       `${tools} button { ${BARE_BUTTON} display: inline-flex !important; align-items: center; gap: 4px; padding: 4px 6px !important; font-size: .8rem !important; font-weight: 400 !important; line-height: 1 !important; color: ${TITLE_MUTED} !important; border-radius: 6px !important; }`,
       `${tools} button:hover { background: ${DIALOG_TOOLS_HOVER} !important; }`,
       `${tools} button:focus-visible { outline: 2px solid ${SUDOKUPAD_PURPLE} !important; outline-offset: 0; }`,
@@ -2340,7 +2337,7 @@ ${stack}`;
   var MOTION_CSS = [
     `${MENU}.${CLASS_PREFIX}closing { pointer-events: none; }`,
     "@media (prefers-reduced-motion: no-preference) {",
-    // Material's standard-accelerate easing, the one for something leaving.
+    // Material's standard-accelerate easing, for something leaving.
     `  ${MENU}.${CLASS_PREFIX}closing { opacity: 0; transition: opacity ${MENU_FADE_MS}ms cubic-bezier(0.3, 0, 1, 1); }`,
     `  ${EDITOR} .${CLASS_PREFIX}profile { transition: transform ${ROW_SLIDE_MS}ms ease-out; }`,
     "}"
@@ -2395,7 +2392,7 @@ ${stack}`;
     [`${EDITOR} [data-role="swatch"]:not([data-empty]):hover`, `box-shadow: 0 0 0 2px ${SUDOKUPAD_PURPLE}`],
     [`${EDITOR} .${CLASS_PREFIX}button:active, ${EDITOR} [data-act="digit"]:active, ${EDITOR} [data-role="swatch"]:not([data-empty]):active`, PRESS_LAYER],
     [`${EDITOR} [data-act="delete"], ${EDITOR} [data-role="handle"]`, `display: inline-flex; align-items: center; justify-content: center; min-width: ${MIN_TARGET_PX}px; min-height: ${MIN_TARGET_PX}px; box-sizing: border-box`],
-    // The handle holds the pointer capture, so its cursor shows wherever the pointer goes; every element has its own, so it is forced.
+    // The handle holds the pointer capture, so its cursor shows wherever the pointer goes; forced, since every element has its own.
     [`${EDITOR}.${CLASS_PREFIX}dragging *`, "cursor: grabbing !important"]
   ].map(([selector, declarations]) => `${selector} {
   ${declarations.split("; ").join(";\n  ")};
@@ -2707,7 +2704,7 @@ ${stack}`;
       feature: editor,
       save: () => saveDialog(session, app, savedState, draft.state),
       copyPaste: {
-        // A copy with the saved settings off says so, rather than copy the defaults as if they were saved.
+        // A copy with the saved settings off says so, not the defaults as if saved.
         copied: () => storage.runInDialog(() => copiedSettings(savedData)),
         readers: READERS,
         apply: (values) => {
@@ -3003,7 +3000,7 @@ ${stack}`;
       onModeShown: (listener) => {
         modeListeners.push(listener);
       },
-      // Saved profiles with no usable saved mode read as on, so a save of the profiles first saves the mode in force where none is usable.
+      // Saved profiles with no usable saved mode read as on, so saving the profiles first saves the mode in force.
       saveState(state) {
         if (savedMode(savedData.getData(MODE_KEY)) === void 0) savedData.setData(MODE_KEY, made.mode);
         saveEnveloped(savedData, PROFILES_KEY, state);
@@ -3035,9 +3032,9 @@ ${stack}`;
   }
 
   // src/auto-color-cells/auto-color-cells.js
-  var VERSION = "0.30.29";
+  var VERSION = "0.30.30";
   var FEATURES = {
-    // Without these the script starts from its preloads and keeps nothing: the mode steps in memory until the page reloads, and the editor is off too.
+    // Without these nothing is kept: the script starts from its preloads, mode steps last until reload, and the editor is off.
     saved: { label: "saved settings", needs: { "Framework.getData": "function", "Framework.setData": "function", "Framework.removeData": "function" } },
     cells: {
       label: "cell coloring",
@@ -3058,7 +3055,7 @@ ${stack}`;
         "app.puzzle.removeEventListener": "function"
       }
     },
-    // Without these the coloring of an unplayed puzzle is an ordinary undo step, saved with the progress.
+    // Without these an unplayed puzzle's coloring is an ordinary undo step, saved with the progress.
     opening: {
       label: "opening coloring outside undo",
       needs: {
@@ -3089,10 +3086,9 @@ ${stack}`;
         Framework.closeDialog();
       }
     },
-    // Only the dialog's palette: with the color tool gone the dialog still opens, says there are no palette colors, and paints no digits.
+    // Without the color tool the dialog still opens, says there are no palette colors, and paints no digits.
     palette: { label: "palette", needs: { "Framework.app.tools.colour": "object" } },
-    // The mode button's icon and the cell colors wait for the puzzle's progress, which resets the board, to load.
-    // Without it they are drawn at once, before the puzzle's own palette is in force.
+    // Without these the icon and cell colors are drawn at once, before the puzzle's progress load puts its own palette in force.
     loading: {
       label: "colors after loading",
       needs: { "Framework.getApp": "function", "app.puzzle.cells": "array", "app.puzzle.addEventListener": "function", "app.puzzle.removeEventListener": "function" }

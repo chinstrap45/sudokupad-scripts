@@ -11,7 +11,6 @@ const scripts = Object.fromEntries(SCRIPTS.map((name) => [name, require(entryOf(
 
 const { lackingInternals } = require('../lib/sudokupad.js')
 
-// A SudokuPad holding every internal `needs` names, but for `omit`; a leaf takes the least value its kind accepts.
 const LEAVES = { function: () => () => {}, array: () => [], integer: () => 0, number: () => 0, object: () => ({}) }
 const rootsFor = (needs, omit) => {
   const roots = {}

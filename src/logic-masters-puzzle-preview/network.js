@@ -3,7 +3,6 @@ import { BusyError, runQueue } from './queue.js'
 import { currentAddress } from './freshness.js'
 import { dbGet, dbPut } from './storage.js'
 
-// The requests, queued politely, and their answers, each asked once per page view.
 const REQUEST_TIMEOUT_MS = 20 * 1000 // a request that never answers would hold the queue and leave its box at Loading...
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
@@ -32,7 +31,7 @@ async function fetchImageAddress (pageUrl, turn) {
   return match ? new URL(match[1].replace(/&amp;/g, '&'), pageUrl).href : null
 }
 
-// ---- lookups, each asked once per page view even when two links point at one puzzle, unless the answer was Busy ----
+// Each lookup is asked once per page view even when two links point at one puzzle, unless the answer was Busy.
 const pending = new Map()
 function once (key, make) {
   if (!pending.has(key)) {

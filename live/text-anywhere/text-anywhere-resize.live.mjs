@@ -7,13 +7,12 @@ import { useBrowser } from '../session.mjs'
 import { finishNote, gridPoint, typeText } from '../board.mjs'
 
 const { HANDLE_NEAR_PX, HANDLES, nearHandle: near, TEXT_BOX, TEXTS } = textAnywhere
-// In cells from the grid's top left: where the note starts, and a cell clear of it.
 const NOTE_AT = [3.5, 4.5]
 const EMPTY_AT = [8.5, 0.5]
 const SHORT_AT = [1.5, 7.5]
 const NOTE_TEXT = 'word '.repeat(12).trim()
 const { MIN_BOX_EM: MIN_EM } = createRequire(import.meta.url)('../../src/text-anywhere/text-anywhere.js')
-// The handles in the order of the layer, typed out here and not read from the script: the sign on x and y of the side of the box each sits on (top left, top right, bottom left, bottom right).
+// In the layer's order, typed out and not read from the script: the sign on x and y of the side each handle sits on (top left, top right, bottom left, bottom right).
 const CORNERS = [[-1, -1], [1, -1], [-1, 1], [1, 1]]
 const BOTTOM_RIGHT = 3
 
@@ -35,7 +34,6 @@ describe('Text Anywhere\'s resize handles', { concurrency: false }, () => {
       right: r.right - pad('Right'),
       bottom: r.bottom - pad('Bottom'),
       em: parseFloat(style.fontSize),
-      // Screen pixels per pixel of the note's own box: the board's scale for a note on the board.
       scale: r.width / e.offsetWidth,
       scrollRoom: e.scrollHeight - e.clientHeight,
       scrollHeight: e.scrollHeight
@@ -138,7 +136,6 @@ describe('Text Anywhere\'s resize handles', { concurrency: false }, () => {
     await p.keyboard.up('Shift')
     assert.equal(await handleCount(), 0)
     await finishNote(p)
-    // Leaves only the first note.
     await p.mouse.click(...await gridPoint(p, EMPTY_AT))
     await p.keyboard.press('Delete')
     assert.deepEqual(await textAnywhere.texts(p), [`${NOTE_TEXT}Z`])

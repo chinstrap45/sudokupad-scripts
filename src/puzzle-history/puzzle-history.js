@@ -17,7 +17,7 @@ import { offerRestore, RESTORE_BAR_CLASS } from './restore-bar.js'
 import { addTopButton, TOP_BUTTON_CLASS } from './top-button.js'
 
 // GM_info is not granted, so the script cannot read @version; keep this equal to it.
-const VERSION = '0.1.73'
+const VERSION = '0.1.74'
 // A plain string constant on its own line, which guardId matches.
 const SCRIPT_ID = 'puzzle-history'
 const SCRIPT_NAME = 'Puzzle History'
@@ -67,7 +67,7 @@ function removeTopButton () {
 }
 const scriptGuard = createGuard({ script: SCRIPT_ID, name: SCRIPT_NAME, version: VERSION, features: FEATURES })
 
-// The script's exports: the built file's module.exports holds the same names.
+// The built file's module.exports holds these names.
 export { VERSION, READERS, FEATURES, createBudget, storedSize, WARN_BYTES, LIMIT_BYTES, isCopied, nextCopy, puzzleCopies, restoreWrites, savedTime, savedMoves, progressWithoutTime, rowState, puzzleRows, filterRows, isInTab, tabCounts, sortRows, relativeDate, readPuzzlePage, readDifficulty, fileName, fileText, mergePuzzle, PROBLEMS, readFile }
 
 function startBackups () {
@@ -78,7 +78,7 @@ function startBackups () {
   const copy = backup.bind(copier(held))
   const pictures = createPictures({ feature: scriptGuard.features.pictures, held })
   let toldFull = false
-  // Copies, then draws the open puzzle's picture, which nothing has to wait for. The answer is for the list, to show the picture once drawn.
+  // Nothing waits for the picture; the returned promise is for the list, to show it once drawn.
   let ensureRecord = () => {}
   const copyAndDraw = () => {
     copy()

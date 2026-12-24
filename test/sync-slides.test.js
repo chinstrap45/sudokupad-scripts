@@ -94,7 +94,6 @@ test('a slideshow with no name is a problem naming it, and its block is left as 
   assert.equal(result.text, page('  old'))
 })
 
-// A copy of the repo's site, so the command itself runs: what it passes to syncText is only seen there.
 test('node sync-slides.js leaves a site in sync as it is', () => {
   const root = path.join(__dirname, '..')
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sync-slides-cli-'))

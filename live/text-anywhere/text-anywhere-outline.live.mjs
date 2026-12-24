@@ -112,7 +112,6 @@ describe('Text Anywhere\'s Outline setting', { concurrency: false }, () => {
     const other = await textAnywhere.open(browser(), { contextOptions: { permissions: ['clipboard-read', 'clipboard-write'] } })
     try {
       await textAnywhere.pickTextAnywhere(other.p)
-      // An invalid paste reads as Thick, the fallback, which keeps no key.
       for (const [text, outline, saved] of [[copied, 'none', 'none'], [JSON.stringify({ [OUTLINE_KEY]: 'plaid' }), 'medium', null]]) {
         await other.p.evaluate((t) => navigator.clipboard.writeText(t), text)
         await other.p.click(SETTINGS_BUTTON)
@@ -148,8 +147,6 @@ describe('Text Anywhere\'s Outline setting', { concurrency: false }, () => {
   })
 })
 
-// "AVWMk4" is drawn twice on a white overlay at RING_FONT_PX: as black letters, then as the ring alone (transparent letters with the given text-shadow). `beyond` counts the
-// ring's pixels more than 1.5px past `radius` from any letter pixel; `reached` those at least 0.7 of the radius from every letter pixel.
 async function ringCheck (p, shadow, radius) {
   const shot = async (style) => {
     const box = await p.evaluate(([css, fontPx]) => {

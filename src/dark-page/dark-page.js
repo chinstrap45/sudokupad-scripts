@@ -5,8 +5,8 @@ import { DATA_KEY, DEFAULT_COLOR, PAGE_SWATCHES, swatchIndexOf, readPageColor, e
 import { STYLE_ID, BOARD_ID, PAGE, PEN_TOOL_EXTRAS_TRAY_CLASS, TEXT_ANYWHERE_TRAY_CLASS, RULES_FONT_BAR_ID, CHIP_BUTTON_ID, buildCss } from './page-css.js'
 import { runPage } from './page.js'
 
-// GM_info is absent without Tampermonkey, so the script cannot read @version; keep this equal to it.
-const VERSION = '0.7.119'
+// Keep equal to @version: GM_info is absent without Tampermonkey.
+const VERSION = '0.7.120'
 // A plain string constant on its own line, which guardId matches.
 const SCRIPT_ID = 'dark-page'
 const SCRIPT_NAME = 'Dark Page'
@@ -28,7 +28,7 @@ const FEATURES = {
 }
 const scriptGuard = createGuard({ script: SCRIPT_ID, name: SCRIPT_NAME, version: VERSION, features: FEATURES })
 
-// The script's exports: the built file's module.exports holds the same names.
+// The built file's module.exports holds these names.
 export { VERSION, READERS, DATA_KEY, copiedSettings, DEFAULT_COLOR, PAGE_SWATCHES, swatchIndexOf, readPageColor, earlyColor, LOCAL_DATA_KEY, buildCss, PAGE, BOARD_ID, STYLE_ID, PEN_TOOL_EXTRAS_TRAY_CLASS, TEXT_ANYWHERE_TRAY_CLASS, RULES_FONT_BAR_ID, CHIP_BUTTON_ID, FEATURES }
 
 inBrowser(() => runPage(scriptGuard, { name: SCRIPT_NAME, version: VERSION }))

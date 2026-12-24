@@ -1,15 +1,13 @@
-// Where the fuzz drops a Text Anywhere note it drags off a button (#944, #1060). Pure, so `note-drop.test.mjs` runs it in `npm test`.
+// Pure, so `note-drop.test.mjs` runs it in `npm test`.
 
 /** @type {(centre: number[], size: number[], reach: number, button: number[]) => boolean} */
 const covers = ([cx, cy], [width, height], reach, button) => Math.abs(cx - button[0]) < width / 2 + reach && Math.abs(cy - button[1]) < height / 2 + reach
 
-// A sweep of the page in steps of this many px, the nearest the board's middle first; its centres stay this far inside the window's edge.
+// A sweep of the page in steps of this many px from its top left, the nearest the board's middle first; a centre is never on the window's edge.
 const GRID_STEP_PX = 20
 
-// The board's middle unless the note would still cover a button there (a wide note on a small board does, and a drag from the middle to the middle moves nothing). Then the sweep point
-// nearest the middle that clears every point of `avoid`, the press points of all buttons (a note wide enough for two buttons uncovers one by covering the other), preferring a note
-// wholly on the page: the script only keeps a note's middle in the window, so a note may hang off the edge. `reach` is a handle's size, 0 when the note itself covers the button at `at`.
-// With no place that clears `avoid`, one that clears `at`; with none of those, the middle: the caller's tries then run out and fail.
+// The board's middle unless the note would still cover a button there (a wide note on a small board does, and a drag from the middle to the middle moves nothing). Then the sweep point nearest the middle that clears every point of `avoid`, the press points of all buttons (a note wide enough for two buttons uncovers one by covering the other), preferring a note wholly on the page: the script only keeps a note's middle in the window.
+// `reach` is a handle's size, 0 when the note itself covers the button at `at`. With no place that clears `avoid`, one that clears `at`; with none, the middle: the caller's tries then run out and fail.
 /**
  * @param {number[]} middle
  * @param {{ size: number[], reach: number, at: number[], avoid?: number[][] }} covered

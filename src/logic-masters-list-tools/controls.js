@@ -4,14 +4,11 @@ import { OBSERVATION_LIST, ORIGIN, PORTAL, PUZZLE_PAGE, ignoreUrl, isObservation
 import { OPENED_KEY, goToRandom, request, unobserveSolved } from './requests.js'
 import { addList, allLists, defaultList, moveList, removeList, renameList, savedAs, setDefault } from './lists.js'
 
-// The controls the script adds to the portal's pages.
 export const UNOBSERVE_LABEL = 'Unobserve all solveds'
 export const ADD_LABEL = '+ Add this search'
 const DIALOG_TITLE = 'Manage lists'
 
-// ---- the page's own controls ----
-// The look of the site's own buttons and boxes (/css/base.css), on the script's own classes only, so nothing of the site's is restyled.
-// The lm-lt-* classes carry that look and lm-list-tools-* names say which control an element is; layout is set on the element itself.
+// The site's own button and box look (/css/base.css) on the script's classes only, so nothing of the site's is restyled: lm-lt-* carry the look, lm-list-tools-* say which control an element is, and layout is set on the element.
 const CSS = `
   .lm-lt-button { box-sizing: border-box; margin: 0; font: bold 12px sans-serif; line-height: 16px; color: #000; background: #fff; border: 1px solid #000; border-radius: 5px; padding: 5px 10px; cursor: pointer; text-align: center; }
   .lm-lt-button.lm-lt-current { background: #ccf; }
@@ -174,10 +171,10 @@ function moveFocus (event, menu) {
   items[wrapIndex(at, step, items.length)].focus()
 }
 
-// A native modal: Tab stays inside it, the page behind it is inert, and the focus goes back on close to the Lists button, which opened the menu the Manage item was in (the item is hidden by then).
+// A native modal: Tab stays inside and the page behind is inert. On close the focus goes back to the Lists button: the Manage item that opened it is hidden by then.
 function openManageDialog () {
   const opener = /** @type {HTMLElement | null} */ (document.querySelector('#lm-list-tools-menu-button'))
-  if (document.getElementById('lm-list-tools-dialog')) return // one at a time
+  if (document.getElementById('lm-list-tools-dialog')) return
   const rows = element('div')
   rows.style.cssText = 'display: flex; flex-direction: column; gap: 5px;'
   const failure = element('div', { className: 'lm-lt-hint', id: 'lm-list-tools-failure' })
@@ -268,7 +265,7 @@ function openManageDialog () {
     const focused = /** @type {HTMLElement | null} */ (document.activeElement)
     if (focused && box.contains(focused)) focused.blur() // a name still being typed is saved by its change event
     closing = false
-    if (renameRefused) { // the error stays up for this close
+    if (renameRefused) {
       renameRefused = false
       return
     }
@@ -333,7 +330,6 @@ export function addCornerMenu () {
   }
   show(false)
   caret.addEventListener('click', (event) => {
-    // A pick from the menu still loading keeps the menu as it is.
     if (menu.hidden && !menuBusy(menu)) {
       fillMenu(menu)
       relabelMain() // the lists may have changed in another tab

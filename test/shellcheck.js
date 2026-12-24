@@ -1,5 +1,5 @@
 'use strict'
-// Runs the `shellcheck` on PATH at error severity over the tracked shell files (#1155). It is installed, never downloaded while a check runs
+// Runs the `shellcheck` on PATH at error severity over the tracked shell files. It is installed, never downloaded while a check runs
 // (Chris, 2026-11-24), so a missing binary is a failure that names the install line, never a pass.
 const { spawnSync } = require('node:child_process')
 

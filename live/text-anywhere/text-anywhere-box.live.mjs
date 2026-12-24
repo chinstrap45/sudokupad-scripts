@@ -99,7 +99,7 @@ describe('Text Anywhere\'s background box color and frame', { concurrency: false
     const { one, six, bare } = await looks(p)
     assert.notEqual(one.fill, six.fill)
     assert.equal(bare.fill, TRANSPARENT)
-    // Color 4 is green and 9 blue, so the green note's box is greener than blue and the blue note's the other way; a mix computes as color(srgb r g b).
+    // Color 4 is green and 9 blue.
     const [r1, g1, b1] = one.fill.match(/[\d.]+/g).slice(-3).map(Number)
     const [r6, g6, b6] = six.fill.match(/[\d.]+/g).slice(-3).map(Number)
     for (const channel of [r1, g1, b1, r6, g6, b6]) assert.equal(channel > 0.8, true, `a light tint, not the note's own color: ${one.fill}, ${six.fill}`)
@@ -141,7 +141,6 @@ describe('Text Anywhere\'s background box color and frame', { concurrency: false
   it('Frame on frames every boxed note with a thin light gray ring and no other, off removes it, and both survive a reload', async () => {
     await dialog(p, () => p.locator(FRAME_ON).click())
     assert.equal(await savedValue(p, FRAME_KEY), true)
-    // The ring is one screen pixel, which on the board is 1 / scale of a board unit.
     const ring = (shadow) => assert.match(shadow, /^rgb\(196, 196, 196\) 0px 0px 0px [\d.]+px$/)
     let { one, six, bare } = await looks(p)
     ring(one.shadow)
@@ -209,7 +208,6 @@ describe('Text Anywhere\'s background box color and frame', { concurrency: false
       await textAnywhere.plantNotes(other.p, NOTES)
       await textAnywhere.reload(other.p)
       await pickTextAnywhere(other.p)
-      // An invalid paste reads as the fallbacks, Page and off, which keep no key.
       for (const [text, box, frame, savedBox, savedFrame] of /** @type {[text: string, box: string, frame: boolean, savedBox: string | null, savedFrame: boolean | null][]} */ ([[JSON.stringify(copied), 'yellow', true, 'yellow', true], [JSON.stringify({ [BOX_KEY]: 'plaid', [FRAME_KEY]: 'yes' }), 'page', false, null, null]])) {
         await other.p.evaluate((t) => navigator.clipboard.writeText(t), text)
         await other.p.click(SETTINGS_BUTTON)
@@ -261,9 +259,7 @@ describe('Text Anywhere\'s Tint box with Dark Page on', { concurrency: false }, 
     assert.deepEqual(errors, [])
   })
 
-  // A code block is drawn shorter than the script's guess from its text, and the script learns the drawn size only after the first draw: a note drawn on
-  // the board's bottom edge, between the two middles, is the page background on the board and Dark Page's color off it.
-  // Where the note is drawn from `at[1]` = 0, its middle's distance below its point in board units.
+  // A code block is drawn shorter than the script's guess from its text, and the script learns the drawn size only after the first draw.
   const drawnMiddleOf = async (note) => {
     await textAnywhere.plantNotes(p, [note])
     await reloadWith(p, SCRIPTS)

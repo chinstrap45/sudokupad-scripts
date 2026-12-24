@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Puzzle History
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.1.73
+// @version      0.1.74
 // @author       ChinStrap
 // @description  A list of the puzzles you have played, with a picture of each board. It keeps a backup of your progress and can restore it when it is lost.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/puzzle-history.html
@@ -296,8 +296,7 @@ ${stack}`;
           if (page) showNotice();
           offListeners.forEach((listener) => listener());
         },
-        // For a `late` feature: runs `fn` once its internals are there; if LATE_WAIT_MS passes without them, turns the feature off. Poll on a
-        // timer, since SudokuPad announces no event when a feature file has loaded.
+        // For a `late` feature: runs `fn` once its internals are there, or turns the feature off after LATE_WAIT_MS. Polled, since SudokuPad announces no event when a feature file has loaded.
         async whenPresent(fn) {
           const lacking = () => lackingInternals({ [featureName]: declared }, currentRoots());
           const patience = currentRoots().app === void 0 ? 0 : LATE_WAIT_MS;
@@ -761,12 +760,10 @@ ${stack}`;
     const tools = `.${prefix}tools`;
     return [
       `.${prefix}title-row { display: flex; align-items: center; gap: 12px; }`,
-      // The name takes the room, so the buttons sit at the right end.
       `.${prefix}title-row > span:first-child { flex: 1; }`,
       `${tools} { display: flex; align-items: center; gap: 4px; }`,
       `.${prefix}off-note { margin: 6px 0; font-size: .85rem; color: ${TITLE_MUTED}; }`,
       `.${prefix}off-note:empty { display: none; }`,
-      // SudokuPad styles a dialog's buttons by tag, so each of these is forced.
       `${tools} button { ${BARE_BUTTON} display: inline-flex !important; align-items: center; gap: 4px; padding: 4px 6px !important; font-size: .8rem !important; font-weight: 400 !important; line-height: 1 !important; color: ${TITLE_MUTED} !important; border-radius: 6px !important; }`,
       `${tools} button:hover { background: ${DIALOG_TOOLS_HOVER} !important; }`,
       `${tools} button:focus-visible { outline: 2px solid ${SUDOKUPAD_PURPLE} !important; outline-offset: 0; }`,
@@ -1661,7 +1658,6 @@ ${stack}`;
     `#${BODY_ID} { width: 32rem; max-width: 100%; text-align: left; }`,
     `${inBody(`.${PREFIX}storage`)} { margin: 0 0 6px; padding: 6px 10px; border-radius: 8px; background: ${NOTE_FACE}; color: ${NOTE_INK}; font-size: .85rem; }`,
     `${inBody("input[type=search]")} { box-sizing: border-box; flex: 1; min-width: 0; margin: 0; padding: 6px 10px; font: inherit; border: 1px solid #ccc; border-radius: 8px; }`,
-    // The search box and the file buttons share a row, which the bar takes the place of.
     `${inBody(`.${PREFIX}search-row`)} { display: flex; align-items: center; gap: 4px 8px; margin: 0 0 6px; }`,
     `${inBody(`.${PREFIX}search-row`)}[hidden] { display: none; }`,
     `${inBody(`.${PREFIX}search-row button`)} { ${LINK_BUTTON} padding: 0 4px !important; white-space: nowrap; }`,
@@ -1676,10 +1672,8 @@ ${stack}`;
     `${inBody("li")} { display: flex; align-items: center; border-bottom: 1px solid ${DIALOG_RULE}; }`,
     `${inBody("li:hover")} { background: #f7f1fb; }`,
     `${inBody("li a")} { display: flex; flex: 1; min-width: 0; align-items: center; gap: 12px; padding: 7px 6px; color: inherit; text-decoration: none; }`,
-    // The tick box is faint at rest and strong on the row under the pointer, a ticked row, or the box with the focus.
     `${inBody(`.${PREFIX}pick`)} { flex: none; width: ${MIN_TARGET_PX}px; height: ${MIN_TARGET_PX}px; margin: 0; opacity: .35; accent-color: ${SUDOKUPAD_PURPLE}; cursor: pointer; }`,
     `${inBody(`li:hover .${PREFIX}pick`)}, ${inBody(`.${PREFIX}pick:checked`)}, ${inBody(`.${PREFIX}pick:focus-visible`)} { opacity: 1; }`,
-    // The bar takes the search box's place at its height.
     `${inBody(`.${PREFIX}bar`)} { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; box-sizing: border-box; margin: 0 0 6px; padding: 0 4px; }`,
     `${inBody(`.${PREFIX}bar`)}[hidden], ${inBody("input[type=search]")}[hidden] { display: none; }`,
     `${inBody(`.${PREFIX}bar button`)} { ${LINK_BUTTON} padding: 0 4px !important; }`,
@@ -1702,7 +1696,7 @@ ${stack}`;
     `${inBody(`.${PREFIX}date`)} { flex: none; }`,
     `${inBody("li p")} { margin: 16px 6px; color: ${TITLE_MUTED}; }`,
     `${inBody("li p button")} { ${LINK_BUTTON} display: inline !important; padding: 0 !important; text-decoration: underline !important; }`,
-    // The bottom row: Help and the version at its left, the buttons at its right. The dialog shell styles every button of the options row, so the Undo button's rule is as specific.
+    // The dialog shell styles every button of the options row, so the Undo button's rule is as specific.
     `.${PREFIX}help { display: flex; align-items: baseline; gap: 6px; margin-right: auto; font-size: .8rem; color: ${TITLE_MUTED}; }`,
     `.${PREFIX}help a { color: ${TITLE_MUTED} !important; line-height: ${MIN_TARGET_PX}px; }`,
     `.${PREFIX}help .${PREFIX}version { margin: 0; }`,
@@ -2211,7 +2205,7 @@ ${stack}`;
       feature.skip(error);
     };
     return {
-      // Draws the open puzzle's picture if its progress has changed. One draw at a time; a failed one turns the pictures off.
+      // One draw at a time; a failed one turns the pictures off.
       draw() {
         if (!feature.off) drawing = drawing.then(draw).catch(skipped);
         return drawing;
@@ -2360,7 +2354,7 @@ ${stack}`;
   }
 
   // src/puzzle-history/puzzle-history.js
-  var VERSION = "0.1.73";
+  var VERSION = "0.1.74";
   var SCRIPT_ID = "puzzle-history";
   var SCRIPT_NAME = "Puzzle History";
   var COPY_EVERY_MS = 6e4;

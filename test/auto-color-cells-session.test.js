@@ -5,7 +5,7 @@ const { createSession } = require('../src/auto-color-cells/session.js')
 const { STORE_VERSION } = require('../lib/store.js')
 const { ADDED_PRELOADS, PROFILES_KEY } = require('../src/auto-color-cells/profiles.js')
 
-// A session over a store that keeps what it is given, or refuses writes to the profiles as a full browser does (the guard swallows the refusal).
+// `refuse`: writes to the profiles are refused, as a full browser does.
 function sessionOver (refuse) {
   // Saved profiles that lack the added preloads, so adding them is a write.
   const kept = new Map([[PROFILES_KEY, { v: STORE_VERSION, data: { profiles: [{ name: 'Mine', groups: [] }], active: 0 } }]])

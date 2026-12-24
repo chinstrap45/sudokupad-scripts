@@ -1,4 +1,3 @@
-// #596, from #590.
 /* global window */
 import { after, before, beforeEach, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
@@ -13,7 +12,6 @@ import { middleOf } from '../input.mjs'
 
 const { HANDLES, HOLD_TO_EDIT_MS, KEYPAD, NOT_NOTES, OPACITY_KEY, OPACITY_SLIDER, PICKER, SELECTION_RECTANGLE, SIZE_SLIDER, TEXT_BOX, TEXTS, WIDTH_KEY } = textAnywhere
 const COLOR_BUTTON = `${KEYPAD} button[data-key="4"]`
-// In cells from the grid's top left: the note's start, a drag's end (a move by BY) and a cell clear of both.
 const NOTE_AT = [4.5, 4.5]
 const BY = [1, 2]
 const EMPTY_AT = [8.5, 1.5]
@@ -46,7 +44,6 @@ describe('Text Anywhere\'s gestures, interrupted', { concurrency: false }, () =>
     await textAnywhere.pickTextAnywhere(p)
     assert.equal(await tool(), 'textanywhere')
   }
-  // The entries of one undo mark's group: six, or seven when the player's selection is put back inside it.
   const MARK_ENTRIES = textAnywhere.MARK_ENTRIES
   const startMove = async () => {
     await p.mouse.move(...await gridPoint(p, NOTE_AT))
@@ -129,8 +126,7 @@ describe('Text Anywhere\'s gestures, interrupted', { concurrency: false }, () =>
     assert.deepEqual(await textAnywhere.texts(p), [], 'a reload shows no note')
   })
 
-  // A digit in an empty cell, as a step of SudokuPad's own on the undo stack. The cell is selected through the app, not clicked: a reload brings back SudokuPad's selection, and a click
-  // on the one selected cell deselects it. Case 12 then had no digit when the case before it left its cell selected (#1592).
+  // Selected through the app, not clicked: a reload brings back SudokuPad's selection, and a click on the one selected cell deselects it.
   const enterDigit = async () => {
     await p.click(textAnywhere.DIGIT_BUTTON)
     // An empty cell: the recording's r1c1 is a given, which takes no digit.
@@ -141,7 +137,6 @@ describe('Text Anywhere\'s gestures, interrupted', { concurrency: false }, () =>
     await pickText()
   }
 
-  // A digit entered, then undone by the button, leaves a step to redo; gives the depth the undo stack is left at.
   const digitThenUndone = async () => {
     await enterDigit()
     const withDigit = await undoDepth(p)
@@ -154,7 +149,7 @@ describe('Text Anywhere\'s gestures, interrupted', { concurrency: false }, () =>
   it('12b: Ctrl+Y mid-drag leaves the redo for after the release; the release sends one undo mark, which ends the redo, and Ctrl+Z after the release takes the move back (#1308)', async () => {
     const floor = await digitThenUndone()
     await startMove()
-    // Ctrl switches SudokuPad's tool and ends the move there, so the move's undo mark is sent at the press: one mark's entries, and the redo is not taken.
+    // Ctrl switches SudokuPad's tool and ends the move there, so the move's undo mark is sent at the press.
     await p.keyboard.press('Control+y')
     const held = await undoDepth(p)
     assert.equal(held - floor >= MARK_ENTRIES[0] && held - floor <= MARK_ENTRIES[1], true, `the press ended the move with one undo mark (${held - floor} entries)`)
@@ -179,7 +174,7 @@ describe('Text Anywhere\'s gestures, interrupted', { concurrency: false }, () =>
   })
 
   it('12: a move drag, Ctrl+Z mid-drag, then the mouse-up moves the note once and sends one undo mark', async () => {
-    // A digit gives SudokuPad's undo a step to lose: an Undo that got through would take it off the stack (#1308).
+    // A digit gives SudokuPad's undo a step to lose: an Undo that got through would take it off the stack.
     await enterDigit()
     const undoBefore = await undoDepth(p)
     assert.equal(undoBefore > 0, true, 'SudokuPad has a step to lose')

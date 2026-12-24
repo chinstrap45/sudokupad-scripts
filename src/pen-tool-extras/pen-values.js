@@ -5,7 +5,7 @@ import { THICKNESS } from './settings.js'
 
 export const PEN_COLOR_KEYS = PEN_COLOR_NUMBERS.map(String)
 
-// The pen pages in paging order. Page N's characters line up with PEN_COLOR_KEYS, so a recolor changes the pen on every page.
+// Page N's characters line up with PEN_COLOR_KEYS, so a recolor changes the pen on every page.
 // A stroke stores the character after its value (`pc:a`), and any lowercase letter draws, undoes and replays (docs/research/sudokupad-pen-tool.md, "Pen colors past nine").
 // Page 1 is SudokuPad's own and stays first: stock SudokuPad can select only its characters.
 // A pen value has no direction, so an arrow page's pen is two characters: `chars` for a line dragged the way SudokuPad draws the value, `reverse` for the other way.

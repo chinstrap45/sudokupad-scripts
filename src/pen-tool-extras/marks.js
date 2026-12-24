@@ -24,9 +24,8 @@ function wrapRenderPenMarks (runtime, renderer) {
   })
 }
 
-// A click within the corner radius (CORNER_RADIUS, floored for small cells) of a grid corner is a corner click, checked first. Otherwise the original `clickCell` runs unchanged, so its edge-versus-cell hit test decides what
-// was clicked, its `actSend` held back to see the actions it queued. The actions still go out through `actSend`, one group per click, so one undo reverses one click. A right click while the erase is on
-// is left to the erase; a right click with the erase off steps the mark as SudokuPad's own right click, which acts as a left click, does.
+// A click within the corner radius (CORNER_RADIUS, floored for small cells) of a grid corner is a corner click, checked first. Otherwise the original `clickCell` runs unchanged, so its edge-versus-cell hit test decides, with its `actSend` held back to see the actions it queued; they still go out through `actSend`, one group per click, so one undo reverses one click.
+// A right click with the erase on is left to the erase; with it off it steps the mark, as SudokuPad's own right click (which acts as a left click) does.
 function wrapClickCell (runtime, tool, original) {
   const { steps } = runtime
   steps.marks.wrap(tool, 'clickCell', function (stock, ...args) {
@@ -48,7 +47,7 @@ function wrapClickCell (runtime, tool, original) {
   })
 }
 
-// SudokuPad calls `clickCell` only for a press that moved under `App.DoubleInputDistance` (6 px), and a pen line needs about 0.7 of a cell: a press between the two did nothing (#1065).
+// SudokuPad calls `clickCell` only for a press that moved under `App.DoubleInputDistance` (6 px), and a pen line needs about 0.7 of a cell: a press between the two did nothing.
 // It counts as a click when no line was sent and every point of it hits the same target; that is tested after the release, since SudokuPad's own click would disturb a drag in progress.
 function installSlidClick (runtime, app, tool, sudokupadClick) {
   const { steps } = runtime

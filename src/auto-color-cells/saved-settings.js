@@ -1,4 +1,3 @@
-// What is saved besides the profiles: the mode, how an old save of it reads, and the rows Copy and Paste carry. Pure.
 import { isPlainObject } from '../../lib/basics.js'
 import { copiedTable, pasteReaders, savedBoolean } from '../../lib/settings-table.js'
 import { slotName } from '../../lib/store.js'
@@ -6,9 +5,9 @@ import { ADDED_PRELOADS, LEGACY_GROUPS_KEY, PROFILES_KEY, savedProfiles, stateFr
 
 /** @typedef {import('./types.js').Mode} Mode */
 
-// The mode, `{ on }`, under the key the ticks had: `{ on, cell, digit }`, saved while the script also colored digits, reads by MODE_FROM_WORD (#1619).
+// The mode, `{ on }`, under the key the ticks had.
 export const MODE_KEY = 'ColorByDigit_ticks'
-// The mode word saved before the ticks, and auto mode's on/off saved before that: read only to choose the starting mode when no mode is saved.
+// The mode word saved before the ticks, and auto mode's on/off before that: read only to pick the starting mode when none is saved.
 const MODE_WORD_KEY = 'ColorByDigit_mode'
 const AUTO_KEY = 'ColorByDigit_auto'
 export const DEFAULT_MODE = { on: false }
@@ -20,8 +19,7 @@ export const MODE_NAMES = { on: 'On', off: 'Off' }
 export const modeWord = (current) => (current.on ? 'on' : 'off')
 /** @param {Mode} current */
 export const pressedMode = (current) => ({ on: !current.on })
-// The ticks saved while the script also colored digits, `{ on, cell, digit }` with a box ticked: on only while it colored cells,
-// so Cell and Both read as on and Digit and Off as off, as MODE_FROM_WORD reads their words.
+// The old ticks, `{ on, cell, digit }` with a box ticked: on only while it colored cells.
 const isOldTicks = (data) => [data.on, data.cell, data.digit].every((b) => typeof b === 'boolean') && (data.cell || data.digit)
 /** @param {any} data */
 export const savedMode = (data) => {
@@ -61,10 +59,10 @@ export function unreadableSlots (store, key) {
 const MODE_ROW = { name: 'mode', key: MODE_KEY, fallback: DEFAULT_MODE, read: savedMode }
 export const PRELOAD_ROWS = ADDED_PRELOADS.map(({ key }) => ({ name: key, key, fallback: false, read: savedBoolean }))
 export const SETTING_ROWS = [MODE_ROW, ...PRELOAD_ROWS]
-// The profiles are no row: their fallback comes from the groups saved before them, and they are saved in the store's envelope, with their own read.
-// A paste reads no mode, since only the button turns coloring on or off; a copy keeps writing it, for the versions that read it.
+// The profiles are no row: their fallback comes from the groups saved before them, and they use the store's envelope and their own read.
+// A paste reads no mode, since only the button turns coloring on or off; a copy still writes it, for the versions that read it.
 export const READERS = { [PROFILES_KEY]: savedProfiles, ...pasteReaders(PRELOAD_ROWS) }
-// An old mode, of any of the three shapes, is read once at load and saved in the mode's own shape.
+// True when a saved mode is in an old shape, to be saved once in its own.
 /** @param {Pick<Store, 'getData'>} store */
 export function savesOldMode (store) {
   const saved = store.getData(MODE_KEY)
@@ -76,8 +74,7 @@ const hasSavedProfilesOrGroups = (store) => store.getData(PROFILES_KEY) != null 
 /** @param {Pick<Store, 'getData'>} store */
 export const storedMode = (store) => startingMode(store.getData(MODE_KEY), store.getData(MODE_WORD_KEY), store.getData(AUTO_KEY), { hasProfilesOrGroups: hasSavedProfilesOrGroups(store) })
 const withLegacyMode = (store) => /** @type {Store} */ ({ getData: (key) => (key === MODE_KEY ? storedMode(store) : store.getData(key)) })
-// An added-preload mark is copied only when set: an unset one copied as false would let a paste remove the target's mark, and addPreloadsOnce would add back preload
-// profiles the user deleted.
+// An added-preload mark is copied only when set: an unset one pasted as false would remove the target's mark, and addPreloadsOnce would add back preloads the user deleted.
 /** @param {Store} store */
 export const copiedSettings = (store) => {
   const copied = copiedTable(SETTING_ROWS, withLegacyMode(store))

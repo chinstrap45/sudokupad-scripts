@@ -7,10 +7,8 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { changedPaths, commentOnlyPaths, HELPER_LIMIT, isAbsent, isCommentOnly, libImportersOf, liveFilesIn, NO_LIVE_DIRS, NO_LIVE_FILES, plan, planFor, reachOf, referencesOf, runLiveFiles, selectLiveFiles } from './changed.mjs'
 
-// The two tables of every script: a slice selects the top-level live files for one (#1276), and the local gate leaves it out (#1932).
 const TABLES = ['live/scripts.mjs', 'live/all-scripts.mjs']
 
-// A selection's files and what widened it, without the notes the printed line reads.
 const filesOnly = ({ files, widenedBy }) => ({ files, widenedBy })
 
 describe('referencesOf', () => {

@@ -1,6 +1,4 @@
-// Every request the browser makes is answered by this file's own routes, or aborted: nothing reaches logic-masters.de, whose pages are
-// other authors' work. The pages are synthetic, in the shapes docs/research/logic-masters-list-tools/observation-list-page.md records
-// (the search page's permanent link and the overview's links).
+// Every request is answered by this file's own routes, or aborted: nothing reaches logic-masters.de, whose pages are other authors' work.
 import { afterEach, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
@@ -11,8 +9,8 @@ import { useBrowser } from '../session.mjs'
 const SOURCE = readFileSync(new URL('../../logic-masters-list-tools.user.js', import.meta.url), 'utf8')
 const HOST = 'logic-masters.de'
 const PORTAL = '/Raetselportal/'
-const GAP_LINE = 'var UNOBSERVE_GAP_MS = 2e3' // as the build writes it (`npm run build`: esbuild spells const as var and 2000 as 2e3)
-const TEST_GAP_MS = 60 // stands in for the script's 2 s, so a run takes a second; the script's own value is asserted below
+const GAP_LINE = 'var UNOBSERVE_GAP_MS = 2e3' // esbuild spells const as var and 2000 as 2e3 (`npm run build`).
+const TEST_GAP_MS = 60 // stands in for the script's 2 s
 const SEARCH = `${PORTAL}Suche/erweitert.php?suchbewvergl=leer&suchazvergl=gr&suchaz=12`
 const OBSERVATION_OVERVIEW = `${PORTAL}Statistik/uebersicht.php?suchliste=beobachtung`
 const OBSERVATION_SEARCH = `${PORTAL}Suche/erweitert.php?suchliste=beobachtung`
@@ -28,13 +26,10 @@ const plainHtml = '<!doctype html><meta charset="utf-8"><body>portal</body>'
 // What the site answers a logged-out request with, on the address asked (Chris, 2026-12-20): its message and the login box's password field.
 const loggedOutHtml = '<!doctype html><meta charset="utf-8"><body>You are not logged in. <form><input type="text" name="login"><input type="password" name="pw"></form></body>'
 
-// One browser for the file and a context per session: a browser of its own per test took Firefox about 2 s to start and close.
 const browser = useBrowser()
 const open = []
 
-// One browser session. `overviews` maps an overview's path and query to its links as [[kind, id], ...], to a function of the request's index that
-// returns them or null for a 404, or to LOGIN for the logged-out answer and to REDIRECT for one that comes from the login page's address; `answers` maps a listen.php request's query to its status;
-// `loggedOut` answers every listen.php request with the logged-out page; `actionDelay` holds each listen.php answer that long; `random` is what Math.random returns, so a pick is not left to chance.
+// `overviews` maps an overview's path and query to its links as [[kind, id], ...], to a function of the request's index (null for a 404), to LOGIN for the logged-out answer or to REDIRECT for one that comes from the login page's address; `answers` maps a listen.php request's query to its status; `random` is what Math.random returns.
 const LOGIN = 'login'
 const REDIRECT = 'redirect'
 async function session ({ overviews = {}, answers = {}, random = null, actionDelay = 0, overviewDelay = 0, loggedOut = false } = {}) {
@@ -56,7 +51,7 @@ async function session ({ overviews = {}, answers = {}, random = null, actionDel
       return links ? html(overviewHtml(links)) : route.fulfill({ status: 404, body: '' })
     }
     if (url.pathname === `${PORTAL}Einstellungen/listen.php`) {
-      if (!url.searchParams.has('aktion')) return html(plainHtml) // the list page itself, which changes nothing
+      if (!url.searchParams.has('aktion')) return html(plainHtml)
       hits.actions.push(url.search)
       hits.times.push(Date.now())
       if (actionDelay) await sleep(actionDelay)
@@ -110,9 +105,8 @@ const addByLink = async (page, name, address) => {
 const visit = (page, path) => page.goto(`https://${HOST}${path}`, { waitUntil: 'domcontentloaded' })
 const unobserveButton = (page) => page.locator('#lm-list-tools .lm-list-tools-unobserve')
 const menuLabels = (page) => page.$$eval('#lm-list-tools-menu .lm-list-tools-random', (buttons) => buttons.map((b) => b.textContent))
-// The page's own handler, which keeps the event from any listener further up.
 const stopAtBody = (page, type) => page.evaluate((type) => document.body.addEventListener(type, (event) => event.stopPropagation()), type)
-const TAB_PRESSES = 12 // more than the dialog has controls, so every one is passed and the page behind is tried
+const TAB_PRESSES = 12
 const inDialogOrBody = () => document.activeElement === document.body || Boolean(document.activeElement && document.activeElement.closest('#lm-list-tools-dialog'))
 const currentId = (page) => new URL(page.url()).searchParams.get('id')
 
@@ -183,7 +177,6 @@ describe('Logic Masters List Tools', { timeout: 120000 }, () => {
     })
   }
 
-  // Whichever end of the page's links the random number points at, the pick is the one unsolved link: none of the others is in the pool.
   for (const [random, links] of [
     [0, [['bewmiss', 'U1'], ['solved', 'S1'], ['notsolved', 'N1'], ['mine', 'M1']]],
     [0.999, [['notsolved', 'N1'], ['mine', 'M1'], ['solved', 'S1'], ['bewmiss', 'U1']]]
@@ -306,7 +299,6 @@ describe('Logic Masters List Tools', { timeout: 120000 }, () => {
     assert.equal(await page.isVisible('#lm-list-tools-menu'), false)
     assert.deepEqual(await rowNames(page), ['Observation list', 'Played'])
     assert.equal(await rows(page).nth(0).locator('button', { hasText: 'Remove' }).isDisabled(), true)
-    // A click straight from the edited name onto a button: the rename is saved and the click still lands.
     await rows(page).nth(1).locator('input').fill('Often played')
     await rows(page).nth(1).locator('button[title="Move up"]').click()
     assert.deepEqual(await rowNames(page), ['Often played', 'Observation list'])
@@ -379,11 +371,10 @@ describe('Logic Masters List Tools', { timeout: 120000 }, () => {
 
   it('the arrows pass over a disabled item and are kept from scrolling the page', async () => {
     const { page } = await session()
-    // Asked after the menu's own handler has run, on the way up.
     await page.evaluate(() => window.addEventListener('keydown', (event) => { if (event.key === 'ArrowDown') document.body.dataset.kept = String(event.defaultPrevented) }))
     await page.focus('#lm-list-tools-menu-button')
     await page.keyboard.press('Enter')
-    await page.keyboard.press('ArrowDown') // over the disabled "+ Add this search"
+    await page.keyboard.press('ArrowDown')
     assert.equal(await focused(page), 'Manage lists...')
     assert.equal(await page.getAttribute('body', 'data-kept'), 'true')
   })
@@ -613,7 +604,7 @@ describe('Logic Masters List Tools', { timeout: 120000 }, () => {
     page.once('dialog', (dialog) => dialog.accept())
     await visit(page, OBSERVATION_SEARCH)
     await unobserveButton(page).click()
-    await openMenu(page) // the first opening, with the run already going
+    await openMenu(page)
     assert.equal(await entry(page, 'Observation list').count(), 1)
     assert.equal(await unobserveButton(page).isDisabled(), true, 'the run cannot be started again')
     await unobserveButton(page).filter({ hasText: 'Removed 3 solved puzzles' }).waitFor()
@@ -670,7 +661,7 @@ describe('Logic Masters List Tools', { timeout: 120000 }, () => {
     await openManage(page)
     await addByLink(page, 'Pasted', `https://${HOST}${SEARCH}`)
     await rows(page).nth(1).locator('input').fill('Observation list')
-    await page.keyboard.press('Tab') // the refusal is on show before the close
+    await page.keyboard.press('Tab')
     assert.match(await page.textContent('#lm-list-tools-failure'), /\S/)
     await page.keyboard.press('Escape')
     assert.equal(await page.locator('#lm-list-tools-dialog').count(), 0)
@@ -702,7 +693,7 @@ describe('Logic Masters List Tools', { timeout: 120000 }, () => {
       const { page } = await session()
       await openManage(page)
       await addByLink(page, 'Pasted', `https://${HOST}${SEARCH}`)
-      await rows(page).nth(1).locator('input').fill('Observation list') // a name in use
+      await rows(page).nth(1).locator('input').fill('Observation list')
       await close(page)
       assert.equal(await page.locator('#lm-list-tools-dialog').count(), 1)
       assert.match(await page.textContent('#lm-list-tools-failure'), /\S/)

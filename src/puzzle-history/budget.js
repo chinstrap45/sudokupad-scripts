@@ -1,5 +1,4 @@
-// The one way the script writes to Tampermonkey's storage, under a limit on what it holds. Tampermonkey runs no script on a page once the
-// values of all of them pass about 64 MB in Chrome (docs/research/tooling/, the storage limit notes). The storage is handed in.
+// Every write to Tampermonkey's storage goes through here, under a limit: Tampermonkey runs no script on a page once all scripts' values pass about 64 MB in Chrome (docs/research/tooling/, the storage limit notes). The storage is handed in.
 
 // Past this many bytes the list warns and no picture is saved.
 export const WARN_BYTES = 40 * 1000 * 1000

@@ -197,7 +197,6 @@ describe('with Auto Color Cells, Pen Tool Extras and Text Anywhere in the row', 
   before(async () => {
     ;({ context, p, errors } = await open(scripts))
     await p.evaluate(() => Framework.setSetting('toolpen', true))
-    // Saved on, as by a player who chose it before installing Auto Color Cells.
     await p.evaluate(() => Framework.setData('UiTweaks_wrapButtons', true))
     await reloadWith(p, scripts)
     await ready(p)

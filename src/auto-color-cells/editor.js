@@ -1,4 +1,3 @@
-// The editor dialog: opening it, wiring its controls and saving what it holds.
 import { PRIMARY_BUTTON, hasChord } from '../../lib/basics.js'
 import { trackPointer } from '../../lib/pointer-session.js'
 import { redrawKeepingFocus, showSettingsDialog, snapshotStore } from '../../lib/settings-dialog.js'
@@ -14,12 +13,10 @@ import { PROFILES_KEY, activeGroups, cellProfile, preloadedState } from './profi
 import { PRELOAD_ROWS, READERS, SETTING_ROWS, copiedSettings, unreadableSlots } from './saved-settings.js'
 
 const DRAGGING_CLASS = `${CLASS_PREFIX}dragging`
-// A slot that is no button is an empty cell of the layout.
 const PAINT_GRIDS = `[data-role="paint"], .${CLASS_PREFIX}swatches`
 const PROFILE_LIST = '[data-role="profile-list"]'
 const EDGE_SCROLL_ZONE_PX = 10
 const EDGE_SCROLL_PX = 6
-// How far a list of `rect` scrolls in one frame of a drag whose pointer is at `y`.
 const edgeScroll = (y, rect) => {
   if (y < rect.top + EDGE_SCROLL_ZONE_PX) return -EDGE_SCROLL_PX
   return y > rect.bottom - EDGE_SCROLL_ZONE_PX ? EDGE_SCROLL_PX : 0
@@ -36,8 +33,7 @@ function saveDialog (session, app, oldState, draft) {
   redraw(session)
 }
 
-// Cells a failed Save already colored or cleared stay as they are, an undo step of their own.
-// The mode's key is among them: a Save of the profiles writes it where none is saved (`saveState`).
+// Cells a failed Save already colored or cleared stay, an undo step of their own. The mode's key is snapshotted too: a Save of the profiles writes it where none is saved (`saveState`).
 const snapshotSave = (session) => snapshotStore(session.savedData, [PROFILES_KEY, ...tableKeys(SETTING_ROWS)], () => () => redraw(session))
 
 export function openDialog (session, app) {
@@ -60,7 +56,7 @@ export function openDialog (session, app) {
     feature: editor,
     save: () => saveDialog(session, app, savedState, draft.state),
     copyPaste: {
-      // A copy with the saved settings off says so, rather than copy the defaults as if they were saved.
+      // A copy with the saved settings off says so, not the defaults as if saved.
       copied: () => storage.runInDialog(() => copiedSettings(savedData)),
       readers: READERS,
       apply: (values) => {
@@ -74,7 +70,7 @@ export function openDialog (session, app) {
     restore: () => restoreDefaults()
   })
   if (!box) return
-  // The draft takes the preloaded profiles, and Save or Cancel decides. Profiles of the user's own are lost on Save, so a draft that holds any asks first.
+  // Restore defaults puts the preloads in the draft; the user's own profiles are lost on Save, so a draft that holds any asks first.
   let confirming = false
   const restoreDefaults = () => {
     if (JSON.stringify(draft.state.profiles) !== JSON.stringify(preloadedState().profiles)) {
@@ -94,14 +90,13 @@ export function openDialog (session, app) {
     box.querySelector(PROFILE_LIST).scrollTop = scrolled
     box.querySelectorAll(PAINT_GRIDS).forEach((grid) => setStop(grid, grid.querySelector('[aria-pressed="true"]') || grid.querySelector('button')))
   }
-  // Scrolls the profile list alone, as far as it takes to show a row whole: `scrollIntoView` would move the dialog and the page with it.
+  // Scrolls the profile list alone: `scrollIntoView` would move the dialog and the page with it.
   const revealRow = (index) => {
     const list = box.querySelector(PROFILE_LIST)
     const outer = list.getBoundingClientRect()
     const row = box.querySelectorAll('[data-role="profile-row"]')[index].getBoundingClientRect()
     list.scrollTop += Math.min(0, row.top - outer.top - RING_PX) + Math.max(0, row.bottom - outer.bottom + RING_PX)
   }
-  // A draw that may have moved the selection: its row is shown.
   const drawAtSelected = () => {
     draw()
     revealRow(draft.selected)
@@ -121,7 +116,7 @@ export function openDialog (session, app) {
     if (draft.state.profiles[draft.selected].groups !== groups) draw()
   }
   drawAtSelected()
-  // Typing renames the draft, its row and the pulldowns' options in place, so the name field keeps the focus.
+  // Typing renames in place, with no redraw, so the name field keeps the focus.
   box.addEventListener('input', editor.bind((event) => {
     if (!event.target.matches('[data-role="profile-name"]')) return
     edit({ type: 'rename', name: event.target.value })
@@ -146,8 +141,7 @@ export function openDialog (session, app) {
     draw()
     ;/** @type {HTMLElement} */ (box.querySelector(`select[data-role="${role}"]`)).focus()
   }))
-  // A press on a digit paints it, and a drag paints each digit the pointer then passes over; the first digit decides paint or clear.
-  // A press in a gap (not on a control) paints from the first digit the drag reaches, so a slightly early press selects no text and drags no page.
+  // A drag paints each digit the pointer passes; the first digit decides paint or clear. A press in a gap paints from the first digit reached, so a slightly early press selects no text and drags no page.
   box.addEventListener('pointerdown', editor.bind((event) => {
     const target = event.target
     if (target.closest('select, input, [data-role="handle"]') || (event.pointerType === 'mouse' && event.button !== PRIMARY_BUTTON)) return
@@ -186,14 +180,14 @@ export function openDialog (session, app) {
     const follow = editor.bind(() => {
       const moved = pointerY - event.clientY + list.scrollTop - startScroll
       to = dropIndex(mids, from, event.clientY + moved)
-      // The dragged row stays between the first place and the last: past them it would stretch the list's scroll area, which would then scroll on without end.
+      // Clamped between the first place and the last: past them the row would stretch the list's scroll area, which would then scroll without end.
       const held = Math.min(Math.max(moved, mids[0] - mids[from]), mids[mids.length - 1] - mids[from])
       rows.forEach((row, i) => {
         const shift = i === from ? held : asideOf(from, to, step, i)
         row.style.transform = shift ? `translateY(${shift}px)` : ''
       })
     })
-    // The list scrolls under a pointer held at or past its top or bottom, so a row can be dragged to a place that is out of view.
+    // The list scrolls under a pointer held at its top or bottom, so a row can be dragged to a place out of view.
     const scrollAtEdge = editor.bind(() => {
       if (!list.isConnected) return
       list.scrollTop += edgeScroll(pointerY, list.getBoundingClientRect())
@@ -303,7 +297,6 @@ export function openDialog (session, app) {
     }
     if (act === 'move') drawAtSelected()
     else draw()
-    // The redraw replaced the button; a keyboard user keeps the focus on its successor.
     if (event.detail !== 0) return
     if (act === 'digit') focusDigitKey(el.dataset.digit)
     // A deleted profile's neighbor slides under the pressed button, so the selected row takes the focus: a second Enter must not delete it too.

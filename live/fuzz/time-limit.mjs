@@ -1,4 +1,4 @@
-// The time limit of the mutant and planted-bug sweeps (#1830): a mutant can freeze its page's main thread, where no Playwright call ever answers, so nothing else ends the run.
+// The time limit of the mutant and planted-bug sweeps: a mutant can freeze its page's main thread, where no Playwright call ever answers, so nothing else ends the run.
 import { closeRouted } from '../cache.mjs'
 
 /** @type {unique symbol} */

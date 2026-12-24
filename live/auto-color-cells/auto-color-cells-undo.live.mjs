@@ -73,7 +73,6 @@ describe('Undo and Redo after a mode change', { concurrency: false }, () => {
   })
 
   it('a new action after an Undo ends the Redo: a later Undo and Redo do not move the mode', async () => {
-    // Back to Off with the board empty, then step to On (one step), Undo it, and enter a digit instead of redoing.
     await undo()
     assert.equal(await settle(label, 'On'), 'On')
     await undo()
@@ -82,7 +81,6 @@ describe('Undo and Redo after a mode change', { concurrency: false }, () => {
     assert.equal(await settle(async () => (await coloredCount()) > 0, true), true)
     await undo()
     assert.equal(await settle(label, 'Off'), 'Off')
-    // Enough entries to push the undo stack past the dropped On step, then one Undo and one Redo: no stale step moves the mode.
     await p.evaluate(() => {
       const a = Framework.app
       a.deselect()
@@ -125,7 +123,6 @@ describe('Undo after a Restart', { concurrency: false }, () => {
     await p.evaluate(() => Framework.app.restartPuzzle())
     assert.equal(await settle(async () => (await coloredCount()) > 0, true), true, 'the Restart leaves the board colored')
     assert.equal(await label(), 'On')
-    // Whatever each Undo takes back, a colored board means On and an uncolored one means Off.
     const agree = async () => (await label()) === ((await coloredCount()) > 0 ? 'On' : 'Off')
     let undos = 0
     while (!(await label() === 'Off' && (await coloredCount()) === 0) && undos < 8) {
@@ -262,7 +259,7 @@ describe('Undo into On after a profile pick with coloring off', { concurrency: f
   })
   after(async () => { await context.close() })
 
-  // The pick with coloring off colors no cell and leaves no undo step, so the board the Undo brings back is colored by the profile before it (#1011).
+  // The pick with coloring off colors no cell and leaves no undo step, so the board the Undo brings back is colored by the profile before it.
   it('the Undo of a press from On to Off brings back the profile the board was colored by, and the Redo the one picked', async () => {
     await pressTo(p, 'On')
     assert.equal(await activeName(), 'Odd/Even')
@@ -311,7 +308,7 @@ describe('Undo into On after a Save with coloring off', { concurrency: false }, 
 })
 
 // An unplayed puzzle's colored givens are the board Undo rebuilds from, so Undo to the start brings back the old profile's colors even
-// when a Save or a paste has since replaced that profile (#1545, #1551).
+// when a Save or a paste has since replaced that profile.
 describe('Undo to the start after the cell profile that colored the givens is gone', { concurrency: false }, () => {
   const ways = {
     'deleting profile 0 and pressing Save (#1545)': async (p) => {

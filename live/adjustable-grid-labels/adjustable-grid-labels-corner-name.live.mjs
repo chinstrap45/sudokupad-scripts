@@ -1,5 +1,4 @@
 /* global Framework */
-// #1335.
 import { afterEach, beforeEach, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { clickCell, gridPoint, mouseDrag, pickTool } from '../board.mjs'
@@ -50,7 +49,7 @@ describe('Adjustable Grid Labels\' corner name', { concurrency: false }, () => {
   it('ticked and saved, one cell is named from r1c1 in the corner where the top and left bands meet, bold, in the labels\' color, and takes no pointer', async () => {
     await setName(true)
     assert.equal(await p.evaluate(() => Framework.getData('AdjustableGridLabels_nameSelected')?.data), true)
-    await noName() // nothing selected, nothing to name
+    await noName()
     await clickCell(p, 2, 3)
     await nameIs('r3c4')
     const { box: at, bands, weight, fill, labelFill, size, labelSize, pointer } = await look()
@@ -109,14 +108,14 @@ describe('Adjustable Grid Labels\' corner name', { concurrency: false }, () => {
     await openMenu(p)
     await p.locator(`${MENU} [data-sides="2"]`).click()
     await p.keyboard.press('Escape')
-    await readUntil(() => p.locator(LABELS).count(), (count) => count === 19, 3000) // 18 numbers on 2 sides, and the name
+    await readUntil(() => p.locator(LABELS).count(), (count) => count === 19, 3000)
     await nameIs('r4c5')
     await openMenu(p)
     await p.locator(`${MENU} [data-act="pick"]`).click()
     await p.locator(MENU).waitFor({ state: 'detached' })
     await clickCell(p, 1, 1)
     await readUntil(() => p.evaluate((id) => document.getElementById(id).getAttribute('data-r1c1-row'), GROUP_ID), (row) => row === '1')
-    await nameIs('r3c4') // the selected cell is named from the new r1c1 at once
+    await nameIs('r3c4')
     await clickCell(p, 5, 5)
     await nameIs('r5c5')
   })

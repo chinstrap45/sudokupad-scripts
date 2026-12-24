@@ -9,7 +9,7 @@ const script = scriptSource('auto-color-cells.user.js')
 
 const ROWS = `${EDITOR} [data-role=profile-row]`
 const THREE = { profiles: [...PLANTED_PROFILES.profiles, { name: 'Third', groups: [{ key: '9', digits: ['1', '2', '3'] }] }], active: 0 }
-// The picked row's fill while it blinks: the active row's.
+// The active row's fill.
 const BLINK_FILL = 'rgb(241, 235, 251)'
 const GONE_WITHIN_MS = 1000
 const PAST_LAST_ROW_PX = 8
@@ -18,7 +18,7 @@ const browser = useBrowser()
 
 const alphaOf = (color) => Number(/(?:,|\/)\s*([\d.]+)\)$/.exec(color)[1])
 
-// Records the menu's look at every change inside it, so a fade that lasts 100 ms is read without racing it.
+// Records every change, so a fade that lasts 100 ms is read without racing it.
 const watchMenu = (p) => p.evaluate((menuSelector) => {
   window.menuSeen = []
   new window.MutationObserver(() => {
@@ -185,8 +185,7 @@ describe('the profile menu\'s fade after a pick, injected after Start Puzzle', {
 
   it('while it fades, a click on the arrow box opens the list again', async () => {
     await openMenuOn(p)
-    // A fading menu already counts as closed: the next click opens a fresh one, which is the only one left. The page waits for the
-    // old menu's fade to start and clicks the arrow in that same step, so the click is known to land mid-fade, whatever the box's load.
+    // A fading menu already counts as closed. The page waits for the old menu's fade to start and clicks the arrow in that same step, so the click lands mid-fade whatever the box's load.
     const fading = await p.evaluate(async ({ menu, arrow }) => {
       const old = document.querySelector(menu)
       ;[...old.querySelectorAll('[data-act=pick]')].find((row) => row.textContent.includes('Odd/Even')).click()
@@ -231,7 +230,6 @@ describe('the profile rows sliding aside during a drag, injected after Start Puz
     await p.mouse.down()
     await p.mouse.move(start.x, (start.y + endY) / 2, { steps: 4 })
     await p.mouse.move(start.x, endY, { steps: 4 })
-    // The slide takes 80 ms, so the rows are read once they have arrived.
     const aside = await settle(async () => (await rowStyles()).slice(1).map((r) => [Math.round(translateY(r.transform)), r.duration, r.easing]), [[-step, '0.08s', 'ease-out'], [-step, '0.08s', 'ease-out']])
     assert.deepEqual(aside, [[-step, '0.08s', 'ease-out'], [-step, '0.08s', 'ease-out']])
     const during = await rowStyles()

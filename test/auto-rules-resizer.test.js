@@ -55,7 +55,6 @@ test('rulesContainer: the nearest ancestor that clips or scrolls, else the paren
 })
 
 test('rulesWidth: to the window\'s right edge less 8 px, in the pane\'s own css px', () => {
-  // (2048 - 1050 - 8) / 1.25 = 792
   assert.equal(rulesWidth({ natural: 480, rulesLeft: 1050, scale: 1.25, viewportWidth: 2048 }), 792)
 })
 
@@ -72,7 +71,6 @@ test('rulesWidth: never narrower than the natural width, and no widening without
   assert.equal(rulesWidth({ natural: 480, rulesLeft: 1000, scale: NaN, viewportWidth: 2048 }), 480)
 })
 
-// The font bounds as the fit states them: 70% and 150% of SudokuPad's size.
 const FLOOR_17_6 = 17.6 * 0.7
 const fitOf = (options) => {
   const { width, fontPx } = autoPaneFit(options)
@@ -95,9 +93,7 @@ test('offsetFontPx: one px per press from the automatic size, inside 70% to 150%
   assert.equal(offsetFontPx(29, 5, 20), 30)
 })
 
-// A stand-in for SudokuPad's rules pane and its container, modelled on what was measured live: the pane's
-// height follows its text at the current font and width, capped at 224 css px; the container wraps the pane;
-// SudokuPad's own font is 17.6 px. `scale` is visual px per css px, as SudokuPad scales the controls column.
+// Measured live: the pane's height is capped at 224 css px, and SudokuPad's own font is 17.6 px.
 const VIEWPORT = { width: 2048, height: 1064 }
 const CLEARED = { fontSize: '', width: '', maxWidth: '', boxSizing: '', maxHeight: '', minHeight: '', overflowWrap: '', overflowY: '', hyphens: '', paddingTop: '', paddingBottom: '', borderTop: '', borderBottom: '' }
 function fakePane (chars, scale = 1, spareRoom = 0, pageSpare = 0, buttonsPx = 0) {
@@ -118,8 +114,7 @@ function fakePane (chars, scale = 1, spareRoom = 0, pageSpare = 0, buttonsPx = 0
   }
   const container = { getBoundingClientRect: () => ({ bottom: 300 + height() * scale + 8 + spareRoom }) }
   const getStyle = (el) => (el === rules ? { fontSize: `${font()}px`, maxHeight: '224px', paddingTop: '16px', paddingBottom: '16px' } : { paddingBottom: '0' })
-  // The controls column holds the pane. SudokuPad lays it out from 240 px down to `pageSpare` px above the window's bottom, with the
-  // pane at its own height; a taller pane pushes the column's bottom down, and the column's `translate` moves it.
+  // SudokuPad lays the controls column out from 240 px down to `pageSpare` px above the window's bottom.
   const ownHeight = height()
   const moved = () => parseFloat(controls.style.translate.split(' ')[1]) || 0
   const movedX = () => parseFloat(controls.style.translate) || 0
@@ -171,7 +166,6 @@ test('fitRulesPane: the max auto width stops the widening, and a max under Sudok
 test('fitRulesPane: the max auto height caps the room the font is fitted to', () => {
   const { rules, fit } = fakePane(26)
   fit({ limits: { maxWidth: null, maxHeight: 60 } })
-  // One line is 1.2 x font + 32: 23 px fits a room of 60, 24 does not.
   assert.equal(rules.style.fontSize, '23px')
   assert.equal(rules.scrollHeight <= 60, true)
 })
@@ -365,7 +359,6 @@ test('fitRulesPane: a dragged pane\'s font stays between 70% and 150% of SudokuP
   assert.equal(long.rules.style.fontSize, `${FLOOR_17_6}px`)
 })
 
-// Short rules fit at 26 px, the largest whole px under 150% of SudokuPad's 17.6; one press more reaches 26.4.
 test('fitRulesPane: reports no end at a font between the two, and the 150% end only once the shown font is there', () => {
   assert.deepEqual(fakePane(800).fit().fontEnds, { smaller: false, larger: false })
   const { rules, fit } = fakePane(26, 1, 300)
@@ -411,7 +404,7 @@ test('fitRulesPane: a pane dragged taller grows its font past the fitted one', (
 
 test('fitRulesPane: the room is read in the pane\'s own css px, so a scaled pane does not outgrow it', () => {
   const { rules, fit } = fakePane(5000, 1.25, 0, 50)
-  fit({ pageTop: 200 }) // 40 px above the column and 50 below: 90 visual px spare, 72 css px
+  fit({ pageTop: 200 })
   assert.equal(rules.clientHeight, 224 + 72)
 })
 
@@ -506,13 +499,11 @@ test('fitRulesPane: a drag moves the controls and caps the pane\'s height', () =
 
 test('fitRulesPane: a drag made in a larger window is cut back to the window it is applied in', () => {
   const { controls, fit } = fakePane(140, 1, 0, 364)
-  // The column's top is 240: a drag 300 up from a larger window is cut to 240.
   assert.deepEqual(fit({ box: { w: 0, h: 300, x: 0, y: -300 } }).box, { w: 0, h: 300, x: 0, y: -240 })
   assert.equal(controls.style.translate, '0px -240px')
 })
 
 test('fitRulesPane: the pane takes the page\'s spare height below the column and lifts the column only as far as the page needs', () => {
-  // 230 chars need about 26 px more than SudokuPad's 224; 10 px are spare below the column and 240 above it.
   const { rules, controls, fit } = fakePane(230, 1, 0, 10)
   assert.deepEqual(fit({ pageTop: 0 }).box, noRulesDrag(), 'the lift is the fit\'s, not a drag')
   assert.equal(rules.scrollHeight <= rules.clientHeight, true, 'shown whole')
@@ -530,7 +521,7 @@ test('fitRulesPane: rules that need less than the spare below lift nothing', () 
 
 test('fitRulesPane: the pane never grows past the page\'s spare height: the column stays between the page\'s top and the window\'s bottom', () => {
   const { rules, controls, fit } = fakePane(5000, 1, 0, 50)
-  fit({ pageTop: 200 }) // 40 px above the column and 50 below: 90 spare
+  fit({ pageTop: 200 })
   const column = controls.getBoundingClientRect()
   assert.equal(column.bottom <= VIEWPORT.height, true, `column bottom ${column.bottom}`)
   assert.equal(column.top >= 200, true, `column top ${column.top}`)
@@ -594,7 +585,7 @@ test('clearFit: takes the fit\'s output off the pane and the controls', () => {
 
 const NO_BOX = { w: 0, h: 0, x: 0, y: 0 }
 const PANE = { width: 480, height: 200 }
-const MIN_PANE = { width: 240, height: 112 } // 15 x 7 rem at 16 px
+const MIN_PANE = { width: 240, height: 112 }
 
 test('dragRulesBox: the top-right corner grows the pane right and up, moving the controls up', () => {
   assert.deepEqual(dragRulesBox(NO_BOX, 'ur', 40, -30, PANE, MIN_PANE), { w: 40, h: 30, x: 0, y: -30 })
@@ -607,7 +598,6 @@ test('dragRulesBox: the bottom-left corner grows the pane left and down, moving 
 test('dragRulesBox: drags add up, and never shrink the pane under 15 x 7 rem', () => {
   const once = dragRulesBox(NO_BOX, 'ur', 40, -30, PANE, MIN_PANE)
   assert.deepEqual(dragRulesBox(once, 'ur', 10, -5, { width: 520, height: 230 }, MIN_PANE), { w: 50, h: 35, x: 0, y: -35 })
-  // A drag far past the floor stops at it: 480 - 240 = 240 of width, 200 - 112 = 88 of height.
   assert.deepEqual(dragRulesBox(NO_BOX, 'ur', -900, 900, PANE, MIN_PANE), { w: -240, h: -88, x: 0, y: 88 })
   assert.deepEqual(dragRulesBox(NO_BOX, 'dl', 900, -900, PANE, MIN_PANE), { w: -240, h: -88, x: 240, y: 0 })
 })
@@ -637,7 +627,6 @@ test('clampDrag: a shrink, which moves the controls right or down by as much, is
 })
 
 test('clampDrag: a downward move the column has no room for is paid by a shrink of the pane, never left past the window\'s bottom (#1189)', () => {
-  // A top-right shrink moved the column down (y 27); a font step then lifted it to the window's bottom, and a bottom-left grow (h +7) left no room for that move.
   const atBottom = { ...LAYOUT, column: { top: 300, bottom: 1000 } }
   assert.deepEqual(clampDrag({ w: 0, h: 7, x: 0, y: 27 }, atBottom), { w: 0, h: -27, x: 0, y: 27 })
 })
@@ -678,12 +667,10 @@ test('draggedPane: the drag\'s deltas on the fit\'s answers, in css px, never un
   assert.deepEqual(draggedPane({ ...base, box: NO_BOX }), { width: 600, room: 200 })
   assert.deepEqual(draggedPane({ ...base, box: { w: -125, h: 50, x: 0, y: -50 } }), { width: 500, room: 240 }, 'visual px over scale')
   assert.deepEqual(draggedPane({ ...base, box: { w: -9999, h: -9999, x: 0, y: 0 } }), { width: 240, room: 112 }, '15 x 7 rem')
-  // A pane under the floor before the drag: the floor stops it shrinking further, and does not grow it.
   assert.deepEqual(draggedPane({ ...base, width: 200, room: 60, box: { w: 10, h: 10, x: 0, y: -10 } }), { width: 208, room: 68 })
   assert.deepEqual(draggedPane({ ...base, width: 200, room: 60, box: { w: -10, h: -10, x: 0, y: 10 } }), { width: 200, room: 60 })
 })
 
-// A store that counts its writes, so a test can tell a skipped write from one that wrote the same value.
 function countingStore (saved) {
   const store = fakeStore(saved)
   const writes = []
@@ -778,7 +765,6 @@ test('saveSizing: a sizing already saved as it is, or a default with no key, wri
 })
 
 test('saveSizing and loadSizing: a font offset stopped at the floor or cap, a fraction of a px, survives a reload', () => {
-  // Rules that fit at 12 px and below, at SudokuPad's 16 px, at any width: the floor is 11.2, so one small-A press from 12 takes 0.8 px.
   const fit = autoPaneFit({ natural: 300, widthLimit: 300, ownPx: 16, fontOffsetPx: -1, fits: (w, f) => f <= 12 })
   assert.equal(Number.isInteger(fit.fontOffsetPx), false, `offset ${fit.fontOffsetPx}`)
   const store = fakeStore()
@@ -1125,8 +1111,7 @@ test('resetSizeIn: the success line only when the restore ran; off, throwing, or
   }
 })
 
-// The A buttons' hold (#1235): a press steps at once, after HELD_REPEAT_MS (300) it steps every 100 ms, and the end of the hold is told once.
-// A timer set inside a callback is not reached by one long tick, so time passes 100 ms at a time.
+// One long tick does not reach a timer set inside a callback, so time passes 100 ms at a time.
 const pass = (t, ms) => { for (let left = ms; left > 0; left -= 100) t.mock.timers.tick(Math.min(100, left)) }
 
 /** @param {(log: { steps: number, ends: number }) => boolean} [grayed] */
@@ -1231,7 +1216,7 @@ test('watchFontHold: a second press while one is held stacks no second repeat', 
   assert.equal(log.ends, 1)
 })
 
-// #1925: a `:has()` over the pointer's place made every new mark on a big board work out the page's styles again.
+// A `:has()` over the pointer's place made every new mark on a big board work out the page's styles again.
 test('the corners and the font bar show on a body class, with no :has() in the stylesheet', () => {
   assert.doesNotMatch(STYLE, /:has\(/)
   assert.match(STYLE, new RegExp(`body\\.${CLASS_PREFIX}shown:is\\(\\.${CLASS_PREFIX}dragging, \\.${HOVER_CLASS}\\) #${FONT_BAR_ID} \\{ visibility: visible; \\}`))

@@ -6,7 +6,6 @@ import { KINDS } from './actions.mjs'
 import { FENCE_CLOSE, FENCE_OPEN, RULES, ruleViolations, UNDOING_KINDS } from './rules.mjs'
 
 const rule = (name) => RULES.find((r) => r.name === name)
-// `earlier` is the step before `before` as overrides of its page: `{ action, page }`, with its own `earlier` the same way.
 const check = (name, now, { before = {}, action = 'click cell', earlier = null } = {}) => {
   const step = (e) => e && { action: e.action, before: { page: quietPage(e.page) }, earlier: step(e.earlier) }
   const earlierStep = step(earlier)
@@ -214,7 +213,6 @@ describe('the rules', () => {
       const colored = { cells: ['5///5', '', ''], colorByDigit: colorByDigit('On', [['5', ['5']], [''], ['']]) }
       assert.deepEqual(check('reload-changes-nothing', colored, { before: bare, action: 'reload' }), [])
     })
-    // An Undo that bares the givens shows Off on that page only and keeps the saved mode, which the reload opens with (#1496, #1600).
     const bareGiven = (mode, savedMode, colours = []) => ({ cells: ['', '', ''], colorByDigit: { ...colorByDigit(mode, [['', colours, true], [''], ['']]), savedMode } })
     const reopened = (mode) => ({ cells: ['///5', '', ''], colorByDigit: { ...colorByDigit(mode, [['', ['5'], true], [''], ['']]), savedMode: mode } })
     it('holds when a reload goes back to the saved mode after an Undo took the colors off the givens', () => {
@@ -435,7 +433,6 @@ describe('the rules', () => {
     it('fails when the rules scroll one step above the smallest font', () => {
       assert.equal(check('rules-fit-pane', { rulesPane: pane({ scrollHeight: 1000, fontPx: 13 }) }).length, 1)
     })
-    // The large A grows the font past what the widest pane holds, as the script's own test says (#828): the font is the player's pick there.
     it('holds when the rules scroll at a font the player raised with the large A, and fails for one the small A lowered or left alone (#828)', () => {
       assert.deepEqual(check('rules-fit-pane', { rulesPane: pane({ scrollHeight: 698, clientHeight: 688, fontPx: 16, fontOffsetPx: 1 }) }), [])
       for (const fontOffsetPx of [0, -1]) assert.equal(check('rules-fit-pane', { rulesPane: pane({ scrollHeight: 698, clientHeight: 688, fontPx: 16, fontOffsetPx }) }).length, 1, `offset ${fontOffsetPx}`)

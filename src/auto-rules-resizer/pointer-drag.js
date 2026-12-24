@@ -1,4 +1,3 @@
-// The pane's corner drag and the A buttons' hold.
 import { CAPTURE, trackPointer } from '../../lib/pointer-session.js'
 import { PRIMARY_BUTTON, PRIMARY_HELD } from '../../lib/basics.js'
 import { HELD_REPEAT_MS } from '../../lib/panel.js'
@@ -6,8 +5,8 @@ import { HELD_REPEAT_MS } from '../../lib/panel.js'
 // A hand dragging sideways drifts a few px up or down.
 const VERTICAL_DEAD_PX = 4
 
-// Move and release are heard on the window, so a fast drag that outruns the corner holds. `onEnd(committed)` runs once when the drag ends:
-// true for a release after a move, false for any other end: a release with no move, Escape, a lost pointer, a move with no button held, a blur (#1229).
+// Move and release are heard on the window, so a fast drag that outruns the corner holds.
+// `onEnd(committed)` runs once: true only for a release after a move.
 /**
  * @param {HTMLElement} corner
  * @param {PageWindow} win
@@ -61,9 +60,8 @@ function watchCornerDrag (corner, win, onMove, onActive, onEnd = () => {}) {
   })
 }
 
-// The A buttons' hold (#1235): a press steps at once, `HELD_REPEAT_MS` later it steps every `REPEAT_EVERY_MS`, at a steady rate (not the shared ramp, which would
-// cross the font's range of about 14 px in under a second). `onEnd` runs once when the hold ends. A step can carry the bar from under a still pointer (a pane that
-// grows upward takes it up), so `pointerleave` is no end, and a pointer off the button's box ends it only once it has moved `DRIFT_PX` from the press, which a hand's drift stays under.
+// The A buttons' hold: a press steps at once and, `HELD_REPEAT_MS` later, every `REPEAT_EVERY_MS`, at a steady rate (the shared ramp would cross the font's range of about 14 px in under a second). `onEnd` runs once when the hold ends.
+// A step can carry the bar from under a still pointer (a pane that grows upward takes it up), so `pointerleave` is no end: a pointer off the button ends the hold only once it has moved `DRIFT_PX` from the press, more than a hand's drift.
 const REPEAT_EVERY_MS = 100
 const DRIFT_PX = 8
 /**

@@ -1,6 +1,4 @@
-// Which mutants no player could see (#1752): the change cannot alter what a player sees or what SudokuPad keeps (board, undo stack, saved settings). The score leaves them
-// out (`mutants-stats.mjs`). Wrongly marking one hides a real miss, so every rule errs toward visible: a shape it does not know, or a value it cannot read, is visible.
-// Only a statement deletion is marked by rule; `REVIEWED` holds the rest. Not a check itself.
+// Which mutants no player could see: the change cannot alter what a player sees or what SudokuPad keeps (board, undo stack, saved settings), so the score leaves them out (`mutants-stats.mjs`). Wrongly marking one hides a real miss, so every rule errs toward visible: an unknown shape or an unreadable value is visible. Only a statement deletion is marked by rule; `REVIEWED` holds the rest. Not a check itself.
 
 // Mutants read by a person and found invisible, each `{ file, family, original, at, why }`: `original` is the mutated text and `at` a part of its line, which together name
 // one mutant of that family in that script (`invisible.test.mjs` checks it). Keep it short: a shape that recurs is a rule.
@@ -33,7 +31,7 @@ const escaped = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 // What a part of a string the code cannot tell is left as.
 const GAP = '\0'
 
-// The text of `node`, each part the code cannot tell left as a gap. `lookup` gives the initial value of an identifier that never changes.
+// `lookup` gives the initial value of an identifier that never changes.
 function textOf (node, /** @type {(id: any) => any} */ lookup = () => null, seen = new Set()) {
   if (node.type === 'Literal') return typeof node.value === 'string' ? node.value : GAP
   if (node.type === 'TemplateLiteral') return node.quasis.map((q, i) => q.value.cooked + (i < node.expressions.length ? textOf(node.expressions[i], lookup, seen) : '')).join('')
@@ -42,7 +40,6 @@ function textOf (node, /** @type {(id: any) => any} */ lookup = () => null, seen
   return init ? textOf(init, lookup, new Set([...seen, node.name])) : GAP
 }
 
-// Every string `ast` holds, a template or a `+` as one, with the node it is.
 function stringsIn (ast, lookup) {
   const strings = []
   walk(ast, (node) => {
@@ -71,7 +68,7 @@ function namesOf (pattern) {
   return pattern.type === 'ArrayPattern' ? pattern.elements.flatMap(namesOf) : []
 }
 
-// The bindings of the script: for each identifier that reads or writes one, `bindingOf` gives `{ init, assigned, refs }`.
+// For each identifier that reads or writes a binding, `bindingOf` gives `{ init, assigned, refs }`.
 function bindingsOf (ast) {
   const bindingOf = new Map()
   const declarations = new Set()
@@ -131,7 +128,6 @@ export function invisibility (ast, elsewhere = []) {
     const binding = bindingOf.get(node)
     return binding && !binding.assigned ? binding.init : null
   }
-  // The string `node` holds, or null when the code cannot tell.
   const valueOf = (node) => {
     const text = textOf(node, lookup)
     return text.includes(GAP) ? null : text
@@ -166,13 +162,12 @@ export function invisibility (ast, elsewhere = []) {
     if (node.type === 'CallExpression' && ['setAttribute', 'removeAttribute'].includes(propertyName(node.callee)) && node.arguments[0]) written.add(node.arguments[0])
   })
 
-  // Every `.ariaX` the script reads, and whether it reads an element's attributes whole.
   const ariaReads = new Set()
   let readsAll = false
   walk(ast, (node) => {
     if (node.type !== 'MemberExpression' || written.has(node)) return
     if (isAriaProperty(propertyName(node))) ariaReads.add(propertyName(node))
-    // The page's whole text is read once for SudokuPad's version, and no element of a script's is read by it.
+    // The page's whole text is read for SudokuPad's version and for a Logic Masters puzzle page, and no element of a script's is read by either.
     if (['attributes', 'outerHTML'].includes(propertyName(node)) && propertyName(node.object) !== 'documentElement') readsAll = true
   })
 

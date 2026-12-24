@@ -15,7 +15,6 @@ const NOTCH = 100
 
 const browser = useBrowser()
 
-// A button in the tool bar that selects no tool, as another script's replay button is.
 const NON_TOOL = 'control-replaybutton'
 const toolsOnScreen = async (p) => (await buttonIds(p)).filter((id) => id !== NON_TOOL).map((id) => id.replace('control-', ''))
 const tool = (p) => p.evaluate(() => Framework.app.tool)
@@ -125,7 +124,6 @@ describe('the mouse wheel changes mode', { concurrency: false }, () => {
   })
 
   it('in a short window whose page scrolls, the wheel over the tool bar still steps the mode', async () => {
-    // A page taller than the window scrolls under the pointer; the wheel is the tool bar's, never the page's.
     await p.evaluate(() => {
       const spacer = document.createElement('div')
       spacer.id = 'tall-page-test-spacer'

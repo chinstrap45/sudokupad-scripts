@@ -1,4 +1,3 @@
-// A running script: the saved sizing of the open puzzle, the fit of the page and what keeps it fitted.
 import { currentPuzzleKey } from '../../lib/store.js'
 import { writeStyle, MIN_TARGET_PX } from '../../lib/basics.js'
 import { addSettingsEntry } from '../../lib/settings-dialog.js'
@@ -32,7 +31,7 @@ export function makeTrailing (fn, ms, schedule = setTimeout, cancel = clearTimeo
 }
 
 /**
- * Starts the script on a SudokuPad page: `guard` and the script's `id`, `name` and `version` are the entry file's.
+ * Starts the script on a SudokuPad page with the entry file's `guard` and `script`.
  * @param {any} guard
  * @param {{ id: string, name: string, version: string }} script
  */
@@ -140,7 +139,7 @@ export function runPage (guard, script) {
     return fitted
   }
 
-  // The box at the press, which Escape and a lost pointer put back. A drag fits on each move but saves once, on release (#1229).
+  // The box at the press, which Escape and a lost pointer put back. A drag fits on each move but saves once, on release.
   function cornerHandlers (corner) {
     let pressed = null
     return {
@@ -175,7 +174,7 @@ export function runPage (guard, script) {
     addSettingsEntry(dialogs, settingsEntry, { name: 'rulesresizer', content: script.name, open: openDialog })
     offerWelcomeBar({ script: script.id, name: script.name, store: guard.storeFor(welcomeBar), feature: welcomeBar, settings: settingsEntry, open: openDialog })
     writeStyle(`${ID}-style`, STYLE)
-    // A hold fits on each step and saves once, when it ends, as a corner drag does (#1229).
+    // A hold fits on each step and saves once, when it ends, as a corner drag does.
     installFontBar(
       (step) => rulesFit.run(() => changeSizing('fontOffsetPx', (px) => px + step, false)),
       () => rulesFit.run(saveCurrent),

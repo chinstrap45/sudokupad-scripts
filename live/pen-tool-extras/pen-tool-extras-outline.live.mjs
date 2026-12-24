@@ -15,8 +15,7 @@ import { decode } from '../pixels.mjs'
 const OUTLINE_KEY = 'PenColor_outline'
 const OPACITY_KEY = 'PenColor_opacity'
 const THICKNESS_KEY = 'PenColor_thickness'
-// A line is 5 wide, so its edge is 2.5 units from its middle. The outline is 1 unit wide by default (0.5 to 4): 3 units out is outline at the default,
-// 4.5 is past the outline of width 0.5 (3 out, plus its soft edge), 5.5 is full outline from a width of 3 up and half strength at width 2 (measured: width 2 fades out by 6, widths 3 and 4 by 6.5), and 14 is clear of every width.
+// Measured: the outline of width 0.5 ends by 4.5 units from the line's middle (3 out, plus its soft edge), width 2 is at half strength at 5.5 and fades out by 6, widths 3 and 4 fade out by 6.5, and 14 is clear of every width; 3 units out is outline at the default width of 1.
 const OUTLINE_UNITS = 3
 const WIDE_UNITS = 5.5
 const PAST_NARROW_UNITS = 4.5
@@ -34,8 +33,6 @@ describe('Pen Tool Extras outline: injected after Start Puzzle', { concurrency: 
   const layerFilter = () => read(() => window.getComputedStyle(document.querySelector('#cell-pen')).filter)
   const FILTER_ON = 'url("#pen-tool-extras-outline-filter")'
 
-  // One horizontal line in pen color 1 through the middle of grid row `row`, from column 3 to column 5 (a drag between cell
-  // centers in the center-only mode, so it is straight), on pen page `page` (0 is the first).
   const drawCenterOnlyLine = async (row = 8, page = 0) => {
     await openPenTool(p)
     for (let i = 0; i < page; i++) await p.click('.pen-tool-extras-page')
@@ -45,8 +42,6 @@ describe('Pen Tool Extras outline: injected after Start Puzzle', { concurrency: 
     await p.mouse.move(5, 5)
   }
 
-  // The brightness (0 to 255, red channel) of the pixel `units` above the middle of the drawn line, read off a screenshot loaded
-  // into a second page's canvas. The line is the one `drawCenterOnlyLine` made in the middle of its row.
   const brightnessAbove = async (units, row = 8) => {
     const geometry = await read((row) => {
       const box = Framework.app.puzzle.cells.find((c) => c.row === row && c.col === 4).elem.getBoundingClientRect()
@@ -224,11 +219,9 @@ describe('Pen Tool Extras outline: injected after Start Puzzle', { concurrency: 
     assert.equal(await settle(layerFilter, FILTER_ON), FILTER_ON)
     assert.equal(await saved(OUTLINE_KEY), null)
     assert.equal(await saved(OUTLINE_WIDTH_KEY), null)
-    // Settings saved by an earlier version hold no outline field.
     await read(([k]) => Framework.setData(k, 9), [THICKNESS_KEY])
     await reload()
     assert.equal(await layerFilter(), FILTER_ON)
-    // A saved width that is not a half step from 0.5 to 4 reads as 1.
     await read(([k]) => Framework.setData(k, 5), [OUTLINE_WIDTH_KEY])
     await reload()
     await openExtrasEditor(p)
@@ -238,7 +231,6 @@ describe('Pen Tool Extras outline: injected after Start Puzzle', { concurrency: 
   })
 
   it('a mark much thinner than the outline still gets the outline: page 2 dots at Thickness 1 are white 3 units out at width 4 (it reaches 4.5 from the middle of a dot) and 2 units out at width 3', async () => {
-    // A row no earlier test draws in, so the pixel read sits over the dots alone.
     const DOT_ROW = 3
     await read(([t, d, o, w, op]) => { Framework.setData(t, 1); Framework.setData(d, 0); Framework.setData(o, true); Framework.setData(w, 4); Framework.setData(op, 100) }, [THICKNESS_KEY, DASH_KEY, OUTLINE_KEY, OUTLINE_WIDTH_KEY, OPACITY_KEY])
     await reload()

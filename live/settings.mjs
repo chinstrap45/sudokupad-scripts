@@ -1,6 +1,4 @@
-// Shared by the live checks: the mechanics of SudokuPad's settings dialog (opening it the way a user finds a script's entry, its buttons, the
-// Copy settings and Paste settings buttons of the scripts with a dialog) and a value a script saved. Each script's own element ids are on its
-// record in live/scripts.mjs. Not a check itself, so `live/**/*.live.mjs` skips it.
+// Each script's own element ids are on its record in live/scripts.mjs. Not a check itself, so `live/**/*.live.mjs` skips it.
 
 import { afterEach, beforeEach } from 'node:test'
 
@@ -18,7 +16,7 @@ const CLOSE_WAIT_MS = 2000
 /** @param {Page} p */
 export const pastOpening = (p) => p.evaluate(() => new Promise((resolve) => { setTimeout(resolve, 0) }))
 
-// Opens SudokuPad's settings dialog and returns it, on a page with or without a script's entry.
+// Works on a page with or without a script's entry.
 /** @param {Page} p */
 export async function openSettingsDialog (p) {
   await p.click('#control-settings')
@@ -27,8 +25,7 @@ export async function openSettingsDialog (p) {
   return p.locator(DIALOG)
 }
 
-// Opens the settings dialog and returns the scripts' section, opened where it was collapsed. It waits for the section, so the page needs
-// a script with an entry.
+// Returns the scripts' section, opened where it was collapsed. It waits for the section, so the page needs a script with an entry.
 /** @param {Page} p */
 export async function openSettings (p) {
   await openSettingsDialog(p)
@@ -41,9 +38,8 @@ export async function openSettings (p) {
   return open
 }
 
-// Opens a script's settings dialog the way a user finds it (its entry, named `entryText`, in the scripts' section) and waits for
-// its editor, the element matching `editorSel`, to come to rest: SudokuPad slides a dialog in with CSS animations on it and its
-// overlay, so a point read before they end is off by up to the dialog's height.
+// Opens the dialog by its entry `entryText` in the scripts' section and waits for `editorSel` to come to rest: SudokuPad slides a dialog in
+// with CSS animations, so a point read before they end is off by up to the dialog's height.
 /** @param {Page} p @param {string} entryText @param {string} editorSel */
 export async function openScriptDialog (p, entryText, editorSel) {
   await openSettings(p)
@@ -97,7 +93,6 @@ export function closeDialogsAFailedCaseOpens (page) {
   afterEach((t) => closeAfterCase(page(), /** @type {{ passed: boolean }} */ (t).passed, openBefore))
 }
 
-// Changes the first control of a script's dialog, whatever kind it is.
 /** @param {Page} p @param {string} editor */
 export async function editFirstControl (p, editor) {
   const control = p.locator(`${editor} input:not([type=hidden]), ${editor} select`).first()
@@ -109,7 +104,6 @@ export async function editFirstControl (p, editor) {
   else await control.fill(type === 'number' ? '500' : 'x')
 }
 
-// What a script saved under `key` through SudokuPad's own store, or null when nothing is.
 /** @type {(p: Page, key: string) => Promise<any>} */
 export const savedValue = (p, key) => p.evaluate((k) => Framework.getData(k) ?? null, key)
 

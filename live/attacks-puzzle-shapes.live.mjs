@@ -1,5 +1,4 @@
-// Live attacks 67 and 68.
-// Text Anywhere's snap onto the ring of cells around the board (#603) is not checked here.
+// Text Anywhere's snap onto the ring of cells around the board is not checked here.
 import { afterEach, beforeEach, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { openPage } from './page.mjs'
@@ -14,12 +13,10 @@ import { useBrowser } from './session.mjs'
 // Long enough that the pane overflows at SudokuPad's own font in every shape here, so only Auto Rules Resizer makes it fit.
 const RULES = 'Normal sudoku rules apply. ' + 'Digits in a region may not repeat, and neither may digits in a row or a column of the grid. '.repeat(6)
 const NOTE_GUIDE_X = '#text-anywhere-layer .text-anywhere-snap-guide[data-axis="x"]'
-// The selection outline's line is 2 px wide, 2 px outside the note's box: its middle is 3 px out.
 const OUTLINE_MIDDLE_PX = 3
 const NEAR_PX = 0.6
 const SMALLER_NOTE_STEPS = 18
 // Auto Color Cells' groups hold the digits 0 to 9 only, the keys SudokuPad's keypad has even on a 16x16, so the givens 12 and 16 are in no group.
-// Odd digits take one Auto Color Cells color and even digits another (`plantOddEvenCells`).
 const ODD = 1
 const EVEN = 2
 
@@ -69,10 +66,8 @@ describe('attacks on puzzle shapes with every script installed', { concurrency: 
     }
   }
 
-  // A note '15' in the middle of the grid, dragged slowly until its outline is 2 px right of the last inner column line: the outline lies on the line with its guide.
   const snapsToLastColumnLine = async (rows, cols) => {
-    // A new note is as tall on screen on every grid, so on a 16x16 it is nearly a cell wide and its far edge or its middle can snap before its near edge does. Smaller steps of the size
-    // slider keep it narrow, so the near edge is the one that snaps.
+    // A new note is as tall on every grid, so on a 16x16 it is nearly a cell wide and its far edge or middle can snap first; smaller size steps keep it narrow.
     await pickTool(p, 'textanywhere')
     for (let step = 0; step < SMALLER_NOTE_STEPS; step++) await p.keyboard.press('-')
     await placeNote(p, [Math.min(2.5, rows - 0.5), Math.max(0.5, cols - 2.5)], '15')

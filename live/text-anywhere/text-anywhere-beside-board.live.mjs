@@ -8,7 +8,6 @@ import { gridPoint, typeText } from '../board.mjs'
 const HOME = { width: 1200, height: 900 }
 const SMALL = { width: 900, height: 700 }
 const WIDE = { width: 1600, height: 500 }
-// Right of the grid, level with row 3 (a cell's middle is at .5).
 const BESIDE = [3.5, 9.8]
 const NEAR_CELLS = 0.15
 
@@ -17,7 +16,6 @@ const browser = useBrowser()
 describe('Text Anywhere\'s note beside the board', { concurrency: false }, () => {
   let context, p, errors
 
-  // The first cell's box: a relayout that only moves the board changes it as one that rescales it does.
   const cellSize = () => p.evaluate(() => { const b = Framework.app.grid.getCell(0, 0).elem.getBoundingClientRect(); return [b.x, b.y, b.width].map((v) => Math.round(v * 100) / 100).join() })
   const where = () => textAnywhere.noteInCells(p, 'beside')
   const sameSpot = async (expected, message) => {

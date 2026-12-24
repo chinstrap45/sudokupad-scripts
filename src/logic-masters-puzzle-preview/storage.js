@@ -1,7 +1,6 @@
 /* eslint-env browser */
 import { imagesToDrop } from './freshness.js'
 
-// What is kept between visits, in this site's IndexedDB.
 const DB_NAME = 'lm-puzzle-preview'
 const MAX_IMAGES = 600 // about 25 MB at the usual 40-50 KB a picture; the oldest go first
 

@@ -70,7 +70,7 @@ export const FADE_IN_MS = 80
 export const FADE_IN_EASE = 'cubic-bezier(0, 0, 0, 1)'
 export const MOTION_OK = '(prefers-reduced-motion: no-preference)'
 export const EMPTY_CLASS = `${CLASS_PREFIX}empty`
-// A handle is made with this class and loses it a frame later, which is what starts its fade in.
+// A handle is made with this class and loses it after a forced style read, which starts its fade in.
 export const ENTERING_CLASS = `${CLASS_PREFIX}entering`
 export const HELD_CURSOR_CLASS = `${CLASS_PREFIX}holding-cursor`
 export const HELD_CURSOR_VAR = '--text-anywhere-held-cursor'

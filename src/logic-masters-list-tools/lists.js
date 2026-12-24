@@ -1,11 +1,9 @@
 import { OBSERVATION_LIST, ORIGIN, overviewUrl } from './site.js'
 
-// The lists the person keeps and which is the default, in the page's storage.
 export const RANDOMS_KEY = 'lm-list-tools:randoms'
 export const DEFAULT_KEY = 'lm-list-tools:default'
 export const OFFERED_KEY = 'lm-list-tools:offered:'
 
-// ---- the lists ----
 /** @param {Pick<Storage, 'getItem'>} storage */
 export const savedRandoms = (storage) => {
   const raw = storage.getItem(RANDOMS_KEY)

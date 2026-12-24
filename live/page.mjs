@@ -27,15 +27,11 @@ export const PICTURE_CONTEXT = { viewport: VIEWPORT, deviceScaleFactor: 1, color
 export const PICTURE_SETTINGS = { hidesvenpeek: true }
 const FRAMEWORK_MS = 30000
 
-// A line a script logs when it turns a feature off because SudokuPad has no internal it needs or changed
-// (`<script>: <feature> skipped because SudokuPad has no <internal>` or `... changed:`, lib/sudokupad.js).
-// The ids are the ones each script hands its guard, read from its source, so a new script is matched without an edit here.
+// A line a script logs when it turns a feature off (`<script>: <feature> skipped because SudokuPad has no <internal>` or `... changed:`, lib/sudokupad.js). The ids are the ones each script hands its guard, read from its source, so a new script is matched without an edit here.
 const SKIP_LINE = new RegExp(`^(?:${guardIds().join('|')}): .* skipped because SudokuPad (?:has no|changed)`)
 const isSkipLine = (text) => SKIP_LINE.test(text)
 
-// Collects into `errors` every skip line a script logs, of any console type, so a test that asserts `errors`
-// is empty fails when a script lost a feature. A line an `expectedSkips` pattern matches is the suite's own: it
-// planted that break on purpose and checks the line itself.
+// Every skip line, of any console type, goes into `errors`, so a test that asserts `errors` is empty fails when a script lost a feature. A line an `expectedSkips` pattern matches is the suite's own planted break, which it checks itself.
 /** @type {(page: Page, errors: string[], expectedSkips?: RegExp[]) => void} */
 export const collectSkipLines = (page, errors, expectedSkips = []) => {
   page.on('console', (m) => {
@@ -44,15 +40,13 @@ export const collectSkipLines = (page, errors, expectedSkips = []) => {
   })
 }
 
-// Collects into `warned` the text of every console warning the page logs that `pattern` matches (every warning, with no pattern). The one warning capture of the
-// live suites: a suite that checks a script warned, or warned once, reads `warned`.
+// The one warning capture of the live suites: a suite that checks a script warned, or warned once, reads `warned`. With no pattern, every warning.
 /** @type {(page: Page, warned: string[], pattern?: RegExp) => void} */
 export const collectWarnings = (page, warned, pattern = /(?:)/) => {
   page.on('console', (m) => { if (m.type() === 'warning' && pattern.test(m.text())) warned.push(m.text()) })
 }
 
-// Collects into `errors` every uncaught page error as its stack (which starts with the name and message), so a suite that
-// asserts `errors` is empty prints where the error came from when it fails.
+// Each uncaught page error goes in as its stack (which starts with the name and message), so a failing suite prints where it came from.
 /** @type {(page: Page, errors: string[]) => void} */
 export const collectPageErrors = (page, errors) => {
   page.on('pageerror', (e) => {
@@ -71,9 +65,7 @@ const CUT_BY_NAVIGATION = [
   /^uncaught exception: Event \{ isTrusted \}\s+at P\.attachElem \(https:\/\/sudokupad\.app\/feature-emoji\.js/
 ]
 
-// Plants PICTURE_SETTINGS (peeking Sven off) on every later page of `target` (a page or a context): it merges them into the settings blob
-// SudokuPad itself saves (`Framework.setData('settings')`, the `svencodes_settings` key), before the page's scripts run, so they are
-// there on a load, a reload and a second page, as they are after a user ticks them. Every other setting is what the context already holds: the defaults of a fresh one (live/README.md § The picture options).
+// Plants PICTURE_SETTINGS (peeking Sven off) on every later page of `target`: merged into the settings blob SudokuPad itself saves (`Framework.setData('settings')`, the `svencodes_settings` key) before the page's scripts run, so they hold on a load, a reload and a second page. Every other setting is what the context already holds (live/README.md § The picture options).
 /** @param {Page | BrowserContext} target */
 export const plantPictureSettings = (target) => target.addInitScript((picture) => {
   if (window.location.hostname !== 'sudokupad.app') return
@@ -85,9 +77,7 @@ export const plantPictureSettings = (target) => target.addInitScript((picture) =
 // How long the page's animations and transitions get to finish before a picture; one that never ends (an infinite loop) or is paused is not waited for.
 const QUIET_MS = 5000
 
-// Quiets a page for a picture: nothing selected, no focus, the mouse off every control (so nothing is hovered and no tooltip shows),
-// every running animation and transition finished, and SudokuPad's header timer held at 00:00. Unless `keepDialog`, a dialog is closed with Escape and one that survives it throws;
-// with it the dialog stays, for a picture of the dialog itself.
+// Quiets a page for a picture: nothing selected, no focus, the mouse off every control (nothing hovered, no tooltip), every running animation and transition finished, and SudokuPad's header timer held at 00:00. Unless `keepDialog`, a dialog is closed with Escape and one that survives it throws.
 /** @param {Page} p @param {{ keepDialog?: boolean }} [options] */
 export async function readyForPicture (p, { keepDialog = false } = {}) {
   if (!keepDialog) await p.keyboard.press('Escape')
@@ -113,7 +103,7 @@ export async function readyForPicture (p, { keepDialog = false } = {}) {
   })
 }
 
-// The picture of `p`, or of the first element `selector` matches, written to `path`, once the page is quiet (`readyForPicture`, which `keepDialog` passes on).
+// Taken once the page is quiet (`readyForPicture`); of the first element `selector` matches when given.
 /** @param {Page} p @param {{ path: string, selector?: string, keepDialog?: boolean }} options */
 export async function pictureOf (p, { path, selector, keepDialog }) {
   await readyForPicture(p, { keepDialog })
@@ -133,7 +123,7 @@ const plantAnsweredBars = (p) => p.addInitScript((keys) => {
 }, WELCOME_BAR_KEYS)
 
 // `firstRun` leaves the welcome bars unanswered, as on a new install.
-// A `url` loads that puzzle from sudokupad.app itself, so only the trackers and the solve counter are stubbed and no recording is served.
+// A `url` loads that puzzle from sudokupad.app itself, so only the stubs (`routeStubs`) are routed and no recording is served.
 /**
  * @param {BrowserContext} context
  * @param {{ expectedSkips?: RegExp[], url?: string, firstRun?: boolean }} [options]
@@ -176,9 +166,7 @@ export const dropOutsideWindowMoves = () => {
   }
 }
 
-// `p.mouse.move` of a Firefox page, which ends a move to a point outside the window at the window's edge instead (see
-// `dropOutsideWindowMoves`): a drag dragged far past a limit still gets there, and a check that needs the pointer outside the window
-// is Chromium only (live/README.md § Running in Firefox).
+// `p.mouse.move` of a Firefox page ends a move to a point outside the window at the window's edge instead (see `dropOutsideWindowMoves`): a drag far past a limit still gets there, and a check that needs the pointer outside the window is Chromium only (live/README.md § Running in Firefox).
 /** @param {Page} p */
 export const keepMouseInWindow = (p) => {
   const stock = p.mouse.move.bind(p.mouse)
@@ -271,8 +259,7 @@ export async function gotoLivePuzzle (p, url, { frameworkMs = FRAMEWORK_MS } = {
   if (!loaded) throw noPuzzle(logged === undefined ? 'an empty board' : `SudokuPad logged "${logged}"`)
 }
 
-// Waits for the puzzle, clicks Start Puzzle once it shows and returns once the controls exist. `beforeStart()`
-// runs while the button still shows.
+// Returns once the controls exist. `beforeStart()` runs while the Start Puzzle button still shows.
 /** @param {Page} p @param {{ beforeStart?: () => unknown }} [options] */
 export async function startPuzzle (p, { beforeStart } = {}) {
   await waitForFramework(p)
@@ -327,8 +314,7 @@ export async function assertPressState (page, selector, expected) {
 // Empties the puzzle's replay and undo stack. Every earlier check in a file grows the replay, and `loadReplay` plays one back
 // at about 13 ms an action, so a check that loads a replay restarts first and holds only its own actions.
 /** @param {Page} page */
-// Forces SudokuPad's settings save, before a reload: `Framework.setSetting` saves 500 ms after the last change, and a reload sooner loses the change (#1269).
-// A lost pen tool setting also replays every saved pen stroke in color 1 (#1557). The save writes this tab's whole settings, over any another tab saved.
+// Forces SudokuPad's settings save before a reload: `Framework.setSetting` saves 500 ms after the last change, and a reload sooner loses it; a lost pen tool setting also replays every saved pen stroke in color 1. The save writes this tab's whole settings, over any another tab saved.
 /** @param {import('playwright').Page} p */
 export const saveSettings = (p) => p.evaluate(() => Framework.saveSettings())
 export const restartPuzzle = (page) => page.evaluate(() => Framework.app.restartPuzzle())

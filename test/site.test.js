@@ -13,7 +13,6 @@ const { MENU_ORDER, syncMenu } = require('../sync-menu.js')
 const SCRIPT_SUFFIX = '.user.js'
 const ROOT = path.join(__dirname, '..')
 const SITE_DIR = path.join(ROOT, 'site')
-// Where the site is served from. A link into the site is relative, never by this full address.
 const SITE_ADDRESS = /^https?:\/\/chinstrap45\.github\.io\/sudokupad-scripts/i
 test('SITE_ADDRESS matches a link to the site by its full address', () => {
   assert.match('https://chinstrap45.github.io/sudokupad-scripts/text-anywhere.html', SITE_ADDRESS)
@@ -30,14 +29,11 @@ const RESIZER = 'auto-rules-resizer.html'
 const TWEAKS = 'ui-tweaks.html'
 const PREVIEW = 'logic-masters-puzzle-preview.html'
 const LISTS = 'logic-masters-list-tools.html'
-// The settings help, said on the troubleshooting page alone (#1537).
 const SETTINGS_SENTENCE = "For the SudokuPad scripts: at the bottom of SudokuPad's settings, in the section ChinStrap's Script Settings."
-// The one page that holds the install help and the can-break warning (#1537); it names no script and shows no picture of its own.
 const TROUBLE = 'troubleshooting.html'
-// The page build-site.js writes from the git history (#1763): not in site/, linked from it.
 const GENERATED = 'changelog.html'
 const HTML_FILES = fs.readdirSync(SITE_DIR).filter(f => f.endsWith('.html'))
-// A page that only forwards. The repo has one, at the address Text Anywhere's page had before it was renamed, so links already shared reach it.
+// A page that only forwards, from the address Text Anywhere's page had before it was renamed.
 const REDIRECTS = HTML_FILES.filter(f => /<meta http-equiv="refresh"/.test(fs.readFileSync(path.join(SITE_DIR, f), 'utf8')))
 const PAGES = HTML_FILES.filter(f => !REDIRECTS.includes(f))
 // Comments are dropped first: a link inside one is not a link on the page.
@@ -49,13 +45,9 @@ const plain = html => html.replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').trim()
 const targets = page => [...page.matchAll(/\b(?:href|src|srcset)="([^"]*)"/g)].map(m => m[1])
 const scriptLinks = page => targets(page).filter(t => t.endsWith(SCRIPT_SUFFIX))
 const screenshots = page => picturesOn(page).map(repoPicture).filter(file => file !== null)
-// A link into the site itself: not a URL with a scheme and not a fragment. The site is served from a
-// subpath on GitHub Pages, so these must be relative.
-// A picture is addressed by its repo path, outside site/, so it is no link into the site.
+// The site is served from a subpath on GitHub Pages, so links into it must be relative. A picture is addressed by its repo path, outside site/, so it is no such link.
 const siteLinks = page => targets(mapPictures(page, () => '#')).filter(t => !/^([a-z][a-z0-9+.-]*:|#)/i.test(t))
 
-// #342: docs/research/ has one folder per script, and site/ for pictures of a whole page.
-// A script's file, details page and folder are named for the name the site gives it: lower-case words joined by hyphens, with no "+" (Penpa+ Redirect).
 const stemOf = name => name.trim().toLowerCase().replace(/\+/g, '').split(/\s+/).join('-')
 const literal = text => text.replace(/[.+]/g, '\\$&')
 const RESEARCH_FOLDERS = [...publishedScriptFiles().map(file => stemOf(scriptName(file))), 'site']
@@ -71,7 +63,6 @@ test('every picture the site loads is in a script folder of docs/research/ or in
   }
 })
 
-// A handover (color-by-digit.user.js) is an old address kept so installed copies move on, and is never linked.
 // A dev script is on this homepage too: build-site.js leaves it off the prod site.
 test('every published script is one <link rel="alternate"> in the homepage head, and nothing else there is a script link (#1939)', () => {
   const listed = [...headOf(HOME).matchAll(/^<link rel="alternate" href="([^"]*)">$/gm)].map(m => m[1])
@@ -93,7 +84,7 @@ test('the README script table lists no dev script', () => {
 for (const name of PAGES) {
   const page = read(name)
 
-  // Spec #1529, story 9: users do not find the dev site by accident. Each page here is a prod page as well as a dev one.
+  // Users must not find the dev site by accident; each page here is a prod page as well as a dev one.
   test(`${name} links nothing under dev/, the dev site`, () => {
     const links = [...page.matchAll(/\b(?:href|src)="([^"]*)"/g)].map((m) => m[1].replace(SITE_ADDRESS, ''))
     assert.deepEqual(links.filter((link) => /^(?:\.?\/)?dev(?:\/|$)/.test(link)), [])
@@ -108,7 +99,6 @@ for (const name of PAGES) {
     }
   })
 
-  // #1683: a page names a picture by its path in the repo, and build-site.js copies it into the site it deploys.
   test(`every picture ${name} names is a file of the repo, by its path, that git tracks`, () => {
     for (const address of picturesOn(page)) assert.notEqual(repoPicture(address), null, `site/${name} names the picture ${address}, not by its repo path`)
     const shots = screenshots(page)
@@ -138,7 +128,7 @@ for (const name of PAGES) {
   })
 }
 
-// #1107: every page has a tab icon and a link preview (title, summary and picture), so a pasted link shows one in Discord.
+// So a pasted link shows a preview (title, summary and picture) in Discord.
 test('every page has a favicon that exists, a meta description and Open Graph title, description and image', () => {
   for (const name of PAGES) {
     const head = headOf(name)
@@ -149,7 +139,7 @@ test('every page has a favicon that exists, a meta description and Open Graph ti
     for (const key of ['og:title', 'og:description', 'og:image']) assert.ok(meta(key), `site/${name} has no ${key}`)
     assert.equal(meta('og:title'), head.match(/<title>([^<]*)<\/title>/)[1], `site/${name}: og:title is not its <title>`)
     assert.equal(meta('og:description'), meta('description'), `site/${name}: og:description is not its description`)
-    // It is a picture of a repo file, by its path; build-site.js writes the absolute address a chat site can fetch.
+    // build-site.js writes the absolute address a chat site can fetch.
     assert.ok(repoPicture(meta('og:image')), `site/${name}: og:image is not a repo picture`)
   }
 })
@@ -162,8 +152,6 @@ test('each details page is named for its h1', () => {
   }
 })
 
-// Each old page that moved sends a visitor to the page that took its place: Auto Color Cells' old page (#1620) to CBD, and Text
-// Anywhere's (#711) to DRAW.
 const OLD_CBD = 'color-by-digit.html'
 const redirectTarget = (redirect) => (redirect === OLD_CBD ? CBD : DRAW)
 
@@ -187,7 +175,7 @@ const DETAIL_PAGES = [
   { page: DRAW, script: 'text-anywhere', name: 'Text Anywhere' },
   { page: CBD, script: 'auto-color-cells', name: 'Auto Color Cells' },
   { page: LABELS, script: 'adjustable-grid-labels', name: 'Adjustable Grid Labels' },
-  { page: HISTORY, script: 'puzzle-history', name: 'Puzzle History', noSlideshow: true }, // one picture, no slideshow (#1912)
+  { page: HISTORY, script: 'puzzle-history', name: 'Puzzle History', noSlideshow: true },
   { page: DARK, script: 'dark-page', name: 'Dark Page' },
   { page: RESIZER, script: 'auto-rules-resizer', name: 'Auto Rules Resizer', noSlideshow: true },
   { page: TWEAKS, script: 'ui-tweaks', name: 'UI Tweaks', noReference: true },
@@ -207,10 +195,7 @@ for (const { page: file, script, name } of DETAIL_PAGES) {
   })
 }
 
-// #1537: install help and the can-break warning are on one page, which the homepage and every details page link.
-// None of them repeats its text, but for the homepage's one can-break sentence (#1776).
 const TROUBLE_HREF = 'href="troubleshooting.html"'
-// Phrases of the troubleshooting page that no other page says (#1537), but for the can-break one on the homepage (#1776).
 const TROUBLE_TEXT = {
   allow: /Allow User Scripts/,
   developer: /Developer mode/,
@@ -224,7 +209,7 @@ const TROUBLE_TEXT = {
   scriptsOffFirst: /turn your scripts off in Tampermonkey and reload/
 }
 
-// The readers' first question is whether their browser works: the two supported ones are named where install help is (#1796).
+// The readers' first question is whether their browser works.
 test('the README, the homepage and the troubleshooting page name Chrome and Firefox on desktop, and the Allow User Scripts switch as Chrome\'s alone', () => {
   const readme = fs.readFileSync(path.join(__dirname, '..', 'README.md'), 'utf8')
   assert.match(readme, /^\*\*Desktop only:\*\* the scripts are supported in Chrome and Firefox\. In Chrome, .*"Allow User Scripts".* Firefox needs no such switch\.$/m)
@@ -234,8 +219,7 @@ test('the README, the homepage and the troubleshooting page name Chrome and Fire
   assert.match(plain(install), /In Chrome, Tampermonkey needs its "Allow User Scripts" switch on.*Firefox needs no such switch\./)
 })
 
-// #1537 (Chris): one page holds the install help and the full warning, and no page has a warning box.
-// The homepage also says in one sentence that the scripts can break (#1776, Chris).
+// Chris: one page holds the install help and the full warning, and no page has a warning box; the homepage says in one sentence that the scripts can break.
 const HELP = /<p class="help">([\s\S]*?)<\/p>/
 test(`every page but ${TROUBLE} links it, and none repeats its text`, () => {
   // A phrase the page no longer says would check nothing.
@@ -270,7 +254,6 @@ test(`${HOME} is an overview: a headline and one line, the board without and wit
   assert.match(home, /<title>ChinStrap's Puzzle Scripts<\/title>/)
   assert.match(home, /<a href="https:\/\/www\.tampermonkey\.net\/">Tampermonkey<\/a>/)
   assert.match(home, /\.overview \.credit \{ font-size: \.85rem; \}/)
-  // Each script's page has these (#1939), and the troubleshooting page the warning box and its text (#1537, Chris).
   assert.doesNotMatch(home, /class="(?:row|slideshow|install|warning)\b/)
 })
 
@@ -284,7 +267,7 @@ test(`${HOME}'s divider compares two pictures of one size, starts left of the mi
   assert.match(compare[2], new RegExp(`<input type="range" min="0" max="100" value="${compare[1]}" [^>]*aria-label="[^"]+">`))
 })
 
-// Chris ruled dark mode out of the site (#808): it is light only, whatever the browser asks for.
+// Chris ruled dark mode out of the site: it is light only, whatever the browser asks for.
 const STYLE = () => fs.readFileSync(path.join(SITE_DIR, 'style.css'), 'utf8')
 test('no page of the site has a prefers-color-scheme: dark rule, and the site declares itself light only', () => {
   for (const [name, text] of [['style.css', STYLE()], ...PAGES.map(name => [name, read(name)])]) {
@@ -306,7 +289,6 @@ test('the theme fonts, Fredoka and Nunito, are served from site/ beside their OF
 })
 
 test('every SudokuPad script but the frozen handover names ChinStrap as its @author', () => {
-  // scriptFiles() leaves out the handover, color-by-digit.user.js, which stays frozen (#1620).
   for (const s of scriptFiles()) {
     assert.equal(headerField(fs.readFileSync(path.join(ROOT, s), 'utf8'), 'author'), 'ChinStrap', s)
   }
@@ -329,7 +311,7 @@ test(`${DETAILS} has no picture inside its feature grid, and no figure but the p
   assert.equal(imgs(page).length, SOURCE['pen-tool-extras'].slides.length + 1, 'the page has the slides and the pen panel picture')
 })
 
-// #1731: an installed script's homepage link in Tampermonkey opens the page about that script.
+// An installed script's homepage link in Tampermonkey opens the page about that script.
 test('a script with a details page names it as its @homepageURL', () => {
   for (const { page: details, name } of DETAIL_PAGES) {
     const source = fs.readFileSync(path.join(ROOT, fileOf(name)), 'utf8')
@@ -370,7 +352,6 @@ test('the details page and the README name both Penpa+ sites the script runs on'
   }
 })
 
-// Each slideshow's pictures, alt text and captions live once, in site/slideshows.json; `node sync-slides.js` writes them into the pages.
 const { SHOWS: SOURCE, syncText, escape: escapeHtml } = require('../sync-slides.js')
 const SHOWS = [
   { heading: 'Auto Color Cells', page: CBD, id: 'auto-color-cells' },
@@ -396,7 +377,6 @@ const assertSlides = (dir, slides) => {
     assert.ok(fs.existsSync(path.join(ROOT, dir, picture)), `${dir}${picture} is missing`)
     assert.match(alt, /\S/, `${picture} has no alt text`)
     assert.match(caption, /\S/, `${picture} has no caption`)
-    // ADR 0009: no page teaches a middle button.
     assert.doesNotMatch(plain(caption), /middle/i)
   }
 }
@@ -457,7 +437,7 @@ test('every picture on every page has alt text', () => {
   }
 })
 
-// ADR 0009: no feature relies on a right-button drag, and no page says middle button.
+// Middle-click delete was dropped, so no page says middle button.
 test(`${DETAILS} never mentions the middle button`, () => {
   assert.doesNotMatch(read(DETAILS), /middle/i, `site/${DETAILS} mentions the middle button`)
 })
@@ -500,7 +480,6 @@ const shared = ({ page, name }) => {
     assert.deepEqual(imgs(grid), [])
   })
 
-  // A script in docs/research/ takes a picture when its header names the picture's file.
   test(`every ${name} picture the site links is in the repo and named by a screenshot script in docs/research/`, () => {
     const research = path.join(ROOT, 'docs', 'research')
     const scripts = /** @type {string[]} */ (fs.readdirSync(research, { recursive: true })).filter(f => f.endsWith('-screenshot.mjs')).map(f => fs.readFileSync(path.join(research, f), 'utf8'))
@@ -513,7 +492,7 @@ const shared = ({ page, name }) => {
   })
 }
 
-// A picture's pixel size, from its file's header: a PNG's IHDR or a GIF's logical screen.
+// From the file's header: a PNG's IHDR or a GIF's logical screen.
 const pictureSize = (file) => {
   const bytes = fs.readFileSync(path.join(ROOT, file))
   if (bytes.subarray(1, 4).toString() === 'PNG') return [bytes.readUInt32BE(16), bytes.readUInt32BE(20)]
@@ -521,9 +500,8 @@ const pictureSize = (file) => {
   return [bytes.readUInt16LE(6), bytes.readUInt16LE(8)]
 }
 
-// #1142: Discord shows a small thumbnail beside the text unless the card is summary_large_image; it also reads the site name, the
+// Discord shows a small thumbnail beside the text unless the card is summary_large_image; it also reads the site name, the
 // picture's size and alt text, and the accent color from the head.
-// The homepage's picture is the card of the three biggest scripts (#1151); every details page shows its own slide.
 const HOME_CARD = 'docs/research/site/site-preview-card.png'
 
 test('the homepage preview card has the screenshot script beside it, and the script names it', () => {
@@ -534,7 +512,6 @@ test('the homepage preview card has the screenshot script beside it, and the scr
 
 test('every page asks for a large link preview: card, site name, picture size and alt, accent color', () => {
   const slides = Object.values(SOURCE).flatMap(show => show.slides.map(slide => ({ file: show.dir + slide.picture, alt: slide.alt })))
-  // The page's own picture, which is no slide: its alt is the page's own.
   for (const { page } of DETAIL_PAGES.filter(({ noSlideshow }) => noSlideshow)) {
     const own = imgs(read(page))[0]
     slides.push({ file: repoPicture(own.match(/src="([^"]*)"/)[1]), escaped: altOf(own) })
@@ -573,7 +550,7 @@ const assertDeclaredAtFileShape = (img, file, what) => {
   return [fileW, fileH]
 }
 
-// Chris's ruling on #317: the slides' pen colors are far from SudokuPad's nine, so they show colors its own pen cannot draw.
+// Chris's ruling: the slides' pen colors are far from SudokuPad's nine, so they show colors its own pen cannot draw.
 const colorValues = (text) => [...text.matchAll(/#[0-9a-f]{6}/gi)].map(m => m[0])
 const rgb = (hex) => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16))
 test("the slides' five pen colors are far from SudokuPad's nine", () => {
@@ -619,7 +596,7 @@ shared({
   name: 'Penpa+ Redirect'
 })
 
-// The details-page frame is as tall as its tallest slide, so a slideshow whose slides differ in shape leaves empty bands; the live test checks the fit itself.
+// The details-page frame is as tall as its tallest slide, so slides of differing shape leave empty bands.
 // UI Tweaks' four pictures of the settings dialog are the slides of other shapes (Chris, 2026-12-24).
 const OWN_SIZE = /\/ui-tweaks(-board-text|-minimap|-color-pages)?\.png"/
 for (const { heading, page: file } of SHOWS) {
@@ -629,7 +606,6 @@ for (const { heading, page: file } of SHOWS) {
   })
 }
 
-// #1108: one summary per script, the same in the README row, the script's @description and the details page.
 const README = fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8')
 const SUMMARY_SCRIPTS = [
   { name: 'Pen Tool Extras', details: DETAILS },
@@ -657,7 +633,6 @@ for (const { name, details } of [...SUMMARY_SCRIPTS, { name: 'Logic Masters Puzz
   })
 }
 
-// The README (this repo's published-to-prod scripts) lists no dev script.
 const menuNames = MENU_ORDER.map(scriptName)
 const menuProdNames = MENU_ORDER.filter(file => !DEV_SCRIPTS.includes(file)).map(scriptName)
 test("the README's table and its script notes follow the side menu's order", () => {
@@ -672,7 +647,6 @@ test("Pen Tool Extras' README Details link goes to its site page", () => {
   assert.match(README, /^\| Pen Tool Extras \| .*\[Details\]\(https:\/\/chinstrap45\.github\.io\/sudokupad-scripts\/pen-tool-extras\.html\)/m)
 })
 
-// Spec #1071: the settings help is said once.
 test(`${HOME} never says Restore defaults`, () => {
   assert.doesNotMatch(plain(read(HOME)), /Restore defaults/)
 })
@@ -699,7 +673,6 @@ test('every details page but those flagged noReference links its script\'s refer
   }
 })
 
-// Spec #1071 rules these spellings and names.
 test("the README's Auto Color Cells notes link its reference page", () => {
   assert.match(README.match(/### Auto Color Cells\n([\s\S]*?)\n### /)[1], /\]\(docs\/auto-color-cells\.md\)/)
 })
@@ -724,7 +697,6 @@ test(`${HOME} and ${TROUBLE} link changelog.html, and each details page links ch
   }
 })
 
-// #1891: Puzzle History leads with the list, in words and in its picture.
 test("Puzzle History's page leads with the list and its picture, the backup follows", () => {
   const page = read(HISTORY)
   assert.match(page, /<p class="lede">A list of the puzzles you have played[^<]*backup/)

@@ -1,7 +1,5 @@
 /* global PuzzleTools */
-// Live check that Adjustable Grid Labels stays out of SudokuPad's screenshot (#1338): the Screenshot dialog copies the whole board SVG (`PuzzleTools.puzzleToSvg`),
-// so the labels, and under Dark Page the frame, are hidden in that copy by a rule scoped to an SVG that is not `#svgrenderer`, while the page keeps drawing them
-// (docs/research/sudokupad-screenshot-tool.md).
+// SudokuPad's Screenshot dialog copies the whole board SVG (`PuzzleTools.puzzleToSvg`, docs/research/sudokupad-screenshot-tool.md).
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { openWith, useBrowser } from '../session.mjs'
@@ -9,8 +7,7 @@ import { FILE, FRAME_ID, GROUP_ID, LABELS } from './adjustable-grid-labels-fixtu
 
 const browser = useBrowser()
 
-// The computed `display` of each id in the page, and in the copy `puzzleToSvg` makes, read in an iframe of its own: a `<style>` in an inline SVG applies to the whole
-// document, so the copy among the page's own rules would be hidden by the page's style and not its own. A missing element reads `absent`.
+// Read in an iframe of its own: a `<style>` in an inline SVG applies to the whole document, so the page's rule would hide the copy, not its own.
 const displays = (p) => p.evaluate(async ([ids]) => {
   const read = (root, id) => { const el = root.querySelector(`#${id}`); return el ? window.getComputedStyle(el).display : 'absent' }
   const svg = await PuzzleTools.puzzleToSvg({ width: 400, height: 400 })

@@ -5,7 +5,7 @@ import { currentAddress, imagesToDrop } from './freshness.js'
 import { imageAddressFor, pictureFor, queue } from './network.js'
 import { pruneImages } from './storage.js'
 
-// The script's exports: the built file's module.exports holds the same names.
+// The built file's module.exports holds these names.
 export { runQueue, currentAddress, imagesToDrop }
 
 const NEAR_SCREEN_PX = 400
@@ -16,8 +16,7 @@ const LABEL_STYLE = 'font-size: 10px; text-align: center; color: #666; font-styl
 // A label saying the picture is still to come holds its place in the box; "No preview" has none coming and stays plain.
 const PLACEHOLDER_STYLE = `${LABEL_STYLE} box-sizing: border-box; width: ${PREVIEW_PX}px; height: ${PREVIEW_PX}px; display: flex; align-items: center; justify-content: center; padding: 0 4px; background: #f7f7f7; border: 1px dashed #bbb; border-radius: 4px;`
 
-// ---- the preview box ----
-const loading = new Set() // the previews still waiting for their picture
+const loading = new Set()
 const loadingText = () => queue.paused ? 'Waiting – the site is busy' : 'Loading...'
 queue.onPause = () => { for (const preview of loading) preview.label.textContent = loadingText() }
 
@@ -47,7 +46,7 @@ function insertPreview (link) {
   img.alt = '' // until it loads, the label says what there is to say
   img.style.cssText = `max-width: ${PREVIEW_PX}px; max-height: ${PREVIEW_PX}px; display: none; border-radius: 2px;`
   img.onload = () => {
-    img.alt = `Preview of ${link.textContent.trim()}` // only once loaded: Chromium draws the alt text of a picture that has not
+    img.alt = `Preview of ${link.textContent.trim()}` // only once loaded: Chromium draws the alt text of a picture that has not loaded
     img.style.display = 'block' // in one step with the label's removal, so the box never holds both
     loading.delete(preview)
     label.remove()
@@ -90,7 +89,7 @@ async function showPreview (link, preview, turn) {
   }
 }
 
-// ---- every link is looked up, those on or near the screen first, then the rest in page order ----
+// Every link is looked up, those on or near the screen first, then the rest in page order.
 const FAR_RANK = 1e9
 const CLICKED_RANK = -1 // below every link's rank
 const seen = new WeakSet()

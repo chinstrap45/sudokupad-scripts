@@ -1,11 +1,7 @@
-// The numbers of the planted-bug harness (#727): per plant, how many of its seeded runs caught it and how long the median run took, for one fuzz configuration or
-// more side by side. Not a check itself.
-//
+// The numbers of the planted-bug harness: per plant, how many of its seeded runs caught it and how long the median run took, for one fuzz configuration or more side by side. Not a check itself.
 /** @typedef {{ plant: string, caught: boolean, seconds: number, other?: boolean, replayed?: boolean, timedOut?: boolean }} Run */
 
-// A run is `{ plant, caught, seconds, other?, replayed?, timedOut? }`: `seconds` is the hunt's time (to the catch, or the whole budget when it caught nothing), `other` a failure that is
-// not the plant's (counted as a miss), `replayed` whether the catch's own path failed again (absent when nobody checked),
-// `timedOut` that the hunt or the replay passed its time limit (#1830).
+// `seconds` is the hunt's time (to the catch, or the whole budget when it caught nothing), `other` a failure that is not the plant's (counted as a miss), `replayed` whether the catch's own path failed again (absent when nobody checked), `timedOut` that the hunt or the replay passed its time limit.
 
 // The median time to catch over `runs`, a miss counting as slower than every catch: null when the middle of the runs is a miss (more than half missed, or half of an even count).
 /** @param {{ caught: boolean, seconds: number }[]} runs */
@@ -57,8 +53,7 @@ function notes (runs) {
   return lines
 }
 
-// `byConfig` is `{ <configuration name>: runs }` over the same plants and seeds, one configuration or more. `kinds` maps a plant id to its kind (`rule` or `crash`); `budget`
-// is the seconds of one hunt, which a median that is a miss is shown as exceeding.
+// `byConfig` is `{ <configuration name>: runs }` over the same plants and seeds. `kinds` maps a plant id to its kind (`rule` or `crash`); `budget` is the seconds of one hunt, which a median that is a miss is shown as exceeding.
 /** @param {Record<string, Run[]>} byConfig @param {{ kinds: Record<string, string>, budget: number }} options */
 export function compareTable (byConfig, { kinds, budget }) {
   const names = Object.keys(byConfig)

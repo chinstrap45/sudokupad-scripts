@@ -1,4 +1,3 @@
-// Letters: #1345. Labelled range: #1346.
 import { afterEach, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { openPage } from '../page.mjs'
@@ -11,7 +10,7 @@ import { closeClean, DIALOG, FILE, GROUP_ID, MENU, NUMBERS, openMenu, PICK_LINE,
 
 const NAME = `#${GROUP_ID} text.adjustable-grid-labels-name`
 const browser = useBrowser()
-// Choco Banana Lies' shape (#1346): 9 rows by 12 columns, the last three a notes area.
+// Choco Banana Lies' shape: the last three columns are a notes area.
 const WIDE = puzzleData({ id: 'labels-wide', rows: 9, cols: 12, boxCols: 3, givens: [[0, 0, 1]], metadata: { title: 'labels wide' } })
 
 describe('Adjustable Grid Labels\' letters and labelled range', { concurrency: false }, () => {
@@ -77,7 +76,7 @@ describe('Adjustable Grid Labels\' letters and labelled range', { concurrency: f
     await topIs(NUMBERS(2, 10))
     const id = await puzzleIdFor(p, WIDE)
     await openPuzzleId(p, await puzzleIdFor(p, RING))
-    await topIs(NUMBERS(0, 10)) // the ring puzzle has no range of its own
+    await topIs(NUMBERS(0, 10))
     await openPuzzleId(p, id)
     await topIs(NUMBERS(2, 10))
   })

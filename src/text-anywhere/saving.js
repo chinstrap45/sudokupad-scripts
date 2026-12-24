@@ -4,12 +4,10 @@ import { parsedTexts } from './markdown.js'
 import { noteHold } from './note-changes.js'
 import { noteSession, readNotes } from './notes-store.js'
 
-// How a change to the notes is kept: the saved notes and the undo marks.
 /** @param {import('./types.js').Deps} deps */
 export function createSaving ({ textTool, undoMarks, savedData, state, parts }) {
   const reported = new Set()
-  // The solver loses work they think is kept, so each failure is shown once a page in SudokuPad's own dialog. Its
-  // showDialog does nothing while another dialog is open, so the failure is shown at the next save instead.
+  // Lost work the solver thinks is kept, so each failure shows once a page in SudokuPad's own dialog. showDialog does nothing while another dialog is open, so it waits for the next save.
   function report (message, id = message) {
     console.warn(`text-anywhere: ${message}`)
     if (reported.has(id) || document.querySelector('.dialog-overlay')) return
@@ -28,10 +26,10 @@ export function createSaving ({ textTool, undoMarks, savedData, state, parts }) 
     forgetParsedTexts()
     savedNotes.save(notes)
   }
-  // The notes as the undo marks on SudokuPad's undo stack describe them (src/text-anywhere/undo-marks.js). Used only while the undo marks feature is on.
+  // The notes as the undo marks on SudokuPad's undo stack describe them; used only while the undo marks feature is on.
   const marks = createMarkTimeline({ pen: UNDO_MARK.pen })
   const marking = () => !undoMarks.off
-  // `before` is the notes before the gesture that sends the undo mark; every caller gives it.
+  // `before` is the notes before the gesture that sends the undo mark.
   function saveNotes (before) {
     if (!marking()) {
       writeNotes()
@@ -39,8 +37,8 @@ export function createSaving ({ textTool, undoMarks, savedData, state, parts }) 
     }
     sendMark(before)
   }
-  // A gesture that finished with notes unlike `before` sends one undo mark carrying the change; the notes in memory already hold it. An Undo or Redo in this frame has
-  // already moved the notes the marks describe, which `puzzleNotes` show only from the next frame, so the change goes on top of those.
+  // One undo mark per finished gesture that changed the notes. An Undo or Redo in this frame has already moved the notes the marks describe, which `puzzleNotes` show only
+  // from the next frame, so the change goes on top of those.
   function sendMark (before) {
     const change = diffItems(before, state.puzzleNotes)
     if (state.markShow && change.length > 0) {
@@ -55,7 +53,6 @@ export function createSaving ({ textTool, undoMarks, savedData, state, parts }) 
   }
   // The notes before the slider drag, held key or nudge in progress; its release sends one mark for all of its saves.
   const gestureHold = noteHold()
-  // The gesture ended: one undo mark for everything it changed since `gestureHold.start`.
   function releaseHeld () {
     const before = gestureHold.end()
     if (before) saveNotes(before)
@@ -73,7 +70,7 @@ export function createSaving ({ textTool, undoMarks, savedData, state, parts }) 
     marks.stackLoaded()
     showMarkedNotes()
   }
-  // The rebuild a load asked for, run now. SudokuPad's saved progress can arrive after the puzzle loaded, so the stack read at the load was not final.
+  // SudokuPad's saved progress can arrive after the puzzle loaded, so the stack read at the load was not final: the rebuild it asked for runs now.
   function catchUpMarks () {
     if (!marks.rebuildDue()) return
     if (state.markShow) state.markShow.rebuilt = true
@@ -93,7 +90,7 @@ export function createSaving ({ textTool, undoMarks, savedData, state, parts }) 
     gestureHold.drop()
     parts.gestures.endGesture()
     const chosen = parts.noteList.selectedNotes()
-    // The Undo after Restart loads the stack back (a rebuild) and brings the notes back, so the solver sees them though they were hidden.
+    // The Undo after Restart loads the stack back (a rebuild) and with it the notes, so they show though they were hidden.
     if (rebuilt) parts.noteList.setNotesHidden(false)
     state.puzzleNotes = marks.shown().slice()
     state.selected = chosen.map((note) => state.puzzleNotes.indexOf(note)).filter((i) => i !== -1)
@@ -101,8 +98,8 @@ export function createSaving ({ textTool, undoMarks, savedData, state, parts }) 
     // Only a note that changed is a new object, and only a new object is drawn again (`showNote`); the others keep their elements.
     parts.noteList.redraw()
   }
-  // Shows the record's notes for the stack as it is now. A reload soon after a gesture can come before SudokuPad has saved the gesture's mark, while the saved notes already
-  // hold it: they are then an edit with no mark, what is shown, and the starting set is what they were before the marks still on the stack, so no mark's change is applied twice.
+  // A reload soon after a gesture can come before SudokuPad has saved the gesture's mark, while the saved notes already hold it. They are then shown as an edit with no mark,
+  // and the starting set becomes what they were before the marks still on the stack, so no mark's change is applied twice.
   function reconcileMarks ({ saved, record }) {
     marks.load(record)
     marks.rebuild(Framework.app.puzzle.undoStack)
@@ -133,7 +130,6 @@ export function createSaving ({ textTool, undoMarks, savedData, state, parts }) 
   const dropHold = () => gestureHold.drop()
   const loadSaved = (key) => savedNotes.load(key)
   const replaceUnreadable = () => savedNotes.replaceUnreadable()
-  // Restart leaves the starting set of the undo marks empty.
   function restartMarks () {
     if (!marking()) return
     marks.restart()

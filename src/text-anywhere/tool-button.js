@@ -5,7 +5,6 @@ import { TOOL_BUTTON_CSS } from './styles.js'
 
 export const TOOL_BUTTON_CONTENT = `<div class="icon">${BUTTON_ICON}</div>Text`
 
-// The tool's button, and how it stays, grayed, when the tool fails.
 /** @param {import('./types.js').Deps} deps */
 export function createToolButton ({ guard, textTool }) {
   // What SudokuPad's tool buttons act on (docs/research/sudokupad-custom-tool.md § The right button).
@@ -24,7 +23,7 @@ export function createToolButton ({ guard, textTool }) {
     return made
   }
   let toolButtonGrayed = false
-  // The button of a tool that failed stays, grayed. SudokuPad still has the tool and its handlers on the button, so a press is stopped before them.
+  // SudokuPad still has the failed tool and its handlers on the button, so a press is stopped before them.
   function grayToolButton () {
     if (toolButtonGrayed) return
     const button = toolButtonOrNew()

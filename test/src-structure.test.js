@@ -1,5 +1,4 @@
 'use strict'
-// How the modules of src/ fit together, read off their syntax trees: how a script starts, who holds the guard, what an entry file exports, in which direction modules import and whether every test/live destructure of a built script names a real export.
 const test = require('node:test')
 const assert = require('node:assert/strict')
 const fs = require('node:fs')
@@ -43,7 +42,6 @@ function filesUnder (dir, pattern) {
   return out.sort()
 }
 
-// Local names in `file` that come from `lib/` directly or through re-exports in sibling `src/` modules.
 function libBoundExports (file, cache = new Map(), visiting = new Set()) {
   if (cache.has(file)) return cache.get(file)
   if (visiting.has(file)) return new Set()
@@ -146,7 +144,6 @@ test('no entry file exports a lib/ name, directly or through another src/ module
   }
 })
 
-// The script file name a `require(...)` or `createRequire(...)(...)` call loads when it is in SOURCE_FOLDERS, or null.
 function requiredScript (node) {
   if (!node || node.type !== 'CallExpression' || node.arguments.length !== 1) return null
   const arg = node.arguments[0]

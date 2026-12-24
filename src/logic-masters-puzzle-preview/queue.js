@@ -1,8 +1,7 @@
-// One request at a time, a gap after each, and a pause when the server answers busy.
 const REQUEST_GAP_MS = 200
-// LMD answers 503 or 429 when it is loaded or throttling. That lookup alone fails, nothing is asked for BUSY_PAUSE_MS,
-// and it is not saved, so a later visit tries again. After MAX_BUSY_IN_A_ROW busy answers in a row the page asks no more
-// by itself: only a click on a Busy label does, and such a request still takes its turn here, after any pause.
+// LMD answers 503 or 429 when it is loaded or throttling: that lookup alone fails and nothing is asked for BUSY_PAUSE_MS.
+// After MAX_BUSY_IN_A_ROW busy answers in a row the page asks no more by itself: only a click on a Busy label does,
+// and such a request still takes its turn here, after any pause.
 const BUSY_PAUSE_MS = 30 * 1000
 const MAX_BUSY_IN_A_ROW = 3
 export class BusyError extends Error {}

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Text Anywhere
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.46.204
+// @version      0.46.205
 // @author       ChinStrap
 // @description  Type notes on the board or beside it, such as cage sums. Each puzzle keeps its own notes.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/text-anywhere.html
@@ -394,8 +394,7 @@ ${stack}`;
           if (page) showNotice();
           offListeners.forEach((listener) => listener());
         },
-        // For a `late` feature: runs `fn` once its internals are there; if LATE_WAIT_MS passes without them, turns the feature off. Poll on a
-        // timer, since SudokuPad announces no event when a feature file has loaded.
+        // For a `late` feature: runs `fn` once its internals are there, or turns the feature off after LATE_WAIT_MS. Polled, since SudokuPad announces no event when a feature file has loaded.
         async whenPresent(fn) {
           const lacking = () => lackingInternals({ [featureName]: declared }, currentRoots());
           const patience = currentRoots().app === void 0 ? 0 : LATE_WAIT_MS;
@@ -918,12 +917,10 @@ ${stack}`;
     const tools = `.${prefix}tools`;
     return [
       `.${prefix}title-row { display: flex; align-items: center; gap: 12px; }`,
-      // The name takes the room, so the buttons sit at the right end.
       `.${prefix}title-row > span:first-child { flex: 1; }`,
       `${tools} { display: flex; align-items: center; gap: 4px; }`,
       `.${prefix}off-note { margin: 6px 0; font-size: .85rem; color: ${TITLE_MUTED}; }`,
       `.${prefix}off-note:empty { display: none; }`,
-      // SudokuPad styles a dialog's buttons by tag, so each of these is forced.
       `${tools} button { ${BARE_BUTTON} display: inline-flex !important; align-items: center; gap: 4px; padding: 4px 6px !important; font-size: .8rem !important; font-weight: 400 !important; line-height: 1 !important; color: ${TITLE_MUTED} !important; border-radius: 6px !important; }`,
       `${tools} button:hover { background: ${DIALOG_TOOLS_HOVER} !important; }`,
       `${tools} button:focus-visible { outline: 2px solid ${SUDOKUPAD_PURPLE} !important; outline-offset: 0; }`,
@@ -2440,8 +2437,7 @@ ${stack}`;
         for (let k = applied - 1; k >= 0; k--) before = unapplyChange(before, markChanges[k]);
         startSet = before;
       },
-      // Whether `notes` are what the starting set shows with the first j changes applied, for some j: the saved notes the changes describe. Notes something else saved
-      // (an older Text Anywhere, a planted value) are not, and the changes are then no account of them.
+      // Whether `notes` are the starting set with the first j changes applied, for some j. Notes something else saved (an older Text Anywhere, a planted value) are not.
       describes(notes) {
         let shown = startSet;
         for (let j = 0; ; j++) {
@@ -2566,8 +2562,7 @@ ${stack}`;
           report(`Text Anywhere could not save this puzzle's notes: ${err.message}`);
         }
       },
-      // The starting set and changes saved for this puzzle, or null. A record that cannot be read is copied aside by `loadEnveloped` and reads as none, and the solver is told,
-      // as for notes that cannot be read: the notes still show, but Undo no longer brings back the changes made before.
+      // A record that cannot be read is copied aside by `loadEnveloped` and reads as none, and the solver is told, as for notes that cannot be read.
       loadChanges() {
         if (key === null) return null;
         try {
@@ -2933,7 +2928,7 @@ ${stack}`;
     ...PEN_COLOR_NUMBERS.map((n) => `${PANEL} button[data-key="${n}"]::after { color: var(${colorVar(n)}); }`),
     ...Object.entries(CONTROL_COLUMNS).map(([name, column]) => `${PANEL} button.${name} { grid-column: ${column}; }`),
     `:is(.${CLEAR_CLASS}, .${SETTINGS_CLASS}, .${BACKGROUND_CLASS}) svg { width: 2.6rem; height: 2.6rem; }`,
-    // SudokuPad's CSS fills every 'svg path' and the paths in a tool button's icon, which would turn the icons' lines into blobs, the tool button's note into a solid square.
+    // SudokuPad's CSS fills every `button svg`, which would turn the icons' lines into blobs.
     `:is(.${CLEAR_CLASS}, .${SETTINGS_CLASS}, ${HIDE_ALL}) :is(path, circle, rect, ellipse), .${BACKGROUND_CLASS} :is(path, circle, rect, ellipse):not(.${BACKGROUND_FILL_CLASS}) { fill: none !important; }`,
     `:is(.${BACKGROUND_CLASS}, ${HIDE_ALL})[aria-pressed="true"] { background-color: ${TRAY_COLOR}; outline: 2px solid ${SUDOKUPAD_PURPLE}; }`,
     `.${SLIDERS_CLASS} { flex-direction: row; align-items: center; gap: 0.4rem; }`,
@@ -2946,8 +2941,8 @@ ${stack}`;
     ...PEN_COLOR_NUMBERS.map((n) => `${PANEL} button[data-key="${n}"] { grid-row: ${Math.ceil(n / PANEL_COLUMNS)} / span 1; grid-column: ${(n - 1) % PANEL_COLUMNS + 1} / span 1; }`),
     pickerCss(CLASS_PREFIX, TOOL_NAME),
     `#${LAYER_ID} { position: fixed; inset: 0; z-index: ${LAYER_Z}; pointer-events: none; overflow: hidden; }`,
-    // SudokuPad blurs the board under a dialog opened with `overlayBlur` (`body.overlay-visible .boardsvg > *`), which is how it hides the grid while paused.
-    // The notes would give the solve away, so they blur with it and take no pointer; selection and an open note stay as they are underneath.
+    // SudokuPad blurs the board under a dialog opened with `overlayBlur` (`body.overlay-visible .boardsvg > *`), to hide the grid while paused. The notes would give the solve
+    // away, so they blur with it and take no pointer.
     `body.overlay-visible #${LAYER_ID} { filter: blur(${DIALOG_BLUR_PX}px); }`,
     `body.overlay-visible #${LAYER_ID} * { pointer-events: none !important; }`,
     // A line as tall as the hit box, so a note's background box is as tall as a digit and covers one under it.
@@ -2955,13 +2950,12 @@ ${stack}`;
     `.${TEXT_CLASS} { position: absolute; box-sizing: content-box; line-height: ${LINE_HEIGHT}; white-space: pre-wrap; overflow-wrap: anywhere; width: max-content; max-width: ${BOX_WIDTH_EM}em; max-height: ${roundToTenth(BOX_LINES * LINE_HEIGHT)}em; overflow: hidden; }`,
     // A thin bar whose room is kept whether it shows or not, so the text does not wrap again as it appears.
     // A closed note that scrolls always shows it, in the note's own color, so a solver sees there is more text; it fades with the note.
-    // The open box is being typed in, so its bar stays out of the way until the pointer is over it.
+    // The open box's bar stays out of the way until the pointer is over it.
     `.${TEXT_CLASS}.${SCROLLS_CLASS} { overflow-y: auto; scrollbar-width: thin; scrollbar-color: currentColor transparent; }`,
     `.${TEXT_CLASS}.${TEXT_BOX_CLASS}.${SCROLLS_CLASS} { scrollbar-color: transparent transparent; }`,
     `.${TEXT_CLASS}.${TEXT_BOX_CLASS}.${SCROLLS_CLASS}:hover { scrollbar-color: currentColor transparent; }`,
-    // Under every other tool a press or a move over a note goes to what lies under it, as if the notes were not there. Under this one a closed note shows
-    // the move cursor, and a note neither selected nor open shows a faint outline and fill, so a click reads as selecting it and not as starting a new note.
-    // The hover look is drawn on the note itself, so each share is divided by the note's opacity, to a cap of all of it: a faded note's cue stays about as visible as the note.
+    // Under every other tool a press or move over a note goes to what lies under it. Under this one an idle note shows a faint outline and fill on hover, so a click reads as
+    // selecting it, not starting a new note. Each share is divided by the note's opacity (capped at all of it), so a faded note's cue stays as visible as the note.
     // The fill is a background image because the note's inline background color, empty or its box, wins over any stylesheet color.
     `.${ACTIVE_CLASS} .${TEXT_CLASS}:not(.${TEXT_BOX_CLASS}) { pointer-events: auto; cursor: move; }`,
     // The outline is there and clear until the pointer comes, so its color is what fades in.
@@ -2992,7 +2986,7 @@ ${stack}`;
     `.${RECTANGLE_CLASS} { position: absolute; box-sizing: border-box; border: 1px solid ${SUDOKUPAD_PURPLE}; background: color-mix(in srgb, ${SUDOKUPAD_PURPLE} 6%, transparent); }`,
     `.${HANDLE_CLASS} { position: absolute; box-sizing: border-box; width: ${HANDLE_PX}px; height: ${HANDLE_PX}px; background: ${SUDOKUPAD_PURPLE}; border: 2px solid #fff; border-radius: 2px; box-shadow: 0 0 0 1px ${SUDOKUPAD_PURPLE}, 0 1px 3px rgb(0 0 0 / .3); pointer-events: auto; }`,
     `.${TEXT_BOX_CLASS} { pointer-events: auto; min-width: 0.3em; cursor: text; }`,
-    // The note's color is a property of its own because the selection's `currentColor` stays the color before a recolor. The browser's blue would hide it: a selection is the note's color at low opacity behind the text, with no halo to blur it.
+    // The note's color is a property of its own because a selection's `currentColor` stays the color before a recolor. The browser's blue would hide the text, so a selection is the note's color at low opacity, with no halo.
     `.${TEXT_BOX_CLASS}::selection { background: color-mix(in srgb, var(${NOTE_COLOR_VAR}) ${SELECTION_TINT_PERCENT}%, transparent); text-shadow: none; }`,
     TOOL_BUTTON_CSS
   ].join("\n");
@@ -3324,7 +3318,7 @@ ${stack}`;
           parts.panel.showPanelValues();
         },
         copyPaste: {
-          // A copy with the saved settings off says so, rather than copy the defaults as if they were saved.
+          // A copy with the saved settings off says so, not the defaults as if saved.
           copied: () => storage.runInDialog(() => copiedSettings(savedData)),
           readers: READERS,
           upgrade: withNewKeys,
@@ -4685,19 +4679,17 @@ ${stack}`;
       background: false,
       // Text Anywhere's color set, or null until its first colors are saved.
       colorSet: null,
-      // No note, color choice or look was saved when the page loaded, so the first colors are the starting ones; otherwise the pen colors this install has been showing.
+      // Nothing was saved when the page loaded, so the first colors are the starting ones, not the pen colors this install has been showing.
       freshInstall: false,
-      // A left press in progress: `start` is the index of the note it began on, or -1 for none; `points` its points on the screen, and `pending` those its
-      // moves reached since the last frame; `samples` the pointer's `[x, y, time]` of the last SPEED_WINDOW_MS, and `settle` the timer that draws the move again once
-      // that window has passed with the pointer still; `move` the notes it moves (each with its index and the note as it was at the press), or null; `shift` and `detail`
-      // the press's Shift key and click count; and `rectangle`, the selection rectangle's element once a press on no note has dragged.
+      // A left press in progress. `start`: the index of the note it began on, or -1. `points`: its points on the screen; `pending`: those since the last frame. `samples`: the pointer's
+      // `[x, y, time]` over the last SPEED_WINDOW_MS; `settle`: the timer that redraws the move once that window passes with the pointer still. `move`: the notes it moves (each with its
+      // index and the note as it was at the press), or null. `shift`, `detail`: the press's Shift key and click count. `rectangle`: the selection rectangle's element once a press on no note has dragged.
       drag: null,
-      // Whether a press that Text Anywhere took (a drag, a resize or an erase) is still down: until its pointerup or pointercancel, or an endGesture that is not a tool switch (a blur, a release the page never saw).
+      // A press Text Anywhere took (a drag, a resize or an erase) is still down: until its pointerup or pointercancel, or an endGesture that is not a tool switch (a blur, a release the page never saw).
       pressHeld: false,
-      // A right-drag in progress: the last point it reached, the points its moves reached since the last frame, and the notes it has touched, which go on its release.
-      // The right button's `buttons` bit holds it.
+      // A right-drag in progress: the last point it reached, the points since the last frame, and the notes it has touched, which go on its release. The right button's `buttons` bit holds it.
       erasing: null,
-      // The note open for typing: the index of the text it reopened, or -1 for a new one, the note and its element, which the solver types in.
+      // The note open for typing: the index of the text it reopened (-1 for a new one), the note and its element.
       textBox: null,
       // A drag of a resize handle: the note's index in `puzzleNotes`, the note as it was at the press, the corner dragged, the opposite corner on
       // the screen, the dragged corner's offset from the pointer at the press, and the point the last move reached, or null.
@@ -4708,13 +4700,12 @@ ${stack}`;
       selected: [],
       // The selection a rectangle being dragged would leave at its release, outlined in place of the selection; null with no rectangle.
       previewed: null,
-      // Whether the notes are hidden by the eye. Not saved, so a reload shows them, and not an undo step.
+      // Hidden by the eye. Not saved, so a reload shows them, and not an undo step.
       notesHidden: false,
       // A note within the hit margin of the pointer but not under it shows its hover look from a class, since :hover needs the pointer on the element.
       hoverPoint: null,
-      // An Undo or Redo of a mark, or a load of the stack, changed the notes the marks describe: they are shown, and saved as the notes now. A held Undo key or a replay playing
-      // acts many times a frame, so each act only steps the timeline, and a load only says the stack is to be read; the stack is read once, and the notes saved and drawn once,
-      // in the next frame.
+      // Set when an Undo or Redo of a mark, or a load of the stack, changed the notes the marks describe. A held Undo key or a replay acts many times a frame, so each act only
+      // steps the timeline and a load only asks for a read: the stack is read, and the notes saved and drawn, once in the next frame.
       markShow: null,
       // What the last load read: the notes saved, and the record (starting set and changes) they came with, kept until a gesture or Restart.
       loadedMarks: null,
@@ -4773,8 +4764,7 @@ ${stack}`;
     const toolHandlers = {
       name: TOOL_NAME,
       isTool: true,
-      // A press that starts a drag returns true, so SudokuPad starts no drag of its own and selects no cell. A press that
-      // only finished a text box does nothing else on the page.
+      // True from a press that starts a drag, so SudokuPad starts no drag of its own and selects no cell; a press that only finished a text box does nothing else.
       handleInputdown(event) {
         if (event.type !== "mousedown" || state.drag || state.erasing || state.resizing || overControl(event)) return false;
         if (state.pressFinishedText) return true;
@@ -4857,15 +4847,13 @@ ${stack}`;
         parts.panel.hidePanel();
         parts.panel.unmarkColor();
       },
-      // A digit key or keypad button gets the button's data-value. With Text Anywhere current it picks a color, and no key
-      // or button enters anything in a cell.
+      // A digit key or keypad button sends the button's data-value: here it picks a color, and true keeps it from entering anything in a cell.
       handleToolButton(value) {
         const picked = savedColorNumber(value);
         if (picked !== void 0 && !state.erasing && !state.drag && !state.resizing) parts.looks.pickColor(picked);
         return true;
       },
-      // SudokuPad calls every tool's handleKeydown first, and true ends the keydown there. Shift would otherwise switch to Corner for as long as it is held (that
-      // tool's tempKey), and a drag with it held would never reach Text Anywhere.
+      // SudokuPad calls every tool's handleKeydown first, and true ends the keydown there: Shift would otherwise switch to Corner while held (its tempKey), and a Shift-drag would never reach Text Anywhere.
       handleKeydown(event) {
         if (Framework.app.tool !== TOOL_NAME) return false;
         state.holdShift = event.shiftKey;
@@ -4904,8 +4892,8 @@ ${stack}`;
         else return false;
         return true;
       },
-      // SudokuPad calls every tool's handleKeyup too. An arrow, Delete or Backspace released with Shift still held would otherwise switch to Corner (its tempKey), which leaves
-      // this tool and ends the selection. A Delete or Backspace leaves nothing selected, so its release is claimed with or without a selection, whether or not its press deleted a note.
+      // SudokuPad calls every tool's handleKeyup too. An arrow, Delete or Backspace released with Shift held would switch to Corner (its tempKey), which leaves this tool and ends
+      // the selection. A Delete or Backspace leaves nothing selected, so its release is claimed with or without a selection.
       handleKeyup(event) {
         state.holdShift = event.shiftKey;
         if (event.key === "Shift" && state.drag?.move) parts.board.inFrame("drag", parts.gestures.dragMoves);
@@ -4996,7 +4984,7 @@ ${stack}`;
   }
 
   // src/text-anywhere/text-anywhere.js
-  var VERSION = "0.46.204";
+  var VERSION = "0.46.205";
   var pageSkips = {};
   var BOARD = { "Framework.getApp": "function", "Framework.app.svgRenderer.getElem": "function", "Framework.app.puzzle": "object", "app.puzzle.on": "function", "app.on": "function" };
   var FEATURES = {
@@ -5026,7 +5014,7 @@ ${stack}`;
         Framework.closeDialog();
       }
     },
-    // A finished change to the notes puts one undo mark on SudokuPad's undo stack, and the notes shown follow the marks still on it (docs/adr/0010-text-anywhere-notes-follow-undo-through-undo-marks.md).
+    // A finished change to the notes puts one undo mark on SudokuPad's undo stack, and the notes shown follow the marks still on it (ADR 0010).
     undoMarks: { label: "note undo", needs: { "app.act": "function", "Framework.app.puzzle": "object", "Framework.app.puzzle.undoStack": "array", "app.puzzle.on": "function" } },
     presets: { label: "color presets", needs: { "Framework.app.tools.colour": "object" } }
   };

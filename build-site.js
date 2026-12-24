@@ -1,6 +1,6 @@
 'use strict'
 // Writes the folder GitHub Pages deploys: node build-site.js <prod checkout> <dev checkout> <out folder>
-// prod's site/ at the root without any DEV_SCRIPTS script's menu line, homepage <link> or own details page, and under dev/ dev's site/ with a dev copy of every published script (#1529).
+// prod's site/ at the root, without anything of a DEV_SCRIPTS script; dev's site/ under dev/, with a dev copy of every published script.
 const crypto = require('node:crypto')
 const fs = require('node:fs')
 const path = require('node:path')
@@ -16,8 +16,7 @@ const DEV_RAW = RAW.replace(/main\/$/, 'dev/')
 const SUFFIX = ' (dev)'
 const NOINDEX = '<meta name="robots" content="noindex">'
 const HEADER = /^\/\/ ==UserScript==$[\s\S]*?^\/\/ ==\/UserScript==$/m
-// The dev homepage's warning, at the top of the overview with a caution-tape edge (Chris, 2026-12-19, bringing back the old dev page's
-// sticker in place of designer audit 3.4's one sentence; no "made for testing", which is not so).
+// The dev homepage's warning (Chris, 2026-12-19: the old dev page's sticker, in place of designer audit 3.4's one sentence; never "made for testing", which is not so).
 const DEV_WARNING = '<p class="warning">⚠️ These scripts are in development: they can break at any time and change without notice. They aren\'t made or supported by SudokuPad or Logic Masters.</p>'
 const SCRIPT_LINK = /^<link rel="alternate" href="([^"]*)">\n/gm
 const MAIN = /<main\b[^>]*>/
@@ -26,7 +25,6 @@ const ROW = /[ \t]*<section class="row[\s\S]*?<\/section>\n?/g
 
 const registryOf = (checkout) => require(path.resolve(checkout, 'script-registry.js'))
 
-// The match of the one line of `text` that `line` matches.
 function onlyLine (text, line, what) {
   const found = [...text.matchAll(new RegExp(line, 'gm'))]
   if (found.length !== 1) throw new Error(`${what}: ${found.length} lines, not 1`)
@@ -45,7 +43,7 @@ function devCopy (file, source, needsName) {
   for (const field of ['updateURL', 'downloadURL']) {
     head = rewriteLine(head, `^(// @${field}[ \\t]+).*$`, `$1${DEV_PAGES}${file}`, `${file}: @${field}`)
   }
-  // A dev copy's homepage link opens the dev site's page: the prod site has no page for a DEV_SCRIPTS script, and main lacks a new one until a promotion (#1938).
+  // A dev copy's homepage link opens the dev site's page: the prod site has no page for a DEV_SCRIPTS script, and main lacks a new one until a promotion.
   head = head.replace(new RegExp(`^(// @homepageURL[ \\t]+)${PROD_PAGES.replace(/[.]/g, '\\.')}`, 'm'), `$1${DEV_PAGES}`)
   const copy = source.replace(header[0], () => head)
   const declaration = '^[ \\t]*(?:const|var) SCRIPT_NAME\\b.*$'
@@ -57,8 +55,7 @@ function devCopy (file, source, needsName) {
   }, `${file}: SCRIPT_NAME`)
 }
 
-// Someone trying the fork's dev site wants every puzzle link there, so this copy also catches links to its public site. The dev site's address starts with
-// the public one, hence the @exclude.
+// The fork's dev site should catch every puzzle link, so this copy also matches the public site; the dev address starts with the public one, hence the @exclude.
 function penpaDevCopy (file, source, needsName) {
   const copy = devCopy(file, source, needsName)
   const [, fork] = onlyLine(copy, '^[ \\t]*(?:const|var) FORK_URL = "([^"]+)";?$', `${file}: FORK_URL`)
@@ -66,7 +63,6 @@ function penpaDevCopy (file, source, needsName) {
   return rewriteLine(aimed, '^// @updateURL', `// @match        ${fork}*\n// @exclude      ${fork}dev/*\n$&`, `${file}: @updateURL`)
 }
 
-// The scripts whose dev copy changes more than its name and addresses.
 const DEV_COPIES = { 'penpa-redirect.user.js': penpaDevCopy }
 const devCopyOf = (file, source, needsName) => (DEV_COPIES[file] ?? devCopy)(file, source, needsName)
 
@@ -78,7 +74,6 @@ function prodPage (html, devScripts) {
     .replace(SCRIPT_LINK, (line, link) => links.includes(link) ? '' : line)
     .replace(ROW, (row) => links.some((link) => row.includes(`${link}"`)) ? '' : row)
   const problems = devScripts.filter((file) => text.includes(`/${file}"`)).map((file) => `names ${file}, a DEV_SCRIPTS script, outside its homepage <link>`)
-  // The details page the prod site leaves off (#1938), linked by its relative name.
   for (const file of devScripts) if (text.includes(`"${pageOf(file)}`)) problems.push(`links ${pageOf(file)}, the details page of ${file}, a DEV_SCRIPTS script, outside the side menu`)
   return { text, problems }
 }
@@ -93,15 +88,13 @@ function devPage (html, files, name) {
   return { text, problems: [] }
 }
 
-// Copies each picture the page names from the checkout to img/<blob hash>-<file name> beside the pages, and points the page at the
-// copy: a changed picture gets a new name, so no cache serves old bytes. A preview picture is fetched by a chat site, so its
-// address is absolute.
+// Copies each picture to img/<blob hash>-<file name> beside the pages and points the page at it: a changed picture gets a new name, so no cache
+// serves old bytes. A preview picture is fetched by a chat site, so its address is absolute.
 function placePictures (html, checkout, to, pages) {
   const problems = []
   const text = mapPictures(html, (address, preview) => {
     const file = repoPicture(address)
-    // Left as it is: until a promotion, prod is built from a main whose pages still name raw GitHub addresses, which main serves.
-    // test/site.test.js refuses such an address in this checkout's site/.
+    // Left as it is: until a promotion, prod is built from a main whose pages still name raw GitHub addresses (test/site.test.js refuses them in this checkout's site/).
     if (file === null) return address
     let bytes
     try {
@@ -120,7 +113,6 @@ function placePictures (html, checkout, to, pages) {
   return { text, problems }
 }
 
-// `omit` names pages left off the copy, so they are neither rewritten nor checked.
 function copySite (checkout, to, pages, rewrite, omit = []) {
   fs.cpSync(path.join(checkout, 'site'), to, { recursive: true })
   for (const name of omit) fs.rmSync(path.join(to, name), { force: true })
@@ -135,9 +127,8 @@ function copySite (checkout, to, pages, rewrite, omit = []) {
 
 const HISTORY_FILE = 'changelog-history.json'
 
-// The changes made before the changelog line existed (#1764): changelog-history.json in a checkout, { cutoff, entries: [{ date, script, text }] },
-// written by hand and checked by Chris. `cutoff` is the boundary: git lines are read only from commits not in its history, so a change is
-// listed once. A checkout without the file reads all of its history.
+// Changes from before the changelog line existed: changelog-history.json, { cutoff, entries: [{ date, script, text }] }, written by hand and checked
+// by Chris. Git lines are read only from commits not in `cutoff`'s history, so a change is listed once. Without the file, all history is read.
 function historyFile (checkout) {
   const file = path.join(checkout, HISTORY_FILE)
   return fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : { cutoff: undefined, entries: [] }
@@ -146,11 +137,9 @@ function historyFile (checkout) {
 const DATE = /^\d{4}-\d{2}-\d{2}$/
 const isDate = (date) => DATE.test(date) && !Number.isNaN(Date.parse(`${date}T00:00:00Z`)) && new Date(`${date}T00:00:00Z`).toISOString().startsWith(date)
 
-// The changelog entries of a checkout, newest first: { date (UTC, YYYY-MM-DD), file, name, text }, one per distinct changelog line of a
-// commit (#1763), a squash repeating a branch commit's line listing it once, and one per history file entry. `fileByName` is the
-// checkout's own name lookup. Merge commits are left out, so a promotion that merges does not list its commits twice. A git line naming
-// no published script, or with no sentence, is left out with a warning, since a pushed commit cannot be mended; a history entry with
-// such a name, or with a date that is no YYYY-MM-DD, stops the build.
+// A checkout's changelog entries, newest first: { date (UTC, YYYY-MM-DD), file, name, text }, one per distinct changelog line (a squash repeats its
+// branch commits' lines) and one per history file entry. Merge commits are left out, so a promotion that merges lists nothing twice. A bad git line
+// is left out with a warning, since a pushed commit cannot be mended; a bad history entry stops the build.
 function changelogEntries (checkout, fileByName, leaveOut) {
   const { cutoff, entries: filed } = historyFile(checkout)
   if (cutoff !== undefined && spawnSync('git', ['-C', checkout, 'merge-base', '--is-ancestor', cutoff, 'HEAD']).status !== 0) {
@@ -181,14 +170,12 @@ function changelogEntries (checkout, fileByName, leaveOut) {
   return [...fromGit, ...fromFile].filter((entry) => !leaveOut.includes(entry.file)).sort((a, b) => b.date.localeCompare(a.date))
 }
 
-// A checkout's published scripts as [file, name], each named from that checkout's own file, and its name lookup: prod's page is built from
-// what main publishes and calls it, not dev's (#1761 review).
+// Named from the checkout's own files: prod's page is built from what main publishes and calls it, not dev's.
 function changelogScripts (checkout) {
   const scripts = registryOf(checkout).publishedScriptFiles().map((file) => [file, nameOf(fs.readFileSync(path.join(checkout, file), 'utf8'))])
   return { scripts, fileByName: (name) => scripts.find(([, scriptName]) => scriptName === name)?.[0] }
 }
 
-// One site's changelog page, its DEV_SCRIPTS left out when `leaveOut` names them.
 function changelogFor (checkout, leaveOut) {
   const { scripts, fileByName } = changelogScripts(checkout)
   return changelogPage(changelogEntries(checkout, fileByName, leaveOut), scripts.filter(([file]) => !leaveOut.includes(file)), menuOf(checkout, leaveOut))
@@ -209,7 +196,7 @@ function menuOf (checkout, leaveOut) {
 
 const stemOf = (file) => file.replace(/\.user\.js$/, '')
 
-// The page frame is built here and not kept in site/: site/ holds only pages a person writes, and this one is filled from the history. `#<script file stem>` opens it filtered.
+// Built here and not kept in site/, which holds only pages a person writes. `#<script file stem>` opens it filtered.
 function changelogPage (entries, scripts, menu) {
   const dates = [...new Set(entries.map((entry) => entry.date))]
   const body = dates.length === 0

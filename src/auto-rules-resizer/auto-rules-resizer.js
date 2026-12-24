@@ -12,8 +12,8 @@ import { rulesPane, controlsColumn, showControls, takeOffFit, watchHover, STYLE,
 import { resetSizeIn } from './limits-dialog.js'
 import { runPage, makeTrailing } from './session.js'
 
-// GM_info is absent without Tampermonkey, so the script cannot read @version; keep this equal to it.
-const VERSION = '0.7.131'
+// Keep equal to @version: GM_info is absent without Tampermonkey.
+const VERSION = '0.7.132'
 // A plain string constant on its own line, which guardId matches.
 const SCRIPT_ID = 'auto-rules-resizer'
 const SCRIPT_NAME = 'Auto Rules Resizer'
@@ -51,7 +51,7 @@ const FEATURES = {
 }
 const scriptGuard = createGuard({ script: SCRIPT_ID, name: SCRIPT_NAME, version: VERSION, features: FEATURES })
 
-// The script's exports: the built file's module.exports holds the same names.
+// The built file's module.exports holds these names.
 export {
   READERS,
   VERSION,

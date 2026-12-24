@@ -1,4 +1,3 @@
-// #546: rows 1 and 7 are the right-click erase's lack of a preview and its Escape, row 5 the drag highlight in the pen's style.
 /* global Framework, getComputedStyle */
 import { after, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
@@ -20,7 +19,6 @@ describe('Pen Tool Extras feedback: injected after Start Puzzle', { concurrency:
   let context, p, errors, reader, read
 
   const moveTo = async (point) => { await p.mouse.move(...await gridPoint(p, point)) }
-  // What dims a stroke while a press is held, whatever it is named: a pen stroke element outside the pen, marks and hint layers (a copy drawn beside them), or a stroke in the pen or marks layer under 1 of its own opacity.
   const dimming = () => read(() => {
     const own = [...document.querySelectorAll('#cell-pen .cell-pen, #pen-tool-extras-marks .cell-pen')]
     return {
@@ -134,7 +132,7 @@ describe('Pen Tool Extras feedback: injected after Start Puzzle', { concurrency:
       const arrows = document.querySelector(heads)
       return { dash: getComputedStyle(el).strokeDasharray, width: getComputedStyle(el).strokeWidth, headsD: arrows ? arrows.getAttribute('d') : null, headsLayer: arrows ? arrows.parentNode.id : null, headsFill: arrows ? getComputedStyle(arrows).fill : null, linePen: /pencolor-(\S+)/.exec(el.getAttribute('class'))[1] }
     }, HEADS)
-    // Presses at the first point and drags through the rest, moving on in small steps until SudokuPad has drawn its hint (a puzzle still being redrawn misses the first moves).
+    // Moves on in small steps until SudokuPad has drawn its hint: a puzzle still being redrawn misses the first moves.
     const holdDrag = async (points) => {
       await p.mouse.click(5, 5) // a click off the grid, or a drag started right after a release or a button press draws nothing
       await moveTo(points[0])
@@ -169,7 +167,6 @@ describe('Pen Tool Extras feedback: injected after Start Puzzle', { concurrency:
       assert.equal(h.headsD, null)
       await p.mouse.up()
       assert.equal((await settle(() => penEntries(p).then((all) => all.length > 0), true)), true, 'the dashed line is stored')
-      // a second drag over the same cells erases: the red hint
       await holdDrag([[2.5, 2.5], [2.5, 4.5]])
       assert.equal((await hint()).linePen, 'erase')
       assert.equal((await hint()).dash, 'none', 'the erase hint is solid')

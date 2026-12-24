@@ -4,7 +4,6 @@ import { actButton, closeDialogWith, editFirstControl, hideGetDataUntilWarn, ope
 import { SETTINGS_SCRIPTS, settingsScript } from './scripts.mjs'
 import { openWith, useBrowser } from './session.mjs'
 
-// Every script's dialog ends in the same three buttons.
 const BUTTONS = ['Save', 'Cancel', 'Restore defaults']
 const EXTRA_BUTTONS = { 'auto-rules-resizer.user.js': ['Reset puzzle size'] }
 const SUDOKUPAD_PURPLE = 'rgb(106, 27, 154)'

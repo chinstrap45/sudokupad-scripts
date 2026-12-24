@@ -38,7 +38,6 @@ test('notes are copied when they change, and the index copy keeps every puzzle i
 })
 
 test('a removed puzzle is not copied again until SudokuPad saves a newer progress; its notes wait for that too', () => {
-  // The marker holds the saved time the removal took.
   const removal = { time: 100 }
   assert.equal(nextCopy('progress_abc', progress(100), undefined, 999, removal), null)
   assert.equal(nextCopy('progress_abc', progress(50), undefined, 999, removal), null)
@@ -66,12 +65,10 @@ test('pause and unpause entries are no move: a removed puzzle stays removed afte
     assert.equal(nextCopy('progress_abc', progress(500, 'sl:r1c1/0,vl:5/1,up:35/35'), undefined, 999, removal), null)
     assert.equal(nextCopy('progress_abc', progress(500, 'up:35/35,sl:r1c1/0,vl:5/1,wt:3/3'), undefined, 999, removal), null)
     assert.notEqual(nextCopy('progress_abc', progress(500, 'sl:r1c1/0,vl:5/1,up:35/35,vl:6/2'), undefined, 999, removal), null)
-    // A marker saved before the update holds the whole progress as it was, a replay that has the entry or not.
+    // A marker saved before the update holds the whole progress as it was.
     const old = { time: 100, moves: JSON.stringify({ puzzleId: 'abc', replay: 'sl:r1c1/0,vl:5/1' }) }
     assert.equal(nextCopy('progress_abc', progress(500, 'sl:r1c1/0,vl:5/1,up:35/35'), undefined, 999, old), null)
     assert.notEqual(nextCopy('progress_abc', progress(500, 'sl:r1c1/0,vl:6/1'), undefined, 999, old), null)
-    // A replay the decoder throws on keeps the whole-progress comparison, and the copier goes on.
-    // A marker made while the decoder throws holds the progress as it was, and a save that only moved its time is no move.
     const bad = { time: 100, moves: savedMoves(progress(100, 'bad')) }
     assert.equal(nextCopy('progress_abc', progress(500, 'bad'), undefined, 999, bad), null)
     assert.notEqual(nextCopy('progress_abc', progress(500, 'bad,vl:5/1'), undefined, 999, bad), null)
@@ -81,7 +78,6 @@ test('pause and unpause entries are no move: a removed puzzle stays removed afte
   } finally {
     delete page.Replay
   }
-  // No Replay on the page: today's comparison, also against a marker made while it was there.
   assert.notEqual(savedMoves(progress(1, 'a')), savedMoves(progress(1, 'a,up:3/3')))
   assert.equal(nextCopy('progress_abc', progress(500, 'a'), undefined, 999, { time: 100, moves: progressWithoutTime(progress(100, 'a')) }), null)
 })
@@ -369,7 +365,6 @@ test('the warning is at 40 MB and the limit at 50 MB', () => {
 test('a write that would pass the limit is refused with every value as it was, and a smaller value or a removal always works', () => {
   const store = heldStore({ a: 'x'.repeat(50), b: 'y'.repeat(50) })
   const full = storedSize('a', 'x'.repeat(50)) + storedSize('b', 'y'.repeat(50))
-  // Already over a limit of 1: nothing may grow.
   const budget = createBudget(store, 1)
   assert.equal(budget.write('c', 'z'), false)
   assert.equal(budget.write('a', 'x'.repeat(51)), false)
@@ -421,7 +416,6 @@ test('a picture that would take what the script holds past the warning size is n
   assert.deepEqual([...store.keys()], ['filler', 'picture_small'])
 })
 
-// The script's old name stays only in docs/research's records, changelog-history.json and the glossary's _Avoid_ line (#1885).
 test('nothing else in the repo still carries the old name of Puzzle History', () => {
   const fs = require('node:fs')
   const path = require('node:path')
@@ -441,7 +435,6 @@ test('a set of writes fits when its growth does, a value that is replaced freein
   assert.equal(budget.fits([['a', 'z'.repeat(50)]], storedSize('a', 'x'.repeat(50))), true)
   assert.equal(budget.fits([['a', 'z'], ['b', 'y'.repeat(10)]], storedSize('a', 'x'.repeat(50))), true)
   assert.equal(budget.fits([['a', 'z'], ['b', 'y'.repeat(100)]], storedSize('a', 'x'.repeat(50))), false)
-  // Nothing was written.
   assert.deepEqual([...store.held.keys()], ['a'])
 })
 
@@ -506,13 +499,10 @@ test('a puzzle joining the list keeps the newer progress with its notes, whichev
   const incoming = entry('a', 20, { notes: { text: 'file notes', time: 2 } })
   const newer = mergePuzzle(held, incoming)
   assert.deepEqual([newer.progress.time, newer.notes.text], [20, 'file notes'])
-  // The file's progress has no changes record: the held one stays rather than go.
   assert.equal(newer.changes.text, 'held changes')
   const older = mergePuzzle(incoming, held)
   assert.deepEqual([older.progress.time, older.notes.text], [20, 'file notes'])
-  // The older side's notes never join the newer progress that has none.
   assert.equal(mergePuzzle(entry('a', 20), entry('a', 10, { notes: { text: 'old', time: 1 } })).notes, undefined)
-  // The file's newer progress with no notes leaves the list's notes where they are.
   assert.equal(mergePuzzle(entry('a', 10, { notes: { text: 'held notes', time: 1 } }), entry('a', 20)).notes.text, 'held notes')
   assert.equal(mergePuzzle(undefined, incoming), incoming)
 })
@@ -523,11 +513,8 @@ test('a puzzle joining the list stays solved if either side says so, and a title
   assert.deepEqual(mergePuzzle(held, incoming).record, { title: 'File title', setter: 'Held setter', link: 'https://sudokupad.app/a', solved: true })
   assert.deepEqual(mergePuzzle(held, incoming).difficulty, { level: 2, estimated: false })
   assert.equal(mergePuzzle(incoming, held).record.solved, true)
-  // Solved on the older side, which the newer progress does not say.
   assert.equal(mergePuzzle(entry('a', 20), entry('a', 10, { record: { solved: true } })).record.solved, true)
   assert.equal(mergePuzzle(entry('a', 10, { record: { solved: true } }), entry('a', 20)).record.solved, true)
-  // Both sides' own values: the newer progress's.
   assert.equal(mergePuzzle(entry('a', 20, { record: { title: 'Newer' } }), entry('a', 10, { record: { title: 'Older' } })).record.title, 'Newer')
-  // An untitled puzzle that was opened stays one that was opened.
   assert.equal(mergePuzzle(entry('a', 2, { record: { title: '' } }), entry('a', 1)).record.title, '')
 })

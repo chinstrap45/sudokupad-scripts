@@ -1,18 +1,14 @@
 /* global Framework, PuzzleLoader */
-// Find missing titles: asks SudokuPad for the title and setter of the rows that have none, one request at a time, and saves every answer,
-// one with no title too, so a puzzle is never asked about again. It requests nothing on its own.
+// Asks SudokuPad one request at a time and saves every answer, one with no title too, so a puzzle is never asked about again. It requests nothing on its own.
 import { saveRecord } from './backups.js'
 /** @import { Row } from './puzzle-list.js' */
 
 /** @param {Row} row */
 export const needsTitle = ({ title, shortid, asked, failed }) => !title && Boolean(shortid) && !asked && !failed
 
-// Fills in each row that needs a title, in the order given, until `stopped` says the list has gone. The puzzle is fetched and read as SudokuPad
-// itself does (#1910): `PuzzleLoader.fetchPuzzle`, which tries the app's own address and then the two older ones, and `extractPuzzleMeta`, which
-// reads the title and setter from the cages and `metadata`. A request that fails at every address, or an answer that holds no puzzle, marks its
-// row `failed` for this list only: later presses skip it, and it is tried again when the list is opened anew. An answer with no title is saved
-// all the same, so the puzzle is never asked about again. An answer SudokuPad's own reader throws on is no failure: it reaches the caller, to
-// turn the feature off.
+// Fills in each row that needs a title, in the order given, until `stopped` says the list has gone. The puzzle is fetched and read as SudokuPad itself does: `PuzzleLoader.fetchPuzzle`, which tries the app's own address and then the two older ones, and `extractPuzzleMeta`, which reads the title and setter from the cages and `metadata`.
+// A request that fails at every address, or an answer that holds no puzzle, marks its row `failed` for this list only: later presses skip it, and it is tried again when the list is opened anew.
+// An answer SudokuPad's own reader throws on is no failure: it reaches the caller, to turn the feature off.
 /** @param {Row[]} rows @param {{ stopped: () => boolean, answered: (row: Row) => void }} list */
 export async function lookUpTitles (rows, { stopped, answered }) {
   for (const row of rows) {

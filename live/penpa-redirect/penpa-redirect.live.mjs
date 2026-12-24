@@ -1,5 +1,3 @@
-// Penpa+ Redirect in a browser: a Penpa+ link lands on ChinStrap's version, and with the dev copy build-site.js makes, on its dev site.
-// Every request is answered by this file with a blank page, or aborted: nothing reaches Penpa+ or ChinStrap's version.
 import { describe, it } from 'node:test'
 import { devCopyOf } from '../../build-site.js'
 import { PICTURE_CONTEXT } from '../page.mjs'
@@ -16,8 +14,7 @@ const DEV_COPY = devCopyOf(FILE, PROD_COPY, false)
 
 const browser = useBrowser()
 
-/** Opens the link with the script running at document start, on the landing page too.
- * @param {import('node:test').TestContext} t @param {string} script @param {string} link @param {string} landing */
+/** @param {import('node:test').TestContext} t @param {string} script @param {string} link @param {string} landing */
 async function follow (t, script, link, landing) {
   const context = await browser().newContext(PICTURE_CONTEXT)
   t.after(() => context.close())

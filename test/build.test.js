@@ -13,7 +13,6 @@ const MOVED = Object.entries(SOURCE_FOLDERS)
 
 const IDENTIFIER = /[A-Za-z_$][\w$]*/g
 const identifiersIn = (dir) => new Set(fs.readdirSync(dir).filter((f) => f.endsWith('.js')).flatMap((f) => fs.readFileSync(path.join(dir, f), 'utf8').match(IDENTIFIER) ?? []))
-// A name esbuild made by putting a number after one the sources hold, because two modules (or a name and the one it shadows) shared it: `guard2`.
 function collisionNames (text, folder) {
   const own = new Set([...identifiersIn(path.join(ROOT, 'lib')), ...identifiersIn(path.join(ROOT, folder))])
   return [...new Set(text.match(IDENTIFIER))].filter((name) => {
@@ -22,7 +21,6 @@ function collisionNames (text, folder) {
   })
 }
 
-// A copy of the repo's sources for one script in a temporary folder, with the root file as committed, so a build there changes nothing of the repo.
 function copyOf (file) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'build-test-'))
   fs.cpSync(path.join(ROOT, 'lib'), path.join(dir, 'lib'), { recursive: true })
@@ -40,7 +38,6 @@ for (const [file, folder] of MOVED) {
     const text = fs.readFileSync(path.join(ROOT, file), 'utf8')
     assert.ok(text.startsWith('// ==UserScript==\n'), 'the header is first')
     assert.ok(text.includes(`\n  // ${folder}/`), 'esbuild names each module in a comment, which a minified build drops')
-    // The scripts for other sites, which have no guard, are the only ones with no `const VERSION` to keep equal.
     if (!OTHER_SITE_SCRIPTS.includes(file)) assert.ok(text.includes(`VERSION = "${headerVersion(text)}"`), 'const VERSION equals @version')
   })
 
@@ -52,7 +49,6 @@ for (const [file, folder] of MOVED) {
     assert.ok(require('../package.json').standard.ignore.includes(file))
   })
 
-  // The one test that checks the built bundle itself: the others read src/.
   test(`${file} exports the names ${folder}/'s entry file exports`, () => {
     assert.deepEqual(Object.keys(require(path.join(ROOT, file))).sort(), Object.keys(require(entryOf(file))).sort())
   })

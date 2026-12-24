@@ -71,7 +71,6 @@ export const DIALOG_CSS = [
   // The mark's box is its whole cell, so its click area is too.
   `${EDITOR} .${CLASS_PREFIX}mark { padding: 0; }`,
   `${EDITOR} .${CLASS_PREFIX}mark input { margin: 0; }`,
-  // The line wraps to the column set by the marks table; it never sets it.
   `${EDITOR} .${CELL} small { width: 0; min-width: 100%; }`,
   `${EDITOR} .${CLASS_PREFIX}mark-head { color: ${FIELD_INDENT_COLOR}; }`,
   `${EDITOR} .${CLASS_PREFIX}mark-head svg { stroke-width: 2.6; overflow: visible; }`,

@@ -1,4 +1,3 @@
-// Unit tests of the fuzz's puzzle set (#679): what each puzzle is, with no browser.
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { FUZZ_PUZZLES, insideGrid, puzzleByName as byName, RULES_TEXT, rulesTextFor, targetAt } from './puzzle-set.mjs'

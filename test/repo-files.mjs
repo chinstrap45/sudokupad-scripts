@@ -1,4 +1,3 @@
-// Reads the repo's own files as text, for the tests that pin a rule by reading the tree.
 import { readdirSync, readFileSync } from 'node:fs'
 
 export const ROOT = new URL('../', import.meta.url)

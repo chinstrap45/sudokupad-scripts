@@ -30,7 +30,7 @@ const darkCss = darkPage.buildCss(darkPage.DEFAULT_COLOR)
 test('Dark Page darkens Auto Color Cells\' Off chips by the ids and roles Auto Color Cells draws them with', () => {
   const html = autoColorCells.iconHtml('off', [{ digit: '1', cellKey: '1' }], () => '#f00')
   assert.ok(html.includes('data-role="switch" data-on="false"'), html)
-  // The state sits on the icon, an ancestor of the chips, so Dark Page's rule needs no `:has()` (#1924).
+  // The state sits on the icon, an ancestor of the chips, so Dark Page's rule needs no `:has()`.
   assert.ok(html.startsWith('<div class="icon" data-on="false"'), html)
   assert.ok(html.includes('data-role="chips"'), html)
   assert.ok(html.includes('fill="none"'), html)

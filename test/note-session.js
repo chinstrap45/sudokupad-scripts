@@ -1,5 +1,4 @@
 'use strict'
-// Text Anywhere's note session over its guarded store, on a Framework the caller holds the saved data of.
 require('./fake-page-storage.js')
 
 const { entryOf } = require('../script-registry.js')

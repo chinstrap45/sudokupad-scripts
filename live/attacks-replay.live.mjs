@@ -1,6 +1,4 @@
-// Live check that SudokuPad's replay tool plays a solve back with every script installed, on sudokupad.app in headless
-// Chromium. How the tool is turned on, its button, its key and how it plays: docs/research/sudokupad-replay-tool.md.
-// Replay under a real Tampermonkey install stays untested here.
+// Replay under a real Tampermonkey install stays untested here. The tool itself: docs/research/sudokupad-replay-tool.md.
 import { after, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { buttonIds, pickTextAnywhere, TOOL_KEYS, texts as noteTexts, tool, UNDO_MARK_PEN } from './text-anywhere/text-anywhere-fixtures.mjs'
@@ -15,7 +13,7 @@ const PLAY_BUTTON = '.controls-input button[data-key="2"]'
 const START_BUTTON = '.controls-input button[data-key="1"]'
 
 const PLAYBACK_MS = 60000
-// "Nothing happened" is not what these wait for: how long a tool key gets to switch the tool before the tool is read as unchanged.
+// How long a tool key gets to switch the tool before the tool is read as unchanged.
 const KEY_SWITCHES_MS = 700
 
 const browser = useBrowser()
@@ -49,7 +47,7 @@ for (const [order, files] of INSTALL_ORDERS) {
       actions: await read(() => Framework.app.puzzle.replayStack.length),
       pen: await penStrings(p),
       penDrawn: await read(() => [...document.querySelectorAll('#cell-pen .cell-pen')].map((e) => e.outerHTML)),
-      // The pen elements that take up any room on the screen: a line along a row is no height, but has a length.
+      // A line along a row has no height, but has a length.
       penShown: await read(() => [...document.querySelectorAll('#cell-pen .cell-pen')].filter((e) => { const box = e.getBoundingClientRect(); return box.width > 0 || box.height > 0 }).length),
       notes: { texts: await noteTexts(p) }
     })
@@ -58,7 +56,6 @@ for (const [order, files] of INSTALL_ORDERS) {
     after(async () => { await context.close() })
 
     it('setup: a short solve of digits, marks, colors, pen lines and a Text Anywhere note', async () => {
-    // digits, which Auto Color Cells colors in On mode
       await pickTool(p, 'normal')
       for (const [r, c, d] of /** @type {[number, number, string][]} */ ([[0, 2, '4'], [0, 3, '6'], [1, 1, '7']])) {
         await clickCell(p, r, c)
@@ -73,7 +70,6 @@ for (const [order, files] of INSTALL_ORDERS) {
       await pickTool(p, 'colour')
       await clickCell(p, 4, 4)
       await p.keyboard.press('3')
-      // pen: a solid line, a dashed one (page 2), an arrow line (page 3) and an edge mark
       await openPenTool(p)
       await goToPage(PAGE_ONE)
       await dragLine([[4.5, 1.5], [4.5, 3.5]])
@@ -99,9 +95,8 @@ for (const [order, files] of INSTALL_ORDERS) {
       assert.deepEqual(cell(2, 0)[3], ['1', '2'])
       assert.deepEqual(cell(2, 3)[4], ['3', '5'])
       assert.deepEqual(cell(4, 4)[5], ['3'])
-      // Auto Color Cells in On mode colors the givens and the entered digits
       assert.deepEqual(cell(0, 2)[5], ['2'])
-      // a solid line over two cells, a dashed one, an arrow line, and an X on a cell's right edge; and the note's undo mark, which the replay plays (ADR 0010) and which draws nothing
+      // A solid line over two cells, a dashed one, an arrow line, an X on a cell's right edge, and the note's undo mark.
       assert.deepEqual([...solved.pen].sort(), ['11', '11', '1a', '1a', '1j', '1j', '31', `${UNDO_MARK_PEN}1`])
       assert.equal(solved.penDrawn.length, 8, 'seven pen entries and the mark each have an element')
       assert.equal(solved.penShown, 7, `seven take up room on the screen, and the undo mark none: ${solved.penDrawn.join(' ')}`)
@@ -144,7 +139,7 @@ describe('the replay tool\'s button and key with Text Anywhere installed', { con
   const keyTool = async (p, key) => {
     await pickTool(p, 'normal')
     await p.keyboard.press(key)
-    // A "nothing happened in this long" window: settle would return on its first read of 'normal', so a late switch to Text Anywhere would go unseen.
+    // "Nothing happened" window: settle would return on its first read of 'normal', so a late switch would go unseen.
     await p.waitForTimeout(KEY_SWITCHES_MS)
     return tool(p)
   }

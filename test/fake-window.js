@@ -1,7 +1,5 @@
 'use strict'
-// One stand-in window for the lib tests that dispatch events on it or press a button that reaches for `navigator.clipboard` or `localStorage`.
-// Listeners run in the order added; a stopped event reaches no later one, a listener added during a dispatch waits for the next event, and a
-// removed one no longer runs. Its clipboard holds `clipboard.text` (what `readText` gives, what `writeText` replaces) and its storage is empty.
+// A stand-in window for lib tests. Listeners run in the order added; a stopped event reaches no later one, and one added during a dispatch waits for the next event.
 const { memoryStorage } = require('./fake-page-storage.js')
 
 const fakeWindow = () => {

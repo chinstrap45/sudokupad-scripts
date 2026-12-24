@@ -47,9 +47,9 @@ export function halfOuterBorder (svg) {
   return Math.max(0, ...widths.filter(Number.isFinite)) / 2
 }
 
-// SudokuPad's Screenshot copies the whole board SVG (`PuzzleTools.puzzleToSvg`), so what the script draws in it would be in every screenshot
-// (docs/research/sudokupad-screenshot-tool.md). The copy's root has no id, so a rule scoped to `svg:not(#svgrenderer)` hides the labels and the Dark Page frame
-// there and nowhere else; the style travels inside the group, which the copy keeps whole.
+// SudokuPad's Screenshot copies the whole board SVG (docs/research/sudokupad-screenshot-tool.md), so what the script draws there would be in every screenshot.
+// The copy's root has no id, so a rule scoped to `svg:not(#svgrenderer)` hides the labels and the Dark Page frame there only; the style travels inside the
+// group, which the copy keeps whole.
 const SCREENSHOT_CSS = `svg:not(${BOARD_SELECTOR}) #${GROUP_ID}, svg:not(${BOARD_SELECTOR}) #${FRAME_ID} { display: none; }`
 export function screenshotRule () {
   const style = document.createElementNS(SVG_NS, 'style')

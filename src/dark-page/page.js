@@ -6,13 +6,13 @@ import { DEFAULT_COLOR, SETTING_ROWS, readPageColor, earlyColor } from './page-c
 import { STYLE_ID, BOARD_ID, buildCss } from './page-css.js'
 
 /**
- * Paints the page and starts the script on a SudokuPad page: `guard` is the entry's, `script` its name and version.
+ * Paints the page and starts the script on a SudokuPad page, with the entry's `guard` and `script`.
  * @param {ReturnType<typeof import('../../lib/sudokupad.js').createGuard>} guard
  * @param {{ name: string, version: string }} script
  */
 export function runPage (guard, script) {
   const { savedPageColor, settings: settingsEntry } = guard.features
-  // The page color goes in before the first paint, so the page is never SudokuPad's white first. The board's `#svgrenderer`
+  // The page color goes in before the first paint, so SudokuPad's white never shows. The board's `#svgrenderer`
   // is in the page's own HTML, so `PAGE` matches as soon as the parser reaches it (the board watch below has the restyle that can
   // lag). A page whose storage cannot be read gets the default.
   let pageColor = DEFAULT_COLOR

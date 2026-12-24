@@ -1,10 +1,7 @@
-// `npm run test:live:changed` (#1026): runs the live files a change touches, not the whole suite, which the nightly watch (`live/watch.mjs`) runs on GitHub.
+// `npm run test:live:changed`: runs only the live files a change touches; the nightly watch (`live/watch.mjs`) runs the whole suite.
 //   node live/changed.mjs [--changed <ref>] [--list] [--whole-scripts]
-// `--whole-scripts` selects every live file of each script the diff touches, and for that script nothing else.
-// `--changed <ref>` (default origin/dev, where work lands; `landing-ref.js`) is the base: the paths the branch committed since it, plus what is edited or untracked. `--list` prints the
-// selected files, one per line, and runs nothing. Otherwise it first waits for the 1-minute load to fall under 8, up to 15 minutes (`live/load-wait.mjs`, #1332), then runs them with `npm run test:live:files`, so they get the time limit and the width cap.
-// What a path selects, and which paths widen the run to every live file: `live/README.md` § The live gate. The last line says `(narrowed: ...)` or
-// `(widened: <path> ...)` (on stderr under `--list`); an empty selection says "no live file touched".
+// `--changed` (default origin/dev; `landing-ref.js`) is the base. `--list` prints the selection and runs nothing. `--whole-scripts` selects every live file of each script touched, and nothing else.
+// A run first waits for the 1-minute load to fall under 8, up to 15 minutes (`live/load-wait.mjs`). What a path selects or widens: `live/README.md` § The live gate. Under `--list` the `(narrowed: ...)` or `(widened: ...)` line goes to stderr.
 import { execFileSync, spawnSync } from 'node:child_process'
 import { readdirSync, readFileSync } from 'node:fs'
 import { posix } from 'node:path'
@@ -19,22 +16,20 @@ const SITE_CHECK = 'live/site-slideshow.live.mjs'
 // What runs every live file, so a change to it runs one live file through it.
 const RUNNER_FILES = ['package.json', 'node-test.js']
 const RUNNER_CHECK = 'live/startup.live.mjs'
-// The tables of every script, loaded by nearly every suite: in a slice a change to one selects the top-level live files, which load every script through it, and no folder of
-// its own (#1276). Locally the 10-importer limit leaves it out (#1932). A row changes in the same diff as its script, whose own change selects the script's folder.
+// Loaded by nearly every suite: in a slice a change to one selects the top-level live files and no folder; locally the 10-importer limit leaves it out. A row's script changes in the same diff and selects its own folder.
 const SCRIPT_TABLES = ['live/scripts.mjs', 'live/all-scripts.mjs']
 export const NO_LIVE_DIRS = ['docs', 'test', 'hooks', '.github', 'lib', 'types']
 export const NO_LIVE_FILES = ['LICENSE', '.gitignore', 'build.js', 'sync-menu.js', 'sync-slides.js', 'site-pages.js', 'landing-ref.js', 'perf-baseline.json', 'changelog-check.js', 'changelog-history.json', 'typecheck.js', 'tsconfig.json', 'tsconfig.tools.json']
 const NO_LIVE_EFFECT = [(path) => NO_LIVE_DIRS.some((dir) => path.startsWith(`${dir}/`)), (path) => path.endsWith('.md') || path.startsWith('live/'), (path) => NO_LIVE_FILES.includes(path)]
 const sorted = (files) => [...new Set(files)].sort()
 
-// Every relative path written as a string. A template with `${` is not one: its path is not known.
+// A template with `${` is skipped: its path is not known.
 /** @param {string} source */
 export const referencesOf = (source) => [...source.matchAll(/['"`](\.{1,2}\/[^'"`\s$]+)['"`]/g)].map((m) => m[1])
 
-// A new `*.live.mjs` is found by being here, so a new suite needs no edit.
 export const liveFilesIn = () => sorted(/** @type {string[]} */ (readdirSync(`${ROOT}live`, { recursive: true })).filter((f) => f.endsWith('.live.mjs')).map((f) => `live/${f}`))
 
-// Only "no such file" is absent. A read that fails any other way (no permission, too many open files) throws: a reference dropped for it would narrow the selection with nothing said.
+// Only "no such file" is absent. Any other read failure throws: a reference dropped for it would narrow the selection silently.
 /** @param {{ code?: string }} e */
 export const isAbsent = (e) => ['ENOENT', 'ENOTDIR', 'EISDIR'].includes(e.code)
 const readOrNull = (path) => {
@@ -44,8 +39,7 @@ const readOrNull = (path) => {
   }
 }
 
-// What each live file reaches: itself, the repo files it names by a relative path, and what those files name in turn. Only `.js` and `.mjs` files are read
-// further: a `*.user.js` is a leaf (its strings are the script's, not the test's), and so is any other file.
+// Each live file's reach: itself and the repo files it names by relative path, transitively. Only `.js` and `.mjs` are read further; a `*.user.js` is a leaf (its strings are the script's, not the test's).
 /** @param {string[]} liveFiles @param {(path: string) => string | null} [read] @returns {Map<string, Set<string>>} */
 export function reachOf (liveFiles, read = readOrNull) {
   const reach = new Map()
@@ -67,8 +61,7 @@ export function reachOf (liveFiles, read = readOrNull) {
   return reach
 }
 
-// The shared modules a script built from src/ imports, as `lib/<name>.js` to the root files of the scripts that import it, directly or through another module (#1701).
-// `sources`: a script's root file to its source folder (`SOURCE_FOLDERS` of `script-registry.js`). A module is imported by a relative path ending in `.js`.
+// `lib/<name>.js` to the root files of the src/-built scripts that import it, directly or through another module. `sources`: root file to source folder (`SOURCE_FOLDERS` of `script-registry.js`).
 /** @param {Record<string, string>} sources @param {(path: string) => string | null} [read] @param {(folder: string) => string[]} [filesIn] @returns {Map<string, string[]>} */
 export function libImportersOf (sources, read = readOrNull, filesIn = (folder) => /** @type {string[]} */ (readdirSync(`${ROOT}${folder}`, { recursive: true })).filter((f) => f.endsWith('.js')).map((f) => `${folder}/${f}`)) {
   const importers = new Map()
@@ -89,14 +82,11 @@ export function libImportersOf (sources, read = readOrNull, filesIn = (folder) =
   return importers
 }
 
-// A helper (or a script table, or `script-registry.js`) that more live files reach than this selects none of them locally (#1932): it is named in the printed line and the
-// nightly watch covers it. A slice (`wholeScripts`) has no limit.
+// A helper (or script table, or `script-registry.js`) that more live files reach than this selects none locally: the printed line names it and the nightly watch covers it. A slice (`wholeScripts`) has no limit.
 export const HELPER_LIMIT = 10
 
-// `libImporters`: `libImportersOf`'s answer. A path under `src/<script name>/` counts as that script's root file, and a `lib/<name>.js` as that file and the root file of each
-// script that imports it; a root `*.user.js` selects `live/<script name>/*` and nothing else (#1932).
-// `commentOnly`: paths whose change is comments only (`commentOnlyPaths`), taken as unchanged. `helperLimit`: see `HELPER_LIMIT`.
-// `wholeScripts`: a path a live file reaches selects every such file and a script table every top-level live file, however many.
+// `libImporters`: `libImportersOf`'s answer. A path under `src/<script name>/` counts as that script's root file, a `lib/<name>.js` as itself and the root file of each script importing it; a root `*.user.js` selects only `live/<script name>/*`.
+// `commentOnly`: paths changed in comments only (`commentOnlyPaths`), taken as unchanged. `wholeScripts`: no `HELPER_LIMIT`.
 /** @param {{ changed: string[], liveFiles: string[], reach: Map<string, Set<string>>, libImporters?: Map<string, string[]>, wholeScripts?: boolean, helperLimit?: number, commentOnly?: Set<string> }} selection */
 export function selectLiveFiles ({ changed, liveFiles, reach, libImporters = new Map(), wholeScripts = false, helperLimit = HELPER_LIMIT, commentOnly = new Set() }) {
   const picked = new Set()
@@ -141,11 +131,7 @@ export function selectLiveFiles ({ changed, liveFiles, reach, libImporters = new
   return { files: widenedBy === null ? sorted(picked) : sorted(liveFiles), widenedBy, leftOut, commentOnly: skipped }
 }
 
-// Whether `before` and `after` differ in comments and blank lines only (#1932). By line, failing safe: a whole line that starts `//`, or sits in a
-// `/* */` that starts a line, is a comment; a line holding code and a comment is code, its comment included. A userscript header is code, except its
-// `@version`, which `npm run build` raises, and its `@description`, which no page runs (#1993). A `const VERSION = '...'` line (`var` in a built file)
-// is its name only, as the build raises it too. A line inside a multi-line template that starts `//` reads as a comment, so a change to only such a
-// line is skipped.
+// Comment-only test, by line and failing safe: only a whole line starting `//`, or inside a `/* */` that starts a line, is a comment. A userscript header is code, except `@version`, which `npm run build` raises, and `@description`, which no page runs. A `const VERSION = '...'` line (`var` when built) counts by name only, as the build raises it too. Known miss: a `//` line inside a multi-line template reads as a comment.
 const codeLinesOf = (text) => {
   const code = []
   let block = false
@@ -177,8 +163,7 @@ export const isCommentOnly = (before, after) => JSON.stringify(codeLinesOf(befor
 const MAX_BUFFER = 64 * 1024 * 1024
 const git = (cwd, args) => execFileSync('git', args, { cwd, encoding: 'utf8', maxBuffer: MAX_BUFFER }).split('\n').filter(Boolean)
 
-// What a worker has changed: committed since `ref`, edited, and untracked. `--no-renames` names a rename's old path too. Throws when git cannot answer (a ref that
-// does not exist): an empty list would read as "nothing changed".
+// Committed since `ref`, edited, and untracked. `--no-renames` names a rename's old path too. Throws when git cannot answer: an empty list would read as "nothing changed".
 /** @param {string} ref @param {string} [cwd] */
 export function changedPaths (ref, cwd = ROOT) {
   return sorted([
@@ -188,7 +173,7 @@ export function changedPaths (ref, cwd = ROOT) {
   ])
 }
 
-// Of `paths`, the `.js` and `.mjs` files and `header.txt` files whose change since `ref` (committed, then edited) is comments only (#1932). A file that is new, deleted or unreadable is not.
+// Of `paths`, the `.js`, `.mjs` and `header.txt` files whose change since `ref` is comments only. A new, deleted or unreadable file is not.
 /** @param {string} ref @param {string[]} paths @param {string} [cwd] */
 export function commentOnlyPaths (ref, paths, cwd = ROOT) {
   const base = execFileSync('git', ['merge-base', ref, 'HEAD'], { cwd, encoding: 'utf8' }).trim()
@@ -211,7 +196,7 @@ export function plan ({ changed, wholeScripts, commentOnly = [] }) {
   return { ...selectLiveFiles({ changed, liveFiles, reach: reachOf(liveFiles), libImporters: libImportersOf(SOURCE_FOLDERS), wholeScripts, commentOnly: new Set(commentOnly) }), total: liveFiles.length }
 }
 
-// `args`: the command line after the file's name. `changed`: the paths changed since a ref. `commentOnly`: which of them changed in comments only.
+// `args`: the command line after the file's name.
 /** @param {string[]} args @param {(ref: string) => string[]} [changed] @param {(ref: string, paths: string[]) => string[]} [commentOnly] */
 export function planFor (args, changed = changedPaths, commentOnly = commentOnlyPaths) {
   const { values } = parseArgs({ args, options: { changed: { type: 'string', default: landingRef(ROOT) }, list: { type: 'boolean' }, 'whole-scripts': { type: 'boolean' } } })
@@ -219,7 +204,7 @@ export function planFor (args, changed = changedPaths, commentOnly = commentOnly
   return { ...plan({ changed: paths, wholeScripts: values['whole-scripts'], commentOnly: values['whole-scripts'] ? [] : commentOnly(values.changed, paths) }), list: values.list }
 }
 
-// Waits for the load (#1332), then runs the files through `npm run test:live:files`; resolves the exit status. `wait` and `run` are the seams a test replaces.
+// Waits for the load, then runs the files through `npm run test:live:files`; resolves the exit status.
 /**
  * @param {string[]} files
  * @param {{ wait?: () => Promise<Parameters<typeof loadNote>[0]>, run?: (args: string[]) => { status: number | null }, log?: (line: string) => void }} [seams]

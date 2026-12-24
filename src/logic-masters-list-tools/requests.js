@@ -2,19 +2,15 @@
 import { OBSERVATION_LIST, ORIGIN, idsOfKinds, overviewUrl, parseOverview, pickPuzzle, puzzleUrl, puzzles, stopObservingUrl } from './site.js'
 import { OFFERED_KEY, offeredIn } from './lists.js'
 
-// The requests the script makes, and the random and unobserve runs that are made of them.
 export const OPENED_KEY = 'lm-list-tools:opened'
 const UNOBSERVE_GAP_MS = 2000 // from one "Stop observing" request to the next: the site answers 503 to a burst
 const REQUEST_TIMEOUT_MS = 20 * 1000 // a request that never answers would leave its button waiting for good
 export const NOTHING_UNSOLVED = 'Nothing unsolved here'
 
-// ---- requests ----
 export const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 
-// Unlike Logic Masters Puzzle Preview, which asks for hundreds of pages unprompted, this script asks only when clicked, so a busy answer (503)
-// is shown as the failure it is and the person tries again.
-// A logged-out session is not sent anywhere: the site answers 200 on the address asked, with its login box on the page, and a search or
-// overview then lists every puzzle (Chris, 2026-12-20), so an answer holding the login box's password field is a failure.
+// Unlike Logic Masters Puzzle Preview, which asks for hundreds of pages unprompted, this script asks only when clicked, so a busy answer (503) is shown as the failure it is.
+// A logged-out session gets 200 on the address asked, with the login box on the page, and a search or overview then lists every puzzle (Chris, 2026-12-20), so an answer holding a password field is a failure.
 const LOGIN_BOX = /type\s*=\s*["']?password/i
 export async function request (url) {
   const response = await fetch(url, { credentials: 'same-origin', signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) })
@@ -31,7 +27,6 @@ export async function overviewOf (url) {
   return parseOverview(await response.text())
 }
 
-// ---- the random ----
 export async function pickFor (searchUrl, current, skip) {
   const candidates = idsOfKinds(await overviewOf(overviewUrl(searchUrl)), 'notsolved').filter((id) => id !== skip)
   const picked = pickPuzzle(candidates, offeredIn(sessionStorage, searchUrl), current)

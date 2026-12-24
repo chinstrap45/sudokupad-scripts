@@ -15,22 +15,20 @@ import { colorCell, selectCell } from '../board.mjs'
 /** @typedef {import('playwright').Page} Page */
 /** @typedef {{ key: string, digits: string[] }} Group */
 
-// The puzzle's givens, row by row, 0 for empty. Must match the board built by puzzle-url.txt; the
-// 'the board holds the givens' test in auto-color-cells.live.mjs checks it.
+// Must match the board built by puzzle-url.txt; the 'the board holds the givens' test in auto-color-cells.live.mjs checks it.
 export const GIVENS = CLASSIC_GRID
 export const GIVEN_COUNT = [...GIVENS].filter((d) => d !== '0').length
 
-// The group builder, the Odd/Even groups and the button's label readers are the shared record's (`live/scripts.mjs`); the suites take them from here.
 export { group, labelOn, modeLabel, ODD_EVEN }
 
-// Low/5/High as installs before #953 saved it (keys 1, 5, 9): the planted and legacy profiles.
+// Low/5/High as older installs saved it (keys 1, 5, 9).
 export const LOW_FIVE_HIGH = [group('1', ['0', '1', '2', '3', '4']), group('5', ['5']), group('9', ['6', '7', '8', '9'])]
-// Low/5/High as a fresh install preloads it since #953 (keys 6, 5, q).
+// As a fresh install preloads it now (keys 6, 5, q).
 export const PRELOADED_LOW_FIVE_HIGH = [group('6', ['0', '1', '2', '3', '4']), group('5', ['5']), group('q', ['6', '7', '8', '9'])]
 
 export const PLANTED_PROFILES = { profiles: [{ name: 'Odd/Even', groups: ODD_EVEN }, { name: 'Low/5/High', groups: LOW_FIVE_HIGH }], active: 0 }
 
-// The keys the script saves under, and the ones Framework.setData stores them at (the site's own prefix in front).
+// Framework.setData stores a key with the site's own prefix in front.
 const storedAt = (key) => `svencodes_${key}`
 export const PROFILES_KEY = 'ColorByDigit_profiles'
 export const PROFILES_STORAGE_KEY = storedAt(PROFILES_KEY)
@@ -40,27 +38,23 @@ const ADDED_EACH_DIGIT_STORAGE_KEY = storedAt('ColorByDigit_addedEachDigit')
 // Saved profiles with the one-time adds (Entropic and Modular, then Each digit) already done, so a test sees exactly the profiles it planted.
 /** @type {(state: unknown) => Record<string, unknown>} */
 export const savedProfiles = (state) => ({ [PROFILES_STORAGE_KEY]: state, [ADDED_PRELOADS_STORAGE_KEY]: true, [ADDED_EACH_DIGIT_STORAGE_KEY]: true })
-// The mode: coloring on or off.
 export const MODE_KEY = COLOR_BY_DIGIT_MODE_KEY
 export const MODE_STORAGE_KEY = COLOR_BY_DIGIT_MODE_STORAGE_KEY
-// The mode as the script saves it, by the word the button shows for it.
 export const SAVED_MODE = { On: COLOR_BY_DIGIT_ON, Off: { on: false } }
-// The same by the mode's lower-case name, as the suites that loop over the modes name them.
 /** @type {(name: string) => { on: boolean }} */
 export const savedModeOf = (name) => SAVED_MODE[name[0].toUpperCase() + name.slice(1)]
-// The ticks saved while the script also colored digits (#1619), by the word the button showed: Cell and Both read as on, Digit and Off as off.
+// The ticks saved while the script also colored digits: Cell and Both read as on, Digit and Off as off.
 export const OLD_TICKS = {
   Cell: { on: true, cell: true, digit: false },
   Digit: { on: true, cell: false, digit: true },
   Both: { on: true, cell: true, digit: true },
   Off: { on: false, cell: true, digit: false }
 }
-// The mode word saved before the ticks, and auto mode's on/off from before that: read for the starting mode when no mode is saved.
+// The mode word saved before the ticks, and auto mode's on/off from before that.
 export const MODE_WORD_KEY = 'ColorByDigit_mode'
 export const MODE_WORD_STORAGE_KEY = storedAt(MODE_WORD_KEY)
 export const AUTO_KEY = 'ColorByDigit_auto'
 export const AUTO_STORAGE_KEY = storedAt(AUTO_KEY)
-// PLANTED_PROFILES's profiles with the mode saved Off, so nothing is colored until a test says so.
 export const PLANTED_OFF = { ...savedProfiles(PLANTED_PROFILES), [MODE_STORAGE_KEY]: SAVED_MODE.Off }
 
 export const BUTTON = COLOR_BY_DIGIT_BUTTON
@@ -68,7 +62,6 @@ export const EDITOR = COLOR_BY_DIGIT_DIALOG.editor
 export const ARROW = `${BUTTON} [data-role="menu"]`
 export const MENU = '#color-by-digit-menu'
 
-// Opens Auto Color Cells' settings dialog and the button's pulldown menu.
 /** @type {(p: Page) => Promise<void>} */
 export const openEditorOn = (p) => COLOR_BY_DIGIT_DIALOG.open(p)
 /** @param {Page} p */
@@ -77,7 +70,6 @@ export async function openMenuOn (p) {
   await p.locator(MENU).waitFor({ state: 'visible' })
 }
 
-// What the suites read off one page, bound to it: the session's page `p` in, its shared readers out. A suite adds its own on top.
 /** @param {Page} p */
 export const tools = (p) => ({
   read: (fn, arg) => p.evaluate(fn, arg),
@@ -86,12 +78,10 @@ export const tools = (p) => ({
   coloredCount: () => coloredCountOn(p),
   getState: async () => savedState(await p.evaluate((key) => Framework.getData(key), PROFILES_KEY)),
   undo: () => p.click('#control-undo'),
-  // The dialog's profile rows, by name in order, and which one is selected.
   rowNames: () => p.$$eval(PROFILE_ROWS, (rows) => rows.map((r) => r.getAttribute('aria-label'))),
   selectedRow: () => p.$$eval(PROFILE_ROWS, (es) => es.findIndex((e) => e.getAttribute('aria-checked') === 'true'))
 })
 
-// '' for a digit in no group.
 /** @type {(p: Page) => Promise<Record<string, string>>} */
 export const paintedKeys = (p) => p.$$eval(`${EDITOR} button[data-act=digit]`, (es) => Object.fromEntries(es.map((/** @type {HTMLElement} */ e) => [e.dataset.digit, e.dataset.key])))
 
@@ -119,10 +109,8 @@ export async function watch (read) {
   return seen.map((s) => JSON.parse(s))
 }
 
-// A page with `script` injected at `mode` (live/session.mjs decides when). `saved` maps a localStorage key to a JSON value, written before
-// the page's own scripts run and only while the key is absent, so a reload keeps what was saved. `force` is written every load.
-// `also` is the text of other scripts, injected after it. With neither, the page starts with PLANTED_PROFILES saved as the profiles and the mode saved Off. Returns once the script's button shows;
-// a script without the button (`buttonExpected` false: SudokuPad lacks what adds it) waits for nothing of its own.
+// `saved` is written before the page's own scripts run and only while a key is absent, so a reload keeps what was saved; `force` is written every load.
+// With neither, the page starts with PLANTED_PROFILES and the mode saved Off. Returns once the script's button shows, unless `buttonExpected` is false.
 /**
  * @param {import('playwright').Browser} browser
  * @param {string} script
@@ -146,16 +134,14 @@ export async function openSession (browser, script, { saved = PLANTED_OFF, force
   return opened
 }
 
-// Reloads the page opened by `openSession` and returns once the script's button shows again. A script injected at document-idle
-// stays registered through the reload, so that mode names none.
+// A script injected at document-idle stays registered through the reload, so that mode names none.
 /** @param {Page} p @param {string} script @param {string} [mode] */
 export async function reloadSession (p, script, mode = 'after-start') {
   await reloadWith(p, mode === 'document-idle' ? [] : [{ code: script }], { mode })
   await p.locator(BUTTON).waitFor({ state: 'visible' })
 }
 
-// A spot at a profile row's left edge in the dialog, clear of its drag handle and below its rounded corner, which Firefox hit-tests at a
-// whole pixel.
+// A row's left edge, clear of its drag handle and below its rounded corner, which Firefox hit-tests at a whole pixel.
 export const ROW_CORNER = { position: { x: 2, y: 8 } }
 
 /** @type {(p: Page) => Promise<{ cells: string[][], outline: string, outlineFill: string }>} */
@@ -168,14 +154,12 @@ export const chipLookOn = (p) => p.locator(`${BUTTON} svg[data-role="chips"]`).e
   }
 })
 
-// Where every press on the button lands: on the button proper, left of and above the arrow box.
 /** @param {Page} p */
 export async function buttonPoint (p) {
   const box = await p.locator(BUTTON).boundingBox()
   return { x: box.x + box.width * 0.3, y: box.y + box.height * 0.6 }
 }
 
-// One press on the button, which turns coloring on or off, and the word it should then show.
 /** @param {Page} p @param {string} want */
 export async function pressTo (p, want) {
   const { x, y } = await buttonPoint(p)
@@ -183,10 +167,8 @@ export async function pressTo (p, want) {
   assert.equal(await settle(() => labelOn(p), want), want)
 }
 
-// What Paste settings says of a text it takes no setting from.
 export const NOTHING_TO_PASTE = 'Nothing to paste: the text holds none of this script\'s settings.'
 
-// Sets the mode to the one the button shows as `word`, by a press where it shows the other.
 /** @param {Page} p @param {string} word */
 export async function modeTo (p, word) {
   if (await labelOn(p) !== word) await pressTo(p, word)
@@ -196,7 +178,6 @@ export async function modeTo (p, word) {
 export const coloredCountOn = (p) => p.evaluate(() => [].concat(Framework.app.puzzle.cells).flat(Infinity).filter((c) => (c.colours || []).length).length)
 /** @type {(p: Page) => Promise<number>} */
 export const givensColoredOn = (p) => p.evaluate(() => [].concat(Framework.app.puzzle.cells).flat(Infinity).filter((c) => c.given && (c.colours || []).length).length)
-// Toggles each color key on the cell at `index`, as the color tool does by hand.
 /** @type {(p: Page, index: number, keys: string[]) => Promise<void>} */
 export const toggleColorsOn = (p, index, keys) => p.evaluate(({ at, list }) => {
   const a = Framework.app
@@ -208,14 +189,11 @@ export const toggleColorsOn = (p, index, keys) => p.evaluate(({ at, list }) => {
 
 /** @type {(p: Page) => Promise<string[][]>} */
 export const cellColorsOn = (p) => p.evaluate(() => [].concat(Framework.app.puzzle.cells).flat(Infinity).map((c) => [...(c.colours || [])]))
-// The digit in r1c3, the empty cell the suites type in.
 /** @type {(p: Page) => Promise<string | null>} */
 export const r1c3DigitOn = (p) => p.evaluate(() => Framework.app.grid.getCell(0, 2).propGet('normal') ?? null)
 /** @type {(p: Page) => Promise<any>} */
 export const savedModeOn = (p) => p.evaluate((key) => Framework.getData(key), MODE_KEY)
 
-// The solver's own colors: a 4 entered at r1c3, then Odd/Even's keys 1 and 2 by hand on a given, on that 4 (its own group's color)
-// and on an empty cell. Returns every cell's colors.
 /** @param {Page} p */
 export async function paintByHandOn (p) {
   await selectCell(p, 0, 2); await p.keyboard.press('4')
@@ -259,7 +237,6 @@ export const allFillsOn = (p, place, digit, conflict) => async () => [...new Set
 
 export const PROFILE_ROWS = `${EDITOR} [data-role=profile-row]`
 export const PROFILE_NAME_FIELD = `${EDITOR} [data-role=profile-name]`
-// How far past a row's middle a drag ends to land beyond it.
 const DROP_PAST_MIDDLE_PX = 8
 
 // A row's × shows only while its row is hovered or selected, so the pointer goes onto the row first.
@@ -280,14 +257,12 @@ export async function wrongColorCountOn (p, expected) {
   return (await cellsStateOn(p)).filter((x) => JSON.stringify(x.colours) !== JSON.stringify(expected(x))).length
 }
 
-// How many cells hold a color other than their digit's group color in `groups`: a given or an entered digit takes its group's key, an empty cell none.
 /** @type {(p: Page, groups: Group[]) => Promise<number>} */
 export const wrongCountOn = (p, groups) => wrongColorCountOn(p, (x) => {
   const digit = String(x.given || x.value || '')
   return digit === '' ? [] : [keyOf(groups, digit)]
 })
 
-// Where a drag of the handle of row `from` starts and ends, each as [x, y]: the end is just past the middle of row `to`, where the dragged row lands beyond it.
 /** @param {Page} p @param {number} from @param {number} to @returns {Promise<{ start: [number, number], end: [number, number] }>} */
 export async function profileDragPoints (p, from, to) {
   await p.locator(PROFILE_ROWS).first().scrollIntoViewIfNeeded()
@@ -299,7 +274,6 @@ export async function profileDragPoints (p, from, to) {
 /** @param {Page} p @param {number} from @param {number} to */
 export async function dragProfileRow (p, from, to) {
   const { start: [x, startY], end: [, target] } = await profileDragPoints(p, from, to)
-  // A list longer than its area is first scrolled to the row dragged, and once the row is held, to the place it goes.
   const handle = p.locator(`${PROFILE_ROWS} [data-role=handle]`).nth(from)
   await handle.scrollIntoViewIfNeeded()
   const [, y] = middleOf(await handle.boundingBox())
@@ -317,13 +291,10 @@ export async function dragProfileRow (p, from, to) {
   await p.mouse.up()
 }
 
-// The most profiles Auto Color Cells holds.
 export const MAX_PROFILES = 20
 export const PROFILE_LIST = `${EDITOR} [data-role=profile-list]`
-// Past the list's edge, where a held drag scrolls it.
 const PAST_EDGE_PX = 20
 
-// Drags row `from` by its handle to the list's first or last place: the pointer is held past that edge until the list has scrolled all the way, then let go.
 /** @param {Page} p @param {number} from @param {'top' | 'bottom'} end @param {{ release?: boolean }} [options] */
 export async function dragProfileRowToEnd (p, from, end, { release = true } = {}) {
   const handle = p.locator(`${PROFILE_ROWS} [data-role=handle]`).nth(from)
@@ -340,7 +311,7 @@ export async function dragProfileRowToEnd (p, from, end, { release = true } = {}
   if (release) await p.mouse.up()
 }
 
-// Types `text` over the selected profile's name with real key presses (an empty `text` deletes it): SudokuPad listens for keys on the page, and a digit or letter must reach the field.
+// Real key presses: SudokuPad listens for keys on the page, and a digit or letter must reach the field.
 /** @param {Page} p @param {string} text */
 export async function typeProfileName (p, text) {
   await p.locator(PROFILE_NAME_FIELD).press('Control+a')
@@ -348,7 +319,6 @@ export async function typeProfileName (p, text) {
   else await p.locator(PROFILE_NAME_FIELD).pressSequentially(text)
 }
 
-// Saves the Odd/Even profile with coloring on before the page loads, so odd digits take one color and even digits another.
 /** @type {(p: Page) => Promise<unknown>} */
 export const plantOddEvenCells = (p) => {
   const entries = Object.entries({ ...savedProfiles(PLANTED_PROFILES), [MODE_STORAGE_KEY]: SAVED_MODE.On }).map(([k, v]) => [k, JSON.stringify(v)])

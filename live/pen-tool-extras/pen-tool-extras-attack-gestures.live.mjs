@@ -1,4 +1,3 @@
-// #596, from #590. All input is real except the blur of attacks 7 and 8c and the focus of 7, which Playwright cannot take from a page.
 /* global Framework */
 import { after, before, beforeEach, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
@@ -20,11 +19,9 @@ const THICKNESS = '#pen-tool-extras-thickness'
 const THICKNESS_KEY = 'PenColor_thickness'
 const OPACITY = '#pen-tool-extras-opacity'
 const OPACITY_KEY = 'PenColor_opacity'
-// The drawn drag highlight: SudokuPad's own `.penhint`, which the script moves into its hint layer.
+// SudokuPad's own `.penhint`, which the script moves into its hint layer.
 const HINTS = '.penhint, #pen-tool-extras-hint *'
-// Where the line goes, as [row, column] in cells from the grid's top left: along row 2.5 from column 1.5 to 4.5.
 const LINE = [[2.5, 1.5], [2.5, 4.5]]
-// A second line on another row and a point for a plain click, to show an ordinary gesture works afterward.
 const NEXT_LINE = [[5.5, 1.5], [5.5, 4.5]]
 const CLICK_AT = [7.5, 7.5]
 const OUTSIDE_CLICK_AT = [6.5, 7.5]
@@ -34,7 +31,6 @@ const browser = useBrowser()
 
 describe('Pen Tool Extras\' gestures, interrupted', { concurrency: false }, () => {
   let context, p, errors, read
-  // The pen entries a clean drag along LINE leaves, read once.
   let whole
 
   const tool = () => read(() => Framework.app.tool)
@@ -49,9 +45,7 @@ describe('Pen Tool Extras\' gestures, interrupted', { concurrency: false }, () =
     await p.mouse.down()
     await p.mouse.move(...await gridPoint(p, points[1]), { steps: 8 })
   }
-  // The page shows no error and the drag highlight is gone; an ordinary drag and an ordinary click then work, and undoing everything leaves the pen as it began.
-  // `strayHint`: SudokuPad itself leaves the abandoned drag's highlight on the board when a hotkey switches the tool mid-drag (checked without any
-  // script), so the case skips the first read and checks that the next drag takes it away.
+  // `strayHint`: SudokuPad itself leaves the abandoned drag's highlight on the board when a hotkey switches the tool mid-drag (checked without any script), so the case skips the first read and checks that the next drag takes it away.
   const assertRecovered = async (why, { strayHint = false } = {}) => {
     assert.deepEqual(errors, [], `${why}: the page shows no error`)
     if (!strayHint) assert.equal(await settle(hints, 0), 0, `${why}: no drag highlight is left on the page`)
@@ -237,10 +231,9 @@ describe('Pen Tool Extras\' gestures, interrupted', { concurrency: false }, () =
 
     it('released at half the hold opens no pickers, and a full hold afterward still does', async () => {
       await press()
-      // Half the hold, not near its end: the release may land a long way late on a loaded box and still be before the timer.
       await p.waitForTimeout(HOLD_TO_EDIT_MS * 0.5)
       await p.mouse.up()
-      // A "nothing happened" wait that runs past the hold's end (the press's own timer fires at 1.0 x the hold), where the pickers would show if the release had not cancelled it.
+      // A "nothing happened" wait past the hold's end, where the pickers would show if the release had not cancelled it.
       await p.waitForTimeout(HOLD_TO_EDIT_MS * 0.7)
       assert.equal(await pickers(), 0, 'no pickers after an early release')
       await holdForPickers()

@@ -58,7 +58,7 @@ describe('leaving Text Anywhere\'s color edit mode', { concurrency: false }, () 
 
   it('left Alt held with Text Anywhere current opens no color pickers', async () => {
     await p.keyboard.down('Alt')
-    // Alt switches the tool away, so the panel is not Text Anywhere's while it is held: nothing of the script's own opens either way.
+    // Alt switches the tool away, so the panel is not Text Anywhere's while it is held.
     assert.equal(await settle(() => currentTool(p), 'corner'), 'corner')
     assert.equal(await pickerCount(), 0)
     await p.keyboard.up('Alt')

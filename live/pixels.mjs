@@ -1,7 +1,6 @@
-// Shared by the live checks: a screenshot read back as pixels. Not a check itself, so `live/**/*.live.mjs` skips it.
+// Not a check itself, so `live/**/*.live.mjs` skips it.
 
-// The pixels of `png`, a screenshot's bytes: { width, height, data } with `data` the RGBA bytes. `p` is the page that decodes it. The bytes are carried
-// out of the page as base64 because a plain array of them is slow to serialize.
+// `png` as { width, height, data: RGBA bytes }, decoded in page `p`. The bytes leave the page as base64: a plain array is slow to serialize.
 /** @param {import('playwright').Page} p @param {Buffer} png */
 export const decode = async (p, png) => {
   const image = await p.evaluate(async (base64) => {
@@ -19,7 +18,7 @@ export const decode = async (p, png) => {
   return { ...image, data: Buffer.from(image.data, 'base64') }
 }
 
-// The pixels of the canvas `selector` matches, as `decode` gives them.
+// Same shape as `decode`.
 /** @param {import('playwright').Page} p @param {string} selector */
 export const canvasPixels = async (p, selector) => {
   const image = await p.locator(selector).evaluate((element) => {

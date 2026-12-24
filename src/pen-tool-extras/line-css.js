@@ -5,7 +5,6 @@ import { PEN_COLOR_KEYS, PEN_PAGES } from './pen-values.js'
 import { CLASS_PREFIX, PEN_LAYER } from './runtime.js'
 import { THICKNESS } from './settings.js'
 
-// The drag highlight (`.penhint`, also the erase highlight) is moved here, right above the pen layer, so the pen layer's opacity does not fade it.
 export const HINT_LAYER_ID = `${CLASS_PREFIX}hint`
 
 const MARK_PER_THICKNESS = 0.5
@@ -14,10 +13,9 @@ const MARK_PER_THICKNESS = 0.5
 // marks already drawn) about the mark's middle. At 16 an edge X then reaches 12.8 from its middle against the line's half width of 8, so it clears a line of the same thickness.
 const MARK_GROWTH = 0.6
 
-// The outline is made in two steps. The layer's alpha is first grown square by OUTLINE_SQUARE_SHARE of the width, so a thin shape (a one-wide dot) is wide enough for
-// the second step to keep; then it is blurred and cut at OUTLINE_CUT, which rounds the corners a square growth alone steps round and adds the rest of the width. Along a
-// straight edge the blurred alpha falls to OUTLINE_CUT at OUTLINE_CUT_SIGMAS blur widths (the normal curve's 95th percentile) out, which sets the blur width. The cut is a steep
-// ramp (OUTLINE_SOFTNESS per unit of alpha) so the edge is not jagged. A blur alone dims a thin shape below the cut at the largest widths, and its outline fades to a faint halo.
+// The outline is made in two steps. The layer's alpha is first grown square by OUTLINE_SQUARE_SHARE of the width, so a thin shape (a one-wide dot) survives the second step; then it is blurred and cut at OUTLINE_CUT, which rounds the corners and adds the rest of the width.
+// Along a straight edge the blurred alpha falls to OUTLINE_CUT at OUTLINE_CUT_SIGMAS blur widths (the normal curve's 95th percentile), which sets the blur width. The cut is a steep ramp (OUTLINE_SOFTNESS per unit of alpha) so the edge is not jagged.
+// A blur alone dims a thin shape below the cut at the largest widths, and its outline fades to a faint halo.
 const OUTLINE_SQUARE_SHARE = 1 / 3
 
 const OUTLINE_CUT = 0.05
@@ -42,9 +40,8 @@ export function markGrowthScale (thickness) {
   return Math.round(grown * 1e4) / 1e4
 }
 
-// The marks are scaled by markGrowthScale about their middle (`fill-box` is the path's own box, which is centred on the edge midpoint or corner), and their stroke width is
-// divided by that scale so the stroke stays as thick and only the mark's length grows. Lines are never scaled. `:root:root` outranks SudokuPad's `.cell-pen` and `.pen-3`
-// width rules whichever stylesheet loads last, and the two lists share no value, so no value has two width rules.
+// Marks are scaled by markGrowthScale about their middle (`fill-box` is the path's own box, centred on the edge midpoint or corner) and their stroke width divided by that scale, so only the mark's length grows. Lines are never scaled.
+// `:root:root` outranks SudokuPad's `.cell-pen` and `.pen-3` width rules (see penColorVar, colors.js); the two lists share no value, so no value has two width rules.
 /** @param {number} thickness */
 export function buildThicknessCss (thickness) {
   const selector = (values) => values.map((v) => `:root:root .cell-pen.pen-${v}`).join(', ')
@@ -55,9 +52,7 @@ export function buildThicknessCss (thickness) {
   ].join('\n')
 }
 
-// SudokuPad's own rule gives each stroke path `opacity: 0.8`, and each segment of a line is its own path, so strokes that overlap darken where they do. Here the paths are
-// solid and the group they are drawn in carries the opacity, so the layer fades as one picture and an overlap shows the same as the rest of its stroke (where two colors
-// cross, the later one covers the earlier). `:root:root` outranks SudokuPad's rule whichever stylesheet loads last.
+// SudokuPad gives each stroke path `opacity: 0.8`, and each segment of a line is its own path, so overlapping strokes darken. Here the paths are solid and their group carries the opacity, so the layer fades as one picture (where two colors cross, the later covers the earlier).
 /** @param {number} opacity */
 export function buildOpacityCss (opacity) {
   return `:root:root .cell-pen { opacity: 1; }\n:root:root ${PEN_LAYER} { opacity: ${opacity / 100}; }`

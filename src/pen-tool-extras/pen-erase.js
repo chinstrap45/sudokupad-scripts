@@ -27,10 +27,9 @@ function finishErase (tool, erase) {
   withOwnProperty(tool, 'currentPath', null, () => sendActs(tool, acts))
 }
 
-// A right press over the grid in the pen tool starts an erase and has its default prevented, which stops SudokuPad's own draw. A prevented `pointerdown` also stops the browser sending `mousedown`, `mouseup` and so SudokuPad's `clickCell` (checked live), so no pen mark or drag
-// follows.
+// A right press over the grid in the pen tool starts an erase and has its default prevented, which stops SudokuPad's own draw; a prevented `pointerdown` also stops the browser sending `mousedown` and `mouseup`, and so SudokuPad's `clickCell` (checked live).
 // The press's own coordinates are hit-tested, not SudokuPad's cached pointer position, which a dialog stops updating.
-// The browser's menu stays shut: Linux raises it on the press, over the grid, and Windows on the release, wherever the drag ended, so a right press owes it one refusal.
+// The browser's menu stays shut: Linux raises it on the press and Windows on the release, wherever the drag ended, so a right press owes it one refusal.
 export function installPenErase (runtime, app, tool, sudokupadClick) {
   const { steps } = runtime
   const marksAt = (point) => heldMarksAt(tool, sudokupadClick, point)

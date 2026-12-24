@@ -1,4 +1,3 @@
-// #304, #333; the profile menu's rows, synced and not, are #354.
 // How it looks is not checked here.
 /* global document */
 import { after, before, describe, it } from 'node:test'
@@ -117,9 +116,7 @@ describe(`the paint editor with Each digit's nine groups at ${DESKTOP.width} px`
   })
 })
 
-// The second profile has the longest name allowed, in the widest letter.
 const LONG = { ...PLANTED_PROFILES, profiles: [PLANTED_PROFILES.profiles[0], { ...PLANTED_PROFILES.profiles[1], name: 'W'.repeat(24) }] }
-// A profile saved while the script also colored digits may still name a digit profile (#1619); the menu ignores it.
 for (const [sync, state] of [['as saved now', LONG], ['with an old digit profile saved', { ...LONG, digitActive: 1 }]]) {
   describe(`the profile menu, ${sync}, at ${DESKTOP.width} px`, { concurrency: false }, () => {
     let context, p

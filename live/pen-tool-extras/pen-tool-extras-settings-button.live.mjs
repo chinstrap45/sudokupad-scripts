@@ -74,7 +74,6 @@ describe('the settings button in the pen panel', { concurrency: false }, () => {
   })
 })
 
-// With SudokuPad's settings dialog calls gone the button would do nothing, so the panel has no settings button; the line mode and line type buttons stay.
 describe('the settings button with the settings dialog off', { concurrency: false }, () => {
   let context, p
 

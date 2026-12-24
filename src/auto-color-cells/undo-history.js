@@ -1,4 +1,3 @@
-// How the mode and the cell profile follow Undo and Redo, and what a Restart leaves in the replay. Pure.
 import { groupKeys, keyOfDigitMap } from './groups.js'
 
 /** @typedef {import('./types.js').Group} Group */
@@ -43,7 +42,6 @@ export function strippedGivens (before, after, groups) {
 }
 
 // The mode and cell profile steps that left an undo step, each `at` the undo stack's length after it, so Undo and Redo can move them along.
-// A step holds the cell profile before and after it (`profiles`: `{ from, to }`, each a `cellProfile`).
 export function createModeHistory () {
   const done = []
   let undone = []

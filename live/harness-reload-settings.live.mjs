@@ -1,4 +1,4 @@
-// `reloadWith` keeps a SudokuPad setting changed just before it (#1269): `Framework.setSetting` saves late, through a throttle.
+// `Framework.setSetting` saves late, through a throttle, so a reload straight after a change can lose it.
 /* global Framework */
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'

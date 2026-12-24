@@ -1,5 +1,3 @@
-// The pages of site/ in a browser: the details pages' slideshows, the homepage's divider and old addresses, the side menu, and the
-// sticker that fits the window with the text scrolling inside it.
 import { after, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { readdirSync, readFileSync } from 'node:fs'
@@ -9,11 +7,8 @@ import { publishedScriptFiles } from '../script-registry.js'
 import { pageOf } from '../site-pages.js'
 
 const ROOT = new URL('../', import.meta.url)
-// The slideshows: the heading, the details page, the slideshow's place on it (the main one follows the Install button), and its id in
-// site/slideshows.json, which holds the slide count and each picture and caption.
 const SOURCE = JSON.parse(readFileSync(new URL('site/slideshows.json', ROOT), 'utf8'))
 const slideOf = (slides, i) => [slides.at(i).picture, slides.at(i).caption]
-// The checks' view of the slideshow `id`.
 const showOf = (id) => {
   const { slides } = SOURCE[id]
   return { slides: slides.length, first: slideOf(slides, 0), second: slideOf(slides, 1), last: slideOf(slides, -1), beforeLast: slideOf(slides, -2) }
@@ -48,7 +43,6 @@ const shown = (root) => page.evaluate((root) => {
 }, root)
 const at = (n, /** @type {string[]} */ [picture, caption], slides) => ({ count: `${n} / ${slides}`, captions: [caption], pictures: [picture], visible: 1 })
 
-// Each slide's gap to the frame's inside edge on all four sides, and the frame's inset (.6rem) in px. All slides stack in one cell, so each is measured though only one shows.
 const gaps = (root) => page.evaluate((root) => {
   const frame = document.querySelector(`${root} .slide-frame`)
   const f = frame.getBoundingClientRect()

@@ -1,4 +1,3 @@
-// #1575: a delete, an erase drag and Clear all are each one undo mark, and no bar offers the notes back.
 import { after, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import * as textAnywhere from './text-anywhere-fixtures.mjs'
@@ -8,7 +7,6 @@ import { settle } from '../settle.mjs'
 import { useBrowser } from '../session.mjs'
 import { gridPoint, mouseDrag, restart, typeText } from '../board.mjs'
 
-// Three notes, in cells from the grid's top left.
 const ONE = [1.5, 1.5]
 const TWO = [3.5, 1.5]
 const THREE = [5.5, 1.5]
@@ -49,7 +47,6 @@ describe('Text Anywhere\'s deletes are undo marks', { concurrency: false }, () =
   const undo = (want) => press('#control-undo', want)
   const redo = (want) => press('#control-redo', want)
 
-  // Runs `gesture`, then checks the one mark, that no bar came, and that Undo and Redo take exactly the removed notes back and away.
   const oneMark = async (gesture, left) => {
     const before = await saved()
     const marks = await markCount()

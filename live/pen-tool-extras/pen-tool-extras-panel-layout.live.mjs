@@ -1,4 +1,3 @@
-// #254; the edit mode pickers are #275.
 // A real touch screen stays untested.
 /* global Framework, getComputedStyle */
 import { after, before, describe, it } from 'node:test'
@@ -16,14 +15,12 @@ const { HOLD_WAIT_MS } = extras
 const KEY_PX = 65.98
 const NEAR_PX = 0.5
 const ICON_INK_PX = 34
-// The ink of an icon is read at this device scale, so a screenshot pixel is a quarter of a layout pixel.
 const SHOT_SCALE = 4
 
 const browser = useBrowser()
 
 describe('the pen panel layout', { concurrency: false }, () => {
   let context, p
-  // SudokuPad's own `.controls-input` rectangle, read before the script is added: the script keeps whatever SudokuPad gives it.
   let outer
 
   const rect = (selector) => p.locator(selector).evaluate((el) => { const r = el.getBoundingClientRect(); return { x: r.x, y: r.y, width: r.width, height: r.height, right: r.right, bottom: r.bottom } })
@@ -91,7 +88,6 @@ describe('the pen panel layout', { concurrency: false }, () => {
     const style = await p.locator('.pen-tool-extras-tray').evaluate((el) => { const s = getComputedStyle(el); return [s.backgroundColor, s.borderTopLeftRadius] })
     assert.deepEqual(style, ['rgb(239, 234, 244)', '14px'])
     const [tray, k7, k9, mode, settings, sliders] = await Promise.all([rect('.pen-tool-extras-tray'), key(7), key(9), rect('.pen-tool-extras-mode'), rect('.pen-tool-extras-settings'), rect('.pen-tool-extras-sliders')])
-    // The color block ends at the buttons' margins.
     const margin = 2.4 * KEY_PX / 64
     near(k7.x - margin - tray.x, 4, 'tray reaches past the color block on the left')
     near(tray.right - (k9.right + margin), 4, 'tray reaches past the color block on the right')
@@ -110,7 +106,6 @@ describe('the pen panel layout', { concurrency: false }, () => {
     assert.equal(await p.locator('.pen-tool-extras-sliders').evaluate((el) => getComputedStyle(el).backgroundColor), 'rgba(0, 0, 0, 0)', 'no box behind the sliders')
   })
 
-  // The ink of an icon: the bounding box of the screenshot's pixels that differ from the corner pixel's color, in layout pixels from the clip's top left.
   const ink = async (selector) => {
     const svg = p.locator(`${selector} > svg`)
     const box = await svg.boundingBox()
@@ -179,7 +174,6 @@ describe('the pen panel layout', { concurrency: false }, () => {
     }
   })
 
-  // SudokuPad's Keypad Flipped setting swaps the first and third rows of colors.
   it('with Keypad Flipped on, keys 7 to 9 are the top row and keys 1 to 3 the third, and the controls and the sliders stay where they were', async () => {
     const before = await Promise.all(['.pen-tool-extras-mode', '.pen-tool-extras-sliders'].map(rect))
     await p.evaluate(() => Framework.setSetting('flipkeypad', true))
@@ -193,7 +187,6 @@ describe('the pen panel layout', { concurrency: false }, () => {
     }
   })
 
-  // The pickers must leave the grid alone and follow their buttons (#275). A hold on a picker ends edit mode.
   it('in edit mode every color button keeps its box, and each picker sits over its own button, also with Keypad Flipped on', async () => {
     const boxes = () => Promise.all([1, 2, 3, 4, 5, 6, 7, 8, 9].map(key))
     const overOwnButton = async (buttons, what) => {

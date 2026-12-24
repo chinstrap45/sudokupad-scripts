@@ -1,7 +1,6 @@
 'use strict'
 
-// Starts a userscript file in this process with `globals` (document, window, Framework) set, then puts back what was there. A global given
-// as undefined is absent while the script runs.
+// Starts a userscript file in this process with `globals` set, then puts back what was there. A global given as undefined is absent while the script runs.
 function enter (file, globals) {
   const path = require.resolve(file)
   const cached = require.cache[path]

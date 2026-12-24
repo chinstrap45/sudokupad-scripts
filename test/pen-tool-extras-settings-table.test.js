@@ -11,13 +11,11 @@ test('Pen Tool Extras\' settings table is the one source of its defaults, its sa
   const store = fakeStore()
   const saved = store.data
 
-  // One table: nothing saved reads as every default, and a saved value out of its range reads as its default.
   const defaults = settingDefaults()
   assert.deepEqual(Object.keys(defaults), Object.keys(SETTINGS))
   assert.deepEqual(readSettings(store), defaults)
   assert.deepEqual(changedSettings(readSettings(fakeStore({ [SETTINGS.thickness.key]: 1e9 })), defaults), [])
 
-  // One save rule: for every row, a changed value saves its key and the default removes it.
   for (const [name, row] of Object.entries(SETTINGS)) {
     const changed = typeof row.fallback === 'number'
       ? [row.fallback + 1, row.fallback - 5].find((value) => row.read(value) === value)

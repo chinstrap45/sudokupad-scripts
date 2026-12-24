@@ -1,7 +1,6 @@
-// Which Undo SudokuPad gives to a Restart. Its Undo on an empty undo stack loads the board kept from before the last Restart,
-// `app.preRestartSavedProgress`, which it keeps only when something was entered (docs/research/sudokupad-custom-tool.md § Saving the notes).
-// A script may act in its own 'restarted' handler, so the stack the Restart leaves is read once every handler has run, and an Undo that finds
-// no more than that on it is the Restart's. A reset or a load starts the count again. `wrap` is the caller's guard for the listeners.
+// SudokuPad's Undo on an empty undo stack loads the board kept from before the last Restart, `app.preRestartSavedProgress`, kept only when something was entered (docs/research/sudokupad-custom-tool.md § Saving the notes).
+// A script may act in its own 'restarted' handler, so the stack the Restart leaves is read once every handler has run; an Undo that finds no more than that is the Restart's.
+// A reset or a load starts the count again. `wrap` is the caller's guard for the listeners.
 /**
  * @param {SudokuPadApp} app
  * @param {(handler: (...args: any[]) => void) => (...args: any[]) => unknown} wrap

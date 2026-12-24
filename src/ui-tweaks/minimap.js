@@ -1,6 +1,5 @@
 /* global PuzzleTools, SvgRenderer */
-// The minimap (#1711): while Test Large Puzzle UI is zoomed in, a small picture of the whole board in a corner of the window, with a box round the part on screen.
-// The picture is a raster of the board drawn straight at the map's size on a canvas, redrawn after every change to the board.
+// The minimap: while Test Large Puzzle UI is zoomed in, a small picture of the whole board in a corner of the window, with a box round the part on screen.
 import { PRIMARY_BUTTON, writeStyle } from '../../lib/basics.js'
 import { MARGIN_CELLS, canvasOf, drawnBounds, fogReady, withBoardImage } from '../../lib/board-picture.js'
 import { GRID_LABELS_GROUP_ID, GRID_LABELS_SELECTION_CLASSES } from '../../lib/grid-labels-marks.js'
@@ -10,7 +9,7 @@ import { BORDER_PX, EDGE_PX, boxOf, cornerStyle, frameOfPixels, gridFrame, mapSi
 
 export const MINIMAP_ID = `${CLASS_PREFIX}minimap`
 const MINIMAP_STYLE_ID = `${MINIMAP_ID}-style`
-// How long after the last change to the board the picture is redrawn. 0 draws right after every change; 500 would wait for half a second without one.
+// How long after the last change to the board the picture is redrawn.
 export const REDRAW_WAIT_MS = 0
 // The size asked of SudokuPad's own SVG; the picture sets its own view and size, so only the call's shape needs one.
 const SVG_REQUEST_PX = 96
@@ -29,14 +28,14 @@ const CSS = `
 // SudokuPad's own setting and feature for the Test Large Puzzle UI.
 export const LARGE_PUZZLE = 'largepuzzle'
 
-// The grid, the live SVG and the window the solver sees the board in. With no top bar the window starts at the top of the page.
+// With no top bar the window starts at the top of the page.
 const gridOfPuzzle = () => ({ rows: Framework.app.puzzle.rows, cols: Framework.app.puzzle.cols, cell: SvgRenderer.CellSize })
 const boardSvg = () => Framework.app.svgRenderer.getElem()
 const windowArea = () => ({ left: 0, top: document.querySelector('.topbar')?.getBoundingClientRect().bottom ?? 0, right: window.innerWidth, bottom: window.innerHeight })
 const rectOf = (element) => { const { left, top, right, bottom } = element.getBoundingClientRect(); return { left, top, right, bottom } }
 
-// `options` reads the saved options at each call: `minimap`, `minimapCorner` and `minimapSize`. Returns `start`, which watches the board, and `refresh`,
-// to call when an option changes.
+// `options` reads the saved options at each call: `minimap`, `minimapCorner` and `minimapSize`. Returns `start`, which watches the board, `refresh`, to call when an
+// option changes, and `remove`, for a feature that has turned off.
 /**
  * @param {ReturnType<typeof import('../../lib/sudokupad.js').createGuard>} guard
  * @param {{ options: () => Record<string, any> }} setup
@@ -183,7 +182,6 @@ export function createMinimap (guard, { options }) {
     document.body.append(root)
   }
 
-  // Shows, moves or hides the map from the board, the window and the options as they are now.
   function refresh () {
     feature.run(() => {
       if (!wanted()) {
@@ -202,7 +200,7 @@ export function createMinimap (guard, { options }) {
     })
   }
 
-  // A press on the map centres the board on that spot, and a drag keeps moving it. Only the primary button acts.
+  // A press on the map centres the board on that spot, and a drag keeps moving it.
   function press (event) {
     if (event.button !== PRIMARY_BUTTON) return
     const centre = (at) => {
@@ -237,7 +235,7 @@ export function createMinimap (guard, { options }) {
     refresh()
   }
 
-  // Takes the map and its watchers off the page, for a feature that has turned off.
+  // For a feature that has turned off. The observer and the resize listener `start` added stay, idle while the feature is off.
   function remove () {
     watcher.disconnect()
     clearTimeout(timer)

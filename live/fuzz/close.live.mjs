@@ -1,4 +1,3 @@
-// The fuzz's closing path (#1429). The route checks run `close-child.mjs` in a process of their own; the rest run the real fuzz.
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
 import { describe, it } from 'node:test'
@@ -56,7 +55,6 @@ describe('the fuzz closing path on SudokuPad', () => {
 
   it('closes a page whose open fails after loading, with a route in flight', async () => {
     let held
-    // The browser as it is, but a route is in flight on each page once its puzzle has loaded.
     const holding = {
       browserType: () => browser().browserType(),
       newContext: async (options) => {

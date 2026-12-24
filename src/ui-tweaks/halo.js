@@ -1,9 +1,8 @@
 import { SVG_NS, CLASS_PREFIX, STYLE_ID } from './names.js'
 import { HALO_LAYER_ID, HALO_CLASS, HALO_TOP_CLASS, HALO_MIXED_GROUPS, HALO_UNDER_GROUPS, HALO_GROUPS, MIXED_SHAPE_SELECTOR } from './board-css.js'
 
-// A copy keeps its text's class and attributes, so SudokuPad's rules place and size it wherever the board is drawn: SudokuPad's Screenshot copies only some
-// of the page's rules (docs/research/sudokupad-screenshot-tool.md). Its paint is frozen inline. Where it takes its shape is written inline only when a rule
-// that does not reach a copy (one scoped to the text's group) shapes the text (fitCopies).
+// A copy keeps its text's class and attributes, so SudokuPad's rules place and size it wherever the board is drawn (its Screenshot copies only some of the page's rules:
+// docs/research/sudokupad-screenshot-tool.md). Its paint is frozen inline; its shape only when a rule that does not reach a copy (one scoped to the text's group) shapes the text (fitCopies).
 const PAINT_STYLES = ['display', 'visibility', 'opacity', 'fill', 'fill-opacity', 'stroke', 'stroke-width', 'stroke-opacity', 'stroke-linecap', 'stroke-linejoin', 'paint-order']
 const SHAPE_STYLES = ['font-family', 'font-size', 'font-style', 'font-weight', 'font-variant', 'letter-spacing', 'text-transform', 'text-anchor', 'dominant-baseline', 'transform', 'transform-origin']
 /** @typedef {{ under: Element, over?: Element, shape: string[][] }} ShapedCopy a text's copies, and its shape styles part by part */
@@ -58,7 +57,6 @@ function childGroup (parent, cls) {
   return made
 }
 
-// The mixed groups' shapes that hide what is under them.
 const opaqueShapes = () => /** @type {SVGGeometryElement[]} */ ([...document.querySelectorAll(HALO_MIXED_GROUPS.map((id) => `#svgrenderer #${id} ${MIXED_SHAPE_SELECTOR}`).join(', '))])
   .filter((shape) => {
     const { fill, fillOpacity, opacity } = window.getComputedStyle(shape)
@@ -103,7 +101,7 @@ const haloCopies = new Map()
 const wholeBoard = () => new Map(HALO_GROUPS.map((id) => [id, null]))
 
 /**
- * Reads a text's copy: null when the text is not shown or a shape covers it. The copy stays detached, so reading a text's rects, box and styles writes nothing to the page.
+ * Null when the text is not shown or a shape covers it. The copy stays detached, so the reads write nothing to the page.
  * @param {Element} text
  * @param {SVGGeometryElement[] | undefined} shapes the opaque shapes of a mixed group
  * @param {boolean} copiedOver
@@ -113,7 +111,6 @@ function readCopy (text, shapes, copiedOver) {
   return shown ? copyText(text, copiedOver) : null
 }
 
-// Takes a text's copies out of the layer and the map.
 /**
  * @param {Map<Element, HaloEntry>} entries
  * @param {Element} text
@@ -211,8 +208,8 @@ const OWN_STYLE = `style[id^="${CLASS_PREFIX}"]:not(#${STYLE_ID})`
 const holdsHaloGroup = (node) => node instanceof window.Element && (HALO_GROUPS.includes(node.id) || node.querySelector(HALO_GROUP_IDS) !== null)
 const HALO_GROUP_IDS = HALO_GROUPS.map((id) => `#${id}`).join(', ')
 const HALO_GROUP_SELECTOR = HALO_GROUPS.map((id) => `#svgrenderer #${id}`).join(', ')
-// The plan a change to the page makes: the texts a record touched, or a whole group when a record cannot say which text it changed (a shape of one mixed group can cover or uncover a text of another).
-// A class or a style sheet that may have restyled the texts re-copies every group; this script's own halo, color-page and dialog styles restyle none.
+// The texts a record touched, or a whole group when a record cannot say which text it changed (a shape of one mixed group can cover or uncover a text of another).
+// A class or a style sheet that may have restyled the texts re-copies every group.
 /** @param {MutationRecord[]} records */
 function haloPlanOf (records) {
   /** @type {HaloPlan} */
@@ -232,7 +229,7 @@ function haloPlanOf (records) {
   for (const { type, target, addedNodes, removedNodes } of records) {
     const element = target instanceof window.Element ? target : target.parentElement
     if (!element || element.closest(`#${HALO_LAYER_ID}`) || element.closest(OWN_STYLE)) continue
-    // The nodes a childList record brings or takes, but not this script's own styles: they change no text, and the halo's rule is written to be in place before a copy is made.
+    // Not this script's own styles: they change no text.
     const changed = [...addedNodes, ...removedNodes].filter((node) => !(node instanceof window.Element && node.matches(OWN_STYLE)))
     if (type === 'childList' && changed.length === 0) continue
     const group = element.closest(HALO_GROUP_SELECTOR)
@@ -268,7 +265,7 @@ const stopHaloWatches = () => {
   haloWatches = []
   watchedBoard = null
 }
-// Draws the layer and keeps it in step with the board, or takes both away. The observers run before the next paint, so no frame shows stale copies.
+// The observers run before the next paint, so no frame shows stale copies.
 /**
  * @param {boolean} on
  * @param {{ run: (work: () => void) => void }} digitHalo the digit halo feature, which runs the draws

@@ -26,7 +26,6 @@ test('a mutant no seed caught with a run past its time limit is timed out, and s
   const timedOut = { ...run(false, 30), timedOut: true }
   assert.equal(mutantVerdict([run(false, 30, false), timedOut]), 'timed-out')
   assert.equal(mutantVerdict([timedOut, timedOut]), 'timed-out')
-  // A seed that ran the code and finished is a miss, whatever another seed did.
   assert.equal(mutantVerdict([run(false, 30, true), timedOut]), 'missed')
   assert.equal(mutantVerdict([timedOut], { invisible: true }), 'timed-out')
   assert.equal(mutantVerdict([timedOut, run(true, 4)]), 'caught')
@@ -85,7 +84,6 @@ test('mutantTables gives each script a table of families, a total, and a median 
 describe('mutantLoadProblem', () => {
   const PLANT = { id: 'm1' }
   const page = (errors = []) => ({ snapshot: async () => ({ errors, notices: [] }), close: async () => {} })
-  // A fake `openTarget` that opens the page `mutated` gives (or throws) with the plant, and the one `unmutated` gives without it, recording the options of every open.
   /** @param {() => any} mutated @param {() => any} [unmutated] */
   const opener = (mutated, unmutated = () => page()) => {
     const opened = []

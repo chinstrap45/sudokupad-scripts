@@ -1,6 +1,5 @@
 /* global Framework */
-// #1474: a press that opens or closes a script's dialog lands on the dialog, yet SudokuPad puts its own board listeners back while that press is still on.
-// Every cell but one holds the same entered digit, so a press that leaks selects them all (SudokuPad's long press and double click) or the one under the pointer.
+// A press that opens or closes a script's dialog lands on the dialog, yet SudokuPad puts its board listeners back while the press is still on.
 import { after, before, beforeEach, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { boardState, pickTool, selectCell } from './board.mjs'
@@ -14,15 +13,14 @@ import { installAtIdle, openWith, useBrowser } from './session.mjs'
 import { dialogButton, openSettings } from './settings.mjs'
 import { settle } from './settle.mjs'
 
-// The entry is the settings dialog's last, near the window's bottom: in a window this low that is over the board, also where a script makes the board smaller.
+// The settings entry is the dialog's last, near the window's bottom: in a window this low it lies over the board.
 const VIEWPORT = { width: 1200, height: 800 }
 const EMPTY = /** @type {[number, number]} */ ([8, 0])
 const DIGIT = '4'
 const TYPED = '7'
-// SudokuPad's long press fires 500 ms after the press it saw; nothing shows that it will not, so a check that the board stayed put waits past that.
+// SudokuPad's long press fires 500 ms after the press, and nothing shows that it will not, so the check waits past that.
 const LONG_PRESS_PAST_MS = 900
 
-// The dialogs share their buttons' and overlay's code, so one script's gets every press on each of them.
 const EVERY_PRESS_FILE = 'dark-page.user.js'
 const PRESSES = {
   'an instant click': {},
@@ -32,7 +30,6 @@ const PRESSES = {
 }
 
 const openMenuOf = (button) => (p) => p.click(button, { button: 'right' })
-// The ways into a dialog other than its settings entry. None lies over the board, so Cancel, which does, is pressed with the same tool current.
 const OPENERS = {
   'pen-tool-extras.user.js': { what: 'settings button, in the pen tool', prepare: (p) => pickTool(p, 'pen'), button: '.pen-tool-extras-settings' },
   'text-anywhere.user.js': { what: 'settings button, in the text tool', prepare: (p) => pickTool(p, 'textanywhere'), button: '.text-anywhere-settings' },
@@ -85,7 +82,6 @@ async function pressLeavesBoard (p, point, press) {
 
 const onDigit = async (p, point) => assert.equal(await digitAt(p, point), DIGIT, 'the press is over an entered digit')
 
-// A wide dialog centred in the window can have its buttons clear of the board, so it is moved left until the button lies over a digit.
 const OVER_BOARD_X = 400
 async function bringOverBoard (p, button) {
   const [x, y] = await restingMiddle(button)

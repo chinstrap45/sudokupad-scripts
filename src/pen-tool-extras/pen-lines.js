@@ -286,7 +286,6 @@ export function lineSegmentsOf (cells) {
     .map((valueColor) => ({ value: valueColor[0], row: cell.row, col: cell.col, color: valueColor.slice(1) })))
 }
 
-// The line a press at `point` hits.
 export function lineAtPoint (segments, point, cellPx) {
   return segmentNear([point.r, point.c], segments, hitRadiusAt(LINE_HIT_RADIUS, LINE_HIT_RADIUS_MAX, cellPx))
 }

@@ -8,13 +8,12 @@ const { spawnSync, execFileSync } = require('node:child_process')
 
 // Blind to real SudokuPad: most members of its globals are `any` in types/sudokupad.d.ts, so a wrong argument to one passes here, and only the live tests run them.
 const ROOT = path.join(__dirname, '..')
-// A source module of a built script: the plant goes at its end (a script built from src/ is checked through its sources, not its root file).
+// A script built from src/ is checked through its sources, not its root file.
 const SOURCE = 'src/pen-tool-extras/pen-tool-extras.js'
 const WRONG_LIB_ARGUMENT = "wrapIndex('one', 1, 3)\n"
 // Wrong only where types/tools/ is not read, so only the check of lib/ and the scripts sees it.
 const WRONG_DOM_ARGUMENT = "document.body.setAttribute('data-planted', 1)\n"
 
-// `npm run lint` (or `script`) over a copy of the working tree, each file in `plants` passed through its edit, so the live tree is never edited.
 function lintCopy (plants, script = 'lint') {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'typecheck-'))
   try {

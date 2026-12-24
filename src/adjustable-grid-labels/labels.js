@@ -36,7 +36,7 @@ function letterName (number) {
   return name
 }
 
-// One axis's labels over its whole length. With `letters`, a ring deeper than label 0 (a -1 or lower) makes every label before 1, 0 included, a letter; a lone 0 stays 0 (#1345).
+// With `letters`, a ring deeper than label 0 (a -1 or lower) makes every label before 1, 0 included, a letter; a lone 0 stays 0.
 function axisLabels (count, first, letters) {
   const lowest = labelOf(0, first)
   return Array.from({ length: count }, (_, index) => {
@@ -45,7 +45,7 @@ function axisLabels (count, first, letters) {
   })
 }
 
-// A row or column with no label is '' (#1346). `range` is `{ row1, col1, row2, col2 }`, the labelled cells' corners, or none for every row and column. The letters are decided over the
+// A row or column with no label is ''. `range` is the labelled cells' corners, or none for every row and column. The letters are decided over the
 // whole grid, so a range that cuts off the -1 row still shows the 0 row as B.
 /**
  * @param {{ rows: number, cols: number }} grid
@@ -68,10 +68,8 @@ export const BAND_PER_FONT = 30 / 19
 
 const reachOf = (reach, side) => Math.max(0, reach[side] || 0)
 
-// Every label of `labels` (`sideLabels`' output) and its place in board units, a cell being `cellSize`, on each side of `bands` (`bandRects`' output, so only
-// the sides that are on). The bottom repeats the top and the right the left. `inkOf(text)` is the label's ink from the start of its baseline, as a canvas
-// measures it: `left` and `right` across, `ascent` and `descent` up and down, so each label is drawn from its start (`x`) on its baseline (`y`) with its ink
-// centred across its band and on its row or column.
+// Each label's place in board units on each side of `bands` (`bandRects`' output, so only the sides that are on). `inkOf(text)` is the label's ink from the
+// start of its baseline, as a canvas measures it: each label is drawn from its start (`x`) on its baseline (`y`), its ink centred across its band and on its row or column.
 /**
  * @param {Labels} labels
  * @param {number} cellSize
@@ -90,13 +88,10 @@ export function labelPlacements (labels, cellSize, bands, inkOf) {
   })
 }
 
-// The band of each side that is on, as a rectangle in board units: `band` thick, from `reach` past the grid's edge outward. `reach` is how far each side stands
-// out from the grid (`pairedReach` reads it off the puzzle's drawing), so a band and its labels sit clear of the drawing; a reach of 0 or less, or no `reach`,
-// moves nothing. `border` is half the puzzle's outer border's width, which is drawn centred on the grid's edge: no band starts nearer than that, so it never
-// paints over the border's outer half (#1783). Past a reach that is larger, the art itself covers the border. `frameHole` stays at the reach: the strip between
-// it and a band is the dark frame's own color.
-// A band runs on past the grid's end into the corner it shares with a neighbouring side that is on, out to that side's outer edge, so the two join as one piece;
-// a corner beside a side that is off is left alone.
+// The band of each side that is on, in board units: `band` thick, from `reach` past the grid's edge outward (`pairedReach` reads the reach off the
+// puzzle's drawing; 0 or less, or none, moves nothing). `border` is half the outer border's width, drawn centred on the grid's edge: no band starts
+// nearer than that, so it never paints over the border's outer half. `frameHole` stays at the reach: the strip between it and a band is the
+// dark frame's own color. A band runs on into the corner it shares with a neighbouring side that is on, so the two join as one piece.
 /**
  * @param {Grid} grid
  * @param {number} cellSize
@@ -120,10 +115,9 @@ export function bandRects ({ rows, cols }, cellSize, sides, band, reach = {}, bo
   return SIDES.filter((side) => sides[side]).map((side) => ({ side, ...rects[side] }))
 }
 
-// SudokuPad's last fit of the board may predate the labels in their moved-out place, and its box then clips them. `before` is the label group's extent at the
-// last change (none at the first draw), `extent` its extent now and `view` the board's viewBox, each `{ x, y, width, height }`. A change is fitted when the
-// labels reach past the view, or when they now take less room than before and the box holds more than they need. A redraw of the same labels measures them a
-// fraction of a unit differently (a text box is not exact), which is not a change.
+// SudokuPad's last fit may predate the labels in their moved-out place, and its box then clips them. `before` is the group's extent at the last change (none
+// at the first draw), `extent` its extent now, `view` the board's viewBox. Fit when the labels reach past the view, or take less room than before while the
+// box holds more than they need; a redraw of the same labels measures a fraction of a unit differently, which is no change.
 /**
  * @param {Rect | null | undefined} before
  * @param {Rect} extent
@@ -136,12 +130,10 @@ export function fitDecision (before, extent, view) {
   return { changed: true, refit: extent.width > 0 && (pastEdge(extent, view) || shrunk) }
 }
 
-// With a side off, the bands run the board's whole box on their length, so no white is left past the grid's end. SudokuPad fits the box to what the SVG draws,
-// in steps (docs/research/adjustable-grid-labels/box-and-bands.md), so a rect to the box's edge would be fitted out again each time. What a filter paints is
-// not in what it fits to, nor is what the SVG itself clips: each such band also has a line across its thickness at its far end, unstroked, with a filter that
-// floods `flood`, from a unit before the end (inside the band's own rect) to past the board, in the band's color, so the box clips the rest. A wide stroke
-// would not do: Firefox counts strokes in the bounds SudokuPad fits to, and Chromium does not (#1810). The corner where two bands join is left as it is.
-// All four sides on need none.
+// With a side off, the bands run the board's whole box on their length, so no white is left past the grid's end. SudokuPad fits the box to what the SVG
+// draws, in steps (docs/research/adjustable-grid-labels/box-and-bands.md), so a rect to the box's edge would be fitted out again each time. What a filter
+// paints is not in what it fits to: each such band has an unstroked line across its far end whose filter floods the band's color from a unit before the
+// end to past the board, and the box clips the rest. A wide stroke would not do: Firefox counts strokes in the bounds SudokuPad fits to.
 const RUN_SLACK = 64
 /** @param {Band[]} bands */
 export function bandRuns (bands) {
@@ -155,8 +147,7 @@ export function bandRuns (bands) {
 }
 
 // Dark Page's frame is the board's box in Dark Page's page color, with a rect of the box's own light color where the board stays light: the grid out to
-// `reach`, on every side whether or not it is on. SudokuPad fits the board to everything the SVG draws, so the frame is the box's background and not a shape
-// reaching past the board; the rect is the hole in it, in board units.
+// `reach` on every side, on or not. SudokuPad fits the board to everything the SVG draws, so the frame is the box's background, not a shape reaching past the board.
 export const BOARD_SELECTOR = '#svgrenderer'
 export const FRAME_ID = `${GROUP_ID}-frame`
 /**
@@ -187,8 +178,8 @@ export function selectionBands (cells, cellSize, bands, labels) {
     : rows.map((row) => ({ side, x, y: row * cellSize, width, height: cellSize })))
 }
 
-// The name of `cells` ({ row, col } as SudokuPad has them) by the labels as drawn (`sideLabels`' output, #1335), in the form the corner shows. A label that is not one character (10, 0, -1)
-// puts commas between a run's labels, so `r1c9,10` is not read as column 910. A cell with no label (outside the labelled range, #1346) is left out of the name.
+// The name of `cells` by the labels as drawn (`sideLabels`' output). A label that is not one character (10, 0, -1) puts commas between a run's labels,
+// so `r1c9,10` is not read as column 910. A cell with no label (outside the labelled range) is left out.
 /**
  * @param {Cell[]} cells
  * @param {Labels} labels
@@ -203,8 +194,8 @@ export function cellsName (cells, labels) {
   return `${named.length} cells`
 }
 
-// The square where the top and left bands meet (#1335): the left band's width by the top band's height, where they cross, so with the puzzle drawing past the
-// grid it is the bands' own corner and not the drawing's area. Null when either side is off. `bands` is `bandRects`' output.
+// The square where the top and left bands cross: the bands' own corner, not the drawing's area, when the puzzle draws past the grid.
+// Null when either side is off. `bands` is `bandRects`' output.
 /** @param {Band[]} bands */
 export function cornerBox (bands) {
   const top = bands.find((band) => band.side === 'top')

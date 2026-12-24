@@ -30,7 +30,6 @@ describe('Text Anywhere\'s panel while a note is open', { concurrency: false }, 
     await textAnywhere.forgetNotes(p)
     await read((keys) => keys.forEach((k) => Framework.removeData(k)), [COLOR_KEY, WIDTH_KEY, OPACITY_KEY])
     await textAnywhere.reloadOnTextAnywhere(p)
-    // One green note, made with green as the next-note color; black is then the next-note color again.
     await p.click(key(GREEN))
     await p.mouse.click(...await gridPoint(p, SPOT))
     await p.keyboard.type('ab')

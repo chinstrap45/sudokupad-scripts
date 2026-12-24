@@ -1,4 +1,3 @@
-// Both corner-arrow menus (`lib/arrow-menu.js`) open over the controls, never the board (#1743).
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { openWith, useBrowser } from './session.mjs'

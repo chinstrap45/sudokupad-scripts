@@ -1,4 +1,4 @@
-// #597, attacks 19-33 of #590. Attack 34 (#584) is checked in text-anywhere-open-drag.live.mjs.
+// Attack 34 is checked in text-anywhere-open-drag.live.mjs.
 import { after, afterEach, before, beforeEach, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
@@ -17,7 +17,7 @@ const SPOT = [2.5, 2.5]
 const OTHER = [6.5, 5.5]
 const key = (n) => `.controls-input button[data-key="${n}"]`
 const RED = 4
-// A held arrow must carry a note past this many px (one press moves about 1), and Shift+arrow past this many.
+// One press moves a note about 1 px.
 const HELD_FAR_PX = 15
 const SHIFT_FAR_PX = 40
 // The debounced save is 500 ms after typing pauses, so a read must stay unchanged longer than that before it is given up on.
@@ -94,7 +94,7 @@ describe('Text Anywhere attacked while editing', { concurrency: false }, () => {
     assert.ok((await shown()).includes('again'))
   })
 
-  // The page's own save at unload, fired by hand: what is saved the moment the event returns is what that listener wrote, with no debounce to credit.
+  // What is saved the moment the event returns is what that listener wrote, with no debounce to credit.
   const savedByEvent = async (fire) => {
     const key = textAnywhere.NOTES_PREFIX + await textAnywhere.puzzleKey(p)
     return (textAnywhere.notesOf(await p.evaluate(([dataKey, run]) => {
@@ -157,7 +157,6 @@ describe('Text Anywhere attacked while editing', { concurrency: false }, () => {
     await p.keyboard.press('Backspace')
     await finishNote(p)
     assert.deepEqual(await shown(), [], 'Restart cleared the notes')
-    // The reload came while '+new' was being typed, so no mark carried it and the saved notes became the starting set; the Undo after Restart brings that back with the board.
     await undoButton()
     assert.deepEqual(await settle(shown, ['old+new']), ['old+new'], 'Undo brings back the notes no undo mark carried, as they were')
     assert.deepEqual(await savedTexts(), ['old+new'])
@@ -188,7 +187,7 @@ describe('Text Anywhere attacked while editing', { concurrency: false }, () => {
     assert.deepEqual(await savedTexts(), ['abc'])
   })
 
-  // Ctrl switches SudokuPad to Centre, and leaving the tool finishes the note, so the Undo takes the typing session; the panel the switch hides holds the focused slider.
+  // Ctrl switches SudokuPad to Centre, which hides the panel holding the focused slider; leaving the tool finishes the note.
   it('attack 22b: Ctrl+Z with a note open and the focus on the size slider finishes the note first, so Undo takes that typing back and Redo brings it back', async () => {
     await typeText(p, OTHER, 'first')
     await clickAt(p, SPOT)
@@ -225,7 +224,6 @@ describe('Text Anywhere attacked while editing', { concurrency: false }, () => {
     assert.equal(await boxOpen(p), false)
     assert.deepEqual(await shown(), ['stay'], 'the empty note left nothing')
     assert.deepEqual(await savedTexts(), ['stay'])
-    // The empty note sent no undo mark, so the Undo takes back 'stay' alone and nothing else comes back.
     await undoButton()
     assert.deepEqual(await settle(shown, []), [], 'Undo took the typed note and brought nothing back')
     await p.click('#control-redo')
@@ -345,7 +343,6 @@ describe('Text Anywhere attacked while editing', { concurrency: false }, () => {
     const overlap = [(b.x + a.x + a.width) / 2, (a.y + a.height / 2 + b.y + b.height / 2) / 2]
     assert.ok(overlap[0] > b.x && overlap[0] < a.x + a.width, 'the notes overlap')
     assert.ok(b.x - a.x > 2 * HIT_MARGIN_PX, 'the bottom note has an end the top one does not reach')
-    // The top note's right end and the bottom note's left end each lie on one note only.
     await p.mouse.click(b.x + b.width - 2, b.y + b.height / 2, { button: 'right' })
     assert.deepEqual(await settle(shown, ['bottom note']), ['bottom note'], 'the top note went first')
     assert.deepEqual(await savedTexts(), ['bottom note'])
@@ -363,7 +360,6 @@ describe('Text Anywhere attacked while editing', { concurrency: false }, () => {
   it('attack 30: several selected notes take a new Size, Color and Opacity from the panel, and SudokuPad\'s Undo leaves those notes as they are', async () => {
     const places = { A: [1.5, 1.5], B: [1.5, 3.5], C: [3.5, 2.5] }
     for (const [text, at] of Object.entries(places)) await typeText(p, at, text)
-    // A digit gives SudokuPad's Undo something to undo.
     await p.click(DIGIT_BUTTON)
     await clickAt(p, [7.5, 7.5])
     await p.keyboard.press('5')
@@ -381,7 +377,6 @@ describe('Text Anywhere attacked while editing', { concurrency: false }, () => {
       assert.ok(note.size > before[i].size, 'bigger')
       assert.equal(note.opacity, 40, 'faded')
     }
-    // Undo takes the panel's changes back, one gesture each, before it reaches the digit.
     const digit = () => p.evaluate(() => Framework.app.grid.getCell(7, 7).propGet('normal') ?? null)
     for (let i = 0; i < 6 && JSON.stringify(await saved()) !== JSON.stringify(before); i++) {
       await undoButton()
@@ -419,7 +414,6 @@ describe('Text Anywhere attacked while editing', { concurrency: false }, () => {
     const start = [await noteBox('A'), await noteBox('B')]
     await p.keyboard.down('ArrowRight')
     try {
-      // A ramp: well past the 1 px of a single press.
       assert.equal(await settle(async () => (await noteBox('A')).x - start[0].x > HELD_FAR_PX, true), true, `the held key moved the notes only ${(await noteBox('A')).x - start[0].x} px`)
       assert.equal(await saves(), 0, 'nothing is saved while the key is held')
     } finally {
@@ -448,7 +442,7 @@ describe('Text Anywhere attacked while editing', { concurrency: false }, () => {
   })
 
   it('attack 32: notes put at the window\'s corners and the board\'s edges stay reachable when the window shrinks below them', async () => {
-    // The window's four corners; the top ones sit under SudokuPad's menu and top bar, so those notes start just below and inside them, on the page.
+    // The top corners sit under SudokuPad's menu and top bar, so those notes start just below and inside them.
     const corners = { TL: [46, 46], TR: [HOME.width - 46, 46], BL: [6, HOME.height - 6], BR: [HOME.width - 6, HOME.height - 6] }
     for (const [text, at] of Object.entries(corners)) {
       await p.mouse.click(...at)

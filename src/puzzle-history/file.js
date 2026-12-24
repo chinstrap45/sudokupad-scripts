@@ -1,5 +1,4 @@
-// The file Puzzle History saves puzzles to and loads them from: its format, what a read refuses and how a puzzle in the file joins one in the
-// list. Pure. Everything in a file is text from outside, so a value of the wrong kind makes the file unreadable and a link is checked.
+// Everything in a file is text from outside, so a value of the wrong kind makes the file unreadable and a link is checked.
 import { isPlainObject } from '../../lib/basics.js'
 import { STORE_VERSION } from '../../lib/store.js'
 import { savedTime } from './copies.js'
@@ -33,14 +32,13 @@ export function isPuzzleLink (link) {
 
 const isText = (value) => typeof value === 'string'
 
-// A record with only the fields that are there: `solved` only when true.
 /** @param {FileRecord} fields @returns {FileRecord} */
 export const compactRecord = ({ title, setter, link, solved, lookup }) => ({
   ...(title !== undefined && { title }), ...(setter !== undefined && { setter }), ...(link !== undefined && { link }), ...(solved && { solved: true }), ...(lookup && { lookup })
 })
 const filedCopy = (saved) => (isPlainObject(saved) && isText(saved.text) && Number.isFinite(saved.time) ? { text: saved.text, time: saved.time } : undefined)
 
-// The record the file holds, or undefined when a field is of the wrong kind. A link that is no puzzle's is left out.
+// Undefined when a field is of the wrong kind; a link that is no puzzle's is only left out.
 /** @returns {FileRecord | undefined} */
 function readRecord (saved) {
   if (!isPlainObject(saved)) return undefined
@@ -65,7 +63,7 @@ function readPuzzle (saved) {
 }
 
 /**
- * What a file holds: its puzzles, or why none of it can be used. A puzzle listed twice counts once, the one with the newer progress.
+ * A puzzle listed twice counts once, the one with the newer progress.
  * @param {string} text
  * @returns {{ puzzles: PuzzleEntry[] } | { problem: 'not ours' | 'later version' | 'damaged' }}
  */
@@ -92,7 +90,7 @@ export function readFile (text) {
 const firstText = (...texts) => texts.find((text) => text) ?? texts.find(isText)
 
 /**
- * The puzzle as it is once `incoming` joins `held`. The newer saved progress stays, and its notes with it: when it has none, the notes the list
+ * The newer saved progress stays, and its notes with it: when it has none, the notes the list
  * holds stay and the others are not added. Solved in either stays solved, and a title, setter, link or difficulty missing from one comes from the other.
  * @param {PuzzleEntry | undefined} held
  * @param {PuzzleEntry} incoming
@@ -119,7 +117,6 @@ export function mergePuzzle (held, incoming) {
   }
 }
 
-// The line the bottom row says for a file that could not be loaded.
 export const PROBLEMS = {
   'not ours': 'That is not a Puzzle History file, or it was cut short. Nothing was loaded.',
   damaged: 'That Puzzle History file is damaged. Nothing was loaded.',

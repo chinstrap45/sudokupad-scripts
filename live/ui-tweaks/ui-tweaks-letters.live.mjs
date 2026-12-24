@@ -1,4 +1,3 @@
-// UI Tweaks and letter mode: a held Alt or Shift, a window blur, a saved mode at startup, and "Only the letter button switches to letters".
 import { after, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { keydownDefaults } from '../input.mjs'
@@ -16,7 +15,6 @@ const FIELD = 'letters-test-field'
 
 const browser = useBrowser()
 
-// A page with the Letter Tool on and `data` saved before the script is injected, with the helpers its tests read it by.
 async function letterPage (data = {}) {
   const opened = await openWith(browser(), [SCRIPT_FILE], {
     afterStart: async (p) => {
@@ -34,7 +32,6 @@ async function letterPage (data = {}) {
     saved: () => p.evaluate((key) => Framework.getData(key), MODE_KEY),
     hotkey: (mode) => p.evaluate((value) => Framework.setSetting('toolletter_mode', value), mode),
     blur: () => p.evaluate(() => window.dispatchEvent(new window.FocusEvent('blur'))),
-    // Saves `value` as the letter mode, reloads the page and injects the script again.
     async reopen (value) {
       if (value !== undefined) await p.evaluate(([key, mode]) => Framework.setData(key, mode), [MODE_KEY, value])
       await reloadWith(p, [SCRIPT_FILE])

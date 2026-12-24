@@ -1,10 +1,9 @@
-// The settings dialog: the two limits on the automatic fit, and a button that resets this puzzle's size.
 import { showSettingsDialog, refusalSlot, refusedValues, clearRefusal, setDialogStatus, snapshotStore, errorText, setOffNote } from '../../lib/settings-dialog.js'
 import { changedRows, withPasted, tableKeys } from '../../lib/settings-table.js'
 import { CLASS_PREFIX } from './ids.js'
 import { LIMITS, limitFromBox, saveLimits, READERS, copiedSettings } from './limits.js'
 
-// A restore that throws turns the fit off, and `fitPage` inside it catches its own throw and turns it off too, so the fit being off afterwards means the reset failed.
+// A restore that throws turns the fit off, as does `fitPage` catching its own throw inside it, so the fit being off afterwards means the reset failed.
 /**
  * @param {Element} dialog
  * @param {{ rulesFit: any, guard: any, restoreSizing: () => void }} parts
@@ -22,14 +21,13 @@ function resetSizeIn (dialog, { rulesFit, guard, restoreSizing }) {
 }
 
 /**
- * `state.limits` is the limits in force; `fitPage` refits the page, and `restoreSizing` puts this puzzle's saved size back to the default.
+ * `state.limits` is the limits in force; `restoreSizing` puts this puzzle's saved size back to the default.
  * @param {{ guard: any, state: { limits: Record<string, any> }, rulesFit: any, savedMaxSize: any, settingsEntry: any, name: string, version: string, fitPage: () => unknown, restoreSizing: () => void }} context
  */
 function createLimitsDialog ({ guard, state, rulesFit, savedMaxSize, settingsEntry, name: scriptName, version: scriptVersion, fitPage, restoreSizing }) {
   const DIALOG_ID = `${CLASS_PREFIX}dialog`
   const dialogs = guard.dialogsFor(settingsEntry)
-  // Save and Copy go through the store of the feature that reads the limits at startup. They are written only from the dialog, so a write that
-  // fails reaches its status line with the feature still on.
+  // Through the store of the feature that reads the limits at startup; they are written only from the dialog, so a failed write reaches its status line with the feature still on.
   const limitStore = guard.storeFor(savedMaxSize)
   const snapshotSave = () => snapshotStore(limitStore, tableKeys(LIMITS), () => {
     const was = state.limits

@@ -89,7 +89,6 @@ describe('collectSkipLines', () => {
     const errors = []
     collectSkipLines(page, errors)
     assert.ok(guardIds().length > 0)
-    // Each script's guard id: Auto Color Cells keeps the one of its old name (#1620).
     const skips = guardIds().map((id) => `${id}: marks skipped because SudokuPad has no grid.rows`)
     skips.push('pen-tool-extras: marks, pen erase skipped because SudokuPad changed: TypeError: boom')
     for (const line of skips) page.say('warning', line)
@@ -203,10 +202,8 @@ describe('the picture options', () => {
   })
 })
 
-// The branches a CI run with no Chromium can reach; `broken-link.live.mjs` has the real pages.
 describe('gotoLivePuzzle', () => {
   const url = 'https://sudokupad.app/scltoolong'
-  // A page whose navigation answers `status` (none when undefined) and fails with `failure` when given.
   const answering = (/** @type {{ status?: number, failure?: string }} */ { status, failure }) => {
     const listeners = {}
     const frame = {}

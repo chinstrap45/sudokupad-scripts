@@ -1,5 +1,4 @@
 /* global Replay */
-// Which saved keys are copied, when a copy is replaced and what a restore writes. Pure.
 import { CHANGES_PREFIX, INDEX_KEY, NOTES_PREFIX } from '../../lib/note-keys.js'
 import { puzzleKey, isKeptSlot } from '../../lib/store.js'
 
@@ -32,7 +31,7 @@ export function savedTime (text) {
 }
 
 // A saved replay's actions that are moves: SudokuPad's timer adds `up:` (an unpause, when Start Puzzle comes 1000 ms or more after the page loads)
-// and `wt:` entries with no move made (#1908). Null when `Replay.decode` is missing or throws, or the replay is no text it reads.
+// and `wt:` entries with no move made. Null when `Replay.decode` is missing or throws, or the replay is no text it reads.
 /** @param {unknown} replay */
 function moveActions (replay) {
   if (Array.isArray(replay)) return replay.filter((action) => !/^(up|wt):/.test(action))
@@ -57,8 +56,8 @@ export function progressWithoutTime (text) {
 }
 
 // The moves of a saved progress: it without its `time` and with its replay cut to the actions that are moves, so two saves that differ in
-// neither hold the same moves. Where the replay cannot be read the whole progress stays. Applying it to its own result, or to a removal
-// marker's `moves` (a progress without its `time`), changes nothing more. Null for a text that is not JSON.
+// neither hold the same moves. Where the replay cannot be read the whole progress stays. Applying it to its own result, or to the `moves` of a
+// marker saved before the `m:` mark (a progress without its `time`), changes nothing more. Null for a text that is not JSON.
 /** @param {string} text */
 export function savedMoves (text) {
   const bare = progressWithoutTime(text)
@@ -105,8 +104,8 @@ function mergedIndex (older, newer) {
 }
 
 // The copy to save for `key`, whose saved value is now `text`, or null to keep `held`. The index is merged, so an index SudokuPad's cleared
-// storage starts over never drops a puzzle from the copy. `removal` is the removal that covers the key, with the saved time and the mark of the moves it
-// removed: until SudokuPad saves a newer progress with other moves, neither the puzzle's progress nor its notes are copied.
+// storage starts over never drops a puzzle from the copy. `removal` is the removal that covers the key: until SudokuPad saves a newer
+// progress with other moves, neither the puzzle's progress nor its notes are copied.
 /**
  * @param {string} key
  * @param {string} text
@@ -147,7 +146,6 @@ export function restoreWrites (copies, read, { replaceNotes = false } = {}) {
   })
 }
 
-// The keys one puzzle is saved under: its progress, its notes and their changes.
 /** @param {string} puzzleId @param {string} href */
 export function puzzleSavedKeys (puzzleId, href) {
   const notesKey = puzzleKey(puzzleId, href)

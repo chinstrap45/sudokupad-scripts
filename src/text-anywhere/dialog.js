@@ -12,7 +12,6 @@ import { BOX_CUSTOM, BOX_WHITE, readFont, renderFontChoice, renderSamplePicks } 
 import { LOOKS, PRESET_LABELS, READERS, copiedSettings, dialogDefaults, dialogPalette, noteColorSet, presetOptions } from './saved-looks.js'
 import { SLIDER_LOOKS } from './looks.js'
 
-// The settings dialog.
 /** @param {import('./types.js').Deps} deps */
 export function createDialog ({ version, guard, storage, settingsUi, presets, savedData, dialogs, state, parts }) {
   const snapshotSave = () => snapshotStore(savedData, [COLORS_KEY, ...tableKeys(LOOKS)], () => {
@@ -82,7 +81,7 @@ export function createDialog ({ version, guard, storage, settingsUi, presets, sa
         parts.panel.showPanelValues()
       },
       copyPaste: {
-        // A copy with the saved settings off says so, rather than copy the defaults as if they were saved.
+        // A copy with the saved settings off says so, not the defaults as if saved.
         copied: () => storage.runInDialog(() => copiedSettings(savedData)),
         readers: READERS,
         upgrade: withNewKeys,

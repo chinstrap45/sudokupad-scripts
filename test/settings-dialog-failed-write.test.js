@@ -4,8 +4,7 @@ const assert = require('node:assert/strict')
 const { fakeClaimDocument, fakePress } = require('./fake-press.js')
 const { memoryStorage } = require('./fake-page-storage.js')
 
-// SudokuPad's saved data, as the guard's store reads it by name, holding `saved`; `failOn` is a key whose write throws. A key with nothing
-// saved reads null, as in SudokuPad.
+// A key with nothing saved reads null, as in SudokuPad.
 const framework = (saved, failOn) => ({
   getData: (key) => (key in saved ? saved[key] : null),
   setData: (key, value) => {
@@ -19,8 +18,6 @@ Object.assign(globalThis, { Framework, document: fakeClaimDocument() })
 /** @type {Record<string, any>} */
 const lib = { ...require('../lib/sudokupad.js'), ...require('../lib/settings-dialog.js') }
 
-// SudokuPad's dialog as the settings dialog sees it: `showDialog` keeps the buttons, and the dialog holds the status line and the
-// title row's click listener. `save()` presses Save, and `paste()` presses Paste settings.
 const fakeSudokuPad = () => {
   const status = { textContent: '', dataset: {} }
   const clicks = []
@@ -45,9 +42,6 @@ const withClipboard = async (text, run) => {
   try { await run() } finally { if (saved) Object.defineProperty(globalThis, 'navigator', saved); else delete globalThis.navigator }
 }
 
-// A script's settings dialog as every script now builds it: a guard feature, the guard's store for it, two keys and their in-memory
-// mirror under one snapshot, and Save and Paste writing both keys through the store. The second key's write throws, or with `ownThrow`
-// the script's own step after the first write does.
 function openDialog ({ ownThrow = false } = {}) {
   globalThis.localStorage = memoryStorage()
   const saved = { A_width: 300 }

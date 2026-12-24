@@ -1,6 +1,3 @@
-// live/cache.mjs: where the recording lives, whether a run records or replays it, how a recording is cleaned, merged on a refresh
-// and added to on a miss, and how a replay answers. Network-free (fetch is stubbed), so it runs in `npm test`; the browser's
-// recording and replay themselves are what `npm run test:live` exercises.
 import { after, afterEach, before, beforeEach, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
@@ -619,7 +616,7 @@ describe('ensureRecording', () => {
     reset()
     const env = { LIVE_REFRESH: '1', NODE_TEST_CONTEXT: 'child-v8' }
     await ensure(env)
-    age(0.05) // a recording already a few minutes old when the next test file starts
+    age(0.05) // a few minutes old
     await ensure(env)
     assert.equal(calls.length, 1)
   })
@@ -704,13 +701,11 @@ describe('ensureRecording', () => {
 
 describe('routeSudokuPad', () => {
   const PUZZLE = puzzleUrl()
-  // The recorded page sits under a URL of its own, as when the renderer recorded it or one document is stored once for every path.
   const RECORDED_PAGE = 'https://sudokupad.app/recorded-elsewhere'
   const RECORDED = ['https://sudokupad.app/framework.js?v=1', PUZZLE, RECORDED_PAGE]
   let cache, saved
 
-  // A page whose routes run the way Playwright runs them: the most recently registered match first,
-  // `fallback` passing the request (under a new url if given) to the next one.
+  // Routes run the way Playwright runs them: the most recently registered match first, `fallback` passing the request on to the next.
   const stubTarget = () => {
     const handlers = []
     const matches = (m, url) => m === '**/*' || (m instanceof RegExp ? m.test(url) : m(new URL(url)))
@@ -775,7 +770,6 @@ describe('routeSudokuPad', () => {
       writeFileSync(file, Buffer.alloc(saved.length, 'x'))
       utimesSync(file, stamp, stamp)
       await routeSudokuPad(stubTarget())
-      // A changed file is read again.
       writeFileSync(file, saved.toString().replace(RECORDED_PAGE, 'https://sudokupad.app/moved'))
       const t = stubTarget()
       await routeSudokuPad(t)
@@ -872,7 +866,6 @@ describe('routeSudokuPad', () => {
     assert.deepEqual([...misses], [])
   })
 
-  // An aborted fetch rejects with "Failed to fetch", which SudokuPad's solved counter logs as a console error the fuzz reads as a crash (#1062).
   it('answers the solve counter with a response, so a solve logs no error, and lists no miss', async () => {
     const t = stubTarget()
     await routeSudokuPad(t)
@@ -881,7 +874,6 @@ describe('routeSudokuPad', () => {
     assert.deepEqual([...misses], [])
   })
 
-  // Solving a puzzle makes SudokuPad fetch this list of puzzle ids; the recorder never solves one, so the recording lacks it (#1062).
   it('answers the replay-test list a solve fetches, and lists no miss', async () => {
     const t = stubTarget()
     await routeSudokuPad(t)
@@ -937,7 +929,6 @@ describe('closeRouted', () => {
   })
 })
 
-// The real wiring of the version check, with `fetch` failing as it does off the network: no browser and no request.
 describe('routeSudokuPad on a stale recording when the network fails', () => {
   let cache
   before(() => {

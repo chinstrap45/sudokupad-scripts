@@ -18,7 +18,6 @@ test('every script names each of its features and holds back every feature that 
   for (const file of SCRIPTS) {
     const { FEATURES } = require(entryOf(file))
     for (const [name, { label }] of Object.entries(FEATURES)) assert.equal(typeof label, 'string', `${file} ${name}`)
-    // A page with no SudokuPad holds back every feature that names an internal.
     const required = Object.keys(FEATURES).filter((name) => Object.keys(FEATURES[name].needs).length > 0).sort()
     assert.deepEqual([...lackingInternals(FEATURES, {}).values()].flat().sort(), required, file)
   }
@@ -28,7 +27,6 @@ test('no script calls SudokuPad outside a feature\'s guard: when SudokuPad chang
   let taken = 0
   for (const file of SCRIPTS) {
     const { FEATURES } = require(entryOf(file))
-    // The id the script hands its guard, which starts each of its warnings.
     const script = guardId(ownCode(file))
     const run = runOnBrokenSudokuPad(scriptFromSrc(file), FEATURES)
     assert.deepEqual(run.startupEscaped.map(({ where, error }) => `${where}: ${error}`), [], `${file} on a working SudokuPad`)
@@ -41,7 +39,6 @@ test('no script calls SudokuPad outside a feature\'s guard: when SudokuPad chang
     for (const warning of run.warnings) assert.ok(warning.startsWith(`${script}: `), warning)
     taken += run.taken
   }
-  // The scripts were reached after the change: their listeners, timers and the callbacks they handed SudokuPad.
   assert.ok(taken >= 100, `${taken} ways back in`)
 })
 
@@ -77,7 +74,6 @@ test('a throw in any script\'s Restore defaults stays in the script and closes t
   }
 })
 
-// The notice bar and the settings dialog's off-note both say a part is "off because SudokuPad changed", in the same words; each lib's own test pins its full line.
 test('the notice bar and the dialog off-note use one wording for off because SudokuPad changed', () => {
   const texts = []
   const element = () => ({ style: {}, setAttribute () {}, addEventListener () {}, append () {}, remove () {}, get textContent () { return '' }, set textContent (text) { texts.push(text) } })

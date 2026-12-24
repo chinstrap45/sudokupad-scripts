@@ -1,4 +1,3 @@
-// Which colors each cell should hold, and the SudokuPad actions that put them there. Pure over plain cell objects.
 import { groupKeys, keyOfDigitMap, sharedKey } from './groups.js'
 
 /** @typedef {import('./types.js').Group} Group */
@@ -14,7 +13,7 @@ function pureKey (cell, keyOfDigit) {
 
 const everyIndex = (cells) => cells.map((_, i) => i)
 
-// A cell with no digit and no centre marks is left alone, so a group color painted on it by hand stays. A fogged given is not left alone: a color put on it before the fog was honored comes off.
+// An empty cell with no centre marks is left alone, so a group color painted by hand stays; a fogged given is not: a color put on it before the fog was honored comes off.
 /** @param {PlanCell[]} cells */
 export const enteredIndices = (cells) => cells.flatMap((cell, index) => (!cell.fogged && placedDigit(cell) === '' && cell.centre.length === 0 ? [] : [index]))
 
@@ -71,10 +70,7 @@ export function planCellColors (cells, groups, indices, managedKeys = groupKeys(
  */
 export const planClear = (cells, keys, alsoAt) => planCellColors(cells, [], everyIndex(cells), keys, alsoAt)
 
-// The SudokuPad actions that carry out `ops` on `cells`, each run on the cells at `indices`. A color toggle with
-// Multi-color off clears a cell that holds another color first (SudokuPad's Cell.toggleColour), so a cell that loses
-// a color is cleared of every color and has the colors it keeps put back: the same actions leave the same cell under
-// either setting, so undo and redo, which run them again, do too. Removals come first, as the plan has them.
+// With Multi-color off a color toggle first clears a cell that holds another color (SudokuPad's Cell.toggleColour), so a cell losing a color is cleared and has its kept colors put back: the same actions leave the same cell under either setting, so undo and redo do too. Removals come first, as planned.
 /**
  * @param {Array<Pick<PlanCell, 'colours'>>} cells
  * @param {ColorOp[]} ops
@@ -100,7 +96,7 @@ export function readCentreMarks (cell) {
 
 export const isFogged = (cell) => cell.hideclue === true
 
-// A given the fog hides is not a digit the solver can see, so it has none here and takes no color.
+// A given the fog hides is not a digit the solver can see, so it takes no color.
 /** @param {any} cell */
 export function toPlanCell (cell) {
   const fogged = isFogged(cell)

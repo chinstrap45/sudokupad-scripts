@@ -30,7 +30,7 @@ function currentLineMode (runtime) {
   return lineModes.get(runtime)
 }
 
-// The button is rewritten only when the mode it shows changed, so the page's mutation watcher does not loop on it.
+// Rewritten only when its mode changed: see syncPageButton (pen-pages.js).
 function syncLineModeButton (runtime, pulldown) {
   const lineMode = currentLineMode(runtime)
   const button = /** @type {HTMLElement | null} */ (document.querySelector(`.${LINE_MODE_BUTTON}`))
@@ -74,8 +74,7 @@ const TAP_CLICK_MS = 1000
 
 let panelCheck = null
 
-// A panel with no pulldown, whose row the controls take, means SudokuPad renamed the element, so the row is not ours. One look is not enough: the panel is
-// checked again after PANEL_CHECK_MS, and the step is skipped only when the pen tool is still current and the pulldown is still missing on PANEL_MISSES looks in a row.
+// A panel with no pulldown, whose row the controls take, means SudokuPad renamed the element, so the row is not ours. The step is skipped only when the pen tool is still current and the pulldown is still missing on PANEL_MISSES looks in a row, PANEL_CHECK_MS apart.
 const panelWithoutPulldown = () => Framework.app.tool === 'pen' && Boolean(document.querySelector(PEN_PANEL)) && !document.querySelector(LINE_MODE_PULLDOWN)
 
 function checkPanelRow (runtime, misses = 0) {
@@ -89,8 +88,8 @@ function checkPanelRow (runtime, misses = 0) {
   }), PANEL_CHECK_MS)
 }
 
-// SudokuPad builds `.penlinemode` each time the pen tool is turned on and removes it when another tool is. The sliders, the tray and the three buttons are added beside it (it is hidden,
-// not removed, so SudokuPad's own handlers keep their element) and taken away with it. Safe to run any number of times.
+// SudokuPad builds `.penlinemode` each time the pen tool is turned on and removes it when another tool is; the panel's controls are added beside it and go with it.
+// It is hidden, not removed, so SudokuPad's own handlers keep their element. Safe to run any number of times.
 export function syncPenPanel (runtime) {
   const { steps } = runtime
   steps.penPanel.run(() => {
@@ -131,7 +130,6 @@ export function installPenPanel (runtime, { onSave, onOpenSettings }) {
   const penToolKeyed = (shifted) => Framework.app.tool === 'pen' || (shifted && Framework.app.tool === 'corner' && Framework.app.prevTool === 'pen')
   const thicknessKeysLive = (shifted) => penToolKeyed(shifted) && runtime.inForce.show.thickness && !document.querySelector('.dialog')
   const thicknessHold = sliderKeyHold((hold) => steps.penPanel.run(() => {
-    // The key of a + may still be held with Shift, which has switched the tool to Corner.
     if (!thicknessKeysLive(true)) return thicknessHold.stop()
     const next = heldThicknessStep(hold.direction, Date.now() - hold.start, runtime.inForce.thickness)
     if (next !== runtime.inForce.thickness) onSave({ ...runtime.inForce, thickness: next })
@@ -171,10 +169,8 @@ export function installPenPanel (runtime, { onSave, onOpenSettings }) {
 // SudokuPad builds its controls after Start Puzzle and can rebuild them, and builds the line mode pulldown each time the pen tool is turned on, so the panel syncs on every change to the page.
 export function watchControls (runtime) {
   const { steps } = runtime
-  // Once the panel is skipped nothing here has work left, so the watcher stops instead of waking on every change to the page.
-  // SudokuPad adds and takes away nodes for every mark, and the sync searches the whole page, so only a change that adds or takes away the pen panel, its pulldown or one of our parts
-  // (or a node holding them) runs it. A node taken away can still be asked what it held.
-  // The pulldown and panel by their own classes: a node taken away has lost the `.tool-pen` ancestor their selectors name, and SudokuPad takes away only the pulldown when another tool is chosen.
+  // Once the panel is skipped the watcher stops. SudokuPad adds and removes nodes for every mark, and the sync searches the whole page, so only a change that adds or removes the pen panel, its pulldown or one of our parts (or a node holding them) runs it.
+  // The pulldown and panel are matched by their own classes: a removed node has lost the `.tool-pen` ancestor their selectors name, and SudokuPad removes only the pulldown when another tool is chosen.
   const watched = [LINE_MODE_PULLDOWN, PEN_PANEL].map((selector) => selector.replace('.tool-pen ', '')).concat(OWN_PARTS).join(', ')
   const isControl = (node) => node.nodeType === 1 && (node.matches(watched) || Boolean(node.querySelector(watched)))
   const observer = new window.MutationObserver((records) => {

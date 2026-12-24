@@ -1,6 +1,6 @@
 name: Fuzz score
 
-# The mutant and planted-bug measures, monthly and by hand (#1749, #1740): how much the fuzz catches, so a fall is seen. Its questions (OPERATIONS.md § Adding a loop):
+# The mutant and planted-bug measures, monthly and by hand: how much the fuzz catches, so a fall is seen. Its questions (OPERATIONS.md § Adding a loop):
 # - Trigger: the first of each month, and `workflow_dispatch`. A dispatch records whatever ref it runs on, so dispatch on dev.
 # - Reads: the checked-out scripts and fuzz, and the last score, which is the last comment of the closed issue "Fuzz score history" that this workflow wrote.
 #   Writes: one more comment there, and on a drop (a lower caught share of fuzzed mutants, or planted-bug catches under half) the issue "Fuzz score dropped".
@@ -21,10 +21,10 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  # One job per script, since a whole sweep is over 3 hours of hunting (live/README.md § Measuring the fuzz: mutants). The seeds are fixed, so a month's change is the code's.
+  # One job per script: a whole sweep is over 3 hours (live/README.md § Measuring the fuzz: mutants). The seeds are fixed, so a month's change is the code's.
   mutants:
     runs-on: ubuntu-latest
-    # A script's sweep took 10 to 38 minutes, and a run past its own limit (#1830) costs under 4: this leaves room for about 20 of them.
+    # A script's sweep took 10 to 38 minutes, and a run past its own limit costs under 4: this leaves room for about 20 of them.
     timeout-minutes: 120
     strategy:
       fail-fast: false

@@ -37,7 +37,6 @@ test('crxZip throws when the header length runs past the file', () => {
   assert.throws(() => crxZip(bytes), /runs past the end/)
 })
 
-// A fake context whose wait for the install page fails with `error`; the opener page does nothing.
 const noOpener = { goto: async () => {}, isClosed: () => false, close: async () => {} }
 const failingContext = (error) => ({
   waitForEvent: () => Promise.reject(error),
@@ -57,8 +56,6 @@ test('installScript retries a timed-out wait and then says no install page showe
   assert.ok(waits > 1, `${waits} waits`)
 })
 
-// A fake install page. Tampermonkey closes the real one as the click lands, so the click rejects the way Playwright's does
-// ("Target page, context or browser has been closed"). With `closes: false` the close wait times out, as Playwright's does.
 const fakeAsk = (/** @type {{ clickError?: Error, closes?: boolean }} */ { clickError, closes = true }) => {
   const button = {
     waitFor: async () => {},
@@ -94,7 +91,6 @@ test('extensionUuid reads the add-on\'s UUID out of prefs.js, and null while it 
   assert.equal(extensionUuid('user_pref("a.b", 1);\n', 'firefox@tampermonkey.net'), null)
 })
 
-// A cache folder holding an xpi fetched `ageMs` ago; `fetch` fails, so a second fetch shows.
 const cacheWithXpi = (t, ageMs) => {
   const dir = mkdtempSync(join(tmpdir(), 'xpi-cache-'))
   t.after(() => rmSync(dir, { recursive: true, force: true }))
@@ -124,8 +120,6 @@ test('ensureXpi refuses an xpi whose hash is not the one addons.mozilla.org give
   assert.equal(existsSync(join(dir, 'tampermonkey-2.xpi')), false)
 })
 
-// A fake Firefox Tampermonkey: the dashboard is the tab opened at about:blank and moved, and clicking its "Check for updates"
-// opens an install page when `offers`, which closes on its button. `clicked` is what was clicked.
 const fakeFirefox = (/** @type {{ offers: boolean }} */ { offers }) => {
   const clicked = []
   let tabs = []

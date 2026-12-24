@@ -1,16 +1,14 @@
-// Undo marks: a script's own state on SudokuPad's undo stack. A change to the state sends one undo mark, an invisible pen stroke (a pen value SudokuPad stores and
-// never draws, on one cell) in a group of its own, so SudokuPad stores, undoes, redoes, saves and replays it like any pen stroke. Nothing wraps Undo: after each action
-// the state shown is the starting state with the changes of the marks still on the stack applied in order (docs/research/text-anywhere/undo-marker.md).
-// A change is a list of splices, `{ at, removed, added }`, over a list of items (Text Anywhere's notes).
+// Undo marks: a change to a script's state sends one invisible pen stroke (a pen value SudokuPad stores and never draws, on one cell) in a group of its own, so SudokuPad undoes,
+// redoes, saves and replays it. Nothing wraps Undo: the state shown is the starting state plus the changes of the marks still on the stack (docs/research/text-anywhere/undo-marker.md).
+// A change is a list of splices, `{ at, removed, added }`.
 import { PEN_CLAIMS } from '../../lib/pen-claims.js'
 
-// Text Anywhere's mark: its pen value and cell, as claimed in lib/pen-claims.js.
 export const UNDO_MARK = { pen: PEN_CLAIMS.textAnywhereUndoMark.values[0], row: PEN_CLAIMS.textAnywhereUndoMark.row, col: PEN_CLAIMS.textAnywhereUndoMark.col }
 
 export const plainItem = (item) => JSON.parse(JSON.stringify(item))
 export const sameItems = (a, b) => JSON.stringify(a) === JSON.stringify(b)
 
-// The change from `before` to `after`: one splice per item that differs when the lists are as long, else one splice between their common start and end.
+// One splice per differing item when the lists are as long, else one splice between their common start and end.
 /**
  * @param {any[]} before
  * @param {any[]} after
@@ -36,7 +34,7 @@ export const placeOf = (items, { at, removed }) => {
   return -1
 }
 
-// The list with each splice of `change` applied in order; a splice whose items are gone is skipped, and every item it does not touch stays the same object.
+// A splice whose items are gone is skipped, and every item it does not touch stays the same object.
 /**
  * @param {any[]} items
  * @param {UndoChange} change
@@ -50,7 +48,6 @@ export function applyChange (items, change) {
   return next
 }
 
-// The inverse: the splices back to front, each with what it removed and what it added swapped.
 /**
  * @param {any[]} items
  * @param {UndoChange} change
@@ -94,10 +91,9 @@ export function sendUndoMark (app, { pen, row, col }) {
   }
 }
 
-// What the stack says to show. Keeps the stack's marks as the positions of their entries, the count of marks whose change is in what is shown, the length of the stack last
-// read and one change for each mark ever sent, in the order of the marks, so a Redo's change waits there. Per action it reads only the entries that action added and the top mark's:
-// an Undo or a selection costs a constant step, and one change is applied for each mark an Undo or Redo crosses. `rebuild` is the one full scan, for a stack loaded whole; once one
-// is due, `step` reads nothing until it runs, so the caller runs it once however many loads came first.
+// What the stack says to show. Keeps the marks as the positions of their entries, how many marks' changes are in what is shown, the length of the stack last read, and one
+// change per mark on the stack or still in Redo, in mark order, so a Redo's change waits there. Per action it reads only the entries that action added and the top mark's, so
+// an Undo or a selection costs a constant step. `rebuild` is the one full scan, for a stack loaded whole; once one is due, `step` reads nothing until it runs.
 /**
  * @param {{ pen: string, start?: any[], changes?: UndoChange[] }} saved
  */
@@ -223,8 +219,7 @@ export function createMarkTimeline ({ pen, start = [], changes = [] }) {
       for (let k = applied - 1; k >= 0; k--) before = unapplyChange(before, markChanges[k])
       startSet = before
     },
-    // Whether `notes` are what the starting set shows with the first j changes applied, for some j: the saved notes the changes describe. Notes something else saved
-    // (an older Text Anywhere, a planted value) are not, and the changes are then no account of them.
+    // Whether `notes` are the starting set with the first j changes applied, for some j. Notes something else saved (an older Text Anywhere, a planted value) are not.
     describes (notes) {
       let shown = startSet
       for (let j = 0; ; j++) {

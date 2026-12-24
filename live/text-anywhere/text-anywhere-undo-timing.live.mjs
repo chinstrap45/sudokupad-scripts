@@ -1,5 +1,3 @@
-// #1577: note Undo stays fast. Many `act` events in one frame cost one save and one redraw, many loads of the stack in one frame one rebuild, an Undo of a move redraws that one text, a new mark drops the changes Redo held,
-// and a stack of 2,000 entries with 200 undo marks times Undo, Redo, a selection drag and a reload (live/README.md § Time budgets).
 import { after, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import * as textAnywhere from './text-anywhere-fixtures.mjs'
@@ -31,7 +29,6 @@ describe('Text Anywhere\'s note Undo stays fast', { concurrency: false }, () => 
     await restart(p)
     await textAnywhere.reloadOnTextAnywhere(p)
   }
-  // Presses a nudge `times`, one undo mark each, on the note selected: right then left, so the note stays near where it was. Returns once every mark is on the stack.
   let nudged = 0
   const nudge = async (times) => {
     const want = await markCount() + times
@@ -163,7 +160,7 @@ describe('Text Anywhere\'s note Undo stays fast', { concurrency: false }, () => 
     await textAnywhere.pickTextAnywhere(p)
     await typeText(p, TEXT_AT, 'timed')
     await selectNote()
-    // One nudge shows how many entries a mark takes; selections below the marks fill the stack up to its length, so Undo and Redo reach a mark at once.
+    // Ten nudges show how many entries a mark takes; selections below the marks fill the stack up to its length, so Undo and Redo reach a mark at once.
     const before = await undoDepth(p)
     await nudge(10)
     const perMark = Math.ceil(((await undoDepth(p)) - before) / 10)

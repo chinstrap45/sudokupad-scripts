@@ -7,7 +7,6 @@ const path = require('node:path')
 const ROOT = path.join(__dirname, '..')
 const DOCS = ['AGENTS.md', ...fs.readdirSync(path.join(ROOT, 'docs/agents')).map((name) => `docs/agents/${name}`), 'docs/research/README.md']
 const KNOWN_EXTENSIONS = /\.(md|js|mjs|json|jsonl|png|webp|html|yml|yaml|py|sh|replay|toml)$/
-// A code span names a repo path when it has a slash or ends in a known extension, and holds no space, placeholder, glob or protocol.
 const IS_PATH = /^[\w.+@-]+(\/[\w.+@-]+)*\/?$/
 const NOT_REPO = /^(\.scratch\/|node_modules\/|origin\/|\.claude\/|\.git\/|\.\.?\/|\.\w+$)/
 // Named in the docs and not in this repo: the GitHub repo's own name and a skill's file in the agent-skills repo.
@@ -49,8 +48,6 @@ describe('the docs that name repo paths', () => {
   }
 })
 
-// live/README.md names its own folder's files both from the repo root (`live/board.mjs`) and from `live/` (`fuzz/engine.mjs`), and bare file
-// names inside a section about one folder; a path with a slash is checked from either root, and a bare name is not checked.
 describe('the paths live/README.md names', () => {
   it('names only paths that exist, from the repo root or from live/', () => {
     const text = fs.readFileSync(path.join(ROOT, 'live/README.md'), 'utf8')

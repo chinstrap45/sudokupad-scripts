@@ -1,15 +1,14 @@
-// Shared by the live checks: a panel slider set with the real mouse, and attack 17 (a slider drag with a tool hotkey mid-drag). Not a check itself, so `live/**/*.live.mjs` skips it.
+// Not a check itself, so `live/**/*.live.mjs` skips it.
 
 import assert from 'node:assert/strict'
 import { savedState, savedValue } from './settings.mjs'
 import { stable } from './settle.mjs'
 import { OTHER_TOOL, OTHER_TOOL_KEY } from './all-scripts.mjs'
 
-// The slider thumb's width in rem, read from lib/slider-row.js, which draws it.
 import { SLIDER_THUMB_REM } from '../lib/slider-row.js'
 
-// Presses on `slider`'s track where `value` lies and releases, with real mouse input. The thumb's centre runs from half a thumb in from each end of the track.
-// A press on the thumb drags it by the offset it was pressed at and does not jump, so when the thumb is under the target the track is first pressed at its other end.
+// The thumb's centre runs from half a thumb in from each end of the track. A press on the thumb drags it by the offset it was pressed at
+// and does not jump, so when the thumb is under the target the track is first pressed at its other end.
 /** @param {import('playwright').Page} p @param {string} slider @param {number} value */
 export async function slideTo (p, slider, value) {
   const { box, min, max, thumb, now } = await p.evaluate(([selector, rem]) => {
@@ -23,9 +22,7 @@ export async function slideTo (p, slider, value) {
   await p.mouse.click(xOf(value), y)
 }
 
-// Attack 17, for any script's panel slider.
-// Drags `slider` across its track, presses a tool hotkey mid-drag and releases elsewhere. The drag ends: the new tool stays current, the saved value
-// under `key` is the one the slider shows, and once `returnToTool()` brings the script's tool back the slider answers a click and keeps no focus.
+// Attack 17: drags `slider`, presses a tool hotkey mid-drag and releases elsewhere; the drag must end. `key` is the slider's saved setting.
 /**
  * @param {import('playwright').Page} p
  * @param {{ slider: string, key: string, tool: () => unknown, returnToTool: () => unknown, errors: string[], sliders: string }} options

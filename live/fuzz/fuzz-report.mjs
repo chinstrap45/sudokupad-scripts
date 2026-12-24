@@ -1,7 +1,5 @@
-// The fuzz run's report: the lines a run prints for its verdict, and the verdict read back from them. The format is written here and parsed here, so a
-// reword cannot break a reader without `fuzz-report.test.mjs` (a round trip) failing.
+// The lines a fuzz run prints for its verdict, and the verdict read back from them. Written and parsed here, so a reword that breaks a reader fails `fuzz-report.test.mjs` (a round trip).
 
-// The lines of a verdict, from `fuzz()`'s result and the seconds the run took.
 /**
  * @param {any} r `fuzz()`'s result
  * @param {number} seconds
