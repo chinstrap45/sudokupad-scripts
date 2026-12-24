@@ -10,7 +10,7 @@ one file (the **A script built from `src/`** bullet), and shared code lives in `
   `docs/agents/promotion.md`.
   **Prod branch**: `main`
 - **Site and hosting**: before you change `site/`, a picture, a slideshow or the hosting: read `docs/agents/site.md`. `site/` is
-  the static homepage and one details page per script that has one.
+  the static homepage and one details page per script, with one side menu.
 - **`docs/research/`**: research notes, screenshots and frozen scratch. Before you add or move a note: read `docs/research/README.md`,
   which says where each kind goes and indexes every note; `test/doc-paths.test.js` fails when a path named there or in this file is missing.
 - **Tests**: unit tests are in `test/` (`test/<script name>.test.js`), each shared module's in `lib/<name>.test.js`, and live tests in
@@ -100,8 +100,8 @@ Before you write or review code: read `CODING_STANDARDS.md`.
 
 - **Shell**: `npm test` runs `shellcheck -S error` over the tracked `*.sh` (`test/shellcheck.test.js`); a missing `shellcheck` fails it.
 - **Seam**: `npm test` (`node --test`), against each script's pure functions (`test/`), each shared module's (`lib/*.test.js`),
-  the live harness's helper tests (`live/**/*.test.mjs`) and every page in `site/` (`test/site.test.js`: every script has an
-  install link on the homepage; `build-site.js` leaves a `DEV_SCRIPTS` one off the prod site)
+  the live harness's helper tests (`live/**/*.test.mjs`) and every page in `site/` (`test/site.test.js`: every script is in the
+  side menu and the homepage's `<link>` list; `build-site.js` leaves a `DEV_SCRIPTS` one off the prod site)
 - **Narrowed**: `npm test && npm run test:live:changed -- --changed origin/dev`
 - **Listing**: `node live/changed.mjs --list --changed origin/dev`
 - **Slice**: `npm test && npm run lint && npm run test:live:scripts -- --changed origin/dev`

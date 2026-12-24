@@ -79,9 +79,10 @@ describe('Penpa+ Redirect', () => {
 describe('Penpa+ Redirect\'s header', () => {
   const header = fs.readFileSync(path.join(__dirname, '..', 'src', 'penpa-redirect', 'header.txt'), 'utf8')
 
-  // Tampermonkey knows a script by its @namespace and @name: another of either installs as a second script beside the copy from penpa-edit.
-  it('keeps the @name and @namespace the copies installed from penpa-edit have, at a version above their last', () => {
-    assert.equal(headerField(header, 'name'), 'Penpa+ to ChinStrap')
+  // The copies from penpa-edit are "Penpa+ to ChinStrap" in this @namespace, and update to this name through the handover there
+  // (docs/adr/0017-penpa-redirect-moves-here-from-penpa-edit.md).
+  it('has the name the site gives it, and the @namespace of the copies installed from penpa-edit, at a version above their last', () => {
+    assert.equal(headerField(header, 'name'), 'Penpa+ Redirect')
     assert.equal(headerField(header, 'namespace'), 'https://github.com/chinstrap45/penpa-edit')
     assert.ok(compareVersions(headerVersion(header), '1.5.0') > 0, `${headerVersion(header)} is not above 1.5.0`)
   })

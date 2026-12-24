@@ -1,11 +1,11 @@
 'use strict'
 // Writes the folder GitHub Pages deploys: node build-site.js <prod checkout> <dev checkout> <out folder>
-// prod's site/ at the root without any DEV_SCRIPTS entry or that script's own details page, and under dev/ dev's site/ with a dev copy of every published script (#1529).
+// prod's site/ at the root without any DEV_SCRIPTS script's menu line, homepage <link> or own details page, and under dev/ dev's site/ with a dev copy of every published script (#1529).
 const crypto = require('node:crypto')
 const fs = require('node:fs')
 const path = require('node:path')
 const { execFileSync, spawnSync } = require('node:child_process')
-const { RAW, TAG_LENGTH, mapPictures, repoPicture, rewritePages } = require('./site-pages.js')
+const { RAW, TAG_LENGTH, MENU_BLOCK, mapPictures, pageOf, repoPicture, rewritePages } = require('./site-pages.js')
 const { parseChangelogLines } = require('./changelog-check.js')
 const { escapeHtml } = require('./lib/basics.js')
 const { nameOf } = require('./script-registry.js')
@@ -16,9 +16,12 @@ const DEV_RAW = RAW.replace(/main\/$/, 'dev/')
 const SUFFIX = ' (dev)'
 const NOINDEX = '<meta name="robots" content="noindex">'
 const HEADER = /^\/\/ ==UserScript==$[\s\S]*?^\/\/ ==\/UserScript==$/m
-// The dev homepage's warning sticker, a box of its own under the title's card with a caution-tape edge (Chris, 2026-12-19, bringing
-// back the old dev page's sticker in place of designer audit 3.4's one sentence; no "made for testing", which is not so).
+// The dev homepage's warning, at the top of the overview with a caution-tape edge (Chris, 2026-12-19, bringing back the old dev page's
+// sticker in place of designer audit 3.4's one sentence; no "made for testing", which is not so).
 const DEV_WARNING = '<p class="warning">⚠️ These scripts are in development: they can break at any time and change without notice. They aren\'t made or supported by SudokuPad or Logic Masters.</p>'
+const SCRIPT_LINK = /^<link rel="alternate" href="([^"]*)">\n/gm
+const MAIN = /<main\b[^>]*>/
+// A script's entry on the homepage before the side menu (#1939): prod is built from a main that still has it until the next promotion.
 const ROW = /[ \t]*<section class="row[\s\S]*?<\/section>\n?/g
 
 const registryOf = (checkout) => require(path.resolve(checkout, 'script-registry.js'))
@@ -67,25 +70,26 @@ function penpaDevCopy (file, source, needsName) {
 const DEV_COPIES = { 'penpa-redirect.user.js': penpaDevCopy }
 const devCopyOf = (file, source, needsName) => (DEV_COPIES[file] ?? devCopy)(file, source, needsName)
 
-// A script's own details page, which a DEV_SCRIPTS script has no prod copy of (#1938): details pages are named for their script's file.
-const ownPage = (file) => file.replace(/\.user\.js$/, '.html')
+const withoutMenuLines = (html, scripts) => html.replace(MENU_BLOCK, (menu) => menu.split('\n').filter((line) => !scripts.some((file) => line.includes(`href="${pageOf(file)}"`))).join('\n'))
 
 function prodPage (html, devScripts) {
-  const links = devScripts.map((file) => `${RAW}${file}"`)
-  const text = html.replace(ROW, (row) => links.some((link) => row.includes(link)) ? '' : row)
-  const problems = devScripts.filter((file) => text.includes(`/${file}"`)).map((file) => `names ${file}, a DEV_SCRIPTS script, outside a homepage row`)
+  const links = devScripts.map((file) => `${RAW}${file}`)
+  const text = withoutMenuLines(html, devScripts)
+    .replace(SCRIPT_LINK, (line, link) => links.includes(link) ? '' : line)
+    .replace(ROW, (row) => links.some((link) => row.includes(`${link}"`)) ? '' : row)
+  const problems = devScripts.filter((file) => text.includes(`/${file}"`)).map((file) => `names ${file}, a DEV_SCRIPTS script, outside its homepage <link>`)
   // The details page the prod site leaves off (#1938), linked by its relative name.
-  for (const file of devScripts) if (text.includes(`"${ownPage(file)}`)) problems.push(`links ${ownPage(file)}, the details page of ${file}, a DEV_SCRIPTS script, outside a homepage row`)
+  for (const file of devScripts) if (text.includes(`"${pageOf(file)}`)) problems.push(`links ${pageOf(file)}, the details page of ${file}, a DEV_SCRIPTS script, outside the side menu`)
   return { text, problems }
 }
 
 function devPage (html, files, name) {
   const home = name === 'index.html'
-  if (home && !html.includes('</header>')) return { text: html, problems: ['has no header to put the dev warning under'] }
+  if (home && !MAIN.test(html)) return { text: html, problems: ['has no <main> to put the dev warning in'] }
   let text = files.reduce((page, file) => page.replaceAll(`"${RAW}${file}"`, `"${file}"`), html).replaceAll(RAW, DEV_RAW)
   if (!text.includes('<head>')) return { text, problems: ['has no <head> to take the noindex line'] }
   if (!text.includes(NOINDEX)) text = text.replace('<head>', `<head>\n${NOINDEX}`)
-  if (home) text = text.replace('</header>', `</header>\n  ${DEV_WARNING}`)
+  if (home) text = text.replace(MAIN, (tag) => `${tag}\n  ${DEV_WARNING}`)
   return { text, problems: [] }
 }
 
@@ -187,18 +191,34 @@ function changelogScripts (checkout) {
 // One site's changelog page, its DEV_SCRIPTS left out when `leaveOut` names them.
 function changelogFor (checkout, leaveOut) {
   const { scripts, fileByName } = changelogScripts(checkout)
-  return changelogPage(changelogEntries(checkout, fileByName, leaveOut), scripts.filter(([file]) => !leaveOut.includes(file)))
+  return changelogPage(changelogEntries(checkout, fileByName, leaveOut), scripts.filter(([file]) => !leaveOut.includes(file)), menuOf(checkout, leaveOut))
+}
+
+// The side menu as the checkout's own homepage has it, with no line marked, since the changelog page is not in it. Undefined for a main
+// from before the side menu (#1939), which has a row per script and whose style.css has no rules for the menu, until the next promotion;
+// any other homepage without the block stops the build.
+function menuOf (checkout, leaveOut) {
+  const home = fs.readFileSync(path.join(checkout, 'site', 'index.html'), 'utf8')
+  const menu = home.match(MENU_BLOCK)?.[0]
+  if (menu === undefined) {
+    if (home.search(ROW) !== -1) return undefined
+    throw new Error(`site/index.html of ${checkout} has no <!-- menu --> block for the changelog page's side menu`)
+  }
+  return withoutMenuLines(menu.replace(' aria-current="page"', ''), leaveOut)
 }
 
 const stemOf = (file) => file.replace(/\.user\.js$/, '')
 
 // The page frame is built here and not kept in site/: site/ holds only pages a person writes, and this one is filled from the history. `#<script file stem>` opens it filtered.
-function changelogPage (entries, scripts) {
+function changelogPage (entries, scripts, menu) {
   const dates = [...new Set(entries.map((entry) => entry.date))]
   const body = dates.length === 0
     ? '  <p>Nothing is listed here yet.</p>\n'
     : dates.map((date) => `  <h2>${date}</h2>\n  <ul class="changelog">\n${entries.filter((entry) => entry.date === date).map((entry) => `    <li data-script="${stemOf(entry.file)}"><strong>${escapeHtml(entry.name)}</strong> ${escapeHtml(entry.text)}</li>`).join('\n')}\n  </ul>\n`).join('')
   const filters = ['<a href="changelog.html" data-filter="">All</a>', ...scripts.map(([file, name]) => `<a href="changelog.html#${stemOf(file)}" data-filter="${stemOf(file)}">${escapeHtml(name)}</a>`)].join('\n    ')
+  const [open, close] = menu
+    ? [`<body>\n<div class="page">\n${menu}\n  <main class="details">`, '\n  </main>\n</div>']
+    : ['<body class="details">\n  <p class="back"><a href="index.html">&larr; All scripts</a></p>', '']
   return `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -212,13 +232,12 @@ function changelogPage (entries, scripts) {
 <link rel="preload" href="Nunito.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="style.css">
 </head>
-<body class="details">
-  <p class="back"><a href="index.html">&larr; All scripts</a></p>
+${open}
   <h1>Changelog</h1>
   <p class="filters">
     ${filters}
   </p>
-${body}  <footer><a href="index.html">&larr; All scripts</a> &middot; <a href="https://github.com/chinstrap45/sudokupad-scripts">Source on GitHub</a><br>Questions, bugs or suggestions? Message me on Discord: <a href="https://discord.com/users/184770560356646923">@ChinStrap</a></footer>
+${body}  <footer><a href="https://github.com/chinstrap45/sudokupad-scripts">Source on GitHub</a><br>Questions, bugs or suggestions? Message me on Discord: <a href="https://discord.com/users/184770560356646923">@ChinStrap</a></footer>${close}
   <script>
     function filterChangelog () {
       var stem = location.hash.slice(1)
@@ -241,7 +260,7 @@ function buildSite (prod, dev, out) {
   const files = publishedScriptFiles()
   // Every copy is made before anything is written, so a script that stops the build leaves no half-built folder.
   const copies = files.map((file) => [file, devCopyOf(file, fs.readFileSync(path.join(dev, file), 'utf8'), !OTHER_SITE_SCRIPTS.includes(file))])
-  copySite(prod, out, PROD_PAGES, (html) => prodPage(html, prodDevScripts), prodDevScripts.map(ownPage))
+  copySite(prod, out, PROD_PAGES, (html) => prodPage(html, prodDevScripts), prodDevScripts.map(pageOf))
   copySite(dev, path.join(out, 'dev'), DEV_PAGES, (html, name) => devPage(html, files, name))
   fs.writeFileSync(path.join(out, 'changelog.html'), changelogFor(prod, prodDevScripts))
   fs.writeFileSync(path.join(out, 'dev', 'changelog.html'), devPage(changelogFor(dev, []), files, 'changelog.html').text)

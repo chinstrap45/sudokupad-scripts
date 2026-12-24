@@ -1,4 +1,4 @@
-// Takes docs/research/penpa-redirect/penpa-redirect.png, the picture on the homepage's Penpa+ Redirect entry: ChinStrap's
+// Takes docs/research/penpa-redirect/penpa-redirect.png, the picture on the Penpa+ Redirect page: ChinStrap's
 // Penpa+ solve page (chinstrap45.github.io/penpa-edit/solve.html), where a redirected link opens. The puzzle is the Sudoku
 // 9x9 from that site's own review gallery (gallery-puzzles.js), so the picture shows what the page is reviewed with.
 // Run from the repo root: node docs/research/penpa-redirect/penpa-redirect-screenshot.mjs

@@ -3,7 +3,7 @@
 One line per note: title, date, the question and the verdict. A note sits in the folder of what it is about: SudokuPad itself at
 the top of `docs/research/`, one script's notes in that script's folder, the repo's own tooling (fuzz, Tampermonkey, shared code,
 hosting) in `docs/research/tooling/`, the site's own mockups in `docs/research/site/`, and a planned feature's research in its own
-folder (`docs/research/setter-hints/`). Paths below are from the repo root;
+folder (`docs/research/setter-hints/`, `docs/research/sudokumaker/`). Paths below are from the repo root;
 `test/doc-paths.test.js` fails when one is missing. A note that is `see`-linked to another chains or overlaps with it.
 
 ## SudokuPad itself
@@ -150,9 +150,9 @@ the first version.
   `sort=zufall` is not random. Ignore, Stop observing and the search's batch actions are plain `GET` links to
   the site's `listen.php?list=…` (`aktion=add`, `delete`, `massadd`, `massdel`).
 
-`docs/research/logic-masters-list-tools/logic-masters-list-tools-screenshot.mjs` takes the picture on the homepage entry, which only the dev site keeps, from made-up pages, and three beside it that its details page shows:
-`docs/research/logic-masters-list-tools/corner-closed.png`, `docs/research/logic-masters-list-tools/inline-add.png` and
-`docs/research/logic-masters-list-tools/manage-lists.png`.
+`docs/research/logic-masters-list-tools/logic-masters-list-tools-screenshot.mjs` takes the four pictures its details page shows, which only the dev site has, from made-up pages:
+`docs/research/logic-masters-list-tools/logic-masters-list-tools.png`, `docs/research/logic-masters-list-tools/corner-closed.png`,
+`docs/research/logic-masters-list-tools/inline-add.png` and `docs/research/logic-masters-list-tools/manage-lists.png`.
 
 ### Pen Tool Extras
 
@@ -235,7 +235,7 @@ Includes No Tab Letters, once its own script.
   Board text above the real board's first row set up the same way, at Halo size 6 px, Halo strength 85% and both mark sizes 120%.
 
 - `docs/research/puzzle-history/puzzle-history-list-screenshot.mjs` — Takes `docs/research/puzzle-history/puzzle-history-list.png`, the
-  homepage's picture of the list, of four invented puzzles (#1891).
+  site's picture of the list, of four invented puzzles (#1891).
 
 ## Co-op room
 
@@ -270,6 +270,12 @@ Research for the setter-hints map (#1167): a format for a setter's own progressi
   Verdict: a custom `metadata` key survives `scl` and `fpuz` and is readable by a script but drawn nowhere. Any `scl` or `fpuz`
   body of 1000 or more characters becomes a short link that anyone can read back. Read from 0.616.0, some run; the probe is
   `docs/research/setter-hints/what-a-puzzle-link-can-carry-probe.mjs`.
+
+## Planned: scripts for SudokuMaker
+
+- `docs/research/sudokumaker/linked-cosmetics-prior-art.md` — How others link a custom constraint's cells to a drawing in SudokuMaker (2026-12-24).
+  Both directions exist: SudokuBank and WiggelMc fill the cells from the drawing, and export hooks draw from the cells. No script was found that draws
+  live from the cells. Undo is the main trap (modeled, not run live).
 
 ## Designer audit
 
@@ -350,6 +356,8 @@ Research for the setter-hints map (#1167): a format for a setter's own progressi
 - `docs/research/site/site-preview-card-screenshot.mjs` — The homepage's link-preview card (2026-11-23, #1151). Takes
   `docs/research/site/site-preview-card.png` (1200×630): the title and the first slides of Pen Tool Extras, Text Anywhere
   and Color by Digit, cropped tight; also a 400 px copy to check it.
+- `docs/research/site/site-homepage-compare-screenshot.mjs` — The two pictures the homepage's divider compares (2026-12-24, #1939): one
+  made-up board without scripts, then with five on. Run it again when one of the five changes what they show.
 - `docs/research/site/chinstrap-theme/README.md` — The ChinStrap theme mockup (2026-11-10). The site restyled in the look of
   Chris's stream, as approved in round 14 of the mockup loop; `theme.css` is the spec the build folded into `site/style.css`.
 
@@ -359,7 +367,6 @@ The pages of `site/` name these by repo path, and the site builder copies them i
 with the pages and `site/slideshows.json` that name it.
 Every path:
 
-- `docs/research/adjustable-grid-labels/adjustable-grid-labels-lead.png`
 - `docs/research/adjustable-grid-labels/adjustable-grid-labels-slide-1-plain.png`
 - `docs/research/adjustable-grid-labels/adjustable-grid-labels-slide-2-menu.png`
 - `docs/research/adjustable-grid-labels/adjustable-grid-labels-slide-3-pick.png`
@@ -367,7 +374,6 @@ Every path:
 - `docs/research/adjustable-grid-labels/adjustable-grid-labels-slide-5-letters.png`
 - `docs/research/auto-rules-resizer/auto-rules-resizer.png`
 - `docs/research/auto-color-cells/auto-color-cells-dialog-annotated.png`
-- `docs/research/auto-color-cells/auto-color-cells-lead.png`
 - `docs/research/auto-color-cells/auto-color-cells-slide-1-start.png`
 - `docs/research/auto-color-cells/auto-color-cells-slide-2-type.png`
 - `docs/research/auto-color-cells/auto-color-cells-slide-3-marks.png`
@@ -376,7 +382,6 @@ Every path:
 - `docs/research/auto-color-cells/auto-color-cells-slide-8-menu.png`
 - `docs/research/auto-color-cells/auto-color-cells-slide-9-modular.png`
 - `docs/research/dark-page/dark-page-color.png`
-- `docs/research/dark-page/dark-page-split.png`
 - `docs/research/dark-page/dark-page.png`
 - `docs/research/logic-masters-list-tools/corner-closed.png`
 - `docs/research/logic-masters-list-tools/inline-add.png`
@@ -385,7 +390,6 @@ Every path:
 - `docs/research/logic-masters-puzzle-preview/logic-masters-puzzle-preview.png`
 - `docs/research/penpa-redirect/penpa-redirect.png`
 - `docs/research/puzzle-history/puzzle-history-list.png`
-- `docs/research/pen-tool-extras/pen-tool-extras-lead.png`
 - `docs/research/pen-tool-extras/pen-tool-extras-panel-annotated.png`
 - `docs/research/pen-tool-extras/pen-tool-extras-slide-1-color.png`
 - `docs/research/pen-tool-extras/pen-tool-extras-slide-1-color.webp`
@@ -404,10 +408,11 @@ Every path:
 - `docs/research/pen-tool-extras/pen-tool-extras-slide-8-center.png`
 - `docs/research/pen-tool-extras/pen-tool-extras-slide-9-thickness.png`
 - `docs/research/pen-tool-extras/pen-tool-extras-slide-9-thickness.webp`
+- `docs/research/site/site-homepage-with.png`
+- `docs/research/site/site-homepage-without.png`
 - `docs/research/site/site-preview-card.png`
 - `docs/research/text-anywhere/text-anywhere-formatting-raw.png`
 - `docs/research/text-anywhere/text-anywhere-formatting.png`
-- `docs/research/text-anywhere/text-anywhere-lead.png`
 - `docs/research/text-anywhere/text-anywhere-panel-annotated.png`
 - `docs/research/text-anywhere/text-anywhere-slide-1-type.png`
 - `docs/research/text-anywhere/text-anywhere-slide-2-format.png`
