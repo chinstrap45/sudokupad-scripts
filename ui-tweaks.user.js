@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad UI Tweaks
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.1.168
+// @version      0.1.169
 // @author       ChinStrap
 // @description  Small changes to SudokuPad, each chosen in a settings dialog.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/ui-tweaks.html
@@ -96,6 +96,7 @@ var __exports = (() => {
     saveOptions: () => saveOptions,
     screenToMap: () => screenToMap,
     setLetterModeUnder: () => setLetterModeUnder,
+    sizeText: () => sizeText,
     snapToGrid: () => snapToGrid,
     steppedIndex: () => steppedIndex,
     wheelDelta: () => wheelDelta,
@@ -1314,7 +1315,11 @@ ${stack}`;
   var MARK_HALO_SIZES = stepsOf(SIZE_RANGES.markHalo);
   var MARK_HALO_KEY = "UiTweaks_markHalo";
   var MARK_HALO_DEFAULT = 0;
-  var sizeText = (name, value) => name === MARK_WEIGHT ? value === MARK_WEIGHT_DEFAULT ? "Off" : `${value / 100} px` : name === MINIMAP_SIZE || name === MARK_HALO && value !== MARK_HALO_DEFAULT ? `${value} px` : name === MARK_HALO ? "Off" : `${value}%`;
+  var sizeText = (name, value) => {
+    if (name === MARK_WEIGHT) return value === MARK_WEIGHT_DEFAULT ? "Off" : `${value / 100} px`;
+    if (name === MARK_HALO) return value === MARK_HALO_DEFAULT ? "Off" : `${value} px`;
+    return name === MINIMAP_SIZE ? `${value} px` : `${value}%`;
+  };
   var savedMarkHalo = (data) => MARK_HALO_SIZES.includes(data) ? data : void 0;
   var HALO_STRENGTH = "haloStrength";
   var HALO_STRENGTH_LABEL = "Halo strength";
@@ -1338,6 +1343,7 @@ ${stack}`;
   var MARK_WEIGHT_LABEL = "Mark weight";
   var MARK_WEIGHTS = stepsOf(SIZE_RANGES.markWeight);
   var MARK_WEIGHT_DEFAULT = 0;
+  var markWeightPx = (options) => options[MARK_WEIGHT] / 100;
   var MARK_WEIGHT_KEY = "UiTweaks_markWeight";
   var savedMarkWeight = (data) => MARK_WEIGHTS.includes(data) ? data : void 0;
   var MINIMAP_SIZE = "minimapSize";
@@ -1507,18 +1513,24 @@ ${group} { opacity: ${strength / 100}; }`;
   var MARK_GROUPS = ["cell-candidates", "cell-pencilmarks"];
   var CENTER_INK = "var(--puzzle-candidate, #000)";
   var CORNER_INK = "var(--puzzle-pencilmark, #000)";
+  var BOARD_MARK_COLORS = [
+    [["#svgrenderer #cell-candidates .cell-candidate .given"], "var(--puzzle-givenCandidate, #000)"],
+    [["#svgrenderer #cell-pencilmarks text.cell-pencilmark.givenCornermark"], "var(--puzzle-givenCornermark, #000)"],
+    [[".setting-checkpencilmarks #svgrenderer #cell-candidates .conflict", ".setting-checkpencilmarks #svgrenderer #cell-pencilmarks .conflict"], "var(--puzzle-pencilmarkerror)"]
+  ];
   var haloWeightCss = (selectors, size, weight) => weight ? `
-${selectors.join(", ")} { stroke-width: ${size + weight / 100}px !important; }` : "";
-  function markWeightCss(weight, { center = "#svgrenderer #cell-candidates text.cell-candidate", corner = "#svgrenderer #cell-pencilmarks text.cell-pencilmark", conflicts = [".setting-checkpencilmarks #svgrenderer #cell-candidates .conflict", ".setting-checkpencilmarks #svgrenderer #cell-pencilmarks .conflict"] } = {}) {
+${selectors.join(", ")} { stroke-width: ${size + weight}px !important; }` : "";
+  function markWeightCss(weight, { center = "#svgrenderer #cell-candidates text.cell-candidate", corner = "#svgrenderer #cell-pencilmarks text.cell-pencilmark", colors = BOARD_MARK_COLORS } = {}) {
     if (!weight) return false;
-    const look = (ink) => `stroke: ${ink} !important; stroke-width: ${weight / 100}px !important; stroke-linejoin: round !important; stroke-linecap: round !important;`;
+    const look = (ink) => `stroke: ${ink} !important; stroke-width: ${weight}px !important; stroke-linejoin: round !important; stroke-linecap: round !important;`;
     return [
       `${center} { ${look(CENTER_INK)} }`,
       `${corner} { ${look(CORNER_INK)} }`,
-      ...conflicts.length ? [`${conflicts.join(", ")} { stroke: var(--puzzle-pencilmarkerror) !important; }`] : []
+      ...colors.map(([selectors, ink]) => `${selectors.join(", ")} { stroke: ${ink} !important; }`)
     ].join("\n");
   }
   var CELL_WIDTH = 70.59;
+  var BOARD_CELL = 64;
   var CENTER_MARK_WIDTHS = { 1: 12.13, 2: 24.27, 3: 36.4, 4: 48.53, 5: 60.67, 6: 59.56, 7: 62.49, 8: 63.56, 9: 62.51, 10: 66.18 };
   var LARGE_CENTER_MARK_WIDTHS = { ...CENTER_MARK_WIDTHS, 1: 13.24, 2: 26.47, 3: 39.71, 4: 52.94, 5: 66.18, 9: 59.56 };
   var FIREFOX_CENTER_MARK_WIDTHS = { 1: 11.92, 2: 23.83, 3: 35.75, 4: 47.67, 5: 59.56, 6: 57.83, 7: 62.63, 8: 63.58, 9: 62.63, 10: 64.62 };
@@ -1531,12 +1543,12 @@ ${selectors.join(", ")} { stroke-width: ${size + weight / 100}px !important; }` 
       /** @type {keyof typeof CENTER_MARK_WIDTHS} */
       count
     ];
-    return Math.min(percent / 100, Math.floor((CELL_WIDTH - weight) / width * 100) / 100);
+    return Math.min(percent / 100, Math.floor((CELL_WIDTH - weight * CELL_WIDTH / BOARD_CELL) / width * 100) / 100);
   }
   function centerMarkCss(percent, { cls = ".cell-candidate", scope = "", always = false, weight = 0 } = {}) {
     if (percent === MARK_SIZE_DEFAULT && !always) return false;
     const at = (large) => `${large ? ".setting-largedigits " : ""}${scope ? `${scope} ` : ""}${cls}`;
-    const rule = (count, size, large) => `${at(large)}[data-count="${count}"] { font-size: calc(${size} * ${centerMarkScale(percent, count, large, void 0, weight)}) !important; }`;
+    const rule = (count, size, large) => `${at(large)}[data-count="${count}"] { font-size: calc(${size} * ${centerMarkScale(percent, count, large, isFirefox(), weight)}) !important; }`;
     const counts = [1, 2, 3, 4, 5];
     return [
       `${at(false)} { font-size: calc(1.2rem * ${percent / 100}) !important; }`,
@@ -1554,9 +1566,9 @@ ${selectors.join(", ")} { stroke-width: ${size + weight / 100}px !important; }` 
   var NO_PUZZLE_FONT = 'body:not([class*="puzzlefont-"])';
   var digitSizeCss = (percent, { classes = [`${NO_PUZZLE_FONT} .cell-given`, `${NO_PUZZLE_FONT} .cell-value`], scope = "", always = false } = {}) => (percent !== DIGIT_SIZE_DEFAULT || always) && `${classes.map((cls) => `${scope ? `${scope} ` : ""}${cls}`).join(", ")} { font-size: calc(3rem * ${percent / 100}) !important; }`;
   function buildCss(options) {
-    return [options.hideSelect && HIDE_SELECT_CSS, options.wrapButtons && BOTTOM_ROW_CSS, haloCss(options[MARK_HALO], options[HALO_STRENGTH], options[MARK_WEIGHT]), markWeightCss(options[MARK_WEIGHT]), digitSizeCss(options[DIGIT_SIZE]), centerMarkCss(options[CENTER_MARK_SIZE], { weight: (options[MARK_WEIGHT] || 0) / 100 }), cornerMarkCss(options[CORNER_MARK_SIZE])].filter(Boolean).join("\n");
+    return [options.hideSelect && HIDE_SELECT_CSS, options.wrapButtons && BOTTOM_ROW_CSS, haloCss(options[MARK_HALO], options[HALO_STRENGTH], markWeightPx(options)), markWeightCss(markWeightPx(options)), digitSizeCss(options[DIGIT_SIZE]), centerMarkCss(options[CENTER_MARK_SIZE], { weight: markWeightPx(options) }), cornerMarkCss(options[CORNER_MARK_SIZE])].filter(Boolean).join("\n");
   }
-  var buildHaloCss = (options) => haloCss(options[MARK_HALO], options[HALO_STRENGTH], options[MARK_WEIGHT]) || "";
+  var buildHaloCss = (options) => haloCss(options[MARK_HALO], options[HALO_STRENGTH], markWeightPx(options)) || "";
   var buildBoardCss = (options) => buildCss({ ...options, [MARK_HALO]: 0 });
 
   // src/ui-tweaks/minimap.js
@@ -2106,11 +2118,11 @@ ${selectors.join(", ")} { stroke-width: ${size + weight / 100}px !important; }` 
       `${scope} .sample-candidate { fill: var(--puzzle-candidate, #000); }`,
       `${scope} .sample-pencilmark { fill: var(--puzzle-pencilmark, #000); }`,
       `${scope} .sample-label { font-size: 13px; text-anchor: start; }`,
-      markWeightCss(options[MARK_WEIGHT], { center: `${scope} .sample-candidate`, corner: `${scope} .sample-pencilmark`, conflicts: [] }),
-      centerMarkCss(options[CENTER_MARK_SIZE], { cls: ".sample-candidate", scope, always: true, weight: (options[MARK_WEIGHT] || 0) / 100 }),
+      markWeightCss(markWeightPx(options), { center: `${scope} .sample-candidate`, corner: `${scope} .sample-pencilmark`, colors: [] }),
+      centerMarkCss(options[CENTER_MARK_SIZE], { cls: ".sample-candidate", scope, always: true, weight: markWeightPx(options) }),
       cornerMarkCss(options[CORNER_MARK_SIZE], { cls: ".sample-pencilmark", scope, always: true }),
       halo && `${scope} text { stroke: none !important; }
-${haloStrokeCss(`${scope} .${HALO_CLASS}`, halo, options[HALO_STRENGTH])}${haloWeightCss([`${scope} .${HALO_CLASS} .sample-candidate`, `${scope} .${HALO_CLASS} .sample-pencilmark`], halo, options[MARK_WEIGHT])}`
+${haloStrokeCss(`${scope} .${HALO_CLASS}`, halo, options[HALO_STRENGTH])}${haloWeightCss([`${scope} .${HALO_CLASS} .sample-candidate`, `${scope} .${HALO_CLASS} .sample-pencilmark`], halo, markWeightPx(options))}`
     ].filter(Boolean).join("\n");
   }
   function sampleBoardSvg(options, { compactMarks = false } = {}) {
@@ -2550,7 +2562,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
   }
 
   // src/ui-tweaks/ui-tweaks.js
-  var VERSION = "0.1.168";
+  var VERSION = "0.1.169";
   var pageSkips = {};
   var FEATURES = {
     saved: { label: "saved options", needs: { "Framework.getData": "function" } },

@@ -34,7 +34,11 @@ export const MARK_HALO_SIZES = stepsOf(SIZE_RANGES.markHalo)
 const MARK_HALO_KEY = 'UiTweaks_markHalo'
 export const MARK_HALO_DEFAULT = 0
 // The readout beside a size slider: Halo size and the minimap's in px (the halo's also Off), Mark weight in px (also Off), the rest in percent.
-export const sizeText = (name, value) => (name === MARK_WEIGHT ? (value === MARK_WEIGHT_DEFAULT ? 'Off' : `${value / 100} px`) : name === MINIMAP_SIZE || (name === MARK_HALO && value !== MARK_HALO_DEFAULT) ? `${value} px` : name === MARK_HALO ? 'Off' : `${value}%`)
+export const sizeText = (name, value) => {
+  if (name === MARK_WEIGHT) return value === MARK_WEIGHT_DEFAULT ? 'Off' : `${value / 100} px`
+  if (name === MARK_HALO) return value === MARK_HALO_DEFAULT ? 'Off' : `${value} px`
+  return name === MINIMAP_SIZE ? `${value} px` : `${value}%`
+}
 const savedMarkHalo = (data) => (MARK_HALO_SIZES.includes(data) ? data : undefined)
 
 // How solid the halo is, in percent: the alpha of its color.
@@ -64,6 +68,8 @@ export const MARK_WEIGHT = 'markWeight'
 export const MARK_WEIGHT_LABEL = 'Mark weight'
 export const MARK_WEIGHTS = stepsOf(SIZE_RANGES.markWeight)
 export const MARK_WEIGHT_DEFAULT = 0
+/** @param {Record<string, any>} options the weight in px */
+export const markWeightPx = (options) => options[MARK_WEIGHT] / 100
 const MARK_WEIGHT_KEY = 'UiTweaks_markWeight'
 const savedMarkWeight = (data) => (MARK_WEIGHTS.includes(data) ? data : undefined)
 

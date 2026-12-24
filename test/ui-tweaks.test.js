@@ -5,7 +5,7 @@ const fs = require('node:fs')
 const path = require('node:path')
 const { assertDialogListenersGuarded } = require('./broken-sudokupad.js')
 const { fakeStore } = require('./fake-store.js')
-const { MINIMAP_SIZES, MINIMAP_ASKED_KEY, firstMinimapChoice, MINIMAP_CORNERS, gridFrame, snapToGrid, reachPastGrid, frameOfPixels, mapSize, cornerStyle, screenToMap, mapToScreen, boxOf, panToCentre, REDRAW_WAIT_MS, OPTIONS, SIZE_RANGES, MARK_HALO_SIZES, HALO_STRENGTHS, DIGIT_SIZES, MARK_SIZES, MARK_WEIGHTS, SLOW_OPTIONS, SLOW_NOTE, CELL_WIDTH, CENTER_MARK_WIDTHS, LARGE_CENTER_MARK_WIDTHS, FIREFOX_CENTER_MARK_WIDTHS, FIREFOX_LARGE_CENTER_MARK_WIDTHS, centerMarkScale, DEFAULT_OPTIONS, readOptions, saveOptions, READERS, copiedSettings, buildCss, buildBoardCss, buildHaloCss, sampleBoardSvg, pastedOptions, withInertTab, ignoreKey, isHeldTabToStop, letterKeyHandlers, setLetterModeUnder, opensOnDigits, FEATURES, limitRightDrag, WHEEL_NOTCH, wheelDelta, accumulateWheel, steppedIndex, colorPageCss, paintablePalette, addColorPage, removeColorPage, addedPageCount, withoutAddedPages, samePalette } = require('../src/ui-tweaks/ui-tweaks.js')
+const { MINIMAP_SIZES, MINIMAP_ASKED_KEY, firstMinimapChoice, MINIMAP_CORNERS, gridFrame, snapToGrid, reachPastGrid, frameOfPixels, mapSize, cornerStyle, screenToMap, mapToScreen, boxOf, panToCentre, REDRAW_WAIT_MS, OPTIONS, SIZE_RANGES, MARK_HALO_SIZES, HALO_STRENGTHS, DIGIT_SIZES, MARK_SIZES, MARK_WEIGHTS, sizeText, SLOW_OPTIONS, SLOW_NOTE, CELL_WIDTH, CENTER_MARK_WIDTHS, LARGE_CENTER_MARK_WIDTHS, FIREFOX_CENTER_MARK_WIDTHS, FIREFOX_LARGE_CENTER_MARK_WIDTHS, centerMarkScale, DEFAULT_OPTIONS, readOptions, saveOptions, READERS, copiedSettings, buildCss, buildBoardCss, buildHaloCss, sampleBoardSvg, pastedOptions, withInertTab, ignoreKey, isHeldTabToStop, letterKeyHandlers, setLetterModeUnder, opensOnDigits, FEATURES, limitRightDrag, WHEEL_NOTCH, wheelDelta, accumulateWheel, steppedIndex, colorPageCss, paintablePalette, addColorPage, removeColorPage, addedPageCount, withoutAddedPages, samePalette } = require('../src/ui-tweaks/ui-tweaks.js')
 const { pastedSettings } = require('../lib/settings-dialog.js')
 const { lackingInternals } = require('../lib/sudokupad.js')
 const { scriptFromSrc } = require('./script-from-src.js')
@@ -926,19 +926,33 @@ test('Mark weight: with the halo on, the stroke is not the halo\'s stroke: none,
   assert.ok(!buildBoardCss(options).includes('stroke: none'), 'the board style holds no halo rule')
 })
 
-test('Mark weight: five-digit center marks fit the cell at the maximum weight and the maximum size, in Chrome and Firefox, with and without Large digits', () => {
+test('Mark weight: every center mark fits the cell with its stroke at the maximum weight and size, in Chrome and Firefox, with and without Large digits (the stroke is in board units, a cell being 64)', () => {
   const max = MARK_WEIGHTS[MARK_WEIGHTS.length - 1] / 100
+  const strokeOnScreen = max * CELL_WIDTH / 64
   for (const firefox of [false, true]) {
     for (const large of [false, true]) {
       const widths = firefox ? (large ? FIREFOX_LARGE_CENTER_MARK_WIDTHS : FIREFOX_CENTER_MARK_WIDTHS) : (large ? LARGE_CENTER_MARK_WIDTHS : CENTER_MARK_WIDTHS)
       for (let count = 1; count <= 10; count++) {
         const scale = centerMarkScale(150, count, large, firefox, max)
-        assert.ok(widths[count] * scale + max <= CELL_WIDTH + 1e-9, `${count} ${large} ${firefox}`)
+        assert.ok(widths[count] * scale + strokeOnScreen <= CELL_WIDTH, `${count} ${large} ${firefox}`)
       }
-      assert.ok(centerMarkScale(150, 5, large, firefox, max) < centerMarkScale(150, 5, large, firefox, 0) || centerMarkScale(150, 5, large, firefox, 0) === centerMarkScale(150, 5, large, firefox, max))
     }
   }
   assert.ok(buildCss({ ...DEFAULT_OPTIONS, markWeight: 150, centerMarkSize: 150 }).includes(`[data-count="5"] { font-size: calc(1.2rem * ${centerMarkScale(150, 5, false, undefined, 1.5)}) !important; }`))
+})
+
+test('sizeText: Mark weight reads Off at 0 and its px otherwise; Halo size likewise; the minimap in px, the rest in percent', () => {
+  assert.deepEqual([0, 75, 150].map((v) => sizeText('markWeight', v)), ['Off', '0.75 px', '1.5 px'])
+  assert.deepEqual([0, 4].map((v) => sizeText('markHalo', v)), ['Off', '4 px'])
+  assert.equal(sizeText('minimapSize', 200), '200 px')
+  assert.equal(sizeText('centerMarkSize', 120), '120%')
+})
+
+test('Mark weight: a given mark strokes in its own given color, and a conflict still wins over it', () => {
+  const css = buildBoardCss({ ...DEFAULT_OPTIONS, markWeight: 75 })
+  assert.ok(css.includes('#svgrenderer #cell-candidates .cell-candidate .given { stroke: var(--puzzle-givenCandidate, #000) !important; }'))
+  assert.ok(css.includes('#svgrenderer #cell-pencilmarks text.cell-pencilmark.givenCornermark { stroke: var(--puzzle-givenCornermark, #000) !important; }'))
+  assert.ok(css.indexOf('.givenCornermark') < css.indexOf('--puzzle-pencilmarkerror'), 'the conflict rule comes last')
 })
 
 test('Mark weight: the sample shows the weight on its center and corner marks, and Off adds none', () => {

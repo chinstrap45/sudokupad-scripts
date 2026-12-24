@@ -1,7 +1,7 @@
 import { BOTTOM_ROW, BOTTOM_ROW_CSS } from '../../lib/bottom-row.js'
 import { isFirefox } from '../../lib/browser.js'
 import { CLASS_PREFIX } from './names.js'
-import { MARK_HALO, HALO_STRENGTH, MARK_WEIGHT, DIGIT_SIZE, DIGIT_SIZE_DEFAULT, CENTER_MARK_SIZE, CORNER_MARK_SIZE, MARK_SIZE_DEFAULT } from './options.js'
+import { MARK_HALO, HALO_STRENGTH, markWeightPx, DIGIT_SIZE, DIGIT_SIZE_DEFAULT, CENTER_MARK_SIZE, CORNER_MARK_SIZE, MARK_SIZE_DEFAULT } from './options.js'
 
 const HIDE_SELECT_CSS = `${BOTTOM_ROW} [data-control="select"] { display: none !important; }`
 
@@ -34,7 +34,7 @@ export const haloStrokeCss = (group, size, strength) =>
 /**
  * @param {number} size
  * @param {number} strength percent
- * @param {number} weight Mark weight in hundredths of a px, 0 for Off
+ * @param {number} weight Mark weight in px, 0 for Off
  */
 function haloCss (size, strength, weight) {
   if (!size) return false
@@ -44,30 +44,36 @@ function haloCss (size, strength, weight) {
     haloWeightCss(MARK_GROUPS.flatMap((id) => [`#${HALO_LAYER_ID} > .${HALO_CLASS} > .${id} text`, `#${HALO_LAYER_ID} > .${HALO_CLASS} > .${id} tspan`]), size, weight)
 }
 
-// Mark weight (#1974): a round-joined stroke in the mark's own fill color. Hundredths of a board px in the option, px in the rules. SudokuPad draws a mark in its group's fill (`--puzzle-candidate`
-// and `--puzzle-pencilmark`), and in `--puzzle-pencilmarkerror` on a `.conflict` one under Check pencil marks, so the stroke is written in the same variable. A fill another script sets by
-// a rule of its own is not reachable from CSS: a stroke cannot be said to be "the fill".
+// Mark weight (#1974): a round-joined stroke in the mark's own fill color, in px of the board (a cell is 64). A stroke cannot be said to be "the fill", so each fill SudokuPad gives a mark has its
+// stroke written in the same variable; a fill another script sets by a rule of its own is not followed.
 const MARK_GROUPS = ['cell-candidates', 'cell-pencilmarks']
 const CENTER_INK = 'var(--puzzle-candidate, #000)'
 const CORNER_INK = 'var(--puzzle-pencilmark, #000)'
+// Later wins at equal specificity, so the conflict color comes last.
+/** @type {[string[], string][]} */
+const BOARD_MARK_COLORS = [
+  [['#svgrenderer #cell-candidates .cell-candidate .given'], 'var(--puzzle-givenCandidate, #000)'],
+  [['#svgrenderer #cell-pencilmarks text.cell-pencilmark.givenCornermark'], 'var(--puzzle-givenCornermark, #000)'],
+  [['.setting-checkpencilmarks #svgrenderer #cell-candidates .conflict', '.setting-checkpencilmarks #svgrenderer #cell-pencilmarks .conflict'], 'var(--puzzle-pencilmarkerror)']
+]
 /**
- * Thickens the marks the selectors name. A halo copy under a thickened mark is wider by the weight, so the halo shows as far round it as round a plain mark.
+ * Widens the halo copies of marks by the weight, so the halo shows as far round a thickened mark as round a plain one.
  * @param {string[]} selectors the texts of the halo copies of the marks
  * @param {number} size the halo size
- * @param {number} weight hundredths of a px
+ * @param {number} weight px, 0 for Off
  */
-export const haloWeightCss = (selectors, size, weight) => (weight ? '\n' + `${selectors.join(', ')} { stroke-width: ${size + weight / 100}px !important; }` : '')
+export const haloWeightCss = (selectors, size, weight) => (weight ? '\n' + `${selectors.join(', ')} { stroke-width: ${size + weight}px !important; }` : '')
 /**
- * @param {number} weight hundredths of a px, 0 for Off
- * @param {{ center?: string, corner?: string, conflicts?: string[]}} [where] selectors of the marks, and of the conflicting ones
+ * @param {number} weight px, 0 for Off
+ * @param {{ center?: string, corner?: string, colors?: [string[], string][] }} [where] selectors of the marks, and [selectors, ink] for a mark SudokuPad fills another way
  */
-export function markWeightCss (weight, { center = '#svgrenderer #cell-candidates text.cell-candidate', corner = '#svgrenderer #cell-pencilmarks text.cell-pencilmark', conflicts = ['.setting-checkpencilmarks #svgrenderer #cell-candidates .conflict', '.setting-checkpencilmarks #svgrenderer #cell-pencilmarks .conflict'] } = {}) {
+export function markWeightCss (weight, { center = '#svgrenderer #cell-candidates text.cell-candidate', corner = '#svgrenderer #cell-pencilmarks text.cell-pencilmark', colors = BOARD_MARK_COLORS } = {}) {
   if (!weight) return false
-  const look = (/** @type {string} */ ink) => `stroke: ${ink} !important; stroke-width: ${weight / 100}px !important; stroke-linejoin: round !important; stroke-linecap: round !important;`
+  const look = (/** @type {string} */ ink) => `stroke: ${ink} !important; stroke-width: ${weight}px !important; stroke-linejoin: round !important; stroke-linecap: round !important;`
   return [
     `${center} { ${look(CENTER_INK)} }`,
     `${corner} { ${look(CORNER_INK)} }`,
-    ...(conflicts.length ? [`${conflicts.join(', ')} { stroke: var(--puzzle-pencilmarkerror) !important; }`] : [])
+    ...colors.map(([selectors, ink]) => `${selectors.join(', ')} { stroke: ${ink} !important; }`)
   ].join('\n')
 }
 
@@ -75,6 +81,8 @@ export function markWeightCss (weight, { center = '#svgrenderer #cell-candidates
 // A mark's width is measured at SudokuPad 0.616.0 on a cell 70.59 px across (docs/research/center-marks-on-colored-cells/README.md § Crowding), in the same px.
 // A 6 to 10 digit width is the wider of two Chromium readings: digits rounded to whole pixels (headless Linux) and not rounded (§ The Chromium sweep).
 export const CELL_WIDTH = 70.59
+// A cell is 64 units of the board, whatever its size on screen.
+const BOARD_CELL = 64
 export const CENTER_MARK_WIDTHS = { 1: 12.13, 2: 24.27, 3: 36.4, 4: 48.53, 5: 60.67, 6: 59.56, 7: 62.49, 8: 63.56, 9: 62.51, 10: 66.18 }
 // Under Large digits a 9-digit mark is 65% of its parent, not 70%, so it has a width of its own.
 export const LARGE_CENTER_MARK_WIDTHS = { ...CENTER_MARK_WIDTHS, 1: 13.24, 2: 26.47, 3: 39.71, 4: 52.94, 5: 66.18, 9: 59.56 }
@@ -89,14 +97,14 @@ const LARGE_DIGITS_COUNT_PERCENTS = { 9: 65 }
  * @param {number} count
  * @param {boolean} [large] under Large digits
  * @param {boolean} [firefox] by Firefox's widths
- * @param {number} [weight] Mark weight in px: its stroke reaches that far past the digits' width in all
+ * @param {number} [weight] Mark weight in board px, a cell being 64: its stroke widens the mark by that much
  */
 export function centerMarkScale (percent, count, large = false, firefox = isFirefox(), weight = 0) {
   const widths = firefox
     ? (large ? FIREFOX_LARGE_CENTER_MARK_WIDTHS : FIREFOX_CENTER_MARK_WIDTHS)
     : (large ? LARGE_CENTER_MARK_WIDTHS : CENTER_MARK_WIDTHS)
   const width = widths[/** @type {keyof typeof CENTER_MARK_WIDTHS} */ (count)]
-  return Math.min(percent / 100, Math.floor((CELL_WIDTH - weight) / width * 100) / 100)
+  return Math.min(percent / 100, Math.floor((CELL_WIDTH - weight * CELL_WIDTH / BOARD_CELL) / width * 100) / 100)
 }
 // `always` writes the rules at 100 too: the page needs none there, since SudokuPad's own sizes stand, but a copy outside #svgrenderer has no such rules to fall back on.
 /**
@@ -107,7 +115,7 @@ export function centerMarkCss (percent, { cls = '.cell-candidate', scope = '', a
   if (percent === MARK_SIZE_DEFAULT && !always) return false
   const at = (/** @type {boolean} */ large) => `${large ? '.setting-largedigits ' : ''}${scope ? `${scope} ` : ''}${cls}`
   const rule = (/** @type {number} */ count, /** @type {string} */ size, /** @type {boolean} */ large) =>
-    `${at(large)}[data-count="${count}"] { font-size: calc(${size} * ${centerMarkScale(percent, count, large, undefined, weight)}) !important; }`
+    `${at(large)}[data-count="${count}"] { font-size: calc(${size} * ${centerMarkScale(percent, count, large, isFirefox(), weight)}) !important; }`
   const counts = [1, 2, 3, 4, 5]
   return [
     `${at(false)} { font-size: calc(1.2rem * ${percent / 100}) !important; }`,
@@ -139,13 +147,13 @@ export const digitSizeCss = (percent, { classes = [`${NO_PUZZLE_FONT} .cell-give
 
 /** @param {Record<string, any>} options */
 export function buildCss (options) {
-  return [options.hideSelect && HIDE_SELECT_CSS, options.wrapButtons && BOTTOM_ROW_CSS, haloCss(options[MARK_HALO], options[HALO_STRENGTH], options[MARK_WEIGHT]), markWeightCss(options[MARK_WEIGHT]), digitSizeCss(options[DIGIT_SIZE]), centerMarkCss(options[CENTER_MARK_SIZE], { weight: (options[MARK_WEIGHT] || 0) / 100 }), cornerMarkCss(options[CORNER_MARK_SIZE])].filter(Boolean).join('\n')
+  return [options.hideSelect && HIDE_SELECT_CSS, options.wrapButtons && BOTTOM_ROW_CSS, haloCss(options[MARK_HALO], options[HALO_STRENGTH], markWeightPx(options)), markWeightCss(markWeightPx(options)), digitSizeCss(options[DIGIT_SIZE]), centerMarkCss(options[CENTER_MARK_SIZE], { weight: markWeightPx(options) }), cornerMarkCss(options[CORNER_MARK_SIZE])].filter(Boolean).join('\n')
 }
 /**
  * The halo's rule alone, for its own style: '' with Halo size Off.
  * @param {Record<string, any>} options
  */
-export const buildHaloCss = (options) => haloCss(options[MARK_HALO], options[HALO_STRENGTH], options[MARK_WEIGHT]) || ''
+export const buildHaloCss = (options) => haloCss(options[MARK_HALO], options[HALO_STRENGTH], markWeightPx(options)) || ''
 /**
  * @param {Record<string, any>} options
  */
