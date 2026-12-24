@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Auto Color Cells
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.30.31
+// @version      0.30.32
 // @author       ChinStrap
 // @description  Colors cells by digit as you solve. You choose the groups of digits and their colors.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/auto-color-cells.html
@@ -351,12 +351,16 @@ ${stack}`;
         run(fn, fallback = () => {
         }) {
           if (feature.off) return fallback();
-          try {
-            return fn();
-          } catch (error) {
+          const failed = (error) => {
             if (storeFailures.has(error)) throw error;
             feature.skip(error);
             return fallback();
+          };
+          try {
+            const result = fn();
+            return typeof result?.then === "function" ? result.then(void 0, failed) : result;
+          } catch (error) {
+            return failed(error);
           }
         },
         bind(handler, fallback) {
@@ -3032,7 +3036,7 @@ ${stack}`;
   }
 
   // src/auto-color-cells/auto-color-cells.js
-  var VERSION = "0.30.31";
+  var VERSION = "0.30.32";
   var FEATURES = {
     // Without these nothing is kept: the script starts from its preloads, mode steps last until reload, and the editor is off.
     saved: { label: "saved settings", needs: { "Framework.getData": "function", "Framework.setData": "function", "Framework.removeData": "function" } },

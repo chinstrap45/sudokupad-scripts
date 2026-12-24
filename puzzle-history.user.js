@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Puzzle History
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.1.75
+// @version      0.1.76
 // @author       ChinStrap
 // @description  A list of the puzzles you have played, with a picture of each board. It keeps a backup of your progress and can restore it when it is lost.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/puzzle-history.html
@@ -310,12 +310,16 @@ ${stack}`;
         run(fn, fallback = () => {
         }) {
           if (feature.off) return fallback();
-          try {
-            return fn();
-          } catch (error) {
+          const failed = (error) => {
             if (storeFailures.has(error)) throw error;
             feature.skip(error);
             return fallback();
+          };
+          try {
+            const result = fn();
+            return typeof result?.then === "function" ? result.then(void 0, failed) : result;
+          } catch (error) {
+            return failed(error);
           }
         },
         bind(handler, fallback) {
@@ -2142,6 +2146,20 @@ ${stack}`;
       window.URL.revokeObjectURL(url);
     }
   }
+  function scanBoard(text, { rows, cols, cell, cellPx }, use) {
+    const margin = MARGIN_CELLS * cell;
+    const view = { x: -margin, y: -margin, width: cols * cell + 2 * margin, height: rows * cell + 2 * margin };
+    const scale = cellPx / cell;
+    const [width, height] = [view.width * scale, view.height * scale];
+    return withBoardImage(text, { viewBox: [view.x, view.y, view.width, view.height], width, height }, (image) => {
+      const canvas = canvasOf(width, height);
+      const context = canvas.getContext("2d", { willReadFrequently: true });
+      context.drawImage(image, 0, 0, width, height);
+      const inner = margin * scale;
+      const bounds = drawnBounds(context.getImageData(0, 0, width, height), [inner, inner, width - inner, height - inner]);
+      return use({ canvas, bounds, view, scale, width, height });
+    });
+  }
 
   // src/puzzle-history/pictures.js
   var SIZE_PX = 96;
@@ -2154,18 +2172,7 @@ ${stack}`;
   }
   async function rasterOf(text) {
     const { rows, cols } = Framework.app.puzzle;
-    const cell = SvgRenderer.CellSize;
-    const margin = MARGIN_CELLS * cell;
-    const scale = CELL_PX / cell;
-    const width = (cols * cell + 2 * margin) * scale;
-    const height = (rows * cell + 2 * margin) * scale;
-    const viewBox = [-margin, -margin, cols * cell + 2 * margin, rows * cell + 2 * margin];
-    return withBoardImage(text, { viewBox, width, height }, (image) => {
-      const full = canvasOf(width, height);
-      const context = full.getContext("2d", { willReadFrequently: true });
-      context.drawImage(image, 0, 0, width, height);
-      const grid = margin * scale;
-      const [left, top, right, bottom] = drawnBounds(context.getImageData(0, 0, width, height), [grid, grid, width - grid, height - grid]);
+    return scanBoard(text, { rows, cols, cell: SvgRenderer.CellSize, cellPx: CELL_PX }, ({ canvas: full, bounds: [left, top, right, bottom] }) => {
       const out = canvasOf(SIZE_PX, SIZE_PX);
       const small = out.getContext("2d");
       small.fillStyle = "#fff";
@@ -2354,7 +2361,7 @@ ${stack}`;
   }
 
   // src/puzzle-history/puzzle-history.js
-  var VERSION = "0.1.75";
+  var VERSION = "0.1.76";
   var SCRIPT_ID = "puzzle-history";
   var SCRIPT_NAME = "Puzzle History";
   var COPY_EVERY_MS = 6e4;

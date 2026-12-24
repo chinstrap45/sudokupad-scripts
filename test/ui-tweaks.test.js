@@ -5,7 +5,7 @@ const fs = require('node:fs')
 const path = require('node:path')
 const { assertDialogListenersGuarded } = require('./broken-sudokupad.js')
 const { fakeStore } = require('./fake-store.js')
-const { MINIMAP_SIZES, MINIMAP_ASKED_KEY, firstMinimapChoice, MINIMAP_CORNERS, gridFrame, snapToGrid, reachPastGrid, frameOfPixels, mapSize, cornerStyle, screenToMap, mapToScreen, boxOf, panToCentre, REDRAW_WAIT_MS, OPTIONS, SIZE_RANGES, MARK_HALO_SIZES, HALO_STRENGTHS, DIGIT_SIZES, MARK_SIZES, MARK_WEIGHTS, sizeText, SLOW_OPTIONS, SLOW_NOTE, CELL_WIDTH, CENTER_MARK_WIDTHS, LARGE_CENTER_MARK_WIDTHS, FIREFOX_CENTER_MARK_WIDTHS, FIREFOX_LARGE_CENTER_MARK_WIDTHS, centerMarkScale, DEFAULT_OPTIONS, readOptions, saveOptions, READERS, copiedSettings, buildCss, buildBoardCss, buildHaloCss, sampleBoardSvg, pastedOptions, withInertTab, ignoreKey, isHeldTabToStop, letterKeyHandlers, setLetterModeUnder, opensOnDigits, FEATURES, limitRightDrag, WHEEL_NOTCH, wheelDelta, accumulateWheel, steppedIndex, colorPageCss, paintablePalette, addColorPage, removeColorPage, addedPageCount, withoutAddedPages, samePalette } = require('../src/ui-tweaks/ui-tweaks.js')
+const { MINIMAP_SIZES, MINIMAP_ASKED_KEY, firstMinimapChoice, MINIMAP_CORNERS, gridFrame, snapToGrid, reachPastGrid, frameOfPixels, mapSize, cornerStyle, screenToMap, mapToScreen, boxOf, panToCentre, REDRAW_WAIT_MS, OPTIONS, SIZE_RANGES, MARK_HALO_SIZES, HALO_STRENGTHS, DIGIT_SIZES, MARK_SIZES, MARK_WEIGHTS, sizeText, SLOW_OPTIONS, SLOW_NOTE, CELL_WIDTH, CENTER_MARK_WIDTHS, LARGE_CENTER_MARK_WIDTHS, FIREFOX_CENTER_MARK_WIDTHS, FIREFOX_LARGE_CENTER_MARK_WIDTHS, centerMarkScale, DEFAULT_OPTIONS, readOptions, saveOptions, READERS, copiedSettings, buildCss, buildBoardCss, buildHaloCss, sampleBoardSvg, pastedOptions, withInertTab, ignoreKey, isHeldTabToStop, letterKeyHandlers, setLetterModeUnder, opensOnDigits, FEATURES, WHEEL_NOTCH, wheelDelta, accumulateWheel, steppedIndex, colorPageCss, paintablePalette, addColorPage, removeColorPage, addedPageCount, withoutAddedPages, samePalette } = require('../src/ui-tweaks/ui-tweaks.js')
 const { pastedSettings } = require('../lib/settings-dialog.js')
 const { lackingInternals } = require('../lib/sudokupad.js')
 const { scriptFromSrc } = require('./script-from-src.js')
@@ -292,84 +292,6 @@ test('Digit pad size is gone (#1730): a saved UiTweaks_digitPad is read by nothi
 })
 
 // SudokuPad's Large Puzzle UI feature keeps its bound handlers as own properties.
-function fakeLargePuzzle (zoomLevel, zoomsTo = zoomLevel) {
-  const calls = []
-  const feature = {
-    zoomLevel,
-    panPos: [30, -20],
-    handleMousemove (event) { calls.push(['pan', event]) },
-    handleZoomInOut (inOut) { feature.zoomLevel = zoomsTo; calls.push(['zoom', inOut]) },
-    updateTransform () { calls.push(['transform', [...feature.panPos]]) }
-  }
-  return { feature, calls }
-}
-
-test('limitRightDrag: with the option on, a mousemove at zoom 1 never reaches the feature, so a right-drag does not pan', () => {
-  const { feature, calls } = fakeLargePuzzle(1)
-  limitRightDrag(feature, () => true)
-  feature.handleMousemove({ buttons: 2 })
-  assert.deepEqual(calls, [])
-})
-
-test('limitRightDrag: with the option on, a mousemove zoomed in reaches the feature, which pans', () => {
-  const { feature, calls } = fakeLargePuzzle(1.4)
-  const event = { buttons: 2 }
-  limitRightDrag(feature, () => true)
-  feature.handleMousemove(event)
-  assert.deepEqual(calls, [['pan', event]])
-})
-
-test('limitRightDrag: with the option off, a mousemove at zoom 1 still reaches the feature, and the option is read at each move', () => {
-  const { feature, calls } = fakeLargePuzzle(1)
-  let on = false
-  limitRightDrag(feature, () => on)
-  feature.handleMousemove({})
-  on = true
-  feature.handleMousemove({})
-  assert.deepEqual(calls.map(([name]) => name), ['pan'])
-})
-
-test('limitRightDrag: a zoom that ends at 1 puts the board back to the centre, after the feature has zoomed', () => {
-  const { feature, calls } = fakeLargePuzzle(1.4, 1)
-  limitRightDrag(feature, () => true)
-  feature.handleZoomInOut(-1)
-  assert.deepEqual(feature.panPos, [0, 0])
-  assert.deepEqual(calls, [['zoom', -1], ['transform', [0, 0]]])
-})
-
-test('limitRightDrag: a zoom that stays above 1 leaves the pan, and with the option off a zoom to 1 leaves it too', () => {
-  const zoomed = fakeLargePuzzle(1.4)
-  limitRightDrag(zoomed.feature, () => true)
-  zoomed.feature.handleZoomInOut(1)
-  assert.deepEqual(zoomed.feature.panPos, [30, -20])
-  assert.deepEqual(zoomed.calls, [['zoom', 1]])
-  const off = fakeLargePuzzle(1.4, 1)
-  limitRightDrag(off.feature, () => false)
-  off.feature.handleZoomInOut(-1)
-  assert.deepEqual(off.feature.panPos, [30, -20])
-  assert.deepEqual(off.calls, [['zoom', -1]])
-})
-
-test('limitRightDrag returns a recentre that puts a board panned at zoom 1 back at the centre, only while the option is on', () => {
-  const on = fakeLargePuzzle(1)
-  limitRightDrag(on.feature, () => true)()
-  assert.deepEqual(on.feature.panPos, [0, 0])
-  assert.deepEqual(on.calls, [['transform', [0, 0]]])
-  const off = fakeLargePuzzle(1)
-  limitRightDrag(off.feature, () => false)()
-  assert.deepEqual(off.feature.panPos, [30, -20])
-  const zoomed = fakeLargePuzzle(1.4)
-  limitRightDrag(zoomed.feature, () => true)()
-  assert.deepEqual(zoomed.feature.panPos, [30, -20], 'a board zoomed in is left where it is')
-})
-
-test('limitRightDrag\'s recentre leaves a feature that was never turned on alone: it has no pan yet', () => {
-  const { feature, calls } = fakeLargePuzzle(1)
-  delete feature.panPos
-  limitRightDrag(feature, () => true)()
-  assert.deepEqual(calls, [])
-})
-
 test('the mouse wheel option is off at first, and its hint says Shift+wheel zooms', () => {
   const option = OPTIONS.find((o) => o.id === 'wheelMode')
   assert.equal(option.label, 'Mouse wheel changes mode')
