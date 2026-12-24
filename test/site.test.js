@@ -175,7 +175,7 @@ const DETAIL_PAGES = [
   { page: DRAW, script: 'text-anywhere', name: 'Text Anywhere' },
   { page: CBD, script: 'auto-color-cells', name: 'Auto Color Cells' },
   { page: LABELS, script: 'adjustable-grid-labels', name: 'Adjustable Grid Labels' },
-  { page: HISTORY, script: 'puzzle-history', name: 'Puzzle History', noSlideshow: true }
+  { page: HISTORY, script: 'puzzle-history', name: 'Puzzle History', noSlideshow: true } // one picture, no slideshow (#1912)
 ]
 
 for (const { page: file, script, name } of DETAIL_PAGES) {
@@ -456,7 +456,6 @@ const assertSectionsInOrder = (file, markers) => {
   assert.deepEqual(order, [...order].sort((a, b) => a - b))
 }
 
-// Puzzle History's page has one picture and no slideshow (#1912).
 const DETAIL_CONTENT = DETAIL_PAGES.filter(({ noSlideshow }) => !noSlideshow).map(({ page }) => page)
 
 for (const file of DETAIL_CONTENT) {
@@ -548,7 +547,7 @@ test('the homepage preview card has the screenshot script beside it, and the scr
 
 test('every page asks for a large link preview: card, site name, picture size and alt, accent color', () => {
   const slides = Object.values(SOURCE).flatMap(show => show.slides.map(slide => ({ file: show.dir + slide.picture, alt: slide.alt })))
-  // Puzzle History's page has one picture and no slideshow (#1912): its alt is the page's own.
+  // The page's own picture, which is no slide: its alt is the page's own.
   const list = imgs(read(HISTORY))[0]
   slides.push({ file: repoPicture(list.match(/src="([^"]*)"/)[1]), alt: escapeHtml(altOf(list)) })
   const siteName = read(HOME).match(/<title>([^<]*)<\/title>/)[1]
