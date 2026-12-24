@@ -73,8 +73,8 @@ main > footer { margin-top: 2.5rem; padding-top: 1rem; border-top: 1px solid var
 /* The sticker fits the window and the text scrolls inside it (scroll.js: its keys, the wheel and Back). Paper, a narrow window and a very short one keep a page that scrolls whole. */
 @media screen and (width > 58rem) and (height >= 30rem) {
   .page { height: calc(100dvh - 2 * var(--page-gap)); box-sizing: border-box; grid-template-rows: minmax(0, 1fr); }
-  /* The margin keeps the scrollbar off the rounded corners. No anchor: a filter of the changelog must not move the text. */
-  main { overflow-y: auto; overflow-anchor: none; margin: 6px 6px 6px 0; }
+  /* The margin keeps the scrollbar off the rounded corners. */
+  main { overflow-y: auto; margin: 6px 6px 6px 0; }
   main:focus { outline: none; }
   .menu-stay { max-height: 100%; }
 }
@@ -107,8 +107,5 @@ main > footer { margin-top: 2.5rem; padding-top: 1rem; border-top: 1px solid var
 .details .notes { padding-left: 1.4rem; }
 .actions { display: flex; align-items: center; gap: 1.25rem; flex-wrap: wrap; }
 .actions .trouble { font-size: .85rem; color: #555; }
-.details .filters { display: flex; flex-wrap: wrap; gap: .5rem; margin: 1rem 0 0; }
-.details .filters a { padding: .25rem .8rem; border: 3px solid var(--lavender); border-radius: 999px; background: var(--lavender-fill); text-decoration: none; }
-.details .filters a.current { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
-.details .changelog { padding-left: 1.4rem; }
-.details .changelog li { margin-bottom: .45rem; }
+.details h3 { margin: 1.1rem 0 0; }
+.details h3 + ul { margin: .2rem 0 0; padding-left: 1.4rem; }

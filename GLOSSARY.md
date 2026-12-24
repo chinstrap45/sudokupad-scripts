@@ -8,8 +8,6 @@ Behavior: `docs/shared.md`. The harness words: `live/README.md`.
 
 - **button switch** — the small on/off switch at the top left of Auto Color Cells' and Adjustable Grid Labels' buttons, in the shape of
   SudokuPad's own settings toggle.
-- **changelog line** — a commit message line `Changelog: <script name>: <one sentence>` saying what users will notice of a change to a script,
-  or `Changelog: none` when they will notice nothing.
 - **color block** — the part of a settings dialog with a pulldown (a script's presets, or the cell color page) above a grid of **swatches**.
 - **crash signal** — one of the four things the live suites read as a script failing: a **skip line**, an uncaught page error, a
   console error and the **notice bar**.
