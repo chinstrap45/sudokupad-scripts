@@ -129,11 +129,7 @@ export function installPenPages (runtime, tool, onPageChange) {
     return true
   })
   document.addEventListener('click', (event) => steps.pages.run(() => {
-    const button = /** @type {HTMLElement | null} */ (/** @type {Element} */ (event.target).closest(`.${PAGE_BUTTON}`))
-    if (!button) return
-    // A held Ctrl or Shift makes SudokuPad take the panel away; removing the button while it has the focus makes SudokuPad enter the pen tool again halfway through, which turns the panel off (#2027).
-    button.blur()
-    turnPage(runtime, 1)
+    if (/** @type {Element} */ (event.target).closest(`.${PAGE_BUTTON}`)) turnPage(runtime, 1)
   }))
   // The wheel turns the page only over the page button, as SudokuPad's color tool does over its own, and like that one it does not cancel the wheel.
   document.addEventListener('wheel', (event) => steps.pages.run(() => {

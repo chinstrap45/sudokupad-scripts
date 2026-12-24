@@ -6,7 +6,7 @@ import { setTimeout as sleep } from 'node:timers/promises'
 import * as extras from './pen-tool-extras-fixtures.mjs'
 import { dialogButton } from '../settings.mjs'
 import { cellCentre, undoDepth } from '../board.mjs'
-import { goToPenPage, openPenTool, padValues, PAGE_BUTTON, PAGE_ONE, PAGE_THREE, PAGE_TWO, penDrawnCount, penStrings, setSlider } from '../pen.mjs'
+import { draw, goToPenPage, openPenTool, padValues, PAGE_BUTTON, PAGE_ONE, PAGE_THREE, PAGE_TWO, penDrawnCount, penStrings, setSlider } from '../pen.mjs'
 import { settle } from '../settle.mjs'
 import { addPage, addScripts, openWith, useBrowser } from '../session.mjs'
 import { closeExtrasEditorWith, openExtrasEditor } from '../scripts.mjs'
@@ -509,18 +509,30 @@ describe('injected after the pen tool is already on', { concurrency: false }, ()
   })
 })
 
-// The page button keeps no focus: SudokuPad takes the panel away while Ctrl or Shift is held, and removing a focused button brings it back halfway through (#2027).
-describe('Pen Tool Extras pages: a key held right after the page button', { concurrency: false }, () => {
-  /** @type {[string, string | null][]} */
-  const cases = [['the page button', null], ['the page button and a color', '5']]
-  for (const [name, color] of cases) {
+describe('Pen Tool Extras pages: a key held right after a panel button', { concurrency: false }, () => {
+  const button = (selector, options) => (p) => p.locator(selector).click(options)
+  /** @type {[string, (p: import('playwright').Page) => Promise<void>][]} */
+  const cases = [
+    ['the page button', button(PAGE_BUTTON)],
+    ['the page button and a color', async (p) => { await button(PAGE_BUTTON)(p); await button('.tool-pen button[data-key="5"]')(p) }],
+    ['the page button, right-clicked', button(PAGE_BUTTON, { button: 'right' })],
+    ['the line mode button, right-clicked', button('.pen-tool-extras-mode', { button: 'right' })],
+    ['the settings button, right-clicked', button('.pen-tool-extras-settings', { button: 'right' })],
+    ['the page button, let go outside it', async (p) => {
+      const box = await p.locator(PAGE_BUTTON).boundingBox()
+      await p.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+      await p.mouse.down()
+      await p.mouse.move(box.x + box.width / 2, box.y + box.height + 60)
+      await p.mouse.up()
+    }]
+  ]
+  for (const [name, pressButton] of cases) {
     it(`${name}, then Ctrl+Z and Shift: the line is undone, the held key switches the tool, and the panel comes back`, async () => {
       const { context, p, errors } = await extras.open(browser())
       try {
         const toolIs = async (tool, when) => assert.equal(await settle(() => p.evaluate(() => Framework.app.tool), tool), tool, when)
-        const turnPageThenHold = async (key, tool) => {
-          await p.locator(PAGE_BUTTON).click()
-          if (color) await p.locator(`.tool-pen button[data-key="${color}"]`).click()
+        const pressThenHold = async (key, tool) => {
+          await pressButton(p)
           await p.keyboard.down(key)
           await toolIs(tool, `${key} held`)
         }
@@ -530,18 +542,13 @@ describe('Pen Tool Extras pages: a key held right after the page button', { conc
             assert.equal(await settle(() => p.locator(part).count(), 1), 1, `${part}: ${when}`)
           }
         }
-        const [x, y] = await cellCentre(p, 7, 2)
-        await p.mouse.move(x, y)
-        await p.mouse.down()
-        await p.mouse.move(x + 110, y + 4, { steps: 6 })
-        await p.mouse.up()
-        assert.equal(await settle(async () => (await penDrawnCount(p)) > 0, true), true, 'a stroke appeared')
-        await turnPageThenHold('Control', 'centre')
+        await draw(p, 7)
+        await pressThenHold('Control', 'centre')
         await p.keyboard.press('z')
         await p.keyboard.up('Control')
         await panelIsBack('after Ctrl+Z')
         assert.equal(await settle(() => penDrawnCount(p), 0), 0, 'the line is undone')
-        await turnPageThenHold('Shift', 'corner')
+        await pressThenHold('Shift', 'corner')
         await p.keyboard.up('Shift')
         await panelIsBack('after Shift')
         assert.deepEqual(errors, [])
