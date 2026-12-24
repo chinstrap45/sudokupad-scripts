@@ -18,8 +18,24 @@ timing method itself needs (two frames).
 - **Painting** repaints every mark when one changes: about 3 ms of paint on an empty board and 35 to 40 ms with 2,500 to 3,000 cells marked. With
   the marks outside the window hidden while zoomed in, a mark on the Quilt went from 68 to 35 ms of wait. On Sudokuvania 2 paint fell from
   30 to 18 ms, but the waits for undo and select did not fall in that noisy run.
-- **What did not help:** `will-change: transform` on the mark layers or on 10x10 tiles.
+- **The finished check** (`isCompleted`) runs after every digit, clear, undo and redo. On a puzzle with a solution it goes over the whole board and works out
+  every cell's seen cells, which it does not use: 23 ms on the Quilt, about 1 ms on Sudokuvania 2. Comparing the digits with the solution takes under
+  0.1 ms and gave the same answer on 10 boards.
+- **Marks on drawing layers of their own**, with the whole Quilt on screen and 2,400 cells marked. Any change repaints every mark: 25 to 28 ms of paint for
+  a selection, a drag step, a mark or a color. With the two mark groups moved into an SVG of their own beside the board, 3 ms for all but a mark (24).
+  With the marks split into tiles of 14x14 cells, each an SVG of its own, 3 to 5 ms for all four. Styles alone on the groups (`will-change` with
+  transform, opacity or filter, a 3D transform, an animation) did nothing. The move was a probe only: whether the board then looks the same, and what it
+  does to stacking, fog, screenshots and the scripts that look for the marks in the board, was not checked.
+- **A page resize** (`app.resize`) measures every element of the board: 11 to 13 ms of script time. On a puzzle with rules per grid (Sudokuvania 2) SudokuPad runs one
+  each time the selection moves to another grid.
+- **A fog change** redraws in about 21 ms on Sudokuvania 2.
+- **Saving** takes 1 to 5 ms with 12,000 to 13,000 actions, at most once a second.
 - **Opening an unplayed board** is quick: 1.4 s for the Quilt and 1.9 s for Sudokuvania 2.
+
+## An ordinary 9x9
+
+There is nothing worth fixing. On a made-up 9x9 with marks in every open cell, a mark, digit, undo or color takes 0.5 to 0.9 ms of script time, the conflict check
+0.7 ms and a save 0.3 ms. With all our scripts on, each action takes at most 1 ms, and opening the puzzle went from about 0.63 to 0.78 s in one run each.
 
 ## Our scripts
 
