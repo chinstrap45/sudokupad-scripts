@@ -239,6 +239,7 @@ Behavior: `docs/text-anywhere.md`.
 Behavior: the README's script notes.
 
 - **Center mark size**, **Corner mark size** — UI Tweaks' two Board text rows that scale SudokuPad's center marks and corner marks.
+- **Mark weight** — UI Tweaks' Board text row that thickens center and corner marks with a round-joined stroke in each mark's own fill color; its slider counts hundredths of a board px, so 0.75 px is a step.
 - **digit halo** — UI Tweaks' outline, in SudokuPad's outline color, behind the board text SudokuPad's Outlines on digits strokes,
   as wide as **Halo size** and as solid as **Halo strength**. Not a Text Anywhere note's **halo**.
 - **Digit size** — UI Tweaks' Board text row that scales SudokuPad's givens and entered digits.

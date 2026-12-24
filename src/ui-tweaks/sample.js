@@ -1,7 +1,7 @@
 import { rem } from '../../lib/basics.js'
 import { CLASS_PREFIX } from './names.js'
-import { MARK_HALO, HALO_STRENGTH, DIGIT_SIZE, CENTER_MARK_SIZE, CORNER_MARK_SIZE } from './options.js'
-import { HALO_CLASS, haloStrokeCss, centerMarkCss, cornerMarkCss, digitSizeCss } from './board-css.js'
+import { MARK_HALO, HALO_STRENGTH, MARK_WEIGHT, DIGIT_SIZE, CENTER_MARK_SIZE, CORNER_MARK_SIZE } from './options.js'
+import { HALO_CLASS, haloStrokeCss, centerMarkCss, cornerMarkCss, digitSizeCss, markWeightCss, haloWeightCss } from './board-css.js'
 
 // The sample board at the top of Board text: one row of five cells (a given, an entered digit, a center mark, corner marks round a center mark, a cage total), drawn with the draft options.
 // Most of SudokuPad's board rules are scoped to #svgrenderer, so the sample carries its own copy of the stroke, fill and sizes (docs/research/sudokupad-digit-size.md,
@@ -27,9 +27,10 @@ function sampleBoardCss (options) {
     `${scope} .sample-candidate { fill: var(--puzzle-candidate, #000); }`,
     `${scope} .sample-pencilmark { fill: var(--puzzle-pencilmark, #000); }`,
     `${scope} .sample-label { font-size: 13px; text-anchor: start; }`,
-    centerMarkCss(options[CENTER_MARK_SIZE], { cls: '.sample-candidate', scope, always: true }),
+    markWeightCss(options[MARK_WEIGHT], { center: `${scope} .sample-candidate`, corner: `${scope} .sample-pencilmark`, conflicts: [] }),
+    centerMarkCss(options[CENTER_MARK_SIZE], { cls: '.sample-candidate', scope, always: true, weight: (options[MARK_WEIGHT] || 0) / 100 }),
     cornerMarkCss(options[CORNER_MARK_SIZE], { cls: '.sample-pencilmark', scope, always: true }),
-    halo && `${scope} text { stroke: none !important; }\n${haloStrokeCss(`${scope} .${HALO_CLASS}`, halo, options[HALO_STRENGTH])}`
+    halo && `${scope} text { stroke: none !important; }\n${haloStrokeCss(`${scope} .${HALO_CLASS}`, halo, options[HALO_STRENGTH])}${haloWeightCss([`${scope} .${HALO_CLASS} .sample-candidate`, `${scope} .${HALO_CLASS} .sample-pencilmark`], halo, options[MARK_WEIGHT])}`
   ].filter(Boolean).join('\n')
 }
 /**

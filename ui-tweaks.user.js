@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad UI Tweaks
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.1.167
+// @version      0.1.168
 // @author       ChinStrap
 // @description  Small changes to SudokuPad, each chosen in a settings dialog.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/ui-tweaks.html
@@ -52,6 +52,7 @@ var __exports = (() => {
     LARGE_CENTER_MARK_WIDTHS: () => LARGE_CENTER_MARK_WIDTHS,
     MARK_HALO_SIZES: () => MARK_HALO_SIZES,
     MARK_SIZES: () => MARK_SIZES,
+    MARK_WEIGHTS: () => MARK_WEIGHTS,
     MINIMAP_ASKED_KEY: () => MINIMAP_ASKED_KEY,
     MINIMAP_CORNERS: () => MINIMAP_CORNERS,
     MINIMAP_SIZES: () => MINIMAP_SIZES,
@@ -1304,6 +1305,7 @@ ${stack}`;
     digitSize: { min: 100, max: 130, step: 1 },
     centerMarkSize: MARK_RANGE,
     cornerMarkSize: MARK_RANGE,
+    markWeight: { min: 0, max: 150, step: 5 },
     minimapSize: { min: 120, max: 400, step: 10 }
   };
   var SIZE_NAMES = Object.keys(SIZE_RANGES);
@@ -1312,7 +1314,7 @@ ${stack}`;
   var MARK_HALO_SIZES = stepsOf(SIZE_RANGES.markHalo);
   var MARK_HALO_KEY = "UiTweaks_markHalo";
   var MARK_HALO_DEFAULT = 0;
-  var sizeText = (name, value) => name === MINIMAP_SIZE || name === MARK_HALO && value !== MARK_HALO_DEFAULT ? `${value} px` : name === MARK_HALO ? "Off" : `${value}%`;
+  var sizeText = (name, value) => name === MARK_WEIGHT ? value === MARK_WEIGHT_DEFAULT ? "Off" : `${value / 100} px` : name === MINIMAP_SIZE || name === MARK_HALO && value !== MARK_HALO_DEFAULT ? `${value} px` : name === MARK_HALO ? "Off" : `${value}%`;
   var savedMarkHalo = (data) => MARK_HALO_SIZES.includes(data) ? data : void 0;
   var HALO_STRENGTH = "haloStrength";
   var HALO_STRENGTH_LABEL = "Halo strength";
@@ -1332,6 +1334,12 @@ ${stack}`;
   var CENTER_MARK_SIZE_KEY = "UiTweaks_centerMarkSize";
   var CORNER_MARK_SIZE_KEY = "UiTweaks_cornerMarkSize";
   var savedMarkSize = (data) => MARK_SIZES.includes(data) ? data : void 0;
+  var MARK_WEIGHT = "markWeight";
+  var MARK_WEIGHT_LABEL = "Mark weight";
+  var MARK_WEIGHTS = stepsOf(SIZE_RANGES.markWeight);
+  var MARK_WEIGHT_DEFAULT = 0;
+  var MARK_WEIGHT_KEY = "UiTweaks_markWeight";
+  var savedMarkWeight = (data) => MARK_WEIGHTS.includes(data) ? data : void 0;
   var MINIMAP_SIZE = "minimapSize";
   var MINIMAP_SIZE_LABEL = "Minimap size";
   var MINIMAP_SIZES = stepsOf(SIZE_RANGES.minimapSize);
@@ -1354,6 +1362,7 @@ ${stack}`;
     { name: DIGIT_SIZE, key: DIGIT_SIZE_KEY, fallback: DIGIT_SIZE_DEFAULT, read: savedDigitSize },
     { name: CENTER_MARK_SIZE, key: CENTER_MARK_SIZE_KEY, fallback: MARK_SIZE_DEFAULT, read: savedMarkSize },
     { name: CORNER_MARK_SIZE, key: CORNER_MARK_SIZE_KEY, fallback: MARK_SIZE_DEFAULT, read: savedMarkSize },
+    { name: MARK_WEIGHT, key: MARK_WEIGHT_KEY, fallback: MARK_WEIGHT_DEFAULT, read: savedMarkWeight },
     { name: MINIMAP_CORNER, key: MINIMAP_CORNER_KEY, fallback: MINIMAP_CORNER_DEFAULT, read: savedMinimapCorner },
     { name: MINIMAP_SIZE, key: MINIMAP_SIZE_KEY, fallback: MINIMAP_SIZE_DEFAULT, read: savedMinimapSize }
   ];
@@ -1489,11 +1498,25 @@ ${stack}`;
   var HALO_COLOR = "rgb(from var(--puzzle-outlines) r g b / 1)";
   var haloStrokeCss = (group, size, strength) => `${group} text, ${group} tspan { fill: ${HALO_COLOR} !important; fill-opacity: 1 !important; stroke: ${HALO_COLOR} !important; stroke-opacity: 1 !important; stroke-width: ${size}px !important; stroke-linejoin: round !important; stroke-linecap: round !important; paint-order: normal !important; }
 ${group} { opacity: ${strength / 100}; }`;
-  function haloCss(size, strength) {
+  function haloCss(size, strength, weight) {
     if (!size) return false;
     const texts = [...HALO_CELL_GROUPS.map((id) => `#svgrenderer #${id} text`), ...HALO_MIXED_GROUPS.map((id) => `#svgrenderer #${id} text${SETTER_STROKE}`)];
     return `${texts.join(", ")} { stroke: none !important; }
-` + haloStrokeCss(`#${HALO_LAYER_ID} > .${HALO_CLASS}`, size, strength);
+` + haloStrokeCss(`#${HALO_LAYER_ID} > .${HALO_CLASS}`, size, strength) + haloWeightCss(MARK_GROUPS.flatMap((id) => [`#${HALO_LAYER_ID} > .${HALO_CLASS} > .${id} text`, `#${HALO_LAYER_ID} > .${HALO_CLASS} > .${id} tspan`]), size, weight);
+  }
+  var MARK_GROUPS = ["cell-candidates", "cell-pencilmarks"];
+  var CENTER_INK = "var(--puzzle-candidate, #000)";
+  var CORNER_INK = "var(--puzzle-pencilmark, #000)";
+  var haloWeightCss = (selectors, size, weight) => weight ? `
+${selectors.join(", ")} { stroke-width: ${size + weight / 100}px !important; }` : "";
+  function markWeightCss(weight, { center = "#svgrenderer #cell-candidates text.cell-candidate", corner = "#svgrenderer #cell-pencilmarks text.cell-pencilmark", conflicts = [".setting-checkpencilmarks #svgrenderer #cell-candidates .conflict", ".setting-checkpencilmarks #svgrenderer #cell-pencilmarks .conflict"] } = {}) {
+    if (!weight) return false;
+    const look = (ink) => `stroke: ${ink} !important; stroke-width: ${weight / 100}px !important; stroke-linejoin: round !important; stroke-linecap: round !important;`;
+    return [
+      `${center} { ${look(CENTER_INK)} }`,
+      `${corner} { ${look(CORNER_INK)} }`,
+      ...conflicts.length ? [`${conflicts.join(", ")} { stroke: var(--puzzle-pencilmarkerror) !important; }`] : []
+    ].join("\n");
   }
   var CELL_WIDTH = 70.59;
   var CENTER_MARK_WIDTHS = { 1: 12.13, 2: 24.27, 3: 36.4, 4: 48.53, 5: 60.67, 6: 59.56, 7: 62.49, 8: 63.56, 9: 62.51, 10: 66.18 };
@@ -1502,18 +1525,18 @@ ${group} { opacity: ${strength / 100}; }`;
   var FIREFOX_LARGE_CENTER_MARK_WIDTHS = { ...FIREFOX_CENTER_MARK_WIDTHS, 1: 12.92, 2: 25.83, 3: 38.75, 4: 51.67, 5: 64.59, 9: 58.16 };
   var CENTER_COUNT_PERCENTS = { 6: 97, 7: 90, 8: 80, 9: 70, 10: 65 };
   var LARGE_DIGITS_COUNT_PERCENTS = { 9: 65 };
-  function centerMarkScale(percent, count, large = false, firefox = isFirefox()) {
+  function centerMarkScale(percent, count, large = false, firefox = isFirefox(), weight = 0) {
     const widths = firefox ? large ? FIREFOX_LARGE_CENTER_MARK_WIDTHS : FIREFOX_CENTER_MARK_WIDTHS : large ? LARGE_CENTER_MARK_WIDTHS : CENTER_MARK_WIDTHS;
     const width = widths[
       /** @type {keyof typeof CENTER_MARK_WIDTHS} */
       count
     ];
-    return Math.min(percent / 100, Math.floor(CELL_WIDTH / width * 100) / 100);
+    return Math.min(percent / 100, Math.floor((CELL_WIDTH - weight) / width * 100) / 100);
   }
-  function centerMarkCss(percent, { cls = ".cell-candidate", scope = "", always = false } = {}) {
+  function centerMarkCss(percent, { cls = ".cell-candidate", scope = "", always = false, weight = 0 } = {}) {
     if (percent === MARK_SIZE_DEFAULT && !always) return false;
     const at = (large) => `${large ? ".setting-largedigits " : ""}${scope ? `${scope} ` : ""}${cls}`;
-    const rule = (count, size, large) => `${at(large)}[data-count="${count}"] { font-size: calc(${size} * ${centerMarkScale(percent, count, large)}) !important; }`;
+    const rule = (count, size, large) => `${at(large)}[data-count="${count}"] { font-size: calc(${size} * ${centerMarkScale(percent, count, large, void 0, weight)}) !important; }`;
     const counts = [1, 2, 3, 4, 5];
     return [
       `${at(false)} { font-size: calc(1.2rem * ${percent / 100}) !important; }`,
@@ -1531,9 +1554,9 @@ ${group} { opacity: ${strength / 100}; }`;
   var NO_PUZZLE_FONT = 'body:not([class*="puzzlefont-"])';
   var digitSizeCss = (percent, { classes = [`${NO_PUZZLE_FONT} .cell-given`, `${NO_PUZZLE_FONT} .cell-value`], scope = "", always = false } = {}) => (percent !== DIGIT_SIZE_DEFAULT || always) && `${classes.map((cls) => `${scope ? `${scope} ` : ""}${cls}`).join(", ")} { font-size: calc(3rem * ${percent / 100}) !important; }`;
   function buildCss(options) {
-    return [options.hideSelect && HIDE_SELECT_CSS, options.wrapButtons && BOTTOM_ROW_CSS, haloCss(options[MARK_HALO], options[HALO_STRENGTH]), digitSizeCss(options[DIGIT_SIZE]), centerMarkCss(options[CENTER_MARK_SIZE]), cornerMarkCss(options[CORNER_MARK_SIZE])].filter(Boolean).join("\n");
+    return [options.hideSelect && HIDE_SELECT_CSS, options.wrapButtons && BOTTOM_ROW_CSS, haloCss(options[MARK_HALO], options[HALO_STRENGTH], options[MARK_WEIGHT]), markWeightCss(options[MARK_WEIGHT]), digitSizeCss(options[DIGIT_SIZE]), centerMarkCss(options[CENTER_MARK_SIZE], { weight: (options[MARK_WEIGHT] || 0) / 100 }), cornerMarkCss(options[CORNER_MARK_SIZE])].filter(Boolean).join("\n");
   }
-  var buildHaloCss = (options) => haloCss(options[MARK_HALO], options[HALO_STRENGTH]) || "";
+  var buildHaloCss = (options) => haloCss(options[MARK_HALO], options[HALO_STRENGTH], options[MARK_WEIGHT]) || "";
   var buildBoardCss = (options) => buildCss({ ...options, [MARK_HALO]: 0 });
 
   // src/ui-tweaks/minimap.js
@@ -2083,10 +2106,11 @@ ${group} { opacity: ${strength / 100}; }`;
       `${scope} .sample-candidate { fill: var(--puzzle-candidate, #000); }`,
       `${scope} .sample-pencilmark { fill: var(--puzzle-pencilmark, #000); }`,
       `${scope} .sample-label { font-size: 13px; text-anchor: start; }`,
-      centerMarkCss(options[CENTER_MARK_SIZE], { cls: ".sample-candidate", scope, always: true }),
+      markWeightCss(options[MARK_WEIGHT], { center: `${scope} .sample-candidate`, corner: `${scope} .sample-pencilmark`, conflicts: [] }),
+      centerMarkCss(options[CENTER_MARK_SIZE], { cls: ".sample-candidate", scope, always: true, weight: (options[MARK_WEIGHT] || 0) / 100 }),
       cornerMarkCss(options[CORNER_MARK_SIZE], { cls: ".sample-pencilmark", scope, always: true }),
       halo && `${scope} text { stroke: none !important; }
-${haloStrokeCss(`${scope} .${HALO_CLASS}`, halo, options[HALO_STRENGTH])}`
+${haloStrokeCss(`${scope} .${HALO_CLASS}`, halo, options[HALO_STRENGTH])}${haloWeightCss([`${scope} .${HALO_CLASS} .sample-candidate`, `${scope} .${HALO_CLASS} .sample-pencilmark`], halo, options[MARK_WEIGHT])}`
     ].filter(Boolean).join("\n");
   }
   function sampleBoardSvg(options, { compactMarks = false } = {}) {
@@ -2191,7 +2215,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
   var SWITCH_ROWS_TITLE = sectionTitle("Keys and buttons");
   var MINIMAP_OPTION = OPTIONS.find((option) => option.id === MINIMAP_OPTION_ID);
   var MINIMAP_ROWS = `<div class="${CLASS_PREFIX}minimap-section">` + sectionTitle("Minimap") + optionRow(MINIMAP_OPTION) + `<small class="${CLASS_PREFIX}minimap-note" data-minimap-note></small>` + choiceRow(MINIMAP_CORNER, "Corner", "The map sits in this corner of the window. The top corners are below the top bar.", MINIMAP_CORNERS.map((corner) => [corner, MINIMAP_CORNER_LABELS[corner]])) + sliderRow(MINIMAP_SIZE, MINIMAP_SIZE_LABEL, "The map's longer side, in px. It shrinks to fit a small window.") + "</div>";
-  var BOARD_TEXT_ROWS = sectionTitle("Board text") + `<div class="${CLASS_PREFIX}sample-holder"></div>` + sliderRow(MARK_HALO, MARK_HALO_LABEL, "An outline in SudokuPad's outline color behind every number on the board (givens, entered digits, center and corner marks, cage totals and the text of overlays and underlays), so they read on colored cells. While it is on, SudokuPad's own outline is off on that text. Larger sizes cost more on big puzzles.") + sliderRow(HALO_STRENGTH, HALO_STRENGTH_LABEL, "How solid the halo is. Lower is fainter.") + sliderRow(DIGIT_SIZE, "Digit size", "Bigger givens and entered digits. A custom puzzle font keeps its own size.") + sliderRow(CENTER_MARK_SIZE, "Center mark size", "Bigger center marks. A mark stops growing where it would run past its cell.") + sliderRow(CORNER_MARK_SIZE, "Corner mark size", "Bigger corner marks. They stay in their cell but may overlap each other or a center mark.") + // The note explains the *.
+  var BOARD_TEXT_ROWS = sectionTitle("Board text") + `<div class="${CLASS_PREFIX}sample-holder"></div>` + sliderRow(MARK_HALO, MARK_HALO_LABEL, "An outline in SudokuPad's outline color behind every number on the board (givens, entered digits, center and corner marks, cage totals and the text of overlays and underlays), so they read on colored cells. While it is on, SudokuPad's own outline is off on that text. Larger sizes cost more on big puzzles.") + sliderRow(HALO_STRENGTH, HALO_STRENGTH_LABEL, "How solid the halo is. Lower is fainter.") + sliderRow(DIGIT_SIZE, "Digit size", "Bigger givens and entered digits. A custom puzzle font keeps its own size.") + sliderRow(CENTER_MARK_SIZE, "Center mark size", "Bigger center marks. A mark stops growing where it would run past its cell.") + sliderRow(CORNER_MARK_SIZE, "Corner mark size", "Bigger corner marks. They stay in their cell but may overlap each other or a center mark.") + sliderRow(MARK_WEIGHT, MARK_WEIGHT_LABEL, "Thicker center and corner marks, for a stream that makes thin text look stepped. Off leaves them as SudokuPad draws them. Givens and entered digits stay as they are.") + // The note explains the *.
   (SLOW_OPTIONS.length ? `<small class="${CLASS_PREFIX}slow-note">${SLOW_NOTE}</small>` : "");
   var COLOR_PAGE_ROWS = sectionTitle("Color pages") + `<div class="${CLASS_PREFIX}option"><button type="button" data-color-page="add">Add color page</button> <button type="button" data-color-page="remove">Remove last added page</button><small>A page of nine more cell colors, after SudokuPad's three. Recolor a page with SudokuPad's Alt edit mode.</small></div>`;
   var dialogBody = () => layout(
@@ -2526,7 +2550,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
   }
 
   // src/ui-tweaks/ui-tweaks.js
-  var VERSION = "0.1.167";
+  var VERSION = "0.1.168";
   var pageSkips = {};
   var FEATURES = {
     saved: { label: "saved options", needs: { "Framework.getData": "function" } },

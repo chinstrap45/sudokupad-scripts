@@ -11,7 +11,7 @@ import { LEAD_SCALE, writePicture } from '../site/lead-picture.mjs'
 // Each picture: its file, then its left, top, width and height in the dialog's own pixels (DIALOG_SIZE below).
 const PICTURES = [
   ['ui-tweaks.png', 16, 72, 396, 420],
-  ['ui-tweaks-board-text.png', 436, 72, 446, 408],
+  ['ui-tweaks-board-text.png', 436, 72, 446, 480],
   ['ui-tweaks-minimap.png', 16, 494, 396, 244],
   ['ui-tweaks-color-pages.png', 436, 488, 446, 104]
 ]
