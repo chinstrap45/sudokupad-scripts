@@ -1,7 +1,7 @@
 // Takes docs/research/logic-masters-puzzle-preview/logic-masters-puzzle-preview.png, the site's picture of Logic Masters Puzzle Preview: the
 // script running on a puzzle list, each link with its picture beside it. Every request is answered by this file's own routes or
 // aborted, so nothing reaches logic-masters.de (AGENTS.md): the list, its titles and authors, and the puzzle pictures are all made up
-// here, the pictures drawn as SVG grids. 760 px wide, cut off below the third puzzle to fit the site's picture frame. Run from the repo root:
+// here, the pictures drawn as SVG grids. 760 px wide at 2x, cut off below the third puzzle. Run from the repo root:
 // node docs/research/logic-masters-puzzle-preview/logic-masters-puzzle-preview-screenshot.mjs
 import { chromium } from 'playwright'
 import { readFileSync } from 'node:fs'
@@ -50,7 +50,7 @@ const portalHtml = () => `<!doctype html><meta charset="utf-8"><title>Puzzles</t
 </table></body>`
 
 const browser = await chromium.launch()
-const context = await browser.newContext({ viewport: { width: 760, height: 600 } })
+const context = await browser.newContext({ viewport: { width: 760, height: 600 }, deviceScaleFactor: 2 })
 await context.route('**/*', (route) => {
   const url = new URL(route.request().url())
   if (url.hostname !== HOST) return route.abort()
