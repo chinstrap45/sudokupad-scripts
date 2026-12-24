@@ -226,6 +226,9 @@ Includes No Tab Letters, once its own script.
 - `docs/research/ui-tweaks/ui-tweaks-marks-timing.mjs` — Takes that timing: an entry until the board is painted, with each choice saved alone, one page load from sudokupad.app.
 - `docs/research/ui-tweaks/ui-tweaks-marks-screenshot.mjs` — Takes the Halo size pictures (#1645, #1644):
   `marks-halo-<size>-page-<n>.png`, each size (2 to 8 px, at 70%) on each of SudokuPad's three palette pages, `marks-halo-strength-<percent>-page-1.png` for each strength at 4 px, `marks-halo-board-<size>.png` and `marks-halo-board-strength-<percent>.png` on a puzzle with cages, an overlay and an underlay carrying text, and `docs/research/ui-tweaks/marks-halo-dark-page.png`.
+- `docs/research/ui-tweaks/ui-tweaks-minimap-screenshot.mjs` — Takes the minimap pictures of #1711: `docs/research/ui-tweaks/ui-tweaks-minimap-wide.png` (1200x900) and
+  `docs/research/ui-tweaks/ui-tweaks-minimap-narrow.png` (700x500), a zoomed 20 by 20 made-up board with the map at its default corner, and `docs/research/ui-tweaks/ui-tweaks-minimap-dialog.png`, the dialog's Minimap section.
+- `docs/research/ui-tweaks/ui-tweaks-minimap-timing.mjs` — Times one redraw of UI Tweaks' minimap (#1711, 2026-12-24) on a made-up board of a given size: entry to picture, SudokuPad's own SVG, the board's bounds, drawing the image, and the longest task the page was blocked for. On the recording's SudokuPad in headless Chromium: 60 by 60 (3,600 cells) about 50 ms with no task over 50 ms; 100 by 100 (10,000 cells) 150 to 200 ms, the longest task 60 to 100 ms.
 - `docs/research/ui-tweaks/ui-tweaks-mark-sizes-screenshot.mjs` — Takes the Center mark size and Corner mark size pictures
   (#1646): `marks-size-<percent>.png`, a cell with a 9-digit center mark and 8 corner marks at 100, 110, 120, 130 and 150%.
 - `docs/research/ui-tweaks/ui-tweaks-sample-screenshot.mjs` — Takes `docs/research/ui-tweaks/marks-sample-vs-board.png` (#1653): the sample board in

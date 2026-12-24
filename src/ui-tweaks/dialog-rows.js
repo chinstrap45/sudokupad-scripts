@@ -3,7 +3,10 @@ import { NOTICE_HOST_ID } from '../../lib/sudokupad.js'
 import { SWITCH_CLASS } from '../../lib/settings-dialog.js'
 import { twoColumnCss, twoColumnHtml } from '../../lib/two-column.js'
 import { CLASS_PREFIX } from './names.js'
-import { SIZE_RANGES, MARK_HALO, MARK_HALO_LABEL, HALO_STRENGTH, HALO_STRENGTH_LABEL, DIGIT_SIZE, CENTER_MARK_SIZE, CORNER_MARK_SIZE, SLOW_OPTIONS, SLOW_NOTE, OPTIONS } from './options.js'
+import { SIZE_RANGES, MARK_HALO, MARK_HALO_LABEL, HALO_STRENGTH, HALO_STRENGTH_LABEL, DIGIT_SIZE, CENTER_MARK_SIZE, CORNER_MARK_SIZE, MINIMAP_OPTION_ID, MINIMAP_CORNER, MINIMAP_SIZE, MINIMAP_SIZE_LABEL, SLOW_OPTIONS, SLOW_NOTE, OPTIONS } from './options.js'
+import { MINIMAP_CORNERS } from './minimap-geometry.js'
+
+const MINIMAP_CORNER_LABELS = { 'bottom-left': 'Bottom left', 'bottom-right': 'Bottom right', 'top-left': 'Top left', 'top-right': 'Top right' }
 
 export const DIALOG_ID = `${CLASS_PREFIX}dialog`
 export const DIALOG_STYLE_ID = `${DIALOG_ID}-style`
@@ -15,6 +18,9 @@ export const DIALOG_CSS = [
   `#${DIALOG_ID} .${CLASS_PREFIX}option { margin: 6px 0; }`,
   `#${DIALOG_ID} .${CLASS_PREFIX}choice { display: grid; grid-template-columns: 10em 1fr 4em; align-items: center; gap: 12px; }`,
   `#${DIALOG_ID} .${CLASS_PREFIX}range { min-width: 0; }`,
+  `#${DIALOG_ID} .${CLASS_PREFIX}minimap-section { margin-top: 18px; }`,
+  `#${DIALOG_ID} .${CLASS_PREFIX}minimap-note { display: block; margin: -2px 0 6px 2.6em; }`,
+  `#${DIALOG_ID} .${CLASS_PREFIX}choice select { min-width: 0; align-self: center; }`,
   `#${DIALOG_ID} .${CLASS_PREFIX}choice output { text-align: right; }`,
   `#${DIALOG_ID} .${CLASS_PREFIX}sample-holder { margin: 6px 0 10px; }`,
   `#${DIALOG_ID} [data-color-page] { font: inherit; min-height: ${MIN_TARGET_PX}px; margin: 4px 8px 4px 0; padding: 4px 12px; }`,
@@ -35,8 +41,23 @@ const sliderRow = (name, label, hint) => {
   const { min, max, step } = SIZE_RANGES[name]
   return `<div class="${CLASS_PREFIX}option"><label class="${CLASS_PREFIX}choice"><span>${label}${SLOW_OPTIONS.includes(name) ? ' *' : ''}</span><input type="range" class="${CLASS_PREFIX}range" data-option="${name}" min="${min}" max="${max}" step="${step}"><output data-readout="${name}"></output></label><small>${hint}</small></div>`
 }
+
+/**
+ * One pulldown row of the dialog, `choices` as [value, label] pairs.
+ * @param {string} name
+ * @param {string} label
+ * @param {string} hint
+ * @param {string[][]} choices
+ */
+const choiceRow = (name, label, hint, choices) =>
+  `<div class="${CLASS_PREFIX}option"><label class="${CLASS_PREFIX}choice"><span>${label}</span><select data-option="${name}">${choices.map(([value, text]) => `<option value="${value}">${text}</option>`).join('')}</select><span></span></label><small>${hint}</small></div>`
 const { layout, sectionTitle, divider } = twoColumnHtml(CLASS_PREFIX)
 const SWITCH_ROWS_TITLE = sectionTitle('Keys and buttons')
+const MINIMAP_OPTION = OPTIONS.find((option) => option.id === MINIMAP_OPTION_ID)
+// The note names Test Large Puzzle UI while it is off, which page.js fills.
+const MINIMAP_ROWS = `<div class="${CLASS_PREFIX}minimap-section">` + sectionTitle('Minimap') + optionRow(MINIMAP_OPTION) + `<small class="${CLASS_PREFIX}minimap-note" data-minimap-note></small>` +
+  choiceRow(MINIMAP_CORNER, 'Corner', 'The map sits in this corner of the window. The top corners are below the top bar.', MINIMAP_CORNERS.map((corner) => [corner, MINIMAP_CORNER_LABELS[corner]])) +
+  sliderRow(MINIMAP_SIZE, MINIMAP_SIZE_LABEL, "The map's longer side, in px. It shrinks to fit a small window.") + '</div>'
 const BOARD_TEXT_ROWS = sectionTitle('Board text') + `<div class="${CLASS_PREFIX}sample-holder"></div>` +
   sliderRow(MARK_HALO, MARK_HALO_LABEL, "An outline in SudokuPad's outline color behind every number on the board (givens, entered digits, center and corner marks, cage totals and the text of overlays and underlays), so they read on colored cells. While it is on, SudokuPad's own outline is off on that text. Larger sizes cost more on big puzzles.") +
   sliderRow(HALO_STRENGTH, HALO_STRENGTH_LABEL, 'How solid the halo is. Lower is fainter.') +
@@ -50,7 +71,7 @@ const COLOR_PAGE_ROWS = sectionTitle('Color pages') + `<div class="${CLASS_PREFI
   '<button type="button" data-color-page="add">Add color page</button> <button type="button" data-color-page="remove">Remove last added page</button>' +
   "<small>A page of nine more cell colors, after SudokuPad's three. Recolor a page with SudokuPad's Alt edit mode.</small></div>"
 
-// The dialog's body: the switches on the left, Board text then Color pages on the right.
+// The dialog's body: the switches, then the Minimap section, on the left; Board text then Color pages on the right.
 export const dialogBody = () => layout(
-  SWITCH_ROWS_TITLE + OPTIONS.map(optionRow).join(''),
+  SWITCH_ROWS_TITLE + OPTIONS.filter((option) => option !== MINIMAP_OPTION).map(optionRow).join('') + MINIMAP_ROWS,
   BOARD_TEXT_ROWS + divider + COLOR_PAGE_ROWS)

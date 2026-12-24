@@ -140,16 +140,16 @@ describe('with the option off', { concurrency: false }, () => {
 describe('on a SudokuPad with no Large Puzzle UI', { concurrency: false }, () => {
   let context, p, errors
   before(async () => {
-    ;({ context, p, errors } = await openWith(browser(), [], { expectedSkips: [/^ui-tweaks: right drag limit skipped/] }))
+    ;({ context, p, errors } = await openWith(browser(), [], { expectedSkips: [/^ui-tweaks: right drag limit skipped/, /^ui-tweaks: minimap skipped/] }))
     await p.evaluate(() => { delete Framework.features.largepuzzle })
     await addScripts(p, [SCRIPT_FILE])
   })
   after(async () => { await context.close() })
   closeDialogsAFailedCaseOpens(() => p)
 
-  it('only the right-drag limit is off: the settings entry still opens the dialog', async () => {
+  it('only the right-drag limit and the minimap are off: the settings entry still opens the dialog', async () => {
     await p.locator(UI_TWEAKS_BAR).waitFor()
-    assert.match(await p.locator(UI_TWEAKS_BAR).textContent(), /^UI Tweaks: right drag limit is off/)
+    assert.match(await p.locator(UI_TWEAKS_BAR).textContent(), /^UI Tweaks: right drag limit, minimap are off/)
     await openScriptDialog(p, 'UI Tweaks', DIALOG)
     assert.equal(await p.locator(OPTION).isChecked(), true)
     await closeDialogWith(p, 'Cancel', DIALOG)

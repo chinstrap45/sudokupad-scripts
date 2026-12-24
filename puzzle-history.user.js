@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Puzzle History
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.1.66
+// @version      0.1.67
 // @author       ChinStrap
 // @description  Lists the puzzles you have played, with a picture of each board, by a button beside the timer, and keeps a copy of your saved progress and Text Anywhere notes in Tampermonkey's storage to restore it.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/puzzle-history.html
@@ -2076,17 +2076,13 @@ ${stack}`;
     found?.ids.forEach((id) => saveDifficulty(id, found.difficulty));
   }
 
-  // src/puzzle-history/pictures.js
+  // lib/board-picture.js
   var FOGGED_LAYERS = ["background", "underlay", "arrows", "cages", "overlay", "cell-givens"];
   var FOG_MASK = "url(#fog-mask-fog)";
-  var SIZE_PX = 96;
   var MARGIN_CELLS = 3;
-  var CELL_PX = 32;
-  var openId = () => String(Framework.app.puzzle.puzzleId);
-  function canDraw() {
+  function fogReady() {
     const { app } = Framework;
     const { puzzle } = app;
-    if (puzzle.replayPlaying || puzzle.replayStack.length <= 1) return false;
     if (![app.currentPuzzle, puzzle.currentPuzzle].some((each) => each?.foglight !== void 0)) return true;
     const fog = Framework.features?.fog;
     const svg = app.svgRenderer.getElem();
@@ -2106,21 +2102,39 @@ ${stack}`;
     return bounds;
   }
   var canvasOf = (width, height) => Object.assign(document.createElement("canvas"), { width, height });
-  async function rasterOf(text) {
-    const { rows, cols } = Framework.app.puzzle;
-    const cell = SvgRenderer.CellSize;
-    const margin = MARGIN_CELLS * cell;
+  async function withBoardImage(text, { viewBox, width, height }, use) {
     const root = new window.DOMParser().parseFromString(text, "image/svg+xml").documentElement;
-    const scale = CELL_PX / cell;
-    const width = (cols * cell + 2 * margin) * scale;
-    const height = (rows * cell + 2 * margin) * scale;
-    root.setAttribute("viewBox", `${-margin} ${-margin} ${cols * cell + 2 * margin} ${rows * cell + 2 * margin}`);
+    root.setAttribute("viewBox", viewBox.join(" "));
     root.setAttribute("width", String(width));
     root.setAttribute("height", String(height));
     const url = window.URL.createObjectURL(new window.Blob([new window.XMLSerializer().serializeToString(root)], { type: "image/svg+xml" }));
     try {
       const image = Object.assign(new window.Image(), { src: url });
       await image.decode();
+      return use(image);
+    } finally {
+      window.URL.revokeObjectURL(url);
+    }
+  }
+
+  // src/puzzle-history/pictures.js
+  var SIZE_PX = 96;
+  var CELL_PX = 32;
+  var openId = () => String(Framework.app.puzzle.puzzleId);
+  function canDraw() {
+    const { puzzle } = Framework.app;
+    if (puzzle.replayPlaying || puzzle.replayStack.length <= 1) return false;
+    return fogReady();
+  }
+  async function rasterOf(text) {
+    const { rows, cols } = Framework.app.puzzle;
+    const cell = SvgRenderer.CellSize;
+    const margin = MARGIN_CELLS * cell;
+    const scale = CELL_PX / cell;
+    const width = (cols * cell + 2 * margin) * scale;
+    const height = (rows * cell + 2 * margin) * scale;
+    const viewBox = [-margin, -margin, cols * cell + 2 * margin, rows * cell + 2 * margin];
+    return withBoardImage(text, { viewBox, width, height }, (image) => {
       const full = canvasOf(width, height);
       const context = full.getContext("2d", { willReadFrequently: true });
       context.drawImage(image, 0, 0, width, height);
@@ -2135,9 +2149,7 @@ ${stack}`;
       const [w, h] = [(right - left) * fit, (bottom - top) * fit];
       small.drawImage(full, left, top, right - left, bottom - top, (SIZE_PX - w) / 2, (SIZE_PX - h) / 2, w, h);
       return out.toDataURL("image/webp", 0.8);
-    } finally {
-      window.URL.revokeObjectURL(url);
-    }
+    });
   }
   function markOf(text) {
     let replay;
@@ -2314,7 +2326,7 @@ ${stack}`;
   }
 
   // src/puzzle-history/puzzle-history.js
-  var VERSION = "0.1.66";
+  var VERSION = "0.1.67";
   var SCRIPT_ID = "puzzle-history";
   var SCRIPT_NAME = "Puzzle History";
   var COPY_EVERY_MS = 6e4;

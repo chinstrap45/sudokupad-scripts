@@ -25,7 +25,7 @@ const DROPDOWN = {
 // How many of a dialog's checkboxes are plain on/off rows, so drawn as switches; the others sit in a grid or a row of ticks.
 const SWITCH_ROWS = {
   'adjustable-grid-labels.user.js': 4,
-  'ui-tweaks.user.js': 6,
+  'ui-tweaks.user.js': 7,
   'pen-tool-extras.user.js': 7,
   'text-anywhere.user.js': 2
 }
