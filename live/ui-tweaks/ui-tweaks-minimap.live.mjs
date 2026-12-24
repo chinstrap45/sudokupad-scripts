@@ -283,7 +283,7 @@ describe('the picture follows the board', { concurrency: false }, () => {
   })
 })
 
-for (const [title, saved] of [['its highlight', {}], ['its highlight and the corner name', { AdjustableGridLabels_nameSelected: 'true' }]]) {
+for (const [title, saved] of /** @type {[string, Record<string, string>][]} */ ([['its highlight', {}], ['its highlight and the corner name', { AdjustableGridLabels_nameSelected: 'true' }]])) {
   describe(`with Adjustable Grid Labels marking a selection with ${title}`, { concurrency: false }, () => {
     let context, p
     before(async () => {
