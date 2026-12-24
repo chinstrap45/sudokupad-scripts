@@ -40,7 +40,7 @@ export const isSelectionEntry = (entry) => /^(sl|ds|hl|up)(?![a-z])/.test(entry)
 // An unplayed puzzle's replay holds these alone: selections, the Undos and Redos of them, and the wait a Restart with Keep Time logs.
 export const isNoMove = (entry) => isSelectionEntry(entry) || /^(ud|rd|wt)(?![a-z])/.test(entry)
 
-const isUndoEntry = (entry) => /^(ud|rd)(?![a-z])/.test(entry)
+const isUndoOrRedoEntry = (entry) => /^(ud|rd)(?![a-z])/.test(entry)
 const isPause = (entry) => /^(up|wt)(?![a-z])/.test(entry)
 const elapsedOf = (entry) => Number(entry.split('/')[1])
 
@@ -53,7 +53,7 @@ const elapsedOf = (entry) => Number(entry.split('/')[1])
  * @returns {string[]}
  */
 export function replayFromOpening (coloring, replay, undoStack) {
-  if (coloring.length === 0 || !replay.some(isUndoEntry)) return [...coloring, ...replay]
+  if (coloring.length === 0 || !replay.some(isUndoOrRedoEntry)) return [...coloring, ...replay]
   const [first, ...rest] = coloring
   const time = [first, ...replay.filter((entry) => !isPause(entry))].reduce((sum, entry) => sum + elapsedOf(entry), 0)
   const standing = undoStack.map(String).filter((act) => !isPause(act)).map((act) => `${act}/0`)

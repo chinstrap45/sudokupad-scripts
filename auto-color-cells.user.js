@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Auto Color Cells
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.30.37
+// @version      0.30.38
 // @author       ChinStrap
 // @description  Colors cells by digit as you solve. You choose the groups of digits and their colors.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/auto-color-cells.html
@@ -1437,11 +1437,11 @@ ${stack}`;
   var changedIndices = (before, after) => before.flatMap((sig, i) => sig === after[i] ? [] : [i]);
   var isSelectionEntry = (entry) => /^(sl|ds|hl|up)(?![a-z])/.test(entry);
   var isNoMove = (entry) => isSelectionEntry(entry) || /^(ud|rd|wt)(?![a-z])/.test(entry);
-  var isUndoEntry = (entry) => /^(ud|rd)(?![a-z])/.test(entry);
+  var isUndoOrRedoEntry = (entry) => /^(ud|rd)(?![a-z])/.test(entry);
   var isPause = (entry) => /^(up|wt)(?![a-z])/.test(entry);
   var elapsedOf = (entry) => Number(entry.split("/")[1]);
   function replayFromOpening(coloring, replay, undoStack) {
-    if (coloring.length === 0 || !replay.some(isUndoEntry)) return [...coloring, ...replay];
+    if (coloring.length === 0 || !replay.some(isUndoOrRedoEntry)) return [...coloring, ...replay];
     const [first, ...rest] = coloring;
     const time = [first, ...replay.filter((entry) => !isPause(entry))].reduce((sum, entry) => sum + elapsedOf(entry), 0);
     const standing = undoStack.map(String).filter((act) => !isPause(act)).map((act) => `${act}/0`);
@@ -3046,7 +3046,7 @@ ${stack}`;
   }
 
   // src/auto-color-cells/auto-color-cells.js
-  var VERSION = "0.30.37";
+  var VERSION = "0.30.38";
   var FEATURES = {
     // Without these nothing is kept: the script starts from its preloads, mode steps last until reload, and the editor is off.
     saved: { label: "saved settings", needs: { "Framework.getData": "function", "Framework.setData": "function", "Framework.removeData": "function" } },
