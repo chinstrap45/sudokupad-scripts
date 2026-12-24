@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- PROTOTYPE for #1930, throwaway, never merged. Three layouts of a card homepage, switchable by ?variant=A|B|C.
+<!-- PROTOTYPE for #1930, throwaway, never merged. Five layouts of a card homepage, switchable by ?variant=A to E. A to C are round 1; D and E are round 2, after Chris found round 1 too busy.
      Question: how to show the two ways to install, which groups, and what a card holds. -->
 <html lang="en">
 <head>
@@ -62,6 +62,44 @@
   .chips button[aria-pressed=true] { background: var(--accent); border-color: var(--accent); color: #fff; }
   .c-out { margin: 2.2rem 0 1rem .3rem; font-size: 1.5rem; }
 
+  /* D and E: one white sheet, its own plain header, one solid button on the page. */
+  .v-D .banner, .v-E .banner { display: none; }
+  .sheet { background: #fff; border-radius: 28px; padding: 2.4rem 2.8rem 2.8rem; box-shadow: 0 8px 26px rgb(0 0 0 / .13); }
+  .sheet h1 { margin: 0 0 .3rem; }
+  .sheet .intro { max-width: 46rem; margin: 0; color: #5d5670; }
+  .crop { position: relative; display: block; overflow: hidden; aspect-ratio: 16 / 10; background: #f4f2f8; }
+  .crop img { position: absolute; max-width: none; height: auto; }
+  .get { display: inline-grid; place-items: center; width: 2.3rem; height: 2.3rem; border-radius: 50%; color: var(--accent); background: var(--lavender-fill); }
+  .get:hover, .get:focus-visible { background: var(--accent); color: #fff; }
+  .get svg { width: 1.15rem; fill: none; stroke: currentColor; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
+  .d-mega { display: flex; align-items: center; gap: 1.6rem; margin: 1.8rem 0 2.4rem; padding: 1.2rem 1.5rem; border-radius: 18px; background: var(--lavender-fill); }
+  .d-mega div { flex: 1; } .d-mega h2 { font-size: 1.4rem; margin: 0 0 .15rem; } .d-mega p { margin: 0; }
+  .d-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 2.4rem 1.6rem; }
+  .d-group { grid-column: span var(--n); min-width: 0; }
+  .d-group > h2 { margin: 0 0 .8rem; font: 700 1rem Nunito, sans-serif; color: #5d5670; }
+  .d-cards { display: grid; grid-template-columns: repeat(var(--n), 1fr); gap: 1.6rem; }
+  .d-card { position: relative; min-width: 0; }
+  .d-card .crop { border-radius: 14px; box-shadow: 0 0 0 1px #e4dff0; transition: box-shadow .12s ease; }
+  .d-card:hover .crop { box-shadow: 0 0 0 3px var(--accent); }
+  .d-card .line { display: flex; align-items: center; justify-content: space-between; gap: .5rem; margin: .6rem 0 .1rem; min-height: 2.75rem; }
+  .d-card h3 { margin: 0; font: 600 1.12rem/1.2 Fredoka, sans-serif; }
+  .d-card h3 a { text-decoration: none; } .d-card h3 a::after { content: ""; position: absolute; inset: 0; }
+  .d-card .get { position: relative; z-index: 1; flex: none; }
+  .d-card p { margin: 0; font-size: .97rem; line-height: 1.4; }
+  .e-top { display: grid; grid-template-columns: 1fr 1.05fr; gap: 2.6rem; margin-top: 1.6rem; align-items: start; }
+  .e-mega h2 { font-size: 2rem; line-height: 1.15; } .e-mega p { margin-bottom: 1.1rem; font-size: 1.1rem; }
+  .e-side { position: sticky; top: 1.5rem; }
+  .e-side .show { display: block; width: 100%; aspect-ratio: 16 / 10; object-fit: contain; border-radius: 16px; background: #f7f5fb; box-shadow: 0 0 0 1px #e4dff0; }
+  .e-side p { margin: .5rem 0 0; color: #5d5670; }
+  .e-list { margin: 1.8rem 0 0; }
+  .e-list > h2 { margin: 1.4rem 0 .2rem; font: 700 1rem Nunito, sans-serif; color: #5d5670; }
+  .e-row { position: relative; display: grid; grid-template-columns: 3.6rem 1fr auto; gap: .9rem; align-items: center; padding: .5rem .6rem; margin: 0 -.6rem; border-radius: 12px; }
+  .e-row:hover, .e-row:focus-within { background: var(--lavender-fill); }
+  .e-row .crop { border-radius: 8px; box-shadow: 0 0 0 1px #e4dff0; aspect-ratio: 1.3; }
+  .e-row h3 { margin: 0; font: 600 1.08rem/1.25 Fredoka, sans-serif; } .e-row h3 a { text-decoration: none; } .e-row h3 a::after { content: ""; position: absolute; inset: 0; }
+  .e-row p { margin: 0; font-size: .95rem; line-height: 1.35; } .e-row .get { position: relative; z-index: 1; }
+  @media (max-width: 60rem) { .d-grid { grid-template-columns: 1fr 1fr; } .d-group { grid-column: 1 / -1; } .d-cards { grid-template-columns: 1fr 1fr; } .e-top { grid-template-columns: 1fr; } .e-side { position: static; order: -1; } }
+
   footer { margin-top: 2.2rem; } footer span { background: #fff; padding: .45rem .9rem; border-radius: 14px; }
   @media (max-width: 60rem) { .a-groups { grid-template-columns: 1fr 1fr; } .a-group { grid-column: 1 / -1; } .a-cards, .b-cards { grid-template-columns: 1fr 1fr; } .c-cards, .a-mega { grid-template-columns: 1fr; } }
   @media (max-width: 38rem) { .a-cards, .b-cards, .b-choice { grid-template-columns: 1fr; } .c-head { flex-direction: column; align-items: flex-start; } }
@@ -96,6 +134,25 @@ const SCRIPTS = [
   ['logic-masters-list-tools', 'Logic Masters List Tools', 'logic-masters-list-tools/logic-masters-list-tools.png', 'Opens a random unsolved puzzle from your Logic Masters lists.', 'other', 0],
   ['penpa-redirect', 'Penpa+ Redirect', 'penpa-redirect/penpa-redirect.png', 'Opens every Penpa+ link in ChinStrap\'s version.', 'other', 3]
 ].map(([id, name, pic, line, group, page]) => ({ id, name, pic, line, group, page }))
+// Close-ups for D and E: [picture, its width, left, top, width of the part shown], in the picture's own pixels.
+const CROPS = {
+  'pen-tool-extras': ['pen-tool-extras/pen-tool-extras-lead.png', 960, 380, 60, 540],
+  'text-anywhere': ['text-anywhere/text-anywhere-lead.png', 960, 540, 60, 420],
+  'auto-color-cells': ['auto-color-cells/auto-color-cells-lead.png', 960, 0, 0, 480],
+  'puzzle-history': ['puzzle-history/puzzle-history-list.png', 960, 100, 170, 330],
+  'dark-page': ['dark-page/dark-page-split.png', 960, 480, 110, 440],
+  'auto-rules-resizer': ['auto-rules-resizer/auto-rules-resizer.png', 960, 400, 0, 560],
+  'ui-tweaks': ['ui-tweaks/marks-halo-board-4.png', 635, 205, 145, 290],
+  'adjustable-grid-labels': ['adjustable-grid-labels/adjustable-grid-labels-lead.png', 960, 30, 20, 480],
+  'logic-masters-puzzle-preview': ['logic-masters-puzzle-preview/logic-masters-puzzle-preview.png', 760, 25, 50, 330],
+  'logic-masters-list-tools': ['logic-masters-list-tools/logic-masters-list-tools.png', 760, 450, 178, 310],
+  'penpa-redirect': ['penpa-redirect/penpa-redirect.png', 1200, 310, 175, 300]
+}
+// The width is a percent of the box; the offsets are percents of the picture itself, so the crop holds at any size.
+const crop = (s) => { const [f, w, x, y, cw] = CROPS[s.id]; return `<span class="crop"><img src="${P}${f}" alt="" style="width:${w / cw * 100}%;transform:translate(${-x / w * 100}%,calc(${-y / w * 100}% * var(--r)))" onload="this.style.setProperty('--r', this.naturalWidth / this.naturalHeight)"></span>` }
+const get = (s) => `<a class="get" href="${url(s)}" title="Install ${s.name}" aria-label="Install ${s.name}"><svg viewBox="0 0 24 24"><path d="M12 3v12M6.5 9.5 12 15l5.5-5.5M4 17v3h16v-3"/></svg></a>`
+const nameLink = (s) => `<a href="${detailsLink(s)}"${s.page ? '' : ' data-stub="This details page is not written yet. UI Tweaks has the sample."'}>${s.name}</a>`
+const intro = document.querySelector('.lede').innerHTML + '<br><small>' + document.querySelector('.credit').textContent + '</small>'
 const NAMES = { draw: 'Draw and note', color: 'Color', history: 'Keep history', look: 'Change the look', other: 'Other sites' }
 const TINT = { draw: 'blue', color: 'pink', history: 'yellow', look: 'mint', other: 'peach' }
 const MEGA = 'ChinStrap\'s SudokuPad Megapack'
@@ -132,12 +189,23 @@ const VARIANTS = {
       <div class="c-cards">${pad.filter((s) => filter === 'all' || s.group === filter).map((s) => card(s)).join('')}</div>
     </section>
     <h2 class="c-out">For other sites, not in the Megapack</h2>
-    <div class="c-cards">${inGroup('other').map((s) => card(s)).join('')}</div>`]
+    <div class="c-cards">${inGroup('other').map((s) => card(s)).join('')}</div>`],
+  D: ['Quiet cards on one sheet', () => `<div class="sheet">
+    <h1>ChinStrap's Puzzle Scripts</h1><p class="intro">${intro}</p>
+    <div class="d-mega"><div><h2>Get them all: ${MEGA}</h2><p>All ${pad.length} SudokuPad scripts in one install, with a switch for each.</p></div>${megaInstall}</div>
+    <div class="d-grid">${Object.keys(NAMES).map((g) => { const l = inGroup(g); return `<div class="d-group" style="--n:${l.length}"><h2>${NAMES[g]}</h2><div class="d-cards">${l.map((s) => `<section class="d-card">${crop(s)}<div class="line"><h3>${nameLink(s)}</h3>${get(s)}</div><p>${s.line}</p></section>`).join('')}</div></div>` }).join('')}</div></div>`],
+  E: ['A list beside one big picture', () => `<div class="sheet">
+    <h1>ChinStrap's Puzzle Scripts</h1><p class="intro">${intro}</p>
+    <div class="e-top"><div>
+      <div class="e-mega"><h2>${MEGA}</h2><p>All ${pad.length} SudokuPad scripts in one install, with a switch for each.</p>${megaInstall}</div>
+      <div class="e-list">${[['Or just one of them', pad], ['For other sites, not in the Megapack', inGroup('other')]].map(([n, l]) => `<h2>${n}</h2>${l.map((s) => `<div class="e-row" data-show="${s.id}">${crop(s)}<div><h3>${nameLink(s)}</h3><p>${s.line}</p></div>${get(s)}</div>`).join('')}`).join('')}</div>
+    </div><div class="e-side"><img class="show" src="${P}${SCRIPTS[0].pic}" alt=""><p>${SCRIPTS[0].name}</p></div></div></div>`]
 }
 const keys = Object.keys(VARIANTS)
 const current = () => { const v = new URLSearchParams(location.search).get('variant'); return VARIANTS[v] ? v : 'A' }
 function render () {
   const v = current()
+  document.body.className = 'v-' + v
   document.querySelector('main').innerHTML = VARIANTS[v][1]()
   document.querySelector('.switcher span').textContent = `${v} (${VARIANTS[v][0]})`
 }
@@ -157,6 +225,10 @@ document.addEventListener('click', (e) => {
     const b = document.body.appendChild(Object.assign(document.createElement('div'), { className: 'toast', textContent: d.stub }))
     setTimeout(() => b.remove(), 2500)
   }
+})
+for (const type of ['mouseover', 'focusin']) document.addEventListener(type, (e) => {
+  const s = SCRIPTS.find((x) => x.id === e.target.closest('[data-show]')?.dataset.show)
+  if (s) { document.querySelector('.show').src = P + s.pic; document.querySelector('.e-side p').textContent = s.name }
 })
 document.addEventListener('keydown', (e) => { if (e.key === 'ArrowLeft') step(-1); if (e.key === 'ArrowRight') step(1) })
 render()
