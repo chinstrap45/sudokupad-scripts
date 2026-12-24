@@ -3,7 +3,7 @@
 import { spawnSync } from 'node:child_process'
 
 export const LEAD = [960, 600]
-// The pixel density the crops are shot at, so each is shrunk to LEAD, never grown.
+// The pixel density the crops are shot at, so each is shrunk, never grown (to LEAD, or to the crop's own size in CSS pixels).
 export const LEAD_SCALE = 3
 const RESIZE = `
 import io, sys
