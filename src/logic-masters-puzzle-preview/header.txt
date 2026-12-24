@@ -1,14 +1,14 @@
 // ==UserScript==
 // @name         Logic Masters Puzzle Preview
 // @namespace    http://tampermonkey.net/
-// @version      1.5.7
+// @version      1.5.8
 // @description  Shows puzzle preview images inline on Logic Masters portal pages, cached between visits.
 // @author       juggler (first version); caching and request limits by ChinStrap
 // @match        https://logic-masters.de/Raetselportal/*
 // @exclude      https://logic-masters.de/Raetselportal/Raetsel/*
 // @exclude      https://logic-masters.de/Raetselportal/Statistik/uebersicht.php*
 // @grant        none
-// @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/
+// @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/logic-masters-puzzle-preview.html
 // @supportURL   https://github.com/chinstrap45/sudokupad-scripts/issues
 // @license      MIT
 // @updateURL    https://raw.githubusercontent.com/chinstrap45/sudokupad-scripts/main/logic-masters-puzzle-preview.user.js

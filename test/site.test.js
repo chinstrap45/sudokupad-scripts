@@ -23,6 +23,11 @@ const CBD = 'auto-color-cells.html'
 const LABELS = 'adjustable-grid-labels.html'
 const HISTORY = 'puzzle-history.html'
 const PENPA = 'penpa-redirect.html'
+const DARK = 'dark-page.html'
+const RESIZER = 'auto-rules-resizer.html'
+const TWEAKS = 'ui-tweaks.html'
+const PREVIEW = 'logic-masters-puzzle-preview.html'
+const LISTS = 'logic-masters-list-tools.html'
 // The settings help, said on the troubleshooting page alone (#1537).
 const SETTINGS_SENTENCE = "Each SudokuPad script's settings are in SudokuPad's settings, in the section ChinStrap's Script Settings at the bottom, and every dialog has Restore defaults."
 // The one page that holds the install help and the can-break warning (#1537); it names no script and shows no picture of its own.
@@ -173,7 +178,12 @@ const DETAIL_PAGES = [
   { page: CBD, script: 'auto-color-cells', name: 'Auto Color Cells' },
   { page: LABELS, script: 'adjustable-grid-labels', name: 'Adjustable Grid Labels' },
   { page: HISTORY, script: 'puzzle-history', name: 'Puzzle History', noSlideshow: true }, // one picture, no slideshow (#1912)
-  { page: PENPA, script: 'penpa-redirect', name: 'Penpa+ Redirect', noSlideshow: true }
+  { page: DARK, script: 'dark-page', name: 'Dark Page' },
+  { page: RESIZER, script: 'auto-rules-resizer', name: 'Auto Rules Resizer', noSlideshow: true },
+  { page: TWEAKS, script: 'ui-tweaks', name: 'UI Tweaks', pictureAboveShow: true, noReference: true },
+  { page: PREVIEW, script: 'logic-masters-puzzle-preview', name: 'Logic Masters Puzzle Preview', noSlideshow: true, noReference: true },
+  { page: LISTS, script: 'logic-masters-list-tools', name: 'Logic Masters List Tools', noReference: true },
+  { page: PENPA, script: 'penpa-redirect', name: 'Penpa+ Redirect', noSlideshow: true, noReference: true }
 ]
 
 for (const { page: file, script, name } of DETAIL_PAGES) {
@@ -313,7 +323,7 @@ test(`${DETAILS} has no picture inside its feature grid, and no figure but the p
 
 // One row per script, in this order, each script's file named for its shown name; Details only where a details page exists.
 const ROWS = [
-  ['Pen Tool Extras', DETAILS], ['Text Anywhere', DRAW], ['Auto Color Cells', CBD], ['Dark Page', undefined], ['Auto Rules Resizer', undefined], ['UI Tweaks', undefined], ['Adjustable Grid Labels', LABELS], ['Puzzle History', HISTORY], ['Logic Masters Puzzle Preview', undefined], ['Logic Masters List Tools', undefined], ['Penpa+ Redirect', PENPA]
+  ['Pen Tool Extras', DETAILS], ['Text Anywhere', DRAW], ['Auto Color Cells', CBD], ['Dark Page', DARK], ['Auto Rules Resizer', RESIZER], ['UI Tweaks', TWEAKS], ['Adjustable Grid Labels', LABELS], ['Puzzle History', HISTORY], ['Logic Masters Puzzle Preview', PREVIEW], ['Logic Masters List Tools', LISTS], ['Penpa+ Redirect', PENPA]
 ]
 const rowsOf = html => html.split(/<section class="row"(?: id="[^"]*")?>/).slice(1)
 
@@ -382,7 +392,11 @@ const SHOWS = [
   { heading: 'Auto Color Cells', page: CBD, id: 'auto-color-cells' },
   { heading: 'Pen Tool Extras', page: DETAILS, id: 'pen-tool-extras' },
   { heading: 'Text Anywhere', page: DRAW, id: 'text-anywhere' },
-  { heading: 'Adjustable Grid Labels', page: LABELS, id: 'adjustable-grid-labels' }
+  { heading: 'Adjustable Grid Labels', page: LABELS, id: 'adjustable-grid-labels' },
+  // A details page's slideshow that the homepage does not show: its card keeps one picture (#1938).
+  { heading: 'Dark Page', page: DARK, id: 'dark-page', detailsOnly: true },
+  { heading: 'UI Tweaks', page: TWEAKS, id: 'ui-tweaks', detailsOnly: true },
+  { heading: 'Logic Masters List Tools', page: LISTS, id: 'logic-masters-list-tools', detailsOnly: true }
 ]
 
 const showOf = html => html.split('<div class="slideshow">')[1].split(/<h2>What it adds<\/h2>|<\/section>/)[0]
@@ -405,14 +419,14 @@ const assertSlides = (dir, slides) => {
   }
 }
 
-for (const { heading, page: file, id } of SHOWS) {
+for (const { heading, page: file, id, detailsOnly } of SHOWS) {
   const { dir, slides } = SOURCE[id]
   const lead = SOURCE[id].lead ? ' and a lead' : ''
   test(`slideshows.json's ${heading} is ${slides.length} slides${lead}, each a picture of a file that exists with alt text and a caption`, () => {
     assertSlides(dir, slidesOn(SOURCE[id], HOME))
   })
 
-  for (const page of [HOME, file]) {
+  for (const page of detailsOnly ? [file] : [HOME, file]) {
     test(`${page} shows ${heading} as slideshows.json says: node sync-slides.js has been run`, () => {
       const raw = fs.readFileSync(path.join(SITE_DIR, page), 'utf8')
       assert.match(raw, new RegExp(`<!-- slideshow:${id} -->`), `${page} has no <!-- slideshow:${id} --> block`)
@@ -423,7 +437,7 @@ for (const { heading, page: file, id } of SHOWS) {
   const animated = slides.filter(s => s.animation)
   if (animated.length) {
     test(`${heading}'s animated slides each have a tracked WebP and a tracked still PNG, both on ${file} and ${HOME}`, () => {
-      const pages = [HOME, file].map((page) => [page, fs.readFileSync(path.join(SITE_DIR, page), 'utf8')])
+      const pages = (detailsOnly ? [file] : [HOME, file]).map((page) => [page, fs.readFileSync(path.join(SITE_DIR, page), 'utf8')])
       for (const { picture, animation } of animated) {
         assert.match(animation, /\.webp$/, `${animation} is not a WebP`)
         const tracked = execFileSync('git', ['ls-files', '--', dir + animation, dir + picture], { cwd: ROOT, encoding: 'utf8' }).split('\n')
@@ -439,6 +453,7 @@ for (const { heading, page: file, id } of SHOWS) {
     })
   }
 
+  if (detailsOnly) continue
   test(`${HOME}'s ${heading} slides each declare the size of their file`, () => {
     const onHome = slidesOn(SOURCE[id], HOME)
     const shown = imgs(homeShow(heading))
@@ -546,8 +561,8 @@ test('the homepage preview card has the screenshot script beside it, and the scr
 
 test('every page asks for a large link preview: card, site name, picture size and alt, accent color', () => {
   const slides = Object.values(SOURCE).flatMap(show => show.slides.map(slide => ({ file: show.dir + slide.picture, alt: slide.alt })))
-  // A page with no slideshow has a picture of its own, which is no slide: its alt is the page's own.
-  for (const { page } of DETAIL_PAGES.filter(({ noSlideshow }) => noSlideshow)) {
+  // The page's own picture, which is no slide: its alt is the page's own.
+  for (const { page } of DETAIL_PAGES.filter(({ noSlideshow, pictureAboveShow }) => noSlideshow || pictureAboveShow)) {
     const own = imgs(read(page))[0]
     slides.push({ file: repoPicture(own.match(/src="([^"]*)"/)[1]), escaped: altOf(own) })
   }
@@ -664,9 +679,9 @@ const SUMMARY_SCRIPTS = [
   { name: 'Pen Tool Extras', details: DETAILS },
   { name: 'Text Anywhere', details: DRAW },
   { name: 'Auto Color Cells', details: CBD },
-  { name: 'Dark Page' },
-  { name: 'Auto Rules Resizer' },
-  { name: 'UI Tweaks' }
+  { name: 'Dark Page', details: DARK },
+  { name: 'Auto Rules Resizer', details: RESIZER },
+  { name: 'UI Tweaks', details: TWEAKS }
 ]
 const fileOf = name => stemOf(name) + SCRIPT_SUFFIX
 const descriptionOf = name => headerField(fs.readFileSync(path.join(ROOT, fileOf(name)), 'utf8'), 'description')
@@ -681,7 +696,7 @@ const cardOf = name => {
   return plain(row.match(/<h2>[^<]*<\/h2>\s*<p>([\s\S]*?)<\/p>/)[1])
 }
 
-for (const { name, details } of [...SUMMARY_SCRIPTS, { name: 'Logic Masters Puzzle Preview' }]) {
+for (const { name, details } of [...SUMMARY_SCRIPTS, { name: 'Logic Masters Puzzle Preview', details: PREVIEW }]) {
   test(`${name}'s README row says its @description`, () => {
     assert.equal(readmeRow(name), descriptionOf(name))
   })
@@ -736,8 +751,8 @@ test('the homepage, every details page\'s footer and the troubleshooting page\'s
   assert.match(README, /github\.com\/chinstrap45\/sudokupad-scripts\/issues/)
 })
 
-test('every details page links its script\'s reference page', () => {
-  for (const file of DETAIL_CONTENT) {
+test('every details page but those flagged noReference links its script\'s reference page', () => {
+  for (const file of DETAIL_PAGES.filter(({ noReference }) => !noReference).map(({ page }) => page)) {
     const doc = `docs/${file.replace(/\.html$/, '.md')}`
     assert.ok(fs.existsSync(path.join(ROOT, doc)), `${doc} is missing`)
     assert.ok(targets(read(file)).includes(`https://github.com/chinstrap45/sudokupad-scripts/blob/main/${doc}`), `site/${file} does not link ${doc}`)

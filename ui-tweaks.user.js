@@ -1,10 +1,10 @@
 // ==UserScript==
 // @name         SudokuPad UI Tweaks
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.1.157
+// @version      0.1.158
 // @author       ChinStrap
 // @description  Small changes to SudokuPad, each chosen in a settings dialog.
-// @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/
+// @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/ui-tweaks.html
 // @supportURL   https://github.com/chinstrap45/sudokupad-scripts/issues
 // @license      MIT
 // @match        https://sudokupad.app/*
@@ -2508,7 +2508,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
   }
 
   // src/ui-tweaks/ui-tweaks.js
-  var VERSION = "0.1.157";
+  var VERSION = "0.1.158";
   var pageSkips = {};
   var FEATURES = {
     saved: { label: "saved options", needs: { "Framework.getData": "function" } },

@@ -36,8 +36,8 @@ Read this before you change `site/`, retake a picture, edit a slideshow or touch
   settings are and phones. The homepage intro, every card and every details page link it and repeat none of it,
   except the intro's one sentence that the scripts can break (#1776; `test/site.test.js`).
 - **A script not in prod yet** (#1348): its entry sits on `site/index.html` like any other, and `DEV_SCRIPTS`
-  (`script-registry.js`) lists it: the builder leaves that entry off the prod site and stops if another prod page names the
-  script. The README's table does not list it (`test/site.test.js`). A script leaves the list by gaining its README row.
+  (`script-registry.js`) lists it: the builder leaves that entry and that script's own details page (`<script file stem>.html`) off the prod site and stops if another prod
+  page names the script or links that page. A dev copy's `@homepageURL` names the dev site's page (#1938). The README's table does not list it (`test/site.test.js`). A script leaves the list by gaining its README row.
 
 ## A change to what a script shows
 
