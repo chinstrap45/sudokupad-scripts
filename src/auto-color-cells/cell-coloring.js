@@ -138,12 +138,12 @@ export function createOpening (session, app) {
   const putBack = () => {
     if (!held) return
     const { puzzle } = app
-    const { undo, states, replay } = held
+    const { undo, replay } = held
     held = null
     puzzle.replayStack.splice(0, Infinity, ...replayFromOpening(replay, puzzle.replayStack, puzzle.undoStack))
     puzzle.undoStack.unshift(...undo)
-    // A state saved since counts its actions without the coloring's; SudokuPad saves the next one as it is due.
-    puzzle.stateStack.splice(0, Infinity, ...states)
+    // The base board holds the coloring, and a state saved since counts its actions without it; Undo then rebuilds from the empty board until SudokuPad saves the next state.
+    puzzle.stateStack.length = 0
   }
   opening.run(() => {
     const { puzzle } = app
@@ -171,8 +171,8 @@ export function createOpening (session, app) {
     // SudokuPad saves a moment after an action (`throttleFunc`, utilities.js v0.616.0), so the save the coloring asked for reads the replay with it held off.
     opening.run(() => {
       const { puzzle } = app
-      held = { undo: puzzle.undoStack.splice(0), states: puzzle.stateStack.splice(0), replay: puzzle.replayStack.splice(0) }
-      puzzle.stateStack.push(puzzle.createState())
+      held = { undo: puzzle.undoStack.splice(0), replay: puzzle.replayStack.splice(0) }
+      puzzle.stateStack.splice(0, Infinity, puzzle.createState())
     })
   }
 }

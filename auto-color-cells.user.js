@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Auto Color Cells
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.30.36
+// @version      0.30.37
 // @author       ChinStrap
 // @description  Colors cells by digit as you solve. You choose the groups of digits and their colors.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/auto-color-cells.html
@@ -1856,11 +1856,11 @@ ${stack}`;
     const putBack = () => {
       if (!held) return;
       const { puzzle } = app;
-      const { undo, states, replay } = held;
+      const { undo, replay } = held;
       held = null;
       puzzle.replayStack.splice(0, Infinity, ...replayFromOpening(replay, puzzle.replayStack, puzzle.undoStack));
       puzzle.undoStack.unshift(...undo);
-      puzzle.stateStack.splice(0, Infinity, ...states);
+      puzzle.stateStack.length = 0;
     };
     opening.run(() => {
       const { puzzle } = app;
@@ -1884,8 +1884,8 @@ ${stack}`;
       colorEnteredCells(session, app);
       opening.run(() => {
         const { puzzle } = app;
-        held = { undo: puzzle.undoStack.splice(0), states: puzzle.stateStack.splice(0), replay: puzzle.replayStack.splice(0) };
-        puzzle.stateStack.push(puzzle.createState());
+        held = { undo: puzzle.undoStack.splice(0), replay: puzzle.replayStack.splice(0) };
+        puzzle.stateStack.splice(0, Infinity, puzzle.createState());
       });
     };
   }
@@ -3046,7 +3046,7 @@ ${stack}`;
   }
 
   // src/auto-color-cells/auto-color-cells.js
-  var VERSION = "0.30.36";
+  var VERSION = "0.30.37";
   var FEATURES = {
     // Without these nothing is kept: the script starts from its preloads, mode steps last until reload, and the editor is off.
     saved: { label: "saved settings", needs: { "Framework.getData": "function", "Framework.setData": "function", "Framework.removeData": "function" } },
