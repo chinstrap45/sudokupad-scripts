@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Text Anywhere
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.46.199
+// @version      0.46.200
 // @author       ChinStrap
 // @description  Adds a Text Anywhere tool for typed notes on the board or beside it, such as cage sums, in colors of its own. Each puzzle keeps its own notes.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/text-anywhere.html
@@ -3840,12 +3840,8 @@ ${stack}`;
       if (state.textBox) state.textBox.index = next.textBoxIndex;
       state.resizing = next.resizing;
     }
-    function endHolds() {
-      parts.keyHolds.endNudge();
-      parts.keyHolds.stopSizeHold();
-    }
     function deleteSelected() {
-      endHolds();
+      parts.keyHolds.endHolds();
       if (pressCancelledByDelete(state.drag)) parts.gestures.cancelDrag();
       if (state.resizing && !state.resizing.cancelled) parts.resize.cancelResize();
       const gone = state.selected;
@@ -3855,7 +3851,7 @@ ${stack}`;
       redraw();
     }
     function tickCheck(element, box) {
-      endHolds();
+      parts.keyHolds.endHolds();
       const index = parts.board.indexOfNote(element);
       if (index === -1) return;
       const before = state.puzzleNotes.slice();
@@ -4086,8 +4082,7 @@ ${stack}`;
       return range.toString().length;
     }
     function openText(index, point) {
-      parts.keyHolds.endNudge();
-      parts.keyHolds.stopSizeHold();
+      parts.keyHolds.endHolds();
       const map = boardMap();
       if (!map) return;
       parts.noteList.setNotesHidden(false);
@@ -4669,7 +4664,11 @@ ${stack}`;
       sizeKey = null;
       sizeHold.stop();
     }
-    return { endNudge, stopHold, stopSizeHold, showChrome, pressArrow, pressSizeKey, releaseKey };
+    function endHolds() {
+      endNudge();
+      stopSizeHold();
+    }
+    return { endNudge, endHolds, stopHold, stopSizeHold, showChrome, pressArrow, pressSizeKey, releaseKey };
   }
 
   // src/text-anywhere/state.js
@@ -4783,8 +4782,7 @@ ${stack}`;
         const point = eventPoint(event);
         if (event.button === SECONDARY_BUTTON) {
           if (state.notesHidden) return true;
-          parts.keyHolds.endNudge();
-          parts.keyHolds.stopSizeHold();
+          parts.keyHolds.endHolds();
           const at = map.toBoard(point);
           state.erasing = { last: at, pending: [], touched: /* @__PURE__ */ new Set() };
           state.pressHeld = true;
@@ -4997,7 +4995,7 @@ ${stack}`;
   }
 
   // src/text-anywhere/text-anywhere.js
-  var VERSION = "0.46.199";
+  var VERSION = "0.46.200";
   var pageSkips = {};
   var BOARD = { "Framework.getApp": "function", "Framework.app.svgRenderer.getElem": "function", "Framework.app.puzzle": "object", "app.puzzle.on": "function", "app.on": "function" };
   var FEATURES = {

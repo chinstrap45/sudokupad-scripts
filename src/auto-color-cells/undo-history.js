@@ -79,7 +79,7 @@ export function createModeHistory () {
     // A Restart empties the undo stack, but SudokuPad's next Undo on the empty stack brings back the board from before it, stack included.
     // `sameBoard`: SudokuPad kept the board from before the earlier Restart, because nothing was entered since; when something was, the board it keeps is the later one's,
     // which holds none of the steps set aside before, and they are dropped.
-    restart (sameBoard = true) {
+    restart (sameBoard) {
       if (!sameBoard) beforeRestart = null
       if (done.length > 0 || undone.length > 0) beforeRestart = { done: [...done], undone }
       done.length = 0

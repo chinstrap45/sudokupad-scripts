@@ -126,3 +126,17 @@ test('a throw in the microtask a Restart schedules reaches the wrapper too', asy
   await settled()
   assert.deepEqual(caught, ['TypeError'])
 })
+
+test('sameBoard: a Restart with something entered since the last one is a new board, and one with nothing entered keeps the old', async () => {
+  const page = restartPage()
+  const tracker = tracked(page.app)
+  page.restart()
+  assert.equal(tracker.sameBoard(), false, 'the first Restart kept a board')
+  const kept = page.app.preRestartSavedProgress
+  page.restart({ entered: false })
+  assert.equal(page.app.preRestartSavedProgress, kept)
+  assert.equal(tracker.sameBoard(), true, 'nothing entered, so the board is the one kept before')
+  page.app.preRestartSavedProgress = { replay: 'newer' }
+  page.restart({ entered: false })
+  assert.equal(tracker.sameBoard(), false, 'a new board')
+})

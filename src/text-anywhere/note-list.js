@@ -67,13 +67,8 @@ export function createNoteList ({ textTool, state, parts }) {
     if (state.textBox) state.textBox.index = next.textBoxIndex
     state.resizing = next.resizing
   }
-  // An edit with a mark of its own ends the arrow or size hold still running first, so the hold's release sends no second mark from the notes as they were before it.
-  function endHolds () {
-    parts.keyHolds.endNudge()
-    parts.keyHolds.stopSizeHold()
-  }
   function deleteSelected () {
-    endHolds()
+    parts.keyHolds.endHolds()
     // Cancelled before the notes go, while its indexes still hold, so its release does nothing.
     if (pressCancelledByDelete(state.drag)) parts.gestures.cancelDrag()
     // A resize in progress is put back first, so Undo returns the note as it was at the press.
@@ -85,7 +80,7 @@ export function createNoteList ({ textTool, state, parts }) {
     redraw()
   }
   function tickCheck (element, box) {
-    endHolds()
+    parts.keyHolds.endHolds()
     const index = parts.board.indexOfNote(element)
     if (index === -1) return
     const before = state.puzzleNotes.slice()

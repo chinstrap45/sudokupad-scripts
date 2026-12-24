@@ -438,23 +438,24 @@ describe('Undo after two Restarts (#1947)', { concurrency: false }, () => {
   const undo = () => p.click('#control-undo')
   const coloredCount = () => coloredCountOn(p)
   const label = () => labelOn(p)
+  const depth = () => p.evaluate(() => Framework.app.puzzle.undoStack.length)
 
   before(async () => {
-    ({ context, p } = await openSession(browser(), script))
+    ({ context, p } = await openSession(browser(), script, { saved: { [MODE_STORAGE_KEY]: SAVED_MODE.On } }))
   })
   after(async () => { await context.close() })
 
-  it('Off, Restart, a digit, Restart: every Undo leaves coloring Off, shown and saved, until the Off step itself is undone', async () => {
-    await pressTo(p, 'On')
-    assert.equal(await settle(async () => (await coloredCount()) > 0, true), true)
+  it('coloring On at load, then Off, Restart, a digit, Restart: every Undo leaves coloring Off, shown and saved', async () => {
+    assert.equal(await label(), 'On')
     await pressTo(p, 'Off')
     assert.equal(await settle(coloredCount, 0), 0)
     await p.evaluate(() => Framework.app.restartPuzzle())
     await p.evaluate(() => { const a = Framework.app; a.deselect(); a.select(a.grid.getCell(0, 2)); a.act({ type: 'value', arg: '4' }); a.deselect() })
     await p.evaluate(() => Framework.app.restartPuzzle())
-    for (let n = 1; n <= 2; n++) {
+    for (let n = 1; n <= 4; n++) {
+      const was = await depth()
       await undo()
-      assert.equal(await settle(() => p.evaluate((k) => Framework.app.puzzle.undoStack.length > 0 || k > 1, n), true), true)
+      assert.equal(await settle(async () => (await depth()) !== was, true), true, `Undo ${n} changed the stack`)
       assert.equal(await label(), 'Off', `after Undo ${n}`)
       assert.equal(await coloredCount(), 0, `after Undo ${n}`)
       assert.deepEqual(await savedModeOn(p), SAVED_MODE.Off, `after Undo ${n}`)

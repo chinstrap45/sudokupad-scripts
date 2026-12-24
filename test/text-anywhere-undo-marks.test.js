@@ -309,6 +309,19 @@ test('a second Restart with nothing marked or edited since the first keeps the n
   assert.equal(texts(timeline.snapshot().start), 'old3')
 })
 
+test('a marked note after two Restarts and the Undo after them still returns (#1946)', () => {
+  const [a] = [note('a')]
+  const stack = [...MARK_GROUP]
+  const timeline = timelineOf(stack, { start: [], changes: [changeTo([], [a])] })
+  assert.equal(texts(timeline.shown()), 'a0')
+  timeline.restart()
+  stack.length = 0
+  timeline.restart()
+  stack.push(...MARK_GROUP, 'cl')
+  timeline.rebuild(stack)
+  assert.equal(texts(timeline.shown()), 'a0')
+})
+
 test('the Undo after Restart shows the notes as they were, even where an edit with no mark left changes that no longer apply cleanly', () => {
   const [a, b, c] = [note('a'), note('b', 1), note('c', 2)]
   const stack = [...MARK_GROUP]

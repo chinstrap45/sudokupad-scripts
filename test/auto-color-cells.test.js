@@ -2076,11 +2076,11 @@ test('createModeHistory: a new step or forgetRedo drops the steps that could hav
 test('createModeHistory: a restart sets the steps aside, and the Undo that loads the board from before it brings them back', () => {
   const history = createModeHistory()
   history.record(6, 'off', 'cell', IN_FORCE)
-  history.restart()
+  history.restart(true)
   assert.equal(history.undo(0), undefined)
   history.restoreBeforeRestart()
   assert.equal(history.undo(0).mode, 'off')
-  history.restart()
+  history.restart(true)
   history.restart(true)
   history.restoreBeforeRestart()
   assert.equal(history.redo(99).mode, 'cell')

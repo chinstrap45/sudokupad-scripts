@@ -33,7 +33,7 @@ function page (notes) {
   parts.resize = { cancelResize: () => {} }
   // The arrows' hold as `createKeyHolds` ends it: the release sends the hold's one mark.
   const calls = []
-  parts.keyHolds = { endNudge: () => { calls.push('endNudge'); parts.saving.releaseHeld() }, stopSizeHold: () => calls.push('stopSizeHold') }
+  parts.keyHolds = { endNudge: () => { calls.push('endNudge'); parts.saving.releaseHeld() }, endHolds: () => { calls.push('endHolds'); parts.keyHolds.endNudge() } }
   parts.panel = { showPanelValues: () => {}, showHideAllLook: () => {} }
   return { state, parts, calls, marks: () => stack.filter((entry) => isUndoMark(entry, UNDO_MARK.pen)).length }
 }
@@ -65,7 +65,7 @@ test('deleting a selected note while an arrow is held ends the nudge first, so t
   parts.saving.startHold()
   state.puzzleNotes = [note('a', 1), note('b', 5)]
   parts.noteList.deleteSelected()
-  assert.deepEqual(calls.slice(0, 2), ['endNudge', 'stopSizeHold'], 'the hold ends before the notes go')
+  assert.equal(calls[0], 'endHolds', 'the hold ends before the notes go')
   assert.equal(marks(), 2, 'the nudge and the delete each have a mark')
   // The arrow's release.
   parts.keyHolds.endNudge()
@@ -73,9 +73,14 @@ test('deleting a selected note while an arrow is held ends the nudge first, so t
   assert.deepEqual(state.puzzleNotes.map((n) => n.text), ['b'])
 })
 
-test('ticking a check box while an arrow is held ends the nudge first (#1956)', () => {
-  const { state, parts, calls } = page([note('- [ ] a')])
+test('ticking a check box while an arrow is held ends the nudge first, so the release sends no second mark (#1956)', () => {
+  const { state, parts, marks } = page([note('- [ ] a'), note('b', 5)])
+  state.selected = [1]
+  parts.saving.startHold()
+  state.puzzleNotes = [note('- [ ] a'), note('b', 6)]
   parts.noteList.tickCheck({}, { dataset: { line: '0' } })
-  assert.deepEqual(calls.slice(0, 2), ['endNudge', 'stopSizeHold'])
   assert.equal(state.puzzleNotes[0].text, '- [x] a')
+  assert.equal(marks(), 2, 'the nudge and the tick each have a mark')
+  parts.keyHolds.endNudge()
+  assert.equal(marks(), 2, 'the release finds no hold')
 })
