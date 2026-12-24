@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad UI Tweaks
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.1.160
+// @version      0.1.162
 // @author       ChinStrap
 // @description  Small changes to SudokuPad, each chosen in a settings dialog.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/ui-tweaks.html
@@ -1451,6 +1451,13 @@ ${stack}`;
     return recentre;
   }
 
+  // lib/grid-labels-marks.js
+  var GRID_LABELS_GROUP_ID = "adjustable-grid-labels";
+  var GRID_LABELS_CLASS_PREFIX = `${GRID_LABELS_GROUP_ID}-`;
+  var GRID_LABELS_BAND_CLASS = `${GRID_LABELS_CLASS_PREFIX}band`;
+  var GRID_LABELS_NAME_CLASS = `${GRID_LABELS_CLASS_PREFIX}name`;
+  var GRID_LABELS_SELECTION_CLASSES = [GRID_LABELS_BAND_CLASS, GRID_LABELS_NAME_CLASS];
+
   // lib/pointer-session.js
   var CAPTURE = { capture: true };
   function trackPointer(target, { move, end = () => {
@@ -1596,7 +1603,9 @@ ${stack}`;
       const place = boxOf(geometry, windowArea());
       Object.assign(box.style, { left: `${place.left}px`, top: `${place.top}px`, width: `${place.width}px`, height: `${place.height}px` });
     }
-    const matters = (record) => record.target !== boardSvg() && !record.target.closest?.("defs, #cell-highlights");
+    const isSelectionMark = (node) => GRID_LABELS_SELECTION_CLASSES.some((name) => node.classList?.contains(name));
+    const selectionMarksOnly = (record) => record.type === "childList" && record.target.id === GRID_LABELS_GROUP_ID && [...record.addedNodes, ...record.removedNodes].every(isSelectionMark);
+    const matters = (record) => record.target !== boardSvg() && !record.target.closest?.("defs, #cell-highlights") && !selectionMarksOnly(record);
     const watcher = new window.MutationObserver(feature.bind((records) => {
       if (records.some(matters)) schedule();
     }));
@@ -2510,7 +2519,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
   }
 
   // src/ui-tweaks/ui-tweaks.js
-  var VERSION = "0.1.160";
+  var VERSION = "0.1.162";
   var pageSkips = {};
   var FEATURES = {
     saved: { label: "saved options", needs: { "Framework.getData": "function" } },

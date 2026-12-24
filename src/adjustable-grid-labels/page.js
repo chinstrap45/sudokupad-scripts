@@ -16,6 +16,7 @@ import { SUDOKUPAD_PURPLE, NOTICE_BAR_CSS } from '../../lib/sudokupad.js'
 import { darkPage, labelGroup, drawnBoxes, halfOuterBorder, screenshotRule } from './board.js'
 import { sideLabels, labelPlacements, selectionBands, BAND_PER_FONT, bandRects, fitDecision, bandRuns, BOARD_SELECTOR, FRAME_ID, frameHole, cellsName, cornerBox, cornerName, cellMiddle, penSpot, cellsTouching, pairedReach, r1c1For, labelledRangeIn, rangeOfCells, numberingOf, cellAtPoint } from './labels.js'
 import { RUN_CLASS, darkFrame, fixedNumbers, highlightFill, shownHighlight, buildCss, BUTTON_NAME, BUTTON, MENU, ARROW, MENU_SIZE_ID, ROW_CLASS, sizeRow, MENU_SLIDER_ROW, colorRow, frameRow, renderMenu, buttonLabel, ICON_INK_VAR, ICON_INK, ICON_INK_ON_DARK, iconHtml, DIALOG_ID, DIALOG_CSS } from './look.js'
+import { GRID_LABELS_BAND_CLASS, GRID_LABELS_NAME_CLASS } from '../../lib/grid-labels-marks.js'
 import { SCRIPT_NAME, CLASS_PREFIX, STYLE_ID, GROUP_ID, R1C1_ROW_ATTR, R1C1_COL_ATTR, SVG_NS } from './names.js'
 import { loadPick, savePick, forgetPick, loadLabelledRange, saveLabelledRange, forgetLabelledRange, QUIET_COLOR, chosenHex, sidesOn, SETTING_ROWS, OPTION_NAMES, DEFAULT_SETTINGS, readSettings, saveSettings, READERS, upgradeSaved, upgradedSides, copiedSettings } from './saved.js'
 /** @typedef {import('./labels.js').Cell} Cell */
@@ -125,7 +126,7 @@ export function runPage (guard, { version: scriptVersion, skips }) {
   // deselects through an act before its reset, and a redraw of the labels (a setting, a refit, a new puzzle) paints it again.
   // With nothing selected, as under the pen, whose every mark ends in a deselect, the bands mark the last press instead (Chris, 2026-11-29, #1326): the cell
   // pressed, or, when the pen snapped the press to an edge or a corner, every cell that touches it. Nothing follows the pointer.
-  const BAND_CLASS = `${CLASS_PREFIX}band`
+  const BAND_CLASS = GRID_LABELS_BAND_CLASS
   const SELECTION_ACTS = ['select', 'deselect', 'undo', 'redo']
   // The only tool here that marks with no selection; its marks select and deselect inside their own group.
   const PEN_TOOL = 'pen'
@@ -139,7 +140,7 @@ export function runPage (guard, { version: scriptVersion, skips }) {
   }
 
   // The selected cells' name, in the corner where the top and left bands meet (#1335): one bold `text` after the numbers, in their color, sized to fit the corner.
-  const NAME_CLASS = `${CLASS_PREFIX}name`
+  const NAME_CLASS = GRID_LABELS_NAME_CLASS
   function paintName (group, cells, label) {
     const box = cornerBox(labelBands)
     if (!box) return
