@@ -19,18 +19,17 @@ const SITE_CHECK = 'live/site-slideshow.live.mjs'
 // What runs every live file, so a change to it runs one live file through it.
 const RUNNER_FILES = ['package.json', 'node-test.js']
 const RUNNER_CHECK = 'live/startup.live.mjs'
-// The tables of every script, loaded by nearly every suite: a change to one selects the top-level live files, which load every script through it, and no folder of its
-// own (#1276). A row changes in the same diff as its script, whose own change selects the script's folder.
+// The tables of every script, loaded by nearly every suite: in a slice a change to one selects the top-level live files, which load every script through it, and no folder of
+// its own (#1276). Locally the 10-importer limit leaves it out (#1932). A row changes in the same diff as its script, whose own change selects the script's folder.
 const SCRIPT_TABLES = ['live/scripts.mjs', 'live/all-scripts.mjs']
 export const NO_LIVE_DIRS = ['docs', 'test', 'hooks', '.github', 'lib', 'types']
 export const NO_LIVE_FILES = ['LICENSE', '.gitignore', 'build.js', 'sync-slides.js', 'site-pages.js', 'landing-ref.js', 'build-site.js', 'perf-baseline.json', 'changelog-check.js', 'changelog-history.json', 'typecheck.js', 'tsconfig.json', 'tsconfig.tools.json']
 const NO_LIVE_EFFECT = [(path) => NO_LIVE_DIRS.some((dir) => path.startsWith(`${dir}/`)), (path) => path.endsWith('.md') || path.startsWith('live/'), (path) => NO_LIVE_FILES.includes(path)]
 const sorted = (files) => [...new Set(files)].sort()
 
-// Every relative path written as a string, and every bare `*.user.js` name (a suite that injects another script loads it from the repo root by that name).
-// A template with `${` is not one: its path is not known.
+// Every relative path written as a string. A template with `${` is not one: its path is not known.
 /** @param {string} source */
-export const referencesOf = (source) => [...source.matchAll(/['"`](\.{1,2}\/[^'"`\s$]+|[\w-]+\.user\.js)['"`]/g)].map((m) => m[1])
+export const referencesOf = (source) => [...source.matchAll(/['"`](\.{1,2}\/[^'"`\s$]+)['"`]/g)].map((m) => m[1])
 
 // A new `*.live.mjs` is found by being here, so a new suite needs no edit.
 export const liveFilesIn = () => sorted(/** @type {string[]} */ (readdirSync(`${ROOT}live`, { recursive: true })).filter((f) => f.endsWith('.live.mjs')).map((f) => `live/${f}`))
@@ -52,23 +51,15 @@ export function reachOf (liveFiles, read = readOrNull) {
   const reach = new Map()
   for (const root of liveFiles) {
     const seen = new Set([root])
-    const folder = root.match(/^live\/[^/]+\//)?.[0]
     const queue = [root]
     while (queue.length) {
       const file = queue.pop()
       const source = /\.m?js$/.test(file) && !file.endsWith('.user.js') ? read(file) : null
       for (const ref of source === null ? [] : referencesOf(source)) {
-        const bare = !ref.includes('/')
-        // A bare script name counts only where the test itself names a script: in its own file, or in a helper inside its own `live/<script>/` folder (#1356). Shared code
-        // (script-registry.js, lib/, live/*.mjs, another script's folder) lists every script, so a name there would make every suite reach every script. Its relative imports still count.
-        if (bare && file !== root && !(folder && file.startsWith(folder))) continue
-        const target = bare ? ref : posix.normalize(posix.join(posix.dirname(file), ref))
+        const target = posix.normalize(posix.join(posix.dirname(file), ref))
         if (seen.has(target) || target.startsWith('..') || read(target) === null) continue
         seen.add(target)
         queue.push(target)
-        // A script's own module stands for the script, as a changed path under src/ does (`selectLiveFiles`).
-        const script = /^src\/([^/]+)\//.exec(target)
-        if (script) seen.add(`${script[1]}.user.js`)
       }
     }
     reach.set(root, seen)
@@ -151,8 +142,8 @@ export function selectLiveFiles ({ changed, liveFiles, reach, libImporters = new
 }
 
 // Whether `before` and `after` differ in comments and blank lines only (#1932). By line, failing safe: a whole line that starts `//`, or sits in a `/* */` that starts a line, is
-// a comment; a line holding code and a comment is code, its comment included. A userscript header is code, except its `@version`, and a `const VERSION = '...'` line is
-// its name only, as `npm run build` raises both. A multi-line template whose line starts `//` reads as a comment: no such line is in a file here.
+// a comment; a line holding code and a comment is code, its comment included. A userscript header is code, except its `@version`, and a `const VERSION = '...'` line (`var` in a built file) is
+// its name only, as `npm run build` raises both. A line inside a multi-line template that starts `//` reads as a comment, so a change to only such a line is skipped.
 const codeLinesOf = (text) => {
   const code = []
   let block = false
@@ -173,7 +164,7 @@ const codeLinesOf = (text) => {
       block = end < 0
       if (end >= 0 && line.slice(end + 2).trim()) code.push(line)
     } else if (line && !line.startsWith('//')) {
-      code.push(line.replace(/^(const VERSION = )(['"])[^'"]*\2/, '$1$2'))
+      code.push(line.replace(/^((?:const|var) VERSION = )(['"])[^'"]*\2/, '$1$2'))
     }
   }
   return code
@@ -181,7 +172,8 @@ const codeLinesOf = (text) => {
 /** @param {string} before @param {string} after */
 export const isCommentOnly = (before, after) => JSON.stringify(codeLinesOf(before)) === JSON.stringify(codeLinesOf(after))
 
-const git = (cwd, args) => execFileSync('git', args, { cwd, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 }).split('\n').filter(Boolean)
+const MAX_BUFFER = 64 * 1024 * 1024
+const git = (cwd, args) => execFileSync('git', args, { cwd, encoding: 'utf8', maxBuffer: MAX_BUFFER }).split('\n').filter(Boolean)
 
 // What a worker has changed: committed since `ref`, edited, and untracked. `--no-renames` names a rename's old path too. Throws when git cannot answer (a ref that
 // does not exist): an empty list would read as "nothing changed".
@@ -194,14 +186,14 @@ export function changedPaths (ref, cwd = ROOT) {
   ])
 }
 
-// Of `paths`, the `.js` and `.mjs` files whose change since `ref` (committed, then edited) is comments only (#1932). A file that is new, deleted or unreadable is not.
+// Of `paths`, the `.js` and `.mjs` files and `header.txt` files whose change since `ref` (committed, then edited) is comments only (#1932). A file that is new, deleted or unreadable is not.
 /** @param {string} ref @param {string[]} paths @param {string} [cwd] */
 export function commentOnlyPaths (ref, paths, cwd = ROOT) {
   const base = execFileSync('git', ['merge-base', ref, 'HEAD'], { cwd, encoding: 'utf8' }).trim()
   return paths.filter((path) => {
-    if (!/\.m?js$/.test(path)) return false
+    if (!/\.m?js$|\/header\.txt$/.test(path)) return false
     try {
-      const before = execFileSync('git', ['show', `${base}:${path}`], { cwd, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, stdio: ['ignore', 'pipe', 'ignore'] })
+      const before = execFileSync('git', ['show', `${base}:${path}`], { cwd, encoding: 'utf8', maxBuffer: MAX_BUFFER, stdio: ['ignore', 'pipe', 'ignore'] })
       return isCommentOnly(before, readFileSync(`${cwd}/${path}`, 'utf8'))
     } catch (e) {
       if (e.code === 'ENOENT' || e.status === 128) return false
@@ -214,7 +206,7 @@ export function commentOnlyPaths (ref, paths, cwd = ROOT) {
 export function plan ({ changed, wholeScripts, commentOnly = [] }) {
   const liveFiles = liveFilesIn()
   const { SOURCE_FOLDERS } = createRequire(import.meta.url)('../script-registry.js')
-  return { ...selectLiveFiles({ changed, liveFiles, reach: reachOf(liveFiles), libImporters: libImportersOf(SOURCE_FOLDERS), wholeScripts, commentOnly: new Set(wholeScripts ? [] : commentOnly) }), total: liveFiles.length }
+  return { ...selectLiveFiles({ changed, liveFiles, reach: reachOf(liveFiles), libImporters: libImportersOf(SOURCE_FOLDERS), wholeScripts, commentOnly: new Set(commentOnly) }), total: liveFiles.length }
 }
 
 // `args`: the command line after the file's name. `changed`: the paths changed since a ref. `commentOnly`: which of them changed in comments only.

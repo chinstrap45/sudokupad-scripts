@@ -27,22 +27,27 @@ Before "PR up" the worker runs the live files the change touches, once (`AGENTS.
 npm run test:live:changed -- [--changed <ref>] [--list]
 ```
 
-`live/changed.mjs` (tested in `npm test`) takes the paths the branch changed against `<ref>` (default `origin/dev`, where work lands, or `origin/main` in a clone with no `origin/dev`; committed, edited and untracked) and selects, for each (#1932):
+`live/changed.mjs` (tested in `npm test`) takes the paths the branch changed against `<ref>` (default `origin/dev`, where work lands, or `origin/main` in a
+clone with no `origin/dev`; committed, edited and untracked) and selects, for each (#1932):
 
 - a `*.live.mjs`: itself;
 - a root `*.user.js`: `live/<script name>/*.live.mjs`, and nothing else: no top-level `live/*.live.mjs`, and no suite of another script that names or installs it;
-- a file under `src/<script name>/`: the same live files as that script's root `*.user.js`, and a `lib/<name>.js` a script built from `src/` imports (directly or through another module): the same for each such script, so a `lib/` edit with its rebuilt root files selects the folders of the scripts that import it and no more;
+- a file under `src/<script name>/`: the same live files as that script's root `*.user.js`. A `lib/<name>.js` a script built from `src/` imports (directly or
+  through another module): the same for each such script, so a `lib/` edit with its rebuilt root files selects the folders of the scripts that import it and no more;
 - `site/`: `live/site-slideshow.live.mjs`;
 - `package.json` or `node-test.js`, which every live run goes through: `live/startup.live.mjs`, so one live file runs through the changed runner;
 - a file a live file names by a relative path in a string (`./x.mjs`, `../script-registry.js`, `createRequire(...)('../../src/<name>/<name>.js')`,
-  `new URL('./y.txt', import.meta.url)`): every live file that reaches it, through the files it loads in turn, **only when at most 10 live files reach it**
-  (`HELPER_LIMIT`). A helper more reach, such as `live/session.mjs`, `live/board.mjs`, `live/page.mjs`, `live/all-scripts.mjs`, `live/scripts.mjs`, `script-registry.js` or
-  `lib/sudokupad.js`, selects none of them, and the printed line says `left out: <path>, imported by <k> live files`. What it gives up: a helper change that breaks
-  a suite no change of its own touches shows in the nightly watch, not before the PR (Chris, 2026-12-23: the local selection ran most of the suite for an ordinary change).
+  `new URL('./y.txt', import.meta.url)`): every live file that reaches it, through the files it loads in turn, **when at most 10 live files reach it**
+  (`HELPER_LIMIT`). A helper that more files reach (`live/session.mjs`, `live/board.mjs`, `live/page.mjs`, `live/all-scripts.mjs`, `live/scripts.mjs`,
+  `script-registry.js`, `lib/sudokupad.js`) selects none of them, and the printed line says `left out: <path>, imported by <k> live files`.
+  What it gives up: a helper change that breaks a suite nothing else in the change touches shows in the nightly watch, not before the PR
+  (Chris, 2026-12-23: the local selection ran most of the suite for an ordinary change).
 
 A path whose every changed line is a comment, in its old and new version, counts as unchanged: it selects nothing, widens nothing, and the printed line says
-`skipped, comment-only: <path>`. It is read by line, failing safe: a whole line that starts `//`, or is in a `/* */` that starts a line, is a comment, and a line holding code
-and a trailing comment is code. Only a `.js` or `.mjs` file is read so; a userscript header is code except its `@version`, and a `const VERSION = '...'` line counts as its name only.
+`skipped, comment-only: <path>`. It is read by line, failing safe: a whole line that starts `//`, or is in a `/* */` that starts a line, is a comment, and a
+line holding code and a trailing comment is code. Only a `.js` or `.mjs` file and a `src/<script name>/header.txt` are read so. A userscript header is code
+except its `@version`, and a `const VERSION = '...'` line (`var` in a built file) counts as its name only, so a comment-only edit under `src/` and the version
+bump the build makes to its root file select nothing.
 
 A path under `docs/`, `test/`, `.github/`, `hooks/`, `types/` or `lib/`, any `*.md`, a `live/` file no live file loads (`watch.mjs`, `look.mjs`, `fuzz/`), `LICENSE`,
 `.gitignore`, `build.js`, `sync-slides.js`, `site-pages.js`, `landing-ref.js`, `build-site.js`, `perf-baseline.json`, `changelog-check.js`, `changelog-history.json`, `typecheck.js`, `tsconfig.json` and
@@ -52,7 +57,9 @@ A path it cannot place widens the run to every live file, and says which path: `
 A new `*.live.mjs` needs no edit anywhere: it is found by its name.
 
 **A slice of a spec** runs `npm run test:live:scripts -- --changed origin/spec-<n>` instead (`AGENTS.md` § End-to-end seam, #1698). It is `live/changed.mjs --whole-scripts`:
-a changed script (its root file, its `src/` folder or a `lib/` module it imports) selects every file of `live/<script name>/` and nothing else. Every other path widens and reports as above and selects every live file that reaches it, with no limit on how many (the 10-importer limit and the comment-only skip are the local gate's), and a script table selects the top-level live files, as it did before #1932.
+a changed script (its root file, its `src/` folder or a `lib/` module it imports) selects every file of `live/<script name>/` and nothing else.
+Every other path widens and reports as above and selects every live file that reaches it, with no limit on how many (the 10-importer limit and the
+comment-only skip are the local gate's), and a script table selects the top-level live files.
 
 **It waits for load first** (#1332, Chris, 2026-12-01). The live waits that failed at merge (attack 78's `#control-pen`, the Clear all dialog) failed only at 1-minute load 16-33 on the 32-core box.
 Before it runs the files, `live/changed.mjs` waits (`live/load-wait.mjs`) until the 1-minute load average is under 8, polling every 15 s, and prints `load wait: ...` first.

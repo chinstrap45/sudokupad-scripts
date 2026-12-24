@@ -5,10 +5,13 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
-import { changedPaths, commentOnlyPaths, isAbsent, isCommentOnly, libImportersOf, liveFilesIn, NO_LIVE_DIRS, NO_LIVE_FILES, plan, planFor, reachOf, referencesOf, runLiveFiles, selectLiveFiles } from './changed.mjs'
+import { changedPaths, commentOnlyPaths, HELPER_LIMIT, isAbsent, isCommentOnly, libImportersOf, liveFilesIn, NO_LIVE_DIRS, NO_LIVE_FILES, plan, planFor, reachOf, referencesOf, runLiveFiles, selectLiveFiles } from './changed.mjs'
 
-// The two tables of every script, which select the top-level live files only (#1276).
+// The two tables of every script: a slice selects the top-level live files for one (#1276), and the local gate leaves it out (#1932).
 const TABLES = ['live/scripts.mjs', 'live/all-scripts.mjs']
+
+// A selection's files and what widened it, without the notes the printed line reads.
+const filesOnly = ({ files, widenedBy }) => ({ files, widenedBy })
 
 describe('referencesOf', () => {
   it('reads every relative path written as a string: import, require, createRequire and new URL alike', () => {
@@ -20,7 +23,7 @@ describe('referencesOf', () => {
       "const bare = 'node:fs'",
       "scriptSource('dark-page.user.js')"
     ].join('\n')
-    assert.deepEqual(referencesOf(source), ['./a.mjs', '../../b.user.js', './puzzle-url.txt', 'dark-page.user.js'])
+    assert.deepEqual(referencesOf(source), ['./a.mjs', '../../b.user.js', './puzzle-url.txt'])
   })
 })
 
@@ -33,10 +36,9 @@ describe('isAbsent', () => {
 
 describe('reachOf', () => {
   const files = {
-    'live/a.live.mjs': "import { x } from './lib/x.mjs'\nimport './table.mjs'\nconst s = require('../b.user.js')\nnew URL('./data.txt', import.meta.url)\nscriptSource('own.user.js')",
+    'live/a.live.mjs': "import { x } from './lib/x.mjs'\nimport './table.mjs'\nconst s = require('../b.user.js')\nnew URL('./data.txt', import.meta.url)",
     'live/table.mjs': "scriptSource('t.user.js')",
     't.user.js': '',
-    'own.user.js': '',
     'live/lib/x.mjs': "import { y } from '../../deep/y.js'\nscriptSource('c.user.js')",
     'deep/y.js': "import './z.mjs'",
     'deep/z.mjs': '',
@@ -50,22 +52,8 @@ describe('reachOf', () => {
   const read = (path) => files[path] ?? null
   const reach = reachOf(['live/a.live.mjs', 'live/loop.live.mjs'], read)
 
-  it('follows a relative reference through every file it reaches, however deep, and a bare script name written in the test\'s own file, but not one in a shared file', () => {
-    assert.deepEqual([...reach.get('live/a.live.mjs')].sort(), ['b.user.js', 'deep/y.js', 'deep/z.mjs', 'live/a.live.mjs', 'live/data.txt', 'live/lib/x.mjs', 'live/table.mjs', 'own.user.js'])
-  })
-
-  it('follows a bare script name in a helper inside the test\'s own script folder, and not one in another script\'s folder or in a shared file such as script-registry.js', () => {
-    const tree = {
-      'live/one/t.live.mjs': "import './helper.mjs'\nimport '../other/helper.mjs'\nimport '../../script-registry.js'",
-      'live/one/helper.mjs': "scriptSource('mine.user.js')",
-      'live/other/helper.mjs': "scriptSource('theirs.user.js')",
-      'script-registry.js': "const all = ['listed.user.js']",
-      'mine.user.js': '',
-      'theirs.user.js': '',
-      'listed.user.js': ''
-    }
-    const got = reachOf(['live/one/t.live.mjs'], (path) => tree[path] ?? null).get('live/one/t.live.mjs')
-    assert.deepEqual([...got].sort(), ['live/one/helper.mjs', 'live/one/t.live.mjs', 'live/other/helper.mjs', 'mine.user.js', 'script-registry.js'])
+  it('follows a relative reference through every file it reaches, however deep', () => {
+    assert.deepEqual([...reach.get('live/a.live.mjs')].sort(), ['b.user.js', 'deep/y.js', 'deep/z.mjs', 'live/a.live.mjs', 'live/data.txt', 'live/lib/x.mjs', 'live/table.mjs'])
   })
 
   it('reads no further into a script or a data file, though each names a file that exists, and ends on a loop', () => {
@@ -76,12 +64,6 @@ describe('reachOf', () => {
 
   it('leaves out a reference to a file that is not there', () => {
     assert.ok(!reachOf(['live/q.live.mjs'], (path) => path === 'live/q.live.mjs' ? "import './gone.mjs'" : null).get('live/q.live.mjs').has('live/gone.mjs'))
-  })
-
-  it('counts a script\'s own module a live file reaches as that script too, since a change under src/ is placed as the script', () => {
-    const tree = { 'live/one/t.live.mjs': "require('../../src/b/b.js')", 'src/b/b.js': '' }
-    const got = reachOf(['live/one/t.live.mjs'], (path) => tree[path] ?? null).get('live/one/t.live.mjs')
-    assert.deepEqual([...got].sort(), ['b.user.js', 'live/one/t.live.mjs', 'src/b/b.js'])
   })
 
   it('lets a read error other than not-found out, rather than dropping the reference', () => {
@@ -96,7 +78,7 @@ describe('selectLiveFiles', () => {
   reach.get('live/startup.live.mjs').add('script-registry.js')
   reach.get('live/pen-tool-extras/pen.live.mjs').add('dark-page.user.js')
   const full = (changed, more = {}) => selectLiveFiles({ changed, liveFiles, reach, ...more })
-  const select = (...changed) => { const { files, widenedBy } = full(changed); return { files, widenedBy } }
+  const select = (...changed) => filesOnly(full(changed))
 
   it('selects a changed live file, and nothing for a deleted one', () => {
     assert.deepEqual(select('live/startup.live.mjs'), { files: ['live/startup.live.mjs'], widenedBy: null })
@@ -121,7 +103,14 @@ describe('selectLiveFiles', () => {
   it('selects no importer of a helper more than the limit import, and names the helper with its count (#1932)', () => {
     assert.deepEqual(full(['live/session.mjs'], { helperLimit: 5 }), { files: [], widenedBy: null, leftOut: [{ path: 'live/session.mjs', importers: 6 }], commentOnly: [] })
     assert.deepEqual(full(['live/session.mjs'], { helperLimit: 6 }).files, [...liveFiles].sort())
-    assert.equal(full(['live/session.mjs']).leftOut.length, 0, 'the limit is ten by default')
+  })
+
+  it('has a limit of ten importers: ten are selected and eleven are left out', () => {
+    assert.equal(HELPER_LIMIT, 10)
+    const files = Array.from({ length: 11 }, (_, i) => `live/f${i}.live.mjs`)
+    const pick = (count) => selectLiveFiles({ changed: ['live/h.mjs'], liveFiles: files, reach: new Map(files.map((f, i) => [f, new Set(i < count ? ['live/h.mjs'] : [])])) })
+    assert.equal(pick(10).files.length, 10)
+    assert.deepEqual(pick(11).leftOut, [{ path: 'live/h.mjs', importers: 11 }])
   })
 
   it('leaves a script table\'s importers out the same way, and takes a script\'s folder from its own change (#1932)', () => {
@@ -147,7 +136,7 @@ describe('selectLiveFiles', () => {
 
   it('selects a script\'s live folder for a change under its src/ folder, and for a shared module its source imports, with its rebuilt root file (#1932)', () => {
     const libImporters = new Map([['lib/colors.js', ['dark-page.user.js']]])
-    const pick = (...changed) => { const { files, widenedBy } = full(changed, { libImporters }); return { files, widenedBy } }
+    const pick = (...changed) => filesOnly(full(changed, { libImporters }))
     assert.deepEqual(pick('src/dark-page/page-css.js'), select('dark-page.user.js'))
     assert.deepEqual(pick('lib/colors.js'), select('dark-page.user.js'))
     assert.deepEqual(pick('lib/colors.js', 'dark-page.user.js'), select('dark-page.user.js'))
@@ -198,8 +187,10 @@ describe('isCommentOnly (#1932)', () => {
   })
 
   it('reads a userscript header as code, except @version, and a const VERSION line as the version only', () => {
-    const head = (extra, version) => `// ==UserScript==\n// @name  A\n// @version ${version}\n${extra}// ==/UserScript==\nconst VERSION = '${version}'\nrun()`
+    const head = (extra, version) => `// ==UserScript==\n// @name  A\n// @version ${version}\n${extra}// ==/UserScript==\nvar VERSION = "${version}";\nrun()`
     same(head('', '1.0.1'), head('', '1.0.2'))
+    same(head('', '1.0.1').replace('var', 'const'), head('', '1.0.2').replace('var', 'const'))
+    same('// ==UserScript==\n// @version 1.0.1\n// ==/UserScript==', '// ==UserScript==\n// @version 1.0.2\n// ==/UserScript==')
     differ(head('', '1.0.1'), head('// @match https://x/*\n', '1.0.1'))
     differ(head('', '1.0.1').replace('run()', 'run(1)'), head('', '1.0.2'))
   })
@@ -208,25 +199,62 @@ describe('isCommentOnly (#1932)', () => {
 describe('commentOnlyPaths (#1932)', () => {
   const git = (cwd, ...args) => execFileSync('git', args, { cwd, encoding: 'utf8' })
 
-  it('names the changed .js and .mjs files whose changes since the ref are comments only, and no new, deleted or other file', () => {
+  const repo = (run) => {
     const dir = mkdtempSync(join(tmpdir(), 'comment-only-'))
     try {
       git(dir, 'init', '-q', '-b', 'dev')
       git(dir, 'config', 'user.email', 't@example.com')
       git(dir, 'config', 'user.name', 't')
-      writeFileSync(join(dir, 'a.js'), 'const a = 1\n// c\n')
-      writeFileSync(join(dir, 'b.mjs'), 'const b = 1\n')
-      writeFileSync(join(dir, 'gone.js'), '// c\n')
-      writeFileSync(join(dir, 'n.md'), 'x\n')
+      run(dir)
+    } finally { rmSync(dir, { recursive: true, force: true }) }
+  }
+  const put = (dir, name, text) => { mkdirSync(dirname(join(dir, name)), { recursive: true }); writeFileSync(join(dir, name), text) }
+
+  it('names the changed .js, .mjs and src header.txt files whose changes since the ref are comments only, and no new, deleted or other file', () => {
+    repo((dir) => {
+      put(dir, 'a.js', 'const a = 1\n// c\n')
+      put(dir, 'b.mjs', 'const b = 1\n')
+      put(dir, 'gone.js', '// c\n')
+      put(dir, 'n.md', '// c\n')
+      put(dir, 'src/s/header.txt', '// ==UserScript==\n// @version 1\n// ==/UserScript==\n')
       git(dir, 'add', '.')
       git(dir, 'commit', '-q', '-m', 'base')
-      writeFileSync(join(dir, 'a.js'), 'const a = 1\n// changed\n// more\n')
-      writeFileSync(join(dir, 'b.mjs'), 'const b = 2\n')
+      put(dir, 'a.js', 'const a = 1\n// changed\n// more\n')
+      put(dir, 'b.mjs', 'const b = 2\n')
       rmSync(join(dir, 'gone.js'))
-      writeFileSync(join(dir, 'n.md'), 'y\n')
-      writeFileSync(join(dir, 'new.js'), '// c\n')
-      assert.deepEqual(commentOnlyPaths('HEAD', ['a.js', 'b.mjs', 'gone.js', 'n.md', 'new.js'], dir), ['a.js'])
-    } finally { rmSync(dir, { recursive: true, force: true }) }
+      put(dir, 'n.md', '// d\n')
+      put(dir, 'new.js', '// c\n')
+      put(dir, 'src/s/header.txt', '// ==UserScript==\n// @version 2\n// ==/UserScript==\n')
+      assert.deepEqual(commentOnlyPaths('HEAD', ['a.js', 'b.mjs', 'gone.js', 'n.md', 'new.js', 'src/s/header.txt'], dir), ['a.js', 'src/s/header.txt'])
+    })
+  })
+
+  it('reads the change from where the branch left the ref, not from the ref itself', () => {
+    repo((dir) => {
+      put(dir, 'a.js', 'const a = 1\n// c\n')
+      git(dir, 'add', '.')
+      git(dir, 'commit', '-q', '-m', 'base')
+      git(dir, 'switch', '-q', '-c', 'topic')
+      git(dir, 'switch', '-q', 'dev')
+      put(dir, 'a.js', 'const a = 2\n// c\n')
+      git(dir, 'commit', '-qam', 'dev moves on')
+      git(dir, 'switch', '-q', 'topic')
+      put(dir, 'a.js', 'const a = 1\n// changed\n')
+      git(dir, 'commit', '-qam', 'comment')
+      assert.deepEqual(commentOnlyPaths('dev', ['a.js'], dir), ['a.js'])
+    })
+  })
+})
+
+describe('planFor (#1932)', () => {
+  it('drops what the comment-only seam names, against the ref it is given, and asks it nothing in a slice', () => {
+    const asked = []
+    const commentOnly = (ref, paths) => { asked.push([ref, paths]); return ['pen-tool-extras.user.js'] }
+    const changed = () => ['pen-tool-extras.user.js']
+    assert.deepEqual(planFor(['--changed', 'origin/dev'], changed, commentOnly).files, [])
+    assert.deepEqual(asked, [['origin/dev', ['pen-tool-extras.user.js']]])
+    assert.ok(planFor(['--changed', 'origin/dev', '--whole-scripts'], changed, commentOnly).files.length > 0)
+    assert.equal(asked.length, 1)
   })
 })
 
@@ -236,7 +264,7 @@ describe('selectLiveFiles with wholeScripts: the slice scope (#1698)', () => {
   reach.get('live/pen-tool-extras/pen.live.mjs').add('dark-page.user.js').add('lib/colors.js')
   reach.get('live/startup.live.mjs').add('live/session.mjs')
   const libImporters = new Map([['lib/colors.js', ['dark-page.user.js']]])
-  const select = (...changed) => { const { files, widenedBy } = selectLiveFiles({ changed, liveFiles, reach, libImporters, wholeScripts: true }); return { files, widenedBy } }
+  const select = (...changed) => filesOnly(selectLiveFiles({ changed, liveFiles, reach, libImporters, wholeScripts: true }))
 
   it('selects every live file of a changed script\'s folder and no other, not the suites that name or install it', () => {
     for (const path of ['dark-page.user.js', 'src/dark-page/page-css.js', 'lib/colors.js']) {
