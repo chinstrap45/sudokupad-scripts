@@ -297,7 +297,7 @@ test("Penpa+ Redirect's dev copy also matches the fork's public site and exclude
   const headerLines = (text, field) => [...text.matchAll(new RegExp(`^// @${field}\\s+(.*)$`, 'gm'))].map((m) => m[1])
   assert.deepEqual(headerLines(copy, 'match'), [...PENPA_PLUS, FORK].map((url) => `${url}*`))
   assert.deepEqual(headerLines(copy, 'exclude'), [`${FORK}dev/*`])
-  assert.deepEqual(headerLines(copy, 'name'), ['Penpa+ to ChinStrap (dev)'])
+  assert.deepEqual(headerLines(copy, 'name'), ['Penpa+ Redirect (dev)'])
   for (const field of ['namespace', 'version', 'run-at']) assert.deepEqual(headerLines(copy, field), headerLines(PENPA_SOURCE, field), field)
 })
 
