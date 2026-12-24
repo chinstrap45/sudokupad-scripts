@@ -1,3 +1,4 @@
+/* global Framework */
 import { afterEach, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { openPage } from '../page.mjs'
@@ -6,7 +7,7 @@ import { installAll, openPuzzleId, puzzleData, puzzleIdFor } from '../puzzles.mj
 import { reloadWith, useBrowser } from '../session.mjs'
 import { closeDialogWith, openScriptDialog } from '../settings.mjs'
 import { readUntil, settle } from '../settle.mjs'
-import { closeClean, DIALOG, FILE, GROUP_ID, MENU, NUMBERS, openMenu, PICK_LINE, PICK_PREFIX, RANGE_PREFIX, readLabels, RING, plantEarlierInstall } from './adjustable-grid-labels-fixtures.mjs'
+import { closeClean, DIALOG, FILE, GROUP_ID, MENU, NUMBERS, openMenu, PICK_INDEX_KEY, PICK_LINE, PICK_PREFIX, RANGE_INDEX_KEY, RANGE_PREFIX, readLabels, RING, plantEarlierInstall } from './adjustable-grid-labels-fixtures.mjs'
 
 const NAME = `#${GROUP_ID} text.adjustable-grid-labels-name`
 const browser = useBrowser()
@@ -129,6 +130,26 @@ describe('Adjustable Grid Labels\' letters and labelled range', { concurrency: f
     await topIs(NUMBERS(1, 12))
   })
 
+  it('opening a puzzle moves its saved pick and range to the newest end, so a later puzzle does not push them out', async () => {
+    await open(WIDE, 12)
+    await pickCorner(0, 1)
+    await pickRange([0, 1], [8, 9])
+    await topIs(NUMBERS(1, 9))
+    const id = await puzzleIdFor(p, WIDE)
+    // This puzzle is the oldest of the 50 kept; the next pick and range saved drop the oldest.
+    await p.evaluate((keys) => {
+      for (const key of keys) Framework.setData(key, [...Framework.getData(key), ...Array.from({ length: 49 }, (_, i) => `other-${i}`)])
+    }, [PICK_INDEX_KEY, RANGE_INDEX_KEY])
+    await reloadWith(p, [])
+    await topIs(NUMBERS(1, 9))
+    await openPuzzleId(p, await puzzleIdFor(p, RING))
+    await pickCorner(2, 2)
+    await pickRange([2, 2], [9, 9])
+    await topIs(NUMBERS(1, 8))
+    await openPuzzleId(p, id)
+    await topIs(NUMBERS(1, 9))
+  })
+
   it('each Reset clears only its own row: the range and the r1c1 pick are separate', async () => {
     await open(RING, 11)
     await pickCorner(2, 2)
@@ -138,6 +159,13 @@ describe('Adjustable Grid Labels\' letters and labelled range', { concurrency: f
     await openMenu(p)
     const values = () => p.locator(`${MENU} .adjustable-grid-labels-value`).allTextContents()
     assert.deepEqual(await values(), ['r3c3', 'r0c0 – r8c8'], 'the r1c1 cell by its place in the grid, the range by the numbers on the board')
+    await p.locator(`${MENU} [data-act="reset"]`).click()
+    await topIs(NUMBERS(1, 9))
+    assert.deepEqual(await settle(values, ['r2c2', 'r1c1 – r9c9']), ['r2c2', 'r1c1 – r9c9'], 'the r1c1 reset leaves the range')
+    await p.keyboard.press('Escape')
+    await pickCorner(2, 2)
+    await topIs(NUMBERS(0, 8))
+    await openMenu(p)
     await p.locator(`${MENU} [data-act="reset-range"]`).click()
     await topIs(NUMBERS(-1, 9))
     assert.deepEqual(await settle(values, ['r3c3', 'all']), ['r3c3', 'all'])

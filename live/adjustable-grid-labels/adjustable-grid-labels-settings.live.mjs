@@ -1,7 +1,7 @@
 /* global Framework */
 import { afterEach, beforeEach, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
-import { closeDialogWith, dialogButton, openScriptDialog, SAVE_SETTINGS_FRAME } from '../settings.mjs'
+import { closeDialogWith, dialogButton, openScriptDialog, paste, SAVE_SETTINGS_FRAME } from '../settings.mjs'
 import { collectWarnings } from '../page.mjs'
 import { openWith, reloadWith, scriptSource, useBrowser } from '../session.mjs'
 import { settle } from '../settle.mjs'
@@ -159,6 +159,19 @@ describe('Adjustable Grid Labels\' settings dialog', { concurrency: false }, () 
     assert.deepEqual(await sidesSettle(p, TWO_SIDES), TWO_SIDES, 'Show labels and the sides are back')
     assert.equal(await settle(() => fontSize(p), DEFAULT_PX), DEFAULT_PX)
     assert.deepEqual(await savedKeys(p), [])
+  })
+
+  it('a paste of one setting keeps the others as they were saved', async () => {
+    await context.close()
+    ;({ context, p, errors } = await open(browser(), { contextOptions: { permissions: ['clipboard-read', 'clipboard-write'] } }))
+    await p.evaluate(() => Framework.setData('AdjustableGridLabels_fontSize', { v: 0, data: 110 }))
+    await reloadWith(p, [FILE])
+    await openDialog(p)
+    await paste(p, JSON.stringify({ AdjustableGridLabels_sides: 4 }))
+    await closeDialogWith(p, 'Cancel', DIALOG)
+    assert.deepEqual(await sidesSettle(p, ALL_SIDES), ALL_SIDES)
+    assert.equal(await settle(() => fontSize(p), '35.2px'), '35.2px')
+    assert.deepEqual(await savedKeys(p), ['AdjustableGridLabels_sides', 'AdjustableGridLabels_fontSize'])
   })
 
   it('a malformed saved setting reads as its default, with no page error', async () => {
