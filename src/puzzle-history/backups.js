@@ -167,9 +167,10 @@ export function loadPuzzles (puzzles) {
     if (!budget.fits(writes, WARN_BYTES)) break
     // A copy the full storage refused earlier is not tried again over what the file brought.
     writes.forEach(([key, value]) => {
+      const loadedTime = /** @type {any} */ (value).data?.time
       budget.write(key, value)
       // Only a refused progress no newer than the loaded one: a newer one is still the copy to make.
-      if (!isProgress(key) || !(refused.get(key)?.data?.time > value.data?.time)) refused.delete(key)
+      if (!isProgress(key) || !(/** @type {any} */ (refused.get(key))?.data?.time > loadedTime)) refused.delete(key)
     })
     budget.remove(removedKey(puzzle.id))
     loaded++

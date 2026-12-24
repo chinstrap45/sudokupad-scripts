@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Puzzle History
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.1.69
+// @version      0.1.70
 // @author       ChinStrap
 // @description  Lists the puzzles you have played, with a picture of each board, by a button beside the timer, and keeps a copy of your saved progress and Text Anywhere notes in Tampermonkey's storage to restore it.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/puzzle-history.html
@@ -1527,8 +1527,13 @@ ${stack}`;
       const writes = writesFor(puzzle.id, held, mergePuzzle(held, puzzle));
       if (!budget.fits(writes, WARN_BYTES)) break;
       writes.forEach(([key, value]) => {
+        const loadedTime = (
+          /** @type {any} */
+          value.data?.time
+        );
         budget.write(key, value);
-        if (!isProgress(key) || !(refused.get(key)?.data?.time > value.data?.time)) refused.delete(key);
+        if (!isProgress(key) || !/** @type {any} */
+        (refused.get(key)?.data?.time > loadedTime)) refused.delete(key);
       });
       budget.remove(removedKey(puzzle.id));
       loaded++;
@@ -2354,7 +2359,7 @@ ${stack}`;
   }
 
   // src/puzzle-history/puzzle-history.js
-  var VERSION = "0.1.69";
+  var VERSION = "0.1.70";
   var SCRIPT_ID = "puzzle-history";
   var SCRIPT_NAME = "Puzzle History";
   var COPY_EVERY_MS = 6e4;
