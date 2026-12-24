@@ -41,7 +41,7 @@ const menuFor = (page) => [
   '  </div>',
   '</nav>',
   // Here so that every page with the menu has it, the changelog page included.
-  '<script src="frame.js" defer></script>',
+  '<script src="scroll.js" defer></script>',
   '<!-- /menu -->'
 ]
 

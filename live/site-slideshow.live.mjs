@@ -3,7 +3,7 @@
 import { after, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { readdirSync, readFileSync } from 'node:fs'
-import { useBrowser } from './session.mjs'
+import { chromiumOnly, useBrowser } from './session.mjs'
 import { openSitePage, siteAddress } from './site-page.mjs'
 import { publishedScriptFiles } from '../script-registry.js'
 import { pageOf } from '../site-pages.js'
@@ -130,16 +130,17 @@ const openPage = async (file, viewport = DEFAULT_VIEWPORT) => {
   await page.goto(siteAddress(file), { waitUntil: 'load' })
 }
 
-// How far the document and the page's text are scrolled, in px.
 const scrolled = () => page.evaluate(() => ({ page: Math.round(window.scrollY), text: Math.round(document.querySelector('main').scrollTop) }))
-// Resolves once the text has scrolled past `from` px and come to rest.
-const textPast = (from) => page.waitForFunction((from) => {
+// Each resolves once the page has loaded and the text has stood still for 100 ms: past `from` px, or at `at` px.
+const textRests = (above, below) => page.waitForFunction(([above, below]) => {
   const main = document.querySelector('main')
   const { scrollTop: now } = main
-  const rested = now === Number(main.dataset.last)
+  const rested = document.readyState === 'complete' && now === Number(main.dataset.last ?? -1)
   main.dataset.last = String(now)
-  return rested && now > from
-}, from, { polling: 100 })
+  return rested && now > above && now < below
+}, [above, below], { polling: 100 })
+const textPast = (from) => textRests(from, 1e9)
+const rests = (at) => textRests(at - 1.01, at + 1.01)
 
 // Every picture frame of a details page, a slideshow's and a single picture's (#1939: at their own size some filled the window).
 describe('the pictures of the details pages', { concurrency: false }, () => {
@@ -359,12 +360,6 @@ describe('the sticker', { concurrency: false }, () => {
     await textPast(text)
   })
 
-  // Loaded and at rest: a browser may scroll to the address's heading after the load.
-  const rests = (at) => page.waitForFunction((at) => {
-    const { scrollTop } = document.querySelector('main')
-    return document.readyState === 'complete' && Math.abs(scrollTop - at) <= 1
-  }, at)
-
   for (const hash of ['', '#stopped']) {
     it(`Back and a reload return to where the text of a page opened ${hash ? 'at a heading' : 'at the top'} was left`, async () => {
       await openPage('index.html', { width: 1366, height: 600 })
@@ -383,28 +378,138 @@ describe('the sticker', { concurrency: false }, () => {
   }
 
   // As the changelog's filters do: build-site.js writes that page, so its listener is played here on another one.
-  it('a filter of the page leaves the text where it is, and Back returns to where the page was left', async () => {
-    await openPage(LONG, WIDE)
-    await page.evaluate(() => {
-      const filter = () => { document.querySelector('.slideshow').hidden = window.location.hash !== '' }
-      document.head.append(Object.assign(document.createElement('style'), { textContent: '.details .slideshow[hidden] { display: none }' }))
-      // Ahead of frame.js's listener, as the changelog's is.
-      window.addEventListener('hashchange', filter, true)
+  for (const start of ['part way down', 'at the top']) {
+    it(`a filter of a page ${start} leaves the text where it is, and Back returns there`, async () => {
+      await openPage(LONG, WIDE)
+      await page.evaluate(() => {
+        const filter = () => { /** @type {HTMLElement} */ (document.querySelector('.slideshow')).hidden = window.location.hash !== '' }
+        document.head.append(Object.assign(document.createElement('style'), { textContent: '.details .slideshow[hidden] { display: none }' }))
+        // Ahead of scroll.js's listener, as the changelog's is.
+        window.addEventListener('hashchange', filter, true)
+      })
+      if (start === 'part way down') {
+        await page.keyboard.press('PageDown')
+        await textPast(0)
+      }
+      const { text: left } = await scrolled()
+      await page.evaluate(() => { window.location.hash = '#filter' })
+      await page.waitForFunction(() => document.querySelector('.slideshow').matches('[hidden]'))
+      await rests(left)
+      await page.keyboard.press(left ? 'Home' : 'PageDown')
+      await (left ? rests(0) : textPast(0))
+      await page.goBack()
+      await page.waitForFunction(() => !document.querySelector('.slideshow').matches('[hidden]'))
+      await rests(left)
     })
-    const end = () => page.evaluate(() => { const main = document.querySelector('main'); return main.scrollHeight - main.clientHeight })
+  }
+
+  it('a menu link followed while the text still moves leaves its place for Back', async () => {
+    await openPage(LONG, WIDE)
+    await page.keyboard.press('End')
+    await page.waitForFunction(() => document.querySelector('main').scrollTop > 100)
+    await page.locator('.menu .item[href="text-anywhere.html"]').evaluate((/** @type {HTMLElement} */ link) => link.click())
+    await page.waitForURL(siteAddress('text-anywhere.html'))
+    await page.goBack({ waitUntil: 'load' })
+    await textPast(99)
+  })
+
+  // Back to a page left part way down, with its pictures held so that its load waits: `during` runs before the load. Returns where it was left.
+  const backBeforeLoad = async (during) => {
+    await openPage(LONG, WIDE)
     await page.keyboard.press('PageDown')
     await textPast(0)
     const { text: left } = await scrolled()
-    assert.ok(left > 0 && left < await end())
-    await page.evaluate(() => { window.location.hash = '#filter' })
-    await page.waitForFunction(() => document.querySelector('.slideshow').hidden)
-    await rests(left)
-    await page.keyboard.press('Home')
-    await rests(0)
-    await page.goBack()
-    await page.waitForFunction(() => !document.querySelector('.slideshow').hidden)
-    await rests(left)
+    await page.click('.menu .item[href="penpa-redirect.html"]')
+    await page.waitForURL(siteAddress('penpa-redirect.html'))
+    let release
+    const held = new Promise((resolve) => { release = resolve })
+    const pictures = /\.(png|webp)$/
+    await page.route(pictures, async (route) => { await held; await route.continue() })
+    try {
+      await page.goBack({ waitUntil: 'commit' })
+      await page.waitForFunction(() => document.querySelector('main')?.tabIndex === -1)
+      assert.equal(await page.evaluate(() => document.readyState), 'interactive')
+      await during(left)
+    } finally {
+      release()
+      await page.waitForLoadState('load')
+      await page.unroute(pictures)
+    }
+    return left
+  }
+
+  const HELD = chromiumOnly('Playwright holds no picture of a page opened from disk in Firefox')
+  it('Back shows the place before the pictures have loaded', HELD, async () => {
+    await backBeforeLoad(async (left) => {
+      const { text } = await scrolled()
+      // The fonts may still move it by a line or two.
+      assert.ok(Math.abs(text - left) < 60, `at ${text} px, left at ${left} px`)
+    })
   })
+
+  it('a reader who scrolls before the pictures have loaded is left alone', HELD, async () => {
+    await backBeforeLoad(async () => {
+      await page.keyboard.press('Home')
+      await page.waitForFunction(() => document.querySelector('main').scrollTop === 0)
+    })
+    await rests(0)
+  })
+
+  it('the wheel over the menu and over the stripes scrolls the text', async () => {
+    await openPage(LONG, WIDE)
+    for (const [x, y] of [[200, 700], [700, 8]]) {
+      const { text } = await scrolled()
+      await page.mouse.move(x, y)
+      await page.mouse.wheel(0, 200)
+      await textPast(text)
+    }
+  })
+
+  it('a menu longer than the window scrolls by itself, by the wheel and by the keys once it has the focus', async () => {
+    await openPage(LONG, { width: 1280, height: 520 })
+    const menuPast = (from) => page.waitForFunction((from) => document.querySelector('.menu-stay').scrollTop > from, from)
+    await page.mouse.move(200, 200)
+    await page.mouse.wheel(0, 60)
+    await menuPast(0)
+    await page.locator('.menu .item').nth(3).focus()
+    const from = await page.locator('.menu-stay').evaluate((el) => el.scrollTop)
+    await page.keyboard.press('ArrowDown')
+    await menuPast(from)
+    assert.equal((await scrolled()).text, 0)
+  })
+
+  it('a scroll key leaves the focus on the menu link that has it', async () => {
+    await openPage(LONG, WIDE)
+    const link = page.locator('.menu .item').nth(2)
+    await link.focus()
+    await page.keyboard.press('PageDown')
+    await textPast(0)
+    assert.equal(await link.evaluate((el) => el === document.activeElement), true)
+  })
+
+  it("Space on a slideshow's button steps it and leaves the text where it is", async () => {
+    await openPage(LONG, WIDE)
+    await page.locator('.slideshow .next').first().focus()
+    await page.keyboard.press('Space')
+    await page.waitForFunction(() => document.querySelector('.slide-count').textContent.startsWith('2 /'))
+    assert.equal((await scrolled()).text, 0)
+  })
+
+  for (const [from, to] of [[WIDE, NARROW], [NARROW, WIDE]]) {
+    it(`a window that goes from ${from.width} to ${to.width} px wide keeps the part being read in view`, async () => {
+      await openPage(LONG, from)
+      const heading = page.locator('main h2').nth(1)
+      await heading.evaluate((el) => new Promise((resolve) => {
+        window.addEventListener('scrollend', resolve, { once: true, capture: true })
+        el.scrollIntoView()
+      }))
+      await page.setViewportSize(to)
+      await page.waitForFunction((height) => {
+        const { top } = document.querySelectorAll('main h2')[1].getBoundingClientRect()
+        return top >= -1 && top < height
+      }, to.height)
+    })
+  }
 
   it('the menu link to the page it is on opens it at the top', async () => {
     await openPage(LONG, WIDE)
@@ -419,6 +524,8 @@ describe('the sticker', { concurrency: false }, () => {
     await page.keyboard.press('PageDown')
     await page.waitForFunction(() => window.scrollY > 0)
     assert.equal((await scrolled()).text, 0)
+    await page.keyboard.press('Tab')
+    assert.equal(await page.evaluate(() => document.activeElement.className), 'brand')
   })
 
   it('prints the whole page, not one window of it', async () => {

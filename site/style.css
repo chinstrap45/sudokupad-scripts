@@ -14,7 +14,7 @@
   --warn-stripe: #f5b52e; --warn-dark: #3d2a05; --warn-bg: #fff3d6;
 }
 html { background: repeating-linear-gradient(118deg, #ffc9d2 0 90px, #ffe0bd 90px 180px, #fff3c0 180px 270px, #cff5dc 270px 360px, #cdeaff 360px 450px, #ddd2ff 450px 540px, #ffd4ea 540px 630px) fixed; }
-body { max-width: 78rem; margin: 0 auto; padding: 1.5rem; font: 1.0625rem/1.5 Nunito, system-ui, sans-serif; color: #3b3350; }
+body { --page-gap: 1.5rem; max-width: 78rem; margin: 0 auto; padding: var(--page-gap); font: 1.0625rem/1.5 Nunito, system-ui, sans-serif; color: #3b3350; }
 a { color: var(--accent); }
 h1, h2 { margin: 0 0 .5rem; font-family: Fredoka, sans-serif; font-weight: 600; color: var(--accent); }
 h1 { font-size: 2.6rem; letter-spacing: -.01em; }
@@ -68,9 +68,9 @@ main > footer { margin-top: 2.5rem; padding-top: 1rem; border-top: 1px solid var
 .menu svg { flex: none; width: 1.35rem; height: 1.35rem; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
 .menu .box { margin-top: .6rem; padding: .85rem .5rem .5rem; background: #fff; border-radius: 16px; box-shadow: 0 0 0 1px var(--menu-line); }
 .menu .box > strong { display: block; margin: 0 .6rem .55rem; font: 600 1.05rem/1.2 Fredoka, sans-serif; color: var(--accent); }
-/* The sticker fits the window and the text scrolls inside it (frame.js: its keys, and Back). Paper, a narrow window and a very short one keep a page that scrolls whole. */
+/* The sticker fits the window and the text scrolls inside it (scroll.js: its keys, the wheel and Back). Paper, a narrow window and a very short one keep a page that scrolls whole. */
 @media screen and (width > 58rem) and (height >= 30rem) {
-  .page { height: calc(100dvh - 3rem); box-sizing: border-box; grid-template-rows: minmax(0, 1fr); }
+  .page { height: calc(100dvh - 2 * var(--page-gap)); box-sizing: border-box; grid-template-rows: minmax(0, 1fr); }
   /* The margin keeps the scrollbar off the rounded corners. No anchor: a filter of the changelog must not move the text. */
   main { overflow-y: auto; overflow-anchor: none; margin: 6px 6px 6px 0; }
   main:focus { outline: none; }
