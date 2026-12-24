@@ -16,7 +16,8 @@ export async function currentAddress (saved, lookUp, save) {
     return src
   } catch (error) {
     // Nothing is saved on an error, so a later visit tries again.
-    if (saved) return saved.src
+    // A saved miss is not an answer to fall back on: the error goes on, so the row can offer a retry.
+    if (saved && saved.src) return saved.src
     throw error
   }
 }
