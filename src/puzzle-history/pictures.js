@@ -4,7 +4,7 @@
 import { backupOf, budget, picturedIds, pictureOf, removePicture, savePicture } from './backups.js'
 import { MARGIN_CELLS, canvasOf, drawnBounds, fogReady, withBoardImage } from '../../lib/board-picture.js'
 import { WARN_BYTES } from './budget.js'
-import { progressKey } from './copies.js'
+import { hashOf, progressKey } from './copies.js'
 import { isOlder } from './puzzle-list.js'
 
 // The picture's side, and the pixels of one cell while the picture's frame is found.
@@ -62,9 +62,7 @@ function markOf (text) {
     console.warn('puzzle-history: a saved progress is not JSON:', error)
     replay = text
   }
-  let hash = 0
-  for (let i = 0; i < replay.length; i++) hash = (Math.imul(hash, 31) + replay.charCodeAt(i)) | 0
-  return `2:${replay.length}.${hash}`
+  return `2:${replay.length}.${hashOf(replay)}`
 }
 
 /** @param {{ feature: Guard['features'][string], held: Set<string> }} context */

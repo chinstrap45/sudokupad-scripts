@@ -37,8 +37,16 @@ function picture (id) {
     if (next.every((n) => n >= 0 && n < 9) && !path.some(([pc, pr]) => pc === next[0] && pr === next[1])) path.push(next)
   }
   const points = path.map(([c, row]) => `${at(c) + cell / 2},${at(row) + cell / 2}`).join(' ')
-  const givens = Array.from({ length: 12 }, () => [Math.floor(r() * 9), Math.floor(r() * 9), 1 + Math.floor(r() * 9)])
-    .map(([c, row, d]) => `<text x="${at(c) + cell / 2}" y="${at(row) + 15}" font-family="sans-serif" font-size="14" text-anchor="middle">${d}</text>`).join('')
+  // A solved grid (digits shifted by band, then shuffled: digits, rows within a band, columns within a stack), so any 12 of its cells
+  // have no digit twice in a row, column or box. Each given has a cell of its own.
+  const shuffled = (list) => list.map((x) => [r(), x]).sort((u, v) => u[0] - v[0]).map(([, x]) => x)
+  const digits = shuffled([1, 2, 3, 4, 5, 6, 7, 8, 9])
+  const order = () => shuffled([0, 1, 2]).flatMap((band) => shuffled([0, 1, 2]).map((k) => band * 3 + k))
+  const [rows, cols] = [order(), order()]
+  const solved = (row, c) => digits[(Math.floor(rows[row] / 3) + 3 * (rows[row] % 3) + cols[c]) % 9]
+  const cells = shuffled(Array.from({ length: 81 }, (_, n) => n)).slice(0, 12)
+  const givens = cells.map((n) => [n % 9, Math.floor(n / 9)])
+    .map(([c, row]) => `<text x="${at(c) + cell / 2}" y="${at(row) + 15}" font-family="sans-serif" font-size="14" text-anchor="middle">${solved(row, c)}</text>`).join('')
   return `<svg xmlns="http://www.w3.org/2000/svg" width="184" height="184" viewBox="0 0 184 184"><rect width="184" height="184" fill="#fff"/><polyline points="${points}" fill="none" stroke="${colour}" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" opacity="0.8"/>${lines}${givens}</svg>`
 }
 
