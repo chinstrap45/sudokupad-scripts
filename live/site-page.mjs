@@ -5,8 +5,7 @@ const ROOT = new URL('../', import.meta.url)
 /** @param {string} file */
 export const siteAddress = (file) => new URL(`site/${file}`, ROOT).href
 
-// Opens `site/<file>` in a context of its own, its pictures read from this checkout by the paths the page names. The caller closes
-// `context`.
+// Pictures are read from this checkout by the paths the page names. The caller closes `context`.
 /**
  * @param {import('playwright').Browser} browser
  * @param {string} file

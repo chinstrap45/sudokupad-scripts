@@ -1,5 +1,3 @@
-// The harness turns SudokuPad's peeking Sven off on every page it opens (live/README.md § Peeking Sven), so a picture never carries the mascot.
-// A page counts as off when SudokuPad's own stylesheet rule for the setting hides it: `display` is `none`, whatever the mascot's animation is doing.
 import { after, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { mkdtempSync, rmSync } from 'node:fs'

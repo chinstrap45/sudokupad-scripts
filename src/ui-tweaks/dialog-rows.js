@@ -32,7 +32,6 @@ const optionRow = (option) =>
   `<label class="${CLASS_PREFIX}option"><input type="checkbox" class="${SWITCH_CLASS}" data-option="${option.id}"><span>${option.label}<small>${option.hint}</small></span></label>`
 
 /**
- * One slider row of the dialog, its value shown beside it.
  * @param {string} name
  * @param {string} label
  * @param {string} hint
@@ -43,11 +42,10 @@ const sliderRow = (name, label, hint) => {
 }
 
 /**
- * One pulldown row of the dialog, `choices` as [value, label] pairs.
  * @param {string} name
  * @param {string} label
  * @param {string} hint
- * @param {string[][]} choices
+ * @param {string[][]} choices [value, label] pairs
  */
 const choiceRow = (name, label, hint, choices) =>
   `<div class="${CLASS_PREFIX}option"><label class="${CLASS_PREFIX}choice"><span>${label}</span><select data-option="${name}">${choices.map(([value, text]) => `<option value="${value}">${text}</option>`).join('')}</select><span></span></label><small>${hint}</small></div>`
@@ -64,14 +62,13 @@ const BOARD_TEXT_ROWS = sectionTitle('Board text') + `<div class="${CLASS_PREFIX
   sliderRow(DIGIT_SIZE, 'Digit size', 'Bigger givens and entered digits. A custom puzzle font keeps its own size.') +
   sliderRow(CENTER_MARK_SIZE, 'Center mark size', 'Bigger center marks. A mark stops growing where it would run past its cell.') +
   sliderRow(CORNER_MARK_SIZE, 'Corner mark size', 'Bigger corner marks. They stay in their cell but may overlap each other or a center mark.') +
-  // The note explains the *, so it shows only while an option is starred.
+  // The note explains the *.
   (SLOW_OPTIONS.length ? `<small class="${CLASS_PREFIX}slow-note">${SLOW_NOTE}</small>` : '')
 // The pages live in SudokuPad's own saved palette, not in UI Tweaks' options; the dialog drafts them beside the options.
 const COLOR_PAGE_ROWS = sectionTitle('Color pages') + `<div class="${CLASS_PREFIX}option">` +
   '<button type="button" data-color-page="add">Add color page</button> <button type="button" data-color-page="remove">Remove last added page</button>' +
   "<small>A page of nine more cell colors, after SudokuPad's three. Recolor a page with SudokuPad's Alt edit mode.</small></div>"
 
-// The dialog's body: the switches, then the Minimap section, on the left; Board text then Color pages on the right.
 export const dialogBody = () => layout(
   SWITCH_ROWS_TITLE + OPTIONS.filter((option) => option !== MINIMAP_OPTION).map(optionRow).join('') + MINIMAP_ROWS,
   BOARD_TEXT_ROWS + divider + COLOR_PAGE_ROWS)

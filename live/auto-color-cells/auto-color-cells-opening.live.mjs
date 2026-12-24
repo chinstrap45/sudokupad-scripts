@@ -1,5 +1,3 @@
-// Coloring a newly opened puzzle is not one of the player's moves (#1496).
-
 import { after, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { GIVEN_COUNT, givensColoredOn, labelOn, MODE_STORAGE_KEY, openSession, pressTo, reloadSession, SAVED_MODE, savedProfiles, PLANTED_PROFILES, r1c3DigitOn, savedModeOn } from './auto-color-cells-fixtures.mjs'
@@ -21,7 +19,6 @@ const savedProgress = (p) => p.evaluate(() => Object.keys(window.localStorage).f
 const undo = (p) => p.click('#control-undo')
 const redo = (p) => p.click('#control-redo')
 
-// The label of the opening dialog's button on a reload, read before it is pressed; the script is already registered at document-idle.
 async function openingButtonOn (p) {
   await p.evaluate(() => Framework.saveSettings())
   await p.reload({ waitUntil: 'load' })

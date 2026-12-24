@@ -27,8 +27,6 @@ const fakeGh = () => {
   }
   return { open, calls, file: (issue) => fileIssue(issue, runGh) }
 }
-// The fake clock moves only when a fuzz run ends: `outputs` are the runs' outputs in turn, and each takes an equal share of the 30 minutes, so the last one
-// ends the night. `runs` records what each run was told.
 const night = (gh, outputs, ok = false) => {
   const list = [].concat(outputs)
   const runs = []
@@ -166,7 +164,6 @@ describe('a night with several failures', () => {
   })
 })
 
-// Hunts that run at once: `outputs[k]` is what the k-th run started prints. Every run yields once before it returns, so the hunts are all in flight when the first one ends. The first run to end uses `usedMinutes` of the night (all of it by default).
 const concurrent = (gh, hunts, outputs, /** @type {{ ok?: boolean, print?: (line: string) => unknown, usedMinutes?: number }} */ { ok = false, print = () => {}, usedMinutes = FUZZ_MINUTES } = {}) => {
   const runs = []
   let clock = 0
@@ -335,7 +332,6 @@ describe('failureTitle', () => {
     assert.match(failureTitle('crash signal after the last action: page error or console error: boom'), /^Fuzz: crash: /)
   })
   it('never ends in a space, which a stored title would lose', () => {
-    // The space lands at index 109, the last character the title keeps.
     assert.equal(failureTitle(`crash signal after "s": ${'a'.repeat(96)} ${'b'.repeat(40)}`), `Fuzz: crash: ${'a'.repeat(96)}`)
   })
   it('names the locator a Playwright timeout waited for, whatever its timeout length', () => {
@@ -401,7 +397,6 @@ it('the nightly hunts with a configuration the fuzz knows, so a renamed one fail
 
 const GREEN_SHA = '3bb342579ce9fe33e920f53d961beb9e7bc3e6be'
 const SCHEDULE = { GITHUB_EVENT_NAME: 'schedule' }
-// A faked `gh` and `git`: the last green run's commit, and the paths that changed since it.
 const since = (changed, { sha = GREEN_SHA, gh = true, git = true } = {}) => {
   const calls = []
   const runner = async (command, args) => {

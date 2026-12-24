@@ -1,4 +1,3 @@
-// A press that only closes Auto Color Cells' profile menu, or ends color edit mode, reaches nothing of Pen Tool Extras' (#1249).
 import { after, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { setTimeout as sleep } from 'node:timers/promises'
@@ -21,7 +20,6 @@ const browser = useBrowser()
 describe('a press that only closes a layer, with Pen Tool Extras and Auto Color Cells both loaded', { concurrency: false }, () => {
   let context, p
 
-  // A cell away from the menu, which opens above the button at the foot of the page.
   const CELL = [2, 2]
   const slidClick = async () => {
     const [x, y] = await cellCentre(p, ...CELL)
@@ -29,7 +27,7 @@ describe('a press that only closes a layer, with Pen Tool Extras and Auto Color 
     await p.mouse.down()
     await p.mouse.move(x + SLIDE_PX, y + SLIDE_PX, { steps: 4 })
     await p.mouse.up()
-    // The mark, when one is placed, follows the release in a later task: this waits for "nothing happened in 250 ms".
+    // "Nothing happened in 250 ms": a mark, when one is placed, follows the release in a later task.
     await sleep(250)
   }
   const rightDragAcrossLine = () => mouseDrag(p, [[7.5, 3.5], [7.5, 6.5]], { button: 'right' })

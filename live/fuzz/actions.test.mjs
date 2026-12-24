@@ -14,17 +14,14 @@ const KIND_SCRIPTS = Object.fromEntries(KINDS.map((k) => [k.kind, k.scripts]))
 const START_KINDS = KINDS.filter((k) => k.start).map((k) => k.kind)
 
 const sample = (seed, count = 6, puzzles = FUZZ_PUZZLES) => fc.sample(actionList(puzzles, { kinds: KINDS, maxCommands: 20 }), { seed, numRuns: count })
-// fast-check wraps each generated command (`.cmd`), and prints a list only once it ran, so the steps are read from the commands.
 const actionsOf = (lists) => lists.flatMap((l) => [...l.commands].map((wrapped) => wrapped.cmd))
 const stepsOf = (lists) => actionsOf(lists).map(String)
-// The actions of the lists a seed draws, by kind. Each (seed, count) sample is drawn once, since drawing one takes seconds across the file.
 const drawn = new Map()
 const kindsDrawn = (seed, count) => (kind) => {
   const key = `${seed} ${count}`
   if (!drawn.has(key)) drawn.set(key, actionsOf(sample(seed, count)))
   return drawn.get(key).filter((a) => a.kind === kind)
 }
-// What each script takes is its own reader's say: how many settings `pastedSettings` takes from `text` with its readers, through the upgrade its Paste passes where it has one. A refused text is one it takes none from.
 const taken = (script, text) => {
   try { return Object.keys(pastedSettings(text, script.READERS, script.withNewKeys).values).length } catch (error) {
     if (!/^that is not a copy of these settings/.test(error.message)) throw error
@@ -129,7 +126,6 @@ describe('the action vocabulary', () => {
         assert.equal(points.length, 2, `${a}: one point to press, one to drag to`)
         seen.add(points[0][1])
         assert.deepEqual(log.filter(([n]) => /^mouse\.(?:down|up)$/.test(n)).map(([n]) => n), ['mouse.down', 'mouse.up'])
-        // The fake puts a point at 100 + 200 * fraction: the button goes down at the first point and the drag ends on the second.
         const moves = calls(log, 'mouse.move')
         assert.deepEqual(moves[0].slice(1, 3), [100 + points[0][2] * 200, 300], `${a}: the press point`)
         assert.deepEqual(moves.at(-1).slice(1, 3), [100 + points[1][2] * 200, 300], `${a}: the drag ends on the second point`)
@@ -846,7 +842,6 @@ describe('focusing the actions on a script (#724)', () => {
       assert.equal(step([false, true, false, false, true]), 'UI Tweaks dialog: select shown buttons wrapped Save')
     })
 
-    // The dialog action clicks the Tab box back (`fuzz.smoke.mjs` checks it saves on); the texts are the other way the option could be turned off.
     it('no pasted text turns the Tab option off, since a rule says Tab never switches to letters', () => {
       for (const text of UI_TWEAKS_TEXTS.filter((t) => t !== null)) {
         try {
@@ -982,7 +977,6 @@ describe('focusing the actions on a script (#724)', () => {
       assert.equal(step(-120), 'wheel -120 over the rules box')
     })
 
-    // What the script makes of a typed limit is its own `limitFromBox`: the texts hold a blank, numbers, and text it refuses.
     it('the limit texts hold a blank, plain sizes and numbers that are no size', () => {
       const maxHeight = AUTO_RULES_RESIZER.LIMITS.find(({ name }) => name === 'maxHeight')
       const parsed = RULES_LIMIT_TEXTS.map((t) => {
@@ -1033,7 +1027,6 @@ describe('a press on the board in Adjustable Grid Labels\' pick mode (#1753)', (
 describe('the edit endings and profile edits (#1377)', () => {
   const EDIT_KINDS = ['pen color edit', 'note color edit', 'profile editor']
 
-  // The digest was taken on the base, before the endings became tables, so a seed printed there still replays; retaken when the digit profile edit went (#1619), for the new name (#1620) and for a settings text and an action more (#1753).
   it('a recorded seed replays to the same steps and the same calls', async () => {
     const actions = actionsOf(sample(41, 800)).filter((a) => EDIT_KINDS.includes(a.kind))
     const replayed = []
@@ -1042,7 +1035,6 @@ describe('the edit endings and profile edits (#1377)', () => {
   })
 
   const stepOf = (kind, arg) => scriptedList(puzzleByName('4x4'), [[kind, arg]])[0]
-  // The second number of each is an ending past the kind's table.
   const UNKNOWN_ENDINGS = { 'pen color edit': [1, 5, 0, 0, 'z'], 'note color edit': [1, 4, 0, 0, 'z'] }
 
   it('an unknown ending throws, naming the choice, instead of pressing Escape', async () => {
@@ -1071,7 +1063,6 @@ describe('the settings dialogs\' Copy, Paste, Restore defaults and error log (#9
   const kindOf = kindsDrawn(43, 1500)
   const stepOf = (kind, arg) => String(scriptedList(puzzleByName('4x4'), [[kind, arg]])[0])
   const requireScript = (file) => createRequire(import.meta.url)(entryOf(file))
-  // The kinds that only open a dialog and close it, as 'pen settings' does, so a busy start leaves them out.
   const OPEN_ONLY = ['note dialog from menu', 'pen dialog from settings button']
   const NEW_KINDS = {
     'auto color cells settings text': 'auto-color-cells.user.js',
@@ -1405,7 +1396,6 @@ describe('Auto Color Cells: a held button and a conflicting mark (#931)', () => 
       tools.add(keys[2])
       const [, from, to] = String(a).match(/^enter \d in r(\d+)c\d+ then put a (?:corner|centre) mark of it in r(\d+)c\d+$/) ?? []
       assert.ok(from !== undefined, String(a))
-      // Every cell of the nearly solved puzzle is alone in its row, so its mark goes in another free cell.
       if (puzzle === nearlySolved) assert.notEqual(String(a).match(/ in (r\d+c\d+) then/)[1], String(a).match(/ it in (r\d+c\d+)$/)[1], 'another cell')
       else assert.equal(to, from, 'same row')
     }
@@ -1462,7 +1452,6 @@ describe('a reload drawn after the settings actions (#936)', () => {
     assert.equal(String(list).replace(REPLAY_PATH, '').trim(), '', 'nothing ran, so nothing is printed')
     const steps = [...list.commands]
     const target = await fakeTargets().openTarget()
-    // The first two steps run; the rest never do, as when a failure ends a list.
     await fc.asyncModelRun(() => ({ model: { selected: false }, real: { env: target.env } }), steps.slice(0, 2))
     const shown = String(list)
     assert.equal(shown.replace(REPLAY_PATH, '').trim(), steps.slice(0, 2).map(String).join(','))

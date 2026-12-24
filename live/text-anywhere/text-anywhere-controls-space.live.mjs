@@ -1,4 +1,3 @@
-// #632.
 import { after, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import * as textAnywhere from './text-anywhere-fixtures.mjs'
@@ -24,7 +23,6 @@ describe('Text Anywhere and the empty space in SudokuPad\'s controls box', { con
     const b = e.getBoundingClientRect()
     return [b.x + b.width / 2, b.y + b.height / 2]
   })
-  // Every point of the controls box with a plain, background-less, text-less div under it: no visible control is there.
   const emptySpots = () => p.evaluate((transparent) => {
     const box = document.querySelector('#controls').getBoundingClientRect()
     const spots = []
@@ -77,7 +75,6 @@ describe('Text Anywhere and the empty space in SudokuPad\'s controls box', { con
   })
 
   it('a press on empty space in Text Anywhere\'s own panel, over its fill, does not open a note', async () => {
-    // A point where the sliders' own transparent div is the target, with the tray's fill drawn under it.
     const at = await p.locator(SLIDERS).evaluate((sliders) => {
       const b = sliders.getBoundingClientRect()
       for (let y = b.y + 1; y < b.bottom; y += 2) {
@@ -114,7 +111,6 @@ describe('Text Anywhere and the empty space in SudokuPad\'s controls box', { con
   })
 
   it('a press on a tool button, the rules text or the timer (which pauses with its own dialog) does not open a note', async () => {
-    // The footer is a transparent div with text: a control.
     for (const selector of [TEXT_ANYWHERE_BUTTON, '.puzzle-rules', '.controls-footer', '.timer']) {
       await p.mouse.click(...await centerOf(selector))
       assert.equal(await boxOpen(p), false, `${selector} opened a note`)

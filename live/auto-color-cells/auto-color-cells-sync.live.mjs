@@ -9,15 +9,14 @@ import { scriptSource, useBrowser } from '../session.mjs'
 const script = scriptSource('auto-color-cells.user.js')
 
 const CELL_SELECT = `${EDITOR} select[data-role="cell-profile"]`
-// 1 to 5 on palette key 4, 8 and 9 on key 6: its icon shows 3 and 9, Odd/Even's 5 and 4.
 const SPLIT = [group('4', ['1', '2', '3', '4', '5']), group('6', ['8', '9'])]
 const SPLIT_ICON = ['3', '9']
 const ODD_EVEN_ICON = ['5', '4']
 const TWO = [{ name: 'Split', groups: SPLIT }, { name: 'Odd/Even', groups: ODD_EVEN }]
-// The given 5 at (0,0) and 6 at (1,0): Split colors the first with key 4 and leaves the second; Odd/Even gives keys 1 and 2.
+// (0,0) is a given 5 and (1,0) a given 6.
 const SPLIT_CELLS = [['4'], []]
 const ODD_EVEN_CELLS = [['1'], ['2']]
-// What the script added while it also colored digits (#1619): its stylesheet of digit shades, the conflict circles' layer, and the digit attributes.
+// What the script added while it also colored digits.
 const DIGIT_COLORING = ['#color-by-digit-digits', '#color-by-digit-circles', '[data-color-by-digit]', '[data-color-by-digit-on]']
 
 const browser = useBrowser()
@@ -31,7 +30,6 @@ const tools = (p) => {
     await p.keyboard.press('Escape')
     await p.locator(MENU).waitFor({ state: 'detached' })
   }
-  // Each pick as `<target><index>`, with `*` on the marked one, and every checkbox the menu holds.
   const menu = async () => {
     await openMenuOn(p)
     const rows = await p.$$eval(`${MENU} [data-act=pick]`, (es) => es.map((e) => `${e.dataset.target}${e.dataset.index}${e.getAttribute('aria-checked') === 'true' ? '*' : ''}`))

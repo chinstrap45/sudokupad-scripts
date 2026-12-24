@@ -17,8 +17,8 @@ const penBeforeTextAnywhere = async (p) => {
   assert.equal(ids.indexOf('control-pen') < ids.indexOf('control-textanywhere'), true, ids.join())
 }
 
-// Opens the puzzle with no script, leaves the pen tool saved on, then reloads with the script injected at DOMContentLoaded: Text Anywhere's
-// button and tool are added before SudokuPad restores the pen tool, so the pen's button comes after Text Anywhere's in the page.
+// Injected at DOMContentLoaded on a reload with the pen tool saved on, Text Anywhere's button and tool are added before SudokuPad restores the pen
+// tool, so the pen's button comes after Text Anywhere's in the page.
 async function openWithSavedPen (options) {
   const opened = await openWith(browser(), [], options)
   const { p } = opened

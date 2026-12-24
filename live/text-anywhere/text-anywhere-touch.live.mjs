@@ -1,4 +1,3 @@
-// #541.
 import { after, before, beforeEach, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
@@ -8,13 +7,11 @@ import { gridPoint, typeText } from '../board.mjs'
 import { middleOf } from '../input.mjs'
 
 const { HANDLES, SELECTION, TEXT_BOX, TEXTS } = textAnywhere
-// How long the outline and handles stay hidden after the last nudge: the script's CHROME_BACK_MS, which it does not export, named here once on purpose,
-// so a change to the script's value fails the check instead of moving it along.
+// The script's CHROME_BACK_MS, which it does not export, typed out here on purpose, so a change to the script's value fails the check instead of moving it along.
 const CHROME_BACK_MS = 300
 const { HIT_MARGIN_PX, WINDOW_PAD_PX } = createRequire(import.meta.url)('../../src/text-anywhere/text-anywhere.js')
 const WINDOW = { width: 1200, height: 900 }
 const NEAR_PX = 0.6
-// A note's box is checked by hand at these distances from its edge: inside the margin and past it.
 const INSIDE_MARGIN_PX = 3
 const PAST_MARGIN_PX = 6
 const A_AT = [2.5, 2.5]
@@ -57,8 +54,8 @@ describe('Text Anywhere\'s touches', { concurrency: false }, () => {
       await p.keyboard.press('ArrowRight')
       assert.deepEqual(await visible(SELECTION), ['hidden'], 'the outline hides')
       assert.deepEqual(await visible(HANDLES), ['hidden', 'hidden', 'hidden', 'hidden'], 'the handles hide')
-      // A second nudge restarts the wait: they are still hidden after it, and they come back no sooner than CHROME_BACK_MS after it (a lower bound a timer cannot beat).
-      // The clock starts in the page, at the nudge's keydown, where the script's own timer starts, so the time a key press takes to reach the page cannot count against the lower bound.
+      // A second nudge restarts the wait: still hidden after it, and back no sooner than CHROME_BACK_MS after it (a lower bound a timer cannot beat). The clock
+      // starts in the page at the nudge's keydown, as the script's timer does, so the key press's travel time cannot count against the bound.
       await p.evaluate(() => {
         window.addEventListener('keydown', () => { window.__lastNudgeAt = window.performance.now() }, { capture: true })
       })
@@ -86,7 +83,6 @@ describe('Text Anywhere\'s touches', { concurrency: false }, () => {
 
   describe('an open note near the window edge', () => {
     it('is kept WINDOW_PAD_PX inside the window as it grows, and its stored point is not moved', async () => {
-      // The box of a note opened here starts under WINDOW_PAD_PX in, so it is shown shifted.
       const click = [10, 400]
       await p.mouse.click(...click)
       await p.keyboard.type('hello there')
@@ -94,11 +90,9 @@ describe('Text Anywhere\'s touches', { concurrency: false }, () => {
       assert.equal(box.x >= WINDOW_PAD_PX - NEAR_PX, true, `the open note starts at ${box.x}, 20 px in`)
       assert.equal(box.x + box.width <= WINDOW.width - WINDOW_PAD_PX + NEAR_PX, true)
       await p.keyboard.press('Escape')
-      // Off the board a note stores its board point too.
       const [x, y] = (await savedNote('hello there')).at
       const [wantX, wantY] = await boardPoint(click)
-      // The text starts at the click, so the stored point is half a line above it; the view shift would move it along x.
-      // The y tolerance is in board units: the half line the stored point sits above the click, at the note's size.
+      // The text starts at the click, so the stored point is half a line above it: the y tolerance, in board units at the note's size. The view shift would move it along x.
       assert.equal(Math.abs(x - wantX) < 1.5 && Math.abs(y - wantY) < 20, true, `the saved point ${[x, y]} is the click's ${[wantX, wantY]}`)
     })
   })

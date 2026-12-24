@@ -1,4 +1,4 @@
-// #376. Desktop sizes only. How it looks is not checked here.
+// Desktop sizes only. How it looks is not checked here.
 /* global document */
 import { after, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'

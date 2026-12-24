@@ -9,11 +9,9 @@ const { BACKGROUND_BUTTON, NOT_NOTES, TEXT_BGS, TEXT_BOX, TEXTS } = textAnywhere
 // SudokuPad's board draws a cell 64 units wide from (0, 0); a real mouse lands on whole page pixels, so positions are checked to within NEAR_UNITS.
 const CELL = 64
 const NEAR_UNITS = 1.5
-// In cells from the grid's top left: a note at r8c6, a second at r3c3 made with Background on, and a press clear of both.
 const TEXT_AT = [7.5, 5.5]
 const SECOND_AT = [2.5, 2.5]
 const EMPTY = [6.2, 4.5]
-// A drag is by (rows, columns) cells.
 const BY = [1, 2]
 
 const browser = useBrowser()
@@ -90,7 +88,6 @@ describe('Text Anywhere\'s moving', { concurrency: false }, () => {
   })
 
   it('a drag held, or ended, over the controls stays there, and one past the window leaves the note inside it', async () => {
-    // Found by its text, since a note dropped off the board leaves the board's group.
     const [text] = await texts()
     const reachable = () => read(([selector, content]) => {
       const note = [...document.querySelectorAll(selector)].find((e) => e.textContent === content).getBoundingClientRect()
@@ -114,7 +111,6 @@ describe('Text Anywhere\'s moving', { concurrency: false }, () => {
       assert.equal(after.reachable, true, `dragged to ${to}, the note is at ${after.point}`)
       if (to === overKeypad) {
         assert.equal(held.point.every((v, i) => Math.abs(v - to[i]) <= 3) && after.point.every((v, i) => Math.abs(v - to[i]) <= 3), true, `dragged onto the controls at ${to}, held at ${held.point} and dropped at ${after.point}`)
-        // A note dropped on the controls takes a press again: another drag moves it.
         await p.mouse.move(...after.point)
         await p.mouse.down()
         await p.mouse.move(after.point[0] - 40, after.point[1] - 40, { steps: 8 })

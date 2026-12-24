@@ -6,7 +6,6 @@ const { saveEnveloped, loadEnveloped } = require('../lib/store.js')
 const { failEachListener, assertDialogListenersGuarded, openSettingsDialog, throwingEvent } = require('./broken-sudokupad.js')
 const { fakeStore, quietly } = require('./fake-store.js')
 const { withScript, withoutPath } = require('./unit-start.js')
-// SudokuPad's `Framework` is the one global these tests stand in for.
 const pageGlobals = /** @type {{ Framework?: unknown }} */ (global)
 const { restoredColoring, strippedGivens, isSelectionEntry, createModeHistory, withCellProfile, openingDraft, reduceDraft, FEATURES, copiedSettings, READERS, installButton, buttonLabel, colorSteps, planCellColors, groupKeys, isEntryAction, entrySignature, changedIndices, pressedMode, modeWord, startingMode, storedMode, planClear, readCentreMarks, toPlanCell, enteredIndices, setDigitGroup, strokeKey, paintDigit, canonicalGroups, startingBrush, rowAfterKey, gridTarget, normalizeGroups, stateFromStored, withAddedPreloads, copyProfile, renameProfile, deleteProfile, moveProfile, indexAfterDelete, indexAfterMove, setActive, setProfileGroups, activeGroups, cellChips, renderPulldowns, dropIndex, asideOf, planSwitch, iconHtml, renderChips, renderProfiles, renderMenu, isVisibleColor, layoutPages, layoutColors, readPalette, PAGE_COLUMNS, initialPage, renderEditor, unreadableSlots, swatchWithKey, STYLE_CSS, PRELOADS, MAX_PROFILES, MAX_NAME_LENGTH } = require('../src/auto-color-cells/auto-color-cells.js')
 const { parseColor } = require('../lib/color-math.js')
@@ -18,9 +17,7 @@ const { scriptFromSrc } = require('./script-from-src.js')
 const readPaste = (text) => pastedSettings(text, READERS)
 
 const groups = [{ key: 'a', digits: ['1', '2'] }, { key: 'b', digits: ['3'] }]
-// The planners take the one plan-cell shape `toPlanCell` builds; a test names only what it sets.
 const planCellOf = (cell = {}) => ({ fogged: false, given: '', value: '', colours: [], centre: [], ...cell })
-// The colors a plan over every cell puts on, one per cell, in cell order.
 const plan = (cells, g = groups) => planCellColors(cells.map(planCellOf), g, cells.map((_, i) => i))
   .filter((op) => op.action === 'add')
   .flatMap((op) => op.indices.map((index) => ({ index, key: op.key })))
@@ -492,9 +489,9 @@ test('dropIndex gives the position the dragged row lands in, counting the rows a
 
 test('asideOf moves the rows between the dragged row and its drop place one step aside, and no other row', () => {
   const shifts = (from, to) => [0, 1, 2, 3].map((i) => asideOf(from, to, 20, i))
-  assert.deepEqual(shifts(0, 2), [0, -20, -20, 0]) // dragged down: the rows it passes move up
-  assert.deepEqual(shifts(3, 1), [0, 20, 20, 0]) // dragged up: the rows it passes move down
-  assert.deepEqual(shifts(1, 1), [0, 0, 0, 0]) // in place: nothing moves
+  assert.deepEqual(shifts(0, 2), [0, -20, -20, 0])
+  assert.deepEqual(shifts(3, 1), [0, 20, 20, 0])
+  assert.deepEqual(shifts(1, 1), [0, 0, 0, 0])
 })
 
 test('renderChips labels each cell with its group\'s shown digit: the lowest if all are below 5, the highest if all are above 5, else the middle', () => {
@@ -522,9 +519,7 @@ const newProfile = [{ key: 'c', digits: ['1', '8'] }, { key: 'a', digits: ['2'] 
 test('planSwitch takes the old profile\'s colors off every cell and gives every pure cell its new color, removals first', () => {
   const ops = planSwitch(manyCells, oldProfile, newProfile)
   assert.deepEqual(ops.map((o) => o.action), ['remove', 'remove', 'add'])
-  // a: off the 5 (not pure now) and off the empty cell; b: off the 8 and the empty cell.
   assert.deepEqual(ops.filter((o) => o.action === 'remove').map((o) => [o.key, o.indices]), [['a', [1, 4]], ['b', [2, 4]]])
-  // c: the given 1 and the 8; a: the centre-marked 2, already holding a, is not planned a second time.
   assert.deepEqual(ops.filter((o) => o.action === 'add').map((o) => [o.key, o.indices]), [['c', [0, 2]]])
 })
 
@@ -652,7 +647,7 @@ test('cell coloring: changedIndices lists the positions whose signature differs'
 
 const colorFor = (key) => (key === 'a' ? 'rgb(10, 10, 10)' : 'rgb(240, 240, 240)')
 
-// The ticks saved before the mode was on/off (#1619): Cell and Both read as on, Digit and Off as off.
+// The ticks saved before the mode was on/off.
 const ticksOf = (on, cell, digit) => ({ on, cell, digit })
 const ON = { on: true }
 const OFF = { on: false }
@@ -853,8 +848,7 @@ test('installButton: adds an icon button titled "Auto Color Cells" in the bottom
   assert.equal(typeof spec.onClick, 'function')
 })
 
-// The parts of a page the script reads to draw the button: the bottom row, which holds SudokuPad's four buttons.
-// Its listeners are kept by event type, so a test can fire the button's own press.
+// `.controls-aux` is the bottom row, which holds SudokuPad's four buttons.
 const pageDocument = (extra = {}) => ({
   listeners: {},
   addEventListener (type, fn) { (this.listeners[type] ||= []).push(fn) },
@@ -872,7 +866,6 @@ function fire (type, inside = {}, extra = {}) {
   const target = { closest: (selector) => inside[selector] ?? null }
   ;[...(/** @type {{ listeners: Record<string, Function[]> }} */ (/** @type {unknown} */ (global.document)).listeners[type] || [])].forEach((fn) => fn({ type, target, pointerType: 'mouse', button: 0, clientX: 0, clientY: 0, preventDefault () {}, stopPropagation () {}, ...extra }))
 }
-// A short press on the button proper, away from its arrow box, as the arrow menu reads one.
 const BUTTON_SELECTOR = '#control-colorbydigit'
 const press = () => { fire('pointerdown', { [BUTTON_SELECTOR]: {} }); fire('pointerup', { [BUTTON_SELECTOR]: {} }) }
 const pickRow = (target, index) => {
@@ -916,8 +909,6 @@ test('entry point: wires the settings entry, the button, refreshControls, saves 
   })
 })
 
-// Runs `fn` on a script started on a store holding only `stored`: no profiles, groups or mode unless it holds them.
-// Framework.setData writes to the same store, which the test reads as `stored` or `app.stored`.
 async function startedOn (stored, fn, app = mockApp([{ given: '1' }])) {
   app.stored = stored
   const Framework = {
@@ -988,12 +979,8 @@ test('entry point: a Framework without getApp turns off the features that need a
   })
 })
 
-// A SudokuPad stand-in for the cell coloring wrapper: cells hold a digit and colors, `act` applies
-// value/clear/colour/select/deselect/group actions and records every call, and `puzzle.inGroup` follows the group actions.
-// The color toggle is SudokuPad's: it adds the key to the cells that lack it unless every cell holds it, and then
-// takes it off them. `single` mimics SudokuPad with Multi-color off (Cell.toggleColour): a cell that holds two colors,
-// or not the key, is cleared first, so adding a key replaces what the cell held, and taking one off a cell that held
-// two leaves just that key. A clear of `colour` takes every color off.
+// SudokuPad's color toggle adds the key to the cells that lack it unless every cell holds it, then takes it off them. With Multi-color off
+// (Cell.toggleColour, `single`) a cell that holds two colors, or not the key, is cleared first.
 function mockApp (cellDefs, { single = false } = {}) {
   const calls = []
   const cells = cellDefs.map((def, i) => {
@@ -1031,7 +1018,6 @@ function mockApp (cellDefs, { single = false } = {}) {
   return app
 }
 
-// `stored` is what Framework.getData answers besides the Odd/Even profile; with the profile and no mode stored, the mode starts at Cell.
 const startedWith = (app, fn, stored = {}) => startedOn({ ColorByDigit_profiles: { profiles: [{ name: 'Odd/Even', groups: ODD }], active: 0 }, ...stored }, fn, app)
 
 const select = (app, i) => app.select(app.puzzle.cells[i])
@@ -1204,7 +1190,7 @@ test('Each digit: an install already offered it keeps the Each digit it has, on 
   }, { ColorByDigit_profiles: saved, ColorByDigit_addedPreloads: true, ColorByDigit_addedEachDigit: true })
 })
 
-// A page is ten keys: the key at index K sits on SudokuPad's button K. Each key's color is its own name here.
+// The key at index K sits on SudokuPad's button K.
 const editor = (groups, pages, page = 0, brush = null) => renderEditor({ groups, pages, page, brush })
 const colorOf = (key) => (key === 'clear' ? 'transparent' : `#${key}`)
 const keys = (names) => names.split(' ')
@@ -1500,7 +1486,6 @@ test('the paint area stops touch scrolling and text selection, and the name box 
   assert.match(STYLE_CSS, /\[data-role="profile-name"\] \{[^}]*user-select: text/)
 })
 
-// What stays inline is what depends on a value: a swatch's, digit key's or chip's color, and a chip's size.
 const VALUE_PROPERTIES = ['background', 'color', 'width', 'height', 'font-size']
 
 test('the editor and the profile list carry inline only the styles that depend on a value', () => {
@@ -1605,7 +1590,7 @@ test('renderChips draws each mode the way it colors the board: On fills with blu
     const dividers = [...svg.matchAll(/<line [^>]*stroke="([^"]*)"/g)].map((m) => m[1])
     return { cells: runCells(svg).map((c) => [c.fill, c.ink]), outline, dividers }
   }
-  // The blue on the near-black chip, which shows mid-grey at 60% over white, is darkened until it reads at 3:1 (see the 3:1 tests, 'draws every chip digit at 3:1'); on the pale one it stays SudokuPad's.
+  // On the near-black chip the blue is darkened until it reads at 3:1; on the pale one it stays SudokuPad's.
   assert.deepEqual(look('on'), { cells: [['rgb(10, 10, 10)', '#001f56'], ['rgb(240, 240, 240)', 'rgb(29, 106, 229)']], outline: '#000', dividers: ['#000'] })
   assert.deepEqual(look('off'), { cells: [['#fff', '#888'], ['#fff', '#888']], outline: '#aaa', dividers: ['#aaa'] })
 })
@@ -1619,7 +1604,6 @@ test('renderChips draws a group color at SudokuPad\'s 60% cell opacity, and a wh
   const opacities = (style) => runCells(renderChips(cellChips(groups), colorFor, { size: 16, style })).map((c) => c.opacity)
   assert.deepEqual(opacities('on'), ['0.6'])
   assert.deepEqual(opacities('off'), [undefined])
-  // A digit in no group is a white chip, not a grey tinted one.
   const uncovered = runCells(renderChips([{ digit: '8', cellKey: undefined }], colorFor, { size: 16 }))
   assert.deepEqual(uncovered.map((c) => [c.fill, c.opacity]), [['#fff', undefined]])
 })
@@ -1703,7 +1687,6 @@ const rulesFor = (css, selector) => [...css.matchAll(/([^{}]+)\{([^}]*)\}/g)]
   .filter((m) => m[1].split(',').map((x) => x.trim()).includes(selector))
   .map((m) => m[2].replace(/\s+/g, ' ').trim()).join(' ')
 const declarationsOf = (selector) => rulesFor(STYLE_CSS, selector)
-// One property's value in a selector's rule, so a check reads it alone and a neighbour's change cannot fail it.
 const propertyOf = (selector, property) => new RegExp(`(?:^|;) *${property}: *([^;]+)`).exec(rulesFor(STYLE_CSS, selector))?.[1].trim()
 
 test('renderProfiles draws each row\'s chips as a run of cells in the On look', () => {
@@ -1845,7 +1828,6 @@ test('a Restart before the first load ends the startup coloring wait, so the boa
     const waiting = () => listeners.filter(({ type }) => type === 'progressloaded').length
     assert.equal(waiting(), 2, 'the redraw and the startup coloring wait for the first load')
     restarted.forEach((fn) => fn())
-    // The board an Undo then loads: a given with no color yet, which only the startup coloring would color.
     cells.push({ row: 0, col: 0, given: '1', value: '', colours: [], propVisible: () => false, propGet: () => [] })
     acted.length = 0
     listeners.filter(({ type }) => type === 'progressloaded').forEach(({ fn }) => fn())
@@ -1969,7 +1951,6 @@ test('gridTarget: arrows move by one along a row and by a row down a column, ski
   assert.equal(gridTarget('a', 0, usable, 3), null)
 })
 
-// Every step holds the cell profile in force; a test about the mode alone gives it this one.
 const IN_FORCE = { from: { name: 'A' }, to: { name: 'A' } }
 
 test('createModeHistory: Undo to a length below a step gives the mode before the earliest step taken back, Redo the mode after the latest put back', () => {
@@ -2004,7 +1985,6 @@ test('createModeHistory: an Undo given the profile in force makes it the one a R
   const b = { name: 'B' }
   history.record(6, 'cell', 'cell', { from: a, to: a })
   history.record(12, 'cell', 'digit', { from: a, to: a })
-  // B picked in Digit mode: no undo step, so no record.
   assert.deepEqual(history.undo(6, b), { mode: 'cell', profile: a })
   assert.deepEqual(history.redo(12), { mode: 'digit', profile: b })
   assert.deepEqual(history.undo(0, b), { mode: 'cell', profile: a })
@@ -2025,9 +2005,7 @@ test('createModeHistory and withCellProfile: an Undo across a mode step keeps th
   const ones = [{ key: 'a', digits: ['1'] }]
   const edited = [{ key: 'b', digits: ['1'] }]
   const history = createModeHistory()
-  // Cell to Digit, with Odd/Even in force: the step names it and holds no groups.
   history.record(12, 'cell', 'digit', { from: { name: 'A' }, to: { name: 'A' } })
-  // The Save in Digit mode: A's groups change, and no step is recorded.
   const state = { profiles: [{ name: 'A', groups: edited }, { name: 'B', groups: ones }], active: 0 }
   const target = history.undo(6, { name: 'A' })
   assert.equal(target.mode, 'cell')
@@ -2135,8 +2113,6 @@ test('a throw while the palette is read costs the palette only: the settings dia
   assert.deepEqual(warnings.filter((warning) => /skipped because/.test(warning)), ['color-by-digit: palette skipped because SudokuPad changed: Error: no page'])
 })
 
-// A press in the dialog adds the drag's own listeners, so each is failed here after a press that works. `press` is what the pointerdown's target is
-// for a selector; a listener on the pressed element itself is kept by it.
 for (const [name, selector, index, types] of /** @type {Array<[string, string, number, string[]]>} */ ([
   ['painting over the digit keys', '[data-act="digit"]', 0, ['pointermove']],
   ['dragging a profile', '[data-role="handle"]', 1, ['pointermove', 'pointerup']]

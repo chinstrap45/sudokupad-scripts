@@ -1,4 +1,3 @@
-// The pointer moves are dispatched from the page, so each one's work can be timed; the presses are real mouse input.
 import { after, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import * as textAnywhere from './text-anywhere-fixtures.mjs'
@@ -11,21 +10,18 @@ const { TEXTS, TEXT_BOX } = textAnywhere
 // SudokuPad's board draws a cell 64 units wide from (0, 0).
 const CELL = 64
 const NOTES = 30
-// Note i sits in row floor(i / 4) and column 2 * (i % 4), so the 30 fill the first eight rows' even columns; every third is bold.
 const cellOf = (i) => [Math.floor(i / 4), 2 * (i % 4)]
 const NOTE_TEXT = (i) => `n${i}`
 const PLANTED = Array.from({ length: NOTES }, (_, i) => {
   const [row, col] = cellOf(i)
   return { kind: 'text', color: 1 + i % 9, size: 20, opacity: 100, text: i % 3 ? NOTE_TEXT(i) : `**${NOTE_TEXT(i)}**`, at: [col * CELL + CELL / 2, row * CELL + CELL / 2] }
 })
-// The two notes dragged, at r1c1 and r1c3.
 const MOVED = [0, 1]
 const atCell = (i) => cellOf(i).map((v) => v + 0.5)
-// A drag of this many pointer moves, by this many cells down and right in all. A mouse sends several moves a frame; this many are sent in each.
+// A mouse sends several moves a frame; MOVES_PER_FRAME are sent in each.
 const MOVES = 40
 const MOVES_PER_FRAME = 4
 const DRAG_BY = [0.5, 0.5]
-// One frame at 60 Hz.
 const FRAME_MS = 16
 // What a frame's moves may take, with room for a loaded box: four frames' worth, where the script takes about one tenth of one.
 const FRAME_BUDGET_MS = 4 * FRAME_MS
@@ -47,16 +43,13 @@ describe('Text Anywhere renders less', { concurrency: false }, () => {
     await readUntil(() => textAnywhere.texts(p), (t) => t.length === NOTES)
     await textAnywhere.pickTextAnywhere(p)
   }
-  // A pointer move to a screen point, dispatched on what lies under it with `buttons` held: a page helper, so every check sends the same event.
   const installMove = () => read(() => {
     window.__move = ([x, y], buttons) => document.elementFromPoint(x, y).dispatchEvent(new window.MouseEvent('mousemove', { bubbles: true, cancelable: true, clientX: x, clientY: y, buttons }))
   })
-  // Pointer moves to each screen point in turn, MOVES_PER_FRAME to a frame. Each frame's work is the time its moves' dispatches took, plus the
-  // time from a frame callback asked for before them to one asked for after them, which forces the page's style and layout: the frame callbacks
-  // the script asked for during the dispatches run between the two. The page then waits for that frame before the next moves.
+  // MOVES_PER_FRAME pointer moves to a frame. A frame's work is the time its dispatches took plus the time from a frame callback asked for before them to one
+  // asked for after them, which forces style and layout: the script's own frame callbacks run between the two. The page waits for that frame before the next moves.
   const timedFrames = (points, buttons) => read(async ([all, held, perFrame]) => {
     const busy = []
-    // The most style writes any one element in the notes' layer got in one frame: unlike the frame time, it does not depend on the box's speed.
     const writes = new Map()
     const watch = new window.MutationObserver((list) => { for (const record of list) writes.set(record.target, (writes.get(record.target) || 0) + 1) })
     watch.observe(document.getElementById('text-anywhere-layer'), { attributes: true, attributeFilter: ['style'], subtree: true })
@@ -78,8 +71,6 @@ describe('Text Anywhere renders less', { concurrency: false }, () => {
     watch.disconnect()
     return busy
   }, [points, buttons, MOVES_PER_FRAME])
-  // Moves dispatched in one task, with no frame between them: what the page shows straight after, and after the next frame. Playwright passes no
-  // function into the page, so `look` goes as its source.
   const movesInOneTask = (points, buttons, look, arg) => read(async ([all, held, lookSource, lookArg]) => {
     // eslint-disable-next-line no-new-func -- Playwright passes no function into the page, so `look` goes as its source
     const lookAt = new Function('arg', `return (${lookSource})(arg)`)
@@ -141,8 +132,8 @@ describe('Text Anywhere renders less', { concurrency: false }, () => {
     assert.deepEqual(recreatedByRelease, [], 'the redraw on release keeps every note\'s element, the moved ones too')
     const moved = (await textAnywhere.saved(p)).slice(0, 2).map((note) => note.at)
     assert.deepEqual(moved.map((at, i) => at.map((v, k) => Math.round((v - PLANTED[i].at[k]) / CELL * 10) / 10)), [[0.5, 0.5], [0.5, 0.5]], 'both notes moved by the drag')
-    // A frame's work is a wall-clock time a loaded box can stretch without the script being at fault, so its budget is widened to FRAME_BUDGET_MS, and the typical
-    // frame (the median) is held to it: a few slow frames pass, while work added to every pointer move moves them all. The writes are counted besides, which time does not move.
+    // A loaded box can stretch a frame's wall-clock time without the script being at fault, so the median frame is held to the widened FRAME_BUDGET_MS:
+    // a few slow frames pass, while work added to every pointer move moves them all. The writes are counted besides, which time does not move.
     assert.equal(percentile(busy, 0.5) < FRAME_BUDGET_MS, true, `the median frame of the drag took under ${FRAME_BUDGET_MS} ms: ${summary(busy)}`)
     assert.equal(await read(() => window.__maxWritesPerFrame) <= WRITES_PER_ELEMENT_FRAME, true, `each element in the notes' layer written at most ${WRITES_PER_ELEMENT_FRAME} times a frame`)
   })
@@ -160,7 +151,6 @@ describe('Text Anywhere renders less', { concurrency: false }, () => {
     const busy = await timedFrames(await steps([0.5, 0.5], [6, 6], MOVES), 0)
     t.diagnostic(`another tool, hover: ${summary(busy)}`)
     const measures = await noteMeasures()
-    // n5, at r2c3: the moves above ended past it.
     // The hover is the browser's :hover, which only real mouse input moves.
     const over = await gridPoint(p, atCell(5))
     await p.mouse.move(...over)
@@ -213,7 +203,6 @@ describe('Text Anywhere renders less', { concurrency: false }, () => {
   })
 
   it('a move shows only after the next frame, at the last pointer move', async () => {
-    // n4, at r2c1: a click selects it alone, and a press on it drags it.
     const from = [1.5, 0.5]
     const start = await gridPoint(p, from)
     const point = await textAnywhere.middleAt(p, start)

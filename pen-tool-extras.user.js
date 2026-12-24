@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Pen Tool Extras
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      1.34.27
+// @version      1.34.28
 // @author       ChinStrap
 // @description  Adds to SudokuPad's pen tool: customizable pen colors, dashed and arrow lines, and marks at cell centers, on cell edges and at grid corners. It turns SudokuPad's pen tool on.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/pen-tool-extras.html
@@ -625,8 +625,7 @@ ${stack}`;
           if (page) showNotice();
           offListeners.forEach((listener) => listener());
         },
-        // For a `late` feature: runs `fn` once its internals are there; if LATE_WAIT_MS passes without them, turns the feature off. Poll on a
-        // timer, since SudokuPad announces no event when a feature file has loaded.
+        // For a `late` feature: runs `fn` once its internals are there, or turns the feature off after LATE_WAIT_MS. Polled, since SudokuPad announces no event when a feature file has loaded.
         async whenPresent(fn) {
           const lacking = () => lackingInternals({ [featureName]: declared }, currentRoots());
           const patience = currentRoots().app === void 0 ? 0 : LATE_WAIT_MS;
@@ -1114,12 +1113,10 @@ ${stack}`;
     const tools = `.${prefix}tools`;
     return [
       `.${prefix}title-row { display: flex; align-items: center; gap: 12px; }`,
-      // The name takes the room, so the buttons sit at the right end.
       `.${prefix}title-row > span:first-child { flex: 1; }`,
       `${tools} { display: flex; align-items: center; gap: 4px; }`,
       `.${prefix}off-note { margin: 6px 0; font-size: .85rem; color: ${TITLE_MUTED}; }`,
       `.${prefix}off-note:empty { display: none; }`,
-      // SudokuPad styles a dialog's buttons by tag, so each of these is forced.
       `${tools} button { ${BARE_BUTTON} display: inline-flex !important; align-items: center; gap: 4px; padding: 4px 6px !important; font-size: .8rem !important; font-weight: 400 !important; line-height: 1 !important; color: ${TITLE_MUTED} !important; border-radius: 6px !important; }`,
       `${tools} button:hover { background: ${DIALOG_TOOLS_HOVER} !important; }`,
       `${tools} button:focus-visible { outline: 2px solid ${SUDOKUPAD_PURPLE} !important; outline-offset: 0; }`,
@@ -1820,10 +1817,9 @@ ${stack}`;
       guard,
       scriptVersion: version,
       steps,
-      // The saved data is read and written only here: with the saved settings off nothing is read, so the defaults show, and nothing is kept.
+      // The only place saved data is read and written: with the saved settings off the defaults show and nothing is kept.
       savedData: guard.storeFor(steps.saved),
       dialogs: guard.dialogsFor(steps.settings),
-      // The settings in force, read from the saved data at start and changed on each save.
       inForce: settingDefaults(),
       // The pen color set in force. Until the install save it is SudokuPad's own, which is what the page shows with no override.
       active: { ...SUDOKUPAD_SET, preset: UNSAVED, fromPreset: UNSAVED },
@@ -3112,7 +3108,6 @@ ${editor} .${prefix}divider { margin-left: 0; }
     // The mark's box is its whole cell, so its click area is too.
     `${EDITOR} .${CLASS_PREFIX}mark { padding: 0; }`,
     `${EDITOR} .${CLASS_PREFIX}mark input { margin: 0; }`,
-    // The line wraps to the column set by the marks table; it never sets it.
     `${EDITOR} .${CELL} small { width: 0; min-width: 100%; }`,
     `${EDITOR} .${CLASS_PREFIX}mark-head { color: ${FIELD_INDENT_COLOR}; }`,
     `${EDITOR} .${CLASS_PREFIX}mark-head svg { stroke-width: 2.6; overflow: visible; }`,
@@ -3214,7 +3209,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
         saveSettings(runtime, draft);
       },
       copyPaste: {
-        // A copy with the saved settings off says so in the dialog's status line, rather than copy the defaults as if they were saved.
+        // A copy with the saved settings off says so, not the defaults as if saved.
         copied: () => steps.saved.runInDialog(() => copiedSettings(savedData)),
         readers: READERS,
         apply: (values) => {
@@ -3354,7 +3349,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
   }
 
   // src/pen-tool-extras/pen-tool-extras.js
-  var VERSION = "1.34.27";
+  var VERSION = "1.34.28";
   var PEN_ACTIONS = {
     "ToolPen.tool.actStart": "function",
     "ToolPen.tool.actAdd": "function",
@@ -3409,7 +3404,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
         ...CELLS
       }
     },
-    // `lineMode` is not on the tool on every page load, so the pulldown the sliders sit beside is what is watched (checkPanelRow).
+    // `ToolPen.tool.lineMode` can be null on a fresh page, so the pulldown the sliders sit beside is what is watched (checkPanelRow).
     penPanel: {
       label: "pen panel",
       needs: { ...APP, "ToolPen.tool": "object" },

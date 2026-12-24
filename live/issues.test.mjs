@@ -1,4 +1,3 @@
-// `fileIssue` and `issueTrailer` (live/issues.mjs) against a fake gh, so nothing is filed.
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { fileIssue, issueTrailer } from './issues.mjs'

@@ -96,7 +96,6 @@ describe('the settings dialog layout', { concurrency: false }, () => {
     near(other.bottom, footer.top, 'the vertical line ends at the footer line')
     const divider = await rect(`${EXTRAS_EDITOR} .pen-tool-extras-divider`)
     near(divider.left, lines.left, 'the inner divider starts at the vertical line')
-    // The lines themselves: a top line on every cell (the title line and the line between the rows) and a left line on the right-hand cells.
     const borders = await editor().locator('.pen-tool-extras-cell').evaluateAll((els) => els.map((el) => { const style = window.getComputedStyle(el); return { top: style.borderTopWidth, left: style.borderLeftWidth, colour: style.borderTopColor } }))
     assert.deepEqual(borders.map((b) => b.top), ['1px', '1px', '1px', '1px'], 'a top line on every cell')
     assert.deepEqual(borders.map((b) => b.left), ['0px', '1px', '0px', '1px'], 'the vertical line is the right-hand cells\' left line')

@@ -1,4 +1,3 @@
-// A drag over a line of another line type (pen page) replaces it; over its own type it erases. Real mouse drags; the checks read `cell.pen` and the undo stack.
 import { after, before, beforeEach, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import * as extras from './pen-tool-extras-fixtures.mjs'
@@ -50,12 +49,12 @@ describe('a drag over another line type', { concurrency: false }, () => {
   }
 
   it('a drag over empty, other-type and own-type segments draws the empty ones, replaces the others and keeps its own, color and all, as one undo step the replay and a reload keep', async () => {
-    await drawn(2, 1, 2, 3, 4) // dashed, pen 1, on col 3
-    await drawn(1, 3, 2, 4, 5) // solid, pen 3, on col 4
+    await drawn(2, 1, 2, 3, 4)
+    await drawn(1, 3, 2, 4, 5)
     const before = stored(2, [3, '1a'], [4, '13'])
     const replay = () => p.evaluate(() => Framework.app.getReplay())
     assert.deepEqual(await entries(), before)
-    await drawn(1, 2, 2, 2, 5) // solid, pen 2, from an empty segment
+    await drawn(1, 2, 2, 2, 5)
     const after = stored(2, [2, '12'], [3, '12'], [4, '13'])
     assert.deepEqual(await entries(), after)
     await undo()
@@ -79,16 +78,16 @@ describe('a drag over another line type', { concurrency: false }, () => {
   })
 
   it('a drag that starts on its own type erases that type, whatever the color or arrow direction, and leaves the other types', async () => {
-    await drawn(3, 1, 2, 3, 4) // arrow, pen 1, drawn rightwards
-    await drawn(2, 1, 2, 2, 3) // dashed
+    await drawn(3, 1, 2, 3, 4)
+    await drawn(2, 1, 2, 2, 3)
     await pen(3, 5)
-    await drag(p, [[2.6, 4.6], [2.6, 2.6]]) // leftwards, from the arrow line on to the dashed one
+    await drag(p, [[2.6, 4.6], [2.6, 2.6]])
     assert.deepEqual(await entries(), stored(2, [2, '1a']))
   })
 
   it('with line color pickup on, a drag from a line takes its type, so it erases that line and replaces none', async () => {
-    await drawn(2, 1, 2, 2, 4) // dashed
-    await pen(1, 3) // solid
+    await drawn(2, 1, 2, 2, 4)
+    await pen(1, 3)
     await p.evaluate(() => Framework.setData('PenColor_dragcolor', true))
     await extras.reload(p)
     await pen(1, 3)

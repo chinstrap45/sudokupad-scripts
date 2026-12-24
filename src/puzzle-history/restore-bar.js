@@ -1,4 +1,3 @@
-// The bar that offers a puzzle's backup copy when the puzzle opens with no saved progress, or when the copy was loaded from a file and its offer is not yet answered.
 import { writeStyle } from '../../lib/basics.js'
 import { actionBarCss, showActionBar } from '../../lib/welcome-bar.js'
 import { answerPending, backupOf, dismissedTime, pendingTime, rememberDismissed, reloadWith, savedText, writeSaved } from './backups.js'

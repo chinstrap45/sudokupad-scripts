@@ -1,4 +1,4 @@
-// The reference for every board check is the same page with the script switched off (its stylesheet's media set to `not all`): a separate page rasterizes the board with a different history, shifting antialiased pixels by up to 8 levels.
+// Every board check compares against the same page with the script switched off (its stylesheet's media set to `not all`): a separate page rasterizes with a different history, shifting antialiased pixels by up to 8 levels.
 import { after, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
@@ -26,21 +26,17 @@ const DARK_TEXT = 'rgb(0, 0, 0)'
 const BUTTON_HOVER_BG = 'rgb(55, 52, 58)'
 const BUTTON_PRESS_BG = 'rgb(59, 55, 62)'
 const readoutColor = (page) => page.evaluate(() => window.getComputedStyle(document.querySelector('.controls-input'), '::after').color)
-// The control buttons on a dark page: dark gray with light purple icons, and a purple border on
-// the selected mode button. SudokuPad's own are `#eee` with `#ccc` borders.
 const BUTTON_BG = 'rgb(42, 42, 42)'
 const BUTTON_ACCENT = 'rgb(210, 168, 240)'
 const BUTTON_BORDER = 'rgb(74, 74, 74)'
 const OWN_BUTTON_BG = 'rgb(238, 238, 238)'
-// SudokuPad's own purple for the keypad and for a button that is on, read with no script installed.
+// SudokuPad's own purple, read with no script installed.
 const OWN_PURPLE = 'rgb(106, 27, 154)'
 const PICKER = 'input[type=color]'
 const SWATCH = '.dialog .dark-page-swatch'
 const marked = (p) => p.evaluate(() => [...document.querySelectorAll('.dialog .dark-page-swatch[aria-pressed=true], .dialog .dark-page-custom[data-marked=true]')].map((b) => b.getAttribute('aria-label') || b.textContent))
 // SudokuPad's red accent (`--main-color` of `.setting-uitheme-red`), read with no script installed.
 const ACCENT_RED = 'rgb(212, 17, 89)'
-// Boards of other sizes, in the page's own puzzle format. Outside text is drawn the way little
-// killer and sandwich clues are: text beyond the grid lines.
 const clue = (row, col, text, color = '#000000') => ({ center: [row, col], width: 0.8, height: 0.6, text, fontSize: 18, color, backgroundColor: '#00000000', borderColor: '#00000000' })
 function board ({ size, boxHeight, boxWidth, offset = 0, overlays = [], arrows = [] }) {
   const cells = Array.from({ length: size }, () => Array.from({ length: size }, () => ({})))
@@ -63,8 +59,6 @@ const OTHER_BOARDS = {
   'an 11x11 board whose outer ring of cells is outside every region': board({ size: 11, boxHeight: 3, boxWidth: 3, offset: 1 })
 }
 
-// Enters digits, corner marks, centre marks and colored cells, then deselects, so the board holds
-// every kind of entry the script could disturb and no selection highlight.
 async function fillBoard (p) {
   await enter(p, 0, 2, '4')
   await enter(p, 0, 3, '2')
@@ -85,12 +79,8 @@ const selectCells = (p, cells) => p.evaluate((cells) => {
 }, cells)
 const deselect = (p) => p.evaluate(() => Framework.app.deselect())
 
-// The board's `#svgrenderer` box in whole pixels, as `{ x, y, width, height }`: `inner` is the pixels the box covers
-// entirely and `outer` the pixels it touches. Chrome snaps a box's background to one or the other edge, by a rule
-// that differs with the box's fractional position and size, so a check reads the inner region for what the script
-// must paint and the pixels outside the outer one for what it must not. The svg clips everything the puzzle
-// draws, so no drawn pixel lies outside it. The top bar, which a narrow window slides the board under, is hidden for the board
-// comparisons: it belongs to SudokuPad, not to the puzzle. The mascot that peeks over the grid is off on every page the harness opens (`plantPictureSettings`).
+// Chrome snaps a box's background to either pixel edge depending on its fractional position, so a check reads `inner` (pixels the box covers entirely) for what the script must paint and outside `outer` (pixels it touches) for what it must not. The svg clips everything the puzzle draws, so nothing drawn lies outside it.
+// The top bar is hidden for board comparisons: a narrow window slides the board under it.
 const HIDE_TOPBAR = '.topbar { visibility: hidden !important }'
 const boxRegions = (p) => p.evaluate(() => {
   const b = document.querySelector('#svgrenderer').getBoundingClientRect()
@@ -102,14 +92,9 @@ const boxRegions = (p) => p.evaluate(() => {
 })
 const regionOf = async (p) => (await boxRegions(p)).inner
 
-// A PNG of `clip`, taken until its bytes have held still, so a fade or a late repaint is waited on by
-// its condition and not by a sleep.
 const settledShot = (p, clip) => stable(() => p.screenshot({ clip, animations: 'disabled' }), SETTLE_MS, (a, b) => a.equals(b))
 
-// The board region now with a settled shot of it. The reads repeat until the region is the same before and
-// after, so a relayout still under way (a resize, a puzzle just loaded) is waited on by its condition and a shot
-// it moved during is not returned. The two regions come first in the read so a timeout's message, cut to its
-// first characters, shows them and not the shot's bytes.
+// The regions come first so a timeout's message, cut to its first characters, shows them and not the shot's bytes.
 const boardShot = (p) => readUntil(async () => {
   const region = await regionOf(p)
   const png = await settledShot(p, region)
@@ -120,14 +105,9 @@ const boardShot = (p) => readUntil(async () => {
 const sameColor = (image, i, [r, g, b]) => image.data[i] === r && image.data[i + 1] === g && image.data[i + 2] === b
 const at = (image, x, y) => (y * image.width + x) * 4
 
-// An opaque svg backdrop shifts the antialiasing of glyph and line edges (seen up to 50 levels on the sample 9x9 with
-// digits entered, at 1200x900). A pixel of the puzzle left on the black page color flips by about 255 against the
-// white it has with the script off, so a shift of up to half the range is the same pixel.
+// An opaque svg backdrop shifts glyph and line antialiasing (up to 50 levels seen on the sample 9x9 with digits, at 1200x900). A puzzle pixel left on the black page color differs by about 255, so anything under half the range is the same pixel.
 const ANTIALIAS_LEVELS = 127
 
-// Counts the pixels of the board region that differ by more than ANTIALIAS_LEVELS between the script off (`off`)
-// and on (`on`): the box is the page's own white with the script off, so none differ unless the script painted
-// over the puzzle. Null when the sizes differ.
 async function compareBoards (p, off, on) {
   const [a, b] = [await decode(p, off.png), await decode(p, on.png)]
   if (a.width !== b.width || a.height !== b.height) return null
@@ -145,8 +125,6 @@ async function expectKept (p, off, on) {
   return result
 }
 
-// The white is exactly the `#svgrenderer` box, to the pixel Chrome snaps its edge to: `RING` pixels of the page
-// beyond the box's outer region are the page color, and the four corners of its inner region are white.
 const RING = 4
 async function expectWhiteIsBoardBox (p, color) {
   const { inner, outer } = await boxRegions(p)
@@ -211,9 +189,6 @@ describe('Dark Page: injected after Start Puzzle', { concurrency: false }, () =>
     assert.equal(await computed('.controls-footer a', 'color'), CREDIT_TEXT)
   })
 
-  // The replay tool's readout is the ::after of .controls-input. The replay tool itself is not entered
-  // here; with the script's stylesheet off the readout shows SudokuPad's own color, so the rule is
-  // seen beating it, which is what the tool's black on black needs.
   it('the replay tool\'s readout is readable on black, where SudokuPad\'s own color is not', async () => {
     assert.equal(await readoutColor(p), CREDIT_TEXT)
     const own = await p.evaluate((selector) => {
@@ -349,7 +324,6 @@ describe('Dark Page: injected after Start Puzzle', { concurrency: false }, () =>
     })
   }
 
-  // The edge X is the pen mark that reaches farthest past a cell; the svg's box clips it, so it sits on white.
   it('pen marks on the outermost cells sit on white', async () => {
     await selectCells(p, [[0, 0], [8, 8]])
     await read(() => ['31', '41', 'b1', 'c1'].forEach((arg) => Framework.app.act({ type: 'pen', arg })))
@@ -413,23 +387,15 @@ describe('Dark Page: injected after Start Puzzle', { concurrency: false }, () =>
   })
 })
 
-// `@run-at document-start`: the script runs before any of the page's own, so the page should never be SudokuPad's white. A frame
-// sampler, installed before the script, records the body's color at every frame the board exists in; a white one is the
-// flash. (A frame between the body and the board, while the parser waits on SudokuPad's blocking scripts, is outside
-// `PAGE` by design and is not sampled: docs/research/dark-page/load-flash.md.) Framework does not exist yet, so the
-// saved color is read from localStorage, and `start` corrects it through Framework at DOMContentLoaded.
+// `@run-at document-start`: the script runs before the page's own, so the page should never be SudokuPad's white; a white frame with the board on the page is the flash. (A frame between body and board is outside `PAGE` by design: docs/research/dark-page/load-flash.md.)
 describe('at document-start', { concurrency: false }, () => {
-  // `saved` is put in storage before the script runs; `atLoad` is a color put in, or `null` taking it out (`false`: no change), at
-  // DOMContentLoaded just before `start` (the sampler's listener is registered first, so it runs first).
   const samples = async (saved, /** @type {string | false | null} */ atLoad = false) => {
     const { context, p, errors } = await openWith(browser(), [], {
-      // Two init scripts run in order at document start, before the page's own: the sampler, then the script. At that point
-      // `document.documentElement` does not exist yet, as in an injector that runs the script first.
+      // Init scripts run at document start, where `document.documentElement` does not exist yet, as in an injector that runs the script first.
       seed: async (page, errors) => {
         captureConsoleErrors(page, errors)
         await page.addInitScript(([key, color, atLoad, boardId, styleId]) => {
           if (color) window.localStorage.setItem(key, color)
-          // How often the script's rules were written with the board on the page, read at DOMContentLoaded before `start` writes them.
           let written = 0
           const count = (records) => { written += records.filter((r) => r.target.id === styleId && document.getElementById(boardId)).length }
           const writes = new window.MutationObserver(count)
@@ -490,7 +456,6 @@ describe('at document-start', { concurrency: false }, () => {
     assert.deepEqual(errors, [])
   })
 
-  // Chrome sometimes leaves `body` unrestyled for `:has()` as the board is parsed, which no test can force; this checks the write that restyles it.
   it('writes its rules again as the board arrives, before `start`', chromiumOnly('the write works around Chrome leaving `body` unrestyled for `:has()` while the page parses'), async () => {
     assert.ok((await samples('#336699')).writtenBeforeStart >= 1, 'the rules were not written again with the board on the page')
   })
@@ -509,7 +474,6 @@ describe('at document-start', { concurrency: false }, () => {
   })
 })
 
-// One context, so localStorage carries over a reload.
 describe('the page color dialog', { concurrency: false }, () => {
   let context, p, errors
   const bodyColor = () => p.evaluate(() => window.getComputedStyle(document.body).backgroundColor)
@@ -529,7 +493,6 @@ describe('the page color dialog', { concurrency: false }, () => {
   before(async () => {
     ;({ context, p, errors } = await openWith(browser(), [{ code: script }], {
       mode: 'document-idle',
-      // Records the page's color the moment its style first exists, before any frame paints with it.
       seed: (page) => page.addInitScript((styleId) => {
         const watcher = new window.MutationObserver(() => {
           const style = document.getElementById(styleId)
@@ -665,7 +628,6 @@ describe('the page color dialog', { concurrency: false }, () => {
   })
 })
 
-// A page with no puzzle in it, such as another page of a site the script matches, is left alone.
 describe('a page with no puzzle', () => {
   it('stays as it was: white background', async () => {
     const page = await browser().newPage()
@@ -680,9 +642,6 @@ describe('a page with no puzzle', () => {
   })
 })
 
-// A SudokuPad internal missing before the script loads turns off that feature alone: the console names it once, the bar at the bottom of
-// the page names it with a Report link, and the page is still dark. Dark Page checks its internals as it loads, so the snippet takes the
-// internal away just before the script, and puts it back once the app is ready, after that check.
 describe('SudokuPad has no Framework.addSetting', { concurrency: false }, () => {
   let context, p, errors
   const warned = []
@@ -735,7 +694,7 @@ describe('with every script installed', { concurrency: false }, () => {
   const setScript = (on) => read(([selector, on]) => { document.querySelector(selector).media = on ? '' : 'not all' }, [STYLE, on])
   const borders = (selector) => read((selector) => [...document.querySelectorAll(selector)].map((b) => window.getComputedStyle(b).borderTopColor), selector)
   const DARK = { bg: BUTTON_BG, fg: BUTTON_ACCENT, border: BUTTON_BORDER }
-  // A point, in cells, on the black page under the board's own white box, below the third column. Above the board is SudokuPad's title, which a click follows.
+  // Below the board, not above: SudokuPad's title is there, and a click follows it.
   const marginBelow = () => read((board) => {
     const box = document.getElementById(board).getBoundingClientRect()
     const cell = Framework.app.puzzle.cells.find((c) => c.row === 0 && c.col === 0).elem.getBoundingClientRect()

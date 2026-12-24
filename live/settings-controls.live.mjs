@@ -4,11 +4,11 @@ import { animationsDone, closeDialogWith, closeDialogsAFailedCaseOpens } from '.
 import { SETTINGS_SCRIPTS } from './scripts.mjs'
 import { openWith, IS_FIREFOX, useBrowser } from './session.mjs'
 
-// Every script's dialog has one set of controls (#1473), measured in a laptop's window less the browser's own bars.
+// A laptop's window less the browser's own bars.
 const WINDOW = { width: 1366, height: 650 }
 const MIN_TARGET = 24
 const CHECKBOX = 18
-// SudokuPad's toggle switch, which a plain on/off row's checkbox is drawn as (#1538).
+// SudokuPad's toggle switch size, which a plain on/off row's checkbox is drawn at.
 const SWITCH = [38, 19]
 // A field under another starts where a switch's label does.
 const INDENT = 46
@@ -22,21 +22,18 @@ const DROPDOWN = {
   padding: '4px 28px 4px 10px',
   height: '29px'
 }
-// How many of a dialog's checkboxes are plain on/off rows, so drawn as switches; the others sit in a grid or a row of ticks.
 const SWITCH_ROWS = {
   'adjustable-grid-labels.user.js': 4,
   'ui-tweaks.user.js': 7,
   'pen-tool-extras.user.js': 7,
   'text-anywhere.user.js': 2
 }
-// The columns of a dialog that has more than the one; a field starts at the edge of the column it is in.
 const COLUMNS = {
   'auto-color-cells.user.js': '.cbd-column',
   'pen-tool-extras.user.js': '.pen-tool-extras-cell',
   'text-anywhere.user.js': '.text-anywhere-slider-column',
   'ui-tweaks.user.js': '.ui-tweaks-cell'
 }
-// The labels that were hard to understand, each with the start of the line under it.
 const EXPLAINED = {
   'adjustable-grid-labels.user.js': [['Highlight color', 'Band tint'], ['Letters for the labels before 1', 'Rows and columns']],
   'auto-rules-resizer.user.js': [['Max auto width', 'The widest'], ['Max auto height', 'The tallest']],

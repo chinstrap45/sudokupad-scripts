@@ -14,7 +14,7 @@ const PICKING = 'html.adjustable-grid-labels-picking'
 const PRESS_CLAIMED = 'data-sudokupad-scripts-press-claimed'
 const LINE_MODE_BUTTON = '.pen-tool-extras-mode'
 const SHADE = '.adjustable-grid-labels-shade'
-// A point on the bottom bar, off the board.
+// On the bottom bar.
 const OFF_BOARD = /** @type {[number, number]} */ ([600, 880])
 const PEN = 'pen-tool-extras.user.js'
 const browser = useBrowser()
@@ -32,7 +32,6 @@ const startPick = async (p) => {
 const pickModeEnded = (p) => p.locator(PICK_LINE).waitFor({ state: 'detached' })
 const pressCell = async (p, row, col, options) => p.mouse.click(...await gridPoint(p, [row + 0.5, col + 0.5]), options)
 const hoverCell = async (p, row, col) => p.mouse.move(...await gridPoint(p, [row + 0.5, col + 0.5]))
-// The pick's shade in cells: `[row, col, rows, cols]`, or null with none on the board.
 const shaded = (p) => p.evaluate((selector) => {
   const size = Framework.app.svgRenderer.constructor.CellSize
   const rects = [...document.querySelectorAll(selector)]
@@ -40,7 +39,6 @@ const shaded = (p) => p.evaluate((selector) => {
   return rects[0] ? ['y', 'x', 'height', 'width'].map((name) => Number(rects[0].getAttribute(name)) / size) : null
 }, SHADE)
 const shadeIs = async (p, want) => assert.deepEqual(await settle(() => shaded(p), want), want)
-// The line's box against the labels' on screen, its own left edge, and how light its fill is (0 to 255).
 const linePlacement = (p) => p.evaluate(([lineSelector, groupId]) => {
   const line = document.querySelector(lineSelector)
   const [box, labels] = [line, document.getElementById(groupId)].map((e) => e.getBoundingClientRect())
@@ -54,7 +52,6 @@ const board = (p) => p.evaluate(() => JSON.stringify({
 const cursorOnBoard = (p) => p.evaluate(() => window.getComputedStyle(document.querySelector('#svgrenderer')).cursor)
 const claimed = (p) => p.evaluate((name) => document.documentElement.hasAttribute(name), PRESS_CLAIMED)
 const lineMode = (p) => p.evaluate(() => ToolPen.tool.lineMode)
-// Every timer the page set before this call has run once it resolves, a zero-delay one included.
 const timersRun = (p) => p.evaluate(() => new Promise((resolve) => setTimeout(resolve, 0)))
 
 describe('Adjustable Grid Labels\' pick, on an outer-ring grid', { concurrency: false }, () => {
@@ -62,8 +59,6 @@ describe('Adjustable Grid Labels\' pick, on an outer-ring grid', { concurrency: 
 
   afterEach(() => closeClean({ context, errors }))
 
-  // Every script is installed at idle, `first` ahead of the rest; `patch` and `expectedSkips` plant a break, as `installAll` and `openPage` take them, and
-  // `warned` takes the script's warnings.
   const open = async (data, /** @type {{ first?: string, patch?: Parameters<typeof installAll>[1], expectedSkips?: RegExp[], warned?: string[] }} */ { first = GRID, patch, expectedSkips, warned = [] } = {}) => {
     const seed = async (page) => {
       collectWarnings(page, warned, /^adjustable-grid-labels: /)
@@ -137,12 +132,11 @@ describe('Adjustable Grid Labels\' pick, on an outer-ring grid', { concurrency: 
     await hoverCell(p, 2, 9)
     await shadeIs(p, [2, 7, 5, 3])
     assert.deepEqual(await sidesNow(p), expectedFor([1, 1]))
-    // The page turning light (this suite's pages have Dark Page on) redraws the labels in the middle of the range pick, and takes the dark frame off.
     await hoverCell(p, 2, 9)
     assert.equal(await p.locator(`#${FRAME_ID}`).count(), 1, 'the dark frame is up')
     await p.evaluate((name) => {
       document.body.style.setProperty(name, '#fff', 'important')
-      // The labels look at the page again on a change of its elements, not of an attribute.
+      // An added style element is what makes the labels look at the page again.
       document.head.append(document.createElement('style'))
     }, DARK_PAGE_COLOR_VAR)
     assert.equal(await settle(() => p.locator(`#${FRAME_ID}`).count(), 0), 0, 'the labels were redrawn')
@@ -269,7 +263,6 @@ describe('Adjustable Grid Labels\' pick, on an outer-ring grid', { concurrency: 
     assert.deepEqual(await storedKeys(p), [])
     assert.equal(await board(p), before)
     assert.equal(await undoDepth(p), depth)
-    // Pick mode is over: the next press on a cell is SudokuPad's again and selects it.
     await pressCell(p, 4, 4)
     assert.equal(await settle(async () => (await board(p)) !== before, true), true, 'a later press on a cell selects it')
   })
@@ -319,7 +312,6 @@ describe('Adjustable Grid Labels\' pick, on an outer-ring grid', { concurrency: 
     assert.equal(await settle(async () => (await board(p)) !== before, true), true, 'the next press on the cell selects it')
   })
 
-  // A press the pick takes is stopped at the window, so Auto Color Cells' button never sees it and its mode does not step on the release.
   it('a press on Auto Color Cells\'s button ends pick mode and leaves its mode alone', async () => {
     await open(RING)
     const mode = await labelOn(p)
@@ -330,7 +322,6 @@ describe('Adjustable Grid Labels\' pick, on an outer-ring grid', { concurrency: 
     assert.equal(await labelOn(p), mode)
   })
 
-  // The click that follows the press is dropped, so Pen Tool Extras' line mode button, which acts on a click, does nothing.
   it('a press on Pen Tool Extras\' line mode button ends pick mode and leaves the line mode alone', async () => {
     await open(RING)
     assert.equal(await openPenTool(p), true)
@@ -362,7 +353,6 @@ describe('Adjustable Grid Labels\' pick, on an outer-ring grid', { concurrency: 
 
   it('a pick that throws turns the pick off with a skip line, and the labels stay drawn from SudokuPad\'s rule', async () => {
     const skip = /^adjustable-grid-labels: pick skipped because SudokuPad changed:/
-    // The selection highlight reads a press's cell through the same function, so the planted throw turns it off too, and the labels stay.
     const highlightSkip = /^adjustable-grid-labels: selection highlight skipped because SudokuPad changed:/
     const patch = (file, code) => file === GRID ? code.replace('function cellUnder(event) {', 'function cellUnder(event) {\n    throw new Error(\'planted\')') : code
     const warned = []
@@ -406,7 +396,6 @@ describe('Adjustable Grid Labels\' pick, on an outer-ring grid', { concurrency: 
     assert.deepEqual(await resets(), ['reset'])
     await p.keyboard.press('Escape')
     await p.locator(MENU).waitFor({ state: 'detached' })
-    // From the keyboard: the reset goes once pressed, and the focus moves to its row.
     await p.locator(`${BUTTON} [data-role="menu"]`).focus()
     await p.keyboard.press('Enter')
     await p.locator(`${MENU} [data-act="reset"]`).focus()

@@ -12,7 +12,6 @@ const HOLD_MS = 500
 
 const FOUR = [group('1', ['1', '2']), group('3', ['3', '4']), group('5', ['5', '6']), group('9', ['7', '8', '9'])]
 const SIX = ['1', '2', '3', '5', '7', '9'].map((key, i) => group(key, [String(i)]))
-// Four profiles of two to six groups, to show the icon with two, three and more than three groups: Odd/Even active.
 const FOUR_PROFILES = {
   profiles: [...PLANTED_PROFILES.profiles, { name: 'Four', groups: FOUR }, { name: 'Six', groups: SIX }],
   active: 0
@@ -20,7 +19,7 @@ const FOUR_PROFILES = {
 
 const browser = useBrowser()
 
-// With no mode saved the page starts on where `saved` holds profiles or groups, and off where it holds neither; `savedOff` saves the mode Off beside `saved`.
+// With no mode saved the page starts on where `saved` holds profiles or groups, so `savedOff` saves the mode Off beside it.
 const openProfiles = (saved, contextOptions = {}) => openSession(browser(), script, { saved, contextOptions })
 const savedOff = (saved) => ({ ...saved, [MODE_STORAGE_KEY]: SAVED_MODE.Off })
 
@@ -90,7 +89,6 @@ describe('migration from saved groups, injected after Start Puzzle', { concurren
       assert.deepEqual(await t.menuRows(), rows)
       assert.deepEqual(await t.iconShownDigits(), expectedDigits)
       await p.keyboard.press('Escape')
-      // Nothing saved is lost: the groups are still where they were, and a switch writes the new key.
       assert.deepEqual(JSON.parse(await p.evaluate((k) => window.localStorage.getItem(k), LEGACY_STORAGE_KEY)), groups)
       assert.deepEqual(errors, [])
     } finally {
@@ -178,7 +176,6 @@ describe('the one-time adds of Entropic and Modular, then Each digit, to an inst
 })
 
 describe('saved profiles that cannot be read, injected after Start Puzzle', { concurrency: false }, () => {
-  // A shape this version cannot read, as a later version's profiles would be after a downgrade.
   const UNREADABLE = { profiles: 'saved by a later version', active: 0 }
   let context, p, errors, t
 
@@ -237,7 +234,6 @@ describe('the menu and switching, injected after Start Puzzle', { concurrency: f
     assert.deepEqual(await t.menuRows(), [{ name: 'Odd/Even', active: true }, { name: 'Low/5/High', active: false }, { name: 'Four', active: false }, { name: 'Six', active: false }])
     const [menu, button] = await Promise.all([t.menu().boundingBox(), p.locator(BUTTON).boundingBox()])
     assert.equal(menu.y + menu.height <= button.y, true, JSON.stringify({ menu, button }))
-    // Escape and a click elsewhere close it too: motion's close test owns that.
     await p.keyboard.press('Escape')
     await t.menu().waitFor({ state: 'detached' })
   })
@@ -309,7 +305,7 @@ describe('the menu and switching, injected after Start Puzzle', { concurrency: f
   })
 
   it('with Multi-color off, a pick that takes one color off a cell holding two leaves it its group color', async () => {
-    // r2c4 is a given 1: key 1 in Odd/Even and in Low/5/High. It is given both that and the even color 2.
+    // r2c4 is a given 1.
     const colours = () => t.read(() => [...Framework.app.grid.getCell(1, 3).colours].sort())
     await t.read(() => {
       Framework.setSetting('multicolour', true)
@@ -323,8 +319,7 @@ describe('the menu and switching, injected after Start Puzzle', { concurrency: f
     await openMenuOn(p)
     await t.pick('Low/5/High')
     assert.deepEqual(await settle(colours, ['1']), ['1'])
-    // One undo step takes the whole switch back. SudokuPad records each color change as a toggle, so with
-    // Multi-color off it cannot bring a cell's second color back: the cell is left with the toggled one.
+    // SudokuPad records each color change as a toggle, so with Multi-color off the undo cannot bring a cell's second color back: the cell is left with the toggled one.
     await t.undo()
     assert.deepEqual(await settle(colours, ['2']), ['2'])
     await t.read(() => Framework.setSetting('multicolour', true))
@@ -335,7 +330,6 @@ describe('the menu and switching, injected after Start Puzzle', { concurrency: f
     await p.mouse.click(x, y, { button: 'right' })
     await t.menu().waitFor({ state: 'visible' })
     await t.pick('Four')
-    // Four is the third profile, and its icon shows its first three groups.
     assert.equal(await settle(async () => (await t.getState()).active, 2), 2, 'the right-click pick made Four the active profile')
     assert.deepEqual(await settle(t.iconShownDigits, ['1', '3', '5']), ['1', '3', '5'])
     await selectCell(p, 8, 0)
@@ -380,7 +374,6 @@ describe('the menu and switching, injected after Start Puzzle', { concurrency: f
 
   it('the switch survives a reload: the saved profile is the active one', async () => {
     await reloadSession(p, script)
-    // Six's groups are 0 to 5 one digit each; the group of 0 sorts last, so the icon's three cells are 1 to 3.
     assert.equal((await t.getState()).active, 3)
     assert.deepEqual(await t.iconShownDigits(), ['1', '2', '3'])
   })
@@ -426,7 +419,6 @@ describe('the menu with coloring off, injected after Start Puzzle', { concurrenc
   })
 })
 
-// What the focused element is: the button, its arrow, or a menu item as `pick cells 0` or `edit`.
 const focusOn = (p) => p.evaluate((/** @type {string[]} */ [button, arrow, menu]) => {
   const el = /** @type {HTMLElement} */ (document.activeElement)
   if (el.matches(button)) return 'button'
@@ -738,8 +730,7 @@ describe('the dialog\'s profile list, injected after Start Puzzle', { concurrenc
 
   it('a drag with a finger reorders the draft, and Save keeps the order, the active profile and shows it in the menu', chromiumOnly('a finger is dispatched through a CDP session, which only Chromium has'), () => dragToTopKept(dragWithTouch))
 
-  // The checks below start from the order that drag saves, so Firefox makes it with the mouse.
-  // Not a stand-in for a bug: the checks after the skipped touch drag need the order a drag saves.
+  // The checks below start from the order the skipped touch drag would save, so Firefox makes it with the mouse. Not a stand-in for a bug.
   if (IS_FIREFOX) {
     it('the same drag with the mouse is saved too', () => dragToTopKept((from, to) => dragProfileRow(p, from, to)))
   }
@@ -753,7 +744,6 @@ describe('the dialog\'s profile list, injected after Start Puzzle', { concurrenc
     assert.deepEqual(await t.pulldownNames('cell-profile'), ['Four', 'Odd/Even', 'Low/5/High', 'Odd/Even copy'])
     assert.equal(await p.inputValue(NAME_FIELD), 'Odd/Even copy')
     assert.equal(await p.evaluate(() => document.activeElement.getAttribute('data-role')), 'profile-name')
-    // A copy of Odd/Even: its shown digits are 5 and 4.
     assert.deepEqual(await p.$$eval(`${PROFILE_ROWS}:nth-child(4) [data-role=chip]`, (es) => es.map((e) => e.textContent)), ['5', '4'])
     await closeDialogWith(p, 'Cancel', EDITOR)
     assert.deepEqual(await t.names(), ['Four', 'Odd/Even', 'Low/5/High'])
@@ -885,8 +875,7 @@ describe('opening the editor and saving with no edit, injected after Start Puzzl
   it('every preload comes back unchanged, in its order, with the active profile kept', async () => {
     await openEditorOn(p)
     await closeDialogWith(p, 'Save', EDITOR)
-    // The raw saved value, not the state read through the envelope: a no-edit Save writes nothing, so the value stays exactly as planted
-    // (bare, with no `{ v, data }` envelope). A Save that rewrote the profiles would wrap them and fail this.
+    // The raw saved value: a no-edit Save writes nothing, so it stays bare as planted. A Save that rewrote the profiles would wrap them in `{ v, data }` and fail this.
     const raw = () => p.evaluate((key) => Framework.getData(key), PROFILES_KEY)
     assert.deepEqual(await settle(raw, PRELOAD_PROFILES), PRELOAD_PROFILES)
   })

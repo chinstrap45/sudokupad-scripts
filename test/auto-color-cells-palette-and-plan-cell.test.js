@@ -4,7 +4,6 @@
 const test = require('node:test')
 const assert = require('node:assert/strict')
 const { fakeStore } = require('./fake-store.js')
-// SudokuPad's `Framework` is the one global these tests stand in for.
 const pageGlobals = /** @type {{ Framework?: unknown }} */ (global)
 
 const { entryOf } = require('../script-registry.js')

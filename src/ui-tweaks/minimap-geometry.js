@@ -1,9 +1,8 @@
-// The minimap's arithmetic, with no page: where the board is on the screen, on the map and in the board's own units.
-// Three spaces: the screen (px), the board (the SVG's units, a cell is `SvgRenderer.CellSize` wide) and the map (px from its top left).
+// The minimap's arithmetic, with no page. Three spaces: the screen (px), the board (the SVG's units, a cell is `SvgRenderer.CellSize` wide) and the map (px from its top left).
 import { MARGIN_CELLS } from '../../lib/board-picture.js'
 
 export const MINIMAP_CORNERS = ['bottom-left', 'bottom-right', 'top-left', 'top-right']
-// The gap between the map and the window's edge, and the border's width, in px.
+// The gap between the map and the window's edge.
 export const EDGE_PX = 8
 export const BORDER_PX = 1
 // A drawing past the grid by less than this share of a cell is the grid's own edge: a grid line's stroke reaches half its width outside it.

@@ -1,4 +1,3 @@
-// The editor's draft: what is shown and picked before Save, and how each edit and key press changes it. Pure.
 import { ACTIVATE_KEYS, ARROW_STEP } from '../../lib/arrow-menu.js'
 import { wrapIndex } from '../../lib/basics.js'
 import { paintDigit, sameGroups, setDigitGroup, strokeKey } from './groups.js'
@@ -48,7 +47,7 @@ export function gridTarget (key, index, usable, columns) {
  * @param {number} y
  */
 export const dropIndex = (mids, from, y) => mids.filter((mid, i) => i !== from && mid < y).length
-// How far row `i` moves aside while row `from` is dragged to place `to`: the rows between them shift one `step` toward the gap the dragged row leaves.
+// How far row `i` moves aside while row `from` is dragged to `to`: rows between them shift one `step` toward the gap.
 /**
  * @param {number} from
  * @param {number} to
@@ -62,9 +61,7 @@ function showingProfile (draft, state, selected) {
   const brush = startingBrush(groups, draft.pages)
   return { ...draft, state, selected, keptName: state.profiles[selected].name, brush, page: initialPage(draft.pages, brush) }
 }
-// The settings dialog's draft: the profiles (`state`) Save would apply, the selected profile, its name when it was selected
-// (an emptied name field keeps it), the brush, the color page shown, and the current stroke's paint key (undefined before its first
-// digit, null for a stroke that clears).
+// `keptName` is the selected profile's name when it was selected (an emptied name field keeps it); `paintKey` is undefined before a stroke's first digit, null for a stroke that clears.
 /**
  * @param {ProfileState} state
  * @param {LaidPage[]} pages

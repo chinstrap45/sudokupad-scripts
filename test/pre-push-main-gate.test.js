@@ -115,7 +115,6 @@ describe('hooks/install.sh (#1328)', () => {
   const install = (cwd = dir) => spawnSync('sh', [INSTALL], { cwd, encoding: 'utf8', env: cleanEnv() })
   const installed = () => path.join(dir, '.git', 'hooks', 'pre-push.foreign')
 
-  // A stand-in for a checkout's tracked gate that reports which one ran and what git handed it.
   function fakeGate (checkout, name) {
     fs.mkdirSync(path.join(checkout, 'hooks'))
     fs.writeFileSync(path.join(checkout, 'hooks', 'pre-push-main-gate.sh'), `#!/bin/sh\necho "${name} $* $(cat)"\nexit 7\n`)

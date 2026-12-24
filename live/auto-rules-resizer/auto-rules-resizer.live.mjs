@@ -1,5 +1,4 @@
-// Live check of auto-rules-resizer.user.js on sudokupad.app, in headless Chromium. The recorded puzzle has no rules,
-// so each page is given some through SudokuPad's own showMetaInfoUI, as a loaded puzzle gets them.
+// The recorded puzzle has no rules, so each page is given some through SudokuPad's own showMetaInfoUI, as a loaded puzzle gets them.
 import { after, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { addScripts, openWith, scriptSource, chromiumOnly, IS_FIREFOX, useBrowser } from '../session.mjs'
@@ -16,21 +15,21 @@ import { collectWarnings } from '../page.mjs'
 const SCRIPT_FILE = 'auto-rules-resizer.user.js'
 const script = scriptSource(SCRIPT_FILE)
 
-// Three lines at SudokuPad's own width in a 1920 x 1080 window, well under its 14rem cap: short rules.
+// Three lines at SudokuPad's own width in a 1920 x 1080 window.
 const RULES = 'Normal sudoku rules apply. Digits along an arrow sum to the digit in its circle. Cells separated by a white dot contain consecutive digits.'
 const LANDSCAPE = { width: 1920, height: 1080 }
 const SMALLER = { width: 1600, height: 900 }
-// Eight times as long: too long for SudokuPad's own size at its own width, and for the page's spare height at that width, so the fit widens the pane.
+// Too long for SudokuPad's own size at its own width, so the fit widens the pane.
 const LONG_RULES = Array(8).fill(RULES).join(' ')
-// About 5,600 characters: no width the window allows stops the scroll.
+// No width the window allows stops the scroll.
 const VERY_LONG_RULES = Array(40).fill(RULES).join(' ')
-// Twelve times: needs more than 500 css px of width at SudokuPad's own size.
+// Needs more than 500 css px of width at SudokuPad's own size.
 const WIDE_RULES = Array(12).fill(RULES).join(' ')
-// Five times: at SudokuPad's own width the fit takes the pane's spare height with a font between SudokuPad's and the 150% cap.
+// At SudokuPad's own width the fit lands on a font between SudokuPad's and the 150% cap.
 const FILLING_RULES = Array(5).fill(RULES).join(' ')
 const MAX_WIDTH_KEY = 'AutoRulesResizer_maxWidth'
 const MAX_HEIGHT_KEY = 'AutoRulesResizer_maxHeight'
-// SudokuPad's own rules font (1.1rem), and the gap the script keeps to the window's right edge.
+// SudokuPad's own rules font is 1.1rem.
 const SUDOKUPAD_FONT_PX = 17.6
 const MIN_FONT_PX = SUDOKUPAD_FONT_PX * 0.7
 const MAX_FONT_PX = SUDOKUPAD_FONT_PX * 1.5
@@ -39,7 +38,6 @@ const EDGE_PX = 8
 const NARROW_PANE_PX = 360
 const PORTRAIT = { width: 800, height: 1100 }
 const WARNING = /^auto-rules-resizer: /
-// The shared dialog's error red (`STATUS_ERROR_COLOR`), read from the script, as the browser reports a border in it.
 const REFUSED_BORDER = `rgb(${/STATUS_ERROR_COLOR = ['"]#(\w{6})['"]/.exec(scriptSource('auto-rules-resizer.user.js'))[1].match(/../g).map((hex) => parseInt(hex, 16)).join(', ')})`
 
 const browser = useBrowser()
@@ -65,9 +63,7 @@ const inject = async (p, /** @type {import('../session.mjs').Script[]} */ script
   await p.locator(STYLE).waitFor({ state: 'attached' })
 }
 
-// What text is under the rules pane's top-left content corner: its offset in its node, whether that node is the pane itself (a break between
-// blank lines) and whether it is inside the pane at all. `middle` then scrolls that break's line until its middle is under the probe:
-// between two lines the probe could answer either.
+// `middle` scrolls the break's line until its middle is under the probe: between two lines the probe could answer either.
 const topOffset = (p, { middle = false } = {}) => p.evaluate((middle) => {
   const rules = /** @type {HTMLElement} */ (document.querySelector('.puzzle-rules'))
   const r = rules.getBoundingClientRect()
@@ -81,8 +77,7 @@ const topOffset = (p, { middle = false } = {}) => p.evaluate((middle) => {
   return { offset: at.offset, onPane: at.offsetNode === rules, inPane: rules.contains(at.offsetNode) }
 }, middle)
 
-// A computed font size as this suite expects it: Firefox holds one in steps of 1/64 px, so 17.6 reads 17.59375 there. A size within
-// that step of a whole number of px from one of SudokuPad's three is that size.
+// Firefox holds a computed font size in steps of 1/64 px, so 17.6 reads 17.59375 there: a size within that step of a whole px from one of SudokuPad's three is that size.
 const asExpected = (/** @type {number} */ px) => {
   for (const base of [SUDOKUPAD_FONT_PX, MIN_FONT_PX, MAX_FONT_PX]) {
     const steps = Math.round(px - base)
@@ -119,14 +114,13 @@ const hoverPane = async (p) => {
   const now = await pane(p)
   await p.mouse.move((now.left + now.right) / 2, (now.top + now.bottom) / 2)
 }
-// Hovers the pane first: the font bar shows only then. `step` is 1 for the large A, -1 for the small one.
 async function clickFont (p, step) {
   await hoverPane(p)
   await p.locator(FONT_BAR).waitFor({ state: 'visible' })
   await p.locator(FONT_BUTTON(step)).click()
 }
 
-// A press where the button is, grayed or not, as a hand makes it: Playwright's own click waits for the button to be enabled.
+// A mouse click at the button's place, grayed or not: Playwright's own click waits for the button to be enabled.
 async function pressFont (p, step) {
   await hoverPane(p)
   await p.locator(FONT_BAR).waitFor({ state: 'visible' })
@@ -136,8 +130,6 @@ async function pressFont (p, step) {
 
 const grayed = (p) => Promise.all([-1, 1].map((step) => isGrayed(p, FONT_BUTTON(step))))
 
-// Drags `corner` by (dx, dy) in steps, the way a hand does: over the pane first, so the corner shows.
-// `midDrag()` runs once the pointer has made the move, before the release.
 async function dragCorner (p, corner, dx, dy, midDrag) {
   const now = await pane(p)
   await p.mouse.move((now.left + now.right) / 2, (now.top + now.bottom) / 2)
@@ -152,7 +144,6 @@ async function dragCorner (p, corner, dx, dy, midDrag) {
   await p.mouse.up()
 }
 
-// The line boxes of the pane's text that show (one per rendered line fragment, clipped to the pane's scrolling area), and each control's box.
 const controlBoxes = (p) => p.evaluate(([bar, ur, dl]) => {
   const rect = (el) => { const r = el.getBoundingClientRect(); return { left: r.left, right: r.right, top: r.top, bottom: r.bottom } }
   const rules = /** @type {HTMLElement} */ (document.querySelector('.puzzle-rules'))
@@ -195,7 +186,7 @@ describe('a sideways corner drag keeps the pane\'s height and never raises its f
     { corner: 'dl', name: 'wider', dx: -200 },
     { corner: 'dl', name: 'narrower', dx: 120 }
   ]
-  // The pointer's vertical drift on the way: none, then 3 px, under the script's 4 px dead zone.
+  // 3 px is under the script's 4 px dead zone.
   const DRIFTS = [0, 3, -3]
   const ROOMS = [['spare room below', RULES], ['no spare room below', LONG_RULES]]
   for (const [roomName, rules] of ROOMS) {
@@ -237,7 +228,6 @@ describe('a sideways corner drag keeps the pane\'s height and never raises its f
       await context.close()
     }
   })
-  // A max auto height of 200 px holds the fitted pane under what the page has room for, so a drag has height to add.
   const cappedAt200 = (page) => page.evaluate((key) => Framework.setData(key, { v: 0, data: 200 }), MAX_HEIGHT_KEY)
   for (const { corner, dy } of [{ corner: 'ur', dy: -80 }, { corner: 'dl', dy: 80 }]) {
     it(`${corner} dragged ${dy} px vertically still grows the pane`, async () => {
@@ -257,8 +247,8 @@ describe('a sideways corner drag keeps the pane\'s height and never raises its f
   }
 })
 
-// The fuzz's seed 1335312343: the fuzz's long rules, which the fit widens to the window's edge at 1200 px, then the dl corner shrunk by 241 px. With Auto Color Cells'
-// button the controls column is wider than the shrunk pane, and the shrink moved it right, past the window's edge, with the button's pad-menu arrow half off the page.
+// The fuzz's seed 1335312343: its long rules, widened to the window's edge at 1200 px, then the dl corner shrunk by 241 px. With Auto Color Cells' button the
+// controls column is wider than the shrunk pane, and the shrink moved it past the window's edge, the button's arrow half off the page.
 describe('a dl corner drag that shrinks a pane at the window\'s edge', { concurrency: false }, () => {
   const window = { width: 1200, height: 900 }
   const columnRight = (p) => p.evaluate(() => document.getElementById('controls').getBoundingClientRect().right)
@@ -282,9 +272,8 @@ describe('a dl corner drag that shrinks a pane at the window\'s edge', { concurr
   }
 })
 
-// The fuzz's seed 1198984770 (#1015): the fuzz's long rules in a 1200 x 900 window, the ur corner dragged 241 px down and the small A pressed 3 times. Each press shortens the fitted pane the
-// shrink is taken from, until the pane's floor holds it taller than the shrink asks; the column kept the whole move, ended below the window's bottom and the button's pad-menu arrow
-// had no press point, so its menu never opened.
+// The fuzz's seed 1198984770: the ur corner dragged 241 px down and the small A pressed 3 times. Each press shortens the fitted pane the shrink is taken from, until the
+// pane's floor holds it taller than the shrink asks; the column kept the whole move and ended below the window's bottom, so the button's menu never opened.
 describe('a ur corner drag that shrinks a pane, then the small A, with Auto Color Cells\'s button in the column', { concurrency: false }, () => {
   const window = { width: 1200, height: 900 }
   it('keeps the column inside the window, and the button\'s arrow opens the menu', async () => {
@@ -293,7 +282,7 @@ describe('a ur corner drag that shrinks a pane, then the small A, with Auto Colo
       await inject(p, [SCRIPT_FILE, 'auto-color-cells.user.js'])
       await settle(async () => (await fontPx(p)) > 0, true)
       await dragCorner(p, 'ur', 0, 241)
-      for (let i = 0; i < 3; i++) await pressFont(p, -1) // the font reaches its floor on the way, where the button grays
+      for (let i = 0; i < 3; i++) await pressFont(p, -1)
       const bottom = await stable(() => column(p).then((c) => c.bottom))
       assert.equal(bottom <= window.height, true, `the controls column ends at ${bottom} px of a ${window.height} px window`)
       await p.click('#control-colorbydigit [data-role="menu"]', { timeout: 2000 })
@@ -365,7 +354,6 @@ describe('a landscape window, long rules: what the pane\'s controls cover and ho
           if (r) chars.push({ c: /** @type {Text} */ (node).data[i], top: Math.round(r.top) })
         }
       }
-      // A word broken across lines has a letter on both sides of the break; an ordinary break has a space.
       return chars.slice(1).filter((ch, i) => ch.top > chars[i].top && /\S/.test(ch.c) && /\S/.test(chars[i].c)).length
     })
     assert.equal(split, 0, `${split} lines break inside a word`)
@@ -580,7 +568,6 @@ describe('a landscape window, rules that fill the pane at SudokuPad\'s width', {
     assert.equal(await settle(() => p.locator(FONT_BAR).isVisible(), true), true, 'pointer on the pane')
     const bar = await p.locator(FONT_BAR).boundingBox()
     const seen = []
-    // From the pane up onto the bar in steps, and on within it.
     await p.mouse.move(bar.x + 4, bar.y + bar.height / 2, { steps: 12 })
     seen.push(await p.locator(FONT_BAR).isVisible())
     await p.mouse.move(bar.x + 4, bar.y + 2)
@@ -601,7 +588,6 @@ describe('a landscape window, rules that fill the pane at SudokuPad\'s width', {
 
   it('the top-right corner grows the pane up and moves the controls up with it', async () => {
     const start = await pane(p)
-    // The fit lifts the column so the grown pane stays on the page; the drag adds to the lift.
     const lift = parseFloat((await controlsMoved(p)).split(' ')[1]) || 0
     await dragCorner(p, 'ur', 0, -30)
     assert.equal(await settle(() => controlsMoved(p), `0px ${lift - 30}px`), `0px ${lift - 30}px`)
@@ -648,7 +634,6 @@ describe('a landscape window, rules that fill the pane at SudokuPad\'s width', {
     const shown = () => Promise.all([FONT_BAR, CORNER('ur'), CORNER('dl')].map((s) => p.locator(s).isVisible()))
     await hoverPane(p)
     assert.deepEqual(await settle(shown, [true, true, true]), [true, true, true], 'pointer on the pane')
-    // Far off the pane, over the board.
     await dragCorner(p, 'ur', -1100, 300, async () => {
       assert.deepEqual(await shown(), [true, true, true], 'mid-drag, pointer off the pane')
     })
@@ -697,7 +682,6 @@ describe('rules too long for SudokuPad\'s size', { concurrency: false }, () => {
     assert.equal(now.font >= SUDOKUPAD_FONT_PX, true, `font ${now.font}, not under SudokuPad's own: widened before it shrank`)
     assert.equal(now.width > own.width, true, `width ${own.width} -> ${now.width}`)
     assert.equal(now.right < LANDSCAPE.width - EDGE_PX - 10, true, `right ${now.right}, short of the window's edge`)
-    // Two css px narrower scrolls again.
     const scrollsNarrower = await p.evaluate((px) => {
       const rules = /** @type {HTMLElement} */ (document.querySelector('.puzzle-rules'))
       rules.style.width = `${px - 2}px`
@@ -986,7 +970,6 @@ describe('the text of the fitted pane', { concurrency: false }, () => {
     await p.evaluate((extra) => {
       document.querySelector('.puzzle-rules').insertAdjacentHTML('afterbegin', `<a href="#">Support</a> ${extra} `)
     }, RULES.repeat(3))
-    // The refit shrinks the font to hold the longer rules; the pane alone grows at once, scrolling, before it.
     const refitted = await settle(async () => (await pane(p)).font < before.font, true)
     assert.equal(refitted, true, `font ${(await pane(p)).font}, was ${before.font}`)
     assert.equal((await pane(p)).scrolls, false)
@@ -1065,7 +1048,7 @@ describe('very long rules (about 5,600 characters)', { concurrency: false }, () 
   })
 
   it('the small A goes no lower and the large A keeps them at 90 characters a line or fewer: the width follows the larger font', async () => {
-    for (let i = 0; i < 3; i++) await pressFont(p, -1) // at the floor already: these presses do nothing
+    for (let i = 0; i < 3; i++) await pressFont(p, -1)
     for (let i = 0; i < 3; i++) await clickFont(p, 1)
     assert.equal(await settle(() => fontPx(p), MIN_FONT_PX + 3), MIN_FONT_PX + 3, 'large A three times')
     const { charsPerLine } = await lineStats(p)
@@ -1076,14 +1059,13 @@ describe('very long rules (about 5,600 characters)', { concurrency: false }, () 
   })
 
   it('keep the line at the top at the top after a resize', async () => {
-    // The text offset of the line under the pane's top-left content corner; the width holds across both windows, so the lines break alike and the offset holds to a character or two. A pixel offset kept instead drifts a whole line (about 90).
-    // A line and a half down: the probe lands in the middle of a line, not on the border of two.
+    // The text offset of the line at the pane's top: the width holds across both windows, so the lines break alike. A pixel offset kept instead drifts a whole line (about 90).
+    // A line and a half down, so the probe lands mid-line, not on the border of two.
     const { lineHeight } = await lineStats(p)
     await p.evaluate((lh) => {
       const rules = document.querySelector('.puzzle-rules')
       rules.scrollTop = Math.round((rules.scrollHeight - rules.clientHeight) * 0.4 / lh) * lh + lh / 2
     }, lineHeight)
-    // The offset alone, once the probe's text node is shown to be the pane's.
     const offsetNow = async () => {
       const at = await topOffset(p)
       assert.equal(at.inPane, true, 'the top of the pane is on the pane\'s own text')
@@ -1091,7 +1073,6 @@ describe('very long rules (about 5,600 characters)', { concurrency: false }, () 
     }
     const heldAt = await offsetNow()
     assert.equal(heldAt > 500, true, `scrolled to text offset ${heldAt}`)
-    // Read once the offset has held through the window's trailing refit.
     const refitTo = async (viewport) => {
       await p.setViewportSize(viewport)
       return stable(offsetNow)
@@ -1231,9 +1212,7 @@ describe('beside twitch-rules-scroller\'s sync script', { concurrency: false }, 
   })
 })
 
-// A SudokuPad internal missing before the script loads turns off that feature alone: the console names it once, the bar at the bottom of
-// the page names it with a Report link, and the rest of the script works. The snippet runs ahead of the script's own startup check and
-// puts the internal back after it, so SudokuPad's own layout, which calls resize, still runs.
+// Each internal is missing only for the script's own startup check: the snippet runs ahead of it and puts the internal back after it, so SudokuPad's own layout, which calls resize, still runs.
 const MISSING = [
   { name: 'resize', internal: 'Framework.app.resize', off: 'rules refit', entry: true },
   { name: 'addSetting', internal: 'Framework.addSetting', off: 'settings', entry: false }
@@ -1286,7 +1265,7 @@ for (const kase of MISSING) {
   })
 }
 
-// The controls column's scale: SudokuPad fits the column to the page, so a taller pane that SudokuPad measured would shrink it.
+// SudokuPad fits the controls column to the page, so a taller pane that it measured would shrink the column's scale.
 const columnScale = (p) => p.evaluate(() => {
   const controls = document.getElementById('controls')
   return controls.getBoundingClientRect().width / controls.offsetWidth
@@ -1315,7 +1294,6 @@ describe('the pane takes the page\'s spare height without SudokuPad shrinking th
   const WINDOWS = [LANDSCAPE, SMALLER]
 
   before(async () => {
-    // The same page with the script off, for the scale and the pane SudokuPad lays out by itself at each window size.
     const bare = await rulesPage(LANDSCAPE, null, VERY_LONG_RULES)
     off = {}
     for (const size of WINDOWS) {
@@ -1413,9 +1391,6 @@ describe('sizing kept per puzzle', { concurrency: false }, () => {
       throw error
     }
   }
-  // The puzzle at `source` (the page's first path, which a load in place changes) loaded in place as a puzzle with `id`, the way SudokuPad's
-  // own loadRemoteCTCPuzzle does it (the id first, then the puzzle), and FILLING_RULES shown on it: another puzzle in the same tab, with no
-  // reload.
   const openInPlace = async (p, source, id) => {
     await loadInPlace(p, id, { source })
     await p.evaluate((rules) => {
@@ -1447,14 +1422,12 @@ describe('sizing kept per puzzle', { concurrency: false }, () => {
     }
   })
 
-  // A press on a font button with the real mouse, held until `release`; the font is read each 50 ms into `sizes`.
   const holdFont = async (p, step, release) => {
     await hoverPane(p)
     await p.locator(FONT_BAR).waitFor({ state: 'visible' })
     const box = await p.locator(FONT_BUTTON(step)).boundingBox()
     await p.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
     await p.mouse.down()
-    // The font is read in a loop, so a failed read fails the test, and each sample follows the last by one read.
     const sizes = []
     const state = { reading: true }
     const sampling = (async () => {
@@ -1599,8 +1572,8 @@ describe('sizing kept per puzzle', { concurrency: false }, () => {
     }
   })
 
-  // Saved as in the test below, so the fit applies less than was saved; a hidden pane has no width, so the next fit bails, and the button's
-  // own click handler still runs. Before #980 the step saved the last fit's smaller sizing over the saved one.
+  // Saved as in the test below, so the fit applies less than was saved; a hidden pane has no width, so the next fit bails and the button's own click handler still runs.
+  // The step once saved the last fit's smaller sizing over the saved one.
   it('a small-A press while the fit bails saves nothing over the saved sizing', async () => {
     const saved = { v: 0, data: { nudgePx: 2, box: { w: 900, h: 0, x: -900, y: 0 } } }
     const opened = await startedFont(plantSizing(saved), RULES)
@@ -1639,8 +1612,7 @@ describe('sizing kept per puzzle', { concurrency: false }, () => {
     }
   })
 
-  // Saved in a larger window: the drag runs past the board here, and the automatic font of short rules is at the 150% cap, so neither
-  // the drag nor the font offset applies in full.
+  // Saved in a larger window: here the drag runs past the board and the font is at the 150% cap, so neither applies in full.
   it('a fit that applies less of a saved sizing than was saved leaves the saved sizing as it was', async () => {
     const saved = { v: 0, data: { nudgePx: 2, box: { w: 900, h: 0, x: -900, y: 0 } } }
     const opened = await startedFont(plantSizing(saved), RULES)

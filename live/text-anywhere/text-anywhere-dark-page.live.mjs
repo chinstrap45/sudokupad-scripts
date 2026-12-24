@@ -1,4 +1,3 @@
-// A note beside the board with Dark Page on is drawn in a shade that reads on what is behind it (#1494).
 import { after, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import * as textAnywhere from './text-anywhere-fixtures.mjs'
@@ -13,8 +12,6 @@ const { BOX_KEY, COLORS_KEY, DARK_GRAY: OWN, DARK_GRAY_HEX, SCRIPT_FILE, SETTING
 const SCRIPTS = ['dark-page.user.js', SCRIPT_FILE]
 const LIGHT_INK = 'rgb(221, 221, 221)'
 const DARK_PAGE_EDITOR = scriptRecord('dark-page.user.js').dialog.editor
-// Every note here is in OWN (the dark gray a fresh install starts on), except `chosen` which is in color 3.
-// Cell spots: in the margin right of the board, left of it, and r1c3, empty.
 const MARGIN = [1.5, 9.4]
 const ON_BOARD = [0.5, 2.3]
 const BOXED = [4.5, 9.4]

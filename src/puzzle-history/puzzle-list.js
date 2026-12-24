@@ -1,4 +1,3 @@
-// The puzzle list: its rows, how a row's state is told, its tabs, search, sorts and dates. Pure.
 import { isProgress, puzzleIdOf, shortidOf } from './copies.js'
 /** @import { Copy } from './copies.js' */
 
@@ -10,13 +9,12 @@ import { isProgress, puzzleIdOf, shortidOf } from './copies.js'
 export const SUDOKUPAD_HOST = /(^|\.)(sudokupad\.app|crackingthecryptic\.com)$/
 // The top of Logic Masters' difficulty scale.
 export const MAX_LEVEL = 5
-// A puzzle last played longer ago than this is Older.
 const RECENT_DAYS = 90
 const DAY_MS = 24 * 60 * 60 * 1000
 export const TABS = /** @type {const} */ (['Recent', 'In progress', 'Solved', 'Not known', 'Older'])
 export const SORTS = /** @type {const} */ (['Last played', 'Title', 'Difficulty'])
 
-// What was saved as a difficulty, or undefined when it is none. An earlier version saved the confirmed level alone, as a whole number.
+// An earlier version saved the confirmed level alone, as a whole number.
 /** @param {any} saved @returns {Difficulty | undefined} */
 export function readDifficulty (saved) {
   const { level, estimated } = typeof saved === 'number' ? { level: saved, estimated: false } : saved ?? {}
@@ -93,7 +91,6 @@ const ORDERS = {
   Difficulty: (a, b) => (b.difficulty?.level ?? 0) - (a.difficulty?.level ?? 0)
 }
 
-// Rows that tie stay newest last played first.
 /** @param {Row[]} rows @param {typeof SORTS[number]} by */
 export const sortRows = (rows, by) => [...rows].sort((a, b) => ORDERS[by](a, b) || b.time - a.time)
 

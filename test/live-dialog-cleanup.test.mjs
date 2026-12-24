@@ -3,13 +3,11 @@ import assert from 'node:assert/strict'
 import { parse } from 'acorn'
 import { filesUnder, read } from './repo-files.mjs'
 
-// Finds a live test's script-dialog calls that nothing closes after a failed assert: a dialog left open on a shared page makes every later case
-// time out, and the file is killed before the first failure's message prints. It reads `openScriptDialog` and `closeDialogWith` only:
-// a dialog opened through a fixture and closed by a click of one of its buttons is not seen.
+// A dialog left open on a shared page makes every later case time out, and the file is killed before the first failure's message prints.
+// Not seen: a dialog opened through a fixture and closed by a click of one of its buttons.
 const DIALOG_CALLS = ['openScriptDialog', 'closeDialogWith']
 const CLOSERS = ['closeDialogWith', 'closeLeftoverDialog', 'close']
 const HOOKS = ['after', 'afterEach']
-// What an `afterEach` may do for every case: close the dialog the case's own way, or discard the case's page.
 const AFTER_EACH_CLOSERS = ['closeDialogWith', 'close', 'closeClean']
 
 const calleeName = (call) => call.callee.type === 'MemberExpression' ? call.callee.property.name : call.callee.name
@@ -23,17 +21,14 @@ const closesAfterEveryFailure = (describe) => {
     (calleeName(expression) === 'closeDialogsAFailedCaseOpens' || (calleeName(expression) === 'afterEach' && calls(expression, AFTER_EACH_CLOSERS))))
 }
 
-// The name a function is bound to, which makes it a helper: its own calls are judged where it is called.
 const helperName = (fn, parent) => fn.id?.name ?? (parent?.type === 'VariableDeclarator' ? parent.id.name : undefined)
 
-// Whether `name` is declared inside `fn`, as a page the case opened for itself is.
 const declares = (fn, name) => {
   const binds = (node) => (node.type === 'VariableDeclarator' && patternNames(node.id).includes(name)) || children(node).some(binds)
   return binds(fn.body)
 }
 const patternNames = (node) => node.type === 'Identifier' ? [node.name] : children(node).flatMap(patternNames)
 
-// The names of the file's functions that close their page in a `finally`, as `attack` does: a callback passed to one is covered.
 function pageClosers (ast) {
   const found = new Set(['attack'])
   const closes = (node) => (node.type === 'TryStatement' && Boolean(node.finalizer) && calls(node.finalizer, ['close'])) || children(node).some(closes)
@@ -56,7 +51,6 @@ function guarded (call, path, disposers) {
   })
 }
 
-// `await open(); await check().finally(close)` and `await open(); try {} finally { close }`: the statement after the open closes.
 function closedByNext (path) {
   const i = path.findLastIndex((node) => node.type === 'BlockStatement')
   const next = i < 0 ? undefined : path[i].body[path[i].body.indexOf(path[i + 1]) + 1]
@@ -65,7 +59,6 @@ function closedByNext (path) {
   return calls(next, ['finally']) && calls(next, CLOSERS)
 }
 
-// The line numbers of `source`'s unguarded dialog calls, a call of a local helper that makes one included.
 function unguardedDialogCalls (source) {
   const ast = parse(source, { ecmaVersion: 'latest', sourceType: 'module', locations: true })
   const names = new Set(DIALOG_CALLS)

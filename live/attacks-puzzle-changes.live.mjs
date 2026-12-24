@@ -1,5 +1,4 @@
-// Live attacks 62, 63, 64 and 66. Attack 65, the replay tool, is `live/attacks-replay.live.mjs`.
-// Under SudokuPad's solved dialog the overlay swallows the mouse and a press on it dismisses the dialog, so attack 64's draw, notes and dialogs come after the dismissal and under the dialog only keys and a pen drag are tried.
+// Under SudokuPad's solved dialog the overlay swallows the mouse and a press on it dismisses the dialog, so under it attack 64 tries only keys and a pen drag.
 import { afterEach, beforeEach, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { openPage } from './page.mjs'
@@ -115,20 +114,17 @@ describe('attacks on the puzzle changing under every script', { concurrency: fal
     assert.equal(await dialogWith(p, CONGRATS).isVisible(), true, 'the solved dialog is still up')
     assert.deepEqual(await boardOf(p), solved, 'no digit, mark, pen line or note changed under the dialog')
     assert.equal(await tool(p), 'normal', 'no tool was picked under the dialog')
-    // With the pen tool current, a drag from the overlay dismisses the dialog and draws nothing.
     await p.evaluate(() => Framework.app.changeTool('pen'))
     assert.equal(await tool(p), 'pen')
     await mouseDrag(p, OVERLAY_DRAG)
     await p.locator('.dialog').waitFor({ state: 'detached' })
     assert.deepEqual(await penEntries(p), [], 'the drag that dismissed the dialog drew no pen line')
     assert.deepEqual(await boardOf(p), solved, 'and changed nothing else')
-    // After it every script's tool and dialog work, and the digits stay the solution.
     await draw(p, 6)
     await placeNote(p, NOTE_POINT, '15')
     await openEachScriptDialog()
     const marked = await readUntil(() => boardOf(p), (x) => x.notes.length === 1 && x.pen.length > 0)
     assert.deepEqual(marked.entered, solved.entered, 'the digits are still the solution')
-    // Taking one digit out and putting it back solves the puzzle again with the marks on the board.
     await pickTool(p, 'normal')
     await clickCell(p, 0, 2)
     await p.keyboard.press('Backspace')
@@ -140,7 +136,7 @@ describe('attacks on the puzzle changing under every script', { concurrency: fal
     assert.deepEqual([again.pen, again.notes], [marked.pen, marked.notes], 'the marks survived the second solve')
   })
 
-  // True when every grid layer is blurred, which is how SudokuPad hides the grid while the game is paused.
+  // SudokuPad hides the grid while paused by blurring every grid layer.
   const gridBlurred = () => p.evaluate(() => ['#cell-values', '#cell-givens', '#cell-pen', '#cell-grids'].every((s) => /blur/.test(window.getComputedStyle(document.querySelector(s)).filter)))
 
   it('attack 66: pause the timer, then try keys and a pen drag under the pause dialog, draw, place notes and color while it stays paused, and resume', async () => {
@@ -164,7 +160,6 @@ describe('attacks on the puzzle changing under every script', { concurrency: fal
     await mouseDrag(p, OVERLAY_DRAG)
     assert.deepEqual(await penEntries(p), [], 'the drag drew no pen line under the dialog')
     assert.equal(await dialogWith(p, PAUSED).isVisible(), true, 'the pause dialog is still up')
-    // Stay Paused: the grid shows again, the board takes input, and the timer stays stopped.
     await closePauseDialog(p, 'Stay Paused')
     assert.equal(await settle(gridBlurred, false), false, 'the grid shows after Stay Paused')
     const marks = await markA()
@@ -172,7 +167,6 @@ describe('attacks on the puzzle changing under every script', { concurrency: fal
     await p.click('.timer-control')
     assert.equal(await settle(running, true), true, 'the timer runs again')
     assert.deepEqual(await boardOf(p), marks, 'the marks are still there after resuming')
-    // Pause again, drag from the overlay and press Resume: the drag draws nothing and the timer runs.
     await pause()
     await p.evaluate(() => Framework.app.changeTool('pen'))
     await mouseDrag(p, OVERLAY_DRAG)

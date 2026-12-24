@@ -101,9 +101,7 @@ const shown = (p, selectors) => p.evaluate((sels) => sels.map((sel) => {
   return el.matches('button') ? el.getAttribute('aria-pressed') : el.value
 }), selectors)
 
-// Each script's paste of `pasted` writes its keys in order, and the write of `failing`, the last, throws. The dialog's snapshot puts
-// every key back, and the script's in-memory copy of them too: the controls in `shows` are drawn from that copy when the dialog opens
-// again. A failed write leaves the feature on, so the page has no skip line.
+// The snapshot must put back the script's in-memory copy too: the controls in `shows` are drawn from it when the dialog reopens.
 const FAILED_PASTES = [
   { file: 'dark-page.user.js', pasted: { DarkPage_color: '#336699' }, failing: 'DarkPage_color', shows: ['#dark-page-input'] },
   {

@@ -54,7 +54,7 @@ describe('Text Anywhere\'s Hide all notes button', { concurrency: false }, () =>
   it('the same layout holds at 1920x1080 and 1366x768', async () => {
     for (const [width, height] of [[1920, 1080], [1366, 768]]) {
       await p.setViewportSize({ width, height })
-      // The page lays the board and the panel out again on the resize; the layout holds once the panel has stopped moving.
+      // The page lays the board and the panel out again on the resize.
       await stable(() => p.locator(textAnywhere.KEYPAD).boundingBox())
       await checkLayout(p)
     }

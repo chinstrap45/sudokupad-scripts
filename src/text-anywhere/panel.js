@@ -5,7 +5,6 @@ import { sliderRowMarkup } from '../../lib/slider-row.js'
 import { BACKGROUND_CLASS, BACKGROUND_FILL_CLASS, CLASS_PREFIX, CLEAR_CLASS, HIDE_ALL_CLASS, OPACITY_SLIDER, SETTINGS_CLASS, SIZE_SLIDER, SLIDERS_CLASS, SLIDER_ROWS_CLASS, SLIDER_ROW_CLASS, TEXT_GLYPH, TOOL_NAME, TRAY_CLASS } from './constants.js'
 import { SLIDER_LOOKS } from './looks.js'
 
-// The controls under the keypad.
 /** @param {import('./types.js').Deps} deps */
 export function createPanel ({ textTool, settingsUi, state, parts }) {
   const SETTINGS_LABEL = 'Text Anywhere settings'
@@ -76,7 +75,7 @@ export function createPanel ({ textTool, settingsUi, state, parts }) {
       parts.saving.releaseHeld()
       parts.textBox.returnFocusToNote()
     }))
-    // Firefox cancels the drag of a slider taken off the page (a tool hotkey mid-drag): it fires `input` on it with the value the drag started from, which is not a choice.
+    // Firefox cancels the drag of a slider taken off the page (a tool hotkey mid-drag) by firing `input` with the value the drag started from, which is not a choice.
     sliders.addEventListener('input', textTool.bind((event) => { if (event.target.isConnected) parts.looks.slideLook(event.target) }))
     panelParts = [tray, clear, backgroundButton, ...(settingsUi.off ? [] : [settings]), sliders]
     keypad().append(...panelParts)
@@ -97,8 +96,7 @@ export function createPanel ({ textTool, settingsUi, state, parts }) {
     clear.title = label
     clear.setAttribute('aria-label', label)
   }
-  // Removing a focused slider fires its blur, in which SudokuPad can switch the tool again and come back here (Ctrl pressed with the focus on a slider), so the list is
-  // emptied first and no part is removed twice.
+  // The list is emptied first: removing a focused slider fires its blur, in which SudokuPad can switch the tool and come back here (Ctrl pressed with the focus on a slider).
   function hidePanel () {
     const shown = panelParts
     panelParts = []

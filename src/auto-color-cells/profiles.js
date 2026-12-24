@@ -1,4 +1,3 @@
-// Profiles: the saved list of groups, the preloaded ones, and every edit of the list. Pure.
 import { loadEnveloped } from '../../lib/store.js'
 import { cloneGroups, normalizeGroups, sameGroups } from './groups.js'
 
@@ -8,8 +7,7 @@ import { cloneGroups, normalizeGroups, sameGroups } from './groups.js'
 
 // The groups saved before profiles existed. Read when no profiles are saved; never written or removed.
 export const LEGACY_GROUPS_KEY = 'ColorByDigit_groups'
-// The profiles: { profiles: [{ name, groups }], active: index }. Profiles saved while the script also colored digits (#1619) may hold `digitActive`
-// and `useDigitColors`: both are ignored, never rewritten.
+// { profiles: [{ name, groups }], active: index }. Profiles saved while the script also colored digits may hold `digitActive` and `useDigitColors`: ignored, never rewritten.
 export const PROFILES_KEY = 'ColorByDigit_profiles'
 export const MAX_PROFILES = 20
 export const MAX_NAME_LENGTH = 24
@@ -79,7 +77,6 @@ const LEGACY_LOW_5_HIGH = [
   { key: '9', digits: ['6', '7', '8', '9'] }
 ]
 
-// `changes` names the fields that change (profiles, active); the rest carry over, profiles as copies when `changes` has none.
 /**
  * @param {ProfileState} state
  * @param {{ profiles?: Profile[], active?: number }} changes
@@ -205,7 +202,7 @@ export function setProfileGroups (state, index, groups) {
 // Profiles have no id, so a step finds its profile by name; `groups` is given only where the step changed them.
 export const cellProfile = (state, withGroups) => ({ name: state.profiles[state.active].name, ...(withGroups && { groups: activeGroups(state) }) })
 
-// The profile a step names makes the active one, and takes its groups back when the step holds them. One no profile bears the name of leaves the state as it is, since a Save may have deleted or renamed it.
+// Makes the profile a step names active, with the step's groups when it holds them. A name no profile bears leaves the state alone: a Save may have deleted or renamed it.
 /**
  * @param {ProfileState} state
  * @param {{ name: string, groups?: Group[] }} step

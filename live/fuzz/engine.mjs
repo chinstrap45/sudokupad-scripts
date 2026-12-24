@@ -1,7 +1,4 @@
-// The fuzz engine: fast-check generates action lists (`actions.mjs`), each list runs on a page of its own, the crash signals and the rules (`rules.mjs`) are
-// read after every action and once more 200 ms after the last, and a failing list is shrunk and reported with the numbers that replay it. It knows no browser: the
-// page comes from `openTarget(puzzle)` (`fuzz.mjs` opens real SudokuPad, `fake-target.mjs` a fake one for the unit tests); the puzzle is part of each
-// generated list (`actions.mjs`, #679). Not a check itself.
+// The fuzz engine: fast-check generates action lists (`actions.mjs`), each list runs on a page of its own, the crash signals and the rules (`rules.mjs`) are read after every action and once more 200 ms after the last, and a failing list is shrunk and reported with the numbers that replay it. It knows no browser: the page comes from `openTarget(puzzle)` (`fuzz.mjs` opens real SudokuPad, `fake-target.mjs` a fake for the unit tests); each list names its puzzle. Not a check itself.
 import fc from 'fast-check'
 import { actionList, REPLAY_PATH } from './actions.mjs'
 import { ruleViolations } from './rules.mjs'
@@ -10,9 +7,7 @@ import { crashSignals } from './signals.mjs'
 // fast-check issue #462: errors can land after the last action returns, so the property waits this long and then reads them, inside the same
 // property, so a late error still fails and still shrinks.
 const ERRORS_LAND_MS = 200
-// And after every action, this long before its signals are read, so an error that lands a moment later (a timer, a frame) is blamed on the action that
-// caused it. fast-check never removes the last action of a list in a shrink, so an error read only after the list would keep one stray step. A list that waits
-// less (#725) reads the page again after this long before it blames an action: the first read came before the page settled.
+// Also waited after every action before its signals are read, so an error landing a moment later (a timer, a frame) is blamed on its action: fast-check never drops a list's last action in a shrink, so an error read only after the list would keep one stray step. A list that waits less reads the page again after this long before it blames an action.
 export const ACTION_SETTLE_MS = 40
 const UNBOUNDED = 1000000
 const DEFAULT_MINUTES = 2
@@ -20,8 +15,7 @@ const DEFAULT_MINUTES = 2
 const asStep = (cmd) => ({ cmd, check: (model) => cmd.check(model), run: (model, real) => cmd.run(model, real), toString: () => String(cmd) })
 const DEFAULT_SHRINK_MINUTES = 10
 
-// The steps a printed list holds, in order: a busy start's steps (`(start) ...`) and then the actions'. fast-check prints them joined by commas, so no step holds one;
-// a list that failed in its start ran no action and prints an empty one last.
+// A busy start's steps (`(start) ...`), then the actions'. fast-check joins them by commas, so no step holds one; a list that failed in its start ran no action and prints an empty one last.
 const stepsOf = (shown) => shown.replace(REPLAY_PATH, '').trim().split(',').filter((step) => step.trim() !== '')
 
 // Each failure names `step`, the index of the step whose read found it (the list's length for the read after the last action).
@@ -40,9 +34,7 @@ const DRAGGED_NOTE = 'drag a note off a button'
 
 /** @typedef {Error & { step?: number, errorLog?: string[] }} Failure a list's thrown check, with the step that found it */
 
-// Runs one generated list on a page of its own. A page is never reused between runs: Restart empties the replay but leaves the earlier digits
-// behind Undo, which would make a run depend on the runs before it and break replay (docs/research/tooling/ui-fuzz-tools.md). The step at index `settledStep` waits
-// at least the fixed wait, whatever `settleMs` is (`blameLate`).
+// A page is never reused between runs: Restart empties the replay but leaves the earlier digits behind Undo, which would make a run depend on the runs before it and break replay (docs/research/tooling/ui-fuzz-tools.md). The step at index `settledStep` waits at least the fixed wait, whatever `settleMs` is (`blameLate`).
 async function runList (openTarget, actions, landMs, settleMs, settledStep = -1) {
   const target = await openTarget()
   const steps = [...actions]
@@ -59,9 +51,9 @@ async function runList (openTarget, actions, landMs, settleMs, settledStep = -1)
       check: (model) => action.check(model),
       toString: () => action.toString(),
       async run (model, real) {
-        // A solved puzzle's dialog covers the page until a player presses its overlay, so a player does that before the next move (#1062).
+        // A solved puzzle's dialog covers the page until a player presses its overlay, so a player does that before the next move.
         await target.env.dismissSolvedDialog()
-        // A note dragged off a button is the player's own move before the action (#1006): the snapshot is read after it, and a redo after it no longer follows its undo straight.
+        // A note dragged off a button is the player's own move before the action: the snapshot is read after it, and a redo after it no longer follows its undo straight.
         if (await target.env.clearControls()) {
           before = await target.snapshot()
           if (earlier) earlier = { ...earlier, action: DRAGGED_NOTE }
@@ -90,9 +82,7 @@ async function runList (openTarget, actions, landMs, settleMs, settledStep = -1)
   }
 }
 
-// A list that waits less than the fixed wait reads an action before its late error lands, so the error shows at a later step's read, or after the last action.
-// The list's beginnings are run again, each ending one step earlier, from the step before the one blamed, with their last step given the fixed wait: the shortest
-// that still fails there names the step that caused it (#725). Resolves to the failure to report: `failure`, or a beginning's.
+// A list that waits less than the fixed wait reads an action before its late error lands, so the error shows at a later step's read. The list's beginnings are run again, each one step shorter, from the step before the one blamed, their last step given the fixed wait: the shortest that still fails there names the cause. Resolves to the failure to report: `failure`, or a beginning's.
 async function blameLate (open, steps, { landMs, settleMs }, failure) {
   let blamed = failure
   for (let step = Math.min(failure.step, steps.length - 1) - 1; step >= 0; step--) {
@@ -107,13 +97,10 @@ async function blameLate (open, steps, { landMs, settleMs }, failure) {
 /** @param {{ openTarget: (puzzle: any) => Promise<any>, puzzle: any, actions: any[] }} options */
 export const runScript = ({ openTarget, puzzle, actions }) => runList(() => openTarget(puzzle), actions, ERRORS_LAND_MS, ACTION_SETTLE_MS)
 
-// Fuzzes with `seed` over `puzzles` (each list picks one) and the action `kinds` (`actions.mjs`, required): until `minutes` pass or `runs` lists have run, then, on a failure, shrinks it for at
-// most `shrinkMinutes`. `path` and `replayPath` replay one failure, with no hunt and no shrink. `focus`, `busyStart`, `waits`, `maxCommands`, `nonEmpty` and `reloadAfterSettings` shape the lists (`actionList`), so a replay
-// needs the ones it was found with. Returns `{ failed: false, seed, runs, huntMs, puzzleRuns }` (the lists
-// each puzzle ran, by name) or the failure: `error`, `puzzle` (its name), `sequence` (readable steps, `huntedSteps` of them before the shrink), `seed`, `path`,
-// `replayPath`, `waitMs` (the list's own wait, under `waits`), `errorLog` (lines) and `huntMs` (the hunt alone, shrink not counted).
+// Hunts with `seed` until `minutes` pass or `runs` lists have run, then shrinks a failure for at most `shrinkMinutes`. `path` and `replayPath` replay one failure, with no hunt and no shrink. The list options (`actionList`) shape the lists, so a replay needs the ones it was found with.
+// Resolves to `FuzzResult`: `puzzleRuns` is the lists each puzzle ran, by name; on a failure, `sequence` is the readable steps (`huntedSteps` of them before the shrink), `waitMs` the list's own wait (under `waits`), and `huntMs` the hunt alone, shrink not counted.
 /**
- * What `runFuzz` resolves to, as the comment above says: the first group is every result's, the rest a failure's.
+ * What `runFuzz` resolves to: the first group is every result's, the rest a failure's.
  * @typedef {object} FuzzResult
  * @property {boolean} failed
  * @property {number} seed
@@ -143,7 +130,7 @@ export async function runFuzz ({ openTarget, puzzles, kinds, seed, runs, minutes
     return runList(() => openTarget(puzzle), [...start.map(asStep), ...commands], landMs, waitMs ?? settleMs)
   })
   const replaying = path != null
-  // A path names its run by index, and fast-check counts the runs it executes, not the index it starts at: one run replays that list alone, and a failure that does not repeat ends there (#1213).
+  // A path names its run by index, and fast-check counts the runs it executes, not the index it starts at: one run replays that list alone, and a failure that does not repeat ends there.
   const upTo = (p) => Number(p.split(':')[0]) + 1
   // The hunt stops at the first failure, so the time limit never cuts a shrink short. A time limit that fires before the first list has run is
   // reported by fast-check as a failure with no counterexample: that is a run that did not get to run, not a failure.
@@ -159,7 +146,6 @@ export async function runFuzz ({ openTarget, puzzles, kinds, seed, runs, minutes
     if (shrunk.failed && shrunk.counterexample !== null) found = shrunk
   }
   const list = found.counterexample[0]
-  // fast-check prints the list as `a,b,c /*replayPath="..."*/`, so no step holds a comma.
   const shown = String(list)
   const listWait = list.waitMs ?? settleMs
   const failure = listWait < ACTION_SETTLE_MS && /** @type {Failure} */ (found.errorInstance)?.step != null

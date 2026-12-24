@@ -4,7 +4,7 @@ import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { addPage, addScripts, browserFrom, chromiumOnly, installAtIdle, openWith, reloadWith, PUBLISHED_FILES, publishedSource, SCRIPT_FILES, scriptSource } from './session.mjs'
 
-// A browser, context or page that fails the test if anything is asked of it: a guard must refuse before it opens or loads anything.
+// Fails the test if anything is asked of it: a guard must refuse before it opens or loads anything.
 const untouched = /** @type {any} */ (new Proxy({}, { get: (_, name) => () => assert.fail(`${String(name)} was called`) }))
 
 describe('PUBLISHED_FILES', () => {

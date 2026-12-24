@@ -1,8 +1,4 @@
-// The fuzz's monthly score (#1749): `.github/workflows/fuzz-score.yml` runs the mutant sweep and the planted bugs in parts, each writing a JSON file with `--json`, and
-// `node live/fuzz/score.mjs <folder of parts>` puts them together, prints the tables, compares the score with the last one and records it. The history is the comments
-// of one closed issue titled `HISTORY_TITLE`, so the next run reads it with no local file; only comments the workflow's own account wrote are read, since anyone can
-// comment on a public repo. A drop files one `bug` and `needs-info` issue, or comments on it while it is open (`fileIssue` of live/issues.mjs).
-// Recorded only from a whole run: a missing script or plant throws. Not in `npm test` as a run; `score.test.mjs` tests the decision with a fake gh.
+// The fuzz's monthly score: `.github/workflows/fuzz-score.yml` runs the mutant sweep and the planted bugs in parts, each writing a JSON file with `--json`, and `node live/fuzz/score.mjs <folder of parts>` joins them, compares the score with the last one and records it. The history is the comments of one closed issue titled `HISTORY_TITLE`; only comments the workflow's own account wrote are read, since anyone can comment on a public repo. A drop files one `bug` and `needs-info` issue, or comments on it while it is open (`fileIssue` of live/issues.mjs). Recorded only from a whole run: a missing script or plant throws. Not in `npm test` as a run; `score.test.mjs` tests the decision with a fake gh.
 import { appendFileSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
@@ -17,7 +13,7 @@ export const HISTORY_TITLE = 'Fuzz score history'
 export const DROP_TITLE = 'Fuzz score dropped'
 const MARKER = '<!-- fuzz-score -->'
 const BOT = 'github-actions[bot]'
-// "Below 30 of 60" (#1749), read as a share so that adding a plant does not change what it asks.
+// "Below 30 of 60", read as a share so that adding a plant does not change what it asks.
 const PLANT_FLOOR = 0.5
 const COUNTS = () => ({ caught: 0, missed: 0, invisible: 0, unreachable: 0, 'load-error': 0, 'timed-out': 0 })
 
@@ -129,7 +125,7 @@ function reportOf ({ outcomes, plantRuns }, { files, mutantBudget, plantBudget, 
   return [...mutantTables(outcomes, { files, families: FAMILIES, budget: mutantBudget }), compareTable({ [config]: plantRuns }, { kinds, budget: plantBudget })].join('\n')
 }
 
-// The whole of the workflow's last step: the parts in `folder`, put together, printed, compared and recorded.
+// The workflow's last step: the parts in `folder`, put together, printed, compared and recorded.
 /** @param {string} folder @param {{ env?: Record<string, string | undefined>, runner?: typeof run, print?: (line: string) => unknown }} [options] */
 export async function scoreRun (folder, { env = process.env, runner = run, print = console.log } = {}) {
   const parts = readdirSync(folder).filter((f) => f.endsWith('.json')).map((f) => JSON.parse(readFileSync(join(folder, f), 'utf8')))

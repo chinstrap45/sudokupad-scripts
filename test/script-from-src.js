@@ -1,6 +1,5 @@
 'use strict'
-// A published script as its src/ modules build it, written to a temporary folder under its own file name, for a test that runs a script
-// (a fresh start, or in its own realm) rather than importing its exports. `sourceOf` tells which source file a place in it came from.
+// A published script as its src/ modules build it, in a temporary folder under its own file name, for a test that runs a script rather than importing its exports.
 const fs = require('node:fs')
 const os = require('node:os')
 const path = require('node:path')

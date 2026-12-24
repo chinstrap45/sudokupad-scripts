@@ -12,7 +12,6 @@ const { COLOR_KEY, OPACITY_KEY, OPACITY_SLIDER, SIZE_SLIDER, SLIDERS, TEXT_BOX, 
 const A = [1.5, 1.5]
 const B = [1.5, 3.5]
 const C = [5.5, 5.5]
-// Empty board space, where a click ends a selection without opening a note.
 const OFF = [7.5, 3.5]
 
 const browser = useBrowser()

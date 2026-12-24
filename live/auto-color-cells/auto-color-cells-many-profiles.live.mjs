@@ -1,4 +1,3 @@
-// More profiles than the dialog's list and a short window's menu have room for.
 import { after, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { dragProfileRow, dragProfileRowToEnd, EDITOR, group, MAX_PROFILES, MENU, ODD_EVEN, openEditorOn, openMenuOn, openSession, PROFILE_LIST, PROFILE_ROWS, ROW_CORNER, savedProfiles, tools, watch } from './auto-color-cells-fixtures.mjs'
@@ -13,10 +12,8 @@ const browser = useBrowser()
 const profiles = (count) => Array.from({ length: count }, (_, i) => ({ name: `P${i}`, groups: i % 2 ? ODD_EVEN : [group('3', ['1'])] }))
 const names = (count) => profiles(count).map((profile) => profile.name)
 const NEW_PROFILE = `${EDITOR} button[data-act=new-profile]`
-// About four and a half rows below the list.
 const FAR_BELOW_PX = 150
 
-// Whether row `index` of the list lies whole inside it.
 const rowShown = (p, index) => p.evaluate(([list, rows, at]) => {
   const outer = document.querySelector(list).getBoundingClientRect()
   const row = document.querySelectorAll(rows)[at].getBoundingClientRect()
@@ -113,7 +110,6 @@ describe('the dialog with more profiles than its list shows', { concurrency: fal
     assert.equal(await rowShown(p, 0), true)
   })
 
-  // Released at once, far below the list, the row lands in a place the list has not scrolled to yet.
   it('a row dropped out of view is scrolled into view', async () => {
     await setListTop(p, 0)
     const [x, y] = middleOf(await p.locator(`${PROFILE_ROWS} [data-role=handle]`).nth(0).boundingBox())
@@ -157,7 +153,6 @@ describe('the dialog with more profiles than its list shows', { concurrency: fal
     await p.mouse.wheel(0, 64)
     assert.equal(await settle(async () => (await listOn(p)).top, 64), 64)
     await p.mouse.up()
-    // Two rows of 32px each went by under the pointer.
     assert.equal(await settle(async () => (await t.rowNames()).indexOf(dragged), 4), 4)
     await closeDialogWith(p, 'Cancel', EDITOR)
     assert.deepEqual(errors, [])
@@ -191,7 +186,6 @@ describe('the dialog with more profiles than its list shows', { concurrency: fal
   })
 })
 
-// The menu's parts against the window, and where its rows are scrolled to.
 const menuOn = (p) => p.locator(MENU).evaluate((menu) => {
   const box = (selector) => menu.querySelector(selector).getBoundingClientRect()
   const within = (r) => r.top >= 0 && r.bottom <= window.innerHeight

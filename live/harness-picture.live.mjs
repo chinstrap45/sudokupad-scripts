@@ -1,5 +1,3 @@
-// The harness opens every page with the one set of picture options and quiets a page before a picture (live/README.md § The picture options).
-// The options a Chromium default already satisfies (device scale, color scheme) are pinned where they are passed, in live/page.test.mjs.
 import { after, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { mkdtempSync, rmSync, statSync } from 'node:fs'
@@ -73,7 +71,7 @@ describe('a picture is taken on a quiet page', () => {
       const box = document.body.appendChild(document.createElement('div'))
       box.animate([{ opacity: 0 }, { opacity: 1 }], 1500)
       const cancelled = box.animate([{ opacity: 0 }, { opacity: 1 }], 1500)
-      setTimeout(() => cancelled.cancel(), 150) // cancelled while the wait is reading it
+      setTimeout(() => cancelled.cancel(), 150)
       box.animate([{ opacity: 0 }, { opacity: 1 }], 1500).pause()
       box.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 500, iterations: Infinity })
     })

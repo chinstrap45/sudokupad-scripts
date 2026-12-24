@@ -24,7 +24,7 @@ describe('Pen Tool Extras\' Save is all-or-nothing', { concurrency: false }, () 
     const colorsBefore = await stored(COLORS_KEY)
     const thicknessBefore = await stored(THICKNESS_KEY)
     const styleBefore = await p.locator(extras.STYLE).evaluate((el) => el.textContent)
-    // The style is written once for the colors and once after the settings; the second write throws, once.
+    // The style is written once for the colors and once after the settings; the second write throws.
     await p.evaluate((selector) => {
       const style = document.querySelector(selector)
       const own = Object.getOwnPropertyDescriptor(Node.prototype, 'textContent')

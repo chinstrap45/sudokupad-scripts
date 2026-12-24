@@ -61,7 +61,7 @@ describe('Text Anywhere\'s Font setting', { concurrency: false }, () => {
   })
 
   it('Fixed width and Save puts every note in the monospace stack, a selected note\'s box follows its new width, and a reload keeps it', async () => {
-    // The handles sit on the box the script measured for the selected note, so their span moves with the note's drawn width only when that box was measured again.
+    // The handles sit on the box the script measured for the selected note: their span follows the new width only if that box was measured again.
     const shape = () => p.evaluate(([notes, handles]) => {
       const note = [...document.querySelectorAll(notes)].find((e) => e.textContent === 'iiiiii WWW')
       const xs = [...document.querySelectorAll(handles)].map((h) => h.getBoundingClientRect().left)

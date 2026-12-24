@@ -70,7 +70,6 @@ describe('Pen Tool Extras\' + and - keys step Thickness', { concurrency: false }
     await p.keyboard.up('Equal')
   })
 
-  // Each holds a key past the pause so a repeat is running, then ends the hold's conditions and expects the slider to stand still.
   const heldThenStopped = async (end) => {
     await setThickness(12)
     await p.keyboard.down('Minus')

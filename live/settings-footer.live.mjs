@@ -1,5 +1,3 @@
-// In a window too short for a script's whole settings dialog, the row with Save, Cancel and Restore defaults stays at the bottom while the
-// content above it scrolls (#1495).
 import { after, afterEach, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { closeDialogWith } from './settings.mjs'
@@ -11,19 +9,15 @@ const DARK_PAGE_FILE = 'dark-page.user.js'
 // The ticket's two sizes, and one short enough that every script's dialog scrolls.
 const SCROLLING = { width: 1024, height: 220 }
 const VIEWPORTS = [{ width: 1024, height: 600 }, { width: 1366, height: 650 }, SCROLLING]
-// Tall enough for every script's whole dialog.
 const TALL = { width: 1366, height: 1200 }
-// The page as it was before the row stuck: no row of its own over the content.
 const UNSTUCK_CSS = '.dialog .dialog-options { position: static !important; background: none !important; } .dialog .dialog-options::after { display: none !important; }'
 
-// A pixel channel this far off is the same pixel drawn twice.
-// 10: the Minimap rows put a glyph edge at the left column's right edge, which the stuck row's layer antialiases 9 off (#1711).
+// A pixel channel this far off is the same pixel drawn twice: the Minimap rows put a glyph edge at the left column's right edge, which the
+// stuck row's layer antialiases 9 off.
 const NOISE = 10
 
 const browser = useBrowser()
 
-// The row, its buttons and the part of the dialog that shows, in viewport pixels. The row is stuck while it rests no higher than its
-// own `bottom` above the dialog's lower edge.
 const measure = (p) => p.evaluate(() => {
   const dialog = document.querySelector('.dialog')
   const top = dialog.getBoundingClientRect().top + dialog.clientTop
@@ -48,8 +42,8 @@ const scrollDialog = (p, share) => p.locator('.dialog').evaluate((d, s) => { d.s
 
 const picture = (p, clip) => p.screenshot({ animations: 'disabled', caret: 'hide', clip })
 
-// What shows from the row's top line to the dialog's lower edge, across the row's own width: the side margins need no cover, since the content is inset as far as they are
-// wide, and a glyph's antialiasing on the content column's edge (#1730) is not content under the row.
+// Clipped to the row's own width: the side margins need no cover, since the content is inset as far, and a glyph's antialiasing on the
+// content column's edge is not content under the row.
 async function footerPicture (p) {
   const { view, row } = await measure(p)
   const y = Math.ceil(row.top)
@@ -57,7 +51,6 @@ async function footerPicture (p) {
   return picture(p, { x, y, width: Math.floor(row.right) - x, height: Math.floor(view.bottom) - y })
 }
 
-// How many pixels of two pictures of one clip differ by more than the renderer's own noise.
 async function differingPixels (p, a, b) {
   const [one, two] = [await decode(p, a), await decode(p, b)]
   assert.deepEqual([one.width, one.height], [two.width, two.height])
@@ -74,7 +67,6 @@ async function focusSave (p) {
   await p.locator('.dialog-options button[data-role="save"]').evaluate((b) => b.focus({ preventScroll: true, focusVisible: true }))
 }
 
-// Presses `key` once for every control, and returns each control that, with the focus, lies partly under the row or outside what shows of the dialog.
 async function hiddenByTabbing (p, key) {
   const stops = await p.locator('.dialog :is(a[href], button, input, select, textarea, [tabindex])').count()
   const hidden = []

@@ -1,4 +1,3 @@
-// Live attacks 73 to 75 and 79 (#628, from #590).
 /* global Framework, Storage */
 import { afterEach, beforeEach, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
@@ -36,7 +35,6 @@ describe('attacks on storage', { concurrency: false }, () => {
 
     it('attack 73: a full store (setItem throws QuotaExceededError) on the scripts\' own keys leaves every feature working in the session, tells the user in plain words and turns no saved data off', async () => {
       // Only the scripts' keys refuse: SudokuPad's own writes (its tool and progress) throw uncaught on a full store with no script installed.
-      // The keys are the three scripts', as SETTINGS_SCRIPTS names them, behind the site's own prefix.
       const owns = SETTINGS_SCRIPTS.filter((script) => ['text-anywhere.user.js', 'pen-tool-extras.user.js', 'auto-color-cells.user.js'].includes(script.file)).map((script) => script.owns.source)
       await p.evaluate((patterns) => {
         const set = Storage.prototype.setItem
@@ -45,7 +43,6 @@ describe('attacks on storage', { concurrency: false }, () => {
           return set.call(this, key, value)
         }
       }, owns)
-      // A refused note goes through the guarded store like every other write, so each script tells it in a bar and none opens a dialog.
       await pickTool(p, 'textanywhere')
       await typeText(p, [4.5, 4.5], '15')
       // The note's save is Text Anywhere's first write, so its bar or a dialog, whichever shows first, is the answer to it.
@@ -59,7 +56,6 @@ describe('attacks on storage', { concurrency: false }, () => {
       await slideTo(p, textAnywhere.SIZE_SLIDER, 12)
       await setSlider(p, THICKNESS, 9)
       await mouseDrag(p, [[1.5, 1.5], [1.5, 4.5]])
-      // The note above sent Text Anywhere's undo mark, a pen stroke that draws nothing (#1572): the line is the rest.
       assert.equal(withoutUndoMarks(await penEntries(p), textAnywhere.UNDO_MARK_PEN).length, 3, 'Pen Tool Extras draws the line')
 
       const before = await labelOn(p)
@@ -100,7 +96,6 @@ describe('attacks on storage', { concurrency: false }, () => {
       assert.equal(await timed(JSON.stringify({ [script.badKey]: 'x'.repeat(MEGABYTE) })), 'Pasted 0 settings; skipped 1 that did not check out.', `${script.file}: a megabyte value is skipped`)
       assert.deepEqual(await owned(), savedBefore, `${script.file}: a megabyte saved nothing`)
 
-      // An older version's export holds only some keys: those are pasted, and the rest of the script's settings stay as they were. A megabyte of a foreign key beside it is ignored.
       await p.evaluate((key) => Framework.removeData(key), script.key)
       const withoutKey = await owned()
       assert.equal(await timed(JSON.stringify({ [script.key]: script.saved, Foreign_key: 'x'.repeat(MEGABYTE) })), 'Pasted 1 setting.', `${script.file}: an export with one key pastes that key`)
@@ -144,7 +139,6 @@ describe('attacks on storage', { concurrency: false }, () => {
     await loadScripts(other.p)
     const stored = (page, key) => page.evaluate((k) => Framework.getData(k), key)
 
-    // The other tab changes three settings, one of each script, the way a user does.
     await setSlider(other.p, THICKNESS, OTHER_TAB_THICKNESS)
     const modeBefore = await labelOn(other.p)
     await other.p.click(scriptRecord('auto-color-cells.user.js').button)
@@ -154,7 +148,6 @@ describe('attacks on storage', { concurrency: false }, () => {
     const widthThere = await textAnywhere.valueOf(other.p, textAnywhere.SIZE_SLIDER)
     assert.equal(await stored(p, THICKNESS_KEY), OTHER_TAB_THICKNESS, 'the first tab sees the saved thickness')
 
-    // This tab goes on working through the change, and a save of one setting does not put back the old value of another.
     await openPenTool(p)
     await mouseDrag(p, [[1.5, 1.5], [1.5, 4.5]])
     assert.equal((await penEntries(p)).length, 3, 'the first tab draws a line')

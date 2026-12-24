@@ -1,5 +1,3 @@
-// The failure evidence helper (#1211), run against fake contexts and hand-made zips so no browser is needed. The real trace of a served page is
-// live/evidence-trace.live.mjs (#1318).
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { createWriteStream, existsSync, mkdtempSync, writeFileSync } from 'node:fs'

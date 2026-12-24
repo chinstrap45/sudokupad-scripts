@@ -1,6 +1,5 @@
-// Shared by the live checks: one browser per test file (Chromium, or Firefox under `LIVE_BROWSER`), and every script a check runs on SudokuPad put onto the page at one of the
-// three times a userscript can load (live/README.md § Injection time). Only this module injects a script; live/README.md § Injection
-// time names the checks that load one another way and why. Not a check itself, so `live/**/*.live.mjs` skips it.
+// One browser per test file (Chromium, or Firefox under `LIVE_BROWSER`). Only this module injects a script, at one of the three times a userscript
+// can load; live/README.md § Injection time names the checks that load one another way. Not a check itself, so `live/**/*.live.mjs` skips it.
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { after, before } from 'node:test'
@@ -16,7 +15,6 @@ import { publishedScriptFiles, scriptFiles, scriptSource } from '../script-regis
 // A script is a file name from SCRIPT_FILES, or `{ code }` for text of the test's own.
 /** @typedef {string | { code: string }} Script */
 /**
- * The options of `addPage`, which says what each does.
  * @typedef {object} PageOptions
  * @property {string} [mode]
  * @property {(p: Page, errors: string[]) => unknown} [seed]
@@ -28,9 +26,9 @@ import { publishedScriptFiles, scriptFiles, scriptSource } from '../script-regis
 /** @typedef {PageOptions & { contextOptions?: import('playwright').BrowserContextOptions }} OpenOptions */
 
 const ROOT = new URL('../', import.meta.url)
-// The scripts at the repo root, by file name; a handover (script-registry.js) is none.
+// SudokuPad's scripts by file name: no handover and no other site's script (script-registry.js).
 export const SCRIPT_FILES = scriptFiles()
-// Every published script, SudokuPad's and other sites' (SCRIPT_FILES is SudokuPad's alone).
+// Every published script, SudokuPad's and other sites'.
 export const PUBLISHED_FILES = publishedScriptFiles()
 
 /** @param {string} file */
@@ -41,7 +39,7 @@ export function publishedSource (file) {
 
 export { scriptSource }
 
-// Text to run ahead of a script: it hides SudokuPad's `owner.name` from the script's own startup check and puts it back after, so SudokuPad's own code still runs.
+// Text to run ahead of a script: hides SudokuPad's `owner.name` from the script's startup check, then puts it back so SudokuPad's own code still runs.
 /** @type {(owner: string, name: string) => string} */
 export const missingBefore = (owner, name) => `;Framework.getApp().then(() => {
   const owner = ${owner}
@@ -54,8 +52,7 @@ const BROWSER_TYPES = { chromium, firefox }
 
 export { browserFrom, IS_FIREFOX }
 
-// The options of a test or suite that relies on Chromium's own behavior, which `reason` names: in Firefox it skips, and the reason is
-// its skip line (live/README.md § Running in Firefox).
+// Options for a test that relies on Chromium's own behavior: in Firefox it skips with `reason` as its skip line (live/README.md § Running in Firefox).
 /** @type {(reason: string, browser?: string) => { skip: string | false }} */
 export const chromiumOnly = (reason, browser = BROWSER) => ({ skip: browser === 'firefox' && `Chromium only: ${reason}` })
 
@@ -64,8 +61,7 @@ const FIREFOX_CLIPBOARD = { 'dom.events.asyncClipboard.readText': true, 'dom.eve
 /** @type {<T extends import('playwright').LaunchOptions>(options?: T) => T | undefined} */
 const forLaunch = (options) => BROWSER === 'firefox' ? /** @type {any} */ ({ ...options, firefoxUserPrefs: { ...FIREFOX_CLIPBOARD, ...options?.firefoxUserPrefs } }) : options
 
-// Launches one browser before the file's tests and closes it after them; call it at the top of a test file. Returns a
-// function that gives the browser, since it exists only once the tests start. `launchOptions` go to Playwright's launch.
+// Call at the top of a test file. Returns a function that gives the browser, since it exists only once the tests start.
 /**
  * @param {import('playwright').LaunchOptions} [launchOptions]
  * @returns {() => Browser}
@@ -78,8 +74,7 @@ export function useBrowser (launchOptions) {
   return () => browser
 }
 
-// Launches a browser context that keeps its profile in `profileDir` (the cache and storage a second launch finds again), for a check
-// of what a script keeps between browser sessions. Every page of it has peeking Sven off. The caller closes it.
+// A context that keeps its profile in `profileDir`, for a check of what a script keeps between browser sessions. Peeking Sven is off. The caller closes it.
 /**
  * @param {string} profileDir
  * @param {Parameters<import('playwright').BrowserType['launchPersistentContext']>[1]} [options]
@@ -90,7 +85,6 @@ export async function launchPersistent (profileDir, options) {
   return context
 }
 
-// A script is a file name from SCRIPT_FILES, or `{ code }` for text of the test's own, such as a script with a break planted.
 /** @param {Script} script */
 const codeOf = (script) => withGmStorage(typeof script === 'string' ? scriptSource(script) : script.code)
 
@@ -115,8 +109,7 @@ const checkMode = (mode) => assert.ok(MODES.includes(mode), `no injection mode $
 /** @param {Page} p @param {string[]} codes */
 const injectNow = async (p, codes) => { for (const code of codes) await p.addScriptTag({ content: code }) }
 
-// Runs each code at DOMContentLoaded of every later load of `p`, before the page's own scripts finish, and records in
-// `window.__fwAtIdle` what `Framework` looked like at that moment.
+// At DOMContentLoaded of every later load, before the page's own scripts finish; `window.__fwAtIdle` records what `Framework` looked like then.
 /** @param {Page} p @param {string[]} codes */
 async function injectAtIdle (p, codes) {
   for (const code of codes) {
@@ -140,8 +133,6 @@ export const addScripts = async (p, scripts) => injectNow(p, scripts.map(codeOf)
 /** @type {(p: Page, scripts: Script[]) => Promise<void>} */
 export const installAtIdle = async (p, scripts) => injectAtIdle(p, scripts.map(codeOf))
 
-// Gets the loaded page past Start Puzzle with `codes` injected at `mode`; `afterStart(p)` runs once the controls exist, before an
-// `after-start` injection.
 /** @param {Page} p @param {string[]} codes @param {{ mode: string, afterStart?: (p: Page) => unknown }} options */
 async function startWith (p, codes, { mode, afterStart }) {
   await startPuzzle(p, { beforeStart: mode === 'before-start' ? () => injectNow(p, codes) : undefined })
@@ -149,10 +140,8 @@ async function startWith (p, codes, { mode, afterStart }) {
   if (mode === 'after-start') await injectNow(p, codes)
 }
 
-// Opens a page of `context` on the puzzle, served from the recording, and gets it past Start Puzzle with `scripts` injected at
-// `mode` (after Start Puzzle unless it says otherwise). `seed(p, errors)` runs before the page loads, for init scripts and listeners
-// that must see the load; `expectedSkips` declares the skip lines the suite plants (`newPage`). `url` opens that puzzle on sudokupad.app
-// itself instead of the recording: one page load for a one-off look, never a suite. Returns `{ p, errors }`.
+// `seed(p, errors)` runs before the page loads, for init scripts and listeners that must see the load; `expectedSkips` declares the skip lines the suite
+// plants (`newPage`). `url` opens that puzzle on sudokupad.app itself instead of the recording: one page load for a one-off look, never a suite.
 /**
  * @param {BrowserContext} context
  * @param {Script[]} scripts
@@ -195,10 +184,8 @@ export async function openWith (browser, scripts, { contextOptions = {}, ...opti
  */
 export const openFresh = (browser, scripts, options = {}) => openWith(browser, scripts, { ...options, mode: 'document-idle', firstRun: true })
 
-// Reloads the page and gets it past Start Puzzle with `scripts` injected at `mode` again. A script injected at `document-idle`
-// stays registered for every later load of its page, so a page opened that way reloads with no scripts named.
-// The settings are saved first (`saveSettings` of page.mjs): a player who reloads has paused that long. A check of SudokuPad settings across tabs
-// changes them in the tab it reloads.
+// A script injected at `document-idle` stays registered, so a page opened that way reloads with no scripts named. The settings are saved first
+// (`saveSettings` of page.mjs), as a player's pause would: a check of SudokuPad settings across tabs changes them in the tab it reloads.
 /** @param {Page} p @param {Script[]} scripts @param {{ mode?: string }} [options] */
 export async function reloadWith (p, scripts, { mode = 'after-start' } = {}) {
   checkMode(mode)

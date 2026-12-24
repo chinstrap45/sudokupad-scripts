@@ -1,5 +1,4 @@
 'use strict'
-// The site builder (build-site.js), driven from outside: a prod and a dev checkout in, the folder Pages deploys out.
 const { test } = require('node:test')
 const assert = require('node:assert/strict')
 const { execFileSync, spawnSync } = require('node:child_process')
@@ -81,7 +80,6 @@ module.exports = {
 
 const DEV_WARNING = '<p class="warning">⚠️ These scripts are in development: they can break at any time and change without notice. They aren\'t made or supported by SudokuPad or Logic Masters.</p>'
 
-// The pictures a checkout's pages name, each holding its own bytes, so a built name says which checkout it came from.
 const PICTURES = ['card', 'board']
 const picturesOf = (label) => Object.fromEntries(PICTURES.map((name) => [`docs/${name}.png`, `${label} ${name}`]))
 // The name the builder gives a picture: git's own blob hash, which the builder does not ask git for.
@@ -89,19 +87,16 @@ const builtName = (bytes, name) => `img/${execFileSync('git', ['hash-object', '-
 const builtPage = (label, title, body, scripts) => page(title, body, scripts)
   .replace('../docs/card.png', PROD_PAGES + (label === 'dev' ? 'dev/' : '') + builtName(`${label} card`, 'card'))
 
-// One checkout: a SudokuPad script, a script still in development, and the pages that list them.
 const git = (dir, args, date) => {
   const env = { ...process.env, GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@example.test', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@example.test', ...(date ? { GIT_COMMITTER_DATE: date, GIT_AUTHOR_DATE: date } : {}) }
   const result = spawnSync('git', ['-C', dir, ...args], { encoding: 'utf8', env })
   assert.equal(result.status, 0, result.stderr)
 }
 
-// `history` is [[ISO date, message], ...], oldest first: each becomes an empty commit after the first one that holds the files.
 const checkout = (t, label, extra = {}, history = []) => {
   const dir = tempDir(t)
   write(dir, {
     'script-registry.js': REGISTRY(['one.user.js', 'new.user.js'], { dev: ['new.user.js'], otherSite: ['new.user.js'] }),
-    // The two checkouts' copies differ in @version, so a test can tell which one a page or a copy came from.
     'one.user.js': script('one.user.js', 'SudokuPad One', { constant: 'One', version: label === 'dev' ? '2.0.0' : '1.0.0' }),
     'new.user.js': script('new.user.js', 'New Thing', { constant: null }),
     'site/index.html': page(`${label} home`, overview(ALL_ITEMS), ['one', 'new', 'last']),
@@ -429,7 +424,6 @@ test('a history with no changelog line still builds a page that says so', (t) =>
   assert.match(read('dev/changelog.html'), /Nothing is listed here yet\./)
 })
 
-// A checkout with HISTORY and changelog-history.json beside it, its cutoff the commit `cutoffBack` commits before HEAD (#1764).
 const sha = (dir, rev) => spawnSync('git', ['-C', dir, 'rev-parse', rev], { encoding: 'utf8' }).stdout.trim()
 const withHistoryFile = (t, label, entries, { cutoffBack = 2, cutoff = '' } = {}) => {
   const dir = checkout(t, label, {}, HISTORY)
@@ -443,7 +437,6 @@ const FILED = [
 ]
 
 test('changelog-history.json is merged with the git lines after its cutoff, in date order, and a line before the cutoff is not listed twice', (t) => {
-  // HEAD~2 is the 2026-12-03 commit: its lines and the 2026-12-01 one are the file's to give, and are not read from git.
   const read = build(t, withHistoryFile(t, 'prod', FILED), withHistoryFile(t, 'dev', FILED))
   const html = read('dev/changelog.html')
   const order = ['Newest &lt;b&gt; change.', '<h2>2026-12-01</h2>', 'Filed on the day of the old line.', '<h2>2026-11-20</h2>', 'Filed for the dev script.', '<h2>2026-11-02</h2>', 'Filed first.'].map((text) => html.indexOf(text))

@@ -1,13 +1,13 @@
-// Shared by the live checks: input a user gives the page that is not a mouse gesture on the board (a value set on an input, a key pressed, a right click's menu, a hold on a button) and the middle of a box. Not a check itself, so `live/**/*.live.mjs` skips it.
+// Shared by the live checks: input that is not a mouse gesture on the board (a value set on an input, a key pressed, a right click's menu, a hold on a button) and the middle of a box. Not a check itself, so `live/**/*.live.mjs` skips it.
 
 /** @typedef {import('playwright').Page} Page */
 /** @typedef {import('playwright').Locator} Locator */
 
-// Sets the input `locator` finds to `value`, with the same `input` event a user's change fires.
+// Fires the same `input` event a user's change fires.
 /** @type {(locator: Locator, value: string | number) => Promise<void>} */
 export const setInputValue = (locator, value) => locator.evaluate((/** @type {HTMLInputElement} */ el, v) => { el.value = String(v); el.dispatchEvent(new Event('input', { bubbles: true })) }, value)
 
-// Presses `key` and returns whether the page's next `keydown` was default-prevented, as an array of one.
+// Whether the page's next `keydown` was default-prevented, as an array of one.
 /** @param {Page} page @param {string} key */
 export async function keydownDefaults (page, key) {
   await page.evaluate(() => {
@@ -18,8 +18,7 @@ export async function keydownDefaults (page, key) {
   return page.evaluate(() => window.__keydowns)
 }
 
-// Right-clicks the page point `point` and returns whether the page's next `contextmenu` was default-prevented, as an array of one.
-// The listener is added last, so it runs after every listener the page and the scripts added.
+// Whether the page's next `contextmenu` was default-prevented, as an array of one. The listener is added last, so it runs after every listener the page and the scripts added.
 /** @param {Page} page @param {[number, number]} point */
 export async function menuPrevented (page, point) {
   await page.evaluate(() => {
@@ -30,7 +29,6 @@ export async function menuPrevented (page, point) {
   return page.evaluate(() => window.__menuPrevented)
 }
 
-// The middle of a box Playwright reads (`boundingBox()`), as [x, y] page pixels.
 /** @type {(box: { x: number, y: number, width: number, height: number }) => [number, number]} */
 export const middleOf = ({ x, y, width, height }) => [x + width / 2, y + height / 2]
 
@@ -41,8 +39,7 @@ export async function restingMiddle (locator) {
   return middleOf(await locator.boundingBox())
 }
 
-// Holds `button` down on the middle of what `selector` finds until what `until` finds reaches `state`, and lets go whatever happens:
-// the hold that opens the color pickers, or that keeps a picker held until the pickers close. A `selector` with no box on the page throws rather than hold nowhere.
+// Holds `button` down on the middle of what `selector` finds until what `until` finds reaches `state`, and lets go whatever happens: the hold that opens the color pickers, or keeps one held until they close. A `selector` with no box throws rather than hold nowhere.
 /**
  * @param {Page} page
  * @param {string} selector

@@ -23,7 +23,7 @@ function codeSpans (line) {
   return { spans, open: -1 }
 }
 
-// One line of a note as runs of text, each `{ text }` with its `bold`, `italic`, `strike`, `underline` or `code` flag set where it applies. Inside inline code nothing else is read.
+// One line of a note as runs of text, each `{ text }` with its FLAGS set where they apply. Inside inline code nothing else is read.
 // A marker opens only before a non-space and closes only after one, `_` only at a word's edge and never as half of a `__` that did not open, and a marker with no partner shows as typed.
 function parseLine (line) {
   const memo = new Map()

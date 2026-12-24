@@ -1,7 +1,6 @@
-// A client for the little of Firefox's remote debugging protocol the Tampermonkey test needs: Playwright cannot reach a
-// `moz-extension://` page, and this can (docs/adr/0014-firefox-tampermonkey-is-driven-over-remote-debugging.md). A packet is
-// `<length>:<json>`, the length in bytes. A request names an actor in `to`; the reply names it in `from`, and an actor answers
-// its requests in order. A packet with a `type` is an event, not a reply.
+// Playwright cannot reach a `moz-extension://` page; this client can (docs/adr/0014-firefox-tampermonkey-is-driven-over-remote-debugging.md). A packet is
+// `<length>:<json>`, the length in bytes. A request names an actor in `to`, the reply in `from`, and an actor answers in order. A packet with a `type`
+// is an event, not a reply.
 
 import { connect } from 'node:net'
 
@@ -10,7 +9,7 @@ const TIMEOUT_MS = 30000
 /** @typedef {{ actor: string, url?: string, title?: string }} Tab a tab's descriptor, as `listTabs` gives it */
 /** @typedef {{ resolve: (packet: any) => void, reject: (error: Error) => void, done?: boolean }} Waiter */
 
-// Connects to the debugging server on 127.0.0.1:`port`. Each wait for a packet fails after `timeoutMs`.
+// Each wait for a packet, not the whole connection, fails after `timeoutMs`.
 /** @param {number} port @param {{ timeoutMs?: number }} [options] */
 export async function connectRdp (port, { timeoutMs = TIMEOUT_MS } = {}) {
   /** @type {Map<string, Waiter[]>} the requests each actor has yet to answer, oldest first */

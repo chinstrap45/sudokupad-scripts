@@ -1,4 +1,3 @@
-// The arithmetic of the fit: sizes, widths, fonts and drags as numbers, with no page.
 export const EDGE_PX = 8
 const MIN_FONT_RATIO = 0.7
 const MAX_FONT_RATIO = 1.5
@@ -33,8 +32,7 @@ function rulesRoom ({ rulesTop, containerBottom, viewportBottom, paddingBottom }
   return Math.max(0, Math.min(containerBottom, viewportBottom) - paddingBottom - rulesTop)
 }
 
-// The widest the automatic fit may make the pane. `scale` is visual px per css px: SudokuPad scales the whole
-// controls column. Nothing sits right of the pane, so the space up to the window's edge is the pane's to take.
+// `scale` is visual px per css px: SudokuPad scales the whole controls column. Nothing sits right of the pane, so the space up to the window's edge is its to take.
 /** @param {{ natural: number, rulesLeft: number, scale: number, viewportWidth: number, maxWidth?: number | null }} pane */
 function rulesWidth ({ natural, rulesLeft, scale, viewportWidth, maxWidth = null }) {
   if (!(scale > 0)) return natural
@@ -74,15 +72,12 @@ const FONT_END_SLACK_PX = 0.01
  */
 const fontEndsAt = (fontPx, ownPx) => ({ smaller: fontPx - ownPx * MIN_FONT_RATIO < FONT_END_SLACK_PX, larger: ownPx * MAX_FONT_RATIO - fontPx < FONT_END_SLACK_PX })
 
-// The pane has all the height already; `fits(width, font)` is true from some width up. The order is width first, at
-// SudokuPad's font, then a smaller font at the widest width, then the scroll. Rules that fit at SudokuPad's font may
-// grow it, and the large A then widens for the bigger font. Rules that scroll even at 70% get only the `readable(font)` width,
-// because a wider pane would shorten the scroll and lengthen every line.
+// The pane has all the height already; `fits(width, font)` is true from some width up. Width comes first, at SudokuPad's font, then a smaller font at the widest width, then the scroll.
+// Rules that fit at SudokuPad's font may grow it, and the large A then widens for the bigger font. Rules that scroll even at 70% get only the `readable(font)` width: a wider pane would shorten the scroll and lengthen every line.
 /** @param {{ natural: number, widthLimit: number, ownPx: number, fontOffsetPx: number, fits: (width: number, fontPx: number) => boolean, readable?: (fontPx: number) => number }} pane */
 function autoPaneFit ({ natural, widthLimit: limit, ownPx, fontOffsetPx, fits, readable = () => Infinity }) {
   const narrowest = (from, fitsAt) => limit - largestSize((slack) => fitsAt(limit - slack), 0, limit - from)
-  // `fontOffsetPx` comes back as the offset that took effect, so a press the floor or cap cancelled is not kept. At the floor or
-  // cap that is a fraction of a px.
+  // `fontOffsetPx` comes back as the offset that took effect (a fraction of a px at the floor or cap), so a press they cancelled is not kept.
   const offset = (autoPx) => {
     const fontPx = offsetFontPx(autoPx, fontOffsetPx, ownPx)
     return { fontPx, fontOffsetPx: fontPx - autoPx }
@@ -98,10 +93,8 @@ function autoPaneFit ({ natural, widthLimit: limit, ownPx, fontOffsetPx, fits, r
   return { width, ...font }
 }
 
-// A drag is {w, h, x, y} in visual px: extra width, extra height, and how far the controls column moved. The
-// top-right corner ("ur") grows the pane right and up, moving the controls up; the bottom-left ("dl") grows
-// it left and down, moving them left. The controls move by what the pane grew, not by the pointer, so a
-// stopped corner stays under it. Where the window and the board stop a drag is `clampDrag`'s, at each fit.
+// A drag is {w, h, x, y} in visual px: extra width, extra height, and how far the controls column moved. "ur" grows the pane right and up, moving the controls up; "dl" grows it left and down, moving them left.
+// The controls move by what the pane grew, not by the pointer, so a stopped corner stays under it. `clampDrag` says where the window and the board stop a drag, at each fit.
 const noRulesDrag = () => ({ w: 0, h: 0, x: 0, y: 0 })
 /**
  * @param {Drag} box
@@ -125,10 +118,8 @@ function dragRulesBox (box, corner, dx, dy, paneSize, minSize) {
   }
 }
 
-// The drag as far as the layout allows now, which can be less than when it was made (a smaller window, a
-// board that moved): the controls column stays inside the window and the pane clear of the board. `pane` is
-// the undragged pane's visual left and right at its fitted width, `column` the undragged controls column's
-// visual top and bottom.
+// The drag as far as the layout allows now, which can be less than when it was made: the controls column stays inside the window and the pane clear of the board.
+// `pane` is the undragged pane's visual left and right at its fitted width, `column` the undragged controls column's visual top and bottom.
 /**
  * @param {Drag} box
  * @param {{ pane: { left: number, right: number }, column: { top: number, bottom: number }, boardRight: number, viewport: Size }} layout
@@ -139,7 +130,7 @@ function clampDrag (box, { pane, column, boardRight, viewport }) {
   const y = Math.max(box.y, -column.top)
   return {
     w: Math.min(box.w, Math.max(0, viewport.width - EDGE_PX - pane.right) - x),
-    // Room below the column, less its downward move (`y`, from a shrink): negative when the column has no room for that move, and the pane gives that much up (#1189).
+    // Room below the column, less its downward move (`y`, from a shrink): negative when the column has no room for that move, and the pane gives that much up.
     h: Math.min(box.h, viewport.height - column.bottom - y),
     x,
     y

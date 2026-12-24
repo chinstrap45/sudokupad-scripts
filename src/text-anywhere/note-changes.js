@@ -60,7 +60,7 @@ export const notesAfterClose = (notes, index, note, text) => {
 export const indexAfterKeep = (index, keep) => index < 0 || !keep[index] ? -1 : keep.slice(0, index).filter(Boolean).length
 
 // The open note's index and a resize after the notes `marks` marks false went. An open note that went is unsaved (-1, so closing it adds it back with what was typed),
-// and so is its resize. A selected note's resize whose note went is cancelled, so its release saves nothing. `textBoxIndex` and `resizing` are null when there is none.
+// and so is its resize. A selected note's resize whose note went is cancelled, so its release saves nothing.
 /**
  * @param {{ textBoxIndex: number | null, resizing: ({ index: number, cancelled?: boolean } & Record<string, any>) | null }} open
  * @param {boolean[]} marks

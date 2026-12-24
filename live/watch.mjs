@@ -1,14 +1,7 @@
-// `npm run watch:live`: runs the full live suite every night (#1026), and files a `bug` and `needs-info` issue when it is red, naming the failing tests. The full
-// suite is no merge gate: a worker runs only the live files a change touches (`live/changed.mjs`), and this run is the backstop for the rest. Meant for a daily schedule.
+// `npm run watch:live`: the nightly full live suite. A red night files a `bug` and `needs-info` issue naming the failing tests; a night that cannot
+// be called green files a "did not run" issue and exits 1. No merge gate: a worker runs only the live files a change touches (`live/changed.mjs`).
 // SudokuPad is recorded again for every run (LIVE_REFRESH=1), since `?v=` may not move when its assets do (docs/research/sudokupad-version-signal.md).
-//
-// `watch.yml` runs it once per browser (`LIVE_BROWSER`), and every title here names the browser (#1795), so a red Firefox night files its own issue while a Chrome one
-// is open. A run also writes the tests it skipped, with each skip line, into the job summary.
-//
-// A red night that finds its issue still open (one title a browser, whatever the SudokuPad version) comments on it instead of filing another. A night that cannot be called
-// green files one "did not run" issue, which stays open until read and is filed once: the suite could not get as far as the checks (no Chromium, a failed
-// recording, no version read), it exited 0 having run no tests, or the run before this one is over 36 hours old, which means GitHub skipped a night (the next
-// night's run says so, since a run that never started cannot). Exit 1 for all of those, so the night is red in Actions too.
+// `watch.yml` runs it once per browser (`LIVE_BROWSER`), and every title names the browser, so a red Firefox night files its own issue.
 
 import { appendFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
@@ -25,7 +18,7 @@ export const suiteEnv = (env, home, platform = process.platform) => platform ===
   ? { ...env, PLAYWRIGHT_BROWSERS_PATH: join(cacheHome({}, home), 'ms-playwright') }
   : env
 
-// What `npm run test:live` runs with under the watch. LIVE_TIMING=1 makes attack 78's time budget count (live/attacks-display.live.mjs).
+// LIVE_TIMING=1 makes attack 78's time budget count (live/attacks-display.live.mjs).
 /** @param {NodeJS.ProcessEnv} env @param {string} home @param {NodeJS.Platform} [platform] */
 export const suiteRunEnv = (env, home, platform) => ({ ...suiteEnv(env, home, platform), LIVE_REFRESH: '1', LIVE_TIMING: '1', NODE_OPTIONS: '--test-reporter=tap' })
 
@@ -36,11 +29,9 @@ export const MISSED_NIGHT_MS = 36 * 60 * 60 * 1000
 /** @param {string} tap */
 export const testsRan = (tap) => Number(/^# tests (\d+)$/m.exec(tap)?.[1] ?? 0)
 
-// What failed in `node --test --test-reporter=tap` output. `checks` are tests that ran and failed or hit the test time limit. `unrun` are
-// what never got to run: a file whose process ended non-zero (it failed to load, or exited so after its tests) and a suite whose `before`
-// hook threw, which is how a missing Chromium or a failed recording shows. A parent suite fails only because something inside it did, and a
-// test cancelled with its parent failed nothing itself, so neither is listed. A failing `# TODO` test does not fail the run. `other` names
-// each failure of a type this does not know (`name (type)`), so a new Node's failure is read and not dropped (#1959).
+// `checks` ran and failed or hit the test time limit. `unrun` never ran: a file whose process ended non-zero (it failed to load, or exited so after its tests) and a suite whose `before`
+// hook threw, which is how a missing Chromium or a failed recording shows. A parent suite fails only because something inside it did, and a test cancelled with its parent
+// failed nothing itself, so neither is listed; a failing `# TODO` test fails nothing. `other` names each failure of a type this does not know (`name (type)`), so a new Node's failure is read and not dropped (#1959).
 // Node 24 writes `exitCode:` in the result block of a file's own entry and not of a test, so a top-level test that failed is a check like any other.
 /** @param {string} tap @returns {{ checks: string[], unrun: string[], other: string[] }} */
 export function failedChecks (tap) {
@@ -62,7 +53,6 @@ export function failedChecks (tap) {
   return { checks, unrun, other }
 }
 
-// What an issue calls the browser `LIVE_BROWSER` names.
 const BROWSER_NAMES = { chromium: 'Chrome', firefox: 'Firefox' }
 /** @typedef {keyof typeof BROWSER_NAMES} BrowserName */
 
@@ -121,8 +111,8 @@ export const issueFor = (version, failed, { now = Date.now(), browser = 'chromiu
   comment: [`Red again on ${day(now)}, on SudokuPad ${version}. Failing checks:`, '', ...failingList(failed)].join('\n')
 })
 
-// The title, one a browser, is the dedupe key: `fileIssue` files an `once` issue only when no open issue has its title, and posts `comment` on the open one, so a second
-// cause on a night that already filed it (a skipped night, then a suite that would not start) is not lost. watch.yml files the same title when a step before this fails.
+// Deduped by title as in `issueFor`: a second cause on a night that already filed it (a skipped night, then a suite that would not start) is posted as
+// a comment, not lost. watch.yml files the same title when a step before this fails.
 /** @param {string} version @param {string} why @param {{ now?: number, browser?: BrowserName }} [when] */
 export const didNotRunIssue = (version, why, { now = Date.now(), browser = 'chromium' } = {}) => ({
   title: `Watch did not run in ${BROWSER_NAMES[browser]}: the live suite could not be checked`,
@@ -137,8 +127,8 @@ export const didNotRunIssue = (version, why, { now = Date.now(), browser = 'chro
   comment: `Again on ${day(now)}: ${why}`
 })
 
-// A suite that could not get to its checks (or a version that could not be read) files the did-not-run issue: a bug for it would blame SudokuPad, which may or may
-// not be at fault. A suite that exited 0 having run no tests is the same, never a green night. A missed night files the same issue and still runs the suite.
+// A suite that never reached its checks, or a version that could not be read, files the did-not-run issue: a bug would blame SudokuPad, which may not be at
+// fault. Exit 0 with no tests run is the same, never a green night. A missed night files the same issue and still runs the suite.
 /**
  * @param {{ browser?: BrowserName, liveVersion: () => Promise<string>, now: () => number, previousRunAt: () => Promise<number | null>, runSuite: () => Promise<{ ok: boolean, output: string }>, writeSummary?: (text: string) => Promise<unknown>, fileIssue: (issue: ReturnType<typeof issueFor>) => Promise<unknown> }} seams
  * @returns {Promise<string>} 'green', 'red', 'did-not-run' or 'missed-night'
@@ -180,8 +170,8 @@ export async function watch ({ browser = 'chromium', liveVersion, now, previousR
 /** @param {string} outcome */
 export const exitCodeFor = (outcome) => outcome === 'green' ? 0 : 1
 
-// When the run of the watch before this one started, or null when there is none or this is not a GitHub Actions run (a hand run has nothing to compare with).
-// A run that GitHub never started leaves no record, so the gap between two records is how a skipped night shows. gh failing is an error, not "no earlier run".
+// When the previous watch run started; null when there is none or off GitHub Actions (a hand run has nothing to compare with). A run GitHub never started
+// leaves no record, so the gap between two records is how a skipped night shows. gh failing is an error, not "no earlier run".
 /** @param {Record<string, string | undefined>} env @param {typeof run} [runGh] */
 export async function previousRunAt (env, runGh = run) {
   if (env.GITHUB_ACTIONS !== 'true') return null

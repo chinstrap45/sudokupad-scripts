@@ -1,8 +1,6 @@
-// The verdicts and numbers of the mutant run (#723): per script and operator family, how many sampled mutants the fuzz caught, missed, could not reach, crashed at load or timed out, and
-// how long a catch took, and the load check that gives a mutant the load-error or timed-out verdict or finds the harness itself broken. Not a check itself.
+// The verdicts and numbers of the mutant run, and the load check that gives a mutant the load-error or timed-out verdict or finds the harness itself broken. Not a check itself.
 //
-// A run is `{ caught, seconds, reached?, timedOut? }` as in `plants-stats.mjs`, `reached` whether the mutated code ran in a hunt that caught nothing. An outcome is
-// `{ mutant: { file, family }, verdict, runs }`, the verdict being one of `VERDICTS`.
+// A run is `{ caught, seconds, reached?, timedOut? }` as in `plants-stats.mjs`, `reached` whether the mutated code ran in a hunt that caught nothing. An outcome is `{ mutant: { file, family }, verdict, runs }`, the verdict one of `VERDICTS`.
 import { layout, medianSeconds, secondsText } from './plants-stats.mjs'
 import { crashSignals } from './signals.mjs'
 import { TIMED_OUT, withinLimit } from './time-limit.mjs'
@@ -16,9 +14,9 @@ const LOAD_LIMIT_MS = 120000
 const CLOSE_LIMIT_MS = 10000
 const CLOSE_FAILED = Symbol('close failed')
 
-// `invisible`: no player could see the change (`invisible.mjs`), so a miss of it is no miss; a catch shows the marking wrong and counts as caught.
-// `unreachable` is what the hunts showed, not a proof: no seed's hunt ran the mutated code, so the miss says nothing about the rules. `loadError`: the page crashed when it loaded, so no hunt ran.
-// `timed-out`: no seed caught it, and the load check (`timedOut`) passed its time limit, or a run did and no other seed ran the mutated code, so there is no miss to read.
+// `invisible`: no player could see the change (`invisible.mjs`), so a miss is no miss; a catch shows the marking wrong and counts as caught.
+// `unreachable` is what the hunts showed, not a proof: no seed's hunt ran the mutated code. `loadError`: the page crashed when it loaded, so no hunt ran.
+// `timed-out`: no seed caught it, and the load check (`timedOut`) passed its time limit, or a run did and no other seed ran the mutated code.
 /** @param {{ caught: boolean, reached?: boolean, timedOut?: boolean }[]} runs @param {{ loadError?: boolean, invisible?: boolean, timedOut?: boolean }} [options] */
 export function mutantVerdict (runs, { loadError = false, invisible = false, timedOut = false } = {}) {
   if (loadError) return 'load-error'
@@ -61,9 +59,8 @@ export function mutantTables (outcomes, { files, families, budget }) {
 // A thrown value as a line that is never empty: the caller reads an empty or absent problem as a page that loads.
 const reasonOf = (error) => String(error?.message || error || 'threw no value')
 
-// Why a mutant's page does not load, `TIMED_OUT` when it opens or answers nothing within `limitMs` (the caller then stops it), or null when it does load: the first crash signal of its page, or the message of the error that stopped it opening or its page being read. `openPage(options)`
-// opens the page with `openTarget`'s options, here `{ plant }` and then `{}`, so the unmutated control is opened here and not left to the caller. A failure the
-// unmutated scripts share (an error opening or reading, or every one of the mutant's crash signals) is the harness's own, so it throws and the table never counts it as a mutant caught at load.
+// Why a mutant's page does not load: its first crash signal, or the message of the error that stopped it opening or being read; `TIMED_OUT` when it opens or answers nothing within `limitMs` (the caller then stops it); null when it loads. `openPage(options)` takes `openTarget`'s options, here `{ plant }` and then `{}`, so the unmutated control is opened here.
+// A failure the unmutated scripts share (an error opening or reading, or every one of the mutant's crash signals) is the harness's own: it throws, so the table never counts it as a mutant caught at load.
 /**
  * @param {(options: { plant?: any }) => Promise<{ snapshot: () => Promise<{ errors: string[], notices: string[] }>, close: () => Promise<unknown> }>} openPage
  * @param {Partial<import('./plants.mjs').Plant>} plant

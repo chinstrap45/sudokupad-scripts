@@ -13,7 +13,6 @@ import { scriptSource, useBrowser } from '../session.mjs'
 const script = scriptSource('auto-color-cells.user.js')
 
 const HOLD_MS = 500
-// SudokuPad's color 3 is in no group of Odd/Even, whose keys are 1 and 2.
 const NO_GROUP_KEY = '3'
 
 const browser = useBrowser()
@@ -38,12 +37,11 @@ describe('the mode, saved Off, injected after Start Puzzle', { concurrency: fals
   const label = () => labelOn(p)
   const WHITE = 'rgb(255, 255, 255)'
   const BLACK = 'rgb(0, 0, 0)'
-  // Odd/Even's two chips as `mode` should draw them, each [cell fill, digit color].
   const lookOf = async (mode) => {
     const keys = ['1', '2']
     const color = await Promise.all(keys.map((key) => paletteColorOn(p, key)))
     const cells = {
-      // A blue digit that falls short of 3:1 on its chip is darkened (rgb(0, 86, 208) is the blue on key 2's color).
+      // rgb(0, 86, 208) is the blue darkened to reach 3:1 on key 2's color.
       on: keys.map((_, i) => [color[i], i === 1 ? 'rgb(0, 86, 208)' : DEFAULT_FILL]),
       off: keys.map(() => [WHITE, 'rgb(136, 136, 136)'])
     }[mode]
@@ -94,23 +92,23 @@ describe('the mode, saved Off, injected after Start Puzzle', { concurrency: fals
   })
 
   it('turning coloring on is one undo step, and undo and redo do not color: an entered digit recorded without a color comes back without one', async () => {
-    await undo() // the colors, all at once
+    await undo()
     assert.equal(await settle(coloredCount, 0), 0)
-    await undo() // the centre mark 3 at r9c6
-    await undo() // the centre mark 1
-    await undo() // the 7 at r1c4
+    await undo()
+    await undo()
+    await undo()
     assert.equal(await settle(() => valueAt(0, 3), ''), '')
-    await redo() // the 7 comes back first
-    await redo() // the centre mark 1
-    await redo() // the centre mark 3
+    await redo()
+    await redo()
+    await redo()
     assert.equal(await settle(() => valueAt(0, 3), '7'), '7')
     assert.deepEqual(await watch(coloredCount), [0])
-    await redo() // then the colors
+    await redo()
     assert.equal(await settle(coloredCount, GIVEN_COUNT + 3), GIVEN_COUNT + 3)
   })
 
   it('a press turns coloring off, showing the chips white and grey, and takes every group color off in one undo step, keeping a hand color in no group with Multi-color off', async () => {
-    await paint(0, 0, NO_GROUP_KEY) // beside the given's group color, while Multi-color is on
+    await paint(0, 0, NO_GROUP_KEY)
     assert.deepEqual(await settle(() => sortedColorsAt(0, 0), ['1', NO_GROUP_KEY]), ['1', NO_GROUP_KEY])
     await read(() => Framework.setSetting('multicolour', false))
     try {
@@ -234,7 +232,7 @@ describe('the mode, saved Off, injected after Start Puzzle', { concurrency: fals
       a.act({ type: 'groupstart' }); a.act({ type: 'clear', arg: 'normal' }); a.act({ type: 'value', arg: '6' }); a.act({ type: 'groupend' })
     })
     assert.deepEqual(await settle(state, ['6', ['2']]), ['6', ['2']])
-    await undo() // the clear, the 6 and the colors together: back to the 7 in its odd color
+    await undo()
     assert.deepEqual(await settle(state, ['7', ['1']]), ['7', ['1']])
     await undo()
     assert.deepEqual(await settle(state, ['', []]), ['', []])
@@ -244,7 +242,6 @@ describe('the mode, saved Off, injected after Start Puzzle', { concurrency: fals
     const colorsBefore = await allColors()
     assert.notEqual(colorsBefore, JSON.stringify((await cellsState()).map(() => [])))
     await read(() => Framework.app.loadReplay(window.__replay))
-    // The replay holds two entered digits and no color; coloring must add none.
     assert.deepEqual(await settle(async () => [await valueAt(0, 2), await valueAt(0, 3), await valueAt(0, 5)], ['4', '7', '']), ['4', '7', ''])
     assert.deepEqual(await watch(coloredCount), [0])
     await read(() => Framework.app.puzzle.replayPlay(Replay.decode(window.__replay)))
@@ -265,7 +262,6 @@ describe('the mode, saved Off, injected after Start Puzzle', { concurrency: fals
     }
     await p.mouse.move(x, y)
     await p.mouse.down()
-    // Opens on a timer after HOLD_MS; waits on the menu, not on the clock.
     await p.locator(MENU).waitFor({ state: 'visible', timeout: HOLD_MS + SETTLE_MS })
     await p.mouse.up()
     await closeMenu()
@@ -379,7 +375,7 @@ describe('the Off chips under Dark Page (#1744)', () => {
 })
 
 // The starting mode: with no mode saved, the mode word saved before the ticks, else on unless auto mode was saved off; the ticks saved
-// while the script also colored digits read Cell and Both as on, Digit and Off as off (#1619). Digit colors saved off (the old Digit
+// while the script also colored digits read Cell and Both as on, Digit and Off as off. Digit colors saved off (the old Digit
 // pulldown's None) changed a saved Digit to Off, which is off either way. Each old shape is saved over as on or off at load.
 for (const [what, force, label, colored] of /** @type {[what: string, force: Record<string, unknown>, label: string, colored: number][]} */ ([
   ['nothing saved', {}, 'On', GIVEN_COUNT],
@@ -411,7 +407,7 @@ for (const [what, force, label, colored] of /** @type {[what: string, force: Rec
   })
 }
 
-// These two depend on the injection time: at document-idle the script waits for SudokuPad's progress to load before it colors the grid.
+// At document-idle the script waits for SudokuPad's progress to load before it colors the grid.
 for (const mode of MODES) {
   describe(`auto mode saved on and no mode saved, injected ${mode}`, { concurrency: false }, () => {
     let context, p, errors
@@ -471,7 +467,6 @@ describe('a fresh install\'s mode, saved by the button and left alone by a paste
         await closeLeftoverDialog(p)
       }
     },
-    // Text copied before #1619, with the ticks of Both or Digit, is a mode too.
     'Paste settings of old ticks': async (p, word) => {
       try {
         await openEditorOn(p)
@@ -482,10 +477,8 @@ describe('a fresh install\'s mode, saved by the button and left alone by a paste
       }
     }
   }
-  // Each run goes from `start`, saved by a press, to `word` by `way`; a paste of the other mode changes nothing.
   const runs = [
     ['the button', 'Off', 'On'], ['the button', 'On', 'Off'],
-    // A fresh install has no mode saved, and a paste saves none.
     ['Paste settings', 'Off', 'Off', null], ['Paste settings', 'On', 'On'],
     ['Paste settings of old ticks', 'Off', 'Off', null], ['Paste settings of old ticks', 'On', 'On']
   ]

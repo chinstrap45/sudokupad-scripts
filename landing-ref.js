@@ -1,7 +1,6 @@
 'use strict'
-// The ref a branch's changes are measured against: dev, where work lands (#1531). A clone with no origin/dev (before dev exists, or
-// one that never fetched it) measures against origin/main, prod, which lags dev: fetch dev for the checks to read their real base.
-// The version check names the base it read in its suite title.
+// The ref a branch's changes are measured against: origin/dev, where work lands. A clone with no origin/dev measures against origin/main,
+// which lags dev: fetch dev for the checks to read their real base.
 const { execFileSync } = require('node:child_process')
 
 /** @param {string} cwd a checkout */

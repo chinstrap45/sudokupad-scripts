@@ -1,10 +1,7 @@
-// `npm run fuzz:nightly`: the 30-minute fuzz run of the nightly workflow. It runs `live/fuzz/run.mjs` with a fresh
-// seed and reads what it prints; `NIGHTLY_HUNTS` of them run at once (#925), each with its own seeds. A failure files one `bug` and `needs-info` issue titled by the failing rule or error signature (the seed, the shrunk steps and the replay
-// command in the body); a failure whose title an open issue already has comments on that issue instead, and two hunts failing on one title file or comment once. After a failure that hunt starts again on a new seed
-// with the time left, so one failure cannot use the whole night; a failure's title is filed or commented on at most once a night. A run that could not start or print a verdict
-// files one "did not run" issue (one, whatever the number of hunts) and ends the night: runs already going finish, and no hunt starts another. Filing is `fileIssue` of live/issues.mjs.
-// At the end it prints one never-run list merged over the hunts.
-// A scheduled night on which nothing the fuzz tests changed since the last green run hunts not at all (`unchangedSince`, #1750).
+// `npm run fuzz:nightly`: the nightly workflow's 30-minute fuzz. `NIGHTLY_HUNTS` runs of `live/fuzz/run.mjs` go at once, each with fresh seeds, and their printed verdicts are read.
+// A failure files one `bug` and `needs-info` issue titled by the failing rule or error signature (seed, shrunk steps and replay command in the body), or comments on an open issue with that title; a title is filed or commented on at most once a night. That hunt then starts again on a new seed with the time left, so one failure cannot use the whole night.
+// A run that could not start or print a verdict files one "did not run" issue and ends the night: runs already going finish, and no hunt starts another. Filing is `fileIssue` of live/issues.mjs. At the end one never-run list, merged over the hunts, is printed.
+// A scheduled night on which nothing the fuzz tests changed since the last green run does not hunt (`unchangedSince`).
 import { appendFileSync } from 'node:fs'
 import { pathToFileURL } from 'node:url'
 import { stripVTControlCharacters } from 'node:util'
@@ -23,8 +20,7 @@ const MIN_RUN_MINUTES = 1
 export const FUZZ_TIMEOUT_MS = (FUZZ_MINUTES + 20) * MINUTE_MS
 const TRAILER = issueTrailer('npm run fuzz:nightly', 'live/fuzz/nightly.mjs')
 
-// A short, stable name for what failed, from the error the fuzz prints (engine.mjs): the broken rules' names, the locator in the call log of a Playwright timeout
-// (a plain `locator('#id')` is named by its selector, a chain by its whole expression), or the first crash signal or error line with its numbers folded, so the same failure on another seed or step has the same title.
+// A short, stable name for what failed, from the error the fuzz prints (engine.mjs): the broken rules' names, the locator in a Playwright timeout's call log (a plain `locator('#id')` by its selector, a chain by its whole expression), or the first crash signal or error line with its numbers folded, so the same failure on another seed or step has the same title.
 /** @param {string} error */
 export function failureTitle (error) {
   const rules = /^rules? broken after (?:".*?"|the last action): (.*)$/s.exec(error)
@@ -84,8 +80,7 @@ export const didNotRunIssue = (why) => ({
   ].join('\n')
 })
 
-// The never-run lists the hunts print after their verdicts (`neverRunReport` of coverage.mjs), as one list in the same format: a function is never-run only if no hunt ran it. A hunt that printed no list
-// (killed for hanging) says nothing. A function inside a never-run one is not listed by a hunt (V8 never compiles it), so a function a hunt left out is counted as run: the merged count is a floor, as each hunt's.
+// The hunts' never-run lists (`neverRunReport` of coverage.mjs) merged into one in the same format: a function is never-run only if no hunt ran it. A hunt that printed no list (killed for hanging) says nothing. A hunt does not list a function inside a never-run one (V8 never compiles it), so the merged count is a floor, as each hunt's.
 /** @param {string[]} outputs */
 export function mergeNeverRun (outputs) {
   const hunts = outputs.map(parseNeverRun)
@@ -98,8 +93,7 @@ export function mergeNeverRun (outputs) {
   })))
 }
 
-// The number of hunts: `FUZZ_HUNTS` when set (the workflow's `hunts` input passes it, blank when not given), else `NIGHTLY_HUNTS`. A value that is not a whole number of 1 or more stops the run, never a quiet other count: a measurement
-// with a typo would be recorded as the wrong count, and 0 or -1 would run no hunt and pass.
+// `FUZZ_HUNTS` when set (the workflow's `hunts` input passes it, blank when not given), else `NIGHTLY_HUNTS`. Anything but a whole number of 1 or more stops the run: a typo would be recorded as the wrong count, and 0 or -1 would run no hunt and pass.
 /** @param {Record<string, string | undefined>} [env] */
 export function huntCount (env = process.env) {
   const raw = env.FUZZ_HUNTS
@@ -108,7 +102,6 @@ export function huntCount (env = process.env) {
   return Number(raw)
 }
 
-// What the fuzz tests: a SudokuPad script or its source, lib/, the harness, or a file the harness loads.
 /** @param {string[]} paths */
 function anyFuzzed (paths) {
   const scripts = scriptFiles()
@@ -117,8 +110,7 @@ function anyFuzzed (paths) {
   return paths.some((path) => scripts.includes(path) || imports.has(path) || folders.some((folder) => path.startsWith(`${folder}/`)))
 }
 
-// The commit of the last green nightly on dev, when nothing the fuzz tests changed since it; else null, and the night hunts. Only a scheduled run asks, so a
-// `workflow_dispatch` run or a run by hand always hunts, and so does a failed lookup. A skipped night ends green, so the next one compares with it.
+// The commit of the last green nightly on dev when nothing the fuzz tests changed since it; else null, and the night hunts. Only a scheduled run asks, and a failed lookup hunts too. A skipped night ends green, so the next one compares with it.
 /** @param {Record<string, string | undefined>} env @param {typeof run} [runner] */
 export async function unchangedSince (env, runner = run) {
   if (env.GITHUB_EVENT_NAME !== 'schedule') return null
@@ -192,12 +184,11 @@ export async function nightly ({ runFuzz, fileIssue: file, newSeed, now = Date.n
   return reported.size > 0 ? 'red' : 'green'
 }
 
-// The nightly also asks for the never-run list (`--coverage`, #729): the measured cost is small (docs/research/tooling/fuzz-hit-rate.md), and `parseFuzzOutput` reads only the lines of a verdict, so the list after it is ignored.
-// The configuration the nightly hunts with: busy-start caught the most planted bugs, and the fastest, of the four measured
-// (docs/research/tooling/fuzz-planted-bugs.md, third run). Named on the command line, not made the default, so a replay command printed before keeps replaying.
+// The nightly also asks for the never-run list (`--coverage`): the measured cost is small (docs/research/tooling/fuzz-hit-rate.md), and `parseFuzzOutput` reads only a verdict's lines, so the list after it is ignored.
+// busy-start caught the most planted bugs, and the fastest, of the four configurations measured (docs/research/tooling/fuzz-planted-bugs.md, third run). Named on the command line, not made the default, so a replay command printed before keeps replaying.
 export const NIGHTLY_CONFIG = 'busy-start'
 
-// How many hunts run at once (#925). `FUZZ_HUNTS` overrides it (`huntCount`), which is how fuzz.yml's `hunts` input measures a count on the runner (docs/research/tooling/fuzz-hit-rate.md, § Hunts at once).
+// How many hunts run at once. `FUZZ_HUNTS` overrides it (`huntCount`), which is how fuzz.yml's `hunts` input measures a count on the runner (docs/research/tooling/fuzz-hit-rate.md, § Hunts at once).
 export const NIGHTLY_HUNTS = 4
 
 // Each run is told its seed in the log, since a run killed for hanging prints none.

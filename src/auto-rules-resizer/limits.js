@@ -1,4 +1,3 @@
-// The two limits on the automatic fit (a max width and a max height): what is saved, pasted and typed.
 import { loadEnveloped, saveEnveloped } from '../../lib/store.js'
 import { tableDefaults, readTable, saveTable, copiedTable, pasteReaders } from '../../lib/settings-table.js'
 import { RULES_MIN } from './fit-math.js'
@@ -18,15 +17,13 @@ function limitFromBox (text, limit) {
   return px
 }
 
-// The reader of a saved limit: a whole number of pixels, or null for none; a string or boolean is not one. One below its floor,
-// saved before the floor was raised, reads as the floor.
+// A whole number of pixels, or null for none. One below its floor, saved before the floor was raised, reads as the floor.
 const savedLimit = (floor) => (data) => (data === null ? null : Number.isInteger(data) ? Math.max(data, floor) : undefined)
 
 // The reader of a pasted limit is strict, as the dialog is: one below its floor is refused (undefined), not raised to it.
 const pastedLimit = (limit) => (data) => (data === null || isLimit(limit, data) ? data : undefined)
 
-// `floor` is the pane's drag floor: a limit below it would leave a pane the rules cannot be read in. Each limit is kept in the store's
-// envelope; no limit is no key, so a fresh install saves nothing.
+// `floor` is the pane's drag floor: a lower limit would leave a pane the rules cannot be read in. No limit is no key, so a fresh install saves nothing.
 const LIMITS = [
   { name: 'maxWidth', key: 'AutoRulesResizer_maxWidth', floor: RULES_MIN.width, label: 'Max auto width', hint: `The widest the automatic fit makes the rules, ${RULES_MIN.width} px or more.`, inputId: `${ID}-max-width` },
   { name: 'maxHeight', key: 'AutoRulesResizer_maxHeight', floor: RULES_MIN.height, label: 'Max auto height', hint: `The tallest the automatic fit makes the rules, ${RULES_MIN.height} px or more.`, inputId: `${ID}-max-height` }

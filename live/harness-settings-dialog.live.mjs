@@ -30,7 +30,6 @@ describe('openScriptDialog', { concurrency: false }, () => {
     assert.equal(await p.locator('.dialog').count(), 0)
   })
 
-  // Stand-ins for dialogs on a blank page, clear of SudokuPad's styles: each button or Escape removes one.
   const standIn = async (html, escape) => {
     const blank = await context.newPage()
     await blank.setContent(html)

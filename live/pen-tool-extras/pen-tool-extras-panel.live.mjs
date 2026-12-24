@@ -40,7 +40,6 @@ describe('Pen Tool Extras panel: injected after Start Puzzle', { concurrency: fa
     await p.mouse.move(toX, y, { steps: 12 })
     await p.mouse.up()
   }
-  // A drag to the far left ends over the grid, which a stroke drawn there would show up in.
   const GRID_X = 300
   const dragToMax = async (selector) => dragSlider(selector, (await p.locator(selector).boundingBox()).x + 400)
 
@@ -74,8 +73,7 @@ describe('Pen Tool Extras panel: injected after Start Puzzle', { concurrency: fa
 
   const modeButton = () => p.locator('.pen-tool-extras-mode')
   const pressMode = () => modeButton().click()
-  // SudokuPad's line mode decides where a drag's ends snap, so a line is stored as a center line or an edge line whichever way it was dragged. The values of each kind
-  // (see LINE_PATHS in the script): a center line joins cell middles, an edge line runs along the cell edges between cell corners.
+  // Center and edge line values (LINE_PATHS in the script).
   const CENTER_LINES = ['1', '2', 'd', 'e']
   const EDGE_LINES = ['7', '8', '9', 'a', 'f', 'g']
   const dragKinds = async (points) => {
@@ -96,7 +94,7 @@ describe('Pen Tool Extras panel: injected after Start Puzzle', { concurrency: fa
     await reload()
     assert.equal(await modeButton().getAttribute('title'), 'Center and edge')
     assert.equal(await modeButton().getAttribute('aria-label'), 'Center and edge')
-    // SudokuPad's CSS fills every `svg path`; the icon's paths must draw as lines.
+    // SudokuPad's CSS fills every `button svg`; the icon's paths must draw as lines.
     assert.deepEqual(await modeButton().locator('path').evaluateAll((ps) => ps.map((e) => window.getComputedStyle(e).fill)), ['none', 'none', 'none'])
     assert.deepEqual([await dragKinds(acrossMiddles(1)), await dragKinds(alongEdge(3))], [['center'], ['edge']], 'center and edge: each drag stays what it was')
     await pressMode()
@@ -161,7 +159,6 @@ describe('Pen Tool Extras panel: injected after Start Puzzle', { concurrency: fa
 
   it('the sliders have no line pictures, keep their hover labels, and the tracks draw: a wedge for thickness, a fade for opacity', async () => {
     assert.equal(await p.locator('.pen-tool-extras-slider svg').count(), 0)
-    // The sliders fill the box across the pad, less its padding.
     const [length, box] = await Promise.all([THICKNESS, '.pen-tool-extras-sliders'].map(async (selector) => (await p.locator(selector).boundingBox()).width))
     assert.equal(length > 0.8 * box && length < box, true, `slider length ${length} in a box of ${box}`)
     assert.deepEqual(await p.locator('.pen-tool-extras-slider').evaluateAll((els) => els.map((e) => e.title)), ['Thickness', 'Opacity'])
@@ -236,12 +233,12 @@ describe('Pen Tool Extras panel: injected after Start Puzzle', { concurrency: fa
     for (const [slider, percent] of [['20', 0.2], ['100', 1]]) {
       await setSlider(p, OPACITY, slider)
       assert.equal(await settle(lineOpacity, percent), percent)
-      // A drag over empty cells: the highlight in the pen color, 0.6 as SudokuPad's own rule gives it.
+      // 0.6 is SudokuPad's own rule for the drag highlight.
       await dragFrom(6, false)
       assert.equal(await effectiveOpacity('.penhint'), 0.6, `drag highlight at ${slider}`)
       await p.mouse.up()
       await p.mouse.move(5, 5)
-      // A drag over the line drawn in the same cells: SudokuPad's erase highlight, 0.5.
+      // 0.5 is SudokuPad's erase highlight.
       await dragFrom(6, false, 12)
       assert.equal(await read(() => document.querySelector('.penhint').classList.contains('pencolor-erase')), true, 'erase mode')
       assert.equal(await effectiveOpacity('.penhint'), 0.5, `erase highlight at ${slider}`)

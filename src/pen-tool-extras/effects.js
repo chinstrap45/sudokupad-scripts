@@ -28,7 +28,6 @@ const EFFECTS = {
   },
   show: adoptShow
 }
-// The settings table's rows, each with its effect.
 export const EFFECT_SETTINGS = Object.fromEntries(SETTING_NAMES.map((name) => [name, { ...ROWS[name], effect: EFFECTS[name] ?? doNothing }]))
 
 /** @param {string[]} names */

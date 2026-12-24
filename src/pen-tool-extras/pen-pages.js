@@ -87,7 +87,7 @@ export function installPenPages (runtime, tool, onPageChange) {
   const { steps, savedData } = runtime
   // SudokuPad's own looks for the button holding the color, so the pad shows the pen's page first, and it
   // saves the pen to `ToolPen_color`, which is put back to the color number the moment it returns.
-  // Its own read of `ToolPen_color` gives a number for a digit (`getData` parses), so the color is a string here.
+  // `color` may be a number (see `selectedPen`).
   steps.pages.wrap(tool, 'setSelectedColor', function (stock, color) {
     const pen = String(color)
     const page = penPageOf(pen)
@@ -111,10 +111,8 @@ export function installPenPages (runtime, tool, onPageChange) {
     stock()
     setPadPage(0)
   })
-  // SudokuPad asks every tool's `handleKeydown` before its key handlers, and stops at the first that answers, so
-  // answering a digit here keeps it from the tool's own digit handler, which never selects a pen, and
-  // answering Tab here also keeps it from the letter tool's Tab binding (which does nothing in the pen tool in
-  // SudokuPad now, with UI Tweaks' Tab option on or not), and the key's default of moving the focus is stopped.
+  // SudokuPad asks every tool's `handleKeydown` before its key handlers and stops at the first that answers. Answering a digit keeps it from the tool's own digit handler, which never selects a pen.
+  // Answering Tab keeps it from the letter tool's Tab binding (which does nothing in the pen tool now, with UI Tweaks' Tab option on or not) and stops the focus moving.
   // Shift+Tab is left alone: a held Shift is the letter tool's own temporary switch.
   if (typeof tool.handleKeydown !== 'function') tool.handleKeydown = () => false
   steps.pages.wrap(tool, 'handleKeydown', function (stock, event) {

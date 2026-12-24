@@ -1,7 +1,4 @@
-// The fuzz's live test (`npm run test:fuzz:smoke`, #593): on real SudokuPad with every script installed, every puzzle of the set opens once and passes a few steps (#679),
-// a short run with a fixed seed passes, and a page error planted to fire when Escape interrupts a drag is caught, shrunk to the one interrupted step and replayed
-// from the command it prints. Not a
-// `*.live.mjs`, so `npm run test:live` skips it, and not in `npm test`: the random run itself is `npm run test:fuzz`.
+// Run by `npm run test:fuzz:smoke`. Not a `*.live.mjs`, so `npm run test:live` skips it, and not in `npm test`.
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { execFile } from 'node:child_process'
@@ -26,7 +23,7 @@ const { SNAP_PX } = createRequire(import.meta.url)('../../src/text-anywhere/text
 const run = promisify(execFile)
 const PASSING_SEEDS = [2, 3]
 const PLANTED_SEED = 3
-// A seed the planted Tab bug is caught on: a new action kind changes what each seed makes, so pick another from `npm run test:fuzz -- --seed <n> --runs 150 --plant tab-turns-pad-to-letters` if this one stops reaching Tab.
+// If this seed stops reaching Tab (a new action kind changes what each seed makes), pick another from `npm run test:fuzz -- --seed <n> --runs 150 --plant tab-turns-pad-to-letters`.
 const TAB_PLANT_SEED = 1
 const ROOT = new URL('../../', import.meta.url)
 const INTERRUPTED_BY_ESCAPE = /^(?:(?:pen drag|right-click erase held|note drag).* then Escape then release|drag corner .* then press Escape and let go)$/
@@ -57,25 +54,25 @@ describe('the fuzz on SudokuPad', { concurrency: false, ...chromiumOnly('the fuz
   })
 
   it('a bottom-left rules drag after a top-right shrink and the large A keeps the Auto Color Cells arrow in the window, so the pad menu opens (#1189)', async () => {
-    // Seed 1446087884's shrink: the shrink moved the column down, the large A lifted it to the window's bottom, and the grow left it 27 px below the window.
+    // Seed 1446087884's shrink.
     const steps = [['rules drag', ['ur', 0, 27]], ['rules font', [1, 3]], ['rules drag', ['dl', 146, 44]], ['profile switch', 0]]
     await fuzzScripted({ browser: browser(), puzzle: puzzleByName('recorded 9x9'), steps })
   })
 
   it('a top-right shrink then a bottom-left grow of the rules box leave the pen panel\'s settings button where a click opens the settings dialog (#1213)', async () => {
-    // Seed 510345747's list 134, shrunk by hand: the same column below the window as #1189, which hid the button; no font press is needed.
+    // Seed 510345747's list 134, shrunk by hand.
     const steps = [['rules drag', ['ur', 496, 242]], ['rules drag', ['dl', 279, 356]], ['pen dialog from settings button', true]]
     await fuzzScripted({ browser: browser(), puzzle: puzzleByName('recorded 9x9'), steps })
   })
 
   it('a click on a button that a moved, resized note covers moves the note off it first, as a player does (#880)', async () => {
-    // Seed 270472555's shrink: the corner drag and the move put the note's handle over Dark Page's settings button.
+    // Seed 270472555's shrink.
     const steps = [['note resize', [[1, 2], 2, 0, 50]], ['move note', null], ['dark page', ['#002010', false]]]
     await fuzzScripted({ browser: browser(), puzzle: puzzleByName('4x4'), steps })
   })
 
   it('a note\'s handle over a button is cleared while a nudge still hides it, since the pointer on its way to the button brings it back', async () => {
-    // Seed 392530422's shrink: the nudged note's handle came back over the middle of the Settings button as Dark Page's dialog was opened.
+    // Seed 392530422's shrink.
     const puzzle = puzzleByName('4x4')
     const at = puzzle.cells.findIndex(([row, col]) => row === 0 && col === 3)
     const steps = [['boxed note', [1, at]], ['move note', null], ['note nudge', [[0, 0], 1, true, 4]], ['dark page settings text', ['{"DarkPage_color":"#000000","Other_key":1}', false]]]
@@ -88,7 +85,6 @@ describe('the fuzz on SudokuPad', { concurrency: false, ...chromiumOnly('the fuz
     try {
       const [placed] = scriptedList(puzzle, [['place note', [0, puzzle.cells.findIndex(([row, col]) => row === 1 && col === 1)]]])
       await placed.run({ selected: true }, { env: target.env })
-      // As a player would, the note is dropped on the Undo button.
       const [x, y] = await target.env.noteCentre()
       const button = await target.env.page.locator('#control-undo').boundingBox()
       await target.env.page.mouse.move(x, y)
@@ -103,19 +99,18 @@ describe('the fuzz on SudokuPad', { concurrency: false, ...chromiumOnly('the fuz
   })
 
   it('a handle of the note open for typing over a button is cleared by finishing the note, not by dragging one beside it (#1613)', async () => {
-    // Seed 1600's shrink: a press on a note Hide all had hidden opens a new one over the Settings button of the resized window.
+    // Seed 1600's shrink.
     const steps = [
       ['note drag, Escape', [4, 68]], ['erase held, tool key', [90, 98, 'x']], ['error log', [3, false]], ['color mode', null],
       ['note drag held still', [1, 94]], ['hide all notes', false], ['note drag, resize', [1, 4]], ['profile switch', 2],
       ['tool key', 'v'], ['enter digit', [74, '7']], ['note drag, undo', [0, 129]], ['type digit', '0'],
       ['auto color cells settings text', ['[]', true]], ['color button hold', true], ['erase held, Escape', [65, 135, null]], ['size key', [[2, 120], false, 1, 1]]
     ]
-    // The seventeenth step is any one: the note is cleared before an action starts.
     await fuzzScripted({ browser: browser(), puzzle: puzzleByName('12x12'), steps: [...steps, ['undo', null]] })
   })
 
   it('a wide note over a button is the one dragged off it, not a narrow note within its width (#930)', async () => {
-    // Seed 729's shrink after #930: the wide rich note covers a number pad button, and the small note 15 lay within the note's width of it.
+    // Seed 729's shrink.
     const puzzle = puzzleByName('6x6')
     const cell = (row, col) => targetAt(puzzle, row, col)
     const steps = [['size key', [[0, cell(1, 2)], false, 0, 1]], ['rich note', [4, cell(4, 4)]], ['pen line', [cell(1, 2), cell(1, 2), 1]]]
@@ -123,11 +118,10 @@ describe('the fuzz on SudokuPad', { concurrency: false, ...chromiumOnly('the fuz
   })
 
   it('a wide rich note is dragged clear of the buttons it covers on a 4x4 board, where the board\'s middle leaves it over the number pad (#944)', async () => {
-    // Seed 729's shrink of #932's rerun: the fifth rich note is 697 px wide, so on the board's middle it still covers a digit button, and a drag from there to there moves nothing.
+    // Seed 729's shrink of a rerun: the fifth rich note is 697 px wide.
     await fuzzScripted({ browser: browser(), puzzle: puzzleByName('4x4'), steps: [['rich note', [4, 1]], ['pen page', null]] })
   })
 
-  // #1068: the page moves a button between the harness's read of its place and its press; the press goes where the button is now.
   const moveOnFirstMouseMove = (page, selector, style) => page.evaluate(([sel, css]) => {
     const move = () => {
       const el = document.querySelector(sel)
@@ -174,8 +168,7 @@ describe('the fuzz on SudokuPad', { concurrency: false, ...chromiumOnly('the fuz
 
   it('a bug planted in a script is injected in its place: caught, shrunk to the Tab and printed with the plant to replay', async () => {
     const plant = plantById('tab-turns-pad-to-letters')
-    // The fuzz stops at its own time limit and reports that as a pass, so each limit here is set above the run's time on a loaded box: the seed reaches Tab in about 5 minutes at load 25.
-    // The three limits sum to 18 minutes, inside the 20 of `test:live:files` (#1007).
+    // The fuzz reports its own time limit as a pass, so each limit is above the run's time on a loaded box (the seed reaches Tab in about 5 minutes at load 25). The three limits sum to 18 minutes, inside the 20 of `test:live:files`.
     const result = await fuzz({ browser: browser(), seed: TAB_PLANT_SEED, runs: 150, minutes: 10, plant, shrinkMinutes: 3 })
     assert.equal(result.failed, true, 'the planted bug failed the run')
     assert.match(result.error, plant.expect)
@@ -187,14 +180,13 @@ describe('the fuzz on SudokuPad', { concurrency: false, ...chromiumOnly('the fuz
   })
 
   it('a note open for typing at a reload is kept (#668): the recorded failing list passes', async () => {
-    // note "15" at r1c3, click r1c4, type 1, reload: the note typed in is open when the page reloads, and save-as-you-type brings it back.
     const puzzle = puzzleByName('recorded 9x9')
     const at = (row, col) => targetAt(puzzle, row, col)
     await fuzzScripted({ browser: browser(), puzzle, steps: [['place note', [0, at(0, 2)]], ['click cell', at(0, 3)], ['type digit', '1'], ['reload', null]] })
   })
 
   it('pen lines keep their color across two reloads (#1557): the recorded failing list passes', async () => {
-    // Seed 176122599's shrink. The first reload came before SudokuPad had saved that the pen tool was on, so the first line replayed in color 1.
+    // Seed 176122599's shrink: the first reload came before SudokuPad had saved that the pen tool was on, so the first line replayed in color 1.
     const puzzle = puzzleByName('cages 9x9')
     const at = (row, col) => targetAt(puzzle, row, col)
     await fuzzScripted({
@@ -205,12 +197,11 @@ describe('the fuzz on SudokuPad', { concurrency: false, ...chromiumOnly('the fuz
   })
 
   it('a reload of a solved puzzle meets SudokuPad\'s already-solved dialog, which a player presses away (#1212)', async () => {
-    // Seed 1693052955's shrink: both free cells hold the solution, so the reload shows "You've already solved this puzzle" and no Start Puzzle button.
+    // Seed 1693052955's shrink.
     const puzzle = puzzleByName('nearly solved 9x9')
     const steps = [['enter digit', [targetAt(puzzle, 0, 2), '1']], ['enter digit', [targetAt(puzzle, 4, 4), '1']], ['reload', null]]
     const target = await openTarget(browser(), puzzle, {})
     try {
-      // The reload passes through the Start Puzzle path too when the board is not solved, so the page notes whether the dialog showed after the reload.
       await target.env.page.addInitScript(() => {
         new window.MutationObserver(() => { if (document.body?.textContent.includes('already solved')) window.sessionStorage.setItem('sawSolvedDialog', '1') }).observe(document, { childList: true, subtree: true })
       })
@@ -222,30 +213,29 @@ describe('the fuzz on SudokuPad', { concurrency: false, ...chromiumOnly('the fuz
   })
 
   it('a reload after Auto Color Cells, a Restart and a UI Tweaks Cancel changes nothing the player sees (#943)', async () => {
-    // Seed 2066036500's shrink: two cells showed a color before the reload and none after it.
+    // Seed 2066036500's shrink.
     const steps = [['color mode', null], ['restart', false], ['ui tweaks dialog', [false, true, true, true, false]], ['reload', null]]
     await fuzzScripted({ browser: browser(), puzzle: puzzleByName('recorded 9x9'), steps })
   })
 
   it('a reload after a Restart and Undo back to the start under Auto Color Cells changes nothing the player sees (#1032)', async () => {
-    // Four givens came back colored 6 after the reload, though every cell was empty before it.
     await fuzzScripted({ browser: browser(), puzzle: puzzleByName('4x4'), steps: [['restart', false], ['undo all', null], ['reload', null]] })
   })
 
   it('undo back to the start gets past a note that an Undo puts back over the Undo button (#1905)', async () => {
-    // Seed 2088163992: the rules drag moves the buttons, so after a Restart the r7c7 note lies over Undo; clearControls' drag is on the undo stack, and its Undo puts the note back over the button.
+    // Seed 2088163992.
     const puzzle = puzzleByName('cages 9x9, long rules')
     const steps = [['rules drag', ['dl', -156, -234]], ['restart', null], ['rich note', [4, targetAt(puzzle, 6, 6)]], ['undo all', null]]
     await fuzzScripted({ browser: browser(), puzzle, steps })
   })
 
   it('a reload that brings back the cell SudokuPad saved as selected leaves the board at its start (#1788)', async () => {
-    // Seed 1307664263's shrink: the arrow keys on the focused slider move SudokuPad's selection, and after the reload the undo stack was empty with r1c8 still selected.
+    // Seed 1307664263's shrink: the arrow keys on the focused slider move SudokuPad's selection, which the reload brings back with an empty undo stack.
     await fuzzScripted({ browser: browser(), puzzle: puzzleByName('cages 9x9'), steps: [['slider keys', [0, 0, 2]], ['reload', null]] })
   })
 
   it('a reload after Undo back to the start took the colors off the givens goes back to the saved Auto Color Cells mode (#1600)', async () => {
-    // Seed 1557's shrink: the button read Off before the last reload, on that page only, and On (then Cell), the saved mode, after it.
+    // Seed 1557's shrink.
     const puzzle = puzzleByName('16x16')
     const at = (row, col) => targetAt(puzzle, row - 1, col - 1)
     const steps = [['pen drag, undo', [at(1, 2), at(1, 2), 1, null]], ['pen line mode', [1, at(16, 11), at(6, 14), 3]], ['reload', null], ['undo all', null],
@@ -286,7 +276,7 @@ describe('the fuzz on SudokuPad', { concurrency: false, ...chromiumOnly('the fuz
   })
 
   it('a Tint box off the board, where Dark Page shades the text, is still filled from the note\'s own color (#1568)', async () => {
-    // Seed 1795080100's shrink: the twelve-line note at r6c6 hangs off the board, and the rule read its shaded text color as its own.
+    // Seed 1795080100's shrink.
     const puzzle = puzzleByName('6x8')
     const at = (row, col) => targetAt(puzzle, row, col)
     const steps = [['note box color', ['tint', 0, true]], ['conflict mark', [at(0, 1), at(0, 2), '1', false]], ['boxed note', [0, at(0, 1)]], ['type digit', '1'], ['rich note', [RICH_NOTES.findIndex((text) => text.startsWith('line 1\n')), at(5, 5)]]]
@@ -438,8 +428,6 @@ describe('the fuzz on SudokuPad', { concurrency: false, ...chromiumOnly('the fuz
         assert.ok(Math.abs(dx) > 10 && Math.abs(dy) < 1, `moved by ${dx} x ${dy}`)
         const plain = await moved([['move note', null]])
         const still = await moved([['note drag held still', FIRST]])
-        // Held still, the move is slow enough for Text Anywhere's pull to a grid line within SNAP_PX screen pixels, which a plain drag passes;
-        // whether a line is that near hangs on the board's size, so the held one may end up to SNAP_PX off, in board units here, and no further.
         const reach = SNAP_PX / await afterSteps(puzzle, [], (p) => p.evaluate(() => Framework.app.svgRenderer.getElem().getScreenCTM().a)) + 0.1
         assert.ok(still.every((v, i) => Math.abs(v - plain[i]) <= reach), `held still ${still}, plain ${plain}, reach ${reach}`)
       })
@@ -513,11 +501,11 @@ describe('the fuzz on SudokuPad', { concurrency: false, ...chromiumOnly('the fuz
 
   describe('the settings dialogs of UI Tweaks and Dark Page (#817)', () => {
     const puzzle = puzzleByName('4x4')
-    // Each option's saved value; an option at its default is saved as no key, which reads null.
+    // An option at its default is saved as no key, which reads null.
     const tweaks = (p) => p.evaluate(() => ['tab', 'hideSelect', 'wrapButtons'].map((id) => Framework.getData(`UiTweaks_${id}`)))
     const colorOf = (p) => p.evaluate(() => Framework.getData('DarkPage_color'))
 
-    // The fuzz page runs Auto Color Cells, whose row cap wraps the buttons, so Wrap buttons is disabled there and keeps its default (#1739).
+    // The fuzz page runs Auto Color Cells, whose row cap wraps the buttons, so Wrap buttons is disabled there.
     it('Save keeps Select hidden and a Tab option clicked off and on again, a disabled Wrap buttons saves nothing, and Cancel keeps none', async () => {
       assert.deepEqual(await afterSteps(puzzle, [['ui tweaks dialog', [true, true, true, false, true]]], tweaks), [null, true, null], 'the Tab option, back on, is at its default and saves no key')
       assert.deepEqual(await afterSteps(puzzle, [['ui tweaks dialog', [true, true, true, false, false]]], tweaks), [null, null, null])
@@ -550,7 +538,6 @@ describe('the fuzz on SudokuPad', { concurrency: false, ...chromiumOnly('the fuz
   describe('the rules box of Auto Rules Resizer (#818)', () => {
     const puzzle = puzzleByName('recorded 9x9')
     const script = settingsScript('auto-rules-resizer.user.js')
-    // What the script saved, by key without the prefix: the limits are plain, a puzzle's sizing is the one key that starts with `sizing_`.
     const saved = async (p) => Object.fromEntries(Object.entries(await ownedSettings(p, script)).map(([k, v]) => [k.replace(/^(?:svencodes_)?AutoRulesResizer_/, '').replace(/^sizing_.*/, 'sizing'), JSON.parse(v).data]))
     const sizing = async (p) => (await saved(p)).sizing
 
@@ -581,7 +568,7 @@ describe('the fuzz on SudokuPad', { concurrency: false, ...chromiumOnly('the fuz
       await fuzzScripted({ browser: browser(), puzzle: puzzleByName('16x16'), steps: [['rules font', [1, 1]]] })
     })
 
-    // The wheel scrolls on the compositor's schedule: a read that expects a scroll waits for it, and a read that expects none looks after a moment. A box shrunk to its floor has text to scroll to.
+    // The wheel scrolls on the compositor's schedule: a read that expects a scroll waits for it, and one that expects none looks after a moment.
     it('a wheel over the rules box scrolls it, and over a page with no rules box or rules that fit it does nothing (#932)', async () => {
       const scrollTop = (p) => p.locator('.puzzle-rules').evaluate((e) => e.scrollTop)
       const scrolled = async (p) => {
@@ -595,21 +582,17 @@ describe('the fuzz on SudokuPad', { concurrency: false, ...chromiumOnly('the fuz
       const shrink = ['rules drag', ['dl', 0, -500]]
       assert.ok(await afterSteps(puzzle, [shrink, ['rules wheel', 400]], scrolled) > 0, 'scrolled down')
       assert.equal(await afterSteps(puzzle, [shrink, ['rules wheel', -400]], still), 0, 'up from the top stays')
-      // The refit of a large-A press keeps the reading place, so the box is still scrolled after it.
       assert.ok(await afterSteps(puzzle, [shrink, ['rules wheel', 400], ['rules font', [1, 1]]], scrolled) > 0, 'scrolled still after the large A')
       assert.equal(await afterSteps(puzzleByName('cages 9x9'), [['rules wheel', 400]], still), 0, 'rules that fit do not scroll')
       assert.equal(await afterSteps(puzzleByName('4x4'), [['rules wheel', 400]], (p) => p.locator('.puzzle-rules').isVisible()), false, 'no rules box to turn')
     })
 
-    // #1187: a note at the board's right edge spreads over the pane, and the pane's middle is then the note; the pointer goes where the pane is the topmost element.
     it('a corner drag after a note covers the middle of the rules pane hovers a part of the pane that shows (#1187)', async () => {
       const jigsaw = puzzleByName('jigsaw 9x9')
       const steps = [['rich note', [4, targetAt(jigsaw, 2, 8)]], ['rules drag', ['ur', 0, 0]]]
       await fuzzScripted({ browser: browser(), puzzle: jigsaw, steps })
     })
 
-    // #1188: after a restart the script's refit changes the pane a moment after the pointer reached it, and the pointer is then off the pane, so the bar hides. Here the bar shakes for 100 ms,
-    // then a square covers the pointer's spot; the press has to go back over the pane at a spot that is not covered.
     it('the large A is pressed after a new hover when the pointer is taken off the pane before the press (#1188)', async () => {
       const target = await openTarget(browser(), puzzle, {})
       try {
@@ -676,14 +659,14 @@ describe('the fuzz on SudokuPad', { concurrency: false, ...chromiumOnly('the fuz
 
     it('Restore defaults then Save puts Auto Color Cells\'s profiles back to the preloaded ones, and Text Anywhere\'s frame back to off', async () => {
       const profileCount = async (p) => (await data('ColorByDigit_profiles')(p))[0]?.data?.profiles?.length ?? null
-      // The preloaded profiles are the default, so a page that never saved them reads null and a Save of one more makes the count.
+      // The preloaded profiles are the default, which a page that never saved them reads as null.
       const added = await afterSteps(puzzle, [['profile editor', [[['new']], true, false]]], profileCount)
       assert.ok(added > 1, `a new profile saved, with the preloaded ones (${added})`)
       const restored = await afterSteps(puzzle, [['profile editor', [[['new']], true, false]], ['auto color cells defaults', true]], profileCount)
       assert.ok(restored === null || restored === added - 1, `Restore defaults then Save took the new profile away (${restored})`)
       assert.equal(await afterSteps(puzzle, [['profile editor', [[['new']], true, false]], ['auto color cells defaults', false]], profileCount), added, 'Cancel kept it')
       const frame = [paste('text anywhere', '{"TextAnywhere_frame":true}')]
-      // Off is the frame's default, which Text Anywhere saves as no key (#1131).
+      // Off is the frame's default, which Text Anywhere saves as no key.
       assert.deepEqual(await afterSteps(puzzle, [...frame, ['text anywhere defaults', true]], data('TextAnywhere_frame')), [null], 'the frame is off again')
       assert.deepEqual(await afterSteps(puzzle, [...frame, ['text anywhere defaults', false]], data('TextAnywhere_frame')), [true], 'Cancel after Restore defaults keeps the pasted frame')
     })
@@ -719,7 +702,6 @@ describe('the fuzz on SudokuPad', { concurrency: false, ...chromiumOnly('the fuz
       assert.deepEqual(await afterSteps(puzzle, [['pen slider boxes', [false, true, true]]], sliders), [{ thickness: false, opacity: true }])
       assert.deepEqual(await afterSteps(puzzle, [['pen slider boxes', [true, false, true]]], sliders), [{ thickness: true, opacity: false }])
       assert.deepEqual(await afterSteps(puzzle, [['pen slider boxes', [false, true, false]]], sliders), [null], 'Cancel saved none')
-      // The list the correctness review found failing: a hidden slider is no lost control.
       await fuzzScripted({ browser: browser(), puzzle, steps: [['pen slider boxes', [false, true]], ['slider drag', [0, 5, 5]], ['slider drag', [1, 0, 10]], ['slider keys', [0, 1, 2]], ['slider keys', [1, 1, 2]]] })
     })
 
@@ -759,7 +741,6 @@ describe('the fuzz on SudokuPad', { concurrency: false, ...chromiumOnly('the fuz
   describe("Auto Color Cells' profile editor keys, paint drag, Clear all and a held button (#931)", () => {
     const puzzle = puzzleByName('4x4')
     const profiles = (p) => p.evaluate(() => Framework.getData('ColorByDigit_profiles'))
-    // A Save that changed nothing saves nothing, so a key that did nothing fails here, in its own words.
     const saved = async (p) => {
       const stored = await profiles(p)
       assert.ok(stored, 'Save saved no profiles: the edits changed nothing')
@@ -768,7 +749,7 @@ describe('the fuzz on SudokuPad', { concurrency: false, ...chromiumOnly('the fuz
     const active = async (p) => { const { profiles: all, active: index } = await saved(p); return all[index] }
     const edit = (edits, save = true) => ['profile editor', [edits, save, false]]
     const digitsOf = (profile) => profile.groups.flatMap((g) => g.digits).sort().join('')
-    // Low/5/High's low group (digits 0-4) is palette key 6, the editor's sixth swatch (#953): the starting brush.
+    // Low/5/High's low group (digits 0-4) is palette key 6, the editor's sixth swatch.
     const LOW_KEY = '6'
     const LOW_SWATCH = 5
 

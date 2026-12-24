@@ -10,7 +10,6 @@ const packet = (body) => {
 const GREETING = { from: 'root', applicationType: 'browser' }
 const portOf = (server) => /** @type {import('node:net').AddressInfo} */ (server.address()).port
 
-// A fake debugging server: it greets, then hands `onRequest` each request with a `send` that writes raw bytes.
 async function fakeServer (t, onRequest) {
   const sockets = []
   const server = createServer((socket) => {
@@ -56,7 +55,6 @@ test('two packets in one read are each parsed, and each reply goes to the reques
   const client = await fakeServer(t, (request, send) => {
     asked.push(request)
     if (asked.length < 2) return
-    // Answered in the other order, both in one write.
     send(Buffer.concat([packet({ from: 'b', value: 'for b' }), packet({ from: 'a', value: 'for a' })]))
   })
   const replies = await Promise.all([client.request('a', 'ping'), client.request('b', 'ping')])

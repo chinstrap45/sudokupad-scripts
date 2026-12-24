@@ -69,7 +69,6 @@ describe('the parts of one run', () => {
   })
 })
 
-// A fake gh: it keeps the issues and comments it is given, so a test reads what a run left behind.
 function fakeGh ({ issues = [], comments = {} } = {}) {
   const calls = []
   /** @param {string} command @param {string[]} args @param {{ input?: string }} [options] */

@@ -7,7 +7,6 @@ import { useBrowser } from '../session.mjs'
 import { menuPrevented } from '../input.mjs'
 import { gridPoint, mouseDrag, typeText } from '../board.mjs'
 
-// Two notes, in cells from the grid's top left: the upper one reads 15 and the lower one 20.
 const UPPER_AT = [1.5, 2.5]
 const LOWER_AT = [3.5, 2.5]
 
@@ -15,9 +14,7 @@ const browser = useBrowser()
 
 describe('Text Anywhere\'s erasing', { concurrency: false }, () => {
   let context, p, errors
-  // A right click on the board before the script runs: whether the page prevented its menu, and the cells selected.
   let stockRightClick
-  // The same for a middle click: which of its pointerdown, mousedown and auxclick the page prevented.
   let stockMiddleClick
 
   const read = (fn, arg) => p.evaluate(fn, arg)
@@ -35,7 +32,6 @@ describe('Text Anywhere\'s erasing', { concurrency: false }, () => {
     assert.deepEqual(await texts(), ['20', '15'])
   }
   const rightDrag = (points) => mouseDrag(p, points, { button: 'right' })
-  // A right click at r5c5's middle: whether its contextmenu event ended prevented, and the cells selected after it.
   const rightClickMiddle = async () => {
     const prevented = await menuPrevented(p, await gridPoint(p, [4.5, 4.5]))
     return { prevented, selected: await read(() => Framework.app.puzzle.selectedCells.length) }
@@ -47,7 +43,6 @@ describe('Text Anywhere\'s erasing', { concurrency: false }, () => {
     // setTimeout; on a page busy after a reload a press can come first, and the dialog then stays open.
     await p.waitForFunction(() => !window.dialogJustShown)
   }
-  // The middle of the dialog button labelled `label`, which must lie over the board for the check to mean anything.
   const buttonOverBoard = async (label) => {
     // Read until the point holds: a press at a point read while the dialog still lays out misses the button on a loaded box, and the dialog then never closes.
     const [x, y, inside] = await stable(() => read((text) => {
@@ -245,8 +240,7 @@ describe('Text Anywhere\'s erasing', { concurrency: false }, () => {
   const MIDDLE_EVENTS = ['pointerdown', 'mousedown', 'auxclick']
   const middleDrag = (points) => mouseDrag(p, points, { button: 'middle' })
   const middleClick = async (at) => p.mouse.click(...await gridPoint(p, at), { button: 'middle' })
-  // For each mouse event type, the `defaultPrevented` of the events of button `button` that reached the window. The listener
-  // is added last, so it runs after every listener the page and the script added.
+  // The listener is added last, so it runs after every listener the page and the script added.
   const watchPrevented = (types, button) => read(([names, wanted]) => {
     window.__stopWatching?.()
     const seen = {}
@@ -330,7 +324,6 @@ describe('Text Anywhere\'s erasing', { concurrency: false }, () => {
 
   it('closing the dialog by its overlay over the board, with a drag on the board, makes no note', async () => {
     await openClear()
-    // r1c1's middle is over the board and outside the dialog, which sits over the board's middle.
     const corner = await gridPoint(p, [0.5, 0.5])
     assert.equal(await read(([x, y]) => document.elementFromPoint(x, y).classList.contains('dialog-overlay'), corner), true, 'the press lands on the overlay')
     await pressDragRelease(corner)

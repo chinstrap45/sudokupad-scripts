@@ -1,5 +1,4 @@
-// Shared by the live checks: waits for a page to show an expected value (`settle`), to stop changing (`stable`) or to give a reading that passes a test (`readUntil`), and clicks until a click takes (`clickUntil`). Not a check itself, so
-// `live/**/*.live.mjs` skips it.
+// Not a check itself, so `live/**/*.live.mjs` skips it.
 
 import { setTimeout as sleep } from 'node:timers/promises'
 
@@ -14,7 +13,7 @@ export const FLOOR_MS = 1000
 // How long one click gets to show its effect before `clickUntil` clicks again. The throttle it absorbs is a few hundred ms.
 export const CLICK_TAKES_MS = 300
 
-// Guard every wait against a NaN (such as a missing script export) or negative duration, which would otherwise end the loop on the first read.
+// A NaN (such as a missing script export) or negative duration would otherwise end the loop on the first read.
 /**
  * @param {string} name
  * @param {number} ms
@@ -26,11 +25,9 @@ function checkWait (name, ms, allowInfinity = false) {
   }
 }
 
-// Reads until the value equals `expected` (compared as JSON) and returns it. Otherwise it returns the last value
-// as soon as that value has stayed the same for `quietMs` after its last change, or for FLOOR_MS from the start
-// when it never changed, so the caller's assert fails on a page that has stopped, not after `timeoutMs`.
-// `timeoutMs` still ends the wait for a page that keeps moving. A caller that waits for something SudokuPad
-// does late on purpose gives a longer `quietMs`, or `Infinity` to wait out `timeoutMs` whatever the value does.
+// Returns the value once it equals `expected` (compared as JSON), or the last value once it has held for `quietMs` after its last change (FLOOR_MS
+// when it never changed), so the caller's assert fails on a page that has stopped without waiting out `timeoutMs`. For something SudokuPad does late on
+// purpose pass a longer `quietMs`, or `Infinity`.
 /**
  * @template T
  * @param {() => T | Promise<T>} read
@@ -64,12 +61,9 @@ export async function settle (read, expected, timeoutMs = SETTLE_MS, quietMs = S
   return value
 }
 
-// Reads until the value has held for STABLE_MS and returns it: for a value with no expected answer, such as a
-// button's point while its dialog lays out. Two values are the same when `equal` says so (default: equal as
-// JSON); a value JSON cannot compare well, such as a screenshot's Buffer, passes its own. The hold is the time
-// from the end of the read that first returned the value to the start of a later read that returned it again,
-// so a read that itself takes long on a loaded box cannot make two nearby samples pass for a held value.
-// Throws, naming the first 200 characters of the last value as JSON, when it is still changing at `timeoutMs`.
+// The value once it has held for STABLE_MS: for a value with no expected answer, such as a button's point while its dialog lays out. `equal` (default:
+// as JSON) compares; a screenshot's Buffer needs its own. The hold runs from the end of the read that first returned the value to the start of a later
+// read that returned it again, so slow reads on a loaded box cannot pass for a held value. Throws, with the last value, when still changing at `timeoutMs`.
 /**
  * @template T
  * @param {() => T | Promise<T>} read
@@ -96,10 +90,8 @@ export async function stable (read, timeoutMs = SETTLE_MS, equal = (a, b) => JSO
   }
 }
 
-// Reads until `holds(reading)` and returns that reading: for a read that checks itself, such as a region taken before
-// and after a slow capture. The deadline is looked at only after a reading fails, so a slow read that holds is
-// returned however long it took, and a read with deadlines of its own cannot use up this one on a still page.
-// Throws, naming the first 200 characters of the last reading as JSON, when a reading fails past `timeoutMs`.
+// The first reading that `holds`: for a read that checks itself, such as a region taken before and after a slow capture. The deadline is looked at only
+// after a reading fails, so a slow read that holds is returned however long it took. Throws, with the last reading, when one fails past `timeoutMs`.
 /**
  * @template T
  * @param {() => T | Promise<T>} read
@@ -118,11 +110,9 @@ export async function readUntil (read, holds, timeoutMs = SETTLE_MS) {
   }
 }
 
-// SudokuPad throttles refreshControls, which binds a new button's click handler, so a click in the first moments after a script is
-// injected is dead. Clicks (`click` is an async function) until `read` shows `expected` (compared as JSON), giving each click
-// `clickTakesMs`, and stops clicking once `deadlineMs` has passed; returns the last reading. A handler that never binds ends at
-// the deadline with the wrong value, so the caller's assert fails. A button that toggles passes a `clickTakesMs` longer than its
-// effect takes, since a second click undoes the first. `settle`'s FLOOR_MS caps it for a value that does not change.
+// SudokuPad throttles refreshControls, which binds a new button's click handler, so a click just after a script is injected is dead. Clicks until `read`
+// shows `expected`, each click given `clickTakesMs`, up to `deadlineMs`, and returns the last reading. A toggle passes a `clickTakesMs` longer than its
+// effect, since a second click undoes the first.
 /**
  * @template T
  * @param {() => unknown} click

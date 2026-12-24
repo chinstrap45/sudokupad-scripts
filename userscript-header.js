@@ -7,8 +7,7 @@ function headerField (source, field) {
   return header[1]
 }
 
-// The `@version` a script's header declares, read from the source text and not from the script's
-// own VERSION, which a settings entry or options dialog shows.
+// Read from the source text, not from the script's own VERSION, which a settings entry or options dialog shows.
 const headerVersion = (source) => headerField(source, 'version')
 
 const VERSION_LINE = /^(\/\/ @version\s+)(\d+)\.(\d+)\.(\d+)(\s*)$/m

@@ -19,7 +19,6 @@ const SWATCHES = `${EDITOR} .cbd-swatches > *`
 const SWATCH = `${EDITOR} button[data-role=swatch]`
 const DIGIT = (digit) => `${EDITOR} button[data-act=digit][data-digit="${digit}"]`
 const ROWS = `${EDITOR} [data-role=profile-row]`
-// Low/5/High active, so a pick of the first row shows.
 const SECOND_ACTIVE = { profiles: PLANTED_PROFILES.profiles, active: 1 }
 
 const browser = useBrowser()
@@ -28,7 +27,7 @@ const styleOf = (locator, properties, pseudo = null) => locator.evaluate((el, [n
   const style = getComputedStyle(el, pseudoElement)
   return Object.fromEntries(names.map((name) => [name, style[name]]))
 }, [properties, pseudo])
-// Focus from the keyboard: a key press first, so the page's last input is the keyboard and `:focus-visible` matches.
+// A key press first, so the page's last input is the keyboard and `:focus-visible` matches.
 const keyboardFocus = async (p, locator) => {
   // Firefox takes no Shift press as keyboard input, so the focus is also asked to show, and taken away first for it to be given anew.
   await locator.blur()
@@ -85,7 +84,6 @@ describe('Auto Color Cells: the dialog', { concurrency: false }, () => {
       await target.hover()
       assert.equal((await styleOf(target, ['backgroundColor'])).backgroundColor, HOVER)
     }
-    // Odd/Even paints every digit, so Clear all leaves the keys unpainted.
     await p.getByRole('button', { name: 'Clear all' }).click()
     const unpainted = p.locator(`${EDITOR} button[data-act=digit][data-key=""]`).first()
     await unpainted.hover()
@@ -276,7 +274,7 @@ describe('the mode button and its menu', { concurrency: false }, () => {
   })
 })
 
-// The grid draws a cell color at 60% opacity (SudokuPad's own, `CELL_COLOR_OPACITY` in `auto-color-cells.user.js`).
+// SudokuPad draws a cell color at 60% opacity (`CELL_COLOR_OPACITY` in `auto-color-cells.user.js`).
 const CELL_OPACITY = 0.6
 const channelsOf = (css) => (css.match(/[\d.]+/g) || []).map(Number)
 const rgbChannels = (css) => channelsOf(css).slice(0, 3)
@@ -332,7 +330,6 @@ describe('the button with Dark Page installed', { concurrency: false }, () => {
 const LONG_NAME = 'Mmmmmmmmmmmmmmmmmmmmmmmm'
 const LONG = { profiles: [{ name: 'Odd/Even', groups: PLANTED_PROFILES.profiles[0].groups }, { name: LONG_NAME, groups: PLANTED_PROFILES.profiles[1].groups }], active: 0 }
 const TWENTY_PROFILES = { ...LONG, profiles: Array.from({ length: MAX_PROFILES }, (_, i) => ({ name: `P${i}`, groups: PLANTED_PROFILES.profiles[i % 2].groups })) }
-// The longest name a fresh install shows: the menu's normal width is the one it has with it.
 const SHORT_NAME = 'Low/5/High'
 
 describe('the dialog\'s layout, keyboard and messages', { concurrency: false }, () => {
@@ -357,7 +354,6 @@ describe('the dialog\'s layout, keyboard and messages', { concurrency: false }, 
 
   it('a 24-character profile name is one line with an ellipsis and its full name as a tooltip', async () => {
     const name = p.locator(`${ROWS}[data-index="1"] .cbd-name`)
-    // One line is as tall as the name field holding a single letter; a wrapped name is taller.
     const look = await name.evaluate((el) => {
       const high = el.getBoundingClientRect().height
       const text = el.textContent
@@ -372,7 +368,6 @@ describe('the dialog\'s layout, keyboard and messages', { concurrency: false }, 
   it('the profile menu is as wide with the long name as with a preloaded one, the long name cut with its full name as a tooltip and the preloaded one whole', async () => {
     await closeDialogWith(p, 'Cancel', EDITOR)
     await openMenuOn(p)
-    // The same menu with the long name swapped for a short one is the width a solver sees with ordinary names.
     const look = await p.locator(MENU).evaluate((menu, short) => {
       const names = [...menu.querySelectorAll('[data-role=name]')]
       const width = menu.getBoundingClientRect().width
@@ -400,7 +395,6 @@ describe('the dialog\'s layout, keyboard and messages', { concurrency: false }, 
       await p.keyboard.press('Tab')
       presses++
     }
-    // Counted from the Profile pulldown: the profile list and its buttons, one stop per grid and the buttons before Cancel.
     assert.equal(presses <= 12, true, `${presses} presses`)
   })
 

@@ -12,22 +12,19 @@ import { settle } from '../settle.mjs'
 import { checkForUpdate, installedScripts, installScript, launchTampermonkey, serveFiles } from './tampermonkey.mjs'
 
 const readFile = (file) => readFileSync(new URL(`../../${file}`, import.meta.url), 'utf8')
-// Auto Color Cells' old address, kept as a frozen handover (script-registry.js's HANDOVERS), and its new one.
 const OLD_FILE = 'color-by-digit.user.js'
 const NEW_FILE = 'auto-color-cells.user.js'
-// The last copy main served from the old address, before the move (#1620).
+// The last copy main served from the old address, before the move.
 const LAST_OLD_COPY = 'https://raw.githubusercontent.com/chinstrap45/sudokupad-scripts/9bc3a81732d615dbf5a2e88f0820d3d39ae2ff1a/color-by-digit.user.js'
 const UPDATE_MS = 30000
-// How long after Start Puzzle Tampermonkey has to have run a script.
 const RUN_MS = 10000
 // The served copy says on the page that it ran, so a script Tampermonkey never ran fails apart from one that ran and did not start. A script
 // with a `@grant` runs in a sandbox whose `window` is not the page's, so it marks `unsafeWindow`.
 const HEADER_END = '// ==/UserScript=='
 const marked = (file) => publishedSource(file).replace(HEADER_END, `${HEADER_END}\n;((page) => (page.__ran ||= []).push(${JSON.stringify(file)}))(typeof unsafeWindow === 'undefined' ? window : unsafeWindow);`)
 
-// Whether git shows the file on main: only a file that is not there may answer 404 at RAW, so a wrong RAW address cannot pass every file as a fresh install.
-// Only git's own answers that the path is not in origin/main mean no: "does not exist in 'origin/main'", or, for a file this checkout has,
-// "exists on disk, but not in 'origin/main'". No git, no origin/main or any other failure throws and fails the test.
+// Only a file git says is not on origin/main may answer 404 at RAW, so a wrong RAW address cannot pass every file as a fresh install.
+// Only git's two "not in 'origin/main'" answers mean no; no git, no origin/main or any other failure throws and fails the test.
 const REPO = fileURLToPath(new URL('../..', import.meta.url))
 const onMain = (file) => {
   try {
@@ -39,7 +36,6 @@ const onMain = (file) => {
   }
 }
 const updated = []
-// The labels of the install pages the checkout's copies got over main's.
 const offers = new Map()
 
 it('every SudokuPad script has a check that it ran', () => {
@@ -61,7 +57,6 @@ describe('Tampermonkey', { concurrency: false }, () => {
   for (const file of PUBLISHED_FILES) {
     it(`${file}: main's copy installs, and the checkout's installs over it as an update; with no copy on main, the checkout's installs fresh`, async () => {
       const main = await fetch(RAW + file, { method: 'HEAD' })
-      // A script this branch adds has no copy on main: its first install is the checkout's own.
       const there = main.status === 404 ? onMain(file) : undefined
       if (main.status === 404 && !there) {
         assert.equal(await installScript(tm, served.url + file), 'Install', 'Tampermonkey did not offer the checkout\'s copy as a new script')
@@ -107,10 +102,8 @@ describe('Tampermonkey', { concurrency: false }, () => {
   }
 })
 
-// Auto Color Cells moved to a new address and took a new name (#1620): the copy a user installed from color-by-digit.user.js updates to the
-// frozen handover there, whose header names auto-color-cells.user.js, and then to the checkout's auto-color-cells.user.js, in the same
-// dashboard row, which takes the new @name. Every copy is served from 127.0.0.1 with its header's raw GitHub addresses pointed there,
-// so each update fetches the checkout's file of that name; test/auto-color-cells-handover.test.js holds the handover's own addresses.
+// Every copy is served from 127.0.0.1 with its header's raw GitHub addresses pointed there, so each update fetches the checkout's file;
+// test/auto-color-cells-handover.test.js holds the handover's own addresses.
 describe(`${OLD_FILE} hands over to ${NEW_FILE}`, { concurrency: false }, () => {
   let tm, served
 

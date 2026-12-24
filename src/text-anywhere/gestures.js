@@ -5,7 +5,6 @@ import { boardView, drawnPoint, grownBox, isClick, isSmallRectangle, noteScreenB
 import { noteOpacity } from './note-look.js'
 import { NOTE_ELEMENT, boardMap, holdCursor, notesLayer, placeOver } from './page.js'
 
-// A press on the notes or the board: click, selection rectangle, move and erase.
 /** @param {import('./types.js').Deps} deps */
 export function createGestures ({ state, parts }) {
   const notesOnBoard = (map) => state.puzzleNotes.map((note) => boardView(note, map.toBoard))

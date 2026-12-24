@@ -16,7 +16,7 @@ const SCRIPT = 'text-anywhere.user.js'
 
 const NOTE = ta.textNote([100, 50], '15', 3, 20)
 const COLORS = Object.fromEntries([1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => [n, '#112233']))
-// What 0.44.14 copied with Copy settings, and the rest of what it saved for a board: its keys as that version named them, not mapped from the new ones.
+// 0.44.14's keys as that version named them, not mapped from the new ones.
 const OLD_COPIED = { DrawTool_colors: COLORS, DrawTool_width: 3.5, DrawTool_opacity: 55, DrawTool_outline: 'thin', DrawTool_box: 'tint', DrawTool_frame: true, DrawTool_font: 'fixed' }
 const OLD_BOARD = {
   ...OLD_COPIED,

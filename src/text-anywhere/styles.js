@@ -6,9 +6,7 @@ import { ACTIVE_CLASS, BACKGROUND_CLASS, BACKGROUND_FILL_CLASS, BOARD_NOTES_CLAS
 import { roundToTenth } from './geometry.js'
 import { FIXED_FONT_STACK } from './note-look.js'
 
-// What the tool, its panel and the drawn notes look like: the CSS.
-
-// The notes' layer covers the page, above the board's digits and SudokuPad's clock and rules copy (z-index 10) and below its dialogs and menu drawer (1000).
+// Above the board's digits and SudokuPad's clock and rules copy (z-index 10), below its dialogs and menu drawer (1000).
 const LAYER_Z = 20
 const COLOR_LABEL_REM = 1.7
 // The eye is a square that fills the sliders block's height, with its icon a little smaller.
@@ -16,7 +14,6 @@ const HIDE_BUTTON_REM = 2.8
 const HIDE_ICON_REM = 2.2
 const CONTROL_COLUMNS = { [CLEAR_CLASS]: 1, [BACKGROUND_CLASS]: 2, [SETTINGS_CLASS]: 3 }
 export const PANEL = '.tool-textanywhere .controls-input'
-// Under the panel's own button rule, which sets a color and background on every button in it.
 const HIDE_ALL = `${PANEL} button.${HIDE_ALL_CLASS}`
 const CONTROL_BUTTONS = Object.keys(CONTROL_COLUMNS).map((name) => `${PANEL} button.${name}`).join(', ')
 const hoverShare = (percent) => `color-mix(in srgb, ${SUDOKUPAD_PURPLE} min(100%, calc(${percent}% / var(${NOTE_OPACITY_VAR}))), transparent)`
@@ -37,7 +34,7 @@ export const PANEL_CSS = [
   ...PEN_COLOR_NUMBERS.map((n) => `${PANEL} button[data-key="${n}"]::after { color: var(${colorVar(n)}); }`),
   ...Object.entries(CONTROL_COLUMNS).map(([name, column]) => `${PANEL} button.${name} { grid-column: ${column}; }`),
   `:is(.${CLEAR_CLASS}, .${SETTINGS_CLASS}, .${BACKGROUND_CLASS}) svg { width: 2.6rem; height: 2.6rem; }`,
-  // SudokuPad's CSS fills every 'svg path' and the paths in a tool button's icon, which would turn the icons' lines into blobs, the tool button's note into a solid square.
+  // SudokuPad's CSS fills every `button svg`, which would turn the icons' lines into blobs.
   `:is(.${CLEAR_CLASS}, .${SETTINGS_CLASS}, ${HIDE_ALL}) :is(path, circle, rect, ellipse), .${BACKGROUND_CLASS} :is(path, circle, rect, ellipse):not(.${BACKGROUND_FILL_CLASS}) { fill: none !important; }`,
   `:is(.${BACKGROUND_CLASS}, ${HIDE_ALL})[aria-pressed="true"] { background-color: ${TRAY_COLOR}; outline: 2px solid ${SUDOKUPAD_PURPLE}; }`,
   `.${SLIDERS_CLASS} { flex-direction: row; align-items: center; gap: 0.4rem; }`,
@@ -50,8 +47,8 @@ export const PANEL_CSS = [
   ...PEN_COLOR_NUMBERS.map((n) => `${PANEL} button[data-key="${n}"] { grid-row: ${Math.ceil(n / PANEL_COLUMNS)} / span 1; grid-column: ${(n - 1) % PANEL_COLUMNS + 1} / span 1; }`),
   pickerCss(CLASS_PREFIX, TOOL_NAME),
   `#${LAYER_ID} { position: fixed; inset: 0; z-index: ${LAYER_Z}; pointer-events: none; overflow: hidden; }`,
-  // SudokuPad blurs the board under a dialog opened with `overlayBlur` (`body.overlay-visible .boardsvg > *`), which is how it hides the grid while paused.
-  // The notes would give the solve away, so they blur with it and take no pointer; selection and an open note stay as they are underneath.
+  // SudokuPad blurs the board under a dialog opened with `overlayBlur` (`body.overlay-visible .boardsvg > *`), to hide the grid while paused. The notes would give the solve
+  // away, so they blur with it and take no pointer.
   `body.overlay-visible #${LAYER_ID} { filter: blur(${DIALOG_BLUR_PX}px); }`,
   `body.overlay-visible #${LAYER_ID} * { pointer-events: none !important; }`,
   // A line as tall as the hit box, so a note's background box is as tall as a digit and covers one under it.
@@ -59,13 +56,12 @@ export const PANEL_CSS = [
   `.${TEXT_CLASS} { position: absolute; box-sizing: content-box; line-height: ${LINE_HEIGHT}; white-space: pre-wrap; overflow-wrap: anywhere; width: max-content; max-width: ${BOX_WIDTH_EM}em; max-height: ${roundToTenth(BOX_LINES * LINE_HEIGHT)}em; overflow: hidden; }`,
   // A thin bar whose room is kept whether it shows or not, so the text does not wrap again as it appears.
   // A closed note that scrolls always shows it, in the note's own color, so a solver sees there is more text; it fades with the note.
-  // The open box is being typed in, so its bar stays out of the way until the pointer is over it.
+  // The open box's bar stays out of the way until the pointer is over it.
   `.${TEXT_CLASS}.${SCROLLS_CLASS} { overflow-y: auto; scrollbar-width: thin; scrollbar-color: currentColor transparent; }`,
   `.${TEXT_CLASS}.${TEXT_BOX_CLASS}.${SCROLLS_CLASS} { scrollbar-color: transparent transparent; }`,
   `.${TEXT_CLASS}.${TEXT_BOX_CLASS}.${SCROLLS_CLASS}:hover { scrollbar-color: currentColor transparent; }`,
-  // Under every other tool a press or a move over a note goes to what lies under it, as if the notes were not there. Under this one a closed note shows
-  // the move cursor, and a note neither selected nor open shows a faint outline and fill, so a click reads as selecting it and not as starting a new note.
-  // The hover look is drawn on the note itself, so each share is divided by the note's opacity, to a cap of all of it: a faded note's cue stays about as visible as the note.
+  // Under every other tool a press or move over a note goes to what lies under it. Under this one an idle note shows a faint outline and fill on hover, so a click reads as
+  // selecting it, not starting a new note. Each share is divided by the note's opacity (capped at all of it), so a faded note's cue stays as visible as the note.
   // The fill is a background image because the note's inline background color, empty or its box, wins over any stylesheet color.
   `.${ACTIVE_CLASS} .${TEXT_CLASS}:not(.${TEXT_BOX_CLASS}) { pointer-events: auto; cursor: move; }`,
   // The outline is there and clear until the pointer comes, so its color is what fades in.
@@ -96,7 +92,7 @@ export const PANEL_CSS = [
   `.${RECTANGLE_CLASS} { position: absolute; box-sizing: border-box; border: 1px solid ${SUDOKUPAD_PURPLE}; background: color-mix(in srgb, ${SUDOKUPAD_PURPLE} 6%, transparent); }`,
   `.${HANDLE_CLASS} { position: absolute; box-sizing: border-box; width: ${HANDLE_PX}px; height: ${HANDLE_PX}px; background: ${SUDOKUPAD_PURPLE}; border: 2px solid #fff; border-radius: 2px; box-shadow: 0 0 0 1px ${SUDOKUPAD_PURPLE}, 0 1px 3px rgb(0 0 0 / .3); pointer-events: auto; }`,
   `.${TEXT_BOX_CLASS} { pointer-events: auto; min-width: 0.3em; cursor: text; }`,
-  // The note's color is a property of its own because the selection's `currentColor` stays the color before a recolor. The browser's blue would hide it: a selection is the note's color at low opacity behind the text, with no halo to blur it.
+  // The note's color is a property of its own because a selection's `currentColor` stays the color before a recolor. The browser's blue would hide the text, so a selection is the note's color at low opacity, with no halo.
   `.${TEXT_BOX_CLASS}::selection { background: color-mix(in srgb, var(${NOTE_COLOR_VAR}) ${SELECTION_TINT_PERCENT}%, transparent); text-shadow: none; }`,
   TOOL_BUTTON_CSS
 ].join('\n')

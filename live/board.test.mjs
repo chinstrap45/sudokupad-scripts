@@ -1,4 +1,3 @@
-// `undoAll` of board.mjs on a fake page: every press must change the undo stack's depth, or the step fails (#1905).
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { undoAll } from './board.mjs'

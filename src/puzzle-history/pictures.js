@@ -1,6 +1,5 @@
 /* global PuzzleTools, SvgRenderer */
-// The picture of the open puzzle's board, for its row in the list: drawn from SudokuPad's own `puzzleToSvg` and kept only as a raster,
-// since the SVG's text can hold clues the fog hides. It makes no request.
+// Drawn from SudokuPad's own `puzzleToSvg` and kept only as a raster, since the SVG's text can hold clues the fog hides. It makes no request.
 import { backupOf, budget, picturedIds, pictureOf, removePicture, savePicture } from './backups.js'
 import { MARGIN_CELLS, canvasOf, drawnBounds, fogReady, withBoardImage } from '../../lib/board-picture.js'
 import { WARN_BYTES } from './budget.js'
@@ -53,7 +52,7 @@ async function rasterOf (text) {
 }
 
 // A short mark of a saved progress's replay, so a save that moved only its time draws nothing. The `2:` makes a picture saved under an older mark
-// drawn again (#1911).
+// drawn again.
 function markOf (text) {
   let replay
   try {
@@ -87,7 +86,7 @@ export function createPictures ({ feature, held }) {
     feature.skip(error)
   }
   return {
-    // Draws the open puzzle's picture if its progress has changed. One draw at a time; a failed one turns the pictures off.
+    // One draw at a time; a failed one turns the pictures off.
     draw () {
       if (!feature.off) drawing = drawing.then(draw).catch(skipped)
       return drawing

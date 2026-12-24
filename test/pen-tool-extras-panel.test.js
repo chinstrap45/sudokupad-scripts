@@ -9,7 +9,6 @@ const { installPenPanel, watchControls, settingDefaults } = require(entryOf('pen
 /** @type {any} */
 const g = global
 
-// A guard step as the real one behaves for this: a throw turns it off, and an off step runs nothing.
 function step () {
   const feature = {
     off: false,
@@ -24,9 +23,8 @@ function step () {
   return feature
 }
 
-// A made-up board of many marks: each mark SudokuPad adds or takes away is a node with nothing of the panel in it.
 const markNode = () => ({ nodeType: 1, matches: () => false, querySelector: () => null })
-// A node of the panel as the page has it once taken away: it matches a selector that is its own class alone, never one that names an ancestor.
+// A node taken off the page matches a selector that is its own class alone, never one that names an ancestor.
 const panelNode = (cls) => ({ nodeType: 1, matches: (selector) => selector.split(', ').includes(`.${cls}`), querySelector: () => null })
 const controlsChange = [{ addedNodes: [panelNode('penlinemode')], removedNodes: [] }]
 

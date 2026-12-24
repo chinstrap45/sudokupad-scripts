@@ -55,7 +55,7 @@ export async function whenReady (check, { timeoutMs, what, pollMs = 100 }) {
 
 export const overGridInPenTool = (app, event) => app.tool === 'pen' && Boolean(event.target.closest && event.target.closest(GRID_SELECTOR))
 
-// A cell's side in screen pixels, from two points 100 px apart. A size that is not a positive number throws, which turns off the feature that asked, rather than leaving every hit test to fail on NaN.
+// A cell's side in screen pixels. A bad size throws, turning off the feature that asked, rather than every hit test failing on NaN.
 export function cellPixels () {
   const [from, to] = [Framework.app.xyToRCExact(0, 0), Framework.app.xyToRCExact(100, 0)]
   const size = 100 / Math.hypot(to.r - from.r, to.c - from.c)

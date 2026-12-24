@@ -61,8 +61,7 @@ describe('Text Anywhere\'s T key', { concurrency: false }, () => {
   })
 
   it('with the Letter tool current and a cell selected, T enters the letter and Letter mode stays on', async () => {
-    // Enable Letter Tool, switched on after the page and the script are in, as a player does. It is turned off again at the end:
-    // the reload before the next test keeps it, and Letter mode would take X, C and V as letters.
+    // Turned off again at the end: the reload before the next test keeps it, and Letter mode would take X, C and V as letters.
     await p.evaluate(() => Framework.setSetting('toolletter', true))
     try {
       await p.click('button[data-control="toggleletter"]')
@@ -104,7 +103,6 @@ describe('Text Anywhere\'s T key', { concurrency: false }, () => {
   it('Z X C V still select SudokuPad\'s tools', async () => {
     const names = await p.evaluate(() => Framework.app.getToolNames())
     assert.deepEqual(names.slice(0, 4), ['normal', 'corner', 'centre', 'colour'])
-    // Z is the first tool's key, so from another tool it returns to normal; X C V take the next three.
     for (const [key, expected] of [['x', 'corner'], ['c', 'centre'], ['v', 'colour'], ['z', 'normal']]) {
       await p.keyboard.press(key)
       assert.equal(await settle(() => tool(p), expected), expected, key)

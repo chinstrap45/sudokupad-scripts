@@ -16,15 +16,14 @@ import { diffItems, unapplyChange } from './undo-marks.js'
 import { runPage } from './runtime.js'
 
 // GM_info is absent without Tampermonkey, so the script cannot read @version; keep this equal to it.
-const VERSION = '0.46.203'
+const VERSION = '0.46.204'
 
 // What a feature's failure undoes lives in the runtime (runtime.js), which fills this before the script starts.
 /** @type {Record<string, () => void>} */
 const pageSkips = {}
 
-// Each feature with the SudokuPad internals it cannot work without. A path's first part is a root of `guard.probe`: `Framework`, or `app`, which is what
-// `Framework.getApp` resolves to. Not declared, because a check at startup cannot tell them from "not there yet": `Framework.app.puzzle.puzzleId` and
-// `currentPuzzle` (a puzzle not loaded has neither), and `Framework.app.tool`, a name and not a kind the guard checks.
+// A path's first part is a root of `guard.probe`: `Framework`, or `app`, which is what `Framework.getApp` resolves to. Not declared, because a startup check cannot tell them from
+// "not there yet": `Framework.app.puzzle.puzzleId` and `currentPuzzle` (a puzzle not loaded has neither), and `Framework.app.tool`, a name and not a kind the guard checks.
 /** @type {FeatureDeclaration['needs']} */
 const BOARD = { 'Framework.getApp': 'function', 'Framework.app.svgRenderer.getElem': 'function', 'Framework.app.puzzle': 'object', 'app.puzzle.on': 'function', 'app.on': 'function' }
 /** @type {Record<string, FeatureDeclaration>} */
@@ -55,7 +54,7 @@ const FEATURES = {
       Framework.closeDialog()
     }
   },
-  // A finished change to the notes puts one undo mark on SudokuPad's undo stack, and the notes shown follow the marks still on it (docs/adr/0010-text-anywhere-notes-follow-undo-through-undo-marks.md).
+  // A finished change to the notes puts one undo mark on SudokuPad's undo stack, and the notes shown follow the marks still on it (ADR 0010).
   undoMarks: { label: 'note undo', needs: { 'app.act': 'function', 'Framework.app.puzzle': 'object', 'Framework.app.puzzle.undoStack': 'array', 'app.puzzle.on': 'function' } },
   presets: { label: 'color presets', needs: { 'Framework.app.tools.colour': 'object' } }
 }

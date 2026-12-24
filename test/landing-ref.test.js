@@ -7,7 +7,7 @@ const path = require('node:path')
 const { execFileSync } = require('node:child_process')
 const { landingRef } = require('../landing-ref.js')
 
-// A throwaway repo holding the named remote-tracking refs. Git's own variables must not steer it.
+// Git's own variables must not steer the throwaway repo.
 function repoWith (t, refs) {
   const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'landing-ref-'))
   t.after(() => fs.rmSync(cwd, { recursive: true, force: true }))
@@ -32,7 +32,6 @@ describe('landingRef (#1531)', () => {
     assert.equal(landingRef(repoWith(t, ['origin/main', 'origin/dev/x'])), 'origin/main')
   })
 
-  // The checks that measure a branch take their base from here, never from a ref written in by hand.
   for (const file of ['test/version-bump.test.js', 'live/changed.mjs']) {
     it(`is the base ${file} measures against`, () => {
       const source = fs.readFileSync(path.join(__dirname, '..', file), 'utf8')

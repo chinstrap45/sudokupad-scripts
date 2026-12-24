@@ -45,7 +45,6 @@ const TABLE = {
   1: '#1f8020', 2: '#e87cf1', 3: '#e49632', 4: '#f53a37', 5: '#d2be32', 6: '#3d99f5', 7: '#d6d6d6', 8: '#7c7c7c', 9: '#000000'
 }
 
-// A saved set of nine distinct colors, so a test can tell which entry went where.
 const NINE_SAVED = { 1: '#010101', 2: '#020202', 3: '#030303', 4: '#040404', 5: '#050505', 6: '#060606', 7: '#070707', 8: '#080808', 9: '#090909' }
 
 test('readPenColors reads Pen Tool Extras\' presets and no other', () => {
@@ -300,7 +299,6 @@ test('each edge has its own characters, none shared with another edge or with Su
 })
 
 test('a mark on another edge of the same cell is left alone', () => {
-  // the cell has the right-edge X and the bottom-edge circle; a click on the right edge sees only its own
   assert.deepEqual(planEdgeClick('3', ['3', 'm', '5'], ALL), { remove: ['3'], add: 'j' })
 })
 
@@ -330,7 +328,6 @@ test('addedMark draws the arrow each edge character names, per edge, and nothing
 })
 
 test('the edge circle is an open ring closed back at the edge midpoint, about 1.7 times an old 7 unit point across', () => {
-  // Two half-circle arcs of radius r, from -r to +r and back: relative moves sum to zero.
   const m = /^ m (-?[\d.]+),0 a ([\d.]+),([\d.]+) 0 1,0 (-?[\d.]+),0 a ([\d.]+),([\d.]+) 0 1,0 (-?[\d.]+),0$/.exec(shapePath('o', 8))
   assert.notEqual(m, null)
   const [r1, rx, ry, to, rx2, ry2, back] = m.slice(1).map(Number)
@@ -340,22 +337,18 @@ test('the edge circle is an open ring closed back at the edge midpoint, about 1.
   assert.equal(r1, -rx)
   assert.equal(to, 2 * rx)
   assert.equal(back, -2 * rx)
-  // At the default the ring's outer diameter (path plus its 2.5 stroke) is about 16 units, a
-  // 64 unit cell's quarter.
+  // The outer diameter is the path plus its 2.5 default stroke: about a 64 unit cell's quarter.
   const outer = 2 * rx + 2.5
   assert.equal(outer > 15 && outer < 17, true, String(outer))
 })
 
 test('the edge circle\'s hole stays clearly open at the largest thickness', () => {
-  // The ring grows with the mark's scale and keeps its stroke width, so the radius on screen is the scaled one.
   const rx = Number(/ a ([\d.]+),/.exec(shapePath('o', 8))[1]) * markGrowthScale(THICKNESS.max)
   const stroke = THICKNESS.max * 0.5
-  // The inner radius is the path radius less half the stroke: more than a stroke's width.
   assert.equal(rx - stroke / 2 > stroke / 2, true, `${rx} ${stroke}`)
 })
 
 test('a direction arrow is an open head pointing the way it names', () => {
-  // relative to the edge midpoint: the tip is the middle vertex
   const tip = (d) => {
     const [, mx, my, l1x, l1y] = d.match(/m ?(-?[\d.]+),(-?[\d.]+) l ?(-?[\d.]+),(-?[\d.]+)/)
     return [Number(mx) + Number(l1x), Number(my) + Number(l1y)]
@@ -429,7 +422,6 @@ test('the dot is a closed disc about a fifth of a 64 unit cell across at the def
   const m = /^ m (-?[\d.]+),0 a ([\d.]+),([\d.]+) 0 1,0 (-?[\d.]+),0 a ([\d.]+),([\d.]+) 0 1,0 (-?[\d.]+),0$/.exec(shapePath('.', 8))
   assert.notEqual(m, null)
   const rx = Number(m[2])
-  // Its outer size is the path plus the default 2.5 stroke.
   const across = 2 * rx + THICKNESS.fallback * 0.5
   assert.equal(across > 64 / 5 - 1 && across < 64 / 5 + 1, true, String(across))
 })
@@ -507,7 +499,7 @@ test('cornerAt reads a non-square grid by its own rows and columns', () => {
   assert.equal(cornerAt(4, 7, 4, 6), null)
 })
 
-// A 9 by 9 grid of cells holding their pen values; `stockActs` stands in for SudokuPad's own click, which hits the cell middle of (4, 4).
+// `stockActs` stands in for SudokuPad's own click, which hits the cell middle of (4, 4).
 const markGrid = (pens = {}) => {
   const cells = Array.from({ length: 9 }, (_, row) => Array.from({ length: 9 }, (_, col) => ({ row, col, pen: (pens[`${row},${col}`] || []).map((value) => [value, 'r']) })))
   return { rows: 9, cols: 9, getCell: (row, col) => cells[row][col] }
@@ -695,7 +687,6 @@ test('dashes are on lines only: the free lines and the edge and diagonal lines, 
 test('the dot spacing is two line widths, snapped so a cell of 64 holds whole dots and a diagonal cell of 90.51 does too, the last dot a hair before the segment\'s end', () => {
   const gaps = (t) => rulesOf(buildPagesCss(t, 0)).filter((r) => r.body.startsWith('stroke-dasharray')).map((r) => Number(r.body.match(/^stroke-dasharray: 0 ([\d.]+);$/)[1]))
   const [ortho, diagonal] = [64, 64 * Math.SQRT2]
-  // [thickness, dots in a cell, dots in a diagonal]: 64 / 10 = 6.4 -> 6 and 90.51 / 10 = 9.05 -> 9; 64 / 24 = 2.67 -> 3 and 90.51 / 24 = 3.77 -> 4; 32 dots at 1
   for (const [thickness, cell, diag] of [[5, 6, 9], [12, 3, 4], [1, 32, 45]]) {
     const [g1, g2] = gaps(thickness)
     assert.equal(Math.round(ortho / g1), cell, `thickness ${thickness}`)
@@ -751,7 +742,6 @@ test('the page 2 swatch follows the dash length: dots at 0, longer dashes as it 
 })
 
 const BOTH_STYLES = { dashed: true, arrows: true }
-// What a swatch draws, without its own svg element: the page button draws it inside its own, whose viewBox holds the icon's correction.
 const pictureOf = (svg) => svg.replace(/^<svg[^>]*>|<\/svg>$/g, '')
 const dashArrayOf = (svg) => /stroke-dasharray='([\d. ]+)'/.exec(svg)[1].split(' ').map(Number)
 test('the page button shows the picture of the page it turns to, slanted 35 degrees, and a dot for each page with the current one filled', () => {
@@ -906,7 +896,6 @@ test('the pulldown lists only the pages the palette has', () => {
 })
 
 test('a set in force that is no pickable preset is listed first, selected and not pickable, so every preset stays pickable', () => {
-  // A page-3 set with a one-page palette, a page-1 set with the colors step off, and SudokuPad's colors before the install save.
   assert.deepEqual(presetMenu(renderEditor(editorState({ preset: 'page-3', presets: ['page-1', 'sudokupad'] }))), [
     { value: 'page-3', label: 'Darker page 3', selected: true, disabled: true },
     { value: 'page-1', label: 'Darker page 1', selected: false, disabled: false },
@@ -1277,7 +1266,6 @@ test('a page 3 swatch is an arrow in the pen color of its button, as a mask so t
     assert.match(rule.body, new RegExp(`background-color: var\\(--puzzle-pencolor-${n}\\)`))
     assert.match(rule.body, /mask(-image)?: url\("data:image\/svg\+xml,/)
   }
-  // The picture itself: a stroked line and closed triangles that are filled, since an unfilled triangle is an outline of an arrow, not one.
   const mask = rules.find((r) => r.selector === '.tool-pen button[data-key="1"][data-pen-page="3"]:after').body
   const svg = decodeURIComponent(/url\("data:image\/svg\+xml,([^"]+)"\)/.exec(mask)[1])
   const triangles = /<path d='([^']+)' fill='currentColor' stroke='none'\/>/.exec(svg)
@@ -1309,7 +1297,6 @@ test('every swatch line is 3 wide', () => {
 })
 
 test('the page 2 swatch keeps width 2\'s dash layout, each dash 1 shorter and each gap 1 longer, with the offset moved to keep each dash centred', () => {
-  // [dash length, dasharray, dashoffset]: worked at width 2 on a line of 20 (dash 0: 5 periods of 4, rounded to 3 places; 1: 3 of 6.667; 3: 2 of 10; 8: 1 of 20), then on - 1, gap + 1, offset - 0.5.
   const want = [[0, [0, 5], 0], [1, [1, 5.667], 0.5], [3, [5, 5], 2.5], [8, [15, 5], 7.5]]
   for (const [dash, array, offset] of want) {
     const got = swatchDashes(dash)
@@ -1328,8 +1315,6 @@ test('at every dash length the page 2 swatch has a dash of 0 or more, 2 units vi
   }
 })
 
-// The segments a drag is made of, as SudokuPad's own pen tool stores them: the value, the cell that holds it,
-// and whether the drag ran along the line the way renderPen draws it. Each row: from [r, c], to [r, c], then the result.
 test('lineSegment names the value, cell and way of every kind of segment, as SudokuPad stores it', () => {
   const rc = ([r, c]) => ({ r, c })
   /** @type {Array<[from: [number, number], to: [number, number], want: object]>} */
@@ -1376,7 +1361,7 @@ test('splitLineActs gives a drag that runs one way a single action whose pen val
 })
 
 test('splitLineActs splits one value that was dragged both ways into two actions, in the same group, each with its own character', () => {
-  // right along row 2, down, then left along row 3: SudokuPad queues the four '1' cells as one action
+  // SudokuPad queues the four '1' cells as one action.
   const acts = [
     { type: 'select', arg: [cellAt(2, 2), cellAt(2, 3), cellAt(3, 3), cellAt(3, 2)] }, { type: 'pen', arg: '1' }, { type: 'deselect' },
     { type: 'select', arg: [cellAt(2, 4)] }, { type: 'pen', arg: '2' }
@@ -1434,7 +1419,6 @@ const pointsOf = (d) => { const n = numbersOf(d); const out = []; for (let i = 0
 
 test('an arrow line draws the line along the whole segment and the arrows as closed triangles of three points: base corner, tip, base corner', () => {
   const { line, arrows } = arrowLineAt('1', true, 2, 3, 5)
-  // the cell at row 2, col 3 is at x 192, y 128; the center line runs right from its middle
   assert.deepEqual(pointsOf(line), [[224, 160], [288, 160]])
   const points = pointsOf(arrows)
   assert.equal(points.length % 3, 0)
@@ -1457,7 +1441,6 @@ test('an arrow line dragged the other way has its arrows pointing back and the s
 
 test('arrows point along a diagonal and along a vertical line as well', () => {
   const [wing, tip, other] = pointsOf(arrowLineAt('e', true, 0, 0, 5).arrows).slice(0, 3)
-  // down and right: the tip is the furthest of the three along (1, 1)
   const along = ([x, y]) => x + y
   assert.equal(along(tip) > along(wing) && along(tip) > along(other), true, `down and right, the tip is furthest along (1, 1): ${wing} ${tip} ${other}`)
   const [w2, t2] = pointsOf(arrowLineAt('2', false, 0, 0, 5).arrows)
@@ -1465,7 +1448,6 @@ test('arrows point along a diagonal and along a vertical line as well', () => {
 })
 
 test('the arrows are evenly spaced along the line, half a space in from each end, so two cells in a row read as one run', () => {
-  // an arrow's middle is halfway between its base corners and its tip
   const middles = (d) => { const p = pointsOf(d); const out = []; for (let i = 0; i < p.length; i += 3) out.push((p[i][0] + p[i + 1][0]) / 2); return out }
   for (const thickness of [1, 5, 12, 16]) {
     const xs = middles(arrowLineAt('1', true, 0, 0, thickness).arrows)
@@ -1523,7 +1505,6 @@ test('an arrow is centered on its line, on a diagonal as on a straight line, at 
       const points = pointsOf(shape.arrows)
       for (let i = 0; i < points.length; i += 3) {
         const [wing, tip, other] = points.slice(i, i + 3)
-        // distance of a point from the line's axis (positive on one side), and how far along the line it is
         const across = ([x, y]) => (x - x0) * -uy + (y - y0) * ux
         const along = ([x, y]) => (x - x0) * ux + (y - y0) * uy
         assert.equal(Math.abs(across(tip)) < 0.02, true, `the tip is on the line: ${value} at ${t}`)
@@ -1703,7 +1684,6 @@ test('segmentNear picks the segment closest to a point, and none beyond the hit 
 })
 
 test('segmentNear picks the nearer of two segments both within reach, whichever comes first in the list', () => {
-  // The center line 1 of cell (0,0) runs along row 0.5, the center line 2 down column 0.5; both are within the radius of this point.
   const along = seg('1', 0, 0)
   const down = seg('2', 0, 0)
   assert.equal(segmentNear([0.55, 0.58], [down, along], LINE_HIT_RADIUS), along)
@@ -1713,7 +1693,6 @@ test('segmentNear picks the nearer of two segments both within reach, whichever 
 })
 
 test('connectedLine follows shared points through a bend and a branch', () => {
-  // Row 0: 1 at col 0, 1 at col 1 (a straight run), a branch down from col 1's end, an unrelated far segment.
   const a = seg('1', 0, 0)
   const b = seg('1', 0, 1)
   const down = seg('2', 0, 2)
@@ -1727,11 +1706,9 @@ test('connectedLine follows shared points through a bend and a branch', () => {
 test('connectedLine joins an edge line stored on two cells and a diagonal through a cell middle', () => {
   const right = seg('7', 0, 0)
   const nextTop = seg('a', 1, 0)
-  // 7 of (0,0) runs (0,1)-(1,1); a of (1,0) runs (1,0)-(1,1): they meet at (1,1).
   assert.deepEqual(new Set(connectedLine([right, nextTop], right)), new Set([right, nextTop]))
   const centre = seg('1', 0, 0)
   const diagonal = seg('e', 0, 1)
-  // 1 of (0,0) ends at the middle of (0,1); e of (0,1) starts there.
   assert.deepEqual(new Set(connectedLine([centre, diagonal], centre)), new Set([centre, diagonal]))
 })
 
@@ -1753,7 +1730,6 @@ test('connectedLine counts both direction characters of an arrow pen as one pen'
 })
 
 test('connectedLine does not join lines that only cross, sharing no end point', () => {
-  // The center line 1 and the edge line 7 of the same cell cross at (0.5, 1), each one's midpoint, and share no end point.
   const centre = seg('1', 0, 0)
   const edge = seg('7', 0, 0)
   assert.deepEqual(connectedLine([centre, edge], centre), [centre])
@@ -1966,7 +1942,6 @@ test('addedMark draws an edge mark at its edge, a corner x as x and the other co
   assert.deepEqual(addedMark('h', 3, 4, 9), { point: [3.5, 5], shape: '>' })
   assert.deepEqual(addedMark('t', 3, 4, 9), { point: [3, 4], shape: 'x' })
   assert.deepEqual(addedMark('w', 3, 4, 9), { point: [3, 4], shape: 'o' })
-  // The far corner's two cells sit on different corners, told apart by the grid's width.
   assert.deepEqual(addedMark('v', 0, 8, 9), { point: [0, 9], shape: 'x' })
   assert.deepEqual(addedMark('v', 0, 8, 12), { point: [1, 8], shape: 'x' })
 })
@@ -2227,7 +2202,7 @@ test('whenReady stops polling after it rejects', async () => {
   let calls = 0
   await assert.rejects(whenReady(() => { calls++; return null }, { timeoutMs: 30, what: 'x', pollMs: 5 }))
   const seen = calls
-  // A quiet window longer than the poll: a timer left running would call check() again in it.
+  // Longer than the poll: a timer left running would call check() again.
   await sleep(40)
   assert.equal(calls, seen)
 })
@@ -2244,7 +2219,7 @@ test('arrowHeads puts `count` heads at the middles of equal shares of the way, e
   assert.equal(arrowHeads([0, 0], [64, 0], 1, 0), '')
 })
 
-// The erase sweep: `crossPoint` tests one point, `crossTo` a drag sampled along its way. 100 px a cell keeps the hit radius at LINE_HIT_RADIUS.
+// 100 px a cell keeps the hit radius at LINE_HIT_RADIUS.
 const SWEEP_PX = 100
 const freshErase = (segments, at = { r: 0, c: 0 }) => ({ segments, lines: new Set(), marks: new Map(), at })
 const markNear = (r, c, cell = 'cell', values = ['x']) => (point) => Math.hypot(point.r - r, point.c - c) <= 0.15 ? { cell, values } : null

@@ -12,8 +12,6 @@ import { decode } from '../pixels.mjs'
 const browser = useBrowser()
 const FILES = ['adjustable-grid-labels.user.js', 'dark-page.user.js']
 
-// The pixels of the board's box that are pure white, counting only those more than 2px outside the hole (the grid and the art drawn past it, which stay on white):
-// a screenshot of the box, read back in the page.
 const whiteOutsideHole = async (p) => {
   const hole = await p.evaluate(() => {
     const box = Framework.app.svgRenderer.getElem().getBoundingClientRect()
@@ -77,7 +75,6 @@ describe('Adjustable Grid Labels\' frame on a Dark Page', { concurrency: false }
       const i = (y * width + x) * 4
       if ([0, 1, 2].some((c) => data[i + c] > box.page[c] + 2)) lighter.push(`${edge} (${x},${y}) = ${data[i]},${data[i + 1]},${data[i + 2]}`)
     }
-    // Each edge's outermost pixel the box touches, and the one just outside it, along its length less the corners.
     const [x0, y0, x1, y1] = [Math.floor(box.left), Math.floor(box.top), Math.floor(box.right), Math.floor(box.bottom)]
     for (let y = y0 + 1; y < y1; y++) for (const x of [x0 - 1, x0, x1, x1 + 1]) check(x, y, x < box.left + 1 ? 'left' : 'right')
     for (let x = x0 + 1; x < x1; x++) for (const y of [y0 - 1, y0, y1, y1 + 1]) check(x, y, y < box.top + 1 ? 'top' : 'bottom')
@@ -168,7 +165,6 @@ describe('Adjustable Grid Labels\' frame on a Dark Page', { concurrency: false }
       document.getElementById('overlay').appendChild(art)
       Framework.app.puzzle.trigger('progressloaded')
     })
-    // 700 units from -40 reach 84 past the 576-unit grid, which both sides of each pair take.
     assert.deepEqual(await settle(() => holeBox(p), [-84, -84, 744, 744]), [-84, -84, 744, 744])
     await p.evaluate(() => {
       document.getElementById('planted-art').remove()
@@ -207,7 +203,6 @@ describe('Adjustable Grid Labels\' Light frame under Dark Page', { concurrency: 
       numbers: css(document.querySelector('#adjustable-grid-labels text'), 'fill')
     }
   })
-  // The color input takes its value through the page, as a user's pick does.
   const pick = (p, name, value) => p.locator(`${DIALOG} [data-setting="${name}"]`).evaluate((input, v) => {
     input.value = v
     input.dispatchEvent(new window.Event('input', { bubbles: true }))
@@ -257,7 +252,7 @@ describe('Adjustable Grid Labels\' dialog under Dark Page', { concurrency: false
     await openScriptDialog(p, 'Adjustable Grid Labels', DIALOG)
     const swatch = p.locator(`${DIALOG} [data-setting="highlightColor"]`)
     assert.equal(await p.locator(`${DIALOG} [data-setting="frame"]`).isVisible(), true)
-    // 15% white over Dark Page's own default page color, black.
+    // 15% white over Dark Page's default page color, black.
     assert.equal(await swatch.inputValue(), '#262626')
     await p.locator(`${DIALOG} [data-setting="frame"]`).selectOption('light')
     assert.equal(await swatch.inputValue(), '#d3d1ca')
@@ -308,7 +303,7 @@ describe('Adjustable Grid Labels\' bands on a normal page', { concurrency: false
   const BAND_LIGHT_RGB = [0xe4, 0xe1, 0xd8]
 
   it('the board\'s box is fitted to the grid and its bands, at the size Chromium draws it, not to the runs past them', async () => {
-    // The default look, 2 sides, which has the runs. #1810: Firefox counted a run's wide stroke, and drew the puzzle at half size.
+    // The default look, 2 sides, has the runs: Firefox counted a run's wide stroke and drew the puzzle at half size.
     const opened = await openWith(browser(), [FILES[0]], { mode: 'after-start' })
     context = opened.context
     await opened.p.locator(LABELS).first().waitFor({ state: 'attached' })
@@ -325,7 +320,6 @@ describe('Adjustable Grid Labels\' bands on a normal page', { concurrency: false
     await openMenu(p)
     await p.locator(`${MENU} [data-sides="2"]`).click()
     await settle(() => p.locator('#adjustable-grid-labels rect').count(), 2)
-    // Asked to fit again, the box holds still: the lines past the grid's end are no part of what it fits to.
     const view = () => p.evaluate(() => Framework.app.svgRenderer.getElem().getAttribute('viewBox'))
     const first = await settle(view, await view())
     for (let i = 0; i < 2; i++) {
@@ -338,7 +332,6 @@ describe('Adjustable Grid Labels\' bands on a normal page', { concurrency: false
       const [top, left] = [...document.querySelectorAll('#adjustable-grid-labels rect')].map((r) => r.getBoundingClientRect())
       return { box: { right: box.right, bottom: box.bottom }, top: { y: top.top + top.height / 2 }, left: { x: left.left + left.width / 2 } }
     })
-    // Two pixels in from the box's edge, in the middle of each band's thickness.
     assert.deepEqual(await pixelAt(p, [edges.box.right - 2, edges.top.y]), BAND_LIGHT_RGB, 'the top band at the box\'s right edge')
     assert.deepEqual(await pixelAt(p, [edges.left.x, edges.box.bottom - 2]), BAND_LIGHT_RGB, 'the left band at the box\'s bottom edge')
     assert.deepEqual(opened.errors, [])
@@ -361,7 +354,6 @@ describe('Adjustable Grid Labels\' bands on a normal page', { concurrency: false
       document.getElementById('overlay').appendChild(art)
       Framework.app.puzzle.trigger('progressloaded')
     })
-    // The box grows to hold the art, and the bands are read after it has.
     await p.waitForFunction((before) => Framework.app.svgRenderer.getElem().getAttribute('viewBox') !== before, fitted)
     const edges = await p.evaluate(() => {
       const box = Framework.app.svgRenderer.getElem().getBoundingClientRect()

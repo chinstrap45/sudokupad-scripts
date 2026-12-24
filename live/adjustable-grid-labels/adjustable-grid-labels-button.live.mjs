@@ -9,7 +9,6 @@ import { SWITCH_OFF, SWITCH_ON, switchOn, assertSwitchPlaced } from '../button-s
 import { BUTTON, closeClean, DIALOG, expectedLabels, FILE, GROUP_ID, MENU, open, openMenu, readLabels, savedKeys, sidesOf, SUDOKUPAD_LABELS, withPlant } from './adjustable-grid-labels-fixtures.mjs'
 
 const ALL_SIDES = expectedLabels({ rows: 9, cols: 9, r1c1: [0, 0] })
-// What a new install shows: the top and the left.
 const TWO_SIDES = { ...ALL_SIDES, bottom: [], right: [] }
 const browser = useBrowser()
 
@@ -128,7 +127,7 @@ describe('Adjustable Grid Labels\' button', { concurrency: false }, () => {
   })
 })
 
-// A button's face: what says "selected" in SudokuPad is its fill and border. Read at rest (`readyForPicture`), with the mouse and the focus elsewhere.
+// What says "selected" in SudokuPad is a button's fill and border.
 const faceOf = (p, selector) => p.locator(selector).evaluate((element) => {
   const { backgroundColor, borderColor, borderWidth, boxShadow, color } = window.getComputedStyle(element)
   return { backgroundColor, borderColor, borderWidth, boxShadow, color }
@@ -190,7 +189,6 @@ describe('Adjustable Grid Labels with a failing button', () => {
   })
 
   it('a throw while the button shows the labels\' state takes the button away, and the labels still draw', async () => {
-    // Thrown only when the button is in the row, as the early return would otherwise end it first.
     const shown = 'const showButtonState = () => {'
     const { context, p, errors, oneSkip } = await withPlant(browser(), planted(shown, 'if (document.querySelector(BUTTON)) throw new Error(\'planted\')'), skip)
     try {
@@ -210,7 +208,7 @@ describe('Adjustable Grid Labels\' Dark Page watch', { concurrency: false }, () 
   beforeEach(async () => { ;({ context, p, errors } = await open(browser())) })
   afterEach(() => closeClean({ context, errors }))
 
-  // Each read of the page color is a forced style recalculation (#1696).
+  // Each read of the page color is a forced style recalculation.
   it('an entry makes the watch read no page color; a style added beside the head still turns the icon\'s numbers dark', async () => {
     await p.evaluate(() => {
       const real = window.getComputedStyle
@@ -235,7 +233,6 @@ describe('Adjustable Grid Labels\' Dark Page watch', { concurrency: false }, () 
       style.id = 'planted-dark-page'
       document.documentElement.appendChild(style)
     })
-    // The text is set in a later step, as Dark Page does when its color changes.
     await p.evaluate(() => { document.getElementById('planted-dark-page').textContent = 'body { --dark-page-color: #000000 }' })
     assert.equal(await settle(ink, 'rgb(42, 42, 42)'), 'rgb(42, 42, 42)')
   })

@@ -1,10 +1,9 @@
 import { savedHex } from '../../lib/color-math.js'
 import { readTable, pasteReaders, copiedTable } from '../../lib/settings-table.js'
 
-// The page color: its default, its swatches, and how it is saved, read, copied and pasted. The one decision about the saved setting.
 export const DATA_KEY = 'DarkPage_color'
 export const DEFAULT_COLOR = '#000000'
-// The dialog's six swatches: black and five dark colors of distinct hue, each dark enough that the page takes light text.
+// Black and five dark colors of distinct hue, each dark enough that the page takes light text.
 export const PAGE_SWATCHES = [
   { name: 'Black', color: DEFAULT_COLOR },
   { name: 'Navy', color: '#14264d' },
@@ -28,7 +27,7 @@ export const readPageColor = (store) => readTable(SETTING_ROWS, store).color
 // Framework keeps its saved data in localStorage under `<Framework.LocalDataPrefix>_<name>` (`makeDataKey`), a color as
 // the plain string: the live checks in the `at document-start` block of `live/dark-page/dark-page.live.mjs` fail if SudokuPad changes either.
 export const LOCAL_DATA_KEY = `svencodes_${DATA_KEY}`
-// The saved color read straight from storage, for when Framework does not exist yet. Throws when storage is blocked.
+// Read straight from storage, for when Framework does not exist yet. Throws when storage is blocked.
 /** @param {Pick<Storage, 'getItem'>} storage */
 export const earlyColor = (storage) => savedHex(storage.getItem(LOCAL_DATA_KEY)) ?? null
 

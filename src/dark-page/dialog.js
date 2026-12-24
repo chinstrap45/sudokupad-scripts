@@ -9,7 +9,7 @@ const DIALOG_STYLE_ID = `${DIALOG_ID}-style`
 const INPUT_ID = `${CLASS_PREFIX}input`
 const SWATCH_CLASS = `${CLASS_PREFIX}swatch`
 const CUSTOM_CLASS = `${CLASS_PREFIX}custom`
-// One row of six swatches and Custom… (not the three-column palette of lib/color-block.js, which carries a pulldown above it), the marked one ringed. The page behind the dialog is the preview, so the dialog holds only the swatches. The color input lies unseen over the Custom… box, so a press on the box is a press on the input and opens the browser's picker.
+// One row of six swatches and Custom… (lib/color-block.js's three-column palette carries a pulldown). The page behind is the preview. The color input lies unseen over Custom…, so a press on the box opens the browser's picker.
 const DIALOG_CSS = [
   `#${DIALOG_ID} .${CLASS_PREFIX}color-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 6px 0; position: relative; }`,
   `#${DIALOG_ID} .${CLASS_PREFIX}color-label { display: block; }`,
@@ -22,7 +22,7 @@ const DIALOG_CSS = [
 ].join('\n')
 
 /**
- * The Page color dialog, as a function that opens it. `page` is the page's own color: `color()` is the one in force, `show(color)` paints one without saving it, `save(color)` keeps it.
+ * Returns a function that opens the Page color dialog. `page`: `color()` is the color in force, `show(color)` paints one without saving it, `save(color)` keeps it.
  * @param {{ guard: any, script: { name: string, version: string }, dialogs: any, entry: any, feature: any, store: any, page: { color: () => string, show: (color: string) => void, save: (color: string) => void } }} context
  */
 export function createColorDialog ({ guard, script, dialogs, entry, feature, store, page }) {
@@ -41,7 +41,7 @@ export function createColorDialog ({ guard, script, dialogs, entry, feature, sto
       styleId: DIALOG_STYLE_ID,
       css: DIALOG_CSS,
       changed: () => picked !== page.color(),
-      // However the dialog closes (Save, Cancel, Escape), the page goes back to the saved color; a Save has already made it the saved one.
+      // However the dialog closes, the page goes back to the saved color; a Save has already made the pick the saved one.
       onClosed: () => page.show(page.color()),
       snapshot: snapshotSave,
       feature: entry,
@@ -76,7 +76,6 @@ export function createColorDialog ({ guard, script, dialogs, entry, feature, sto
       preview()
     }
     preview()
-    // One listener for the swatches; a press on Custom… lands on the color input, which opens the picker itself.
     body.addEventListener('click', entry.bind((event) => {
       const swatch = /** @type {HTMLElement} */ (event.target).closest(`.${SWATCH_CLASS}`)
       if (swatch) show(/** @type {HTMLElement} */ (swatch).dataset.color)

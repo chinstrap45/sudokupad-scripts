@@ -1,6 +1,4 @@
-// Waits for the shared box to quiet before live files run (#1332). The merge gate's live waits (attack 78's #control-pen, the Clear all dialog) failed only at
-// 1-minute load 16-33 on a 32-core box, and passed alone at head and base. Chris's ruling (2026-12-01): wait for load, never scale `--test-concurrency`
-// (`node-test.js` keeps #1090's cap). Under LOAD_LIMIT the run starts at once; after MAX_WAIT_MS it runs anyway and says so.
+// Waits for the shared box to quiet before live files run. The merge gate's live waits (attack 78's #control-pen, the Clear all dialog) failed only at 1-minute load 16-33 on a 32-core box, and passed alone at head and base. Chris's ruling (2026-12-01): wait for load, never scale `--test-concurrency` (`node-test.js` keeps its cap). Under LOAD_LIMIT the run starts at once; after MAX_WAIT_MS it runs anyway and says so.
 import { loadavg } from 'node:os'
 import { setTimeout as delay } from 'node:timers/promises'
 

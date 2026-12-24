@@ -1,4 +1,4 @@
-// SudokuPad's pause dialog blurs the grid (`body.overlay-visible`); the notes blur with it and take no pointer, so a note cannot give the solve away.
+// SudokuPad's pause dialog blurs the grid (`body.overlay-visible`); the notes must blur with it, so a note cannot give the solve away.
 import { after, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import * as textAnywhere from './text-anywhere-fixtures.mjs'
@@ -89,7 +89,6 @@ describe('Text Anywhere\'s notes while SudokuPad is paused', { concurrency: fals
     assert.equal(await pointerTakers(), 0, 'the open note takes no press while paused')
     await closePauseDialog(p, 'Resume')
     assert.equal(await settle(layerBlurred, false), false, 'sharp after Resume')
-    // The click on the dialog's button takes the caret, which finishes the note as any press elsewhere does; the text is kept.
     assert.deepEqual(await textAnywhere.texts(p), ['r3c4 = 7!', 'fixed'])
     assert.deepEqual((await textAnywhere.saved(p)).map((n) => n.text), ['r3c4 = 7!', 'fixed'])
     assert.deepEqual(errors, [])

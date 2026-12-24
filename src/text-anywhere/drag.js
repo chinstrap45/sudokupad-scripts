@@ -6,8 +6,8 @@ export const NUDGE_PX = 1
 export const NUDGE_SHIFT_PX = 10
 export const NUDGE_MAX_PX = 8
 export const NUDGE_SHIFT_MAX_PX = 40
-// Dragging a note pulls it onto the grid and the other notes. On one axis the dragged note's box spans `lo`..`hi` in screen pixels and its selection outline's line
-// lies `reach` past it. The nearest target within SNAP_PX gives the `shift` and the `guide`, where the outline then lies: the grid's `lines` for the outline's line
+// On one axis the dragged note's box spans `lo`..`hi` in screen pixels and its selection outline's line lies `reach` past it.
+// The nearest target within SNAP_PX gives the `shift` and the `guide`, where the outline then lies: the grid's `lines` for the outline's line
 // (or a cell's middle for the box's middle), or one of `others`' `{ lo, hi }` boxes for the same edge or middle. A tie goes to the first target found, a cell's.
 export const SNAP_PX = 4
 export const CELL_UNITS = 64

@@ -21,7 +21,6 @@ test('Pen Tool Extras keeps its saved pen values, its one color-character map, i
   const growingBefore = MARK_VALUES_BEFORE.filter((v) => v !== '5' && v !== '6')
   assert.deepEqual(growing.split(', ').map((s) => /pen-(\w+)$/.exec(s)[1]).slice(0, growingBefore.length), growingBefore)
 
-  // One color-character map: each pen page's characters answer from it, and a reverse direction character is no pen of its own.
   const { PEN_PAGES, penPageOf, penNumber, arrowLineWayOf, directionCharOf, lineIdentityOf } = extras
   PEN_PAGES.forEach((page, index) => page.chars.forEach((char, i) => {
     assert.equal(penPageOf(char), index, char)
@@ -35,7 +34,7 @@ test('Pen Tool Extras keeps its saved pen values, its one color-character map, i
     assert.equal(lineIdentityOf(back), char, `${back} draws the line of ${char}`)
   }))
 
-  // Marks in the settings table: one row under the old key, read through the old circle names, saved like every other row.
+  // The marks row keeps the old key and is read through the old circle names.
   const { SETTINGS, readSettings } = extras
   assert.equal(SETTINGS.marks.key, 'EdgeMarks_marks')
   assert.deepEqual(extras.draftWithBox({ marks: SETTINGS.marks.fallback }, 'marks.x', false).marks, { ...SETTINGS.marks.fallback, x: false }, 'a marks box writes the table\'s row')
@@ -43,7 +42,7 @@ test('Pen Tool Extras keeps its saved pen values, its one color-character map, i
   const store = fakeStore(saved)
   const kept = store.data
   const loaded = readSettings(store).marks
-  // Saved before the Cell row (#479): its three boxes read as ticked.
+  // Saved before the Cell row: its three boxes read as ticked.
   assert.deepEqual(loaded, { x: true, directions: true, circle: false, cornerX: true, cornerCircle: false, cellCircle: true, cellCross: true, cellDot: true })
   saveRow(store, SETTINGS.marks, { ...loaded, circle: true, cornerCircle: true })
   assert.equal('EdgeMarks_marks' in kept, false, 'every box ticked removes the key')
@@ -51,7 +50,6 @@ test('Pen Tool Extras keeps its saved pen values, its one color-character map, i
   saveRow(store, SETTINGS.marks, { ...SETTINGS.marks.fallback, directions: false })
   assert.deepEqual(kept.EdgeMarks_marks, { ...SETTINGS.marks.fallback, directions: false }, 'one unticked writes the key')
 
-  // The Pen Tool Extras editor carries no inline style and Auto Color Cells' editor only its swatch colors.
   const state = /** @type {Parameters<typeof extras.renderEditor>[0]} */ (/** @type {unknown} */ ({ colors: SUDOKUPAD_PEN_COLORS, preset: 'sudokupad', presets: ['sudokupad'], missing: [], ...extras.settingDefaults(), off: [] }))
   assert.deepEqual(inlineStyles(extras.renderEditor(state)), [])
   const colorOf = (key) => ['#ff0000', '#00ff00', '#0000ff'][Number(key)]

@@ -53,7 +53,7 @@ declare const PuzzleLoader: any
 // SudokuPad's replay codec: Puzzle History reads a saved progress's replay with `Replay.decode`, which gives `{ actions: string[] }`.
 declare const Replay: any
 
-// SudokuPad's puzzle tools and renderer, which Puzzle History draws a board's picture with.
+// SudokuPad's puzzle tools and renderer, which Puzzle History's pictures and UI Tweaks' minimap draw a board with.
 declare const PuzzleTools: any
 declare const SvgRenderer: any
 
@@ -61,7 +61,7 @@ declare const SvgRenderer: any
 declare const ToolPen: { tool: any }
 declare const ToolLetter: { tool: any }
 
-// Tampermonkey's. No script reads GM_info, which is absent without Tampermonkey; Puzzle History is granted the four storage calls.
+// Tampermonkey's. No script reads GM_info, which is absent without Tampermonkey.
 declare const GM_info: any
 
 // Tampermonkey's storage for one script, which `@grant` gives Puzzle History.

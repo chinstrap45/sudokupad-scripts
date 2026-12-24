@@ -1,5 +1,3 @@
-// Live attacks 76 to 78 (#628, from #590).
-// Clicks, drags and keys are real input; the display changes are Chromium's own emulation.
 import { afterEach, beforeEach, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { assertNoCrash, openWithAllScripts, reloadWithScripts } from './all-scripts.mjs'
@@ -15,8 +13,7 @@ const TIMED = process.env.LIVE_TIMING === '1'
 const FULLSCREEN_BUTTON = 'button[data-control="fullscreen"]'
 const WINDOW = { width: 1200, height: 900 }
 const SCREEN = { width: 1600, height: 1000 }
-// The most a note's left or top may sit off a whole device pixel: Text Anywhere puts a released note on whole device pixels, and the browser's layout
-// rounds to 1/64 of a CSS pixel, up to 0.03 device pixels at a ratio of 2. A note drawn soft sits half a pixel off.
+// The browser's layout rounds to 1/64 of a CSS pixel, up to 0.03 device pixels at a ratio of 2; a note drawn soft sits half a pixel off.
 const CRISP_EPSILON = 0.05
 const ACTION_BUDGET_MS = 3000
 
@@ -28,18 +25,15 @@ describe('attacks on the display and scale', { concurrency: false }, () => {
     ;({ context, p, errors } = await openWithAllScripts(browser()))
     await startEvidence(context, evidenceDir())
   })
-  // A red test leaves a screenshot and a trace in LIVE_EVIDENCE_DIR, which the watch sets (#1211).
   afterEach(async (t) => {
     await finishEvidence(context, p, evidenceDir(), t.name, /** @type {import('node:test').TestContext & { passed: boolean }} */ (t).passed)
     await context?.close()
   })
 
   const rowLine = (row) => mouseDrag(p, [[row + 0.5, 1.5], [row + 0.5, 4.5]])
-  // The pen lines drawn, without Text Anywhere's undo marks: a note placed or moved sends one, which draws nothing and is redrawn last in the pen layer.
   const penEntries = async (/** @type {import('playwright').Page} */ page) => withoutUndoMarks(await allPenEntries(page), textAnywhere.UNDO_MARK_PEN)
   const penBoxes = () => p.evaluate((pen) => [...document.querySelectorAll('#cell-pen .cell-pen')].filter((g) => !g.classList.contains(`pen-${pen}`)).map((g) => Object.values(g.getBoundingClientRect().toJSON()).map((v) => Math.round(v * 10) / 10)), textAnywhere.UNDO_MARK_PEN)
-  // Two steps, about 1.3 px a ms at a frame each, past Text Anywhere's SNAP_MAX_SPEED, so the move is never pulled to a grid line: a pull
-  // depends on how near a line the note falls, which any change in the board's size moves, and would keep the note from coming back.
+  // Two steps, about 1.3 px a ms, past Text Anywhere's SNAP_MAX_SPEED: a pull to a grid line depends on the board's size and would keep the note from coming back.
   const dragBetween = async (/** @type {number[]} */ [x0, y0], /** @type {number[]} */ [x1, y1]) => {
     await p.mouse.move(x0, y0)
     await p.mouse.down()
@@ -71,7 +65,6 @@ describe('attacks on the display and scale', { concurrency: false }, () => {
       assert.deepEqual(await penBoxes(), boxes, `${ratio}: every pen line is drawn where it was, at the same size`)
       await pickTool(p, 'textanywhere')
       assert.deepEqual(await textAnywhere.noteInCells(p, '15'), [4.5, 4.5], `${ratio}: the note is where it was`)
-      // A note at rest is where its click put it, on a fraction of a pixel at any ratio, ratio 1 too; a note moved at this ratio lands on whole device pixels of it, and moves back to its place.
       const there = await textAnywhere.middleAt(p, await gridPoint(p, [4.5, 4.5]))
       const away = [there[0] + 37, there[1] + 23]
       for (const [from, to] of [[there, away], [away, there]]) {
@@ -125,7 +118,6 @@ describe('attacks on the display and scale', { concurrency: false }, () => {
     await pickTool(p, 'textanywhere')
     assert.equal((await textAnywhere.texts(p)).length, NOTE_COUNT, `${NOTE_COUNT} notes are drawn`)
 
-    // A grid full of pen lines: a line along every row and every column, the first segment of each pen page's color.
     await pickTool(p, 'pen')
     await fillWithPenLines(p)
     const lines = await penDrawnCount(p)
@@ -135,18 +127,16 @@ describe('attacks on the display and scale', { concurrency: false }, () => {
     const timed = async (name, act, done) => {
       const started = Date.now()
       await act()
-      // The result is the gate: it waits out a loaded box. The time is measured, and decides only under LIVE_TIMING=1 (live/README.md § Time budgets).
+      // The time decides only under LIVE_TIMING=1 (live/README.md § Time budgets): the result wait is the gate on a loaded box.
       assert.equal(await settle(done, true, RESULT_WAIT_MS, RESULT_WAIT_MS), true, `${name} shows its result`)
       times[name] = Date.now() - started
       if (TIMED) assert.equal(times[name] < ACTION_BUDGET_MS, true, `${name} takes ${times[name]} ms, over the ${ACTION_BUDGET_MS} ms budget`)
     }
 
-    // Draw a pen line on the full grid, along a diagonal no row or column line covers, then undo it.
     const entriesBefore = (await penEntries(p)).length
     await timed('draw a pen line', () => drawDiagonalLine(p), async () => (await penEntries(p)).length > entriesBefore)
     await timed('undo the pen line', () => p.click('#control-undo'), async () => (await penEntries(p)).length === entriesBefore)
 
-    // Draw a note among the 200, and move one by a cell.
     await pickTool(p, 'textanywhere')
     await timed('draw a note', async () => {
       await p.mouse.click(...await gridPoint(p, [8.8, 0.3]))

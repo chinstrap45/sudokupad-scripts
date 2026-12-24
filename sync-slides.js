@@ -1,8 +1,6 @@
 'use strict'
-// Run after editing site/slideshows.json: node sync-slides.js
-// site/slideshows.json is the one source of every slideshow's pictures, alt text and captions. This rewrites each
-// `<!-- slideshow:id -->` ... `<!-- /slideshow:id -->` block in the pages of site/ from it, so the first slide and its caption
-// show with scripting off.
+// Run after editing site/slideshows.json, the one source of every slideshow's pictures, alt text and captions: node sync-slides.js
+// It rewrites each `<!-- slideshow:id -->` ... `<!-- /slideshow:id -->` block in the pages of site/, so the first slide and its caption show with scripting off.
 const fs = require('node:fs')
 const path = require('node:path')
 const { SITE_DIR, pictureAddress, runOnSite } = require('./site-pages.js')

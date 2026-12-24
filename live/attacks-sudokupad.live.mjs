@@ -1,4 +1,3 @@
-// Live attacks on SudokuPad itself with all the scripts loaded (#590, attacks 49-54 and 56).
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { attack, cellsState, emptyCells, flushSave, noteCount, NOTES, NOTICE_BAR, openWithAllScripts, reloadWithScripts, rowCol, rulesScroll, rulesWidth, setLongRules } from './all-scripts.mjs'
@@ -71,7 +70,7 @@ describe('SudokuPad-level attacks', { concurrency: 4 }, () => {
     assert.equal(await labelOn(p), 'On', 'Auto Color Cells kept its mode')
   }))
 
-  // #590: after undoing back to the start the puzzle state equals the start; Auto Color Cells' colors are part of the history, so the givens are uncolored while the button reads On.
+  // Auto Color Cells' colors are part of the history, so after undoing to the start the givens are uncolored while the button reads On.
   it('50 Undo back to the start gives the starting state', { todo: '#606' }, () => attack(browser(), async (p) => {
     const start = await cellsState(p)
     await fillBoard(p, start)
@@ -107,7 +106,7 @@ describe('SudokuPad-level attacks', { concurrency: 4 }, () => {
     await flip()
     assert.deepEqual(await values(), before.map((v) => !v), 'the settings flipped')
     await reloadWithScripts(p)
-    // Pen Tool Extras turns the pen tool back on at start; the others stay flipped.
+    // Pen Tool Extras turns the pen tool back on at start.
     assert.deepEqual(await values(), before.map((v, i) => read[i] === 'toolpen' ? true : !v), 'the flipped settings survived the reload')
     await p.locator('#control-pen').waitFor({ state: 'visible' })
     assert.equal(await p.evaluate(() => document.body.classList.contains('setting-flipkeypad')), true, 'Keypad Flipped shows')
@@ -132,7 +131,7 @@ describe('SudokuPad-level attacks', { concurrency: 4 }, () => {
     for (const [name, button, selectors] of PANELS) {
       await p.click(button)
       for (const sel of selectors) await p.locator(sel).waitFor({ state: 'visible' })
-      // The reference sizes are read once the layout holds: the rules refit lands a moment after the panel opens, and a size read before it is not the one to come back to.
+      // Read once the layout holds: the rules refit lands a moment after the panel opens.
       const roomy = await stable(() => boxes([...selectors, CBD_BUTTON]))
       assert.equal(await settle(() => rulesScroll(p), false), false, `${name}: the rules do not scroll at 1200x900`)
       const roomyWidth = await stable(() => rulesWidth(p))
@@ -159,7 +158,6 @@ describe('SudokuPad-level attacks', { concurrency: 4 }, () => {
       const before = await penEntries(p)
       await draw(p, ratio > 1 ? 2 : 5)
       assert.equal((await penEntries(p)).length > before.length, true, `a pen line was drawn at ${ratio}`)
-      // A cell of its own each time, so the second note is not on the first.
       const at = ratio > 1 ? [4.5, 4.5] : [7.5, 7.5]
       const point = await gridPoint(p, at)
       await placeNote(p, at, '9')
@@ -172,7 +170,7 @@ describe('SudokuPad-level attacks', { concurrency: 4 }, () => {
 
   // SudokuPad's own saves throw an uncaught error on a page whose whole localStorage is blocked, with no script loaded, and its
   // settings save does too, which the harness's `ready` needs. So the keys the scripts save under throw, and SudokuPad's own
-  // (including `PenColor_pen` and `PenColor_colors`, which Pen Tool Extras only reads) do not.
+  // (including `PenColor_pen` and `PenColor_colors`) do not.
   it('56 Blocked storage: every script loads, says what it could not save, and keeps working', async () => {
     const SAVED = [
       ['color-by-digit', 'saved settings'], ['dark-page', 'saved color'], ['auto-rules-resizer', 'saved max size'], ['auto-rules-resizer', 'saved sizing'],
@@ -206,7 +204,6 @@ describe('SudokuPad-level attacks', { concurrency: 4 }, () => {
       assert.equal((await penEntries(p)).length > 0, true, 'a pen line was drawn')
       await placeNote(p, [2.5, 2.5], '4')
       assert.equal(await noteCount(p), 1, 'a note was placed')
-      // The saved On mode cannot be read here, so Auto Color Cells starts off, as on a fresh install, and the press turns it on.
       await p.click(CBD_BUTTON)
       assert.equal(await settle(() => labelOn(p), 'On'), 'On', 'Auto Color Cells turned coloring on')
       await openScriptDialog(p, 'Auto Rules Resizer', MAX_WIDTH_INPUT)

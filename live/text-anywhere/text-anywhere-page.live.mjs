@@ -10,7 +10,6 @@ import { boxOpen, finishNote, gridPoint } from '../board.mjs'
 const { DIALOG, TEXT_BOX, TEXTS } = textAnywhere
 // A real mouse lands on whole page pixels, and a note's place is rounded to a hundredth.
 const NEAR_PX = 1.5
-// In cells from the grid's top left: the on-board note's spot, at r3c3.
 const ON_AT = [2.5, 2.5]
 // What 0.17.0 saved: a note at the middle of r3c3, in board units of 64 to a cell.
 const OLD_NOTE = { kind: 'text', color: 1, size: 20, opacity: 100, text: 'old', at: [160, 160] }
@@ -158,7 +157,6 @@ describe('Text Anywhere\'s notes off the board', { concurrency: false }, () => {
     assert.deepEqual(await stable(() => noteInCells('G')), cells)
   })
 
-  // A scroll writes no attribute of the board or its parents, and the notes' layer stays on the window.
   it('after the page scrolls, with no resize and no style written, an on-board note stays over its cells', async () => {
     const cells = await noteInCells('G')
     // A tall block past the page's end, added to the body (a child, so no attribute of the board's parents is written).
@@ -230,7 +228,6 @@ describe('Text Anywhere\'s notes off the board', { concurrency: false }, () => {
     assert.equal(note.box.length, 2)
     assert.equal(note.fixed, undefined)
     assert.notDeepEqual(note.at, before, 'saved where it was drawn, inside the window')
-    // The saved point is the drawn one: a wider window, which would have shown the dropped point past the old edge, leaves the note beside the same cells.
     const cells = await noteInCells('N')
     await p.setViewportSize({ width: 1600, height: 900 })
     assert.deepEqual(await stable(() => noteInCells('N')), cells, 'the note stays where it was drawn when the window widens')

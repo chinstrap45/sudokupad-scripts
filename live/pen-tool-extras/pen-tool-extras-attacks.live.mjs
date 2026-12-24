@@ -16,9 +16,8 @@ const OPACITY = '#pen-tool-extras-opacity'
 const THICKNESS_LIMITS = { min: 1, max: 16 }
 const OPACITY_LIMITS = { min: 20, max: 100 }
 const DIALOG_THICKNESS = `${EXTRAS_EDITOR} input[data-setting="thickness"]`
-// The pen tool's three pages of nine colors, and the columns a line on each page takes in a row of its own.
 const PAGES = /** @type {[values: string, col: number][]} */ ([[PAGE_ONE, 0], [PAGE_TWO, 3], [PAGE_THREE, 6]])
-// The cell mark values in cycle order: circle, cross, dot, then empty.
+// circle, cross, dot
 const CELL_CYCLE = ['5', '6', 'z']
 const CELL = [4, 4]
 
@@ -81,7 +80,6 @@ describe('attacks on Pen Tool Extras', { concurrency: false }, () => {
       assert.deepEqual(await settle(marks, want), want, `the cycle reaches ${JSON.stringify(want)}`)
       assert.equal(await settle(() => penDrawnCount(p), want.length), want.length, 'what is drawn follows')
     }
-    // Four steps forward; each undo goes one step back along the cycle.
     for (const want of [['z'], ['6'], ['5'], []]) {
       await p.click('#control-undo')
       assert.deepEqual(await settle(marks, want), want, `undo reaches ${JSON.stringify(want)}`)
@@ -112,7 +110,7 @@ describe('attacks on Pen Tool Extras', { concurrency: false }, () => {
   it('attack 38: change the line mode through all three mid-solve, with a line drawn after each', async () => {
     await goToPenPage(p, PAGE_ONE)
     await p.locator('.tool-pen button[data-key="1"]').click()
-    // Center lines run from cell middle to cell middle; `edgeonly` snaps a drag's ends to the cell corners.
+    // `edgeonly` snaps a drag's ends to the cell corners.
     const lines = {
       both: [[0.5, 0.5], [0.5, 2.5]],
       centeronly: [[2.5, 0.5], [2.5, 2.5]],
@@ -123,7 +121,7 @@ describe('attacks on Pen Tool Extras', { concurrency: false }, () => {
       await mouseDrag(p, points)
       assert.equal(await settle(async () => (await penEntries(p)).length > before, true), true, `a line is drawn in mode ${await lineMode()}`)
     }
-    // A fresh page has no mode set yet, which draws as Center and edge.
+    // A fresh page has no mode set, which draws as Center and edge.
     assert.equal(await lineMode(), null, 'a fresh page has no line mode set')
     await drawIn(lines.both)
     for (const want of ['centeronly', 'edgeonly']) {

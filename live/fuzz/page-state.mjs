@@ -24,16 +24,14 @@ const NOTE_BUSY = `${SELECTION}, ${TEXT_BOX}`
 const COLOR_BUTTON_TITLE = /^Auto Color Cells: (\w+)$/
 // Every key `storedMode` reads: the mode (under the ticks' key), what was saved before it, and the profiles and groups that tell an old install.
 const MODE_KEYS = [COLOR_BY_DIGIT_MODE_KEY, 'ColorByDigit_mode', 'ColorByDigit_auto', PROFILES_KEY, 'ColorByDigit_groups']
-// Auto Rules Resizer refits 100 ms after the last resize, and the rules are read once they fit or this long has passed: a wait on a condition, so a slow box
-// reads the finished fit, and a pane that never fits is still read and reported.
+// Auto Rules Resizer refits 100 ms after the last resize; the rules are read once they fit or this long has passed, so a slow box reads the finished fit and a pane that never fits is still read and reported.
 const RULES_FIT_MS = 2000
 
 const readDom = ({ pickPrefix, colorByDigitButton, texts, seenTexts, boxedTexts, boxKey, profilesKey, sizingKeyPrefix, expectRules, penToolName, noteToolName, noteBackground, noteBusy, keypad, ownColorVar, modeKeys }) => {
   const puzzle = Framework.app.puzzle
   const rootVar = (name) => window.getComputedStyle(document.documentElement).getPropertyValue(name).trim()
   const colorVars = (prefix) => Array.from({ length: 9 }, (_, i) => rootVar(`${prefix}${i + 1}`))
-  // Read where the player reads them. A pen's page shows only while the pen tool is current: `ToolPen.tool.selectedColor` is undefined until the tool first opens and the line mode holds its default until then.
-  // Text Anywhere's panel follows a note that is selected or open instead of the next note's, so it is read with none.
+  // Read where the player reads them. `ToolPen.tool.selectedColor` is undefined until the pen tool first opens and the line mode holds its default until then, so the pen is read only while its tool is current. Text Anywhere's panel follows a selected or open note, so it is read with none.
   const tool = Framework.app.tool
   const noteBoxOpen = document.querySelector(noteBusy)
   const noteLooksOf = () => {
@@ -57,14 +55,13 @@ const readDom = ({ pickPrefix, colorByDigitButton, texts, seenTexts, boxedTexts,
     ownFontPx = parseFloat(window.getComputedStyle(bare).fontSize)
     bare.remove()
   }
-  // The `data` of the saved row whose key starts with `prefix` (`{ v, data }`, under a key of the puzzle's own), or null when none is saved.
+  // The saved row is `{ v, data }` under a key of the puzzle's own; null when none is saved.
   const savedData = (prefix) => {
     const key = Object.keys(window.localStorage).find((k) => k.replace(/^svencodes_/, '').startsWith(prefix))
     return key ? JSON.parse(window.localStorage.getItem(key)).data : null
   }
   // The puzzle's saved sizing, whose `nudgePx` is the font offset the A buttons keep; none saved is 0.
   const fontOffsetPx = savedData(sizingKeyPrefix)?.nudgePx ?? 0
-  // The puzzle's saved pick, `{ row, col }`.
   const pick = savedData(pickPrefix)
   const numberingPick = pick ? { ...pick, rows: puzzle.rows, cols: puzzle.cols } : null
   return {

@@ -5,7 +5,7 @@ const assert = require('node:assert/strict')
 const { DARK_PAGE_COLOR_VAR } = require('../lib/page-style-watch.js')
 const { createNoteView } = require('../src/text-anywhere/note-view.js')
 
-// #1926: every probe element readRootColor adds makes the browser work out the page's styles, so reading the pen colors on every zoom step and pan step was slow on a big board.
+// Every probe element readRootColor adds makes the browser work out the page's styles, so reading the pen colors on every zoom and pan step was slow on a big board.
 function pageWithProbes () {
   const page = { probes: 0, darkColor: '#000000' }
   const scope = /** @type {any} */ (globalThis)

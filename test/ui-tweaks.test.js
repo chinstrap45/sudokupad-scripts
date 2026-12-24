@@ -136,7 +136,6 @@ test('letterKeyHandlers returns null when there is no Tab binding to the toggle,
   }
 })
 
-// What setLetterModeUnder passes to SudokuPad's own setLetterMode, and the tool it leaves.
 function switched (options, tool, ...args) {
   const passed = []
   setLetterModeUnder(options, tool, (...given) => passed.push(given), ...args)
@@ -291,7 +290,7 @@ test('Digit pad size is gone (#1730): a saved UiTweaks_digitPad is read by nothi
   assert.equal(JSON.parse(copiedSettings(store)).UiTweaks_digitPad, undefined)
 })
 
-// SudokuPad's Large Puzzle UI feature as far as the wrap reads it: its bound handlers are own properties, `zoomLevel` and `panPos` its state.
+// SudokuPad's Large Puzzle UI feature keeps its bound handlers as own properties.
 function fakeLargePuzzle (zoomLevel, zoomsTo = zoomLevel) {
   const calls = []
   const feature = {
@@ -515,7 +514,6 @@ test('buildCss: Halo strength is the opacity of the halo layer\'s group, never o
   assert.ok(buildCss({ ...DEFAULT_OPTIONS, markHalo: 4 }).includes(`${opacity}0.7; }`))
 })
 
-// Each percent option, its sizes, and a size it does not list.
 const SIZE_ROWS = [
   { name: 'digitSize', key: 'UiTweaks_digitSize', sizes: DIGIT_SIZES, unlisted: 131 },
   { name: 'centerMarkSize', key: 'UiTweaks_centerMarkSize', sizes: MARK_SIZES, unlisted: 152 },
@@ -589,7 +587,6 @@ test('centerMarkScale: every count from 1 to 10, in Chrome and Firefox, with and
         assert.ok(widths[count] * scale <= CELL_WIDTH, `${count} digits at ${size}% (large ${large}, Firefox ${firefox}): ${widths[count] * scale} px is past the ${CELL_WIDTH} px cell`)
       }
       assert.equal(centerMarkScale(100, count, large, firefox), 1)
-      // The cap is the largest 0.01 step that fits, unless the step itself is smaller: one step more would spill.
       const top = centerMarkScale(150, count, large, firefox)
       assert.ok(top === 1.5 || widths[count] * (top + 0.01) > CELL_WIDTH, `${count} digits (large ${large}, Firefox ${firefox}): ${top} is not the largest scale that fits`)
     }
@@ -631,7 +628,6 @@ test('the * list names options of the Board text section, and matches the timing
   // Five halo sizes at two strengths, four digit sizes and three each of the two mark sizes.
   assert.equal(rows.length, 5 * 2 + 4 + 3 * 2)
   for (const [, label, size] of rows) assert.ok(ranges[names[label]].includes(Number(size)), `${label} ${size} is a step of its slider`)
-  // An option is starred when any of its choices adds more than 100 ms.
   const over = new Set(rows.filter(([, , , ms]) => Number(ms) > 100).map(([, label]) => names[label]))
   assert.deepEqual([...SLOW_OPTIONS].sort(), [...over].sort())
 })
@@ -642,7 +638,6 @@ test('sampleBoardSvg: five cells, each with a cell color (the given\'s included)
   for (const key of ['4', '8', '9', 'r', '3']) assert.match(svg, new RegExp(`var\\(--cell-color-${key},`))
   for (const cls of ['sample-given', 'sample-value', 'sample-label']) assert.equal((svg.match(new RegExp(`class="${cls}"`, 'g')) || []).length, 1, cls)
   assert.deepEqual(svg.match(/<text [^>]*data-count="\d+"/g).map((t) => t.match(/data-count="\d+"/)[0]), ['data-count="9"', 'data-count="4"'])
-  // SudokuPad places a corner mark by its own `.pm-N` rules, and under alt marks by `.cell-pencilmark[data-val]`, so the sample's marks take both.
   assert.deepEqual(svg.match(/class="sample-pencilmark[^"]*"[^>]*data-val="\d"/g).map((t) => [t.match(/class="([^"]*)"/)[1], t.match(/data-val="(\d)"/)[1]]),
     [0, 1, 2].map((i) => [`sample-pencilmark cell-pencilmark pm-${i}`, String(i + 1)]))
 })
@@ -667,7 +662,6 @@ test('sampleBoardSvg: Halo size Off has no halo and keeps the stroke; a size has
   assert.match(on, /#ui-tweaks-sample text \{ stroke: none !important; \}/)
   assert.ok(on.includes(`#ui-tweaks-sample .ui-tweaks-halo text, #ui-tweaks-sample .ui-tweaks-halo tspan { fill: ${HALO_COLOR} !important; fill-opacity: 1 !important; stroke: ${HALO_COLOR} !important; stroke-opacity: 1 !important; stroke-width: 6px !important; stroke-linejoin: round !important; stroke-linecap: round !important; paint-order: normal !important; }`), on)
   assert.ok(on.includes('#ui-tweaks-sample .ui-tweaks-halo { opacity: 0.85; }'), on)
-  // The halo layer holds a copy of every text and is drawn before all of them, after the cage and its total's box.
   const [before, layer, texts] = on.match(/^(.*)<g class="ui-tweaks-halo">(.*?)<\/g>(.*)<\/svg>$/s).slice(1)
   assert.equal(layer, texts)
   assert.doesNotMatch(before, /<text/)
@@ -682,7 +676,7 @@ test('sampleBoardSvg: the mark sizes are the rules buildCss gives the board, on 
     const scoped = line.replace(/\.cell-candidate/, '#ui-tweaks-sample .sample-candidate').replace(/\.cell-pencilmark/, '#ui-tweaks-sample .sample-pencilmark')
     assert.ok(sample.includes(scoped), scoped)
   }
-  // At 100% the page needs no rule, and the sample still sizes its marks: SudokuPad's 1.2rem and 1.1rem.
+  // 1.2rem and 1.1rem are SudokuPad's own mark sizes.
   assert.match(css({}), /#ui-tweaks-sample \.sample-candidate \{ font-size: calc\(1\.2rem \* 1\) !important; \}/)
   assert.match(css({}), /#ui-tweaks-sample \.sample-pencilmark \{ font-size: calc\(1\.1rem \* 1\) !important; \}/)
 })
@@ -734,7 +728,6 @@ test('colorPageCss: a key that is no CSS name is escaped', () => {
 
 const tens = (letter) => Array.from({ length: 10 }, (_, n) => `${letter}${n}`)
 
-// SudokuPad lowercases a color key as it paints a cell, and saves cells with `/` and `,` between keys, so the keys are lowercase and hold neither.
 test('addColorPage: each page takes ten unused keys, u0-u9, v0-v9, w0-w9, slot 0 transparent, nine different colors', () => {
   const stock = stockPalette()
   const one = addColorPage(stock)
@@ -808,7 +801,6 @@ test('samePalette: key order does not count; a color, a key or a page does', () 
   assert.equal(samePalette(one, { ...one, pages: stockPalette().pages }), false)
 })
 
-// The minimap (#1711)
 test('the minimap is off by default, in the bottom left corner at 200 px, and its size runs from 120 to 400', () => {
   assert.deepEqual([DEFAULT_OPTIONS.minimap, DEFAULT_OPTIONS.minimapCorner, DEFAULT_OPTIONS.minimapSize], [false, 'bottom-left', 200])
   assert.deepEqual([MINIMAP_SIZES[0], MINIMAP_SIZES.at(-1)], [120, 400])
@@ -840,7 +832,6 @@ test('the first-load marker is no option row: Copy settings leaves it out and an
 })
 
 const GRID = { rows: 9, cols: 9, cell: 64 }
-// A board 576 units square drawn 1152 px across with its top left at (100, 50), seen over the frame of the grid on a 200 px map.
 const GEOMETRY = { svgRect: { left: 100, top: 50, right: 1252, bottom: 1202 }, viewBox: { x: 0, y: 0, width: 576, height: 576 }, frame: gridFrame(GRID), size: { width: 200, height: 200 } }
 
 test('screenToMap and mapToScreen are each other\'s inverse, and the grid\'s corners are the map\'s', () => {
@@ -867,7 +858,6 @@ test('a box over a frame past the grid counts the frame\'s units', () => {
 test('panToCentre gives the pan that puts the pressed spot at the centre of the window', () => {
   const area = { left: 0, top: 40, right: 700, bottom: 500 }
   const pan = panToCentre(GEOMETRY, area, [10, -5], 100, 100)
-  // Pressing the spot at the centre of the board, 676, 626 on the screen, moves the board by the distance to the window's centre (350, 270), which is a pan of the other sign.
   assert.deepEqual(pan, [10 + 676 - 350, -5 + 626 - 270])
 })
 

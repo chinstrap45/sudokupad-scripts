@@ -74,7 +74,6 @@ interface RecordKind {
 // What a settings dialog calls of SudokuPad: Framework itself, or a guard's stand-in for it (`dialogsFor`, lib/sudokupad.js).
 type DialogFramework = Pick<SudokuPadFramework, 'settingGroups' | 'addGroup' | 'addSetting' | 'showDialog' | 'closeDialog'>
 
-// A settings dialog's Copy and Paste buttons.
 interface CopyPaste {
   copied (): string
   readers: Record<string, Reader>

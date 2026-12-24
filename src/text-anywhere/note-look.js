@@ -31,7 +31,6 @@ export const noteBackdrop = (middle, board) => inBox(middle, board) ? PAGE_BACKG
 // WCAG 2.2 SC 1.4.3, the contrast text is read at.
 const MIN_CONTRAST = 4.5
 
-// `own` shaded to read on `behind` at MIN_CONTRAST (lib `shadeToContrast`). null where `own` reads already, or either color cannot be read.
 /**
  * @param {string} own
  * @param {string} behind
@@ -47,7 +46,7 @@ export function readableShade (own, behind) {
 /**
  * @param {string} own
  * @param {string} behind
- * @param {boolean} [isDefaultColor] true for a note in DEFAULT_COLOR
+ * @param {boolean} [isDefaultColor]
  */
 export function offBoardInk (own, behind, isDefaultColor = false) {
   const [ink, light, ground] = [own, LIGHT_TEXT, behind].map(parseColor)

@@ -10,7 +10,6 @@ const SPOT = [4.5, 4.5]
 const OTHER = [1.5, 1.5]
 // A note opened and given blank lines after its text: they go when it closes, so its closed box is shorter than the open one the press lands on.
 const TALL = [7.5, 1.5]
-// A press this far outside the open note's box is on its edge: inside the hit margin, outside the box.
 const EDGE_PX = 2
 const GROW_PX = 80
 const DRAG_PX = 64
@@ -43,7 +42,6 @@ describe('Text Anywhere\'s drag on the note being edited', { concurrency: false 
     await textAnywhere.reloadOnTextAnywhere(p)
     await p.mouse.click(...await gridPoint(p, SPOT))
     await p.keyboard.type('hello world')
-    // Taller than its text, so there is empty space inside it.
     const [handle] = await p.locator(HANDLES).evaluateAll((all) => all.map((e) => e.getBoundingClientRect().toJSON()).sort((a, b) => b.x + b.y - a.x - a.y))
     const from = middleOf(handle)
     await dragTo(from, [from[0] + GROW_PX, from[1] + GROW_PX])

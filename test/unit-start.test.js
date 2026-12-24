@@ -5,10 +5,8 @@ const fs = require('node:fs')
 const os = require('node:os')
 const path = require('node:path')
 const { startScript, withScript, withoutPath } = require('./unit-start.js')
-// SudokuPad's `Framework` is the one global these tests stand in for.
 const pageGlobals = /** @type {{ Framework?: { name: string } }} */ (global)
 
-// A throwaway script that records the Framework it saw and warns once, so a test can watch the helper start it and clean up.
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'unit-start-'))
 const file = path.join(dir, 'probe.user.js')
 fs.writeFileSync(file, "globalThis.probeSaw = (globalThis.probeSaw || []).concat(String(globalThis.Framework && globalThis.Framework.name)); console.warn('probe: hello')\n")

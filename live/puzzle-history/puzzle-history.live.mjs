@@ -1,6 +1,4 @@
-// Puzzle History on the recorded SudokuPad: the copy survives a cleared site and the restore bar brings a puzzle back; and the dialog's
-// puzzle list, its tabs, search and sorts, with what the script records of each puzzle. Its puzzles carry an id of their own, since SudokuPad saves every puzzle without one under `progress_undefined`.
-// Tampermonkey's storage is stood in by `withGmStorage` (live/session.mjs), whose keys these checks leave alone when they clear the site.
+// The fixture puzzles carry an id of their own: SudokuPad saves every puzzle without one under `progress_undefined`.
 /* global Framework, PuzzleTools, requestAnimationFrame */
 import { describe, it } from 'node:test'
 import { anchor, estimate, lmdPage } from '../../test/lmd-page.js'
@@ -21,7 +19,6 @@ import { assertNoBar, WELCOME_BAR } from '../welcome-bar.mjs'
 /** @typedef {import('playwright').Page} Page */
 
 const BAR = '.puzzle-history-restore-bar'
-// Every given of the classic puzzle's solution but row 1, column 3.
 const CLASSIC_GIVENS_BUT_ONE = [...CLASSIC_SOLUTION].flatMap((digit, i) => i === 2 ? [] : [[Math.floor(i / 9), i % 9, Number(digit)]])
 const EMPTY_PAGE = 'https://sudokupad.app/puzzle-history-empty'
 const LMD_PAGE = 'https://logic-masters.de/Raetselportal/Raetsel/zeigen.php?id=000SYN'
@@ -31,7 +28,6 @@ const SHORT_ID = 'backupshortid'
 
 const browser = useBrowser()
 
-// A page with the two scripts on every load, and `open(id)`, which opens a built puzzle and gets it past Start Puzzle.
 /** @param {(tools: any) => Promise<unknown>} body @param {{ scripts?: import('../session.mjs').Script[], expectedSkips?: RegExp[] }} [options] */
 async function withPage (body, { scripts = ['puzzle-history.user.js', 'text-anywhere.user.js'], expectedSkips } = {}) {
   const context = await browser().newContext(PICTURE_CONTEXT)
@@ -63,7 +59,7 @@ const copiedReplay = async (p, name) => {
 }
 const digitAt = (p, row, col) => p.evaluate(([r, c]) => Framework.app.puzzle.cells.find((cell) => cell.row === r && cell.col === c).propGet('normal'), [row, col])
 
-// Leaves the puzzle, which SudokuPad saves and Puzzle History copies on the way out, then clears the site's data.
+// Leaves first: SudokuPad saves and Puzzle History copies on the way out.
 async function leaveAndClear (p) {
   await p.goto(EMPTY_PAGE)
   await p.evaluate((prefix) => Object.keys(window.localStorage).filter((key) => !key.startsWith(prefix)).forEach((key) => window.localStorage.removeItem(key)), GM_PREFIX)
@@ -74,9 +70,8 @@ async function typeDigit (p, row, col, digit) {
   await p.keyboard.press(digit)
 }
 
-// A digit whose move a reload or a reopened page keeps. When SudokuPad's timer was paused (a page that lost focus beside the others in Firefox) its replay starts with an
-// unpause, and SudokuPad's `Replay.fixReplay` drops a replay's last action when everything before it is an unpause or a selection, so a reload loses a single move. The
-// selection that follows the move is the last action instead. A check of the board's picture that never reloads uses `typeDigit`: a selection after the move changes what is drawn.
+// SudokuPad's `Replay.fixReplay` drops a replay's last action when only unpauses and selections precede it (a paused timer in an
+// unfocused Firefox page), so a reload loses a single move: a selection follows it. Picture checks that never reload use `typeDigit`.
 async function typeDigitKept (p, row, col, digit) {
   await typeDigit(p, row, col, digit)
   await clickCell(p, row, (col + 1) % 9)
@@ -85,7 +80,6 @@ async function typeDigitKept (p, row, col, digit) {
 const ROWS = `${PUZZLE_HISTORY_DIALOG} li a`
 const fileButton = (p, name) => p.locator(`${PUZZLE_HISTORY_DIALOG} .puzzle-history-search-row`).getByRole('button', { name })
 const openDialog = (p) => openScriptDialog(p, 'Puzzle History', PUZZLE_HISTORY_DIALOG)
-// Each row as [title, setter line, state, difficulty, date], an absent part being null. The difficulty is stars, so it reads by its accessible name.
 const rowTexts = (p) => p.locator(ROWS).evaluateAll((links) => links.map((link) =>
   ['title', 'setter', 'chip', 'difficulty', 'date'].map((part) => {
     const node = link.querySelector(`.puzzle-history-${part}`)
@@ -95,12 +89,10 @@ const titlesOf = async (p) => (await rowTexts(p)).map(([title]) => title)
 const statesOf = async (p) => (await rowTexts(p)).map(([, , state]) => state)
 const TAB = `${PUZZLE_HISTORY_DIALOG} .puzzle-history-tab`
 const tab = (p, name) => p.locator(TAB).filter({ hasText: new RegExp(`^${name}\\d`) })
-// Every tab's text, its count included.
 const tabTexts = (p) => p.locator(TAB).allTextContents()
 const search = (p) => p.locator(`${PUZZLE_HISTORY_DIALOG} input[type=search]`)
 const sortBy = (p, by) => p.locator(`${PUZZLE_HISTORY_DIALOG} select`).selectOption(by)
 const DAY_MS = 24 * 60 * 60 * 1000
-// Backdates a puzzle's saved progress and its copy by whole days.
 const backdate = (p, name, days) => p.evaluate(([prefix, id, ms]) => {
   const time = Date.now() - ms
   const progress = JSON.stringify({ ...JSON.parse(window.localStorage.getItem(`progress_${id}`)), time })
@@ -123,7 +115,6 @@ const NEARLY_SOLVED = {
   givens: CLASSIC_GIVENS_BUT_ONE,
   metadata: { title: 'Nearly solved', author: 'Sol', solution: CLASSIC_SOLUTION }
 }
-// SudokuPad checks a filled grid itself and shows its solved dialog.
 const solve = async (p) => {
   await typeDigit(p, 0, 2, CLASSIC_SOLUTION[2])
   await p.locator('.dialog', { hasText: 'You solved the puzzle!' }).waitFor()
@@ -173,7 +164,6 @@ describe('Puzzle History', { concurrency: 3 }, () => {
     assert.deepEqual(await titlesOf(p), ['Old one'])
     assert.equal(await tab(p, 'Older').getAttribute('aria-pressed'), 'true')
 
-    // A search whose only match is in another tab says where, and the link opens it.
     await tab(p, 'Recent').click()
     await search(p).fill('old')
     const empty = p.locator(`${PUZZLE_HISTORY_DIALOG} li p`)
@@ -217,7 +207,6 @@ describe('Puzzle History', { concurrency: 3 }, () => {
       for (const [id, data] of Object.entries(saved)) window.localStorage.setItem(`${prefix}difficulty_${id}`, JSON.stringify({ v: 0, data }))
     }, GM_PREFIX)
     await openDialog(p)
-    // Each row's stars as [accessible name, tooltip, [stars, color] of each run], null for none.
     const stars = await p.locator(ROWS).evaluateAll((links) => links.map((link) => {
       const node = link.querySelector('.puzzle-history-difficulty')
       return node && [node.getAttribute('aria-label'), node.title, [...node.children].map((run) => [run.textContent, window.getComputedStyle(run).color])]
@@ -242,7 +231,6 @@ describe('Puzzle History', { concurrency: 3 }, () => {
     const styleOf = (selector, property) => p.locator(selector).first().evaluate((el, name) => window.getComputedStyle(el)[name], property)
     assert.equal(await styleOf('.dialog', 'backgroundColor'), 'rgb(255, 255, 255)')
     assert.equal(await styleOf(`${PUZZLE_HISTORY_DIALOG} .puzzle-history-title`, 'color'), 'rgb(0, 0, 0)')
-    // The file buttons are the link buttons of the rest of the list, on the same white.
     assert.deepEqual(await fileButton(p, 'Save all').evaluate((el) => { const style = window.getComputedStyle(el); return [style.color, style.backgroundColor, style.borderTopWidth] }), ['rgb(106, 27, 154)', 'rgba(0, 0, 0, 0)', '0px'])
   }))
 
@@ -296,7 +284,6 @@ describe('Puzzle History', { concurrency: 3 }, () => {
     assert.equal(before[0][0], 'live attack')
     await Promise.all([p.waitForURL(`https://sudokupad.app/${ids.first}`), p.locator(ROWS).click()])
     assert.equal(p.context().pages().length, 1)
-    // Its progress went with the site's data, so the puzzle offers it back.
     await startPuzzle(p)
     await p.locator(BAR).waitFor()
     await leaveAndClear(p)
@@ -306,9 +293,7 @@ describe('Puzzle History', { concurrency: 3 }, () => {
   }))
 
   it('after its Logic Masters page opens, a puzzle played from its short link shows that difficulty on its row, and another puzzle none', () => withPage(async ({ p, open, ids }) => {
-    // Nothing reaches logic-masters.de: the page is synthetic, and every other request to that host is aborted.
     const asked = []
-    // The setter's estimate on the first visit of the puzzle page, the players' rating from the next.
     let level = estimate(2)
     await p.route('https://logic-masters.de/**', (route) => {
       asked.push(route.request().url())
@@ -326,7 +311,7 @@ describe('Puzzle History', { concurrency: 3 }, () => {
     level = null
     await p.reload({ waitUntil: 'load' })
     assert.deepEqual(await heldDifficulty(), { level: 4, estimated: false })
-    // Tampermonkey shares a script's storage across the sites it matches; `withGmStorage` stands in with each site's own localStorage, so carry it over.
+    // Tampermonkey shares a script's storage across its sites; `withGmStorage` uses each site's own localStorage, so carry it over.
     const stored = await p.evaluate((prefix) => Object.entries(window.localStorage).filter(([key]) => key.startsWith(prefix)), GM_PREFIX)
     assert.deepEqual(stored.map(([key]) => key), [`${GM_PREFIX}difficulty_${SHORT_ID}`])
     assert.equal(await p.locator('.dialog, [id^=puzzle-history], [class^=puzzle-history]').count(), 0)
@@ -384,33 +369,31 @@ describe('Puzzle History', { concurrency: 3 }, () => {
       most = Math.max(most, ++open1)
       await new Promise((resolve) => setTimeout(resolve, 50))
       open1--
-      // short1 has no title, and short2's first request fails.
       if (shortid === 'short2' && failing) {
         failing = false
         return route.fulfill({ status: 500, body: 'no' })
       }
       return route.fulfill({ contentType: 'text/plain', body: shortid === 'short1' ? ids.untitled : ids.answer })
     })
-    // The older addresses SudokuPad tries after a failed first one have nothing (#1910).
+    // SudokuPad tries these older addresses after a failed first one; they have nothing.
     await p.route(/^https:\/\/(sudokupad\.svencodes\.com\/ctclegacy|firebasestorage\.googleapis\.com)\//, (route) => route.fulfill({ status: 404, body: 'no' }))
     await play(p, open, 'gate')
     await putShortids(p, shortids)
     await openDialog(p)
     const find = p.locator('.dialog button', { hasText: 'Find missing titles' })
     await find.waitFor()
-    // A "nothing happened" window, the one a sleep is for: opening the list asks for nothing.
+    // A "nothing happened" window: opening the list asks for nothing.
     await p.waitForTimeout(500)
     assert.deepEqual(asked, [])
     const onScreen = await p.locator(ROWS).evaluateAll((links) => {
       const box = links[0].closest('ul').getBoundingClientRect()
       return links.map((link, i) => ({ i, box: link.getBoundingClientRect() })).filter((row) => row.box.top < box.bottom - 1 && row.box.bottom > box.top + 1).map((row) => row.i)
     })
-    // The first row is the opened puzzle, which has its title.
     const due = onScreen.filter((i) => i > 0).map((i) => `short${i - 1}`)
     assert.ok(due.length >= 3 && due.length < shortids.length, `some rows are off screen: ${due}`)
     await find.click()
     assert.deepEqual(await settle(() => asked.length, due.length), due.length)
-    // A "nothing happened" window, the one a sleep is for: no row off screen is asked.
+    // A "nothing happened" window: no row off screen is asked.
     await p.waitForTimeout(500)
     assert.deepEqual(asked, due)
     assert.equal(most, 1)
@@ -421,7 +404,6 @@ describe('Puzzle History', { concurrency: 3 }, () => {
       ['Unknown puzzle', 'short2 (title not found)', 'Not known']
     ])
 
-    // Closing the list and opening it again tries the failed one again, among the rows asked before, and the next press goes on to those not on screen then.
     await closeDialogWith(p, 'Close', PUZZLE_HISTORY_DIALOG)
     await p.locator('.dialog').waitFor({ state: 'detached' })
     await openDialog(p)
@@ -431,7 +413,6 @@ describe('Puzzle History', { concurrency: 3 }, () => {
     for (let i = 0; i < 4 && await find.isVisible(); i++) {
       const before = asked.length
       await find.click()
-      // The press has asked, and then nothing more is asked or in flight.
       await settle(() => asked.length > before, true)
       await stable(() => [asked.length, open1])
     }
@@ -440,8 +421,7 @@ describe('Puzzle History', { concurrency: 3 }, () => {
     assert.equal(await settle(() => find.isVisible(), false), false)
   }))
 
-  // The three addresses SudokuPad's own loader tries, answered here so nothing reaches the network (#1910). Each table maps a short id to a puzzle's text; an id it lacks gets a 404.
-  // Returns the short ids asked at each address, in order.
+  // The three addresses SudokuPad's loader tries, answered here so nothing reaches the network.
   async function answerEveryAddress (p, { api = {}, proxy = {}, firebase = {} }) {
     const asked = { api: [], proxy: [], firebase: [] }
     const answer = (name, table) => (route) => {
@@ -454,7 +434,6 @@ describe('Puzzle History', { concurrency: 3 }, () => {
     await p.route('https://firebasestorage.googleapis.com/**', answer('firebase', firebase))
     return asked
   }
-  // Gives each short id a saved progress of its own, newest first, so the list has a row for it.
   const putShortids = (p, shortids) => p.evaluate(([prefix, list]) => list.forEach((shortid, i) => {
     const time = Date.now() - (i + 1) * 1000
     window.localStorage.setItem(`${prefix}progress_long-${i}`, JSON.stringify({ v: 0, data: { text: JSON.stringify({ time, shortid }), time } }))
@@ -495,7 +474,6 @@ describe('Puzzle History', { concurrency: 3 }, () => {
     for (; presses < 10 && await find.isVisible(); presses++) {
       const before = asked.api.length
       await find.click()
-      // The press has asked, and then nothing more is asked.
       await settle(() => asked.api.length > before, true)
       await stable(() => asked.api.length)
       if (presses === 0) {
@@ -507,9 +485,7 @@ describe('Puzzle History', { concurrency: 3 }, () => {
     assert.deepEqual(asked.api, shortids, 'every row is asked once, in the list\'s order')
     assert.equal(await find.isVisible(), false)
     assert.deepEqual((await texts()).map(([, setter]) => setter), shortids.map((shortid) => `${shortid} (${NOT_FOUND_NOTE})`))
-    // Each failed row was tried at the three addresses.
     assert.deepEqual([asked.proxy.length, asked.firebase.length], [10, 10])
-    // The rows are read again after a removal and its Undo, and the failed ones stay failed.
     await p.locator(PICKS).nth(0).click()
     await barButton(p, 'Remove 1').click()
     await p.locator(REMOVED_TEXT).getByRole('button', { name: 'Undo' }).click()
@@ -685,7 +661,6 @@ const WIDE = { width: 1280, height: 800 }
 // Narrower than the menu, the "Play in SudokuPad" link, the words and the timer need together.
 const NARROW = { width: 480, height: 800 }
 
-// What the top bar shows of the button: whether its words are out, its tooltip and name, and whatever of the bar lies over another part of it.
 const topBar = (p) => p.evaluate((selector) => {
   const button = document.querySelector(selector)
   const bar = button.parentElement
@@ -701,7 +676,6 @@ const topBar = (p) => p.evaluate((selector) => {
   }
 }, TOP_BUTTON)
 
-// A page past Start Puzzle with Puzzle History alone, `before` run ahead of it.
 /** @param {(p: Page) => unknown} body @param {import('../session.mjs').OpenOptions & { before?: Array<string | { code: string }> }} [options] */
 async function withButton (body, { before = [], ...options } = {}) {
   const { context, p, errors } = await openWith(browser(), [...before, 'puzzle-history.user.js'], options)
@@ -791,14 +765,12 @@ describe('Puzzle History: the button by the timer', { concurrency: 3 }, () => {
   }
 })
 
-// Puzzle History with its warning and limit, in bytes, made small.
 const smallLimits = (warn, limit) => {
   const code = scriptSource('puzzle-history.user.js')
   const small = code.replace('WARN_BYTES = 40 * 1e3 * 1e3', `WARN_BYTES = ${warn}`).replace('LIMIT_BYTES = 50 * 1e3 * 1e3', `LIMIT_BYTES = ${limit}`)
   assert.equal(small.includes(`WARN_BYTES = ${warn};`) && small.includes(`LIMIT_BYTES = ${limit};`), true, 'both numbers are replaced')
   return { code: small }
 }
-// A tab switch away and back: the copy run a hidden page makes, which draws the picture too, with SudokuPad's progress saved first.
 const hideAndShow = (p) => p.evaluate(() => {
   Framework.app.puzzle.saveProgress(true)
   for (const hidden of [true, false]) {
@@ -808,7 +780,6 @@ const hideAndShow = (p) => p.evaluate(() => {
 })
 const pictureKey = (name) => `${GM_PREFIX}picture_history-${name}`
 const pictureUrl = async (p, name) => JSON.parse(await saved(p, pictureKey(name)) ?? 'null')?.data.url
-// Draws now and waits for the picture, which replaces `before` when one is named.
 async function drawn (p, name, before) {
   await hideAndShow(p)
   const fresh = async () => { const url = await pictureUrl(p, name); return url !== undefined && url !== before }
@@ -821,8 +792,7 @@ async function drawAttempt (p) {
   await p.waitForTimeout(700)
 }
 const pixelsOf = (p, url) => decode(p, Buffer.from(url.split(',')[1], 'base64'))
-// How many pixels of the middle of a cell are darker than `under` in red, in a picture whose frame is the grid. A given is black; a digit
-// typed is blue and, this small, pale, so it is asked for with a higher `under`, above the fog's gray.
+// A typed digit is blue and, this small, pale, so it is asked for with a higher `under`, above the fog's gray.
 function ink ({ width, data }, row, col, { rows = 9, cols = 9, under = 140 } = {}) {
   const cell = width / Math.max(rows, cols)
   const [left, top] = [(width - cols * cell) / 2, (width - rows * cell) / 2]
@@ -833,8 +803,6 @@ function ink ({ width, data }, row, col, { rows = 9, cols = 9, under = 140 } = {
   return dark
 }
 
-// Two fog puzzles with a tenth column outside the sudoku, alike in all but what the fog hides: given digits, a line, a cage with its sum
-// and a clue outside the sudoku.
 const FOG_SHARED = {
   rows: 9,
   cols: 10,
@@ -853,16 +821,16 @@ const TWINS = {
   one: fogTwin({ givens: [[5, 5, 1], [8, 8, 2]], line: [[6.5, 0.5], [8.5, 2.5]], cage: [[6, 4], [6, 5]], sum: '13', clueRow: 6.5, clue: '17' }),
   two: fogTwin({ givens: [[5, 6, 9], [7, 7, 3]], line: [[5.5, 8.5], [8.5, 5.5]], cage: [[8, 0], [8, 1]], sum: '9', clueRow: 7.5, clue: '22' })
 }
-// The fog fades for a moment after a digit, and no picture is drawn while it does: waits until it has not been fading for two frames.
+// The fog fades for a moment after a digit, and no picture is drawn while it does.
 const fogSettled = (p) => p.waitForFunction(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve(Framework.features.fog.rafId === undefined)))))
-// The pixels of two pictures, which a mismatch is told by their count: `assert.deepEqual` of two buffers this size hangs on a difference.
+// Counts differing pixels: `assert.deepEqual` of two buffers this size hangs on a difference.
 function assertSamePixels (a, b, what) {
   assert.deepEqual([a.width, a.height], [b.width, b.height], `${what}: the pictures have the same size`)
   let differing = 0
   for (let i = 0; i < a.data.length; i++) if (a.data[i] !== b.data[i]) differing++
   assert.equal(differing, 0, `${what}: ${differing} of ${a.data.length} bytes differ`)
 }
-// Each twin opened with a center mark, which lifts no fog, then a digit, which lights the cells around it.
+// A center mark lifts no fog; a digit lights the cells around it.
 async function twinPictures (p, open, add) {
   const pictures = {}
   for (const [name, data] of Object.entries(TWINS)) {
@@ -905,7 +873,6 @@ describe('Puzzle History: board pictures', { concurrency: 3 }, () => {
     assertSamePixels(one.before, two.before, 'before')
     assertSamePixels(one.after, two.after, 'after')
     const size = { cols: 10 }
-    // The lit given is drawn, and the given at row 3, column 3 only once the digit lights it.
     // A digit this small is pale, and a lit cell is white, so anything under 230 there is drawn. The fogged cell is read for black alone.
     const lit = { ...size, under: 230 }
     assert.deepEqual([ink(one.before, 0, 0, lit) > 3, ink(one.before, 2, 2, size), ink(one.after, 2, 2, lit) > 3, ink(one.after, 3, 3, lit) > 3], [true, 0, true, true])
@@ -916,7 +883,6 @@ describe('Puzzle History: board pictures', { concurrency: 3 }, () => {
     await open('one')
     await typeDigit(p, 3, 3, '7')
     await fogSettled(p)
-    // Each leaves the fog short of one part, and returns what puts it back.
     const breaks = [
       () => { const layer = document.querySelector('#svgrenderer #arrows'); layer.removeAttribute('mask'); window.__mend = () => layer.setAttribute('mask', 'url(#fog-mask-fog)') },
       () => { const cover = document.querySelector('#svgrenderer #fog-fogcover'); const parts = [...cover.children]; cover.replaceChildren(); window.__mend = () => cover.append(...parts) },
@@ -1003,7 +969,6 @@ describe('Puzzle History: board pictures', { concurrency: 3 }, () => {
     await open('first')
     await typeDigitKept(p, 1, 2, '5')
     await failDecodes(p)
-    // The page is hidden for good, as one being left is.
     await p.evaluate(() => {
       Framework.app.puzzle.saveProgress(true)
       Object.defineProperty(document, 'hidden', { configurable: true, get: () => true })
@@ -1066,7 +1031,6 @@ describe('Puzzle History: board pictures', { concurrency: 3 }, () => {
     await bar.getByRole('button', { name: 'Open Puzzle History' }).click()
     assert.match(await p.locator(`${PUZZLE_HISTORY_DIALOG} .puzzle-history-storage`).textContent(), /no longer being backed up/)
     await closeDialogWith(p, 'Close', PUZZLE_HISTORY_DIALOG)
-    // Room is made as another tab would make it: this one adds up again when it is next looked at.
     await p.evaluate((prefix) => { window.localStorage.removeItem(`${prefix}filler`); window.dispatchEvent(new Event('focus')) }, GM_PREFIX)
     // A copy run with nothing newly saved: what was refused is taken for that alone.
     await p.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pagehide')))
@@ -1085,7 +1049,6 @@ const withoutRecord = (keys) => keys.filter((key) => !key.startsWith('record_'))
 const gmKeysOf = (p, name) => p.evaluate(([prefix, id]) => Object.keys(window.localStorage).filter((key) => key.startsWith(prefix) && key.includes(id)).map((key) => key.slice(prefix.length)).sort(), [GM_PREFIX, `history-${name}`])
 const siteKeysOf = (p, name) => p.evaluate((id) => Object.keys(window.localStorage).filter((key) => !key.startsWith('__gm__:') && key.includes(id)).sort(), `history-${name}`)
 const REMOVED_TEXT = '.puzzle-history-removed'
-// A solved puzzle with a note and a drawn picture, played and copied.
 async function playSolvedWithNote (p, open, add) {
   await add('solve', NEARLY_SOLVED)
   await open('solve')
@@ -1114,7 +1077,6 @@ describe('Puzzle History: removing', { concurrency: 3 }, () => {
     await search(p).fill('Annika')
     await p.locator(PICKS).nth(0).click()
     await barButton(p, 'Select all 1').click()
-    // The count is of every row ticked, one a search hides included.
     assert.deepEqual([await ticked(p), await bar(p).locator('.puzzle-history-count').textContent()], [[0], '1 selected'])
     await barButton(p, 'Cancel').click()
     await search(p).fill('')
@@ -1145,8 +1107,8 @@ describe('Puzzle History: removing', { concurrency: 3 }, () => {
     assert.match(await p.locator(REMOVED_TEXT).textContent(), /^Removed 1 puzzle\. Undo/)
     assert.deepEqual(await gmKeysOf(p, 'second'), ['removed_history-second'])
     assert.deepEqual(await siteKeysOf(p, 'second'), siteBefore)
-    // The reload's own save, and the copy run at the page's load and as it is left, bring nothing back. The page is not started: Start Puzzle
-    // saves again with the undo marks of Text Anywhere's notes left out, which is another replay.
+    // The reload's own save and the copy runs at load and on leaving bring nothing back. The page is not started: Start Puzzle saves again without the
+    // undo marks of Text Anywhere's notes, which is another replay.
     await p.reload({ waitUntil: 'load' })
     await p.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pagehide')))
     const kept = async () => withoutRecord(await gmKeysOf(p, 'second'))
@@ -1156,7 +1118,6 @@ describe('Puzzle History: removing', { concurrency: 3 }, () => {
     await p.evaluate((key) => window.localStorage.setItem(key, `${window.localStorage.getItem(key)} `), notesKey)
     await p.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pagehide')))
     assert.deepEqual(await kept(), ['removed_history-second'])
-    // A move does.
     await open('second')
     await typeDigitKept(p, 4, 5, '6')
     await saveAndCopy(p)
@@ -1284,7 +1245,6 @@ describe('Puzzle History: removing', { concurrency: 3 }, () => {
     await openDialog(p)
     await p.locator(PICKS).nth(0).click()
     await barButton(p, 'Remove 1').click()
-    // Another tab takes the room the removal made, all but a few bytes.
     await p.evaluate((prefix) => {
       const used = Object.keys(window.localStorage).filter((key) => key.startsWith(prefix))
         .reduce((bytes, key) => bytes + key.length - prefix.length + JSON.stringify(window.localStorage.getItem(key)).length, 0)
@@ -1306,7 +1266,6 @@ describe('Puzzle History: removing', { concurrency: 3 }, () => {
     await p.locator(PICKS).nth(0).focus()
     await p.keyboard.press('Shift+Tab')
     const names = []
-    // From the tick box back to the bar's buttons, in the other direction, then forward.
     await barButton(p, 'Select all 1').focus()
     for (let i = 0; i < 3; i++) {
       await p.keyboard.press('Tab')
@@ -1325,7 +1284,6 @@ describe('Puzzle History: removing', { concurrency: 3 }, () => {
 
 const FILE_INPUT = `${PUZZLE_HISTORY_DIALOG} input[type=file]`
 const BOTTOM_NOTE = '.puzzle-history-removed'
-// Presses a button that saves a file, and returns the file's name and text.
 async function downloaded (p, press) {
   const [download] = await Promise.all([p.waitForEvent('download'), press()])
   return { name: download.suggestedFilename(), text: readFileSync(await download.path(), 'utf8') }
@@ -1334,10 +1292,9 @@ const saveAll = (p) => downloaded(p, () => fileButton(p, 'Save all').click())
 const loadFile = (p, text) => p.locator(FILE_INPUT).setInputFiles({ name: 'puzzle-history.json', mimeType: 'application/json', buffer: Buffer.from(text) })
 const said = (p) => p.locator(BOTTOM_NOTE).textContent()
 const idsIn = (text) => JSON.parse(text).puzzles.map(({ id }) => id).sort()
-// What the script holds, as every key and value, and what SudokuPad's own storage holds.
 const gmEntries = (p) => p.evaluate((prefix) => Object.entries(window.localStorage).filter(([key]) => key.startsWith(prefix)).sort(), GM_PREFIX)
 const siteEntries = (p) => p.evaluate((prefix) => Object.entries(window.localStorage).filter(([key]) => !key.startsWith(prefix)).sort(), GM_PREFIX)
-// The bytes the script counts itself as holding, which are those of each key and of each value as JSON inside JSON, of the keys that hold `include` and do not start `exclude`.
+// The bytes the script counts itself as holding: each key, and each value as JSON inside JSON.
 const gmBytes = (p, include = '', exclude = '\0') => p.evaluate(([prefix, wanted, left]) => {
   const size = (text) => new TextEncoder().encode(text).length
   return Object.entries(window.localStorage)
@@ -1353,7 +1310,6 @@ describe('Puzzle History: files', { concurrency: 3 }, () => {
     await openDialog(p)
     assert.equal(await p.locator(ROWS).count(), 0)
     assert.deepEqual(await p.locator(`${PUZZLE_HISTORY_DIALOG} .puzzle-history-search-row`).locator('input[type=search], button').evaluateAll((nodes) => nodes.map((node) => node.getAttribute('aria-label') ?? node.textContent)), ['Search title or setter', 'Save all', 'Load a file'])
-    // At the right of the search box, on its row.
     const [box, saveBox] = await Promise.all([search(p).boundingBox(), fileButton(p, 'Save all').boundingBox()])
     assert.equal(saveBox.x >= box.x + box.width - 1 && Math.abs(saveBox.y + saveBox.height / 2 - box.y - box.height / 2) < box.height, true)
     await fileButton(p, 'Save all').click()
@@ -1384,7 +1340,6 @@ describe('Puzzle History: files', { concurrency: 3 }, () => {
     assert.deepEqual([ann.record.title, ann.record.setter, ann.difficulty, typeof ann.progress.text, typeof ann.notes.text], ['Ann\'s', 'Annika', { level: 4, estimated: true }, 'string', 'string'])
     assert.match(await said(p), /^Saved 2 puzzles/)
     assert.deepEqual(await gmEntries(p), before)
-    // The ticked ones: a file of one, and the list as it was.
     await search(p).fill('')
     await p.locator(PICKS).nth(0).click()
     assert.deepEqual(await bar(p).locator('> *').allTextContents(), ['1 selected', 'Select all 1', 'Save 1 to a file', 'Remove 1', 'Cancel'])
@@ -1417,7 +1372,6 @@ describe('Puzzle History: files', { concurrency: 3 }, () => {
       assert.equal(await other.locator(`${ROWS} img`).count(), 0)
       assert.equal(await other.locator(`${ROWS} .puzzle-history-tick`).count(), 1)
       assert.deepEqual(await siteEntries(other), site)
-      // Kept: the list is the same after a reload.
       await other.reload({ waitUntil: 'load' })
       await startPuzzle(other)
       await openDialog(other)
@@ -1434,7 +1388,6 @@ describe('Puzzle History: files', { concurrency: 3 }, () => {
       await openOther('solve')
       await placeNote(other, [4.5, 4.5], '29')
       await pickTool(other, 'normal')
-      // A wrong digit in the one cell that is no given.
       await typeDigitKept(other, 0, 2, CLASSIC_SOLUTION[2] === '1' ? '2' : '1')
       await saveAndCopy(other)
       // The harness keeps the script's values in the page's own storage, so a pass that adds a copy can skip the next key: one more.
@@ -1467,7 +1420,6 @@ describe('Puzzle History: files', { concurrency: 3 }, () => {
     assert.deepEqual(withoutRecord(await gmKeysOf(p, 'first')), ['removed_history-first'])
     await loadFile(p, text)
     await p.locator(ROWS).first().waitFor()
-    // The loaded copy waits for the restore bar's answer, which the marker says.
     assert.deepEqual(withoutRecord(await gmKeysOf(p, 'first')), ['loaded_copy_history-first', 'progress_history-first'])
     await p.reload({ waitUntil: 'load' })
     await startPuzzle(p)
@@ -1515,7 +1467,6 @@ describe('Puzzle History: files', { concurrency: 3 }, () => {
 
   it('a file bigger than the room loads the newest played puzzles, never passes the warning size, and says how many did not fit', () => withPage(async ({ p, open, add }) => {
     for (const name of ['one', 'two', 'three']) await add(name, { metadata: { title: `Puzzle ${name}`, author: 'Sam' } })
-    // Played oldest first, so `three` is the newest.
     for (const name of ['one', 'two', 'three']) await play(p, open, name)
     await openDialog(p)
     const { text } = await saveAll(p)
@@ -1525,7 +1476,6 @@ describe('Puzzle History: files', { concurrency: 3 }, () => {
     await withPage(async ({ p: other, open: openOther }) => {
       await openOther('second')
       await openDialog(other)
-      // Room for the two newest and about half of the third: a filler takes up the rest, where the script counts it.
       const room = sizes[1] + sizes[2] + Math.floor(sizes[0] / 2)
       const filler = (n) => other.evaluate(([prefix, size]) => window.localStorage.setItem(`${prefix}filler`, JSON.stringify('x'.repeat(size))), [GM_PREFIX, n])
       await filler(0)
@@ -1543,7 +1493,6 @@ describe('Puzzle History: files', { concurrency: 3 }, () => {
       await dialog.getByRole('button', { name: 'OK' }).click()
       await other.locator(PUZZLE_HISTORY_DIALOG).waitFor()
       assert.deepEqual(await titlesOf(other), ['Puzzle three', 'Puzzle two'])
-      // With room made, the same file loads the rest.
       await other.evaluate((prefix) => { window.localStorage.removeItem(`${prefix}filler`); window.dispatchEvent(new Event('focus')) }, GM_PREFIX)
       await loadFile(other, text)
       await other.locator(BOTTOM_NOTE).filter({ hasText: /^Loaded 3 puzzles/ }).waitFor()
@@ -1614,15 +1563,13 @@ describe('Puzzle History: files', { concurrency: 3 }, () => {
   }))
 })
 
-// A color page UI Tweaks added (#1911): SudokuPad's puzzleToSvg copies only the color variables a `:root` rule names, and the added pages' are set inline.
+// SudokuPad's puzzleToSvg copies only the color variables a `:root` rule names, and UI Tweaks' added pages set theirs inline.
 describe('Puzzle History: pictures of cells colored from a UI Tweaks color page', { concurrency: 3 }, () => {
   const scripts = ['puzzle-history.user.js', 'ui-tweaks.user.js']
-  // The middle pixel of cell (0, 0) in a picture whose frame is the grid.
   const middleOfFirstCell = ({ width, data }) => {
     const at = (Math.floor(width / 18) * width + Math.floor(width / 18)) * 4
     return [data[at], data[at + 1], data[at + 2]]
   }
-  // Adds a page in UI Tweaks' dialog, then paints the first cell with the page's `u1`.
   async function paintFromAddedPage (p) {
     await openScriptDialog(p, 'UI Tweaks', UI_TWEAKS_DIALOG)
     await p.locator(`${UI_TWEAKS_DIALOG} [data-color-page="add"]`).click()
@@ -1654,7 +1601,7 @@ describe('Puzzle History: pictures of cells colored from a UI Tweaks color page'
     await open('first')
     await paintFromAddedPage(p)
     await drawn(p, 'first')
-    // The mark as it was before #1911: the replay's length and a hash of it.
+    // The picture's mark in its older form: the replay's length and a hash of it.
     await p.evaluate(([key]) => {
       const replay = String(JSON.parse(window.localStorage.getItem('progress_history-first')).replay)
       let hash = 0

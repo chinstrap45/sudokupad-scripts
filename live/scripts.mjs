@@ -11,8 +11,7 @@ export const DIGITS = '1234567890'
 export const LETTER_MODE_KEY = 'ToolLetter_letterMode'
 /** @param {import('playwright').Page} p */
 export const numberPadText = (p) => p.evaluate(() => [...document.querySelectorAll('.controls-buttons .digit')].map((d) => d.textContent).join(''))
-// Each script's element ids the live suites use, named once here and set on its record in SCRIPTS (`button`, `style`, `dialog.editor`):
-// a shared module imports no script's fixtures, so the fixtures and suites import them from here.
+// Each script's element ids, named here because a shared module imports no script's fixtures; fixtures and suites import them from here.
 export const COLOR_BY_DIGIT_BUTTON = '#control-colorbydigit'
 export const TEXT_ANYWHERE_BUTTON = '#control-textanywhere'
 export const TEXT_ANYWHERE_EDITOR = '#text-anywhere-dialog'
@@ -33,7 +32,6 @@ export const GRID_LABELS_BUTTON = '#control-adjustablegridlabels'
 export const GRID_LABELS_MENU = '#adjustable-grid-labels-menu'
 // SudokuPad's own Show Row/Col Labels group, which Adjustable Grid Labels hides.
 export const SUDOKUPAD_LABELS = '#labels-rowcol'
-// Auto Color Cells' aria-label, `Auto Color Cells: ` and then the mode's word, and the mode read back off the label.
 const LABEL_PREFIX = 'Auto Color Cells: '
 /** @param {string} mode */
 export const modeLabel = (mode) => `${LABEL_PREFIX}${mode}`
@@ -53,20 +51,19 @@ const settingsEntry = async (p, text) => {
 export const group = (key, digits) => ({ key, digits })
 export const ODD_EVEN = [group('1', ['1', '3', '5', '7', '9']), group('2', ['0', '2', '4', '6', '8'])]
 
-// Auto Color Cells' saved mode, the localStorage key Framework.setData stores it at, and the mode on (docs/adr/0001-live-tests-type-storage-keys.md).
+// Auto Color Cells' saved mode and the localStorage key Framework.setData stores it at, typed here per docs/adr/0001-live-tests-type-storage-keys.md.
 export const COLOR_BY_DIGIT_MODE_KEY = 'ColorByDigit_ticks'
 export const COLOR_BY_DIGIT_MODE_STORAGE_KEY = `svencodes_${COLOR_BY_DIGIT_MODE_KEY}`
 export const COLOR_BY_DIGIT_ON = { on: true }
-// Auto Color Cells starts off on a fresh install (#1465), so a run that is about every script at work saves it on before the page loads, and only
+// Auto Color Cells starts off on a fresh install, so a run about every script at work saves it on before the page loads, and only
 // while no mode is saved, so a reload keeps the run's own.
 /** @param {import('playwright').Page} p */
 export const seedColorByDigitOn = (p) => p.addInitScript(([key, value]) => {
   if (window.localStorage.getItem(key) === null) window.localStorage.setItem(key, value)
 }, [COLOR_BY_DIGIT_MODE_STORAGE_KEY, JSON.stringify(COLOR_BY_DIGIT_ON)])
 
-// The `dialog` record of a script with a settings dialog: `asDefault`, where there is one, is the value that Copy writes for a setting at its default and that the script saves as no key.
-// `saved` is a value the script saves under `key`, inside a `{ v, data }` envelope where `enveloped` is set; `badKey` and `bad` are a value the script's reader refuses.
-// Per script: its file, its element ids (`button`, its tool button; `style`, the style element it adds), what shows it has started (`ready`), its control (`control`) and one representative action (`act`).
+// `dialog`: `asDefault`, where there is one, is what Copy writes for a setting at its default and the script saves as no key; `saved` is a value saved under
+// `key`, inside a `{ v, data }` envelope where `enveloped` is set; `badKey` and `bad` are a value the script's reader refuses.
 // `ready` runs after Start Puzzle and the injection, `act` and then `control` after `ready`.
 export const SCRIPTS = [
   {
@@ -76,7 +73,6 @@ export const SCRIPTS = [
     dialog: { owns: /^ColorByDigit_/, editor: '#color-by-digit-editor', key: 'ColorByDigit_profiles', saved: { profiles: [{ name: 'Mine', groups: ODD_EVEN }], active: 0 }, enveloped: true, badKey: 'ColorByDigit_addedPreloads', bad: 'sideways' },
     ready: (p) => p.locator(COLOR_BY_DIGIT_BUTTON).waitFor({ state: 'attached' }),
     control: (p) => p.locator(COLOR_BY_DIGIT_BUTTON).waitFor({ state: 'visible' }),
-    // A fresh install starts off, so the board is as it was, and a press turns coloring on, which colors the board's givens.
     act: async (p) => {
       const colored = () => p.evaluate(() => [].concat(Framework.app.puzzle.cells).flat(Infinity).some((c) => (c.colours || []).length > 0))
       assert.equal(await labelOn(p), 'Off')
@@ -103,16 +99,13 @@ export const SCRIPTS = [
     file: 'ui-tweaks.user.js',
     style: UI_TWEAKS_STYLE,
     dialog: { owns: /^UiTweaks_/, editor: UI_TWEAKS_DIALOG, key: 'UiTweaks_hideSelect', saved: true, asDefault: false, badKey: 'UiTweaks_hideSelect', bad: 'yes' },
-    // The letter tool's own button, which the Tab option leaves in place, shows once the tool is on.
     ready: async (p) => {
       await p.locator(UI_TWEAKS_STYLE).waitFor({ state: 'attached' })
       await p.evaluate(() => Framework.setSetting('toolletter', true))
       await p.locator(LETTER_TOGGLE).waitFor({ state: 'attached' })
     },
     control: (p) => settingsEntry(p, /^\s*UI Tweaks\s*$/),
-    // Tab is swallowed: it leaves the number pad on digits and saves no letter mode (the keydown default is prevented either way, since
-    // SudokuPad's own Tab toggle prevents it too, so that alone would pass without the script). Then Hide the Toggle Selection button
-    // in the dialog and Save: the button goes.
+    // A prevented default alone would pass without the script: SudokuPad's own Tab toggle prevents it too.
     act: async (p) => {
       assert.deepEqual(await keydownDefaults(p, 'Tab'), [true])
       assert.equal(await settle(() => numberPadText(p), DIGITS), DIGITS, 'the number pad stayed on digits')
@@ -130,7 +123,6 @@ export const SCRIPTS = [
     file: 'auto-rules-resizer.user.js',
     style: AUTO_RULES_RESIZER_STYLE,
     dialog: { owns: /^AutoRulesResizer_/, editor: '#rules-resizer-dialog', key: 'AutoRulesResizer_maxWidth', saved: 640, enveloped: true, asDefault: null, badKey: 'AutoRulesResizer_maxHeight', bad: 'tall' },
-    // The recorded puzzle has no rules: SudokuPad is given some, and its own layout calls the script's fit.
     ready: async (p) => {
       await p.locator(AUTO_RULES_RESIZER_STYLE).waitFor({ state: 'attached' })
       await p.evaluate(() => {
@@ -143,7 +135,7 @@ export const SCRIPTS = [
       await p.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
       await p.locator('#auto-rules-resizer-font').waitFor({ state: 'visible' })
     },
-    // The rules get a larger font than SudokuPad's own 17.6 px.
+    // 17.6 px is SudokuPad's own rules font.
     act: async (p) => {
       const font = () => p.evaluate(() => parseFloat(window.getComputedStyle(document.querySelector('.puzzle-rules')).fontSize))
       assert.equal(await settle(async () => (await font()) > 17.6, true), true)
@@ -161,9 +153,7 @@ export const SCRIPTS = [
       assert.equal(await openPenTool(p), true, 'the pen tool opened')
     },
     control: (p) => p.locator(PAGE_BUTTON).waitFor({ state: 'visible' }),
-    // Two clicks on one cell edge: SudokuPad's own X, then this script's arrow 'm'.
     act: async (p) => {
-      // 2 px inside the top edge of cell (2, 2).
       const [x, edgeY] = await gridPoint(p, [2, 2.5])
       const y = edgeY + 2
       const edge = async () => (await penEntries(p)).map((v) => v.split(':')[1][0])
@@ -176,11 +166,9 @@ export const SCRIPTS = [
   {
     name: 'Puzzle History',
     file: 'puzzle-history.user.js',
-    // It starts in the call that injects it, its button by the timer included. Opening the settings here would press their button under
-    // another script's notice (attack 56).
+    // Opening the settings here would press their button under another script's notice (attack 56).
     ready: (p) => p.locator('.puzzle-history-top-button').waitFor({ state: 'attached' }),
     control: (p) => settingsEntry(p, /^\s*Puzzle History\s*$/),
-    // A digit is saved by SudokuPad, and hiding the page copies it; the dialog then counts the one puzzle.
     act: async (p) => {
       await clickCell(p, 1, 2)
       await p.keyboard.press('5')
@@ -211,7 +199,6 @@ export const SCRIPTS = [
     dialog: { owns: /^AdjustableGridLabels_/, editor: GRID_LABELS_DIALOG, key: 'AdjustableGridLabels_fontSize', saved: 110, enveloped: true, asDefault: 60, badKey: 'AdjustableGridLabels_sides', bad: 'yes' },
     ready: (p) => p.locator(GRID_LABELS).first().waitFor({ state: 'attached' }),
     control: (p) => settingsEntry(p, /^\s*Adjustable Grid Labels\s*$/),
-    // The recorded 9x9 is numbered 1 to 9 on the top and the left, a new install's sides, and SudokuPad's own labels, turned on, stay hidden.
     act: async (p) => {
       const nine = DIGITS.slice(0, 9).split('')
       assert.equal(await settle(() => p.locator(GRID_LABELS).count(), 18), 18, 'nine labels on each of two sides')
@@ -224,17 +211,15 @@ export const SCRIPTS = [
   }
 ]
 
-// A script's record in SCRIPTS, by file name.
 /** @param {string} file */
 export const scriptRecord = (file) => SCRIPTS.find((script) => script.file === file)
 
-// Pen Tool Extras' settings dialog, opened the way a user finds it and closed by one of its buttons.
 /** @param {import('playwright').Page} p */
 export const openExtrasEditor = (p) => openScriptDialog(p, 'Pen Tool Extras', EXTRAS_EDITOR)
 /** @param {import('playwright').Page} p @param {string} text */
 export const closeExtrasEditorWith = (p, text) => closeDialogWith(p, text, EXTRAS_EDITOR)
 
-// The scripts with a settings dialog, one flat record each, in the order SCRIPTS lists them; `open` opens the dialog the way a user finds it.
+// `open` opens the dialog the way a user finds it.
 export const SETTINGS_SCRIPTS = SCRIPTS.filter((script) => script.dialog).map(({ name, file, dialog }) => ({
   file,
   entry: name,

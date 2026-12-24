@@ -1,5 +1,5 @@
-// The shared `settle`, `stable`, `readUntil` and `clickUntil` of the live checks, run against a fake read so no browser is needed. Each bound on elapsed time has
-// room for a loaded box: the lower one is the rule, the upper one only tells a stop at the rule from a wait for the backstop.
+// Each bound on elapsed time has room for a loaded box: the lower one is the rule, the upper one only tells a stop at the rule from a wait
+// for the backstop.
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { setTimeout as sleep } from 'node:timers/promises'
@@ -81,8 +81,7 @@ describe('stable', { concurrency: true }, () => {
   })
 
   it('does not count slow reads as a held value: two samples a poll apart that each took longer than the quiet window', async () => {
-    // The first two reads return 'a', every later one 'b', and each takes longer than the quiet window. Driven by read count,
-    // not the clock, so a slow box cannot move the flip. A hold measured from before the first read would return 'a' at read 2.
+    // Driven by read count, not the clock, so a slow box cannot move the flip. A hold measured from before the first read would return 'a' at read 2.
     let reads = 0
     const read = async () => {
       const sampled = ++reads <= 2 ? 'a' : 'b'
@@ -107,7 +106,6 @@ describe('stable', { concurrency: true }, () => {
 
   it('with its own equality, waits while the compared part moves and ignores a part the equality skips', async () => {
     const t0 = Date.now()
-    // `noise` changes every read; `n` flips once. The equality compares `n` only.
     const read = async () => ({ n: Date.now() - t0 >= 150 ? 2 : 1, noise: Math.random() })
     const { value, ms } = await timed(() => stable(read, undefined, (a, b) => a.n === b.n))
     assert.equal(value.n, 2)

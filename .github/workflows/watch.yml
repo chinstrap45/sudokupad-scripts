@@ -1,6 +1,6 @@
 name: Watch SudokuPad
 
-# The full live suite on dev, every night (#1026): the backstop for a merge that ran only the live files its change touched (live/README.md § The daily watch).
+# The full live suite on dev, every night: the backstop for a merge that ran only the live files its change touched (live/README.md § The daily watch).
 
 on:
   schedule:
@@ -23,19 +23,19 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 120
     steps:
-      # dev, where work lands (#1531): a regression shows before it is promoted to main.
+      # dev, where work lands: a regression shows before it is promoted to main.
       - uses: actions/checkout@v6
         with:
           ref: dev
       - uses: ./.github/actions/setup-repo
         with:
           playwright: true
-      # The recording is SudokuPad's own code: it is made again for every run and kept nowhere (not the repo, an artifact or the Actions cache).
+      # The recording is SudokuPad's own code: made again every run and kept nowhere (not the repo, an artifact or the Actions cache).
       - id: watch
         run: npm run watch:live
         env:
           GH_TOKEN: ${{ github.token }}
-          # A red check in a file that saves evidence leaves a screenshot and a Playwright trace here (live/evidence.mjs, #1211).
+          # A red check in a file that saves evidence leaves a screenshot and a Playwright trace here (live/evidence.mjs).
           LIVE_EVIDENCE_DIR: ${{ runner.temp }}/live-evidence
       - name: Keep the failure evidence
         if: ${{ !cancelled() }}
@@ -45,18 +45,17 @@ jobs:
           path: ${{ runner.temp }}/live-evidence
           if-no-files-found: ignore
           retention-days: 14
-      # A step before the watch (npm ci, the Chromium install) failed, so live/watch.mjs never ran and
-      # filed nothing. Same title as watch.mjs's own "did not run" issue, and filed only when none is open.
+      # live/watch.mjs never ran, so it filed nothing. Same title as its own "did not run" issue, so only one is ever open.
       - name: File the did-not-run issue
         if: ${{ failure() && steps.watch.outcome == 'skipped' }}
         uses: ./.github/actions/file-issue-once
         with:
           title: 'Watch did not run in Chrome: the live suite could not be checked'
           body: "A step before `npm run watch:live` failed (npm ci or the Chromium install), so the live suite was not checked. See ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}."
-      # Each night fetches the current Tampermonkey, so a new one shows up within a day. It runs after a red watch too, but not when the watch never ran, which the did-not-run
-      # issue already covers (live/README.md § The Tampermonkey test).
+      # Fetches the current Tampermonkey each night, so a new one shows within a day. Runs after a red watch, not after one that never ran
+      # (live/README.md § The Tampermonkey test).
       - id: tampermonkey
-        # The test asks git whether origin/main has a script that GitHub's raw host answers 404 for, and the checkout of dev brings no origin/main (#1624).
+        # The test asks git whether origin/main has a script that GitHub's raw host answers 404 for, and the checkout of dev brings no origin/main.
         run: |
           git fetch --no-tags --depth=1 origin main:refs/remotes/origin/main
           npm run test:tampermonkey
@@ -67,8 +66,8 @@ jobs:
         with:
           title: 'Tampermonkey test fails in Chrome: a script does not install or run in real Tampermonkey'
           body: "`npm run test:tampermonkey` failed in the nightly watch. A new Tampermonkey, or an outage at tampermonkey.net, raw.githubusercontent.com or Google's CRX endpoint, fails it too. So does a failed fetch of origin/main, which the step runs before the test. See ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}."
-      # The shipped-runtime timings (live/README.md § The timing script, #1156): the median of five runs, six metrics, printed in the log and the run's summary
-      # to read against perf-baseline.json. Never the PR seam. A step that fails to run goes red here, and files no issue: a slow night is no bug.
+      # The shipped-runtime timings (live/README.md § The timing script), read against perf-baseline.json. Never the PR seam.
+      # A step that fails to run goes red and files no issue: a slow night is no bug.
       - name: Time the shipped steps
         if: ${{ !cancelled() && steps.watch.outcome != 'skipped' }}
         # pipefail: with the default shell the step takes tee's exit status, and a failed timing run stays green.
@@ -77,15 +76,14 @@ jobs:
           node live/time.mjs | tee "$RUNNER_TEMP/timings.json"
           { echo '### Timings, seconds (perf-baseline.json was measured on another box, so read a ratio only roughly)'; echo '```json'; cat "$RUNNER_TEMP/timings.json"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
 
-  # The same suite and Tampermonkey test in Playwright's Firefox (#1795). A job of its own, so one browser that fails to start does not stop the other's run;
-  # its steps read as the job above does, and the timings are Chromium's alone.
+  # The same suite and Tampermonkey test in Playwright's Firefox, as its own job so one browser failing to start does not stop the other.
+  # The timings are Chromium's alone.
   watch-firefox:
     runs-on: ubuntu-latest
     timeout-minutes: 120
     env:
       LIVE_BROWSER: firefox
     steps:
-      # dev, where work lands (#1531): a regression shows before it is promoted to main.
       - uses: actions/checkout@v6
         with:
           ref: dev
@@ -98,7 +96,6 @@ jobs:
         run: npm run watch:live
         env:
           GH_TOKEN: ${{ github.token }}
-          # A red check in a file that saves evidence leaves a screenshot and a Playwright trace here (live/evidence.mjs, #1211).
           LIVE_EVIDENCE_DIR: ${{ runner.temp }}/live-evidence
       - name: Keep the failure evidence
         if: ${{ !cancelled() }}

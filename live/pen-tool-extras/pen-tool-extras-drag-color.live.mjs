@@ -1,5 +1,3 @@
-// #1639: with the box ticked, a drag that starts on a pen line draws in that line's pen, and SudokuPad erases and draws with it as
-// usual. The selected pen is another one throughout. A drag from a mark and no line draws in the selected pen (#1785).
 /* global Framework */
 import { after, before, beforeEach, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
@@ -37,7 +35,6 @@ describe('a drag from a line takes its pen', { concurrency: false }, () => {
   // SudokuPad reads a second press on one spot soon after the first as a double input, which starts no drag; a click off the grid ends that.
   const apart = () => p.mouse.click(5, 5)
 
-  // A line along row 2 from column 2 to column 4, drawn with the pen of button `key` on `page`, and then button 1 of page 1 selected.
   const lineThenPenOne = async (page, key) => {
     await selectPenOnPage(p, page, key)
     await drag(p, [[2.5, 2.5], [2.5, 4.5]])
@@ -83,7 +80,6 @@ describe('a drag from a line takes its pen', { concurrency: false }, () => {
       assert.deepEqual(await selected(), { tool: '1', saved: '1' })
       await p.click('#control-undo')
       assert.deepEqual(await settle(() => penEntries(p), line), line)
-      // and a drag from an empty cell is back to the selected pen
       await openPenTool(p)
       await drag(p, [[6.5, 2.5], [6.5, 4.5]])
       assert.deepEqual(pens(await added(line)), ['1'])
@@ -110,7 +106,6 @@ describe('a drag from a line takes its pen', { concurrency: false }, () => {
     assert.equal(hint, 'penhint pencolor-3')
   })
 
-  // Each mark is put down by clicks with pen 3: a cell's circle, cross and dot are one, two and three clicks in its middle.
   /** @type {[string, [number, number], number][]} */
   const marks = [['a cell circle', [2.5, 2.5], 1], ['a cell cross', [2.5, 2.5], 2], ['a cell dot', [2.5, 2.5], 3], ['an edge mark', [2.5, 3.0], 1], ['a corner mark', [3.0, 3.0], 1]]
   for (const [name, at, clicks] of marks) {

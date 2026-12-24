@@ -1,4 +1,3 @@
-// The colors a fresh install starts with, and the ones an older install with none saved keeps (#1493).
 import { afterEach, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import * as textAnywhere from './text-anywhere-fixtures.mjs'
@@ -8,7 +7,6 @@ import { typeText } from '../board.mjs'
 import { settle } from '../settle.mjs'
 
 const { COLORS_KEY, DARK_GRAY, NINE, OUTLINE_KEY, SCRIPT_FILE, SETTINGS_EDITOR: EDITOR, TEXTS, WIDTH_KEY, pickTextAnywhere, rgb } = textAnywhere
-// r1c3 of the recorded puzzle, empty.
 const EMPTY_CELL = [0, 2]
 
 const browser = useBrowser()

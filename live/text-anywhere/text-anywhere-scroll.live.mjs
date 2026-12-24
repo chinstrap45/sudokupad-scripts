@@ -9,12 +9,10 @@ import { readUntil, settle } from '../settle.mjs'
 
 const { DIALOG, TEXT_BOX, TEXTS } = textAnywhere
 const { BOX_WIDTH_EM, BOX_LINES, LINE_HEIGHT } = createRequire(import.meta.url)('../../src/text-anywhere/text-anywhere.js')
-// In cells from the grid's top left: a long one-line note, a tall note, a short note, and a cell clear of them all.
 const LONG_AT = [1.5, 4.5]
 const TALL_AT = [4.5, 4.5]
 const SHORT_AT = [7.5, 1.5]
 const EMPTY_AT = [7.5, 7.5]
-// Beside the grid, between it and the panel, clear of every control.
 const OFF_BOARD_AT = [3.5, 9.45]
 // Narrow letters: the guess from the character count makes this two lines, and it is drawn on one.
 const NARROW_AT = [0.5, 1.5]
@@ -61,11 +59,10 @@ describe('Text Anywhere\'s note box', { concurrency: false }, () => {
       bold: [...e.querySelectorAll('span')].filter((span) => Number(window.getComputedStyle(span).fontWeight) >= 700).map((span) => span.textContent)
     }
   }, [selector, start])
-  // Every wheel SudokuPad's document saw since the last call, each as whether something cancelled it.
   const wheelsSeen = () => read(() => window.__wheels.splice(0))
-  // Firefox scrolls a note after `mouse.wheel` returns, so a check that expects a scroll waits for the note to show it, and fails, naming the last reading, when it never does.
+  // Firefox scrolls a note after `mouse.wheel` returns, so a check that expects a scroll waits for the note to show it.
   const scrolledTo = (start, scrolled) => readUntil(() => note(start), scrolled)
-  // Firefox hands a `mouse.wheel` to the page after the call returns, so a check that expects `count` wheels waits for them: the wheels seen once `count` have come, or what came when no more do.
+  // Firefox hands a `mouse.wheel` to the page after the call returns, so a check that expects `count` wheels waits for them, or takes what came when no more do.
   const wheelsArrived = async (count) => {
     const seen = []
     await settle(async () => seen.push(...await wheelsSeen()), count)
@@ -103,7 +100,6 @@ describe('Text Anywhere\'s note box', { concurrency: false }, () => {
     assert.ok(caret.height > 0, 'the caret has a line box')
     assert.ok(caret.top >= -NEAR_PX && caret.bottom >= -NEAR_PX, `caret ${caret.top}px below the box's top and ${caret.bottom}px above its bottom`)
     assert.ok((await note('line 1', TEXT_BOX)).scrollTop > 0, 'the open box scrolled to its last line')
-    // The open box keeps its bar hidden until the pointer is over it, unlike a closed note's.
     await moveTo(EMPTY_AT)
     const away = await note('line 1', TEXT_BOX)
     await moveTo(TALL_AT)
@@ -241,7 +237,6 @@ describe('Text Anywhere\'s note box', { concurrency: false }, () => {
     await p.mouse.move(...middleOf(await p.locator(TEXTS).filter({ hasText: 'side' }).boundingBox()))
     await p.mouse.wheel(0, 40)
     assert.ok((await scrolledTo('side', (n) => n.scrollTop > 0)).scrollTop > 0)
-    // A closed note shows the move cursor wherever it is, and a note beside the board does not take the board's own.
     const cursors = await read((selector) => {
       const off = [...document.querySelectorAll(selector)].find((n) => n.textContent.startsWith('side'))
       const cursor = (e) => window.getComputedStyle(e).cursor

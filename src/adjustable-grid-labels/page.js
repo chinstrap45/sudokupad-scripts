@@ -121,11 +121,10 @@ export function runPage (guard, { version: scriptVersion, skips }) {
     pick.run(paintPick)
   }
 
-  // The selection highlight and the corner name (#1335) both mark `highlightedCells`. The highlight: the bands behind the labels of every row and column that holds a selected cell, in the labels' own group above the label band and
-  // below the numbers. It follows SudokuPad's own selection events, as its Show Seen Cells does: an `act` that selects, deselects, undoes or redoes. A restart
-  // deselects through an act before its reset, and a redraw of the labels (a setting, a refit, a new puzzle) paints it again.
-  // With nothing selected, as under the pen, whose every mark ends in a deselect, the bands mark the last press instead (Chris, 2026-11-29, #1326): the cell
-  // pressed, or, when the pen snapped the press to an edge or a corner, every cell that touches it. Nothing follows the pointer.
+  // The selection highlight and the corner name both mark `highlightedCells`. The highlight is the bands behind the labels of every row and column that
+  // holds a selected cell. It follows SudokuPad's own selection events, as Show Seen Cells does: an `act` that selects, deselects, undoes or redoes (a restart
+  // deselects through an act before its reset). With nothing selected, as under the pen, whose every mark ends in a deselect, the bands mark the last press
+  // instead (Chris, 2026-11-29): the cell pressed, or every cell that touches the edge or corner the pen snapped it to. Nothing follows the pointer.
   const BAND_CLASS = GRID_LABELS_BAND_CLASS
   const SELECTION_ACTS = ['select', 'deselect', 'undo', 'redo']
   // The only tool here that marks with no selection; its marks select and deselect inside their own group.
@@ -139,7 +138,6 @@ export function runPage (guard, { version: scriptVersion, skips }) {
     return pressed ? cellsTouching(pressed, app.puzzle) : []
   }
 
-  // The selected cells' name, in the corner where the top and left bands meet (#1335): one bold `text` after the numbers, in their color, sized to fit the corner.
   const NAME_CLASS = GRID_LABELS_NAME_CLASS
   function paintName (group, cells, label) {
     const box = cornerBox(labelBands)
@@ -185,9 +183,9 @@ export function runPage (guard, { version: scriptVersion, skips }) {
   const ownTool = () => app.prevTool ?? app.tool
   let pressTool = null
 
-  // A pen mark is where the pen put the press: a drag's line starts at the spot it snapped the press to (`currentPath[0]`, still set while the drag's acts
-  // are sent), and a click's edge or corner mark is that edge or corner; any other mark keeps the cell pressed. A selection replaces the last press: a select
-  // outside a pen mark's own act group under any tool, and a deselect too under a tool that selects.
+  // A pen mark is where the pen put the press: a drag's line starts at the spot it snapped the press to (`currentPath[0]`, still set while the drag's acts are
+  // sent), a click's edge or corner mark is that edge or corner, and any other mark keeps the cell pressed. A selection replaces the last press: a select
+  // outside a pen mark's own act group, and a deselect too under a tool that selects.
   function onAct (_, action) {
     const pen = ownTool() === PEN_TOOL
     if (pen && action?.type === 'pen') {
@@ -292,9 +290,8 @@ export function runPage (guard, { version: scriptVersion, skips }) {
   // to the labels' extent asks for one.
   const refitBoard = () => window.dispatchEvent(new window.Event('resize'))
 
-  // Pick mode: the next primary press on a cell makes that cell r1c1, and any other press only ends it. The cell under the pointer is filled meanwhile. The press is taken in the capture phase on the window,
-  // stopped and default-prevented, so SudokuPad and the scripts see no press, and the shared marker (lib/press-claim.js) holds Pen Tool Extras' own window
-  // listeners back whichever script was installed first, as edit mode does in the scripts with a panel.
+  // Pick mode takes its presses in the capture phase on the window, stopped and default-prevented, so SudokuPad and the scripts see no press; the shared marker
+  // (lib/press-claim.js) holds Pen Tool Extras' own window listeners back whichever script was installed first, as edit mode does in the scripts with a panel.
   const PICK_CLASS = `${CLASS_PREFIX}picking`
   const PICK_LINE_ID = `${CLASS_PREFIX}pick-line`
   const PICK_STYLE_ID = `${CLASS_PREFIX}pick-style`
@@ -324,11 +321,9 @@ export function runPage (guard, { version: scriptVersion, skips }) {
   }
 
   let endPick = null
-  // Null outside pick mode.
   /** @type {{ renumbers?: boolean, cells: Cell[], hover: Cell | null, line: HTMLElement } | null} */
   let picking = null
 
-  // The line sits centred on top of the labels, held inside the window's left and top edges.
   function placeLine () {
     const labelBox = document.getElementById(GROUP_ID)?.getBoundingClientRect()
     if (!picking || !labelBox) return
@@ -664,7 +659,7 @@ export function runPage (guard, { version: scriptVersion, skips }) {
     press: () => { if (buttonOffNote() === null) changeSettings({ show: !savedSettings.show }) },
     draw: drawMenu,
     act: menuAct,
-    // A slider or color picker shows its step on `input` and saves on `change`: a close with no `change` puts the board back as saved.
+    // A close with no `change` puts the board back as saved.
     closed: restoreSaved
   })
 

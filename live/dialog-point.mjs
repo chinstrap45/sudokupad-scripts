@@ -22,11 +22,10 @@ export async function cellOutsideDialog (p, cells) {
   throw new Error('the dialog covers every one of the cells')
 }
 
-// How long a release gets to leave a mark after the press: the mark is made by the release, which comes a moment after the dialog has closed.
+// The mark is made by the release, which comes a moment after the dialog has closed.
 const MARK_WAIT_MS = 400
 
-// A press on the dim background of the open dialog, which SudokuPad closes at once, so the grid never sees the press and its release could mark the cell under the pointer.
-// The pointer rests first on a cell the dialog does not cover, where a release with no press would mark. Checks the dialog closed and the pen layer stayed empty.
+// SudokuPad closes the dialog at once on a press on its dim background, so the grid never sees the press and its release could mark the cell under the pointer. The pointer rests first on an uncovered cell, where a release with no press would mark. Checks the dialog closed and the pen layer stayed empty.
 /** @param {import('playwright').Page} p @param {string} dialogSelector */
 export async function pressOverlayLeavesNoMark (p, dialogSelector) {
   const rest = await cellOutsideDialog(p, [[8, 6], [0, 0], [0, 8], [8, 8], [8, 0]])

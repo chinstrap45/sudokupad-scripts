@@ -19,7 +19,6 @@ const WORKFLOWS = {
   'fuzz-score.yml': ['Fuzz score did not run: no score was recorded']
 }
 
-// A fake `gh` that logs its arguments and answers `issue list` with the given titles, or fails it when FAIL_LIST is set.
 function runScript (openTitles, env = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'file-issue-once-'))
   try {
@@ -80,7 +79,7 @@ function section (yml, key) {
   assert.ok(m, `no top-level ${key}`)
   return m[0]
 }
-// A job's block, and a job's steps, as text blocks. The files hold no flow-style steps, so a line starting `      - ` begins one.
+// The files hold no flow-style steps, so a line starting `      - ` begins one.
 function jobs (yml) {
   const body = section(yml, 'jobs')
   return body.split(/\n(?= {2}\w[\w-]*:\n)/).slice(1).map((block) => ({ name: /^\s*(\S+):/.exec(block)[1], block }))
@@ -249,7 +248,7 @@ describe('fuzz-pr.yml: the fuzz smoke (#724, #1747)', () => {
 
   it('runs on a change to any harness module the fuzz imports from outside live/fuzz/, found by following its imports', async () => {
     const { fuzzImports } = await import('../live/fuzz/imports.mjs')
-    // lib/, src/ and the scripts are the code under test, which starts no smoke (#1747).
+    // lib/, src/ and the scripts are the code under test, which starts no smoke.
     const outside = [...fuzzImports()].filter((f) => !f.startsWith('live/fuzz/') && !f.startsWith('lib/') && !f.startsWith('src/') && !scriptFiles().includes(f))
     for (const file of ['live/session.mjs', 'script-registry.js', 'live/puzzle-url.txt']) assert.ok(outside.includes(file), `the walk reached ${file}`)
     for (const file of outside) assert.ok(covered(file), `${file} is imported by the fuzz and no path of fuzz-pr.yml covers it`)
@@ -335,7 +334,7 @@ describe('pages.yml (#1531)', () => {
   it('checks out main as prod and dev as dev', () => {
     const checkouts = jobs(yml).flatMap((j) => steps(j.block)).filter((s) => s.includes('actions/checkout@'))
     assert.deepEqual(checkouts.map((s) => [/ref: (\S+)/.exec(s)?.[1], /path: (\S+)/.exec(s)?.[1]]), [['main', 'prod'], ['dev', 'dev']])
-    // The changelog page reads each checkout's whole history (#1763).
+    // The changelog page reads each checkout's whole history.
     for (const s of checkouts) assert.match(s, /fetch-depth: 0$/m)
   })
 
@@ -353,7 +352,6 @@ describe('pages.yml (#1531)', () => {
     fs.writeFileSync(path.join(dir, 'prod', 'script-registry.js'), 'module.exports = { DEV_SCRIPTS: [], publishedScriptFiles: () => [] }\n')
     fs.mkdirSync(path.join(dir, 'dev', 'lib'))
     for (const file of ['build-site.js', 'site-pages.js', 'script-registry.js', 'userscript-header.js', 'changelog-check.js', 'lib/basics.js', 'lib/package.json']) fs.copyFileSync(path.join(ROOT, file), path.join(dir, 'dev', file))
-    // The builder reads each checkout's git history for the changelog page (#1763).
     for (const name of ['prod', 'dev']) {
       for (const args of [['init', '-q'], ['add', '-A'], ['-c', 'user.name=t', '-c', 'user.email=t@example.test', 'commit', '-q', '-m', 'files']]) assert.equal(spawnSync('git', ['-C', path.join(dir, name), ...args], { encoding: 'utf8' }).status, 0)
     }
@@ -400,7 +398,7 @@ describe('watch.yml (#1026)', () => {
         assert.match(inJob(name, 'run: npm run watch:live'), /id: watch/)
       })
 
-      // The Tampermonkey test asks git whether origin/main has a script RAW answers 404 for, and the checkout of dev brings no origin/main (#1624).
+      // The Tampermonkey test asks git whether origin/main has a script RAW answers 404 for, and the checkout of dev brings no origin/main.
       it('runs the Tampermonkey test unless the watch never ran, fetching origin/main before it, and files its issue', () => {
         const step = inJob(name, 'npm run test:tampermonkey\n')
         assert.match(step, /^ +git fetch --no-tags --depth=1 origin main:refs\/remotes\/origin\/main\n +npm run test:tampermonkey$/m)

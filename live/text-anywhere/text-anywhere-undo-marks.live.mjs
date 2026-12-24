@@ -12,7 +12,6 @@ import { collectWarnings } from '../page.mjs'
 const { CHANGES_PREFIX } = textAnywhere
 const CELL = 64
 const NEAR_UNITS = 1.5
-// In cells from the grid's top left: a note at r8c6 and the cells a digit goes in.
 const TEXT_AT = [7.5, 5.5]
 const BY = [1, 2]
 const DIGIT_CELLS = [[0, 1], [0, 2]]
@@ -62,7 +61,6 @@ describe('Text Anywhere\'s moves are undo marks', { concurrency: false }, () => 
     const withBoth = await grid()
     const [end] = await textAts()
     assert.equal(near(end, moved(start)), true, 'the note moved')
-    // Digit 6 first, then the move, then digit 5.
     await undo()
     assert.notEqual(await grid(), withBoth, 'the first Undo took the digit')
     assert.equal(near((await textAts())[0], end), true, 'the note stayed')
@@ -72,7 +70,6 @@ describe('Text Anywhere\'s moves are undo marks', { concurrency: false }, () => 
     await redo()
     assert.equal(await settleAts(end), true, 'Redo brought the move back')
     assert.equal(await grid(), withFirstDigit, 'the move\'s Redo changed no digit')
-    // Ctrl+Z and Ctrl+Y on the board, not in a note.
     await selectCell(p, 3, 3)
     await p.keyboard.press('Control+z')
     await p.keyboard.press('Control+z')
@@ -183,7 +180,6 @@ describe('Text Anywhere\'s moves are undo marks', { concurrency: false }, () => 
     assert.deepEqual(await textAnywhere.texts(p), ['old'], 'and a reload keeps it')
   })
 
-  // An Undo saves the notes it leaves in the next frame (#1592): a test that forgets the notes right after one must not have them written back.
   it('forgetNotes right after an Undo leaves no notes saved once the Undo\'s frame has run', async () => {
     await restart(p)
     await textAnywhere.forgetNotes(p)

@@ -7,7 +7,6 @@ import { penEntries } from '../pen.mjs'
 import { stable } from '../settle.mjs'
 import { useBrowser } from '../session.mjs'
 
-// #1065: a click on the last shape of a cycle erases it, in the state and on the board, whichever shapes are ticked.
 const TURNS = 2
 const TARGETS = {
   'cell centre': { cell: [4, 4], at: (page) => cellCentre(page, 4, 4), cycle: [['cellCircle', '5'], ['cellCross', '6'], ['cellDot', 'z']] },
@@ -37,7 +36,6 @@ describe('a click on the last shape of a cycle erases it', { concurrency: false 
     for (const [setting, unticked] of Object.entries(UNTICKED)) {
       const off = new Set(unticked(cycle.map(([box]) => box)))
       const steps = cycle.filter(([box]) => !off.has(box)).map(([, value]) => value)
-      // Two settings can leave the same shapes ticked; the second is the same case.
       if (steps.length === 0 || ran.has(steps.join())) continue
       ran.add(steps.join())
       it(`${name}, ${setting}: ${steps.join(' ')}, empty, and again`, async () => {

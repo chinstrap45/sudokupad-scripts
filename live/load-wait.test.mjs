@@ -2,7 +2,6 @@ import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { LOAD_LIMIT, MAX_WAIT_MS, POLL_MS, busyNote, loadNote, waitForLoad } from './load-wait.mjs'
 
-// A fake clock: `sleep` advances it, `loads` is the 1-minute load average read at each call (the last one repeats).
 const rig = (loads) => {
   let t = 0
   let i = 0

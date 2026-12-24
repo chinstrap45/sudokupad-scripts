@@ -1,4 +1,3 @@
-// What one page load holds: the guard and its features, the saved data, the mode in force and the mode history.
 import { saveEnveloped } from '../../lib/store.js'
 import { ADDED_PRELOADS, PROFILES_KEY, activeGroups, stateFromStored, withAddedPreloads } from './profiles.js'
 import { DEFAULT_MODE, MODE_KEY, savedMode } from './saved-settings.js'
@@ -12,13 +11,12 @@ import { createModeHistory } from './undo-history.js'
  */
 export function createSession (guard, { version }) {
   const { saved: storage, cells: coloring, opening, button: modeButton, editor, palette: paletteStep, loading } = guard.features
-  // The saved data is read and written only here: with no getData or setData nothing is read, so the preloads and the starting mode show, and nothing is kept.
+  // The only place saved data is read and written: with no getData or setData the preloads and the starting mode show, and nothing is kept.
   const savedData = guard.storeFor(storage)
   const dialogs = guard.dialogsFor(editor)
   /** @type {Array<() => void>} */
   const modeListeners = []
-  // The colors a restored coloring has put on each given, by cell index. Turning coloring off or changing the cell profile takes them off that given
-  // with the groups' own, and off no other cell.
+  // The colors a restored coloring put on each given, by cell index: turning coloring off or changing the cell profile takes them off that given only.
   const restoredOn = new Map()
 
   const made = {
@@ -39,7 +37,7 @@ export function createSession (guard, { version }) {
     restoredAt: (index) => [...(restoredOn.get(index) ?? [])],
     /** @param {() => void} listener Called each time the mode is shown, after it is in force. */
     onModeShown: (listener) => { modeListeners.push(listener) },
-    // Saved profiles with no usable saved mode read as on, so a save of the profiles first saves the mode in force where none is usable.
+    // Saved profiles with no usable saved mode read as on, so saving the profiles first saves the mode in force.
     saveState (state) {
       if (savedMode(savedData.getData(MODE_KEY)) === undefined) savedData.setData(MODE_KEY, made.mode)
       saveEnveloped(savedData, PROFILES_KEY, state)
@@ -66,7 +64,6 @@ export function createSession (guard, { version }) {
     },
     showModeOnPage (next) {
       made.mode = next
-      // The button, and an open menu with the profile in force after an Undo or Redo that moved it, draw the mode again.
       modeListeners.forEach((listener) => listener())
     }
   }

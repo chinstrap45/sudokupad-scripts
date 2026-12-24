@@ -21,7 +21,7 @@ export const copiedPenColors = (readPen) => Object.fromEntries(PEN_COLOR_NUMBERS
 // The dialog names a set's missing pens until the page reloads: a saved set has none.
 /** @param {(pen: number) => string} readPen */
 export const penColorSet = (readPen) => ({ colors: copiedPenColors(readPen), preset: PEN_PRESET, missing: [], fromPreset: null })
-// null when nothing usable is saved, which means the first use's save is still owed. Until Text Anywhere is first made current its colors are not copied yet, so a note drawn by an older version shows in the pen color.
+// null when nothing usable is saved: the first use's save is still owed, and until it an older version's notes show in the pen color.
 /** @param {any} saved */
 export const readNoteColorSet = (saved) => savedColorSet(saved, NOTE_PRESETS)
 
@@ -39,8 +39,7 @@ export const presetOptions = (pageCount) => [PEN_PRESET, ...paletteOptions(pageC
  */
 export const noteColorSet = (preset, pages, readCell, readPen) => preset === PEN_PRESET ? { ...penColorSet(readPen), fromPreset: PEN_PRESET } : presetColorSet(preset, pages, readCell)
 
-// The same nine colors whatever the pen colors are. With no palette page to darken, the pen colors, which Text Anywhere shows with none saved; Pen Tool
-// Extras' Restore defaults gives SudokuPad's own there instead, since its set is the pen colors themselves.
+// The same nine colors whatever the pen colors are; with no palette page to darken, the pen colors (Pen Tool Extras' Restore defaults gives SudokuPad's own there, its set being the pen colors).
 /**
  * @param {unknown[][]} pages
  * @param {(key: any) => string} readCell
@@ -48,10 +47,9 @@ export const noteColorSet = (preset, pages, readCell, readPen) => preset === PEN
  */
 export const startColorSet = (pages, readCell, readPen) => noteColorSet(pages.length ? START_PRESET : PEN_PRESET, pages, readCell, readPen)
 
-// Each look setting is one row: its stored `key`, `read` (the one reader, saved or pasted; undefined refuses the value, and the row's fallback stands for a saved one).
-// A reader that never refuses reads a bad paste as a value on purpose.
-// `redraws` marks the looks whose change draws the notes again; `shows` the slider boxes, which change which slider rows the panel has; the others are the sliders' values.
-// An invalid pasted outline reads as Thick, box color as Page and frame as off, so none is counted as skipped; a font is read the same way.
+// One row per look setting: its stored `key` and `read`, the one reader for saved and pasted values (undefined refuses the value, and a saved one then takes the row's fallback).
+// `redraws` marks looks whose change draws the notes again; `shows` the boxes that change which slider rows the panel has.
+// A reader that never refuses reads a bad paste as a value on purpose: an invalid outline is Thick, box color Page, frame off, a font likewise, so none counts as skipped.
 const lookRowOf = (name, key, read, extra) => ({ name, key, read, fallback: read(undefined), ...extra })
 export const LOOKS = [
   lookRowOf('width', WIDTH_KEY, (data) => savedSliderValue(WIDTH_RANGE, data), { fallback: DEFAULT_WIDTH }),
@@ -64,7 +62,7 @@ export const LOOKS = [
   lookRowOf('noteFont', FONT_KEY, readFont, { redraws: true })
 ]
 export const lookRow = (name) => LOOKS.find((row) => row.name === name)
-// A look at its fallback removes its key, except while its pre-0.45 twin holds a value: copyOldKeys would copy that back at the next start, so the fallback is saved instead.
+// A look at its fallback removes its key, unless its pre-0.45 twin holds a value: copyOldKeys would copy that back at the next start, so the fallback is saved.
 /**
  * @param {Store} store
  * @param {SettingsRow} row

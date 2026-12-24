@@ -7,12 +7,10 @@ import { clickAt, finishNote, gridPoint, mouseDrag, typeText } from '../board.mj
 import { slideTo } from '../slider.mjs'
 
 const { BACKGROUND_BUTTON, CLEAR_BUTTON, COLOR_KEY, DIALOG, DIGIT_BUTTON, KEYPAD, SELECTION, SELECTION_RECTANGLE, TEXT_BOX, TEXTS, WIDTH_KEY } = textAnywhere
-// In cells from the grid's top left: three notes the rectangle from CORNER to FAR_CORNER covers, a fourth outside it, and empty space.
 const NOTES = { A: [1.5, 1.5], B: [1.5, 3.5], C: [3.5, 2.5], D: [7.5, 7.5] }
 const CORNER = [0.6, 0.6]
 const FAR_CORNER = [4.4, 4.4]
 const EMPTY = [6.2, 1.5]
-// The group move takes A, B and C this many (rows, columns).
 const MOVE_BY = [2, 3]
 const shifted = (/** @type {number[]} */ [r, c]) => [r + MOVE_BY[0], c + MOVE_BY[1]]
 // SudokuPad's board draws a cell 64 units wide; a real mouse lands on whole page pixels and a drag is pulled up to the snap's 4 px onto the grid and the other notes,

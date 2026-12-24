@@ -2,10 +2,8 @@ import { HELD_CURSOR_CLASS, HELD_CURSOR_VAR, LAYER_ID, SCROLLS_CLASS, TEXT_CLASS
 import { roundToTenth } from './geometry.js'
 import { CONTROLS_SELECTOR, NOTICE_HOST_ID } from '../../lib/sudokupad.js'
 
-// What is read off SudokuPad's page and the drawn elements: the board's place on screen, the notes' layer, what a press is over.
-
 export const boardSvg = () => Framework.app.svgRenderer.getElem()
-// What is drawn above the notes' layer: an open dialog, the menu drawer, any script's popup menu (a role="menu" element on the page), the bars at the page's foot
+// Drawn above the notes' layer: an open dialog, the menu drawer, any script's popup menu (role="menu"), the bars at the page's foot
 export const ABOVE_NOTES = `.dialog-overlay, #appmenu, [role="menu"], #${NOTICE_HOST_ID}`
 const CONTROLS = `.topbar, ${ABOVE_NOTES}, button, a, input, select, textarea`
 // The control panel's box is larger than what is drawn in it: a div with no text, fill or picture of its own is only layout.
@@ -33,12 +31,12 @@ export function notesLayer () {
   return layer
 }
 export const eventPoint = (event) => [event.clientX, event.clientY]
-// The board is fitted to the screen by its longer side; newNoteWidth reads a missing size as the 9x9's.
+// SudokuPad fits the board to the screen by its longer side.
 export const boardSize = () => Math.max(Framework.app.puzzle.rows, Framework.app.puzzle.cols)
 export function boardMap () {
   const svg = boardSvg()
   const ctm = svg.getScreenCTM()
-  // No screen matrix (the board not laid out yet, or display: none): no map, and a caller has nothing to place.
+  // No screen matrix: the board is not laid out yet, or is display: none.
   if (!ctm) return null
   const through = (matrix) => (/** @type {number[]} */ [x, y]) => {
     const p = new window.DOMPoint(x, y).matrixTransform(matrix)
@@ -54,8 +52,7 @@ export function applyNoteStyle (element, style) {
     else element.style[name] = value
   }
 }
-// Each drawn note's element is kept on the note under a symbol, which a spread copies and JSON leaves out, so a moved, recolored or retyped note keeps
-// its element and no save stores it. Its scroll position is kept the same way, for an element put back in the page, which starts unscrolled.
+// Kept on the note under symbols, which a spread copies and JSON leaves out: its element, and its scroll position (an element put back in the page starts unscrolled).
 export const NOTE_ELEMENT = Symbol('note element')
 export const SCROLL = Symbol('scroll')
 export const cornerPoint = (box, corner, opposite = false) => [0, 1].map((i) => (corner[i] < 0) !== opposite ? [box.left, box.top][i] : [box.right, box.bottom][i])
@@ -63,14 +60,14 @@ export function placeOver (element, { left, top, right, bottom }, offset = [0, 0
   Object.assign(element.style, { left: `${roundToTenth(left + offset[0])}px`, top: `${roundToTenth(top + offset[1])}px`, width: `${roundToTenth(right - left)}px`, height: `${roundToTenth(bottom - top)}px` })
 }
 export const cornerCursor = (corner) => corner[0] * corner[1] > 0 ? 'nwse-resize' : 'nesw-resize'
-// Every element on the page shows `cursor` until this is called with null, so a drag keeps its cursor when the pointer runs ahead of what it drags.
+// Every element shows `cursor` until this is called with null, so a drag keeps its cursor when the pointer runs ahead of what it drags.
 export function holdCursor (cursor) {
   const root = document.documentElement
   root.classList.toggle(HELD_CURSOR_CLASS, cursor !== null)
   if (cursor === null) root.style.removeProperty(HELD_CURSOR_VAR)
   else root.style.setProperty(HELD_CURSOR_VAR, cursor)
 }
-// A note's text box, inside its padding, on the screen. `unit` is screen pixels per pixel of the note's own box: the board's scale for a note on the board.
+// `unit` is screen pixels per pixel of the note's own box: the board's scale for a note on the board.
 export function contentBox (element, unit = 1) {
   const { left, top, right, bottom } = element.getBoundingClientRect()
   const style = window.getComputedStyle(element)
@@ -82,6 +79,6 @@ export const scrollRoom = (element) => element.scrollHeight - element.clientHeig
 export function markScrolling (element) {
   element.classList.toggle(SCROLLS_CLASS, scrollRoom(element) > 1)
 }
-// The note an event's target is in, or null; only while Text Anywhere is current is a note ever the target.
+// Only while Text Anywhere is current is a note ever an event's target.
 export const noteOf = (event) => event.target instanceof window.Element ? event.target.closest(`#${LAYER_ID} .${TEXT_CLASS}`) : null
 export const dialogIsOpen = () => document.querySelector('.dialog') !== null

@@ -1,4 +1,4 @@
-// Which browser this run uses. Its own module so page.mjs, which session.mjs imports, reads the same answer. Not a check itself.
+// Its own module so page.mjs, which session.mjs imports, reads the same answer. Not a check itself.
 
 const NAMES = ['chromium', 'firefox']
 

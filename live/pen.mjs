@@ -10,17 +10,14 @@ export const PAGE_BUTTON = '.pen-tool-extras-page'
 export const PAGE_ONE = '123456789'
 export const PAGE_TWO = 'abcdefghi'
 export const PAGE_THREE = 'jlnprtvxz'
-// The pen tool's three pages of pens, by page number: the characters on each page's buttons.
+// By page number: the characters on that pen page's buttons.
 export const PAGES = { 1: PAGE_ONE, 2: PAGE_TWO, 3: PAGE_THREE }
-// How long one press on the page button gets to turn the page before it is pressed again.
 const PAGE_TURN_MS = 500
 
-// How long one click on the pen button gets to show the tool: longer than the tool takes to open, since a second click
-// on the toggle closes it again.
+// Per click: longer than the tool takes to open, since a second click on the toggle closes it.
 const TOOL_OPENS_MS = 500
 
-// The pen button toggles the tool, and SudokuPad binds its handler a moment after the button appears, so it is
-// clicked again until the tool's buttons show. Returns true once they show; an open tool is left as it is.
+// SudokuPad binds the toggle's handler a moment after the button appears, so click until the tool shows; an open tool is left alone.
 /** @param {Page} page */
 export async function openPenTool (page) {
   const shown = () => page.locator('.tool-pen button[data-key="1"]').isVisible()
@@ -52,9 +49,8 @@ export async function drag (page, points) {
   if (changed !== true) throw new Error('the drag changed nothing on the grid')
 }
 
-// One free line in pen color 1 from the centre of the cell at [row, col], a real drag by (`dx`, `dy`) page pixels,
-// returning once the line is in the pen layer. A line drawn over an existing one erases it, so a second line takes
-// another row.
+// One line in pen color 1, a real drag from the cell's centre. The wait passes on any color 1 line already drawn, and a
+// line over an existing one erases it, so a second line takes another row.
 /** @param {Page} page @param {number} row @param {{ col?: number, dx?: number, dy?: number, steps?: number }} [options] */
 export async function draw (page, row, { col = 4, dx = 110, dy = 10, steps = 6 } = {}) {
   await openPenTool(page)
@@ -73,7 +69,7 @@ export async function setSlider (page, selector, value) {
   await setInputValue(page.locator(selector), value)
 }
 
-// Stores `raw` (a string, possibly corrupt) as the saved value of the script's data key `key`, for a reload to read; it plants whether or not the setting is saved yet.
+// Saves `raw` (possibly corrupt) under the script's data key `key` for a reload to read, whether or not the setting was saved before.
 /** @type {(page: Page, key: string, raw: string) => Promise<void>} */
 export const plantUnchecked = (page, key, raw) => page.evaluate(([k, value]) => { window.localStorage.setItem(Framework.makeDataKey(k), value) }, [key, raw])
 
@@ -86,7 +82,6 @@ export async function goToPenPage (page, values) {
   assert.equal(await settle(() => padValues(page), values), values)
 }
 
-// Opens the pen tool, turns to pen page `pageNumber` and presses its button `key`.
 /** @param {Page} page @param {number} pageNumber @param {string | number} key */
 export async function selectPenOnPage (page, pageNumber, key) {
   await openPenTool(page)
@@ -94,13 +89,12 @@ export async function selectPenOnPage (page, pageNumber, key) {
   await page.locator(`.tool-pen button[data-key="${key}"]`).click()
 }
 
-// A real click this many px inside a button's left edge: the part nearest the grid, where a press that leaks to the board marks it (#521).
+// Px inside a button's left edge, the part nearest the grid, where a press that leaks to the board marks it.
 const LEFT_EDGE_PX = 3
-// How long the board gets to show what a click drew; only a "nothing happened in N ms" check.
+// A "nothing happened in N ms" window for what a click drew.
 const NO_MARK_MS = 300
 
-// Clicks the left edge of `selector`'s button and returns the pen entries the click added and how many `mousedown`s reached `window` from it.
-// A button that stops its `mousedown` reaches neither; a press that reached `window` is what SudokuPad's board turns into a mark.
+// Returns the pen entries the click added and how many `mousedown`s reached `window`: SudokuPad's board turns one that did into a mark.
 /** @param {Page} page @param {string} selector */
 export async function clickLeftEdge (page, selector) {
   await page.evaluate(() => {

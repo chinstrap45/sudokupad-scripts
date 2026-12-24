@@ -1,4 +1,3 @@
-// #535.
 import { after, before, beforeEach, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import * as textAnywhere from './text-anywhere-fixtures.mjs'
@@ -83,7 +82,7 @@ describe('Text Anywhere\'s motion and precision touches', { concurrency: false }
       const style = window.getComputedStyle(document.querySelector('#text-anywhere-layer .text-anywhere-text:hover'))
       return [style.transitionDuration, style.transitionTimingFunction]
     })
-    // Watches the layer for the next handle added and reads its opacity in the same task, as the page's own script leaves it.
+    // Reads a new handle's opacity in the same task it is added, as the page's own script leaves it.
     const watchHandleOpacity = () => p.evaluate((selector) => {
       window.handleOpacity = new Promise((resolve) => {
         new window.MutationObserver((_, observer) => {

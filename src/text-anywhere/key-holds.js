@@ -6,7 +6,6 @@ import { boardMap, dialogIsOpen, notesLayer } from './page.js'
 export const ARROWS = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }
 export const DELETE_KEYS = { Delete: true, Backspace: true }
 
-// What a key press or a held key does to the selected notes or the next size.
 /** @param {import('./types.js').Deps} deps */
 export function createKeyHolds ({ state, parts }) {
   function nudgeSelected (direction, step) {
@@ -80,7 +79,6 @@ export function createKeyHolds ({ state, parts }) {
     sizeKey = code
     sizeHold.press(code, direction)
   }
-  // The size key's hold ends with its one mark.
   function endSizeHold () {
     sizeKey = null
     parts.saving.releaseHeld()

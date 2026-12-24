@@ -1,4 +1,3 @@
-// One gesture at a time and one undo mark for each (#1848), a press a layer claimed (#1847), a board with no screen matrix (#1847) and a settings rollback (#1847).
 import { after, before, beforeEach, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import * as textAnywhere from './text-anywhere-fixtures.mjs'
@@ -161,7 +160,7 @@ describe('Text Anywhere runs one gesture at a time and sends one undo mark for e
     await p.mouse.down({ button: 'right' })
     await wait(100)
     const stopped = await noteWidth()
-    // Nothing is to change over this wait (a hold that went on would have grown the note).
+    // Nothing is to change over this wait.
     await wait(REPEAT_MS)
     const later = await noteWidth()
     await p.mouse.up({ button: 'right' })

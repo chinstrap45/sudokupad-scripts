@@ -1,4 +1,3 @@
-// Live attacks on clashes between the scripts (#590, attacks 57-61).
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { attack, noteCount, NOTES, rulesScroll, rulesWidth, setLongRules } from './all-scripts.mjs'
@@ -20,7 +19,6 @@ const WHITE = 'rgb(255, 255, 255)'
 const browser = useBrowser()
 
 const pageColor = (p) => p.evaluate(() => window.getComputedStyle(document.body).backgroundColor)
-// The page's dark stylesheet is the script: the live suite's own off switch is its media set to `not all`.
 const darkPage = (p, on) => p.evaluate(([style, media]) => { document.querySelector(style).media = media }, [DARK_STYLE, on ? 'all' : 'not all'])
 
 describe('clashes between scripts', { concurrency: 4 }, () => {
@@ -39,7 +37,6 @@ describe('clashes between scripts', { concurrency: 4 }, () => {
     assert.equal(await settle(() => pageColor(p), BLACK), BLACK, 'the page starts dark')
     for (const [name, open, surface, close = async () => {}] of SURFACES) {
       await open()
-      // Read once the layout holds, since the strict comparison below is against this box.
       const box = await stable(() => p.locator(surface).first().boundingBox())
       assert.equal(box.width > 0, true, `${name} shows`)
       await darkPage(p, false)
@@ -106,7 +103,6 @@ describe('clashes between scripts', { concurrency: 4 }, () => {
     await openExtrasEditor(p)
     const field = p.locator(`${EXTRAS_EDITOR} input`).first()
     await field.focus()
-    // Where focus is, as its place among the dialog's fields: many swatches share one class and no id.
     const focused = () => p.evaluate((editor) => [...document.querySelector(editor).querySelectorAll('input, button, select, textarea')].indexOf(document.activeElement), EXTRAS_EDITOR)
     const before = await focused()
     // The dialog moves its own Tab, so the key is prevented there: that the focus moved is what says nothing swallowed it.
@@ -121,7 +117,7 @@ describe('clashes between scripts', { concurrency: 4 }, () => {
     await openScriptDialog(p, 'Auto Color Cells', CBD_EDITOR)
     assert.equal(await p.evaluate(() => Framework.app.tool), 'pen', 'the pen is still the tool')
     await mouseDrag(p, [[3.5, 3.5], [3.5, 6.5]])
-    // A "nothing happened" check: the board gets a moment to show a line it should not have.
+    // "Nothing happened" check: the board gets a moment to show a line.
     await p.waitForTimeout(500)
     assert.deepEqual(await penEntries(p), [], 'the editor held off the board')
     assert.equal(await p.locator(CBD_EDITOR).count(), 1, 'the editor is still open')
@@ -134,7 +130,7 @@ describe('clashes between scripts', { concurrency: 4 }, () => {
     await setLongRules(p)
     assert.equal(await settle(() => rulesScroll(p), false), false, 'the long rules do not scroll')
     await placeNote(p, [2.5, 2.5], 'over the rules')
-    // A new note cannot be started on the controls, so the note is dragged there (#581).
+    // A new note cannot be started on the controls, so the note is dragged there.
     const note = await p.locator(NOTES).first().boundingBox()
     const pane = await p.locator('.puzzle-rules').boundingBox()
     await p.mouse.move(note.x + note.width / 2, note.y + note.height / 2)

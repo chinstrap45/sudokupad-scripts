@@ -25,8 +25,7 @@ const CELL_MARK = [5, 5]
 // Pen color 4 as the install save stores it: the default first cell color page's color 4, darkened.
 const PEN_4 = 'rgb(113, 159, 23)'
 
-// Each edge a click can reach: the cell a click lands in, the side of it, and the cell and
-// pen values that store it. The cycle on an edge is its X, a circle, two directions, then empty.
+// The cycle on an edge is its X, a circle, two directions, then empty.
 const EDGES = {
   'interior right (4,4)|(4,5)': { row: 3, col: 3, side: 'right', stored: [3, 3], cycle: ['3', 'j', 'h', 'i', null] },
   'interior bottom (4,4)|(5,4)': { row: 3, col: 3, side: 'bottom', stored: [3, 3], cycle: ['4', 'm', 'k', 'l', null] },
@@ -36,9 +35,7 @@ const EDGES = {
   'outer bottom of the last row': { row: SIZE - 1, col: 3, side: 'bottom', stored: [SIZE - 1, 3], cycle: ['4', 'm', 'k', 'l', null] }
 }
 
-// Each grid corner a click can reach, as [row, col] of the corner (0 to 9): the cell that stores
-// it and the cycle there, the X then the circle. The values are the script's own: `u`/`x` for the
-// bottom right corner of a cell, `t`/`w` for the top left, `v`/`y` for the far two grid corners.
+// The values are the script's own: `u`/`x` for the bottom right corner of a cell, `t`/`w` for the top left, `v`/`y` for the far two grid corners.
 const CORNERS = {
   'inner (4,4)': { corner: [3, 3], stored: [2, 2], cycle: ['u', 'x', null] },
   'inner (8,2)': { corner: [7, 1], stored: [6, 0], cycle: ['u', 'x', null] },
@@ -58,7 +55,6 @@ describe('Pen Tool Extras marks: injected after Start Puzzle', { concurrency: fa
   let context, p, errors, read, editor
   const saved = () => read((k) => Framework.getData(k), DATA_KEY)
 
-  // A point 2 px inside the cell, next to the given side: a real click there is an edge click.
   const edgePoint = (row, col, side) => read(([r, c, s]) => {
     const e = Framework.app.puzzle.cells.find((x) => x.row === r && x.col === c).elem.getBoundingClientRect()
     const pad = 2
@@ -83,9 +79,6 @@ describe('Pen Tool Extras marks: injected after Start Puzzle', { concurrency: fa
     const [x, y] = await edgePoint(row, col, side)
     await clickAt(x, y, button)
   }
-  // Whether the page's own `contextmenu` listeners left each right click's menu alone
-  // (false) or prevented it (true), in order. The listener sits on `window`, in the bubble
-  // phase, so it reads the event after the script's capture listener ran.
   const menuLog = () => read(() => window.__menuPrevented)
   const watchMenus = () => read(() => {
     window.__menuPrevented = []
@@ -96,8 +89,7 @@ describe('Pen Tool Extras marks: injected after Start Puzzle', { concurrency: fa
     await clickAt(x, y)
   }
   const pickColor = async (n) => p.locator(`.tool-pen button[data-key="${n}"]`).click()
-  // Clears every cell that holds a pen mark. Pen value 0 clears a cell, through an act so that the
-  // page redraws it.
+  // Pen value 0 clears a cell; it goes through an act so that the page redraws it.
   const clearMarks = async () => {
     await read(() => {
       for (const cell of Framework.app.puzzle.cells.filter((x) => x.pen.length)) {
@@ -177,17 +169,14 @@ describe('Pen Tool Extras marks: injected after Start Puzzle', { concurrency: fa
     const [cx, cy] = await cellCentre(p, ...CELL_MARK)
     await p.mouse.click(cx, cy, { button: 'right' })
     assert.deepEqual(await settle(() => penValuesAt(p, ...CELL_MARK), []), [], 'a right click in a cell middle makes no cell mark')
-    // a right click off the grid
     await p.mouse.click(5, 5, { button: 'right' })
     assert.deepEqual((await settle(async () => (await menuLog()).slice(before), [true, true, true, false])), [true, true, true, false], 'edge, edge, cell middle, then off the grid')
-    // the menu is asked for by something outside the grid
     const outside = await read(() => {
       const event = new MouseEvent('contextmenu', { bubbles: true, cancelable: true })
       document.body.dispatchEvent(event)
       return event.defaultPrevented
     })
     assert.equal(outside, false, 'a menu asked for outside the grid')
-    // another tool: turn the pen tool off, then right click the same edge point
     await p.click('#control-normal')
     assert.equal(await settle(() => read(() => Framework.app.tool), 'normal'), 'normal')
     await clickEdge(3, 3, 'right', 'right')
@@ -303,7 +292,6 @@ describe('Pen Tool Extras marks: injected after Start Puzzle', { concurrency: fa
   })
 
   it(`the corner zone is ${CORNER_RADIUS} of a cell: just inside is a corner mark, just outside along an edge is the edge mark`, async () => {
-    // 0.17 of a cell up the side from the corner is inside; 0.23 is in the edge zone
     await clickCorner(3, 4, 'left', -0.02, -0.17)
     assert.deepEqual(await settle(() => penValuesAt(p, 2, 3), ['u']), ['u'], 'inside the zone')
     await clickCorner(3, 4, 'left', -0.02, -0.23)
@@ -326,9 +314,7 @@ describe('Pen Tool Extras marks: injected after Start Puzzle', { concurrency: fa
   })
 
   it('a right click inside the corner zone where SudokuPad sees neither an edge nor a cell keeps the browser menu closed and removes the corner mark', async () => {
-    // SudokuPad reads the pointer in whole pixels and the script reads the press exactly, so the point is found by
-    // moving the mouse along the diagonal from corner (3,3) and applying SudokuPad's own arithmetic (tool-pen.js
-    // `clickCell`) to the event's own position: a point inside the 0.2 zone that is neither an edge click nor a cell click.
+    // SudokuPad reads the pointer in whole pixels and the script reads the press exactly, so the point is searched for with SudokuPad's own arithmetic (tool-pen.js `clickCell`): inside the 0.2 zone, yet neither an edge click nor a cell click.
     await read(() => window.addEventListener('pointermove', (e) => { window.__pointer = [e.clientX, e.clientY] }, true))
     let found = null
     for (let offset = 0.12; offset < 0.16 && found === null; offset += 0.002) {
@@ -400,7 +386,6 @@ describe('Pen Tool Extras marks: injected after Start Puzzle', { concurrency: fa
       const r = /** @type {any} */ (window).__shapeBox(e)
       return { w: r.width, h: r.height, x: r.x + r.width / 2, y: r.y + r.height / 2 }
     }, selector)
-    // [kind of click, clicks to reach it, the mark it draws]
     const marks = /** @type {[kind: 'edge' | 'corner' | 'cell', clicks: number, selector: string][]} */ ([
       ['edge', 1, '#cell-pen .cell-pen.pen-3'], ['edge', 2, '#cell-pen .cell-pen.pen-j'], ['edge', 3, '#cell-pen .cell-pen.pen-h'], ['edge', 4, '#cell-pen .cell-pen.pen-i'],
       ['corner', 1, '#cell-pen .cell-pen.pen-u'], ['corner', 2, '#cell-pen .cell-pen.pen-x'], ['cell', 3, '#cell-pen .cell-pen.pen-z']
@@ -430,14 +415,12 @@ describe('Pen Tool Extras marks: injected after Start Puzzle', { concurrency: fa
   })
 
   it('every edge mark, grid-corner mark and cell circle, cross and dot is drawn above every line, whichever cell holds it, and stays above through undo, redo, a full redraw in cell order, a reload and a thickness change', async () => {
-    // Marks in an earlier cell than a line and in a later one; the pen value goes through an act like a click's.
     const put = (row, col, values) => read(([r, c, vals]) => {
       const cell = Framework.app.puzzle.cells.find((x) => x.row === r && x.col === c)
       Framework.app.act({ type: 'select', arg: [cell] })
       vals.forEach((arg) => Framework.app.act({ type: 'pen', arg }))
       Framework.app.act({ type: 'deselect' })
     }, [row, col, values])
-    // The paths drawn, and whether every mark path follows every line path in the document, and sits in the marks layer, which is the pen layer's last child.
     const stacking = () => read(([markValues, layerId]) => {
       const paths = [...document.querySelectorAll('#cell-pen .cell-pen')].map((e) => ({ e, mark: markValues.includes([...e.classList].find((c) => c.startsWith('pen-')).slice(4)) }))
       const lines = paths.filter((x) => !x.mark).map((x) => x.e)
@@ -513,7 +496,6 @@ describe('Pen Tool Extras marks: injected after Start Puzzle', { concurrency: fa
   it('the edge circle is an open ring with a round stroke at half the pen width, and no fill', async () => {
     for (let i = 0; i < 2; i++) await clickEdge(3, 3, 'right')
     const ring = () => read(() => {
-      // Two arcs of one radius r, from the left end of a diameter round to the right end and back: `m -r,0 a r,r 0 1,0 2r,0 a r,r 0 1,0 -2r,0`.
       const isCircle = (d) => {
         const m = /^m -([\d.]+),0 a ([\d.]+),([\d.]+) 0 1,0 ([\d.]+),0 a \2,\3 0 1,0 -\4,0$/.exec(d)
         return Boolean(m) && m[1] === m[2] && m[2] === m[3] && Math.abs(2 * /** @type {number} */ (/** @type {unknown} */ (m[2])) - /** @type {number} */ (/** @type {unknown} */ (m[4]))) < 0.01
@@ -777,7 +759,7 @@ describe('Pen Tool Extras marks: injected after Start Puzzle', { concurrency: fa
   it('corrupt saved settings fall back to every mark ticked with no thrown error', async () => {
     const errorsBefore = errors.length
     for (const bad of ['{not json', '"red"', '[1,2]', '{"x":"no"}']) {
-      // Every box ticked is the default, which saves no key; the save tests above read DATA_KEY back, so it is the live key.
+      // Every box ticked is the default, which saves no key.
       await plantUnchecked(p, DATA_KEY, bad)
       await reload()
       await clickEdge(3, 3, 'right')
@@ -846,7 +828,6 @@ describe('Pen Tool Extras marks: injected after Start Puzzle', { concurrency: fa
       return [...new Set(values.map((v, i) => `${v}:${shown[i]}`))].sort()
     }
     const drawAll = async () => {
-      // Marks outlive a reload, and the edge and corner clicks cycle from what is there.
       await clearMarks()
       const [x, y] = await cellCentre(p, 6, 1)
       await p.mouse.move(x, y)
@@ -975,19 +956,14 @@ describe('Pen Tool Extras marks: injected after Start Puzzle', { concurrency: fa
     })
   })
 
-  // SudokuPad runs a dialog button's handler on the press and removes the dialog, so the release
-  // lands on the grid and counts as a click on the cell under the button (stock SudokuPad does
-  // this too: docs/research/sudokupad-pen-edge-marks.md). Each check first clicks the grid at the
-  // button's point with no dialog open and requires a mark, so a point that makes no mark cannot
-  // pass for a fix.
+  // SudokuPad runs a dialog button's handler on the press and removes the dialog, so the release lands on the grid and counts as a click on the cell under the button (stock SudokuPad does this too: docs/research/sudokupad-pen-edge-marks.md). Each check first requires a mark from a click at the button's point with no dialog open, so a point that makes no mark cannot pass for a fix.
   describe('a release over the grid after a press on a dialog button', () => {
     const anyMark = () => read(() => Framework.app.puzzle.cells.some((cell) => cell.pen.length))
     const pointOf = async (locator) => {
       const b = await locator.boundingBox()
       return [Math.round(b.x + b.width / 2), Math.round(b.y + b.height / 2)]
     }
-    // The button's point once it has held for the shared quiet window: a dialog may still be sliding or
-    // scrolling, and on a loaded box two readings a poll apart can agree while the layout is stalled.
+    // Held for the shared quiet window: a dialog may still be sliding or scrolling, and on a loaded box two readings a poll apart can agree while the layout is stalled.
     const centreOf = (locator) => stable(() => pointOf(locator))
     const closeNow = async () => {
       await read(() => Framework.closeDialog())
@@ -1008,8 +984,6 @@ describe('Pen Tool Extras marks: injected after Start Puzzle', { concurrency: fa
       return [x, y]
     }
 
-    // The dialog is centred in the window, which at this size leaves its buttons off the board; a narrow window or a zoomed page puts them over it,
-    // so the dialog is moved to put the button on the board's centre.
     const openOverBoard = async (text) => {
       await openExtrasEditor(p)
       const [x, y] = await centreOf(dialogButton(p, text))
@@ -1053,15 +1027,12 @@ describe('Pen Tool Extras marks: injected after Start Puzzle', { concurrency: fa
       const [x, y] = await cellCentre(p, 8, 6)
       await p.mouse.move(x, y)
     }
-    // A real click at (x, y), which must be on the overlay and not on the dialog's own content: a
-    // dialog can be tall enough to cover the grid's corner, and a press on it closes nothing.
     const pressOverlay = async ([x, y]) => {
       const box = await p.locator('.dialog').boundingBox()
       assert.equal(x < box.x || x > box.x + box.width || y < box.y || y > box.y + box.height, true, `(${x}, ${y}) is inside the dialog`)
       await p.mouse.click(x, y)
     }
     const corner = () => cellOutsideDialog(p, [[0, 0], [0, 8], [8, 8], [8, 0]])
-    // Counts every mouseup that reaches the page's bubble phase, after the script's capture listener.
     const countReleases = () => read(() => {
       window.__releases = 0
       if (!window.__countReleases) {
@@ -1086,7 +1057,7 @@ describe('Pen Tool Extras marks: injected after Start Puzzle', { concurrency: fa
       const point = await corner()
       await pressOverlay(point)
       await editor().waitFor({ state: 'detached' })
-      // Away and back: a second press at once on the same spot is a double click's, which the script drops (#1474).
+      // Away and back: a second press at once on the same spot is a double click's, which the script drops.
       await restPointer()
       await p.mouse.click(...point)
       assert.equal((await settle(async () => (await markedCells()).length > 0, true)), true)
@@ -1154,7 +1125,6 @@ describe('without the script', { concurrency: false }, () => {
 describe('with a SudokuPad internal missing', { concurrency: false }, () => {
   const TURNED_OFF = /^pen-tool-extras: .*marks.* skipped because SudokuPad /
   const watchSkips = (warnings) => (page) => collectWarnings(page, warnings, TURNED_OFF)
-  // Each is read by the corner click or its hit test; with one gone the click wrap would throw on every pen click, so the script skips the marks step and warns once.
   const REMOVALS = {
     'ToolPen.tool.actStart': () => { ToolPen.tool.actStart = undefined },
     'ToolPen.tool.getInputRc': () => { ToolPen.tool.getInputRc = undefined },

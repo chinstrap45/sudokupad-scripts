@@ -23,7 +23,7 @@ const { scriptFromSrc } = require('./script-from-src.js')
 const readPaste = (text) => pastedSettings(text, READERS, withNewKeys)
 /** @typedef {Parameters<typeof steppedNote>[0]} TextNote */
 
-// The parts of an Event toolNamesFor reads: eventPhase is 0 once the browser has finished dispatching it.
+// eventPhase is 0 once the browser has finished dispatching an event.
 const keydown = (eventPhase) => ({ type: 'keydown', eventPhase })
 const NAMES = ['normal', 'corner', 'centre', 'colour', TOOL_NAME, 'pen']
 
@@ -67,7 +67,6 @@ test('a puzzle with no saved notes starts empty', () => {
 const line = textNote([0, 0], 'a', 1, 20)
 const puzzles = (n) => Array.from({ length: n }, (_, i) => `p${i + 1}`)
 
-// A cage sum "15" at size 20, centred on (100, 50) in board units.
 const sum = textNote([100, 50], '15', 3, 20)
 const readNoteList = (saved) => readNotes(saved).notes
 // What an earlier version saved: neither is drawn, and both stay in storage.
@@ -385,7 +384,7 @@ test('note session: with storage off (every read null, every write dropped) noth
 })
 
 const hexes = (value) => Object.fromEntries([1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => [n, value]))
-// What a version before the rename saved each key as, and back.
+// What a version before the rename saved each key as.
 const oldKey = (key) => key.replace(/^TextAnywhere_notes_/, 'DrawTool_drawing_').replace(/^TextAnywhere_/, 'DrawTool_')
 const newKey = (key) => key.replace(/^DrawTool_drawing_/, 'TextAnywhere_notes_').replace(/^DrawTool_/, 'TextAnywhere_')
 const SETTINGS = { [COLOR_KEY]: 4, [COLORS_KEY]: hexes('#112233'), [BACKGROUND_KEY]: true, [WIDTH_KEY]: 3.5, [OPACITY_KEY]: 55, [OUTLINE_KEY]: 'thin', [BOX_KEY]: 'tint', [FRAME_KEY]: true, [FONT_KEY]: 'fixed' }
@@ -458,7 +457,7 @@ test('copyOldKeys: once the new index is saved, a puzzle cleared since is not br
   assert.deepEqual(saved, { ...old, [INDEX_KEY]: ['p2'], [NOTES_PREFIX + 'p2']: [sum] })
 })
 
-// A store over `saved` that drops a write longer than `room` characters as JSON, as the guarded store does with a write the browser refuses.
+// As the guarded store does with a write the browser refuses.
 const fullStore = (saved, room) => {
   const store = fakeStore(saved)
   return { ...store, setData: (key, value) => { if (JSON.stringify(value).length <= room) store.setData(key, value) } }
@@ -967,7 +966,6 @@ test('a drag across a text touches it, and one that passes clear of it does not'
   assert.equal(touchesBox(grownBox(noteBox(sum, 'none'), HIT_MARGIN_PX), [0, 0], [200, 0]), false, 'above it')
 })
 
-// A board drawn at twice its size with its corner at (100, 50) on the screen: board units from (0, 0) to (600, 600).
 const toBoard = ([x, y]) => [(x - 100) / 2, (y - 50) / 2]
 const toScreen = ([x, y]) => [x * 2 + 100, y * 2 + 50]
 const board = { box: { left: 100, top: 50, right: 1300, bottom: 1250 }, toBoard }
@@ -1055,7 +1053,6 @@ test('a note with a background answers to the box drawn behind it: a selection r
   assert.deepEqual(noteBox(plain, 'none'), textRect(plain))
 })
 
-// Three notes near the top left and one far off: sum's box is 88 to 112 across and 38.5 to 61.5 down.
 const rectNotes = [sum, textNote([30, 30], 'a', 1, 20), textNote([60, 90], 'b', 2, 20), textNote([400, 400], 'far', 3, 20)]
 
 test('a selection rectangle selects every note it touches, whichever way it was dragged', () => {
@@ -1080,7 +1077,6 @@ test('a selection rectangle finds a note by the box a click finds it by: a note 
   for (const note of [plain, { ...plain, bg: true }]) assert.deepEqual(noteScreenBox(note, same, 'medium'), noteBox(note, 'medium'))
 })
 
-// Size 20 is the slider's 6, and 14 its 3.
 const red20 = textNote([0, 0], 'a', 4, 20)
 const red14Boxed = textNote([0, 0], 'b', 4, 14, true)
 const blue20Boxed = textNote([0, 0], 'c', 6, 20, true)
@@ -1135,9 +1131,7 @@ test('a halo is a ring of sixteen zero-blur shadows, whose radius is the outline
       assert.ok(match, shadow)
       return [Number(match[1]), Number(match[2])]
     })
-    // No shadow reaches past the outline's radius, and each is on the ring.
     for (const [x, y] of offsets) assert.ok(Math.abs(Math.hypot(x, y) - OUTLINE_EM[outline]) < 0.002, `${outline} ${x} ${y}`)
-    // And they go all the way round it, one every sixteenth of a turn.
     const angles = offsets.map(([x, y]) => (Math.atan2(y, x) * 180 / Math.PI + 360) % 360).sort((a, b) => a - b)
     angles.forEach((angle, i) => assert.ok(Math.abs(angle - i * 22.5) < 1, `${outline} shadow ${i} at ${angle} degrees`))
     return OUTLINE_EM[outline]
@@ -1154,7 +1148,6 @@ test('a note\'s padding is its outline\'s reach, none for none', () => {
   assert.equal(Math.round((box('medium').right - box('none').right) * 1000) / 1000, 2.8)
 })
 
-// The first line of a note's text as styled runs; a flag is set only on the runs it applies to.
 const runs = (text) => parseMarkdown(text)[0]
 
 test('markdown reads bold, italic (both marks) and strikethrough, with the markers left out of the runs', () => {
@@ -1459,7 +1452,6 @@ test('symbolJustTyped replaces "sum" only once the character after it is typed, 
   assert.deepEqual(symbolJustTyped('x sum ', 6), { start: 2, end: 5, symbol: 'Σ' })
 })
 
-// The caret a double-click puts in a note's raw text, from the character index it has in the text the closed note shows.
 test('a caret on a shown letter is put before the same letter in the raw text, past its markers', () => {
   assert.equal(rawOffset('abcdefgh', 'abcdefgh', 4), 4, 'plain text')
   assert.equal(rawOffset('**ab**cdefgh', 'abcdefgh', 4), 8, 'after a bold run')
@@ -1505,10 +1497,8 @@ test('a saved size reads back, and a note without one has none', () => {
   for (const box of [[1], 'big', [0, 10], [10, -1], [10, 'a'], null]) assert.deepEqual(readNotes([{ ...sum, box }]).kept, [{ ...sum, box }], JSON.stringify(box))
 })
 
-// An auto size, in board units, wider than the minimum box, passed for whatever text the test's note holds.
 const AUTO = [132, 23]
 
-// A resize keeps the corner opposite the dragged one still: on the board the stub's scale is 2 screen pixels a board unit.
 test('dragging a note\'s bottom right corner sets its box in board units and puts its point on the box\'s top left', () => {
   const on = textNote([50, 60], 'hi', 3, 20)
   const resized = resizedNote(on, [200, 170], [600, 290], { ...board, scale: 2 }, CORNERS.bottomRight, AUTO)
@@ -1518,7 +1508,6 @@ test('dragging a note\'s bottom right corner sets its box in board units and put
 test('dragging each other corner keeps the opposite corner still and sets the same box', () => {
   const on = textNote([50, 60], 'hi', 3, 20)
   const scaled = { ...board, scale: 2 }
-  // The box is 200 x 60 board units, 400 x 120 pixels, with its opposite corner at (600, 290), (200, 290), (600, 170) and (200, 170).
   assert.deepEqual(resizedNote(on, [600, 290], [200, 170], scaled, CORNERS.topLeft, AUTO), { ...on, box: [200, 60], at: [50, 60] })
   assert.deepEqual(resizedNote(on, [200, 290], [600, 170], scaled, CORNERS.topRight, AUTO), { ...on, box: [200, 60], at: [50, 60] })
   assert.deepEqual(resizedNote(on, [600, 170], [200, 290], scaled, CORNERS.bottomLeft, AUTO), { ...on, box: [200, 60], at: [50, 60] })
@@ -1526,7 +1515,6 @@ test('dragging each other corner keeps the opposite corner still and sets the sa
 
 test('dragging a corner past its opposite one still leaves the minimum box on the corner\'s own side', () => {
   const on = textNote([50, 60], 'a longer note', 3, 20)
-  // The top left dragged to the right of and below the fixed bottom right: the box is the minimum and ends at the bottom right.
   const resized = resizedNote(on, [600, 290], [900, 500], { ...board, scale: 2 }, CORNERS.topLeft, AUTO)
   assert.deepEqual(resized.box, [60, 23])
   assert.deepEqual(resized.at, [190, 97])
@@ -1592,7 +1580,6 @@ test('a window with no area leaves a note where it is', () => {
 })
 
 test('a note\'s box on the screen is its text\'s box and its padding at the board\'s scale, round its screen point, on the board or off it', () => {
-  // A board drawn at twice its units, from (10, 20) on the screen.
   const map = { scale: 2, toScreen: ([x, y]) => [10 + 2 * x, 20 + 2 * y], toBoard: ([x, y]) => [(x - 10) / 2, (y - 20) / 2] }
   const near = (box) => Object.fromEntries(Object.entries(box).map(([side, v]) => [side, Math.round(v * 1e6) / 1e6]))
   const pinned = { ...textNote([100, 50], 'sum', 1, 20), box: [40, 23] }
@@ -1731,11 +1718,9 @@ test('each of the three sample rows has its sub-line', () => {
   contains(html, 'the line round a note with a box')
 })
 
-// Ten column lines 64 px apart from 100: the board's span is 100..676, middles at 132, 196 ... 644.
 const lineAt = (k) => 100 + k * 64
 const LINES = Array.from({ length: 10 }, (_, k) => lineAt(k))
 
-// The same board with the one implied ring of cells round it: lines from one cell before the first to one cell after the last, 36..740.
 const RING_LINES = gridLines(9, lineAt)
 
 test('gridLines runs from one cell before the board to one cell after it, for any grid size', () => {
@@ -1786,15 +1771,11 @@ test('snapAxis still snaps a note that overlaps the span by an edge, so a note b
 })
 
 test('snapAxis picks the nearest target in reach', () => {
-  // near edge 2 px and far edge 1 px from a line, middle 0.5 px from a middle: the middle wins
   assert.deepEqual(snapAxis(102, 163, { lines: LINES }), { shift: -0.5, guide: 132 })
-  // near edge 3 px from line 164, middle on the middle 196: the middle wins
   assert.deepEqual(snapAxis(167, 225, { lines: LINES }), { shift: 0, guide: 196 })
-  // near edge 2 px from line 164, middle 3 px from middle 196: the edge wins
   assert.deepEqual(snapAxis(166, 232, { lines: LINES }), { shift: -2, guide: 164 })
 })
 
-// Other notes are targets on the axis: their near edge, far edge and middle, each met by the same part of the dragged note, the guide where the outline (reach 3) lies.
 const NOTE = { lo: 300, hi: 340 }
 const NO_GRID = [0, 1]
 test('snapAxis lines a note\'s near edge up with another note\'s near edge, guiding where the outline lies', () => {
@@ -1815,11 +1796,8 @@ test('snapAxis does not line a note\'s edge up with the far side of another note
 })
 
 test('snapAxis lets the nearer of a cell target and a note target win', () => {
-  // outline near edge (box 166 - 3 = 163) is 1 px from line 164; the box edge is 4 px from the note edge 170
   assert.deepEqual(snapAxis(166, 200, { lines: LINES, others: [{ lo: 170, hi: 400 }], reach: 3 }), { shift: 1, guide: 164 })
-  // the note edge is on the box edge, the cell line 1 px from the outline
   assert.deepEqual(snapAxis(166, 200, { lines: LINES, others: [{ lo: 166, hi: 400 }], reach: 3 }), { shift: 0, guide: 163 })
-  // near edge exactly 0 px from a note edge and 2 px from a cell line
   assert.deepEqual(snapAxis(165, 200, { lines: LINES, others: [{ lo: 165, hi: 400 }], reach: 3 }), { shift: 0, guide: 162 })
 })
 
@@ -2004,16 +1982,13 @@ test('noteChanged: a new note changes with any text, and not with none', () => {
   assert.equal(noteChanged({ ...fresh, color: 5 }, '', null), false, 'an empty new note is not saved however it looks')
 })
 
-// "Draw tool", Text Anywhere's old name, stays only where a rename would lose data: the old stored keys a start copies from. docs/research's notes,
-// its script that pictures the site page under the old name, the two ADRs about the old install address and changelog-history.json (#1764) record history. "drawing", the old name of its notes, is retired in Text Anywhere's own files only:
-// the other scripts draw.
+// "Draw tool" stays only where a rename would lose data: the old stored keys a start copies from. "drawing" is retired in Text Anywhere's own files only: the other scripts draw.
 const OLD_NAME_RECORDS = ['docs/research/site/site-text-anywhere-fit-screenshot.mjs', 'docs/adr/0003-scripts-stay-at-the-root-the-old-install-address-is-a-frozen-handover.md', 'docs/adr/0011-the-old-install-address-is-removed.md', 'changelog-history.json']
 const RETIRED_NAME = /draw.?tool/i
 const RETIRED_IN_TEXT_ANYWHERE = /draw.?tool|drawing/i
 const isTextAnywhereFile = (file) => /^(text-anywhere\.user\.js|src\/text-anywhere\/|live\/text-anywhere\/|docs\/research\/text-anywhere\/)/.test(file)
 const KEPT_NAMES = [
   /DrawTool_\w*/g,
-  // The old notes prefix, after DrawTool_.
   /OLD_KEY_PREFIX \+ ['"]drawing_['"]/g,
   // SudokuPad's own markup tool flag.
   /isDrawingMode/g,
@@ -2025,7 +2000,6 @@ const isResearchNote = (file) => file.startsWith('docs/research/') && !/\.m?js$/
 
 test('nothing but the old stored keys and the records of the old name still says draw tool, and no Text Anywhere file says drawing', () => {
   const root = path.join(__dirname, '..')
-  // This file and the old-keys test name the old names to check them.
   const checkers = [path.relative(root, __filename), 'test/text-anywhere-old-keys.test.js']
   const files = require('node:child_process').execFileSync('git', ['ls-files', '--cached', '--others', '--exclude-standard'], { cwd: root, encoding: 'utf8' }).split('\n')
     .filter((file) => file && !checkers.includes(file) && file !== 'package-lock.json' && !BINARY.test(file) && !isResearchNote(file) && !OLD_NAME_RECORDS.includes(file) && fs.existsSync(path.join(root, file)))
@@ -2098,7 +2072,6 @@ test('a size taken from a note on this grid is saved for the next note in 9x9 un
   }
   assert.equal(nextNoteWidth(7.5, REFERENCE_GRID), 7.5)
   assert.equal(nextNoteWidth(7.5, NaN), 7.5)
-  // One + on a new 4x4 note: the next 9x9 note comes out at least the default's size, not 11.
   const stepped = sizeStep(newNoteWidth(DEFAULT_WIDTH, 4), 1)
   assert.equal(textSizeFor(newNoteWidth(nextNoteWidth(stepped, 4), REFERENCE_GRID)) >= textSizeFor(DEFAULT_WIDTH), true)
 })
@@ -2114,7 +2087,6 @@ test('Clear all with note undo off says it cannot be undone: no undo mark brings
   assert.deepEqual(clearAsk(2, false), { question: 'Delete all 2 notes? This cannot be undone.', button: 'Delete all' })
 })
 
-// noteStyle, flagStyle and pieceKinds: note geometry and markdown grouping, with no page.
 const LOOK = { outline: 'medium', boxColor: DEFAULT_BOX_COLOR, frame: false }
 const styled = (props, look = LOOK, at = [100, 50], scale = 2) => noteStyle({ ...textNote([0, 0], 'A', 1, 20), ...props }, at, scale, '#fff', look)
 
@@ -2225,7 +2197,6 @@ test('a note hold keeps the notes before a gesture\'s first change until its end
   assert.deepEqual(hold.end(), [{ text: 'a' }], 'a copy, not the list the gesture goes on changing')
 })
 
-// Each gesture's notes before (what `noteHold` kept, or the open box's) and after are one change, the one its undo mark carries; taking it back gives the notes before.
 test('one change per gesture: a held size key, a typing session and a delete each come to one change, which taken back gives the notes before', () => {
   const [a, b] = [textNote([10, 10], 'a', 2, 20), textNote([40, 40], 'b', 2, 20)]
   const oneChange = (before, after) => {
@@ -2233,7 +2204,6 @@ test('one change per gesture: a held size key, a typing session and a delete eac
     assert.deepEqual(unapplyChange(after, change), before)
     return change
   }
-  // A held size key: many steps, each saved as it goes, and one change at its release.
   const hold = noteHold()
   let notes = /** @type {any[]} */ ([a, b])
   for (let i = 0; i < 5; i++) {
@@ -2243,10 +2213,8 @@ test('one change per gesture: a held size key, a typing session and a delete eac
   const held = oneChange(hold.end(), notes)
   assert.equal(held.length, 1, 'five steps of one note are one splice')
   assert.equal(held[0].at, 0)
-  // A typing session: the box's notes before, and the note it leaves.
   const typed = oneChange([a, b], notesAfterClose([a, b], -1, textNote([70, 70], '', 2, 20), 'typed').notes)
   assert.deepEqual(typed.map(({ at, removed }) => [at, removed.length]), [[2, 0]])
-  // A delete: the note emptied and closed.
   const deleted = oneChange([a, b], notesAfterClose([a, b], 0, a, '').notes)
   assert.deepEqual(deleted.map(({ at, removed, added }) => [at, removed.length, added.length]), [[0, 1, 0]])
 })

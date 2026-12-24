@@ -1,8 +1,6 @@
-// The fuzz from the command line: `npm run test:fuzz`. Random action lists on real SudokuPad with every script installed, for 2 minutes by default;
-// a crash signal (a skip line, a page error, a console error, the notice bar) fails the run, which is shrunk to the shortest list that still fails
-// and printed with the seed and the command that replays it. Exits 1 on a failure.
+// The fuzz from the command line: `npm run test:fuzz`. Random action lists on real SudokuPad with every script installed, for 2 minutes by default; a failing run is shrunk to the shortest list that still fails and printed with the seed and the command that replays it. Exits 1 on a failure.
 //   npm run test:fuzz -- [--seed <n>] [--minutes <m>] [--runs <k>] [--path <printed path>] [--shrink-minutes <m>] [--plant-escape-error] [--plant <id>] [--focus <script> ...] [--config <name>] [--coverage]
-// `--coverage` also prints the functions of each script that no list of the run made run (`coverage.mjs`, #729).
+// `--coverage` also prints the functions of each script that no list of the run made run (`coverage.mjs`).
 import { parseArgs } from 'node:util'
 import { chromium } from 'playwright'
 import { focusFiles } from './actions.mjs'

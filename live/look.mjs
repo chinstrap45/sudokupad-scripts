@@ -1,7 +1,4 @@
-// `npm run look -- <flags>`: opens the recorded SudokuPad with chosen scripts and saved settings, selects a tool, runs a snippet file in
-// the page and/or takes a screenshot, and prints every skip line and uncaught page error. For a one-off look (a probe of SudokuPad's
-// internals, a picture for a design question) that would otherwise be a scratch script. Not a check, so `live/**/*.live.mjs` skips it,
-// and `npm test` and `land.testcmd` never run it. live/README.md § Looking at SudokuPad has the flags.
+// `npm run look -- <flags>`: opens the recorded SudokuPad with chosen scripts and saved settings, selects a tool, runs a snippet file in the page and/or takes a screenshot, and prints every skip line and uncaught page error. For a one-off look that would otherwise be a scratch script. Not a check, so `live/**/*.live.mjs` skips it, and `npm test` and `land.testcmd` never run it. Flags: live/README.md § Looking at SudokuPad.
 import { existsSync, readFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { pathToFileURL } from 'node:url'
@@ -38,7 +35,7 @@ const isPuzzleUrl = (text) => {
 
 const fail = (why) => { throw new Error(`${why}\n${USAGE}`) }
 
-// The command's options from `argv`; `scriptFiles` are the file names `--scripts` may name. Throws an Error that ends with USAGE.
+// `scriptFiles` are the file names `--scripts` may name. Throws an Error that ends with USAGE.
 /** @param {string[]} argv @param {string[]} scriptFiles */
 export function parseArgs (argv, scriptFiles) {
   let given
@@ -86,12 +83,11 @@ const plantSettings = (settings, onErrors) => async (p, errors) => {
   }, settings)
 }
 
-// What `look` hands `openWith`: the settings it plants, and the puzzle URL when one is given.
 /** @param {{ settings: string[][], url?: string }} options @param {(errors: string[]) => void} onErrors */
 export const openOptions = (options, onErrors) => ({ seed: plantSettings(options.settings, onErrors), url: options.url })
 
 // Replaying is `look`'s whole job when no URL is given, so it asks for LIVE_OFFLINE=1 and drops LIVE_REFRESH: the watch
-// sets LIVE_REFRESH=1 for every live file and a child inherits it, which `modeFor` reads as a contradiction (#1315).
+// sets LIVE_REFRESH=1 for every live file and a child inherits it, which `modeFor` reads as a contradiction.
 /** @param {NodeJS.ProcessEnv} env */
 export const useReplayEnv = (env) => {
   delete env.LIVE_REFRESH

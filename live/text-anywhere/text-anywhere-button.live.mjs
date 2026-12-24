@@ -1,5 +1,4 @@
-// Live check of the Text Anywhere tool button's icon on sudokupad.app: SudokuPad's toolbar CSS fills the paths of a tool button's icon,
-// which would turn the outlined sticky note into a solid square.
+// SudokuPad's toolbar CSS fills the paths of a tool button's icon, which would turn the outlined sticky note into a solid square.
 import { after, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { DIGIT_BUTTON, TOOL_BUTTON, open, pickTextAnywhere } from './text-anywhere-fixtures.mjs'

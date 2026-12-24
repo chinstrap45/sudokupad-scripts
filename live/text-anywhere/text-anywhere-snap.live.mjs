@@ -1,4 +1,3 @@
-// Real mouse input throughout.
 import { after, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
@@ -17,14 +16,12 @@ const OTHER_AT = [2.5, 2.5]
 const COLUMN_LINE = 5
 const RIGHT_LINE = 9
 const NEAR_PX = 0.6
-// A gap the pull never closes: SNAP_PX and 2 px to spare.
 const CLEAR_PX = SNAP_PX + 2
 const OUTLINE_ON_GUIDE_PX = 0.25
-// The wait past SPEED_WINDOW_MS before the script draws a still pointer's move again (SETTLE_SLACK_MS in text-anywhere.user.js).
 const SETTLE_SLACK_MS = Number(/(?:const|var) SETTLE_SLACK_MS = (\d+)/.exec(readFileSync(new URL('../../text-anywhere.user.js', import.meta.url), 'utf8'))[1])
 // A "nothing happened" wait: a pointer that rests this long would have been pulled by now, were the note near enough a target.
 const NOTHING_HAPPENS_MS = 300
-// What an earlier version saved, planted as it wrote it, and a note.
+// What an earlier version saved, planted as it wrote it.
 const OLD_STROKE = { kind: 'stroke', color: 2, width: 6, opacity: 100, points: [[100, 100], [300, 200], [500, 100]] }
 const OLD_SHAPE = { kind: 'shape', shape: 'rect', color: 3, width: 4, opacity: 60, box: [64, 320, 256, 448] }
 const NOTE = { kind: 'text', color: 1, size: 20, opacity: 100, text: '15', at: [160, 160] }
@@ -39,9 +36,8 @@ describe('Text Anywhere\'s snap', { concurrency: false }, () => {
     return x0 - size / 2 + k * size
   }
   const outlineLeft = async () => (await p.locator(SELECTION).boundingBox()).x - OUTLINE_MIDDLE_PX
-  // Presses the note '15' and drags it by `dx` px along the row, then `wiggle` px further, reading its outline and the x guide before the release. The moves
-  // arrive at once, which is a fast drag: a drag that `snaps` is read once the pointer has stood still long enough for the pull to show, and one that `rests`
-  // once the pointer has stood still for NOTHING_HAPPENS_MS, so a pull that is not to come has had its time.
+  // The moves arrive at once, a fast drag, so the read waits: with `snaps` for the guide, with `rests` for NOTHING_HAPPENS_MS, so a pull that is not
+  // to come has had its time.
   const dragBy = async (dx, wiggle = 0, snaps = false, rests = false) => {
     const note = await noteBox('15')
     const [px, py] = [note.x + note.width / 2, note.y + note.height / 2]
@@ -56,7 +52,6 @@ describe('Text Anywhere\'s snap', { concurrency: false }, () => {
     await p.mouse.up()
     return { ...during, guideBox }
   }
-  // The outline's line lies on its guide, during the drag (`during`) and after the release, to a quarter pixel: the note lands on whole device pixels and the guide moves with it.
   const assertOnGuide = async (during, guideBox) => {
     const guide = guideBox.x + guideBox.width / 2
     assert.equal(Math.abs(during - guide) < OUTLINE_ON_GUIDE_PX, true, `the outline's line ${during} is off its guide ${guide} during the drag`)
@@ -139,8 +134,8 @@ describe('Text Anywhere\'s snap', { concurrency: false }, () => {
     await p.mouse.down()
     await p.mouse.move(px - 150, py, { steps: 4 })
     await p.mouse.move(px + gap, py, { steps: 4 })
-    // Past the 100 ms the speed is measured over, short of the 120 ms after which the move is drawn again: the drawn move is the unpulled one, and the release is not to pull it.
-    // The wait runs from the last move's own time and the outline is read in the same step, so the release has only the one round trip left to land in.
+    // Past the 100 ms the speed is measured over, short of the 120 ms redraw: the drawn move is the unpulled one, and the release is not to pull it.
+    // The wait runs from the last move's own time and the outline is read in the same step, so the release has only one round trip left to land in.
     const shown = await p.evaluate(([ms, selection, middle]) => new Promise((resolve) => {
       window.setTimeout(() => resolve(document.querySelector(selection).getBoundingClientRect().x - middle), window.__release.lastMove + ms - window.performance.now())
     }), [SPEED_WINDOW_MS + 1, SELECTION, OUTLINE_MIDDLE_PX])
@@ -169,7 +164,7 @@ describe('Text Anywhere\'s snap', { concurrency: false }, () => {
     await p.mouse.down()
     await p.keyboard.down('Shift')
     await p.mouse.move(px + 1, py + 40, { steps: 4 })
-    // Nothing is to happen: the note rests 2 px from the x line, which a free drag would be pulled onto after 120 ms, and Shift locks x.
+    // Nothing is to happen: a free drag 2 px from the x line would be pulled onto it after 120 ms, and Shift locks x.
     await p.waitForTimeout(300)
     const left = await outlineLeft()
     const guides = await p.locator(GUIDE_X).count()
@@ -205,8 +200,7 @@ describe('Text Anywhere\'s snap', { concurrency: false }, () => {
     assert.equal(Math.abs(left - (line + CLEAR_PX)) < NEAR_PX, true, `the outline's line ${left} is ${CLEAR_PX} px past ${line}`)
   })
 
-  // A press moves nothing until it passes the 4 px click slop, so the drag goes 8 px out and 5 back: the note ends 3 px from where it began, inside SNAP_PX, so its
-  // own box from before the drag would pull it back if it were a target. The grid's lines and the other note are cells away.
+  // A press moves nothing until it passes the 4 px click slop, so the drag goes 8 px out and 5 back.
   it('a note dragged out and back to 3 px from where it began, clear of every target, rests there: the notes being dragged are no targets', async () => {
     const before = (await noteBox('15')).x
     const { guides } = await dragBy(8, -5, false, true)
@@ -278,17 +272,14 @@ describe('Text Anywhere\'s snap', { concurrency: false }, () => {
     await textAnywhere.reloadOnTextAnywhere(p)
     const { x, width } = await noteBox('15')
     const [x0, , size] = await cellCentre(p, 0, 0)
-    // A drag of about 40 px after which none of the outline's left, middle and right lines is within CLEAR_PX of a cell line or a cell's middle, so those cannot pull the note
-    // and a guide could only come from the old entries.
+    // After this drag no outline line is within CLEAR_PX of a cell line or a cell's middle, so a guide could only come from the old entries.
     const [left, middle, right] = [x - OUTLINE_MIDDLE_PX, x + width / 2, x + width + OUTLINE_MIDDLE_PX]
     const clearOfCells = (dx) => [left, middle, right].every((line) => {
       const into = (line + dx - (x0 - size / 2)) % (size / 2)
       return Math.min(into, size / 2 - into) > CLEAR_PX
     })
-    // 40, 41, 39, 42, 38, ... out to 50 and 30.
     const DX = Array.from({ length: 21 }, (_, i) => 40 + (i % 2 ? (i + 1) / 2 : -i / 2)).find(clearOfCells)
     assert.notEqual(DX, undefined, 'a drag of 30 to 50 px clear of every cell line exists')
-    // Where the note's left edge would land with no pull, in board units (64 to a cell); each old entry's left edge lies 2 px past it, on the rows the note crosses.
     const edge = (x + DX + 2 - (x0 - size / 2)) * 64 / size
     const stroke = { ...OLD_STROKE, points: [[edge, 100], [edge + 200, 200], [edge + 400, 100]] }
     const shape = { ...OLD_SHAPE, box: [edge, 128, edge + 192, 224] }

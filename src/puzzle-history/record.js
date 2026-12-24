@@ -1,4 +1,3 @@
-// What Puzzle History records of a puzzle while it is open: its title, setter and link, and that SudokuPad said it is solved.
 import { backupOf, recordOf, saveRecord } from './backups.js'
 import { progressKey } from './copies.js'
 

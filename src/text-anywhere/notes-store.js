@@ -28,8 +28,8 @@ const isText = (note) => isPlainObject(note) && note.kind === TEXT_KIND && saved
   (isPoint(note.at) ? note.fixed === undefined : note.at === undefined && isPoint(note.fixed))
 const isOldEntry = (entry) => isPlainObject(entry) && OLD_KINDS.includes(entry.kind)
 
-// A puzzle with nothing saved has no notes; saved data that is not a list throws rather than read as none. The list is read note by note:
-// an entry that is not a note, an earlier version's stroke or shape included, is kept, never drawn, and saved back as it is, so `notes` holds notes only.
+// Saved data that is not a list throws rather than read as none. An entry that is not a note, an earlier version's stroke or shape included,
+// is kept, never drawn, and saved back as it is.
 /** @param {any} saved */
 export function readNotes (saved) {
   if (saved === null || saved === undefined) return { notes: [], kept: [] }
@@ -57,8 +57,6 @@ function forgetPuzzle (store, key) {
 
 const NOTES_INDEX = { prefix: NOTES_PREFIX, indexKey: INDEX_KEY, forget: forgetPuzzle }
 
-// A puzzle is in the index while it has notes or a record of changes.
-// A puzzle with neither notes nor changes saved is no record: it leaves the index.
 function leaveIndexWhenBare (store, key) {
   if (store.getData(notesKey(key)) == null && store.getData(changesKey(key)) == null) store.setData(INDEX_KEY, readKeptIndex(store, NOTES_INDEX).filter((k) => k !== key))
 }
@@ -97,9 +95,8 @@ export function saveChangesTo (store, key, record) {
 const UNREADABLE_CHANGES_MESSAGE = 'This puzzle\'s note history cannot be read, so Text Anywhere sets it aside: the notes stay as they are, but Undo does not bring back the note changes made before now.'
 const UNSAVABLE_MESSAGE = 'This puzzle\'s saved notes cannot be read, so Text Anywhere leaves them as they are and does not save notes on this puzzle. Clear all or Restart replaces them.'
 
-// One puzzle's notes in the saved data. `store` is the script's guarded store (`guard.storeFor`), so a read or write that throws follows the guard's one
-// failure policy; a throw that still reaches here is told through `report(message, id)` and never skips the next step. Saved notes the script cannot read
-// are the browser's and not SudokuPad's, so they are left as they are and never turn the saved data off.
+// `store` is the script's guarded store (`guard.storeFor`), so a read or write that throws follows the guard's one failure policy; a throw that still reaches here is told through `report(message, id)` and never skips the next step.
+// Saved notes the script cannot read are the browser's and not SudokuPad's, so they are left as they are and never turn the saved data off.
 /** @param {{ store: Store, report: (message: string, id?: string) => void }} deps */
 export function noteSession ({ store, report }) {
   // The puzzle the notes were loaded for, so a save lands there even when the page's puzzle has changed since; null before the first load.
@@ -114,7 +111,6 @@ export function noteSession ({ store, report }) {
     if (unread > 0) report(`${unread} of this puzzle's saved notes could not be read, so Text Anywhere does not show them and keeps them as they are.`, `kept ${key}`)
   }
 
-  // A version before undo marks kept the notes Restart cleared under `TextAnywhere_restarted_`; nothing reads them now, so a load removes a leftover.
   function dropLeftoverRestarted () {
     if (key === null) return
     try {
@@ -160,8 +156,7 @@ export function noteSession ({ store, report }) {
         report(`Text Anywhere could not save this puzzle's notes: ${err.message}`)
       }
     },
-    // The starting set and changes saved for this puzzle, or null. A record that cannot be read is copied aside by `loadEnveloped` and reads as none, and the solver is told,
-    // as for notes that cannot be read: the notes still show, but Undo no longer brings back the changes made before.
+    // A record that cannot be read is copied aside by `loadEnveloped` and reads as none, and the solver is told, as for notes that cannot be read.
     loadChanges () {
       if (key === null) return null
       try {
