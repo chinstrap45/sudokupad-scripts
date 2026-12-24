@@ -3,6 +3,7 @@
 // The picture is a raster of the board drawn straight at the map's size on a canvas, redrawn after every change to the board.
 import { PRIMARY_BUTTON, writeStyle } from '../../lib/basics.js'
 import { MARGIN_CELLS, canvasOf, drawnBounds, fogReady, withBoardImage } from '../../lib/board-picture.js'
+import { GRID_LABELS_GROUP_ID, GRID_LABELS_SELECTION_CLASSES } from '../../lib/grid-labels-marks.js'
 import { trackPointer } from '../../lib/pointer-session.js'
 import { CLASS_PREFIX } from './names.js'
 import { BORDER_PX, EDGE_PX, boxOf, cornerStyle, frameOfPixels, gridFrame, mapSize, panToCentre, reachPastGrid, snapToGrid } from './minimap-geometry.js'
@@ -16,9 +17,6 @@ const SVG_REQUEST_PX = 96
 // The pixels of one cell while the picture's frame is found, and the layer the map sits in: over the board, under every dialog and the menu (docs/research/sudokupad-page-layers.md).
 const SCAN_CELL_PX = 8
 const MAP_Z_INDEX = 20
-// Adjustable Grid Labels' group in the board's SVG, and the class of the bands its selection highlight paints in it.
-const GRID_LABELS_GROUP_ID = 'adjustable-grid-labels'
-const GRID_LABELS_BAND_CLASS = 'adjustable-grid-labels-band'
 // Events a press or wheel on the map keeps from the board and the tools.
 const KEPT_EVENTS = ['pointermove', 'pointerup', 'mousedown', 'mouseup', 'touchstart', 'touchend', 'click', 'dblclick', 'contextmenu', 'wheel']
 
@@ -164,10 +162,10 @@ export function createMinimap (guard, { options }) {
   }
 
   // A change to the board's marks: not the selection's highlight, and not the work a picture makes of the SVG (its root attributes, its styles).
-  // Adjustable Grid Labels' selection highlight is no change to the board either: its bands, put in and taken out of the labels' group on every selection (names there: adjustable-grid-labels/names.js, page.js).
-  const isBand = (node) => node.classList?.contains(GRID_LABELS_BAND_CLASS)
-  const bandsOnly = (record) => record.type === 'childList' && record.target.id === GRID_LABELS_GROUP_ID && [...record.addedNodes, ...record.removedNodes].every(isBand)
-  const matters = (record) => record.target !== boardSvg() && !record.target.closest?.('defs, #cell-highlights') && !bandsOnly(record)
+  // Adjustable Grid Labels' selection highlight is no change to the board either: what it paints in the labels' group on every selection, the bands and the corner name (lib/grid-labels-marks.js).
+  const isSelectionMark = (node) => GRID_LABELS_SELECTION_CLASSES.some((name) => node.classList?.contains(name))
+  const selectionMarksOnly = (record) => record.type === 'childList' && record.target.id === GRID_LABELS_GROUP_ID && [...record.addedNodes, ...record.removedNodes].every(isSelectionMark)
+  const matters = (record) => record.target !== boardSvg() && !record.target.closest?.('defs, #cell-highlights') && !selectionMarksOnly(record)
   const watcher = new window.MutationObserver(feature.bind((records) => { if (records.some(matters)) schedule() }))
 
   function build () {
