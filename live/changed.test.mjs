@@ -251,6 +251,17 @@ describe('selectLiveFiles with wholeScripts: the slice scope (#1698)', () => {
   })
 })
 
+describe('the slice scope keeps the older reach rules (#1698, #1932)', () => {
+  const liveFiles = ['live/a.live.mjs', 'live/sub/b.live.mjs', 'live/sub/c.live.mjs']
+  const reach = new Map(liveFiles.map((f) => [f, new Set([f, 'live/session.mjs'])]))
+  const pick = (changed) => selectLiveFiles({ changed, liveFiles, reach, wholeScripts: true, helperLimit: 1 }).files
+
+  it('selects every live file that reaches a helper, however many, and every top-level file for a script table', () => {
+    assert.deepEqual(pick(['live/session.mjs']), [...liveFiles].sort())
+    assert.deepEqual(pick(['live/scripts.mjs']), ['live/a.live.mjs'])
+  })
+})
+
 describe('the command line', () => {
   it('npm run test:live:scripts selects the whole folder of a changed script, against the ref it is given (#1698)', () => {
     const [node, file, ...args] = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).scripts['test:live:scripts'].split(' ')
