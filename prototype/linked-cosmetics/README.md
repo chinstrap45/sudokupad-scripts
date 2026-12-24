@@ -1,0 +1,11 @@
+# PROTOTYPE: Linked Cosmetics for SudokuMaker
+
+Throwaway, never merged. Question: does "you draw the line or cage, the script fills in the constraint's cells" feel right, and can Ctrl+Z work with it?
+
+- Undo works (recorded app and live v2026.11.08): the script knows its own step by the state before and after it, and undoes or redoes it with the setter's.
+- The link is a key in both elements' `config.style`, and survives reopening the puzzle's address.
+- A group keeps its direction and its value when its line changes.
+- Not tried: other scripts running beside it, changing the line's look in the app, Playtest and SudokuPad export, a duplicated element, very large puzzles.
+
+Checks: `node undo.mjs [--live]`, `node panel.mjs [--live]`, `node reload.mjs`. They need `~/src/sudokumaker-custom-constraints`.
+Prior art: `docs/research/sudokumaker/linked-cosmetics-prior-art.md`.
