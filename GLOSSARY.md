@@ -291,7 +291,7 @@ Behavior: `docs/adjustable-grid-labels.md`.
 
 ## Puzzle History
 
-Behavior: the README's script notes.
+Behavior: `docs/puzzle-history.md`.
 
 - **backup copy** — what Puzzle History holds for one puzzle: its saved progress as SudokuPad last saved it, with when that was.
   Not a checkpoint: it holds no point to go back to, only the latest progress (`.out-of-scope/checkpoints-script.md`).
