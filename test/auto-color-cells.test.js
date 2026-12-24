@@ -7,7 +7,7 @@ const { failEachListener, assertDialogListenersGuarded, openSettingsDialog, thro
 const { fakeStore, quietly } = require('./fake-store.js')
 const { withScript, withoutPath } = require('./unit-start.js')
 const pageGlobals = /** @type {{ Framework?: unknown }} */ (global)
-const { restoredColoring, strippedGivens, isSelectionEntry, selectionsMade, createModeHistory, withCellProfile, openingDraft, reduceDraft, FEATURES, copiedSettings, READERS, installButton, buttonLabel, colorSteps, planCellColors, groupKeys, isEntryAction, entrySignature, changedIndices, pressedMode, modeWord, startingMode, storedMode, planClear, readCentreMarks, toPlanCell, enteredIndices, setDigitGroup, strokeKey, paintDigit, canonicalGroups, startingBrush, rowAfterKey, gridTarget, normalizeGroups, stateFromStored, withAddedPreloads, copyProfile, renameProfile, deleteProfile, moveProfile, indexAfterDelete, indexAfterMove, setActive, setProfileGroups, activeGroups, cellChips, renderPulldowns, dropIndex, asideOf, planSwitch, iconHtml, renderChips, renderProfiles, renderMenu, isVisibleColor, layoutPages, layoutColors, readPalette, PAGE_COLUMNS, initialPage, renderEditor, unreadableSlots, swatchWithKey, STYLE_CSS, PRELOADS, MAX_PROFILES, MAX_NAME_LENGTH } = require('../src/auto-color-cells/auto-color-cells.js')
+const { restoredColoring, strippedGivens, isSelectionEntry, replayFromOpening, createModeHistory, withCellProfile, openingDraft, reduceDraft, FEATURES, copiedSettings, READERS, installButton, buttonLabel, colorSteps, planCellColors, groupKeys, isEntryAction, entrySignature, changedIndices, pressedMode, modeWord, startingMode, storedMode, planClear, readCentreMarks, toPlanCell, enteredIndices, setDigitGroup, strokeKey, paintDigit, canonicalGroups, startingBrush, rowAfterKey, gridTarget, normalizeGroups, stateFromStored, withAddedPreloads, copyProfile, renameProfile, deleteProfile, moveProfile, indexAfterDelete, indexAfterMove, setActive, setProfileGroups, activeGroups, cellChips, renderPulldowns, dropIndex, asideOf, planSwitch, iconHtml, renderChips, renderProfiles, renderMenu, isVisibleColor, layoutPages, layoutColors, readPalette, PAGE_COLUMNS, initialPage, renderEditor, unreadableSlots, swatchWithKey, STYLE_CSS, PRELOADS, MAX_PROFILES, MAX_NAME_LENGTH } = require('../src/auto-color-cells/auto-color-cells.js')
 const { parseColor } = require('../lib/color-math.js')
 const { palettePages } = require('../lib/palette.js')
 const { pastedSettings } = require('../lib/settings-dialog.js')
@@ -2173,10 +2173,12 @@ test('planClear and planSwitch: a color named for one cell comes off that cell a
   assert.deepEqual(planSwitch(cells, groups, [], alsoAt).filter((op) => op.key === 'x'), [{ action: 'remove', key: 'x', indices: [0] }])
 })
 
-test('selectionsMade: selections as they are, and with an Undo among them only those that stand, the time and the unpauses kept', () => {
-  assert.deepEqual(selectionsMade(['up:5/0', 'sl:r1c1/300', 'ds:r1c1/20'], ['sl:r1c1', 'ds:r1c1']), ['up:5/0', 'sl:r1c1/300', 'ds:r1c1/20'])
-  assert.deepEqual(selectionsMade(['up:5/0', 'sl:r1c1/300', 'ud/200', 'sl:r2c2/40'], ['sl:r2c2']), ['up:5/0', 'sl:r2c2/540'])
-  assert.deepEqual(selectionsMade(['sl:r1c1/300', 'ud/200'], []), [])
+test('replayFromOpening: the coloring, then the selections as they are, and with an Undo among them only those that stand, with the pauses and all the time kept', () => {
+  const coloring = ['gs/2', 'co:5/0', 'ge/0']
+  assert.deepEqual(replayFromOpening(coloring, ['up:5/0', 'sl:r1c1/300', 'ds:r1c1/20'], ['sl:r1c1', 'ds:r1c1']), [...coloring, 'up:5/0', 'sl:r1c1/300', 'ds:r1c1/20'])
+  assert.deepEqual(replayFromOpening(coloring, ['up:5/0', 'sl:r1c1/300', 'ud/200', 'sl:r2c2/40'], ['up:5', 'sl:r2c2']), ['gs/542', 'co:5/0', 'ge/0', 'up:5/0', 'sl:r2c2/0'])
+  assert.deepEqual(replayFromOpening(coloring, ['sl:r1c1/300', 'ud/200', 'wt/50'], []), ['gs/502', 'co:5/0', 'ge/0', 'wt/50'])
+  assert.deepEqual(replayFromOpening([], ['sl:r1c1/300', 'ud/200'], []), ['sl:r1c1/300', 'ud/200'], 'a board with nothing to color')
 })
 
 test('isSelectionEntry: SudokuPad\'s select, deselect, highlight and unpause entries, and no other', () => {

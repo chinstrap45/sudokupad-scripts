@@ -5,7 +5,7 @@ import { closeDialogWith, paste, closeDialogsAFailedCaseOpens, closeLeftoverDial
 import { setTimeout as sleep } from 'node:timers/promises'
 import { POLL_MS, settle } from '../settle.mjs'
 import * as textAnywhere from '../text-anywhere/text-anywhere-fixtures.mjs'
-import { finishNote, gridPoint, selectCell, undoAll, undoDepth } from '../board.mjs'
+import { finishNote, gridPoint, selectCell, undoDepth } from '../board.mjs'
 import { flushSave } from '../all-scripts.mjs'
 import { reloadWith, scriptSource, useBrowser } from '../session.mjs'
 
@@ -394,8 +394,11 @@ describe('A menu pick after Undo brought back a deleted profile\'s coloring', { 
       await openEditorOn(p)
       await deleteProfileRow(p, 1)
       await closeDialogWith(p, 'Save', EDITOR)
-      await undoAll(p)
+      const replaced = await cellColorsOn(p)
+      await p.click('#control-undo')
+      assert.equal(await settle(async () => JSON.stringify(await cellColorsOn(p)) !== JSON.stringify(replaced), true), true)
       const undone = await cellColorsOn(p)
+      assert.ok(undone.some((colours) => colours.length > 0), 'the deleted profile\'s colors are back')
       await openMenuOn(p)
       await p.locator(`${MENU} [data-act=pick][data-target=cells][aria-checked=false]`).first().click()
       assert.equal(await settle(async () => JSON.stringify(await cellColorsOn(p)) !== JSON.stringify(undone), true), true)

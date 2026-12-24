@@ -131,6 +131,15 @@ export async function undoAll (page, press = () => page.click('#control-undo')) 
 }
 
 /** @param {Page} page */
+export async function redoAll (page) {
+  const left = () => page.evaluate(() => Framework.app.puzzle.redoStack.length)
+  for (let now = await left(); now > 0; now = await left()) {
+    await page.click('#control-redo')
+    assert.equal(await settle(async () => (await left()) !== now, true), true, 'a redo changes the redo stack')
+  }
+}
+
+/** @param {Page} page */
 export async function restart (page) {
   await page.click('#control-restart')
   await page.locator('.dialog button').filter({ hasText: /Restart/ }).filter({ hasNotText: /Keep Time/ }).first().click()

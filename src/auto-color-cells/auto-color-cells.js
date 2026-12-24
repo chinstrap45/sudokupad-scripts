@@ -6,7 +6,7 @@ import { writeStyle } from '../../lib/basics.js'
 import { BOTTOM_ROW_STYLE_ID, BUTTON, BUTTON_CSS, BUTTON_STYLE_ID, closeMenu, installButton, labelButton, listenForButton, followMode, redraw, redrawMenu } from './button.js'
 import { createOpening, installCellColoring, whenProgressLoaded } from './cell-coloring.js'
 import { buttonLabel, iconHtml, renderChips } from './chips.js'
-import { changedIndices, colorSteps, enteredIndices, entrySignature, isEntryAction, isSelectionEntry, planCellColors, planClear, planSwitch, readCentreMarks, selectionsMade, toPlanCell } from './color-plan.js'
+import { changedIndices, colorSteps, enteredIndices, entrySignature, isEntryAction, isSelectionEntry, planCellColors, planClear, planSwitch, readCentreMarks, replayFromOpening, toPlanCell } from './color-plan.js'
 import { STYLE_CSS } from './editor-css.js'
 import { asideOf, dropIndex, gridTarget, openingDraft, reduceDraft, rowAfterKey } from './editor-draft.js'
 import { renderEditor, renderMenu, renderProfiles, renderPulldowns, swatchWithKey } from './editor-view.js'
@@ -20,7 +20,7 @@ import { createSession } from './session.js'
 import { createModeHistory, restoredColoring, strippedGivens } from './undo-history.js'
 
 // Keep equal to @version: GM_info is absent without Tampermonkey.
-const VERSION = '0.30.33'
+const VERSION = '0.30.36'
 
 // Each feature's needed SudokuPad internals. A path starts at a `guard.probe` root: `Framework`, or `app` (what `Framework.getApp` resolves to). Not declared, since startup cannot tell them from "not there yet": a puzzle's cells (`app.puzzle.cells` is empty until it loads) and each cell's methods, which the cell coloring's own `run` covers.
 /** @type {Record<string, FeatureDeclaration>} */
@@ -90,7 +90,7 @@ const scriptGuard = createGuard({ script: SCRIPT_ID, name: SCRIPT_NAME, version:
 const pageSession = createSession(scriptGuard, { version: VERSION })
 
 // The built file's module.exports holds these names.
-export { VERSION, restoredColoring, strippedGivens, isSelectionEntry, selectionsMade, createModeHistory, withCellProfile, openingDraft, reduceDraft, READERS, buttonLabel, copiedSettings, installButton, FEATURES, iconHtml, pressedMode, modeWord, startingMode, storedMode, planClear, colorSteps, planCellColors, planSwitch, groupKeys, isEntryAction, entrySignature, changedIndices, readCentreMarks, toPlanCell, enteredIndices, setDigitGroup, strokeKey, paintDigit, canonicalGroups, startingBrush, rowAfterKey, gridTarget, normalizeGroups, stateFromStored, withAddedPreloads, copyProfile, renameProfile, deleteProfile, moveProfile, indexAfterDelete, indexAfterMove, setActive, setProfileGroups, activeGroups, cellChips, dropIndex, asideOf, isVisibleColor, layoutPages, layoutColors, readPalette, PAGE_COLUMNS, initialPage, renderEditor, unreadableSlots, swatchWithKey, renderPulldowns, renderProfiles, renderMenu, renderChips, STYLE_CSS, PRELOADS, MAX_PROFILES, MAX_NAME_LENGTH, BUTTON }
+export { VERSION, restoredColoring, strippedGivens, isSelectionEntry, replayFromOpening, createModeHistory, withCellProfile, openingDraft, reduceDraft, READERS, buttonLabel, copiedSettings, installButton, FEATURES, iconHtml, pressedMode, modeWord, startingMode, storedMode, planClear, colorSteps, planCellColors, planSwitch, groupKeys, isEntryAction, entrySignature, changedIndices, readCentreMarks, toPlanCell, enteredIndices, setDigitGroup, strokeKey, paintDigit, canonicalGroups, startingBrush, rowAfterKey, gridTarget, normalizeGroups, stateFromStored, withAddedPreloads, copyProfile, renameProfile, deleteProfile, moveProfile, indexAfterDelete, indexAfterMove, setActive, setProfileGroups, activeGroups, cellChips, dropIndex, asideOf, isVisibleColor, layoutPages, layoutColors, readPalette, PAGE_COLUMNS, initialPage, renderEditor, unreadableSlots, swatchWithKey, renderPulldowns, renderProfiles, renderMenu, renderChips, STYLE_CSS, PRELOADS, MAX_PROFILES, MAX_NAME_LENGTH, BUTTON }
 
 const startOnApp = (app) => {
   const { editor, dialogs, savedData, modeButton, coloring, loadGroups } = pageSession

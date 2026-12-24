@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Auto Color Cells
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.30.33
+// @version      0.30.36
 // @author       ChinStrap
 // @description  Colors cells by digit as you solve. You choose the groups of digits and their colors.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/auto-color-cells.html
@@ -94,9 +94,9 @@ var __exports = (() => {
     renderMenu: () => renderMenu,
     renderProfiles: () => renderProfiles,
     renderPulldowns: () => renderPulldowns,
+    replayFromOpening: () => replayFromOpening,
     restoredColoring: () => restoredColoring,
     rowAfterKey: () => rowAfterKey,
-    selectionsMade: () => selectionsMade,
     setActive: () => setActive,
     setDigitGroup: () => setDigitGroup,
     setProfileGroups: () => setProfileGroups,
@@ -1436,14 +1436,16 @@ ${stack}`;
   var entrySignature = (cell) => JSON.stringify([cell.value, [...cell.centre].sort()]);
   var changedIndices = (before, after) => before.flatMap((sig, i) => sig === after[i] ? [] : [i]);
   var isSelectionEntry = (entry) => /^(sl|ds|hl|up)(?![a-z])/.test(entry);
+  var isNoMove = (entry) => isSelectionEntry(entry) || /^(ud|rd|wt)(?![a-z])/.test(entry);
   var isUndoEntry = (entry) => /^(ud|rd)(?![a-z])/.test(entry);
-  var elapsedOf = (entry) => Number(entry.split("/")[1]) || 0;
-  function selectionsMade(replay, undoStack) {
-    if (!replay.some(isUndoEntry)) return [...replay];
-    const unpauses = replay.filter((entry) => entry.startsWith("up"));
-    const dropped = replay.filter((entry) => !entry.startsWith("up")).reduce((sum, entry) => sum + elapsedOf(entry), 0);
-    const standing = undoStack.map(String);
-    return [...unpauses, ...standing.map((act, i) => `${act}/${i === 0 ? dropped : 0}`)];
+  var isPause = (entry) => /^(up|wt)(?![a-z])/.test(entry);
+  var elapsedOf = (entry) => Number(entry.split("/")[1]);
+  function replayFromOpening(coloring, replay, undoStack) {
+    if (coloring.length === 0 || !replay.some(isUndoEntry)) return [...coloring, ...replay];
+    const [first, ...rest] = coloring;
+    const time = [first, ...replay.filter((entry) => !isPause(entry))].reduce((sum, entry) => sum + elapsedOf(entry), 0);
+    const standing = undoStack.map(String).filter((act) => !isPause(act)).map((act) => `${act}/0`);
+    return [`${first.split("/")[0]}/${time}`, ...rest, ...replay.filter(isPause), ...standing];
   }
   function planCellColors(cells, groups, indices, managedKeys = groupKeys(groups), alsoAt = () => []) {
     const keyOfDigit = keyOfDigitMap(groups);
@@ -1708,7 +1710,7 @@ ${stack}`;
       forgetRedo() {
         undone = [];
       },
-      // A step this history never recorded (the load's coloring, or one from before a reload) that an Undo took back: a Redo that brings the stack to `at` puts it back.
+      // A step this history never recorded (the load's or the opening's coloring, or one from before a reload) that an Undo took back: a Redo that brings the stack to `at` puts it back.
       tookBack(at, from, to, profiles) {
         undone.push({ at, from, to, profiles });
       },
@@ -1856,15 +1858,14 @@ ${stack}`;
       const { puzzle } = app;
       const { undo, states, replay } = held;
       held = null;
-      puzzle.replayStack.splice(0, Infinity, ...replay, ...selectionsMade(puzzle.replayStack, puzzle.undoStack));
+      puzzle.replayStack.splice(0, Infinity, ...replayFromOpening(replay, puzzle.replayStack, puzzle.undoStack));
       puzzle.undoStack.unshift(...undo);
-      const later = puzzle.stateStack.slice(1).map((state) => Object.assign(state, { actions: state.actions + undo.length }));
-      puzzle.stateStack.splice(0, Infinity, ...states, ...later);
+      puzzle.stateStack.splice(0, Infinity, ...states);
     };
     opening.run(() => {
       const { puzzle } = app;
       opening.wrap(puzzle, "logReplayAct", function(stock, act, elapsed) {
-        if (!isSelectionEntry(String(act)) && !isUndoEntry(String(act))) putBack();
+        if (!isNoMove(String(act))) putBack();
         return stock(act, elapsed);
       });
       opening.wrap(puzzle, "replayPlay", function(stock, ...args) {
@@ -1878,7 +1879,7 @@ ${stack}`;
       }));
     });
     return function colorOpening() {
-      const unplayed = opening.run(() => app.puzzle.replayStack.every(isSelectionEntry) && app.puzzle.redoStack.length === 0, () => false);
+      const unplayed = opening.run(() => app.puzzle.replayStack.every(isNoMove) && app.puzzle.redoStack.map(String).every(isSelectionEntry), () => false);
       if (!unplayed) return colorEnteredCells(session, app);
       colorEnteredCells(session, app);
       opening.run(() => {
@@ -3045,7 +3046,7 @@ ${stack}`;
   }
 
   // src/auto-color-cells/auto-color-cells.js
-  var VERSION = "0.30.33";
+  var VERSION = "0.30.36";
   var FEATURES = {
     // Without these nothing is kept: the script starts from its preloads, mode steps last until reload, and the editor is off.
     saved: { label: "saved settings", needs: { "Framework.getData": "function", "Framework.setData": "function", "Framework.removeData": "function" } },

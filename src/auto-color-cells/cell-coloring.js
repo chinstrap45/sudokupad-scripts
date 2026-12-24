@@ -1,5 +1,5 @@
 import { trackRestartUndo } from './restart-undo.js'
-import { changedIndices, colorSteps, enteredIndices, entrySignature, isEntryAction, isFogged, isSelectionEntry, isUndoEntry, planCellColors, planClear, planSwitch, selectionsMade, toPlanCell } from './color-plan.js'
+import { changedIndices, colorSteps, enteredIndices, entrySignature, isEntryAction, isFogged, isNoMove, isSelectionEntry, planCellColors, planClear, planSwitch, replayFromOpening, toPlanCell } from './color-plan.js'
 import { groupKeys, sameGroups } from './groups.js'
 import { cellProfile, withCellProfile } from './profiles.js'
 import { outsideGroups, restoredColoring, strippedGivens } from './undo-history.js'
@@ -115,7 +115,7 @@ function colorAfterRestart (session, app) {
   if (mode.on) recordingModeStep(session, app, { on: false }, mode, () => colorEnteredCells(session, app))
 }
 
-// An Undo can take back a coloring the mode history does not hold (the load's, or the opening's or a press's after a reload). The button must not read On over bare givens, so coloring goes off, and the Redo of that step, which leaves the stack longer than the Undo did, puts it back.
+// An Undo can take back a coloring the mode history does not hold (the load's, the opening's, or a press's after a reload). The button must not read On over bare givens, so coloring goes off, and the Redo of that step, which leaves the stack longer than the Undo did, puts it back.
 // The saved mode stays for the next puzzle: the player picked none.
 function followStrippedGivens (session, app, before) {
   const { loadGroups, loadState, restoredOn, restoredAt, modeHistory, showModeOnPage } = session
@@ -140,16 +140,16 @@ export function createOpening (session, app) {
     const { puzzle } = app
     const { undo, states, replay } = held
     held = null
-    puzzle.replayStack.splice(0, Infinity, ...replay, ...selectionsMade(puzzle.replayStack, puzzle.undoStack))
+    puzzle.replayStack.splice(0, Infinity, ...replayFromOpening(replay, puzzle.replayStack, puzzle.undoStack))
     puzzle.undoStack.unshift(...undo)
-    const later = puzzle.stateStack.slice(1).map((state) => Object.assign(state, { actions: state.actions + undo.length }))
-    puzzle.stateStack.splice(0, Infinity, ...states, ...later)
+    // A state saved since counts its actions without the coloring's; SudokuPad saves the next one as it is due.
+    puzzle.stateStack.splice(0, Infinity, ...states)
   }
   opening.run(() => {
     const { puzzle } = app
-    // An Undo or Redo with the coloring held off can only be of a selection, so it is no move either.
+    // With the coloring held off, an Undo or Redo can only be of a selection.
     opening.wrap(puzzle, 'logReplayAct', function (stock, act, elapsed) {
-      if (!isSelectionEntry(String(act)) && !isUndoEntry(String(act))) putBack()
+      if (!isNoMove(String(act))) putBack()
       return stock(act, elapsed)
     })
     // A replay or saved progress clears the board before it plays, which SudokuPad does only for a replay that holds something.
@@ -165,7 +165,7 @@ export function createOpening (session, app) {
     }))
   })
   return function colorOpening () {
-    const unplayed = opening.run(() => app.puzzle.replayStack.every(isSelectionEntry) && app.puzzle.redoStack.length === 0, () => false)
+    const unplayed = opening.run(() => app.puzzle.replayStack.every(isNoMove) && app.puzzle.redoStack.map(String).every(isSelectionEntry), () => false)
     if (!unplayed) return colorEnteredCells(session, app)
     colorEnteredCells(session, app)
     // SudokuPad saves a moment after an action (`throttleFunc`, utilities.js v0.616.0), so the save the coloring asked for reads the replay with it held off.
