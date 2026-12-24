@@ -34,6 +34,25 @@ describe('suiteEnv', () => {
 
 describe('failedChecks', () => {
   const failure = (indent, name, type) => `${indent}not ok 1 - ${name}\n${indent}  ---\n${indent}  failureType: '${type}'\n${indent}  ...`
+  // Recorded from `node --test --test-reporter=tap` on Node v24.15.0, the version watch.yml runs (stack and timing lines trimmed).
+  const NODE24_FILE_FAILED = [
+    '# Subtest: broken.live.mjs', 'not ok 1 - broken.live.mjs', '  ---', "  type: 'test'", "  failureType: 'testCodeFailure'", '  exitCode: 1', '  signal: ~', "  error: 'test failed'", "  code: 'ERR_TEST_FAILURE'", '  ...'
+  ].join('\n')
+  const NODE24_TOP_LEVEL_FAILED = [
+    '# Subtest: plain top-level fail', 'not ok 3 - plain top-level fail', '  ---', "  type: 'test'", "  failureType: 'testCodeFailure'", "  error: '1 == 2'", "  code: 'ERR_ASSERTION'", "  name: 'AssertionError'", '  ...'
+  ].join('\n')
+  // A `before` that throws inside a describe, as Node v24.15.0 writes it: the suite is `hookFailed`, its tests `cancelledByParent`.
+  const NODE24_HOOK_FAILED = [
+    '# Subtest: suite with bad before',
+    '    not ok 1 - a', '      ---', "      type: 'test'", "      failureType: 'cancelledByParent'", "      error: 'test did not finish before its parent and was cancelled'", "      code: 'ERR_TEST_FAILURE'", '      ...',
+    '    not ok 2 - b', '      ---', "      type: 'test'", "      failureType: 'cancelledByParent'", "      error: 'test did not finish before its parent and was cancelled'", "      code: 'ERR_TEST_FAILURE'", '      ...',
+    'not ok 1 - suite with bad before', '  ---', "  type: 'suite'", "  failureType: 'hookFailed'", "  error: 'no chromium'", "  code: 'ERR_TEST_FAILURE'", '  ...'
+  ].join('\n')
+  // A failing top-level deepEqual on an object with an exitCode key writes `exitCode:` in its own nested expected: and actual: lines.
+  const NODE24_EXITCODE_ASSERT = [
+    'not ok 1 - top-level deepEqual', '  ---', "  type: 'test'", "  failureType: 'testCodeFailure'", "  error: 'Expected values to be strictly deep-equal'", "  code: 'ERR_ASSERTION'",
+    '  expected:', '    exitCode: 1', '  actual:', '    exitCode: 0', '  ...'
+  ].join('\n')
   const tap = [
     'TAP version 13',
     '    ok 1 - passes',
@@ -44,29 +63,46 @@ describe('failedChecks', () => {
   ].join('\n')
 
   it('a test that hit the time limit is a failed check that names it, not an unrun suite', () => {
-    assert.deepEqual(failedChecks(failure('    ', 'stuck on a promise', 'testTimeoutFailure')), { checks: ['stuck on a promise'], unrun: [] })
+    assert.deepEqual(failedChecks(failure('    ', 'stuck on a promise', 'testTimeoutFailure')), { checks: ['stuck on a promise'], unrun: [], other: [] })
   })
 
   it('names each test that ran and failed, not the suites that failed because of it', () => {
-    assert.deepEqual(failedChecks(tap), { checks: ['breaks "x"', 'lone failure'], unrun: [] })
+    assert.deepEqual(failedChecks(tap), { checks: ['breaks "x"', 'lone failure'], unrun: [], other: [] })
   })
 
   it('counts a test cancelled by a failing before hook as unrun, not as a failure of SudokuPad', () => {
     const hook = [failure('    ', 'a', 'hookFailed'), failure('    ', 'b', 'hookFailed'), failure('', 'live/c.live.mjs', 'subtestsFailed')].join('\n')
-    assert.deepEqual(failedChecks(hook), { checks: [], unrun: ['a', 'b'] })
+    assert.deepEqual(failedChecks(hook), { checks: [], unrun: ['a', 'b'], other: [] })
   })
 
   it('counts a file that failed to load as unrun', () => {
-    assert.deepEqual(failedChecks(failure('', 'live/d.live.mjs', 'testCodeFailure')), { checks: [], unrun: ['live/d.live.mjs'] })
+    assert.deepEqual(failedChecks(NODE24_FILE_FAILED), { checks: [], unrun: ['broken.live.mjs'], other: [] })
+  })
+
+  it('counts a suite whose before hook threw as unrun and does not list its cancelled tests as unknown failures', () => {
+    assert.deepEqual(failedChecks(NODE24_HOOK_FAILED), { checks: [], unrun: ['suite with bad before'], other: [] })
+  })
+
+  it('reads exitCode: only at the result block\'s own indent, not in an assertion\'s expected and actual', () => {
+    assert.deepEqual(failedChecks(NODE24_EXITCODE_ASSERT), { checks: ['top-level deepEqual'], unrun: [], other: [] })
+  })
+
+  it('names a plain failing top-level test as a failed check, not as a file that did not run', () => {
+    assert.deepEqual(failedChecks(NODE24_TOP_LEVEL_FAILED), { checks: ['plain top-level fail'], unrun: [], other: [] })
+  })
+
+  it('names a failure type it does not know, with the type, instead of dropping it', () => {
+    assert.deepEqual(failedChecks(failure('    ', 'odd one', 'somethingNew')), { checks: [], unrun: [], other: ['odd one (somethingNew)'] })
+    assert.deepEqual(failedChecks('not ok 1 - no type\n'), { checks: [], unrun: [], other: ['no type (no failure type)'] })
   })
 
   it('ignores a failing TODO test, and drops the escape TAP puts before a # in a name', () => {
     const mixed = [failure('    ', 'later \\# fix # TODO', 'testCodeFailure'), failure('    ', 'issue \\#5', 'testCodeFailure')].join('\n')
-    assert.deepEqual(failedChecks(mixed), { checks: ['issue #5'], unrun: [] })
+    assert.deepEqual(failedChecks(mixed), { checks: ['issue #5'], unrun: [], other: [] })
   })
 
   it('is empty for a green run', () => {
-    assert.deepEqual(failedChecks('ok 1 - live/b.live.mjs\n'), { checks: [], unrun: [] })
+    assert.deepEqual(failedChecks('ok 1 - live/b.live.mjs\n'), { checks: [], unrun: [], other: [] })
   })
 })
 
@@ -85,8 +121,13 @@ describe('issueFor', () => {
     assert.match(comment, /- one\n- two/)
   })
 
+  it('names each failure of a type the watch does not know, counted', () => {
+    assert.match(issueFor('0.612.0', { checks: ['one'], unrun: [], other: ['x (odd)', 'y (odd)'] }).body, /2 failures of a type the watch does not know:\n\n- x \(odd\)\n- y \(odd\)/)
+  })
+
   it('names what did not run', () => {
     assert.match(issueFor('0.612.0', { checks: ['one'], unrun: ['live/c.live.mjs'] }).body, /Did not run.*\n\n- live\/c\.live\.mjs/)
+    assert.match(issueFor('0.612.0', { checks: ['one'], unrun: ['live/c.live.mjs'] }).body, /Did not run \(a file that failed to load or ended non-zero, /)
   })
 })
 
@@ -125,6 +166,12 @@ describe('watch', () => {
     assert.deepEqual(calls, ['run', 'file:Live tests fail in Chrome: the nightly full suite is red'])
     assert.equal(issues[0].once, true)
     assert.match(issues[0].comment, /Red again on 2026-11-07/)
+  })
+
+  it('files the red issue, not did-not-run, when the only failure is of a type the watch does not know', async () => {
+    const { issues, deps } = harness({ runSuite: async () => ({ ok: false, output: "    not ok 1 - odd one\n      ---\n      failureType: 'somethingNew'\n      ...\n" }) })
+    assert.equal(await watch(deps), 'red')
+    assert.match(issues[0].body, /odd one \(somethingNew\)/)
   })
 
   it('throws when the red issue could not be filed, so the night is red in Actions as well', async () => {
