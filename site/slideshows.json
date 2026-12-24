@@ -278,10 +278,31 @@
     "slides": [
       {
         "picture": "ui-tweaks.png",
-        "width": 960,
-        "height": 600,
-        "alt": "The UI Tweaks options dialog in two columns: on the left, under a Keys and buttons heading, six switches, and below them a Minimap heading with its switch, a Corner pulldown and a Minimap size slider; on the right, under a Board text heading a small sample of the board above Halo size, Halo strength, Digit size, Center mark size and Corner mark size sliders, and below them a Color pages heading with the buttons Add color page and Remove last added page",
-        "caption": "Every tweak has its own setting"
+        "width": 396,
+        "height": 420,
+        "alt": "The first part of the UI Tweaks options dialog, under a Keys and buttons heading: six switches, each with its name and a line of small print under it: Tab never switches to letters, Only the letter button switches to letters, Hide the Select button, Wrap buttons, Right-drag pans only when zoomed in and Mouse wheel changes mode",
+        "caption": "Every tweak has its own setting: keys and buttons"
+      },
+      {
+        "picture": "ui-tweaks-board-text.png",
+        "width": 446,
+        "height": 408,
+        "alt": "The Board text part of the UI Tweaks options dialog: a small sample of the board above five sliders, Halo size, Halo strength, Digit size, Center mark size and Corner mark size, each with a line of small print under it",
+        "caption": "Board text has five sliders"
+      },
+      {
+        "picture": "ui-tweaks-minimap.png",
+        "width": 396,
+        "height": 244,
+        "alt": "The Minimap part of the UI Tweaks options dialog: a switch, Minimap when zoomed in, a Corner pulldown set to Bottom left and a Minimap size slider at 200 px, each with a line of small print under it",
+        "caption": "A minimap when zoomed in"
+      },
+      {
+        "picture": "ui-tweaks-color-pages.png",
+        "width": 446,
+        "height": 104,
+        "alt": "The Color pages part of the UI Tweaks options dialog: the buttons Add color page and Remove last added page, with a line under them about a page of nine more cell colors",
+        "caption": "Extra color pages"
       },
       {
         "picture": "marks-halo-board-2.png",
