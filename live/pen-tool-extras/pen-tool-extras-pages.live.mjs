@@ -508,3 +508,46 @@ describe('injected after the pen tool is already on', { concurrency: false }, ()
     assert.deepEqual(errors, [])
   })
 })
+
+// The page button keeps no focus: SudokuPad takes the panel away while Ctrl or Shift is held, and removing a focused button brings it back halfway through (#2027).
+describe('Pen Tool Extras pages: a key held right after the page button', { concurrency: false }, () => {
+  /** @type {[string, string | null][]} */
+  const cases = [['the page button', null], ['the page button and a color', '5']]
+  for (const [name, color] of cases) {
+    it(`${name}, then Ctrl+Z and Shift: the line is undone, the held key switches the tool, and the panel comes back`, async () => {
+      const { context, p, errors } = await extras.open(browser())
+      try {
+        const toolIs = async (tool, when) => assert.equal(await settle(() => p.evaluate(() => Framework.app.tool), tool), tool, when)
+        const turnPageThenHold = async (key, tool) => {
+          await p.locator(PAGE_BUTTON).click()
+          if (color) await p.locator(`.tool-pen button[data-key="${color}"]`).click()
+          await p.keyboard.down(key)
+          await toolIs(tool, `${key} held`)
+        }
+        const panelIsBack = async (when) => {
+          await toolIs('pen', when)
+          for (const part of [PAGE_BUTTON, '#pen-tool-extras-thickness', '.pen-tool-extras-mode', '.pen-tool-extras-settings']) {
+            assert.equal(await settle(() => p.locator(part).count(), 1), 1, `${part}: ${when}`)
+          }
+        }
+        const [x, y] = await cellCentre(p, 7, 2)
+        await p.mouse.move(x, y)
+        await p.mouse.down()
+        await p.mouse.move(x + 110, y + 4, { steps: 6 })
+        await p.mouse.up()
+        assert.equal(await settle(async () => (await penDrawnCount(p)) > 0, true), true, 'a stroke appeared')
+        await turnPageThenHold('Control', 'centre')
+        await p.keyboard.press('z')
+        await p.keyboard.up('Control')
+        await panelIsBack('after Ctrl+Z')
+        assert.equal(await settle(() => penDrawnCount(p), 0), 0, 'the line is undone')
+        await turnPageThenHold('Shift', 'corner')
+        await p.keyboard.up('Shift')
+        await panelIsBack('after Shift')
+        assert.deepEqual(errors, [])
+      } finally {
+        await context.close()
+      }
+    })
+  }
+})
