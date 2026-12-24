@@ -147,7 +147,7 @@ function rowElement (now, row, picked, onPick) {
   const facts = element('span', 'facts', '', chip)
   if (difficulty) facts.append(starsElement(difficulty))
   const about = element('span', 'about', '', element('span', 'title', unknown ? 'Unknown puzzle' : title || href))
-  if (unknown) about.append(element('span', 'setter', shortid || href))
+  if (unknown) about.append(element('span', 'setter', row.failed ? `${shortid || href} (title not found)` : shortid || href))
   else if (setter) about.append(element('span', 'setter', `by ${setter}`))
   about.append(facts)
   const date = element('span', 'date', relativeDate(time, now))
@@ -176,7 +176,11 @@ function showList (body, now, { findButton, titles, undoSlot, readRows, guarded,
   search.setAttribute('aria-label', search.placeholder)
   const sort = /** @type {HTMLSelectElement} */ (element('select', 'sort', '', ...SORTS.map((by) => element('option', '', by))))
   sort.setAttribute('aria-label', 'Sort by')
-  let rows = readRows()
+  // The rows Find missing titles could not name, which stay skipped until the list is opened anew, whatever rereads the rows.
+  /** @type {Set<string>} */
+  const failedIds = new Set()
+  const readRowsAndFailures = () => readRows().map((row) => (failedIds.has(row.id) ? { ...row, failed: true } : row))
+  let rows = readRowsAndFailures()
   // Save all and Load a file sit at the search box's right, always: an empty list can be loaded into.
   const fileInput = /** @type {HTMLInputElement} */ (element('input', 'file', ''))
   Object.assign(fileInput, { type: 'file', accept: '.json,application/json', hidden: true })
@@ -236,7 +240,7 @@ function showList (body, now, { findButton, titles, undoSlot, readRows, guarded,
     paintPicks()
   }
   const reload = () => {
-    rows = readRows()
+    rows = readRowsAndFailures()
     clearPicks()
     draw()
   }
@@ -312,6 +316,7 @@ function showList (body, now, { findButton, titles, undoSlot, readRows, guarded,
   }
   // A row's answer takes its place and no other row moves.
   const answered = (row) => {
+    if (row.failed) failedIds.add(row.id)
     const item = items.get(row)
     if (item) {
       const focused = item.contains(document.activeElement)

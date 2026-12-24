@@ -17,7 +17,7 @@ import { offerRestore, RESTORE_BAR_CLASS } from './restore-bar.js'
 import { addTopButton, TOP_BUTTON_CLASS } from './top-button.js'
 
 // GM_info is not granted, so the script cannot read @version; keep this equal to it.
-const VERSION = '0.1.63'
+const VERSION = '0.1.64'
 // A plain string constant on its own line, which guardId matches.
 const SCRIPT_ID = 'puzzle-history'
 const SCRIPT_NAME = 'Puzzle History'
@@ -52,7 +52,7 @@ const FEATURES = {
     label: 'board pictures',
     needs: { 'PuzzleTools.puzzleToSvg': 'function', 'SvgRenderer.CellSize': 'number', 'Framework.app.svgRenderer.getElem': 'function', 'Framework.app.puzzle.cells': 'array' }
   },
-  titles: { label: 'missing titles', needs: { 'PuzzleLoader.parsePuzzleData': 'function' } },
+  titles: { label: 'missing titles', needs: { 'PuzzleLoader.fetchPuzzle': 'function', 'PuzzleLoader.parsePuzzleData': 'function', 'Framework.app.extractPuzzleMeta': 'function' } },
   settings: {
     label: 'settings',
     needs: SETTINGS_DIALOG_NEEDS,

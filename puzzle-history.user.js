@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Puzzle History
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.1.63
+// @version      0.1.64
 // @author       ChinStrap
 // @description  Lists the puzzles you have played, with a picture of each board, by a button beside the timer, and keeps a copy of your saved progress and Text Anywhere notes in Tampermonkey's storage to restore it.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/
@@ -1581,25 +1581,23 @@ ${stack}`;
   var rememberDismissed = (key, time) => saveEnveloped(gmStore, dismissedKey(key), time);
 
   // src/puzzle-history/titles.js
-  var needsTitle = ({ title, shortid, asked }) => !title && Boolean(shortid) && !asked;
+  var needsTitle = ({ title, shortid, asked, failed }) => !title && Boolean(shortid) && !asked && !failed;
   async function lookUpTitles(rows, { stopped, answered }) {
     for (const row of rows) {
       if (stopped()) return;
       if (!needsTitle(row)) continue;
-      let text;
+      let puzzle;
       try {
-        const response = await window.fetch(`/api/puzzle/${encodeURI(row.shortid)}`);
-        if (!response.ok) throw new Error(`SudokuPad answered ${response.status}`);
-        text = await response.text();
+        puzzle = await PuzzleLoader.parsePuzzleData(await PuzzleLoader.fetchPuzzle(row.shortid));
       } catch (error) {
         console.warn(`puzzle-history: the title of ${row.shortid} could not be looked up:`, error);
+      }
+      if (typeof puzzle !== "object" || puzzle === null) {
+        Object.assign(row, { failed: true });
+        answered(row);
         continue;
       }
-      const { metadata } = await PuzzleLoader.parsePuzzleData(text);
-      if (!metadata) {
-        console.warn(`puzzle-history: SudokuPad's answer for ${row.shortid} holds no metadata`);
-        continue;
-      }
+      const metadata = Framework.app.extractPuzzleMeta(puzzle);
       const found = { shortid: row.shortid, title: String(metadata.title ?? ""), setter: String(metadata.author ?? "") };
       saveRecord(row.id, { lookup: found });
       Object.assign(row, { title: found.title, setter: found.setter, asked: true });
@@ -1724,7 +1722,7 @@ ${stack}`;
     const facts = element("span", "facts", "", chip);
     if (difficulty) facts.append(starsElement(difficulty));
     const about = element("span", "about", "", element("span", "title", unknown ? "Unknown puzzle" : title || href));
-    if (unknown) about.append(element("span", "setter", shortid || href));
+    if (unknown) about.append(element("span", "setter", row.failed ? `${shortid || href} (title not found)` : shortid || href));
     else if (setter) about.append(element("span", "setter", `by ${setter}`));
     about.append(facts);
     const date = element("span", "date", relativeDate(time, now));
@@ -1751,7 +1749,9 @@ ${stack}`;
       element("select", "sort", "", ...SORTS.map((by) => element("option", "", by)))
     );
     sort.setAttribute("aria-label", "Sort by");
-    let rows = readRows();
+    const failedIds = /* @__PURE__ */ new Set();
+    const readRowsAndFailures = () => readRows().map((row) => failedIds.has(row.id) ? { ...row, failed: true } : row);
+    let rows = readRowsAndFailures();
     const fileInput = (
       /** @type {HTMLInputElement} */
       element("input", "file", "")
@@ -1814,7 +1814,7 @@ ${stack}`;
       paintPicks();
     };
     const reload = () => {
-      rows = readRows();
+      rows = readRowsAndFailures();
       clearPicks();
       draw();
     };
@@ -1892,6 +1892,7 @@ ${stack}`;
       offerFind();
     };
     const answered = (row) => {
+      if (row.failed) failedIds.add(row.id);
       const item = items.get(row);
       if (item) {
         const focused = item.contains(document.activeElement);
@@ -2304,7 +2305,7 @@ ${stack}`;
   }
 
   // src/puzzle-history/puzzle-history.js
-  var VERSION = "0.1.63";
+  var VERSION = "0.1.64";
   var SCRIPT_ID = "puzzle-history";
   var SCRIPT_NAME = "Puzzle History";
   var COPY_EVERY_MS = 6e4;
@@ -2335,7 +2336,7 @@ ${stack}`;
       label: "board pictures",
       needs: { "PuzzleTools.puzzleToSvg": "function", "SvgRenderer.CellSize": "number", "Framework.app.svgRenderer.getElem": "function", "Framework.app.puzzle.cells": "array" }
     },
-    titles: { label: "missing titles", needs: { "PuzzleLoader.parsePuzzleData": "function" } },
+    titles: { label: "missing titles", needs: { "PuzzleLoader.fetchPuzzle": "function", "PuzzleLoader.parsePuzzleData": "function", "Framework.app.extractPuzzleMeta": "function" } },
     settings: {
       label: "settings",
       needs: SETTINGS_DIALOG_NEEDS,

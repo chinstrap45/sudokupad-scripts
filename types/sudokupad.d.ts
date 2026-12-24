@@ -7,6 +7,7 @@ interface SudokuPadApp {
   constructor: any
   currentPuzzle: any
   deselect: any
+  extractPuzzleMeta: any
   getToolNames: any
   grid: any
   off: any

@@ -391,6 +391,8 @@ describe('Puzzle History', { concurrency: 3 }, () => {
       }
       return route.fulfill({ contentType: 'text/plain', body: shortid === 'short1' ? ids.untitled : ids.answer })
     })
+    // The older addresses SudokuPad tries after a failed first one have nothing (#1910).
+    await p.route(/^https:\/\/(sudokupad\.svencodes\.com\/ctclegacy|firebasestorage\.googleapis\.com)\//, (route) => route.fulfill({ status: 404, body: 'no' }))
     await play(p, open, 'gate')
     await p.evaluate(([prefix, list]) => list.forEach((shortid, i) => {
       const time = Date.now() - (i + 1) * 1000
@@ -419,10 +421,10 @@ describe('Puzzle History', { concurrency: 3 }, () => {
     assert.deepEqual(rows.slice(1, 4).map(([title, setter, state]) => [title, setter, state]), [
       ['Linked rows', 'by Ravi', 'Not known'],
       ['Unknown puzzle', 'short1', 'Not known'],
-      ['Unknown puzzle', 'short2', 'Not known']
+      ['Unknown puzzle', 'short2 (title not found)', 'Not known']
     ])
 
-    // A second press asks again for the failed one only, among the rows asked before, and goes on to those not on screen then.
+    // Closing the list and opening it again tries the failed one again, among the rows asked before, and the next press goes on to those not on screen then.
     await closeDialogWith(p, 'Close', PUZZLE_HISTORY_DIALOG)
     await p.locator('.dialog').waitFor({ state: 'detached' })
     await openDialog(p)
@@ -439,6 +441,83 @@ describe('Puzzle History', { concurrency: 3 }, () => {
     const expected = ['short2', ...shortids.filter((shortid) => !due.includes(shortid))]
     assert.deepEqual(await settle(() => asked.join(), expected.join()), expected.join())
     assert.equal(await settle(() => find.isVisible(), false), false)
+  }))
+
+  // The three addresses SudokuPad's own loader tries, answered by the test, so nothing reaches the network (#1910). `answers` maps a short id to a puzzle's text, by address.
+  async function answerEveryAddress (p, { api = {}, proxy = {}, firebase = {} }, asked = { api: [], proxy: [], firebase: [] }) {
+    const answer = (name, table, delay = 0) => async (route) => {
+      const shortid = decodeURIComponent(route.request().url().split('/').pop().split('?')[0])
+      asked[name].push(shortid)
+      if (delay) await new Promise((resolve) => setTimeout(resolve, delay))
+      return table[shortid] === undefined ? route.fulfill({ status: 404, body: 'no' }) : route.fulfill({ contentType: 'text/plain', body: table[shortid] })
+    }
+    await p.route('https://sudokupad.app/api/puzzle/**', answer('api', api))
+    await p.route('https://sudokupad.svencodes.com/ctclegacy/**', answer('proxy', proxy))
+    await p.route('https://firebasestorage.googleapis.com/**', answer('firebase', firebase))
+    return asked
+  }
+  const putShortids = (p, shortids) => p.evaluate(([prefix, list]) => list.forEach((shortid, i) => {
+    const time = Date.now() - (i + 1) * 1000
+    window.localStorage.setItem(`${prefix}progress_long-${i}`, JSON.stringify({ v: 0, data: { text: JSON.stringify({ time, shortid }), time } }))
+  }), [GM_PREFIX, shortids])
+  const FOUND_TEXT = 'title not found'
+
+  it('Find missing titles names a puzzle whose title is only in its cages, and one only an older address answers; the older addresses are asked only after the first failed (#1910)', () => withPage(async ({ p, open, add, ids }) => {
+    await add('gate', { metadata: { title: 'Opened', author: 'Ann' } })
+    await add('caged', { metadata: {}, cages: [{ value: 'title: Caged title' }, { value: 'author: Cora' }] })
+    await add('metadata', { metadata: { title: 'From metadata', author: 'Meta' } })
+    const asked = await answerEveryAddress(p, { api: { cage1: ids.caged, plain1: ids.metadata } }, undefined)
+    await p.route('https://sudokupad.svencodes.com/ctclegacy/older1', (route) => { asked.proxy.push('older1'); return route.fulfill({ contentType: 'text/plain', body: ids.metadata }) })
+    await play(p, open, 'gate')
+    await putShortids(p, ['cage1', 'older1', 'plain1'])
+    await openDialog(p)
+    await p.locator('.dialog button', { hasText: 'Find missing titles' }).click()
+    assert.equal(await settle(async () => (await titlesOf(p)).includes('Unknown puzzle'), false), false)
+    assert.deepEqual((await rowTexts(p)).slice(1).map(([title, setter]) => [title, setter]), [['Caged title', 'by Cora'], ['From metadata', 'by Meta'], ['From metadata', 'by Meta']])
+    assert.deepEqual(asked, { api: ['cage1', 'older1', 'plain1'], proxy: ['older1'], firebase: [] })
+  }))
+
+  it('Find missing titles says in the row that a puzzle could not be named, skips it at later presses and goes on to the rows not tried yet; closing the list and opening it tries it again (#1910)', () => withPage(async ({ p, open, add, ids }) => {
+    await add('gate', { metadata: { title: 'Opened', author: 'Ann' } })
+    const shortids = Array.from({ length: 10 }, (_, i) => `miss${i}`)
+    const asked = await answerEveryAddress(p, {})
+    await play(p, open, 'gate')
+    await putShortids(p, shortids)
+    await openDialog(p)
+    const find = p.locator('.dialog button', { hasText: 'Find missing titles' })
+    await find.waitFor()
+    const onScreen = await p.locator(ROWS).evaluateAll((links) => {
+      const box = links[0].closest('ul').getBoundingClientRect()
+      return links.map((link, i) => ({ i, box: link.getBoundingClientRect() })).filter((row) => row.box.top < box.bottom - 1 && row.box.bottom > box.top + 1).map((row) => row.i)
+    })
+    const due = onScreen.filter((i) => i > 0).map((i) => `miss${i - 1}`)
+    assert.ok(due.length >= 3 && due.length < shortids.length, `some rows are off screen: ${due}`)
+    const texts = async () => (await rowTexts(p)).slice(1).map(([title, setter]) => [title, setter])
+    let presses = 0
+    for (; presses < 10 && await find.isVisible(); presses++) {
+      const before = asked.api.length
+      await find.click()
+      // The press has asked, and then nothing more is asked.
+      await settle(() => asked.api.length > before, true)
+      await stable(() => asked.api.length)
+      if (presses === 0) {
+        assert.deepEqual(asked.api, due, 'the first press asks the rows on screen')
+        assert.deepEqual((await texts()).slice(0, due.length), due.map((shortid) => ['Unknown puzzle', `${shortid} (${FOUND_TEXT})`]), 'each says so')
+        assert.deepEqual((await texts()).slice(due.length).map(([, setter]) => setter), shortids.slice(due.length), 'the rows not asked say nothing')
+      }
+    }
+    assert.deepEqual(asked.api, shortids, 'every row is asked once, in the list\'s order')
+    assert.equal(await find.isVisible(), false)
+    assert.deepEqual((await texts()).map(([, setter]) => setter), shortids.map((shortid) => `${shortid} (${FOUND_TEXT})`))
+    // Each failed row was tried at the three addresses.
+    assert.deepEqual([asked.proxy.length, asked.firebase.length], [10, 10])
+    await closeDialogWith(p, 'Close', PUZZLE_HISTORY_DIALOG)
+    await p.locator('.dialog').waitFor({ state: 'detached' })
+    await openDialog(p)
+    assert.deepEqual((await texts()).map(([, setter]) => setter), shortids)
+    asked.api.length = 0
+    await find.click()
+    assert.deepEqual(await settle(() => asked.api.join(), due.join()), due.join())
   }))
 
   it('solving a puzzle marks its row solved', () => withPage(async ({ p, open, add }) => {

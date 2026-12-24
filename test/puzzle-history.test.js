@@ -59,7 +59,8 @@ test('a save SudokuPad makes as the page is left holds no move: a removed puzzle
 
 test('pause and unpause entries are no move: a removed puzzle stays removed after a late Start Puzzle, and a real move brings it back (#1908)', () => {
   // SudokuPad's decode, as far as the copier reads it: the comma-separated actions of a replay text.
-  globalThis.Replay = { decode: (text) => { if (text === 'bad') throw new Error('no'); return { actions: text.split(',') } } }
+  const page = /** @type {any} */ (globalThis)
+  page.Replay = { decode: (text) => { if (text === 'bad') throw new Error('no'); return { actions: text.split(',') } } }
   try {
     const removal = { time: 100, moves: savedMoves(progress(100, 'sl:r1c1/0,vl:5/1')) }
     assert.equal(nextCopy('progress_abc', progress(500, 'sl:r1c1/0,vl:5/1,up:35/35'), undefined, 999, removal), null)
@@ -74,7 +75,7 @@ test('pause and unpause entries are no move: a removed puzzle stays removed afte
     assert.notEqual(savedMoves(progress(1, 'bad')), savedMoves(progress(1, 'bad,up:3/3')))
     assert.equal(savedMoves(savedMoves(progress(1, 'a,up:3/3'))), savedMoves(progress(1, 'a')))
   } finally {
-    delete globalThis.Replay
+    delete page.Replay
   }
   // No Replay on the page: today's comparison.
   assert.notEqual(savedMoves(progress(1, 'a')), savedMoves(progress(1, 'a,up:3/3')))

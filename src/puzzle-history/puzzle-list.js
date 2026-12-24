@@ -4,7 +4,7 @@ import { isProgress, puzzleIdOf, shortidOf } from './copies.js'
 
 /** @typedef {{ title?: string, setter?: string, link?: string, solved?: boolean, lookup?: { shortid: string, title: string, setter: string } }} PuzzleRecord what was seen of a puzzle while it was open, and what SudokuPad answered Find missing titles */
 /** @typedef {{ level: number, estimated: boolean }} Difficulty Logic Masters' difficulty from 1 to `MAX_LEVEL`: players' rating, or `estimated`, the setter's */
-/** @typedef {{ id: string, title: string, setter: string, href: string, shortid?: string, asked?: boolean, state: 'Solved' | 'In progress' | 'Not known', time: number, difficulty?: Difficulty }} Row */
+/** @typedef {{ id: string, title: string, setter: string, href: string, shortid?: string, asked?: boolean, failed?: boolean, state: 'Solved' | 'In progress' | 'Not known', time: number, difficulty?: Difficulty }} Row */
 
 // The hosts the script's header matches for SudokuPad, so a link to one of them opens with the script running.
 export const SUDOKUPAD_HOST = /(^|\.)(sudokupad\.app|crackingthecryptic\.com)$/
