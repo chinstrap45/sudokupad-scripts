@@ -1,7 +1,4 @@
-import { MINIMAP_CORNERS } from './minimap-geometry.js'
 import { savedBoolean, tableDefaults, readTable, copiedTable, pasteReaders, withPasted, saveTable } from '../../lib/settings-table.js'
-
-export const MINIMAP_OPTION_ID = 'minimap'
 
 // Each option's saved boolean is kept under its own key, which is also its name in Copy settings.
 export const OPTIONS = [
@@ -10,8 +7,7 @@ export const OPTIONS = [
   { id: 'hideSelect', key: 'UiTweaks_hideSelect', label: 'Hide the Select button', hint: 'The other buttons in the row close up.', default: false },
   { id: 'wrapButtons', key: 'UiTweaks_wrapButtons', label: 'Wrap buttons', hint: 'The bottom row of tool buttons wraps onto a second line after five. It has no effect with Auto Color Cells or Adjustable Grid Labels installed, which already wrap it.', default: false },
   { id: 'rightDrag', key: 'UiTweaks_rightDrag', label: 'Right-drag pans only when zoomed in', hint: 'With SudokuPad\'s Test Large Puzzle UI on, a right-drag pans the board only after you zoom in, and zooming back out centers it again.', default: true },
-  { id: 'wheelMode', key: 'UiTweaks_wheelMode', label: 'Mouse wheel changes mode', hint: 'Over the board or the tool buttons, the wheel selects the next or previous tool button, wrapping round. With Test Large Puzzle UI on, Shift+wheel zooms the board instead.', default: false },
-  { id: MINIMAP_OPTION_ID, key: 'UiTweaks_minimap', label: 'Minimap when zoomed in', hint: 'With SudokuPad\'s Test Large Puzzle UI on and the board zoomed in, a small picture of the whole board sits in a corner of the window, with a box round the part on screen. Press it to move the board there. Turning this on turns on Test Large Puzzle UI.', default: false }
+  { id: 'wheelMode', key: 'UiTweaks_wheelMode', label: 'Mouse wheel changes mode', hint: 'Over the board or the tool buttons, the wheel selects the next or previous tool button, wrapping round. With Test Large Puzzle UI on, Shift+wheel zooms the board instead.', default: false }
 ]
 // The size rows are sliders: each range holds every step an earlier pulldown offered, so a saved value still reads as it is.
 const stepsOf = ({ min, max, step }) => Array.from({ length: (max - min) / step + 1 }, (_, i) => min + i * step)
@@ -22,8 +18,7 @@ export const SIZE_RANGES = {
   digitSize: { min: 100, max: 130, step: 1 },
   centerMarkSize: MARK_RANGE,
   cornerMarkSize: MARK_RANGE,
-  markWeight: { min: 0, max: 150, step: 5 },
-  minimapSize: { min: 120, max: 400, step: 10 }
+  markWeight: { min: 0, max: 150, step: 5 }
 }
 export const SIZE_NAMES = Object.keys(SIZE_RANGES)
 
@@ -33,11 +28,11 @@ export const MARK_HALO_LABEL = 'Halo size'
 export const MARK_HALO_SIZES = stepsOf(SIZE_RANGES.markHalo)
 const MARK_HALO_KEY = 'UiTweaks_markHalo'
 export const MARK_HALO_DEFAULT = 0
-// The readout beside a size slider: Halo size and the minimap's in px (the halo's also Off), Mark weight in px (also Off), the rest in percent.
+// The readout beside a size slider: Halo size and Mark weight in px (each also Off), the rest in percent.
 export const sizeText = (name, value) => {
   if (name === MARK_WEIGHT) return value === MARK_WEIGHT_DEFAULT ? 'Off' : `${value / 100} px`
   if (name === MARK_HALO) return value === MARK_HALO_DEFAULT ? 'Off' : `${value} px`
-  return name === MINIMAP_SIZE ? `${value} px` : `${value}%`
+  return `${value}%`
 }
 const savedMarkHalo = (data) => (MARK_HALO_SIZES.includes(data) ? data : undefined)
 
@@ -73,32 +68,6 @@ export const markWeightPx = (options) => options[MARK_WEIGHT] / 100
 const MARK_WEIGHT_KEY = 'UiTweaks_markWeight'
 const savedMarkWeight = (data) => (MARK_WEIGHTS.includes(data) ? data : undefined)
 
-// The minimap's longer side in px, and the window corner it sits in.
-export const MINIMAP_SIZE = 'minimapSize'
-export const MINIMAP_SIZE_LABEL = 'Minimap size'
-export const MINIMAP_SIZES = stepsOf(SIZE_RANGES.minimapSize)
-export const MINIMAP_SIZE_DEFAULT = 200
-const MINIMAP_SIZE_KEY = 'UiTweaks_minimapSize'
-const savedMinimapSize = (data) => (MINIMAP_SIZES.includes(data) ? data : undefined)
-export const MINIMAP_CORNER = 'minimapCorner'
-export const MINIMAP_CORNER_DEFAULT = 'bottom-left'
-const MINIMAP_CORNER_KEY = 'UiTweaks_minimapCorner'
-const savedMinimapCorner = (data) => (MINIMAP_CORNERS.includes(data) ? data : undefined)
-// The names of the options the dialog shows as a pulldown.
-export const CHOICE_NAMES = [MINIMAP_CORNER]
-
-// Whether the minimap was chosen for the user once already. Apart from the options: an option at its default saves no key, so a missing key cannot tell "never asked" from
-// "switched off". No option row, so Copy settings leaves it out and Restore defaults keeps it.
-export const MINIMAP_ASKED_KEY = 'UiTweaks_minimapAsked'
-
-// What the first load with the minimap does: the choice is made once, from SudokuPad's Test Large Puzzle UI at that moment. `asked` is the saved marker.
-/**
- * @param {unknown} asked
- * @param {boolean} largePuzzleOn
- * @returns {{ mark: boolean, minimap: boolean }}
- */
-export const firstMinimapChoice = (asked, largePuzzleOn) => (asked === null || asked === undefined ? { mark: true, minimap: Boolean(largePuzzleOn) } : { mark: false, minimap: false })
-
 // The options with a choice that adds more than 100 ms to an entry's redraw on Sudokuvania 2 (docs/research/ui-tweaks/slow-board-text-choices.md).
 /** @type {string[]} */
 export const SLOW_OPTIONS = []
@@ -111,9 +80,7 @@ export const OPTION_ROWS = [
   { name: DIGIT_SIZE, key: DIGIT_SIZE_KEY, fallback: DIGIT_SIZE_DEFAULT, read: savedDigitSize },
   { name: CENTER_MARK_SIZE, key: CENTER_MARK_SIZE_KEY, fallback: MARK_SIZE_DEFAULT, read: savedMarkSize },
   { name: CORNER_MARK_SIZE, key: CORNER_MARK_SIZE_KEY, fallback: MARK_SIZE_DEFAULT, read: savedMarkSize },
-  { name: MARK_WEIGHT, key: MARK_WEIGHT_KEY, fallback: MARK_WEIGHT_DEFAULT, read: savedMarkWeight },
-  { name: MINIMAP_CORNER, key: MINIMAP_CORNER_KEY, fallback: MINIMAP_CORNER_DEFAULT, read: savedMinimapCorner },
-  { name: MINIMAP_SIZE, key: MINIMAP_SIZE_KEY, fallback: MINIMAP_SIZE_DEFAULT, read: savedMinimapSize }
+  { name: MARK_WEIGHT, key: MARK_WEIGHT_KEY, fallback: MARK_WEIGHT_DEFAULT, read: savedMarkWeight }
 ]
 export const DEFAULT_OPTIONS = tableDefaults(OPTION_ROWS)
 

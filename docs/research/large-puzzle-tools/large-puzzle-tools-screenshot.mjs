@@ -1,5 +1,5 @@
 // Takes docs/research/large-puzzle-tools/large-puzzle-tools.png, the site's picture of Large Puzzle Tools: its dialog, over the recorded puzzle, saying that
-// SudokuPad's Test Large Puzzle UI is off (turned off after the script's first run, which turned it on). Opens the page through the live harness
+// SudokuPad's Test Large Puzzle UI is off (turned off after the script's first run, which turned it on), above the minimap's switch, corner and size. Opens the page through the live harness
 // (live/README.md § The picture options). Run from the repo root:
 // node docs/research/large-puzzle-tools/large-puzzle-tools-screenshot.mjs
 import { chromium } from 'playwright'

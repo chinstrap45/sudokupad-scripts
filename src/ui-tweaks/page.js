@@ -6,11 +6,10 @@ import { snapshotStore, writeOrRestore, addSettingsEntry, showSettingsDialog } f
 import { rowIsCapped } from '../../lib/bottom-row.js'
 import { tableKeys, changedRows } from '../../lib/settings-table.js'
 import { SCRIPT_ID, SCRIPT_NAME, CLASS_PREFIX, STYLE_ID, HALO_STYLE_ID } from './names.js'
-import { SIZE_NAMES, CHOICE_NAMES, MINIMAP_OPTION_ID, MINIMAP_ASKED_KEY, firstMinimapChoice, sizeText, MARK_HALO, OPTION_ROWS, DEFAULT_OPTIONS, readOptions, saveOptions, READERS, copiedSettings, pastedOptions } from './options.js'
+import { SIZE_NAMES, sizeText, MARK_HALO, OPTION_ROWS, DEFAULT_OPTIONS, readOptions, saveOptions, READERS, copiedSettings, pastedOptions } from './options.js'
 import { LETTER_MODE_KEY, letterKeyHandlers, setLetterModeUnder, opensOnDigits, isHeldTabToStop } from './letter-keys.js'
 import { wheelDelta, accumulateWheel, steppedIndex } from './wheel.js'
 import { limitRightDrag } from '../../lib/right-drag.js'
-import { createMinimap, LARGE_PUZZLE } from './minimap.js'
 import { colorPageCss, paintablePalette, addColorPage, removeColorPage, withoutAddedPages, samePalette } from './color-pages.js'
 import { buildBoardCss, buildHaloCss, HALO_LAYER_ID } from './board-css.js'
 import { watchHaloCopies } from './halo.js'
@@ -23,7 +22,7 @@ import { DIALOG_ID, DIALOG_STYLE_ID, DIALOG_CSS, dialogBody } from './dialog-row
  * @param {{ version: string, skips: Record<string, () => void> }} entry
  */
 export function runPage (guard, { version: scriptVersion, skips }) {
-  const { saved, letterKeys, rightDrag, minimap, colorPages, wheel, welcomeBar, digitHalo, settings: settingsEntry } = guard.features
+  const { saved, letterKeys, rightDrag, colorPages, wheel, welcomeBar, digitHalo, settings: settingsEntry } = guard.features
 
   let options = DEFAULT_OPTIONS
   let swapped = null
@@ -105,10 +104,6 @@ export function runPage (guard, { version: scriptVersion, skips }) {
     })
   }
 
-  // The minimap reads the options at each call; its `optionsChanged` is put here once Large Puzzle UI is there.
-  const minimapOf = createMinimap(guard, { options: () => options })
-  let updateMinimap = () => {}
-
   // The board is put at the centre when the option comes on with Large Puzzle UI at zoom 1, since no right-drag can then do it.
   let recentreBoard = () => {}
 
@@ -129,7 +124,6 @@ export function runPage (guard, { version: scriptVersion, skips }) {
     const copiesWanted = Boolean(shown[MARK_HALO]) && !digitHalo.off
     if (copiesWanted === (document.getElementById(HALO_LAYER_ID) !== null)) return
     watchHaloCopies(copiesWanted, digitHalo)
-    updateMinimap()
   }
 
   function applyOptions (next) {
@@ -139,19 +133,11 @@ export function runPage (guard, { version: scriptVersion, skips }) {
     writeBoardStyle()
     watchHaloCopies(Boolean(next[MARK_HALO]) && !digitHalo.off, digitHalo)
     applyLetterKeys(next)
-    updateMinimap()
   }
 
-  // Switching the minimap on switches on SudokuPad's Test Large Puzzle UI, which it needs. In a dialog action, so a refusal goes back to the dialog.
-  const turnsOnLargePuzzle = (next) => {
-    if (next.minimap && !options.minimap) minimap.runInDialog(() => Framework.setSetting(LARGE_PUZZLE, true))
-  }
-
-  skips.minimap = minimapOf.remove
   skips.digitHalo = () => {
     writeBoardStyle()
     watchHaloCopies(false, digitHalo)
-    updateMinimap()
   }
   const dialogs = guard.dialogsFor(settingsEntry)
   // Save and Copy go through the store of the feature that reads the options at startup (lib/settings-dialog.js).
@@ -186,7 +172,6 @@ export function runPage (guard, { version: scriptVersion, skips }) {
       snapshot: snapshotSave,
       feature: settingsEntry,
       save: () => {
-        turnsOnLargePuzzle(draft)
         saveOptions(savedOptionsStore, draft)
         applyOptions({ ...draft })
         // Last, so a failure here still has the options' snapshot to go back to.
@@ -197,7 +182,6 @@ export function runPage (guard, { version: scriptVersion, skips }) {
         readers: READERS,
         apply: (values) => {
           const next = pastedOptions(options, values)
-          turnsOnLargePuzzle(next)
           saveOptions(savedOptionsStore, next)
           applyOptions(next)
           OPTION_ROWS.filter((row) => row.key in values).forEach((row) => {
@@ -224,16 +208,7 @@ export function runPage (guard, { version: scriptVersion, skips }) {
       if (SIZE_NAMES.includes(name)) {
         field(name).value = String(draft[name])
         body.querySelector(`output[data-readout="${name}"]`).textContent = sizeText(name, draft[name])
-      } else if (CHOICE_NAMES.includes(name)) field(name).value = draft[name]
-      else field(name).checked = draft[name]
-      if (name === MINIMAP_OPTION_ID) showMinimapNote()
-    }
-    // A minimap that has turned itself off reads as the setting on: its own notice bar says so.
-    const showMinimapNote = () => {
-      const off = minimap.run(() => !Framework.getSetting(LARGE_PUZZLE), () => false)
-      let text = ''
-      if (off) text = options.minimap ? "SudokuPad's Test Large Puzzle UI is off, so no map shows." : "Saving this turns on SudokuPad's Test Large Puzzle UI."
-      body.querySelector('[data-minimap-note]').textContent = draft.minimap ? text : ''
+      } else field(name).checked = draft[name]
     }
     const restoreDefaults = () => {
       // A disabled switch keeps its saved value: the player cannot see or undo a change to it.
@@ -271,10 +246,9 @@ export function runPage (guard, { version: scriptVersion, skips }) {
     OPTION_ROWS.forEach((row) => {
       showDraft(row.name)
       const sized = SIZE_NAMES.includes(row.name)
-      const chosen = CHOICE_NAMES.includes(row.name)
       // `input` fires at every step of a drag, `change` only when it is let go.
       field(row.name).addEventListener(sized ? 'input' : 'change', settingsEntry.bind((event) => {
-        draft[row.name] = sized ? Number(event.target.value) : chosen ? event.target.value : event.target.checked
+        draft[row.name] = sized ? Number(event.target.value) : event.target.checked
         showDraft(row.name)
         // A switch changes nothing the sample shows.
         if (sized) drawSample()
@@ -354,18 +328,6 @@ export function runPage (guard, { version: scriptVersion, skips }) {
     }), { capture: true, passive: false })
   }
 
-  function startMinimap () {
-    const first = firstMinimapChoice(savedOptionsStore.getData(MINIMAP_ASKED_KEY), Framework.getSetting(LARGE_PUZZLE))
-    if (first.mark) savedOptionsStore.setData(MINIMAP_ASKED_KEY, true)
-    if (first.minimap) {
-      const next = { ...options, minimap: true }
-      saveOptions(savedOptionsStore, next)
-      options = next
-    }
-    updateMinimap = minimapOf.optionsChanged
-    minimapOf.start()
-  }
-
   const start = () => {
     listenForWheel()
     showColorPages()
@@ -373,7 +335,6 @@ export function runPage (guard, { version: scriptVersion, skips }) {
     applyOptions(saved.run(() => readOptions(Framework), () => DEFAULT_OPTIONS))
     openOnDigits(savedOptionsStore)
     rightDrag.whenPresent(() => { recentreBoard = limitRightDrag(rightDrag, Framework.features.largepuzzle, () => options.rightDrag) })
-    minimap.whenPresent(startMinimap)
     listenForHeldTab()
     listenForBlur()
     addSettingsEntry(dialogs, settingsEntry, { name: 'uitweaks', content: SCRIPT_NAME, open: openDialog })

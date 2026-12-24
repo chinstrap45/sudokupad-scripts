@@ -291,13 +291,6 @@
         "caption": "Board text has six sliders"
       },
       {
-        "picture": "ui-tweaks-minimap.png",
-        "width": 396,
-        "height": 244,
-        "alt": "The Minimap part of the UI Tweaks options dialog: a switch, Minimap when zoomed in, a Corner pulldown set to Bottom left and a Minimap size slider at 200 px, each with a line of small print under it",
-        "caption": "A minimap when zoomed in"
-      },
-      {
         "picture": "ui-tweaks-color-pages.png",
         "width": 446,
         "height": 104,

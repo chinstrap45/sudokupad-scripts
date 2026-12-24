@@ -1433,10 +1433,10 @@ describe('a reload drawn after the settings actions (#936)', () => {
     assert.ok(afterOthers(drawn) < 0.15, `rate ${afterOthers(drawn)}`)
   })
 
-  it('without the option the lists are the ones origin/main drew (the digests taken there, retaken for the new font step labels, #1514, for the On/Off Auto Color Cells, #1619, for its new name, #1620, and for a settings text and an action more, #1753)', () => {
-    assert.equal(digest(fc.sample(actionList(FUZZ_PUZZLES, { kinds: KINDS }), { seed: 936, numRuns: 30 })), '8936ce438b80ee75d224a7e9623cd3bef3bac944')
-    assert.equal(digest(fc.sample(actionList(FUZZ_PUZZLES, { kinds: KINDS, busyStart: true }), { seed: 936, numRuns: 30 })), '7cff4c3ca4eaa62f50d0ca3dc92ab70246b55971')
-    assert.equal(digest(fc.sample(actionList(FUZZ_PUZZLES, { kinds: KINDS, reloadAfterSettings: false }), { seed: 936, numRuns: 30 })), '8936ce438b80ee75d224a7e9623cd3bef3bac944')
+  it('without the option the lists are the ones origin/main drew (the digests taken there, retaken for the new font step labels, #1514, for the On/Off Auto Color Cells, #1619, for its new name, #1620, for a settings text and an action more, #1753, and for the settings dialog of Large Puzzle Tools, #1999)', () => {
+    assert.equal(digest(fc.sample(actionList(FUZZ_PUZZLES, { kinds: KINDS }), { seed: 936, numRuns: 30 })), '0a5b8e4b66e9f51ae035e836e82ce302daef7350')
+    assert.equal(digest(fc.sample(actionList(FUZZ_PUZZLES, { kinds: KINDS, busyStart: true }), { seed: 936, numRuns: 30 })), '805fad2788b9d04b63f3d802b8818425e8e6b7d3')
+    assert.equal(digest(fc.sample(actionList(FUZZ_PUZZLES, { kinds: KINDS, reloadAfterSettings: false }), { seed: 936, numRuns: 30 })), '0a5b8e4b66e9f51ae035e836e82ce302daef7350')
   })
 
   it('without the option a failure shrinks along the path it did on origin/main, so a printed path still replays', () => {

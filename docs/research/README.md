@@ -452,5 +452,4 @@ Every path:
 - `docs/research/ui-tweaks/marks-halo-dark-page.png`
 - `docs/research/ui-tweaks/ui-tweaks.png`
 - `docs/research/ui-tweaks/ui-tweaks-board-text.png`
-- `docs/research/ui-tweaks/ui-tweaks-minimap.png`
 - `docs/research/ui-tweaks/ui-tweaks-color-pages.png`

@@ -12,7 +12,7 @@ const VIEWPORTS = [{ width: 1024, height: 600 }, { width: 1366, height: 650 }, S
 const TALL = { width: 1366, height: 1200 }
 const UNSTUCK_CSS = '.dialog .dialog-options { position: static !important; background: none !important; } .dialog .dialog-options::after { display: none !important; }'
 
-// A pixel channel this far off is the same pixel drawn twice: the Minimap rows put a glyph edge at the left column's right edge, which the
+// A pixel channel this far off is the same pixel drawn twice: a row put a glyph edge at the left column's right edge, which the
 // stuck row's layer antialiases 9 off.
 const NOISE = 10
 

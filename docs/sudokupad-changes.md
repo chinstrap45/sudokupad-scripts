@@ -16,8 +16,8 @@ A change the test cannot see is not listed: a write through another name for the
 `withOwnProperty(` call whose member is not a quoted name makes the test throw. `types/sudokupad.d.ts` lists the members the scripts
 only read. `color-by-digit.user.js` is frozen and left out.
 Puzzle History writes nothing, but its pictures call `PuzzleTools.puzzleToSvg`, which changes the board SVG's attributes and puts
-them back before anything is painted. UI Tweaks' minimap calls it too, and watches the board's SVG for changes other than that one's.
-UI Tweaks' minimap also switches SudokuPad's own `largepuzzle` setting on through `Framework.setSetting`, when the option is saved on. Large Puzzle Tools does the same once, the first time it runs.
+them back before anything is painted. Large Puzzle Tools' minimap calls it too, and watches the board's SVG for changes other than that one's.
+Large Puzzle Tools switches SudokuPad's own `largepuzzle` setting on through `Framework.setSetting`, once, the first time it runs.
 
 Each row is a candidate for reading SudokuPad's own state instead of replacing it.
 
@@ -33,7 +33,7 @@ Each row is a candidate for reading SudokuPad's own state instead of replacing i
 | `auto-color-cells.user.js` | `app.puzzle` | `undoStack` | writes | Empties the undo stack after the opening color pass, so Undo cannot step back past the colored board. |
 | `large-puzzle-tools.user.js` | large puzzle feature | `handleMousemove` | replaces | Drops the feature's right-button move at zoom 1, so the board cannot be panned off centre (the same wrap as UI Tweaks', from `lib/right-drag.js`). |
 | `large-puzzle-tools.user.js` | large puzzle feature | `handleZoomInOut` | replaces | Puts the board back at the centre when a zoom returns to 1. |
-| `large-puzzle-tools.user.js` | large puzzle feature | `panPos` | writes | Sets the pan to the centre when the board lock is in force. |
+| `large-puzzle-tools.user.js` | large puzzle feature | `panPos` | writes | Sets the pan to the centre when the board lock is in force, and to the spot a press on the minimap centres. |
 | `pen-tool-extras.user.js` | pen tool | `_actList` | writes | Empties the actions a probe click queued, so the probe sends nothing. |
 | `pen-tool-extras.user.js` | pen tool | `actSend` | replaces | Takes off the other-type segments a drag draws over, rewrites the queued actions of a dragged line to its arrow-line character, sends a drag from a line in its pen, and for one click holds them back to see what a mark click queued. |
 | `pen-tool-extras.user.js` | pen tool | `cellHasPen` | replaces | Asks for the drag's line type as well as the value, for the length of one `getEraseMode` or `handleDragEnd`. |
@@ -55,7 +55,7 @@ Each row is a candidate for reading SudokuPad's own state instead of replacing i
 | `ui-tweaks.user.js` | color tool | `setPalette` | replaces | Renames a key SudokuPad cannot paint with, and writes the stylesheet rules for keys past its thirty after each palette change. |
 | `ui-tweaks.user.js` | large puzzle feature | `handleMousemove` | replaces | Drops the feature's right-button move at zoom 1, so the board cannot be panned off centre. |
 | `ui-tweaks.user.js` | large puzzle feature | `handleZoomInOut` | replaces | Puts the board back at the centre when a zoom returns to 1. |
-| `ui-tweaks.user.js` | large puzzle feature | `panPos` | writes | Sets the pan to the centre when the right-drag limit is in force, and to the spot a press on the minimap centres. |
+| `ui-tweaks.user.js` | large puzzle feature | `panPos` | writes | Sets the pan to the centre when the right-drag limit is in force. |
 | `ui-tweaks.user.js` | letter tool | `keyHandlers` | writes | Swaps the letter tool's Tab binding for the toggle, and puts the original back when the option goes off. |
 | `ui-tweaks.user.js` | letter tool | `letterMode` | writes | Sets digit mode directly when the tool is not enabled, so there is no number pad to redraw. |
 | `ui-tweaks.user.js` | letter tool | `prevMode` | writes | Records the mode a temporary switch leaves, so releasing Tab returns to it. |

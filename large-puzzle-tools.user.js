@@ -1,9 +1,9 @@
 // ==UserScript==
 // @name         SudokuPad Large Puzzle Tools
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.1.3
+// @version      0.1.6
 // @author       ChinStrap
-// @description  Turns on SudokuPad's Test Large Puzzle UI and keeps the board in place while it is not zoomed in.
+// @description  Turns on SudokuPad's Test Large Puzzle UI, keeps the board in place while it is not zoomed in, and shows a small map of the board while it is.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/large-puzzle-tools.html
 // @supportURL   https://github.com/chinstrap45/sudokupad-scripts/issues
 // @license      MIT
@@ -41,12 +41,32 @@ var __exports = (() => {
   // src/large-puzzle-tools/large-puzzle-tools.js
   var large_puzzle_tools_exports = {};
   __export(large_puzzle_tools_exports, {
+    DEFAULT_OPTIONS: () => DEFAULT_OPTIONS,
     FEATURES: () => FEATURES,
     LARGE_PUZZLE: () => LARGE_PUZZLE,
+    MINIMAP_CORNERS: () => MINIMAP_CORNERS,
+    MINIMAP_SIZES: () => MINIMAP_SIZES,
+    OPTION_ROWS: () => OPTION_ROWS,
     READERS: () => READERS,
+    REDRAW_WAIT_MS: () => REDRAW_WAIT_MS,
     TURNED_ON_KEY: () => TURNED_ON_KEY,
     VERSION: () => VERSION,
+    boxOf: () => boxOf,
+    copiedSettings: () => copiedSettings,
+    cornerStyle: () => cornerStyle,
+    frameOfPixels: () => frameOfPixels,
+    gridFrame: () => gridFrame,
     largePuzzleNote: () => largePuzzleNote,
+    mapSize: () => mapSize,
+    mapToScreen: () => mapToScreen,
+    panToCentre: () => panToCentre,
+    pastedOptions: () => pastedOptions,
+    reachPastGrid: () => reachPastGrid,
+    readOptions: () => readOptions,
+    saveOptions: () => saveOptions,
+    screenToMap: () => screenToMap,
+    sizeText: () => sizeText,
+    snapToGrid: () => snapToGrid,
     turnsOnNow: () => turnsOnNow
   });
 
@@ -65,6 +85,7 @@ var __exports = (() => {
 
   // lib/sudokupad.js
   var NOTICE_HOST_ID = "sudokupad-scripts-notices";
+  var BOARD_SELECTOR = "#board";
   var SUDOKUPAD_PURPLE = "#6a1b9a";
   var REPORT_URL = "https://github.com/chinstrap45/sudokupad-scripts/issues/new";
   var MOVED_FILES = { "color-by-digit": "auto-color-cells" };
@@ -422,6 +443,8 @@ ${stack}`;
   }
 
   // lib/basics.js
+  var isPlainObject = (value) => Boolean(value) && typeof value === "object" && !Array.isArray(value);
+  var PRIMARY_BUTTON = 0;
   var DIALOG_PURPLE = "#6b3fa0";
   var MIN_TARGET_PX = 24;
   function writeStyle(id, css, doc = document) {
@@ -672,6 +695,7 @@ ${stack}`;
     AutoRulesResizer_: "Auto Rules Resizer",
     ColorByDigit_: "Auto Color Cells",
     DarkPage_: "Dark Page",
+    LargePuzzleTools_: "Large Puzzle Tools",
     PenColor_: "Pen Tool Extras",
     EdgeMarks_: "Pen Tool Extras",
     TextAnywhere_: "Text Anywhere",
@@ -1002,24 +1026,199 @@ ${stack}`;
     return () => guarded.run(centre);
   }
 
+  // lib/settings-table.js
+  var savedBoolean = (data) => typeof data === "boolean" ? data : void 0;
+  function sameValue(a, b) {
+    return a === b || isPlainObject(a) && isPlainObject(b) && Object.keys(a).every((name) => a[name] === b[name]);
+  }
+  var tableKeys = (rows) => rows.map((row) => row.key);
+  var tableDefaults = (rows) => Object.fromEntries(rows.map((row) => [row.name, row.fallback]));
+  var readRow = (row, store) => (row.envelope ? row.envelope.load(store, row).value : row.read(store.getData(row.key))) ?? row.fallback;
+  var readByField = (rows, store, by) => Object.fromEntries(rows.map((row) => [row[by], readRow(row, store)]));
+  var readTable = (rows, store) => readByField(rows, store, "name");
+  var copiedTable = (rows, store) => readByField(rows, store, "key");
+  var pasteReaders = (rows) => Object.fromEntries(rows.map(({ key, read }) => [key, read]));
+  var changedRows = (rows, draft, now) => rows.filter((row) => !sameValue(draft[row.name], now[row.name]));
+  var withPasted = (rows, draft, values) => ({ ...draft, ...Object.fromEntries(rows.filter((row) => row.key in values).map((row) => [row.name, values[row.key]])) });
+  function saveRow(store, row, value) {
+    if (sameValue(value, row.fallback)) store.removeData(row.key);
+    else if (row.envelope) row.envelope.save(store, row.key, value);
+    else store.setData(row.key, value);
+  }
+  var saveTable = (store, rows, values) => rows.forEach((row) => saveRow(store, row, values[row.name]));
+
+  // lib/dialog-rows.js
+  var switchRow = (prefix, { id, label, hint }) => `<label class="${prefix}option"><input type="checkbox" class="${SWITCH_CLASS}" data-option="${id}"><span>${label}<small>${hint}</small></span></label>`;
+  var rangeRow = (prefix, { name, label, hint, range: { min, max, step }, star = false }) => `<div class="${prefix}option"><label class="${prefix}choice"><span>${label}${star ? " *" : ""}</span><input type="range" class="${prefix}range" data-option="${name}" min="${min}" max="${max}" step="${step}"><output data-readout="${name}"></output></label><small>${hint}</small></div>`;
+  var choiceRow = (prefix, name, label, hint, choices) => `<div class="${prefix}option"><label class="${prefix}choice"><span>${label}</span><select data-option="${name}">${choices.map(([value, text]) => `<option value="${value}">${text}</option>`).join("")}</select><span></span></label><small>${hint}</small></div>`;
+  var rowRules = (editor, prefix) => [
+    `${editor} .${prefix}option { margin: 6px 0; }`,
+    `${editor} .${prefix}choice { display: grid; grid-template-columns: 10em 1fr 4em; align-items: center; gap: 12px; }`,
+    `${editor} .${prefix}range { min-width: 0; }`,
+    `${editor} .${prefix}choice select { min-width: 0; align-self: center; }`,
+    `${editor} .${prefix}choice output { text-align: right; }`
+  ];
+
   // src/large-puzzle-tools/names.js
   var SCRIPT_ID = "large-puzzle-tools";
   var SCRIPT_NAME = "Large Puzzle Tools";
   var CLASS_PREFIX = "large-puzzle-tools-";
+  var HALO_LAYER_ID = "ui-tweaks-halo-layer";
+  var UI_TWEAKS_STYLE_IDS = ["ui-tweaks-style", "ui-tweaks-halo-style"];
 
   // src/large-puzzle-tools/first-run.js
   var LARGE_PUZZLE = "largepuzzle";
   var TURNED_ON_KEY = "LargePuzzleTools_turnedOn";
   var turnsOnNow = (marker) => marker === null || marker === void 0;
-  var largePuzzleNote = (on) => on ? "SudokuPad's Test Large Puzzle UI is on." : "SudokuPad's Test Large Puzzle UI is off, so the board is not kept in place. Turn it on in SudokuPad's settings.";
+  var largePuzzleNote = (on) => on ? "SudokuPad's Test Large Puzzle UI is on." : "SudokuPad's Test Large Puzzle UI is off, so the board is not kept in place and no map shows. Turn it on in SudokuPad's settings.";
+
+  // lib/board-picture.js
+  var FOGGED_LAYERS = ["background", "underlay", "arrows", "cages", "overlay", "cell-givens"];
+  var FOG_MASK = "url(#fog-mask-fog)";
+  var MARGIN_CELLS = 3;
+  function fogReady() {
+    const { app } = Framework;
+    const { puzzle } = app;
+    if (![app.currentPuzzle, puzzle.currentPuzzle].some((each) => each?.foglight !== void 0)) return true;
+    const fog = Framework.features?.fog;
+    const svg = app.svgRenderer.getElem();
+    return Boolean(fog) && fog.rafId === void 0 && Boolean(svg.querySelector("#fog-fogcover > rect") && svg.querySelector("#fog-mask-fog")) && FOGGED_LAYERS.every((id) => svg.querySelector(`#${id}`)?.getAttribute("mask") === FOG_MASK) && puzzle.cells.every((cell) => typeof cell.hideclue === "boolean");
+  }
+  function drawnBounds({ data, width }, frame) {
+    const bounds = [...frame];
+    for (let i = 0; i < data.length; i += 4) {
+      if (data[i] > 250 && data[i + 1] > 250 && data[i + 2] > 250) continue;
+      const x = i / 4 % width;
+      const y = Math.floor(i / 4 / width);
+      bounds[0] = Math.min(bounds[0], x);
+      bounds[1] = Math.min(bounds[1], y);
+      bounds[2] = Math.max(bounds[2], x + 1);
+      bounds[3] = Math.max(bounds[3], y + 1);
+    }
+    return bounds;
+  }
+  var canvasOf = (width, height) => Object.assign(document.createElement("canvas"), { width, height });
+  async function withBoardImage(text, { viewBox, width, height }, use) {
+    const root = new window.DOMParser().parseFromString(text, "image/svg+xml").documentElement;
+    root.setAttribute("viewBox", viewBox.join(" "));
+    root.setAttribute("width", String(width));
+    root.setAttribute("height", String(height));
+    const url = window.URL.createObjectURL(new window.Blob([new window.XMLSerializer().serializeToString(root)], { type: "image/svg+xml" }));
+    try {
+      const image = Object.assign(new window.Image(), { src: url });
+      await image.decode();
+      return use(image);
+    } finally {
+      window.URL.revokeObjectURL(url);
+    }
+  }
+  function scanBoard(text, { rows, cols, cell, cellPx }, use) {
+    const margin = MARGIN_CELLS * cell;
+    const view = { x: -margin, y: -margin, width: cols * cell + 2 * margin, height: rows * cell + 2 * margin };
+    const scale = cellPx / cell;
+    const [width, height] = [view.width * scale, view.height * scale];
+    return withBoardImage(text, { viewBox: [view.x, view.y, view.width, view.height], width, height }, (image) => {
+      const canvas = canvasOf(width, height);
+      const context = canvas.getContext("2d", { willReadFrequently: true });
+      context.drawImage(image, 0, 0, width, height);
+      const inner = margin * scale;
+      const bounds = drawnBounds(context.getImageData(0, 0, width, height), [inner, inner, width - inner, height - inner]);
+      return use({ canvas, bounds, view, scale, width, height });
+    });
+  }
+
+  // src/large-puzzle-tools/minimap-geometry.js
+  var MINIMAP_CORNERS = ["bottom-left", "bottom-right", "top-left", "top-right"];
+  var EDGE_PX = 8;
+  var BORDER_PX = 1;
+  var EDGE_SLACK = 0.1;
+  var gridFrame = ({ rows, cols, cell }) => ({ x: 0, y: 0, width: cols * cell, height: rows * cell });
+  function reachPastGrid(bounds, { rows, cols, cell }) {
+    const past = [-bounds.x, -bounds.y, bounds.x + bounds.width - cols * cell, bounds.y + bounds.height - rows * cell];
+    const reach = past.map((value) => Math.min(MARGIN_CELLS, Math.max(0, Math.ceil(value / cell - EDGE_SLACK))));
+    return reach.some(Boolean) ? reach : null;
+  }
+  function snapToGrid(frame, grid) {
+    const own = gridFrame(grid);
+    const snap = (value, edge) => Math.abs(value - edge) <= EDGE_SLACK * grid.cell ? edge : value;
+    const [left, top] = [snap(frame.x, own.x), snap(frame.y, own.y)];
+    const [right, bottom] = [snap(frame.x + frame.width, own.width), snap(frame.y + frame.height, own.height)];
+    return { x: left, y: top, width: right - left, height: bottom - top };
+  }
+  var frameOfPixels = ([left, top, right, bottom], view, scale) => ({ x: view.x + left / scale, y: view.y + top / scale, width: (right - left) / scale, height: (bottom - top) / scale });
+  function mapSize(frame, long, room) {
+    const fit = Math.min(long / Math.max(frame.width, frame.height), room.width / frame.width, room.height / frame.height);
+    return { width: Math.max(1, Math.floor(frame.width * fit)), height: Math.max(1, Math.floor(frame.height * fit)) };
+  }
+  function cornerStyle(corner, topBarBottom) {
+    const [side, edge] = corner.split("-").reverse();
+    return {
+      [side]: `${EDGE_PX}px`,
+      [edge]: edge === "top" ? `${topBarBottom + EDGE_PX}px` : `${EDGE_PX}px`
+    };
+  }
+  function screenToMap({ svgRect, viewBox, frame, size }, sx, sy) {
+    const u = viewBox.x + (sx - svgRect.left) / (svgRect.right - svgRect.left) * viewBox.width;
+    const v = viewBox.y + (sy - svgRect.top) / (svgRect.bottom - svgRect.top) * viewBox.height;
+    return [(u - frame.x) / frame.width * size.width, (v - frame.y) / frame.height * size.height];
+  }
+  function mapToScreen({ svgRect, viewBox, frame, size }, mx, my) {
+    const u = frame.x + mx / size.width * frame.width;
+    const v = frame.y + my / size.height * frame.height;
+    return [svgRect.left + (u - viewBox.x) / viewBox.width * (svgRect.right - svgRect.left), svgRect.top + (v - viewBox.y) / viewBox.height * (svgRect.bottom - svgRect.top)];
+  }
+  function boxOf(geometry, area) {
+    const [left, top] = screenToMap(geometry, area.left, area.top);
+    const [right, bottom] = screenToMap(geometry, area.right, area.bottom);
+    const { width, height } = geometry.size;
+    const within = (value, limit) => Math.min(limit, Math.max(0, value));
+    const [x0, x1] = [within(left, width), within(right, width)];
+    const [y0, y1] = [within(top, height), within(bottom, height)];
+    return { left: x0, top: y0, width: x1 - x0, height: y1 - y0 };
+  }
+  function panToCentre(geometry, area, pan, mx, my) {
+    const [sx, sy] = mapToScreen(geometry, mx, my);
+    return [pan[0] + sx - (area.left + area.right) / 2, pan[1] + sy - (area.top + area.bottom) / 2];
+  }
+
+  // src/large-puzzle-tools/options.js
+  var MINIMAP = "minimap";
+  var MINIMAP_CORNER = "minimapCorner";
+  var MINIMAP_SIZE = "minimapSize";
+  var MINIMAP_SIZE_RANGE = { min: 120, max: 400, step: 10 };
+  var MINIMAP_SIZES = Array.from({ length: (MINIMAP_SIZE_RANGE.max - MINIMAP_SIZE_RANGE.min) / MINIMAP_SIZE_RANGE.step + 1 }, (_, i) => MINIMAP_SIZE_RANGE.min + i * MINIMAP_SIZE_RANGE.step);
+  var MINIMAP_DEFAULT = true;
+  var MINIMAP_CORNER_DEFAULT = "bottom-left";
+  var MINIMAP_SIZE_DEFAULT = 200;
+  var savedMinimapSize = (data) => MINIMAP_SIZES.includes(data) ? data : void 0;
+  var savedMinimapCorner = (data) => MINIMAP_CORNERS.includes(data) ? data : void 0;
+  var sizeText = (value) => `${value} px`;
+  var OPTION_ROWS = [
+    { name: MINIMAP, key: "LargePuzzleTools_minimap", fallback: MINIMAP_DEFAULT, read: savedBoolean },
+    { name: MINIMAP_CORNER, key: "LargePuzzleTools_minimapCorner", fallback: MINIMAP_CORNER_DEFAULT, read: savedMinimapCorner },
+    { name: MINIMAP_SIZE, key: "LargePuzzleTools_minimapSize", fallback: MINIMAP_SIZE_DEFAULT, read: savedMinimapSize }
+  ];
+  var DEFAULT_OPTIONS = tableDefaults(OPTION_ROWS);
+  var readOptions = (store) => readTable(OPTION_ROWS, store);
+  var saveOptions = (store, options) => saveTable(store, OPTION_ROWS, options);
+  var READERS = pasteReaders(OPTION_ROWS);
+  var copiedSettings = (store) => JSON.stringify(copiedTable(OPTION_ROWS, store));
+  var pastedOptions = (current, values) => withPasted(OPTION_ROWS, current, values);
 
   // src/large-puzzle-tools/dialog.js
   var DIALOG_ID = `${CLASS_PREFIX}dialog`;
   var DIALOG_STYLE_ID = `${DIALOG_ID}-style`;
   var NOTE_ATTRIBUTE = "data-large-puzzle-note";
-  var DIALOG_CSS = `#${DIALOG_ID} p { margin: 6px 0; }`;
-  function createDialog({ guard, script, dialogs, entry, store, setting, largePuzzleOn }) {
+  var DIALOG_CSS = [`#${DIALOG_ID} p { margin: 6px 0; }`, ...rowRules(`#${DIALOG_ID}`, CLASS_PREFIX)].join("\n");
+  var CORNER_LABELS = { "bottom-left": "Bottom left", "bottom-right": "Bottom right", "top-left": "Top left", "top-right": "Top right" };
+  var BODY = `<p ${NOTE_ATTRIBUTE}></p>` + switchRow(CLASS_PREFIX, { id: MINIMAP, label: "Minimap when zoomed in", hint: "With SudokuPad's Test Large Puzzle UI on and the board zoomed in, a small picture of the whole board sits in a corner of the window, with a box round the part on screen. Press it to move the board there." }) + choiceRow(CLASS_PREFIX, MINIMAP_CORNER, "Corner", "The map sits in this corner of the window. The top corners are below the top bar.", MINIMAP_CORNERS.map((corner) => [corner, CORNER_LABELS[corner]])) + rangeRow(CLASS_PREFIX, { name: MINIMAP_SIZE, label: "Minimap size", hint: "The map's longer side, in px. It shrinks to fit a small window.", range: MINIMAP_SIZE_RANGE });
+  function createDialog({ guard, script, dialogs, entry, saved, store, setting, largePuzzleOn, options, applyOptions }) {
+    const snapshot = () => snapshotStore(store, tableKeys(OPTION_ROWS), () => {
+      const was = options();
+      return () => applyOptions(was);
+    });
     return function openDialog() {
+      const draft = { ...options() };
       const body = showSettingsDialog(dialogs, {
         prefix: CLASS_PREFIX,
         name: script.name,
@@ -1029,29 +1228,302 @@ ${stack}`;
         bodyId: DIALOG_ID,
         styleId: DIALOG_STYLE_ID,
         css: DIALOG_CSS,
-        changed: () => false,
-        snapshot: () => snapshotStore(store, []),
+        changed: () => changedRows(OPTION_ROWS, draft, options()).length > 0,
+        snapshot,
         feature: entry,
         save: () => {
+          saveOptions(store, draft);
+          applyOptions({ ...draft });
         },
-        copyPaste: { copied: () => JSON.stringify({}), readers: {}, apply: () => {
-        } },
-        restore: () => {
-        }
+        copyPaste: {
+          copied: () => saved.runInDialog(() => copiedSettings(store)),
+          readers: READERS,
+          apply: (values) => {
+            const next = pastedOptions(options(), values);
+            saveOptions(store, next);
+            applyOptions(next);
+            OPTION_ROWS.filter((row) => row.key in values).forEach((row) => {
+              draft[row.name] = next[row.name];
+              showDraft(row.name);
+            });
+          }
+        },
+        restore: () => OPTION_ROWS.forEach((row) => {
+          draft[row.name] = DEFAULT_OPTIONS[row.name];
+          showDraft(row.name);
+        })
       });
       if (!body) return;
-      body.innerHTML = `<p ${NOTE_ATTRIBUTE}></p>`;
+      const field = (name) => (
+        /** @type {HTMLInputElement} */
+        body.querySelector(`[data-option="${name}"]`)
+      );
+      const showDraft = (name) => {
+        if (name === MINIMAP) field(name).checked = draft[name];
+        else field(name).value = String(draft[name]);
+        if (name === MINIMAP_SIZE) body.querySelector(`output[data-readout="${name}"]`).textContent = sizeText(draft[name]);
+      };
+      body.innerHTML = BODY;
       body.querySelector(`[${NOTE_ATTRIBUTE}]`).textContent = largePuzzleNote(setting.run(largePuzzleOn, () => true));
+      OPTION_ROWS.forEach((row) => {
+        showDraft(row.name);
+        field(row.name).addEventListener(row.name === MINIMAP_SIZE ? "input" : "change", entry.bind((event) => {
+          draft[row.name] = row.name === MINIMAP ? event.target.checked : row.name === MINIMAP_SIZE ? Number(event.target.value) : event.target.value;
+          showDraft(row.name);
+        }));
+      });
     };
+  }
+
+  // lib/grid-labels-marks.js
+  var GRID_LABELS_GROUP_ID = "adjustable-grid-labels";
+  var GRID_LABELS_CLASS_PREFIX = `${GRID_LABELS_GROUP_ID}-`;
+  var GRID_LABELS_BAND_CLASS = `${GRID_LABELS_CLASS_PREFIX}band`;
+  var GRID_LABELS_NAME_CLASS = `${GRID_LABELS_CLASS_PREFIX}name`;
+  var GRID_LABELS_SELECTION_CLASSES = [GRID_LABELS_BAND_CLASS, GRID_LABELS_NAME_CLASS];
+
+  // lib/pointer-session.js
+  var CAPTURE = { capture: true };
+  function trackPointer(target, { move, end = () => {
+  } }) {
+    const finish = (event) => {
+      stop();
+      end(event);
+    };
+    const stop = () => {
+      target.removeEventListener("pointermove", move, CAPTURE);
+      PRESS_END_EVENTS.forEach((type) => target.removeEventListener(type, finish, CAPTURE));
+    };
+    target.addEventListener("pointermove", move, CAPTURE);
+    PRESS_END_EVENTS.forEach((type) => target.addEventListener(type, finish, CAPTURE));
+    return stop;
+  }
+
+  // src/large-puzzle-tools/minimap.js
+  var MINIMAP_ID = `${CLASS_PREFIX}minimap`;
+  var MINIMAP_STYLE_ID = `${MINIMAP_ID}-style`;
+  var REDRAW_WAIT_MS = 0;
+  var SVG_REQUEST_PX = 96;
+  var SCAN_CELL_PX = 8;
+  var MAP_Z_INDEX = 20;
+  var KEPT_EVENTS = ["pointermove", "pointerup", "mousedown", "mouseup", "touchstart", "touchend", "click", "dblclick", "contextmenu", "wheel"];
+  var CSS = `
+#${MINIMAP_ID} { position: fixed; z-index: ${MAP_Z_INDEX}; box-sizing: content-box; background: #fff; border: ${BORDER_PX}px solid #555; box-shadow: 0 1px 6px rgba(0, 0, 0, 0.35); cursor: crosshair; touch-action: none; user-select: none; overflow: hidden; }
+#${MINIMAP_ID}[hidden] { display: none; }
+#${MINIMAP_ID} canvas { display: block; }
+#${MINIMAP_ID} .${CLASS_PREFIX}minimap-box { position: absolute; box-sizing: border-box; border: 2px solid #d02020; background: rgba(208, 32, 32, 0.12); pointer-events: none; }`;
+  var gridOfPuzzle = () => ({ rows: Framework.app.puzzle.rows, cols: Framework.app.puzzle.cols, cell: SvgRenderer.CellSize });
+  var boardSvg = () => Framework.app.svgRenderer.getElem();
+  var windowArea = () => ({ left: 0, top: document.querySelector(".topbar")?.getBoundingClientRect().bottom ?? 0, right: window.innerWidth, bottom: window.innerHeight });
+  var styleKey = () => `${UI_TWEAKS_STYLE_IDS.map((id) => document.getElementById(id)?.textContent ?? "").join("|")}|${document.getElementById(HALO_LAYER_ID) ? "halo" : ""}`;
+  var rectOf = (element) => {
+    const { left, top, right, bottom } = element.getBoundingClientRect();
+    return { left, top, right, bottom };
+  };
+  function createMinimap(guard, { options }) {
+    const { minimap: feature } = guard.features;
+    const largePuzzle = () => Framework.features[LARGE_PUZZLE];
+    let root;
+    let canvas;
+    let box;
+    let shown = false;
+    let frame = null;
+    let cropKey = null;
+    let size = { width: 1, height: 1 };
+    let drawnSize = "";
+    let timer = null;
+    let running = false;
+    let again = false;
+    let held = null;
+    let warned = false;
+    let pictureStyle = "";
+    const wanted = () => options().minimap && Framework.getSetting(LARGE_PUZZLE) && largePuzzle().zoomLevel > 1;
+    const currentFrame = () => frame ?? gridFrame(gridOfPuzzle());
+    async function frameFor(text) {
+      const grid = gridOfPuzzle();
+      const bounds = boardSvg().getBBox();
+      const reach = reachPastGrid(bounds, grid);
+      if (!reach) {
+        cropKey = null;
+        return gridFrame(grid);
+      }
+      const revealed = Framework.app.puzzle.cells.reduce((count, cell) => count + (cell.hideclue === false ? 1 : 0), 0);
+      const key = `${[bounds.x, bounds.y, bounds.x + bounds.width, bounds.y + bounds.height].map(Math.round).join(",")}:${revealed}`;
+      if (key === cropKey && frame) return frame;
+      const { cell: cellSize } = grid;
+      const found = await scanBoard(text, { rows: grid.rows, cols: grid.cols, cell: cellSize, cellPx: SCAN_CELL_PX }, ({ bounds: drawn, view, scale }) => snapToGrid(frameOfPixels(drawn, view, scale), grid));
+      cropKey = key;
+      return found;
+    }
+    async function drawPicture() {
+      if (!fogReady()) return false;
+      pictureStyle = styleKey();
+      const text = await PuzzleTools.puzzleToSvg({ width: SVG_REQUEST_PX, height: SVG_REQUEST_PX, background: "#fff", showselection: false });
+      if (!fogReady()) return false;
+      frame = await frameFor(text);
+      placeMap();
+      await withBoardImage(text, { viewBox: [frame.x, frame.y, frame.width, frame.height], width: size.width, height: size.height }, (image) => {
+        const context = canvas.getContext("2d");
+        context.fillStyle = "#fff";
+        context.fillRect(0, 0, size.width, size.height);
+        context.drawImage(image, 0, 0, size.width, size.height);
+      });
+      return true;
+    }
+    function placeMap() {
+      const area = windowArea();
+      const gap = 2 * (EDGE_PX + BORDER_PX);
+      size = mapSize(currentFrame(), options().minimapSize, { width: area.right - area.left - gap, height: area.bottom - area.top - gap });
+      const sizeKey = `${size.width}x${size.height}`;
+      Object.assign(root.style, { left: "", right: "", top: "", bottom: "", width: `${size.width}px`, height: `${size.height}px` }, cornerStyle(options().minimapCorner, area.top));
+      if (sizeKey === drawnSize) return false;
+      drawnSize = sizeKey;
+      canvas.width = size.width;
+      canvas.height = size.height;
+      return true;
+    }
+    async function redraw() {
+      if (running) {
+        again = true;
+        return;
+      }
+      running = true;
+      try {
+        if (!shown) return;
+        let drawn = false;
+        try {
+          drawn = await drawPicture();
+        } catch (error) {
+          if (!warned) console.warn(`${feature.label}: the picture could not be drawn, so the map shows the board's outline:`, error);
+          warned = true;
+        }
+        canvas.style.display = drawn ? "block" : "none";
+        moveBox();
+      } finally {
+        running = false;
+        if (again) {
+          again = false;
+          schedule();
+        }
+      }
+    }
+    function schedule() {
+      clearTimeout(timer);
+      timer = setTimeout(feature.bind(redraw), REDRAW_WAIT_MS);
+    }
+    function moveBox() {
+      if (placeMap()) schedule();
+      const view = boardSvg().viewBox.baseVal;
+      const geometry = { svgRect: rectOf(boardSvg()), viewBox: { x: view.x, y: view.y, width: view.width, height: view.height }, frame: currentFrame(), size };
+      held = { geometry, pan: [...largePuzzle().panPos] };
+      const place = boxOf(geometry, windowArea());
+      Object.assign(box.style, { left: `${place.left}px`, top: `${place.top}px`, width: `${place.width}px`, height: `${place.height}px` });
+    }
+    const isSelectionMark = (node) => GRID_LABELS_SELECTION_CLASSES.some((name) => node.classList?.contains(name));
+    const selectionMarksOnly = (record) => record.type === "childList" && record.target.id === GRID_LABELS_GROUP_ID && [...record.addedNodes, ...record.removedNodes].every(isSelectionMark);
+    const inHaloLayer = (record) => record.target.closest?.(`#${HALO_LAYER_ID}`);
+    const matters = (record) => record.target !== boardSvg() && !record.target.closest?.("defs, #cell-highlights") && !selectionMarksOnly(record) && !inHaloLayer(record);
+    const styleChanged = () => styleKey() !== pictureStyle;
+    const watcher = new window.MutationObserver(feature.bind((records) => {
+      if (records.some(matters) || styleChanged()) schedule();
+    }));
+    const headWatcher = new window.MutationObserver(feature.bind(() => {
+      if (shown && styleChanged()) schedule();
+    }));
+    function build() {
+      writeStyle(MINIMAP_STYLE_ID, CSS);
+      root = document.createElement("div");
+      root.id = MINIMAP_ID;
+      root.hidden = true;
+      canvas = document.createElement("canvas");
+      box = document.createElement("div");
+      box.className = `${CLASS_PREFIX}minimap-box`;
+      root.append(canvas, box);
+      const keep = feature.bind((event) => {
+        event.preventDefault();
+        event.stopPropagation();
+      });
+      for (const type of KEPT_EVENTS) root.addEventListener(type, keep, { passive: false });
+      root.addEventListener("pointerdown", feature.bind((event) => {
+        keep(event);
+        press(event);
+      }), { passive: false });
+      document.body.append(root);
+    }
+    function refresh() {
+      feature.run(() => {
+        if (!wanted()) {
+          if (shown) {
+            shown = false;
+            watcher.disconnect();
+            clearTimeout(timer);
+            root.hidden = true;
+          }
+          return;
+        }
+        if (!root) build();
+        if (!shown) {
+          shown = true;
+          root.hidden = false;
+          watcher.observe(boardSvg(), { subtree: true, attributes: true, childList: true, characterData: true });
+          schedule();
+        }
+        moveBox();
+      });
+    }
+    const optionsChanged = refresh;
+    function press(event) {
+      if (event.button !== PRIMARY_BUTTON) return;
+      const centre = (at) => {
+        const inner = root.getBoundingClientRect();
+        const lp = largePuzzle();
+        lp.panPos = panToCentre(held.geometry, windowArea(), held.pan, at.clientX - inner.left - root.clientLeft, at.clientY - inner.top - root.clientTop);
+        lp.updateTransform();
+      };
+      centre(event);
+      trackPointer(window, {
+        move: feature.bind((at) => {
+          at.stopPropagation();
+          centre(at);
+        }),
+        end: feature.bind((at) => at.stopPropagation())
+      });
+    }
+    let started = false;
+    function start() {
+      if (started) return;
+      started = true;
+      new window.MutationObserver(feature.bind(refresh)).observe(document.querySelector(BOARD_SELECTOR), { attributes: true, attributeFilter: ["style"] });
+      headWatcher.observe(document.head, { childList: true, subtree: true, characterData: true });
+      window.addEventListener("resize", feature.bind(refresh));
+      refresh();
+    }
+    function remove() {
+      watcher.disconnect();
+      headWatcher.disconnect();
+      clearTimeout(timer);
+      root?.remove();
+    }
+    return { start, optionsChanged, remove };
   }
 
   // src/large-puzzle-tools/page.js
   function runPage(guard, script) {
-    const { firstRun, boardLock, settings: settingsEntry } = guard.features;
+    const { firstRun, boardLock, minimap, saved, settings: settingsEntry } = guard.features;
     const marker = guard.storeFor(firstRun);
+    const savedStore = guard.storeFor(saved);
     const dialogs = guard.dialogsFor(settingsEntry);
     const largePuzzleOn = () => Boolean(Framework.getSetting(LARGE_PUZZLE));
-    const openDialog = createDialog({ guard, script, dialogs, entry: settingsEntry, store: marker, setting: firstRun, largePuzzleOn });
+    let options = DEFAULT_OPTIONS;
+    const minimapOf = createMinimap(guard, { options: () => options });
+    let updateMinimap = () => {
+    };
+    const applyOptions = (next) => {
+      options = next;
+      updateMinimap();
+    };
+    script.skips.minimap = minimapOf.remove;
+    const openDialog = createDialog({ guard, script, dialogs, entry: settingsEntry, saved, store: savedStore, setting: firstRun, largePuzzleOn, options: () => options, applyOptions });
     const turnOnOnce = () => firstRun.run(() => {
       if (!turnsOnNow(marker.getData(TURNED_ON_KEY))) return;
       Framework.setSetting(LARGE_PUZZLE, true);
@@ -1060,15 +1532,27 @@ ${stack}`;
     });
     const start = () => {
       turnOnOnce();
+      options = saved.run(() => readOptions(Framework), () => DEFAULT_OPTIONS);
       boardLock.whenPresent(() => limitRightDrag(boardLock, Framework.features.largepuzzle, () => true));
+      minimap.whenPresent(() => {
+        updateMinimap = minimapOf.optionsChanged;
+        minimapOf.start();
+      });
       addSettingsEntry(dialogs, settingsEntry, { name: "largepuzzletools", content: script.name, open: openDialog });
     };
-    guard.start(start);
+    guard.start(start, {
+      roots: () => ({
+        PuzzleTools: typeof PuzzleTools === "undefined" ? void 0 : PuzzleTools,
+        SvgRenderer: typeof SvgRenderer === "undefined" ? void 0 : SvgRenderer
+      })
+    });
   }
 
   // src/large-puzzle-tools/large-puzzle-tools.js
-  var VERSION = "0.1.3";
+  var VERSION = "0.1.6";
+  var pageSkips = {};
   var FEATURES = {
+    saved: { label: "saved options", needs: { "Framework.getData": "function", "Framework.setData": "function", "Framework.removeData": "function" } },
     firstRun: {
       label: "large puzzle setting",
       needs: { "Framework.getData": "function", "Framework.setData": "function", "Framework.getSetting": "function", "Framework.setSetting": "function", "Framework.saveSettings": "function" }
@@ -1082,6 +1566,19 @@ ${stack}`;
         "Framework.features.largepuzzle.updateTransform": "function"
       }
     },
+    minimap: {
+      label: "minimap",
+      late: true,
+      onSkip: () => pageSkips.minimap?.(),
+      needs: {
+        "Framework.features.largepuzzle.updateTransform": "function",
+        "Framework.getSetting": "function",
+        "Framework.app.svgRenderer.getElem": "function",
+        "Framework.app.puzzle.cells": "array",
+        "PuzzleTools.puzzleToSvg": "function",
+        "SvgRenderer.CellSize": "number"
+      }
+    },
     settings: {
       label: "settings",
       needs: SETTINGS_DIALOG_NEEDS,
@@ -1091,8 +1588,7 @@ ${stack}`;
     }
   };
   var scriptGuard = createGuard({ script: SCRIPT_ID, name: SCRIPT_NAME, version: VERSION, features: FEATURES });
-  var READERS = {};
-  onSudokuPad(() => runPage(scriptGuard, { name: SCRIPT_NAME, version: VERSION }));
+  onSudokuPad(() => runPage(scriptGuard, { name: SCRIPT_NAME, version: VERSION, skips: pageSkips }));
   return __toCommonJS(large_puzzle_tools_exports);
 })();
 

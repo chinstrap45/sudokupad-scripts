@@ -1,7 +1,7 @@
 /* global PuzzleTools */
 import { describe, it, before, after } from 'node:test'
 import assert from 'node:assert/strict'
-import { UI_TWEAKS_DIALOG } from '../scripts.mjs'
+import { LARGE_PUZZLE_TOOLS_DIALOG, UI_TWEAKS_DIALOG } from '../scripts.mjs'
 import { closeDialogWith, openScriptDialog, closeDialogsAFailedCaseOpens } from '../settings.mjs'
 import { addScripts, openWith, reloadWith, scriptSource, useBrowser } from '../session.mjs'
 import { answerTagManager, puzzleData, puzzleIdFor, CLASSIC_GIVENS } from '../puzzles.mjs'
@@ -10,12 +10,12 @@ import { enter, selectCell } from '../board.mjs'
 import { canvasPixels } from '../pixels.mjs'
 import { settle } from '../settle.mjs'
 
-const SCRIPT_FILE = 'ui-tweaks.user.js'
-const DIALOG = UI_TWEAKS_DIALOG
-const MAP = '#ui-tweaks-minimap'
+const SCRIPT_FILE = 'large-puzzle-tools.user.js'
+const DIALOG = LARGE_PUZZLE_TOOLS_DIALOG
+const MAP = '#large-puzzle-tools-minimap'
 const HALO_LAYER = '#ui-tweaks-halo-layer'
-const HALO_SLIDER = `${DIALOG} input[data-option="markHalo"]`
-const BOX = `${MAP} .ui-tweaks-minimap-box`
+const HALO_SLIDER = `${UI_TWEAKS_DIALOG} input[data-option="markHalo"]`
+const BOX = `${MAP} .large-puzzle-tools-minimap-box`
 // SudokuPad draws the recorded puzzle at 0.64 of its own size in a window this small, so it is scaled down to fit and can be zoomed.
 const SCALED_DOWN = { width: 700, height: 500 }
 // Zoom is capped at 2 less the board's own scale and floored at 1: this many notches reach either end.
@@ -24,14 +24,15 @@ const TOLERANCE_PX = 2
 
 const browser = useBrowser()
 
-const SAVED_ON = /** @type {Record<string, string>} */ ({ UiTweaks_minimap: 'true', UiTweaks_minimapAsked: 'true' })
+// The minimap starts on, so a saved setting is none.
+const DEFAULTS = /** @type {Record<string, string>} */ ({})
 const plant = (saved) => (p) => p.addInitScript((entries) => {
   if (window.location.hostname !== 'sudokupad.app') return
   for (const [key, value] of Object.entries(entries)) window.localStorage.setItem('svencodes_' + key, value)
 }, saved)
 
-async function open ({ viewport = SCALED_DOWN, saved = SAVED_ON, largePuzzle = true } = {}) {
-  const opened = await openWith(browser(), [SCRIPT_FILE], { contextOptions: { viewport }, seed: plant(saved) })
+async function open ({ viewport = SCALED_DOWN, saved = DEFAULTS, largePuzzle = true, scripts = [SCRIPT_FILE] } = {}) {
+  const opened = await openWith(browser(), scripts, { contextOptions: { viewport }, seed: plant(saved) })
   if (largePuzzle) {
     await opened.p.evaluate(() => Framework.setSetting('largepuzzle', true))
     await opened.p.waitForFunction(() => Framework.features.largepuzzle.featureEnabled)
@@ -288,7 +289,7 @@ for (const [title, saved] of /** @type {[string, Record<string, string>][]} */ (
   describe(`with Adjustable Grid Labels marking a selection with ${title}`, { concurrency: false }, () => {
     let context, p
     before(async () => {
-      const opened = await openWith(browser(), ['adjustable-grid-labels.user.js', SCRIPT_FILE], { contextOptions: { viewport: SCALED_DOWN }, seed: plant({ ...SAVED_ON, ...saved }) })
+      const opened = await openWith(browser(), ['adjustable-grid-labels.user.js', SCRIPT_FILE], { contextOptions: { viewport: SCALED_DOWN }, seed: plant({ ...DEFAULTS, ...saved }) })
       ;({ context, p } = opened)
       await p.evaluate(() => Framework.setSetting('largepuzzle', true))
       await p.waitForFunction(() => Framework.features.largepuzzle.featureEnabled)
@@ -322,7 +323,7 @@ for (const [title, saved] of /** @type {[string, Record<string, string>][]} */ (
 describe('with a digit halo set', { concurrency: false }, () => {
   let context, p
   before(async () => {
-    ;({ context, p } = await open({ saved: { ...SAVED_ON, UiTweaks_markHalo: '4' } }))
+    ;({ context, p } = await open({ saved: { UiTweaks_markHalo: '4' }, scripts: ['ui-tweaks.user.js', SCRIPT_FILE] }))
     await zoomIn(p)
     await p.locator(MAP).waitFor()
     await settle(() => canvasShown(p), true)
@@ -344,18 +345,18 @@ describe('with a digit halo set', { concurrency: false }, () => {
 
   it('a change to the halo setting still draws the map again', async () => {
     await countDraws(p)
-    await useDialog(p, () => p.locator(HALO_SLIDER).fill('8'))
+    await useUiTweaksDialog(p, () => p.locator(HALO_SLIDER).fill('8'))
     assert.equal(await settle(async () => (await draws(p)).calls > 0, true), true)
   })
 
   it('the slider dragged to Off draws it before Save, and Cancel draws it again', async () => {
     await countDraws(p)
-    await openScriptDialog(p, 'UI Tweaks', DIALOG)
+    await openScriptDialog(p, 'UI Tweaks', UI_TWEAKS_DIALOG)
     await p.locator(HALO_SLIDER).fill('0')
     await p.locator(HALO_LAYER).waitFor({ state: 'detached' })
     assert.equal(await settle(async () => (await draws(p)).calls > 0, true), true, 'after Off')
     await countDraws(p)
-    await closeDialogWith(p, 'Cancel', DIALOG)
+    await closeDialogWith(p, 'Cancel', UI_TWEAKS_DIALOG)
     await p.locator(HALO_LAYER).waitFor({ state: 'attached' })
     assert.equal(await settle(async () => (await draws(p)).calls > 0, true), true, 'after Cancel')
   })
@@ -372,7 +373,7 @@ describe('a wait of 500 ms', { concurrency: false }, () => {
   it('redraws once for a run of quick entries', async () => {
     const slow = scriptSource(SCRIPT_FILE).replace('REDRAW_WAIT_MS = 0;', 'REDRAW_WAIT_MS = 500;')
     assert.ok(slow !== scriptSource(SCRIPT_FILE), 'the constant is in the built script')
-    const opened = await openWith(browser(), [{ code: slow }], { contextOptions: { viewport: SCALED_DOWN }, seed: plant(SAVED_ON) })
+    const opened = await openWith(browser(), [{ code: slow }], { contextOptions: { viewport: SCALED_DOWN }, seed: plant(DEFAULTS) })
     const { context, p } = opened
     try {
       await p.evaluate(() => Framework.setSetting('largepuzzle', true))
@@ -395,120 +396,91 @@ describe('a wait of 500 ms', { concurrency: false }, () => {
 const OPTION = `${DIALOG} input[data-option="minimap"]`
 const CORNER = `${DIALOG} select[data-option="minimapCorner"]`
 const SIZE = `${DIALOG} input[data-option="minimapSize"]`
-const NOTE = `${DIALOG} [data-minimap-note]`
+const NOTE = `${DIALOG} [data-large-puzzle-note]`
 const largePuzzleOn = (p) => p.evaluate(() => Boolean(Framework.getSetting('largepuzzle')))
 const saved = (p, key) => p.evaluate((k) => Framework.getData(k), key)
 async function useDialog (p, change, button = 'Save') {
-  await openScriptDialog(p, 'UI Tweaks', DIALOG)
+  await openScriptDialog(p, 'Large Puzzle Tools', DIALOG)
   await change()
   await closeDialogWith(p, button, DIALOG)
 }
+async function useUiTweaksDialog (p, change) {
+  await openScriptDialog(p, 'UI Tweaks', UI_TWEAKS_DIALOG)
+  await change()
+  await closeDialogWith(p, 'Save', UI_TWEAKS_DIALOG)
+}
 
-describe('the option and Test Large Puzzle UI', { concurrency: false }, () => {
+describe('the switch and Test Large Puzzle UI', { concurrency: false }, () => {
   let context, p
-  before(async () => { ;({ context, p } = await open({ saved: {}, largePuzzle: false })) })
+  before(async () => { ;({ context, p } = await open({ largePuzzle: false })) })
   after(async () => { await context.close() })
   closeDialogsAFailedCaseOpens(() => p)
 
-  it('a first load with Test Large Puzzle UI off leaves the minimap off and marks the choice made', async () => {
-    assert.equal(await largePuzzleOn(p), false)
-    assert.equal(await saved(p, 'UiTweaks_minimap'), null)
-    assert.equal(await saved(p, 'UiTweaks_minimapAsked'), true)
-  })
-
-  it('switching that setting on later leaves the minimap off', async () => {
-    await p.evaluate(() => Framework.setSetting('largepuzzle', true))
+  it('a first load has the minimap on with nothing saved, and the first run has turned Test Large Puzzle UI on', async () => {
+    await p.waitForFunction(() => Framework.getData('LargePuzzleTools_turnedOn') === true)
+    assert.equal(await largePuzzleOn(p), true)
+    assert.equal(await saved(p, 'LargePuzzleTools_minimap'), null)
     await p.waitForFunction(() => Framework.features.largepuzzle.featureEnabled)
     await zoomIn(p)
-    await p.waitForTimeout(300) // nothing is to show
-    assert.equal(await mapShown(p), false)
-    await p.evaluate(() => Framework.setSetting('largepuzzle', false))
+    assert.equal(await settle(() => mapShown(p), true), true, 'the map shows on a first run once zoomed in')
     await wheel(p, 100)
   })
 
   it('Cancel changes nothing', async () => {
-    await useDialog(p, () => p.locator(OPTION).setChecked(true), 'Cancel')
-    assert.equal(await largePuzzleOn(p), false)
-    assert.equal(await saved(p, 'UiTweaks_minimap'), null)
+    await useDialog(p, () => p.locator(OPTION).setChecked(false), 'Cancel')
+    assert.equal(await saved(p, 'LargePuzzleTools_minimap'), null)
   })
 
-  it('Save with the option on switches on Test Large Puzzle UI', async () => {
+  it('saving the switch on or off leaves Test Large Puzzle UI as it was', async () => {
+    await p.evaluate(() => Framework.setSetting('largepuzzle', false))
+    await useDialog(p, () => p.locator(OPTION).setChecked(false))
+    assert.equal(await saved(p, 'LargePuzzleTools_minimap'), false)
+    assert.equal(await largePuzzleOn(p), false)
     await useDialog(p, () => p.locator(OPTION).setChecked(true))
-    assert.equal(await largePuzzleOn(p), true)
-    assert.equal(await saved(p, 'UiTweaks_minimap'), true)
+    assert.equal(await saved(p, 'LargePuzzleTools_minimap'), null, 'on is the default, so no key')
+    assert.equal(await largePuzzleOn(p), false)
+    await p.evaluate(() => Framework.setSetting('largepuzzle', true))
     await p.waitForFunction(() => Framework.features.largepuzzle.featureEnabled)
+  })
+
+  it('switching the minimap off hides the map and on shows it again', async () => {
     await zoomIn(p)
     assert.equal(await settle(() => mapShown(p), true), true)
-  })
-
-  it('switching the option off leaves Test Large Puzzle UI on', async () => {
     await useDialog(p, () => p.locator(OPTION).setChecked(false))
-    assert.equal(await largePuzzleOn(p), true)
     assert.equal(await settle(() => mapShown(p), false), false)
-  })
-
-  it('switching Test Large Puzzle UI off hides the map, leaves the option on, and the dialog says so', async () => {
     await useDialog(p, () => p.locator(OPTION).setChecked(true))
     assert.equal(await settle(() => mapShown(p), true), true)
+  })
+
+  it('switching Test Large Puzzle UI off hides the map, leaves the switch on, and the dialog says so', async () => {
     await p.evaluate(() => Framework.setSetting('largepuzzle', false))
     assert.equal(await settle(() => mapShown(p), false), false)
     await p.waitForTimeout(300) // the script is not to switch it back on
     assert.equal(await largePuzzleOn(p), false)
-    assert.equal(await saved(p, 'UiTweaks_minimap'), true)
-    await openScriptDialog(p, 'UI Tweaks', DIALOG)
+    assert.equal(await saved(p, 'LargePuzzleTools_minimap'), null)
+    await openScriptDialog(p, 'Large Puzzle Tools', DIALOG)
     assert.match(await p.locator(NOTE).textContent(), /Test Large Puzzle UI is off/)
     await closeDialogWith(p, 'Cancel', DIALOG)
   })
 })
 
-const plantLargePuzzle = (p) => p.addInitScript(() => {
-  if (window.location.hostname !== 'sudokupad.app') return
-  let settings = {}
-  try { settings = JSON.parse(window.localStorage.getItem('svencodes_settings')) || {} } catch { /* an unreadable blob is replaced */ }
-  window.localStorage.setItem('svencodes_settings', JSON.stringify({ ...settings, largepuzzle: true }))
-})
-
-describe('a first load with Test Large Puzzle UI on', { concurrency: false }, () => {
+describe('the switch, switched off', { concurrency: false }, () => {
   let context, p
   before(async () => {
-    ;({ context, p } = await openWith(browser(), [SCRIPT_FILE], { contextOptions: { viewport: SCALED_DOWN }, seed: plantLargePuzzle }))
+    ;({ context, p } = await open())
     await p.waitForFunction(() => Framework.features.largepuzzle.featureEnabled)
   })
   after(async () => { await context.close() })
   closeDialogsAFailedCaseOpens(() => p)
 
-  it('starts with the minimap on', async () => {
-    assert.equal(await saved(p, 'UiTweaks_minimap'), true)
-    await zoomIn(p)
-    assert.equal(await settle(() => mapShown(p), true), true)
-  })
-
   it('after it is switched off, a reload keeps it off', async () => {
     await useDialog(p, () => p.locator(OPTION).setChecked(false))
     await reloadWith(p, [SCRIPT_FILE])
     await p.waitForFunction(() => Framework.features.largepuzzle.featureEnabled)
-    assert.equal(await saved(p, 'UiTweaks_minimap'), null)
+    assert.equal(await saved(p, 'LargePuzzleTools_minimap'), false)
     await zoomIn(p)
     await p.waitForTimeout(300) // nothing is to show
     assert.equal(await mapShown(p), false)
-  })
-})
-
-describe('with Right-drag pans only when zoomed in off', { concurrency: false }, () => {
-  it('the map shows and its box follows a right-drag pan at any zoom', async () => {
-    const { context, p } = await open({ saved: { ...SAVED_ON, UiTweaks_rightDrag: 'false' } })
-    try {
-      await zoomIn(p)
-      assert.equal(await settle(() => mapShown(p), true), true)
-      const [x, y] = await boardMiddle(p)
-      await p.mouse.move(x, y)
-      await p.mouse.down({ button: 'right' })
-      await p.mouse.move(x - 50, y - 40, { steps: 8 })
-      await p.mouse.up({ button: 'right' })
-      await assertBoxMatches(p, 'after a right-drag with the limit off')
-    } finally {
-      await context.close()
-    }
   })
 })
 
@@ -587,14 +559,14 @@ describe('when no picture can be drawn', { concurrency: false }, () => {
       return Math.abs(grid.left + 0.3 * (grid.right - grid.left) - (area.right) / 2) <= Math.ceil(mapPixel)
     }, true)
     assert.equal(centred, true, 'a press still centres the board')
-    assert.equal(await p.locator('[data-script="ui-tweaks"]').count(), 0, 'no feature is turned off')
+    assert.equal(await p.locator('[data-script="large-puzzle-tools"]').count(), 0, 'no feature is turned off')
     assert.deepEqual(errors, [])
   })
 })
 
 const fogged = (id, hiddenGiven, total) => puzzleData({ id, givens: [[0, 0, hiddenGiven], [4, 4, 3]], foglight: [[4, 4], [4, 5]], cages: [{ cells: [[2, 2], [2, 3]], value: total }] })
 async function openPuzzle (data) {
-  const opened = await openWith(browser(), [], { contextOptions: { viewport: SCALED_DOWN }, seed: plant(SAVED_ON) })
+  const opened = await openWith(browser(), [], { contextOptions: { viewport: SCALED_DOWN }, seed: plant(DEFAULTS) })
   const { p } = opened
   await answerTagManager(p)
   await p.goto(`https://sudokupad.app/${await puzzleIdFor(p, data)}`, { waitUntil: 'load' })
@@ -647,7 +619,7 @@ describe('a fog that starts to lift while the picture is made', { concurrency: f
         holder.__mapDraws = 0
         const stockDraw = window.CanvasRenderingContext2D.prototype.drawImage
         window.CanvasRenderingContext2D.prototype.drawImage = function (...args) {
-          if (this.canvas.closest('#ui-tweaks-minimap')) holder.__mapDraws++
+          if (this.canvas.closest('#large-puzzle-tools-minimap')) holder.__mapDraws++
           return stockDraw.apply(this, args)
         }
         const stock = PuzzleTools.puzzleToSvg
