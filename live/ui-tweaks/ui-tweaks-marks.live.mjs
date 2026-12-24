@@ -1,4 +1,4 @@
-/* global Framework, PuzzleTools, Element, Node */
+/* global Framework, PuzzleTools, Element, Node, requestAnimationFrame */
 import { after, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { UI_TWEAKS_DIALOG } from '../scripts.mjs'
@@ -502,23 +502,26 @@ describe('Halo upkeep after an entry', { concurrency: false }, () => {
   it('one entry lists and checks no more texts on a board of many entries than on an empty one', async () => {
     const { context, p, errors } = await openBoard()
     await choose(p, '8 px')
-    const work = (row, col, arg) => p.evaluate(([r, c, a]) => {
+    // The halo's observer runs before the next paint, so a frame later the entry's redraw is done.
+    const work = (row, col, arg) => p.evaluate(async ([r, c, a]) => {
       let listed = 0
       let checked = 0
       const list = Element.prototype.querySelectorAll
       const contains = Node.prototype.contains
-      Element.prototype.querySelectorAll = function (...args) { const found = list.apply(this, args); listed += found.length; return found }
-      Node.prototype.contains = function (...args) { checked++; return contains.apply(this, args) }
-      const app = Framework.app
-      app.deselect()
-      app.select(app.grid.getCell(r, c))
-      app.act({ type: 'value', arg: a })
-      app.deselect()
-      return new Promise((resolve) => setTimeout(() => {
+      try {
+        Element.prototype.querySelectorAll = function (...args) { const found = list.apply(this, args); listed += found.length; return found }
+        Node.prototype.contains = function (...args) { checked++; return contains.apply(this, args) }
+        const app = Framework.app
+        app.deselect()
+        app.select(app.grid.getCell(r, c))
+        app.act({ type: 'value', arg: a })
+        app.deselect()
+        await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+      } finally {
         Element.prototype.querySelectorAll = list
         Node.prototype.contains = contains
-        resolve({ listed, checked })
-      }, 300))
+      }
+      return { listed, checked }
     }, [row, col, arg])
     await work(0, 0, '1')
     const empty = await work(0, 2, '3')

@@ -112,8 +112,10 @@ export function syncPenPanel (runtime) {
   }, removePanelParts)
 }
 
+const OWN_PARTS = `.${SLIDERS}, .${LINE_MODE_BUTTON}, .${SETTINGS_BUTTON}, .${TRAY_CLASS}, .${PAGE_BUTTON}`
+
 function removePanelParts () {
-  document.querySelectorAll(`.${SLIDERS}, .${LINE_MODE_BUTTON}, .${SETTINGS_BUTTON}, .${TRAY_CLASS}`).forEach((el) => el.remove())
+  document.querySelectorAll(OWN_PARTS).forEach((el) => el.remove())
   removePageButtons()
 }
 
@@ -172,7 +174,8 @@ export function watchControls (runtime) {
   // Once the panel is skipped nothing here has work left, so the watcher stops instead of waking on every change to the page.
   // SudokuPad adds and takes away nodes for every mark, and the sync searches the whole page, so only a change that adds or takes away the pen panel, its pulldown or one of our parts
   // (or a node holding them) runs it. A node taken away can still be asked what it held.
-  const watched = [LINE_MODE_PULLDOWN, PEN_PANEL, `.${SLIDERS}`, `.${LINE_MODE_BUTTON}`, `.${SETTINGS_BUTTON}`, `.${TRAY_CLASS}`, `.${PAGE_BUTTON}`].join(',')
+  // The pulldown and panel by their own classes: a node taken away has lost the `.tool-pen` ancestor their selectors name, and SudokuPad takes away only the pulldown when another tool is chosen.
+  const watched = [LINE_MODE_PULLDOWN, PEN_PANEL].map((selector) => selector.replace('.tool-pen ', '')).concat(OWN_PARTS).join(', ')
   const isControl = (node) => node.nodeType === 1 && (node.matches(watched) || Boolean(node.querySelector(watched)))
   const observer = new window.MutationObserver((records) => {
     if (steps.penPanel.off) observer.disconnect()
