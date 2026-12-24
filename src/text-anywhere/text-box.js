@@ -57,6 +57,9 @@ export function createTextBox ({ textTool, state, parts }) {
   }
   // The note is typed in place: `index` names the text to reopen, with the caret at screen point `point` (the end of its text with none), or -1 for a new one starting at `point`. Opening a note ends the selection.
   function openText (index, point) {
+    // Opening a note ends an arrow or size hold still running, so its release sends no mark from the notes as they were before it.
+    parts.keyHolds.endNudge()
+    parts.keyHolds.stopSizeHold()
     const map = boardMap()
     if (!map) return
     parts.noteList.setNotesHidden(false)
