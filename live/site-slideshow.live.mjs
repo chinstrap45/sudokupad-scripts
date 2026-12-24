@@ -18,6 +18,7 @@ const SHOWS = [
   { heading: 'Pen Tool Extras', details: 'pen-tool-extras.html', at: '.actions + .slideshow', id: 'pen-tool-extras' },
   { heading: 'Text Anywhere', details: 'text-anywhere.html', at: '.actions + .slideshow', id: 'text-anywhere' },
   { heading: 'Adjustable Grid Labels', details: 'adjustable-grid-labels.html', at: '.actions + .slideshow', id: 'adjustable-grid-labels' },
+  { heading: 'Penpa+ Redirect', details: 'penpa-redirect.html', at: '.actions + .slideshow', id: 'penpa-redirect' },
   { heading: 'Text Anywhere formatting', details: 'text-anywhere.html', at: 'h2 + .slideshow', id: 'text-anywhere-formatting' }
 ]
 

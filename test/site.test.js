@@ -4,6 +4,7 @@ const assert = require('node:assert/strict')
 const { execFileSync } = require('node:child_process')
 const fs = require('node:fs')
 const path = require('node:path')
+const zlib = require('node:zlib')
 
 const { RAW, pictureAddress, repoPicture, mapPictures, picturesOn } = require('../site-pages.js')
 const { scriptFiles, publishedScriptFiles, scriptName, DEV_SCRIPTS } = require('../script-registry.js')
@@ -180,7 +181,7 @@ const DETAIL_PAGES = [
   { page: TWEAKS, script: 'ui-tweaks', name: 'UI Tweaks', noReference: true },
   { page: PREVIEW, script: 'logic-masters-puzzle-preview', name: 'Logic Masters Puzzle Preview', noSlideshow: true, noReference: true },
   { page: LISTS, script: 'logic-masters-list-tools', name: 'Logic Masters List Tools', noReference: true },
-  { page: PENPA, script: 'penpa-redirect', name: 'Penpa+ Redirect', noSlideshow: true, noReference: true }
+  { page: PENPA, script: 'penpa-redirect', name: 'Penpa+ Redirect', noReference: true, tryLink: true, firstHeading: 'For solving' }
 ]
 
 for (const { page: file, script, name } of DETAIL_PAGES) {
@@ -242,8 +243,8 @@ test(`${HOME} says the scripts can break, in a link to ${TROUBLE} (#1776)`, () =
 })
 
 test('every details page links it beside its Install button', () => {
-  for (const { page, name } of DETAIL_PAGES) {
-    assert.match(read(page), new RegExp(`<p class="actions"><a class="install" href="[^"]*">Install ${literal(name)}</a><a class="trouble" ${TROUBLE_HREF}>Troubleshooting</a><a class="trouble" href="changelog.html#${page.replace(/\.html$/, '')}">Changelog</a></p>`), page)
+  for (const { page, name, tryLink } of DETAIL_PAGES) {
+    assert.match(read(page), new RegExp(`<p class="actions"><a class="install" href="[^"]*">Install ${literal(name)}</a>${tryLink ? '<a class="try" href="[^"]*">[^<]+</a>' : ''}<a class="trouble" ${TROUBLE_HREF}>Troubleshooting</a><a class="trouble" href="changelog.html#${page.replace(/\.html$/, '')}">Changelog</a></p>`), page)
   }
 })
 
@@ -330,6 +331,21 @@ test('the Install button is styled once, in style.css, and shared by every page'
   }
 })
 
+// The fork's bare address opens Penpa+'s editor, so the link that tries it opens a puzzle on the solve page.
+test("Penpa+ Redirect's page leads with the fork, links it to try without installing, and says what is new for solving, then for setting (#1951)", () => {
+  const page = read(PENPA)
+  const at = ['<h1>', '<p class="pitch">', '<p class="lede">', '<p class="actions">', '<div class="slideshow">', '<h2>For solving</h2>', '<h2>For setting</h2>', '<footer>']
+    .map(marker => { assert.equal(page.split(marker).length, 2, marker); return page.indexOf(marker) })
+  assert.deepEqual(at, [...at].sort((a, b) => a - b))
+  const [, link] = page.match(/<a class="try" href="([^"]*)">/)
+  const [, data] = link.match(/^https:\/\/chinstrap45\.github\.io\/penpa-edit\/solve\.html#m=solve&amp;p=([A-Za-z0-9+/=]+)$/)
+  // Penpa+ links hold the puzzle's text, deflated; it does not inflate once cut short.
+  const puzzle = zlib.inflateRawSync(Buffer.from(data, 'base64')).toString()
+  const slides = fs.readFileSync(path.join(ROOT, 'docs/research/penpa-redirect/penpa-redirect-slides-screenshot.mjs'), 'utf8')
+  const [, rules] = slides.match(/const SUDOKU = \{[^}]*rules: '([^']*)'/)
+  assert.ok(puzzle.replaceAll('%2C', ',').includes(rules), `the linked puzzle is not the slides' Sudoku: ${puzzle.slice(0, 300)}`)
+})
+
 test('the details page and the README name both Penpa+ sites the script runs on', () => {
   const readme = README.split('\n').find(line => line.startsWith('| Penpa+ Redirect |'))
   for (const text of [read(PENPA), readme]) {
@@ -345,10 +361,12 @@ const SHOWS = [
   { heading: 'Adjustable Grid Labels', page: LABELS, id: 'adjustable-grid-labels' },
   { heading: 'Dark Page', page: DARK, id: 'dark-page' },
   { heading: 'UI Tweaks', page: TWEAKS, id: 'ui-tweaks' },
-  { heading: 'Logic Masters List Tools', page: LISTS, id: 'logic-masters-list-tools' }
+  { heading: 'Logic Masters List Tools', page: LISTS, id: 'logic-masters-list-tools' },
+  { heading: 'Penpa+ Redirect', page: PENPA, id: 'penpa-redirect' }
 ]
 
-const showOf = html => html.split('<div class="slideshow">')[1].split(/<h2>What it adds<\/h2>|<\/section>/)[0]
+const showOf = html => html.split('<div class="slideshow">')[1].split(/<h2>|<\/section>/)[0]
+// Text Anywhere's details page has a second slideshow, of one note before and after.
 const FORMATTING = 'text-anywhere-formatting'
 
 test('slideshows.json names exactly the slideshows the site shows', () => {
@@ -408,9 +426,9 @@ const assertSectionsInOrder = (file, markers) => {
 
 const DETAIL_CONTENT = DETAIL_PAGES.map(({ page }) => page)
 
-for (const file of DETAIL_PAGES.filter(({ noSlideshow }) => !noSlideshow).map(({ page }) => page)) {
-  test(`${file} has the slideshow between the install link and "What it adds"`, () => {
-    assertSectionsInOrder(file, ['<p class="lede">', 'class="install"', '<div class="slideshow">', '<h2>What it adds</h2>'])
+for (const { page: file, firstHeading = 'What it adds' } of DETAIL_PAGES.filter(({ noSlideshow }) => !noSlideshow)) {
+  test(`${file} has the slideshow between the install link and "${firstHeading}"`, () => {
+    assertSectionsInOrder(file, ['<p class="lede">', 'class="install"', '<div class="slideshow">', `<h2>${firstHeading}</h2>`])
   })
 }
 
@@ -572,6 +590,11 @@ shared({
 shared({
   page: CBD,
   name: 'Auto Color Cells'
+})
+
+shared({
+  page: PENPA,
+  name: 'Penpa+ Redirect'
 })
 
 // The details-page frame is as tall as its tallest slide, so slides of differing shape leave empty bands.

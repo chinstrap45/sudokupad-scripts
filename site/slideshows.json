@@ -325,5 +325,53 @@
         "caption": "The halo keeps numbers readable on every cell color"
       }
     ]
+  },
+  "penpa-redirect": {
+    "name": "Penpa+ Redirect",
+    "dir": "docs/research/penpa-redirect/",
+    "width": 800,
+    "height": 420,
+    "slides": [
+      {
+        "picture": "penpa-redirect-slide-1-solve.png",
+        "alt": "The solve page: the rules and what the mouse does on the left, a part-solved Sudoku with blue digits, corner marks and gray cells in the middle, and the pinned tools and their colors on the right",
+        "caption": "A solve page: rules, board and tools side by side"
+      },
+      {
+        "picture": "penpa-redirect-slide-2-guess.png",
+        "alt": "The solve page during a guess: the top bar says Trial 1 beside Keep and Discard, and two digits have been tried in the gray cells",
+        "caption": "Try a guess, then keep or discard it"
+      },
+      {
+        "picture": "penpa-redirect-slide-3-pins.png",
+        "alt": "The Pinned card with four Sudoku tools on the keys Z, X, C and V, above an open list of presets grouped by genre, beside the part-solved Sudoku",
+        "caption": "Your tools on keys, with presets by genre"
+      },
+      {
+        "picture": "penpa-redirect-slide-4-mouse.png",
+        "alt": "The Mouse card beside a Slitherlink with part of its loop drawn in green: a right click marks an edge with a cross, and a drag draws a line along the grid lines",
+        "caption": "The Mouse card says what each click does"
+      },
+      {
+        "picture": "penpa-redirect-slide-5-cards.png",
+        "alt": "The Mouse card dragged by its title: its place on the left is dashed, and a blue line between the Pinned and Mode cards on the right shows where it will land, beside a Star Battle with four stars placed",
+        "caption": "Drag a card to where you want it"
+      },
+      {
+        "picture": "penpa-redirect-slide-6-unsolved.png",
+        "alt": "A box to paste a Penpa+, puzz.link, pzv.jp or pzprxs link into, above a list of three unsolved puzzles, each with a small picture of its board: a Sudoku, a Slitherlink and a Star Battle",
+        "caption": "Paste a link, or go on with an unsolved puzzle"
+      },
+      {
+        "picture": "penpa-redirect-slide-7-coordinates.png",
+        "alt": "A Sudoku with its rows and columns numbered outside the grid and the selected cell's row and column highlighted, beside the open Board coordinates menu",
+        "caption": "Board coordinates, to name a cell to a friend"
+      },
+      {
+        "picture": "penpa-redirect-slide-8-setter.png",
+        "alt": "The setter page: a Problem and Solution switch, Saved puzzles and Share in the top bar, and an Answer check card on the left",
+        "caption": "A setter page with an answer check"
+      }
+    ]
   }
 }

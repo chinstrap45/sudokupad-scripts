@@ -20,10 +20,12 @@ h1, h2 { margin: 0 0 .5rem; font-family: Fredoka, sans-serif; font-weight: 600; 
 h1 { font-size: 2.6rem; letter-spacing: -.01em; }
 h2 { font-size: 1.2rem; }
 p { margin: 0 0 .5rem; }
-.install { display: inline-flex; align-items: center; gap: .55rem; padding: .6rem 1.4rem .6rem 1.1rem; border-radius: 999px; background: var(--accent); color: var(--on-accent); font-family: Fredoka, sans-serif; font-size: 1.05rem; font-weight: 600; text-decoration: none; }
+.try, .install { display: inline-flex; align-items: center; gap: .55rem; padding: .6rem 1.4rem .6rem 1.1rem; border-radius: 999px; background: var(--accent); color: var(--on-accent); font-family: Fredoka, sans-serif; font-size: 1.05rem; font-weight: 600; text-decoration: none; }
 .install::before { content: ""; width: 1.3em; height: 1.3em; background: currentColor; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3v12M6.5 9.5 12 15l5.5-5.5M4 17v3h16v-3'/%3E%3C/svg%3E") center / contain no-repeat; }
 .install:hover { filter: brightness(1.15); }
-.install:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.try { padding: .45rem 1.2rem; border: 3px solid var(--accent); background: none; color: var(--accent); }
+.try:hover { background: var(--lavender-fill); }
+.try:focus-visible, .install:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
 /* The dev homepage's warning, edged in caution tape (build-site.js puts it there). */
 .warning { margin: .5rem 0 1rem; padding: 1rem 1.4rem; border: 10px solid transparent; border-image: repeating-linear-gradient(45deg, var(--warn-stripe) 0 14px, var(--warn-dark) 14px 28px) 10; background: var(--warn-bg); color: var(--warn-dark); font-size: 1.3rem; font-weight: 700; }

@@ -388,7 +388,14 @@ Every path:
 - `docs/research/logic-masters-list-tools/logic-masters-list-tools.png`
 - `docs/research/logic-masters-list-tools/manage-lists.png`
 - `docs/research/logic-masters-puzzle-preview/logic-masters-puzzle-preview.png`
-- `docs/research/penpa-redirect/penpa-redirect.png`
+- `docs/research/penpa-redirect/penpa-redirect-slide-1-solve.png`
+- `docs/research/penpa-redirect/penpa-redirect-slide-2-guess.png`
+- `docs/research/penpa-redirect/penpa-redirect-slide-3-pins.png`
+- `docs/research/penpa-redirect/penpa-redirect-slide-4-mouse.png`
+- `docs/research/penpa-redirect/penpa-redirect-slide-5-cards.png`
+- `docs/research/penpa-redirect/penpa-redirect-slide-6-unsolved.png`
+- `docs/research/penpa-redirect/penpa-redirect-slide-7-coordinates.png`
+- `docs/research/penpa-redirect/penpa-redirect-slide-8-setter.png`
 - `docs/research/puzzle-history/puzzle-history-list.png`
 - `docs/research/pen-tool-extras/pen-tool-extras-panel-annotated.png`
 - `docs/research/pen-tool-extras/pen-tool-extras-slide-1-color.png`
