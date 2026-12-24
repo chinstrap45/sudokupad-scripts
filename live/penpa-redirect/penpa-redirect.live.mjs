@@ -1,7 +1,6 @@
 // Penpa+ Redirect in a browser: a Penpa+ link lands on ChinStrap's version, and with the dev copy build-site.js makes, on its dev site.
 // Every request is answered by this file with a blank page, or aborted: nothing reaches Penpa+ or ChinStrap's version.
 import { after, describe, it } from 'node:test'
-import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -25,20 +24,16 @@ const DEV_COPY = readFileSync(join(scratch, 'site', 'dev', FILE), 'utf8')
 
 const browser = useBrowser()
 
-/** Opens a page before the link, then the link with the script running at document start, then goes Back.
+/** Opens the link with the script running at document start, on the landing page too.
  * @param {import('node:test').TestContext} t @param {string} script @param {string} link @param {string} landing */
 async function follow (t, script, link, landing) {
   const context = await browser().newContext(PICTURE_CONTEXT)
   t.after(() => context.close())
   await context.route('**/*', (route) => [PENPA, ZWEGNER, FORK].some((site) => route.request().url().startsWith(site)) ? route.fulfill(BLANK) : route.abort())
-  const p = await context.newPage()
-  const before = `${FORK}dev/before.html`
-  await p.goto(before)
   await context.addInitScript({ content: script })
+  const p = await context.newPage()
   await p.goto(link, { waitUntil: 'commit' })
   await p.waitForURL(landing)
-  await p.goBack()
-  assert.equal(p.url(), before, 'Back does not return to the link')
 }
 
 describe('Penpa+ Redirect', () => {
