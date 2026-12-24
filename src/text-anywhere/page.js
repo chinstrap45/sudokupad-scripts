@@ -1,12 +1,12 @@
 import { HELD_CURSOR_CLASS, HELD_CURSOR_VAR, LAYER_ID, SCROLLS_CLASS, TEXT_CLASS } from './constants.js'
 import { roundToTenth } from './geometry.js'
-import { CONTROLS_SELECTOR } from '../../lib/sudokupad.js'
+import { CONTROLS_SELECTOR, NOTICE_HOST_ID } from '../../lib/sudokupad.js'
 
 // What is read off SudokuPad's page and the drawn elements: the board's place on screen, the notes' layer, what a press is over.
 
 export const boardSvg = () => Framework.app.svgRenderer.getElem()
-// What is drawn above the notes' layer: an open dialog, the menu drawer, any script's popup menu (a role="menu" element on the page)
-export const ABOVE_NOTES = '.dialog-overlay, #appmenu, [role="menu"]'
+// What is drawn above the notes' layer: an open dialog, the menu drawer, any script's popup menu (a role="menu" element on the page), the bars at the page's foot
+export const ABOVE_NOTES = `.dialog-overlay, #appmenu, [role="menu"], #${NOTICE_HOST_ID}`
 const CONTROLS = `.topbar, ${ABOVE_NOTES}, button, a, input, select, textarea`
 // The control panel's box is larger than what is drawn in it: a div with no text, fill or picture of its own is only layout.
 const isLayoutOnly = (element) => {
