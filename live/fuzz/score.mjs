@@ -125,7 +125,7 @@ function reportOf ({ outcomes, plantRuns }, { files, mutantBudget, plantBudget, 
   return [...mutantTables(outcomes, { files, families: FAMILIES, budget: mutantBudget }), compareTable({ [config]: plantRuns }, { kinds, budget: plantBudget })].join('\n')
 }
 
-// The whole of the workflow's last step.
+// The workflow's last step: the parts in `folder`, put together, printed, compared and recorded.
 /** @param {string} folder @param {{ env?: Record<string, string | undefined>, runner?: typeof run, print?: (line: string) => unknown }} [options] */
 export async function scoreRun (folder, { env = process.env, runner = run, print = console.log } = {}) {
   const parts = readdirSync(folder).filter((f) => f.endsWith('.json')).map((f) => JSON.parse(readFileSync(join(folder, f), 'utf8')))

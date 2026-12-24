@@ -3,6 +3,7 @@
 //
 // A rule is `{ name, check({ now, before, action, earlier }) }`: `now` is the snapshot after the action, `before` the one before it and `action` the action's
 // kind (`actions.mjs`); `earlier` is the step before that, `{ action, before, earlier }` with its own `earlier` (the step before it, without one of its own), or null for the first. It returns one readable line per violation; none means the rule holds. A snapshot's `page` is:
+//   undoDepth     how many steps SudokuPad's undo stack holds
 //   cells         SudokuPad's serialized state of every cell, in row order: '' for a cell that holds nothing
 //   penState      one `pen-<value> pencolor-<color>` per pen entry in the cells, as SudokuPad names the stroke it draws
 //   penDrawn      the same for every stroke on the board
@@ -13,6 +14,7 @@
 //                 `mode` is what the button reads, `savedMode` the same word for the mode a load would open with, from what the script has saved
 //   pageColor     the page's background as a computed `rgb(r, g, b)`
 //   rulesPane     the pane that shows the puzzle's rules: { fontPx, ownFontPx, scrollHeight, clientHeight, fontOffsetPx }; null on a puzzle with no rules text
+//   letterMode    whether the number pad shows letters
 //   penTool       { selected, lineMode } of Pen Tool Extras' pen while the pen tool is current; null otherwise (SudokuPad leaves the pen tool after a reload, so a reload compares it only if that changes)
 //   penColors     the nine pen colors, `--puzzle-pencolor-N` as computed
 //   noteLooks     { color, background } the Text Anywhere panel shows (the color key marked current, the Background button's `aria-pressed`) while its tool is current with no note selected or open; null otherwise

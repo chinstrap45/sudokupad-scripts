@@ -1,5 +1,5 @@
 'use strict'
-// What the site's tools share.
+// What the site's tools share: the walk over the pages of site/, a script's own page, the side menu's block, how a page addresses a picture, and RAW.
 const fs = require('node:fs')
 const path = require('node:path')
 
