@@ -40,6 +40,7 @@ Read this before you change `site/`, retake a picture, edit a slideshow or touch
 - **The homepage** (#1939, Chris, 2026-12-24) is an overview: a headline, one board without and with five scripts on, compared by dragging a
   divider (`site/homepage.js`), and the install help. It has no entry per script; each script's page has its text, pictures and Install
   button. `docs/research/site/site-homepage-compare-screenshot.mjs` takes the two pictures.
+  The pictures take the height the text leaves, so the page does not scroll in an ordinary window (#2019): keep new text there short.
 - **The side menu** is on every page: the site's name, Overview, then every script with an icon. `sync-menu.js` is its one source (order and
   icons; the names come from the scripts). After editing it, run `node sync-menu.js`, which rewrites the `<!-- menu -->` block of every page
   in `site/`. Never edit inside a block; `test/site.test.js` fails until you run it.

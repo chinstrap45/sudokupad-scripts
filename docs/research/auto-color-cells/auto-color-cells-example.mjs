@@ -35,16 +35,18 @@ const CENTRE = [[0, 1, '2'], [1, 1, '78'], [1, 3, '2'], [2, 2, '47']]
 const ROWS = 3
 const COLS = 6
 
+// An `openPage` seed that saves `saved` (see `savedProfiles`) before the page loads.
+export const seedOf = (saved) => (page) => page.addInitScript((saved) => Object.entries(saved).forEach(([key, value]) => window.localStorage.setItem(key, JSON.stringify(value))), saved)
+
 // Opens the live page, at `DEVICE_SCALE`, on the example puzzle with Color by Digit installed, coloring on, on the demo profile, the entries in, the mascot hidden.
 // `leave` is a list of [row, column] cells whose entries are left out, for a picture that fills them in itself.
-// `givens`, a compact classic puzzle, is loaded in place of the example, and no entry is typed.
-export async function openExample (browser, { leave = [], givens } = {}) {
+export async function openExample (browser, { leave = [] } = {}) {
   const { p } = await openPage(browser, {
     contextOptions: { deviceScaleFactor: DEVICE_SCALE },
-    seed: (page) => page.addInitScript((saved) => Object.entries(saved).forEach(([key, value]) => window.localStorage.setItem(key, JSON.stringify(value))), SAVED)
+    seed: seedOf(SAVED)
   })
   await startPuzzle(p)
-  await p.evaluate((puzzle) => Framework.app.loadCompactClassicSudoku(puzzle), givens ?? GIVEN + '0'.repeat(80))
+  await p.evaluate((puzzle) => Framework.app.loadCompactClassicSudoku(puzzle), GIVEN + '0'.repeat(80))
   await p.waitForFunction(() => Framework.app.grid.getCell(0, 0).given)
   await p.addStyleTag({ content: '#svenpeek { display: none !important }' })
   await p.addScriptTag({ content: script })
@@ -52,11 +54,9 @@ export async function openExample (browser, { leave = [], givens } = {}) {
   const enter = async (tool, list) => {
     for (const [row, col, digits] of list.filter(([row, col]) => !leave.some(([r, c]) => r === row && c === col))) await typeInto(p, tool, row, col, digits)
   }
-  if (!givens) {
-    await enter('#control-normal', DIGITS)
-    await enter('#control-corner', CORNER)
-    await enter('#control-centre', CENTRE)
-  }
+  await enter('#control-normal', DIGITS)
+  await enter('#control-corner', CORNER)
+  await enter('#control-centre', CENTRE)
   await p.click('#control-normal')
   await p.evaluate(() => Framework.app.deselect())
   return p
