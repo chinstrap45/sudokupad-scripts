@@ -39,12 +39,16 @@ export const testsRan = (tap) => Number(/^# tests (\d+)$/m.exec(tap)?.[1] ?? 0)
 // What failed in `node --test --test-reporter=tap` output. `checks` are tests that ran and failed or hit the test time limit. `unrun` are
 // what never got to run: a file that failed to load (a failure at the top level) and a test cancelled by a
 // failing `before` hook, which is how a missing Chromium or a failed recording shows. A parent suite fails only
-// because something inside it did, so it is neither. A failing `# TODO` test does not fail the run.
-/** @param {string} tap @returns {{ checks: string[], unrun: string[] }} */
+// because something inside it did, so it is neither. A failing `# TODO` test does not fail the run. `other` names each failure of a type
+// this does not know (`name (type)`), so a new Node's failure is read and not dropped (#1959).
+// A file that could not start is told from a plain failing top-level test by `exitCode:`: Node 24 writes it for the file's own result
+// (its process ended non-zero) and not for a test, so a top-level test that failed is a check like any other.
+/** @param {string} tap @returns {{ checks: string[], unrun: string[], other: string[] }} */
 export function failedChecks (tap) {
   const lines = tap.split('\n')
   const checks = []
   const unrun = []
+  const other = []
   lines.forEach((line, i) => {
     const m = /^( *)not ok \d+ - (.*)$/.exec(line)
     if (!m || / # TODO\b/.test(m[2])) return
@@ -52,10 +56,11 @@ export function failedChecks (tap) {
     const block = lines.slice(i + 1, next === -1 ? undefined : i + 1 + next).join('\n')
     const type = /failureType: '(\w+)'/.exec(block)?.[1]
     const name = m[2].replace(/\\([#\\])/g, '$1')
-    if (type === 'hookFailed' || (type === 'testCodeFailure' && m[1] === '')) unrun.push(name)
+    if (type === 'hookFailed' || (type === 'testCodeFailure' && m[1] === '' && /^ *exitCode: /m.test(block))) unrun.push(name)
     else if (type === 'testCodeFailure' || type === 'testTimeoutFailure') checks.push(name)
+    else if (type !== 'subtestsFailed') other.push(`${name} (${type ?? 'no failure type'})`)
   })
-  return { checks, unrun }
+  return { checks, unrun, other }
 }
 
 // What an issue calls the browser `LIVE_BROWSER` names.
@@ -93,8 +98,9 @@ export const skipSummary = (tap, browser) => {
 
 const TRAILER = issueTrailer('npm run watch:live', 'live/watch.mjs')
 
-const failingList = ({ checks, unrun }) => [
+const failingList = ({ checks, unrun, other = [] }) => [
   ...checks.map((c) => `- ${c}`),
+  ...(other.length ? ['', `${other.length} failure${other.length === 1 ? '' : 's'} of a type the watch does not know:`, '', ...other.map((c) => `- ${c}`)] : []),
   ...(unrun.length ? ['', 'Did not run (a file that failed to load, or a failed `before` hook):', '', ...unrun.map((c) => `- ${c}`)] : [])
 ]
 
@@ -102,7 +108,7 @@ const day = (now) => new Date(now).toISOString().slice(0, 10)
 
 // One title a browser whatever the version, and `once`: a night that is red while the issue is open posts `comment` on it instead of filing another, so the one issue
 // names the failing tests of every night it stayed open, and the SudokuPad version each ran against.
-/** @param {string} version @param {{ checks: string[], unrun: string[] }} failed @param {{ now?: number, browser?: BrowserName }} [when] */
+/** @param {string} version @param {{ checks: string[], unrun: string[], other?: string[] }} failed @param {{ now?: number, browser?: BrowserName }} [when] */
 export const issueFor = (version, failed, { now = Date.now(), browser = 'chromium' } = {}) => ({
   title: `Live tests fail in ${BROWSER_NAMES[browser]}: the nightly full suite is red`,
   once: true,
@@ -164,7 +170,7 @@ export async function watch ({ browser = 'chromium', liveVersion, now, previousR
   try { await writeSummary(skipSummary(output, browser)) } catch (e) { console.error(`watch:live: the job summary was not written: ${e.message}`) }
   if (!ok) {
     const failed = failedChecks(output)
-    if (failed.checks.length === 0) return didNotRun(`the suite failed with no failing check (${failed.unrun.length} unrun): ${failed.unrun.join(', ') || 'see the workflow log'}`)
+    if (failed.checks.length === 0 && failed.other.length === 0) return didNotRun(`the suite failed with no failing check (${failed.unrun.length} unrun): ${failed.unrun.join(', ') || 'see the workflow log'}`)
     await fileIssue(issueFor(version, failed, { now: now(), browser }))
     return 'red'
   }
