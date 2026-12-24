@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad UI Tweaks
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.1.156
+// @version      0.1.157
 // @author       ChinStrap
 // @description  Small changes to SudokuPad, each chosen in a settings dialog.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/
@@ -1903,10 +1903,10 @@ ${group} { opacity: ${strength / 100}; }`;
       const source = board.querySelector(`#${id}`);
       if (!source) continue;
       const mixed = HALO_MIXED_GROUPS.includes(id);
-      const all = [...source.querySelectorAll("text")];
-      const texts = only ? all.filter((text) => only.has(text)) : all;
+      const texts = only ? [...only].filter((text) => source.contains(text)) : [...source.querySelectorAll("text")];
+      const gone = only ? [...only].filter((text) => !texts.includes(text)) : [];
       const copiedOver = HALO_UNDER_GROUPS.includes(id);
-      reads.push({ id, source, copiedOver, all, whole: !only, opacity: window.getComputedStyle(source).opacity, copies: texts.map((text) => [text, readCopy(text, mixed ? shapes : void 0, copiedOver)]) });
+      reads.push({ id, source, copiedOver, gone, whole: !only, opacity: window.getComputedStyle(source).opacity, copies: texts.map((text) => [text, readCopy(text, mixed ? shapes : void 0, copiedOver)]) });
     }
     if (rebuilt) {
       layer?.remove();
@@ -1927,7 +1927,7 @@ ${group} { opacity: ${strength / 100}; }`;
       HALO_TOP_CLASS
     );
     const made = [];
-    for (const { id, source, copiedOver, all, whole, opacity, copies } of reads) {
+    for (const { id, source, copiedOver, whole, opacity, copies, gone } of reads) {
       made.push(...copies.flatMap(([, copy]) => copy ? [copy] : []));
       const under = childGroup(halo, id);
       const over = copiedOver ? childGroup(top, id) : void 0;
@@ -1943,8 +1943,7 @@ ${group} { opacity: ${strength / 100}; }`;
       } else {
         const entries = haloCopies.get(id) ?? /* @__PURE__ */ new Map();
         haloCopies.set(id, entries);
-        for (const text of entries.keys()) if (!source.contains(text)) dropCopies(entries, text);
-        const at = new Map(all.map((text, i) => [text, i]));
+        for (const text of gone) dropCopies(entries, text);
         for (const [text, copy] of copies) {
           const old = entries.get(text);
           if (!copy) {
@@ -1956,11 +1955,13 @@ ${group} { opacity: ${strength / 100}; }`;
             old.under.replaceWith(entry.under);
             if (old.over && entry.over) old.over.replaceWith(entry.over);
           } else {
+            const walk = document.createTreeWalker(source, window.NodeFilter.SHOW_ELEMENT);
+            walk.currentNode = text;
             let next;
-            for (let i = (
-              /** @type {number} */
-              at.get(text) + 1
-            ); i < all.length && !next; i++) next = entries.get(all[i]);
+            while (!next && walk.nextNode()) next = entries.get(
+              /** @type {Element} */
+              walk.currentNode
+            );
             under.insertBefore(entry.under, next?.under ?? null);
             if (over && entry.over) over.insertBefore(entry.over, next?.over ?? null);
           }
@@ -2507,7 +2508,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
   }
 
   // src/ui-tweaks/ui-tweaks.js
-  var VERSION = "0.1.156";
+  var VERSION = "0.1.157";
   var pageSkips = {};
   var FEATURES = {
     saved: { label: "saved options", needs: { "Framework.getData": "function" } },

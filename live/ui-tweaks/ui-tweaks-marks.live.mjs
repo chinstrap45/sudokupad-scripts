@@ -1,4 +1,4 @@
-/* global Framework, PuzzleTools */
+/* global Framework, PuzzleTools, Element, Node, requestAnimationFrame */
 import { after, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { UI_TWEAKS_DIALOG } from '../scripts.mjs'
@@ -494,6 +494,41 @@ describe('Halo upkeep after an entry', { concurrency: false }, () => {
     // A rule scoped to a group does not reach a copy by its class, under the layer or over it.
     const givens = await p.evaluate(() => ['.ui-tweaks-halo', '.ui-tweaks-halo-top'].map((layer) => window.getComputedStyle(document.querySelector(`#ui-tweaks-halo-layer > ${layer} > .cell-givens text`)).fontSize))
     assert.deepEqual(givens, ['40px', '40px'])
+    assert.deepEqual(errors, [])
+    await context.close()
+  })
+
+  // The work of one entry counts the page's texts it lists and the containment checks it makes, which a full listing of a group or a check of every saved copy grows with the marks already there (#1928).
+  it('one entry lists and checks no more texts on a board of many entries than on an empty one', async () => {
+    const { context, p, errors } = await openBoard()
+    await choose(p, '8 px')
+    // The halo's observer runs before the next paint, so a frame later the entry's redraw is done.
+    const work = (row, col, arg) => p.evaluate(async ([r, c, a]) => {
+      let listed = 0
+      let checked = 0
+      const list = Element.prototype.querySelectorAll
+      const contains = Node.prototype.contains
+      try {
+        Element.prototype.querySelectorAll = function (...args) { const found = list.apply(this, args); listed += found.length; return found }
+        Node.prototype.contains = function (...args) { checked++; return contains.apply(this, args) }
+        const app = Framework.app
+        app.deselect()
+        app.select(app.grid.getCell(r, c))
+        app.act({ type: 'value', arg: a })
+        app.deselect()
+        await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+      } finally {
+        Element.prototype.querySelectorAll = list
+        Node.prototype.contains = contains
+      }
+      return { listed, checked }
+    }, [row, col, arg])
+    await work(0, 0, '1')
+    const empty = await work(0, 2, '3')
+    for (let i = 1; i < 9; i++) for (let j = 0; j < 9; j++) if ((i + j) % 2) await act(p, i, j, 'value', String(1 + ((i + j) % 9)))
+    assert.ok((await fresh(p, 'cell-values')).length >= 30)
+    const full = await work(0, 3, '2')
+    assert.ok(full.listed <= empty.listed && full.checked <= empty.checked, `${JSON.stringify(full)} against ${JSON.stringify(empty)} on the empty board`)
     assert.deepEqual(errors, [])
     await context.close()
   })

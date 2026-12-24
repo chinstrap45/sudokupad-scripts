@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Pen Tool Extras
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      1.34.23
+// @version      1.34.25
 // @author       ChinStrap
 // @description  Adds to SudokuPad's pen tool: customizable pen colors, dashed and arrow lines, and marks at cell centers, on cell edges and at grid corners. It turns SudokuPad's pen tool on.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/pen-tool-extras.html
@@ -2801,8 +2801,9 @@ ${stack}`;
       syncPageButton(runtime, pulldown);
     }, removePanelParts);
   }
+  var OWN_PARTS = `.${SLIDERS}, .${LINE_MODE_BUTTON}, .${SETTINGS_BUTTON}, .${TRAY_CLASS}, .${PAGE_BUTTON}`;
   function removePanelParts() {
-    document.querySelectorAll(`.${SLIDERS}, .${LINE_MODE_BUTTON}, .${SETTINGS_BUTTON}, .${TRAY_CLASS}`).forEach((el) => el.remove());
+    document.querySelectorAll(OWN_PARTS).forEach((el) => el.remove());
     removePageButtons();
   }
   function installPenPanel(runtime, { onSave, onOpenSettings }) {
@@ -2859,9 +2860,11 @@ ${stack}`;
   }
   function watchControls(runtime) {
     const { steps } = runtime;
-    const observer = new window.MutationObserver(() => {
+    const watched = [LINE_MODE_PULLDOWN, PEN_PANEL].map((selector) => selector.replace(".tool-pen ", "")).concat(OWN_PARTS).join(", ");
+    const isControl = (node) => node.nodeType === 1 && (node.matches(watched) || Boolean(node.querySelector(watched)));
+    const observer = new window.MutationObserver((records) => {
       if (steps.penPanel.off) observer.disconnect();
-      else syncPenPanel(runtime);
+      else if (records.some(({ addedNodes, removedNodes }) => [...addedNodes, ...removedNodes].some(isControl))) syncPenPanel(runtime);
     });
     observer.observe(document.body, { childList: true, subtree: true });
     syncPenPanel(runtime);
@@ -3350,7 +3353,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
   }
 
   // src/pen-tool-extras/pen-tool-extras.js
-  var VERSION = "1.34.23";
+  var VERSION = "1.34.25";
   var PEN_ACTIONS = {
     "ToolPen.tool.actStart": "function",
     "ToolPen.tool.actAdd": "function",

@@ -3,6 +3,7 @@ import { sliderKeyHold } from '../../lib/panel.js'
 import { installSliderGuards } from '../../lib/slider-row.js'
 import { redrawArrowLines } from './line-tools.js'
 import { LINE_MODE_BUTTON, LINE_MODE_KEY, LINE_MODE_PULLDOWN, OPACITY_SLIDER, PEN_PANEL, SETTINGS_BUTTON, SLIDERS, THICKNESS_SLIDER, TRAY_CLASS, controlButtonsSelector, nextLineMode, normalizeLineMode, renderLineModeButton, renderPanelSliders, renderSettingsButton } from './panel-view.js'
+import { PAGE_BUTTON } from './page-look.js'
 import { removePageButtons, syncPageButton } from './pen-pages.js'
 import { heldThicknessStep, thicknessKeyDirection, thicknessKeyStep } from './pen-values.js'
 
@@ -111,8 +112,10 @@ export function syncPenPanel (runtime) {
   }, removePanelParts)
 }
 
+const OWN_PARTS = `.${SLIDERS}, .${LINE_MODE_BUTTON}, .${SETTINGS_BUTTON}, .${TRAY_CLASS}, .${PAGE_BUTTON}`
+
 function removePanelParts () {
-  document.querySelectorAll(`.${SLIDERS}, .${LINE_MODE_BUTTON}, .${SETTINGS_BUTTON}, .${TRAY_CLASS}`).forEach((el) => el.remove())
+  document.querySelectorAll(OWN_PARTS).forEach((el) => el.remove())
   removePageButtons()
 }
 
@@ -169,9 +172,14 @@ export function installPenPanel (runtime, { onSave, onOpenSettings }) {
 export function watchControls (runtime) {
   const { steps } = runtime
   // Once the panel is skipped nothing here has work left, so the watcher stops instead of waking on every change to the page.
-  const observer = new window.MutationObserver(() => {
+  // SudokuPad adds and takes away nodes for every mark, and the sync searches the whole page, so only a change that adds or takes away the pen panel, its pulldown or one of our parts
+  // (or a node holding them) runs it. A node taken away can still be asked what it held.
+  // The pulldown and panel by their own classes: a node taken away has lost the `.tool-pen` ancestor their selectors name, and SudokuPad takes away only the pulldown when another tool is chosen.
+  const watched = [LINE_MODE_PULLDOWN, PEN_PANEL].map((selector) => selector.replace('.tool-pen ', '')).concat(OWN_PARTS).join(', ')
+  const isControl = (node) => node.nodeType === 1 && (node.matches(watched) || Boolean(node.querySelector(watched)))
+  const observer = new window.MutationObserver((records) => {
     if (steps.penPanel.off) observer.disconnect()
-    else syncPenPanel(runtime)
+    else if (records.some(({ addedNodes, removedNodes }) => [...addedNodes, ...removedNodes].some(isControl))) syncPenPanel(runtime)
   })
   observer.observe(document.body, { childList: true, subtree: true })
   syncPenPanel(runtime)
