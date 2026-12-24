@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad UI Tweaks
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.1.148
+// @version      0.1.151
 // @author       ChinStrap
 // @description  Small changes to SudokuPad, each chosen in a settings dialog.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/
@@ -52,8 +52,12 @@ var __exports = (() => {
     LARGE_CENTER_MARK_WIDTHS: () => LARGE_CENTER_MARK_WIDTHS,
     MARK_HALO_SIZES: () => MARK_HALO_SIZES,
     MARK_SIZES: () => MARK_SIZES,
+    MINIMAP_ASKED_KEY: () => MINIMAP_ASKED_KEY,
+    MINIMAP_CORNERS: () => MINIMAP_CORNERS,
+    MINIMAP_SIZES: () => MINIMAP_SIZES,
     OPTIONS: () => OPTIONS,
     READERS: () => READERS,
+    REDRAW_WAIT_MS: () => REDRAW_WAIT_MS,
     SIZE_RANGES: () => SIZE_RANGES,
     SLOW_NOTE: () => SLOW_NOTE,
     SLOW_OPTIONS: () => SLOW_OPTIONS,
@@ -62,24 +66,34 @@ var __exports = (() => {
     accumulateWheel: () => accumulateWheel,
     addColorPage: () => addColorPage,
     addedPageCount: () => addedPageCount,
+    boxOf: () => boxOf,
     buildBoardCss: () => buildBoardCss,
     buildCss: () => buildCss,
     buildHaloCss: () => buildHaloCss,
     centerMarkScale: () => centerMarkScale,
     colorPageCss: () => colorPageCss,
     copiedSettings: () => copiedSettings,
+    cornerStyle: () => cornerStyle,
+    firstMinimapChoice: () => firstMinimapChoice,
+    frameOfPixels: () => frameOfPixels,
+    gridFrame: () => gridFrame,
     ignoreKey: () => ignoreKey,
     isHeldTabToStop: () => isHeldTabToStop,
     letterKeyHandlers: () => letterKeyHandlers,
     limitRightDrag: () => limitRightDrag,
+    mapSize: () => mapSize,
+    mapToScreen: () => mapToScreen,
     opensOnDigits: () => opensOnDigits,
     paintablePalette: () => paintablePalette,
+    panToCentre: () => panToCentre,
     pastedOptions: () => pastedOptions,
+    reachPastGrid: () => reachPastGrid,
     readOptions: () => readOptions,
     removeColorPage: () => removeColorPage,
     samePalette: () => samePalette,
     sampleBoardSvg: () => sampleBoardSvg,
     saveOptions: () => saveOptions,
+    screenToMap: () => screenToMap,
     setLetterModeUnder: () => setLetterModeUnder,
     steppedIndex: () => steppedIndex,
     wheelDelta: () => wheelDelta,
@@ -460,6 +474,7 @@ ${stack}`;
   var rem = (value) => Math.round(value * 100) / 100;
   var typedIntoField = (event) => Boolean(event.target && event.target.closest && event.target.closest("input, textarea, select, [contenteditable]"));
   var hasChord = (event) => Boolean(event.ctrlKey || event.altKey || event.metaKey);
+  var PRIMARY_BUTTON = 0;
   var DIALOG_PURPLE = "#6b3fa0";
   var MIN_TARGET_PX = 24;
   function writeStyle(id, css, doc = document) {
@@ -1176,6 +1191,95 @@ ${stack}`;
   var HALO_STYLE_ID = `${CLASS_PREFIX}halo-style`;
   var SVG_NS = "http://www.w3.org/2000/svg";
 
+  // lib/board-picture.js
+  var FOGGED_LAYERS = ["background", "underlay", "arrows", "cages", "overlay", "cell-givens"];
+  var FOG_MASK = "url(#fog-mask-fog)";
+  var MARGIN_CELLS = 3;
+  function fogReady() {
+    const { app } = Framework;
+    const { puzzle } = app;
+    if (![app.currentPuzzle, puzzle.currentPuzzle].some((each) => each?.foglight !== void 0)) return true;
+    const fog = Framework.features?.fog;
+    const svg = app.svgRenderer.getElem();
+    return Boolean(fog) && fog.rafId === void 0 && Boolean(svg.querySelector("#fog-fogcover > rect") && svg.querySelector("#fog-mask-fog")) && FOGGED_LAYERS.every((id) => svg.querySelector(`#${id}`)?.getAttribute("mask") === FOG_MASK) && puzzle.cells.every((cell) => typeof cell.hideclue === "boolean");
+  }
+  function drawnBounds({ data, width }, frame) {
+    const bounds = [...frame];
+    for (let i = 0; i < data.length; i += 4) {
+      if (data[i] > 250 && data[i + 1] > 250 && data[i + 2] > 250) continue;
+      const x = i / 4 % width;
+      const y = Math.floor(i / 4 / width);
+      bounds[0] = Math.min(bounds[0], x);
+      bounds[1] = Math.min(bounds[1], y);
+      bounds[2] = Math.max(bounds[2], x + 1);
+      bounds[3] = Math.max(bounds[3], y + 1);
+    }
+    return bounds;
+  }
+  var canvasOf = (width, height) => Object.assign(document.createElement("canvas"), { width, height });
+  async function withBoardImage(text, { viewBox, width, height }, use) {
+    const root = new window.DOMParser().parseFromString(text, "image/svg+xml").documentElement;
+    root.setAttribute("viewBox", viewBox.join(" "));
+    root.setAttribute("width", String(width));
+    root.setAttribute("height", String(height));
+    const url = window.URL.createObjectURL(new window.Blob([new window.XMLSerializer().serializeToString(root)], { type: "image/svg+xml" }));
+    try {
+      const image = Object.assign(new window.Image(), { src: url });
+      await image.decode();
+      return use(image);
+    } finally {
+      window.URL.revokeObjectURL(url);
+    }
+  }
+
+  // src/ui-tweaks/minimap-geometry.js
+  var MINIMAP_CORNERS = ["bottom-left", "bottom-right", "top-left", "top-right"];
+  var MINIMAP_CORNER_LABELS = { "bottom-left": "Bottom left", "bottom-right": "Bottom right", "top-left": "Top left", "top-right": "Top right" };
+  var EDGE_PX = 8;
+  var BORDER_PX = 1;
+  var EDGE_SLACK = 0.01;
+  var gridFrame = ({ rows, cols, cell }) => ({ x: 0, y: 0, width: cols * cell, height: rows * cell });
+  function reachPastGrid(bounds, { rows, cols, cell }) {
+    const past = [-bounds.x, -bounds.y, bounds.x + bounds.width - cols * cell, bounds.y + bounds.height - rows * cell];
+    const reach = past.map((value) => Math.min(MARGIN_CELLS, Math.max(0, Math.ceil(value / cell - EDGE_SLACK))));
+    return reach.some(Boolean) ? reach : null;
+  }
+  var frameOfPixels = ([left, top, right, bottom], view, scale) => ({ x: view.x + left / scale, y: view.y + top / scale, width: (right - left) / scale, height: (bottom - top) / scale });
+  function mapSize(frame, long, room) {
+    const fit = Math.min(long / Math.max(frame.width, frame.height), room.width / frame.width, room.height / frame.height);
+    return { width: Math.max(1, Math.floor(frame.width * fit)), height: Math.max(1, Math.floor(frame.height * fit)) };
+  }
+  function cornerStyle(corner, topBarBottom) {
+    const [side, edge] = corner.split("-").reverse();
+    return {
+      [side]: `${EDGE_PX}px`,
+      [edge]: edge === "top" ? `${topBarBottom + EDGE_PX}px` : `${EDGE_PX}px`
+    };
+  }
+  function screenToMap({ svgRect, viewBox, frame, size }, sx, sy) {
+    const u = viewBox.x + (sx - svgRect.left) / (svgRect.right - svgRect.left) * viewBox.width;
+    const v = viewBox.y + (sy - svgRect.top) / (svgRect.bottom - svgRect.top) * viewBox.height;
+    return [(u - frame.x) / frame.width * size.width, (v - frame.y) / frame.height * size.height];
+  }
+  function mapToScreen({ svgRect, viewBox, frame, size }, mx, my) {
+    const u = frame.x + mx / size.width * frame.width;
+    const v = frame.y + my / size.height * frame.height;
+    return [svgRect.left + (u - viewBox.x) / viewBox.width * (svgRect.right - svgRect.left), svgRect.top + (v - viewBox.y) / viewBox.height * (svgRect.bottom - svgRect.top)];
+  }
+  function boxOf(geometry, area) {
+    const [left, top] = screenToMap(geometry, area.left, area.top);
+    const [right, bottom] = screenToMap(geometry, area.right, area.bottom);
+    const { width, height } = geometry.size;
+    const within = (value, limit) => Math.min(limit, Math.max(0, value));
+    const [x0, x1] = [within(left, width), within(right, width)];
+    const [y0, y1] = [within(top, height), within(bottom, height)];
+    return { left: x0, top: y0, width: x1 - x0, height: y1 - y0 };
+  }
+  function panToCentre(geometry, area, pan, mx, my) {
+    const [sx, sy] = mapToScreen(geometry, mx, my);
+    return [pan[0] + sx - (area.left + area.right) / 2, pan[1] + sy - (area.top + area.bottom) / 2];
+  }
+
   // src/ui-tweaks/options.js
   var OPTIONS = [
     { id: "tab", key: "UiTweaks_tab", label: "Tab never switches to letters", hint: "The button and / still switch. Alt, Shift and Alt+Tab leave the pad as it was.", default: true },
@@ -1183,7 +1287,8 @@ ${stack}`;
     { id: "hideSelect", key: "UiTweaks_hideSelect", label: "Hide the Select button", hint: "The other buttons in the row close up.", default: false },
     { id: "wrapButtons", key: "UiTweaks_wrapButtons", label: "Wrap buttons", hint: "The bottom row of tool buttons wraps onto a second line after five. It has no effect with Auto Color Cells or Adjustable Grid Labels installed, which already wrap it.", default: false },
     { id: "rightDrag", key: "UiTweaks_rightDrag", label: "Right-drag pans only when zoomed in", hint: "With SudokuPad's Test Large Puzzle UI on, a right-drag pans the board only after you zoom in, and zooming back out centers it again.", default: true },
-    { id: "wheelMode", key: "UiTweaks_wheelMode", label: "Mouse wheel changes mode", hint: "Over the board or the tool buttons, the wheel selects the next or previous tool button, wrapping round. With Test Large Puzzle UI on, Shift+wheel zooms the board instead.", default: false }
+    { id: "wheelMode", key: "UiTweaks_wheelMode", label: "Mouse wheel changes mode", hint: "Over the board or the tool buttons, the wheel selects the next or previous tool button, wrapping round. With Test Large Puzzle UI on, Shift+wheel zooms the board instead.", default: false },
+    { id: "minimap", key: "UiTweaks_minimap", label: "Minimap when zoomed in", hint: "With SudokuPad's Test Large Puzzle UI on and the board zoomed in, a small picture of the whole board sits in a corner of the window, with a box round the part on screen. Press it to move the board there. Turning this on turns on Test Large Puzzle UI.", default: false }
   ];
   var stepsOf = ({ min, max, step }) => Array.from({ length: (max - min) / step + 1 }, (_, i) => min + i * step);
   var MARK_RANGE = { min: 100, max: 150, step: 5 };
@@ -1192,7 +1297,8 @@ ${stack}`;
     haloStrength: { min: 20, max: 100, step: 5 },
     digitSize: { min: 100, max: 130, step: 1 },
     centerMarkSize: MARK_RANGE,
-    cornerMarkSize: MARK_RANGE
+    cornerMarkSize: MARK_RANGE,
+    minimapSize: { min: 120, max: 400, step: 10 }
   };
   var SIZE_NAMES = Object.keys(SIZE_RANGES);
   var MARK_HALO = "markHalo";
@@ -1200,7 +1306,10 @@ ${stack}`;
   var MARK_HALO_SIZES = stepsOf(SIZE_RANGES.markHalo);
   var MARK_HALO_KEY = "UiTweaks_markHalo";
   var MARK_HALO_DEFAULT = 0;
-  var sizeText = (name, value) => name !== MARK_HALO ? `${value}%` : value === MARK_HALO_DEFAULT ? "Off" : `${value} px`;
+  var sizeText = (name, value) => {
+    if (name === MINIMAP_SIZE) return `${value} px`;
+    return name !== MARK_HALO ? `${value}%` : value === MARK_HALO_DEFAULT ? "Off" : `${value} px`;
+  };
   var savedMarkHalo = (data) => MARK_HALO_SIZES.includes(data) ? data : void 0;
   var HALO_STRENGTH = "haloStrength";
   var HALO_STRENGTH_LABEL = "Halo strength";
@@ -1220,6 +1329,19 @@ ${stack}`;
   var CENTER_MARK_SIZE_KEY = "UiTweaks_centerMarkSize";
   var CORNER_MARK_SIZE_KEY = "UiTweaks_cornerMarkSize";
   var savedMarkSize = (data) => MARK_SIZES.includes(data) ? data : void 0;
+  var MINIMAP_SIZE = "minimapSize";
+  var MINIMAP_SIZE_LABEL = "Minimap size";
+  var MINIMAP_SIZES = stepsOf(SIZE_RANGES.minimapSize);
+  var MINIMAP_SIZE_DEFAULT = 200;
+  var MINIMAP_SIZE_KEY = "UiTweaks_minimapSize";
+  var savedMinimapSize = (data) => MINIMAP_SIZES.includes(data) ? data : void 0;
+  var MINIMAP_CORNER = "minimapCorner";
+  var MINIMAP_CORNER_DEFAULT = "bottom-left";
+  var MINIMAP_CORNER_KEY = "UiTweaks_minimapCorner";
+  var savedMinimapCorner = (data) => MINIMAP_CORNERS.includes(data) ? data : void 0;
+  var CHOICE_NAMES = [MINIMAP_CORNER];
+  var MINIMAP_ASKED_KEY = "UiTweaks_minimapAsked";
+  var firstMinimapChoice = (asked, largePuzzleOn) => asked === null || asked === void 0 ? { mark: true, minimap: Boolean(largePuzzleOn) } : { mark: false, minimap: false };
   var SLOW_OPTIONS = [];
   var SLOW_NOTE = "* can slow a very large puzzle.";
   var OPTION_ROWS = [
@@ -1228,7 +1350,9 @@ ${stack}`;
     { name: HALO_STRENGTH, key: HALO_STRENGTH_KEY, fallback: HALO_STRENGTH_DEFAULT, read: savedHaloStrength },
     { name: DIGIT_SIZE, key: DIGIT_SIZE_KEY, fallback: DIGIT_SIZE_DEFAULT, read: savedDigitSize },
     { name: CENTER_MARK_SIZE, key: CENTER_MARK_SIZE_KEY, fallback: MARK_SIZE_DEFAULT, read: savedMarkSize },
-    { name: CORNER_MARK_SIZE, key: CORNER_MARK_SIZE_KEY, fallback: MARK_SIZE_DEFAULT, read: savedMarkSize }
+    { name: CORNER_MARK_SIZE, key: CORNER_MARK_SIZE_KEY, fallback: MARK_SIZE_DEFAULT, read: savedMarkSize },
+    { name: MINIMAP_CORNER, key: MINIMAP_CORNER_KEY, fallback: MINIMAP_CORNER_DEFAULT, read: savedMinimapCorner },
+    { name: MINIMAP_SIZE, key: MINIMAP_SIZE_KEY, fallback: MINIMAP_SIZE_DEFAULT, read: savedMinimapSize }
   ];
   var DEFAULT_OPTIONS = tableDefaults(OPTION_ROWS);
   var readOptions = (store) => readTable(OPTION_ROWS, store);
@@ -1319,6 +1443,238 @@ ${stack}`;
       return result;
     };
     return recentre;
+  }
+
+  // lib/pointer-session.js
+  var CAPTURE = { capture: true };
+  function trackPointer(target, { move, end = () => {
+  } }) {
+    const finish = (event) => {
+      stop();
+      end(event);
+    };
+    const stop = () => {
+      target.removeEventListener("pointermove", move, CAPTURE);
+      PRESS_END_EVENTS.forEach((type) => target.removeEventListener(type, finish, CAPTURE));
+    };
+    target.addEventListener("pointermove", move, CAPTURE);
+    PRESS_END_EVENTS.forEach((type) => target.addEventListener(type, finish, CAPTURE));
+    return stop;
+  }
+
+  // src/ui-tweaks/minimap.js
+  var MINIMAP_ID = `${CLASS_PREFIX}minimap`;
+  var MINIMAP_STYLE_ID = `${MINIMAP_ID}-style`;
+  var REDRAW_WAIT_MS = 0;
+  var SCAN_CELL_PX = 8;
+  var MAP_Z_INDEX = 20;
+  var KEPT_EVENTS = ["pointermove", "pointerup", "mousedown", "mouseup", "touchstart", "touchend", "click", "dblclick", "contextmenu", "wheel"];
+  var CSS = `
+#${MINIMAP_ID} { position: fixed; z-index: ${MAP_Z_INDEX}; box-sizing: content-box; background: #fff; border: ${BORDER_PX}px solid #555; box-shadow: 0 1px 6px rgba(0, 0, 0, 0.35); cursor: crosshair; touch-action: none; user-select: none; overflow: hidden; }
+#${MINIMAP_ID}[hidden] { display: none; }
+#${MINIMAP_ID} canvas { display: block; }
+#${MINIMAP_ID} .${CLASS_PREFIX}minimap-box { position: absolute; box-sizing: border-box; border: 2px solid #d02020; background: rgba(208, 32, 32, 0.12); pointer-events: none; }`;
+  var LARGE_PUZZLE = "largepuzzle";
+  var gridOfPuzzle = () => ({ rows: Framework.app.puzzle.rows, cols: Framework.app.puzzle.cols, cell: SvgRenderer.CellSize });
+  var boardSvg = () => Framework.app.svgRenderer.getElem();
+  var windowArea = () => ({ left: 0, top: document.querySelector(".topbar")?.getBoundingClientRect().bottom ?? 0, right: window.innerWidth, bottom: window.innerHeight });
+  var rectOf = (element) => {
+    const { left, top, right, bottom } = element.getBoundingClientRect();
+    return { left, top, right, bottom };
+  };
+  function createMinimap(guard, { options, waitMs = REDRAW_WAIT_MS }) {
+    const { minimap: feature } = guard.features;
+    const largePuzzle = () => Framework.features[LARGE_PUZZLE];
+    let root;
+    let canvas;
+    let box;
+    let shown = false;
+    let frame = null;
+    let cropKey = null;
+    let size = { width: 1, height: 1 };
+    let drawnSize = "";
+    let timer = null;
+    let running = false;
+    let again = false;
+    let held = null;
+    let warned = false;
+    const wanted = () => options().minimap && Framework.getSetting(LARGE_PUZZLE) && largePuzzle().zoomLevel > 1;
+    const currentFrame = () => frame ?? gridFrame(gridOfPuzzle());
+    async function frameFor(text) {
+      const grid = gridOfPuzzle();
+      const reach = reachPastGrid(boardSvg().getBBox(), grid);
+      if (!reach) {
+        cropKey = null;
+        return gridFrame(grid);
+      }
+      const revealed = Framework.app.puzzle.cells.reduce((count, cell) => count + (cell.hideclue === false ? 1 : 0), 0);
+      const key = `${reach.join(",")}:${revealed}`;
+      if (key === cropKey && frame) return frame;
+      const { cell: cellSize } = grid;
+      const margin = MARGIN_CELLS * cellSize;
+      const view = { x: -margin, y: -margin, width: grid.cols * cellSize + 2 * margin, height: grid.rows * cellSize + 2 * margin };
+      const scale = SCAN_CELL_PX / cellSize;
+      const [width, height] = [view.width * scale, view.height * scale];
+      const found = await withBoardImage(text, { viewBox: [view.x, view.y, view.width, view.height], width, height }, (image) => {
+        const scan = canvasOf(width, height);
+        const context = scan.getContext("2d", { willReadFrequently: true });
+        context.drawImage(image, 0, 0, width, height);
+        const inner = margin * scale;
+        return frameOfPixels(drawnBounds(context.getImageData(0, 0, width, height), [inner, inner, width - inner, height - inner]), view, scale);
+      });
+      cropKey = key;
+      return found;
+    }
+    async function drawPicture() {
+      if (!fogReady()) return false;
+      const text = await PuzzleTools.puzzleToSvg({ width: 96, height: 96, background: "#fff", showselection: false });
+      if (!fogReady()) return false;
+      frame = await frameFor(text);
+      placeMap();
+      await withBoardImage(text, { viewBox: [frame.x, frame.y, frame.width, frame.height], width: size.width, height: size.height }, (image) => {
+        const context = canvas.getContext("2d");
+        context.fillStyle = "#fff";
+        context.fillRect(0, 0, size.width, size.height);
+        context.drawImage(image, 0, 0, size.width, size.height);
+      });
+      return true;
+    }
+    function placeMap() {
+      const area = windowArea();
+      const gap = 2 * (EDGE_PX + BORDER_PX);
+      size = mapSize(currentFrame(), options().minimapSize, { width: area.right - area.left - gap, height: area.bottom - area.top - gap });
+      const sizeKey = `${size.width}x${size.height}`;
+      Object.assign(root.style, { left: "", right: "", top: "", bottom: "", width: `${size.width}px`, height: `${size.height}px` }, cornerStyle(options().minimapCorner, area.top));
+      if (sizeKey === drawnSize) return false;
+      drawnSize = sizeKey;
+      canvas.width = size.width;
+      canvas.height = size.height;
+      return true;
+    }
+    async function redraw() {
+      if (running) {
+        again = true;
+        return;
+      }
+      running = true;
+      try {
+        if (!shown) return;
+        let drawn = false;
+        try {
+          drawn = await drawPicture();
+        } catch (error) {
+          if (!warned) console.warn(`${feature.label}: the picture could not be drawn, so the map shows the board's outline:`, error);
+          warned = true;
+        }
+        canvas.style.display = drawn ? "block" : "none";
+        moveBox();
+      } finally {
+        running = false;
+        if (again) {
+          again = false;
+          schedule();
+        }
+      }
+    }
+    function schedule() {
+      clearTimeout(timer);
+      timer = setTimeout(feature.bind(redraw), waitMs);
+    }
+    function moveBox() {
+      if (placeMap()) schedule();
+      const view = boardSvg().viewBox.baseVal;
+      const geometry = { svgRect: rectOf(boardSvg()), viewBox: { x: view.x, y: view.y, width: view.width, height: view.height }, frame: currentFrame(), size };
+      held = { geometry, pan: [...largePuzzle().panPos] };
+      const place = boxOf(geometry, windowArea());
+      Object.assign(box.style, { left: `${place.left}px`, top: `${place.top}px`, width: `${place.width}px`, height: `${place.height}px` });
+    }
+    const matters = (record) => record.target !== boardSvg() && !record.target.closest?.("defs, #cell-highlights");
+    const watcher = new window.MutationObserver(feature.bind((records) => {
+      if (records.some(matters)) schedule();
+    }));
+    function build() {
+      writeStyle(MINIMAP_STYLE_ID, CSS);
+      root = document.createElement("div");
+      root.id = MINIMAP_ID;
+      root.hidden = true;
+      canvas = document.createElement("canvas");
+      box = document.createElement("div");
+      box.className = `${CLASS_PREFIX}minimap-box`;
+      root.append(canvas, box);
+      const keep = feature.bind((event) => {
+        event.preventDefault();
+        event.stopPropagation();
+      });
+      for (const type of KEPT_EVENTS) root.addEventListener(type, keep, { passive: false });
+      root.addEventListener("pointerdown", feature.bind((event) => {
+        keep(event);
+        press(event);
+      }), { passive: false });
+      document.body.append(root);
+    }
+    function refresh() {
+      feature.run(() => {
+        if (!wanted()) {
+          if (shown) {
+            shown = false;
+            watcher.disconnect();
+            clearTimeout(timer);
+            root.hidden = true;
+          }
+          return;
+        }
+        if (!root) build();
+        if (!shown) {
+          shown = true;
+          root.hidden = false;
+          watcher.observe(boardSvg(), { subtree: true, attributes: true, childList: true, characterData: true });
+          schedule();
+        }
+        moveBox();
+      });
+    }
+    function press(event) {
+      if (event.button !== PRIMARY_BUTTON) return;
+      const centre = (at) => {
+        const inner = root.getBoundingClientRect();
+        const lp = largePuzzle();
+        lp.panPos = panToCentre(held.geometry, windowArea(), held.pan, at.clientX - inner.left - root.clientLeft, at.clientY - inner.top - root.clientTop);
+        lp.updateTransform();
+      };
+      centre(event);
+      trackPointer(window, {
+        move: feature.bind((at) => {
+          at.stopPropagation();
+          centre(at);
+        }),
+        end: feature.bind((at) => at.stopPropagation())
+      });
+    }
+    let started = false;
+    function start() {
+      if (started) return;
+      started = true;
+      const watchBoard = () => {
+        const board = document.getElementById("board");
+        if (!board) return false;
+        new window.MutationObserver(feature.bind(refresh)).observe(board, { attributes: true, attributeFilter: ["style"] });
+        return true;
+      };
+      if (!watchBoard()) {
+        const wait = new window.MutationObserver(feature.bind(() => {
+          if (watchBoard()) wait.disconnect();
+        }));
+        wait.observe(document.body, { childList: true, subtree: true });
+      }
+      window.addEventListener("resize", feature.bind(refresh));
+      refresh();
+    }
+    function remove() {
+      watcher.disconnect();
+      clearTimeout(timer);
+      root?.remove();
+    }
+    return { start, refresh, remove };
   }
 
   // src/ui-tweaks/color-pages.js
@@ -1792,6 +2148,9 @@ ${editor} .${prefix}divider { margin-left: 0; }
     `#${DIALOG_ID} .${CLASS_PREFIX}option { margin: 6px 0; }`,
     `#${DIALOG_ID} .${CLASS_PREFIX}choice { display: grid; grid-template-columns: 10em 1fr 4em; align-items: center; gap: 12px; }`,
     `#${DIALOG_ID} .${CLASS_PREFIX}range { min-width: 0; }`,
+    `#${DIALOG_ID} .${CLASS_PREFIX}minimap-section { margin-top: 18px; }`,
+    `#${DIALOG_ID} .${CLASS_PREFIX}minimap-note { display: block; margin: -2px 0 6px 2.6em; }`,
+    `#${DIALOG_ID} .${CLASS_PREFIX}choice select { font: inherit; min-height: ${MIN_TARGET_PX}px; min-width: 0; }`,
     `#${DIALOG_ID} .${CLASS_PREFIX}choice output { text-align: right; }`,
     `#${DIALOG_ID} .${CLASS_PREFIX}sample-holder { margin: 6px 0 10px; }`,
     `#${DIALOG_ID} [data-color-page] { font: inherit; min-height: ${MIN_TARGET_PX}px; margin: 4px 8px 4px 0; padding: 4px 12px; }`,
@@ -1804,19 +2163,22 @@ ${editor} .${prefix}divider { margin-left: 0; }
     const { min, max, step } = SIZE_RANGES[name];
     return `<div class="${CLASS_PREFIX}option"><label class="${CLASS_PREFIX}choice"><span>${label}${SLOW_OPTIONS.includes(name) ? " *" : ""}</span><input type="range" class="${CLASS_PREFIX}range" data-option="${name}" min="${min}" max="${max}" step="${step}"><output data-readout="${name}"></output></label><small>${hint}</small></div>`;
   };
+  var choiceRow = (name, label, hint, choices) => `<div class="${CLASS_PREFIX}option"><label class="${CLASS_PREFIX}choice"><span>${label}</span><select data-option="${name}">${choices.map(([value, text]) => `<option value="${value}">${text}</option>`).join("")}</select><span></span></label><small>${hint}</small></div>`;
   var { layout, sectionTitle, divider } = twoColumnHtml(CLASS_PREFIX);
   var SWITCH_ROWS_TITLE = sectionTitle("Keys and buttons");
+  var MINIMAP_OPTION = OPTIONS.find((option) => option.id === "minimap");
+  var MINIMAP_ROWS = `<div class="${CLASS_PREFIX}minimap-section">` + sectionTitle("Minimap") + optionRow(MINIMAP_OPTION) + `<small class="${CLASS_PREFIX}minimap-note" data-minimap-note></small>` + choiceRow(MINIMAP_CORNER, "Corner", "The map sits in this corner of the window. The top corners are below the top bar.", MINIMAP_CORNERS.map((corner) => [corner, MINIMAP_CORNER_LABELS[corner]])) + sliderRow(MINIMAP_SIZE, MINIMAP_SIZE_LABEL, "The map's longer side, in px. It shrinks to fit a small window.") + "</div>";
   var BOARD_TEXT_ROWS = sectionTitle("Board text") + `<div class="${CLASS_PREFIX}sample-holder"></div>` + sliderRow(MARK_HALO, MARK_HALO_LABEL, "An outline in SudokuPad's outline color behind every number on the board (givens, entered digits, center and corner marks, cage totals and the text of overlays and underlays), so they read on colored cells. While it is on, SudokuPad's own outline is off on that text. Larger sizes cost more on big puzzles.") + sliderRow(HALO_STRENGTH, HALO_STRENGTH_LABEL, "How solid the halo is. Lower is fainter.") + sliderRow(DIGIT_SIZE, "Digit size", "Bigger givens and entered digits. A custom puzzle font keeps its own size.") + sliderRow(CENTER_MARK_SIZE, "Center mark size", "Bigger center marks. A mark stops growing where it would run past its cell.") + sliderRow(CORNER_MARK_SIZE, "Corner mark size", "Bigger corner marks. They stay in their cell but may overlap each other or a center mark.") + // The note explains the *, so it shows only while an option is starred.
   (SLOW_OPTIONS.length ? `<small class="${CLASS_PREFIX}slow-note">${SLOW_NOTE}</small>` : "");
   var COLOR_PAGE_ROWS = sectionTitle("Color pages") + `<div class="${CLASS_PREFIX}option"><button type="button" data-color-page="add">Add color page</button> <button type="button" data-color-page="remove">Remove last added page</button><small>A page of nine more cell colors, after SudokuPad's three. Recolor a page with SudokuPad's Alt edit mode.</small></div>`;
   var dialogBody = () => layout(
-    SWITCH_ROWS_TITLE + OPTIONS.map(optionRow).join(""),
+    SWITCH_ROWS_TITLE + OPTIONS.filter((option) => option !== MINIMAP_OPTION).map(optionRow).join("") + MINIMAP_ROWS,
     BOARD_TEXT_ROWS + divider + COLOR_PAGE_ROWS
   );
 
   // src/ui-tweaks/page.js
   function runPage(guard, { version: scriptVersion, skips }) {
-    const { saved, letterKeys, rightDrag, colorPages, wheel, welcomeBar, digitHalo, settings: settingsEntry } = guard.features;
+    const { saved, letterKeys, rightDrag, minimap, colorPages, wheel, welcomeBar, digitHalo, settings: settingsEntry } = guard.features;
     let options = DEFAULT_OPTIONS;
     let swapped = null;
     function applyLetterKeys(chosen) {
@@ -1881,6 +2243,9 @@ ${editor} .${prefix}divider { margin-left: 0; }
         });
       });
     }
+    const minimapOf = createMinimap(guard, { options: () => options });
+    let refreshMinimap = () => {
+    };
     let recentreBoard = () => {
     };
     function writeBoardStyle(shown = options) {
@@ -1902,7 +2267,12 @@ ${editor} .${prefix}divider { margin-left: 0; }
       writeBoardStyle();
       watchHaloCopies(Boolean(next[MARK_HALO]) && !digitHalo.off, digitHalo);
       applyLetterKeys(next);
+      refreshMinimap();
     }
+    const turnsOnLargePuzzle = (next) => {
+      if (next.minimap && !options.minimap) minimap.runInDialog(() => Framework.setSetting("largepuzzle", true));
+    };
+    skips.minimap = minimapOf.remove;
     skips.digitHalo = () => {
       writeBoardStyle();
       watchHaloCopies(false, digitHalo);
@@ -1935,6 +2305,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
         snapshot: snapshotSave,
         feature: settingsEntry,
         save: () => {
+          turnsOnLargePuzzle(draft);
           saveOptions(savedOptionsStore, draft);
           applyOptions({ ...draft });
           if (pagesChanged()) savePalette(pages);
@@ -1944,6 +2315,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
           readers: READERS,
           apply: (values) => {
             const next = pastedOptions(options, values);
+            turnsOnLargePuzzle(next);
             saveOptions(savedOptionsStore, next);
             applyOptions(next);
             OPTION_ROWS.filter((row) => row.key in values).forEach((row) => {
@@ -1973,7 +2345,15 @@ ${editor} .${prefix}divider { margin-left: 0; }
         if (SIZE_NAMES.includes(name)) {
           field(name).value = String(draft[name]);
           body.querySelector(`output[data-readout="${name}"]`).textContent = sizeText(name, draft[name]);
-        } else field(name).checked = draft[name];
+        } else if (CHOICE_NAMES.includes(name)) field(name).value = draft[name];
+        else field(name).checked = draft[name];
+        if (name === "minimap") showMinimapNote();
+      };
+      const showMinimapNote = () => {
+        const off = minimap.run(() => !Framework.getSetting("largepuzzle"), () => false);
+        let text = "";
+        if (off) text = options.minimap ? "SudokuPad's Test Large Puzzle UI is off, so no map shows." : "Saving this turns on SudokuPad's Test Large Puzzle UI.";
+        body.querySelector("[data-minimap-note]").textContent = draft.minimap ? text : "";
       };
       const restoreDefaults = () => {
         OPTION_ROWS.filter((row) => !field(row.name).disabled).forEach((row) => {
@@ -2014,8 +2394,9 @@ ${editor} .${prefix}divider { margin-left: 0; }
       OPTION_ROWS.forEach((row) => {
         showDraft(row.name);
         const sized = SIZE_NAMES.includes(row.name);
+        const chosen = CHOICE_NAMES.includes(row.name);
         field(row.name).addEventListener(sized ? "input" : "change", settingsEntry.bind((event) => {
-          draft[row.name] = sized ? Number(event.target.value) : event.target.checked;
+          draft[row.name] = sized ? Number(event.target.value) : chosen ? event.target.value : event.target.checked;
           showDraft(row.name);
           if (sized) drawSample();
         }));
@@ -2082,6 +2463,17 @@ ${editor} .${prefix}divider { margin-left: 0; }
         if (next.steps !== 0) stepTool(next.steps);
       }), { capture: true, passive: false });
     }
+    function startMinimap() {
+      const first = firstMinimapChoice(savedOptionsStore.getData(MINIMAP_ASKED_KEY), Framework.getSetting("largepuzzle"));
+      if (first.mark) savedOptionsStore.setData(MINIMAP_ASKED_KEY, true);
+      if (first.minimap) {
+        const next = { ...options, minimap: true };
+        saveOptions(savedOptionsStore, next);
+        options = next;
+      }
+      refreshMinimap = minimapOf.refresh;
+      minimapOf.start();
+    }
     const start = () => {
       listenForWheel();
       showColorPages();
@@ -2091,16 +2483,23 @@ ${editor} .${prefix}divider { margin-left: 0; }
       rightDrag.whenPresent(() => {
         recentreBoard = limitRightDrag(Framework.features.largepuzzle, () => options.rightDrag);
       });
+      minimap.whenPresent(startMinimap);
       listenForHeldTab();
       listenForBlur();
       addSettingsEntry(dialogs, settingsEntry, { name: "uitweaks", content: SCRIPT_NAME, open: openDialog });
       offerWelcomeBar({ script: SCRIPT_ID, name: SCRIPT_NAME, store: guard.storeFor(welcomeBar), feature: welcomeBar, settings: settingsEntry, open: openDialog });
     };
-    guard.start(start, { roots: () => ({ ToolLetter: typeof ToolLetter === "undefined" ? void 0 : ToolLetter }) });
+    guard.start(start, {
+      roots: () => ({
+        ToolLetter: typeof ToolLetter === "undefined" ? void 0 : ToolLetter,
+        PuzzleTools: typeof PuzzleTools === "undefined" ? void 0 : PuzzleTools,
+        SvgRenderer: typeof SvgRenderer === "undefined" ? void 0 : SvgRenderer
+      })
+    });
   }
 
   // src/ui-tweaks/ui-tweaks.js
-  var VERSION = "0.1.148";
+  var VERSION = "0.1.151";
   var pageSkips = {};
   var FEATURES = {
     saved: { label: "saved options", needs: { "Framework.getData": "function" } },
@@ -2112,6 +2511,20 @@ ${editor} .${prefix}divider { margin-left: 0; }
         "Framework.features.largepuzzle.handleMousemove": "function",
         "Framework.features.largepuzzle.handleZoomInOut": "function",
         "Framework.features.largepuzzle.updateTransform": "function"
+      }
+    },
+    minimap: {
+      label: "minimap",
+      late: true,
+      onSkip: () => pageSkips.minimap?.(),
+      needs: {
+        "Framework.features.largepuzzle.updateTransform": "function",
+        "Framework.getSetting": "function",
+        "Framework.setSetting": "function",
+        "Framework.app.svgRenderer.getElem": "function",
+        "Framework.app.puzzle.cells": "array",
+        "PuzzleTools.puzzleToSvg": "function",
+        "SvgRenderer.CellSize": "number"
       }
     },
     colorPages: { label: "extra color pages", needs: { "Framework.app.tools": "object", "Framework.app.tools.colour.setPalette": "function", "Framework.app.tools.colour.savePalette": "function" } },

@@ -241,7 +241,8 @@ Behavior: the README's script notes.
 - **Digit size** — UI Tweaks' Board text row that scales SudokuPad's givens and entered digits.
 - **Halo size** — UI Tweaks' first Board text row, which sets the width of the **digit halo**, or turns it off.
 - **Halo strength** — UI Tweaks' Board text row that sets the opacity of the **digit halo**.
-- **options** — UI Tweaks' settings, each a switch or a Board text row, all in its one dialog.
+- **minimap** — UI Tweaks' small picture of the whole board in a corner of the window, with a box round the part on screen, shown while Test Large Puzzle UI is zoomed in. Its switch is Minimap when zoomed in; **Corner** and **Minimap size** place it.
+- **options** — UI Tweaks' settings, each a switch, a pulldown or a row of a slider, all in its one dialog.
 - **UI Tweaks** — the script `ui-tweaks.user.js`: **options** for SudokuPad's keys, buttons and board text.
 
 ## Adjustable Grid Labels

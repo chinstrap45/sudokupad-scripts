@@ -5,14 +5,14 @@ const fs = require('node:fs')
 const path = require('node:path')
 const { assertDialogListenersGuarded } = require('./broken-sudokupad.js')
 const { fakeStore } = require('./fake-store.js')
-const { OPTIONS, SIZE_RANGES, MARK_HALO_SIZES, HALO_STRENGTHS, DIGIT_SIZES, MARK_SIZES, SLOW_OPTIONS, SLOW_NOTE, CELL_WIDTH, CENTER_MARK_WIDTHS, LARGE_CENTER_MARK_WIDTHS, FIREFOX_CENTER_MARK_WIDTHS, FIREFOX_LARGE_CENTER_MARK_WIDTHS, centerMarkScale, DEFAULT_OPTIONS, readOptions, saveOptions, READERS, copiedSettings, buildCss, buildBoardCss, buildHaloCss, sampleBoardSvg, pastedOptions, withInertTab, ignoreKey, isHeldTabToStop, letterKeyHandlers, setLetterModeUnder, opensOnDigits, FEATURES, limitRightDrag, WHEEL_NOTCH, wheelDelta, accumulateWheel, steppedIndex, colorPageCss, paintablePalette, addColorPage, removeColorPage, addedPageCount, withoutAddedPages, samePalette } = require('../src/ui-tweaks/ui-tweaks.js')
+const { MINIMAP_SIZES, MINIMAP_ASKED_KEY, firstMinimapChoice, MINIMAP_CORNERS, gridFrame, reachPastGrid, frameOfPixels, mapSize, cornerStyle, screenToMap, mapToScreen, boxOf, panToCentre, REDRAW_WAIT_MS, OPTIONS, SIZE_RANGES, MARK_HALO_SIZES, HALO_STRENGTHS, DIGIT_SIZES, MARK_SIZES, SLOW_OPTIONS, SLOW_NOTE, CELL_WIDTH, CENTER_MARK_WIDTHS, LARGE_CENTER_MARK_WIDTHS, FIREFOX_CENTER_MARK_WIDTHS, FIREFOX_LARGE_CENTER_MARK_WIDTHS, centerMarkScale, DEFAULT_OPTIONS, readOptions, saveOptions, READERS, copiedSettings, buildCss, buildBoardCss, buildHaloCss, sampleBoardSvg, pastedOptions, withInertTab, ignoreKey, isHeldTabToStop, letterKeyHandlers, setLetterModeUnder, opensOnDigits, FEATURES, limitRightDrag, WHEEL_NOTCH, wheelDelta, accumulateWheel, steppedIndex, colorPageCss, paintablePalette, addColorPage, removeColorPage, addedPageCount, withoutAddedPages, samePalette } = require('../src/ui-tweaks/ui-tweaks.js')
 const { pastedSettings } = require('../lib/settings-dialog.js')
 const { lackingInternals } = require('../lib/sudokupad.js')
 const { scriptFromSrc } = require('./script-from-src.js')
 
-test('the defaults: Tab never switches to letters and Right-drag pans only when zoomed in are on, the other four are off', () => {
-  assert.deepEqual(DEFAULT_OPTIONS, { tab: true, buttonOnly: false, hideSelect: false, wrapButtons: false, rightDrag: true, wheelMode: false, markHalo: 0, haloStrength: 70, digitSize: 100, centerMarkSize: 100, cornerMarkSize: 100 })
-  assert.deepEqual(OPTIONS.map((o) => o.id), ['tab', 'buttonOnly', 'hideSelect', 'wrapButtons', 'rightDrag', 'wheelMode'])
+test('the defaults: Tab never switches to letters and Right-drag pans only when zoomed in are on, the other five are off', () => {
+  assert.deepEqual(DEFAULT_OPTIONS, { tab: true, buttonOnly: false, hideSelect: false, wrapButtons: false, rightDrag: true, wheelMode: false, minimap: false, markHalo: 0, haloStrength: 70, digitSize: 100, centerMarkSize: 100, cornerMarkSize: 100, minimapCorner: 'bottom-left', minimapSize: 200 })
+  assert.deepEqual(OPTIONS.map((o) => o.id), ['tab', 'buttonOnly', 'hideSelect', 'wrapButtons', 'rightDrag', 'wheelMode', 'minimap'])
 })
 
 test('the hints and the README name SudokuPad\'s setting by its own label, "Test Large Puzzle UI", and spell "center"', () => {
@@ -42,9 +42,9 @@ test('readOptions: a saved value that is not a boolean reads as the default', ()
 
 test('saveOptions keeps every option under its own key, and readOptions reads them back', () => {
   const store = fakeStore()
-  const chosen = { tab: false, buttonOnly: true, hideSelect: true, wrapButtons: true, rightDrag: false, wheelMode: true, markHalo: 6, haloStrength: 85, digitSize: 110, centerMarkSize: 130, cornerMarkSize: 120 }
+  const chosen = { tab: false, buttonOnly: true, hideSelect: true, wrapButtons: true, rightDrag: false, wheelMode: true, markHalo: 6, haloStrength: 85, digitSize: 110, centerMarkSize: 130, cornerMarkSize: 120, minimap: true, minimapCorner: 'top-right', minimapSize: 300 }
   saveOptions(store, chosen)
-  assert.deepEqual(store.data, { UiTweaks_tab: false, UiTweaks_buttonOnly: true, UiTweaks_hideSelect: true, UiTweaks_wrapButtons: true, UiTweaks_rightDrag: false, UiTweaks_wheelMode: true, UiTweaks_markHalo: 6, UiTweaks_haloStrength: 85, UiTweaks_digitSize: 110, UiTweaks_centerMarkSize: 130, UiTweaks_cornerMarkSize: 120 })
+  assert.deepEqual(store.data, { UiTweaks_tab: false, UiTweaks_buttonOnly: true, UiTweaks_hideSelect: true, UiTweaks_wrapButtons: true, UiTweaks_rightDrag: false, UiTweaks_wheelMode: true, UiTweaks_markHalo: 6, UiTweaks_haloStrength: 85, UiTweaks_digitSize: 110, UiTweaks_centerMarkSize: 130, UiTweaks_cornerMarkSize: 120, UiTweaks_minimap: true, UiTweaks_minimapCorner: 'top-right', UiTweaks_minimapSize: 300 })
   assert.deepEqual(readOptions(store), chosen)
 })
 
@@ -61,7 +61,7 @@ test('readOptions reads a key saved at its default without removing it', () => {
 })
 
 test('copiedSettings: the options in force, defaults included', () => {
-  assert.deepEqual(JSON.parse(copiedSettings(fakeStore({ UiTweaks_hideSelect: true, Other_key: 1 }))), { UiTweaks_tab: true, UiTweaks_buttonOnly: false, UiTweaks_hideSelect: true, UiTweaks_wrapButtons: false, UiTweaks_rightDrag: true, UiTweaks_wheelMode: false, UiTweaks_markHalo: 0, UiTweaks_haloStrength: 70, UiTweaks_digitSize: 100, UiTweaks_centerMarkSize: 100, UiTweaks_cornerMarkSize: 100 })
+  assert.deepEqual(JSON.parse(copiedSettings(fakeStore({ UiTweaks_hideSelect: true, Other_key: 1 }))), { UiTweaks_tab: true, UiTweaks_buttonOnly: false, UiTweaks_hideSelect: true, UiTweaks_wrapButtons: false, UiTweaks_rightDrag: true, UiTweaks_wheelMode: false, UiTweaks_markHalo: 0, UiTweaks_haloStrength: 70, UiTweaks_digitSize: 100, UiTweaks_centerMarkSize: 100, UiTweaks_cornerMarkSize: 100, UiTweaks_minimap: false, UiTweaks_minimapCorner: 'bottom-left', UiTweaks_minimapSize: 200 })
 })
 
 test('a paste keeps booleans under this script\'s keys and skips the rest', () => {
@@ -215,8 +215,10 @@ test('isHeldTabToStop stops only a repeated Tab, while the letter tool is on and
 })
 
 const completeSudokuPad = () => ({
-  Framework: { getApp () {}, app: { tools: { colour: { setPalette () {}, savePalette () {} } } }, features: { largepuzzle: { handleMousemove () {}, handleZoomInOut () {}, updateTransform () {} } }, addSetting () {}, showDialog () {}, closeDialog () {}, getData () {}, setData () {}, removeData () {} },
-  ToolLetter: { tool: { keyHandlers: [], setLetterMode () {} } }
+  Framework: { getApp () {}, getSetting () {}, setSetting () {}, app: { tools: { colour: { setPalette () {}, savePalette () {} } }, svgRenderer: { getElem () {} }, puzzle: { cells: [] } }, features: { largepuzzle: { handleMousemove () {}, handleZoomInOut () {}, updateTransform () {} } }, addSetting () {}, showDialog () {}, closeDialog () {}, getData () {}, setData () {}, removeData () {} },
+  ToolLetter: { tool: { keyHandlers: [], setLetterMode () {} } },
+  PuzzleTools: { puzzleToSvg () {} },
+  SvgRenderer: { CellSize: 64 }
 })
 
 test('a complete SudokuPad lacks nothing, and without one internal only the features that need it are lacking', () => {
@@ -230,7 +232,13 @@ test('a complete SudokuPad lacks nothing, and without one internal only the feat
     ['ToolLetter.tool.setLetterMode', (r) => { delete r.ToolLetter.tool.setLetterMode }, ['letterKeys']],
     ...['setPalette', 'savePalette'].map(/** @returns {[string, (r: any) => void, string[]]} */ (name) => [`Framework.app.tools.colour.${name}`, (r) => { delete r.Framework.app.tools.colour[name] }, ['colorPages']]),
     ['Framework.app.tools', (r) => { delete r.Framework.app.tools }, ['letterKeys', 'colorPages', 'wheel']],
-    ...['handleMousemove', 'handleZoomInOut', 'updateTransform'].map(/** @returns {[string, (r: any) => void, string[]]} */ (name) => [`Framework.features.largepuzzle.${name}`, (r) => { delete r.Framework.features.largepuzzle[name] }, ['rightDrag']])
+    ...['handleMousemove', 'handleZoomInOut'].map(/** @returns {[string, (r: any) => void, string[]]} */ (name) => [`Framework.features.largepuzzle.${name}`, (r) => { delete r.Framework.features.largepuzzle[name] }, ['rightDrag']]),
+    ['Framework.features.largepuzzle.updateTransform', (r) => { delete r.Framework.features.largepuzzle.updateTransform }, ['rightDrag', 'minimap']],
+    ...['getSetting', 'setSetting'].map(/** @returns {[string, (r: any) => void, string[]]} */ (name) => [`Framework.${name}`, (r) => { delete r.Framework[name] }, ['minimap']]),
+    ['Framework.app.svgRenderer.getElem', (r) => { delete r.Framework.app.svgRenderer.getElem }, ['minimap']],
+    ['Framework.app.puzzle.cells', (r) => { delete r.Framework.app.puzzle.cells }, ['minimap']],
+    ['PuzzleTools.puzzleToSvg', (r) => { delete r.PuzzleTools.puzzleToSvg }, ['minimap']],
+    ['SvgRenderer.CellSize', (r) => { delete r.SvgRenderer.CellSize }, ['minimap']]
   ]
   for (const [internal, remove, features] of removals) {
     const roots = completeSudokuPad()
@@ -242,8 +250,9 @@ test('a complete SudokuPad lacks nothing, and without one internal only the feat
   assert.deepEqual(lackingInternals(FEATURES, roots), new Map([['Framework.getApp', ['letterKeys']]]))
 })
 
-test('the right drag limit waits for SudokuPad\'s Large Puzzle feature, which loads as a separate file after getApp resolves', () => {
+test('the right drag limit and the minimap wait for SudokuPad\'s Large Puzzle feature, which loads as a separate file after getApp resolves', () => {
   assert.equal(FEATURES.rightDrag.late, true)
+  assert.equal(FEATURES.minimap.late, true)
 })
 
 test('the header names the script and asks for no grant, so the settings entry is its one way in', () => {
@@ -260,13 +269,14 @@ test('the hints: the Select button is named as its tooltip names it, and Wrap bu
   assert.match(byId.wrapButtons.hint, /no effect with Auto Color Cells or Adjustable Grid Labels installed/)
 })
 
-test('the size rows are sliders: halo size 0 to 10 by 1, halo strength 20 to 100 by 5, digit size 100 to 130 by 1, mark sizes 100 to 150 by 5', () => {
+test('the size rows are sliders: halo size 0 to 10 by 1, halo strength 20 to 100 by 5, digit size 100 to 130 by 1, mark sizes 100 to 150 by 5, minimap size 120 to 400 by 10', () => {
   assert.deepEqual(SIZE_RANGES, {
     markHalo: { min: 0, max: 10, step: 1 },
     haloStrength: { min: 20, max: 100, step: 5 },
     digitSize: { min: 100, max: 130, step: 1 },
     centerMarkSize: { min: 100, max: 150, step: 5 },
-    cornerMarkSize: { min: 100, max: 150, step: 5 }
+    cornerMarkSize: { min: 100, max: 150, step: 5 },
+    minimapSize: { min: 120, max: 400, step: 10 }
   })
 })
 
@@ -414,7 +424,7 @@ test('steppedIndex with the current tool on no button: down goes to the first, u
 })
 
 test('a settings dialog listener whose own code throws turns only the settings off, logs it, closes the dialog, and the throw stays in the script', () => {
-  assertDialogListenersGuarded(scriptFromSrc('ui-tweaks.user.js'), FEATURES, { count: 13, warning: /^ui-tweaks: settings skipped because SudokuPad changed: Error: the listener read event\./ })
+  assertDialogListenersGuarded(scriptFromSrc('ui-tweaks.user.js'), FEATURES, { count: 16, warning: /^ui-tweaks: settings skipped because SudokuPad changed: Error: the listener read event\./ })
 })
 
 test('Halo size: Off is the default, and each listed size reads back from UiTweaks_markHalo', () => {
@@ -796,4 +806,90 @@ test('samePalette: key order does not count; a color, a key or a page does', () 
   assert.equal(samePalette(one, { ...one, colors: { ...one.colors, u1: 'rgb(1, 2, 3)' } }), false)
   assert.equal(samePalette(one, { ...one, colors: { ...one.colors, x: 'rgb(1, 2, 3)' } }), false)
   assert.equal(samePalette(one, { ...one, pages: stockPalette().pages }), false)
+})
+
+// The minimap (#1711)
+test('the minimap is off by default, in the bottom left corner at 200 px, and its size runs from 120 to 400', () => {
+  assert.deepEqual([DEFAULT_OPTIONS.minimap, DEFAULT_OPTIONS.minimapCorner, DEFAULT_OPTIONS.minimapSize], [false, 'bottom-left', 200])
+  assert.deepEqual([MINIMAP_SIZES[0], MINIMAP_SIZES.at(-1)], [120, 400])
+  assert.deepEqual(MINIMAP_CORNERS, ['bottom-left', 'bottom-right', 'top-left', 'top-right'])
+})
+
+test('the redraw wait is one named constant, 0 ms', () => {
+  assert.equal(REDRAW_WAIT_MS, 0)
+})
+
+test('readOptions: a corner or size the dialog does not offer reads as the default', () => {
+  assert.deepEqual(readOptions(fakeStore({ UiTweaks_minimapCorner: 'middle', UiTweaks_minimapSize: 205 })), DEFAULT_OPTIONS)
+  assert.deepEqual(readOptions(fakeStore({ UiTweaks_minimapCorner: 'top-right', UiTweaks_minimapSize: 400, UiTweaks_minimap: true })), { ...DEFAULT_OPTIONS, minimapCorner: 'top-right', minimapSize: 400, minimap: true })
+})
+
+test('the first load chooses the minimap once, from Test Large Puzzle UI at that moment, and marks it whatever the answer', () => {
+  assert.deepEqual(firstMinimapChoice(null, true), { mark: true, minimap: true })
+  assert.deepEqual(firstMinimapChoice(null, false), { mark: true, minimap: false })
+  assert.deepEqual(firstMinimapChoice(true, true), { mark: false, minimap: false })
+  assert.deepEqual(firstMinimapChoice(true, false), { mark: false, minimap: false })
+})
+
+test('the first-load marker is no option row: Copy settings leaves it out and an option at its default saves no key', () => {
+  const store = fakeStore({ [MINIMAP_ASKED_KEY]: true })
+  assert.equal(Object.hasOwn(JSON.parse(copiedSettings(store)), MINIMAP_ASKED_KEY), false)
+  saveOptions(store, DEFAULT_OPTIONS)
+  assert.equal(store.getData(MINIMAP_ASKED_KEY), true)
+  assert.equal(store.getData('UiTweaks_minimap'), null)
+})
+
+const GRID = { rows: 9, cols: 9, cell: 64 }
+// A board 576 units square drawn 1152 px across with its top left at (100, 50), seen over the frame of the grid on a 200 px map.
+const GEOMETRY = { svgRect: { left: 100, top: 50, right: 1252, bottom: 1202 }, viewBox: { x: 0, y: 0, width: 576, height: 576 }, frame: gridFrame(GRID), size: { width: 200, height: 200 } }
+
+test('screenToMap and mapToScreen are each other\'s inverse, and the grid\'s corners are the map\'s', () => {
+  assert.deepEqual(screenToMap(GEOMETRY, 100, 50), [0, 0])
+  assert.deepEqual(screenToMap(GEOMETRY, 1252, 1202), [200, 200])
+  assert.deepEqual(mapToScreen(GEOMETRY, 100, 50), [100 + 1152 / 2, 50 + 1152 / 4])
+  const [mx, my] = screenToMap(GEOMETRY, 400, 700)
+  const [sx, sy] = mapToScreen(GEOMETRY, mx, my)
+  assert.deepEqual([Math.round(sx), Math.round(sy)], [400, 700])
+})
+
+test('the box is the part of the board in the window, cut to the map', () => {
+  assert.deepEqual(boxOf(GEOMETRY, { left: 0, top: 0, right: 676, bottom: 626 }), { left: 0, top: 0, width: 100, height: 100 })
+  assert.deepEqual(boxOf(GEOMETRY, { left: 388, top: 338, right: 5000, bottom: 5000 }), { left: 50, top: 50, width: 150, height: 150 })
+  assert.deepEqual(boxOf(GEOMETRY, { left: 5000, top: 5000, right: 6000, bottom: 6000 }), { left: 200, top: 200, width: 0, height: 0 })
+})
+
+test('a box over a frame past the grid counts the frame\'s units', () => {
+  const frame = { x: -64, y: 0, width: 640, height: 576 }
+  const geometry = { ...GEOMETRY, frame, size: { width: 200, height: 180 } }
+  assert.deepEqual(screenToMap(geometry, 100, 50), [20, 0])
+})
+
+test('panToCentre gives the pan that puts the pressed spot at the centre of the window', () => {
+  const area = { left: 0, top: 40, right: 700, bottom: 500 }
+  const pan = panToCentre(GEOMETRY, area, [10, -5], 100, 100)
+  // Pressing the spot at the centre of the board, 676, 626 on the screen, moves the board by the distance to the window's centre (350, 270), which is a pan of the other sign.
+  assert.deepEqual(pan, [10 + 676 - 350, -5 + 626 - 270])
+})
+
+test('mapSize makes the longer side the length asked for, and shrinks to a room too small', () => {
+  assert.deepEqual(mapSize({ x: 0, y: 0, width: 576, height: 576 }, 200, { width: 1000, height: 1000 }), { width: 200, height: 200 })
+  assert.deepEqual(mapSize({ x: 0, y: 0, width: 640, height: 320 }, 200, { width: 1000, height: 1000 }), { width: 200, height: 100 })
+  assert.deepEqual(mapSize({ x: 0, y: 0, width: 576, height: 576 }, 400, { width: 300, height: 150 }), { width: 150, height: 150 })
+})
+
+test('cornerStyle puts the top corners below the top bar', () => {
+  assert.deepEqual(cornerStyle('bottom-left', 40), { left: '8px', bottom: '8px' })
+  assert.deepEqual(cornerStyle('bottom-right', 40), { right: '8px', bottom: '8px' })
+  assert.deepEqual(cornerStyle('top-left', 40), { left: '8px', top: '48px' })
+  assert.deepEqual(cornerStyle('top-right', 40), { right: '8px', top: '48px' })
+})
+
+test('reachPastGrid is null for a board inside the grid and counts whole cells past it, up to three', () => {
+  assert.equal(reachPastGrid({ x: 0, y: 0, width: 576, height: 576 }, GRID), null)
+  assert.deepEqual(reachPastGrid({ x: -32, y: 0, width: 608, height: 700 }, GRID), [1, 0, 0, 2])
+  assert.deepEqual(reachPastGrid({ x: -1000, y: 0, width: 1576, height: 576 }, GRID), [3, 0, 0, 0])
+})
+
+test('frameOfPixels turns the pixels of a scan back into board units', () => {
+  assert.deepEqual(frameOfPixels([8, 16, 48, 40], { x: -192, y: -192, width: 960, height: 960 }, 0.125), { x: -128, y: -64, width: 320, height: 192 })
 })

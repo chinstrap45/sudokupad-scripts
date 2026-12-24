@@ -48,3 +48,15 @@ on once (`reset()` sets it), so a script cannot probe it at startup.
 resolves. The nightly Tampermonkey test caught UI Tweaks skipping its right drag limit once for it. A feature the shared guard declares `late` is left out of its probe, and its `whenPresent` waits a bounded time
 (`LATE_WAIT_MS` in `lib/sudokupad.js`) for the internals before it runs the feature or turns it off. The script's other
 features start at once.
+
+## What the minimap reads (2026-12-24, #1711)
+
+- `Framework.features.largepuzzle.updateTransform` is a throttled function (a wrapper that sets two timers), so a write to `panPos` shows on the
+  board a frame or more later, and `#board`'s `style` attribute is what changes when it does.
+- `panPos` is the board's position read the other way round: a right-drag of the board to the right by d takes `panPos[0]` down by d. A pan
+  that centres a spot on the screen is therefore `panPos + (spot - centre)`.
+- The board's SVG (`Framework.app.svgRenderer.getElem()`) has the viewBox `-16 -16 608 608` on a 9 by 9 board, and its `getBoundingClientRect()` is the
+  board's box on the screen at any zoom, so a screen point maps to a board point through the two.
+- `PuzzleTools.puzzleToSvg` is async and sets and restores the SVG's root attributes, and adds a style to `defs`, so a `MutationObserver` on the SVG
+  sees its work: the minimap ignores changes to the root and under `defs`, and under `#cell-highlights`, which the selection moves.
+
