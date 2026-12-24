@@ -271,10 +271,44 @@ describe('the picture follows the board', { concurrency: false }, () => {
   it('a map that opens after changes made while it was hidden shows the current board', async () => {
     await wheel(p, 100)
     assert.equal(await settle(() => mapShown(p), false), false)
-    await enter(p, 8, 8, '9')
+    // An empty cell: a given's own ink would pass the check with no entry made.
+    const [row, col] = await p.evaluate(() => Framework.app.puzzle.cells.filter((c) => !c.given && !c.propGet('normal')).map((c) => [c.row, c.col]).pop())
+    await enter(p, row, col, '9')
     await zoomIn(p)
-    const ink = await settle(async () => (await inkOver(p, [8, 8])) > 20, true)
+    await settle(() => canvasShown(p), true)
+    const ink = await settle(async () => (await inkOver(p, [row, col])) > 20, true)
     assert.equal(ink, true, 'the digit entered while hidden is on the picture')
+  })
+})
+
+describe('with Adjustable Grid Labels', { concurrency: false }, () => {
+  let context, p
+  before(async () => {
+    const opened = await openWith(browser(), ['adjustable-grid-labels.user.js', SCRIPT_FILE], { contextOptions: { viewport: SCALED_DOWN }, seed: plant(SAVED_ON) })
+    ;({ context, p } = opened)
+    await p.evaluate(() => Framework.setSetting('largepuzzle', true))
+    await p.waitForFunction(() => Framework.features.largepuzzle.featureEnabled)
+    await zoomIn(p)
+    await p.locator(MAP).waitFor()
+    await settle(() => canvasShown(p), true)
+  })
+  after(async () => { await context.close() })
+
+  it('a selection, which Grid Labels highlights, draws nothing', async () => {
+    await countDraws(p)
+    await selectCell(p, 6, 6)
+    assert.equal(await p.locator('#adjustable-grid-labels .adjustable-grid-labels-band').count() > 0, true, 'the labels show a highlight')
+    await p.waitForTimeout(300) // nothing is to be drawn
+    assert.equal((await draws(p)).calls, 0)
+  })
+
+  it('a change to the labels still draws', async () => {
+    await countDraws(p)
+    await p.evaluate(() => {
+      const text = document.querySelector('#adjustable-grid-labels text')
+      text.textContent = 'Z'
+    })
+    assert.equal(await settle(async () => (await draws(p)).calls > 0, true), true)
   })
 })
 

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad UI Tweaks
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.1.160
+// @version      0.1.161
 // @author       ChinStrap
 // @description  Small changes to SudokuPad, each chosen in a settings dialog.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/ui-tweaks.html
@@ -1475,6 +1475,8 @@ ${stack}`;
   var SVG_REQUEST_PX = 96;
   var SCAN_CELL_PX = 8;
   var MAP_Z_INDEX = 20;
+  var GRID_LABELS_GROUP_ID = "adjustable-grid-labels";
+  var GRID_LABELS_BAND_CLASS = "adjustable-grid-labels-band";
   var KEPT_EVENTS = ["pointermove", "pointerup", "mousedown", "mouseup", "touchstart", "touchend", "click", "dblclick", "contextmenu", "wheel"];
   var CSS = `
 #${MINIMAP_ID} { position: fixed; z-index: ${MAP_Z_INDEX}; box-sizing: content-box; background: #fff; border: ${BORDER_PX}px solid #555; box-shadow: 0 1px 6px rgba(0, 0, 0, 0.35); cursor: crosshair; touch-action: none; user-select: none; overflow: hidden; }
@@ -1596,7 +1598,9 @@ ${stack}`;
       const place = boxOf(geometry, windowArea());
       Object.assign(box.style, { left: `${place.left}px`, top: `${place.top}px`, width: `${place.width}px`, height: `${place.height}px` });
     }
-    const matters = (record) => record.target !== boardSvg() && !record.target.closest?.("defs, #cell-highlights");
+    const isBand = (node) => node.classList?.contains(GRID_LABELS_BAND_CLASS);
+    const bandsOnly = (record) => record.type === "childList" && record.target.id === GRID_LABELS_GROUP_ID && [...record.addedNodes, ...record.removedNodes].every(isBand);
+    const matters = (record) => record.target !== boardSvg() && !record.target.closest?.("defs, #cell-highlights") && !bandsOnly(record);
     const watcher = new window.MutationObserver(feature.bind((records) => {
       if (records.some(matters)) schedule();
     }));
@@ -2510,7 +2514,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
   }
 
   // src/ui-tweaks/ui-tweaks.js
-  var VERSION = "0.1.160";
+  var VERSION = "0.1.161";
   var pageSkips = {};
   var FEATURES = {
     saved: { label: "saved options", needs: { "Framework.getData": "function" } },

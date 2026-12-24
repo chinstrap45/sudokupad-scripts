@@ -129,12 +129,15 @@ describe('Text Anywhere\'s gestures, interrupted', { concurrency: false }, () =>
     assert.deepEqual(await textAnywhere.texts(p), [], 'a reload shows no note')
   })
 
-  // A digit in r1c1, as a step of SudokuPad's own on the undo stack. The cell is selected through the app, not clicked: a reload brings back SudokuPad's selection, and a click
+  // A digit in empty cell, as a step of SudokuPad's own on the undo stack. The cell is selected through the app, not clicked: a reload brings back SudokuPad's selection, and a click
   // on the one selected cell deselects it. Case 12 then had no digit, but only when the case before it failed early and left r1c1 selected (#1592).
   const enterDigit = async () => {
     await p.click(textAnywhere.DIGIT_BUTTON)
-    await selectCell(p, 0, 0)
+    // An empty cell: the recording's r1c1 is a given, which takes no digit.
+    const [row, col] = await p.evaluate(() => Framework.app.puzzle.cells.filter((c) => !c.given && !c.propGet('normal')).map((c) => [c.row, c.col])[0])
+    await selectCell(p, row, col)
     await p.keyboard.press('5')
+    assert.equal(await settle(() => p.evaluate(([r, c]) => Framework.app.grid.getCell(r, c).propGet?.('normal') ?? Framework.app.puzzle.cells.find((x) => x.row === r && x.col === c).propGet('normal'), [row, col]), '5'), '5', 'the digit is entered')
     await pickText()
   }
 
