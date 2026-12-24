@@ -116,8 +116,9 @@ for (const name of PAGES) {
     for (const f of shots) assert.ok(tracked.includes(f), `site/${name} loads ${f}, which git does not track`)
   })
 
-  test(`${name} loads no script but ${name === HOME ? 'the divider\'s' : 'the shared slideshow script'}`, () => {
-    const scripts = [...page.matchAll(/<script\b[^>]*>/gi)].map(m => m[0])
+  test(`${name} loads the scrolling script, and no other but ${name === HOME ? 'the divider\'s' : 'the shared slideshow script'}`, () => {
+    const [scrolling, ...scripts] = [...page.matchAll(/<script\b[^>]*>/gi)].map(m => m[0])
+    assert.equal(scrolling, '<script src="scroll.js" defer>')
     for (const tag of scripts) assert.equal(tag, `<script src="${name === HOME ? 'homepage.js' : 'slides.js'}">`)
     assert.doesNotMatch(page, /<script\b[^>]*>\s*[^<\s]/i, 'a script tag holds code')
   })
@@ -598,8 +599,8 @@ shared({
 })
 
 // The details-page frame is as tall as its tallest slide, so a slideshow whose slides differ in shape leaves empty bands; the live test checks the fit itself.
-// UI Tweaks' settings dialog is the one slide of another shape (Chris, 2026-12-24).
-const OWN_SIZE = /\/ui-tweaks\.png"/
+// UI Tweaks' four pictures of the settings dialog are the slides of other shapes (Chris, 2026-12-24).
+const OWN_SIZE = /\/ui-tweaks(-board-text|-minimap|-color-pages)?\.png"/
 for (const { heading, page: file } of SHOWS) {
   test(`${file}'s ${heading} slides all declare one width and height, the settings dialog aside`, () => {
     const sizes = new Set([...showOf(read(file)).matchAll(/<img class="slide[^>]*? width="(\d+)" height="(\d+)"/g)].filter(([img]) => !OWN_SIZE.test(img)).map(m => `${m[1]}x${m[2]}`))
