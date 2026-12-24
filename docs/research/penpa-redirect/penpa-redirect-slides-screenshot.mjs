@@ -31,7 +31,7 @@ const SUDOKU = {
   filled: [19, 26, 69, 61, 65, 45, 67, 79, 16, 34, 44, 29, 30, 3, 6, 7, 17, 28],
   marked: [[15, '16'], [24, '16'], [36, '27'], [46, '27']],
   shaded: [15, 24, 36, 46],
-  // The guess: a cell of the first pair, and the digit it forces in the other.
+  // The guess, by cell: one of the first pair, then the other, which it settles.
   guessed: [15, 24]
 }
 const LOOP = {
