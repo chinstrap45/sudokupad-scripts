@@ -97,44 +97,41 @@ for (const show of SHOWS) {
   }
 }
 
-for (const { heading, details: file } of SHOWS.filter((show) => show.at === '.actions + .slideshow')) {
-  const onPage = SHOWS.filter((show) => file === show.details)
-  for (const show of onPage) {
-    const root = show.at
-    const here = showOf(show.id)
-    describe(`${heading}'s details page ${show.heading} slideshow`, { concurrency: false }, () => {
-      before(async () => {
-        await sitePage()
-        await page.goto(siteAddress(file), { waitUntil: 'load' })
-      })
-
-      it('starts on slide 1 with its caption, the buttons are labelled with the slideshow name and a step announces its caption', async () => {
-        assert.deepEqual(await shown(root), at(1, here.first, here.slides))
-        assert.equal(await page.locator(`${root} button`).evaluateAll((bs) => bs.map((b) => b.getAttribute('aria-label')).join()), `Previous: ${show.heading},Next: ${show.heading}`)
-        assert.equal(await page.locator(`${root} .slide-captions`).getAttribute('aria-live'), 'polite')
-      })
-
-      it('Next steps picture, caption and counter forward, and wraps from the last slide to the first', async () => {
-        await page.click(`${root} .next`)
-        assert.deepEqual(await shown(root), at(2, here.second, here.slides))
-        for (let i = 3; i <= here.slides; i++) await page.click(`${root} .next`)
-        assert.deepEqual(await shown(root), at(here.slides, here.last, here.slides))
-        await page.click(`${root} .next`)
-        assert.deepEqual(await shown(root), at(1, here.first, here.slides))
-      })
-
-      it('Previous wraps from the first slide to the last, and steps back from there', async () => {
-        await page.click(`${root} .prev`)
-        assert.deepEqual(await shown(root), at(here.slides, here.last, here.slides))
-        await page.click(`${root} .prev`)
-        assert.deepEqual(await shown(root), at(here.slides - 1, here.beforeLast, here.slides))
-      })
-
-      it('has a pager on each slideshow of the page', async () => {
-        assert.equal(await page.locator('.slide-pager').count(), onPage.length)
-      })
+for (const show of SHOWS) {
+  const { at: root, details: file, heading } = show
+  const here = showOf(show.id)
+  describe(`${heading} slideshow on ${file}`, { concurrency: false }, () => {
+    before(async () => {
+      await sitePage()
+      await page.goto(siteAddress(file), { waitUntil: 'load' })
     })
-  }
+
+    it('starts on slide 1 with its caption, the buttons are labelled with the slideshow name and a step announces its caption', async () => {
+      assert.deepEqual(await shown(root), at(1, here.first, here.slides))
+      assert.equal(await page.locator(`${root} button`).evaluateAll((bs) => bs.map((b) => b.getAttribute('aria-label')).join()), `Previous: ${heading},Next: ${heading}`)
+      assert.equal(await page.locator(`${root} .slide-captions`).getAttribute('aria-live'), 'polite')
+    })
+
+    it('Next steps picture, caption and counter forward, and wraps from the last slide to the first', async () => {
+      await page.click(`${root} .next`)
+      assert.deepEqual(await shown(root), at(2, here.second, here.slides))
+      for (let i = 3; i <= here.slides; i++) await page.click(`${root} .next`)
+      assert.deepEqual(await shown(root), at(here.slides, here.last, here.slides))
+      await page.click(`${root} .next`)
+      assert.deepEqual(await shown(root), at(1, here.first, here.slides))
+    })
+
+    it('Previous wraps from the first slide to the last, and steps back from there', async () => {
+      await page.click(`${root} .prev`)
+      assert.deepEqual(await shown(root), at(here.slides, here.last, here.slides))
+      await page.click(`${root} .prev`)
+      assert.deepEqual(await shown(root), at(here.slides - 1, here.beforeLast, here.slides))
+    })
+
+    it('has a pager on each slideshow of the page', async () => {
+      assert.equal(await page.locator('.slide-pager').count(), SHOWS.filter((other) => other.details === file).length)
+    })
+  })
 }
 
 const openPage = async (file, viewport = DEFAULT_VIEWPORT) => {

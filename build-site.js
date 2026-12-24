@@ -5,7 +5,7 @@ const crypto = require('node:crypto')
 const fs = require('node:fs')
 const path = require('node:path')
 const { execFileSync, spawnSync } = require('node:child_process')
-const { RAW, TAG_LENGTH, mapPictures, repoPicture, rewritePages } = require('./site-pages.js')
+const { RAW, TAG_LENGTH, MENU_BLOCK, mapPictures, pageOf, repoPicture, rewritePages } = require('./site-pages.js')
 const { parseChangelogLines } = require('./changelog-check.js')
 const { escapeHtml } = require('./lib/basics.js')
 const { nameOf } = require('./script-registry.js')
@@ -19,8 +19,6 @@ const HEADER = /^\/\/ ==UserScript==$[\s\S]*?^\/\/ ==\/UserScript==$/m
 // The dev homepage's warning, at the top of the overview with a caution-tape edge (Chris, 2026-12-19, bringing back the old dev page's
 // sticker in place of designer audit 3.4's one sentence; no "made for testing", which is not so).
 const DEV_WARNING = '<p class="warning">⚠️ These scripts are in development: they can break at any time and change without notice. They aren\'t made or supported by SudokuPad or Logic Masters.</p>'
-// The side menu's block, which sync-menu.js writes with one script to a line.
-const MENU = /[ \t]*<!-- menu -->\n[\s\S]*?<!-- \/menu -->/
 const SCRIPT_LINK = /^<link rel="alternate" href="([^"]*)">\n/gm
 const MAIN = /<main\b[^>]*>/
 // A script's entry on the homepage before the side menu (#1939): prod is built from a main that still has it until the next promotion.
@@ -72,10 +70,7 @@ function penpaDevCopy (file, source, needsName) {
 const DEV_COPIES = { 'penpa-redirect.user.js': penpaDevCopy }
 const devCopyOf = (file, source, needsName) => (DEV_COPIES[file] ?? devCopy)(file, source, needsName)
 
-// A script's own details page, which a DEV_SCRIPTS script has no prod copy of (#1938): details pages are named for their script's file.
-const ownPage = (file) => file.replace(/\.user\.js$/, '.html')
-
-const withoutMenuLines = (html, scripts) => html.replace(MENU, (menu) => menu.split('\n').filter((line) => !scripts.some((file) => line.includes(`href="${ownPage(file)}"`))).join('\n'))
+const withoutMenuLines = (html, scripts) => html.replace(MENU_BLOCK, (menu) => menu.split('\n').filter((line) => !scripts.some((file) => line.includes(`href="${pageOf(file)}"`))).join('\n'))
 
 function prodPage (html, devScripts) {
   const links = devScripts.map((file) => `${RAW}${file}`)
@@ -84,7 +79,7 @@ function prodPage (html, devScripts) {
     .replace(ROW, (row) => links.some((link) => row.includes(`${link}"`)) ? '' : row)
   const problems = devScripts.filter((file) => text.includes(`/${file}"`)).map((file) => `names ${file}, a DEV_SCRIPTS script, outside its homepage <link>`)
   // The details page the prod site leaves off (#1938), linked by its relative name.
-  for (const file of devScripts) if (text.includes(`"${ownPage(file)}`)) problems.push(`links ${ownPage(file)}, the details page of ${file}, a DEV_SCRIPTS script, outside the side menu`)
+  for (const file of devScripts) if (text.includes(`"${pageOf(file)}`)) problems.push(`links ${pageOf(file)}, the details page of ${file}, a DEV_SCRIPTS script, outside the side menu`)
   return { text, problems }
 }
 
@@ -200,10 +195,16 @@ function changelogFor (checkout, leaveOut) {
 }
 
 // The side menu as the checkout's own homepage has it, with no line marked, since the changelog page is not in it. Undefined for a main
-// from before the side menu (#1939), whose style.css has no rules for it, until the next promotion.
+// from before the side menu (#1939), which has a row per script and whose style.css has no rules for the menu, until the next promotion;
+// any other homepage without the block stops the build.
 function menuOf (checkout, leaveOut) {
-  const [menu] = MENU.exec(fs.readFileSync(path.join(checkout, 'site', 'index.html'), 'utf8')) ?? []
-  return menu && withoutMenuLines(menu.replace(' aria-current="page"', ''), leaveOut)
+  const home = fs.readFileSync(path.join(checkout, 'site', 'index.html'), 'utf8')
+  const menu = home.match(MENU_BLOCK)?.[0]
+  if (menu === undefined) {
+    if (home.search(ROW) !== -1) return undefined
+    throw new Error(`site/index.html of ${checkout} has no <!-- menu --> block for the changelog page's side menu`)
+  }
+  return withoutMenuLines(menu.replace(' aria-current="page"', ''), leaveOut)
 }
 
 const stemOf = (file) => file.replace(/\.user\.js$/, '')
@@ -259,7 +260,7 @@ function buildSite (prod, dev, out) {
   const files = publishedScriptFiles()
   // Every copy is made before anything is written, so a script that stops the build leaves no half-built folder.
   const copies = files.map((file) => [file, devCopyOf(file, fs.readFileSync(path.join(dev, file), 'utf8'), !OTHER_SITE_SCRIPTS.includes(file))])
-  copySite(prod, out, PROD_PAGES, (html) => prodPage(html, prodDevScripts), prodDevScripts.map(ownPage))
+  copySite(prod, out, PROD_PAGES, (html) => prodPage(html, prodDevScripts), prodDevScripts.map(pageOf))
   copySite(dev, path.join(out, 'dev'), DEV_PAGES, (html, name) => devPage(html, files, name))
   fs.writeFileSync(path.join(out, 'changelog.html'), changelogFor(prod, prodDevScripts))
   fs.writeFileSync(path.join(out, 'dev', 'changelog.html'), devPage(changelogFor(dev, []), files, 'changelog.html').text)

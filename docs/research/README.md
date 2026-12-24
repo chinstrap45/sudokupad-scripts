@@ -151,8 +151,8 @@ the first version.
   the site's `listen.php?list=…` (`aktion=add`, `delete`, `massadd`, `massdel`).
 
 `docs/research/logic-masters-list-tools/logic-masters-list-tools-screenshot.mjs` takes the four pictures its details page shows, which only the dev site has, from made-up pages:
-`docs/research/logic-masters-list-tools/corner-closed.png`, `docs/research/logic-masters-list-tools/inline-add.png` and
-`docs/research/logic-masters-list-tools/manage-lists.png`.
+`docs/research/logic-masters-list-tools/logic-masters-list-tools.png`, `docs/research/logic-masters-list-tools/corner-closed.png`,
+`docs/research/logic-masters-list-tools/inline-add.png` and `docs/research/logic-masters-list-tools/manage-lists.png`.
 
 ### Pen Tool Extras
 

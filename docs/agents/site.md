@@ -50,7 +50,7 @@ Read this before you change `site/`, retake a picture, edit a slideshow or touch
   icons; the names come from the scripts). After editing it, run `node sync-menu.js`, which rewrites the `<!-- menu -->` block of every page
   in `site/`. Never edit inside a block; `test/site.test.js` fails until you run it.
 - **A new script** gets a details page, a line in `sync-menu.js` and a `<link rel="alternate" href="…user.js">` in the homepage's `<head>`.
-  The stream rig (`pageScripts` in `userscript-refresh.mjs` of `caneff/twitch-rules-scroller`) installs what the dev homepage links that
+  The stream rig (`pageScripts` in the twitch-rules-scroller repo) installs what the dev homepage links that
   way, and stops following the site when it finds none.
 - **Old addresses**: `#puzzle-history` and `#penpa-redirect` on the homepage lead to those scripts' pages (`site/homepage.js`); installed
   copies of Puzzle History and `penpa-edit`'s Settings link them.

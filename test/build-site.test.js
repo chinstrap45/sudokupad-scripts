@@ -215,6 +215,13 @@ test('a main from before the side menu still builds: its DEV_SCRIPTS row is cut,
   assert.doesNotMatch(read('changelog.html'), /class="page"/)
 })
 
+test('a homepage with neither a side menu nor the old rows stops the build, naming the page', (t) => {
+  const dev = checkout(t, 'dev', { 'site/index.html': page('dev home', overview(ALL_ITEMS).replace('<!-- /menu -->', '')) })
+  const result = run(checkout(t, 'prod'), dev, path.join(tempDir(t), 'out'))
+  assert.equal(result.status, 1)
+  assert.match(result.stderr, /index\.html.*<!-- menu -->/)
+})
+
 test('changelog.html has the side menu of its own site, with no line marked', (t) => {
   const read = sample(t)
   assert.ok(read('changelog.html').includes(menu([ONE_ITEM, LAST_ITEM])), read('changelog.html'))

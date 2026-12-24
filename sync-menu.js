@@ -2,7 +2,7 @@
 // Run after changing the side menu here, or a script's name: node sync-menu.js
 // The one source of the side menu: it rewrites the `<!-- menu -->` ... `<!-- /menu -->` block in the pages of site/, with the page's own
 // line marked. build-site.js takes the changelog page's menu from the homepage's block.
-const { runOnSite } = require('./site-pages.js')
+const { MENU_BLOCK, pageOf, runOnSite } = require('./site-pages.js')
 const { scriptName } = require('./script-registry.js')
 const { escapeHtml } = require('./lib/basics.js')
 
@@ -23,7 +23,6 @@ const ICONS = {
 const HOME_ICON = '<path d="M4 11l8-7 8 7M6 9.5V20h12V9.5"/>'
 const MENU_ORDER = Object.keys(ICONS)
 
-const BLOCK = /^([ \t]*)<!-- menu -->\n[\s\S]*?\n[ \t]*<!-- \/menu -->/gm
 const FORWARDS = /<meta http-equiv="refresh"/
 
 // One script to a line, which build-site.js cuts by.
@@ -37,7 +36,7 @@ const menuFor = (page) => [
   `    ${item('index.html', HOME_ICON, 'Overview', page)}`,
   '    <div class="box">',
   '      <strong>Scripts</strong>',
-  ...MENU_ORDER.map((file) => `      ${item(file.replace(/\.user\.js$/, '.html'), ICONS[file], scriptName(file), page)}`),
+  ...MENU_ORDER.map((file) => `      ${item(pageOf(file), ICONS[file], scriptName(file), page)}`),
   '    </div>',
   '  </div>',
   '</nav>',
@@ -46,9 +45,9 @@ const menuFor = (page) => [
 
 function syncMenu (text, page) {
   if (FORWARDS.test(text)) return { text, problems: [] }
-  const blocks = [...text.matchAll(BLOCK)].length
+  const blocks = [...text.matchAll(MENU_BLOCK)].length
   if (blocks !== 1) return { text, problems: [`has ${blocks} <!-- menu --> ... <!-- /menu --> blocks, each marker on a line of its own with no Windows line ending, not 1`] }
-  return { text: text.replace(BLOCK, (_, indent) => menuFor(page).map((line) => indent + line).join('\n')), problems: [] }
+  return { text: text.replace(MENU_BLOCK, (_, indent) => menuFor(page).map((line) => indent + line).join('\n')), problems: [] }
 }
 
 if (require.main === module) runOnSite(syncMenu)
