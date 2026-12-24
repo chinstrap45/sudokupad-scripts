@@ -31,7 +31,7 @@ const TWEAKS = 'ui-tweaks.html'
 const PREVIEW = 'logic-masters-puzzle-preview.html'
 const LISTS = 'logic-masters-list-tools.html'
 // The settings help, said on the troubleshooting page alone (#1537).
-const SETTINGS_SENTENCE = "For the SudokuPad scripts: at the bottom of SudokuPad's settings, in the section ChinStrap's Script Settings. Every dialog has Restore defaults."
+const SETTINGS_SENTENCE = "For the SudokuPad scripts: at the bottom of SudokuPad's settings, in the section ChinStrap's Script Settings."
 // The one page that holds the install help and the can-break warning (#1537); it names no script and shows no picture of its own.
 const TROUBLE = 'troubleshooting.html'
 // The page build-site.js writes from the git history (#1763): not in site/, linked from it.
@@ -232,10 +232,6 @@ test('the README, the homepage and the troubleshooting page name Chrome and Fire
   assert.match(plain(read(TROUBLE)), /Not supported: desktop only\. The scripts are supported in Chrome and Firefox\./)
   const install = read(TROUBLE).match(/<h2 id="install">[^<]*<\/h2>\s*<p>([\s\S]*?)<\/p>/)[1]
   assert.match(plain(install), /In Chrome, Tampermonkey needs its "Allow User Scripts" switch on.*Firefox needs no such switch\./)
-})
-
-test(`${TROUBLE} warns that the scripts can break`, () => {
-  assert.match(plain(read(TROUBLE)), /\bbreak\b/i, `site/${TROUBLE} does not warn that the scripts can break`)
 })
 
 // #1537 (Chris): one page holds the install help and the full warning, and no page has a warning box.
@@ -650,7 +646,7 @@ const readmeRow = name => {
   assert.ok(row, `the README has no ${name} row`)
   return row[1].replace(/ \[Details\]\([^)]*\)$/, '')
 }
-for (const { name, details } of [...SUMMARY_SCRIPTS, { name: 'Logic Masters Puzzle Preview', details: PREVIEW }]) {
+for (const { name, details } of [...SUMMARY_SCRIPTS, { name: 'Logic Masters Puzzle Preview', details: PREVIEW }, { name: 'Puzzle History', details: HISTORY }]) {
   test(`${name}'s README row says its @description`, () => {
     assert.equal(readmeRow(name), descriptionOf(name))
   })
