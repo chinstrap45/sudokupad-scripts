@@ -72,22 +72,34 @@ describe('runFiles', () => {
     'exits-non-zero': "test('fine', () => {}); process.on('exit', () => { process.exitCode = 1 })"
   }
 
-  it('names each failed file with its checks: a failed check or hook, a file that does not load, one that exits non-zero', (t) => {
+  // What `runFiles` answers for `names` of BODIES, in a process of its own with `context` as NODE_TEST_CONTEXT.
+  const resultOf = (t, names, context) => {
     const dir = inFolder(t)
-    const files = Object.entries(BODIES).map(([name, body]) => {
-      put(dir, `${name}.mjs`, `import test from 'node:test'\n${body}\n`)
-      return relative(ROOT, join(dir, `${name}.mjs`))
-    })
+    for (const name of names) put(dir, `${name}.mjs`, `import test from 'node:test'\n${BODIES[name]}\n`)
+    const files = names.map((name) => relative(ROOT, join(dir, `${name}.mjs`)))
     put(dir, 'driver.mjs', `const { runFiles } = await import(${JSON.stringify(new URL('./run-live.mjs', import.meta.url).href)})
       const { failed, seconds } = await runFiles(${JSON.stringify(files)})
       console.log('\\nRESULT ' + JSON.stringify({ failed: [...failed], timed: Object.keys(seconds).length }))`)
-    // NODE_TEST_CONTEXT, set in a test file, makes an inner run skip its files.
-    const { stdout, stderr } = spawnSync(process.execPath, [join(dir, 'driver.mjs')], { env: { ...process.env, NODE_TEST_CONTEXT: undefined }, encoding: 'utf8' })
+    const { stdout, stderr } = spawnSync(process.execPath, [join(dir, 'driver.mjs')], { env: { ...process.env, NODE_TEST_CONTEXT: context }, encoding: 'utf8' })
     const { failed, timed } = JSON.parse(/^RESULT (.*)$/m.exec(stdout)?.[1] ?? assert.fail(stderr))
-    const names = Object.fromEntries(failed.map(([file, checks]) => [/([^/]+)\.mjs$/.exec(file)[1], checks.map((c) => c.replace(/.*\//, ''))]))
-    assert.deepEqual(names, { 'fails-a-check': ['broken'], 'fails-a-hook': ['group'], 'does-not-load': ['does-not-load.mjs'], 'exits-non-zero': ['exits-non-zero.mjs'] })
+    const bare = (path) => path.replace(/.*\//, '')
+    return { failed: Object.fromEntries(failed.map(([file, checks]) => [bare(file), checks.map(bare)])), timed, stdout }
+  }
+
+  it('names each failed file with its checks: a failed check or hook, a file that does not load, one that exits non-zero', (t) => {
+    const { failed, timed, stdout } = resultOf(t, Object.keys(BODIES), undefined)
+    assert.deepEqual(failed, {
+      'fails-a-check.mjs': ['broken'],
+      'fails-a-hook.mjs': ['group'],
+      'does-not-load.mjs': ['does-not-load.mjs'],
+      'exits-non-zero.mjs': ['exits-non-zero.mjs']
+    })
     assert.ok(timed >= 4, 'each file that loaded is timed')
     assert.match(stdout, /✖ broken/, 'the checks are printed')
+  })
+
+  it('counts a file that never ran as failed: Node skips every file, with no failure, when it takes the run for one inside a test', (t) => {
+    assert.deepEqual(resultOf(t, ['passes'], 'child').failed, { 'passes.mjs': [] })
   })
 })
 
