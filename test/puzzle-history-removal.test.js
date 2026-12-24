@@ -1,44 +1,15 @@
 'use strict'
 // Removing puzzles when the storage is full, and loading a file over what was dismissed or refused (#1944, #1949). One module instance, so the
 // tests run in order and each leaves the store as it found it.
-require('./fake-page-storage.js')
 const test = require('node:test')
 const assert = require('node:assert/strict')
-
-const page = /** @type {any} */ (globalThis)
-const gm = new Map()
-const site = new Map()
-page.GM_getValue = (key, fallback) => (gm.has(key) ? gm.get(key) : fallback)
-page.GM_setValue = (key, value) => gm.set(key, value)
-page.GM_deleteValue = (key) => gm.delete(key)
-page.GM_listValues = () => [...gm.keys()]
-page.window = {
-  localStorage: {
-    get length () { return site.size },
-    key: (i) => [...site.keys()][i] ?? null,
-    getItem: (key) => (site.has(key) ? site.get(key) : null),
-    setItem: (key, value) => { site.set(key, String(value)) },
-    removeItem: (key) => { site.delete(key) }
-  }
-}
+const { gm, site, fill: fillTo, reset } = require('./fake-gm-store.js')
+const { LIMIT_BYTES } = require('../src/puzzle-history/budget.js')
 
 const progress = (time, replay = 'r') => JSON.stringify({ puzzleId: 'abc', time, replay })
 const copyOf = (time, replay) => ({ v: 0, data: { text: progress(time, replay), time } })
-const LIMIT = 50e6
-
-// Fills the store so that `left` bytes remain under the limit.
-const fill = (backups, left) => {
-  // Two passes: the size of the filler's own key and JSON escaping are only known once it is set.
-  gm.delete('filler')
-  backups.budget.forget()
-  const base = backups.budget.total()
-  gm.set('filler', 'x'.repeat(LIMIT - base - left))
-  backups.budget.forget()
-  gm.set('filler', 'x'.repeat(LIMIT - backups.budget.total() - left + gm.get('filler').length))
-  backups.budget.forget()
-}
+const fill = (backups, left) => fillTo(backups, left, LIMIT_BYTES)
 const row = (time) => ({ id: 'abc', href: '', time })
-const reset = (backups) => { gm.clear(); site.clear(); backups.budget.forget() }
 
 test('removing a puzzle frees most of what it held, and a marker already stored shrinks and still holds', async (t) => {
   const backups = await import('../src/puzzle-history/backups.js')
