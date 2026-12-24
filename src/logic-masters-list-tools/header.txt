@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         Logic Masters List Tools
 // @namespace    http://tampermonkey.net/
-// @version      1.1.8
-// @description  One click opens a random unsolved puzzle from your default Logic Masters list; add and manage lists from its menu; take solved puzzles off your observation list
+// @version      1.1.9
+// @description  Opens a random puzzle you have not solved from a Logic Masters list you choose, and takes solved puzzles off your observation list.
 // @author       ChinStrap
 // @match        https://logic-masters.de/Raetselportal/*
 // @grant        none

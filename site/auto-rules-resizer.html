@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Auto Rules Resizer: ChinStrap's Puzzle Scripts</title>
-<meta name="description" content="Fits SudokuPad's rules to the screen in landscape: the rules pane uses the room the page has to spare before it shrinks the text, and you can resize it by hand.">
+<meta name="description" content="Makes room for a puzzle's rules in landscape before it shrinks their text. You can also resize them by hand.">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Auto Rules Resizer: ChinStrap's Puzzle Scripts">
-<meta property="og:description" content="Fits SudokuPad's rules to the screen in landscape: the rules pane uses the room the page has to spare before it shrinks the text, and you can resize it by hand.">
+<meta property="og:description" content="Makes room for a puzzle's rules in landscape before it shrinks their text. You can also resize them by hand.">
 <meta property="og:image" content="../docs/research/auto-rules-resizer/auto-rules-resizer.png">
 <meta property="og:image:width" content="960">
 <meta property="og:image:height" content="600">
@@ -47,24 +47,24 @@
   <!-- /menu -->
   <main class="details">
   <h1>Auto Rules Resizer</h1>
-  <p class="lede">Fits SudokuPad's rules to the screen in landscape: the rules pane uses the room the page has to spare before it shrinks the text, and you can resize it by hand.</p>
+  <p class="lede">Makes room for a puzzle's rules in landscape before it shrinks their text. You can also resize them by hand.</p>
   <p class="actions"><a class="install" href="https://raw.githubusercontent.com/chinstrap45/sudokupad-scripts/main/auto-rules-resizer.user.js">Install Auto Rules Resizer</a><a class="trouble" href="troubleshooting.html">Troubleshooting</a><a class="trouble" href="changelog.html">Changelog</a></p>
 
   <div class="slide-frame"><img src="../docs/research/auto-rules-resizer/auto-rules-resizer.png" alt="A puzzle's long rules in a wider pane beside the board that shows them all, with a small A and a large A button in its top edge and a drag corner at two of its corners" width="960" height="600"></div>
 
   <h2>What it adds</h2>
   <ul class="features">
-    <li><strong>A pane that fits</strong> <p>In landscape, the rules pane takes all the height the page has to spare. Only when the rules would still scroll does it widen, as far as it takes, and only after that does the text shrink, to 70% of SudokuPad's size at the least. Rules that fit take the largest text at which they still do.</p></li>
-    <li><strong>Small A and large A</strong> <p>Two buttons in the pane's top edge move the text size a pixel at a time, and hold one down to repeat. They show while the pointer is over the pane.</p></li>
-    <li><strong>Drag corners</strong> <p>The top right corner grows the pane right and up, and the bottom left grows it left and down. It never grows onto the board. A double-click on a corner returns the pane to the automatic fit.</p></li>
-    <li><strong>Remembered per puzzle</strong> <p>The text size and pane size you set are kept for each of your last 50 puzzles, and every other puzzle starts at the fitted size.</p></li>
-    <li><strong>Limits</strong> <p>An Auto Rules Resizer entry in SudokuPad's settings opens a dialog with a maximum automatic width and height, empty at first. They cap only the automatic fit. Reset puzzle size there clears the current puzzle's.</p></li>
+    <li><strong>Fits by itself</strong> <p>The rules pane takes the page's spare height, and short rules get bigger text. Long rules make the pane wider first. Only then does the text shrink, to no less than 70% of SudokuPad's size.</p></li>
+    <li><strong>Text size</strong> <p>Point at the pane and press the small A or the large A. Hold one down to repeat.</p></li>
+    <li><strong>Drag a corner</strong> <p>Drag the top right or bottom left corner to resize the pane. Double-click it to go back to the automatic fit.</p></li>
+    <li><strong>Remembered per puzzle</strong> <p>The sizes you set are kept for your last 50 puzzles.</p></li>
+    <li><strong>Limits</strong> <p>Auto Rules Resizer in SudokuPad's settings can cap how wide and how tall the automatic fit goes.</p></li>
   </ul>
 
   <h2>Good to know</h2>
   <ul class="notes">
     <li>In portrait, SudokuPad stays as it is.</li>
-    <li>After install, a bar at the bottom of the page opens the options. Thanks to Nell Gwyn, whose SudokuPad-ResizeRules this grew from.</li>
+    <li>Thanks to Nell Gwyn, whose SudokuPad-ResizeRules this grew from.</li>
   </ul>
   <p>More detail: <a href="https://github.com/chinstrap45/sudokupad-scripts/blob/main/docs/auto-rules-resizer.md">the full reference</a>.</p>
   <footer><a href="https://github.com/chinstrap45/sudokupad-scripts">Source on GitHub</a> &middot; <a href="changelog.html">Changelog</a><br>Questions, bugs or suggestions? Message me on Discord: <a href="https://discord.com/users/184770560356646923">@ChinStrap</a></footer>

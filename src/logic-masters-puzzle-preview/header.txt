@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         Logic Masters Puzzle Preview
 // @namespace    http://tampermonkey.net/
-// @version      1.5.9
-// @description  Shows puzzle preview images inline on Logic Masters portal pages, cached between visits.
+// @version      1.5.10
+// @description  Shows a small picture of each puzzle's grid on Logic Masters portal pages.
 // @author       juggler (first version); caching and request limits by ChinStrap
 // @match        https://logic-masters.de/Raetselportal/*
 // @exclude      https://logic-masters.de/Raetselportal/Raetsel/*

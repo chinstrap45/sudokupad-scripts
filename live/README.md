@@ -46,11 +46,11 @@ clone with no `origin/dev`; committed, edited and untracked) and selects, for ea
 A path whose every changed line is a comment, in its old and new version, counts as unchanged: it selects nothing, widens nothing, and the printed line says
 `skipped, comment-only: <path>`. It is read by line, failing safe: a whole line that starts `//`, or is in a `/* */` that starts a line, is a comment, and a
 line holding code and a trailing comment is code. Only a `.js` or `.mjs` file and a `src/<script name>/header.txt` are read so. A userscript header is code
-except its `@version`, and a `const VERSION = '...'` line (`var` in a built file) counts as its name only, so a comment-only edit under `src/` and the version
-bump the build makes to its root file select nothing.
+except its `@version` and its `@description`, which changes nothing a page runs (#1993), and a `const VERSION = '...'` line (`var` in a built file)
+counts as its name only, so a comment-only edit under `src/`, a reworded description and the version bump the build makes to its root file select nothing.
 
 A path under `docs/`, `test/`, `.github/`, `hooks/`, `types/` or `lib/`, any `*.md`, a `live/` file no live file loads (`watch.mjs`, `look.mjs`, `fuzz/`), `LICENSE`,
-`.gitignore`, `build.js`, `sync-menu.js`, `sync-slides.js`, `site-pages.js`, `landing-ref.js`, `perf-baseline.json`, `changelog-check.js`, `changelog-history.json`, `typecheck.js`, `tsconfig.json` and
+`.gitignore`, `build.js`, `sync-menu.js`, `sync-slides.js`, `site-pages.js`, `landing-ref.js`, `perf-baseline.json`, `changelog-history.json`, `typecheck.js`, `tsconfig.json` and
 `tsconfig.tools.json` touch no live file by themselves: their tests run in `npm test` and `npm run lint`. A `lib/` module a script imports still selects that script's files, as above.
 A path it cannot place widens the run to every live file, and says which path: `package-lock.json` (a new Playwright is a new Chromium), `.nvmrc`, a new top-level directory. Its last line says `(narrowed: <k> of <n> live files)` or `(widened: <path> ...)`, and an empty selection prints
 `no live file touched`, never nothing. A file it cannot read (anything but "no such file") stops it with the error. `--list` prints the files one per line and runs none. The run goes through `npm run test:live:files`, so it has the time limit and the width cap.
