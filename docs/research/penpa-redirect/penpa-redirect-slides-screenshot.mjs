@@ -16,10 +16,13 @@ const WINDOW = { width: 1200, height: 630 }
 const SLIDE = { width: 800, height: 420 }
 // A window this low shows the whole board in a crop.
 const LOW_WINDOW = 490
+// Just high enough for the paste box and three listed puzzles.
+const LIST_WINDOW = { width: 1100, height: 578 }
 
 const SUDOKU = {
   title: 'Sudoku',
   link: 'https://puzz.link/p?sudoku/9/9/1g7g6i8g4g2g8k27i5g5k7i6h3h4i1k5g9i24k3g9g6g8i4g3g2',
+  // The page's "Try it on a Sudoku" link opens this puzzle: test/site.test.js reads the rules here.
   rules: 'Place 1 to 9 once in every row, column and 3x3 box.',
   answer: '157463928946258173382791654539824716768135249421976835693512487274389561815647392',
   // By cell, counted along the rows from 0: the digits entered, the corner marks, and the two pairs the marks make, shaded.
@@ -31,15 +34,16 @@ const LOOP = {
   title: 'Slitherlink',
   link: 'https://puzz.link/p?slither/7/7/h2g32g1h22122i33i2g1i22i22221h3g22g2h',
   rules: 'Draw one loop along the grid lines. A number says how many of its cell\'s sides the loop uses.',
-  // The cells inside the loop.
-  inside: ['#.###.#', '###...#', '#...#.#', '#.#####', '###..##', '.....#.', '#######']
+  // The turns of the first part of the loop, each [row, column] of its dot.
+  drawn: [[0, 0], [0, 1], [1, 1], [1, 2], [0, 2], [0, 5], [1, 5], [1, 3], [2, 3], [2, 1], [4, 1], [4, 2], [3, 2], [3, 4], [2, 4], [2, 5], [3, 5], [3, 6]]
 }
 const STARS = {
   title: 'Star Battle',
   link: 'https://puzz.link/p?starbattle/8/8/1/591c6k1ou5gg0q84i9i20610',
   rules: 'Place one star in every row, column and region. Stars never touch.',
-  // The star's column in each row.
-  answer: [5, 2, 4, 7, 3, 1, 6, 0]
+  size: 8,
+  // The star's column in each of the first rows.
+  placed: [5, 2, 4, 7]
 }
 
 const browser = await chromium.launch()
@@ -91,12 +95,14 @@ const loadPreset = async (page, name) => {
   await pinned(page).getByRole('listbox', { name: 'Presets' }).waitFor({ state: 'hidden' })
 }
 
+// The digit key of a shade light enough for the marks on it to show.
+const LIGHT_SHADE = '3'
+
 // A Sudoku part solved: digits, corner marks and shaded cells.
 const solveSudoku = async (page) => {
   await loadPreset(page, 'Sudoku, Kakuro, Skyscrapers')
   const chip = (name) => pinned(page).getByRole('button', { name, exact: true })
   await chip('V Surface').click()
-  // A digit key picks the shade's color: this one is light, so the marks on it show.
   await page.keyboard.press(LIGHT_SHADE)
   for (const cell of SUDOKU.shaded) await press(page, cell)
   await chip('Z Sudoku Normal').click()
@@ -112,37 +118,18 @@ const solveSudoku = async (page) => {
   await chip('Z Sudoku Normal').click()
 }
 
-const LIGHT_SHADE = '3'
-
-// The loop's corners in order, each [row, column] of the dots, read off the cells inside it.
-const loopCorners = ({ inside }) => {
-  const isIn = (r, c) => inside[r]?.[c] === '#'
-  const next = new Map()
-  inside.forEach((row, r) => [...row].forEach((_, c) => {
-    if (!isIn(r, c)) return
-    // Clockwise round each cell, so the sides chain into one loop.
-    if (!isIn(r - 1, c)) next.set(`${r},${c}`, [r, c + 1])
-    if (!isIn(r, c + 1)) next.set(`${r},${c + 1}`, [r + 1, c + 1])
-    if (!isIn(r + 1, c)) next.set(`${r + 1},${c + 1}`, [r + 1, c])
-    if (!isIn(r, c - 1)) next.set(`${r + 1},${c}`, [r, c])
-  }))
-  const loop = [[0, 0]]
-  for (let at = next.get('0,0'); String(at) !== '0,0'; at = next.get(String(at))) loop.push(at)
-  return loop
-}
-
-const drawLoop = async (page, count) => {
+const drawLoop = async (page) => {
   const from = await spot(page, 0, true)
   const step = (await spot(page, 1, true)).x - from.x
-  const path = loopCorners(LOOP).slice(0, count).map(([r, c]) => [from.x + c * step, from.y + r * step])
+  const path = LOOP.drawn.map(([r, c]) => [from.x + c * step, from.y + r * step])
   await page.mouse.move(...path[0])
   await page.mouse.down()
-  for (const point of path.slice(1)) await page.mouse.move(...point, { steps: 6 })
+  for (const point of path.slice(1)) await page.mouse.move(...point, { steps: 18 })
   await page.mouse.up()
 }
 
-const placeStars = async (page, count) => {
-  for (const [row, column] of STARS.answer.slice(0, count).entries()) await press(page, row * STARS.answer.length + column)
+const placeStars = async (page) => {
+  for (const [row, column] of STARS.placed.entries()) await press(page, row * STARS.size + column)
 }
 
 const newContext = (width = WINDOW.width, height = WINDOW.height) =>
@@ -178,13 +165,13 @@ console.log(`The page's "Try it on a Sudoku" link: ${SITE}solve.html${sudoku}`)
 
 {
   const page = await openSolve(await newContext(WINDOW.width, LOW_WINDOW), loop)
-  await drawLoop(page, 24)
+  await drawLoop(page)
   await save(page, '3-mouse', crop(0, LOW_WINDOW - SLIDE.height))
 }
 
 {
   const page = await openSolve(await newContext(), stars)
-  await placeStars(page, 4)
+  await placeStars(page)
   const title = await page.getByRole('region', { name: 'Mouse', exact: true }).getByRole('heading', { name: 'Mouse' }).boundingBox()
   const mode = await page.getByRole('region', { name: 'Mode', exact: true }).boundingBox()
   await page.mouse.move(title.x + title.width / 2, title.y + title.height / 2)
@@ -194,10 +181,10 @@ console.log(`The page's "Try it on a Sudoku" link: ${SITE}solve.html${sudoku}`)
 }
 
 {
-  const context = await newContext(1100, 578)
+  const context = await newContext(LIST_WINDOW.width, LIST_WINDOW.height)
   for (const [link, solve] of [[stars, placeStars], [loop, drawLoop], [sudoku, solveSudoku]]) {
     const page = await openSolve(context, link)
-    await solve(page, 6)
+    await solve(page)
     /* global engine */
     await page.evaluate(() => engine.saveProgress())
     await page.close()

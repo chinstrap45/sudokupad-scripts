@@ -4,6 +4,7 @@ const assert = require('node:assert/strict')
 const { execFileSync } = require('node:child_process')
 const fs = require('node:fs')
 const path = require('node:path')
+const zlib = require('node:zlib')
 
 const { RAW, pictureAddress, repoPicture, mapPictures, picturesOn } = require('../site-pages.js')
 const { scriptFiles, publishedScriptFiles, scriptName, DEV_SCRIPTS } = require('../script-registry.js')
@@ -347,15 +348,19 @@ test('the Install button is styled once, in style.css, and shared by every page'
   }
 })
 
-// #1951: the page sells the fork, then says what the script does. The fork's bare address opens Penpa+'s editor, so the link that tries it
-// opens a puzzle on the solve page.
+// The fork's bare address opens Penpa+'s editor, so the link that tries it opens a puzzle on the solve page.
 test("Penpa+ Redirect's page leads with the fork, links it to try without installing, and comes to the redirect last (#1951)", () => {
   const page = read(PENPA)
   const at = ['<h1>', '<p class="pitch">', '<p class="lede">', '<p class="actions">', '<div class="slideshow">', '<h2>What it adds</h2>', '<h2>What the script does</h2>', '<footer>']
     .map(marker => { assert.equal(page.split(marker).length, 2, marker); return page.indexOf(marker) })
   assert.deepEqual(at, [...at].sort((a, b) => a - b))
   const [, link] = page.match(/<a class="try" href="([^"]*)">/)
-  assert.match(link, /^https:\/\/chinstrap45\.github\.io\/penpa-edit\/solve\.html#m=solve&amp;p=./)
+  const [, data] = link.match(/^https:\/\/chinstrap45\.github\.io\/penpa-edit\/solve\.html#m=solve&amp;p=([A-Za-z0-9+/=]+)$/)
+  // Penpa+ links hold the puzzle's text, deflated; it does not inflate once cut short.
+  const puzzle = zlib.inflateRawSync(Buffer.from(data, 'base64')).toString()
+  const slides = fs.readFileSync(path.join(ROOT, 'docs/research/penpa-redirect/penpa-redirect-slides-screenshot.mjs'), 'utf8')
+  const [, rules] = slides.match(/const SUDOKU = \{[^}]*rules: '([^']*)'/)
+  assert.ok(puzzle.replaceAll('%2C', ',').includes(rules), `the linked puzzle is not the slides' Sudoku: ${puzzle.slice(0, 300)}`)
 })
 
 test('the details page and the README name both Penpa+ sites the script runs on', () => {

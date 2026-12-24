@@ -23,9 +23,6 @@
   /* The page sells the site the script opens, so the pitch is the big line and the script's name sits small above it. */
   main > h1 { font-size: 1.3rem; }
   .pitch { margin-bottom: .6rem; text-wrap: balance; font: 600 clamp(1.9rem, 6vw, 2.6rem)/1.1 Fredoka, sans-serif; letter-spacing: -.01em; color: var(--accent); }
-  .try { padding: .45rem 1.2rem; border: 3px solid var(--accent); border-radius: 999px; font-family: Fredoka, sans-serif; font-size: 1.05rem; font-weight: 600; text-decoration: none; }
-  .try:hover { background: var(--lavender-fill); }
-  .try:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 </style>
 </head>
 <body>
@@ -56,6 +53,7 @@
   <h1>Penpa+ Redirect</h1>
   <p class="pitch">Solve Penpa+ puzzles with everything at hand</p>
   <p class="lede">ChinStrap's version of Penpa+ puts your tools on keys, says what each click does, and saves your solve as you go. This script opens Penpa+ links there.</p>
+  <!-- The Try link is printed by docs/research/penpa-redirect/penpa-redirect-slides-screenshot.mjs. -->
   <p class="actions"><a class="install" href="https://raw.githubusercontent.com/chinstrap45/sudokupad-scripts/main/penpa-redirect.user.js">Install Penpa+ Redirect</a><a class="try" href="https://chinstrap45.github.io/penpa-edit/solve.html#m=solve&amp;p=zVVrb6NGFP3uX4FG6qcdrZkBhoe0qpzXStHGTZqkaWxFEbEJEGPIAk5couxv33uHSQdsZ6uuVKnCjO8DzrkP7ky1mheLFfXhsjxqUgaX5Zny9mz8meq6SOssCozz9oXRqk6KMjBoUtePVTAcPq6aSTP5mKX5Yvj4aws79OFisRuL1IvtmMfegrupEzsLNxWJldgpWzixn3J7YcV+LGIvtWMr5vQ0C2eRwYy6MHyjyEFOcyN6isq/jLJ4/oXvG7MiWy1zI8znhrW2jLti/ZH+dnRE78Osiujx9cPewWL0fDj6c+hMLOtyfP/h4eDs8mF+9Qc7M9NhaY4zLz85PdjLPnxuJifJ6Ck6jMRpVcySLArnYTO5Ol5n+ZEXJ/ds/zjZ9+7D3Ky+ehf+097Zp0+DqarLzWBKGKGEw83IzTfSpk6+SbN/M3hpfg9emttgevNKm0stelo8D15gHQcvhHskmGIPEIsSywTV1SoHVWhVgOr9rdrotbVqg8q12n/YQVV7HbdHJBiojlbRq1XX6j3s4cM6Kg95La3iuzoq3+klyMw+EzPxcV/rDP06Tsb6STKOumZjHNk773PMUwfHZAl1GZisYQfPwgZ08GzswBs/NInJVl3L9QK6RxtLrgdyNeXqyPWLfOYQmso8CMD3ScABxfcpxyRAhn/KORQEZe5QjuQowyRyBxJH2WGUC0gKZWFT7kKBUHZdyn0IDmUf5tWEpiC+B/imwjcBnyl8Bvj4dUkuwLcVvg34jsJ3AB97LbkA31P4sBdwv8WHf+CCokkcjF/ZuQWywuGA080LmyBlAbLC54DfjYe39YF/qIPitYDXUnEKrIPKSwCvULwCeLv1EYpXAK9QvAJ4u3kJxSuAVyheAbwu8kLTrmTr9uVqy1XIlro4roPBFOLFT7h74Sf8P7LgrnS+Ku9hG4V9qd2zjXFRLsOMwJZEqiK7rVr/bbQOZzUJ2p2z6+nZ8tXyLip7pqwoHmG/34Xw5uoZ0zgvyminC43RPH4PCl07oO6Kcr4R03OYZf1cvq7Csv/yLC1nWd9Ul2lPD0s4Z3qWZVgnPcNdWMOBWCXpYx8pyjeKWYf9EMNFuMG21OV4HZA1kTfsQpzaeH74QTOizeegd9DQ5gwOkJPg7bzBU2RKCLSekuUqq1M4IQsgVjbYjuTrHMRDLV5JP0r7rZGZII+VDOI1iG29br+0ltNg2lxQghHsybdRJMviCVJoI0R9VizvIMkp6ZSJWuBQ4b4xwGyNfiYPgHrLA8U2D5R25IHp/bd5+DevbePMf3Xc/9x58o8b1FoNeFH+YMa1c9O8Y9LB+oNh73h32d+Z64530741xBjs9hyDdccog3VzmsG0PdBg3JppsL0z1oi6OdkY1eZwI9XWfCNVd8ThU8zCqkpnsBdL03c=">Try it on a Sudoku</a><a class="trouble" href="troubleshooting.html">Troubleshooting</a><a class="trouble" href="changelog.html#penpa-redirect">Changelog</a></p>
 
   <!-- slideshow:penpa-redirect -->
@@ -87,8 +85,7 @@
     <li><strong>Tools on keys</strong> <p>Pin up to six tools to Z, X, C, V, B and N. Presets pin the right ones for a genre, such as Slitherlink, Nurikabe or Star Battle, and you can save your own.</p></li>
     <li><strong>The Mouse card</strong> <p>It lists what each click, drag and key does with the tool you are using, and changes when the tool does.</p></li>
     <li><strong>Cards where you want them</strong> <p>Drag a card by its title to move it. Fold it, resize it or close it, and the page stays that way for the next puzzle.</p></li>
-    <li><strong>Solves saved as you go</strong> <p>Your progress stays in your browser. The solve page lists your unsolved puzzles, and a click opens one where you left it.</p></li>
-    <li><strong>puzz.link links too</strong> <p>Paste a puzz.link, pzv.jp or pzprxs link on the solve page to solve its puzzle there.</p></li>
+    <li><strong>Solves saved as you go</strong> <p>Your progress stays in your browser. The solve page lists your unsolved puzzles, and a click opens one where you left it. Paste a puzz.link, pzv.jp or pzprxs link there to start a new one.</p></li>
     <li><strong>Board coordinates</strong> <p>Number the rows and columns outside the grid, so you can name a cell in chat.</p></li>
   </ul>
 
@@ -96,7 +93,7 @@
   <ul class="features">
     <li><strong>Penpa+ links open there</strong> <p>swaroopg92 and zwegner links open on ChinStrap's version of Penpa+, with the same puzzle.</p></li>
     <li><strong>Solve links open to solve</strong> <p>A link shared for solving opens on the solve page. An edit link opens to edit.</p></li>
-    <li><strong>Penpa+ is one click away</strong> <p>The Penpa+ button on the solve page opens the puzzle in Penpa+'s own page, and the script leaves it there.</p></li>
+    <li><strong>Penpa+ is one click away</strong> <p>The Penpa+ button on the solve page opens the puzzle with Penpa+'s own controls, and the script leaves it there.</p></li>
   </ul>
   <footer><a href="https://github.com/chinstrap45/sudokupad-scripts">Source on GitHub</a> &middot; <a href="changelog.html">Changelog</a><br>Questions, bugs or suggestions? Message me on Discord: <a href="https://discord.com/users/184770560356646923">@ChinStrap</a></footer>
   </main>
