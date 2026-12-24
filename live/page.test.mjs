@@ -1,8 +1,8 @@
-import { reachOf } from './changed.mjs'
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { contextOptionsFor, keepMouseInWindow, captureConsoleErrors, collectPageErrors, collectSkipLines, collectWarnings, gotoLivePuzzle, openPage, PICTURE_CONTEXT, PICTURE_SETTINGS, pictureOf, VIEWPORT } from './page.mjs'
 import { openWith } from './session.mjs'
+import { importsOf } from './fuzz/imports.mjs'
 import { guardIds } from '../script-registry.js'
 
 /** @typedef {import('playwright').Page & { say: (type: string, text: string) => void, raise: (e: unknown) => void }} FakePage */
@@ -241,7 +241,7 @@ describe('gotoLivePuzzle', () => {
 
 describe('page.mjs', () => {
   it('loads nothing that loads session.mjs, which imports it: no import cycle', () => {
-    assert.ok(!reachOf(['live/page.mjs']).get('live/page.mjs').has('live/session.mjs'))
+    assert.ok(!importsOf(['live/page.mjs']).has('live/session.mjs'))
   })
 })
 
