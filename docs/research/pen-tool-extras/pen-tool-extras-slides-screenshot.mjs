@@ -1,4 +1,4 @@
-// Takes the 12 slides of Pen Tool Extras' slideshow (site/index.html and site/pen-tool-extras.html), from the real script on the live page, on a
+// Takes the 12 slides of Pen Tool Extras' slideshow (site/pen-tool-extras.html), from the real script on the live page, on a
 // blank grid. Each slide is the board patch in use beside the pen panel, cropped tight, with no caption drawn in (the captions are page text).
 // A slide that shows a before and an after is also an animated WebP (docs/research/site/slide-animation.py): the before, a crossfade, the after,
 // a crossfade back (slide 1 crossfades through four steps). Its PNG is the last picture, the still a visitor who prefers reduced motion sees. A * marks those slides.

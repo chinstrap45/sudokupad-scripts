@@ -1,4 +1,4 @@
-// Takes the seven slides of Color by Digit's slideshow (site/index.html and site/auto-color-cells.html), from the real script on the live page, on the shared
+// Takes the seven slides of Color by Digit's slideshow (site/auto-color-cells.html), from the real script on the live page, on the shared
 // example of auto-color-cells-example.mjs (two boxes, one given 2, the demo profile Entropic, no blue, with Modular to switch to). The numbers in
 // the file names are the slides' old places, kept so the site's addresses stay. One picture per step, with
 // no caption drawn in (the captions are page text):

@@ -1,4 +1,4 @@
-// Takes docs/research/auto-rules-resizer/auto-rules-resizer.png, the homepage's picture of Auto Rules Resizer: the rules pane of
+// Takes docs/research/auto-rules-resizer/auto-rules-resizer.png, the site's picture of Auto Rules Resizer: the rules pane of
 // one puzzle in a 1920x1080 window once the script has fitted it, with the pointer over the pane so the drag corners
 // and the small A and large A buttons show, and as much of the board beside it as makes the picture 16:10 (#1516). The recorded puzzle has no rules, so they are shown through SudokuPad's own
 // showMetaInfoUI, as in live/auto-rules-resizer/auto-rules-resizer.live.mjs. Run from the repo root:

@@ -11,7 +11,7 @@ const { rewritePages } = require('../site-pages.js')
 const show = { name: 'The X show', dir: 'docs/research/x/', width: 10, height: 5, slides: [{ picture: 'a.png', alt: 'A "one" & <more>', caption: 'First' }, { picture: 'b.png', alt: 'Two', caption: 'Second' }] }
 
 test('a rendered show makes the first slide and caption current, addresses each picture by its repo path and escapes text', () => {
-  const html = renderShow(show, 2, 'x.html')
+  const html = renderShow(show, 2)
   assert.equal(html, [
     '  <div class="slideshow">',
     '    <div class="slide-frame">',
@@ -31,7 +31,7 @@ test('a rendered show makes the first slide and caption current, addresses each 
 const animated = { ...show, slides: [{ ...show.slides[0], animation: 'a.webp' }, show.slides[1]] }
 
 test('a slide with an animation is a picture: the WebP for motion, the still PNG as the slide image, each by its repo path', () => {
-  const lines = renderShow(animated, 2, 'x.html').split('\n')
+  const lines = renderShow(animated, 2).split('\n')
   assert.deepEqual(lines.slice(2, 7), [
     '      <picture>',
     '        <source media="(prefers-reduced-motion: no-preference)" srcset="../docs/research/x/a.webp">',
@@ -44,42 +44,32 @@ test('a slide with an animation is a picture: the WebP for motion, the still PNG
 const page = body => `<body>\n  <!-- slideshow:x -->\n${body}\n  <!-- /slideshow:x -->\n</body>`
 
 test('a stale block is rewritten from the source and a current one is left alone', () => {
-  const stale = syncText(page('  <div class="slideshow">old</div>'), 'x.html', { x: show })
+  const stale = syncText(page('  <div class="slideshow">old</div>'), { x: show })
   assert.deepEqual(stale.problems, [])
-  assert.equal(stale.text, page(renderShow(show, 2, 'x.html')))
-  assert.equal(syncText(stale.text, 'x.html', { x: show }).text, stale.text)
+  assert.equal(stale.text, page(renderShow(show, 2)))
+  assert.equal(syncText(stale.text, { x: show }).text, stale.text)
 })
 
 test('a marker naming no slideshow, or opened and never closed, is a problem and changes nothing', () => {
   const unknown = page('x')
-  assert.match(syncText(unknown, 'x.html', {}).problems[0], /slideshow:x/)
-  assert.equal(syncText(unknown, 'x.html', {}).text, unknown)
+  assert.match(syncText(unknown, {}).problems[0], /slideshow:x/)
+  assert.equal(syncText(unknown, {}).text, unknown)
   const open = '<!-- slideshow:x -->\nbody'
-  assert.match(syncText(open, 'x.html', { x: show }).problems[0], /no closing marker/)
-  assert.equal(syncText(open, 'x.html', { x: show }).text, open)
+  assert.match(syncText(open, { x: show }).problems[0], /no closing marker/)
+  assert.equal(syncText(open, { x: show }).text, open)
 })
 
 test('an opening marker never closed does not let the next block swallow what lies between them', () => {
   const doubled = `<!-- slideshow:x -->\nkeep me\n${page('  <div class="slideshow">old</div>')}`
-  const result = syncText(doubled, 'x.html', { x: show })
+  const result = syncText(doubled, { x: show })
   assert.equal(result.problems.length, 1)
   assert.equal(result.text, doubled)
 })
 
 test('a page with Windows line endings is a problem, not a page already in sync', () => {
   const crlf = page('  old').replace(/\n/g, '\r\n')
-  assert.match(syncText(crlf, 'x.html', { x: show }).problems[0], /line endings/)
-  assert.equal(syncText(crlf, 'x.html', { x: show }).text, crlf)
-})
-
-const led = { ...show, lead: { picture: 'b.png', alt: 'The result', caption: 'Result', width: 16, height: 10 } }
-
-test("a show's lead is the homepage's first slide, at its own size, and no other page shows it", () => {
-  const home = syncText(page('  old'), 'index.html', { x: led }).text.split('\n')
-  assert.equal(home[4].trim(), '<img class="slide current" src="../docs/research/x/b.png" alt="The result" width="16" height="10">')
-  assert.equal(home[5].trim(), '<img class="slide" src="../docs/research/x/a.png" alt="A &quot;one&quot; &amp; &lt;more&gt;" width="10" height="5">')
-  assert.deepEqual(home.filter(line => line.includes('slide-caption current')).map(line => line.trim()), ['<p class="slide-caption current">Result</p>'])
-  assert.equal(syncText(page('  old'), 'x.html', { x: led }).text, page(renderShow(show, 2, 'x.html')))
+  assert.match(syncText(crlf, { x: show }).problems[0], /line endings/)
+  assert.equal(syncText(crlf, { x: show }).text, crlf)
 })
 
 test('syncText over a directory rewrites each page and names the page of every problem', () => {
@@ -87,24 +77,20 @@ test('syncText over a directory rewrites each page and names the page of every p
   try {
     fs.writeFileSync(path.join(dir, 'a.html'), page('old'))
     fs.writeFileSync(path.join(dir, 'b.html'), '<!-- slideshow:y -->\nbody')
-    assert.deepEqual(rewritePages(dir, (html, name) => syncText(html, name, { x: show })).map(p => p.slice(0, 7)), ['b.html:'])
-    assert.equal(fs.readFileSync(path.join(dir, 'a.html'), 'utf8'), page(renderShow(show, 2, 'x.html')))
+    assert.deepEqual(rewritePages(dir, (html) => syncText(html, { x: show })).map(p => p.slice(0, 7)), ['b.html:'])
+    assert.equal(fs.readFileSync(path.join(dir, 'a.html'), 'utf8'), page(renderShow(show, 2)))
   } finally { fs.rmSync(dir, { recursive: true }) }
 })
 
 test('a slideshow with no name is a problem naming it, and its block is left as it was', () => {
   const { name, ...nameless } = show
-  const result = syncText(page('  old'), 'x.html', { x: nameless })
+  const result = syncText(page('  old'), { x: nameless })
   assert.deepEqual(result.problems, ['slideshow x in slideshows.json has no "name"'])
   assert.equal(result.text, page('  old'))
 })
 
-test('syncText refuses a call that names no page, rather than dropping the homepage\'s leads', () => {
-  assert.throws(() => syncText(page('  old')), /file name/)
-})
-
 // A copy of the repo's site, so the command itself runs: what it passes to syncText is only seen there.
-test('node sync-slides.js leaves a site in sync as it is, the homepage with its leads', () => {
+test('node sync-slides.js leaves a site in sync as it is', () => {
   const root = path.join(__dirname, '..')
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sync-slides-cli-'))
   const copy = file => fs.cpSync(path.join(root, file), path.join(dir, file), { recursive: true })

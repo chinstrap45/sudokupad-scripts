@@ -1,4 +1,4 @@
-// Takes dark-page-split.png, the homepage's picture of Dark Page (#1516): the recorded puzzle's page under SudokuPad's top bar,
+// Takes dark-page-split.png, the site's picture of Dark Page (#1516): the recorded puzzle's page under SudokuPad's top bar,
 // with the script on, the whole board and the buttons on the dark page. One frame, no before half: the split down the board
 // (Chris, 2026-12-06) read as a broken picture, since the board is white either way (Chris, 2026-12-11). The file keeps its name,
 // which test/site.test.js pins. Python's Pillow centers the frame (python3 with Pillow).

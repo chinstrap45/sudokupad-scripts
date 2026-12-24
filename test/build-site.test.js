@@ -7,7 +7,7 @@ const fs = require('node:fs')
 const os = require('node:os')
 const path = require('node:path')
 
-const { publishedScriptFiles, scriptFiles, DEV_SCRIPTS } = require('../script-registry.js')
+const { publishedScriptFiles, scriptFiles, scriptName, DEV_SCRIPTS } = require('../script-registry.js')
 const { TAG_LENGTH } = require('../site-pages.js')
 const { redirectOf } = require('./redirect-of.js')
 
@@ -46,22 +46,26 @@ const script = (file, name, { constant = name, version = '1.0.0' } = {}) => [
   ''
 ].join('\n')
 
-const row = (file, name) => [
-  '  <section class="row">',
-  `    <img src="../docs/${file}.png">`,
-  `    <h2>${name}</h2>`,
-  `    <a class="install" href="${MAIN}${file}">Install</a>`,
-  '  </section>',
-  ''
-].join('\n')
+// The side menu as sync-menu.js writes it, one script to a line, for scripts given as [stem, name].
+const menu = (scripts, current) => ['  <!-- menu -->', '  <nav class="menu">',
+  `    <a class="item" href="index.html"${current === 'index' ? ' aria-current="page"' : ''}>Overview</a>`,
+  ...scripts.map(([stem, name]) => `      <a class="item" href="${stem}.html"${current === stem ? ' aria-current="page"' : ''}>${name}</a>`),
+  '  </nav>', '  <!-- /menu -->', ''].join('\n')
+const ONE_ITEM = ['one', 'One']
+const NEW_ITEM = ['new', 'New Thing']
+const LAST_ITEM = ['last', 'Last']
+const ALL_ITEMS = [ONE_ITEM, NEW_ITEM, LAST_ITEM]
+const PICTURE = '    <img src="../docs/board.png">\n'
+const overview = (scripts) => `${menu(scripts, 'index')}  <main class="overview">\n${PICTURE}  </main>\n`
 
-const page = (title, body) => `<!DOCTYPE html>
+// `scripts` are the ones its head lists, by file stem.
+const page = (title, body, scripts = []) => `<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <title>${title}</title>
 <meta property="og:image" content="../docs/card.png">
-</head>
+${scripts.map((stem) => `<link rel="alternate" href="${MAIN}${stem}.user.js">\n`).join('')}</head>
 <body>
 ${body}</body>
 </html>
@@ -76,14 +80,13 @@ module.exports = {
 `
 
 const DEV_WARNING = '<p class="warning">⚠️ These scripts are in development: they can break at any time and change without notice. They aren\'t made or supported by SudokuPad or Logic Masters.</p>'
-const BANNER = '  <header class="banner">\n    <h1>Scripts</h1>\n  </header>\n'
 
 // The pictures a checkout's pages name, each holding its own bytes, so a built name says which checkout it came from.
-const PICTURES = ['card', 'one.user.js', 'new.user.js', 'last.user.js']
+const PICTURES = ['card', 'board']
 const picturesOf = (label) => Object.fromEntries(PICTURES.map((name) => [`docs/${name}.png`, `${label} ${name}`]))
 // The name the builder gives a picture: git's own blob hash, which the builder does not ask git for.
 const builtName = (bytes, name) => `img/${execFileSync('git', ['hash-object', '--stdin'], { input: bytes, encoding: 'utf8' }).slice(0, TAG_LENGTH)}-${name}.png`
-const builtPage = (label, title, body) => page(title, body)
+const builtPage = (label, title, body, scripts) => page(title, body, scripts)
   .replace('../docs/card.png', PROD_PAGES + (label === 'dev' ? 'dev/' : '') + builtName(`${label} card`, 'card'))
 
 // One checkout: a SudokuPad script, a script still in development, and the pages that list them.
@@ -101,9 +104,9 @@ const checkout = (t, label, extra = {}, history = []) => {
     // The two checkouts' copies differ in @version, so a test can tell which one a page or a copy came from.
     'one.user.js': script('one.user.js', 'SudokuPad One', { constant: 'One', version: label === 'dev' ? '2.0.0' : '1.0.0' }),
     'new.user.js': script('new.user.js', 'New Thing', { constant: null }),
-    'site/index.html': page(`${label} home`, BANNER + row('one.user.js', 'One') + row('new.user.js', 'New Thing') + row('last.user.js', 'Last')),
-    'site/one.html': page(`${label} one`, `  <a class="install" href="${MAIN}one.user.js">Install</a>\n`),
-    'site/new.html': page(`${label} new`, `  <a class="install" href="${MAIN}new.user.js">Install</a>\n`),
+    'site/index.html': page(`${label} home`, overview(ALL_ITEMS), ['one', 'new', 'last']),
+    'site/one.html': page(`${label} one`, menu(ALL_ITEMS, 'one') + `  <a class="install" href="${MAIN}one.user.js">Install</a>\n`),
+    'site/new.html': page(`${label} new`, menu(ALL_ITEMS, 'new') + `  <a class="install" href="${MAIN}new.user.js">Install</a>\n`),
     'site/style.css': `/* ${label} */\n`,
     ...picturesOf(label),
     ...extra
@@ -141,7 +144,7 @@ test("prod's site/ is at the root and dev's under dev/, each from its own checko
 
 test("prod's pages keep their install links on main and carry no noindex", (t) => {
   const read = sample(t)
-  assert.equal(read('one.html'), builtPage('prod', 'prod one', `  <a class="install" href="${MAIN}one.user.js">Install</a>\n`))
+  assert.equal(read('one.html'), builtPage('prod', 'prod one', menu([ONE_ITEM, LAST_ITEM], 'one') + `  <a class="install" href="${MAIN}one.user.js">Install</a>\n`))
 })
 
 test('every dev page carries noindex and links the dev copies', (t) => {
@@ -155,17 +158,13 @@ test('every dev page carries noindex and links the dev copies', (t) => {
 
 test('each site serves the pictures its own pages name, from its own checkout, under img/<blob hash>-<file name> (#1683)', (t) => {
   const out = buildOut(t, checkout(t, 'prod'), checkout(t, 'dev'))
-  const sites = [
-    { label: 'prod', dir: '', names: ['card', 'one.user.js', 'last.user.js'] },
-    { label: 'dev', dir: 'dev/', names: PICTURES }
-  ]
-  for (const { label, dir, names } of sites) {
+  for (const [label, dir] of [['prod', ''], ['dev', 'dev/']]) {
     const home = fs.readFileSync(path.join(out, dir, 'index.html'), 'utf8')
-    for (const name of names.filter((n) => n !== 'card')) assert.ok(home.includes(`<img src="${builtName(`${label} ${name}`, name)}">`), `${dir}index.html does not load ${name}`)
+    assert.ok(home.includes(`<img src="${builtName(`${label} board`, 'board')}">`), `${dir}index.html does not load the board`)
     assert.ok(home.includes(`<meta property="og:image" content="${PROD_PAGES}${dir}${builtName(`${label} card`, 'card')}">`), `${dir}index.html has no absolute preview picture`)
     const held = fs.readdirSync(path.join(out, dir, 'img')).sort()
-    assert.deepEqual(held, names.map((name) => builtName(`${label} ${name}`, name).slice(4)).sort(), `${dir}img/`)
-    for (const name of names) assert.equal(fs.readFileSync(path.join(out, dir, builtName(`${label} ${name}`, name)), 'utf8'), `${label} ${name}`)
+    assert.deepEqual(held, PICTURES.map((name) => builtName(`${label} ${name}`, name).slice(4)).sort(), `${dir}img/`)
+    for (const name of PICTURES) assert.equal(fs.readFileSync(path.join(out, dir, builtName(`${label} ${name}`, name)), 'utf8'), `${label} ${name}`)
   }
 })
 
@@ -187,10 +186,10 @@ test('changing the bytes of a picture changes its built name', (t) => {
   const prod = checkout(t, 'prod')
   const nameIn = () => /<img src="([^"]*)">/.exec(build(t, prod, checkout(t, 'dev'))('index.html'))[1]
   const before = nameIn()
-  write(prod, { 'docs/one.user.js.png': 'retaken' })
+  write(prod, { 'docs/board.png': 'retaken' })
   const after = nameIn()
   assert.notEqual(after, before)
-  assert.equal(after, builtName('retaken', 'one.user.js'))
+  assert.equal(after, builtName('retaken', 'board'))
 })
 
 test('a page that names a picture its checkout lacks stops the build, naming the page and the picture', (t) => {
@@ -200,10 +199,26 @@ test('a page that names a picture its checkout lacks stops the build, naming the
   assert.match(result.stderr, /one\.html.*docs\/gone\.png/)
 })
 
-test('a DEV_SCRIPTS entry is left off the prod homepage, its neighbours kept, and is on the dev homepage', (t) => {
+test("a DEV_SCRIPTS script's menu line and homepage <link> are left off the prod site, its neighbours kept, and are on the dev site", (t) => {
   const read = sample(t)
-  assert.equal(read('index.html').replace(new RegExp(`img/\\w{${TAG_LENGTH}}-([\\w.]+)\\.png"`, 'g'), (_, name) => `../docs/${name}.png"`).replace(PROD_PAGES, ''), page('prod home', BANNER + row('one.user.js', 'One') + row('last.user.js', 'Last')))
-  assert.match(read('dev/index.html'), /<h2>New Thing<\/h2>\s*<a class="install" href="new\.user\.js">/)
+  assert.equal(read('index.html'), builtPage('prod', 'prod home', overview([ONE_ITEM, LAST_ITEM]).replace('../docs/board.png', builtName('prod board', 'board')), ['one', 'last']))
+  assert.match(read('dev/index.html'), /<a class="item" href="new\.html">New Thing<\/a>/)
+  assert.match(read('dev/index.html'), /<link rel="alternate" href="new\.user\.js">/)
+})
+
+// Until a promotion, prod is built from a main whose homepage still has a row per script and no menu, and whose style.css has no menu (#1939).
+test('a main from before the side menu still builds: its DEV_SCRIPTS row is cut, and its changelog page keeps the frame its style.css has', (t) => {
+  const row = (stem) => `  <section class="row">\n    <a class="install" href="${MAIN}${stem}.user.js">Install</a>\n  </section>\n`
+  const read = build(t, checkout(t, 'prod', { 'site/index.html': page('old', row('one') + row('new') + row('last')) }), checkout(t, 'dev'))
+  assert.equal(read('index.html'), builtPage('prod', 'old', row('one') + row('last')))
+  assert.match(read('changelog.html'), /<body class="details">\n {2}<p class="back"><a href="index\.html">/)
+  assert.doesNotMatch(read('changelog.html'), /class="page"/)
+})
+
+test('changelog.html has the side menu of its own site, with no line marked', (t) => {
+  const read = sample(t)
+  assert.ok(read('changelog.html').includes(menu([ONE_ITEM, LAST_ITEM])), read('changelog.html'))
+  assert.ok(read('dev/changelog.html').includes(menu(ALL_ITEMS)), read('dev/changelog.html'))
 })
 
 test("a DEV_SCRIPTS script's own details page is left off the prod site and is on the dev site (#1938)", (t) => {
@@ -214,7 +229,7 @@ test("a DEV_SCRIPTS script's own details page is left off the prod site and is o
   assert.match(fs.readFileSync(path.join(out, 'dev', 'new.html'), 'utf8'), /<a class="install" href="new\.user\.js">/)
 })
 
-test("a prod page that links a DEV_SCRIPTS script's details page outside a homepage entry stops the build, naming the page (#1938)", (t) => {
+test("a prod page that links a DEV_SCRIPTS script's details page outside the menu stops the build, naming the page (#1938)", (t) => {
   const prod = checkout(t, 'prod', { 'site/one.html': page('one', '  <a href="new.html">New Thing</a>\n') })
   const result = run(prod, checkout(t, 'dev'), path.join(tempDir(t), 'out'))
   assert.equal(result.status, 1)
@@ -228,22 +243,22 @@ test("a dev copy's @homepageURL names the dev site's page, and a script with non
   assert.doesNotMatch(read('dev/new.user.js'), /@homepageURL/)
 })
 
-test('the dev homepage has its warning sticker under the header, and prod does not', (t) => {
+test('the dev homepage has its warning at the top of the overview, and prod does not', (t) => {
   const read = sample(t)
-  assert.ok(read('dev/index.html').includes(`  </header>\n  ${DEV_WARNING}\n  <section`), 'the warning is not under the header')
+  assert.ok(read('dev/index.html').includes(`<main class="overview">\n  ${DEV_WARNING}\n`), 'the warning is not at the top of the overview')
   assert.equal(read('dev/index.html').split('class="warning"').length, 2, 'the dev homepage has more than one warning')
   assert.match(read('dev/index.html'), /<title>dev home<\/title>/)
   assert.ok(!read('index.html').includes('class="warning"'))
 })
 
-test('a dev homepage with no header stops the build, naming the page', (t) => {
-  const dev = checkout(t, 'dev', { 'site/index.html': page('dev home', row('one.user.js', 'One')) })
+test('a dev homepage with no <main> stops the build, naming the page', (t) => {
+  const dev = checkout(t, 'dev', { 'site/index.html': page('dev home', PICTURE) })
   const result = run(checkout(t, 'prod'), dev, path.join(tempDir(t), 'out'))
   assert.equal(result.status, 1)
-  assert.match(result.stderr, /index\.html.*header/)
+  assert.match(result.stderr, /index\.html.*<main>/)
 })
 
-test('a prod page that names a DEV_SCRIPTS script outside a homepage entry stops the build, naming the page', (t) => {
+test('a prod page that names a DEV_SCRIPTS script outside its homepage <link> stops the build, naming the page', (t) => {
   const prod = checkout(t, 'prod', { 'site/one.html': page('one', `  <a href="${MAIN}new.user.js">New</a>\n`) })
   const result = run(prod, checkout(t, 'dev'), path.join(tempDir(t), 'out'))
   assert.equal(result.status, 1)
@@ -336,9 +351,10 @@ test('an output folder that already holds files is refused and left as it was', 
 })
 
 test("the repo's own tree, as both checkouts, builds a dev copy of every published script", (t) => {
-  const read = build(t, ROOT, ROOT)
+  const out = buildOut(t, ROOT, ROOT)
+  const read = (name) => fs.readFileSync(path.join(out, name), 'utf8')
   const kept = (source) => source.split('\n').filter((line) => /^\/\/ @(namespace|version) |^ *(?:const|var) SCRIPT_ID = /.test(line))
-  assert.ok(read('dev/index.html').includes(DEV_WARNING), 'the dev homepage has no warning sticker')
+  assert.ok(read('dev/index.html').includes(DEV_WARNING), 'the dev homepage has no warning')
   for (const name of ['index.html', 'dev/index.html']) {
     const pictures = [...read(name).matchAll(/<(?:img|source)\b[^>]*?\b(?:src|srcset)="([^"]*)"/g)].map((m) => m[1])
     assert.ok(pictures.length > 0, `${name} loads no picture`)
@@ -352,8 +368,15 @@ test("the repo's own tree, as both checkouts, builds a dev copy of every publish
     for (const field of ['updateURL', 'downloadURL']) assert.match(copy, new RegExp(`^// @${field} +${DEV_PAGES}${file}$`, 'm'), file)
     if (scriptFiles().includes(file)) assert.match(copy, /^ *(?:const|var) SCRIPT_NAME = ['"].* \(dev\)['"];?$/m, file)
     assert.deepEqual(kept(copy), kept(source), file)
-    assert.ok(read('dev/index.html').includes(`class="install" href="${file}"`), `the dev homepage has no install link for ${file}`)
+    assert.ok(read('dev/index.html').includes(`<link rel="alternate" href="${file}">`), `the dev homepage has no <link> for ${file}`)
     assert.equal(read('index.html').includes(`${MAIN}${file}"`), !DEV_SCRIPTS.includes(file), `the prod homepage and ${file}`)
+  }
+  const prodPages = fs.readdirSync(out).filter((name) => name.endsWith('.html'))
+  assert.ok(prodPages.includes('changelog.html'))
+  for (const name of prodPages) {
+    for (const file of DEV_SCRIPTS) {
+      assert.ok(!read(name).includes(file.replace(/\.user\.js$/, '')) && !read(name).includes(scriptName(file)), `prod's ${name} names ${file}, a DEV_SCRIPTS script`)
+    }
   }
 })
 

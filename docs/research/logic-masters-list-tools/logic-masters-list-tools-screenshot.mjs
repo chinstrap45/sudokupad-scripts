@@ -1,8 +1,8 @@
-// Takes docs/research/logic-masters-list-tools/logic-masters-list-tools.png, the homepage's picture of Logic Masters List Tools: the observation list's
+// Takes docs/research/logic-masters-list-tools/logic-masters-list-tools.png, the site's picture of Logic Masters List Tools: the observation list's
 // search with "Random from this search" beside the permanent link, the menu open and "Unobserve all solveds" beside the split button. Also three
 // pictures for review, beside it: the corner closed, a search being added from the menu and the Manage lists dialog. Every request is answered by
 // this file's own routes or aborted, so nothing reaches logic-masters.de (AGENTS.md): the results, titles and authors are made up here.
-// 760 x 421 px, the homepage's picture frame. Run from the repo root:
+// 760 x 421 px, the site's picture frame. Run from the repo root:
 // node docs/research/logic-masters-list-tools/logic-masters-list-tools-screenshot.mjs
 import { chromium } from 'playwright'
 import { readFileSync } from 'node:fs'

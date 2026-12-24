@@ -1,26 +1,26 @@
-// The slideshows on the homepage and the details pages of site/.
+// The pages of site/ in a browser: the details pages' slideshows, the homepage's divider and old addresses, and the side menu.
 import { after, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { useBrowser } from './session.mjs'
 import { openSitePage, siteAddress } from './site-page.mjs'
-import { slidesOn } from '../sync-slides.js'
+import { publishedScriptFiles } from '../script-registry.js'
 
 const ROOT = new URL('../', import.meta.url)
-// The slideshows: the homepage row heading and its place among the rows (none for a slideshow the homepage does not show), the details page, the
-// slideshow's place on it (the main one follows the Install button), and its id in site/slideshows.json, which holds the slide count and each picture and caption.
+// The slideshows: the heading, the details page, the slideshow's place on it (the main one follows the Install button), and its id in
+// site/slideshows.json, which holds the slide count and each picture and caption.
 const SOURCE = JSON.parse(readFileSync(new URL('site/slideshows.json', ROOT), 'utf8'))
 const slideOf = (slides, i) => [slides.at(i).picture, slides.at(i).caption]
-// The checks' view of the slideshow `id` as the page `file` shows it.
-const showOn = (id, file) => {
-  const slides = slidesOn(SOURCE[id], file)
+// The checks' view of the slideshow `id`.
+const showOf = (id) => {
+  const { slides } = SOURCE[id]
   return { slides: slides.length, first: slideOf(slides, 0), second: slideOf(slides, 1), last: slideOf(slides, -1), beforeLast: slideOf(slides, -2) }
 }
 const SHOWS = [
-  { heading: 'Auto Color Cells', row: 3, details: 'auto-color-cells.html', at: '.actions + .slideshow', id: 'auto-color-cells' },
-  { heading: 'Pen Tool Extras', row: 1, details: 'pen-tool-extras.html', at: '.actions + .slideshow', id: 'pen-tool-extras' },
-  { heading: 'Text Anywhere', row: 2, details: 'text-anywhere.html', at: '.actions + .slideshow', id: 'text-anywhere' },
-  { heading: 'Adjustable Grid Labels', row: 7, details: 'adjustable-grid-labels.html', at: '.actions + .slideshow', id: 'adjustable-grid-labels' },
+  { heading: 'Auto Color Cells', details: 'auto-color-cells.html', at: '.actions + .slideshow', id: 'auto-color-cells' },
+  { heading: 'Pen Tool Extras', details: 'pen-tool-extras.html', at: '.actions + .slideshow', id: 'pen-tool-extras' },
+  { heading: 'Text Anywhere', details: 'text-anywhere.html', at: '.actions + .slideshow', id: 'text-anywhere' },
+  { heading: 'Adjustable Grid Labels', details: 'adjustable-grid-labels.html', at: '.actions + .slideshow', id: 'adjustable-grid-labels' },
   { heading: 'Text Anywhere formatting', details: 'text-anywhere.html', at: 'h2 + .slideshow', id: 'text-anywhere-formatting' }
 ]
 
@@ -81,7 +81,7 @@ for (const show of SHOWS) {
       it('every slide fills its frame to the inset on each side', async () => {
         await openDetails(show, width, height)
         const { inset, gaps: all } = await gaps(show.at)
-        assert.equal(all.length, showOn(show.id, show.details).slides)
+        assert.equal(all.length, showOf(show.id).slides)
         for (const g of all) for (const side of ['left', 'right', 'top', 'bottom']) assert.ok(Math.abs(g[side] - inset) <= 1, `${side} gap ${g[side]} px, want ${inset} px: ${JSON.stringify(g)}`)
       })
       it('no slide is shown wider than its own width, and the frame is no wider than its widest slide and sits left-aligned with the text', async () => {
@@ -97,13 +97,12 @@ for (const show of SHOWS) {
   }
 }
 
-const PAGES = [['the homepage', 'index.html'], ...SHOWS.filter((show) => show.row).map((show) => [`${show.heading}'s details page`, show.details])]
-for (const [where, file] of PAGES) {
-  const onPage = SHOWS.filter((show) => file === 'index.html' ? show.row : file === show.details)
+for (const { heading, details: file } of SHOWS.filter((show) => show.at === '.actions + .slideshow')) {
+  const onPage = SHOWS.filter((show) => file === show.details)
   for (const show of onPage) {
-    const root = file === 'index.html' ? `section.row:nth-of-type(${show.row}) .slideshow` : show.at
-    const here = showOn(show.id, file)
-    describe(`${where} ${show.heading} slideshow`, { concurrency: false }, () => {
+    const root = show.at
+    const here = showOf(show.id)
+    describe(`${heading}'s details page ${show.heading} slideshow`, { concurrency: false }, () => {
       before(async () => {
         await sitePage()
         await page.goto(siteAddress(file), { waitUntil: 'load' })
@@ -137,3 +136,115 @@ for (const [where, file] of PAGES) {
     })
   }
 }
+
+const openPage = async (file, viewport = DEFAULT_VIEWPORT) => {
+  await sitePage()
+  await page.setViewportSize(viewport)
+  await page.goto(siteAddress(file), { waitUntil: 'load' })
+}
+
+describe('the homepage divider', { concurrency: false }, () => {
+  // Where the second picture starts and where the bar stands, in percent of the picture's width, as the browser draws them.
+  const drawn = () => page.evaluate(() => {
+    const compare = document.querySelector('.compare').getBoundingClientRect()
+    const bar = document.querySelector('.compare .bar').getBoundingClientRect()
+    const clip = window.getComputedStyle(document.querySelector('.compare .with')).clipPath
+    return { picture: Math.round(parseFloat(clip.match(/([\d.]+)%\)$/)[1])), bar: Math.round(100 * (bar.x + bar.width / 2 - compare.x) / compare.width) }
+  })
+  before(() => openPage('index.html'))
+
+  it('starts left of the middle, both pictures loaded', async () => {
+    const start = await drawn()
+    assert.equal(start.bar, start.picture)
+    assert.ok(start.picture > 0 && start.picture < 50, `starts at ${start.picture}%`)
+    assert.deepEqual(await page.locator('.compare img').evaluateAll((all) => all.map((/** @type {HTMLImageElement} */ img) => img.naturalWidth)), [1440, 1440])
+  })
+
+  it('follows a drag of the mouse', async () => {
+    const box = await page.locator('.compare').boundingBox()
+    const { picture } = await drawn()
+    const y = box.y + box.height / 3
+    await page.mouse.move(box.x + box.width * picture / 100, y)
+    await page.mouse.down()
+    await page.mouse.move(box.x + box.width * 0.75, y, { steps: 8 })
+    await page.mouse.up()
+    const after = await drawn()
+    assert.equal(after.bar, after.picture)
+    assert.ok(Math.abs(after.picture - 75) <= 2, `at ${after.picture}% after a drag to 75%`)
+  })
+
+  it('moves by the arrow keys once Tab reaches it', async () => {
+    await openPage('index.html')
+    const { picture } = await drawn()
+    await page.locator('.menu a').last().focus()
+    await page.keyboard.press('Tab')
+    await page.keyboard.press('ArrowRight')
+    await page.keyboard.press('ArrowRight')
+    assert.deepEqual(await drawn(), { picture: picture + 2, bar: picture + 2 })
+    await page.keyboard.press('ArrowLeft')
+    assert.deepEqual(await drawn(), { picture: picture + 1, bar: picture + 1 })
+  })
+})
+
+describe("the homepage's old addresses", () => {
+  for (const script of ['puzzle-history', 'penpa-redirect']) {
+    it(`#${script} leads to that script's page`, async () => {
+      await openPage('troubleshooting.html')
+      await page.goto(`${siteAddress('index.html')}#${script}`)
+      await page.waitForURL(siteAddress(`${script}.html`))
+    })
+  }
+})
+
+describe('the side menu', { concurrency: false }, () => {
+  after(() => page.setViewportSize(DEFAULT_VIEWPORT))
+  const menuBox = () => page.locator('.menu-stay').boundingBox()
+
+  it('reaches every script by one click, and marks the page it is on', async () => {
+    await openPage('index.html')
+    const items = await page.locator('.menu .box .item').evaluateAll((all) => all.map((a) => [a.getAttribute('href'), a.textContent]))
+    assert.equal(items.length, publishedScriptFiles().length)
+    for (const [href, name] of items) {
+      await page.click(`.menu .item[href="${href}"]`)
+      await page.waitForURL(siteAddress(href))
+      assert.equal(await page.locator('h1').textContent(), name)
+      assert.deepEqual(await page.locator('.menu [aria-current="page"]').allTextContents(), [name])
+    }
+  })
+
+  it('stays in view beside a long page that scrolls, all of it in reach in a short window', async () => {
+    await openPage('pen-tool-extras.html', { width: 1280, height: 400 })
+    await page.evaluate(() => window.scrollTo(0, 1000))
+    const { y, height } = await menuBox()
+    assert.deepEqual([y, height], [0, 400])
+    const last = page.locator('.menu .item').last()
+    await last.scrollIntoViewIfNeeded()
+    const box = await last.boundingBox()
+    assert.ok(box.y >= 0 && box.y + box.height <= 400, JSON.stringify(box))
+    assert.equal(await page.evaluate(() => window.scrollY), 1000)
+  })
+
+  it('goes above the page in a narrow window', async () => {
+    await openPage('pen-tool-extras.html', { width: 800, height: 900 })
+    const menu = await menuBox()
+    const main = await page.locator('main').boundingBox()
+    assert.ok(menu.y + menu.height <= main.y + 1, `menu ends at ${menu.y + menu.height}, the page starts at ${main.y}`)
+  })
+
+  for (const width of [1600, 1280, 940, 800, 500]) {
+    it(`cuts no name off and does not widen the page at ${width} px`, async () => {
+      await openPage('logic-masters-puzzle-preview.html', { width, height: 900 })
+      const cut = await page.locator('.menu a').evaluateAll((all) => {
+        const menu = document.querySelector('.menu').getBoundingClientRect()
+        return all.filter((a) => {
+          const text = document.createRange()
+          text.selectNodeContents(a)
+          const [t, box] = [text.getBoundingClientRect(), a.getBoundingClientRect()]
+          return t.right > box.right + 1 || t.bottom > box.bottom + 1 || box.right > menu.right
+        }).map((a) => a.textContent)
+      })
+      assert.deepEqual(cut, [])
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), 'the page scrolls sideways')
+    })
+  }
+})

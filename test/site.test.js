@@ -6,8 +6,9 @@ const fs = require('node:fs')
 const path = require('node:path')
 
 const { RAW, pictureAddress, repoPicture, mapPictures, picturesOn } = require('../site-pages.js')
-const { scriptFiles, publishedScriptFiles, scriptName, DEV_SCRIPTS, HANDOVERS } = require('../script-registry.js')
+const { scriptFiles, publishedScriptFiles, scriptName, DEV_SCRIPTS } = require('../script-registry.js')
 const { headerField } = require('../userscript-header.js')
+const { MENU_ORDER, syncMenu } = require('../sync-menu.js')
 const SCRIPT_SUFFIX = '.user.js'
 const ROOT = path.join(__dirname, '..')
 const SITE_DIR = path.join(ROOT, 'site')
@@ -70,11 +71,18 @@ test('every picture the site loads is in a script folder of docs/research/ or in
 })
 
 // A handover (color-by-digit.user.js) is an old address kept so installed copies move on, and is never linked.
-// A dev script's entry is on this homepage too: build-site.js leaves it off the prod site.
-test('every script in the repo root has an install link on the homepage (Chris: no script is left off the site)', () => {
-  const home = scriptLinks(read(HOME))
-  for (const s of publishedScriptFiles()) assert.ok(home.includes(RAW + s), `${s} has no install link on site/${HOME}`)
-  for (const old of Object.keys(HANDOVERS)) assert.ok(!home.includes(RAW + old), `site/${HOME} links the handover ${old}`)
+// A dev script is on this homepage too: build-site.js leaves it off the prod site.
+test('every published script is one <link rel="alternate"> in the homepage head, and nothing else there is a script link (#1939)', () => {
+  const listed = [...headOf(HOME).matchAll(/^<link rel="alternate" href="([^"]*)">$/gm)].map(m => m[1])
+  assert.deepEqual([...listed].sort(), publishedScriptFiles().map(file => RAW + file))
+  assert.deepEqual(scriptLinks(read(HOME)), listed)
+})
+
+test('every page that does not only forward has the side menu as sync-menu.js writes it: node sync-menu.js has been run', () => {
+  for (const name of PAGES) {
+    const raw = fs.readFileSync(path.join(SITE_DIR, name), 'utf8')
+    assert.deepEqual(syncMenu(raw, name), { text: raw, problems: [] }, `site/${name}`)
+  }
 })
 
 test('the README script table lists no dev script', () => {
@@ -108,9 +116,9 @@ for (const name of PAGES) {
     for (const f of shots) assert.ok(tracked.includes(f), `site/${name} loads ${f}, which git does not track`)
   })
 
-  test(`${name} loads no script but the shared slideshow script`, () => {
+  test(`${name} loads no script but ${name === HOME ? 'the divider\'s' : 'the shared slideshow script'}`, () => {
     const scripts = [...page.matchAll(/<script\b[^>]*>/gi)].map(m => m[0])
-    for (const tag of scripts) assert.equal(tag, '<script src="slides.js">')
+    for (const tag of scripts) assert.equal(tag, `<script src="${name === HOME ? 'homepage.js' : 'slides.js'}">`)
     assert.doesNotMatch(page, /<script\b[^>]*>\s*[^<\s]/i, 'a script tag holds code')
   })
 
@@ -187,26 +195,20 @@ const DETAIL_PAGES = [
 ]
 
 for (const { page: file, script, name } of DETAIL_PAGES) {
-  test(`the homepage links to the ${name} details page`, () => {
-    assert.ok(siteLinks(read(HOME)).includes(file), `site/${HOME} has no relative link to ${file}`)
-  })
-
-  test(`${file} links back to the homepage and carries the ${name} install link`, () => {
+  test(`${file} carries the ${name} install link and ends with the footer`, () => {
     const page = read(file)
-    assert.ok(siteLinks(page).includes(HOME), `site/${file} has no relative link back to ${HOME}`)
     assert.ok(scriptLinks(page).includes(RAW + script + SCRIPT_SUFFIX), `site/${file} has no ${name} install link`)
-    const footer = /<(p|footer)>((?:(?!<\/\1>)[\s\S])*)<\/\1>\s*(?:<script src="slides\.js"><\/script>\s*)?<\/body>/.exec(page)
+    const footer = /<footer>((?:(?!<\/footer>)[\s\S])*)<\/footer>\s*<\/main>\s*<\/div>\s*(?:<script src="slides\.js"><\/script>\s*)?<\/body>/.exec(page)
     assert.ok(footer, `site/${file} ends with no footer`)
-    assert.ok(footer[2].includes('href="index.html"'), `site/${file}'s footer has no link back to ${HOME}`)
-    assert.ok(footer[2].includes('href="https://github.com/chinstrap45/sudokupad-scripts"'), `site/${file}'s footer has no link to the source`)
-    assert.ok(footer[2].includes('Source on GitHub</a> &middot; <a href="changelog.html">Changelog</a>'), `site/${file}'s footer has no Changelog link beside the source link`)
+    assert.ok(footer[1].includes('href="https://github.com/chinstrap45/sudokupad-scripts"'), `site/${file}'s footer has no link to the source`)
+    assert.ok(footer[1].includes('Source on GitHub</a> &middot; <a href="changelog.html">Changelog</a>'), `site/${file}'s footer has no Changelog link beside the source link`)
   })
 }
 
-// #1537: install help and the can-break warning are on one page, which the homepage intro, every card and every details page link.
-// None of them repeats its text, but for the homepage intro's one can-break sentence (#1776).
+// #1537: install help and the can-break warning are on one page, which the homepage and every details page link.
+// None of them repeats its text, but for the homepage's one can-break sentence (#1776).
 const TROUBLE_HREF = 'href="troubleshooting.html"'
-// Phrases of the troubleshooting page that no other page says (#1537), but for the can-break one in the homepage intro (#1776).
+// Phrases of the troubleshooting page that no other page says (#1537), but for the can-break one on the homepage (#1776).
 const TROUBLE_TEXT = {
   allow: /Allow User Scripts/,
   developer: /Developer mode/,
@@ -224,25 +226,25 @@ const TROUBLE_TEXT = {
 test('the README, the homepage and the troubleshooting page name Chrome and Firefox on desktop, and the Allow User Scripts switch as Chrome\'s alone', () => {
   const readme = fs.readFileSync(path.join(__dirname, '..', 'README.md'), 'utf8')
   assert.match(readme, /^\*\*Desktop only:\*\* the scripts are supported in Chrome and Firefox\. In Chrome, .*"Allow User Scripts".* Firefox needs no such switch\.$/m)
-  assert.match(plain(read(HOME)), /Needs Tampermonkey, in Chrome or Firefox on desktop\./)
+  assert.match(plain(read(HOME)), /need Tampermonkey, in Chrome or Firefox on desktop\./)
   assert.match(plain(read(TROUBLE)), /Not supported: desktop only\. The scripts are supported in Chrome and Firefox\./)
   const install = read(TROUBLE).match(/<h2 id="install">[^<]*<\/h2>\s*<p>([\s\S]*?)<\/p>/)[1]
   assert.match(plain(install), /In Chrome, Tampermonkey needs its "Allow User Scripts" switch on.*Firefox needs no such switch\./)
 })
 
-test(`${TROUBLE} warns that the scripts can break, and links back to the homepage`, () => {
+test(`${TROUBLE} warns that the scripts can break`, () => {
   assert.match(plain(read(TROUBLE)), /\bbreak\b/i, `site/${TROUBLE} does not warn that the scripts can break`)
-  assert.ok(siteLinks(read(TROUBLE)).includes(HOME), `site/${TROUBLE} has no link back to ${HOME}`)
 })
 
 // #1537 (Chris): one page holds the install help and the full warning, and no page has a warning box.
-// The homepage intro also says in one sentence that the scripts can break (#1776, Chris).
+// The homepage also says in one sentence that the scripts can break (#1776, Chris).
+const HELP = /<p class="help">([\s\S]*?)<\/p>/
 test(`every page but ${TROUBLE} links it, and none repeats its text`, () => {
   for (const name of PAGES.filter(f => f !== TROUBLE)) {
     const page = read(name)
     assert.ok(page.includes(TROUBLE_HREF), `site/${name} does not link ${TROUBLE}`)
     for (const [what, re] of Object.entries(TROUBLE_TEXT)) {
-      const said = name === HOME && what === 'canBreak' ? page.replace(/<p class="lede">[\s\S]*?<\/p>/, '') : page
+      const said = name === HOME && what === 'canBreak' ? page.replace(HELP, '') : page
       assert.doesNotMatch(plain(said), re, `site/${name} repeats the ${what} help of ${TROUBLE}`)
     }
     assert.ok(!plain(page).includes(SETTINGS_SENTENCE), `site/${name} repeats the settings help of ${TROUBLE}`)
@@ -250,9 +252,8 @@ test(`every page but ${TROUBLE} links it, and none repeats its text`, () => {
   }
 })
 
-test(`${HOME}'s intro says the scripts can break, in a link to ${TROUBLE} (#1776)`, () => {
-  const lede = read(HOME).match(/<header class="banner">[\s\S]*?<p class="lede">([\s\S]*?)<\/p>/)[1]
-  assert.match(lede, new RegExp(`<a ${TROUBLE_HREF}>[^<]*\\bbreak\\b[^<]*</a>`), `site/${HOME}'s intro does not say the scripts can break`)
+test(`${HOME} says the scripts can break, in a link to ${TROUBLE} (#1776)`, () => {
+  assert.match(read(HOME).match(HELP)[1], new RegExp(`<a ${TROUBLE_HREF}>[^<]*\\bbreak\\b[^<]*</a>`))
 })
 
 test('every details page links it beside its Install button', () => {
@@ -261,19 +262,25 @@ test('every details page links it beside its Install button', () => {
   }
 })
 
-test(`${HOME} opens with the title sticker: the title, ChinStrap's Puzzle Scripts, then the intro as its subtitle and the smaller AI credit`, () => {
+test(`${HOME} is an overview: a headline and one line, the board without and with scripts, the help, then the smaller AI credit (#1939)`, () => {
   const home = read(HOME)
-  const m = home.match(/<body>\s*<header class="banner">\s*<h1>([^<]*)<\/h1>\s*<p class="lede">([\s\S]*?)<\/p>\s*<p class="credit">([^<]*)<\/p>\s*<\/header>/)
-  assert.ok(m, `site/${HOME} does not open with a <header class="banner"> holding the <h1>, then the lede, then the credit`)
-  const rem = (text, selector) => Number(text.match(new RegExp(`\\n\\s*\\${selector} \\{[^}]*font-size: ([\\d.]+)rem`))?.[1])
-  assert.ok(rem(STYLE(), '.banner .credit') < rem(home, '.banner .lede'), 'the credit is not set smaller than the intro')
-  assert.doesNotMatch(home, /\.credit\b[^{}<]*\{/, `site/${HOME} styles the credit itself, over the size style.css gives it`)
-  assert.equal(m[1], "ChinStrap's Puzzle Scripts")
-  assert.match(m[2], /<a href="https:\/\/sudokupad\.app">SudokuPad<\/a>/)
-  assert.match(m[2], /<a href="https:\/\/www\.tampermonkey\.net\/">Tampermonkey<\/a>/)
+  const at = ['<main class="overview">', '<h1>', '<p class="lede">', '<div class="compare"', '<p class="pick">', '<p class="help">', '<p class="credit">', '<footer>'].map(marker => { assert.equal(home.split(marker).length, 2, marker); return home.indexOf(marker) })
+  assert.deepEqual(at, [...at].sort((a, b) => a - b))
   assert.match(home, /<title>ChinStrap's Puzzle Scripts<\/title>/)
-  // #1537 (Chris): the homepage never carries these again.
-  assert.doesNotMatch(home, /class="(?:warning|footnote|needs)"/, 'the box, the footnote and the requirements paragraph are on the troubleshooting page now')
+  assert.match(home, /<a href="https:\/\/www\.tampermonkey\.net\/">Tampermonkey<\/a>/)
+  assert.match(home, /\.overview \.credit \{ font-size: \.85rem; \}/)
+  // Each script's page has these (#1939), and the troubleshooting page the warning box and its text (#1537, Chris).
+  assert.doesNotMatch(home, /class="(?:row|slideshow|install|warning)\b/)
+})
+
+test(`${HOME}'s divider compares two pictures of one size, starts left of the middle and has a name`, () => {
+  const compare = read(HOME).match(/<div class="compare" style="--at: (\d+)%">([\s\S]*?)<\/div>/)
+  assert.ok(Number(compare[1]) > 0 && Number(compare[1]) < 50, `it starts at ${compare[1]}%`)
+  const pair = imgs(compare[2])
+  assert.deepEqual(pair.flatMap(screenshots), ['docs/research/site/site-homepage-without.png', 'docs/research/site/site-homepage-with.png'])
+  const [without, withScripts] = pair.map(img => assertDeclaredAtFileShape(img, screenshots(img)[0], img))
+  assert.deepEqual(without, withScripts)
+  assert.match(compare[2], new RegExp(`<input type="range" min="0" max="100" value="${compare[1]}" [^>]*aria-label="[^"]+">`))
 })
 
 // Chris ruled dark mode out of the site (#808): it is light only, whatever the browser asks for.
@@ -321,24 +328,9 @@ test(`${DETAILS} has no picture inside its feature grid, and no figure but the p
   assert.equal(imgs(page).length, SOURCE['pen-tool-extras'].slides.length + 1, 'the page has the slides and the pen panel picture')
 })
 
-// One row per script, in this order, each script's file named for its shown name; Details only where a details page exists.
-const ROWS = [
-  ['Pen Tool Extras', DETAILS], ['Text Anywhere', DRAW], ['Auto Color Cells', CBD], ['Dark Page', DARK], ['Auto Rules Resizer', RESIZER], ['UI Tweaks', TWEAKS], ['Adjustable Grid Labels', LABELS], ['Puzzle History', HISTORY], ['Logic Masters Puzzle Preview', PREVIEW], ['Logic Masters List Tools', LISTS], ['Penpa+ Redirect', PENPA]
-]
-const rowsOf = html => html.split(/<section class="row"(?: id="[^"]*")?>/).slice(1)
-
-test(`${HOME} has one row per script in order, each with an Install button beside its Details link where there is one`, () => {
-  const rows = rowsOf(read(HOME))
-  assert.deepEqual(rows.map(r => (r.match(/<h2>([^<]*)<\/h2>/) || [])[1]), ROWS.map(([n]) => n))
-  rows.forEach((row, i) => {
-    const [name, details] = ROWS[i]
-    assert.match(row, new RegExp(`<p class="actions"><a class="install" href="${literal(RAW + fileOf(name))}">Install<span class="visually-hidden"> ${literal(name)}</span></a>${details ? `<a href="${details}">Details &rarr;</a>` : ''}<a class="trouble" ${TROUBLE_HREF}>Troubleshooting</a></p>`), name)
-  })
-})
-
 // #1731: an installed script's homepage link in Tampermonkey opens the page about that script.
 test('a script with a details page names it as its @homepageURL', () => {
-  for (const [name, details] of ROWS.filter(([, details]) => details)) {
+  for (const { page: details, name } of DETAIL_PAGES) {
     const source = fs.readFileSync(path.join(ROOT, fileOf(name)), 'utf8')
     assert.equal(headerField(source, 'homepageURL'), `https://chinstrap45.github.io/sudokupad-scripts/${details}`, name)
   }
@@ -355,54 +347,27 @@ test('the Install button is styled once, in style.css, and shared by every page'
   }
 })
 
-test(`${HOME}'s other rows show one picture and no pager`, () => {
-  for (const row of rowsOf(read(HOME)).filter(r => !r.includes('<h2>Text Anywhere</h2>') && !r.includes('<h2>Pen Tool Extras</h2>') && !r.includes('<h2>Auto Color Cells</h2>') && !r.includes('<h2>Adjustable Grid Labels</h2>'))) {
-    assert.equal(imgs(row).length, 1)
-    assert.doesNotMatch(row, /slide-caption|slideshow/)
-  }
-})
-
-// penpa-edit's Settings links the homepage at this address.
-test(`${HOME} has the Penpa+ Redirect entry under id="penpa-redirect"`, () => {
-  const home = read(HOME)
-  assert.equal((home.match(/id="penpa-redirect"/g) || []).length, 1)
-  assert.match(home, /<section class="row" id="penpa-redirect">(?:(?!<\/section>)[\s\S])*<h2>Penpa\+ Redirect<\/h2>/)
-})
-
-test('the homepage entry, the details page and the README name both Penpa+ sites the script runs on', () => {
-  const row = rowsOf(read(HOME)).find(r => r.includes('<h2>Penpa+ Redirect</h2>'))
+test('the details page and the README name both Penpa+ sites the script runs on', () => {
   const readme = README.split('\n').find(line => line.startsWith('| Penpa+ Redirect |'))
-  for (const text of [row, read(PENPA), readme]) {
+  for (const text of [read(PENPA), readme]) {
     for (const site of ['swaroopg92.github.io/penpa-edit/', 'zwegner.github.io/penpa-edit/']) assert.ok(text.includes(site), `${site} is not in: ${plain(text)}`)
   }
 })
 
-test(`${HOME} splits its rows into a SudokuPad group (the SudokuPad scripts) and an Other group (the Logic Masters scripts, Penpa+ Redirect)`, () => {
-  const html = read(HOME)
-  const groups = [...html.matchAll(/<h2 class="group">([^<]*)<\/h2>([\s\S]*?)(?=<h2 class="group">|<footer>)/g)].map(m => [m[1], rowsOf(m[2]).map(r => r.match(/<h2>([^<]*)<\/h2>/)[1])])
-  assert.deepEqual(groups, [
-    ['SudokuPad', ['Pen Tool Extras', 'Text Anywhere', 'Auto Color Cells', 'Dark Page', 'Auto Rules Resizer', 'UI Tweaks', 'Adjustable Grid Labels', 'Puzzle History']],
-    ['Other', ['Logic Masters Puzzle Preview', 'Logic Masters List Tools', 'Penpa+ Redirect']]
-  ])
-})
-
 // Each slideshow's pictures, alt text and captions live once, in site/slideshows.json; `node sync-slides.js` writes them into the pages.
-const { SHOWS: SOURCE, slidesOn, syncText, escape: escapeHtml } = require('../sync-slides.js')
+const { SHOWS: SOURCE, syncText, escape: escapeHtml } = require('../sync-slides.js')
 const SHOWS = [
   { heading: 'Auto Color Cells', page: CBD, id: 'auto-color-cells' },
   { heading: 'Pen Tool Extras', page: DETAILS, id: 'pen-tool-extras' },
   { heading: 'Text Anywhere', page: DRAW, id: 'text-anywhere' },
   { heading: 'Adjustable Grid Labels', page: LABELS, id: 'adjustable-grid-labels' },
-  // A details page's slideshow that the homepage does not show: its card keeps one picture (#1938).
-  { heading: 'Dark Page', page: DARK, id: 'dark-page', detailsOnly: true },
-  { heading: 'UI Tweaks', page: TWEAKS, id: 'ui-tweaks', detailsOnly: true },
-  { heading: 'Logic Masters List Tools', page: LISTS, id: 'logic-masters-list-tools', detailsOnly: true }
+  { heading: 'Dark Page', page: DARK, id: 'dark-page' },
+  { heading: 'UI Tweaks', page: TWEAKS, id: 'ui-tweaks' },
+  { heading: 'Logic Masters List Tools', page: LISTS, id: 'logic-masters-list-tools' }
 ]
 
 const showOf = html => html.split('<div class="slideshow">')[1].split(/<h2>What it adds<\/h2>|<\/section>/)[0]
-const homeShow = heading => showOf(rowsOf(read(HOME)).find(r => r.includes(`<h2>${heading}</h2>`)))
-
-// Text Anywhere's details page has a second slideshow, of one note before and after, which the homepage does not show.
+// Text Anywhere's details page has a second slideshow, of one note before and after.
 const FORMATTING = 'text-anywhere-formatting'
 
 test('slideshows.json names exactly the slideshows the site shows', () => {
@@ -419,52 +384,43 @@ const assertSlides = (dir, slides) => {
   }
 }
 
-for (const { heading, page: file, id, detailsOnly } of SHOWS) {
+for (const { heading, page: file, id } of SHOWS) {
   const { dir, slides } = SOURCE[id]
-  const lead = SOURCE[id].lead ? ' and a lead' : ''
-  test(`slideshows.json's ${heading} is ${slides.length} slides${lead}, each a picture of a file that exists with alt text and a caption`, () => {
-    assertSlides(dir, slidesOn(SOURCE[id], HOME))
+  test(`slideshows.json's ${heading} is ${slides.length} slides, each a picture of a file that exists with alt text and a caption`, () => {
+    assertSlides(dir, slides)
   })
 
-  for (const page of detailsOnly ? [file] : [HOME, file]) {
-    test(`${page} shows ${heading} as slideshows.json says: node sync-slides.js has been run`, () => {
-      const raw = fs.readFileSync(path.join(SITE_DIR, page), 'utf8')
-      assert.match(raw, new RegExp(`<!-- slideshow:${id} -->`), `${page} has no <!-- slideshow:${id} --> block`)
-      assert.deepEqual(syncText(raw, page), { text: raw, problems: [] })
-    })
-  }
+  test(`${file} shows ${heading} as slideshows.json says: node sync-slides.js has been run`, () => {
+    const raw = fs.readFileSync(path.join(SITE_DIR, file), 'utf8')
+    assert.match(raw, new RegExp(`<!-- slideshow:${id} -->`), `${file} has no <!-- slideshow:${id} --> block`)
+    assert.deepEqual(syncText(raw), { text: raw, problems: [] })
+  })
 
   const animated = slides.filter(s => s.animation)
   if (animated.length) {
-    test(`${heading}'s animated slides each have a tracked WebP and a tracked still PNG, both on ${file} and ${HOME}`, () => {
-      const pages = (detailsOnly ? [file] : [HOME, file]).map((page) => [page, fs.readFileSync(path.join(SITE_DIR, page), 'utf8')])
+    test(`${heading}'s animated slides each have a tracked WebP and a tracked still PNG, both on ${file}`, () => {
+      const raw = fs.readFileSync(path.join(SITE_DIR, file), 'utf8')
       for (const { picture, animation } of animated) {
         assert.match(animation, /\.webp$/, `${animation} is not a WebP`)
         const tracked = execFileSync('git', ['ls-files', '--', dir + animation, dir + picture], { cwd: ROOT, encoding: 'utf8' }).split('\n')
         assert.deepEqual(tracked.filter(Boolean).sort(), [dir + animation, dir + picture].sort(), `${animation} and ${picture} must both be tracked`)
-        for (const [page, raw] of pages) {
-          assert.ok(raw.includes(`srcset="${pictureAddress(dir + animation)}"`), `${page} has no <source> for ${animation}`)
-          assert.ok(raw.includes(`src="${pictureAddress(dir + picture)}"`), `${page} has no still ${picture}`)
-        }
+        assert.ok(raw.includes(`srcset="${pictureAddress(dir + animation)}"`), `${file} has no <source> for ${animation}`)
+        assert.ok(raw.includes(`src="${pictureAddress(dir + picture)}"`), `${file} has no still ${picture}`)
       }
-      for (const [page, raw] of pages) {
-        assert.equal(raw.split(`srcset="${pictureAddress(dir)}`).length - 1, animated.length, `${page} has one WebP <source> per animated slide`)
-      }
+      assert.equal(raw.split(`srcset="${pictureAddress(dir)}`).length - 1, animated.length, `${file} has one WebP <source> per animated slide`)
     })
   }
 
-  if (detailsOnly) continue
-  test(`${HOME}'s ${heading} slides each declare the size of their file`, () => {
-    const onHome = slidesOn(SOURCE[id], HOME)
-    const shown = imgs(homeShow(heading))
-    assert.equal(shown.length, onHome.length)
-    shown.forEach((img, i) => assertDeclaredAtFileShape(img, `${dir}${onHome[i].picture}`, onHome[i].picture))
+  test(`${file}'s ${heading} slides each declare the size of their file`, () => {
+    const shown = imgs(showOf(read(file)))
+    assert.equal(shown.length, slides.length)
+    shown.forEach((img, i) => assertDeclaredAtFileShape(img, `${dir}${slides[i].picture}`, slides[i].picture))
   })
 }
 
 const assertSectionsInOrder = (file, markers) => {
   const page = read(file)
-  assert.match(page, /<body class="details">/)
+  assert.match(page, /<main class="details">/)
   assert.match(page, /<script src="slides\.js"><\/script>/)
   const order = markers.map(marker => { const i = page.indexOf(marker); assert.notEqual(i, -1, `site/${file} lacks ${marker}`); return i })
   assert.deepEqual(order, [...order].sort((a, b) => a - b))
@@ -521,7 +477,7 @@ for (const [page, picture] of ANNOTATED) {
   })
 }
 
-const shared = ({ page, script, name, homePicture }) => {
+const shared = ({ page, name }) => {
   test(`${page} has no picture inside its feature grid`, () => {
     const grid = featureGrid(page)
     assert.deepEqual(imgs(grid), [])
@@ -531,7 +487,7 @@ const shared = ({ page, script, name, homePicture }) => {
   test(`every ${name} picture the site links is in the repo and named by a screenshot script in docs/research/`, () => {
     const research = path.join(ROOT, 'docs', 'research')
     const scripts = /** @type {string[]} */ (fs.readdirSync(research, { recursive: true })).filter(f => f.endsWith('-screenshot.mjs')).map(f => fs.readFileSync(path.join(research, f), 'utf8'))
-    const found = [...screenshots(read(page)), ...screenshots(read(HOME)).filter(t => t.endsWith(homePicture))]
+    const found = screenshots(read(page))
     assert.ok(found.length > 0, `no ${name} pictures found`)
     for (const shot of found) {
       assert.ok(fs.existsSync(path.join(ROOT, shot)), `${shot} is not in the repo`)
@@ -621,7 +577,7 @@ test("the slides' five pen colors are far from SudokuPad's nine", () => {
 test(`${DRAW} shows one note, every style, as a slideshow of files that exist, each with alt text and a caption`, () => {
   const raw = fs.readFileSync(path.join(SITE_DIR, DRAW), 'utf8')
   assert.match(raw, new RegExp(`<h2>One note, every style</h2>\\s*<!-- slideshow:${FORMATTING} -->`), `site/${DRAW} has no <!-- slideshow:${FORMATTING} --> block under <h2>One note, every style</h2>`)
-  assert.deepEqual(syncText(raw, DRAW), { text: raw, problems: [] })
+  assert.deepEqual(syncText(raw), { text: raw, problems: [] })
   const { dir, slides } = SOURCE[FORMATTING]
   assertSlides(dir, slides)
 })
@@ -633,37 +589,13 @@ test('the README has a Text Anywhere row with Details and Install links', () => 
 
 shared({
   page: DRAW,
-  script: 'text-anywhere',
-  name: 'Text Anywhere',
-  homePicture: 'text-anywhere-lead.png'
+  name: 'Text Anywhere'
 })
 
 shared({
   page: CBD,
-  script: 'auto-color-cells',
-  name: 'Auto Color Cells',
-  homePicture: 'auto-color-cells-lead.png'
+  name: 'Auto Color Cells'
 })
-
-// #1516: a card's first picture is the script's result, in the 16:10 of the homepage's slide frame, so it fills the frame.
-const RESULTS = [
-  ['Pen Tool Extras', 'pen-tool-extras/pen-tool-extras-lead.png'],
-  ['Text Anywhere', 'text-anywhere/text-anywhere-lead.png'],
-  ['Auto Color Cells', 'auto-color-cells/auto-color-cells-lead.png'],
-  ['Dark Page', 'dark-page/dark-page-split.png'],
-  ['UI Tweaks', 'ui-tweaks/ui-tweaks.png'],
-  ['Auto Rules Resizer', 'auto-rules-resizer/auto-rules-resizer.png'],
-  ['Adjustable Grid Labels', 'adjustable-grid-labels/adjustable-grid-labels-lead.png']
-]
-for (const [name, picture] of RESULTS) {
-  test(`${HOME}'s ${name} card opens on its result picture, which fills the 16:10 frame`, () => {
-    const [first] = imgs(rowsOf(read(HOME)).find(r => r.includes(`<h2>${name}</h2>`)))
-    const file = `docs/research/${picture}`
-    assert.deepEqual(screenshots(first), [file])
-    const [width, height] = assertDeclaredAtFileShape(first, file, name)
-    assert.equal(width / height, 16 / 10, `${file} is ${width} by ${height}`)
-  })
-}
 
 // The details-page frame is as tall as its tallest slide, so a slideshow whose slides differ in shape leaves empty bands; the live test checks the fit itself.
 for (const { heading, page: file } of SHOWS) {
@@ -673,7 +605,7 @@ for (const { heading, page: file } of SHOWS) {
   })
 }
 
-// #1108: one summary per script, the same in the README row, the script's @description, the homepage card and the details page.
+// #1108: one summary per script, the same in the README row, the script's @description and the details page.
 const README = fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8')
 const SUMMARY_SCRIPTS = [
   { name: 'Pen Tool Extras', details: DETAILS },
@@ -690,20 +622,10 @@ const readmeRow = name => {
   assert.ok(row, `the README has no ${name} row`)
   return row[1].replace(/ \[Details\]\([^)]*\)$/, '')
 }
-const cardOf = name => {
-  const row = rowsOf(read(HOME)).find(r => r.includes(`<h2>${name}</h2>`))
-  assert.ok(row, `site/${HOME} has no ${name} card`)
-  return plain(row.match(/<h2>[^<]*<\/h2>\s*<p>([\s\S]*?)<\/p>/)[1])
-}
-
 for (const { name, details } of [...SUMMARY_SCRIPTS, { name: 'Logic Masters Puzzle Preview', details: PREVIEW }]) {
   test(`${name}'s README row says its @description`, () => {
     assert.equal(readmeRow(name), descriptionOf(name))
   })
-  test(`${name}'s homepage card opens with its @description`, () => {
-    assert.ok(cardOf(name).startsWith(descriptionOf(name)), `the card says: ${cardOf(name)}`)
-  })
-  if (!details) continue
   test(`${details}'s intro is ${name}'s @description`, () => {
     const lede = read(details).match(/<p class="lede">([\s\S]*?)<\/p>/)
     assert.ok(lede, `site/${details} has no lede`)
@@ -712,13 +634,13 @@ for (const { name, details } of [...SUMMARY_SCRIPTS, { name: 'Logic Masters Puzz
 }
 
 // The README (this repo's published-to-prod scripts) lists no dev script.
-const homeNames = () => rowsOf(read(HOME)).map(r => r.match(/<h2>([^<]*)<\/h2>/)[1])
-const homeOrder = () => homeNames().filter(n => !DEV_SCRIPTS.includes(fileOf(n)))
-test("the README's table and its script notes follow the homepage's order", () => {
+const menuNames = MENU_ORDER.map(scriptName)
+const menuProdNames = MENU_ORDER.filter(file => !DEV_SCRIPTS.includes(file)).map(scriptName)
+test("the README's table and its script notes follow the side menu's order", () => {
   const table = [...README.matchAll(/^\| ([^|]*?) \| .* \| \[Install\]\(/gm)].map(m => m[1]).filter(n => n !== 'Script')
-  assert.deepEqual(table.filter(n => homeOrder().includes(n)), homeOrder())
+  assert.deepEqual(table.filter(n => menuProdNames.includes(n)), menuProdNames)
   const notes = [...README.matchAll(/^### (.*)$/gm)].map(m => m[1])
-  assert.deepEqual(notes, homeNames().filter(n => notes.includes(n)))
+  assert.deepEqual(notes, menuNames.filter(n => notes.includes(n)))
   assert.ok(notes.length > 0, 'the README has script notes')
 })
 
@@ -726,24 +648,18 @@ test("Pen Tool Extras' README Details link goes to its site page", () => {
   assert.match(README, /^\| Pen Tool Extras \| .*\[Details\]\(https:\/\/chinstrap45\.github\.io\/sudokupad-scripts\/pen-tool-extras\.html\)/m)
 })
 
-// Spec #1071: the settings help is said once, so no homepage card repeats that a dialog has Restore defaults.
-test(`${HOME} and its cards never say Restore defaults`, () => {
+// Spec #1071: the settings help is said once.
+test(`${HOME} never says Restore defaults`, () => {
   assert.doesNotMatch(plain(read(HOME)), /Restore defaults/)
-  for (const { name } of SUMMARY_SCRIPTS) assert.doesNotMatch(cardOf(name), /Restore defaults/, `the ${name} card repeats Restore defaults`)
-  for (const name of ['Dark Page', 'Auto Rules Resizer', 'UI Tweaks']) {
-    assert.doesNotMatch(plain(rowsOf(read(HOME)).find(r => r.includes(`<h2>${name}</h2>`))), /Restore defaults/, `the ${name} row repeats Restore defaults`)
-  }
 })
 
-test(`${HOME}'s footer never names Claude: the header holds the AI credit (#1746)`, () => {
+test(`${HOME}'s footer never names Claude: the overview holds the AI credit (#1746)`, () => {
   assert.doesNotMatch(plain(read(HOME).match(/<footer>([\s\S]*?)<\/footer>/)[1]), /Claude/)
 })
 
 const DISCORD = 'https://discord.com/users/184770560356646923'
-test('the homepage, every details page\'s footer and the troubleshooting page\'s footer link Discord, and the README says how to reach Chris', () => {
-  // The homepage's contact line is a sticker above its footer.
-  assert.ok(targets(read(HOME)).includes(DISCORD), `site/${HOME} does not link Discord`)
-  for (const name of [...DETAIL_CONTENT, TROUBLE]) {
+test('the footers of the homepage, every details page and the troubleshooting page link Discord, and the README says how to reach Chris', () => {
+  for (const name of [HOME, ...DETAIL_CONTENT, TROUBLE]) {
     const footer = read(name).match(/<footer>([\s\S]*?)<\/footer>/)[1]
     assert.ok(footer.includes(`href="${DISCORD}"`), `site/${name}'s footer does not link Discord`)
   }
@@ -776,7 +692,7 @@ test('site/, the README and GLOSSARY.md spell gray with an a, name the Text Anyw
 
 test(`${HOME} and ${TROUBLE} link changelog.html, and each details page links changelog.html#<its script> (#1763)`, () => {
   const footer = read(HOME).match(/<footer>([\s\S]*?)<\/footer>/)[1]
-  assert.ok(footer.includes('Source on GitHub</a> · <a href="changelog.html">Changelog</a>'), `${HOME}'s footer has no Changelog link beside the source link (Chris, 2026-12-19)`)
+  assert.ok(footer.includes('Source on GitHub</a> &middot; <a href="changelog.html">Changelog</a>'), `${HOME}'s footer has no Changelog link beside the source link (Chris, 2026-12-19)`)
   assert.ok(read(TROUBLE).match(/<footer>([\s\S]*?)<\/footer>/)[1].includes('Source on GitHub</a> &middot; <a href="changelog.html">Changelog</a>'), `${TROUBLE}'s footer has no Changelog link beside the source link`)
   for (const page of PAGES.filter(f => f !== HOME && f !== TROUBLE)) {
     const stem = page.replace(/\.html$/, '')
@@ -784,11 +700,15 @@ test(`${HOME} and ${TROUBLE} link changelog.html, and each details page links ch
   }
 })
 
-// #1891: Puzzle History's card leads with the list, in words and in its picture.
-test("Puzzle History's card leads with the list and its picture, the backup follows", () => {
-  const row = rowsOf(read(HOME)).find(r => r.includes('<h2>Puzzle History</h2>'))
-  assert.match(read(HOME), /<section class="row" id="puzzle-history">/)
-  assert.match(cardOf('Puzzle History'), /^A list of the puzzles you have played/)
-  assert.match(row, /src="\.\.\/docs\/research\/puzzle-history\/puzzle-history-list\.png"/)
-  assert.ok(row.indexOf('list of the puzzles') < row.indexOf('backup'), 'the list comes before the backup')
+// #1891: Puzzle History leads with the list, in words and in its picture.
+test("Puzzle History's page leads with the list and its picture, the backup follows", () => {
+  const page = read(HISTORY)
+  assert.match(page, /<p class="lede">A list of the puzzles you have played[^<]*backup/)
+  assert.match(imgs(page)[0], /src="\.\.\/docs\/research\/puzzle-history\/puzzle-history-list\.png"/)
+})
+
+// Bold words inside a feature's text run on in their line.
+test("only a feature's name is set as a block of its own (#1939)", () => {
+  assert.match(STYLE(), /\.features li > strong \{ display: block;/)
+  assert.doesNotMatch(STYLE(), /\.features strong/)
 })

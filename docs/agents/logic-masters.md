@@ -7,7 +7,7 @@ Read this before you change `logic-masters-puzzle-preview.user.js`, `logic-maste
   (`logic-masters-list-tools.user.js`) run on logic-masters.de, not SudokuPad. Puzzle Preview's first version is juggler's,
   published here with their permission (Chris, 2026-11-21).
 - **The registry**: `OTHER_SITE_SCRIPTS` in `script-registry.js` keeps them out of every loop over SudokuPad's scripts
-  (`scriptFiles()`), while the homepage (only the dev site's for a `DEV_SCRIPTS` script, #1348) and version checks still cover them
+  (`scriptFiles()`), while the site (only the dev site's for a `DEV_SCRIPTS` script, #1348) and version checks still cover them
   (`publishedScriptFiles()`).
 - **Puzzle History** also matches logic-masters.de, to save a puzzle page's difficulty for its puzzle list
   (`src/puzzle-history/logic-masters.js`): the picture `level1` to `level5` (PNG, in the site's `bilder` folder) when players have
