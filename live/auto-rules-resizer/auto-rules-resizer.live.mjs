@@ -1523,7 +1523,11 @@ describe('sizing kept per puzzle', { concurrency: false }, () => {
       await clickFont(plain.p, 1)
       assert.equal(await settle(() => fontPx(plain.p), plain.font + 1), plain.font + 1, 'one press, one px')
       await plain.p.waitForTimeout(600)
-      assert.equal(await fontPx(plain.p), plain.font + 1, 'the click that ends the press adds no step')
+      assert.equal(await fontPx(plain.p), plain.font + 1, 'no step after the press')
+      // The press moves the bar from under the pointer, so the click that ends it may land elsewhere: send one to the button as a mouse makes it (`detail` 1).
+      await plain.p.locator(FONT_BUTTON(1)).dispatchEvent('click', { detail: 1 })
+      await plain.p.waitForTimeout(300)
+      assert.equal(await fontPx(plain.p), plain.font + 1, 'the click that ends a press adds no second step')
       await plain.p.locator(FONT_BUTTON(1)).focus()
       await plain.p.keyboard.press('Enter')
       assert.equal(await settle(() => fontPx(plain.p), plain.font + 2), plain.font + 2, 'Enter, one px')
