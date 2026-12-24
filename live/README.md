@@ -6,7 +6,7 @@ debug one. It needs a Playwright Chromium: `npx playwright install chromium` onc
 `npm run test:live` and `npm run test:live:files -- <files>` (a run of some files) give every test a time limit (`--test-timeout` in `package.json`):
 a test that hangs on a promise that never settles fails there, and the watch reports it as a failed check. The limit is per test, so a hang that holds the
 process open (a timer, a hook that never returns) still needs a kill. Run live files through these scripts, never `node --test` directly.
-The full suite never runs in `npm test` or CI; the nightly watch runs it on GitHub (§ The daily watch). A worker and the controller run only the live files a change touches (§ The live gate).
+The full suite never runs in `npm test`: GitHub runs it on every pull request (§ The live gate) and every night (§ The daily watch).
 
 ## Time budgets (#1031)
 
@@ -15,60 +15,30 @@ therefore decides the test only when the run sets `LIVE_TIMING=1` (`TIMED` in `l
 regression in the time is a red check there and files the watch's bug. The watch runs the full suite every night. A merge check and a
 bare `npm run test:live` measure the time, print it as a diagnostic, and fail only when the result is wrong (the action's result still has to show within 30 s). Attack 78 is the one budget gated this way;
 attack 74's paste budget (`attacks-storage.live.mjs`) and Text Anywhere's frame budget (`text-anywhere-render.live.mjs`) still decide their tests everywhere.
-Text Anywhere's note Undo budget (`text-anywhere/text-anywhere-undo-timing.live.mjs`, #1577) is gated like attack 78: with a stack of 2,000 entries and 200 undo marks it times one Undo, one Redo, a selection drag (100 selections) and a reload, prints the four times on every run and fails past its budgets (250, 250, 500 and 5000 ms) only when `LIVE_TIMING=1`. There is no retry and no quarantine: nothing is
-skipped or rerun, so there is no list of either.
+Text Anywhere's note Undo budget (`text-anywhere/text-anywhere-undo-timing.live.mjs`, #1577) is gated like attack 78: with a stack of 2,000 entries and 200 undo marks it times one Undo, one Redo, a selection drag (100 selections) and a reload, prints the four times on every run and fails past its budgets (250, 250, 500 and 5000 ms) only when `LIVE_TIMING=1`. There is no quarantine: nothing is
+skipped, so there is no list. Only CI's `live` job runs a failed file again (§ The live gate).
 
-## The live gate (#1026)
+## The live gate (#2011)
 
-The full suite is no merge gate: on the shared box it is slow and fails on load timeouts that have nothing to do with the change. The nightly watch runs all of it (§ The daily watch).
-Before "PR up" the worker runs the live files the change touches, once (`AGENTS.md` § End-to-end seam says when the merge reruns them, and what a slice of a spec runs instead):
+CI runs every live file in Chromium on every pull request, a slice of a spec included, and on every push to `dev` (`.github/workflows/ci.yml`, job `live`); only a pull request
+that changes nothing but `docs/` and `*.md` files skips them. Wait for the check named `test`: it is red unless the unit tests and every part of `live` passed.
+
+- **Four parts**: `node live/run-live.mjs --part <k>/<n>` runs one part a runner. The files are split evenly by `live/file-seconds.json`, longest first; a file with no entry counts as the longest,
+  so a new `*.live.mjs` needs no edit anywhere. Each part's log has a `file seconds: {...}` line: when one part runs much longer than the others, merge the four lines of a green run into that file.
+- **A second run**: a file that fails is run once more on the same runner. If it then passes the part is green, and its log says `needed a second run: <file>: <checks>`.
+  The nightly watch has no second run, so it still files a flaky check (§ The daily watch).
+- **The recording** is made by each runner and kept nowhere, so a sudokupad.app that is down turns a pull request red.
+
+Before "PR up" a worker runs only the live files its branch adds or edits (`AGENTS.md` § End-to-end seam):
 
 ```
 npm run test:live:changed -- [--changed <ref>] [--list]
 ```
 
-`live/changed.mjs` (tested in `npm test`) takes the paths the branch changed against `<ref>` (default `origin/dev`, where work lands, or `origin/main` in a
-clone with no `origin/dev`; committed, edited and untracked) and selects, for each (#1932):
+`<ref>` is `origin/dev` when left out. `--list` prints the files and runs none. A change to what a script does on purpose also changes the live tests that check the old behavior:
+find them by searching `live/`, or read them off the red CI run.
 
-- a `*.live.mjs`: itself;
-- a root `*.user.js`: `live/<script name>/*.live.mjs`, and nothing else: no top-level `live/*.live.mjs`, and no suite of another script that names or installs it;
-- a file under `src/<script name>/`: the same live files as that script's root `*.user.js`. A `lib/<name>.js` a script built from `src/` imports (directly or
-  through another module): the same for each such script, so a `lib/` edit with its rebuilt root files selects the folders of the scripts that import it and no more;
-- `site/`: `live/site-slideshow.live.mjs`;
-- `package.json` or `node-test.js`, which every live run goes through: `live/startup.live.mjs`, so one live file runs through the changed runner;
-- a file a live file names by a relative path in a string (`./x.mjs`, `../script-registry.js`, `createRequire(...)('../../src/<name>/<name>.js')`,
-  `new URL('./y.txt', import.meta.url)`): every live file that reaches it, through the files it loads in turn, **when at most 10 live files reach it**
-  (`HELPER_LIMIT`). A helper that more files reach (`live/session.mjs`, `live/board.mjs`, `live/page.mjs`, `live/all-scripts.mjs`, `live/scripts.mjs`,
-  `script-registry.js`, `lib/sudokupad.js`) selects none of them, and the printed line says `left out: <path>, imported by <k> live files`.
-  What it gives up: a helper change that breaks a suite nothing else in the change touches shows in the nightly watch, not before the PR
-  (Chris, 2026-12-23: the local selection ran most of the suite for an ordinary change).
-
-A path whose every changed line is a comment, in its old and new version, counts as unchanged: it selects nothing, widens nothing, and the printed line says
-`skipped, comment-only: <path>`. It is read by line, failing safe: a whole line that starts `//`, or is in a `/* */` that starts a line, is a comment, and a
-line holding code and a trailing comment is code. Only a `.js` or `.mjs` file and a `src/<script name>/header.txt` are read so. A userscript header is code
-except its `@version` and its `@description`, which changes nothing a page runs (#1993), and a `const VERSION = '...'` line (`var` in a built file)
-counts as its name only, so a comment-only edit under `src/`, a reworded description and the version bump the build makes to its root file select nothing.
-
-A path under `docs/`, `test/`, `.github/`, `hooks/`, `types/` or `lib/`, any `*.md`, a `live/` file no live file loads (`watch.mjs`, `look.mjs`, `fuzz/`), `LICENSE`,
-`.gitignore`, `build.js`, `sync-menu.js`, `sync-slides.js`, `site-pages.js`, `landing-ref.js`, `perf-baseline.json`, `changelog-history.json`, `typecheck.js`, `tsconfig.json` and
-`tsconfig.tools.json` touch no live file by themselves: their tests run in `npm test` and `npm run lint`. A `lib/` module a script imports still selects that script's files, as above.
-A path it cannot place widens the run to every live file, and says which path: `package-lock.json` (a new Playwright is a new Chromium), `.nvmrc`, a new top-level directory. Its last line says `(narrowed: <k> of <n> live files)` or `(widened: <path> ...)`, and an empty selection prints
-`no live file touched`, never nothing. A file it cannot read (anything but "no such file") stops it with the error. `--list` prints the files one per line and runs none. The run goes through `npm run test:live:files`, so it has the time limit and the width cap.
-A new `*.live.mjs` needs no edit anywhere: it is found by its name.
-
-**A slice of a spec** runs `npm run test:live:scripts -- --changed origin/spec-<n>` instead (`AGENTS.md` § End-to-end seam, #1698). It is `live/changed.mjs --whole-scripts`:
-a changed script (its root file, its `src/` folder or a `lib/` module it imports) selects every file of `live/<script name>/` and nothing else.
-Every other path widens and reports as above and selects every live file that reaches it, with no limit on how many (the 10-importer limit and the
-comment-only skip are the local gate's), and a script table selects the top-level live files.
-
-**It waits for load first** (#1332, Chris, 2026-12-01). The live waits that failed at merge (attack 78's `#control-pen`, the Clear all dialog) failed only at 1-minute load 16-33 on the 32-core box.
-Before it runs the files, `live/changed.mjs` waits (`live/load-wait.mjs`) until the 1-minute load average is under 8, polling every 15 s, and prints `load wait: ...` first.
-After 15 minutes it runs anyway and prints `load wait: ran anyway after 15.0 min, ...`: a run that did so says it in the PR comment that names the merge's skipped runs.
-The wait is `test:live:changed`'s alone, the worker's run before "PR up" included: `test:live:files` and `test:live` do not wait, so the nightly watch never does. `--list` waits for nothing.
-A tool call that kills a foreground command at 10 minutes (the Bash tool's ceiling) ends the wait with no test run: start `test:live:changed` as a background job (`job-run`).
-`--test-concurrency` stays at #1090's cap: the load is waited out, not scaled around.
-None of the files above loads the fuzz. GitHub runs `npm run test:fuzz:smoke` (§ The fuzz run) on a pull request that changes the
-harness or what it runs on (§ The pull-request fuzz smoke); it is no merge gate (`AGENTS.md` § End-to-end seam).
+GitHub runs `npm run test:fuzz:smoke` (§ The fuzz run) on a pull request that changes the harness or what it runs on (§ The pull-request fuzz smoke); it is no merge gate (`AGENTS.md` § End-to-end seam).
 
 ## Opening SudokuPad
 
@@ -523,7 +493,7 @@ here: they are the code under test, not the harness.
 
 ## The daily watch
 
-`npm run watch:live` (`live/watch.mjs`) runs the full live suite every night (#1026) on `dev`, where work lands (`watch.yml` checks that branch out, #1531), so a SudokuPad update that breaks a script, and a merge that ran only the files its change touched, show up as a bug and not when someone installs it. Its header comment is the full rule.
+`npm run watch:live` (`live/watch.mjs`) runs the full live suite every night (#1026) on `dev`, where work lands (`watch.yml` checks that branch out, #1531), so a SudokuPad update that breaks a script, a break only Firefox shows and a check that CI's second run let through show up as a bug and not when someone installs it. Its header comment is the full rule.
 SudokuPad is recorded again for every run (`LIVE_REFRESH=1`), since `?v=` may not move when its assets do, and nothing is kept between nights.
 A run with `XDG_CACHE_HOME` set moves the recording and Playwright's browser lookup alike, so `suiteEnv` pins `PLAYWRIGHT_BROWSERS_PATH` to `~/.cache/ms-playwright` for the suite (on Linux, unless it or npm's `playwright_browsers_path` is already set, which is how to point the watch at browsers installed under a moved `XDG_CACHE_HOME`).
 

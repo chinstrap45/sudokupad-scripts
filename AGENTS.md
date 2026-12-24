@@ -42,8 +42,7 @@ one file (the **A script built from `src/`** bullet), and shared code lives in `
   file other than in those lines. Never edit the root file: `test/build.test.js` fails, naming `npm run build`, when it is not what
   `src/` builds. The split rule is `CODING_STANDARDS.md` § Structure. `npm run lint` checks `src/` and ignores the root file; the type check
   reads `src/`, never the root file. The tests read `src/` too (`entryOf`, `ownCode` and `libsOf` of `script-registry.js`; `test/script-from-src.js` to run
-  a script), and only `test/build.test.js` checks that the root file exports what its entry file does. `live/changed.mjs` maps `src/<script name>/` and the `lib/` modules it
-  imports to that script's live files.
+  a script), and only `test/build.test.js` checks that the root file exports what its entry file does.
 - **Shared code**: `lib/*.test.js` tests each module. After editing `lib/<name>.js`, run `npm run build`, which rebuilds each script that imports it and
   raises its version; `test/build.test.js` fails until you do. The parameters of a `lib/` function and of a function a script exports carry JSDoc
   types; the types modules share are in `types/lib.d.ts`, and SudokuPad's globals in `types/sudokupad.d.ts`, which lists each
@@ -101,12 +100,12 @@ Before you write or review code: read `CODING_STANDARDS.md`.
 - **Seam**: `npm test` (`node --test`), against each script's pure functions (`test/`), each shared module's (`lib/*.test.js`),
   the live harness's helper tests (`live/**/*.test.mjs`) and every page in `site/` (`test/site.test.js`: every script is in the
   side menu and the homepage's `<link>` list; `build-site.js` leaves a `DEV_SCRIPTS` one off the prod site)
-- **Narrowed**: `npm test && npm run test:live:changed -- --changed origin/dev`
-- **Listing**: `node live/changed.mjs --list --changed origin/dev`
-- **Slice**: `npm test && npm run lint && npm run test:live:scripts -- --changed origin/dev`
+- **Narrowed**: `npm test && npm run lint && npm run test:live:changed -- --changed origin/dev`
+- **Listing**: `node live/run-live.mjs --list --changed origin/dev`
+- **Slice**: `npm test && npm run lint && npm run test:live:changed -- --changed origin/dev`
 - **Advisory checks**: `fuzz`
-- **The per-change run** is the `Narrowed` line: `npm test`, then the live files the diff touches (`live/README.md` § The live gate). The full live suite is no
-  gate (#1026): the nightly watch has it.
+- **The per-change run** is the `Narrowed` line: `npm test`, lint, then the live files the diff itself adds or edits. GitHub runs every live file on
+  the pull request (`live/README.md` § The live gate): merge only on a green `test` check.
 - **Blind to**: real SudokuPad: the `Framework` calls, rendering, undo. `npm run test:live` (every `live/**/*.live.mjs`)
   covers them in headless Chromium (and in Firefox under `LIVE_BROWSER`) on a recording of sudokupad.app (`live/README.md` § The recording), with the script injected
   after Start Puzzle by default.
@@ -117,16 +116,15 @@ Before you write or review code: read `CODING_STANDARDS.md`.
   second); neither is in `npm test` or `land.testcmd`.
 - **Each check runs once** (Chris, 2026-11-28; caneff/agent-skills#2066): the worker runs it before "PR up", and the merge reruns nothing that report names by its
   command, with a pass count and no failure, at the PR's head, while the base is in that head. A moved base or a run the report does not name is run at the merge.
-  The controller names each run it skipped in a PR comment. GitHub's `test` check (`npm test` and lint) is the second witness on every PR.
+  The controller names each run it skipped in a PR comment. GitHub's `test` check (`npm test`, lint and every live file in Chromium) must be green on every PR.
 - Extra run: a change to a `// ==UserScript==` header line other than `@version`, or a new script, also runs `npm run test:tampermonkey`. A raised
   `@version` alone does not: every script change raises it, and the nightly watch covers a new Tampermonkey.
 - **The fuzz smoke is no gate**: GitHub's run of it (the **The PR fuzz smoke** bullet) is advisory. Read its result on the PR when it is
   there; nobody waits on it or starts it on the shared box for a merge.
-- **A slice of a spec** (a PR into `spec-<n>`, which nobody installs from) runs the `Slice` line, with `--changed` at its spec branch, and no extra run: every
-  live file of each script it changes (`live/README.md` § The live gate). The spec's integration PR into `dev` is an ordinary change: the lines above apply to it
-  once, against `origin/dev`.
+- **A slice of a spec** (a PR into `spec-<n>`, which nobody installs from) runs the `Slice` line, with `--changed` at its spec branch, and no extra run.
+  The spec's integration PR into `dev` is an ordinary change: the lines above apply to it once, against `origin/dev`.
 - When your change alters behavior on purpose, first change the live tests that check the old behavior, then run them: a
-  wrong expectation waits out its time limit.
+  wrong expectation waits out its time limit. Find them by searching `live/`, or from the red CI run.
 - A PR names as owed only what `live/README.md` § The Tampermonkey test says the test does not cover. `crackingthecryptic.com` only redirects to
   SudokuPad now, so no PR, ticket or report names it as owed (Chris, 2026-11-07).
 
