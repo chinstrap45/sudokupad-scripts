@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Puzzle History
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.1.61
+// @version      0.1.62
 // @author       ChinStrap
 // @description  Lists the puzzles you have played, with a picture of each board, by a button beside the timer, and keeps a copy of your saved progress and Text Anywhere notes in Tampermonkey's storage to restore it.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/
@@ -1139,10 +1139,21 @@ ${stack}`;
     }
     return Number.isFinite(saved?.time) ? saved.time : null;
   }
+  function moveActions(replay) {
+    if (Array.isArray(replay)) return replay.filter((action) => !/^(up|wt):/.test(action));
+    if (typeof replay !== "string" || typeof Replay === "undefined") return null;
+    try {
+      const { actions } = Replay.decode(replay);
+      return Array.isArray(actions) ? moveActions(actions) : null;
+    } catch {
+      return null;
+    }
+  }
   function savedMoves(text) {
     try {
       const { time, ...moves } = JSON.parse(text);
-      return JSON.stringify(moves);
+      const actions = moveActions(moves.replay);
+      return JSON.stringify(actions ? { ...moves, replay: actions } : moves);
     } catch {
       return null;
     }
@@ -1164,7 +1175,7 @@ ${stack}`;
   function nextCopy(key, text, held, now, removal) {
     if (isProgress(key)) {
       const time = savedTime(text);
-      const removed = removal !== void 0 && (time === null || time <= removal.time || removal.moves != null && savedMoves(text) === removal.moves);
+      const removed = removal !== void 0 && (time === null || time <= removal.time || removal.moves != null && savedMoves(text) === savedMoves(removal.moves));
       return time === null || held && time <= held.time || removed ? null : { text, time };
     }
     if (removal !== void 0 && key !== NOTES_INDEX_KEY) return null;
@@ -2293,7 +2304,7 @@ ${stack}`;
   }
 
   // src/puzzle-history/puzzle-history.js
-  var VERSION = "0.1.61";
+  var VERSION = "0.1.62";
   var SCRIPT_ID = "puzzle-history";
   var SCRIPT_NAME = "Puzzle History";
   var COPY_EVERY_MS = 6e4;

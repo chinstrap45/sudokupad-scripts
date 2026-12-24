@@ -57,6 +57,29 @@ test('a save SudokuPad makes as the page is left holds no move: a removed puzzle
   assert.equal(savedMoves('{'), null)
 })
 
+test('pause and unpause entries are no move: a removed puzzle stays removed after a late Start Puzzle, and a real move brings it back (#1908)', () => {
+  // SudokuPad's decode, as far as the copier reads it: the comma-separated actions of a replay text.
+  globalThis.Replay = { decode: (text) => { if (text === 'bad') throw new Error('no'); return { actions: text.split(',') } } }
+  try {
+    const removal = { time: 100, moves: savedMoves(progress(100, 'sl:r1c1/0,vl:5/1')) }
+    assert.equal(nextCopy('progress_abc', progress(500, 'sl:r1c1/0,vl:5/1,up:35/35'), undefined, 999, removal), null)
+    assert.equal(nextCopy('progress_abc', progress(500, 'up:35/35,sl:r1c1/0,vl:5/1,wt:3/3'), undefined, 999, removal), null)
+    assert.notEqual(nextCopy('progress_abc', progress(500, 'sl:r1c1/0,vl:5/1,up:35/35,vl:6/2'), undefined, 999, removal), null)
+    // A marker saved before the update holds the whole progress as it was, a replay that has the entry or not.
+    const old = { time: 100, moves: JSON.stringify({ puzzleId: 'abc', replay: 'sl:r1c1/0,vl:5/1' }) }
+    assert.equal(nextCopy('progress_abc', progress(500, 'sl:r1c1/0,vl:5/1,up:35/35'), undefined, 999, old), null)
+    assert.notEqual(nextCopy('progress_abc', progress(500, 'sl:r1c1/0,vl:6/1'), undefined, 999, old), null)
+    // A replay the decoder throws on keeps the whole-progress comparison, and the copier goes on.
+    assert.equal(savedMoves(progress(1, 'bad')), savedMoves(progress(2, 'bad')))
+    assert.notEqual(savedMoves(progress(1, 'bad')), savedMoves(progress(1, 'bad,up:3/3')))
+    assert.equal(savedMoves(savedMoves(progress(1, 'a,up:3/3'))), savedMoves(progress(1, 'a')))
+  } finally {
+    delete globalThis.Replay
+  }
+  // No Replay on the page: today's comparison.
+  assert.notEqual(savedMoves(progress(1, 'a')), savedMoves(progress(1, 'a,up:3/3')))
+})
+
 test('a restore writes saved progress over what is there, notes that are missing, and merges the index', () => {
   /** @type {[string, { text: string, time: number }][]} */
   const copies = [

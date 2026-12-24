@@ -1095,6 +1095,21 @@ describe('Puzzle History: removing', { concurrency: 3 }, () => {
     assert.equal((await gmKeysOf(p, 'first')).includes('progress_history-first'), true)
   }))
 
+  it('the open puzzle, removed, stays removed when Start Puzzle is pressed after a pause of 1.5 s, and a move still brings it back (#1908)', () => withPage(async ({ p, open }) => {
+    await play(p, open, 'first')
+    await openDialog(p)
+    await p.locator(PICKS).nth(0).click()
+    await barButton(p, 'Remove 1').click()
+    await p.reload({ waitUntil: 'load' })
+    // SudokuPad's timer logs an unpause entry in the replay when Start Puzzle comes 1000 ms or more after the page loaded.
+    await startPuzzle(p, { beforeStart: () => p.waitForTimeout(1500) })
+    await saveAndCopy(p)
+    assert.deepEqual(withoutRecord(await gmKeysOf(p, 'first')), ['removed_history-first'])
+    await typeDigitKept(p, 4, 4, '6')
+    await saveAndCopy(p)
+    assert.equal((await gmKeysOf(p, 'first')).includes('progress_history-first'), true)
+  }))
+
   it('Undo brings back everything as it was, picture and solved mark included', () => withPage(async ({ p, open, add }) => {
     await playSolvedWithNote(p, open, add)
     const keysBefore = await gmKeysOf(p, 'solve')
