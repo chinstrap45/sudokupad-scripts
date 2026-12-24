@@ -32,6 +32,24 @@ timing method itself needs (two frames).
 - **Saving** takes 1 to 5 ms with 12,000 to 13,000 actions, at most once a second.
 - **Opening an unplayed board** is quick: 1.4 s for the Quilt and 1.9 s for Sudokuvania 2.
 
+## The tiles prototype
+
+Question: can the marks be drawn in tiles without moving anything of SudokuPad's? Verdict: yes in Chromium. UI Tweaks' halo needs work of its own.
+
+- **How:** copies of the marks in tiles of 14x14 cells, each an SVG placed over the board, with SudokuPad's own marks left in place and switched off. In the board only
+  `#cell-values` comes after the marks, and a cell with a digit shows no marks, so drawing the copies above the board changes no overlap.
+- **Paint** per change, whole Quilt on screen, 2,400 cells marked: 27 to 29 ms as it is, 3 to 5 ms with tiles, for a selection, a drag step, a mark and a color. A graphics
+  layer per tile (`will-change`) added nothing.
+- **How the originals are hidden decides the gain:** `visibility: hidden` on the groups leaves 13 to 18 ms, an empty clip leaves it all, `display: none` on each mark
+  gives the figures above. SudokuPad measures a new mark as it adds it, so a mark is switched off only after that.
+- **Looks:** compared by picture through marks, digits, conflicts, undo and zoom. At full zoom the Quilt was identical and Sudokuvania 2 differed in 3 pixels by 1 step
+  of 255. Zoomed out, edge shading differed by at most 15 steps. On a 9x9 the marks matched; what differed was the smoothing of text beside the board, by up to 98
+  steps, cause not found. It held with UI Tweaks' larger marks, Dark Page and Adjustable Grid Labels on.
+- **SudokuPad's picture of the board** (`puzzleToSvg`) was the same but for the added attribute.
+- **Traps:** a mark's size depends on the count of marks in its cell, and a corner mark's place is a CSS transform, which the browser reports as none for a mark
+  that is switched off.
+- **Not covered:** UI Tweaks' halo, which lost its copies; Firefox; the cost of copying thousands of marks at once; a change of page style while the tiles are up.
+
 ## An ordinary 9x9
 
 There is nothing worth fixing. On a made-up 9x9 with marks in every open cell, a mark, digit, undo or color takes 0.5 to 0.9 ms of script time, the conflict check
