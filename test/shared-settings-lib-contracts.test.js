@@ -3,10 +3,10 @@
 // the dialog shell once per migrated script) and each script's own dialog suite.
 const test = require('node:test')
 const assert = require('node:assert/strict')
-const { entryOf, scriptFiles, savesSettings } = require('../script-registry.js')
+const { entryOf, settingsScriptFiles } = require('../script-registry.js')
 
 // The list is the registry's, so a script added later is checked without a line here (#1962).
-const SCRIPTS = scriptFiles().filter(savesSettings).map((file) => file.replace(/\.user\.js$/, ''))
+const SCRIPTS = settingsScriptFiles().map((file) => file.replace(/\.user\.js$/, ''))
 const scripts = Object.fromEntries(SCRIPTS.map((name) => [name, require(entryOf(`${name}.user.js`))]))
 
 const { lackingInternals } = require('../lib/sudokupad.js')

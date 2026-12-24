@@ -41,6 +41,18 @@ describe('failedChecks', () => {
   const NODE24_TOP_LEVEL_FAILED = [
     '# Subtest: plain top-level fail', 'not ok 3 - plain top-level fail', '  ---', "  type: 'test'", "  failureType: 'testCodeFailure'", "  error: '1 == 2'", "  code: 'ERR_ASSERTION'", "  name: 'AssertionError'", '  ...'
   ].join('\n')
+  // A `before` that throws inside a describe, as Node v24.15.0 writes it: the suite is `hookFailed`, its tests `cancelledByParent`.
+  const NODE24_HOOK_FAILED = [
+    '# Subtest: suite with bad before',
+    '    not ok 1 - a', '      ---', "      type: 'test'", "      failureType: 'cancelledByParent'", "      error: 'test did not finish before its parent and was cancelled'", "      code: 'ERR_TEST_FAILURE'", '      ...',
+    '    not ok 2 - b', '      ---', "      type: 'test'", "      failureType: 'cancelledByParent'", "      error: 'test did not finish before its parent and was cancelled'", "      code: 'ERR_TEST_FAILURE'", '      ...',
+    'not ok 1 - suite with bad before', '  ---', "  type: 'suite'", "  failureType: 'hookFailed'", "  error: 'no chromium'", "  code: 'ERR_TEST_FAILURE'", '  ...'
+  ].join('\n')
+  // A failing top-level deepEqual on an object with an exitCode key writes `exitCode:` in its own nested expected: and actual: lines.
+  const NODE24_EXITCODE_ASSERT = [
+    'not ok 1 - top-level deepEqual', '  ---', "  type: 'test'", "  failureType: 'testCodeFailure'", "  error: 'Expected values to be strictly deep-equal'", "  code: 'ERR_ASSERTION'",
+    '  expected:', '    exitCode: 1', '  actual:', '    exitCode: 0', '  ...'
+  ].join('\n')
   const tap = [
     'TAP version 13',
     '    ok 1 - passes',
@@ -65,6 +77,14 @@ describe('failedChecks', () => {
 
   it('counts a file that failed to load as unrun', () => {
     assert.deepEqual(failedChecks(NODE24_FILE_FAILED), { checks: [], unrun: ['broken.live.mjs'], other: [] })
+  })
+
+  it('counts a suite whose before hook threw as unrun and does not list its cancelled tests as unknown failures', () => {
+    assert.deepEqual(failedChecks(NODE24_HOOK_FAILED), { checks: [], unrun: ['suite with bad before'], other: [] })
+  })
+
+  it('reads exitCode: only at the result block\'s own indent, not in an assertion\'s expected and actual', () => {
+    assert.deepEqual(failedChecks(NODE24_EXITCODE_ASSERT), { checks: ['top-level deepEqual'], unrun: [], other: [] })
   })
 
   it('names a plain failing top-level test as a failed check, not as a file that did not run', () => {
@@ -107,6 +127,7 @@ describe('issueFor', () => {
 
   it('names what did not run', () => {
     assert.match(issueFor('0.612.0', { checks: ['one'], unrun: ['live/c.live.mjs'] }).body, /Did not run.*\n\n- live\/c\.live\.mjs/)
+    assert.match(issueFor('0.612.0', { checks: ['one'], unrun: ['live/c.live.mjs'] }).body, /Did not run \(a file that failed to load or ended non-zero, /)
   })
 })
 

@@ -154,7 +154,7 @@ function requiredScript (node) {
   const isRequire = callee.type === 'Identifier' && callee.name === 'require'
   const isCreateRequire = callee.type === 'CallExpression' && callee.callee.type === 'Identifier' && callee.callee.name === 'createRequire'
   if (!isRequire && !isCreateRequire) return null
-  // Since #1804 a test reads a script as `require(entryOf('<name>.user.js'))`; the older form names the file itself.
+  // A test reads a script as `require(entryOf('<name>.user.js'))`, or as `require('<name>.user.js')` naming the built file itself.
   const named = arg.type === 'CallExpression' && arg.callee.type === 'Identifier' && arg.callee.name === 'entryOf' && arg.arguments.length === 1 ? arg.arguments[0] : arg
   if (named.type !== 'Literal' || typeof named.value !== 'string') return null
   const base = path.basename(named.value)

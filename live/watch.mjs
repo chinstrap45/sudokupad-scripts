@@ -37,12 +37,11 @@ export const MISSED_NIGHT_MS = 36 * 60 * 60 * 1000
 export const testsRan = (tap) => Number(/^# tests (\d+)$/m.exec(tap)?.[1] ?? 0)
 
 // What failed in `node --test --test-reporter=tap` output. `checks` are tests that ran and failed or hit the test time limit. `unrun` are
-// what never got to run: a file that failed to load (a failure at the top level) and a test cancelled by a
-// failing `before` hook, which is how a missing Chromium or a failed recording shows. A parent suite fails only
-// because something inside it did, so it is neither. A failing `# TODO` test does not fail the run. `other` names each failure of a type
-// this does not know (`name (type)`), so a new Node's failure is read and not dropped (#1959).
-// A file that could not start is told from a plain failing top-level test by `exitCode:`: Node 24 writes it for the file's own result
-// (its process ended non-zero) and not for a test, so a top-level test that failed is a check like any other.
+// what never got to run: a file whose process ended non-zero (it failed to load, or exited so after its tests) and a suite whose `before`
+// hook threw, which is how a missing Chromium or a failed recording shows. A parent suite fails only because something inside it did, and a
+// test cancelled with its parent failed nothing itself, so neither is listed. A failing `# TODO` test does not fail the run. `other` names
+// each failure of a type this does not know (`name (type)`), so a new Node's failure is read and not dropped (#1959).
+// Node 24 writes `exitCode:` in the result block of a file's own entry and not of a test, so a top-level test that failed is a check like any other.
 /** @param {string} tap @returns {{ checks: string[], unrun: string[], other: string[] }} */
 export function failedChecks (tap) {
   const lines = tap.split('\n')
@@ -56,9 +55,9 @@ export function failedChecks (tap) {
     const block = lines.slice(i + 1, next === -1 ? undefined : i + 1 + next).join('\n')
     const type = /failureType: '(\w+)'/.exec(block)?.[1]
     const name = m[2].replace(/\\([#\\])/g, '$1')
-    if (type === 'hookFailed' || (type === 'testCodeFailure' && m[1] === '' && /^ *exitCode: /m.test(block))) unrun.push(name)
+    if (type === 'hookFailed' || (type === 'testCodeFailure' && m[1] === '' && /^ {2}exitCode: /m.test(block))) unrun.push(name)
     else if (type === 'testCodeFailure' || type === 'testTimeoutFailure') checks.push(name)
-    else if (type !== 'subtestsFailed') other.push(`${name} (${type ?? 'no failure type'})`)
+    else if (type !== 'subtestsFailed' && type !== 'cancelledByParent') other.push(`${name} (${type ?? 'no failure type'})`)
   })
   return { checks, unrun, other }
 }
@@ -101,7 +100,7 @@ const TRAILER = issueTrailer('npm run watch:live', 'live/watch.mjs')
 const failingList = ({ checks, unrun, other = [] }) => [
   ...checks.map((c) => `- ${c}`),
   ...(other.length ? ['', `${other.length} failure${other.length === 1 ? '' : 's'} of a type the watch does not know:`, '', ...other.map((c) => `- ${c}`)] : []),
-  ...(unrun.length ? ['', 'Did not run (a file that failed to load, or a failed `before` hook):', '', ...unrun.map((c) => `- ${c}`)] : [])
+  ...(unrun.length ? ['', 'Did not run (a file that failed to load or ended non-zero, or a failed `before` hook):', '', ...unrun.map((c) => `- ${c}`)] : [])
 ]
 
 const day = (now) => new Date(now).toISOString().slice(0, 10)
