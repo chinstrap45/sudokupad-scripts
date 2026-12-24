@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Puzzle History
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.1.74
+// @version      0.1.75
 // @author       ChinStrap
 // @description  A list of the puzzles you have played, with a picture of each board. It keeps a backup of your progress and can restore it when it is lost.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/puzzle-history.html
@@ -2354,7 +2354,7 @@ ${stack}`;
   }
 
   // src/puzzle-history/puzzle-history.js
-  var VERSION = "0.1.74";
+  var VERSION = "0.1.75";
   var SCRIPT_ID = "puzzle-history";
   var SCRIPT_NAME = "Puzzle History";
   var COPY_EVERY_MS = 6e4;
