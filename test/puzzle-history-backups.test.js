@@ -176,8 +176,11 @@ test('an undo that the full storage will not take back leaves the puzzle removed
   const removed = backups.removePuzzles([{ id: 'abc', href: '', time: 100 }])
   assert.deepEqual([gm.has('progress_abc'), gm.has('record_abc'), gm.has('removed_abc')], [false, false, true])
   // Room for the progress and not for the record that is put back after it.
-  fill(backups, 120)
+  fill(backups, 150)
+  gmWrites = []
   assert.deepEqual(backups.undoRemoval(removed), ['abc'])
+  // The progress was put back first and taken out again when the record would not fit.
+  assert.deepEqual(gmWrites, ['progress_abc'])
   assert.deepEqual([gm.has('progress_abc'), gm.has('record_abc'), gm.has('removed_abc')], [false, false, true])
   gm.delete('filler')
   backups.budget.forget()
