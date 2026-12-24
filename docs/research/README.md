@@ -350,6 +350,14 @@ Research for the setter-hints map (#1167): a format for a setter's own progressi
   #1740). The fuzz found 5 real script bugs in 33 reports; the site test caught 1 defect in 147 commits.
 - `docs/research/tooling/fuzz-stable-hooks.md` — Would stable `data-role` hooks have spared feature PRs their fuzz edits (2026-12-19,
   #1751)? No: none of 41 commits read would have gone without its `live/fuzz/` edit. Follows `docs/research/tooling/test-cost-1740.md`.
+- `docs/research/tooling/test-cut/which-tests-to-keep.md` — Which tests deserve to exist (2026-12-24, #2014). Outside evidence and a short list of
+  questions for judging one check. Verdict: never failing is no reason to delete; proof is another check going red for the same break.
+- `docs/research/tooling/test-cut/which-tests-caught-bugs.md` — How the 218 bug issues were found, and which tests are proven (2026-12-24, #2014). Lists the
+  files not to cut without an exact replacement, and what the record cannot show.
+- `docs/research/tooling/test-cut/better-ways-to-test.md` — Whether another tool would shrink the tests (2026-12-24, #2014). Verdict: no new dependency; planted
+  faults, one page helper, shared behaviour tested once.
+- `docs/research/tooling/test-cut/trial-planted-faults.md` — Can planted faults name the redundant unit tests (2026-12-24, #2014)? Not alone: 8 of 20 it named
+  were worth keeping. One file still shrank by 37%, read by hand and checked with the faults.
 
 ## The site
 
