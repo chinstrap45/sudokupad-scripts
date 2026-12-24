@@ -6,13 +6,13 @@ import { SCRIPT_ID, SCRIPT_NAME } from './names.js'
 import { LARGE_PUZZLE, TURNED_ON_KEY, turnsOnNow, largePuzzleNote } from './first-run.js'
 
 // GM_info is absent without Tampermonkey, so the script cannot read @version; keep this equal to it.
-const VERSION = '0.1.2'
+const VERSION = '0.1.3'
 
 /** @type {Record<string, FeatureDeclaration>} */
 const FEATURES = {
   firstRun: {
     label: 'large puzzle setting',
-    needs: { 'Framework.getData': 'function', 'Framework.setData': 'function', 'Framework.getSetting': 'function', 'Framework.setSetting': 'function' }
+    needs: { 'Framework.getData': 'function', 'Framework.setData': 'function', 'Framework.getSetting': 'function', 'Framework.setSetting': 'function', 'Framework.saveSettings': 'function' }
   },
   boardLock: {
     label: 'board lock',

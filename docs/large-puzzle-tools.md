@@ -9,7 +9,7 @@ the settings dialog and the guard, is in [What every script shares](shared.md). 
 
 ## Test Large Puzzle UI, once
 
-At its first run the script turns on SudokuPad's `largepuzzle` setting through `Framework.setSetting`, then saves the marker
+At its first run the script turns on SudokuPad's `largepuzzle` setting through `Framework.setSetting` and `Framework.saveSettings` (which does not wait the 500 ms `setSetting` waits, so a page left at once keeps the setting), then saves the marker
 `LargePuzzleTools_turnedOn` (`true`) through `Framework.setData`, in that order, so a refused turn-on is tried again at the next run. A saved
 marker means the script never turns the setting on again. The marker is no setting: Copy settings leaves it out and Restore defaults keeps it.
 This feature is `firstRun` in the guard.

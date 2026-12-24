@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Large Puzzle Tools
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.1.2
+// @version      0.1.3
 // @author       ChinStrap
 // @description  Turns on SudokuPad's Test Large Puzzle UI and keeps the board in place while it is not zoomed in.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/large-puzzle-tools.html
@@ -1055,6 +1055,7 @@ ${stack}`;
     const turnOnOnce = () => firstRun.run(() => {
       if (!turnsOnNow(marker.getData(TURNED_ON_KEY))) return;
       Framework.setSetting(LARGE_PUZZLE, true);
+      Framework.saveSettings();
       marker.setData(TURNED_ON_KEY, true);
     });
     const start = () => {
@@ -1066,11 +1067,11 @@ ${stack}`;
   }
 
   // src/large-puzzle-tools/large-puzzle-tools.js
-  var VERSION = "0.1.2";
+  var VERSION = "0.1.3";
   var FEATURES = {
     firstRun: {
       label: "large puzzle setting",
-      needs: { "Framework.getData": "function", "Framework.setData": "function", "Framework.getSetting": "function", "Framework.setSetting": "function" }
+      needs: { "Framework.getData": "function", "Framework.setData": "function", "Framework.getSetting": "function", "Framework.setSetting": "function", "Framework.saveSettings": "function" }
     },
     boardLock: {
       label: "board lock",

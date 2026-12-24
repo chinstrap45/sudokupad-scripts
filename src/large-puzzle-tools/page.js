@@ -15,10 +15,12 @@ export function runPage (guard, script) {
   const largePuzzleOn = () => Boolean(Framework.getSetting(LARGE_PUZZLE))
   const openDialog = createDialog({ guard, script, dialogs, entry: settingsEntry, store: marker, setting: firstRun, largePuzzleOn })
 
-  // The marker is written once the setting is on, so a refused turn-on is tried again at the next run.
+  // The marker is written once the setting is on and saved, so a refused turn-on is tried again at the next run. `setSetting` saves only 500 ms after its last
+  // call, and a page left sooner would keep the marker with no setting turned on, for ever.
   const turnOnOnce = () => firstRun.run(() => {
     if (!turnsOnNow(marker.getData(TURNED_ON_KEY))) return
     Framework.setSetting(LARGE_PUZZLE, true)
+    Framework.saveSettings()
     marker.setData(TURNED_ON_KEY, true)
   })
 

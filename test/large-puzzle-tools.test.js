@@ -12,7 +12,7 @@ const tick = () => new Promise((resolve) => setTimeout(resolve, 20))
 
 // A SudokuPad that keeps its data and settings in plain objects and has the Large Puzzle feature's three methods, each counting its calls.
 function sudokupad ({ data = {}, settings = {}, refuseSetting = false } = {}) {
-  const calls = { setSetting: [], moves: 0, transforms: 0, added: [] }
+  const calls = { setSetting: [], saved: 0, moves: 0, transforms: 0, added: [] }
   const feature = { zoomLevel: 1, panPos: [0, 0], handleMousemove () { calls.moves++ }, handleZoomInOut () {}, updateTransform () { calls.transforms++ } }
   return {
     calls,
@@ -30,6 +30,7 @@ function sudokupad ({ data = {}, settings = {}, refuseSetting = false } = {}) {
         if (refuseSetting) throw new Error('refused')
         settings[key] = value
       },
+      saveSettings: () => { calls.saved++ },
       addSetting: (setting) => calls.added.push(setting.name),
       showDialog () {},
       closeDialog () {},
@@ -54,6 +55,7 @@ test('the first run turns Test Large Puzzle UI on and saves the marker', async (
   assert.deepEqual(page.calls.setSetting, [[script.LARGE_PUZZLE, true]])
   assert.equal(page.settings[script.LARGE_PUZZLE], true)
   assert.equal(page.data[script.TURNED_ON_KEY], true)
+  assert.equal(page.calls.saved, 1, 'the setting is saved at once, not 500 ms later')
 })
 
 test('a later run never turns the setting on again, so one the solver turned off stays off', async () => {
