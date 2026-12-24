@@ -1,17 +1,22 @@
-// Takes docs/research/ui-tweaks/ui-tweaks.png, the site's picture of UI Tweaks (#1516): its options dialog, with every option
-// and the line under each, as it opens from SudokuPad's settings on the default settings (Chris, 2026-12-11; before that, the
-// controls side by side with and without the script). The dialog is centered on white in a frame of LEAD's shape. Mascot hidden.
-// Run from the repo root: node docs/research/ui-tweaks/ui-tweaks-screenshot.mjs
+// Takes the site's pictures of UI Tweaks (#1516, #1952): its options dialog, with every option and the line under each, as it opens from
+// SudokuPad's settings on the default settings. The whole dialog is too small to read at the size the page shows a picture (24rem tall), so
+// it is cut into four, each shown at about its own size: ui-tweaks.png (Keys and buttons), ui-tweaks-board-text.png (Board text) and
+// ui-tweaks-minimap.png (Minimap) and ui-tweaks-color-pages.png (Color pages). Shot at 3x and shrunk to the dialog's own pixels, so none is
+// stretched. Mascot hidden. Run from the repo root: node docs/research/ui-tweaks/ui-tweaks-screenshot.mjs
 import { chromium } from 'playwright'
 import { readFileSync } from 'node:fs'
 import { openPage, startPuzzle } from '../../../live/page.mjs'
 import { openScriptDialog } from '../../../live/settings.mjs'
 import { UI_TWEAKS_DIALOG } from '../../../live/scripts.mjs'
-import { LEAD, LEAD_SCALE, writeLead } from '../site/lead-picture.mjs'
+import { LEAD_SCALE, writePicture } from '../site/lead-picture.mjs'
 
-const out = new URL('./ui-tweaks.png', import.meta.url).pathname
-// Room round the dialog in the frame, in frame pixels.
-const PAD = 16
+// Each picture: its file, then its left, top, width and height in the dialog's own pixels (dialog 902 x 859 at 1200 x 1000).
+const PICTURES = [
+  ['ui-tweaks.png', 16, 72, 396, 420],
+  ['ui-tweaks-board-text.png', 436, 72, 446, 408],
+  ['ui-tweaks-minimap.png', 16, 494, 396, 244],
+  ['ui-tweaks-color-pages.png', 436, 488, 446, 104]
+]
 
 const browser = await chromium.launch()
 const { p } = await openPage(browser, { contextOptions: { viewport: { width: 1200, height: 1000 }, deviceScaleFactor: LEAD_SCALE } })
@@ -21,9 +26,8 @@ await p.addScriptTag({ content: readFileSync(new URL('../../../ui-tweaks.user.js
 await openScriptDialog(p, 'UI Tweaks', UI_TWEAKS_DIALOG)
 await p.mouse.move(0, 0)
 const dialog = await p.locator(UI_TWEAKS_DIALOG).locator('xpath=ancestor-or-self::*[contains(concat(" ", @class, " "), " dialog ")][1]').screenshot()
-
-const compose = await (await browser.newContext({ viewport: { width: LEAD[0], height: LEAD[1] }, deviceScaleFactor: LEAD_SCALE })).newPage()
-await compose.setContent(`<body style="margin:0;background:#fff;display:flex;align-items:center;justify-content:center;height:${LEAD[1]}px">` +
-  `<img src="data:image/png;base64,${dialog.toString('base64')}" style="max-width:${LEAD[0] - 2 * PAD}px;max-height:${LEAD[1] - 2 * PAD}px"></body>`)
-writeLead(await compose.screenshot(), out)
+for (const [file, left, top, width, height] of PICTURES) {
+  const [l, t, w, h] = [left, top, width, height].map((n) => n * LEAD_SCALE)
+  writePicture(dialog, new URL(`./${file}`, import.meta.url).pathname, [width, height], [l, t, l + w, t + h])
+}
 await browser.close()

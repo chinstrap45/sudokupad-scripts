@@ -598,8 +598,8 @@ shared({
 })
 
 // The details-page frame is as tall as its tallest slide, so a slideshow whose slides differ in shape leaves empty bands; the live test checks the fit itself.
-// UI Tweaks' settings dialog is the one slide of another shape (Chris, 2026-12-24).
-const OWN_SIZE = /\/ui-tweaks\.png"/
+// UI Tweaks' four pictures of the settings dialog are the slides of other shapes (Chris, 2026-12-24).
+const OWN_SIZE = /\/ui-tweaks(-board-text|-minimap|-color-pages)?\.png"/
 for (const { heading, page: file } of SHOWS) {
   test(`${file}'s ${heading} slides all declare one width and height, the settings dialog aside`, () => {
     const sizes = new Set([...showOf(read(file)).matchAll(/<img class="slide[^>]*? width="(\d+)" height="(\d+)"/g)].filter(([img]) => !OWN_SIZE.test(img)).map(m => `${m[1]}x${m[2]}`))
