@@ -3,7 +3,7 @@ import { NOTICE_HOST_ID } from '../../lib/sudokupad.js'
 import { SWITCH_CLASS } from '../../lib/settings-dialog.js'
 import { twoColumnCss, twoColumnHtml } from '../../lib/two-column.js'
 import { CLASS_PREFIX } from './names.js'
-import { SIZE_RANGES, MARK_HALO, MARK_HALO_LABEL, HALO_STRENGTH, HALO_STRENGTH_LABEL, DIGIT_SIZE, CENTER_MARK_SIZE, CORNER_MARK_SIZE, MINIMAP_OPTION_ID, MINIMAP_CORNER, MINIMAP_SIZE, MINIMAP_SIZE_LABEL, SLOW_OPTIONS, SLOW_NOTE, OPTIONS } from './options.js'
+import { SIZE_RANGES, MARK_HALO, MARK_HALO_LABEL, HALO_STRENGTH, HALO_STRENGTH_LABEL, DIGIT_SIZE, CENTER_MARK_SIZE, CORNER_MARK_SIZE, MARK_WEIGHT, MARK_WEIGHT_LABEL, MINIMAP_OPTION_ID, MINIMAP_CORNER, MINIMAP_SIZE, MINIMAP_SIZE_LABEL, SLOW_OPTIONS, SLOW_NOTE, OPTIONS } from './options.js'
 import { MINIMAP_CORNERS } from './minimap-geometry.js'
 
 const MINIMAP_CORNER_LABELS = { 'bottom-left': 'Bottom left', 'bottom-right': 'Bottom right', 'top-left': 'Top left', 'top-right': 'Top right' }
@@ -62,6 +62,7 @@ const BOARD_TEXT_ROWS = sectionTitle('Board text') + `<div class="${CLASS_PREFIX
   sliderRow(DIGIT_SIZE, 'Digit size', 'Bigger givens and entered digits. A custom puzzle font keeps its own size.') +
   sliderRow(CENTER_MARK_SIZE, 'Center mark size', 'Bigger center marks. A mark stops growing where it would run past its cell.') +
   sliderRow(CORNER_MARK_SIZE, 'Corner mark size', 'Bigger corner marks. They stay in their cell but may overlap each other or a center mark.') +
+  sliderRow(MARK_WEIGHT, MARK_WEIGHT_LABEL, 'Thicker center and corner marks, for a stream that makes thin text look stepped. Off leaves them as SudokuPad draws them. Givens and entered digits stay as they are.') +
   // The note explains the *.
   (SLOW_OPTIONS.length ? `<small class="${CLASS_PREFIX}slow-note">${SLOW_NOTE}</small>` : '')
 // The pages live in SudokuPad's own saved palette, not in UI Tweaks' options; the dialog drafts them beside the options.
