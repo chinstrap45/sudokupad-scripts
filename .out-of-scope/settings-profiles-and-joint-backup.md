@@ -12,7 +12,8 @@ Chris ruled on 2026-12-15 (triage of #1692):
 - **The joint backup:** moving to a new machine or browser takes one copy and paste per script, seven today. That is rare and short,
   and a joint backup would need an eighth script that reads every other script's saved keys. SudokuPad's own Export Settings covers
   only its toggles, not the scripts' values (`docs/research/other-sudokupad-userscripts.md`).
-- The home the request proposed, a bundle of every script, is out of scope itself (`.out-of-scope/script-suite-bundle.md`).
+- The home the request proposed, a bundle of every script, was out of scope then. It was accepted on 2026-12-24
+  (`docs/adr/0016-an-optional-combined-script-beside-the-separate-ones.md`), which does not reopen the switcher or the joint backup.
 
 The cost accepted: a new browser gets its settings one script at a time.
 
