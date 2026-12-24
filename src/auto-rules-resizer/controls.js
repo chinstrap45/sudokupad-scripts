@@ -77,7 +77,6 @@ function showControls (on) {
   document.body.classList.toggle(SHOWN_CLASS, on)
 }
 
-// Keeps HOVER_CLASS on the body while the pointer is over the pane, a corner or the font bar.
 /** @param {Pick<Document, 'body' | 'addEventListener'>} doc */
 function watchHover (doc) {
   doc.addEventListener('mouseover', (event) => {

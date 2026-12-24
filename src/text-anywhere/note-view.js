@@ -14,8 +14,11 @@ export function createNoteView ({ state }) {
   // when the page's styles change (forgetPenColors), not on every zoom or pan of the board (#1926).
   const penColors = new Map()
   const penColor = (n) => {
-    if (!penColors.has(n)) penColors.set(n, readPenColor(n))
-    return penColors.get(n)
+    if (penColors.has(n)) return penColors.get(n)
+    const color = readPenColor(n)
+    // An empty answer (a palette not applied yet) is read again, never kept.
+    if (color) penColors.set(n, color)
+    return color
   }
   const forgetPenColors = () => penColors.clear()
   // `offset` is how far on screen a move has the note from where it is saved.
