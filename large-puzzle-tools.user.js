@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Large Puzzle Tools
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.1.6
+// @version      0.1.7
 // @author       ChinStrap
 // @description  Turns on SudokuPad's Test Large Puzzle UI, keeps the board in place while it is not zoomed in, and shows a small map of the board while it is.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/large-puzzle-tools.html
@@ -49,6 +49,7 @@ var __exports = (() => {
     OPTION_ROWS: () => OPTION_ROWS,
     READERS: () => READERS,
     REDRAW_WAIT_MS: () => REDRAW_WAIT_MS,
+    SPEED_FIXES: () => SPEED_FIXES,
     TURNED_ON_KEY: () => TURNED_ON_KEY,
     VERSION: () => VERSION,
     boxOf: () => boxOf,
@@ -66,6 +67,7 @@ var __exports = (() => {
     saveOptions: () => saveOptions,
     screenToMap: () => screenToMap,
     sizeText: () => sizeText,
+    skipsCheck: () => skipsCheck,
     snapToGrid: () => snapToGrid,
     turnsOnNow: () => turnsOnNow
   });
@@ -1182,6 +1184,8 @@ ${stack}`;
   }
 
   // src/large-puzzle-tools/options.js
+  var SPEED_FIXES = "speedFixes";
+  var SPEED_FIXES_DEFAULT = true;
   var MINIMAP = "minimap";
   var MINIMAP_CORNER = "minimapCorner";
   var MINIMAP_SIZE = "minimapSize";
@@ -1194,6 +1198,7 @@ ${stack}`;
   var savedMinimapCorner = (data) => MINIMAP_CORNERS.includes(data) ? data : void 0;
   var sizeText = (value) => `${value} px`;
   var OPTION_ROWS = [
+    { name: SPEED_FIXES, key: "LargePuzzleTools_speedFixes", fallback: SPEED_FIXES_DEFAULT, read: savedBoolean },
     { name: MINIMAP, key: "LargePuzzleTools_minimap", fallback: MINIMAP_DEFAULT, read: savedBoolean },
     { name: MINIMAP_CORNER, key: "LargePuzzleTools_minimapCorner", fallback: MINIMAP_CORNER_DEFAULT, read: savedMinimapCorner },
     { name: MINIMAP_SIZE, key: "LargePuzzleTools_minimapSize", fallback: MINIMAP_SIZE_DEFAULT, read: savedMinimapSize }
@@ -1211,7 +1216,8 @@ ${stack}`;
   var NOTE_ATTRIBUTE = "data-large-puzzle-note";
   var DIALOG_CSS = [`#${DIALOG_ID} p { margin: 6px 0; }`, ...rowRules(`#${DIALOG_ID}`, CLASS_PREFIX)].join("\n");
   var CORNER_LABELS = { "bottom-left": "Bottom left", "bottom-right": "Bottom right", "top-left": "Top left", "top-right": "Top right" };
-  var BODY = `<p ${NOTE_ATTRIBUTE}></p>` + switchRow(CLASS_PREFIX, { id: MINIMAP, label: "Minimap when zoomed in", hint: "With SudokuPad's Test Large Puzzle UI on and the board zoomed in, a small picture of the whole board sits in a corner of the window, with a box round the part on screen. Press it to move the board there." }) + choiceRow(CLASS_PREFIX, MINIMAP_CORNER, "Corner", "The map sits in this corner of the window. The top corners are below the top bar.", MINIMAP_CORNERS.map((corner) => [corner, CORNER_LABELS[corner]])) + rangeRow(CLASS_PREFIX, { name: MINIMAP_SIZE, label: "Minimap size", hint: "The map's longer side, in px. It shrinks to fit a small window.", range: MINIMAP_SIZE_RANGE });
+  var SWITCHES = [SPEED_FIXES, MINIMAP];
+  var BODY = `<p ${NOTE_ATTRIBUTE}></p>` + switchRow(CLASS_PREFIX, { id: SPEED_FIXES, label: "Speed fixes", hint: "Speeds up a very large puzzle where SudokuPad is slow: a puzzle with a lot of saved progress opens in seconds, because SudokuPad no longer checks the whole board for conflicts after each saved move while it replays them. Off, SudokuPad does its own work." }) + switchRow(CLASS_PREFIX, { id: MINIMAP, label: "Minimap when zoomed in", hint: "With SudokuPad's Test Large Puzzle UI on and the board zoomed in, a small picture of the whole board sits in a corner of the window, with a box round the part on screen. Press it to move the board there." }) + choiceRow(CLASS_PREFIX, MINIMAP_CORNER, "Corner", "The map sits in this corner of the window. The top corners are below the top bar.", MINIMAP_CORNERS.map((corner) => [corner, CORNER_LABELS[corner]])) + rangeRow(CLASS_PREFIX, { name: MINIMAP_SIZE, label: "Minimap size", hint: "The map's longer side, in px. It shrinks to fit a small window.", range: MINIMAP_SIZE_RANGE });
   function createDialog({ guard, script, dialogs, entry, saved, store, setting, largePuzzleOn, options, applyOptions }) {
     const snapshot = () => snapshotStore(store, tableKeys(OPTION_ROWS), () => {
       const was = options();
@@ -1259,7 +1265,7 @@ ${stack}`;
         body.querySelector(`[data-option="${name}"]`)
       );
       const showDraft = (name) => {
-        if (name === MINIMAP) field(name).checked = draft[name];
+        if (SWITCHES.includes(name)) field(name).checked = draft[name];
         else field(name).value = String(draft[name]);
         if (name === MINIMAP_SIZE) body.querySelector(`output[data-readout="${name}"]`).textContent = sizeText(draft[name]);
       };
@@ -1268,11 +1274,20 @@ ${stack}`;
       OPTION_ROWS.forEach((row) => {
         showDraft(row.name);
         field(row.name).addEventListener(row.name === MINIMAP_SIZE ? "input" : "change", entry.bind((event) => {
-          draft[row.name] = row.name === MINIMAP ? event.target.checked : row.name === MINIMAP_SIZE ? Number(event.target.value) : event.target.value;
+          draft[row.name] = SWITCHES.includes(row.name) ? event.target.checked : row.name === MINIMAP_SIZE ? Number(event.target.value) : event.target.value;
           showDraft(row.name);
         }));
       });
     };
+  }
+
+  // src/large-puzzle-tools/fast-reopen.js
+  var skipsCheck = ({ replayPlaying, cellRendering }) => replayPlaying === true && cellRendering === false;
+  function skipReplayChecks(guarded, checker, app, isOn) {
+    guarded.wrap(checker, "checkConflicts", (stock) => {
+      if (isOn() && skipsCheck({ replayPlaying: app.puzzle.replayPlaying, cellRendering: app.cellRendering })) return;
+      return stock();
+    });
   }
 
   // lib/grid-labels-marks.js
@@ -1509,7 +1524,7 @@ ${stack}`;
 
   // src/large-puzzle-tools/page.js
   function runPage(guard, script) {
-    const { firstRun, boardLock, minimap, saved, settings: settingsEntry } = guard.features;
+    const { firstRun, boardLock, fastReopen, minimap, saved, settings: settingsEntry } = guard.features;
     const marker = guard.storeFor(firstRun);
     const savedStore = guard.storeFor(saved);
     const dialogs = guard.dialogsFor(settingsEntry);
@@ -1534,6 +1549,7 @@ ${stack}`;
       turnOnOnce();
       options = saved.run(() => readOptions(Framework), () => DEFAULT_OPTIONS);
       boardLock.whenPresent(() => limitRightDrag(boardLock, Framework.features.largepuzzle, () => true));
+      fastReopen.whenPresent(() => skipReplayChecks(fastReopen, Framework.features.conflictchecker, Framework.app, () => options[SPEED_FIXES]));
       minimap.whenPresent(() => {
         updateMinimap = minimapOf.optionsChanged;
         minimapOf.start();
@@ -1549,7 +1565,7 @@ ${stack}`;
   }
 
   // src/large-puzzle-tools/large-puzzle-tools.js
-  var VERSION = "0.1.6";
+  var VERSION = "0.1.7";
   var pageSkips = {};
   var FEATURES = {
     saved: { label: "saved options", needs: { "Framework.getData": "function", "Framework.setData": "function", "Framework.removeData": "function" } },
@@ -1565,6 +1581,11 @@ ${stack}`;
         "Framework.features.largepuzzle.handleZoomInOut": "function",
         "Framework.features.largepuzzle.updateTransform": "function"
       }
+    },
+    fastReopen: {
+      label: "fast reopening",
+      late: true,
+      needs: { "Framework.features.conflictchecker.checkConflicts": "function", "Framework.app.puzzle": "object" }
     },
     minimap: {
       label: "minimap",

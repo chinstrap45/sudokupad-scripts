@@ -10,18 +10,21 @@ const { assertDialogListenersGuarded } = require('./broken-sudokupad.js')
 const { pastedSettings } = require('../lib/settings-dialog.js')
 const { lackingInternals } = require('../lib/sudokupad.js')
 const script = require('../src/large-puzzle-tools/large-puzzle-tools.js')
-const { MINIMAP_CORNERS, MINIMAP_SIZES, gridFrame, snapToGrid, reachPastGrid, frameOfPixels, mapSize, cornerStyle, screenToMap, mapToScreen, boxOf, panToCentre, REDRAW_WAIT_MS, DEFAULT_OPTIONS, readOptions, saveOptions, copiedSettings, pastedOptions, sizeText } = script
+const { skipsCheck, MINIMAP_CORNERS, MINIMAP_SIZES, gridFrame, snapToGrid, reachPastGrid, frameOfPixels, mapSize, cornerStyle, screenToMap, mapToScreen, boxOf, panToCentre, REDRAW_WAIT_MS, DEFAULT_OPTIONS, readOptions, saveOptions, copiedSettings, pastedOptions, sizeText } = script
 
 const FILE = 'large-puzzle-tools.user.js'
 const tick = () => new Promise((resolve) => setTimeout(resolve, 20))
 
 // A SudokuPad that keeps its data and settings in plain objects and has the Large Puzzle feature's three methods, each counting its calls.
 function sudokupad ({ data = {}, settings = {}, refuseSetting = false } = {}) {
-  const calls = { setSetting: [], saved: 0, moves: 0, transforms: 0, added: [] }
+  const calls = { setSetting: [], saved: 0, moves: 0, transforms: 0, added: [], checks: 0 }
   const feature = { zoomLevel: 1, panPos: [0, 0], handleMousemove () { calls.moves++ }, handleZoomInOut () {}, updateTransform () { calls.transforms++ } }
+  // SudokuPad's Conflict Checker feature, whose `checkConflicts` runs the full check, and the app's two states the replay sets.
+  const conflictchecker = { checkConflicts () { calls.checks++ } }
   return {
     calls,
     feature,
+    conflictchecker,
     data,
     settings,
     Framework: {
@@ -39,8 +42,8 @@ function sudokupad ({ data = {}, settings = {}, refuseSetting = false } = {}) {
       addSetting: (setting) => calls.added.push(setting.name),
       showDialog () {},
       closeDialog () {},
-      features: { largepuzzle: feature },
-      app: { svgRenderer: { getElem () {} }, puzzle: { cells: [] } }
+      features: { largepuzzle: feature, conflictchecker },
+      app: { cellRendering: true, svgRenderer: { getElem () {} }, puzzle: { cells: [], replayPlaying: false } }
     }
   }
 }
@@ -114,7 +117,7 @@ test('the dialog says when Test Large Puzzle UI is off', () => {
 })
 
 test('the minimap is on by default, in the bottom left corner at 200 px, and its size runs from 120 to 400', () => {
-  assert.deepEqual(DEFAULT_OPTIONS, { minimap: true, minimapCorner: 'bottom-left', minimapSize: 200 })
+  assert.deepEqual(DEFAULT_OPTIONS, { speedFixes: true, minimap: true, minimapCorner: 'bottom-left', minimapSize: 200 })
   assert.deepEqual([MINIMAP_SIZES[0], MINIMAP_SIZES.at(-1)], [120, 400])
   assert.deepEqual(MINIMAP_CORNERS, ['bottom-left', 'bottom-right', 'top-left', 'top-right'])
 })
@@ -125,22 +128,22 @@ test('the redraw wait is one named constant, 0 ms', () => {
 
 test('readOptions: nothing saved reads as the defaults, a saved value wins, and a corner or size the dialog does not offer reads as the default', () => {
   assert.deepEqual(readOptions(fakeStore()), DEFAULT_OPTIONS)
-  assert.deepEqual(readOptions(fakeStore({ LargePuzzleTools_minimap: false, LargePuzzleTools_minimapCorner: 'top-right', LargePuzzleTools_minimapSize: 400 })), { minimap: false, minimapCorner: 'top-right', minimapSize: 400 })
+  assert.deepEqual(readOptions(fakeStore({ LargePuzzleTools_minimap: false, LargePuzzleTools_minimapCorner: 'top-right', LargePuzzleTools_minimapSize: 400 })), { speedFixes: true, minimap: false, minimapCorner: 'top-right', minimapSize: 400 })
   assert.deepEqual(readOptions(fakeStore({ LargePuzzleTools_minimap: 'yes', LargePuzzleTools_minimapCorner: 'middle', LargePuzzleTools_minimapSize: 205 })), DEFAULT_OPTIONS)
 })
 
 test('saveOptions keeps each option under its own key and leaves none for one at its default, so the default can change for everyone who never chose', () => {
   const store = fakeStore({ LargePuzzleTools_minimap: false })
-  saveOptions(store, { minimap: true, minimapCorner: 'top-left', minimapSize: 200 })
+  saveOptions(store, { speedFixes: true, minimap: true, minimapCorner: 'top-left', minimapSize: 200 })
   assert.deepEqual(store.data, { LargePuzzleTools_minimapCorner: 'top-left' })
 })
 
-test('Copy settings holds the three options, defaults included, and leaves the turned-on marker out; Paste takes a listed value only', () => {
+test('Copy settings holds the four options, defaults included, and leaves the turned-on marker out; Paste takes a listed value only', () => {
   const store = fakeStore({ [script.TURNED_ON_KEY]: true, LargePuzzleTools_minimapSize: 300 })
-  assert.deepEqual(JSON.parse(copiedSettings(store)), { LargePuzzleTools_minimap: true, LargePuzzleTools_minimapCorner: 'bottom-left', LargePuzzleTools_minimapSize: 300 })
+  assert.deepEqual(JSON.parse(copiedSettings(store)), { LargePuzzleTools_speedFixes: true, LargePuzzleTools_minimap: true, LargePuzzleTools_minimapCorner: 'bottom-left', LargePuzzleTools_minimapSize: 300 })
   const pasted = pastedSettings(JSON.stringify({ LargePuzzleTools_minimap: false, LargePuzzleTools_minimapCorner: 'middle', LargePuzzleTools_minimapSize: 150, Other_key: 1 }), script.READERS)
   assert.deepEqual(pasted, { values: { LargePuzzleTools_minimap: false, LargePuzzleTools_minimapSize: 150 }, skipped: 1 })
-  assert.deepEqual(pastedOptions({ ...DEFAULT_OPTIONS, minimapCorner: 'top-left' }, { LargePuzzleTools_minimapSize: 150 }), { minimap: true, minimapCorner: 'top-left', minimapSize: 150 })
+  assert.deepEqual(pastedOptions({ ...DEFAULT_OPTIONS, minimapCorner: 'top-left' }, { LargePuzzleTools_minimapSize: 150 }), { speedFixes: true, minimap: true, minimapCorner: 'top-left', minimapSize: 150 })
 })
 
 test('sizeText reads the size in px', () => {
@@ -167,6 +170,7 @@ test('a SudokuPad without one of the minimap\'s internals turns off the minimap 
     ['Framework.app.puzzle.cells', (r) => { delete r.Framework.app.puzzle.cells }, ['minimap']],
     ['PuzzleTools.puzzleToSvg', (r) => { delete r.PuzzleTools.puzzleToSvg }, ['minimap']],
     ['SvgRenderer.CellSize', (r) => { delete r.SvgRenderer.CellSize }, ['minimap']],
+    ['Framework.features.conflictchecker.checkConflicts', (r) => { delete r.Framework.features.conflictchecker.checkConflicts }, ['fastReopen']],
     ['Framework.removeData', (r) => { delete r.Framework.removeData }, ['saved']]
   ]
   for (const [internal, remove, features] of removals) {
@@ -175,10 +179,72 @@ test('a SudokuPad without one of the minimap\'s internals turns off the minimap 
     assert.deepEqual(lackingInternals(script.FEATURES, missing), new Map([[internal, features]]), internal)
   }
   assert.equal(script.FEATURES.minimap.late, true)
+  assert.equal(script.FEATURES.fastReopen.late, true)
+})
+
+test('skipsCheck is true only while a replay plays with the rendering off, so a replay at a visible speed checks as SudokuPad does', () => {
+  assert.equal(skipsCheck({ replayPlaying: true, cellRendering: false }), true)
+  assert.equal(skipsCheck({ replayPlaying: true, cellRendering: true }), false, 'a visible replay')
+  assert.equal(skipsCheck({ replayPlaying: false, cellRendering: false }), false, 'rendering off with no replay')
+  assert.equal(skipsCheck({ replayPlaying: true, cellRendering: undefined }), false, 'a SudokuPad that renamed the flag')
+})
+
+test('Speed fixes: the conflict check is skipped while a replay plays with the rendering off, and runs otherwise', async () => {
+  const page = sudokupad()
+  await run(page)
+  const { puzzle } = page.Framework.app
+  page.conflictchecker.checkConflicts()
+  assert.equal(page.calls.checks, 1, 'no replay: SudokuPad checks')
+  puzzle.replayPlaying = true
+  page.conflictchecker.checkConflicts()
+  assert.equal(page.calls.checks, 2, 'a replay at a visible speed: SudokuPad checks')
+  page.Framework.app.cellRendering = false
+  for (let i = 0; i < 100; i++) page.conflictchecker.checkConflicts()
+  assert.equal(page.calls.checks, 2, 'a replay with the rendering off: no check')
+  puzzle.replayPlaying = false
+  page.Framework.app.cellRendering = true
+  page.conflictchecker.checkConflicts()
+  assert.equal(page.calls.checks, 3, 'the final check, as SudokuPad\'s own on progressloaded')
+})
+
+test('Speed fixes switched off: SudokuPad checks as it does by itself, and the switch is read at each call', async () => {
+  const page = sudokupad({ data: { LargePuzzleTools_speedFixes: false } })
+  await run(page)
+  page.Framework.app.puzzle.replayPlaying = true
+  page.Framework.app.cellRendering = false
+  page.conflictchecker.checkConflicts()
+  assert.equal(page.calls.checks, 1)
+})
+
+test('a SudokuPad without the Conflict Checker turns off fast reopening alone, and the rest goes on', async () => {
+  const page = sudokupad()
+  delete page.Framework.features.conflictchecker
+  delete page.Framework.getApp
+  const warnings = await run(page)
+  assert.ok(warnings.some((warning) => warning.startsWith('large-puzzle-tools: fast reopening skipped')), warnings.join('\n'))
+  assert.equal(page.settings[script.LARGE_PUZZLE], true)
+  assert.equal(page.calls.added.length, 1)
+})
+
+test('a failure inside the fix leaves the check to SudokuPad and turns fast reopening off', async () => {
+  const page = sudokupad()
+  await run(page)
+  Object.defineProperty(page.Framework.app, 'puzzle', { get () { throw new Error('puzzle gone') } })
+  const warnings = []
+  const warn = console.warn
+  console.warn = (...args) => warnings.push(args.join(' '))
+  try {
+    page.conflictchecker.checkConflicts()
+    page.conflictchecker.checkConflicts()
+  } finally {
+    console.warn = warn
+  }
+  assert.equal(page.calls.checks, 2, 'SudokuPad checks both times')
+  assert.equal(warnings.filter((warning) => warning.includes('fast reopening skipped')).length, 1)
 })
 
 test('a settings dialog listener whose own code throws turns only the settings off, logs it, closes the dialog, and the throw stays in the script', () => {
-  assertDialogListenersGuarded(scriptFromSrc(FILE), script.FEATURES, { count: 3, warning: /^large-puzzle-tools: settings skipped because SudokuPad changed: Error: the listener read event\./ })
+  assertDialogListenersGuarded(scriptFromSrc(FILE), script.FEATURES, { count: 4, warning: /^large-puzzle-tools: settings skipped because SudokuPad changed: Error: the listener read event\./ })
 })
 
 test('the minimap reads UI Tweaks\' own ids, which UI Tweaks still writes', async () => {
