@@ -22,6 +22,7 @@ export const SIZE_RANGES = {
   digitSize: { min: 100, max: 130, step: 1 },
   centerMarkSize: MARK_RANGE,
   cornerMarkSize: MARK_RANGE,
+  markWeight: { min: 0, max: 150, step: 5 },
   minimapSize: { min: 120, max: 400, step: 10 }
 }
 export const SIZE_NAMES = Object.keys(SIZE_RANGES)
@@ -32,8 +33,12 @@ export const MARK_HALO_LABEL = 'Halo size'
 export const MARK_HALO_SIZES = stepsOf(SIZE_RANGES.markHalo)
 const MARK_HALO_KEY = 'UiTweaks_markHalo'
 export const MARK_HALO_DEFAULT = 0
-// The readout beside a size slider: Halo size and the minimap's in px (the halo's also Off), the rest in percent.
-export const sizeText = (name, value) => (name === MINIMAP_SIZE || (name === MARK_HALO && value !== MARK_HALO_DEFAULT) ? `${value} px` : name === MARK_HALO ? 'Off' : `${value}%`)
+// The readout beside a size slider: Halo size and the minimap's in px (the halo's also Off), Mark weight in px (also Off), the rest in percent.
+export const sizeText = (name, value) => {
+  if (name === MARK_WEIGHT) return value === MARK_WEIGHT_DEFAULT ? 'Off' : `${value / 100} px`
+  if (name === MARK_HALO) return value === MARK_HALO_DEFAULT ? 'Off' : `${value} px`
+  return name === MINIMAP_SIZE ? `${value} px` : `${value}%`
+}
 const savedMarkHalo = (data) => (MARK_HALO_SIZES.includes(data) ? data : undefined)
 
 // How solid the halo is, in percent: the alpha of its color.
@@ -57,6 +62,16 @@ export const MARK_SIZE_DEFAULT = 100
 const CENTER_MARK_SIZE_KEY = 'UiTweaks_centerMarkSize'
 const CORNER_MARK_SIZE_KEY = 'UiTweaks_cornerMarkSize'
 const savedMarkSize = (data) => (MARK_SIZES.includes(data) ? data : undefined)
+
+// Mark weight: the stroke that thickens center and corner marks, in hundredths of a board px so the slider lands on 0.75 exactly; 0 is Off.
+export const MARK_WEIGHT = 'markWeight'
+export const MARK_WEIGHT_LABEL = 'Mark weight'
+export const MARK_WEIGHTS = stepsOf(SIZE_RANGES.markWeight)
+export const MARK_WEIGHT_DEFAULT = 0
+/** @param {Record<string, any>} options the weight in px */
+export const markWeightPx = (options) => options[MARK_WEIGHT] / 100
+const MARK_WEIGHT_KEY = 'UiTweaks_markWeight'
+const savedMarkWeight = (data) => (MARK_WEIGHTS.includes(data) ? data : undefined)
 
 // The minimap's longer side in px, and the window corner it sits in.
 export const MINIMAP_SIZE = 'minimapSize'
@@ -96,6 +111,7 @@ export const OPTION_ROWS = [
   { name: DIGIT_SIZE, key: DIGIT_SIZE_KEY, fallback: DIGIT_SIZE_DEFAULT, read: savedDigitSize },
   { name: CENTER_MARK_SIZE, key: CENTER_MARK_SIZE_KEY, fallback: MARK_SIZE_DEFAULT, read: savedMarkSize },
   { name: CORNER_MARK_SIZE, key: CORNER_MARK_SIZE_KEY, fallback: MARK_SIZE_DEFAULT, read: savedMarkSize },
+  { name: MARK_WEIGHT, key: MARK_WEIGHT_KEY, fallback: MARK_WEIGHT_DEFAULT, read: savedMarkWeight },
   { name: MINIMAP_CORNER, key: MINIMAP_CORNER_KEY, fallback: MINIMAP_CORNER_DEFAULT, read: savedMinimapCorner },
   { name: MINIMAP_SIZE, key: MINIMAP_SIZE_KEY, fallback: MINIMAP_SIZE_DEFAULT, read: savedMinimapSize }
 ]

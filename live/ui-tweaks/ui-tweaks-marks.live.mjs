@@ -166,7 +166,7 @@ describe('Halo size on a puzzle with cages, an overlay and an underlay, with no 
     const range = (selector) => p.locator(selector).evaluate((el) => ({ type: el.type, min: el.min, max: el.max, step: el.step }))
     assert.deepEqual(await range(HALO), { type: 'range', min: '0', max: '10', step: '1' })
     assert.deepEqual(await range(STRENGTH), { type: 'range', min: '20', max: '100', step: '5' })
-    assert.deepEqual(await p.locator(`${DIALOG} output[data-readout]`).allTextContents(), ['200 px', 'Off', '70%', '100%', '100%', '100%'])
+    assert.deepEqual(await p.locator(`${DIALOG} output[data-readout]`).allTextContents(), ['200 px', 'Off', '70%', '100%', '100%', '100%', 'Off'])
     await closeDialogWith(p, 'Cancel', DIALOG)
   })
 
@@ -999,4 +999,56 @@ describe('Each halo copy lies on its text, on the board and in SudokuPad\'s scre
       }
     })
   }
+})
+
+describe('Mark weight (#1974)', { concurrency: false }, () => {
+  let context, p
+  before(async () => {
+    ;({ context, p } = await openBoard())
+    await putMarks(p)
+  })
+  after(async () => { await context.close() })
+  closeDialogsAFailedCaseOpens(() => p)
+  const WEIGHT = `${DIALOG} input[data-option="markWeight"]`
+  const choose = async (weight, halo) => {
+    await openScriptDialog(p, 'UI Tweaks', DIALOG)
+    await slideTo(p, WEIGHT, String(weight))
+    await slideTo(p, HALO, String(halo))
+    await closeDialogWith(p, 'Save', DIALOG)
+  }
+  // The stroke and fill of a center mark's digit, a corner mark and a given, as the page computes them.
+  const marks = () => p.evaluate(() => {
+    const read = (el) => { const s = window.getComputedStyle(el); return { stroke: s.stroke, fill: s.fill, width: s.strokeWidth, join: s.strokeLinejoin } }
+    return { center: read(document.querySelector('#svgrenderer #cell-candidates tspan')), corner: read(document.querySelector('#svgrenderer #cell-pencilmarks text')), given: read(document.querySelector('#svgrenderer #cell-givens text')) }
+  })
+
+  it('Off: marks keep SudokuPad\'s outline, with the halo off and on', async () => {
+    const before = await marks()
+    assert.equal(before.center.width, OUTLINE_WIDTH)
+    await choose(0, 4)
+    assert.equal((await marks()).center.stroke, 'none')
+    await choose(0, 0)
+  })
+
+  for (const halo of [0, 4]) {
+    it(`at 0.75 px with Halo size ${halo}: a center and a corner mark are stroked round in their own fill, a given digit is left alone, and the halo copies are wider by the weight`, async () => {
+      await choose(75, halo)
+      const now = await marks()
+      for (const kind of ['center', 'corner']) {
+        assert.equal(now[kind].width, '0.75px', kind)
+        assert.equal(now[kind].join, 'round', kind)
+        assert.equal(now[kind].stroke, now[kind].fill, `${kind}: stroke is the fill`)
+      }
+      assert.notEqual(now.given.width, '0.75px')
+      if (halo) assert.deepEqual((await haloLook(p, `${HALO_GROUP} .cell-candidates`))?.widths, ['4.75px'])
+    })
+  }
+
+  it('the readout shows the weight, and the sample draws it', async () => {
+    await openScriptDialog(p, 'UI Tweaks', DIALOG)
+    assert.equal(await p.locator(`${DIALOG} output[data-readout="markWeight"]`).textContent(), '0.75 px')
+    assert.ok(await p.locator('#ui-tweaks-sample > text.sample-candidate').first().evaluate((el) => window.getComputedStyle(el).strokeWidth === '0.75px'))
+    await closeDialogWith(p, 'Cancel', DIALOG)
+    await choose(0, 0)
+  })
 })

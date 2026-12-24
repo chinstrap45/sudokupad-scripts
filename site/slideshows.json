@@ -286,9 +286,9 @@
       {
         "picture": "ui-tweaks-board-text.png",
         "width": 446,
-        "height": 408,
-        "alt": "The Board text part of the UI Tweaks options dialog: a small sample of the board above five sliders, Halo size, Halo strength, Digit size, Center mark size and Corner mark size, each with a line of small print under it",
-        "caption": "Board text has five sliders"
+        "height": 480,
+        "alt": "The Board text part of the UI Tweaks options dialog: a small sample of the board above six sliders, Halo size, Halo strength, Digit size, Center mark size, Corner mark size and Mark weight, each with a line of small print under it",
+        "caption": "Board text has six sliders"
       },
       {
         "picture": "ui-tweaks-minimap.png",

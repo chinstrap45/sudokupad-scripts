@@ -5,13 +5,13 @@ const fs = require('node:fs')
 const path = require('node:path')
 const { assertDialogListenersGuarded } = require('./broken-sudokupad.js')
 const { fakeStore } = require('./fake-store.js')
-const { MINIMAP_SIZES, MINIMAP_ASKED_KEY, firstMinimapChoice, MINIMAP_CORNERS, gridFrame, snapToGrid, reachPastGrid, frameOfPixels, mapSize, cornerStyle, screenToMap, mapToScreen, boxOf, panToCentre, REDRAW_WAIT_MS, OPTIONS, SIZE_RANGES, MARK_HALO_SIZES, HALO_STRENGTHS, DIGIT_SIZES, MARK_SIZES, SLOW_OPTIONS, SLOW_NOTE, CELL_WIDTH, CENTER_MARK_WIDTHS, LARGE_CENTER_MARK_WIDTHS, FIREFOX_CENTER_MARK_WIDTHS, FIREFOX_LARGE_CENTER_MARK_WIDTHS, centerMarkScale, DEFAULT_OPTIONS, readOptions, saveOptions, READERS, copiedSettings, buildCss, buildBoardCss, buildHaloCss, sampleBoardSvg, pastedOptions, withInertTab, ignoreKey, isHeldTabToStop, letterKeyHandlers, setLetterModeUnder, opensOnDigits, FEATURES, limitRightDrag, WHEEL_NOTCH, wheelDelta, accumulateWheel, steppedIndex, colorPageCss, paintablePalette, addColorPage, removeColorPage, addedPageCount, withoutAddedPages, samePalette } = require('../src/ui-tweaks/ui-tweaks.js')
+const { MINIMAP_SIZES, MINIMAP_ASKED_KEY, firstMinimapChoice, MINIMAP_CORNERS, gridFrame, snapToGrid, reachPastGrid, frameOfPixels, mapSize, cornerStyle, screenToMap, mapToScreen, boxOf, panToCentre, REDRAW_WAIT_MS, OPTIONS, SIZE_RANGES, MARK_HALO_SIZES, HALO_STRENGTHS, DIGIT_SIZES, MARK_SIZES, MARK_WEIGHTS, sizeText, SLOW_OPTIONS, SLOW_NOTE, CELL_WIDTH, CENTER_MARK_WIDTHS, LARGE_CENTER_MARK_WIDTHS, FIREFOX_CENTER_MARK_WIDTHS, FIREFOX_LARGE_CENTER_MARK_WIDTHS, centerMarkScale, DEFAULT_OPTIONS, readOptions, saveOptions, READERS, copiedSettings, buildCss, buildBoardCss, buildHaloCss, sampleBoardSvg, pastedOptions, withInertTab, ignoreKey, isHeldTabToStop, letterKeyHandlers, setLetterModeUnder, opensOnDigits, FEATURES, limitRightDrag, WHEEL_NOTCH, wheelDelta, accumulateWheel, steppedIndex, colorPageCss, paintablePalette, addColorPage, removeColorPage, addedPageCount, withoutAddedPages, samePalette } = require('../src/ui-tweaks/ui-tweaks.js')
 const { pastedSettings } = require('../lib/settings-dialog.js')
 const { lackingInternals } = require('../lib/sudokupad.js')
 const { scriptFromSrc } = require('./script-from-src.js')
 
 test('the defaults: Tab never switches to letters and Right-drag pans only when zoomed in are on, the other five are off', () => {
-  assert.deepEqual(DEFAULT_OPTIONS, { tab: true, buttonOnly: false, hideSelect: false, wrapButtons: false, rightDrag: true, wheelMode: false, minimap: false, markHalo: 0, haloStrength: 70, digitSize: 100, centerMarkSize: 100, cornerMarkSize: 100, minimapCorner: 'bottom-left', minimapSize: 200 })
+  assert.deepEqual(DEFAULT_OPTIONS, { tab: true, buttonOnly: false, hideSelect: false, wrapButtons: false, rightDrag: true, wheelMode: false, minimap: false, markHalo: 0, haloStrength: 70, digitSize: 100, centerMarkSize: 100, cornerMarkSize: 100, markWeight: 0, minimapCorner: 'bottom-left', minimapSize: 200 })
   assert.deepEqual(OPTIONS.map((o) => o.id), ['tab', 'buttonOnly', 'hideSelect', 'wrapButtons', 'rightDrag', 'wheelMode', 'minimap'])
 })
 
@@ -42,9 +42,9 @@ test('readOptions: a saved value that is not a boolean reads as the default', ()
 
 test('saveOptions keeps every option under its own key, and readOptions reads them back', () => {
   const store = fakeStore()
-  const chosen = { tab: false, buttonOnly: true, hideSelect: true, wrapButtons: true, rightDrag: false, wheelMode: true, markHalo: 6, haloStrength: 85, digitSize: 110, centerMarkSize: 130, cornerMarkSize: 120, minimap: true, minimapCorner: 'top-right', minimapSize: 300 }
+  const chosen = { tab: false, buttonOnly: true, hideSelect: true, wrapButtons: true, rightDrag: false, wheelMode: true, markHalo: 6, haloStrength: 85, digitSize: 110, centerMarkSize: 130, cornerMarkSize: 120, markWeight: 75, minimap: true, minimapCorner: 'top-right', minimapSize: 300 }
   saveOptions(store, chosen)
-  assert.deepEqual(store.data, { UiTweaks_tab: false, UiTweaks_buttonOnly: true, UiTweaks_hideSelect: true, UiTweaks_wrapButtons: true, UiTweaks_rightDrag: false, UiTweaks_wheelMode: true, UiTweaks_markHalo: 6, UiTweaks_haloStrength: 85, UiTweaks_digitSize: 110, UiTweaks_centerMarkSize: 130, UiTweaks_cornerMarkSize: 120, UiTweaks_minimap: true, UiTweaks_minimapCorner: 'top-right', UiTweaks_minimapSize: 300 })
+  assert.deepEqual(store.data, { UiTweaks_tab: false, UiTweaks_buttonOnly: true, UiTweaks_hideSelect: true, UiTweaks_wrapButtons: true, UiTweaks_rightDrag: false, UiTweaks_wheelMode: true, UiTweaks_markHalo: 6, UiTweaks_haloStrength: 85, UiTweaks_digitSize: 110, UiTweaks_centerMarkSize: 130, UiTweaks_cornerMarkSize: 120, UiTweaks_markWeight: 75, UiTweaks_minimap: true, UiTweaks_minimapCorner: 'top-right', UiTweaks_minimapSize: 300 })
   assert.deepEqual(readOptions(store), chosen)
 })
 
@@ -61,7 +61,7 @@ test('readOptions reads a key saved at its default without removing it', () => {
 })
 
 test('copiedSettings: the options in force, defaults included', () => {
-  assert.deepEqual(JSON.parse(copiedSettings(fakeStore({ UiTweaks_hideSelect: true, Other_key: 1 }))), { UiTweaks_tab: true, UiTweaks_buttonOnly: false, UiTweaks_hideSelect: true, UiTweaks_wrapButtons: false, UiTweaks_rightDrag: true, UiTweaks_wheelMode: false, UiTweaks_markHalo: 0, UiTweaks_haloStrength: 70, UiTweaks_digitSize: 100, UiTweaks_centerMarkSize: 100, UiTweaks_cornerMarkSize: 100, UiTweaks_minimap: false, UiTweaks_minimapCorner: 'bottom-left', UiTweaks_minimapSize: 200 })
+  assert.deepEqual(JSON.parse(copiedSettings(fakeStore({ UiTweaks_hideSelect: true, Other_key: 1 }))), { UiTweaks_tab: true, UiTweaks_buttonOnly: false, UiTweaks_hideSelect: true, UiTweaks_wrapButtons: false, UiTweaks_rightDrag: true, UiTweaks_wheelMode: false, UiTweaks_markHalo: 0, UiTweaks_haloStrength: 70, UiTweaks_digitSize: 100, UiTweaks_centerMarkSize: 100, UiTweaks_cornerMarkSize: 100, UiTweaks_markWeight: 0, UiTweaks_minimap: false, UiTweaks_minimapCorner: 'bottom-left', UiTweaks_minimapSize: 200 })
 })
 
 test('a paste keeps booleans under this script\'s keys and skips the rest', () => {
@@ -275,6 +275,7 @@ test('the size rows are sliders: halo size 0 to 10 by 1, halo strength 20 to 100
     digitSize: { min: 100, max: 130, step: 1 },
     centerMarkSize: { min: 100, max: 150, step: 5 },
     cornerMarkSize: { min: 100, max: 150, step: 5 },
+    markWeight: { min: 0, max: 150, step: 5 },
     minimapSize: { min: 120, max: 400, step: 10 }
   })
 })
@@ -423,7 +424,7 @@ test('steppedIndex with the current tool on no button: down goes to the first, u
 })
 
 test('a settings dialog listener whose own code throws turns only the settings off, logs it, closes the dialog, and the throw stays in the script', () => {
-  assertDialogListenersGuarded(scriptFromSrc('ui-tweaks.user.js'), FEATURES, { count: 16, warning: /^ui-tweaks: settings skipped because SudokuPad changed: Error: the listener read event\./ })
+  assertDialogListenersGuarded(scriptFromSrc('ui-tweaks.user.js'), FEATURES, { count: 17, warning: /^ui-tweaks: settings skipped because SudokuPad changed: Error: the listener read event\./ })
 })
 
 test('Halo size: Off is the default, and each listed size reads back from UiTweaks_markHalo', () => {
@@ -892,4 +893,74 @@ test('reachPastGrid takes a drawing less than a tenth of a cell past the grid fo
 test('snapToGrid puts a side within a tenth of a cell of the grid on the grid, and leaves one further out', () => {
   assert.deepEqual(snapToGrid({ x: -3, y: -3, width: 582, height: 582 }, GRID), gridFrame(GRID))
   assert.deepEqual(snapToGrid({ x: -64, y: -3, width: 646, height: 582 }, GRID), { x: -64, y: 0, width: 640, height: 576 })
+})
+
+test('Mark weight (#1974): the slider lands on 0.75 px exactly, and Off at 0', () => {
+  assert.ok(MARK_WEIGHTS.includes(75))
+  assert.equal(DEFAULT_OPTIONS.markWeight, 0)
+  assert.equal(readOptions(fakeStore({ UiTweaks_markWeight: 75 })).markWeight, 75)
+  assert.equal(readOptions(fakeStore({ UiTweaks_markWeight: 77 })).markWeight, 0, 'a value off the steps reads as the default')
+})
+
+test('Mark weight: Off adds no CSS; on, the board has a round-joined stroke of the weight on center and corner marks alone', () => {
+  assert.equal(buildCss(DEFAULT_OPTIONS), '')
+  const css = buildCss({ ...DEFAULT_OPTIONS, markWeight: 75 })
+  assert.ok(css.includes('#svgrenderer #cell-candidates text.cell-candidate { stroke: var(--puzzle-candidate, #000) !important; stroke-width: 0.75px !important; stroke-linejoin: round !important;'))
+  assert.ok(css.includes('#svgrenderer #cell-pencilmarks text.cell-pencilmark { stroke: var(--puzzle-pencilmark, #000) !important; stroke-width: 0.75px !important;'))
+  assert.ok(!css.includes('cell-given') && !css.includes('cell-value'))
+})
+
+test('Mark weight: a conflicting mark strokes in the conflict color, with the halo on or off', () => {
+  for (const markHalo of [0, 4]) {
+    const css = buildBoardCss({ ...DEFAULT_OPTIONS, markWeight: 75, markHalo })
+    assert.ok(css.includes('.setting-checkpencilmarks #svgrenderer #cell-candidates .conflict, .setting-checkpencilmarks #svgrenderer #cell-pencilmarks .conflict { stroke: var(--puzzle-pencilmarkerror) !important; }'), String(markHalo))
+  }
+})
+
+test('Mark weight: with the halo on, the stroke is not the halo\'s stroke: none, and the halo copies of marks widen by the weight', () => {
+  const options = { ...DEFAULT_OPTIONS, markWeight: 75, markHalo: 4, haloStrength: 70 }
+  assert.ok(buildHaloCss(options).includes('#svgrenderer #cell-candidates text, '))
+  assert.ok(buildHaloCss(options).includes('> .cell-candidates text, #ui-tweaks-halo-layer > .ui-tweaks-halo > .cell-candidates tspan, #ui-tweaks-halo-layer > .ui-tweaks-halo > .cell-pencilmarks text, #ui-tweaks-halo-layer > .ui-tweaks-halo > .cell-pencilmarks tspan { stroke-width: 4.75px !important; }'))
+  assert.ok(!buildHaloCss({ ...options, markWeight: 0 }).includes('4.75px'))
+  assert.ok(!buildHaloCss({ ...options, markWeight: 0 }).includes('> .cell-candidates text'))
+  assert.ok(!buildBoardCss(options).includes('stroke: none'), 'the board style holds no halo rule')
+})
+
+test('Mark weight: every center mark fits the cell with its stroke at the maximum weight and size, in Chrome and Firefox, with and without Large digits (the stroke is in board units, a cell being 64)', () => {
+  const max = MARK_WEIGHTS[MARK_WEIGHTS.length - 1] / 100
+  const strokeOnScreen = max * CELL_WIDTH / 64
+  for (const firefox of [false, true]) {
+    for (const large of [false, true]) {
+      const widths = firefox ? (large ? FIREFOX_LARGE_CENTER_MARK_WIDTHS : FIREFOX_CENTER_MARK_WIDTHS) : (large ? LARGE_CENTER_MARK_WIDTHS : CENTER_MARK_WIDTHS)
+      for (let count = 1; count <= 10; count++) {
+        const scale = centerMarkScale(150, count, large, firefox, max)
+        assert.ok(widths[count] * scale + strokeOnScreen <= CELL_WIDTH, `${count} ${large} ${firefox}`)
+      }
+    }
+  }
+  assert.ok(buildCss({ ...DEFAULT_OPTIONS, markWeight: 150, centerMarkSize: 150 }).includes(`[data-count="5"] { font-size: calc(1.2rem * ${centerMarkScale(150, 5, false, undefined, 1.5)}) !important; }`))
+})
+
+test('sizeText: Mark weight reads Off at 0 and its px otherwise; Halo size likewise; the minimap in px, the rest in percent', () => {
+  assert.deepEqual([0, 75, 150].map((v) => sizeText('markWeight', v)), ['Off', '0.75 px', '1.5 px'])
+  assert.deepEqual([0, 4].map((v) => sizeText('markHalo', v)), ['Off', '4 px'])
+  assert.equal(sizeText('minimapSize', 200), '200 px')
+  assert.equal(sizeText('centerMarkSize', 120), '120%')
+})
+
+test('Mark weight: a given mark strokes in its own given color, and a conflict still wins over it', () => {
+  const css = buildBoardCss({ ...DEFAULT_OPTIONS, markWeight: 75 })
+  assert.ok(css.includes('#svgrenderer #cell-candidates .cell-candidate .given { stroke: var(--puzzle-givenCandidate, #000) !important; }'))
+  assert.ok(css.includes('#svgrenderer #cell-pencilmarks text.cell-pencilmark.givenCornermark { stroke: var(--puzzle-givenCornermark, #000) !important; }'))
+  assert.ok(css.indexOf('.givenCornermark') < css.indexOf('--puzzle-pencilmarkerror'), 'the conflict rule comes last')
+})
+
+test('Mark weight: the sample shows the weight on its center and corner marks, and Off adds none', () => {
+  assert.ok(!sampleBoardSvg(DEFAULT_OPTIONS).includes('stroke-linejoin: round'))
+  const on = sampleBoardSvg({ ...DEFAULT_OPTIONS, markWeight: 75 })
+  assert.ok(on.includes('#ui-tweaks-sample .sample-candidate { stroke: var(--puzzle-candidate, #000) !important; stroke-width: 0.75px !important;'))
+  assert.ok(on.includes('#ui-tweaks-sample .sample-pencilmark { stroke: var(--puzzle-pencilmark, #000) !important;'))
+  assert.ok(!on.includes('.conflict'))
+  const both = sampleBoardSvg({ ...DEFAULT_OPTIONS, markWeight: 75, markHalo: 4 })
+  assert.ok(both.includes('.sample-candidate, #ui-tweaks-sample .ui-tweaks-halo .sample-pencilmark { stroke-width: 4.75px !important; }'))
 })
