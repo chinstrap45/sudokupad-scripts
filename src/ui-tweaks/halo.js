@@ -143,10 +143,12 @@ function drawHaloCopies (plan) {
     const source = board.querySelector(`#${id}`)
     if (!source) continue
     const mixed = HALO_MIXED_GROUPS.includes(id)
-    const all = [...source.querySelectorAll('text')]
-    const texts = only ? all.filter((text) => only.has(text)) : all
+    // A whole group lists its texts; a change to some of them asks after those alone, so the work does not grow with the texts the group already holds.
+    /** @type {Element[]} */
+    const texts = only ? [...only].filter((text) => source.contains(text)) : [...source.querySelectorAll('text')]
+    const gone = only ? [...only].filter((text) => !texts.includes(text)) : []
     const copiedOver = HALO_UNDER_GROUPS.includes(id)
-    reads.push({ id, source, copiedOver, all, whole: !only, opacity: window.getComputedStyle(source).opacity, copies: texts.map((text) => [text, readCopy(text, mixed ? shapes : undefined, copiedOver)]) })
+    reads.push({ id, source, copiedOver, gone, whole: !only, opacity: window.getComputedStyle(source).opacity, copies: texts.map((text) => [text, readCopy(text, mixed ? shapes : undefined, copiedOver)]) })
   }
   if (rebuilt) {
     layer?.remove()
@@ -160,7 +162,7 @@ function drawHaloCopies (plan) {
   const top = childGroup(/** @type {Element} */ (layer), HALO_TOP_CLASS)
   /** @type {ShapedCopy[]} */
   const made = []
-  for (const { id, source, copiedOver, all, whole, opacity, copies } of reads) {
+  for (const { id, source, copiedOver, whole, opacity, copies, gone } of reads) {
     made.push(...copies.flatMap(([, copy]) => copy ? [copy] : []))
     const under = childGroup(halo, id)
     const over = copiedOver ? childGroup(top, id) : undefined
@@ -173,8 +175,7 @@ function drawHaloCopies (plan) {
     } else {
       const entries = haloCopies.get(id) ?? new Map()
       haloCopies.set(id, entries)
-      for (const text of entries.keys()) if (!source.contains(text)) dropCopies(entries, text)
-      const at = new Map(all.map((text, i) => [text, i]))
+      for (const text of gone) dropCopies(entries, text)
       for (const [text, copy] of copies) {
         const old = entries.get(text)
         if (!copy) {
@@ -187,8 +188,10 @@ function drawHaloCopies (plan) {
           if (old.over && entry.over) old.over.replaceWith(entry.over)
         } else {
           // A new copy goes before the copy of the next text after it, so the copies stay in the texts' order.
+          const walk = document.createTreeWalker(source, window.NodeFilter.SHOW_ELEMENT)
+          walk.currentNode = text
           let next
-          for (let i = /** @type {number} */ (at.get(text)) + 1; i < all.length && !next; i++) next = entries.get(all[i])
+          while (!next && walk.nextNode()) next = entries.get(/** @type {Element} */ (walk.currentNode))
           under.insertBefore(entry.under, next?.under ?? null)
           if (over && entry.over) over.insertBefore(entry.over, next?.over ?? null)
         }
