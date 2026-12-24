@@ -68,6 +68,20 @@ export function savedMoves (text) {
   return JSON.stringify(actions ? { ...moves, replay: actions } : moves)
 }
 
+// A short mark of a saved progress's moves, which a removal's marker holds in place of the replay (#1944). `savedMoves` of a text, hashed, as `pictures.js`
+// marks a replay. Applied to a mark, or to a marker saved before, which holds the progress without its `time`, it gives the mark of those moves. Null for a
+// text that is not JSON.
+/** @param {string} text */
+export function movesMark (text) {
+  if (text.startsWith(MARK_PREFIX)) return text
+  const moves = savedMoves(text)
+  if (moves === null) return null
+  let hash = 0
+  for (let i = 0; i < moves.length; i++) hash = (Math.imul(hash, 31) + moves.charCodeAt(i)) | 0
+  return `${MARK_PREFIX}${moves.length}.${hash}`
+}
+const MARK_PREFIX = 'm:'
+
 // A notes index's puzzle keys, or null, with a warning, for one that holds no list. Text Anywhere sets such a value aside itself.
 function keyList (text) {
   try {
@@ -87,7 +101,7 @@ function mergedIndex (older, newer) {
 }
 
 // The copy to save for `key`, whose saved value is now `text`, or null to keep `held`. The index is merged, so an index SudokuPad's cleared
-// storage starts over never drops a puzzle from the copy. `removal` is the removal that covers the key, with the saved time and the moves it
+// storage starts over never drops a puzzle from the copy. `removal` is the removal that covers the key, with the saved time and the mark of the moves it
 // removed: until SudokuPad saves a newer progress with other moves, neither the puzzle's progress nor its notes are copied.
 /**
  * @param {string} key
@@ -100,7 +114,7 @@ function mergedIndex (older, newer) {
 export function nextCopy (key, text, held, now, removal) {
   if (isProgress(key)) {
     const time = savedTime(text)
-    const removed = removal !== undefined && (time === null || time <= removal.time || (removal.moves != null && savedMoves(text) === savedMoves(removal.moves)))
+    const removed = removal !== undefined && (time === null || time <= removal.time || (removal.moves != null && movesMark(text) === movesMark(removal.moves)))
     return time === null || (held && time <= held.time) || removed ? null : { text, time }
   }
   if (removal !== undefined && key !== NOTES_INDEX_KEY) return null

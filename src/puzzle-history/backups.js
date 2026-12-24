@@ -3,7 +3,7 @@ import { isRefusedWrite } from '../../lib/sudokupad.js'
 import { isPlainObject } from '../../lib/basics.js'
 import { isKeptSlot, loadEnveloped, saveEnveloped, STORE_VERSION } from '../../lib/store.js'
 import { createBudget, LIMIT_BYTES, WARN_BYTES } from './budget.js'
-import { isCopied, isProgress, nextCopy, ownerProgressKey, progressKey, puzzleIdOf, puzzleSavedKeys, progressWithoutTime, shortidOf } from './copies.js'
+import { isCopied, isProgress, movesMark, nextCopy, ownerProgressKey, progressKey, puzzleIdOf, puzzleSavedKeys, savedTime, shortidOf } from './copies.js'
 import { compactRecord, mergePuzzle } from './file.js'
 import { readDifficulty } from './puzzle-list.js'
 /** @import { Copy } from './copies.js' */
@@ -74,7 +74,7 @@ export const difficultyOf = (id) => loadEnveloped(gmStore, { key: difficultyKey(
 /** @param {string} id @param {Difficulty} difficulty */
 export const saveDifficulty = (id, difficulty) => saveEnveloped(gmStore, difficultyKey(id), difficulty)
 
-// A removal leaves a marker: the saved time and moves it removed and the keys it covers. The copier skips those keys until SudokuPad saves a
+// A removal leaves a marker: the saved time and a mark of the moves it removed and the keys it covers. The copier skips those keys until SudokuPad saves a
 // newer progress with other moves, which drops the marker. A save with the same moves is no move: SudokuPad makes one as the page is left.
 const REMOVED_PREFIX = 'removed_'
 const removedKey = (puzzleId) => REMOVED_PREFIX + puzzleId
@@ -85,7 +85,11 @@ function coveredKeys () {
     if (!key.startsWith(REMOVED_PREFIX) || isKeptSlot(key)) continue
     const id = key.slice(REMOVED_PREFIX.length)
     const removal = loadEnveloped(gmStore, { key, read: (data) => (isPlainObject(data) && Number.isFinite(data.time) && Array.isArray(data.keys) ? data : undefined) }).value
-    if (removal) removal.keys.forEach((covers) => covered.set(covers, { id, time: removal.time, moves: removal.moves }))
+    if (!removal) continue
+    // A marker saved before holds the whole replay: it is shrunk to its mark (#1944).
+    const moves = typeof removal.moves === 'string' ? movesMark(removal.moves) : removal.moves
+    if (moves !== removal.moves && moves !== null) saveEnveloped(gmStore, key, { ...removal, moves })
+    removal.keys.forEach((covers) => covered.set(covers, { id, time: removal.time, moves }))
   }
   return covered
 }
@@ -99,10 +103,13 @@ export function removePuzzles (rows) {
     const keys = puzzleSavedKeys(id, href)
     const own = [...keys, recordKey(id), PICTURE_PREFIX + id, pendingKey(id)]
     const saved = own.flatMap((key) => { const raw = gmStore.getData(key); return raw === null ? [] : [/** @type {[string, unknown]} */([key, raw])] })
-    const progress = backupOf(progressKey(id))
-    own.forEach((key) => budget.remove(key))
+    // What the removal covers is the newer of the copy and SudokuPad's own save, which the copy may not have caught up with.
+    const [held, current] = [backupOf(progressKey(id)), savedText(progressKey(id))]
+    const [heldText, currentTime] = [held?.text, current === null ? null : savedTime(current)]
+    const [text, covers] = currentTime !== null && currentTime > time ? [current, currentTime] : [heldText, time]
+    own.forEach((key) => { budget.remove(key); refused.delete(key) })
     // After the deletes, so the marker finds the room they made.
-    saveEnveloped(gmStore, removedKey(id), { time, keys, moves: progress && progressWithoutTime(progress.text) })
+    saveEnveloped(gmStore, removedKey(id), { time: covers, keys, moves: text == null ? null : movesMark(text) })
     return { id, saved }
   })
 }
@@ -158,7 +165,8 @@ export function loadPuzzles (puzzles) {
     const held = entryOf(puzzle.id)
     const writes = writesFor(puzzle.id, held, mergePuzzle(held, puzzle))
     if (!budget.fits(writes, WARN_BYTES)) break
-    writes.forEach(([key, value]) => budget.write(key, value))
+    // What the file brought is the newest there is: a copy the full storage refused earlier is not tried again over it.
+    writes.forEach(([key, value]) => { budget.write(key, value); refused.delete(key) })
     budget.remove(removedKey(puzzle.id))
     loaded++
   }
@@ -173,13 +181,16 @@ function writesFor (id, held, merged) {
   const wanted = [[progressName, merged.progress, held?.progress], [notesName, merged.notes, held?.notes], [changesName, merged.changes, held?.changes]]
   const shortid = shortidOf(merged.progress.text)
   // A copy that came from the file waits for an answer at the restore bar, until then the copier leaves it be.
-  if (merged.progress !== held?.progress && merged.progress.time > dismissedTime(progressName)) wanted.push([pendingKey(id), merged.progress.time, undefined])
+  // Loading asks for the progress again: a copy dismissed before is offered again, unless SudokuPad's own save is as new (#1949).
+  if (merged.progress !== held?.progress || (merged.progress.time <= dismissedTime(progressName) && (savedTimeOf(progressName) ?? 0) < merged.progress.time)) wanted.push([pendingKey(id), merged.progress.time, undefined])
   if (Object.keys(merged.record).length > 0) wanted.push([recordKey(id), { ...recordOf(id), ...merged.record }, recordOf(id)])
   if (merged.difficulty) wanted.push([difficultyKey(shortid || id), merged.difficulty, held?.difficulty])
   return wanted.flatMap(([key, value, had]) => (value === undefined || JSON.stringify(value) === JSON.stringify(had) ? [] : [/** @type {[string, unknown]} */([key, { v: STORE_VERSION, data: value }])]))
 }
 
 export const savedText = (key) => window.localStorage.getItem(key)
+// The `time` of SudokuPad's own save under `key`, or null for none.
+const savedTimeOf = (key) => { const text = savedText(key); return text === null ? null : savedTime(text) }
 
 // A function that copies every saved value that has changed since its last run, leaving out the keys in `held`.
 /** @param {Set<string>} held */
