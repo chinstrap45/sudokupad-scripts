@@ -1,5 +1,5 @@
-export const SCRIPT_NAME = 'Adjustable Grid Labels'
 import { GRID_LABELS_CLASS_PREFIX, GRID_LABELS_GROUP_ID } from '../../lib/grid-labels-marks.js'
+export const SCRIPT_NAME = 'Adjustable Grid Labels'
 export const CLASS_PREFIX = GRID_LABELS_CLASS_PREFIX
 export const STYLE_ID = `${CLASS_PREFIX}style`
 // The label group and its two r1c1 attributes are read by the stream rig (caneff/twitch-rules-scroller#1563): fixed in
