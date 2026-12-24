@@ -273,8 +273,11 @@ export function installCellColoring (session, app) {
       if (hadRedo && app.puzzle.redoStack.length === 0) modeHistory.forgetRedo()
       return result
     })
+    // SudokuPad makes a new board object at a Restart only when something was entered; with nothing entered it keeps the one from before the earlier Restart.
+    let keptBoard = app.preRestartSavedProgress
     app.on('restarted', coloring.bind(() => {
-      modeHistory.restart()
+      modeHistory.restart(app.preRestartSavedProgress === keptBoard)
+      keptBoard = app.preRestartSavedProgress
       colorAfterRestart(session, app)
     }))
   })
