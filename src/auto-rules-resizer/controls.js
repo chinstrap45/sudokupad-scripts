@@ -4,7 +4,7 @@ import { CONTROL_HOVER } from '../../lib/settings-dialog.js'
 import { MIN_TARGET_PX } from '../../lib/basics.js'
 import { CLASS_PREFIX, ID, FONT_BAR_ID } from './ids.js'
 import { clearFit } from './fit-pane.js'
-import { watchCornerDrag } from './pointer-drag.js'
+import { watchCornerDrag, watchFontHold } from './pointer-drag.js'
 
 const CORNER_CLASS = `${CLASS_PREFIX}corner`
 const SHOWN_CLASS = `${CLASS_PREFIX}shown`
@@ -79,8 +79,9 @@ function takeOffFit (rules, controls) {
   rules.classList.remove(TEXT_CLASS)
 }
 
-// `onStep(step)` is a press of a font button: -1 smaller, 1 larger.
-function installFontBar (onStep) {
+// `onStep(step)` is one step of a font button: -1 smaller, 1 larger. A press steps at once and, held, repeats; `onEnd` runs when the hold ends, and saves what it moved.
+// `onKeyStep(step)` is a click a key makes (Enter or Space on a focused button), one step and one save.
+function installFontBar (onStep, onEnd, onKeyStep) {
   const bar = document.createElement('div')
   bar.id = FONT_BAR_ID
   for (const step of [-1, 1]) {
@@ -91,8 +92,11 @@ function installFontBar (onStep) {
     button.title = step > 0 ? 'Larger rules font' : 'Smaller rules font'
     button.setAttribute('aria-label', button.title)
     // A grayed button is not `disabled`, which could let its press through to the board; the step is skipped here, or it would save over an offset a roomier window can apply.
-    button.addEventListener('click', () => {
-      if (button.getAttribute('aria-disabled') !== 'true') onStep(step)
+    const grayed = () => button.getAttribute('aria-disabled') === 'true'
+    watchFontHold(button, window, () => onStep(step), onEnd, grayed)
+    // A click a pointer makes follows its press, which stepped already (`detail` is 0 for one a key makes).
+    button.addEventListener('click', (event) => {
+      if (event.detail === 0 && !grayed()) onKeyStep(step)
     })
     bar.appendChild(button)
   }

@@ -12,6 +12,7 @@ After install a bar says the script is on and opens its dialog: [The welcome bar
 ## The font offset
 
 The px the A buttons add to or take from the automatic font size, one a press, the font kept between 70% and 150% of SudokuPad's own.
+Held past 0.3 s, a button repeats its step, 1 px every 0.1 s, until you let go, the pointer moves off the button, the window loses focus or the font reaches the end of its range; the font is saved once, when the hold ends.
 A button whose end the font is at is grayed, and a press on it does nothing. The last press before an end can move the font by
 a fraction of a px, so an offset stopped at either can be one.
 

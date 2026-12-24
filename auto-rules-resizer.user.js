@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Auto Rules Resizer
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.7.122
+// @version      0.7.124
 // @author       ChinStrap
 // @description  Fits SudokuPad's rules to the screen in landscape: the rules pane uses the room the page has to spare before it shrinks the text, and you can resize it by hand.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/
@@ -80,7 +80,8 @@ var __exports = (() => {
     saveLimits: () => saveLimits,
     saveSizing: () => saveSizing,
     stepSizing: () => stepSizing,
-    watchCornerDrag: () => watchCornerDrag
+    watchCornerDrag: () => watchCornerDrag,
+    watchFontHold: () => watchFontHold
   });
 
   // lib/boot.js
@@ -454,6 +455,7 @@ ${stack}`;
 
   // lib/basics.js
   var isPlainObject = (value) => Boolean(value) && typeof value === "object" && !Array.isArray(value);
+  var rem = (value) => Math.round(value * 100) / 100;
   var PRIMARY_BUTTON = 0;
   var PRIMARY_HELD = 1;
   var DIALOG_PURPLE = "#6b3fa0";
@@ -1538,6 +1540,34 @@ ${stack}`;
     return stop;
   }
 
+  // lib/slider-row.js
+  var SLIDER_TRACK_REM = 0.8;
+  var SLIDER_THUMB_REM = 1.1;
+  var SLIDER_THUMB_RING_REM = 0.2;
+  var WEDGE_SVG = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 10' preserveAspectRatio='none'><polygon points='0,4.5 100,1.5 100,8.5 0,5.5' fill='${SUDOKUPAD_PURPLE}'/></svg>`;
+  var WEDGE_PICTURE = `url("data:image/svg+xml,${encodeURIComponent(WEDGE_SVG)}") center / 100% 100% no-repeat`;
+  var FADE_PICTURE = `linear-gradient(to right, color-mix(in srgb, ${SUDOKUPAD_PURPLE} 8%, transparent), ${SUDOKUPAD_PURPLE})`;
+  var TRACK_SHAPE = `height: ${SLIDER_TRACK_REM}rem; border: none; border-radius: ${SLIDER_TRACK_REM / 2}rem;`;
+  var THUMB_SHAPE = `box-sizing: border-box; width: ${SLIDER_THUMB_REM}rem; height: ${SLIDER_THUMB_REM}rem; border-radius: 50%; background: #fff; border: ${SLIDER_THUMB_RING_REM}rem solid ${SUDOKUPAD_PURPLE};`;
+
+  // lib/panel.js
+  var PANEL_BUTTON_REM = 4;
+  var COLOR_BUTTON_REM = 2.5;
+  var PANEL_BUTTON_MARGIN_REM = 0.15;
+  var PANEL_CELL_REM = rem(PANEL_BUTTON_REM + 2 * PANEL_BUTTON_MARGIN_REM);
+  var COLOR_CELL_REM = rem(COLOR_BUTTON_REM + 2 * PANEL_BUTTON_MARGIN_REM);
+  var PANEL_HEIGHT_REM = 4 * PANEL_CELL_REM;
+  var COLOR_ROWS = 3;
+  var CONTROLS_ROW = COLOR_ROWS + 1;
+  var SLIDERS_ROW = CONTROLS_ROW + 1;
+  var CONTROLS_GAP_REM = 0.75;
+  var TRAY_PADDING_REM = 0.4;
+  var TRAY_TOP_REM = rem(CONTROLS_GAP_REM + PANEL_BUTTON_MARGIN_REM - TRAY_PADDING_REM);
+  var SETTINGS_ICON_VIEWBOX = "-1.51 -2.63 27.882 27.882";
+  var SETTINGS_ICON = '<path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/>';
+  var SETTINGS_ICON_SVG = `<svg viewBox="${SETTINGS_ICON_VIEWBOX}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${SETTINGS_ICON}</svg>`;
+  var HELD_REPEAT_MS = 300;
+
   // src/auto-rules-resizer/pointer-drag.js
   var VERTICAL_DEAD_PX = 4;
   function watchCornerDrag(corner, win, onMove, onActive, onEnd = () => {
@@ -1584,6 +1614,46 @@ ${stack}`;
       win.addEventListener("keydown", escape, CAPTURE);
       win.addEventListener("blur", lost);
       onActive(true);
+    });
+  }
+  var REPEAT_EVERY_MS = 100;
+  function watchFontHold(button, win, onStep, onEnd, isGrayed) {
+    let holding = false;
+    let wait = null;
+    let every = null;
+    button.addEventListener("pointerdown", (e) => {
+      if (e.button !== PRIMARY_BUTTON || holding || isGrayed()) return;
+      holding = true;
+      const finish = () => {
+        holding = false;
+        clearTimeout(wait);
+        clearInterval(every);
+        stop();
+        win.removeEventListener("blur", finish);
+        onEnd();
+      };
+      const step = () => {
+        if (isGrayed()) return finish();
+        onStep();
+        if (isGrayed()) finish();
+      };
+      let { clientX: x, clientY: y } = e;
+      const stop = trackPointer(win, {
+        move: (m) => {
+          if (m.clientX === x && m.clientY === y) return;
+          x = m.clientX;
+          y = m.clientY;
+          const box = button.getBoundingClientRect();
+          if (x < box.left || x > box.right || y < box.top || y > box.bottom) finish();
+        },
+        end: finish
+      });
+      win.addEventListener("blur", finish);
+      step();
+      if (holding) wait = setTimeout(() => {
+        step();
+        if (holding) every = setInterval(step, REPEAT_EVERY_MS);
+      }, HELD_REPEAT_MS);
     });
   }
 
@@ -1645,7 +1715,7 @@ ${stack}`;
     clearFit(rules, controls);
     rules.classList.remove(TEXT_CLASS);
   }
-  function installFontBar(onStep) {
+  function installFontBar(onStep, onEnd, onKeyStep) {
     const bar = document.createElement("div");
     bar.id = FONT_BAR_ID;
     for (const step of [-1, 1]) {
@@ -1655,8 +1725,10 @@ ${stack}`;
       button.setAttribute("data-step", String(step));
       button.title = step > 0 ? "Larger rules font" : "Smaller rules font";
       button.setAttribute("aria-label", button.title);
-      button.addEventListener("click", () => {
-        if (button.getAttribute("aria-disabled") !== "true") onStep(step);
+      const grayed = () => button.getAttribute("aria-disabled") === "true";
+      watchFontHold(button, window, () => onStep(step), onEnd, grayed);
+      button.addEventListener("click", (event) => {
+        if (event.detail === 0 && !grayed()) onKeyStep(step);
       });
       bar.appendChild(button);
     }
@@ -1947,7 +2019,14 @@ ${stack}`;
       addSettingsEntry(dialogs, settingsEntry, { name: "rulesresizer", content: script.name, open: openDialog });
       offerWelcomeBar({ script: script.id, name: script.name, store: guard.storeFor(welcomeBar), feature: welcomeBar, settings: settingsEntry, open: openDialog });
       writeStyle(`${ID}-style`, STYLE);
-      installFontBar((step) => rulesFit.run(() => changeSizing("fontOffsetPx", (px) => px + step)));
+      installFontBar(
+        (step) => rulesFit.run(() => changeSizing("fontOffsetPx", (px) => px + step, false)),
+        () => rulesFit.run(() => {
+          const now = currentSizing();
+          saveSizing(sizingStore, now.puzzle, now.wanted);
+        }),
+        (step) => rulesFit.run(() => changeSizing("fontOffsetPx", (px) => px + step))
+      );
       for (const corner of RULES_CORNERS) installCorner(corner, cornerHandlers(corner));
       rulesRefit.run(() => rulesRefit.wrap(app, "resize", (stock, ...args) => {
         const rules = rulesPane();
@@ -1971,7 +2050,7 @@ ${stack}`;
   }
 
   // src/auto-rules-resizer/auto-rules-resizer.js
-  var VERSION = "0.7.122";
+  var VERSION = "0.7.124";
   var SCRIPT_ID = "auto-rules-resizer";
   var SCRIPT_NAME = "Auto Rules Resizer";
   var FEATURES = {

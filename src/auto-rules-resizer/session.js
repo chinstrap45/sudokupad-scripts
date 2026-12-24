@@ -170,7 +170,12 @@ export function runPage (guard, script) {
     addSettingsEntry(dialogs, settingsEntry, { name: 'rulesresizer', content: script.name, open: openDialog })
     offerWelcomeBar({ script: script.id, name: script.name, store: guard.storeFor(welcomeBar), feature: welcomeBar, settings: settingsEntry, open: openDialog })
     writeStyle(`${ID}-style`, STYLE)
-    installFontBar((step) => rulesFit.run(() => changeSizing('fontOffsetPx', (px) => px + step)))
+    // A hold fits on each step and saves once, when it ends, as a corner drag does (#1229).
+    installFontBar(
+      (step) => rulesFit.run(() => changeSizing('fontOffsetPx', (px) => px + step, false)),
+      () => rulesFit.run(() => { const now = currentSizing(); saveSizing(sizingStore, now.puzzle, now.wanted) }),
+      (step) => rulesFit.run(() => changeSizing('fontOffsetPx', (px) => px + step))
+    )
     for (const corner of RULES_CORNERS) installCorner(corner, cornerHandlers(corner))
     // SudokuPad calls resize on every layout: a new puzzle, a resize, a turn of the device. It scales the controls column to fit the
     // page as it measures it, so it measures with the fit off, or the taller pane would shrink the whole column.
