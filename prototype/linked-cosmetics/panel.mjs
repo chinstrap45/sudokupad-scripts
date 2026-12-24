@@ -16,7 +16,7 @@ await withApp({ live: process.argv.includes('--live') }, async (app) => {
   await page.getByText('Rule', { exact: true }).first().click(); await page.waitForTimeout(500)
   await page.selectOption('#linked-cosmetics select', { label: 'My lines' }); await page.waitForTimeout(400); console.log('picked lines ', await state())
   await page.screenshot({ path: S + 'sm5.png' })
-  await page.locator('#linked-cosmetics button').nth(1).click(); await page.waitForTimeout(400); console.log('flip 2       ', await state())
+  await page.locator('#linked-cosmetics button[title^=Flip]').nth(1).click(); await page.waitForTimeout(400); console.log('flip 2       ', await state())
   await page.locator('.ConstraintEditorUI input').last().fill('7'); await page.waitForTimeout(400); console.log('value typed  ', await state())
   await page.getByText('My lines', { exact: true }).first().click(); await page.waitForTimeout(300)
   // recolor through the app's own call path is not reachable from here, so change the color through Api
