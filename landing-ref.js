@@ -16,4 +16,23 @@ function landingRef (cwd) {
   }
 }
 
-module.exports = { landingRef }
+// The ref a changed script's @version must be above: the spec branch for a slice of a spec, else landingRef. dev moves while a spec is built, so a slice
+// measured against dev fails for a script only dev raised since; the spec's own pull request into dev is measured against dev.
+// GitHub names a pull request's base in GITHUB_BASE_REF; a worker's checkout has it in branch.<name>.base.
+/**
+ * @param {string} cwd a checkout
+ * @param {Record<string, string | undefined>} env
+ */
+function versionBase (cwd, env) {
+  const base = env.GITHUB_BASE_REF || configuredBase(cwd)
+  return /^spec-\d+$/.test(base) ? `origin/${base}` : landingRef(cwd)
+}
+
+/** @param {string} cwd a checkout */
+function configuredBase (cwd) {
+  const git = (/** @type {string[]} */ ...args) => execFileSync('git', args, { cwd, encoding: 'utf8', stdio: 'pipe' }).trim()
+  const branch = git('branch', '--show-current')
+  return branch === '' ? '' : git('config', '--default', '', '--get', `branch.${branch}.base`)
+}
+
+module.exports = { landingRef, versionBase }

@@ -6,10 +6,10 @@ const path = require('node:path')
 const { spawnSync } = require('node:child_process')
 const { compareVersions, headerVersion } = require('../userscript-header.js')
 const { publishedScriptFiles } = require('../script-registry.js')
-const { landingRef } = require('../landing-ref.js')
+const { versionBase } = require('../landing-ref.js')
 
 const ROOT = path.join(__dirname, '..')
-const BASE_REF = landingRef(ROOT)
+const BASE_REF = versionBase(ROOT, process.env)
 
 function versionProblems (files, { current, mergeBase, tip }, baseRef) {
   const problems = []
