@@ -60,6 +60,8 @@ export function runPage (guard, script) {
 
   // `Framework.getApp` resolves before SudokuPad reads its saved settings, and a save made before that writes the one setting over all of them (as Pen Tool Extras' turn-on knows).
   const turnOnOnceSettingsRead = (waited = 0) => {
+    // A page torn down while waiting (no `Framework` any more) ends the wait.
+    if (typeof Framework === 'undefined') return
     if (Framework.settingsInitialized) turnOnOnce()
     else if (waited < SETTINGS_WAIT_MS) setTimeout(() => turnOnOnceSettingsRead(waited + SETTINGS_POLL_MS), SETTINGS_POLL_MS)
   }
