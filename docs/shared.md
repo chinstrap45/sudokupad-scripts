@@ -101,6 +101,12 @@ The guard is `lib/sudokupad.js`.
   "<script>: the browser has no room left, so <feature> could not be saved.", with a × and no Report link, once per page load. The
   feature keeps saving once space frees.
 
+## SudokuPad's snow
+
+SudokuPad's December and January snow and its button are off on a page where a script runs, on its own or as a Megapack part that is
+on (Chris, 2026-12-25; `onSudokuPad` of `lib/boot.js`). A Megapack with every part off leaves them. No SudokuPad setting is changed, so the
+snow is back on the next load without the scripts. When SudokuPad's own switch-off is gone or throws, the script starts all the same and the console has a warning.
+
 ## The welcome bar
 
 UI Tweaks and Auto Rules Resizer put nothing on the page until you use them, so after install a bar at the bottom says they are on

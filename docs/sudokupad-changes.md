@@ -18,6 +18,7 @@ only read. `color-by-digit.user.js` is frozen and left out.
 Puzzle History writes nothing, but its pictures call `PuzzleTools.puzzleToSvg`, which changes the board SVG's attributes and puts
 them back before anything is painted. Large Puzzle Tools' minimap calls it too, and watches the board's SVG for changes other than that one's.
 Large Puzzle Tools' mark tiles put the attribute `data-large-puzzle-tools-tiled` on SudokuPad's own center and corner marks (`#cell-pencilmarks`, `#cell-candidates`) once a copy is drawn in a tile over the board, which a rule scoped to `#board #svgrenderer` switches off; the marks are neither replaced nor written to.
+Every SudokuPad script that runs, on its own or as a Megapack part that is on, through `onSudokuPad` (`lib/boot.js`), turns SudokuPad's snow off (Chris, 2026-12-25): it calls SudokuPad's own `Framework.features.seasonal.removeSnow` and hides the snow button with a style. No setting is saved, so the snow is back without the scripts.
 Large Puzzle Tools switches SudokuPad's own `largepuzzle` setting on through `Framework.setSetting`, once, the first time it runs.
 
 The Puzzle Megapack (`puzzle-megapack.user.js`) holds the other scripts' code, so their rows below are its rows too; its own

@@ -214,9 +214,10 @@ function startOnBoard (framework) {
   return { warnings, style: appended.find((el) => el.id === 'dark-page-style'), appended, bar: bar ? textOf(bar) : null }
 }
 
-function assertDarkens ({ style, appended }) {
+// On SudokuPad the page also gets the style that hides the snow button (`onSudokuPad`).
+function assertDarkens ({ style, appended }, others = ['sudokupad-scripts-no-snow']) {
   assert.equal(style.textContent, buildCss(DEFAULT_COLOR))
-  assert.deepEqual(appended, [style], 'the stylesheet is all the script puts on the page')
+  assert.deepEqual(appended.map(({ id }) => id), [style.id, ...others], 'the page got other styles than the script\'s own and those expected with it')
 }
 
 test('a Framework without getApp gets the settings entry at once, with no warning and no bar, and the page still darkens', () => {
@@ -239,7 +240,7 @@ test('a page with no Framework at all darkens without a warning', () => {
   const page = startOnBoard()
   assert.deepEqual(page.warnings, [])
   assert.equal(page.bar, null)
-  assertDarkens(page)
+  assertDarkens(page, [])
 })
 
 test('copiedSettings: the color in force, the default when none is saved', () => {
