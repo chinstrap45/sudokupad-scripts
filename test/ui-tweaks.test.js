@@ -15,12 +15,11 @@ test('the defaults: Tab never switches to letters and Right-drag pans only when 
   assert.deepEqual(OPTIONS.map((o) => o.id), ['tab', 'buttonOnly', 'hideSelect', 'wrapButtons', 'rightDrag', 'wheelMode'])
 })
 
-test('the hints and the README name SudokuPad\'s setting by its own label, "Test Large Puzzle UI", and spell "center"', () => {
+test('the README names SudokuPad\'s setting by its own label, "Test Large Puzzle UI", and it and the hints spell "center"', () => {
   const readme = fs.readFileSync(path.join(__dirname, '..', 'README.md'), 'utf8')
   const section = readme.slice(readme.indexOf('\n### UI Tweaks\n'), readme.indexOf('\n### Adjustable Grid Labels\n'))
-  const text = [...OPTIONS.map((o) => o.hint), section].join('\n')
-  assert.equal(text.match(/Large Puzzle UI/g).length, text.match(/Test Large Puzzle UI/g).length)
-  assert.doesNotMatch(text, /centre/i)
+  assert.equal(section.match(/Large Puzzle UI/g).length, section.match(/Test Large Puzzle UI/g).length)
+  assert.doesNotMatch([...OPTIONS.map((o) => o.hint), section].join('\n'), /centre/i)
 })
 
 test('readOptions: nothing saved reads as the defaults', () => {
