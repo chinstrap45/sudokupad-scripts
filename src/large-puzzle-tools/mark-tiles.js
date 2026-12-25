@@ -68,11 +68,12 @@ const styleText = (element) => {
   return COPIED_STYLES.map((name) => `${name}:${computed.getPropertyValue(name)}`).join(';')
 }
 
-// `source` reads, by name at each call: `grid` (`{ rows, cols }`), `cell` (the cell's side), `board` (the board's SVG) and `halo` (UI Tweaks' halo layer in the board, or null).
+// `source` reads, by name at each call: `grid` (`{ rows, cols }`), `cell` (the cell's side), `board` (the board's SVG), `halo` (UI Tweaks' halo layer in the board, or null) and
+// `puzzleTools` (SudokuPad's `PuzzleTools`).
 // `isOn` is the Speed fixes switch. Returns `start`, `refresh` (for an option that changed) and `remove` (for a feature that has turned off, which switches SudokuPad's marks back on).
 /**
  * @param {ReturnType<typeof import('../../lib/sudokupad.js').createGuard>} guard
- * @param {{ grid: () => { rows: number, cols: number }, cell: () => number, board: () => SVGSVGElement, halo: () => Element | null, isOn: () => unknown }} source
+ * @param {{ grid: () => { rows: number, cols: number }, cell: () => number, board: () => SVGSVGElement, halo: () => Element | null, puzzleTools: () => any, isOn: () => unknown }} source
  */
 export function createMarkTiles (guard, source) {
   const { markTiles: feature } = guard.features
@@ -351,8 +352,7 @@ export function createMarkTiles (guard, source) {
   }
 
   /**
-   * The halo of every mark, in one group, in the board's units, to be put in a picture of the board before its marks (the minimap's), which the
-   * board's own SVG lacks while the tiles draw the halo. Empty with no halo or no tiles.
+   * The halo of every mark, in one group, in the board's units, which the board's own SVG lacks while the tiles draw it. Empty with no halo or no tiles.
    */
   function haloPicture () {
     if (!active || !haloLook) return []
@@ -401,8 +401,16 @@ export function createMarkTiles (guard, source) {
     new window.MutationObserver(feature.bind(pageStyleChanged)).observe(document.body, { attributes: true, attributeFilter: ['class'] })
     watchPageStyles(feature.bind(() => { if (active && !document.getElementById(STYLE_ID)) writeStyle(STYLE_ID, TILES_CSS); pageStyleChanged() }))
     window.addEventListener('resize', place)
+    // Every picture of the board is `puzzleToSvg`'s, which some of SudokuPad's features hold from their load, so what it calls by name right before it serializes the board is wrapped.
+    // The halo is in the board for that turn alone, never painted, and out again before a mutation observer runs: its removal is queued before the first change.
+    feature.wrap(source.puzzleTools(), 'injectSvgStyles', (stock, ...args) => {
+      const halos = haloPicture()
+      queueMicrotask(() => { for (const halo of halos) halo.remove() })
+      source.halo()?.before(...halos)
+      return stock(...args)
+    })
     refresh()
   }
 
-  return { start, refresh, remove: deactivate, haloPicture }
+  return { start, refresh, remove: deactivate }
 }

@@ -12,7 +12,7 @@ import { TILE_CELLS, needsTiles, tileOf, tileKey, tileRect, kindOf } from './mar
 import { SPEED_FIXES, MINIMAP_SIZES, DEFAULT_OPTIONS, OPTION_ROWS, READERS, readOptions, saveOptions, copiedSettings, pastedOptions, sizeText } from './options.js'
 
 // GM_info is absent without Tampermonkey, so the script cannot read @version; keep this equal to it.
-const VERSION = '0.1.24'
+const VERSION = '0.1.25'
 
 // What a feature's failure undoes lives in the page code (page.js), which fills this before the script starts.
 /** @type {Record<string, () => void>} */
@@ -37,7 +37,12 @@ const FEATURES = {
   fastReopen: {
     label: 'fast reopening',
     late: true,
-    needs: { 'Framework.features.conflictchecker.checkConflicts': 'function', 'Framework.app.puzzle': 'object' }
+    needs: {
+      'Framework.features.conflictchecker.checkConflicts': 'function',
+      'Framework.app.disableRendering': 'function',
+      'Framework.app.puzzle.execUndo': 'function',
+      'Framework.app.puzzle.on': 'function'
+    }
   },
   quickChecks: {
     label: 'quick checks',
@@ -63,6 +68,7 @@ const FEATURES = {
       'Framework.app.svgRenderer.getElem': 'function',
       'Framework.app.puzzle.rows': 'integer',
       'Framework.app.puzzle.cols': 'integer',
+      'PuzzleTools.injectSvgStyles': 'function',
       'SvgRenderer.CellSize': 'number'
     }
   },

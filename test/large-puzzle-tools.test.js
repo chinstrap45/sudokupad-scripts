@@ -45,7 +45,7 @@ function sudokupad ({ data = {}, settings = {}, refuseSetting = false } = {}) {
       showDialog () {},
       closeDialog () {},
       features: { largepuzzle: feature, conflictchecker },
-      app: { cellRendering: true, svgRenderer: { getElem: () => ({ querySelector: () => null }) }, puzzle: { rows: 9, cols: 9, cells: [], replayPlaying: false, isCompleted () {}, hasSolution () {}, getMinMaxRC () {} } }
+      app: { cellRendering: true, disableRendering () {}, svgRenderer: { getElem: () => ({ querySelector: () => null }) }, puzzle: { rows: 9, cols: 9, cells: [], replayPlaying: false, execUndo () {}, on () {}, isCompleted () {}, hasSolution () {}, getMinMaxRC () {} } }
     }
   }
 }
@@ -58,7 +58,7 @@ async function run (page, { board = true } = {}) {
   // The script finds #board there when it starts, so a page without one is the odd case; a real observer refuses no node.
   if (board) stand.document.querySelector = () => stand.document.body
   stand.window.MutationObserver = class { observe (target) { if (!target) throw new TypeError('no node to observe') } }
-  return /** @type {Promise<string[]>} */ (withScript(scriptFromSrc(FILE), { ...stand, Framework: page.Framework, Checker: checkerStandIn(), PuzzleTools: { puzzleToSvg () {}, seenCageCells () {} }, SvgRenderer: { CellSize: 64 } }, async ({ warnings }) => {
+  return /** @type {Promise<string[]>} */ (withScript(scriptFromSrc(FILE), { ...stand, Framework: page.Framework, Checker: checkerStandIn(), PuzzleTools: { puzzleToSvg () {}, injectSvgStyles () {}, seenCageCells () {} }, SvgRenderer: { CellSize: 64 } }, async ({ warnings }) => {
     await tick()
     return warnings
   }))
@@ -164,7 +164,7 @@ test('the minimap watches #board with no wait: it starts at once, and with no #b
 })
 
 test('a SudokuPad without one of the minimap\'s internals turns off only the features that need it', () => {
-  const roots = () => ({ Framework: sudokupad().Framework, PuzzleTools: { puzzleToSvg () {}, seenCageCells () {} }, SvgRenderer: { CellSize: 64 }, Checker: checkerStandIn() })
+  const roots = () => ({ Framework: sudokupad().Framework, PuzzleTools: { puzzleToSvg () {}, injectSvgStyles () {}, seenCageCells () {} }, SvgRenderer: { CellSize: 64 }, Checker: checkerStandIn() })
   assert.deepEqual(lackingInternals(script.FEATURES, roots()), new Map())
   /** @type {Array<[string, (r: any) => void, string[]]>} */
   const removals = [
@@ -177,6 +177,8 @@ test('a SudokuPad without one of the minimap\'s internals turns off only the fea
     ['PuzzleTools.puzzleToSvg', (r) => { delete r.PuzzleTools.puzzleToSvg }, ['minimap']],
     ['SvgRenderer.CellSize', (r) => { delete r.SvgRenderer.CellSize }, ['markTiles', 'minimap']],
     ['Framework.features.conflictchecker.checkConflicts', (r) => { delete r.Framework.features.conflictchecker.checkConflicts }, ['fastReopen']],
+    ['Framework.app.puzzle.execUndo', (r) => { delete r.Framework.app.puzzle.execUndo }, ['fastReopen']],
+    ['PuzzleTools.injectSvgStyles', (r) => { delete r.PuzzleTools.injectSvgStyles }, ['markTiles']],
     ['Framework.removeData', (r) => { delete r.Framework.removeData }, ['saved']],
     ['Checker.check', (r) => { delete r.Checker.check }, ['quickChecks']],
     ['Checker.GetCellGroups', (r) => { delete r.Checker.GetCellGroups }, ['quickChecks']],

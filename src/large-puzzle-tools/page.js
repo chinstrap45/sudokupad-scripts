@@ -28,8 +28,7 @@ export function runPage (guard, script) {
 
   // The minimap reads the options at each call; its `optionsChanged` is put here once Large Puzzle UI is there.
   let options = DEFAULT_OPTIONS
-  // The minimap's picture of the board lacks the marks' halo while the tiles draw it, so the tiles give it the halo's copies (`tiles`, below).
-  const minimapOf = createMinimap(guard, { options: () => options, markHalos: () => tiles.haloPicture() })
+  const minimapOf = createMinimap(guard, { options: () => options })
   let updateMinimap = () => {}
   let updateTiles = () => {}
   const applyOptions = (next) => {
@@ -44,6 +43,7 @@ export function runPage (guard, script) {
     cell: () => SvgRenderer.CellSize,
     board: () => Framework.app.svgRenderer.getElem(),
     halo: () => document.getElementById(HALO_LAYER_ID),
+    puzzleTools: () => PuzzleTools,
     isOn: () => options[SPEED_FIXES]
   })
   script.skips.markTiles = tiles.remove

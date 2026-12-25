@@ -36,10 +36,16 @@ async function open (data, saved) {
 }
 
 // Digits that repeat along a row, corner and centre marks that repeat, then two undos and a redo: errors, conflict marks and both stacks to compare.
-const play = (p) => p.evaluate((moves) => {
+// `undoFirst` starts with a digit undone: SudokuPad's undo turns its rendering back on.
+const play = (p, { undoFirst = false } = {}) => p.evaluate(({ moves, undoFirst }) => {
   const { app } = Framework
   const { cells } = app.puzzle
   const empty = cells.filter((c) => !c.given)
+  if (undoFirst) {
+    app.select(empty[0])
+    app.act({ type: 'value', arg: '9' })
+    app.act({ type: 'undo' })
+  }
   for (let i = 0; i < moves; i++) {
     app.select(empty[i])
     app.act({ type: i % 3 === 0 ? 'value' : i % 3 === 1 ? 'pencilmarks' : 'candidates', arg: String(1 + (i % 2)) })
@@ -47,7 +53,7 @@ const play = (p) => p.evaluate((moves) => {
   app.act({ type: 'undo' })
   app.act({ type: 'undo' })
   app.act({ type: 'redo' })
-}, MOVES)
+}, { moves: MOVES, undoFirst })
 
 const stateOf = (p) => p.evaluate(() => {
   const { puzzle } = Framework.app
@@ -79,10 +85,10 @@ const reopen = (p) => p.evaluate(async () => {
   return checks
 })
 
-async function reopened (name, saved) {
+async function reopened (name, saved, played) {
   const { context, p, errors } = await open(PUZZLES[name](), saved)
   try {
-    await play(p)
+    await play(p, played)
     const checks = await reopen(p)
     const state = await stateOf(p)
     assert.deepEqual(errors, [])
@@ -106,6 +112,43 @@ for (const name of Object.keys(PUZZLES)) {
     })
   })
 }
+
+describe('saved progress with an undo before most of its moves', { concurrency: false }, () => {
+  it('opens to the same board with Speed fixes on and off, and is still not checked move by move after the undo', async () => {
+    const on = await reopened('plain', {}, { undoFirst: true })
+    const off = await reopened('plain', { [SPEED_FIXES_KEY]: 'false' }, { undoFirst: true })
+    assert.equal(on.state, off.state)
+    assert.ok(off.checks >= MOVES, `SudokuPad checks after each move: ${off.checks}`)
+    assert.ok(on.checks <= 6, `a few checks once the progress has loaded: ${on.checks}`)
+  })
+})
+
+// Stream Tool's clone view, the Replay tool's jumps and a blank Screenshot play a replay at once with no `progressloaded` after it.
+describe('a replay played at once that is no saved progress', { concurrency: false }, () => {
+  it('leaves the errors of its last board drawn, with Speed fixes on as off', async () => {
+    const drawn = {}
+    for (const [name, saved] of /** @type {[string, Record<string, string>][]} */ ([['on', {}], ['off', { [SPEED_FIXES_KEY]: 'false' }]])) {
+      const { context, p, errors } = await open(PUZZLES.plain(), saved)
+      try {
+        // No undo in it: an undo turns the rendering, and with it SudokuPad's checks, back on.
+        drawn[name] = await p.evaluate(async () => {
+          const { app } = Framework
+          const row = app.puzzle.cells.filter((c) => c.row === 1)
+          for (const cell of [row[0], row[3]]) { app.deselect(); app.select(cell); app.act({ type: 'value', arg: '7' }) }
+          const replay = app.getReplay()
+          app.puzzle.resetPuzzle()
+          const left = document.querySelectorAll('.cell-error').length
+          await app.loadReplay(replay, { speed: -1 })
+          return { left, after: document.querySelectorAll('.cell-error').length }
+        })
+        assert.deepEqual(errors, [])
+      } finally {
+        await context.close()
+      }
+    }
+    assert.deepEqual(drawn, { on: { left: 0, after: 2 }, off: { left: 0, after: 2 } })
+  })
+})
 
 describe('a replay at a visible speed', { concurrency: false }, () => {
   it('checks as SudokuPad does, with Speed fixes on', async () => {

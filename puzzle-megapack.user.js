@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         ChinStrap's Puzzle Megapack
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.1.26
+// @version      0.1.27
 // @author       ChinStrap
 // @description  Every ChinStrap script for SudokuPad, Logic Masters and Penpa+ in one install.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/
@@ -6096,10 +6096,23 @@ ${stack}`;
   // src/large-puzzle-tools/fast-reopen.js
   var skipsCheck = ({ replayPlaying, cellRendering }) => replayPlaying === true && cellRendering === false;
   function skipReplayChecks(guarded, checker, app, isOn) {
+    const skips = () => isOn() && skipsCheck({ replayPlaying: app.puzzle.replayPlaying, cellRendering: app.cellRendering });
+    let skipped = false;
     guarded.wrap(checker, "checkConflicts", (stock) => {
-      if (isOn() && skipsCheck({ replayPlaying: app.puzzle.replayPlaying, cellRendering: app.cellRendering })) return;
-      return stock();
+      if (!skips()) return stock();
+      skipped = true;
     });
+    guarded.wrap(app.puzzle, "execUndo", (stock) => {
+      const hidden = skips();
+      const undone = stock();
+      if (hidden) app.disableRendering();
+      return undone;
+    });
+    app.puzzle.on("replaydone", guarded.bind(() => {
+      if (!skipped) return;
+      skipped = false;
+      checker.checkConflicts();
+    }));
   }
 
   // src/large-puzzle-tools/quick-checks.js
@@ -6221,15 +6234,7 @@ ${stack}`;
     const { left, top, right, bottom } = element3.getBoundingClientRect();
     return { left, top, right, bottom };
   };
-  function withMarkHalos(text, halos) {
-    if (halos.length === 0) return text;
-    const picture = new window.DOMParser().parseFromString(text, "image/svg+xml");
-    const marks = picture.querySelector("#cell-pencilmarks");
-    if (!marks?.parentNode) return text;
-    for (const halo of halos) marks.parentNode.insertBefore(picture.importNode(halo, true), marks);
-    return new window.XMLSerializer().serializeToString(picture.documentElement);
-  }
-  function createMinimap(guard, { options, markHalos }) {
+  function createMinimap(guard, { options }) {
     const { minimap: feature } = guard.features;
     const largePuzzle = () => Framework.features[LARGE_PUZZLE];
     let root;
@@ -6267,7 +6272,7 @@ ${stack}`;
     async function drawPicture() {
       if (!fogReady()) return false;
       pictureStyle = styleKey();
-      const text = withMarkHalos(await PuzzleTools.puzzleToSvg({ width: SVG_REQUEST_PX, height: SVG_REQUEST_PX, background: "#fff", showselection: false }), markHalos());
+      const text = await PuzzleTools.puzzleToSvg({ width: SVG_REQUEST_PX, height: SVG_REQUEST_PX, background: "#fff", showselection: false });
       if (!fogReady()) return false;
       frame = await frameFor(text);
       placeMap();
@@ -6771,9 +6776,17 @@ ${stack}`;
         pageStyleChanged();
       }));
       window.addEventListener("resize", place2);
+      feature.wrap(source.puzzleTools(), "injectSvgStyles", (stock, ...args) => {
+        const halos = haloPicture();
+        queueMicrotask(() => {
+          for (const halo of halos) halo.remove();
+        });
+        source.halo()?.before(...halos);
+        return stock(...args);
+      });
       refresh();
     }
-    return { start, refresh, remove: deactivate, haloPicture };
+    return { start, refresh, remove: deactivate };
   }
 
   // src/large-puzzle-tools/page.js
@@ -6786,7 +6799,7 @@ ${stack}`;
     const dialogs = guard.dialogsFor(settingsEntry);
     const largePuzzleOn = () => Boolean(Framework.getSetting(LARGE_PUZZLE));
     let options = DEFAULT_OPTIONS;
-    const minimapOf = createMinimap(guard, { options: () => options, markHalos: () => tiles.haloPicture() });
+    const minimapOf = createMinimap(guard, { options: () => options });
     let updateMinimap = () => {
     };
     let updateTiles = () => {
@@ -6802,6 +6815,7 @@ ${stack}`;
       cell: () => SvgRenderer.CellSize,
       board: () => Framework.app.svgRenderer.getElem(),
       halo: () => document.getElementById(HALO_LAYER_ID),
+      puzzleTools: () => PuzzleTools,
       isOn: () => options[SPEED_FIXES]
     });
     script.skips.markTiles = tiles.remove;
@@ -6851,7 +6865,7 @@ ${stack}`;
   }
 
   // src/large-puzzle-tools/large-puzzle-tools.js
-  var VERSION5 = "0.1.24";
+  var VERSION5 = "0.1.25";
   var pageSkips2 = {};
   var FEATURES5 = {
     saved: { label: "saved options", needs: { "Framework.getData": "function", "Framework.setData": "function", "Framework.removeData": "function" } },
@@ -6871,7 +6885,12 @@ ${stack}`;
     fastReopen: {
       label: "fast reopening",
       late: true,
-      needs: { "Framework.features.conflictchecker.checkConflicts": "function", "Framework.app.puzzle": "object" }
+      needs: {
+        "Framework.features.conflictchecker.checkConflicts": "function",
+        "Framework.app.disableRendering": "function",
+        "Framework.app.puzzle.execUndo": "function",
+        "Framework.app.puzzle.on": "function"
+      }
     },
     quickChecks: {
       label: "quick checks",
@@ -6897,6 +6916,7 @@ ${stack}`;
         "Framework.app.svgRenderer.getElem": "function",
         "Framework.app.puzzle.rows": "integer",
         "Framework.app.puzzle.cols": "integer",
+        "PuzzleTools.injectSvgStyles": "function",
         "SvgRenderer.CellSize": "number"
       }
     },
@@ -15388,7 +15408,7 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS2}`, halo, options[HALO_STRENGTH])}${halo
   }
 
   // src/puzzle-megapack/puzzle-megapack.js
-  var MEGAPACK_VERSION = "0.1.26";
+  var MEGAPACK_VERSION = "0.1.27";
   var MEGAPACK_NAME = "ChinStrap's Puzzle Megapack";
   var MEGAPACK_ID = "puzzle-megapack";
   setMegapack({ script: MEGAPACK_ID, name: MEGAPACK_NAME, version: MEGAPACK_VERSION });

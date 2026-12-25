@@ -1,7 +1,7 @@
 /* global Framework, PuzzleTools, requestAnimationFrame, Node, Image */
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
-import { addScripts, openWith, useBrowser } from '../session.mjs'
+import { addScripts, GM_PREFIX, openWith, useBrowser } from '../session.mjs'
 import { answerTagManager, puzzleData, puzzleIdFor } from '../puzzles.mjs'
 import { startPuzzle, readyForPicture } from '../page.mjs'
 import { LARGE_PUZZLE_TOOLS_DIALOG, UI_TWEAKS_DIALOG } from '../scripts.mjs'
@@ -270,6 +270,54 @@ describe('the large board with UI Tweaks\' halo on', { concurrency: false }, () 
       assert.equal(await settle(async () => { const c = await counts(); return c.inBoard > 50 && c.haloCopies === 0 }, true), true, JSON.stringify(await counts()))
     } finally {
       await context.close()
+    }
+  })
+})
+
+describe('the pictures of a large board with UI Tweaks\' halo on', { concurrency: false }, () => {
+  it('hold the marks\' halo with the tiles as without them, in SudokuPad\'s Screenshot and in Puzzle History', async () => {
+    const taken = {}
+    for (const [name, on, halo] of /** @type {[string, boolean, string][]} */ ([['tiles', true, '5'], ['no tiles', false, '5'], ['no halo', false, '0']])) {
+      const { context, p, errors } = await open(PUZZLES.plain(), { on, scripts: ['ui-tweaks.user.js', 'puzzle-history.user.js'], saved: { UiTweaks_markHalo: halo, UiTweaks_haloStrength: '100' } })
+      try {
+        if (on) await tilesUp(p)
+        // Marks over colored cells, where a halo shows.
+        await p.evaluate(() => {
+          const { app } = Framework
+          for (const cell of app.puzzle.cells.filter((c) => c.row >= 6 && c.row < 18 && c.col >= 6 && c.col < 18 && !c.given)) {
+            app.deselect(); app.select(cell)
+            app.act({ type: 'colour', arg: '3' })
+            for (const mark of ['2', '3', '6']) app.act({ type: cell.col % 2 ? 'pencilmarks' : 'candidates', arg: mark })
+          }
+          app.deselect()
+        })
+        const copies = () => p.evaluate(() => document.querySelectorAll('.large-puzzle-tools-mark-halo, #ui-tweaks-halo-layer .cell-candidates text, #ui-tweaks-halo-layer .cell-pencilmarks text').length > 0)
+        assert.equal(await settle(copies, halo !== '0'), halo !== '0')
+        // Puzzle History draws as the page is left.
+        await p.evaluate(() => {
+          Framework.app.puzzle.saveProgress(true)
+          for (const hidden of [true, false]) {
+            Object.defineProperty(document, 'hidden', { configurable: true, get: () => hidden })
+            document.dispatchEvent(new Event('visibilitychange'))
+          }
+        })
+        const saved = () => p.evaluate((key) => JSON.parse(window.localStorage.getItem(key) ?? 'null')?.data.url, `${GM_PREFIX}picture_mark-tiles-plain`)
+        assert.equal(await settle(async () => typeof await saved(), 'string'), 'string', 'Puzzle History drew its picture')
+        // The dialog, not `PuzzleTools.puzzleToSvg`: SudokuPad's Screenshot holds that function from its load, so a wrap of it would not reach the dialog.
+        await p.evaluate(() => Framework.features.screenshot.handleOpenDialog())
+        await p.waitForFunction(() => /** @type {HTMLImageElement | null} */ (document.querySelector('#screenshot_preview'))?.naturalWidth > 0)
+        const screenshot = await p.evaluate(() => /** @type {HTMLImageElement} */ (document.querySelector('#screenshot_preview')).src)
+        const pixels = (url) => decode(p, Buffer.from(url.split(',')[1], 'base64'))
+        taken[name] = { screenshot: await pixels(screenshot), history: await pixels(await saved()) }
+        assert.equal(await p.locator('#svgrenderer .large-puzzle-tools-mark-halo').count(), 0, 'the board keeps none of it')
+        assert.deepEqual(errors, [])
+      } finally {
+        await context.close()
+      }
+    }
+    for (const picture of ['screenshot', 'history']) {
+      assert.ok(differing(taken['no tiles'][picture], taken['no halo'][picture]) > SAME_PIXELS, `${picture}: a halo shows in it`)
+      assert.equal(differing(taken.tiles[picture], taken['no tiles'][picture]), 0, `${picture}: pixels that differ from the picture without tiles`)
     }
   })
 })
