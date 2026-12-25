@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         ChinStrap's Puzzle Megapack
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.1.44
+// @version      0.1.46
 // @author       ChinStrap
 // @description  Every ChinStrap script for SudokuPad, Logic Masters and Penpa+ in one install.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/
@@ -3016,6 +3016,28 @@ ${stack}`;
   function planSwitch(cells, oldGroups, newGroups, alsoAt) {
     return planCellColors(cells, newGroups, everyIndex(cells), [.../* @__PURE__ */ new Set([...groupKeys(oldGroups), ...groupKeys(newGroups)])], alsoAt);
   }
+  function profileOfBoard(profiles, active, cells) {
+    const entered = enteredIndices(cells);
+    const margin = (groups) => {
+      const keyOfDigit = keyOfDigitMap(groups);
+      let total = 0;
+      for (const index of entered) {
+        const want = pureKey(cells[index], keyOfDigit);
+        if (want !== void 0) total += cells[index].colours.includes(want) ? 1 : -1;
+      }
+      return total;
+    };
+    let found = -1;
+    let best = 0;
+    [active, ...profiles.map((_, i) => i).filter((i) => i !== active)].forEach((index) => {
+      const score = profiles[index] ? margin(profiles[index].groups) : 0;
+      if (score > best) {
+        best = score;
+        found = index;
+      }
+    });
+    return found;
+  }
 
   // src/auto-color-cells/profiles.js
   var LEGACY_GROUPS_KEY = "ColorByDigit_groups";
@@ -3270,10 +3292,10 @@ ${stack}`;
   }
   function recolor(session, app, makeOps) {
     const { coloring } = session;
-    coloring.run(() => {
+    return coloring.run(() => {
       const first = allCells(app);
       const ops = makeOps(first.map(toPlanCell));
-      if (ops.length === 0) return;
+      if (ops.length === 0) return false;
       const run = () => {
         runColorOps(app, first, ops);
         const second = allCells(app);
@@ -3281,9 +3303,21 @@ ${stack}`;
       };
       if (app.puzzle.inGroup) run();
       else inOneUndoStep(app, run);
-    });
+      return true;
+    }, () => false);
   }
   var colorEnteredCells = (session, app) => recolor(session, app, (plans) => planCellColors(plans, session.loadGroups(), enteredIndices(plans)));
+  function colorOpenedBoard(session, app) {
+    const { loadState, restoredAt, mode } = session;
+    let boardKeys;
+    return recolor(session, app, (plans) => {
+      const state = loadState();
+      const found = profileOfBoard(state.profiles, state.active, plans);
+      boardKeys ??= found < 0 ? [] : groupKeys(state.profiles[found].groups);
+      const groups = mode.on ? activeGroups(state) : [];
+      return planCellColors(plans, groups, enteredIndices(plans), [.../* @__PURE__ */ new Set([...groupKeys(groups), ...boardKeys])], restoredAt);
+    });
+  }
   function onProgressLoadedOnce(app, feature, fn) {
     const cancel = () => app.puzzle.removeEventListener("progressloaded", handler);
     const handler = feature.bind((...args) => {
@@ -3332,10 +3366,22 @@ ${stack}`;
   function followUndo(session, app, type) {
     const { modeHistory, loadState, saveState, showMode } = session;
     const stackLength = app.puzzle.undoStack.length;
-    const target = type === "undo" ? modeHistory.undo(stackLength, cellProfile(loadState())) : modeHistory.redo(stackLength);
-    if (target === void 0) return;
-    if (target.profile) saveState(withCellProfile(loadState(), target.profile));
+    const inForce = cellProfile(loadState());
+    const target = type === "undo" ? modeHistory.undo(stackLength, inForce) : modeHistory.redo(stackLength);
+    if (target === void 0) return false;
+    if (target.profile && (target.profile.groups || target.profile.name !== inForce.name)) saveState(withCellProfile(loadState(), target.profile));
     showMode(target.mode);
+    return true;
+  }
+  function followBoardProfile(session, app, before) {
+    const { loadState, holdProfile, showModeOnPage, mode } = session;
+    const state = loadState();
+    const after = allCells(app).map(toPlanCell);
+    const found = profileOfBoard(state.profiles, state.active, after);
+    if (found < 0 && before && mode.on && strippedGivens(before, after, activeGroups(state))) showModeOnPage({ on: false });
+    if (found < 0 || found === state.active && mode.on) return;
+    holdProfile(found);
+    showModeOnPage({ on: true });
   }
   function colorAfterRestart(session, app) {
     const { mode } = session;
@@ -3383,8 +3429,8 @@ ${stack}`;
     });
     return function colorOpening() {
       const unplayed = opening.run(() => app.puzzle.replayStack.every(isNoMove) && app.puzzle.redoStack.map(String).every(isSelectionEntry), () => false);
-      if (!unplayed) return colorEnteredCells(session, app);
-      colorEnteredCells(session, app);
+      colorOpenedBoard(session, app);
+      if (!unplayed) return;
       opening.run(() => {
         const { puzzle } = app;
         held = { undo: puzzle.undoStack.splice(0), replay: puzzle.replayStack.splice(0) };
@@ -3462,11 +3508,12 @@ ${stack}`;
               app.puzzle.undoStack.length = 0;
             });
           }
-          const before = action.type === "undo" && !loadsBeforeRestart ? allCells(app).map(toPlanCell).map((cell) => ({ ...cell, colours: [...cell.colours] })) : null;
+          const before = !loadsBeforeRestart ? allCells(app).map(toPlanCell).map((cell) => ({ ...cell, colours: [...cell.colours] })) : null;
           const undone = stock(action);
           if (loadsBeforeRestart) modeHistory.restoreBeforeRestart();
-          else followUndo(session, app, action.type);
-          if (before) followStrippedGivens(session, app, before);
+          const known = loadsBeforeRestart || followUndo(session, app, action.type);
+          if (before && action.type === "undo") followStrippedGivens(session, app, before);
+          if (!known) followBoardProfile(session, app, action.type === "redo" ? before : null);
           return undone;
         }
         const hadRedo = app.puzzle.redoStack.length > 0;
@@ -4443,6 +4490,10 @@ ${stack}`;
     const dialogs = guard.dialogsFor(editor);
     const modeListeners = [];
     const restoredOn = /* @__PURE__ */ new Map();
+    let pageProfile = null;
+    const holdActive = (state) => {
+      pageProfile = state.profiles[state.active];
+    };
     const made = {
       guard,
       scriptVersion: version,
@@ -4467,10 +4518,25 @@ ${stack}`;
       // Saved profiles with no usable saved mode read as on, so saving the profiles first saves the mode in force.
       /** @param {ProfileState} state */
       saveState(state) {
+        holdActive(state);
         if (savedMode(savedData.getData(MODE_KEY)) === void 0) savedData.setData(MODE_KEY, made.mode);
         saveEnveloped(savedData, PROFILES_KEY, state);
       },
-      loadState: () => stateFromStored(savedData),
+      // The saved profiles, with the page's profile in force: found by name and groups, else by name alone (another tab edited its groups). One no longer saved (deleted, renamed) leaves the saved pick.
+      loadState() {
+        const state = stateFromStored(savedData);
+        if (pageProfile === null) return state;
+        const { name, groups } = pageProfile;
+        const same = state.profiles.findIndex((p) => p.name === name && sameGroups(p.groups, groups));
+        const index = same >= 0 ? same : state.profiles.findIndex((p) => p.name === name);
+        return index < 0 ? state : setActive(state, index);
+      },
+      // The profile at `index` of the saved profiles (the saved pick when none is given) is this page's, and saved nowhere: the saved pick at load, or the one an Undo brought back.
+      /** @param {number} [index] */
+      holdProfile(index) {
+        const state = stateFromStored(savedData);
+        holdActive(setActive(state, index ?? state.active));
+      },
       addPreloadsOnce() {
         for (const { key, names } of ADDED_PRELOADS) {
           if (savedData.getData(key) === true) continue;
@@ -4499,7 +4565,7 @@ ${stack}`;
   }
 
   // src/auto-color-cells/auto-color-cells.js
-  var VERSION2 = "0.30.55";
+  var VERSION2 = "0.30.60";
   var FEATURES2 = {
     // Without these nothing is kept: the script starts from its preloads, mode steps last until reload, and the editor is off.
     saved: { label: "saved settings", needs: { "Framework.getData": "function", "Framework.setData": "function", "Framework.removeData": "function" } },
@@ -4574,6 +4640,7 @@ ${stack}`;
     pageSession.mode = storedMode(savedData);
     if (savesOldMode(savedData)) savedData.setData(MODE_KEY, pageSession.mode);
     pageSession.addPreloadsOnce();
+    pageSession.holdProfile();
     writeStyle(BOTTOM_ROW_STYLE_ID, BOTTOM_ROW_CSS);
     writeStyle(BUTTON_STYLE_ID, BUTTON_CSS);
     modeButton.run(() => {
@@ -4588,7 +4655,7 @@ ${stack}`;
     const colorOpening = createOpening(pageSession, app);
     modeButton.run(() => listenForButton(pageSession, app, openEditor));
     whenProgressLoaded(pageSession, app, () => redraw(pageSession));
-    if (pageSession.mode.on) {
+    if (!coloring.off) {
       const cancelStartupPass = whenProgressLoaded(pageSession, app, colorOpening);
       coloring.run(() => app.on("restarted", coloring.bind(cancelStartupPass)));
     }
@@ -15626,7 +15693,7 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS2}`, halo, options[HALO_STRENGTH])}${halo
   }
 
   // src/puzzle-megapack/puzzle-megapack.js
-  var MEGAPACK_VERSION = "0.1.44";
+  var MEGAPACK_VERSION = "0.1.46";
   var MEGAPACK_NAME = "ChinStrap's Puzzle Megapack";
   var MEGAPACK_ID = "puzzle-megapack";
   setMegapack({ script: MEGAPACK_ID, name: MEGAPACK_NAME, version: MEGAPACK_VERSION });
