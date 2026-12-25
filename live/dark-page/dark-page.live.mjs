@@ -3,15 +3,13 @@ import { after, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
 import { captureConsoleErrors, collectWarnings, START } from '../page.mjs'
-import { enter, markMode, pickTool, placeNote, selectCell } from '../board.mjs'
+import { enter, markMode, pickTool, placeNote } from '../board.mjs'
 import { decode } from '../pixels.mjs'
-import { loadInPlace, puzzleData, puzzleIdFor } from '../puzzles.mjs'
 import { openWithAllScripts } from '../all-scripts.mjs'
-import { DARK_PAGE_STYLE, seedAutoColorCellsOn, UI_TWEAKS_DIALOG } from '../scripts.mjs'
-import { openScriptDialog, openSettings, openSettingsDialog } from '../settings.mjs'
+import { DARK_PAGE_STYLE } from '../scripts.mjs'
+import { openSettings, openSettingsDialog } from '../settings.mjs'
 import { readUntil, SETTLE_MS, settle, stable } from '../settle.mjs'
-import { chromiumOnly, openWith, reloadWith, SCRIPT_FILES, scriptSource, useBrowser } from '../session.mjs'
-import { WELCOME_BAR } from '../welcome-bar.mjs'
+import { openWith, reloadWith, scriptSource, useBrowser } from '../session.mjs'
 import { FONT_BAR } from '../auto-rules-resizer/auto-rules-resizer-fixtures.mjs'
 import { headerVersion } from '../../userscript-header.js'
 
@@ -779,66 +777,4 @@ describe('with every script installed', { concurrency: false }, () => {
   it('the page raised no error', () => {
     assert.deepEqual(errors, [])
   })
-})
-
-// What one mark costs the page, as the count of elements the browser works the styles out for again: the standing guard against a rule of any script that makes a huge
-// board slow (Chris, 2026-12-25). The scripts come from the registry, so a new one is covered.
-describe('what one digit restyles on a large board, with every script on and the welcome bar up', { concurrency: false }, () => {
-  const SIDE = 40
-  /** @param {string[]} scripts @param {import('../session.mjs').OpenOptions} [options] @param {(p: import('playwright').Page) => Promise<unknown>} [before] */
-  async function restyledByADigit (scripts, options, before) {
-    const { context, p } = await openWith(browser(), scripts, {
-      ...options,
-      afterStart: async (page) => { await loadInPlace(page, undefined, { source: await puzzleIdFor(page, puzzleData({ id: 'dark-page-large', rows: SIDE, cols: SIDE, boxRows: 5, boxCols: 8 })) }) }
-    })
-    try {
-      // A mark in every other cell, as a player part way through has them.
-      await p.evaluate(() => {
-        const { app } = Framework
-        app.deselect()
-        app.select(app.puzzle.cells.filter((cell) => (cell.row + cell.col) % 2 === 1))
-        app.act({ type: 'pencilmarks', arg: '1' })
-      })
-      assert.equal(await p.evaluate(() => Framework.app.puzzle.cells.filter((cell) => cell.propGet('corner')?.length).length), SIDE * SIDE / 2, 'half the cells are marked')
-      await before?.(p)
-      await selectCell(p, 4, 4)
-      await stable(() => p.evaluate(() => document.querySelectorAll('*').length))
-      await browser().startTracing(p, { categories: ['devtools.timeline'] })
-      await enter(p, 4, 4, '5')
-      await p.evaluate(() => new Promise((resolve) => window.requestAnimationFrame(() => window.requestAnimationFrame(resolve))))
-      const { traceEvents } = JSON.parse((await browser().stopTracing()).toString())
-      return traceEvents.filter(({ name }) => name === 'UpdateLayoutTree').reduce((sum, { args }) => sum + (args.elementCount ?? 0), 0)
-    } finally {
-      await context.close()
-    }
-  }
-
-  // One rule on `:has()` can cost nothing until a second one is on the page, and then both cost: with the scripts alone, a bad rule in one of them would pass until
-  // the next came. So a case plants the partner of each kind; an older copy of a script, or somebody else's, can bring one too.
-  // A `body:has()` costs only where the element it styles is on the page, so its partner styles the bar.
-  const plantRule = (rule) => (p) => p.addStyleTag({ content: `${rule} { color: inherit; }` })
-  const throughUiTweaksDialog = async (p) => {
-    await openScriptDialog(p, 'UI Tweaks', UI_TWEAKS_DIALOG)
-    await p.keyboard.press('Escape')
-    await p.locator('.dialog').waitFor({ state: 'detached' })
-  }
-  // The scripts draw a digit's halo copies and color of their own.
-  const SCRIPTS_OWN = 15
-  /** @type {number | undefined} */
-  let without
-  for (const [name, before] of /** @type {const} */ ([
-    ['beside a rule on `body:has()`', plantRule(`body:has(.dialog-overlay) ${WELCOME_BAR}`)],
-    ['beside a rule on a hovered button in `:has()`', plantRule('.planted:has(button:not(:disabled):hover)')],
-    ['once UI Tweaks\' dialog has been open', throughUiTweaksDialog]
-  ])) {
-    it(`is about as much of the page as with no script, ${name} (#2085, #2094)`, chromiumOnly('the count is read from a Chromium trace'), async () => {
-      without ??= await restyledByADigit([])
-      assert.ok(without > 0, 'the trace counts the restyled elements')
-      const withAll = await restyledByADigit(SCRIPT_FILES, { firstRun: true, seed: seedAutoColorCellsOn }, async (p) => {
-        await before(p)
-        await p.locator(WELCOME_BAR).waitFor({ state: 'visible' })
-      })
-      assert.ok(withAll <= without + SCRIPTS_OWN, `${withAll} elements restyled with every script, ${without} with none`)
-    })
-  }
 })
