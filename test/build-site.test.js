@@ -425,7 +425,7 @@ test("a changelog entry naming no script its own checkout publishes stops the bu
   assert.ok(read('dev/changelog.html').includes('<h3>Uno</h3>'))
 })
 
-test("a homepage whose preview tags the changelog page cannot read stops the build, not a changelog with no picture", (t) => {
+test('a homepage whose preview tags the changelog page cannot read stops the build, not a changelog with no picture', (t) => {
   const reformatted = page('dev home', overview(ALL_ITEMS), ['one', 'new', 'last']).replace('<meta property="og:image"', '  <meta property="og:image"')
   const result = run(checkout(t, 'prod'), withChangelog(t, 'dev', CHANGELOG, { 'site/index.html': reformatted }), path.join(tempDir(t), 'out'))
   assert.equal(result.status, 1)
