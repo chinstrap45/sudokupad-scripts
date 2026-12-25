@@ -16,10 +16,10 @@ const CORNER_LABELS = { 'bottom-left': 'Bottom left', 'bottom-right': 'Bottom ri
 const SWITCHES = [SPEED_FIXES, MINIMAP]
 
 const BODY = `<p ${NOTE_ATTRIBUTE}></p>` +
-  switchRow(CLASS_PREFIX, { id: SPEED_FIXES, label: 'Speed fixes', hint: 'Speeds up a very large puzzle where SudokuPad is slow: a puzzle with a lot of saved progress opens in seconds, and the checks after each digit or mark are quick. The conflicts shown are the same. Off, SudokuPad does its own work.' }) +
-  switchRow(CLASS_PREFIX, { id: MINIMAP, label: 'Minimap when zoomed in', hint: 'With SudokuPad\'s Test Large Puzzle UI on and the board zoomed in, a small picture of the whole board sits in a corner of the window, with a box round the part on screen. Press it to move the board there.' }) +
-  choiceRow(CLASS_PREFIX, MINIMAP_CORNER, 'Corner', 'The map sits in this corner of the window. The top corners are below the top bar.', MINIMAP_CORNERS.map((corner) => [corner, CORNER_LABELS[corner]])) +
-  rangeRow(CLASS_PREFIX, { name: MINIMAP_SIZE, label: 'Minimap size', hint: "The map's longer side, in px. It shrinks to fit a small window.", range: MINIMAP_SIZE_RANGE })
+  switchRow(CLASS_PREFIX, { id: SPEED_FIXES, label: 'Speed fixes', hint: 'Very large puzzles open and check faster.' }) +
+  switchRow(CLASS_PREFIX, { id: MINIMAP, label: 'Minimap when zoomed in', hint: 'Shows the whole board. Press it to move there.' }) +
+  choiceRow(CLASS_PREFIX, MINIMAP_CORNER, 'Corner', MINIMAP_CORNERS.map((corner) => [corner, CORNER_LABELS[corner]])) +
+  rangeRow(CLASS_PREFIX, { name: MINIMAP_SIZE, label: 'Minimap size', hint: 'It shrinks to fit a small window.', range: MINIMAP_SIZE_RANGE })
 
 /**
  * Returns a function that opens the dialog. `largePuzzleOn` reads SudokuPad's setting, under the `setting` feature, which a SudokuPad without that call turns off; the dialog then says nothing is wrong.
