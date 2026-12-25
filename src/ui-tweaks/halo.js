@@ -209,6 +209,28 @@ const OWN_STYLE = `style[id^="${CLASS_PREFIX}"]:not(#${STYLE_ID})`
 const holdsHaloGroup = (node) => node instanceof window.Element && (HALO_GROUPS.includes(node.id) || node.querySelector(HALO_GROUP_IDS) !== null)
 const HALO_GROUP_IDS = HALO_GROUPS.map((id) => `#${id}`).join(', ')
 const HALO_GROUP_SELECTOR = HALO_GROUPS.map((id) => `#svgrenderer #${id}`).join(', ')
+// SudokuPad draws a picture of the board (its Screenshot, the collision mask of its snow) by adding a style to the board and changing the root's attributes, and puts both back in the same
+// turn. That restyles no text, and copies made again for it would wake the snow, which draws its mask again after each change in the board: a loop with no end (#2066).
+/** @param {MutationRecord[]} records in the order they happened, those of the board with their old values */
+function pictureWork (records) {
+  // A node or root attribute as it was before the first record that names it.
+  /** @type {Map<Node, boolean>} */
+  const wasIn = new Map()
+  /** @type {Map<string | null, string | null>} */
+  const rootBefore = new Map()
+  for (const { type, target, attributeName, oldValue, addedNodes, removedNodes } of records) {
+    if (type === 'attributes' && target === watchedBoard && !rootBefore.has(attributeName)) rootBefore.set(attributeName, oldValue)
+    for (const node of removedNodes) if (!wasIn.has(node)) wasIn.set(node, true)
+    for (const node of addedNodes) if (!wasIn.has(node)) wasIn.set(node, false)
+  }
+  return {
+    /** @param {Node} node */
+    passingStyle: (node) => node instanceof window.Element && node.matches('style, link') && !node.isConnected && wasIn.get(node) === false,
+    /** @param {MutationRecord} record */
+    rootPutBack: ({ type, target, attributeName }) => type === 'attributes' && target === watchedBoard &&
+      rootBefore.get(attributeName) === watchedBoard?.getAttribute(String(attributeName))
+  }
+}
 // The texts a record touched, or a whole group when a record cannot say which text it changed (a shape of one mixed group can cover or uncover a text of another).
 // A class or a style sheet that may have restyled the texts re-copies every group.
 /** @param {MutationRecord[]} records */
@@ -227,11 +249,14 @@ function haloPlanOf (records) {
     if (!plan.has(id)) plan.set(id, new Set())
     if (text) /** @type {Set<Element>} */ (plan.get(id)).add(text)
   }
-  for (const { type, target, addedNodes, removedNodes } of records) {
+  const { passingStyle, rootPutBack } = pictureWork(records)
+  for (const record of records) {
+    if (rootPutBack(record)) continue
+    const { type, target, addedNodes, removedNodes } = record
     const element = target instanceof window.Element ? target : target.parentElement
     if (!element || element.closest(`#${HALO_LAYER_ID}`) || element.closest(OWN_STYLE)) continue
-    // Not this script's own styles: they change no text.
-    const changed = [...addedNodes, ...removedNodes].filter((node) => !(node instanceof window.Element && node.matches(OWN_STYLE)))
+    // Not this script's own styles, nor a picture's: they change no text.
+    const changed = [...addedNodes, ...removedNodes].filter((node) => !(node instanceof window.Element && node.matches(OWN_STYLE)) && !passingStyle(node))
     if (type === 'childList' && changed.length === 0) continue
     const group = element.closest(HALO_GROUP_SELECTOR)
     if (group) {
@@ -298,7 +323,7 @@ export function watchHaloCopies (on, digitHalo) {
     if (now === watchedBoard) return
     board.disconnect()
     watchedBoard = now
-    if (now) board.observe(now, { subtree: true, childList: true, attributes: true, characterData: true })
+    if (now) board.observe(now, { subtree: true, childList: true, attributes: true, attributeOldValue: true, characterData: true })
   }
   watchBoard()
   digitHalo.run(() => drawHaloCopies(wholeBoard()))

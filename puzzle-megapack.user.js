@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         ChinStrap's Puzzle Megapack
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.1.57
+// @version      0.1.59
 // @author       ChinStrap
 // @description  Every ChinStrap script for SudokuPad, Logic Masters and Penpa+ in one install.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/
@@ -15112,6 +15112,21 @@ ${selectors.join(", ")} { stroke-width: ${size + weight}px !important; }` : "";
   var holdsHaloGroup = (node) => node instanceof window.Element && (HALO_GROUPS.includes(node.id) || node.querySelector(HALO_GROUP_IDS) !== null);
   var HALO_GROUP_IDS = HALO_GROUPS.map((id) => `#${id}`).join(", ");
   var HALO_GROUP_SELECTOR = HALO_GROUPS.map((id) => `#svgrenderer #${id}`).join(", ");
+  function pictureWork(records) {
+    const wasIn = /* @__PURE__ */ new Map();
+    const rootBefore = /* @__PURE__ */ new Map();
+    for (const { type, target, attributeName, oldValue, addedNodes, removedNodes } of records) {
+      if (type === "attributes" && target === watchedBoard && !rootBefore.has(attributeName)) rootBefore.set(attributeName, oldValue);
+      for (const node of removedNodes) if (!wasIn.has(node)) wasIn.set(node, true);
+      for (const node of addedNodes) if (!wasIn.has(node)) wasIn.set(node, false);
+    }
+    return {
+      /** @param {Node} node */
+      passingStyle: (node) => node instanceof window.Element && node.matches("style, link") && !node.isConnected && wasIn.get(node) === false,
+      /** @param {MutationRecord} record */
+      rootPutBack: ({ type, target, attributeName }) => type === "attributes" && target === watchedBoard && rootBefore.get(attributeName) === watchedBoard?.getAttribute(String(attributeName))
+    };
+  }
   function haloPlanOf(records) {
     const plan = /* @__PURE__ */ new Map();
     const whole = (ids) => ids.forEach((id) => plan.set(id, null));
@@ -15121,10 +15136,13 @@ ${selectors.join(", ")} { stroke-width: ${size + weight}px !important; }` : "";
       if (!plan.has(id)) plan.set(id, /* @__PURE__ */ new Set());
       if (text) plan.get(id).add(text);
     };
-    for (const { type, target, addedNodes, removedNodes } of records) {
+    const { passingStyle, rootPutBack } = pictureWork(records);
+    for (const record of records) {
+      if (rootPutBack(record)) continue;
+      const { type, target, addedNodes, removedNodes } = record;
       const element3 = target instanceof window.Element ? target : target.parentElement;
       if (!element3 || element3.closest(`#${HALO_LAYER_ID2}`) || element3.closest(OWN_STYLE)) continue;
-      const changed = [...addedNodes, ...removedNodes].filter((node) => !(node instanceof window.Element && node.matches(OWN_STYLE)));
+      const changed = [...addedNodes, ...removedNodes].filter((node) => !(node instanceof window.Element && node.matches(OWN_STYLE)) && !passingStyle(node));
       if (type === "childList" && changed.length === 0) continue;
       const group = element3.closest(HALO_GROUP_SELECTOR);
       if (group) {
@@ -15177,7 +15195,7 @@ ${selectors.join(", ")} { stroke-width: ${size + weight}px !important; }` : "";
       if (now === watchedBoard) return;
       board.disconnect();
       watchedBoard = now;
-      if (now) board.observe(now, { subtree: true, childList: true, attributes: true, characterData: true });
+      if (now) board.observe(now, { subtree: true, childList: true, attributes: true, attributeOldValue: true, characterData: true });
     };
     watchBoard();
     digitHalo.run(() => drawHaloCopies(wholeBoard()));
@@ -15583,7 +15601,7 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS2}`, halo, options[HALO_STRENGTH])}${halo
   }
 
   // src/ui-tweaks/ui-tweaks.js
-  var VERSION9 = "0.1.194";
+  var VERSION9 = "0.1.196";
   var pageSkips4 = {};
   var FEATURES9 = {
     saved: { label: "saved options", needs: { "Framework.getData": "function" } },
@@ -15753,7 +15771,7 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS2}`, halo, options[HALO_STRENGTH])}${halo
   }
 
   // src/puzzle-megapack/puzzle-megapack.js
-  var MEGAPACK_VERSION = "0.1.57";
+  var MEGAPACK_VERSION = "0.1.59";
   var MEGAPACK_NAME = "ChinStrap's Puzzle Megapack";
   var MEGAPACK_ID = "puzzle-megapack";
   setMegapack({ script: MEGAPACK_ID, name: MEGAPACK_NAME, version: MEGAPACK_VERSION });
