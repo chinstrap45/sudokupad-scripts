@@ -59,6 +59,26 @@ describe('Adjustable Grid Labels on built puzzles, with every script installed',
     const ring = expected({ rows: 11, cols: 11, r1c1: [1, 1] })
     assert.deepEqual(await labelsOf(ring), ring)
   })
+
+  // #2042: the tab's load empties the board and fits it with no labels, and a second puzzle of the same size has the same label extent. SudokuPad's own later fit
+  // mends the box a few tens of ms on, so the box is read in a `progressloaded` handler added after the script's, the moment its draw is done.
+  it('after a puzzle of the same size opens in the tab, every number sits inside the board\'s viewBox as the draw ends', async () => {
+    const plainId = await puzzleIdFor(p, PLAIN)
+    await open(PLAIN)
+    const plain = expected({ rows: 9, cols: 9, r1c1: [0, 0] })
+    assert.deepEqual(await labelsOf(plain), plain)
+    await p.evaluate((groupId) => {
+      window.__insideAtDraw = []
+      Framework.app.puzzle.on('progressloaded', () => {
+        const box = document.getElementById(groupId).getBBox()
+        const view = Framework.app.svgRenderer.getElem().viewBox.baseVal
+        window.__insideAtDraw.push(box.x >= view.x && box.y >= view.y && box.x + box.width <= view.x + view.width && box.y + box.height <= view.y + view.height)
+      })
+    }, GROUP_ID)
+    await loadInPlace(p, 'labels-plain-in-place', { source: plainId })
+    assert.deepEqual(await labelsOf(plain), plain)
+    assert.deepEqual(await p.evaluate(() => window.__insideAtDraw), [true], 'the labels sit inside the viewBox when the draw ends')
+  })
 })
 
 describe('Adjustable Grid Labels with a SudokuPad that has no getMinMaxRC', () => {

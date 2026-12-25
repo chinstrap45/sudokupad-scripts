@@ -10,7 +10,7 @@ import { drawnBoxes } from './board.js'
 import { upgradeSaved, EARLIER_LOOK, LOOK_KEY, OPTION_NAMES, sidesOn, migrateSides, upgradedSides, DEFAULT_SETTINGS, SIZE_RANGE, readSettings, saveSettings, copiedSettings, READERS, savedPick, loadPick, savePick, forgetPick, savedLabelledRange, loadLabelledRange, saveLabelledRange, forgetLabelledRange, PICK_PREFIX, PICK_INDEX_KEY, RANGE_PREFIX, RANGE_INDEX_KEY, SETTING_ROWS } from './saved.js'
 
 // GM_info is absent without Tampermonkey, so the script cannot read @version; keep this equal to it.
-const VERSION = '0.8.112'
+const VERSION = '0.8.113'
 // A plain string constant on its own line, which guardId matches.
 const SCRIPT_ID = 'adjustable-grid-labels'
 
