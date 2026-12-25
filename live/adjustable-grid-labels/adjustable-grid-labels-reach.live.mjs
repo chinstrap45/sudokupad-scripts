@@ -68,6 +68,41 @@ describe('Adjustable Grid Labels outside what the puzzle draws', { concurrency: 
     for (const side of ['top', 'bottom', 'left', 'right']) assert.ok(edges[side] >= half, `the ${side} band starts ${edges[side]} past the grid, clear of the border's ${half}`)
   })
 
+  // #2078: a given's text box is its line height, not its ink. This font size is what a font with a tall line box does at UI Tweaks' 110%: the digit sits whole
+  // inside its cell and the box of a given in the top or bottom row passes the grid's edge.
+  const TALL_BOX = '#cell-givens text { font-size: 62px; }'
+  const EDGE_GIVENS = puzzleData({ id: 'labels-reach-edge-givens', givens: [[0, 4, 5], [8, 4, 5], [4, 0, 5], [4, 8, 5]], metadata: { title: 'labels reach edge givens' } })
+  const bandsAndLabels = async () => ({ placed: await placed(p), bands: await bands(p) })
+
+  it('a given whose text box passes the grid\'s edge, its ink inside its cell, moves nothing (#2078)', async () => {
+    await openPuzzleId(p, await puzzleIdFor(p, EDGE_GIVENS))
+    const flush = await settle(bandsAndLabels, await bandsAndLabels())
+    await p.addStyleTag({ content: TALL_BOX })
+    assert.equal(await p.evaluate(() => {
+      const size = Framework.app.svgRenderer.constructor.CellSize
+      const to = Framework.app.svgRenderer.getElem().getScreenCTM().inverse()
+      return [...document.querySelectorAll('#cell-givens text')].some((t) => { const r = t.getBoundingClientRect(); const top = new window.DOMPoint(r.left, r.top).matrixTransform(to).y; const bottom = new window.DOMPoint(r.left, r.bottom).matrixTransform(to).y; return top < 0 || bottom > 9 * size })
+    }), true, 'a given\'s box passes the grid\'s edge')
+    await p.evaluate(() => Framework.app.puzzle.trigger('progressloaded'))
+    assert.deepEqual(await settle(bandsAndLabels, flush), flush, 'the bands stay flush on the grid')
+  })
+
+  it('an outside clue past the grid in the givens layer still moves the labels out (#2078)', async () => {
+    await open()
+    const before = await settle(() => placed(p), await placed(p))
+    await p.evaluate(() => {
+      const text = document.createElementNS('http://www.w3.org/2000/svg', 'text')
+      text.setAttribute('x', 288)
+      text.setAttribute('y', -40)
+      text.setAttribute('text-anchor', 'middle')
+      text.textContent = '12'
+      document.getElementById('cell-givens').appendChild(text)
+      Framework.app.puzzle.trigger('progressloaded')
+    })
+    const after = await settle(() => placed(p), before)
+    assert.ok(after[0][2] < before[0][2], 'the top labels moved out')
+  })
+
   it('a mark in the solver\'s own pen layer past the grid moves nothing', async () => {
     await open()
     const before = await placed(p)

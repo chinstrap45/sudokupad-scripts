@@ -86,7 +86,9 @@ export function runPage (guard, { version: scriptVersion, skips }) {
     drawnLabels = sideLabels({ rows, cols }, counted, labelling)
     const svg = renderer.getElem()
     const group = labelGroup(svg)
-    const reach = pairedReach(drawnBoxes(svg), { rows, cols }, renderer.constructor.CellSize)
+    // A load in the tab empties the board and fits it with no labels (#2042), so a group with nothing in it is a board fitted around none: the extent drawn last no longer holds.
+    if (group.childElementCount === 0) drawnExtent = undefined
+    const reach = pairedReach(drawnBoxes(svg, { rows, cols }, renderer.constructor.CellSize), { rows, cols }, renderer.constructor.CellSize)
     // A label in the group takes the group's font rule, which is what the ink is measured in.
     const probe = document.createElementNS(SVG_NS, 'text')
     group.replaceChildren(probe)
@@ -772,6 +774,10 @@ export function runPage (guard, { version: scriptVersion, skips }) {
       // Every puzzle load, a change in the tab included, ends with `progressloaded`, after SudokuPad's `clearAllLayers` has emptied the
       // group (docs/research/sudokupad-row-col-labels.md), with saved progress or none.
       app.puzzle.on('progressloaded', labels.bind(draw))
+      // A Restart and a Screenshot's Blank Puzzle send `start` and no `progressloaded`. SudokuPad's emoji replacement copies every non-empty `text` of the board at a
+      // `start` and puts the copies back by position at the next one, so a label drawn after the digits takes the place of a digit that has gone (SudokuPad's own
+      // fault, worked around here; #2041). Its handler runs first, so a draw in a microtask lays the labels over what it put back.
+      app.puzzle.on('start', labels.bind(() => queueMicrotask(labels.bind(draw))))
     })
     // A puzzle opened keeps its pick and its range among the newest 50.
     pick.run(() => app.puzzle.on('progressloaded', pick.bind(() => {

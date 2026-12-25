@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Adjustable Grid Labels
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.8.113
+// @version      0.8.117
 // @author       ChinStrap
 // @description  Row and column numbers around the grid. You pick which cell is row 1, column 1, which helps when a puzzle has an outer ring.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/adjustable-grid-labels.html
@@ -1881,6 +1881,7 @@ ${stack}`;
   var R1C1_COL_ATTR = "data-r1c1-col";
   var SUDOKUPAD_LABELS_ID = "labels-rowcol";
   var SOLVER_LAYER_IDS = ["cell-highlights", "cell-errors", "cell-pen", "cell-pencilmarks", "cell-candidates", "cell-values"];
+  var GIVENS_LAYER_ID = "cell-givens";
   var SVG_NS = "http://www.w3.org/2000/svg";
 
   // src/adjustable-grid-labels/board.js
@@ -1901,21 +1902,30 @@ ${stack}`;
       group
     );
   }
-  function drawnBoxes(svg) {
+  function drawnBoxes(svg, { rows, cols }, cellSize) {
     const toBoard = svg.getScreenCTM()?.inverse();
     if (!toBoard) return [];
     const skipped = [GROUP_ID, FRAME_ID, SUDOKUPAD_LABELS_ID, ...SOLVER_LAYER_IDS];
+    const boxOf = (element) => {
+      const { x, y, width, height } = element.getBBox();
+      const own = element.getScreenCTM();
+      if (!own) return [];
+      const matrix = toBoard.multiply(own);
+      const corners = [[x, y], [x + width, y], [x, y + height], [x + width, y + height]].map(([cx, cy]) => new window.DOMPoint(cx, cy).matrixTransform(matrix));
+      const xs = corners.map((c) => c.x);
+      const ys = corners.map((c) => c.y);
+      return [{ x: Math.min(...xs), y: Math.min(...ys), width: Math.max(...xs) - Math.min(...xs), height: Math.max(...ys) - Math.min(...ys) }];
+    };
+    const inGrid = (box) => box.x + box.width / 2 >= 0 && box.x + box.width / 2 <= cols * cellSize && box.y + box.height / 2 >= 0 && box.y + box.height / 2 <= rows * cellSize;
     return (
       /** @type {SVGGraphicsElement[]} */
       [...svg.children].filter((child) => !skipped.includes(child.id) && typeof child.getBBox === "function").flatMap((child) => {
-        const { x, y, width, height } = child.getBBox();
-        const own = child.getScreenCTM();
-        if (!own) return [];
-        const matrix = toBoard.multiply(own);
-        const corners = [[x, y], [x + width, y], [x, y + height], [x + width, y + height]].map(([cx, cy]) => new window.DOMPoint(cx, cy).matrixTransform(matrix));
-        const xs = corners.map((c) => c.x);
-        const ys = corners.map((c) => c.y);
-        return [{ x: Math.min(...xs), y: Math.min(...ys), width: Math.max(...xs) - Math.min(...xs), height: Math.max(...ys) - Math.min(...ys) }];
+        if (child.id !== GIVENS_LAYER_ID) return boxOf(child);
+        const members = (
+          /** @type {SVGGraphicsElement[]} */
+          [...child.querySelectorAll("*")].filter((member) => member.tagName !== "g" && !member.parentElement?.closest("text") && typeof member.getBBox === "function")
+        );
+        return members.flatMap((member) => boxOf(member).filter((box) => member.tagName !== "text" || !inGrid(box)));
       })
     );
   }
@@ -2196,7 +2206,8 @@ ${stack}`;
       drawnLabels = sideLabels({ rows, cols }, counted, labelling);
       const svg = renderer.getElem();
       const group = labelGroup(svg);
-      const reach = pairedReach(drawnBoxes(svg), { rows, cols }, renderer.constructor.CellSize);
+      if (group.childElementCount === 0) drawnExtent = void 0;
+      const reach = pairedReach(drawnBoxes(svg, { rows, cols }, renderer.constructor.CellSize), { rows, cols }, renderer.constructor.CellSize);
       const probe = document.createElementNS(SVG_NS, "text");
       group.replaceChildren(probe);
       const inkOf = inkReader(probe);
@@ -2807,6 +2818,7 @@ ${stack}`;
       }, () => DEFAULT_SETTINGS);
       labels.run(() => {
         app.puzzle.on("progressloaded", labels.bind(draw));
+        app.puzzle.on("start", labels.bind(() => queueMicrotask(labels.bind(draw))));
       });
       pick.run(() => app.puzzle.on("progressloaded", pick.bind(() => {
         const picked = loadPick(pickStore, currentPuzzleKey());
@@ -2843,7 +2855,7 @@ ${stack}`;
   }
 
   // src/adjustable-grid-labels/adjustable-grid-labels.js
-  var VERSION = "0.8.113";
+  var VERSION = "0.8.117";
   var SCRIPT_ID = "adjustable-grid-labels";
   var pageSkips = {};
   var FEATURES = {

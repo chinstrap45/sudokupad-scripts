@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         ChinStrap's Puzzle Megapack
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.1.60
+// @version      0.1.63
 // @author       ChinStrap
 // @description  Every ChinStrap script for SudokuPad, Logic Masters and Penpa+ in one install.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/
@@ -1857,6 +1857,7 @@ ${stack}`;
   var R1C1_COL_ATTR = "data-r1c1-col";
   var SUDOKUPAD_LABELS_ID = "labels-rowcol";
   var SOLVER_LAYER_IDS = ["cell-highlights", "cell-errors", "cell-pen", "cell-pencilmarks", "cell-candidates", "cell-values"];
+  var GIVENS_LAYER_ID = "cell-givens";
   var SVG_NS = "http://www.w3.org/2000/svg";
 
   // src/adjustable-grid-labels/board.js
@@ -1877,21 +1878,30 @@ ${stack}`;
       group
     );
   }
-  function drawnBoxes(svg) {
+  function drawnBoxes(svg, { rows, cols }, cellSize) {
     const toBoard = svg.getScreenCTM()?.inverse();
     if (!toBoard) return [];
     const skipped = [GROUP_ID, FRAME_ID, SUDOKUPAD_LABELS_ID, ...SOLVER_LAYER_IDS];
+    const boxOf2 = (element3) => {
+      const { x, y, width, height } = element3.getBBox();
+      const own = element3.getScreenCTM();
+      if (!own) return [];
+      const matrix = toBoard.multiply(own);
+      const corners = [[x, y], [x + width, y], [x, y + height], [x + width, y + height]].map(([cx, cy]) => new window.DOMPoint(cx, cy).matrixTransform(matrix));
+      const xs = corners.map((c) => c.x);
+      const ys = corners.map((c) => c.y);
+      return [{ x: Math.min(...xs), y: Math.min(...ys), width: Math.max(...xs) - Math.min(...xs), height: Math.max(...ys) - Math.min(...ys) }];
+    };
+    const inGrid = (box) => box.x + box.width / 2 >= 0 && box.x + box.width / 2 <= cols * cellSize && box.y + box.height / 2 >= 0 && box.y + box.height / 2 <= rows * cellSize;
     return (
       /** @type {SVGGraphicsElement[]} */
       [...svg.children].filter((child) => !skipped.includes(child.id) && typeof child.getBBox === "function").flatMap((child) => {
-        const { x, y, width, height } = child.getBBox();
-        const own = child.getScreenCTM();
-        if (!own) return [];
-        const matrix = toBoard.multiply(own);
-        const corners = [[x, y], [x + width, y], [x, y + height], [x + width, y + height]].map(([cx, cy]) => new window.DOMPoint(cx, cy).matrixTransform(matrix));
-        const xs = corners.map((c) => c.x);
-        const ys = corners.map((c) => c.y);
-        return [{ x: Math.min(...xs), y: Math.min(...ys), width: Math.max(...xs) - Math.min(...xs), height: Math.max(...ys) - Math.min(...ys) }];
+        if (child.id !== GIVENS_LAYER_ID) return boxOf2(child);
+        const members = (
+          /** @type {SVGGraphicsElement[]} */
+          [...child.querySelectorAll("*")].filter((member) => member.tagName !== "g" && !member.parentElement?.closest("text") && typeof member.getBBox === "function")
+        );
+        return members.flatMap((member) => boxOf2(member).filter((box) => member.tagName !== "text" || !inGrid(box)));
       })
     );
   }
@@ -2168,7 +2178,8 @@ ${stack}`;
       drawnLabels = sideLabels({ rows, cols }, counted, labelling);
       const svg = renderer.getElem();
       const group = labelGroup(svg);
-      const reach = pairedReach(drawnBoxes(svg), { rows, cols }, renderer.constructor.CellSize);
+      if (group.childElementCount === 0) drawnExtent = void 0;
+      const reach = pairedReach(drawnBoxes(svg, { rows, cols }, renderer.constructor.CellSize), { rows, cols }, renderer.constructor.CellSize);
       const probe = document.createElementNS(SVG_NS, "text");
       group.replaceChildren(probe);
       const inkOf = inkReader(probe);
@@ -2779,6 +2790,7 @@ ${stack}`;
       }, () => DEFAULT_SETTINGS);
       labels.run(() => {
         app.puzzle.on("progressloaded", labels.bind(draw));
+        app.puzzle.on("start", labels.bind(() => queueMicrotask(labels.bind(draw))));
       });
       pick.run(() => app.puzzle.on("progressloaded", pick.bind(() => {
         const picked = loadPick(pickStore, currentPuzzleKey());
@@ -2815,7 +2827,7 @@ ${stack}`;
   }
 
   // src/adjustable-grid-labels/adjustable-grid-labels.js
-  var VERSION = "0.8.113";
+  var VERSION = "0.8.117";
   var SCRIPT_ID = "adjustable-grid-labels";
   var pageSkips = {};
   var FEATURES = {
@@ -6391,6 +6403,33 @@ ${stack}`;
     });
   }
 
+  // src/large-puzzle-tools/quick-text.js
+  var usesMeasurement = (options) => Boolean(options?.maxWidth || options?.backgroundColor);
+  var emptyBox = () => ({ x: 0, y: 0, width: 0, height: 0 });
+  function skipMeasurements(guarded, renderer, isOn) {
+    let skipping = false;
+    let text = null;
+    guarded.wrap(renderer, "renderPart", (stock, options, ...rest) => {
+      const part = stock(options, ...rest);
+      if (skipping && options.type === "text") {
+        part.getBBox = emptyBox;
+        text = part;
+      }
+      return part;
+    });
+    guarded.wrap(renderer, "renderText", (stock, options, ...rest) => {
+      if (!isOn() || usesMeasurement(options)) return stock(options, ...rest);
+      skipping = true;
+      try {
+        return stock(options, ...rest);
+      } finally {
+        skipping = false;
+        if (text) delete text.getBBox;
+        text = null;
+      }
+    });
+  }
+
   // src/large-puzzle-tools/minimap.js
   var MINIMAP_ID = `${CLASS_PREFIX5}minimap`;
   var MINIMAP_STYLE_ID = `${MINIMAP_ID}-style`;
@@ -6992,7 +7031,7 @@ ${stack}`;
   var SETTINGS_POLL_MS = 100;
   var SETTINGS_WAIT_MS = 1e4;
   function runPage4(guard, script) {
-    const { firstRun, boardLock, fastReopen, quickChecks, markTiles, minimap, saved, settings: settingsEntry } = guard.features;
+    const { firstRun, boardLock, fastReopen, quickChecks, quickText, markTiles, minimap, saved, settings: settingsEntry } = guard.features;
     const marker = guard.storeFor(firstRun);
     const savedStore = guard.storeFor(saved);
     const dialogs = guard.dialogsFor(settingsEntry);
@@ -7044,6 +7083,7 @@ ${stack}`;
         });
         wrapChecks(quickChecks, Checker, Framework.app.puzzle, quick, () => options[SPEED_FIXES]);
       });
+      quickText.whenPresent(() => skipMeasurements(quickText, SvgRenderer.prototype, () => options[SPEED_FIXES]));
       markTiles.whenPresent(() => {
         updateTiles = tiles.refresh;
         tiles.start();
@@ -7064,7 +7104,7 @@ ${stack}`;
   }
 
   // src/large-puzzle-tools/large-puzzle-tools.js
-  var VERSION5 = "0.1.35";
+  var VERSION5 = "0.1.37";
   var pageSkips2 = {};
   var FEATURES5 = {
     saved: { label: "saved options", needs: { "Framework.getData": "function", "Framework.setData": "function", "Framework.removeData": "function" } },
@@ -7106,6 +7146,11 @@ ${stack}`;
         "Framework.app.puzzle.hasSolution": "function",
         "Framework.app.puzzle.getMinMaxRC": "function"
       }
+    },
+    quickText: {
+      label: "quick text",
+      late: true,
+      needs: { "SvgRenderer.prototype.renderText": "function", "SvgRenderer.prototype.renderPart": "function" }
     },
     markTiles: {
       label: "mark tiles",
@@ -15774,7 +15819,7 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS2}`, halo, options[HALO_STRENGTH])}${halo
   }
 
   // src/puzzle-megapack/puzzle-megapack.js
-  var MEGAPACK_VERSION = "0.1.60";
+  var MEGAPACK_VERSION = "0.1.63";
   var MEGAPACK_NAME = "ChinStrap's Puzzle Megapack";
   var MEGAPACK_ID = "puzzle-megapack";
   setMegapack({ script: MEGAPACK_ID, name: MEGAPACK_NAME, version: MEGAPACK_VERSION });
