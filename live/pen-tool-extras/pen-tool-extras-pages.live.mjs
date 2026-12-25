@@ -180,6 +180,12 @@ function group (title, extra = []) {
       await goToPage(PAGE_ONE)
       assert.equal(await settle(sample, '2'), '2')
       assert.equal(await settle(sampleDash, 0), 0, 'the page button shows dots at 0')
+      for (const dash of ['3', '0']) {
+        await openExtrasEditor(p)
+        await range().fill(dash)
+        await closeExtrasEditorWith(p, 'Save')
+        assert.equal(await settle(async () => (await sampleDash()) > 0, dash !== '0'), dash !== '0', `a Save of dash length ${dash} redraws the page button at once`)
+      }
       await goToPage(PAGE_TWO)
       assert.equal(await settle(selected, 'c'), 'c')
       await openExtrasEditor(p)
@@ -363,6 +369,13 @@ function group (title, extra = []) {
       await turnPageWithWheel(100)
       assert.equal(await settle(() => padValues(p), PAGE_ONE), PAGE_ONE)
       assert.equal(await p.locator(`${PAGE_BUTTON} svg circle`).count(), 2, 'a dot for each page in the rotation')
+      // Another tab still on page 2 saves its pen after this one unticked the page.
+      await read((k) => Framework.setData(k, 'c'), PEN_KEY)
+      await read(() => Framework.app.changeTool('normal'))
+      await openToolAndPageButton()
+      // SudokuPad reads a saved '3' back as a number.
+      assert.equal(await settle(async () => String(await selected()), '3'), '3', 'a saved pen of an unticked page comes back as its number on page 1')
+      assert.equal(await padValues(p), PAGE_ONE)
       await reload()
       assert.deepEqual(await saved(LINE_STYLES_KEY), { dashed: false, arrows: true })
       await p.locator(PAGE_BUTTON).click()
@@ -463,8 +476,14 @@ function group (title, extra = []) {
       await bare.locator('#control-pen').waitFor({ state: 'visible' })
       await openPenTool(bare)
       assert.equal(await bare.evaluate(() => ToolPen.tool.selectedColor), 3)
+      await bare.locator('.tool-pen button[data-key="5"]').click()
+      assert.equal(await settle(() => saved('ToolPen_color'), 5), 5)
       assert.deepEqual(bareErrors, [])
       await bare.close()
+      await reload()
+      assert.equal(await settle(currentButtonKey, '5'), '5', 'the pen picked with the script gone wins over the pen it saved')
+      assert.equal(await padValues(p), PAGE_ONE)
+      await toPage(PAGE_TWO, 3)
     })
 
     it('a saved pen that is no pen is ignored: the pen tool opens on page 1 with SudokuPad\'s own selection', async () => {

@@ -1725,6 +1725,7 @@ test('connectedLine counts both direction characters of an arrow pen as one pen'
   const forward = seg('1', 0, 0, 'j')
   const backward = seg('1', 0, 1, 'k')
   assert.deepEqual(new Set(connectedLine([forward, backward], forward)), new Set([forward, backward]))
+  assert.deepEqual(new Set(connectedLine([forward, backward], backward)), new Set([forward, backward]), 'started from the other direction')
   const otherPen = seg('1', 0, 2, 'l')
   assert.deepEqual(new Set(connectedLine([forward, backward, otherPen], forward)), new Set([forward, backward]))
 })

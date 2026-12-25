@@ -382,6 +382,7 @@ describe('Pen Tool Extras panel: injected after Start Puzzle', { concurrency: fa
 
   it('Restore defaults sets the dialog\'s sliders to the defaults for Save: Cancel afterwards leaves the panel\'s sliders, the saved values and the marks, and Save resets them', async () => {
     await dragToMax(THICKNESS)
+    await dragToMax(OPACITY)
     const keep = { thickness: await sliderValue(THICKNESS), opacity: await sliderValue(OPACITY) }
     await openExtrasEditor(p)
     await dialogButton(p, 'Restore defaults').click()
@@ -391,8 +392,8 @@ describe('Pen Tool Extras panel: injected after Start Puzzle', { concurrency: fa
     await dialogButton(p, 'Cancel').click()
     await editor().waitFor({ state: 'detached' })
     assert.deepEqual({ thickness: await sliderValue(THICKNESS), opacity: await sliderValue(OPACITY) }, keep)
-    assert.equal(await saved(THICKNESS_KEY), 16)
-    assert.equal(await lineWidth(), 16)
+    assert.deepEqual([await saved(THICKNESS_KEY), await saved(OPACITY_KEY)], [16, 100])
+    assert.deepEqual([await lineWidth(), await lineOpacity()], [16, 1])
     await openExtrasEditor(p)
     await dialogButton(p, 'Restore defaults').click()
     await dialogButton(p, 'Save').click()

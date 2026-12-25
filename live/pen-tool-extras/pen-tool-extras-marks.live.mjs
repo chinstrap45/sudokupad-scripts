@@ -12,6 +12,7 @@ import { settle, stable, STABLE_MS } from '../settle.mjs'
 import { addPage, openWith, useBrowser } from '../session.mjs'
 import { closeExtrasEditorWith, openExtrasEditor } from '../scripts.mjs'
 import { decode } from '../pixels.mjs'
+import { loadInPlace, puzzleData, puzzleIdFor } from '../puzzles.mjs'
 import { installShapeBox } from '../shape-box.mjs'
 
 const DATA_KEY = extras.MARKS_DATA_KEY
@@ -310,6 +311,14 @@ describe('Pen Tool Extras marks: injected after Start Puzzle', { concurrency: fa
     assert.deepEqual(await settle(async () => (await menuLog()).slice(before), [true, true]), [true, true])
     assert.deepEqual(await settle(() => penValuesAt(p, 2, 2), []), [])
     assert.deepEqual(await penValuesAt(p, 0, 0), [])
+    await clearMarks()
+  })
+
+  it('a right click in the zone of an empty corner removes the edge mark there', async () => {
+    await clickEdge(3, 3, 'right')
+    assert.deepEqual(await settle(() => penValuesAt(p, 3, 3), ['3']), ['3'])
+    await clickCorner(3, 4, 'right', -0.02, 0.17)
+    assert.deepEqual(await settle(() => penValuesAt(p, 3, 3), []), [])
     await clearMarks()
   })
 
@@ -1085,6 +1094,31 @@ describe('Pen Tool Extras marks: injected after Start Puzzle', { concurrency: fa
 
   it('no uncaught page errors', () => {
     assert.deepEqual(errors, [])
+  })
+})
+
+// A puzzle pack loads its next puzzle in the same page, which empties SudokuPad's pen layer and the marks layer with it.
+describe('a second puzzle loaded in the same page', { concurrency: false }, () => {
+  it('its marks are drawn, over its lines, and no part is turned off', async () => {
+    const { context, p, errors } = await extras.open(browser())
+    try {
+      const mark = async () => {
+        await openPenTool(p)
+        await p.mouse.click(...await extras.innerCorner(p))
+        assert.deepEqual(await settle(() => penValuesAt(p, 2, 2), ['u']), ['u'])
+        return p.locator(`#${MARKS_LAYER_ID} .pen-u`).count()
+      }
+      assert.equal(await mark(), 1)
+      // A second stroke, so the marks layer the first one made has been used again.
+      await p.mouse.click(...await extras.innerCorner(p))
+      assert.deepEqual(await settle(() => penValuesAt(p, 2, 2), ['x']), ['x'])
+      await loadInPlace(p, 'live-second-puzzle', { source: await puzzleIdFor(p, puzzleData({ id: 'live-second-puzzle' })) })
+      assert.equal(await settle(() => penDrawnCount(p), 0), 0)
+      assert.equal(await mark(), 1, 'the second puzzle\'s mark is in the marks layer')
+      assert.deepEqual(errors, [])
+    } finally {
+      await context.close()
+    }
   })
 })
 

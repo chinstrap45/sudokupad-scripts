@@ -46,7 +46,9 @@ describe('the settings button in the pen panel', { concurrency: false }, () => {
   })
 
   it('a click on the button opens the dialog and leaves the pen tool and its color selected', async () => {
+    await p.locator('.tool-pen button[data-key="4"]').click()
     const pen = await currentPen()
+    assert.equal(pen, '4')
     await p.locator(BUTTON).click()
     await p.locator(EDITOR).waitFor({ state: 'visible' })
     assert.equal(await selectedId(), 'control-pen')

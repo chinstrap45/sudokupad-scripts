@@ -406,13 +406,19 @@ describe('Pen Tool Extras: injected after Start Puzzle', { concurrency: false },
     await reload()
   })
 
-  it('Save with no pick and no edit writes no colors', async () => {
+  it('Save with no pick and no edit writes no colors, alone or with a setting changed', async () => {
     const elsewhere = { ...toObject(PAGE_PENS[1]), preset: 'page-2' }
     // Written behind the script's back, so a write by Save would show.
     await read(([k, v]) => Framework.setData(k, v), [DATA_KEY, elsewhere])
     await openExtrasEditor(p)
     await closeExtrasEditorWith(p, 'Save')
     assert.deepEqual(await saved(), elsewhere)
+    await openExtrasEditor(p)
+    await editor().locator('input[data-setting="thickness"]').fill('9')
+    await closeExtrasEditorWith(p, 'Save')
+    assert.equal(await read((k) => Framework.getData(k), THICKNESS_KEY), 9)
+    assert.deepEqual(await saved(), elsewhere, 'a Save of the thickness leaves the colors another tab saved')
+    await read((k) => Framework.removeData(k), THICKNESS_KEY)
     await read(([k, v]) => Framework.setData(k, v), [DATA_KEY, INSTALLED])
     await reload()
   })
@@ -644,6 +650,8 @@ describe('Pen Tool Extras: injected after Start Puzzle', { concurrency: false },
       assert.equal(await read((k) => Framework.getData(k), THICKNESS_KEY), null)
       assert.equal(await read(() => window.getComputedStyle(document.querySelector('#cell-pen .cell-pen.pencolor-4:not(.pen-5)')).strokeWidth), '5px')
       assert.equal(await undoDepth(p), depth)
+      await pickers().and(p.locator('[data-key="9"]')).fill(PAGE_PENS[0][8])
+      assert.deepEqual(await saved(), { ...toObject(PAGE_PENS[0]), 4: FOUR.hex }, 'an edit of another pen keeps the first edit')
       await leaveEditMode()
       await openExtrasEditor(p)
       assert.deepEqual(await pickerValues(), Object.values({ ...toObject(PAGE_PENS[0]), 4: FOUR.hex }))
