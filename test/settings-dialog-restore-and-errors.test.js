@@ -5,7 +5,7 @@ const assert = require('node:assert/strict')
 const { fakeClaimDocument, fakePress } = require('./fake-press.js')
 
 const { entryOf } = require('../script-registry.js')
-const colorByDigit = require(entryOf('auto-color-cells.user.js'))
+const autoColorCells = require(entryOf('auto-color-cells.user.js'))
 Object.assign(globalThis, { Framework: {}, document: fakeClaimDocument() })
 const { showSettingsDialog } = /** @type {Record<string, any>} */ (require('../lib/settings-dialog.js'))
 
@@ -44,7 +44,7 @@ function fakeDialog ({ save, restore }) {
 }
 
 test('Restore defaults changes only the draft, so Cancel undoes it and Save applies it', () => {
-  const { openingDraft, reduceDraft, layoutPages } = colorByDigit
+  const { openingDraft, reduceDraft, layoutPages } = autoColorCells
   const saved = { profiles: [{ name: 'Mine', groups: [{ key: '1', digits: ['1'] }] }], active: 0 }
   const kept = structuredClone(saved)
   const restored = reduceDraft(openingDraft(saved, layoutPages([['1', '6', 'q'].map((key) => ({ key }))], 1, () => '#fff')), { type: 'restore' })

@@ -47,7 +47,7 @@ const scriptFile = (name) => `${name}.user.js`
 export const scriptName = (file) => file.replace(/\.user\.js$/, '')
 const ADJUSTABLE_GRID_LABELS = scriptFile('adjustable-grid-labels')
 const AUTO_RULES_RESIZER = scriptFile('auto-rules-resizer')
-const COLOR_BY_DIGIT = scriptFile('auto-color-cells')
+const AUTO_COLOR_CELLS = scriptFile('auto-color-cells')
 const DARK_PAGE = scriptFile('dark-page')
 const PEN_TOOL_EXTRAS = scriptFile('pen-tool-extras')
 const TEXT_ANYWHERE = scriptFile('text-anywhere')
@@ -69,7 +69,7 @@ export const DARK_PAGE_TEXTS = [null, '{"DarkPage_color":"#101030"}', '{"DarkPag
 const PROFILES_TEXT = '{"ColorByDigit_profiles":{"profiles":[{"name":"Mine","groups":[{"key":"1","digits":["1","3","5","7","9"]},{"key":"2","digits":["0","2","4","6","8"]}]}],"active":0}}'
 const PROFILE_PAST_END_TEXT = PROFILES_TEXT.replace('"active":0', '"active":1')
 const NOTE_COLORS_TEXT = `{"TextAnywhere_colors":{${Array.from({ length: 9 }, (_, i) => `"${i + 1}":"#${String(i + 1).repeat(2)}33aa"`).join(',')}}}`
-export const COLOR_BY_DIGIT_TEXTS = [null, '{"ColorByDigit_mode":"digit"}', '{"ColorByDigit_ticks":{"on":true,"cell":true,"digit":true}}', '{"ColorByDigit_mode":"off","ColorByDigit_addedPreloads":true}', '{"ColorByDigit_addedPreloads":false,"ColorByDigit_addedEachDigit":false}', '{"ColorByDigit_auto":true}', PROFILES_TEXT, PROFILE_PAST_END_TEXT, '{"ColorByDigit_mode":"sideways"}', '{"Other_key":1}', '[]', 'not json', '']
+export const AUTO_COLOR_CELLS_TEXTS = [null, '{"ColorByDigit_mode":"digit"}', '{"ColorByDigit_ticks":{"on":true,"cell":true,"digit":true}}', '{"ColorByDigit_mode":"off","ColorByDigit_addedPreloads":true}', '{"ColorByDigit_addedPreloads":false,"ColorByDigit_addedEachDigit":false}', '{"ColorByDigit_auto":true}', PROFILES_TEXT, PROFILE_PAST_END_TEXT, '{"ColorByDigit_mode":"sideways"}', '{"Other_key":1}', '[]', 'not json', '']
 export const TEXT_ANYWHERE_TEXTS = [null, '{"TextAnywhere_width":3.5,"TextAnywhere_opacity":50}', '{"TextAnywhere_outline":"thin","TextAnywhere_frame":true,"TextAnywhere_font":"fixed"}', '{"TextAnywhere_box":"yellow"}', NOTE_COLORS_TEXT, '{"TextAnywhere_width":500}', '{"TextAnywhere_colors":{"1":"red"}}', '{"Other_key":1}', '[]', 'not json', '']
 export const PEN_TOOL_EXTRAS_TEXTS = [null, '{"PenColor_thickness":9}', '{"PenColor_colors":{"3":"#123456"}}', '{"EdgeMarks_marks":{"x":true,"circle":true}}', '{"PenColor_opacity":7}', '{"PenColor_thickness":"thick"}', '{"Other_key":1}', '[]', 'not json', '']
 export const AUTO_RULES_RESIZER_TEXTS = [null, '{"AutoRulesResizer_maxWidth":640,"AutoRulesResizer_maxHeight":480}', '{"AutoRulesResizer_maxWidth":null}', '{"AutoRulesResizer_maxHeight":300}', '{"AutoRulesResizer_maxWidth":"tall"}', '{"AutoRulesResizer_maxHeight":0}', '{"Other_key":1}', '[]', 'not json', '']
@@ -329,7 +329,7 @@ function buildKinds () {
     },
     {
       kind: 'type digit',
-      scripts: [COLOR_BY_DIGIT],
+      scripts: [AUTO_COLOR_CELLS],
       start: true,
       weight: 8,
       arg: digit,
@@ -339,7 +339,7 @@ function buildKinds () {
     },
     {
       kind: 'enter digit',
-      scripts: [COLOR_BY_DIGIT],
+      scripts: [AUTO_COLOR_CELLS],
       start: true,
       weight: 5,
       arg: (puzzle) => fc.tuple(cell(puzzle), digit(puzzle)),
@@ -355,7 +355,7 @@ function buildKinds () {
     { kind: 'undo', scripts: [PEN_TOOL_EXTRAS, TEXT_ANYWHERE], start: false, weight: 3, arg: () => fc.constant(null), label: () => 'undo', run: (env) => env.undo() },
     { kind: 'undo all', scripts: [PEN_TOOL_EXTRAS, TEXT_ANYWHERE], start: false, weight: 1, arg: () => fc.constant(null), label: () => 'undo back to the start', run: (env) => env.undoAll() },
     { kind: 'redo', scripts: [PEN_TOOL_EXTRAS, TEXT_ANYWHERE], start: false, weight: 2, arg: () => fc.constant(null), label: () => 'redo', run: (env) => env.redo() },
-    { kind: 'tool key', scripts: [COLOR_BY_DIGIT, UI_TWEAKS], start: true, weight: 3, arg: () => toolKey, label: (k) => `press ${k}`, run: (env, k) => env.page.keyboard.press(k) },
+    { kind: 'tool key', scripts: [AUTO_COLOR_CELLS, UI_TWEAKS], start: true, weight: 3, arg: () => toolKey, label: (k) => `press ${k}`, run: (env, k) => env.page.keyboard.press(k) },
     { kind: 'tab', scripts: [UI_TWEAKS], start: false, weight: 1, arg: () => fc.constant(null), label: () => 'press Tab', run: (env) => env.page.keyboard.press('Tab') },
     {
       kind: 'pen line',
@@ -872,7 +872,7 @@ function buildKinds () {
     },
     {
       kind: 'profile editor',
-      scripts: [COLOR_BY_DIGIT],
+      scripts: [AUTO_COLOR_CELLS],
       start: true,
       weight: 1,
       arg: () => fc.tuple(fc.array(profileEdit, { maxLength: MAX_PROFILE_EDITS, size: 'max' }), fc.boolean(), fc.boolean()),
@@ -881,7 +881,7 @@ function buildKinds () {
     },
     {
       kind: 'profile switch',
-      scripts: [COLOR_BY_DIGIT],
+      scripts: [AUTO_COLOR_CELLS],
       start: true,
       weight: 2,
       arg: () => fc.nat(MAX_PROFILES - 1),
@@ -890,7 +890,7 @@ function buildKinds () {
     },
     {
       kind: 'color button hold',
-      scripts: [COLOR_BY_DIGIT],
+      scripts: [AUTO_COLOR_CELLS],
       start: false,
       weight: 1,
       // A press that stays opens the pad menu; one that drifts past the slop is no click, so it opens nothing and changes no mode.
@@ -900,7 +900,7 @@ function buildKinds () {
     },
     {
       kind: 'conflict mark',
-      scripts: [COLOR_BY_DIGIT],
+      scripts: [AUTO_COLOR_CELLS],
       start: true,
       weight: 2,
       // A digit, then a corner or centre mark of the same digit in another cell of its row: the mark conflicts, and a centre mark alone in its cell is one Auto Color Cells colors by.
@@ -922,7 +922,7 @@ function buildKinds () {
         model.selected = true
       }
     },
-    { kind: 'color mode', scripts: [COLOR_BY_DIGIT], start: true, weight: 2, arg: () => fc.constant(null), label: () => 'press the Auto Color Cells button', run: (env) => env.clickColorMode() },
+    { kind: 'color mode', scripts: [AUTO_COLOR_CELLS], start: true, weight: 2, arg: () => fc.constant(null), label: () => 'press the Auto Color Cells button', run: (env) => env.clickColorMode() },
 
     penDrag('pen drag, Escape', [PEN_TOOL_EXTRAS], () => 'Escape', press('Escape')),
     penDrag('pen drag, tool key', [PEN_TOOL_EXTRAS], (k) => `press ${k}`, (env, arg) => env.page.keyboard.press(arg[3]), toolKey),
@@ -962,7 +962,7 @@ function buildKinds () {
     { kind: 'reload', scripts: [], start: false, weight: 1, arg: () => fc.constant(null), label: () => 'reload the page', run: (env, _, model) => { model.selected = false; return env.reload() } },
     {
       kind: 'restart',
-      scripts: [COLOR_BY_DIGIT, TEXT_ANYWHERE],
+      scripts: [AUTO_COLOR_CELLS, TEXT_ANYWHERE],
       start: false,
       weight: 1,
       // With `thenUndo`, the Undo that follows is the first one after the Restart, which brings back the board from before it (`restoreBeforeRestart`).
@@ -1031,11 +1031,11 @@ function buildKinds () {
       run: (env, [color, save]) => env.darkPage(color, save, true)
     },
     settingsTextKind('dark page', DARK_PAGE, DARK_PAGE_TEXTS),
-    settingsTextKind('auto color cells', COLOR_BY_DIGIT, COLOR_BY_DIGIT_TEXTS),
+    settingsTextKind('auto color cells', AUTO_COLOR_CELLS, AUTO_COLOR_CELLS_TEXTS),
     settingsTextKind('text anywhere', TEXT_ANYWHERE, TEXT_ANYWHERE_TEXTS),
     settingsTextKind('pen tool extras', PEN_TOOL_EXTRAS, PEN_TOOL_EXTRAS_TEXTS),
     settingsTextKind('auto rules resizer', AUTO_RULES_RESIZER, AUTO_RULES_RESIZER_TEXTS),
-    restoreDefaultsKind('auto color cells', 'Auto Color Cells', COLOR_BY_DIGIT),
+    restoreDefaultsKind('auto color cells', 'Auto Color Cells', AUTO_COLOR_CELLS),
     restoreDefaultsKind('text anywhere', 'Text Anywhere', TEXT_ANYWHERE),
     {
       kind: 'error log',

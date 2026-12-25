@@ -10,7 +10,7 @@
 //   notesSaved    the notes Text Anywhere saved for the puzzle, as its stored entries; null when none is saved
 //   notesDrawn    the text of every finished note on the board
 //   notesSeen     the same plus the text typed so far in the note open for typing, which is not yet in notesSaved
-//   colorByDigit  { mode: 'On' | 'Off', savedMode, groups: [{ key, digits }], cells: [{ digit, given, colours }] with `colours` the keys the cell holds };
+//   autoColorCells  { mode: 'On' | 'Off', savedMode, groups: [{ key, digits }], cells: [{ digit, given, colours }] with `colours` the keys the cell holds };
 //                 `mode` is what the button reads, `savedMode` the same word for the mode a load would open with, from what the script has saved
 //   pageColor     the page's background as a computed `rgb(r, g, b)`
 //   rulesPane     the pane that shows the puzzle's rules: { fontPx, ownFontPx, scrollHeight, clientHeight, fontOffsetPx }; null on a puzzle with no rules text
@@ -97,14 +97,14 @@ const withoutCellSelection = (page) => ({
 const BARED_MODE = { On: 'Off' }
 const hasBareGiven = ({ groups, cells }) => cells.some((cell) => cell.given && !groups.some(({ key }) => cell.colours.includes(key)))
 const asReopened = (page) => {
-  const shown = page.colorByDigit
+  const shown = page.autoColorCells
   const bared = BARED_MODE[shown.savedMode] === shown.mode && hasBareGiven(shown)
-  return bared ? { ...page, colorByDigit: { ...shown, mode: shown.savedMode } } : page
+  return bared ? { ...page, autoColorCells: { ...shown, mode: shown.savedMode } } : page
 }
 
 // What a reload must leave as it was, but for that mode. Auto Color Cells colors the entered cells every time the page opens in On mode, as one undo step, so a coloring undone before the reload comes back by design: in those modes the cells' colors (and the serialized cells that hold them) are left out. Not read: the notes (notes-survive-reload's), the cells selected, the undo depth and the letter pad, which a reload does not promise to keep. Read too: the settings the scripts save, as the page shows them, since a deleted save shows only after a reload.
 const reloadView = (page) => {
-  const { mode, groups, cells } = page.colorByDigit
+  const { mode, groups, cells } = page.autoColorCells
   const shown = withoutCellSelection(page)
   const base = { penState: sorted(shown.penState), penDrawn: sorted(shown.penDrawn), pageColor: page.pageColor, colorMode: mode, groups, digits: cells.map((cell) => cell.digit), penTool: page.penTool, penColors: page.penColors, noteLooks: page.noteLooks, noteColors: page.noteColors }
   return colorsCells(mode) ? base : { ...base, cells: shown.cells, colours: cells.map((cell) => cell.colours) }
@@ -127,7 +127,7 @@ export const RULES = [
     // All scripts: SudokuPad's own start is a board with nothing but its givens, which its serialized state leaves out. Pen strokes and cell colors ride the undo stack, so what is drawn goes too; Text Anywhere's notes are not read here. Two exceptions: Auto Color Cells' coloring of an unplayed puzzle is the board Undo rebuilds from, so in On mode a given may hold colors and nothing else; and a cell's selection flag is left out, since a reload brings back the cells SudokuPad saved as selected with an empty undo stack.
     check: ({ now }) => {
       if (now.page.undoDepth !== 0) return []
-      const { mode, cells } = now.page.colorByDigit
+      const { mode, cells } = now.page.autoColorCells
       const unselected = withoutCellSelection(now.page).cells
       const opening = (i) => colorsCells(mode) && cells[i]?.given && OPENING_CELL.test(unselected[i])
       return [
@@ -203,7 +203,7 @@ export const RULES = [
     // is `reload-changes-nothing`'s.
     check: ({ now, before, action }) => {
       if (UNDOING_KINDS.includes(action) || action === 'restart' || action === 'reload') return []
-      const [was, is] = [before.page.colorByDigit, now.page.colorByDigit]
+      const [was, is] = [before.page.autoColorCells, now.page.autoColorCells]
       if (was.mode === is.mode || is.savedMode === is.mode) return []
       return [`the mode went from ${was.mode} to ${is.mode}, but ${is.savedMode} is saved`]
     }
@@ -215,7 +215,7 @@ export const RULES = [
     // whole board. `undo all` is not read: its steps together can end on the colors they began with.
     check: ({ now, before, action, earlier }) => {
       if (action !== 'undo') return []
-      const [was, is] = [before.page.colorByDigit, now.page.colorByDigit]
+      const [was, is] = [before.page.autoColorCells, now.page.autoColorCells]
       if (was.mode === is.mode) return []
       const moved = `an Undo took the mode from ${was.mode} to ${is.mode}`
       const colors = ({ cells }) => JSON.stringify(cells.map((cell) => cell.colours))
@@ -238,11 +238,11 @@ export const RULES = [
     // mode or the groups (a profile switch, a saved dialog) just changed, on every cell, except after an Undo or Redo: it brings back a board as it was, hand-colored cells
     // included. A color taken off by hand with the color tool is the player's, and stays.
     check: ({ now, before, action }) => {
-      const { mode, groups, cells } = now.page.colorByDigit
+      const { mode, groups, cells } = now.page.autoColorCells
       if (!colorsCells(mode)) return []
       const keyOf = (digit) => groups.find((g) => g.digits.includes(digit))?.key
-      const sameView = mode === before.page.colorByDigit.mode && JSON.stringify(groups) === JSON.stringify(before.page.colorByDigit.groups)
-      const checked = sameView || UNDOING_KINDS.includes(action) ? digitsChanged(now.page.colorByDigit, before.page.colorByDigit) : cells.map((_, i) => i)
+      const sameView = mode === before.page.autoColorCells.mode && JSON.stringify(groups) === JSON.stringify(before.page.autoColorCells.groups)
+      const checked = sameView || UNDOING_KINDS.includes(action) ? digitsChanged(now.page.autoColorCells, before.page.autoColorCells) : cells.map((_, i) => i)
       return checked.flatMap((i) => {
         const { digit, given, colours } = cells[i]
         const key = keyOf(digit)

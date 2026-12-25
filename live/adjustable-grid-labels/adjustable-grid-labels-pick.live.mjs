@@ -7,7 +7,7 @@ import { draw, penEntries, openPenTool } from '../pen.mjs'
 import { installAll, loadInPlace, openPuzzleId, puzzleIdFor } from '../puzzles.mjs'
 import { reloadWith, useBrowser } from '../session.mjs'
 import { settle } from '../settle.mjs'
-import { COLOR_BY_DIGIT_BUTTON, labelOn } from '../scripts.mjs'
+import { AUTO_COLOR_CELLS_BUTTON, labelOn } from '../scripts.mjs'
 import { BUTTON, closeClean, DARK_PAGE_COLOR_VAR, expectedLabels, FILE as GRID, FRAME_ID, GROUP_ID, MENU, openMenu, PICK_LINE, PLAIN, readLabels, RING, sidesOf, plantEarlierInstall } from './adjustable-grid-labels-fixtures.mjs'
 
 const PICKING = 'html.adjustable-grid-labels-picking'
@@ -298,7 +298,7 @@ describe('Adjustable Grid Labels\' pick, on an outer-ring grid', { concurrency: 
     await open(RING)
     const mode = await labelOn(p)
     await startPick(p)
-    await p.locator(COLOR_BY_DIGIT_BUTTON).click()
+    await p.locator(AUTO_COLOR_CELLS_BUTTON).click()
     await pickModeEnded(p)
     await timersRun(p)
     assert.equal(await labelOn(p), mode)

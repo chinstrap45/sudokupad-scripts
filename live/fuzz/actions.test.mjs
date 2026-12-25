@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import fc from 'fast-check'
 import { createHash } from 'node:crypto'
 import { createRequire } from 'node:module'
-import { actionList, MORE_TEXT, NOTE_SLIDERS, SIZE_KEYS, AUTO_RULES_RESIZER_TEXTS, COLOR_BY_DIGIT_TEXTS, DARK_COLORS, DARK_PAGE_TEXTS, ERROR_LOG_SCRIPTS, PEN_TOOL_EXTRAS_TEXTS, TEXT_ANYWHERE_TEXTS, DEFAULT_MAX_COMMANDS, focusFiles, FOCUS_FACTOR, REPLAY_PATH, SETTINGS_KINDS, KIND_NAMES, KINDS, kindWeights, MARK_BOXES, MAX_PROFILE_EDITS, MAX_PROFILES, ARROW_KEYS, PROFILE_NAMES, ROW_KEYS, SWATCH_KEYS, NOTE_SETTLE_MS, RICH_NOTES, RULES_CORNERS, RULES_DRAG_REACH_PX, RULES_LIMIT_TEXTS, scriptedList, UI_TWEAKS_TEXTS, PROFILE_EDIT_WORDS } from './actions.mjs'
+import { actionList, MORE_TEXT, NOTE_SLIDERS, SIZE_KEYS, AUTO_RULES_RESIZER_TEXTS, AUTO_COLOR_CELLS_TEXTS, DARK_COLORS, DARK_PAGE_TEXTS, ERROR_LOG_SCRIPTS, PEN_TOOL_EXTRAS_TEXTS, TEXT_ANYWHERE_TEXTS, DEFAULT_MAX_COMMANDS, focusFiles, FOCUS_FACTOR, REPLAY_PATH, SETTINGS_KINDS, KIND_NAMES, KINDS, kindWeights, MARK_BOXES, MAX_PROFILE_EDITS, MAX_PROFILES, ARROW_KEYS, PROFILE_NAMES, ROW_KEYS, SWATCH_KEYS, NOTE_SETTLE_MS, RICH_NOTES, RULES_CORNERS, RULES_DRAG_REACH_PX, RULES_LIMIT_TEXTS, scriptedList, UI_TWEAKS_TEXTS, PROFILE_EDIT_WORDS } from './actions.mjs'
 import { makeProfileEdits, PROFILE_EDITS } from './fuzz.mjs'
 import { fakeTargets } from './fake-target.mjs'
 import { SETTINGS_SCRIPTS } from '../scripts.mjs'
@@ -1087,7 +1087,7 @@ describe('the settings dialogs\' Copy, Paste, Restore defaults and error log (#9
 
   /** @type {[name: string, file: string, texts: string[], script: string][]} */
   const TEXT_SCRIPTS = [
-    ['Auto Color Cells', 'auto-color-cells.user.js', COLOR_BY_DIGIT_TEXTS, 'auto color cells'],
+    ['Auto Color Cells', 'auto-color-cells.user.js', AUTO_COLOR_CELLS_TEXTS, 'auto color cells'],
     ['Text Anywhere', 'text-anywhere.user.js', TEXT_ANYWHERE_TEXTS, 'text anywhere'],
     ['Pen Tool Extras', 'pen-tool-extras.user.js', PEN_TOOL_EXTRAS_TEXTS, 'pen tool extras'],
     ['Auto Rules Resizer', 'auto-rules-resizer.user.js', AUTO_RULES_RESIZER_TEXTS, 'auto rules resizer']
@@ -1105,17 +1105,17 @@ describe('the settings dialogs\' Copy, Paste, Restore defaults and error log (#9
   })
 
   it('a text of a mode alone, in any shape a copy has carried it, counts as taking none, and a retired key counts as taken', () => {
-    const modeAlone = COLOR_BY_DIGIT_TEXTS.filter((t) => t && /^\{"ColorByDigit_(mode|auto|ticks)":(\{[^}]*\}|[^,{}]*)\}$/.test(t))
+    const modeAlone = AUTO_COLOR_CELLS_TEXTS.filter((t) => t && /^\{"ColorByDigit_(mode|auto|ticks)":(\{[^}]*\}|[^,{}]*)\}$/.test(t))
     assert.equal(modeAlone.length, 4)
     for (const text of modeAlone) assert.equal(taken(requireScript('auto-color-cells.user.js'), text), 0, text)
     assert.equal(taken(requireScript('text-anywhere.user.js'), '{"DrawTool_width":3.5}'), 1)
   })
 
   it('the texts reach what the ticket names: a legacy auto mode, a pasted limit of none, a pasted palette and a foreign key', () => {
-    assert.ok(COLOR_BY_DIGIT_TEXTS.some((t) => t && /ColorByDigit_auto/.test(t)), 'a mode a paste ignores')
-    const pastedProfiles = COLOR_BY_DIGIT_TEXTS.flatMap((t) => (t && /ColorByDigit_profiles/.test(t) ? [JSON.parse(t).ColorByDigit_profiles] : []))
+    assert.ok(AUTO_COLOR_CELLS_TEXTS.some((t) => t && /ColorByDigit_auto/.test(t)), 'a mode a paste ignores')
+    const pastedProfiles = AUTO_COLOR_CELLS_TEXTS.flatMap((t) => (t && /ColorByDigit_profiles/.test(t) ? [JSON.parse(t).ColorByDigit_profiles] : []))
     assert.ok(pastedProfiles.some(({ profiles, active }) => active === profiles.length), 'a picked profile one past the last (#1753)')
-    assert.ok(COLOR_BY_DIGIT_TEXTS.some((t) => t && /addedPreloads":false/.test(t)), 'a preload mark at its default')
+    assert.ok(AUTO_COLOR_CELLS_TEXTS.some((t) => t && /addedPreloads":false/.test(t)), 'a preload mark at its default')
     assert.ok(AUTO_RULES_RESIZER_TEXTS.some((t) => t && /maxWidth":null/.test(t)), 'savedLimit on none')
     assert.ok(TEXT_ANYWHERE_TEXTS.some((t) => t && /TextAnywhere_colors/.test(t)), 'readPastedColors')
     assert.ok(PEN_TOOL_EXTRAS_TEXTS.some((t) => t && /PenColor_colors/.test(t)), 'the pen palette')
