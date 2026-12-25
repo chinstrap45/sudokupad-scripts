@@ -17,7 +17,6 @@ interface SudokuPadFramework {
   makeDataKey (key: string): string
   removeControlButton: any
   saveSettings: any
-  settingsOpts: Array<{ content?: string }>
   throttledSaveSettings: any
 }
 

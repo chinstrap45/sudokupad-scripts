@@ -7,7 +7,7 @@ import { addScripts, openWith, reloadWith, scriptSource, useBrowser } from '../s
 import { answerTagManager, puzzleData, puzzleIdFor, CLASSIC_GIVENS } from '../puzzles.mjs'
 import { startPuzzle } from '../page.mjs'
 import { enter, selectCell } from '../board.mjs'
-import { canvasPixels } from '../pixels.mjs'
+import { decode } from '../pixels.mjs'
 import { settle } from '../settle.mjs'
 
 const SCRIPT_FILE = 'ui-tweaks.user.js'
@@ -52,7 +52,9 @@ const zoomIn = async (p) => {
   await wheel(p, -100)
   assert.ok(await settle(async () => (await zoomLevel(p)) > 1, true), 'the wheel zooms in')
 }
-const mapShown = (p) => p.locator(MAP).isVisible().catch(() => false)
+const mapShown = (p) => p.locator(MAP).isVisible()
+// The map's canvas as pixels: a screenshot of it would hold the frame drawn over the map as well.
+const mapPixels = async (p) => decode(p, Buffer.from((await p.locator(`${MAP} canvas`).evaluate((canvas) => /** @type {HTMLCanvasElement} */ (canvas).toDataURL('image/png'))).split(',')[1], 'base64'))
 
 const gridRect = (p) => p.evaluate(() => {
   const { puzzle, grid } = Framework.app
@@ -118,14 +120,14 @@ describe('the map while the board is zoomed', { concurrency: false }, () => {
 
 // The picture as pixels, not `toDataURL()` text: Firefox encodes the same canvas to different text from one load to the next.
 const picture = async (p) => {
-  const { width, height, data } = await canvasPixels(p, `${MAP} canvas`)
+  const { width, height, data } = await mapPixels(p)
   return `${width}x${height} ${data.toString('base64')}`
 }
 const lastEmptyCell = (p) => p.evaluate(() => Framework.app.puzzle.cells.filter((c) => !c.given && !c.propGet('normal')).map((c) => [c.row, c.col]).pop())
 const canvasShown = (p) => p.locator(`${MAP} canvas`).isVisible()
 // A given is black and an entered digit blue.
 const inkOver = async (p, [row, col]) => {
-  const { width, height, data } = await canvasPixels(p, `${MAP} canvas`)
+  const { width, height, data } = await mapPixels(p)
   const [w, h] = [width / 9, height / 9]
   let ink = 0
   for (let y = Math.floor(row * h) + 2; y < Math.floor((row + 1) * h) - 2; y++) {
@@ -673,7 +675,7 @@ describe('a mark drawn outside the grid after the map is up', { concurrency: fal
     try {
       assert.equal(await settle(() => canvasShown(p), true), true)
       const red = async () => {
-        const { data } = await canvasPixels(p, `${MAP} canvas`)
+        const { data } = await mapPixels(p)
         let count = 0
         for (let i = 0; i < data.length; i += 4) if (data[i] > 200 && data[i + 1] < 80 && data[i + 2] < 80) count++
         return count
@@ -703,7 +705,7 @@ describe('a pen line outside the grid', { concurrency: false }, () => {
     try {
       assert.equal(await settle(() => canvasShown(p), true), true)
       const red = async () => {
-        const { data } = await canvasPixels(p, `${MAP} canvas`)
+        const { data } = await mapPixels(p)
         let count = 0
         for (let i = 0; i < data.length; i += 4) if (data[i] > 200 && data[i + 1] < 80 && data[i + 2] < 80) count++
         return count

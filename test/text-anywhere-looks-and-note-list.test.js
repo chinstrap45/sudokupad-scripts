@@ -23,7 +23,7 @@ test('the looks table holds every saved look once, and a look added to it reache
   const store = fakeStore({ TextAnywhere_spin: 'left' })
   assert.equal(JSON.parse(copiedSettings(store, withSpin)).TextAnywhere_spin, 'left', 'Copy')
   assert.deepEqual(pastedSettings(JSON.stringify({ TextAnywhere_spin: 'left' }), pasteReaders(withSpin)).values, { TextAnywhere_spin: 'left' }, 'Paste')
-  assert.equal(readLooks(store, withSpin).spin, 'left', 'the start load')
+  assert.equal(/** @type {Record<string, unknown>} */ (readLooks(store, withSpin)).spin, 'left', 'the start load')
   const now = readLooks(fakeStore(), withSpin)
   assert.deepEqual(changedRows(withSpin, { ...now, spin: 'left' }, now).map((row) => row.name), ['spin'], 'Save\'s changed rows')
 })

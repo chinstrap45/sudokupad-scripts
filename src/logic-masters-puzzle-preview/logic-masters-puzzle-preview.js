@@ -1,5 +1,5 @@
 /* eslint-env browser */
-import { onDocumentReady } from '../../lib/boot.js'
+import { launch, onDocumentReady } from '../../lib/boot.js'
 import { BusyError, runQueue } from './queue.js'
 import { currentAddress, imagesToDrop } from './freshness.js'
 import { imageAddressFor, pictureFor, queue } from './network.js'
@@ -20,16 +20,27 @@ const loading = new Set()
 const loadingText = () => queue.paused ? 'Waiting – the site is busy' : 'Loading...'
 queue.onPause = () => { for (const preview of loading) preview.label.textContent = loadingText() }
 
+/** @typedef {{ box: HTMLDivElement, img: HTMLImageElement, label: HTMLDivElement }} Preview */
+
+/**
+ * @param {Preview} preview
+ * @param {...(Node | string)} words
+ */
 function stopLoading (preview, ...words) {
   loading.delete(preview)
   preview.label.replaceChildren(...words)
 }
 
+/** @param {Preview} preview */
 function sayNoPreview (preview) {
   preview.label.style.cssText = LABEL_STYLE
   stopLoading(preview, 'No preview')
 }
 
+/**
+ * @param {HTMLAnchorElement} link
+ * @returns {Preview | null}
+ */
 function insertPreview (link) {
   const parent = link.parentElement
   if (!parent || parent.querySelector('.puzzle-preview')) return null
@@ -61,6 +72,10 @@ function insertPreview (link) {
 }
 
 // A Busy label is a button: a click asks for this one picture again, ahead of the links still waiting.
+/**
+ * @param {HTMLAnchorElement} link
+ * @param {Preview} preview
+ */
 function sayBusy (link, preview) {
   const button = document.createElement('button')
   button.type = 'button'
@@ -71,6 +86,11 @@ function sayBusy (link, preview) {
   stopLoading(preview, button)
 }
 
+/**
+ * @param {HTMLAnchorElement} link
+ * @param {Preview} preview
+ * @param {import('./network.js').Turn} turn
+ */
 async function showPreview (link, preview, turn) {
   loading.add(preview)
   preview.label.style.cssText = PLACEHOLDER_STYLE
@@ -96,18 +116,21 @@ const seen = new WeakSet()
 let linksSeen = 0
 
 // A puzzle's page is /Raetsel/zeigen.php with an id; the menu's "Rätsel anzeigen" has none, and kommentarezeigen.php and loeserzeigen.php are other pages.
+/** @param {HTMLAnchorElement} link */
 function isPuzzleLink (link) {
   const url = new URL(link.href, location.href)
   return url.pathname.endsWith('/Raetsel/zeigen.php') && Boolean(url.searchParams.get('id'))
 }
 
+/** @param {HTMLAnchorElement} link */
 function isNearScreen (link) {
   const rect = link.getBoundingClientRect()
   return rect.bottom > -NEAR_SCREEN_PX && rect.top < window.innerHeight + NEAR_SCREEN_PX
 }
 
+/** @param {Document | Element} root a page or a node added to it */
 function watch (root) {
-  const links = root.matches && root.matches(LINKS) ? [root] : root.querySelectorAll(LINKS)
+  const links = /** @type {HTMLAnchorElement[] | NodeListOf<HTMLAnchorElement>} */ ('matches' in root && root.matches(LINKS) ? [root] : root.querySelectorAll(LINKS))
   for (const link of links) {
     if (seen.has(link)) continue
     seen.add(link)
@@ -125,11 +148,11 @@ function init () {
   new MutationObserver((mutations) => {
     for (const mutation of mutations) {
       for (const node of mutation.addedNodes) {
-        if (node.nodeType === Node.ELEMENT_NODE) watch(node)
+        if (node.nodeType === Node.ELEMENT_NODE) watch(/** @type {Element} */ (node))
       }
     }
   }).observe(document.body, { childList: true, subtree: true })
   setTimeout(pruneImages, PRUNE_DELAY_MS)
 }
 
-onDocumentReady(init)
+launch('logic-masters-puzzle-preview', () => onDocumentReady(init))

@@ -6,7 +6,7 @@ import { PROFILES_KEY } from '../auto-color-cells/auto-color-cells-fixtures.mjs'
 import { TEXT_BOX } from '../board.mjs'
 import { BACKGROUND_BUTTON, BOX_KEY, KEYPAD, saved as savedNotes, SEEN_TEXTS, SELECTION, TEXT_BGS, TEXTS } from '../text-anywhere/text-anywhere-fixtures.mjs'
 import { POLL_MS } from '../settle.mjs'
-import { COLOR_BY_DIGIT_BUTTON, COLOR_BY_DIGIT_MODE_KEY } from '../scripts.mjs'
+import { AUTO_COLOR_CELLS_BUTTON, AUTO_COLOR_CELLS_MODE_KEY } from '../scripts.mjs'
 import { rulesPaneFits } from './rules.mjs'
 
 const { stateFromStored, activeGroups, storedMode, modeWord, buttonLabel } = createRequire(import.meta.url)('../../src/auto-color-cells/auto-color-cells.js')
@@ -23,11 +23,11 @@ const NOTE_TOOL = 'textanywhere'
 const NOTE_BUSY = `${SELECTION}, ${TEXT_BOX}`
 const COLOR_BUTTON_TITLE = /^Auto Color Cells: (\w+)$/
 // Every key `storedMode` reads: the mode (under the ticks' key), what was saved before it, and the profiles and groups that tell an old install.
-const MODE_KEYS = [COLOR_BY_DIGIT_MODE_KEY, 'ColorByDigit_mode', 'ColorByDigit_auto', PROFILES_KEY, 'ColorByDigit_groups']
+const MODE_KEYS = [AUTO_COLOR_CELLS_MODE_KEY, 'ColorByDigit_mode', 'ColorByDigit_auto', PROFILES_KEY, 'ColorByDigit_groups']
 // Auto Rules Resizer refits 100 ms after the last resize; the rules are read once they fit or this long has passed, so a slow box reads the finished fit and a pane that never fits is still read and reported.
 const RULES_FIT_MS = 2000
 
-const readDom = ({ pickPrefix, colorByDigitButton, texts, seenTexts, boxedTexts, boxKey, profilesKey, sizingKeyPrefix, expectRules, penToolName, noteToolName, noteBackground, noteBusy, keypad, ownColorVar, modeKeys }) => {
+const readDom = ({ pickPrefix, autoColorCellsButton, texts, seenTexts, boxedTexts, boxKey, profilesKey, sizingKeyPrefix, expectRules, penToolName, noteToolName, noteBackground, noteBusy, keypad, ownColorVar, modeKeys }) => {
   const puzzle = Framework.app.puzzle
   const rootVar = (name) => window.getComputedStyle(document.documentElement).getPropertyValue(name).trim()
   const colorVars = (prefix) => Array.from({ length: 9 }, (_, i) => rootVar(`${prefix}${i + 1}`))
@@ -83,7 +83,7 @@ const readDom = ({ pickPrefix, colorByDigitButton, texts, seenTexts, boxedTexts,
     }),
     board: (({ left, top, right, bottom }) => ({ left, top, right, bottom }))(document.getElementById('svgrenderer').getBoundingClientRect()),
     savedBox: Framework.getData(boxKey) ?? null,
-    buttonTitle: document.querySelector(colorByDigitButton)?.title ?? null,
+    buttonTitle: document.querySelector(autoColorCellsButton)?.title ?? null,
     profiles: Framework.getData(profilesKey),
     modeData: Object.fromEntries(modeKeys.map((key) => [key, Framework.getData(key)])),
     digits: puzzle.cells.map((cell) => ({ digit: String(cell.value || ''), given: Boolean(cell.given), colours: cell.colours.map(String) })),
@@ -115,7 +115,7 @@ const withExpectedFills = (p, boxedNotes, boxColor, board) => p.evaluate(([notes
 // `expectRules` says whether the puzzle has rules text. A puzzle that does must show the pane (or the read throws); the snapshot's `rulesPane` is null when no pane is shown.
 /** @param {import('playwright').Page} p @param {{ expectRules: boolean }} options */
 export async function readPageState (p, { expectRules }) {
-  const args = { colorByDigitButton: COLOR_BY_DIGIT_BUTTON, texts: TEXTS, seenTexts: SEEN_TEXTS, boxedTexts: TEXT_BGS, boxKey: BOX_KEY, profilesKey: PROFILES_KEY, sizingKeyPrefix: SIZING_KEY_PREFIX, expectRules, penToolName: PEN_TOOL, noteToolName: NOTE_TOOL, noteBackground: BACKGROUND_BUTTON, noteBusy: NOTE_BUSY, keypad: KEYPAD, ownColorVar: NOTE_OWN_COLOR_VAR, modeKeys: MODE_KEYS, pickPrefix: PICK_PREFIX }
+  const args = { autoColorCellsButton: AUTO_COLOR_CELLS_BUTTON, texts: TEXTS, seenTexts: SEEN_TEXTS, boxedTexts: TEXT_BGS, boxKey: BOX_KEY, profilesKey: PROFILES_KEY, sizingKeyPrefix: SIZING_KEY_PREFIX, expectRules, penToolName: PEN_TOOL, noteToolName: NOTE_TOOL, noteBackground: BACKGROUND_BUTTON, noteBusy: NOTE_BUSY, keypad: KEYPAD, ownColorVar: NOTE_OWN_COLOR_VAR, modeKeys: MODE_KEYS, pickPrefix: PICK_PREFIX }
   let dom = await p.evaluate(readDom, args)
   for (const deadline = Date.now() + RULES_FIT_MS; dom.rulesPane !== null && !rulesPaneFits(dom.rulesPane) && Date.now() < deadline;) {
     await sleep(POLL_MS)
@@ -127,5 +127,5 @@ export async function readPageState (p, { expectRules }) {
   const { profiles, modeData, digits, buttonTitle, boxedNotes, savedBox, board, ...rest } = dom
   const noteBoxes = await withExpectedFills(p, boxedNotes.filter(({ middle }) => !nearEdge(middle, board)), readBoxColor(savedBox), board)
   const savedMode = COLOR_BUTTON_TITLE.exec(buttonLabel(modeWord(storedMode({ getData: (key) => modeData[key] }))))?.[1]
-  return { ...rest, notesSaved, noteBoxes, colorByDigit: { mode, savedMode, groups: activeGroups(stateFromStored({ getData: () => profiles })), cells: digits } }
+  return { ...rest, notesSaved, noteBoxes, autoColorCells: { mode, savedMode, groups: activeGroups(stateFromStored({ getData: () => profiles })), cells: digits } }
 }

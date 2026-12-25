@@ -8,14 +8,16 @@ import { headerField } from '../userscript-header.js'
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url))
 // Frozen handovers (AGENTS.md) have no source folder and no live check, and are never edited.
-const { HANDOVERS, savesSettings, libsOf } = createRequire(import.meta.url)('../script-registry.js')
+const { HANDOVERS, COMBINED_SCRIPTS, savesSettings, libsOf } = createRequire(import.meta.url)('../script-registry.js')
 const FROZEN = Object.keys(HANDOVERS)
 const importsSettingsDialog = (file) => libsOf(file).includes('settings-dialog')
 const installable = () => readdirSync(ROOT).filter((file) => file.endsWith('.user.js') && !FROZEN.includes(file))
+// The Megapack's own dialog saves its switches in Tampermonkey's storage, not a script's settings, and live/puzzle-megapack/ tests it.
+const withSettingsTable = () => installable().filter((file) => !COMBINED_SCRIPTS.includes(file))
 
 describe('the live settings-dialog records', () => {
   it('every script that imports lib/settings-dialog.js has a record', () => {
-    const importing = installable().filter((file) => importsSettingsDialog(file) && savesSettings(file))
+    const importing = withSettingsTable().filter((file) => importsSettingsDialog(file) && savesSettings(file))
     assert.deepEqual(importing.filter((file) => !SETTINGS_SCRIPTS.some((record) => record.file === file)), [])
   })
 

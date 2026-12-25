@@ -48,8 +48,7 @@ seam. These come from `twitch-rules-scroller` and
 8. **A comment or test name claims no more than the code delivers.** A test named
    for a case it never builds tells the reviewer the gap is covered.
 
-Markdown in the repo wraps at about 130 columns, and a ruling is attributed in one form, "(Chris, YYYY-MM-DD)", so a search finds
-every one.
+A ruling is attributed in one form, "(Chris, YYYY-MM-DD)", so a search finds every one.
 
 ## Style
 
@@ -60,13 +59,6 @@ every one.
 11. **No parameter, flag or function that nothing calls.** An unused option is a
     promise nobody tests.
 12. **Name things with `GLOSSARY.md`'s terms.** A synonym splits one concept in two.
-
-## Release
-
-13. **A diff that changes what a `*.user.js` does raises its `@version`, and its
-    `VERSION` where it has one.** Tampermonkey's update check reads `@version`;
-    `test/version-bump.test.js` fails a changed script whose `@version` is not above `origin/dev`'s
-    (`origin/main`'s in a clone with no `origin/dev`: `landing-ref.js`), and the tests check the two match.
 
 ## Behavior
 

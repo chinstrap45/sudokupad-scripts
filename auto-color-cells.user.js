@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Auto Color Cells
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.30.38
+// @version      0.30.54
 // @author       ChinStrap
 // @description  Colors cells by digit as you solve. You choose the groups of digits and their colors.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/auto-color-cells.html
@@ -113,6 +113,71 @@ var __exports = (() => {
     withCellProfile: () => withCellProfile
   });
 
+  // lib/separate-copy.js
+  var NOTE_KEY = "puzzle-megapack-parts";
+  var PARTS_ATTRIBUTE = "data-megapack-parts";
+  var RUNNING_ATTRIBUTE = "data-separate-running";
+  var IDLE_ATTRIBUTE = "data-separate-idle";
+  var idsOn = (root, attribute) => {
+    const value = root.getAttribute(attribute);
+    return typeof value === "string" ? value.split(" ").filter(Boolean) : [];
+  };
+  function addId(root, attribute, id) {
+    const ids = idsOn(root, attribute);
+    if (!ids.includes(id)) root.setAttribute(attribute, [...ids, id].join(" "));
+  }
+  function pageStorage() {
+    try {
+      return window.localStorage;
+    } catch {
+      return null;
+    }
+  }
+  function readPartsNote(storage) {
+    try {
+      const note = JSON.parse(storage?.getItem(NOTE_KEY) ?? "null");
+      return Array.isArray(note) ? note.filter((id) => typeof id === "string") : [];
+    } catch {
+      return [];
+    }
+  }
+  function writePartsNote(storage, ids) {
+    try {
+      storage?.setItem(NOTE_KEY, JSON.stringify(ids));
+    } catch {
+    }
+  }
+  var hasRoot = (doc) => typeof doc.documentElement?.getAttribute === "function";
+  function withRoot(doc, then) {
+    if (hasRoot(doc)) return then(doc.documentElement);
+    if (typeof MutationObserver === "undefined") return;
+    const rootWatch = new MutationObserver(() => {
+      if (!hasRoot(doc)) return;
+      rootWatch.disconnect();
+      then(doc.documentElement);
+    });
+    rootWatch.observe(doc, { childList: true });
+  }
+  function startUnlessMegapack(id, start, { doc = document, storage = pageStorage() } = {}) {
+    if (!hasRoot(doc) && typeof MutationObserver === "undefined") return start();
+    withRoot(doc, (root) => {
+      const run = () => {
+        addId(root, RUNNING_ATTRIBUTE, id);
+        return start();
+      };
+      const megapackRuns = () => idsOn(root, PARTS_ATTRIBUTE).includes(id);
+      if (megapackRuns()) return addId(root, IDLE_ATTRIBUTE, id);
+      if (!readPartsNote(storage).includes(id)) return run();
+      const decide = () => {
+        if (megapackRuns()) return addId(root, IDLE_ATTRIBUTE, id);
+        writePartsNote(storage, readPartsNote(storage).filter((other) => other !== id));
+        run();
+      };
+      if (doc.readyState !== "loading") decide();
+      else doc.addEventListener("DOMContentLoaded", decide, { once: true });
+    });
+  }
+
   // lib/boot.js
   function inBrowser(start) {
     if (typeof document !== "undefined") start();
@@ -124,6 +189,15 @@ var __exports = (() => {
         if (typeof Framework !== "undefined") start();
       }, { once: true });
     });
+  }
+  var keptStarts = null;
+  var inMegapack = false;
+  var namedMegapack = null;
+  var megapackInfo = () => namedMegapack;
+  function launch(id, start, { alone = false } = {}) {
+    if (keptStarts !== null) keptStarts.set(id, start);
+    else if (inMegapack || alone || typeof document === "undefined") start();
+    else startUnlessMegapack(id, start);
   }
 
   // lib/bottom-row.js
@@ -202,6 +276,45 @@ ${stack}`;
     ].join("\n");
     return `${REPORT_URL}?${new URLSearchParams({ title: `${name}: ${labels} off on SudokuPad ${shownVersion}`, body })}`;
   }
+  function megapackReportUrl(megapack, { sudokupad, parts }) {
+    const shownVersion = sudokupad || "unknown";
+    const labelsOf = (off) => off.map((feature) => feature.label).join(", ");
+    const body = [
+      `Script: ${megapack.name} ${megapack.version}`,
+      `SudokuPad version: ${shownVersion}`,
+      "",
+      ...parts.flatMap(({ name, version, off }) => [
+        `Part: ${name} ${version}`,
+        ...off.map(({ label, why }) => `- ${label}: ${typeof why === "string" ? `SudokuPad has no ${why}` : withStack(String(why), why && why.stack).slice(0, REPORT_STACK_LIMIT)}`)
+      ])
+    ].join("\n");
+    const title = `${megapack.name}: ${parts.map(({ name, off }) => `${name} ${labelsOf(off)}`).join("; ")} off on SudokuPad ${shownVersion}`;
+    return `${REPORT_URL}?${new URLSearchParams({ title, body })}`;
+  }
+  var megapackParts = /* @__PURE__ */ new Map();
+  var megapackBar = null;
+  function showMegapackBar(doc, megapack) {
+    if (megapackBar) megapackBar.remove();
+    megapackBar = null;
+    const parts = [...megapackParts.values()].filter(({ shown }) => shown.length > 0);
+    if (parts.length === 0 || !doc.body) return;
+    const host = noticeHost(doc);
+    const bar = doc.createElement("div");
+    bar.setAttribute("data-script", megapack.script);
+    bar.style.cssText = NOTICE_BAR_CSS;
+    const text = doc.createElement("span");
+    text.textContent = `${megapack.name}: ${parts.map(({ name, shown }) => `${name} (${shown.map((reason) => reason.label).join(", ")})`).join(", ")} ${parts.length === 1 && parts[0].shown.length === 1 ? "is" : "are"} off because SudokuPad changed.`;
+    const update = noticeLink(doc, "Check for an update", installUrl(megapack.script));
+    const report = noticeLink(doc, "Report", megapackReportUrl(megapack, { sudokupad: parts[0].sudokupad, parts: parts.map(({ name, version, shown }) => ({ name, version, off: shown })) }));
+    const dismiss = dismissButton(doc);
+    dismiss.addEventListener("click", () => {
+      parts.forEach((part) => part.dismiss());
+      showMegapackBar(doc, megapack);
+    });
+    bar.append(text, update, report, dismiss);
+    host.append(bar);
+    megapackBar = bar;
+  }
   var NOTICE_HOST_CSS = "position: fixed; left: 50%; bottom: 8px; transform: translateX(-50%); z-index: 10000; display: flex; flex-direction: column; gap: 4px; align-items: center;";
   var NOTICE_BAR_CSS = `display: flex; align-items: center; gap: 8px; padding: 6px 8px 6px 14px; border-radius: 6px; background: ${SUDOKUPAD_PURPLE}; color: #fff; font: 14px/1.3 sans-serif; box-shadow: 0 2px 6px rgba(0, 0, 0, .3);`;
   var NOTICE_LINK_CSS = "color: #fff; font-weight: bold; text-decoration: underline; white-space: nowrap;";
@@ -279,6 +392,18 @@ ${stack}`;
       bar = null;
       const gone = dismissed();
       const shown = reasons.filter((reason) => !gone.includes(reason.name));
+      const megapack = megapackInfo();
+      if (megapack && megapack.script !== script) {
+        const dismissShown = () => {
+          dismissedHere.push(...shown.map((reason) => reason.name));
+          if (savesDismissals()) useStore(() => page.store.setData(dismissKey, { version: page.sudokupad, features: dismissed() }));
+          megapackParts.delete(script);
+        };
+        if (shown.length === 0) megapackParts.delete(script);
+        else megapackParts.set(script, { name, version, shown, sudokupad: page.sudokupad, dismiss: dismissShown });
+        showMegapackBar(page.doc, megapack);
+        return;
+      }
       if (shown.length === 0 || !page.doc.body) return;
       const { doc } = page;
       const host = noticeHost(doc);
@@ -379,7 +504,8 @@ ${stack}`;
         // that sends nothing (`stock.sudokupad(fn, false)`) leaves the original to run.
         wrap(owner, method, body) {
           const original = owner[method];
-          owner[method] = function(...args) {
+          owner[method] = /** @param {any[]} args SudokuPad's own arguments, passed on whole */
+          function(...args) {
             if (feature.off) return original.apply(this, args);
             let reached = false;
             let result;
@@ -1040,7 +1166,7 @@ ${stack}`;
     framework.showDialog({
       centerOverBoard,
       parts: [
-        { tag: "text", innerHTML: renderDialogTitle({ prefix, name }) },
+        { tag: "text", innerHTML: renderDialogTitle({ prefix, name, copyPaste: copyPaste !== false }) },
         { tag: "text", innerHTML: `<div class="${prefix}off-note" ${OFF_NOTE_ATTRIBUTE}></div>` },
         { tag: "text", innerHTML: `<div id="${bodyId}"></div>` },
         { tag: "options", options: buttons.map(({ content, handler }) => ({ tag: "button", content, handler })) },
@@ -1683,6 +1809,12 @@ ${stack}`;
     let undone = [];
     let beforeRestart = null;
     return {
+      /**
+       * @param {number} at
+       * @param {Mode} from
+       * @param {Mode} to
+       * @param {StepProfiles} profiles
+       */
       record(at, from, to, profiles) {
         done.push({ at, from, to, profiles });
         undone = [];
@@ -1690,6 +1822,10 @@ ${stack}`;
       // The mode and the cell profile before the earliest step an Undo down to `stackLength` took back.
       // `now` is the cell profile in force: a pick that left no undo step since the latest step taken back is the one a Redo of that step puts back.
       // A step's own profile, groups and all, stays when `now` bears its name, so a Redo of a Save still puts the saved groups back.
+      /**
+       * @param {number} stackLength
+       * @param {CellProfile} [now]
+       */
       undo(stackLength, now) {
         const first = done.findIndex((step) => step.at > stackLength);
         if (first < 0) return void 0;
@@ -1699,6 +1835,7 @@ ${stack}`;
         const earliest = taken[taken.length - 1];
         return { mode: earliest.from, profile: earliest.profiles.from };
       },
+      /** @param {number} stackLength */
       redo(stackLength) {
         const put = [];
         while (undone.length > 0 && undone[undone.length - 1].at <= stackLength) put.push(undone.pop());
@@ -1711,12 +1848,19 @@ ${stack}`;
         undone = [];
       },
       // A step this history never recorded (the load's or the opening's coloring, or one from before a reload) that an Undo took back: a Redo that brings the stack to `at` puts it back.
+      /**
+       * @param {number} at
+       * @param {Mode} from
+       * @param {Mode} to
+       * @param {StepProfiles} profiles
+       */
       tookBack(at, from, to, profiles) {
         undone.push({ at, from, to, profiles });
       },
       // A Restart empties the undo stack, but SudokuPad's next Undo on the empty stack brings back the board from before it, stack included.
       // `sameBoard`: SudokuPad kept the board from before the earlier Restart, because nothing was entered since; when something was, the board it keeps is the later one's,
       // which holds none of the steps set aside before, and they are dropped.
+      /** @param {boolean} sameBoard */
       restart(sameBoard) {
         if (!sameBoard) beforeRestart = null;
         if (done.length > 0 || undone.length > 0) beforeRestart = { done: [...done], undone };
@@ -3009,12 +3153,14 @@ ${stack}`;
       mode: { ...DEFAULT_MODE },
       modeHistory: createModeHistory(),
       restoredOn,
+      /** @param {number} index */
       restoredAt: (index) => [...restoredOn.get(index) ?? []],
       /** @param {() => void} listener Called each time the mode is shown, after it is in force. */
       onModeShown: (listener) => {
         modeListeners.push(listener);
       },
       // Saved profiles with no usable saved mode read as on, so saving the profiles first saves the mode in force.
+      /** @param {ProfileState} state */
       saveState(state) {
         if (savedMode(savedData.getData(MODE_KEY)) === void 0) savedData.setData(MODE_KEY, made.mode);
         saveEnveloped(savedData, PROFILES_KEY, state);
@@ -3033,10 +3179,12 @@ ${stack}`;
         }
       },
       loadGroups: () => activeGroups(made.loadState()),
+      /** @param {Mode} next */
       showMode(next) {
         savedData.setData(MODE_KEY, next);
         made.showModeOnPage(next);
       },
+      /** @param {Mode} next */
       showModeOnPage(next) {
         made.mode = next;
         modeListeners.forEach((listener) => listener());
@@ -3046,7 +3194,7 @@ ${stack}`;
   }
 
   // src/auto-color-cells/auto-color-cells.js
-  var VERSION = "0.30.38";
+  var VERSION = "0.30.54";
   var FEATURES = {
     // Without these nothing is kept: the script starts from its preloads, mode steps last until reload, and the editor is off.
     saved: { label: "saved settings", needs: { "Framework.getData": "function", "Framework.setData": "function", "Framework.removeData": "function" } },
@@ -3140,7 +3288,7 @@ ${stack}`;
       coloring.run(() => app.on("restarted", coloring.bind(cancelStartupPass)));
     }
   };
-  onSudokuPad(() => scriptGuard.start(startOnApp));
+  launch(SCRIPT_ID, () => onSudokuPad(() => scriptGuard.start(startOnApp)));
   return __toCommonJS(auto_color_cells_exports);
 })();
 

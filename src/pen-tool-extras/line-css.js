@@ -44,6 +44,7 @@ export function markGrowthScale (thickness) {
 // `:root:root` outranks SudokuPad's `.cell-pen` and `.pen-3` width rules (see penColorVar, colors.js); the two lists share no value, so no value has two width rules.
 /** @param {number} thickness */
 export function buildThicknessCss (thickness) {
+  /** @param {string[]} values */
   const selector = (values) => values.map((v) => `:root:root .cell-pen.pen-${v}`).join(', ')
   const scale = markGrowthScale(thickness)
   return [
@@ -69,6 +70,7 @@ export const HINT_ARROWS_CLASS = `${CLASS_PREFIX}hint-arrows`
 
 /** @param {number} dash */
 export function buildFeedbackCss (dash) {
+  /** @param {import('./page-look.js').PenPage[]} pages */
   const colorsOf = (pages) => pages.flatMap((page) => page.chars.map((char, i) => [char, PEN_COLOR_KEYS[i]]))
   const dashed = PEN_PAGES.filter((page) => page.dashed).flatMap((page) => page.chars)
   return [

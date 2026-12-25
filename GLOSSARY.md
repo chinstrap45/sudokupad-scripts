@@ -12,7 +12,6 @@ Behavior: `docs/shared.md`. The harness words: `live/README.md`.
 - **crash signal** — one of the four things the live suites read as a script failing: a **skip line**, an uncaught page error, a
   console error and the **notice bar**.
 - **daily watch** — the full live suite, run on `dev` every night on GitHub Actions.
-  _Avoid_: nightly watch.
 - **dev** — the branch `dev`, the repo's default, where every change lands; also the site under `/dev/`, built from it
   (`docs/agents/site.md`).
 - **dev copy** — a script as the dev site serves it: " (dev)" on its name, updating from the dev site's address, installed beside its
@@ -32,9 +31,12 @@ Behavior: `docs/shared.md`. The harness words: `live/README.md`.
   from it move to the new one. Auto Color Cells' is `color-by-digit.user.js`
   (`docs/adr/0012-color-by-digit-hands-over-to-auto-color-cells.md`).
 - **hold to edit** — a long press on a color button, which starts **edit mode**.
-- **Megapack** — ChinStrap's Puzzle Megapack, the one optional script that holds every published script as a **Megapack part**. Not built yet
+- **Megapack** — ChinStrap's Puzzle Megapack, the one optional script that holds every published script as a **Megapack part**.
+  The site offers it beside the separate scripts: an "Install all" button in every page's menu and a large Install button on the
+  homepage
   (`docs/adr/0016-an-optional-combined-script-beside-the-separate-ones.md`). Avoid: bundle, suite, omni script.
-- **Megapack part** — one script as the **Megapack** holds it, with a switch of its own. The same script installed by itself is its
+- **Megapack part** — one script as the **Megapack** holds it, with a switch of its own in the dialog its settings button opens;
+  a part with no saved switch is off. The same script installed by itself is its
   **separate copy**.
 - **mutant** — an edit of a script's text made mechanically on its syntax tree, in memory and never in the `*.user.js`, for
   `npm run fuzz:mutants` to catch.

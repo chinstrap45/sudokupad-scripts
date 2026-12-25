@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Puzzle History
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.1.78
+// @version      0.1.97
 // @author       ChinStrap
 // @description  A list of the puzzles you have played, with a picture of each board. It keeps a backup of your progress and can restore it when it is lost.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/puzzle-history.html
@@ -74,6 +74,71 @@ var __exports = (() => {
     tabCounts: () => tabCounts
   });
 
+  // lib/separate-copy.js
+  var NOTE_KEY = "puzzle-megapack-parts";
+  var PARTS_ATTRIBUTE = "data-megapack-parts";
+  var RUNNING_ATTRIBUTE = "data-separate-running";
+  var IDLE_ATTRIBUTE = "data-separate-idle";
+  var idsOn = (root, attribute) => {
+    const value = root.getAttribute(attribute);
+    return typeof value === "string" ? value.split(" ").filter(Boolean) : [];
+  };
+  function addId(root, attribute, id) {
+    const ids = idsOn(root, attribute);
+    if (!ids.includes(id)) root.setAttribute(attribute, [...ids, id].join(" "));
+  }
+  function pageStorage() {
+    try {
+      return window.localStorage;
+    } catch {
+      return null;
+    }
+  }
+  function readPartsNote(storage) {
+    try {
+      const note = JSON.parse(storage?.getItem(NOTE_KEY) ?? "null");
+      return Array.isArray(note) ? note.filter((id) => typeof id === "string") : [];
+    } catch {
+      return [];
+    }
+  }
+  function writePartsNote(storage, ids) {
+    try {
+      storage?.setItem(NOTE_KEY, JSON.stringify(ids));
+    } catch {
+    }
+  }
+  var hasRoot = (doc) => typeof doc.documentElement?.getAttribute === "function";
+  function withRoot(doc, then) {
+    if (hasRoot(doc)) return then(doc.documentElement);
+    if (typeof MutationObserver === "undefined") return;
+    const rootWatch = new MutationObserver(() => {
+      if (!hasRoot(doc)) return;
+      rootWatch.disconnect();
+      then(doc.documentElement);
+    });
+    rootWatch.observe(doc, { childList: true });
+  }
+  function startUnlessMegapack(id, start, { doc = document, storage = pageStorage() } = {}) {
+    if (!hasRoot(doc) && typeof MutationObserver === "undefined") return start();
+    withRoot(doc, (root) => {
+      const run = () => {
+        addId(root, RUNNING_ATTRIBUTE, id);
+        return start();
+      };
+      const megapackRuns = () => idsOn(root, PARTS_ATTRIBUTE).includes(id);
+      if (megapackRuns()) return addId(root, IDLE_ATTRIBUTE, id);
+      if (!readPartsNote(storage).includes(id)) return run();
+      const decide = () => {
+        if (megapackRuns()) return addId(root, IDLE_ATTRIBUTE, id);
+        writePartsNote(storage, readPartsNote(storage).filter((other) => other !== id));
+        run();
+      };
+      if (doc.readyState !== "loading") decide();
+      else doc.addEventListener("DOMContentLoaded", decide, { once: true });
+    });
+  }
+
   // lib/boot.js
   function inBrowser(start) {
     if (typeof document !== "undefined") start();
@@ -91,6 +156,16 @@ var __exports = (() => {
       if (document.readyState !== "loading") return start();
       document.addEventListener("DOMContentLoaded", () => start(), { once: true });
     });
+  }
+  var keptStarts = null;
+  var inMegapack = false;
+  var insideMegapack = () => inMegapack;
+  var namedMegapack = null;
+  var megapackInfo = () => namedMegapack;
+  function launch(id, start, { alone = false } = {}) {
+    if (keptStarts !== null) keptStarts.set(id, start);
+    else if (inMegapack || alone || typeof document === "undefined") start();
+    else startUnlessMegapack(id, start);
   }
 
   // lib/sudokupad.js
@@ -159,6 +234,45 @@ ${stack}`;
       ...off.map(({ label, why }) => `- ${label}: ${typeof why === "string" ? `SudokuPad has no ${why}` : withStack(String(why), why && why.stack).slice(0, REPORT_STACK_LIMIT)}`)
     ].join("\n");
     return `${REPORT_URL}?${new URLSearchParams({ title: `${name}: ${labels} off on SudokuPad ${shownVersion}`, body })}`;
+  }
+  function megapackReportUrl(megapack, { sudokupad, parts }) {
+    const shownVersion = sudokupad || "unknown";
+    const labelsOf = (off) => off.map((feature) => feature.label).join(", ");
+    const body = [
+      `Script: ${megapack.name} ${megapack.version}`,
+      `SudokuPad version: ${shownVersion}`,
+      "",
+      ...parts.flatMap(({ name, version, off }) => [
+        `Part: ${name} ${version}`,
+        ...off.map(({ label, why }) => `- ${label}: ${typeof why === "string" ? `SudokuPad has no ${why}` : withStack(String(why), why && why.stack).slice(0, REPORT_STACK_LIMIT)}`)
+      ])
+    ].join("\n");
+    const title = `${megapack.name}: ${parts.map(({ name, off }) => `${name} ${labelsOf(off)}`).join("; ")} off on SudokuPad ${shownVersion}`;
+    return `${REPORT_URL}?${new URLSearchParams({ title, body })}`;
+  }
+  var megapackParts = /* @__PURE__ */ new Map();
+  var megapackBar = null;
+  function showMegapackBar(doc, megapack) {
+    if (megapackBar) megapackBar.remove();
+    megapackBar = null;
+    const parts = [...megapackParts.values()].filter(({ shown }) => shown.length > 0);
+    if (parts.length === 0 || !doc.body) return;
+    const host = noticeHost(doc);
+    const bar = doc.createElement("div");
+    bar.setAttribute("data-script", megapack.script);
+    bar.style.cssText = NOTICE_BAR_CSS;
+    const text = doc.createElement("span");
+    text.textContent = `${megapack.name}: ${parts.map(({ name, shown }) => `${name} (${shown.map((reason) => reason.label).join(", ")})`).join(", ")} ${parts.length === 1 && parts[0].shown.length === 1 ? "is" : "are"} off because SudokuPad changed.`;
+    const update = noticeLink(doc, "Check for an update", installUrl(megapack.script));
+    const report = noticeLink(doc, "Report", megapackReportUrl(megapack, { sudokupad: parts[0].sudokupad, parts: parts.map(({ name, version, shown }) => ({ name, version, off: shown })) }));
+    const dismiss = dismissButton(doc);
+    dismiss.addEventListener("click", () => {
+      parts.forEach((part) => part.dismiss());
+      showMegapackBar(doc, megapack);
+    });
+    bar.append(text, update, report, dismiss);
+    host.append(bar);
+    megapackBar = bar;
   }
   var NOTICE_HOST_CSS = "position: fixed; left: 50%; bottom: 8px; transform: translateX(-50%); z-index: 10000; display: flex; flex-direction: column; gap: 4px; align-items: center;";
   var NOTICE_BAR_CSS = `display: flex; align-items: center; gap: 8px; padding: 6px 8px 6px 14px; border-radius: 6px; background: ${SUDOKUPAD_PURPLE}; color: #fff; font: 14px/1.3 sans-serif; box-shadow: 0 2px 6px rgba(0, 0, 0, .3);`;
@@ -237,6 +351,18 @@ ${stack}`;
       bar = null;
       const gone = dismissed();
       const shown = reasons.filter((reason) => !gone.includes(reason.name));
+      const megapack = megapackInfo();
+      if (megapack && megapack.script !== script) {
+        const dismissShown = () => {
+          dismissedHere.push(...shown.map((reason) => reason.name));
+          if (savesDismissals()) useStore(() => page.store.setData(dismissKey, { version: page.sudokupad, features: dismissed() }));
+          megapackParts.delete(script);
+        };
+        if (shown.length === 0) megapackParts.delete(script);
+        else megapackParts.set(script, { name, version, shown, sudokupad: page.sudokupad, dismiss: dismissShown });
+        showMegapackBar(page.doc, megapack);
+        return;
+      }
       if (shown.length === 0 || !page.doc.body) return;
       const { doc } = page;
       const host = noticeHost(doc);
@@ -337,7 +463,8 @@ ${stack}`;
         // that sends nothing (`stock.sudokupad(fn, false)`) leaves the original to run.
         wrap(owner, method, body) {
           const original = owner[method];
-          owner[method] = function(...args) {
+          owner[method] = /** @param {any[]} args SudokuPad's own arguments, passed on whole */
+          function(...args) {
             if (feature.off) return original.apply(this, args);
             let reached = false;
             let result;
@@ -944,7 +1071,7 @@ ${stack}`;
     })
   });
   function offerWelcomeBar({ script, name, about, store, feature, settings, open }) {
-    if (feature.off || settings.off) return;
+    if (feature.off || settings.off || insideMegapack()) return;
     const key = `${script}${WELCOME_BAR_SUFFIX}`;
     if (store.getData(key) !== null || document.querySelector(`[${HIDDEN}]`)) return;
     feature.run(() => {
@@ -1016,16 +1143,18 @@ ${stack}`;
   function showActionBar({ feature, className, attribute, text, action, onAction, onDismiss }) {
     const { bar, line, dismiss } = newBar(className, attribute);
     line.textContent = text;
-    const button = actionButton(action.act);
-    button.textContent = action.label;
-    bar.insertBefore(button, dismiss);
     const release = keepPressKeys(feature, bar);
     const close = (then) => {
       bar.remove();
       release();
       then();
     };
-    button.addEventListener("click", feature.bind(() => close(onAction)));
+    if (action) {
+      const button = actionButton(action.act);
+      button.textContent = action.label;
+      bar.insertBefore(button, dismiss);
+      button.addEventListener("click", feature.bind(() => close(onAction)));
+    }
     dismiss.addEventListener("click", feature.bind(() => close(onDismiss)));
   }
 
@@ -1292,7 +1421,7 @@ ${stack}`;
     return !older && (tab === "Recent" || state === tab);
   }
   var tabCounts = (rows, now) => (
-    /** @type {any} */
+    /** @type {Record<typeof TABS[number], number>} */
     Object.fromEntries(TABS.map((tab) => [tab, rows.filter((row) => isInTab(row, tab, now)).length]))
   );
   var ORDERS = {
@@ -1415,7 +1544,9 @@ ${stack}`;
   }, LIMIT_BYTES);
   var refused = /* @__PURE__ */ new Map();
   var gmStore = {
+    /** @param {string} key */
     getData: (key) => GM_getValue(key, null),
+    /** @param {string} key @param {unknown} value */
     setData: (key, value) => {
       if (budget.write(key, value)) refused.delete(key);
       else refused.set(key, value);
@@ -1618,7 +1749,7 @@ ${stack}`;
 
   // src/puzzle-history/titles.js
   var needsTitle = ({ title, shortid, asked, failed }) => !title && Boolean(shortid) && !asked && !failed;
-  async function lookUpTitles(rows, { stopped, answered }) {
+  async function lookUpTitles(rows, { stopped, listed, answered }) {
     for (const row of rows) {
       if (stopped()) return;
       if (!needsTitle(row)) continue;
@@ -1629,6 +1760,7 @@ ${stack}`;
         console.warn(`puzzle-history: the title of ${row.shortid} could not be looked up:`, error);
       }
       const puzzle = text === void 0 ? void 0 : await PuzzleLoader.parsePuzzleData(text);
+      if (!listed(row)) continue;
       if (typeof puzzle !== "object" || puzzle === null) {
         Object.assign(row, { failed: true });
         answered(row);
@@ -1646,7 +1778,7 @@ ${stack}`;
   var PREFIX = "puzzle-history-";
   var BODY_ID = `${PREFIX}dialog`;
   var FIND_ROLE = `${PREFIX}find`;
-  var FULL_LINE = "New progress is no longer being backed up: Puzzle History is full. Remove old puzzles in Puzzle History.";
+  var FULL_LINE = "New progress is no longer being backed up: Puzzle History is full. Save older puzzles to a file, then remove them in Puzzle History.";
   var warnLine = (bytes) => `Puzzle History holds ${Math.round(bytes / 1e6)} MB. All your Tampermonkey scripts share about 64 MB in Chrome, and past it none of them runs: save older puzzles to a file, then remove them.`;
   var inBody = (selector) => `#${BODY_ID} ${selector}`;
   var STARS = { rated: ["#cc3333", "#cccccc"], estimated: ["#418aaf", "#b3d3e4"] };
@@ -1807,6 +1939,7 @@ ${stack}`;
     });
     let shown = [];
     const items = /* @__PURE__ */ new Map();
+    const built = /* @__PURE__ */ new WeakMap();
     const picked = /* @__PURE__ */ new Set();
     let lastPicked;
     const count = element("span", "count", "");
@@ -1873,7 +2006,10 @@ ${stack}`;
     const say = (text) => undoSlot.replaceChildren(text, " \xB7 ");
     const saveFile = (saved) => {
       if (saved.length === 0) return say("No puzzle to save");
-      const puzzles = saved.flatMap(({ id }) => entryOf(id) ?? []);
+      const puzzles = saved.flatMap(
+        /** @returns {PuzzleEntry | PuzzleEntry[]} */
+        ({ id }) => entryOf(id) ?? []
+      );
       const url = URL.createObjectURL(new Blob([fileText(puzzles, Date.now())], { type: "application/json" }));
       const link = Object.assign(document.createElement("a"), { href: url, download: fileName(Date.now()) });
       document.body.append(link);
@@ -1924,7 +2060,10 @@ ${stack}`;
         sort.value
       );
       items.clear();
-      shown.forEach((row) => items.set(row, rowElement(now, row, picked, onPick)));
+      shown.forEach((row) => {
+        if (!built.has(row)) built.set(row, rowElement(now, row, picked, onPick));
+        items.set(row, built.get(row));
+      });
       list.replaceChildren(...shown.length > 0 ? items.values() : [emptyElement(counts)]);
       for (const row of picked) if (!shown.includes(row)) picked.delete(row);
       paintPicks();
@@ -1938,8 +2077,9 @@ ${stack}`;
         const next = rowElement(now, row, picked, onPick);
         item.replaceWith(next);
         items.set(row, next);
+        built.set(row, next);
         if (focused) next.querySelector("a").focus();
-      }
+      } else built.delete(row);
       offerFind();
     };
     const due = () => {
@@ -1952,7 +2092,7 @@ ${stack}`;
     const find = () => {
       const first = shown.find(needsTitle);
       if (first && due().length === 0) list.scrollTop += items.get(first).getBoundingClientRect().top - list.getBoundingClientRect().top;
-      return lookUpTitles(due(), { stopped: () => !body.isConnected, answered });
+      return lookUpTitles(due(), { stopped: () => !body.isConnected, listed: (row) => rows.some((each) => each.id === row.id), answered });
     };
     const show = (tab) => {
       open = tab;
@@ -2358,7 +2498,7 @@ ${stack}`;
   }
 
   // src/puzzle-history/puzzle-history.js
-  var VERSION = "0.1.78";
+  var VERSION = "0.1.97";
   var SCRIPT_ID = "puzzle-history";
   var SCRIPT_NAME = "Puzzle History";
   var COPY_EVERY_MS = 6e4;
@@ -2445,14 +2585,16 @@ ${stack}`;
     window.addEventListener("pagehide", copy);
     backup.run(() => window.setInterval(copyAndDraw, COPY_EVERY_MS));
   }
-  onSudokuPad(() => scriptGuard.start(startBackups, {
-    roots: () => ({
-      PuzzleLoader: typeof PuzzleLoader === "undefined" ? void 0 : PuzzleLoader,
-      PuzzleTools: typeof PuzzleTools === "undefined" ? void 0 : PuzzleTools,
-      SvgRenderer: typeof SvgRenderer === "undefined" ? void 0 : SvgRenderer
-    })
-  }));
-  onDocumentReady(recordDifficulty);
+  launch(SCRIPT_ID, () => {
+    onSudokuPad(() => scriptGuard.start(startBackups, {
+      roots: () => ({
+        PuzzleLoader: typeof PuzzleLoader === "undefined" ? void 0 : PuzzleLoader,
+        PuzzleTools: typeof PuzzleTools === "undefined" ? void 0 : PuzzleTools,
+        SvgRenderer: typeof SvgRenderer === "undefined" ? void 0 : SvgRenderer
+      })
+    }));
+    onDocumentReady(recordDifficulty);
+  });
   return __toCommonJS(puzzle_history_exports);
 })();
 

@@ -7,7 +7,7 @@ import { chromium, firefox } from 'playwright'
 import { contextOptionsFor, gotoLivePuzzle, gotoPuzzle, plantPictureSettings, MODES, newPage, PICTURE_CONTEXT, startPuzzle, saveSettings } from './page.mjs'
 import { closeRouted } from './cache.mjs'
 import { BROWSER, browserFrom, IS_FIREFOX } from './run-browser.mjs'
-import { publishedScriptFiles, scriptFiles, scriptSource } from '../script-registry.js'
+import { partFiles, scriptFiles, scriptSource } from '../script-registry.js'
 
 /** @typedef {import('playwright').Page} Page */
 /** @typedef {import('playwright').BrowserContext} BrowserContext */
@@ -28,8 +28,8 @@ import { publishedScriptFiles, scriptFiles, scriptSource } from '../script-regis
 const ROOT = new URL('../', import.meta.url)
 // SudokuPad's scripts by file name: no handover and no other site's script (script-registry.js).
 export const SCRIPT_FILES = scriptFiles()
-// Every published script, SudokuPad's and other sites'.
-export const PUBLISHED_FILES = publishedScriptFiles()
+// Every script installed by itself, SudokuPad's and other sites': the parts of the Megapack, which is not one (live/tampermonkey/ installs it apart).
+export const PUBLISHED_FILES = partFiles()
 
 /** @param {string} file */
 export function publishedSource (file) {

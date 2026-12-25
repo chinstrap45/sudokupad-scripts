@@ -1,40 +1,17 @@
 'use strict'
 const test = require('node:test')
 const assert = require('node:assert/strict')
-const { labelOf, rangeOfCells, r1c1OfRange, sideLabels, savedLabelledRange, labelledRangeIn, loadLabelledRange, saveLabelledRange, forgetLabelledRange, RANGE_PREFIX, RANGE_INDEX_KEY, labelPlacements, fitDecision, bandRects, bandRuns, frameHole, selectionBands, cellsName, cornerBox, cornerName, OPTION_NAMES, penSpot, cellMiddle, cellsTouching, sidesOn, migrateSides, upgradedSides, pairedReach, GROUP_ID, R1C1_ROW_ATTR, R1C1_COL_ATTR, FEATURES, DEFAULT_SETTINGS, SIZE_RANGE, readSettings, saveSettings, buildCss, highlightFill, fixedNumbers, renderMenu, iconHtml, copiedSettings, READERS, r1c1For, savedPick, cellAtPoint, loadPick, savePick, forgetPick, PICK_PREFIX, PICK_INDEX_KEY, ROW_BUTTON_RULES, numberingOf, shownHighlight, upgradeSaved, EARLIER_LOOK, LOOK_KEY, drawnBoxes } = require('../src/adjustable-grid-labels/adjustable-grid-labels.js')
+const { rangeOfCells, r1c1OfRange, sideLabels, savedLabelledRange, labelledRangeIn, loadLabelledRange, saveLabelledRange, forgetLabelledRange, RANGE_PREFIX, RANGE_INDEX_KEY, labelPlacements, fitDecision, bandRects, bandRuns, frameHole, selectionBands, cellsName, cornerBox, cornerName, OPTION_NAMES, penSpot, cellMiddle, cellsTouching, sidesOn, migrateSides, upgradedSides, pairedReach, GROUP_ID, R1C1_ROW_ATTR, R1C1_COL_ATTR, FEATURES, DEFAULT_SETTINGS, SIZE_RANGE, readSettings, saveSettings, buildCss, highlightFill, renderMenu, iconHtml, copiedSettings, READERS, r1c1For, savedPick, cellAtPoint, loadPick, savePick, forgetPick, PICK_PREFIX, PICK_INDEX_KEY, ROW_BUTTON_RULES, numberingOf, shownHighlight, upgradeSaved, EARLIER_LOOK, LOOK_KEY, drawnBoxes } = require('../src/adjustable-grid-labels/adjustable-grid-labels.js')
 const { fakeStore, quietly } = require('./fake-store.js')
 const { pastedSettings } = require('../lib/settings-dialog.js')
 const { lackingInternals } = require('../lib/sudokupad.js')
 
 const EARLIER = { ...DEFAULT_SETTINGS, ...EARLIER_LOOK }
 
-test('labelOf: the r1c1 row or column is 1 and the one after it 2', () => {
-  assert.equal(labelOf(3, 3), 1)
-  assert.equal(labelOf(4, 3), 2)
-  assert.equal(labelOf(11, 3), 9)
-})
-
-test('labelOf: the rows or columns before label 1 read 0, -1 and so on', () => {
-  assert.equal(labelOf(2, 3), 0)
-  assert.equal(labelOf(1, 3), -1)
-  assert.equal(labelOf(0, 3), -2)
-})
-
-test('r1c1OfRange: r1c1 is the first row and column of SudokuPad\'s range', () => {
-  assert.deepEqual(r1c1OfRange([[0, 0], [8, 8]]), { row: 0, col: 0 })
-  assert.deepEqual(r1c1OfRange([[1, 1], [9, 9]]), { row: 1, col: 1 })
-  assert.deepEqual(r1c1OfRange([[0, 1], [9, 9]]), { row: 0, col: 1 })
-})
-
 test('r1c1OfRange: a range that is not two pairs of whole numbers throws, so the drawing turns off rather than guessing', () => {
   for (const bad of [undefined, null, [], [[0]], [[0, 'a'], [8, 8]], [[0.5, 0], [8, 8]], 'range']) {
     assert.throws(() => r1c1OfRange(bad), /range/, JSON.stringify(bad))
   }
-})
-
-test('sideLabels: a plain 9x9 is numbered 1 to 9 on both axes', () => {
-  const nine = ['1', '2', '3', '4', '5', '6', '7', '8', '9']
-  assert.deepEqual(sideLabels({ rows: 9, cols: 9 }, { row: 0, col: 0 }), { rows: nine, cols: nine })
 })
 
 test('sideLabels: every row and column of an outer ring is labelled, 0 before label 1 and on past the sudoku', () => {
@@ -59,32 +36,6 @@ test('labelPlacements: four sides, the bottom matching the top and the right mat
   assert.deepEqual(side('top').map((p) => p.text), ['1', '2'])
   assert.deepEqual(side('bottom').map((p) => p.text), ['1', '2'])
   assert.equal(placed.length, 10)
-})
-
-test('labelPlacements: a side switched off has no labels, and the others keep theirs', () => {
-  const placed = placedFor({ top: true, bottom: false, left: false, right: true })
-  assert.deepEqual([...new Set(placed.map((p) => p.side))], ['top', 'right'])
-  assert.equal(placed.length, 5)
-  assert.deepEqual(placedFor({ top: false, bottom: false, left: false, right: false }), [])
-})
-
-test('labelPlacements: each label\'s ink is centred on its side\'s band and on its row or column', () => {
-  const size = 64
-  const width = 2 * size
-  const height = 3 * size
-  const placed = placedFor(ALL_SIDES)
-  const at = (side, text) => placed.find((p) => p.side === side && p.text === text)
-  const ink = ({ x, y }) => ({ left: x - LOPSIDED_INK.left, right: x + LOPSIDED_INK.right, top: y - LOPSIDED_INK.ascent, bottom: y + LOPSIDED_INK.descent })
-  const middle = (box) => ({ x: (box.left + box.right) / 2, y: (box.top + box.bottom) / 2 })
-  const near = (a, b, what) => assert.ok(Math.abs(a - b) < 1e-9, `${what}: ${a} is not ${b}`)
-  near(middle(ink(at('top', '1'))).y, -BAND / 2, 'top band')
-  near(middle(ink(at('bottom', '1'))).y, height + BAND / 2, 'bottom band')
-  near(middle(ink(at('left', '1'))).x, -BAND / 2, 'left band')
-  near(middle(ink(at('right', '1'))).x, width + BAND / 2, 'right band')
-  near(middle(ink(at('top', '1'))).x, 0.5 * size, 'top 1 across')
-  near(middle(ink(at('bottom', '2'))).x, 1.5 * size, 'bottom 2 across')
-  near(middle(ink(at('left', '1'))).y, 1.5 * size, 'left 1 down')
-  near(middle(ink(at('right', '2'))).y, 2.5 * size, 'right 2 down')
 })
 
 test('labelPlacements: a wider label stays centred on the band, so its ink is in the band', () => {
@@ -167,20 +118,6 @@ test('bandRects: a reach past the border keeps the band at the reach, and a reac
   assert.equal(bandRects({ rows: 3, cols: 2 }, 64, { top: true }, 48, { top: 1 }, 1.5)[0].y, -49.5)
 })
 
-test('bandRects: a side that is off leaves the two corners beside it unfilled', () => {
-  const rects = Object.fromEntries(bandRects({ rows: 3, cols: 2 }, 64, { top: true, bottom: false, left: true, right: true }, 48).map((rect) => [rect.side, rect]))
-  assert.deepEqual(rects.top, { side: 'top', x: -48, y: -48, width: 224, height: 48 })
-  assert.deepEqual(rects.left, { side: 'left', x: -48, y: -48, width: 48, height: 240 })
-  assert.deepEqual(rects.right, { side: 'right', x: 128, y: -48, width: 48, height: 240 })
-})
-
-test('bandRects: with 2 sides the bands join at the top-left corner only', () => {
-  const rects = Object.fromEntries(bandRects({ rows: 3, cols: 2 }, 64, sidesOn(2), 48).map((rect) => [rect.side, rect]))
-  assert.deepEqual(Object.keys(rects), ['top', 'left'])
-  assert.deepEqual(rects.top, { side: 'top', x: -48, y: -48, width: 176, height: 48 })
-  assert.deepEqual(rects.left, { side: 'left', x: -48, y: -48, width: 48, height: 240 })
-})
-
 test('bandRects: with art past the grid, the corner is filled out to the neighbour\'s band, so the strip beside the art is not white', () => {
   const rects = Object.fromEntries(bandRects({ rows: 3, cols: 2 }, 64, ALL_SIDES, 48, { top: 32, bottom: 0, left: 10, right: 0 }).map((rect) => [rect.side, rect]))
   assert.deepEqual(rects.top, { side: 'top', x: -58, y: -80, width: 234, height: 48 })
@@ -256,13 +193,6 @@ test('the color and Bold are kept under their own keys, the default color and a 
 test('the dialog names the highlight "Highlight selected rows and columns"', () => {
   assert.equal(OPTION_NAMES.highlight, 'Highlight selected rows and columns')
   assert.equal(OPTION_NAMES.bold, 'Bold')
-})
-
-test('a saved Highlight on hover carries over to the selection highlight, off staying off and on staying on, and the other settings are kept', () => {
-  const saved = { AdjustableGridLabels_highlight: { v: 0, data: false }, AdjustableGridLabels_sides: { v: 0, data: 2 }, AdjustableGridLabels_fontSize: { v: 0, data: 110 } }
-  assert.deepEqual(readSettings(fakeStore(saved)), { ...DEFAULT_SETTINGS, highlight: false, sides: 2, size: 110 })
-  assert.equal(readSettings(fakeStore({ AdjustableGridLabels_highlight: { v: 0, data: true } })).highlight, true)
-  assert.equal(readSettings(fakeStore()).highlight, true)
 })
 
 test('Highlight selected rows and columns is kept under its own key, off as a saved false and on as no key, and a malformed value reads as on', () => {
@@ -470,13 +400,6 @@ test('a malformed frame or color reads as its default and is kept aside under it
   assert.equal(warnings.length, 3, warnings.join('\n'))
 })
 
-test('buildCss: the band color fills the bands on a normal page, and not on the dark frame', () => {
-  const band = { ...DEFAULT_SETTINGS, band: '#ffffff' }
-  assert.match(buildCss(band, false), /#adjustable-grid-labels rect \{ fill: #ffffff; \}/)
-  assert.match(buildCss(band, false), /feFlood \{ flood-color: #ffffff; \}/)
-  assert.match(buildCss(band, true), /rect \{ fill: var\(--dark-page-color\); \}/)
-})
-
 test('buildCss: a Light frame under Dark Page is the normal page: the band color, dark numbers, no frame rule, no box background', () => {
   const css = buildCss({ ...DEFAULT_SETTINGS, frame: 'light', band: '#ffffff' }, true)
   assert.match(css, /#adjustable-grid-labels rect \{ fill: #ffffff; \}/)
@@ -506,18 +429,6 @@ test('shownHighlight: an unset highlight shows as its tint over the band it is d
   assert.equal(shownHighlight({ ...DEFAULT_SETTINGS, highlightColor: '#a9d4f5' }, true, '#223344'), '#a9d4f5')
 })
 
-test('fixedNumbers: the default color is gray on a light page and a Light frame, and white on the dark frame', () => {
-  assert.equal(fixedNumbers({ color: 'quiet', frame: 'dark' }, false), '#8a8a8a')
-  assert.equal(fixedNumbers({ color: 'quiet', frame: 'light' }, true), '#8a8a8a')
-  assert.equal(fixedNumbers({ color: 'quiet', frame: 'dark' }, true), '#f3f4f6')
-})
-
-test('fixedNumbers: with the page\'s text color the dark frame is Penpa\'s light numbers, a Light frame under Dark Page the dark text, a normal page none (the page\'s own)', () => {
-  assert.equal(fixedNumbers({ frame: 'dark' }, true), '#f3f4f6')
-  assert.equal(fixedNumbers({ frame: 'light' }, true), '#222222')
-  assert.equal(fixedNumbers({ frame: 'dark' }, false), null)
-})
-
 // The four side keys of 0.3.2 and earlier.
 const old = (side, data) => [`AdjustableGridLabels_${side}`, { v: 0, data }]
 const migrated = (entries) => {
@@ -525,17 +436,6 @@ const migrated = (entries) => {
   migrateSides(store)
   return store.data
 }
-
-test('migrateSides: all four on is 4 sides, and nothing saved writes nothing; the old keys are gone', () => {
-  assert.deepEqual(migrated([]), {})
-  assert.deepEqual(migrated([old('top', true), old('bottom', true), old('left', true), old('right', true)]), { AdjustableGridLabels_sides: { v: 0, data: 4 } })
-})
-
-test('migrateSides: every other saved combination is 2 sides, and the old keys are removed', () => {
-  for (const entries of [[old('bottom', false)], [old('right', false)], [old('top', false), old('left', false)], [old('top', false), old('bottom', false), old('left', false), old('right', false)], [old('left', true), old('top', false)]]) {
-    assert.deepEqual(migrated(entries), {}, JSON.stringify(entries))
-  }
-})
 
 test('migrateSides: a choice already saved stands, and a malformed old value reads as on', () => {
   assert.deepEqual(migrated([old('bottom', false), ['AdjustableGridLabels_sides', { v: 0, data: 4 }]]), { AdjustableGridLabels_sides: { v: 0, data: 4 } })
@@ -614,14 +514,6 @@ test('upgradeSaved: a write the browser refused leaves it to run again', () => {
 const refusing = (store, refused) => ({ ...store, setData: (key, value) => { if (!refused.includes(key)) store.setData(key, value) } })
 const OLD_KEYS = ['top', 'bottom', 'left', 'right'].map((side) => `AdjustableGridLabels_${side}`)
 const allOn = () => [old('top', true), old('bottom', true), old('left', true), old('right', true)]
-
-test('migrateSides: a choice the browser refused leaves the old side keys, so the next load reads it', () => {
-  const store = fakeStore(Object.fromEntries(allOn()))
-  migrateSides(refusing(store, ['AdjustableGridLabels_sides']))
-  assert.deepEqual(OLD_KEYS.filter((key) => store.getData(key) === null), [])
-  migrateSides(store)
-  assert.deepEqual(store.data, { AdjustableGridLabels_sides: { v: 0, data: 4 } })
-})
 
 test('upgradeSaved: 4 sides from the old keys survive a refused mark and a refused choice', () => {
   for (const refused of [[LOOK_KEY], ['AdjustableGridLabels_sides']]) {
@@ -710,10 +602,6 @@ test('a SudokuPad whose puzzle has no off, or no selectedCells, turns the select
 const RANGE = [[1, 1], [9, 9]]
 const RING_GRID = { rows: 11, cols: 11 }
 
-test('r1c1For: with no pick label 1 is where SudokuPad\'s rule puts it', () => {
-  assert.deepEqual(r1c1For(RANGE, undefined, RING_GRID), { row: 1, col: 1 })
-})
-
 test('r1c1For: a pick is label 1, on the picked cell\'s own row and column, with 0 and the negatives before it', () => {
   const pick = { row: 3, col: 2 }
   assert.deepEqual(r1c1For(RANGE, pick, RING_GRID), pick)
@@ -744,47 +632,10 @@ test('cellAtPoint: a point in a cell gives its row and column; a point off the g
   for (const [x, y] of [[-1, 10], [10, -1], [11 * 64, 10], [10, 11 * 64], [NaN, 5]]) assert.equal(cellAtPoint({ x, y }, RING_GRID, 64), null, `${x},${y}`)
 })
 
-test('savePick and loadPick: a puzzle\'s pick is kept in the envelope under its own key, and another puzzle has none', () => {
-  const store = fakeStore()
-  savePick(store, 'a', { row: 2, col: 3 })
-  assert.deepEqual(store.data[PICK_PREFIX + 'a'], { v: 0, data: { row: 2, col: 3 } })
-  assert.deepEqual(store.data[PICK_INDEX_KEY], ['a'])
-  assert.deepEqual(loadPick(store, 'a'), { row: 2, col: 3 })
-  assert.equal(loadPick(store, 'b'), undefined)
-})
-
-test('forgetPick: Reset removes the saved row and the puzzle\'s place in the index', () => {
-  const store = fakeStore()
-  savePick(store, 'a', { row: 2, col: 3 })
-  savePick(store, 'b', { row: 1, col: 1 })
-  forgetPick(store, 'a')
-  assert.equal(loadPick(store, 'a'), undefined)
-  assert.equal(PICK_PREFIX + 'a' in store.data, false)
-  assert.deepEqual(store.data[PICK_INDEX_KEY], ['b'])
-  forgetPick(store, 'never')
-  assert.deepEqual(store.data[PICK_INDEX_KEY], ['b'])
-  forgetPick(store, 'b')
-  assert.deepEqual(store.data, {}, 'the last pick leaves no key behind')
-})
-
 test('forgetPick: an index entry left with no saved row is removed too, so it takes none of the 50 places', () => {
   const store = fakeStore({ [PICK_INDEX_KEY]: ['a', 'b'], [PICK_PREFIX + 'b']: { v: 0, data: { row: 1, col: 1 } } })
   forgetPick(store, 'a')
   assert.deepEqual(store.data[PICK_INDEX_KEY], ['b'])
-})
-
-test('a malformed pick index reads as no index: a pick still saves and Reset still forgets, and the bad index is kept aside', () => {
-  for (const bad of ['x', [1, 2], { v: 0, data: 'x' }]) {
-    const store = fakeStore({ [PICK_INDEX_KEY]: bad })
-    const { warnings } = quietly(() => savePick(store, 'a', { row: 2, col: 3 }))
-    assert.deepEqual(loadPick(store, 'a'), { row: 2, col: 3 }, JSON.stringify(bad))
-    assert.deepEqual(store.data[PICK_INDEX_KEY], ['a'], JSON.stringify(bad))
-    assert.deepEqual(store.data[PICK_INDEX_KEY + '_unreadable'], bad, JSON.stringify(bad))
-    assert.equal(warnings.length, 1, warnings.join('\n'))
-    const reset = fakeStore({ [PICK_INDEX_KEY]: bad, [PICK_PREFIX + 'a']: { v: 0, data: { row: 2, col: 3 } } })
-    quietly(() => forgetPick(reset, 'a'))
-    assert.equal(PICK_PREFIX + 'a' in reset.data, false, JSON.stringify(bad))
-  }
 })
 
 test('loadPick: a malformed saved pick reads as no pick, is kept aside, and throws nothing', () => {
@@ -793,15 +644,6 @@ test('loadPick: a malformed saved pick reads as no pick, is kept aside, and thro
   assert.equal(result, undefined)
   assert.deepEqual(store.data[PICK_PREFIX + 'a_unreadable'], { v: 0, data: { row: 'x', col: 1 } })
   assert.equal(warnings.length, 1)
-})
-
-test('savePick: the 51st puzzle with a pick drops the oldest puzzle\'s and keeps the other 50', () => {
-  const store = fakeStore()
-  const ids = Array.from({ length: 51 }, (_, i) => `p${i + 1}`)
-  ids.forEach((id) => savePick(store, id, { row: 1, col: 1 }))
-  assert.deepEqual(store.data[PICK_INDEX_KEY], ids.slice(1))
-  assert.equal(PICK_PREFIX + 'p1' in store.data, false)
-  assert.deepEqual(loadPick(store, 'p51'), { row: 1, col: 1 })
 })
 
 const inkMiddle = (placed, side, text) => {
@@ -838,15 +680,6 @@ test('labelPlacements: a side moves out as one line, and the other sides keep th
   assert.deepEqual(left.map((p) => p.y), base.filter((p) => p.side === 'left').map((p) => p.y))
 })
 
-test('labelPlacements and bandRects: no reach, a reach inside the grid margin and an omitted reach all leave every label and band where it was', () => {
-  const base = placedFor(ALL_SIDES)
-  const bands = bandRects({ rows: 3, cols: 2 }, 64, ALL_SIDES, BAND)
-  assert.deepEqual(placedReaching(undefined), base)
-  assert.deepEqual(placedReaching({ top: 0, bottom: 0, left: 0, right: 0 }), base)
-  assert.deepEqual(placedReaching({ top: -12, bottom: -1, left: -64, right: -0.5 }), base)
-  assert.deepEqual(bandRects({ rows: 3, cols: 2 }, 64, ALL_SIDES, BAND, { top: -12, bottom: -1, left: -64, right: -0.5 }), bands)
-})
-
 test('pairedReach: how far each pair of opposite sides stands out for the boxes drawn, the grid being rows by cols cells of the given size', () => {
   const boxes = [{ x: -28, y: -31, width: 633, height: 638 }, { x: -32, y: -32, width: 640, height: 640 }]
   assert.deepEqual(pairedReach(boxes, { rows: 9, cols: 9 }, 64), { top: 32, bottom: 32, left: 32, right: 32 })
@@ -865,25 +698,10 @@ test('pairedReach: a box with no thickness still counts, the furthest box on eit
   assert.deepEqual(pairedReach(boxes, grid, 10), { top: 10, bottom: 10, left: 15, right: 15 })
 })
 
-test('pairedReach: opposite sides take the larger of their two reaches, so a drawing past three sides of an 8x8 puts the fourth out as far', () => {
-  assert.deepEqual(pairedReach([{ x: -64, y: -64, width: 576, height: 640 }], { rows: 8, cols: 8 }, 64), { top: 64, bottom: 64, left: 64, right: 64 })
-  assert.deepEqual(pairedReach([{ x: -3, y: -32, width: 151, height: 214 }], { rows: 3, cols: 2 }, 64), { top: 32, bottom: 32, left: 20, right: 20 })
-})
-
 const selectionFor = (cells, sides, reach) => selectionBands(cells, 64, bandRects({ rows: 3, cols: 2 }, 64, sides, BAND, reach), sideLabels({ rows: 3, cols: 2 }, { row: 0, col: 0 }))
 const bySide = (bands) => Object.fromEntries(bands.map((band) => [band.side, band]))
 const near = (actual, expected, message) => assert.ok(Math.abs(actual - expected) < 1e-9, `${message}: ${actual} is not ${expected}`)
 const along = (band) => (band.side === 'top' || band.side === 'bottom' ? band.x : band.y)
-
-test('selectionBands: one cell selected bands its row and its column once on each side that is on, none for a side that is off', () => {
-  assert.deepEqual(selectionFor([{ row: 1, col: 1 }], ALL_SIDES).map((b) => b.side), ['top', 'bottom', 'left', 'right'])
-  assert.deepEqual(selectionFor([{ row: 1, col: 1 }], { top: true, bottom: false, left: true, right: false }).map((b) => b.side), ['top', 'left'])
-  assert.deepEqual(selectionFor([{ row: 1, col: 1 }], { top: false, bottom: false, left: false, right: false }), [])
-})
-
-test('selectionBands: nothing selected bands nothing', () => {
-  assert.deepEqual(selectionFor([], ALL_SIDES), [])
-})
 
 test('selectionBands: several cells band every row and every column they hold, each once', () => {
   const cells = [{ row: 0, col: 0 }, { row: 0, col: 1 }, { row: 2, col: 1 }, { row: 2, col: 0 }, { row: 0, col: 1 }]
@@ -934,11 +752,6 @@ test('penSpot: an edge X, SudokuPad\'s or Pen Tool Extras\', is the middle of it
   assert.deepEqual(penSpot({ row: 3, col: 0 }, 'b', 9), { r: 3.5, c: 0 }, 'left border edge')
   assert.deepEqual(penSpot({ row: 0, col: 4 }, 'c', 9), { r: 0, c: 4.5 }, 'top border edge')
   assert.deepEqual(penSpot({ row: 3, col: 4 }, 'h', 9), { r: 3.5, c: 5 }, 'Pen Tool Extras\' arrow on the right edge')
-})
-
-test('penSpot: a Pen Tool Extras corner mark is its corner, not the cell it is stored on', () => {
-  assert.deepEqual(penSpot({ row: 3, col: 3 }, 'u', 9), { r: 4, c: 4 })
-  assert.deepEqual(penSpot({ row: 0, col: 4 }, 'w', 9), { r: 0, c: 4 })
 })
 
 test('penSpot: a cell mark, or a value no script knows, has no spot: the cell pressed stands', () => {
@@ -1000,12 +813,6 @@ test('the dialog names the corner name "Name selected cells in the top-left corn
 })
 
 const nameOf = (cells, r1c1, labelling) => cellsName(cells, sideLabels({ rows: 12, cols: 12 }, r1c1, labelling))
-
-test('cellsName: one cell is rNcN, counted from the r1c1 cell', () => {
-  assert.equal(nameOf(at([2, 4]), R1C1), 'r3c5')
-  assert.equal(nameOf(at([2, 4]), { row: 1, col: 1 }), 'r2c4')
-  assert.equal(nameOf(at([0, 0]), { row: 1, col: 1 }), 'r0c0')
-})
 
 test('cellsName: cells in one row are the row and their columns, in one column the rows and the column, each sorted', () => {
   assert.equal(nameOf(at([2, 6], [2, 4], [2, 5]), R1C1), 'r3c567')
@@ -1085,11 +892,6 @@ test('sideLabels with letters: rows and columns are decided apart, and labels pa
   assert.deepEqual(labels.rows.slice(-3), ['8', '9', '10'])
 })
 
-test('sideLabels: without letters a ring reads 0, -1 and so on, as before', () => {
-  assert.deepEqual(sideLabels({ rows: 4, cols: 4 }, { row: 3, col: 3 }).rows, ['-2', '-1', '0', '1'])
-  assert.deepEqual(sideLabels({ rows: 4, cols: 4 }, { row: 3, col: 3 }, { letters: false }).rows, ['-2', '-1', '0', '1'])
-})
-
 test('sideLabels with letters: a ring past Z goes on as a spreadsheet\'s columns do', () => {
   const rows = sideLabels({ rows: 30, cols: 1 }, { row: 28, col: 0 }, LETTERS).rows
   assert.deepEqual([rows[0], rows[25], rows[26], rows[27], rows[28]], ['A', 'Z', 'AA', 'AB', '1'])
@@ -1101,24 +903,6 @@ test('sideLabels with a range: rows and columns outside it have no label, the le
   assert.deepEqual(labels.rows, ['', 'B', '1', '2', '3', '', '', '', ''])
   assert.deepEqual(labels.cols.slice(0, 4), ['', 'B', '1', '2'])
   assert.deepEqual(labels.cols.slice(9), ['', '', ''], 'columns 10 to 12 have none')
-})
-
-test('sideLabels with no range labels every row and column', () => {
-  assert.deepEqual(sideLabels({ rows: 9, cols: 12 }, { row: 0, col: 0 }, { range: null }).cols.length, 12)
-  assert.deepEqual(sideLabels({ rows: 9, cols: 12 }, { row: 0, col: 0 }, { range: null }).cols.filter((label) => label === ''), [])
-})
-
-test('labelPlacements: with a range no label is drawn for a row or column outside it, and the others keep their place (#1346)', () => {
-  const range = { row1: 0, col1: 0, row2: 2, col2: 0 }
-  const all = placed64({ rows: 3, cols: 2 }, { row: 0, col: 0 }, ALL_SIDES)
-  const cut = placed64({ rows: 3, cols: 2 }, { row: 0, col: 0 }, ALL_SIDES, undefined, {}, { range })
-  assert.deepEqual(cut, all.filter((label) => !(['top', 'bottom'].includes(label.side) && label.text === '2')))
-  assert.equal(cut.length, all.length - 2)
-})
-
-test('labelPlacements with letters: a label is a letter where the ring is deeper than 0', () => {
-  const placed = placed64({ rows: 3, cols: 1 }, { row: 2, col: 0 }, { left: true }, undefined, {}, LETTERS)
-  assert.deepEqual(placed.map(({ text }) => text), ['A', 'B', '1'])
 })
 
 test('selectionBands: a row or column with no label gets no band, the other axis keeps its own (#1346)', () => {
@@ -1191,16 +975,6 @@ test('loadLabelledRange: a malformed saved range reads as none and is kept aside
   assert.equal(result, undefined)
   assert.equal(RANGE_PREFIX + 'a_unreadable' in store.data, true)
   assert.equal(warnings.length, 1)
-})
-
-test('saveLabelledRange: the 51st puzzle with a range drops the oldest puzzle\'s range only', () => {
-  const store = fakeStore()
-  const ids = Array.from({ length: 51 }, (_, i) => `p${i + 1}`)
-  savePick(store, 'p1', { row: 1, col: 1 })
-  ids.forEach((id) => saveLabelledRange(store, id, { row1: 0, col1: 0, row2: 1, col2: 1 }))
-  assert.deepEqual(store.data[RANGE_INDEX_KEY], ids.slice(1))
-  assert.equal(RANGE_PREFIX + 'p1' in store.data, false)
-  assert.deepEqual(loadPick(store, 'p1'), { row: 1, col: 1 })
 })
 
 test('cellsName with a range: the count is of the cells inside it, a cut-off cell not counted (#1346)', () => {

@@ -1,4 +1,4 @@
-// `npm run look -- <flags>`: opens the recorded SudokuPad with chosen scripts and saved settings, selects a tool, runs a snippet file in the page and/or takes a screenshot, and prints every skip line and uncaught page error. For a one-off look that would otherwise be a scratch script. Not a check, so `live/**/*.live.mjs` skips it, and `npm test` and `land.testcmd` never run it. Flags: live/README.md § Looking at SudokuPad.
+// `npm run look -- <flags>`: opens the recorded SudokuPad with chosen scripts and saved settings, selects a tool, runs a snippet file in the page and/or takes a screenshot, and prints every skip line and uncaught page error. For a one-off look that would otherwise be a scratch script. Not a check, so `live/**/*.live.mjs` skips it, and `npm test` never runs it. Flags: live/README.md § Looking at SudokuPad.
 import { existsSync, readFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { pathToFileURL } from 'node:url'

@@ -17,6 +17,7 @@ function pageWithProbes () {
   }
   scope.document = {
     documentElement: {},
+    getElementById: () => null,
     body: { appendChild () {} },
     createElement: () => {
       page.probes++

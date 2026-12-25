@@ -20,11 +20,13 @@ export const PEN_PAGES = [
 export const PEN_KEY = 'PenColor_pen'
 
 export const COLOR_CHARS = new Map(PEN_PAGES.flatMap((page, index) => page.chars.flatMap((pen, i) => {
+  /** @param {boolean | null} forward */
   const entry = (forward) => ({ pen, page: index, number: PEN_COLOR_KEYS[i], forward, reverse: page.arrowLines ? page.reverse[i] : undefined })
   return page.arrowLines ? [[pen, entry(true)], [page.reverse[i], entry(false)]] : [[pen, entry(null)]]
 })))
 
 // An arrow page's reverse characters are on no button, so they are no pen.
+/** @param {string} pen */
 export function penOf (pen) {
   const entry = COLOR_CHARS.get(pen)
   return entry && entry.pen === pen ? entry : undefined
@@ -50,6 +52,7 @@ export function penCharOn (page, number) {
   return PEN_PAGES[page].chars[PEN_COLOR_KEYS.indexOf(number)]
 }
 
+/** @param {KeyboardEvent} event */
 export const hasModifier = (event) => hasChord(event) || event.shiftKey
 
 /**
@@ -63,6 +66,8 @@ export function digitKeyPen (event, page) {
 
 // SudokuPad's own pen tool does nothing with these keys (docs/research/sudokupad-pen-tool.md § + and -). A held key repeats on Text Anywhere's ramp, timed by the
 // script (see HELD_REPEAT_MS), so a keydown with `event.repeat` is ignored.
+
+/** @param {KeyboardEvent} event */
 export function thicknessKeyDirection (event) {
   const direction = SLIDER_STEP_KEYS[event.key]
   return !direction || event.repeat || hasChord(event) || typedIntoField(event) ? null : direction
@@ -85,7 +90,7 @@ export function thicknessKeyStep (event, thickness) {
 export const heldThicknessStep = (direction, heldMs, thickness) => steppedSlider(THICKNESS, thickness, direction * heldSliderSteps(heldMs))
 
 // SudokuPad's `getData` parses what it reads, so a saved '3' comes back as the number 3.
-/** @param {any} data */
+/** @param {any} data Saved data, whatever it holds. */
 export function normalizePen (data) {
   const pen = typeof data === 'number' ? String(data) : data
   return typeof pen === 'string' && penPageOf(pen) !== -1 ? pen : null

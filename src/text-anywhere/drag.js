@@ -23,10 +23,17 @@ export function gridLines (cells, lineAt) {
  * @param {number} lo
  * @param {number} hi
  * @param {{ lines: number[], others?: { lo: number, hi: number }[], reach?: number }} targets
+ * @returns {{ shift: number, guide: number } | null}
  */
 export function snapAxis (lo, hi, { lines, others = [], reach = 0 }) {
   const middle = (lo + hi) / 2
+  /** @type {{ shift: number, guide: number } | null} */
   let best = null
+  /**
+   * @param {number} from
+   * @param {number} to
+   * @param {number} guide
+   */
   const consider = (from, to, guide) => {
     const shift = to - from
     if (Math.abs(shift) <= SNAP_PX && (!best || Math.abs(shift) < Math.abs(best.shift))) best = { shift, guide }

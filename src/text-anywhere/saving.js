@@ -3,11 +3,16 @@ import { OK_LABEL } from './constants.js'
 import { parsedTexts } from './markdown.js'
 import { noteHold } from './note-changes.js'
 import { noteSession, readNotes } from './notes-store.js'
+/** @import { TextNote, MarkRecord } from './types.js' */
 
 /** @param {import('./types.js').Deps} deps */
 export function createSaving ({ textTool, undoMarks, savedData, state, parts }) {
   const reported = new Set()
   // Lost work the solver thinks is kept, so each failure shows once a page in SudokuPad's own dialog. showDialog does nothing while another dialog is open, so it waits for the next save.
+  /**
+   * @param {string} message
+   * @param {string} [id]
+   */
   function report (message, id = message) {
     console.warn(`text-anywhere: ${message}`)
     if (reported.has(id) || document.querySelector('.dialog-overlay')) return
@@ -30,6 +35,7 @@ export function createSaving ({ textTool, undoMarks, savedData, state, parts }) 
   const marks = createMarkTimeline({ pen: UNDO_MARK.pen })
   const marking = () => !undoMarks.off
   // `before` is the notes before the gesture that sends the undo mark.
+  /** @param {TextNote[]} before */
   function saveNotes (before) {
     if (!marking()) {
       writeNotes()
@@ -39,6 +45,7 @@ export function createSaving ({ textTool, undoMarks, savedData, state, parts }) 
   }
   // One undo mark per finished gesture that changed the notes. An Undo or Redo in this frame has already moved the notes the marks describe, which `puzzleNotes` show only
   // from the next frame, so the change goes on top of those.
+  /** @param {TextNote[]} before */
   function sendMark (before) {
     const change = diffItems(before, state.puzzleNotes)
     if (state.markShow && change.length > 0) {
@@ -95,11 +102,13 @@ export function createSaving ({ textTool, undoMarks, savedData, state, parts }) 
     state.puzzleNotes = marks.shown().slice()
     state.selected = chosen.map((note) => state.puzzleNotes.indexOf(note)).filter((i) => i !== -1)
     writeNotes()
+    saveWithProgress()
     // Only a note that changed is a new object, and only a new object is drawn again (`showNote`); the others keep their elements.
     parts.noteList.redraw()
   }
   // A reload soon after a gesture can come before SudokuPad has saved the gesture's mark, while the saved notes already hold it. They are then shown as an edit with no mark,
   // and the starting set becomes what they were before the marks still on the stack, so no mark's change is applied twice.
+  /** @param {{ saved: TextNote[], record: MarkRecord }} loaded */
   function reconcileMarks ({ saved, record }) {
     marks.load(record)
     marks.rebuild(Framework.app.puzzle.undoStack)
@@ -108,6 +117,13 @@ export function createSaving ({ textTool, undoMarks, savedData, state, parts }) 
       savedNotes.saveChanges(marks.snapshot())
     }
   }
+  /** @param {TextNote[]} saved */
+  function oneNoteEdit (saved) {
+    const stack = Framework.app.puzzle.undoStack
+    if (stack.length === 0) return marks.describesWithOneNoteEdit(saved)
+    marks.rebuild(stack)
+    return marks.shownWithOneNoteEdit(saved)
+  }
   // The puzzle's saved notes are the starting set unless it has a saved record of its own: notes saved before undo marks existed show with no mark on the stack.
   function loadMarks () {
     if (!marking()) return
@@ -115,8 +131,9 @@ export function createSaving ({ textTool, undoMarks, savedData, state, parts }) 
       const saved = state.puzzleNotes
       const record = savedNotes.loadChanges()
       marks.load(record ? { start: readNotes(record.start).notes, changes: record.changes } : { start: saved })
-      // Saved notes the record does not describe (planted, or saved by an older Text Anywhere) are a starting set of their own, and the record goes.
-      if (record && !marks.describes(saved)) {
+      // Saved notes the record does not describe (planted, or saved by an older Text Anywhere) are a starting set of their own, and the record goes. The open note, saved while
+      // it was typed in, is one note off the state the stack is at: `reconcileMarks` shows it as an edit with no mark and the record stays. With no stack loaded yet, any state will do.
+      if (record && !marks.describes(saved) && !oneNoteEdit(saved)) {
         marks.load({ start: saved })
         savedNotes.saveChanges(marks.snapshot())
       }
@@ -126,8 +143,20 @@ export function createSaving ({ textTool, undoMarks, savedData, state, parts }) 
     })
   }
 
+  // SudokuPad writes its progress, digits and undo stack, whole on every move and at unload, and the last tab to write wins. The notes and their record go with it, so a reload
+  // shows the notes that belong to the stack it shows; a value the store already holds is not written again (`saveEnveloped`). An open note is saved with the notes as it is typed,
+  // so only the record is written then; nothing is written while the notes are being rebuilt from the stack or a gesture still changes them.
+  function saveWithProgress () {
+    if (state.markShow || gestureHold.active() || state.drag || state.resizing || state.erasing) return
+    if (!state.textBox) writeNotes()
+    undoMarks.run(() => {
+      if (!marks.rebuildDue()) savedNotes.saveChanges(marks.snapshot())
+    })
+  }
+
   const startHold = () => gestureHold.start(state.puzzleNotes)
   const dropHold = () => gestureHold.drop()
+  /** @param {string} key */
   const loadSaved = (key) => savedNotes.load(key)
   const replaceUnreadable = () => savedNotes.replaceUnreadable()
   function restartMarks () {
@@ -136,5 +165,5 @@ export function createSaving ({ textTool, undoMarks, savedData, state, parts }) 
     savedNotes.saveChanges(marks.snapshot())
   }
 
-  return { releaseHeld, saveNotes, writeNotes, startHold, dropHold, forgetParsedTexts, loadMarks, loadSaved, replaceUnreadable, restartMarks, marking, marksLoaded, stepMarks }
+  return { releaseHeld, saveNotes, writeNotes, startHold, dropHold, forgetParsedTexts, loadMarks, loadSaved, replaceUnreadable, restartMarks, marking, marksLoaded, stepMarks, saveWithProgress }
 }

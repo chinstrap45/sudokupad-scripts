@@ -110,7 +110,7 @@ const letterHandlers = () => [
 
 function pressed (options, key, { letterMode = false, field = false } = {}) {
   const seen = { toggled: false, prevented: false }
-  const given = /** @type {{ key: any, handler: Function }[]} */ ([{ key: '/', handler: () => { seen.toggled = true } }])
+  const given = /** @type {import('../src/ui-tweaks/letter-keys.js').KeyEntry[]} */ ([{ key: '/', handler: () => { seen.toggled = true } }])
   given.push({ key: 'Tab', handler: given[0].handler }, { key: catchAll, handler: typeLetter })
   const entry = letterKeyHandlers(given, options).find((e) => e.key === key)
   entry.handler.call({ letterMode }, { preventDefault: () => { seen.prevented = true }, target: field ? { closest: () => ({}) } : null })

@@ -3,10 +3,13 @@ import { changedRows, withPasted, tableKeys } from '../../lib/settings-table.js'
 import { CLASS_PREFIX } from './ids.js'
 import { LIMITS, limitFromBox, saveLimits, READERS, copiedSettings } from './limits.js'
 
+/** @typedef {ReturnType<typeof import('../../lib/sudokupad.js').createGuard>} Guard */
+/** @typedef {import('./limits.js').Limit} Limit */
+
 // A restore that throws turns the fit off, as does `fitPage` catching its own throw inside it, so the fit being off afterwards means the reset failed.
 /**
  * @param {Element} dialog
- * @param {{ rulesFit: any, guard: any, restoreSizing: () => void }} parts
+ * @param {{ rulesFit: Feature, guard: Guard, restoreSizing: () => void }} parts
  */
 function resetSizeIn (dialog, { rulesFit, guard, restoreSizing }) {
   const reset = rulesFit.run(() => {
@@ -22,7 +25,7 @@ function resetSizeIn (dialog, { rulesFit, guard, restoreSizing }) {
 
 /**
  * `state.limits` is the limits in force; `restoreSizing` puts this puzzle's saved size back to the default.
- * @param {{ guard: any, state: { limits: Record<string, any> }, rulesFit: any, savedMaxSize: any, settingsEntry: any, name: string, version: string, fitPage: () => unknown, restoreSizing: () => void }} context
+ * @param {{ guard: Guard, state: { limits: Record<string, unknown> }, rulesFit: Feature, savedMaxSize: Feature, settingsEntry: Feature, name: string, version: string, fitPage: () => unknown, restoreSizing: () => void }} context
  */
 function createLimitsDialog ({ guard, state, rulesFit, savedMaxSize, settingsEntry, name: scriptName, version: scriptVersion, fitPage, restoreSizing }) {
   const DIALOG_ID = `${CLASS_PREFIX}dialog`
@@ -35,16 +38,19 @@ function createLimitsDialog ({ guard, state, rulesFit, savedMaxSize, settingsEnt
   })
 
   function openDialog () {
+    /** @param {Limit} limit */
     const row = ({ name, label, hint, floor, inputId }) => `<label for="${inputId}">${label}</label>` +
       `<input type="number" id="${inputId}" min="${floor}" step="1" placeholder="no limit" value="${state.limits[name] ?? ''}" style="width:7em">` +
       `<span>px</span>${refusalSlot(inputId, 'grid-column:2/-1;margin-top:-2px')}<small style="grid-column:1/-1;margin:-4px 0 6px">${hint}</small>`
     // A number box holding text that is no number reads '', which would pass for blank.
+    /** @param {Limit} limit */
     const boxText = ({ inputId }) => {
       const box = /** @type {HTMLInputElement} */ (document.getElementById(inputId))
       return box.validity.badInput ? 'not a number' : box.value
     }
     // Both boxes are read before either is refused, so one Save shows everything there is to fix.
     const typedLimits = () => {
+      /** @type {{ fieldId: string, message: string }[]} */
       const refusals = []
       const typed = Object.fromEntries(LIMITS.map((limit) => {
         const text = boxText(limit)
@@ -58,9 +64,13 @@ function createLimitsDialog ({ guard, state, rulesFit, savedMaxSize, settingsEnt
       if (refusals.length > 0) throw refusedValues(refusals)
       return typed
     }
+    /**
+     * @param {{ inputId: string }} limit
+     * @param {unknown} px
+     */
     const show = ({ inputId }, px) => {
       const box = /** @type {HTMLInputElement} */ (document.getElementById(inputId))
-      box.value = px ?? ''
+      box.value = String(px ?? '')
       clearRefusal(box)
     }
     const body = showSettingsDialog(dialogs, {

@@ -6,13 +6,13 @@ const fs = require('node:fs')
 const os = require('node:os')
 const path = require('node:path')
 const { MENU_ORDER, syncMenu } = require('../sync-menu.js')
-const { publishedScriptFiles, scriptFiles } = require('../script-registry.js')
+const { partFiles, scriptFiles } = require('../script-registry.js')
 
 const page = (body) => `<body>\n  <!-- menu -->\n${body}\n  <!-- /menu -->\n</body>`
 const itemsOf = (html) => [...html.matchAll(/<a class="item" href="([^"]*)"( aria-current="page")?><svg[\s\S]*?<\/svg>([^<]*)<\/a>/g)].map(([, href, current, name]) => ({ href, current: current !== undefined, name }))
 
 test('the menu lists every published script once, the SudokuPad ones before the ones for other sites', () => {
-  assert.deepEqual([...MENU_ORDER].sort(), publishedScriptFiles())
+  assert.deepEqual([...MENU_ORDER].sort(), partFiles())
   const sudokuPad = MENU_ORDER.map((file) => scriptFiles().includes(file))
   assert.deepEqual(sudokuPad, [...sudokuPad].sort((a, b) => Number(b) - Number(a)))
 })
@@ -52,7 +52,9 @@ test('node sync-menu.js writes the menu into a page that lost it, and changes no
   const root = path.join(__dirname, '..')
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sync-menu-cli-'))
   try {
-    for (const file of ['sync-menu.js', 'site-pages.js', 'script-registry.js', 'userscript-header.js', 'site', 'lib', ...publishedScriptFiles()]) fs.cpSync(path.join(root, file), path.join(dir, file), { recursive: true })
+    for (const file of ['sync-menu.js', 'site-pages.js', 'script-registry.js', 'userscript-header.js', 'site', 'lib', ...partFiles()]) fs.cpSync(path.join(root, file), path.join(dir, file), { recursive: true })
+    // script-registry.js reads the built scripts' folders off src/.
+    fs.mkdirSync(path.join(dir, 'src'))
     const read = (name) => fs.readFileSync(path.join(dir, 'site', name), 'utf8')
     const pages = fs.readdirSync(path.join(dir, 'site')).filter((f) => f.endsWith('.html'))
     const before = pages.map(read)

@@ -13,6 +13,7 @@ const FILE_APP = 'puzzle-history'
 /** @param {number} now the file's name: puzzle-history-2026-12-22.json, by the date on this computer */
 export function fileName (now) {
   const day = new Date(now)
+  /** @param {number} number */
   const part = (number) => String(number).padStart(2, '0')
   return `puzzle-history-${day.getFullYear()}-${part(day.getMonth() + 1)}-${part(day.getDate())}.json`
 }
@@ -21,7 +22,7 @@ export function fileName (now) {
 export const fileText = (puzzles, now) => JSON.stringify({ app: FILE_APP, v: STORE_VERSION, saved: new Date(now).toISOString(), puzzles })
 
 /** @param {string} link */
-export function isPuzzleLink (link) {
+function isPuzzleLink (link) {
   try {
     const { protocol, hostname } = new URL(link)
     return protocol === 'https:' && SUDOKUPAD_HOST.test(hostname)
@@ -30,16 +31,24 @@ export function isPuzzleLink (link) {
   }
 }
 
+/**
+ * @param {unknown} value
+ * @returns {value is string}
+ */
 const isText = (value) => typeof value === 'string'
 
 /** @param {FileRecord} fields @returns {FileRecord} */
 export const compactRecord = ({ title, setter, link, solved, lookup }) => ({
   ...(title !== undefined && { title }), ...(setter !== undefined && { setter }), ...(link !== undefined && { link }), ...(solved && { solved: true }), ...(lookup && { lookup })
 })
+/** @param {unknown} saved */
 const filedCopy = (saved) => (isPlainObject(saved) && isText(saved.text) && Number.isFinite(saved.time) ? { text: saved.text, time: saved.time } : undefined)
 
 // Undefined when a field is of the wrong kind; a link that is no puzzle's is only left out.
-/** @returns {FileRecord | undefined} */
+/**
+ * @param {unknown} saved
+ * @returns {FileRecord | undefined}
+ */
 function readRecord (saved) {
   if (!isPlainObject(saved)) return undefined
   const { title, setter, link, solved, lookup } = saved
@@ -49,7 +58,10 @@ function readRecord (saved) {
   return compactRecord({ title, setter, link: link !== undefined && isPuzzleLink(link) ? link : undefined, solved, lookup: asked })
 }
 
-/** @returns {PuzzleEntry | undefined} */
+/**
+ * @param {unknown} saved
+ * @returns {PuzzleEntry | undefined}
+ */
 function readPuzzle (saved) {
   if (!isPlainObject(saved) || !isText(saved.id) || saved.id === '') return undefined
   const progress = filedCopy(saved.progress)
@@ -87,6 +99,7 @@ export function readFile (text) {
 }
 
 // The first text a field has, an empty one only when that is all there is.
+/** @param {...(string | undefined)} texts */
 const firstText = (...texts) => texts.find((text) => text) ?? texts.find(isText)
 
 /**

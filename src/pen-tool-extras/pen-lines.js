@@ -21,6 +21,7 @@ export const LINE_VALUES = [...ORTHOGONAL_LINES, ...DIAGONAL_LINES]
 
 // Where `renderPen` starts and ends each line value, as [row, col] offsets in cells from its cell's top left corner. A line dragged from start to end is dragged the way
 // SudokuPad draws it (forward).
+/** @type {Record<string, number[][]>} */
 const LINE_PATHS = {
   1: [[0.5, 0.5], [0.5, 1.5]],
   2: [[0.5, 0.5], [1.5, 0.5]],
@@ -101,7 +102,8 @@ export function splitLineActs (acts, path, pen) {
       out.push(select)
       continue
     }
-    const cellsOf = (forward) => select.arg.filter((cell) => {
+    /** @param {boolean} forward */
+    const cellsOf = (forward) => select.arg.filter((/** @type {{ row: number, col: number }} */ cell) => {
       const way = ways.get(`${cell.row},${cell.col},${draw.arg}`)
       if (way === undefined) throw new RangeError(`pen-tool-extras: no segment of the drag draws ${draw.arg} on row ${cell.row}, col ${cell.col}`)
       return way === forward
@@ -115,10 +117,16 @@ export function splitLineActs (acts, path, pen) {
   return out
 }
 
+/** @param {number[]} point */
 const pointText = ([x, y]) => `${rem(x)} ${rem(y)}`
 
+/** @param {number} thickness */
 export const arrowHeadScaleOf = (thickness) => 0.8 * THICKNESS.fallback * (thickness / THICKNESS.fallback) ** 0.8
 
+/**
+ * @param {number} thickness
+ * @param {number} spacing
+ */
 const arrowGapOf = (thickness, spacing) => spacing * 8 * (thickness / THICKNESS.fallback) ** 0.2
 
 /**
@@ -143,6 +151,12 @@ export function arrowHeads (from, to, headScale, count) {
 }
 
 // Whole arrows are fitted to the segment, so two segments in a row space them alike across their join. Every segment holds at least one arrow, so a line never loses its direction.
+/**
+ * @param {number[]} from
+ * @param {number[]} to
+ * @param {number} thickness
+ * @param {number} spacing
+ */
 export function arrowRun (from, to, thickness, spacing) {
   const count = Math.max(1, Math.round(Math.hypot(to[0] - from[0], to[1] - from[1]) / arrowGapOf(thickness, spacing)))
   return arrowHeads(from, to, arrowHeadScaleOf(thickness), count)
@@ -174,6 +188,7 @@ export function arrowLineOf (opts) {
 }
 
 // The line type is the pen's page, so both ways of an arrow pen are one type; a color no page holds draws solid, as page 1 does.
+/** @param {string} color */
 const lineTypeOf = (color) => Math.max(0, penPageOf(lineIdentityOf(color)))
 
 /**
@@ -192,7 +207,7 @@ export function lineReplaceActs (acts) {
     const draw = acts[i + 1]
     if (!(act.type === 'select' && draw?.type === 'pen' && LINE_VALUES.includes(draw.arg[0]))) return [act]
     const value = draw.arg[0]
-    const held = act.arg.filter((cell) => cell.pen.some((entry) => entry[0] === value))
+    const held = act.arg.filter((/** @type {{ pen: string[] }} */ cell) => cell.pen.some((entry) => entry[0] === value))
     return held.length ? [{ type: 'select', arg: held }, { type: 'pen', arg: value }, { type: 'deselect' }, act] : [act]
   })
 }
@@ -209,6 +224,11 @@ export function lineIdentityOf (color) {
   return entry ? entry.pen : color
 }
 
+/**
+ * @param {number[]} point
+ * @param {number[]} a
+ * @param {number[]} b
+ */
 function distanceToSegment (point, a, b) {
   const [dr, dc] = [b[0] - a[0], b[1] - a[1]]
   const t = Math.max(0, Math.min(1, ((point[0] - a[0]) * dr + (point[1] - a[1]) * dc) / (dr * dr + dc * dc)))
@@ -225,7 +245,8 @@ export function segmentNear (point, segments, radius) {
   let best = null
   let bestDistance = radius
   for (const segment of segments) {
-    const distance = distanceToSegment(point, ...linePoints(segment.value, segment.row, segment.col))
+    const [a, b] = linePoints(segment.value, segment.row, segment.col)
+    const distance = distanceToSegment(point, a, b)
     if (distance <= bestDistance) {
       best = segment
       bestDistance = distance
@@ -240,6 +261,7 @@ export function segmentNear (point, segments, radius) {
  */
 export function connectedLine (segments, start) {
   const pen = lineIdentityOf(start.color)
+  /** @param {number[]} point */
   const key = (point) => point.join(',')
   const at = new Map()
   for (const segment of segments) {
@@ -279,13 +301,18 @@ export function eraseActs (segments, marks, cellAt) {
   return groups.flatMap((group, i) => i === 0 ? group : [{ type: 'deselect' }, ...group])
 }
 
-/** @param {any[]} cells */
+/** @param {Record<string, any>[]} cells SudokuPad's cells, which hold their pen strokes as `pen`, a list of value-and-color strings. */
 export function lineSegmentsOf (cells) {
   return cells.flatMap((cell) => (cell.pen || [])
-    .filter((valueColor) => LINE_VALUES.includes(valueColor[0]))
-    .map((valueColor) => ({ value: valueColor[0], row: cell.row, col: cell.col, color: valueColor.slice(1) })))
+    .filter((/** @type {string} */ valueColor) => LINE_VALUES.includes(valueColor[0]))
+    .map((/** @type {string} */ valueColor) => ({ value: valueColor[0], row: cell.row, col: cell.col, color: valueColor.slice(1) })))
 }
 
+/**
+ * @param {Segment[]} segments
+ * @param {Rc} point
+ * @param {number} cellPx
+ */
 export function lineAtPoint (segments, point, cellPx) {
   return segmentNear([point.r, point.c], segments, hitRadiusAt(LINE_HIT_RADIUS, LINE_HIT_RADIUS_MAX, cellPx))
 }
@@ -300,6 +327,8 @@ export function lineAtPoint (segments, point, cellPx) {
 export function crossPoint (marksAt, erase, point, cellPx) {
   const hit = lineAtPoint(erase.segments, point, cellPx)
   if (hit !== null) {
+    // A line already crossed has all its segments in `lines`, so the walk over every segment is done once.
+    if (erase.lines.has(hit)) return
     connectedLine(erase.segments, hit).forEach((segment) => erase.lines.add(segment))
     return
   }

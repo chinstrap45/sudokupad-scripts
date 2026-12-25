@@ -37,12 +37,12 @@ describe('Text Anywhere\'s Opacity fades the whole note', { concurrency: false }
   })
   after(async () => { await context.close() })
 
-  it('at 40% a boxed, framed note and a bare one draw at 40% as a whole, and at 100% nothing changes', async () => {
+  it('at 40% a boxed note with a box border and a bare one draw at 40% as a whole, and at 100% nothing changes', async () => {
     const notes = await noteOpacities()
     assert.equal(notes.boxed.opacity, '0.4')
     assert.equal(notes.bare.opacity, '0.4')
     assert.equal(notes.solid.opacity, '1')
-    assert.notEqual(notes.boxed.shadow, 'none', 'the frame is still there, faded with the note')
+    assert.notEqual(notes.boxed.shadow, 'none', 'the box border is still there, faded with the note')
     assert.notEqual(notes.boxed.fill, 'rgba(0, 0, 0, 0)', 'the box is still there, faded with the note')
     assert.match(notes.boxed.color, /^rgb\(/, 'the letters carry no alpha of their own, so the fade is not applied twice')
   })

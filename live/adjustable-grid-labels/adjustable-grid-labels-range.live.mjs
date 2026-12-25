@@ -1,12 +1,14 @@
+/* global Framework */
 import { afterEach, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { openPage } from '../page.mjs'
 import { clickCell, gridPoint } from '../board.mjs'
+import { KEPT_PUZZLES } from '../../lib/puzzle-index.js'
 import { installAll, openPuzzleId, puzzleData, puzzleIdFor } from '../puzzles.mjs'
 import { reloadWith, useBrowser } from '../session.mjs'
 import { closeDialogWith, openScriptDialog } from '../settings.mjs'
 import { readUntil, settle } from '../settle.mjs'
-import { closeClean, DIALOG, FILE, GROUP_ID, MENU, NUMBERS, openMenu, PICK_LINE, PICK_PREFIX, RANGE_PREFIX, readLabels, RING, plantEarlierInstall } from './adjustable-grid-labels-fixtures.mjs'
+import { closeClean, DIALOG, FILE, GROUP_ID, MENU, NUMBERS, openMenu, PICK_INDEX_KEY, PICK_LINE, PICK_PREFIX, RANGE_INDEX_KEY, RANGE_PREFIX, readLabels, RING, plantEarlierInstall } from './adjustable-grid-labels-fixtures.mjs'
 
 const NAME = `#${GROUP_ID} text.adjustable-grid-labels-name`
 const browser = useBrowser()
@@ -60,9 +62,9 @@ describe('Adjustable Grid Labels\' letters and labelled range', { concurrency: f
     await topIs(NUMBERS(-3, 7))
   })
 
-  it('Choose labelled cells… takes two presses, and the rows and columns outside the rectangle get no label on any side', async () => {
+  it('Choose labelled cells… takes two presses in either order, here the last corner first, and the rows and columns outside the rectangle get no label on any side', async () => {
     await open(WIDE, 12)
-    await pickRange([0, 0], [8, 8])
+    await pickRange([8, 8], [0, 0])
     const cut = await topIs(NUMBERS(1, 9))
     const read = await readLabels(p)
     assert.deepEqual([cut, read.bottom, read.left, read.right], [NUMBERS(1, 9), NUMBERS(1, 9), NUMBERS(1, 9), NUMBERS(1, 9)])
@@ -109,14 +111,6 @@ describe('Adjustable Grid Labels\' letters and labelled range', { concurrency: f
     await nothingSaved()
   })
 
-  it('the two presses may come in either order: the last cell first gives the same range', async () => {
-    await open(WIDE, 12)
-    await pickRange([8, 8], [0, 0])
-    await topIs(NUMBERS(1, 9))
-    const saved = await p.evaluate((prefix) => Object.entries(window.localStorage).filter(([k]) => k.includes(prefix)).map(([, v]) => JSON.parse(v)), RANGE_PREFIX)
-    assert.deepEqual(saved[0].data, { row1: 0, col1: 0, row2: 8, col2: 8 })
-  })
-
   it('a saved range larger than the grid reads as no range, so every row and column is labelled', async () => {
     await open(WIDE, 12)
     await pickRange([0, 0], [8, 8])
@@ -129,6 +123,26 @@ describe('Adjustable Grid Labels\' letters and labelled range', { concurrency: f
     await topIs(NUMBERS(1, 12))
   })
 
+  it('opening a puzzle moves its saved pick and range to the newest end, so a later puzzle does not push them out', async () => {
+    await open(WIDE, 12)
+    await pickCorner(0, 1)
+    await pickRange([0, 1], [8, 9])
+    await topIs(NUMBERS(1, 9))
+    const id = await puzzleIdFor(p, WIDE)
+    // This puzzle is the oldest of the KEPT_PUZZLES kept; the next pick and range saved drop the oldest.
+    await p.evaluate(([keys, others]) => {
+      for (const key of keys) Framework.setData(key, [...Framework.getData(key), ...Array.from({ length: others }, (_, i) => `other-${i}`)])
+    }, [[PICK_INDEX_KEY, RANGE_INDEX_KEY], KEPT_PUZZLES - 1])
+    await reloadWith(p, [])
+    await topIs(NUMBERS(1, 9))
+    await openPuzzleId(p, await puzzleIdFor(p, RING))
+    await pickCorner(2, 2)
+    await pickRange([2, 2], [9, 9])
+    await topIs(NUMBERS(1, 8))
+    await openPuzzleId(p, id)
+    await topIs(NUMBERS(1, 9))
+  })
+
   it('each Reset clears only its own row: the range and the r1c1 pick are separate', async () => {
     await open(RING, 11)
     await pickCorner(2, 2)
@@ -138,6 +152,13 @@ describe('Adjustable Grid Labels\' letters and labelled range', { concurrency: f
     await openMenu(p)
     const values = () => p.locator(`${MENU} .adjustable-grid-labels-value`).allTextContents()
     assert.deepEqual(await values(), ['r3c3', 'r0c0 – r8c8'], 'the r1c1 cell by its place in the grid, the range by the numbers on the board')
+    await p.locator(`${MENU} [data-act="reset"]`).click()
+    await topIs(NUMBERS(1, 9))
+    assert.deepEqual(await settle(values, ['r2c2', 'r1c1 – r9c9']), ['r2c2', 'r1c1 – r9c9'], 'the r1c1 reset leaves the range')
+    await p.keyboard.press('Escape')
+    await pickCorner(2, 2)
+    await topIs(NUMBERS(0, 8))
+    await openMenu(p)
     await p.locator(`${MENU} [data-act="reset-range"]`).click()
     await topIs(NUMBERS(-1, 9))
     assert.deepEqual(await settle(values, ['r3c3', 'all']), ['r3c3', 'all'])

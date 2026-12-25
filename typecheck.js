@@ -1,6 +1,6 @@
 'use strict'
 // The type check of `npm run lint`: tsc twice over the tree as it is, lib/, src/ and types/ (tsconfig.json), then with Node's types over live/
-// and test/ too (tsconfig.tools.json). The built root `*.user.js` files are in neither: lib/ and src/ are checked as modules, so a name used
+// and test/ too (tsconfig.tools.json). `noImplicitAny` is on for lib/ and src/ (tsconfig.json) and off for live/ and test/ (#1986, #1991). The built root `*.user.js` files are in none of them: lib/ and src/ are checked as modules, so a name used
 // without an import fails.
 const path = require('node:path')
 const { spawnSync } = require('node:child_process')

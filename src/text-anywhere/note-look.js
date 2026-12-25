@@ -15,6 +15,7 @@ const HALO_SHADOWS = 16
 export function haloShadow (outline, color) {
   const reach = OUTLINE_EM[outline]
   if (reach === 0) return 'none'
+  /** @param {number} value */
   const em = (value) => Math.round(value * 1000) / 1000
   return Array.from({ length: HALO_SHADOWS }, (_, k) => {
     const angle = 2 * Math.PI * k / HALO_SHADOWS
@@ -22,11 +23,12 @@ export function haloShadow (outline, color) {
   }).join(', ')
 }
 
+// `lit` is the part of the board's box that stays the page's light color (BoardMap.lit): all of it, or with Adjustable Grid Labels' dark frame the grid and what it draws.
 /**
  * @param {number[]} middle
- * @param {Rect} board
+ * @param {Rect} lit
  */
-export const noteBackdrop = (middle, board) => inBox(middle, board) ? PAGE_BACKGROUND : MARGIN_COLOR
+export const noteBackdrop = (middle, lit) => inBox(middle, lit) ? PAGE_BACKGROUND : MARGIN_COLOR
 
 // WCAG 2.2 SC 1.4.3, the contrast text is read at.
 const MIN_CONTRAST = 4.5
@@ -82,8 +84,10 @@ export function savedColorNumber (value) {
 export const readColor = (saved) => savedColorNumber(saved) ?? DEFAULT_COLOR
 /** @param {any} saved */
 export const readWidth = (saved) => savedSliderValue(WIDTH_RANGE, saved) ?? DEFAULT_WIDTH
+/** @param {any} saved */
 const readFlag = (saved) => saved === true
 export const readBackground = readFlag
+/** @type {Record<string, string>} */
 export const BOX_PRESETS = { page: 'Page', white: 'White', yellow: 'Yellow', tint: 'Tint' }
 export const BOX_CUSTOM = 'custom'
 const BOX_CUSTOM_LABEL = 'Own'
@@ -95,8 +99,9 @@ const BOX_TINT_PERCENT = 15
 export const readBoxColor = (saved) => Object.hasOwn(BOX_PRESETS, saved) ? saved : savedHex(saved) ?? DEFAULT_BOX_COLOR
 /** @param {string} setting */
 export const boxChoice = (setting) => Object.hasOwn(BOX_PRESETS, setting) ? setting : BOX_CUSTOM
+/** @type {Record<string, (noteColor: string, backdrop: string) => string>} */
 const BOX_FILLS = {
-  page: (noteColor, backdrop) => backdrop,
+  page: (_noteColor, backdrop) => backdrop,
   white: () => BOX_WHITE,
   yellow: () => BOX_YELLOW,
   tint: (noteColor) => `color-mix(in srgb, ${noteColor} ${BOX_TINT_PERCENT}%, ${PAGE_BACKGROUND})`
@@ -133,12 +138,31 @@ const SAMPLE_BOX_STYLE = `display:inline-block;${BOX_SHAPE_CSS}`
 const FRAME_CHOICES = [['off', 'None'], ['on', 'Thin gray']]
 /** @param {{ outline: string, box: string, custom: string, frame: boolean, textColor: string }} looks */
 export function renderSamplePicks ({ outline, box, custom, frame, textColor }) {
+  /**
+   * @param {string} role
+   * @param {string} value
+   * @param {string} label
+   * @param {boolean} pressed
+   * @param {string} sample
+   */
   const pickButton = (role, value, label, pressed, sample) =>
     `<button type="button" class="${CLASS_PREFIX}pick" data-role="${role}" data-value="${value}" aria-label="${escapeHtml(label)}" aria-pressed="${pressed}">${sample}<span class="${CLASS_PREFIX}pick-label">${escapeHtml(label)}</span></button>`
+  /**
+   * @param {string} title
+   * @param {string} note
+   * @param {string[]} buttons
+   * @param {string} [after]
+   */
   const row = (title, note, buttons, after = '') => `<div class="${CLASS_PREFIX}section-title">${title}<span class="${CLASS_PREFIX}pick-note">${note}</span></div><div class="${CLASS_PREFIX}pick-row">${buttons.join('')}</div>${after}`
+  /** @param {string} name */
   const halo = (name) => `<span class="${CLASS_PREFIX}sample" data-cell style="background:${HALO_CELL_COLOR};color:${escapeHtml(textColor)};font-size:20px;text-shadow:${escapeHtml(haloShadow(name, PAGE_BACKGROUND))}">A</span>`
+  /**
+   * @param {string} fill
+   * @param {boolean} framed
+   */
   const boxed = (fill, framed) => `<span class="${CLASS_PREFIX}sample" style="color:${escapeHtml(textColor)};font-size:18px"><span style="${SAMPLE_BOX_STYLE};background:${escapeHtml(fill)};box-shadow:${frameShadow(framed)}">A=B</span></span>`
   const choice = boxChoice(box)
+  /** @param {string} id */
   const fillFor = (id) => id === BOX_CUSTOM ? custom : boxFill(id, textColor)
   return row('Halo round the letters', 'for notes without a box', OUTLINES.map((name) => pickButton('outline-pick', name, OUTLINE_LABELS[name], outline === name, halo(name)))) +
     row('Box color', 'for notes with Background on',
@@ -152,42 +176,90 @@ const TEXT_SIZE_PER_WIDTH = 2
 const TEXT_SIZE_BASE = 8
 /** @param {number} width */
 export const textSizeFor = (width) => TEXT_SIZE_PER_WIDTH * width + TEXT_SIZE_BASE
+// The 9x9's width is the slider's own; a bigger grid has smaller cells on screen, so a new note's width grows with the grid to keep its line about as tall on screen.
+export const REFERENCE_GRID = 9
+/** @param {number} gridSize */
+const gridRatio = (gridSize) => (gridSize > 0 ? gridSize : REFERENCE_GRID) / REFERENCE_GRID
+// The panel's size slider on a grid of `gridSize` cells on its longer side (#2049): the 9x9's smallest and largest text as they look on screen, scaled to the grid, in the whole sizes
+// and half-width steps a note is stored in (notes-store.js refuses a size that is not a whole number). The 9x9's own range is WIDTH_RANGE.
+/** @param {number} gridSize */
+export function widthRange (gridSize) {
+  const ratio = gridRatio(gridSize)
+  const wholeSize = (/** @type {number} */ size) => Math.floor(size * ratio + 1e-9)
+  return {
+    min: ratio < 1 ? widthFor(wholeSize(textSizeFor(MIN_WIDTH))) : MIN_WIDTH,
+    max: ratio > 1 ? widthFor(wholeSize(textSizeFor(MAX_WIDTH))) : MAX_WIDTH,
+    step: WIDTH_STEP
+  }
+}
 /**
  * @param {number} width
  * @param {number} direction
+ * @param {number} [gridSize]
  */
-export const sizeStep = (width, direction) => steppedSlider(WIDTH_RANGE, width, direction)
-// The 9x9's width is the slider's own; a bigger grid has smaller cells on screen, so a new note's width grows with the grid to keep its line about as tall on screen.
-export const REFERENCE_GRID = 9
-const gridScaledWidth = (width, ratio) => {
-  const stepped = Math.round(widthFor(textSizeFor(width) * ratio) / WIDTH_STEP) * WIDTH_STEP
-  return Math.min(MAX_WIDTH, Math.max(MIN_WIDTH, stepped))
-}
-const gridRatio = (gridSize) => (gridSize > 0 ? gridSize : REFERENCE_GRID) / REFERENCE_GRID
+export const sizeStep = (width, direction, gridSize = REFERENCE_GRID) => steppedSlider(widthRange(gridSize), width, direction)
+// The nearest step of `range` inside it.
+/**
+ * @param {{ min: number, max: number, step: number }} range
+ * @param {number} width
+ */
+const snapped = ({ min, max, step }, width) => Math.min(max, Math.max(min, min + Math.round((width - min) / step) * step))
+/**
+ * @param {number} width
+ * @param {number} ratio
+ * @param {number} gridSize the grid the result is a width on
+ */
+const gridScaledWidth = (width, ratio, gridSize) => snapped(widthRange(gridSize), widthFor(textSizeFor(width) * ratio))
 /**
  * @param {number} width
  * @param {number} gridSize
  */
-export const newNoteWidth = (width, gridSize) => gridScaledWidth(width, gridRatio(gridSize))
+export const newNoteWidth = (width, gridSize) => gridScaledWidth(width, gridRatio(gridSize), gridSize)
 // The saved next-note size stays in 9x9 units, so a size taken from a note on this grid is scaled back.
 /**
  * @param {number} noteWidth
  * @param {number} gridSize
  */
-export const nextNoteWidth = (noteWidth, gridSize) => gridScaledWidth(noteWidth, 1 / gridRatio(gridSize))
+export const nextNoteWidth = (noteWidth, gridSize) => gridScaledWidth(noteWidth, 1 / gridRatio(gridSize), REFERENCE_GRID)
+// With no note to size, the slider sets the next note's size, which is saved in 9x9 units: the widths it can show are the ones a saved width gives back on this grid (a 9x9's range
+// scaled to it), so a thumb dragged past them would snap back.
+/** @param {number} gridSize */
+export function nextWidthRange (gridSize) {
+  const { min, max, step } = widthRange(gridSize)
+  return { min: Math.max(min, newNoteWidth(MIN_WIDTH, gridSize)), max: Math.min(max, newNoteWidth(MAX_WIDTH, gridSize)), step }
+}
+// One step of the next note's width: on a grid bigger than the 9x9 a saved step is coarser than a grid one, so steps are taken until the width the saved size gives back is another.
+/**
+ * @param {number} width
+ * @param {number} direction
+ * @param {number} gridSize
+ */
+export function nextNoteStep (width, direction, gridSize) {
+  const range = nextWidthRange(gridSize)
+  const shown = (/** @type {number} */ value) => Math.min(range.max, Math.max(range.min, newNoteWidth(nextNoteWidth(value, gridSize), gridSize)))
+  const from = shown(width)
+  for (let next = width + direction * range.step; next >= range.min - range.step && next <= range.max + range.step; next += direction * range.step) {
+    if (shown(next) !== from) return shown(next)
+  }
+  return from
+}
 // A note steps from its own size, not from the width the panel shows for the first selected note.
 /**
  * @param {TextNote} note
  * @param {number} direction
+ * @param {number} [gridSize]
  */
-export const steppedNote = (note, direction) => ({ ...note, size: textSizeFor(sizeStep(widthFor(note.size), direction)) })
+export const steppedNote = (note, direction, gridSize) => ({ ...note, size: textSizeFor(sizeStep(widthFor(note.size), direction, gridSize)) })
+/** @param {number} size */
 export const widthFor = (size) => (size - TEXT_SIZE_BASE) / TEXT_SIZE_PER_WIDTH
 /** @param {TextNote} note */
 export const noteOpacityPercent = (note) => note.opacity ?? DEFAULT_OPACITY
+/** @param {TextNote} note */
 export const noteOpacity = (note) => noteOpacityPercent(note) / 100
 /** @param {any} saved */
 export const readOpacity = (saved) => savedSliderValue(OPACITY_RANGE, saved) ?? DEFAULT_OPACITY
 
+/** @param {number} n */
 export const noteColorCss = (n) => `var(${colorVar(n)}, var(--puzzle-pencolor-${n}))`
 
 // `scale` is pixels of the note's box per board unit. A note with no background is padded by its halo's reach, since its box clips what overflows it.
@@ -196,10 +268,11 @@ export const noteColorCss = (n) => `var(${colorVar(n)}, var(--puzzle-pencolor-${
  * @param {number[]} point
  * @param {number} scale
  * @param {string} backdrop
- * @param {Record<string, any>} look
+ * @param {{ outline: string, boxColor: string, frame: boolean }} look
  * @param {string} [ink] the color the text is drawn in: the note's own, or a shade of it
  */
 export function noteStyle (note, [x, y], scale, backdrop, look, ink = noteColorCss(note.color)) {
+  /** @param {number} units */
   const px = (units) => `${roundToTenth(units * scale)}px`
   const [width, height] = note.box ? note.box.map(px) : ['', '']
   const limit = note.box ? 'none' : ''

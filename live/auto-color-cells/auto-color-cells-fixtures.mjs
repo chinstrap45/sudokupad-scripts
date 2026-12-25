@@ -6,7 +6,7 @@ import assert from 'node:assert/strict'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { reloadWith, openWith } from '../session.mjs'
 import { CLASSIC_GRID } from '../puzzles.mjs'
-import { COLOR_BY_DIGIT_BUTTON, COLOR_BY_DIGIT_ON, COLOR_BY_DIGIT_DIALOG, COLOR_BY_DIGIT_MODE_KEY, COLOR_BY_DIGIT_MODE_STORAGE_KEY, group, labelOn, modeLabel, ODD_EVEN } from '../scripts.mjs'
+import { AUTO_COLOR_CELLS_BUTTON, AUTO_COLOR_CELLS_ON, AUTO_COLOR_CELLS_DIALOG, AUTO_COLOR_CELLS_MODE_KEY, AUTO_COLOR_CELLS_MODE_STORAGE_KEY, group, labelOn, ODD_EVEN } from '../scripts.mjs'
 import { POLL_MS, settle } from '../settle.mjs'
 import { middleOf } from '../input.mjs'
 import { savedState } from '../settings.mjs'
@@ -19,7 +19,7 @@ import { colorCell, selectCell } from '../board.mjs'
 export const GIVENS = CLASSIC_GRID
 export const GIVEN_COUNT = [...GIVENS].filter((d) => d !== '0').length
 
-export { group, labelOn, modeLabel, ODD_EVEN }
+export { group, labelOn, ODD_EVEN }
 
 // Low/5/High as older installs saved it (keys 1, 5, 9).
 export const LOW_FIVE_HIGH = [group('1', ['0', '1', '2', '3', '4']), group('5', ['5']), group('9', ['6', '7', '8', '9'])]
@@ -38,9 +38,9 @@ const ADDED_EACH_DIGIT_STORAGE_KEY = storedAt('ColorByDigit_addedEachDigit')
 // Saved profiles with the one-time adds (Entropic and Modular, then Each digit) already done, so a test sees exactly the profiles it planted.
 /** @type {(state: unknown) => Record<string, unknown>} */
 export const savedProfiles = (state) => ({ [PROFILES_STORAGE_KEY]: state, [ADDED_PRELOADS_STORAGE_KEY]: true, [ADDED_EACH_DIGIT_STORAGE_KEY]: true })
-export const MODE_KEY = COLOR_BY_DIGIT_MODE_KEY
-export const MODE_STORAGE_KEY = COLOR_BY_DIGIT_MODE_STORAGE_KEY
-export const SAVED_MODE = { On: COLOR_BY_DIGIT_ON, Off: { on: false } }
+export const MODE_KEY = AUTO_COLOR_CELLS_MODE_KEY
+export const MODE_STORAGE_KEY = AUTO_COLOR_CELLS_MODE_STORAGE_KEY
+export const SAVED_MODE = { On: AUTO_COLOR_CELLS_ON, Off: { on: false } }
 /** @type {(name: string) => { on: boolean }} */
 export const savedModeOf = (name) => SAVED_MODE[name[0].toUpperCase() + name.slice(1)]
 // The ticks saved while the script also colored digits: Cell and Both read as on, Digit and Off as off.
@@ -51,19 +51,19 @@ export const OLD_TICKS = {
   Off: { on: false, cell: true, digit: false }
 }
 // The mode word saved before the ticks, and auto mode's on/off from before that.
-export const MODE_WORD_KEY = 'ColorByDigit_mode'
+const MODE_WORD_KEY = 'ColorByDigit_mode'
 export const MODE_WORD_STORAGE_KEY = storedAt(MODE_WORD_KEY)
 export const AUTO_KEY = 'ColorByDigit_auto'
 export const AUTO_STORAGE_KEY = storedAt(AUTO_KEY)
 export const PLANTED_OFF = { ...savedProfiles(PLANTED_PROFILES), [MODE_STORAGE_KEY]: SAVED_MODE.Off }
 
-export const BUTTON = COLOR_BY_DIGIT_BUTTON
-export const EDITOR = COLOR_BY_DIGIT_DIALOG.editor
+export const BUTTON = AUTO_COLOR_CELLS_BUTTON
+export const EDITOR = AUTO_COLOR_CELLS_DIALOG.editor
 export const ARROW = `${BUTTON} [data-role="menu"]`
 export const MENU = '#color-by-digit-menu'
 
 /** @type {(p: Page) => Promise<void>} */
-export const openEditorOn = (p) => COLOR_BY_DIGIT_DIALOG.open(p)
+export const openEditorOn = (p) => AUTO_COLOR_CELLS_DIALOG.open(p)
 /** @param {Page} p */
 export async function openMenuOn (p) {
   await p.click(ARROW)
@@ -220,7 +220,7 @@ export const paletteColorOn = (p, key) => p.evaluate((key) => {
 }, key)
 // `conflict` picks marks in SudokuPad's conflict state; entered digits never get one.
 /** @type {(p: Page, property: string, place: string, digit: string, conflict?: boolean) => Promise<string[]>} */
-export const styleOn = (p, property, place, digit, conflict = false) => p.evaluate(([property, place, digit, conflict]) => {
+const styleOn = (p, property, place, digit, conflict = false) => p.evaluate(([property, place, digit, conflict]) => {
   const sel = {
     given: '#cell-givens text.cell-given',
     entered: '#cell-values text.cell-value',
@@ -247,7 +247,7 @@ export const deleteProfileRow = async (p, n) => {
 }
 
 /** @type {(groups: Group[], digit: string | number) => string} */
-export const keyOf = (groups, digit) => (groups.find((g) => g.digits.includes(String(digit))) || {}).key
+const keyOf = (groups, digit) => (groups.find((g) => g.digits.includes(String(digit))) || {}).key
 
 /** @type {(p: Page) => Promise<{ r: number, c: number, given: any, value: any, colours: string[], corner: string[] }[]>} */
 export const cellsStateOn = (p) => p.evaluate(() => [].concat(Framework.app.puzzle.cells).flat(Infinity).map((c) => ({ r: c.row, c: c.col, given: c.given, value: c.value, colours: [...(c.colours || [])], corner: [...(c.pencilmarks || [])] })))

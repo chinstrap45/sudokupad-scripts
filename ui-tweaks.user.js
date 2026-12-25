@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad UI Tweaks
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.1.169
+// @version      0.1.187
 // @author       ChinStrap
 // @description  Small changes to SudokuPad, each chosen in a settings dialog.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/ui-tweaks.html
@@ -104,6 +104,71 @@ var __exports = (() => {
     withoutAddedPages: () => withoutAddedPages
   });
 
+  // lib/separate-copy.js
+  var NOTE_KEY = "puzzle-megapack-parts";
+  var PARTS_ATTRIBUTE = "data-megapack-parts";
+  var RUNNING_ATTRIBUTE = "data-separate-running";
+  var IDLE_ATTRIBUTE = "data-separate-idle";
+  var idsOn = (root, attribute) => {
+    const value = root.getAttribute(attribute);
+    return typeof value === "string" ? value.split(" ").filter(Boolean) : [];
+  };
+  function addId(root, attribute, id) {
+    const ids = idsOn(root, attribute);
+    if (!ids.includes(id)) root.setAttribute(attribute, [...ids, id].join(" "));
+  }
+  function pageStorage() {
+    try {
+      return window.localStorage;
+    } catch {
+      return null;
+    }
+  }
+  function readPartsNote(storage) {
+    try {
+      const note = JSON.parse(storage?.getItem(NOTE_KEY) ?? "null");
+      return Array.isArray(note) ? note.filter((id) => typeof id === "string") : [];
+    } catch {
+      return [];
+    }
+  }
+  function writePartsNote(storage, ids) {
+    try {
+      storage?.setItem(NOTE_KEY, JSON.stringify(ids));
+    } catch {
+    }
+  }
+  var hasRoot = (doc) => typeof doc.documentElement?.getAttribute === "function";
+  function withRoot(doc, then) {
+    if (hasRoot(doc)) return then(doc.documentElement);
+    if (typeof MutationObserver === "undefined") return;
+    const rootWatch = new MutationObserver(() => {
+      if (!hasRoot(doc)) return;
+      rootWatch.disconnect();
+      then(doc.documentElement);
+    });
+    rootWatch.observe(doc, { childList: true });
+  }
+  function startUnlessMegapack(id, start, { doc = document, storage = pageStorage() } = {}) {
+    if (!hasRoot(doc) && typeof MutationObserver === "undefined") return start();
+    withRoot(doc, (root) => {
+      const run = () => {
+        addId(root, RUNNING_ATTRIBUTE, id);
+        return start();
+      };
+      const megapackRuns = () => idsOn(root, PARTS_ATTRIBUTE).includes(id);
+      if (megapackRuns()) return addId(root, IDLE_ATTRIBUTE, id);
+      if (!readPartsNote(storage).includes(id)) return run();
+      const decide = () => {
+        if (megapackRuns()) return addId(root, IDLE_ATTRIBUTE, id);
+        writePartsNote(storage, readPartsNote(storage).filter((other) => other !== id));
+        run();
+      };
+      if (doc.readyState !== "loading") decide();
+      else doc.addEventListener("DOMContentLoaded", decide, { once: true });
+    });
+  }
+
   // lib/boot.js
   function inBrowser(start) {
     if (typeof document !== "undefined") start();
@@ -115,6 +180,16 @@ var __exports = (() => {
         if (typeof Framework !== "undefined") start();
       }, { once: true });
     });
+  }
+  var keptStarts = null;
+  var inMegapack = false;
+  var insideMegapack = () => inMegapack;
+  var namedMegapack = null;
+  var megapackInfo = () => namedMegapack;
+  function launch(id, start, { alone = false } = {}) {
+    if (keptStarts !== null) keptStarts.set(id, start);
+    else if (inMegapack || alone || typeof document === "undefined") start();
+    else startUnlessMegapack(id, start);
   }
 
   // lib/sudokupad.js
@@ -183,6 +258,45 @@ ${stack}`;
       ...off.map(({ label, why }) => `- ${label}: ${typeof why === "string" ? `SudokuPad has no ${why}` : withStack(String(why), why && why.stack).slice(0, REPORT_STACK_LIMIT)}`)
     ].join("\n");
     return `${REPORT_URL}?${new URLSearchParams({ title: `${name}: ${labels} off on SudokuPad ${shownVersion}`, body })}`;
+  }
+  function megapackReportUrl(megapack, { sudokupad, parts }) {
+    const shownVersion = sudokupad || "unknown";
+    const labelsOf = (off) => off.map((feature) => feature.label).join(", ");
+    const body = [
+      `Script: ${megapack.name} ${megapack.version}`,
+      `SudokuPad version: ${shownVersion}`,
+      "",
+      ...parts.flatMap(({ name, version, off }) => [
+        `Part: ${name} ${version}`,
+        ...off.map(({ label, why }) => `- ${label}: ${typeof why === "string" ? `SudokuPad has no ${why}` : withStack(String(why), why && why.stack).slice(0, REPORT_STACK_LIMIT)}`)
+      ])
+    ].join("\n");
+    const title = `${megapack.name}: ${parts.map(({ name, off }) => `${name} ${labelsOf(off)}`).join("; ")} off on SudokuPad ${shownVersion}`;
+    return `${REPORT_URL}?${new URLSearchParams({ title, body })}`;
+  }
+  var megapackParts = /* @__PURE__ */ new Map();
+  var megapackBar = null;
+  function showMegapackBar(doc, megapack) {
+    if (megapackBar) megapackBar.remove();
+    megapackBar = null;
+    const parts = [...megapackParts.values()].filter(({ shown }) => shown.length > 0);
+    if (parts.length === 0 || !doc.body) return;
+    const host = noticeHost(doc);
+    const bar = doc.createElement("div");
+    bar.setAttribute("data-script", megapack.script);
+    bar.style.cssText = NOTICE_BAR_CSS;
+    const text = doc.createElement("span");
+    text.textContent = `${megapack.name}: ${parts.map(({ name, shown }) => `${name} (${shown.map((reason) => reason.label).join(", ")})`).join(", ")} ${parts.length === 1 && parts[0].shown.length === 1 ? "is" : "are"} off because SudokuPad changed.`;
+    const update = noticeLink(doc, "Check for an update", installUrl(megapack.script));
+    const report = noticeLink(doc, "Report", megapackReportUrl(megapack, { sudokupad: parts[0].sudokupad, parts: parts.map(({ name, version, shown }) => ({ name, version, off: shown })) }));
+    const dismiss = dismissButton(doc);
+    dismiss.addEventListener("click", () => {
+      parts.forEach((part) => part.dismiss());
+      showMegapackBar(doc, megapack);
+    });
+    bar.append(text, update, report, dismiss);
+    host.append(bar);
+    megapackBar = bar;
   }
   var NOTICE_HOST_CSS = "position: fixed; left: 50%; bottom: 8px; transform: translateX(-50%); z-index: 10000; display: flex; flex-direction: column; gap: 4px; align-items: center;";
   var NOTICE_BAR_CSS = `display: flex; align-items: center; gap: 8px; padding: 6px 8px 6px 14px; border-radius: 6px; background: ${SUDOKUPAD_PURPLE}; color: #fff; font: 14px/1.3 sans-serif; box-shadow: 0 2px 6px rgba(0, 0, 0, .3);`;
@@ -261,6 +375,18 @@ ${stack}`;
       bar = null;
       const gone = dismissed();
       const shown = reasons.filter((reason) => !gone.includes(reason.name));
+      const megapack = megapackInfo();
+      if (megapack && megapack.script !== script) {
+        const dismissShown = () => {
+          dismissedHere.push(...shown.map((reason) => reason.name));
+          if (savesDismissals()) useStore(() => page.store.setData(dismissKey, { version: page.sudokupad, features: dismissed() }));
+          megapackParts.delete(script);
+        };
+        if (shown.length === 0) megapackParts.delete(script);
+        else megapackParts.set(script, { name, version, shown, sudokupad: page.sudokupad, dismiss: dismissShown });
+        showMegapackBar(page.doc, megapack);
+        return;
+      }
       if (shown.length === 0 || !page.doc.body) return;
       const { doc } = page;
       const host = noticeHost(doc);
@@ -361,7 +487,8 @@ ${stack}`;
         // that sends nothing (`stock.sudokupad(fn, false)`) leaves the original to run.
         wrap(owner, method, body) {
           const original = owner[method];
-          owner[method] = function(...args) {
+          owner[method] = /** @param {any[]} args SudokuPad's own arguments, passed on whole */
+          function(...args) {
             if (feature.off) return original.apply(this, args);
             let reached = false;
             let result;
@@ -1013,7 +1140,7 @@ ${stack}`;
     framework.showDialog({
       centerOverBoard,
       parts: [
-        { tag: "text", innerHTML: renderDialogTitle({ prefix, name }) },
+        { tag: "text", innerHTML: renderDialogTitle({ prefix, name, copyPaste: copyPaste !== false }) },
         { tag: "text", innerHTML: `<div class="${prefix}off-note" ${OFF_NOTE_ATTRIBUTE}></div>` },
         { tag: "text", innerHTML: `<div id="${bodyId}"></div>` },
         { tag: "options", options: buttons.map(({ content, handler }) => ({ tag: "button", content, handler })) },
@@ -1088,7 +1215,7 @@ ${stack}`;
     })
   });
   function offerWelcomeBar({ script, name, about, store, feature, settings, open }) {
-    if (feature.off || settings.off) return;
+    if (feature.off || settings.off || insideMegapack()) return;
     const key = `${script}${WELCOME_BAR_SUFFIX}`;
     if (store.getData(key) !== null || document.querySelector(`[${HIDDEN}]`)) return;
     feature.run(() => {
@@ -1465,6 +1592,7 @@ ${stack}`;
 
   // lib/grid-labels-marks.js
   var GRID_LABELS_GROUP_ID = "adjustable-grid-labels";
+  var GRID_LABELS_FRAME_ID = `${GRID_LABELS_GROUP_ID}-frame`;
   var GRID_LABELS_CLASS_PREFIX = `${GRID_LABELS_GROUP_ID}-`;
   var GRID_LABELS_BAND_CLASS = `${GRID_LABELS_CLASS_PREFIX}band`;
   var GRID_LABELS_NAME_CLASS = `${GRID_LABELS_CLASS_PREFIX}name`;
@@ -1922,7 +2050,10 @@ ${selectors.join(", ")} { stroke-width: ${size + weight}px !important; }` : "";
     copies.style.opacity = opacity;
   }
   var haloCopies = /* @__PURE__ */ new Map();
-  var wholeBoard = () => new Map(HALO_GROUPS.map((id) => [id, null]));
+  var wholeBoard = () => new Map(HALO_GROUPS.map(
+    /** @returns {[string, null]} */
+    (id) => [id, null]
+  ));
   function readCopy(text, shapes, copiedOver) {
     const shown = text.getClientRects().length > 0 && !(shapes && isCovered(
       /** @type {SVGGraphicsElement} */
@@ -1955,7 +2086,10 @@ ${selectors.join(", ")} { stroke-width: ${size + weight}px !important; }` : "";
       const texts = only ? [...only].filter((text) => source.contains(text)) : [...source.querySelectorAll("text")];
       const gone = only ? [...only].filter((text) => !texts.includes(text)) : [];
       const copiedOver = HALO_UNDER_GROUPS.includes(id);
-      reads.push({ id, source, copiedOver, gone, whole: !only, opacity: window.getComputedStyle(source).opacity, copies: texts.map((text) => [text, readCopy(text, mixed ? shapes : void 0, copiedOver)]) });
+      reads.push({ id, source, copiedOver, gone, whole: !only, opacity: window.getComputedStyle(source).opacity, copies: texts.map(
+        /** @returns {[Element, ShapedCopy | null]} */
+        (text) => [text, readCopy(text, mixed ? shapes : void 0, copiedOver)]
+      ) });
     }
     if (rebuilt) {
       layer?.remove();
@@ -1993,7 +2127,7 @@ ${selectors.join(", ")} { stroke-width: ${size + weight}px !important; }` : "";
         const entries = haloCopies.get(id) ?? /* @__PURE__ */ new Map();
         haloCopies.set(id, entries);
         for (const text of gone) dropCopies(entries, text);
-        for (const [text, copy] of copies) {
+        for (const [text, copy] of [...copies].reverse()) {
           const old = entries.get(text);
           if (!copy) {
             dropCopies(entries, text);
@@ -2229,7 +2363,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
   var MINIMAP_ROWS = `<div class="${CLASS_PREFIX}minimap-section">` + sectionTitle("Minimap") + optionRow(MINIMAP_OPTION) + `<small class="${CLASS_PREFIX}minimap-note" data-minimap-note></small>` + choiceRow(MINIMAP_CORNER, "Corner", "The map sits in this corner of the window. The top corners are below the top bar.", MINIMAP_CORNERS.map((corner) => [corner, MINIMAP_CORNER_LABELS[corner]])) + sliderRow(MINIMAP_SIZE, MINIMAP_SIZE_LABEL, "The map's longer side, in px. It shrinks to fit a small window.") + "</div>";
   var BOARD_TEXT_ROWS = sectionTitle("Board text") + `<div class="${CLASS_PREFIX}sample-holder"></div>` + sliderRow(MARK_HALO, MARK_HALO_LABEL, "An outline in SudokuPad's outline color behind every number on the board (givens, entered digits, center and corner marks, cage totals and the text of overlays and underlays), so they read on colored cells. While it is on, SudokuPad's own outline is off on that text. Larger sizes cost more on big puzzles.") + sliderRow(HALO_STRENGTH, HALO_STRENGTH_LABEL, "How solid the halo is. Lower is fainter.") + sliderRow(DIGIT_SIZE, "Digit size", "Bigger givens and entered digits. A custom puzzle font keeps its own size.") + sliderRow(CENTER_MARK_SIZE, "Center mark size", "Bigger center marks. A mark stops growing where it would run past its cell.") + sliderRow(CORNER_MARK_SIZE, "Corner mark size", "Bigger corner marks. They stay in their cell but may overlap each other or a center mark.") + sliderRow(MARK_WEIGHT, MARK_WEIGHT_LABEL, "Thicker center and corner marks, for a stream that makes thin text look stepped. Off leaves them as SudokuPad draws them. Givens and entered digits stay as they are.") + // The note explains the *.
   (SLOW_OPTIONS.length ? `<small class="${CLASS_PREFIX}slow-note">${SLOW_NOTE}</small>` : "");
-  var COLOR_PAGE_ROWS = sectionTitle("Color pages") + `<div class="${CLASS_PREFIX}option"><button type="button" data-color-page="add">Add color page</button> <button type="button" data-color-page="remove">Remove last added page</button><small>A page of nine more cell colors, after SudokuPad's three. Recolor a page with SudokuPad's Alt edit mode.</small></div>`;
+  var COLOR_PAGE_ROWS = sectionTitle("Color pages") + `<div class="${CLASS_PREFIX}option"><button type="button" data-color-page="add">Add color page</button> <button type="button" data-color-page="remove">Remove last added page</button><small>A page of nine more cell colors, after SudokuPad's three. Recolor a page with SudokuPad's Alt edit mode. Cells painted from a removed page turn gray, and adding the page again brings back its standard colors.</small></div>`;
   var dialogBody = () => layout(
     SWITCH_ROWS_TITLE + OPTIONS.filter((option) => option !== MINIMAP_OPTION).map(optionRow).join("") + MINIMAP_ROWS,
     BOARD_TEXT_ROWS + divider + COLOR_PAGE_ROWS
@@ -2508,7 +2642,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
         );
         const overBoard = target.closest?.(BOARD_SELECTOR);
         if (!overBoard && !target.closest?.(TOOL_BAR)) return;
-        if (scrollsUnder(event.target, overBoard ?? target.closest?.(TOOL_BAR))) return;
+        if (scrollsUnder(target, overBoard ?? target.closest?.(TOOL_BAR))) return;
         const delta = wheelDelta(event);
         if (delta === 0) return;
         if (event.shiftKey) {
@@ -2562,7 +2696,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
   }
 
   // src/ui-tweaks/ui-tweaks.js
-  var VERSION = "0.1.169";
+  var VERSION = "0.1.187";
   var pageSkips = {};
   var FEATURES = {
     saved: { label: "saved options", needs: { "Framework.getData": "function" } },
@@ -2611,7 +2745,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
     }
   };
   var scriptGuard = createGuard({ script: SCRIPT_ID, name: SCRIPT_NAME, version: VERSION, features: FEATURES });
-  onSudokuPad(() => runPage(scriptGuard, { version: VERSION, skips: pageSkips }));
+  launch(SCRIPT_ID, () => onSudokuPad(() => runPage(scriptGuard, { version: VERSION, skips: pageSkips })));
   return __toCommonJS(ui_tweaks_exports);
 })();
 

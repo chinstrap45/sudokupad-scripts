@@ -1,5 +1,5 @@
 /* global PuzzleLoader, PuzzleTools, SvgRenderer */
-import { onDocumentReady, onSudokuPad } from '../../lib/boot.js'
+import { launch, onDocumentReady, onSudokuPad } from '../../lib/boot.js'
 import { createGuard } from '../../lib/sudokupad.js'
 import { addSettingsEntry, SETTINGS_DIALOG_NEEDS } from '../../lib/settings-dialog.js'
 import { actionBarCss, offerWelcomeBar, showActionBar, welcomeBarFeature } from '../../lib/welcome-bar.js'
@@ -17,7 +17,7 @@ import { offerRestore, RESTORE_BAR_CLASS } from './restore-bar.js'
 import { addTopButton, TOP_BUTTON_CLASS } from './top-button.js'
 
 // GM_info is not granted, so the script cannot read @version; keep this equal to it.
-const VERSION = '0.1.78'
+const VERSION = '0.1.97'
 // A plain string constant on its own line, which guardId matches.
 const SCRIPT_ID = 'puzzle-history'
 const SCRIPT_NAME = 'Puzzle History'
@@ -113,14 +113,16 @@ function startBackups () {
   backup.run(() => window.setInterval(copyAndDraw, COPY_EVERY_MS))
 }
 
-// SudokuPad declares PuzzleLoader, PuzzleTools and SvgRenderer with `const`, so the guard is handed them.
-onSudokuPad(() => scriptGuard.start(startBackups, {
-  roots: () => ({
-    PuzzleLoader: typeof PuzzleLoader === 'undefined' ? undefined : PuzzleLoader,
-    PuzzleTools: typeof PuzzleTools === 'undefined' ? undefined : PuzzleTools,
-    SvgRenderer: typeof SvgRenderer === 'undefined' ? undefined : SvgRenderer
-  })
-}))
-// The header also matches Logic Masters, where this read is all the script does. It has no FEATURES entry: the guard watches SudokuPad's
-// internals and turns a part off with a notice for a SudokuPad change, and that site has neither.
-onDocumentReady(recordDifficulty)
+launch(SCRIPT_ID, () => {
+  // SudokuPad declares PuzzleLoader, PuzzleTools and SvgRenderer with `const`, so the guard is handed them.
+  onSudokuPad(() => scriptGuard.start(startBackups, {
+    roots: () => ({
+      PuzzleLoader: typeof PuzzleLoader === 'undefined' ? undefined : PuzzleLoader,
+      PuzzleTools: typeof PuzzleTools === 'undefined' ? undefined : PuzzleTools,
+      SvgRenderer: typeof SvgRenderer === 'undefined' ? undefined : SvgRenderer
+    })
+  }))
+  // The header also matches Logic Masters, where this read is all the script does. It has no FEATURES entry: the guard watches SudokuPad's
+  // internals and turns a part off with a notice for a SudokuPad change, and that site has neither.
+  onDocumentReady(recordDifficulty)
+})

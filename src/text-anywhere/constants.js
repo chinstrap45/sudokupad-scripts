@@ -24,6 +24,7 @@ export const NOTE_COLOR_COUNT = PEN_COLOR_NUMBERS.length
 export const DEFAULT_COLOR = 2
 export const DEFAULT_INK = '#525252'
 
+/** @param {number} n */
 export const colorVar = (n) => `--text-anywhere-color-${n}`
 
 // The page background, as SudokuPad's buttons use it behind their icons. Dark Page leaves it on the board's box and paints the page around it its own color, which it puts in
@@ -128,9 +129,11 @@ export const BACKGROUND_RADIUS = 0.3
 export const BOX_SHAPE_CSS = `padding: ${BACKGROUND_PAD_Y}em ${BACKGROUND_PAD_X}em; border-radius: ${BACKGROUND_RADIUS}em;`
 // An outline is the halo round a note's letters: how far it reaches past them, as a share of the text size. The settings dialog sets one for every note; a
 // note's own saved `outline` field is never read.
+/** @type {Record<string, number>} */
 export const OUTLINE_EM = { none: 0, thin: 0.07, medium: 0.14 }
 export const OUTLINES = Object.keys(OUTLINE_EM)
 export const DEFAULT_OUTLINE = 'medium'
+/** @type {Record<string, string>} */
 export const OUTLINE_LABELS = { none: 'None', thin: 'Thin', medium: 'Thick' }
 /** @param {any} saved */
 export const readOutline = (saved) => OUTLINES.includes(saved) ? saved : DEFAULT_OUTLINE

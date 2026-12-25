@@ -1,0 +1,88 @@
+// Two tabs of one puzzle: the notes follow the digits, the last tab to save wins, and no tab's notes are merged with another's (#2024).
+import { after, before, describe, it } from 'node:test'
+import assert from 'node:assert/strict'
+import * as textAnywhere from './text-anywhere-fixtures.mjs'
+import { flushSave } from '../all-scripts.mjs'
+import { settle } from '../settle.mjs'
+import { addPage, useBrowser } from '../session.mjs'
+import { boardState, enter, placeNote, restart } from '../board.mjs'
+
+const { CHANGES_PREFIX, SCRIPT_FILE, texts } = textAnywhere
+
+const browser = useBrowser()
+
+describe('Text Anywhere with two tabs of one puzzle (#2024)', { concurrency: false }, () => {
+  let context, a, b, errorsA, errorsB
+
+  const shown = (page, want) => settle(() => texts(page), want)
+  const savedChanges = async (page) => JSON.stringify(await page.evaluate((key) => Framework.getData(key), CHANGES_PREFIX + await textAnywhere.puzzleKey(page)))
+
+  before(async () => {
+    ;({ context, p: a, errors: errorsA } = await textAnywhere.open(browser()))
+    await restart(a)
+    await textAnywhere.forgetNotes(a)
+    await textAnywhere.reloadOnTextAnywhere(a)
+  })
+  after(async () => { await context.close() })
+
+  it('a tab that reloads after an older tab added a note shows its own notes with its digits, and Undo and Redo step through them', async () => {
+    await placeNote(a, [1.5, 1.5], 'start')
+    ;({ p: b, errors: errorsB } = await addPage(context, [SCRIPT_FILE]))
+    await b.locator(textAnywhere.TOOL_BUTTON).waitFor({ state: 'visible' })
+    await b.bringToFront()
+    assert.deepEqual(await texts(b), ['start'], 'tab B opens with the first note')
+    await placeNote(b, [3.5, 1.5], 'B1')
+    await placeNote(b, [5.5, 1.5], 'B2')
+    await b.click('#control-normal')
+    await enter(b, 0, 0, '5')
+    await a.bringToFront()
+    await placeNote(a, [7.5, 1.5], 'A2')
+    assert.deepEqual(await texts(a), ['start', 'A2'])
+    // SudokuPad saves a move's progress after a delay; the older tab's has landed, so the reloading tab's save at unload differs from what is stored and is a save.
+    await flushSave(a)
+    await b.bringToFront()
+    const digits = await boardState(b)
+    await textAnywhere.reloadOnTextAnywhere(b)
+    assert.equal(await boardState(b), digits, 'tab B keeps its digit')
+    assert.deepEqual(await texts(b), ['start', 'B1', 'B2'], 'and its notes')
+    // The older tab's progress save can come late, over the reloaded tab's.
+    await flushSave(a)
+    await b.click('#control-undo')
+    await b.click('#control-undo')
+    assert.deepEqual(await shown(b, ['start', 'B1']), ['start', 'B1'], 'two Undos take the digit and B2 back')
+    const record = await savedChanges(b)
+    assert.equal(record.includes('B1') && !record.includes('A2'), true, 'the saved note history is the reloaded tab\'s, not the older tab\'s')
+    await b.click('#control-undo')
+    assert.deepEqual(await shown(b, ['start']), ['start'], 'and B1')
+    await b.click('#control-redo')
+    await b.click('#control-redo')
+    assert.deepEqual(await shown(b, ['start', 'B1', 'B2']), ['start', 'B1', 'B2'], 'Redo brings them back in order')
+  })
+
+  it('SudokuPad saving its progress after a digit writes no notes when the store already holds them', async () => {
+    await flushSave(b)
+    await b.evaluate(() => {
+      const w = /** @type {any} */ (window)
+      w.writesOfNotes = 0
+      const setItem = window.Storage.prototype.setItem
+      w.restoreSetItem = () => { window.Storage.prototype.setItem = setItem }
+      window.Storage.prototype.setItem = function (key, value) {
+        if (/TextAnywhere_(notes|changes)_/.test(String(key))) w.writesOfNotes++
+        return setItem.call(this, key, value)
+      }
+    })
+    try {
+      await enter(b, 0, 1, '6')
+      await flushSave(b)
+      await textAnywhere.frames(b)
+      assert.equal(await b.evaluate(() => /** @type {any} */ (window).writesOfNotes), 0, 'a digit and a save of the progress wrote no note data')
+    } finally {
+      await b.evaluate(() => /** @type {any} */ (window).restoreSetItem())
+    }
+  })
+
+  it('leaves no page error', () => {
+    assert.deepEqual(errorsA, [])
+    assert.deepEqual(errorsB, [])
+  })
+})

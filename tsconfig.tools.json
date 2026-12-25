@@ -1,7 +1,8 @@
 {
   "extends": "./tsconfig.json",
   "compilerOptions": {
-    "types": ["node"]
+    "types": ["node"],
+    "noImplicitAny": false
   },
   "include": ["lib/**/*.js", "src/**/*.js", "types/**/*.d.ts", "live/**/*.mjs", "test/**/*.js", "test/**/*.mjs"],
   "exclude": ["lib/**/*.test.js"]

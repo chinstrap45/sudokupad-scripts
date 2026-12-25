@@ -10,6 +10,10 @@ export function darkPage () {
 }
 
 // SudokuPad's `clearAllLayers` on a puzzle load empties the group but leaves it in place; it is made again if anything removed it.
+/**
+ * @param {SVGSVGElement} svg
+ * @returns {SVGGraphicsElement}
+ */
 export function labelGroup (svg) {
   /** @type {Element | null} */
   let group = document.getElementById(GROUP_ID)
@@ -19,16 +23,18 @@ export function labelGroup (svg) {
     group.id = GROUP_ID
     svg.appendChild(group)
   }
-  return group
+  return /** @type {SVGGraphicsElement} */ (group)
 }
 
 // What the puzzle draws in the board SVG, as boxes in board units: not the solver's marks, the script's group or SudokuPad's own (hidden) row and column labels. A
 // board with no screen matrix (not rendered) reads as nothing drawn, and a child with none is left out.
+/** @param {{ children: Iterable<Element>, getScreenCTM: () => { inverse: () => { multiply: (matrix: DOMMatrix) => DOMMatrix } } | null }} svg the board's SVG, or a stand-in that has these two members */
 export function drawnBoxes (svg) {
   const toBoard = svg.getScreenCTM()?.inverse()
   if (!toBoard) return []
   const skipped = [GROUP_ID, FRAME_ID, SUDOKUPAD_LABELS_ID, ...SOLVER_LAYER_IDS]
-  return [...svg.children].filter((child) => !skipped.includes(child.id) && typeof child.getBBox === 'function').flatMap((child) => {
+  // Not every child is graphics: the filter below drops one with no `getBBox`.
+  return /** @type {SVGGraphicsElement[]} */ ([...svg.children]).filter((child) => !skipped.includes(child.id) && typeof child.getBBox === 'function').flatMap((child) => {
     const { x, y, width, height } = child.getBBox()
     const own = child.getScreenCTM()
     if (!own) return []
@@ -42,6 +48,7 @@ export function drawnBoxes (svg) {
 
 // Half the width of the puzzle's outer border, in board units: the widest stroke SudokuPad draws in its grid layer, which is the box's border, centred on the grid's
 // edge.
+/** @param {SVGSVGElement} svg */
 export function halfOuterBorder (svg) {
   const widths = [...(svg.querySelector('#cell-grids')?.querySelectorAll('[stroke-width]') ?? [])].map((element) => Number.parseFloat(element.getAttribute('stroke-width') ?? ''))
   return Math.max(0, ...widths.filter(Number.isFinite)) / 2

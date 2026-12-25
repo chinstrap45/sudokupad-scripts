@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Text Anywhere
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.46.206
+// @version      0.46.232
 // @author       ChinStrap
 // @description  Type notes on the board or beside it, such as cage sums. Each puzzle keeps its own notes.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/text-anywhere.html
@@ -127,7 +127,9 @@ var __exports = (() => {
     lockedAxis: () => lockedAxis,
     lookTarget: () => lookTarget,
     newNoteWidth: () => newNoteWidth,
+    nextNoteStep: () => nextNoteStep,
     nextNoteWidth: () => nextNoteWidth,
+    nextWidthRange: () => nextWidthRange,
     noteAtPoint: () => noteAtPoint,
     noteBackdrop: () => noteBackdrop,
     noteBox: () => noteBox,
@@ -188,8 +190,96 @@ var __exports = (() => {
     unapplyChange: () => unapplyChange,
     viewShift: () => viewShift,
     wantsTextTool: () => wantsTextTool,
+    widthRange: () => widthRange,
     withNewKeys: () => withNewKeys
   });
+
+  // lib/separate-copy.js
+  var NOTE_KEY = "puzzle-megapack-parts";
+  var PARTS_ATTRIBUTE = "data-megapack-parts";
+  var RUNNING_ATTRIBUTE = "data-separate-running";
+  var IDLE_ATTRIBUTE = "data-separate-idle";
+  var idsOn = (root, attribute) => {
+    const value = root.getAttribute(attribute);
+    return typeof value === "string" ? value.split(" ").filter(Boolean) : [];
+  };
+  function addId(root, attribute, id) {
+    const ids = idsOn(root, attribute);
+    if (!ids.includes(id)) root.setAttribute(attribute, [...ids, id].join(" "));
+  }
+  function pageStorage() {
+    try {
+      return window.localStorage;
+    } catch {
+      return null;
+    }
+  }
+  function readPartsNote(storage) {
+    try {
+      const note = JSON.parse(storage?.getItem(NOTE_KEY) ?? "null");
+      return Array.isArray(note) ? note.filter((id) => typeof id === "string") : [];
+    } catch {
+      return [];
+    }
+  }
+  function writePartsNote(storage, ids) {
+    try {
+      storage?.setItem(NOTE_KEY, JSON.stringify(ids));
+    } catch {
+    }
+  }
+  var hasRoot = (doc) => typeof doc.documentElement?.getAttribute === "function";
+  function withRoot(doc, then) {
+    if (hasRoot(doc)) return then(doc.documentElement);
+    if (typeof MutationObserver === "undefined") return;
+    const rootWatch = new MutationObserver(() => {
+      if (!hasRoot(doc)) return;
+      rootWatch.disconnect();
+      then(doc.documentElement);
+    });
+    rootWatch.observe(doc, { childList: true });
+  }
+  function startUnlessMegapack(id, start, { doc = document, storage = pageStorage() } = {}) {
+    if (!hasRoot(doc) && typeof MutationObserver === "undefined") return start();
+    withRoot(doc, (root) => {
+      const run = () => {
+        addId(root, RUNNING_ATTRIBUTE, id);
+        return start();
+      };
+      const megapackRuns = () => idsOn(root, PARTS_ATTRIBUTE).includes(id);
+      if (megapackRuns()) return addId(root, IDLE_ATTRIBUTE, id);
+      if (!readPartsNote(storage).includes(id)) return run();
+      const decide = () => {
+        if (megapackRuns()) return addId(root, IDLE_ATTRIBUTE, id);
+        writePartsNote(storage, readPartsNote(storage).filter((other) => other !== id));
+        run();
+      };
+      if (doc.readyState !== "loading") decide();
+      else doc.addEventListener("DOMContentLoaded", decide, { once: true });
+    });
+  }
+
+  // lib/boot.js
+  function inBrowser(start) {
+    if (typeof document !== "undefined") start();
+  }
+  function onSudokuPad(start) {
+    inBrowser(() => {
+      if (typeof Framework !== "undefined") return start();
+      document.addEventListener("DOMContentLoaded", () => {
+        if (typeof Framework !== "undefined") start();
+      }, { once: true });
+    });
+  }
+  var keptStarts = null;
+  var inMegapack = false;
+  var namedMegapack = null;
+  var megapackInfo = () => namedMegapack;
+  function launch(id, start, { alone = false } = {}) {
+    if (keptStarts !== null) keptStarts.set(id, start);
+    else if (inMegapack || alone || typeof document === "undefined") start();
+    else startUnlessMegapack(id, start);
+  }
 
   // lib/sudokupad.js
   var NOTICE_HOST_ID = "sudokupad-scripts-notices";
@@ -257,6 +347,45 @@ ${stack}`;
       ...off.map(({ label, why }) => `- ${label}: ${typeof why === "string" ? `SudokuPad has no ${why}` : withStack(String(why), why && why.stack).slice(0, REPORT_STACK_LIMIT)}`)
     ].join("\n");
     return `${REPORT_URL}?${new URLSearchParams({ title: `${name}: ${labels} off on SudokuPad ${shownVersion}`, body })}`;
+  }
+  function megapackReportUrl(megapack, { sudokupad, parts }) {
+    const shownVersion = sudokupad || "unknown";
+    const labelsOf = (off) => off.map((feature) => feature.label).join(", ");
+    const body = [
+      `Script: ${megapack.name} ${megapack.version}`,
+      `SudokuPad version: ${shownVersion}`,
+      "",
+      ...parts.flatMap(({ name, version, off }) => [
+        `Part: ${name} ${version}`,
+        ...off.map(({ label, why }) => `- ${label}: ${typeof why === "string" ? `SudokuPad has no ${why}` : withStack(String(why), why && why.stack).slice(0, REPORT_STACK_LIMIT)}`)
+      ])
+    ].join("\n");
+    const title = `${megapack.name}: ${parts.map(({ name, off }) => `${name} ${labelsOf(off)}`).join("; ")} off on SudokuPad ${shownVersion}`;
+    return `${REPORT_URL}?${new URLSearchParams({ title, body })}`;
+  }
+  var megapackParts = /* @__PURE__ */ new Map();
+  var megapackBar = null;
+  function showMegapackBar(doc, megapack) {
+    if (megapackBar) megapackBar.remove();
+    megapackBar = null;
+    const parts = [...megapackParts.values()].filter(({ shown }) => shown.length > 0);
+    if (parts.length === 0 || !doc.body) return;
+    const host = noticeHost(doc);
+    const bar = doc.createElement("div");
+    bar.setAttribute("data-script", megapack.script);
+    bar.style.cssText = NOTICE_BAR_CSS;
+    const text = doc.createElement("span");
+    text.textContent = `${megapack.name}: ${parts.map(({ name, shown }) => `${name} (${shown.map((reason) => reason.label).join(", ")})`).join(", ")} ${parts.length === 1 && parts[0].shown.length === 1 ? "is" : "are"} off because SudokuPad changed.`;
+    const update = noticeLink(doc, "Check for an update", installUrl(megapack.script));
+    const report = noticeLink(doc, "Report", megapackReportUrl(megapack, { sudokupad: parts[0].sudokupad, parts: parts.map(({ name, version, shown }) => ({ name, version, off: shown })) }));
+    const dismiss = dismissButton(doc);
+    dismiss.addEventListener("click", () => {
+      parts.forEach((part) => part.dismiss());
+      showMegapackBar(doc, megapack);
+    });
+    bar.append(text, update, report, dismiss);
+    host.append(bar);
+    megapackBar = bar;
   }
   var NOTICE_HOST_CSS = "position: fixed; left: 50%; bottom: 8px; transform: translateX(-50%); z-index: 10000; display: flex; flex-direction: column; gap: 4px; align-items: center;";
   var NOTICE_BAR_CSS = `display: flex; align-items: center; gap: 8px; padding: 6px 8px 6px 14px; border-radius: 6px; background: ${SUDOKUPAD_PURPLE}; color: #fff; font: 14px/1.3 sans-serif; box-shadow: 0 2px 6px rgba(0, 0, 0, .3);`;
@@ -335,6 +464,18 @@ ${stack}`;
       bar = null;
       const gone = dismissed();
       const shown = reasons.filter((reason) => !gone.includes(reason.name));
+      const megapack = megapackInfo();
+      if (megapack && megapack.script !== script) {
+        const dismissShown = () => {
+          dismissedHere.push(...shown.map((reason) => reason.name));
+          if (savesDismissals()) useStore(() => page.store.setData(dismissKey, { version: page.sudokupad, features: dismissed() }));
+          megapackParts.delete(script);
+        };
+        if (shown.length === 0) megapackParts.delete(script);
+        else megapackParts.set(script, { name, version, shown, sudokupad: page.sudokupad, dismiss: dismissShown });
+        showMegapackBar(page.doc, megapack);
+        return;
+      }
       if (shown.length === 0 || !page.doc.body) return;
       const { doc } = page;
       const host = noticeHost(doc);
@@ -435,7 +576,8 @@ ${stack}`;
         // that sends nothing (`stock.sudokupad(fn, false)`) leaves the original to run.
         wrap(owner, method, body) {
           const original = owner[method];
-          owner[method] = function(...args) {
+          owner[method] = /** @param {any[]} args SudokuPad's own arguments, passed on whole */
+          function(...args) {
             if (feature.off) return original.apply(this, args);
             let reached = false;
             let result;
@@ -544,19 +686,6 @@ ${stack}`;
     return { features: guarded, get off() {
       return reasons.map((reason) => reason.label);
     }, offNote, onOff, probe, start, catchStartup, storeFor, dialogsFor };
-  }
-
-  // lib/boot.js
-  function inBrowser(start) {
-    if (typeof document !== "undefined") start();
-  }
-  function onSudokuPad(start) {
-    inBrowser(() => {
-      if (typeof Framework !== "undefined") return start();
-      document.addEventListener("DOMContentLoaded", () => {
-        if (typeof Framework !== "undefined") start();
-      }, { once: true });
-    });
   }
 
   // lib/basics.js
@@ -1114,7 +1243,7 @@ ${stack}`;
     framework.showDialog({
       centerOverBoard,
       parts: [
-        { tag: "text", innerHTML: renderDialogTitle({ prefix, name }) },
+        { tag: "text", innerHTML: renderDialogTitle({ prefix, name, copyPaste: copyPaste !== false }) },
         { tag: "text", innerHTML: `<div class="${prefix}off-note" ${OFF_NOTE_ATTRIBUTE}></div>` },
         { tag: "text", innerHTML: `<div id="${bodyId}"></div>` },
         { tag: "options", options: buttons.map(({ content, handler }) => ({ tag: "button", content, handler })) },
@@ -1598,7 +1727,8 @@ ${stack}`;
     };
     function read(at, stop) {
       const key = `${stop}@${at}`;
-      if (memo.has(key)) return memo.get(key);
+      const known = memo.get(key);
+      if (known) return known;
       const runs = [];
       let i = at;
       let result = null;
@@ -1704,7 +1834,10 @@ ${stack}`;
   var parsedTexts = /* @__PURE__ */ new Map();
   function parsedText(text) {
     if (!parsedTexts.has(text)) parsedTexts.set(text, parseMarkdown(text));
-    return parsedTexts.get(text);
+    return (
+      /** @type {Run[][]} */
+      parsedTexts.get(text)
+    );
   }
   var shownLength = (runs) => runs.reduce((sum, run) => sum + run.text.length, 0);
   function lineChars(runs) {
@@ -2023,7 +2156,7 @@ ${stack}`;
       return `${em(reach * Math.cos(angle))}em ${em(reach * Math.sin(angle))}em 0 ${color}`;
     }).join(", ");
   }
-  var noteBackdrop = (middle, board) => inBox(middle, board) ? PAGE_BACKGROUND : MARGIN_COLOR;
+  var noteBackdrop = (middle, lit) => inBox(middle, lit) ? PAGE_BACKGROUND : MARGIN_COLOR;
   var MIN_CONTRAST = 4.5;
   function readableShade(own, behind) {
     const [ink, ground] = [own, behind].map(parseColor);
@@ -2063,7 +2196,7 @@ ${stack}`;
   var readBoxColor = (saved) => Object.hasOwn(BOX_PRESETS, saved) ? saved : savedHex(saved) ?? DEFAULT_BOX_COLOR;
   var boxChoice = (setting) => Object.hasOwn(BOX_PRESETS, setting) ? setting : BOX_CUSTOM;
   var BOX_FILLS = {
-    page: (noteColor, backdrop) => backdrop,
+    page: (_noteColor, backdrop) => backdrop,
     white: () => BOX_WHITE,
     yellow: () => BOX_YELLOW,
     tint: (noteColor) => `color-mix(in srgb, ${noteColor} ${BOX_TINT_PERCENT}%, ${PAGE_BACKGROUND})`
@@ -2104,16 +2237,36 @@ ${stack}`;
   var TEXT_SIZE_PER_WIDTH = 2;
   var TEXT_SIZE_BASE = 8;
   var textSizeFor = (width) => TEXT_SIZE_PER_WIDTH * width + TEXT_SIZE_BASE;
-  var sizeStep = (width, direction) => steppedSlider(WIDTH_RANGE, width, direction);
   var REFERENCE_GRID = 9;
-  var gridScaledWidth = (width, ratio) => {
-    const stepped = Math.round(widthFor(textSizeFor(width) * ratio) / WIDTH_STEP) * WIDTH_STEP;
-    return Math.min(MAX_WIDTH, Math.max(MIN_WIDTH, stepped));
-  };
   var gridRatio = (gridSize) => (gridSize > 0 ? gridSize : REFERENCE_GRID) / REFERENCE_GRID;
-  var newNoteWidth = (width, gridSize) => gridScaledWidth(width, gridRatio(gridSize));
-  var nextNoteWidth = (noteWidth, gridSize) => gridScaledWidth(noteWidth, 1 / gridRatio(gridSize));
-  var steppedNote = (note, direction) => ({ ...note, size: textSizeFor(sizeStep(widthFor(note.size), direction)) });
+  function widthRange(gridSize) {
+    const ratio = gridRatio(gridSize);
+    const wholeSize = (size) => Math.floor(size * ratio + 1e-9);
+    return {
+      min: ratio < 1 ? widthFor(wholeSize(textSizeFor(MIN_WIDTH))) : MIN_WIDTH,
+      max: ratio > 1 ? widthFor(wholeSize(textSizeFor(MAX_WIDTH))) : MAX_WIDTH,
+      step: WIDTH_STEP
+    };
+  }
+  var sizeStep = (width, direction, gridSize = REFERENCE_GRID) => steppedSlider(widthRange(gridSize), width, direction);
+  var snapped = ({ min, max, step }, width) => Math.min(max, Math.max(min, min + Math.round((width - min) / step) * step));
+  var gridScaledWidth = (width, ratio, gridSize) => snapped(widthRange(gridSize), widthFor(textSizeFor(width) * ratio));
+  var newNoteWidth = (width, gridSize) => gridScaledWidth(width, gridRatio(gridSize), gridSize);
+  var nextNoteWidth = (noteWidth, gridSize) => gridScaledWidth(noteWidth, 1 / gridRatio(gridSize), REFERENCE_GRID);
+  function nextWidthRange(gridSize) {
+    const { min, max, step } = widthRange(gridSize);
+    return { min: Math.max(min, newNoteWidth(MIN_WIDTH, gridSize)), max: Math.min(max, newNoteWidth(MAX_WIDTH, gridSize)), step };
+  }
+  function nextNoteStep(width, direction, gridSize) {
+    const range = nextWidthRange(gridSize);
+    const shown = (value) => Math.min(range.max, Math.max(range.min, newNoteWidth(nextNoteWidth(value, gridSize), gridSize)));
+    const from = shown(width);
+    for (let next = width + direction * range.step; next >= range.min - range.step && next <= range.max + range.step; next += direction * range.step) {
+      if (shown(next) !== from) return shown(next);
+    }
+    return from;
+  }
+  var steppedNote = (note, direction, gridSize) => ({ ...note, size: textSizeFor(sizeStep(widthFor(note.size), direction, gridSize)) });
   var widthFor = (size) => (size - TEXT_SIZE_BASE) / TEXT_SIZE_PER_WIDTH;
   var noteOpacityPercent = (note) => note.opacity ?? DEFAULT_OPACITY;
   var noteOpacity = (note) => noteOpacityPercent(note) / 100;
@@ -2157,7 +2310,13 @@ ${stack}`;
   };
   var NOTE_PRESETS = [PEN_PRESET, ...PAGE_PRESETS, SUDOKUPAD_PRESET];
   var copiedPenColors = (readPen) => Object.fromEntries(PEN_COLOR_NUMBERS.map((n) => [n, hexColor(readPen(n)) ?? SUDOKUPAD_PEN_COLORS[n]]));
-  var penColorSet = (readPen) => ({ colors: copiedPenColors(readPen), preset: PEN_PRESET, missing: [], fromPreset: null });
+  var penColorSet = (readPen) => ({ colors: copiedPenColors(readPen), preset: PEN_PRESET, missing: (
+    /** @type {number[]} */
+    []
+  ), fromPreset: (
+    /** @type {string | null} */
+    null
+  ) });
   var readNoteColorSet = (saved) => savedColorSet(saved, NOTE_PRESETS);
   var dialogPalette = (presetsOff) => presetsOff ? { pages: [], note: "" } : readPalettePages(SCRIPT_ID);
   var presetOptions = (pageCount) => [PEN_PRESET, ...paletteOptions(pageCount)];
@@ -2179,8 +2338,14 @@ ${stack}`;
     if (sameValue(value, row.fallback) && store.getData(oldKey(row.key)) !== null) store.setData(row.key, value);
     else saveRow(store, row, value);
   }
-  var readLooks = (store, looks = LOOKS) => readTable(looks, store);
-  var dialogDefaults = () => tableDefaults(LOOKS);
+  var readLooks = (store, looks = LOOKS) => (
+    /** @type {import('./types.js').NoteLooks} */
+    readTable(looks, store)
+  );
+  var dialogDefaults = () => (
+    /** @type {import('./types.js').NoteLooks} */
+    tableDefaults(LOOKS)
+  );
   var READERS = { [COLORS_KEY]: (data) => pastedColorSet(data, NOTE_PRESETS), ...pasteReaders(LOOKS) };
   var copiedSettings = (store, looks = LOOKS) => copiedSettingsWithColors(looks, store, COLORS_KEY, NOTE_PRESETS);
 
@@ -2352,7 +2517,10 @@ ${stack}`;
       positions = [];
       for (let i = 0; i < stack.length; i++) if (isUndoMark(stack[i], pen)) positions.push(i);
       length = stack.length;
-      if (changesStale) markChanges = positions.map(() => []);
+      if (changesStale) markChanges = positions.map(() => (
+        /** @type {UndoChange} */
+        []
+      ));
       changesStale = false;
       applied = Math.min(positions.length, markChanges.length);
       const restored = stack.length > 0 ? beforeRestart : null;
@@ -2414,6 +2582,14 @@ ${stack}`;
       items = loaded.slice();
       expected = null;
     }
+    const someState = (test) => {
+      let shown = startSet;
+      for (let j = 0; ; j++) {
+        if (test(shown)) return true;
+        if (j >= markChanges.length) return false;
+        shown = applyChange(shown, markChanges[j]);
+      }
+    };
     return {
       shown: () => items,
       rebuild,
@@ -2425,11 +2601,16 @@ ${stack}`;
       },
       rebuildDue: () => rebuildDue,
       // The change the next mark on the stack carries, and the notes it leaves: `notes` already hold it.
+      /**
+       * @param {Entry[]} notes
+       * @param {UndoChange} change
+       */
       expectMark(notes, change) {
         expected = change;
         items = notes.slice();
       },
       // An edit with no mark: what is shown becomes `notes`, and the starting set is what they were before every mark applied.
+      /** @param {Entry[]} notes */
       unmarkedEdit(notes) {
         endRestart();
         items = notes.slice();
@@ -2438,14 +2619,14 @@ ${stack}`;
         startSet = before;
       },
       // Whether `notes` are the starting set with the first j changes applied, for some j. Notes something else saved (an older Text Anywhere, a planted value) are not.
-      describes(notes) {
-        let shown = startSet;
-        for (let j = 0; ; j++) {
-          if (sameItems(shown, notes)) return true;
-          if (j >= markChanges.length) return false;
-          shown = applyChange(shown, markChanges[j]);
-        }
-      },
+      /** @param {Entry[]} notes */
+      describes: (notes) => someState((shown) => sameItems(shown, notes)),
+      // Whether `notes` are one of those states with one note added, removed or changed: the open note saved while it is typed in (`saveOpenNote`), which no mark describes yet.
+      /** @param {Entry[]} notes */
+      describesWithOneNoteEdit: (notes) => someState((shown) => oneNoteApart(shown, notes)),
+      // The same, against the notes shown now, which `rebuild` has made the state the stack is at.
+      /** @param {Entry[]} notes */
+      shownWithOneNoteEdit: (notes) => oneNoteApart(items, notes),
       // Restart empties SudokuPad's stack and the starting set. The changes stay, and what was shown waits for the Undo after Restart, which loads the old stack back.
       // A second Restart with no mark or edit since the first keeps what the first set aside: SudokuPad still holds the board from before the first, and the starting set
       // now is the empty one the first left.
@@ -2457,6 +2638,10 @@ ${stack}`;
       snapshot: () => ({ start: startSet.map(plainItem), changes: markChanges })
     };
   }
+  var oneNoteApart = (a, b) => {
+    const change = diffItems(a, b);
+    return change.length === 1 && change[0].removed.length <= 1 && change[0].added.length <= 1;
+  };
   var isSplice = (splice) => splice !== null && typeof splice === "object" && Number.isInteger(splice.at) && splice.at >= 0 && Array.isArray(splice.removed) && Array.isArray(splice.added);
   function readChanges(saved) {
     if (saved === null || saved === void 0) return null;
@@ -2495,7 +2680,7 @@ ${stack}`;
     if (store.getData(notesKey(key)) == null && store.getData(changesKey(key)) == null) store.setData(INDEX_KEY, readKeptIndex(store, NOTES_INDEX).filter((k) => k !== key));
   }
   function saveNotesTo(store, key, notes, kept = []) {
-    const entries = notes.concat(kept);
+    const entries = [...notes, ...kept];
     if (entries.length > 0) {
       saveIndexed(store, NOTES_INDEX, key, entries);
       return;
@@ -2529,15 +2714,16 @@ ${stack}`;
         report(`Text Anywhere could not remove the notes an earlier version kept for Restart: ${err.message}`);
       }
     }
-    function touchOpened(loaded) {
+    function touchOpened(loaded, puzzle) {
       if (loaded.notes.length + loaded.kept.length === 0) return;
       try {
-        if (store.getData(INDEX_KEY) !== null) moveIndexed(store, NOTES_INDEX, readKeptIndex(store, NOTES_INDEX), key);
+        if (store.getData(INDEX_KEY) !== null) moveIndexed(store, NOTES_INDEX, readKeptIndex(store, NOTES_INDEX), puzzle);
       } catch (err) {
         report(`Text Anywhere could not keep this puzzle's notes among the ${KEPT_PUZZLES} kept: ${err.message}`);
       }
     }
     return {
+      /** @param {string} puzzle */
       load(puzzle) {
         key = puzzle;
         dropLeftoverRestarted();
@@ -2546,9 +2732,10 @@ ${stack}`;
         savable = loaded.unreadable === void 0;
         if (!savable) report(UNSAVABLE_MESSAGE, `unsavable ${key}`);
         reportKept();
-        touchOpened(loaded);
+        touchOpened(loaded, puzzle);
         return loaded.notes;
       },
+      /** @param {TextNote[]} notes */
       save(notes) {
         if (key === null) return;
         reportKept();
@@ -2574,6 +2761,7 @@ ${stack}`;
           return null;
         }
       },
+      /** @param {{ start: unknown[], changes: UndoChange[] }} record */
       saveChanges(record) {
         if (key === null) return;
         try {
@@ -2603,6 +2791,7 @@ ${stack}`;
   function noteHold() {
     let held = null;
     return {
+      /** @param {TextNote[]} notes */
       start(notes) {
         held ??= notes.slice();
       },
@@ -2613,7 +2802,8 @@ ${stack}`;
       },
       drop() {
         held = null;
-      }
+      },
+      active: () => held !== null
     };
   }
   var notesAfterClose = (notes, index, note, text) => {
@@ -2664,6 +2854,13 @@ ${stack}`;
     });
   }
 
+  // lib/grid-labels-marks.js
+  var GRID_LABELS_GROUP_ID = "adjustable-grid-labels";
+  var GRID_LABELS_FRAME_ID = `${GRID_LABELS_GROUP_ID}-frame`;
+  var GRID_LABELS_CLASS_PREFIX = `${GRID_LABELS_GROUP_ID}-`;
+  var GRID_LABELS_BAND_CLASS = `${GRID_LABELS_CLASS_PREFIX}band`;
+  var GRID_LABELS_NAME_CLASS = `${GRID_LABELS_CLASS_PREFIX}name`;
+
   // src/text-anywhere/page.js
   var boardSvg = () => Framework.app.svgRenderer.getElem();
   var ABOVE_NOTES = `.dialog-overlay, #appmenu, [role="menu"], #${NOTICE_HOST_ID}`;
@@ -2701,12 +2898,18 @@ ${stack}`;
       return [p.x, p.y];
     };
     const { left, top, right, bottom } = svg.getBoundingClientRect();
-    return { box: { left, top, right, bottom }, toBoard: through(ctm.inverse()), toScreen: through(ctm), scale: ctm.a, matrix: [ctm.a, ctm.b, ctm.c, ctm.d, ctm.e, ctm.f] };
+    return { box: { left, top, right, bottom }, lit: litBox() ?? { left, top, right, bottom }, toBoard: through(ctm.inverse()), toScreen: through(ctm), scale: ctm.a, matrix: [ctm.a, ctm.b, ctm.c, ctm.d, ctm.e, ctm.f] };
+  }
+  function litBox() {
+    const frame = document.getElementById(GRID_LABELS_FRAME_ID);
+    if (!frame) return null;
+    const { left, top, right, bottom } = frame.getBoundingClientRect();
+    return { left, top, right, bottom };
   }
   function applyNoteStyle(element, style) {
     for (const [name, value] of Object.entries(style)) {
       if (name.startsWith("--")) element.style.setProperty(name, value);
-      else element.style[name] = value;
+      else Object.assign(element.style, { [name]: value });
     }
   }
   var NOTE_ELEMENT = /* @__PURE__ */ Symbol("note element");
@@ -3001,7 +3204,7 @@ ${stack}`;
       return color;
     };
     const forgetPenColors = () => penColors.clear();
-    const backdropOf = (note, map, offset = [0, 0]) => noteBackdrop(noteMiddle(note, map, state.look.outline).map((v, i) => v + offset[i]), map.box);
+    const backdropOf = (note, map, offset = [0, 0]) => noteBackdrop(noteMiddle(note, map, state.look.outline).map((v, i) => v + offset[i]), map.lit);
     function noteInk(note, backdrop) {
       const css = noteColorCss(note.color);
       if (backdrop !== MARGIN_COLOR) return css;
@@ -3016,7 +3219,7 @@ ${stack}`;
     function shadeKey() {
       const page = darkPageColor();
       if (!page) return "";
-      return JSON.stringify([page, state.colorSet?.colors ?? PEN_COLOR_NUMBERS.map(penColor)]);
+      return JSON.stringify([page, litBox(), state.colorSet?.colors ?? PEN_COLOR_NUMBERS.map(penColor)]);
     }
     function styleNote(element, note, map) {
       const backdrop = backdropOf(note, map);
@@ -3159,7 +3362,7 @@ ${stack}`;
 
   // src/text-anywhere/looks.js
   var SLIDER_LOOKS = {
-    [SIZE_SLIDER]: { name: "width", shown: "sizeShown", label: SIZE_LABEL, range: WIDTH_RANGE, read: readWidth, change: (value) => (note) => ({ ...note, size: textSizeFor(value) }) },
+    [SIZE_SLIDER]: { name: "width", shown: "sizeShown", label: SIZE_LABEL, range: WIDTH_RANGE, read: readWidth, fromPanel: (value) => sizeStep(value, 0, boardSize()), change: (value) => (note) => ({ ...note, size: textSizeFor(value) }) },
     [OPACITY_SLIDER]: { name: "opacity", shown: "opacityShown", label: OPACITY_LABEL, range: OPACITY_RANGE, read: readOpacity, change: (value) => (note) => ({ ...note, opacity: value }) }
   };
   function createLooks({ boardNotes, presets, savedData, state, parts }) {
@@ -3199,7 +3402,7 @@ ${stack}`;
     }
     function setLook(name, value) {
       const row = lookRow(name);
-      state.look[name] = value;
+      Object.assign(state.look, { [name]: value });
       saveLook(savedData, row, value);
       if (row.redraws) showBoxes();
       if (row.shows) parts.panel.showSliderRows();
@@ -3229,25 +3432,26 @@ ${stack}`;
     }
     const panelValues = () => {
       const notes = targetNotes();
-      return notes ? panelLooks(notes) : { color: state.color, width: state.look.width, opacity: state.look.opacity };
+      return notes ? panelLooks(notes) : { color: state.color, width: newNoteWidth(state.look.width, boardSize()), opacity: state.look.opacity };
     };
-    const setNextLook = (name, value) => setLook(name, name === "width" && targetNotes() ? readWidth(nextNoteWidth(value, boardSize())) : value);
+    const setNextLook = (name, value) => setLook(name, name === "width" ? readWidth(nextNoteWidth(value, boardSize())) : value);
     function slideLook(input) {
-      const { name, read, change } = SLIDER_LOOKS[input.id];
-      const value = read(Number(input.value));
+      const { name, read, fromPanel = read, change } = SLIDER_LOOKS[input.id];
+      const value = fromPanel(Number(input.value));
       applyLook(change(value), () => setNextLook(name, value), true);
     }
+    const panelRange = (id) => id === SIZE_SLIDER ? targetNotes() ? widthRange(boardSize()) : nextWidthRange(boardSize()) : OPACITY_RANGE;
     function stepSize(direction, steps = 1) {
       let next = panelValues().width;
-      for (let i = 0; i < steps; i++) next = sizeStep(next, direction);
+      for (let i = 0; i < steps; i++) next = targetNotes() ? sizeStep(next, direction, boardSize()) : nextNoteStep(next, direction, boardSize());
       const stepped = (note) => {
-        for (let i = 0; i < steps; i++) note = steppedNote(note, direction);
+        for (let i = 0; i < steps; i++) note = steppedNote(note, direction, boardSize());
         return note;
       };
-      applyLook(stepped, () => setNextLook("width", readWidth(next)), true);
+      applyLook(stepped, () => setNextLook("width", next), true);
       parts.panel.showPanelValues();
     }
-    return { showBoxes, showColors, startingColors, applyPasted, setLook, keepStartingColors, saveColors, firstColors, backgroundShown, slideLook, pressBackground, panelValues, stepSize, pickColor };
+    return { showBoxes, showColors, startingColors, applyPasted, setLook, keepStartingColors, saveColors, firstColors, backgroundShown, slideLook, pressBackground, panelValues, panelRange, stepSize, pickColor };
   }
 
   // src/text-anywhere/dialog.js
@@ -3296,7 +3500,8 @@ ${stack}`;
       const { pages, note: paletteNote } = dialogPalette(presets.off);
       let draft = state.colorSet ?? parts.looks.firstColors(pages);
       let colorsEdited = false;
-      let draftLooks = Object.fromEntries(LOOKS.map(({ name }) => [name, state.look[name]]));
+      const looksNow = state.look;
+      let draftLooks = Object.fromEntries(LOOKS.map(({ name }) => [name, looksNow[name]]));
       let draftCustom = savedHex(state.look.boxColor) ?? BOX_WHITE;
       const editedLooks = () => changedRows(LOOKS, draftLooks, state.look);
       const box = settingsUi.run(() => showSettingsDialog(dialogs, {
@@ -3424,7 +3629,7 @@ ${stack}`;
       button.setAttribute("aria-label", label);
       button.setAttribute("aria-pressed", shown === null ? "mixed" : String(shown));
     }
-    const sliderRowsMarkup = () => Object.entries(SLIDER_LOOKS).map(([id, { name, shown, label, range }]) => sliderRowMarkup(SLIDER_ROW_CLASS, state.look[shown], { id, label, range, value: state.look[name] })).join("");
+    const sliderRowsMarkup = () => Object.entries(SLIDER_LOOKS).map(([id, { name, shown, label }]) => sliderRowMarkup(SLIDER_ROW_CLASS, state.look[shown], { id, label, range: parts.looks.panelRange(id), value: parts.looks.panelValues()[name] })).join("");
     function showSliderRows() {
       const sliderRows = document.querySelector(`.${SLIDER_ROWS_CLASS}`);
       if (sliderRows) sliderRows.innerHTML = sliderRowsMarkup();
@@ -3481,14 +3686,16 @@ ${stack}`;
           /** @type {HTMLInputElement} */
           document.getElementById(SIZE_SLIDER)
         );
-        slider.value = looks.width;
+        const { min, max, step } = parts.looks.panelRange(SIZE_SLIDER);
+        Object.assign(slider, { min: String(min), max: String(max), step: String(step) });
+        slider.value = String(looks.width);
       }
       if (state.look.opacityShown) {
         const slider = (
           /** @type {HTMLInputElement} */
           document.getElementById(OPACITY_SLIDER)
         );
-        slider.value = looks.opacity;
+        slider.value = String(looks.opacity);
       }
       showBackground();
       const clear = (
@@ -3997,6 +4204,7 @@ ${stack}`;
       state.puzzleNotes = marks.shown().slice();
       state.selected = chosen.map((note) => state.puzzleNotes.indexOf(note)).filter((i) => i !== -1);
       writeNotes();
+      saveWithProgress();
       parts.noteList.redraw();
     }
     function reconcileMarks({ saved, record }) {
@@ -4007,19 +4215,32 @@ ${stack}`;
         savedNotes.saveChanges(marks.snapshot());
       }
     }
+    function oneNoteEdit(saved) {
+      const stack = Framework.app.puzzle.undoStack;
+      if (stack.length === 0) return marks.describesWithOneNoteEdit(saved);
+      marks.rebuild(stack);
+      return marks.shownWithOneNoteEdit(saved);
+    }
     function loadMarks() {
       if (!marking()) return;
       undoMarks.run(() => {
         const saved = state.puzzleNotes;
         const record = savedNotes.loadChanges();
         marks.load(record ? { start: readNotes(record.start).notes, changes: record.changes } : { start: saved });
-        if (record && !marks.describes(saved)) {
+        if (record && !marks.describes(saved) && !oneNoteEdit(saved)) {
           marks.load({ start: saved });
           savedNotes.saveChanges(marks.snapshot());
         }
         state.loadedMarks = { saved, record: marks.snapshot() };
         reconcileMarks(state.loadedMarks);
         state.puzzleNotes = marks.shown().slice();
+      });
+    }
+    function saveWithProgress() {
+      if (state.markShow || gestureHold.active() || state.drag || state.resizing || state.erasing) return;
+      if (!state.textBox) writeNotes();
+      undoMarks.run(() => {
+        if (!marks.rebuildDue()) savedNotes.saveChanges(marks.snapshot());
       });
     }
     const startHold = () => gestureHold.start(state.puzzleNotes);
@@ -4031,7 +4252,7 @@ ${stack}`;
       marks.restart();
       savedNotes.saveChanges(marks.snapshot());
     }
-    return { releaseHeld, saveNotes, writeNotes, startHold, dropHold, forgetParsedTexts, loadMarks, loadSaved, replaceUnreadable, restartMarks, marking, marksLoaded, stepMarks };
+    return { releaseHeld, saveNotes, writeNotes, startHold, dropHold, forgetParsedTexts, loadMarks, loadSaved, replaceUnreadable, restartMarks, marking, marksLoaded, stepMarks, saveWithProgress };
   }
 
   // lib/browser.js
@@ -4303,7 +4524,11 @@ ${stack}`;
     }
     function unresizedSize(element, unit, scale) {
       const { style } = element;
-      const kept = ["width", "height", "maxWidth", "maxHeight"].map((name) => [name, style[name]]);
+      const names = ["width", "height", "maxWidth", "maxHeight"];
+      const kept = names.map((name) => (
+        /** @type {const} */
+        [name, style[name]]
+      ));
       const { scrollTop } = element;
       kept.forEach(([name]) => {
         style[name] = "";
@@ -4488,7 +4713,8 @@ ${stack}`;
       const lines = (axis) => gridLines(Framework.app.grid[axis === 0 ? "cols" : "rows"], (k) => map.toScreen(axis === 0 ? [k * CELL_UNITS, 0] : [0, k * CELL_UNITS])[axis]);
       const box = noteScreenBox(note, map, state.look.outline);
       const others = state.puzzleNotes.filter((other, i) => !d.move.some(({ index }) => index === i)).map((other) => noteScreenBox(other, map, state.look.outline));
-      const snaps = [["left", "right"], ["top", "bottom"]].map(([near, far], axis) => snapAxis(box[near] + raw[axis], box[far] + raw[axis], {
+      const sides = [["left", "right"], ["top", "bottom"]];
+      const snaps = sides.map(([near, far], axis) => snapAxis(box[near] + raw[axis], box[far] + raw[axis], {
         lines: lines(axis),
         reach,
         others: others.map((other) => ({ lo: other[near], hi: other[far] }))
@@ -4671,8 +4897,10 @@ ${stack}`;
     return {
       // Width and opacity are the next note's; outline and font are every note's, and box color and frame every boxed note's.
       look: readLooks(
-        /** @type {any} */
-        { getData: () => null }
+        /** @type {Store} */
+        { getData: () => null, setData() {
+        }, removeData() {
+        } }
       ),
       shadedFor: "",
       color: DEFAULT_COLOR,
@@ -4765,6 +4993,7 @@ ${stack}`;
       name: TOOL_NAME,
       isTool: true,
       // True from a press that starts a drag, so SudokuPad starts no drag of its own and selects no cell; a press that only finished a text box does nothing else.
+      /** @param {ElementEvent} event */
       handleInputdown(event) {
         if (event.type !== "mousedown" || state.drag || state.erasing || state.resizing || overControl(event)) return false;
         if (state.pressFinishedText) return true;
@@ -4783,7 +5012,10 @@ ${stack}`;
         if (event.button !== PRIMARY_BUTTON) return false;
         const element = state.edgeNote ?? parts.board.pressedNote(event);
         state.edgeNote = null;
-        const box = event.target.closest(`.${CHECK_CLASS}`);
+        const box = (
+          /** @type {HTMLElement | null} */
+          event.target.closest(`.${CHECK_CLASS}`)
+        );
         if (element && box) {
           parts.noteList.tickCheck(element, box);
           return true;
@@ -4798,6 +5030,7 @@ ${stack}`;
         return true;
       },
       // A release the page never saw (off the window, or under another tool) leaves the button up on the next move.
+      /** @param {MouseEvent} event */
       handleInputMove(event) {
         if (event.type === "mousemove" && (state.erasing || state.drag) && !(event.buttons & (state.erasing ? SECONDARY_HELD : PRIMARY_HELD))) {
           parts.gestures.endGesture();
@@ -4816,6 +5049,7 @@ ${stack}`;
         parts.board.inFrame("drag", parts.gestures.dragMoves);
         return true;
       },
+      /** @param {MouseEvent} event */
       handleInputup(event) {
         if (event.type === "mouseup" && (state.erasing ? event.button === PRIMARY_BUTTON : state.drag && event.button === SECONDARY_BUTTON)) return true;
         parts.board.flushFrame();
@@ -4848,12 +5082,14 @@ ${stack}`;
         parts.panel.unmarkColor();
       },
       // A digit key or keypad button sends the button's data-value: here it picks a color, and true keeps it from entering anything in a cell.
+      /** @param {string} value */
       handleToolButton(value) {
         const picked = savedColorNumber(value);
         if (picked !== void 0 && !state.erasing && !state.drag && !state.resizing) parts.looks.pickColor(picked);
         return true;
       },
       // SudokuPad calls every tool's handleKeydown first, and true ends the keydown there: Shift would otherwise switch to Corner while held (its tempKey), and a Shift-drag would never reach Text Anywhere.
+      /** @param {KeyboardEvent} event */
       handleKeydown(event) {
         if (Framework.app.tool !== TOOL_NAME) return false;
         state.holdShift = event.shiftKey;
@@ -4894,6 +5130,7 @@ ${stack}`;
       },
       // SudokuPad calls every tool's handleKeyup too. An arrow, Delete or Backspace released with Shift held would switch to Corner (its tempKey), which leaves this tool and ends
       // the selection. A Delete or Backspace leaves nothing selected, so its release is claimed with or without a selection.
+      /** @param {KeyboardEvent} event */
       handleKeyup(event) {
         state.holdShift = event.shiftKey;
         if (event.key === "Shift" && state.drag?.move) parts.board.inFrame("drag", parts.gestures.dragMoves);
@@ -4975,6 +5212,7 @@ ${stack}`;
         }, boardNotes));
         app.puzzle.on("loaded", boardNotes.bind(parts.noteList.showSavedNotes));
         app.on("restarted", boardNotes.bind(parts.noteList.restartNotes));
+        app.puzzle.on("progresssaved", boardNotes.bind(parts.saving.saveWithProgress));
         if (app.puzzle.currentPuzzle) parts.noteList.showSavedNotes();
       });
     };
@@ -4984,7 +5222,7 @@ ${stack}`;
   }
 
   // src/text-anywhere/text-anywhere.js
-  var VERSION = "0.46.206";
+  var VERSION = "0.46.232";
   var pageSkips = {};
   var BOARD = { "Framework.getApp": "function", "Framework.app.svgRenderer.getElem": "function", "Framework.app.puzzle": "object", "app.puzzle.on": "function", "app.on": "function" };
   var FEATURES = {
@@ -5019,7 +5257,7 @@ ${stack}`;
     presets: { label: "color presets", needs: { "Framework.app.tools.colour": "object" } }
   };
   var scriptGuard = createGuard({ script: SCRIPT_ID, name: SCRIPT_NAME, version: VERSION, features: FEATURES });
-  onSudokuPad(() => runPage(scriptGuard, { version: VERSION, skips: pageSkips }));
+  launch(SCRIPT_ID, () => onSudokuPad(() => runPage(scriptGuard, { version: VERSION, skips: pageSkips })));
   return __toCommonJS(text_anywhere_exports);
 })();
 

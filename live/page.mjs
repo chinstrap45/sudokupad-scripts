@@ -147,7 +147,7 @@ export async function newPage (context, { expectedSkips, url, firstRun } = {}) {
 
 // Run in a Firefox page: its console text for an Error argument is `JSHandle@object`, where Chromium's is the error's own name,
 // message and stack, so a skip line's error is turned to that text before it is logged.
-export const readableConsoleErrors = () => {
+const readableConsoleErrors = () => {
   const readable = (arg) => {
     if (arg instanceof window.DOMException) return `${arg.name}: ${arg.message}`
     return arg instanceof Error ? `${arg.name}: ${arg.message}\n${arg.stack}` : arg
@@ -160,7 +160,7 @@ export const readableConsoleErrors = () => {
 
 // Run in a Firefox page: Playwright's Firefox delivers every mouse move to a point outside the window as a move on the document at
 // (0, -86) with no button held, which no pointer of a real one does. It is stopped before the page or a script hears it.
-export const dropOutsideWindowMoves = () => {
+const dropOutsideWindowMoves = () => {
   for (const type of ['pointermove', 'mousemove']) {
     window.addEventListener(type, (event) => { if (event.isTrusted && event.target === window.document) event.stopImmediatePropagation() }, true)
   }

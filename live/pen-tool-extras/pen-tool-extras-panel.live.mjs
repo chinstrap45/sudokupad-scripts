@@ -129,7 +129,7 @@ describe('Pen Tool Extras panel: injected after Start Puzzle', { concurrency: fa
     await reload()
   })
 
-  it('with no page to turn to the line type button is gone, and the settings button stays in its own column, after the line mode button', async () => {
+  it('with no page to turn to the page button is gone, and the settings button stays in its own column, after the line mode button', async () => {
     const setStyles = async (on) => {
       await openExtrasEditor(p)
       for (const key of ['dashed', 'arrows']) await editor().locator(`input[data-box="lineStyles.${key}"]`).setChecked(on)

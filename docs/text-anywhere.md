@@ -121,11 +121,18 @@ set them; a saved note keeps its own), starting at the point clicked: its stored
 ## The sliders
 
 - **Size**: the first slider, under the controls row, drawn as the wedge (thin to thick) of the shared panel (`lib/slider-row.js`, as
-  Pen Tool Extras' Thickness). It runs over widths 1 to 16 in steps of 0.5 (text size = 2 x width + 8, default width 6, size 20)
-  and sets the next text's size, saved under `TextAnywhere_width` as the width and kept as it is, off any fixed list of sizes.
-  The saved width is a 9x9's: on a bigger grid, whose cells are smaller on screen, a new note's text size (not its width) is the
-  saved one's times the grid's longer side over 9 (smaller on a smaller grid), taken back to the nearest width step within 1 to
-  16, so a new note's size fits the grid. A size set on a note is scaled back to a 9x9's, the same way, before it is saved.
+  Pen Tool Extras' Thickness). Its range follows the grid's longer side (#2049; text size = 2 x width + 8, always a whole number, since a
+  note stores a whole size). On a 9x9 it runs over widths 1 to 16 in steps of 0.5 (size 10 to 40, default width 6, size 20). On a smaller
+  grid, whose cells are larger on screen, the smallest size is the 9x9's smallest as it looks on screen, rounded down to a whole size (4 on a
+  4x4, a width below 1), and the largest stays 40. On a bigger grid the largest is the 9x9's largest as it looks on screen, rounded down (71 on a
+  16x16), and the smallest stays 10. The step stays 0.5 of a width. It sets the next text's size, saved under `TextAnywhere_width` as the
+  width and kept as it is, off any fixed list of sizes. The saved width is a 9x9's, 1 to 16, so a size picked on a 4x4 never comes out below a
+  9x9's smallest: a new note's text size (not its width) is the saved one's times the grid's longer side over 9, taken back to the nearest
+  step of the grid's range, and a size set on a note is scaled back to a 9x9's the same way, before it is saved. With no note open or
+  selected the slider runs over only the widths a new note can take (the 9x9's range scaled to the grid, which is narrower than the grid's
+  range), and + and - skip steps a saved width cannot tell apart on a bigger grid; with a note open or selected it runs over the grid's
+  whole range. Notes already made keep their size. The settings dialog's Size row, and a pasted `TextAnywhere_width`, are the saved width
+  and keep 1 to 16.
 - It never changes a text already made, except the open note and the selected ones: while texts are selected it shows the first
   one's size and a move sets all of theirs. Any move, on the open note or on selected ones too, is also the next text's size, and
   merely selecting or opening a note changes nothing.
@@ -138,7 +145,7 @@ set them; a saved note keeps its own), starting at the point clicked: its stored
 - **Opacity**: the second slider (called Transparency until 0.45.6), under the Size slider, drawn as the fade (faint to solid),
   over the same range and steps as Pen Tool Extras' Opacity (20 to 100 percent in steps of 5, default 100). It sets a text's
   `opacity`, the next text's saved under `TextAnywhere_opacity`, by the same rules as the Size slider. The opacity is the note
-  element's own `opacity`, so it fades the letters, the outline, the background box and its frame together; the selection outline
+  element's own `opacity`, so it fades the letters, the outline, the background box and its border together; the selection outline
   and handles sit outside the note and stay solid.
 - **Slider in panel**: the settings dialog has a Size row and an Opacity row (a slider and its value, beside the color pulldown), each
   with a "Slider in panel" box under it, as Pen Tool Extras' Thickness and Opacity rows have. Both boxes are ticked at first. An
@@ -174,6 +181,10 @@ set them; a saved note keeps its own), starting at the point clicked: its stored
   saved color number and the panel's buttons keep the color, and on the board, or without Dark Page, the note is drawn in it.
 - A note in the default color (color 2, while it is still the dark gray a fresh install starts on) is drawn in the light ink
   `#dddddd` instead, wherever that reads at 4.5 to 1. Any other color, and color 2 once changed, is a chosen one and is only shaded.
+- With Adjustable Grid Labels' dark frame (Dark Page on, its Frame setting Dark), the board's box grows to hold the labels and the part past
+  the grid is Dark Page's color, so a note whose middle is over a label band counts as off the board. The board is the light rect the labels
+  script keeps (`#adjustable-grid-labels-frame`). With the Light frame, or no labels, the whole box is the board. Turning the frame or the
+  labels on or off draws the notes again.
 - A boxed note is measured against its box: Page is the page color; Own is its color; Tint is the 15% mix over the light page
   background. A White or Yellow box always keeps the note's own color.
 - The shade is the text's, the caret's and the selection tint's, and the open note's outline. It follows a change of Dark Page's
@@ -194,13 +205,13 @@ set them; a saved note keeps its own), starting at the point clicked: its stored
   it, even where Dark Page paints the margin) or Own (a #rrggbb color from a picker shown under the row while Own is picked). Global: it recolors every boxed note, old and new, since a note stores
   only `bg: true`. Saved under `TextAnywhere_box` as the preset's id or the hex color; a value that is not one reads as Page. The
   halo stays the page background.
-- **Box border** row (the frame): two sample buttons, None and Thin gray, each a boxed note. With Thin gray, every boxed note gets
+- **Box border** row: two sample buttons, None and Thin gray, each a boxed note. With Thin gray, every boxed note gets
   a 1 screen pixel `#c4c4c4` ring round its box, drawn as a `box-shadow` so it takes no room; a note with no box gets none.
   Global, off by default, saved under `TextAnywhere_frame` (only `true` is on). Copy and Paste settings carry it and the box
   color.
 - **Halo round the letters** row (the outline setting): three sample buttons, None, Thin or Thick (the default), each a colored
   cell with one letter in the text color drawn with that reach of halo. It is the reach of every note's halo (0, 0.07 or 0.14 of
-  its text size), global like the box color and the frame, applied on Save, saved under `TextAnywhere_outline` (the ids `none`,
+  its text size), global like the box color and the box border, applied on Save, saved under `TextAnywhere_outline` (the ids `none`,
   `thin`, `medium`; anything else reads as Thick) and carried by Copy and Paste settings. A note's own `outline` field, saved by
   an earlier version, is ignored and left as saved.
 - **The halo** is drawn in the page background's color round each letter (the board's own white on the board, and Dark Page's page color for
@@ -230,6 +241,13 @@ set them; a saved note keeps its own), starting at the point clicked: its stored
   Restart; the saved `TextAnywhere_changes_*` record keeps one starting set, and Text Anywhere keeps no second copy of the notes. A
   `TextAnywhere_restarted_*` key an earlier version left is removed when its puzzle loads. A reload after Restart, or a note changed
   after it, ends what the Undo can bring back.
+- **A text open at a reload** (#1980) is saved with the notes as it is typed, which no undo mark describes. The reload shows it as a note
+  with no mark, and the undo steps made before it stay: Undo and Redo step through them in order.
+- **Two tabs of one puzzle** (#2024, Chris, 2026-12-24): the notes follow the digits, and the last tab to save wins; tabs are never merged. SudokuPad
+  writes a tab's progress, digits and undo stack, whole on every move and at unload, so Text Anywhere writes that tab's notes and their record
+  at the same time (on SudokuPad's `progresssaved`), unless a text is open or the notes are being rebuilt from the stack, or the store already holds them.
+  A reload then shows the notes that go with the digits it shows. An older tab, reloaded after a newer one saved, puts its older notes over the newer ones,
+  as it does its digits.
 - **Undo.** Each finished change to the notes is one undo step: a move, a resize or a reset size, a typing session (the text box closing, not each save
   while typing), a size or opacity slider let go, a held size key or arrow nudge let go, a color or background change, a checkbox tick, a delete, an erase drag and Clear all.
   When the gesture ends, Text Anywhere sends one **undo mark** (an invisible pen

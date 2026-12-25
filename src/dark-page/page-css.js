@@ -45,9 +45,12 @@ const PAGE_DARK_TEXT = '#000000'
 // lies on the page color. The replay readout is the `::after` of `.controls-input`, drawn on the page.
 /** @param {string} pageColor */
 export function buildCss (pageColor) {
+  /** @param {string} selector @param {...string} declarations */
   const rule = (selector, ...declarations) => `${selector} { ${declarations.map((d) => `${d} !important`).join('; ')} }`
+  /** @param {string[]} selectors @param {...string} declarations */
   const pageRule = (selectors, ...declarations) => rule(selectors.map((selector) => `${PAGE} ${selector}`).join(', '), ...declarations)
   const textColor = textColorFor(pageColor, PAGE_LIGHT_TEXT, PAGE_DARK_TEXT)
+  /** @param {string} state */
   const trayButtons = (state) => TRAY_PANELS.map((panel) => `${panel} ${TRAY_BUTTON}${state}`)
   // A tray button that is on (`aria-pressed`) keeps the tray's fill under its outline, as it does on a light page.
   const offTrayButton = ':not([aria-pressed="true"])'

@@ -152,7 +152,7 @@ const assertPlaceholders = async (page, text) => {
 }
 
 const imageStore = (page, mode, use) => page.evaluate(({ mode, use }) => new Promise((resolve, reject) => {
-  const run = new Function(`return ${use}`)() // eslint-disable-line no-new-func
+  const run = new Function(`return ${use}`)() // eslint-disable-line no-new-func -- Playwright passes no function into the page, so `use` goes as its source
   const open = window.indexedDB.open('lm-puzzle-preview', 1)
   open.onerror = () => reject(open.error)
   open.onsuccess = () => {

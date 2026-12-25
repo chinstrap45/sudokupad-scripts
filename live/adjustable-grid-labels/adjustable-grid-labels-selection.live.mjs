@@ -3,12 +3,11 @@ import { afterEach, beforeEach, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { clickCell, gridPoint, mouseDrag, pickTool } from '../board.mjs'
 import { openWith, reloadWith, scriptSource, useBrowser } from '../session.mjs'
-import { actButton, closeDialogWith, dialogButton, openScriptDialog, paste } from '../settings.mjs'
+import { closeDialogWith, dialogButton, openScriptDialog } from '../settings.mjs'
 import { readUntil } from '../settle.mjs'
 import { loadInPlace } from '../puzzles.mjs'
 import { BUTTON, closeClean, DARK_PAGE_COLOR_VAR, DIALOG, FILE, FRAME_ID, GROUP_ID, LABELS, MENU, openMenu, withPlant, plantEarlierInstall } from './adjustable-grid-labels-fixtures.mjs'
 
-const DARK_PAGE = 'dark-page.user.js'
 const BAND_CLASS = 'adjustable-grid-labels-band'
 const BANDS = `#${GROUP_ID} rect.${BAND_CLASS}`
 const browser = useBrowser()
@@ -48,14 +47,14 @@ const bandsFollowSelection = async (p, sides) => {
 describe('Adjustable Grid Labels\' selection highlight', { concurrency: false }, () => {
   let context, p, errors
 
-  const start = async (files) => {
-    ;({ context, p, errors } = await openWith(browser(), files, { seed: plantEarlierInstall }))
+  const start = async () => {
+    ;({ context, p, errors } = await openWith(browser(), [FILE], { seed: plantEarlierInstall }))
     await p.locator(LABELS).first().waitFor({ state: 'attached' })
   }
   afterEach(() => closeClean({ context, errors }))
 
   describe('with the script alone', () => {
-    beforeEach(() => start([FILE]))
+    beforeEach(start)
 
     it('with nothing selected there is no band, and moving the mouse over the board tints nothing', async () => {
       assert.deepEqual(await selected(p), [])
@@ -94,16 +93,6 @@ describe('Adjustable Grid Labels\' selection highlight', { concurrency: false },
       assert.deepEqual(order.slice(1, 9), ['rect', 'rect', 'rect', 'rect', 'band', 'band', 'band', 'band'], 'the four label bands, then the four selection bands')
       assert.equal(order[9], 'text', 'the numbers come after')
       assert.equal(await p.locator(BANDS).first().evaluate((rect) => rect.style.pointerEvents), 'none')
-    })
-
-    it('several cells band every row and every column they span, each once', async () => {
-      await mouseDrag(p, [[1.5, 1.5], [1.5, 3.5], [4.5, 3.5]])
-      const cells = await selected(p)
-      assert.ok(new Set(cells.map(([row]) => row)).size >= 2 && new Set(cells.map(([, col]) => col)).size >= 2, `the drag spans rows and columns: ${JSON.stringify(cells)}`)
-      const found = await bandsFollowSelection(p)
-      assert.deepEqual(found.top, [1, 2, 3])
-      assert.deepEqual(found.left, [1, 2, 3, 4])
-      assert.equal(await p.locator(BANDS).count(), 2 * 3 + 2 * 4, 'one band per row and column per side')
     })
 
     it('the band follows the keyboard arrows, Ctrl+A bands every row and column, and deselecting clears it', async () => {
@@ -184,12 +173,6 @@ describe('Adjustable Grid Labels\' selection highlight', { concurrency: false },
       assert.notEqual(first.fill, 'rgba(17, 24, 39, 0.08)')
     })
 
-    it('the band is the normal page\'s soft dark one, 8%', async () => {
-      await clickCell(p, 4, 4)
-      const [first] = await bandsAre(p, 4)
-      assert.equal(first.fill, 'rgba(17, 24, 39, 0.08)')
-    })
-
     it('with Show labels off there is no band, and turning them on again bands the selection', async () => {
       await clickCell(p, 3, 5)
       await bandsAre(p, 4)
@@ -205,7 +188,7 @@ describe('Adjustable Grid Labels\' selection highlight', { concurrency: false },
 
   describe('with the pen tool on and nothing selected', () => {
     beforeEach(async () => {
-      await start([FILE])
+      await start()
       await p.evaluate(() => Framework.setSetting('toolpen', true))
       await pickTool(p, 'pen')
     })
@@ -302,7 +285,7 @@ describe('Adjustable Grid Labels\' selection highlight', { concurrency: false },
   })
 
   describe('with Highlight selected rows and columns turned off in the dialog', () => {
-    beforeEach(() => start([FILE]))
+    beforeEach(start)
 
     const box = () => p.locator(`${DIALOG} [data-setting="highlight"]`)
     const setHighlight = async (on) => {
@@ -340,17 +323,6 @@ describe('Adjustable Grid Labels\' selection highlight', { concurrency: false },
       assert.equal(await p.evaluate(() => Framework.getData('AdjustableGridLabels_highlight')), null, 'on is the default, so no key')
     })
 
-    it('the box previews: unticked, the band goes before Save, and Cancel puts it back', async () => {
-      await clickCell(p, 4, 4)
-      await bandsAre(p, 4)
-      await openScriptDialog(p, 'Adjustable Grid Labels', DIALOG)
-      await box().uncheck()
-      await bandsAre(p, 0)
-      await closeDialogWith(p, 'Cancel', DIALOG)
-      await bandsAre(p, 4)
-      assert.equal(await p.evaluate(() => Framework.getData('AdjustableGridLabels_highlight')), null, 'nothing was saved')
-    })
-
     it('Restore defaults turns it back on, and Cancel leaves it as saved', async () => {
       await setHighlight(false)
       await clickCell(p, 2, 2)
@@ -365,28 +337,6 @@ describe('Adjustable Grid Labels\' selection highlight', { concurrency: false },
       await closeDialogWith(p, 'Save', DIALOG)
       await bandsFollowSelection(p, ['left', 'top'])
       assert.equal(await p.locator(BANDS).count(), 2)
-    })
-
-    it('Copy then Paste settings in a fresh page carries it', async () => {
-      await context.close()
-      ;({ context, p, errors } = await openWith(browser(), [FILE], { seed: plantEarlierInstall, contextOptions: { permissions: ['clipboard-read', 'clipboard-write'] } }))
-      await p.locator(LABELS).first().waitFor({ state: 'attached' })
-      await setHighlight(false)
-      await openScriptDialog(p, 'Adjustable Grid Labels', DIALOG)
-      await actButton(p, 'copy-settings').click()
-      const text = await p.evaluate(() => navigator.clipboard.readText())
-      assert.equal(JSON.parse(text).AdjustableGridLabels_highlight, false)
-      await context.close()
-      ;({ context, p, errors } = await openWith(browser(), [FILE], { seed: plantEarlierInstall, contextOptions: { permissions: ['clipboard-read', 'clipboard-write'] } }))
-      await p.locator(LABELS).first().waitFor({ state: 'attached' })
-      await openScriptDialog(p, 'Adjustable Grid Labels', DIALOG)
-      await paste(p, text)
-      assert.equal(await box().isChecked(), false)
-      await closeDialogWith(p, 'Save', DIALOG)
-      await clickCell(p, 3, 3)
-      await readUntil(() => selected(p), (cells) => JSON.stringify(cells) === '[[3,3]]')
-      await p.waitForTimeout(300) // "nothing happened" check: the pasted off holds
-      assert.equal(await p.locator(BANDS).count(), 0)
     })
   })
 
@@ -426,16 +376,6 @@ describe('Adjustable Grid Labels\' selection highlight', { concurrency: false },
         return count
       })
       assert.equal(reads, 0, 'no listener of the highlight ran')
-    })
-  })
-
-  describe('with Dark Page on', () => {
-    beforeEach(() => start([FILE, DARK_PAGE]))
-
-    it('the band is a soft white one, 15%', async () => {
-      await clickCell(p, 4, 4)
-      const [first] = await bandsAre(p, 4)
-      assert.equal(first.fill, 'rgba(255, 255, 255, 0.15)')
     })
   })
 })

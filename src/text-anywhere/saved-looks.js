@@ -20,7 +20,7 @@ export const copiedPenColors = (readPen) => Object.fromEntries(PEN_COLOR_NUMBERS
 
 // The dialog names a set's missing pens until the page reloads: a saved set has none.
 /** @param {(pen: number) => string} readPen */
-export const penColorSet = (readPen) => ({ colors: copiedPenColors(readPen), preset: PEN_PRESET, missing: [], fromPreset: null })
+export const penColorSet = (readPen) => ({ colors: copiedPenColors(readPen), preset: PEN_PRESET, missing: /** @type {number[]} */ ([]), fromPreset: /** @type {string | null} */ (null) })
 // null when nothing usable is saved: the first use's save is still owed, and until it an older version's notes show in the pen color.
 /** @param {any} saved */
 export const readNoteColorSet = (saved) => savedColorSet(saved, NOTE_PRESETS)
@@ -50,6 +50,12 @@ export const startColorSet = (pages, readCell, readPen) => noteColorSet(pages.le
 // One row per look setting: its stored `key` and `read`, the one reader for saved and pasted values (undefined refuses the value, and a saved one then takes the row's fallback).
 // `redraws` marks looks whose change draws the notes again; `shows` the boxes that change which slider rows the panel has.
 // A reader that never refuses reads a bad paste as a value on purpose: an invalid outline is Thick, box color Page, frame off, a font likewise, so none counts as skipped.
+/**
+ * @param {string} name
+ * @param {string} key
+ * @param {Reader} read
+ * @param {Partial<SettingsRow> & { redraws?: boolean, shows?: boolean }} [extra]
+ */
 const lookRowOf = (name, key, read, extra) => ({ name, key, read, fallback: read(undefined), ...extra })
 export const LOOKS = [
   lookRowOf('width', WIDTH_KEY, (data) => savedSliderValue(WIDTH_RANGE, data), { fallback: DEFAULT_WIDTH }),
@@ -61,6 +67,7 @@ export const LOOKS = [
   lookRowOf('frame', FRAME_KEY, readFrame, { redraws: true }),
   lookRowOf('noteFont', FONT_KEY, readFont, { redraws: true })
 ]
+/** @param {string} name */
 export const lookRow = (name) => LOOKS.find((row) => row.name === name)
 // A look at its fallback removes its key, unless its pre-0.45 twin holds a value: copyOldKeys would copy that back at the next start, so the fallback is saved.
 /**
@@ -72,15 +79,17 @@ export function saveLook (store, row, value) {
   if (sameValue(value, row.fallback) && store.getData(oldKey(row.key)) !== null) store.setData(row.key, value)
   else saveRow(store, row, value)
 }
+// The table is made of LOOKS' rows, so its fields are the ones NoteLooks names; readTable can only say they are some strings.
 /**
  * @param {Store} store
  * @param {SettingsRow[]} [looks]
+ * @returns {import('./types.js').NoteLooks}
  */
-export const readLooks = (store, looks = LOOKS) => readTable(looks, store)
-export const dialogDefaults = () => tableDefaults(LOOKS)
+export const readLooks = (store, looks = LOOKS) => /** @type {import('./types.js').NoteLooks} */ (readTable(looks, store))
+export const dialogDefaults = () => /** @type {import('./types.js').NoteLooks} */ (tableDefaults(LOOKS))
 
 // Copy and Paste leave out the notes, the color picked and the background button.
-export const READERS = { [COLORS_KEY]: (data) => pastedColorSet(data, NOTE_PRESETS), ...pasteReaders(LOOKS) }
+export const READERS = { [COLORS_KEY]: (/** @type {any} */ data) => pastedColorSet(data, NOTE_PRESETS), ...pasteReaders(LOOKS) }
 
 /**
  * @param {Store} store

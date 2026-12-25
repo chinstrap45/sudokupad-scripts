@@ -1,3 +1,8 @@
+/** @typedef {import('./runtime.js').Runtime} Runtime */
+/** @typedef {import('./pen-tool.js').PenTool} PenTool */
+/** @typedef {import('./pen-lines.js').Act} Act */
+/** @typedef {import('./pen-lines.js').Rc} Rc */
+/** @typedef {import('./pen-lines.js').Erase} Erase */
 import { PRIMARY_BUTTON, SECONDARY_HELD } from '../../lib/basics.js'
 import { trackPointer } from '../../lib/pointer-session.js'
 import { pressIsClaimed } from '../../lib/press-claim.js'
@@ -7,6 +12,11 @@ import { cellPixels, isEraseButton, lendPen, marksAtPointNow, overGridInPenTool,
 
 // A corner is taken only when it holds a mark, ticked or not, so a mark drawn before its box was
 // unticked still erases, and an empty corner leaves the edge or cell middle there to be found.
+/**
+ * @param {PenTool} tool
+ * @param {(...args: any[]) => any} stockClick SudokuPad's own `clickCell`.
+ * @param {Rc} point
+ */
 function heldMarksAt (tool, stockClick, point) {
   const { marks } = marksAtPointNow(point, holdsMark, () => stockClickActsAt(tool, stockClick, point))
   if (marks === null) return null
@@ -15,10 +25,15 @@ function heldMarksAt (tool, stockClick, point) {
   return values.length ? { cell: marks.cell, values } : null
 }
 
+/** @param {Rc} firstPoint */
 function startErase (firstPoint) {
   return { segments: lineSegmentsOf(Framework.app.puzzle.cells), lines: new Set(), marks: new Map(), at: firstPoint }
 }
 
+/**
+ * @param {PenTool} tool
+ * @param {Erase} erase
+ */
 function finishErase (tool, erase) {
   const marks = [...erase.marks].map(([cell, values]) => ({ cell, values: [...values] }))
   const acts = eraseActs([...erase.lines], marks, (row, col) => Framework.app.grid.getCell(row, col))
@@ -30,14 +45,23 @@ function finishErase (tool, erase) {
 // A right press over the grid in the pen tool starts an erase and has its default prevented, which stops SudokuPad's own draw; a prevented `pointerdown` also stops the browser sending `mousedown` and `mouseup`, and so SudokuPad's `clickCell` (checked live).
 // The press's own coordinates are hit-tested, not SudokuPad's cached pointer position, which a dialog stops updating.
 // The browser's menu stays shut: Linux raises it on the press and Windows on the release, wherever the drag ended, so a right press owes it one refusal.
+/**
+ * @param {Runtime} runtime
+ * @param {SudokuPadApp} app
+ * @param {PenTool} tool
+ * @param {(...args: any[]) => any} sudokupadClick SudokuPad's own `clickCell`.
+ */
 export function installPenErase (runtime, app, tool, sudokupadClick) {
   const { steps } = runtime
+  /** @param {Rc} point */
   const marksAt = (point) => heldMarksAt(tool, sudokupadClick, point)
+  /** @type {Erase | null} */
   let erase = null
   let menuOwed = false
   // A press that was not over the grid (just off its edge) still reaches `clickCell` on the release: it makes no mark.
   steps.penErase.wrap(tool, 'clickCell', (stock, ...args) => isEraseButton(runtime, runtime.lastButton) ? undefined : stock(...args))
   // A press an open menu or edit mode takes off the grid (lib/press-claim.js) erases nothing.
+  /** @param {PointerEvent} event */
   const erasePress = (event) => isEraseButton(runtime, event.button) && !pressIsClaimed() && overGridInPenTool(app, event)
   const resetErase = () => { erase = null; menuOwed = false }
   window.addEventListener('pointerdown', steps.penErase.bind((event) => {
@@ -87,6 +111,7 @@ export function installPenErase (runtime, app, tool, sudokupadClick) {
 }
 
 // The pen of the line at `point`, or null: only a pen line lends its color, never a mark (Chris, 2026-12-17).
+/** @param {Rc} point */
 function penAtPoint (point) {
   const line = lineAtPoint(lineSegmentsOf(Framework.app.puzzle.cells), point, cellPixels())
   return line === null ? null : lineIdentityOf(line.color) || null
@@ -95,8 +120,17 @@ function penAtPoint (point) {
 // SudokuPad reads `selectedColor` when it draws a drag's preview and when it sends the drag, so the pressed line's pen is lent to
 // the tool for those two calls alone: the selected pen never changes, and a press that draws nothing clicks with it. Installed
 // after the other wraps, so the arrow lines read the lent pen too.
+/**
+ * @param {Runtime} runtime
+ * @param {SudokuPadApp} app
+ * @param {PenTool} tool
+ */
 export function installDragColor (runtime, app, tool) {
   const { steps } = runtime
+  /**
+   * @param {import('./pen-tool.js').Stock} stock
+   * @param {any[]} args The arguments of SudokuPad's own method.
+   */
   const borrow = (stock, ...args) => runtime.lentPen === null ? stock(...args) : withOwnProperty(tool, 'selectedColor', runtime.lentPen, () => stock(...args))
   steps.dragColor.wrap(tool, 'drawLineHint', borrow)
   steps.dragColor.wrap(tool, 'actSend', borrow)

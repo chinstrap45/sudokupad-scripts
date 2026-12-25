@@ -20,12 +20,14 @@ export function waitForColorTool () {
 const SAVED_PRESETS = [...PAGE_PRESETS, SUDOKUPAD_PRESET]
 
 // null means the install save is still owed.
-/** @param {any} data */
+/** @param {any} data Saved data, whatever it holds. */
 export const readPenColors = (data) => savedColorSet(data, SAVED_PRESETS)
+
+/** @typedef {import('./runtime.js').Runtime} Runtime */
 
 export const READERS = {
   ...pasteReaders(SETTING_ROWS),
-  [COLORS_KEY]: (data) => pastedColorSet(data, SAVED_PRESETS)
+  [COLORS_KEY]: (/** @type {any} */ data) => pastedColorSet(data, SAVED_PRESETS)
 }
 
 /** @param {Store} store */
@@ -33,7 +35,7 @@ export const copiedSettings = (store) => copiedSettingsWithColors(SETTING_ROWS, 
 
 // Only the install save (`wait`, then page 1 darkened, or `save` with no color tool at all) changes the colors without the user.
 /**
- * @param {any} data
+ * @param {any} data Saved data, whatever it holds.
  * @param {boolean} hasColorTool
  */
 export function startupPenColors (data, hasColorTool) {
@@ -53,19 +55,29 @@ export const PRESET_LABELS = {
 
 // Strokes (`.pencolor-N`) and the tool's button swatches both read these variables; the eraser has its own fixed color and no variable.
 // SudokuPad's `tool-pen.css` loads when the pen tool is enabled, so a plain `:root` rule would lose to it by coming first; `:root:root` outranks it whichever loads last.
+/** @param {number | string} n The pen's number. */
 export const penColorVar = (n) => `--puzzle-pencolor-${n}`
 
 // Read once per dialog open, as Text Anywhere's dialog does, so a bad palette warns once and not on every redraw.
+/** @param {Runtime} runtime */
 export function dialogPalette (runtime) {
   const { steps } = runtime
   return steps.colors.off ? { pages: [], note: '' } : readPalettePages(SCRIPT_ID)
 }
 
+/**
+ * @param {Runtime} runtime
+ * @param {ColorSet} set
+ */
 export function setActiveColors (runtime, set) {
   runtime.active = set
   refreshPickers(CLASS_PREFIX, (n) => set.colors[n])
 }
 
+/**
+ * @param {Runtime} runtime
+ * @param {(pen: string, value: string) => void} onSaveColor
+ */
 export function installPenPickers (runtime, onSaveColor) {
   const { steps } = runtime
   runtime.endPenEditMode = installHoldToEdit({ prefix: CLASS_PREFIX, tool: 'pen', label: 'Pen color', colorOf: (n) => runtime.active.colors[n], save: onSaveColor, guard: (toggle) => steps.colors.run(toggle) }).endEditMode

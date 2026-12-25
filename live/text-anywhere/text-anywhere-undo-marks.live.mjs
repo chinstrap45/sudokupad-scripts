@@ -93,8 +93,8 @@ describe('Text Anywhere\'s moves are undo marks', { concurrency: false }, () => 
   })
 
   it('the notes key keeps its shape and holds the current notes; the changes key holds the starting set and each mark\'s change', async () => {
-    await textAnywhere.forgetNotes(p)
     await restart(p)
+    await textAnywhere.forgetNotes(p)
     await reload()
     await typeText(p, TEXT_AT, '15')
     const [start] = await textAts()

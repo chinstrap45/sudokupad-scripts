@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { readdirSync, readFileSync } from 'node:fs'
 import { chromiumOnly, useBrowser } from './session.mjs'
 import { openSitePage, siteAddress } from './site-page.mjs'
-import { publishedScriptFiles } from '../script-registry.js'
+import { partFiles } from '../script-registry.js'
 import { pageOf } from '../site-pages.js'
 import { DEV_WARNING } from '../build-site.js'
 
@@ -156,7 +156,7 @@ describe('the pictures of the details pages', { concurrency: false }, () => {
       }
     })
   }
-  for (const file of publishedScriptFiles().map(pageOf)) {
+  for (const file of partFiles().map(pageOf)) {
     it(`${file}: no picture is taller than ${LIMIT_REM}rem or out of shape, and each is centered in a frame as wide as the text`, async () => {
       const { rem, column, frames } = await framesOf(file, { width: 1366, height: 900 })
       assert.ok(frames.length > 0, 'the page has no picture')
@@ -208,7 +208,7 @@ describe('the homepage divider', { concurrency: false }, () => {
   it('moves by the arrow keys once Tab reaches it', async () => {
     await openPage('index.html')
     const { picture } = await drawn()
-    await page.locator('.menu a').last().focus()
+    await page.locator('.megapack a').focus()
     await page.keyboard.press('Tab')
     await page.keyboard.press('ArrowRight')
     await page.keyboard.press('ArrowRight')
@@ -258,7 +258,7 @@ describe('the side menu', { concurrency: false }, () => {
   it('reaches every script by one click, and marks the page it is on', async () => {
     await openPage('index.html')
     const items = await page.locator('.menu .box .item').evaluateAll((all) => all.map((a) => [a.getAttribute('href'), a.textContent]))
-    assert.equal(items.length, publishedScriptFiles().length)
+    assert.equal(items.length, partFiles().length)
     for (const [href, name] of items) {
       await page.click(`.menu .item[href="${href}"]`)
       await page.waitForURL(siteAddress(href))
@@ -323,7 +323,7 @@ describe('the sticker', { concurrency: false }, () => {
 
   for (const viewport of [WIDE, { width: 1920, height: 1080 }, { width: 1000, height: 700 }]) {
     it(`fits a ${viewport.width}x${viewport.height} window on every page, and all of the text is in reach inside it`, async () => {
-      assert.ok(files.length > publishedScriptFiles().length, `only ${files}`)
+      assert.ok(files.length > partFiles().length, `only ${files}`)
       for (const file of files) {
         await openPage(file, viewport)
         const seen = await page.evaluate(() => {

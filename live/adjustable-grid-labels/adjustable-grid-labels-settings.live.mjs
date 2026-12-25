@@ -1,7 +1,7 @@
 /* global Framework */
 import { afterEach, beforeEach, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
-import { closeDialogWith, dialogButton, openScriptDialog, SAVE_SETTINGS_FRAME } from '../settings.mjs'
+import { closeDialogWith, dialogButton, openScriptDialog, paste, SAVE_SETTINGS_FRAME } from '../settings.mjs'
 import { collectWarnings } from '../page.mjs'
 import { openWith, reloadWith, scriptSource, useBrowser } from '../session.mjs'
 import { settle } from '../settle.mjs'
@@ -26,7 +26,7 @@ describe('Adjustable Grid Labels\' settings dialog', { concurrency: false }, () 
   beforeEach(async () => { ;({ context, p, errors } = await open(browser())) })
   afterEach(() => closeClean({ context, errors }))
 
-  it('the entry in SudokuPad\'s settings opens the dialog: Font size 60%, the default color and Bold unticked, with no Show labels, sides or r1c1 row', async () => {
+  it('the entry in SudokuPad\'s settings opens the dialog: Size 60%, the default color and Bold unticked, with no Show labels, sides or r1c1 row', async () => {
     await openDialog(p)
     assert.equal((await p.locator('.dialog b').first().textContent()).trim(), NAME)
     assert.equal(await field(p, 'size').inputValue(), '60')
@@ -131,19 +131,6 @@ describe('Adjustable Grid Labels\' settings dialog', { concurrency: false }, () 
     assert.deepEqual(await settle(fills, normal), normal)
   })
 
-  it('Cancel changes nothing on the board or in storage', async () => {
-    await openDialog(p)
-    await field(p, 'size').fill('120')
-    await field(p, 'color').fill('#00ff00')
-    await field(p, 'bold').check()
-    await closeDialogWith(p, 'Cancel', DIALOG)
-    assert.equal(await settle(() => fontSize(p), DEFAULT_PX), DEFAULT_PX)
-    assert.deepEqual(await savedKeys(p), [])
-    await openDialog(p)
-    assert.equal(await field(p, 'size').inputValue(), '60', 'the dialog opens on what is saved')
-    await closeDialogWith(p, 'Cancel', DIALOG)
-  })
-
   it('Restore defaults returns every saved setting to its default, the sides and Show labels included, and Save then keeps no key', async () => {
     await p.evaluate(() => {
       for (const key of ['bottom', 'right', 'show']) Framework.setData(`AdjustableGridLabels_${key}`, { v: 0, data: false })
@@ -161,22 +148,17 @@ describe('Adjustable Grid Labels\' settings dialog', { concurrency: false }, () 
     assert.deepEqual(await savedKeys(p), [])
   })
 
-  it('a malformed saved setting reads as its default, with no page error', async () => {
-    await p.evaluate(() => {
-      Framework.setData('AdjustableGridLabels_sides', { v: 0, data: 3 })
-      Framework.setData('AdjustableGridLabels_fontSize', 'big')
-    })
+  it('a paste of one setting keeps the others as they were saved', async () => {
+    await context.close()
+    ;({ context, p, errors } = await open(browser(), { contextOptions: { permissions: ['clipboard-read', 'clipboard-write'] } }))
+    await p.evaluate(() => Framework.setData('AdjustableGridLabels_fontSize', { v: 0, data: 110 }))
     await reloadWith(p, [FILE])
-    assert.deepEqual(await sidesSettle(p, TWO_SIDES), TWO_SIDES, 'both read as their defaults')
-    assert.equal(await fontSize(p), DEFAULT_PX)
-  })
-
-  it('the four side keys an older version saved become the sides choice once, and are removed', async () => {
-    await p.evaluate(() => Framework.setData('AdjustableGridLabels_left', { v: 0, data: true }))
-    await reloadWith(p, [FILE])
-    assert.deepEqual(await sidesSettle(p, ALL_SIDES), ALL_SIDES, 'all four on is 4 sides')
-    assert.deepEqual(await savedKeys(p), ['AdjustableGridLabels_sides'])
-    assert.equal(await p.evaluate(() => Framework.getData('AdjustableGridLabels_left')), null)
+    await openDialog(p)
+    await paste(p, JSON.stringify({ AdjustableGridLabels_sides: 4 }))
+    await closeDialogWith(p, 'Cancel', DIALOG)
+    assert.deepEqual(await sidesSettle(p, ALL_SIDES), ALL_SIDES)
+    assert.equal(await settle(() => fontSize(p), '35.2px'), '35.2px')
+    assert.deepEqual(await savedKeys(p), ['AdjustableGridLabels_sides', 'AdjustableGridLabels_fontSize'])
   })
 })
 

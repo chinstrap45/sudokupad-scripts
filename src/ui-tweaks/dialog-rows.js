@@ -6,6 +6,7 @@ import { CLASS_PREFIX } from './names.js'
 import { SIZE_RANGES, MARK_HALO, MARK_HALO_LABEL, HALO_STRENGTH, HALO_STRENGTH_LABEL, DIGIT_SIZE, CENTER_MARK_SIZE, CORNER_MARK_SIZE, MARK_WEIGHT, MARK_WEIGHT_LABEL, MINIMAP_OPTION_ID, MINIMAP_CORNER, MINIMAP_SIZE, MINIMAP_SIZE_LABEL, SLOW_OPTIONS, SLOW_NOTE, OPTIONS } from './options.js'
 import { MINIMAP_CORNERS } from './minimap-geometry.js'
 
+/** @type {Record<string, string>} */
 const MINIMAP_CORNER_LABELS = { 'bottom-left': 'Bottom left', 'bottom-right': 'Bottom right', 'top-left': 'Top left', 'top-right': 'Top right' }
 
 export const DIALOG_ID = `${CLASS_PREFIX}dialog`
@@ -28,6 +29,7 @@ export const DIALOG_CSS = [
   // The notice bars sit at the foot of the page, where this dialog's buttons reach on a laptop's height, so they go to the top while it is open.
   `body:has(#${DIALOG_ID}) #${NOTICE_HOST_ID} { top: 8px !important; bottom: auto !important; }`
 ].join('\n')
+/** @param {{ id: string, label: string, hint: string }} option */
 const optionRow = (option) =>
   `<label class="${CLASS_PREFIX}option"><input type="checkbox" class="${SWITCH_CLASS}" data-option="${option.id}"><span>${option.label}<small>${option.hint}</small></span></label>`
 
@@ -68,7 +70,7 @@ const BOARD_TEXT_ROWS = sectionTitle('Board text') + `<div class="${CLASS_PREFIX
 // The pages live in SudokuPad's own saved palette, not in UI Tweaks' options; the dialog drafts them beside the options.
 const COLOR_PAGE_ROWS = sectionTitle('Color pages') + `<div class="${CLASS_PREFIX}option">` +
   '<button type="button" data-color-page="add">Add color page</button> <button type="button" data-color-page="remove">Remove last added page</button>' +
-  "<small>A page of nine more cell colors, after SudokuPad's three. Recolor a page with SudokuPad's Alt edit mode.</small></div>"
+  "<small>A page of nine more cell colors, after SudokuPad's three. Recolor a page with SudokuPad's Alt edit mode. Cells painted from a removed page turn gray, and adding the page again brings back its standard colors.</small></div>"
 
 export const dialogBody = () => layout(
   SWITCH_ROWS_TITLE + OPTIONS.filter((option) => option !== MINIMAP_OPTION).map(optionRow).join('') + MINIMAP_ROWS,

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import fc from 'fast-check'
 import { createHash } from 'node:crypto'
 import { createRequire } from 'node:module'
-import { actionList, MORE_TEXT, NOTE_SLIDERS, SIZE_KEYS, AUTO_RULES_RESIZER_TEXTS, COLOR_BY_DIGIT_TEXTS, DARK_COLORS, DARK_PAGE_TEXTS, ERROR_LOG_SCRIPTS, PEN_TOOL_EXTRAS_TEXTS, TEXT_ANYWHERE_TEXTS, DEFAULT_MAX_COMMANDS, focusFiles, FOCUS_FACTOR, REPLAY_PATH, SETTINGS_KINDS, KIND_GROUPS, KIND_NAMES, KINDS, kindWeights, MARK_BOXES, MAX_PROFILE_EDITS, MAX_PROFILES, ARROW_KEYS, PROFILE_NAMES, ROW_KEYS, SWATCH_KEYS, NOTE_SETTLE_MS, RICH_NOTES, RULES_CORNERS, RULES_DRAG_REACH_PX, RULES_LIMIT_TEXTS, scriptedList, UI_TWEAKS_TEXTS, PROFILE_EDIT_WORDS } from './actions.mjs'
+import { actionList, MORE_TEXT, NOTE_SLIDERS, SIZE_KEYS, AUTO_RULES_RESIZER_TEXTS, AUTO_COLOR_CELLS_TEXTS, DARK_COLORS, DARK_PAGE_TEXTS, ERROR_LOG_SCRIPTS, PEN_TOOL_EXTRAS_TEXTS, TEXT_ANYWHERE_TEXTS, DEFAULT_MAX_COMMANDS, focusFiles, FOCUS_FACTOR, REPLAY_PATH, SETTINGS_KINDS, KIND_NAMES, KINDS, kindWeights, MARK_BOXES, MAX_PROFILE_EDITS, MAX_PROFILES, ARROW_KEYS, PROFILE_NAMES, ROW_KEYS, SWATCH_KEYS, NOTE_SETTLE_MS, RICH_NOTES, RULES_CORNERS, RULES_DRAG_REACH_PX, RULES_LIMIT_TEXTS, scriptedList, UI_TWEAKS_TEXTS, PROFILE_EDIT_WORDS } from './actions.mjs'
 import { makeProfileEdits, PROFILE_EDITS } from './fuzz.mjs'
 import { fakeTargets } from './fake-target.mjs'
 import { SETTINGS_SCRIPTS } from '../scripts.mjs'
@@ -43,23 +43,26 @@ const runOn = async (action, options) => {
   return target
 }
 
+// The kinds that interrupt a gesture, and those that change the page itself, by name.
+const INTERRUPTION = /^(pen drag|erase held|note drag), /
+const PAGE_EVENT = /^(blur and focus|reload|restart|resize|dark page|rules |ui tweaks)/
+
 describe('the action vocabulary', () => {
   it('a seed always gives the same actions, and another seed gives others', () => {
     assert.deepEqual(stepsOf(sample(7)), stepsOf(sample(7)))
     assert.notDeepEqual(stepsOf(sample(7)), stepsOf(sample(8)))
   })
 
-  it('generates every kind, in all three groups', () => {
+  it('generates every kind', () => {
     const seen = new Set(actionsOf(sample(1, 150)).map((a) => a.kind))
     assert.deepEqual(KIND_NAMES.filter((k) => !seen.has(k)), [], 'every kind appears')
-    assert.deepEqual([...new Set(Object.values(KIND_GROUPS))].sort(), ['interruption', 'ordinary', 'page'])
   })
 
   it('ordinary use is the bulk', () => {
-    const groups = actionsOf(sample(2, 150)).map((a) => a.group)
-    const share = (g) => groups.filter((x) => x === g).length / groups.length
-    assert.ok(share('ordinary') > 0.5, `ordinary share ${share('ordinary')}`)
-    assert.ok(share('interruption') > 0.08 && share('page') > 0.02, 'interruptions and page events are there too')
+    const kinds = actionsOf(sample(2, 150)).map((a) => a.kind)
+    const share = (names) => kinds.filter((kind) => names.test(kind)).length / kinds.length
+    assert.ok(share(INTERRUPTION) > 0.08 && share(PAGE_EVENT) > 0.02, 'interruptions and page events are there too')
+    assert.ok(1 - share(INTERRUPTION) - share(PAGE_EVENT) > 0.5, 'the rest, ordinary use, is over half')
   })
 
   it('every step reads as plain words with no comma, which the report joins steps by', () => {
@@ -89,7 +92,7 @@ describe('the action vocabulary', () => {
 
   it('an interruption does something between the first button down and the last up: a key, a resize, a blur, a second button or a move out of the window', async () => {
     for (const [kind, action] of firstOfEachKind()) {
-      if (action.group !== 'interruption') continue
+      if (!INTERRUPTION.test(kind)) continue
       const { log } = await runOn(action)
       const inside = log.slice(log.findIndex(([n]) => n === 'mouse.down') + 1, log.map(([n]) => n).lastIndexOf('mouse.up'))
       const interrupts = inside.filter(([n, ...args]) => n !== 'mouse.move' || args[0] < 0)
@@ -110,7 +113,7 @@ describe('the action vocabulary', () => {
   })
 
   it('an interruption shows its interruption in the step: Escape, a tool key, undo, a resize, a second button, leaving the window', () => {
-    const steps = actionsOf(sample(6, 200)).filter((a) => a.group === 'interruption').map(String).join('\n')
+    const steps = actionsOf(sample(6, 200)).filter((a) => INTERRUPTION.test(a.kind)).map(String).join('\n')
     for (const word of ['Escape', 'Ctrl+Z', 'resize the window', 'right button', 'leave the window', 'blur and focus', 'Delete']) assert.ok(steps.includes(word), word)
   })
 
@@ -292,10 +295,9 @@ describe('the action vocabulary', () => {
     const kindOf = kindsDrawn(31, 800)
     const NEW_KINDS = ['rich note', 'note resize', 'note wheel', 'note rectangle', 'note nudge', 'clear notes', 'tick check box', 'reopen note']
 
-    it('all eight kinds exercise Text Anywhere, are generated, and are ordinary use', () => {
+    it('all eight kinds exercise Text Anywhere and are generated', () => {
       for (const kind of NEW_KINDS) {
         assert.deepEqual(KIND_SCRIPTS[kind], ['text-anywhere.user.js'], kind)
-        assert.equal(KIND_GROUPS[kind], 'ordinary', kind)
         assert.ok(kindOf(kind).length > 3, `${kind} is drawn`)
       }
     })
@@ -731,10 +733,9 @@ describe('focusing the actions on a script (#724)', () => {
     const kindOf = kindsDrawn(41, 800)
     const NEW_KINDS = ['pen line mode', 'pen mark', 'pen color edit', 'pen colors dialog']
 
-    it('all four kinds exercise Pen Tool Extras, are generated, and are ordinary use', () => {
+    it('all four kinds exercise Pen Tool Extras and are generated', () => {
       for (const kind of NEW_KINDS) {
         assert.deepEqual(KIND_SCRIPTS[kind], ['pen-tool-extras.user.js'], kind)
-        assert.equal(KIND_GROUPS[kind], 'ordinary', kind)
         assert.ok(kindOf(kind).length > 3, `${kind} is drawn`)
       }
     })
@@ -821,10 +822,9 @@ describe('focusing the actions on a script (#724)', () => {
     const kindOf = kindsDrawn(41, 800)
     const NEW_KINDS = { 'ui tweaks dialog': 'ui-tweaks.user.js', 'ui tweaks settings text': 'ui-tweaks.user.js', 'dark page settings text': 'dark-page.user.js', 'dark page defaults': 'dark-page.user.js' }
 
-    it('each kind exercises its script, is generated, and is page use', () => {
+    it('each kind exercises its script, and is generated', () => {
       for (const [kind, file] of Object.entries(NEW_KINDS)) {
         assert.deepEqual(KIND_SCRIPTS[kind], [file], kind)
-        assert.equal(KIND_GROUPS[kind], 'page', kind)
         assert.ok(kindOf(kind).length > 3, `${kind} is drawn`)
       }
     })
@@ -919,10 +919,9 @@ describe('focusing the actions on a script (#724)', () => {
     const NEW_KINDS = ['rules drag', 'rules font', 'rules dialog', 'rules wheel']
     const AUTO = 'auto-rules-resizer.user.js'
 
-    it('each kind exercises Auto Rules Resizer, is generated, is page use and can sit in a busy start', () => {
+    it('each kind exercises Auto Rules Resizer, is generated and can sit in a busy start', () => {
       for (const kind of NEW_KINDS) {
         assert.deepEqual(KIND_SCRIPTS[kind], [AUTO], kind)
-        assert.equal(KIND_GROUPS[kind], 'page', kind)
         assert.ok(kindOf(kind).length > 3, `${kind} is drawn`)
         assert.ok(START_KINDS.includes(kind), kind)
       }
@@ -1078,10 +1077,9 @@ describe('the settings dialogs\' Copy, Paste, Restore defaults and error log (#9
     'pen swatch edit': 'pen-tool-extras.user.js'
   }
 
-  it('each new kind exercises its script, is generated, is ordinary use and can sit in a busy start', () => {
+  it('each new kind exercises its script, is generated and can sit in a busy start', () => {
     for (const [kind, file] of Object.entries(NEW_KINDS)) {
       assert.deepEqual(KIND_SCRIPTS[kind], [file], kind)
-      assert.equal(KIND_GROUPS[kind], 'ordinary', kind)
       assert.equal(START_KINDS.includes(kind), !OPEN_ONLY.includes(kind), `${kind} in a busy start`)
       assert.ok(kindOf(kind).length > 3, `${kind} is drawn`)
     }
@@ -1089,7 +1087,7 @@ describe('the settings dialogs\' Copy, Paste, Restore defaults and error log (#9
 
   /** @type {[name: string, file: string, texts: string[], script: string][]} */
   const TEXT_SCRIPTS = [
-    ['Auto Color Cells', 'auto-color-cells.user.js', COLOR_BY_DIGIT_TEXTS, 'auto color cells'],
+    ['Auto Color Cells', 'auto-color-cells.user.js', AUTO_COLOR_CELLS_TEXTS, 'auto color cells'],
     ['Text Anywhere', 'text-anywhere.user.js', TEXT_ANYWHERE_TEXTS, 'text anywhere'],
     ['Pen Tool Extras', 'pen-tool-extras.user.js', PEN_TOOL_EXTRAS_TEXTS, 'pen tool extras'],
     ['Auto Rules Resizer', 'auto-rules-resizer.user.js', AUTO_RULES_RESIZER_TEXTS, 'auto rules resizer']
@@ -1107,17 +1105,17 @@ describe('the settings dialogs\' Copy, Paste, Restore defaults and error log (#9
   })
 
   it('a text of a mode alone, in any shape a copy has carried it, counts as taking none, and a retired key counts as taken', () => {
-    const modeAlone = COLOR_BY_DIGIT_TEXTS.filter((t) => t && /^\{"ColorByDigit_(mode|auto|ticks)":(\{[^}]*\}|[^,{}]*)\}$/.test(t))
+    const modeAlone = AUTO_COLOR_CELLS_TEXTS.filter((t) => t && /^\{"ColorByDigit_(mode|auto|ticks)":(\{[^}]*\}|[^,{}]*)\}$/.test(t))
     assert.equal(modeAlone.length, 4)
     for (const text of modeAlone) assert.equal(taken(requireScript('auto-color-cells.user.js'), text), 0, text)
     assert.equal(taken(requireScript('text-anywhere.user.js'), '{"DrawTool_width":3.5}'), 1)
   })
 
   it('the texts reach what the ticket names: a legacy auto mode, a pasted limit of none, a pasted palette and a foreign key', () => {
-    assert.ok(COLOR_BY_DIGIT_TEXTS.some((t) => t && /ColorByDigit_auto/.test(t)), 'a mode a paste ignores')
-    const pastedProfiles = COLOR_BY_DIGIT_TEXTS.flatMap((t) => (t && /ColorByDigit_profiles/.test(t) ? [JSON.parse(t).ColorByDigit_profiles] : []))
+    assert.ok(AUTO_COLOR_CELLS_TEXTS.some((t) => t && /ColorByDigit_auto/.test(t)), 'a mode a paste ignores')
+    const pastedProfiles = AUTO_COLOR_CELLS_TEXTS.flatMap((t) => (t && /ColorByDigit_profiles/.test(t) ? [JSON.parse(t).ColorByDigit_profiles] : []))
     assert.ok(pastedProfiles.some(({ profiles, active }) => active === profiles.length), 'a picked profile one past the last (#1753)')
-    assert.ok(COLOR_BY_DIGIT_TEXTS.some((t) => t && /addedPreloads":false/.test(t)), 'a preload mark at its default')
+    assert.ok(AUTO_COLOR_CELLS_TEXTS.some((t) => t && /addedPreloads":false/.test(t)), 'a preload mark at its default')
     assert.ok(AUTO_RULES_RESIZER_TEXTS.some((t) => t && /maxWidth":null/.test(t)), 'savedLimit on none')
     assert.ok(TEXT_ANYWHERE_TEXTS.some((t) => t && /TextAnywhere_colors/.test(t)), 'readPastedColors')
     assert.ok(PEN_TOOL_EXTRAS_TEXTS.some((t) => t && /PenColor_colors/.test(t)), 'the pen palette')
@@ -1265,10 +1263,9 @@ describe("Text Anywhere's color hold and note gestures (#930)", () => {
   const kindOf = kindsDrawn(41, 800)
   const NEW_KINDS = ['note color edit', 'note shift drag', 'note drag held still', 'note press lost', 'note resize escape']
 
-  it('each kind exercises Text Anywhere, is generated, is ordinary use, and is left out of a busy start', () => {
+  it('each kind exercises Text Anywhere, is generated, and is left out of a busy start', () => {
     for (const kind of NEW_KINDS) {
       assert.deepEqual(KIND_SCRIPTS[kind], ['text-anywhere.user.js'], kind)
-      assert.equal(KIND_GROUPS[kind], 'ordinary', kind)
       assert.ok(kindOf(kind).length > 3, `${kind} is drawn`)
       assert.ok(!START_KINDS.includes(kind), `${kind} is a gesture a busy start leaves out`)
     }
@@ -1360,10 +1357,9 @@ describe('Auto Color Cells: a held button and a conflicting mark (#931)', () => 
   const calls = (log, name) => log.filter(([n]) => n === name)
   const kindOf = kindsDrawn(51, 1500)
 
-  it('the hold and the conflict mark exercise Auto Color Cells, are generated and are ordinary use; the hold is a gesture a busy start leaves out and the mark can sit in one', () => {
+  it('the hold and the conflict mark exercise Auto Color Cells, and are generated; the hold is a gesture a busy start leaves out and the mark can sit in one', () => {
     for (const kind of ['color button hold', 'conflict mark']) {
       assert.deepEqual(KIND_SCRIPTS[kind], ['auto-color-cells.user.js'], kind)
-      assert.equal(KIND_GROUPS[kind], 'ordinary', kind)
       assert.ok(kindOf(kind).length > 3, `${kind} is drawn`)
     }
     assert.ok(!START_KINDS.includes('color button hold'))

@@ -93,15 +93,6 @@ export function mergeNeverRun (outputs) {
   })))
 }
 
-// `FUZZ_HUNTS` when set (the workflow's `hunts` input passes it, blank when not given), else `NIGHTLY_HUNTS`. Anything but a whole number of 1 or more stops the run: a typo would be recorded as the wrong count, and 0 or -1 would run no hunt and pass.
-/** @param {Record<string, string | undefined>} [env] */
-export function huntCount (env = process.env) {
-  const raw = env.FUZZ_HUNTS
-  if (raw === undefined || raw === '') return NIGHTLY_HUNTS
-  if (!/^[1-9]\d*$/.test(raw)) throw new Error(`FUZZ_HUNTS must be a whole number of 1 or more, not "${raw}"`)
-  return Number(raw)
-}
-
 /** @param {string[]} paths */
 function anyFuzzed (paths) {
   const scripts = scriptFiles()
@@ -188,7 +179,7 @@ export async function nightly ({ runFuzz, fileIssue: file, newSeed, now = Date.n
 // busy-start caught the most planted bugs, and the fastest, of the four configurations measured (docs/research/tooling/fuzz-planted-bugs.md, third run). Named on the command line, not made the default, so a replay command printed before keeps replaying.
 export const NIGHTLY_CONFIG = 'busy-start'
 
-// How many hunts run at once. `FUZZ_HUNTS` overrides it (`huntCount`), which is how fuzz.yml's `hunts` input measures a count on the runner (docs/research/tooling/fuzz-hit-rate.md, § Hunts at once).
+// How many hunts run at once (docs/research/tooling/fuzz-hit-rate.md, § Hunts at once).
 export const NIGHTLY_HUNTS = 4
 
 // Each run is told its seed in the log, since a run killed for hanging prints none.
@@ -201,7 +192,7 @@ export function fuzzProcess (seed, { minutes, timeoutMs }, runner = run) {
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const runUrl = runUrlOf(process.env)
   const outcome = await nightly({
-    hunts: huntCount(),
+    hunts: NIGHTLY_HUNTS,
     runFuzz: fuzzProcess,
     fileIssue,
     newSeed: () => Math.floor(Math.random() * 2 ** 31),
