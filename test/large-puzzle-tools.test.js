@@ -351,7 +351,8 @@ function board ({ seed, fog = false, solution = undefined }) {
   }
   const same = (a, b) => a.row === b.row || a.col === b.col || (Math.floor(a.row / 2) === Math.floor(b.row / 2) && Math.floor(a.col / 3) === Math.floor(b.col / 3))
   const groups = () => cells.filter((cell) => !cell.hideclue).length && [cells.filter((cell) => !cell.hideclue)]
-  const seenCageCells = (cell, info, ignoreFog = true) => cells.filter((other) => other !== cell && same(cell, other) && (info.rule === undefined || info.rule(cell, other)))
+  const knight = (a, b) => (Math.abs(a.row - b.row) === 1 && Math.abs(a.col - b.col) === 2) || (Math.abs(a.row - b.row) === 2 && Math.abs(a.col - b.col) === 1)
+  const seenCageCells = (cell, info, ignoreFog = true) => cells.filter((other) => other !== cell && (same(cell, other) || (info.antiknight && knight(cell, other))))
   const counts = { info: 0, seen: 0 }
   const checker = {
     PuzzleInfo_currentPuzzle: undefined,
@@ -360,7 +361,7 @@ function board ({ seed, fog = false, solution = undefined }) {
       counts.info++
       if (checker.PuzzleInfo_currentPuzzle !== puzzle.currentPuzzle) {
         checker.PuzzleInfo_currentPuzzle = puzzle.currentPuzzle
-        checker.PuzzleInfo_currentPuzzleInfo = {}
+        checker.PuzzleInfo_currentPuzzleInfo = { antiknight: true }
       }
       checker.PuzzleInfo_currentPuzzleInfo.cages = groups()
       return checker.PuzzleInfo_currentPuzzleInfo
@@ -431,13 +432,16 @@ test('the lists are made once for a board and again when the puzzle, its cells, 
   puzzle.currentPuzzle = { cages: [], solution: undefined }
   quick.check(puzzle, PER_ACTION)
   assert.equal(counts.seen, first * 4, 'another puzzle')
+  checker.PuzzleInfo_currentPuzzleInfo = { antiknight: true }
+  quick.check(puzzle, PER_ACTION)
+  assert.equal(counts.seen, first * 5, 'the puzzle info was made again')
   delete checker.PuzzleInfo_currentPuzzleInfo
   delete checker.PuzzleInfo_currentPuzzle
   quick.check(puzzle, PER_ACTION)
-  assert.equal(counts.seen, first * 5, 'the puzzle info was dropped')
+  assert.equal(counts.seen, first * 6, 'the puzzle info was dropped')
   puzzle.cells = puzzle.cells.map((cell) => ({ ...cell }))
   quick.check(puzzle, PER_ACTION)
-  assert.equal(counts.seen, first * 6, 'new cells')
+  assert.equal(counts.seen, first * 7, 'new cells')
 })
 
 test('a check that asks for anything past the two conflict features, or for a puzzle that is not the app\'s, is left to SudokuPad', () => {
@@ -474,6 +478,8 @@ test('the finished test compares the digits with the solution and answers as Sud
   puzzle.currentPuzzle.solution = '1?3'.repeat(12)
   fill((i) => (i % 3 === 1 ? undefined : '1?3'[i % 3]))
   assert.equal(quick.completed(puzzle), stock(), 'a "?" is not compared')
+  puzzle.currentPuzzle.solution = ''
+  assert.equal(quick.completed(puzzle), stock(), 'an empty solution compares nothing')
   assert.equal(board({ seed: 5 }).quick.completed(board({ seed: 5 }).puzzle), undefined, 'a puzzle with no solution keeps SudokuPad\'s own')
 })
 
