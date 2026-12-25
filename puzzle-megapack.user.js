@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         ChinStrap's Puzzle Megapack
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.1.68
+// @version      0.1.69
 // @author       ChinStrap
 // @description  Every ChinStrap script for SudokuPad, Logic Masters and Penpa+ in one install.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/
@@ -7801,10 +7801,13 @@ ${stack}`;
   var MAX_BUSY_IN_A_ROW = 3;
   var BusyError = class extends Error {
   };
+  var FAR_RANK = 1e9;
+  var turnOf = (entry) => entry.rank + (entry.near && !entry.near() ? FAR_RANK : 0);
   function takeNext(waiting) {
+    const turns = waiting.map(turnOf);
     let best = 0;
-    waiting.forEach((entry, i) => {
-      if (entry.rank < waiting[best].rank) best = i;
+    turns.forEach((turn, i) => {
+      if (turn < turns[best]) best = i;
     });
     return waiting.splice(best, 1)[0];
   }
@@ -7956,8 +7959,8 @@ ${stack}`;
     if (!pending.has(key)) {
       const answer = make();
       pending.set(key, answer);
-      answer.catch((error) => {
-        if (error instanceof BusyError) pending.delete(key);
+      answer.catch(() => {
+        pending.delete(key);
       });
     }
     return pending.get(key);
@@ -8028,10 +8031,10 @@ ${stack}`;
     if (parent.style.overflow !== "hidden") parent.style.overflow = "auto";
     return preview;
   }
-  function sayBusy(link, preview) {
+  function sayRetry(link, preview, words) {
     const button = document.createElement("button");
     button.type = "button";
-    button.textContent = "Busy \u2013 retry";
+    button.textContent = words;
     button.title = "Try this picture again";
     button.style.cssText = "font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; text-decoration: underline;";
     button.onclick = () => showPreview(link, preview, { rank: CLICKED_RANK, clicked: true });
@@ -8049,11 +8052,9 @@ ${stack}`;
       }
       preview.img.src = await pictureFor(src, turn);
     } catch (error) {
-      if (error instanceof BusyError) sayBusy(link, preview);
-      else sayNoPreview(preview);
+      sayRetry(link, preview, error instanceof BusyError ? "Busy \u2013 retry" : "Failed \u2013 retry");
     }
   }
-  var FAR_RANK = 1e9;
   var CLICKED_RANK = -1;
   var seen = /* @__PURE__ */ new WeakSet();
   var linksSeen = 0;
@@ -8076,8 +8077,7 @@ ${stack}`;
       if (!isPuzzleLink(link)) continue;
       const preview = insertPreview(link);
       if (!preview) continue;
-      const rank = linksSeen++ + (isNearScreen(link) ? 0 : FAR_RANK);
-      showPreview(link, preview, { rank, clicked: false });
+      showPreview(link, preview, { rank: linksSeen++, clicked: false, near: () => isNearScreen(link) });
     }
   }
   function init2() {
@@ -11988,18 +11988,18 @@ ${editor} .${prefix}divider { margin-left: 0; }
     const pickButton = (role, value, label, pressed, sample) => `<button type="button" class="${CLASS_PREFIX7}pick" data-role="${role}" data-value="${value}" aria-label="${escapeHtml(label)}" aria-pressed="${pressed}">${sample}<span class="${CLASS_PREFIX7}pick-label">${escapeHtml(label)}</span></button>`;
     const row = (title, note, buttons, after = "") => `<div class="${CLASS_PREFIX7}section-title">${title}<span class="${CLASS_PREFIX7}pick-note">${note}</span></div><div class="${CLASS_PREFIX7}pick-row">${buttons.join("")}</div>${after}`;
     const halo = (name) => `<span class="${CLASS_PREFIX7}sample" data-cell style="background:${HALO_CELL_COLOR};color:${escapeHtml(textColor)};font-size:20px;text-shadow:${escapeHtml(haloShadow(name, PAGE_BACKGROUND))}">A</span>`;
-    const boxed = (fill, framed) => `<span class="${CLASS_PREFIX7}sample" style="color:${escapeHtml(textColor)};font-size:18px"><span style="${SAMPLE_BOX_STYLE};background:${escapeHtml(fill)};box-shadow:${frameShadow(framed)}">A=B</span></span>`;
+    const boxed2 = (fill, framed) => `<span class="${CLASS_PREFIX7}sample" style="color:${escapeHtml(textColor)};font-size:18px"><span style="${SAMPLE_BOX_STYLE};background:${escapeHtml(fill)};box-shadow:${frameShadow(framed)}">A=B</span></span>`;
     const choice = boxChoice(box);
     const fillFor = (id) => id === BOX_CUSTOM ? custom : boxFill(id, textColor);
     return row("Halo round the letters", "for notes without a box", OUTLINES.map((name) => pickButton("outline-pick", name, OUTLINE_LABELS[name], outline === name, halo(name)))) + row(
       "Box color",
       "for notes with Background on",
-      [...Object.keys(BOX_PRESETS), BOX_CUSTOM].map((id) => pickButton("box-pick", id, BOX_PRESETS[id] ?? BOX_CUSTOM_LABEL, choice === id, boxed(fillFor(id), frame))),
+      [...Object.keys(BOX_PRESETS), BOX_CUSTOM].map((id) => pickButton("box-pick", id, BOX_PRESETS[id] ?? BOX_CUSTOM_LABEL, choice === id, boxed2(fillFor(id), frame))),
       choice === BOX_CUSTOM ? `<input type="color" class="${CLASS_PREFIX7}swatch" data-role="box-custom" value="${escapeHtml(custom)}" aria-label="Own box color" title="Own box color">` : ""
     ) + row(
       "Box border",
       "the line round a note with a box",
-      FRAME_CHOICES2.map(([value, label]) => pickButton("frame-pick", value, label, frame === (value === "on"), boxed(fillFor(choice), value === "on")))
+      FRAME_CHOICES2.map(([value, label]) => pickButton("frame-pick", value, label, frame === (value === "on"), boxed2(fillFor(choice), value === "on")))
     );
   }
   var TEXT_SIZE_PER_WIDTH = 2;
@@ -15028,38 +15028,100 @@ ${selectors.join(", ")} { stroke-width: ${size + weight}px !important; }` : "";
   // src/ui-tweaks/halo.js
   var PAINT_STYLES = ["display", "visibility", "opacity", "fill", "fill-opacity", "stroke", "stroke-width", "stroke-opacity", "stroke-linecap", "stroke-linejoin", "paint-order"];
   var SHAPE_STYLES = ["font-family", "font-size", "font-style", "font-weight", "font-variant", "letter-spacing", "text-transform", "text-anchor", "dominant-baseline", "transform", "transform-origin"];
+  var COVER_STYLES = ["x", "y", "width", "height", "rx", "ry", "cx", "cy", "r", "d", "transform", "transform-origin", "translate", "rotate", "scale"];
   var partsOf = (element3) => [element3, ...element3.querySelectorAll("*")];
-  function copyText(text, copiedOver) {
+  function stylesOf(element3, names) {
+    const computed = window.getComputedStyle(element3);
+    return names.map((name) => computed.getPropertyValue(name));
+  }
+  var madeWith = /* @__PURE__ */ new Map();
+  var kindOf2 = (part, group) => part === group ? "" : `${kindOf2(
+    /** @type {Element} */
+    part.parentElement,
+    group
+  )}<${part.tagName}${[...part.attributes].map(({ name, value }) => name === "x" || name === "y" ? "" : ` ${name}="${value}"`).join("")}>`;
+  var isShown = (text) => text.getClientRects().length > 0;
+  function createReading() {
+    const read = /* @__PURE__ */ new Map();
+    const reading = {
+      restyled: false,
+      /**
+       * @template T
+       * @param {Element} group
+       * @param {string} kind
+       * @param {() => T} readLook
+       * @returns {T}
+       */
+      note(group, kind, readLook) {
+        const key = `${group.id} ${kind}`;
+        if (read.has(key)) return read.get(key);
+        const look = readLook();
+        read.set(key, look);
+        const made = madeWith.get(group.id) ?? /* @__PURE__ */ new Map();
+        madeWith.set(group.id, made);
+        const now = JSON.stringify(look);
+        if (!made.has(kind)) made.set(kind, now);
+        else if (made.get(kind) !== now) reading.restyled = true;
+        return look;
+      },
+      /** @param {Element} group */
+      opacity: (group) => reading.note(group, "opacity", () => window.getComputedStyle(group).opacity),
+      /**
+       * The looks of a text's parts, or null for one that is not shown, which gets no copy.
+       * @param {Element} group
+       * @param {Element} text
+       * @returns {PartLook[] | null}
+       */
+      text(group, text) {
+        const shown = isShown(text);
+        reading.note(group, `${kindOf2(text, group)} shown`, () => shown);
+        return shown ? partsOf(text).map((part) => reading.note(group, kindOf2(part, group), () => ({ paint: stylesOf(part, PAINT_STYLES), shape: stylesOf(part, SHAPE_STYLES) }))) : null;
+      },
+      /**
+       * The shapes of a mixed group that can hide a text under them.
+       * @param {Element} group
+       */
+      opaqueShapes(group) {
+        const shapes = (
+          /** @type {SVGGeometryElement[]} */
+          [...group.querySelectorAll(MIXED_SHAPE_SELECTOR)]
+        );
+        const looks = reading.note(group, "shapes", () => shapes.map((shape) => {
+          const { fill, fillOpacity, opacity } = window.getComputedStyle(shape);
+          const opaque = fill !== "none" && !fill.startsWith("rgba") && Number(fillOpacity) === 1 && Number(opacity) === 1 && isShown(shape);
+          return opaque ? stylesOf(shape, COVER_STYLES) : null;
+        }));
+        return shapes.filter((_, i) => looks[i]);
+      }
+    };
+    return reading;
+  }
+  function copyText(text, looks, copiedOver) {
     const under = (
       /** @type {Element} */
       text.cloneNode(true)
     );
-    const from = partsOf(text);
-    const shape = [];
     for (const [i, part] of partsOf(under).entries()) {
-      const computed = window.getComputedStyle(from[i]);
       part.removeAttribute("id");
-      for (const name of PAINT_STYLES) part.style.setProperty(name, computed.getPropertyValue(name));
-      shape.push(SHAPE_STYLES.map((name) => computed.getPropertyValue(name)));
+      for (const [at, name] of PAINT_STYLES.entries()) part.style.setProperty(name, looks[i].paint[at]);
     }
     return { under, over: copiedOver ? (
       /** @type {Element} */
       under.cloneNode(true)
-    ) : void 0, shape };
+    ) : void 0, markup: text.outerHTML, looks };
+  }
+  function readMisses(copy, looks) {
+    for (const [i, part] of partsOf(copy).entries()) {
+      const { shape } = looks[i];
+      looks[i].misses ??= stylesOf(part, SHAPE_STYLES).flatMap((value, at) => value === shape[at] ? [] : [[SHAPE_STYLES[at], shape[at]]]);
+    }
   }
   function fitCopies(made) {
-    const misses = [];
-    for (const { under, over, shape } of made) {
-      const overParts = over ? partsOf(over) : [];
-      for (const [i, part] of partsOf(under).entries()) {
-        const computed = window.getComputedStyle(part);
-        for (const [at, name] of SHAPE_STYLES.entries()) {
-          if (computed.getPropertyValue(name) !== shape[i][at]) misses.push({ parts: [part, overParts[i]], name, value: shape[i][at] });
-        }
+    for (const { under, looks } of made) readMisses(under, looks);
+    for (const { under, over, looks } of made) {
+      for (const copy of over ? [under, over] : [under]) {
+        for (const [i, part] of partsOf(copy).entries()) for (const [name, value] of looks[i].misses ?? []) part.style.setProperty(name, value, "important");
       }
-    }
-    for (const { parts, name, value } of misses) {
-      for (const part of parts) if (part) part.style.setProperty(name, value, "important");
     }
   }
   function childGroup(parent, cls) {
@@ -15069,16 +15131,10 @@ ${selectors.join(", ")} { stroke-width: ${size + weight}px !important; }` : "";
     made.setAttribute("class", cls);
     return made;
   }
-  var opaqueShapes = () => (
-    /** @type {SVGGeometryElement[]} */
-    [...document.querySelectorAll(HALO_MIXED_GROUPS.map((id) => `#svgrenderer #${id} ${MIXED_SHAPE_SELECTOR}`).join(", "))].filter((shape) => {
-      const { fill, fillOpacity, opacity } = window.getComputedStyle(shape);
-      return fill !== "none" && !fill.startsWith("rgba") && Number(fillOpacity) === 1 && Number(opacity) === 1;
-    }).map((shape) => {
-      const { left, top, right, bottom } = shape.getBoundingClientRect();
-      return { shape, left, top, right, bottom };
-    })
-  );
+  function boxed(shape) {
+    const { left, top, right, bottom } = shape.getBoundingClientRect();
+    return { shape, left, top, right, bottom };
+  }
   var BOX_SLACK_PX = 1;
   function isCovered(text, shapes) {
     const onScreen = text.getBoundingClientRect();
@@ -15104,14 +15160,6 @@ ${selectors.join(", ")} { stroke-width: ${size + weight}px !important; }` : "";
     /** @returns {[string, null]} */
     (id) => [id, null]
   ));
-  function readCopy2(text, shapes, copiedOver) {
-    const shown = text.getClientRects().length > 0 && !(shapes && isCovered(
-      /** @type {SVGGraphicsElement} */
-      text,
-      shapes
-    ));
-    return shown ? copyText(text, copiedOver) : null;
-  }
   function dropCopies(entries, text) {
     entries.get(text)?.under.remove();
     entries.get(text)?.over?.remove();
@@ -15127,20 +15175,31 @@ ${selectors.join(", ")} { stroke-width: ${size + weight}px !important; }` : "";
     let layer = document.getElementById(HALO_LAYER_ID3);
     const rebuilt = !layer || layer.nextElementSibling !== marks;
     if (rebuilt) plan = wholeBoard();
-    const shapes = [...plan].some(([id, only]) => HALO_MIXED_GROUPS.includes(id) && (!only || only.size > 0)) ? opaqueShapes() : void 0;
+    for (const [id, only] of plan) if (!only) madeWith.delete(id);
+    const reading = createReading();
+    const shapes = [...plan].some(([id, only]) => HALO_MIXED_GROUPS.includes(id) && (!only || only.size > 0)) ? [...board.querySelectorAll(HALO_MIXED_GROUPS.map((id) => `#${id}`).join(", "))].flatMap((group) => reading.opaqueShapes(group)).map(boxed) : [];
     const reads = [];
     for (const [id, only] of plan) {
       const source = board.querySelector(`#${id}`);
       if (!source) continue;
-      const mixed = HALO_MIXED_GROUPS.includes(id);
       const texts = only ? [...only].filter((text) => source.contains(text)) : [...source.querySelectorAll("text")];
       const gone = only ? [...only].filter((text) => !texts.includes(text)) : [];
+      const mixed = HALO_MIXED_GROUPS.includes(id);
       const copiedOver = HALO_UNDER_GROUPS.includes(id);
-      reads.push({ id, source, copiedOver, gone, whole: !only, opacity: window.getComputedStyle(source).opacity, copies: texts.map(
-        /** @returns {[Element, ShapedCopy | null]} */
-        (text) => [text, readCopy2(text, mixed ? shapes : void 0, copiedOver)]
-      ) });
+      const kept = only && !mixed ? haloCopies.get(id) : void 0;
+      const copies = [];
+      for (const text of texts) {
+        const looks = reading.text(source, text);
+        if (kept?.get(text)?.markup === text.outerHTML) continue;
+        copies.push([text, looks && !(mixed && isCovered(
+          /** @type {SVGGraphicsElement} */
+          text,
+          shapes
+        )) ? copyText(text, looks, copiedOver) : null]);
+      }
+      reads.push({ id, source, copiedOver, gone, whole: !only, opacity: reading.opacity(source), copies });
     }
+    if (reading.restyled) return drawHaloCopies(wholeBoard());
     if (rebuilt) {
       layer?.remove();
       haloCopies.clear();
@@ -15166,7 +15225,7 @@ ${selectors.join(", ")} { stroke-width: ${size + weight}px !important; }` : "";
       const over = copiedOver ? childGroup(top, id) : void 0;
       if (whole) {
         const entries = /* @__PURE__ */ new Map();
-        for (const [text, copy] of copies) if (copy) entries.set(text, { under: copy.under, over: copy.over });
+        for (const [text, copy] of copies) if (copy) entries.set(text, copy);
         under.replaceChildren(...[...entries.values()].map((entry) => entry.under));
         over?.replaceChildren(...[...entries.values()].map((entry) => (
           /** @type {Element} */
@@ -15177,13 +15236,12 @@ ${selectors.join(", ")} { stroke-width: ${size + weight}px !important; }` : "";
         const entries = haloCopies.get(id) ?? /* @__PURE__ */ new Map();
         haloCopies.set(id, entries);
         for (const text of gone) dropCopies(entries, text);
-        for (const [text, copy] of [...copies].reverse()) {
+        for (const [text, entry] of [...copies].reverse()) {
           const old = entries.get(text);
-          if (!copy) {
+          if (!entry) {
             dropCopies(entries, text);
             continue;
           }
-          const entry = { under: copy.under, over: copy.over };
           if (old) {
             old.under.replaceWith(entry.under);
             if (old.over && entry.over) old.over.replaceWith(entry.over);
@@ -15220,10 +15278,35 @@ ${selectors.join(", ")} { stroke-width: ${size + weight}px !important; }` : "";
     }
     return {
       /** @param {Node} node */
+      wasThere: (node) => wasIn.get(node) === true,
+      /** @param {Node} node */
       passingStyle: (node) => node instanceof window.Element && node.matches("style, link") && !node.isConnected && wasIn.get(node) === false,
       /** @param {MutationRecord} record */
       rootPutBack: ({ type, target, attributeName }) => type === "attributes" && target === watchedBoard && rootBefore.get(attributeName) === watchedBoard?.getAttribute(String(attributeName))
     };
+  }
+  function putCopiesClassesBack(records) {
+    for (const { attributeName, target, oldValue } of records) {
+      if (attributeName === "class" && oldValue !== null && target instanceof window.Element && target.closest(`#${HALO_LAYER_ID3}`)) target.setAttribute("class", oldValue);
+    }
+  }
+  function isRestyled() {
+    const reading = createReading();
+    for (const id of HALO_GROUPS) {
+      const group = document.querySelector(`#svgrenderer #${id}`);
+      if (!group) continue;
+      reading.opacity(group);
+      if (HALO_MIXED_GROUPS.includes(id)) reading.opaqueShapes(group);
+      for (const text of group.querySelectorAll("text")) {
+        const looks = reading.text(group, text);
+        if (reading.restyled) return true;
+        const entry = haloCopies.get(id)?.get(text);
+        if (!looks || looks.every(({ misses }) => misses) || entry?.markup !== text.outerHTML) continue;
+        readMisses(entry.under, looks);
+        if (looks.some(({ misses }) => misses?.length)) return true;
+      }
+    }
+    return reading.restyled;
   }
   function haloPlanOf(records) {
     const plan = /* @__PURE__ */ new Map();
@@ -15234,12 +15317,17 @@ ${selectors.join(", ")} { stroke-width: ${size + weight}px !important; }` : "";
       if (!plan.has(id)) plan.set(id, /* @__PURE__ */ new Set());
       if (text) plan.get(id).add(text);
     };
-    const { passingStyle, rootPutBack } = pictureWork(records);
+    let styled = false;
+    const { wasThere, passingStyle, rootPutBack } = pictureWork(records);
     for (const record of records) {
       if (rootPutBack(record)) continue;
       const { type, target, addedNodes, removedNodes } = record;
       const element3 = target instanceof window.Element ? target : target.parentElement;
-      if (!element3 || element3.closest(`#${HALO_LAYER_ID3}`) || element3.closest(OWN_STYLE)) continue;
+      if (element3?.closest(`#${HALO_LAYER_ID3}`)) {
+        if ([...removedNodes].some(wasThere)) return wholeBoard();
+        continue;
+      }
+      if (!element3 || element3.closest(OWN_STYLE)) continue;
       const changed = [...addedNodes, ...removedNodes].filter((node) => !(node instanceof window.Element && node.matches(OWN_STYLE)) && !passingStyle(node));
       if (type === "childList" && changed.length === 0) continue;
       const group = element3.closest(HALO_GROUP_SELECTOR);
@@ -15256,10 +15344,13 @@ ${selectors.join(", ")} { stroke-width: ${size + weight}px !important; }` : "";
           }
           touch(group.id);
         }
-      } else if (element3.id === "svgrenderer" && (type !== "childList" || changed.some(holdsHaloGroup)) || element3.closest("head") || type !== "childList" && (element3 === document.body || element3 === document.documentElement) || changed.some((node) => node instanceof window.Element && (node.id === "svgrenderer" || node.querySelector("#svgrenderer") || node.matches("style, link")))) {
+      } else if (changed.some((node) => element3.id === "svgrenderer" && holdsHaloGroup(node) || node instanceof window.Element && (node.id === "svgrenderer" || node.querySelector("#svgrenderer")))) {
         return wholeBoard();
+      } else if (element3.closest("head") || type !== "childList" && (element3.id === "svgrenderer" || element3 === document.body || element3 === document.documentElement) || changed.some((node) => node instanceof window.Element && node.matches("style, link"))) {
+        styled = true;
       }
     }
+    if (styled && isRestyled()) return wholeBoard();
     return plan;
   }
   var haloWatches = [];
@@ -15272,10 +15363,13 @@ ${selectors.join(", ")} { stroke-width: ${size + weight}px !important; }` : "";
   function watchHaloCopies(on, digitHalo) {
     stopHaloWatches();
     haloCopies.clear();
+    madeWith.clear();
     document.getElementById(HALO_LAYER_ID3)?.remove();
     if (!on) return;
     const keepInStep = (records) => digitHalo.run(() => {
-      const plan = haloPlanOf([...records, ...haloWatches.flatMap((watch2) => watch2.takeRecords())]);
+      const all = [...records, ...haloWatches.flatMap((watch2) => watch2.takeRecords())];
+      putCopiesClassesBack(all);
+      const plan = haloPlanOf(all);
       if (plan.size > 0) drawHaloCopies(plan);
       watchBoard();
       for (const watch2 of haloWatches) watch2.takeRecords();
@@ -15699,7 +15793,7 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS2}`, halo, options[HALO_STRENGTH])}${halo
   }
 
   // src/ui-tweaks/ui-tweaks.js
-  var VERSION9 = "0.1.199";
+  var VERSION9 = "0.1.200";
   var pageSkips4 = {};
   var FEATURES9 = {
     saved: { label: "saved options", needs: { "Framework.getData": "function" } },
@@ -15847,7 +15941,7 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS2}`, halo, options[HALO_STRENGTH])}${halo
     if (hostname.endsWith(".github.io") && pathname.startsWith("/penpa-edit/")) return "penpa";
     return null;
   }
-  var PREVIEW_EXCLUDED = [/^\/Raetselportal\/Raetsel\//, /^\/Raetselportal\/Statistik\/uebersicht\.php/];
+  var PREVIEW_EXCLUDED = [/^\/Raetselportal\/Raetsel\//, /^\/Raetselportal\/Statistik\/uebersicht\.php/, /^\/Raetselportal\/Eigene\/kommentare\.php/];
   var PARTS = [
     { id: "adjustable-grid-labels", name: "Adjustable Grid Labels", sites: ["sudokupad"], entry: "adjustablegridlabels" },
     // Auto Color Cells keeps the id it had before its rename.
@@ -15869,7 +15963,7 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS2}`, halo, options[HALO_STRENGTH])}${halo
   }
 
   // src/puzzle-megapack/puzzle-megapack.js
-  var MEGAPACK_VERSION = "0.1.68";
+  var MEGAPACK_VERSION = "0.1.69";
   var MEGAPACK_NAME = "ChinStrap's Puzzle Megapack";
   var MEGAPACK_ID = "puzzle-megapack";
   setMegapack({ script: MEGAPACK_ID, name: MEGAPACK_NAME, version: MEGAPACK_VERSION });
