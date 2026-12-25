@@ -66,8 +66,8 @@ export function createMinimap (guard, { options }) {
   let timer = null
   let running = false
   let again = false
-  // The canvas holds no picture yet (the map has opened, or its size has changed), so the next one is drawn without the wait.
-  let blank = false
+  // The next picture is drawn without the wait: the map has opened, its size has changed, or the wait was over while another picture was drawn.
+  let atOnce = false
   // The board's place on the screen as last read, with the pan it was read at: a press works out the pan that centres a spot from these two.
   /** @type {{ geometry: Geometry, pan: number[] } | null} */
   let held = null
@@ -131,11 +131,12 @@ export function createMinimap (guard, { options }) {
   }
 
   async function redraw () {
+    timer = null
     if (running) { again = true; return }
     running = true
     try {
       if (!shown) return
-      blank = false
+      atOnce = false
       let drawn = false
       try {
         drawn = await drawPicture()
@@ -147,18 +148,20 @@ export function createMinimap (guard, { options }) {
       moveBox()
     } finally {
       running = false
-      if (again) { again = false; schedule() }
+      // The wait of a change made meanwhile is over, so its picture comes at once; with a timer set, a later change is still waiting and its picture shows both.
+      if (again && timer === null) { atOnce = true; schedule() }
+      again = false
     }
   }
 
   function schedule () {
     clearTimeout(timer)
-    timer = setTimeout(feature.bind(redraw), blank ? 0 : REDRAW_WAIT_MS)
+    timer = setTimeout(feature.bind(redraw), atOnce ? 0 : REDRAW_WAIT_MS)
   }
 
   // The part of the board in the window, from where the board is now; no new picture.
   function moveBox () {
-    if (placeMap()) { blank = true; schedule() }
+    if (placeMap()) { atOnce = true; schedule() }
     const view = boardSvg().viewBox.baseVal
     const geometry = { svgRect: rectOf(boardSvg()), viewBox: { x: view.x, y: view.y, width: view.width, height: view.height }, frame: currentFrame(), size }
     held = { geometry, pan: [...largePuzzle().panPos] }
@@ -212,7 +215,7 @@ export function createMinimap (guard, { options }) {
         root.hidden = false
         // A map that opens shows the board as it is now, whatever changed while it was hidden.
         watcher.observe(boardSvg(), { subtree: true, attributes: true, childList: true, characterData: true })
-        blank = true
+        atOnce = true
         schedule()
       }
       moveBox()

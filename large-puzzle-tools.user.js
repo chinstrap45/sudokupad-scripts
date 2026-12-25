@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Large Puzzle Tools
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.1.34
+// @version      0.1.35
 // @author       ChinStrap
 // @description  Turns on SudokuPad's Test Large Puzzle UI, keeps the board in place while it is not zoomed in, and shows a small map of the board while it is.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/large-puzzle-tools.html
@@ -1598,7 +1598,7 @@ ${stack}`;
     let timer = null;
     let running = false;
     let again = false;
-    let blank = false;
+    let atOnce = false;
     let held = null;
     let warned = false;
     let pictureStyle = "";
@@ -1648,6 +1648,7 @@ ${stack}`;
       return true;
     }
     async function redraw() {
+      timer = null;
       if (running) {
         again = true;
         return;
@@ -1655,7 +1656,7 @@ ${stack}`;
       running = true;
       try {
         if (!shown) return;
-        blank = false;
+        atOnce = false;
         let drawn = false;
         try {
           drawn = await drawPicture();
@@ -1667,19 +1668,20 @@ ${stack}`;
         moveBox();
       } finally {
         running = false;
-        if (again) {
-          again = false;
+        if (again && timer === null) {
+          atOnce = true;
           schedule();
         }
+        again = false;
       }
     }
     function schedule() {
       clearTimeout(timer);
-      timer = setTimeout(feature.bind(redraw), blank ? 0 : REDRAW_WAIT_MS);
+      timer = setTimeout(feature.bind(redraw), atOnce ? 0 : REDRAW_WAIT_MS);
     }
     function moveBox() {
       if (placeMap()) {
-        blank = true;
+        atOnce = true;
         schedule();
       }
       const view = boardSvg().viewBox.baseVal;
@@ -1736,7 +1738,7 @@ ${stack}`;
           shown = true;
           root.hidden = false;
           watcher.observe(boardSvg(), { subtree: true, attributes: true, childList: true, characterData: true });
-          blank = true;
+          atOnce = true;
           schedule();
         }
         moveBox();
@@ -2246,7 +2248,7 @@ ${stack}`;
   }
 
   // src/large-puzzle-tools/large-puzzle-tools.js
-  var VERSION = "0.1.34";
+  var VERSION = "0.1.35";
   var pageSkips = {};
   var FEATURES = {
     saved: { label: "saved options", needs: { "Framework.getData": "function", "Framework.setData": "function", "Framework.removeData": "function" } },

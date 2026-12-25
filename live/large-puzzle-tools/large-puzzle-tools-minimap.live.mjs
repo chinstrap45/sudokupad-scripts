@@ -142,19 +142,24 @@ const inkOver = async (p, [row, col]) => {
   return ink
 }
 const countDraws = (p, slowMs = 0) => p.evaluate((delay) => {
-  const stock = PuzzleTools.puzzleToSvg
-  const seen = { calls: 0, now: 0, most: 0 }
   const holder = /** @type {any} */ (window)
+  // SudokuPad's own, so a later count replaces an earlier one and its delay.
+  const stock = holder.__stockToSvg ??= PuzzleTools.puzzleToSvg
+  const seen = { calls: 0, now: 0, most: 0, ended: 0, gap: 0 }
   holder.__draws = seen
   PuzzleTools.puzzleToSvg = async (...args) => {
     seen.calls++
     seen.now++
+    seen.gap = performance.now() - seen.ended
     seen.most = Math.max(seen.most, seen.now)
     try {
       const text = await stock(...args)
       await new Promise((resolve) => setTimeout(resolve, delay))
       return text
-    } finally { seen.now-- }
+    } finally {
+      seen.now--
+      seen.ended = performance.now()
+    }
   }
 }, slowMs)
 const draws = (p) => p.evaluate(() => {
@@ -252,7 +257,7 @@ describe('the picture follows the board', { concurrency: false }, () => {
   })
 
   it('on a board that takes long to draw, entries made while a redraw runs lead to one further redraw and the last one shows', async () => {
-    await countDraws(p, 400)
+    await countDraws(p, 2000)
     const cells = await p.evaluate(() => Framework.app.puzzle.cells.filter((c) => !c.given && !c.propGet('normal') && c.row > 4 && c.col < 8 && c.row < 8).slice(0, 4).map((c) => [c.row, c.col]))
     assert.equal(cells.length, 4, 'four empty cells')
     const empty = await Promise.all(cells.map((cell) => inkOver(p, cell)))
@@ -261,10 +266,12 @@ describe('the picture follows the board', { concurrency: false }, () => {
       if (i === 0) assert.equal(await settle(async () => (await draws(p)).now, 1), 1, 'the first entry\'s redraw runs')
     }
     const inks = () => Promise.all(cells.map((cell) => inkOver(p, cell)))
-    assert.equal(await settle(async () => (await inks()).every((ink, i) => ink > empty[i] + 10), true), true, 'every entry is on the picture')
-    const { calls, most } = await draws(p)
+    await readUntil(inks, (now) => now.every((ink, i) => ink > empty[i] + 10)) // every entry is on the picture
+    const { calls, most, gap } = await draws(p)
     assert.equal(most, 1, 'one redraw at a time')
+    assert.ok(gap < REDRAW_WAIT_MS, `the wait ran out during the first redraw, so the second follows at once: ${gap} ms`)
     assert.equal(calls, 2, 'the entries made during a redraw share one')
+    await countDraws(p) // no delay for the next case
   })
 
   it('a selection alone draws nothing', async () => {
