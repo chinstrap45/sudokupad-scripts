@@ -118,6 +118,12 @@ or `setData` missing, or the settings dialog off, it does not show. Inside the M
 
 The Megapack starts only the parts its switches name `true`, and a part they do not name, or a saved value that is not an object, is off (`src/puzzle-megapack/switches.js`). They are kept in Tampermonkey's storage (`GM_getValue('megapack-switches')`), so every SudokuPad address and the other sites read the same ones. On SudokuPad the first entry of the scripts' section, "ChinStrap's Puzzle Megapack", opens a dialog (`src/puzzle-megapack/dialog.js`, on `showSettingsDialog` with `copyPaste: false`) with a switch for every part, the parts for other sites too; a change takes effect after a reload. A part that throws while it starts is logged and the others still start.
 
+## The Megapack's first run
+
+On its first visit to SudokuPad with no switch saved, and once more on its first visit to Logic Masters (a page sees only the copies running on it), the Megapack starts every part off, and `SETTLE_MS` after the page is up looks for separate copies there (`firstLook`, `src/puzzle-megapack/first-run.js`): the copies that show the sign, running or idle, and the older ones found by their entry or controls, as above. Settings a removed script left behind count for nothing, since the look reads what is running. The parts found are saved as switches, added to the page's note (`addToPartsNote` of `lib/separate-copy.js`), and the bar (`.megapack-welcome-bar`) names them and says the copies can be removed in Tampermonkey; they run from the next load. Which sites have had their look is kept in Tampermonkey's storage (`megapack-looked`), so a part the solver switches off later is never switched on again. Penpa+ Redirect has no look.
+
+With none found everything stays off and the bar opens the switches (on Logic Masters it says they are in SudokuPad's settings and links there). It is on every load until its button or its × answers it (`megapack-answered`), and not while any part is on.
+
 ## A separate copy beside the Megapack
 
 The Megapack wins (ADR 0016). Every script's start goes through `launch(id, start)` of `lib/boot.js`; on its own it calls `startUnlessMegapack` of `lib/separate-copy.js` first, and only Penpa+ Redirect passes `{ alone: true }` to skip it. The two forms meet on the page:
