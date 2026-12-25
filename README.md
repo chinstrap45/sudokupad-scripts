@@ -34,7 +34,7 @@ Browse them with pictures at <https://chinstrap45.github.io/sudokupad-scripts/>.
 
 Logic Masters Puzzle Preview's first version is by juggler, published here with their permission. Each of its pictures has its space
 from the start, so the list never grows or jumps while pictures load. When the site answers that it is busy, the rows still to load say
-they are waiting, and a click on a **Busy – retry** label tries that picture again.
+they are waiting, and a click on a **Busy – retry** label tries that picture again. A picture that failed (a dropped connection, a timeout or a server error) says **Failed – retry** and a click tries it again; **No preview** means only that the puzzle has no picture.
 
 ## Settings
 

@@ -10,7 +10,7 @@ const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 /** @type {import('./queue.js').Queue} */
 export const queue = { waiting: [], running: false, busyInARow: 0, stopped: false }
 
-/** @typedef {{ rank: number, clicked: boolean }} Turn */
+/** @typedef {{ rank: number, clicked: boolean, near?: () => boolean }} Turn */
 
 /**
  * @param {() => Promise<Response>} job
@@ -38,7 +38,7 @@ async function fetchImageAddress (pageUrl, turn) {
   return match ? new URL(match[1].replace(/&amp;/g, '&'), pageUrl).href : null
 }
 
-// Each lookup is asked once per page view even when two links point at one puzzle, unless the answer was Busy.
+// Each lookup is asked once per page view even when two links point at one puzzle, unless the answer was Busy or a failure.
 /** @type {Map<string, Promise<any>>} */ // any: one map holds the address lookups (string or null) and the picture lookups (string)
 const pending = new Map()
 /**
@@ -51,8 +51,8 @@ function once (key, make) {
   if (!pending.has(key)) {
     const answer = make()
     pending.set(key, answer)
-    // A busy answer is not kept, so a click asks again.
-    answer.catch((error) => { if (error instanceof BusyError) pending.delete(key) })
+    // A failed answer, busy or not, is not kept, so a click asks again.
+    answer.catch(() => { pending.delete(key) })
   }
   return pending.get(key)
 }
