@@ -206,7 +206,7 @@ function followUndo (session, app, type) {
 /**
  * @param {Session} session
  * @param {App} app
- * @param {PlanCell[] | null} before The board before an Undo or Redo, copied.
+ * @param {PlanCell[] | null} before The board before a Redo, copied.
  */
 function followBoardProfile (session, app, before) {
   const { loadState, holdProfile, showModeOnPage, mode } = session
@@ -400,7 +400,7 @@ export function installCellColoring (session, app) {
         if (loadsBeforeRestart) modeHistory.restoreBeforeRestart()
         const known = loadsBeforeRestart || followUndo(session, app, action.type)
         if (before && action.type === 'undo') followStrippedGivens(session, app, before)
-        if (!known) followBoardProfile(session, app, before)
+        if (!known) followBoardProfile(session, app, action.type === 'redo' ? before : null)
         return undone
       }
       // A new action empties SudokuPad's redo stack, and the mode steps that could have been redone go with it.

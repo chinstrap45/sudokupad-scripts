@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         ChinStrap's Puzzle Megapack
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.1.44
+// @version      0.1.45
 // @author       ChinStrap
 // @description  Every ChinStrap script for SudokuPad, Logic Masters and Penpa+ in one install.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/
@@ -3513,7 +3513,7 @@ ${stack}`;
           if (loadsBeforeRestart) modeHistory.restoreBeforeRestart();
           const known = loadsBeforeRestart || followUndo(session, app, action.type);
           if (before && action.type === "undo") followStrippedGivens(session, app, before);
-          if (!known) followBoardProfile(session, app, before);
+          if (!known) followBoardProfile(session, app, action.type === "redo" ? before : null);
           return undone;
         }
         const hadRedo = app.puzzle.redoStack.length > 0;
@@ -4565,7 +4565,7 @@ ${stack}`;
   }
 
   // src/auto-color-cells/auto-color-cells.js
-  var VERSION2 = "0.30.59";
+  var VERSION2 = "0.30.60";
   var FEATURES2 = {
     // Without these nothing is kept: the script starts from its preloads, mode steps last until reload, and the editor is off.
     saved: { label: "saved settings", needs: { "Framework.getData": "function", "Framework.setData": "function", "Framework.removeData": "function" } },
@@ -15692,7 +15692,7 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS2}`, halo, options[HALO_STRENGTH])}${halo
   }
 
   // src/puzzle-megapack/puzzle-megapack.js
-  var MEGAPACK_VERSION = "0.1.44";
+  var MEGAPACK_VERSION = "0.1.45";
   var MEGAPACK_NAME = "ChinStrap's Puzzle Megapack";
   var MEGAPACK_ID = "puzzle-megapack";
   setMegapack({ script: MEGAPACK_ID, name: MEGAPACK_NAME, version: MEGAPACK_VERSION });
