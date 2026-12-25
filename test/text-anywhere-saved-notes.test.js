@@ -41,3 +41,13 @@ test('Text Anywhere keeps its notes per puzzle, drops the oldest past 50 puzzles
   assert.deepEqual([textAnywhere.readColor(4), textAnywhere.readWidth(3)], [4, 3])
   assert.deepEqual([textAnywhere.readColor('purple'), textAnywhere.readWidth(17), textAnywhere.readBackground('yes')], [textAnywhere.DEFAULT_COLOR, textAnywhere.DEFAULT_WIDTH, false])
 })
+
+test('a save counts the puzzles another tab has saved since this one\'s last save, so none drops off the kept list', () => {
+  const note = textAnywhere.textNote([300, 300], '15', 1, 20)
+  const saved = {}
+  const [tab, other] = [fakeStore(saved), fakeStore(saved)]
+  textAnywhere.saveNotesTo(tab, 'mine', [note])
+  textAnywhere.saveNotesTo(other, 'theirs', [note])
+  textAnywhere.saveNotesTo(tab, 'mine', [note, note])
+  assert.deepEqual(readIndex(saved[INDEX_KEY]), ['theirs', 'mine'])
+})
