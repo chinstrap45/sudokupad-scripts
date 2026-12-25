@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         ChinStrap's Puzzle Megapack
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.1.73
+// @version      0.1.71
 // @author       ChinStrap
 // @description  Every ChinStrap script for SudokuPad, Logic Masters and Penpa+ in one install.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/
@@ -15763,7 +15763,7 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS2}`, halo, options[HALO_STRENGTH])}${halo
       const current = buttons.findIndex((candidate) => candidate.id === `control-${Framework.app.tool}`);
       const button = buttons[steppedIndex(current, buttons.length, steps)];
       const { left, top, width, height } = button.getBoundingClientRect();
-      button.dispatchEvent(new window.MouseEvent("mousedown", { bubbles: true, cancelable: true, view: window, clientX: left + width / 2, clientY: top + height / 2 }));
+      button.dispatchEvent(new window.MouseEvent("mousedown", { bubbles: true, cancelable: true, clientX: left + width / 2, clientY: top + height / 2 }));
     }
     function scrollsUnder(target, boundary) {
       for (let element3 = target; element3 && element3 !== boundary; element3 = element3.parentElement) {
@@ -15790,7 +15790,7 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS2}`, halo, options[HALO_STRENGTH])}${halo
           event.preventDefault();
           event.stopPropagation();
           const { clientX, clientY, deltaMode } = event;
-          document.querySelector(BOARD_SELECTOR).dispatchEvent(new window.WheelEvent("wheel", { bubbles: true, cancelable: true, view: window, clientX, clientY, deltaMode, deltaY: delta }));
+          document.querySelector(BOARD_SELECTOR).dispatchEvent(new window.WheelEvent("wheel", { bubbles: true, cancelable: true, clientX, clientY, deltaMode, deltaY: delta }));
           return;
         }
         event.preventDefault();
@@ -15824,7 +15824,7 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS2}`, halo, options[HALO_STRENGTH])}${halo
   }
 
   // src/ui-tweaks/ui-tweaks.js
-  var VERSION9 = "0.1.203";
+  var VERSION9 = "0.1.202";
   var pageSkips4 = {};
   var FEATURES9 = {
     saved: { label: "saved options", needs: { "Framework.getData": "function" } },
@@ -15994,7 +15994,7 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS2}`, halo, options[HALO_STRENGTH])}${halo
   }
 
   // src/puzzle-megapack/puzzle-megapack.js
-  var MEGAPACK_VERSION = "0.1.73";
+  var MEGAPACK_VERSION = "0.1.71";
   var MEGAPACK_NAME = "ChinStrap's Puzzle Megapack";
   var MEGAPACK_ID = "puzzle-megapack";
   setMegapack({ script: MEGAPACK_ID, name: MEGAPACK_NAME, version: MEGAPACK_VERSION });
