@@ -807,6 +807,27 @@ describe('Digit size', { concurrency: false }, () => {
     assert.deepEqual(fonts, ['53px', '53px'])
   })
 
+  // SudokuPad's Screenshot (and the map built the same way) copies only a rule whose text starts with a cell class (#2033), in an iframe the page's rules do not reach.
+  it('130% grows the digits in SudokuPad\'s screenshot as on the board, by the share of a cell', async () => {
+    await openScriptDialog(p, 'UI Tweaks', DIALOG)
+    await slideTo(p, DIGIT, '130%')
+    await closeDialogWith(p, 'Save', DIALOG)
+    const { page, screenshot } = await p.evaluate(async () => {
+      const sizes = (doc) => ['#cell-givens text', '#cell-values text'].map((text) => doc.querySelector(text) && parseFloat(doc.defaultView.getComputedStyle(doc.querySelector(text)).fontSize))
+      const svg = await PuzzleTools.puzzleToSvg({ width: 800, height: 800, trim: false, showselection: false })
+      const frame = document.createElement('iframe')
+      frame.style.cssText = 'position: fixed; left: 0; top: 0; width: 800px; height: 800px;'
+      document.body.append(frame)
+      await new Promise((resolve) => { frame.onload = resolve; frame.srcdoc = `<!DOCTYPE html><html><body style="margin: 0">${svg}</body></html>` })
+      const shot = sizes(frame.contentDocument)
+      frame.remove()
+      return { page: sizes(document), screenshot: shot }
+    })
+    assert.ok(Math.abs(page[0] - 62.4) < 0.05, `the board's givens: ${page[0]}`)
+    assert.ok(Math.abs(screenshot[0] - page[0]) < 0.05, `the screenshot's givens: ${screenshot[0]}, the board's ${page[0]}`)
+    if (page[1] !== null) assert.ok(Math.abs(screenshot[1] - page[1]) < 0.05, `the screenshot's entered digits: ${screenshot[1]}, the board's ${page[1]}`)
+  })
+
   it('dragging the slider shows each step on the board and the sample at once, the readout follows, and Cancel puts the saved size back', async () => {
     const saved = (await digitFonts()).filter((f) => f !== null)
     await openScriptDialog(p, 'UI Tweaks', DIALOG)
@@ -946,7 +967,7 @@ describe('The sample board in Board text, with no reload between checks', { conc
   it('no page error', () => { assert.deepEqual(errors, []) })
 })
 
-// SudokuPad's Screenshot copies only some of the page's rules (docs/research/sudokupad-screenshot-tool.md), Large digits' and Digit size's not among them,
+// SudokuPad's Screenshot copies only some of the page's rules (docs/research/sudokupad-screenshot-tool.md), Large digits' not among them (Digit size's is, since #2033),
 // so a copy has to take its place and size from the same rules as its text.
 describe('Each halo copy lies on its text, on the board and in SudokuPad\'s screenshot', { concurrency: false }, () => {
   const layersOf = (id) => id === 'cell-givens' || !CELL_GROUPS.includes(id) ? ['ui-tweaks-halo', 'ui-tweaks-halo-top'] : ['ui-tweaks-halo']

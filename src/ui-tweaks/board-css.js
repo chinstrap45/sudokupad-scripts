@@ -136,13 +136,14 @@ export const cornerMarkCss = (percent, { cls = '.cell-pencilmark', scope = '', a
 ].join('\n')
 
 // SudokuPad draws a given and an entered digit at 3rem, with and without Large digits. Its Custom Puzzle Font sets a size per font by a class on the body,
-// which a 3rem rule would override, so under one the digits keep the font's own size.
-const NO_PUZZLE_FONT = 'body:not([class*="puzzlefont-"])'
+// which a 3rem rule would override, so under one the digits keep the font's own size. The selector starts with the cell class, not `body`, because
+// SudokuPad's Screenshot and the map copy only a rule whose text starts with a cell class (#2033); the screenshot has no body class, so the rule applies there.
+const NO_PUZZLE_FONT = ':not(body[class*="puzzlefont-"] *)'
 /**
  * @param {number} percent
  * @param {{ classes?: string[], scope?: string, always?: boolean }} [where]
  */
-export const digitSizeCss = (percent, { classes = [`${NO_PUZZLE_FONT} .cell-given`, `${NO_PUZZLE_FONT} .cell-value`], scope = '', always = false } = {}) => (percent !== DIGIT_SIZE_DEFAULT || always) &&
+export const digitSizeCss = (percent, { classes = [`.cell-given${NO_PUZZLE_FONT}`, `.cell-value${NO_PUZZLE_FONT}`], scope = '', always = false } = {}) => (percent !== DIGIT_SIZE_DEFAULT || always) &&
   `${classes.map((cls) => `${scope ? `${scope} ` : ''}${cls}`).join(', ')} { font-size: calc(3rem * ${percent / 100}) !important; }`
 
 /** @param {Record<string, any>} options */
