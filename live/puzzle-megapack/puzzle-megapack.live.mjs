@@ -471,6 +471,14 @@ describe('the first run', () => {
     }
   }))
 
+  it('a SudokuPad dialog hides the bar while it is open', () => inLoads([{ scripts: [MEGAPACK] }], async (p) => {
+    await bar(p)
+    await openSettings(p)
+    assert.equal(await p.locator(WELCOME).isVisible(), false, 'under the settings dialog')
+    await p.keyboard.press('Escape')
+    await p.locator(WELCOME).waitFor({ state: 'visible' })
+  }))
+
   it('answered by its × it stays away on the next load', () => inLoads([{ scripts: [MEGAPACK] }, { scripts: [MEGAPACK] }], async (p, index) => {
     if (index === 0) {
       await bar(p)

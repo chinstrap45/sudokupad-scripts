@@ -1,8 +1,8 @@
 import { after, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { keydownDefaults } from '../input.mjs'
-import { openSettings } from '../settings.mjs'
-import { LETTER_MODE_KEY as MODE_KEY, numberPadText, UI_TWEAKS_BAR } from '../scripts.mjs'
+import { closeDialogsAFailedCaseOpens, openScriptDialog, openSettings } from '../settings.mjs'
+import { LETTER_MODE_KEY as MODE_KEY, numberPadText, UI_TWEAKS_BAR, UI_TWEAKS_DIALOG } from '../scripts.mjs'
 import { settle } from '../settle.mjs'
 import { openWith, scriptSource, useBrowser } from '../session.mjs'
 import { collectWarnings } from '../page.mjs'
@@ -153,10 +153,26 @@ describe('SudokuPad has no ToolLetter.tool.keyHandlers', { concurrency: false },
     await p.locator(TOGGLE_BUTTON).waitFor({ state: 'attached' })
   })
   after(async () => { await context.close() })
+  closeDialogsAFailedCaseOpens(() => p)
 
   it('one console warning names the feature', async () => {
     assert.equal(await settle(async () => warned.length, 1), 1, warned.join('\n'))
     assert.equal(warned[0], 'ui-tweaks: letter key handling skipped because SudokuPad has no ToolLetter.tool.keyHandlers')
+  })
+
+  it('the bar stays up over SudokuPad\'s dialogs, and is at the top of the page while UI Tweaks\' own is open, whichever of the two came first', async () => {
+    const bar = p.locator(UI_TWEAKS_BAR)
+    const atTop = async () => (await bar.boundingBox()).y < p.viewportSize().height / 2
+    await openSettings(p)
+    assert.deepEqual([await bar.isVisible(), await atTop()], [true, false], 'the settings dialog')
+    await p.keyboard.press('Escape')
+    await openScriptDialog(p, 'UI Tweaks', UI_TWEAKS_DIALOG)
+    assert.deepEqual([await bar.isVisible(), await atTop()], [true, true], 'UI Tweaks\' dialog, opened after the bar went up')
+    await bar.evaluate((el) => document.body.append(el.parentElement))
+    assert.deepEqual([await bar.isVisible(), await atTop()], [true, true], 'a bar put up while it is open')
+    await p.keyboard.press('Escape')
+    await p.locator('.dialog').waitFor({ state: 'detached' })
+    assert.deepEqual([await bar.isVisible(), await atTop()], [true, false], 'the dialog closed')
   })
 
   it('the bar names the feature with a Report link, and goes when dismissed', async () => {

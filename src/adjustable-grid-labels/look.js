@@ -116,7 +116,7 @@ export const frameRow = (id) => `<div class="${ROW_CLASS}"><label class="${CLASS
 // A numbering row starts pick mode; its reset is a second item beside it, and an empty box keeps the values in one column while there is none.
 /** @param {{ act: string, name: string, value: string, resetAct: string, resetName: string, changed: boolean, off: string }} row */
 const numberingRow = ({ act, name, value, resetAct, resetName, changed, off }) =>
-  `<div class="${CLASS_PREFIX}line"><button type="button" data-act="${act}"${off}><span>${name}</span><span class="${CLASS_PREFIX}value">${value}</span></button>` +
+  `<div class="${CLASS_PREFIX}line${off && ` ${CLASS_PREFIX}line-off`}"><button type="button" data-act="${act}"${off}><span>${name}</span><span class="${CLASS_PREFIX}value">${value}</span></button>` +
   (changed ? `<button type="button" class="${CLASS_PREFIX}reset" data-act="${resetAct}" aria-label="${resetName}" title="${resetName}"${off}>↺</button>` : `<span class="${CLASS_PREFIX}reset"></span>`) + '</div>'
 
 // The numbering rows move the labels, so they are off while the labels are, or the pick is.

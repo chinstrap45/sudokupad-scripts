@@ -17,7 +17,8 @@ export const DIALOG_CSS = [
   `#${DIALOG_ID} [data-color-page] { font: inherit; min-height: ${MIN_TARGET_PX}px; margin: 4px 8px 4px 0; padding: 4px 12px; }`,
   `#${DIALOG_ID} [data-color-page]:disabled { opacity: 0.5; }`,
   // The notice bars sit at the foot of the page, where this dialog's buttons reach on a laptop's height, so they go to the top while it is open.
-  `body:has(#${DIALOG_ID}) #${NOTICE_HOST_ID} { top: 8px !important; bottom: auto !important; }`
+  // The host and the dialog's overlay come in either order; no `:has()` on <body>, for the reason in lib/welcome-bar.js.
+  `.dialog-overlay:has(#${DIALOG_ID}) ~ #${NOTICE_HOST_ID}, #${NOTICE_HOST_ID}:has(~ .dialog-overlay #${DIALOG_ID}) { top: 8px !important; bottom: auto !important; }`
 ].join('\n')
 /** @param {{ id: string, label: string, hint: string }} option */
 const optionRow = (option) => switchRow(CLASS_PREFIX, option)
