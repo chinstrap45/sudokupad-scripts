@@ -272,10 +272,10 @@ export function runPage (guard, { version: scriptVersion, skips }) {
       colorPageButton(act).addEventListener('click', settingsEntry.bind((event) => {
         const change = event.currentTarget.dataset.colorPage === 'add' ? addColorPage : removeColorPage
         colorPages.run(() => {
-          const draft = draftPalette()
+          const current = draftPalette()
           // A removal is replayed on the saved palette by the page the player saw go, not by its place.
-          const keys = change === removeColorPage ? lastAddedPage(draft) : undefined
-          pages = change(draft) ?? pages
+          const keys = change === removeColorPage ? lastAddedPage(current) : undefined
+          pages = change(current) ?? pages
           pageSteps.push(keys ? (palette) => removeColorPage(palette, keys) : change)
         })
         showPageButtons()

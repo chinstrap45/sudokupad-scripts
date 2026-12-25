@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad UI Tweaks
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.1.192
+// @version      0.1.193
 // @author       ChinStrap
 // @description  Small changes to SudokuPad, each chosen in a settings dialog.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/ui-tweaks.html
@@ -2203,9 +2203,9 @@ ${editor} .${prefix}divider { margin-left: 0; }
         colorPageButton(act).addEventListener("click", settingsEntry.bind((event) => {
           const change = event.currentTarget.dataset.colorPage === "add" ? addColorPage : removeColorPage;
           colorPages.run(() => {
-            const draft2 = draftPalette();
-            const keys = change === removeColorPage ? lastAddedPage(draft2) : void 0;
-            pages = change(draft2) ?? pages;
+            const current = draftPalette();
+            const keys = change === removeColorPage ? lastAddedPage(current) : void 0;
+            pages = change(current) ?? pages;
             pageSteps.push(keys ? (palette) => removeColorPage(palette, keys) : change);
           });
           showPageButtons();
@@ -2307,7 +2307,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
   }
 
   // src/ui-tweaks/ui-tweaks.js
-  var VERSION = "0.1.192";
+  var VERSION = "0.1.193";
   var pageSkips = {};
   var FEATURES = {
     saved: { label: "saved options", needs: { "Framework.getData": "function" } },
