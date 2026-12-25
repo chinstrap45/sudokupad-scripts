@@ -55,6 +55,24 @@ describe('Text Anywhere with two tabs of one puzzle (#2024)', { concurrency: fal
     assert.deepEqual(await shown(b, ['start', 'B1', 'B2']), ['start', 'B1', 'B2'], 'Redo brings them back in order')
   })
 
+  it('SudokuPad saving its progress writes no notes when the store already holds them', async () => {
+    const writes = await b.evaluate(async () => {
+      let count = 0
+      const setItem = window.Storage.prototype.setItem
+      window.Storage.prototype.setItem = function (key, value) {
+        if (String(key).includes('TextAnywhere_')) count++
+        return setItem.call(this, key, value)
+      }
+      for (let i = 0; i < 3; i++) {
+        Framework.app.puzzle.saveProgress(true)
+        await new Promise((resolve) => window.requestAnimationFrame(() => window.requestAnimationFrame(resolve)))
+      }
+      window.Storage.prototype.setItem = setItem
+      return count
+    })
+    assert.equal(writes, 0, 'three saves of the progress wrote no note data')
+  })
+
   it('leaves no page error', () => {
     assert.deepEqual(errorsA, [])
     assert.deepEqual(errorsB, [])
