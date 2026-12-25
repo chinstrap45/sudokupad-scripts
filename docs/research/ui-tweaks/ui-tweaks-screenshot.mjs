@@ -13,7 +13,7 @@ const PICTURES = [
   ['ui-tweaks.png', 16, 72, 396, 420],
   ['ui-tweaks-board-text.png', 436, 72, 446, 480],
   ['ui-tweaks-minimap.png', 16, 494, 396, 244],
-  ['ui-tweaks-color-pages.png', 436, 488, 446, 104]
+  ['ui-tweaks-color-pages.png', 436, 562, 446, 124]
 ]
 
 const browser = await chromium.launch()
