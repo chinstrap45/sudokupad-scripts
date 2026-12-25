@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Large Puzzle Tools
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.1.35
+// @version      0.1.36
 // @author       ChinStrap
 // @description  Turns on SudokuPad's Test Large Puzzle UI, keeps the board in place while it is not zoomed in, and shows a small map of the board while it is.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/large-puzzle-tools.html
@@ -80,6 +80,21 @@ var __exports = (() => {
     turnsOnNow: () => turnsOnNow
   });
 
+  // lib/basics.js
+  var isPlainObject = (value) => Boolean(value) && typeof value === "object" && !Array.isArray(value);
+  var PRIMARY_BUTTON = 0;
+  var DIALOG_PURPLE = "#6b3fa0";
+  var MIN_TARGET_PX = 24;
+  function writeStyle(id, css, doc = document) {
+    let style = doc.getElementById(id);
+    if (!style) {
+      style = doc.createElement("style");
+      style.id = id;
+      doc.head.appendChild(style);
+    }
+    if (style.textContent !== css) style.textContent = css;
+  }
+
   // lib/separate-copy.js
   var NOTE_KEY = "puzzle-megapack-parts";
   var PARTS_ATTRIBUTE = "data-megapack-parts";
@@ -149,11 +164,20 @@ var __exports = (() => {
   function inBrowser(start) {
     if (typeof document !== "undefined") start();
   }
+  var NO_SNOW_STYLE_ID = "sudokupad-scripts-no-snow";
+  function turnSnowOff() {
+    writeStyle(NO_SNOW_STYLE_ID, "#seasonal-snowtoggle { display: none !important; }");
+    Framework.features?.seasonal?.removeSnow?.();
+  }
   function onSudokuPad(start) {
+    const startWithoutSnow = () => {
+      turnSnowOff();
+      return start();
+    };
     inBrowser(() => {
-      if (typeof Framework !== "undefined") return start();
+      if (typeof Framework !== "undefined") return startWithoutSnow();
       document.addEventListener("DOMContentLoaded", () => {
-        if (typeof Framework !== "undefined") start();
+        if (typeof Framework !== "undefined") startWithoutSnow();
       }, { once: true });
     });
   }
@@ -576,21 +600,6 @@ ${stack}`;
     return { features: guarded, get off() {
       return reasons.map((reason) => reason.label);
     }, offNote, onOff, probe, start, catchStartup, storeFor, dialogsFor };
-  }
-
-  // lib/basics.js
-  var isPlainObject = (value) => Boolean(value) && typeof value === "object" && !Array.isArray(value);
-  var PRIMARY_BUTTON = 0;
-  var DIALOG_PURPLE = "#6b3fa0";
-  var MIN_TARGET_PX = 24;
-  function writeStyle(id, css, doc = document) {
-    let style = doc.getElementById(id);
-    if (!style) {
-      style = doc.createElement("style");
-      style.id = id;
-      doc.head.appendChild(style);
-    }
-    if (style.textContent !== css) style.textContent = css;
   }
 
   // lib/press-end.js
@@ -2248,7 +2257,7 @@ ${stack}`;
   }
 
   // src/large-puzzle-tools/large-puzzle-tools.js
-  var VERSION = "0.1.35";
+  var VERSION = "0.1.36";
   var pageSkips = {};
   var FEATURES = {
     saved: { label: "saved options", needs: { "Framework.getData": "function", "Framework.setData": "function", "Framework.removeData": "function" } },

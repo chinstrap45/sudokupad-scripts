@@ -209,8 +209,8 @@ const OWN_STYLE = `style[id^="${CLASS_PREFIX}"]:not(#${STYLE_ID})`
 const holdsHaloGroup = (node) => node instanceof window.Element && (HALO_GROUPS.includes(node.id) || node.querySelector(HALO_GROUP_IDS) !== null)
 const HALO_GROUP_IDS = HALO_GROUPS.map((id) => `#${id}`).join(', ')
 const HALO_GROUP_SELECTOR = HALO_GROUPS.map((id) => `#svgrenderer #${id}`).join(', ')
-// SudokuPad draws a picture of the board (its Screenshot, the collision mask of its snow) by adding a style to the board and changing the root's attributes, and puts both back in the same
-// turn. That restyles no text, and copies made again for it would wake the snow, which draws its mask again after each change in the board: a loop with no end (#2066).
+// SudokuPad draws a picture of the board (its Screenshot, and Large Puzzle Tools' minimap after each pause in play) by adding a style to the board and changing the root's attributes, and puts
+// both back in the same turn. That restyles no text, so no copy is made again for it (#2066).
 /** @param {MutationRecord[]} records in the order they happened, those of the board with their old values */
 function pictureWork (records) {
   // A node or root attribute as it was before the first record that names it.
