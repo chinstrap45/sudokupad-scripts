@@ -20,7 +20,7 @@ const PREVIEW_EXCLUDED = [/^\/Raetselportal\/Raetsel\//, /^\/Raetselportal\/Stat
  */
 export const PARTS = [
   { id: 'adjustable-grid-labels', sites: ['sudokupad'] },
-  // Auto Color Cells keeps the id it had as Color by Digit.
+  // Auto Color Cells keeps the id it had before its rename.
   { id: 'color-by-digit', sites: ['sudokupad'] },
   { id: 'auto-rules-resizer', sites: ['sudokupad'] },
   { id: 'dark-page', sites: ['sudokupad'] },

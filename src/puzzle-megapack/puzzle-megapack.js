@@ -14,7 +14,7 @@ import '../ui-tweaks/ui-tweaks.js'
 import { inBrowser, releaseStarts } from '../../lib/boot.js'
 import { partsFor } from './sites.js'
 
-const MEGAPACK_VERSION = '0.1.2'
+const MEGAPACK_VERSION = '0.1.3'
 const MEGAPACK_NAME = "ChinStrap's Puzzle Megapack"
 export { PARTS, partsFor, siteOf } from './sites.js'
 
