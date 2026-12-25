@@ -12,7 +12,7 @@ import { WELCOME_BAR_KEYS } from '../page.mjs'
 import { SCRIPT_FILES, scriptSource, withGmStorage } from '../session.mjs'
 import { madeUpBoard } from './board.mjs'
 import { optionsFrom, runsFor, SETS, STAGES, USAGE } from './options.mjs'
-import { summaryOf } from './summary.mjs'
+import { leftOut, summaryOf } from './summary.mjs'
 
 /** @typedef {import('./options.mjs').Options} Options */
 
@@ -113,12 +113,18 @@ async function main (options) {
       console.error(`${row.at} ${rows.length}/${plan.runs.length} ${STAGES[row.stage]}, ${SETS[row.set].label}, round ${row.round + 1}: ${row.failed ?? 'timed'}`)
     })
   } finally {
-    if (!options.headless) stopLeftovers(folder)
-    // Windows holds a closed Chrome's files a moment longer.
-    rmSync(folder, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 })
+    // Caught, so a folder that stays behind does not cost the table of a two-hour run.
+    try {
+      if (!options.headless) stopLeftovers(folder)
+      // Windows holds a closed Chrome's files a moment longer.
+      rmSync(folder, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 })
+    } catch (error) {
+      console.error(`could not clean up, so remove ${folder} by hand: ${error.message}`)
+      process.exitCode = 1
+    }
   }
   if (rows.length === 0) console.error('nothing was timed')
-  else console.log(`${summaryOf(rows)}\nThe rows: ${kept}`)
+  else console.log([summaryOf(rows), ...leftOut(plan.runs, rows), `The rows: ${kept}`].join('\n'))
   if (rows.length < plan.runs.length || rows.some((row) => row.failed)) process.exitCode = 1
 }
 

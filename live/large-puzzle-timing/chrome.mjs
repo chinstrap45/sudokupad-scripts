@@ -9,10 +9,12 @@ const CLOSE_MS = 10000
 /** @param {number} ms */
 export const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 
-// The size of the window the figures of docs/research/large-puzzle-speed.md were taken in.
+// No first-run pages over the puzzle, no slowing down of a window that something covers, and the window size the figures of docs/research/large-puzzle-speed.md were taken in.
 const FLAGS = ['--remote-debugging-port=0', '--no-first-run', '--no-default-browser-check', '--hide-crash-restore-bubble', '--disable-sync',
   '--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding', '--disable-background-timer-throttling', '--disable-features=CalculateNativeWinOcclusion',
   '--window-position=0,0', '--window-size=2048,1112']
+// What a script logs when it turns a feature off (lib/sudokupad.js). Such a script does less, so its times are not its own.
+const SKIP_LINE = / skipped because SudokuPad (?:has no|changed)/
 
 /** @param {string} profile */
 async function debuggerAddress (profile, exited) {
@@ -27,7 +29,7 @@ async function debuggerAddress (profile, exited) {
 }
 
 /** @typedef {(method: string, params?: Record<string, unknown>, sessionId?: string) => Promise<any>} Send */
-/** @typedef {{ send: Send, on: (listener: (message: any) => void) => () => void, close: () => void }} Connection */
+/** @typedef {{ send: Send, on: (listener: (message: any) => void) => () => void, close: () => void, closed: () => boolean }} Connection */
 
 /** @param {string} address @returns {Promise<Connection>} */
 async function connect (address) {
@@ -60,7 +62,8 @@ async function connect (address) {
       socket.send(JSON.stringify({ id: last, method, params, sessionId }))
     }),
     on: (listener) => { listeners.add(listener); return () => listeners.delete(listener) },
-    close: () => socket.close()
+    close: () => socket.close(),
+    closed: () => closed
   }
 }
 
@@ -87,7 +90,7 @@ export async function startChrome ({ path, profile, headless }) {
   try {
     connection = await connect(await debuggerAddress(profile, () => gone))
     const { product } = await connection.send('Browser.getVersion')
-    return { stop, product, openTab: () => openTab(connection) }
+    return { stop, product, closed: () => gone || connection.closed(), openTab: () => openTab(connection) }
   } catch (error) {
     await stop()
     throw error
@@ -106,7 +109,12 @@ async function openTab ({ send: sendTo, on }) {
   /** @type {string[]} */
   const errors = []
   const offs = [on((message) => {
-    if (message.sessionId !== sessionId || message.method !== 'Runtime.exceptionThrown') return
+    if (message.sessionId !== sessionId) return
+    if (message.method === 'Runtime.consoleAPICalled') {
+      const said = message.params.args.map(({ value, description }) => String(value ?? description)).join(' ').split('\n')[0]
+      if (SKIP_LINE.test(said)) errors.push(said)
+    }
+    if (message.method !== 'Runtime.exceptionThrown') return
     const { exception, text } = message.params.exceptionDetails
     // The first line alone: a stack names the page's address, which holds the puzzle's link.
     errors.push(String(exception?.description ?? exception?.className ?? text).split('\n')[0])

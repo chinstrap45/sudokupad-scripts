@@ -3,7 +3,7 @@ import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { madeUpBoard } from './board.mjs'
 import { optionsFrom, runsFor, SETS } from './options.mjs'
-import { summaryOf } from './summary.mjs'
+import { leftOut, summaryOf } from './summary.mjs'
 
 describe('optionsFrom', () => {
   it('starts only when told the screen is free or to run headless, and never on both', () => {
@@ -21,11 +21,23 @@ describe('optionsFrom', () => {
     assert.deepEqual(optionsFrom(['--headless', '--skip', 'none', '--skip', 'all']).sets, ['only-large-puzzle-tools', 'all-but-large-puzzle-tools'])
   })
 
+  it('takes the rounds, the stage and the puzzle asked for', () => {
+    const { rounds, stages, url } = optionsFrom(['--headless', '--rounds', '3', '--stage', 'half', '--url', 'https://sudokupad.app/abc'])
+    assert.deepEqual({ rounds, stages, url }, { rounds: 3, stages: ['half'], url: 'https://sudokupad.app/abc' })
+  })
+
   it('refuses a wrong value instead of running for an hour on it', () => {
-    for (const bad of [['--rounds', '0'], ['--rounds', '1.5'], ['--stage', 'full'], ['--skip', 'nothing'], Object.keys(SETS).flatMap((set) => ['--skip', set]),
+    for (const bad of [['--rounds', '0'], ['--rounds', '1.5'], ['--stage', 'full'], ['--stage', 'constructor'], ['--skip', 'nothing'], ['--skip', 'toString'], Object.keys(SETS).flatMap((set) => ['--skip', set]),
       ['--url', 'https://example.com/a'], ['--url', 'https://sudokupad.app/'], ['--url', 'abc']]) {
       assert.throws(() => optionsFrom(['--headless', ...bad]), /--(rounds|stage|skip|url)/, bad.join(' '))
     }
+  })
+})
+
+describe('SETS', () => {
+  it('holds the scripts its label says', () => {
+    const files = ['large-puzzle-tools.user.js', 'ui-tweaks.user.js']
+    assert.deepEqual(Object.values(SETS).map(({ holds }) => files.filter(holds)), [[], [files[0]], [files[1]], files])
   })
 })
 
@@ -65,6 +77,21 @@ describe('summaryOf', () => {
     assert.equal(lineOf(text, 'opening'), '| opening, s | 1.0 / – | 2.0 / – |')
     assert.equal(lineOf(text, 'select, whole board'), '| select, whole board, ms | – / – | 5 / – |')
     assert.match(text, /^- All, round 2, failed: given up after 15 minutes$/m)
+  })
+
+  it('gives the zoomed-in steps their own lines', () => {
+    const text = summaryOf([row('all', 0, { waits: { 'whole mark': [5], 'zoomed mark': [9] } })])
+    assert.equal(lineOf(text, 'mark, whole board'), '| mark, whole board, ms | 5 |')
+    assert.equal(lineOf(text, 'mark, zoomed in'), '| mark, zoomed in, ms | 9 |')
+  })
+
+  it('lists what a page reported while it was timed', () => {
+    assert.match(summaryOf([row('all', 1, { errors: ['ui-tweaks: mouse wheel skipped because SudokuPad changed'] })]), /^- All, round 2, page error: ui-tweaks: mouse wheel skipped/m)
+  })
+
+  it('names each measurement a stop left out', () => {
+    const runs = [{ stage: 'half', round: 0, set: 'none' }, { stage: 'half', round: 1, set: 'all' }]
+    assert.deepEqual(leftOut(runs, [row('none', 0)]), ['- Half solved, All, round 2: left out by the stop'])
   })
 
   it('has a table for each stage timed, the emptier board first', () => {

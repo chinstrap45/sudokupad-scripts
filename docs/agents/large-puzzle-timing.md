@@ -28,7 +28,7 @@ job-run --name large-puzzle-timing --timeout 9000 -- node live/large-puzzle-timi
 - `--headless` tries the script out without the screen. Its times are no record.
 - To stop it, Ctrl-C, or `kill` the pid that `job-run --status large-puzzle-timing` prints: it closes its own Chrome and removes its folder. If it was killed outright, Chrome still closes and a `large-puzzle-timing-*` folder stays in Windows' temp folder: remove it.
 
-It is done when it prints a table for each stage and exits 0. Exit 1 means a set failed or was left out by a stop: the list under the table says which.
+It is done when it prints a table for each stage and exits 0. Exit 1 means a set failed or was left out by a stop: the lists under the tables say which. A step that changed no cell fails its set, and a feature a script turned off is listed as a page error.
 
 ## Read the table
 

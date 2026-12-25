@@ -30,6 +30,8 @@ const plan = JSON.parse(readFileSync(join(FOLDER, 'plan.json'), 'utf8'))
 /** @type {Chrome | undefined} */
 let chrome
 let stopped = false
+// Why the start screen could not be read last time, for a set given up on.
+let unread = ''
 
 class GaveUp extends Error {}
 
@@ -59,7 +61,11 @@ async function openPuzzle (tab, files, saved) {
   let ready
   for (;; await sleep(150)) {
     // While the page has no SudokuPad yet the read throws; the give-up time ends a page that never gets one. A closed Chrome ends it at once.
-    const at = await startScreen(tab).catch((error) => { if (stopped || /Chrome closed/.test(error.message)) throw error })
+    const at = await startScreen(tab).catch((error) => {
+      if (stopped || /Chrome closed/.test(error.message)) throw error
+      unread = `; the start screen could not be read: ${error.message}`
+    })
+    if (at) unread = ''
     if (at && 'open' in at && at.open && ready !== undefined) return ready
     if (at && 'x' in at) {
       ready ??= Date.now() - start
@@ -70,11 +76,17 @@ async function openPuzzle (tab, files, saved) {
 
 /** @template T @param {(tab: Tab) => Promise<T>} use @returns {Promise<T>} */
 async function inTab (use) {
+  // A Chrome that crashed fails its own set only: the next one gets a new Chrome.
+  if (chrome?.closed()) {
+    await chrome.stop()
+    chrome = undefined
+  }
+  unread = ''
   chrome ??= await startChrome({ path: plan.chromePath, profile: join(FOLDER, 'profile'), headless: plan.headless })
   const tab = await chrome.openTab()
   /** @type {NodeJS.Timeout | undefined} */
   let timer
-  const limit = new Promise((_resolve, reject) => { timer = setTimeout(() => reject(new GaveUp(`given up after ${GIVE_UP_MINUTES} minutes`)), GIVE_UP_MINUTES * 60000) })
+  const limit = new Promise((_resolve, reject) => { timer = setTimeout(() => reject(new GaveUp(`given up after ${GIVE_UP_MINUTES} minutes${unread}`)), GIVE_UP_MINUTES * 60000) })
   const used = use(tab)
   try {
     return await Promise.race([used, limit])

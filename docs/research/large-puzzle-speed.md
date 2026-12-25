@@ -264,10 +264,12 @@ Sudokuvania 2, 2,500 cells, 1,376 marked, 1,032 digits entered:
 
 ### What to know about these figures
 
-- **Not timed:** all but Large Puzzle Tools on the nearly finished Quilt, where the page stopped answering for 13 minutes; and that set's steps on the half solved Sudokuvania 2, where clicks did not register in either
+- **Not timed:** all but Large Puzzle Tools on the nearly finished Quilt, where the page stopped answering for 13 minutes (in an earlier run, at 16:42 to 16:55 UTC); and that set's steps on the half solved Sudokuvania 2, where clicks did not register in either
   round (no `mousedown` within 30 s).
 - **Another program ran on the machine** from 17:12:58 to 17:22:46 and from 17:28:12 to 17:31:15 UTC, all of it during the nearly finished Quilt. It covers both rounds of Large Puzzle Tools alone, round 1 of all nine, the first 99 s of
   round 2 of all nine (its opening and first steps), the last 16 s of round 1 of no scripts, and 183 s of the opening in round 2 of no scripts. Nothing on Sudokuvania 2 is covered.
+- **Left out of the table:** the one round of that earlier run (16:34 to 16:42 UTC) on the nearly finished Quilt, taken before two of the day's fixes to the timing script. No scripts: opening 349.9 s, a mark 102 ms, a digit 150, an undo 139.
+  Only Large Puzzle Tools: 2.4 s, 42, 43, 38. It says the same as the table.
 - **Zoomed in, Large Puzzle Tools does not help on the nearly finished Sudokuvania 2:** a digit took 56 ms in both rounds against 43 and 38 with no scripts, a mark 46 and 37 against 39 and 35. Cause not looked for.
 - **One early notch of zooming in is slow with Large Puzzle Tools:** 157 to 230 ms in most rounds, 3.1 s once, and 65 and 73 s with all nine on the half solved Quilt, before the halo fixes. Probably the map being drawn; not checked.
 - **All nine opened the half solved Sudokuvania 2 more slowly (61 s) than the Quilt (26 and 30 s)**, though it has half the cells. Cause not looked for.

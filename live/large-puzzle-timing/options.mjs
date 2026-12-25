@@ -48,8 +48,8 @@ export function optionsFrom (args) {
   const { rounds, stage, skip, url, headless } = values
   if (headless === values['screen-is-free']) throw new Error('give one of --screen-is-free (the visible Chrome on Windows, on Chris\'s word) and --headless (a try-out)')
   if (!/^[1-9]\d*$/.test(rounds)) throw new Error(`--rounds needs a whole number of 1 or more, got "${rounds}"`)
-  if (stage !== 'both' && !(stage in STAGES)) throw new Error(`--stage is half, nearly-finished or both, got "${stage}"`)
-  for (const set of skip) if (!(set in SETS)) throw new Error(`--skip names no set of scripts: "${set}"`)
+  if (stage !== 'both' && !Object.hasOwn(STAGES, stage)) throw new Error(`--stage is half, nearly-finished or both, got "${stage}"`)
+  for (const set of skip) if (!Object.hasOwn(SETS, set)) throw new Error(`--skip names no set of scripts: "${set}"`)
   const sets = Object.keys(SETS).filter((set) => !skip.includes(set))
   if (sets.length === 0) throw new Error('--skip leaves no set of scripts')
   return { headless, rounds: Number(rounds), stages: stage === 'both' ? Object.keys(STAGES) : [stage], sets, url: url === undefined ? undefined : puzzleLink(url) }

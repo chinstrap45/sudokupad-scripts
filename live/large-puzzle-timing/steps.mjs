@@ -25,7 +25,7 @@ function emptyCells (count) {
     return { x: x + width / 2, y: y + height / 2, size: width }
   }).filter(({ x, y }) => x > Math.max(margin, board.x) && x < Math.min(window.innerWidth - margin, board.right) && y > margin && y < window.innerHeight - margin && !covered(x, y))
   // Steps of the golden ratio: neighbours in the list are far apart on the board.
-  return Array.from({ length: Math.min(count, points.length) }, (_, i) => points[Math.floor((i * 0.618034 % 1) * points.length)])
+  return [...new Set(Array.from({ length: Math.min(count, points.length) }, (_, i) => points[Math.floor((i * 0.618034 % 1) * points.length)]))]
 }
 
 /** @param {Tab} tab @param {string} type the event the page gets @param {() => Promise<unknown>} act */
@@ -59,6 +59,20 @@ async function dragWaits (tab, from, { w, h }) {
   } finally { await tab.release(from.x, from.y) }
 }
 
+// What each cell holds, so a step can show that it changed the board: a key SudokuPad ignored would read as a fast one.
+/** @param {Tab} tab @returns {Promise<string[]>} */
+const contents = (tab) => tab.run(() => Framework.app.puzzle.cells.map(({ value, candidates, pencilmarks }) => [value, candidates, pencilmarks].join('|')))
+
+/** @param {Tab} tab @param {string} step @param {number} cells how many must change, at least @param {() => Promise<number[]>} time */
+async function changing (tab, step, cells, time) {
+  const before = await contents(tab)
+  const waits = await time()
+  const after = await contents(tab)
+  const changed = after.filter((held, i) => held !== before[i]).length
+  if (changed < cells) throw new Error(`${step}: ${changed} cells changed, not ${cells}, so its times say nothing`)
+  return waits
+}
+
 /** @param {Tab} tab @param {Point[]} points @param {string} digit */
 async function entryWaits (tab, points, digit) {
   const waits = []
@@ -78,10 +92,11 @@ async function timeEdits (tab, view, size, waits) {
   waits[`${view} select`] = await waitsOf(tab, 'mousedown', SELECTS, (i) => tab.click(points[i].x, points[i].y))
   waits[`${view} drag`] = await dragWaits(tab, points[3], size)
   await changeTool(tab, 'centre')
-  waits[`${view} mark`] = await entryWaits(tab, points.slice(0, ENTRIES), '8')
+  waits[`${view} mark`] = await changing(tab, `${view} mark`, ENTRIES, () => entryWaits(tab, points.slice(0, ENTRIES), '8'))
   await changeTool(tab, 'normal')
-  waits[`${view} digit`] = await entryWaits(tab, points.slice(ENTRIES), '7')
-  waits[`${view} undo`] = await waitsOf(tab, 'keydown', ENTRIES, () => tab.key('z', 'KeyZ', 90, CTRL))
+  waits[`${view} digit`] = await changing(tab, `${view} digit`, ENTRIES, () => entryWaits(tab, points.slice(ENTRIES), '7'))
+  // An undo may take back a selection, so not each one changes a cell.
+  waits[`${view} undo`] = await changing(tab, `${view} undo`, 1, () => waitsOf(tab, 'keydown', ENTRIES, () => tab.key('z', 'KeyZ', 90, CTRL)))
 }
 
 // On an open puzzle: every step with the whole board in the window, then zoomed in.

@@ -43,6 +43,11 @@ function table (rows) {
   ]
 }
 
+// The measurements a stop left out, one line each.
+/** @param {import('./options.mjs').Run[]} runs @param {Row[]} rows */
+export const leftOut = (runs, rows) => runs.filter((run) => !rows.some((row) => row.stage === run.stage && row.round === run.round && row.set === run.set))
+  .map(({ stage, round, set }) => `- ${STAGES[stage]}, ${SETS[set].label}, round ${round + 1}: left out by the stop`)
+
 // A table for each stage. A cell holds each round's median, in the order of the rounds. What failed or reported a page error is listed below its table.
 /** @param {Row[]} rows */
 export function summaryOf (rows) {
