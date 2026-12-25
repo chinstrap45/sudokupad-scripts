@@ -70,7 +70,7 @@ describe('Adjustable Grid Labels on built puzzles, with every script installed',
     await p.evaluate((groupId) => {
       window.__insideAtDraw = []
       Framework.app.puzzle.on('progressloaded', () => {
-        const box = document.getElementById(groupId).getBBox()
+        const box = /** @type {SVGGraphicsElement} */ (/** @type {unknown} */ (document.getElementById(groupId))).getBBox()
         const view = Framework.app.svgRenderer.getElem().viewBox.baseVal
         window.__insideAtDraw.push(box.x >= view.x && box.y >= view.y && box.x + box.width <= view.x + view.width && box.y + box.height <= view.y + view.height)
       })

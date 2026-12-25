@@ -544,8 +544,8 @@ test('drawnBoxes: a child with no screen matrix adds no box, and one with a matr
   try {
     const child = (id, ctm) => ({ id, getBBox: () => ({ x: 0, y: 0, width: 10, height: 20 }), getScreenCTM: () => ctm })
     const svg = (children) => ({ children, getScreenCTM: () => ({ inverse: () => ({ multiply: (m) => m }) }) })
-    assert.deepEqual(drawnBoxes(svg([child('a', null)])), [])
-    assert.deepEqual(drawnBoxes(svg([child('a', null), child('b', {})])), [{ x: 0, y: 0, width: 10, height: 20 }])
+    assert.deepEqual(drawnBoxes(svg([child('a', null)]), { rows: 9, cols: 9 }, 64), [])
+    assert.deepEqual(drawnBoxes(svg([child('a', null), child('b', {})]), { rows: 9, cols: 9 }, 64), [{ x: 0, y: 0, width: 10, height: 20 }])
   } finally { Object.assign(globalThis, { window: was }) }
 })
 

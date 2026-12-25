@@ -13,6 +13,7 @@ import { settle } from '../settle.mjs'
 import { closeClean, expectedLabels, FILE, GROUP_ID, MENU, openMenu, PLAIN, readLabels, sidesOf, SUDOKUPAD_LABELS, plantEarlierInstall } from './adjustable-grid-labels-fixtures.mjs'
 
 const browser = useBrowser()
+/** @type {[number, number, string][]} */
 const DIGITS = [[0, 2, '1'], [0, 3, '6'], [1, 1, '7']]
 
 // Every non-empty `text` of the board that is neither the script's nor SudokuPad's own row and column labels: what the player sees as digits and notes.

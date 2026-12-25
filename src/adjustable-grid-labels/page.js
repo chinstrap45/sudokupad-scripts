@@ -88,7 +88,7 @@ export function runPage (guard, { version: scriptVersion, skips }) {
     const group = labelGroup(svg)
     // A load in the tab empties the board and fits it with no labels (#2042), so a group with nothing in it is a board fitted around none: the extent drawn last no longer holds.
     if (group.childElementCount === 0) drawnExtent = undefined
-    const reach = pairedReach(drawnBoxes(svg), { rows, cols }, renderer.constructor.CellSize)
+    const reach = pairedReach(drawnBoxes(svg, { rows, cols }, renderer.constructor.CellSize), { rows, cols }, renderer.constructor.CellSize)
     // A label in the group takes the group's font rule, which is what the ink is measured in.
     const probe = document.createElementNS(SVG_NS, 'text')
     group.replaceChildren(probe)
