@@ -1,11 +1,24 @@
 /* eslint-env browser */
-import { OBSERVATION_LIST, ORIGIN, idsOfKinds, overviewUrl, parseOverview, pickPuzzle, puzzleUrl, puzzles, stopObservingUrl } from './site.js'
+import { OBSERVATION_LIST, ORIGIN, PORTAL, idsOfKinds, overviewUrl, parseOverview, pickPuzzle, puzzleUrl, puzzles, stopObservingUrl } from './site.js'
 import { OFFERED_KEY, offeredIn } from './lists.js'
 
 export const OPENED_KEY = 'lm-list-tools:opened'
+/**
+ * @param {Pick<Storage, 'getItem'>} storage
+ * @returns {Record<string, string>} each puzzle this tab opened from a list, to that list's address; unreadable storage or a value that is not JSON holds none
+ */
+export function openedIn (storage) {
+  try {
+    const opened = JSON.parse(storage.getItem(OPENED_KEY) || '{}')
+    return opened && typeof opened === 'object' && !Array.isArray(opened) ? opened : {}
+  } catch {
+    return {}
+  }
+}
 const UNOBSERVE_GAP_MS = 2000 // from one "Stop observing" request to the next: the site answers 503 to a burst
 const REQUEST_TIMEOUT_MS = 20 * 1000 // a request that never answers would leave its button waiting for good
 const NOTHING_UNSOLVED = 'Nothing unsolved here'
+const ONLY_ONE_LEFT = 'This is the only one left'
 
 /** @param {number} ms */
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
@@ -34,13 +47,16 @@ async function overviewOf (url) {
  * @param {string} searchUrl
  * @param {string | null} current
  * @param {string | null} skip
+ * @returns {Promise<string | null>} the puzzle's address, a message to show, or null when nothing is unsolved
  */
 async function pickFor (searchUrl, current, skip) {
   const candidates = idsOfKinds(await overviewOf(overviewUrl(searchUrl)), 'notsolved').filter((id) => id !== skip)
   const picked = pickPuzzle(candidates, offeredIn(sessionStorage, searchUrl), current)
   if (!picked) return null
+  if (picked.only) return ONLY_ONE_LEFT
   sessionStorage.setItem(OFFERED_KEY + searchUrl, JSON.stringify(picked.offered))
-  sessionStorage.setItem(OPENED_KEY, JSON.stringify({ url: searchUrl, id: picked.id }))
+  // Every puzzle this tab opened keeps its list, so Back to an earlier one still finds it.
+  sessionStorage.setItem(OPENED_KEY, JSON.stringify({ ...openedIn(sessionStorage), [picked.id]: searchUrl }))
   return puzzleUrl(picked.id)
 }
 
@@ -52,6 +68,7 @@ async function pickFor (searchUrl, current, skip) {
 export async function goToRandom (searchUrl, current, skip) {
   const address = await pickFor(searchUrl, current, skip)
   if (address === null) return NOTHING_UNSOLVED
+  if (!address.startsWith(PORTAL)) return address
   location.assign(address)
   return undefined
 }

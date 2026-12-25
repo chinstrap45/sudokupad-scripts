@@ -451,6 +451,66 @@ describe('Logic Masters List Tools', { timeout: 120000 }, () => {
     assert.ok(seen.includes(currentId(page)))
   })
 
+  it('Next and Ignore are still on a puzzle the script opened, when the page is loaded again after Back', async () => {
+    const { page } = await session({ overviews: { [OBSERVATION_OVERVIEW]: [['notsolved', 'A'], ['notsolved', 'B']] } })
+    await openMenu(page)
+    await entry(page, 'Observation list').click()
+    await page.waitForURL(`**${PORTAL}Raetsel/zeigen.php?id=*`)
+    const first = currentId(page)
+    await page.click('#lm-list-tools-next')
+    await page.waitForURL((url) => url.searchParams.get('id') !== first)
+    await page.goBack({ waitUntil: 'domcontentloaded' })
+    assert.equal(currentId(page), first)
+    await page.waitForSelector('#lm-list-tools-next')
+    assert.equal(await page.locator('#lm-list-tools-ignore').count(), 1)
+  })
+
+  it('the Random button follows a default list changed in another tab', async () => {
+    const { page, context } = await session({ overviews: { [SEARCH_OVERVIEW]: [['notsolved', 'Q7']] } })
+    await visit(page, SEARCH)
+    await saveSearch(page, 'Played')
+    await page.click('#lm-list-tools-menu-button') // closes the menu
+    const other = await context.newPage()
+    await visit(other, PORTAL)
+    await openMenu(other)
+    await entry(other, 'Played').click()
+    await other.waitForURL(`**${PORTAL}Raetsel/zeigen.php?id=Q7`)
+    await page.locator('#lm-list-tools-button', { hasText: 'Random: Played' }).waitFor()
+  })
+
+  it('Next with the open puzzle the only one left stays and says so', async () => {
+    const { page } = await session({ overviews: { [OBSERVATION_OVERVIEW]: [['notsolved', 'A']] } })
+    await openMenu(page)
+    await entry(page, 'Observation list').click()
+    await page.waitForURL(`**${PORTAL}Raetsel/zeigen.php?id=A`)
+    await page.click('#lm-list-tools-next')
+    await page.locator('#lm-list-tools-next', { hasText: 'This is the only one left' }).waitFor()
+    assert.equal(currentId(page), 'A')
+  })
+
+  it('the keyboard keeps its place: in the menu after adding a search, and on the arrow after a move', async () => {
+    const { page } = await session()
+    await visit(page, SEARCH)
+    await saveSearch(page, 'Played')
+    await page.waitForFunction(() => document.activeElement?.closest('#lm-list-tools-menu'))
+    await page.keyboard.press('ArrowDown')
+    assert.equal(await page.evaluate(() => Boolean(document.activeElement?.closest('#lm-list-tools-menu'))), true)
+    await page.click('#lm-list-tools-menu .lm-list-tools-manage')
+    const focused = () => page.evaluate(() => {
+      const row = document.activeElement?.closest('.lm-list-tools-row')
+      return row ? [[...row.parentElement.children].indexOf(row), document.activeElement.getAttribute('aria-label')] : null
+    })
+    await rows(page).nth(1).locator('button[title="Move up"]').focus()
+    await page.keyboard.press('Enter')
+    assert.deepEqual(await rowNames(page), ['Played', 'Observation list'])
+    await page.waitForFunction(() => document.activeElement?.getAttribute('aria-label') === 'Move down')
+    assert.deepEqual(await focused(), [0, 'Move down'], 'the moved row\'s Move up is disabled, so its Move down has the focus')
+    await page.keyboard.press('Enter')
+    assert.deepEqual(await rowNames(page), ['Observation list', 'Played'])
+    await page.waitForFunction(() => document.activeElement?.getAttribute('aria-label') === 'Move up')
+    assert.deepEqual(await focused(), [1, 'Move up'])
+  })
+
   it('a puzzle the script did not open has no Next and no Ignore, even when it opened another one in this tab', async () => {
     const { page } = await session({ overviews: { [OBSERVATION_OVERVIEW]: [['notsolved', 'A']] } })
     await page.goto(`https://${HOST}${PORTAL}Raetsel/zeigen.php?id=ZZ`, { waitUntil: 'domcontentloaded' })

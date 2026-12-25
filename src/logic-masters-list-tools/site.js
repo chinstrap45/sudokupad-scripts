@@ -76,9 +76,10 @@ export function pickPuzzle (candidates, offered, current, random = Math.random) 
   let kept = offered
   if (pool.length === 0) {
     pool = candidates.filter((puzzle) => puzzle !== current)
-    if (pool.length === 0) pool = candidates
+    // Only the puzzle open now is left: Next has nowhere else to go.
+    if (pool.length === 0) return { id: candidates[0], offered, only: true }
     kept = []
   }
   const id = pool[Math.floor(random() * pool.length)]
-  return { id, offered: [...kept, id] }
+  return { id, offered: [...kept, id], only: false }
 }
