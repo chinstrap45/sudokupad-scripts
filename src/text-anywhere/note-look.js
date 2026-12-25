@@ -180,34 +180,30 @@ export const textSizeFor = (width) => TEXT_SIZE_PER_WIDTH * width + TEXT_SIZE_BA
 export const REFERENCE_GRID = 9
 /** @param {number} gridSize */
 const gridRatio = (gridSize) => (gridSize > 0 ? gridSize : REFERENCE_GRID) / REFERENCE_GRID
-// Widths come out of float sums of a fractional step, so they are kept to a millionth.
-/** @param {number} value */
-const exact = (value) => Math.round(value * 1e6) / 1e6
-// The panel's size slider on a grid of `gridSize` cells on its longer side (#2049): the 9x9's smallest and largest text, as they look on screen, scaled to the grid. On a smaller
-// grid the smallest text is that much smaller in board units and a step is as much finer, so a step looks as large on screen as on a 9x9; the largest stays. On a bigger grid
-// the largest is that much larger, and the smallest and the step stay. The largest is the last step that fits. The 9x9's range is WIDTH_RANGE.
+// The panel's size slider on a grid of `gridSize` cells on its longer side (#2049): the 9x9's smallest and largest text as they look on screen, scaled to the grid, in the whole sizes
+// and half-width steps a note is stored in (notes-store.js refuses a size that is not a whole number). The 9x9's own range is WIDTH_RANGE.
 /** @param {number} gridSize */
 export function widthRange (gridSize) {
   const ratio = gridRatio(gridSize)
-  const step = WIDTH_STEP * Math.min(1, ratio)
-  const min = ratio < 1 ? widthFor(textSizeFor(MIN_WIDTH) * ratio) : MIN_WIDTH
-  const largest = ratio > 1 ? widthFor(textSizeFor(MAX_WIDTH) * ratio) : MAX_WIDTH
-  return { min: exact(min), max: exact(min + Math.floor((largest - min) / step + 1e-9) * step), step: exact(step) }
+  const wholeSize = (/** @type {number} */ size) => Math.floor(size * ratio + 1e-9)
+  return {
+    min: ratio < 1 ? widthFor(wholeSize(textSizeFor(MIN_WIDTH))) : MIN_WIDTH,
+    max: ratio > 1 ? widthFor(wholeSize(textSizeFor(MAX_WIDTH))) : MAX_WIDTH,
+    step: WIDTH_STEP
+  }
 }
 /**
  * @param {number} width
  * @param {number} direction
  * @param {number} [gridSize]
  */
-export const sizeStep = (width, direction, gridSize = REFERENCE_GRID) => exact(steppedSlider(widthRange(gridSize), width, direction))
+export const sizeStep = (width, direction, gridSize = REFERENCE_GRID) => steppedSlider(widthRange(gridSize), width, direction)
 // The nearest step of `range` inside it.
 /**
  * @param {{ min: number, max: number, step: number }} range
  * @param {number} width
  */
-function snapped ({ min, max, step }, width) {
-  return Math.min(max, Math.max(min, exact(min + Math.round((width - min) / step) * step)))
-}
+const snapped = ({ min, max, step }, width) => Math.min(max, Math.max(min, min + Math.round((width - min) / step) * step))
 /**
  * @param {number} width
  * @param {number} ratio
@@ -225,6 +221,28 @@ export const newNoteWidth = (width, gridSize) => gridScaledWidth(width, gridRati
  * @param {number} gridSize
  */
 export const nextNoteWidth = (noteWidth, gridSize) => gridScaledWidth(noteWidth, 1 / gridRatio(gridSize), REFERENCE_GRID)
+// With no note to size, the slider sets the next note's size, which is saved in 9x9 units: the widths it can show are the ones a saved width gives back on this grid (a 9x9's range
+// scaled to it), so a thumb dragged past them would snap back.
+/** @param {number} gridSize */
+export function nextWidthRange (gridSize) {
+  const { min, max, step } = widthRange(gridSize)
+  return { min: Math.max(min, newNoteWidth(MIN_WIDTH, gridSize)), max: Math.min(max, newNoteWidth(MAX_WIDTH, gridSize)), step }
+}
+// One step of the next note's width: on a grid bigger than the 9x9 a saved step is coarser than a grid one, so steps are taken until the width the saved size gives back is another.
+/**
+ * @param {number} width
+ * @param {number} direction
+ * @param {number} gridSize
+ */
+export function nextNoteStep (width, direction, gridSize) {
+  const range = nextWidthRange(gridSize)
+  const shown = (/** @type {number} */ value) => Math.min(range.max, Math.max(range.min, newNoteWidth(nextNoteWidth(value, gridSize), gridSize)))
+  const from = shown(width)
+  for (let next = width + direction * range.step; next >= range.min - range.step && next <= range.max + range.step; next += direction * range.step) {
+    if (shown(next) !== from) return shown(next)
+  }
+  return from
+}
 // A note steps from its own size, not from the width the panel shows for the first selected note.
 /**
  * @param {TextNote} note

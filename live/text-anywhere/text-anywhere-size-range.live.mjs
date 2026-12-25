@@ -4,12 +4,17 @@ import { openPage } from '../page.mjs'
 import { openPuzzleId, puzzleData, puzzleIdFor, installAll, CLASSIC_GIVENS } from '../puzzles.mjs'
 import { clickAt, pickTool, typeText } from '../board.mjs'
 import { slideTo } from '../slider.mjs'
-import { SIZE_SLIDER, TEXTS, WIDTH_KEY, valueOf } from './text-anywhere-fixtures.mjs'
+import { SIZE_SLIDER, TEXTS, WIDTH_KEY, reloadOnTextAnywhere, saved, valueOf } from './text-anywhere-fixtures.mjs'
 import { useBrowser } from '../session.mjs'
 
 const browser = useBrowser()
+/** @typedef {[name: string, size: number, box: number, givens: number[][]]} Shape */
+/** @type {Shape} */
 const FOUR = ['4x4', 4, 2, [[0, 0, 1]]]
+/** @type {Shape} */
 const NINE = ['9x9', 9, 3, CLASSIC_GIVENS]
+/** @type {Shape} */
+const SIXTEEN = ['16x16', 16, 4, [[0, 0, 1]]]
 // A step on a 4x4 is the 9x9's, finer: the text may be this much taller than the 9x9's smallest, which is the one step and the pixels a font rounds to.
 const WITHIN = 1.12
 
@@ -74,9 +79,55 @@ describe('Text Anywhere\'s size slider follows the grid\'s size (#2049)', { conc
   })
 
   it('a 16x16\'s slider reaches past 16, and a 9x9\'s stops there', async () => {
-    await openShape(['16x16', 16, 4, [[0, 0, 1]]])
+    await openShape(SIXTEEN)
     assert.ok(await p.locator(SIZE_SLIDER).evaluate((e) => Number(e.max)) > 16)
     await openShape(NINE, 'size-range-9x9-max')
     assert.deepEqual(await p.locator(SIZE_SLIDER).evaluate((e) => [Number(e.min), Number(e.max), Number(e.step)]), [1, 16, 0.5])
+  })
+
+  it('a note typed on a 4x4 has a whole-number size and is still there after a reload', async () => {
+    await openShape(FOUR)
+    await typeText(p, [0.5, 0.5], 'A')
+    const [note] = await saved(p)
+    assert.ok(Number.isInteger(note.size), `saved size ${note.size}`)
+    await reloadOnTextAnywhere(p)
+    assert.deepEqual((await saved(p)).map((n) => n.size), [note.size], 'the note is kept, never dropped as unreadable')
+    assert.equal(await p.locator(TEXTS).first().textContent(), 'A', 'and drawn again')
+  })
+
+  it('with no note open, the slider on a 4x4 sets the next note in 9x9 units and stays where it is dragged', async () => {
+    await openShape(FOUR)
+    const { min, max } = await p.locator(SIZE_SLIDER).evaluate((e) => ({ min: Number(e.min), max: Number(e.max) }))
+    assert.ok(min < 1 && max < 16, `the range with no note is ${min} to ${max}`)
+    await slideTo(p, SIZE_SLIDER, max)
+    assert.equal(await valueOf(p, SIZE_SLIDER), max)
+    assert.equal(await p.evaluate((key) => Framework.getData(key), WIDTH_KEY), 16)
+  })
+
+  it('the + and - keys step the next note on a 16x16 with no note open, and never stick', async () => {
+    await openShape(SIXTEEN)
+    const sizes = []
+    for (let i = 0; i < 6; i++) {
+      await p.keyboard.press('+')
+      sizes.push(await valueOf(p, SIZE_SLIDER))
+    }
+    assert.ok(sizes.every((size, i) => i === 0 || size > sizes[i - 1]), `+ steps ${sizes}`)
+    const down = []
+    for (let i = 0; i < 6; i++) {
+      await p.keyboard.press('-')
+      down.push(await valueOf(p, SIZE_SLIDER))
+    }
+    assert.ok(down.every((size, i) => i === 0 || size < down[i - 1]), `- steps ${down}`)
+  })
+
+  it('a puzzle loaded in place takes the slider\'s range with it', async () => {
+    await openShape(NINE, 'size-range-9x9-first')
+    await typeText(p, [0.5, 0.5], 'A')
+    await clickAt(p, [0.5, 0.5])
+    assert.equal(await p.locator(SIZE_SLIDER).evaluate((e) => Number(e.min)), 1)
+    await openShape(FOUR, 'size-range-4x4-second')
+    await typeText(p, [0.5, 0.5], 'A')
+    await clickAt(p, [0.5, 0.5])
+    assert.ok(await p.locator(SIZE_SLIDER).evaluate((e) => Number(e.min)) < 1)
   })
 })

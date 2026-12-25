@@ -36,7 +36,7 @@ export function createPanel ({ textTool, settingsUi, state, parts }) {
   }
   // A hidden slider keeps an empty row so the other keeps its place.
   const sliderRowsMarkup = () => Object.entries(SLIDER_LOOKS)
-    .map(([id, { name, shown, label, panelRange }]) => sliderRowMarkup(SLIDER_ROW_CLASS, state.look[shown], { id, label, range: panelRange(), value: parts.looks.panelValues()[name] })).join('')
+    .map(([id, { name, shown, label }]) => sliderRowMarkup(SLIDER_ROW_CLASS, state.look[shown], { id, label, range: parts.looks.panelRange(id), value: parts.looks.panelValues()[name] })).join('')
   function showSliderRows () {
     // A paste while another tool is current has no panel on the page.
     const sliderRows = document.querySelector(`.${SLIDER_ROWS_CLASS}`)
@@ -93,7 +93,7 @@ export function createPanel ({ textTool, settingsUi, state, parts }) {
     if (state.look.sizeShown) {
       const slider = /** @type {HTMLInputElement} */ (document.getElementById(SIZE_SLIDER))
       // The range is the grid's, and a puzzle loaded in place can change it. The bounds first, so the value is not clamped to the old ones.
-      const { min, max, step } = SLIDER_LOOKS[SIZE_SLIDER].panelRange()
+      const { min, max, step } = parts.looks.panelRange(SIZE_SLIDER)
       Object.assign(slider, { min: String(min), max: String(max), step: String(step) })
       slider.value = String(looks.width)
     }

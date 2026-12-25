@@ -72,5 +72,14 @@ for (const files of [['dark-page.user.js', LABELS_FILE, SCRIPT_FILE], [SCRIPT_FI
       assert.equal(await colorOf('cells'), textAnywhere.DARK_GRAY)
       assert.deepEqual(errors, [])
     })
+
+    it('turning the labels off and on again draws the note back in its own color and then the light ink', async () => {
+      const button = '#control-adjustablegridlabels'
+      await p.click(button)
+      assert.equal(await settle(() => colorOf('Q'), textAnywhere.DARK_GRAY), textAnywhere.DARK_GRAY, 'labels off')
+      await p.click(button)
+      assert.equal(await settle(() => colorOf('Q'), LIGHT_INK), LIGHT_INK, 'labels on again')
+      assert.deepEqual(errors, [])
+    })
   })
 }
