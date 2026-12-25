@@ -31,7 +31,7 @@ export function createTextBox ({ textTool, state, parts }) {
     state.textBox.box = { left: left + shift[0], top: top + shift[1], right: right + shift[0], bottom: bottom + shift[1] }
     parts.board.showHandles(state.textBox.box)
     parts.board.showSelection(map)
-    showEdgeCursor(state.hoverPoint)
+    showEdgeCursor(state.lastMove)
   }
   // A new note's first line has its middle on screen point `point`, so its stored point is a half line up.
   /**
@@ -308,9 +308,9 @@ export function createTextBox ({ textTool, state, parts }) {
   const onOpenEdge = (point) => Boolean(state.textBox) && inBox(point, grownBox(state.textBox.box, HIT_MARGIN_PX)) && !inBox(point, state.textBox.box)
   // The move cursor over the open note's edge, which lies outside its element and so cannot carry a cursor of its own.
   let edgeCursor = false
-  /** @param {number[] | null} point */
-  function showEdgeCursor (point) {
-    const over = Boolean(point) && !state.drag && !state.resizing && onOpenEdge(point)
+  /** @param {MouseEvent | null} move */
+  function showEdgeCursor (move) {
+    const over = Boolean(move) && !state.drag && !state.resizing && onOpenEdge(eventPoint(move)) && !overControl(move)
     if (over !== edgeCursor) holdCursor(over ? 'move' : null)
     edgeCursor = over
   }
