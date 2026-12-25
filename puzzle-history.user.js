@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Puzzle History
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.1.93
+// @version      0.1.95
 // @author       ChinStrap
 // @description  A list of the puzzles you have played, with a picture of each board. It keeps a backup of your progress and can restore it when it is lost.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/puzzle-history.html
@@ -1751,7 +1751,7 @@ ${stack}`;
 
   // src/puzzle-history/titles.js
   var needsTitle = ({ title, shortid, asked, failed }) => !title && Boolean(shortid) && !asked && !failed;
-  async function lookUpTitles(rows, { stopped, answered }) {
+  async function lookUpTitles(rows, { stopped, listed, answered }) {
     for (const row of rows) {
       if (stopped()) return;
       if (!needsTitle(row)) continue;
@@ -1762,6 +1762,7 @@ ${stack}`;
         console.warn(`puzzle-history: the title of ${row.shortid} could not be looked up:`, error);
       }
       const puzzle = text === void 0 ? void 0 : await PuzzleLoader.parsePuzzleData(text);
+      if (!listed(row)) continue;
       if (typeof puzzle !== "object" || puzzle === null) {
         Object.assign(row, { failed: true });
         answered(row);
@@ -1940,6 +1941,7 @@ ${stack}`;
     });
     let shown = [];
     const items = /* @__PURE__ */ new Map();
+    const built = /* @__PURE__ */ new WeakMap();
     const picked = /* @__PURE__ */ new Set();
     let lastPicked;
     const count = element("span", "count", "");
@@ -2057,7 +2059,10 @@ ${stack}`;
         sort.value
       );
       items.clear();
-      shown.forEach((row) => items.set(row, rowElement(now, row, picked, onPick)));
+      shown.forEach((row) => {
+        if (!built.has(row)) built.set(row, rowElement(now, row, picked, onPick));
+        items.set(row, built.get(row));
+      });
       list.replaceChildren(...shown.length > 0 ? items.values() : [emptyElement(counts)]);
       for (const row of picked) if (!shown.includes(row)) picked.delete(row);
       paintPicks();
@@ -2071,8 +2076,9 @@ ${stack}`;
         const next = rowElement(now, row, picked, onPick);
         item.replaceWith(next);
         items.set(row, next);
+        built.set(row, next);
         if (focused) next.querySelector("a").focus();
-      }
+      } else built.delete(row);
       offerFind();
     };
     const due = () => {
@@ -2085,7 +2091,7 @@ ${stack}`;
     const find = () => {
       const first = shown.find(needsTitle);
       if (first && due().length === 0) list.scrollTop += items.get(first).getBoundingClientRect().top - list.getBoundingClientRect().top;
-      return lookUpTitles(due(), { stopped: () => !body.isConnected, answered });
+      return lookUpTitles(due(), { stopped: () => !body.isConnected, listed: (row) => rows.some((each) => each.id === row.id), answered });
     };
     const show = (tab) => {
       open = tab;
@@ -2494,7 +2500,7 @@ ${stack}`;
   }
 
   // src/puzzle-history/puzzle-history.js
-  var VERSION = "0.1.93";
+  var VERSION = "0.1.95";
   var SCRIPT_ID = "puzzle-history";
   var SCRIPT_NAME = "Puzzle History";
   var COPY_EVERY_MS = 6e4;

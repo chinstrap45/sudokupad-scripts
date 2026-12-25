@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         ChinStrap's Puzzle Megapack
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.1.30
+// @version      0.1.32
 // @author       ChinStrap
 // @description  Every ChinStrap script for SudokuPad, Logic Masters and Penpa+ in one install.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/
@@ -8669,6 +8669,7 @@ ${stack}`;
   function crossPoint(marksAt, erase, point, cellPx) {
     const hit = lineAtPoint(erase.segments, point, cellPx);
     if (hit !== null) {
+      if (erase.lines.has(hit)) return;
       connectedLine(erase.segments, hit).forEach((segment) => erase.lines.add(segment));
       return;
     }
@@ -9684,7 +9685,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
   }
 
   // src/pen-tool-extras/pen-tool-extras.js
-  var VERSION6 = "1.34.46";
+  var VERSION6 = "1.34.47";
   var PEN_ACTIONS = {
     "ToolPen.tool.actStart": "function",
     "ToolPen.tool.actAdd": "function",
@@ -10376,7 +10377,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
 
   // src/puzzle-history/titles.js
   var needsTitle = ({ title, shortid, asked, failed }) => !title && Boolean(shortid) && !asked && !failed;
-  async function lookUpTitles(rows, { stopped, answered }) {
+  async function lookUpTitles(rows, { stopped, listed, answered }) {
     for (const row of rows) {
       if (stopped()) return;
       if (!needsTitle(row)) continue;
@@ -10387,6 +10388,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
         console.warn(`puzzle-history: the title of ${row.shortid} could not be looked up:`, error);
       }
       const puzzle = text === void 0 ? void 0 : await PuzzleLoader.parsePuzzleData(text);
+      if (!listed(row)) continue;
       if (typeof puzzle !== "object" || puzzle === null) {
         Object.assign(row, { failed: true });
         answered(row);
@@ -10565,6 +10567,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
     });
     let shown = [];
     const items = /* @__PURE__ */ new Map();
+    const built = /* @__PURE__ */ new WeakMap();
     const picked = /* @__PURE__ */ new Set();
     let lastPicked;
     const count = element2("span", "count", "");
@@ -10682,7 +10685,10 @@ ${editor} .${prefix}divider { margin-left: 0; }
         sort.value
       );
       items.clear();
-      shown.forEach((row) => items.set(row, rowElement(now, row, picked, onPick)));
+      shown.forEach((row) => {
+        if (!built.has(row)) built.set(row, rowElement(now, row, picked, onPick));
+        items.set(row, built.get(row));
+      });
       list.replaceChildren(...shown.length > 0 ? items.values() : [emptyElement(counts)]);
       for (const row of picked) if (!shown.includes(row)) picked.delete(row);
       paintPicks();
@@ -10696,8 +10702,9 @@ ${editor} .${prefix}divider { margin-left: 0; }
         const next = rowElement(now, row, picked, onPick);
         item.replaceWith(next);
         items.set(row, next);
+        built.set(row, next);
         if (focused) next.querySelector("a").focus();
-      }
+      } else built.delete(row);
       offerFind();
     };
     const due = () => {
@@ -10710,7 +10717,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
     const find = () => {
       const first = shown.find(needsTitle);
       if (first && due().length === 0) list.scrollTop += items.get(first).getBoundingClientRect().top - list.getBoundingClientRect().top;
-      return lookUpTitles(due(), { stopped: () => !body.isConnected, answered });
+      return lookUpTitles(due(), { stopped: () => !body.isConnected, listed: (row) => rows.some((each) => each.id === row.id), answered });
     };
     const show = (tab) => {
       open = tab;
@@ -11064,7 +11071,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
   }
 
   // src/puzzle-history/puzzle-history.js
-  var VERSION7 = "0.1.93";
+  var VERSION7 = "0.1.95";
   var SCRIPT_ID7 = "puzzle-history";
   var SCRIPT_NAME7 = "Puzzle History";
   var COPY_EVERY_MS = 6e4;
@@ -14760,7 +14767,7 @@ ${selectors.join(", ")} { stroke-width: ${size + weight}px !important; }` : "";
         const entries = haloCopies.get(id) ?? /* @__PURE__ */ new Map();
         haloCopies.set(id, entries);
         for (const text of gone) dropCopies(entries, text);
-        for (const [text, copy] of copies) {
+        for (const [text, copy] of [...copies].reverse()) {
           const old = entries.get(text);
           if (!copy) {
             dropCopies(entries, text);
@@ -15250,7 +15257,7 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS2}`, halo, options[HALO_STRENGTH])}${halo
   }
 
   // src/ui-tweaks/ui-tweaks.js
-  var VERSION9 = "0.1.183";
+  var VERSION9 = "0.1.184";
   var pageSkips4 = {};
   var FEATURES9 = {
     saved: { label: "saved options", needs: { "Framework.getData": "function" } },
@@ -15420,7 +15427,7 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS2}`, halo, options[HALO_STRENGTH])}${halo
   }
 
   // src/puzzle-megapack/puzzle-megapack.js
-  var MEGAPACK_VERSION = "0.1.30";
+  var MEGAPACK_VERSION = "0.1.32";
   var MEGAPACK_NAME = "ChinStrap's Puzzle Megapack";
   var MEGAPACK_ID = "puzzle-megapack";
   setMegapack({ script: MEGAPACK_ID, name: MEGAPACK_NAME, version: MEGAPACK_VERSION });
