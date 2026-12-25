@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         ChinStrap's Puzzle Megapack
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.1.25
+// @version      0.1.26
 // @author       ChinStrap
 // @description  Every ChinStrap script for SudokuPad, Logic Masters and Penpa+ in one install.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/
@@ -11034,17 +11034,18 @@ ${editor} .${prefix}divider { margin-left: 0; }
           report(`Text Anywhere could not save this puzzle's note history: ${err.message}`);
         }
       },
-      // Whether the store holds exactly these notes and this record, as another tab of the puzzle may have written over them. `record` is left out when the changes do not matter; a saved value that cannot be read is not held.
-      holds(notes, record) {
+      // Whether the store holds these notes and this record, each only when given, as another tab of the puzzle may have written over them. Saved values that cannot be read are the
+      // browser's to keep, so they count as held.
+      holds({ notes, record }) {
         if (key === null) return true;
         try {
           const saved = loadEnveloped(store2, { key: notesKey(key), read: readNotes });
           const changes = loadEnveloped(store2, { key: changesKey(key), read: readChanges });
-          if (saved.unreadable !== void 0 || changes.unreadable !== void 0) return false;
-          const sameChanges = !record || JSON.stringify(changes.value ?? null) === (record.changes.length > 0 ? JSON.stringify(record) : "null");
-          return JSON.stringify(saved.value?.notes ?? []) === JSON.stringify(notes) && sameChanges;
-        } catch {
-          return false;
+          if (saved.unreadable !== void 0 || changes.unreadable !== void 0) return true;
+          return (!notes || sameItems(saved.value?.notes ?? [], notes)) && (!record || sameItems(changes.value ?? null, record.changes.length > 0 ? record : null));
+        } catch (err) {
+          report(`Text Anywhere cannot read this puzzle's saved notes, so it does not save them again now: ${err.message}`, `unheld ${key}`);
+          return true;
         }
       },
       // An explicit wipe (Clear all, Restart) may write over saved notes that could not be read.
@@ -12270,6 +12271,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
       state.puzzleNotes = marks.shown().slice();
       state.selected = chosen.map((note) => state.puzzleNotes.indexOf(note)).filter((i) => i !== -1);
       writeNotes();
+      saveWithProgress();
       parts.noteList.redraw();
     }
     function reconcileMarks({ saved, record }) {
@@ -12296,16 +12298,17 @@ ${editor} .${prefix}divider { margin-left: 0; }
       });
     }
     function saveWithProgress() {
-      if (state.textBox || state.markShow) return;
+      if (state.markShow) return;
+      const notes = state.textBox ? void 0 : state.puzzleNotes;
       if (!marking()) {
-        if (!savedNotes.holds(state.puzzleNotes)) writeNotes();
+        if (notes && !savedNotes.holds({ notes })) writeNotes();
         return;
       }
       undoMarks.run(() => {
         if (marks.rebuildDue()) return;
         const record = marks.snapshot();
-        if (savedNotes.holds(state.puzzleNotes, record)) return;
-        writeNotes();
+        if (savedNotes.holds({ notes, record })) return;
+        if (notes) writeNotes();
         savedNotes.saveChanges(record);
       });
     }
@@ -13272,7 +13275,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
   }
 
   // src/text-anywhere/text-anywhere.js
-  var VERSION7 = "0.46.221";
+  var VERSION7 = "0.46.222";
   var pageSkips2 = {};
   var BOARD = { "Framework.getApp": "function", "Framework.app.svgRenderer.getElem": "function", "Framework.app.puzzle": "object", "app.puzzle.on": "function", "app.on": "function" };
   var FEATURES7 = {
@@ -14769,7 +14772,7 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS}`, halo, options[HALO_STRENGTH])}${haloW
   }
 
   // src/puzzle-megapack/puzzle-megapack.js
-  var MEGAPACK_VERSION = "0.1.25";
+  var MEGAPACK_VERSION = "0.1.26";
   var MEGAPACK_NAME = "ChinStrap's Puzzle Megapack";
   var MEGAPACK_ID = "puzzle-megapack";
   setMegapack({ script: MEGAPACK_ID, name: MEGAPACK_NAME, version: MEGAPACK_VERSION });

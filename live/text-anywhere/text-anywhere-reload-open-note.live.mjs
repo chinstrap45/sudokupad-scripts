@@ -38,6 +38,7 @@ describe('Text Anywhere: a reload with a note open (#1980)', { concurrency: fals
     // The open note is saved with the rest once typing pauses; SudokuPad has saved its stack too.
     await settle(() => textAnywhere.saved(p).then((notes) => notes.length), 3)
     await flushSave(p)
+    assert.equal((await textAnywhere.saved(p)).length, 3, 'a save of SudokuPad\'s progress leaves the open note saved')
     await reload()
     assert.deepEqual(await textAnywhere.texts(p), ['one', 'two', 'three'], 'the typed text is still there')
     await undo()

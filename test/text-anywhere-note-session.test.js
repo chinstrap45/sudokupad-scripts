@@ -66,18 +66,25 @@ test('a note is found by one padded box, on the board and on the screen, and its
   assert.deepEqual(pieceKinds(parseMarkdown('- a\n```\nx\n```\nb')).map((piece) => piece.kind), ['bullet', 'code', 'plain'])
 })
 
-test('holds says whether the store has exactly these notes and this record, as another tab may have written over them (#2024)', () => {
+test('holds says whether the store has these notes and this record, each only when given (#2024)', () => {
   const other = { ...note, text: '16' }
   const record = { start: [], changes: [[{ at: 0, removed: [], added: [note] }]] }
   const { session } = sessionOn({})
   session.load('p1')
-  assert.equal(session.holds([]), true, 'an empty store holds no notes')
+  assert.equal(session.holds({ notes: [] }), true, 'an empty store holds no notes')
   session.save([note])
   session.saveChanges(record)
-  assert.equal(session.holds([note], record), true)
-  assert.equal(session.holds([other], record), false, 'other notes')
-  assert.equal(session.holds([note], { ...record, changes: [] }), false, 'a record the store does not have')
-  assert.equal(session.holds([note]), true, 'with no record asked, only the notes count')
+  assert.equal(session.holds({ notes: [note], record }), true)
+  assert.equal(session.holds({ notes: [other], record }), false, 'other notes')
+  assert.equal(session.holds({ notes: [note], record: { ...record, changes: [] } }), false, 'a record the store does not have')
+  assert.equal(session.holds({ notes: [note] }), true, 'with no record given, only the notes count')
+  assert.equal(session.holds({ record: { ...record, changes: [[{ at: 0, removed: [], added: [other] }]] } }), false, 'with no notes given, only the record counts')
   session.saveChanges({ start: [], changes: [] })
-  assert.equal(session.holds([note], { start: [], changes: [] }), true, 'no changes is no record')
+  assert.equal(session.holds({ notes: [note], record: { start: [], changes: [] } }), true, 'no changes is no record')
+})
+
+test('holds leaves saved values that cannot be read as they are, and says they are held', () => {
+  const { session } = sessionOn({ [NOTES_PREFIX + 'p1']: 'not a list' })
+  session.load('p1')
+  assert.equal(session.holds({ notes: [note] }), true)
 })

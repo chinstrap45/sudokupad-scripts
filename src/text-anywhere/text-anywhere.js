@@ -16,7 +16,7 @@ import { diffItems, unapplyChange } from './undo-marks.js'
 import { runPage } from './runtime.js'
 
 // GM_info is absent without Tampermonkey, so the script cannot read @version; keep this equal to it.
-const VERSION = '0.46.221'
+const VERSION = '0.46.222'
 
 // What a feature's failure undoes lives in the runtime (runtime.js), which fills this before the script starts.
 /** @type {Record<string, () => void>} */

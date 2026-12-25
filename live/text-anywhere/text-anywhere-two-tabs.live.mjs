@@ -2,22 +2,20 @@
 import { after, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import * as textAnywhere from './text-anywhere-fixtures.mjs'
+import { flushSave } from '../all-scripts.mjs'
 import { settle } from '../settle.mjs'
 import { addPage, useBrowser } from '../session.mjs'
 import { boardState, enter, placeNote, restart } from '../board.mjs'
 
-const { SCRIPT_FILE } = textAnywhere
+const { CHANGES_PREFIX, SCRIPT_FILE, texts } = textAnywhere
 
 const browser = useBrowser()
 
 describe('Text Anywhere with two tabs of one puzzle (#2024)', { concurrency: false }, () => {
   let context, a, b, errorsA, errorsB
 
-  const texts = (page) => textAnywhere.texts(page)
   const shown = (page, want) => settle(() => texts(page), want)
-  const reloadB = async () => {
-    await textAnywhere.reloadOnTextAnywhere(b)
-  }
+  const savedChanges = async (page) => JSON.stringify(await page.evaluate((key) => Framework.getData(key), CHANGES_PREFIX + await textAnywhere.puzzleKey(page)))
 
   before(async () => {
     ;({ context, p: a, errors: errorsA } = await textAnywhere.open(browser()))
@@ -27,7 +25,7 @@ describe('Text Anywhere with two tabs of one puzzle (#2024)', { concurrency: fal
   })
   after(async () => { await context.close() })
 
-  it('a note an older tab adds does not take the notes of the tab that saved last: its reload shows its own notes and digits, and Undo and Redo step through them', async () => {
+  it('a tab that reloads after an older tab added a note shows its own notes with its digits, and Undo and Redo step through them', async () => {
     await placeNote(a, [1.5, 1.5], 'start')
     ;({ p: b, errors: errorsB } = await addPage(context, [SCRIPT_FILE]))
     await b.locator(textAnywhere.TOOL_BUTTON).waitFor({ state: 'visible' })
@@ -42,12 +40,16 @@ describe('Text Anywhere with two tabs of one puzzle (#2024)', { concurrency: fal
     assert.deepEqual(await texts(a), ['start', 'A2'])
     await b.bringToFront()
     const digits = await boardState(b)
-    await reloadB()
+    await textAnywhere.reloadOnTextAnywhere(b)
     assert.equal(await boardState(b), digits, 'tab B keeps its digit')
     assert.deepEqual(await texts(b), ['start', 'B1', 'B2'], 'and its notes')
+    // The older tab's progress save can come late, over the reloaded tab's.
+    await flushSave(a)
     await b.click('#control-undo')
     await b.click('#control-undo')
-    assert.deepEqual(await shown(b, ['start', 'B1']), ['start', 'B1'], 'Undo takes B2 back')
+    assert.deepEqual(await shown(b, ['start', 'B1']), ['start', 'B1'], 'two Undos take the digit and B2 back')
+    const record = await savedChanges(b)
+    assert.equal(record.includes('B1') && !record.includes('A2'), true, 'the saved note history is the reloaded tab\'s, not the older tab\'s')
     await b.click('#control-undo')
     assert.deepEqual(await shown(b, ['start']), ['start'], 'and B1')
     await b.click('#control-redo')
@@ -56,6 +58,7 @@ describe('Text Anywhere with two tabs of one puzzle (#2024)', { concurrency: fal
   })
 
   it('SudokuPad saving its progress writes no notes when the store already holds them', async () => {
+    await flushSave(b)
     const writes = await b.evaluate(async () => {
       let count = 0
       const setItem = window.Storage.prototype.setItem
@@ -63,11 +66,14 @@ describe('Text Anywhere with two tabs of one puzzle (#2024)', { concurrency: fal
         if (String(key).includes('TextAnywhere_')) count++
         return setItem.call(this, key, value)
       }
-      for (let i = 0; i < 3; i++) {
-        Framework.app.puzzle.saveProgress(true)
-        await new Promise((resolve) => window.requestAnimationFrame(() => window.requestAnimationFrame(resolve)))
+      try {
+        for (let i = 0; i < 3; i++) {
+          Framework.app.puzzle.saveProgress(true)
+          await new Promise((resolve) => window.requestAnimationFrame(() => window.requestAnimationFrame(resolve)))
+        }
+      } finally {
+        window.Storage.prototype.setItem = setItem
       }
-      window.Storage.prototype.setItem = setItem
       return count
     })
     assert.equal(writes, 0, 'three saves of the progress wrote no note data')

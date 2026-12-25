@@ -95,6 +95,7 @@ export function createSaving ({ textTool, undoMarks, savedData, state, parts }) 
     state.puzzleNotes = marks.shown().slice()
     state.selected = chosen.map((note) => state.puzzleNotes.indexOf(note)).filter((i) => i !== -1)
     writeNotes()
+    saveWithProgress()
     // Only a note that changed is a new object, and only a new object is drawn again (`showNote`); the others keep their elements.
     parts.noteList.redraw()
   }
@@ -128,19 +129,20 @@ export function createSaving ({ textTool, undoMarks, savedData, state, parts }) 
   }
 
   // SudokuPad writes its progress, digits and undo stack, whole on every move and at unload, and the last tab to write wins. The notes and their record go with it, so a reload
-  // shows the notes that belong to the stack it shows; the last tab to save wins, as for the digits. Not while the notes are being rebuilt from the stack, or while a note is open
-  // (it is saved with the rest as it is typed, and finishing it saves the notes), and not when the store already holds them.
+  // shows the notes that belong to the stack it shows. An open note is saved with the notes as it is typed, so only the record is written then; nothing while the notes are
+  // being rebuilt from the stack, and nothing the store already holds.
   function saveWithProgress () {
-    if (state.textBox || state.markShow) return
+    if (state.markShow) return
+    const notes = state.textBox ? undefined : state.puzzleNotes
     if (!marking()) {
-      if (!savedNotes.holds(state.puzzleNotes)) writeNotes()
+      if (notes && !savedNotes.holds({ notes })) writeNotes()
       return
     }
     undoMarks.run(() => {
       if (marks.rebuildDue()) return
       const record = marks.snapshot()
-      if (savedNotes.holds(state.puzzleNotes, record)) return
-      writeNotes()
+      if (savedNotes.holds({ notes, record })) return
+      if (notes) writeNotes()
       savedNotes.saveChanges(record)
     })
   }

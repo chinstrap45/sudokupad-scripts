@@ -409,6 +409,9 @@ test('describesWithOneNoteEdit says whether notes are a described state with one
   assert.equal(timeline.describesWithOneNoteEdit([{ ...a, text: 'x' }, b]), true, 'a note changed')
   assert.equal(timeline.describesWithOneNoteEdit([c, c, c]), false, 'two notes off every state')
   assert.equal(timeline.describesWithOneNoteEdit([c, b, c]), false, 'two notes off the last state')
+  assert.equal(timelineOf([...MARK_GROUP], { start: [a, b] }).describesWithOneNoteEdit([]), false, 'two notes removed at once')
+  assert.equal(timelineOf([...MARK_GROUP], { start: [a] }).describesWithOneNoteEdit([c, c]), false, 'two notes added at once')
+  assert.equal(timelineOf([...MARK_GROUP], { start: [a, b] }).describesWithOneNoteEdit([c, c]), false, 'two notes changed at once')
 })
 
 test('unapplyChange takes a change\'s splices back to front, so two removals at one place come back in their order', () => {
