@@ -463,14 +463,16 @@ describe('Halo size on puzzles that hide text', { concurrency: false }, () => {
   }
 })
 
+const act = (p, row, col, type, arg) => p.evaluate(([r, c, t, a]) => {
+  const app = Framework.app
+  app.deselect()
+  app.select(app.grid.getCell(r, c))
+  app.act({ type: t, arg: a })
+  app.deselect()
+}, [row, col, type, arg])
+const COPIED = '#ui-tweaks-halo-layer .ui-tweaks-halo text'
+
 describe('Halo upkeep after an entry', { concurrency: false }, () => {
-  const act = (p, row, col, type, arg) => p.evaluate(([r, c, t, a]) => {
-    const app = Framework.app
-    app.deselect()
-    app.select(app.grid.getCell(r, c))
-    app.act({ type: t, arg: a })
-    app.deselect()
-  }, [row, col, type, arg])
   const mark = (p) => p.evaluate(() => {
     const out = []
     for (const group of ['cell-values', 'cell-candidates']) {
@@ -480,7 +482,6 @@ describe('Halo upkeep after an entry', { concurrency: false }, () => {
   })
   const fresh = (p, group) => p.evaluate((id) => [...document.querySelectorAll(`#ui-tweaks-halo-layer .ui-tweaks-halo > .${id} text`)].map((copy) => `${copy.textContent}:${copy.getAttribute('data-kept') ?? 'new'}`), group)
 
-  const COPIED = '#ui-tweaks-halo-layer .ui-tweaks-halo text'
   const order = (p) => p.evaluate(() => {
     const shown = new Set([...document.querySelectorAll('#ui-tweaks-halo-layer .ui-tweaks-halo > .cell-values text')].map((t) => t.textContent))
     return [[...document.querySelectorAll('#cell-values text')].map((t) => t.textContent).filter((t) => shown.has(t)), [...document.querySelectorAll('#ui-tweaks-halo-layer .ui-tweaks-halo > .cell-values text')].map((t) => t.textContent)]
@@ -543,7 +544,7 @@ describe('Halo upkeep after an entry', { concurrency: false }, () => {
     await context.close()
   })
 
-  it('a picture of the board leaves the copies the same nodes, and a style or root style that stays makes them again', async () => {
+  it('a picture of the board leaves the copies the same nodes, and a style or root style that stays and restyles the texts makes them again', async () => {
     const { context, p, errors } = await openBoard()
     await choose(p, '8 px')
     const kept = async (change) => {
@@ -616,7 +617,6 @@ const KEPT = puzzleData({
   overlays: [cover([5.5, 5.5]), letter([6.5, 6.5], 'O', { angle: 30 })]
 })
 describe('Halo copies that did not change (#2099)', { concurrency: false }, () => {
-  const COPIES = '#ui-tweaks-halo-layer text'
   // Four center and four corner marks in every empty cell, many in conflict, with a check that shows it.
   let opened
   beforeEach(async () => {
@@ -638,16 +638,25 @@ describe('Halo copies that did not change (#2099)', { concurrency: false }, () =
     await opened.context.close()
     assert.deepEqual(opened.errors, [])
   })
-  // Runs `change` (page code; `a` is SudokuPad's app) and gives the texts of the copies made for it, from the page's own record of what was added to the layer.
-  const madeBy = (p, change) => p.evaluate(async (code) => {
-    const frame = () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
-    await frame()
-    const kept = new Set(document.querySelectorAll('#ui-tweaks-halo-layer .ui-tweaks-halo text'))
-    ;(0, eval)(`((a) => { ${code} })`)(Framework.app) // eslint-disable-line no-eval
-    await frame()
-    return [...document.querySelectorAll('#ui-tweaks-halo-layer .ui-tweaks-halo text')].filter((copy) => !kept.has(copy)).map((copy) => copy.textContent)
-  }, change)
-  const count = (p) => p.locator('#ui-tweaks-halo-layer .ui-tweaks-halo text').count()
+  // Runs `change` and gives the texts of the copies the page then has that it did not have before.
+  const madeBy = async (p, change) => {
+    await p.evaluate((selector) => document.querySelectorAll(selector).forEach((copy) => copy.setAttribute('data-kept', '')), COPIED)
+    await change()
+    await redrawn(p)
+    return p.locator(`${COPIED}:not([data-kept])`).allTextContents()
+  }
+  // The halo's observers run before the next paint.
+  const redrawn = (p) => p.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve(undefined)))))
+  // The style element, which `takeOut` takes from the page again.
+  const addStyle = async (p, content) => {
+    const style = await p.addStyleTag({ content })
+    await redrawn(p)
+    return style
+  }
+  const takeOut = async (p, style) => {
+    await style.evaluate((el) => el.remove())
+    await redrawn(p)
+  }
   // Each copy held against its own text as the page computes it now: the paint written on it, its shape styles, its class, and its group's opacity. `hidden` is a text under a shape.
   const wrong = (p, hidden = 'U') => p.evaluate((hidden) => {
     const PAINT = ['display', 'visibility', 'opacity', 'fill', 'fill-opacity', 'stroke', 'stroke-width']
@@ -672,41 +681,52 @@ describe('Halo copies that did not change (#2099)', { concurrency: false }, () =
     }
     return [...new Set(out)].slice(0, 8)
   }, hidden)
-  const entry = (row, col, type, arg) => `a.select(a.grid.getCell(${row}, ${col})); a.act({ type: '${type}', arg: '${arg}' }); a.deselect()`
-  const addStyle = (css) => `const style = document.createElement('style'); style.className = 'test-style'; style.textContent = ${JSON.stringify(css)}; document.head.append(style)`
-  const REMOVE_STYLE = 'document.querySelector(".test-style").remove()'
 
   it('a mark, a color and an undo on a full board make copies of the changed marks alone, and the kept ones keep their conflict class and its style', async () => {
     const { p } = opened
-    await madeBy(p, addStyle('#svgrenderer .conflict { font-weight: bold; }'))
-    assert.ok(await count(p) > 300)
-    assert.ok(await p.locator(`${COPIES} .conflict, ${COPIES}.conflict`).count() > 20)
+    await addStyle(p, '#svgrenderer .conflict { font-weight: bold; }')
+    assert.ok(await p.locator(COPIED).count() > 300)
+    assert.ok(await p.locator('#ui-tweaks-halo-layer .conflict').count() > 20)
     assert.deepEqual(await wrong(p), [])
     // The cell held 6 to 9.
-    assert.deepEqual(await madeBy(p, entry(0, 5, 'candidates', '1')), ['16789'])
+    assert.deepEqual(await madeBy(p, () => act(p, 0, 5, 'candidates', '1')), ['16789'])
     assert.deepEqual(await wrong(p), [])
-    assert.deepEqual(await madeBy(p, entry(0, 6, 'colour', '4')), [])
+    assert.deepEqual(await madeBy(p, () => act(p, 0, 6, 'colour', '4')), [])
     assert.deepEqual(await wrong(p), [])
     // Undo also takes back selections, which change no mark.
-    const undone = await madeBy(p, 'const marks = () => a.grid.getCell(0, 5).candidates.length; for (let i = 0; i < 9 && marks() === 5; i++) a.act({ type: "undo" })')
+    const undone = await madeBy(p, () => p.evaluate(() => {
+      const a = Framework.app
+      for (let i = 0; i < 9 && a.grid.getCell(0, 5).candidates.length === 5; i++) a.act({ type: 'undo' })
+    }))
     assert.deepEqual(undone, ['6789'])
     assert.deepEqual(await wrong(p), [])
     // A digit takes its cell's marks and the conflicts it ends or makes along its row, column and box.
-    const made = await madeBy(p, entry(0, 5, 'value', '3'))
+    const made = await madeBy(p, () => act(p, 0, 5, 'value', '3'))
     assert.ok(made.length > 0 && made.length < 40, `${made.length} new copies`)
     assert.deepEqual(await wrong(p), [])
   })
 
   it('a page change that restyles no text keeps every copy, and an entry made with it still gets its own', async () => {
     const { p } = opened
-    for (const change of ['document.body.classList.toggle("a-test")', 'document.documentElement.classList.toggle("a-test")', addStyle('.nothing { color: red; }'), REMOVE_STYLE, 'document.querySelector("#svgrenderer").setAttribute("data-test", "1")']) {
-      assert.deepEqual(await madeBy(p, change), [], change)
-    }
-    assert.equal((await madeBy(p, `document.body.classList.toggle("a-test"); ${entry(0, 5, 'candidates', '1')}`)).length, 1)
+    let style
+    for (const [what, change] of Object.entries({
+      'a class on the body': () => p.evaluate(() => { document.body.classList.toggle('a-test') }),
+      'a class on the root': () => p.evaluate(() => { document.documentElement.classList.toggle('a-test') }),
+      'a style sheet': async () => { style = await addStyle(p, '.nothing { color: red; }') },
+      'its removal': () => takeOut(p, style),
+      'an attribute of the board': () => p.evaluate(() => { document.querySelector('#svgrenderer').setAttribute('data-test', '1') })
+    })) assert.deepEqual(await madeBy(p, change), [], what)
+    const made = await madeBy(p, () => p.evaluate(() => {
+      const a = Framework.app
+      document.body.classList.toggle('a-test')
+      a.select(a.grid.getCell(0, 5))
+      a.act({ type: 'candidates', arg: '1' })
+    }))
+    assert.deepEqual(made, ['16789'])
     assert.deepEqual(await wrong(p), [])
   })
 
-  // One rule at a time. A rule on the group's id does not reach a copy, so the copy shows it only once made again.
+  // One rule at a time. A rule on the group's id does not reach a copy, so the copy shows it only once made again. The last four uncover the text U.
   for (const [what, css, hidden] of [
     ['one corner mark\'s size', '#cell-pencilmarks .cell-pencilmark[data-val="6"] { font-size: 30px !important; }'],
     ['one digit of the center marks', '#svgrenderer .cell-candidate tspan[data-val="3"] { opacity: 0.5; }'],
@@ -715,37 +735,58 @@ describe('Halo copies that did not change (#2099)', { concurrency: false }, () =
     ['whether a group is shown', '#cell-givens { display: none; }'],
     ['whether one kind of mark is shown', '.cell-pencilmark[data-val="6"] { display: none; }'],
     ['a group\'s opacity', '#svgrenderer #cell-candidates { opacity: 0.3; }'],
-    ['a shape\'s fill, which uncovers a text,', '#svgrenderer #overlay rect { fill: none !important; }', '']
+    ['a covering shape\'s fill', '#svgrenderer #overlay rect { fill: none !important; }', ''],
+    ['whether a covering shape is shown', '#overlay rect { display: none; }', ''],
+    ['a covering shape\'s place', '#overlay rect { x: 0px; }', ''],
+    ['a covering shape\'s transform', '#overlay rect { transform: translate(-300px, 0px); }', '']
   ]) {
     it(`a style sheet that changes ${what} makes the copies again, and so does its removal`, async () => {
       const { p } = opened
       const plain = await p.locator('#ui-tweaks-halo-layer').innerHTML()
-      await madeBy(p, addStyle(css))
+      const style = await addStyle(p, css)
       assert.notEqual(await p.locator('#ui-tweaks-halo-layer').innerHTML(), plain)
       assert.deepEqual(await wrong(p, hidden), [])
-      await madeBy(p, REMOVE_STYLE)
+      await takeOut(p, style)
       assert.equal(await p.locator('#ui-tweaks-halo-layer').innerHTML(), plain)
       assert.deepEqual(await wrong(p), [])
     })
   }
 
+  it('a rule that does not reach the copies, taking a size over from one that did, reaches every copy', async () => {
+    const { p } = opened
+    const reaching = await addStyle(p, '.cell-pencilmark { font-size: 30px !important; }')
+    await addStyle(p, '#cell-pencilmarks .cell-pencilmark { font-size: 30px !important; }')
+    assert.deepEqual(await wrong(p), [])
+    await takeOut(p, reaching)
+    assert.deepEqual(await wrong(p), [])
+  })
+
   // The halo watches no element between the body and the board, so the next mark SudokuPad writes is what shows it.
   it('a class on the board\'s parent that restyles the marks reaches every copy when a mark is next written, changed or not', async () => {
     const { p } = opened
-    await madeBy(p, addStyle('.a-test #cell-pencilmarks text, .a-test #cell-candidates text { font-size: 30px !important; }'))
-    await madeBy(p, 'document.querySelector("#board").classList.add("a-test")')
-    await madeBy(p, 'const mark = document.querySelector("#cell-pencilmarks text"); mark.setAttribute("class", mark.getAttribute("class"))')
+    await addStyle(p, '.a-test #cell-pencilmarks text, .a-test #cell-candidates text { font-size: 30px !important; }')
+    await p.evaluate(() => { document.querySelector('#board').classList.add('a-test') })
+    await redrawn(p)
+    await p.evaluate(() => { const mark = document.querySelector('#cell-pencilmarks text'); mark.setAttribute('class', mark.getAttribute('class')) })
+    await redrawn(p)
     assert.deepEqual((await wrong(p)).filter((line) => line.startsWith('cell-pencilmarks')), [])
-    await madeBy(p, entry(0, 5, 'candidates', '1'))
+    await act(p, 0, 5, 'candidates', '1')
+    await redrawn(p)
     assert.deepEqual(await wrong(p), [])
   })
 
   it('marks of one class that differ by their own style, their count or their group keep looks of their own', async () => {
     const { p } = opened
-    await madeBy(p, `document.querySelectorAll('#cell-pencilmarks text').forEach((mark, i) => { if (i % 3 === 0) mark.setAttribute('style', 'font-size: 25px; opacity: 0.5') }); ${entry(0, 5, 'candidates', '1')}; ${entry(0, 5, 'candidates', '2')}; ${entry(0, 5, 'candidates', '3')}`)
+    await p.evaluate(() => {
+      document.querySelectorAll('#cell-pencilmarks text').forEach((mark, i) => { if (i % 3 === 0) mark.setAttribute('style', 'font-size: 25px; opacity: 0.5') })
+      const a = Framework.app
+      a.select(a.grid.getCell(0, 5))
+      for (const arg of ['1', '2', '3']) a.act({ type: 'candidates', arg })
+    })
+    await redrawn(p)
     assert.deepEqual(await wrong(p), [])
     // Made all at once, not one by one. A digit of a center mark takes its color from the mark it is in, which now has 7.
-    await madeBy(p, addStyle('#svgrenderer .cell-candidate[data-count="7"] { fill: #0000cc; }'))
+    await addStyle(p, '#svgrenderer .cell-candidate[data-count="7"] { fill: #0000cc; }')
     assert.deepEqual(await wrong(p), [])
   })
 
@@ -782,20 +823,28 @@ describe('Halo copies that did not change (#2099)', { concurrency: false }, () =
     const { p } = opened
     const over = () => p.locator('#ui-tweaks-halo-layer .ui-tweaks-halo > .overlay text').allTextContents()
     assert.deepEqual(await over(), ['O'])
-    await madeBy(p, `const [text, shape] = [[...document.querySelectorAll('#overlay text')].find((text) => text.textContent === 'O'), document.querySelector('#overlay rect')]
-      shape.setAttribute('x', String(Number(text.getAttribute('x')) - 20)); shape.setAttribute('y', String(Number(text.getAttribute('y')) - 20)); shape.setAttribute('width', '40'); shape.setAttribute('height', '40'); shape.removeAttribute('transform')`)
+    await p.evaluate(() => {
+      const [text, shape] = [[...document.querySelectorAll('#overlay text')].find((text) => text.textContent === 'O'), document.querySelector('#overlay rect')]
+      for (const name of ['x', 'y']) shape.setAttribute(name, String(Number(text.getAttribute(name)) - 20))
+      for (const name of ['width', 'height']) shape.setAttribute(name, '40')
+    })
+    await redrawn(p)
     assert.deepEqual(await over(), ['O'])
-    await madeBy(p, 'const [group, text] = [document.querySelector("#overlay"), [...document.querySelectorAll("#overlay text")].find((text) => text.textContent === "O")]; group.prepend(text)')
+    await p.evaluate(() => { document.querySelector('#overlay').prepend([...document.querySelectorAll('#overlay text')].find((text) => text.textContent === 'O')) })
+    await redrawn(p)
     assert.deepEqual(await over(), [])
   })
 
   // SudokuPad's emoji feature puts a picture in the place of every text of the board that is an emoji, the copies too.
   it('a copy that SudokuPad replaced with a picture leaves no picture in the halo', async () => {
     const { p } = opened
-    await madeBy(p, `for (const text of [...document.querySelectorAll('#svgrenderer text')].filter((text) => text.textContent === 'O')) {
-      text.insertAdjacentHTML('afterend', '<image class="twemoji"/>')
-      text.remove()
-    }`)
+    await p.evaluate(() => {
+      for (const text of [...document.querySelectorAll('#svgrenderer text')].filter((text) => text.textContent === 'O')) {
+        text.insertAdjacentHTML('afterend', '<image class="twemoji"/>')
+        text.remove()
+      }
+    })
+    await redrawn(p)
     assert.equal(await p.locator('#overlay image').count(), 1)
     assert.equal(await p.locator('#ui-tweaks-halo-layer image').count(), 0)
     assert.deepEqual(await wrong(p), [])
@@ -1190,7 +1239,7 @@ describe('The sample board in Board text, with no reload between checks', { conc
     assert.notDeepEqual((await looks(p)).board, before.board, 'the real board shows the sliders while the dialog is open')
     assert.equal((await haloLook(p)).strokeWidth, '8px', 'the real board has the halo while the dialog is open')
     // A drag of a size or strength is a style rule alone: the halo layer is not rebuilt. The layer's outer <g> survives a rebuild of the copies, so the copies are
-    // tagged too. A dialog just closed holds a press marker on <html> for a moment, and its release rightly re-copies every text; the copies are tagged after it.
+    // tagged too. A dialog just closed holds a press marker on <html> for a moment, and its release makes the halo compare the page's looks; the copies are tagged after it.
     await p.waitForFunction(() => !document.documentElement.hasAttribute('data-sudokupad-scripts-press-claimed'))
     const tagged = await p.evaluate(() => {
       document.querySelector('#ui-tweaks-halo-layer').setAttribute('data-kept', '')

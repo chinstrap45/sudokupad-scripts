@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad UI Tweaks
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.1.205
+// @version      0.1.206
 // @author       ChinStrap
 // @description  Small changes to SudokuPad, each chosen in a settings dialog.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/ui-tweaks.html
@@ -1632,6 +1632,7 @@ ${selectors.join(", ")} { stroke-width: ${size + weight}px !important; }` : "";
   // src/ui-tweaks/halo.js
   var PAINT_STYLES = ["display", "visibility", "opacity", "fill", "fill-opacity", "stroke", "stroke-width", "stroke-opacity", "stroke-linecap", "stroke-linejoin", "paint-order"];
   var SHAPE_STYLES = ["font-family", "font-size", "font-style", "font-weight", "font-variant", "letter-spacing", "text-transform", "text-anchor", "dominant-baseline", "transform", "transform-origin"];
+  var COVER_STYLES = ["x", "y", "width", "height", "rx", "ry", "cx", "cy", "r", "d", "transform", "transform-origin", "translate", "rotate", "scale"];
   var partsOf = (element) => [element, ...element.querySelectorAll("*")];
   function stylesOf(element, names) {
     const computed = window.getComputedStyle(element);
@@ -1647,37 +1648,38 @@ ${selectors.join(", ")} { stroke-width: ${size + weight}px !important; }` : "";
   function createReading() {
     const read = /* @__PURE__ */ new Map();
     const reading = {
-      // Whether a look differs from the one the copies were made with.
       restyled: false,
       /**
+       * @template T
        * @param {Element} group
        * @param {string} kind
-       * @param {() => string[]} valuesOf
+       * @param {() => T} readLook
+       * @returns {T}
        */
-      look(group, kind, valuesOf) {
+      note(group, kind, readLook) {
         const key = `${group.id} ${kind}`;
-        const known = read.get(key);
-        if (known) return known;
-        const look = { values: valuesOf() };
+        if (read.has(key)) return read.get(key);
+        const look = readLook();
         read.set(key, look);
         const made = madeWith.get(group.id) ?? /* @__PURE__ */ new Map();
         madeWith.set(group.id, made);
-        const now = JSON.stringify(look.values);
+        const now = JSON.stringify(look);
         if (!made.has(kind)) made.set(kind, now);
         else if (made.get(kind) !== now) reading.restyled = true;
         return look;
       },
       /** @param {Element} group */
-      opacity: (group) => reading.look(group, "group", () => stylesOf(group, ["opacity"])).values[0],
+      opacity: (group) => reading.note(group, "opacity", () => window.getComputedStyle(group).opacity),
       /**
        * The looks of a text's parts, or null for one that is not shown, which gets no copy.
        * @param {Element} group
        * @param {Element} text
+       * @returns {PartLook[] | null}
        */
       text(group, text) {
         const shown = isShown(text);
-        reading.look(group, `${kindOf(text, group)} shown`, () => [String(shown)]);
-        return shown ? partsOf(text).map((part) => reading.look(group, kindOf(part, group), () => stylesOf(part, [...PAINT_STYLES, ...SHAPE_STYLES]))) : null;
+        reading.note(group, `${kindOf(text, group)} shown`, () => shown);
+        return shown ? partsOf(text).map((part) => reading.note(group, kindOf(part, group), () => ({ paint: stylesOf(part, PAINT_STYLES), shape: stylesOf(part, SHAPE_STYLES) }))) : null;
       },
       /**
        * The shapes of a mixed group that can hide a text under them.
@@ -1688,11 +1690,12 @@ ${selectors.join(", ")} { stroke-width: ${size + weight}px !important; }` : "";
           /** @type {SVGGeometryElement[]} */
           [...group.querySelectorAll(MIXED_SHAPE_SELECTOR)]
         );
-        const { values } = reading.look(group, "shapes", () => shapes.map((shape) => {
-          const { fill, fillOpacity, opacity, transform } = window.getComputedStyle(shape);
-          return fill !== "none" && !fill.startsWith("rgba") && Number(fillOpacity) === 1 && Number(opacity) === 1 && isShown(shape) ? transform : "";
+        const looks = reading.note(group, "shapes", () => shapes.map((shape) => {
+          const { fill, fillOpacity, opacity } = window.getComputedStyle(shape);
+          const opaque = fill !== "none" && !fill.startsWith("rgba") && Number(fillOpacity) === 1 && Number(opacity) === 1 && isShown(shape);
+          return opaque ? stylesOf(shape, COVER_STYLES) : null;
         }));
-        return shapes.filter((_, i) => values[i] !== "");
+        return shapes.filter((_, i) => looks[i]);
       }
     };
     return reading;
@@ -1704,23 +1707,21 @@ ${selectors.join(", ")} { stroke-width: ${size + weight}px !important; }` : "";
     );
     for (const [i, part] of partsOf(under).entries()) {
       part.removeAttribute("id");
-      for (const [at, name] of PAINT_STYLES.entries()) part.style.setProperty(name, looks[i].values[at]);
+      for (const [at, name] of PAINT_STYLES.entries()) part.style.setProperty(name, looks[i].paint[at]);
     }
     return { under, over: copiedOver ? (
       /** @type {Element} */
       under.cloneNode(true)
     ) : void 0, markup: text.outerHTML, looks };
   }
-  function fitCopies(made) {
-    for (const { under, looks } of made) {
-      for (const [i, part] of partsOf(under).entries()) {
-        const { values } = looks[i];
-        looks[i].misses ??= stylesOf(part, SHAPE_STYLES).flatMap((value, at) => {
-          const wanted = values[PAINT_STYLES.length + at];
-          return value === wanted ? [] : [[SHAPE_STYLES[at], wanted]];
-        });
-      }
+  function readMisses(copy, looks) {
+    for (const [i, part] of partsOf(copy).entries()) {
+      const { shape } = looks[i];
+      looks[i].misses ??= stylesOf(part, SHAPE_STYLES).flatMap((value, at) => value === shape[at] ? [] : [[SHAPE_STYLES[at], shape[at]]]);
     }
+  }
+  function fitCopies(made) {
+    for (const { under, looks } of made) readMisses(under, looks);
     for (const { under, over, looks } of made) {
       for (const copy of over ? [under, over] : [under]) {
         for (const [i, part] of partsOf(copy).entries()) for (const [name, value] of looks[i].misses ?? []) part.style.setProperty(name, value, "important");
@@ -1889,10 +1890,8 @@ ${selectors.join(", ")} { stroke-width: ${size + weight}px !important; }` : "";
     };
   }
   function putCopiesClassesBack(records) {
-    for (const { type, target, attributeName, oldValue } of [...records].reverse()) {
-      if (type !== "attributes" || attributeName !== "class" || !(target instanceof window.Element) || !target.closest(`#${HALO_LAYER_ID}`)) continue;
-      if (oldValue === null) target.removeAttribute("class");
-      else target.setAttribute("class", oldValue);
+    for (const { attributeName, target, oldValue } of records) {
+      if (attributeName === "class" && oldValue !== null && target instanceof window.Element && target.closest(`#${HALO_LAYER_ID}`)) target.setAttribute("class", oldValue);
     }
   }
   function isRestyled() {
@@ -1903,8 +1902,12 @@ ${selectors.join(", ")} { stroke-width: ${size + weight}px !important; }` : "";
       reading.opacity(group);
       if (HALO_MIXED_GROUPS.includes(id)) reading.opaqueShapes(group);
       for (const text of group.querySelectorAll("text")) {
-        reading.text(group, text);
+        const looks = reading.text(group, text);
         if (reading.restyled) return true;
+        const entry = haloCopies.get(id)?.get(text);
+        if (!looks || looks.every(({ misses }) => misses) || entry?.markup !== text.outerHTML) continue;
+        readMisses(entry.under, looks);
+        if (looks.some(({ misses }) => misses?.length)) return true;
       }
     }
     return reading.restyled;
@@ -2439,7 +2442,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
   }
 
   // src/ui-tweaks/ui-tweaks.js
-  var VERSION = "0.1.205";
+  var VERSION = "0.1.206";
   var pageSkips = {};
   var FEATURES = {
     saved: { label: "saved options", needs: { "Framework.getData": "function" } },

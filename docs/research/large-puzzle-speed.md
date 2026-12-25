@@ -104,7 +104,7 @@ Large Puzzle Tools (#2003) draws UI Tweaks' halo of the marks in the tiles, so t
 
 UI Tweaks' halo used to copy every mark SudokuPad wrote again at an entry, and every text of the board at any class or style change of the page.
 
-- **Now** a mark written again with the same markup keeps its copies. Styles are read once for each kind of part (its attributes but its place, and those of what it is in up to its group). A page change is held
+- **Now** a mark written again with the same markup keeps its copies. Styles are read once for each kind of part (its attributes but its place, and those of what it is in up to its group; two parts of one kind that a rule by position, `:nth-child`, tells apart are read as one). A page change is held
   against the looks the copies were made with, and copies everything again only when one differs.
 - **A trap:** SudokuPad's conflict check takes the class `conflict` off every element of the board, the halo's copies too, and puts it back on the marks alone. A kept copy must get its class back, or a
   rule on `.conflict` that sets a size or weight stops reaching it.
@@ -156,10 +156,10 @@ Each script beside Large Puzzle Tools on the marked Quilt, then all nine togethe
 dismissed, headless Chromium, one run each. Main-thread time, with what the time was spent in from a CPU profile, and the elements restyled from a trace.
 
 - **With the halo off, all nine scripts cost nothing measurable on a 9x9**: a mark took 22 to 29 ms, against 21 ms with no script.
-- **The halo makes every entry on a full 9x9 cost 77 to 154 ms**, against 22 to 49 ms with it off. SudokuPad draws all the marks again at each entry, and `copyText` and `fitCopies` read 22 styles of each mark and
-  11 of its copy, though marks of one kind have the same styles. Large Puzzle Tools' tiles read one of each kind (`kindOf`).
-- **The halo redraws the whole board when the page's `<body>` changes a class or a style element joins the head**, whether or not a text looks different. On the Quilt that is 1.2 to 1.4 s each time, most of it in
-  `isCovered` (#2093). What sets it off: the pointer entering or leaving the rules pane (Auto Rules Resizer flips a class on `<body>`; 3.1 s for one pass over the controls, 0.1 s with no other script), closing the
+- **The halo made every entry on a full 9x9 cost 77 to 154 ms** until #2099, against 22 to 49 ms with it off. SudokuPad draws all the marks again at each entry, and `copyText` and `fitCopies` read 22 styles of each
+  mark and 11 of its copy, though marks of one kind have the same styles. Large Puzzle Tools' tiles read one of each kind (`kindOf`).
+- **The halo redrew the whole board when the page's `<body>` changed a class or a style element joined the head**, whether or not a text looked different, until #2099. On the Quilt that was 1.2 to 1.4 s each time, most of it in
+  `isCovered` (#2093). What set it off: the pointer entering or leaving the rules pane (Auto Rules Resizer flips a class on `<body>`; 3.1 s for one pass over the controls, 0.1 s with no other script), closing the
   settings dialog (1.4 s), and the minimap appearing (its style element).
 - **A picture of the board also redrew every halo** until #2066's change: four notches of zoom took 4.7 s and 3.0 s after it, a window resize 1.5 s and 0.2 s.
 - **Text Anywhere asks what is under the pointer at every mouse move** (`overControl`, `elementsFromPoint`), with its tool off too: 2 to 4 ms a move over the controls on the Quilt, 0.1 to 0.2 ms on a 9x9.

@@ -5,8 +5,10 @@ import { HALO_LAYER_ID, HALO_CLASS, HALO_TOP_CLASS, HALO_MIXED_GROUPS, HALO_UNDE
 // docs/research/sudokupad-screenshot-tool.md). Its paint is frozen inline; its shape only when a rule that does not reach a copy (one scoped to the text's group) shapes the text (fitCopies).
 const PAINT_STYLES = ['display', 'visibility', 'opacity', 'fill', 'fill-opacity', 'stroke', 'stroke-width', 'stroke-opacity', 'stroke-linecap', 'stroke-linejoin', 'paint-order']
 const SHAPE_STYLES = ['font-family', 'font-size', 'font-style', 'font-weight', 'font-variant', 'letter-spacing', 'text-transform', 'text-anchor', 'dominant-baseline', 'transform', 'transform-origin']
-/** @typedef {{ values: string[], misses?: string[][] }} Look what an element or a group's shapes look like, and the shape styles its copies do not get from their classes */
-/** @typedef {{ under: Element, over?: Element, markup: string, looks: Look[] }} HaloEntry a text's copies, the text's markup they were made from and its parts' looks */
+// What a rule can move, turn or size a covering shape by.
+const COVER_STYLES = ['x', 'y', 'width', 'height', 'rx', 'ry', 'cx', 'cy', 'r', 'd', 'transform', 'transform-origin', 'translate', 'rotate', 'scale']
+/** @typedef {{ paint: string[], shape: string[], misses?: string[][] }} PartLook a part's paint and shape styles, in the order of the two lists, and the shape styles its copies do not get from their classes */
+/** @typedef {{ under: Element, over?: Element, markup: string, looks: PartLook[] }} HaloEntry a text's copies, the text's markup they were made from and its parts' looks */
 // An element and everything in it, in document order, so a text's parts and its copies' line up by index.
 /** @param {Element} element */
 const partsOf = (element) => [element, ...element.querySelectorAll('*')]
@@ -23,7 +25,9 @@ function stylesOf (element, names) {
 // (a rule, a class higher up), which can have reached every text.
 /** @type {Map<string, Map<string, string>>} */
 const madeWith = new Map()
-// What decides a part's style: every attribute but its place, on it and on what it is in, up to its group. A setter's style and a turned text's origin are attributes too.
+// The parts that share one reading of their styles: those with the same attributes but their place, on them and on what they are in, up to their group. A setter's style and a turned text's
+// origin are attributes too. The limit: a rule by position or sibling (`:nth-child`, `+`), by `:has()` or on a text's `x` or `y` can style two parts of one kind differently, and only one is read.
+// Not Large Puzzle Tools' `kindOf` (mark-tiles.js), which reads marks alone and leaves out their own style and what they are in.
 /**
  * @param {Element} part
  * @param {Element} group
@@ -35,42 +39,44 @@ const kindOf = (part, group) => part === group
 /** @param {Element} text */
 const isShown = (text) => text.getClientRects().length > 0
 
-// One reading of the page, before any write: each look is read once, however many texts have it.
+// One reading of the page, before any write: each look is read once, however many texts have it. A look the copies were not made with yet is noted in `madeWith`; one that differs from the noted
+// look sets `restyled`.
 function createReading () {
-  /** @type {Map<string, Look>} */
+  /** @type {Map<string, any>} */
   const read = new Map()
   const reading = {
-    // Whether a look differs from the one the copies were made with.
     restyled: false,
     /**
+     * @template T
      * @param {Element} group
      * @param {string} kind
-     * @param {() => string[]} valuesOf
+     * @param {() => T} readLook
+     * @returns {T}
      */
-    look (group, kind, valuesOf) {
+    note (group, kind, readLook) {
       const key = `${group.id} ${kind}`
-      const known = read.get(key)
-      if (known) return known
-      const look = { values: valuesOf() }
+      if (read.has(key)) return read.get(key)
+      const look = readLook()
       read.set(key, look)
       const made = madeWith.get(group.id) ?? new Map()
       madeWith.set(group.id, made)
-      const now = JSON.stringify(look.values)
+      const now = JSON.stringify(look)
       if (!made.has(kind)) made.set(kind, now)
       else if (made.get(kind) !== now) reading.restyled = true
       return look
     },
     /** @param {Element} group */
-    opacity: (group) => reading.look(group, 'group', () => stylesOf(group, ['opacity'])).values[0],
+    opacity: (group) => reading.note(group, 'opacity', () => window.getComputedStyle(group).opacity),
     /**
      * The looks of a text's parts, or null for one that is not shown, which gets no copy.
      * @param {Element} group
      * @param {Element} text
+     * @returns {PartLook[] | null}
      */
     text (group, text) {
       const shown = isShown(text)
-      reading.look(group, `${kindOf(text, group)} shown`, () => [String(shown)])
-      return shown ? partsOf(text).map((part) => reading.look(group, kindOf(part, group), () => stylesOf(part, [...PAINT_STYLES, ...SHAPE_STYLES]))) : null
+      reading.note(group, `${kindOf(text, group)} shown`, () => shown)
+      return shown ? partsOf(text).map((part) => reading.note(group, kindOf(part, group), () => ({ paint: stylesOf(part, PAINT_STYLES), shape: stylesOf(part, SHAPE_STYLES) }))) : null
     },
     /**
      * The shapes of a mixed group that can hide a text under them.
@@ -78,11 +84,12 @@ function createReading () {
      */
     opaqueShapes (group) {
       const shapes = /** @type {SVGGeometryElement[]} */ ([...group.querySelectorAll(MIXED_SHAPE_SELECTOR)])
-      const { values } = reading.look(group, 'shapes', () => shapes.map((shape) => {
-        const { fill, fillOpacity, opacity, transform } = window.getComputedStyle(shape)
-        return fill !== 'none' && !fill.startsWith('rgba') && Number(fillOpacity) === 1 && Number(opacity) === 1 && isShown(shape) ? transform : ''
+      const looks = reading.note(group, 'shapes', () => shapes.map((shape) => {
+        const { fill, fillOpacity, opacity } = window.getComputedStyle(shape)
+        const opaque = fill !== 'none' && !fill.startsWith('rgba') && Number(fillOpacity) === 1 && Number(opacity) === 1 && isShown(shape)
+        return opaque ? stylesOf(shape, COVER_STYLES) : null
       }))
-      return shapes.filter((_, i) => values[i] !== '')
+      return shapes.filter((_, i) => looks[i])
     }
   }
   return reading
@@ -90,7 +97,7 @@ function createReading () {
 
 /**
  * @param {Element} text
- * @param {Look[]} looks
+ * @param {PartLook[]} looks
  * @param {boolean} copiedOver
  * @returns {HaloEntry}
  */
@@ -98,23 +105,26 @@ function copyText (text, looks, copiedOver) {
   const under = /** @type {Element} */ (text.cloneNode(true))
   for (const [i, part] of partsOf(under).entries()) {
     part.removeAttribute('id')
-    for (const [at, name] of PAINT_STYLES.entries()) /** @type {SVGElement} */ (part).style.setProperty(name, looks[i].values[at])
+    for (const [at, name] of PAINT_STYLES.entries()) /** @type {SVGElement} */ (part).style.setProperty(name, looks[i].paint[at])
   }
   return { under, over: copiedOver ? /** @type {Element} */ (under.cloneNode(true)) : undefined, markup: text.outerHTML, looks }
 }
 
+/**
+ * Reads, once for each look, the shape styles a copy in the page does not have as its text has them.
+ * @param {Element} copy
+ * @param {PartLook[]} looks its text's
+ */
+function readMisses (copy, looks) {
+  for (const [i, part] of partsOf(copy).entries()) {
+    const { shape } = looks[i]
+    looks[i].misses ??= stylesOf(part, SHAPE_STYLES).flatMap((value, at) => value === shape[at] ? [] : [[SHAPE_STYLES[at], shape[at]]])
+  }
+}
 // Writes on the copies in the page each shape style their classes did not give them. All reads come before the writes, so the page restyles once and not per copy.
 /** @param {HaloEntry[]} made */
 function fitCopies (made) {
-  for (const { under, looks } of made) {
-    for (const [i, part] of partsOf(under).entries()) {
-      const { values } = looks[i]
-      looks[i].misses ??= stylesOf(part, SHAPE_STYLES).flatMap((value, at) => {
-        const wanted = values[PAINT_STYLES.length + at]
-        return value === wanted ? [] : [[SHAPE_STYLES[at], wanted]]
-      })
-    }
-  }
+  for (const { under, looks } of made) readMisses(under, looks)
   for (const { under, over, looks } of made) {
     for (const copy of over ? [under, over] : [under]) {
       for (const [i, part] of partsOf(copy).entries()) for (const [name, value] of looks[i].misses ?? []) /** @type {SVGElement} */ (part).style.setProperty(name, value, 'important')
@@ -327,14 +337,12 @@ function pictureWork (records) {
 // SudokuPad's conflict check takes its class off every element of the board that has it, the copies too, and puts it back on the marks alone. A copy that is kept gets its own class again.
 /** @param {MutationRecord[]} records */
 function putCopiesClassesBack (records) {
-  for (const { type, target, attributeName, oldValue } of [...records].reverse()) {
-    if (type !== 'attributes' || attributeName !== 'class' || !(target instanceof window.Element) || !target.closest(`#${HALO_LAYER_ID}`)) continue
-    if (oldValue === null) target.removeAttribute('class')
-    else target.setAttribute('class', oldValue)
+  for (const { attributeName, target, oldValue } of records) {
+    if (attributeName === 'class' && oldValue !== null && target instanceof window.Element && target.closest(`#${HALO_LAYER_ID}`)) target.setAttribute('class', oldValue)
   }
 }
 // Whether something on the page looks other than when the copies were made. A class or a style sheet can restyle every text, and most changes of one restyle none: a tool key held, the
-// pointer over the rules.
+// pointer over the rules. A copy is held against its text too: a rule that did not reach it may have taken a look over from one that did, and the text looks as before.
 function isRestyled () {
   const reading = createReading()
   for (const id of HALO_GROUPS) {
@@ -343,8 +351,12 @@ function isRestyled () {
     reading.opacity(group)
     if (HALO_MIXED_GROUPS.includes(id)) reading.opaqueShapes(group)
     for (const text of group.querySelectorAll('text')) {
-      reading.text(group, text)
+      const looks = reading.text(group, text)
       if (reading.restyled) return true
+      const entry = haloCopies.get(id)?.get(text)
+      if (!looks || looks.every(({ misses }) => misses) || entry?.markup !== text.outerHTML) continue
+      readMisses(entry.under, looks)
+      if (looks.some(({ misses }) => misses?.length)) return true
     }
   }
   return reading.restyled
