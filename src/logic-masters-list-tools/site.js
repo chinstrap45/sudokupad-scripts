@@ -69,17 +69,17 @@ export const idsOfKinds = (links, ...kinds) => links.filter((link) => kinds.incl
  * @param {string[]} offered
  * @param {string | null} current
  * @param {() => number} [random]
+ * @returns {null | { only: true } | { only: false, id: string, offered: string[] }} null when there is no candidate; `only` when the puzzle open now is the one left, whatever was offered
  */
 export function pickPuzzle (candidates, offered, current, random = Math.random) {
   if (candidates.length === 0) return null
+  if (candidates.every((puzzle) => puzzle === current)) return { only: true }
   let pool = candidates.filter((puzzle) => !offered.includes(puzzle))
   let kept = offered
   if (pool.length === 0) {
     pool = candidates.filter((puzzle) => puzzle !== current)
-    // Only the puzzle open now is left: Next has nowhere else to go.
-    if (pool.length === 0) return { id: candidates[0], offered, only: true }
     kept = []
   }
   const id = pool[Math.floor(random() * pool.length)]
-  return { id, offered: [...kept, id], only: false }
+  return { only: false, id, offered: [...kept, id] }
 }

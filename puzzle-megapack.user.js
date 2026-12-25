@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         ChinStrap's Puzzle Megapack
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.1.71
+// @version      0.1.73
 // @author       ChinStrap
 // @description  Every ChinStrap script for SudokuPad, Logic Masters and Penpa+ in one install.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/
@@ -7254,15 +7254,15 @@ ${stack}`;
   var idsOfKinds = (links, ...kinds) => links.filter((link) => kinds.includes(link.kind)).map((link) => link.id);
   function pickPuzzle(candidates, offered, current, random = Math.random) {
     if (candidates.length === 0) return null;
+    if (candidates.every((puzzle) => puzzle === current)) return { only: true };
     let pool = candidates.filter((puzzle) => !offered.includes(puzzle));
     let kept = offered;
     if (pool.length === 0) {
       pool = candidates.filter((puzzle) => puzzle !== current);
-      if (pool.length === 0) return { id: candidates[0], offered, only: true };
       kept = [];
     }
     const id = pool[Math.floor(random() * pool.length)];
-    return { id, offered: [...kept, id], only: false };
+    return { only: false, id, offered: [...kept, id] };
   }
 
   // src/logic-masters-list-tools/lists.js
@@ -7338,6 +7338,10 @@ ${stack}`;
 
   // src/logic-masters-list-tools/requests.js
   var OPENED_KEY = "lm-list-tools:opened";
+  var UNOBSERVE_GAP_MS = 2e3;
+  var REQUEST_TIMEOUT_MS = 20 * 1e3;
+  var NOTHING_UNSOLVED = "Nothing unsolved here";
+  var ONLY_ONE_LEFT = "This is the only one left";
   function openedIn(storage) {
     try {
       const opened2 = JSON.parse(storage.getItem(OPENED_KEY) || "{}");
@@ -7346,10 +7350,6 @@ ${stack}`;
       return {};
     }
   }
-  var UNOBSERVE_GAP_MS = 2e3;
-  var REQUEST_TIMEOUT_MS = 20 * 1e3;
-  var NOTHING_UNSOLVED = "Nothing unsolved here";
-  var ONLY_ONE_LEFT = "This is the only one left";
   var sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
   var LOGIN_BOX = /type\s*=\s*["']?password/i;
   async function request(url) {
@@ -7367,17 +7367,16 @@ ${stack}`;
   async function pickFor(searchUrl, current, skip) {
     const candidates = idsOfKinds(await overviewOf(overviewUrl(searchUrl)), "notsolved").filter((id) => id !== skip);
     const picked = pickPuzzle(candidates, offeredIn(sessionStorage, searchUrl), current);
-    if (!picked) return null;
-    if (picked.only) return ONLY_ONE_LEFT;
+    if (!picked) return { message: NOTHING_UNSOLVED };
+    if (!("id" in picked)) return { message: ONLY_ONE_LEFT };
     sessionStorage.setItem(OFFERED_KEY + searchUrl, JSON.stringify(picked.offered));
     sessionStorage.setItem(OPENED_KEY, JSON.stringify({ ...openedIn(sessionStorage), [picked.id]: searchUrl }));
-    return puzzleUrl(picked.id);
+    return { address: puzzleUrl(picked.id) };
   }
   async function goToRandom(searchUrl, current, skip) {
-    const address = await pickFor(searchUrl, current, skip);
-    if (address === null) return NOTHING_UNSOLVED;
-    if (!address.startsWith(PORTAL)) return address;
-    location.assign(address);
+    const picked = await pickFor(searchUrl, current, skip);
+    if ("message" in picked) return picked.message;
+    location.assign(picked.address);
     return void 0;
   }
   async function unobserveSolved(report) {
@@ -7625,12 +7624,12 @@ ${stack}`;
       }));
       if (!keep) return;
       const row = rows.children[keep.row];
-      const arrows = ["Move up", "Move down"].map((title) => (
-        /** @type {HTMLButtonElement | null} */
-        row?.querySelector(`button[aria-label="${title}"]`)
-      ));
-      const same = arrows.find((button) => button?.getAttribute("aria-label") === keep.title);
-      const wanted = same && !same.disabled ? same : arrows.find((button) => button && !button.disabled);
+      const arrows = (
+        /** @type {HTMLButtonElement[]} */
+        [...row.querySelectorAll('button[aria-label^="Move"]')]
+      );
+      const same = arrows.find((button) => button.getAttribute("aria-label") === keep.title);
+      const wanted = same && !same.disabled ? same : arrows.find((button) => !button.disabled);
       setTimeout(() => wanted?.focus(), 0);
     };
     const newName = element("input", { type: "text", className: "lm-lt-input", id: "lm-list-tools-new-name", placeholder: "Name" });
@@ -7793,7 +7792,7 @@ ${stack}`;
   function openedPuzzle() {
     if (!location.pathname.endsWith(`${PORTAL}${PUZZLE_PAGE}`)) return null;
     const id = new URLSearchParams(location.search).get("id");
-    const url = id && Object.hasOwn(openedIn(sessionStorage), id) ? openedIn(sessionStorage)[id] : null;
+    const url = id && openedIn(sessionStorage)[id];
     return id && typeof url === "string" ? { opened: { url, id }, id } : null;
   }
   function addSearchRandom() {
@@ -15983,7 +15982,7 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS2}`, halo, options[HALO_STRENGTH])}${halo
   }
 
   // src/puzzle-megapack/puzzle-megapack.js
-  var MEGAPACK_VERSION = "0.1.71";
+  var MEGAPACK_VERSION = "0.1.73";
   var MEGAPACK_NAME = "ChinStrap's Puzzle Megapack";
   var MEGAPACK_ID = "puzzle-megapack";
   setMegapack({ script: MEGAPACK_ID, name: MEGAPACK_NAME, version: MEGAPACK_VERSION });

@@ -12,6 +12,7 @@ const PORTAL = '/Raetselportal/'
 const GAP_LINE = 'var UNOBSERVE_GAP_MS = 2e3' // esbuild spells const as var and 2000 as 2e3 (`npm run build`).
 const TEST_GAP_MS = 60 // stands in for the script's 2 s
 const SEARCH = `${PORTAL}Suche/erweitert.php?suchbewvergl=leer&suchazvergl=gr&suchaz=12`
+const EASY_SEARCH = `${PORTAL}Suche/erweitert.php?suchaz=9`
 const OBSERVATION_OVERVIEW = `${PORTAL}Statistik/uebersicht.php?suchliste=beobachtung`
 const OBSERVATION_SEARCH = `${PORTAL}Suche/erweitert.php?suchliste=beobachtung`
 const SEARCH_OVERVIEW = `${PORTAL}Statistik/uebersicht.php?suchbewvergl=leer&suchazvergl=gr&suchaz=12`
@@ -457,10 +458,12 @@ describe('Logic Masters List Tools', { timeout: 120000 }, () => {
     await entry(page, 'Observation list').click()
     await page.waitForURL(`**${PORTAL}Raetsel/zeigen.php?id=*`)
     const first = currentId(page)
+    await page.evaluate(() => { /** @type {any} */ (globalThis).stayed = true })
     await page.click('#lm-list-tools-next')
     await page.waitForURL((url) => url.searchParams.get('id') !== first)
     await page.goBack({ waitUntil: 'domcontentloaded' })
     assert.equal(currentId(page), first)
+    assert.equal(await page.evaluate(() => /** @type {any} */ (globalThis).stayed), undefined, 'the page was loaded again, not restored from memory')
     await page.waitForSelector('#lm-list-tools-next')
     assert.equal(await page.locator('#lm-list-tools-ignore').count(), 1)
   })
@@ -509,6 +512,11 @@ describe('Logic Masters List Tools', { timeout: 120000 }, () => {
     assert.deepEqual(await rowNames(page), ['Observation list', 'Played'])
     await page.waitForFunction(() => document.activeElement?.getAttribute('aria-label') === 'Move up')
     assert.deepEqual(await focused(), [1, 'Move up'])
+    await addByLink(page, 'Third', EASY_SEARCH)
+    await rows(page).nth(2).locator('button[title="Move up"]').focus()
+    await page.keyboard.press('Enter')
+    await page.waitForFunction(() => document.activeElement?.getAttribute('aria-label') === 'Move up')
+    assert.deepEqual(await focused(), [1, 'Move up'], 'a row moved into the middle keeps the focus on the same arrow')
   })
 
   it('a puzzle the script did not open has no Next and no Ignore, even when it opened another one in this tab', async () => {

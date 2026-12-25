@@ -269,9 +269,9 @@ function openManageDialog () {
     }))
     if (!keep) return
     const row = rows.children[keep.row]
-    const arrows = ['Move up', 'Move down'].map((title) => /** @type {HTMLButtonElement | null} */ (row?.querySelector(`button[aria-label="${title}"]`)))
-    const same = arrows.find((button) => button?.getAttribute('aria-label') === keep.title)
-    const wanted = same && !same.disabled ? same : arrows.find((button) => button && !button.disabled)
+    const arrows = /** @type {HTMLButtonElement[]} */ ([...row.querySelectorAll('button[aria-label^="Move"]')])
+    const same = arrows.find((button) => button.getAttribute('aria-label') === keep.title)
+    const wanted = same && !same.disabled ? same : arrows.find((button) => !button.disabled)
     setTimeout(() => wanted?.focus(), 0) // later than the key press, as in the menu
   }
 
@@ -438,7 +438,7 @@ export function addPuzzleButtons (corner, opened, id) {
 export function openedPuzzle () {
   if (!location.pathname.endsWith(`${PORTAL}${PUZZLE_PAGE}`)) return null
   const id = new URLSearchParams(location.search).get('id')
-  const url = id && Object.hasOwn(openedIn(sessionStorage), id) ? openedIn(sessionStorage)[id] : null
+  const url = id && openedIn(sessionStorage)[id]
   return id && typeof url === 'string' ? { opened: { url, id }, id } : null
 }
 

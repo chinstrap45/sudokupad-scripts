@@ -43,21 +43,22 @@ test('the three list links are the ones read from the site', () => {
 })
 
 test('pickPuzzle passes over what this tab was offered, and records what it picks', () => {
-  assert.deepEqual(pickPuzzle(['a', 'b', 'c'], ['a', 'c'], 'c', () => 0), { id: 'b', offered: ['a', 'c', 'b'], only: false })
+  assert.deepEqual(pickPuzzle(['a', 'b', 'c'], ['a', 'c'], 'c', () => 0), { only: false, id: 'b', offered: ['a', 'c', 'b'] })
 })
 
 test('pickPuzzle chooses by the random number among what is left', () => {
-  assert.equal(pickPuzzle(['a', 'b', 'c', 'd'], ['a'], null, () => 0.99).id, 'd')
-  assert.equal(pickPuzzle(['a', 'b', 'c', 'd'], ['a'], null, () => 0).id, 'b')
+  assert.equal(/** @type {any} */ (pickPuzzle(['a', 'b', 'c', 'd'], ['a'], null, () => 0.99)).id, 'd')
+  assert.equal(/** @type {any} */ (pickPuzzle(['a', 'b', 'c', 'd'], ['a'], null, () => 0)).id, 'b')
 })
 
 test('once every puzzle was offered the round starts over, without the puzzle just left first', () => {
-  assert.deepEqual(pickPuzzle(['a', 'b'], ['a', 'b'], 'b', () => 0.99), { id: 'a', offered: ['a'], only: false })
+  assert.deepEqual(pickPuzzle(['a', 'b'], ['a', 'b'], 'b', () => 0.99), { only: false, id: 'a', offered: ['a'] })
 })
 
 test('with only the puzzle left that is open now, the pick says so and offers nothing new', () => {
-  assert.deepEqual(pickPuzzle(['a'], ['a'], 'a', () => 0), { id: 'a', offered: ['a'], only: true })
-  assert.equal(pickPuzzle(['a'], [], null, () => 0).only, false, 'from the main button there is no puzzle to stay on')
+  assert.deepEqual(pickPuzzle(['a'], ['a'], 'a', () => 0), { only: true })
+  assert.deepEqual(pickPuzzle(['b'], ['a'], 'b', () => 0), { only: true }, 'even when this tab never offered it')
+  assert.equal(pickPuzzle(['a'], [], null, () => 0)?.only, false, 'from the main button there is no puzzle to stay on')
 })
 
 test('pickPuzzle with nothing unsolved picks nothing', () => {
