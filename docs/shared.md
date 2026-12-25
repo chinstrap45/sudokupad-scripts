@@ -112,7 +112,11 @@ answers it alone, and the bar goes back to the other's.
 A press on the board hides the bar until the next load. It comes back on every load until answered and never after: a button or the ×
 saves the answer under `<script>-welcome-bar`, which Restore defaults and Copy settings leave alone. A copy installed before the bar
 existed shows it once too. It hides while a SudokuPad dialog is open, so it comes up after Start Puzzle. With Framework's `getData`
-or `setData` missing, or the settings dialog off, it does not show.
+or `setData` missing, or the settings dialog off, it does not show. Inside the Megapack no part shows one (`insideMegapack()` of `lib/boot.js`), and the Megapack's own bars come with a later ticket of spec #1933.
+
+## The Megapack's switches
+
+The Megapack starts only the parts its switches name `true`, and a part they do not name, or a saved value that is not an object, is off (`src/puzzle-megapack/switches.js`). They are kept in Tampermonkey's storage (`GM_getValue('megapack-switches')`), so every SudokuPad address and the other sites read the same ones. On SudokuPad the first entry of the scripts' section, "ChinStrap's Puzzle Megapack", opens a dialog (`src/puzzle-megapack/dialog.js`, on `showSettingsDialog` with `copyPaste: false`) with a switch for every part, the parts for other sites too; a change takes effect after a reload. A part that throws while it starts is logged and the others still start.
 
 ## Saved values
 

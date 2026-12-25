@@ -15,22 +15,22 @@ export function siteOf ({ hostname, pathname }) {
 const PREVIEW_EXCLUDED = [/^\/Raetselportal\/Raetsel\//, /^\/Raetselportal\/Statistik\/uebersicht\.php/]
 
 /**
- * Every part by script id (a SudokuPad script's guard id, else its file's name), with the sites it runs on.
- * @type {{ id: string, sites: Site[], skip?: (place: Place) => boolean }[]}
+ * Every part by script id (a SudokuPad script's guard id, else its file's name), with its name for the list of switches and the sites it runs on.
+ * @type {{ id: string, name: string, sites: Site[], skip?: (place: Place) => boolean }[]}
  */
 export const PARTS = [
-  { id: 'adjustable-grid-labels', sites: ['sudokupad'] },
+  { id: 'adjustable-grid-labels', name: 'Adjustable Grid Labels', sites: ['sudokupad'] },
   // Auto Color Cells keeps the id it had before its rename.
-  { id: 'color-by-digit', sites: ['sudokupad'] },
-  { id: 'auto-rules-resizer', sites: ['sudokupad'] },
-  { id: 'dark-page', sites: ['sudokupad'] },
-  { id: 'logic-masters-list-tools', sites: ['logic-masters'] },
-  { id: 'logic-masters-puzzle-preview', sites: ['logic-masters'], skip: ({ pathname }) => PREVIEW_EXCLUDED.some((pattern) => pattern.test(pathname)) },
-  { id: 'pen-tool-extras', sites: ['sudokupad'] },
-  { id: 'penpa-redirect', sites: ['penpa'] },
-  { id: 'puzzle-history', sites: ['sudokupad', 'logic-masters'] },
-  { id: 'text-anywhere', sites: ['sudokupad'] },
-  { id: 'ui-tweaks', sites: ['sudokupad'] }
+  { id: 'color-by-digit', name: 'Auto Color Cells', sites: ['sudokupad'] },
+  { id: 'auto-rules-resizer', name: 'Auto Rules Resizer', sites: ['sudokupad'] },
+  { id: 'dark-page', name: 'Dark Page', sites: ['sudokupad'] },
+  { id: 'logic-masters-list-tools', name: 'Logic Masters List Tools', sites: ['logic-masters'] },
+  { id: 'logic-masters-puzzle-preview', name: 'Logic Masters Puzzle Preview', sites: ['logic-masters'], skip: ({ pathname }) => PREVIEW_EXCLUDED.some((pattern) => pattern.test(pathname)) },
+  { id: 'pen-tool-extras', name: 'Pen Tool Extras', sites: ['sudokupad'] },
+  { id: 'penpa-redirect', name: 'Penpa+ Redirect', sites: ['penpa'] },
+  { id: 'puzzle-history', name: 'Puzzle History', sites: ['sudokupad', 'logic-masters'] },
+  { id: 'text-anywhere', name: 'Text Anywhere', sites: ['sudokupad'] },
+  { id: 'ui-tweaks', name: 'UI Tweaks', sites: ['sudokupad'] }
 ]
 
 /** @param {Place} place @returns {string[]} the ids of the parts that run on this page */

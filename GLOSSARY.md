@@ -32,9 +32,9 @@ Behavior: `docs/shared.md`. The harness words: `live/README.md`.
   from it move to the new one. Auto Color Cells' is `color-by-digit.user.js`
   (`docs/adr/0012-color-by-digit-hands-over-to-auto-color-cells.md`).
 - **hold to edit** — a long press on a color button, which starts **edit mode**.
-- **Megapack** — ChinStrap's Puzzle Megapack, the one optional script that holds every published script as a **Megapack part**. Not built yet
+- **Megapack** — ChinStrap's Puzzle Megapack, the one optional script that holds every published script as a **Megapack part**. Its switches are built; the first-run look is not
   (`docs/adr/0016-an-optional-combined-script-beside-the-separate-ones.md`). Avoid: bundle, suite, omni script.
-- **Megapack part** — one script as the **Megapack** holds it, with a switch of its own. The same script installed by itself is its
+- **Megapack part** — one script as the **Megapack** holds it, with a switch of its own in the dialog its settings button opens; a part with no saved switch is off. The same script installed by itself is its
   **separate copy**.
 - **mutant** — an edit of a script's text made mechanically on its syntax tree, in memory and never in the `*.user.js`, for
   `npm run fuzz:mutants` to catch.

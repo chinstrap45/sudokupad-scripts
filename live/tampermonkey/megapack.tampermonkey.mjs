@@ -6,12 +6,14 @@ import { readFileSync } from 'node:fs'
 import { headerField, headerVersion } from '../../userscript-header.js'
 import { RAW } from '../../site-pages.js'
 import { newPage, gotoPuzzle, startPuzzle } from '../page.mjs'
-import { openSettings } from '../settings.mjs'
+import { dialogButton, openScriptDialog, openSettings } from '../settings.mjs'
 import { SCRIPTS } from '../scripts.mjs'
 import { lmdPage } from '../../test/lmd-page.js'
 import { installedScripts, installScript, launchTampermonkey, serveFiles } from './tampermonkey.mjs'
 
 const FILE = 'puzzle-megapack.user.js'
+const MEGAPACK_NAME = "ChinStrap's Puzzle Megapack"
+const DIALOG = '#megapack-dialog'
 const SOURCE = readFileSync(new URL(`../../${FILE}`, import.meta.url), 'utf8')
 const RUN_MS = 10000
 const MARKER = ';((page) => (page.__ran ||= []).push("megapack"))(typeof unsafeWindow === \'undefined\' ? window : unsafeWindow);'
@@ -46,6 +48,34 @@ describe('the Megapack in Tampermonkey', { concurrency: false }, () => {
   it('the dashboard lists it once, at the checkout\'s @version', async () => {
     assert.deepEqual(await installedScripts(tm), [{ name: headerField(SOURCE, 'name'), version: headerVersion(SOURCE) }])
   })
+
+  const onPuzzlePage = async (check) => {
+    const { p, errors } = await newPage(tm.context)
+    try {
+      await gotoPuzzle(p)
+      await startPuzzle(p)
+      await p.waitForFunction(() => window.__ran?.includes('megapack'), null, { timeout: RUN_MS })
+        .catch((cause) => { throw new Error('Tampermonkey did not run the Megapack on the page', { cause }) })
+      await check(p)
+      assert.deepEqual(errors, [], 'the page raised no error')
+    } finally {
+      await p.close()
+    }
+  }
+  const styled = SCRIPTS.filter((script) => script.style)
+
+  it('with no switch saved, a new install changes nothing on the puzzle page but its one settings button', () => onPuzzlePage(async (p) => {
+    const section = await openSettings(p)
+    await section.locator('button').filter({ hasText: MEGAPACK_NAME }).waitFor({ state: 'visible', timeout: RUN_MS })
+    assert.equal(await section.locator('button').count(), 1)
+    for (const script of styled) assert.equal(await p.locator(script.style).count(), 0, `${script.name} started`)
+  }))
+
+  it('the dialog switches every part on, and Save keeps them in Tampermonkey\'s storage', () => onPuzzlePage(async (p) => {
+    await openScriptDialog(p, MEGAPACK_NAME, DIALOG)
+    for (const box of await p.locator(`${DIALOG} input[data-part]`).all()) await box.check()
+    await dialogButton(p, 'Save').click()
+  }))
 
   for (const script of SCRIPTS) {
     it(`${script.file}'s part works on the puzzle page`, async () => {
@@ -94,6 +124,14 @@ describe('the Megapack in Tampermonkey', { concurrency: false }, () => {
     } finally {
       await p.close()
     }
+  })
+
+  it('the switches hold over an update of the Megapack: the checkout\'s copy installs over a later one, and the parts that were on still start', async () => {
+    files[FILE] = marked(SOURCE).replace(/^(\/\/ @version\s+\d+\.\d+\.)(\d+)/m, (_, head, patch) => `${head}${Number(patch) + 1000}`)
+    assert.notEqual(await installScript(tm, served.url + FILE), 'Install', 'Tampermonkey offered the later copy as a new script, not an update')
+    await onPuzzlePage(async (p) => {
+      for (const script of styled) await p.locator(script.style).waitFor({ state: 'attached', timeout: RUN_MS })
+    })
   })
 })
 
