@@ -1,5 +1,5 @@
 import { penMarkPoint } from '../../lib/pen-marks.js'
-import { GROUP_ID } from './names.js'
+import { GRID_LABELS_FRAME_ID } from '../../lib/grid-labels-marks.js'
 
 /** @typedef {{ rows: number, cols: number }} Grid */
 /** @typedef {{ row: number, col: number }} Cell */
@@ -182,7 +182,7 @@ export function bandRuns (bands) {
 // Dark Page's frame is the board's box in Dark Page's page color, with a rect of the box's own light color where the board stays light: the grid out to
 // `reach` on every side, on or not. SudokuPad fits the board to everything the SVG draws, so the frame is the box's background, not a shape reaching past the board.
 export const BOARD_SELECTOR = '#svgrenderer'
-export const FRAME_ID = `${GROUP_ID}-frame`
+export const FRAME_ID = GRID_LABELS_FRAME_ID
 /**
  * @param {Grid} grid
  * @param {number} cellSize

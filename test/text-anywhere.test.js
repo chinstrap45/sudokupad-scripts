@@ -10,7 +10,7 @@ const { toOklab } = require('../lib/oklab.js')
 const { sessionOn } = require('./note-session.js')
 const { withoutPath } = require('./unit-start.js')
 const { failEachListener } = require('./broken-sudokupad.js')
-const { snapAxis, gridLines, SNAP_PX, nudgeStep, NUDGE_PX, NUDGE_SHIFT_PX, NUDGE_MAX_PX, NUDGE_SHIFT_MAX_PX, FEATURES, TOOL_NAME, toolNamesFor, wantsTextTool, readNotes, loadNotes, noteSession, saveNotesTo, saveChangesTo, RESTARTED_PREFIX, DEFAULT_COLOR, DEFAULT_WIDTH, MIN_WIDTH, MAX_WIDTH, DEFAULT_OPACITY, savedColorNumber, readColor, readWidth, readBackground, textSizeFor, noteOpacityPercent, HIT_MARGIN_PX, grownBox, noteAtPoint, pointerSpeed, isPlacing, SNAP_MAX_SPEED, SPEED_WINDOW_MS, lockedAxis, axisLocked, viewShift, WINDOW_PAD_PX, textNote, textRect, noteBox, parseMarkdown, closedSymbols, closedText, isSmallRectangle, RECTANGLE_CLICK_PX, symbolJustTyped, rawOffset, toggledCheck, notesTouched, panelLooks, lookTarget, noteChanged, noteHold, notesAfterClose, indexAfterKeep, followKept, touchesBox, placedNote, boardView, screenPoint, SHOWN_AT, resizedNote, autoSized, CORNERS, reachablePoint, noteScreenBox, DRAWN_SIZE, isClick, CLICK_SLOP, dialogDefaults, copiedPenColors, presetOptions, noteColorSet, readableShade, offBoardInk, shadedAgainst, startColorSet, hasSavedData, copiedSettings, READERS, PRESET_LABELS, COLORS_KEY, WIDTH_KEY, OPACITY_KEY, OUTLINE_KEY, MIN_OPACITY, MAX_OPACITY, readOpacity, OUTLINES, DEFAULT_OUTLINE, OUTLINE_LABELS, readOutline, haloShadow, OUTLINE_EM, BOX_KEY, FRAME_KEY, BOX_PRESETS, DEFAULT_BOX_COLOR, readBoxColor, boxChoice, boxFill, readFrame, frameShadow, renderSamplePicks, FRAME_COLOR, BOX_YELLOW, FONT_KEY, FONTS, DEFAULT_FONT, FIXED_FONT_STACK, readFont, noteFontFamily, renderFontChoice, sizeStep, steppedNote, newNoteWidth, nextNoteWidth, REFERENCE_GRID, clearAsk, LOOKS, readLooks, COLOR_KEY, BACKGROUND_KEY, copyOldKeys, withNewKeys, penColorSet, readNoteColorSet, noteBackdrop, noteStyle, NOTE_OWN_COLOR_VAR, flagStyle, pieceKinds, saveLook, SIZE_SHOWN_KEY, OPACITY_SHOWN_KEY, diffItems, unapplyChange } = require('../src/text-anywhere/text-anywhere.js')
+const { snapAxis, gridLines, SNAP_PX, nudgeStep, NUDGE_PX, NUDGE_SHIFT_PX, NUDGE_MAX_PX, NUDGE_SHIFT_MAX_PX, FEATURES, TOOL_NAME, toolNamesFor, wantsTextTool, readNotes, loadNotes, noteSession, saveNotesTo, saveChangesTo, RESTARTED_PREFIX, DEFAULT_COLOR, DEFAULT_WIDTH, MIN_WIDTH, MAX_WIDTH, DEFAULT_OPACITY, savedColorNumber, readColor, readWidth, readBackground, textSizeFor, noteOpacityPercent, HIT_MARGIN_PX, grownBox, noteAtPoint, pointerSpeed, isPlacing, SNAP_MAX_SPEED, SPEED_WINDOW_MS, lockedAxis, axisLocked, viewShift, WINDOW_PAD_PX, textNote, textRect, noteBox, parseMarkdown, closedSymbols, closedText, isSmallRectangle, RECTANGLE_CLICK_PX, symbolJustTyped, rawOffset, toggledCheck, notesTouched, panelLooks, lookTarget, noteChanged, noteHold, notesAfterClose, indexAfterKeep, followKept, touchesBox, placedNote, boardView, screenPoint, SHOWN_AT, resizedNote, autoSized, CORNERS, reachablePoint, noteScreenBox, DRAWN_SIZE, isClick, CLICK_SLOP, dialogDefaults, copiedPenColors, presetOptions, noteColorSet, readableShade, offBoardInk, shadedAgainst, startColorSet, hasSavedData, copiedSettings, READERS, PRESET_LABELS, COLORS_KEY, WIDTH_KEY, OPACITY_KEY, OUTLINE_KEY, MIN_OPACITY, MAX_OPACITY, readOpacity, OUTLINES, DEFAULT_OUTLINE, OUTLINE_LABELS, readOutline, haloShadow, OUTLINE_EM, BOX_KEY, FRAME_KEY, BOX_PRESETS, DEFAULT_BOX_COLOR, readBoxColor, boxChoice, boxFill, readFrame, frameShadow, renderSamplePicks, FRAME_COLOR, BOX_YELLOW, FONT_KEY, FONTS, DEFAULT_FONT, FIXED_FONT_STACK, readFont, noteFontFamily, renderFontChoice, sizeStep, steppedNote, newNoteWidth, nextNoteWidth, widthRange, nextWidthRange, nextNoteStep, REFERENCE_GRID, clearAsk, LOOKS, readLooks, COLOR_KEY, BACKGROUND_KEY, copyOldKeys, withNewKeys, penColorSet, readNoteColorSet, noteBackdrop, noteStyle, NOTE_OWN_COLOR_VAR, flagStyle, pieceKinds, saveLook, SIZE_SHOWN_KEY, OPACITY_SHOWN_KEY, diffItems, unapplyChange } = require('../src/text-anywhere/text-anywhere.js')
 const { CHANGES_PREFIX, INDEX_KEY, NOTES_PREFIX } = require('../lib/note-keys.js')
 const { HELD_RAMP_MS, HELD_REPEAT_MS } = require('../lib/panel.js')
 const { SUDOKUPAD_PEN_COLORS } = require('../lib/pen-presets.js')
@@ -2061,8 +2061,9 @@ test('a new note keeps about one on-screen height on any grid: its width over th
   const onScreen = (gridSize) => textSizeFor(newNoteWidth(DEFAULT_WIDTH, gridSize)) / gridSize
   assert.equal(newNoteWidth(DEFAULT_WIDTH, REFERENCE_GRID), DEFAULT_WIDTH)
   for (const gridSize of [4, 16]) assert.ok(Math.abs(onScreen(gridSize) / onScreen(REFERENCE_GRID) - 1) < 0.2, `${gridSize}: ${onScreen(gridSize)}`)
-  assert.equal(newNoteWidth(MAX_WIDTH, 16), MAX_WIDTH)
-  assert.equal(newNoteWidth(MIN_WIDTH, 4), MIN_WIDTH)
+  assert.equal(newNoteWidth(MAX_WIDTH, 16), widthRange(16).max)
+  assert.equal(newNoteWidth(MAX_WIDTH, 9), MAX_WIDTH)
+  assert.equal(newNoteWidth(MIN_WIDTH, 4), widthRange(4).min)
   assert.equal(newNoteWidth(DEFAULT_WIDTH, NaN), DEFAULT_WIDTH)
 })
 
@@ -2072,8 +2073,54 @@ test('a size taken from a note on this grid is saved for the next note in 9x9 un
   }
   assert.equal(nextNoteWidth(7.5, REFERENCE_GRID), 7.5)
   assert.equal(nextNoteWidth(7.5, NaN), 7.5)
-  const stepped = sizeStep(newNoteWidth(DEFAULT_WIDTH, 4), 1)
+  const stepped = sizeStep(newNoteWidth(DEFAULT_WIDTH, 4), 1, 4)
   assert.equal(textSizeFor(newNoteWidth(nextNoteWidth(stepped, 4), REFERENCE_GRID)) >= textSizeFor(DEFAULT_WIDTH), true)
+})
+
+// A size of text as it looks on screen is its board units over the grid's size, so a grid's slider holds the 9x9's range of looks, in the whole sizes a note is stored in (#2049).
+const looksLike9x9 = (size, gridSize) => size * REFERENCE_GRID / gridSize
+for (const [gridSize, smallest, largest] of [[4, 4, 40], [6, 6, 40], [9, 10, 40], [16, 10, 71]]) {
+  test(`the size slider on a ${gridSize}x${gridSize} runs from size ${smallest} to ${largest} in whole sizes, and a new note is inside it`, () => {
+    const range = widthRange(gridSize)
+    assert.deepEqual([textSizeFor(range.min), textSizeFor(range.max), range.step], [smallest, largest, 0.5])
+    if (gridSize < REFERENCE_GRID) assert.ok(looksLike9x9(smallest, gridSize) <= 10, 'no taller on screen than a 9x9\'s smallest')
+    if (gridSize > REFERENCE_GRID) assert.ok(looksLike9x9(largest, gridSize) <= 40 && looksLike9x9(largest + 1, gridSize) > 40, 'the last whole size that is no larger than a 9x9\'s largest')
+    for (let width = range.min; width <= range.max; width += range.step) assert.ok(Number.isInteger(textSizeFor(width)), `size of width ${width}`)
+    const width = newNoteWidth(DEFAULT_WIDTH, gridSize)
+    assert.ok(width >= range.min && width <= range.max && Number.isInteger(textSizeFor(width)), `a new note's width ${width}`)
+    assert.ok(Math.abs(looksLike9x9(textSizeFor(width), gridSize) - textSizeFor(DEFAULT_WIDTH)) <= 1 * REFERENCE_GRID / gridSize, `a new note's size ${textSizeFor(width)}`)
+    assert.equal(sizeStep(range.min, -1, gridSize), range.min)
+    assert.equal(sizeStep(range.max, 1, gridSize), range.max)
+    assert.equal(sizeStep(range.min, 1, gridSize), range.min + range.step)
+  })
+}
+
+test('a 9x9\'s size slider is the saved one: 1 to 16 in halves, as before', () => {
+  assert.deepEqual(widthRange(REFERENCE_GRID), { min: MIN_WIDTH, max: MAX_WIDTH, step: 0.5 })
+  assert.deepEqual(widthRange(NaN), widthRange(REFERENCE_GRID))
+})
+
+test('a tiny size picked on a 4x4 is saved as the 9x9\'s smallest, and a new 9x9 note after it is that size', () => {
+  const tiny = widthRange(4).min
+  assert.equal(nextNoteWidth(tiny, 4), MIN_WIDTH)
+  assert.equal(newNoteWidth(nextNoteWidth(tiny, 4), REFERENCE_GRID), MIN_WIDTH)
+})
+
+test('with no note to size, the slider\'s range is the widths a new note can take, and + and - always move off a width on any grid', () => {
+  for (const gridSize of [3, 4, 6, 9, 12, 16, 20]) {
+    const range = nextWidthRange(gridSize)
+    assert.ok(range.min >= widthRange(gridSize).min && range.max <= widthRange(gridSize).max, `${gridSize}`)
+    for (let width = range.min; width <= range.max; width += range.step) {
+      const shown = newNoteWidth(nextNoteWidth(width, gridSize), gridSize)
+      assert.ok(shown >= range.min && shown <= range.max, `${gridSize}: ${width} shows as ${shown}`)
+    }
+    let width = range.min
+    const seen = [width]
+    for (let i = 0; i < 100 && nextNoteStep(width, 1, gridSize) !== width; i++) seen.push(width = nextNoteStep(width, 1, gridSize))
+    assert.equal(width, range.max, `${gridSize}: + from the lowest reaches the top, by ${seen}`)
+    for (let i = 0; i < 100 && nextNoteStep(width, -1, gridSize) !== width; i++) width = nextNoteStep(width, -1, gridSize)
+    assert.equal(width, range.min, `${gridSize}: - reaches the bottom`)
+  }
 })
 
 test('Clear all asks nothing with no notes, speaks of the one note with one, and counts them with more, and with note undo on says Undo brings them back', () => {

@@ -7,8 +7,8 @@
 /** @typedef {(point: number[]) => number[]} PointMap */
 /** @typedef {(note: TextNote) => TextNote} NoteChange */
 /** A mouse event on the page's elements, which is where a press the tool hears is aimed. @typedef {MouseEvent & { target: Element }} ElementEvent */
-/** @typedef {{ name: 'width' | 'opacity', shown: 'sizeShown' | 'opacityShown', label: string, range: SliderRange, read: (saved: any) => number, change: (value: number) => NoteChange }} SliderLook */
-/** @typedef {{ box: Rect, toBoard: PointMap, toScreen: PointMap, scale: number, matrix: number[] }} BoardMap */
+/** @typedef {{ name: 'width' | 'opacity', shown: 'sizeShown' | 'opacityShown', label: string, range: SliderRange, read: (saved: any) => number, fromPanel?: (value: number) => number, change: (value: number) => NoteChange }} SliderLook */
+/** @typedef {{ box: Rect, toBoard: PointMap, toScreen: PointMap, scale: number, matrix: number[], lit: Rect }} BoardMap */
 /**
  * One piece of a note's text (pieceKinds): a fenced code block (`lines`), a list line (`runs`, its line `index`), a header or subtext line, or plain runs.
  * @typedef {{ kind: string, block: boolean, empty: boolean, lines?: string[], runs?: Run[], index?: number }} Piece

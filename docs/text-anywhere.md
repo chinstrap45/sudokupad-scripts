@@ -121,11 +121,18 @@ set them; a saved note keeps its own), starting at the point clicked: its stored
 ## The sliders
 
 - **Size**: the first slider, under the controls row, drawn as the wedge (thin to thick) of the shared panel (`lib/slider-row.js`, as
-  Pen Tool Extras' Thickness). It runs over widths 1 to 16 in steps of 0.5 (text size = 2 x width + 8, default width 6, size 20)
-  and sets the next text's size, saved under `TextAnywhere_width` as the width and kept as it is, off any fixed list of sizes.
-  The saved width is a 9x9's: on a bigger grid, whose cells are smaller on screen, a new note's text size (not its width) is the
-  saved one's times the grid's longer side over 9 (smaller on a smaller grid), taken back to the nearest width step within 1 to
-  16, so a new note's size fits the grid. A size set on a note is scaled back to a 9x9's, the same way, before it is saved.
+  Pen Tool Extras' Thickness). Its range follows the grid's longer side (#2049; text size = 2 x width + 8, always a whole number, since a
+  note stores a whole size). On a 9x9 it runs over widths 1 to 16 in steps of 0.5 (size 10 to 40, default width 6, size 20). On a smaller
+  grid, whose cells are larger on screen, the smallest size is the 9x9's smallest as it looks on screen, rounded down to a whole size (4 on a
+  4x4, a width below 1), and the largest stays 40. On a bigger grid the largest is the 9x9's largest as it looks on screen, rounded down (71 on a
+  16x16), and the smallest stays 10. The step stays 0.5 of a width. It sets the next text's size, saved under `TextAnywhere_width` as the
+  width and kept as it is, off any fixed list of sizes. The saved width is a 9x9's, 1 to 16, so a size picked on a 4x4 never comes out below a
+  9x9's smallest: a new note's text size (not its width) is the saved one's times the grid's longer side over 9, taken back to the nearest
+  step of the grid's range, and a size set on a note is scaled back to a 9x9's the same way, before it is saved. With no note open or
+  selected the slider runs over only the widths a new note can take (the 9x9's range scaled to the grid, which is narrower than the grid's
+  range), and + and - skip steps a saved width cannot tell apart on a bigger grid; with a note open or selected it runs over the grid's
+  whole range. Notes already made keep their size. The settings dialog's Size row, and a pasted `TextAnywhere_width`, are the saved width
+  and keep 1 to 16.
 - It never changes a text already made, except the open note and the selected ones: while texts are selected it shows the first
   one's size and a move sets all of theirs. Any move, on the open note or on selected ones too, is also the next text's size, and
   merely selecting or opening a note changes nothing.
@@ -174,6 +181,10 @@ set them; a saved note keeps its own), starting at the point clicked: its stored
   saved color number and the panel's buttons keep the color, and on the board, or without Dark Page, the note is drawn in it.
 - A note in the default color (color 2, while it is still the dark gray a fresh install starts on) is drawn in the light ink
   `#dddddd` instead, wherever that reads at 4.5 to 1. Any other color, and color 2 once changed, is a chosen one and is only shaded.
+- With Adjustable Grid Labels' dark frame (Dark Page on, its Frame setting Dark), the board's box grows to hold the labels and the part past
+  the grid is Dark Page's color, so a note whose middle is over a label band counts as off the board. The board is the light rect the labels
+  script keeps (`#adjustable-grid-labels-frame`). With the Light frame, or no labels, the whole box is the board. Turning the frame or the
+  labels on or off draws the notes again.
 - A boxed note is measured against its box: Page is the page color; Own is its color; Tint is the 15% mix over the light page
   background. A White or Yellow box always keeps the note's own color.
 - The shade is the text's, the caret's and the selection tint's, and the open note's outline. It follows a change of Dark Page's
