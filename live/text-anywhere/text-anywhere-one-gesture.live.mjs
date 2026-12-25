@@ -349,6 +349,7 @@ describe('Text Anywhere runs one gesture at a time and sends one undo mark for e
       await textAnywhere.frames(p)
     })
     assert.equal(await saved(), start, 'the move saved nothing')
+    assert.deepEqual(await noteMiddle(), [x, y], 'the note is drawn where the press found it')
     assert.equal((await buttonLook(p, textAnywhere.TOOL_BUTTON)).grayed, false, 'its button is not grayed')
     assert.deepEqual(errors, [])
   })
