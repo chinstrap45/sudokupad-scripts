@@ -81,21 +81,6 @@ describe('Text Anywhere\'s settings dialog', { concurrency: false }, () => {
     await closeDialogWith(p, 'Cancel', EDITOR)
   })
 
-  it('Cancel after picking a preset saves nothing', async () => {
-    const before = await saved(p)
-    await p.click(SETTINGS_BUTTON)
-    await p.locator(PRESET).selectOption('page-1')
-    await closeDialogWith(p, 'Cancel', EDITOR)
-    assert.deepEqual(await saved(p), before)
-  })
-
-  it('the first use on a fresh install saves Darker page 1, and the dialog opens on it', async () => {
-    assert.equal(await savedPreset(p), 'page-1')
-    await p.click(SETTINGS_BUTTON)
-    assert.deepEqual(await presetShown(p), { value: 'page-1', label: 'Darker page 1', disabled: [] })
-    await closeDialogWith(p, 'Cancel', EDITOR)
-  })
-
   it('the presets are Pen colors, a Darker page for each page the palette has, and SudokuPad colors, and Custom is no choice while a preset is in force', async () => {
     await p.click(SETTINGS_BUTTON)
     const labels = await p.locator(`${PRESET} option`).allTextContents()

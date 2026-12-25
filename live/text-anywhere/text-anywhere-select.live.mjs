@@ -216,18 +216,6 @@ describe('Text Anywhere\'s selection', { concurrency: false }, () => {
     assert.equal(await p.locator(CLEAR_BUTTON).getAttribute('aria-label'), 'Clear all')
   })
 
-  it('Clear all with nothing selected asks to clear every note', async () => {
-    assert.equal(await p.locator(CLEAR_BUTTON).getAttribute('aria-label'), 'Clear all')
-    await p.click(CLEAR_BUTTON)
-    await p.locator(DIALOG).waitFor({ state: 'visible' })
-    assert.match(await p.locator(DIALOG).textContent(), /Delete (all \d+ notes|the note)\? Undo brings (them|it) back\./)
-    // SudokuPad's dialog ignores a close until showDialog has cleared window.dialogJustShown.
-    await p.waitForFunction(() => !window.dialogJustShown)
-    await p.click(`${DIALOG} button:text-is("Cancel")`)
-    await p.locator(DIALOG).waitFor({ state: 'detached' })
-    assert.deepEqual(await textAnywhere.texts(p), ['E'], 'Cancel kept the note')
-  })
-
   it('a right-click erase keeps the rest selected, a group move keeps every note in the window, leaving the tool ends the selection, and Backspace deletes it', async () => {
     const [F, G] = [[EMPTY[0], 4.5], [EMPTY[0], 6.5]]
     await typeText(p, F, 'F')

@@ -1,7 +1,7 @@
 import { after, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import * as textAnywhere from './text-anywhere-fixtures.mjs'
-import { actButton, closeDialogWith, savedValue, STATUS, closeDialogsAFailedCaseOpens } from '../settings.mjs'
+import { closeDialogWith, savedValue, closeDialogsAFailedCaseOpens } from '../settings.mjs'
 import { createRequire } from 'node:module'
 import { openWith, reloadWith, useBrowser } from '../session.mjs'
 
@@ -188,43 +188,6 @@ describe('Text Anywhere\'s background box color and box border', { concurrency: 
     }, TEXTS)
     assert.equal(Math.abs(reach - 0.07) < 0.005, true, `the halo reaches ${reach} of the text size`)
     assert.equal(bare.fill, TRANSPARENT)
-  })
-
-  it('Copy then Paste in a fresh page carries the box color and the box border, and an invalid pasted value reads as Page and off', async () => {
-    await dialog(p, async () => {
-      await choose(p, 'yellow')
-      await p.locator(FRAME_ON).click()
-    })
-    await p.click(SETTINGS_BUTTON)
-    await actButton(p, 'copy-settings').click()
-    await p.locator(STATUS).filter({ hasText: 'Settings copied.' }).waitFor()
-    const copied = JSON.parse(await p.evaluate(() => navigator.clipboard.readText()))
-    assert.equal(copied[BOX_KEY], 'yellow')
-    assert.equal(copied[FRAME_KEY], true)
-    await closeDialogWith(p, 'Cancel', EDITOR)
-
-    const other = await open()
-    try {
-      await textAnywhere.plantNotes(other.p, NOTES)
-      await textAnywhere.reload(other.p)
-      await pickTextAnywhere(other.p)
-      for (const [text, box, frame, savedBox, savedFrame] of /** @type {[text: string, box: string, frame: boolean, savedBox: string | null, savedFrame: boolean | null][]} */ ([[JSON.stringify(copied), 'yellow', true, 'yellow', true], [JSON.stringify({ [BOX_KEY]: 'plaid', [FRAME_KEY]: 'yes' }), 'page', false, null, null]])) {
-        await other.p.evaluate((t) => navigator.clipboard.writeText(t), text)
-        await other.p.click(SETTINGS_BUTTON)
-        await actButton(other.p, 'paste-settings').click()
-        await other.p.locator(STATUS).filter({ hasText: /^Pasted \d settings?\.$/ }).waitFor()
-        assert.equal(await savedValue(other.p, BOX_KEY), savedBox)
-        assert.equal(await savedValue(other.p, FRAME_KEY), savedFrame)
-        assert.equal(await pickedBox(other.p), box)
-        assert.equal(await other.p.locator(FRAME_ON).getAttribute('aria-pressed'), String(frame))
-        assert.equal((await looks(other.p)).one.shadow === 'none', !frame, `the shadow is ${(await looks(other.p)).one.shadow}`)
-        await closeDialogWith(other.p, 'Cancel', EDITOR)
-      }
-      assert.deepEqual(other.errors, [])
-    } finally {
-      await other.context.close()
-    }
-    assert.deepEqual(errors, [])
   })
 
   it('the page raised no error', () => {

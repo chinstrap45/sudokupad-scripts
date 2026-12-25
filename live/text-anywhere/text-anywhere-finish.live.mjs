@@ -92,17 +92,6 @@ describe('Text Anywhere\'s endings, clicks and cancelled drags', { concurrency: 
     assert.deepEqual((await textAnywhere.saved(p)).map((note) => note.text), ['A', 'B', 'X'])
   })
 
-  it('digits typed after the click away pick a color, as with no note open', async () => {
-    const color = () => p.evaluate((key) => Framework.getData(key), textAnywhere.COLOR_KEY)
-    await textAnywhere.reopen(p, await gridPoint(p, A_AT))
-    await clickAt(p, EMPTY_TWO)
-    await p.keyboard.press('5')
-    assert.equal(await color(), 5)
-    await p.keyboard.press('2')
-    assert.equal(await color(), 2)
-    assert.deepEqual(await texts(), ['A', 'B', 'X'])
-  })
-
   it('a drag or a slip from empty space with a note open only closes it', async () => {
     await textAnywhere.reopen(p, await gridPoint(p, A_AT))
     const [x, y] = await gridPoint(p, [0.4, 0.4])

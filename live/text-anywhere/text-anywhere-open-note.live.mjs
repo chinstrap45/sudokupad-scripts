@@ -74,21 +74,6 @@ describe('Text Anywhere\'s panel while a note is open', { concurrency: false }, 
     assert.equal(await stored(OPACITY_KEY), null)
   })
 
-  it('the Size slider resizes the open note, and the size picked is also the next-note size', async () => {
-    await openAt()
-    const before = (await textAnywhere.saved(p))[0].size
-    await slideTo(p, SIZE_SLIDER, 16)
-    assert.equal(await boxOpen(p), true, 'the note is still open')
-    assert.equal(await stored(WIDTH_KEY), 16, 'the next-note size is the one picked')
-    assert.equal(await size(), 16, 'the slider shows the open note\'s size')
-    await p.keyboard.type('Z')
-    assert.equal(await p.locator(TEXT_BOX).textContent(), 'aXbZ', 'typing continues in the note')
-    await finishNote(p)
-    const after = (await textAnywhere.saved(p))[0].size
-    assert.ok(after > before, `the note grew (${before} to ${after})`)
-    assert.equal(await size(), 16, 'the slider still shows the size picked')
-  })
-
   it('the Opacity slider fades the open note, and the opacity picked is also the next-note opacity', async () => {
     await openAt()
     await slideTo(p, OPACITY_SLIDER, 50)

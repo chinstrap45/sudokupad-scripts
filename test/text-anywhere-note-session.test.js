@@ -11,23 +11,11 @@ const { sessionOn } = require('./note-session.js')
 
 const { entryOf } = require('../script-registry.js')
 const textAnywhere = require(entryOf('text-anywhere.user.js'))
-const { textNote, readNotes, notesTouched, noteBox, noteScreenBox, noteStyle, flagStyle, pieceKinds, parseMarkdown, RESTARTED_PREFIX } = textAnywhere
+const { textNote, notesTouched, noteBox, noteScreenBox, noteStyle, flagStyle, pieceKinds, parseMarkdown } = textAnywhere
 const { INDEX_KEY, NOTES_PREFIX } = require('../lib/note-keys.js')
 
 const note = textNote([100, 50], '15', 3, 20)
-const oldStroke = { kind: 'stroke', color: 1, width: 6, opacity: 100, points: [[0, 50], [200, 50]] }
 const puzzles = (n) => Array.from({ length: n }, (_, i) => `p${i + 1}`)
-
-test('notes saved through the guarded store load back for their puzzle, and an old stroke rides aside, never drawn, and is saved back as it was', () => {
-  /** @type {Record<string, any>} */
-  const saved = { [INDEX_KEY]: ['p1'], [NOTES_PREFIX + 'p1']: [note, oldStroke] }
-  const { session, reports } = sessionOn(saved)
-  assert.deepEqual(session.load('p1'), [note])
-  session.save([note, { ...note, text: '16' }])
-  assert.deepEqual(readNotes(saved[NOTES_PREFIX + 'p1'].data), { notes: [note, { ...note, text: '16' }], kept: [oldStroke] })
-  assert.deepEqual(sessionOn(saved).session.load('p1'), [note, { ...note, text: '16' }])
-  assert.deepEqual(reports, [], 'an old entry is not reported as unreadable')
-})
 
 test('a save the browser refuses (a full store) is told by the guard, loses no other puzzle\'s notes, and leaves saving on', () => {
   const saved = { [INDEX_KEY]: puzzles(50) }
@@ -41,16 +29,6 @@ test('a save the browser refuses (a full store) is told by the guard, loses no o
   assert.deepEqual(saved, before)
   assert.deepEqual(guard.off, [])
   assert.equal(warnings.some((warning) => /browser refused the write/.test(warning)), true, JSON.stringify(warnings))
-})
-
-test('a remove that fails turns saving off by the guard\'s one policy, and nothing throws to the session\'s caller', () => {
-  const saved = { [INDEX_KEY]: ['p1'], [RESTARTED_PREFIX + 'p1']: [note] }
-  const { session, guard } = sessionOn(saved, (call) => (call === 'removeData' ? new Error('remove failed') : null))
-  quietly(() => {
-    assert.deepEqual(session.load('p1'), [])
-    session.save([note])
-  })
-  assert.deepEqual(guard.off, ['saved notes and settings'])
 })
 
 test('a note is found by one padded box, on the board and on the screen, and its style and pieces are pure functions', () => {

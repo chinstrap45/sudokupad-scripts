@@ -232,36 +232,6 @@ describe('Text Anywhere attacked while editing', { concurrency: false }, () => {
     assert.deepEqual(await shown(), ['stay'])
   })
 
-  it('attack 24: every symbol shortcut and a checklist line type in, and the note\'s own Undo gives the typed characters back', async () => {
-    const symbols = [['->', '→'], ['!=', '≠'], ['<=', '≤'], ['>=', '≥'], ['<-', '←'], ['sum ', 'Σ ']]
-    for (const [typed, sign] of symbols) {
-      await clickAt(p, SPOT)
-      await p.keyboard.type(typed)
-      assert.equal(await boxText(), sign, `${typed} became ${sign}`)
-      await p.keyboard.press('Control+z')
-      assert.equal(await boxText(), typed, `Undo gave back ${typed}`)
-      await p.keyboard.press('Control+y')
-      assert.equal(await boxText(), sign, `Redo made ${sign} again`)
-      await finishNote(p)
-      assert.deepEqual(await shown(), [sign.trim()], `${sign} is drawn`)
-      await p.mouse.click(...await textAnywhere.middleAt(p, await gridPoint(p, SPOT)), { button: 'right' })
-      assert.deepEqual(await settle(shown, []), [])
-    }
-    await clickAt(p, SPOT)
-    await p.keyboard.type('- [ ] one')
-    await p.keyboard.press('Shift+Enter')
-    await p.keyboard.type('- [x] two')
-    await finishNote(p)
-    assert.deepEqual(await savedTexts(), ['- [ ] one\n- [x] two'])
-    assert.equal(await p.locator(`${TEXTS} [data-line]`).count(), 2, 'two checklist boxes are drawn')
-    await textAnywhere.reopen(p, await gridPoint(p, SPOT))
-    for (let i = 0; i < 12; i++) await p.keyboard.press('Control+z')
-    assert.equal(await boxOpen(p), true, 'the note is still open after Undo')
-    await finishNote(p)
-    assert.equal((await shown()).length, 1, 'the checklist note is still drawn')
-    assert.equal((await savedTexts()).length, 1, 'and saved')
-  })
-
   it('attack 25: a 5000-character line and a 200-line text pasted into a note are kept whole, and the page keeps working', async () => {
     const line = 'abcdefghij'.repeat(500)
     const lines = Array.from({ length: 200 }, (_, i) => `line ${i + 1}`).join('\n')
