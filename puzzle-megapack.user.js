@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         ChinStrap's Puzzle Megapack
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.1.72
+// @version      0.1.73
 // @author       ChinStrap
 // @description  Every ChinStrap script for SudokuPad, Logic Masters and Penpa+ in one install.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/
@@ -6676,11 +6676,10 @@ ${stack}`;
   }
 
   // lib/one-layer.js
-  var SVG_NS2 = "http://www.w3.org/2000/svg";
   function keepInOneLayer(group, { x, y, width, height }, reach = 0) {
     let rect = group.firstElementChild;
     if (rect?.tagName !== "rect") {
-      rect = document.createElementNS(SVG_NS2, "rect");
+      rect = document.createElementNS("http://www.w3.org/2000/svg", "rect");
       rect.setAttribute("fill", "transparent");
       rect.setAttribute("stroke", "transparent");
       rect.setAttribute("stroke-width", String(2 * reach));
@@ -6690,7 +6689,7 @@ ${stack}`;
   }
 
   // src/large-puzzle-tools/mark-tiles.js
-  var SVG_NS3 = "http://www.w3.org/2000/svg";
+  var SVG_NS2 = "http://www.w3.org/2000/svg";
   var TILE_CELLS = 14;
   var STYLE_ID4 = `${TILES_ID}-style`;
   var MARK_CLASS = `${CLASS_PREFIX5}mark`;
@@ -6804,7 +6803,7 @@ ${stack}`;
       for (const id of MARK_GROUPS) {
         const group = haloLayer.querySelector(`.${id}`);
         if (!group) continue;
-        const probe = group.appendChild(document.createElementNS(SVG_NS3, "text"));
+        const probe = group.appendChild(document.createElementNS(SVG_NS2, "text"));
         const computed = window.getComputedStyle(probe);
         const paint = HALO_PAINT.map((name) => `${name}:${computed.getPropertyValue(name)}`).join(";");
         probe.remove();
@@ -6867,9 +6866,9 @@ ${stack}`;
       let tile = tiles.get(key);
       if (tile) return tile;
       tile = /** @type {SVGSVGElement} */
-      document.createElementNS(SVG_NS3, "svg");
+      document.createElementNS(SVG_NS2, "svg");
       tile.setAttribute("class", `${CLASS_PREFIX5}tile`);
-      const halo = tile.appendChild(document.createElementNS(SVG_NS3, "g"));
+      const halo = tile.appendChild(document.createElementNS(SVG_NS2, "g"));
       halo.setAttribute("data-halo-layer", "");
       for (
         const [parent, attribute, ids] of
@@ -6877,7 +6876,7 @@ ${stack}`;
         [[halo, "data-halo", HALO_ORDER], [tile, "data-group", MARK_GROUPS]]
       ) {
         for (const id of ids) {
-          const group = parent.appendChild(document.createElementNS(SVG_NS3, "g"));
+          const group = parent.appendChild(document.createElementNS(SVG_NS2, "g"));
           group.setAttribute(attribute, id);
         }
       }
@@ -7013,11 +7012,11 @@ ${stack}`;
     }
     function haloPicture() {
       if (!active || !haloLook) return null;
-      const all = document.createElementNS(SVG_NS3, "g");
+      const all = document.createElementNS(SVG_NS2, "g");
       all.setAttribute("opacity", String(haloLook.opacity));
       for (const id of HALO_ORDER) {
         if (!haloLook.groups[id]) continue;
-        const group = all.appendChild(document.createElementNS(SVG_NS3, "g"));
+        const group = all.appendChild(document.createElementNS(SVG_NS2, "g"));
         group.setAttribute("opacity", String(haloLook.groups[id].opacity));
         for (const tile of tiles.values()) for (const halo of tile.querySelectorAll(`[data-halo="${id}"] > *`)) group.append(halo.cloneNode(true));
       }
@@ -7152,7 +7151,7 @@ ${stack}`;
   }
 
   // src/large-puzzle-tools/large-puzzle-tools.js
-  var VERSION5 = "0.1.40";
+  var VERSION5 = "0.1.41";
   var pageSkips2 = {};
   var FEATURES5 = {
     saved: { label: "saved options", needs: { "Framework.getData": "function", "Framework.setData": "function", "Framework.removeData": "function" } },
@@ -14763,7 +14762,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
   var CLASS_PREFIX8 = "ui-tweaks-";
   var STYLE_ID6 = `${CLASS_PREFIX8}style`;
   var HALO_STYLE_ID = `${CLASS_PREFIX8}halo-style`;
-  var SVG_NS4 = "http://www.w3.org/2000/svg";
+  var SVG_NS3 = "http://www.w3.org/2000/svg";
 
   // src/ui-tweaks/options.js
   var OPTIONS = [
@@ -15146,7 +15145,7 @@ ${selectors.join(", ")} { stroke-width: ${size + weight}px !important; }` : "";
   function childGroup(parent, cls) {
     const found = [...parent.children].find((child) => child.getAttribute("class") === cls);
     if (found) return found;
-    const made = parent.appendChild(document.createElementNS(SVG_NS4, "g"));
+    const made = parent.appendChild(document.createElementNS(SVG_NS3, "g"));
     made.setAttribute("class", cls);
     return made;
   }
@@ -15233,7 +15232,7 @@ ${selectors.join(", ")} { stroke-width: ${size + weight}px !important; }` : "";
     if (rebuilt) {
       layer?.remove();
       haloCopies.clear();
-      layer = document.createElementNS(SVG_NS4, "g");
+      layer = document.createElementNS(SVG_NS3, "g");
       layer.id = HALO_LAYER_ID3;
       layer.setAttribute("pointer-events", "none");
       marks.before(layer);
@@ -15825,7 +15824,7 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS2}`, halo, options[HALO_STRENGTH])}${halo
   }
 
   // src/ui-tweaks/ui-tweaks.js
-  var VERSION9 = "0.1.202";
+  var VERSION9 = "0.1.203";
   var pageSkips4 = {};
   var FEATURES9 = {
     saved: { label: "saved options", needs: { "Framework.getData": "function" } },
@@ -15995,7 +15994,7 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS2}`, halo, options[HALO_STRENGTH])}${halo
   }
 
   // src/puzzle-megapack/puzzle-megapack.js
-  var MEGAPACK_VERSION = "0.1.72";
+  var MEGAPACK_VERSION = "0.1.73";
   var MEGAPACK_NAME = "ChinStrap's Puzzle Megapack";
   var MEGAPACK_ID = "puzzle-megapack";
   setMegapack({ script: MEGAPACK_ID, name: MEGAPACK_NAME, version: MEGAPACK_VERSION });

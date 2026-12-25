@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Large Puzzle Tools
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.1.40
+// @version      0.1.41
 // @author       ChinStrap
 // @description  Turns on SudokuPad's Test Large Puzzle UI, keeps the board in place while it is not zoomed in, and shows a small map of the board while it is.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/large-puzzle-tools.html
@@ -1820,11 +1820,10 @@ ${stack}`;
   }
 
   // lib/one-layer.js
-  var SVG_NS = "http://www.w3.org/2000/svg";
   function keepInOneLayer(group, { x, y, width, height }, reach = 0) {
     let rect = group.firstElementChild;
     if (rect?.tagName !== "rect") {
-      rect = document.createElementNS(SVG_NS, "rect");
+      rect = document.createElementNS("http://www.w3.org/2000/svg", "rect");
       rect.setAttribute("fill", "transparent");
       rect.setAttribute("stroke", "transparent");
       rect.setAttribute("stroke-width", String(2 * reach));
@@ -1846,7 +1845,7 @@ ${stack}`;
   }
 
   // src/large-puzzle-tools/mark-tiles.js
-  var SVG_NS2 = "http://www.w3.org/2000/svg";
+  var SVG_NS = "http://www.w3.org/2000/svg";
   var TILE_CELLS = 14;
   var STYLE_ID = `${TILES_ID}-style`;
   var MARK_CLASS = `${CLASS_PREFIX}mark`;
@@ -1960,7 +1959,7 @@ ${stack}`;
       for (const id of MARK_GROUPS) {
         const group = haloLayer.querySelector(`.${id}`);
         if (!group) continue;
-        const probe = group.appendChild(document.createElementNS(SVG_NS2, "text"));
+        const probe = group.appendChild(document.createElementNS(SVG_NS, "text"));
         const computed = window.getComputedStyle(probe);
         const paint = HALO_PAINT.map((name) => `${name}:${computed.getPropertyValue(name)}`).join(";");
         probe.remove();
@@ -2023,9 +2022,9 @@ ${stack}`;
       let tile = tiles.get(key);
       if (tile) return tile;
       tile = /** @type {SVGSVGElement} */
-      document.createElementNS(SVG_NS2, "svg");
+      document.createElementNS(SVG_NS, "svg");
       tile.setAttribute("class", `${CLASS_PREFIX}tile`);
-      const halo = tile.appendChild(document.createElementNS(SVG_NS2, "g"));
+      const halo = tile.appendChild(document.createElementNS(SVG_NS, "g"));
       halo.setAttribute("data-halo-layer", "");
       for (
         const [parent, attribute, ids] of
@@ -2033,7 +2032,7 @@ ${stack}`;
         [[halo, "data-halo", HALO_ORDER], [tile, "data-group", MARK_GROUPS]]
       ) {
         for (const id of ids) {
-          const group = parent.appendChild(document.createElementNS(SVG_NS2, "g"));
+          const group = parent.appendChild(document.createElementNS(SVG_NS, "g"));
           group.setAttribute(attribute, id);
         }
       }
@@ -2169,11 +2168,11 @@ ${stack}`;
     }
     function haloPicture() {
       if (!active || !haloLook) return null;
-      const all = document.createElementNS(SVG_NS2, "g");
+      const all = document.createElementNS(SVG_NS, "g");
       all.setAttribute("opacity", String(haloLook.opacity));
       for (const id of HALO_ORDER) {
         if (!haloLook.groups[id]) continue;
-        const group = all.appendChild(document.createElementNS(SVG_NS2, "g"));
+        const group = all.appendChild(document.createElementNS(SVG_NS, "g"));
         group.setAttribute("opacity", String(haloLook.groups[id].opacity));
         for (const tile of tiles.values()) for (const halo of tile.querySelectorAll(`[data-halo="${id}"] > *`)) group.append(halo.cloneNode(true));
       }
@@ -2308,7 +2307,7 @@ ${stack}`;
   }
 
   // src/large-puzzle-tools/large-puzzle-tools.js
-  var VERSION = "0.1.40";
+  var VERSION = "0.1.41";
   var pageSkips = {};
   var FEATURES = {
     saved: { label: "saved options", needs: { "Framework.getData": "function", "Framework.setData": "function", "Framework.removeData": "function" } },
