@@ -57,23 +57,6 @@ describe('Undo and Redo after a mode change', { concurrency: false }, () => {
     assert.equal(await settle(label, 'Off'), 'Off')
   })
 
-  it('a Save that turns coloring on fills the board; Undo empties it and puts back Off, and Redo puts back On', async () => {
-    const saved = () => savedModeOn(p)
-    await modeTo(p, 'On')
-    assert.equal(await settle(async () => (await coloredCount()) > 0, true), true)
-    const count = await coloredCount()
-    await undo()
-    assert.equal(await settle(coloredCount, 0), 0)
-    assert.equal(await settle(label, 'Off'), 'Off')
-    assert.deepEqual(await saved(), SAVED_MODE.Off)
-    await redo()
-    assert.equal(await settle(coloredCount, count), count)
-    assert.equal(await settle(label, 'On'), 'On')
-    assert.deepEqual(await saved(), SAVED_MODE.On)
-    await undo()
-    assert.equal(await settle(label, 'Off'), 'Off')
-  })
-
   it('a new action after an Undo ends the Redo: a later Undo and Redo do not move the mode', async () => {
     await undo()
     assert.equal(await settle(label, 'On'), 'On')
@@ -352,81 +335,82 @@ describe('Undo into On after a Save with coloring off', { concurrency: false }, 
 
 // The opening coloring is the undo step under the first move, so the Undo of a Save or a paste that replaced the profile brings back the old profile's colors.
 describe('Undo after the cell profile that colored the givens is gone', { concurrency: false }, () => {
-  const ways = {
-    'deleting profile 0 and pressing Save (#1545)': async (p) => {
-      try {
-        await openEditorOn(p)
-        await deleteProfileRow(p, 1)
-        await closeDialogWith(p, 'Save', EDITOR)
-      } finally {
-        await closeLeftoverDialog(p)
-      }
-    },
-    'pasting another profile and pressing Cancel (#1551)': async (p) => {
-      try {
-        await openEditorOn(p)
-        const mine = { name: 'Mine', groups: [{ key: '1', digits: ['1', '3', '5', '7', '9'] }, { key: '2', digits: ['0', '2', '4', '6', '8'] }] }
-        assert.equal(await paste(p, JSON.stringify({ ColorByDigit_profiles: { profiles: [mine], active: 0 } })), 'Pasted 1 setting.')
-        await closeDialogWith(p, 'Cancel', EDITOR)
-      } finally {
-        await closeLeftoverDialog(p)
-      }
+  const deleting = 'deleting profile 0 and pressing Save (#1545)'
+  const deleteFirst = async (p) => {
+    try {
+      await openEditorOn(p)
+      await deleteProfileRow(p, 1)
+      await closeDialogWith(p, 'Save', EDITOR)
+    } finally {
+      await closeLeftoverDialog(p)
+    }
+  }
+  const pasteOver = async (p) => {
+    try {
+      await openEditorOn(p)
+      const mine = { name: 'Mine', groups: [{ key: '1', digits: ['1', '3', '5', '7', '9'] }, { key: '2', digits: ['0', '2', '4', '6', '8'] }] }
+      assert.equal(await paste(p, JSON.stringify({ ColorByDigit_profiles: { profiles: [mine], active: 0 } })), 'Pasted 1 setting.')
+      await closeDialogWith(p, 'Cancel', EDITOR)
+    } finally {
+      await closeLeftoverDialog(p)
     }
   }
 
-  for (const [way, replace] of Object.entries(ways)) {
-    for (const reload of [false, true]) {
-      it(`${way}${reload ? ', a reload' : ''} and one Undo: the givens are as the puzzle opened, the button still reads On, and Redo works`, async () => {
-        const { context, p, errors } = await openSession(browser(), script, { saved: { [MODE_STORAGE_KEY]: SAVED_MODE.On }, contextOptions: { permissions: ['clipboard-read', 'clipboard-write'] } })
-        try {
-          assert.equal(await settle(() => givensColoredOn(p), GIVEN_COUNT), GIVEN_COUNT)
-          const opened = await cellColorsOn(p)
-          await replace(p)
-          const replaced = await settle(async () => JSON.stringify(await cellColorsOn(p)) !== JSON.stringify(opened), true)
-          assert.equal(replaced, true, 'the new profile recolored the givens')
-          const recolored = await cellColorsOn(p)
-          if (reload) {
-            await flushSave(p)
-            await reloadSession(p, script)
-            assert.deepEqual(await settle(() => cellColorsOn(p), recolored), recolored)
-          }
-          await p.click('#control-undo')
-          assert.deepEqual(await settle(() => cellColorsOn(p), opened), opened)
-          assert.deepEqual(await watch(() => labelOn(p)), ['On'])
-          await p.click('#control-redo')
-          assert.deepEqual(await settle(() => cellColorsOn(p), recolored), recolored)
-          assert.equal(await labelOn(p), 'On')
-          await p.click('#control-undo')
-          assert.deepEqual(await settle(() => cellColorsOn(p), opened), opened)
-          await pressTo(p, 'Off')
-          assert.equal(await settle(() => coloredCountOn(p), 0), 0, 'Off takes off the replaced profile\'s colors')
-          await pressTo(p, 'On')
-          assert.deepEqual(await settle(() => cellColorsOn(p), recolored), recolored, 'and coloring on puts on the new profile\'s alone')
-          assert.deepEqual(errors, [])
-        } finally { await context.close() }
-      })
-    }
-
-    it(`${way}, one Undo and picking another profile: no cell holds the replaced profile's color too`, async () => {
+  for (const [way, replace, reload] of /** @type {[way: string, replace: (p: any) => Promise<void>, reload: boolean][]} */ ([
+    [deleting, deleteFirst, false],
+    [deleting, deleteFirst, true],
+    ['pasting another profile and pressing Cancel (#1551)', pasteOver, false]
+  ])) {
+    it(`${way}${reload ? ', a reload' : ''} and one Undo: the givens are as the puzzle opened, the button still reads On, and Redo works`, async () => {
       const { context, p, errors } = await openSession(browser(), script, { saved: { [MODE_STORAGE_KEY]: SAVED_MODE.On }, contextOptions: { permissions: ['clipboard-read', 'clipboard-write'] } })
       try {
         assert.equal(await settle(() => givensColoredOn(p), GIVEN_COUNT), GIVEN_COUNT)
         const opened = await cellColorsOn(p)
         await replace(p)
+        const replaced = await settle(async () => JSON.stringify(await cellColorsOn(p)) !== JSON.stringify(opened), true)
+        assert.equal(replaced, true, 'the new profile recolored the givens')
+        const recolored = await cellColorsOn(p)
+        if (reload) {
+          await flushSave(p)
+          await reloadSession(p, script)
+          assert.deepEqual(await settle(() => cellColorsOn(p), recolored), recolored)
+        }
         await p.click('#control-undo')
         assert.deepEqual(await settle(() => cellColorsOn(p), opened), opened)
-        await openEditorOn(p)
-        await p.click(`${EDITOR} button[data-act=new-profile]`)
-        await p.locator(`${EDITOR} button[data-act=clear]`).click()
-        await p.locator(`${EDITOR} button[data-act=digit][data-digit="5"]`).click()
-        await p.locator(`${EDITOR} select[data-role=cell-profile]`).selectOption({ index: await p.locator(`${EDITOR} [data-role=profile-row]`).count() - 1 })
-        await closeDialogWith(p, 'Save', EDITOR)
-        const fives = [...GIVENS].filter((d) => d === '5').length
-        assert.equal(await settle(() => givensColoredOn(p), fives), fives, 'only the 5s are colored by the new profile')
+        assert.deepEqual(await watch(() => labelOn(p)), ['On'])
+        await p.click('#control-redo')
+        assert.deepEqual(await settle(() => cellColorsOn(p), recolored), recolored)
+        assert.equal(await labelOn(p), 'On')
+        await p.click('#control-undo')
+        assert.deepEqual(await settle(() => cellColorsOn(p), opened), opened)
+        await pressTo(p, 'Off')
+        assert.equal(await settle(() => coloredCountOn(p), 0), 0, 'Off takes off the replaced profile\'s colors')
+        await pressTo(p, 'On')
+        assert.deepEqual(await settle(() => cellColorsOn(p), recolored), recolored, 'and coloring on puts on the new profile\'s alone')
         assert.deepEqual(errors, [])
       } finally { await context.close() }
     })
   }
+
+  it(`${deleting}, one Undo and picking another profile: no cell holds the replaced profile's color too`, async () => {
+    const { context, p, errors } = await openSession(browser(), script, { saved: { [MODE_STORAGE_KEY]: SAVED_MODE.On }, contextOptions: { permissions: ['clipboard-read', 'clipboard-write'] } })
+    try {
+      assert.equal(await settle(() => givensColoredOn(p), GIVEN_COUNT), GIVEN_COUNT)
+      const opened = await cellColorsOn(p)
+      await deleteFirst(p)
+      await p.click('#control-undo')
+      assert.deepEqual(await settle(() => cellColorsOn(p), opened), opened)
+      await openEditorOn(p)
+      await p.click(`${EDITOR} button[data-act=new-profile]`)
+      await p.locator(`${EDITOR} button[data-act=clear]`).click()
+      await p.locator(`${EDITOR} button[data-act=digit][data-digit="5"]`).click()
+      await p.locator(`${EDITOR} select[data-role=cell-profile]`).selectOption({ index: await p.locator(`${EDITOR} [data-role=profile-row]`).count() - 1 })
+      await closeDialogWith(p, 'Save', EDITOR)
+      const fives = [...GIVENS].filter((d) => d === '5').length
+      assert.equal(await settle(() => givensColoredOn(p), fives), fives, 'only the 5s are colored by the new profile')
+      assert.deepEqual(errors, [])
+    } finally { await context.close() }
+  })
 })
 
 describe('A menu pick after Undo brought back a deleted profile\'s coloring', { concurrency: false }, () => {

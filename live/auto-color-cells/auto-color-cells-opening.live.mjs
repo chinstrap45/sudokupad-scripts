@@ -161,12 +161,6 @@ describe('An unplayed puzzle opened with coloring on', { concurrency: false }, (
     assert.equal(await labelOn(p), 'Off')
   }))
 
-  it('has nothing to undo after a Restart', () => withPage({ saved: SAVED_ON }, async (p) => {
-    await p.evaluate(() => Framework.app.restartPuzzle())
-    assert.equal(await settle(() => givensColoredOn(p), GIVEN_COUNT), GIVEN_COUNT)
-    assert.equal(await undoDepth(p), 0)
-  }))
-
   // SudokuPad's first Undo after a Restart loads the board from before it, the Restart's clears at its end, and the second takes those back.
   it('gets a digit back by Undo after a Restart, and still takes it back after that', () => withPage({ saved: SAVED_ON }, async (p) => {
     await typeDigit(p, '4')

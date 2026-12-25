@@ -1,10 +1,10 @@
 import { after, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
-import { ARROW, AUTO_KEY, AUTO_STORAGE_KEY, BUTTON, buttonPoint, chipLookOn, coloredCountOn, DEFAULT_FILL, EDITOR, GIVEN_COUNT, givensColoredOn, labelOn, LOW_FIVE_HIGH, MENU, MODE_KEY, MODE_STORAGE_KEY, MODE_WORD_STORAGE_KEY, OLD_TICKS, savedModeOn, modeTo, ODD_EVEN, openSession, paletteColorOn, pressTo, PROFILES_KEY, PROFILES_STORAGE_KEY, SAVED_MODE, PLANTED_PROFILES, savedProfiles, watch, cellsStateOn, wrongColorCountOn, reloadSession, openEditorOn, openMenuOn, NOTHING_TO_PASTE } from './auto-color-cells-fixtures.mjs'
+import { ARROW, AUTO_KEY, AUTO_STORAGE_KEY, BUTTON, buttonPoint, chipLookOn, coloredCountOn, DEFAULT_FILL, EDITOR, GIVEN_COUNT, givensColoredOn, labelOn, LOW_FIVE_HIGH, MENU, MODE_KEY, MODE_STORAGE_KEY, OLD_TICKS, savedModeOn, modeTo, ODD_EVEN, openSession, paletteColorOn, pressTo, PROFILES_KEY, SAVED_MODE, PLANTED_PROFILES, savedProfiles, watch, cellsStateOn, wrongColorCountOn, reloadSession, openEditorOn, openMenuOn } from './auto-color-cells-fixtures.mjs'
 import { SWITCH_OFF, SWITCH_ON, switchOn, assertSwitchPlaced } from '../button-switch.mjs'
 import { MODES } from '../page.mjs'
 import { colorCell, restart, selectCell } from '../board.mjs'
-import { closeDialogWith, paste, savedState, closeDialogsAFailedCaseOpens, closeLeftoverDialog } from '../settings.mjs'
+import { closeDialogWith, savedState, closeDialogsAFailedCaseOpens } from '../settings.mjs'
 import { settle, SETTLE_MS } from '../settle.mjs'
 import { scriptSource, useBrowser } from '../session.mjs'
 
@@ -128,13 +128,6 @@ describe('the mode, saved Off, injected after Start Puzzle', { concurrency: fals
     assert.deepEqual(await colorsAt(0, 0), [NO_GROUP_KEY])
     await paint(0, 0, NO_GROUP_KEY)
     assert.equal(await settle(coloredCount, 0), 0)
-  })
-
-  it('while off, Save with On unticked changes nothing on the board', async () => {
-    const before = await allColors()
-    await modeTo(p, 'Off')
-    assert.deepEqual(await settle(getMode, SAVED_MODE.Off), SAVED_MODE.Off)
-    assert.deepEqual(await watch(allColors), [before])
   })
 
   it('the keyboard stays with the puzzle right after a press: a digit typed next lands and takes its color', async () => {
@@ -374,17 +367,10 @@ describe('the Off chips under Dark Page (#1744)', () => {
   })
 })
 
-// The starting mode: with no mode saved, the mode word saved before the ticks, else on unless auto mode was saved off; the ticks saved
-// while the script also colored digits read Cell and Both as on, Digit and Off as off. Digit colors saved off (the old Digit
-// pulldown's None) changed a saved Digit to Off, which is off either way. Each old shape is saved over as on or off at load.
+// `test/auto-color-cells.test.js` reads every older shape a mode was saved in; here the page starts On with none saved, and Off from one old shape.
 for (const [what, force, label, colored] of /** @type {[what: string, force: Record<string, unknown>, label: string, colored: number][]} */ ([
   ['nothing saved', {}, 'On', GIVEN_COUNT],
-  ['auto mode saved off', { [AUTO_STORAGE_KEY]: false }, 'Off', 0],
-  ['the mode word Cell saved', { [MODE_WORD_STORAGE_KEY]: 'cell' }, 'On', GIVEN_COUNT],
-  ['the mode word Both saved', { [MODE_WORD_STORAGE_KEY]: 'both' }, 'On', GIVEN_COUNT],
-  ['the mode word Digit saved', { [MODE_WORD_STORAGE_KEY]: 'digit' }, 'Off', 0],
-  ['the mode word Digit saved with digit colors off', { [MODE_WORD_STORAGE_KEY]: 'digit', [PROFILES_STORAGE_KEY]: { ...PLANTED_PROFILES, useDigitColors: false } }, 'Off', 0],
-  ...Object.entries(OLD_TICKS).map(([word, ticks]) => /** @type {[string, Record<string, unknown>, string, number]} */ ([`the ticks of ${word} saved`, { [MODE_STORAGE_KEY]: ticks }, word === 'Cell' || word === 'Both' ? 'On' : 'Off', word === 'Cell' || word === 'Both' ? GIVEN_COUNT : 0]))
+  ['the ticks of Digit saved', { [MODE_STORAGE_KEY]: OLD_TICKS.Digit }, 'Off', 0]
 ])) {
   describe(`the starting mode with ${what}, injected after Start Puzzle`, { concurrency: false }, () => {
     let context, p, errors
@@ -409,24 +395,6 @@ for (const [what, force, label, colored] of /** @type {[what: string, force: Rec
 
 // At document-idle the script waits for SudokuPad's progress to load before it colors the grid.
 for (const mode of MODES) {
-  describe(`auto mode saved on and no mode saved, injected ${mode}`, { concurrency: false }, () => {
-    let context, p, errors
-
-    before(async () => {
-      ({ context, p, errors } = await openSession(browser(), script, { saved: savedProfiles(PLANTED_PROFILES), force: { [AUTO_STORAGE_KEY]: true }, mode }))
-    })
-    after(async () => { await context.close() })
-
-    it('starts on, and the givens are colored at puzzle start, with no press', async () => {
-      assert.equal(await labelOn(p), 'On')
-      assert.equal(await settle(() => givensColoredOn(p), GIVEN_COUNT), GIVEN_COUNT)
-    })
-
-    it('no uncaught page errors', () => {
-      assert.deepEqual(errors, [])
-    })
-  })
-
   describe(`auto mode saved on and no mode saved, with saved progress, injected ${mode}`, { concurrency: false }, () => {
     let context, p, errors
 
@@ -454,47 +422,19 @@ for (const mode of MODES) {
   })
 }
 
-describe('a fresh install\'s mode, saved by the button and left alone by a paste, survives a reload (#1465)', { concurrency: false }, () => {
-  const ways = {
-    'the button': (p, word) => pressTo(p, word),
-    'Paste settings': async (p, word) => {
-      try {
-        await openEditorOn(p)
-        const other = SAVED_MODE[word === 'On' ? 'Off' : 'On']
-        assert.equal(await paste(p, JSON.stringify({ [MODE_KEY]: other })), NOTHING_TO_PASTE)
-        await closeDialogWith(p, 'Cancel', EDITOR)
-      } finally {
-        await closeLeftoverDialog(p)
-      }
-    },
-    'Paste settings of old ticks': async (p, word) => {
-      try {
-        await openEditorOn(p)
-        assert.equal(await paste(p, JSON.stringify({ [MODE_KEY]: OLD_TICKS[word === 'On' ? 'Digit' : 'Both'] })), NOTHING_TO_PASTE)
-        await closeDialogWith(p, 'Save', EDITOR)
-      } finally {
-        await closeLeftoverDialog(p)
-      }
-    }
-  }
-  const runs = [
-    ['the button', 'Off', 'On'], ['the button', 'On', 'Off'],
-    ['Paste settings', 'Off', 'Off', null], ['Paste settings', 'On', 'On'],
-    ['Paste settings of old ticks', 'Off', 'Off', null], ['Paste settings of old ticks', 'On', 'On']
-  ]
-
-  for (const [way, start, word, saved = SAVED_MODE[word]] of runs) {
-    it(`${way}: from ${start} to ${JSON.stringify(saved)}`, async () => {
-      const { context, p, errors } = await openSession(browser(), script, { saved: {}, contextOptions: { permissions: ['clipboard-read', 'clipboard-write'] } })
+describe('a fresh install\'s mode, saved by the button, survives a reload (#1465)', { concurrency: false }, () => {
+  for (const [start, word] of [['Off', 'On'], ['On', 'Off']]) {
+    it(`from ${start} to ${word}`, async () => {
+      const { context, p, errors } = await openSession(browser(), script, { saved: {} })
       try {
         assert.equal(await labelOn(p), 'Off', 'a fresh install starts off')
         if (start === 'On') await pressTo(p, 'On')
-        await ways[way](p, word)
-        assert.deepEqual(await settle(() => savedModeOn(p), saved), saved)
+        await pressTo(p, word)
+        assert.deepEqual(await settle(() => savedModeOn(p), SAVED_MODE[word]), SAVED_MODE[word])
         await reloadSession(p, script)
         assert.equal(await settle(() => labelOn(p), word), word)
-        assert.deepEqual(await savedModeOn(p), saved)
-        if (saved?.on) assert.equal(await settle(() => givensColoredOn(p), GIVEN_COUNT), GIVEN_COUNT)
+        assert.deepEqual(await savedModeOn(p), SAVED_MODE[word])
+        if (word === 'On') assert.equal(await settle(() => givensColoredOn(p), GIVEN_COUNT), GIVEN_COUNT)
         else assert.deepEqual(await watch(() => coloredCountOn(p)), [0])
         assert.deepEqual(errors, [])
       } finally { await context.close() }

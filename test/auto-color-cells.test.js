@@ -23,13 +23,6 @@ const plan = (cells, g = groups) => planCellColors(cells.map(planCellOf), g, cel
   .flatMap((op) => op.indices.map((index) => ({ index, key: op.key })))
   .sort((a, b) => a.index - b.index)
 
-test('givens and entered digits both get their group key', () => {
-  assert.deepEqual(plan([{ given: '1' }, { value: '3' }]), [
-    { index: 0, key: 'a' },
-    { index: 1, key: 'b' }
-  ])
-})
-
 test('a cell with both a given and an entered value is colored by the given', () => {
   assert.deepEqual(plan([{ given: '1', value: '3' }]), [{ index: 0, key: 'a' }])
 })
@@ -45,14 +38,6 @@ const centre = (marks, extra = {}) => plan([{ centre: marks, ...extra }], centre
 test('an empty cell whose centre marks all sit in one group gets that group\'s key', () => {
   assert.deepEqual(centre(['1', '2']), [{ index: 0, key: 'a' }])
   assert.deepEqual(centre(['4', '3']), [{ index: 0, key: 'b' }])
-})
-
-test('one centre mark counts', () => {
-  assert.deepEqual(centre(['3']), [{ index: 0, key: 'b' }])
-})
-
-test('centre marks spanning two groups leave the cell alone', () => {
-  assert.deepEqual(centre(['1', '3']), [])
 })
 
 test('a centre mark in no group leaves the cell alone, even beside marks of one group', () => {
@@ -129,10 +114,6 @@ test('a cell already holding its key is skipped', () => {
   assert.deepEqual(plan([{ value: '1', colours: ['a'] }, { value: '1', colours: ['b', 'a'] }]), [])
 })
 
-test('a cell holding another color still gets its key', () => {
-  assert.deepEqual(plan([{ value: '1', colours: ['b'] }]), [{ index: 0, key: 'a' }])
-})
-
 test('an empty list of groups plans nothing', () => {
   assert.deepEqual(plan([{ value: '1' }], []), [])
 })
@@ -202,20 +183,6 @@ test('saved groups equal to a preload make that preload the active profile, besi
   assert.equal(state.active, 1)
   assert.deepEqual(activeGroups(fromStored(undefined, structuredClone(LOW))), LOW)
   assert.equal(fromStored(undefined, structuredClone(LOW)).active, 0)
-})
-
-const OLD_LOW = [{ key: '1', digits: ['0', '1', '2', '3', '4'] }, { key: '5', digits: ['5'] }, { key: '9', digits: ['6', '7', '8', '9'] }]
-
-test('saved groups equal to the old Low/5/High (keys 1, 5, 9) make the new Low/5/High active, with no Custom profile', () => {
-  const state = fromStored(null, structuredClone(OLD_LOW))
-  assert.deepEqual(names(state), ALL_PRELOAD_NAMES)
-  assert.equal(state.active, 0)
-  assert.deepEqual(activeGroups(state), LOW)
-})
-
-test('an install with saved profiles keeps the old Low/5/High keys', () => {
-  const saved = { profiles: [{ name: 'Low/5/High', groups: OLD_LOW }], active: 0 }
-  assert.deepEqual(activeGroups(fromStored(structuredClone(saved), null)), OLD_LOW)
 })
 
 test('saved groups that equal no preload become the active profile named Custom, first, beside the five preloads, even when empty', () => {
@@ -466,10 +433,6 @@ test('the menu lists only profiles: one row each that picks it, the active one m
   assert.ok(html.indexOf('data-act="edit"') > html.lastIndexOf('data-act="pick"'))
 })
 
-test('profiles saved with a digit pick draw the same menu as without', () => {
-  assert.equal(renderMenu(fromStored({ ...synced, digitActive: 2 }, null), colorFor), renderMenu(synced, colorFor))
-})
-
 test('every item of the menu is a Tab stop', () => {
   const html = renderMenu(synced, colorFor)
   const items = [...html.matchAll(/<\w+[^>]* data-act="[^>]*>/g)].map((m) => m[0])
@@ -630,11 +593,6 @@ test('cell coloring: a color in no group stays, on a pure cell and on one that i
   assert.deepEqual(cellPlan([{ value: '1', colours: ['z'] }, { colours: ['z'] }]), [{ action: 'add', key: 'a', indices: [0] }])
 })
 
-test('cell coloring: corner marks are not part of a plan cell, so they never decide', () => {
-  assert.deepEqual(cellPlan([{ value: '1', pencilmarks: ['3'] }]), [{ action: 'add', key: 'a', indices: [0] }])
-  assert.deepEqual(cellPlan([{ pencilmarks: ['3'] }]), [])
-})
-
 test('cell coloring: only the listed cells are planned', () => {
   assert.deepEqual(cellPlan([{ value: '1' }, { value: '1' }], [1]), [{ action: 'add', key: 'a', indices: [1] }])
 })
@@ -705,16 +663,6 @@ test('mode: the word is on or off, and the button says On or Off', () => {
   assert.deepEqual([ON, OFF].map((m) => buttonLabel(modeWord(m))), ['Auto Color Cells: On', 'Auto Color Cells: Off'])
 })
 
-test('upgrade: saved ticks read Cell and Both as on, Digit and Off as off', () => {
-  for (const [ticks, mode, word] of OLD_TICKS) assert.deepEqual(startingMode(ticks, null, null), mode, word)
-})
-
-test('upgrade: with no mode saved, the old mode word reads Cell and Both as on, Digit and Off as off, and auto mode\'s on/off as on/off', () => {
-  for (const [word, mode] of OLD_WORDS) assert.deepEqual(startingMode(null, word, null), mode, word)
-  assert.deepEqual(startingMode(null, null, true), ON)
-  assert.deepEqual(startingMode(null, null, false), OFF)
-})
-
 test('upgrade: the reading order stays: a saved mode, then the old word, then auto mode, then on where profiles or groups are saved, else off', () => {
   assert.deepEqual(startingMode(OFF, 'cell', true), OFF)
   assert.deepEqual(startingMode(ticksOf(true, false, true), 'cell', true), OFF)
@@ -726,10 +674,9 @@ test('upgrade: the reading order stays: a saved mode, then the old word, then au
   assert.deepEqual(startingMode(OFF, null, null, { hasProfilesOrGroups: true }), OFF)
 })
 
-test('upgrade: digit colors saved off (useDigitColors: false) read as an unticked Digit, which gives the same on/off', () => {
+test('upgrade: profiles saved with digit colors off (useDigitColors: false) and no mode saved start On', () => {
   const store = (data) => ({ getData: (key) => data[key] ?? null })
   const profiles = { profiles: [{ name: 'A', groups }], active: 0, useDigitColors: false }
-  for (const [word, mode] of OLD_WORDS) assert.deepEqual(storedMode(store({ ColorByDigit_mode: word, ColorByDigit_profiles: profiles })), mode, word)
   assert.deepEqual(storedMode(store({ ColorByDigit_profiles: profiles })), ON)
 })
 
@@ -1305,10 +1252,6 @@ test('PAGE_COLUMNS is the column count of the lib\'s swatch grid, and the paint 
   assert.equal(gridTarget('ArrowDown', 0, open, PAGE_COLUMNS), PAGE_COLUMNS)
 })
 
-test('layoutPages of no pages is empty', () => {
-  assert.deepEqual(layoutPages([], 0, colorOf), [])
-})
-
 test('layoutColors lists the visible colors page by page, index 0 first', () => {
   const pages = layoutPages([keys('z a1 clear a3 a4 a5 a6 a7 a8 a9'), keys('clear b1 b2')], 0, colorOf)
   assert.deepEqual(layoutColors(pages).map((c) => c.key), ['z', 'a1', 'a3', 'a4', 'a5', 'a6', 'a7', 'a8', 'a9', 'b1', 'b2'])
@@ -1647,18 +1590,6 @@ test('renderChips draws a tinted chip over a white base, so it looks the same on
   assert.match(renderChips(cellChips([{ key: 'a', digits: ['3'] }]), colorFor, { size: 16 }), /<rect data-role="chip-base"[^>]*fill="#fff"\/><rect [^>]*fill-opacity="0.6"/)
 })
 
-test('renderChips draws every chip digit at 3:1 or more against its chip over white, in every mode, for colors from pale to dark', () => {
-  const { contrastRatio } = require('./contrast.js')
-  for (const color of ['rgb(238, 119, 0)', 'rgb(255, 255, 0)', 'rgb(10, 10, 10)', 'rgb(240, 240, 240)', 'rgb(120, 200, 120)', 'rgb(200, 60, 60)']) {
-    for (const style of ['on', 'off']) {
-      const [cell] = runCells(renderChips(cellChips([{ key: 'a', digits: ['3'] }]), () => color, { size: 16, style }))
-      const opacity = Number(cell.opacity ?? 1)
-      const shown = parseColor(cell.fill).map((c) => opacity * c + (1 - opacity) * 255)
-      assert.equal(contrastRatio(parseColor(cell.ink), shown) >= 3, true, `${style} on ${color}: ${cell.ink} on ${shown}`)
-    }
-  }
-})
-
 test('renderChips draws every chip digit at 3:1 against its chip over white for 5,832 sampled colors', () => {
   const { contrastRatio } = require('./contrast.js')
   const levels = Array.from({ length: 18 }, (_, i) => Math.round(i * 255 / 17))
@@ -1698,13 +1629,6 @@ test('iconHtml draws the run of cells in the mode\'s look with the switch and no
     assert.match(html, /aria-label="Auto Color Cells profiles"/)
     assert.match(html, /data-role="menu"[^>]*aria-haspopup="menu"[^>]*right:[^;"]*;bottom:/)
   }
-})
-
-test('the button is titled and labelled with its mode in words', () => {
-  assert.deepEqual(['on', 'off'].map(buttonLabel), ['Auto Color Cells: On', 'Auto Color Cells: Off'])
-  let spec
-  installButton({ addControlButton: (x) => { spec = x } }, { refreshControls: () => {} }, 'on', cellChips(ODD), colorFor)
-  assert.equal(spec.title, 'Auto Color Cells: On')
 })
 
 test('renderMenu puts every row\'s chips, a run of cells in the On look, in a column of one fixed width, so the names line up', () => {

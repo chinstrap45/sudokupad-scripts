@@ -50,9 +50,7 @@ export const OLD_TICKS = {
   Both: { on: true, cell: true, digit: true },
   Off: { on: false, cell: true, digit: false }
 }
-// The mode word saved before the ticks, and auto mode's on/off from before that.
-const MODE_WORD_KEY = 'ColorByDigit_mode'
-export const MODE_WORD_STORAGE_KEY = storedAt(MODE_WORD_KEY)
+// Auto mode's on/off, from before the mode word and the ticks.
 export const AUTO_KEY = 'ColorByDigit_auto'
 export const AUTO_STORAGE_KEY = storedAt(AUTO_KEY)
 export const PLANTED_OFF = { ...savedProfiles(PLANTED_PROFILES), [MODE_STORAGE_KEY]: SAVED_MODE.Off }

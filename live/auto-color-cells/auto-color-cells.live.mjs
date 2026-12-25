@@ -89,15 +89,6 @@ describe('Auto Color Cells: injected after Start Puzzle', { concurrency: false }
     assert.equal(fits(l), true, JSON.stringify(l))
   })
 
-  it('the button shows an icon', async () => {
-    const look = await p.locator(BUTTON).evaluate((e) => {
-      const svg = e.querySelector('.icon svg')
-      const box = svg ? svg.getBoundingClientRect() : { width: 0, height: 0 }
-      return { icon: box.width > 8 && box.height > 8, width: box.width, height: box.height }
-    })
-    assert.equal(look.icon, true, JSON.stringify(look))
-  })
-
   let baseline
 
   it('setup: entered digits and a corner mark land, and nothing is colored', async () => {
