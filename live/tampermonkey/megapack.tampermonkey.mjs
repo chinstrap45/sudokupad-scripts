@@ -7,7 +7,7 @@ import { headerField, headerVersion } from '../../userscript-header.js'
 import { RAW } from '../../site-pages.js'
 import { newPage, gotoPuzzle, startPuzzle } from '../page.mjs'
 import { closeDialogWith, dialogButton, openScriptDialog, openSettings } from '../settings.mjs'
-import { SCRIPTS, UI_TWEAKS_BAR, UI_TWEAKS_DIALOG } from '../scripts.mjs'
+import { SCRIPTS, UI_TWEAKS_DIALOG } from '../scripts.mjs'
 import { middleOf } from '../input.mjs'
 import { settle } from '../settle.mjs'
 import { lmdPage } from '../../test/lmd-page.js'
@@ -16,6 +16,7 @@ import { installedScripts, installScript, launchTampermonkey, serveFiles } from 
 const FILE = 'puzzle-megapack.user.js'
 const MEGAPACK_NAME = "ChinStrap's Puzzle Megapack"
 const DIALOG = '#megapack-dialog'
+const MEGAPACK_BAR = '#sudokupad-scripts-notices [data-script="puzzle-megapack"]'
 const SOURCE = readFileSync(new URL(`../../${FILE}`, import.meta.url), 'utf8')
 const RUN_MS = 10000
 const MARKER = ';((page) => (page.__ran ||= []).push("megapack"))(typeof unsafeWindow === \'undefined\' ? window : unsafeWindow);'
@@ -99,7 +100,6 @@ describe('the Megapack in Tampermonkey', { concurrency: false }, () => {
 
   // Tampermonkey runs a script with grants in a sandbox whose `window` is not the page's, and an event takes no such window as its `view` (#2124).
   it('UI Tweaks\' part: the wheel over the board changes the tool, and Shift+wheel turns nothing off', () => onPuzzlePage(async (p) => {
-    const tool = () => p.evaluate(() => Framework.app.tool)
     await openScriptDialog(p, 'UI Tweaks', UI_TWEAKS_DIALOG)
     await p.locator(`${UI_TWEAKS_DIALOG} input[data-option="wheelMode"]`).check()
     await closeDialogWith(p, 'Save', UI_TWEAKS_DIALOG)
@@ -109,8 +109,8 @@ describe('the Megapack in Tampermonkey', { concurrency: false }, () => {
     await p.mouse.wheel(0, -100)
     await p.keyboard.up('Shift')
     await p.mouse.wheel(0, 100)
-    assert.notEqual(await settle(async () => (await tool()) === 'normal', false).then(tool), 'normal', 'the wheel changed the tool')
-    assert.equal(await p.locator(UI_TWEAKS_BAR).count(), 0, 'no bar says the wheel is off')
+    assert.equal(await settle(async () => (await p.evaluate(() => Framework.app.tool)) !== 'normal', true), true, 'the wheel changed the tool')
+    assert.equal(await p.locator(MEGAPACK_BAR).count(), 0, 'no bar says the wheel is off')
   }))
 
   it('on a stand-in for Logic Masters, the list tools and the preview start, and Puzzle History\'s part raises no error', async () => {
