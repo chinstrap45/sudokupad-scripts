@@ -226,6 +226,10 @@ describe('Text Anywhere\'s background box color and frame', { concurrency: false
     }
     assert.deepEqual(errors, [])
   })
+
+  it('the page raised no error', () => {
+    assert.deepEqual(errors, [])
+  })
 })
 
 describe('Text Anywhere\'s Tint box with Dark Page on', { concurrency: false }, () => {

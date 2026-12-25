@@ -236,6 +236,7 @@ describe('Text Anywhere\'s endings, clicks and cancelled drags', { concurrency: 
       await p.keyboard.up('Shift')
     }
     assert.deepEqual(await textAnywhere.selectedTexts(p), ['Az', 'S'])
+    const savedBefore = await saved()
     const [az, s] = [await textAnywhere.noteInCells(p, 'Az'), await textAnywhere.noteInCells(p, 'S')]
     const [x, y] = await textAnywhere.noteAt(p, A_AT)
     await p.mouse.move(x, y)
@@ -249,6 +250,7 @@ describe('Text Anywhere\'s endings, clicks and cancelled drags', { concurrency: 
     await p.mouse.move(x + 200, y + 100, { steps: 5 })
     await p.mouse.up()
     assert.deepEqual(await textAnywhere.selectedTexts(p), ['Az', 'S'], 'the selection stays')
+    assert.deepEqual(await saved(), savedBefore, 'nothing was saved')
     for (const [text, was] of /** @type {[text: string, was: number[]][]} */ ([['Az', az], ['S', s]])) {
       const now = await textAnywhere.noteInCells(p, text)
       assert.ok(near(now[0], was[0]) && near(now[1], was[1]), `${text} stayed at ${was}, now ${now}`)

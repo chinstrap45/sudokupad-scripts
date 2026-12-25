@@ -184,6 +184,7 @@ describe('Text Anywhere\'s selection', { concurrency: false }, () => {
       assert.equal(Math.abs(moved[0] - MOVE_BY[1] * CELL) <= NEAR_UNITS && Math.abs(moved[1] - MOVE_BY[0] * CELL) <= NEAR_UNITS, true, `${t} moved by ${moved}`)
     }
     assert.deepEqual(after.D, before.D, 'the unselected note stayed')
+    assert.deepEqual(await Promise.all(['A', 'B', 'C'].map(async (t) => (await savedNote(t)).bg)), [true, true, true], 'the moved notes keep their boxes')
     assert.deepEqual(await textAnywhere.selectedTexts(p), ['A', 'B', 'C'], 'the moved notes stay selected')
     await reload()
     assert.deepEqual(await settle(at, after), after)
@@ -212,6 +213,7 @@ describe('Text Anywhere\'s selection', { concurrency: false }, () => {
     assert.equal(await p.locator(DIALOG).count(), 0, 'no question asked')
     assert.deepEqual(await texts(), ['E'])
     assert.deepEqual((await saved()).map((note) => note.text), ['E'])
+    assert.equal(await p.locator(CLEAR_BUTTON).getAttribute('aria-label'), 'Clear all')
   })
 
   it('Clear all with nothing selected asks to clear every note', async () => {
