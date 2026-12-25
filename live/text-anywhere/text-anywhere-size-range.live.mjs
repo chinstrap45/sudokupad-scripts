@@ -56,6 +56,7 @@ describe('Text Anywhere\'s size slider follows the grid\'s size (#2049)', { conc
       for (let i = 0; i < 40; i++) await p.keyboard.press('-')
     })
     assert.ok(four <= nine * WITHIN, `a 4x4's smallest by the - key is ${four}px, a 9x9's ${nine}px`)
+    assert.equal(await p.evaluate((key) => Framework.getData(key), WIDTH_KEY), 1, 'the next note takes the 9x9\'s smallest')
   })
 
   it('a size picked on a 4x4 is saved in 9x9 units: the next 9x9 note is the 9x9\'s smallest, not shrunk below it', async () => {
