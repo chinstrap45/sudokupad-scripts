@@ -141,13 +141,13 @@ export function createMarkTiles (guard, source) {
   // layer's (its strength, one for the whole halo: two halos of different groups that overlap show one even shade) and each group's own. The text is taken out at once.
   // Null with no halo, and a group the layer has no place for has none.
   function readHalo () {
-    const layer = source.halo()
-    if (!layer) return null
+    const haloLayer = source.halo()
+    if (!haloLayer) return null
     /** @type {Record<string, { paint: string, opacity: number }>} */
-    const groups = {}
+    const looks = {}
     let layerOpacity = 1
     for (const id of MARK_GROUPS) {
-      const group = layer.querySelector(`.${id}`)
+      const group = haloLayer.querySelector(`.${id}`)
       if (!group) continue
       const probe = group.appendChild(document.createElementNS(SVG_NS, 'text'))
       const computed = window.getComputedStyle(probe)
@@ -156,11 +156,11 @@ export function createMarkTiles (guard, source) {
       layerOpacity = 1
       for (let at = group.parentElement; at; at = at.parentElement) {
         layerOpacity *= Number(window.getComputedStyle(at).opacity)
-        if (at === layer) break
+        if (at === haloLayer) break
       }
-      groups[id] = { paint, opacity: Number(window.getComputedStyle(group).opacity) }
+      looks[id] = { paint, opacity: Number(window.getComputedStyle(group).opacity) }
     }
-    return { opacity: layerOpacity, groups }
+    return { opacity: layerOpacity, groups: looks }
   }
 
   // Whether the halo differs from the one the copies were made with; each tile's halo groups take its opacity.
@@ -354,15 +354,15 @@ export function createMarkTiles (guard, source) {
    */
   function haloPicture () {
     if (!active || !haloLook) return []
-    const layer = document.createElementNS(SVG_NS, 'g')
-    layer.setAttribute('opacity', String(haloLook.opacity))
+    const all = document.createElementNS(SVG_NS, 'g')
+    all.setAttribute('opacity', String(haloLook.opacity))
     for (const id of HALO_ORDER) {
       if (!haloLook.groups[id]) continue
-      const group = layer.appendChild(document.createElementNS(SVG_NS, 'g'))
+      const group = all.appendChild(document.createElementNS(SVG_NS, 'g'))
       group.setAttribute('opacity', String(haloLook.groups[id].opacity))
       for (const tile of tiles.values()) for (const halo of tile.querySelectorAll(`[data-halo="${id}"] > *`)) group.append(halo.cloneNode(true))
     }
-    return [layer]
+    return [all]
   }
 
   // A page style that changed (Dark Page, a size option, a setting): each kind of mark is read again from its sample, and every copy made again if one differs.

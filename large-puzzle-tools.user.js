@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Large Puzzle Tools
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.1.15
+// @version      0.1.17
 // @author       ChinStrap
 // @description  Turns on SudokuPad's Test Large Puzzle UI, keeps the board in place while it is not zoomed in, and shows a small map of the board while it is.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/large-puzzle-tools.html
@@ -1754,12 +1754,12 @@ ${stack}`;
       return copy;
     }
     function readHalo() {
-      const layer2 = source.halo();
-      if (!layer2) return null;
-      const groups2 = {};
+      const haloLayer = source.halo();
+      if (!haloLayer) return null;
+      const looks = {};
       let layerOpacity = 1;
       for (const id of MARK_GROUPS) {
-        const group = layer2.querySelector(`.${id}`);
+        const group = haloLayer.querySelector(`.${id}`);
         if (!group) continue;
         const probe = group.appendChild(document.createElementNS(SVG_NS, "text"));
         const computed = window.getComputedStyle(probe);
@@ -1768,11 +1768,11 @@ ${stack}`;
         layerOpacity = 1;
         for (let at = group.parentElement; at; at = at.parentElement) {
           layerOpacity *= Number(window.getComputedStyle(at).opacity);
-          if (at === layer2) break;
+          if (at === haloLayer) break;
         }
-        groups2[id] = { paint, opacity: Number(window.getComputedStyle(group).opacity) };
+        looks[id] = { paint, opacity: Number(window.getComputedStyle(group).opacity) };
       }
-      return { opacity: layerOpacity, groups: groups2 };
+      return { opacity: layerOpacity, groups: looks };
     }
     function restyleHalo() {
       const look = readHalo();
@@ -1959,15 +1959,15 @@ ${stack}`;
     }
     function haloPicture() {
       if (!active || !haloLook) return [];
-      const layer2 = document.createElementNS(SVG_NS, "g");
-      layer2.setAttribute("opacity", String(haloLook.opacity));
+      const all = document.createElementNS(SVG_NS, "g");
+      all.setAttribute("opacity", String(haloLook.opacity));
       for (const id of HALO_ORDER) {
         if (!haloLook.groups[id]) continue;
-        const group = layer2.appendChild(document.createElementNS(SVG_NS, "g"));
+        const group = all.appendChild(document.createElementNS(SVG_NS, "g"));
         group.setAttribute("opacity", String(haloLook.groups[id].opacity));
         for (const tile of tiles.values()) for (const halo of tile.querySelectorAll(`[data-halo="${id}"] > *`)) group.append(halo.cloneNode(true));
       }
-      return [layer2];
+      return [all];
     }
     function pageStyleChanged() {
       clearTimeout(timer);
@@ -2078,7 +2078,7 @@ ${stack}`;
   }
 
   // src/large-puzzle-tools/large-puzzle-tools.js
-  var VERSION = "0.1.15";
+  var VERSION = "0.1.17";
   var pageSkips = {};
   var FEATURES = {
     saved: { label: "saved options", needs: { "Framework.getData": "function", "Framework.setData": "function", "Framework.removeData": "function" } },

@@ -12,7 +12,7 @@ import { TILE_CELLS, needsTiles, tileOf, tileKey, tileRect, kindOf } from './mar
 import { SPEED_FIXES, MINIMAP_SIZES, DEFAULT_OPTIONS, OPTION_ROWS, READERS, readOptions, saveOptions, copiedSettings, pastedOptions, sizeText } from './options.js'
 
 // GM_info is absent without Tampermonkey, so the script cannot read @version; keep this equal to it.
-const VERSION = '0.1.15'
+const VERSION = '0.1.17'
 
 // What a feature's failure undoes lives in the page code (page.js), which fills this before the script starts.
 /** @type {Record<string, () => void>} */

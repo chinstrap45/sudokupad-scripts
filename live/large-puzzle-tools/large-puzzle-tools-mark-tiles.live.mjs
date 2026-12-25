@@ -209,8 +209,11 @@ const HALO_STEPS = [
   ...STEPS.slice(0, 6),
   ['a changed halo setting', async (p) => {
     await openScriptDialog(p, 'UI Tweaks', UI_TWEAKS_DIALOG)
-    await p.locator(UI_TWEAKS_HALO).fill('5')
-    await closeDialogWith(p, 'Save', UI_TWEAKS_DIALOG)
+    try {
+      await p.locator(UI_TWEAKS_HALO).fill('5')
+    } finally {
+      await closeDialogWith(p, 'Save', UI_TWEAKS_DIALOG)
+    }
     await p.waitForTimeout(300)
   }],
   // Firefox places a zoomed board at a fraction of a pixel and its two pictures are one pixel apart in size (the pictures look alike); the zoom is Chromium's here.
