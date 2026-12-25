@@ -1,6 +1,6 @@
 import { writeStyle } from '../../lib/basics.js'
 import { actionBarCss, showActionBar } from '../../lib/welcome-bar.js'
-import { answerPending, backupOf, dismissedTime, pendingTime, rememberDismissed, reloadWith, savedText, writeSaved } from './backups.js'
+import { answerPending, backupOf, dismissedTime, markPending, pendingTime, rememberDismissed, reloadWith, savedText, writeSaved } from './backups.js'
 import { progressKey, puzzleCopies, restoreWrites } from './copies.js'
 
 export const RESTORE_BAR_CLASS = 'puzzle-history-restore-bar'
@@ -27,10 +27,12 @@ export function offerRestore (guard, { held }) {
     }
     const key = progressKey(puzzleId)
     const progress = backupOf(key)
-    // A copy loaded from a file is offered over the saved progress SudokuPad holds, until the offer is answered.
+    // A copy whose bar has not been answered (marked below, or by a file load) is offered over the saved progress SudokuPad holds, until it is answered.
     const loaded = progress !== undefined && pendingTime(puzzleId) === progress.time
     const over = savedText(key) !== null
     if (!progress || (over && !loaded) || (!loaded && progress.time <= dismissedTime(key))) return
+    // The bar comes back at every visit until Restore or × answers it, and until then the copy stays as it is: the mark is what keeps the copier off it.
+    if (!loaded) markPending(puzzleId, progress.time)
     const copies = puzzleCopies(backupOf, puzzleId, window.location.href)
     copies.forEach(([copied]) => held.add(copied))
     const release = () => copies.forEach(([copied]) => held.delete(copied))
@@ -54,7 +56,8 @@ export function offerRestore (guard, { held }) {
     })
     // Pressing Restore asks for the copy, so it replaces progress saved by a move made while the bar was up. Notes written since are kept, except over an older save.
     const restoreThis = () => {
-      const writes = restoreWrites(copies, savedText, { replaceNotes: over })
+      // Read again, not the copies of when the bar was made: another page may have restored and played on since, and Restore brings back the newest backup.
+      const writes = restoreWrites(puzzleCopies(backupOf, puzzleId, window.location.href), savedText, { replaceNotes: over })
       if (writeSaved(writes) < writes.length) return bar('Not restored: the browser has no room. Free some space and try again.', 'Retry')
       answerPending(puzzleId)
       reloadWith(writes, held)

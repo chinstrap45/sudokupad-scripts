@@ -7,7 +7,7 @@ const { failEachListener, assertDialogListenersGuarded, openSettingsDialog, thro
 const { fakeStore, quietly } = require('./fake-store.js')
 const { withScript, withoutPath } = require('./unit-start.js')
 const pageGlobals = /** @type {{ Framework?: unknown }} */ (global)
-const { restoredColoring, strippedGivens, isSelectionEntry, replayFromOpening, createModeHistory, withCellProfile, openingDraft, reduceDraft, FEATURES, copiedSettings, READERS, installButton, buttonLabel, colorSteps, planCellColors, groupKeys, isEntryAction, entrySignature, changedIndices, pressedMode, modeWord, startingMode, storedMode, planClear, readCentreMarks, toPlanCell, enteredIndices, setDigitGroup, strokeKey, paintDigit, canonicalGroups, startingBrush, rowAfterKey, gridTarget, normalizeGroups, stateFromStored, withAddedPreloads, copyProfile, renameProfile, deleteProfile, moveProfile, indexAfterDelete, indexAfterMove, setActive, setProfileGroups, activeGroups, cellChips, renderPulldowns, dropIndex, asideOf, planSwitch, profileOfBoard, iconHtml, renderChips, renderProfiles, renderMenu, isVisibleColor, layoutPages, layoutColors, readPalette, PAGE_COLUMNS, initialPage, renderEditor, unreadableSlots, swatchWithKey, STYLE_CSS, PRELOADS, MAX_PROFILES, MAX_NAME_LENGTH } = require('../src/auto-color-cells/auto-color-cells.js')
+const { restoredColoring, strippedGivens, replayFromOpening, createModeHistory, withCellProfile, openingDraft, reduceDraft, FEATURES, copiedSettings, READERS, installButton, buttonLabel, colorSteps, planCellColors, groupKeys, isEntryAction, entrySignature, changedIndices, pressedMode, modeWord, startingMode, storedMode, planClear, readCentreMarks, toPlanCell, enteredIndices, setDigitGroup, strokeKey, paintDigit, canonicalGroups, startingBrush, rowAfterKey, gridTarget, normalizeGroups, stateFromStored, withAddedPreloads, copyProfile, renameProfile, deleteProfile, moveProfile, indexAfterDelete, indexAfterMove, setActive, setProfileGroups, activeGroups, cellChips, renderPulldowns, dropIndex, asideOf, planSwitch, profileOfBoard, iconHtml, renderChips, renderProfiles, renderMenu, isVisibleColor, layoutPages, layoutColors, readPalette, PAGE_COLUMNS, initialPage, renderEditor, unreadableSlots, swatchWithKey, STYLE_CSS, PRELOADS, MAX_PROFILES, MAX_NAME_LENGTH } = require('../src/auto-color-cells/auto-color-cells.js')
 const { parseColor } = require('../lib/color-math.js')
 const { palettePages } = require('../lib/palette.js')
 const { pastedSettings } = require('../lib/settings-dialog.js')
@@ -2211,11 +2211,6 @@ test('replayFromOpening: the coloring, then the selections as they are, and with
   assert.deepEqual(replayFromOpening(coloring, ['up:5/0', 'sl:r1c1/300', 'ud/200', 'sl:r2c2/40'], ['up:5', 'sl:r2c2']), ['gs/542', 'co:5/0', 'ge/0', 'up:5/0', 'sl:r2c2/0'])
   assert.deepEqual(replayFromOpening(coloring, ['sl:r1c1/300', 'ud/200', 'wt/50'], []), ['gs/502', 'co:5/0', 'ge/0', 'wt/50'])
   assert.deepEqual(replayFromOpening([], ['sl:r1c1/300', 'ud/200'], []), ['sl:r1c1/300', 'ud/200'], 'a board with nothing to color')
-})
-
-test('isSelectionEntry: SudokuPad\'s select, deselect, highlight and unpause entries, and no other', () => {
-  for (const entry of ['sl:r1c1/3', 'ds/1', 'ds:r1c1/1', 'hl:r2c2', 'up:5/0']) assert.equal(isSelectionEntry(entry), true, entry)
-  for (const entry of ['vl:4/2', 'co:a/0', 'gs/0', 'ge/0', 'cl:3/1', 'ud/1', 'wt/9']) assert.equal(isSelectionEntry(entry), false, entry)
 })
 
 test('createModeHistory: a step taken back that was never recorded is put back by the Redo that reaches its length', () => {
