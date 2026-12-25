@@ -178,6 +178,7 @@ export function noteSession ({ store, report }) {
     },
     // Whether the store holds these notes and this record, each only when given, as another tab of the puzzle may have written over them. Saved values that cannot be read are the
     // browser's to keep, so they count as held.
+    /** @param {{ notes?: any[], record?: { start: any[], changes: UndoChange[] } }} given */
     holds ({ notes, record }) {
       if (key === null) return true
       try {

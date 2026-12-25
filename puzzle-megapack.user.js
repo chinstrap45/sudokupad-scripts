@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         ChinStrap's Puzzle Megapack
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.1.26
+// @version      0.1.27
 // @author       ChinStrap
 // @description  Every ChinStrap script for SudokuPad, Logic Masters and Penpa+ in one install.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/
@@ -11036,6 +11036,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
       },
       // Whether the store holds these notes and this record, each only when given, as another tab of the puzzle may have written over them. Saved values that cannot be read are the
       // browser's to keep, so they count as held.
+      /** @param {{ notes?: any[], record?: { start: any[], changes: UndoChange[] } }} given */
       holds({ notes, record }) {
         if (key === null) return true;
         try {
@@ -13275,7 +13276,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
   }
 
   // src/text-anywhere/text-anywhere.js
-  var VERSION7 = "0.46.222";
+  var VERSION7 = "0.46.223";
   var pageSkips2 = {};
   var BOARD = { "Framework.getApp": "function", "Framework.app.svgRenderer.getElem": "function", "Framework.app.puzzle": "object", "app.puzzle.on": "function", "app.on": "function" };
   var FEATURES7 = {
@@ -14772,7 +14773,7 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS}`, halo, options[HALO_STRENGTH])}${haloW
   }
 
   // src/puzzle-megapack/puzzle-megapack.js
-  var MEGAPACK_VERSION = "0.1.26";
+  var MEGAPACK_VERSION = "0.1.27";
   var MEGAPACK_NAME = "ChinStrap's Puzzle Megapack";
   var MEGAPACK_ID = "puzzle-megapack";
   setMegapack({ script: MEGAPACK_ID, name: MEGAPACK_NAME, version: MEGAPACK_VERSION });
