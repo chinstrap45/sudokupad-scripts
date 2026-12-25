@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Puzzle History
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.1.92
+// @version      0.1.93
 // @author       ChinStrap
 // @description  A list of the puzzles you have played, with a picture of each board. It keeps a backup of your progress and can restore it when it is lost.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/puzzle-history.html
@@ -1936,6 +1936,7 @@ ${stack}`;
     });
     let shown = [];
     const items = /* @__PURE__ */ new Map();
+    const built = /* @__PURE__ */ new WeakMap();
     const picked = /* @__PURE__ */ new Set();
     let lastPicked;
     const count = element("span", "count", "");
@@ -2053,7 +2054,10 @@ ${stack}`;
         sort.value
       );
       items.clear();
-      shown.forEach((row) => items.set(row, rowElement(now, row, picked, onPick)));
+      shown.forEach((row) => {
+        if (!built.has(row)) built.set(row, rowElement(now, row, picked, onPick));
+        items.set(row, built.get(row));
+      });
       list.replaceChildren(...shown.length > 0 ? items.values() : [emptyElement(counts)]);
       for (const row of picked) if (!shown.includes(row)) picked.delete(row);
       paintPicks();
@@ -2067,8 +2071,9 @@ ${stack}`;
         const next = rowElement(now, row, picked, onPick);
         item.replaceWith(next);
         items.set(row, next);
+        built.set(row, next);
         if (focused) next.querySelector("a").focus();
-      }
+      } else built.delete(row);
       offerFind();
     };
     const due = () => {
@@ -2487,7 +2492,7 @@ ${stack}`;
   }
 
   // src/puzzle-history/puzzle-history.js
-  var VERSION = "0.1.92";
+  var VERSION = "0.1.93";
   var SCRIPT_ID = "puzzle-history";
   var SCRIPT_NAME = "Puzzle History";
   var COPY_EVERY_MS = 6e4;

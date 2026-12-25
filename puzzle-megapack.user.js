@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         ChinStrap's Puzzle Megapack
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.1.19
+// @version      0.1.22
 // @author       ChinStrap
 // @description  Every ChinStrap script for SudokuPad, Logic Masters and Penpa+ in one install.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/
@@ -7548,6 +7548,7 @@ ${stack}`;
   function crossPoint(marksAt, erase, point, cellPx) {
     const hit = lineAtPoint(erase.segments, point, cellPx);
     if (hit !== null) {
+      if (erase.lines.has(hit)) return;
       connectedLine(erase.segments, hit).forEach((segment) => erase.lines.add(segment));
       return;
     }
@@ -8563,7 +8564,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
   }
 
   // src/pen-tool-extras/pen-tool-extras.js
-  var VERSION5 = "1.34.45";
+  var VERSION5 = "1.34.46";
   var PEN_ACTIONS = {
     "ToolPen.tool.actStart": "function",
     "ToolPen.tool.actAdd": "function",
@@ -9445,6 +9446,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
     });
     let shown = [];
     const items = /* @__PURE__ */ new Map();
+    const built = /* @__PURE__ */ new WeakMap();
     const picked = /* @__PURE__ */ new Set();
     let lastPicked;
     const count = element2("span", "count", "");
@@ -9562,7 +9564,10 @@ ${editor} .${prefix}divider { margin-left: 0; }
         sort.value
       );
       items.clear();
-      shown.forEach((row) => items.set(row, rowElement(now, row, picked, onPick)));
+      shown.forEach((row) => {
+        if (!built.has(row)) built.set(row, rowElement(now, row, picked, onPick));
+        items.set(row, built.get(row));
+      });
       list.replaceChildren(...shown.length > 0 ? items.values() : [emptyElement(counts)]);
       for (const row of picked) if (!shown.includes(row)) picked.delete(row);
       paintPicks();
@@ -9576,8 +9581,9 @@ ${editor} .${prefix}divider { margin-left: 0; }
         const next = rowElement(now, row, picked, onPick);
         item.replaceWith(next);
         items.set(row, next);
+        built.set(row, next);
         if (focused) next.querySelector("a").focus();
-      }
+      } else built.delete(row);
       offerFind();
     };
     const due = () => {
@@ -9996,7 +10002,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
   }
 
   // src/puzzle-history/puzzle-history.js
-  var VERSION6 = "0.1.92";
+  var VERSION6 = "0.1.93";
   var SCRIPT_ID6 = "puzzle-history";
   var SCRIPT_NAME6 = "Puzzle History";
   var COPY_EVERY_MS = 6e4;
@@ -14010,7 +14016,7 @@ ${selectors.join(", ")} { stroke-width: ${size + weight}px !important; }` : "";
         const entries = haloCopies.get(id) ?? /* @__PURE__ */ new Map();
         haloCopies.set(id, entries);
         for (const text of gone) dropCopies(entries, text);
-        for (const [text, copy] of copies) {
+        for (const [text, copy] of [...copies].reverse()) {
           const old = entries.get(text);
           if (!copy) {
             dropCopies(entries, text);
@@ -14546,7 +14552,7 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS}`, halo, options[HALO_STRENGTH])}${haloW
   }
 
   // src/ui-tweaks/ui-tweaks.js
-  var VERSION8 = "0.1.182";
+  var VERSION8 = "0.1.183";
   var pageSkips3 = {};
   var FEATURES8 = {
     saved: { label: "saved options", needs: { "Framework.getData": "function" } },
@@ -14729,7 +14735,7 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS}`, halo, options[HALO_STRENGTH])}${haloW
   }
 
   // src/puzzle-megapack/puzzle-megapack.js
-  var MEGAPACK_VERSION = "0.1.19";
+  var MEGAPACK_VERSION = "0.1.22";
   var MEGAPACK_NAME = "ChinStrap's Puzzle Megapack";
   var MEGAPACK_ID = "puzzle-megapack";
   setMegapack({ script: MEGAPACK_ID, name: MEGAPACK_NAME, version: MEGAPACK_VERSION });
