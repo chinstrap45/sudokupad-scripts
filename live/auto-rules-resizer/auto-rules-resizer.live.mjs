@@ -1468,6 +1468,38 @@ describe('sizing kept per puzzle', { concurrency: false }, () => {
     }
   })
 
+  it('three clicks on the large A with the mouse still keep the bar under it (#2044)', async () => {
+    const plain = await startedFont(null, MID_RULES)
+    try {
+      await hoverPane(plain.p)
+      await plain.p.locator(FONT_BAR).waitFor({ state: 'visible' })
+      const box = await plain.p.locator(FONT_BUTTON(1)).boundingBox()
+      for (let i = 1; i <= 3; i++) {
+        await plain.p.mouse.click(box.x + box.width / 2, box.y + box.height / 2)
+        assert.equal(await settle(() => fontPx(plain.p), plain.font + i), plain.font + i, `click ${i} took a step`)
+      }
+      assert.deepEqual(await plain.p.locator(FONT_BUTTON(1)).boundingBox(), box, 'the button stayed where the mouse is')
+    } finally {
+      await plain.context.close()
+    }
+  })
+
+  it('a new puzzle places the bar at the box even while the mouse is over it (#2044)', async () => {
+    const plain = await startedFont(null, RULES)
+    try {
+      await hoverPane(plain.p)
+      await plain.p.locator(FONT_BAR).waitFor({ state: 'visible' })
+      const box = await plain.p.locator(FONT_BUTTON(-1)).boundingBox()
+      for (let i = 0; i < 3; i++) await plain.p.mouse.click(box.x + box.width / 2, box.y + box.height / 2)
+      await settle(() => fontPx(plain.p), plain.font - 3)
+      assert.notEqual(await barTop(plain.p), await paneTop(plain.p), 'the bar was kept off the box')
+      await openInPlace(plain.p, new URL(plain.p.url()).pathname.slice(1), 'resizer-sizing-b')
+      assert.equal(await settle(async () => (await barTop(plain.p)) === (await paneTop(plain.p)), true), true, 'the bar is at the box for the new puzzle')
+    } finally {
+      await plain.context.close()
+    }
+  })
+
   it('a window resize places the bar at the box even while the mouse is over it (#2044)', async () => {
     const plain = await startedFont(null, RULES)
     try {

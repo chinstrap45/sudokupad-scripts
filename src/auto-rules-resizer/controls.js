@@ -87,7 +87,6 @@ function showControls (on) {
   document.body.classList.toggle(SHOWN_CLASS, on)
 }
 
-// `onLeaveBar` runs when the pointer is next over anything but the font bar, or out of the window.
 /**
  * @param {Pick<Document, 'body' | 'addEventListener'>} doc
  * @param {() => unknown} [onLeaveBar]

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Auto Rules Resizer
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.7.158
+// @version      0.7.159
 // @author       ChinStrap
 // @description  Makes room for a puzzle's rules in landscape before it shrinks their text. You can also resize them by hand.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/auto-rules-resizer.html
@@ -2240,10 +2240,7 @@ ${stack}`;
           changeSizing("fontOffsetPx", (px) => px + step, false);
         }),
         () => rulesFit.run(() => saveCurrent("fontOffsetPx")),
-        (step) => rulesFit.run(() => {
-          barKept = true;
-          changeSizing("fontOffsetPx", (px) => px + step);
-        })
+        (step) => rulesFit.run(() => changeSizing("fontOffsetPx", (px) => px + step))
       );
       for (const corner of RULES_CORNERS) installCorner(corner, cornerHandlers(corner));
       watchHover(document, () => {
@@ -2275,7 +2272,7 @@ ${stack}`;
   }
 
   // src/auto-rules-resizer/auto-rules-resizer.js
-  var VERSION = "0.7.158";
+  var VERSION = "0.7.159";
   var SCRIPT_ID = "auto-rules-resizer";
   var SCRIPT_NAME = "Auto Rules Resizer";
   var FEATURES = {

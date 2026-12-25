@@ -59,7 +59,7 @@ export function runPage (guard, script) {
   /** @type {{ puzzle: string | null, wanted: Sizing, applied: Sizing }} */
   let sizing = { puzzle: null, wanted: noSizing(), applied: noSizing() }
   let adopted = false
-  // Set by a step of the A buttons: the fit then leaves the bar under the pointer until the pointer leaves it, a resize or a new puzzle.
+  // Set by a pointer step of the A buttons (a key's step moves no pointer): the fit then leaves the bar under the pointer until the pointer leaves it, a resize or a new puzzle.
   let barKept = false
   function currentSizing () {
     const puzzle = currentPuzzleKey()
@@ -219,10 +219,7 @@ export function runPage (guard, script) {
         changeSizing('fontOffsetPx', (/** @type {number} */ px) => px + step, false)
       }),
       () => rulesFit.run(() => saveCurrent('fontOffsetPx')),
-      (/** @type {number} */ step) => rulesFit.run(() => {
-        barKept = true
-        changeSizing('fontOffsetPx', (/** @type {number} */ px) => px + step)
-      })
+      (/** @type {number} */ step) => rulesFit.run(() => changeSizing('fontOffsetPx', (/** @type {number} */ px) => px + step))
     )
     for (const corner of RULES_CORNERS) installCorner(corner, cornerHandlers(corner))
     watchHover(document, () => {
