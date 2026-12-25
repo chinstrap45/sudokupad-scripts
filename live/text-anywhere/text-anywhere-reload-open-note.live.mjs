@@ -5,7 +5,7 @@ import * as textAnywhere from './text-anywhere-fixtures.mjs'
 import { flushSave } from '../all-scripts.mjs'
 import { settle } from '../settle.mjs'
 import { useBrowser } from '../session.mjs'
-import { clickAt, typeText } from '../board.mjs'
+import { clickAt, restart, typeText } from '../board.mjs'
 
 const { TEXT_BOX } = textAnywhere
 const FIRST_AT = [2.5, 2.5]
@@ -50,6 +50,20 @@ describe('Text Anywhere: a reload with a note open (#1980)', { concurrency: fals
     await redo()
     assert.deepEqual(await shown(['one', 'two', 'three']), ['one', 'two', 'three'], 'and the second')
   })
+
+  for (const delay of [0, 120, 400]) {
+    it(`a reload ${delay} ms after a note is placed keeps it, and Undo takes it back (#2024)`, async () => {
+      await restart(p)
+      await textAnywhere.forgetNotes(p)
+      await reload()
+      await typeText(p, FIRST_AT, 'quick')
+      await p.waitForTimeout(delay)
+      await reload()
+      assert.deepEqual(await textAnywhere.texts(p), ['quick'])
+      await undo()
+      assert.deepEqual(await shown([]), [], 'Undo takes it back')
+    })
+  }
 
   it('leaves no page error', () => assert.deepEqual(errors, []))
 })
