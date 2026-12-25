@@ -1869,6 +1869,24 @@ describe('an older tab keeps what a newer tab saved', { concurrency: false }, ()
 
 // #2032: the limits dialog saves only the limit changed in its tab.
 describe('the limits dialog in an older tab keeps the limit a newer tab saved (#2032)', { concurrency: false }, () => {
+  it('Restore defaults and Save still clear a limit the newer tab saved', async () => {
+    const { context, p: older, errors } = await rulesPage(LANDSCAPE)
+    try {
+      await inject(older)
+      const { p: newer } = await addPage(context, [])
+      await inject(newer)
+      await openScriptDialog(newer, 'Auto Rules Resizer', MAX_WIDTH_INPUT)
+      await newer.locator(MAX_WIDTH_INPUT).fill('640')
+      await closeDialogWith(newer, 'Save', MAX_WIDTH_INPUT)
+      await openScriptDialog(older, 'Auto Rules Resizer', MAX_WIDTH_INPUT)
+      await dialogButton(older, 'Restore defaults').click()
+      await closeDialogWith(older, 'Save', MAX_WIDTH_INPUT)
+      assert.equal(await older.evaluate((key) => Framework.getData(key), MAX_WIDTH_KEY), null)
+      assert.deepEqual(errors, [])
+    } finally {
+      await context.close()
+    }
+  })
   it('a Save of the max height keeps the max width the newer tab saved', async () => {
     const { context, p: older, errors } = await rulesPage(LANDSCAPE)
     try {

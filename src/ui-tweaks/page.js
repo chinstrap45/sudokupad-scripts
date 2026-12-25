@@ -194,7 +194,7 @@ export function runPage (guard, { version: scriptVersion, skips }) {
       bodyId: DIALOG_ID,
       styleId: DIALOG_STYLE_ID,
       css: DIALOG_CSS,
-      changed: () => changedRows(OPTION_ROWS, draft, options).length > 0 || pagesChanged(),
+      changed: () => changedRows(OPTION_ROWS, draft, options).length > 0 || restored.size > 0 || pagesChanged(),
       centerOverBoard: false,
       snapshot: snapshotSave,
       feature: settingsEntry,

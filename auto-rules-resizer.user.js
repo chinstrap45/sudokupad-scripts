@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Auto Rules Resizer
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.7.154
+// @version      0.7.155
 // @author       ChinStrap
 // @description  Makes room for a puzzle's rules in landscape before it shrinks their text. You can also resize them by hand.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/auto-rules-resizer.html
@@ -1571,14 +1571,13 @@ ${stack}`;
     const dragging = Boolean(applied.w || applied.h);
     const sideways = Boolean(applied.w && !applied.h);
     const autoFontUndragged = fontPx - appliedOffset;
-    const pickedRoom = dragging ? rules.offsetHeight : autoRoom;
-    let autoRoomHeight = pickedRoom;
+    const startRoom = dragging ? rules.offsetHeight : autoRoom;
+    let autoRoomHeight = startRoom;
     if (dragging && appliedOffset !== 0) {
       rules.style.fontSize = `${autoFontUndragged}px`;
       autoRoomHeight = rules.offsetHeight;
       rules.style.fontSize = `${fontPx}px`;
     }
-    const startRoom = sideways ? pickedRoom : autoRoomHeight;
     const sized = draggedPane({ width, room: startRoom, box: applied, scale });
     const held = Math.max(0, Math.round((sized.room - startRoom) * scale - applied.h));
     if (applied.h < 0 && held) applied = { ...applied, h: applied.h + held, y: applied.y - Math.min(held, Math.max(0, applied.y)) };
@@ -2013,7 +2012,7 @@ ${stack}`;
         version: scriptVersion,
         off: guard.off,
         bodyId: DIALOG_ID,
-        changed: () => changedRows(LIMITS, typedLimits(), state.limits).length > 0,
+        changed: () => changedRows(LIMITS, typedLimits(), state.limits).length > 0 || restored.size > 0,
         snapshot: snapshotSave,
         feature: settingsEntry,
         // Restore defaults edits the draft like the other scripts'; resetting this puzzle's size is its own button, and acts at once.
@@ -2257,7 +2256,7 @@ ${stack}`;
   }
 
   // src/auto-rules-resizer/auto-rules-resizer.js
-  var VERSION = "0.7.154";
+  var VERSION = "0.7.155";
   var SCRIPT_ID = "auto-rules-resizer";
   var SCRIPT_NAME = "Auto Rules Resizer";
   var FEATURES = {

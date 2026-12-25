@@ -172,15 +172,13 @@ function fitRulesPane ({ rules, container, controls, getStyle, viewport, pageTop
   const dragging = Boolean(applied.w || applied.h)
   const sideways = Boolean(applied.w && !applied.h)
   const autoFontUndragged = fontPx - appliedOffset
-  const pickedRoom = dragging ? rules.offsetHeight : autoRoom
-  let autoRoomHeight = pickedRoom
+  const startRoom = dragging ? rules.offsetHeight : autoRoom
+  let autoRoomHeight = startRoom
   if (dragging && appliedOffset !== 0) {
     rules.style.fontSize = `${autoFontUndragged}px`
     autoRoomHeight = rules.offsetHeight
     rules.style.fontSize = `${fontPx}px`
   }
-  // A sideways drag keeps the height the pane has.
-  const startRoom = sideways ? pickedRoom : autoRoomHeight
   const sized = draggedPane({ width, room: startRoom, box: applied, scale })
   // The floor holds the pane taller than a stored shrink asks once a smaller font (the small A) has shortened the fitted pane the shrink is taken from; the column moves only by what the pane gave up, or it ends below the window's bottom.
   const held = Math.max(0, Math.round((sized.room - startRoom) * scale - applied.h))

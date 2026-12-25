@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         ChinStrap's Puzzle Megapack
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.1.51
+// @version      0.1.52
 // @author       ChinStrap
 // @description  Every ChinStrap script for SudokuPad, Logic Masters and Penpa+ in one install.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/
@@ -2516,7 +2516,7 @@ ${stack}`;
         bodyId: DIALOG_ID,
         styleId: DIALOG_STYLE_ID6,
         css: DIALOG_CSS,
-        changed: () => changedRows(SETTING_ROWS, draft, savedSettings).length > 0,
+        changed: () => changedRows(SETTING_ROWS, draft, savedSettings).length > 0 || restored.size > 0,
         onClosed: restoreSaved,
         snapshot: snapshotSave3,
         feature: settingsEntry,
@@ -2806,7 +2806,7 @@ ${stack}`;
   }
 
   // src/adjustable-grid-labels/adjustable-grid-labels.js
-  var VERSION = "0.8.108";
+  var VERSION = "0.8.109";
   var SCRIPT_ID = "adjustable-grid-labels";
   var pageSkips = {};
   var FEATURES = {
@@ -5027,14 +5027,13 @@ ${stack}`;
     const dragging = Boolean(applied.w || applied.h);
     const sideways = Boolean(applied.w && !applied.h);
     const autoFontUndragged = fontPx - appliedOffset;
-    const pickedRoom = dragging ? rules.offsetHeight : autoRoom;
-    let autoRoomHeight = pickedRoom;
+    const startRoom = dragging ? rules.offsetHeight : autoRoom;
+    let autoRoomHeight = startRoom;
     if (dragging && appliedOffset !== 0) {
       rules.style.fontSize = `${autoFontUndragged}px`;
       autoRoomHeight = rules.offsetHeight;
       rules.style.fontSize = `${fontPx}px`;
     }
-    const startRoom = sideways ? pickedRoom : autoRoomHeight;
     const sized = draggedPane({ width, room: startRoom, box: applied, scale });
     const held = Math.max(0, Math.round((sized.room - startRoom) * scale - applied.h));
     if (applied.h < 0 && held) applied = { ...applied, h: applied.h + held, y: applied.y - Math.min(held, Math.max(0, applied.y)) };
@@ -5466,7 +5465,7 @@ ${stack}`;
         version: scriptVersion,
         off: guard.off,
         bodyId: DIALOG_ID8,
-        changed: () => changedRows(LIMITS, typedLimits(), state.limits).length > 0,
+        changed: () => changedRows(LIMITS, typedLimits(), state.limits).length > 0 || restored.size > 0,
         snapshot: snapshotSave3,
         feature: settingsEntry,
         // Restore defaults edits the draft like the other scripts'; resetting this puzzle's size is its own button, and acts at once.
@@ -5710,7 +5709,7 @@ ${stack}`;
   }
 
   // src/auto-rules-resizer/auto-rules-resizer.js
-  var VERSION3 = "0.7.154";
+  var VERSION3 = "0.7.155";
   var SCRIPT_ID3 = "auto-rules-resizer";
   var SCRIPT_NAME3 = "Auto Rules Resizer";
   var FEATURES3 = {
@@ -15384,7 +15383,7 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS2}`, halo, options[HALO_STRENGTH])}${halo
         bodyId: DIALOG_ID6,
         styleId: DIALOG_STYLE_ID5,
         css: DIALOG_CSS5,
-        changed: () => changedRows(OPTION_ROWS2, draft, options).length > 0 || pagesChanged(),
+        changed: () => changedRows(OPTION_ROWS2, draft, options).length > 0 || restored.size > 0 || pagesChanged(),
         centerOverBoard: false,
         snapshot: snapshotSave3,
         feature: settingsEntry,
@@ -15564,7 +15563,7 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS2}`, halo, options[HALO_STRENGTH])}${halo
   }
 
   // src/ui-tweaks/ui-tweaks.js
-  var VERSION9 = "0.1.190";
+  var VERSION9 = "0.1.191";
   var pageSkips4 = {};
   var FEATURES9 = {
     saved: { label: "saved options", needs: { "Framework.getData": "function" } },
@@ -15734,7 +15733,7 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS2}`, halo, options[HALO_STRENGTH])}${halo
   }
 
   // src/puzzle-megapack/puzzle-megapack.js
-  var MEGAPACK_VERSION = "0.1.51";
+  var MEGAPACK_VERSION = "0.1.52";
   var MEGAPACK_NAME = "ChinStrap's Puzzle Megapack";
   var MEGAPACK_ID = "puzzle-megapack";
   setMegapack({ script: MEGAPACK_ID, name: MEGAPACK_NAME, version: MEGAPACK_VERSION });

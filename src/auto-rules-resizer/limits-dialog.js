@@ -82,7 +82,7 @@ function createLimitsDialog ({ guard, state, rulesFit, savedMaxSize, settingsEnt
       version: scriptVersion,
       off: guard.off,
       bodyId: DIALOG_ID,
-      changed: () => changedRows(LIMITS, typedLimits(), state.limits).length > 0,
+      changed: () => changedRows(LIMITS, typedLimits(), state.limits).length > 0 || restored.size > 0,
       snapshot: snapshotSave,
       feature: settingsEntry,
       // Restore defaults edits the draft like the other scripts'; resetting this puzzle's size is its own button, and acts at once.

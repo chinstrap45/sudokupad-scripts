@@ -509,7 +509,7 @@ export function runPage (guard, { version: scriptVersion, skips }) {
       bodyId: DIALOG_ID,
       styleId: DIALOG_STYLE_ID,
       css: DIALOG_CSS,
-      changed: () => changedRows(SETTING_ROWS, draft, savedSettings).length > 0,
+      changed: () => changedRows(SETTING_ROWS, draft, savedSettings).length > 0 || restored.size > 0,
       onClosed: restoreSaved,
       snapshot: snapshotSave,
       feature: settingsEntry,
