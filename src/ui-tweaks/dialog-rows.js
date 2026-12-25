@@ -68,7 +68,7 @@ const BOARD_TEXT_ROWS = sectionTitle('Board text') + `<div class="${CLASS_PREFIX
 // The pages live in SudokuPad's own saved palette, not in UI Tweaks' options; the dialog drafts them beside the options.
 const COLOR_PAGE_ROWS = sectionTitle('Color pages') + `<div class="${CLASS_PREFIX}option">` +
   '<button type="button" data-color-page="add">Add color page</button> <button type="button" data-color-page="remove">Remove last added page</button>' +
-  "<small>A page of nine more cell colors, after SudokuPad's three. Recolor a page with SudokuPad's Alt edit mode.</small></div>"
+  "<small>A page of nine more cell colors, after SudokuPad's three. Recolor a page with SudokuPad's Alt edit mode. Cells painted from a removed page turn gray, and adding the page again brings back its standard colors.</small></div>"
 
 export const dialogBody = () => layout(
   SWITCH_ROWS_TITLE + OPTIONS.filter((option) => option !== MINIMAP_OPTION).map(optionRow).join('') + MINIMAP_ROWS,

@@ -102,7 +102,7 @@ Three checks load a script another way, each because no time `live/session.mjs` 
 `npm run look -- <flags>` (`live/look.mjs`) is for a one-off look that would otherwise be a scratch Playwright script: it opens the
 recorded SudokuPad as a suite does (`openWith`: the scripts are injected after Start Puzzle), runs each chosen script's `ready` from
 `live/scripts.mjs` (the page a suite tests: Pen Tool Extras turns the pen tool on, UI Tweaks the letter tool, Auto Rules Resizer gives the puzzle
-sample rules by "Tester"), selects a tool, then runs a snippet and/or takes a screenshot. It is not a check: `npm test` and `land.testcmd` never run it.
+sample rules by "Tester"), selects a tool, then runs a snippet and/or takes a screenshot. It is not a check: `npm test` never runs it.
 
 | Flag | Meaning |
 | --- | --- |
@@ -273,7 +273,7 @@ instead of waiting for Start Puzzle (#1212, `docs/research/sudokupad-already-sol
 
 `npm run test:fuzz` (#593, from #590) tries to break the SudokuPad scripts with random sequences of what a user does, on real SudokuPad
 (`live/fuzz/`): fast-check generates a list of actions, each list runs on a page of its own with every script installed the way a userscript
-manager does, and the run fails on a crash signal. It runs for 2 minutes. It is not in `npm test`, `npm run test:live` or `land.testcmd`.
+manager does, and the run fails on a crash signal. It runs for 2 minutes. It is not in `npm test` or `npm run test:live`.
 
 The time limit can fire while a list is still running: `fuzz` returns only once that list's page is closed, and a page is
 closed with its routes dropped first (`closeRouted` in `live/cache.mjs`), since a route still in flight would otherwise end
@@ -511,8 +511,6 @@ A run with `XDG_CACHE_HOME` set moves the recording and Playwright's browser loo
 - **A night that cannot be called green** files one issue titled "Watch did not run in Chrome: the live suite could not be checked" (or "in Firefox") and exits 1, so the night is red in Actions too. It files no second one while one is open: a later cause is a comment on it. It does not claim SudokuPad broke. That is a run that cannot reach the checks (no Chromium, a failed recording, a version
   that could not be read); a suite that exited 0 having run no tests (`testsRan` reads the TAP summary: no summary or `# tests 0`); and a **skipped night**: the run before this one (read with `gh run list`, which is why the workflow has `actions: read`) started more than 36 hours ago (`MISSED_NIGHT_MS`),
   so GitHub never started one. A run that never started cannot say so itself, so the next night's run does, and still runs the suite. A `gh run list` that fails or gives a time that does not parse is the same issue (a skipped night cannot be ruled out), and the suite still runs. A workflow step before the watch that fails (`npm ci`, a browser install) files the same issue from the workflow.
-
-**Failure evidence** (#1211): the watch sets `LIVE_EVIDENCE_DIR`, and a file that uses `live/evidence.mjs` (`attacks-display.live.mjs`) saves a screenshot and a Playwright trace (`<test name>.png`, `<test name>.zip`; open the zip with `npx playwright show-trace`) there for each test that fails. The trace has screenshots and the actions, no page snapshots or sources. The harness serves SudokuPad from its recording with `route.fulfill`, and Playwright records each such call with its body, so `evidence.mjs` rewrites the saved zip with every recorded body emptied (the call, its status and headers stay) and deletes the zip, saying so on stderr, when it cannot or finds no `trace.trace` to scrub (#1318). `live/evidence-trace.live.mjs` witnesses it on a real trace of a replayed recording. SudokuPad's files stay out of the artifact; the trace still names the elements an action touched. `watch.yml` uploads the folder as the `live-evidence` artifact (`live-evidence-firefox` from the Firefox job) (14 days), also after a red watch. With the variable unset nothing is traced.
 
 It runs nightly on GitHub Actions (`.github/workflows/watch.yml`, 06:17 UTC, though GitHub often starts it hours late; `workflow_dispatch` runs it by hand), 120 minutes at most. The recording never goes in the repo, an artifact or the Actions cache.
 

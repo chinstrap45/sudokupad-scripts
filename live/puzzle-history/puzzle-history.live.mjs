@@ -1081,7 +1081,7 @@ describe('Puzzle History: board pictures', { concurrency: 3 }, () => {
     const bar = p.locator('.puzzle-history-full-bar')
     await bar.waitFor()
     assert.equal(await bar.count(), 1)
-    assert.match(await bar.textContent(), /no longer being backed up.*Remove old puzzles in Puzzle History/)
+    assert.match(await bar.textContent(), /no longer being backed up.*Save older puzzles to a file, then remove them in Puzzle History/)
     assert.deepEqual(await held(), before)
     await bar.getByRole('button', { name: 'Open Puzzle History' }).click()
     assert.match(await p.locator(`${PUZZLE_HISTORY_DIALOG} .puzzle-history-storage`).textContent(), /no longer being backed up/)

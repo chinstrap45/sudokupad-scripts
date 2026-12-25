@@ -666,7 +666,7 @@ test('a Darker page preset the palette lacks, or an unknown one, throws', () => 
   assert.throws(() => noteColorSet('nope', [], () => undefined, () => undefined), /not a preset/)
 })
 
-test('Copy settings holds the colors, size, opacity, their slider boxes, outline, box color, frame and font, defaults included, and no notes, color pick or background', () => {
+test('Copy settings holds the colors, size, opacity, their slider boxes, outline, box color, box border and font, defaults included, and no notes, color pick or background', () => {
   const copied = JSON.parse(copiedSettings(fakeStore({ [COLORS_KEY]: hexes('#112233'), [WIDTH_KEY]: 3.5, [OPACITY_KEY]: 55, [OUTLINE_KEY]: 'thin', [BOX_KEY]: 'tint', [FRAME_KEY]: true, [FONT_KEY]: 'fixed', [COLOR_KEY]: 4, [NOTES_PREFIX + 'x']: [] })))
   assert.deepEqual(copied, { [COLORS_KEY]: hexes('#112233'), [WIDTH_KEY]: 3.5, [OPACITY_KEY]: 55, [SIZE_SHOWN_KEY]: true, [OPACITY_SHOWN_KEY]: true, [OUTLINE_KEY]: 'thin', [BOX_KEY]: 'tint', [FRAME_KEY]: true, [FONT_KEY]: 'fixed' })
 })
@@ -682,7 +682,7 @@ test('the looks table is the one list behind Paste and Copy: every row reads and
   for (const key of tableKeys(LOOKS)) assert.ok(key in READERS, key)
 })
 
-test('a pasted size or opacity that is off its slider is skipped, and a pasted outline, box color, frame or font that is invalid is read as its default', () => {
+test('a pasted size or opacity that is off its slider is skipped, and a pasted outline, box color, box border or font that is invalid is read as its default', () => {
   const readers = pasteReaders(LOOKS)
   assert.equal(readers[WIDTH_KEY](3.5), 3.5)
   assert.equal(readers[WIDTH_KEY](999), undefined)
@@ -828,7 +828,7 @@ test('the yellow keeps every one of SudokuPad\'s nine colors about as readable a
   }
 })
 
-test('the frame setting is on only for true, and a frame is a thin light gray ring round a boxed note and nothing otherwise', () => {
+test('the box border setting is on only for true, and a box border is a thin light gray ring round a boxed note and nothing otherwise', () => {
   assert.deepEqual([true, false, undefined, null, 1, 'true'].map(readFrame), [true, false, false, false, false, false])
   assert.equal(frameShadow(false), 'none')
   assert.equal(frameShadow(true), `0 0 0 var(--text-anywhere-px, 1px) ${FRAME_COLOR}`)
@@ -842,7 +842,7 @@ test('Paste settings returns the colors, size and opacity, ignores other scripts
   assert.deepEqual(readPaste(JSON.stringify({ [COLORS_KEY]: {} })), { values: {}, skipped: 1 }, 'colors with no color in them')
 })
 
-test('Paste settings returns the box color and the frame, and an invalid value reads as Page and as off', () => {
+test('Paste settings returns the box color and the box border, and an invalid value reads as Page and as off', () => {
   assert.deepEqual(readPaste(JSON.stringify({ [BOX_KEY]: 'yellow', [FRAME_KEY]: true })), { values: { [BOX_KEY]: 'yellow', [FRAME_KEY]: true }, skipped: 0 })
   assert.deepEqual(readPaste(JSON.stringify({ [BOX_KEY]: '#00FF00' })).values, { [BOX_KEY]: '#00ff00' })
   assert.deepEqual(readPaste(JSON.stringify({ [BOX_KEY]: 'plaid', [FRAME_KEY]: 'yes' })), { values: { [BOX_KEY]: 'page', [FRAME_KEY]: false }, skipped: 0 })
@@ -2111,7 +2111,7 @@ test('noteStyle takes the halo from the outline it is given: none pads nothing, 
   assert.equal(styled({}, { ...LOOK, outline: 'thin' }).left, `${100 - OUTLINE_EM.thin * 20 * 2}px`)
 })
 
-test('noteStyle for a note with a background: box pad, radius, fill and frame, and no halo whatever the outline', () => {
+test('noteStyle for a note with a background: box pad, radius, fill and box border, and no halo whatever the outline', () => {
   const style = styled({ bg: true }, { outline: 'medium', boxColor: BOX_YELLOW, frame: true })
   assert.equal(style.padding, '6px 14px')
   assert.equal(style.left, `${100 - 0.35 * 20 * 2}px`)

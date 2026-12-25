@@ -32,15 +32,15 @@ function currentPage () {
   return Math.max(0, penPageOf(selectedPen()))
 }
 
-// As SudokuPad's color tool does for its pages, each button keeps its `data-key` and takes the pen's character as its `data-value` (and title), since the button press and the
-// selection both read `data-value`. Button 0 is not a pen.
+// As SudokuPad's color tool does for its pages, each button keeps its `data-key` and takes the pen's character as its `data-value`, since the button press and the
+// selection both read `data-value`; its title is its key, since the pen's own character means nothing to a player. Button 0 is not a pen.
 export function setPadPage (page) {
   document.querySelectorAll('.controls-input button[data-key]').forEach((/** @type {HTMLElement} */ button) => {
     const index = PEN_COLOR_KEYS.indexOf(button.dataset.key)
     if (index === -1) return
     const pen = PEN_PAGES[page].chars[index]
     button.dataset.value = pen
-    button.setAttribute('title', pen)
+    button.setAttribute('title', button.dataset.key)
     button.setAttribute(PAGE_ATTRIBUTE, String(page + 1))
   })
 }

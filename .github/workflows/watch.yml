@@ -35,16 +35,6 @@ jobs:
         run: npm run watch:live
         env:
           GH_TOKEN: ${{ github.token }}
-          # A red check in a file that saves evidence leaves a screenshot and a Playwright trace here (live/evidence.mjs).
-          LIVE_EVIDENCE_DIR: ${{ runner.temp }}/live-evidence
-      - name: Keep the failure evidence
-        if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@v4
-        with:
-          name: live-evidence
-          path: ${{ runner.temp }}/live-evidence
-          if-no-files-found: ignore
-          retention-days: 14
       # live/watch.mjs never ran, so it filed nothing. Same title as its own "did not run" issue, so only one is ever open.
       - name: File the did-not-run issue
         if: ${{ failure() && steps.watch.outcome == 'skipped' }}
@@ -96,15 +86,6 @@ jobs:
         run: npm run watch:live
         env:
           GH_TOKEN: ${{ github.token }}
-          LIVE_EVIDENCE_DIR: ${{ runner.temp }}/live-evidence
-      - name: Keep the failure evidence
-        if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@v4
-        with:
-          name: live-evidence-firefox
-          path: ${{ runner.temp }}/live-evidence
-          if-no-files-found: ignore
-          retention-days: 14
       - name: File the did-not-run issue
         if: ${{ failure() && steps.watch.outcome == 'skipped' }}
         uses: ./.github/actions/file-issue-once

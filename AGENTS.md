@@ -122,7 +122,7 @@ Before you write or review code: read `CODING_STANDARDS.md`.
 - **Concurrency**: `npm test` and `npm run test:live:files` (so `npm run test:live` too) run at most 4 test files at once (`node-test.js`, #1090), not one per core.
   `TESTS_JOBS=<k>` sets the width instead; a worker sets it only after recording the parallel job (`implement/SKILL.md` § Control). A value that is not a whole number of 1 or more stops the run with exit 2.
 - Before you run `npm run test:live` or `npm run test:tampermonkey`: read `live/README.md` (§ The Tampermonkey test for the
-  second); neither is in `npm test` or `land.testcmd`.
+  second); neither is in `npm test`.
 - **Each check runs once** (Chris, 2026-11-28; caneff/agent-skills#2066): the worker runs it before "PR up", and the merge reruns
   nothing that report names by its command, with a pass count and no failure, at the PR's head, while the base is in that head. A
   moved base or a run the report does not name is run at the merge. The controller names each run it skipped in a PR comment.
@@ -138,7 +138,7 @@ Before you write or review code: read `CODING_STANDARDS.md`.
 - A PR names as owed only what `live/README.md` § The Tampermonkey test says the test does not cover. `crackingthecryptic.com` only redirects to
   SudokuPad now, so no PR, ticket or report names it as owed (Chris, 2026-11-07).
 
-`npm run lint` runs after the tests in `land.testcmd` and in CI: run it before you hand off a change. It is StandardJS (excluding
+`npm run lint` runs in CI (the `test` job) and in the dev-push gate, and the Narrowed line does not run it: run it before you hand off a change. It is StandardJS (excluding
 `docs/research/`), then `npm run typecheck`; `typecheck.js`'s header explains its two `tsc` passes. Both packages come from `npm ci`,
 run once, in the primary checkout: a worktree under `.claude/worktrees/` finds that copy by itself (one placed elsewhere does not). Install in a
 worktree only when its branch changes `package-lock.json`.
