@@ -33,8 +33,6 @@ export const GRID_LABELS_MENU = '#adjustable-grid-labels-menu'
 // SudokuPad's own Show Row/Col Labels group, which Adjustable Grid Labels hides.
 export const SUDOKUPAD_LABELS = '#labels-rowcol'
 const LABEL_PREFIX = 'Auto Color Cells: '
-/** @param {string} mode */
-export const modeLabel = (mode) => `${LABEL_PREFIX}${mode}`
 /** @param {import('playwright').Page} p */
 export const labelOn = async (p) => {
   const label = await p.locator(COLOR_BY_DIGIT_BUTTON).getAttribute('aria-label')

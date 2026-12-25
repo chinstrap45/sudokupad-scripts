@@ -6,7 +6,7 @@ const PROGRESS_PREFIX = 'progress_'
 // Framework.setData saves under `svencodes_` (docs/adr/0001-live-tests-type-storage-keys.md); these are Text Anywhere's notes, their change records and its index.
 const SAVED_NOTES = `svencodes_${NOTES_PREFIX}`
 const SAVED_CHANGES = `svencodes_${CHANGES_PREFIX}`
-export const NOTES_INDEX_KEY = `svencodes_${INDEX_KEY}`
+const NOTES_INDEX_KEY = `svencodes_${INDEX_KEY}`
 
 /** @typedef {{ text: string, time: number }} Copy a backup copy: the saved value as text, and when SudokuPad saved it (or, for notes, when it was copied) */
 

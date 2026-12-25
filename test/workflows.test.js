@@ -124,7 +124,7 @@ describe('the setup action', () => {
   const gated = /if: \$\{\{ inputs\.playwright == 'true' \}\}/
   const missGated = /if: \$\{\{ inputs\.playwright == 'true' && steps\.chromium-cache\.outputs\.cache-hit != 'true' \}\}/
   const stepIndex = (re) => actionSteps.findIndex((s) => re.test(s))
-  const DOWNLOAD = /npx playwright install chromium$/m
+  const DOWNLOAD = /npx playwright install chromium( \$\{\{ inputs\.firefox == 'true' && 'firefox' \|\| '' \}\})?$/m
 
   it('installs the packages with npm ci, and Chromium only when asked and not cached, so a job that opens no browser installs none', () => {
     assert.match(action, /run: npm ci$/m)
@@ -163,10 +163,11 @@ describe('the setup action', () => {
 
   it('installs Firefox and its system packages only when asked, under a cache key of its own, or a Chromium-only cache would hit and leave Firefox out', () => {
     assert.match(action, /\n {2}firefox:\n(?: {4}.*\n)*? {4}default: 'false'/)
-    const download = actionSteps[stepIndex(/npx playwright install firefox$/m)]
-    assert.match(download, /if: \$\{\{ inputs\.firefox == 'true' && steps\.chromium-cache\.outputs\.cache-hit != 'true' \}\}/)
+    const download = actionSteps[stepIndex(DOWNLOAD)]
+    assert.match(download, /^ +- run: npx playwright install chromium \$\{\{ inputs\.firefox == 'true' && 'firefox' \|\| '' \}\}$/m, 'one command installs both browsers')
+    assert.match(download, missGated)
     assert.match(actionSteps[stepIndex(/npx playwright install-deps firefox$/m)], /if: \$\{\{ inputs\.firefox == 'true' \}\}/)
-    assert.ok(stepIndex(/npx playwright install firefox$/m) < stepIndex(/actions\/cache\/save@v4/), 'installed before the cache is saved')
+    assert.ok(stepIndex(DOWNLOAD) < stepIndex(/actions\/cache\/save@v4/), 'installed before the cache is saved')
     const keys = action.match(/^ +key: .*$/gm)
     assert.equal(keys.length, 2)
     for (const key of keys) assert.ok(/\$\{\{ inputs\.firefox == 'true' && '-firefox' \|\| '' \}\}$/.test(key), key)
@@ -368,6 +369,8 @@ describe('pages.yml (#1531)', () => {
       fs.writeFileSync(path.join(dir, name, 'site', 'index.html'), home(name))
     }
     fs.writeFileSync(path.join(dir, 'prod', 'script-registry.js'), 'module.exports = { DEV_SCRIPTS: [], publishedScriptFiles: () => [] }\n')
+    // script-registry.js reads the built scripts' folders off src/.
+    fs.mkdirSync(path.join(dir, 'dev', 'src'))
     fs.mkdirSync(path.join(dir, 'dev', 'lib'))
     for (const file of ['build-site.js', 'site-pages.js', 'script-registry.js', 'userscript-header.js', 'lib/basics.js', 'lib/package.json']) fs.copyFileSync(path.join(ROOT, file), path.join(dir, 'dev', file))
     const r = spawnSync('bash', ['-e', '-c', command], { cwd: dir, encoding: 'utf8' })

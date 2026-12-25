@@ -1,11 +1,11 @@
 export const PORTAL = '/Raetselportal/'
 export const ORIGIN = 'https://logic-masters.de'
-export const OBSERVATION_KEY = 'beobachtung' // the site's name for the observation list, in its addresses
+const OBSERVATION_KEY = 'beobachtung' // the site's name for the observation list, in its addresses
 export const OBSERVATION_LIST = { name: 'Observation list', url: `${PORTAL}Suche/erweitert.php?suchliste=${OBSERVATION_KEY}` }
-export const SEARCH_PAGE = 'Suche/erweitert.php'
-export const OVERVIEW_PAGE = 'Statistik/uebersicht.php'
+const SEARCH_PAGE = 'Suche/erweitert.php'
+const OVERVIEW_PAGE = 'Statistik/uebersicht.php'
 export const PUZZLE_PAGE = 'Raetsel/zeigen.php'
-export const LIST_PAGE = 'Einstellungen/listen.php'
+const LIST_PAGE = 'Einstellungen/listen.php'
 
 /** @param {string} id */
 export const puzzleUrl = (id) => `${PORTAL}${PUZZLE_PAGE}?id=${encodeURIComponent(id)}`

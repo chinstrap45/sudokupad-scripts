@@ -53,7 +53,7 @@ const PEN_TOOL_EXTRAS = scriptFile('pen-tool-extras')
 const TEXT_ANYWHERE = scriptFile('text-anywhere')
 const UI_TWEAKS = scriptFile('ui-tweaks')
 
-export const TOOL_KEYS = ['z', 'x', 'c', 'v']
+const FUZZ_TOOL_KEYS = ['z', 'x', 'c', 'v']
 const WINDOW_SIZES = [{ width: 1024, height: 600 }, { width: 1200, height: 900 }, { width: 1400, height: 1000 }]
 const NOTE_TEXTS = ['15', 'a->b', 'sum 12', '!= 3', 'x\ny']
 // Dark colors only: Dark Page has no off switch, its page color is the setting, and a rule says it stays dark.
@@ -184,7 +184,7 @@ function buildKinds () {
   const cell = (puzzle) => fc.nat(puzzle.cells.length - 1)
   const digit = (puzzle) => fc.constantFrom(...puzzle.keys)
   const color = fc.integer({ min: 1, max: 9 })
-  const toolKey = fc.constantFrom(...TOOL_KEYS)
+  const toolKey = fc.constantFrom(...FUZZ_TOOL_KEYS)
   const row = fc.nat(MAX_PROFILES - 1)
   // `[op, ...numbers]`. `cell profile` chooses the Profile pulldown's option, counted from 0 and wrapped to the options there are.
   const profileEdit = fc.oneof(
@@ -212,7 +212,6 @@ function buildKinds () {
   }
   const penDrag = (kind, scripts, words, interrupt, extra = fc.constant(null)) => ({
     kind,
-    group: 'interruption',
     scripts,
     start: false,
     weight: 1,
@@ -234,7 +233,6 @@ function buildKinds () {
   }
   const eraseHold = (kind, scripts, words, interrupt, extra = fc.constant(null)) => ({
     kind,
-    group: 'interruption',
     scripts,
     start: false,
     weight: 1,
@@ -285,7 +283,6 @@ function buildKinds () {
   const ifNone = (t, a, at) => `(note ${jsonWords(NOTE_TEXTS[t])} at ${at(a)} if none)`
   const noteDrag = (kind, scripts, words, interrupt) => ({
     kind,
-    group: 'interruption',
     scripts,
     start: false,
     weight: 1,
@@ -298,10 +295,17 @@ function buildKinds () {
     }
   })
   const press = (key) => (env) => env.page.keyboard.press(key)
-  // `group` is 'page' for the scripts that change the page itself.
-  const settingsTextKind = (script, file, texts, group = 'ordinary') => ({
+  const restoreDefaultsKind = (script, name, file) => ({
+    kind: `${script} defaults`,
+    scripts: [file],
+    start: true,
+    weight: 1,
+    arg: () => fc.boolean(),
+    label: (save) => `${name} dialog: Restore defaults ${save ? 'Save' : 'Cancel'}`,
+    run: (env, save) => env.restoreDefaults(script, save)
+  })
+  const settingsTextKind = (script, file, texts) => ({
     kind: `${script} settings text`,
-    group,
     scripts: [file],
     start: true,
     weight: 1,
@@ -313,7 +317,6 @@ function buildKinds () {
   return [
     {
       kind: 'click cell',
-      group: 'ordinary',
       scripts: [],
       start: true,
       weight: 6,
@@ -326,7 +329,6 @@ function buildKinds () {
     },
     {
       kind: 'type digit',
-      group: 'ordinary',
       scripts: [COLOR_BY_DIGIT],
       start: true,
       weight: 8,
@@ -337,7 +339,6 @@ function buildKinds () {
     },
     {
       kind: 'enter digit',
-      group: 'ordinary',
       scripts: [COLOR_BY_DIGIT],
       start: true,
       weight: 5,
@@ -345,20 +346,19 @@ function buildKinds () {
       label: ([i, d], at) => `enter ${d} in ${at(i)}`,
       run: async (env, [i, d], model) => {
         // The digit tool first: any other tool would turn the same key into a mark or a color.
-        await env.page.keyboard.press(TOOL_KEYS[0])
+        await env.page.keyboard.press(FUZZ_TOOL_KEYS[0])
         await env.page.mouse.click(...await env.cellPoint(i))
         await env.page.keyboard.press(d)
         model.selected = true
       }
     },
-    { kind: 'undo', group: 'ordinary', scripts: [PEN_TOOL_EXTRAS, TEXT_ANYWHERE], start: false, weight: 3, arg: () => fc.constant(null), label: () => 'undo', run: (env) => env.undo() },
-    { kind: 'undo all', group: 'ordinary', scripts: [PEN_TOOL_EXTRAS, TEXT_ANYWHERE], start: false, weight: 1, arg: () => fc.constant(null), label: () => 'undo back to the start', run: (env) => env.undoAll() },
-    { kind: 'redo', group: 'ordinary', scripts: [PEN_TOOL_EXTRAS, TEXT_ANYWHERE], start: false, weight: 2, arg: () => fc.constant(null), label: () => 'redo', run: (env) => env.redo() },
-    { kind: 'tool key', group: 'ordinary', scripts: [COLOR_BY_DIGIT, UI_TWEAKS], start: true, weight: 3, arg: () => toolKey, label: (k) => `press ${k}`, run: (env, k) => env.page.keyboard.press(k) },
-    { kind: 'tab', group: 'ordinary', scripts: [UI_TWEAKS], start: false, weight: 1, arg: () => fc.constant(null), label: () => 'press Tab', run: (env) => env.page.keyboard.press('Tab') },
+    { kind: 'undo', scripts: [PEN_TOOL_EXTRAS, TEXT_ANYWHERE], start: false, weight: 3, arg: () => fc.constant(null), label: () => 'undo', run: (env) => env.undo() },
+    { kind: 'undo all', scripts: [PEN_TOOL_EXTRAS, TEXT_ANYWHERE], start: false, weight: 1, arg: () => fc.constant(null), label: () => 'undo back to the start', run: (env) => env.undoAll() },
+    { kind: 'redo', scripts: [PEN_TOOL_EXTRAS, TEXT_ANYWHERE], start: false, weight: 2, arg: () => fc.constant(null), label: () => 'redo', run: (env) => env.redo() },
+    { kind: 'tool key', scripts: [COLOR_BY_DIGIT, UI_TWEAKS], start: true, weight: 3, arg: () => toolKey, label: (k) => `press ${k}`, run: (env, k) => env.page.keyboard.press(k) },
+    { kind: 'tab', scripts: [UI_TWEAKS], start: false, weight: 1, arg: () => fc.constant(null), label: () => 'press Tab', run: (env) => env.page.keyboard.press('Tab') },
     {
       kind: 'pen line',
-      group: 'ordinary',
       scripts: [PEN_TOOL_EXTRAS],
       start: true,
       weight: 4,
@@ -371,7 +371,6 @@ function buildKinds () {
     },
     {
       kind: 'pen erase',
-      group: 'ordinary',
       scripts: [PEN_TOOL_EXTRAS],
       start: false,
       weight: 2,
@@ -383,10 +382,9 @@ function buildKinds () {
         await env.page.mouse.click(...point, { button: 'right' })
       }
     },
-    { kind: 'pen page', group: 'ordinary', scripts: [PEN_TOOL_EXTRAS], start: true, weight: 2, arg: () => fc.constant(null), label: () => 'turn the pen page', run: (env) => env.turnPenPage() },
+    { kind: 'pen page', scripts: [PEN_TOOL_EXTRAS], start: true, weight: 2, arg: () => fc.constant(null), label: () => 'turn the pen page', run: (env) => env.turnPenPage() },
     {
       kind: 'place note',
-      group: 'ordinary',
       scripts: [TEXT_ANYWHERE],
       start: true,
       weight: 3,
@@ -396,7 +394,6 @@ function buildKinds () {
     },
     {
       kind: 'move note',
-      group: 'ordinary',
       scripts: [TEXT_ANYWHERE],
       start: false,
       weight: 2,
@@ -411,7 +408,6 @@ function buildKinds () {
     },
     {
       kind: 'pen line mode',
-      group: 'ordinary',
       scripts: [PEN_TOOL_EXTRAS],
       start: true,
       weight: 3,
@@ -425,7 +421,6 @@ function buildKinds () {
     },
     {
       kind: 'pen mark',
-      group: 'ordinary',
       scripts: [PEN_TOOL_EXTRAS],
       start: true,
       weight: 3,
@@ -439,7 +434,6 @@ function buildKinds () {
     },
     {
       kind: 'pen color edit',
-      group: 'ordinary',
       scripts: [PEN_TOOL_EXTRAS],
       start: false,
       weight: 2,
@@ -454,7 +448,6 @@ function buildKinds () {
     },
     {
       kind: 'pen colors dialog',
-      group: 'ordinary',
       scripts: [PEN_TOOL_EXTRAS],
       start: true,
       weight: 2,
@@ -464,7 +457,6 @@ function buildKinds () {
     },
     {
       kind: 'pen settings',
-      group: 'ordinary',
       scripts: [PEN_TOOL_EXTRAS],
       start: false,
       weight: 1,
@@ -474,7 +466,6 @@ function buildKinds () {
     },
     {
       kind: 'slider drag',
-      group: 'ordinary',
       scripts: [PEN_TOOL_EXTRAS, TEXT_ANYWHERE],
       start: false,
       weight: 4,
@@ -493,7 +484,6 @@ function buildKinds () {
     },
     {
       kind: 'slider keys',
-      group: 'ordinary',
       scripts: [PEN_TOOL_EXTRAS, TEXT_ANYWHERE],
       start: false,
       weight: 2,
@@ -507,7 +497,6 @@ function buildKinds () {
     },
     {
       kind: 'pen settings values',
-      group: 'ordinary',
       scripts: [PEN_TOOL_EXTRAS],
       start: true,
       weight: 3,
@@ -517,7 +506,6 @@ function buildKinds () {
     },
     {
       kind: 'note box color',
-      group: 'ordinary',
       scripts: [TEXT_ANYWHERE],
       start: true,
       weight: 3,
@@ -527,7 +515,6 @@ function buildKinds () {
     },
     {
       kind: 'note background',
-      group: 'ordinary',
       scripts: [TEXT_ANYWHERE],
       start: true,
       weight: 2,
@@ -537,7 +524,6 @@ function buildKinds () {
     },
     {
       kind: 'boxed note',
-      group: 'ordinary',
       scripts: [TEXT_ANYWHERE],
       start: true,
       weight: 3,
@@ -550,7 +536,6 @@ function buildKinds () {
     },
     {
       kind: 'arrow line',
-      group: 'ordinary',
       scripts: [PEN_TOOL_EXTRAS],
       start: true,
       weight: 3,
@@ -563,7 +548,6 @@ function buildKinds () {
     },
     {
       kind: 'rich note',
-      group: 'ordinary',
       scripts: [TEXT_ANYWHERE],
       start: true,
       weight: 2,
@@ -573,7 +557,6 @@ function buildKinds () {
     },
     {
       kind: 'note resize',
-      group: 'ordinary',
       scripts: [TEXT_ANYWHERE],
       start: false,
       weight: 2,
@@ -589,7 +572,6 @@ function buildKinds () {
     },
     {
       kind: 'note wheel',
-      group: 'ordinary',
       scripts: [TEXT_ANYWHERE],
       start: false,
       weight: 1,
@@ -604,7 +586,6 @@ function buildKinds () {
     },
     {
       kind: 'note rectangle',
-      group: 'ordinary',
       scripts: [TEXT_ANYWHERE],
       start: false,
       weight: 2,
@@ -623,7 +604,6 @@ function buildKinds () {
     },
     {
       kind: 'note nudge',
-      group: 'ordinary',
       scripts: [TEXT_ANYWHERE],
       start: false,
       weight: 2,
@@ -644,7 +624,6 @@ function buildKinds () {
     },
     {
       kind: 'clear notes',
-      group: 'ordinary',
       scripts: [TEXT_ANYWHERE],
       start: false,
       weight: 1,
@@ -657,7 +636,6 @@ function buildKinds () {
     },
     {
       kind: 'tick check box',
-      group: 'ordinary',
       scripts: [TEXT_ANYWHERE],
       start: false,
       weight: 2,
@@ -671,7 +649,6 @@ function buildKinds () {
     },
     {
       kind: 'reopen note',
-      group: 'ordinary',
       scripts: [TEXT_ANYWHERE],
       start: false,
       weight: 1,
@@ -687,7 +664,6 @@ function buildKinds () {
     },
     {
       kind: 'note erase',
-      group: 'ordinary',
       scripts: [TEXT_ANYWHERE],
       start: false,
       weight: 2,
@@ -713,7 +689,6 @@ function buildKinds () {
     },
     {
       kind: 'note restyle',
-      group: 'ordinary',
       scripts: [TEXT_ANYWHERE],
       start: true,
       weight: 2,
@@ -740,7 +715,6 @@ function buildKinds () {
     },
     {
       kind: 'size key',
-      group: 'ordinary',
       scripts: [TEXT_ANYWHERE, PEN_TOOL_EXTRAS],
       start: true,
       weight: 2,
@@ -755,7 +729,6 @@ function buildKinds () {
     },
     {
       kind: 'note edit',
-      group: 'ordinary',
       scripts: [TEXT_ANYWHERE],
       start: false,
       weight: 1,
@@ -776,7 +749,6 @@ function buildKinds () {
     },
     {
       kind: 'hide all notes',
-      group: 'ordinary',
       scripts: [TEXT_ANYWHERE],
       start: false,
       weight: 1,
@@ -790,7 +762,6 @@ function buildKinds () {
     },
     {
       kind: 'note color edit',
-      group: 'ordinary',
       scripts: [TEXT_ANYWHERE],
       start: false,
       weight: 2,
@@ -805,7 +776,6 @@ function buildKinds () {
     },
     {
       kind: 'note shift drag',
-      group: 'ordinary',
       scripts: [TEXT_ANYWHERE],
       start: false,
       weight: 1,
@@ -823,7 +793,6 @@ function buildKinds () {
     },
     {
       kind: 'note drag held still',
-      group: 'ordinary',
       scripts: [TEXT_ANYWHERE],
       start: false,
       weight: 1,
@@ -838,7 +807,6 @@ function buildKinds () {
     },
     {
       kind: 'note press lost',
-      group: 'ordinary',
       scripts: [TEXT_ANYWHERE],
       start: false,
       weight: 1,
@@ -853,7 +821,6 @@ function buildKinds () {
     },
     {
       kind: 'note resize escape',
-      group: 'ordinary',
       scripts: [TEXT_ANYWHERE],
       start: false,
       weight: 1,
@@ -869,7 +836,6 @@ function buildKinds () {
     },
     {
       kind: 'note handle reset',
-      group: 'ordinary',
       scripts: [TEXT_ANYWHERE],
       start: false,
       weight: 1,
@@ -893,7 +859,6 @@ function buildKinds () {
     // The grid's last row or column and one past it: a press there is where a pick starts to be no cell.
     {
       kind: 'numbering pick',
-      group: 'ordinary',
       scripts: [ADJUSTABLE_GRID_LABELS],
       start: false,
       weight: 1,
@@ -907,7 +872,6 @@ function buildKinds () {
     },
     {
       kind: 'profile editor',
-      group: 'ordinary',
       scripts: [COLOR_BY_DIGIT],
       start: true,
       weight: 1,
@@ -917,7 +881,6 @@ function buildKinds () {
     },
     {
       kind: 'profile switch',
-      group: 'ordinary',
       scripts: [COLOR_BY_DIGIT],
       start: true,
       weight: 2,
@@ -927,7 +890,6 @@ function buildKinds () {
     },
     {
       kind: 'color button hold',
-      group: 'ordinary',
       scripts: [COLOR_BY_DIGIT],
       start: false,
       weight: 1,
@@ -938,7 +900,6 @@ function buildKinds () {
     },
     {
       kind: 'conflict mark',
-      group: 'ordinary',
       scripts: [COLOR_BY_DIGIT],
       start: true,
       weight: 2,
@@ -952,16 +913,16 @@ function buildKinds () {
       }),
       label: ([i, j, d, centre], at) => `enter ${d} in ${at(i)} then put a ${centre ? 'centre' : 'corner'} mark of it in ${at(j)}`,
       run: async (env, [i, j, d, centre], model) => {
-        await env.page.keyboard.press(TOOL_KEYS[0])
+        await env.page.keyboard.press(FUZZ_TOOL_KEYS[0])
         await env.page.mouse.click(...await env.cellPoint(i))
         await env.page.keyboard.press(d)
         await env.page.mouse.click(...await env.cellPoint(j))
-        await env.page.keyboard.press(centre ? TOOL_KEYS[2] : TOOL_KEYS[1])
+        await env.page.keyboard.press(centre ? FUZZ_TOOL_KEYS[2] : FUZZ_TOOL_KEYS[1])
         await env.page.keyboard.press(d)
         model.selected = true
       }
     },
-    { kind: 'color mode', group: 'ordinary', scripts: [COLOR_BY_DIGIT], start: true, weight: 2, arg: () => fc.constant(null), label: () => 'press the Auto Color Cells button', run: (env) => env.clickColorMode() },
+    { kind: 'color mode', scripts: [COLOR_BY_DIGIT], start: true, weight: 2, arg: () => fc.constant(null), label: () => 'press the Auto Color Cells button', run: (env) => env.clickColorMode() },
 
     penDrag('pen drag, Escape', [PEN_TOOL_EXTRAS], () => 'Escape', press('Escape')),
     penDrag('pen drag, tool key', [PEN_TOOL_EXTRAS], (k) => `press ${k}`, (env, arg) => env.page.keyboard.press(arg[3]), toolKey),
@@ -974,7 +935,6 @@ function buildKinds () {
     penDrag('pen drag, blur', [PEN_TOOL_EXTRAS], () => 'window blur and focus', (env) => env.blurFocus()),
     {
       kind: 'pen drag, leave window',
-      group: 'interruption',
       scripts: [PEN_TOOL_EXTRAS],
       start: false,
       weight: 1,
@@ -998,11 +958,10 @@ function buildKinds () {
     noteDrag('note drag, undo', [TEXT_ANYWHERE], 'Ctrl+Z', press('Control+z')),
     noteDrag('note drag, resize', [TEXT_ANYWHERE, AUTO_RULES_RESIZER], `resize the window to ${WINDOW_SIZES[0].width}x${WINDOW_SIZES[0].height}`, (env) => env.resize(WINDOW_SIZES[0])),
 
-    { kind: 'blur and focus', group: 'page', scripts: [], start: false, weight: 1, arg: () => fc.constant(null), label: () => 'window blur and focus', run: (env) => env.blurFocus() },
-    { kind: 'reload', group: 'page', scripts: [], start: false, weight: 1, arg: () => fc.constant(null), label: () => 'reload the page', run: (env, _, model) => { model.selected = false; return env.reload() } },
+    { kind: 'blur and focus', scripts: [], start: false, weight: 1, arg: () => fc.constant(null), label: () => 'window blur and focus', run: (env) => env.blurFocus() },
+    { kind: 'reload', scripts: [], start: false, weight: 1, arg: () => fc.constant(null), label: () => 'reload the page', run: (env, _, model) => { model.selected = false; return env.reload() } },
     {
       kind: 'restart',
-      group: 'page',
       scripts: [COLOR_BY_DIGIT, TEXT_ANYWHERE],
       start: false,
       weight: 1,
@@ -1015,10 +974,9 @@ function buildKinds () {
         if (thenUndo) await env.undo()
       }
     },
-    { kind: 'resize', group: 'page', scripts: [AUTO_RULES_RESIZER], start: false, weight: 1, arg: () => fc.constantFrom(...WINDOW_SIZES), label: ({ width, height }) => `resize the window to ${width}x${height}`, run: (env, size) => env.resize(size) },
+    { kind: 'resize', scripts: [AUTO_RULES_RESIZER], start: false, weight: 1, arg: () => fc.constantFrom(...WINDOW_SIZES), label: ({ width, height }) => `resize the window to ${width}x${height}`, run: (env, size) => env.resize(size) },
     {
       kind: 'dark page',
-      group: 'page',
       scripts: [DARK_PAGE],
       start: true,
       weight: 1,
@@ -1028,7 +986,6 @@ function buildKinds () {
     },
     {
       kind: 'rules drag',
-      group: 'page',
       scripts: [AUTO_RULES_RESIZER],
       start: true,
       weight: 2,
@@ -1038,7 +995,6 @@ function buildKinds () {
     },
     {
       kind: 'rules font',
-      group: 'page',
       scripts: [AUTO_RULES_RESIZER],
       start: true,
       weight: 1,
@@ -1049,7 +1005,6 @@ function buildKinds () {
     // The wheel over the rules box gives a later drag or font press a scrolled box, so `readingPlace` has a place to keep across the fit; a rules text that does not scroll takes it as nothing.
     {
       kind: 'rules wheel',
-      group: 'page',
       scripts: [AUTO_RULES_RESIZER],
       start: true,
       weight: 1,
@@ -1059,7 +1014,6 @@ function buildKinds () {
     },
     {
       kind: 'rules dialog',
-      group: 'page',
       scripts: [AUTO_RULES_RESIZER],
       start: true,
       weight: 1,
@@ -1069,7 +1023,6 @@ function buildKinds () {
     },
     {
       kind: 'dark page defaults',
-      group: 'page',
       scripts: [DARK_PAGE],
       start: true,
       weight: 1,
@@ -1077,34 +1030,15 @@ function buildKinds () {
       label: ([color, save]) => `Dark Page dialog: ${color} then Restore defaults ${save ? 'Save' : 'Cancel'}`,
       run: (env, [color, save]) => env.darkPage(color, save, true)
     },
-    settingsTextKind('dark page', DARK_PAGE, DARK_PAGE_TEXTS, 'page'),
+    settingsTextKind('dark page', DARK_PAGE, DARK_PAGE_TEXTS),
     settingsTextKind('auto color cells', COLOR_BY_DIGIT, COLOR_BY_DIGIT_TEXTS),
     settingsTextKind('text anywhere', TEXT_ANYWHERE, TEXT_ANYWHERE_TEXTS),
     settingsTextKind('pen tool extras', PEN_TOOL_EXTRAS, PEN_TOOL_EXTRAS_TEXTS),
     settingsTextKind('auto rules resizer', AUTO_RULES_RESIZER, AUTO_RULES_RESIZER_TEXTS),
-    {
-      kind: 'auto color cells defaults',
-      group: 'ordinary',
-      scripts: [COLOR_BY_DIGIT],
-      start: true,
-      weight: 1,
-      arg: () => fc.boolean(),
-      label: (save) => `Auto Color Cells dialog: Restore defaults ${save ? 'Save' : 'Cancel'}`,
-      run: (env, save) => env.restoreDefaults('auto color cells', save)
-    },
-    {
-      kind: 'text anywhere defaults',
-      group: 'ordinary',
-      scripts: [TEXT_ANYWHERE],
-      start: true,
-      weight: 1,
-      arg: () => fc.boolean(),
-      label: (save) => `Text Anywhere dialog: Restore defaults ${save ? 'Save' : 'Cancel'}`,
-      run: (env, save) => env.restoreDefaults('text anywhere', save)
-    },
+    restoreDefaultsKind('auto color cells', 'Auto Color Cells', COLOR_BY_DIGIT),
+    restoreDefaultsKind('text anywhere', 'Text Anywhere', TEXT_ANYWHERE),
     {
       kind: 'error log',
-      group: 'ordinary',
       scripts: scriptFiles(),
       start: true,
       weight: 2,
@@ -1114,7 +1048,6 @@ function buildKinds () {
     },
     {
       kind: 'note color preset',
-      group: 'ordinary',
       scripts: [TEXT_ANYWHERE],
       start: true,
       weight: 1,
@@ -1124,7 +1057,6 @@ function buildKinds () {
     },
     {
       kind: 'note dialog from menu',
-      group: 'ordinary',
       scripts: [TEXT_ANYWHERE],
       // Opens and closes with nothing changed, as 'pen settings' does: a start holds what puts something into the saved data.
       start: false,
@@ -1135,7 +1067,6 @@ function buildKinds () {
     },
     {
       kind: 'pen dialog from settings button',
-      group: 'ordinary',
       scripts: [PEN_TOOL_EXTRAS],
       start: false,
       weight: 1,
@@ -1145,7 +1076,6 @@ function buildKinds () {
     },
     {
       kind: 'pen slider boxes',
-      group: 'ordinary',
       scripts: [PEN_TOOL_EXTRAS],
       start: true,
       weight: 1,
@@ -1155,7 +1085,6 @@ function buildKinds () {
     },
     {
       kind: 'pen swatch edit',
-      group: 'ordinary',
       scripts: [PEN_TOOL_EXTRAS],
       start: true,
       weight: 1,
@@ -1165,7 +1094,6 @@ function buildKinds () {
     },
     {
       kind: 'ui tweaks dialog',
-      group: 'page',
       scripts: [UI_TWEAKS],
       start: true,
       weight: 1,
@@ -1173,20 +1101,18 @@ function buildKinds () {
       label: ([hideSelect, wrapButtons, toggleTab, restore, save]) => `UI Tweaks dialog: select ${hideSelect ? 'hidden' : 'shown'} buttons ${wrapButtons ? 'wrapped' : 'in one row'}${toggleTab ? ' Tab option off and on' : ''}${restore ? ' Restore defaults' : ''} ${save ? 'Save' : 'Cancel'}`,
       run: (env, [hideSelect, wrapButtons, toggleTab, restore, save]) => env.uiTweaks({ hideSelect, wrapButtons, toggleTab, restore }, save)
     },
-    settingsTextKind('ui tweaks', UI_TWEAKS, UI_TWEAKS_TEXTS, 'page')
+    settingsTextKind('ui tweaks', UI_TWEAKS, UI_TWEAKS_TEXTS)
   ]
 }
 
 export const KINDS = buildKinds()
 export const KIND_NAMES = KINDS.map((k) => k.kind)
-export const KIND_GROUPS = Object.fromEntries(KINDS.map((k) => [k.kind, k.group]))
 
 // `r3c4`; row 0 and column 0 are the cells just outside the grid on its top and left.
 const nameTarget = (puzzle) => (i) => `r${puzzle.cells[i][0] + 1}c${puzzle.cells[i][1] + 1}`
 
 const commandOf = (k, puzzle, arg) => ({
   kind: k.kind,
-  group: k.group,
   check: (model) => k.check ? k.check(model) : true,
   run: (model, real) => k.run(real.env, arg, model, puzzle),
   toString: () => k.label(arg, nameTarget(puzzle), puzzle)

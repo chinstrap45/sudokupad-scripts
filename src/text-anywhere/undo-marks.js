@@ -5,7 +5,7 @@ import { PEN_CLAIMS } from '../../lib/pen-claims.js'
 
 export const UNDO_MARK = { pen: PEN_CLAIMS.textAnywhereUndoMark.values[0], row: PEN_CLAIMS.textAnywhereUndoMark.row, col: PEN_CLAIMS.textAnywhereUndoMark.col }
 
-export const plainItem = (item) => JSON.parse(JSON.stringify(item))
+const plainItem = (item) => JSON.parse(JSON.stringify(item))
 export const sameItems = (a, b) => JSON.stringify(a) === JSON.stringify(b)
 
 // One splice per differing item when the lists are as long, else one splice between their common start and end.
@@ -26,7 +26,7 @@ export function diffItems (before, after) {
 }
 
 // Where `removed` sits in `items`: at `at` when it is there, else the first place it is found; -1 when it is gone.
-export const placeOf = (items, { at, removed }) => {
+const placeOf = (items, { at, removed }) => {
   if (removed.length === 0) return Math.min(at, items.length)
   const here = (i) => i + removed.length <= items.length && removed.every((item, k) => sameItems(items[i + k], item))
   if (here(at)) return at
@@ -251,7 +251,7 @@ const oneNoteApart = (a, b) => {
   return change.length === 1 && change[0].removed.length <= 1 && change[0].added.length <= 1
 }
 
-export const isSplice = (splice) => splice !== null && typeof splice === 'object' && Number.isInteger(splice.at) && splice.at >= 0 && Array.isArray(splice.removed) && Array.isArray(splice.added)
+const isSplice = (splice) => splice !== null && typeof splice === 'object' && Number.isInteger(splice.at) && splice.at >= 0 && Array.isArray(splice.removed) && Array.isArray(splice.added)
 
 // The saved record of a puzzle's starting set and changes; saved data that is not that throws, so `loadEnveloped` sets it aside.
 /**

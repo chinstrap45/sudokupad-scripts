@@ -422,8 +422,8 @@ up the watch and the two keep separate concurrency groups.
   `Fuzz: crash: <first signal>` (numbers folded to `N`) for a crash signal. The body has the seed, the puzzle, the shrunk steps, the replay command, the shared
   error log and the run's link, then a `## Blocked by` section reading `None`, as the watch's issues do. When an open issue already has that title, the run comments on it with the same details and files nothing. Closing the issue
   is what makes the next occurrence file a new one.
-- **Hunts at once** (#925). `NIGHTLY_HUNTS` hunts run together, each on its own seeds and with its own "hunt again" loop below; two that fail on one title file or comment once. `FUZZ_HUNTS` (the `hunts` input of a
-  `workflow_dispatch` of `fuzz.yml`) overrides the count and must be a whole number of 1 or more, or the run stops. Each hunt's own never-run list is in the log, and after them one list of the functions no hunt ran
+- **Hunts at once** (#925). `NIGHTLY_HUNTS` hunts run together, each on its own seeds and with its own "hunt again" loop below; two that fail on one title file or comment once.
+  Each hunt's own never-run list is in the log, and after them one list of the functions no hunt ran
   (`mergeNeverRun`). `docs/research/tooling/fuzz-hit-rate.md` § Hunts at once has the measurement that chose the count.
 - **The hunt goes on after a failure** (#676). `run.mjs` stops at its first failure, so after a failure is filed or commented on, the night starts `run.mjs` again on a
   new seed with the minutes left of the 30, until they are used (less than one minute left is not worth a page start). A failure's title is filed or

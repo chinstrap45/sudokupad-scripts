@@ -21,7 +21,7 @@ export function fileName (now) {
 export const fileText = (puzzles, now) => JSON.stringify({ app: FILE_APP, v: STORE_VERSION, saved: new Date(now).toISOString(), puzzles })
 
 /** @param {string} link */
-export function isPuzzleLink (link) {
+function isPuzzleLink (link) {
   try {
     const { protocol, hostname } = new URL(link)
     return protocol === 'https:' && SUDOKUPAD_HOST.test(hostname)
