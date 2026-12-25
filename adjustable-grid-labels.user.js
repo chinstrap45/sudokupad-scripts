@@ -104,6 +104,24 @@ var __exports = (() => {
     upgradedSides: () => upgradedSides
   });
 
+  // lib/basics.js
+  var isPlainObject = (value) => Boolean(value) && typeof value === "object" && !Array.isArray(value);
+  var rem = (value) => Math.round(value * 100) / 100;
+  var PRIMARY_BUTTON = 0;
+  var SECONDARY_BUTTON = 2;
+  var DIALOG_PURPLE = "#6b3fa0";
+  var MIN_TARGET_PX = 24;
+  function writeStyle(id, css, doc = document) {
+    let style = doc.getElementById(id);
+    if (!style) {
+      style = doc.createElement("style");
+      style.id = id;
+      doc.head.appendChild(style);
+    }
+    if (style.textContent !== css) style.textContent = css;
+  }
+  var wrapIndex = (index, delta, count) => ((index + delta) % count + count) % count;
+
   // lib/separate-copy.js
   var NOTE_KEY = "puzzle-megapack-parts";
   var PARTS_ATTRIBUTE = "data-megapack-parts";
@@ -173,11 +191,20 @@ var __exports = (() => {
   function inBrowser(start) {
     if (typeof document !== "undefined") start();
   }
+  var NO_SNOW_STYLE_ID = "sudokupad-scripts-no-snow";
+  function turnSnowOff() {
+    writeStyle(NO_SNOW_STYLE_ID, "#seasonal-snowtoggle { display: none !important; }");
+    Framework.features?.seasonal?.removeSnow?.();
+  }
   function onSudokuPad(start) {
+    const startWithoutSnow = () => {
+      turnSnowOff();
+      return start();
+    };
     inBrowser(() => {
-      if (typeof Framework !== "undefined") return start();
+      if (typeof Framework !== "undefined") return startWithoutSnow();
       document.addEventListener("DOMContentLoaded", () => {
-        if (typeof Framework !== "undefined") start();
+        if (typeof Framework !== "undefined") startWithoutSnow();
       }, { once: true });
     });
   }
@@ -601,24 +628,6 @@ ${stack}`;
       return reasons.map((reason) => reason.label);
     }, offNote, onOff, probe, start, catchStartup, storeFor, dialogsFor };
   }
-
-  // lib/basics.js
-  var isPlainObject = (value) => Boolean(value) && typeof value === "object" && !Array.isArray(value);
-  var rem = (value) => Math.round(value * 100) / 100;
-  var PRIMARY_BUTTON = 0;
-  var SECONDARY_BUTTON = 2;
-  var DIALOG_PURPLE = "#6b3fa0";
-  var MIN_TARGET_PX = 24;
-  function writeStyle(id, css, doc = document) {
-    let style = doc.getElementById(id);
-    if (!style) {
-      style = doc.createElement("style");
-      style.id = id;
-      doc.head.appendChild(style);
-    }
-    if (style.textContent !== css) style.textContent = css;
-  }
-  var wrapIndex = (index, delta, count) => ((index + delta) % count + count) % count;
 
   // lib/press-end.js
   var RELEASE_EVENTS = ["pointerup", "pointercancel", "mouseup", "touchend"];

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Dark Page
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.7.138
+// @version      0.7.139
 // @author       ChinStrap
 // @description  Makes the page around the puzzle black, or any color you pick. The board keeps its colors, unlike in SudokuPad's dark mode.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/dark-page.html
@@ -62,6 +62,20 @@ var __exports = (() => {
     readPageColor: () => readPageColor,
     swatchIndexOf: () => swatchIndexOf
   });
+
+  // lib/basics.js
+  var isPlainObject = (value) => Boolean(value) && typeof value === "object" && !Array.isArray(value);
+  var DIALOG_PURPLE = "#6b3fa0";
+  var MIN_TARGET_PX = 24;
+  function writeStyle(id, css, doc = document) {
+    let style = doc.getElementById(id);
+    if (!style) {
+      style = doc.createElement("style");
+      style.id = id;
+      doc.head.appendChild(style);
+    }
+    if (style.textContent !== css) style.textContent = css;
+  }
 
   // lib/separate-copy.js
   var NOTE_KEY = "puzzle-megapack-parts";
@@ -132,11 +146,20 @@ var __exports = (() => {
   function inBrowser(start) {
     if (typeof document !== "undefined") start();
   }
+  var NO_SNOW_STYLE_ID = "sudokupad-scripts-no-snow";
+  function turnSnowOff() {
+    writeStyle(NO_SNOW_STYLE_ID, "#seasonal-snowtoggle { display: none !important; }");
+    Framework.features?.seasonal?.removeSnow?.();
+  }
   function onSudokuPad(start) {
+    const startWithoutSnow = () => {
+      turnSnowOff();
+      return start();
+    };
     inBrowser(() => {
-      if (typeof Framework !== "undefined") return start();
+      if (typeof Framework !== "undefined") return startWithoutSnow();
       document.addEventListener("DOMContentLoaded", () => {
-        if (typeof Framework !== "undefined") start();
+        if (typeof Framework !== "undefined") startWithoutSnow();
       }, { once: true });
     });
   }
@@ -564,20 +587,6 @@ ${stack}`;
     return { features: guarded, get off() {
       return reasons.map((reason) => reason.label);
     }, offNote, onOff, probe, start, catchStartup, storeFor, dialogsFor };
-  }
-
-  // lib/basics.js
-  var isPlainObject = (value) => Boolean(value) && typeof value === "object" && !Array.isArray(value);
-  var DIALOG_PURPLE = "#6b3fa0";
-  var MIN_TARGET_PX = 24;
-  function writeStyle(id, css, doc = document) {
-    let style = doc.getElementById(id);
-    if (!style) {
-      style = doc.createElement("style");
-      style.id = id;
-      doc.head.appendChild(style);
-    }
-    if (style.textContent !== css) style.textContent = css;
   }
 
   // lib/press-end.js
@@ -1446,7 +1455,7 @@ ${stack}`;
   }
 
   // src/dark-page/dark-page.js
-  var VERSION = "0.7.138";
+  var VERSION = "0.7.139";
   var SCRIPT_ID = "dark-page";
   var SCRIPT_NAME = "Dark Page";
   var FEATURES = {

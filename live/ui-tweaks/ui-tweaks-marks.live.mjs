@@ -480,6 +480,7 @@ describe('Halo upkeep after an entry', { concurrency: false }, () => {
   })
   const fresh = (p, group) => p.evaluate((id) => [...document.querySelectorAll(`#ui-tweaks-halo-layer .ui-tweaks-halo > .${id} text`)].map((copy) => `${copy.textContent}:${copy.getAttribute('data-kept') ?? 'new'}`), group)
 
+  const COPIED = '#ui-tweaks-halo-layer .ui-tweaks-halo text'
   const order = (p) => p.evaluate(() => {
     const shown = new Set([...document.querySelectorAll('#ui-tweaks-halo-layer .ui-tweaks-halo > .cell-values text')].map((t) => t.textContent))
     return [[...document.querySelectorAll('#cell-values text')].map((t) => t.textContent).filter((t) => shown.has(t)), [...document.querySelectorAll('#ui-tweaks-halo-layer .ui-tweaks-halo > .cell-values text')].map((t) => t.textContent)]
@@ -538,6 +539,34 @@ describe('Halo upkeep after an entry', { concurrency: false }, () => {
     // A rule scoped to a group does not reach a copy by its class, under the layer or over it.
     const givens = await p.evaluate(() => ['.ui-tweaks-halo', '.ui-tweaks-halo-top'].map((layer) => window.getComputedStyle(document.querySelector(`#ui-tweaks-halo-layer > ${layer} > .cell-givens text`)).fontSize))
     assert.deepEqual(givens, ['40px', '40px'])
+    assert.deepEqual(errors, [])
+    await context.close()
+  })
+
+  it('a picture of the board leaves the copies the same nodes, and a style or root style that stays makes them again', async () => {
+    const { context, p, errors } = await openBoard()
+    await choose(p, '8 px')
+    const kept = async (change) => {
+      await p.evaluate((selector) => document.querySelectorAll(selector).forEach((copy) => copy.setAttribute('data-kept', '')), COPIED)
+      await change()
+      // A frame later the halo's observers have run.
+      await p.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => resolve(undefined))))
+      return p.locator(`${COPIED}[data-kept]`).count()
+    }
+    const size = () => p.locator(COPIED).first().evaluate((copy) => window.getComputedStyle(copy).fontSize)
+    const all = await p.locator(COPIED).count()
+    assert.ok(all > 0)
+    assert.equal(await kept(() => p.evaluate(async () => { await PuzzleTools.puzzleToSvg({ width: 100, height: 100 }) })), all)
+    assert.equal(await kept(() => p.evaluate(() => { document.querySelector('#svgrenderer').setAttribute('style', 'letter-spacing: 1px') })), 0)
+    assert.equal(await kept(() => p.evaluate(() => {
+      const style = document.createElement('style')
+      style.id = 'stays'
+      style.textContent = '#svgrenderer text { font-size: 40px !important; }'
+      document.querySelector('#svgrenderer defs').prepend(style)
+    })), 0)
+    assert.equal(await size(), '40px')
+    assert.equal(await kept(() => p.evaluate(() => document.querySelector('#stays').remove())), 0)
+    assert.notEqual(await size(), '40px')
     assert.deepEqual(errors, [])
     await context.close()
   })

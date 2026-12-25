@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Logic Masters List Tools
 // @namespace    http://tampermonkey.net/
-// @version      1.1.19
+// @version      1.1.20
 // @description  Opens a random puzzle you have not solved from a Logic Masters list you choose, and takes solved puzzles off your observation list.
 // @author       ChinStrap
 // @match        https://logic-masters.de/Raetselportal/*
@@ -56,6 +56,9 @@ var __exports = (() => {
     setDefault: () => setDefault,
     stopObservingUrl: () => stopObservingUrl
   });
+
+  // lib/basics.js
+  var wrapIndex = (index, delta, count) => ((index + delta) % count + count) % count;
 
   // lib/separate-copy.js
   var NOTE_KEY = "puzzle-megapack-parts";
@@ -139,9 +142,6 @@ var __exports = (() => {
     else if (inMegapack || alone || typeof document === "undefined") start();
     else startUnlessMegapack(id, start);
   }
-
-  // lib/basics.js
-  var wrapIndex = (index, delta, count) => ((index + delta) % count + count) % count;
 
   // src/logic-masters-list-tools/site.js
   var PORTAL = "/Raetselportal/";
