@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Auto Color Cells
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.30.60
+// @version      0.30.63
 // @author       ChinStrap
 // @description  Colors cells by digit as you solve. You choose the groups of digits and their colors.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/auto-color-cells.html
@@ -72,7 +72,6 @@ var __exports = (() => {
     initialPage: () => initialPage,
     installButton: () => installButton,
     isEntryAction: () => isEntryAction,
-    isSelectionEntry: () => isSelectionEntry,
     isVisibleColor: () => isVisibleColor,
     layoutColors: () => layoutColors,
     layoutPages: () => layoutPages,
@@ -1567,8 +1566,6 @@ ${stack}`;
   }
   var entrySignature = (cell) => JSON.stringify([cell.value, [...cell.centre].sort()]);
   var changedIndices = (before, after) => before.flatMap((sig, i) => sig === after[i] ? [] : [i]);
-  var isSelectionEntry = (entry) => /^(sl|ds|hl|up)(?![a-z])/.test(entry);
-  var isNoMove = (entry) => isSelectionEntry(entry) || /^(ud|rd|wt)(?![a-z])/.test(entry);
   var isUndoOrRedoEntry = (entry) => /^(ud|rd)(?![a-z])/.test(entry);
   var isPause = (entry) => /^(up|wt)(?![a-z])/.test(entry);
   var elapsedOf = (entry) => Number(entry.split("/")[1]);
@@ -1642,6 +1639,11 @@ ${stack}`;
     });
     return found;
   }
+
+  // lib/replay-entries.js
+  var isSelectionEntry = (entry) => /^(sl|ds|hl|up)(?![a-z])/.test(entry);
+  var isWaitEntry = (entry) => /^wt(?![a-z])/.test(entry);
+  var isNoMove = (entry) => isSelectionEntry(entry) || isWaitEntry(entry) || /^(ud|rd)(?![a-z])/.test(entry);
 
   // lib/store.js
   var STORE_VERSION = 0;
@@ -3266,7 +3268,7 @@ ${stack}`;
   }
 
   // src/auto-color-cells/auto-color-cells.js
-  var VERSION = "0.30.60";
+  var VERSION = "0.30.63";
   var FEATURES = {
     // Without these nothing is kept: the script starts from its preloads, mode steps last until reload, and the editor is off.
     saved: { label: "saved settings", needs: { "Framework.getData": "function", "Framework.setData": "function", "Framework.removeData": "function" } },

@@ -270,11 +270,13 @@ export function reloadWith (writes, held) {
   window.location.reload()
 }
 
-// The `time` of a copy loaded from a file whose restore bar has not been answered, kept until it is.
+// The `time` of a copy whose restore bar has not been answered (one loaded from a file, or one the bar was shown for), kept until it is.
 /** @param {string} puzzleId */
 const pendingKey = (puzzleId) => `loaded_copy_${puzzleId}`
 /** @param {string} puzzleId @returns {number | undefined} */
 export const pendingTime = (puzzleId) => loadEnveloped(gmStore, { key: pendingKey(puzzleId), read: (data) => (Number.isFinite(data) ? data : undefined) }).value
+/** @param {string} puzzleId @param {number} time */
+export const markPending = (puzzleId, time) => saveEnveloped(gmStore, pendingKey(puzzleId), time)
 /** @param {string} puzzleId */
 export const answerPending = (puzzleId) => budget.remove(pendingKey(puzzleId))
 

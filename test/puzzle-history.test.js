@@ -56,6 +56,26 @@ test('a save SudokuPad makes as the page is left holds no move: a removed puzzle
   assert.equal(savedMoves('{'), null)
 })
 
+test('a click, an Escape, a highlight and an unpause are no move: a progress holding only those is not copied, and one move brings it (#2040)', () => {
+  const page = /** @type {any} */ (globalThis)
+  page.Replay = { decode: (text) => ({ actions: text.split(',') }) }
+  try {
+    for (const replay of ['sl:r1c1/0', 'sl:r1c1/0,ds/4', 'ds', 'hl:r2c2/1,up:35/35,wt/3', 'sl:r1c1/0,ds,sl:r2c2/9']) assert.equal(nextCopy('progress_abc', progress(500, replay), undefined, 999), null, replay)
+    assert.deepEqual(nextCopy('progress_abc', progress(500, 'sl:r1c1/0,vl:5/1'), undefined, 999), { text: progress(500, 'sl:r1c1/0,vl:5/1'), time: 500 })
+    // A removed puzzle stays removed after a click or an Escape, bare ds included, and a move brings it back.
+    const removal = { time: 100, moves: savedMoves(progress(100, 'sl:r1c1/0,vl:5/1')) }
+    assert.equal(nextCopy('progress_abc', progress(500, 'sl:r1c1/0,vl:5/1,ds'), undefined, 999, removal), null)
+    assert.equal(nextCopy('progress_abc', progress(500, 'sl:r1c1/0,vl:5/1,sl:r3c3/9'), undefined, 999, removal), null)
+    assert.notEqual(nextCopy('progress_abc', progress(500, 'sl:r1c1/0,vl:5/1,ds,vl:6/2'), undefined, 999, removal), null)
+    assert.equal(nextCopy('progress_abc', progress(500, 'ds'), undefined, 999, { time: 100 }), null)
+  } finally {
+    delete page.Replay
+  }
+  // A replay that cannot be read is never taken for one with no move.
+  assert.notEqual(nextCopy('progress_abc', progress(500, 'ds'), undefined, 999), null)
+  assert.notEqual(nextCopy('progress_abc', JSON.stringify({ puzzleId: 'abc', time: 500 }), undefined, 999), null)
+})
+
 test('pause and unpause entries are no move: a removed puzzle stays removed after a late Start Puzzle, and a real move brings it back (#1908)', () => {
   // SudokuPad's decode, as far as the copier reads it: the comma-separated actions of a replay text.
   const page = /** @type {any} */ (globalThis)

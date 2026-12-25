@@ -2976,8 +2976,6 @@ ${stack}`;
   }
   var entrySignature = (cell) => JSON.stringify([cell.value, [...cell.centre].sort()]);
   var changedIndices = (before, after) => before.flatMap((sig, i) => sig === after[i] ? [] : [i]);
-  var isSelectionEntry = (entry) => /^(sl|ds|hl|up)(?![a-z])/.test(entry);
-  var isNoMove = (entry) => isSelectionEntry(entry) || /^(ud|rd|wt)(?![a-z])/.test(entry);
   var isUndoOrRedoEntry = (entry) => /^(ud|rd)(?![a-z])/.test(entry);
   var isPause = (entry) => /^(up|wt)(?![a-z])/.test(entry);
   var elapsedOf = (entry) => Number(entry.split("/")[1]);
@@ -3051,6 +3049,11 @@ ${stack}`;
     });
     return found;
   }
+
+  // lib/replay-entries.js
+  var isSelectionEntry = (entry) => /^(sl|ds|hl|up)(?![a-z])/.test(entry);
+  var isWaitEntry = (entry) => /^wt(?![a-z])/.test(entry);
+  var isNoMove = (entry) => isSelectionEntry(entry) || isWaitEntry(entry) || /^(ud|rd)(?![a-z])/.test(entry);
 
   // src/auto-color-cells/profiles.js
   var LEGACY_GROUPS_KEY = "ColorByDigit_groups";
@@ -4578,7 +4581,7 @@ ${stack}`;
   }
 
   // src/auto-color-cells/auto-color-cells.js
-  var VERSION2 = "0.30.60";
+  var VERSION2 = "0.30.63";
   var FEATURES2 = {
     // Without these nothing is kept: the script starts from its preloads, mode steps last until reload, and the editor is off.
     saved: { label: "saved settings", needs: { "Framework.getData": "function", "Framework.setData": "function", "Framework.removeData": "function" } },
@@ -10095,15 +10098,18 @@ ${editor} .${prefix}divider { margin-left: 0; }
     }
     return Number.isFinite(saved?.time) ? saved.time : null;
   }
-  function moveActions(replay) {
-    if (Array.isArray(replay)) return replay.filter((action) => !/^(up|wt):/.test(action));
+  function replayActions(replay) {
+    if (Array.isArray(replay)) return replay.map(String);
     if (typeof replay !== "string" || typeof Replay === "undefined") return null;
     try {
       const { actions } = Replay.decode(replay);
-      return Array.isArray(actions) ? moveActions(actions) : null;
+      return Array.isArray(actions) ? actions.map(String) : null;
     } catch {
       return null;
     }
+  }
+  function moveActions(replay) {
+    return replayActions(replay)?.filter((action) => !isSelectionEntry(action) && !isWaitEntry(action)) ?? null;
   }
   function progressWithoutTime(text) {
     try {
@@ -10120,6 +10126,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
     const actions = moveActions(moves.replay);
     return JSON.stringify(actions ? { ...moves, replay: actions } : moves);
   }
+  var hasNoMoves = (text) => replayActions(JSON.parse(text).replay)?.every(isNoMove) ?? false;
   function hashOf(text) {
     let hash = 0;
     for (let i = 0; i < text.length; i++) hash = Math.imul(hash, 31) + text.charCodeAt(i) | 0;
@@ -10149,7 +10156,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
     if (isProgress(key)) {
       const time = savedTime(text);
       const removed = removal !== void 0 && (time === null || time <= removal.time || removal.moves != null && movesMark(text) === movesMark(removal.moves));
-      return time === null || held && time <= held.time || removed ? null : { text, time };
+      return time === null || held && time <= held.time || removed || hasNoMoves(text) ? null : { text, time };
     }
     if (removal !== void 0 && key !== NOTES_INDEX_KEY) return null;
     const next = key === NOTES_INDEX_KEY ? mergedIndex(held?.text ?? "[]", text) : text;
@@ -10570,6 +10577,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
   }
   var pendingKey = (puzzleId) => `loaded_copy_${puzzleId}`;
   var pendingTime = (puzzleId) => loadEnveloped(gmStore, { key: pendingKey(puzzleId), read: (data) => Number.isFinite(data) ? data : void 0 }).value;
+  var markPending = (puzzleId, time) => saveEnveloped(gmStore, pendingKey(puzzleId), time);
   var answerPending = (puzzleId) => budget.remove(pendingKey(puzzleId));
   var dismissedKey = (key) => `dismissed_copy_${key}`;
   var dismissedTime = (key) => loadEnveloped(gmStore, { key: dismissedKey(key), read: (data) => Number.isFinite(data) ? data : void 0 }).value ?? 0;
@@ -11186,6 +11194,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
       const loaded = progress !== void 0 && pendingTime(puzzleId) === progress.time;
       const over = savedText(key) !== null;
       if (!progress || over && !loaded || !loaded && progress.time <= dismissedTime(key)) return;
+      if (!loaded) markPending(puzzleId, progress.time);
       const copies = puzzleCopies(backupOf, puzzleId, window.location.href);
       copies.forEach(([copied]) => held.add(copied));
       const release = () => copies.forEach(([copied]) => held.delete(copied));
@@ -11204,7 +11213,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
         }
       });
       const restoreThis = () => {
-        const writes = restoreWrites(copies, savedText, { replaceNotes: over });
+        const writes = restoreWrites(puzzleCopies(backupOf, puzzleId, window.location.href), savedText, { replaceNotes: over });
         if (writeSaved(writes) < writes.length) return bar("Not restored: the browser has no room. Free some space and try again.", "Retry");
         answerPending(puzzleId);
         reloadWith(writes, held);
@@ -11274,7 +11283,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
   }
 
   // src/puzzle-history/puzzle-history.js
-  var VERSION7 = "0.1.98";
+  var VERSION7 = "0.1.100";
   var SCRIPT_ID7 = "puzzle-history";
   var SCRIPT_NAME7 = "Puzzle History";
   var COPY_EVERY_MS = 6e4;
