@@ -14,7 +14,7 @@ Browse them with pictures at <https://chinstrap45.github.io/sudokupad-scripts/>.
 **Desktop only:** the scripts are supported in Chrome and Firefox. In Chrome, also turn on Tampermonkey's "Allow User Scripts" switch (Chrome 138 and later): right-click the Tampermonkey icon, choose **Manage Extension** and turn the switch on. Before Chrome 138, turn on Developer mode at the top right of `chrome://extensions` instead. Firefox needs no such switch.
 
 1. Install [Tampermonkey](https://www.tampermonkey.net/).
-2. Open a script's install link below. Tampermonkey offers to install it.
+2. Open a script's install link below. Tampermonkey offers to install it. The [Puzzle Megapack](https://raw.githubusercontent.com/chinstrap45/sudokupad-scripts/main/puzzle-megapack.user.js) installs every script in one go, and you switch its parts on in SudokuPad's settings.
 
 | Script | What it does | Install |
 | --- | --- | --- |

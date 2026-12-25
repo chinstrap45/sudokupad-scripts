@@ -114,6 +114,10 @@ saves the answer under `<script>-welcome-bar`, which Restore defaults and Copy s
 existed shows it once too. It hides while a SudokuPad dialog is open, so it comes up after Start Puzzle. With Framework's `getData`
 or `setData` missing, or the settings dialog off, it does not show. Inside the Megapack no part shows one (`insideMegapack()` of `lib/boot.js`), and the Megapack's own bar of separate copies is the one above.
 
+## The Megapack on the site
+
+`sync-menu.js` heads the menu's box "Puzzle Megapack" with an "Install all" button on every page, and the homepage has the Megapack's name, one line and a large Install button (`.megapack`, `site/index.html`). All of them link `puzzle-megapack.user.js`, which the dev site's builder points at the dev copy, and the homepage's `<head>` lists it like any script for the stream rig. Each separate script keeps its menu line, page and Install button.
+
 ## The Megapack's switches
 
 The Megapack starts only the parts its switches name `true`, and a part they do not name, or a saved value that is not an object, is off (`src/puzzle-megapack/switches.js`). They are kept in Tampermonkey's storage (`GM_getValue('megapack-switches')`), so every SudokuPad address and the other sites read the same ones. On SudokuPad the first entry of the scripts' section, "ChinStrap's Puzzle Megapack", opens a dialog (`src/puzzle-megapack/dialog.js`, on `showSettingsDialog` with `copyPaste: false`) with a switch for every part, the parts for other sites too; a change takes effect after a reload. A part that throws while it starts is logged and the others still start.

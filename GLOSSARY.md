@@ -32,7 +32,7 @@ Behavior: `docs/shared.md`. The harness words: `live/README.md`.
   from it move to the new one. Auto Color Cells' is `color-by-digit.user.js`
   (`docs/adr/0012-color-by-digit-hands-over-to-auto-color-cells.md`).
 - **hold to edit** — a long press on a color button, which starts **edit mode**.
-- **Megapack** — ChinStrap's Puzzle Megapack, the one optional script that holds every published script as a **Megapack part**. Its switches and the check against separate copies are built; the first-run look is not
+- **Megapack** — ChinStrap's Puzzle Megapack, the one optional script that holds every published script as a **Megapack part**. The site offers it beside the separate scripts: an "Install all" button in every page's menu and a large Install button on the homepage
   (`docs/adr/0016-an-optional-combined-script-beside-the-separate-ones.md`). Avoid: bundle, suite, omni script.
 - **Megapack part** — one script as the **Megapack** holds it, with a switch of its own in the dialog its settings button opens; a part with no saved switch is off. The same script installed by itself is its
   **separate copy**.

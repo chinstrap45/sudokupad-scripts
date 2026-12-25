@@ -7,9 +7,9 @@ const path = require('node:path')
 const zlib = require('node:zlib')
 
 const { RAW, pictureAddress, repoPicture, mapPictures, picturesOn } = require('../site-pages.js')
-const { scriptFiles, publishedScriptFiles, partFiles, scriptName, DEV_SCRIPTS } = require('../script-registry.js')
+const { scriptFiles, publishedScriptFiles, scriptName, DEV_SCRIPTS } = require('../script-registry.js')
 const { headerField } = require('../userscript-header.js')
-const { MENU_ORDER, syncMenu } = require('../sync-menu.js')
+const { MEGAPACK_FILE, MENU_ORDER, syncMenu } = require('../sync-menu.js')
 const SCRIPT_SUFFIX = '.user.js'
 const ROOT = path.join(__dirname, '..')
 const SITE_DIR = path.join(ROOT, 'site')
@@ -66,9 +66,23 @@ test('every picture the site loads is in a script folder of docs/research/ or in
 // A dev script is on this homepage too: build-site.js leaves it off the prod site.
 test('every published script is one <link rel="alternate"> in the homepage head, and nothing else there is a script link (#1939)', () => {
   const listed = [...headOf(HOME).matchAll(/^<link rel="alternate" href="([^"]*)">$/gm)].map(m => m[1])
-  // No page names the Megapack yet (the site ticket of #1933 adds it).
-  assert.deepEqual([...listed].sort(), partFiles().map(file => RAW + file))
-  assert.deepEqual(scriptLinks(read(HOME)), listed)
+  assert.deepEqual([...listed].sort(), publishedScriptFiles().map(file => RAW + file))
+  // The Megapack's buttons repeat its link in the body; no other script is linked there.
+  assert.deepEqual([...new Set(scriptLinks(read(HOME)))], listed)
+})
+
+test('every page has the Puzzle Megapack heading and an Install all button over the scripts in its menu, and the homepage a large Install button above the board picture (#2010)', () => {
+  const link = RAW + MEGAPACK_FILE
+  for (const name of PAGES) {
+    const menu = read(name).match(/<div class="box">([\s\S]*?)<\/div>/)[1]
+    assert.match(menu, new RegExp(`^\\s*<strong>Puzzle Megapack</strong>\\s*<a class="install" href="${literal(link)}">Install all</a>\\s*<a class="item"`), `site/${name}`)
+  }
+  const home = read(HOME)
+  const big = home.match(/<section class="megapack">[\s\S]*?<\/section>/)[0]
+  assert.match(big, /<h2>Puzzle Megapack<\/h2>/)
+  assert.ok(big.includes(`<a class="install big" href="${link}">Install the Megapack</a>`))
+  assert.ok(plain(big).includes("SudokuPad's settings"), 'it says the parts are switched on in SudokuPad\'s settings')
+  assert.ok(home.indexOf('<section class="megapack">') < home.indexOf('<div class="compare"'))
 })
 
 test('every page that does not only forward has the side menu as sync-menu.js writes it: node sync-menu.js has been run', () => {
@@ -257,7 +271,7 @@ test(`${HOME} is an overview: a headline and one line, the board without and wit
   assert.match(home, /<title>ChinStrap's Puzzle Scripts<\/title>/)
   assert.match(home, /<a href="https:\/\/www\.tampermonkey\.net\/">Tampermonkey<\/a>/)
   assert.match(home, /\.overview \.credit \{ font-size: \.85rem; \}/)
-  assert.doesNotMatch(home, /class="(?:row|slideshow|install|warning)\b/)
+  assert.doesNotMatch(home, /class="(?:row|slideshow|warning)\b/)
 })
 
 test(`${HOME}'s divider compares two pictures of one size, starts left of the middle and has a name`, () => {
@@ -430,7 +444,7 @@ const DETAIL_CONTENT = DETAIL_PAGES.map(({ page }) => page)
 
 for (const { page: file, firstHeading = 'What it adds' } of DETAIL_PAGES.filter(({ noSlideshow }) => !noSlideshow)) {
   test(`${file} has the slideshow between the install link and "${firstHeading}"`, () => {
-    assertSectionsInOrder(file, ['<p class="lede">', 'class="install"', '<div class="slideshow">', `<h2>${firstHeading}</h2>`])
+    assertSectionsInOrder(file, ['<p class="lede">', '<p class="actions"><a class="install"', '<div class="slideshow">', `<h2>${firstHeading}</h2>`])
   })
 }
 

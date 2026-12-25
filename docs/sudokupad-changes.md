@@ -19,6 +19,8 @@ Puzzle History writes nothing, but its pictures call `PuzzleTools.puzzleToSvg`, 
 them back before anything is painted. UI Tweaks' minimap calls it too, and watches the board's SVG for changes other than that one's.
 UI Tweaks' minimap also switches SudokuPad's own `largepuzzle` setting on through `Framework.setSetting`, when the option is saved on.
 
+The Puzzle Megapack (`puzzle-megapack.user.js`) holds the other scripts' code, so their rows below are its rows too; its own code replaces and writes nothing in SudokuPad.
+
 Each row is a candidate for reading SudokuPad's own state instead of replacing it.
 
 | Script | Owner | Member | Kind | Why |
