@@ -8,7 +8,7 @@ import { rem, PRIMARY_BUTTON, MIN_TARGET_PX, writeStyle } from '../../lib/basics
 import { pressIsClaimed, claimPress } from '../../lib/press-claim.js'
 import { dropUntilPressEnds } from '../../lib/press-end.js'
 import { SWITCH_CLASS, PRESS_LAYER, snapshotStore, addSettingsEntry, showSettingsDialog } from '../../lib/settings-dialog.js'
-import { tableKeys, changedRows, withPasted } from '../../lib/settings-table.js'
+import { tableKeys, changedRows, withPasted, pastedNames } from '../../lib/settings-table.js'
 import { darkPageColor, watchPageStyles } from '../../lib/page-style-watch.js'
 import { installSliderGuards, sliderCss } from '../../lib/slider-row.js'
 import { currentPuzzleKey } from '../../lib/store.js'
@@ -18,7 +18,7 @@ import { sideLabels, labelPlacements, selectionBands, BAND_PER_FONT, bandRects, 
 import { RUN_CLASS, darkFrame, fixedNumbers, highlightFill, shownHighlight, buildCss, BUTTON_NAME, BUTTON, MENU, ARROW, MENU_SIZE_ID, ROW_CLASS, sizeRow, MENU_SLIDER_ROW, colorRow, frameRow, renderMenu, buttonLabel, ICON_INK_VAR, ICON_INK, ICON_INK_ON_DARK, iconHtml, DIALOG_ID, DIALOG_CSS } from './look.js'
 import { GRID_LABELS_BAND_CLASS, GRID_LABELS_NAME_CLASS } from '../../lib/grid-labels-marks.js'
 import { SCRIPT_NAME, CLASS_PREFIX, STYLE_ID, GROUP_ID, R1C1_ROW_ATTR, R1C1_COL_ATTR, SVG_NS } from './names.js'
-import { loadPick, savePick, forgetPick, loadLabelledRange, saveLabelledRange, forgetLabelledRange, QUIET_COLOR, chosenHex, sidesOn, SETTING_ROWS, OPTION_NAMES, DEFAULT_SETTINGS, readSettings, saveSettings, READERS, upgradeSaved, upgradedSides, copiedSettings } from './saved.js'
+import { loadPick, savePick, forgetPick, loadLabelledRange, saveLabelledRange, forgetLabelledRange, QUIET_COLOR, chosenHex, sidesOn, SETTING_ROWS, OPTION_NAMES, DEFAULT_SETTINGS, readSettings, saveChangedSettings, READERS, upgradeSaved, upgradedSides, copiedSettings } from './saved.js'
 /** @typedef {import('./labels.js').Cell} Cell */
 /** @typedef {import('./labels.js').Rect} Rect */
 /** @typedef {import('./labels.js').Band} Band */
@@ -486,14 +486,20 @@ export function runPage (guard, { version: scriptVersion, skips }) {
     colorRow(BAND_COLOR_ID, 'band', 'Band color', 'Default color') + checkbox('highlight', OPTION_NAMES.highlight) + colorRow(HIGHLIGHT_COLOR_ID, 'highlightColor', 'Highlight color', 'Default color', 'Band tint shades the strip behind the numbers.') +
     checkbox('nameSelected', OPTION_NAMES.nameSelected) + checkbox('letters', OPTION_NAMES.letters, 'Rows and columns before 1 read A, B instead of -1, 0. A lone 0 stays 0.')
 
-  /** @param {Settings} next */
-  function saveAndApply (next) {
-    saveSettings(savedStore, next)
+  // Only what changed in this tab is written, so a setting another tab saved since this one read them is not put back.
+  /**
+   * @param {Settings} next
+   * @param {Set<string>} [forced] settings written whether changed or not
+   */
+  function saveAndApply (next, forced) {
+    saveChangedSettings(savedStore, next, savedSettings, forced)
     applySettings(next)
   }
 
   function openDialog () {
     const draft = { ...savedSettings }
+    // Restore defaults sets every setting the dialog shows, so a Save writes them all.
+    const restored = new Set()
     const body = showSettingsDialog(dialogs, {
       prefix: CLASS_PREFIX,
       name: SCRIPT_NAME,
@@ -503,18 +509,18 @@ export function runPage (guard, { version: scriptVersion, skips }) {
       bodyId: DIALOG_ID,
       styleId: DIALOG_STYLE_ID,
       css: DIALOG_CSS,
-      changed: () => changedRows(SETTING_ROWS, draft, savedSettings).length > 0,
+      changed: () => changedRows(SETTING_ROWS, draft, savedSettings).length > 0 || restored.size > 0,
       onClosed: restoreSaved,
       snapshot: snapshotSave,
       feature: settingsEntry,
-      save: () => saveAndApply({ ...draft }),
+      save: () => saveAndApply({ ...draft }, restored),
       copyPaste: {
         copied: () => saved.runInDialog(() => copiedSettings(savedStore)),
         readers: READERS,
         upgrade: upgradedSides,
         apply: (values) => {
           const pasted = withPasted(SETTING_ROWS, savedSettings, values)
-          saveAndApply(pasted)
+          saveAndApply(pasted, pastedNames(SETTING_ROWS, values))
           SETTING_ROWS.filter((row) => row.key in values).forEach((row) => {
             draft[row.name] = pasted[row.name]
             drawDraft[row.name]?.()
@@ -525,6 +531,7 @@ export function runPage (guard, { version: scriptVersion, skips }) {
       restore: () => {
         SETTING_ROWS.forEach((row) => {
           draft[row.name] = DEFAULT_SETTINGS[row.name]
+          restored.add(row.name)
           drawDraft[row.name]?.()
         })
         previewDraft()

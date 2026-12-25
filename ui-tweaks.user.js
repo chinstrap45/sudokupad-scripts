@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad UI Tweaks
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.1.189
+// @version      0.1.193
 // @author       ChinStrap
 // @description  Small changes to SudokuPad, each chosen in a settings dialog.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/ui-tweaks.html
@@ -1298,6 +1298,12 @@ ${stack}`;
     else store.setData(row.key, value);
   }
   var saveTable = (store, rows, values) => rows.forEach((row) => saveRow(store, row, values[row.name]));
+  var pastedNames = (rows, values) => new Set(rows.filter((row) => row.key in values).map((row) => row.name));
+  function saveChangedTable(store, rows, draft, current, forced = /* @__PURE__ */ new Set()) {
+    const changed = rows.filter((row) => forced.has(row.name) || changedRows([row], draft, current).length > 0);
+    saveTable(store, changed, draft);
+    return changed;
+  }
 
   // src/ui-tweaks/names.js
   var SCRIPT_ID = "ui-tweaks";
@@ -1377,6 +1383,7 @@ ${stack}`;
   var DEFAULT_OPTIONS = tableDefaults(OPTION_ROWS);
   var readOptions = (store) => readTable(OPTION_ROWS, store);
   var saveOptions = (store, options) => saveTable(store, OPTION_ROWS, options);
+  var saveChangedOptions = (store, draft, current, restored) => saveChangedTable(store, OPTION_ROWS, draft, current, restored);
   var READERS = pasteReaders(OPTION_ROWS);
   var copiedSettings = (store) => JSON.stringify(copiedTable(OPTION_ROWS, store));
   var pastedOptions = (current, values) => withPasted(OPTION_ROWS, current, values);
@@ -1508,8 +1515,8 @@ ${stack}`;
       pages: [...palette.pages, keys]
     };
   }
-  function removeColorPage(palette) {
-    const at = palette.pages.findLastIndex(isAddedPage);
+  function removeColorPage(palette, keys) {
+    const at = keys ? palette.pages.findLastIndex((page) => isAddedPage(page) && page.join() === keys.join()) : palette.pages.findLastIndex(isAddedPage);
     if (at < 0) return null;
     const pages = palette.pages.filter((page, index) => index !== at);
     const shown = new Set(pages.flat());
@@ -1521,6 +1528,7 @@ ${stack}`;
     for (let less = removeColorPage(palette); less; less = removeColorPage(less)) next = less;
     return next;
   }
+  var lastAddedPage = (palette) => palette.pages.findLast(isAddedPage);
   var samePalette = (a, b) => JSON.stringify(a.pages) === JSON.stringify(b.pages) && Object.keys(a.colors).length === Object.keys(b.colors).length && Object.entries(a.colors).every(([key, color]) => b.colors[key] === color);
 
   // lib/browser.js
@@ -2046,13 +2054,19 @@ ${editor} .${prefix}divider { margin-left: 0; }
       });
     }
     const currentPalette = () => colorPages.run(() => Framework.app.tools.colour.palette);
-    function savePalette(next) {
+    const PALETTE_KEY = "ToolColor_palette";
+    const storedPalette = (own) => {
+      const stored = Framework.getData(PALETTE_KEY);
+      return (stored && paintablePalette(stored)) ?? (stored?.colors && Array.isArray(stored.pages) ? stored : own);
+    };
+    function savePalette(steps) {
       colorPages.runInDialog(() => {
         const tool = Framework.app.tools.colour;
         writeOrRestore(() => {
           const was = tool.palette;
           return () => tool.setPalette(was);
         }, () => {
+          const next = steps.reduce((palette, step) => step(palette) ?? palette, storedPalette(tool.palette));
           tool.setPalette(next);
           tool.savePalette(next);
         });
@@ -2094,6 +2108,8 @@ ${editor} .${prefix}divider { margin-left: 0; }
     function openDialog() {
       const draft = { ...options };
       let pages = null;
+      const pageSteps = [];
+      const restored = /* @__PURE__ */ new Set();
       const draftPalette = () => pages ?? currentPalette();
       const pagesChanged = () => {
         if (pages === null) return false;
@@ -2109,21 +2125,21 @@ ${editor} .${prefix}divider { margin-left: 0; }
         bodyId: DIALOG_ID,
         styleId: DIALOG_STYLE_ID,
         css: DIALOG_CSS,
-        changed: () => changedRows(OPTION_ROWS, draft, options).length > 0 || pagesChanged(),
+        changed: () => changedRows(OPTION_ROWS, draft, options).length > 0 || restored.size > 0 || pagesChanged(),
         centerOverBoard: false,
         snapshot: snapshotSave,
         feature: settingsEntry,
         save: () => {
-          saveOptions(savedOptionsStore, draft);
+          saveChangedOptions(savedOptionsStore, draft, options, restored);
           applyOptions({ ...draft });
-          if (pagesChanged()) savePalette(pages);
+          if (pagesChanged()) savePalette(pageSteps);
         },
         copyPaste: {
           copied: () => saved.runInDialog(() => copiedSettings(savedOptionsStore)),
           readers: READERS,
           apply: (values) => {
             const next = pastedOptions(options, values);
-            saveOptions(savedOptionsStore, next);
+            saveChangedOptions(savedOptionsStore, next, options, pastedNames(OPTION_ROWS, values));
             applyOptions(next);
             OPTION_ROWS.filter((row) => row.key in values).forEach((row) => {
               draft[row.name] = next[row.name];
@@ -2157,12 +2173,15 @@ ${editor} .${prefix}divider { margin-left: 0; }
       const restoreDefaults = () => {
         OPTION_ROWS.filter((row) => !field(row.name).disabled).forEach((row) => {
           draft[row.name] = DEFAULT_OPTIONS[row.name];
+          restored.add(row.name);
           showDraft(row.name);
         });
         drawSample();
         colorPages.run(() => {
           const palette = draftPalette();
-          if (palette) pages = withoutAddedPages(palette) ?? pages;
+          if (!palette) return;
+          pages = withoutAddedPages(palette) ?? pages;
+          pageSteps.push(withoutAddedPages);
         });
         showPageButtons();
       };
@@ -2184,7 +2203,10 @@ ${editor} .${prefix}divider { margin-left: 0; }
         colorPageButton(act).addEventListener("click", settingsEntry.bind((event) => {
           const change = event.currentTarget.dataset.colorPage === "add" ? addColorPage : removeColorPage;
           colorPages.run(() => {
-            pages = change(draftPalette()) ?? pages;
+            const current = draftPalette();
+            const keys = change === removeColorPage ? lastAddedPage(current) : void 0;
+            pages = change(current) ?? pages;
+            pageSteps.push(keys ? (palette) => removeColorPage(palette, keys) : change);
           });
           showPageButtons();
         }));
@@ -2285,7 +2307,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
   }
 
   // src/ui-tweaks/ui-tweaks.js
-  var VERSION = "0.1.189";
+  var VERSION = "0.1.193";
   var pageSkips = {};
   var FEATURES = {
     saved: { label: "saved options", needs: { "Framework.getData": "function" } },

@@ -1,13 +1,13 @@
 // The recorded puzzle has no rules, so each page is given some through SudokuPad's own showMetaInfoUI, as a loaded puzzle gets them.
 import { after, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
-import { addScripts, openWith, scriptSource, chromiumOnly, IS_FIREFOX, useBrowser } from '../session.mjs'
+import { addPage, addScripts, openWith, scriptSource, chromiumOnly, IS_FIREFOX, useBrowser } from '../session.mjs'
 import { undoDepth } from '../board.mjs'
 import { loadInPlace } from '../puzzles.mjs'
 import { RULES_TEXT } from '../fuzz/puzzle-set.mjs'
 import { clickLeftEdge, openPenTool } from '../pen.mjs'
 import { settle, stable } from '../settle.mjs'
-import { closeDialogWith, dialogButton, openScriptDialog, openSettings, openSettingsDialog, STATUS, closeDialogsAFailedCaseOpens } from '../settings.mjs'
+import { closeDialogWith, dialogButton, openScriptDialog, paste, openSettings, openSettingsDialog, STATUS, closeDialogsAFailedCaseOpens } from '../settings.mjs'
 import { CORNER, FONT_BAR, FONT_BUTTON, isGrayed, MAX_HEIGHT_INPUT, MAX_WIDTH_INPUT, refusalUnder, STYLE } from './auto-rules-resizer-fixtures.mjs'
 import { headerVersion } from '../../userscript-header.js'
 import { collectWarnings } from '../page.mjs'
@@ -222,7 +222,7 @@ describe('a sideways corner drag keeps the pane\'s height and never raises its f
       const now = await stable(() => pane(p))
       assert.equal(now.width > start.width, true, `width ${start.width} -> ${now.width}`)
       assert.equal(Math.abs(now.cssHeight - start.cssHeight) <= 1, true, `height ${start.cssHeight} -> ${now.cssHeight} px`)
-      assert.equal(now.font <= start.font, true, `font ${start.font} -> ${now.font} px`)
+      assert.equal(now.font, start.font, `font ${start.font} -> ${now.font} px`)
       assert.deepEqual(errors, [])
     } finally {
       await context.close()
@@ -1742,6 +1742,201 @@ describe('sizing kept per puzzle', { concurrency: false }, () => {
       assert.equal(saved.nudgePx > 0, true, 'font offset kept')
     } finally {
       await opened.context.close()
+    }
+  })
+})
+
+// #2043. A drag moves the text only by what the new box itself calls for, as with no A press: the size picked with the A buttons stays. The reference is the same drag on a pane no A was pressed on.
+describe('a corner drag after the A buttons keeps the picked size (#2043)', { concurrency: false }, () => {
+  const startedOn = async (rules, presses) => {
+    const opened = await rulesPage(LANDSCAPE, undefined, rules)
+    try {
+      await inject(opened.p)
+      await settle(async () => (await fontPx(opened.p)) > 0, true)
+      for (let n = 0; n < Math.abs(presses); n++) await clickFont(opened.p, Math.sign(presses))
+      const picked = await stable(() => fontPx(opened.p))
+      return { ...opened, picked }
+    } catch (error) {
+      await opened.context.close()
+      throw error
+    }
+  }
+  const dragged = async (rules, presses, corner, dx, dy) => {
+    const opened = await startedOn(rules, presses)
+    try {
+      await dragCorner(opened.p, corner, dx, dy)
+      const now = await stable(() => pane(opened.p))
+      assert.deepEqual(opened.errors, [])
+      return { picked: opened.picked, now }
+    } finally {
+      await opened.context.close()
+    }
+  }
+  const CASES = [
+    { name: 'five small A presses, then a drag 60 px down', presses: -5, corner: 'dl', dx: 0, dy: 60 },
+    { name: 'five small A presses, then a drag sideways', presses: -5, corner: 'dl', dx: -200, dy: 0 },
+    { name: 'five small A presses, then a drag of only 8 px', presses: -5, corner: 'dl', dx: 0, dy: 8 },
+    { name: 'three large A presses, then a drag that makes the box shorter', presses: 3, corner: 'dl', dx: 0, dy: -60 }
+  ]
+  for (const { name, presses, corner, dx, dy } of CASES) {
+    it(`${name}: the text is the picked size plus what the box calls for, as with no A press`, async () => {
+      const plain = await dragged(FILLING_RULES, 0, corner, dx, dy)
+      const wanted = await dragged(FILLING_RULES, presses, corner, dx, dy)
+      const change = plain.now.font - plain.picked
+      const expected = Math.min(MAX_FONT_PX, Math.max(MIN_FONT_PX, wanted.picked + change))
+      // 1 px: the large A may have widened the pane, which changes what the box calls for a little.
+      assert.equal(Math.abs(wanted.now.font - expected) <= 1, true, `picked ${wanted.picked} px, font after the drag ${wanted.now.font} px, expected ${expected} px (no A press: ${plain.picked} -> ${plain.now.font} px)`)
+      if (dy < 0) assert.equal(wanted.now.font <= wanted.picked, true, `a box made shorter never grows the text: ${wanted.picked} -> ${wanted.now.font} px`)
+    })
+  }
+  it('a drag that only widens the box leaves the picked size as it was', async () => {
+    const { picked, now } = await dragged(FILLING_RULES, -5, 'dl', -200, 0)
+    assert.equal(now.font, picked)
+  })
+  it('in a dragged box one A press moves the text 1 px', async () => {
+    const opened = await startedOn(FILLING_RULES, -5)
+    try {
+      await dragCorner(opened.p, 'dl', 0, 60)
+      const start = await stable(() => fontPx(opened.p))
+      await clickFont(opened.p, 1)
+      assert.equal(await settle(() => fontPx(opened.p), start + 1), start + 1, 'large A')
+      await clickFont(opened.p, -1)
+      assert.equal(await settle(() => fontPx(opened.p), start), start, 'small A')
+      assert.deepEqual(opened.errors, [])
+    } finally {
+      await opened.context.close()
+    }
+  })
+})
+
+// #2043, #2032. Two tabs of one profile, the older not reloaded: each saves only what was changed in it.
+describe('an older tab keeps what a newer tab saved', { concurrency: false }, () => {
+  const sizingKey = (p) => p.evaluate(() => 'AutoRulesResizer_sizing_' + String(Framework.app.puzzle.puzzleId || window.location.href))
+  const savedSizing = async (p) => (await p.evaluate((key) => Framework.getData(key), await sizingKey(p)))?.data ?? null
+  const tab = async (context, errorsOf) => {
+    const { p, errors } = await addPage(context, [])
+    await p.evaluate((rules) => {
+      Framework.app.showMetaInfoUI({ title: 'Arrows and dots', author: 'Tester', rules })
+      Framework.app.resize()
+    }, FILLING_RULES)
+    await inject(p)
+    await settle(async () => (await fontPx(p)) > 0, true)
+    errorsOf.push(errors)
+    return p
+  }
+  const bothKept = async (firstAction, secondAction) => {
+    const { context, p: opened, errors } = await rulesPage(LANDSCAPE, undefined, FILLING_RULES)
+    try {
+      await inject(opened)
+      const errorsOf = [errors]
+      const second = await tab(context, errorsOf)
+      await firstAction(second)
+      await secondAction(opened)
+      return await savedSizing(opened)
+    } finally {
+      await context.close()
+    }
+  }
+  const largerA = async (p) => {
+    await clickFont(p, 1)
+    await settle(async () => (await savedSizing(p))?.nudgePx > 0, true)
+  }
+  const dragWider = async (p) => {
+    await dragCorner(p, 'ur', 100, 0)
+    await settle(async () => (await savedSizing(p))?.box?.w > 0, true)
+  }
+  it('a corner drag in the older tab keeps the text size the newer tab set', async () => {
+    const saved = await bothKept(largerA, dragWider)
+    assert.equal(saved.nudgePx, 1, 'the text size')
+    assert.equal(saved.box.w > 0, true, 'the drag')
+  })
+  it('a double-click on a corner in the older tab clears the drag and keeps the text size the newer tab set', async () => {
+    const saved = await bothKept(largerA, async (p) => {
+      await dragWider(p)
+      await hoverPane(p)
+      await p.locator(CORNER('ur')).dblclick()
+      await settle(async () => (await savedSizing(p))?.box?.w, 0)
+    })
+    assert.equal(saved.nudgePx, 1, 'the text size')
+    assert.equal(saved.box.w, 0, 'the drag is cleared')
+  })
+  it('Enter on a focused A button in the older tab keeps the drag the newer tab made', async () => {
+    const saved = await bothKept(dragWider, async (p) => {
+      await hoverPane(p)
+      await p.locator(FONT_BUTTON(1)).focus()
+      await p.keyboard.press('Enter')
+      await settle(async () => (await savedSizing(p))?.nudgePx, 1)
+    })
+    assert.equal(saved.nudgePx, 1, 'the text size')
+    assert.equal(saved.box.w > 0, true, 'the drag')
+  })
+  it('an A press in the older tab keeps the drag the newer tab made', async () => {
+    const saved = await bothKept(dragWider, largerA)
+    assert.equal(saved.nudgePx, 1, 'the text size')
+    assert.equal(saved.box.w > 0, true, 'the drag')
+  })
+})
+
+// #2032: the limits dialog saves only the limit changed in its tab.
+describe('the limits dialog in an older tab keeps the limit a newer tab saved (#2032)', { concurrency: false }, () => {
+  it('Restore defaults and Save still clear a limit the newer tab saved', async () => {
+    const { context, p: older, errors } = await rulesPage(LANDSCAPE)
+    try {
+      await inject(older)
+      const { p: newer } = await addPage(context, [])
+      await inject(newer)
+      await openScriptDialog(newer, 'Auto Rules Resizer', MAX_WIDTH_INPUT)
+      await newer.locator(MAX_WIDTH_INPUT).fill('640')
+      await closeDialogWith(newer, 'Save', MAX_WIDTH_INPUT)
+      await openScriptDialog(older, 'Auto Rules Resizer', MAX_WIDTH_INPUT)
+      await dialogButton(older, 'Restore defaults').click()
+      await closeDialogWith(older, 'Save', MAX_WIDTH_INPUT)
+      assert.equal(await older.evaluate((key) => Framework.getData(key), MAX_WIDTH_KEY), null)
+      assert.deepEqual(errors, [])
+    } finally {
+      await context.close()
+    }
+  })
+  it('Paste settings still sets the limit it carries, though this tab already shows it', async () => {
+    const opened = await openWith(browser(), [], { contextOptions: { viewport: LANDSCAPE, permissions: ['clipboard-read', 'clipboard-write'] } })
+    const { context, p: older, errors } = opened
+    try {
+      await older.evaluate((rules) => { Framework.app.showMetaInfoUI({ title: 'Arrows and dots', author: 'Tester', rules }); Framework.app.resize() }, RULES)
+      await inject(older)
+      const { p: newer } = await addPage(context, [])
+      await inject(newer)
+      await openScriptDialog(newer, 'Auto Rules Resizer', MAX_WIDTH_INPUT)
+      await newer.locator(MAX_WIDTH_INPUT).fill('640')
+      await closeDialogWith(newer, 'Save', MAX_WIDTH_INPUT)
+      await older.bringToFront()
+      await openScriptDialog(older, 'Auto Rules Resizer', MAX_WIDTH_INPUT)
+      await paste(older, JSON.stringify({ AutoRulesResizer_maxWidth: null }))
+      assert.equal(await older.evaluate((key) => Framework.getData(key), MAX_WIDTH_KEY), null)
+      await closeDialogWith(older, 'Cancel', MAX_WIDTH_INPUT)
+      assert.deepEqual(errors, [])
+    } finally {
+      await context.close()
+    }
+  })
+  it('a Save of the max height keeps the max width the newer tab saved', async () => {
+    const { context, p: older, errors } = await rulesPage(LANDSCAPE)
+    try {
+      await inject(older)
+      const { p: newer } = await addPage(context, [])
+      await inject(newer)
+      const saveLimit = async (p, input, value) => {
+        await openScriptDialog(p, 'Auto Rules Resizer', MAX_WIDTH_INPUT)
+        await p.locator(input).fill(value)
+        await closeDialogWith(p, 'Save', MAX_WIDTH_INPUT)
+      }
+      const limit = (p, key) => p.evaluate((key) => Framework.getData(key)?.data ?? null, key)
+      await saveLimit(newer, MAX_WIDTH_INPUT, '640')
+      await saveLimit(older, MAX_HEIGHT_INPUT, '300')
+      assert.equal(await limit(older, MAX_WIDTH_KEY), 640, 'the newer tab\'s limit')
+      assert.equal(await limit(older, MAX_HEIGHT_KEY), 300, 'the older tab\'s limit')
+      assert.deepEqual(errors, [])
+    } finally {
+      await context.close()
     }
   })
 })
