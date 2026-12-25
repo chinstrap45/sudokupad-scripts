@@ -4,6 +4,7 @@
 // which a screenshot, the minimap and Puzzle History's pictures copy, still holds every mark. UI Tweaks' halo of the marks is drawn here too, in each tile under its marks (#2003): a copy
 // of each mark in the halo's paint, read off the halo's own layer, so the halo is not repainted at each change either.
 import { writeStyle } from '../../lib/basics.js'
+import { keepInOneLayer } from '../../lib/one-layer.js'
 import { watchPageStyles } from '../../lib/page-style-watch.js'
 import { CLASS_PREFIX, TILED_ATTR, TILES_ID } from './names.js'
 
@@ -222,6 +223,7 @@ export function createMarkTiles (guard, source) {
     // Written only when it differs: the browser lays out and paints a whole tile again for a view box written with the same value, and every picture of the board places the tiles.
     const viewBox = `${x} ${y} ${width} ${height}`
     if (tile.getAttribute('viewBox') !== viewBox) tile.setAttribute('viewBox', viewBox)
+    keepInOneLayer(/** @type {Element} */ (tile.querySelector('[data-halo-layer]')), { x, y, width, height })
     Object.assign(tile.style, { left: `${origin.left + x * origin.unit}px`, top: `${origin.top + y * origin.unit}px`, width: `${width * origin.unit}px`, height: `${height * origin.unit}px` })
   }
 

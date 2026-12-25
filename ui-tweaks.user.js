@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad UI Tweaks
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.1.200
+// @version      0.1.202
 // @author       ChinStrap
 // @description  Small changes to SudokuPad, each chosen in a settings dialog.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/ui-tweaks.html
@@ -1629,6 +1629,20 @@ ${selectors.join(", ")} { stroke-width: ${size + weight}px !important; }` : "";
   var buildHaloCss = (options) => haloCss(options[MARK_HALO], options[HALO_STRENGTH], markWeightPx(options)) || "";
   var buildBoardCss = (options) => buildCss({ ...options, [MARK_HALO]: 0 });
 
+  // lib/one-layer.js
+  var SVG_NS2 = "http://www.w3.org/2000/svg";
+  function keepInOneLayer(group, { x, y, width, height }, reach = 0) {
+    let rect = group.firstElementChild;
+    if (rect?.tagName !== "rect") {
+      rect = document.createElementNS(SVG_NS2, "rect");
+      rect.setAttribute("fill", "transparent");
+      rect.setAttribute("stroke", "transparent");
+      rect.setAttribute("stroke-width", String(2 * reach));
+      group.prepend(rect);
+    }
+    for (const [name, value] of Object.entries({ x, y, width, height })) if (rect.getAttribute(name) !== String(value)) rect.setAttribute(name, String(value));
+  }
+
   // src/ui-tweaks/halo.js
   var PAINT_STYLES = ["display", "visibility", "opacity", "fill", "fill-opacity", "stroke", "stroke-width", "stroke-opacity", "stroke-linecap", "stroke-linejoin", "paint-order"];
   var SHAPE_STYLES = ["font-family", "font-size", "font-style", "font-weight", "font-variant", "letter-spacing", "text-transform", "text-anchor", "dominant-baseline", "transform", "transform-origin"];
@@ -1759,6 +1773,17 @@ ${selectors.join(", ")} { stroke-width: ${size + weight}px !important; }` : "";
     ;
     copies.style.opacity = opacity;
   }
+  var PAST_COPIES = 64;
+  function boxOfCopies(halo) {
+    const boxes = (
+      /** @type {SVGGraphicsElement[]} */
+      [...halo.querySelectorAll(":scope > g")].map((group) => group.getBBox()).filter(({ width }) => width > 0)
+    );
+    if (boxes.length === 0) return null;
+    const x = Math.min(...boxes.map((box) => box.x));
+    const y = Math.min(...boxes.map((box) => box.y));
+    return { x, y, width: Math.max(...boxes.map((box) => box.x + box.width)) - x, height: Math.max(...boxes.map((box) => box.y + box.height)) - y };
+  }
   var haloCopies = /* @__PURE__ */ new Map();
   var wholeBoard = () => new Map(HALO_GROUPS.map(
     /** @returns {[string, null]} */
@@ -1867,6 +1892,8 @@ ${selectors.join(", ")} { stroke-width: ${size + weight}px !important; }` : "";
       if (over) hideAs(over, source, opacity);
     }
     fitCopies(made);
+    const box = isFirefox() ? null : boxOfCopies(halo);
+    if (box) keepInOneLayer(halo, box, PAST_COPIES);
   }
   var OWN_STYLE = `style[id^="${CLASS_PREFIX}"]:not(#${STYLE_ID})`;
   var holdsHaloGroup = (node) => node instanceof window.Element && (HALO_GROUPS.includes(node.id) || node.querySelector(HALO_GROUP_IDS) !== null);
@@ -2442,7 +2469,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
   }
 
   // src/ui-tweaks/ui-tweaks.js
-  var VERSION = "0.1.200";
+  var VERSION = "0.1.202";
   var pageSkips = {};
   var FEATURES = {
     saved: { label: "saved options", needs: { "Framework.getData": "function" } },

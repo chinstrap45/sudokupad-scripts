@@ -113,6 +113,31 @@ UI Tweaks' halo used to copy every mark SudokuPad wrote again at an entry, and e
 - **Script time**, median of 11, headless Chromium on a loaded box, no conflicts on the board, before and after: a made-up 9x9 with 8 marks in every empty cell, a mark 10 and 5 ms, a digit 11 and 6 ms, a body class that restyles nothing
   39 and 7 ms; a made-up 36x36 with 3,232 texts and no tiles, 44 and 14 ms, 52 and 22 ms, 322 and 30 ms. A change that does restyle the texts costs what it did.
 
+## The see-through halo (2026-12-25, #2110)
+
+Question: why does every action, a plain selection too, wait on Chromium's `Layerize` step on a nearly finished large board with the halo on? Because the halo's strength is the opacity of a whole
+group, and Chromium could not keep that group in one drawing layer.
+
+- **How Chromium does it** (`paint_artifact_compositor.cc` and `pending_layer.cc`): each part with a CSS transform is a piece of its own, and SudokuPad's corner marks and turned texts have one, so a board
+  has thousands. Two pieces join one layer only when the box round both holds little empty space (10,000 square units more than the two boxes, counted in the board's units, where a cell is 64). A see-through
+  group is joined to the board under it only when all its pieces made one layer. One left in several layers stays apart, and so does what is drawn over it, and each later piece is held against the layers before it.
+- **The fix** is one clear rect behind the pieces, as large as the group (`lib/one-layer.js`), in UI Tweaks' halo group and in the halo of each of Large Puzzle Tools' tiles. Every piece then lies inside the first one, so
+  the group is one layer. The strength is still one opacity for the group, so overlapping halos do not add up.
+- **Two traps.** The box round the texts is not enough: a halo reaches a few units past it, and a strip that thin along a 48-cell side is already too much empty space. And a rect past the board's content makes SudokuPad
+  fit the board wider, so the reach past the texts is a stroke, which Chromium's `getBBox` leaves out. Firefox's counts it, and Firefox has no such step, so UI Tweaks draws no rect there.
+- **Layers and time**, a made-up 70x72 board with 2,450 digits and 11,225 marks, halo 8 at 70%, headless Chromium on a loaded box, one page each, median of 7, main-thread time of a selection; `Layerize` is one trace:
+
+| Scripts | Layers, before and after | `Layerize`, before and after | Selection, before and after |
+| --- | --- | --- | --- |
+| only Large Puzzle Tools | 55, 55 | 3, 3 ms | 38, 37 ms |
+| all nine | 518, 66 | 48, 15 ms | 82, 52 ms |
+| all but Large Puzzle Tools | 113, 36 | 942, 35 ms | 1,073, 165 ms |
+| all nine, a full 9x9 | 36, 36 | 1, 2 ms | 7, 5 ms |
+
+- **Each script's part:** before the fix, all but Dark Page made 518 layers, all but Adjustable Grid Labels 515, all but UI Tweaks 66. So the halo makes the layers, and the other two add few of their own. The larger part they had on
+  the real board of the ticket (a selection of 211 to 241 ms with all nine, 68 without Dark Page, 99 without the labels) did not show on this board, and why is not known.
+- **A digit** still takes 1.6 s of script time with all nine on this made-up board, before and after: its digits break the rules nearly everywhere, which no real solve does.
+
 ## A probe mistake to avoid
 
 `Framework` is not on `window`, so a wait for `window.Framework` never ends. `docs/research/script-costs/script-costs-trace.mjs` waits
