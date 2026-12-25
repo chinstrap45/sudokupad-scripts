@@ -3,14 +3,21 @@ import { groupKeys, keyOfDigitMap, sharedKey } from './groups.js'
 /** @typedef {import('./types.js').Group} Group */
 /** @typedef {import('./types.js').PlanCell} PlanCell */
 /** @typedef {import('./types.js').ColorOp} ColorOp */
+/** @typedef {import('./types.js').SudokuCell} SudokuCell */
 
+/** @param {Pick<PlanCell, 'given' | 'value'>} cell */
 const placedDigit = (cell) => cell.given || cell.value
 
+/**
+ * @param {PlanCell} cell
+ * @param {Record<string, string>} keyOfDigit
+ */
 function pureKey (cell, keyOfDigit) {
   const placed = placedDigit(cell)
   return placed === '' ? sharedKey(cell.centre, keyOfDigit) : keyOfDigit[placed]
 }
 
+/** @param {unknown[]} cells */
 const everyIndex = (cells) => cells.map((_, i) => i)
 
 // An empty cell with no centre marks is left alone, so a group color painted by hand stays; a fogged given is not: a color put on it before the fog was honored comes off.
@@ -35,13 +42,18 @@ export const entrySignature = (cell) => JSON.stringify([cell.value, [...cell.cen
 export const changedIndices = (before, after) => before.flatMap((sig, i) => (sig === after[i] ? [] : [i]))
 
 // A replay entry SudokuPad counts as selection, an unpause among them: not a move.
+/** @param {string} entry */
 export const isSelectionEntry = (entry) => /^(sl|ds|hl|up)(?![a-z])/.test(entry)
 
 // An unplayed puzzle's replay holds these alone: selections, the Undos and Redos of them, and the wait a Restart with Keep Time logs.
+/** @param {string} entry */
 export const isNoMove = (entry) => isSelectionEntry(entry) || /^(ud|rd|wt)(?![a-z])/.test(entry)
 
+/** @param {string} entry */
 const isUndoOrRedoEntry = (entry) => /^(ud|rd)(?![a-z])/.test(entry)
+/** @param {string} entry */
 const isPause = (entry) => /^(up|wt)(?![a-z])/.test(entry)
+/** @param {string} entry */
 const elapsedOf = (entry) => Number(entry.split('/')[1])
 
 // The replay (entries of `act/elapsed`) once an unplayed puzzle's `coloring` goes back under the first move. Behind it an Undo of a selection would take the coloring too, so with one in `replay` only the selections that stand, on `undoStack`, are kept.
@@ -72,6 +84,11 @@ export function planCellColors (cells, groups, indices, managedKeys = groupKeys(
   const keyOfDigit = keyOfDigitMap(groups)
   const removals = new Map()
   const additions = new Map()
+  /**
+   * @param {Map<string, number[]>} map
+   * @param {string} key
+   * @param {number} index
+   */
   const push = (map, key, index) => map.set(key, [...(map.get(key) || []), index])
   indices.forEach((index) => {
     const cell = cells[index]
@@ -97,6 +114,7 @@ export const planClear = (cells, keys, alsoAt) => planCellColors(cells, [], ever
 /**
  * @param {Array<Pick<PlanCell, 'colours'>>} cells
  * @param {ColorOp[]} ops
+ * @returns {Array<{ type: string, arg: string, indices: number[] }>}
  */
 export function colorSteps (cells, ops) {
   const removed = new Map()
@@ -112,15 +130,16 @@ export function colorSteps (cells, ops) {
 }
 
 // Read as SudokuPad's SolverTool.getCellOptions does: none when the cell hides them, as a given does.
-/** @param {any} cell */
+/** @param {SudokuCell} cell */
 export function readCentreMarks (cell) {
   return cell.propVisible('centre') ? cell.propGet('centre') : []
 }
 
+/** @param {SudokuCell} cell */
 export const isFogged = (cell) => cell.hideclue === true
 
 // A given the fog hides is not a digit the solver can see, so it takes no color.
-/** @param {any} cell */
+/** @param {SudokuCell} cell */
 export function toPlanCell (cell) {
   const fogged = isFogged(cell)
   return { fogged, given: fogged ? '' : String(cell.given || ''), value: String(cell.value || ''), colours: cell.colours || [], centre: readCentreMarks(cell) }

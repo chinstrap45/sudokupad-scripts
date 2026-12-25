@@ -12,17 +12,31 @@ import { PAGE_COLUMNS, paletteKeyColor, readPalette } from './palette-layout.js'
 import { PROFILES_KEY, activeGroups, cellProfile, preloadedState } from './profiles.js'
 import { PRELOAD_ROWS, READERS, SETTING_ROWS, copiedSettings, unreadableSlots } from './saved-settings.js'
 
+/** @typedef {import('./types.js').App} App */
+/** @typedef {import('./types.js').ProfileState} ProfileState */
+/** @typedef {import('./types.js').Session} Session */
+
 const DRAGGING_CLASS = `${CLASS_PREFIX}dragging`
 const PAINT_GRIDS = `[data-role="paint"], .${CLASS_PREFIX}swatches`
 const PROFILE_LIST = '[data-role="profile-list"]'
 const EDGE_SCROLL_ZONE_PX = 10
 const EDGE_SCROLL_PX = 6
+/**
+ * @param {number} y
+ * @param {DOMRect} rect
+ */
 const edgeScroll = (y, rect) => {
   if (y < rect.top + EDGE_SCROLL_ZONE_PX) return -EDGE_SCROLL_PX
   return y > rect.bottom - EDGE_SCROLL_ZONE_PX ? EDGE_SCROLL_PX : 0
 }
 const FOCUSABLE_SLOT = 'button'
 
+/**
+ * @param {Session} session
+ * @param {App} app
+ * @param {ProfileState} oldState
+ * @param {ProfileState} draft
+ */
 function saveDialog (session, app, oldState, draft) {
   const { saveState } = session
   saveState(draft)
@@ -34,8 +48,13 @@ function saveDialog (session, app, oldState, draft) {
 }
 
 // Cells a failed Save already colored or cleared stay, an undo step of their own. The mode's key is snapshotted too: a Save of the profiles writes it where none is saved (`saveState`).
+/** @param {Session} session */
 const snapshotSave = (session) => snapshotStore(session.savedData, [PROFILES_KEY, ...tableKeys(SETTING_ROWS)], () => () => redraw(session))
 
+/**
+ * @param {Session} session
+ * @param {App} app
+ */
 export function openDialog (session, app) {
   const { guard, editor, storage, savedData, dialogs, scriptVersion, paletteStep, loadState } = session
   let savedState = loadState()
@@ -82,7 +101,11 @@ export function openDialog (session, app) {
     edit({ type: 'restore' })
     drawAtSelected()
   }
-  const setStop = (grid, stop) => grid.querySelectorAll('button').forEach((button) => { button.tabIndex = button === stop ? 0 : -1 })
+  /**
+   * @param {Element} grid
+   * @param {Element | null} stop
+   */
+  const setStop = (grid, stop) => grid.querySelectorAll('button').forEach((/** @type {HTMLButtonElement} */ button) => { button.tabIndex = button === stop ? 0 : -1 })
   const draw = () => {
     const { state, selected, pages, page, brush } = draft
     const scrolled = box.querySelector(PROFILE_LIST)?.scrollTop ?? 0
@@ -91,6 +114,7 @@ export function openDialog (session, app) {
     box.querySelectorAll(PAINT_GRIDS).forEach((grid) => setStop(grid, grid.querySelector('[aria-pressed="true"]') || grid.querySelector('button')))
   }
   // Scrolls the profile list alone: `scrollIntoView` would move the dialog and the page with it.
+  /** @param {number} index */
   const revealRow = (index) => {
     const list = box.querySelector(PROFILE_LIST)
     const outer = list.getBoundingClientRect()
@@ -105,11 +129,13 @@ export function openDialog (session, app) {
     const grid = event.target.closest(PAINT_GRIDS)
     if (grid && event.target.matches('button')) setStop(grid, event.target)
   }))
+  /** @param {{ type: string, [field: string]: any }} event */
   const edit = (event) => {
     const before = draft
     draft = reduceDraft(draft, event)
     return draft !== before
   }
+  /** @param {string} digit */
   const paint = (digit) => {
     const groups = draft.state.profiles[draft.selected].groups
     edit({ type: 'paint', digit })
@@ -125,6 +151,7 @@ export function openDialog (session, app) {
     box.querySelector(`[data-role="profile-row"][data-index="${selected}"]`).setAttribute('aria-label', name)
     box.querySelectorAll(`.${CLASS_PREFIX}pulldown option[data-index="${selected}"]`).forEach((option) => { option.textContent = name })
   }))
+  /** @param {HTMLInputElement} nameBox */
   const settleName = (nameBox) => { nameBox.value = draft.state.profiles[draft.selected].name }
   box.addEventListener('keydown', editor.bind((event) => {
     if (event.key !== 'Enter' || !event.target.matches('[data-role="profile-name"]')) return
@@ -172,6 +199,7 @@ export function openDialog (session, app) {
     const startScroll = list.scrollTop
     let to = from
     let pointerY = event.clientY
+    /** @type {number | null} */
     let frame = null
     const step = rows.length > 1 ? mids[1] - mids[0] : 0
     Object.assign(rows[from].style, { opacity: '0.5', transition: 'none', position: 'relative', zIndex: '1' })
@@ -211,11 +239,16 @@ export function openDialog (session, app) {
       })
     })
   }))
+  /**
+   * @param {number} index
+   * @param {boolean} refocus
+   */
   const selectRow = (index, refocus) => {
     edit({ type: 'select', index })
     drawAtSelected()
     if (refocus) /** @type {HTMLElement} */ (box.querySelector(`[data-act="select"][data-index="${index}"]`)).focus()
   }
+  /** @param {string} digit */
   const focusDigitKey = (digit) => /** @type {HTMLElement | null} */ (box.querySelector(`[data-act="digit"][data-digit="${digit}"]`))?.focus()
   box.addEventListener('keydown', editor.bind((event) => {
     const grid = event.target.closest(PAINT_GRIDS)

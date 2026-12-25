@@ -47,7 +47,10 @@ export function layoutColors (pages) {
 }
 
 // The order the dialog draws a page in: indices 1 to 9, then 0 only when it holds a color.
-/** @param {any[]} slots */
+/**
+ * @template T
+ * @param {T[]} slots
+ */
 export const zeroLast = ([zero, ...rest]) => (zero ? [...rest, zero] : rest)
 
 /**
@@ -55,6 +58,7 @@ export const zeroLast = ([zero, ...rest]) => (zero ? [...rest, zero] : rest)
  * @param {string | null} key
  */
 export function initialPage (pages, key) {
+  /** @param {LaidPage} p */
   const holds = (p) => p.slots.some((slot) => slot && slot.key === key)
   const found = pages.find((p) => p.current && holds(p)) || pages.find(holds) || pages.find((p) => p.current)
   return found ? found.page : 0
@@ -71,6 +75,7 @@ export function startingBrush (groups, pages) {
   return first ? first.key : null
 }
 
+/** @param {string} key */
 export function paletteKeyColor (key) {
   const resolved = readCellColor(key)
   return isVisibleColor(resolved) ? resolved : ''

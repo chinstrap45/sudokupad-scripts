@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Adjustable Grid Labels
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.8.101
+// @version      0.8.102
 // @author       ChinStrap
 // @description  Row and column numbers around the grid. You pick which cell is row 1, column 1, which helps when a puzzle has an outer ring.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/adjustable-grid-labels.html
@@ -1772,7 +1772,8 @@ ${stack}`;
     return SIDES.filter((side) => sides[side]).map((side) => ({ side, ...rects[side] }));
   }
   function fitDecision(before, extent, view) {
-    if (before && Object.keys(extent).every((key) => Math.abs(extent[key] - before[key]) < 1)) return { changed: false, refit: false };
+    if (before && /** @type {(keyof Rect)[]} */
+    Object.keys(extent).every((key) => Math.abs(extent[key] - before[key]) < 1)) return { changed: false, refit: false };
     const pastEdge = (inner, outer) => inner.x < outer.x || inner.y < outer.y || inner.x + inner.width > outer.x + outer.width || inner.y + inner.height > outer.y + outer.height;
     const shrunk = Boolean(before) && (extent.x > before.x || extent.y > before.y || extent.x + extent.width < before.x + before.width || extent.y + extent.height < before.y + before.height);
     return { changed: true, refit: extent.width > 0 && (pastEdge(extent, view) || shrunk) };
@@ -1881,22 +1882,28 @@ ${stack}`;
       group.id = GROUP_ID;
       svg.appendChild(group);
     }
-    return group;
+    return (
+      /** @type {SVGGraphicsElement} */
+      group
+    );
   }
   function drawnBoxes(svg) {
     const toBoard = svg.getScreenCTM()?.inverse();
     if (!toBoard) return [];
     const skipped = [GROUP_ID, FRAME_ID, SUDOKUPAD_LABELS_ID, ...SOLVER_LAYER_IDS];
-    return [...svg.children].filter((child) => !skipped.includes(child.id) && typeof child.getBBox === "function").flatMap((child) => {
-      const { x, y, width, height } = child.getBBox();
-      const own = child.getScreenCTM();
-      if (!own) return [];
-      const matrix = toBoard.multiply(own);
-      const corners = [[x, y], [x + width, y], [x, y + height], [x + width, y + height]].map(([cx, cy]) => new window.DOMPoint(cx, cy).matrixTransform(matrix));
-      const xs = corners.map((c) => c.x);
-      const ys = corners.map((c) => c.y);
-      return [{ x: Math.min(...xs), y: Math.min(...ys), width: Math.max(...xs) - Math.min(...xs), height: Math.max(...ys) - Math.min(...ys) }];
-    });
+    return (
+      /** @type {SVGGraphicsElement[]} */
+      [...svg.children].filter((child) => !skipped.includes(child.id) && typeof child.getBBox === "function").flatMap((child) => {
+        const { x, y, width, height } = child.getBBox();
+        const own = child.getScreenCTM();
+        if (!own) return [];
+        const matrix = toBoard.multiply(own);
+        const corners = [[x, y], [x + width, y], [x, y + height], [x + width, y + height]].map(([cx, cy]) => new window.DOMPoint(cx, cy).matrixTransform(matrix));
+        const xs = corners.map((c) => c.x);
+        const ys = corners.map((c) => c.y);
+        return [{ x: Math.min(...xs), y: Math.min(...ys), width: Math.max(...xs) - Math.min(...xs), height: Math.max(...ys) - Math.min(...ys) }];
+      })
+    );
   }
   function halfOuterBorder(svg) {
     const widths = [...svg.querySelector("#cell-grids")?.querySelectorAll("[stroke-width]") ?? []].map((element) => Number.parseFloat(element.getAttribute("stroke-width") ?? ""));
@@ -2154,7 +2161,7 @@ ${stack}`;
       if (!darkFrame(settings, darkPage())) return;
       const frame = document.createElementNS(SVG_NS, "rect");
       frame.id = FRAME_ID;
-      for (const [name, value] of Object.entries(hole)) frame.setAttribute(name, value);
+      for (const [name, value] of Object.entries(hole)) frame.setAttribute(name, String(value));
       svg.prepend(frame);
     }
     function draw() {
@@ -2179,7 +2186,7 @@ ${stack}`;
       labelBands = bandRects({ rows, cols }, cellSize, sides, band, reach, halfOuterBorder(svg));
       const bands = labelBands.map(({ side, ...box }) => {
         const rect = document.createElementNS(SVG_NS, "rect");
-        Object.entries(box).forEach(([name, value]) => rect.setAttribute(name, value));
+        Object.entries(box).forEach(([name, value]) => rect.setAttribute(name, String(value)));
         return rect;
       });
       const runs = bandRuns(labelBands).map(({ side, flood, ...ends }) => {
@@ -2212,7 +2219,7 @@ ${stack}`;
           /** @type {any} */
           x
         );
-        label.setAttribute("y", y);
+        label.setAttribute("y", String(y));
         label.style.textAnchor = "start";
         label.style.dominantBaseline = "alphabetic";
         label.textContent = text;
@@ -2623,7 +2630,10 @@ ${stack}`;
       highlightColor: (values) => ({ value: shownHighlight(values, darkPage(), darkPageColor()), readout: values.highlightColor || "band tint", unset: !values.highlightColor })
     };
     function drawControl(root, name, values) {
-      const field = root.querySelector(`[data-setting="${name}"]`);
+      const field = (
+        /** @type {HTMLInputElement} */
+        root.querySelector(`[data-setting="${name}"]`)
+      );
       const readout = root.querySelector(`[data-readout="${name}"]`);
       if (name === "size") {
         field.value = String(values.size);
@@ -2632,7 +2642,10 @@ ${stack}`;
         const shown = COLOR_SHOWN[name](values);
         field.value = shown.value;
         if (readout) readout.textContent = shown.readout;
-        const unset = root.querySelector(`[data-act="default-${name}"]`);
+        const unset = (
+          /** @type {HTMLButtonElement | null} */
+          root.querySelector(`[data-act="default-${name}"]`)
+        );
         if (unset) unset.disabled = shown.unset;
       }
     }
@@ -2700,7 +2713,10 @@ ${stack}`;
     });
     const menuMarkup = () => renderMenu(savedSettings, { numbering: menuNumbering(), pickOff: pick.off || labels.off, more: !settingsEntry.off });
     function drawMenu(menu) {
-      const focused = menu.querySelector(":focus")?.dataset.setting;
+      const focused = (
+        /** @type {HTMLElement | null} */
+        menu.querySelector(":focus")?.dataset.setting
+      );
       menu.innerHTML = menuMarkup();
       for (const name of ["size", "color"]) drawControl(menu, name, savedSettings);
       if (focused) menu.querySelector(`[data-setting="${focused}"]`)?.focus();
@@ -2803,7 +2819,7 @@ ${stack}`;
   }
 
   // src/adjustable-grid-labels/adjustable-grid-labels.js
-  var VERSION = "0.8.101";
+  var VERSION = "0.8.102";
   var SCRIPT_ID = "adjustable-grid-labels";
   var pageSkips = {};
   var FEATURES = {

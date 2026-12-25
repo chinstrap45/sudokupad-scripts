@@ -1,4 +1,5 @@
 // `left` is positive going left of the start of the text's baseline; `ascent` and `descent` are above and below it.
+/** @type {('left' | 'right' | 'ascent' | 'descent')[]} */
 const INK_KEYS = ['left', 'right', 'ascent', 'descent']
 
 // SudokuPad sizes its fonts in the board's units, which a canvas takes as pixels. `weight` replaces the element's own. A browser that lacks one of INK_KEYS
@@ -12,6 +13,7 @@ export function inkReader (element, weight) {
   const style = window.getComputedStyle(element)
   const context = document.createElement('canvas').getContext('2d')
   context.font = `${style.fontStyle} ${weight ?? style.fontWeight} ${style.fontSize} ${style.fontFamily}`
+  /** @param {string} text */
   return (text) => {
     const metrics = context.measureText(text)
     const ink = { left: metrics.actualBoundingBoxLeft, right: metrics.actualBoundingBoxRight, ascent: metrics.actualBoundingBoxAscent, descent: metrics.actualBoundingBoxDescent, fontAscent: metrics.fontBoundingBoxAscent }

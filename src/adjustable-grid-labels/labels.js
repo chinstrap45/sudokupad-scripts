@@ -7,6 +7,7 @@ import { GROUP_ID } from './names.js'
 /** @typedef {Rect & { side: string }} Band */
 /** @typedef {{ rows: string[], cols: string[] }} Labels `sideLabels`' output. */
 /** @typedef {(text: string) => { left: number, right: number, ascent: number, descent: number }} InkOf */
+/** @typedef {'top' | 'bottom' | 'left' | 'right'} Side */
 /** @typedef {{ top?: number, bottom?: number, left?: number, right?: number }} Reach */
 /** @typedef {{ row1: number, col1: number, row2: number, col2: number }} LabelledRange */
 
@@ -16,6 +17,7 @@ import { GROUP_ID } from './names.js'
  */
 export const labelOf = (index, first) => index - first + 1
 
+/** @param {unknown} pair */
 const isCell = (pair) => Array.isArray(pair) && pair.length === 2 && pair.every(Number.isInteger)
 
 // SudokuPad's `getMinMaxRC()` gives `[[minRow, minCol], [maxRow, maxCol]]`, and its own labels put 1 on the min row and column.
@@ -26,6 +28,7 @@ export function r1c1OfRange (range) {
   return { row, col }
 }
 
+/** @param {number} number */
 function letterName (number) {
   let rest = number
   let name = ''
@@ -37,6 +40,11 @@ function letterName (number) {
 }
 
 // With `letters`, a ring deeper than label 0 (a -1 or lower) makes every label before 1, 0 included, a letter; a lone 0 stays 0.
+/**
+ * @param {number} count
+ * @param {number} first
+ * @param {boolean} letters
+ */
 function axisLabels (count, first, letters) {
   const lowest = labelOf(0, first)
   return Array.from({ length: count }, (_, index) => {
@@ -49,10 +57,15 @@ function axisLabels (count, first, letters) {
 // whole grid, so a range that cuts off the -1 row still shows the 0 row as B.
 /**
  * @param {{ rows: number, cols: number }} grid
- * @param {any} r1c1
- * @param {{ letters?: any, range?: any }} [labelling]
+ * @param {{ row: number, col: number }} r1c1
+ * @param {{ letters?: boolean, range?: LabelledRange | null }} [labelling]
  */
 export function sideLabels ({ rows, cols }, r1c1, { letters = false, range = null } = {}) {
+  /**
+   * @param {string[]} labels
+   * @param {number} [from]
+   * @param {number} [to]
+   */
   const within = (labels, from, to) => labels.map((label, index) => (!range || (index >= from && index <= to) ? label : ''))
   return {
     rows: within(axisLabels(rows, r1c1.row, letters), range?.row1, range?.row2),
@@ -60,12 +73,17 @@ export function sideLabels ({ rows, cols }, r1c1, { letters = false, range = nul
   }
 }
 
+/** @type {Side[]} */
 export const SIDES = ['top', 'bottom', 'left', 'right']
 
 // Each side's labels sit centred on a band `band` thick outside the grid, as Penpa's sit in its board's gutter: 30px against a 19px label
 // (penpa-edit docs/ui/desk.css), so a band is that many times the label's font size.
 export const BAND_PER_FONT = 30 / 19
 
+/**
+ * @param {Reach} reach
+ * @param {Side} side
+ */
 const reachOf = (reach, side) => Math.max(0, reach[side] || 0)
 
 // Each label's place in board units on each side of `bands` (`bandRects`' output, so only the sides that are on). `inkOf(text)` is the label's ink from the
@@ -77,8 +95,17 @@ const reachOf = (reach, side) => Math.max(0, reach[side] || 0)
  * @param {InkOf} inkOf
  */
 export function labelPlacements (labels, cellSize, bands, inkOf) {
+  /** @param {number} index */
   const centre = (index) => (index + 0.5) * cellSize
+  /**
+   * @param {string} text
+   * @param {number} middle
+   */
   const across = (text, middle) => { const ink = inkOf(text); return middle - (ink.right - ink.left) / 2 }
+  /**
+   * @param {string} text
+   * @param {number} middle
+   */
   const down = (text, middle) => { const ink = inkOf(text); return middle + (ink.ascent - ink.descent) / 2 }
   return bands.flatMap(({ side, x, y, width, height }) => {
     const flat = side === 'top' || side === 'bottom'
@@ -102,8 +129,10 @@ export function labelPlacements (labels, cellSize, bands, inkOf) {
  */
 export function bandRects ({ rows, cols }, cellSize, sides, band, reach = {}, border = 0) {
   const [width, height] = [cols * cellSize, rows * cellSize]
+  /** @param {Side} side */
   const from = (side) => Math.max(reachOf(reach, side), border)
   // `0 - n` below and in `frameHole`, not `-n`: a reach of 0 must read as 0 and not -0.
+  /** @param {Side} side */
   const into = (side) => (sides[side] ? from(side) + band : 0)
   const [left, right, top, bottom] = [into('left'), into('right'), into('top'), into('bottom')]
   const rects = {
@@ -124,7 +153,11 @@ export function bandRects ({ rows, cols }, cellSize, sides, band, reach = {}, bo
  * @param {Rect} view
  */
 export function fitDecision (before, extent, view) {
-  if (before && Object.keys(extent).every((key) => Math.abs(extent[key] - before[key]) < 1)) return { changed: false, refit: false }
+  if (before && /** @type {(keyof Rect)[]} */ (Object.keys(extent)).every((key) => Math.abs(extent[key] - before[key]) < 1)) return { changed: false, refit: false }
+  /**
+   * @param {Rect} inner
+   * @param {Rect} outer
+   */
   const pastEdge = (inner, outer) => inner.x < outer.x || inner.y < outer.y || inner.x + inner.width > outer.x + outer.width || inner.y + inner.height > outer.y + outer.height
   const shrunk = Boolean(before) && (extent.x > before.x || extent.y > before.y || extent.x + extent.width < before.x + before.width || extent.y + extent.height < before.y + before.height)
   return { changed: true, refit: extent.width > 0 && (pastEdge(extent, view) || shrunk) }
@@ -156,11 +189,17 @@ export const FRAME_ID = `${GROUP_ID}-frame`
  * @param {Reach} [reach]
  */
 export function frameHole ({ rows, cols }, cellSize, reach = {}) {
+  /** @param {Side} side */
   const from = (side) => reachOf(reach, side)
   return { x: 0 - from('left'), y: 0 - from('top'), width: from('left') + cols * cellSize + from('right'), height: from('top') + rows * cellSize + from('bottom') }
 }
 
 // Whether row or column `index` has a label in `labels` (`sideLabels`' output): one cut off by the labelled range is '', and one not drawn yet is missing.
+/**
+ * @param {Labels} labels
+ * @param {'rows' | 'cols'} side
+ * @param {number} index
+ */
 const hasLabel = (labels, side, index) => Boolean(labels[side][index])
 
 /**
@@ -170,7 +209,8 @@ const hasLabel = (labels, side, index) => Boolean(labels[side][index])
  * @param {Labels} labels
  */
 export function selectionBands (cells, cellSize, bands, labels) {
-  const labelled = (side) => (index) => hasLabel(labels, side, index)
+  /** @param {'rows' | 'cols'} side */
+  const labelled = (side) => (/** @type {number} */ index) => hasLabel(labels, side, index)
   const rows = [...new Set(cells.map((cell) => cell.row))].filter(labelled('rows'))
   const cols = [...new Set(cells.map((cell) => cell.col))].filter(labelled('cols'))
   return bands.flatMap(({ side, x, y, width, height }) => side === 'top' || side === 'bottom'
@@ -186,8 +226,13 @@ export function selectionBands (cells, cellSize, bands, labels) {
  */
 export function cellsName (cells, labels) {
   const named = cells.filter((cell) => hasLabel(labels, 'rows', cell.row) && hasLabel(labels, 'cols', cell.col))
+  /**
+   * @param {'row' | 'col'} key
+   * @param {'rows' | 'cols'} side
+   */
   const along = (key, side) => [...new Set(named.map((cell) => cell[key]))].sort((a, b) => a - b).map((index) => labels[side][index])
   const [rows, cols] = [along('row', 'rows'), along('col', 'cols')]
+  /** @param {string[]} names */
   const join = (names) => names.join(names.every((label) => label.length === 1) ? '' : ',')
   if (named.length === 0) return ''
   if (rows.length === 1 || cols.length === 1) return `r${join(rows)}c${join(cols)}`
@@ -247,6 +292,10 @@ export function penSpot ({ row, col }, value, cols) {
  * @param {Grid} grid
  */
 export function cellsTouching ({ r, c }, { rows, cols }) {
+  /**
+   * @param {number} at
+   * @param {number} count
+   */
   const touching = (at, count) => {
     const whole = Math.round(at)
     return (Math.abs(at - whole) < 1e-6 ? [whole - 1, whole] : [Math.floor(at)]).filter((index) => index >= 0 && index < count)
@@ -263,6 +312,11 @@ export function cellsTouching ({ r, c }, { rows, cols }) {
 export function pairedReach (boxes, { rows, cols }, cellSize) {
   const drawn = boxes.filter((box) => box.width > 0 || box.height > 0)
   if (drawn.length === 0) return { top: 0, bottom: 0, left: 0, right: 0 }
+  /**
+   * @param {'x' | 'y'} at
+   * @param {'width' | 'height'} size
+   * @param {number} length
+   */
   const past = (at, size, length) => Math.max(-Math.min(...drawn.map((box) => box[at])), Math.max(...drawn.map((box) => box[at] + box[size])) - length)
   const upDown = past('y', 'height', rows * cellSize)
   const across = past('x', 'width', cols * cellSize)
