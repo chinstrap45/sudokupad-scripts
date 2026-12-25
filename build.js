@@ -53,6 +53,9 @@ function problemWith (built, committed, name = 'VERSION') {
   return `the committed file is not what its sources build; run ${RUN}`
 }
 
+// The Megapack last: it holds every other script's output, so it is raised once for whatever the builds before it changed.
+const buildOrder = () => [...Object.keys(SOURCE_FOLDERS).filter((file) => !COMBINED_SCRIPTS.includes(file)), ...COMBINED_SCRIPTS]
+
 async function build (file, root = __dirname) {
   const folder = SOURCE_FOLDERS[file]
   const name = versionConstant(file)
@@ -79,13 +82,11 @@ async function build (file, root = __dirname) {
 
 if (require.main === module) {
   ;(async () => {
-    // The Megapack last: it holds every other script's output, so it is raised once for whatever the builds before it changed.
-    const parts = Object.keys(SOURCE_FOLDERS).filter((file) => !COMBINED_SCRIPTS.includes(file))
-    for (const file of [...parts, ...COMBINED_SCRIPTS]) {
+    for (const file of buildOrder()) {
       const { changed } = await build(file)
       if (changed) console.log(`${file}: rebuilt`)
     }
   })()
 }
 
-module.exports = { BUNDLE, render, build, problemWith, withoutVersions, RUN }
+module.exports = { BUNDLE, buildOrder, render, build, problemWith, withoutVersions, RUN }

@@ -4,7 +4,7 @@ const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const os = require('node:os')
 const path = require('node:path')
-const { build } = require('../build.js')
+const { build, buildOrder } = require('../build.js')
 const { devCopyOf } = require('../build-site.js')
 const { headerField, headerVersion } = require('../userscript-header.js')
 const { COMBINED_SCRIPTS, SOURCE_FOLDERS, entryOf, guardId, ownCode, partFiles, publishedScriptFiles, scriptFiles } = require('../script-registry.js')
@@ -103,4 +103,9 @@ test('each part starts under the id the part table names: the guard id of a Sudo
     const entry = fs.readFileSync(entryOf(file), 'utf8')
     assert.match(entry, scriptFiles().includes(file) ? /^launch\(SCRIPT_ID, /m : new RegExp(`^launch\\('${stemOf(file)}', `, 'm'), file)
   }
+})
+
+test('npm run build builds every script, the Megapack after all of them', () => {
+  assert.deepEqual([...buildOrder()].sort(), Object.keys(SOURCE_FOLDERS).sort())
+  assert.equal(buildOrder().at(-1), MEGAPACK)
 })
