@@ -60,7 +60,7 @@ SudokuPad's own and the feature is off. `test/large-puzzle-tools.test.js` and `l
 
 **Quick text** (the `quickText` guard feature, late; internals `SvgRenderer.prototype.renderText` and `renderPart`). `renderText` measures each text it adds with `getBBox`, which lays the page out again, and uses the answer only for a text with a `maxWidth` or a
 `backgroundColor` (cage totals): 81 of 2,663 texts on the marked Quilt. `quick-text.js` wraps both methods: for any other text, `renderPart`'s element answers `getBBox` with an empty box until `renderText` returns, and then has the browser's own again. The same texts are drawn;
-opening is faster by 0.2 to 0.4 s on the Quilt, and a style rule that is costly to work out is no longer paid once per mark.
+opening the Quilt is faster by about 0.5 s with no other script (`docs/research/large-puzzle-speed.md` § Text measurements), and a style rule that is costly to work out is no longer paid once per mark.
 
 **Mark tiles** (the `markTiles` guard feature, late; internals `Framework.app.svgRenderer.getElem`, `Framework.app.puzzle.rows` and `cols`, `PuzzleTools.injectSvgStyles`, `SvgRenderer.CellSize`). SudokuPad repaints every center and corner mark on the board at any change, even a
 selection (`docs/research/large-puzzle-speed.md` § The tiles prototype). On a board of more than 14 cells either way (`TILE_CELLS`; a 9x9 gets none), `mark-tiles.js` draws a copy of each mark in a tile over the board: one SVG of

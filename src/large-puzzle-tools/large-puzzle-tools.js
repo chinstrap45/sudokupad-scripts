@@ -7,13 +7,12 @@ import { LARGE_PUZZLE, TURNED_ON_KEY, turnsOnNow, largePuzzleNote } from './firs
 import { MINIMAP_CORNERS, gridFrame, snapToGrid, reachPastGrid, frameOfPixels, mapSize, cornerStyle, screenToMap, mapToScreen, boxOf, panToCentre } from './minimap-geometry.js'
 import { skipsCheck } from './fast-reopen.js'
 import { isPerAction, createQuickChecks } from './quick-checks.js'
-import { usesMeasurement } from './quick-text.js'
 import { REDRAW_WAIT_MS } from './minimap.js'
 import { TILE_CELLS, needsTiles, tileOf, tileKey, tileRect, kindOf } from './mark-tiles.js'
 import { SPEED_FIXES, MINIMAP_SIZES, DEFAULT_OPTIONS, OPTION_ROWS, READERS, readOptions, saveOptions, copiedSettings, pastedOptions, sizeText } from './options.js'
 
 // GM_info is absent without Tampermonkey, so the script cannot read @version; keep this equal to it.
-const VERSION = '0.1.36'
+const VERSION = '0.1.37'
 
 // What a feature's failure undoes lives in the page code (page.js), which fills this before the script starts.
 /** @type {Record<string, () => void>} */
@@ -102,6 +101,6 @@ const FEATURES = {
 const scriptGuard = createGuard({ script: SCRIPT_ID, name: SCRIPT_NAME, version: VERSION, features: FEATURES })
 
 // The built file's module.exports holds these names.
-export { VERSION, READERS, FEATURES, LARGE_PUZZLE, TURNED_ON_KEY, turnsOnNow, largePuzzleNote, MINIMAP_CORNERS, MINIMAP_SIZES, gridFrame, snapToGrid, reachPastGrid, frameOfPixels, mapSize, cornerStyle, screenToMap, mapToScreen, boxOf, panToCentre, REDRAW_WAIT_MS, TILE_CELLS, needsTiles, tileOf, tileKey, tileRect, kindOf, skipsCheck, isPerAction, createQuickChecks, usesMeasurement, SPEED_FIXES, DEFAULT_OPTIONS, OPTION_ROWS, readOptions, saveOptions, copiedSettings, pastedOptions, sizeText }
+export { VERSION, READERS, FEATURES, LARGE_PUZZLE, TURNED_ON_KEY, turnsOnNow, largePuzzleNote, MINIMAP_CORNERS, MINIMAP_SIZES, gridFrame, snapToGrid, reachPastGrid, frameOfPixels, mapSize, cornerStyle, screenToMap, mapToScreen, boxOf, panToCentre, REDRAW_WAIT_MS, TILE_CELLS, needsTiles, tileOf, tileKey, tileRect, kindOf, skipsCheck, isPerAction, createQuickChecks, SPEED_FIXES, DEFAULT_OPTIONS, OPTION_ROWS, readOptions, saveOptions, copiedSettings, pastedOptions, sizeText }
 
 launch(SCRIPT_ID, () => onSudokuPad(() => runPage(scriptGuard, { name: SCRIPT_NAME, version: VERSION, skips: pageSkips })))

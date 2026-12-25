@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Large Puzzle Tools
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.1.36
+// @version      0.1.37
 // @author       ChinStrap
 // @description  Turns on SudokuPad's Test Large Puzzle UI, keeps the board in place while it is not zoomed in, and shows a small map of the board while it is.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/large-puzzle-tools.html
@@ -77,8 +77,7 @@ var __exports = (() => {
     tileKey: () => tileKey,
     tileOf: () => tileOf,
     tileRect: () => tileRect,
-    turnsOnNow: () => turnsOnNow,
-    usesMeasurement: () => usesMeasurement
+    turnsOnNow: () => turnsOnNow
   });
 
   // lib/separate-copy.js
@@ -1544,12 +1543,12 @@ ${stack}`;
   var emptyBox = () => ({ x: 0, y: 0, width: 0, height: 0 });
   function skipMeasurements(guarded, renderer, isOn) {
     let skipping = false;
-    let texts = [];
+    let text = null;
     guarded.wrap(renderer, "renderPart", (stock, options, ...rest) => {
       const part = stock(options, ...rest);
       if (skipping && options.type === "text") {
         part.getBBox = emptyBox;
-        texts.push(part);
+        text = part;
       }
       return part;
     });
@@ -1560,8 +1559,8 @@ ${stack}`;
         return stock(options, ...rest);
       } finally {
         skipping = false;
-        for (const text of texts) delete text.getBBox;
-        texts = [];
+        if (text) delete text.getBBox;
+        text = null;
       }
     });
   }
@@ -2277,7 +2276,7 @@ ${stack}`;
   }
 
   // src/large-puzzle-tools/large-puzzle-tools.js
-  var VERSION = "0.1.36";
+  var VERSION = "0.1.37";
   var pageSkips = {};
   var FEATURES = {
     saved: { label: "saved options", needs: { "Framework.getData": "function", "Framework.setData": "function", "Framework.removeData": "function" } },

@@ -6,7 +6,7 @@
  * Whether `renderText` uses the measurement of a text drawn with these options.
  * @param {any} options what `renderText` is called with
  */
-export const usesMeasurement = (options) => Boolean(options?.maxWidth || options?.backgroundColor)
+const usesMeasurement = (options) => Boolean(options?.maxWidth || options?.backgroundColor)
 
 const emptyBox = () => ({ x: 0, y: 0, width: 0, height: 0 })
 
@@ -17,13 +17,13 @@ const emptyBox = () => ({ x: 0, y: 0, width: 0, height: 0 })
  */
 export function skipMeasurements (guarded, renderer, isOn) {
   let skipping = false
-  /** @type {any[]} */
-  let texts = []
+  /** @type {any} */
+  let text = null
   guarded.wrap(renderer, 'renderPart', (stock, options, ...rest) => {
     const part = stock(options, ...rest)
     if (skipping && options.type === 'text') {
       part.getBBox = emptyBox
-      texts.push(part)
+      text = part
     }
     return part
   })
@@ -34,8 +34,8 @@ export function skipMeasurements (guarded, renderer, isOn) {
       return stock(options, ...rest)
     } finally {
       skipping = false
-      for (const text of texts) delete text.getBBox
-      texts = []
+      if (text) delete text.getBBox
+      text = null
     }
   })
 }

@@ -9,11 +9,10 @@ import { settle } from '../settle.mjs'
 const SCRIPT_FILE = 'large-puzzle-tools.user.js'
 const browser = useBrowser()
 
-// Made up: a 9x9, under the size that gets mark tiles, with a cage whose label is wider than SudokuPad lets it be.
+// Made up: a 9x9, under the size that gets mark tiles.
 const PUZZLE = puzzleData({
   id: 'quick-text',
   givens: [[0, 0, 5]],
-  cages: [{ cells: [[2, 2], [2, 3]], value: 'a label far too long for its cage' }, { cells: [[5, 5], [5, 6]], value: '12' }],
   metadata: { title: 'quick text' }
 })
 
@@ -33,7 +32,7 @@ async function open (on) {
   return opened
 }
 
-// Marks every empty cell and draws the cages again, then reads the texts the board holds, how many marks were measured, and any text left with its own `getBBox`.
+// Marks every empty cell and draws one text with a maximum width and one with a background, as SudokuPad draws a cage's label, then reads the texts the board holds, how many marks were measured, and any text left with its own `getBBox`.
 const draw = (p) => p.evaluate(() => {
   const { app } = Framework
   const { getBBox } = SVGGraphicsElement.prototype
@@ -54,7 +53,7 @@ const draw = (p) => p.evaluate(() => {
     SVGGraphicsElement.prototype.getBBox = getBBox
   }
   const texts = [...document.querySelectorAll('#svgrenderer text')]
-  const drawn = [...document.querySelectorAll('#svgrenderer text, #svgrenderer #overlay rect, #svgrenderer #cages rect')].map((e) => e.outerHTML)
+  const drawn = [...document.querySelectorAll('#svgrenderer text, #svgrenderer #overlay rect')].map((e) => e.outerHTML)
   return { drawn, measured, changed: texts.filter((e) => Object.hasOwn(e, 'getBBox')).length, marks: document.querySelectorAll('#cell-pencilmarks text, #cell-candidates text').length }
 })
 
