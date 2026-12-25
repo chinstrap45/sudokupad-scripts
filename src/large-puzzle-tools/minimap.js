@@ -14,8 +14,8 @@ import { BORDER_PX, EDGE_PX, boxOf, cornerStyle, frameOfPixels, gridFrame, mapSi
 
 const MINIMAP_ID = `${CLASS_PREFIX}minimap`
 const MINIMAP_STYLE_ID = `${MINIMAP_ID}-style`
-// How long after the last change to the board the picture is redrawn.
-export const REDRAW_WAIT_MS = 0
+// How long after the last change to the board the picture is redrawn: a picture of a huge board keeps the page busy, so a run of quick changes makes one.
+export const REDRAW_WAIT_MS = 500
 // The size asked of SudokuPad's own SVG; the picture sets its own view and size, so only the call's shape needs one.
 const SVG_REQUEST_PX = 96
 // The pixels of one cell while the picture's frame is found, and the layer the map sits in: over the board, under every dialog and the menu (docs/research/sudokupad-page-layers.md).
@@ -66,6 +66,8 @@ export function createMinimap (guard, { options }) {
   let timer = null
   let running = false
   let again = false
+  // The canvas holds no picture yet (the map has opened, or its size has changed), so the next one is drawn without the wait.
+  let blank = false
   // The board's place on the screen as last read, with the pan it was read at: a press works out the pan that centres a spot from these two.
   /** @type {{ geometry: Geometry, pan: number[] } | null} */
   let held = null
@@ -133,6 +135,7 @@ export function createMinimap (guard, { options }) {
     running = true
     try {
       if (!shown) return
+      blank = false
       let drawn = false
       try {
         drawn = await drawPicture()
@@ -150,12 +153,12 @@ export function createMinimap (guard, { options }) {
 
   function schedule () {
     clearTimeout(timer)
-    timer = setTimeout(feature.bind(redraw), REDRAW_WAIT_MS)
+    timer = setTimeout(feature.bind(redraw), blank ? 0 : REDRAW_WAIT_MS)
   }
 
   // The part of the board in the window, from where the board is now; no new picture.
   function moveBox () {
-    if (placeMap()) schedule()
+    if (placeMap()) { blank = true; schedule() }
     const view = boardSvg().viewBox.baseVal
     const geometry = { svgRect: rectOf(boardSvg()), viewBox: { x: view.x, y: view.y, width: view.width, height: view.height }, frame: currentFrame(), size }
     held = { geometry, pan: [...largePuzzle().panPos] }
@@ -209,6 +212,7 @@ export function createMinimap (guard, { options }) {
         root.hidden = false
         // A map that opens shows the board as it is now, whatever changed while it was hidden.
         watcher.observe(boardSvg(), { subtree: true, attributes: true, childList: true, characterData: true })
+        blank = true
         schedule()
       }
       moveBox()

@@ -126,8 +126,8 @@ test('the minimap is on by default, in the bottom left corner at 200 px, and its
   assert.deepEqual(MINIMAP_CORNERS, ['bottom-left', 'bottom-right', 'top-left', 'top-right'])
 })
 
-test('the redraw wait is one named constant, 0 ms', () => {
-  assert.equal(REDRAW_WAIT_MS, 0)
+test('the redraw wait is one named constant, 500 ms', () => {
+  assert.equal(REDRAW_WAIT_MS, 500)
 })
 
 test('readOptions: nothing saved reads as the defaults, a saved value wins, and a corner or size the dialog does not offer reads as the default', () => {
