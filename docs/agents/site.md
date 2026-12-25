@@ -47,7 +47,10 @@ Read this before you change `site/`, retake a picture, edit a slideshow or touch
 - **The sticker fits the window** (#1953) (Chris, 2026-12-24), and `<main>` scrolls inside it, not the document: a check or a picture that scrolls
   a page scrolls `main`. `site/scroll.js`, which the menu block loads, gives `main` the scroll keys, the wheel over the menu and the stripes,
   and its old place on Back and a reload. Paper, a window up to 58rem wide and one under 30rem high keep a page that scrolls whole.
-- **The Megapack** (#2010) is the menu box's heading and "Install all" button, written by `sync-menu.js`, and the homepage's `.megapack` section with the large Install button. They link `puzzle-megapack.user.js` by its `main` address, like every install link; the builder makes it the dev copy on the dev site, and prod is built from a `main` with no Megapack until a promotion. Its `<link rel="alternate">` is in the homepage head too.
+- **The Megapack** (#2010) is the menu box's heading and "Install all" button, written by `sync-menu.js`, and the homepage's
+  `.megapack` section with the large Install button. They link `puzzle-megapack.user.js` by its `main` address, like every
+  install link; the builder makes it the dev copy on the dev site, and prod is built from a `main` with no Megapack until a
+  promotion. Its `<link rel="alternate">` is in the homepage head too.
 - **A new script** gets a details page, a line in `sync-menu.js` and a `<link rel="alternate" href="…user.js">` in the homepage's `<head>`.
   The stream rig (`pageScripts` in the twitch-rules-scroller repo) installs what the dev homepage links that
   way, and stops following the site when it finds none.

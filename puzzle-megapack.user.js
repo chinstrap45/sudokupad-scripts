@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         ChinStrap's Puzzle Megapack
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.1.17
+// @version      0.1.18
 // @author       ChinStrap
 // @description  Every ChinStrap script for SudokuPad, Logic Masters and Penpa+ in one install.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/
@@ -26,34 +26,6 @@
 (function () {
 'use strict'
 var __exports = (() => {
-  var __defProp = Object.defineProperty;
-  var __getOwnPropDesc = Object.getOwnPropertyDescriptor;
-  var __getOwnPropNames = Object.getOwnPropertyNames;
-  var __hasOwnProp = Object.prototype.hasOwnProperty;
-  var __export = (target, all) => {
-    for (var name in all)
-      __defProp(target, name, { get: all[name], enumerable: true });
-  };
-  var __copyProps = (to, from, except, desc) => {
-    if (from && typeof from === "object" || typeof from === "function") {
-      for (let key of __getOwnPropNames(from))
-        if (!__hasOwnProp.call(to, key) && key !== except)
-          __defProp(to, key, { get: () => from[key], enumerable: !(desc = __getOwnPropDesc(from, key)) || desc.enumerable });
-    }
-    return to;
-  };
-  var __toCommonJS = (mod) => __copyProps(__defProp({}, "__esModule", { value: true }), mod);
-
-  // src/puzzle-megapack/puzzle-megapack.js
-  var puzzle_megapack_exports = {};
-  __export(puzzle_megapack_exports, {
-    PARTS: () => PARTS,
-    partsFor: () => partsFor,
-    partsOn: () => partsOn,
-    siteOf: () => siteOf,
-    switchesFor: () => switchesFor
-  });
-
   // lib/separate-copy.js
   var NOTE_KEY = "puzzle-megapack-parts";
   var PARTS_ATTRIBUTE = "data-megapack-parts";
@@ -158,7 +130,7 @@ var __exports = (() => {
   function setMegapack(info) {
     namedMegapack = info;
   }
-  var megapackInfo = () => inMegapack ? namedMegapack : null;
+  var megapackInfo = () => namedMegapack;
   function launch(id, start, { alone = false } = {}) {
     if (keptStarts !== null) keptStarts.set(id, start);
     else if (inMegapack || alone || typeof document === "undefined") start();
@@ -2804,7 +2776,7 @@ ${stack}`;
   }
 
   // src/adjustable-grid-labels/adjustable-grid-labels.js
-  var VERSION = "0.8.99";
+  var VERSION = "0.8.100";
   var SCRIPT_ID = "adjustable-grid-labels";
   var pageSkips = {};
   var FEATURES = {
@@ -4482,7 +4454,7 @@ ${stack}`;
   }
 
   // src/auto-color-cells/auto-color-cells.js
-  var VERSION2 = "0.30.50";
+  var VERSION2 = "0.30.51";
   var FEATURES2 = {
     // Without these nothing is kept: the script starts from its preloads, mode steps last until reload, and the editor is off.
     saved: { label: "saved settings", needs: { "Framework.getData": "function", "Framework.setData": "function", "Framework.removeData": "function" } },
@@ -5571,7 +5543,7 @@ ${stack}`;
   }
 
   // src/auto-rules-resizer/auto-rules-resizer.js
-  var VERSION3 = "0.7.145";
+  var VERSION3 = "0.7.146";
   var SCRIPT_ID3 = "auto-rules-resizer";
   var SCRIPT_NAME3 = "Auto Rules Resizer";
   var FEATURES3 = {
@@ -5843,7 +5815,7 @@ ${stack}`;
   }
 
   // src/dark-page/dark-page.js
-  var VERSION4 = "0.7.133";
+  var VERSION4 = "0.7.134";
   var SCRIPT_ID4 = "dark-page";
   var SCRIPT_NAME4 = "Dark Page";
   var FEATURES4 = {
@@ -8591,7 +8563,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
   }
 
   // src/pen-tool-extras/pen-tool-extras.js
-  var VERSION5 = "1.34.44";
+  var VERSION5 = "1.34.45";
   var PEN_ACTIONS = {
     "ToolPen.tool.actStart": "function",
     "ToolPen.tool.actAdd": "function",
@@ -10023,7 +9995,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
   }
 
   // src/puzzle-history/puzzle-history.js
-  var VERSION6 = "0.1.90";
+  var VERSION6 = "0.1.91";
   var SCRIPT_ID6 = "puzzle-history";
   var SCRIPT_NAME6 = "Puzzle History";
   var COPY_EVERY_MS = 6e4;
@@ -13259,7 +13231,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
   }
 
   // src/text-anywhere/text-anywhere.js
-  var VERSION7 = "0.46.218";
+  var VERSION7 = "0.46.219";
   var pageSkips2 = {};
   var BOARD = { "Framework.getApp": "function", "Framework.app.svgRenderer.getElem": "function", "Framework.app.puzzle": "object", "app.puzzle.on": "function", "app.on": "function" };
   var FEATURES7 = {
@@ -14573,7 +14545,7 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS}`, halo, options[HALO_STRENGTH])}${haloW
   }
 
   // src/ui-tweaks/ui-tweaks.js
-  var VERSION8 = "0.1.181";
+  var VERSION8 = "0.1.182";
   var pageSkips3 = {};
   var FEATURES8 = {
     saved: { label: "saved options", needs: { "Framework.getData": "function" } },
@@ -14627,12 +14599,8 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS}`, halo, options[HALO_STRENGTH])}${haloW
   // src/puzzle-megapack/copies.js
   var OLD_COPIES_KEY = "megapack-old-copies";
   function savedOldCopies() {
-    try {
-      const saved = typeof GM_getValue === "function" ? GM_getValue(OLD_COPIES_KEY, null) : null;
-      return Array.isArray(saved) ? saved.filter((id) => typeof id === "string") : [];
-    } catch {
-      return [];
-    }
+    const saved = typeof GM_getValue === "function" ? GM_getValue(OLD_COPIES_KEY, null) : null;
+    return Array.isArray(saved) ? saved.filter((id) => typeof id === "string") : [];
   }
   var saveOldCopies = (ids) => GM_setValue(OLD_COPIES_KEY, ids);
   function findOldCopies({ parts, running, aware, entries, count }) {
@@ -14640,7 +14608,7 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS}`, halo, options[HALO_STRENGTH])}${haloW
     const old = [];
     for (const { id, entry, controls } of parts) {
       const own = running.includes(id);
-      const seen2 = entry !== void 0 ? entries.filter((name) => name === entry).length : controls ? count(controls.selector) : null;
+      const seen2 = entry !== void 0 ? entries?.filter((name) => name === entry).length ?? null : controls ? count(controls.selector) : null;
       if (seen2 === null) continue;
       if (controls && !controls.single && own) continue;
       checked.push(id);
@@ -14654,14 +14622,35 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS}`, halo, options[HALO_STRENGTH])}${haloW
   var partsOn = (saved, ids) => ids.filter((id) => isPlainObject(saved) && /** @type {Record<string, unknown>} */
   saved[id] === true);
   var switchesFor = (allIds, on) => Object.fromEntries(allIds.filter((id) => on.includes(id)).map((id) => [id, true]));
-  function savedSwitches() {
-    try {
-      return typeof GM_getValue === "function" ? GM_getValue(SWITCHES_KEY, null) : null;
-    } catch {
-      return null;
-    }
-  }
+  var savedSwitches = () => typeof GM_getValue === "function" ? GM_getValue(SWITCHES_KEY, null) : null;
   var saveSwitches = (value) => GM_setValue(SWITCHES_KEY, value);
+
+  // src/puzzle-megapack/first-run.js
+  var LOOKED_KEY = "megapack-looked";
+  var ANSWERED_KEY = "megapack-answered";
+  var CHOSEN_KEY = "megapack-chosen";
+  var stored = (key, fallback) => typeof GM_getValue === "function" ? GM_getValue(key, fallback) : fallback;
+  function looked() {
+    const saved = stored(LOOKED_KEY, null);
+    return saved !== null && typeof saved === "object" && !Array.isArray(saved) ? (
+      /** @type {Record<string, true>} */
+      saved
+    ) : {};
+  }
+  var markLooked = (site) => GM_setValue(LOOKED_KEY, { ...looked(), [site]: true });
+  var isAnswered = () => stored(ANSWERED_KEY, false) === true;
+  var markAnswered = () => GM_setValue(ANSWERED_KEY, true);
+  var isChosen = () => stored(CHOSEN_KEY, false) === true;
+  var markChosen = () => GM_setValue(CHOSEN_KEY, true);
+  var lookDue = (site, chosen, done) => site === "sudokupad" && !chosen && !done.sudokupad || site === "logic-masters" && !done["logic-masters"];
+  var switchesAfterLook = (allIds, saved, found) => switchesFor(allIds, [...partsOn(saved, allIds), ...found]);
+  var listOf = (names) => names.length === 1 ? names[0] : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
+  function foundText(site, names) {
+    const copies = names.length === 1 ? "a separate script" : "separate scripts";
+    const where = site === "logic-masters" ? " The switches are in SudokuPad's settings." : "";
+    return `Puzzle Megapack switched on ${listOf(names)}, which you have as ${copies}. They take over after a reload, and then the ${names.length === 1 ? "separate script" : "separate scripts"} can be removed in Tampermonkey.${where}`;
+  }
+  var emptyText = (site) => site === "logic-masters" ? "Puzzle Megapack is installed, and everything in it is off. Its switches are in SudokuPad's settings." : "Puzzle Megapack is installed, and everything in it is off until you switch it on.";
 
   // src/puzzle-megapack/dialog.js
   var CLASS_PREFIX8 = "megapack-";
@@ -14678,9 +14667,9 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS}`, halo, options[HALO_STRENGTH])}${haloW
     setData: (key, value) => GM_setValue(key, value),
     removeData: (key) => GM_deleteValue(key)
   };
-  function createSwitchDialog({ guard, dialogs, feature, name, version, parts, on }) {
+  function createSwitchDialog({ guard, dialogs, feature, name, version, parts }) {
     const ids = parts.map(({ id }) => id);
-    let saved = on;
+    const saved = () => partsOn(savedSwitches(), ids);
     return function openDialog3() {
       const body = showSettingsDialog(dialogs, {
         prefix: CLASS_PREFIX8,
@@ -14693,15 +14682,15 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS}`, halo, options[HALO_STRENGTH])}${haloW
         copyPaste: false,
         feature,
         snapshot: () => snapshotStore(store, [SWITCHES_KEY]),
-        changed: () => checked().join() !== saved.join(),
+        changed: () => checked().join() !== saved().join(),
         save: () => {
           const chosen = checked();
           saveSwitches(switchesFor(ids, chosen));
-          saved = chosen;
+          markChosen();
         }
       });
       if (!body) return;
-      body.innerHTML = `<p class="${CLASS_PREFIX8}note">Each switch is one script. A change takes effect after you reload the page.</p>` + parts.map((part) => `<label class="${CLASS_PREFIX8}option"><input type="checkbox" class="${SWITCH_CLASS}" data-part="${part.id}"${saved.includes(part.id) ? " checked" : ""}><span>${part.name}${hint(part.sites)}</span></label>`).join("");
+      body.innerHTML = `<p class="${CLASS_PREFIX8}note">Each switch is one script. A change takes effect after you reload the page.</p>` + parts.map((part) => `<label class="${CLASS_PREFIX8}option"><input type="checkbox" class="${SWITCH_CLASS}" data-part="${part.id}"${saved().includes(part.id) ? " checked" : ""}><span>${part.name}${hint(part.sites)}</span></label>`).join("");
       function checked() {
         return ids.filter((id) => (
           /** @type {HTMLInputElement} */
@@ -14710,36 +14699,6 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS}`, halo, options[HALO_STRENGTH])}${haloW
       }
     };
   }
-
-  // src/puzzle-megapack/first-run.js
-  var LOOKED_KEY = "megapack-looked";
-  var ANSWERED_KEY = "megapack-answered";
-  function stored(key, fallback) {
-    try {
-      return typeof GM_getValue === "function" ? GM_getValue(key, fallback) : fallback;
-    } catch {
-      return fallback;
-    }
-  }
-  function looked() {
-    const saved = stored(LOOKED_KEY, null);
-    return saved !== null && typeof saved === "object" && !Array.isArray(saved) ? (
-      /** @type {Record<string, true>} */
-      saved
-    ) : {};
-  }
-  var markLooked = (site) => GM_setValue(LOOKED_KEY, { ...looked(), [site]: true });
-  var isAnswered = () => stored(ANSWERED_KEY, false) === true;
-  var markAnswered = () => GM_setValue(ANSWERED_KEY, true);
-  var lookDue = (site, saved, done) => site === "sudokupad" && saved === null && !done.sudokupad || site === "logic-masters" && !done["logic-masters"];
-  var switchesAfterLook = (allIds, saved, found) => switchesFor(allIds, [...partsOn(saved, allIds), ...found]);
-  var listOf = (names) => names.length === 1 ? names[0] : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
-  function foundText(site, names) {
-    const copies = names.length === 1 ? "a separate script" : "separate scripts";
-    const where = site === "logic-masters" ? " The switches are in SudokuPad's settings." : "";
-    return `Puzzle Megapack switched on ${listOf(names)}, which you have as ${copies}. They take over after a reload, and then the ${names.length === 1 ? "separate script" : "separate scripts"} can be removed in Tampermonkey.${where}`;
-  }
-  var emptyText = (site) => site === "logic-masters" ? "Puzzle Megapack is installed, and everything in it is off. Its switches are in SudokuPad's settings." : "Puzzle Megapack is installed, and everything in it is off until you switch it on.";
 
   // src/puzzle-megapack/sites.js
   function siteOf({ hostname, pathname }) {
@@ -14769,7 +14728,7 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS}`, halo, options[HALO_STRENGTH])}${haloW
   }
 
   // src/puzzle-megapack/puzzle-megapack.js
-  var MEGAPACK_VERSION = "0.1.17";
+  var MEGAPACK_VERSION = "0.1.18";
   var MEGAPACK_NAME = "ChinStrap's Puzzle Megapack";
   var MEGAPACK_ID = "puzzle-megapack";
   setMegapack({ script: MEGAPACK_ID, name: MEGAPACK_NAME, version: MEGAPACK_VERSION });
@@ -14780,17 +14739,19 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS}`, halo, options[HALO_STRENGTH])}${haloW
     copies: { label: "bar of separate copies", needs: {} }
   };
   var megapackGuard = createGuard({ script: MEGAPACK_ID, name: MEGAPACK_NAME, version: MEGAPACK_VERSION, features: FEATURES9 });
-  function startSwitches(on) {
+  function startSwitches() {
     const { settings } = megapackGuard.features;
-    const open = createSwitchDialog({ guard: megapackGuard, dialogs: megapackGuard.dialogsFor(settings), feature: settings, name: MEGAPACK_NAME, version: MEGAPACK_VERSION, parts: PARTS, on });
+    const open = createSwitchDialog({ guard: megapackGuard, dialogs: megapackGuard.dialogsFor(settings), feature: settings, name: MEGAPACK_NAME, version: MEGAPACK_VERSION, parts: PARTS });
     addSettingsEntry(megapackGuard.dialogsFor(settings), settings, { name: MEGAPACK_ID, content: MEGAPACK_NAME, open });
     return open;
   }
   var SETTLE_MS = 1e3;
   var COPIES_BAR_CLASS = "megapack-copies-bar";
+  var namesOf = (ids) => ids.map((id) => PARTS.find((part) => part.id === id)?.name ?? id);
+  var ALL_IDS = PARTS.map(({ id }) => id);
   function showCopiesBar(ids) {
     if (ids.length === 0) return;
-    const names = ids.map((id) => PARTS.find((part) => part.id === id)?.name ?? id);
+    const names = namesOf(ids);
     const list = listOf(names);
     writeStyle(`${COPIES_BAR_CLASS}-style`, actionBarCss(COPIES_BAR_CLASS, "none"));
     showActionBar({
@@ -14820,12 +14781,10 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS}`, halo, options[HALO_STRENGTH])}${haloW
     const found = lookForCopies(partsFor(location), running, entries);
     markLooked(site);
     if (found.length === 0) return;
-    const allIds = PARTS.map(({ id }) => id);
-    saveSwitches(switchesAfterLook(allIds, savedSwitches(), found));
+    saveSwitches(switchesAfterLook(ALL_IDS, savedSwitches(), found));
     addToPartsNote(found);
     markAnswered();
-    const names = found.map((id) => PARTS.find((part) => part.id === id)?.name ?? id);
-    showWelcomeBar({ text: foundText(site, names), ids: found, open });
+    showWelcomeBar({ text: foundText(site, namesOf(found)), ids: found, open });
   }
   function lookForCopies(onHere, running, entries) {
     const aware = [...copiesRunning(), ...copiesIdle()];
@@ -14843,7 +14802,7 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS}`, halo, options[HALO_STRENGTH])}${haloW
   }
   inBrowser(() => {
     const starts = releaseStarts();
-    const on = partsOn(savedSwitches(), PARTS.map(({ id }) => id));
+    const on = partsOn(savedSwitches(), ALL_IDS);
     const onHere = partsFor(location).filter((part) => on.includes(part));
     const held = [...savedOldCopies(), ...copiesRunning()];
     const running = onHere.filter((part) => !held.includes(part));
@@ -14851,19 +14810,19 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS}`, halo, options[HALO_STRENGTH])}${haloW
     const site = siteOf(location);
     if (site === "sudokupad") {
       onSudokuPad(() => megapackGuard.start(() => {
-        const open = startSwitches(on);
+        const open = startSwitches();
         setTimeout(() => {
           const entries = (Framework.settingsOpts ?? []).map(({ name }) => name);
-          if (lookDue(site, savedSwitches(), looked())) firstLook(site, running, entries, open);
+          if (lookDue(site, isChosen(), looked())) firstLook(site, running, entries, open);
           else showCopiesBar(lookForCopies(onHere, running, entries));
-          if (!isAnswered() && partsOn(savedSwitches(), PARTS.map(({ id }) => id)).length === 0) showWelcomeBar({ text: emptyText(site), ids: [], open });
+          if (!isAnswered() && partsOn(savedSwitches(), ALL_IDS).length === 0) showWelcomeBar({ text: emptyText(site), ids: [], open });
         }, SETTLE_MS);
       }));
     } else if (site === "logic-masters") {
       onDocumentReady(() => setTimeout(() => {
-        if (lookDue(site, savedSwitches(), looked())) firstLook(site, running, [], null);
-        else lookForCopies(onHere, running, []);
-        if (!isAnswered() && partsOn(savedSwitches(), PARTS.map(({ id }) => id)).length === 0) showWelcomeBar({ text: emptyText(site), ids: [], open: null });
+        if (lookDue(site, isChosen(), looked())) firstLook(site, running, null, null);
+        else showCopiesBar(lookForCopies(onHere, running, null));
+        if (!isAnswered() && partsOn(savedSwitches(), ALL_IDS).length === 0) showWelcomeBar({ text: emptyText(site), ids: [], open: null });
       }, SETTLE_MS));
     }
     for (const id of running) {
@@ -14874,7 +14833,6 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS}`, halo, options[HALO_STRENGTH])}${haloW
       }
     }
   });
-  return __toCommonJS(puzzle_megapack_exports);
 })();
 
 if (typeof module !== 'undefined' && module.exports) Object.assign(module.exports, __exports)

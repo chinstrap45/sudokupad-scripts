@@ -34,7 +34,7 @@ async function render (folder, root = __dirname) {
 }
 
 // Both version lines blanked, so two builds that differ only in version compare equal. The built line is esbuild's `var VERSION = "x.y.z";`.
-// The Megapack's bundle holds a part's `var VERSION` line too, which stays: a part's new version is a change to the Megapack's output.
+// The Megapack's file holds a part's `var VERSION` line too, which stays: a part's new version is a change to the Megapack's output.
 const builtVersion = (name) => new RegExp(`^(\\s*(?:const|var) ${name} = ['"])\\d+\\.\\d+\\.\\d+(['"];?)$`, 'm')
 const withoutVersions = (text, name = 'VERSION') => text.replace(VERSION_LINE, '$1').replace(builtVersion(name), '$1$2')
 const versionOf = (text) => VERSION_LINE.exec(text).slice(2, 5).join('.')

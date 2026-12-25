@@ -33,9 +33,17 @@ The shared code in `lib/` is 104 KB of it, once instead of eight times. Page loa
 
 ## Proved in a real Tampermonkey (2026-12-25, #2005)
 
-Run with `node --test live/tampermonkey/megapack.tampermonkey.mjs` (Chromium, Tampermonkey as `npm run test:tampermonkey` fetches it), the built `puzzle-megapack.user.js` served from 127.0.0.1:
+Run with `node --test live/tampermonkey/megapack.tampermonkey.mjs` (Chromium, Tampermonkey as `npm run test:tampermonkey`
+fetches it), the built `puzzle-megapack.user.js` served from 127.0.0.1:
 
-1. **Every part starts and works under one header** with Puzzle History's four `GM_` permissions and `@run-at document-start`: the eight SudokuPad parts each did their representative action of `live/scripts.mjs` on the recorded puzzle page with no page error or skip line, the two Logic Masters parts put their controls on a stand-in for the portal, and the redirect part opened a Penpa+ link on the fork. The Megapack installed, then updated over an earlier copy (the offer was not "Install"), and the dashboard listed it once at the checkout's `@version`.
-2. **A settings entry is a reliable sign of an older separate copy.** Each SudokuPad script, installed alone from main (from the checkout where main has none yet), added its entry to SudokuPad's settings, named as its dialog names it, with no check of the Megapack's.
+1. **Every part starts and works under one header** with Puzzle History's four `GM_` permissions and `@run-at document-start`:
+   the eight SudokuPad parts each did their representative action of `live/scripts.mjs` on the recorded puzzle page with no page
+   error or skip line, the two Logic Masters parts put their controls on a stand-in for the portal, and the redirect part opened
+   a Penpa+ link on the fork. The Megapack installed, then updated over an earlier copy (the offer was not "Install"), and the
+   dashboard listed it once at the checkout's `@version`.
+2. **A settings entry is a reliable sign of an older separate copy.** Each SudokuPad script, installed alone from main (from the
+   checkout where main has none yet), added its entry to SudokuPad's settings, named as its dialog names it, with no check of
+   the Megapack's.
 
-Not covered: Puzzle History's Logic Masters part cannot be seen from a page (its only effect is a value in Tampermonkey's storage), so on the stand-in it is shown to raise no error only.
+Not covered: Puzzle History's Logic Masters part cannot be seen from a page (its only effect is a value in Tampermonkey's
+storage), so on the stand-in it is shown to raise no error only.

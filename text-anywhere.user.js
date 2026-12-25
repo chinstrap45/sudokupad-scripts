@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Text Anywhere
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.46.218
+// @version      0.46.219
 // @author       ChinStrap
 // @description  Type notes on the board or beside it, such as cage sums. Each puzzle keeps its own notes.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/text-anywhere.html
@@ -271,7 +271,7 @@ var __exports = (() => {
   var keptStarts = null;
   var inMegapack = false;
   var namedMegapack = null;
-  var megapackInfo = () => inMegapack ? namedMegapack : null;
+  var megapackInfo = () => namedMegapack;
   function launch(id, start, { alone = false } = {}) {
     if (keptStarts !== null) keptStarts.set(id, start);
     else if (inMegapack || alone || typeof document === "undefined") start();
@@ -5109,7 +5109,7 @@ ${stack}`;
   }
 
   // src/text-anywhere/text-anywhere.js
-  var VERSION = "0.46.218";
+  var VERSION = "0.46.219";
   var pageSkips = {};
   var BOARD = { "Framework.getApp": "function", "Framework.app.svgRenderer.getElem": "function", "Framework.app.puzzle": "object", "app.puzzle.on": "function", "app.on": "function" };
   var FEATURES = {

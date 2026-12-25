@@ -7,12 +7,13 @@ import { captureConsoleErrors, PICTURE_CONTEXT } from '../page.mjs'
 import { SCRIPTS, seedColorByDigitOn } from '../scripts.mjs'
 import { readFileSync } from 'node:fs'
 import { addPage, GM_PREFIX, openFresh, openWith, publishedSource, reloadWith, scriptSource, useBrowser, withGmStorage } from '../session.mjs'
-import { NOTE_KEY } from '../../lib/separate-copy.js'
+import { IDLE_ATTRIBUTE, NOTE_KEY, PARTS_ATTRIBUTE, RUNNING_ATTRIBUTE } from '../../lib/separate-copy.js'
+import { LOCAL_DATA_KEY as DARK_PAGE_COLOR_KEY } from '../../src/dark-page/page-color.js'
 import { OLD_COPIES_KEY } from '../../src/puzzle-megapack/copies.js'
 import { openScriptDialog, openSettings, dialogButton } from '../settings.mjs'
 import { headerVersion } from '../../userscript-header.js'
 import { SWITCHES_KEY } from '../../src/puzzle-megapack/switches.js'
-import { ANSWERED_KEY } from '../../src/puzzle-megapack/first-run.js'
+import { ANSWERED_KEY, CHOSEN_KEY } from '../../src/puzzle-megapack/first-run.js'
 
 const browser = useBrowser()
 const MEGAPACK = { code: readFileSync(new URL('../../puzzle-megapack.user.js', import.meta.url), 'utf8') }
@@ -27,7 +28,7 @@ const seedSwitches = (switches) => async (p, errors) => {
   captureConsoleErrors(p, errors)
   // Auto Color Cells is seeded On only where its own representative action is not what the test runs.
   if (switches === ALL) await seedColorByDigitOn(p)
-  if (switches !== null) await p.addInitScript(([key, value]) => { if (window.localStorage.getItem(key) === null) window.localStorage.setItem(key, value) }, [GM_PREFIX + SWITCHES_KEY, JSON.stringify(Object.fromEntries(switches.map((id) => [id, true])))])
+  if (switches !== null) await plant(p, GM_PREFIX + SWITCHES_KEY, JSON.stringify(Object.fromEntries(switches.map((id) => [id, true]))))
 }
 const openMegapack = (switches, code = MEGAPACK) => openWith(browser(), [code], { seed: seedSwitches(switches) })
 const entries = async (p) => (await (await openSettings(p)).locator('button').allTextContents()).map((text) => text.trim())
@@ -118,7 +119,7 @@ describe('the Puzzle Megapack on SudokuPad', () => {
     }
 
     it('no part shows one of its own inside the Megapack', () => fresh([MEGAPACK], seedSwitches(ALL), async (p) => {
-      await p.waitForTimeout(500)
+      await p.waitForTimeout(500) // nothing happens: a bar would be shown within this time
       assert.equal(await p.locator(WELCOME_BAR).count(), 0)
     }))
 
@@ -126,6 +127,15 @@ describe('the Puzzle Megapack on SudokuPad', () => {
   })
 
   describe('the switches', () => {
+    it('a part keeps the settings its separate copy saved', async () => {
+      const { context, p } = await openWith(browser(), [MEGAPACK], { seed: async (page, errors) => { await seedSwitches(['dark-page'])(page, errors); await plant(page, DARK_PAGE_COLOR_KEY, '#336699') } })
+      try {
+        await p.waitForFunction(() => window.getComputedStyle(document.body).backgroundColor === 'rgb(51, 102, 153)')
+      } finally {
+        await closeRouted(context)
+      }
+    })
+
     it('lists a switch for every part, the parts for other sites too, and says a change takes effect after a reload', () => withPage(ALL.slice(0, 1), async (p) => {
       await openScriptDialog(p, MEGAPACK_NAME, DIALOG)
       const rows = await p.locator(`${DIALOG} input[data-part]`).evaluateAll((inputs) => inputs.map((input) => [input.dataset.part, input.checked]))
@@ -181,7 +191,10 @@ const loadWith = async (context, scripts, { switches = null, note = null, late =
   const { p, errors } = await addPage(context, late, {
     seed: async (p, errors) => {
       captureConsoleErrors(p, errors)
-      if (switches !== null) await plant(p, GM_PREFIX + SWITCHES_KEY, JSON.stringify(Object.fromEntries(switches.map((id) => [id, true]))))
+      if (switches !== null) {
+        await plant(p, GM_PREFIX + SWITCHES_KEY, JSON.stringify(Object.fromEntries(switches.map((id) => [id, true]))))
+        await plant(p, GM_PREFIX + CHOSEN_KEY, 'true')
+      }
       if (note !== null) await plant(p, NOTE_KEY, JSON.stringify(note))
       for (const [key, value] of Object.entries(plants)) await plant(p, key, value)
       for (const script of scripts) await p.addInitScript({ content: withGmStorage(script.code) })
@@ -189,15 +202,15 @@ const loadWith = async (context, scripts, { switches = null, note = null, late =
   })
   return { p, errors }
 }
-const whoRuns = (p) => p.evaluate(() => {
+const whoRuns = (p) => p.evaluate(({ parts, running, idle }) => {
   const list = (name) => (document.documentElement.getAttribute(name) ?? '').split(' ').filter(Boolean)
-  return { megapack: list('data-megapack-parts'), copy: list('data-separate-running'), idle: list('data-separate-idle') }
-})
+  return { megapack: list(parts), copy: list(running), idle: list(idle) }
+}, { parts: PARTS_ATTRIBUTE, running: RUNNING_ATTRIBUTE, idle: IDLE_ATTRIBUTE })
 const storedNote = (p) => p.evaluate((key) => JSON.parse(window.localStorage.getItem(key)), NOTE_KEY)
 const storedOld = (p) => p.evaluate((key) => JSON.parse(window.localStorage.getItem(key)), GM_PREFIX + OLD_COPIES_KEY)
 const MEGAPACK_BAR = '.megapack-copies-bar'
 const SETTLE_WAIT_MS = 2500
-// Opens `loads` pages in turn, each with what `forms` says for it, and gives each to `check` while it is open.
+// Opens `loads` pages in turn, each with its own `scripts`, `switches` (saved as the solver's own choice), `note`, `late` and `plants`, and gives each to `check` while it is open.
 const inLoads = async (loads, check) => {
   const context = await browser().newContext(PICTURE_CONTEXT)
   try {
@@ -231,7 +244,7 @@ describe('a script installed both ways runs once, and the Megapack wins', () => 
     const loads = expected.map((_, i) => ({ scripts: i === 0 && lateFirst ? [DARK] : order, late: i === 0 && lateFirst ? [MEGAPACK] : [], switches: ['dark-page'], note: i === 0 ? note : null }))
     it(`${name}`, () => inLoads(loads, async (p, index, errors) => {
       await DARK_PAGE.ready(p)
-      await p.waitForTimeout(500)
+      await p.waitForFunction(([running, idle]) => document.documentElement.hasAttribute(running) || document.documentElement.hasAttribute(idle), [RUNNING_ATTRIBUTE, IDLE_ATTRIBUTE])
       assert.equal(await darkEntries(p), 1, 'Dark Page ran once')
       assert.equal(await p.locator(DARK_PAGE.style).count(), 1, 'the page was colored once')
       const who = await whoRuns(p)
@@ -278,7 +291,7 @@ describe('a script installed both ways runs once, and the Megapack wins', () => 
 
     it('stays away when there are no copies', () => inLoads([{ scripts: [MEGAPACK], switches: ['dark-page'] }], async (p) => {
       await DARK_PAGE.ready(p)
-      await p.waitForTimeout(SETTLE_WAIT_MS)
+      await p.waitForTimeout(SETTLE_WAIT_MS) // nothing happens: the look is made within this time
       assert.equal(await p.locator(MEGAPACK_BAR).count(), 0)
     }))
   })
@@ -403,8 +416,8 @@ describe('a Logic Masters script installed both ways runs once, and the Megapack
         { scripts: order, switches: [part] },
         { scripts: order, switches: [part] }
       ], async (p, index) => {
-        await p.waitForFunction(() => document.documentElement.hasAttribute('data-megapack-parts'))
-        await p.waitForTimeout(300)
+        await p.waitForFunction((name) => document.documentElement.hasAttribute(name), PARTS_ATTRIBUTE)
+        await p.waitForFunction(([running, idle]) => document.documentElement.hasAttribute(running) || document.documentElement.hasAttribute(idle), [RUNNING_ATTRIBUTE, IDLE_ATTRIBUTE])
         const who = await whoRuns(p)
         assert.equal(who.copy.length + who.megapack.length, 1, `load ${index + 1}: ${JSON.stringify(who)}`)
         assert.equal(await count(p), part === 'logic-masters-puzzle-preview' ? 2 : 1)
@@ -416,7 +429,7 @@ describe('a Logic Masters script installed both ways runs once, and the Megapack
     { scripts: [MEGAPACK, OLD('logic-masters-list-tools.user.js')], switches: ['logic-masters-list-tools'] },
     { scripts: [MEGAPACK, OLD('logic-masters-list-tools.user.js')], switches: ['logic-masters-list-tools'] }
   ], async (p, index) => {
-    await p.waitForFunction(() => document.documentElement.hasAttribute('data-megapack-parts'))
+    await p.waitForFunction((name) => document.documentElement.hasAttribute(name), PARTS_ATTRIBUTE)
     if (index === 0) {
       assert.equal(await p.locator('#lm-list-tools').count(), 2, 'both ran on the first load')
       await p.waitForFunction((key) => window.localStorage.getItem(key) !== null, GM_PREFIX + OLD_COPIES_KEY, { timeout: SETTLE_WAIT_MS * 2 })
@@ -427,7 +440,7 @@ describe('a Logic Masters script installed both ways runs once, and the Megapack
   }))
 
   it('Puzzle History runs once beside the Megapack on Logic Masters', () => loadsOnPortal([{ scripts: [MEGAPACK, HISTORY], switches: ['puzzle-history'] }], async (p) => {
-    await p.waitForFunction(() => document.documentElement.hasAttribute('data-separate-idle'))
+    await p.waitForFunction((name) => document.documentElement.hasAttribute(name), IDLE_ATTRIBUTE)
     assert.deepEqual(await whoRuns(p), { megapack: ['puzzle-history'], copy: [], idle: ['puzzle-history'] })
   }))
 })
@@ -464,7 +477,7 @@ describe('the first run', () => {
       await p.locator(`${WELCOME} [aria-label="Dismiss"]`).click()
       assert.equal(await answered(p), true)
     } else {
-      await p.waitForTimeout(SETTLE_WAIT_MS)
+      await p.waitForTimeout(SETTLE_WAIT_MS) // nothing happens: the bar would be shown within this time
       assert.equal(await p.locator(WELCOME).count(), 0)
     }
   }))
@@ -485,9 +498,12 @@ describe('the first run', () => {
       assert.deepEqual(await savedSwitches(p), { 'dark-page': true, 'text-anywhere': true })
       assert.equal(await p.locator(`${WELCOME} [data-act="open-switches"]`).count(), 1)
       assert.deepEqual((await whoRuns(p)).megapack, [], 'every part is off for the load of the first run')
+      await p.locator(`${WELCOME} [data-act="open-switches"]`).click()
+      const rows = await p.locator(`${DIALOG} input[data-part]`).evaluateAll((inputs) => inputs.filter((input) => input.checked).map((input) => input.dataset.part))
+      assert.deepEqual(rows.sort(), ['dark-page', 'text-anywhere'], 'the dialog the bar opens shows what the look switched on')
     } else {
       await DARK_PAGE.ready(p)
-      await p.waitForTimeout(500)
+      await p.waitForFunction((name) => document.documentElement.getAttribute(name) === 'dark-page text-anywhere', IDLE_ATTRIBUTE)
       const who = await whoRuns(p)
       assert.deepEqual(who.megapack, ['dark-page', 'text-anywhere'])
       assert.deepEqual(who.idle, ['dark-page', 'text-anywhere'])
@@ -515,7 +531,7 @@ describe('the first run', () => {
       assert.deepEqual(await savedSwitches(p), {})
     } else {
       await DARK_PAGE.ready(p)
-      await p.waitForTimeout(SETTLE_WAIT_MS)
+      await p.waitForTimeout(SETTLE_WAIT_MS) // nothing happens: the look is made within this time
       assert.deepEqual(await savedSwitches(p), {}, 'the look did not switch it on again')
       assert.deepEqual((await whoRuns(p)).copy, ['dark-page'], 'its copy runs')
     }

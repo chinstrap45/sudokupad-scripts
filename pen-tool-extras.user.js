@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Pen Tool Extras
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      1.34.44
+// @version      1.34.45
 // @author       ChinStrap
 // @description  Adds to SudokuPad's pen tool: pen colors you choose, dashed and arrow lines, and marks on cells, edges and corners.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/pen-tool-extras.html
@@ -224,7 +224,7 @@ var __exports = (() => {
   var keptStarts = null;
   var inMegapack = false;
   var namedMegapack = null;
-  var megapackInfo = () => inMegapack ? namedMegapack : null;
+  var megapackInfo = () => namedMegapack;
   function launch(id, start, { alone = false } = {}) {
     if (keptStarts !== null) keptStarts.set(id, start);
     else if (inMegapack || alone || typeof document === "undefined") start();
@@ -3474,7 +3474,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
   }
 
   // src/pen-tool-extras/pen-tool-extras.js
-  var VERSION = "1.34.44";
+  var VERSION = "1.34.45";
   var PEN_ACTIONS = {
     "ToolPen.tool.actStart": "function",
     "ToolPen.tool.actAdd": "function",

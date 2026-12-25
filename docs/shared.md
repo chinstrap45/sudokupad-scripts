@@ -112,31 +112,61 @@ answers it alone, and the bar goes back to the other's.
 A press on the board hides the bar until the next load. It comes back on every load until answered and never after: a button or the ×
 saves the answer under `<script>-welcome-bar`, which Restore defaults and Copy settings leave alone. A copy installed before the bar
 existed shows it once too. It hides while a SudokuPad dialog is open, so it comes up after Start Puzzle. With Framework's `getData`
-or `setData` missing, or the settings dialog off, it does not show. Inside the Megapack no part shows one (`insideMegapack()` of `lib/boot.js`), and the Megapack's own bar of separate copies is the one above.
+or `setData` missing, or the settings dialog off, it does not show. Inside the Megapack no part shows one (`insideMegapack()` of
+`lib/boot.js`), and the Megapack's own bar of separate copies is the one above.
 
 ## The Megapack on the site
 
-`sync-menu.js` heads the menu's box "Puzzle Megapack" with an "Install all" button on every page, and the homepage has the Megapack's name, one line and a large Install button (`.megapack`, `site/index.html`). All of them link `puzzle-megapack.user.js`, which the dev site's builder points at the dev copy, and the homepage's `<head>` lists it like any script for the stream rig. Each separate script keeps its menu line, page and Install button.
+`sync-menu.js` heads the menu's box "Puzzle Megapack" with an "Install all" button on every page, and the homepage has the
+Megapack's name, one line and a large Install button (`.megapack`, `site/index.html`). All of them link
+`puzzle-megapack.user.js`, which the dev site's builder points at the dev copy, and the homepage's `<head>` lists it like any
+script for the stream rig. Each separate script keeps its menu line, page and Install button.
 
 ## The Megapack's switches
 
-The Megapack starts only the parts its switches name `true`, and a part they do not name, or a saved value that is not an object, is off (`src/puzzle-megapack/switches.js`). They are kept in Tampermonkey's storage (`GM_getValue('megapack-switches')`), so every SudokuPad address and the other sites read the same ones. On SudokuPad the first entry of the scripts' section, "ChinStrap's Puzzle Megapack", opens a dialog (`src/puzzle-megapack/dialog.js`, on `showSettingsDialog` with `copyPaste: false`) with a switch for every part, the parts for other sites too; a change takes effect after a reload. A part that throws while it starts is logged and the others still start.
+The Megapack starts only the parts its switches name `true`, and a part they do not name, or a saved value that is not an
+object, is off (`src/puzzle-megapack/switches.js`). They are kept in Tampermonkey's storage
+(`GM_getValue('megapack-switches')`), so every SudokuPad address and the other sites read the same ones. On SudokuPad the first
+entry of the scripts' section, "ChinStrap's Puzzle Megapack", opens a dialog (`src/puzzle-megapack/dialog.js`, on
+`showSettingsDialog` with `copyPaste: false`) with a switch for every part, the parts for other sites too; a change takes effect
+after a reload. A part that throws while it starts is logged and the others still start.
 
 ## The Megapack's first run
 
-On its first visit to SudokuPad with no switch saved, and once more on its first visit to Logic Masters (a page sees only the copies running on it), the Megapack starts every part off, and `SETTLE_MS` after the page is up looks for separate copies there (`firstLook`, `src/puzzle-megapack/first-run.js`): the copies that show the sign, running or idle, and the older ones found by their entry or controls, as above. Settings a removed script left behind count for nothing, since the look reads what is running. The parts found are saved as switches, added to the page's note (`addToPartsNote` of `lib/separate-copy.js`), and the bar (`.megapack-welcome-bar`) names them and says the copies can be removed in Tampermonkey; they run from the next load. Which sites have had their look is kept in Tampermonkey's storage (`megapack-looked`), so a part the solver switches off later is never switched on again. Penpa+ Redirect has no look.
+On its first visit to SudokuPad with no switch saved, and once more on its first visit to Logic Masters (a page sees only the
+copies running on it), the Megapack starts every part off, and `SETTLE_MS` after the page is up looks for separate copies there
+(`firstLook`, `src/puzzle-megapack/first-run.js`): the copies that show the sign, running or idle, and the older ones found by
+their entry or controls, as above. Settings a removed script left behind count for nothing, since the look reads what is
+running. The parts found are saved as switches, added to the page's note (`addToPartsNote` of `lib/separate-copy.js`), and the
+bar (`.megapack-welcome-bar`) names them and says the copies can be removed in Tampermonkey; they run from the next load. Which
+sites have had their look is kept in Tampermonkey's storage (`megapack-looked`), so a part the solver switches off later is
+never switched on again. Penpa+ Redirect has no look.
 
-With none found everything stays off and the bar opens the switches (on Logic Masters it says they are in SudokuPad's settings and links there). It is on every load until its button or its × answers it (`megapack-answered`), and not while any part is on.
+With none found everything stays off and the bar opens the switches (on Logic Masters it says they are in SudokuPad's settings
+and links there). It is on every load until its button or its × answers it (`megapack-answered`), and not while any part is on.
 
 ## A separate copy beside the Megapack
 
-The Megapack wins (ADR 0016). Every script's start goes through `launch(id, start)` of `lib/boot.js`; on its own it calls `startUnlessMegapack` of `lib/separate-copy.js` first, and only Penpa+ Redirect passes `{ alone: true }` to skip it. The two forms meet on the page:
+The Megapack wins (ADR 0016). Every script's start goes through `launch(id, start)` of `lib/boot.js`; on its own it calls
+`startUnlessMegapack` of `lib/separate-copy.js` first, and only Penpa+ Redirect passes `{ alone: true }` to skip it. The two
+forms meet on the page:
 
-- The Megapack sets `data-megapack-parts` on the page's root to the parts it starts on this load, and keeps a note of every part it would run in the page's own storage (`puzzle-megapack-parts`).
-- A copy sets its id in `data-separate-running` when it starts and in `data-separate-idle` when it stands aside. A copy that finds its part in `data-megapack-parts` stands aside. One that finds its part in the note and not on the page waits for DOMContentLoaded, and if the Megapack has not shown itself by then it starts and clears its part of the note, so the next load has no wait. One that finds no note starts at once.
-- A copy that has started first holds the Megapack's part back for that load (`copiesRunning`), and the note brings the copy to stand aside on the next.
-- A copy older than the check has no sign, so the Megapack looks about a second after the page is up (`SETTLE_MS`): more settings entries of a part than the Megapack's own (`Framework.settingsOpts`, by the entry names of `src/puzzle-megapack/sites.js`), or on Logic Masters more of its controls (`#lm-list-tools`; for Logic Masters Puzzle Preview, any `.puzzle-preview` while its part is held back, since the Megapack's own cannot be told from the copy's). The parts found are kept in Tampermonkey's storage (`megapack-old-copies`) and held back on later loads, until a look finds the copy gone or a sign of the same script updated. Puzzle History on Logic Masters has no look.
-- One bar on SudokuPad (`.megapack-copies-bar`) names the parts that are on and have a copy, running or idle, or an older one found.
+- The Megapack sets `data-megapack-parts` on the page's root to the parts it starts on this load, and keeps a note of every part
+  it would run in the page's own storage (`puzzle-megapack-parts`).
+- A copy sets its id in `data-separate-running` when it starts and in `data-separate-idle` when it stands aside. A copy that
+  finds its part in `data-megapack-parts` stands aside. One that finds its part in the note and not on the page waits for
+  DOMContentLoaded, and if the Megapack has not shown itself by then it starts and clears its part of the note, so the next load
+  has no wait. One that finds no note starts at once.
+- A copy that has started first holds the Megapack's part back for that load (`copiesRunning`), and the note brings the copy to
+  stand aside on the next.
+- A copy older than the check has no sign, so the Megapack looks about a second after the page is up (`SETTLE_MS`): more
+  settings entries of a part than the Megapack's own (`Framework.settingsOpts`, by the entry names of
+  `src/puzzle-megapack/sites.js`), or on Logic Masters more of its controls (`#lm-list-tools`; for Logic Masters Puzzle Preview,
+  any `.puzzle-preview` while its part is held back, since the Megapack's own cannot be told from the copy's). The parts found
+  are kept in Tampermonkey's storage (`megapack-old-copies`) and held back on later loads, until a look finds the copy gone or a
+  sign of the same script updated. Puzzle History on Logic Masters has no look.
+- One bar on SudokuPad (`.megapack-copies-bar`) names the parts that are on and have a copy, running or idle, or an older one
+  found.
 
 ## Saved values
 

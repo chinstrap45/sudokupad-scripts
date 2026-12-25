@@ -1,6 +1,7 @@
 # An optional combined script is published beside the separate ones
 
-Status: accepted, 2026-12-24 (Chris, homepage and install grilling). Built (spec #1933); the homepage and every page's menu offer it (#2010). It reverses the ruling of 2026-12-15 on #1684, which was kept in
+Status: accepted, 2026-12-24 (Chris, homepage and install grilling). Built (spec #1933); the homepage and every page's menu
+offer it (#2010). It reverses the ruling of 2026-12-15 on #1684, which was kept in
 `.out-of-scope/script-suite-bundle.md`.
 
 One public userscript will carry every script this repo publishes, with a switch for each: the SudokuPad scripts, Puzzle History included, the

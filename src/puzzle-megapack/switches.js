@@ -18,15 +18,9 @@ export const partsOn = (saved, ids) => ids.filter((id) => isPlainObject(saved) &
  */
 export const switchesFor = (allIds, on) => Object.fromEntries(allIds.filter((id) => on.includes(id)).map((id) => [id, true]))
 
-// Tampermonkey's storage, read where it is there: a page with none (a test that requires the script) has every part off.
+// Tampermonkey's storage, read where it is there: a page with none (a test that requires the script) has every part off. A read that throws is a fault, not "nothing saved".
 /** @returns {unknown} */
-export function savedSwitches () {
-  try {
-    return typeof GM_getValue === 'function' ? GM_getValue(SWITCHES_KEY, null) : null
-  } catch {
-    return null
-  }
-}
+export const savedSwitches = () => typeof GM_getValue === 'function' ? GM_getValue(SWITCHES_KEY, null) : null
 
 /** @param {Record<string, true>} value */
 export const saveSwitches = (value) => GM_setValue(SWITCHES_KEY, value)

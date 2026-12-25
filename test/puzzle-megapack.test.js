@@ -34,7 +34,7 @@ test('the part table names each part once, by the id its entry file starts it wi
   assert.deepEqual(PARTS.map(({ id }) => id).sort(), partFiles().map(idOf).sort())
 })
 
-test('the Megapack holds every part\'s start back and starts none by itself where there is no page', () => {
+test('hold.js is imported before every part, so the Megapack holds each part\'s start back', () => {
   const entry = fs.readFileSync(entryOf(MEGAPACK), 'utf8')
   assert.ok(entry.indexOf("import './hold.js'") < entry.indexOf("import '../adjustable-grid-labels/"), 'hold.js is imported before every part')
 })
@@ -111,7 +111,7 @@ test('npm run build builds every script, the Megapack after all of them', () => 
 })
 
 test('a part is on only when the saved switches say true, so a part they do not name, or a saved value that is not an object, is off', () => {
-  const { partsOn, switchesFor } = require('../src/puzzle-megapack/puzzle-megapack.js')
+  const { partsOn, switchesFor } = require('../src/puzzle-megapack/switches.js')
   const ids = ['a', 'b', 'c']
   assert.deepEqual(partsOn({ a: true, c: true }, ids), ['a', 'c'])
   assert.deepEqual(partsOn({ a: true }, ids), ['a'], 'b and c are not named')
@@ -156,19 +156,21 @@ test('an older separate copy is found by more entries or controls than the Megap
   assert.deepEqual(look(['logic-masters-list-tools'], [], [], { '#lm-list-tools': 1 }).old, [])
   assert.deepEqual(look(['logic-masters-puzzle-preview'], [], [], { '.puzzle-preview': 5 }).old, [])
   assert.deepEqual(look([], [], [], { '.puzzle-preview': 5 }).old, ['logic-masters-puzzle-preview'])
+  // A page that cannot list the settings entries says nothing about a part found by its entry, and so clears no old copy of it.
+  assert.deepEqual(look([], [], null, { '#lm-list-tools': 0 }), { checked: ['logic-masters-list-tools', 'logic-masters-puzzle-preview'], old: [] })
   // A part with no way to look says nothing.
   assert.ok(!look([], [], []).checked.includes('puzzle-history'))
 })
 
 test('the look at a site is due once: on SudokuPad only while no switch is saved, on Logic Masters whatever the switches say', () => {
   const { lookDue } = require('../src/puzzle-megapack/first-run.js')
-  assert.equal(lookDue('sudokupad', null, {}), true)
-  assert.equal(lookDue('sudokupad', null, { sudokupad: true }), false, 'made once')
-  assert.equal(lookDue('sudokupad', {}, {}), false, 'a solver\'s own Save is never switched over by the look')
-  assert.equal(lookDue('sudokupad', { 'dark-page': true }, {}), false)
-  assert.equal(lookDue('logic-masters', { 'dark-page': true }, { sudokupad: true }), true, 'the first visit to Logic Masters')
-  assert.equal(lookDue('logic-masters', null, { 'logic-masters': true }), false)
-  assert.equal(lookDue('penpa', null, {}), false, 'Penpa+ Redirect gets no look')
+  assert.equal(lookDue('sudokupad', false, {}), true)
+  assert.equal(lookDue('sudokupad', false, { sudokupad: true }), false, 'made once')
+  assert.equal(lookDue('sudokupad', true, {}), false, 'a solver\'s own Save is never switched over by the look')
+  assert.equal(lookDue('sudokupad', false, { 'logic-masters': true }), true, 'a look on Logic Masters does not stop the one on SudokuPad')
+  assert.equal(lookDue('logic-masters', true, { sudokupad: true }), true, 'the first visit to Logic Masters')
+  assert.equal(lookDue('logic-masters', false, { 'logic-masters': true }), false)
+  assert.equal(lookDue('penpa', false, {}), false, 'Penpa+ Redirect gets no look')
 })
 
 test('after a look the parts that were on and the parts with a copy are on, and a part off before stays off unless it has a copy', () => {

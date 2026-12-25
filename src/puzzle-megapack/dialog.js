@@ -1,5 +1,6 @@
 import { showSettingsDialog, snapshotStore, SWITCH_CLASS } from '../../lib/settings-dialog.js'
-import { saveSwitches, switchesFor, SWITCHES_KEY } from './switches.js'
+import { markChosen } from './first-run.js'
+import { partsOn, saveSwitches, savedSwitches, switchesFor, SWITCHES_KEY } from './switches.js'
 
 export const CLASS_PREFIX = 'megapack-'
 const DIALOG_ID = `${CLASS_PREFIX}dialog`
@@ -23,13 +24,12 @@ const store = {
 }
 
 /**
- * Returns what opens the dialog of switches, one for each part, `on` being the ids that are on now.
- * @param {{ guard: ReturnType<typeof import('../../lib/sudokupad.js').createGuard>, dialogs: any, feature: Feature, name: string, version: string, parts: { id: string, name: string, sites: import('./sites.js').Site[] }[], on: string[] }} context
+ * Returns what opens the dialog of switches, one for each part. It shows the switches as saved when it opens, which a first look since the page loaded may have changed.
+ * @param {{ guard: ReturnType<typeof import('../../lib/sudokupad.js').createGuard>, dialogs: any, feature: Feature, name: string, version: string, parts: { id: string, name: string, sites: import('./sites.js').Site[] }[] }} context
  */
-export function createSwitchDialog ({ guard, dialogs, feature, name, version, parts, on }) {
+export function createSwitchDialog ({ guard, dialogs, feature, name, version, parts }) {
   const ids = parts.map(({ id }) => id)
-  // What is saved now: a dialog opened again before the reload shows the last Save, not the switches the page started with.
-  let saved = on
+  const saved = () => partsOn(savedSwitches(), ids)
   return function openDialog () {
     const body = showSettingsDialog(dialogs, {
       prefix: CLASS_PREFIX,
@@ -42,16 +42,16 @@ export function createSwitchDialog ({ guard, dialogs, feature, name, version, pa
       copyPaste: false,
       feature,
       snapshot: () => snapshotStore(store, [SWITCHES_KEY]),
-      changed: () => checked().join() !== saved.join(),
+      changed: () => checked().join() !== saved().join(),
       save: () => {
         const chosen = checked()
         saveSwitches(switchesFor(ids, chosen))
-        saved = chosen
+        markChosen()
       }
     })
     if (!body) return
     body.innerHTML = `<p class="${CLASS_PREFIX}note">Each switch is one script. A change takes effect after you reload the page.</p>` +
-      parts.map((part) => `<label class="${CLASS_PREFIX}option"><input type="checkbox" class="${SWITCH_CLASS}" data-part="${part.id}"${saved.includes(part.id) ? ' checked' : ''}><span>${part.name}${hint(part.sites)}</span></label>`).join('')
+      parts.map((part) => `<label class="${CLASS_PREFIX}option"><input type="checkbox" class="${SWITCH_CLASS}" data-part="${part.id}"${saved().includes(part.id) ? ' checked' : ''}><span>${part.name}${hint(part.sites)}</span></label>`).join('')
     function checked () {
       return ids.filter((id) => /** @type {HTMLInputElement} */ (body.querySelector(`[data-part="${id}"]`)).checked)
     }

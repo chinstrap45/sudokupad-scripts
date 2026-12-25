@@ -20,7 +20,7 @@ import { createSession } from './session.js'
 import { createModeHistory, restoredColoring, strippedGivens } from './undo-history.js'
 
 // Keep equal to @version: GM_info is absent without Tampermonkey.
-const VERSION = '0.30.50'
+const VERSION = '0.30.51'
 
 // Each feature's needed SudokuPad internals. A path starts at a `guard.probe` root: `Framework`, or `app` (what `Framework.getApp` resolves to). Not declared, since startup cannot tell them from "not there yet": a puzzle's cells (`app.puzzle.cells` is empty until it loads) and each cell's methods, which the cell coloring's own `run` covers.
 /** @type {Record<string, FeatureDeclaration>} */

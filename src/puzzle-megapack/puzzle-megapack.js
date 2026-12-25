@@ -19,16 +19,14 @@ import { createGuard } from '../../lib/sudokupad.js'
 import { actionBarCss, showActionBar } from '../../lib/welcome-bar.js'
 import { findOldCopies, saveOldCopies, savedOldCopies } from './copies.js'
 import { createSwitchDialog } from './dialog.js'
-import { emptyText, foundText, isAnswered, listOf, lookDue, looked, markAnswered, markLooked, switchesAfterLook } from './first-run.js'
+import { emptyText, foundText, isAnswered, isChosen, listOf, lookDue, looked, markAnswered, markLooked, switchesAfterLook } from './first-run.js'
 import { PARTS, partsFor, siteOf } from './sites.js'
 import { partsOn, saveSwitches, savedSwitches } from './switches.js'
 
-const MEGAPACK_VERSION = '0.1.17'
+const MEGAPACK_VERSION = '0.1.18'
 const MEGAPACK_NAME = "ChinStrap's Puzzle Megapack"
 const MEGAPACK_ID = 'puzzle-megapack'
 setMegapack({ script: MEGAPACK_ID, name: MEGAPACK_NAME, version: MEGAPACK_VERSION })
-export { PARTS, partsFor, siteOf }
-export { partsOn, switchesFor } from './switches.js'
 
 /** @type {Record<string, FeatureDeclaration>} */
 const FEATURES = {
@@ -38,10 +36,10 @@ const FEATURES = {
 const megapackGuard = createGuard({ script: MEGAPACK_ID, name: MEGAPACK_NAME, version: MEGAPACK_VERSION, features: FEATURES })
 
 // The button goes in first, so it is at the top of the scripts' section, above the entry of each part that is on.
-/** @param {string[]} on @returns {() => void} what opens the switches */
-function startSwitches (on) {
+/** @returns {() => void} what opens the switches */
+function startSwitches () {
   const { settings } = megapackGuard.features
-  const open = createSwitchDialog({ guard: megapackGuard, dialogs: megapackGuard.dialogsFor(settings), feature: settings, name: MEGAPACK_NAME, version: MEGAPACK_VERSION, parts: PARTS, on })
+  const open = createSwitchDialog({ guard: megapackGuard, dialogs: megapackGuard.dialogsFor(settings), feature: settings, name: MEGAPACK_NAME, version: MEGAPACK_VERSION, parts: PARTS })
   addSettingsEntry(megapackGuard.dialogsFor(settings), settings, { name: MEGAPACK_ID, content: MEGAPACK_NAME, open })
   return open
 }
@@ -50,11 +48,16 @@ function startSwitches (on) {
 const SETTLE_MS = 1000
 const COPIES_BAR_CLASS = 'megapack-copies-bar'
 
+/** @param {string[]} ids @returns {string[]} the names of those parts */
+const namesOf = (ids) => ids.map((id) => PARTS.find((part) => part.id === id)?.name ?? id)
+
+const ALL_IDS = PARTS.map(({ id }) => id)
+
 // One bar names the separate copies found, with no word of its own for any of them.
 /** @param {string[]} ids the parts that have a separate copy */
 function showCopiesBar (ids) {
   if (ids.length === 0) return
-  const names = ids.map((id) => PARTS.find((part) => part.id === id)?.name ?? id)
+  const names = namesOf(ids)
   const list = listOf(names)
   writeStyle(`${COPIES_BAR_CLASS}-style`, actionBarCss(COPIES_BAR_CLASS, 'none'))
   showActionBar({
@@ -80,22 +83,20 @@ function showWelcomeBar ({ text, ids, open }) {
 
 /**
  * The first look at a site: the parts with a separate copy running here are switched on for the next load. The settings are the copies' own, kept under their own keys.
- * @param {string} site @param {string[]} running the parts the Megapack runs on this page, which the look must not mistake for copies @param {string[]} entries @param {(() => void) | null} open
+ * @param {string} site @param {string[]} running the parts the Megapack runs on this page, which the look must not mistake for copies @param {string[] | null} entries @param {(() => void) | null} open
  */
 function firstLook (site, running, entries, open) {
   const found = lookForCopies(partsFor(location), running, entries)
   markLooked(site)
   if (found.length === 0) return
-  const allIds = PARTS.map(({ id }) => id)
-  saveSwitches(switchesAfterLook(allIds, savedSwitches(), found))
+  saveSwitches(switchesAfterLook(ALL_IDS, savedSwitches(), found))
   addToPartsNote(found)
   markAnswered()
-  const names = found.map((id) => PARTS.find((part) => part.id === id)?.name ?? id)
-  showWelcomeBar({ text: foundText(site, names), ids: found, open })
+  showWelcomeBar({ text: foundText(site, namesOf(found)), ids: found, open })
 }
 
 // Looks for the older separate copies, keeps which parts they are in Tampermonkey's storage so the next loads hold those parts back, and returns the parts that have any copy.
-/** @param {string[]} onHere @param {string[]} running @param {string[]} entries */
+/** @param {string[]} onHere @param {string[]} running @param {string[] | null} entries the settings entries, null where the page has none to list */
 function lookForCopies (onHere, running, entries) {
   const aware = [...copiesRunning(), ...copiesIdle()]
   const { checked, old } = findOldCopies({
@@ -115,7 +116,7 @@ function lookForCopies (onHere, running, entries) {
 // A part with a separate copy is started only when the copy is a newer one that has not started first, and an older copy keeps its part off.
 inBrowser(() => {
   const starts = releaseStarts()
-  const on = partsOn(savedSwitches(), PARTS.map(({ id }) => id))
+  const on = partsOn(savedSwitches(), ALL_IDS)
   const onHere = partsFor(location).filter((part) => on.includes(part))
   const held = [...savedOldCopies(), ...copiesRunning()]
   const running = onHere.filter((part) => !held.includes(part))
@@ -123,19 +124,19 @@ inBrowser(() => {
   const site = siteOf(location)
   if (site === 'sudokupad') {
     onSudokuPad(() => megapackGuard.start(() => {
-      const open = startSwitches(on)
+      const open = startSwitches()
       setTimeout(() => {
         const entries = (Framework.settingsOpts ?? []).map(({ name }) => name)
-        if (lookDue(site, savedSwitches(), looked())) firstLook(site, running, entries, open)
+        if (lookDue(site, isChosen(), looked())) firstLook(site, running, entries, open)
         else showCopiesBar(lookForCopies(onHere, running, entries))
-        if (!isAnswered() && partsOn(savedSwitches(), PARTS.map(({ id }) => id)).length === 0) showWelcomeBar({ text: emptyText(site), ids: [], open })
+        if (!isAnswered() && partsOn(savedSwitches(), ALL_IDS).length === 0) showWelcomeBar({ text: emptyText(site), ids: [], open })
       }, SETTLE_MS)
     }))
   } else if (site === 'logic-masters') {
     onDocumentReady(() => setTimeout(() => {
-      if (lookDue(site, savedSwitches(), looked())) firstLook(site, running, [], null)
-      else lookForCopies(onHere, running, [])
-      if (!isAnswered() && partsOn(savedSwitches(), PARTS.map(({ id }) => id)).length === 0) showWelcomeBar({ text: emptyText(site), ids: [], open: null })
+      if (lookDue(site, isChosen(), looked())) firstLook(site, running, null, null)
+      else showCopiesBar(lookForCopies(onHere, running, null))
+      if (!isAnswered() && partsOn(savedSwitches(), ALL_IDS).length === 0) showWelcomeBar({ text: emptyText(site), ids: [], open: null })
     }, SETTLE_MS))
   }
   for (const id of running) {

@@ -34,11 +34,11 @@ for (const [file, folder] of MOVED) {
     assert.equal(problemWith(await render(folder), fs.readFileSync(path.join(ROOT, file), 'utf8'), versionConstant(file)), null)
   })
 
-  test(`${file} starts with its header, is not minified, and keeps the version its header and VERSION share`, () => {
+  test(`${file} starts with its header, is not minified, and keeps the version its header and its version constant share`, () => {
     const text = fs.readFileSync(path.join(ROOT, file), 'utf8')
     assert.ok(text.startsWith('// ==UserScript==\n'), 'the header is first')
     assert.ok(text.includes(`\n  // ${folder}/`), 'esbuild names each module in a comment, which a minified build drops')
-    if (!OTHER_SITE_SCRIPTS.includes(file)) assert.ok(text.includes(`${versionConstant(file)} = "${headerVersion(text)}"`), 'const VERSION equals @version')
+    if (!OTHER_SITE_SCRIPTS.includes(file)) assert.ok(text.includes(`${versionConstant(file)} = "${headerVersion(text)}"`), `${versionConstant(file)} equals @version`)
   })
 
   // The Megapack's bundle holds every part, whose names collide by design.
@@ -74,6 +74,12 @@ test('problemWith: equal files are fine; any other difference names the build co
   assert.match(problemWith(file('1.2.4', 'a'), file('1.2.3', 'a')), /version lines differ.*npm run build/)
   assert.match(problemWith(file('1.2.3', 'b'), file('1.2.3', 'a')), /@version did not change.*npm run build/)
   assert.match(problemWith(file('1.2.4', 'b'), file('1.2.3', 'a')), /not what its sources build.*npm run build/)
+})
+
+test('problemWith: the Megapack\'s own version constant is the one blanked, and a part\'s VERSION line is not', () => {
+  const file = (version, part) => `// ==UserScript==\n// @version      ${version}\n// ==/UserScript==\nvar VERSION = "${part}";\nvar MEGAPACK_VERSION = "${version}";\n`
+  assert.match(problemWith(file('1.2.4', '9.9.9'), file('1.2.3', '9.9.9'), 'MEGAPACK_VERSION'), /version lines differ/)
+  assert.doesNotMatch(problemWith(file('1.2.4', '9.9.8'), file('1.2.3', '9.9.9'), 'MEGAPACK_VERSION'), /version lines differ/, 'a part\'s new version is a change to the Megapack')
 })
 
 test('collisionNames finds a name esbuild suffixed and leaves a name the sources hold', () => {
