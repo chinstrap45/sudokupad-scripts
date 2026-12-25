@@ -4,20 +4,23 @@ const test = require('node:test')
 const assert = require('node:assert/strict')
 const { gm, reset } = require('./fake-gm-store.js')
 
+/** @type {any} */
+const page = globalThis
+/** @returns {any} */
 const rowOf = (id) => ({ id, shortid: `s-${id}`, title: '', setter: '' })
 const loaderFor = (during) => ({
   fetchPuzzle: async (shortid) => { during(shortid); return 'text' },
   parsePuzzleData: async () => ({ meta: true })
 })
 const setGlobals = (loader) => {
-  globalThis.PuzzleLoader = loader
-  globalThis.Framework = { app: { extractPuzzleMeta: () => ({ title: 'Found', author: 'Setter' }) } }
+  page.PuzzleLoader = loader
+  page.Framework = { app: { extractPuzzleMeta: () => ({ title: 'Found', author: 'Setter' }) } }
 }
 
 test('an answer for a puzzle removed during the lookup saves nothing, so Undo brings the record back', async (t) => {
   const backups = await import('../src/puzzle-history/backups.js')
   const { lookUpTitles } = await import('../src/puzzle-history/titles.js')
-  t.after(() => { reset(backups); delete globalThis.PuzzleLoader; delete globalThis.Framework })
+  t.after(() => { reset(backups); delete page.PuzzleLoader; delete page.Framework })
   const record = { v: 0, data: { seen: 'before', solved: 3 } }
   gm.set('record_abc', record)
   let listed = true
@@ -33,7 +36,7 @@ test('an answer for a puzzle removed during the lookup saves nothing, so Undo br
 test('a lookup nobody interrupts saves every answer', async (t) => {
   const backups = await import('../src/puzzle-history/backups.js')
   const { lookUpTitles } = await import('../src/puzzle-history/titles.js')
-  t.after(() => { reset(backups); delete globalThis.PuzzleLoader; delete globalThis.Framework })
+  t.after(() => { reset(backups); delete page.PuzzleLoader; delete page.Framework })
   setGlobals(loaderFor(() => {}))
   const rows = [rowOf('a'), rowOf('b')]
   await lookUpTitles(rows, { stopped: () => false, listed: () => true, answered: () => {} })
