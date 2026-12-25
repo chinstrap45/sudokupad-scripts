@@ -136,8 +136,8 @@ export const cornerMarkCss = (percent, { cls = '.cell-pencilmark', scope = '', a
 ].join('\n')
 
 // SudokuPad draws a given and an entered digit at 3rem, with and without Large digits. Its Custom Puzzle Font sets a size per font by a class on the body,
-// which a 3rem rule would override, so under one the digits keep the font's own size. The selector starts with the cell class, not `body`, because
-// SudokuPad's Screenshot and the map copy only a rule whose text starts with a cell class (#2033); the screenshot has no body class, so the rule applies there.
+// which a 3rem rule would override, so under one the digits keep the font's own size. The selector starts with the cell class, not `body`, so the Screenshot copies
+// it (docs/research/sudokupad-screenshot-tool.md, #2033); the screenshot has no body class, so the rule applies there.
 const NO_PUZZLE_FONT = ':not(body[class*="puzzlefont-"] *)'
 /**
  * @param {number} percent

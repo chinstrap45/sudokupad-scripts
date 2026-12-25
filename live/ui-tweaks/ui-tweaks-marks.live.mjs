@@ -62,6 +62,20 @@ const BOARD = puzzleData({
   underlays: [{ center: [7, 2], width: 0.8, height: 0.8, backgroundColor: '#cccccc', borderColor: '#cccccc', borderThickness: 1, text: '9', fontSize: 16, color: '#000000' }]
 })
 
+// Runs `read(document, arg)` on the page and again on SudokuPad's screenshot (PuzzleTools.puzzleToSvg), which is read in an iframe of its own,
+// so the page's rules do not reach it. `read` runs in the page: it uses nothing of this file's scope.
+const onPageAndScreenshot = (p, read, arg) => p.evaluate(async ({ source, arg }) => {
+  const readIn = (0, eval)(`(${source})`)
+  const svg = await PuzzleTools.puzzleToSvg({ width: 800, height: 800, trim: false, showselection: false })
+  const frame = document.createElement('iframe')
+  frame.style.cssText = 'position: fixed; left: 0; top: 0; width: 800px; height: 800px;'
+  document.body.append(frame)
+  await new Promise((resolve) => { frame.onload = resolve; frame.srcdoc = `<!DOCTYPE html><html><body style="margin: 0">${svg}</body></html>` })
+  const screenshot = readIn(frame.contentDocument, arg)
+  frame.remove()
+  return { page: readIn(document, arg), screenshot }
+}, { source: read.toString(), arg })
+
 async function openBoard (board = BOARD) {
   const opened = await openWith(browser(), [])
   const { p } = opened
@@ -807,25 +821,18 @@ describe('Digit size', { concurrency: false }, () => {
     assert.deepEqual(fonts, ['53px', '53px'])
   })
 
-  // SudokuPad's Screenshot (and the map built the same way) copies only a rule whose text starts with a cell class (#2033), in an iframe the page's rules do not reach.
-  it('130% grows the digits in SudokuPad\'s screenshot as on the board, by the share of a cell', async () => {
+  // SudokuPad's Screenshot and the map copy only a rule whose text starts with a cell class (#2033). A cell is 64 units wide on the board and in the
+  // screenshot alike, so the same font size in units is the same share of a cell.
+  it('130% grows givens and entered digits in SudokuPad\'s screenshot to the board\'s share of a cell', async () => {
     await openScriptDialog(p, 'UI Tweaks', DIALOG)
     await slideTo(p, DIGIT, '130%')
     await closeDialogWith(p, 'Save', DIALOG)
-    const { page, screenshot } = await p.evaluate(async () => {
-      const sizes = (doc) => ['#cell-givens text', '#cell-values text'].map((text) => doc.querySelector(text) && parseFloat(doc.defaultView.getComputedStyle(doc.querySelector(text)).fontSize))
-      const svg = await PuzzleTools.puzzleToSvg({ width: 800, height: 800, trim: false, showselection: false })
-      const frame = document.createElement('iframe')
-      frame.style.cssText = 'position: fixed; left: 0; top: 0; width: 800px; height: 800px;'
-      document.body.append(frame)
-      await new Promise((resolve) => { frame.onload = resolve; frame.srcdoc = `<!DOCTYPE html><html><body style="margin: 0">${svg}</body></html>` })
-      const shot = sizes(frame.contentDocument)
-      frame.remove()
-      return { page: sizes(document), screenshot: shot }
-    })
-    assert.ok(Math.abs(page[0] - 62.4) < 0.05, `the board's givens: ${page[0]}`)
-    assert.ok(Math.abs(screenshot[0] - page[0]) < 0.05, `the screenshot's givens: ${screenshot[0]}, the board's ${page[0]}`)
-    if (page[1] !== null) assert.ok(Math.abs(screenshot[1] - page[1]) < 0.05, `the screenshot's entered digits: ${screenshot[1]}, the board's ${page[1]}`)
+    const { page, screenshot } = await onPageAndScreenshot(p, (doc) => ['#cell-givens text', '#cell-values text'].map((text) => {
+      const el = doc.querySelector(text)
+      return el && parseFloat(doc.defaultView.getComputedStyle(el).fontSize)
+    }))
+    assert.deepEqual(page.map((font) => Math.round(font * 10)), [624, 624], `the board's givens and entered digits: ${page}`)
+    assert.deepEqual(screenshot.map((font) => Math.round(font * 10)), [624, 624], `the screenshot's givens and entered digits: ${screenshot}`)
   })
 
   it('dragging the slider shows each step on the board and the sample at once, the readout follows, and Cancel puts the saved size back', async () => {
@@ -971,21 +978,10 @@ describe('The sample board in Board text, with no reload between checks', { conc
 // so a copy has to take its place and size from the same rules as its text.
 describe('Each halo copy lies on its text, on the board and in SudokuPad\'s screenshot', { concurrency: false }, () => {
   const layersOf = (id) => id === 'cell-givens' || !CELL_GROUPS.includes(id) ? ['ui-tweaks-halo', 'ui-tweaks-halo-top'] : ['ui-tweaks-halo']
-  // The screenshot is read in an iframe of its own, so the page's rules do not reach it.
-  const boxes = (p) => p.evaluate(async (groups) => {
-    const read = (doc) => groups.flatMap(([id, layers]) => layers.map((layer) => {
-      const box = (el) => { const { x, y, width, height } = /** @type {any} */ (window).__shapeBox(el); return [x, y, width, height] }
-      return { what: `${layer} ${id}`, texts: [...doc.querySelectorAll(`#${id} text`)].map(box), copies: [...doc.querySelectorAll(`#ui-tweaks-halo-layer > .${layer} > .${id} text`)].map(box) }
-    }))
-    const svg = await PuzzleTools.puzzleToSvg({ width: 800, height: 800, trim: false, showselection: false })
-    const frame = document.createElement('iframe')
-    frame.style.cssText = 'position: fixed; left: 0; top: 0; width: 800px; height: 800px;'
-    document.body.append(frame)
-    await new Promise((resolve) => { frame.onload = resolve; frame.srcdoc = `<!DOCTYPE html><html><body style="margin: 0">${svg}</body></html>` })
-    const screenshot = read(frame.contentDocument)
-    frame.remove()
-    return { page: read(document), screenshot }
-  }, [...CELL_GROUPS, 'cages', 'overlay', 'underlay'].map((id) => [id, layersOf(id)]))
+  const boxes = (p) => onPageAndScreenshot(p, (doc, groups) => groups.flatMap(([id, layers]) => layers.map((layer) => {
+    const box = (el) => { const { x, y, width, height } = /** @type {any} */ (window).__shapeBox(el); return [x, y, width, height] }
+    return { what: `${layer} ${id}`, texts: [...doc.querySelectorAll(`#${id} text`)].map(box), copies: [...doc.querySelectorAll(`#ui-tweaks-halo-layer > .${layer} > .${id} text`)].map(box) }
+  })), [...CELL_GROUPS, 'cages', 'overlay', 'underlay'].map((id) => [id, layersOf(id)]))
 
   function assertOnTheirTexts (read) {
     const off = []
