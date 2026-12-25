@@ -732,7 +732,7 @@ describe('Halo copies that did not change (#2099)', { concurrency: false }, () =
   // The halo watches no element between the body and the board, so the next mark SudokuPad writes is what shows it.
   it('a class on the board\'s parent that restyles the marks reaches every copy when a mark is next written, changed or not', async () => {
     const { p } = opened
-    await madeBy(p, addStyle('.a-test .cell-pencilmark, .a-test .cell-candidate { font-size: 30px !important; }'))
+    await madeBy(p, addStyle('.a-test #cell-pencilmarks text, .a-test #cell-candidates text { font-size: 30px !important; }'))
     await madeBy(p, 'document.querySelector("#board").classList.add("a-test")')
     await madeBy(p, 'const mark = document.querySelector("#cell-pencilmarks text"); mark.setAttribute("class", mark.getAttribute("class"))')
     assert.deepEqual((await wrong(p)).filter((line) => line.startsWith('cell-pencilmarks')), [])
@@ -744,8 +744,8 @@ describe('Halo copies that did not change (#2099)', { concurrency: false }, () =
     const { p } = opened
     await madeBy(p, `document.querySelectorAll('#cell-pencilmarks text').forEach((mark, i) => { if (i % 3 === 0) mark.setAttribute('style', 'font-size: 25px; opacity: 0.5') }); ${entry(0, 5, 'candidates', '1')}; ${entry(0, 5, 'candidates', '2')}; ${entry(0, 5, 'candidates', '3')}`)
     assert.deepEqual(await wrong(p), [])
-    // Made all at once, not one by one.
-    await madeBy(p, addStyle('#svgrenderer text { letter-spacing: 1px; }'))
+    // Made all at once, not one by one. A digit of a center mark takes its color from the mark it is in, which now has 7.
+    await madeBy(p, addStyle('#svgrenderer .cell-candidate[data-count="7"] { fill: #0000cc; }'))
     assert.deepEqual(await wrong(p), [])
   })
 
