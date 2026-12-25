@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad UI Tweaks
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.1.188
+// @version      0.1.189
 // @author       ChinStrap
 // @description  Small changes to SudokuPad, each chosen in a settings dialog.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/ui-tweaks.html
@@ -1309,12 +1309,12 @@ ${stack}`;
 
   // src/ui-tweaks/options.js
   var OPTIONS = [
-    { id: "tab", key: "UiTweaks_tab", label: "Tab never switches to letters", hint: "The button and / still switch. Alt, Shift and Alt+Tab leave the pad as it was.", default: true },
-    { id: "buttonOnly", key: "UiTweaks_buttonOnly", label: "Only the letter button switches to letters", hint: "No key turns letters on, / still turns them off, and puzzles open on digits.", default: false },
-    { id: "hideSelect", key: "UiTweaks_hideSelect", label: "Hide the Select button", hint: "The other buttons in the row close up.", default: false },
-    { id: "wrapButtons", key: "UiTweaks_wrapButtons", label: "Wrap buttons", hint: "The bottom row of tool buttons wraps onto a second line after five. It has no effect with Auto Color Cells or Adjustable Grid Labels installed, which already wrap it.", default: false },
-    { id: "rightDrag", key: "UiTweaks_rightDrag", label: "Right-drag pans only when zoomed in", hint: "With SudokuPad's Test Large Puzzle UI on, a right-drag pans the board only after you zoom in, and zooming back out centers it again.", default: true },
-    { id: "wheelMode", key: "UiTweaks_wheelMode", label: "Mouse wheel changes mode", hint: "Over the board or the tool buttons, the wheel selects the next or previous tool button, wrapping round. With Test Large Puzzle UI on, Shift+wheel zooms the board instead.", default: false }
+    { id: "tab", key: "UiTweaks_tab", label: "Tab never switches to letters", hint: "The letter button and / still switch.", default: true },
+    { id: "buttonOnly", key: "UiTweaks_buttonOnly", label: "Only the letter button switches to letters", hint: "Puzzles open on digits. / still turns letters off.", default: false },
+    { id: "hideSelect", key: "UiTweaks_hideSelect", label: "Hide the Select button", hint: "", default: false },
+    { id: "wrapButtons", key: "UiTweaks_wrapButtons", label: "Wrap buttons", hint: "Puts the buttons after the fifth on a second line.", default: false },
+    { id: "rightDrag", key: "UiTweaks_rightDrag", label: "Right-drag pans only when zoomed in", hint: "Zooming back out centers the board.", default: true },
+    { id: "wheelMode", key: "UiTweaks_wheelMode", label: "Mouse wheel changes mode", hint: "Scroll over the board or the tool buttons. Shift+wheel zooms a large puzzle.", default: false }
   ];
   var stepsOf = ({ min, max, step }) => Array.from({ length: (max - min) / step + 1 }, (_, i) => min + i * step);
   var MARK_RANGE = { min: 100, max: 150, step: 5 };
@@ -1921,8 +1921,9 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS}`, halo, options[HALO_STRENGTH])}${haloW
   }
 
   // lib/dialog-rows.js
-  var switchRow = (prefix, { id, label, hint }) => `<label class="${prefix}option"><input type="checkbox" class="${SWITCH_CLASS}" data-option="${id}"><span>${label}<small>${hint}</small></span></label>`;
-  var rangeRow = (prefix, { name, label, hint, range: { min, max, step }, star = false }) => `<div class="${prefix}option"><label class="${prefix}choice"><span>${label}${star ? " *" : ""}</span><input type="range" class="${prefix}range" data-option="${name}" min="${min}" max="${max}" step="${step}"><output data-readout="${name}"></output></label><small>${hint}</small></div>`;
+  var small = (hint) => hint ? `<small>${hint}</small>` : "";
+  var switchRow = (prefix, { id, label, hint }) => `<label class="${prefix}option"><input type="checkbox" class="${SWITCH_CLASS}" data-option="${id}"><span>${label}${small(hint)}</span></label>`;
+  var rangeRow = (prefix, { name, label, hint, range: { min, max, step }, star = false }) => `<div class="${prefix}option"><label class="${prefix}choice"><span>${label}${star ? " *" : ""}</span><input type="range" class="${prefix}range" data-option="${name}" min="${min}" max="${max}" step="${step}"><output data-readout="${name}"></output></label>${small(hint)}</div>`;
   var rowRules = (editor, prefix) => [
     `${editor} .${prefix}option { margin: 6px 0; }`,
     `${editor} .${prefix}choice { display: grid; grid-template-columns: 10em 1fr 4em; align-items: center; gap: 12px; }`,
@@ -1982,9 +1983,9 @@ ${editor} .${prefix}divider { margin-left: 0; }
   var sliderRow = (name, label, hint) => rangeRow(CLASS_PREFIX, { name, label, hint, range: SIZE_RANGES[name], star: SLOW_OPTIONS.includes(name) });
   var { layout, sectionTitle, divider } = twoColumnHtml(CLASS_PREFIX);
   var SWITCH_ROWS_TITLE = sectionTitle("Keys and buttons");
-  var BOARD_TEXT_ROWS = sectionTitle("Board text") + `<div class="${CLASS_PREFIX}sample-holder"></div>` + sliderRow(MARK_HALO, MARK_HALO_LABEL, "An outline in SudokuPad's outline color behind every number on the board (givens, entered digits, center and corner marks, cage totals and the text of overlays and underlays), so they read on colored cells. While it is on, SudokuPad's own outline is off on that text. Larger sizes cost more on big puzzles.") + sliderRow(HALO_STRENGTH, HALO_STRENGTH_LABEL, "How solid the halo is. Lower is fainter.") + sliderRow(DIGIT_SIZE, "Digit size", "Bigger givens and entered digits. A custom puzzle font keeps its own size.") + sliderRow(CENTER_MARK_SIZE, "Center mark size", "Bigger center marks. A mark stops growing where it would run past its cell.") + sliderRow(CORNER_MARK_SIZE, "Corner mark size", "Bigger corner marks. They stay in their cell but may overlap each other or a center mark.") + sliderRow(MARK_WEIGHT, MARK_WEIGHT_LABEL, "Thicker center and corner marks, for a stream that makes thin text look stepped. Off leaves them as SudokuPad draws them. Givens and entered digits stay as they are.") + // The note explains the *.
+  var BOARD_TEXT_ROWS = sectionTitle("Board text") + `<div class="${CLASS_PREFIX}sample-holder"></div>` + sliderRow(MARK_HALO, MARK_HALO_LABEL, "An outline behind every number, so it reads on colored cells. Large sizes can slow big puzzles.") + sliderRow(HALO_STRENGTH, HALO_STRENGTH_LABEL, "Lower is fainter.") + sliderRow(DIGIT_SIZE, "Digit size", "Custom puzzle fonts keep their own size.") + sliderRow(CENTER_MARK_SIZE, "Center mark size", "Marks stop growing at the edge of their cell.") + sliderRow(CORNER_MARK_SIZE, "Corner mark size", "Large marks may overlap.") + sliderRow(MARK_WEIGHT, MARK_WEIGHT_LABEL, "Thickens center and corner marks.") + // The note explains the *.
   (SLOW_OPTIONS.length ? `<small class="${CLASS_PREFIX}slow-note">${SLOW_NOTE}</small>` : "");
-  var COLOR_PAGE_ROWS = sectionTitle("Color pages") + `<div class="${CLASS_PREFIX}option"><button type="button" data-color-page="add">Add color page</button> <button type="button" data-color-page="remove">Remove last added page</button><small>A page of nine more cell colors, after SudokuPad's three. Recolor a page with SudokuPad's Alt edit mode. Cells painted from a removed page turn gray, and adding the page again brings back its standard colors.</small></div>`;
+  var COLOR_PAGE_ROWS = sectionTitle("Color pages") + `<div class="${CLASS_PREFIX}option"><button type="button" data-color-page="add">Add color page</button> <button type="button" data-color-page="remove">Remove last added page</button><small>Each page adds nine cell colors. Removing one turns its cells gray.</small></div>`;
   var dialogBody = () => layout(
     SWITCH_ROWS_TITLE + OPTIONS.map(optionRow).join(""),
     BOARD_TEXT_ROWS + divider + COLOR_PAGE_ROWS
@@ -2284,7 +2285,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
   }
 
   // src/ui-tweaks/ui-tweaks.js
-  var VERSION = "0.1.188";
+  var VERSION = "0.1.189";
   var pageSkips = {};
   var FEATURES = {
     saved: { label: "saved options", needs: { "Framework.getData": "function" } },
