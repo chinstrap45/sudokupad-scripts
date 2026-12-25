@@ -15,7 +15,8 @@ inside the script's own group, scoped with `svg:not(#svgrenderer)`, hides the gr
   `id`, `class`, `style`, `width`, `height` and `viewBox`, then sets its own; it puts them back afterwards. Every child stays, the
   script's groups included.
 - It prepends one `<style>` to the SVG's `defs`, made from the page's style rules that match a fixed set of patterns, with
-  `#svgrenderer` rewritten to `svg`. A rule a script adds to the page's head does not come along unless it matches those patterns.
+  `#svgrenderer` rewritten to `svg`. A rule a script adds to the page's head does not come along unless it matches those patterns: its text must start with a cell class such as
+  `.cell-given` (UI Tweaks' Digit size, #2033), and it is dropped when nothing in the SVG matches it. The map and Puzzle History's pictures call the same function.
 - SudokuPad hides its own cell selection the same way: with Show Selection off, it adds `#cell-highlights { display: none; }` to that
   style.
 

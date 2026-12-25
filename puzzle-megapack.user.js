@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         ChinStrap's Puzzle Megapack
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.1.56
+// @version      0.1.55
 // @author       ChinStrap
 // @description  Every ChinStrap script for SudokuPad, Logic Masters and Penpa+ in one install.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/
@@ -2045,7 +2045,6 @@ ${stack}`;
 
   // src/adjustable-grid-labels/look.js
   var RUN_CLASS = `${CLASS_PREFIX}run`;
-  var FRAMED_CLASS = `${CLASS_PREFIX}framed`;
   var PAGE_COLOR = `var(${DARK_PAGE_COLOR_VAR})`;
   var NUMBERS_ON_DARK = "#f3f4f6";
   var darkFrame = ({ frame }, darkPageOn) => darkPageOn && frame === "dark";
@@ -2071,10 +2070,9 @@ ${stack}`;
       `#${GROUP_ID} text { font-size: ${rem(PENPA_LABEL_REM * size / 100)}rem; font-weight: ${bold ? "bold" : "normal"}; font-variant-numeric: tabular-nums; fill: ${chosenHex(color) || fixedNumbers(settings, darkPageOn) || "currentColor"}; stroke: none !important; stroke-width: 0 !important; paint-order: normal !important; }`,
       `#${GROUP_ID} rect { fill: ${onDarkFrame ? PAGE_COLOR : band}; }`,
       `#${GROUP_ID} feFlood { flood-color: ${onDarkFrame ? PAGE_COLOR : band}; }`,
-      // More specific than Dark Page's own rule for the box (the `:not` adds an id for that alone), whichever script's style comes last; no `:has()`, which made the browser
-      // restyle the page for every mark (#2085). The box sits at a fraction of a pixel, and the hole's light fill showed
-      // through its partly covered last pixel column and row: a page-colored shadow round the box covers it.
-      ...onDarkFrame ? [`#${FRAME_ID} { fill: var(--body-bg); pointer-events: none; }`, `html body ${BOARD_SELECTOR2}.${FRAMED_CLASS}:not(#${GROUP_ID}) { background-color: ${PAGE_COLOR} !important; box-shadow: 0 0 0 2px ${PAGE_COLOR}; }`] : [],
+      // More specific than Dark Page's own `body:has(#svgrenderer) #svgrenderer`, whichever script's style comes last. The box sits at a fraction of a pixel, and
+      // the hole's light fill showed through its partly covered last pixel column and row: a page-colored shadow round the box covers it.
+      ...onDarkFrame ? [`#${FRAME_ID} { fill: var(--body-bg); pointer-events: none; }`, `html body:has(#${GROUP_ID}) ${BOARD_SELECTOR2} { background-color: ${PAGE_COLOR} !important; box-shadow: 0 0 0 2px ${PAGE_COLOR}; }`] : [],
       `#${SUDOKUPAD_LABELS_ID} { display: none !important; }`
     ].join("\n");
   };
@@ -2136,7 +2134,6 @@ ${stack}`;
     const removeLabels = () => {
       document.getElementById(GROUP_ID)?.remove();
       document.getElementById(FRAME_ID)?.remove();
-      document.querySelector(BOARD_SELECTOR2)?.classList.remove(FRAMED_CLASS);
       document.getElementById(STYLE_ID)?.remove();
       drawnExtent = void 0;
     };
@@ -2147,9 +2144,7 @@ ${stack}`;
     let drawnLabels = { rows: [], cols: [] };
     function drawFrame(svg, hole) {
       document.getElementById(FRAME_ID)?.remove();
-      const framed = darkFrame(settings, darkPage());
-      svg.classList.toggle(FRAMED_CLASS, framed);
-      if (!framed) return;
+      if (!darkFrame(settings, darkPage())) return;
       const frame = document.createElementNS(SVG_NS, "rect");
       frame.id = FRAME_ID;
       for (const [name, value] of Object.entries(hole)) frame.setAttribute(name, String(value));
@@ -2812,7 +2807,7 @@ ${stack}`;
   }
 
   // src/adjustable-grid-labels/adjustable-grid-labels.js
-  var VERSION = "0.8.112";
+  var VERSION = "0.8.110";
   var SCRIPT_ID = "adjustable-grid-labels";
   var pageSkips = {};
   var FEATURES = {
@@ -5774,8 +5769,7 @@ ${stack}`;
   var CLASS_PREFIX4 = "dark-page-";
   var STYLE_ID3 = `${CLASS_PREFIX4}style`;
   var BOARD_ID = "svgrenderer";
-  var BOARD_CLASS = `${CLASS_PREFIX4}board`;
-  var PAGE = `:where(.${BOARD_CLASS}) body:not(#${CLASS_PREFIX4}none)`;
+  var PAGE = `body:has(#${BOARD_ID})`;
   var BUTTON_BG = "#2a2a2a";
   var BUTTON_ACCENT = "#d2a8f0";
   var BUTTON_BORDER = "#4a4a4a";
@@ -5946,14 +5940,11 @@ ${stack}`;
         attach();
       }).observe(document, { childList: true });
     }
-    const markPageIfBoard = () => {
-      if (!document.getElementById(BOARD_ID)) return false;
-      document.documentElement.classList.add(BOARD_CLASS);
-      return true;
-    };
-    if (!markPageIfBoard() && document.readyState === "loading") {
+    if (document.readyState === "loading") {
       const boardWatch = new window.MutationObserver(() => {
-        if (markPageIfBoard()) boardWatch.disconnect();
+        if (!document.getElementById(BOARD_ID)) return;
+        boardWatch.disconnect();
+        style.textContent = buildCss2(pageColor);
       });
       boardWatch.observe(document, { childList: true, subtree: true });
       document.addEventListener("DOMContentLoaded", () => boardWatch.disconnect());
@@ -5991,7 +5982,7 @@ ${stack}`;
   }
 
   // src/dark-page/dark-page.js
-  var VERSION4 = "0.7.138";
+  var VERSION4 = "0.7.136";
   var SCRIPT_ID4 = "dark-page";
   var SCRIPT_NAME4 = "Dark Page";
   var FEATURES4 = {
@@ -14920,8 +14911,8 @@ ${selectors.join(", ")} { stroke-width: ${size + weight}px !important; }` : "";
     `${scope ? `${scope} ` : ""}${cls} { font-size: calc(1.1rem * ${percent / 100}) !important; }`,
     `.setting-largedigits ${scope ? `${scope} ` : ""}${cls} { font-size: calc(1.3rem * ${percent / 100}) !important; }`
   ].join("\n");
-  var NO_PUZZLE_FONT = 'body:not([class*="puzzlefont-"])';
-  var digitSizeCss = (percent, { classes = [`${NO_PUZZLE_FONT} .cell-given`, `${NO_PUZZLE_FONT} .cell-value`], scope = "", always = false } = {}) => (percent !== DIGIT_SIZE_DEFAULT || always) && `${classes.map((cls) => `${scope ? `${scope} ` : ""}${cls}`).join(", ")} { font-size: calc(3rem * ${percent / 100}) !important; }`;
+  var NO_PUZZLE_FONT = ':not(body[class*="puzzlefont-"] *)';
+  var digitSizeCss = (percent, { classes = [`.cell-given${NO_PUZZLE_FONT}`, `.cell-value${NO_PUZZLE_FONT}`], scope = "", always = false } = {}) => (percent !== DIGIT_SIZE_DEFAULT || always) && `${classes.map((cls) => `${scope ? `${scope} ` : ""}${cls}`).join(", ")} { font-size: calc(3rem * ${percent / 100}) !important; }`;
   function buildCss3(options) {
     return [options.hideSelect && HIDE_SELECT_CSS, options.wrapButtons && BOTTOM_ROW_CSS, haloCss(options[MARK_HALO], options[HALO_STRENGTH], markWeightPx(options)), markWeightCss(markWeightPx(options)), digitSizeCss(options[DIGIT_SIZE]), centerMarkCss(options[CENTER_MARK_SIZE], { weight: markWeightPx(options) }), cornerMarkCss(options[CORNER_MARK_SIZE])].filter(Boolean).join("\n");
   }
@@ -15575,7 +15566,7 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS2}`, halo, options[HALO_STRENGTH])}${halo
   }
 
   // src/ui-tweaks/ui-tweaks.js
-  var VERSION9 = "0.1.193";
+  var VERSION9 = "0.1.194";
   var pageSkips4 = {};
   var FEATURES9 = {
     saved: { label: "saved options", needs: { "Framework.getData": "function" } },
@@ -15745,7 +15736,7 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS2}`, halo, options[HALO_STRENGTH])}${halo
   }
 
   // src/puzzle-megapack/puzzle-megapack.js
-  var MEGAPACK_VERSION = "0.1.56";
+  var MEGAPACK_VERSION = "0.1.55";
   var MEGAPACK_NAME = "ChinStrap's Puzzle Megapack";
   var MEGAPACK_ID = "puzzle-megapack";
   setMegapack({ script: MEGAPACK_ID, name: MEGAPACK_NAME, version: MEGAPACK_VERSION });
