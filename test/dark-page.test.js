@@ -155,7 +155,7 @@ test('the board\'s own box takes SudokuPad\'s own page background, so it follows
 })
 
 test('every rule applies only while a board is on the page, so a page with no board keeps its own colors, and none hangs on `body:has()`, which restyles the page for every mark', () => {
-  assert.ok(PAGE.startsWith(`:where(.${BOARD_CLASS}) body`), PAGE)
+  assert.equal(PAGE, `:where(.${BOARD_CLASS}) body:not(#dark-page-none)`, 'one id and one type, the weight the other scripts\' rules are written against')
   for (const { selector } of rules()) {
     for (const part of selector.split(',').map((s) => s.trim())) {
       assert.ok(part.startsWith(PAGE), `${selector}: ${part}`)
