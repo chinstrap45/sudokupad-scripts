@@ -49,11 +49,14 @@ async function restyledByADigit (p) {
   return traceEvents.filter(({ name }) => name === 'UpdateLayoutTree').reduce((sum, { args }) => sum + (args.elementCount ?? 0), 0)
 }
 
+/** @param {Page} p */
+const openPuzzleHistory = (p) => openScriptDialog(p, 'Puzzle History', PUZZLE_HISTORY_DIALOG)
+
 // A dialog's styles reach the page when it first opens, and stay.
 /** @param {Page} p */
 async function throughEveryDialog (p) {
   // Puzzle History's dialog saves no setting, so it is not among the settings scripts.
-  const dialogs = [...SETTINGS_SCRIPTS, { file: 'puzzle-history.user.js', open: (page) => openScriptDialog(page, 'Puzzle History', PUZZLE_HISTORY_DIALOG) }]
+  const dialogs = [...SETTINGS_SCRIPTS, { file: 'puzzle-history.user.js', open: openPuzzleHistory }]
   assert.deepEqual(dialogs.map(({ file }) => file).sort(), [...SCRIPT_FILES].sort(), 'every script\'s dialog is opened')
   for (const { open } of dialogs) {
     await open(p)
