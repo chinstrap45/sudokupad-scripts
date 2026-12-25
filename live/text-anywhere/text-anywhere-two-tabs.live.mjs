@@ -60,11 +60,12 @@ describe('Text Anywhere with two tabs of one puzzle (#2024)', { concurrency: fal
   it('SudokuPad saving its progress after a digit writes no notes when the store already holds them', async () => {
     await flushSave(b)
     await b.evaluate(() => {
-      window.writesOfNotes = 0
+      const w = /** @type {any} */ (window)
+      w.writesOfNotes = 0
       const setItem = window.Storage.prototype.setItem
-      window.restoreSetItem = () => { window.Storage.prototype.setItem = setItem }
+      w.restoreSetItem = () => { window.Storage.prototype.setItem = setItem }
       window.Storage.prototype.setItem = function (key, value) {
-        if (/TextAnywhere_(notes|changes)_/.test(String(key))) window.writesOfNotes++
+        if (/TextAnywhere_(notes|changes)_/.test(String(key))) w.writesOfNotes++
         return setItem.call(this, key, value)
       }
     })
@@ -72,9 +73,9 @@ describe('Text Anywhere with two tabs of one puzzle (#2024)', { concurrency: fal
       await enter(b, 0, 1, '6')
       await flushSave(b)
       await textAnywhere.frames(b)
-      assert.equal(await b.evaluate(() => window.writesOfNotes), 0, 'a digit and a save of the progress wrote no note data')
+      assert.equal(await b.evaluate(() => /** @type {any} */ (window).writesOfNotes), 0, 'a digit and a save of the progress wrote no note data')
     } finally {
-      await b.evaluate(() => window.restoreSetItem())
+      await b.evaluate(() => /** @type {any} */ (window).restoreSetItem())
     }
   })
 

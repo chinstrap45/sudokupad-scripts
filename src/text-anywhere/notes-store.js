@@ -2,7 +2,7 @@ import { isPlainObject } from '../../lib/basics.js'
 import { INDEX_KEY, NOTES_PREFIX } from '../../lib/note-keys.js'
 import { KEPT_PUZZLES, moveIndexed, readKeptIndex, saveIndexed, writeAt } from '../../lib/puzzle-index.js'
 import { loadEnveloped, saveEnveloped } from '../../lib/store.js'
-import { readChanges, sameItems } from './undo-marks.js'
+import { readChanges } from './undo-marks.js'
 import { DEFAULT_OPACITY, OLD_KINDS, TEXT_KIND } from './constants.js'
 import { isNumber, roundToTenth } from './geometry.js'
 import { changesKey, notesKey, restartedKey } from './keys.js'
@@ -174,21 +174,6 @@ export function noteSession ({ store, report }) {
         saveChangesTo(store, key, record)
       } catch (err) {
         report(`Text Anywhere could not save this puzzle's note history: ${err.message}`)
-      }
-    },
-    // Whether the store holds these notes and this record, each only when given, as another tab of the puzzle may have written over them. Saved values that cannot be read are the
-    // browser's to keep, so they count as held.
-    /** @param {{ notes?: any[], record?: { start: any[], changes: UndoChange[] } }} given */
-    holds ({ notes, record }) {
-      if (key === null) return true
-      try {
-        const saved = loadEnveloped(store, { key: notesKey(key), read: readNotes })
-        const changes = loadEnveloped(store, { key: changesKey(key), read: readChanges })
-        if (saved.unreadable !== undefined || changes.unreadable !== undefined) return true
-        return (!notes || sameItems(saved.value?.notes ?? [], notes)) && (!record || sameItems(changes.value ?? null, record.changes.length > 0 ? record : null))
-      } catch (err) {
-        report(`Text Anywhere cannot read this puzzle's saved notes, so it does not save them again now: ${err.message}`, `unheld ${key}`)
-        return true
       }
     },
     // An explicit wipe (Clear all, Restart) may write over saved notes that could not be read.
