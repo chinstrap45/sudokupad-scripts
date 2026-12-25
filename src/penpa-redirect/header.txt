@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Penpa+ Redirect
 // @namespace    https://github.com/chinstrap45/penpa-edit
-// @version      1.6.5
+// @version      1.6.10
 // @author       ChinStrap
 // @description  Opens every Penpa+ link on the chinstrap45 fork, with the same query and # data; a solve link opens on its solve page, and a link the fork's Penpa+ button marked stays on Penpa+'s site.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/penpa-redirect.html

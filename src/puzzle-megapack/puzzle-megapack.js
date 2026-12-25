@@ -22,7 +22,7 @@ import { createSwitchDialog } from './dialog.js'
 import { PARTS, partsFor, siteOf } from './sites.js'
 import { partsOn, savedSwitches } from './switches.js'
 
-const MEGAPACK_VERSION = '0.1.8'
+const MEGAPACK_VERSION = '0.1.13'
 const MEGAPACK_NAME = "ChinStrap's Puzzle Megapack"
 const MEGAPACK_ID = 'puzzle-megapack'
 setMegapack({ script: MEGAPACK_ID, name: MEGAPACK_NAME, version: MEGAPACK_VERSION })

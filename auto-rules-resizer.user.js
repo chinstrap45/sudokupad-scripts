@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Auto Rules Resizer
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.7.140
+// @version      0.7.145
 // @author       ChinStrap
 // @description  Makes room for a puzzle's rules in landscape before it shrinks their text. You can also resize them by hand.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/auto-rules-resizer.html
@@ -93,7 +93,10 @@ var __exports = (() => {
   var PARTS_ATTRIBUTE = "data-megapack-parts";
   var RUNNING_ATTRIBUTE = "data-separate-running";
   var IDLE_ATTRIBUTE = "data-separate-idle";
-  var idsOn = (root, attribute) => (root.getAttribute(attribute) ?? "").split(" ").filter(Boolean);
+  var idsOn = (root, attribute) => {
+    const value = root.getAttribute(attribute);
+    return typeof value === "string" ? value.split(" ").filter(Boolean) : [];
+  };
   function addId(root, attribute, id) {
     const ids = idsOn(root, attribute);
     if (!ids.includes(id)) root.setAttribute(attribute, [...ids, id].join(" "));
@@ -105,7 +108,7 @@ var __exports = (() => {
       return null;
     }
   }
-  function readNote(storage) {
+  function readPartsNote(storage) {
     try {
       const note = JSON.parse(storage?.getItem(NOTE_KEY) ?? "null");
       return Array.isArray(note) ? note.filter((id) => typeof id === "string") : [];
@@ -113,22 +116,25 @@ var __exports = (() => {
       return [];
     }
   }
-  function writeNote(storage, ids) {
+  function writePartsNote(storage, ids) {
     try {
       storage?.setItem(NOTE_KEY, JSON.stringify(ids));
     } catch {
     }
   }
+  var hasRoot = (doc) => typeof doc.documentElement?.getAttribute === "function";
   function withRoot(doc, then) {
-    if (doc.documentElement) return then(doc.documentElement);
-    const watch = new MutationObserver(() => {
-      if (!doc.documentElement) return;
-      watch.disconnect();
+    if (hasRoot(doc)) return then(doc.documentElement);
+    if (typeof MutationObserver === "undefined") return;
+    const rootWatch = new MutationObserver(() => {
+      if (!hasRoot(doc)) return;
+      rootWatch.disconnect();
       then(doc.documentElement);
     });
-    watch.observe(doc, { childList: true });
+    rootWatch.observe(doc, { childList: true });
   }
   function startUnlessMegapack(id, start, { doc = document, storage = pageStorage() } = {}) {
+    if (!hasRoot(doc) && typeof MutationObserver === "undefined") return start();
     withRoot(doc, (root) => {
       const run = () => {
         addId(root, RUNNING_ATTRIBUTE, id);
@@ -136,10 +142,10 @@ var __exports = (() => {
       };
       const megapackRuns = () => idsOn(root, PARTS_ATTRIBUTE).includes(id);
       if (megapackRuns()) return addId(root, IDLE_ATTRIBUTE, id);
-      if (!readNote(storage).includes(id)) return run();
+      if (!readPartsNote(storage).includes(id)) return run();
       const decide = () => {
         if (megapackRuns()) return addId(root, IDLE_ATTRIBUTE, id);
-        writeNote(storage, readNote(storage).filter((other) => other !== id));
+        writePartsNote(storage, readPartsNote(storage).filter((other) => other !== id));
         run();
       };
       if (doc.readyState !== "loading") decide();
@@ -2190,7 +2196,7 @@ ${stack}`;
   }
 
   // src/auto-rules-resizer/auto-rules-resizer.js
-  var VERSION = "0.7.140";
+  var VERSION = "0.7.145";
   var SCRIPT_ID = "auto-rules-resizer";
   var SCRIPT_NAME = "Auto Rules Resizer";
   var FEATURES = {

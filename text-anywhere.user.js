@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Text Anywhere
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.46.213
+// @version      0.46.218
 // @author       ChinStrap
 // @description  Type notes on the board or beside it, such as cage sums. Each puzzle keeps its own notes.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/text-anywhere.html
@@ -196,7 +196,10 @@ var __exports = (() => {
   var PARTS_ATTRIBUTE = "data-megapack-parts";
   var RUNNING_ATTRIBUTE = "data-separate-running";
   var IDLE_ATTRIBUTE = "data-separate-idle";
-  var idsOn = (root, attribute) => (root.getAttribute(attribute) ?? "").split(" ").filter(Boolean);
+  var idsOn = (root, attribute) => {
+    const value = root.getAttribute(attribute);
+    return typeof value === "string" ? value.split(" ").filter(Boolean) : [];
+  };
   function addId(root, attribute, id) {
     const ids = idsOn(root, attribute);
     if (!ids.includes(id)) root.setAttribute(attribute, [...ids, id].join(" "));
@@ -208,7 +211,7 @@ var __exports = (() => {
       return null;
     }
   }
-  function readNote(storage) {
+  function readPartsNote(storage) {
     try {
       const note = JSON.parse(storage?.getItem(NOTE_KEY) ?? "null");
       return Array.isArray(note) ? note.filter((id) => typeof id === "string") : [];
@@ -216,22 +219,25 @@ var __exports = (() => {
       return [];
     }
   }
-  function writeNote(storage, ids) {
+  function writePartsNote(storage, ids) {
     try {
       storage?.setItem(NOTE_KEY, JSON.stringify(ids));
     } catch {
     }
   }
+  var hasRoot = (doc) => typeof doc.documentElement?.getAttribute === "function";
   function withRoot(doc, then) {
-    if (doc.documentElement) return then(doc.documentElement);
-    const watch = new MutationObserver(() => {
-      if (!doc.documentElement) return;
-      watch.disconnect();
+    if (hasRoot(doc)) return then(doc.documentElement);
+    if (typeof MutationObserver === "undefined") return;
+    const rootWatch = new MutationObserver(() => {
+      if (!hasRoot(doc)) return;
+      rootWatch.disconnect();
       then(doc.documentElement);
     });
-    watch.observe(doc, { childList: true });
+    rootWatch.observe(doc, { childList: true });
   }
   function startUnlessMegapack(id, start, { doc = document, storage = pageStorage() } = {}) {
+    if (!hasRoot(doc) && typeof MutationObserver === "undefined") return start();
     withRoot(doc, (root) => {
       const run = () => {
         addId(root, RUNNING_ATTRIBUTE, id);
@@ -239,10 +245,10 @@ var __exports = (() => {
       };
       const megapackRuns = () => idsOn(root, PARTS_ATTRIBUTE).includes(id);
       if (megapackRuns()) return addId(root, IDLE_ATTRIBUTE, id);
-      if (!readNote(storage).includes(id)) return run();
+      if (!readPartsNote(storage).includes(id)) return run();
       const decide = () => {
         if (megapackRuns()) return addId(root, IDLE_ATTRIBUTE, id);
-        writeNote(storage, readNote(storage).filter((other) => other !== id));
+        writePartsNote(storage, readPartsNote(storage).filter((other) => other !== id));
         run();
       };
       if (doc.readyState !== "loading") decide();
@@ -3899,8 +3905,8 @@ ${stack}`;
   // src/text-anywhere/note-list.js
   function createNoteList({ textTool, state, parts }) {
     const selectedNotes = () => state.selected.map((i) => state.puzzleNotes[i]);
-    const readNote2 = (index) => state.textBox ? state.textBox.note : state.puzzleNotes[index];
-    function writeNote2(index, note) {
+    const readNote = (index) => state.textBox ? state.textBox.note : state.puzzleNotes[index];
+    function writeNote(index, note) {
       if (state.textBox) {
         state.textBox.note = note;
         parts.textBox.showTextBox(boardMap());
@@ -4031,7 +4037,7 @@ ${stack}`;
         centerOverBoard: true
       }));
     }
-    return { writeNote: writeNote2, changeSelected, selectedNotes, redraw, setNotesHidden, confirmClear, deleteSelected, readNote: readNote2, select, keepNotes, tickCheck, showSavedNotes, restartNotes };
+    return { writeNote, changeSelected, selectedNotes, redraw, setNotesHidden, confirmClear, deleteSelected, readNote, select, keepNotes, tickCheck, showSavedNotes, restartNotes };
   }
 
   // src/text-anywhere/saving.js
@@ -5103,7 +5109,7 @@ ${stack}`;
   }
 
   // src/text-anywhere/text-anywhere.js
-  var VERSION = "0.46.213";
+  var VERSION = "0.46.218";
   var pageSkips = {};
   var BOARD = { "Framework.getApp": "function", "Framework.app.svgRenderer.getElem": "function", "Framework.app.puzzle": "object", "app.puzzle.on": "function", "app.on": "function" };
   var FEATURES = {

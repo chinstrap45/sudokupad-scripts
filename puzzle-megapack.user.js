@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         ChinStrap's Puzzle Megapack
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.1.8
+// @version      0.1.13
 // @author       ChinStrap
 // @description  Every ChinStrap script for SudokuPad, Logic Masters and Penpa+ in one install.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/
@@ -59,7 +59,10 @@ var __exports = (() => {
   var PARTS_ATTRIBUTE = "data-megapack-parts";
   var RUNNING_ATTRIBUTE = "data-separate-running";
   var IDLE_ATTRIBUTE = "data-separate-idle";
-  var idsOn = (root, attribute) => (root.getAttribute(attribute) ?? "").split(" ").filter(Boolean);
+  var idsOn = (root, attribute) => {
+    const value = root.getAttribute(attribute);
+    return typeof value === "string" ? value.split(" ").filter(Boolean) : [];
+  };
   function addId(root, attribute, id) {
     const ids = idsOn(root, attribute);
     if (!ids.includes(id)) root.setAttribute(attribute, [...ids, id].join(" "));
@@ -71,7 +74,7 @@ var __exports = (() => {
       return null;
     }
   }
-  function readNote(storage) {
+  function readPartsNote(storage) {
     try {
       const note = JSON.parse(storage?.getItem(NOTE_KEY) ?? "null");
       return Array.isArray(note) ? note.filter((id) => typeof id === "string") : [];
@@ -79,28 +82,31 @@ var __exports = (() => {
       return [];
     }
   }
-  function writeNote(storage, ids) {
+  function writePartsNote(storage, ids) {
     try {
       storage?.setItem(NOTE_KEY, JSON.stringify(ids));
     } catch {
     }
   }
+  var hasRoot = (doc) => typeof doc.documentElement?.getAttribute === "function";
   function withRoot(doc, then) {
-    if (doc.documentElement) return then(doc.documentElement);
-    const watch2 = new MutationObserver(() => {
-      if (!doc.documentElement) return;
-      watch2.disconnect();
+    if (hasRoot(doc)) return then(doc.documentElement);
+    if (typeof MutationObserver === "undefined") return;
+    const rootWatch = new MutationObserver(() => {
+      if (!hasRoot(doc)) return;
+      rootWatch.disconnect();
       then(doc.documentElement);
     });
-    watch2.observe(doc, { childList: true });
+    rootWatch.observe(doc, { childList: true });
   }
   function announceParts({ note, running }, { doc = document, storage = pageStorage() } = {}) {
-    writeNote(storage, note);
+    writePartsNote(storage, note);
     withRoot(doc, (root) => root.setAttribute(PARTS_ATTRIBUTE, running.join(" ")));
   }
-  var copiesRunning = (doc = document) => doc.documentElement ? idsOn(doc.documentElement, RUNNING_ATTRIBUTE) : [];
-  var copiesIdle = (doc = document) => doc.documentElement ? idsOn(doc.documentElement, IDLE_ATTRIBUTE) : [];
+  var copiesRunning = (doc = document) => hasRoot(doc) ? idsOn(doc.documentElement, RUNNING_ATTRIBUTE) : [];
+  var copiesIdle = (doc = document) => hasRoot(doc) ? idsOn(doc.documentElement, IDLE_ATTRIBUTE) : [];
   function startUnlessMegapack(id, start, { doc = document, storage = pageStorage() } = {}) {
+    if (!hasRoot(doc) && typeof MutationObserver === "undefined") return start();
     withRoot(doc, (root) => {
       const run = () => {
         addId(root, RUNNING_ATTRIBUTE, id);
@@ -108,10 +114,10 @@ var __exports = (() => {
       };
       const megapackRuns = () => idsOn(root, PARTS_ATTRIBUTE).includes(id);
       if (megapackRuns()) return addId(root, IDLE_ATTRIBUTE, id);
-      if (!readNote(storage).includes(id)) return run();
+      if (!readPartsNote(storage).includes(id)) return run();
       const decide = () => {
         if (megapackRuns()) return addId(root, IDLE_ATTRIBUTE, id);
-        writeNote(storage, readNote(storage).filter((other) => other !== id));
+        writePartsNote(storage, readPartsNote(storage).filter((other) => other !== id));
         run();
       };
       if (doc.readyState !== "loading") decide();
@@ -2794,7 +2800,7 @@ ${stack}`;
   }
 
   // src/adjustable-grid-labels/adjustable-grid-labels.js
-  var VERSION = "0.8.93";
+  var VERSION = "0.8.98";
   var SCRIPT_ID = "adjustable-grid-labels";
   var pageSkips = {};
   var FEATURES = {
@@ -4472,7 +4478,7 @@ ${stack}`;
   }
 
   // src/auto-color-cells/auto-color-cells.js
-  var VERSION2 = "0.30.45";
+  var VERSION2 = "0.30.50";
   var FEATURES2 = {
     // Without these nothing is kept: the script starts from its preloads, mode steps last until reload, and the editor is off.
     saved: { label: "saved settings", needs: { "Framework.getData": "function", "Framework.setData": "function", "Framework.removeData": "function" } },
@@ -5561,7 +5567,7 @@ ${stack}`;
   }
 
   // src/auto-rules-resizer/auto-rules-resizer.js
-  var VERSION3 = "0.7.140";
+  var VERSION3 = "0.7.145";
   var SCRIPT_ID3 = "auto-rules-resizer";
   var SCRIPT_NAME3 = "Auto Rules Resizer";
   var FEATURES3 = {
@@ -5833,7 +5839,7 @@ ${stack}`;
   }
 
   // src/dark-page/dark-page.js
-  var VERSION4 = "0.7.128";
+  var VERSION4 = "0.7.133";
   var SCRIPT_ID4 = "dark-page";
   var SCRIPT_NAME4 = "Dark Page";
   var FEATURES4 = {
@@ -8581,7 +8587,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
   }
 
   // src/pen-tool-extras/pen-tool-extras.js
-  var VERSION5 = "1.34.39";
+  var VERSION5 = "1.34.44";
   var PEN_ACTIONS = {
     "ToolPen.tool.actStart": "function",
     "ToolPen.tool.actAdd": "function",
@@ -10013,7 +10019,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
   }
 
   // src/puzzle-history/puzzle-history.js
-  var VERSION6 = "0.1.85";
+  var VERSION6 = "0.1.90";
   var SCRIPT_ID6 = "puzzle-history";
   var SCRIPT_NAME6 = "Puzzle History";
   var COPY_EVERY_MS = 6e4;
@@ -12045,8 +12051,8 @@ ${editor} .${prefix}divider { margin-left: 0; }
   // src/text-anywhere/note-list.js
   function createNoteList({ textTool, state, parts }) {
     const selectedNotes = () => state.selected.map((i) => state.puzzleNotes[i]);
-    const readNote2 = (index) => state.textBox ? state.textBox.note : state.puzzleNotes[index];
-    function writeNote2(index, note) {
+    const readNote = (index) => state.textBox ? state.textBox.note : state.puzzleNotes[index];
+    function writeNote(index, note) {
       if (state.textBox) {
         state.textBox.note = note;
         parts.textBox.showTextBox(boardMap());
@@ -12177,7 +12183,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
         centerOverBoard: true
       }));
     }
-    return { writeNote: writeNote2, changeSelected, selectedNotes, redraw: redraw2, setNotesHidden, confirmClear, deleteSelected, readNote: readNote2, select, keepNotes, tickCheck, showSavedNotes, restartNotes };
+    return { writeNote, changeSelected, selectedNotes, redraw: redraw2, setNotesHidden, confirmClear, deleteSelected, readNote, select, keepNotes, tickCheck, showSavedNotes, restartNotes };
   }
 
   // src/text-anywhere/saving.js
@@ -13249,7 +13255,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
   }
 
   // src/text-anywhere/text-anywhere.js
-  var VERSION7 = "0.46.213";
+  var VERSION7 = "0.46.218";
   var pageSkips2 = {};
   var BOARD = { "Framework.getApp": "function", "Framework.app.svgRenderer.getElem": "function", "Framework.app.puzzle": "object", "app.puzzle.on": "function", "app.on": "function" };
   var FEATURES7 = {
@@ -14563,7 +14569,7 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS}`, halo, options[HALO_STRENGTH])}${haloW
   }
 
   // src/ui-tweaks/ui-tweaks.js
-  var VERSION8 = "0.1.176";
+  var VERSION8 = "0.1.181";
   var pageSkips3 = {};
   var FEATURES8 = {
     saved: { label: "saved options", needs: { "Framework.getData": "function" } },
@@ -14729,7 +14735,7 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS}`, halo, options[HALO_STRENGTH])}${haloW
   }
 
   // src/puzzle-megapack/puzzle-megapack.js
-  var MEGAPACK_VERSION = "0.1.8";
+  var MEGAPACK_VERSION = "0.1.13";
   var MEGAPACK_NAME = "ChinStrap's Puzzle Megapack";
   var MEGAPACK_ID = "puzzle-megapack";
   setMegapack({ script: MEGAPACK_ID, name: MEGAPACK_NAME, version: MEGAPACK_VERSION });
