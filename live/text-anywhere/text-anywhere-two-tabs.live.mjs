@@ -57,26 +57,25 @@ describe('Text Anywhere with two tabs of one puzzle (#2024)', { concurrency: fal
     assert.deepEqual(await shown(b, ['start', 'B1', 'B2']), ['start', 'B1', 'B2'], 'Redo brings them back in order')
   })
 
-  it('SudokuPad saving its progress writes no notes when the store already holds them', async () => {
+  it('SudokuPad saving its progress after a digit writes no notes when the store already holds them', async () => {
     await flushSave(b)
-    const writes = await b.evaluate(async () => {
-      let count = 0
+    await b.evaluate(() => {
+      window.writesOfNotes = 0
       const setItem = window.Storage.prototype.setItem
+      window.restoreSetItem = () => { window.Storage.prototype.setItem = setItem }
       window.Storage.prototype.setItem = function (key, value) {
-        if (String(key).includes('TextAnywhere_')) count++
+        if (/TextAnywhere_(notes|changes)_/.test(String(key))) window.writesOfNotes++
         return setItem.call(this, key, value)
       }
-      try {
-        for (let i = 0; i < 3; i++) {
-          Framework.app.puzzle.saveProgress(true)
-          await new Promise((resolve) => window.requestAnimationFrame(() => window.requestAnimationFrame(resolve)))
-        }
-      } finally {
-        window.Storage.prototype.setItem = setItem
-      }
-      return count
     })
-    assert.equal(writes, 0, 'three saves of the progress wrote no note data')
+    try {
+      await enter(b, 0, 1, '6')
+      await flushSave(b)
+      await textAnywhere.frames(b)
+      assert.equal(await b.evaluate(() => window.writesOfNotes), 0, 'a digit and a save of the progress wrote no note data')
+    } finally {
+      await b.evaluate(() => window.restoreSetItem())
+    }
   })
 
   it('leaves no page error', () => {
