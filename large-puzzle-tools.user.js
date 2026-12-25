@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Large Puzzle Tools
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.1.7
+// @version      0.1.9
 // @author       ChinStrap
 // @description  Turns on SudokuPad's Test Large Puzzle UI, keeps the board in place while it is not zoomed in, and shows a small map of the board while it is.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/large-puzzle-tools.html
@@ -55,8 +55,10 @@ var __exports = (() => {
     boxOf: () => boxOf,
     copiedSettings: () => copiedSettings,
     cornerStyle: () => cornerStyle,
+    createQuickChecks: () => createQuickChecks,
     frameOfPixels: () => frameOfPixels,
     gridFrame: () => gridFrame,
+    isPerAction: () => isPerAction,
     largePuzzleNote: () => largePuzzleNote,
     mapSize: () => mapSize,
     mapToScreen: () => mapToScreen,
@@ -1217,7 +1219,7 @@ ${stack}`;
   var DIALOG_CSS = [`#${DIALOG_ID} p { margin: 6px 0; }`, ...rowRules(`#${DIALOG_ID}`, CLASS_PREFIX)].join("\n");
   var CORNER_LABELS = { "bottom-left": "Bottom left", "bottom-right": "Bottom right", "top-left": "Top left", "top-right": "Top right" };
   var SWITCHES = [SPEED_FIXES, MINIMAP];
-  var BODY = `<p ${NOTE_ATTRIBUTE}></p>` + switchRow(CLASS_PREFIX, { id: SPEED_FIXES, label: "Speed fixes", hint: "Speeds up a very large puzzle where SudokuPad is slow: a puzzle with a lot of saved progress opens in seconds, because SudokuPad no longer checks the whole board for conflicts after each saved move while it replays them. Off, SudokuPad does its own work." }) + switchRow(CLASS_PREFIX, { id: MINIMAP, label: "Minimap when zoomed in", hint: "With SudokuPad's Test Large Puzzle UI on and the board zoomed in, a small picture of the whole board sits in a corner of the window, with a box round the part on screen. Press it to move the board there." }) + choiceRow(CLASS_PREFIX, MINIMAP_CORNER, "Corner", "The map sits in this corner of the window. The top corners are below the top bar.", MINIMAP_CORNERS.map((corner) => [corner, CORNER_LABELS[corner]])) + rangeRow(CLASS_PREFIX, { name: MINIMAP_SIZE, label: "Minimap size", hint: "The map's longer side, in px. It shrinks to fit a small window.", range: MINIMAP_SIZE_RANGE });
+  var BODY = `<p ${NOTE_ATTRIBUTE}></p>` + switchRow(CLASS_PREFIX, { id: SPEED_FIXES, label: "Speed fixes", hint: "Speeds up a very large puzzle where SudokuPad is slow: a puzzle with a lot of saved progress opens in seconds, and the checks after each digit or mark are quick. The conflicts shown are the same. Off, SudokuPad does its own work." }) + switchRow(CLASS_PREFIX, { id: MINIMAP, label: "Minimap when zoomed in", hint: "With SudokuPad's Test Large Puzzle UI on and the board zoomed in, a small picture of the whole board sits in a corner of the window, with a box round the part on screen. Press it to move the board there." }) + choiceRow(CLASS_PREFIX, MINIMAP_CORNER, "Corner", "The map sits in this corner of the window. The top corners are below the top bar.", MINIMAP_CORNERS.map((corner) => [corner, CORNER_LABELS[corner]])) + rangeRow(CLASS_PREFIX, { name: MINIMAP_SIZE, label: "Minimap size", hint: "The map's longer side, in px. It shrinks to fit a small window.", range: MINIMAP_SIZE_RANGE });
   function createDialog({ guard, script, dialogs, entry, saved, store, setting, largePuzzleOn, options, applyOptions }) {
     const snapshot = () => snapshotStore(store, tableKeys(OPTION_ROWS), () => {
       const was = options();
@@ -1287,6 +1289,104 @@ ${stack}`;
     guarded.wrap(checker, "checkConflicts", (stock) => {
       if (isOn() && skipsCheck({ replayPlaying: app.puzzle.replayPlaying, cellRendering: app.cellRendering })) return;
       return stock();
+    });
+  }
+
+  // src/large-puzzle-tools/quick-checks.js
+  var PER_ACTION = ["pencilmarks", "cellconflicts"];
+  var isPerAction = (features) => Array.isArray(features) && features.length > 0 && features.every((feature) => PER_ACTION.includes(feature));
+  function createQuickChecks(source) {
+    let held = null;
+    const holds = (puzzle, current, mode, checker) => {
+      if (held === null || held.puzzle !== puzzle || held.current !== current || held.mode !== mode) return false;
+      if (checker.PuzzleInfo_currentPuzzle !== current || checker.PuzzleInfo_currentPuzzleInfo !== held.info) return false;
+      const { cells } = puzzle;
+      if (cells.length !== held.cells.length) return false;
+      for (let i = 0; i < cells.length; i++) {
+        if (cells[i] !== held.cells[i] || Boolean(cells[i].hideclue) !== held.fog[i]) return false;
+      }
+      return true;
+    };
+    const listsFor = (puzzle, current, mode, checker) => {
+      if (holds(puzzle, current, mode, checker)) return (
+        /** @type {any} */
+        held.lists
+      );
+      const info = checker.getPuzzleInfo();
+      if (mode === "simple") {
+        info.cages = checker.GetCellGroups((current.cages || []).filter(({ type }) => ["region", "rowcol"].includes(type)));
+        delete info.antiknight;
+        delete info.antiking;
+      }
+      const seenCageCells = source.seenCageCells();
+      const cells = puzzle.cells.slice();
+      const lists = cells.map((cell) => seenCageCells(cell, info, true));
+      held = { puzzle, current, mode, info, cells, fog: cells.map((cell) => Boolean(cell.hideclue)), lists };
+      return lists;
+    };
+    const covers = (puzzle) => {
+      const app = source.app();
+      return puzzle !== void 0 && puzzle === app.puzzle && Boolean(puzzle.currentPuzzle) && Array.isArray(puzzle.cells);
+    };
+    return {
+      /**
+       * `Checker.check(puzzle, features)` for the checks made after an action.
+       * @param {any} puzzle
+       * @param {unknown} features
+       * @returns {any[] | undefined}
+       */
+      check(puzzle, features) {
+        if (!isPerAction(features) || !covers(puzzle)) return void 0;
+        const checker = source.checker();
+        const wanted = (
+          /** @type {string[]} */
+          features
+        );
+        const lists = listsFor(puzzle, puzzle.currentPuzzle, source.setting(), checker);
+        const [minRC, maxRC] = puzzle.getMinMaxRC();
+        const marks = wanted.includes("pencilmarks");
+        const values = wanted.includes("cellconflicts");
+        const errors = [];
+        const { cells } = puzzle;
+        for (let i = 0, len = cells.length; i < len; i++) {
+          const cell = cells[i];
+          const { row, col } = cell;
+          if (!(row >= minRC[0] && row <= maxRC[0] && col >= minRC[1] && col <= maxRC[1])) continue;
+          if (marks) checker.checkPencilmarks(errors, cell, lists[i]);
+          if (values) checker.checkCellConflicts(errors, cell, lists[i]);
+        }
+        return errors;
+      },
+      /**
+       * `puzzle.isCompleted()` for a puzzle with a solution: the digits against the solution, for the cells SudokuPad's check goes over, with its test of one cell.
+       * @param {any} puzzle
+       * @returns {boolean | undefined}
+       */
+      completed(puzzle) {
+        if (!covers(puzzle) || !puzzle.hasSolution()) return void 0;
+        const { solution } = puzzle.currentPuzzle;
+        if (!solution) return true;
+        const [minRC, maxRC] = puzzle.getMinMaxRC();
+        const { cells } = puzzle;
+        for (let i = 0, len = cells.length; i < len; i++) {
+          const cell = cells[i];
+          const { row, col } = cell;
+          if (!(row >= minRC[0] && row <= maxRC[0] && col >= minRC[1] && col <= maxRC[1])) continue;
+          const expected = solution[i];
+          if (expected !== "?" && (cell.getVal() || ".") !== expected) return false;
+        }
+        return true;
+      }
+    };
+  }
+  function wrapChecks(guarded, checker, puzzle, quick, isOn) {
+    guarded.wrap(checker, "check", (stock, ...args) => {
+      const quickErrors = isOn() ? quick.check(args[0], args[1]) : void 0;
+      return quickErrors === void 0 ? stock(...args) : quickErrors;
+    });
+    guarded.wrap(puzzle, "isCompleted", (stock) => {
+      const answer = isOn() ? quick.completed(puzzle) : void 0;
+      return answer === void 0 ? stock() : answer;
     });
   }
 
@@ -1524,7 +1624,7 @@ ${stack}`;
 
   // src/large-puzzle-tools/page.js
   function runPage(guard, script) {
-    const { firstRun, boardLock, fastReopen, minimap, saved, settings: settingsEntry } = guard.features;
+    const { firstRun, boardLock, fastReopen, quickChecks, minimap, saved, settings: settingsEntry } = guard.features;
     const marker = guard.storeFor(firstRun);
     const savedStore = guard.storeFor(saved);
     const dialogs = guard.dialogsFor(settingsEntry);
@@ -1550,6 +1650,15 @@ ${stack}`;
       options = saved.run(() => readOptions(Framework), () => DEFAULT_OPTIONS);
       boardLock.whenPresent(() => limitRightDrag(boardLock, Framework.features.largepuzzle, () => true));
       fastReopen.whenPresent(() => skipReplayChecks(fastReopen, Framework.features.conflictchecker, Framework.app, () => options[SPEED_FIXES]));
+      quickChecks.whenPresent(() => {
+        const quick = createQuickChecks({
+          checker: () => Checker,
+          seenCageCells: () => PuzzleTools.seenCageCells,
+          app: () => Framework.app,
+          setting: () => Framework.getSetting("conflictchecker")
+        });
+        wrapChecks(quickChecks, Checker, Framework.app.puzzle, quick, () => options[SPEED_FIXES]);
+      });
       minimap.whenPresent(() => {
         updateMinimap = minimapOf.optionsChanged;
         minimapOf.start();
@@ -1558,6 +1667,7 @@ ${stack}`;
     };
     guard.start(start, {
       roots: () => ({
+        Checker: typeof Checker === "undefined" ? void 0 : Checker,
         PuzzleTools: typeof PuzzleTools === "undefined" ? void 0 : PuzzleTools,
         SvgRenderer: typeof SvgRenderer === "undefined" ? void 0 : SvgRenderer
       })
@@ -1565,7 +1675,7 @@ ${stack}`;
   }
 
   // src/large-puzzle-tools/large-puzzle-tools.js
-  var VERSION = "0.1.7";
+  var VERSION = "0.1.9";
   var pageSkips = {};
   var FEATURES = {
     saved: { label: "saved options", needs: { "Framework.getData": "function", "Framework.setData": "function", "Framework.removeData": "function" } },
@@ -1586,6 +1696,22 @@ ${stack}`;
       label: "fast reopening",
       late: true,
       needs: { "Framework.features.conflictchecker.checkConflicts": "function", "Framework.app.puzzle": "object" }
+    },
+    quickChecks: {
+      label: "quick checks",
+      late: true,
+      needs: {
+        "Checker.check": "function",
+        "Checker.checkPencilmarks": "function",
+        "Checker.checkCellConflicts": "function",
+        "Checker.getPuzzleInfo": "function",
+        "Checker.GetCellGroups": "function",
+        "PuzzleTools.seenCageCells": "function",
+        "Framework.getSetting": "function",
+        "Framework.app.puzzle.isCompleted": "function",
+        "Framework.app.puzzle.hasSolution": "function",
+        "Framework.app.puzzle.getMinMaxRC": "function"
+      }
     },
     minimap: {
       label: "minimap",

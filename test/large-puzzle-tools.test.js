@@ -8,9 +8,10 @@ const { scriptFromSrc } = require('./script-from-src.js')
 const { fakeStore } = require('./fake-store.js')
 const { assertDialogListenersGuarded } = require('./broken-sudokupad.js')
 const { pastedSettings } = require('../lib/settings-dialog.js')
-const { lackingInternals } = require('../lib/sudokupad.js')
+const { lackingInternals, createGuard } = require('../lib/sudokupad.js')
 const script = require('../src/large-puzzle-tools/large-puzzle-tools.js')
-const { skipsCheck, MINIMAP_CORNERS, MINIMAP_SIZES, gridFrame, snapToGrid, reachPastGrid, frameOfPixels, mapSize, cornerStyle, screenToMap, mapToScreen, boxOf, panToCentre, REDRAW_WAIT_MS, DEFAULT_OPTIONS, readOptions, saveOptions, copiedSettings, pastedOptions, sizeText } = script
+const { skipsCheck, isPerAction, createQuickChecks, MINIMAP_CORNERS, MINIMAP_SIZES, gridFrame, snapToGrid, reachPastGrid, frameOfPixels, mapSize, cornerStyle, screenToMap, mapToScreen, boxOf, panToCentre, REDRAW_WAIT_MS, DEFAULT_OPTIONS, readOptions, saveOptions, copiedSettings, pastedOptions, sizeText } = script
+const { wrapChecks } = require('../src/large-puzzle-tools/quick-checks.js')
 
 const FILE = 'large-puzzle-tools.user.js'
 const tick = () => new Promise((resolve) => setTimeout(resolve, 20))
@@ -43,10 +44,12 @@ function sudokupad ({ data = {}, settings = {}, refuseSetting = false } = {}) {
       showDialog () {},
       closeDialog () {},
       features: { largepuzzle: feature, conflictchecker },
-      app: { cellRendering: true, svgRenderer: { getElem () {} }, puzzle: { cells: [], replayPlaying: false } }
+      app: { cellRendering: true, svgRenderer: { getElem () {} }, puzzle: { cells: [], replayPlaying: false, isCompleted () {}, hasSolution () {}, getMinMaxRC () {} } }
     }
   }
 }
+
+const checkerStandIn = () => ({ check () {}, checkPencilmarks () {}, checkCellConflicts () {}, getPuzzleInfo () {}, GetCellGroups () {} })
 
 /** @returns {Promise<string[]>} the script's warnings */
 async function run (page, { board = true } = {}) {
@@ -54,7 +57,7 @@ async function run (page, { board = true } = {}) {
   // The script finds #board there when it starts, so a page without one is the odd case; a real observer refuses no node.
   if (board) stand.document.querySelector = () => stand.document.body
   stand.window.MutationObserver = class { observe (target) { if (!target) throw new TypeError('no node to observe') } }
-  return /** @type {Promise<string[]>} */ (withScript(scriptFromSrc(FILE), { ...stand, Framework: page.Framework, PuzzleTools: { puzzleToSvg () {} }, SvgRenderer: { CellSize: 64 } }, async ({ warnings }) => {
+  return /** @type {Promise<string[]>} */ (withScript(scriptFromSrc(FILE), { ...stand, Framework: page.Framework, Checker: checkerStandIn(), PuzzleTools: { puzzleToSvg () {}, seenCageCells () {} }, SvgRenderer: { CellSize: 64 } }, async ({ warnings }) => {
     await tick()
     return warnings
   }))
@@ -160,18 +163,22 @@ test('the minimap watches #board with no wait: it starts at once, and with no #b
 })
 
 test('a SudokuPad without one of the minimap\'s internals turns off the minimap alone', () => {
-  const roots = () => ({ Framework: sudokupad().Framework, PuzzleTools: { puzzleToSvg () {} }, SvgRenderer: { CellSize: 64 } })
+  const roots = () => ({ Framework: sudokupad().Framework, PuzzleTools: { puzzleToSvg () {}, seenCageCells () {} }, SvgRenderer: { CellSize: 64 }, Checker: checkerStandIn() })
   assert.deepEqual(lackingInternals(script.FEATURES, roots()), new Map())
   /** @type {Array<[string, (r: any) => void, string[]]>} */
   const removals = [
     ['Framework.features.largepuzzle.updateTransform', (r) => { delete r.Framework.features.largepuzzle.updateTransform }, ['boardLock', 'minimap']],
-    ['Framework.getSetting', (r) => { delete r.Framework.getSetting }, ['firstRun', 'minimap']],
+    ['Framework.getSetting', (r) => { delete r.Framework.getSetting }, ['firstRun', 'quickChecks', 'minimap']],
     ['Framework.app.svgRenderer.getElem', (r) => { delete r.Framework.app.svgRenderer.getElem }, ['minimap']],
     ['Framework.app.puzzle.cells', (r) => { delete r.Framework.app.puzzle.cells }, ['minimap']],
     ['PuzzleTools.puzzleToSvg', (r) => { delete r.PuzzleTools.puzzleToSvg }, ['minimap']],
     ['SvgRenderer.CellSize', (r) => { delete r.SvgRenderer.CellSize }, ['minimap']],
     ['Framework.features.conflictchecker.checkConflicts', (r) => { delete r.Framework.features.conflictchecker.checkConflicts }, ['fastReopen']],
-    ['Framework.removeData', (r) => { delete r.Framework.removeData }, ['saved']]
+    ['Framework.removeData', (r) => { delete r.Framework.removeData }, ['saved']],
+    ['Checker.check', (r) => { delete r.Checker.check }, ['quickChecks']],
+    ['Checker.GetCellGroups', (r) => { delete r.Checker.GetCellGroups }, ['quickChecks']],
+    ['PuzzleTools.seenCageCells', (r) => { delete r.PuzzleTools.seenCageCells }, ['quickChecks']],
+    ['Framework.app.puzzle.isCompleted', (r) => { delete r.Framework.app.puzzle.isCompleted }, ['quickChecks']]
   ]
   for (const [internal, remove, features] of removals) {
     const missing = roots()
@@ -180,6 +187,7 @@ test('a SudokuPad without one of the minimap\'s internals turns off the minimap 
   }
   assert.equal(script.FEATURES.minimap.late, true)
   assert.equal(script.FEATURES.fastReopen.late, true)
+  assert.equal(script.FEATURES.quickChecks.late, true)
 })
 
 test('skipsCheck is true only while a replay plays with the rendering off, so a replay at a visible speed checks as SudokuPad does', () => {
@@ -316,4 +324,197 @@ test('reachPastGrid takes a drawing less than a tenth of a cell past the grid fo
 test('snapToGrid puts a side within a tenth of a cell of the grid on the grid, and leaves one further out', () => {
   assert.deepEqual(snapToGrid({ x: -3, y: -3, width: 582, height: 582 }, GRID), gridFrame(GRID))
   assert.deepEqual(snapToGrid({ x: -64, y: -3, width: 646, height: 582 }, GRID), { x: -64, y: 0, width: 640, height: 576 })
+})
+
+// A board of 6x6 cells in 2x3 boxes with SudokuPad's per-cell checks, and a `check` that works every cell's seen cells out each time, as SudokuPad's does.
+/** @param {{ seed: number, fog?: boolean, solution?: string }} options */
+function board ({ seed, fog = false, solution = undefined }) {
+  let state = seed
+  const random = (n) => { state = (state * 1103515245 + 12345) % 2147483648; return state % n }
+  const cells = []
+  for (let r = 0; r < 6; r++) {
+    for (let c = 0; c < 6; c++) {
+      const props = {}
+      if (random(3) === 0) props.normal = String(1 + random(3))
+      if (random(3) === 0) props.corner = [String(1 + random(3))]
+      if (random(3) === 0) props.centre = [String(1 + random(3)), String(1 + random(3))]
+      cells.push({
+        row: r,
+        col: c,
+        hideclue: fog && random(5) === 0,
+        getVal () { return props.normal },
+        propVisible () { return true },
+        propGet (name) { return props[name] ?? (name === 'corner' || name === 'centre' ? [] : undefined) },
+        toRC () { return `r${r + 1}c${c + 1}` }
+      })
+    }
+  }
+  const same = (a, b) => a.row === b.row || a.col === b.col || (Math.floor(a.row / 2) === Math.floor(b.row / 2) && Math.floor(a.col / 3) === Math.floor(b.col / 3))
+  const groups = () => cells.filter((cell) => !cell.hideclue).length && [cells.filter((cell) => !cell.hideclue)]
+  const knight = (a, b) => (Math.abs(a.row - b.row) === 1 && Math.abs(a.col - b.col) === 2) || (Math.abs(a.row - b.row) === 2 && Math.abs(a.col - b.col) === 1)
+  const seenCageCells = (cell, info, ignoreFog = true) => cells.filter((other) => other !== cell && (same(cell, other) || (info.antiknight && knight(cell, other))))
+  const counts = { info: 0, seen: 0 }
+  const checker = {
+    PuzzleInfo_currentPuzzle: undefined,
+    PuzzleInfo_currentPuzzleInfo: undefined,
+    getPuzzleInfo () {
+      counts.info++
+      if (checker.PuzzleInfo_currentPuzzle !== puzzle.currentPuzzle) {
+        checker.PuzzleInfo_currentPuzzle = puzzle.currentPuzzle
+        checker.PuzzleInfo_currentPuzzleInfo = { antiknight: true }
+      }
+      checker.PuzzleInfo_currentPuzzleInfo.cages = groups()
+      return checker.PuzzleInfo_currentPuzzleInfo
+    },
+    GetCellGroups: () => groups(),
+    checkPencilmarks (errors, cell, seen) {
+      for (const prop of ['centre', 'corner']) {
+        for (const other of seen) if (cell.propGet(prop).includes(other.getVal())) errors.push({ type: 'pencilmark-conflict', prop, cells: [cell], other: other.toRC() })
+      }
+    },
+    checkCellConflicts (errors, cell, seen) {
+      if (cell.getVal() === undefined) return
+      for (const other of seen) if (other !== cell && other.getVal() === cell.getVal()) errors.push({ type: 'cell-conflict', cells: [other], by: cell.toRC() })
+    },
+    check (target, features = []) {
+      const errors = []
+      const info = checker.getPuzzleInfo()
+      if (setting.value === 'simple') delete info.antiknight
+      for (let i = 0; i < target.cells.length; i++) {
+        const seen = seenCageCells(target.cells[i], info)
+        if (features.includes('pencilmarks')) checker.checkPencilmarks(errors, target.cells[i], seen)
+        if (features.includes('cellconflicts')) checker.checkCellConflicts(errors, target.cells[i], seen)
+        if (features.includes('solution') && target.currentPuzzle.solution) {
+          const found = target.cells[i].getVal() || '.'
+          const expected = target.currentPuzzle.solution[i]
+          if (expected !== '?' && found !== expected) errors.push({ type: 'incorrect', cells: [target.cells[i]] })
+        }
+      }
+      return errors
+    }
+  }
+  const puzzle = { cells, currentPuzzle: { cages: [], solution }, getMinMaxRC: () => [[0, 0], [5, 5]], hasSolution: () => solution !== undefined }
+  const app = { puzzle }
+  const countedSeen = (cell, info, ignoreFog) => { counts.seen++; return seenCageCells(cell, info, ignoreFog) }
+  const setting = { value: 'on' }
+  const quick = createQuickChecks({ checker: () => checker, seenCageCells: () => countedSeen, app: () => app, setting: () => setting.value })
+  return { cells, checker, puzzle, quick, counts, setting }
+}
+
+const PER_ACTION = ['pencilmarks', 'cellconflicts']
+
+test('the per-action check gives the errors of SudokuPad\'s own, in its order, on 40 random boards, with the fog and the setting changing', () => {
+  for (let seed = 1; seed <= 40; seed++) {
+    const { checker, puzzle, quick, setting } = board({ seed, fog: seed % 2 === 0 })
+    for (const features of [PER_ACTION, ['pencilmarks'], ['cellconflicts']]) {
+      assert.deepEqual(quick.check(puzzle, features), checker.check(puzzle, features), `seed ${seed} ${features}`)
+    }
+    puzzle.cells[seed % 36].hideclue = !puzzle.cells[seed % 36].hideclue
+    assert.deepEqual(quick.check(puzzle, PER_ACTION), checker.check(puzzle, PER_ACTION), `seed ${seed} after the fog changed`)
+    puzzle.cells[seed % 36].propGet = () => []
+    setting.value = 'simple'
+    assert.deepEqual(quick.check(puzzle, PER_ACTION), checker.check(puzzle, PER_ACTION), `seed ${seed} after the setting changed`)
+  }
+})
+
+test('the lists are made once for a board and again when the puzzle, its cells, the fog, the setting or SudokuPad\'s puzzle info change', () => {
+  const { checker, puzzle, quick, counts, setting } = board({ seed: 7 })
+  quick.check(puzzle, PER_ACTION)
+  const first = counts.seen
+  assert.equal(first, 36)
+  for (let i = 0; i < 5; i++) quick.check(puzzle, PER_ACTION)
+  assert.equal(counts.seen, first, 'a check after a digit or mark makes none')
+  puzzle.cells[3].hideclue = true
+  quick.check(puzzle, PER_ACTION)
+  assert.equal(counts.seen, first * 2, 'the fog changed')
+  setting.value = 'simple'
+  quick.check(puzzle, PER_ACTION)
+  assert.equal(counts.seen, first * 3, 'the setting changed')
+  puzzle.currentPuzzle = { cages: [], solution: undefined }
+  quick.check(puzzle, PER_ACTION)
+  assert.equal(counts.seen, first * 4, 'another puzzle')
+  checker.PuzzleInfo_currentPuzzleInfo = { antiknight: true }
+  quick.check(puzzle, PER_ACTION)
+  assert.equal(counts.seen, first * 5, 'the puzzle info was made again')
+  delete checker.PuzzleInfo_currentPuzzleInfo
+  delete checker.PuzzleInfo_currentPuzzle
+  quick.check(puzzle, PER_ACTION)
+  assert.equal(counts.seen, first * 6, 'the puzzle info was dropped')
+  puzzle.cells = puzzle.cells.map((cell) => ({ ...cell }))
+  quick.check(puzzle, PER_ACTION)
+  assert.equal(counts.seen, first * 7, 'new cells')
+})
+
+test('a check that asks for anything past the two conflict features, or for a puzzle that is not the app\'s, is left to SudokuPad', () => {
+  const { puzzle, quick } = board({ seed: 3 })
+  assert.equal(quick.check(puzzle, ['cells', 'cages', 'solution', 'pencilmarks', 'cellconflicts']), undefined)
+  assert.equal(quick.check(puzzle, ['solution']), undefined)
+  assert.equal(quick.check(puzzle, []), undefined)
+  assert.equal(quick.check(puzzle, undefined), undefined)
+  assert.equal(quick.check({ ...puzzle }, PER_ACTION), undefined)
+  assert.equal(quick.check(undefined, PER_ACTION), undefined)
+  assert.equal(isPerAction(PER_ACTION), true)
+})
+
+test('the finished test compares the digits with the solution and answers as SudokuPad\'s does: empty, part filled, finished, one wrong, one missing', () => {
+  const solution = '123123'.repeat(6)
+  const { cells, checker, puzzle, quick } = board({ seed: 5, solution })
+  const stock = () => checker.check(puzzle, ['solution']).length === 0
+  const fill = (digit) => cells.forEach((cell, i) => { const v = digit(i); cell.getVal = () => v })
+  const cases = {
+    empty: () => undefined,
+    partFilled: (i) => (i % 2 ? solution[i] : undefined),
+    finished: (i) => solution[i],
+    oneWrong: (i) => (i === 17 ? '9' : solution[i]),
+    oneMissing: (i) => (i === 17 ? undefined : solution[i])
+  }
+  for (const [name, digit] of Object.entries(cases)) {
+    fill(digit)
+    assert.equal(quick.completed(puzzle), stock(), name)
+  }
+  fill(cases.finished)
+  assert.equal(quick.completed(puzzle), true)
+  fill(cases.oneMissing)
+  assert.equal(quick.completed(puzzle), false)
+  puzzle.currentPuzzle.solution = '1?3'.repeat(12)
+  fill((i) => (i % 3 === 1 ? undefined : '1?3'[i % 3]))
+  assert.equal(quick.completed(puzzle), stock(), 'a "?" is not compared')
+  puzzle.currentPuzzle.solution = ''
+  assert.equal(quick.completed(puzzle), stock(), 'an empty solution compares nothing')
+  assert.equal(board({ seed: 5 }).quick.completed(board({ seed: 5 }).puzzle), undefined, 'a puzzle with no solution keeps SudokuPad\'s own')
+})
+
+test('the quick checks are wrapped, answer in place of SudokuPad\'s while Speed fixes is on, and leave SudokuPad\'s own to run when it is off or when they fail', async () => {
+  const { checker, puzzle, quick } = board({ seed: 9, solution: '1'.repeat(36) })
+  const calls = { stock: 0 }
+  const stockCheck = checker.check
+  checker.check = function (...args) { calls.stock++; return stockCheck.apply(this, args) }
+  const stockDone = () => { calls.stock++; return 'stock' }
+  puzzle.isCompleted = stockDone
+  const warnings = []
+  const warn = console.warn
+  console.warn = (...args) => warnings.push(args.join(' '))
+  try {
+    const guard = createGuard({ script: 'large-puzzle-tools', name: 'Large Puzzle Tools', version: '0', features: { quickChecks: { label: 'quick checks', needs: {} } } })
+    let on = true
+    wrapChecks(guard.features.quickChecks, checker, puzzle, quick, () => on)
+    checker.check(puzzle, PER_ACTION)
+    puzzle.isCompleted()
+    assert.equal(calls.stock, 0, 'on: neither runs')
+    checker.check(puzzle, ['cells', 'solution'])
+    assert.equal(calls.stock, 1, 'a full check is SudokuPad\'s')
+    on = false
+    assert.equal(puzzle.isCompleted(), 'stock')
+    checker.check(puzzle, PER_ACTION)
+    assert.equal(calls.stock, 3, 'off: both run')
+    on = true
+    puzzle.cells = undefined
+    assert.equal(puzzle.isCompleted(), 'stock', 'cells gone: not covered')
+    puzzle.cells = []
+    puzzle.getMinMaxRC = () => { throw new Error('boom') }
+    assert.equal(puzzle.isCompleted(), 'stock', 'a failure leaves it to SudokuPad')
+  } finally {
+    console.warn = warn
+  }
+  assert.equal(warnings.filter((warning) => warning.includes('quick checks skipped')).length, 1, warnings.join('\n'))
 })

@@ -1,9 +1,10 @@
-/* global PuzzleTools, SvgRenderer */
+/* global PuzzleTools, SvgRenderer, Checker */
 import { addSettingsEntry } from '../../lib/settings-dialog.js'
 import { limitRightDrag } from '../../lib/right-drag.js'
 import { createDialog } from './dialog.js'
 import { LARGE_PUZZLE, TURNED_ON_KEY, turnsOnNow } from './first-run.js'
 import { skipReplayChecks } from './fast-reopen.js'
+import { createQuickChecks, wrapChecks } from './quick-checks.js'
 import { createMinimap } from './minimap.js'
 import { SPEED_FIXES, DEFAULT_OPTIONS, readOptions } from './options.js'
 
@@ -14,7 +15,7 @@ import { SPEED_FIXES, DEFAULT_OPTIONS, readOptions } from './options.js'
  * @param {{ name: string, version: string, skips: Record<string, () => void> }} script
  */
 export function runPage (guard, script) {
-  const { firstRun, boardLock, fastReopen, minimap, saved, settings: settingsEntry } = guard.features
+  const { firstRun, boardLock, fastReopen, quickChecks, minimap, saved, settings: settingsEntry } = guard.features
   const marker = guard.storeFor(firstRun)
   const savedStore = guard.storeFor(saved)
   const dialogs = guard.dialogsFor(settingsEntry)
@@ -45,15 +46,25 @@ export function runPage (guard, script) {
     options = saved.run(() => readOptions(Framework), () => DEFAULT_OPTIONS)
     boardLock.whenPresent(() => limitRightDrag(boardLock, Framework.features.largepuzzle, () => true))
     fastReopen.whenPresent(() => skipReplayChecks(fastReopen, Framework.features.conflictchecker, Framework.app, () => options[SPEED_FIXES]))
+    quickChecks.whenPresent(() => {
+      const quick = createQuickChecks({
+        checker: () => Checker,
+        seenCageCells: () => PuzzleTools.seenCageCells,
+        app: () => Framework.app,
+        setting: () => Framework.getSetting('conflictchecker')
+      })
+      wrapChecks(quickChecks, Checker, Framework.app.puzzle, quick, () => options[SPEED_FIXES])
+    })
     minimap.whenPresent(() => {
       updateMinimap = minimapOf.optionsChanged
       minimapOf.start()
     })
     addSettingsEntry(dialogs, settingsEntry, { name: 'largepuzzletools', content: script.name, open: openDialog })
   }
-  // SudokuPad declares PuzzleTools and SvgRenderer with `const`, so the guard is handed them.
+  // SudokuPad declares Checker, PuzzleTools and SvgRenderer with `const`, so the guard is handed them.
   guard.start(start, {
     roots: () => ({
+      Checker: typeof Checker === 'undefined' ? undefined : Checker,
       PuzzleTools: typeof PuzzleTools === 'undefined' ? undefined : PuzzleTools,
       SvgRenderer: typeof SvgRenderer === 'undefined' ? undefined : SvgRenderer
     })
