@@ -212,9 +212,8 @@ describe('the Megapack beside a separate copy, in Tampermonkey', { concurrency: 
         assert.equal(await p.evaluate(() => document.documentElement.getAttribute('data-separate-running')), 'dark-page')
       }))
 
-      // The Megapack's note of the part is first written by a load with the part on, so a copy that starts first has none to wait for on the load after the switch:
-      // it runs, and the Megapack holds its part back for that load. The load after has the note.
-      it('the part switched on in the Megapack runs once on every load after, the copy first having started alone on the first', async () => {
+      // The first run finds the copy on the load above and notes its part (#2009), so a copy that starts first already has a note to wait for: it stands aside on every load from here.
+      it('the part switched on in the Megapack runs once on every load after, and the copy stands aside', async () => {
         await onPage(async (p) => {
           await openScriptDialog(p, MEGAPACK_NAME, DIALOG)
           await p.locator(`${DIALOG} input[data-part="dark-page"]`).check()
@@ -224,8 +223,7 @@ describe('the Megapack beside a separate copy, in Tampermonkey', { concurrency: 
           await onPage(async (p) => {
             await dark.ready(p)
             const sign = await p.evaluate(() => ({ idle: document.documentElement.getAttribute('data-separate-idle'), running: document.documentElement.getAttribute('data-separate-running'), parts: document.documentElement.getAttribute('data-megapack-parts') }))
-            const copyAlone = order[0] === COPY && load === 0
-            assert.deepEqual(sign, copyAlone ? { idle: null, running: 'dark-page', parts: '' } : { idle: 'dark-page', running: null, parts: 'dark-page' }, `load ${load + 1}`)
+            assert.deepEqual(sign, { idle: 'dark-page', running: null, parts: 'dark-page' }, `load ${load + 1}`)
             assert.equal(await darkEntries(p), 1, 'Dark Page ran once')
           })
         }
