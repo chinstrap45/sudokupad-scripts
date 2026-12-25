@@ -4,11 +4,17 @@ import { HIDDEN_CLASS } from './constants.js'
 import { toggledCheck } from './markdown.js'
 import { clearAsk, followKept, pressCancelledByDelete } from './note-changes.js'
 import { boardMap, holdCursor, notesLayer } from './page.js'
+/** @import { TextNote, NoteChange } from './types.js' */
 
 /** @param {import('./types.js').Deps} deps */
 export function createNoteList ({ textTool, state, parts }) {
   const selectedNotes = () => state.selected.map((i) => state.puzzleNotes[i])
+  /** @param {number} index */
   const readNote = (index) => state.textBox ? state.textBox.note : state.puzzleNotes[index]
+  /**
+   * @param {number} index
+   * @param {TextNote} note
+   */
   function writeNote (index, note) {
     if (state.textBox) {
       state.textBox.note = note
@@ -19,6 +25,7 @@ export function createNoteList ({ textTool, state, parts }) {
     }
   }
   // Hiding closes the open note and ends the selection, so nothing is left to act on unseen. A hidden note can be neither hit nor snapped to: no gesture can reach one.
+  /** @param {boolean} hide */
   function setNotesHidden (hide) {
     if (hide === state.notesHidden) return
     if (hide && state.textBox) parts.textBox.finishText()
@@ -32,12 +39,17 @@ export function createNoteList ({ textTool, state, parts }) {
     parts.board.renderNotes()
     parts.panel.showPanelValues()
   }
+  /** @param {number[]} indices */
   function select (indices) {
     state.selected = [...new Set(indices)].sort((a, b) => a - b)
     if (state.selected.length === 0) parts.keyHolds.stopHold()
     redraw()
   }
   // A change that goes on (a slider's input events, a held size key) is saved as it goes and sends its one mark at its release; any other is one mark now.
+  /**
+   * @param {NoteChange} change
+   * @param {boolean} [continuing]
+   */
   function changeSelected (change, continuing) {
     parts.saving.startHold()
     for (const i of state.selected) state.puzzleNotes[i] = change(state.puzzleNotes[i])
@@ -45,8 +57,11 @@ export function createNoteList ({ textTool, state, parts }) {
     else parts.saving.releaseHeld()
     redraw()
   }
+  /** @param {(note: TextNote, index: number) => boolean} keep */
   function keepNotes (keep) {
+    /** @type {TextNote[]} */
     const kept = []
+    /** @type {number[]} */
     const stillSelected = []
     const keptFlags = state.puzzleNotes.map((note, i) => keep(note, i))
     state.puzzleNotes.forEach((note, i) => {
@@ -60,6 +75,7 @@ export function createNoteList ({ textTool, state, parts }) {
     if (removed) keepMarked(keptFlags)
     return removed
   }
+  /** @param {boolean[]} flags */
   function keepMarked (flags) {
     const next = followKept({ textBoxIndex: state.textBox ? state.textBox.index : null, resizing: state.resizing }, flags)
     if (state.textBox) state.textBox.index = next.textBoxIndex
@@ -77,6 +93,10 @@ export function createNoteList ({ textTool, state, parts }) {
     parts.saving.saveNotes(before)
     redraw()
   }
+  /**
+   * @param {Element} element
+   * @param {HTMLElement} box
+   */
   function tickCheck (element, box) {
     parts.keyHolds.endHolds()
     const index = parts.board.indexOfNote(element)

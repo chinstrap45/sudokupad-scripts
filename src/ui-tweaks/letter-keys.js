@@ -11,22 +11,27 @@ export function ignoreKey (event) {
   event.preventDefault()
 }
 
+/** @typedef {{ key: string | Function, handler: (this: any, event: Event) => unknown }} KeyEntry one of a tool's key handlers (any: SudokuPad calls it with the tool as `this`) */
+
 /**
- * @param {any} handlers
- * @param {any} inert
+ * @param {KeyEntry[] | unknown} handlers
+ * @param {KeyEntry['handler']} inert
  */
 export function withInertTab (handlers, inert) {
   if (!Array.isArray(handlers)) return null
   const toggle = handlers.find((entry) => entry.key === TOGGLE_KEY)
   if (!toggle) return null
+  /** @param {KeyEntry} entry */
   const isTabToggle = (entry) => entry.key === TAB_KEY && entry.handler === toggle.handler
   if (!handlers.some(isTabToggle)) return null
   return handlers.map((entry) => (isTabToggle(entry) ? { ...entry, handler: inert } : entry))
 }
 
 // Every key still bound to the toggle then only turns letters off. SudokuPad hands the key to its tools from a page field too, where it is left to be typed.
+/** @param {KeyEntry[]} handlers */
 function withOffOnlyToggle (handlers) {
   const { handler: toggle } = handlers.find((entry) => entry.key === TOGGLE_KEY)
+  /** @param {Event} event */
   function turnOff (event) {
     if (typedIntoField(event)) return
     if (this.letterMode) return toggle.call(this, event)
@@ -36,7 +41,7 @@ function withOffOnlyToggle (handlers) {
 }
 
 /**
- * @param {any[]} handlers
+ * @param {KeyEntry[]} handlers
  * @param {{ tab?: boolean, buttonOnly?: boolean }} options
  */
 export function letterKeyHandlers (handlers, { tab, buttonOnly }) {

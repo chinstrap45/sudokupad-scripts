@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Auto Color Cells
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.30.51
+// @version      0.30.54
 // @author       ChinStrap
 // @description  Colors cells by digit as you solve. You choose the groups of digits and their colors.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/auto-color-cells.html
@@ -504,7 +504,8 @@ ${stack}`;
         // that sends nothing (`stock.sudokupad(fn, false)`) leaves the original to run.
         wrap(owner, method, body) {
           const original = owner[method];
-          owner[method] = function(...args) {
+          owner[method] = /** @param {any[]} args SudokuPad's own arguments, passed on whole */
+          function(...args) {
             if (feature.off) return original.apply(this, args);
             let reached = false;
             let result;
@@ -1808,6 +1809,12 @@ ${stack}`;
     let undone = [];
     let beforeRestart = null;
     return {
+      /**
+       * @param {number} at
+       * @param {Mode} from
+       * @param {Mode} to
+       * @param {StepProfiles} profiles
+       */
       record(at, from, to, profiles) {
         done.push({ at, from, to, profiles });
         undone = [];
@@ -1815,6 +1822,10 @@ ${stack}`;
       // The mode and the cell profile before the earliest step an Undo down to `stackLength` took back.
       // `now` is the cell profile in force: a pick that left no undo step since the latest step taken back is the one a Redo of that step puts back.
       // A step's own profile, groups and all, stays when `now` bears its name, so a Redo of a Save still puts the saved groups back.
+      /**
+       * @param {number} stackLength
+       * @param {CellProfile} [now]
+       */
       undo(stackLength, now) {
         const first = done.findIndex((step) => step.at > stackLength);
         if (first < 0) return void 0;
@@ -1824,6 +1835,7 @@ ${stack}`;
         const earliest = taken[taken.length - 1];
         return { mode: earliest.from, profile: earliest.profiles.from };
       },
+      /** @param {number} stackLength */
       redo(stackLength) {
         const put = [];
         while (undone.length > 0 && undone[undone.length - 1].at <= stackLength) put.push(undone.pop());
@@ -1836,12 +1848,19 @@ ${stack}`;
         undone = [];
       },
       // A step this history never recorded (the load's or the opening's coloring, or one from before a reload) that an Undo took back: a Redo that brings the stack to `at` puts it back.
+      /**
+       * @param {number} at
+       * @param {Mode} from
+       * @param {Mode} to
+       * @param {StepProfiles} profiles
+       */
       tookBack(at, from, to, profiles) {
         undone.push({ at, from, to, profiles });
       },
       // A Restart empties the undo stack, but SudokuPad's next Undo on the empty stack brings back the board from before it, stack included.
       // `sameBoard`: SudokuPad kept the board from before the earlier Restart, because nothing was entered since; when something was, the board it keeps is the later one's,
       // which holds none of the steps set aside before, and they are dropped.
+      /** @param {boolean} sameBoard */
       restart(sameBoard) {
         if (!sameBoard) beforeRestart = null;
         if (done.length > 0 || undone.length > 0) beforeRestart = { done: [...done], undone };
@@ -3134,12 +3153,14 @@ ${stack}`;
       mode: { ...DEFAULT_MODE },
       modeHistory: createModeHistory(),
       restoredOn,
+      /** @param {number} index */
       restoredAt: (index) => [...restoredOn.get(index) ?? []],
       /** @param {() => void} listener Called each time the mode is shown, after it is in force. */
       onModeShown: (listener) => {
         modeListeners.push(listener);
       },
       // Saved profiles with no usable saved mode read as on, so saving the profiles first saves the mode in force.
+      /** @param {ProfileState} state */
       saveState(state) {
         if (savedMode(savedData.getData(MODE_KEY)) === void 0) savedData.setData(MODE_KEY, made.mode);
         saveEnveloped(savedData, PROFILES_KEY, state);
@@ -3158,10 +3179,12 @@ ${stack}`;
         }
       },
       loadGroups: () => activeGroups(made.loadState()),
+      /** @param {Mode} next */
       showMode(next) {
         savedData.setData(MODE_KEY, next);
         made.showModeOnPage(next);
       },
+      /** @param {Mode} next */
       showModeOnPage(next) {
         made.mode = next;
         modeListeners.forEach((listener) => listener());
@@ -3171,7 +3194,7 @@ ${stack}`;
   }
 
   // src/auto-color-cells/auto-color-cells.js
-  var VERSION = "0.30.51";
+  var VERSION = "0.30.54";
   var FEATURES = {
     // Without these nothing is kept: the script starts from its preloads, mode steps last until reload, and the editor is off.
     saved: { label: "saved settings", needs: { "Framework.getData": "function", "Framework.setData": "function", "Framework.removeData": "function" } },

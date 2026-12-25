@@ -20,6 +20,11 @@ import { GRID_LABELS_BAND_CLASS, GRID_LABELS_NAME_CLASS } from '../../lib/grid-l
 import { SCRIPT_NAME, CLASS_PREFIX, STYLE_ID, GROUP_ID, R1C1_ROW_ATTR, R1C1_COL_ATTR, SVG_NS } from './names.js'
 import { loadPick, savePick, forgetPick, loadLabelledRange, saveLabelledRange, forgetLabelledRange, QUIET_COLOR, chosenHex, sidesOn, SETTING_ROWS, OPTION_NAMES, DEFAULT_SETTINGS, readSettings, saveSettings, READERS, upgradeSaved, upgradedSides, copiedSettings } from './saved.js'
 /** @typedef {import('./labels.js').Cell} Cell */
+/** @typedef {import('./labels.js').Rect} Rect */
+/** @typedef {import('./labels.js').Band} Band */
+/** @typedef {import('./labels.js').Labels} Labels */
+/** @typedef {typeof DEFAULT_SETTINGS} Settings */
+/** @typedef {{ forget: (store: Store, puzzle: string) => void, row: string }} Reset */
 
 // Starts the script on a SudokuPad page: `guard` is the entry's, `skips` is filled with what a feature's failure undoes (`FEATURES`' `onSkip`s).
 /**
@@ -30,6 +35,7 @@ export function runPage (guard, { version: scriptVersion, skips }) {
   const { saved, labels, settings: settingsEntry, pick, button, highlight } = guard.features
   // The dark state `followDarkPage` keeps, read once before it first runs. Only the cell click's selection fill reads it, since a click is the one hot path; a draw
   // or a dialog open reads the page itself.
+  /** @type {boolean | null} */
   let darkNow = null
   const isDark = () => (darkNow ??= darkPage())
   const removeLabels = () => {
@@ -45,16 +51,22 @@ export function runPage (guard, { version: scriptVersion, skips }) {
   /** @type {SudokuPadApp} */
   let app
   // The label bands as last drawn, which the selection highlight takes its depth from.
+  /** @type {Band[]} */
   let labelBands = []
   // The labels as last drawn (`sideLabels`' output), which the corner name and the selection highlight read, so they follow the letters and the range.
+  /** @type {Labels} */
   let drawnLabels = { rows: [], cols: [] }
 
+  /**
+   * @param {SVGSVGElement} svg
+   * @param {Rect} hole
+   */
   function drawFrame (svg, hole) {
     document.getElementById(FRAME_ID)?.remove()
     if (!darkFrame(settings, darkPage())) return
     const frame = document.createElementNS(SVG_NS, 'rect')
     frame.id = FRAME_ID
-    for (const [name, value] of Object.entries(hole)) frame.setAttribute(name, value)
+    for (const [name, value] of Object.entries(hole)) frame.setAttribute(name, String(value))
     svg.prepend(frame)
   }
 
@@ -82,7 +94,7 @@ export function runPage (guard, { version: scriptVersion, skips }) {
     labelBands = bandRects({ rows, cols }, cellSize, sides, band, reach, halfOuterBorder(svg))
     const bands = labelBands.map(({ side, ...box }) => {
       const rect = document.createElementNS(SVG_NS, 'rect')
-      Object.entries(box).forEach(([name, value]) => rect.setAttribute(name, value))
+      Object.entries(box).forEach(([name, value]) => rect.setAttribute(name, String(value)))
       return rect
     })
     const runs = bandRuns(labelBands).map(({ side, flood, ...ends }) => {
@@ -105,7 +117,7 @@ export function runPage (guard, { version: scriptVersion, skips }) {
     group.replaceChildren(screenshotRule(), ...defs, ...runs.map(({ run }) => run), ...bands, ...labelPlacements(drawnLabels, cellSize, labelBands, inkOf).map(({ text, x, y }) => {
       const label = document.createElementNS(SVG_NS, 'text')
       label.setAttribute('x', /** @type {any} */ (x))
-      label.setAttribute('y', y)
+      label.setAttribute('y', String(y))
       // Styles, since SudokuPad's own CSS for the board's text outranks a `text-anchor` attribute.
       label.style.textAnchor = 'start'
       label.style.dominantBaseline = 'alphabetic'
@@ -130,6 +142,7 @@ export function runPage (guard, { version: scriptVersion, skips }) {
   // The only tool here that marks with no selection; its marks select and deselect inside their own group.
   const PEN_TOOL = 'pen'
   let following = false
+  /** @type {{ r: number, c: number } | null} */
   let pressed = null
 
   function highlightedCells () {
@@ -139,6 +152,11 @@ export function runPage (guard, { version: scriptVersion, skips }) {
   }
 
   const NAME_CLASS = GRID_LABELS_NAME_CLASS
+  /**
+   * @param {Element} group
+   * @param {Cell[]} cells
+   * @param {Element} label
+   */
   function paintName (group, cells, label) {
     const box = cornerBox(labelBands)
     if (!box) return
@@ -181,11 +199,16 @@ export function runPage (guard, { version: scriptVersion, skips }) {
 
   // The tool a press was made under: SudokuPad's own, not one a held Ctrl, Shift or Alt puts on for the moment (`prevTool` holds the own one then).
   const ownTool = () => app.prevTool ?? app.tool
+  /** @type {string | null} */
   let pressTool = null
 
   // A pen mark is where the pen put the press: a drag's line starts at the spot it snapped the press to (`currentPath[0]`, still set while the drag's acts are
   // sent), a click's edge or corner mark is that edge or corner, and any other mark keeps the cell pressed. A selection replaces the last press: a select
   // outside a pen mark's own act group, and a deselect too under a tool that selects.
+  /**
+   * @param {unknown} _
+   * @param {{ type: string, arg: string } | undefined} action
+   */
   function onAct (_, action) {
     const pen = ownTool() === PEN_TOOL
     if (pen && action?.type === 'pen') {
@@ -201,6 +224,7 @@ export function runPage (guard, { version: scriptVersion, skips }) {
   }
   // A press on the board marks the cell under it until the pen says more, and one on the board outside every cell clears the mark. The press is only read,
   // and one a layer has claimed (pick mode, another script's edit mode: lib/press-claim.js) never reaches the puzzle, so it marks nothing.
+  /** @param {PointerEvent} event */
   function onPress (event) {
     if (pressIsClaimed() || !Framework.app.svgRenderer.getElem().contains(event.target)) return
     const cell = cellUnder(event)
@@ -244,8 +268,13 @@ export function runPage (guard, { version: scriptVersion, skips }) {
     paintSelection()
   }
 
+  /** @type {Rect | undefined} */
   let drawnExtent
   // A fit triggers no redraw, and a draw that changes nothing asks for none.
+  /**
+   * @param {SVGSVGElement} svg
+   * @param {SVGGraphicsElement} group
+   */
   function fitIfReaching (svg, group) {
     const box = group.getBBox()
     const extent = { x: rem(box.x), y: rem(box.y), width: rem(box.width), height: rem(box.height) }
@@ -270,6 +299,7 @@ export function runPage (guard, { version: scriptVersion, skips }) {
   // The board goes back to the saved settings when a dialog or menu closes with a preview unsaved.
   function restoreSaved () { if (settings !== savedSettings) previewSettings(savedSettings) }
 
+  /** @param {Settings} next */
   function previewSettings (next) {
     settings = next
     paintLabels()
@@ -278,6 +308,7 @@ export function runPage (guard, { version: scriptVersion, skips }) {
 
   const syncSelection = () => highlight.run(() => (settings.show && (settings.highlight || settings.nameSelected) && !labels.off ? startSelection() : stopSelection()))
 
+  /** @param {Settings} next */
   function applySettings (next) {
     settings = next
     savedSettings = next
@@ -298,6 +329,7 @@ export function runPage (guard, { version: scriptVersion, skips }) {
   const SHADE_CLASS = `${CLASS_PREFIX}shade`
   const INK = '#1d1b26'
   const CANCEL_NOTE = 'Esc or a click elsewhere cancels.'
+  /** @type {Record<string, { renumbers?: boolean, asks: string[], save: (cells: Cell[]) => void }>} */
   const PICKS = {
     pick: { renumbers: true, asks: [`Click the cell that is row 1, column 1. ${CANCEL_NOTE}`], save: ([cell]) => savePick(pickStore, currentPuzzleKey(), cell) },
     'pick-range': {
@@ -311,6 +343,7 @@ export function runPage (guard, { version: scriptVersion, skips }) {
     // The group's id outranks the bands' fill, a rule on every rect in it.
     `#${GROUP_ID} .${SHADE_CLASS} { fill: ${SUDOKUPAD_PURPLE}; fill-opacity: .3; stroke: ${SUDOKUPAD_PURPLE}; stroke-width: 3px; pointer-events: none; }`
   ].join('\n')
+  /** @param {{ clientX: number, clientY: number }} event */
   function cellUnder (event) {
     const svg = Framework.app.svgRenderer.getElem()
     // A board with no screen matrix (not rendered) has no cell under the pointer.
@@ -320,6 +353,7 @@ export function runPage (guard, { version: scriptVersion, skips }) {
     return cellAtPoint(at, app.puzzle, Framework.app.svgRenderer.constructor.CellSize)
   }
 
+  /** @type {(() => void) | null} */
   let endPick = null
   /** @type {{ renumbers?: boolean, cells: Cell[], hover: Cell | null, line: HTMLElement } | null} */
   let picking = null
@@ -349,6 +383,7 @@ export function runPage (guard, { version: scriptVersion, skips }) {
     }
   }
 
+  /** @param {string} act */
   function startPick (act) {
     if (endPick) return
     const { asks, renumbers, save } = PICKS[act]
@@ -409,6 +444,7 @@ export function runPage (guard, { version: scriptVersion, skips }) {
         dropUntilPressEnds(['click'])
       }
     }, () => { finish() })
+    /** @param {KeyboardEvent} event */
     const onKey = (event) => {
       if (event.key !== 'Escape') return
       event.preventDefault()
@@ -437,13 +473,20 @@ export function runPage (guard, { version: scriptVersion, skips }) {
     return () => applySettings(was)
   })
 
+  /**
+   * @param {string} name
+   * @param {string} text
+   * @param {string} [hint]
+   */
   const checkbox = (name, text, hint = '') => `<label class="${CLASS_PREFIX}option"><input type="checkbox" class="${SWITCH_CLASS}" data-setting="${name}"><span>${text}${hint && `<small>${hint}</small>`}</span></label>`
   // The frame is a choice about Dark Page's look, so its row is there only while Dark Page is: with any page color, not only a dark one, since the saved choice
   // applies as soon as a dark one is picked.
+  /** @param {boolean} hasDarkPage */
   const dialogBody = (hasDarkPage) => sizeRow(SIZE_ID, 'Size') + colorRow(COLOR_ID, 'color', 'Number color', 'Default color') + checkbox('bold', OPTION_NAMES.bold) + (hasDarkPage ? frameRow(FRAME_SELECT_ID) : '') +
     colorRow(BAND_COLOR_ID, 'band', 'Band color', 'Default color') + checkbox('highlight', OPTION_NAMES.highlight) + colorRow(HIGHLIGHT_COLOR_ID, 'highlightColor', 'Highlight color', 'Default color', 'Band tint is a faint shade over the strip the numbers are on, the band.') +
     checkbox('nameSelected', OPTION_NAMES.nameSelected) + checkbox('letters', OPTION_NAMES.letters, 'Rows and columns before 1 read A, B instead of -1, 0. A lone 0 stays 0.')
 
+  /** @param {Settings} next */
   function saveAndApply (next) {
     saveSettings(savedStore, next)
     applySettings(next)
@@ -490,6 +533,7 @@ export function runPage (guard, { version: scriptVersion, skips }) {
     if (!body) return
     body.innerHTML = dialogBody(darkPageColor() !== '')
     const previewDraft = () => previewSettings({ ...draft })
+    /** @type {Record<string, () => void>} */
     const drawDraft = {
       size: () => drawControl(body, 'size', draft),
       color: () => drawControl(body, 'color', draft),
@@ -528,13 +572,19 @@ export function runPage (guard, { version: scriptVersion, skips }) {
 
   // What a control shows for `values`; the menu's Color has no readout and no Default button. A color's input shows the color the board has, which one with no
   // hex of its own takes from the default or the page (the numbers) or mixes with the band under it (the highlight).
+  /** @type {Record<string, (values: Settings) => { value: string, readout: string, unset: boolean }>} */
   const COLOR_SHOWN = {
     color: (values) => ({ value: chosenHex(values.color) || unchosenColor(values), readout: chosenHex(values.color) || (values.color === QUIET_COLOR ? 'default' : 'page text color'), unset: values.color === DEFAULT_SETTINGS.color }),
     band: (values) => ({ value: values.band, readout: values.band === DEFAULT_SETTINGS.band ? 'default' : values.band, unset: values.band === DEFAULT_SETTINGS.band }),
     highlightColor: (values) => ({ value: shownHighlight(values, darkPage(), darkPageColor()), readout: values.highlightColor || 'band tint', unset: !values.highlightColor })
   }
+  /**
+   * @param {HTMLElement} root
+   * @param {string} name
+   * @param {Settings} values
+   */
   function drawControl (root, name, values) {
-    const field = root.querySelector(`[data-setting="${name}"]`)
+    const field = /** @type {HTMLInputElement} */ (root.querySelector(`[data-setting="${name}"]`))
     const readout = root.querySelector(`[data-readout="${name}"]`)
     if (name === 'size') {
       field.value = String(values.size)
@@ -543,14 +593,16 @@ export function runPage (guard, { version: scriptVersion, skips }) {
       const shown = COLOR_SHOWN[name](values)
       field.value = shown.value
       if (readout) readout.textContent = shown.readout
-      const unset = root.querySelector(`[data-act="default-${name}"]`)
+      const unset = /** @type {HTMLButtonElement | null} */ (root.querySelector(`[data-act="default-${name}"]`))
       if (unset) unset.disabled = shown.unset
     }
   }
+  /** @param {HTMLInputElement} target */
   const controlValue = (target) => (target.dataset.setting === 'size' ? Number(target.value) : target.type === 'checkbox' ? target.checked : target.value)
 
   // The numbers' color while no hex is chosen, as the labels compute it: the default's own, else the page's text color.
   // A body color that does not parse reads as black, the browser's own default.
+  /** @param {Settings} values */
   const unchosenColor = (values) => {
     const fixed = fixedNumbers(values, darkPage())
     if (fixed) return fixed
@@ -558,6 +610,7 @@ export function runPage (guard, { version: scriptVersion, skips }) {
     return rgb ? toHex(rgb) : '#000000'
   }
 
+  /** @param {Reset['forget']} forget */
   function resetSaved (forget) {
     pick.run(() => forget(pickStore, currentPuzzleKey()))
     labels.run(() => { if (app.puzzle.currentPuzzle) draw() })
@@ -618,18 +671,25 @@ export function runPage (guard, { version: scriptVersion, skips }) {
   const menuMarkup = () => renderMenu(savedSettings, { numbering: menuNumbering(), pickOff: pick.off || labels.off, more: !settingsEntry.off })
 
   // The Look controls are drawn from the saved values. A key step on the slider saves, and the redraw keeps its focus for the next step.
+  /** @param {HTMLElement} menu */
   function drawMenu (menu) {
-    const focused = menu.querySelector(':focus')?.dataset.setting
+    const focused = /** @type {HTMLElement | null} */ (menu.querySelector(':focus'))?.dataset.setting
     menu.innerHTML = menuMarkup()
     for (const name of ['size', 'color']) drawControl(menu, name, savedSettings)
-    if (focused) menu.querySelector(`[data-setting="${focused}"]`)?.focus()
+    if (focused) /** @type {HTMLElement | null} */ (menu.querySelector(`[data-setting="${focused}"]`))?.focus()
   }
 
+  /** @param {Partial<Settings>} changes */
   const changeSettings = (changes) => saveAndApply({ ...savedSettings, ...changes })
 
+  /** @type {Record<string, Reset>} */
   const RESETS = { reset: { forget: forgetPick, row: 'pick' }, 'reset-range': { forget: forgetLabelledRange, row: 'pick-range' } }
 
   // The reset goes with the value it resets, so the keyboard's focus moves to its row.
+  /**
+   * @param {HTMLElement} item
+   * @param {Reset} reset
+   */
   function resetFromMenu (item, { forget, row }) {
     const focused = document.activeElement === item
     resetSaved(forget)
@@ -637,6 +697,7 @@ export function runPage (guard, { version: scriptVersion, skips }) {
     if (focused) /** @type {HTMLElement | null} */ (document.querySelector(`${MENU} [data-act="${row}"]`))?.focus()
   }
 
+  /** @param {HTMLElement} item */
   function menuAct (item) {
     const { act, sides } = item.dataset
     if (act === 'sides') changeSettings({ sides: Number(sides) })
@@ -665,6 +726,7 @@ export function runPage (guard, { version: scriptVersion, skips }) {
 
   // The Look controls: each step shows at once (`input`) and one `change` saves it, on a drag's release or a key step.
   function listenForMenuControls () {
+    /** @param {{ target: HTMLElement }} event */
     const nameOf = (event) => event.target.closest?.(MENU) && event.target.dataset.setting
     document.addEventListener('input', button.bind((event) => {
       const name = nameOf(event)
@@ -686,6 +748,7 @@ export function runPage (guard, { version: scriptVersion, skips }) {
     showButtonState()
   }
 
+  /** @param {SudokuPadApp} startedApp */
   const start = (startedApp) => {
     app = startedApp
     const read = saved.run(() => {

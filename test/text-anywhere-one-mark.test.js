@@ -78,7 +78,7 @@ test('ticking a check box while an arrow is held ends the nudge first, so the re
   state.selected = [1]
   parts.saving.startHold()
   state.puzzleNotes = [note('- [ ] a'), note('b', 6)]
-  parts.noteList.tickCheck({}, { dataset: { line: '0' } })
+  parts.noteList.tickCheck(/** @type {HTMLElement} */ (/** @type {unknown} */ ({})), /** @type {HTMLElement} */ (/** @type {unknown} */ ({ dataset: { line: '0' } })))
   assert.equal(state.puzzleNotes[0].text, '- [x] a')
   assert.equal(marks(), 2, 'the nudge and the tick each have a mark')
   parts.keyHolds.endNudge()

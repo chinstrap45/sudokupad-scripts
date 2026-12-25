@@ -2,9 +2,9 @@ const PAGE_TTL = 7 * 24 * 3600 * 1000
 const MISS_TTL = 24 * 3600 * 1000
 
 /**
- * @param {any} saved
- * @param {() => Promise<any>} lookUp
- * @param {(entry: { src: any, checked: number }) => unknown} save
+ * @param {{ src: string | null, checked: number } | undefined} saved the page's entry in the cache, if it has one; src is null for a page with no picture
+ * @param {() => Promise<string | null>} lookUp
+ * @param {(entry: { src: string | null, checked: number }) => unknown} save
  */
 export async function currentAddress (saved, lookUp, save) {
   const ttl = saved && saved.src ? PAGE_TTL : MISS_TTL
@@ -23,7 +23,7 @@ export async function currentAddress (saved, lookUp, save) {
 
 // `entries` are [image address, time last used] pairs.
 /**
- * @param {[any, number][]} entries
+ * @param {[IDBValidKey, number][]} entries
  * @param {number} limit
  */
 export function imagesToDrop (entries, limit) {

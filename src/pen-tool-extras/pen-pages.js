@@ -1,9 +1,12 @@
 /* global ToolPen */
+/** @typedef {import('./runtime.js').Runtime} Runtime */
+/** @typedef {import('./pen-tool.js').PenTool} PenTool */
 import { nameToolButton } from '../../lib/off-button.js'
 import { PAGE_ATTRIBUTE, PAGE_BUTTON, renderPageIcon } from './page-look.js'
 import { PEN_COLOR_KEYS, PEN_KEY, PEN_PAGES, digitKeyPen, enabledPages, hasModifier, normalizePen, pageAfterSave, penCharOn, penNumber, penPageOf, stepEnabledPage } from './pen-values.js'
 
 // Lines already drawn in a page that is not enabled still draw: its rules stay in the style.
+/** @param {Runtime} runtime */
 export function adoptLineStyles (runtime) {
   const { steps, savedData } = runtime
   steps.pages.run(() => {
@@ -34,6 +37,7 @@ function currentPage () {
 
 // As SudokuPad's color tool does for its pages, each button keeps its `data-key` and takes the pen's character as its `data-value`, since the button press and the
 // selection both read `data-value`; its title is its key, since the pen's own character means nothing to a player. Button 0 is not a pen.
+/** @param {number} page */
 export function setPadPage (page) {
   document.querySelectorAll('.controls-input button[data-key]').forEach((/** @type {HTMLElement} */ button) => {
     const index = PEN_COLOR_KEYS.indexOf(button.dataset.key)
@@ -47,6 +51,10 @@ export function setPadPage (page) {
 
 // The picture is only rewritten when what it shows changed, so the page's mutation watcher does not loop on it.
 // With pen pages off the button stays, grayed, and says why: its press and the wheel over it already do nothing then.
+/**
+ * @param {Runtime} runtime
+ * @param {Element} pulldown
+ */
 export function syncPageButton (runtime, pulldown) {
   const { guard, steps } = runtime
   const show = () => {
@@ -67,8 +75,13 @@ export function syncPageButton (runtime, pulldown) {
   steps.pages.run(show, show)
 }
 
+/** @param {Runtime} runtime */
 const hasPageToTurnTo = (runtime) => enabledPages(runtime.inForce.lineStyles).length > 1
 
+/**
+ * @param {Runtime} runtime
+ * @param {number} delta
+ */
 function turnPage (runtime, delta) {
   const number = penNumber(selectedPen()) || PEN_COLOR_KEYS[0]
   ToolPen.tool.setSelectedColor(penCharOn(stepEnabledPage(currentPage(), delta, runtime.inForce.lineStyles), number))
@@ -77,12 +90,22 @@ function turnPage (runtime, delta) {
 // The selected pen is saved under PEN_KEY, and `ToolPen_color` keeps only its color number. After a
 // reload SudokuPad has selected that number on the first page; the saved pen replaces it when its color
 // number is that one, so a number changed by stock SudokuPad (the script removed for a while) wins.
+/** @param {string | null} saved */
 function restoreSelectedPen (saved) {
   if (saved && saved !== selectedPen() && penNumber(saved) === selectedPen()) ToolPen.tool.setSelectedColor(saved)
 }
 
+/**
+ * @param {Runtime} runtime
+ * @param {string | null} pen
+ */
 const pageAfterSavedPen = (runtime, pen) => pen && pageAfterSave(pen, runtime.inForce.lineStyles)
 
+/**
+ * @param {Runtime} runtime
+ * @param {PenTool} tool
+ * @param {() => void} onPageChange
+ */
 export function installPenPages (runtime, tool, onPageChange) {
   const { steps, savedData } = runtime
   // SudokuPad's own looks for the button holding the color, so the pad shows the pen's page first, and it

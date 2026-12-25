@@ -12,9 +12,12 @@ import { PANEL_CSS } from './panel-view.js'
 import { CLASS_PREFIX, STYLE_ID } from './runtime.js'
 import { SETTINGS as ROWS, SETTING_NAMES, saveChangedSettings } from './settings.js'
 
+/** @typedef {import('./runtime.js').Runtime} Runtime */
+
 const doNothing = () => {}
 
 // What each setting does once `inForce` holds its new value; the style is written after the effects, so an effect need not. A row not here does nothing.
+/** @type {Record<string, (runtime: Runtime) => void>} */
 const EFFECTS = {
   thickness: adoptThickness,
   opacity: adoptOpacity,
@@ -36,6 +39,7 @@ export function effectsOf (names) {
 }
 
 // The panel rules are left out once SudokuPad's line mode pulldown, whose row they take, is not ours to hide.
+/** @param {Runtime} runtime */
 export function applyStyle (runtime) {
   const { steps, inForce, active } = runtime
   writeStyle(STYLE_ID, [
@@ -51,6 +55,10 @@ export function applyStyle (runtime) {
   ].join('\n'))
 }
 
+/**
+ * @param {Runtime} runtime
+ * @param {Record<string, any>} draft
+ */
 export function saveSettings (runtime, draft) {
   const { savedData } = runtime
   const changed = saveChangedSettings(savedData, draft, runtime.inForce)
@@ -59,17 +67,30 @@ export function saveSettings (runtime, draft) {
   applyStyle(runtime)
 }
 
+/**
+ * @param {Runtime} runtime
+ * @param {ColorSet} set
+ */
 export function adoptColors (runtime, set) {
   setActiveColors(runtime, set)
   applyStyle(runtime)
 }
 
+/**
+ * @param {Runtime} runtime
+ * @param {ColorSet} set
+ */
 export function saveColors (runtime, set) {
   const { savedData } = runtime
   savedData.setData(COLORS_KEY, storedColorSet(set))
   adoptColors(runtime, set)
 }
 
+/**
+ * @param {Runtime} runtime
+ * @param {string} pen
+ * @param {string} value
+ */
 export function savePenColor (runtime, pen, value) {
   saveColors(runtime, editedColorSet(runtime.active, pen, value))
 }

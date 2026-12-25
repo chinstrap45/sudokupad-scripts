@@ -2,6 +2,7 @@ import { SUDOKUPAD_SET } from '../../lib/pen-presets.js'
 import { settingDefaults } from './settings.js'
 
 /** @typedef {ReturnType<typeof import('../../lib/sudokupad.js').createGuard>} Guard */
+/** @typedef {ReturnType<typeof createRuntime>} Runtime The live pieces of one page load. */
 
 // A plain string constant on its own line, which guardId matches.
 export const SCRIPT_ID = 'pen-tool-extras'
@@ -21,6 +22,7 @@ export const UNSAVED = 'unsaved'
  * @param {{ version: string }} entry
  */
 export function createRuntime (guard, { version }) {
+  /** @type {Record<string, Feature>} */
   const steps = guard.features
   return {
     guard,

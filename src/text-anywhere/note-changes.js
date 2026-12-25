@@ -1,5 +1,5 @@
 import { noteOpacityPercent, widthFor } from './note-look.js'
-/** @import { TextNote } from './types.js' */
+/** @import { TextNote, Resizing } from './types.js' */
 
 // With note undo off (the undo marks feature skipped), Clear all sends no mark and is final.
 /**
@@ -17,6 +17,11 @@ export const clearAsk = (count, undoable) => {
 // A color or background the notes do not share is null; a slider must show one value, so it shows the first note's (the oldest).
 /** @param {TextNote[]} notes */
 export function panelLooks (notes) {
+  /**
+   * @template T
+   * @param {T[]} values
+   * @returns {T | null}
+   */
   const shared = (values) => values.every((v) => v === values[0]) ? values[0] : null
   return { color: shared(notes.map((note) => note.color)), width: widthFor(notes[0].size), opacity: noteOpacityPercent(notes[0]), bg: shared(notes.map((note) => Boolean(note.bg))) }
 }
@@ -32,8 +37,10 @@ export const noteChanged = (note, text, before) => text !== (before?.text ?? '')
 // The notes before a gesture whose changes are saved as they go and sent as one undo mark when it ends: a slider drag, a held key, a typing session.
 // `start` keeps the first notes it is given until `end` hands them back; `drop` forgets them, for an edit that sent no mark of its own.
 export function noteHold () {
+  /** @type {TextNote[] | null} */
   let held = null
   return {
+    /** @param {TextNote[]} notes */
     start (notes) { held ??= notes.slice() },
     end () { const before = held; held = null; return before },
     drop () { held = null },
@@ -63,7 +70,8 @@ export const indexAfterKeep = (index, keep) => index < 0 || !keep[index] ? -1 : 
 // The open note's index and a resize after the notes `marks` marks false went. An open note that went is unsaved (-1, so closing it adds it back with what was typed),
 // and so is its resize. A selected note's resize whose note went is cancelled, so its release saves nothing.
 /**
- * @param {{ textBoxIndex: number | null, resizing: ({ index: number, cancelled?: boolean } & Record<string, any>) | null }} open
+ * @template {Pick<Resizing, 'index' | 'cancelled'>} R
+ * @param {{ textBoxIndex: number | null, resizing: R | null }} open
  * @param {boolean[]} marks
  */
 export function followKept ({ textBoxIndex, resizing }, marks) {

@@ -30,17 +30,18 @@ const canPaint = (key) => key === key.toLowerCase() && !/[/,_]/.test(key)
 
 // Each key SudokuPad cannot paint with is renamed to a free added key, in the palette's own order, so the same palette always renames the same way. Null when there is
 // nothing to rename, or the value is no palette object.
-/** @param {any} palette */
+/** @param {any} palette SudokuPad's saved palette, read from storage: each part is checked below */
 export function paintablePalette (palette) {
   if (!palette?.colors || !Array.isArray(palette.pages) || !palette.pages.every(Array.isArray)) return null
   const free = ADDED_COLOR_KEYS.filter((key) => !Object.hasOwn(palette.colors, key))
   const names = new Map(Object.keys(palette.colors).filter((key) => !canPaint(key)).slice(0, free.length).map((key, at) => [key, free[at]]))
   if (names.size === 0) return null
+  /** @param {string} key */
   const named = (key) => names.get(key) ?? key
   return {
     ...palette,
     colors: Object.fromEntries(Object.entries(palette.colors).map(([key, color]) => [named(key), color])),
-    pages: palette.pages.map((page) => page.map(named))
+    pages: palette.pages.map((/** @type {string[]} */ page) => page.map(named))
   }
 }
 

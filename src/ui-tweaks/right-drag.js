@@ -15,10 +15,12 @@ export function limitRightDrag (feature, isOn) {
     feature.panPos = [0, 0]
     feature.updateTransform()
   }
+  /** @param {any[]} args the stock handler's own arguments, passed on whole */
   feature.handleMousemove = function (...args) {
     if (!atZoom1()) return handleMousemove.apply(this, args)
   }
   // A zoom back to 1 puts the board at the centre, so a pan made while zoomed in never stays at zoom 1.
+  /** @param {any[]} args the stock handler's own arguments, passed on whole */
   feature.handleZoomInOut = function (...args) {
     const result = handleZoomInOut.apply(this, args)
     recentre()

@@ -7,6 +7,7 @@ import { copyProfile, deleteProfile, indexAfterDelete, indexAfterMove, moveProfi
 /** @typedef {import('./types.js').ProfileState} ProfileState */
 /** @typedef {import('./types.js').LaidPage} LaidPage */
 /** @typedef {import('./types.js').Draft} Draft */
+/** @typedef {import('./types.js').Group} Group */
 
 /**
  * @param {string} key
@@ -19,6 +20,7 @@ export function rowAfterKey (key, index, count) {
   return null
 }
 
+/** @type {Record<string, number[]>} */
 const GRID_STEP = { ArrowRight: [1, 0], ArrowLeft: [-1, 0], ArrowDown: [0, 1], ArrowUp: [0, -1] }
 /**
  * @param {string} key
@@ -56,6 +58,12 @@ export const dropIndex = (mids, from, y) => mids.filter((mid, i) => i !== from &
  */
 export const asideOf = (from, to, step, i) => (from < to && i > from && i <= to ? -step : from > to && i < from && i >= to ? step : 0)
 
+/**
+ * @param {Pick<Draft, 'pages' | 'paintKey'> & Partial<Draft>} draft
+ * @param {ProfileState} state
+ * @param {number} selected
+ * @returns {Draft}
+ */
 function showingProfile (draft, state, selected) {
   const groups = state.profiles[selected].groups
   const brush = startingBrush(groups, draft.pages)
@@ -76,7 +84,12 @@ export const openingDraft = (state, pages) => showingProfile({ pages, paintKey: 
 export function reduceDraft (draft, event) {
   const { state, selected, brush } = draft
   const groups = state.profiles[selected].groups
+  /** @param {Group[]} next */
   const withGroups = (next) => (sameGroups(next, groups) ? draft : { ...draft, state: setProfileGroups(state, selected, next) })
+  /**
+   * @param {ProfileState} next
+   * @param {number} nextSelected
+   */
   const showing = (next, nextSelected) => (next === state ? draft : showingProfile(draft, next, nextSelected))
   switch (event.type) {
     case 'select': return showingProfile(draft, state, event.index)

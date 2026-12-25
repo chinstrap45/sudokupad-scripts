@@ -76,8 +76,8 @@ export const PLANTS = [
     file: 'text-anywhere.user.js',
     kind: 'rule',
     bug: 'Text Anywhere saves a changed box color but keeps drawing boxes in the old one',
-    find: '      state.look[name] = value;\n      saveLook(savedData, row, value);',
-    replace: '      state.look[name] = name === "boxColor" ? state.look[name] : value;\n      saveLook(savedData, row, value);',
+    find: '      Object.assign(state.look, { [name]: value });\n      saveLook(savedData, row, value);',
+    replace: '      Object.assign(state.look, { [name]: name === "boxColor" ? state.look[name] : value });\n      saveLook(savedData, row, value);',
     expect: /note-box-color/
   },
   {

@@ -32,7 +32,10 @@ export function savedTime (text) {
 
 // A saved replay's actions that are moves: SudokuPad's timer adds `up:` (an unpause, when Start Puzzle comes 1000 ms or more after the page loads)
 // and `wt:` entries with no move made. Null when `Replay.decode` is missing or throws, or the replay is no text it reads.
-/** @param {unknown} replay */
+/**
+ * @param {unknown} replay
+ * @returns {string[] | null}
+ */
 function moveActions (replay) {
   if (Array.isArray(replay)) return replay.filter((action) => !/^(up|wt):/.test(action))
   if (typeof replay !== 'string' || typeof Replay === 'undefined') return null
@@ -86,6 +89,7 @@ export function movesMark (text) {
 const MARK_PREFIX = 'm:'
 
 // A notes index's puzzle keys, or null, with a warning, for one that holds no list. Text Anywhere sets such a value aside itself.
+/** @param {string} text */
 function keyList (text) {
   try {
     const keys = JSON.parse(text)
@@ -98,6 +102,10 @@ function keyList (text) {
 }
 
 // The puzzle keys of both lists, `newer`'s last, as Text Anywhere's index puts the newest. An unreadable list adds none; null when `newer` is unreadable.
+/**
+ * @param {string} older
+ * @param {string} newer
+ */
 function mergedIndex (older, newer) {
   const last = keyList(newer)
   return last && JSON.stringify([...(keyList(older) ?? []).filter((key) => !last.includes(key)), ...last])

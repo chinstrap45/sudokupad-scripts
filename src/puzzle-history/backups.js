@@ -16,9 +16,12 @@ export const budget = createBudget({
   keys: () => GM_listValues()
 }, LIMIT_BYTES)
 // The writes the limit refused, the last one of each key. The next copy run tries them again.
+/** @type {Map<string, unknown>} */
 const refused = new Map()
 const gmStore = {
+  /** @param {string} key */
   getData: (key) => GM_getValue(key, null),
+  /** @param {string} key @param {unknown} value */
   setData: (key, value) => {
     if (budget.write(key, value)) refused.delete(key)
     else refused.set(key, value)
@@ -42,6 +45,7 @@ export const savePicture = (puzzleId, picture) => budget.write(PICTURE_PREFIX + 
 export const picturedIds = () => GM_listValues().filter((key) => key.startsWith(PICTURE_PREFIX) && !isKeptSlot(key)).map((key) => key.slice(PICTURE_PREFIX.length))
 /** @param {string} puzzleId */
 export const removePicture = (puzzleId) => budget.remove(PICTURE_PREFIX + puzzleId)
+/** @type {Reader} */
 const readCopy = (data) => (isPlainObject(data) && typeof data.text === 'string' && Number.isFinite(data.time) ? data : undefined)
 
 /**
@@ -57,6 +61,7 @@ export const allCopies = () => GM_listValues().filter(isCopied).flatMap((key) =>
 })
 
 // A puzzle's record is a value apart from its copies, so `isCopied` passes it by.
+/** @param {string} puzzleId */
 const recordKey = (puzzleId) => `record_${puzzleId}`
 /**
  * @param {string} puzzleId
@@ -67,6 +72,7 @@ export const recordOf = (puzzleId) => loadEnveloped(gmStore, { key: recordKey(pu
 export const saveRecord = (puzzleId, seen) => saveEnveloped(gmStore, recordKey(puzzleId), { ...recordOf(puzzleId), ...seen })
 
 // The Logic Masters difficulty of the puzzle a link's id names. Apart from the copies, as a record is.
+/** @param {string} id */
 const difficultyKey = (id) => `difficulty_${id}`
 /** @param {string} id @returns {Difficulty | undefined} */
 export const difficultyOf = (id) => loadEnveloped(gmStore, { key: difficultyKey(id), read: readDifficulty }).value
@@ -76,6 +82,7 @@ export const saveDifficulty = (id, difficulty) => saveEnveloped(gmStore, difficu
 // A removal leaves a marker: the saved time and a mark of the moves it removed and the keys it covers. The copier skips those keys until SudokuPad saves a
 // newer progress with other moves, which drops the marker. A save with the same moves is no move: SudokuPad makes one as the page is left.
 const REMOVED_PREFIX = 'removed_'
+/** @param {string} puzzleId */
 const removedKey = (puzzleId) => REMOVED_PREFIX + puzzleId
 /** @returns {Map<string, { id: string, time: number, moves?: string | null }>} each covered key's removal */
 function coveredKeys () {
@@ -88,7 +95,7 @@ function coveredKeys () {
     // The one read that writes: a marker saved before holds the whole replay, and is shrunk to its mark here, once (#1944).
     const moves = typeof removal.moves === 'string' ? movesMark(removal.moves) : removal.moves
     if (moves !== removal.moves && moves !== null) saveEnveloped(gmStore, key, { ...removal, moves })
-    removal.keys.forEach((covers) => covered.set(covers, { id, time: removal.time, moves }))
+    removal.keys.forEach((/** @type {string} */ covers) => covered.set(covers, { id, time: removal.time, moves }))
   }
   return covered
 }
@@ -118,6 +125,7 @@ export function removePuzzles (rows) {
 export function undoRemoval (removed) {
   const failed = []
   for (const { id, saved } of removed) {
+    /** @type {string[]} */
     const written = []
     const restored = saved.every(([key, raw]) => {
       if (GM_getValue(key, null) !== null) return true
@@ -190,7 +198,9 @@ function writesFor (id, held, merged) {
   return wanted.flatMap(([key, value, had]) => (value === undefined || JSON.stringify(value) === JSON.stringify(had) ? [] : [/** @type {[string, unknown]} */([key, { v: STORE_VERSION, data: value }])]))
 }
 
+/** @param {string} key */
 export const savedText = (key) => window.localStorage.getItem(key)
+/** @param {string} key */
 const savedTimeOf = (key) => { const text = savedText(key); return text === null ? null : savedTime(text) }
 
 // A function that copies every saved value that has changed since its last run, leaving out the keys in `held`.
@@ -200,6 +210,7 @@ export function copier (held) {
   const seen = new Map()
   // A puzzle's copies, a loaded copy among them, wait for the restore bar's answer: SudokuPad stamps a save with the time the page is left, which no
   // later visit tells from a newer board.
+  /** @param {string} key */
   const awaitsAnswer = (key) => {
     const owner = isProgress(key) ? key : ownerProgressKey(key)
     const waiting = owner === null ? undefined : pendingTime(puzzleIdOf(owner))
@@ -260,6 +271,7 @@ export function reloadWith (writes, held) {
 }
 
 // The `time` of a copy loaded from a file whose restore bar has not been answered, kept until it is.
+/** @param {string} puzzleId */
 const pendingKey = (puzzleId) => `loaded_copy_${puzzleId}`
 /** @param {string} puzzleId @returns {number | undefined} */
 export const pendingTime = (puzzleId) => loadEnveloped(gmStore, { key: pendingKey(puzzleId), read: (data) => (Number.isFinite(data) ? data : undefined) }).value
@@ -267,6 +279,7 @@ export const pendingTime = (puzzleId) => loadEnveloped(gmStore, { key: pendingKe
 export const answerPending = (puzzleId) => budget.remove(pendingKey(puzzleId))
 
 // The `time` of the copy whose offer was dismissed, so the same copy is not offered at every visit: a restarted puzzle has no saved progress.
+/** @param {string} key */
 const dismissedKey = (key) => `dismissed_copy_${key}`
 /** @param {string} key */
 export const dismissedTime = (key) => loadEnveloped(gmStore, { key: dismissedKey(key), read: (data) => (Number.isFinite(data) ? data : undefined) }).value ?? 0

@@ -4,6 +4,7 @@ import { cloneGroups, normalizeGroups, sameGroups } from './groups.js'
 /** @typedef {import('./types.js').Group} Group */
 /** @typedef {import('./types.js').Profile} Profile */
 /** @typedef {import('./types.js').ProfileState} ProfileState */
+/** @typedef {import('./types.js').CellProfile} CellProfile */
 
 // The groups saved before profiles existed. Read when no profiles are saved; never written or removed.
 export const LEGACY_GROUPS_KEY = 'ColorByDigit_groups'
@@ -18,6 +19,7 @@ export const ADDED_PRELOADS = [
   { key: 'ColorByDigit_addedEachDigit', names: ['Each digit'] }
 ]
 
+/** @type {Record<string, Group[]>} */
 export const PRELOADS = {
   'Low/5/High': [
     { key: '6', digits: ['0', '1', '2', '3', '4'] },
@@ -43,8 +45,10 @@ export const PRELOADS = {
   'Each digit': [['1', 'j'], ['2', 'e'], ['3', 'h'], ['4', 'm'], ['5', '5'], ['6', '6'], ['7', '7'], ['8', '8'], ['9', '9']].map(([d, key]) => ({ key, digits: [d] }))
 }
 
+/** @param {unknown} name */
 const cleanName = (name) => String(name).trim().slice(0, MAX_NAME_LENGTH)
 
+/** @param {any} data */
 function normalizeProfile (data) {
   if (!data || typeof data.name !== 'string' || data.name.trim() === '') return null
   const groups = normalizeGroups(data.groups)
@@ -53,14 +57,17 @@ function normalizeProfile (data) {
 
 // The one reader of the profiles, saved or pasted: a state that would lose a profile, or holds more than MAX_PROFILES, is refused whole,
 // so nothing saved over it drops a profile unseen. An active pick that is no profile falls back.
+/** @param {any} data */
 export function savedProfiles (data) {
   if (!data || !Array.isArray(data.profiles) || data.profiles.length === 0 || data.profiles.length > MAX_PROFILES) return undefined
   const profiles = data.profiles.map(normalizeProfile)
   if (profiles.includes(null)) return undefined
+  /** @param {number} index */
   const isIndex = (index) => Number.isInteger(index) && index >= 0 && index < profiles.length
   return makeState(profiles, isIndex(data.active) ? data.active : 0)
 }
 
+/** @param {Profile} profile */
 const cloneProfile = (profile) => ({ name: profile.name, groups: cloneGroups(profile.groups) })
 
 /**
@@ -92,6 +99,7 @@ export const preloadedState = () => makeState(preloadProfiles(), 0)
 /** @param {Store} store */
 export const stateFromStored = (store) => loadEnveloped(store, { key: PROFILES_KEY, read: savedProfiles }).value ?? stateFromLegacy(store.getData(LEGACY_GROUPS_KEY))
 
+/** @param {any} legacyGroups */
 function stateFromLegacy (legacyGroups) {
   const preloads = preloadProfiles()
   const legacy = normalizeGroups(legacyGroups)
@@ -200,6 +208,11 @@ export function setProfileGroups (state, index, groups) {
 }
 
 // Profiles have no id, so a step finds its profile by name; `groups` is given only where the step changed them.
+/**
+ * @param {ProfileState} state
+ * @param {boolean} [withGroups]
+ * @returns {CellProfile}
+ */
 export const cellProfile = (state, withGroups) => ({ name: state.profiles[state.active].name, ...(withGroups && { groups: activeGroups(state) }) })
 
 // Makes the profile a step names active, with the step's groups when it holds them. A name no profile bears leaves the state alone: a Save may have deleted or renamed it.

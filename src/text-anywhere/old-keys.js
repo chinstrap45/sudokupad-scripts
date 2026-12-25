@@ -5,6 +5,10 @@ import { BACKGROUND_KEY, COLORS_KEY, COLOR_KEY, OLD_KEY_PREFIX, notesKey, oldKey
 import { LOOKS } from './saved-looks.js'
 
 // Copies the saved value unparsed, so the new key's reader judges it. False when the browser refused the write (a full localStorage).
+/**
+ * @param {Pick<Store, 'getData' | 'setData'>} store
+ * @param {string} key
+ */
 function copyOldKey (store, key) {
   if (store.getData(key) !== null) return true
   const saved = store.getData(oldKey(key))
@@ -19,6 +23,7 @@ function copyOldKey (store, key) {
 export function copyOldKeys (store) {
   for (const key of [COLOR_KEY, BACKGROUND_KEY, COLORS_KEY, ...tableKeys(LOOKS)]) copyOldKey(store, key)
   if (store.getData(INDEX_KEY) !== null) return
+  /** @type {string[]} */
   let puzzles = []
   try {
     puzzles = readIndex(store.getData(oldKey(INDEX_KEY)))
@@ -32,6 +37,7 @@ export function copyOldKeys (store) {
 // An empty index does not count as saved data: SudokuPad's Restart saves one on an install that has never had a note.
 /** @param {Pick<Store, 'getData'>} store */
 export function hasSavedData (store) {
+  /** @param {string} key */
   const saved = (key) => [key, oldKey(key)].map((name) => store.getData(name)).filter((value) => value !== null)
   if ([COLOR_KEY, BACKGROUND_KEY, COLORS_KEY, ...tableKeys(LOOKS)].some((key) => saved(key).length > 0)) return true
   return saved(INDEX_KEY).some((value) => {

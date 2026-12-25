@@ -20,7 +20,10 @@ export const LINE_MODE_KEY = 'ToolPen_linemode'
 export const LINE_MODES = [['both', 'Center and edge'], ['centeronly', 'Center only'], ['edgeonly', 'Edge only']]
 
 // 'both' is SudokuPad's own default.
-/** @param {any} data */
+/**
+ * @param {any} data Saved data, whatever it holds.
+ * @returns {string}
+ */
 export function normalizeLineMode (data) {
   return LINE_MODES.some(([value]) => value === data) ? data : LINE_MODES[0][0]
 }
@@ -49,6 +52,7 @@ export const PANEL_CSS = [
   `.${LINE_MODE_BUTTON} path, .${SETTINGS_BUTTON} path, .${SETTINGS_BUTTON} circle { fill: none !important; }`
 ].join('\n')
 
+/** @type {Record<string, string>} */
 const LINE_MODE_ICON_LINES = {
   center: '<path data-line="center" d="M7.5 7.5H16.5V16.5"/>',
   edge: '<path data-line="edge" d="M3 12H12V21"/>'
@@ -56,18 +60,20 @@ const LINE_MODE_ICON_LINES = {
 
 // Each icon is drawn at one size, 34 px on the longest side of its visible ink, centred on its ink, at 1200x900 (docs/research/pen-tool-extras/pen-tool-extras-panel-redesign-mockup.png). The
 // corrections were measured from rendered pixels, one for each picture an icon can show, and live in its viewBox (live/pen-tool-extras/pen-tool-extras-panel-layout.live.mjs measures them again).
+/** @type {Record<string, string>} */
 const LINE_MODE_ICON_VIEWBOX = { both: '-0.62 -0.8 25.059 25.059', centeronly: '0.25 -0.57 24 24', edgeonly: '-0.54 -0.7 24.882 24.882' }
 
+/** @type {Record<string, string[]>} */
 const LINE_MODE_ICON_SHOWS = { both: ['center', 'edge'], centeronly: ['center'], edgeonly: ['edge'] }
 
-/** @param {any} lineMode */
+/** @param {any} lineMode The saved line mode, whatever it holds. */
 export function nextLineMode (lineMode) {
   const values = LINE_MODES.map(([value]) => value)
   return values[wrapIndex(values.indexOf(normalizeLineMode(lineMode)), 1, values.length)]
 }
 
 // The hover label is SudokuPad's own label for the current mode.
-/** @param {any} lineMode */
+/** @param {any} lineMode The saved line mode, whatever it holds. */
 export function renderLineModeButton (lineMode) {
   const mode = normalizeLineMode(lineMode)
   const label = escapeHtml(LINE_MODES.find(([value]) => value === mode)[1])

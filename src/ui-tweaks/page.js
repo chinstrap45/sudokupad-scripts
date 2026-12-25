@@ -17,6 +17,10 @@ import { watchHaloCopies } from './halo.js'
 import { sampleBoardSvg, fitCageLabelBox } from './sample.js'
 import { DIALOG_ID, DIALOG_STYLE_ID, DIALOG_CSS, dialogBody } from './dialog-rows.js'
 
+/** @typedef {Parameters<typeof samePalette>[0]} Palette SudokuPad's color palette: its colors by key, and the keys of each page */
+/** @import { Options } from './options.js' */
+/** @import { KeyEntry } from './letter-keys.js' */
+
 // `guard` is the entry's; `skips` is filled with what a feature's failure undoes (`FEATURES`' `onSkip`s).
 /**
  * @param {ReturnType<typeof import('../../lib/sudokupad.js').createGuard>} guard
@@ -26,8 +30,10 @@ export function runPage (guard, { version: scriptVersion, skips }) {
   const { saved, letterKeys, rightDrag, minimap, colorPages, wheel, welcomeBar, digitHalo, settings: settingsEntry } = guard.features
 
   let options = DEFAULT_OPTIONS
+  /** @type {{ tool: typeof ToolLetter.tool, original: KeyEntry[] } | null} */
   let swapped = null
 
+  /** @param {Options} chosen */
   function applyLetterKeys (chosen) {
     letterKeys.run(() => {
       if (swapped) swapped.tool.keyHandlers = swapped.original
@@ -56,6 +62,7 @@ export function runPage (guard, { version: scriptVersion, skips }) {
   }
 
   // Runs once, at startup, whether or not SudokuPad's letter tool has read the saved mode yet.
+  /** @param {Store} store */
   function openOnDigits (store) {
     letterKeys.run(() => {
       if (!opensOnDigits(store.getData(LETTER_MODE_KEY), options)) return
@@ -69,6 +76,7 @@ export function runPage (guard, { version: scriptVersion, skips }) {
   }
 
   const COLOR_STYLE_ID = `${CLASS_PREFIX}color-pages`
+  /** @param {Palette} palette */
   const writeColorRules = (palette) => writeStyle(COLOR_STYLE_ID, colorPageCss(palette))
 
   // setColor, the edit mode's write, changes only the variable the rules already read, so setPalette is the one method to follow.
@@ -92,6 +100,7 @@ export function runPage (guard, { version: scriptVersion, skips }) {
   const currentPalette = () => colorPages.run(() => Framework.app.tools.colour.palette)
 
   // A Save action: a throw goes to the dialog, which says so and puts the options back, and the tool gets its earlier palette again.
+  /** @param {Palette} next */
   function savePalette (next) {
     colorPages.runInDialog(() => {
       const tool = Framework.app.tools.colour
@@ -120,6 +129,7 @@ export function runPage (guard, { version: scriptVersion, skips }) {
   }
 
   // The dialog's size sliders show on the board while they are dragged: the saved options with the draft's sizes, until the dialog closes.
+  /** @param {Options} draft */
   function previewSizes (draft) {
     const shown = { ...options }
     for (const name of SIZE_NAMES) shown[name] = draft[name]
@@ -132,6 +142,7 @@ export function runPage (guard, { version: scriptVersion, skips }) {
     updateMinimap()
   }
 
+  /** @param {Options} next */
   function applyOptions (next) {
     const rightDragTurnedOn = next.rightDrag && !options.rightDrag
     options = next
@@ -143,6 +154,7 @@ export function runPage (guard, { version: scriptVersion, skips }) {
   }
 
   // Switching the minimap on switches on SudokuPad's Test Large Puzzle UI, which it needs. In a dialog action, so a refusal goes back to the dialog.
+  /** @param {Options} next */
   const turnsOnLargePuzzle = (next) => {
     if (next.minimap && !options.minimap) minimap.runInDialog(() => Framework.setSetting(LARGE_PUZZLE, true))
   }
@@ -164,6 +176,7 @@ export function runPage (guard, { version: scriptVersion, skips }) {
   function openDialog () {
     const draft = { ...options }
     // The draft's palette, once Add, Remove or Restore defaults has changed the pages.
+    /** @type {Palette | null} */
     let pages = null
     const draftPalette = () => pages ?? currentPalette()
     // A palette that cannot be read counts as changed, so Save tries to write the draft and says that it cannot.
@@ -212,6 +225,7 @@ export function runPage (guard, { version: scriptVersion, skips }) {
       onClosed: () => previewSizes(options)
     })
     if (!body) return
+    /** @param {string} name */
     const field = (name) => /** @type {HTMLInputElement} */ (body.querySelector(`[data-option="${name}"]`))
     const drawSample = () => {
       previewSizes(draft)
@@ -220,6 +234,7 @@ export function runPage (guard, { version: scriptVersion, skips }) {
       holder.innerHTML = sampleBoardSvg(draft, { compactMarks: Boolean(Framework.getSetting('compactmarks')) })
       fitCageLabelBox(holder)
     }
+    /** @param {string} name */
     const showDraft = (name) => {
       if (SIZE_NAMES.includes(name)) {
         field(name).value = String(draft[name])
@@ -254,6 +269,7 @@ export function runPage (guard, { version: scriptVersion, skips }) {
       field('wrapButtons').disabled = true
       field('wrapButtons').parentElement.querySelector('small').textContent = 'Auto Color Cells or Adjustable Grid Labels already wraps this row, so this has no effect.'
     }
+    /** @param {string} act */
     const colorPageButton = (act) => /** @type {HTMLButtonElement} */ (body.querySelector(`[data-color-page="${act}"]`))
     function showPageButtons () {
       const palette = draftPalette()
@@ -304,6 +320,7 @@ export function runPage (guard, { version: scriptVersion, skips }) {
       .map(({ button }) => button)
   }
 
+  /** @param {number} steps */
   function stepTool (steps) {
     const buttons = toolButtonsOnScreen()
     if (buttons.length === 0) return
@@ -317,6 +334,10 @@ export function runPage (guard, { version: scriptVersion, skips }) {
   }
 
   // Something that scrolls under the pointer (a Text Anywhere note with text past its box) keeps the wheel, whichever script's listener runs first.
+  /**
+   * @param {Element} target
+   * @param {Element | null | undefined} boundary
+   */
   function scrollsUnder (target, boundary) {
     for (let element = target; element && element !== boundary; element = element.parentElement) {
       const { overflowY } = window.getComputedStyle(element)
@@ -335,7 +356,7 @@ export function runPage (guard, { version: scriptVersion, skips }) {
       const overBoard = target.closest?.(BOARD_SELECTOR)
       if (!overBoard && !target.closest?.(TOOL_BAR)) return
       // Over the tool bar the walk stops at the bar, so a page that scrolls (a short window) does not take the wheel.
-      if (scrollsUnder(event.target, overBoard ?? target.closest?.(TOOL_BAR))) return
+      if (scrollsUnder(target, overBoard ?? target.closest?.(TOOL_BAR))) return
       const delta = wheelDelta(event)
       if (delta === 0) return
       if (event.shiftKey) {

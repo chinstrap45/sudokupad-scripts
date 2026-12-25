@@ -2183,17 +2183,18 @@ test('the dialog\'s box sample has the padding and corners a note\'s background 
 
 test('a note hold keeps the notes before a gesture\'s first change until its end hands them back once, and a drop forgets them', () => {
   const hold = noteHold()
-  const first = [{ text: 'a' }]
+  const textNote = (/** @type {string} */ text) => /** @type {TextNote} */ ({ text })
+  const first = [textNote('a')]
   assert.equal(hold.end(), null, 'nothing held')
   hold.start(first)
-  hold.start([{ text: 'b' }])
+  hold.start([textNote('b')])
   assert.deepEqual(hold.end(), [{ text: 'a' }], 'the first notes it was given, of many changes')
   assert.equal(hold.end(), null, 'handed back once')
   hold.start(first)
   hold.drop()
   assert.equal(hold.end(), null, 'dropped')
   hold.start(first)
-  first.push({ text: 'c' })
+  first.push(textNote('c'))
   assert.deepEqual(hold.end(), [{ text: 'a' }], 'a copy, not the list the gesture goes on changing')
 })
 

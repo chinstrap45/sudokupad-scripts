@@ -3,11 +3,16 @@ import { OK_LABEL } from './constants.js'
 import { parsedTexts } from './markdown.js'
 import { noteHold } from './note-changes.js'
 import { noteSession, readNotes } from './notes-store.js'
+/** @import { TextNote, MarkRecord } from './types.js' */
 
 /** @param {import('./types.js').Deps} deps */
 export function createSaving ({ textTool, undoMarks, savedData, state, parts }) {
   const reported = new Set()
   // Lost work the solver thinks is kept, so each failure shows once a page in SudokuPad's own dialog. showDialog does nothing while another dialog is open, so it waits for the next save.
+  /**
+   * @param {string} message
+   * @param {string} [id]
+   */
   function report (message, id = message) {
     console.warn(`text-anywhere: ${message}`)
     if (reported.has(id) || document.querySelector('.dialog-overlay')) return
@@ -30,6 +35,7 @@ export function createSaving ({ textTool, undoMarks, savedData, state, parts }) 
   const marks = createMarkTimeline({ pen: UNDO_MARK.pen })
   const marking = () => !undoMarks.off
   // `before` is the notes before the gesture that sends the undo mark.
+  /** @param {TextNote[]} before */
   function saveNotes (before) {
     if (!marking()) {
       writeNotes()
@@ -39,6 +45,7 @@ export function createSaving ({ textTool, undoMarks, savedData, state, parts }) 
   }
   // One undo mark per finished gesture that changed the notes. An Undo or Redo in this frame has already moved the notes the marks describe, which `puzzleNotes` show only
   // from the next frame, so the change goes on top of those.
+  /** @param {TextNote[]} before */
   function sendMark (before) {
     const change = diffItems(before, state.puzzleNotes)
     if (state.markShow && change.length > 0) {
@@ -101,6 +108,7 @@ export function createSaving ({ textTool, undoMarks, savedData, state, parts }) 
   }
   // A reload soon after a gesture can come before SudokuPad has saved the gesture's mark, while the saved notes already hold it. They are then shown as an edit with no mark,
   // and the starting set becomes what they were before the marks still on the stack, so no mark's change is applied twice.
+  /** @param {{ saved: TextNote[], record: MarkRecord }} loaded */
   function reconcileMarks ({ saved, record }) {
     marks.load(record)
     marks.rebuild(Framework.app.puzzle.undoStack)
@@ -109,6 +117,7 @@ export function createSaving ({ textTool, undoMarks, savedData, state, parts }) 
       savedNotes.saveChanges(marks.snapshot())
     }
   }
+  /** @param {TextNote[]} saved */
   function oneNoteEdit (saved) {
     const stack = Framework.app.puzzle.undoStack
     if (stack.length === 0) return marks.describesWithOneNoteEdit(saved)
@@ -147,6 +156,7 @@ export function createSaving ({ textTool, undoMarks, savedData, state, parts }) 
 
   const startHold = () => gestureHold.start(state.puzzleNotes)
   const dropHold = () => gestureHold.drop()
+  /** @param {string} key */
   const loadSaved = (key) => savedNotes.load(key)
   const replaceUnreadable = () => savedNotes.replaceUnreadable()
   function restartMarks () {

@@ -20,15 +20,20 @@ const OLD_NOTES_PREFIX = OLD_KEY_PREFIX + 'drawing_'
 // Where a version before undo marks kept the notes a Restart cleared; a load removes a leftover, and nothing else reads it.
 export const RESTARTED_PREFIX = KEY_PREFIX + 'restarted_'
 
+/** @param {string} key */
 export const notesKey = (key) => NOTES_PREFIX + key
+/** @param {string} key */
 export const restartedKey = (key) => RESTARTED_PREFIX + key
+/** @param {string} key */
 export const changesKey = (key) => CHANGES_PREFIX + key
 
+/** @param {string} key */
 export const oldKey = (key) => {
   if (key.startsWith(NOTES_PREFIX)) return OLD_NOTES_PREFIX + key.slice(NOTES_PREFIX.length)
   return OLD_KEY_PREFIX + key.slice(KEY_PREFIX.length)
 }
 
+/** @param {string} key */
 const newKey = (key) => key.startsWith(OLD_KEY_PREFIX) ? KEY_PREFIX + key.slice(OLD_KEY_PREFIX.length) : key
 // Settings copied before 0.45.0 name the old keys; a new key beside its old twin wins.
 /** @param {Record<string, any>} data */

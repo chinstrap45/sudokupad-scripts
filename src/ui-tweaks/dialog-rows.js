@@ -6,6 +6,7 @@ import { CLASS_PREFIX } from './names.js'
 import { SIZE_RANGES, MARK_HALO, MARK_HALO_LABEL, HALO_STRENGTH, HALO_STRENGTH_LABEL, DIGIT_SIZE, CENTER_MARK_SIZE, CORNER_MARK_SIZE, MARK_WEIGHT, MARK_WEIGHT_LABEL, MINIMAP_OPTION_ID, MINIMAP_CORNER, MINIMAP_SIZE, MINIMAP_SIZE_LABEL, SLOW_OPTIONS, SLOW_NOTE, OPTIONS } from './options.js'
 import { MINIMAP_CORNERS } from './minimap-geometry.js'
 
+/** @type {Record<string, string>} */
 const MINIMAP_CORNER_LABELS = { 'bottom-left': 'Bottom left', 'bottom-right': 'Bottom right', 'top-left': 'Top left', 'top-right': 'Top right' }
 
 export const DIALOG_ID = `${CLASS_PREFIX}dialog`
@@ -28,6 +29,7 @@ export const DIALOG_CSS = [
   // The notice bars sit at the foot of the page, where this dialog's buttons reach on a laptop's height, so they go to the top while it is open.
   `body:has(#${DIALOG_ID}) #${NOTICE_HOST_ID} { top: 8px !important; bottom: auto !important; }`
 ].join('\n')
+/** @param {{ id: string, label: string, hint: string }} option */
 const optionRow = (option) =>
   `<label class="${CLASS_PREFIX}option"><input type="checkbox" class="${SWITCH_CLASS}" data-option="${option.id}"><span>${option.label}<small>${option.hint}</small></span></label>`
 
