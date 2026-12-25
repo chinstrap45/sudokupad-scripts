@@ -16,20 +16,22 @@ const browser = useBrowser()
 // A made-up 24x24 puzzle.
 const PUZZLE = puzzleData({ id: 'page-load', rows: SIDE, cols: SIDE, boxRows: 4, boxCols: 6, givens: [[0, 0, 1], [20, 20, 2]], metadata: { title: 'page load' } })
 
-// Counts SudokuPad's own checks from before the script runs: it is planted first, so its listener runs first. `replay` is the count while the saved progress is replayed.
+// Counts checks from before the script runs: it is planted first, so its listener runs first. `all` counts SudokuPad's own check of the board, which the quick one stands in for.
+// `cells` counts its test of one cell, which both make, and `replay` is that count while the saved progress is replayed.
 const countChecks = () => {
   const holder = /** @type {any} */ (window)
-  holder.__checks = { all: 0, replay: null }
+  holder.__checks = { all: 0, cells: 0, replay: null }
   document.addEventListener('DOMContentLoaded', () => {
-    const { check } = Checker
+    const { check, checkCellConflicts } = Checker
     Checker.check = function (...args) { holder.__checks.all++; return check.apply(this, args) }
+    Checker.checkCellConflicts = function (...args) { holder.__checks.cells++; return checkCellConflicts.apply(this, args) }
     Framework.getApp().then(() => {
       const { app } = Framework
       const { loadReplay } = app
       app.loadReplay = async function (...args) {
-        const before = holder.__checks.all
+        const before = holder.__checks.cells
         const result = await loadReplay.apply(this, args)
-        holder.__checks.replay = holder.__checks.all - before
+        holder.__checks.replay = holder.__checks.cells - before
         return result
       }
     })
@@ -78,7 +80,7 @@ describe('a large puzzle with saved progress, opened with the script installed a
       const { context, p, errors } = await reopen(on)
       try {
         const state = await reopenedState(p)
-        const replay = await p.evaluate(() => /** @type {any} */ (window).__checks.replay)
+        const replay = await p.evaluate(() => /** @type {any} */ (window).__checks.replay / Framework.app.puzzle.cells.length)
         const after = await p.evaluate((marks) => {
           const { app } = Framework
           const before = /** @type {any} */ (window).__checks.all
