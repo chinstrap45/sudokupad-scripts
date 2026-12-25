@@ -268,8 +268,8 @@ function openManageDialog () {
       return row
     }))
     if (!keep) return
-    const row = rows.children[keep.row]
-    const arrows = /** @type {HTMLButtonElement[]} */ ([...row.querySelectorAll('button[aria-label^="Move"]')])
+    const moved = rows.children[keep.row]
+    const arrows = /** @type {HTMLButtonElement[]} */ ([...moved.querySelectorAll('button[aria-label^="Move"]')])
     const same = arrows.find((button) => button.getAttribute('aria-label') === keep.title)
     const wanted = same && !same.disabled ? same : arrows.find((button) => !button.disabled)
     setTimeout(() => wanted?.focus(), 0) // later than the key press, as in the menu

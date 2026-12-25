@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         ChinStrap's Puzzle Megapack
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.1.71
+// @version      0.1.72
 // @author       ChinStrap
 // @description  Every ChinStrap script for SudokuPad, Logic Masters and Penpa+ in one install.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/
@@ -7612,7 +7612,7 @@ ${stack}`;
           });
           return button;
         };
-        const row2 = element(
+        const row = element(
           "div",
           { className: "lm-lt-row lm-list-tools-row" },
           name,
@@ -7620,13 +7620,13 @@ ${stack}`;
           act("\u2193", "Move down", i === lists.length - 1, () => moveList(localStorage, list, 1), 1),
           act("Remove", "Remove", list.url === OBSERVATION_LIST.url, () => removeList(localStorage, list))
         );
-        return row2;
+        return row;
       }));
       if (!keep) return;
-      const row = rows.children[keep.row];
+      const moved = rows.children[keep.row];
       const arrows = (
         /** @type {HTMLButtonElement[]} */
-        [...row.querySelectorAll('button[aria-label^="Move"]')]
+        [...moved.querySelectorAll('button[aria-label^="Move"]')]
       );
       const same = arrows.find((button) => button.getAttribute("aria-label") === keep.title);
       const wanted = same && !same.disabled ? same : arrows.find((button) => !button.disabled);
@@ -15982,7 +15982,7 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS2}`, halo, options[HALO_STRENGTH])}${halo
   }
 
   // src/puzzle-megapack/puzzle-megapack.js
-  var MEGAPACK_VERSION = "0.1.71";
+  var MEGAPACK_VERSION = "0.1.72";
   var MEGAPACK_NAME = "ChinStrap's Puzzle Megapack";
   var MEGAPACK_ID = "puzzle-megapack";
   setMegapack({ script: MEGAPACK_ID, name: MEGAPACK_NAME, version: MEGAPACK_VERSION });

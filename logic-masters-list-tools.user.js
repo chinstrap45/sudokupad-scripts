@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Logic Masters List Tools
 // @namespace    http://tampermonkey.net/
-// @version      1.1.24
+// @version      1.1.25
 // @description  Opens a random puzzle you have not solved from a Logic Masters list you choose, and takes solved puzzles off your observation list.
 // @author       ChinStrap
 // @match        https://logic-masters.de/Raetselportal/*
@@ -538,7 +538,7 @@ var __exports = (() => {
           });
           return button;
         };
-        const row2 = element(
+        const row = element(
           "div",
           { className: "lm-lt-row lm-list-tools-row" },
           name,
@@ -546,13 +546,13 @@ var __exports = (() => {
           act("\u2193", "Move down", i === lists.length - 1, () => moveList(localStorage, list, 1), 1),
           act("Remove", "Remove", list.url === OBSERVATION_LIST.url, () => removeList(localStorage, list))
         );
-        return row2;
+        return row;
       }));
       if (!keep) return;
-      const row = rows.children[keep.row];
+      const moved = rows.children[keep.row];
       const arrows = (
         /** @type {HTMLButtonElement[]} */
-        [...row.querySelectorAll('button[aria-label^="Move"]')]
+        [...moved.querySelectorAll('button[aria-label^="Move"]')]
       );
       const same = arrows.find((button) => button.getAttribute("aria-label") === keep.title);
       const wanted = same && !same.disabled ? same : arrows.find((button) => !button.disabled);
