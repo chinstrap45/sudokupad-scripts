@@ -172,6 +172,9 @@ and the rest of `live/attacks-*.live.mjs` are #628's: every SudokuPad script on 
 (`live/all-scripts.mjs`), each test named for its attack number, checking the crash signals (a skip line, a page error, a console
 error, the notice bar) and what a player expects to see. The ones for one script's own gestures are in `live/<script name>/`.
 
+`live/digit-restyle.live.mjs` is the standing guard against a style rule that makes a huge board slow (Chris, 2026-12-25, #2094): with every SudokuPad script on,
+it counts the elements one digit makes Chromium restyle on a 40x40 board. A red one names no script: look for a new `:has()` first.
+
 - A test that finds a bug on `dev` is marked `{ todo: '#<bug>' }` with a filed `bug` ticket, so the suite stays green; the fix
   PR removes the mark.
 - Headless Chromium has no zoom keys, so attack 54 sets the page's CSS size and pixel ratio, which is what zoom changes.
