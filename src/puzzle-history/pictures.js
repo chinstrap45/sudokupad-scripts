@@ -1,7 +1,7 @@
 /* global PuzzleTools, SvgRenderer */
 // Drawn from SudokuPad's own `puzzleToSvg` and kept only as a raster, since the SVG's text can hold clues the fog hides. It makes no request.
 import { backupOf, budget, picturedIds, pictureOf, removePicture, savePicture } from './backups.js'
-import { MARGIN_CELLS, canvasOf, drawnBounds, fogReady, withBoardImage } from '../../lib/board-picture.js'
+import { canvasOf, fogReady, scanBoard } from '../../lib/board-picture.js'
 import { WARN_BYTES } from './budget.js'
 import { hashOf, progressKey } from './copies.js'
 import { isOlder } from './puzzle-list.js'
@@ -27,18 +27,7 @@ function canDraw () {
 /** @param {string} text */
 async function rasterOf (text) {
   const { rows, cols } = Framework.app.puzzle
-  const cell = SvgRenderer.CellSize
-  const margin = MARGIN_CELLS * cell
-  const scale = CELL_PX / cell
-  const width = (cols * cell + 2 * margin) * scale
-  const height = (rows * cell + 2 * margin) * scale
-  const viewBox = [-margin, -margin, cols * cell + 2 * margin, rows * cell + 2 * margin]
-  return withBoardImage(text, { viewBox, width, height }, (image) => {
-    const full = canvasOf(width, height)
-    const context = full.getContext('2d', { willReadFrequently: true })
-    context.drawImage(image, 0, 0, width, height)
-    const grid = margin * scale
-    const [left, top, right, bottom] = drawnBounds(context.getImageData(0, 0, width, height), [grid, grid, width - grid, height - grid])
+  return scanBoard(text, { rows, cols, cell: SvgRenderer.CellSize, cellPx: CELL_PX }, ({ canvas: full, bounds: [left, top, right, bottom] }) => {
     const out = canvasOf(SIZE_PX, SIZE_PX)
     const small = out.getContext('2d')
     small.fillStyle = '#fff'

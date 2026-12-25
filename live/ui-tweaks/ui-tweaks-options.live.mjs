@@ -269,7 +269,7 @@ describe('the dialog\'s two columns', { concurrency: false }, () => {
     const [left, right, ...more] = await columns()
     assert.equal(more.length, 0)
     assert.ok(left.x < right.x)
-    assert.deepEqual([left.headings, left.switches, left.sliders], [['Keys and buttons', 'Minimap'], 7, 1])
+    assert.deepEqual([left.headings, left.switches, left.sliders], [['Keys and buttons'], 6, 0])
     assert.deepEqual([right.headings, right.switches, right.sliders], [['Board text', 'Color pages'], 0, 6])
     await closeDialogWith(p, 'Cancel', DIALOG)
   })
