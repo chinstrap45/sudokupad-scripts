@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Dark Page
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.7.126
+// @version      0.7.133
 // @author       ChinStrap
 // @description  Makes the page around the puzzle black, or any color you pick. The board keeps its colors, unlike in SudokuPad's dark mode.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/dark-page.html
@@ -62,6 +62,71 @@ var __exports = (() => {
     swatchIndexOf: () => swatchIndexOf
   });
 
+  // lib/separate-copy.js
+  var NOTE_KEY = "puzzle-megapack-parts";
+  var PARTS_ATTRIBUTE = "data-megapack-parts";
+  var RUNNING_ATTRIBUTE = "data-separate-running";
+  var IDLE_ATTRIBUTE = "data-separate-idle";
+  var idsOn = (root, attribute) => {
+    const value = root.getAttribute(attribute);
+    return typeof value === "string" ? value.split(" ").filter(Boolean) : [];
+  };
+  function addId(root, attribute, id) {
+    const ids = idsOn(root, attribute);
+    if (!ids.includes(id)) root.setAttribute(attribute, [...ids, id].join(" "));
+  }
+  function pageStorage() {
+    try {
+      return window.localStorage;
+    } catch {
+      return null;
+    }
+  }
+  function readPartsNote(storage) {
+    try {
+      const note = JSON.parse(storage?.getItem(NOTE_KEY) ?? "null");
+      return Array.isArray(note) ? note.filter((id) => typeof id === "string") : [];
+    } catch {
+      return [];
+    }
+  }
+  function writePartsNote(storage, ids) {
+    try {
+      storage?.setItem(NOTE_KEY, JSON.stringify(ids));
+    } catch {
+    }
+  }
+  var hasRoot = (doc) => typeof doc.documentElement?.getAttribute === "function";
+  function withRoot(doc, then) {
+    if (hasRoot(doc)) return then(doc.documentElement);
+    if (typeof MutationObserver === "undefined") return;
+    const rootWatch = new MutationObserver(() => {
+      if (!hasRoot(doc)) return;
+      rootWatch.disconnect();
+      then(doc.documentElement);
+    });
+    rootWatch.observe(doc, { childList: true });
+  }
+  function startUnlessMegapack(id, start, { doc = document, storage = pageStorage() } = {}) {
+    if (!hasRoot(doc) && typeof MutationObserver === "undefined") return start();
+    withRoot(doc, (root) => {
+      const run = () => {
+        addId(root, RUNNING_ATTRIBUTE, id);
+        return start();
+      };
+      const megapackRuns = () => idsOn(root, PARTS_ATTRIBUTE).includes(id);
+      if (megapackRuns()) return addId(root, IDLE_ATTRIBUTE, id);
+      if (!readPartsNote(storage).includes(id)) return run();
+      const decide = () => {
+        if (megapackRuns()) return addId(root, IDLE_ATTRIBUTE, id);
+        writePartsNote(storage, readPartsNote(storage).filter((other) => other !== id));
+        run();
+      };
+      if (doc.readyState !== "loading") decide();
+      else doc.addEventListener("DOMContentLoaded", decide, { once: true });
+    });
+  }
+
   // lib/boot.js
   function inBrowser(start) {
     if (typeof document !== "undefined") start();
@@ -84,9 +149,10 @@ var __exports = (() => {
   var inMegapack = false;
   var namedMegapack = null;
   var megapackInfo = () => inMegapack ? namedMegapack : null;
-  function launch(id, start) {
-    if (keptStarts === null) start();
-    else keptStarts.set(id, start);
+  function launch(id, start, { alone = false } = {}) {
+    if (keptStarts !== null) keptStarts.set(id, start);
+    else if (inMegapack || alone || typeof document === "undefined") start();
+    else startUnlessMegapack(id, start);
   }
 
   // lib/sudokupad.js
@@ -1369,7 +1435,7 @@ ${stack}`;
   }
 
   // src/dark-page/dark-page.js
-  var VERSION = "0.7.126";
+  var VERSION = "0.7.133";
   var SCRIPT_ID = "dark-page";
   var SCRIPT_NAME = "Dark Page";
   var FEATURES = {

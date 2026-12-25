@@ -26,4 +26,4 @@ launch('penpa-redirect', () => inBrowser(() => {
   const target = targetOf(location.href)
   // `replace`, so Back does not return to the link and loop.
   if (target) location.replace(target)
-}))
+}), { alone: true }) // It leaves the page before anything can be looked for, and two copies do the same thing (ADR 0016).

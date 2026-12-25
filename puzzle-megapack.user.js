@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         ChinStrap's Puzzle Megapack
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.1.6
+// @version      0.1.13
 // @author       ChinStrap
 // @description  Every ChinStrap script for SudokuPad, Logic Masters and Penpa+ in one install.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/
@@ -54,6 +54,77 @@ var __exports = (() => {
     switchesFor: () => switchesFor
   });
 
+  // lib/separate-copy.js
+  var NOTE_KEY = "puzzle-megapack-parts";
+  var PARTS_ATTRIBUTE = "data-megapack-parts";
+  var RUNNING_ATTRIBUTE = "data-separate-running";
+  var IDLE_ATTRIBUTE = "data-separate-idle";
+  var idsOn = (root, attribute) => {
+    const value = root.getAttribute(attribute);
+    return typeof value === "string" ? value.split(" ").filter(Boolean) : [];
+  };
+  function addId(root, attribute, id) {
+    const ids = idsOn(root, attribute);
+    if (!ids.includes(id)) root.setAttribute(attribute, [...ids, id].join(" "));
+  }
+  function pageStorage() {
+    try {
+      return window.localStorage;
+    } catch {
+      return null;
+    }
+  }
+  function readPartsNote(storage) {
+    try {
+      const note = JSON.parse(storage?.getItem(NOTE_KEY) ?? "null");
+      return Array.isArray(note) ? note.filter((id) => typeof id === "string") : [];
+    } catch {
+      return [];
+    }
+  }
+  function writePartsNote(storage, ids) {
+    try {
+      storage?.setItem(NOTE_KEY, JSON.stringify(ids));
+    } catch {
+    }
+  }
+  var hasRoot = (doc) => typeof doc.documentElement?.getAttribute === "function";
+  function withRoot(doc, then) {
+    if (hasRoot(doc)) return then(doc.documentElement);
+    if (typeof MutationObserver === "undefined") return;
+    const rootWatch = new MutationObserver(() => {
+      if (!hasRoot(doc)) return;
+      rootWatch.disconnect();
+      then(doc.documentElement);
+    });
+    rootWatch.observe(doc, { childList: true });
+  }
+  function announceParts({ note, running }, { doc = document, storage = pageStorage() } = {}) {
+    writePartsNote(storage, note);
+    withRoot(doc, (root) => root.setAttribute(PARTS_ATTRIBUTE, running.join(" ")));
+  }
+  var copiesRunning = (doc = document) => hasRoot(doc) ? idsOn(doc.documentElement, RUNNING_ATTRIBUTE) : [];
+  var copiesIdle = (doc = document) => hasRoot(doc) ? idsOn(doc.documentElement, IDLE_ATTRIBUTE) : [];
+  function startUnlessMegapack(id, start, { doc = document, storage = pageStorage() } = {}) {
+    if (!hasRoot(doc) && typeof MutationObserver === "undefined") return start();
+    withRoot(doc, (root) => {
+      const run = () => {
+        addId(root, RUNNING_ATTRIBUTE, id);
+        return start();
+      };
+      const megapackRuns = () => idsOn(root, PARTS_ATTRIBUTE).includes(id);
+      if (megapackRuns()) return addId(root, IDLE_ATTRIBUTE, id);
+      if (!readPartsNote(storage).includes(id)) return run();
+      const decide = () => {
+        if (megapackRuns()) return addId(root, IDLE_ATTRIBUTE, id);
+        writePartsNote(storage, readPartsNote(storage).filter((other) => other !== id));
+        run();
+      };
+      if (doc.readyState !== "loading") decide();
+      else doc.addEventListener("DOMContentLoaded", decide, { once: true });
+    });
+  }
+
   // lib/boot.js
   function inBrowser(start) {
     if (typeof document !== "undefined") start();
@@ -84,9 +155,10 @@ var __exports = (() => {
     namedMegapack = info;
   }
   var megapackInfo = () => inMegapack ? namedMegapack : null;
-  function launch(id, start) {
-    if (keptStarts === null) start();
-    else keptStarts.set(id, start);
+  function launch(id, start, { alone = false } = {}) {
+    if (keptStarts !== null) keptStarts.set(id, start);
+    else if (inMegapack || alone || typeof document === "undefined") start();
+    else startUnlessMegapack(id, start);
   }
   function releaseStarts() {
     const starts = keptStarts ?? /* @__PURE__ */ new Map();
@@ -2728,7 +2800,7 @@ ${stack}`;
   }
 
   // src/adjustable-grid-labels/adjustable-grid-labels.js
-  var VERSION = "0.8.91";
+  var VERSION = "0.8.98";
   var SCRIPT_ID = "adjustable-grid-labels";
   var pageSkips = {};
   var FEATURES = {
@@ -4406,7 +4478,7 @@ ${stack}`;
   }
 
   // src/auto-color-cells/auto-color-cells.js
-  var VERSION2 = "0.30.43";
+  var VERSION2 = "0.30.50";
   var FEATURES2 = {
     // Without these nothing is kept: the script starts from its preloads, mode steps last until reload, and the editor is off.
     saved: { label: "saved settings", needs: { "Framework.getData": "function", "Framework.setData": "function", "Framework.removeData": "function" } },
@@ -4622,16 +4694,18 @@ ${stack}`;
   function showActionBar({ feature, className, attribute, text, action, onAction, onDismiss }) {
     const { bar, line, dismiss } = newBar(className, attribute);
     line.textContent = text;
-    const button = actionButton(action.act);
-    button.textContent = action.label;
-    bar.insertBefore(button, dismiss);
     const release = keepPressKeys(feature, bar);
     const close = (then) => {
       bar.remove();
       release();
       then();
     };
-    button.addEventListener("click", feature.bind(() => close(onAction)));
+    if (action) {
+      const button = actionButton(action.act);
+      button.textContent = action.label;
+      bar.insertBefore(button, dismiss);
+      button.addEventListener("click", feature.bind(() => close(onAction)));
+    }
     dismiss.addEventListener("click", feature.bind(() => close(onDismiss)));
   }
 
@@ -5493,7 +5567,7 @@ ${stack}`;
   }
 
   // src/auto-rules-resizer/auto-rules-resizer.js
-  var VERSION3 = "0.7.138";
+  var VERSION3 = "0.7.145";
   var SCRIPT_ID3 = "auto-rules-resizer";
   var SCRIPT_NAME3 = "Auto Rules Resizer";
   var FEATURES3 = {
@@ -5765,7 +5839,7 @@ ${stack}`;
   }
 
   // src/dark-page/dark-page.js
-  var VERSION4 = "0.7.126";
+  var VERSION4 = "0.7.133";
   var SCRIPT_ID4 = "dark-page";
   var SCRIPT_NAME4 = "Dark Page";
   var FEATURES4 = {
@@ -8513,7 +8587,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
   }
 
   // src/pen-tool-extras/pen-tool-extras.js
-  var VERSION5 = "1.34.37";
+  var VERSION5 = "1.34.44";
   var PEN_ACTIONS = {
     "ToolPen.tool.actStart": "function",
     "ToolPen.tool.actAdd": "function",
@@ -8659,7 +8733,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
   launch("penpa-redirect", () => inBrowser(() => {
     const target = targetOf(location.href);
     if (target) location.replace(target);
-  }));
+  }), { alone: true });
 
   // src/puzzle-history/budget.js
   var WARN_BYTES = 40 * 1e3 * 1e3;
@@ -9945,7 +10019,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
   }
 
   // src/puzzle-history/puzzle-history.js
-  var VERSION6 = "0.1.83";
+  var VERSION6 = "0.1.90";
   var SCRIPT_ID6 = "puzzle-history";
   var SCRIPT_NAME6 = "Puzzle History";
   var COPY_EVERY_MS = 6e4;
@@ -13181,7 +13255,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
   }
 
   // src/text-anywhere/text-anywhere.js
-  var VERSION7 = "0.46.211";
+  var VERSION7 = "0.46.218";
   var pageSkips2 = {};
   var BOARD = { "Framework.getApp": "function", "Framework.app.svgRenderer.getElem": "function", "Framework.app.puzzle": "object", "app.puzzle.on": "function", "app.on": "function" };
   var FEATURES7 = {
@@ -14495,7 +14569,7 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS}`, halo, options[HALO_STRENGTH])}${haloW
   }
 
   // src/ui-tweaks/ui-tweaks.js
-  var VERSION8 = "0.1.174";
+  var VERSION8 = "0.1.181";
   var pageSkips3 = {};
   var FEATURES8 = {
     saved: { label: "saved options", needs: { "Framework.getData": "function" } },
@@ -14545,6 +14619,31 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS}`, halo, options[HALO_STRENGTH])}${haloW
   };
   var scriptGuard8 = createGuard({ script: SCRIPT_ID8, name: SCRIPT_NAME8, version: VERSION8, features: FEATURES8 });
   launch(SCRIPT_ID8, () => onSudokuPad(() => runPage6(scriptGuard8, { version: VERSION8, skips: pageSkips3 })));
+
+  // src/puzzle-megapack/copies.js
+  var OLD_COPIES_KEY = "megapack-old-copies";
+  function savedOldCopies() {
+    try {
+      const saved = typeof GM_getValue === "function" ? GM_getValue(OLD_COPIES_KEY, null) : null;
+      return Array.isArray(saved) ? saved.filter((id) => typeof id === "string") : [];
+    } catch {
+      return [];
+    }
+  }
+  var saveOldCopies = (ids) => GM_setValue(OLD_COPIES_KEY, ids);
+  function findOldCopies({ parts, running, aware, entries, count }) {
+    const checked = [];
+    const old = [];
+    for (const { id, entry, controls } of parts) {
+      const own = running.includes(id);
+      const seen2 = entry !== void 0 ? entries.filter((name) => name === entry).length : controls ? count(controls.selector) : null;
+      if (seen2 === null) continue;
+      if (controls && !controls.single && own) continue;
+      checked.push(id);
+      if (!aware.includes(id) && seen2 > (own && (entry !== void 0 || controls?.single) ? 1 : 0)) old.push(id);
+    }
+    return { checked, old };
+  }
 
   // src/puzzle-megapack/switches.js
   var SWITCHES_KEY = "megapack-switches";
@@ -14617,18 +14716,18 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS}`, halo, options[HALO_STRENGTH])}${haloW
   }
   var PREVIEW_EXCLUDED = [/^\/Raetselportal\/Raetsel\//, /^\/Raetselportal\/Statistik\/uebersicht\.php/];
   var PARTS = [
-    { id: "adjustable-grid-labels", name: "Adjustable Grid Labels", sites: ["sudokupad"] },
+    { id: "adjustable-grid-labels", name: "Adjustable Grid Labels", sites: ["sudokupad"], entry: "adjustablegridlabels" },
     // Auto Color Cells keeps the id it had before its rename.
-    { id: "color-by-digit", name: "Auto Color Cells", sites: ["sudokupad"] },
-    { id: "auto-rules-resizer", name: "Auto Rules Resizer", sites: ["sudokupad"] },
-    { id: "dark-page", name: "Dark Page", sites: ["sudokupad"] },
-    { id: "logic-masters-list-tools", name: "Logic Masters List Tools", sites: ["logic-masters"] },
-    { id: "logic-masters-puzzle-preview", name: "Logic Masters Puzzle Preview", sites: ["logic-masters"], skip: ({ pathname }) => PREVIEW_EXCLUDED.some((pattern) => pattern.test(pathname)) },
-    { id: "pen-tool-extras", name: "Pen Tool Extras", sites: ["sudokupad"] },
+    { id: "color-by-digit", name: "Auto Color Cells", sites: ["sudokupad"], entry: "colorbydigit" },
+    { id: "auto-rules-resizer", name: "Auto Rules Resizer", sites: ["sudokupad"], entry: "rulesresizer" },
+    { id: "dark-page", name: "Dark Page", sites: ["sudokupad"], entry: "darkpage" },
+    { id: "logic-masters-list-tools", name: "Logic Masters List Tools", sites: ["logic-masters"], controls: { selector: "#lm-list-tools", single: true } },
+    { id: "logic-masters-puzzle-preview", name: "Logic Masters Puzzle Preview", sites: ["logic-masters"], skip: ({ pathname }) => PREVIEW_EXCLUDED.some((pattern) => pattern.test(pathname)), controls: { selector: ".puzzle-preview", single: false } },
+    { id: "pen-tool-extras", name: "Pen Tool Extras", sites: ["sudokupad"], entry: "pentoolextras" },
     { id: "penpa-redirect", name: "Penpa+ Redirect", sites: ["penpa"] },
-    { id: "puzzle-history", name: "Puzzle History", sites: ["sudokupad", "logic-masters"] },
-    { id: "text-anywhere", name: "Text Anywhere", sites: ["sudokupad"] },
-    { id: "ui-tweaks", name: "UI Tweaks", sites: ["sudokupad"] }
+    { id: "puzzle-history", name: "Puzzle History", sites: ["sudokupad", "logic-masters"], entry: "puzzlehistory" },
+    { id: "text-anywhere", name: "Text Anywhere", sites: ["sudokupad"], entry: "textanywhere" },
+    { id: "ui-tweaks", name: "UI Tweaks", sites: ["sudokupad"], entry: "uitweaks" }
   ];
   function partsFor(place2) {
     const site = siteOf(place2);
@@ -14636,14 +14735,15 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS}`, halo, options[HALO_STRENGTH])}${haloW
   }
 
   // src/puzzle-megapack/puzzle-megapack.js
-  var MEGAPACK_VERSION = "0.1.6";
+  var MEGAPACK_VERSION = "0.1.13";
   var MEGAPACK_NAME = "ChinStrap's Puzzle Megapack";
   var MEGAPACK_ID = "puzzle-megapack";
   setMegapack({ script: MEGAPACK_ID, name: MEGAPACK_NAME, version: MEGAPACK_VERSION });
   var FEATURES9 = {
     settings: { label: "switches", needs: SETTINGS_DIALOG_NEEDS, onSkip() {
       Framework.closeDialog();
-    } }
+    } },
+    copies: { label: "bar of separate copies", needs: {} }
   };
   var megapackGuard = createGuard({ script: MEGAPACK_ID, name: MEGAPACK_NAME, version: MEGAPACK_VERSION, features: FEATURES9 });
   function startSwitches(on) {
@@ -14651,11 +14751,53 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS}`, halo, options[HALO_STRENGTH])}${haloW
     const open = createSwitchDialog({ guard: megapackGuard, dialogs: megapackGuard.dialogsFor(settings), feature: settings, name: MEGAPACK_NAME, version: MEGAPACK_VERSION, parts: PARTS, on });
     addSettingsEntry(megapackGuard.dialogsFor(settings), settings, { name: MEGAPACK_ID, content: MEGAPACK_NAME, open });
   }
+  var SETTLE_MS = 1e3;
+  var COPIES_BAR_CLASS = "megapack-copies-bar";
+  function showCopiesBar(ids) {
+    if (ids.length === 0) return;
+    const names = ids.map((id) => PARTS.find((part) => part.id === id)?.name ?? id);
+    const list = names.length === 1 ? names[0] : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
+    writeStyle(`${COPIES_BAR_CLASS}-style`, actionBarCss(COPIES_BAR_CLASS, "none"));
+    showActionBar({
+      feature: megapackGuard.features.copies,
+      className: COPIES_BAR_CLASS,
+      attribute: ["data-megapack-copies", ids.join(" ")],
+      text: `${MEGAPACK_NAME} runs ${list}, so the separate ${names.length === 1 ? "script" : "scripts"} can be removed in Tampermonkey.`,
+      onDismiss() {
+      }
+    });
+  }
+  function lookForCopies(onHere, running, entries) {
+    const aware = [...copiesRunning(), ...copiesIdle()];
+    const { checked, old } = findOldCopies({
+      parts: PARTS.filter(({ id }) => onHere.includes(id)),
+      running,
+      aware,
+      entries,
+      count: (selector) => document.querySelectorAll(selector).length
+    });
+    const saved = savedOldCopies();
+    const next = [...saved.filter((id) => !checked.includes(id)), ...old];
+    if (next.join() !== saved.join()) saveOldCopies(next);
+    return onHere.filter((id) => aware.includes(id) || next.includes(id));
+  }
   inBrowser(() => {
     const starts = releaseStarts();
     const on = partsOn(savedSwitches(), PARTS.map(({ id }) => id));
-    if (siteOf(location) === "sudokupad") onSudokuPad(() => megapackGuard.start(() => startSwitches(on)));
-    for (const id of partsFor(location).filter((part) => on.includes(part))) {
+    const onHere = partsFor(location).filter((part) => on.includes(part));
+    const held = [...savedOldCopies(), ...copiesRunning()];
+    const running = onHere.filter((part) => !held.includes(part));
+    announceParts({ note: onHere, running });
+    const site = siteOf(location);
+    if (site === "sudokupad") {
+      onSudokuPad(() => megapackGuard.start(() => {
+        startSwitches(on);
+        setTimeout(() => showCopiesBar(lookForCopies(onHere, running, (Framework.settingsOpts ?? []).map(({ name }) => name))), SETTLE_MS);
+      }));
+    } else if (site === "logic-masters") {
+      onDocumentReady(() => setTimeout(() => lookForCopies(onHere, running, []), SETTLE_MS));
+    }
+    for (const id of running) {
       try {
         starts.get(id)?.();
       } catch (error) {

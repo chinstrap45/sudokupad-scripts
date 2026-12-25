@@ -170,3 +170,66 @@ describe('an older separate copy of each SudokuPad script, in Tampermonkey', { c
     })
   }
 })
+
+// A part installed both ways runs once, and the Megapack wins (#2008, spec #1933): the Megapack and the current Dark Page, installed in either order in a Tampermonkey of their own.
+// Dark Page runs at `document-start` like the Megapack, so it is the one copy that has to wait for the Megapack's note, or hold the Megapack's part back.
+describe('the Megapack beside a separate copy, in Tampermonkey', { concurrency: false }, () => {
+  const COPY = 'dark-page.user.js'
+  const COPY_SOURCE = readFileSync(new URL(`../../${COPY}`, import.meta.url), 'utf8')
+  const dark = SCRIPTS.find((script) => script.name === 'Dark Page')
+
+  for (const order of [[FILE, COPY], [COPY, FILE]]) {
+    describe(`installed ${order[0] === FILE ? 'the Megapack first' : 'the copy first'}`, { concurrency: false }, () => {
+      let tm, served
+
+      before(async () => {
+        tm = await launchTampermonkey()
+        served = await serveFiles({ [FILE]: marked(SOURCE), [COPY]: COPY_SOURCE })
+        for (const file of order) assert.equal(await installScript(tm, served.url + file), 'Install')
+      })
+      after(async () => {
+        await served?.close()
+        await tm?.close()
+      })
+
+      const onPage = async (check) => {
+        const { p, errors } = await newPage(tm.context)
+        try {
+          await gotoPuzzle(p)
+          await startPuzzle(p)
+          await p.waitForFunction(() => window.__ran?.includes('megapack'), null, { timeout: RUN_MS })
+            .catch((cause) => { throw new Error('Tampermonkey did not run the Megapack on the page', { cause }) })
+          await check(p)
+          assert.deepEqual(errors, [], 'the page raised no error')
+        } finally {
+          await p.close()
+        }
+      }
+      const darkEntries = async (p) => (await (await openSettings(p)).locator('button').allTextContents()).filter((text) => text.trim() === 'Dark Page').length
+
+      it('before the Megapack\'s part is on, the copy runs', () => onPage(async (p) => {
+        await dark.ready(p)
+        assert.equal(await p.evaluate(() => document.documentElement.getAttribute('data-separate-running')), 'dark-page')
+      }))
+
+      // The Megapack's note of the part is first written by a load with the part on, so a copy that starts first has none to wait for on the load after the switch:
+      // it runs, and the Megapack holds its part back for that load. The load after has the note.
+      it('the part switched on in the Megapack runs once on every load after, the copy first having started alone on the first', async () => {
+        await onPage(async (p) => {
+          await openScriptDialog(p, MEGAPACK_NAME, DIALOG)
+          await p.locator(`${DIALOG} input[data-part="dark-page"]`).check()
+          await dialogButton(p, 'Save').click()
+        })
+        for (let load = 0; load < 3; load++) {
+          await onPage(async (p) => {
+            await dark.ready(p)
+            const sign = await p.evaluate(() => ({ idle: document.documentElement.getAttribute('data-separate-idle'), running: document.documentElement.getAttribute('data-separate-running'), parts: document.documentElement.getAttribute('data-megapack-parts') }))
+            const copyAlone = order[0] === COPY && load === 0
+            assert.deepEqual(sign, copyAlone ? { idle: null, running: 'dark-page', parts: '' } : { idle: 'dark-page', running: null, parts: 'dark-page' }, `load ${load + 1}`)
+            assert.equal(await darkEntries(p), 1, 'Dark Page ran once')
+          })
+        }
+      })
+    })
+  }
+})

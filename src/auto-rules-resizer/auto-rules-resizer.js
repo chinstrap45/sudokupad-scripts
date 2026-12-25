@@ -13,7 +13,7 @@ import { resetSizeIn } from './limits-dialog.js'
 import { runPage, makeTrailing } from './session.js'
 
 // Keep equal to @version: GM_info is absent without Tampermonkey.
-const VERSION = '0.7.138'
+const VERSION = '0.7.145'
 // A plain string constant on its own line, which guardId matches.
 const SCRIPT_ID = 'auto-rules-resizer'
 const SCRIPT_NAME = 'Auto Rules Resizer'
