@@ -483,7 +483,7 @@ export function runPage (guard, { version: scriptVersion, skips }) {
   // applies as soon as a dark one is picked.
   /** @param {boolean} hasDarkPage */
   const dialogBody = (hasDarkPage) => sizeRow(SIZE_ID, 'Size') + colorRow(COLOR_ID, 'color', 'Number color', 'Default color') + checkbox('bold', OPTION_NAMES.bold) + (hasDarkPage ? frameRow(FRAME_SELECT_ID) : '') +
-    colorRow(BAND_COLOR_ID, 'band', 'Band color', 'Default color') + checkbox('highlight', OPTION_NAMES.highlight) + colorRow(HIGHLIGHT_COLOR_ID, 'highlightColor', 'Highlight color', 'Default color', 'Band tint is a faint shade over the strip the numbers are on, the band.') +
+    colorRow(BAND_COLOR_ID, 'band', 'Band color', 'Default color') + checkbox('highlight', OPTION_NAMES.highlight) + colorRow(HIGHLIGHT_COLOR_ID, 'highlightColor', 'Highlight color', 'Default color', 'Band tint shades the strip behind the numbers.') +
     checkbox('nameSelected', OPTION_NAMES.nameSelected) + checkbox('letters', OPTION_NAMES.letters, 'Rows and columns before 1 read A, B instead of -1, 0. A lone 0 stays 0.')
 
   /** @param {Settings} next */
