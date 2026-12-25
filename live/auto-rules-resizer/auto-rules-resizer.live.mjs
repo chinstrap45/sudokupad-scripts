@@ -1445,6 +1445,44 @@ describe('sizing kept per puzzle', { concurrency: false }, () => {
     return sizes
   }
 
+  const barTop = (p) => p.evaluate((bar) => Math.round(document.querySelector(bar).getBoundingClientRect().top), FONT_BAR)
+  const paneTop = async (p) => Math.round((await pane(p)).top)
+
+  it('six clicks on the small A with the mouse still give six steps, the bar stays under the mouse, and it rejoins the box when the mouse leaves (#2044)', async () => {
+    const plain = await startedFont(null, RULES)
+    try {
+      await hoverPane(plain.p)
+      await plain.p.locator(FONT_BAR).waitFor({ state: 'visible' })
+      const box = await plain.p.locator(FONT_BUTTON(-1)).boundingBox()
+      const at = { x: box.x + box.width / 2, y: box.y + box.height / 2 }
+      for (let i = 1; i <= 6; i++) {
+        await plain.p.mouse.click(at.x, at.y)
+        assert.equal(await settle(() => fontPx(plain.p), plain.font - i), plain.font - i, `click ${i} took a step`)
+      }
+      assert.deepEqual(await plain.p.locator(FONT_BUTTON(-1)).boundingBox(), box, 'the button stayed where the mouse is')
+      await plain.p.mouse.move(at.x + 400, at.y + 300)
+      assert.equal(await settle(() => barTop(plain.p), await paneTop(plain.p)), await paneTop(plain.p), 'the bar joins the box when the mouse moves off it')
+      assert.deepEqual(plain.errors, [])
+    } finally {
+      await plain.context.close()
+    }
+  })
+
+  it('a window resize places the bar at the box even while the mouse is over it (#2044)', async () => {
+    const plain = await startedFont(null, RULES)
+    try {
+      await hoverPane(plain.p)
+      await plain.p.locator(FONT_BAR).waitFor({ state: 'visible' })
+      const box = await plain.p.locator(FONT_BUTTON(-1)).boundingBox()
+      for (let i = 0; i < 3; i++) await plain.p.mouse.click(box.x + box.width / 2, box.y + box.height / 2)
+      await settle(() => fontPx(plain.p), plain.font - 3)
+      await plain.p.setViewportSize(SMALLER)
+      assert.equal(await settle(async () => (await barTop(plain.p)) === (await paneTop(plain.p)), true), true, 'the bar is at the box after a resize')
+    } finally {
+      await plain.context.close()
+    }
+  })
+
   it('holding the large A grows the font a px at a time, and it stops growing on release, with one save for the whole hold (#1235)', async () => {
     const plain = await startedFont(null, MID_RULES)
     try {
