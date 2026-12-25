@@ -20,11 +20,11 @@ test('an answer for a puzzle removed during the lookup saves nothing, so Undo br
   t.after(() => { reset(backups); delete globalThis.PuzzleLoader; delete globalThis.Framework })
   const record = { v: 0, data: { seen: 'before', solved: 3 } }
   gm.set('record_abc', record)
-  let held = true
+  let listed = true
   let removed
-  setGlobals(loaderFor(() => { removed = backups.removePuzzles([{ id: 'abc', href: '', time: 1 }]); held = false }))
+  setGlobals(loaderFor(() => { removed = backups.removePuzzles([{ id: 'abc', href: '', time: 1 }]); listed = false }))
   const row = rowOf('abc')
-  await lookUpTitles([row], { stopped: () => false, held: () => held, answered: () => {} })
+  await lookUpTitles([row], { stopped: () => false, listed: () => listed, answered: () => {} })
   assert.equal(gm.has('record_abc'), false, 'the removed puzzle gained a record')
   assert.deepEqual(backups.undoRemoval(removed), [])
   assert.deepEqual(gm.get('record_abc'), record)
@@ -36,6 +36,6 @@ test('a lookup nobody interrupts saves every answer', async (t) => {
   t.after(() => { reset(backups); delete globalThis.PuzzleLoader; delete globalThis.Framework })
   setGlobals(loaderFor(() => {}))
   const rows = [rowOf('a'), rowOf('b')]
-  await lookUpTitles(rows, { stopped: () => false, held: () => true, answered: () => {} })
+  await lookUpTitles(rows, { stopped: () => false, listed: () => true, answered: () => {} })
   for (const id of ['a', 'b']) assert.equal(backups.recordOf(id).lookup.title, 'Found')
 })

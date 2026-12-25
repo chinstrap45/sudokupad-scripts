@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         ChinStrap's Puzzle Megapack
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.1.22
+// @version      0.1.23
 // @author       ChinStrap
 // @description  Every ChinStrap script for SudokuPad, Logic Masters and Penpa+ in one install.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/
@@ -9256,7 +9256,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
 
   // src/puzzle-history/titles.js
   var needsTitle = ({ title, shortid, asked, failed }) => !title && Boolean(shortid) && !asked && !failed;
-  async function lookUpTitles(rows, { stopped, held, answered }) {
+  async function lookUpTitles(rows, { stopped, listed, answered }) {
     for (const row of rows) {
       if (stopped()) return;
       if (!needsTitle(row)) continue;
@@ -9267,7 +9267,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
         console.warn(`puzzle-history: the title of ${row.shortid} could not be looked up:`, error);
       }
       const puzzle = text === void 0 ? void 0 : await PuzzleLoader.parsePuzzleData(text);
-      if (!held(row)) continue;
+      if (!listed(row)) continue;
       if (typeof puzzle !== "object" || puzzle === null) {
         Object.assign(row, { failed: true });
         answered(row);
@@ -9596,7 +9596,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
     const find = () => {
       const first = shown.find(needsTitle);
       if (first && due().length === 0) list.scrollTop += items.get(first).getBoundingClientRect().top - list.getBoundingClientRect().top;
-      return lookUpTitles(due(), { stopped: () => !body.isConnected, held: (row) => rows.some((each) => each.id === row.id), answered });
+      return lookUpTitles(due(), { stopped: () => !body.isConnected, listed: (row) => rows.some((each) => each.id === row.id), answered });
     };
     const show = (tab) => {
       open = tab;
@@ -10002,7 +10002,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
   }
 
   // src/puzzle-history/puzzle-history.js
-  var VERSION6 = "0.1.93";
+  var VERSION6 = "0.1.94";
   var SCRIPT_ID6 = "puzzle-history";
   var SCRIPT_NAME6 = "Puzzle History";
   var COPY_EVERY_MS = 6e4;
@@ -14735,7 +14735,7 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS}`, halo, options[HALO_STRENGTH])}${haloW
   }
 
   // src/puzzle-megapack/puzzle-megapack.js
-  var MEGAPACK_VERSION = "0.1.22";
+  var MEGAPACK_VERSION = "0.1.23";
   var MEGAPACK_NAME = "ChinStrap's Puzzle Megapack";
   var MEGAPACK_ID = "puzzle-megapack";
   setMegapack({ script: MEGAPACK_ID, name: MEGAPACK_NAME, version: MEGAPACK_VERSION });

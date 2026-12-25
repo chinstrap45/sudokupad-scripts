@@ -468,6 +468,47 @@ describe('Puzzle History', { concurrency: 3 }, () => {
     assert.deepEqual(asked, { api: ['cage1', 'older1', 'plain1'], proxy: ['older1'], firebase: [] })
   }))
 
+  it('a title found for a row stays through the next search (the row cache follows an answer, #1976)', () => withPage(async ({ p, open, add, ids }) => {
+    await add('gate', { metadata: { title: 'Opened', author: 'Ann' } })
+    await add('caged', { metadata: { title: 'Found one', author: 'Cora' } })
+    await answerEveryAddress(p, { api: { cage1: ids.caged }, proxy: {} })
+    await play(p, open, 'gate')
+    await putShortids(p, ['cage1'])
+    await openDialog(p)
+    await p.locator('.dialog button', { hasText: 'Find missing titles' }).click()
+    assert.equal(await settle(async () => (await titlesOf(p)).includes('Unknown puzzle'), false), false)
+    await search(p).fill('o')
+    await search(p).fill('')
+    assert.deepEqual(await titlesOf(p), ['Opened', 'Found one'])
+  }))
+
+  it('a puzzle removed while Find missing titles waits for its answer gets no record from it, and Undo brings the row back unnamed (#1979)', () => withPage(async ({ p, open, add, ids }) => {
+    await add('gate', { metadata: { title: 'Opened', author: 'Ann' } })
+    await add('late', { metadata: { title: 'Late one', author: 'Lena' } })
+    let release
+    const held = new Promise((resolve) => { release = resolve })
+    let asked = false
+    await p.route('https://sudokupad.app/api/puzzle/**', async (route) => {
+      asked = true
+      await held
+      await route.fulfill({ contentType: 'text/plain', body: ids.late })
+    })
+    await play(p, open, 'gate')
+    await putShortids(p, ['late1'])
+    await openDialog(p)
+    await p.locator('.dialog button', { hasText: 'Find missing titles' }).click()
+    assert.equal(await settle(() => asked, true), true)
+    await p.locator(PICKS).nth(1).click()
+    await barButton(p, 'Remove 1').click()
+    release()
+    // A "nothing happened" window: the answer arrives and must save nothing.
+    await p.waitForTimeout(500)
+    const records = () => p.evaluate((prefix) => Object.keys(window.localStorage).filter((key) => key.startsWith(`${prefix}record_long-`)), GM_PREFIX)
+    assert.deepEqual(await records(), [])
+    await p.locator(REMOVED_TEXT).getByRole('button', { name: 'Undo' }).click()
+    assert.deepEqual(await titlesOf(p), ['Opened', 'Unknown puzzle'])
+  }))
+
   it('Find missing titles says in the row that a puzzle could not be named, skips it at later presses and goes on to the rows not tried yet; closing the list and opening it tries it again (#1910)', () => withPage(async ({ p, open, add, ids }) => {
     await add('gate', { metadata: { title: 'Opened', author: 'Ann' } })
     const shortids = Array.from({ length: 10 }, (_, i) => `miss${i}`)
