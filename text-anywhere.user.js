@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Text Anywhere
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.46.208
+// @version      0.46.209
 // @author       ChinStrap
 // @description  Type notes on the board or beside it, such as cage sums. Each puzzle keeps its own notes.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/text-anywhere.html
@@ -1119,7 +1119,7 @@ ${stack}`;
     framework.showDialog({
       centerOverBoard,
       parts: [
-        { tag: "text", innerHTML: renderDialogTitle({ prefix, name }) },
+        { tag: "text", innerHTML: renderDialogTitle({ prefix, name, copyPaste: copyPaste !== false }) },
         { tag: "text", innerHTML: `<div class="${prefix}off-note" ${OFF_NOTE_ATTRIBUTE}></div>` },
         { tag: "text", innerHTML: `<div id="${bodyId}"></div>` },
         { tag: "options", options: buttons.map(({ content, handler }) => ({ tag: "button", content, handler })) },
@@ -4989,7 +4989,7 @@ ${stack}`;
   }
 
   // src/text-anywhere/text-anywhere.js
-  var VERSION = "0.46.208";
+  var VERSION = "0.46.209";
   var pageSkips = {};
   var BOARD = { "Framework.getApp": "function", "Framework.app.svgRenderer.getElem": "function", "Framework.app.puzzle": "object", "app.puzzle.on": "function", "app.on": "function" };
   var FEATURES = {

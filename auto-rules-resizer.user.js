@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Auto Rules Resizer
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.7.135
+// @version      0.7.136
 // @author       ChinStrap
 // @description  Makes room for a puzzle's rules in landscape before it shrinks their text. You can also resize them by hand.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/auto-rules-resizer.html
@@ -101,6 +101,8 @@ var __exports = (() => {
     });
   }
   var keptStarts = null;
+  var inMegapack = false;
+  var insideMegapack = () => inMegapack;
   function launch(id, start) {
     if (keptStarts === null) start();
     else keptStarts.set(id, start);
@@ -1003,7 +1005,7 @@ ${stack}`;
     framework.showDialog({
       centerOverBoard,
       parts: [
-        { tag: "text", innerHTML: renderDialogTitle({ prefix, name }) },
+        { tag: "text", innerHTML: renderDialogTitle({ prefix, name, copyPaste: copyPaste !== false }) },
         { tag: "text", innerHTML: `<div class="${prefix}off-note" ${OFF_NOTE_ATTRIBUTE}></div>` },
         { tag: "text", innerHTML: `<div id="${bodyId}"></div>` },
         { tag: "options", options: buttons.map(({ content, handler }) => ({ tag: "button", content, handler })) },
@@ -1078,7 +1080,7 @@ ${stack}`;
     })
   });
   function offerWelcomeBar({ script, name, about, store, feature, settings, open }) {
-    if (feature.off || settings.off) return;
+    if (feature.off || settings.off || insideMegapack()) return;
     const key = `${script}${WELCOME_BAR_SUFFIX}`;
     if (store.getData(key) !== null || document.querySelector(`[${HIDDEN}]`)) return;
     feature.run(() => {
@@ -2075,7 +2077,7 @@ ${stack}`;
   }
 
   // src/auto-rules-resizer/auto-rules-resizer.js
-  var VERSION = "0.7.135";
+  var VERSION = "0.7.136";
   var SCRIPT_ID = "auto-rules-resizer";
   var SCRIPT_NAME = "Auto Rules Resizer";
   var FEATURES = {

@@ -109,3 +109,13 @@ test('npm run build builds every script, the Megapack after all of them', () => 
   assert.deepEqual([...buildOrder()].sort(), Object.keys(SOURCE_FOLDERS).sort())
   assert.equal(buildOrder().at(-1), MEGAPACK)
 })
+
+test('a part is on only when the saved switches say true, so a part they do not name, or a saved value that is not an object, is off', () => {
+  const { partsOn, switchesFor } = require('../src/puzzle-megapack/puzzle-megapack.js')
+  const ids = ['a', 'b', 'c']
+  assert.deepEqual(partsOn({ a: true, c: true }, ids), ['a', 'c'])
+  assert.deepEqual(partsOn({ a: true }, ids), ['a'], 'b and c are not named')
+  assert.deepEqual(partsOn({ a: 'yes', b: 1, c: false }, ids), [])
+  for (const saved of [null, undefined, 'a', ['a'], 7]) assert.deepEqual(partsOn(saved, ids), [], String(saved))
+  assert.deepEqual(switchesFor(ids, ['c', 'a', 'x']), { a: true, c: true }, 'only the parts that are on are kept, and none the Megapack does not hold')
+})

@@ -96,7 +96,7 @@ interface SettingsDialog {
   save (): void
   snapshot (): () => void
   feature: Feature
-  copyPaste: CopyPaste
+  copyPaste: CopyPaste | false
   restore? (): void
   extraButtons?: { content: string, role?: string, handler: () => void }[]
   onClosed? (): void

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad UI Tweaks
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.1.171
+// @version      0.1.172
 // @author       ChinStrap
 // @description  Small changes to SudokuPad, each chosen in a settings dialog.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/ui-tweaks.html
@@ -117,6 +117,8 @@ var __exports = (() => {
     });
   }
   var keptStarts = null;
+  var inMegapack = false;
+  var insideMegapack = () => inMegapack;
   function launch(id, start) {
     if (keptStarts === null) start();
     else keptStarts.set(id, start);
@@ -1018,7 +1020,7 @@ ${stack}`;
     framework.showDialog({
       centerOverBoard,
       parts: [
-        { tag: "text", innerHTML: renderDialogTitle({ prefix, name }) },
+        { tag: "text", innerHTML: renderDialogTitle({ prefix, name, copyPaste: copyPaste !== false }) },
         { tag: "text", innerHTML: `<div class="${prefix}off-note" ${OFF_NOTE_ATTRIBUTE}></div>` },
         { tag: "text", innerHTML: `<div id="${bodyId}"></div>` },
         { tag: "options", options: buttons.map(({ content, handler }) => ({ tag: "button", content, handler })) },
@@ -1093,7 +1095,7 @@ ${stack}`;
     })
   });
   function offerWelcomeBar({ script, name, about, store, feature, settings, open }) {
-    if (feature.off || settings.off) return;
+    if (feature.off || settings.off || insideMegapack()) return;
     const key = `${script}${WELCOME_BAR_SUFFIX}`;
     if (store.getData(key) !== null || document.querySelector(`[${HIDDEN}]`)) return;
     feature.run(() => {
@@ -2567,7 +2569,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
   }
 
   // src/ui-tweaks/ui-tweaks.js
-  var VERSION = "0.1.171";
+  var VERSION = "0.1.172";
   var pageSkips = {};
   var FEATURES = {
     saved: { label: "saved options", needs: { "Framework.getData": "function" } },
