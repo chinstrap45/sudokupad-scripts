@@ -5,16 +5,17 @@ import { writeStyle } from '../../lib/basics.js'
 import { CLASS_PREFIX, COLORS_STYLE_ID, OPACITY_LABEL, OPACITY_RANGE, OPACITY_SLIDER, SIZE_LABEL, SIZE_SLIDER, WIDTH_RANGE, colorVar } from './constants.js'
 import { BACKGROUND_KEY, COLORS_KEY, COLOR_KEY } from './keys.js'
 import { lookTarget, panelLooks } from './note-changes.js'
-import { nextNoteWidth, readOpacity, readWidth, sizeStep, steppedNote, textSizeFor } from './note-look.js'
+import { newNoteWidth, nextNoteWidth, readOpacity, readWidth, sizeStep, steppedNote, textSizeFor, widthRange } from './note-look.js'
 import { boardSize } from './page.js'
 /** @import { TextNote, NoteChange, SliderLook } from './types.js' */
 import { LOOKS, dialogPalette, lookRow, penColorSet, readNoteColorSet, saveLook, startColorSet } from './saved-looks.js'
 
-// `read` puts a value off the slider's steps on the default, where the row's reader would refuse it: a slider always sets a look.
+// `range` and `read` are the saved look's, which the settings dialog's row uses; `read` puts a value off the slider's steps on the default, where the row's reader would refuse it: a slider always sets a look.
+// The panel's slider is `panelRange`'s, a size's in the grid's own units (#2049); a value the browser hands back is on its steps, so `fromPanel` only takes the float off it.
 /** @type {Record<string, SliderLook>} */
 export const SLIDER_LOOKS = {
-  [SIZE_SLIDER]: { name: 'width', shown: 'sizeShown', label: SIZE_LABEL, range: WIDTH_RANGE, read: readWidth, change: (value) => (note) => ({ ...note, size: textSizeFor(value) }) },
-  [OPACITY_SLIDER]: { name: 'opacity', shown: 'opacityShown', label: OPACITY_LABEL, range: OPACITY_RANGE, read: readOpacity, change: (value) => (note) => ({ ...note, opacity: value }) }
+  [SIZE_SLIDER]: { name: 'width', shown: 'sizeShown', label: SIZE_LABEL, range: WIDTH_RANGE, read: readWidth, panelRange: () => widthRange(boardSize()), fromPanel: (value) => sizeStep(value, 0, boardSize()), change: (value) => (note) => ({ ...note, size: textSizeFor(value) }) },
+  [OPACITY_SLIDER]: { name: 'opacity', shown: 'opacityShown', label: OPACITY_LABEL, range: OPACITY_RANGE, read: readOpacity, panelRange: () => OPACITY_RANGE, fromPanel: readOpacity, change: (value) => (note) => ({ ...note, opacity: value }) }
 }
 
 /** @param {import('./types.js').Deps} deps */
@@ -101,18 +102,18 @@ export function createLooks ({ boardNotes, presets, savedData, state, parts }) {
   }
   const panelValues = () => {
     const notes = targetNotes()
-    return notes ? panelLooks(notes) : { color: state.color, width: state.look.width, opacity: state.look.opacity }
+    return notes ? panelLooks(notes) : { color: state.color, width: newNoteWidth(state.look.width, boardSize()), opacity: state.look.opacity }
   }
-  // A width the panel shows for a note is that note's, scaled to this grid; the next note's is saved in 9x9 units.
+  // A width the panel shows is on this grid; the next note's is saved in 9x9 units, which a tiny size on a small grid does not go below.
   /**
    * @param {string} name
    * @param {number} value
    */
-  const setNextLook = (name, value) => setLook(name, name === 'width' && targetNotes() ? readWidth(nextNoteWidth(value, boardSize())) : value)
+  const setNextLook = (name, value) => setLook(name, name === 'width' ? readWidth(nextNoteWidth(value, boardSize())) : value)
   /** @param {HTMLInputElement} input */
   function slideLook (input) {
-    const { name, read, change } = SLIDER_LOOKS[input.id]
-    const value = read(Number(input.value))
+    const { name, fromPanel, change } = SLIDER_LOOKS[input.id]
+    const value = fromPanel(Number(input.value))
     applyLook(change(value), () => setNextLook(name, value), true)
   }
   /**
@@ -122,13 +123,13 @@ export function createLooks ({ boardNotes, presets, savedData, state, parts }) {
   function stepSize (direction, steps = 1) {
     // One change, one save and one redraw for all the steps. The next note takes the first note's new size, as the panel shows it.
     let next = panelValues().width
-    for (let i = 0; i < steps; i++) next = sizeStep(next, direction)
+    for (let i = 0; i < steps; i++) next = sizeStep(next, direction, boardSize())
     /** @type {NoteChange} */
     const stepped = (note) => {
-      for (let i = 0; i < steps; i++) note = steppedNote(note, direction)
+      for (let i = 0; i < steps; i++) note = steppedNote(note, direction, boardSize())
       return note
     }
-    applyLook(stepped, () => setNextLook('width', readWidth(next)), true)
+    applyLook(stepped, () => setNextLook('width', next), true)
     parts.panel.showPanelValues()
   }
 

@@ -1,6 +1,5 @@
 import { penMarkPoint } from '../../lib/pen-marks.js'
 import { GRID_LABELS_FRAME_ID } from '../../lib/grid-labels-marks.js'
-import { GROUP_ID } from './names.js'
 
 /** @typedef {{ rows: number, cols: number }} Grid */
 /** @typedef {{ row: number, col: number }} Cell */

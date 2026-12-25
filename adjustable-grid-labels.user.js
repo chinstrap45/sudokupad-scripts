@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Adjustable Grid Labels
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.8.104
+// @version      0.8.105
 // @author       ChinStrap
 // @description  Row and column numbers around the grid. You pick which cell is row 1, column 1, which helps when a puzzle has an outer ring.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/adjustable-grid-labels.html
@@ -1700,17 +1700,6 @@ ${stack}`;
   var GRID_LABELS_BAND_CLASS = `${GRID_LABELS_CLASS_PREFIX}band`;
   var GRID_LABELS_NAME_CLASS = `${GRID_LABELS_CLASS_PREFIX}name`;
 
-  // src/adjustable-grid-labels/names.js
-  var SCRIPT_NAME = "Adjustable Grid Labels";
-  var CLASS_PREFIX = GRID_LABELS_CLASS_PREFIX;
-  var STYLE_ID = `${CLASS_PREFIX}style`;
-  var GROUP_ID = GRID_LABELS_GROUP_ID;
-  var R1C1_ROW_ATTR = "data-r1c1-row";
-  var R1C1_COL_ATTR = "data-r1c1-col";
-  var SUDOKUPAD_LABELS_ID = "labels-rowcol";
-  var SOLVER_LAYER_IDS = ["cell-highlights", "cell-errors", "cell-pen", "cell-pencilmarks", "cell-candidates", "cell-values"];
-  var SVG_NS = "http://www.w3.org/2000/svg";
-
   // src/adjustable-grid-labels/labels.js
   var labelOf = (index, first) => index - first + 1;
   var isCell = (pair) => Array.isArray(pair) && pair.length === 2 && pair.every(Number.isInteger);
@@ -1870,6 +1859,17 @@ ${stack}`;
     const col = Math.floor(x / cellSize);
     return row >= 0 && row < rows && col >= 0 && col < cols ? { row, col } : null;
   }
+
+  // src/adjustable-grid-labels/names.js
+  var SCRIPT_NAME = "Adjustable Grid Labels";
+  var CLASS_PREFIX = GRID_LABELS_CLASS_PREFIX;
+  var STYLE_ID = `${CLASS_PREFIX}style`;
+  var GROUP_ID = GRID_LABELS_GROUP_ID;
+  var R1C1_ROW_ATTR = "data-r1c1-row";
+  var R1C1_COL_ATTR = "data-r1c1-col";
+  var SUDOKUPAD_LABELS_ID = "labels-rowcol";
+  var SOLVER_LAYER_IDS = ["cell-highlights", "cell-errors", "cell-pen", "cell-pencilmarks", "cell-candidates", "cell-values"];
+  var SVG_NS = "http://www.w3.org/2000/svg";
 
   // src/adjustable-grid-labels/board.js
   function darkPage() {
@@ -2821,7 +2821,7 @@ ${stack}`;
   }
 
   // src/adjustable-grid-labels/adjustable-grid-labels.js
-  var VERSION = "0.8.104";
+  var VERSION = "0.8.105";
   var SCRIPT_ID = "adjustable-grid-labels";
   var pageSkips = {};
   var FEATURES = {

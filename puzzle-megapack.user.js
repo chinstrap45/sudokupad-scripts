@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         ChinStrap's Puzzle Megapack
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.1.35
+// @version      0.1.37
 // @author       ChinStrap
 // @description  Every ChinStrap script for SudokuPad, Logic Masters and Penpa+ in one install.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/
@@ -1676,17 +1676,6 @@ ${stack}`;
   var GRID_LABELS_NAME_CLASS = `${GRID_LABELS_CLASS_PREFIX}name`;
   var GRID_LABELS_SELECTION_CLASSES = [GRID_LABELS_BAND_CLASS, GRID_LABELS_NAME_CLASS];
 
-  // src/adjustable-grid-labels/names.js
-  var SCRIPT_NAME = "Adjustable Grid Labels";
-  var CLASS_PREFIX = GRID_LABELS_CLASS_PREFIX;
-  var STYLE_ID = `${CLASS_PREFIX}style`;
-  var GROUP_ID = GRID_LABELS_GROUP_ID;
-  var R1C1_ROW_ATTR = "data-r1c1-row";
-  var R1C1_COL_ATTR = "data-r1c1-col";
-  var SUDOKUPAD_LABELS_ID = "labels-rowcol";
-  var SOLVER_LAYER_IDS = ["cell-highlights", "cell-errors", "cell-pen", "cell-pencilmarks", "cell-candidates", "cell-values"];
-  var SVG_NS = "http://www.w3.org/2000/svg";
-
   // src/adjustable-grid-labels/labels.js
   var labelOf = (index, first) => index - first + 1;
   var isCell = (pair) => Array.isArray(pair) && pair.length === 2 && pair.every(Number.isInteger);
@@ -1846,6 +1835,17 @@ ${stack}`;
     const col = Math.floor(x / cellSize);
     return row >= 0 && row < rows && col >= 0 && col < cols ? { row, col } : null;
   }
+
+  // src/adjustable-grid-labels/names.js
+  var SCRIPT_NAME = "Adjustable Grid Labels";
+  var CLASS_PREFIX = GRID_LABELS_CLASS_PREFIX;
+  var STYLE_ID = `${CLASS_PREFIX}style`;
+  var GROUP_ID = GRID_LABELS_GROUP_ID;
+  var R1C1_ROW_ATTR = "data-r1c1-row";
+  var R1C1_COL_ATTR = "data-r1c1-col";
+  var SUDOKUPAD_LABELS_ID = "labels-rowcol";
+  var SOLVER_LAYER_IDS = ["cell-highlights", "cell-errors", "cell-pen", "cell-pencilmarks", "cell-candidates", "cell-values"];
+  var SVG_NS = "http://www.w3.org/2000/svg";
 
   // src/adjustable-grid-labels/board.js
   function darkPage() {
@@ -2794,7 +2794,7 @@ ${stack}`;
   }
 
   // src/adjustable-grid-labels/adjustable-grid-labels.js
-  var VERSION = "0.8.104";
+  var VERSION = "0.8.105";
   var SCRIPT_ID = "adjustable-grid-labels";
   var pageSkips = {};
   var FEATURES = {
@@ -10732,16 +10732,24 @@ ${editor} .${prefix}divider { margin-left: 0; }
   var TEXT_SIZE_PER_WIDTH = 2;
   var TEXT_SIZE_BASE = 8;
   var textSizeFor = (width) => TEXT_SIZE_PER_WIDTH * width + TEXT_SIZE_BASE;
-  var sizeStep = (width, direction) => steppedSlider(WIDTH_RANGE, width, direction);
   var REFERENCE_GRID = 9;
-  var gridScaledWidth = (width, ratio) => {
-    const stepped = Math.round(widthFor(textSizeFor(width) * ratio) / WIDTH_STEP) * WIDTH_STEP;
-    return Math.min(MAX_WIDTH, Math.max(MIN_WIDTH, stepped));
-  };
   var gridRatio = (gridSize) => (gridSize > 0 ? gridSize : REFERENCE_GRID) / REFERENCE_GRID;
-  var newNoteWidth = (width, gridSize) => gridScaledWidth(width, gridRatio(gridSize));
-  var nextNoteWidth = (noteWidth, gridSize) => gridScaledWidth(noteWidth, 1 / gridRatio(gridSize));
-  var steppedNote = (note, direction) => ({ ...note, size: textSizeFor(sizeStep(widthFor(note.size), direction)) });
+  var exact = (value) => Math.round(value * 1e6) / 1e6;
+  function widthRange(gridSize) {
+    const ratio = gridRatio(gridSize);
+    const step = WIDTH_STEP * Math.min(1, ratio);
+    const min = ratio < 1 ? widthFor(textSizeFor(MIN_WIDTH) * ratio) : MIN_WIDTH;
+    const largest = ratio > 1 ? widthFor(textSizeFor(MAX_WIDTH) * ratio) : MAX_WIDTH;
+    return { min: exact(min), max: exact(min + Math.floor((largest - min) / step + 1e-9) * step), step: exact(step) };
+  }
+  var sizeStep = (width, direction, gridSize = REFERENCE_GRID) => exact(steppedSlider(widthRange(gridSize), width, direction));
+  function snapped({ min, max, step }, width) {
+    return Math.min(max, Math.max(min, exact(min + Math.round((width - min) / step) * step)));
+  }
+  var gridScaledWidth = (width, ratio, gridSize) => snapped(widthRange(gridSize), widthFor(textSizeFor(width) * ratio));
+  var newNoteWidth = (width, gridSize) => gridScaledWidth(width, gridRatio(gridSize), gridSize);
+  var nextNoteWidth = (noteWidth, gridSize) => gridScaledWidth(noteWidth, 1 / gridRatio(gridSize), REFERENCE_GRID);
+  var steppedNote = (note, direction, gridSize) => ({ ...note, size: textSizeFor(sizeStep(widthFor(note.size), direction, gridSize)) });
   var widthFor = (size) => (size - TEXT_SIZE_BASE) / TEXT_SIZE_PER_WIDTH;
   var noteOpacityPercent = (note) => note.opacity ?? DEFAULT_OPACITY;
   var noteOpacity = (note) => noteOpacityPercent(note) / 100;
@@ -11545,8 +11553,8 @@ ${editor} .${prefix}divider { margin-left: 0; }
 
   // src/text-anywhere/looks.js
   var SLIDER_LOOKS = {
-    [SIZE_SLIDER]: { name: "width", shown: "sizeShown", label: SIZE_LABEL, range: WIDTH_RANGE, read: readWidth, change: (value) => (note) => ({ ...note, size: textSizeFor(value) }) },
-    [OPACITY_SLIDER2]: { name: "opacity", shown: "opacityShown", label: OPACITY_LABEL2, range: OPACITY_RANGE, read: readOpacity, change: (value) => (note) => ({ ...note, opacity: value }) }
+    [SIZE_SLIDER]: { name: "width", shown: "sizeShown", label: SIZE_LABEL, range: WIDTH_RANGE, read: readWidth, panelRange: () => widthRange(boardSize()), fromPanel: (value) => sizeStep(value, 0, boardSize()), change: (value) => (note) => ({ ...note, size: textSizeFor(value) }) },
+    [OPACITY_SLIDER2]: { name: "opacity", shown: "opacityShown", label: OPACITY_LABEL2, range: OPACITY_RANGE, read: readOpacity, panelRange: () => OPACITY_RANGE, fromPanel: readOpacity, change: (value) => (note) => ({ ...note, opacity: value }) }
   };
   function createLooks({ boardNotes, presets, savedData, state, parts }) {
     function changeOpen(change) {
@@ -11615,22 +11623,22 @@ ${editor} .${prefix}divider { margin-left: 0; }
     }
     const panelValues = () => {
       const notes = targetNotes();
-      return notes ? panelLooks(notes) : { color: state.color, width: state.look.width, opacity: state.look.opacity };
+      return notes ? panelLooks(notes) : { color: state.color, width: newNoteWidth(state.look.width, boardSize()), opacity: state.look.opacity };
     };
-    const setNextLook = (name, value) => setLook(name, name === "width" && targetNotes() ? readWidth(nextNoteWidth(value, boardSize())) : value);
+    const setNextLook = (name, value) => setLook(name, name === "width" ? readWidth(nextNoteWidth(value, boardSize())) : value);
     function slideLook(input) {
-      const { name, read, change } = SLIDER_LOOKS[input.id];
-      const value = read(Number(input.value));
+      const { name, fromPanel, change } = SLIDER_LOOKS[input.id];
+      const value = fromPanel(Number(input.value));
       applyLook(change(value), () => setNextLook(name, value), true);
     }
     function stepSize(direction, steps = 1) {
       let next = panelValues().width;
-      for (let i = 0; i < steps; i++) next = sizeStep(next, direction);
+      for (let i = 0; i < steps; i++) next = sizeStep(next, direction, boardSize());
       const stepped = (note) => {
-        for (let i = 0; i < steps; i++) note = steppedNote(note, direction);
+        for (let i = 0; i < steps; i++) note = steppedNote(note, direction, boardSize());
         return note;
       };
-      applyLook(stepped, () => setNextLook("width", readWidth(next)), true);
+      applyLook(stepped, () => setNextLook("width", next), true);
       parts.panel.showPanelValues();
     }
     return { showBoxes, showColors, startingColors, applyPasted, setLook, keepStartingColors, saveColors: saveColors2, firstColors, backgroundShown, slideLook, pressBackground, panelValues, stepSize, pickColor };
@@ -11811,7 +11819,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
       button.setAttribute("aria-label", label);
       button.setAttribute("aria-pressed", shown === null ? "mixed" : String(shown));
     }
-    const sliderRowsMarkup = () => Object.entries(SLIDER_LOOKS).map(([id, { name, shown, label, range }]) => sliderRowMarkup(SLIDER_ROW_CLASS, state.look[shown], { id, label, range, value: state.look[name] })).join("");
+    const sliderRowsMarkup = () => Object.entries(SLIDER_LOOKS).map(([id, { name, shown, label, panelRange }]) => sliderRowMarkup(SLIDER_ROW_CLASS, state.look[shown], { id, label, range: panelRange(), value: parts.looks.panelValues()[name] })).join("");
     function showSliderRows() {
       const sliderRows = document.querySelector(`.${SLIDER_ROWS_CLASS}`);
       if (sliderRows) sliderRows.innerHTML = sliderRowsMarkup();
@@ -11868,6 +11876,8 @@ ${editor} .${prefix}divider { margin-left: 0; }
           /** @type {HTMLInputElement} */
           document.getElementById(SIZE_SLIDER)
         );
+        const { min, max, step } = SLIDER_LOOKS[SIZE_SLIDER].panelRange();
+        Object.assign(slider2, { min: String(min), max: String(max), step: String(step) });
         slider2.value = String(looks.width);
       }
       if (state.look.opacityShown) {
@@ -13402,7 +13412,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
   }
 
   // src/text-anywhere/text-anywhere.js
-  var VERSION7 = "0.46.230";
+  var VERSION7 = "0.46.231";
   var pageSkips2 = {};
   var BOARD = { "Framework.getApp": "function", "Framework.app.svgRenderer.getElem": "function", "Framework.app.puzzle": "object", "app.puzzle.on": "function", "app.on": "function" };
   var FEATURES7 = {
@@ -14905,7 +14915,7 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS}`, halo, options[HALO_STRENGTH])}${haloW
   }
 
   // src/puzzle-megapack/puzzle-megapack.js
-  var MEGAPACK_VERSION = "0.1.35";
+  var MEGAPACK_VERSION = "0.1.37";
   var MEGAPACK_NAME = "ChinStrap's Puzzle Megapack";
   var MEGAPACK_ID = "puzzle-megapack";
   setMegapack({ script: MEGAPACK_ID, name: MEGAPACK_NAME, version: MEGAPACK_VERSION });
