@@ -61,7 +61,8 @@ folder (`docs/research/setter-hints/`, `docs/research/sudokumaker/`). Paths belo
 - `docs/research/large-puzzle-ui-right-drag.md` — SudokuPad's "Test Large Puzzle UI" takes the right-button drag (2026-11-07). Why
   no feature relies on a right-drag (ruled; `AGENTS.md`).
 - `docs/research/large-puzzle-speed.md` — What makes SudokuPad slow on very large puzzles (2026-12-23). Verdict: the conflict check, repeated for
-  every saved move on a reload, and the repainting of every mark; a script can fix both. Also what our own scripts add (#1924 to #1928).
+  every saved move on a reload, and the repainting of every mark; a script can fix both. Also what our own scripts add (#1924 to #1928),
+  and the times of 2026-12-25 in Chrome on Windows: with Large Puzzle Tools a nearly finished board opens in seconds, not 6 minutes, and all nine scripts together slow it (#2110).
 - `docs/research/sudokupad-row-col-labels.md` — SudokuPad's Show Row/Col Labels (2026-11-28). What it draws, which cell it
   calls 1 (`getMinMaxRC`), and the Penpa UI's four-sided labels; read for Adjustable Grid Labels (#1264), then run live for #1266:
   label 1, the labels' color and margin, a script's own group through a puzzle load, and the rule that hides them; also that fog's

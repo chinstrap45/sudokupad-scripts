@@ -62,6 +62,31 @@
     <li><strong>A minimap when zoomed in</strong> <p>A small picture of the whole board, in a corner of the window, with a box round the part you see. Press it to move the board there. You choose the corner and the size, or switch it off, in the dialog.</p></li>
   </ul>
 
+  <h2>How long things take</h2>
+  <p>How long you wait for each on a nearly finished board. 1,000 ms is one second.</p>
+  <table class="timings">
+    <thead>
+      <tr><td></td><th scope="col">SudokuPad alone</th><th scope="col">With Large Puzzle Tools</th></tr>
+    </thead>
+    <tbody>
+      <tr><th scope="rowgroup" colspan="3">About 5,000 cells</th></tr>
+      <tr><th scope="row">Opening a saved puzzle</th><td>about 6 minutes</td><td>about 2.5 seconds</td></tr>
+      <tr><th scope="row">A mark</th><td>125 ms</td><td>40 ms</td></tr>
+      <tr><th scope="row">A digit</th><td>120 ms</td><td>50 ms</td></tr>
+      <tr><th scope="row">Undo</th><td>90 ms</td><td>60 ms</td></tr>
+      <tr><th scope="row">Dragging over a cell</th><td>30 ms</td><td>25 ms</td></tr>
+    </tbody>
+    <tbody>
+      <tr><th scope="rowgroup" colspan="3">2,500 cells</th></tr>
+      <tr><th scope="row">Opening a saved puzzle</th><td>about 6.5 seconds</td><td>about 2 seconds</td></tr>
+      <tr><th scope="row">A mark</th><td>35 ms</td><td>20 ms</td></tr>
+      <tr><th scope="row">A digit</th><td>40 ms</td><td>25 ms</td></tr>
+      <tr><th scope="row">Undo</th><td>30 ms</td><td>20 ms</td></tr>
+      <tr><th scope="row">Dragging over a cell</th><td>10 ms</td><td>10 ms</td></tr>
+    </tbody>
+  </table>
+  <p class="timings-note">Timed on December 25, 2026 in Chrome on a desktop computer, with the whole board in the window and no other script on: the middle of two rounds.</p>
+
   <h2>Good to know</h2>
   <ul class="notes">
     <li>Its settings dialog says when Test Large Puzzle UI is off, and holds the Speed fixes switch and the minimap's switch, corner and size.</li>

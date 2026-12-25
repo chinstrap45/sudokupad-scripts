@@ -32,6 +32,8 @@ interface Window {
   __draws: number
   __mend: () => void
   __restore: () => void
+  __restored?: number
+  __wait: Promise<number>
   firstRowHeights: number[]
   __added: string[]
   __backAt: number
@@ -58,11 +60,13 @@ interface Window {
   __leakedMousedowns: number
   __lookups: number
   __maxWritesPerFrame: number
+  __marked: () => number
   __menuListener: (event: Event) => void
   __menuLog: boolean[]
   __menuLogged: boolean
   __menuPrevented: boolean[]
   __move: (point: number[], buttons: number) => void
+  __next: (type: string) => Promise<number>
   __noteMeasures: number
   __notesBefore: Element[]
   __palette: any

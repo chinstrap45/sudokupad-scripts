@@ -113,7 +113,7 @@ export async function pictureOf (p, { path, selector, keepDialog }) {
 // The welcome bar's saved key ends so, read from the shared module so a test cannot drift from it.
 const WELCOME_BAR_SUFFIX = /const WELCOME_BAR_SUFFIX = '([^']+)'/.exec(readFileSync(new URL('../lib/welcome-bar.js', import.meta.url), 'utf8'))[1]
 // Every script that copies the bar in; a script's id is its file's name.
-const WELCOME_BAR_KEYS = welcomeBarScripts().map((file) => `svencodes_${file.replace('.user.js', '')}${WELCOME_BAR_SUFFIX}`)
+export const WELCOME_BAR_KEYS = welcomeBarScripts().map((file) => `svencodes_${file.replace('.user.js', '')}${WELCOME_BAR_SUFFIX}`)
 
 // Plants each welcome bar as answered on every later load of `p`, so a check meets a settled install and no bar lies over the page.
 /** @param {Page} p */

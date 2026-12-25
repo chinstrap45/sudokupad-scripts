@@ -153,3 +153,108 @@ dismissed, headless Chromium, one run each. Main-thread time, with what the time
 - Nothing else stood out: idle, selecting, digits, colors, undo, redo, dragging and panning were within noise of Large Puzzle Tools alone.
 
 Not covered: Firefox, the pen tool's own strokes with its panel open, an open Text Anywhere or Auto Color Cells panel, and the other two sites' scripts.
+
+## The nine scripts in Chrome on Windows (2026-12-25)
+
+Question: how slow is a large, well filled board on Chris's screen, and what do the scripts change? Verdict: with Large Puzzle Tools alone a saved puzzle opens in 2 to 3 s, where SudokuPad alone takes 6 minutes
+for the nearly finished Quilt, and on that board a mark, a digit and an undo take less time. With all nine scripts the nearly finished Quilt is slower than SudokuPad alone at every step but opening (#2110).
+
+A visible Chrome 159 with a throwaway profile, real mouse and key input, UI Tweaks' halo at size 8 and strength 70. A cell holds the median of each of the two rounds, first / second, and "–" is not timed. A wait
+runs from the event to two frames later; opening, to Start Puzzle being pressable and the marks being in. How to take figures like these: `docs/agents/large-puzzle-timing.md`.
+
+**Compare the four sets inside one table.** The two stages were taken with different scripts: half solved (13:52 to 14:52 UTC) with those from before that day's speed fixes, nearly finished (17:06 to 17:43 UTC) with
+the fixes of #2099's branch and before.
+
+### Half solved
+
+The Quilt, 4,941 cells, 1,500 of them marked:
+
+| Step | No scripts | Only Large Puzzle Tools | All but Large Puzzle Tools | All |
+| --- | --- | --- | --- | --- |
+| opening, s | 84.5 / 95.2 | 1.6 / 1.9 | 126.3 / 137.6 | 25.7 / 29.6 |
+| select, whole board, ms | 27 / 34 | 28 / 28 | 427 / 403 | 109 / 150 |
+| drag, whole board, ms | 13 / 19 | 9 / 9 | 361 / 362 | 44 / 47 |
+| mark, whole board, ms | 57 / 64 | 8 / 9 | 457 / 447 | 156 / 177 |
+| digit, whole board, ms | 61 / 64 | 14 / 17 | 438 / 501 | 136 / 152 |
+| undo, whole board, ms | 55 / 58 | 17 / 20 | 461 / 556 | 136 / 160 |
+| select, zoomed in, ms | 27 / 33 | 30 / 32 | 457 / 445 | 99 / 171 |
+| drag, zoomed in, ms | 12 / 13 | 6 / 7 | 366 / 356 | 41 / 53 |
+| mark, zoomed in, ms | 53 / 60 | 9 / 10 | 490 / 515 | 139 / 189 |
+| digit, zoomed in, ms | 55 / 67 | 15 / 14 | 477 / 505 | 98 / 114 |
+| undo, zoomed in, ms | 51 / 69 | 24 / 25 | 488 / 514 | 115 / 170 |
+| zoom in, a notch, ms | 8 / 8 | 7 / 7 | 45 / 62 | 7 / 7 |
+| zoom in, the slowest notch, ms | 22 / 11 | 3137 / 23 | 98 / 128 | 65212 / 73150 |
+| pan, ms | 3 / 4 | 4 / 5 | 56 / 71 | 4 / 5 |
+| zoom out, a notch, ms | 7 / 8 | 8 / 8 | 48 / 242 | 6 / 7 |
+
+Sudokuvania 2, 2,500 cells, 1,500 of them marked:
+
+| Step | No scripts | Only Large Puzzle Tools | All but Large Puzzle Tools | All |
+| --- | --- | --- | --- | --- |
+| opening, s | 5.1 / 4.7 | 2.0 / 2.3 | 90.8 / 91.6 | 62.4 / 60.9 |
+| select, whole board, ms | 23 / 26 | 23 / 20 | – / – | 101 / 100 |
+| drag, whole board, ms | 14 / 13 | 11 / 10 | – / – | 49 / 48 |
+| mark, whole board, ms | 27 / 29 | 15 / 12 | – / – | 183 / 186 |
+| digit, whole board, ms | 31 / 31 | 25 / 18 | – / – | 177 / 188 |
+| undo, whole board, ms | 26 / 27 | 18 / 23 | – / – | 172 / 178 |
+| select, zoomed in, ms | 17 / 20 | 19 / 19 | – / – | 118 / 109 |
+| drag, zoomed in, ms | 11 / 16 | 10 / 10 | – / – | 51 / 51 |
+| mark, zoomed in, ms | 15 / 26 | 9 / 20 | – / – | 218 / 153 |
+| digit, zoomed in, ms | 15 / 31 | 23 / 26 | – / – | 678 / 643 |
+| undo, zoomed in, ms | 22 / 24 | 22 / 22 | – / – | 240 / 172 |
+| zoom in, a notch, ms | 8 / 8 | 8 / 8 | – / – | 47 / 31 |
+| zoom in, the slowest notch, ms | 51 / 37 | 157 / 218 | – / – | 1125 / 955 |
+| pan, ms | 3 / 4 | 5 / 5 | – / – | 7 / 8 |
+| zoom out, a notch, ms | 7 / 8 | 7 / 8 | – / – | 33 / 28 |
+
+### Nearly finished
+
+The Quilt, 4,941 cells, 3,240 marked, 2,430 digits entered:
+
+| Step | No scripts | Only Large Puzzle Tools | All |
+| --- | --- | --- | --- |
+| opening, s | 357.4 / 369.3 | 2.3 / 2.9 | 18.5 / 18.8 |
+| select, whole board, ms | 45 / 44 | 46 / 50 | 784 / 836 |
+| drag, whole board, ms | 30 / 27 | 23 / 25 | 641 / 748 |
+| mark, whole board, ms | 138 / 114 | 37 / 43 | 732 / 767 |
+| digit, whole board, ms | 127 / 115 | 46 / 52 | 808 / 744 |
+| undo, whole board, ms | 114 / 70 | 53 / 63 | 757 / 760 |
+| select, zoomed in, ms | 50 / 35 | 48 / 50 | 664 / 734 |
+| drag, zoomed in, ms | 19 / 16 | 16 / 20 | 604 / 681 |
+| mark, zoomed in, ms | 115 / 96 | 37 / 54 | 706 / 677 |
+| digit, zoomed in, ms | 122 / 108 | 90 / 58 | 808 / 806 |
+| undo, zoomed in, ms | 117 / 92 | 54 / 52 | 913 / 968 |
+| zoom in, a notch, ms | 9 / 7 | 8 / 8 | 32 / 47 |
+| zoom in, the slowest notch, ms | 73 / 8 | 167 / 230 | 554 / 673 |
+| pan, ms | 6 / 4 | 5 / 4 | 19 / 20 |
+| zoom out, a notch, ms | 9 / 8 | 8 / 8 | 59 / 47 |
+
+Sudokuvania 2, 2,500 cells, 1,376 marked, 1,032 digits entered:
+
+| Step | No scripts | Only Large Puzzle Tools | All but Large Puzzle Tools | All |
+| --- | --- | --- | --- | --- |
+| opening, s | 7.0 / 6.5 | 1.7 / 2.3 | 27.0 / 18.6 | 9.6 / 8.7 |
+| select, whole board, ms | 21 / 18 | 19 / 19 | 41 / 27 | 30 / 24 |
+| drag, whole board, ms | 10 / 10 | 9 / 9 | 20 / 16 | 18 / 13 |
+| mark, whole board, ms | 38 / 36 | 22 / 21 | 89 / 84 | 25 / 34 |
+| digit, whole board, ms | 39 / 38 | 28 / 26 | 100 / 83 | 48 / 46 |
+| undo, whole board, ms | 32 / 33 | 22 / 20 | 74 / 56 | 33 / 34 |
+| select, zoomed in, ms | 18 / 14 | 27 / 15 | 91 / 42 | 89 / 59 |
+| drag, zoomed in, ms | 14 / 11 | 29 / 10 | 60 / 46 | 75 / 37 |
+| mark, zoomed in, ms | 39 / 35 | 46 / 37 | 83 / 73 | 125 / 72 |
+| digit, zoomed in, ms | 43 / 38 | 56 / 56 | 100 / 94 | 108 / 97 |
+| undo, zoomed in, ms | 42 / 29 | 27 / 28 | 82 / 73 | 91 / 57 |
+| zoom in, a notch, ms | 9 / 8 | 10 / 15 | 67 / 42 | 51 / 50 |
+| zoom in, the slowest notch, ms | 79 / 58 | 226 / 181 | 159 / 56 | 429 / 388 |
+| pan, ms | 4 / 4 | 4 / 4 | 41 / 18 | 57 / 29 |
+| zoom out, a notch, ms | 9 / 7 | 14 / 8 | 34 / 30 | 55 / 45 |
+
+### What to know about these figures
+
+- **Not timed:** all but Large Puzzle Tools on the nearly finished Quilt, where the page stopped answering for 13 minutes; and that set's steps on the half solved Sudokuvania 2, where clicks did not register in either
+  round (no `mousedown` within 30 s).
+- **Another program ran on the machine** from 17:12:58 to 17:22:46 and from 17:28:12 to 17:31:15 UTC, all of it during the nearly finished Quilt. It covers both rounds of Large Puzzle Tools alone, round 1 of all nine, the first 99 s of
+  round 2 of all nine (its opening and first steps), the last 16 s of round 1 of no scripts, and 183 s of the opening in round 2 of no scripts. Nothing on Sudokuvania 2 is covered.
+- **Zoomed in, Large Puzzle Tools does not help on the nearly finished Sudokuvania 2:** a digit took 56 ms in both rounds against 43 and 38 with no scripts, a mark 46 and 37 against 39 and 35. Cause not looked for.
+- **One early notch of zooming in is slow with Large Puzzle Tools:** 157 to 230 ms in most rounds, 3.1 s once, and 65 and 73 s with all nine on the half solved Quilt, before the halo fixes. Probably the map being drawn; not checked.
+- **All nine opened the half solved Sudokuvania 2 more slowly (61 s) than the Quilt (26 and 30 s)**, though it has half the cells. Cause not looked for.
