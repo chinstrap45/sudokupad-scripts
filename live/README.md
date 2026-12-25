@@ -41,8 +41,7 @@ npm run test:live:changed -- [--changed <ref>] [--list]
 `<ref>` is `origin/dev` when left out. `--list` prints the files and runs none. A change to what a script does on purpose also
 changes the live tests that check the old behavior: find them by searching `live/`, or read them off the red CI run.
 
-GitHub runs `npm run test:fuzz:smoke` (§ The fuzz run) on a pull request that changes the harness or what it runs on (§ The
-pull-request fuzz smoke); it is no merge gate (`AGENTS.md` § End-to-end seam).
+No pull request runs the fuzz or its smoke test: the nightly runs the smoke before the fuzz (§ The nightly fuzz).
 
 ## Opening SudokuPad
 
@@ -409,6 +408,10 @@ what it finds, on GitHub Actions in its own workflow (`.github/workflows/fuzz.ym
 `workflow_dispatch` runs it by hand). It is a workflow of its own, not a job of `watch.yml`, so 30 minutes of fuzzing never holds
 up the watch and the two keep separate concurrency groups.
 
+- **The smoke test runs first** (#2017). `npm run test:fuzz:smoke` (§ The fuzz run) runs before the fuzz, on every run, a skipped night included, so a broken harness shows within a day.
+  A red smoke files one `bug` and `needs-info` issue, "Fuzz smoke fails: the fuzz harness is broken", once while it is open, and the fuzz runs anyway. The smoke has 20 minutes and the fuzz 50, inside the job's 75.
+  No pull request runs either (a pull request's `test` check has the harness's unit tests on a fake page). SudokuPad is recorded fresh on every run (#1114), as the watch's is: a runner starts with no recording
+  (`live/cache.mjs` records one, § The recording), and nothing is kept between runs.
 - **A night with nothing changed is skipped** (#1750). A scheduled run first reads the commit of the last run of `fuzz.yml` that ended
   green on `dev` (`unchangedSince`). If no SudokuPad script, its `src/` folder, `lib/`, `live/fuzz/` or a file the fuzz imports changed
   between that commit and the head, it writes `skipped: nothing changed since <sha>` to the job summary, hunts not at all and exits
@@ -473,28 +476,6 @@ four parts (`--shard`), all under `busy-start` with fixed seeds (723 for the mut
 tables in the run's summary and compares with the last score: a lower caught share of the fuzzed mutants (caught and missed), or planted-bug catches under half of the hunts (the "below 30 of 60" of #1749),
 files one `bug` and `needs-info` issue, "Fuzz score dropped", or comments on it while it is open. The history is the comments of the closed issue "Fuzz score history";
 only the workflow's own are read. A part that did not finish records nothing and files "Fuzz score did not run". Dispatch it on `dev`: it records whatever ref it runs on.
-
-## The pull-request fuzz smoke
-
-`.github/workflows/fuzz-pr.yml` (#724, #1747) runs `npm run test:fuzz:smoke` on a `pull_request` whose paths are `live/fuzz/`, a live
-module or `script-registry.js` that the fuzz imports from outside it (`live/session.mjs`, `live/page.mjs` and the rest;
-`test/workflows.test.js` follows the fuzz's imports and fails on one the paths miss), `userscript-header.js`, `package-lock.json` (a new
-Playwright is a new Chromium), the setup action or the workflow itself. The harness's own unit tests run on a fake page, and the smoke
-is its test on the real one.
-No pull request runs the fuzz hunt: in 200 runs it caught no bug a pull request brought, and its real failures were bugs already on
-`dev` that the nightly also found (`docs/research/tooling/test-cost-1740.md`). A change to a script or `lib/` alone starts nothing
-here: they are the code under test, not the harness.
-
-- **It is advisory** (#1030). `dev` has no branch protection, so it is no required check: a red run is read, not waited on. It comments
-  nothing and files no issue.
-- **A push to the pull request cancels the run on the old head.**
-- **SudokuPad is recorded fresh on every run, here and in the nightly fuzz** (#1114). A runner starts with no recording
-  (`live/cache.mjs` records one when none exists, § The recording), and neither fuzz workflow keeps it between runs (no Actions
-  cache, no artifact). CI's `live` job starts the same way, and the watch
-  sets `LIVE_REFRESH=1`, so all four read whatever sudokupad.app serves
-  that minute. Restoring one recording across runs would mean a cache keyed on SudokuPad's version, which the watch deliberately
-  avoids (`?v=` may not move when its assets do). So **a SudokuPad change can fail a pull request's smoke or live files** with no change of the
-  pull request's own.
 
 ## The daily watch
 

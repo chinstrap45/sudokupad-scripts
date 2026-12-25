@@ -16,7 +16,7 @@ const WORKFLOWS = {
     'Watch did not run in Chrome: the live suite could not be checked', 'Tampermonkey test fails in Chrome: a script does not install or run in real Tampermonkey',
     'Watch did not run in Firefox: the live suite could not be checked', 'Tampermonkey test fails in Firefox: a script does not install or run in real Tampermonkey'
   ],
-  'fuzz.yml': ['Fuzz did not run: the nightly fuzz could not be checked'],
+  'fuzz.yml': ['Fuzz did not run: the nightly fuzz could not be checked', 'Fuzz smoke fails: the fuzz harness is broken'],
   'fuzz-score.yml': ['Fuzz score did not run: no score was recorded']
 }
 
@@ -177,7 +177,7 @@ describe('the setup action', () => {
     assert.deepEqual(asking, ['watch.yml watch-firefox'])
   })
 
-  const USERS = [['ci.yml', 'unit', false], ['ci.yml', 'live', true], ['fuzz-pr.yml', 'fuzz', true], ['fuzz.yml', 'fuzz', true]]
+  const USERS = [['ci.yml', 'unit', false], ['ci.yml', 'live', true], ['fuzz.yml', 'fuzz', true]]
   for (const [name, job, playwright] of USERS) {
     it(`${name} ${job} sets up through the action after its checkout, and repeats none of it${playwright ? ', asking for Chromium' : ', without Chromium'}`, () => {
       const yml = read(name)
@@ -268,59 +268,39 @@ describe('ci.yml (#1027)', () => {
   })
 })
 
-describe('fuzz-pr.yml: the fuzz smoke (#724, #1747)', () => {
-  const yml = read('fuzz-pr.yml')
-  const paths = () => section(yml, 'on').split('paths:\n')[1].split('\n').map((l) => /^ {6}- (.+)$/.exec(l)?.[1]).filter(Boolean)
-  const covered = (file) => paths().some((p) => p === file || (p.endsWith('/**') && file.startsWith(p.slice(0, -2))))
-
-  it('runs on pull requests only, and files no other trigger', () => {
-    assert.match(section(yml, 'on'), /^ {2}pull_request:\n {4}paths:\n/m)
-    assert.doesNotMatch(section(yml, 'on'), /^ {2}(push|schedule|workflow_dispatch):/m)
-  })
-
-  it('runs on a change to the fuzz harness or the lockfile (a new Playwright is a new Chromium)', () => {
-    for (const file of ['live/fuzz/fuzz.mjs', 'live/fuzz/fuzz.smoke.mjs', 'package-lock.json']) assert.ok(covered(file), file)
-  })
-
-  it('does not run on a change to a script or lib/ alone', () => {
-    for (const file of [...scriptFiles(), 'lib/sudokupad.js', 'src/dark-page/page-color.js']) assert.ok(!covered(file), file)
-  })
-
-  it('runs on a change to any harness module the fuzz imports from outside live/fuzz/, found by following its imports', async () => {
-    const { fuzzImports } = await import('../live/fuzz/imports.mjs')
-    // lib/, src/ and the scripts are the code under test, which starts no smoke.
-    const outside = [...fuzzImports()].filter((f) => !f.startsWith('live/fuzz/') && !f.startsWith('lib/') && !f.startsWith('src/') && !scriptFiles().includes(f))
-    for (const file of ['live/session.mjs', 'script-registry.js', 'live/puzzle-url.txt']) assert.ok(outside.includes(file), `the walk reached ${file}`)
-    for (const file of outside) assert.ok(covered(file), `${file} is imported by the fuzz and no path of fuzz-pr.yml covers it`)
-  })
-
-  it('runs the smoke test on every run it starts, and no Tampermonkey or live test', () => {
-    const smoke = stepWith(yml, 'run: npm run test:fuzz:smoke')
-    assert.doesNotMatch(smoke, /^ {8}if:/m)
-    assert.doesNotMatch(yml, /test:tampermonkey|test:live/)
-  })
-
-  it('is advisory: it files no issue and comments nothing, so its token only reads (#1030)', () => {
-    assert.match(yml, /^permissions:\n {2}contents: read\n\n/m)
-    assert.doesNotMatch(yml, /file-issue-once|gh issue|gh pr|gh api|: write/)
-  })
-
-  it('cancels a superseded run, since the run on the old head is worthless', () => {
-    assert.equal(cancelInProgress(yml), 'true')
-  })
-})
-
 describe('the pull-request workflows', () => {
-  it('none runs the fuzz hunt (#1747)', () => {
+  it('none runs the fuzz or its smoke test (#2017)', () => {
     const onPullRequest = workflowFiles.filter((f) => /^ {2}pull_request:/m.test(section(read(f), 'on')))
-    assert.ok(onPullRequest.includes('fuzz-pr.yml'))
+    assert.ok(onPullRequest.includes('ci.yml'))
     for (const name of onPullRequest) {
-      assert.doesNotMatch(read(name), /npm run test:fuzz(?!:smoke)|npm run fuzz:|live\/fuzz\/(run|nightly)\.mjs/, name)
+      assert.doesNotMatch(read(name), /npm run test:fuzz|npm run fuzz:|live\/fuzz\//, name)
     }
   })
 })
 
 describe('fuzz.yml: the nightly fuzz', () => {
+  const smokeThenFuzz = () => {
+    const all = steps(jobNamed(read('fuzz.yml'), 'fuzz'))
+    return { all, smoke: all.findIndex((s) => s.includes('run: npm run test:fuzz:smoke')), fuzz: all.findIndex((s) => s.includes('run: npm run fuzz:nightly')) }
+  }
+
+  it('runs the smoke test before the fuzz, and a red smoke neither stops the fuzz nor goes unreported (#2017)', () => {
+    const { all, smoke, fuzz } = smokeThenFuzz()
+    assert.ok(smoke > 0 && smoke < fuzz, 'the smoke test runs before the fuzz')
+    assert.match(all[smoke], /^ {8}continue-on-error: true$/m)
+    const filing = all.find((s) => s.includes("steps.smoke.outcome == 'failure'"))
+    assert.match(filing, /uses: \.\/\.github\/actions\/file-issue-once/)
+  })
+
+  it('keeps the job limit over the smoke test limit and the fuzz limit together (#2017)', async () => {
+    const { FUZZ_TIMEOUT_MS } = await import('../live/fuzz/nightly.mjs')
+    const { all, smoke } = smokeThenFuzz()
+    const smokeMinutes = Number(/^ {8}timeout-minutes: (\d+)$/m.exec(all[smoke])?.[1])
+    const jobMinutes = Number(/^ {4}timeout-minutes: (\d+)$/m.exec(jobNamed(read('fuzz.yml'), 'fuzz'))[1])
+    assert.ok(smokeMinutes > 0, 'the smoke step has its own limit')
+    assert.ok(smokeMinutes + FUZZ_TIMEOUT_MS / 60000 <= jobMinutes, `${smokeMinutes} + ${FUZZ_TIMEOUT_MS / 60000} minutes fit in ${jobMinutes}`)
+  })
+
   it('never cancels a run in progress, so no two runs overlap and none is dropped', () => {
     assert.equal(cancelInProgress(read('fuzz.yml')), 'false')
   })
