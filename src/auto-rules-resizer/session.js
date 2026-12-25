@@ -85,7 +85,7 @@ export function runPage (guard, script) {
     stepSizing(sizingStore, now, part, change, fitPage, save)
   }
 
-  // Saves the one `part` the tab changed, or with none the whole sizing (Reset puzzle size clears both).
+  // `part` is the one the tab changed; none saves the whole sizing.
   /** @param {keyof Sizing} [part] */
   function saveCurrent (part) {
     const now = currentSizing()

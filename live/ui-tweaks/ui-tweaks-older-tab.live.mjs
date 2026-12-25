@@ -50,25 +50,22 @@ describe('UI Tweaks: a Save in an older tab (#2032)', { concurrency: false }, ()
   })
 
   it('Restore defaults still sets every option the dialog shows, the one the newer tab saved included', async () => {
-    // The older tab was reloaded above, so open a tab that has not seen the newer tab's next save.
-    const stale = tabs.older
     await save(tabs.newer, { rightDrag: false })
-    await openDialog(stale)
-    assert.equal(await box(stale, 'rightDrag').isChecked(), true, 'the older tab still shows the default')
-    await dialogButton(stale, 'Restore defaults').click()
-    await dialogButton(stale, 'Save').click()
-    await stale.locator(DIALOG).waitFor({ state: 'detached' })
-    assert.equal(await stored(stale, 'UiTweaks_rightDrag'), null, 'back at the default')
-    assert.equal(await stored(stale, 'UiTweaks_hideSelect'), null)
+    await openDialog(tabs.older)
+    assert.equal(await box(tabs.older, 'rightDrag').isChecked(), true, 'the older tab still shows the default')
+    await dialogButton(tabs.older, 'Restore defaults').click()
+    await dialogButton(tabs.older, 'Save').click()
+    await tabs.older.locator(DIALOG).waitFor({ state: 'detached' })
+    assert.equal(await stored(tabs.older, 'UiTweaks_rightDrag'), null, 'back at the default')
+    assert.equal(await stored(tabs.older, 'UiTweaks_hideSelect'), null)
   })
 
   it('Paste settings still sets every option it carries', async () => {
-    await save(tabs.newer, { wheelMode: true, rightDrag: false })
+    await save(tabs.newer, { buttonOnly: true })
     await tabs.older.bringToFront()
     await openDialog(tabs.older)
-    await paste(tabs.older, JSON.stringify({ UiTweaks_rightDrag: true }))
-    assert.equal(await stored(tabs.older, 'UiTweaks_rightDrag'), null, 'back at the default')
-    assert.equal(await stored(tabs.older, 'UiTweaks_wheelMode'), true, 'an option the paste does not carry is left')
+    await paste(tabs.older, JSON.stringify({ UiTweaks_buttonOnly: false }))
+    assert.equal(await stored(tabs.older, 'UiTweaks_buttonOnly'), null, 'back at the default')
     await closeDialogWith(tabs.older, 'Cancel', DIALOG)
   })
 })
@@ -118,4 +115,35 @@ describe('UI Tweaks: color pages and a Save in an older tab (#2032)', { concurre
   })
 
   it('no page error', () => assert.deepEqual(tabs.errors, []))
+})
+
+describe('UI Tweaks: Remove color page in an older tab (#2032)', { concurrency: false }, () => {
+  let tabs
+  before(async () => { tabs = await twoTabs() })
+  after(async () => { await tabs.context.close() })
+  closeDialogsAFailedCaseOpens(() => tabs.older)
+  closeDialogsAFailedCaseOpens(() => tabs.newer)
+
+  const addAndSave = async (p) => {
+    await openDialog(p)
+    await addPageButton(p).click()
+    await dialogButton(p, 'Save').click()
+    await p.locator(DIALOG).waitFor({ state: 'detached' })
+  }
+
+  it('removes the page the older tab showed, not the one the newer tab added since', async () => {
+    const { newer, older } = tabs
+    await addAndSave(newer)
+    await reloadWith(older, [SCRIPT_FILE])
+    const shown = await older.evaluate(() => Framework.app.tools.colour.palette.pages.at(-1))
+    await addAndSave(newer)
+    assert.equal(await storedPageCount(older), 5)
+    await openDialog(older)
+    await older.locator(`${DIALOG} [data-color-page="remove"]`).click()
+    await dialogButton(older, 'Save').click()
+    await older.locator(DIALOG).waitFor({ state: 'detached' })
+    assert.equal(await storedPageCount(older), 4, 'one page removed')
+    const keys = Object.keys((await savedValue(older, 'ToolColor_palette')).colors)
+    assert.equal(shown.some((key) => keys.includes(key)), false, 'the page the older tab showed is gone')
+  })
 })

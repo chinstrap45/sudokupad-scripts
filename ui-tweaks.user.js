@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad UI Tweaks
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.1.191
+// @version      0.1.192
 // @author       ChinStrap
 // @description  Small changes to SudokuPad, each chosen in a settings dialog.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/ui-tweaks.html
@@ -1298,6 +1298,7 @@ ${stack}`;
     else store.setData(row.key, value);
   }
   var saveTable = (store, rows, values) => rows.forEach((row) => saveRow(store, row, values[row.name]));
+  var pastedNames = (rows, values) => new Set(rows.filter((row) => row.key in values).map((row) => row.name));
   function saveChangedTable(store, rows, draft, current, forced = /* @__PURE__ */ new Set()) {
     const changed = rows.filter((row) => forced.has(row.name) || changedRows([row], draft, current).length > 0);
     saveTable(store, changed, draft);
@@ -1383,7 +1384,6 @@ ${stack}`;
   var readOptions = (store) => readTable(OPTION_ROWS, store);
   var saveOptions = (store, options) => saveTable(store, OPTION_ROWS, options);
   var saveChangedOptions = (store, draft, current, restored) => saveChangedTable(store, OPTION_ROWS, draft, current, restored);
-  var savePastedOptions = (store, options, values) => saveTable(store, OPTION_ROWS.filter((row) => row.key in values), options);
   var READERS = pasteReaders(OPTION_ROWS);
   var copiedSettings = (store) => JSON.stringify(copiedTable(OPTION_ROWS, store));
   var pastedOptions = (current, values) => withPasted(OPTION_ROWS, current, values);
@@ -1515,8 +1515,8 @@ ${stack}`;
       pages: [...palette.pages, keys]
     };
   }
-  function removeColorPage(palette) {
-    const at = palette.pages.findLastIndex(isAddedPage);
+  function removeColorPage(palette, keys) {
+    const at = keys ? palette.pages.findLastIndex((page) => isAddedPage(page) && page.join() === keys.join()) : palette.pages.findLastIndex(isAddedPage);
     if (at < 0) return null;
     const pages = palette.pages.filter((page, index) => index !== at);
     const shown = new Set(pages.flat());
@@ -1528,6 +1528,7 @@ ${stack}`;
     for (let less = removeColorPage(palette); less; less = removeColorPage(less)) next = less;
     return next;
   }
+  var lastAddedPage = (palette) => palette.pages.findLast(isAddedPage);
   var samePalette = (a, b) => JSON.stringify(a.pages) === JSON.stringify(b.pages) && Object.keys(a.colors).length === Object.keys(b.colors).length && Object.entries(a.colors).every(([key, color]) => b.colors[key] === color);
 
   // lib/browser.js
@@ -2138,7 +2139,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
           readers: READERS,
           apply: (values) => {
             const next = pastedOptions(options, values);
-            savePastedOptions(savedOptionsStore, next, values);
+            saveChangedOptions(savedOptionsStore, next, options, pastedNames(OPTION_ROWS, values));
             applyOptions(next);
             OPTION_ROWS.filter((row) => row.key in values).forEach((row) => {
               draft[row.name] = next[row.name];
@@ -2202,8 +2203,10 @@ ${editor} .${prefix}divider { margin-left: 0; }
         colorPageButton(act).addEventListener("click", settingsEntry.bind((event) => {
           const change = event.currentTarget.dataset.colorPage === "add" ? addColorPage : removeColorPage;
           colorPages.run(() => {
-            pages = change(draftPalette()) ?? pages;
-            pageSteps.push(change);
+            const draft2 = draftPalette();
+            const keys = change === removeColorPage ? lastAddedPage(draft2) : void 0;
+            pages = change(draft2) ?? pages;
+            pageSteps.push(keys ? (palette) => removeColorPage(palette, keys) : change);
           });
           showPageButtons();
         }));
@@ -2304,7 +2307,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
   }
 
   // src/ui-tweaks/ui-tweaks.js
-  var VERSION = "0.1.191";
+  var VERSION = "0.1.192";
   var pageSkips = {};
   var FEATURES = {
     saved: { label: "saved options", needs: { "Framework.getData": "function" } },

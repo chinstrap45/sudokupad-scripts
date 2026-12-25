@@ -116,14 +116,6 @@ export const saveOptions = (store, options) => saveTable(store, OPTION_ROWS, opt
  */
 export const saveChangedOptions = (store, draft, current, restored) => saveChangedTable(store, OPTION_ROWS, draft, current, restored)
 
-// A paste writes the options it carries and no others.
-/**
- * @param {Store} store
- * @param {Record<string, unknown>} options
- * @param {Record<string, unknown>} values
- */
-export const savePastedOptions = (store, options, values) => saveTable(store, OPTION_ROWS.filter((row) => row.key in values), options)
-
 export const READERS = pasteReaders(OPTION_ROWS)
 
 /** @param {Store} store */

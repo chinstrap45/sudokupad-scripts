@@ -8,7 +8,7 @@ import { rem, PRIMARY_BUTTON, MIN_TARGET_PX, writeStyle } from '../../lib/basics
 import { pressIsClaimed, claimPress } from '../../lib/press-claim.js'
 import { dropUntilPressEnds } from '../../lib/press-end.js'
 import { SWITCH_CLASS, PRESS_LAYER, snapshotStore, addSettingsEntry, showSettingsDialog } from '../../lib/settings-dialog.js'
-import { tableKeys, changedRows, withPasted } from '../../lib/settings-table.js'
+import { tableKeys, changedRows, withPasted, pastedNames } from '../../lib/settings-table.js'
 import { darkPageColor, watchPageStyles } from '../../lib/page-style-watch.js'
 import { installSliderGuards, sliderCss } from '../../lib/slider-row.js'
 import { currentPuzzleKey } from '../../lib/store.js'
@@ -520,7 +520,7 @@ export function runPage (guard, { version: scriptVersion, skips }) {
         upgrade: upgradedSides,
         apply: (values) => {
           const pasted = withPasted(SETTING_ROWS, savedSettings, values)
-          saveAndApply(pasted, new Set(SETTING_ROWS.filter((row) => row.key in values).map((row) => row.name)))
+          saveAndApply(pasted, pastedNames(SETTING_ROWS, values))
           SETTING_ROWS.filter((row) => row.key in values).forEach((row) => {
             draft[row.name] = pasted[row.name]
             drawDraft[row.name]?.()

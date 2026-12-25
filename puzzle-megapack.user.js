@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         ChinStrap's Puzzle Megapack
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.1.52
+// @version      0.1.53
 // @author       ChinStrap
 // @description  Every ChinStrap script for SudokuPad, Logic Masters and Penpa+ in one install.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/
@@ -1525,6 +1525,7 @@ ${stack}`;
     else store2.setData(row.key, value);
   }
   var saveTable = (store2, rows, values) => rows.forEach((row) => saveRow(store2, row, values[row.name]));
+  var pastedNames = (rows, values) => new Set(rows.filter((row) => row.key in values).map((row) => row.name));
   function saveChangedTable(store2, rows, draft, current, forced = /* @__PURE__ */ new Set()) {
     const changed = rows.filter((row) => forced.has(row.name) || changedRows([row], draft, current).length > 0);
     saveTable(store2, changed, draft);
@@ -2527,7 +2528,7 @@ ${stack}`;
           upgrade: upgradedSides,
           apply: (values) => {
             const pasted = withPasted(SETTING_ROWS, savedSettings, values);
-            saveAndApply(pasted, new Set(SETTING_ROWS.filter((row) => row.key in values).map((row) => row.name)));
+            saveAndApply(pasted, pastedNames(SETTING_ROWS, values));
             SETTING_ROWS.filter((row) => row.key in values).forEach((row) => {
               draft[row.name] = pasted[row.name];
               drawDraft[row.name]?.();
@@ -2806,7 +2807,7 @@ ${stack}`;
   }
 
   // src/adjustable-grid-labels/adjustable-grid-labels.js
-  var VERSION = "0.8.109";
+  var VERSION = "0.8.110";
   var SCRIPT_ID = "adjustable-grid-labels";
   var pageSkips = {};
   var FEATURES = {
@@ -5485,7 +5486,7 @@ ${stack}`;
           readers: READERS3,
           apply: (values) => {
             const pasted = withPasted(LIMITS, state.limits, values);
-            saveChangedLimits(limitStore, pasted, state.limits, new Set(LIMITS.filter((limit) => limit.key in values).map((limit) => limit.name)));
+            saveChangedLimits(limitStore, pasted, state.limits, pastedNames(LIMITS, values));
             state.limits = pasted;
             LIMITS.filter((limit) => limit.key in values).forEach((limit) => show(limit, state.limits[limit.name]));
             fitPage();
@@ -5709,7 +5710,7 @@ ${stack}`;
   }
 
   // src/auto-rules-resizer/auto-rules-resizer.js
-  var VERSION3 = "0.7.155";
+  var VERSION3 = "0.7.156";
   var SCRIPT_ID3 = "auto-rules-resizer";
   var SCRIPT_NAME3 = "Auto Rules Resizer";
   var FEATURES3 = {
@@ -14709,7 +14710,6 @@ ${editor} .${prefix}divider { margin-left: 0; }
   var DEFAULT_OPTIONS2 = tableDefaults(OPTION_ROWS2);
   var readOptions2 = (store2) => readTable(OPTION_ROWS2, store2);
   var saveChangedOptions = (store2, draft, current, restored) => saveChangedTable(store2, OPTION_ROWS2, draft, current, restored);
-  var savePastedOptions = (store2, options, values) => saveTable(store2, OPTION_ROWS2.filter((row) => row.key in values), options);
   var READERS8 = pasteReaders(OPTION_ROWS2);
   var copiedSettings8 = (store2) => JSON.stringify(copiedTable(OPTION_ROWS2, store2));
   var pastedOptions2 = (current, values) => withPasted(OPTION_ROWS2, current, values);
@@ -14822,8 +14822,8 @@ ${editor} .${prefix}divider { margin-left: 0; }
       pages: [...palette.pages, keys]
     };
   }
-  function removeColorPage(palette) {
-    const at = palette.pages.findLastIndex(isAddedPage);
+  function removeColorPage(palette, keys) {
+    const at = keys ? palette.pages.findLastIndex((page) => isAddedPage(page) && page.join() === keys.join()) : palette.pages.findLastIndex(isAddedPage);
     if (at < 0) return null;
     const pages = palette.pages.filter((page, index) => index !== at);
     const shown = new Set(pages.flat());
@@ -14835,6 +14835,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
     for (let less = removeColorPage(palette); less; less = removeColorPage(less)) next = less;
     return next;
   }
+  var lastAddedPage = (palette) => palette.pages.findLast(isAddedPage);
   var samePalette = (a, b) => JSON.stringify(a.pages) === JSON.stringify(b.pages) && Object.keys(a.colors).length === Object.keys(b.colors).length && Object.entries(a.colors).every(([key, color]) => b.colors[key] === color);
 
   // src/ui-tweaks/board-css.js
@@ -15397,7 +15398,7 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS2}`, halo, options[HALO_STRENGTH])}${halo
           readers: READERS8,
           apply: (values) => {
             const next = pastedOptions2(options, values);
-            savePastedOptions(savedOptionsStore, next, values);
+            saveChangedOptions(savedOptionsStore, next, options, pastedNames(OPTION_ROWS2, values));
             applyOptions(next);
             OPTION_ROWS2.filter((row) => row.key in values).forEach((row) => {
               draft[row.name] = next[row.name];
@@ -15461,8 +15462,10 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS2}`, halo, options[HALO_STRENGTH])}${halo
         colorPageButton(act).addEventListener("click", settingsEntry.bind((event) => {
           const change = event.currentTarget.dataset.colorPage === "add" ? addColorPage : removeColorPage;
           colorPages.run(() => {
-            pages = change(draftPalette()) ?? pages;
-            pageSteps.push(change);
+            const draft2 = draftPalette();
+            const keys = change === removeColorPage ? lastAddedPage(draft2) : void 0;
+            pages = change(draft2) ?? pages;
+            pageSteps.push(keys ? (palette) => removeColorPage(palette, keys) : change);
           });
           showPageButtons();
         }));
@@ -15563,7 +15566,7 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS2}`, halo, options[HALO_STRENGTH])}${halo
   }
 
   // src/ui-tweaks/ui-tweaks.js
-  var VERSION9 = "0.1.191";
+  var VERSION9 = "0.1.192";
   var pageSkips4 = {};
   var FEATURES9 = {
     saved: { label: "saved options", needs: { "Framework.getData": "function" } },
@@ -15733,7 +15736,7 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS2}`, halo, options[HALO_STRENGTH])}${halo
   }
 
   // src/puzzle-megapack/puzzle-megapack.js
-  var MEGAPACK_VERSION = "0.1.52";
+  var MEGAPACK_VERSION = "0.1.53";
   var MEGAPACK_NAME = "ChinStrap's Puzzle Megapack";
   var MEGAPACK_ID = "puzzle-megapack";
   setMegapack({ script: MEGAPACK_ID, name: MEGAPACK_NAME, version: MEGAPACK_VERSION });

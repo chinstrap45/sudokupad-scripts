@@ -7,7 +7,7 @@ import { loadInPlace } from '../puzzles.mjs'
 import { RULES_TEXT } from '../fuzz/puzzle-set.mjs'
 import { clickLeftEdge, openPenTool } from '../pen.mjs'
 import { settle, stable } from '../settle.mjs'
-import { closeDialogWith, dialogButton, openScriptDialog, openSettings, openSettingsDialog, STATUS, closeDialogsAFailedCaseOpens } from '../settings.mjs'
+import { closeDialogWith, dialogButton, openScriptDialog, paste, openSettings, openSettingsDialog, STATUS, closeDialogsAFailedCaseOpens } from '../settings.mjs'
 import { CORNER, FONT_BAR, FONT_BUTTON, isGrayed, MAX_HEIGHT_INPUT, MAX_WIDTH_INPUT, refusalUnder, STYLE } from './auto-rules-resizer-fixtures.mjs'
 import { headerVersion } from '../../userscript-header.js'
 import { collectWarnings } from '../page.mjs'
@@ -1860,6 +1860,16 @@ describe('an older tab keeps what a newer tab saved', { concurrency: false }, ()
     assert.equal(saved.nudgePx, 1, 'the text size')
     assert.equal(saved.box.w, 0, 'the drag is cleared')
   })
+  it('Enter on a focused A button in the older tab keeps the drag the newer tab made', async () => {
+    const saved = await bothKept(dragWider, async (p) => {
+      await hoverPane(p)
+      await p.locator(FONT_BUTTON(1)).focus()
+      await p.keyboard.press('Enter')
+      await settle(async () => (await savedSizing(p))?.nudgePx, 1)
+    })
+    assert.equal(saved.nudgePx, 1, 'the text size')
+    assert.equal(saved.box.w > 0, true, 'the drag')
+  })
   it('an A press in the older tab keeps the drag the newer tab made', async () => {
     const saved = await bothKept(dragWider, largerA)
     assert.equal(saved.nudgePx, 1, 'the text size')
@@ -1882,6 +1892,27 @@ describe('the limits dialog in an older tab keeps the limit a newer tab saved (#
       await dialogButton(older, 'Restore defaults').click()
       await closeDialogWith(older, 'Save', MAX_WIDTH_INPUT)
       assert.equal(await older.evaluate((key) => Framework.getData(key), MAX_WIDTH_KEY), null)
+      assert.deepEqual(errors, [])
+    } finally {
+      await context.close()
+    }
+  })
+  it('Paste settings still sets the limit it carries, though this tab already shows it', async () => {
+    const opened = await openWith(browser(), [], { contextOptions: { viewport: LANDSCAPE, permissions: ['clipboard-read', 'clipboard-write'] } })
+    const { context, p: older, errors } = opened
+    try {
+      await older.evaluate((rules) => { Framework.app.showMetaInfoUI({ title: 'Arrows and dots', author: 'Tester', rules }); Framework.app.resize() }, RULES)
+      await inject(older)
+      const { p: newer } = await addPage(context, [])
+      await inject(newer)
+      await openScriptDialog(newer, 'Auto Rules Resizer', MAX_WIDTH_INPUT)
+      await newer.locator(MAX_WIDTH_INPUT).fill('640')
+      await closeDialogWith(newer, 'Save', MAX_WIDTH_INPUT)
+      await older.bringToFront()
+      await openScriptDialog(older, 'Auto Rules Resizer', MAX_WIDTH_INPUT)
+      await paste(older, JSON.stringify({ AutoRulesResizer_maxWidth: null }))
+      assert.equal(await older.evaluate((key) => Framework.getData(key), MAX_WIDTH_KEY), null)
+      await closeDialogWith(older, 'Cancel', MAX_WIDTH_INPUT)
       assert.deepEqual(errors, [])
     } finally {
       await context.close()

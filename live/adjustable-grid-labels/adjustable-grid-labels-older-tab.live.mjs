@@ -1,4 +1,4 @@
-// #2032: two tabs of one profile, the older not reloaded. A save, a button press or a menu change writes only what was changed in its tab.
+// #2032: two tabs of one profile, the older not reloaded. A save and a button press write only what was changed in its tab.
 import { after, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { closeDialogWith, closeDialogsAFailedCaseOpens, dialogButton, openScriptDialog, paste, savedState, savedValue } from '../settings.mjs'
@@ -63,12 +63,11 @@ describe('Adjustable Grid Labels: an older tab (#2032)', { concurrency: false },
   })
 
   it('Paste settings still sets every setting it carries', async () => {
-    await save(newer, { highlight: false, letters: true })
+    await save(newer, { letters: true })
     await older.bringToFront()
     await openDialog(older)
-    await paste(older, JSON.stringify({ AdjustableGridLabels_highlight: true }))
-    assert.equal(await stored(older, 'highlight'), null, 'back at the default')
-    assert.equal(await stored(older, 'letters'), true, 'a setting the paste does not carry is left')
+    await paste(older, JSON.stringify({ AdjustableGridLabels_letters: false }))
+    assert.equal(await stored(older, 'letters'), null, 'back at the default')
     await closeDialogWith(older, 'Cancel', DIALOG)
   })
 

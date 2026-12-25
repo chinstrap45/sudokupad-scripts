@@ -64,10 +64,14 @@ export function addColorPage (palette) {
   }
 }
 
-// A key another page shows stays.
-/** @param {{ colors: Record<string, string>, pages: string[][] }} palette */
-export function removeColorPage (palette) {
-  const at = palette.pages.findLastIndex(isAddedPage)
+// A key another page shows stays. `keys` names the added page to remove, as the player saw it; with none, the last added page.
+// Null when there is no such page, as when another tab removed it first.
+/**
+ * @param {{ colors: Record<string, string>, pages: string[][] }} palette
+ * @param {string[]} [keys]
+ */
+export function removeColorPage (palette, keys) {
+  const at = keys ? palette.pages.findLastIndex((page) => isAddedPage(page) && page.join() === keys.join()) : palette.pages.findLastIndex(isAddedPage)
   if (at < 0) return null
   const pages = palette.pages.filter((page, index) => index !== at)
   const shown = new Set(pages.flat())
@@ -82,6 +86,10 @@ export function withoutAddedPages (palette) {
   for (let less = removeColorPage(palette); less; less = removeColorPage(less)) next = less
   return next
 }
+
+// The keys of the page `removeColorPage` would remove.
+/** @param {{ pages: string[][] }} palette */
+export const lastAddedPage = (palette) => palette.pages.findLast(isAddedPage)
 
 // The order of `colors`' keys does not count: removing a page and adding it again moves its keys to the end.
 /**

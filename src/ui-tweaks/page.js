@@ -4,13 +4,13 @@ import { BOARD_SELECTOR } from '../../lib/sudokupad.js'
 import { offerWelcomeBar } from '../../lib/welcome-bar.js'
 import { snapshotStore, writeOrRestore, addSettingsEntry, showSettingsDialog } from '../../lib/settings-dialog.js'
 import { rowIsCapped } from '../../lib/bottom-row.js'
-import { tableKeys, changedRows } from '../../lib/settings-table.js'
+import { tableKeys, changedRows, pastedNames } from '../../lib/settings-table.js'
 import { SCRIPT_ID, SCRIPT_NAME, CLASS_PREFIX, STYLE_ID, HALO_STYLE_ID } from './names.js'
-import { SIZE_NAMES, sizeText, MARK_HALO, OPTION_ROWS, DEFAULT_OPTIONS, readOptions, saveChangedOptions, savePastedOptions, READERS, copiedSettings, pastedOptions } from './options.js'
+import { SIZE_NAMES, sizeText, MARK_HALO, OPTION_ROWS, DEFAULT_OPTIONS, readOptions, saveChangedOptions, READERS, copiedSettings, pastedOptions } from './options.js'
 import { LETTER_MODE_KEY, letterKeyHandlers, setLetterModeUnder, opensOnDigits, isHeldTabToStop } from './letter-keys.js'
 import { wheelDelta, accumulateWheel, steppedIndex } from './wheel.js'
 import { limitRightDrag } from '../../lib/right-drag.js'
-import { colorPageCss, paintablePalette, addColorPage, removeColorPage, withoutAddedPages, samePalette } from './color-pages.js'
+import { colorPageCss, paintablePalette, addColorPage, removeColorPage, lastAddedPage, withoutAddedPages, samePalette } from './color-pages.js'
 import { buildBoardCss, buildHaloCss, HALO_LAYER_ID } from './board-css.js'
 import { watchHaloCopies } from './halo.js'
 import { sampleBoardSvg, fitCageLabelBox } from './sample.js'
@@ -99,7 +99,7 @@ export function runPage (guard, { version: scriptVersion, skips }) {
   const currentPalette = () => colorPages.run(() => Framework.app.tools.colour.palette)
 
   // The palette another tab may have saved since this one read it: the dialog's adds and removes are made on this, not on the tab's copy.
-  // No saved palette is SudokuPad's default, which the tool holds until a color changes.
+  // No saved palette, or one that cannot be read as a palette, is the tab's own: SudokuPad's default is held until a color changes.
   const PALETTE_KEY = 'ToolColor_palette'
   /** @param {Palette} own the tab's palette */
   const storedPalette = (own) => {
@@ -209,7 +209,7 @@ export function runPage (guard, { version: scriptVersion, skips }) {
         readers: READERS,
         apply: (values) => {
           const next = pastedOptions(options, values)
-          savePastedOptions(savedOptionsStore, next, values)
+          saveChangedOptions(savedOptionsStore, next, options, pastedNames(OPTION_ROWS, values))
           applyOptions(next)
           OPTION_ROWS.filter((row) => row.key in values).forEach((row) => {
             draft[row.name] = next[row.name]
@@ -272,8 +272,11 @@ export function runPage (guard, { version: scriptVersion, skips }) {
       colorPageButton(act).addEventListener('click', settingsEntry.bind((event) => {
         const change = event.currentTarget.dataset.colorPage === 'add' ? addColorPage : removeColorPage
         colorPages.run(() => {
-          pages = change(draftPalette()) ?? pages
-          pageSteps.push(change)
+          const draft = draftPalette()
+          // A removal is replayed on the saved palette by the page the player saw go, not by its place.
+          const keys = change === removeColorPage ? lastAddedPage(draft) : undefined
+          pages = change(draft) ?? pages
+          pageSteps.push(keys ? (palette) => removeColorPage(palette, keys) : change)
         })
         showPageButtons()
       }))

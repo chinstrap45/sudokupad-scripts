@@ -1,5 +1,5 @@
 import { showSettingsDialog, refusalSlot, refusedValues, clearRefusal, setDialogStatus, snapshotStore, errorText, setOffNote } from '../../lib/settings-dialog.js'
-import { changedRows, withPasted, tableKeys } from '../../lib/settings-table.js'
+import { changedRows, withPasted, tableKeys, pastedNames } from '../../lib/settings-table.js'
 import { CLASS_PREFIX } from './ids.js'
 import { LIMITS, limitFromBox, saveChangedLimits, READERS, copiedSettings } from './limits.js'
 
@@ -102,7 +102,7 @@ function createLimitsDialog ({ guard, state, rulesFit, savedMaxSize, settingsEnt
         readers: READERS,
         apply: (values) => {
           const pasted = withPasted(LIMITS, state.limits, values)
-          saveChangedLimits(limitStore, pasted, state.limits, new Set(LIMITS.filter((limit) => limit.key in values).map((limit) => limit.name)))
+          saveChangedLimits(limitStore, pasted, state.limits, pastedNames(LIMITS, values))
           state.limits = pasted
           LIMITS.filter((limit) => limit.key in values).forEach((limit) => show(limit, state.limits[limit.name]))
           fitPage()
