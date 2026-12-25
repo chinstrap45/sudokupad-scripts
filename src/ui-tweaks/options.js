@@ -32,7 +32,7 @@ export const MARK_HALO = 'markHalo'
 export const MARK_HALO_LABEL = 'Halo size'
 export const MARK_HALO_SIZES = stepsOf(SIZE_RANGES.markHalo)
 const MARK_HALO_KEY = 'UiTweaks_markHalo'
-export const MARK_HALO_DEFAULT = 0
+const MARK_HALO_DEFAULT = 0
 // The readout beside a size slider: Halo size and the minimap's in px (the halo's also Off), Mark weight in px (also Off), the rest in percent.
 export const sizeText = (name, value) => {
   if (name === MARK_WEIGHT) return value === MARK_WEIGHT_DEFAULT ? 'Off' : `${value / 100} px`
@@ -77,11 +77,11 @@ const savedMarkWeight = (data) => (MARK_WEIGHTS.includes(data) ? data : undefine
 export const MINIMAP_SIZE = 'minimapSize'
 export const MINIMAP_SIZE_LABEL = 'Minimap size'
 export const MINIMAP_SIZES = stepsOf(SIZE_RANGES.minimapSize)
-export const MINIMAP_SIZE_DEFAULT = 200
+const MINIMAP_SIZE_DEFAULT = 200
 const MINIMAP_SIZE_KEY = 'UiTweaks_minimapSize'
 const savedMinimapSize = (data) => (MINIMAP_SIZES.includes(data) ? data : undefined)
 export const MINIMAP_CORNER = 'minimapCorner'
-export const MINIMAP_CORNER_DEFAULT = 'bottom-left'
+const MINIMAP_CORNER_DEFAULT = 'bottom-left'
 const MINIMAP_CORNER_KEY = 'UiTweaks_minimapCorner'
 const savedMinimapCorner = (data) => (MINIMAP_CORNERS.includes(data) ? data : undefined)
 // The names of the options the dialog shows as a pulldown.

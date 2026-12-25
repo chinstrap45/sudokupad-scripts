@@ -8,7 +8,7 @@ import { CLASS_PREFIX } from './names.js'
 import { HALO_LAYER_ID } from './board-css.js'
 import { BORDER_PX, EDGE_PX, boxOf, cornerStyle, frameOfPixels, gridFrame, mapSize, panToCentre, reachPastGrid, snapToGrid } from './minimap-geometry.js'
 
-export const MINIMAP_ID = `${CLASS_PREFIX}minimap`
+const MINIMAP_ID = `${CLASS_PREFIX}minimap`
 const MINIMAP_STYLE_ID = `${MINIMAP_ID}-style`
 // How long after the last change to the board the picture is redrawn.
 export const REDRAW_WAIT_MS = 0

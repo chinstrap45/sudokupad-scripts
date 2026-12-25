@@ -7,7 +7,7 @@ import { cellCentre, mouseDrag, undoAll, undoDepth } from '../board.mjs'
 import { draw, penEntries } from '../pen.mjs'
 import { settle } from '../settle.mjs'
 import { useBrowser } from '../session.mjs'
-import { COLOR_BY_DIGIT_BUTTON } from '../scripts.mjs'
+import { AUTO_COLOR_CELLS_BUTTON } from '../scripts.mjs'
 import { MENU, openMenuOn } from './auto-color-cells-fixtures.mjs'
 
 const PEN_PICKERS = '.tool-pen .pen-tool-extras-picker'
@@ -35,7 +35,7 @@ describe('a press that only closes a layer, with Pen Tool Extras and Auto Color 
 
   before(async () => {
     ;({ context, p } = await extras.open(browser(), { scripts: [extras.SCRIPT_FILE, 'auto-color-cells.user.js'] }))
-    await p.locator(COLOR_BY_DIGIT_BUTTON).waitFor({ state: 'visible' })
+    await p.locator(AUTO_COLOR_CELLS_BUTTON).waitFor({ state: 'visible' })
   })
   after(async () => { await context.close() })
 

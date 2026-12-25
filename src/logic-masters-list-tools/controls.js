@@ -4,8 +4,8 @@ import { OBSERVATION_LIST, ORIGIN, PORTAL, PUZZLE_PAGE, ignoreUrl, isObservation
 import { OPENED_KEY, goToRandom, request, unobserveSolved } from './requests.js'
 import { addList, allLists, defaultList, moveList, removeList, renameList, savedAs, setDefault } from './lists.js'
 
-export const UNOBSERVE_LABEL = 'Unobserve all solveds'
-export const ADD_LABEL = '+ Add this search'
+const UNOBSERVE_LABEL = 'Unobserve all solveds'
+const ADD_LABEL = '+ Add this search'
 const DIALOG_TITLE = 'Manage lists'
 
 // The site's own button and box look (/css/base.css) on the script's classes only, so nothing of the site's is restyled: lm-lt-* carry the look, lm-list-tools-* say which control an element is, and layout is set on the element.

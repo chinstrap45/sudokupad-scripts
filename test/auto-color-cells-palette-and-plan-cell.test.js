@@ -7,7 +7,7 @@ const { fakeStore } = require('./fake-store.js')
 const pageGlobals = /** @type {{ Framework?: unknown }} */ (global)
 
 const { entryOf } = require('../script-registry.js')
-const colorByDigit = require(entryOf('auto-color-cells.user.js'))
+const autoColorCells = require(entryOf('auto-color-cells.user.js'))
 
 const withFramework = (Framework, run) => {
   const was = pageGlobals.Framework
@@ -26,12 +26,12 @@ const withFramework = (Framework, run) => {
 test('Auto Color Cells reports a bad palette page and shows no colors, and reads a good one into ten slots', () => {
   const red = () => 'rgb(255, 0, 0)'
   withFramework({ app: { tools: { colour: { palette: { pages: [['a'], 'oops'] }, currentPage: 0 } } } }, (warnings) => {
-    assert.deepEqual(colorByDigit.readPalette(red), { pages: [], note: 'SudokuPad\'s color palette has no pages of color keys' })
+    assert.deepEqual(autoColorCells.readPalette(red), { pages: [], note: 'SudokuPad\'s color palette has no pages of color keys' })
     assert.equal(warnings.length, 1)
     assert.match(warnings[0], /^color-by-digit: .*no pages of color keys/)
   })
   withFramework({ app: { tools: { colour: { palette: { pages: [['0', '1', '2', '3', '4']] }, currentPage: 0 } } } }, (warnings) => {
-    const { pages: [page], note } = colorByDigit.readPalette(red)
+    const { pages: [page], note } = autoColorCells.readPalette(red)
     assert.equal(note, '')
     assert.deepEqual(page.slots.map((slot) => slot && slot.key), ['0', '1', '2', '3', '4', null, null, null, null, null])
     assert.deepEqual(warnings, [])
@@ -43,7 +43,7 @@ test('Auto Color Cells and Text Anywhere report a bad palette the same way: one 
   const bad = { app: { tools: { colour: { palette: { pages: [['a'], 'oops'] }, currentPage: 0 } } } }
   const byScript = {}
   withFramework(bad, (warnings) => {
-    assert.deepEqual(colorByDigit.readPalette(() => 'rgb(255, 0, 0)').pages, [])
+    assert.deepEqual(autoColorCells.readPalette(() => 'rgb(255, 0, 0)').pages, [])
     byScript['color-by-digit'] = [...warnings]
   })
   withFramework(bad, (warnings) => {
@@ -60,9 +60,9 @@ test('Auto Color Cells and Text Anywhere report a bad palette the same way: one 
 })
 
 test('Auto Color Cells\'s Profile pulldown takes the lib\'s select rule and the editor holds no copy of it', () => {
-  const state = colorByDigit.stateFromStored(fakeStore())
-  const selects = colorByDigit.renderPulldowns(state).match(/<select [^>]*>/g)
+  const state = autoColorCells.stateFromStored(fakeStore())
+  const selects = autoColorCells.renderPulldowns(state).match(/<select [^>]*>/g)
   assert.equal(selects.length, 1)
   for (const select of selects) assert.match(select, /class="cbd-color-choice"/)
-  assert.doesNotMatch(colorByDigit.STYLE_CSS, /\.cbd-pulldown select/)
+  assert.doesNotMatch(autoColorCells.STYLE_CSS, /\.cbd-pulldown select/)
 })

@@ -32,7 +32,7 @@ function runColorOps (app, cells, ops) {
 }
 
 // Planned twice: with Multi-color off a cell holds one color, so putting back a cell's other colors can take off a group color planned as already there.
-export function recolor (session, app, makeOps) {
+function recolor (session, app, makeOps) {
   const { coloring } = session
   coloring.run(() => {
     const first = allCells(app)
@@ -70,7 +70,7 @@ export function whenProgressLoaded (session, app, fn) {
 }
 
 // A step that changes no cell profile still records the one in force, by name only: an Undo's board is colored by it, and its groups stay as saved, since a Save in Off mode leaves no undo step to take them back.
-export function recordingModeStep (session, app, from, to, step, profiles) {
+function recordingModeStep (session, app, from, to, step, profiles) {
   const { coloring, loadState, modeHistory } = session
   const inForce = cellProfile(loadState())
   profiles ??= { from: inForce, to: inForce }

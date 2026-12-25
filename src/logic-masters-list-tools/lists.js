@@ -1,7 +1,7 @@
 import { OBSERVATION_LIST, ORIGIN, overviewUrl } from './site.js'
 
 export const RANDOMS_KEY = 'lm-list-tools:randoms'
-export const DEFAULT_KEY = 'lm-list-tools:default'
+const DEFAULT_KEY = 'lm-list-tools:default'
 export const OFFERED_KEY = 'lm-list-tools:offered:'
 
 /** @param {Pick<Storage, 'getItem'>} storage */
