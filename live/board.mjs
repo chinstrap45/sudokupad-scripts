@@ -151,10 +151,11 @@ export async function redoAll (page) {
   }
 }
 
-/** @param {Page} page */
-export async function restart (page) {
+/** @param {Page} page @param {{ keepTime?: boolean }} [options] */
+export async function restart (page, { keepTime = false } = {}) {
   await page.click('#control-restart')
-  await page.locator('.dialog button').filter({ hasText: /Restart/ }).filter({ hasNotText: /Keep Time/ }).first().click()
+  const buttons = page.locator('.dialog button')
+  await (keepTime ? buttons.filter({ hasText: /Keep Time/ }) : buttons.filter({ hasText: /Restart/ }).filter({ hasNotText: /Keep Time/ })).first().click()
   await page.locator('.dialog').waitFor({ state: 'detached' })
 }
 
