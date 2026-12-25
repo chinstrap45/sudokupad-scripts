@@ -33,9 +33,11 @@ describe('Undo and Redo after a mode change', { concurrency: false }, () => {
     await undo()
     assert.equal(await settle(coloredCount, 0), 0)
     assert.equal(await settle(label, 'Off'), 'Off')
+    assert.deepEqual(await savedModeOn(p), SAVED_MODE.Off)
     await redo()
     assert.equal(await settle(coloredCount, count), count)
     assert.equal(await settle(label, 'On'), 'On')
+    assert.deepEqual(await savedModeOn(p), SAVED_MODE.On)
   })
 
   it('a press from On to Off clears the board; Undo returns to On, a second Undo to Off, and Redo twice to Off', async () => {
@@ -153,7 +155,7 @@ describe('The first Undo after a Restart', { concurrency: false }, () => {
     assert.equal(await settle(async () => (await coloredCount()) > 0, true), true)
     givens = await givensColoredOn(p)
     assert.equal(givens > 0, true)
-    await p.evaluate(() => Framework.app.restartPuzzle())
+    await p.evaluate(() => Framework.app.restartPuzzle(true))
     assert.equal(await settle(() => givensColoredOn(p), givens), givens)
     assert.equal(await p.evaluate(() => Framework.app.preRestartSavedProgress !== undefined), true, 'SudokuPad kept the board from before the Restart')
     await undo()
@@ -163,10 +165,11 @@ describe('The first Undo after a Restart', { concurrency: false }, () => {
     assert.deepEqual(await savedModeOn(p), SAVED_MODE.On)
   })
 
-  it('the replay holds as many groups as the undo stack after the first Undo (#1032)', async () => {
+  it('the replay holds as many groups as the undo stack after the first Undo (#1032), and the time a Keep Time Restart kept', async () => {
     const groups = (entries) => entries.filter((entry) => /^gs[/]|^gs$/.test(entry)).length
     const { stack, replay } = await p.evaluate(() => ({ stack: Framework.app.puzzle.undoStack.slice(), replay: Framework.app.puzzle.replayStack.slice() }))
     assert.equal(groups(replay), groups(stack))
+    assert.equal(replay.filter((entry) => entry.startsWith('wt')).length, 1, JSON.stringify(replay.map((e) => e.slice(0, 30))))
   })
 
   it('the second Undo takes back the Restart and the mode stays On with the board colored', async () => {
@@ -276,6 +279,46 @@ describe('Undo into On after a profile pick with coloring off', { concurrency: f
     assert.equal(await settle(t.label, 'Off'), 'Off')
     assert.equal(await settle(activeName, 'Low/5/High'), 'Low/5/High', 'the Redo keeps the pick')
     assert.equal(await coloredCountOn(p), 0)
+  })
+})
+
+describe('Undo of a pick and of a Save with coloring on', { concurrency: false }, () => {
+  let context, p, t
+
+  const activeGroups = async () => { const state = await t.getState(); return state.profiles[state.active].groups }
+
+  before(async () => {
+    ({ context, p } = await openSession(browser(), script))
+    t = tools(p)
+  })
+  after(async () => { await context.close() })
+  closeDialogsAFailedCaseOpens(() => p)
+
+  it('the open menu marks the profile an Undo put back', async () => {
+    await pressTo(p, 'On')
+    await openMenuOn(p)
+    await p.locator(`${MENU} [data-act=pick]`).filter({ hasText: 'Low/5/High' }).click()
+    await p.locator(MENU).waitFor({ state: 'detached' })
+    await openMenuOn(p)
+    const marked = () => p.locator(`${MENU} [data-act=pick][aria-checked=true]`).allInnerTexts()
+    assert.match((await marked()).join(), /Low\/5\/High/)
+    await p.keyboard.press('Control+z')
+    assert.equal(await settle(async () => /Odd\/Even/.test((await marked()).join()), true), true)
+    await p.keyboard.press('Escape')
+  })
+
+  it('the Undo of a Save puts back the saved groups the Save changed, and the Redo the new ones', async () => {
+    await modeTo(p, 'On')
+    const before = await activeGroups()
+    await openEditorOn(p)
+    await p.locator(`${EDITOR} button[data-act=digit][data-digit="2"]`).click()
+    await closeDialogWith(p, 'Save', EDITOR)
+    const saved = await activeGroups()
+    assert.notDeepEqual(saved, before, 'the Save changed the active profile\'s groups')
+    await p.click('#control-undo')
+    assert.deepEqual(await settle(activeGroups, before), before)
+    await p.click('#control-redo')
+    assert.deepEqual(await settle(activeGroups, saved), saved)
   })
 })
 

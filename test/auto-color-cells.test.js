@@ -1250,7 +1250,7 @@ test('readPalette reports a bad palette page as a warning and no pages, so the d
   const red = () => 'rgb(255, 0, 0)'
   try {
     pageGlobals.Framework = { app: { tools: { colour: { palette: { pages: [['a', 'b'], 'oops'] }, currentPage: 0 } } } }
-    assert.deepEqual(readPalette(red).pages, [])
+    assert.deepEqual(readPalette(red), { pages: [], note: 'SudokuPad\'s color palette has no pages of color keys' })
     assert.deepEqual(warnings, ['color-by-digit: SudokuPad\'s color palette has no pages of color keys'])
     warnings.length = 0
     pageGlobals.Framework = { app: { tools: { colour: { palette: { pages: [['a', 'b']] }, currentPage: 0 } } } }

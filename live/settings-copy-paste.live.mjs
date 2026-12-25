@@ -186,8 +186,29 @@ describe('auto-color-cells.user.js: a Paste replaces only the pasted settings in
     await dialog.open(p)
     assert.equal(await paste(p, JSON.stringify({ ColorByDigit_profiles: saved, ColorByDigit_ticks: { on: true } })), 'Pasted 1 setting.')
     assert.equal(await p.locator(`${editor} .cbd-profile`).count(), 1, 'the pasted profiles are in the draft')
+    assert.deepEqual(await p.evaluate(() => Framework.getData('ColorByDigit_ticks')), { on: false }, 'the pasted mode is not saved')
     await closeDialogWith(p, 'Cancel', editor)
     assert.equal(await labelOn(p), 'Off')
+  })
+
+  it('a pasted preload mark is saved, and the saved profiles and the unsaved edits stay', async () => {
+    const stored = () => p.evaluate(() => Framework.getData('ColorByDigit_profiles'))
+    const rows = p.locator(`${editor} .cbd-profile`)
+    await dialog.open(p)
+    const before = await stored()
+    const renamed = { profiles: [{ name: 'Pasted', groups: [{ key: '7', digits: ['1'] }] }], active: 0 }
+    assert.equal(await paste(p, JSON.stringify({ ColorByDigit_profiles: renamed })), 'Pasted 1 setting.')
+    const pasted = await stored()
+    assert.notDeepEqual(pasted, before)
+    await p.click(`${editor} button[data-act="new-profile"]`)
+    assert.equal(await rows.count(), 2)
+    // The load marks every install, so the mark is taken off for the paste to put on.
+    await p.evaluate(() => Framework.removeData('ColorByDigit_addedPreloads'))
+    assert.equal(await paste(p, JSON.stringify({ ColorByDigit_addedPreloads: true })), 'Pasted 1 setting.')
+    assert.equal(await p.evaluate(() => Framework.getData('ColorByDigit_addedPreloads')), true)
+    assert.deepEqual(await stored(), pasted, 'the profiles pasted before stay saved')
+    assert.equal(await rows.count(), 2, 'the new profile not saved yet is still in the draft')
+    await closeDialogWith(p, 'Cancel', editor)
   })
 
   it('the page raised no error', () => {
