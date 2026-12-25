@@ -361,11 +361,7 @@ test("the repo's own tree, as both checkouts, builds a dev copy of every publish
     if (scriptFiles().includes(file)) assert.match(copy, /^ *(?:const|var) SCRIPT_NAME = ['"].* \(dev\)['"];?$/m, file)
     if (!partFiles().includes(file)) assert.match(copy, /^ *(?:const|var) MEGAPACK_NAME = ['"].* \(dev\)['"];?$/m, file)
     assert.deepEqual(kept(copy), kept(source), file)
-    // No page names the Megapack yet (the site ticket of #1933 adds it), so the stream rig installs nothing of it from the dev homepage.
-    if (!partFiles().includes(file)) {
-      assert.ok(!read('dev/index.html').includes(file), `the dev homepage names ${file}`)
-      continue
-    }
+    // The stream rig installs what the dev homepage links, the Megapack beside the separate scripts (#2010), and its buttons link the dev copy by its relative address.
     assert.ok(read('dev/index.html').includes(`<link rel="alternate" href="${file}">`), `the dev homepage has no <link> for ${file}`)
     assert.equal(read('index.html').includes(`${MAIN}${file}"`), !DEV_SCRIPTS.includes(file), `the prod homepage and ${file}`)
   }
