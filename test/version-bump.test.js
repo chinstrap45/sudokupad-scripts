@@ -6,10 +6,10 @@ const path = require('node:path')
 const { spawnSync } = require('node:child_process')
 const { compareVersions, headerVersion } = require('../userscript-header.js')
 const { publishedScriptFiles } = require('../script-registry.js')
-const { landingRef } = require('../landing-ref.js')
+const { versionBase } = require('../landing-ref.js')
 
 const ROOT = path.join(__dirname, '..')
-const BASE_REF = landingRef(ROOT)
+const BASE_REF = versionBase(ROOT, process.env)
 
 function versionProblems (files, { current, mergeBase, tip }, baseRef) {
   const problems = []
@@ -72,8 +72,8 @@ describe(`this checkout against ${BASE_REF}`, () => {
   it('raises the @version of every *.user.js it changed', (t) => {
     const hasBase = spawnSync('git', ['rev-parse', '--verify', '-q', BASE_REF], { cwd: ROOT }).status === 0
     if (!hasBase) {
-      // Only CI must have the ref; a local clone without it has nothing to compare against.
-      assert.notEqual(process.env.CI, 'true', `${BASE_REF} is not fetched; ci.yml must fetch it`)
+      // CI and a slice must have the ref: a skip there would pass a script that was not raised. Any other local clone may lack it.
+      assert.ok(process.env.CI !== 'true' && !BASE_REF.startsWith('origin/spec-'), `${BASE_REF} is not fetched; fetch it (ci.yml does)`)
       return t.skip(`${BASE_REF} is not fetched`)
     }
     const mergeBase = git('merge-base', BASE_REF, 'HEAD').trim()
