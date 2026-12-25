@@ -1,0 +1,149 @@
+/* eslint-env browser */
+import './hold.js'
+import '../adjustable-grid-labels/adjustable-grid-labels.js'
+import '../auto-color-cells/auto-color-cells.js'
+import '../auto-rules-resizer/auto-rules-resizer.js'
+import '../dark-page/dark-page.js'
+import '../logic-masters-list-tools/logic-masters-list-tools.js'
+import '../logic-masters-puzzle-preview/logic-masters-puzzle-preview.js'
+import '../pen-tool-extras/pen-tool-extras.js'
+import '../penpa-redirect/penpa-redirect.js'
+import '../puzzle-history/puzzle-history.js'
+import '../text-anywhere/text-anywhere.js'
+import '../ui-tweaks/ui-tweaks.js'
+import { writeStyle } from '../../lib/basics.js'
+import { inBrowser, onDocumentReady, onSudokuPad, releaseStarts, setMegapack } from '../../lib/boot.js'
+import { addToPartsNote, announceParts, copiesIdle, copiesRunning } from '../../lib/separate-copy.js'
+import { addSettingsEntry, SETTINGS_DIALOG_NEEDS } from '../../lib/settings-dialog.js'
+import { createGuard } from '../../lib/sudokupad.js'
+import { actionBarCss, showActionBar } from '../../lib/welcome-bar.js'
+import { findOldCopies, saveOldCopies, savedOldCopies } from './copies.js'
+import { createSwitchDialog } from './dialog.js'
+import { emptyText, foundText, isAnswered, isChosen, listOf, lookDue, looked, markAnswered, markLooked, switchesAfterLook } from './first-run.js'
+import { PARTS, partsFor, siteOf } from './sites.js'
+import { partsOn, saveSwitches, savedSwitches } from './switches.js'
+
+const MEGAPACK_VERSION = '0.1.18'
+const MEGAPACK_NAME = "ChinStrap's Puzzle Megapack"
+const MEGAPACK_ID = 'puzzle-megapack'
+setMegapack({ script: MEGAPACK_ID, name: MEGAPACK_NAME, version: MEGAPACK_VERSION })
+
+/** @type {Record<string, FeatureDeclaration>} */
+const FEATURES = {
+  settings: { label: 'switches', needs: SETTINGS_DIALOG_NEEDS, onSkip () { Framework.closeDialog() } },
+  copies: { label: 'bar of separate copies', needs: {} }
+}
+const megapackGuard = createGuard({ script: MEGAPACK_ID, name: MEGAPACK_NAME, version: MEGAPACK_VERSION, features: FEATURES })
+
+// The button goes in first, so it is at the top of the scripts' section, above the entry of each part that is on.
+/** @returns {() => void} what opens the switches */
+function startSwitches () {
+  const { settings } = megapackGuard.features
+  const open = createSwitchDialog({ guard: megapackGuard, dialogs: megapackGuard.dialogsFor(settings), feature: settings, name: MEGAPACK_NAME, version: MEGAPACK_VERSION, parts: PARTS })
+  addSettingsEntry(megapackGuard.dialogsFor(settings), settings, { name: MEGAPACK_ID, content: MEGAPACK_NAME, open })
+  return open
+}
+
+// How long after the page is up the separate copies are looked for: each adds its entry or controls as it starts.
+const SETTLE_MS = 1000
+const COPIES_BAR_CLASS = 'megapack-copies-bar'
+
+/** @param {string[]} ids @returns {string[]} the names of those parts */
+const namesOf = (ids) => ids.map((id) => PARTS.find((part) => part.id === id)?.name ?? id)
+
+const ALL_IDS = PARTS.map(({ id }) => id)
+
+// One bar names the separate copies found, with no word of its own for any of them.
+/** @param {string[]} ids the parts that have a separate copy */
+function showCopiesBar (ids) {
+  if (ids.length === 0) return
+  const names = namesOf(ids)
+  const list = listOf(names)
+  writeStyle(`${COPIES_BAR_CLASS}-style`, actionBarCss(COPIES_BAR_CLASS, 'none'))
+  showActionBar({
+    feature: megapackGuard.features.copies,
+    className: COPIES_BAR_CLASS,
+    attribute: ['data-megapack-copies', ids.join(' ')],
+    text: `${MEGAPACK_NAME} runs ${list}, so the separate ${names.length === 1 ? 'script' : 'scripts'} can be removed in Tampermonkey.`,
+    onDismiss () {}
+  })
+}
+
+const WELCOME_BAR_CLASS = 'megapack-welcome-bar'
+const SUDOKUPAD_URL = 'https://sudokupad.app/'
+
+// The bar of the first run: what the look found, or that everything is off. Its button opens the switches on SudokuPad and SudokuPad from Logic Masters, and it stays on every load until the button or its × answers it.
+/** @param {{ text: string, ids: string[], open: (() => void) | null }} bar */
+function showWelcomeBar ({ text, ids, open }) {
+  const action = open ? { act: 'open-switches', label: 'Open the switches' } : { act: 'open-sudokupad', label: 'Open SudokuPad' }
+  writeStyle(`${WELCOME_BAR_CLASS}-style`, actionBarCss(WELCOME_BAR_CLASS, action.act))
+  const onAction = () => { if (open) megapackGuard.features.settings.run(open); else window.open(SUDOKUPAD_URL, '_blank', 'noopener') }
+  showActionBar({ feature: megapackGuard.features.copies, className: WELCOME_BAR_CLASS, attribute: ['data-megapack-welcome', ids.join(' ')], text, action, onAction: () => { markAnswered(); onAction() }, onDismiss: markAnswered })
+}
+
+/**
+ * The first look at a site: the parts with a separate copy running here are switched on for the next load. The settings are the copies' own, kept under their own keys.
+ * @param {string} site @param {string[]} running the parts the Megapack runs on this page, which the look must not mistake for copies @param {string[] | null} entries @param {(() => void) | null} open
+ */
+function firstLook (site, running, entries, open) {
+  const found = lookForCopies(partsFor(location), running, entries)
+  markLooked(site)
+  if (found.length === 0) return
+  saveSwitches(switchesAfterLook(ALL_IDS, savedSwitches(), found))
+  addToPartsNote(found)
+  markAnswered()
+  showWelcomeBar({ text: foundText(site, namesOf(found)), ids: found, open })
+}
+
+// Looks for the older separate copies, keeps which parts they are in Tampermonkey's storage so the next loads hold those parts back, and returns the parts that have any copy.
+/** @param {string[]} onHere @param {string[]} running @param {string[] | null} entries the settings entries, null where the page has none to list */
+function lookForCopies (onHere, running, entries) {
+  const aware = [...copiesRunning(), ...copiesIdle()]
+  const { checked, old } = findOldCopies({
+    parts: PARTS.filter(({ id }) => onHere.includes(id)),
+    running,
+    aware,
+    entries,
+    count: (selector) => document.querySelectorAll(selector).length
+  })
+  const saved = savedOldCopies()
+  const next = [...saved.filter((id) => !checked.includes(id)), ...old]
+  if (next.join() !== saved.join()) saveOldCopies(next)
+  return onHere.filter((id) => aware.includes(id) || next.includes(id))
+}
+
+// A part that is off is never started, so it adds nothing to the page. A part that throws while it starts leaves the others running.
+// A part with a separate copy is started only when the copy is a newer one that has not started first, and an older copy keeps its part off.
+inBrowser(() => {
+  const starts = releaseStarts()
+  const on = partsOn(savedSwitches(), ALL_IDS)
+  const onHere = partsFor(location).filter((part) => on.includes(part))
+  const held = [...savedOldCopies(), ...copiesRunning()]
+  const running = onHere.filter((part) => !held.includes(part))
+  announceParts({ note: onHere, running })
+  const site = siteOf(location)
+  if (site === 'sudokupad') {
+    onSudokuPad(() => megapackGuard.start(() => {
+      const open = startSwitches()
+      setTimeout(() => {
+        const entries = (Framework.settingsOpts ?? []).map(({ name }) => name)
+        if (lookDue(site, isChosen(), looked())) firstLook(site, running, entries, open)
+        else showCopiesBar(lookForCopies(onHere, running, entries))
+        if (!isAnswered() && partsOn(savedSwitches(), ALL_IDS).length === 0) showWelcomeBar({ text: emptyText(site), ids: [], open })
+      }, SETTLE_MS)
+    }))
+  } else if (site === 'logic-masters') {
+    onDocumentReady(() => setTimeout(() => {
+      if (lookDue(site, isChosen(), looked())) firstLook(site, running, null, null)
+      else showCopiesBar(lookForCopies(onHere, running, null))
+      if (!isAnswered() && partsOn(savedSwitches(), ALL_IDS).length === 0) showWelcomeBar({ text: emptyText(site), ids: [], open: null })
+    }, SETTLE_MS))
+  }
+  for (const id of running) {
+    try {
+      starts.get(id)?.()
+    } catch (error) {
+      console.error(`${MEGAPACK_NAME} ${MEGAPACK_VERSION}: ${id} did not start`, error)
+    }
+  }
+})

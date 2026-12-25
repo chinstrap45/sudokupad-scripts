@@ -1,5 +1,5 @@
 /* global ToolPen */
-import { onSudokuPad } from '../../lib/boot.js'
+import { launch, onSudokuPad } from '../../lib/boot.js'
 import { presetColorSet } from '../../lib/color-set.js'
 import { readCellColor } from '../../lib/palette.js'
 import { PAGE_PRESETS } from '../../lib/pen-presets.js'
@@ -19,7 +19,7 @@ import { SCRIPT_ID, SCRIPT_NAME, createRuntime } from './runtime.js'
 import { SETTING_NAMES, readSettings } from './settings.js'
 
 // Keep equal to @version: GM_info is absent without Tampermonkey.
-const VERSION = '1.34.32'
+const VERSION = '1.34.45'
 
 /** @type {FeatureDeclaration['needs']} */
 const PEN_ACTIONS = {
@@ -176,4 +176,4 @@ function runPage () {
   }
   scriptGuard.start(start, { roots: () => ({ ToolPen: typeof ToolPen !== 'undefined' ? ToolPen : undefined }) })
 }
-onSudokuPad(runPage)
+launch(SCRIPT_ID, () => onSudokuPad(runPage))

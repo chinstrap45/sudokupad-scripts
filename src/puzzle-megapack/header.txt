@@ -1,0 +1,24 @@
+// ==UserScript==
+// @name         ChinStrap's Puzzle Megapack
+// @namespace    https://github.com/caneff/sudokupad-scripts
+// @version      0.1.18
+// @author       ChinStrap
+// @description  Every ChinStrap script for SudokuPad, Logic Masters and Penpa+ in one install.
+// @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/
+// @supportURL   https://github.com/chinstrap45/sudokupad-scripts/issues
+// @license      MIT
+// @match        https://sudokupad.app/*
+// @match        https://*.sudokupad.app/*
+// @match        https://crackingthecryptic.com/*
+// @match        https://*.crackingthecryptic.com/*
+// @match        https://logic-masters.de/Raetselportal/*
+// @match        https://swaroopg92.github.io/penpa-edit/*
+// @match        https://zwegner.github.io/penpa-edit/*
+// @grant        GM_getValue
+// @grant        GM_setValue
+// @grant        GM_listValues
+// @grant        GM_deleteValue
+// @run-at       document-start
+// @updateURL    https://raw.githubusercontent.com/chinstrap45/sudokupad-scripts/main/puzzle-megapack.user.js
+// @downloadURL  https://raw.githubusercontent.com/chinstrap45/sudokupad-scripts/main/puzzle-megapack.user.js
+// ==/UserScript==
