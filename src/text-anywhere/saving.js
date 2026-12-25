@@ -95,6 +95,7 @@ export function createSaving ({ textTool, undoMarks, savedData, state, parts }) 
     state.puzzleNotes = marks.shown().slice()
     state.selected = chosen.map((note) => state.puzzleNotes.indexOf(note)).filter((i) => i !== -1)
     writeNotes()
+    saveWithProgress()
     // Only a note that changed is a new object, and only a new object is drawn again (`showNote`); the others keep their elements.
     parts.noteList.redraw()
   }
@@ -108,6 +109,12 @@ export function createSaving ({ textTool, undoMarks, savedData, state, parts }) 
       savedNotes.saveChanges(marks.snapshot())
     }
   }
+  function oneNoteEdit (saved) {
+    const stack = Framework.app.puzzle.undoStack
+    if (stack.length === 0) return marks.describesWithOneNoteEdit(saved)
+    marks.rebuild(stack)
+    return marks.shownWithOneNoteEdit(saved)
+  }
   // The puzzle's saved notes are the starting set unless it has a saved record of its own: notes saved before undo marks existed show with no mark on the stack.
   function loadMarks () {
     if (!marking()) return
@@ -115,14 +122,26 @@ export function createSaving ({ textTool, undoMarks, savedData, state, parts }) 
       const saved = state.puzzleNotes
       const record = savedNotes.loadChanges()
       marks.load(record ? { start: readNotes(record.start).notes, changes: record.changes } : { start: saved })
-      // Saved notes the record does not describe (planted, or saved by an older Text Anywhere) are a starting set of their own, and the record goes.
-      if (record && !marks.describes(saved)) {
+      // Saved notes the record does not describe (planted, or saved by an older Text Anywhere) are a starting set of their own, and the record goes. The open note, saved while
+      // it was typed in, is one note off the state the stack is at: `reconcileMarks` shows it as an edit with no mark and the record stays. With no stack loaded yet, any state will do.
+      if (record && !marks.describes(saved) && !oneNoteEdit(saved)) {
         marks.load({ start: saved })
         savedNotes.saveChanges(marks.snapshot())
       }
       state.loadedMarks = { saved, record: marks.snapshot() }
       reconcileMarks(state.loadedMarks)
       state.puzzleNotes = marks.shown().slice()
+    })
+  }
+
+  // SudokuPad writes its progress, digits and undo stack, whole on every move and at unload, and the last tab to write wins. The notes and their record go with it, so a reload
+  // shows the notes that belong to the stack it shows; a value the store already holds is not written again (`saveEnveloped`). An open note is saved with the notes as it is typed,
+  // so only the record is written then; nothing is written while the notes are being rebuilt from the stack or a gesture still changes them.
+  function saveWithProgress () {
+    if (state.markShow || gestureHold.active() || state.drag || state.resizing || state.erasing) return
+    if (!state.textBox) writeNotes()
+    undoMarks.run(() => {
+      if (!marks.rebuildDue()) savedNotes.saveChanges(marks.snapshot())
     })
   }
 
@@ -136,5 +155,5 @@ export function createSaving ({ textTool, undoMarks, savedData, state, parts }) 
     savedNotes.saveChanges(marks.snapshot())
   }
 
-  return { releaseHeld, saveNotes, writeNotes, startHold, dropHold, forgetParsedTexts, loadMarks, loadSaved, replaceUnreadable, restartMarks, marking, marksLoaded, stepMarks }
+  return { releaseHeld, saveNotes, writeNotes, startHold, dropHold, forgetParsedTexts, loadMarks, loadSaved, replaceUnreadable, restartMarks, marking, marksLoaded, stepMarks, saveWithProgress }
 }

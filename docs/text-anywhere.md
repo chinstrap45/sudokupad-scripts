@@ -230,6 +230,13 @@ set them; a saved note keeps its own), starting at the point clicked: its stored
   Restart; the saved `TextAnywhere_changes_*` record keeps one starting set, and Text Anywhere keeps no second copy of the notes. A
   `TextAnywhere_restarted_*` key an earlier version left is removed when its puzzle loads. A reload after Restart, or a note changed
   after it, ends what the Undo can bring back.
+- **A text open at a reload** (#1980) is saved with the notes as it is typed, which no undo mark describes. The reload shows it as a note
+  with no mark, and the undo steps made before it stay: Undo and Redo step through them in order.
+- **Two tabs of one puzzle** (#2024, Chris, 2026-12-24): the notes follow the digits, and the last tab to save wins; tabs are never merged. SudokuPad
+  writes a tab's progress, digits and undo stack, whole on every move and at unload, so Text Anywhere writes that tab's notes and their record
+  at the same time (on SudokuPad's `progresssaved`), unless a text is open or the notes are being rebuilt from the stack, or the store already holds them.
+  A reload then shows the notes that go with the digits it shows. An older tab, reloaded after a newer one saved, puts its older notes over the newer ones,
+  as it does its digits.
 - **Undo.** Each finished change to the notes is one undo step: a move, a resize or a reset size, a typing session (the text box closing, not each save
   while typing), a size or opacity slider let go, a held size key or arrow nudge let go, a color or background change, a checkbox tick, a delete, an erase drag and Clear all.
   When the gesture ends, Text Anywhere sends one **undo mark** (an invisible pen

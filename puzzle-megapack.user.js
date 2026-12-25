@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         ChinStrap's Puzzle Megapack
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.1.23
+// @version      0.1.30
 // @author       ChinStrap
 // @description  Every ChinStrap script for SudokuPad, Logic Masters and Penpa+ in one install.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/
@@ -10860,6 +10860,14 @@ ${editor} .${prefix}divider { margin-left: 0; }
       items = loaded.slice();
       expected = null;
     }
+    const someState = (test) => {
+      let shown = startSet;
+      for (let j = 0; ; j++) {
+        if (test(shown)) return true;
+        if (j >= markChanges.length) return false;
+        shown = applyChange(shown, markChanges[j]);
+      }
+    };
     return {
       shown: () => items,
       rebuild,
@@ -10884,14 +10892,11 @@ ${editor} .${prefix}divider { margin-left: 0; }
         startSet = before;
       },
       // Whether `notes` are the starting set with the first j changes applied, for some j. Notes something else saved (an older Text Anywhere, a planted value) are not.
-      describes(notes) {
-        let shown = startSet;
-        for (let j = 0; ; j++) {
-          if (sameItems(shown, notes)) return true;
-          if (j >= markChanges.length) return false;
-          shown = applyChange(shown, markChanges[j]);
-        }
-      },
+      describes: (notes) => someState((shown) => sameItems(shown, notes)),
+      // Whether `notes` are one of those states with one note added, removed or changed: the open note saved while it is typed in (`saveOpenNote`), which no mark describes yet.
+      describesWithOneNoteEdit: (notes) => someState((shown) => oneNoteApart(shown, notes)),
+      // The same, against the notes shown now, which `rebuild` has made the state the stack is at.
+      shownWithOneNoteEdit: (notes) => oneNoteApart(items, notes),
       // Restart empties SudokuPad's stack and the starting set. The changes stay, and what was shown waits for the Undo after Restart, which loads the old stack back.
       // A second Restart with no mark or edit since the first keeps what the first set aside: SudokuPad still holds the board from before the first, and the starting set
       // now is the empty one the first left.
@@ -10903,6 +10908,10 @@ ${editor} .${prefix}divider { margin-left: 0; }
       snapshot: () => ({ start: startSet.map(plainItem), changes: markChanges })
     };
   }
+  var oneNoteApart = (a, b) => {
+    const change = diffItems(a, b);
+    return change.length === 1 && change[0].removed.length <= 1 && change[0].added.length <= 1;
+  };
   var isSplice = (splice) => splice !== null && typeof splice === "object" && Number.isInteger(splice.at) && splice.at >= 0 && Array.isArray(splice.removed) && Array.isArray(splice.added);
   function readChanges(saved) {
     if (saved === null || saved === void 0) return null;
@@ -11059,7 +11068,8 @@ ${editor} .${prefix}divider { margin-left: 0; }
       },
       drop() {
         held = null;
-      }
+      },
+      active: () => held !== null
     };
   }
   var notesAfterClose = (notes, index, note, text) => {
@@ -12251,6 +12261,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
       state.puzzleNotes = marks.shown().slice();
       state.selected = chosen.map((note) => state.puzzleNotes.indexOf(note)).filter((i) => i !== -1);
       writeNotes();
+      saveWithProgress();
       parts.noteList.redraw();
     }
     function reconcileMarks({ saved, record }) {
@@ -12261,19 +12272,32 @@ ${editor} .${prefix}divider { margin-left: 0; }
         savedNotes.saveChanges(marks.snapshot());
       }
     }
+    function oneNoteEdit(saved) {
+      const stack = Framework.app.puzzle.undoStack;
+      if (stack.length === 0) return marks.describesWithOneNoteEdit(saved);
+      marks.rebuild(stack);
+      return marks.shownWithOneNoteEdit(saved);
+    }
     function loadMarks() {
       if (!marking()) return;
       undoMarks.run(() => {
         const saved = state.puzzleNotes;
         const record = savedNotes.loadChanges();
         marks.load(record ? { start: readNotes(record.start).notes, changes: record.changes } : { start: saved });
-        if (record && !marks.describes(saved)) {
+        if (record && !marks.describes(saved) && !oneNoteEdit(saved)) {
           marks.load({ start: saved });
           savedNotes.saveChanges(marks.snapshot());
         }
         state.loadedMarks = { saved, record: marks.snapshot() };
         reconcileMarks(state.loadedMarks);
         state.puzzleNotes = marks.shown().slice();
+      });
+    }
+    function saveWithProgress() {
+      if (state.markShow || gestureHold.active() || state.drag || state.resizing || state.erasing) return;
+      if (!state.textBox) writeNotes();
+      undoMarks.run(() => {
+        if (!marks.rebuildDue()) savedNotes.saveChanges(marks.snapshot());
       });
     }
     const startHold = () => gestureHold.start(state.puzzleNotes);
@@ -12285,7 +12309,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
       marks.restart();
       savedNotes.saveChanges(marks.snapshot());
     }
-    return { releaseHeld, saveNotes, writeNotes, startHold, dropHold, forgetParsedTexts, loadMarks, loadSaved, replaceUnreadable, restartMarks, marking, marksLoaded, stepMarks };
+    return { releaseHeld, saveNotes, writeNotes, startHold, dropHold, forgetParsedTexts, loadMarks, loadSaved, replaceUnreadable, restartMarks, marking, marksLoaded, stepMarks, saveWithProgress };
   }
 
   // lib/browser.js
@@ -13229,6 +13253,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
         }, boardNotes));
         app.puzzle.on("loaded", boardNotes.bind(parts.noteList.showSavedNotes));
         app.on("restarted", boardNotes.bind(parts.noteList.restartNotes));
+        app.puzzle.on("progresssaved", boardNotes.bind(parts.saving.saveWithProgress));
         if (app.puzzle.currentPuzzle) parts.noteList.showSavedNotes();
       });
     };
@@ -13238,7 +13263,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
   }
 
   // src/text-anywhere/text-anywhere.js
-  var VERSION7 = "0.46.219";
+  var VERSION7 = "0.46.226";
   var pageSkips2 = {};
   var BOARD = { "Framework.getApp": "function", "Framework.app.svgRenderer.getElem": "function", "Framework.app.puzzle": "object", "app.puzzle.on": "function", "app.on": "function" };
   var FEATURES7 = {
@@ -14735,7 +14760,7 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS}`, halo, options[HALO_STRENGTH])}${haloW
   }
 
   // src/puzzle-megapack/puzzle-megapack.js
-  var MEGAPACK_VERSION = "0.1.23";
+  var MEGAPACK_VERSION = "0.1.30";
   var MEGAPACK_NAME = "ChinStrap's Puzzle Megapack";
   var MEGAPACK_ID = "puzzle-megapack";
   setMegapack({ script: MEGAPACK_ID, name: MEGAPACK_NAME, version: MEGAPACK_VERSION });

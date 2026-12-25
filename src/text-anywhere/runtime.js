@@ -300,6 +300,7 @@ export function runPage (guard, { version, skips = {} }) {
       watchPageStyles(() => parts.board.inFrame('shade', () => { parts.noteView.forgetPenColors(); if (parts.noteView.shadeKey() !== state.shadedFor) parts.looks.showBoxes() }, boardNotes))
       app.puzzle.on('loaded', boardNotes.bind(parts.noteList.showSavedNotes))
       app.on('restarted', boardNotes.bind(parts.noteList.restartNotes))
+      app.puzzle.on('progresssaved', boardNotes.bind(parts.saving.saveWithProgress))
       if (app.puzzle.currentPuzzle) parts.noteList.showSavedNotes()
     })
   }

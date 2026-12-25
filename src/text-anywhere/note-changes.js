@@ -36,7 +36,8 @@ export function noteHold () {
   return {
     start (notes) { held ??= notes.slice() },
     end () { const before = held; held = null; return before },
-    drop () { held = null }
+    drop () { held = null },
+    active: () => held !== null
   }
 }
 
