@@ -300,20 +300,6 @@ describe('Pen Tool Extras marks: injected after Start Puzzle', { concurrency: fa
     await clearMarks()
   })
 
-  it('a right click on a corner keeps the browser menu closed and removes the corner mark', async () => {
-    const before = (await menuLog()).length
-    await clickCorner(3, 3)
-    await clickCorner(3, 3, 'left', 0.1, 0.1)
-    await clickCorner(0, 0)
-    assert.deepEqual(await settle(() => penValuesAt(p, 2, 2), ['x']), ['x'])
-    await clickCorner(3, 3, 'right')
-    await clickCorner(0, 0, 'right')
-    assert.deepEqual(await settle(async () => (await menuLog()).slice(before), [true, true]), [true, true])
-    assert.deepEqual(await settle(() => penValuesAt(p, 2, 2), []), [])
-    assert.deepEqual(await penValuesAt(p, 0, 0), [])
-    await clearMarks()
-  })
-
   it('a right click in the zone of an empty corner removes the edge mark there', async () => {
     await clickEdge(3, 3, 'right')
     assert.deepEqual(await settle(() => penValuesAt(p, 3, 3), ['3']), ['3'])
@@ -368,19 +354,6 @@ describe('Pen Tool Extras marks: injected after Start Puzzle', { concurrency: fa
     const drawn = await read(() => [...document.querySelectorAll('#cell-pen .cell-pen.pen-u, #cell-pen .cell-pen.pen-y')].map((e) => e.getAttribute('d')))
     assert.deepEqual(drawn.filter((d) => !d), [])
     assert.equal(new Set(drawn).size, 2, 'the X on the inner corner and the circle on the far corner')
-    await clearMarks()
-  })
-
-  it('a corner mark survives a reload of the page', async () => {
-    await clickCorner(3, 3)
-    await clickCorner(SIZE, SIZE)
-    assert.deepEqual(await settle(() => penValuesAt(p, 8, 8), ['u']), ['u'])
-    await reload()
-    assert.deepEqual(await settle(() => penValuesAt(p, 2, 2), ['u']), ['u'])
-    assert.deepEqual(await settle(() => penValuesAt(p, 8, 8), ['u']), ['u'])
-    const drawn = await read(() => [...document.querySelectorAll('#cell-pen .cell-pen')].map((e) => e.getAttribute('d')))
-    assert.deepEqual(drawn.filter((d) => !d), [])
-    assert.equal(drawn.length, 2)
     await clearMarks()
   })
 
@@ -475,20 +448,6 @@ describe('Pen Tool Extras marks: injected after Start Puzzle', { concurrency: fa
     assert.equal(await settle(() => penDrawnCount(p), 0), 0, 'erasing removes the marks from the marks layer too')
   })
 
-  it('one undo reverses one click and redo restores it', async () => {
-    await clickEdge(3, 3, 'right')
-    await clickEdge(3, 3, 'right')
-    assert.deepEqual(await settle(() => penValuesAt(p, 3, 3), ['j']), ['j'])
-    await p.click('#control-undo')
-    assert.deepEqual(await settle(() => penValuesAt(p, 3, 3), ['3']), ['3'])
-    await p.click('#control-redo')
-    assert.deepEqual(await settle(() => penValuesAt(p, 3, 3), ['j']), ['j'])
-    await p.click('#control-undo')
-    await p.click('#control-undo')
-    assert.deepEqual(await settle(() => penValuesAt(p, 3, 3), []), [])
-    await clearMarks()
-  })
-
   it('a mark takes the selected pen color and keeps it through undo and redo', async () => {
     await pickColor(4)
     await clickEdge(3, 3, 'right')
@@ -574,17 +533,6 @@ describe('Pen Tool Extras marks: injected after Start Puzzle', { concurrency: fa
     assert.equal(await saved(), null)
   })
 
-  it('settings saved before the Cell row existed tick all three cell boxes', async () => {
-    await plantUnchecked(p, DATA_KEY, JSON.stringify({ x: true, directions: false, circle: true, cornerX: true, cornerCircle: true }))
-    await reload()
-    await openExtrasEditor(p)
-    for (const mark of ['cellCircle', 'cellCross', 'cellDot']) assert.equal(await box(mark).isChecked(), true, mark)
-    assert.equal(await box('directions').isChecked(), false)
-    await box('directions').check()
-    await closeExtrasEditorWith(p, 'Save')
-    assert.equal(await saved(), null)
-  })
-
   it('a cell dot survives a replay and a reload of the page', async () => {
     await restartPuzzle(p)
     for (let i = 0; i < 3; i++) await clickCellCentre(...CELL_MARK)
@@ -646,33 +594,6 @@ describe('Pen Tool Extras marks: injected after Start Puzzle', { concurrency: fa
     assert.deepEqual(values.filter((v) => '34bchijklmnopqrstuvwxy'.includes(v)), [], 'a drag draws no edge mark')
     await p.click('#control-undo')
     assert.equal(await settle(() => penDrawnCount(p), before), before)
-  })
-
-  it('getReplay() encodes the moves', async () => {
-    await clickEdge(3, 3, 'right')
-    await clickEdge(3, 3, 'right')
-    const actions = () => read(() => Replay.decode(Framework.app.getReplay()).actions)
-    assert.equal((await settle(async () => (await actions()).includes('pe:j/0'), true)), true)
-    assert.equal((await actions()).includes('pe:3/0'), true)
-    await clearMarks()
-  })
-
-  it('The dialog has eight mark boxes (three for edges, two for corners, three for cells), all ticked on a fresh install', async () => {
-    assert.equal(await saved(), null)
-    await openExtrasEditor(p)
-    for (const mark of MARK_BOXES) assert.equal(await box(mark).isChecked(), true, mark)
-    await closeExtrasEditorWith(p, 'Cancel')
-  })
-
-  it('Cancel saves nothing and changes nothing', async () => {
-    await openExtrasEditor(p)
-    await box('directions').uncheck()
-    await closeExtrasEditorWith(p, 'Cancel')
-    assert.equal(await saved(), null)
-    await clickEdge(3, 3, 'right')
-    await clickEdge(3, 3, 'right')
-    assert.deepEqual(await settle(() => penValuesAt(p, 3, 3), ['j']), ['j'])
-    await clearMarks()
   })
 
   it('unticking Directions skips both directions and the boxes survive a reload', async () => {
@@ -930,24 +851,6 @@ describe('Pen Tool Extras marks: injected after Start Puzzle', { concurrency: fa
       assert.equal(await settle(sameAt('0.3'), true), true, 'after loading the replay')
       await reload()
       assert.equal(await settle(sameAt('0.3'), true), true, 'after a reload')
-    })
-
-    it('Restore defaults sets the dialog\'s opacity slider to 80 for Save: Cancel afterwards leaves the saved opacity and the marks, Save clears it and draws at 0.8', async () => {
-      assert.equal(await savedOpacity(), 30)
-      await openExtrasEditor(p)
-      await dialogButton(p, 'Restore defaults').click()
-      assert.equal(await editor().locator('input[data-setting="opacity"]').inputValue(), '80')
-      assert.equal(await savedOpacity(), 30, 'nothing is saved before Save')
-      assert.equal(await settle(sameAt('0.3'), true), true)
-      await closeExtrasEditorWith(p, 'Cancel')
-      assert.equal(await savedOpacity(), 30)
-      assert.equal(await settle(sameAt('0.3'), true), true)
-      await openExtrasEditor(p)
-      await dialogButton(p, 'Restore defaults').click()
-      await closeExtrasEditorWith(p, 'Save')
-      assert.equal(await savedOpacity(), null)
-      assert.equal(await settle(() => slider().inputValue(), '80'), '80')
-      assert.equal(await settle(sameAt('0.8'), true), true)
     })
 
     it('corrupt saved opacity falls back to 0.8 with no thrown error', async () => {

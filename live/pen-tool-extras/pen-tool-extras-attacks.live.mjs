@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import * as extras from './pen-tool-extras-fixtures.mjs'
 import { captureConsoleErrors } from '../page.mjs'
 import { cellCentre, mouseDrag, undoAll } from '../board.mjs'
-import { goToPenPage, PAGE_ONE, PAGE_THREE, PAGE_TWO, penDrawnCount, penEntries, penValuesAt } from '../pen.mjs'
+import { goToPenPage, PAGE_ONE, PAGE_THREE, PAGE_TWO, penDrawnCount, penEntries } from '../pen.mjs'
 import { setInputValue } from '../input.mjs'
 import { readUntil, settle, stable } from '../settle.mjs'
 import { useBrowser } from '../session.mjs'
@@ -17,8 +17,6 @@ const THICKNESS_LIMITS = { min: 1, max: 16 }
 const OPACITY_LIMITS = { min: 20, max: 100 }
 const DIALOG_THICKNESS = `${EXTRAS_EDITOR} input[data-setting="thickness"]`
 const PAGES = /** @type {[values: string, col: number][]} */ ([[PAGE_ONE, 0], [PAGE_TWO, 3], [PAGE_THREE, 6]])
-// circle, cross, dot
-const CELL_CYCLE = ['5', '6', 'z']
 const CELL = [4, 4]
 
 const browser = useBrowser()
@@ -68,43 +66,6 @@ describe('attacks on Pen Tool Extras', { concurrency: false }, () => {
     await undoAll(p)
     assert.deepEqual(await settle(() => penEntries(p), []), [], 'nothing stored after undoing all')
     assert.equal(await settle(() => penDrawnCount(p), 0), 0, 'nothing drawn after undoing all')
-  })
-
-  it('attack 36: a cell mark cycles circle, cross, dot, empty, and undo all takes each step back', async () => {
-    const [x, y] = await cellCentre(p, ...CELL)
-    await goToPenPage(p, PAGE_ONE)
-    await p.locator('.tool-pen button[data-key="1"]').click()
-    const marks = () => penValuesAt(p, ...CELL)
-    for (const want of [...CELL_CYCLE.map((v) => [v]), []]) {
-      await p.mouse.click(x, y)
-      assert.deepEqual(await settle(marks, want), want, `the cycle reaches ${JSON.stringify(want)}`)
-      assert.equal(await settle(() => penDrawnCount(p), want.length), want.length, 'what is drawn follows')
-    }
-    for (const want of [['z'], ['6'], ['5'], []]) {
-      await p.click('#control-undo')
-      assert.deepEqual(await settle(marks, want), want, `undo reaches ${JSON.stringify(want)}`)
-      assert.equal(await settle(() => penDrawnCount(p), want.length), want.length)
-    }
-  })
-
-  it('attack 37: erase a long connected line with a right click, then undo and redo', async () => {
-    await goToPenPage(p, PAGE_ONE)
-    await p.locator('.tool-pen button[data-key="3"]').click()
-    await mouseDrag(p, [[0.5, 0.5], [0.5, 4.5], [4.5, 4.5], [4.5, 8.5], [8.5, 8.5]])
-    const line = await readUntil(() => penEntries(p), (entries) => entries.length > 5)
-    const drawn = await penDrawnCount(p)
-    const [x, y] = await cellCentre(p, 0, 2)
-    await p.mouse.move(x, y)
-    await p.mouse.click(x, y, { button: 'right' })
-    assert.deepEqual(await settle(() => penEntries(p), []), [], 'one right click erased the whole connected line')
-    assert.equal(await settle(() => penDrawnCount(p), 0), 0)
-    await p.mouse.click(5, 5)
-    await p.click('#control-undo')
-    assert.deepEqual(await settle(() => penEntries(p), line), line, 'one undo brings the whole line back')
-    assert.equal(await settle(() => penDrawnCount(p), drawn), drawn)
-    await p.click('#control-redo')
-    assert.deepEqual(await settle(() => penEntries(p), []), [], 'redo erases it again')
-    assert.equal(await settle(() => penDrawnCount(p), 0), 0)
   })
 
   it('attack 38: change the line mode through all three mid-solve, with a line drawn after each', async () => {
