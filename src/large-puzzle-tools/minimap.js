@@ -1,15 +1,16 @@
 /* global PuzzleTools, SvgRenderer */
 // The minimap: while Test Large Puzzle UI is zoomed in, a small picture of the whole board in a corner of the window, with a box round the part on screen.
 import { PRIMARY_BUTTON, writeStyle } from '../../lib/basics.js'
-import { MARGIN_CELLS, canvasOf, drawnBounds, fogReady, withBoardImage } from '../../lib/board-picture.js'
+import { fogReady, scanBoard, withBoardImage } from '../../lib/board-picture.js'
 import { GRID_LABELS_GROUP_ID, GRID_LABELS_SELECTION_CLASSES } from '../../lib/grid-labels-marks.js'
 import { trackPointer } from '../../lib/pointer-session.js'
-import { CLASS_PREFIX } from './names.js'
-import { HALO_LAYER_ID } from './board-css.js'
+import { BOARD_SELECTOR } from '../../lib/sudokupad.js'
+import { CLASS_PREFIX, HALO_LAYER_ID, TILED_ATTR, UI_TWEAKS_STYLE_IDS } from './names.js'
+import { LARGE_PUZZLE } from './first-run.js'
 import { BORDER_PX, EDGE_PX, boxOf, cornerStyle, frameOfPixels, gridFrame, mapSize, panToCentre, reachPastGrid, snapToGrid } from './minimap-geometry.js'
 /** @import { Frame, Geometry } from './minimap-geometry.js' */
 
-/** @typedef {{ type: string, target: Node & { id?: string, closest?: Element['closest'] }, addedNodes: Iterable<Node>, removedNodes: Iterable<Node> }} BoardChange what a MutationObserver reports of the board; a text's change has a text node for its target */
+/** @typedef {{ type: string, attributeName?: string | null, target: Node & { id?: string, closest?: Element['closest'] }, addedNodes: Iterable<Node>, removedNodes: Iterable<Node> }} BoardChange what a MutationObserver reports of the board; a text's change has a text node for its target */
 
 const MINIMAP_ID = `${CLASS_PREFIX}minimap`
 const MINIMAP_STYLE_ID = `${MINIMAP_ID}-style`
@@ -29,18 +30,17 @@ const CSS = `
 #${MINIMAP_ID} canvas { display: block; }
 #${MINIMAP_ID} .${CLASS_PREFIX}minimap-box { position: absolute; box-sizing: border-box; border: 2px solid #d02020; background: rgba(208, 32, 32, 0.12); pointer-events: none; }`
 
-// SudokuPad's own setting and feature for the Test Large Puzzle UI.
-export const LARGE_PUZZLE = 'largepuzzle'
-
 // With no top bar the window starts at the top of the page.
 const gridOfPuzzle = () => ({ rows: Framework.app.puzzle.rows, cols: Framework.app.puzzle.cols, cell: SvgRenderer.CellSize })
 const boardSvg = () => Framework.app.svgRenderer.getElem()
 const windowArea = () => ({ left: 0, top: document.querySelector('.topbar')?.getBoundingClientRect().bottom ?? 0, right: window.innerWidth, bottom: window.innerHeight })
+// What UI Tweaks has put on the board that the picture shows: the two styles its options write and whether its halo layer is in the SVG. A change in it is a change to the picture.
+const styleKey = () => `${UI_TWEAKS_STYLE_IDS.map((id) => document.getElementById(id)?.textContent ?? '').join('|')}|${document.getElementById(HALO_LAYER_ID) ? 'halo' : ''}`
 /** @param {Element} element */
 const rectOf = (element) => { const { left, top, right, bottom } = element.getBoundingClientRect(); return { left, top, right, bottom } }
 
 // `options` reads the saved options at each call: `minimap`, `minimapCorner` and `minimapSize`. Returns `start`, which watches the board, `optionsChanged`, to call when an
-// option or the halo changes, and `remove`, for a feature that has turned off.
+// option changes, and `remove`, for a feature that has turned off. A change to UI Tweaks' halo or sizes is seen by the map itself (`styleKey`).
 /**
  * @param {ReturnType<typeof import('../../lib/sudokupad.js').createGuard>} guard
  * @param {{ options: () => Record<string, any> }} setup
@@ -70,6 +70,8 @@ export function createMinimap (guard, { options }) {
   /** @type {{ geometry: Geometry, pan: number[] } | null} */
   let held = null
   let warned = false
+  // `styleKey` as the picture was last asked for: a later one that differs asks for another picture.
+  let pictureStyle = ''
 
   const wanted = () => options().minimap && Framework.getSetting(LARGE_PUZZLE) && largePuzzle().zoomLevel > 1
   const currentFrame = () => frame ?? gridFrame(gridOfPuzzle())
@@ -89,17 +91,7 @@ export function createMinimap (guard, { options }) {
     const key = `${[bounds.x, bounds.y, bounds.x + bounds.width, bounds.y + bounds.height].map(Math.round).join(',')}:${revealed}`
     if (key === cropKey && frame) return frame
     const { cell: cellSize } = grid
-    const margin = MARGIN_CELLS * cellSize
-    const view = { x: -margin, y: -margin, width: grid.cols * cellSize + 2 * margin, height: grid.rows * cellSize + 2 * margin }
-    const scale = SCAN_CELL_PX / cellSize
-    const [width, height] = [view.width * scale, view.height * scale]
-    const found = await withBoardImage(text, { viewBox: [view.x, view.y, view.width, view.height], width, height }, (image) => {
-      const scan = canvasOf(width, height)
-      const context = scan.getContext('2d', { willReadFrequently: true })
-      context.drawImage(image, 0, 0, width, height)
-      const inner = margin * scale
-      return snapToGrid(frameOfPixels(drawnBounds(context.getImageData(0, 0, width, height), [inner, inner, width - inner, height - inner]), view, scale), grid)
-    })
+    const found = await scanBoard(text, { rows: grid.rows, cols: grid.cols, cell: cellSize, cellPx: SCAN_CELL_PX }, ({ bounds: drawn, view, scale }) => snapToGrid(frameOfPixels(drawn, view, scale), grid))
     cropKey = key
     return found
   }
@@ -107,6 +99,7 @@ export function createMinimap (guard, { options }) {
   // Draws the board onto the canvas; false, with the canvas left alone, where the board is not to be shown (fog not all in place).
   async function drawPicture () {
     if (!fogReady()) return false
+    pictureStyle = styleKey()
     const text = await PuzzleTools.puzzleToSvg({ width: SVG_REQUEST_PX, height: SVG_REQUEST_PX, background: '#fff', showselection: false })
     // The fog can have moved while the board's styles were read.
     if (!fogReady()) return false
@@ -176,12 +169,18 @@ export function createMinimap (guard, { options }) {
   const isSelectionMark = (node) => GRID_LABELS_SELECTION_CLASSES.some((name) => node.classList?.contains(name))
   /** @param {BoardChange} record */
   const selectionMarksOnly = (record) => record.type === 'childList' && record.target.id === GRID_LABELS_GROUP_ID && [...record.addedNodes, ...record.removedNodes].every(isSelectionMark)
-  // The halo's layer is a copy of the board's texts that changes whenever the picture's own work changes the board, so a change in it asks for no picture (#1975); a change to the halo itself asks through `optionsChanged`.
+  // The halo's layer is a copy of the board's texts that changes whenever the picture's own work changes the board, so a change in it asks for no picture (#1975); a change to the halo itself
+  // is seen in `styleKey`, which the board's root and the head are checked for, and so is no redraw on an idle page.
   /** @param {BoardChange} record */
   const inHaloLayer = (record) => record.target.closest?.(`#${HALO_LAYER_ID}`)
+  // Switching a mark off for its tile (mark-tiles.js) changes nothing the picture shows, and a picture that asked for another would be asked for again by the change it made.
   /** @param {BoardChange} record */
-  const matters = (record) => record.target !== boardSvg() && !record.target.closest?.('defs, #cell-highlights') && !selectionMarksOnly(record) && !inHaloLayer(record)
-  const watcher = new window.MutationObserver(feature.bind((records) => { if (records.some(matters)) schedule() }))
+  const tilingOnly = (record) => record.type === 'attributes' && record.attributeName === TILED_ATTR
+  /** @param {BoardChange} record */
+  const matters = (record) => record.target !== boardSvg() && !tilingOnly(record) && !record.target.closest?.('defs, #cell-highlights') && !selectionMarksOnly(record) && !inHaloLayer(record)
+  const styleChanged = () => styleKey() !== pictureStyle
+  const watcher = new window.MutationObserver(feature.bind((records) => { if (records.some(matters) || styleChanged()) schedule() }))
+  const headWatcher = new window.MutationObserver(feature.bind(() => { if (shown && styleChanged()) schedule() }))
 
   function build () {
     writeStyle(MINIMAP_STYLE_ID, CSS)
@@ -216,11 +215,7 @@ export function createMinimap (guard, { options }) {
     })
   }
 
-  // Asks for a new picture too: the map shows the halo, whose own changes `matters` leaves out.
-  function optionsChanged () {
-    refresh()
-    feature.run(() => { if (shown) schedule() })
-  }
+  // The size and corner are placed by `moveBox`, and a map that has just opened draws itself.
 
   // A press on the map centres the board on that spot, and a drag keeps moving it.
   /** @param {PointerEvent} event */
@@ -245,16 +240,8 @@ export function createMinimap (guard, { options }) {
   function start () {
     if (started) return
     started = true
-    const watchBoard = () => {
-      const board = document.getElementById('board')
-      if (!board) return false
-      new window.MutationObserver(feature.bind(refresh)).observe(board, { attributes: true, attributeFilter: ['style'] })
-      return true
-    }
-    if (!watchBoard()) {
-      const wait = new window.MutationObserver(feature.bind(() => { if (watchBoard()) wait.disconnect() }))
-      wait.observe(document.body, { childList: true, subtree: true })
-    }
+    new window.MutationObserver(feature.bind(refresh)).observe(document.querySelector(BOARD_SELECTOR), { attributes: true, attributeFilter: ['style'] })
+    headWatcher.observe(document.head, { childList: true, subtree: true, characterData: true })
     window.addEventListener('resize', feature.bind(refresh))
     refresh()
   }
@@ -262,9 +249,10 @@ export function createMinimap (guard, { options }) {
   // For a feature that has turned off. The observer and the resize listener `start` added stay, idle while the feature is off.
   function remove () {
     watcher.disconnect()
+    headWatcher.disconnect()
     clearTimeout(timer)
     root?.remove()
   }
 
-  return { start, optionsChanged, remove }
+  return { start, optionsChanged: refresh, remove }
 }

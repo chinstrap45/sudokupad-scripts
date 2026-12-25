@@ -21,6 +21,7 @@ export const PEN_TOOL_EXTRAS_STYLE = 'style#pen-tool-extras-style'
 export const PUZZLE_HISTORY_DIALOG = '#puzzle-history-dialog'
 const DARK_PAGE_DIALOG = '#dark-page-dialog'
 export const DARK_PAGE_STYLE = '#dark-page-style'
+export const LARGE_PUZZLE_TOOLS_DIALOG = '#large-puzzle-tools-dialog'
 export const UI_TWEAKS_DIALOG = '#ui-tweaks-dialog'
 export const UI_TWEAKS_BAR = '#sudokupad-scripts-notices [data-script="ui-tweaks"]'
 const UI_TWEAKS_STYLE = '#ui-tweaks-style'
@@ -177,6 +178,17 @@ export const SCRIPTS = [
       await openScriptDialog(p, 'Puzzle History', PUZZLE_HISTORY_DIALOG)
       await p.locator(`${PUZZLE_HISTORY_DIALOG} li a`).waitFor()
       await closeDialogWith(p, 'Close', PUZZLE_HISTORY_DIALOG)
+    }
+  },
+  {
+    name: 'Large Puzzle Tools',
+    file: 'large-puzzle-tools.user.js',
+    dialog: { owns: /^LargePuzzleTools_/, editor: LARGE_PUZZLE_TOOLS_DIALOG, key: 'LargePuzzleTools_minimapSize', saved: 300, asDefault: 200, badKey: 'LargePuzzleTools_minimapCorner', bad: 'middle' },
+    // Its first run turns SudokuPad's Test Large Puzzle UI on, so a script's turn-on is the sign it has started.
+    ready: (p) => p.waitForFunction(() => Framework.getSetting('largepuzzle') === true),
+    control: (p) => settingsEntry(p, /^\s*Large Puzzle Tools\s*$/),
+    act: async (p) => {
+      assert.equal(await p.evaluate(() => Framework.getSetting('largepuzzle')), true, 'the first run turned Test Large Puzzle UI on')
     }
   },
   {

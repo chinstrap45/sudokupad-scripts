@@ -40,9 +40,9 @@ describe('runsFrom', () => {
 })
 
 describe('idleScripts', () => {
-  it('is the six scripts that run at document-idle, which leaves Dark Page (document-start) out', () => {
+  it('is the seven scripts that run at document-idle, which leaves Dark Page (document-start) out', () => {
     const names = idleScripts().map((script) => script.name).sort()
-    assert.deepEqual(names, ['Adjustable Grid Labels', 'Auto Color Cells', 'Auto Rules Resizer', 'Pen Tool Extras', 'Text Anywhere', 'UI Tweaks'])
+    assert.deepEqual(names, ['Adjustable Grid Labels', 'Auto Color Cells', 'Auto Rules Resizer', 'Large Puzzle Tools', 'Pen Tool Extras', 'Text Anywhere', 'UI Tweaks'])
   })
 })
 

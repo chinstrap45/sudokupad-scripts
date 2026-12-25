@@ -26,6 +26,7 @@ export const PARTS = [
   { id: 'color-by-digit', name: 'Auto Color Cells', sites: ['sudokupad'], entry: 'colorbydigit' },
   { id: 'auto-rules-resizer', name: 'Auto Rules Resizer', sites: ['sudokupad'], entry: 'rulesresizer' },
   { id: 'dark-page', name: 'Dark Page', sites: ['sudokupad'], entry: 'darkpage' },
+  { id: 'large-puzzle-tools', name: 'Large Puzzle Tools', sites: ['sudokupad'], entry: 'largepuzzletools' },
   { id: 'logic-masters-list-tools', name: 'Logic Masters List Tools', sites: ['logic-masters'], controls: { selector: '#lm-list-tools', single: true } },
   { id: 'logic-masters-puzzle-preview', name: 'Logic Masters Puzzle Preview', sites: ['logic-masters'], skip: ({ pathname }) => PREVIEW_EXCLUDED.some((pattern) => pattern.test(pathname)), controls: { selector: '.puzzle-preview', single: false } },
   { id: 'pen-tool-extras', name: 'Pen Tool Extras', sites: ['sudokupad'], entry: 'pentoolextras' },

@@ -396,6 +396,7 @@ Every path:
 - `docs/research/auto-color-cells/auto-color-cells-slide-9-modular.png`
 - `docs/research/dark-page/dark-page-color.png`
 - `docs/research/dark-page/dark-page.png`
+- `docs/research/large-puzzle-tools/large-puzzle-tools.png`
 - `docs/research/logic-masters-list-tools/corner-closed.png`
 - `docs/research/logic-masters-list-tools/inline-add.png`
 - `docs/research/logic-masters-list-tools/logic-masters-list-tools.png`
@@ -454,5 +455,4 @@ Every path:
 - `docs/research/ui-tweaks/marks-halo-dark-page.png`
 - `docs/research/ui-tweaks/ui-tweaks.png`
 - `docs/research/ui-tweaks/ui-tweaks-board-text.png`
-- `docs/research/ui-tweaks/ui-tweaks-minimap.png`
 - `docs/research/ui-tweaks/ui-tweaks-color-pages.png`
