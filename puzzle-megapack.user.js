@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         ChinStrap's Puzzle Megapack
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.1.55
+// @version      0.1.56
 // @author       ChinStrap
 // @description  Every ChinStrap script for SudokuPad, Logic Masters and Penpa+ in one install.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/
@@ -6379,7 +6379,7 @@ ${stack}`;
   // src/large-puzzle-tools/minimap.js
   var MINIMAP_ID = `${CLASS_PREFIX5}minimap`;
   var MINIMAP_STYLE_ID = `${MINIMAP_ID}-style`;
-  var REDRAW_WAIT_MS = 0;
+  var REDRAW_WAIT_MS = 500;
   var SVG_REQUEST_PX = 96;
   var SCAN_CELL_PX = 8;
   var MAP_Z_INDEX = 20;
@@ -6411,6 +6411,7 @@ ${stack}`;
     let timer = null;
     let running = false;
     let again = false;
+    let atOnce = false;
     let held = null;
     let warned = false;
     let pictureStyle = "";
@@ -6460,6 +6461,7 @@ ${stack}`;
       return true;
     }
     async function redraw2() {
+      timer = null;
       if (running) {
         again = true;
         return;
@@ -6467,6 +6469,7 @@ ${stack}`;
       running = true;
       try {
         if (!shown) return;
+        atOnce = false;
         let drawn = false;
         try {
           drawn = await drawPicture();
@@ -6478,18 +6481,22 @@ ${stack}`;
         moveBox();
       } finally {
         running = false;
-        if (again) {
-          again = false;
+        if (again && timer === null) {
+          atOnce = true;
           schedule();
         }
+        again = false;
       }
     }
     function schedule() {
       clearTimeout(timer);
-      timer = setTimeout(feature.bind(redraw2), REDRAW_WAIT_MS);
+      timer = setTimeout(feature.bind(redraw2), atOnce ? 0 : REDRAW_WAIT_MS);
     }
     function moveBox() {
-      if (placeMap()) schedule();
+      if (placeMap()) {
+        atOnce = true;
+        schedule();
+      }
       const view = boardSvg().viewBox.baseVal;
       const geometry = { svgRect: rectOf(boardSvg()), viewBox: { x: view.x, y: view.y, width: view.width, height: view.height }, frame: currentFrame(), size };
       held = { geometry, pan: [...largePuzzle().panPos] };
@@ -6544,6 +6551,7 @@ ${stack}`;
           shown = true;
           root.hidden = false;
           watcher.observe(boardSvg(), { subtree: true, attributes: true, childList: true, characterData: true });
+          atOnce = true;
           schedule();
         }
         moveBox();
@@ -7041,7 +7049,7 @@ ${stack}`;
   }
 
   // src/large-puzzle-tools/large-puzzle-tools.js
-  var VERSION5 = "0.1.33";
+  var VERSION5 = "0.1.35";
   var pageSkips2 = {};
   var FEATURES5 = {
     saved: { label: "saved options", needs: { "Framework.getData": "function", "Framework.setData": "function", "Framework.removeData": "function" } },
@@ -15736,7 +15744,7 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS2}`, halo, options[HALO_STRENGTH])}${halo
   }
 
   // src/puzzle-megapack/puzzle-megapack.js
-  var MEGAPACK_VERSION = "0.1.55";
+  var MEGAPACK_VERSION = "0.1.56";
   var MEGAPACK_NAME = "ChinStrap's Puzzle Megapack";
   var MEGAPACK_ID = "puzzle-megapack";
   setMegapack({ script: MEGAPACK_ID, name: MEGAPACK_NAME, version: MEGAPACK_VERSION });
