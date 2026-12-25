@@ -1,5 +1,5 @@
 import { loadEnveloped, saveEnveloped } from '../../lib/store.js'
-import { tableDefaults, readTable, saveTable, copiedTable, pasteReaders } from '../../lib/settings-table.js'
+import { tableDefaults, readTable, saveTable, saveChangedTable, copiedTable, pasteReaders } from '../../lib/settings-table.js'
 import { RULES_MIN } from './fit-math.js'
 import { ID } from './ids.js'
 
@@ -54,10 +54,19 @@ const readLimits = (store) => readTable(LIMITS, store)
  */
 const saveLimits = (store, limits) => saveTable(store, LIMITS, limits)
 
+// Only the limits changed in this tab, and `forced` (a paste's, Restore defaults'), so one another tab saved since is left as it is.
+/**
+ * @param {Store} store
+ * @param {Record<string, unknown>} limits
+ * @param {Record<string, unknown>} current the limits this tab holds
+ * @param {Set<string>} [forced]
+ */
+const saveChangedLimits = (store, limits, current, forced) => saveChangedTable(store, LIMITS, limits, current, forced)
+
 const READERS = pasteReaders(LIMITS.map((limit) => ({ ...limit, read: pastedLimit(limit) })))
 
 // null is no limit, so a paste can clear one.
 /** @param {Store} store */
 const copiedSettings = (store) => JSON.stringify(copiedTable(LIMITS, store))
 
-export { LIMITS, limitFromBox, noLimits, readLimits, saveLimits, READERS, copiedSettings }
+export { LIMITS, limitFromBox, noLimits, readLimits, saveLimits, saveChangedLimits, READERS, copiedSettings }

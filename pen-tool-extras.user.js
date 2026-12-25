@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Pen Tool Extras
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      1.34.51
+// @version      1.34.52
 // @author       ChinStrap
 // @description  Adds to SudokuPad's pen tool: pen colors you choose, dashed and arrow lines, and marks on cells, edges and corners.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/pen-tool-extras.html
@@ -425,6 +425,11 @@ var __exports = (() => {
     else store.setData(row.key, value);
   }
   var saveTable = (store, rows, values) => rows.forEach((row) => saveRow(store, row, values[row.name]));
+  function saveChangedTable(store, rows, draft, current, forced = /* @__PURE__ */ new Set()) {
+    const changed = rows.filter((row) => forced.has(row.name) || changedRows([row], draft, current).length > 0);
+    saveTable(store, changed, draft);
+    return changed;
+  }
 
   // lib/color-set.js
   var CUSTOM = "custom";
@@ -1859,8 +1864,7 @@ ${stack}`;
   var readSettings = (store) => readTable(SETTING_ROWS, store);
   var changedSettings = (draft, current) => changedRows(SETTING_ROWS, draft, current).map((row) => row.name);
   function saveChangedSettings(store, draft, current) {
-    const changed = changedSettings(draft, current);
-    saveTable(store, changed.map((name) => SETTINGS[name]), draft);
+    const changed = saveChangedTable(store, SETTING_ROWS, draft, current).map((row) => row.name);
     changed.forEach((name) => {
       current[name] = draft[name];
     });
@@ -3486,7 +3490,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
   }
 
   // src/pen-tool-extras/pen-tool-extras.js
-  var VERSION = "1.34.51";
+  var VERSION = "1.34.52";
   var PEN_ACTIONS = {
     "ToolPen.tool.actStart": "function",
     "ToolPen.tool.actAdd": "function",

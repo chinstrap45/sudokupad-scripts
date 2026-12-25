@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         ChinStrap's Puzzle Megapack
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.1.46
+// @version      0.1.51
 // @author       ChinStrap
 // @description  Every ChinStrap script for SudokuPad, Logic Masters and Penpa+ in one install.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/
@@ -1525,6 +1525,11 @@ ${stack}`;
     else store2.setData(row.key, value);
   }
   var saveTable = (store2, rows, values) => rows.forEach((row) => saveRow(store2, row, values[row.name]));
+  function saveChangedTable(store2, rows, draft, current, forced = /* @__PURE__ */ new Set()) {
+    const changed = rows.filter((row) => forced.has(row.name) || changedRows([row], draft, current).length > 0);
+    saveTable(store2, changed, draft);
+    return changed;
+  }
 
   // lib/page-style-watch.js
   var DARK_PAGE_COLOR_VAR = "--dark-page-color";
@@ -1994,7 +1999,7 @@ ${stack}`;
   var OPTION_NAMES = { bold: "Bold", highlight: "Highlight selected rows and columns", nameSelected: "Name selected cells in the top-left corner", letters: "Letters for the labels before 1" };
   var DEFAULT_SETTINGS = tableDefaults(SETTING_ROWS);
   var readSettings = (store2) => readTable(SETTING_ROWS, store2);
-  var saveSettings = (store2, settings) => saveTable(store2, SETTING_ROWS, settings);
+  var saveChangedSettings = (store2, settings, current, forced) => saveChangedTable(store2, SETTING_ROWS, settings, current, forced);
   var READERS = pasteReaders(SETTING_ROWS);
   var OLD_SIDE_KEYS = SIDES.map((side) => KEY_PREFIX + side);
   var sidesFromOld = (isOn) => SIDES.every(isOn) ? 4 : 2;
@@ -2495,12 +2500,13 @@ ${stack}`;
     });
     const checkbox = (name, text, hint2 = "") => `<label class="${CLASS_PREFIX}option"><input type="checkbox" class="${SWITCH_CLASS}" data-setting="${name}"><span>${text}${hint2 && `<small>${hint2}</small>`}</span></label>`;
     const dialogBody2 = (hasDarkPage) => sizeRow(SIZE_ID, "Size") + colorRow(COLOR_ID, "color", "Number color", "Default color") + checkbox("bold", OPTION_NAMES.bold) + (hasDarkPage ? frameRow(FRAME_SELECT_ID) : "") + colorRow(BAND_COLOR_ID, "band", "Band color", "Default color") + checkbox("highlight", OPTION_NAMES.highlight) + colorRow(HIGHLIGHT_COLOR_ID, "highlightColor", "Highlight color", "Default color", "Band tint shades the strip behind the numbers.") + checkbox("nameSelected", OPTION_NAMES.nameSelected) + checkbox("letters", OPTION_NAMES.letters, "Rows and columns before 1 read A, B instead of -1, 0. A lone 0 stays 0.");
-    function saveAndApply(next) {
-      saveSettings(savedStore, next);
+    function saveAndApply(next, forced) {
+      saveChangedSettings(savedStore, next, savedSettings, forced);
       applySettings(next);
     }
     function openDialog3() {
       const draft = { ...savedSettings };
+      const restored = /* @__PURE__ */ new Set();
       const body = showSettingsDialog(dialogs, {
         prefix: CLASS_PREFIX,
         name: SCRIPT_NAME,
@@ -2514,14 +2520,14 @@ ${stack}`;
         onClosed: restoreSaved,
         snapshot: snapshotSave3,
         feature: settingsEntry,
-        save: () => saveAndApply({ ...draft }),
+        save: () => saveAndApply({ ...draft }, restored),
         copyPaste: {
           copied: () => saved.runInDialog(() => copiedSettings(savedStore)),
           readers: READERS,
           upgrade: upgradedSides,
           apply: (values) => {
             const pasted = withPasted(SETTING_ROWS, savedSettings, values);
-            saveAndApply(pasted);
+            saveAndApply(pasted, new Set(SETTING_ROWS.filter((row) => row.key in values).map((row) => row.name)));
             SETTING_ROWS.filter((row) => row.key in values).forEach((row) => {
               draft[row.name] = pasted[row.name];
               drawDraft[row.name]?.();
@@ -2532,6 +2538,7 @@ ${stack}`;
         restore: () => {
           SETTING_ROWS.forEach((row) => {
             draft[row.name] = DEFAULT_SETTINGS[row.name];
+            restored.add(row.name);
             drawDraft[row.name]?.();
           });
           previewDraft();
@@ -2799,7 +2806,7 @@ ${stack}`;
   }
 
   // src/adjustable-grid-labels/adjustable-grid-labels.js
-  var VERSION = "0.8.107";
+  var VERSION = "0.8.108";
   var SCRIPT_ID = "adjustable-grid-labels";
   var pageSkips = {};
   var FEATURES = {
@@ -4908,7 +4915,7 @@ ${stack}`;
   ), read: savedLimit(limit.floor), envelope: { load: loadEnveloped, save: saveEnveloped } }));
   var noLimits = () => tableDefaults(LIMITS);
   var readLimits = (store2) => readTable(LIMITS, store2);
-  var saveLimits = (store2, limits) => saveTable(store2, LIMITS, limits);
+  var saveChangedLimits = (store2, limits, current, forced) => saveChangedTable(store2, LIMITS, limits, current, forced);
   var READERS3 = pasteReaders(LIMITS.map((limit) => ({ ...limit, read: pastedLimit(limit) })));
   var copiedSettings3 = (store2) => JSON.stringify(copiedTable(LIMITS, store2));
 
@@ -5019,7 +5026,15 @@ ${stack}`;
     }
     const dragging = Boolean(applied.w || applied.h);
     const sideways = Boolean(applied.w && !applied.h);
-    const startRoom = dragging ? rules.offsetHeight : autoRoom;
+    const autoFontUndragged = fontPx - appliedOffset;
+    const pickedRoom = dragging ? rules.offsetHeight : autoRoom;
+    let autoRoomHeight = pickedRoom;
+    if (dragging && appliedOffset !== 0) {
+      rules.style.fontSize = `${autoFontUndragged}px`;
+      autoRoomHeight = rules.offsetHeight;
+      rules.style.fontSize = `${fontPx}px`;
+    }
+    const startRoom = sideways ? pickedRoom : autoRoomHeight;
     const sized = draggedPane({ width, room: startRoom, box: applied, scale });
     const held = Math.max(0, Math.round((sized.room - startRoom) * scale - applied.h));
     if (applied.h < 0 && held) applied = { ...applied, h: applied.h + held, y: applied.y - Math.min(held, Math.max(0, applied.y)) };
@@ -5028,7 +5043,13 @@ ${stack}`;
     setPaneWidth(rules, sized.width, natural);
     let shown = { fontPx, fontOffsetPx: appliedOffset };
     if (dragging) {
-      const dragged = fitRulesFont(rules, sized.room, ownPx, fontOffsetPx);
+      const autoDraggedRoom = draggedPane({ width, room: autoRoomHeight, box: applied, scale }).room;
+      const heldMaxHeight = rules.style.maxHeight;
+      rules.style.maxHeight = `${autoDraggedRoom}px`;
+      const autoFontDragged = fitRulesFont(rules, autoDraggedRoom, ownPx, 0).fontPx;
+      rules.style.maxHeight = heldMaxHeight;
+      const draggedPx = offsetFontPx(autoFontDragged, fontOffsetPx, ownPx);
+      const dragged = { fontPx: draggedPx, fontOffsetPx: draggedPx - autoFontDragged };
       if (!sideways || dragged.fontPx <= fontPx) shown = dragged;
     }
     rules.style.fontSize = `${shown.fontPx}px`;
@@ -5068,6 +5089,7 @@ ${stack}`;
     saveIndexed(store2, SIZING_KIND, puzzle, { nudgePx: sizing.fontOffsetPx, box: { w, h, x, y } });
   }
   var saveSizing = (store2, puzzle, sizing) => isDefaultSizing(sizing) ? forgetIndexed(store2, SIZING_KIND, puzzle) : writeSizing(store2, puzzle, sizing);
+  var savePart = (store2, puzzle, part, wanted) => saveSizing(store2, puzzle, { ...loadSizing(store2, puzzle), [part]: wanted[part] });
   function stepSizing(store2, now, part, change, fit, save = true) {
     const before = now.wanted;
     now.wanted = { ...before, [part]: change(now.applied[part]) };
@@ -5077,7 +5099,7 @@ ${stack}`;
       return;
     }
     now.wanted = { ...now.wanted, [part]: applied[part] };
-    if (save) saveSizing(store2, now.puzzle, now.wanted);
+    if (save) savePart(store2, now.puzzle, part, now.wanted);
   }
 
   // lib/panel.js
@@ -5436,6 +5458,7 @@ ${stack}`;
         box.value = String(px ?? "");
         clearRefusal(box);
       };
+      const restored = /* @__PURE__ */ new Set();
       const body = showSettingsDialog(dialogs, {
         prefix: CLASS_PREFIX3,
         name: scriptName,
@@ -5447,19 +5470,24 @@ ${stack}`;
         snapshot: snapshotSave3,
         feature: settingsEntry,
         // Restore defaults edits the draft like the other scripts'; resetting this puzzle's size is its own button, and acts at once.
-        restore: () => LIMITS.forEach((limit) => show(limit, limit.fallback)),
+        restore: () => LIMITS.forEach((limit) => {
+          restored.add(limit.name);
+          show(limit, limit.fallback);
+        }),
         extraButtons: [{ content: "Reset puzzle size", role: "reset-size", handler: () => resetPuzzleSize() }],
         save: () => {
-          state.limits = typedLimits();
-          saveLimits(limitStore, state.limits);
+          const typed = typedLimits();
+          saveChangedLimits(limitStore, typed, state.limits, restored);
+          state.limits = typed;
           fitPage();
         },
         copyPaste: {
           copied: () => savedMaxSize.runInDialog(() => copiedSettings3(limitStore)),
           readers: READERS3,
           apply: (values) => {
-            state.limits = withPasted(LIMITS, state.limits, values);
-            saveLimits(limitStore, state.limits);
+            const pasted = withPasted(LIMITS, state.limits, values);
+            saveChangedLimits(limitStore, pasted, state.limits, new Set(LIMITS.filter((limit) => limit.key in values).map((limit) => limit.name)));
+            state.limits = pasted;
             LIMITS.filter((limit) => limit.key in values).forEach((limit) => show(limit, state.limits[limit.name]));
             fitPage();
           }
@@ -5559,15 +5587,16 @@ ${stack}`;
       const now = currentSizing();
       stepSizing(sizingStore, now, part, change, fitPage, save);
     }
-    function saveCurrent() {
+    function saveCurrent(part) {
       const now = currentSizing();
-      saveSizing(sizingStore, now.puzzle, now.wanted);
+      if (part) savePart(sizingStore, now.puzzle, part, now.wanted);
+      else saveSizing(sizingStore, now.puzzle, now.wanted);
     }
-    function restoreSizing(restore = noSizing) {
+    function restoreSizing(restore = noSizing, part) {
       const now = currentSizing();
       now.wanted = restore(now.wanted);
       fitPage();
-      saveCurrent();
+      saveCurrent(part);
     }
     const withoutBox = (wanted) => ({ ...wanted, box: noRulesDrag() });
     function watchText(rules) {
@@ -5628,13 +5657,13 @@ ${stack}`;
         }),
         onEnd: (committed) => rulesFit.run(() => {
           const { now, box } = pressed;
-          if (committed) saveSizing(sizingStore, now.puzzle, now.wanted);
+          if (committed) savePart(sizingStore, now.puzzle, "box", now.wanted);
           else if (now.wanted.box !== box) {
             now.wanted = { ...now.wanted, box };
             fitPage();
           }
         }),
-        onReset: () => rulesFit.run(() => restoreSizing(withoutBox))
+        onReset: () => rulesFit.run(() => restoreSizing(withoutBox, "box"))
       };
     }
     function dragRules(corner, dx, dy) {
@@ -5654,7 +5683,7 @@ ${stack}`;
       writeStyle(`${ID}-style`, STYLE);
       installFontBar(
         (step) => rulesFit.run(() => changeSizing("fontOffsetPx", (px) => px + step, false)),
-        () => rulesFit.run(saveCurrent),
+        () => rulesFit.run(() => saveCurrent("fontOffsetPx")),
         (step) => rulesFit.run(() => changeSizing("fontOffsetPx", (px) => px + step))
       );
       for (const corner of RULES_CORNERS) installCorner(corner, cornerHandlers(corner));
@@ -5681,7 +5710,7 @@ ${stack}`;
   }
 
   // src/auto-rules-resizer/auto-rules-resizer.js
-  var VERSION3 = "0.7.149";
+  var VERSION3 = "0.7.154";
   var SCRIPT_ID3 = "auto-rules-resizer";
   var SCRIPT_NAME3 = "Auto Rules Resizer";
   var FEATURES3 = {
@@ -8252,9 +8281,8 @@ ${stack}`;
   var settingDefaults = () => tableDefaults(SETTING_ROWS4);
   var readSettings2 = (store2) => readTable(SETTING_ROWS4, store2);
   var changedSettings = (draft, current) => changedRows(SETTING_ROWS4, draft, current).map((row) => row.name);
-  function saveChangedSettings(store2, draft, current) {
-    const changed = changedSettings(draft, current);
-    saveTable(store2, changed.map((name) => SETTINGS[name]), draft);
+  function saveChangedSettings2(store2, draft, current) {
+    const changed = saveChangedTable(store2, SETTING_ROWS4, draft, current).map((row) => row.name);
     changed.forEach((name) => {
       current[name] = draft[name];
     });
@@ -9409,7 +9437,7 @@ ${stack}`;
   }
   function saveSettings2(runtime, draft) {
     const { savedData } = runtime;
-    const changed = saveChangedSettings(savedData, draft, runtime.inForce);
+    const changed = saveChangedSettings2(savedData, draft, runtime.inForce);
     if (!changed.length) return;
     effectsOf(changed).forEach((effect) => effect(runtime));
     applyStyle(runtime);
@@ -9838,7 +9866,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
   }
 
   // src/pen-tool-extras/pen-tool-extras.js
-  var VERSION6 = "1.34.51";
+  var VERSION6 = "1.34.52";
   var PEN_ACTIONS = {
     "ToolPen.tool.actStart": "function",
     "ToolPen.tool.actAdd": "function",
@@ -14681,7 +14709,8 @@ ${editor} .${prefix}divider { margin-left: 0; }
   ];
   var DEFAULT_OPTIONS2 = tableDefaults(OPTION_ROWS2);
   var readOptions2 = (store2) => readTable(OPTION_ROWS2, store2);
-  var saveOptions2 = (store2, options) => saveTable(store2, OPTION_ROWS2, options);
+  var saveChangedOptions = (store2, draft, current, restored) => saveChangedTable(store2, OPTION_ROWS2, draft, current, restored);
+  var savePastedOptions = (store2, options, values) => saveTable(store2, OPTION_ROWS2.filter((row) => row.key in values), options);
   var READERS8 = pasteReaders(OPTION_ROWS2);
   var copiedSettings8 = (store2) => JSON.stringify(copiedTable(OPTION_ROWS2, store2));
   var pastedOptions2 = (current, values) => withPasted(OPTION_ROWS2, current, values);
@@ -15284,13 +15313,19 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS2}`, halo, options[HALO_STRENGTH])}${halo
       });
     }
     const currentPalette = () => colorPages.run(() => Framework.app.tools.colour.palette);
-    function savePalette(next) {
+    const PALETTE_KEY = "ToolColor_palette";
+    const storedPalette = (own) => {
+      const stored2 = Framework.getData(PALETTE_KEY);
+      return (stored2 && paintablePalette(stored2)) ?? (stored2?.colors && Array.isArray(stored2.pages) ? stored2 : own);
+    };
+    function savePalette(steps) {
       colorPages.runInDialog(() => {
         const tool = Framework.app.tools.colour;
         writeOrRestore(() => {
           const was = tool.palette;
           return () => tool.setPalette(was);
         }, () => {
+          const next = steps.reduce((palette, step) => step(palette) ?? palette, storedPalette(tool.palette));
           tool.setPalette(next);
           tool.savePalette(next);
         });
@@ -15332,6 +15367,8 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS2}`, halo, options[HALO_STRENGTH])}${halo
     function openDialog3() {
       const draft = { ...options };
       let pages = null;
+      const pageSteps = [];
+      const restored = /* @__PURE__ */ new Set();
       const draftPalette = () => pages ?? currentPalette();
       const pagesChanged = () => {
         if (pages === null) return false;
@@ -15352,16 +15389,16 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS2}`, halo, options[HALO_STRENGTH])}${halo
         snapshot: snapshotSave3,
         feature: settingsEntry,
         save: () => {
-          saveOptions2(savedOptionsStore, draft);
+          saveChangedOptions(savedOptionsStore, draft, options, restored);
           applyOptions({ ...draft });
-          if (pagesChanged()) savePalette(pages);
+          if (pagesChanged()) savePalette(pageSteps);
         },
         copyPaste: {
           copied: () => saved.runInDialog(() => copiedSettings8(savedOptionsStore)),
           readers: READERS8,
           apply: (values) => {
             const next = pastedOptions2(options, values);
-            saveOptions2(savedOptionsStore, next);
+            savePastedOptions(savedOptionsStore, next, values);
             applyOptions(next);
             OPTION_ROWS2.filter((row) => row.key in values).forEach((row) => {
               draft[row.name] = next[row.name];
@@ -15395,12 +15432,15 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS2}`, halo, options[HALO_STRENGTH])}${halo
       const restoreDefaults = () => {
         OPTION_ROWS2.filter((row) => !field(row.name).disabled).forEach((row) => {
           draft[row.name] = DEFAULT_OPTIONS2[row.name];
+          restored.add(row.name);
           showDraft(row.name);
         });
         drawSample();
         colorPages.run(() => {
           const palette = draftPalette();
-          if (palette) pages = withoutAddedPages(palette) ?? pages;
+          if (!palette) return;
+          pages = withoutAddedPages(palette) ?? pages;
+          pageSteps.push(withoutAddedPages);
         });
         showPageButtons();
       };
@@ -15423,6 +15463,7 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS2}`, halo, options[HALO_STRENGTH])}${halo
           const change = event.currentTarget.dataset.colorPage === "add" ? addColorPage : removeColorPage;
           colorPages.run(() => {
             pages = change(draftPalette()) ?? pages;
+            pageSteps.push(change);
           });
           showPageButtons();
         }));
@@ -15523,7 +15564,7 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS2}`, halo, options[HALO_STRENGTH])}${halo
   }
 
   // src/ui-tweaks/ui-tweaks.js
-  var VERSION9 = "0.1.189";
+  var VERSION9 = "0.1.190";
   var pageSkips4 = {};
   var FEATURES9 = {
     saved: { label: "saved options", needs: { "Framework.getData": "function" } },
@@ -15693,7 +15734,7 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS2}`, halo, options[HALO_STRENGTH])}${halo
   }
 
   // src/puzzle-megapack/puzzle-megapack.js
-  var MEGAPACK_VERSION = "0.1.46";
+  var MEGAPACK_VERSION = "0.1.51";
   var MEGAPACK_NAME = "ChinStrap's Puzzle Megapack";
   var MEGAPACK_ID = "puzzle-megapack";
   setMegapack({ script: MEGAPACK_ID, name: MEGAPACK_NAME, version: MEGAPACK_VERSION });

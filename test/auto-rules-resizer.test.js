@@ -9,7 +9,7 @@ const { startScript } = require('./unit-start.js')
 const {
   LIMITS, limitFromBox, readLimits, saveLimits, noLimits, autoPaneFit,
   largestSize, rulesRoom, rulesContainer, rulesWidth, autoFontPx, offsetFontPx, fitRulesPane, clearFit,
-  copiedSettings, READERS, dragRulesBox, clampDrag, draggedPane, loadSizing, openSizing, adoptSizings, saveSizing, stepSizing, noSizing, SIZING_KEY_PREFIX, SIZING_INDEX_KEY, noRulesDrag, isLandscape, makeTrailing, watchCornerDrag, watchFontHold, watchHover, FONT_BAR_ID, STYLE, HOVER_CLASS, CLASS_PREFIX, resetSizeIn, FEATURES
+  copiedSettings, READERS, dragRulesBox, clampDrag, draggedPane, loadSizing, openSizing, adoptSizings, saveSizing, savePart, stepSizing, noSizing, SIZING_KEY_PREFIX, SIZING_INDEX_KEY, noRulesDrag, isLandscape, makeTrailing, watchCornerDrag, watchFontHold, watchHover, FONT_BAR_ID, STYLE, HOVER_CLASS, CLASS_PREFIX, resetSizeIn, FEATURES
 } = require('../src/auto-rules-resizer/auto-rules-resizer.js')
 const { pastedSettings } = require('../lib/settings-dialog.js')
 const { lackingInternals } = require('../lib/sudokupad.js')
@@ -388,6 +388,24 @@ test('fitRulesPane: in a pane dragged shorter, the offset and the end are those 
   assert.equal(past.fontEnds.larger, true)
 })
 
+test('fitRulesPane: a drag after the A buttons changes the text only by what the dragged box calls for, as with no A press (#2043)', () => {
+  for (const [name, box] of [['taller', { w: 0, h: 60, x: 0, y: -60 }], ['shorter', { w: 0, h: -60, x: 0, y: 60 }]]) {
+    for (const fontOffsetPx of [-5, -2]) {
+      const plain = fakePane(230, 1, 300)
+      const plainUndragged = parseFloat((plain.fit(), plain.rules.style.fontSize))
+      plain.fit({ box })
+      const plainDragged = parseFloat(plain.rules.style.fontSize)
+      const picked = fakePane(230, 1, 300)
+      picked.fit({ fontOffsetPx })
+      const pickedUndragged = parseFloat(picked.rules.style.fontSize)
+      const { fontOffsetPx: kept } = picked.fit({ fontOffsetPx, box })
+      const draggedFont = parseFloat(picked.rules.style.fontSize)
+      assert.equal(draggedFont, plainDragged + fontOffsetPx, `${name} by ${fontOffsetPx}: ${pickedUndragged} px picked, then ${draggedFont} px (no A press: ${plainUndragged} -> ${plainDragged} px)`)
+      assert.equal(kept, fontOffsetPx, `${name} by ${fontOffsetPx}: the picked offset is kept`)
+    }
+  }
+})
+
 test('fitRulesPane: a font a rounding error short of 150% is at that end', () => {
   const { fit } = fakePane(26, 1, 300)
   assert.equal(fit({ fontOffsetPx: 0.4 - 1e-9 }).fontEnds.larger, true)
@@ -743,6 +761,19 @@ test('saveSizing and loadSizing: a puzzle never resized starts at the default, a
   assert.deepEqual(loadSizing(store, 'puzzle-b'), noSizing())
   saveSizing(store, 'puzzle-b', noSizing())
   assert.deepEqual(Object.keys(store.data).filter((k) => k !== SIZING_INDEX_KEY), [`${SIZING_KEY_PREFIX}puzzle-a`], 'the untouched puzzle saves nothing')
+})
+
+test('savePart: saves the one part over the sizing as saved now, so the part another tab saved since is kept', () => {
+  const store = fakeStore()
+  const box = { w: 40, h: 0, x: 0, y: 0 }
+  saveSizing(store, 'puzzle-a', { fontOffsetPx: 4, box: noRulesDrag() })
+  savePart(store, 'puzzle-a', 'box', { fontOffsetPx: 0, box })
+  assert.deepEqual(loadSizing(store, 'puzzle-a'), { fontOffsetPx: 4, box }, 'the drag, with the text size kept')
+  savePart(store, 'puzzle-a', 'fontOffsetPx', { fontOffsetPx: -2, box: noRulesDrag() })
+  assert.deepEqual(loadSizing(store, 'puzzle-a'), { fontOffsetPx: -2, box }, 'the text size, with the drag kept')
+  savePart(store, 'puzzle-a', 'box', { fontOffsetPx: 0, box: noRulesDrag() })
+  savePart(store, 'puzzle-a', 'fontOffsetPx', { fontOffsetPx: 0, box: noRulesDrag() })
+  assert.equal(store.getData(`${SIZING_KEY_PREFIX}puzzle-a`), null, 'both parts at the default save nothing')
 })
 
 test('saveSizing: the stored shape is { nudgePx, box } in its envelope, so a sizing saved by 0.7.0 still reads', () => {

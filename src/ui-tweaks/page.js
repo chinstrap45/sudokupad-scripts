@@ -6,7 +6,7 @@ import { snapshotStore, writeOrRestore, addSettingsEntry, showSettingsDialog } f
 import { rowIsCapped } from '../../lib/bottom-row.js'
 import { tableKeys, changedRows } from '../../lib/settings-table.js'
 import { SCRIPT_ID, SCRIPT_NAME, CLASS_PREFIX, STYLE_ID, HALO_STYLE_ID } from './names.js'
-import { SIZE_NAMES, sizeText, MARK_HALO, OPTION_ROWS, DEFAULT_OPTIONS, readOptions, saveOptions, READERS, copiedSettings, pastedOptions } from './options.js'
+import { SIZE_NAMES, sizeText, MARK_HALO, OPTION_ROWS, DEFAULT_OPTIONS, readOptions, saveChangedOptions, savePastedOptions, READERS, copiedSettings, pastedOptions } from './options.js'
 import { LETTER_MODE_KEY, letterKeyHandlers, setLetterModeUnder, opensOnDigits, isHeldTabToStop } from './letter-keys.js'
 import { wheelDelta, accumulateWheel, steppedIndex } from './wheel.js'
 import { limitRightDrag } from '../../lib/right-drag.js'
@@ -98,15 +98,25 @@ export function runPage (guard, { version: scriptVersion, skips }) {
 
   const currentPalette = () => colorPages.run(() => Framework.app.tools.colour.palette)
 
+  // The palette another tab may have saved since this one read it: the dialog's adds and removes are made on this, not on the tab's copy.
+  // No saved palette is SudokuPad's default, which the tool holds until a color changes.
+  const PALETTE_KEY = 'ToolColor_palette'
+  /** @param {Palette} own the tab's palette */
+  const storedPalette = (own) => {
+    const stored = Framework.getData(PALETTE_KEY)
+    return (stored && paintablePalette(stored)) ?? (stored?.colors && Array.isArray(stored.pages) ? stored : own)
+  }
+
   // A Save action: a throw goes to the dialog, which says so and puts the options back, and the tool gets its earlier palette again.
-  /** @param {Palette} next */
-  function savePalette (next) {
+  /** @param {((palette: Palette) => Palette | null)[]} steps what the dialog did to the pages, in order */
+  function savePalette (steps) {
     colorPages.runInDialog(() => {
       const tool = Framework.app.tools.colour
       writeOrRestore(() => {
         const was = tool.palette
         return () => tool.setPalette(was)
       }, () => {
+        const next = steps.reduce((palette, step) => step(palette) ?? palette, storedPalette(tool.palette))
         tool.setPalette(next)
         tool.savePalette(next)
       })
@@ -163,6 +173,11 @@ export function runPage (guard, { version: scriptVersion, skips }) {
     // The draft's palette, once Add, Remove or Restore defaults has changed the pages.
     /** @type {Palette | null} */
     let pages = null
+    // Each change to the pages, kept to be made again on the palette as saved when Save is pressed.
+    /** @type {((palette: Palette) => Palette | null)[]} */
+    const pageSteps = []
+    // The options Restore defaults set: a Save writes them even where this tab's copy already shows the default.
+    const restored = new Set()
     const draftPalette = () => pages ?? currentPalette()
     // A palette that cannot be read counts as changed, so Save tries to write the draft and says that it cannot.
     const pagesChanged = () => {
@@ -184,17 +199,17 @@ export function runPage (guard, { version: scriptVersion, skips }) {
       snapshot: snapshotSave,
       feature: settingsEntry,
       save: () => {
-        saveOptions(savedOptionsStore, draft)
+        saveChangedOptions(savedOptionsStore, draft, options, restored)
         applyOptions({ ...draft })
         // Last, so a failure here still has the options' snapshot to go back to.
-        if (pagesChanged()) savePalette(pages)
+        if (pagesChanged()) savePalette(pageSteps)
       },
       copyPaste: {
         copied: () => saved.runInDialog(() => copiedSettings(savedOptionsStore)),
         readers: READERS,
         apply: (values) => {
           const next = pastedOptions(options, values)
-          saveOptions(savedOptionsStore, next)
+          savePastedOptions(savedOptionsStore, next, values)
           applyOptions(next)
           OPTION_ROWS.filter((row) => row.key in values).forEach((row) => {
             draft[row.name] = next[row.name]
@@ -228,12 +243,15 @@ export function runPage (guard, { version: scriptVersion, skips }) {
       // A disabled switch keeps its saved value: the player cannot see or undo a change to it.
       OPTION_ROWS.filter((row) => !field(row.name).disabled).forEach((row) => {
         draft[row.name] = DEFAULT_OPTIONS[row.name]
+        restored.add(row.name)
         showDraft(row.name)
       })
       drawSample()
       colorPages.run(() => {
         const palette = draftPalette()
-        if (palette) pages = withoutAddedPages(palette) ?? pages
+        if (!palette) return
+        pages = withoutAddedPages(palette) ?? pages
+        pageSteps.push(withoutAddedPages)
       })
       showPageButtons()
     }
@@ -253,7 +271,10 @@ export function runPage (guard, { version: scriptVersion, skips }) {
     for (const act of ['add', 'remove']) {
       colorPageButton(act).addEventListener('click', settingsEntry.bind((event) => {
         const change = event.currentTarget.dataset.colorPage === 'add' ? addColorPage : removeColorPage
-        colorPages.run(() => { pages = change(draftPalette()) ?? pages })
+        colorPages.run(() => {
+          pages = change(draftPalette()) ?? pages
+          pageSteps.push(change)
+        })
         showPageButtons()
       }))
     }

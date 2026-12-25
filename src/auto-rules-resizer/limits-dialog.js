@@ -1,7 +1,7 @@
 import { showSettingsDialog, refusalSlot, refusedValues, clearRefusal, setDialogStatus, snapshotStore, errorText, setOffNote } from '../../lib/settings-dialog.js'
 import { changedRows, withPasted, tableKeys } from '../../lib/settings-table.js'
 import { CLASS_PREFIX } from './ids.js'
-import { LIMITS, limitFromBox, saveLimits, READERS, copiedSettings } from './limits.js'
+import { LIMITS, limitFromBox, saveChangedLimits, READERS, copiedSettings } from './limits.js'
 
 /** @typedef {ReturnType<typeof import('../../lib/sudokupad.js').createGuard>} Guard */
 /** @typedef {import('./limits.js').Limit} Limit */
@@ -73,6 +73,8 @@ function createLimitsDialog ({ guard, state, rulesFit, savedMaxSize, settingsEnt
       box.value = String(px ?? '')
       clearRefusal(box)
     }
+    // The limits Restore defaults set: a Save writes them even where this tab's copy already shows the default.
+    const restored = new Set()
     const body = showSettingsDialog(dialogs, {
       prefix: CLASS_PREFIX,
       name: scriptName,
@@ -84,19 +86,24 @@ function createLimitsDialog ({ guard, state, rulesFit, savedMaxSize, settingsEnt
       snapshot: snapshotSave,
       feature: settingsEntry,
       // Restore defaults edits the draft like the other scripts'; resetting this puzzle's size is its own button, and acts at once.
-      restore: () => LIMITS.forEach((limit) => show(limit, limit.fallback)),
+      restore: () => LIMITS.forEach((limit) => {
+        restored.add(limit.name)
+        show(limit, limit.fallback)
+      }),
       extraButtons: [{ content: 'Reset puzzle size', role: 'reset-size', handler: () => resetPuzzleSize() }],
       save: () => {
-        state.limits = typedLimits()
-        saveLimits(limitStore, state.limits)
+        const typed = typedLimits()
+        saveChangedLimits(limitStore, typed, state.limits, restored)
+        state.limits = typed
         fitPage()
       },
       copyPaste: {
         copied: () => savedMaxSize.runInDialog(() => copiedSettings(limitStore)),
         readers: READERS,
         apply: (values) => {
-          state.limits = withPasted(LIMITS, state.limits, values)
-          saveLimits(limitStore, state.limits)
+          const pasted = withPasted(LIMITS, state.limits, values)
+          saveChangedLimits(limitStore, pasted, state.limits, new Set(LIMITS.filter((limit) => limit.key in values).map((limit) => limit.name)))
+          state.limits = pasted
           LIMITS.filter((limit) => limit.key in values).forEach((limit) => show(limit, state.limits[limit.name]))
           fitPage()
         }

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Adjustable Grid Labels
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.8.107
+// @version      0.8.108
 // @author       ChinStrap
 // @description  Row and column numbers around the grid. You pick which cell is row 1, column 1, which helps when a puzzle has an outer ring.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/adjustable-grid-labels.html
@@ -1551,6 +1551,11 @@ ${stack}`;
     else store.setData(row.key, value);
   }
   var saveTable = (store, rows, values) => rows.forEach((row) => saveRow(store, row, values[row.name]));
+  function saveChangedTable(store, rows, draft, current, forced = /* @__PURE__ */ new Set()) {
+    const changed = rows.filter((row) => forced.has(row.name) || changedRows([row], draft, current).length > 0);
+    saveTable(store, changed, draft);
+    return changed;
+  }
 
   // lib/page-style-watch.js
   var DARK_PAGE_COLOR_VAR = "--dark-page-color";
@@ -2019,6 +2024,7 @@ ${stack}`;
   var DEFAULT_SETTINGS = tableDefaults(SETTING_ROWS);
   var readSettings = (store) => readTable(SETTING_ROWS, store);
   var saveSettings = (store, settings) => saveTable(store, SETTING_ROWS, settings);
+  var saveChangedSettings = (store, settings, current, forced) => saveChangedTable(store, SETTING_ROWS, settings, current, forced);
   var READERS = pasteReaders(SETTING_ROWS);
   var OLD_SIDE_KEYS = SIDES.map((side) => KEY_PREFIX + side);
   var sidesFromOld = (isOn) => SIDES.every(isOn) ? 4 : 2;
@@ -2522,12 +2528,13 @@ ${stack}`;
     });
     const checkbox = (name, text, hint = "") => `<label class="${CLASS_PREFIX}option"><input type="checkbox" class="${SWITCH_CLASS}" data-setting="${name}"><span>${text}${hint && `<small>${hint}</small>`}</span></label>`;
     const dialogBody = (hasDarkPage) => sizeRow(SIZE_ID, "Size") + colorRow(COLOR_ID, "color", "Number color", "Default color") + checkbox("bold", OPTION_NAMES.bold) + (hasDarkPage ? frameRow(FRAME_SELECT_ID) : "") + colorRow(BAND_COLOR_ID, "band", "Band color", "Default color") + checkbox("highlight", OPTION_NAMES.highlight) + colorRow(HIGHLIGHT_COLOR_ID, "highlightColor", "Highlight color", "Default color", "Band tint shades the strip behind the numbers.") + checkbox("nameSelected", OPTION_NAMES.nameSelected) + checkbox("letters", OPTION_NAMES.letters, "Rows and columns before 1 read A, B instead of -1, 0. A lone 0 stays 0.");
-    function saveAndApply(next) {
-      saveSettings(savedStore, next);
+    function saveAndApply(next, forced) {
+      saveChangedSettings(savedStore, next, savedSettings, forced);
       applySettings(next);
     }
     function openDialog() {
       const draft = { ...savedSettings };
+      const restored = /* @__PURE__ */ new Set();
       const body = showSettingsDialog(dialogs, {
         prefix: CLASS_PREFIX,
         name: SCRIPT_NAME,
@@ -2541,14 +2548,14 @@ ${stack}`;
         onClosed: restoreSaved,
         snapshot: snapshotSave,
         feature: settingsEntry,
-        save: () => saveAndApply({ ...draft }),
+        save: () => saveAndApply({ ...draft }, restored),
         copyPaste: {
           copied: () => saved.runInDialog(() => copiedSettings(savedStore)),
           readers: READERS,
           upgrade: upgradedSides,
           apply: (values) => {
             const pasted = withPasted(SETTING_ROWS, savedSettings, values);
-            saveAndApply(pasted);
+            saveAndApply(pasted, new Set(SETTING_ROWS.filter((row) => row.key in values).map((row) => row.name)));
             SETTING_ROWS.filter((row) => row.key in values).forEach((row) => {
               draft[row.name] = pasted[row.name];
               drawDraft[row.name]?.();
@@ -2559,6 +2566,7 @@ ${stack}`;
         restore: () => {
           SETTING_ROWS.forEach((row) => {
             draft[row.name] = DEFAULT_SETTINGS[row.name];
+            restored.add(row.name);
             drawDraft[row.name]?.();
           });
           previewDraft();
@@ -2826,7 +2834,7 @@ ${stack}`;
   }
 
   // src/adjustable-grid-labels/adjustable-grid-labels.js
-  var VERSION = "0.8.107";
+  var VERSION = "0.8.108";
   var SCRIPT_ID = "adjustable-grid-labels";
   var pageSkips = {};
   var FEATURES = {

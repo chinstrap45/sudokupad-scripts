@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Auto Rules Resizer
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.7.149
+// @version      0.7.154
 // @author       ChinStrap
 // @description  Makes room for a puzzle's rules in landscape before it shrinks their text. You can also resize them by hand.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/auto-rules-resizer.html
@@ -81,6 +81,7 @@ var __exports = (() => {
     rulesRoom: () => rulesRoom,
     rulesWidth: () => rulesWidth,
     saveLimits: () => saveLimits,
+    savePart: () => savePart,
     saveSizing: () => saveSizing,
     stepSizing: () => stepSizing,
     watchCornerDrag: () => watchCornerDrag,
@@ -1345,6 +1346,11 @@ ${stack}`;
     else store.setData(row.key, value);
   }
   var saveTable = (store, rows, values) => rows.forEach((row) => saveRow(store, row, values[row.name]));
+  function saveChangedTable(store, rows, draft, current, forced = /* @__PURE__ */ new Set()) {
+    const changed = rows.filter((row) => forced.has(row.name) || changedRows([row], draft, current).length > 0);
+    saveTable(store, changed, draft);
+    return changed;
+  }
 
   // src/auto-rules-resizer/fit-math.js
   var EDGE_PX = 8;
@@ -1453,6 +1459,7 @@ ${stack}`;
   var noLimits = () => tableDefaults(LIMITS);
   var readLimits = (store) => readTable(LIMITS, store);
   var saveLimits = (store, limits) => saveTable(store, LIMITS, limits);
+  var saveChangedLimits = (store, limits, current, forced) => saveChangedTable(store, LIMITS, limits, current, forced);
   var READERS = pasteReaders(LIMITS.map((limit) => ({ ...limit, read: pastedLimit(limit) })));
   var copiedSettings = (store) => JSON.stringify(copiedTable(LIMITS, store));
 
@@ -1563,7 +1570,15 @@ ${stack}`;
     }
     const dragging = Boolean(applied.w || applied.h);
     const sideways = Boolean(applied.w && !applied.h);
-    const startRoom = dragging ? rules.offsetHeight : autoRoom;
+    const autoFontUndragged = fontPx - appliedOffset;
+    const pickedRoom = dragging ? rules.offsetHeight : autoRoom;
+    let autoRoomHeight = pickedRoom;
+    if (dragging && appliedOffset !== 0) {
+      rules.style.fontSize = `${autoFontUndragged}px`;
+      autoRoomHeight = rules.offsetHeight;
+      rules.style.fontSize = `${fontPx}px`;
+    }
+    const startRoom = sideways ? pickedRoom : autoRoomHeight;
     const sized = draggedPane({ width, room: startRoom, box: applied, scale });
     const held = Math.max(0, Math.round((sized.room - startRoom) * scale - applied.h));
     if (applied.h < 0 && held) applied = { ...applied, h: applied.h + held, y: applied.y - Math.min(held, Math.max(0, applied.y)) };
@@ -1572,7 +1587,13 @@ ${stack}`;
     setPaneWidth(rules, sized.width, natural);
     let shown = { fontPx, fontOffsetPx: appliedOffset };
     if (dragging) {
-      const dragged = fitRulesFont(rules, sized.room, ownPx, fontOffsetPx);
+      const autoDraggedRoom = draggedPane({ width, room: autoRoomHeight, box: applied, scale }).room;
+      const heldMaxHeight = rules.style.maxHeight;
+      rules.style.maxHeight = `${autoDraggedRoom}px`;
+      const autoFontDragged = fitRulesFont(rules, autoDraggedRoom, ownPx, 0).fontPx;
+      rules.style.maxHeight = heldMaxHeight;
+      const draggedPx = offsetFontPx(autoFontDragged, fontOffsetPx, ownPx);
+      const dragged = { fontPx: draggedPx, fontOffsetPx: draggedPx - autoFontDragged };
       if (!sideways || dragged.fontPx <= fontPx) shown = dragged;
     }
     rules.style.fontSize = `${shown.fontPx}px`;
@@ -1652,6 +1673,7 @@ ${stack}`;
     saveIndexed(store, SIZING_KIND, puzzle, { nudgePx: sizing.fontOffsetPx, box: { w, h, x, y } });
   }
   var saveSizing = (store, puzzle, sizing) => isDefaultSizing(sizing) ? forgetIndexed(store, SIZING_KIND, puzzle) : writeSizing(store, puzzle, sizing);
+  var savePart = (store, puzzle, part, wanted) => saveSizing(store, puzzle, { ...loadSizing(store, puzzle), [part]: wanted[part] });
   function stepSizing(store, now, part, change, fit, save = true) {
     const before = now.wanted;
     now.wanted = { ...before, [part]: change(now.applied[part]) };
@@ -1661,7 +1683,7 @@ ${stack}`;
       return;
     }
     now.wanted = { ...now.wanted, [part]: applied[part] };
-    if (save) saveSizing(store, now.puzzle, now.wanted);
+    if (save) savePart(store, now.puzzle, part, now.wanted);
   }
 
   // lib/pointer-session.js
@@ -1983,6 +2005,7 @@ ${stack}`;
         box.value = String(px ?? "");
         clearRefusal(box);
       };
+      const restored = /* @__PURE__ */ new Set();
       const body = showSettingsDialog(dialogs, {
         prefix: CLASS_PREFIX,
         name: scriptName,
@@ -1994,19 +2017,24 @@ ${stack}`;
         snapshot: snapshotSave,
         feature: settingsEntry,
         // Restore defaults edits the draft like the other scripts'; resetting this puzzle's size is its own button, and acts at once.
-        restore: () => LIMITS.forEach((limit) => show(limit, limit.fallback)),
+        restore: () => LIMITS.forEach((limit) => {
+          restored.add(limit.name);
+          show(limit, limit.fallback);
+        }),
         extraButtons: [{ content: "Reset puzzle size", role: "reset-size", handler: () => resetPuzzleSize() }],
         save: () => {
-          state.limits = typedLimits();
-          saveLimits(limitStore, state.limits);
+          const typed = typedLimits();
+          saveChangedLimits(limitStore, typed, state.limits, restored);
+          state.limits = typed;
           fitPage();
         },
         copyPaste: {
           copied: () => savedMaxSize.runInDialog(() => copiedSettings(limitStore)),
           readers: READERS,
           apply: (values) => {
-            state.limits = withPasted(LIMITS, state.limits, values);
-            saveLimits(limitStore, state.limits);
+            const pasted = withPasted(LIMITS, state.limits, values);
+            saveChangedLimits(limitStore, pasted, state.limits, new Set(LIMITS.filter((limit) => limit.key in values).map((limit) => limit.name)));
+            state.limits = pasted;
             LIMITS.filter((limit) => limit.key in values).forEach((limit) => show(limit, state.limits[limit.name]));
             fitPage();
           }
@@ -2106,15 +2134,16 @@ ${stack}`;
       const now = currentSizing();
       stepSizing(sizingStore, now, part, change, fitPage, save);
     }
-    function saveCurrent() {
+    function saveCurrent(part) {
       const now = currentSizing();
-      saveSizing(sizingStore, now.puzzle, now.wanted);
+      if (part) savePart(sizingStore, now.puzzle, part, now.wanted);
+      else saveSizing(sizingStore, now.puzzle, now.wanted);
     }
-    function restoreSizing(restore = noSizing) {
+    function restoreSizing(restore = noSizing, part) {
       const now = currentSizing();
       now.wanted = restore(now.wanted);
       fitPage();
-      saveCurrent();
+      saveCurrent(part);
     }
     const withoutBox = (wanted) => ({ ...wanted, box: noRulesDrag() });
     function watchText(rules) {
@@ -2175,13 +2204,13 @@ ${stack}`;
         }),
         onEnd: (committed) => rulesFit.run(() => {
           const { now, box } = pressed;
-          if (committed) saveSizing(sizingStore, now.puzzle, now.wanted);
+          if (committed) savePart(sizingStore, now.puzzle, "box", now.wanted);
           else if (now.wanted.box !== box) {
             now.wanted = { ...now.wanted, box };
             fitPage();
           }
         }),
-        onReset: () => rulesFit.run(() => restoreSizing(withoutBox))
+        onReset: () => rulesFit.run(() => restoreSizing(withoutBox, "box"))
       };
     }
     function dragRules(corner, dx, dy) {
@@ -2201,7 +2230,7 @@ ${stack}`;
       writeStyle(`${ID}-style`, STYLE);
       installFontBar(
         (step) => rulesFit.run(() => changeSizing("fontOffsetPx", (px) => px + step, false)),
-        () => rulesFit.run(saveCurrent),
+        () => rulesFit.run(() => saveCurrent("fontOffsetPx")),
         (step) => rulesFit.run(() => changeSizing("fontOffsetPx", (px) => px + step))
       );
       for (const corner of RULES_CORNERS) installCorner(corner, cornerHandlers(corner));
@@ -2228,7 +2257,7 @@ ${stack}`;
   }
 
   // src/auto-rules-resizer/auto-rules-resizer.js
-  var VERSION = "0.7.149";
+  var VERSION = "0.7.154";
   var SCRIPT_ID = "auto-rules-resizer";
   var SCRIPT_NAME = "Auto Rules Resizer";
   var FEATURES = {

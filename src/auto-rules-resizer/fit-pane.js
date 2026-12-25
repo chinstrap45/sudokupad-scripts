@@ -168,9 +168,19 @@ function fitRulesPane ({ rules, container, controls, getStyle, viewport, pageTop
     setPaneWidth(rules, width, natural) // the trial narrowed the pane; the drag's height is read on the fitted one
   }
   // A drag adds to the fitted pane's height: a drag that started from SudokuPad's own height would shrink a pane the fit had grown.
+  // The text's own size is read in the box with the text at its automatic size, whatever the A buttons picked, so the drag asks of the text what it asks with no A press.
   const dragging = Boolean(applied.w || applied.h)
   const sideways = Boolean(applied.w && !applied.h)
-  const startRoom = dragging ? rules.offsetHeight : autoRoom
+  const autoFontUndragged = fontPx - appliedOffset
+  const pickedRoom = dragging ? rules.offsetHeight : autoRoom
+  let autoRoomHeight = pickedRoom
+  if (dragging && appliedOffset !== 0) {
+    rules.style.fontSize = `${autoFontUndragged}px`
+    autoRoomHeight = rules.offsetHeight
+    rules.style.fontSize = `${fontPx}px`
+  }
+  // A sideways drag keeps the height the pane has.
+  const startRoom = sideways ? pickedRoom : autoRoomHeight
   const sized = draggedPane({ width, room: startRoom, box: applied, scale })
   // The floor holds the pane taller than a stored shrink asks once a smaller font (the small A) has shortened the fitted pane the shrink is taken from; the column moves only by what the pane gave up, or it ends below the window's bottom.
   const held = Math.max(0, Math.round((sized.room - startRoom) * scale - applied.h))
@@ -180,7 +190,14 @@ function fitRulesPane ({ rules, container, controls, getStyle, viewport, pageTop
   setPaneWidth(rules, sized.width, natural)
   let shown = { fontPx, fontOffsetPx: appliedOffset }
   if (dragging) {
-    const dragged = fitRulesFont(rules, sized.room, ownPx, fontOffsetPx)
+    // The size the dragged box calls for, with the picked offset on it: the box's height is that of the automatic size, so the text changes by what the box itself asks, as with no A press.
+    const autoDraggedRoom = draggedPane({ width, room: autoRoomHeight, box: applied, scale }).room
+    const heldMaxHeight = rules.style.maxHeight
+    rules.style.maxHeight = `${autoDraggedRoom}px`
+    const autoFontDragged = fitRulesFont(rules, autoDraggedRoom, ownPx, 0).fontPx
+    rules.style.maxHeight = heldMaxHeight
+    const draggedPx = offsetFontPx(autoFontDragged, fontOffsetPx, ownPx)
+    const dragged = { fontPx: draggedPx, fontOffsetPx: draggedPx - autoFontDragged }
     // The text may shrink to the held height, never grow into it.
     if (!sideways || dragged.fontPx <= fontPx) shown = dragged
   }
