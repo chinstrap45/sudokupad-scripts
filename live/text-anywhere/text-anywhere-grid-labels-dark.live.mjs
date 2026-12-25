@@ -4,7 +4,7 @@ import * as textAnywhere from './text-anywhere-fixtures.mjs'
 import { openWith, useBrowser } from '../session.mjs'
 import { closeDialogWith, openScriptDialog, closeDialogsAFailedCaseOpens } from '../settings.mjs'
 import { finishNote, gridPoint } from '../board.mjs'
-import { DARK_PAGE_STYLE, GRID_LABELS_DIALOG } from '../scripts.mjs'
+import { DARK_PAGE_STYLE, GRID_LABELS_BUTTON, GRID_LABELS_DIALOG } from '../scripts.mjs'
 import { FRAME_ID } from '../adjustable-grid-labels/adjustable-grid-labels-fixtures.mjs'
 import { settle } from '../settle.mjs'
 
@@ -74,7 +74,7 @@ for (const files of [['dark-page.user.js', LABELS_FILE, SCRIPT_FILE], [SCRIPT_FI
     })
 
     it('turning the labels off and on again draws the note back in its own color and then the light ink', async () => {
-      const button = '#control-adjustablegridlabels'
+      const button = GRID_LABELS_BUTTON
       await p.click(button)
       assert.equal(await settle(() => colorOf('Q'), textAnywhere.DARK_GRAY), textAnywhere.DARK_GRAY, 'labels off')
       await p.click(button)
