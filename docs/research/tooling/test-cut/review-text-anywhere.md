@@ -1,17 +1,21 @@
 # Test review: Text Anywhere
 
-The second script of the review in #2014, done on 2026-12-24 and 2026-12-25 at `82c99933`. Nothing is deleted: Chris rules on the
-lists below. The new tests are on the branch `test-review-text-anywhere`.
+The second script of the review in #2014, done on 2026-12-24 and 2026-12-25 at `82c99933`. The deletions are
+approved (Chris, 2026-12-25, #2077), and this note says what was deleted.
 
 ## Result
 
 - 125 bugs planted. 12 are caught by the unit tests, 103 by the live tests (two of those in Firefox only), 9 by nothing. One more
   (B797) turned nothing red because it has no effect a player can see.
 - Each of the 9 misses now has a test: 5 new ones (4 live, 1 unit) and 4 live tests made longer.
-- 39 tests are redundant: 15 unit tests (83 lines, well under 1 second) and 24 live tests (270 lines, 32.7 seconds of test time
+- 39 redundant tests are deleted: 15 unit tests (83 lines, well under 1 second) and 24 live tests (270 lines, 32.7 seconds of test time
   out of about 702).
-- With the 42 first listed out of a scratch copy, 124 of the bugs and the 80 breaks used as proof were planted again. Each turned a remaining
-  test red.
+- With the 39 gone, 124 of the bugs and the 80 breaks used as proof were planted again. Each but P27 turned a remaining test red, so no
+  deleted test came back.
+- P27 (a puzzle opened after hiding shows no notes) got through that run, and no deleted test covered it. Its own test,
+  `hide-notes:162`, is kept and catches it in 4 of 6 runs: a second line of the script (`setNotesHidden(false)` in
+  `src/text-anywhere/saving.js`) usually shows the notes again. With both lines out the test is red.
+- `attacks:360` is now the only cover of a slider click being one mark: a later cut keeps it.
 - Lines are the tests' own, without the blank line after each. Seconds are the sum of each test's own time in one clean run. Four
   files run at once (702 seconds took 255), so a run saves about a third of that.
 
@@ -33,7 +37,7 @@ All live runs used the recording of SudokuPad 0.611.0, offline, in headless Chro
 ## The bugs planted
 
 "Red" is how many tests failed in the run that caught it, which is often one file and not all of them. The last column names a
-remaining test that fails for the bug with the 42 out. A name in front of a colon is the test file, `main` is
+remaining test that fails for the bug with the 42 first listed out. A name in front of a colon is the test file, `main` is
 `text-anywhere.live.mjs`, and `../` is a file in `live/` itself.
 
 | Id | What the player sees | Caught by | Red | First red test | Still caught by |
