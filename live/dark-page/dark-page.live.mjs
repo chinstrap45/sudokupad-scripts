@@ -795,7 +795,7 @@ describe('beside Adjustable Grid Labels', { concurrency: false }, () => {
         app.select(app.puzzle.cells.filter((cell) => (cell.row + cell.col) % 2 === 1))
         app.act({ type: 'pencilmarks', arg: '1' })
       })
-      assert.equal(await p.evaluate(() => Framework.app.puzzle.cells.filter((cell) => cell.propGet('pencilmarks')).length), SIDE * SIDE / 2, 'half the cells are marked')
+      assert.equal(await p.evaluate(() => Framework.app.puzzle.cells.filter((cell) => cell.propGet('corner')).length), SIDE * SIDE / 2, 'half the cells are marked')
       await selectCell(p, 4, 4)
       await stable(() => p.evaluate(() => document.querySelectorAll('*').length))
       await browser().startTracing(p, { categories: ['devtools.timeline'] })
