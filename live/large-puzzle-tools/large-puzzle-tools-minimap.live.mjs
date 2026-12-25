@@ -162,6 +162,18 @@ const countDraws = (p, slowMs = 0) => p.evaluate((delay) => {
     }
   }
 }, slowMs)
+// Digits entered from inside the page, `GAP_MS` apart, so a slow test machine does not stretch the run past the wait before a redraw.
+const GAP_MS = 30
+const enterRun = (p, cells) => p.evaluate(async ([places, gap]) => {
+  const { app } = Framework
+  for (const [i, [row, col]] of places.entries()) {
+    app.deselect()
+    app.select(app.grid.getCell(row, col))
+    app.act({ type: 'value', arg: String(i + 1) })
+    await new Promise((resolve) => setTimeout(resolve, gap))
+  }
+  return /** @type {any} */ (window).__draws.calls
+}, /** @type {const} */ ([cells, GAP_MS]))
 const draws = (p) => p.evaluate(() => {
   const holder = /** @type {any} */ (window)
   return { ...holder.__draws }
@@ -246,31 +258,28 @@ describe('the picture follows the board', { concurrency: false }, () => {
   it('a run of quick entries is on the picture with no further input, drawn once', async () => {
     await countDraws(p)
     const cells = /** @type {[number, number][]} */ ([[0, 2], [1, 1], [2, 0], [3, 3], [4, 4]])
-    const empty = await Promise.all(cells.map((cell) => inkOver(p, cell)))
-    for (const [i, [row, col]] of cells.entries()) await enter(p, row, col, String(i + 1))
-    assert.equal((await draws(p)).calls, 0, 'nothing is drawn before the wait is out')
     const inks = () => Promise.all(cells.map((cell) => inkOver(p, cell)))
-    const shown = await settle(async () => (await inks()).every((ink, i) => ink > empty[i] + 10), true)
-    assert.equal(shown, true, `every entry is on the picture: ${empty} then ${await inks()}`)
+    const empty = await inks()
+    assert.equal(await enterRun(p, cells), 0, 'nothing is drawn during the run')
+    await readUntil(inks, (now) => now.every((ink, i) => ink > empty[i] + 10)) // every entry is on the picture
     await p.waitForTimeout(PAST_THE_WAIT_MS) // nothing is to be drawn further
     assert.equal((await draws(p)).calls, 1, 'one redraw for the run, and the picture\'s own work starts none')
   })
 
-  it('on a board that takes long to draw, entries made while a redraw runs lead to one further redraw and the last one shows', async () => {
+  it('on a board that takes long to draw, entries made while a redraw runs lead to one further redraw, at once, and the last one shows', async () => {
     await countDraws(p, 2000)
     const cells = await p.evaluate(() => Framework.app.puzzle.cells.filter((c) => !c.given && !c.propGet('normal') && c.row > 4 && c.col < 8 && c.row < 8).slice(0, 4).map((c) => [c.row, c.col]))
     assert.equal(cells.length, 4, 'four empty cells')
-    const empty = await Promise.all(cells.map((cell) => inkOver(p, cell)))
-    for (const [i, [row, col]] of cells.entries()) {
-      await enter(p, row, col, String(i + 1))
-      if (i === 0) assert.equal(await settle(async () => (await draws(p)).now, 1), 1, 'the first entry\'s redraw runs')
-    }
     const inks = () => Promise.all(cells.map((cell) => inkOver(p, cell)))
+    const empty = await inks()
+    await enterRun(p, cells.slice(0, 1))
+    await readUntil(() => draws(p), ({ now }) => now === 1) // the first entry's redraw runs
+    await enterRun(p, cells.slice(1))
     await readUntil(inks, (now) => now.every((ink, i) => ink > empty[i] + 10)) // every entry is on the picture
     const { calls, most, gap } = await draws(p)
     assert.equal(most, 1, 'one redraw at a time')
-    assert.ok(gap < REDRAW_WAIT_MS, `the wait ran out during the first redraw, so the second follows at once: ${gap} ms`)
     assert.equal(calls, 2, 'the entries made during a redraw share one')
+    assert.ok(gap < REDRAW_WAIT_MS, `the wait ran out during the first redraw, so the second follows at once: ${gap} ms`)
     await countDraws(p) // no delay for the next case
   })
 
@@ -326,7 +335,7 @@ for (const [title, saved] of /** @type {[string, Record<string, string>][]} */ (
         // An element put in the group beside the highlight: a change there that is no selection mark.
         document.getElementById('adjustable-grid-labels').append(document.createElementNS('http://www.w3.org/2000/svg', 'rect'))
       })
-      assert.equal(await settle(async () => (await draws(p)).calls > 0, true), true)
+      await readUntil(() => draws(p), ({ calls }) => calls > 0)
     })
   })
 }
@@ -357,7 +366,7 @@ describe('with a digit halo set', { concurrency: false }, () => {
   it('a change to the halo setting still draws the map again', async () => {
     await countDraws(p)
     await useUiTweaksDialog(p, () => p.locator(HALO_SLIDER).fill('8'))
-    assert.equal(await settle(async () => (await draws(p)).calls > 0, true), true)
+    await readUntil(() => draws(p), ({ calls }) => calls > 0)
   })
 
   it('the slider dragged to Off draws it before Save, and Cancel draws it again', async () => {
@@ -365,22 +374,22 @@ describe('with a digit halo set', { concurrency: false }, () => {
     await openScriptDialog(p, 'UI Tweaks', UI_TWEAKS_DIALOG)
     await p.locator(HALO_SLIDER).fill('0')
     await p.locator(HALO_LAYER).waitFor({ state: 'detached' })
-    assert.equal(await settle(async () => (await draws(p)).calls > 0, true), true, 'after Off')
+    await readUntil(() => draws(p), ({ calls }) => calls > 0) // after Off
     await countDraws(p)
     await closeDialogWith(p, 'Cancel', UI_TWEAKS_DIALOG)
     await p.locator(HALO_LAYER).waitFor({ state: 'attached' })
-    assert.equal(await settle(async () => (await draws(p)).calls > 0, true), true, 'after Cancel')
+    await readUntil(() => draws(p), ({ calls }) => calls > 0) // after Cancel
   })
 
   it('a digit entered still draws it', async () => {
     const [row, col] = await lastEmptyCell(p)
     const empty = await inkOver(p, [row, col])
     await enter(p, row, col, '9')
-    assert.equal(await settle(async () => (await inkOver(p, [row, col])) > empty + 20, true), true)
+    await readUntil(() => inkOver(p, [row, col]), (ink) => ink > empty + 20)
   })
 })
 
-describe('a map with no picture yet', { concurrency: false }, () => {
+describe('a picture that does not wait', { concurrency: false }, () => {
   it('draws at once when it opens and when its size changes, not after the wait', async () => {
     const waits = `REDRAW_WAIT_MS = ${REDRAW_WAIT_MS};`
     const built = scriptSource(SCRIPT_FILE)
@@ -674,10 +683,8 @@ describe('a mark drawn outside the grid after the map is up', { concurrency: fal
       assert.equal(await red(), 0)
       await draw(-20)
       const first = await readUntil(red, (count) => count > 15)
-      assert.ok(first > 15, `the first mark is on the map: ${first} red pixels`)
       await draw(-58)
-      const second = await readUntil(red, (count) => count > first + 15)
-      assert.ok(second > first + 15, `the second mark, in the same whole cell, is on the map too: ${first} then ${second} red pixels`)
+      await readUntil(red, (count) => count > first + 15) // the second mark, in the same whole cell
     } finally {
       await context.close()
     }
