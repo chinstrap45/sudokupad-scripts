@@ -51,7 +51,7 @@ one file (the **A script built from `src/`** bullet), and shared code lives in `
   (`docs/agents/site.md`). `live/puzzle-megapack/` and `live/tampermonkey/megapack.tampermonkey.mjs` test it.
 - **Shared code**: `lib/*.test.js` tests each module. After editing `lib/<name>.js`, run `npm run build`, which rebuilds each script that imports it and
   raises its version; `test/build.test.js` fails until you do. The parameters of a `lib/` function and of a function a script exports carry JSDoc
-  types; the types modules share are in `types/lib.d.ts`, and SudokuPad's globals in `types/sudokupad.d.ts`, which lists each
+  types, which `npm run lint` enforces (`noImplicitAny`, #1991); the types modules share are in `types/lib.d.ts`, and SudokuPad's globals in `types/sudokupad.d.ts`, which lists each
   member of `Framework` and of its app that is read (#1409).
 - **The changelog** is one short list of big changes, `changelog-history.json`, that only a promotion adds to (Chris, 2026-12-24, #1994):
   a pull request never does.
@@ -133,6 +133,6 @@ Before you write or review code: read `CODING_STANDARDS.md`.
   SudokuPad now, so no PR, ticket or report names it as owed (Chris, 2026-11-07).
 
 `npm run lint` runs in CI (the `test` job) and in the dev-push gate, and the Narrowed line does not run it: run it before you hand off a change. It is StandardJS (excluding
-`docs/research/`), then `npm run typecheck`; `typecheck.js`'s header explains its three `tsc` passes. Both packages come from `npm ci`,
+`docs/research/`), then `npm run typecheck`; `typecheck.js`'s header explains its two `tsc` passes. Both packages come from `npm ci`,
 run once, in the primary checkout: a worktree under `.claude/worktrees/` finds that copy by itself (one placed elsewhere does not). Install in a
 worktree only when its branch changes `package-lock.json`.

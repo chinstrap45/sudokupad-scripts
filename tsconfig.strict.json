@@ -1,6 +1,0 @@
-{
-  "extends": "./tsconfig.json",
-  "compilerOptions": { "noImplicitAny": true },
-  "include": ["lib/**/*.js", "src/**/*.js", "types/*.d.ts"],
-  "exclude": ["lib/**/*.test.js"]
-}
