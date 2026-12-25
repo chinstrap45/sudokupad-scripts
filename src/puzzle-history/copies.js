@@ -1,5 +1,6 @@
 /* global Replay */
 import { CHANGES_PREFIX, INDEX_KEY, NOTES_PREFIX } from '../../lib/note-keys.js'
+import { isSelectionEntry } from '../../lib/replay-entries.js'
 import { puzzleKey, isKeptSlot } from '../../lib/store.js'
 
 const PROGRESS_PREFIX = 'progress_'
@@ -31,13 +32,13 @@ export function savedTime (text) {
 }
 
 // A saved replay's actions that are moves: SudokuPad's timer adds `up:` (an unpause, when Start Puzzle comes 1000 ms or more after the page loads)
-// and `wt:` entries with no move made. Null when `Replay.decode` is missing or throws, or the replay is no text it reads.
+// and `wt:` entries with no move made, and a click (`sl`), an Escape (`ds`) or a highlight (`hl`) is an entry that moves nothing. Null when `Replay.decode` is missing or throws, or the replay is no text it reads.
 /**
  * @param {unknown} replay
  * @returns {string[] | null}
  */
 function moveActions (replay) {
-  if (Array.isArray(replay)) return replay.filter((action) => !/^(up|wt):/.test(action))
+  if (Array.isArray(replay)) return replay.filter((action) => !isSelectionEntry(String(action)) && !/^wt(?![a-z])/.test(String(action)))
   if (typeof replay !== 'string' || typeof Replay === 'undefined') return null
   try {
     const { actions } = Replay.decode(replay)
@@ -68,6 +69,17 @@ export function savedMoves (text) {
   const moves = JSON.parse(bare)
   const actions = moveActions(moves.replay)
   return JSON.stringify(actions ? { ...moves, replay: actions } : moves)
+}
+
+// True when a saved progress's replay can be read and holds no move: SudokuPad saves a board a click or an Escape has touched, and it is not a puzzle played.
+/** @param {string} text */
+function hasNoMoves (text) {
+  try {
+    const actions = moveActions(JSON.parse(text).replay)
+    return actions !== null && actions.length === 0
+  } catch {
+    return false
+  }
 }
 
 // A 32-bit hash of a text, for the short marks of a replay and of moves.
@@ -126,7 +138,7 @@ export function nextCopy (key, text, held, now, removal) {
   if (isProgress(key)) {
     const time = savedTime(text)
     const removed = removal !== undefined && (time === null || time <= removal.time || (removal.moves != null && movesMark(text) === movesMark(removal.moves)))
-    return time === null || (held && time <= held.time) || removed ? null : { text, time }
+    return time === null || (held && time <= held.time) || removed || hasNoMoves(text) ? null : { text, time }
   }
   if (removal !== undefined && key !== NOTES_INDEX_KEY) return null
   const next = key === NOTES_INDEX_KEY ? mergedIndex(held?.text ?? '[]', text) : text

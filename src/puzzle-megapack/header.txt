@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         ChinStrap's Puzzle Megapack
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.1.55
+// @version      0.1.57
 // @author       ChinStrap
 // @description  Every ChinStrap script for SudokuPad, Logic Masters and Penpa+ in one install.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/

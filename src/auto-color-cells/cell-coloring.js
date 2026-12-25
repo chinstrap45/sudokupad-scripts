@@ -1,5 +1,6 @@
 import { trackRestartUndo } from './restart-undo.js'
-import { changedIndices, colorSteps, enteredIndices, entrySignature, isEntryAction, isFogged, isNoMove, isSelectionEntry, planCellColors, planClear, planSwitch, profileOfBoard, replayFromOpening, toPlanCell } from './color-plan.js'
+import { changedIndices, colorSteps, enteredIndices, entrySignature, isEntryAction, isFogged, isNoMove, planCellColors, planClear, planSwitch, profileOfBoard, replayFromOpening, toPlanCell } from './color-plan.js'
+import { isSelectionEntry } from '../../lib/replay-entries.js'
 import { groupKeys, sameGroups } from './groups.js'
 import { activeGroups, cellProfile, withCellProfile } from './profiles.js'
 import { outsideGroups, restoredColoring, strippedGivens } from './undo-history.js'

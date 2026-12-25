@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Puzzle History
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.1.98
+// @version      0.1.99
 // @author       ChinStrap
 // @description  A list of the puzzles you have played, with a picture of each board. It keeps a backup of your progress and can restore it when it is lost.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/puzzle-history.html
@@ -1255,6 +1255,9 @@ ${stack}`;
   var INDEX_KEY = KEY_PREFIX + "index";
   var CHANGES_PREFIX = KEY_PREFIX + "changes_";
 
+  // lib/replay-entries.js
+  var isSelectionEntry = (entry) => /^(sl|ds|hl|up)(?![a-z])/.test(entry);
+
   // src/puzzle-history/copies.js
   var PROGRESS_PREFIX = "progress_";
   var SAVED_NOTES = `svencodes_${NOTES_PREFIX}`;
@@ -1273,7 +1276,7 @@ ${stack}`;
     return Number.isFinite(saved?.time) ? saved.time : null;
   }
   function moveActions(replay) {
-    if (Array.isArray(replay)) return replay.filter((action) => !/^(up|wt):/.test(action));
+    if (Array.isArray(replay)) return replay.filter((action) => !isSelectionEntry(String(action)) && !/^wt(?![a-z])/.test(String(action)));
     if (typeof replay !== "string" || typeof Replay === "undefined") return null;
     try {
       const { actions } = Replay.decode(replay);
@@ -1296,6 +1299,14 @@ ${stack}`;
     const moves = JSON.parse(bare);
     const actions = moveActions(moves.replay);
     return JSON.stringify(actions ? { ...moves, replay: actions } : moves);
+  }
+  function hasNoMoves(text) {
+    try {
+      const actions = moveActions(JSON.parse(text).replay);
+      return actions !== null && actions.length === 0;
+    } catch {
+      return false;
+    }
   }
   function hashOf(text) {
     let hash = 0;
@@ -1326,7 +1337,7 @@ ${stack}`;
     if (isProgress(key)) {
       const time = savedTime(text);
       const removed = removal !== void 0 && (time === null || time <= removal.time || removal.moves != null && movesMark(text) === movesMark(removal.moves));
-      return time === null || held && time <= held.time || removed ? null : { text, time };
+      return time === null || held && time <= held.time || removed || hasNoMoves(text) ? null : { text, time };
     }
     if (removal !== void 0 && key !== NOTES_INDEX_KEY) return null;
     const next = key === NOTES_INDEX_KEY ? mergedIndex(held?.text ?? "[]", text) : text;
@@ -1747,6 +1758,7 @@ ${stack}`;
   }
   var pendingKey = (puzzleId) => `loaded_copy_${puzzleId}`;
   var pendingTime = (puzzleId) => loadEnveloped(gmStore, { key: pendingKey(puzzleId), read: (data) => Number.isFinite(data) ? data : void 0 }).value;
+  var markPending = (puzzleId, time) => saveEnveloped(gmStore, pendingKey(puzzleId), time);
   var answerPending = (puzzleId) => budget.remove(pendingKey(puzzleId));
   var dismissedKey = (key) => `dismissed_copy_${key}`;
   var dismissedTime = (key) => loadEnveloped(gmStore, { key: dismissedKey(key), read: (data) => Number.isFinite(data) ? data : void 0 }).value ?? 0;
@@ -2418,6 +2430,7 @@ ${stack}`;
       const loaded = progress !== void 0 && pendingTime(puzzleId) === progress.time;
       const over = savedText(key) !== null;
       if (!progress || over && !loaded || !loaded && progress.time <= dismissedTime(key)) return;
+      if (!loaded) markPending(puzzleId, progress.time);
       const copies = puzzleCopies(backupOf, puzzleId, window.location.href);
       copies.forEach(([copied]) => held.add(copied));
       const release = () => copies.forEach(([copied]) => held.delete(copied));
@@ -2436,7 +2449,7 @@ ${stack}`;
         }
       });
       const restoreThis = () => {
-        const writes = restoreWrites(copies, savedText, { replaceNotes: over });
+        const writes = restoreWrites(puzzleCopies(backupOf, puzzleId, window.location.href), savedText, { replaceNotes: over });
         if (writeSaved(writes) < writes.length) return bar("Not restored: the browser has no room. Free some space and try again.", "Retry");
         answerPending(puzzleId);
         reloadWith(writes, held);
@@ -2506,7 +2519,7 @@ ${stack}`;
   }
 
   // src/puzzle-history/puzzle-history.js
-  var VERSION = "0.1.98";
+  var VERSION = "0.1.99";
   var SCRIPT_ID = "puzzle-history";
   var SCRIPT_NAME = "Puzzle History";
   var COPY_EVERY_MS = 6e4;

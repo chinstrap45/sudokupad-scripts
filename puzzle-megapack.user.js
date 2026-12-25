@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         ChinStrap's Puzzle Megapack
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.1.55
+// @version      0.1.57
 // @author       ChinStrap
 // @description  Every ChinStrap script for SudokuPad, Logic Masters and Penpa+ in one install.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/
@@ -2902,6 +2902,9 @@ ${stack}`;
     return { loadsBoard: () => atRestart() && app.preRestartSavedProgress !== void 0, sameBoard: () => sameBoard };
   }
 
+  // lib/replay-entries.js
+  var isSelectionEntry = (entry) => /^(sl|ds|hl|up)(?![a-z])/.test(entry);
+
   // src/auto-color-cells/groups.js
   var NUMPAD_DIGITS = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0"];
   var DIGITS = ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9"];
@@ -2971,7 +2974,6 @@ ${stack}`;
   }
   var entrySignature = (cell) => JSON.stringify([cell.value, [...cell.centre].sort()]);
   var changedIndices = (before, after) => before.flatMap((sig, i) => sig === after[i] ? [] : [i]);
-  var isSelectionEntry = (entry) => /^(sl|ds|hl|up)(?![a-z])/.test(entry);
   var isNoMove = (entry) => isSelectionEntry(entry) || /^(ud|rd|wt)(?![a-z])/.test(entry);
   var isUndoOrRedoEntry = (entry) => /^(ud|rd)(?![a-z])/.test(entry);
   var isPause = (entry) => /^(up|wt)(?![a-z])/.test(entry);
@@ -4573,7 +4575,7 @@ ${stack}`;
   }
 
   // src/auto-color-cells/auto-color-cells.js
-  var VERSION2 = "0.30.60";
+  var VERSION2 = "0.30.62";
   var FEATURES2 = {
     // Without these nothing is kept: the script starts from its preloads, mode steps last until reload, and the editor is off.
     saved: { label: "saved settings", needs: { "Framework.getData": "function", "Framework.setData": "function", "Framework.removeData": "function" } },
@@ -10079,7 +10081,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
     return Number.isFinite(saved?.time) ? saved.time : null;
   }
   function moveActions(replay) {
-    if (Array.isArray(replay)) return replay.filter((action) => !/^(up|wt):/.test(action));
+    if (Array.isArray(replay)) return replay.filter((action) => !isSelectionEntry(String(action)) && !/^wt(?![a-z])/.test(String(action)));
     if (typeof replay !== "string" || typeof Replay === "undefined") return null;
     try {
       const { actions } = Replay.decode(replay);
@@ -10102,6 +10104,14 @@ ${editor} .${prefix}divider { margin-left: 0; }
     const moves = JSON.parse(bare);
     const actions = moveActions(moves.replay);
     return JSON.stringify(actions ? { ...moves, replay: actions } : moves);
+  }
+  function hasNoMoves(text) {
+    try {
+      const actions = moveActions(JSON.parse(text).replay);
+      return actions !== null && actions.length === 0;
+    } catch {
+      return false;
+    }
   }
   function hashOf(text) {
     let hash = 0;
@@ -10132,7 +10142,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
     if (isProgress(key)) {
       const time = savedTime(text);
       const removed = removal !== void 0 && (time === null || time <= removal.time || removal.moves != null && movesMark(text) === movesMark(removal.moves));
-      return time === null || held && time <= held.time || removed ? null : { text, time };
+      return time === null || held && time <= held.time || removed || hasNoMoves(text) ? null : { text, time };
     }
     if (removal !== void 0 && key !== NOTES_INDEX_KEY) return null;
     const next = key === NOTES_INDEX_KEY ? mergedIndex(held?.text ?? "[]", text) : text;
@@ -10553,6 +10563,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
   }
   var pendingKey = (puzzleId) => `loaded_copy_${puzzleId}`;
   var pendingTime = (puzzleId) => loadEnveloped(gmStore, { key: pendingKey(puzzleId), read: (data) => Number.isFinite(data) ? data : void 0 }).value;
+  var markPending = (puzzleId, time) => saveEnveloped(gmStore, pendingKey(puzzleId), time);
   var answerPending = (puzzleId) => budget.remove(pendingKey(puzzleId));
   var dismissedKey = (key) => `dismissed_copy_${key}`;
   var dismissedTime = (key) => loadEnveloped(gmStore, { key: dismissedKey(key), read: (data) => Number.isFinite(data) ? data : void 0 }).value ?? 0;
@@ -11169,6 +11180,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
       const loaded = progress !== void 0 && pendingTime(puzzleId) === progress.time;
       const over = savedText(key) !== null;
       if (!progress || over && !loaded || !loaded && progress.time <= dismissedTime(key)) return;
+      if (!loaded) markPending(puzzleId, progress.time);
       const copies = puzzleCopies(backupOf, puzzleId, window.location.href);
       copies.forEach(([copied]) => held.add(copied));
       const release = () => copies.forEach(([copied]) => held.delete(copied));
@@ -11187,7 +11199,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
         }
       });
       const restoreThis = () => {
-        const writes = restoreWrites(copies, savedText, { replaceNotes: over });
+        const writes = restoreWrites(puzzleCopies(backupOf, puzzleId, window.location.href), savedText, { replaceNotes: over });
         if (writeSaved(writes) < writes.length) return bar("Not restored: the browser has no room. Free some space and try again.", "Retry");
         answerPending(puzzleId);
         reloadWith(writes, held);
@@ -11257,7 +11269,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
   }
 
   // src/puzzle-history/puzzle-history.js
-  var VERSION7 = "0.1.98";
+  var VERSION7 = "0.1.99";
   var SCRIPT_ID7 = "puzzle-history";
   var SCRIPT_NAME7 = "Puzzle History";
   var COPY_EVERY_MS = 6e4;
@@ -15736,7 +15748,7 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS2}`, halo, options[HALO_STRENGTH])}${halo
   }
 
   // src/puzzle-megapack/puzzle-megapack.js
-  var MEGAPACK_VERSION = "0.1.55";
+  var MEGAPACK_VERSION = "0.1.57";
   var MEGAPACK_NAME = "ChinStrap's Puzzle Megapack";
   var MEGAPACK_ID = "puzzle-megapack";
   setMegapack({ script: MEGAPACK_ID, name: MEGAPACK_NAME, version: MEGAPACK_VERSION });

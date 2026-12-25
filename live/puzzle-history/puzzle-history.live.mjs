@@ -709,6 +709,91 @@ describe('Puzzle History', { concurrency: 3 }, () => {
     await p.waitForTimeout(500)
     assert.equal(await p.locator(BAR).count(), 0)
   }))
+
+  // The bar is shown for a backup after SudokuPad's own save is lost, then the player does something that makes SudokuPad save again (#2039).
+  const lostAfterPlay = async (p, open) => {
+    await open('first')
+    await typeDigitKept(p, 1, 2, '5')
+    await p.evaluate(() => Framework.app.puzzle.saveProgress(true))
+    const replay = await replayOf(p, 'first')
+    await leaveAndClear(p)
+    await open('first')
+    await p.locator(BAR).waitFor()
+    return replay
+  }
+  const reloadWithBar = async (p) => {
+    await p.evaluate(() => Framework.app.puzzle.saveProgress(true))
+    await p.reload({ waitUntil: 'load' })
+    await startPuzzle(p)
+    await p.locator(BAR).filter({ hasText: /^Restore your progress/ }).waitFor()
+  }
+  /** @type {Record<string, (p: Page) => Promise<unknown>>} */
+  const answers = {
+    'a clicked cell': (p) => clickCell(p, 5, 5),
+    'a digit': (p) => typeDigitKept(p, 3, 3, '7'),
+    'a digit and Undo': async (p) => { await typeDigitKept(p, 3, 3, '7'); await p.keyboard.press('Control+z') }
+  }
+  for (const [what, act] of Object.entries(answers)) {
+    it(`the bar comes back after ${what} and a reload, the backup is kept, and Restore brings it back (#2039)`, () => withPage(async ({ p, open }) => {
+      const replay = await lostAfterPlay(p, open)
+      await act(p)
+      await reloadWithBar(p)
+      assert.equal(await copiedReplay(p, 'first'), replay)
+      // A second reload: still up, until it is answered.
+      await reloadWithBar(p)
+      assert.equal(await digitAt(p, 1, 2), undefined)
+      await Promise.all([p.waitForEvent('load'), p.locator(BAR).getByRole('button', { name: 'Restore' }).click()])
+      await startPuzzle(p)
+      assert.equal(await settle(() => digitAt(p, 1, 2), '5'), '5')
+      assert.equal(await copiedReplay(p, 'first'), replay)
+    }))
+  }
+
+  it('× ends the bar for good after a click and a reload, and new play is backed up again (#2039)', () => withPage(async ({ p, open }) => {
+    await lostAfterPlay(p, open)
+    await clickCell(p, 5, 5)
+    await reloadWithBar(p)
+    await p.locator(BAR).getByRole('button', { name: 'Dismiss' }).click()
+    await p.reload({ waitUntil: 'load' })
+    await startPuzzle(p)
+    // A "nothing happened" window.
+    await p.waitForTimeout(500)
+    assert.equal(await p.locator(BAR).count(), 0)
+    await typeDigitKept(p, 3, 3, '8')
+    await saveAndCopy(p)
+    assert.equal(await copiedReplay(p, 'first'), await replayOf(p, 'first'))
+    assert.equal(await digitAt(p, 3, 3), '8')
+  }))
+
+  it('an old bar\'s Restore brings back the newest backup, not the one it was made for (#2039)', () => withPage(async ({ p, open }) => {
+    await open('first')
+    await typeDigit(p, 1, 2, '5')
+    await typeDigit(p, 1, 3, '6')
+    await typeDigitKept(p, 1, 4, '7')
+    await p.evaluate(() => Framework.app.puzzle.saveProgress(true))
+    await leaveAndClear(p)
+    await open('first')
+    await p.locator(BAR).waitFor()
+    const { p: other, errors } = await newPage(p.context())
+    await answerTagManager(other)
+    await installAtIdle(other, ['puzzle-history.user.js', 'text-anywhere.user.js'])
+    await other.goto(p.url(), { waitUntil: 'load' })
+    await startPuzzle(other)
+    await Promise.all([other.waitForEvent('load'), other.locator(BAR).getByRole('button', { name: 'Restore' }).click()])
+    await startPuzzle(other)
+    await typeDigit(other, 2, 2, '1')
+    await typeDigit(other, 2, 3, '2')
+    await typeDigitKept(other, 2, 4, '3')
+    await saveAndCopy(other)
+    const newest = await copiedReplay(other, 'first')
+    assert.equal(newest, await replayOf(other, 'first'))
+    await other.close()
+    await Promise.all([p.waitForEvent('load'), p.locator(BAR).getByRole('button', { name: 'Restore' }).click()])
+    await startPuzzle(p)
+    assert.equal(await settle(() => digitAt(p, 2, 4), '3'), '3')
+    assert.equal(await copiedReplay(p, 'first'), newest)
+    assert.deepEqual(errors, [])
+  }))
 })
 
 const TOP_BUTTON = '.topbar .puzzle-history-top-button'
@@ -1215,6 +1300,48 @@ describe('Puzzle History: removing', { concurrency: 3 }, () => {
     await solve(p)
     await openDialog(p)
     assert.deepEqual((await rowTexts(p)).map(([title, , state]) => [title, state]), [['Nearly solved', 'Solved']])
+  }))
+
+  /** @type {[string, (p: Page) => Promise<unknown>][]} */
+  const touches = [['a clicked cell', (p) => clickCell(p, 5, 5)], ['an Escape', async (p) => { await clickCell(p, 5, 5); await p.keyboard.press('Escape') }]]
+  for (const [what, act] of touches) {
+    it(`a removed puzzle stays removed after ${what}, removed while open or first, and one digit brings it back (#2040)`, () => withPage(async ({ p, open }) => {
+      await play(p, open, 'first')
+      await openDialog(p)
+      await p.locator(PICKS).nth(0).click()
+      await barButton(p, 'Remove 1').click()
+      await closeDialogWith(p, 'Close', PUZZLE_HISTORY_DIALOG)
+      await act(p)
+      await saveAndCopy(p)
+      assert.deepEqual(withoutRecord(await gmKeysOf(p, 'first')), ['removed_history-first'])
+      // Removed first, then the puzzle opened and touched.
+      await p.goto(EMPTY_PAGE)
+      await open('first')
+      await act(p)
+      await saveAndCopy(p)
+      assert.deepEqual(withoutRecord(await gmKeysOf(p, 'first')), ['removed_history-first'])
+      await typeDigitKept(p, 4, 4, '6')
+      await saveAndCopy(p)
+      assert.equal((await gmKeysOf(p, 'first')).includes('progress_history-first'), true)
+    }))
+  }
+
+  it('a puzzle only clicked in is not listed and shows no bar on later visits, and a digit typed after the clicks is backed up (#2040)', () => withPage(async ({ p, open }) => {
+    for (let visit = 0; visit < 3; visit++) {
+      await open('first')
+      if (visit < 2) await clickCell(p, 5, 5)
+      // The offer is made as the script starts: a "nothing happened" window.
+      await p.waitForTimeout(500)
+      assert.equal(await p.locator(BAR).count(), 0)
+      await saveAndCopy(p)
+    }
+    assert.equal((await gmKeysOf(p, 'first')).includes('progress_history-first'), false)
+    await openDialog(p)
+    assert.equal(await p.locator(ROWS).count(), 0)
+    await closeDialogWith(p, 'Close', PUZZLE_HISTORY_DIALOG)
+    await typeDigitKept(p, 3, 3, '9')
+    await saveAndCopy(p)
+    assert.equal(await copiedReplay(p, 'first'), await replayOf(p, 'first'))
   }))
 
   it('loading a file offers the restore bar again for a copy that was dismissed, and a dismissed copy stays dismissed with no load (#1949)', () => withPage(async ({ p, open }) => {

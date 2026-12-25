@@ -1,3 +1,4 @@
+import { isSelectionEntry } from '../../lib/replay-entries.js'
 import { groupKeys, keyOfDigitMap, sharedKey } from './groups.js'
 
 /** @typedef {import('./types.js').Group} Group */
@@ -40,10 +41,6 @@ export const entrySignature = (cell) => JSON.stringify([cell.value, [...cell.cen
  * @param {unknown[]} after
  */
 export const changedIndices = (before, after) => before.flatMap((sig, i) => (sig === after[i] ? [] : [i]))
-
-// A replay entry SudokuPad counts as selection, an unpause among them: not a move.
-/** @param {string} entry */
-export const isSelectionEntry = (entry) => /^(sl|ds|hl|up)(?![a-z])/.test(entry)
 
 // An unplayed puzzle's replay holds these alone: selections, the Undos and Redos of them, and the wait a Restart with Keep Time logs.
 /** @param {string} entry */
