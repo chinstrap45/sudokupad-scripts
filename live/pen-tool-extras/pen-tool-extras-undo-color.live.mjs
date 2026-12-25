@@ -4,31 +4,28 @@ import { after, before, beforeEach, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import * as extras from './pen-tool-extras-fixtures.mjs'
 import { captureConsoleErrors, restartPuzzle } from '../page.mjs'
-import { placeNote, texts, undoDepth, withoutUndoMarks } from '../board.mjs'
+import { placeNote, redoDepth, texts, undoDepth, withoutUndoMarks } from '../board.mjs'
 import { drag, penEntries, selectPenOnPage } from '../pen.mjs'
 import { settle } from '../settle.mjs'
 import { useBrowser } from '../session.mjs'
 import * as textAnywhere from '../text-anywhere/text-anywhere-fixtures.mjs'
 
 const browser = useBrowser()
-const UNDO_MARK = textAnywhere.UNDO_MARK_PEN
 
 describe('Pen Tool Extras: an Undo leaves an earlier line its color', { concurrency: false }, () => {
   let context, p, errors
 
   const pressUndo = { button: () => p.click('#control-undo'), 'Ctrl+Z': () => p.keyboard.press('Control+z') }
-  const redo = () => p.click('#control-redo')
-  const lines = async () => withoutUndoMarks(await penEntries(p), UNDO_MARK)
+  const lines = async () => withoutUndoMarks(await penEntries(p), textAnywhere.UNDO_MARK_PEN)
   const undoOnce = async (how) => {
     const depth = await undoDepth(p)
     await pressUndo[how]()
     assert.equal(await settle(async () => (await undoDepth(p)) < depth, true), true, 'the undo took a step')
   }
   const redoOnce = async () => {
-    const left = () => p.evaluate(() => Framework.app.puzzle.redoStack.length)
-    const now = await left()
-    await redo()
-    assert.equal(await settle(async () => (await left()) < now, true), true, 'the redo took a step')
+    const now = await redoDepth(p)
+    await p.click('#control-redo')
+    assert.equal(await settle(async () => (await redoDepth(p)) < now, true), true, 'the redo took a step')
   }
   const draw = async (page, key, row) => {
     await selectPenOnPage(p, page, key)
@@ -49,7 +46,7 @@ describe('Pen Tool Extras: an Undo leaves an earlier line its color', { concurre
     for (const [name, first, second] of [
       ['a page 1 pen', [1, 1], [1, 3]],
       ['a dashed pen', [2, 1], [1, 3]],
-      ['a pen of the page 3 pens', [3, 1], [3, 3]]
+      ['a page 3 pen (an arrow line, which carries its own color, so this only checks it still undoes and redoes)', [3, 1], [3, 3]]
     ]) {
       it(`${how}: a line drawn in ${name}, undone and drawn again, keeps its color through the undo of a line elsewhere and the redo`, async () => {
         await draw(...first, 1)
