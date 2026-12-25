@@ -14,7 +14,7 @@ interface SudokuPadApp {
   on: any
   preRestartSavedProgress: any
   prevTool: any
-  puzzle: any
+  puzzle: { cells: Record<string, any>[], rows: any, cols: any, constructor: any, [member: string]: any }
   refreshControls: any
   resize: any
   select: any

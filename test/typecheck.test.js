@@ -12,6 +12,8 @@ const ROOT = path.join(__dirname, '..')
 const SOURCE = 'src/pen-tool-extras/pen-tool-extras.js'
 const WRONG_LIB_ARGUMENT = "wrapIndex('one', 1, 3)\n"
 // Wrong only where types/tools/ is not read, so only the check of lib/ and the scripts sees it.
+// An input with no type, which only the strict check (tsconfig.strict.json) refuses.
+const UNTYPED_INPUT = 'export const planted = (value) => value\n'
 const WRONG_DOM_ARGUMENT = "document.body.setAttribute('data-planted', 1)\n"
 
 // `script` is the npm script to run in the copy: `typecheck` alone, or `lint` when the case is about `npm run lint` itself.
@@ -72,6 +74,12 @@ describe('the type check in npm run lint (#1368)', () => {
     }, 'typecheck')
     assertWrongArgument(result, 'lib/basics.js')
     assertWrongArgument(result, SOURCE, line)
+  })
+
+  it('fails on a lib function input with no type, naming the line (#1986)', () => {
+    const { status, output } = lintCopy({ 'lib/basics.js': append(UNTYPED_INPUT) }, 'typecheck')
+    assert.notEqual(status, 0, output)
+    assert.match(output, /^lib\/basics\.js\(\d+,\d+\): error TS7006/m)
   })
 
   it('fails on a lib name a src/ module uses without importing it', () => {
