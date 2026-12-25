@@ -162,7 +162,7 @@ dismissed, headless Chromium, one run each. Main-thread time, with what the time
   `isCovered` (#2093). What set it off: the pointer entering or leaving the rules pane (Auto Rules Resizer flips a class on `<body>`; 3.1 s for one pass over the controls, 0.1 s with no other script), closing the
   settings dialog (1.4 s), and the minimap appearing (its style element).
 - **A picture of the board also redrew every halo** until #2066's change: four notches of zoom took 4.7 s and 3.0 s after it, a window resize 1.5 s and 0.2 s.
-- **Text Anywhere asks what is under the pointer at every mouse move** (`overControl`, `elementsFromPoint`), with its tool off too: 2 to 4 ms a move over the controls on the Quilt, 0.1 to 0.2 ms on a 9x9.
+- **Text Anywhere asked what is under the pointer at every mouse move** (`overControl`, `elementsFromPoint`), with its tool off too, until #2100: 2 to 4 ms a move over the controls on the Quilt, 0.1 to 0.2 ms on a 9x9.
 - Nothing else stood out: idle, selecting, digits, colors, undo, redo, dragging and panning were within noise of Large Puzzle Tools alone.
 
 Not covered: Firefox, the pen tool's own strokes with its panel open, an open Text Anywhere or Auto Color Cells panel, and the other two sites' scripts.

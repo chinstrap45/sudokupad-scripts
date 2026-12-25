@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         ChinStrap's Puzzle Megapack
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.1.70
+// @version      0.1.67
 // @author       ChinStrap
 // @description  Every ChinStrap script for SudokuPad, Logic Masters and Penpa+ in one install.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/
@@ -1871,6 +1871,7 @@ ${stack}`;
   var SUDOKUPAD_LABELS_ID = "labels-rowcol";
   var SOLVER_LAYER_IDS = ["cell-highlights", "cell-errors", "cell-pen", "cell-pencilmarks", "cell-candidates", "cell-values"];
   var GIVENS_LAYER_ID = "cell-givens";
+  var HALO_LAYER_ID = "ui-tweaks-halo-layer";
   var SVG_NS = "http://www.w3.org/2000/svg";
 
   // src/adjustable-grid-labels/board.js
@@ -1894,7 +1895,7 @@ ${stack}`;
   function drawnBoxes(svg, { rows, cols }, cellSize) {
     const toBoard = svg.getScreenCTM()?.inverse();
     if (!toBoard) return [];
-    const skipped = [GROUP_ID, FRAME_ID, SUDOKUPAD_LABELS_ID, ...SOLVER_LAYER_IDS];
+    const skipped = [GROUP_ID, FRAME_ID, SUDOKUPAD_LABELS_ID, HALO_LAYER_ID, ...SOLVER_LAYER_IDS];
     const boxOf2 = (element3) => {
       const { x, y, width, height } = element3.getBBox();
       const own = element3.getScreenCTM();
@@ -5356,14 +5357,14 @@ ${stack}`;
     el.style.left = `${Math.max(0, Math.min(left, window.innerWidth - width))}px`;
     el.style.top = `${Math.max(0, Math.min(top, window.innerHeight - height))}px`;
   }
-  function placeControls(rules) {
+  function placeControls(rules, keepBar = false) {
     const r = rules.getBoundingClientRect();
     const bar = (
       /** @type {HTMLElement} */
       document.getElementById(FONT_BAR_ID)
     );
     const copyIcon = document.querySelector(COPY_ICON);
-    place(bar, r.left + (copyIcon ? copyIcon.getBoundingClientRect().width : 0), r.top, bar.offsetWidth, bar.offsetHeight);
+    if (!keepBar) place(bar, r.left + (copyIcon ? copyIcon.getBoundingClientRect().width : 0), r.top, bar.offsetWidth, bar.offsetHeight);
     place(
       /** @type {HTMLElement} */
       document.getElementById(cornerId("ur")),
@@ -5384,15 +5385,20 @@ ${stack}`;
   function showControls(on) {
     document.body.classList.toggle(SHOWN_CLASS, on);
   }
-  function watchHover(doc) {
+  function watchHover(doc, onLeaveBar) {
     doc.addEventListener("mouseover", (event) => {
-      doc.body.classList.toggle(HOVER_CLASS, Boolean(
+      const target = (
         /** @type {Element} */
-        event.target.closest?.(HOVER_TARGETS)
-      ));
+        event.target
+      );
+      doc.body.classList.toggle(HOVER_CLASS, Boolean(target.closest?.(HOVER_TARGETS)));
+      if (!target.closest?.(`#${FONT_BAR_ID}`)) onLeaveBar?.();
     });
     doc.addEventListener("mouseout", (event) => {
-      if (!event.relatedTarget) doc.body.classList.toggle(HOVER_CLASS, false);
+      if (!event.relatedTarget) {
+        doc.body.classList.toggle(HOVER_CLASS, false);
+        onLeaveBar?.();
+      }
     });
   }
   function takeOffFit(rules, controls) {
@@ -5607,6 +5613,7 @@ ${stack}`;
     let watchedPane = null;
     let sizing = { puzzle: null, wanted: noSizing(), applied: noSizing() };
     let adopted = false;
+    let barKept = false;
     function currentSizing() {
       const puzzle = currentPuzzleKey();
       if (sizing.puzzle !== puzzle) {
@@ -5680,7 +5687,7 @@ ${stack}`;
         keepReadingPlace(rules, kept);
         rulesRefit.run(() => watchText(rules));
         showControls(Boolean(applied));
-        if (applied) placeControls(rules);
+        if (applied) placeControls(rules, barKept);
       });
       return fitted;
     }
@@ -5718,16 +5725,25 @@ ${stack}`;
       offerWelcomeBar({ script: script.id, name: script.name, store: guard.storeFor(welcomeBar), feature: welcomeBar, settings: settingsEntry, open: openDialog3 });
       writeStyle(`${ID}-style`, STYLE);
       installFontBar(
-        (step) => rulesFit.run(() => changeSizing("fontOffsetPx", (px) => px + step, false)),
+        (step) => rulesFit.run(() => {
+          barKept = true;
+          changeSizing("fontOffsetPx", (px) => px + step, false);
+        }),
         () => rulesFit.run(() => saveCurrent("fontOffsetPx")),
         (step) => rulesFit.run(() => changeSizing("fontOffsetPx", (px) => px + step))
       );
       for (const corner of RULES_CORNERS) installCorner(corner, cornerHandlers(corner));
-      watchHover(document);
+      watchHover(document, () => {
+        if (!barKept) return;
+        barKept = false;
+        const rules = rulesPane();
+        if (rules) rulesFit.run(() => placeControls(rules));
+      });
       rulesRefit.run(() => rulesRefit.wrap(app, "resize", (stock, ...args) => {
         const rules = rulesPane();
         const controls = controlsColumn();
         const kept = rules ? readingPlace(rules) : null;
+        barKept = false;
         if (rules && controls) takeOffFit(rules, controls);
         try {
           return stock(...args);
@@ -6078,7 +6094,7 @@ ${stack}`;
   var SCRIPT_ID5 = "large-puzzle-tools";
   var SCRIPT_NAME5 = "Large Puzzle Tools";
   var CLASS_PREFIX5 = "large-puzzle-tools-";
-  var HALO_LAYER_ID = "ui-tweaks-halo-layer";
+  var HALO_LAYER_ID2 = "ui-tweaks-halo-layer";
   var UI_TWEAKS_STYLE_IDS = ["ui-tweaks-style", "ui-tweaks-halo-style"];
   var TILED_ATTR = "data-large-puzzle-tools-tiled";
   var TILES_ID = `${CLASS_PREFIX5}tiles`;
@@ -6459,7 +6475,7 @@ ${stack}`;
   var gridOfPuzzle = () => ({ rows: Framework.app.puzzle.rows, cols: Framework.app.puzzle.cols, cell: SvgRenderer.CellSize });
   var boardSvg = () => Framework.app.svgRenderer.getElem();
   var windowArea = () => ({ left: 0, top: document.querySelector(".topbar")?.getBoundingClientRect().bottom ?? 0, right: window.innerWidth, bottom: window.innerHeight });
-  var styleKey = () => `${UI_TWEAKS_STYLE_IDS.map((id) => document.getElementById(id)?.textContent ?? "").join("|")}|${document.getElementById(HALO_LAYER_ID) ? "halo" : ""}`;
+  var styleKey = () => `${UI_TWEAKS_STYLE_IDS.map((id) => document.getElementById(id)?.textContent ?? "").join("|")}|${document.getElementById(HALO_LAYER_ID2) ? "halo" : ""}`;
   var rectOf = (element3) => {
     const { left, top, right, bottom } = element3.getBoundingClientRect();
     return { left, top, right, bottom };
@@ -6572,7 +6588,7 @@ ${stack}`;
     }
     const isSelectionMark = (node) => GRID_LABELS_SELECTION_CLASSES.some((name) => node.classList?.contains(name));
     const selectionMarksOnly = (record) => record.type === "childList" && record.target.id === GRID_LABELS_GROUP_ID && [...record.addedNodes, ...record.removedNodes].every(isSelectionMark);
-    const inHaloLayer = (record) => record.target.closest?.(`#${HALO_LAYER_ID}`);
+    const inHaloLayer = (record) => record.target.closest?.(`#${HALO_LAYER_ID2}`);
     const tilingOnly = (record) => record.type === "attributes" && record.attributeName === TILED_ATTR;
     const matters = (record) => record.target !== boardSvg() && !tilingOnly(record) && !record.target.closest?.("defs, #cell-highlights") && !selectionMarksOnly(record) && !inHaloLayer(record);
     const styleChanged = () => styleKey() !== pictureStyle;
@@ -7065,7 +7081,7 @@ ${stack}`;
       grid: () => ({ rows: Framework.app.puzzle.rows, cols: Framework.app.puzzle.cols }),
       cell: () => SvgRenderer.CellSize,
       board: () => Framework.app.svgRenderer.getElem(),
-      halo: () => document.getElementById(HALO_LAYER_ID),
+      halo: () => document.getElementById(HALO_LAYER_ID2),
       puzzleTools: () => PuzzleTools,
       isOn: () => options[SPEED_FIXES]
     });
@@ -13312,7 +13328,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
       if (state.textBox) parts.textBox.showTextBox(map);
       else showHandles(state.drag?.move ? null : selectedBox(map));
       if (!state.drag?.move) showSelection(map);
-      if (state.hoverPoint) showHover();
+      if (state.lastMove) showHover();
     }
     function showReachable(notes, map) {
       for (const { element: element3, note } of notes) {
@@ -13393,7 +13409,9 @@ ${editor} .${prefix}divider { margin-left: 0; }
     const pressedNote = (event) => noteOf(event) ?? noteAt(eventPoint(event), HIT_MARGIN_PX);
     function showHover() {
       const layer = notesLayer();
-      const near = state.hoverPoint && layer.classList.contains(ACTIVE_CLASS) && !state.drag && !state.erasing && !state.resizing ? noteAt(state.hoverPoint, HIT_MARGIN_PX) : null;
+      const { lastMove } = state;
+      const beside = lastMove && layer.classList.contains(ACTIVE_CLASS) && !state.drag && !state.erasing && !state.resizing ? noteAt(eventPoint(lastMove), HIT_MARGIN_PX) : null;
+      const near = beside && !overControl(lastMove) ? beside : null;
       for (const element3 of layer.querySelectorAll(`.${HOVERED_CLASS}`)) if (element3 !== near) element3.classList.remove(HOVERED_CLASS);
       near?.classList.add(HOVERED_CLASS);
     }
@@ -13735,7 +13753,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
       state.textBox.box = { left: left + shift[0], top: top + shift[1], right: right + shift[0], bottom: bottom + shift[1] };
       parts.board.showHandles(state.textBox.box);
       parts.board.showSelection(map);
-      showEdgeCursor(state.hoverPoint);
+      showEdgeCursor(state.lastMove);
     }
     function newNote(point, map) {
       const size = textSizeFor(newNoteWidth(state.look.width, boardSize()));
@@ -13947,8 +13965,8 @@ ${editor} .${prefix}divider { margin-left: 0; }
     }
     const onOpenEdge = (point) => Boolean(state.textBox) && inBox(point, grownBox(state.textBox.box, HIT_MARGIN_PX)) && !inBox(point, state.textBox.box);
     let edgeCursor = false;
-    function showEdgeCursor(point) {
-      const over = Boolean(point) && !state.drag && !state.resizing && onOpenEdge(point);
+    function showEdgeCursor(move) {
+      const over = Boolean(move) && !state.drag && !state.resizing && onOpenEdge(eventPoint(move)) && !overControl(move);
       if (over !== edgeCursor) holdCursor(over ? "move" : null);
       edgeCursor = over;
     }
@@ -14391,7 +14409,8 @@ ${editor} .${prefix}divider { margin-left: 0; }
       // Hidden by the eye. Not saved, so a reload shows them, and not an undo step.
       notesHidden: false,
       // A note within the hit margin of the pointer but not under it shows its hover look from a class, since :hover needs the pointer on the element.
-      hoverPoint: null,
+      // Whether the pointer is over a control is a costly question, so the move is kept and the question asked only where the answer is used.
+      lastMove: null,
       // Set when an Undo or Redo of a mark, or a load of the stack, changed the notes the marks describe. A held Undo key or a replay acts many times a frame, so each act only
       // steps the timeline and a load only asks for a read: the stack is read, and the notes saved and drawn, once in the next frame.
       markShow: null,
@@ -14531,7 +14550,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
       handleToolExit() {
         state.returnTool = null;
         notesLayer().classList.remove(ACTIVE_CLASS);
-        state.hoverPoint = null;
+        state.lastMove = null;
         parts.board.showHover();
         parts.keyHolds.showChrome();
         parts.gestures.endGesture(Framework.app.prevTool === TOOL_NAME);
@@ -14633,13 +14652,13 @@ ${editor} .${prefix}divider { margin-left: 0; }
         window.addEventListener("mousemove", textTool.bind(parts.resize.resizeMove), { capture: true });
         window.addEventListener("mousemove", textTool.bind((event) => {
           parts.keyHolds.showChrome();
-          state.hoverPoint = overControl(event) ? null : eventPoint(event);
-          parts.textBox.showEdgeCursor(parts.board.isHandle(event.target) ? null : state.hoverPoint);
+          state.lastMove = event;
+          parts.textBox.showEdgeCursor(parts.board.isHandle(event.target) ? null : event);
           parts.board.inFrame("hover", parts.board.showHover);
         }), { capture: true });
         window.addEventListener("mouseout", textTool.bind((event) => {
           if (event.relatedTarget) return;
-          state.hoverPoint = null;
+          state.lastMove = null;
           parts.board.inFrame("hover", parts.board.showHover);
         }), { capture: true });
         window.addEventListener("mouseup", textTool.bind((event) => {
@@ -14682,7 +14701,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
   }
 
   // src/text-anywhere/text-anywhere.js
-  var VERSION8 = "0.46.235";
+  var VERSION8 = "0.46.236";
   var pageSkips3 = {};
   var BOARD = { "Framework.getApp": "function", "Framework.app.svgRenderer.getElem": "function", "Framework.app.puzzle": "object", "app.puzzle.on": "function", "app.on": "function" };
   var FEATURES8 = {
@@ -14927,7 +14946,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
 
   // src/ui-tweaks/board-css.js
   var HIDE_SELECT_CSS = `${BOTTOM_ROW} [data-control="select"] { display: none !important; }`;
-  var HALO_LAYER_ID2 = `${CLASS_PREFIX8}halo-layer`;
+  var HALO_LAYER_ID3 = `${CLASS_PREFIX8}halo-layer`;
   var HALO_CLASS2 = `${CLASS_PREFIX8}halo`;
   var HALO_TOP_CLASS = `${CLASS_PREFIX8}halo-top`;
   var HALO_CELL_GROUPS = ["cell-givens", "cell-values", "cell-candidates", "cell-pencilmarks"];
@@ -14943,7 +14962,7 @@ ${group} { opacity: ${strength / 100}; }`;
     if (!size) return false;
     const texts = [...HALO_CELL_GROUPS.map((id) => `#svgrenderer #${id} text`), ...HALO_MIXED_GROUPS.map((id) => `#svgrenderer #${id} text${SETTER_STROKE}`)];
     return `${texts.join(", ")} { stroke: none !important; }
-` + haloStrokeCss(`#${HALO_LAYER_ID2} > .${HALO_CLASS2}`, size, strength) + haloWeightCss(MARK_GROUPS2.flatMap((id) => [`#${HALO_LAYER_ID2} > .${HALO_CLASS2} > .${id} text`, `#${HALO_LAYER_ID2} > .${HALO_CLASS2} > .${id} tspan`]), size, weight);
+` + haloStrokeCss(`#${HALO_LAYER_ID3} > .${HALO_CLASS2}`, size, strength) + haloWeightCss(MARK_GROUPS2.flatMap((id) => [`#${HALO_LAYER_ID3} > .${HALO_CLASS2} > .${id} text`, `#${HALO_LAYER_ID3} > .${HALO_CLASS2} > .${id} tspan`]), size, weight);
   }
   var MARK_GROUPS2 = ["cell-candidates", "cell-pencilmarks"];
   var CENTER_INK = "var(--puzzle-candidate, #000)";
@@ -15153,7 +15172,7 @@ ${selectors.join(", ")} { stroke-width: ${size + weight}px !important; }` : "";
     if (!givens) throw new Error("#cell-givens is missing from the board");
     const marks = board.querySelector("#cell-pencilmarks");
     if (!marks) throw new Error("#cell-pencilmarks is missing from the board");
-    let layer = document.getElementById(HALO_LAYER_ID2);
+    let layer = document.getElementById(HALO_LAYER_ID3);
     const rebuilt = !layer || layer.nextElementSibling !== marks;
     if (rebuilt) plan = wholeBoard();
     for (const [id, only] of plan) if (!only) madeWith.delete(id);
@@ -15185,7 +15204,7 @@ ${selectors.join(", ")} { stroke-width: ${size + weight}px !important; }` : "";
       layer?.remove();
       haloCopies.clear();
       layer = document.createElementNS(SVG_NS3, "g");
-      layer.id = HALO_LAYER_ID2;
+      layer.id = HALO_LAYER_ID3;
       layer.setAttribute("pointer-events", "none");
       marks.before(layer);
     }
@@ -15268,7 +15287,7 @@ ${selectors.join(", ")} { stroke-width: ${size + weight}px !important; }` : "";
   }
   function putCopiesClassesBack(records) {
     for (const { attributeName, target, oldValue } of records) {
-      if (attributeName === "class" && oldValue !== null && target instanceof window.Element && target.closest(`#${HALO_LAYER_ID2}`)) target.setAttribute("class", oldValue);
+      if (attributeName === "class" && oldValue !== null && target instanceof window.Element && target.closest(`#${HALO_LAYER_ID3}`)) target.setAttribute("class", oldValue);
     }
   }
   function isRestyled() {
@@ -15304,7 +15323,7 @@ ${selectors.join(", ")} { stroke-width: ${size + weight}px !important; }` : "";
       if (rootPutBack(record)) continue;
       const { type, target, addedNodes, removedNodes } = record;
       const element3 = target instanceof window.Element ? target : target.parentElement;
-      if (element3?.closest(`#${HALO_LAYER_ID2}`)) {
+      if (element3?.closest(`#${HALO_LAYER_ID3}`)) {
         if ([...removedNodes].some(wasThere)) return wholeBoard();
         continue;
       }
@@ -15345,7 +15364,7 @@ ${selectors.join(", ")} { stroke-width: ${size + weight}px !important; }` : "";
     stopHaloWatches();
     haloCopies.clear();
     madeWith.clear();
-    document.getElementById(HALO_LAYER_ID2)?.remove();
+    document.getElementById(HALO_LAYER_ID3)?.remove();
     if (!on) return;
     const keepInStep = (records) => digitHalo.run(() => {
       const all = [...records, ...haloWatches.flatMap((watch2) => watch2.takeRecords())];
@@ -15551,7 +15570,7 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS2}`, halo, options[HALO_STRENGTH])}${halo
       for (const name of SIZE_NAMES) shown[name] = draft[name];
       writeBoardStyle(shown);
       const copiesWanted = Boolean(shown[MARK_HALO]) && !digitHalo.off;
-      if (copiesWanted === (document.getElementById(HALO_LAYER_ID2) !== null)) return;
+      if (copiesWanted === (document.getElementById(HALO_LAYER_ID3) !== null)) return;
       watchHaloCopies(copiesWanted, digitHalo);
     }
     function applyOptions(next) {
@@ -15944,7 +15963,7 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS2}`, halo, options[HALO_STRENGTH])}${halo
   }
 
   // src/puzzle-megapack/puzzle-megapack.js
-  var MEGAPACK_VERSION = "0.1.70";
+  var MEGAPACK_VERSION = "0.1.67";
   var MEGAPACK_NAME = "ChinStrap's Puzzle Megapack";
   var MEGAPACK_ID = "puzzle-megapack";
   setMegapack({ script: MEGAPACK_ID, name: MEGAPACK_NAME, version: MEGAPACK_VERSION });
