@@ -57,21 +57,36 @@ function childGroup (parent, cls) {
   return made
 }
 
+// Each with its box on the screen, read once for all the texts it is held against. Plain numbers, since a big board compares them millions of times.
+/** @typedef {{ shape: SVGGeometryElement, left: number, top: number, right: number, bottom: number }} BoxedShape */
+/** @returns {BoxedShape[]} */
 const opaqueShapes = () => /** @type {SVGGeometryElement[]} */ ([...document.querySelectorAll(HALO_MIXED_GROUPS.map((id) => `#svgrenderer #${id} ${MIXED_SHAPE_SELECTOR}`).join(', '))])
   .filter((shape) => {
     const { fill, fillOpacity, opacity } = window.getComputedStyle(shape)
     return fill !== 'none' && !fill.startsWith('rgba') && Number(fillOpacity) === 1 && Number(opacity) === 1
   })
+  .map((shape) => {
+    const { left, top, right, bottom } = shape.getBoundingClientRect()
+    return { shape, left, top, right, bottom }
+  })
 
+// The browser rounds the boxes.
+const BOX_SLACK_PX = 1
 // Whether a later shape hides the text's middle. A copy would bring such a text back over it.
+// The document order and the outline are slow to ask, so only of the shapes whose box holds the middle. A turned text's box on the screen has the same middle.
 /**
  * @param {SVGGraphicsElement} text
- * @param {SVGGeometryElement[]} shapes
+ * @param {BoxedShape[]} shapes
  */
 function isCovered (text, shapes) {
+  const onScreen = text.getBoundingClientRect()
+  const x = onScreen.left + onScreen.width / 2
+  const y = onScreen.top + onScreen.height / 2
+  const near = shapes.filter(({ left, top, right, bottom }) => x >= left - BOX_SLACK_PX && x <= right + BOX_SLACK_PX && y >= top - BOX_SLACK_PX && y <= bottom + BOX_SLACK_PX)
+  if (near.length === 0) return false
   const box = text.getBBox()
   const middle = new window.DOMPoint(box.x + box.width / 2, box.y + box.height / 2).matrixTransform(text.getCTM() ?? undefined)
-  return shapes.some((shape) => Boolean(text.compareDocumentPosition(shape) & window.Node.DOCUMENT_POSITION_FOLLOWING) &&
+  return near.some(({ shape }) => Boolean(text.compareDocumentPosition(shape) & window.Node.DOCUMENT_POSITION_FOLLOWING) &&
     shape.isPointInFill(middle.matrixTransform(shape.getCTM()?.inverse())))
 }
 
@@ -103,7 +118,7 @@ const wholeBoard = () => new Map(HALO_GROUPS.map(/** @returns {[string, null]} *
 /**
  * Null when the text is not shown or a shape covers it. The copy stays detached, so the reads write nothing to the page.
  * @param {Element} text
- * @param {SVGGeometryElement[] | undefined} shapes the opaque shapes of a mixed group
+ * @param {BoxedShape[] | undefined} shapes the opaque shapes of a mixed group
  * @param {boolean} copiedOver
  */
 function readCopy (text, shapes, copiedOver) {

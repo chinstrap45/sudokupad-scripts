@@ -8,6 +8,7 @@ import { installShapeBox } from '../shape-box.mjs'
 import { answerTagManager, puzzleData, puzzleIdFor } from '../puzzles.mjs'
 import { startPuzzle } from '../page.mjs'
 import { decode } from '../pixels.mjs'
+import { settle } from '../settle.mjs'
 import { draw } from '../pen.mjs'
 
 const SCRIPT_FILE = 'ui-tweaks.user.js'
@@ -363,6 +364,21 @@ const COVERED = puzzleData({
   overlays: [{ center: [2.5, 2.5], width: 0.9, height: 0.9, backgroundColor: '#ffffffff', borderColor: '#000000', borderThickness: 1 }]
 })
 
+// Underlay texts, all drawn before the overlays: C and D under a long bar turned 45 degrees, off its middle; N in the bar's box on the page but clear of its outline;
+// F clear of everything; S under a small square only once that is scaled up.
+const letter = (center, text, more = {}) => ({ center, width: 0.5, height: 0.5, backgroundColor: '#cccccc', borderColor: '#cccccc', text, fontSize: 16, color: '#000000', ...more })
+const cover = (center, more) => ({ center, width: 0.4, height: 0.4, backgroundColor: '#ffffffff', borderColor: '#000000', borderThickness: 1, ...more })
+const TURNED = puzzleData({
+  id: 'ui-tweaks-halo-turned',
+  underlays: [letter([2.5, 2.5], 'C'), letter([5.5, 5.5], 'D', { angle: 30 }), letter([2.5, 5.5], 'N'), letter([8.5, 0.5], 'F'), letter([7.5, 7.5], 'S')],
+  overlays: [cover([4, 4], { width: 6, height: 0.8, angle: 45 }), cover([7, 7])]
+})
+// A text on an opaque shape of its own in every cell: each text has about as many later shapes as there are cells left.
+const CROWDED = puzzleData({
+  id: 'ui-tweaks-halo-crowded',
+  overlays: Array.from({ length: 81 }, (_, i) => cover([Math.floor(i / 9) + 0.5, i % 9 + 0.5], { width: 0.8, height: 0.8, text: String(i), fontSize: 16, color: '#000000' }))
+})
+
 const copied = (p) => p.evaluate(() => [...document.querySelectorAll('#ui-tweaks-halo-layer text')].map((text) => text.textContent))
 
 describe('Halo size on puzzles that hide text', { concurrency: false }, () => {
@@ -396,6 +412,39 @@ describe('Halo size on puzzles that hide text', { concurrency: false }, () => {
     assert.equal(await p.locator('#svgrenderer #underlay text').textContent(), 'U')
     await choose(p, '8 px')
     assert.deepEqual(await copied(p), [])
+    assert.deepEqual(errors, [])
+    await context.close()
+  })
+
+  it('a turned shape hides the texts under its outline, not those its box alone holds, and a shape scaled over a text hides it', async () => {
+    const { context, p, errors } = await openBoard(TURNED)
+    await choose(p, '8 px')
+    const haloed = async () => [...new Set(await copied(p))].sort()
+    assert.deepEqual(await haloed(), ['F', 'N', 'S'])
+    await p.evaluate(() => {
+      const shapes = [...document.querySelectorAll('#svgrenderer #overlay :is(rect, path)')]
+      const square = /** @type {SVGGraphicsElement} */ (shapes[shapes.length - 1])
+      const { x, y, width, height } = square.getBBox()
+      const [cx, cy] = [x + width / 2, y + height / 2]
+      square.setAttribute('transform', `translate(${cx} ${cy}) scale(5) translate(${-cx} ${-cy})`)
+    })
+    assert.deepEqual(await settle(haloed, ['F', 'N']), ['F', 'N'])
+    assert.deepEqual(errors, [])
+    await context.close()
+  })
+
+  it('on a board full of texts and opaque shapes, a text\'s middle is held against the outlines at that spot only (#2093)', async () => {
+    const { context, p, errors } = await openBoard(CROWDED)
+    const checks = await p.evaluateHandle(() => {
+      const count = { made: 0 }
+      const own = window.SVGGeometryElement.prototype.isPointInFill
+      window.SVGGeometryElement.prototype.isPointInFill = function (...args) { count.made++; return own.apply(this, args) }
+      return count
+    })
+    await choose(p, '8 px')
+    assert.equal(new Set(await copied(p)).size, 81, 'a text over an earlier shape keeps its halo')
+    const { made } = await checks.jsonValue()
+    assert.ok(made <= 81, `${made} outline checks for 81 texts and 81 shapes`)
     assert.deepEqual(errors, [])
     await context.close()
   })
