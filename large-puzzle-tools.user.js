@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Large Puzzle Tools
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.1.36
+// @version      0.1.37
 // @author       ChinStrap
 // @description  Turns on SudokuPad's Test Large Puzzle UI, keeps the board in place while it is not zoomed in, and shows a small map of the board while it is.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/large-puzzle-tools.html
@@ -166,18 +166,22 @@ var __exports = (() => {
   }
   var NO_SNOW_STYLE_ID = "sudokupad-scripts-no-snow";
   function turnSnowOff() {
-    writeStyle(NO_SNOW_STYLE_ID, "#seasonal-snowtoggle { display: none !important; }");
-    Framework.features?.seasonal?.removeSnow?.();
+    try {
+      writeStyle(NO_SNOW_STYLE_ID, "#seasonal-snowtoggle { display: none !important; }");
+      Framework.features?.seasonal?.removeSnow();
+    } catch (error) {
+      console.warn("sudokupad-scripts: snow not turned off because SudokuPad changed:", error);
+    }
   }
-  function onSudokuPad(start) {
-    const startWithoutSnow = () => {
-      turnSnowOff();
+  function onSudokuPad(start, { keepSnow = false } = {}) {
+    const begin = () => {
+      if (!keepSnow) turnSnowOff();
       return start();
     };
     inBrowser(() => {
-      if (typeof Framework !== "undefined") return startWithoutSnow();
+      if (typeof Framework !== "undefined") return begin();
       document.addEventListener("DOMContentLoaded", () => {
-        if (typeof Framework !== "undefined") startWithoutSnow();
+        if (typeof Framework !== "undefined") begin();
       }, { once: true });
     });
   }
@@ -2257,7 +2261,7 @@ ${stack}`;
   }
 
   // src/large-puzzle-tools/large-puzzle-tools.js
-  var VERSION = "0.1.36";
+  var VERSION = "0.1.37";
   var pageSkips = {};
   var FEATURES = {
     saved: { label: "saved options", needs: { "Framework.getData": "function", "Framework.setData": "function", "Framework.removeData": "function" } },

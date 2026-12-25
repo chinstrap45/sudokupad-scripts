@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Puzzle History
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.1.101
+// @version      0.1.102
 // @author       ChinStrap
 // @description  A list of the puzzles you have played, with a picture of each board. It keeps a backup of your progress and can restore it when it is lost.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/puzzle-history.html
@@ -159,18 +159,22 @@ var __exports = (() => {
   }
   var NO_SNOW_STYLE_ID = "sudokupad-scripts-no-snow";
   function turnSnowOff() {
-    writeStyle(NO_SNOW_STYLE_ID, "#seasonal-snowtoggle { display: none !important; }");
-    Framework.features?.seasonal?.removeSnow?.();
+    try {
+      writeStyle(NO_SNOW_STYLE_ID, "#seasonal-snowtoggle { display: none !important; }");
+      Framework.features?.seasonal?.removeSnow();
+    } catch (error) {
+      console.warn("sudokupad-scripts: snow not turned off because SudokuPad changed:", error);
+    }
   }
-  function onSudokuPad(start) {
-    const startWithoutSnow = () => {
-      turnSnowOff();
+  function onSudokuPad(start, { keepSnow = false } = {}) {
+    const begin = () => {
+      if (!keepSnow) turnSnowOff();
       return start();
     };
     inBrowser(() => {
-      if (typeof Framework !== "undefined") return startWithoutSnow();
+      if (typeof Framework !== "undefined") return begin();
       document.addEventListener("DOMContentLoaded", () => {
-        if (typeof Framework !== "undefined") startWithoutSnow();
+        if (typeof Framework !== "undefined") begin();
       }, { once: true });
     });
   }
@@ -2526,7 +2530,7 @@ ${stack}`;
   }
 
   // src/puzzle-history/puzzle-history.js
-  var VERSION = "0.1.101";
+  var VERSION = "0.1.102";
   var SCRIPT_ID = "puzzle-history";
   var SCRIPT_NAME = "Puzzle History";
   var COPY_EVERY_MS = 6e4;

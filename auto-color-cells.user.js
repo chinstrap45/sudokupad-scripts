@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Auto Color Cells
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.30.64
+// @version      0.30.65
 // @author       ChinStrap
 // @description  Colors cells by digit as you solve. You choose the groups of digits and their colors.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/auto-color-cells.html
@@ -203,18 +203,22 @@ var __exports = (() => {
   }
   var NO_SNOW_STYLE_ID = "sudokupad-scripts-no-snow";
   function turnSnowOff() {
-    writeStyle(NO_SNOW_STYLE_ID, "#seasonal-snowtoggle { display: none !important; }");
-    Framework.features?.seasonal?.removeSnow?.();
+    try {
+      writeStyle(NO_SNOW_STYLE_ID, "#seasonal-snowtoggle { display: none !important; }");
+      Framework.features?.seasonal?.removeSnow();
+    } catch (error) {
+      console.warn("sudokupad-scripts: snow not turned off because SudokuPad changed:", error);
+    }
   }
-  function onSudokuPad(start) {
-    const startWithoutSnow = () => {
-      turnSnowOff();
+  function onSudokuPad(start, { keepSnow = false } = {}) {
+    const begin = () => {
+      if (!keepSnow) turnSnowOff();
       return start();
     };
     inBrowser(() => {
-      if (typeof Framework !== "undefined") return startWithoutSnow();
+      if (typeof Framework !== "undefined") return begin();
       document.addEventListener("DOMContentLoaded", () => {
-        if (typeof Framework !== "undefined") startWithoutSnow();
+        if (typeof Framework !== "undefined") begin();
       }, { once: true });
     });
   }
@@ -3277,7 +3281,7 @@ ${stack}`;
   }
 
   // src/auto-color-cells/auto-color-cells.js
-  var VERSION = "0.30.64";
+  var VERSION = "0.30.65";
   var FEATURES = {
     // Without these nothing is kept: the script starts from its preloads, mode steps last until reload, and the editor is off.
     saved: { label: "saved settings", needs: { "Framework.getData": "function", "Framework.setData": "function", "Framework.removeData": "function" } },

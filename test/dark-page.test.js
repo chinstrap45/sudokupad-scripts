@@ -217,7 +217,7 @@ function startOnBoard (framework) {
 // On SudokuPad the page also gets the style that hides the snow button (`onSudokuPad`).
 function assertDarkens ({ style, appended }, others = ['sudokupad-scripts-no-snow']) {
   assert.equal(style.textContent, buildCss(DEFAULT_COLOR))
-  assert.deepEqual(appended.map(({ id }) => id), [style.id, ...others], 'the stylesheet is all the script puts on the page')
+  assert.deepEqual(appended.map(({ id }) => id), [style.id, ...others], 'the page got other styles than the script\'s own and those expected with it')
 }
 
 test('a Framework without getApp gets the settings entry at once, with no warning and no bar, and the page still darkens', () => {

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad UI Tweaks
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.1.197
+// @version      0.1.198
 // @author       ChinStrap
 // @description  Small changes to SudokuPad, each chosen in a settings dialog.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/ui-tweaks.html
@@ -177,18 +177,22 @@ var __exports = (() => {
   }
   var NO_SNOW_STYLE_ID = "sudokupad-scripts-no-snow";
   function turnSnowOff() {
-    writeStyle(NO_SNOW_STYLE_ID, "#seasonal-snowtoggle { display: none !important; }");
-    Framework.features?.seasonal?.removeSnow?.();
+    try {
+      writeStyle(NO_SNOW_STYLE_ID, "#seasonal-snowtoggle { display: none !important; }");
+      Framework.features?.seasonal?.removeSnow();
+    } catch (error) {
+      console.warn("sudokupad-scripts: snow not turned off because SudokuPad changed:", error);
+    }
   }
-  function onSudokuPad(start) {
-    const startWithoutSnow = () => {
-      turnSnowOff();
+  function onSudokuPad(start, { keepSnow = false } = {}) {
+    const begin = () => {
+      if (!keepSnow) turnSnowOff();
       return start();
     };
     inBrowser(() => {
-      if (typeof Framework !== "undefined") return startWithoutSnow();
+      if (typeof Framework !== "undefined") return begin();
       document.addEventListener("DOMContentLoaded", () => {
-        if (typeof Framework !== "undefined") startWithoutSnow();
+        if (typeof Framework !== "undefined") begin();
       }, { once: true });
     });
   }
@@ -2334,7 +2338,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
   }
 
   // src/ui-tweaks/ui-tweaks.js
-  var VERSION = "0.1.197";
+  var VERSION = "0.1.198";
   var pageSkips = {};
   var FEATURES = {
     saved: { label: "saved options", needs: { "Framework.getData": "function" } },
