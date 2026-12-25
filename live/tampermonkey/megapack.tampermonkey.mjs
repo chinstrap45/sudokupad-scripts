@@ -6,8 +6,10 @@ import { readFileSync } from 'node:fs'
 import { headerField, headerVersion } from '../../userscript-header.js'
 import { RAW } from '../../site-pages.js'
 import { newPage, gotoPuzzle, startPuzzle } from '../page.mjs'
-import { dialogButton, openScriptDialog, openSettings } from '../settings.mjs'
-import { SCRIPTS } from '../scripts.mjs'
+import { closeDialogWith, dialogButton, openScriptDialog, openSettings } from '../settings.mjs'
+import { SCRIPTS, UI_TWEAKS_BAR, UI_TWEAKS_DIALOG } from '../scripts.mjs'
+import { middleOf } from '../input.mjs'
+import { settle } from '../settle.mjs'
 import { lmdPage } from '../../test/lmd-page.js'
 import { installedScripts, installScript, launchTampermonkey, serveFiles } from './tampermonkey.mjs'
 
@@ -94,6 +96,22 @@ describe('the Megapack in Tampermonkey', { concurrency: false }, () => {
       }
     })
   }
+
+  // Tampermonkey runs a script with grants in a sandbox whose `window` is not the page's, and an event takes no such window as its `view` (#2124).
+  it('UI Tweaks\' part: the wheel over the board changes the tool, and Shift+wheel turns nothing off', () => onPuzzlePage(async (p) => {
+    const tool = () => p.evaluate(() => Framework.app.tool)
+    await openScriptDialog(p, 'UI Tweaks', UI_TWEAKS_DIALOG)
+    await p.locator(`${UI_TWEAKS_DIALOG} input[data-option="wheelMode"]`).check()
+    await closeDialogWith(p, 'Save', UI_TWEAKS_DIALOG)
+    await p.click('#control-normal')
+    await p.mouse.move(...middleOf(await p.locator('#board').boundingBox()))
+    await p.keyboard.down('Shift')
+    await p.mouse.wheel(0, -100)
+    await p.keyboard.up('Shift')
+    await p.mouse.wheel(0, 100)
+    assert.notEqual(await settle(async () => (await tool()) === 'normal', false).then(tool), 'normal', 'the wheel changed the tool')
+    assert.equal(await p.locator(UI_TWEAKS_BAR).count(), 0, 'no bar says the wheel is off')
+  }))
 
   it('on a stand-in for Logic Masters, the list tools and the preview start, and Puzzle History\'s part raises no error', async () => {
     const p = await tm.context.newPage()
