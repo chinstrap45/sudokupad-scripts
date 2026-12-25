@@ -1,11 +1,12 @@
 import { afterEach, beforeEach, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { openPage } from '../page.mjs'
-import { loadInPlace, openPuzzleId, puzzleData, puzzleIdFor, installAll, CLASSIC_GIVENS } from '../puzzles.mjs'
+import { openPuzzleId, puzzleData, puzzleIdFor, installAll, CLASSIC_GIVENS } from '../puzzles.mjs'
 import { clickAt, pickTool, typeText } from '../board.mjs'
 import { slideTo } from '../slider.mjs'
 import { SIZE_SLIDER, TEXTS, WIDTH_KEY, reloadOnTextAnywhere, saved, valueOf } from './text-anywhere-fixtures.mjs'
 import { useBrowser } from '../session.mjs'
+import { settle } from '../settle.mjs'
 
 const browser = useBrowser()
 /** @typedef {[name: string, size: number, box: number, givens: number[][]]} Shape */
@@ -120,13 +121,14 @@ describe('Text Anywhere\'s size slider follows the grid\'s size (#2049)', { conc
     assert.ok(down.every((size, i) => i === 0 || size < down[i - 1]), `- steps ${down}`)
   })
 
-  it('a puzzle loaded in place takes the slider\'s range with it, with the tool still picked', async () => {
-    await openShape(NINE, 'size-range-9x9-first')
-    const minOf = () => p.locator(SIZE_SLIDER).evaluate((e) => Number(e.min))
-    assert.equal(await minOf(), 1)
-    await loadInPlace(p, undefined, { source: await puzzleIdFor(p, puzzleData({ id: 'size-range-4x4-second', rows: 4, cols: 4, boxRows: 2, boxCols: 2, givens: [[0, 0, 1]] })) })
+  it('the slider\'s range widens to the grid\'s when a note is opened, and narrows again when it is closed', async () => {
+    await openShape(FOUR)
+    const maxOf = () => p.locator(SIZE_SLIDER).evaluate((e) => Number(e.max))
+    assert.ok(await maxOf() < 16, 'no note')
     await typeText(p, [0.5, 0.5], 'A')
     await clickAt(p, [0.5, 0.5])
-    assert.ok(await minOf() < 1, `the minimum is ${await minOf()}`)
+    assert.equal(await maxOf(), 16, 'a note open')
+    await p.keyboard.press('Escape')
+    assert.ok(await settle(async () => await maxOf() < 16, true), 'closed again')
   })
 })
