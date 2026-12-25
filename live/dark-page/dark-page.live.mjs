@@ -3,7 +3,7 @@ import { after, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
 import { captureConsoleErrors, collectWarnings, START } from '../page.mjs'
-import { enter, markMode, pickTool, placeNote } from '../board.mjs'
+import { enter, markMode, pickTool, placeNote, selectCell } from '../board.mjs'
 import { decode } from '../pixels.mjs'
 import { openWithAllScripts } from '../all-scripts.mjs'
 import { DARK_PAGE_STYLE } from '../scripts.mjs'
@@ -394,17 +394,9 @@ describe('at document-start', { concurrency: false }, () => {
       // Init scripts run at document start, where `document.documentElement` does not exist yet, as in an injector that runs the script first.
       seed: async (page, errors) => {
         captureConsoleErrors(page, errors)
-        await page.addInitScript(([key, color, atLoad, boardId, styleId]) => {
+        await page.addInitScript(([key, color, atLoad, boardId, boardClass]) => {
           if (color) window.localStorage.setItem(key, color)
-          let written = 0
-          const count = (records) => { written += records.filter((r) => r.target.id === styleId && document.getElementById(boardId)).length }
-          const writes = new window.MutationObserver(count)
-          writes.observe(document, { childList: true, subtree: true })
-          document.addEventListener('DOMContentLoaded', () => {
-            count(writes.takeRecords())
-            writes.disconnect()
-            window.__writtenBeforeStart = written
-          })
+          document.addEventListener('DOMContentLoaded', () => { /** @type {any} */ (window).__markedBeforeStart = document.documentElement.classList.contains(boardClass) })
           if (atLoad !== false) {
             document.addEventListener('DOMContentLoaded', () => {
               if (atLoad === null) window.localStorage.removeItem(key)
@@ -417,7 +409,7 @@ describe('at document-start', { concurrency: false }, () => {
             if (frames.length < 600) window.requestAnimationFrame(tick)
           }
           window.requestAnimationFrame(tick)
-        }, [LOCAL_DATA_KEY, saved, atLoad, BOARD_ID, STYLE_ID])
+        }, [LOCAL_DATA_KEY, saved, atLoad, BOARD_ID, 'dark-page-board'])
         await page.addInitScript({ content: script })
       }
     })
@@ -426,7 +418,7 @@ describe('at document-start', { concurrency: false }, () => {
       return {
         errors,
         frames: await p.evaluate(() => window.__frames),
-        writtenBeforeStart: await p.evaluate(() => window.__writtenBeforeStart),
+        markedBeforeStart: await p.evaluate(() => /** @type {any} */ (window).__markedBeforeStart),
         color: await p.evaluate(() => window.getComputedStyle(document.body).backgroundColor),
         entries: await settingsEntry(await openSettings(p)).count(),
         stored: await p.evaluate((name) => {
@@ -456,8 +448,8 @@ describe('at document-start', { concurrency: false }, () => {
     assert.deepEqual(errors, [])
   })
 
-  it('writes its rules again as the board arrives, before `start`', chromiumOnly('the write works around Chrome leaving `body` unrestyled for `:has()` while the page parses'), async () => {
-    assert.ok((await samples('#336699')).writtenBeforeStart >= 1, 'the rules were not written again with the board on the page')
+  it('marks the page as the board arrives, before `start`', async () => {
+    assert.equal((await samples('#336699')).markedBeforeStart, true)
   })
 
   it('the key and the format the early read uses are Framework\'s own', async () => {
@@ -784,5 +776,30 @@ describe('with every script installed', { concurrency: false }, () => {
 
   it('the page raised no error', () => {
     assert.deepEqual(errors, [])
+  })
+})
+
+// What one mark costs the page, as the count of elements the browser works the styles out for again.
+describe('beside Adjustable Grid Labels', { concurrency: false }, () => {
+  async function restyledByAMark (scripts) {
+    const { context, p } = await openWith(browser(), scripts)
+    try {
+      await selectCell(p, 4, 4)
+      await stable(() => p.evaluate(() => document.querySelectorAll('*').length))
+      await browser().startTracing(p, { categories: ['devtools.timeline'] })
+      await enter(p, 4, 4, '5')
+      await p.evaluate(() => new Promise((resolve) => window.requestAnimationFrame(() => window.requestAnimationFrame(resolve))))
+      const { traceEvents } = JSON.parse((await browser().stopTracing()).toString())
+      return traceEvents.filter(({ name }) => name === 'UpdateLayoutTree').reduce((sum, { args }) => sum + (args.elementCount ?? 0), 0)
+    } finally {
+      await context.close()
+    }
+  }
+
+  it('a digit restyles about as much of the page as with Dark Page off (#2085)', chromiumOnly('the count is read from a Chromium trace'), async () => {
+    const without = await restyledByAMark(['adjustable-grid-labels.user.js'])
+    const beside = await restyledByAMark(['adjustable-grid-labels.user.js', 'dark-page.user.js'])
+    assert.ok(without > 0, 'the trace counts the restyled elements')
+    assert.ok(beside <= without * 1.5, `${beside} elements restyled with Dark Page, ${without} without it`)
   })
 })

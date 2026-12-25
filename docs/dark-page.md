@@ -10,6 +10,12 @@ Dark Page paints the page outside the board the page color, black unless the sol
 buttons, the two tool panels, Auto Color Cells' chips while its coloring is off and the dialog's dimmed background. It starts at
 document-start. A dark page means Dark Page; SudokuPad's own dark mode is not supported.
 
+## When its rules apply
+
+Only while a board is on the page: the script puts the class `dark-page-board` on the page's root as the parser adds
+`#svgrenderer`, and every rule starts with it. It was `body:has(#svgrenderer)` until #2085: beside Adjustable Grid Labels, UI
+Tweaks, Puzzle History or Auto Rules Resizer, that made the browser work out the whole page's styles again for every mark.
+
 ## The board box
 
 The board box is the `#svgrenderer` box. Dark Page paints it SudokuPad's own page background (`--body-bg`), so the board stays

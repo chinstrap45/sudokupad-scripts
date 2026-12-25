@@ -159,7 +159,7 @@ test('buildCss: on a new install the band is the page\'s white and the numbers g
   assert.doesNotMatch(css(false), /-frame/)
   assert.match(css(true), /rect \{ fill: var\(--dark-page-color\); \}/)
   assert.match(css(true), /#adjustable-grid-labels-frame \{ fill: var\(--body-bg\); pointer-events: none; \}/)
-  assert.match(css(true), /html body:has\(#adjustable-grid-labels\) #svgrenderer \{ background-color: var\(--dark-page-color\) !important; box-shadow: 0 0 0 2px var\(--dark-page-color\); \}/)
+  assert.match(css(true), /html body #svgrenderer\.adjustable-grid-labels-framed:not\(#adjustable-grid-labels\) \{ background-color: var\(--dark-page-color\) !important; box-shadow: 0 0 0 2px var\(--dark-page-color\); \}/)
   assert.match(css(true), /text \{[^}]*fill: #f3f4f6;/)
   assert.match(css(true, '#ff0000'), /text \{[^}]*fill: #ff0000;/)
 })

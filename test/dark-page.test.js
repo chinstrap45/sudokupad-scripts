@@ -32,7 +32,7 @@ test('the page background is black by default', () => {
 
 test('the page background is the color given', () => {
   const given = buildCss('#336699').split('\n').find((line) => line.startsWith(`${PAGE} {`))
-  assert.match(given, /^body:has\(#svgrenderer\) \{ background-color: #336699 !important;/)
+  assert.ok(given.startsWith(`${PAGE} { background-color: #336699 !important;`), given)
 })
 
 test('readPageColor reads the saved color through the Framework, and lets a Framework it cannot read throw', () => {
@@ -154,9 +154,13 @@ test('the board\'s own box takes SudokuPad\'s own page background, so it follows
   assert.deepEqual(rule(`${PAGE} #${BOARD_ID}`), { selector: `${PAGE} #${BOARD_ID}`, declarations: 'background-color: var(--body-bg) !important' })
 })
 
-test('every rule applies only while a board is on the page, so a page with no board keeps its own colors', () => {
+test('every rule applies only while a board is on the page, so a page with no board keeps its own colors, and none hangs on `body:has()`, which restyles the page for every mark', () => {
+  assert.ok(PAGE.startsWith(':where(.dark-page-board) body'), PAGE)
   for (const { selector } of rules()) {
-    for (const part of selector.split(',').map((s) => s.trim())) assert.ok(part.startsWith(PAGE), `${selector}: ${part}`)
+    for (const part of selector.split(',').map((s) => s.trim())) {
+      assert.ok(part.startsWith(PAGE), `${selector}: ${part}`)
+      assert.doesNotMatch(part, /(html|body|:root)[^ ]*:has\(/, part)
+    }
   }
 })
 
