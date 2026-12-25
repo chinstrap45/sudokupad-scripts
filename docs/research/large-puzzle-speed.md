@@ -50,6 +50,20 @@ Question: can the marks be drawn in tiles without moving anything of SudokuPad's
   that is switched off.
 - **Not covered:** UI Tweaks' halo, which lost its copies; Firefox; the cost of copying thousands of marks at once; a change of page style while the tiles are up.
 
+## Mark tiles in Large Puzzle Tools (2026-12-24)
+
+The script's tiles (`src/large-puzzle-tools/mark-tiles.js`, #2002) measured by `docs/research/large-puzzle-tools/mark-tiles-paint.mjs`: a made-up 48x48 grid (16 tiles) with about 1,800 cells marked, headless Chromium with software drawing,
+median of 15 for each action, Speed fixes on against off. Paint is the summed `Paint` events of a trace from the action to two frames later; wait is the time to those two frames.
+
+| Action | Paint, off | Paint, on | Wait, off | Wait, on |
+|---|---|---|---|---|
+| a selection | 11.0 ms | 1.3 ms | 32.6 ms | 29.1 ms |
+| a mark | 10.2 ms | 2.2 ms | 37.0 ms | 29.0 ms |
+| an undo | 10.5 ms | 2.4 ms | 38.3 ms | 29.9 ms |
+
+The pictures of a made-up 24x24 plain grid and fog grid match with the switch on and off (a few pixels of edge shading at most) in Chromium and Firefox, through marks, digits, conflicts, given marks, undo, redo, saved progress opened again, zoom, pan and a window resize, and with UI Tweaks' larger marks.
+One difference was found: with Dark Page the board's SVG has an opaque background, so the browser smooths the text of SudokuPad's own marks with colored fringes (LCD text) and the tiles' text, which lies over nothing opaque of its own, in grey. Compared by brightness the pictures match.
+
 ## An ordinary 9x9
 
 There is nothing worth fixing. On a made-up 9x9 with marks in every open cell, a mark, digit, undo or color takes 0.5 to 0.9 ms of script time, the conflict check

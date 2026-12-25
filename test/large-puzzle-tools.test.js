@@ -10,7 +10,7 @@ const { assertDialogListenersGuarded } = require('./broken-sudokupad.js')
 const { pastedSettings } = require('../lib/settings-dialog.js')
 const { lackingInternals, createGuard } = require('../lib/sudokupad.js')
 const script = require('../src/large-puzzle-tools/large-puzzle-tools.js')
-const { skipsCheck, isPerAction, createQuickChecks, MINIMAP_CORNERS, MINIMAP_SIZES, gridFrame, snapToGrid, reachPastGrid, frameOfPixels, mapSize, cornerStyle, screenToMap, mapToScreen, boxOf, panToCentre, REDRAW_WAIT_MS, DEFAULT_OPTIONS, readOptions, saveOptions, copiedSettings, pastedOptions, sizeText } = script
+const { TILE_CELLS, needsTiles, tileOf, tileKey, tileRect, kindOf, skipsCheck, isPerAction, createQuickChecks, MINIMAP_CORNERS, MINIMAP_SIZES, gridFrame, snapToGrid, reachPastGrid, frameOfPixels, mapSize, cornerStyle, screenToMap, mapToScreen, boxOf, panToCentre, REDRAW_WAIT_MS, DEFAULT_OPTIONS, readOptions, saveOptions, copiedSettings, pastedOptions, sizeText } = script
 const { wrapChecks } = require('../src/large-puzzle-tools/quick-checks.js')
 
 const FILE = 'large-puzzle-tools.user.js'
@@ -44,7 +44,7 @@ function sudokupad ({ data = {}, settings = {}, refuseSetting = false } = {}) {
       showDialog () {},
       closeDialog () {},
       features: { largepuzzle: feature, conflictchecker },
-      app: { cellRendering: true, svgRenderer: { getElem () {} }, puzzle: { cells: [], replayPlaying: false, isCompleted () {}, hasSolution () {}, getMinMaxRC () {} } }
+      app: { cellRendering: true, svgRenderer: { getElem: () => ({ querySelector: () => null }) }, puzzle: { rows: 9, cols: 9, cells: [], replayPlaying: false, isCompleted () {}, hasSolution () {}, getMinMaxRC () {} } }
     }
   }
 }
@@ -169,10 +169,12 @@ test('a SudokuPad without one of the minimap\'s internals turns off the minimap 
   const removals = [
     ['Framework.features.largepuzzle.updateTransform', (r) => { delete r.Framework.features.largepuzzle.updateTransform }, ['boardLock', 'minimap']],
     ['Framework.getSetting', (r) => { delete r.Framework.getSetting }, ['firstRun', 'quickChecks', 'minimap']],
-    ['Framework.app.svgRenderer.getElem', (r) => { delete r.Framework.app.svgRenderer.getElem }, ['minimap']],
+    ['Framework.app.svgRenderer.getElem', (r) => { delete r.Framework.app.svgRenderer.getElem }, ['markTiles', 'minimap']],
+    ['Framework.app.puzzle.rows', (r) => { delete r.Framework.app.puzzle.rows }, ['markTiles']],
+    ['Framework.app.puzzle.cols', (r) => { delete r.Framework.app.puzzle.cols }, ['markTiles']],
     ['Framework.app.puzzle.cells', (r) => { delete r.Framework.app.puzzle.cells }, ['minimap']],
     ['PuzzleTools.puzzleToSvg', (r) => { delete r.PuzzleTools.puzzleToSvg }, ['minimap']],
-    ['SvgRenderer.CellSize', (r) => { delete r.SvgRenderer.CellSize }, ['minimap']],
+    ['SvgRenderer.CellSize', (r) => { delete r.SvgRenderer.CellSize }, ['markTiles', 'minimap']],
     ['Framework.features.conflictchecker.checkConflicts', (r) => { delete r.Framework.features.conflictchecker.checkConflicts }, ['fastReopen']],
     ['Framework.removeData', (r) => { delete r.Framework.removeData }, ['saved']],
     ['Checker.check', (r) => { delete r.Checker.check }, ['quickChecks']],
@@ -188,6 +190,32 @@ test('a SudokuPad without one of the minimap\'s internals turns off the minimap 
   assert.equal(script.FEATURES.minimap.late, true)
   assert.equal(script.FEATURES.fastReopen.late, true)
   assert.equal(script.FEATURES.quickChecks.late, true)
+  assert.equal(script.FEATURES.markTiles.late, true)
+})
+
+test('a board that fits in one tile gets no tiles, and a bigger one does', () => {
+  assert.equal(TILE_CELLS, 14)
+  for (const [rows, cols, tiles] of /** @type {Array<[number, number, boolean]>} */ ([[9, 9, false], [14, 14, false], [15, 9, true], [9, 15, true], [24, 24, true]])) assert.equal(needsTiles({ rows, cols }), tiles, `${rows}x${cols}`)
+})
+
+test('a mark belongs to the tile of the cell its text is in: 14 cells of 64 units a tile, the middle of a cell and the corner marks\' baseline inside it', () => {
+  const side = TILE_CELLS * 64
+  assert.deepEqual(tileOf(32, 32, 64), { row: 0, col: 0 })
+  assert.deepEqual(tileOf(32, 35.8, 64), { row: 0, col: 0 })
+  assert.deepEqual(tileOf(side - 32, side - 28.2, 64), { row: 0, col: 0 }, 'the last cell of the first tile')
+  assert.deepEqual(tileOf(side + 32, 32, 64), { row: 0, col: 1 }, 'the first cell of the next tile across')
+  assert.deepEqual(tileOf(32, side + 35.8, 64), { row: 1, col: 0 }, 'and down')
+  assert.deepEqual(tileOf(-32, -28, 64), { row: -1, col: -1 }, 'a cell past the top left')
+  assert.deepEqual(tileOf(96, 96, 32), { row: 0, col: 0 }, 'a smaller cell')
+  assert.equal(tileKey({ row: 2, col: 3 }), '2,3')
+  assert.deepEqual(tileRect({ row: 1, col: 2 }, 64), { x: 2 * side, y: side, size: side })
+})
+
+test('a mark\'s kind is its tag, class, count and value: what the page\'s rules style it by', () => {
+  const attrs = (map) => /** @type {any} */ ({ tagName: 'text', getAttribute: (name) => map[name] ?? null })
+  assert.equal(kindOf(attrs({ class: 'cell-pencilmark pm-1 conflict', 'data-val': '3' })), 'text|cell-pencilmark pm-1 conflict||3')
+  assert.notEqual(kindOf(attrs({ class: 'cell-candidate', 'data-count': '6' })), kindOf(attrs({ class: 'cell-candidate', 'data-count': '7' })))
+  assert.equal(kindOf(attrs({ class: 'cell-candidate', 'data-count': '6', x: '10' })), kindOf(attrs({ class: 'cell-candidate', 'data-count': '6', x: '90' })), 'its place is no part of its style')
 })
 
 test('skipsCheck is true only while a replay plays with the rendering off, so a replay at a visible speed checks as SudokuPad does', () => {
