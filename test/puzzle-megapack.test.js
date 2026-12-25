@@ -58,6 +58,8 @@ test('a part runs on its own sites: the SudokuPad ones on SudokuPad, the Logic M
   assert.deepEqual(partsFor({ hostname: 'logic-masters.de', pathname: '/Raetselportal/' }), ['logic-masters-list-tools', 'logic-masters-puzzle-preview', 'puzzle-history'])
   assert.deepEqual(partsFor({ hostname: 'logic-masters.de', pathname: '/Raetselportal/Raetsel/zeigen.php' }), ['logic-masters-list-tools', 'puzzle-history'], 'the preview\'s own @exclude')
   assert.deepEqual(partsFor({ hostname: 'logic-masters.de', pathname: '/Raetselportal/Statistik/uebersicht.php' }), ['logic-masters-list-tools', 'puzzle-history'])
+  assert.deepEqual(partsFor({ hostname: 'logic-masters.de', pathname: '/Raetselportal/Eigene/kommentare.php' }), ['logic-masters-list-tools', 'puzzle-history'])
+  assert.deepEqual(partsFor({ hostname: 'logic-masters.de', pathname: '/Raetselportal/Eigene/raetsel.php' }), ['logic-masters-list-tools', 'logic-masters-puzzle-preview', 'puzzle-history'])
   assert.deepEqual(partsFor({ hostname: 'swaroopg92.github.io', pathname: '/penpa-edit/' }), ['penpa-redirect'])
   assert.deepEqual(partsFor({ hostname: 'example.com', pathname: '/' }), [])
   assert.deepEqual(partsFor({ hostname: 'logic-masters.de', pathname: '/other' }), [])

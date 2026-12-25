@@ -9,10 +9,11 @@ async function drain (jobs) {
   const log = []
   const outcomes = {}
   const queue = { waiting: [], running: false, busyInARow: 0, stopped: false }
-  for (const [name, rank, status, clicked] of jobs) {
+  for (const [name, rank, status, clicked, near] of jobs) {
     queue.waiting.push({
       rank,
       clicked,
+      near,
       job: async () => {
         asked.push(name)
         log.push(`ask ${name}`)
@@ -32,6 +33,18 @@ test('the queue asks one at a time, lowest rank first, with a 200 ms gap before 
   const { log, queue } = await drain([['c', 20, 200], ['a', 0, 200], ['b', 10, 200]])
   assert.deepEqual(log, [200, 'ask a', 'answer a', 200, 'ask b', 'answer b', 200, 'ask c', 'answer c', 200])
   assert.equal(queue.running, false)
+})
+
+test('nearness is read when the next lookup is taken, not when the link was queued: what is near now goes first, a click before all', async () => {
+  const onScreen = new Set(['a'])
+  const near = (name) => () => onScreen.has(name)
+  const queue = { waiting: [], running: false, busyInARow: 0, stopped: false }
+  const asked = []
+  for (const [name, rank, clicked] of [['a', 0, false], ['b', 1, false], ['c', 2, false], ['d', -1, true]]) {
+    queue.waiting.push({ rank, clicked, near: clicked ? undefined : near(name), job: async () => { asked.push(name); if (name === 'd') { onScreen.clear(); onScreen.add('c') } return { status: 200 } }, resolve: () => {}, reject: () => {} })
+  }
+  await runQueue(queue, async () => {})
+  assert.deepEqual(asked, ['d', 'c', 'a', 'b'])
 })
 
 test('a 429 fails its own lookup and pauses 30 s, and the next lookup is still made', async () => {
