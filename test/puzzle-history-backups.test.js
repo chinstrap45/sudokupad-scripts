@@ -208,3 +208,17 @@ test('loading a file brings back a removed puzzle: its marker goes, and the copi
   assert.equal(gm.has('removed_abc'), false)
   assert.equal(backups.backupOf('progress_abc')?.time, 200)
 })
+
+test('a pending mark made for a bar that was shown holds the copy until the bar is answered (#2039)', async (t) => {
+  const backups = await load()
+  t.after(() => reset(backups))
+  gm.set('progress_abc', env({ text: progress(200), time: 200 }))
+  backups.markPending('abc', 200)
+  assert.equal(backups.pendingTime('abc'), 200)
+  site.set('progress_abc', progress(300))
+  backups.copier(new Set())()
+  assert.equal(backups.backupOf('progress_abc')?.time, 200)
+  backups.answerPending('abc')
+  backups.copier(new Set())()
+  assert.equal(backups.backupOf('progress_abc')?.time, 300)
+})
