@@ -6,6 +6,8 @@ import { LARGE_PUZZLE, TURNED_ON_KEY, turnsOnNow } from './first-run.js'
 import { skipReplayChecks } from './fast-reopen.js'
 import { createQuickChecks, wrapChecks } from './quick-checks.js'
 import { createMinimap } from './minimap.js'
+import { createMarkTiles } from './mark-tiles.js'
+import { HALO_LAYER_ID } from './names.js'
 import { SPEED_FIXES, DEFAULT_OPTIONS, readOptions } from './options.js'
 
 // `guard` is the entry's; `skips` is filled with what a feature's failure undoes (`FEATURES`' `onSkip`s).
@@ -15,7 +17,7 @@ import { SPEED_FIXES, DEFAULT_OPTIONS, readOptions } from './options.js'
  * @param {{ name: string, version: string, skips: Record<string, () => void> }} script
  */
 export function runPage (guard, script) {
-  const { firstRun, boardLock, fastReopen, quickChecks, minimap, saved, settings: settingsEntry } = guard.features
+  const { firstRun, boardLock, fastReopen, quickChecks, markTiles, minimap, saved, settings: settingsEntry } = guard.features
   const marker = guard.storeFor(firstRun)
   const savedStore = guard.storeFor(saved)
   const dialogs = guard.dialogsFor(settingsEntry)
@@ -25,11 +27,22 @@ export function runPage (guard, script) {
   let options = DEFAULT_OPTIONS
   const minimapOf = createMinimap(guard, { options: () => options })
   let updateMinimap = () => {}
+  let updateTiles = () => {}
   const applyOptions = (next) => {
     options = next
     updateMinimap()
+    updateTiles()
   }
   script.skips.minimap = minimapOf.remove
+  // The tiles are off while UI Tweaks' halo is on: its copies of the marks are made from SudokuPad's and are lost when those are switched off.
+  const tiles = createMarkTiles(guard, {
+    grid: () => ({ rows: Framework.app.puzzle.rows, cols: Framework.app.puzzle.cols }),
+    cell: () => SvgRenderer.CellSize,
+    board: () => Framework.app.svgRenderer.getElem(),
+    halo: () => Boolean(document.getElementById(HALO_LAYER_ID)),
+    isOn: () => options[SPEED_FIXES]
+  })
+  script.skips.markTiles = tiles.remove
   const openDialog = createDialog({ guard, script, dialogs, entry: settingsEntry, saved, store: savedStore, setting: firstRun, largePuzzleOn, options: () => options, applyOptions })
 
   // The marker is written once the setting is on and saved, so a refused turn-on is tried again at the next run. `setSetting` saves only 500 ms after its last
@@ -54,6 +67,10 @@ export function runPage (guard, script) {
         setting: () => Framework.getSetting('conflictchecker')
       })
       wrapChecks(quickChecks, Checker, Framework.app.puzzle, quick, () => options[SPEED_FIXES])
+    })
+    markTiles.whenPresent(() => {
+      updateTiles = tiles.refresh
+      tiles.start()
     })
     minimap.whenPresent(() => {
       updateMinimap = minimapOf.optionsChanged

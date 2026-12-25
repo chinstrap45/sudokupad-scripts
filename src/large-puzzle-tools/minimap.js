@@ -5,7 +5,7 @@ import { fogReady, scanBoard, withBoardImage } from '../../lib/board-picture.js'
 import { GRID_LABELS_GROUP_ID, GRID_LABELS_SELECTION_CLASSES } from '../../lib/grid-labels-marks.js'
 import { trackPointer } from '../../lib/pointer-session.js'
 import { BOARD_SELECTOR } from '../../lib/sudokupad.js'
-import { CLASS_PREFIX, HALO_LAYER_ID, UI_TWEAKS_STYLE_IDS } from './names.js'
+import { CLASS_PREFIX, HALO_LAYER_ID, TILED_ATTR, UI_TWEAKS_STYLE_IDS } from './names.js'
 import { LARGE_PUZZLE } from './first-run.js'
 import { BORDER_PX, EDGE_PX, boxOf, cornerStyle, frameOfPixels, gridFrame, mapSize, panToCentre, reachPastGrid, snapToGrid } from './minimap-geometry.js'
 
@@ -161,7 +161,9 @@ export function createMinimap (guard, { options }) {
   // The halo's layer is a copy of the board's texts that changes whenever the picture's own work changes the board, so a change in it asks for no picture (#1975); a change to the halo itself
   // is seen in `styleKey`, which the board's root and the head are checked for, and so is no redraw on an idle page.
   const inHaloLayer = (record) => record.target.closest?.(`#${HALO_LAYER_ID}`)
-  const matters = (record) => record.target !== boardSvg() && !record.target.closest?.('defs, #cell-highlights') && !selectionMarksOnly(record) && !inHaloLayer(record)
+  // Switching a mark off for its tile (mark-tiles.js) changes nothing the picture shows, and a picture that asked for another would be asked for again by the change it made.
+  const tilingOnly = (record) => record.type === 'attributes' && record.attributeName === TILED_ATTR
+  const matters = (record) => record.target !== boardSvg() && !tilingOnly(record) && !record.target.closest?.('defs, #cell-highlights') && !selectionMarksOnly(record) && !inHaloLayer(record)
   const styleChanged = () => styleKey() !== pictureStyle
   const watcher = new window.MutationObserver(feature.bind((records) => { if (records.some(matters) || styleChanged()) schedule() }))
   const headWatcher = new window.MutationObserver(feature.bind(() => { if (shown && styleChanged()) schedule() }))

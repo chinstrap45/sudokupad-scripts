@@ -8,10 +8,11 @@ import { MINIMAP_CORNERS, gridFrame, snapToGrid, reachPastGrid, frameOfPixels, m
 import { skipsCheck } from './fast-reopen.js'
 import { isPerAction, createQuickChecks } from './quick-checks.js'
 import { REDRAW_WAIT_MS } from './minimap.js'
+import { TILE_CELLS, needsTiles, tileOf, tileKey, tileRect, kindOf } from './mark-tiles.js'
 import { SPEED_FIXES, MINIMAP_SIZES, DEFAULT_OPTIONS, OPTION_ROWS, READERS, readOptions, saveOptions, copiedSettings, pastedOptions, sizeText } from './options.js'
 
 // GM_info is absent without Tampermonkey, so the script cannot read @version; keep this equal to it.
-const VERSION = '0.1.9'
+const VERSION = '0.1.12'
 
 // What a feature's failure undoes lives in the page code (page.js), which fills this before the script starts.
 /** @type {Record<string, () => void>} */
@@ -54,6 +55,17 @@ const FEATURES = {
       'Framework.app.puzzle.getMinMaxRC': 'function'
     }
   },
+  markTiles: {
+    label: 'mark tiles',
+    late: true,
+    onSkip: () => pageSkips.markTiles?.(),
+    needs: {
+      'Framework.app.svgRenderer.getElem': 'function',
+      'Framework.app.puzzle.rows': 'integer',
+      'Framework.app.puzzle.cols': 'integer',
+      'SvgRenderer.CellSize': 'number'
+    }
+  },
   minimap: {
     label: 'minimap',
     late: true,
@@ -78,6 +90,6 @@ const FEATURES = {
 const scriptGuard = createGuard({ script: SCRIPT_ID, name: SCRIPT_NAME, version: VERSION, features: FEATURES })
 
 // The built file's module.exports holds these names.
-export { VERSION, READERS, FEATURES, LARGE_PUZZLE, TURNED_ON_KEY, turnsOnNow, largePuzzleNote, MINIMAP_CORNERS, MINIMAP_SIZES, gridFrame, snapToGrid, reachPastGrid, frameOfPixels, mapSize, cornerStyle, screenToMap, mapToScreen, boxOf, panToCentre, REDRAW_WAIT_MS, skipsCheck, isPerAction, createQuickChecks, SPEED_FIXES, DEFAULT_OPTIONS, OPTION_ROWS, readOptions, saveOptions, copiedSettings, pastedOptions, sizeText }
+export { VERSION, READERS, FEATURES, LARGE_PUZZLE, TURNED_ON_KEY, turnsOnNow, largePuzzleNote, MINIMAP_CORNERS, MINIMAP_SIZES, gridFrame, snapToGrid, reachPastGrid, frameOfPixels, mapSize, cornerStyle, screenToMap, mapToScreen, boxOf, panToCentre, REDRAW_WAIT_MS, TILE_CELLS, needsTiles, tileOf, tileKey, tileRect, kindOf, skipsCheck, isPerAction, createQuickChecks, SPEED_FIXES, DEFAULT_OPTIONS, OPTION_ROWS, readOptions, saveOptions, copiedSettings, pastedOptions, sizeText }
 
 onSudokuPad(() => runPage(scriptGuard, { name: SCRIPT_NAME, version: VERSION, skips: pageSkips }))

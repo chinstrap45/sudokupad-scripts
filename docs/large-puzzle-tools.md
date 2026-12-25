@@ -57,7 +57,15 @@ It also wraps `app.puzzle.isCompleted`, which runs after every digit, clear, und
 (`?` matches anything, a missing digit is `.`), where SudokuPad's own works out every cell's seen cells it does not use (23 ms on the Quilt). A puzzle with no solution keeps SudokuPad's. The wrappers read the switch at each call; when the feature fails, `wrap` runs
 SudokuPad's own and the feature is off. `test/large-puzzle-tools.test.js` and `live/large-puzzle-tools/large-puzzle-tools-quick-checks.live.mjs` compare the errors with SudokuPad's on random boards.
 
-The switch is **Speed fixes**, key `LargePuzzleTools_speedFixes`, on at first. It is one switch for this and the speed fixes of the later parts of spec #1929. A script that loads after the progress did cannot skip anything for that load; it skips from the next one on (a restart, a reload).
+**Mark tiles** (the `markTiles` guard feature, late; internals `Framework.app.svgRenderer.getElem`, `Framework.app.puzzle.rows` and `cols`, `SvgRenderer.CellSize`). SudokuPad repaints every center and corner mark on the board at any change, even a
+selection (`docs/research/large-puzzle-speed.md` § The tiles prototype). On a board of more than 14 cells either way (`TILE_CELLS`; a 9x9 gets none), `mark-tiles.js` draws a copy of each mark in a tile over the board: one SVG of
+14x14 cells for each part of the board that holds marks, inside `#large-puzzle-tools-tiles`, which sits after the board's SVG in its parent and takes no presses. A mark belongs to the tile of the cell its `x` and `y` are in (`tileOf`). SudokuPad's marks stay in the board
+and stay the truth: each gets the attribute `data-large-puzzle-tools-tiled` once its copy is made, and the rule `#board #svgrenderer [data-large-puzzle-tools-tiled] { display: none !important; }` switches it off on the page's board only, so a screenshot,
+the minimap and Puzzle History's pictures, which copy the board's SVG without that rule, hold every mark. A copy keeps the text and its parts but no class or data, with each style the page's rules gave the mark written on it; the styles are read, while the mark is still on,
+once for each kind of mark (its tag, class, count and value, `kindOf`) and again when a page style (a head style, a root attribute, the body's class) changes. A change copies only the marks it touched: a mark is copied again only when its place, class, style, count, value or parts differ from what its copy was made from. Tiles go,
+and SudokuPad's marks come back, when Speed fixes goes off or the feature fails. They are off while UI Tweaks' halo layer is in the board (the halo's copies are made from SudokuPad's marks). Under Dark Page the board has an opaque background, so the browser smooths the text of SudokuPad's marks with colored fringes and the tiles' text in grey; nothing else differs.
+
+The switch is **Speed fixes**, key `LargePuzzleTools_speedFixes`, on at first. It is one switch for these three fixes. A script that loads after the progress did cannot skip anything for that load; it skips from the next one on (a restart, a reload).
 
 ## The dialog
 
