@@ -11,16 +11,17 @@ import '../penpa-redirect/penpa-redirect.js'
 import '../puzzle-history/puzzle-history.js'
 import '../text-anywhere/text-anywhere.js'
 import '../ui-tweaks/ui-tweaks.js'
-import { inBrowser, onSudokuPad, releaseStarts } from '../../lib/boot.js'
+import { inBrowser, onSudokuPad, releaseStarts, setMegapack } from '../../lib/boot.js'
 import { addSettingsEntry, SETTINGS_DIALOG_NEEDS } from '../../lib/settings-dialog.js'
 import { createGuard } from '../../lib/sudokupad.js'
 import { createSwitchDialog } from './dialog.js'
 import { PARTS, partsFor, siteOf } from './sites.js'
 import { partsOn, savedSwitches } from './switches.js'
 
-const MEGAPACK_VERSION = '0.1.4'
+const MEGAPACK_VERSION = '0.1.6'
 const MEGAPACK_NAME = "ChinStrap's Puzzle Megapack"
 const MEGAPACK_ID = 'puzzle-megapack'
+setMegapack({ script: MEGAPACK_ID, name: MEGAPACK_NAME, version: MEGAPACK_VERSION })
 export { PARTS, partsFor, siteOf }
 export { partsOn, switchesFor } from './switches.js'
 

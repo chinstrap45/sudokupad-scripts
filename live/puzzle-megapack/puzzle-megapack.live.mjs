@@ -82,6 +82,22 @@ describe('the Puzzle Megapack on SudokuPad', () => {
     }, { code })
   })
 
+  it('a part that fails inside the Megapack puts up one bar that leads to the Megapack and names the part', async () => {
+    // Dark Page's settings need Framework.addSetting, which is put back once the app resolves, as dark-page.live.mjs does.
+    const breaks = 'const original = Framework.addSetting; Framework.addSetting = undefined; Framework.getApp().then(() => { Framework.addSetting = original })'
+    const code = `;{ ${breaks} }\n${MEGAPACK.code}`
+    await withPage(['dark-page'], async (p) => {
+      const bar = p.locator('#sudokupad-scripts-notices [data-script="puzzle-megapack"]')
+      await bar.waitFor({ state: 'visible' })
+      assert.match(await bar.innerText(), /Dark Page/)
+      assert.match(await bar.getByText('Check for an update').getAttribute('href'), /\/puzzle-megapack\.user\.js$/)
+      const report = new URL(await bar.getByText('Report').getAttribute('href'))
+      const body = report.searchParams.get('body')
+      assert.match(body, new RegExp(`^Script: ${MEGAPACK_NAME} \\d+\\.\\d+\\.\\d+$`, 'm'))
+      assert.match(body, /^Part: Dark Page \d+\.\d+\.\d+$/m)
+    }, { code })
+  })
+
   describe('welcome bars', () => {
     const WELCOME_BAR = '.sudokupad-scripts-welcome-bar'
     const uiTweaks = SCRIPTS.find((script) => script.name === 'UI Tweaks')
