@@ -4,7 +4,7 @@ import { switchRow, rangeRow, choiceRow, rowRules } from '../../lib/dialog-rows.
 import { CLASS_PREFIX } from './names.js'
 import { largePuzzleNote } from './first-run.js'
 import { MINIMAP_CORNERS } from './minimap-geometry.js'
-import { MINIMAP, MINIMAP_CORNER, MINIMAP_SIZE, MINIMAP_SIZE_RANGE, OPTION_ROWS, DEFAULT_OPTIONS, READERS, saveOptions, copiedSettings, pastedOptions, sizeText } from './options.js'
+import { SPEED_FIXES, MINIMAP, MINIMAP_CORNER, MINIMAP_SIZE, MINIMAP_SIZE_RANGE, OPTION_ROWS, DEFAULT_OPTIONS, READERS, saveOptions, copiedSettings, pastedOptions, sizeText } from './options.js'
 
 export const DIALOG_ID = `${CLASS_PREFIX}dialog`
 const DIALOG_STYLE_ID = `${DIALOG_ID}-style`
@@ -12,7 +12,10 @@ export const NOTE_ATTRIBUTE = 'data-large-puzzle-note'
 const DIALOG_CSS = [`#${DIALOG_ID} p { margin: 6px 0; }`, ...rowRules(`#${DIALOG_ID}`, CLASS_PREFIX)].join('\n')
 const CORNER_LABELS = { 'bottom-left': 'Bottom left', 'bottom-right': 'Bottom right', 'top-left': 'Top left', 'top-right': 'Top right' }
 
+const SWITCHES = [SPEED_FIXES, MINIMAP]
+
 const BODY = `<p ${NOTE_ATTRIBUTE}></p>` +
+  switchRow(CLASS_PREFIX, { id: SPEED_FIXES, label: 'Speed fixes', hint: 'Speeds up a very large puzzle where SudokuPad is slow: a puzzle with a lot of saved progress opens in seconds, because SudokuPad no longer checks the whole board for conflicts after each saved move while it replays them. Off, SudokuPad does its own work.' }) +
   switchRow(CLASS_PREFIX, { id: MINIMAP, label: 'Minimap when zoomed in', hint: 'With SudokuPad\'s Test Large Puzzle UI on and the board zoomed in, a small picture of the whole board sits in a corner of the window, with a box round the part on screen. Press it to move the board there.' }) +
   choiceRow(CLASS_PREFIX, MINIMAP_CORNER, 'Corner', 'The map sits in this corner of the window. The top corners are below the top bar.', MINIMAP_CORNERS.map((corner) => [corner, CORNER_LABELS[corner]])) +
   rangeRow(CLASS_PREFIX, { name: MINIMAP_SIZE, label: 'Minimap size', hint: "The map's longer side, in px. It shrinks to fit a small window.", range: MINIMAP_SIZE_RANGE })
@@ -66,7 +69,7 @@ export function createDialog ({ guard, script, dialogs, entry, saved, store, set
     if (!body) return
     const field = (name) => /** @type {HTMLInputElement} */ (body.querySelector(`[data-option="${name}"]`))
     const showDraft = (name) => {
-      if (name === MINIMAP) field(name).checked = draft[name]
+      if (SWITCHES.includes(name)) field(name).checked = draft[name]
       else field(name).value = String(draft[name])
       if (name === MINIMAP_SIZE) body.querySelector(`output[data-readout="${name}"]`).textContent = sizeText(draft[name])
     }
@@ -76,7 +79,7 @@ export function createDialog ({ guard, script, dialogs, entry, saved, store, set
       showDraft(row.name)
       // `input` fires at every step of a drag, `change` only when it is let go.
       field(row.name).addEventListener(row.name === MINIMAP_SIZE ? 'input' : 'change', entry.bind((event) => {
-        draft[row.name] = row.name === MINIMAP ? event.target.checked : row.name === MINIMAP_SIZE ? Number(event.target.value) : event.target.value
+        draft[row.name] = SWITCHES.includes(row.name) ? event.target.checked : row.name === MINIMAP_SIZE ? Number(event.target.value) : event.target.value
         showDraft(row.name)
       }))
     })

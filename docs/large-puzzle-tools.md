@@ -5,7 +5,7 @@
 
 The full reference. What a solver sees is in the README's script notes; this page adds how it does it. What every script shares,
 the settings dialog and the guard, is in [What every script shares](shared.md). It is the first part of spec #1929; its later parts
-(faster reopening and conflict checks, mark tiles) each add their own section here.
+(more speed fixes, mark tiles) each add their own section here.
 
 ## Test Large Puzzle UI, once
 
@@ -38,6 +38,17 @@ on that spot through `panPos` and `updateTransform`.
 Its three settings are kept through `saved`, a guard feature: `LargePuzzleTools_minimap` (a boolean, on), `LargePuzzleTools_minimapCorner` (`bottom-left`, `bottom-right`, `top-left` or `top-right`) and
 `LargePuzzleTools_minimapSize` (120 to 400 by 10, 200). A value at its default leaves no key. UI Tweaks' old `UiTweaks_minimap*` keys are read by nothing, and no saved value is carried over.
 
+## Speed fixes
+
+Opening a puzzle with saved progress runs `loadProgress`, which replays every saved move through `replayPlay` at speed -1 with the cell rendering off. SudokuPad's Conflict Checker feature
+(`Framework.features.conflictchecker`) runs `checkConflicts`, a full `Checker.check`, on every `act` of it (`handleAct`), though nothing is drawn until the end: 105 to 149 s for 4,000 marks on the
+4,941-cell Quilt, 2 s without it (`docs/research/large-puzzle-speed.md`). `fast-reopen.js` wraps `checkConflicts` and returns without calling the stock one while `app.puzzle.replayPlaying` is `true` and
+`app.cellRendering` is `false`. A replay at a visible speed has its rendering on, so it is checked as SudokuPad does; the end of the replay turns rendering back on (`renderCells`), and the feature's own `progressloaded` handler runs one
+check, which gives the final errors and conflict marks. The wrapper reads the switch at each call. It is the `fastReopen` guard feature, a late one (internals `Framework.features.conflictchecker.checkConflicts` and
+`Framework.app.puzzle`); when it fails, `wrap` runs the stock check and the feature is off. `Framework`, `Checker` and `PuzzleTools` are read by name, never off `window`.
+
+The switch is **Speed fixes**, key `LargePuzzleTools_speedFixes`, on at first. It is one switch for this and the speed fixes of the later parts of spec #1929. A script that loads after the progress did cannot skip anything for that load; it skips from the next one on (a restart, a reload).
+
 ## The dialog
 
-A line saying whether Test Large Puzzle UI is on, then the minimap's switch, its Corner and its Minimap size. Save, Copy, Paste and Restore defaults work on the three; the turn-on marker is none of them.
+A line saying whether Test Large Puzzle UI is on, then the Speed fixes switch, the minimap's switch, its Corner and its Minimap size. Save, Copy, Paste and Restore defaults work on the four; the turn-on marker is none of them.

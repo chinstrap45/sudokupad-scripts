@@ -37,7 +37,7 @@ describe('the first run', { concurrency: false }, () => {
     await p.locator(STATUS).filter({ hasText: 'Settings copied.' }).waitFor()
     const copied = await p.evaluate(() => navigator.clipboard.readText())
     assert.equal(copied.includes(MARKER), false, copied)
-    assert.deepEqual(JSON.parse(copied), { LargePuzzleTools_minimap: true, LargePuzzleTools_minimapCorner: 'bottom-left', LargePuzzleTools_minimapSize: 200 })
+    assert.deepEqual(JSON.parse(copied), { LargePuzzleTools_speedFixes: true, LargePuzzleTools_minimap: true, LargePuzzleTools_minimapCorner: 'bottom-left', LargePuzzleTools_minimapSize: 200 })
     await closeDialogWith(p, 'Cancel', DIALOG)
   })
 

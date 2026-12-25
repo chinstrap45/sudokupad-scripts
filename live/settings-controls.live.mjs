@@ -25,7 +25,7 @@ const DROPDOWN = {
 const SWITCH_ROWS = {
   'adjustable-grid-labels.user.js': 4,
   'ui-tweaks.user.js': 6,
-  'large-puzzle-tools.user.js': 1,
+  'large-puzzle-tools.user.js': 2,
   'pen-tool-extras.user.js': 7,
   'text-anywhere.user.js': 2
 }

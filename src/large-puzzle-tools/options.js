@@ -1,7 +1,9 @@
 import { MINIMAP_CORNERS } from './minimap-geometry.js'
 import { savedBoolean, tableDefaults, readTable, copiedTable, pasteReaders, withPasted, saveTable } from '../../lib/settings-table.js'
 
-// The minimap's settings: its switch, the window corner it sits in and its longer side in px. Each is kept under its own key, which is also its name in Copy settings.
+// The settings: Speed fixes, one switch for every speed-up of the script, and the minimap's: its switch, the window corner it sits in and its longer side in px. Each is kept under its own key, which is also its name in Copy settings.
+export const SPEED_FIXES = 'speedFixes'
+export const SPEED_FIXES_DEFAULT = true
 export const MINIMAP = 'minimap'
 export const MINIMAP_CORNER = 'minimapCorner'
 export const MINIMAP_SIZE = 'minimapSize'
@@ -16,6 +18,7 @@ const savedMinimapCorner = (data) => (MINIMAP_CORNERS.includes(data) ? data : un
 export const sizeText = (value) => `${value} px`
 
 export const OPTION_ROWS = [
+  { name: SPEED_FIXES, key: 'LargePuzzleTools_speedFixes', fallback: SPEED_FIXES_DEFAULT, read: savedBoolean },
   { name: MINIMAP, key: 'LargePuzzleTools_minimap', fallback: MINIMAP_DEFAULT, read: savedBoolean },
   { name: MINIMAP_CORNER, key: 'LargePuzzleTools_minimapCorner', fallback: MINIMAP_CORNER_DEFAULT, read: savedMinimapCorner },
   { name: MINIMAP_SIZE, key: 'LargePuzzleTools_minimapSize', fallback: MINIMAP_SIZE_DEFAULT, read: savedMinimapSize }
