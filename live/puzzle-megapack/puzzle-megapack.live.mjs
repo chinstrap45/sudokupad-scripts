@@ -34,7 +34,9 @@ const withPage = async (switches, body, code) => {
   try {
     await body(p, errors)
   } finally {
+    // The routes are dropped first (closeRouted); the plain close after it is what test/live-dialog-cleanup.test.mjs reads as the dialog being closed.
     await closeRouted(context)
+    await context.close()
   }
 }
 
