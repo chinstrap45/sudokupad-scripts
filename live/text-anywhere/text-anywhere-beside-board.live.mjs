@@ -15,9 +15,6 @@ describe('Text Anywhere\'s note beside the board', { concurrency: false }, () =>
 
   before(async () => {
     ;({ context, p, errors } = await textAnywhere.open(browser()))
-    await p.setViewportSize(HOME)
-    await textAnywhere.forgetNotes(p)
-    await textAnywhere.reloadOnTextAnywhere(p)
   })
   after(async () => { await context.close() })
 

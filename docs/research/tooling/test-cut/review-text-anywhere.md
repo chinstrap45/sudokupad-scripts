@@ -15,7 +15,10 @@ approved (Chris, 2026-12-25, #2077), and this note says what was deleted.
 - P27 (a puzzle opened after hiding shows no notes) got through that run, and no deleted test covered it. Its own test,
   `hide-notes:162`, is kept and catches it in 4 of 6 runs: a second line of the script (`setNotesHidden(false)` in
   `src/text-anywhere/saving.js`) usually shows the notes again. With both lines out the test is red.
-- `attacks:360` is now the only cover of a slider click being one mark: a later cut keeps it.
+- `attacks:360` (attack 30) is now the only cover of a slider click being one mark: a later cut keeps it.
+- Attack 24 was also the only check that Redo makes a symbol again after its swap is undone, found in the review of the pull request.
+  `note-undo` has a test for it now.
+- A number after a file name is the line at the reviewed commit, before the deletion.
 - Lines are the tests' own, without the blank line after each. Seconds are the sum of each test's own time in one clean run. Four
   files run at once (702 seconds took 255), so a run saves about a third of that.
 
@@ -219,7 +222,7 @@ Each break under "Proof" turns the test red and a remaining one too.
 | undo-gestures:157 | a slider click is one mark | 6 | 1.9 | attacks:360 (attack 30); undo-gestures:152 covers a drag only | R5c |
 | undo-gestures:202 | a second note is untouched by the first one's gestures | 5 | 1.5 | finish:62 on; it makes no gesture, so it checks only that two notes can be typed | R4 |
 | box:193 | Copy then Paste in a fresh page carries the box color and the frame, and an invalid pasted value reads as P... | 36 | 4.2 | settings:189 (all looks carried), outline:104 and ../settings-copy-paste:50 (an invalid value), font:101 (notes redrawn) | R6a, R6c, R6d, R6f, T1 |
-| attacks:235 | attack 24: every symbol shortcut and a checklist line type in, and the note's own Undo gives the typed char... | 29 | 2.4 | polish:63, note-undo:60 and :73, attacks:265, finish:298 | R9a, R9b, R9c |
+| attacks:235 | attack 24: every symbol shortcut and a checklist line type in, and the note's own Undo gives the typed char... | 29 | 2.4 | polish:63, note-undo:60 and :73, attacks:265, finish:298; Redo after an undone swap by a new test in note-undo | R9a, R9b, R9c |
 | text:130 | Tab does nothing in the box: it stays open, and Escape then finishes it | 13 | 0.1 | finish:353, which also types after the Tab and presses Shift+Tab | R10a |
 | text:172 | the Size slider sets the next text's size to the size picked; the earlier text is unchanged, and every note... | 10 | 0.1 | panel:188, sliders:70 | R13a |
 | text:183 | the text and the size come back after a reload | 7 | 0.9 | panel:237, saved:86 | R13b |
@@ -257,20 +260,6 @@ Lines without a file are in `test/text-anywhere.test.js`; the others are in `tes
 | 2056 | 3 | a pasted color set is read as a whole record, with no missing pens and no preset they came from | note-list-and-colors:21, the same expression | U18 |
 | note-session:21 | 10 | notes saved through the guarded store load back for their puzzle, and an old stroke rides aside, never draw... | :878, :346 | U7, U7b |
 | note-session:46 | 9 | a remove that fails turns saving off by the guard's one policy, and nothing throws to the session's caller | :325, :370 | U5 |
-
-## What a deletion leaves unused
-
-Found by running the linter on the copy without the tests:
-
-- beside-board: `SMALL`, `WIDE`, `sameSpot`, `readUntil`, `typeText`
-- box: `actButton`, `STATUS`, the `errors` of its last describe
-- motion: `lingersAfter`, `savedTexts`, `CLEAR_BUTTON`, and the whole describe "a deleted note"
-- move: `SECOND_AT`, `dragBy`, `bgBoxes`, `BACKGROUND_BUTTON`
-- text: `slideTo`, `plantUnchecked`, `settle`, `SIZE_SLIDER`
-- main: `noteInCells`, `cellWidth`, `stable`
-- attack-gestures: `stable`; touch: `gridPoint`
-- `test/text-anywhere.test.js`: `lockedAxis`, `readIndex`, `touchIndex`, `withPasted`; note-session: `readNotes`, `oldStroke`,
-  `RESTARTED_PREFIX`
 
 ## Tests kept that looked redundant
 
@@ -383,7 +372,7 @@ Not done here.
 | U12b | a pasted halo is ignored | old-keys: a board saved by 0.44.14 starts with its notes and settings under the new key... |
 | U13 | an invalid box color is taken as it is | text-anywhere: a pasted size or opacity that is off its slider is skipped, and a pasted outl... |
 | U13b | a box color of one's own is not kept | text-anywhere: the box color setting reads a preset or a \#rrggbb color and anything else as... |
-| U13c | a pasted frame is on for any value | saved-notes: Text Anywhere keeps its notes per puzzle, drops the oldest past 50 puzzles, k... |
+| U13c | a pasted box border is on for any value | saved-notes: Text Anywhere keeps its notes per puzzle, drops the oldest past 50 puzzles, k... |
 | U13d | a preset box color is not kept | old-keys: a board saved by 0.44.14 starts with its notes and settings under the new key... |
 | U14 | an invalid pasted font is taken as it is | text-anywhere: a pasted size or opacity that is off its slider is skipped, and a pasted outl... |
 | U14b | the fixed font is not kept | old-keys: a board saved by 0.44.14 starts with its notes and settings under the new key... |

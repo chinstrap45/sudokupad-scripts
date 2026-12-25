@@ -309,12 +309,17 @@ describe('Text Anywhere runs one gesture at a time and sends one undo mark for e
     }
   })
 
+  // The board has no screen matrix when it is not laid out (a hidden board).
+  /** @param {() => Promise<void>} act */
+  const withNoMatrix = async (act) => {
+    await p.evaluate(() => { Framework.app.svgRenderer.getElem().getScreenCTM = () => null })
+    try { await act() } finally { await p.evaluate(() => { delete Framework.app.svgRenderer.getElem().getScreenCTM }) }
+  }
+
   it('a board with no screen matrix throws nothing and leaves the tool on', async () => {
     await plantAndSelect()
     const at = await noteMiddle()
-    // The board has no screen matrix when it is not laid out (a hidden board).
-    await p.evaluate(() => { Framework.app.svgRenderer.getElem().getScreenCTM = () => null })
-    try {
+    await withNoMatrix(async () => {
       await p.mouse.move(...at)
       await p.mouse.down()
       await p.mouse.move(at[0] + 40, at[1] + 20, { steps: 4 })
@@ -325,9 +330,7 @@ describe('Text Anywhere runs one gesture at a time and sends one undo mark for e
       await p.mouse.dblclick(...at)
       await p.keyboard.press('Escape')
       await textAnywhere.frames(p)
-    } finally {
-      await p.evaluate(() => { delete Framework.app.svgRenderer.getElem().getScreenCTM })
-    }
+    })
     assert.equal(await textAnywhere.tool(p), 'textanywhere', 'Text Anywhere is still the tool')
     assert.equal((await buttonLook(p, textAnywhere.TOOL_BUTTON)).grayed, false, 'its button is not grayed')
     assert.deepEqual(errors, [])
@@ -341,13 +344,10 @@ describe('Text Anywhere runs one gesture at a time and sends one undo mark for e
     await p.mouse.down()
     await p.mouse.move(x + 40, y + 20, { steps: 4 })
     await textAnywhere.frames(p)
-    await p.evaluate(() => { Framework.app.svgRenderer.getElem().getScreenCTM = () => null })
-    try {
+    await withNoMatrix(async () => {
       await p.mouse.up()
       await textAnywhere.frames(p)
-    } finally {
-      await p.evaluate(() => { delete Framework.app.svgRenderer.getElem().getScreenCTM })
-    }
+    })
     assert.equal(await saved(), start, 'the move saved nothing')
     assert.equal((await buttonLook(p, textAnywhere.TOOL_BUTTON)).grayed, false, 'its button is not grayed')
     assert.deepEqual(errors, [])
