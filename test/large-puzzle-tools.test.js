@@ -58,7 +58,7 @@ async function run (page, { board = true } = {}) {
   // The script finds #board there when it starts, so a page without one is the odd case; a real observer refuses no node.
   if (board) stand.document.querySelector = () => stand.document.body
   stand.window.MutationObserver = class { observe (target) { if (!target) throw new TypeError('no node to observe') } }
-  return /** @type {Promise<string[]>} */ (withScript(scriptFromSrc(FILE), { ...stand, Framework: page.Framework, Checker: checkerStandIn(), PuzzleTools: { puzzleToSvg () {}, injectSvgStyles () {}, seenCageCells () {} }, SvgRenderer: { CellSize: 64 } }, async ({ warnings }) => {
+  return /** @type {Promise<string[]>} */ (withScript(scriptFromSrc(FILE), { ...stand, Framework: page.Framework, Checker: checkerStandIn(), PuzzleTools: { puzzleToSvg () {}, injectSvgStyles () {}, seenCageCells () {} }, SvgRenderer: { CellSize: 64, prototype: { renderText () {}, renderPart () {} } } }, async ({ warnings }) => {
     await tick()
     return warnings
   }))
@@ -164,7 +164,7 @@ test('the minimap watches #board with no wait: it starts at once, and with no #b
 })
 
 test('a SudokuPad without one of the minimap\'s internals turns off only the features that need it', () => {
-  const roots = () => ({ Framework: sudokupad().Framework, PuzzleTools: { puzzleToSvg () {}, injectSvgStyles () {}, seenCageCells () {} }, SvgRenderer: { CellSize: 64 }, Checker: checkerStandIn() })
+  const roots = () => ({ Framework: sudokupad().Framework, PuzzleTools: { puzzleToSvg () {}, injectSvgStyles () {}, seenCageCells () {} }, SvgRenderer: { CellSize: 64, prototype: { renderText () {}, renderPart () {} } }, Checker: checkerStandIn() })
   assert.deepEqual(lackingInternals(script.FEATURES, roots()), new Map())
   /** @type {Array<[string, (r: any) => void, string[]]>} */
   const removals = [
@@ -176,6 +176,8 @@ test('a SudokuPad without one of the minimap\'s internals turns off only the fea
     ['Framework.app.puzzle.cells', (r) => { delete r.Framework.app.puzzle.cells }, ['minimap']],
     ['PuzzleTools.puzzleToSvg', (r) => { delete r.PuzzleTools.puzzleToSvg }, ['minimap']],
     ['SvgRenderer.CellSize', (r) => { delete r.SvgRenderer.CellSize }, ['markTiles', 'minimap']],
+    ['SvgRenderer.prototype.renderText', (r) => { delete r.SvgRenderer.prototype.renderText }, ['quickText']],
+    ['SvgRenderer.prototype.renderPart', (r) => { delete r.SvgRenderer.prototype.renderPart }, ['quickText']],
     ['Framework.features.conflictchecker.checkConflicts', (r) => { delete r.Framework.features.conflictchecker.checkConflicts }, ['fastReopen']],
     ['Framework.app.puzzle.execUndo', (r) => { delete r.Framework.app.puzzle.execUndo }, ['fastReopen']],
     ['PuzzleTools.injectSvgStyles', (r) => { delete r.PuzzleTools.injectSvgStyles }, ['markTiles']],
@@ -193,6 +195,7 @@ test('a SudokuPad without one of the minimap\'s internals turns off only the fea
   assert.equal(script.FEATURES.minimap.late, true)
   assert.equal(script.FEATURES.fastReopen.late, true)
   assert.equal(script.FEATURES.quickChecks.late, true)
+  assert.equal(script.FEATURES.quickText.late, true)
   assert.equal(script.FEATURES.markTiles.late, true)
 })
 

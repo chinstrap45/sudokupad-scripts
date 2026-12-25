@@ -6400,6 +6400,33 @@ ${stack}`;
     });
   }
 
+  // src/large-puzzle-tools/quick-text.js
+  var usesMeasurement = (options) => Boolean(options?.maxWidth || options?.backgroundColor);
+  var emptyBox = () => ({ x: 0, y: 0, width: 0, height: 0 });
+  function skipMeasurements(guarded, renderer, isOn) {
+    let skipping = false;
+    let text = null;
+    guarded.wrap(renderer, "renderPart", (stock, options, ...rest) => {
+      const part = stock(options, ...rest);
+      if (skipping && options.type === "text") {
+        part.getBBox = emptyBox;
+        text = part;
+      }
+      return part;
+    });
+    guarded.wrap(renderer, "renderText", (stock, options, ...rest) => {
+      if (!isOn() || usesMeasurement(options)) return stock(options, ...rest);
+      skipping = true;
+      try {
+        return stock(options, ...rest);
+      } finally {
+        skipping = false;
+        if (text) delete text.getBBox;
+        text = null;
+      }
+    });
+  }
+
   // src/large-puzzle-tools/minimap.js
   var MINIMAP_ID = `${CLASS_PREFIX5}minimap`;
   var MINIMAP_STYLE_ID = `${MINIMAP_ID}-style`;
@@ -7001,7 +7028,7 @@ ${stack}`;
   var SETTINGS_POLL_MS = 100;
   var SETTINGS_WAIT_MS = 1e4;
   function runPage4(guard, script) {
-    const { firstRun, boardLock, fastReopen, quickChecks, markTiles, minimap, saved, settings: settingsEntry } = guard.features;
+    const { firstRun, boardLock, fastReopen, quickChecks, quickText, markTiles, minimap, saved, settings: settingsEntry } = guard.features;
     const marker = guard.storeFor(firstRun);
     const savedStore = guard.storeFor(saved);
     const dialogs = guard.dialogsFor(settingsEntry);
@@ -7053,6 +7080,7 @@ ${stack}`;
         });
         wrapChecks(quickChecks, Checker, Framework.app.puzzle, quick, () => options[SPEED_FIXES]);
       });
+      quickText.whenPresent(() => skipMeasurements(quickText, SvgRenderer.prototype, () => options[SPEED_FIXES]));
       markTiles.whenPresent(() => {
         updateTiles = tiles.refresh;
         tiles.start();
@@ -7073,7 +7101,7 @@ ${stack}`;
   }
 
   // src/large-puzzle-tools/large-puzzle-tools.js
-  var VERSION5 = "0.1.35";
+  var VERSION5 = "0.1.37";
   var pageSkips2 = {};
   var FEATURES5 = {
     saved: { label: "saved options", needs: { "Framework.getData": "function", "Framework.setData": "function", "Framework.removeData": "function" } },
@@ -7115,6 +7143,11 @@ ${stack}`;
         "Framework.app.puzzle.hasSolution": "function",
         "Framework.app.puzzle.getMinMaxRC": "function"
       }
+    },
+    quickText: {
+      label: "quick text",
+      late: true,
+      needs: { "SvgRenderer.prototype.renderText": "function", "SvgRenderer.prototype.renderPart": "function" }
     },
     markTiles: {
       label: "mark tiles",
