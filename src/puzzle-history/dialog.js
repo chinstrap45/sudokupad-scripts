@@ -338,7 +338,7 @@ function showList (body, now, { findButton, titles, undoSlot, readRows, guarded,
     // With none of those on screen, the first one further on is scrolled to.
     const first = shown.find(needsTitle)
     if (first && due().length === 0) list.scrollTop += items.get(first).getBoundingClientRect().top - list.getBoundingClientRect().top
-    return lookUpTitles(due(), { stopped: () => !body.isConnected, answered })
+    return lookUpTitles(due(), { stopped: () => !body.isConnected, held: (row) => rows.some((each) => each.id === row.id), answered })
   }
   const show = (tab) => {
     open = tab
