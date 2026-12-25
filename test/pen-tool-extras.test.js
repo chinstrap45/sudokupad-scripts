@@ -2001,7 +2001,7 @@ test('a complete SudokuPad lacks nothing', () => {
 /** @type {Lacking[]} */
 const LACKING_ALONE = [
   ...['getEraseMode', 'handleDragEnd', 'cellHasPen'].map(/** @returns {Lacking} */ (name) => [`ToolPen.tool.${name}`, (s) => { delete s.ToolPen.tool[name] }, ['lineReplace']]),
-  ...['actStart', 'actAdd', 'actSend', 'clickCell', '_actList'].map(/** @returns {Lacking} */ (name) => [`ToolPen.tool.${name}`, (s) => { delete s.ToolPen.tool[name] }, ['arrowLines', 'marks', 'penErase', ...(name === 'actSend' || name === 'clickCell' ? ['dragColor'] : []), 'lineReplace']]),
+  ...['actStart', 'actAdd', 'actSend', 'clickCell', '_actList'].map(/** @returns {Lacking} */ (name) => [`ToolPen.tool.${name}`, (s) => { delete s.ToolPen.tool[name] }, [...(name === 'actSend' ? ['pages'] : []), 'arrowLines', 'marks', 'penErase', ...(name === 'actSend' || name === 'clickCell' ? ['dragColor'] : []), 'lineReplace']]),
   ['ToolPen.tool.getInputRc', (s) => { delete s.ToolPen.tool.getInputRc }, ['marks', 'penErase']],
   ['ToolPen.tool.setSelectedColor', (s) => { delete s.ToolPen.tool.setSelectedColor }, ['pages']],
   ['ToolPen.tool.handleToolEnter', (s) => { delete s.ToolPen.tool.handleToolEnter }, ['pages']],

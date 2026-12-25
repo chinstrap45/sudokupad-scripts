@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         ChinStrap's Puzzle Megapack
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.1.38
+// @version      0.1.39
 // @author       ChinStrap
 // @description  Every ChinStrap script for SudokuPad, Logic Masters and Penpa+ in one install.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/
@@ -7845,6 +7845,10 @@ ${stack}`;
       savedData.setData(PEN_KEY, pen);
       onPageChange();
     });
+    steps.pages.wrap(tool, "actSend", function(stock, ...args) {
+      tool.stateColor = null;
+      return stock(...args);
+    });
     steps.pages.wrap(tool, "handleToolEnter", function(stock) {
       const saved = pageAfterSavedPen(runtime, normalizePen(savedData.getData(PEN_KEY)));
       stock();
@@ -8644,7 +8648,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
   }
 
   // src/pen-tool-extras/pen-tool-extras.js
-  var VERSION5 = "1.34.49";
+  var VERSION5 = "1.34.50";
   var PEN_ACTIONS = {
     "ToolPen.tool.actStart": "function",
     "ToolPen.tool.actAdd": "function",
@@ -8672,7 +8676,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
     // With pen pages off the pad cannot turn back from page 2 or 3, so it and the pen go back to page 1.
     pages: {
       label: "pen pages",
-      needs: { ...APP, "ToolPen.tool.setSelectedColor": "function", "ToolPen.tool.handleToolEnter": "function", "ToolPen.tool.handleToolExit": "function" },
+      needs: { ...APP, "ToolPen.tool.setSelectedColor": "function", "ToolPen.tool.actSend": "function", "ToolPen.tool.handleToolEnter": "function", "ToolPen.tool.handleToolExit": "function" },
       onSkip() {
         setPadPage(0);
         putStockPenBack();
@@ -14928,7 +14932,7 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS}`, halo, options[HALO_STRENGTH])}${haloW
   }
 
   // src/puzzle-megapack/puzzle-megapack.js
-  var MEGAPACK_VERSION = "0.1.38";
+  var MEGAPACK_VERSION = "0.1.39";
   var MEGAPACK_NAME = "ChinStrap's Puzzle Megapack";
   var MEGAPACK_ID = "puzzle-megapack";
   setMegapack({ script: MEGAPACK_ID, name: MEGAPACK_NAME, version: MEGAPACK_VERSION });

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Pen Tool Extras
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      1.34.49
+// @version      1.34.50
 // @author       ChinStrap
 // @description  Adds to SudokuPad's pen tool: pen colors you choose, dashed and arrow lines, and marks on cells, edges and corners.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/pen-tool-extras.html
@@ -2661,6 +2661,10 @@ ${stack}`;
       savedData.setData(PEN_KEY, pen);
       onPageChange();
     });
+    steps.pages.wrap(tool, "actSend", function(stock, ...args) {
+      tool.stateColor = null;
+      return stock(...args);
+    });
     steps.pages.wrap(tool, "handleToolEnter", function(stock) {
       const saved = pageAfterSavedPen(runtime, normalizePen(savedData.getData(PEN_KEY)));
       stock();
@@ -3477,7 +3481,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
   }
 
   // src/pen-tool-extras/pen-tool-extras.js
-  var VERSION = "1.34.49";
+  var VERSION = "1.34.50";
   var PEN_ACTIONS = {
     "ToolPen.tool.actStart": "function",
     "ToolPen.tool.actAdd": "function",
@@ -3505,7 +3509,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
     // With pen pages off the pad cannot turn back from page 2 or 3, so it and the pen go back to page 1.
     pages: {
       label: "pen pages",
-      needs: { ...APP, "ToolPen.tool.setSelectedColor": "function", "ToolPen.tool.handleToolEnter": "function", "ToolPen.tool.handleToolExit": "function" },
+      needs: { ...APP, "ToolPen.tool.setSelectedColor": "function", "ToolPen.tool.actSend": "function", "ToolPen.tool.handleToolEnter": "function", "ToolPen.tool.handleToolExit": "function" },
       onSkip() {
         setPadPage(0);
         putStockPenBack();
