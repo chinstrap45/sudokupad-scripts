@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         ChinStrap's Puzzle Megapack
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.1.66
+// @version      0.1.68
 // @author       ChinStrap
 // @description  Every ChinStrap script for SudokuPad, Logic Masters and Penpa+ in one install.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/
@@ -183,6 +183,7 @@ var __exports = (() => {
 
   // lib/sudokupad.js
   var NOTICE_HOST_ID = "sudokupad-scripts-notices";
+  var hostWithDialog = (holding = "") => `:is(.dialog-overlay${holding && `:has(${holding})`} ~ #${NOTICE_HOST_ID}, #${NOTICE_HOST_ID}:has(~ .dialog-overlay ${holding}))`;
   var BOARD_SELECTOR = "#board";
   var CONTROLS_SELECTOR = "#controls";
   var SUDOKUPAD_PURPLE = "#6a1b9a";
@@ -2116,7 +2117,7 @@ ${stack}`;
   var colorRow = (id, name, label, button, hint2 = "") => `<div class="${ROW_CLASS}"><label class="${CLASS_PREFIX}row-name" for="${id}">${label}</label><input type="color" id="${id}" data-setting="${name}"><output data-readout="${name}"></output><button type="button" data-act="default-${name}">${button}</button></div>${hint2 && `<small>${hint2}</small>`}`;
   var FRAME_NAMES = { dark: "Dark", light: "Light" };
   var frameRow = (id) => `<div class="${ROW_CLASS}"><label class="${CLASS_PREFIX}row-name" for="${id}">Frame under Dark Page</label><select id="${id}" data-setting="frame">${FRAME_CHOICES.map((choice) => `<option value="${choice}">${FRAME_NAMES[choice]}</option>`).join("")}</select></div><small>Dark puts white numbers on the page's dark color. Light keeps the look of a normal page.</small>`;
-  var numberingRow = ({ act, name, value, resetAct, resetName, changed, off }) => `<div class="${CLASS_PREFIX}line"><button type="button" data-act="${act}"${off}><span>${name}</span><span class="${CLASS_PREFIX}value">${value}</span></button>` + (changed ? `<button type="button" class="${CLASS_PREFIX}reset" data-act="${resetAct}" aria-label="${resetName}" title="${resetName}"${off}>\u21BA</button>` : `<span class="${CLASS_PREFIX}reset"></span>`) + "</div>";
+  var numberingRow = ({ act, name, value, resetAct, resetName, changed, off }) => `<div class="${CLASS_PREFIX}line${off && ` ${CLASS_PREFIX}line-off`}"><button type="button" data-act="${act}"${off}><span>${name}</span><span class="${CLASS_PREFIX}value">${value}</span></button>` + (changed ? `<button type="button" class="${CLASS_PREFIX}reset" data-act="${resetAct}" aria-label="${resetName}" title="${resetName}"${off}>\u21BA</button>` : `<span class="${CLASS_PREFIX}reset"></span>`) + "</div>";
   function renderMenu({ show, sides }, { pickOff = false, more = true, numbering = {} } = {}) {
     const title = (text) => `<div class="${CLASS_PREFIX}menu-title">${text}</div>`;
     const radio = (count) => `<button type="button" role="menuitemradio" data-act="sides" data-sides="${count}" aria-checked="${sides === count}">${count} sides</button>`;
@@ -2690,13 +2691,15 @@ ${stack}`;
       `${MENU} .${CLASS_PREFIX}menu-title { padding: 8px 8px 4px 6px; font: 600 12px/1 sans-serif; color: ${MENU_MUTED}; }`,
       `${MENU} .${CLASS_PREFIX}menu-title:first-child { padding-top: 2px; }`,
       `${MENU} button { ${MENU_ROW_CSS}; box-sizing: border-box; width: 100%; min-width: 0; margin: 0; border: none; background: none; box-shadow: none; color: inherit; font: inherit; justify-content: flex-start; text-align: left; white-space: nowrap; cursor: pointer; }`,
-      `${MENU} button:not(:disabled):hover, ${MENU} .${CLASS_PREFIX}line:has(button:not(:disabled):hover) { background: ${MENU_HOVER_FILL}; }`,
+      `${MENU} button:not(:disabled):hover, ${MENU} .${CLASS_PREFIX}line:not(.${CLASS_PREFIX}line-off):hover { background: ${MENU_HOVER_FILL}; }`,
       `${MENU} button:disabled { opacity: .45; cursor: default; }`,
       `${MENU} [role="menuitemradio"]::before { content: ''; flex: none; box-sizing: border-box; width: 12px; height: 12px; border: 2px solid ${SUDOKUPAD_PURPLE}; border-radius: 50%; }`,
       `${MENU} [role="menuitemradio"][aria-checked="true"] { background: ${MENU_ACTIVE_FILL}; color: ${MENU_ACTIVE_INK}; font-weight: 600; }`,
       `${MENU} [role="menuitemradio"][aria-checked="true"]::before { background: radial-gradient(${SUDOKUPAD_PURPLE} 40%, #fff 45%); }`,
-      // The line takes the tint under the pointer, so a row and its reset read as one row.
-      `${MENU} .${CLASS_PREFIX}line { display: flex; border-radius: 6px; }`,
+      // The line takes the tint under the pointer, so a row and its reset read as one row. Only its buttons take the pointer, so the empty box of a row with no reset gives no tint.
+      // No `:has()` on the line: beside another script's it made the browser restyle much of the page for every mark a big board drew.
+      `${MENU} .${CLASS_PREFIX}line { display: flex; border-radius: 6px; pointer-events: none; }`,
+      `${MENU} .${CLASS_PREFIX}line button { pointer-events: auto; }`,
       `${MENU} .${CLASS_PREFIX}line button:hover { background: none; }`,
       `${MENU} .${CLASS_PREFIX}line button:first-child { flex: 1; width: auto; padding-right: 0; }`,
       `${MENU} .${CLASS_PREFIX}value { margin-left: auto; padding-left: 8px; font-size: 13px; color: ${MENU_MUTED}; }`,
@@ -2838,7 +2841,7 @@ ${stack}`;
   }
 
   // src/adjustable-grid-labels/adjustable-grid-labels.js
-  var VERSION = "0.8.119";
+  var VERSION = "0.8.120";
   var SCRIPT_ID = "adjustable-grid-labels";
   var pageSkips = {};
   var FEATURES = {
@@ -4711,7 +4714,7 @@ ${stack}`;
     // The host is as wide as half the window, which would wrap the text.
     `.${bar} { ${NOTICE_BAR_CSS} width: max-content; max-width: 96vw; box-sizing: border-box; }`,
     // It would cover the foot of a SudokuPad dialog, where the settings dialog has the scripts' own entries.
-    `body:has(.dialog-overlay) .${bar} { display: none; }`,
+    `${hostWithDialog()} .${bar} { display: none; }`,
     // SudokuPad gives every button on the page the size of its own.
     `.${bar} button { height: 28px; min-width: 28px; flex: none; }`,
     `.${bar} [data-act="${act}"] { background: #fff; color: ${SUDOKUPAD_PURPLE}; border: none; border-radius: 4px; padding: 4px 10px; font: bold 14px/1.3 sans-serif; white-space: nowrap; cursor: pointer; }`,
@@ -5759,7 +5762,7 @@ ${stack}`;
   }
 
   // src/auto-rules-resizer/auto-rules-resizer.js
-  var VERSION3 = "0.7.159";
+  var VERSION3 = "0.7.160";
   var SCRIPT_ID3 = "auto-rules-resizer";
   var SCRIPT_NAME3 = "Auto Rules Resizer";
   var FEATURES3 = {
@@ -11357,7 +11360,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
   }
 
   // src/puzzle-history/puzzle-history.js
-  var VERSION7 = "0.1.102";
+  var VERSION7 = "0.1.103";
   var SCRIPT_ID7 = "puzzle-history";
   var SCRIPT_NAME7 = "Puzzle History";
   var COPY_EVERY_MS = 6e4;
@@ -15071,12 +15074,21 @@ ${selectors.join(", ")} { stroke-width: ${size + weight}px !important; }` : "";
     [...document.querySelectorAll(HALO_MIXED_GROUPS.map((id) => `#svgrenderer #${id} ${MIXED_SHAPE_SELECTOR}`).join(", "))].filter((shape) => {
       const { fill, fillOpacity, opacity } = window.getComputedStyle(shape);
       return fill !== "none" && !fill.startsWith("rgba") && Number(fillOpacity) === 1 && Number(opacity) === 1;
+    }).map((shape) => {
+      const { left, top, right, bottom } = shape.getBoundingClientRect();
+      return { shape, left, top, right, bottom };
     })
   );
+  var BOX_SLACK_PX = 1;
   function isCovered(text, shapes) {
+    const onScreen = text.getBoundingClientRect();
+    const x = onScreen.left + onScreen.width / 2;
+    const y = onScreen.top + onScreen.height / 2;
+    const near = shapes.filter(({ left, top, right, bottom }) => x >= left - BOX_SLACK_PX && x <= right + BOX_SLACK_PX && y >= top - BOX_SLACK_PX && y <= bottom + BOX_SLACK_PX);
+    if (near.length === 0) return false;
     const box = text.getBBox();
     const middle = new window.DOMPoint(box.x + box.width / 2, box.y + box.height / 2).matrixTransform(text.getCTM() ?? void 0);
-    return shapes.some((shape) => Boolean(text.compareDocumentPosition(shape) & window.Node.DOCUMENT_POSITION_FOLLOWING) && shape.isPointInFill(middle.matrixTransform(shape.getCTM()?.inverse())));
+    return near.some(({ shape }) => Boolean(text.compareDocumentPosition(shape) & window.Node.DOCUMENT_POSITION_FOLLOWING) && shape.isPointInFill(middle.matrixTransform(shape.getCTM()?.inverse())));
   }
   function hideAs(copies, source, opacity) {
     for (const name of ["mask", "clip-path"]) {
@@ -15365,7 +15377,7 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS2}`, halo, options[HALO_STRENGTH])}${halo
     `#${DIALOG_ID6} [data-color-page] { font: inherit; min-height: ${MIN_TARGET_PX}px; margin: 4px 8px 4px 0; padding: 4px 12px; }`,
     `#${DIALOG_ID6} [data-color-page]:disabled { opacity: 0.5; }`,
     // The notice bars sit at the foot of the page, where this dialog's buttons reach on a laptop's height, so they go to the top while it is open.
-    `body:has(#${DIALOG_ID6}) #${NOTICE_HOST_ID} { top: 8px !important; bottom: auto !important; }`
+    `${hostWithDialog(`#${DIALOG_ID6}`)} { top: 8px !important; bottom: auto !important; }`
   ].join("\n");
   var optionRow = (option) => switchRow(CLASS_PREFIX8, option);
   var sliderRow = (name, label, hint2) => rangeRow(CLASS_PREFIX8, { name, label, hint: hint2, range: SIZE_RANGES[name], star: SLOW_OPTIONS.includes(name) });
@@ -15687,7 +15699,7 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS2}`, halo, options[HALO_STRENGTH])}${halo
   }
 
   // src/ui-tweaks/ui-tweaks.js
-  var VERSION9 = "0.1.198";
+  var VERSION9 = "0.1.199";
   var pageSkips4 = {};
   var FEATURES9 = {
     saved: { label: "saved options", needs: { "Framework.getData": "function" } },
@@ -15857,7 +15869,7 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS2}`, halo, options[HALO_STRENGTH])}${halo
   }
 
   // src/puzzle-megapack/puzzle-megapack.js
-  var MEGAPACK_VERSION = "0.1.66";
+  var MEGAPACK_VERSION = "0.1.68";
   var MEGAPACK_NAME = "ChinStrap's Puzzle Megapack";
   var MEGAPACK_ID = "puzzle-megapack";
   setMegapack({ script: MEGAPACK_ID, name: MEGAPACK_NAME, version: MEGAPACK_VERSION });

@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import { openWith, reloadWith, scriptSource, useBrowser } from '../session.mjs'
 import { settle } from '../settle.mjs'
 import { readyForPicture } from '../page.mjs'
-import { cellState, emptyCell, enter } from '../board.mjs'
+import { cellState, emptyCell, enter, gridPoint } from '../board.mjs'
 import { SWITCH_OFF, SWITCH_ON, switchOn, assertSwitchPlaced } from '../button-switch.mjs'
 import { BUTTON, closeClean, DIALOG, expectedLabels, FILE, GROUP_ID, MENU, open, openMenu, readLabels, savedKeys, sidesOf, SUDOKUPAD_LABELS, withPlant } from './adjustable-grid-labels-fixtures.mjs'
 
@@ -75,6 +75,34 @@ describe('Adjustable Grid Labels\' button', { concurrency: false }, () => {
     await openMenu(p)
     await p.keyboard.press('Escape')
     await p.locator(MENU).waitFor({ state: 'detached' })
+  })
+
+  it('a numbering row takes the tint while the pointer is on either of its buttons, and none on the empty box of a row with no reset or while it is off', async () => {
+    const row = (act) => p.locator(`${MENU} .adjustable-grid-labels-line:has([data-act="${act}"])`)
+    const tint = (act) => row(act).evaluate((line) => window.getComputedStyle(line).backgroundColor)
+    const hover = async (act, part) => {
+      const { x, y, width, height } = await row(act).locator(part).boundingBox()
+      await p.mouse.move(x + width / 2, y + height / 2)
+    }
+    const TINT = 'rgb(246, 243, 249)'
+    const PLAIN = 'rgba(0, 0, 0, 0)'
+    await openMenu(p)
+    await p.locator(`${MENU} [data-act="pick"]`).click()
+    await p.mouse.click(...await gridPoint(p, [3.5, 2.5]))
+    await openMenu(p)
+    await hover('pick', '[data-act="pick"]')
+    assert.deepEqual([await tint('pick'), await tint('pick-range')], [TINT, PLAIN])
+    await hover('pick', '[data-act="reset"]')
+    assert.equal(await tint('pick'), TINT, 'the reset tints its whole row')
+    await hover('pick-range', 'span.adjustable-grid-labels-reset')
+    assert.deepEqual([await tint('pick'), await tint('pick-range')], [PLAIN, PLAIN], 'the empty box')
+    await p.keyboard.press('Escape')
+    await p.locator(BUTTON).click()
+    await openMenu(p)
+    for (const button of ['pick', 'reset']) {
+      await hover('pick', `[data-act="${button}"]`)
+      assert.equal(await tint('pick'), PLAIN, `${button} is off with the labels`)
+    }
   })
 
   it('the click of a press outside the menu is cancelled, and a click a key makes after the release is not', async () => {
