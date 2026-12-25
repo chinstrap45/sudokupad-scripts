@@ -1,16 +1,22 @@
 import { after, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import * as textAnywhere from './text-anywhere-fixtures.mjs'
+import { settle } from '../settle.mjs'
 import { openWithAllScripts, rulesWidth, setLongRules } from '../all-scripts.mjs'
 import { useBrowser } from '../session.mjs'
-import { boxOpen } from '../board.mjs'
+import { boxOpen, finishNote } from '../board.mjs'
+import { middleOf } from '../input.mjs'
 import { TEXT_ANYWHERE_BUTTON } from '../scripts.mjs'
 import { ARROW, MENU } from '../auto-color-cells/auto-color-cells-fixtures.mjs'
 
-const { SLIDERS, TEXT_BOX, pickTextAnywhere } = textAnywhere
+const { SLIDERS, TEXT_BOX, TEXTS, frames, pickTextAnywhere, tool } = textAnywhere
 const WINDOW = { width: 1920, height: 1080 }
 // SudokuPad's own rules pane is 14rem wide (224px at the default font): wider is the resizer's doing.
 const SUDOKUPAD_RULES_PX = 224
+// Between moves of a sweep over the controls box.
+const SWEEP_PX = 60
+// Inside a closed note's hit margin, and on an open note's edge: outside the note, so the pointer is on what lies beside it.
+const BESIDE_PX = 3
 const TRANSPARENT = 'rgba(0, 0, 0, 0)'
 
 const browser = useBrowser()
@@ -108,6 +114,105 @@ describe('Text Anywhere and the empty space in SudokuPad\'s controls box', { con
     assert.equal(await boxOpen(p), false, 'the menu row opened a note')
     const [x, y] = await centerOf(TEXT_ANYWHERE_BUTTON)
     assert.equal(await p.evaluate(([px, py, button]) => document.elementFromPoint(px, py).closest(button) !== null, [x, y, TEXT_ANYWHERE_BUTTON]), true, 'the tool button is on top')
+  })
+
+  it('with another tool current, moving over the controls never asks the page what is under the pointer; with Text Anywhere current it does', async () => {
+    const box = await p.locator('#controls').boundingBox()
+    const lookupsOfSweep = async () => {
+      await p.evaluate(() => { window.__lookups = 0 })
+      for (let y = box.y + 2; y < box.y + box.height; y += SWEEP_PX) for (let x = box.x + 2; x < box.x + box.width; x += SWEEP_PX) await p.mouse.move(x, y)
+      await frames(p)
+      return p.evaluate(() => window.__lookups)
+    }
+    await p.evaluate(() => {
+      const stock = document.elementsFromPoint
+      document.elementsFromPoint = function (x, y) { window.__lookups++; return stock.call(this, x, y) }
+    })
+    try {
+      await p.keyboard.press('z')
+      assert.equal(await tool(p), 'normal')
+      assert.equal(await lookupsOfSweep(), 0, 'with the Digit tool')
+      await pickTextAnywhere(p)
+      assert.notEqual(await lookupsOfSweep(), 0, 'with Text Anywhere the same moves do ask')
+    } finally {
+      await p.evaluate(() => { delete document.elementsFromPoint })
+    }
+  })
+
+  describe('a note beside the pointer', () => {
+    const hovered = () => p.locator(`${TEXTS}.text-anywhere-hovered`).count()
+    const pageCursor = () => p.evaluate(() => window.getComputedStyle(document.documentElement).cursor)
+    const beside = async (selector) => {
+      const b = await p.locator(selector).boundingBox()
+      return [b.x - BESIDE_PX, b.y + b.height / 2]
+    }
+    const isOn = (selector, at) => p.evaluate(([s, [x, y]]) => document.elementFromPoint(x, y).closest(s) !== null, [selector, at])
+    const moveTo = async (at) => { await p.mouse.move(...at); await frames(p) }
+    const AWAY = [2, 2]
+
+    // One note, first with its left edge over empty space in the controls box, then dragged until that edge is over a digit button.
+    const KEY = '.controls-input button.digit'
+    before(async () => {
+      await pickTextAnywhere(p)
+      const spots = (await emptySpots()).map((s) => s.at)
+      const isSpot = ([x, y]) => spots.some(([sx, sy]) => sx === x && sy === y)
+      // Empty all round, so the point beside the note is empty too.
+      const empty = spots.find(([x, y]) => isSpot([x - 6, y]) && isSpot([x + 6, y]) && isSpot([x, y - 6]) && isSpot([x, y + 6]))
+      await p.mouse.click(...empty)
+      await p.keyboard.type('beside')
+      await finishNote(p)
+      await p.keyboard.press('Escape')
+    })
+    const dragOverKey = async () => {
+      const note = await p.locator(TEXTS).boundingBox()
+      const key = middleOf(await p.locator(KEY).first().boundingBox())
+      const from = middleOf(note)
+      await p.mouse.move(...from)
+      await p.mouse.down()
+      await p.mouse.move(from[0] + key[0] - note.x, key[1], { steps: 5 })
+      await p.mouse.up()
+      await p.keyboard.press('Escape')
+      const at = await beside(TEXTS)
+      assert.equal(await isOn(KEY, at), true, 'the point beside the note is on a digit button')
+      return at
+    }
+
+    it('over empty space in the controls the note shows its hover outline, also in a redraw after T with the pointer still', async () => {
+      const at = await beside(TEXTS)
+      assert.equal(await isOn('#controls', at), true, 'the point beside the note is in the controls box')
+      await moveTo(at)
+      assert.equal(await hovered(), 1, 'Text Anywhere current')
+      await p.keyboard.press('z')
+      await moveTo(AWAY)
+      await moveTo(at)
+      assert.equal(await hovered(), 0, 'the Digit tool current')
+      await p.keyboard.press('t')
+      assert.equal(await settle(() => tool(p), 'textanywhere'), 'textanywhere')
+      // The note is drawn again with the pointer still, so the outline comes from the place kept under the Digit tool. Not Ctrl+Z: a held Ctrl switches the tool.
+      await p.evaluate(() => /** @type {any} */ (Framework.app).undo())
+      await p.locator(TEXTS).waitFor({ state: 'detached' })
+      await p.evaluate(() => /** @type {any} */ (Framework.app).redo())
+      await p.locator(TEXTS).waitFor()
+      assert.equal(await settle(hovered, 1), 1, 'redrawn after T, the pointer still')
+    })
+
+    it('over a button the note shows no hover outline, also after T, and open it shows no move cursor', async () => {
+      const at = await dragOverKey()
+      await moveTo(at)
+      assert.equal(await hovered(), 0, 'Text Anywhere current')
+      await p.keyboard.press('z')
+      await moveTo(AWAY)
+      await moveTo(at)
+      await p.keyboard.press('t')
+      assert.equal(await settle(() => tool(p), 'textanywhere'), 'textanywhere')
+      await moveTo([at[0], at[1] + 1])
+      assert.equal(await hovered(), 0, 'after T')
+      await p.mouse.dblclick(...middleOf(await p.locator(TEXTS).boundingBox()))
+      const edge = await beside(TEXT_BOX)
+      assert.equal(await isOn(KEY, edge), true, 'the open note\'s edge is on a digit button')
+      await moveTo(edge)
+      assert.notEqual(await pageCursor(), 'move')
+    })
   })
 
   it('a press on a tool button, the rules text or the timer (which pauses with its own dialog) does not open a note', async () => {

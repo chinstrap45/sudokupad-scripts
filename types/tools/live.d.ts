@@ -61,6 +61,7 @@ interface Window {
   __menuLogged: boolean
   __menuPrevented: boolean[]
   __move: (point: number[], buttons: number) => void
+  __lookups: number
   __noteMeasures: number
   __notesBefore: Element[]
   __palette: any
