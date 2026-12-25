@@ -91,7 +91,7 @@ group's color and keeps it in step as you solve. The button turns coloring on an
   for a puzzle you have not played yet). So a puzzle colored with one profile, opened after you picked another or pressed Off in another
   puzzle, matches the button. Colors you gave by hand stay: a color in no group, and any color on a cell with no digit or center marks.
   Two profiles that color a board alike are told apart by the active one winning, else the first in the list; a profile you have since
-  deleted or edited is not found, and the board then only gets the active profile's colors, with the old ones left.
+  deleted or edited is not found, and a board colored by hand exactly as a profile colors it is read as that profile's coloring; the board then only gets the active profile's colors, with the old ones left.
 - **A tab keeps the profile it opened with** until it is reloaded: picking another in a second tab changes that tab and what the
   next puzzle opens with, not the first tab's board, icon or next digits.
 - After a reload, an Undo or Redo can bring back the colors of another saved profile, or group colors while the button reads Off. The

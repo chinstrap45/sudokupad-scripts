@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         ChinStrap's Puzzle Megapack
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.1.42
+// @version      0.1.43
 // @author       ChinStrap
 // @description  Every ChinStrap script for SudokuPad, Logic Masters and Penpa+ in one install.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/
@@ -3361,16 +3361,19 @@ ${stack}`;
   function followUndo(session, app, type) {
     const { modeHistory, loadState, saveState, showMode } = session;
     const stackLength = app.puzzle.undoStack.length;
-    const target = type === "undo" ? modeHistory.undo(stackLength, cellProfile(loadState())) : modeHistory.redo(stackLength);
+    const inForce = cellProfile(loadState());
+    const target = type === "undo" ? modeHistory.undo(stackLength, inForce) : modeHistory.redo(stackLength);
     if (target === void 0) return false;
-    if (target.profile) saveState(withCellProfile(loadState(), target.profile));
+    if (target.profile && (target.profile.groups || target.profile.name !== inForce.name)) saveState(withCellProfile(loadState(), target.profile));
     showMode(target.mode);
     return true;
   }
-  function followBoardProfile(session, app) {
+  function followBoardProfile(session, app, before) {
     const { loadState, holdProfile, showModeOnPage, mode } = session;
     const state = loadState();
-    const found = profileOfBoard(state.profiles, state.active, allCells(app).map(toPlanCell));
+    const after = allCells(app).map(toPlanCell);
+    const found = profileOfBoard(state.profiles, state.active, after);
+    if (found < 0 && before && mode.on && strippedGivens(before, after, activeGroups(state))) showModeOnPage({ on: false });
     if (found < 0 || found === state.active && mode.on) return;
     holdProfile(found);
     showModeOnPage({ on: true });
@@ -3421,8 +3424,8 @@ ${stack}`;
     });
     return function colorOpening() {
       const unplayed = opening.run(() => app.puzzle.replayStack.every(isNoMove) && app.puzzle.redoStack.map(String).every(isSelectionEntry), () => false);
-      const colored = colorOpenedBoard(session, app);
-      if (!unplayed || !colored && !session.mode.on) return;
+      colorOpenedBoard(session, app);
+      if (!unplayed) return;
       opening.run(() => {
         const { puzzle } = app;
         held = { undo: puzzle.undoStack.splice(0), replay: puzzle.replayStack.splice(0) };
@@ -3500,12 +3503,12 @@ ${stack}`;
               app.puzzle.undoStack.length = 0;
             });
           }
-          const before = action.type === "undo" && !loadsBeforeRestart ? allCells(app).map(toPlanCell).map((cell) => ({ ...cell, colours: [...cell.colours] })) : null;
+          const before = !loadsBeforeRestart ? allCells(app).map(toPlanCell).map((cell) => ({ ...cell, colours: [...cell.colours] })) : null;
           const undone = stock(action);
           if (loadsBeforeRestart) modeHistory.restoreBeforeRestart();
           const known = loadsBeforeRestart || followUndo(session, app, action.type);
-          if (before) followStrippedGivens(session, app, before);
-          if (!known) followBoardProfile(session, app);
+          if (before && action.type === "undo") followStrippedGivens(session, app, before);
+          if (!known) followBoardProfile(session, app, before);
           return undone;
         }
         const hadRedo = app.puzzle.redoStack.length > 0;
@@ -4514,7 +4517,7 @@ ${stack}`;
         if (savedMode(savedData.getData(MODE_KEY)) === void 0) savedData.setData(MODE_KEY, made.mode);
         saveEnveloped(savedData, PROFILES_KEY, state);
       },
-      // The saved profiles, with the page's profile in force. One no longer saved (deleted, renamed) leaves the saved pick.
+      // The saved profiles, with the page's profile in force: found by name and groups, else by name alone (another tab edited its groups). One no longer saved (deleted, renamed) leaves the saved pick.
       loadState() {
         const state = stateFromStored(savedData);
         if (pageProfile === null) return state;
@@ -4523,14 +4526,11 @@ ${stack}`;
         const index = same >= 0 ? same : state.profiles.findIndex((p) => p.name === name);
         return index < 0 ? state : setActive(state, index);
       },
-      // The page's profile is the saved pick at load, and a later pick of its own.
-      holdSavedProfile() {
-        holdActive(stateFromStored(savedData));
-      },
-      // The profile at `index` of the saved profiles, for this page only.
-      /** @param {number} index */
+      // The profile at `index` of the saved profiles (the saved pick when none is given) is this page's, and saved nowhere: the saved pick at load, or the one an Undo brought back.
+      /** @param {number} [index] */
       holdProfile(index) {
-        holdActive(setActive(stateFromStored(savedData), index));
+        const state = stateFromStored(savedData);
+        holdActive(setActive(state, index ?? state.active));
       },
       addPreloadsOnce() {
         for (const { key, names } of ADDED_PRELOADS) {
@@ -4560,7 +4560,7 @@ ${stack}`;
   }
 
   // src/auto-color-cells/auto-color-cells.js
-  var VERSION2 = "0.30.57";
+  var VERSION2 = "0.30.58";
   var FEATURES2 = {
     // Without these nothing is kept: the script starts from its preloads, mode steps last until reload, and the editor is off.
     saved: { label: "saved settings", needs: { "Framework.getData": "function", "Framework.setData": "function", "Framework.removeData": "function" } },
@@ -4635,7 +4635,7 @@ ${stack}`;
     pageSession.mode = storedMode(savedData);
     if (savesOldMode(savedData)) savedData.setData(MODE_KEY, pageSession.mode);
     pageSession.addPreloadsOnce();
-    pageSession.holdSavedProfile();
+    pageSession.holdProfile();
     writeStyle(BOTTOM_ROW_STYLE_ID, BOTTOM_ROW_CSS);
     writeStyle(BUTTON_STYLE_ID, BUTTON_CSS);
     modeButton.run(() => {
@@ -14999,7 +14999,7 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS}`, halo, options[HALO_STRENGTH])}${haloW
   }
 
   // src/puzzle-megapack/puzzle-megapack.js
-  var MEGAPACK_VERSION = "0.1.42";
+  var MEGAPACK_VERSION = "0.1.43";
   var MEGAPACK_NAME = "ChinStrap's Puzzle Megapack";
   var MEGAPACK_ID = "puzzle-megapack";
   setMegapack({ script: MEGAPACK_ID, name: MEGAPACK_NAME, version: MEGAPACK_VERSION });

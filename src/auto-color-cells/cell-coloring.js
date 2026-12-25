@@ -182,7 +182,7 @@ export function setMode (session, app, next) {
   })
 }
 
-// A step that colored or cleared cells is an undo step, so Undo and Redo move the mode and cell profile with the board. Returns whether the mode history knew the step.
+// A step that colored or cleared cells is an undo step, so Undo and Redo move the mode and cell profile with the board.
 /**
  * @param {Session} session
  * @param {App} app
@@ -192,9 +192,11 @@ export function setMode (session, app, next) {
 function followUndo (session, app, type) {
   const { modeHistory, loadState, saveState, showMode } = session
   const stackLength = app.puzzle.undoStack.length
-  const target = type === 'undo' ? modeHistory.undo(stackLength, cellProfile(loadState())) : modeHistory.redo(stackLength)
+  const inForce = cellProfile(loadState())
+  const target = type === 'undo' ? modeHistory.undo(stackLength, inForce) : modeHistory.redo(stackLength)
   if (target === undefined) return false
-  if (target.profile) saveState(withCellProfile(loadState(), target.profile))
+  // A step that moved no profile saves none: a page holding a profile of its own does not save it for other puzzles with an Off or On.
+  if (target.profile && (target.profile.groups || target.profile.name !== inForce.name)) saveState(withCellProfile(loadState(), target.profile))
   showMode(target.mode)
   return true
 }
@@ -204,11 +206,15 @@ function followUndo (session, app, type) {
 /**
  * @param {Session} session
  * @param {App} app
+ * @param {PlanCell[] | null} before The board before an Undo or Redo, copied.
  */
-function followBoardProfile (session, app) {
+function followBoardProfile (session, app, before) {
   const { loadState, holdProfile, showModeOnPage, mode } = session
   const state = loadState()
-  const found = profileOfBoard(state.profiles, state.active, allCells(app).map(toPlanCell))
+  const after = allCells(app).map(toPlanCell)
+  const found = profileOfBoard(state.profiles, state.active, after)
+  // A Redo that takes back the colors an Undo of this kind brought: the button goes Off with them (an Undo's own case is `followStrippedGivens`).
+  if (found < 0 && before && mode.on && strippedGivens(before, after, activeGroups(state))) showModeOnPage({ on: false })
   if (found < 0 || (found === state.active && mode.on)) return
   holdProfile(found)
   showModeOnPage({ on: true })
@@ -285,8 +291,8 @@ export function createOpening (session, app) {
   })
   return function colorOpening () {
     const unplayed = opening.run(() => app.puzzle.replayStack.every(isNoMove) && app.puzzle.redoStack.map(String).every(isSelectionEntry), () => false)
-    const colored = colorOpenedBoard(session, app)
-    if (!unplayed || (!colored && !session.mode.on)) return
+    colorOpenedBoard(session, app)
+    if (!unplayed) return
     // SudokuPad saves a moment after an action (`throttleFunc`, utilities.js v0.616.0), so the save the coloring asked for reads the replay with it held off.
     opening.run(() => {
       const { puzzle } = app
@@ -389,12 +395,12 @@ export function installCellColoring (session, app) {
           coloring.run(() => { app.puzzle.undoStack.length = 0 })
         }
         // Copied: the Undo changes SudokuPad's own array.
-        const before = action.type === 'undo' && !loadsBeforeRestart ? allCells(app).map(toPlanCell).map((cell) => ({ ...cell, colours: [...cell.colours] })) : null
+        const before = !loadsBeforeRestart ? allCells(app).map(toPlanCell).map((cell) => ({ ...cell, colours: [...cell.colours] })) : null
         const undone = stock(action)
         if (loadsBeforeRestart) modeHistory.restoreBeforeRestart()
         const known = loadsBeforeRestart || followUndo(session, app, action.type)
-        if (before) followStrippedGivens(session, app, before)
-        if (!known) followBoardProfile(session, app)
+        if (before && action.type === 'undo') followStrippedGivens(session, app, before)
+        if (!known) followBoardProfile(session, app, before)
         return undone
       }
       // A new action empties SudokuPad's redo stack, and the mode steps that could have been redone go with it.

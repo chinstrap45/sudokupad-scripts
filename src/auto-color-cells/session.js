@@ -53,7 +53,7 @@ export function createSession (guard, { version }) {
       if (savedMode(savedData.getData(MODE_KEY)) === undefined) savedData.setData(MODE_KEY, made.mode)
       saveEnveloped(savedData, PROFILES_KEY, state)
     },
-    // The saved profiles, with the page's profile in force. One no longer saved (deleted, renamed) leaves the saved pick.
+    // The saved profiles, with the page's profile in force: found by name and groups, else by name alone (another tab edited its groups). One no longer saved (deleted, renamed) leaves the saved pick.
     loadState () {
       /** @type {ProfileState} */
       const state = stateFromStored(savedData)
@@ -63,11 +63,12 @@ export function createSession (guard, { version }) {
       const index = same >= 0 ? same : state.profiles.findIndex((p) => p.name === name)
       return index < 0 ? state : setActive(state, index)
     },
-    // The page's profile is the saved pick at load, and a later pick of its own.
-    holdSavedProfile () { holdActive(stateFromStored(savedData)) },
-    // The profile at `index` of the saved profiles, for this page only.
-    /** @param {number} index */
-    holdProfile (index) { holdActive(setActive(stateFromStored(savedData), index)) },
+    // The profile at `index` of the saved profiles (the saved pick when none is given) is this page's, and saved nowhere: the saved pick at load, or the one an Undo brought back.
+    /** @param {number} [index] */
+    holdProfile (index) {
+      const state = stateFromStored(savedData)
+      holdActive(setActive(state, index ?? state.active))
+    },
     addPreloadsOnce () {
       for (const { key, names } of ADDED_PRELOADS) {
         if (savedData.getData(key) === true) continue

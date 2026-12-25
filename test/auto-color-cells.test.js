@@ -558,6 +558,10 @@ test('profileOfBoard ignores a cell a profile gives no color, an empty cell and 
   assert.equal(profileOfBoard(boardProfiles, 1, boardOf(['1', 'a'], ['2', 'b'], ['3', 'a'], ['4'])), 0)
 })
 
+test('profileOfBoard counts only the cells a profile gives a color', () => {
+  assert.equal(profileOfBoard([{ groups: [{ key: 'a', digits: ['1'] }] }], 0, boardOf(['1', 'a'], ['5'], [''])), 0)
+})
+
 test('profileOfBoard takes one hand-colored digit for no profile\'s coloring', () => {
   assert.equal(profileOfBoard(boardProfiles, 1, boardOf(['1', 'a'], ['2'], ['3'], ['4'])), -1)
 })

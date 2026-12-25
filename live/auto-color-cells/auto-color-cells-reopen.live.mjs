@@ -40,89 +40,87 @@ const pickIn = async (p, index) => {
   await p.locator(MENU).waitFor({ state: 'detached' })
 }
 const undo = (p) => p.click('#control-undo')
+const redo = (p) => p.click('#control-redo')
+const board = async (p, groups, hand) => {
+  const want = await expectedColors(p, groups, hand)
+  assert.deepEqual(await settle(() => sorted(p), want), want)
+}
+// SudokuPad takes its own deselect step on opening and closing the menu, so the one Undo after it is the pick's or the press's.
+const openAndCloseMenu = async (p) => {
+  await openMenuOn(p)
+  await p.keyboard.press('Escape')
+  await p.locator(MENU).waitFor({ state: 'detached' })
+}
+// A new page for each case: a color toggled by hand would otherwise be toggled off by the next.
+const useSession = (afterOpen) => {
+  const session = {}
+  beforeEach(async () => {
+    Object.assign(session, await openSession(browser(), script, { saved: SAVED_ON }))
+    await afterOpen(session.p)
+  })
+  afterEach(async () => {
+    assert.deepEqual(session.errors, [])
+    await session.context.close()
+  })
+  return session
+}
+// A puzzle colored by the first profile with the colors by hand, coloring on, as a player left it.
+const colorBoard = async (p, hand) => {
+  assert.equal(await settle(() => givensColoredOn(p), GIVEN_COUNT), GIVEN_COUNT)
+  await enter(p, 0, 2, '4')
+  for (const cell of hand) await colorCell(p, cell, HAND)
+  await board(p, ODD_EVEN, hand)
+}
 
 for (const multicolor of [true, false]) {
   describe(`a puzzle reopened after another profile was picked or coloring turned off, Multi-color ${multicolor ? 'on' : 'off'}`, { concurrency: false }, () => {
-    let context, p, errors
     const hand = handCells(multicolor)
-    const board = async (groups) => {
-      const want = await expectedColors(p, groups, hand)
-      assert.deepEqual(await settle(() => sorted(p), want), want)
-    }
+    const session = useSession((p) => p.evaluate((on) => Framework.setSetting('multicolour', on), multicolor))
 
-    // A new page for each case: a color toggled by hand would otherwise be toggled off by the next.
-    beforeEach(async () => {
-      ;({ context, p, errors } = await openSession(browser(), script, { saved: SAVED_ON }))
-      await p.evaluate((on) => Framework.setSetting('multicolour', on), multicolor)
-    })
-    afterEach(async () => {
-      assert.deepEqual(errors, [])
-      await context.close()
-    })
-    // A puzzle colored by the first profile and the colors by hand, coloring on, as a player left it.
-    const colored = async () => {
-      assert.equal(await settle(() => givensColoredOn(p), GIVEN_COUNT), GIVEN_COUNT)
-      await enter(p, 0, 2, '4')
-      for (const cell of hand) await colorCell(p, cell, HAND)
-      await board(ODD_EVEN)
+    it('a pick made in another puzzle recolors this one when it opens, and the colors by hand stay', async () => {
+      const { p } = session
+      await colorBoard(p, hand)
       await flushSave(p)
-    }
-
-    it('item 1: a pick made in another puzzle recolors this one when it opens, and the colors by hand stay', async () => {
-      await colored()
       await saveElsewhere(p, { active: 1 })
       await reloadSession(p, script)
-      await board(TENS)
+      await board(p, TENS, hand)
       assert.equal(await labelOn(p), 'On')
       assert.equal(await savedActive(p), 1)
     })
 
-    it('item 2: Off pressed in another puzzle takes the profile\'s colors off this one when it opens, and the colors by hand stay', async () => {
-      await colored()
+    it('Off pressed in another puzzle takes the profile\'s colors off this one when it opens, and the colors by hand stay', async () => {
+      const { p } = session
+      await colorBoard(p, hand)
+      await flushSave(p)
       await saveElsewhere(p, { mode: SAVED_MODE.Off })
       await reloadSession(p, script)
-      await board([])
+      await board(p, [], hand)
       assert.equal(await labelOn(p), 'Off')
     })
   })
 }
 
-describe('an Undo after a reload that brings back the colors of another profile, or colors while Off', { concurrency: false }, () => {
-  let context, p, errors
-  const board = async (groups) => {
-    const want = await expectedColors(p, groups, handCells(true))
-    assert.deepEqual(await settle(() => sorted(p), want), want)
-  }
-
-  beforeEach(async () => {
-    ;({ context, p, errors } = await openSession(browser(), script, { saved: SAVED_ON }))
+describe('an Undo or Redo after a reload that brings back the colors of another profile, or colors while Off', { concurrency: false }, () => {
+  const hand = handCells(true)
+  const session = useSession(async (p) => {
     await p.evaluate(() => Framework.setSetting('multicolour', true))
-    assert.equal(await settle(() => givensColoredOn(p), GIVEN_COUNT), GIVEN_COUNT)
-    await enter(p, 0, 2, '4')
-    for (const cell of handCells(true)) await colorCell(p, cell, HAND)
-  })
-  afterEach(async () => {
-    assert.deepEqual(errors, [])
-    await context.close()
+    await colorBoard(p, hand)
   })
 
-  it('item 3: after a pick and a reload, the Undo makes the button and the next digit follow the board, and saves nothing', async () => {
-    await board(ODD_EVEN)
+  it('after a pick and a reload, the Undo makes the button and the next digit follow the board, and saves nothing', async () => {
+    const { p } = session
     const oddEvenIcon = await iconDigits(p)
-    // Opening and closing the menu first takes SudokuPad's own deselect step, so the one Undo below is the pick's.
-    await openMenuOn(p)
-    await p.keyboard.press('Escape')
-    await p.locator(MENU).waitFor({ state: 'detached' })
+    await openAndCloseMenu(p)
     await pickIn(p, 1)
-    await board(TENS)
+    await board(p, TENS, hand)
     const tensIcon = await iconDigits(p)
     assert.notDeepEqual(tensIcon, oddEvenIcon)
     await flushSave(p)
     await reloadSession(p, script)
-    await board(TENS)
+    await board(p, TENS, hand)
     assert.deepEqual(await iconDigits(p), tensIcon)
     await undo(p)
-    await board(ODD_EVEN)
+    await board(p, ODD_EVEN, hand)
     assert.deepEqual(await settle(() => iconDigits(p), oddEvenIcon), oddEvenIcon)
     assert.equal(await labelOn(p), 'On')
     // The next digit takes the board's profile: 6 is even.
@@ -130,46 +128,50 @@ describe('an Undo after a reload that brings back the colors of another profile,
     assert.deepEqual(await settle(async () => (await sorted(p))[5], ['2']), ['2'])
     assert.equal(await savedActive(p), 1, 'the pick saved for other puzzles stays')
     assert.deepEqual(await savedModeOn(p), SAVED_MODE.On)
+    // A press that moves no profile saves none either.
+    await pressTo(p, 'Off')
+    await undo(p)
+    assert.equal(await savedActive(p), 1, 'an Off and its Undo do not save the page\'s profile')
+    // The next puzzle opens with the pick saved.
+    await flushSave(p)
     await reloadSession(p, script)
     assert.deepEqual(await settle(() => iconDigits(p), tensIcon), tensIcon)
-    await board(TENS)
+    await board(p, TENS, hand)
   })
 
-  it('item 3: after Off and a reload, the Undo that brings the colors back makes the button read On, and saves nothing', async () => {
-    await board(ODD_EVEN)
-    await openMenuOn(p)
-    await p.keyboard.press('Escape')
-    await p.locator(MENU).waitFor({ state: 'detached' })
+  it('after Off and a reload, the Undo that brings the colors back makes the button read On, the Redo Off again, and saves nothing', async () => {
+    const { p } = session
+    await openAndCloseMenu(p)
     await pressTo(p, 'Off')
-    await settle(() => sorted(p), (await expectedColors(p, [], handCells(true))))
+    await board(p, [], hand)
     await flushSave(p)
     await reloadSession(p, script)
     assert.equal(await labelOn(p), 'Off')
     await undo(p)
-    await board(ODD_EVEN)
+    await board(p, ODD_EVEN, hand)
+    assert.equal(await settle(() => labelOn(p), 'On'), 'On')
+    await redo(p)
+    await board(p, [], hand)
+    assert.equal(await settle(() => labelOn(p), 'Off'), 'Off')
+    await undo(p)
+    await board(p, ODD_EVEN, hand)
     assert.equal(await settle(() => labelOn(p), 'On'), 'On')
     await enter(p, 0, 5, '6')
     assert.deepEqual(await settle(async () => (await sorted(p))[5], ['2']), ['2'])
     assert.deepEqual(await savedModeOn(p), SAVED_MODE.Off, 'the Off saved for other puzzles stays')
+    await flushSave(p)
     await reloadSession(p, script)
     assert.equal(await labelOn(p), 'Off')
-    await board([])
   })
 })
 
 describe('a profile picked in a second tab', { concurrency: false }, () => {
-  let context, p, errors
-
-  beforeEach(async () => {
-    ;({ context, p, errors } = await openSession(browser(), script, { saved: SAVED_ON }))
+  const session = useSession(async (p) => {
     assert.equal(await settle(() => givensColoredOn(p), GIVEN_COUNT), GIVEN_COUNT)
   })
-  afterEach(async () => {
-    assert.deepEqual(errors, [])
-    await context.close()
-  })
 
-  it('item 5: leaves this tab with the profile it opened with: its icon, its board and its next digits', async () => {
+  it('leaves this tab with the profile it opened with: its icon, its board and its next digits', async () => {
+    const { p, context } = session
     const before = { icon: await iconDigits(p), colors: await sorted(p) }
     const second = await addPage(context, [{ code: script }])
     try {
@@ -182,8 +184,7 @@ describe('a profile picked in a second tab', { concurrency: false }, () => {
     await enter(p, 0, 5, '6')
     // 6 is even: Odd/Even's key 2, where Tens would give 8.
     assert.deepEqual(await settle(async () => (await sorted(p))[5], ['2']), ['2'])
-    const after = await sorted(p)
-    assert.deepEqual(after.filter((_, i) => i !== 5), before.colors.filter((_, i) => i !== 5))
+    assert.deepEqual((await sorted(p)).filter((_, i) => i !== 5), before.colors.filter((_, i) => i !== 5))
     assert.deepEqual(await iconDigits(p), before.icon)
     assert.equal(await labelOn(p), 'On')
     assert.deepEqual(second.errors, [])
