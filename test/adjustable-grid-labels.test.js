@@ -562,6 +562,17 @@ test('drawnBoxes: in the givens layer a text counts only when its middle is past
   } finally { Object.assign(globalThis, { window: was }) }
 })
 
+test('drawnBoxes: UI Tweaks\' halo layer, which holds copies of the digits, adds no box (#2104)', async () => {
+  const { HALO_LAYER_ID } = await import('../src/ui-tweaks/board-css.js')
+  const was = globalThis.window
+  Object.assign(globalThis, { window: { DOMPoint: class { constructor (x, y) { Object.assign(this, { x, y }) } matrixTransform () { return { x: /** @type {any} */ (this).x, y: /** @type {any} */ (this).y } } } } })
+  try {
+    const layer = (id) => ({ id, getBBox: () => ({ x: 20, y: -2, width: 24, height: 40 }), getScreenCTM: () => ({}) })
+    const svg = { children: [layer(HALO_LAYER_ID)], getScreenCTM: () => ({ inverse: () => ({ multiply: (m) => m }) }) }
+    assert.deepEqual(drawnBoxes(/** @type {any} */ (svg), { rows: 9, cols: 9 }, 64), [])
+  } finally { Object.assign(globalThis, { window: was }) }
+})
+
 test('upgradedSides: pasted old keys become the choice by the same rule, and a pasted choice wins', () => {
   assert.deepEqual(upgradedSides({ AdjustableGridLabels_top: true, AdjustableGridLabels_bottom: true, AdjustableGridLabels_left: true, AdjustableGridLabels_right: true, AdjustableGridLabels_bold: false }), { AdjustableGridLabels_sides: 4, AdjustableGridLabels_bold: false })
   assert.deepEqual(upgradedSides({ AdjustableGridLabels_bottom: false }), { AdjustableGridLabels_sides: 2 })

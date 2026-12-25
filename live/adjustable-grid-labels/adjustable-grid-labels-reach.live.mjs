@@ -1,6 +1,7 @@
 /* global Framework */
 import { afterEach, beforeEach, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
+import { restart } from '../board.mjs'
 import { openPage } from '../page.mjs'
 import { installAll, loadInPlace, openPuzzleId, puzzleData, puzzleIdFor } from '../puzzles.mjs'
 import { closeDialogWith, openScriptDialog } from '../settings.mjs'
@@ -87,18 +88,64 @@ describe('Adjustable Grid Labels outside what the puzzle draws', { concurrency: 
     assert.deepEqual(await settle(bandsAndLabels, flush), flush, 'the bands stay flush on the grid')
   })
 
+  const plantClue = (p) => p.evaluate(() => {
+    const text = document.createElementNS('http://www.w3.org/2000/svg', 'text')
+    text.setAttribute('x', 288)
+    text.setAttribute('y', -40)
+    text.setAttribute('text-anchor', 'middle')
+    text.textContent = '12'
+    document.getElementById('cell-givens').appendChild(text)
+    Framework.app.puzzle.trigger('progressloaded')
+  })
+
   it('an outside clue past the grid in the givens layer still moves the labels out (#2078)', async () => {
     await open()
     const before = await settle(() => placed(p), await placed(p))
-    await p.evaluate(() => {
-      const text = document.createElementNS('http://www.w3.org/2000/svg', 'text')
-      text.setAttribute('x', 288)
-      text.setAttribute('y', -40)
-      text.setAttribute('text-anchor', 'middle')
-      text.textContent = '12'
-      document.getElementById('cell-givens').appendChild(text)
-      Framework.app.puzzle.trigger('progressloaded')
+    await plantClue(p)
+    const after = await settle(() => placed(p), before)
+    assert.ok(after[0][2] < before[0][2], 'the top labels moved out')
+  })
+
+  // #2104: UI Tweaks' halo keeps copies of the digits in a layer of its own. The settings are saved before the load, and UI Tweaks is installed first, so its
+  // copies are there when the labels are first drawn. The tall box is in place as the page loads, so the copies are made from it.
+  const haloOn = async () => {
+    await context.close()
+    ;({ context, p, errors } = await openPage(browser(), {
+      seed: async (page) => {
+        await plantEarlierInstall(page)
+        await page.addInitScript((css) => {
+          for (const [key, data] of [['UiTweaks_markHalo', 4], ['UiTweaks_digitSize', 110]]) window.localStorage.setItem('svencodes_' + key, JSON.stringify(data))
+          document.addEventListener('DOMContentLoaded', () => document.head.appendChild(Object.assign(document.createElement('style'), { textContent: css })))
+        }, '#cell-givens text, #ui-tweaks-halo-layer .cell-givens text { font-size: 62px !important; }')
+        await installAll(page, undefined, { first: 'ui-tweaks.user.js' })
+      }
+    }))
+  }
+  const copyPassesGrid = () => p.evaluate(() => {
+    const to = Framework.app.svgRenderer.getElem().getScreenCTM().inverse()
+    return [...document.querySelectorAll('#ui-tweaks-halo-layer .cell-givens text')].some((t) => { const r = t.getBoundingClientRect(); return new window.DOMPoint(r.left, r.top).matrixTransform(to).y < 0 })
+  })
+  const topBandFoot = () => p.locator('#adjustable-grid-labels rect').first().evaluate((r) => Number(r.getAttribute('y')) + Number(r.getAttribute('height')))
+  // The bands of a grid with nothing past it start at the outer border's edge, as on PLAIN with no halo.
+  const flushFoot = async () => { await open(); return settle(topBandFoot, await topBandFoot()) }
+
+  for (const { when, act } of [{ when: 'on load', act: async () => {} }, { when: 'after a Restart', act: () => restart(p) }]) {
+    it(`with UI Tweaks' halo on, the copies of givens whose boxes pass the grid move nothing ${when} (#2104)`, async () => {
+      const flush = await flushFoot()
+      await haloOn()
+      await openPuzzleId(p, await puzzleIdFor(p, EDGE_GIVENS))
+      assert.equal(await settle(copyPassesGrid, true), true, 'a copy\'s box passes the grid\'s edge')
+      await act()
+      assert.equal(await settle(copyPassesGrid, true), true, 'the copies are still there')
+      assert.equal(await settle(topBandFoot, flush), flush, 'the top band stays flush on the grid')
     })
+  }
+
+  it('with UI Tweaks\' halo on, an outside clue past the grid still moves the labels out (#2104)', async () => {
+    await haloOn()
+    await open()
+    const before = await settle(() => placed(p), await placed(p))
+    await plantClue(p)
     const after = await settle(() => placed(p), before)
     assert.ok(after[0][2] < before[0][2], 'the top labels moved out')
   })
