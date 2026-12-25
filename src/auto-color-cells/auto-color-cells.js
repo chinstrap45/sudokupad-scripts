@@ -20,7 +20,7 @@ import { createSession } from './session.js'
 import { createModeHistory, restoredColoring, strippedGivens } from './undo-history.js'
 
 // Keep equal to @version: GM_info is absent without Tampermonkey.
-const VERSION = '0.30.56'
+const VERSION = '0.30.57'
 
 // Each feature's needed SudokuPad internals. A path starts at a `guard.probe` root: `Framework`, or `app` (what `Framework.getApp` resolves to). Not declared, since startup cannot tell them from "not there yet": a puzzle's cells (`app.puzzle.cells` is empty until it loads) and each cell's methods, which the cell coloring's own `run` covers.
 /** @type {Record<string, FeatureDeclaration>} */
@@ -118,8 +118,11 @@ const startOnApp = (app) => {
   modeButton.run(() => listenForButton(pageSession, app, openEditor))
   whenProgressLoaded(pageSession, app, () => redraw(pageSession))
   // A Restart colors the board itself: a startup pass still waiting would color the board an Undo loads, in a group of its own.
-  const cancelStartupPass = whenProgressLoaded(pageSession, app, colorOpening)
-  coloring.run(() => app.on('restarted', coloring.bind(cancelStartupPass)))
+  // With or without coloring on: an Off page still takes off the colors another profile left.
+  if (!coloring.off) {
+    const cancelStartupPass = whenProgressLoaded(pageSession, app, colorOpening)
+    coloring.run(() => app.on('restarted', coloring.bind(cancelStartupPass)))
+  }
 }
 
 launch(SCRIPT_ID, () => onSudokuPad(() => scriptGuard.start(startOnApp)))

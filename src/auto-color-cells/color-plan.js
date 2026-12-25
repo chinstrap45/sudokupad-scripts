@@ -167,12 +167,12 @@ export function profileOfBoard (profiles, active, cells) {
   /** @param {Group[]} groups */
   const margin = (groups) => {
     const keyOfDigit = keyOfDigitMap(groups)
-    let margin = 0
+    let total = 0
     for (const index of entered) {
       const want = pureKey(cells[index], keyOfDigit)
-      if (want !== undefined) margin += cells[index].colours.includes(want) ? 1 : -1
+      if (want !== undefined) total += cells[index].colours.includes(want) ? 1 : -1
     }
-    return margin
+    return total
   }
   let found = -1
   let best = 0

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         ChinStrap's Puzzle Megapack
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.1.41
+// @version      0.1.42
 // @author       ChinStrap
 // @description  Every ChinStrap script for SudokuPad, Logic Masters and Penpa+ in one install.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/
@@ -3015,12 +3015,12 @@ ${stack}`;
     const entered = enteredIndices(cells);
     const margin = (groups) => {
       const keyOfDigit = keyOfDigitMap(groups);
-      let margin2 = 0;
+      let total = 0;
       for (const index of entered) {
         const want = pureKey(cells[index], keyOfDigit);
-        if (want !== void 0) margin2 += cells[index].colours.includes(want) ? 1 : -1;
+        if (want !== void 0) total += cells[index].colours.includes(want) ? 1 : -1;
       }
-      return margin2;
+      return total;
     };
     let found = -1;
     let best = 0;
@@ -4560,7 +4560,7 @@ ${stack}`;
   }
 
   // src/auto-color-cells/auto-color-cells.js
-  var VERSION2 = "0.30.56";
+  var VERSION2 = "0.30.57";
   var FEATURES2 = {
     // Without these nothing is kept: the script starts from its preloads, mode steps last until reload, and the editor is off.
     saved: { label: "saved settings", needs: { "Framework.getData": "function", "Framework.setData": "function", "Framework.removeData": "function" } },
@@ -4650,8 +4650,10 @@ ${stack}`;
     const colorOpening = createOpening(pageSession, app);
     modeButton.run(() => listenForButton(pageSession, app, openEditor));
     whenProgressLoaded(pageSession, app, () => redraw(pageSession));
-    const cancelStartupPass = whenProgressLoaded(pageSession, app, colorOpening);
-    coloring.run(() => app.on("restarted", coloring.bind(cancelStartupPass)));
+    if (!coloring.off) {
+      const cancelStartupPass = whenProgressLoaded(pageSession, app, colorOpening);
+      coloring.run(() => app.on("restarted", coloring.bind(cancelStartupPass)));
+    }
   };
   launch(SCRIPT_ID2, () => onSudokuPad(() => scriptGuard2.start(startOnApp)));
 
@@ -14997,7 +14999,7 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS}`, halo, options[HALO_STRENGTH])}${haloW
   }
 
   // src/puzzle-megapack/puzzle-megapack.js
-  var MEGAPACK_VERSION = "0.1.41";
+  var MEGAPACK_VERSION = "0.1.42";
   var MEGAPACK_NAME = "ChinStrap's Puzzle Megapack";
   var MEGAPACK_ID = "puzzle-megapack";
   setMegapack({ script: MEGAPACK_ID, name: MEGAPACK_NAME, version: MEGAPACK_VERSION });

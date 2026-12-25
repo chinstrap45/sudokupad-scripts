@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
-import { cellColorsOn, cellsStateOn, group, GIVEN_COUNT, givensColoredOn, labelOn, MENU, MODE_KEY, MODE_STORAGE_KEY, ODD_EVEN, openMenuOn, openSession, pressTo, PROFILES_KEY, reloadSession, SAVED_MODE, savedModeOn, savedProfiles, tools as pageTools } from './auto-color-cells-fixtures.mjs'
+import { BUTTON, cellColorsOn, cellsStateOn, group, GIVEN_COUNT, givensColoredOn, labelOn, MENU, MODE_KEY, MODE_STORAGE_KEY, ODD_EVEN, openMenuOn, openSession, pressTo, PROFILES_KEY, reloadSession, SAVED_MODE, savedModeOn, savedProfiles, tools as pageTools } from './auto-color-cells-fixtures.mjs'
 import { colorCell, enter } from '../board.mjs'
 import { flushSave } from '../all-scripts.mjs'
 import { addPage, scriptSource, useBrowser } from '../session.mjs'
@@ -26,7 +26,7 @@ const expectedColors = async (p, groups, hand) => (await cellsStateOn(p)).map(({
   return [...(keyOf(groups, digit) === undefined ? [] : [keyOf(groups, digit)]), ...(hand.some(([hr, hc]) => hr === r && hc === c) ? [HAND] : [])].sort()
 })
 const sorted = async (p) => (await cellColorsOn(p)).map((colours) => [...colours].sort())
-const iconDigits = (p) => p.$$eval('#control-colorbydigit svg text', (es) => es.map((e) => e.textContent))
+const iconDigits = (p) => p.$$eval(`${BUTTON} svg text`, (es) => es.map((e) => e.textContent))
 const savedActive = (p) => pageTools(p).getState().then((state) => state.active)
 // What picking a profile, or pressing Off, in another puzzle or tab saves.
 /** @type {(p: import('playwright').Page, change: { active?: number, mode?: { on: boolean } }) => Promise<void>} */
@@ -173,7 +173,7 @@ describe('a profile picked in a second tab', { concurrency: false }, () => {
     const before = { icon: await iconDigits(p), colors: await sorted(p) }
     const second = await addPage(context, [{ code: script }])
     try {
-      await second.p.locator('#control-colorbydigit').waitFor({ state: 'visible' })
+      await second.p.locator(BUTTON).waitFor({ state: 'visible' })
       await pickIn(second.p, 1)
       assert.equal(await settle(() => savedActive(second.p), 1), 1)
     } finally {

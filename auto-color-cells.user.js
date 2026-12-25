@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Auto Color Cells
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.30.56
+// @version      0.30.57
 // @author       ChinStrap
 // @description  Colors cells by digit as you solve. You choose the groups of digits and their colors.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/auto-color-cells.html
@@ -1619,12 +1619,12 @@ ${stack}`;
     const entered = enteredIndices(cells);
     const margin = (groups) => {
       const keyOfDigit = keyOfDigitMap(groups);
-      let margin2 = 0;
+      let total = 0;
       for (const index of entered) {
         const want = pureKey(cells[index], keyOfDigit);
-        if (want !== void 0) margin2 += cells[index].colours.includes(want) ? 1 : -1;
+        if (want !== void 0) total += cells[index].colours.includes(want) ? 1 : -1;
       }
-      return margin2;
+      return total;
     };
     let found = -1;
     let best = 0;
@@ -3261,7 +3261,7 @@ ${stack}`;
   }
 
   // src/auto-color-cells/auto-color-cells.js
-  var VERSION = "0.30.56";
+  var VERSION = "0.30.57";
   var FEATURES = {
     // Without these nothing is kept: the script starts from its preloads, mode steps last until reload, and the editor is off.
     saved: { label: "saved settings", needs: { "Framework.getData": "function", "Framework.setData": "function", "Framework.removeData": "function" } },
@@ -3351,8 +3351,10 @@ ${stack}`;
     const colorOpening = createOpening(pageSession, app);
     modeButton.run(() => listenForButton(pageSession, app, openEditor));
     whenProgressLoaded(pageSession, app, () => redraw(pageSession));
-    const cancelStartupPass = whenProgressLoaded(pageSession, app, colorOpening);
-    coloring.run(() => app.on("restarted", coloring.bind(cancelStartupPass)));
+    if (!coloring.off) {
+      const cancelStartupPass = whenProgressLoaded(pageSession, app, colorOpening);
+      coloring.run(() => app.on("restarted", coloring.bind(cancelStartupPass)));
+    }
   };
   launch(SCRIPT_ID, () => onSudokuPad(() => scriptGuard.start(startOnApp)));
   return __toCommonJS(auto_color_cells_exports);
