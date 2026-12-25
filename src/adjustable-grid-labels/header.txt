@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Adjustable Grid Labels
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.8.119
+// @version      0.8.120
 // @author       ChinStrap
 // @description  Row and column numbers around the grid. You pick which cell is row 1, column 1, which helps when a puzzle has an outer ring.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/adjustable-grid-labels.html
