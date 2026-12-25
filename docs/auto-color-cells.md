@@ -83,9 +83,9 @@ group's color and keeps it in step as you solve. The button turns coloring on an
   with no digit and no center marks keeps whatever color it has. Saving changed groups while on recolors the whole grid in one
   undo step.
 - Coloring a puzzle you have not played yet is not one of your moves: there is nothing to undo, no progress is saved, and the puzzle still
-  opens with Start Puzzle. Your first move saves that coloring in front of itself. After a reload it is an ordinary undo step, as is the
-  coloring of a puzzle played with coloring off, so an Undo can take the colors off the givens. The button then follows: it goes to Off,
-  and Redo puts it back on. That is for this page only: your saved choice stays, and the next puzzle opens with it.
+  opens with Start Puzzle. Your first move puts that coloring under itself as an ordinary undo step, in the saved progress too, and so is the
+  coloring of a puzzle played with coloring off. An Undo past your first move therefore takes the colors off the givens. The button then
+  follows: it goes to Off, and Redo puts it back on. That is for this page only: your saved choice stays, and the next puzzle opens with it.
 - An Undo can bring back the coloring of a profile you have since deleted, or replaced by a Save or a paste: the givens show its colors
   again and the button stays as it was. Turning off, switching the profile or saving changed groups takes those colors off the givens too.
 - Turning off takes every group color of the active profile off every cell, in one undo step; colors in no group stay. A group

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Auto Color Cells
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.30.31
+// @version      0.30.38
 // @author       ChinStrap
 // @description  Colors cells by digit as you solve. You choose the groups of digits and their colors.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/auto-color-cells.html
@@ -94,6 +94,7 @@ var __exports = (() => {
     renderMenu: () => renderMenu,
     renderProfiles: () => renderProfiles,
     renderPulldowns: () => renderPulldowns,
+    replayFromOpening: () => replayFromOpening,
     restoredColoring: () => restoredColoring,
     rowAfterKey: () => rowAfterKey,
     setActive: () => setActive,
@@ -1435,6 +1436,17 @@ ${stack}`;
   var entrySignature = (cell) => JSON.stringify([cell.value, [...cell.centre].sort()]);
   var changedIndices = (before, after) => before.flatMap((sig, i) => sig === after[i] ? [] : [i]);
   var isSelectionEntry = (entry) => /^(sl|ds|hl|up)(?![a-z])/.test(entry);
+  var isNoMove = (entry) => isSelectionEntry(entry) || /^(ud|rd|wt)(?![a-z])/.test(entry);
+  var isUndoOrRedoEntry = (entry) => /^(ud|rd)(?![a-z])/.test(entry);
+  var isPause = (entry) => /^(up|wt)(?![a-z])/.test(entry);
+  var elapsedOf = (entry) => Number(entry.split("/")[1]);
+  function replayFromOpening(coloring, replay, undoStack) {
+    if (coloring.length === 0 || !replay.some(isUndoOrRedoEntry)) return [...coloring, ...replay];
+    const [first, ...rest] = coloring;
+    const time = [first, ...replay.filter((entry) => !isPause(entry))].reduce((sum, entry) => sum + elapsedOf(entry), 0);
+    const standing = undoStack.map(String).filter((act) => !isPause(act)).map((act) => `${act}/0`);
+    return [`${first.split("/")[0]}/${time}`, ...rest, ...replay.filter(isPause), ...standing];
+  }
   function planCellColors(cells, groups, indices, managedKeys = groupKeys(groups), alsoAt = () => []) {
     const keyOfDigit = keyOfDigitMap(groups);
     const removals = /* @__PURE__ */ new Map();
@@ -1698,7 +1710,7 @@ ${stack}`;
       forgetRedo() {
         undone = [];
       },
-      // A step this history never recorded (the load's coloring, or one from before a reload) that an Undo took back: a Redo that brings the stack to `at` puts it back.
+      // A step this history never recorded (the load's or the opening's coloring, or one from before a reload) that an Undo took back: a Redo that brings the stack to `at` puts it back.
       tookBack(at, from, to, profiles) {
         undone.push({ at, from, to, profiles });
       },
@@ -1843,13 +1855,17 @@ ${stack}`;
     let held = null;
     const putBack = () => {
       if (!held) return;
-      app.puzzle.replayStack.unshift(...held);
+      const { puzzle } = app;
+      const { undo, replay } = held;
       held = null;
+      puzzle.replayStack.splice(0, Infinity, ...replayFromOpening(replay, puzzle.replayStack, puzzle.undoStack));
+      puzzle.undoStack.unshift(...undo);
+      puzzle.stateStack.length = 0;
     };
     opening.run(() => {
       const { puzzle } = app;
       opening.wrap(puzzle, "logReplayAct", function(stock, act, elapsed) {
-        if (!isSelectionEntry(String(act))) putBack();
+        if (!isNoMove(String(act))) putBack();
         return stock(act, elapsed);
       });
       opening.wrap(puzzle, "replayPlay", function(stock, ...args) {
@@ -1863,15 +1879,13 @@ ${stack}`;
       }));
     });
     return function colorOpening() {
-      const unplayed = opening.run(() => app.puzzle.replayStack.every(isSelectionEntry) && app.puzzle.redoStack.length === 0, () => false);
+      const unplayed = opening.run(() => app.puzzle.replayStack.every(isNoMove) && app.puzzle.redoStack.map(String).every(isSelectionEntry), () => false);
       if (!unplayed) return colorEnteredCells(session, app);
       colorEnteredCells(session, app);
       opening.run(() => {
         const { puzzle } = app;
-        puzzle.undoStack.length = 0;
-        puzzle.stateStack.length = 0;
-        puzzle.stateStack.push(puzzle.createState());
-        held = puzzle.replayStack.splice(0);
+        held = { undo: puzzle.undoStack.splice(0), replay: puzzle.replayStack.splice(0) };
+        puzzle.stateStack.splice(0, Infinity, puzzle.createState());
       });
     };
   }
@@ -3032,7 +3046,7 @@ ${stack}`;
   }
 
   // src/auto-color-cells/auto-color-cells.js
-  var VERSION = "0.30.31";
+  var VERSION = "0.30.38";
   var FEATURES = {
     // Without these nothing is kept: the script starts from its preloads, mode steps last until reload, and the editor is off.
     saved: { label: "saved settings", needs: { "Framework.getData": "function", "Framework.setData": "function", "Framework.removeData": "function" } },
@@ -3055,7 +3069,7 @@ ${stack}`;
         "app.puzzle.removeEventListener": "function"
       }
     },
-    // Without these an unplayed puzzle's coloring is an ordinary undo step, saved with the progress.
+    // Without these an unplayed puzzle's coloring is an undo step at once, saved with the progress.
     opening: {
       label: "opening coloring outside undo",
       needs: {
