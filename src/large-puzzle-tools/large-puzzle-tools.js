@@ -60,6 +60,11 @@ const FEATURES = {
       'Framework.app.puzzle.getMinMaxRC': 'function'
     }
   },
+  quickText: {
+    label: 'quick text',
+    late: true,
+    needs: { 'SvgRenderer.prototype.renderText': 'function', 'SvgRenderer.prototype.renderPart': 'function' }
+  },
   markTiles: {
     label: 'mark tiles',
     late: true,

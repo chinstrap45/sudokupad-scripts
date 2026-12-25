@@ -132,7 +132,7 @@ inBrowser(() => {
         else showCopiesBar(lookForCopies(onHere, running, entries))
         if (!isAnswered() && partsOn(savedSwitches(), ALL_IDS).length === 0) showWelcomeBar({ text: emptyText(site), ids: [], open })
       }, SETTLE_MS)
-    }), { keepSnow: true })
+    }))
   } else if (site === 'logic-masters') {
     onDocumentReady(() => setTimeout(() => {
       if (lookDue(site, isChosen(), looked())) firstLook(site, running, null, null)
