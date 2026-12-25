@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         ChinStrap's Puzzle Megapack
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.1.59
+// @version      0.1.60
 // @author       ChinStrap
 // @description  Every ChinStrap script for SudokuPad, Logic Masters and Penpa+ in one install.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/
@@ -147,6 +147,7 @@ var __exports = (() => {
 
   // lib/sudokupad.js
   var NOTICE_HOST_ID = "sudokupad-scripts-notices";
+  var hostWithDialog = (holding = "") => `:is(.dialog-overlay${holding && `:has(${holding})`} ~ #${NOTICE_HOST_ID}, #${NOTICE_HOST_ID}:has(~ .dialog-overlay ${holding}))`;
   var BOARD_SELECTOR = "#board";
   var CONTROLS_SELECTOR = "#controls";
   var SUDOKUPAD_PURPLE = "#6a1b9a";
@@ -4687,9 +4688,7 @@ ${stack}`;
     // The host is as wide as half the window, which would wrap the text.
     `.${bar} { ${NOTICE_BAR_CSS} width: max-content; max-width: 96vw; box-sizing: border-box; }`,
     // It would cover the foot of a SudokuPad dialog, where the settings dialog has the scripts' own entries.
-    // The overlay and the notice host are both children of <body>, in either order. No `:has()` on <body>: beside another script's it made the browser restyle much of the page
-    // for every mark a big board drew.
-    `.dialog-overlay ~ #${NOTICE_HOST_ID} .${bar}, #${NOTICE_HOST_ID}:has(~ .dialog-overlay) .${bar} { display: none; }`,
+    `${hostWithDialog()} .${bar} { display: none; }`,
     // SudokuPad gives every button on the page the size of its own.
     `.${bar} button { height: 28px; min-width: 28px; flex: none; }`,
     `.${bar} [data-act="${act}"] { background: #fff; color: ${SUDOKUPAD_PURPLE}; border: none; border-radius: 4px; padding: 4px 10px; font: bold 14px/1.3 sans-serif; white-space: nowrap; cursor: pointer; }`,
@@ -5722,7 +5721,7 @@ ${stack}`;
   }
 
   // src/auto-rules-resizer/auto-rules-resizer.js
-  var VERSION3 = "0.7.157";
+  var VERSION3 = "0.7.158";
   var SCRIPT_ID3 = "auto-rules-resizer";
   var SCRIPT_NAME3 = "Auto Rules Resizer";
   var FEATURES3 = {
@@ -11287,7 +11286,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
   }
 
   // src/puzzle-history/puzzle-history.js
-  var VERSION7 = "0.1.101";
+  var VERSION7 = "0.1.102";
   var SCRIPT_ID7 = "puzzle-history";
   var SCRIPT_NAME7 = "Puzzle History";
   var COPY_EVERY_MS = 6e4;
@@ -15283,8 +15282,7 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS2}`, halo, options[HALO_STRENGTH])}${halo
     `#${DIALOG_ID6} [data-color-page] { font: inherit; min-height: ${MIN_TARGET_PX}px; margin: 4px 8px 4px 0; padding: 4px 12px; }`,
     `#${DIALOG_ID6} [data-color-page]:disabled { opacity: 0.5; }`,
     // The notice bars sit at the foot of the page, where this dialog's buttons reach on a laptop's height, so they go to the top while it is open.
-    // The host and the dialog's overlay come in either order; no `:has()` on <body>, for the reason in lib/welcome-bar.js.
-    `.dialog-overlay:has(#${DIALOG_ID6}) ~ #${NOTICE_HOST_ID}, #${NOTICE_HOST_ID}:has(~ .dialog-overlay #${DIALOG_ID6}) { top: 8px !important; bottom: auto !important; }`
+    `${hostWithDialog(`#${DIALOG_ID6}`)} { top: 8px !important; bottom: auto !important; }`
   ].join("\n");
   var optionRow = (option) => switchRow(CLASS_PREFIX8, option);
   var sliderRow = (name, label, hint2) => rangeRow(CLASS_PREFIX8, { name, label, hint: hint2, range: SIZE_RANGES[name], star: SLOW_OPTIONS.includes(name) });
@@ -15606,7 +15604,7 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS2}`, halo, options[HALO_STRENGTH])}${halo
   }
 
   // src/ui-tweaks/ui-tweaks.js
-  var VERSION9 = "0.1.196";
+  var VERSION9 = "0.1.197";
   var pageSkips4 = {};
   var FEATURES9 = {
     saved: { label: "saved options", needs: { "Framework.getData": "function" } },
@@ -15776,7 +15774,7 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS2}`, halo, options[HALO_STRENGTH])}${halo
   }
 
   // src/puzzle-megapack/puzzle-megapack.js
-  var MEGAPACK_VERSION = "0.1.59";
+  var MEGAPACK_VERSION = "0.1.60";
   var MEGAPACK_NAME = "ChinStrap's Puzzle Megapack";
   var MEGAPACK_ID = "puzzle-megapack";
   setMegapack({ script: MEGAPACK_ID, name: MEGAPACK_NAME, version: MEGAPACK_VERSION });

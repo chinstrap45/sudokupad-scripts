@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad UI Tweaks
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.1.196
+// @version      0.1.197
 // @author       ChinStrap
 // @description  Small changes to SudokuPad, each chosen in a settings dialog.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/ui-tweaks.html
@@ -178,6 +178,7 @@ var __exports = (() => {
 
   // lib/sudokupad.js
   var NOTICE_HOST_ID = "sudokupad-scripts-notices";
+  var hostWithDialog = (holding = "") => `:is(.dialog-overlay${holding && `:has(${holding})`} ~ #${NOTICE_HOST_ID}, #${NOTICE_HOST_ID}:has(~ .dialog-overlay ${holding}))`;
   var BOARD_SELECTOR = "#board";
   var SUDOKUPAD_PURPLE = "#6a1b9a";
   var REPORT_URL = "https://github.com/chinstrap45/sudokupad-scripts/issues/new";
@@ -1162,9 +1163,7 @@ ${stack}`;
     // The host is as wide as half the window, which would wrap the text.
     `.${bar} { ${NOTICE_BAR_CSS} width: max-content; max-width: 96vw; box-sizing: border-box; }`,
     // It would cover the foot of a SudokuPad dialog, where the settings dialog has the scripts' own entries.
-    // The overlay and the notice host are both children of <body>, in either order. No `:has()` on <body>: beside another script's it made the browser restyle much of the page
-    // for every mark a big board drew.
-    `.dialog-overlay ~ #${NOTICE_HOST_ID} .${bar}, #${NOTICE_HOST_ID}:has(~ .dialog-overlay) .${bar} { display: none; }`,
+    `${hostWithDialog()} .${bar} { display: none; }`,
     // SudokuPad gives every button on the page the size of its own.
     `.${bar} button { height: 28px; min-width: 28px; flex: none; }`,
     `.${bar} [data-act="${act}"] { background: #fff; color: ${SUDOKUPAD_PURPLE}; border: none; border-radius: 4px; padding: 4px 10px; font: bold 14px/1.3 sans-serif; white-space: nowrap; cursor: pointer; }`,
@@ -1996,8 +1995,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
     `#${DIALOG_ID} [data-color-page] { font: inherit; min-height: ${MIN_TARGET_PX}px; margin: 4px 8px 4px 0; padding: 4px 12px; }`,
     `#${DIALOG_ID} [data-color-page]:disabled { opacity: 0.5; }`,
     // The notice bars sit at the foot of the page, where this dialog's buttons reach on a laptop's height, so they go to the top while it is open.
-    // The host and the dialog's overlay come in either order; no `:has()` on <body>, for the reason in lib/welcome-bar.js.
-    `.dialog-overlay:has(#${DIALOG_ID}) ~ #${NOTICE_HOST_ID}, #${NOTICE_HOST_ID}:has(~ .dialog-overlay #${DIALOG_ID}) { top: 8px !important; bottom: auto !important; }`
+    `${hostWithDialog(`#${DIALOG_ID}`)} { top: 8px !important; bottom: auto !important; }`
   ].join("\n");
   var optionRow = (option) => switchRow(CLASS_PREFIX, option);
   var sliderRow = (name, label, hint) => rangeRow(CLASS_PREFIX, { name, label, hint, range: SIZE_RANGES[name], star: SLOW_OPTIONS.includes(name) });
@@ -2319,7 +2317,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
   }
 
   // src/ui-tweaks/ui-tweaks.js
-  var VERSION = "0.1.196";
+  var VERSION = "0.1.197";
   var pageSkips = {};
   var FEATURES = {
     saved: { label: "saved options", needs: { "Framework.getData": "function" } },

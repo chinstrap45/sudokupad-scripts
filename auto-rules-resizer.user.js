@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Auto Rules Resizer
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.7.157
+// @version      0.7.158
 // @author       ChinStrap
 // @description  Makes room for a puzzle's rules in landscape before it shrinks their text. You can also resize them by hand.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/auto-rules-resizer.html
@@ -179,6 +179,7 @@ var __exports = (() => {
 
   // lib/sudokupad.js
   var NOTICE_HOST_ID = "sudokupad-scripts-notices";
+  var hostWithDialog = (holding = "") => `:is(.dialog-overlay${holding && `:has(${holding})`} ~ #${NOTICE_HOST_ID}, #${NOTICE_HOST_ID}:has(~ .dialog-overlay ${holding}))`;
   var BOARD_SELECTOR = "#board";
   var CONTROLS_SELECTOR = "#controls";
   var SUDOKUPAD_PURPLE = "#6a1b9a";
@@ -1165,9 +1166,7 @@ ${stack}`;
     // The host is as wide as half the window, which would wrap the text.
     `.${bar} { ${NOTICE_BAR_CSS} width: max-content; max-width: 96vw; box-sizing: border-box; }`,
     // It would cover the foot of a SudokuPad dialog, where the settings dialog has the scripts' own entries.
-    // The overlay and the notice host are both children of <body>, in either order. No `:has()` on <body>: beside another script's it made the browser restyle much of the page
-    // for every mark a big board drew.
-    `.dialog-overlay ~ #${NOTICE_HOST_ID} .${bar}, #${NOTICE_HOST_ID}:has(~ .dialog-overlay) .${bar} { display: none; }`,
+    `${hostWithDialog()} .${bar} { display: none; }`,
     // SudokuPad gives every button on the page the size of its own.
     `.${bar} button { height: 28px; min-width: 28px; flex: none; }`,
     `.${bar} [data-act="${act}"] { background: #fff; color: ${SUDOKUPAD_PURPLE}; border: none; border-radius: 4px; padding: 4px 10px; font: bold 14px/1.3 sans-serif; white-space: nowrap; cursor: pointer; }`,
@@ -2259,7 +2258,7 @@ ${stack}`;
   }
 
   // src/auto-rules-resizer/auto-rules-resizer.js
-  var VERSION = "0.7.157";
+  var VERSION = "0.7.158";
   var SCRIPT_ID = "auto-rules-resizer";
   var SCRIPT_NAME = "Auto Rules Resizer";
   var FEATURES = {

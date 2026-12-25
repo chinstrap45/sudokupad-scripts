@@ -365,13 +365,13 @@ const COVERED = puzzleData({
 })
 
 // Underlay texts, all drawn before the overlays: C and D under a long bar turned 45 degrees, off its middle; N in the bar's box on the page but clear of its outline;
-// F clear of everything; S under a small square only once that is scaled up.
+// WIDE under a square narrower than it, over its middle only; F clear of everything; S under a small square only once that is scaled up.
 const letter = (center, text, more = {}) => ({ center, width: 0.5, height: 0.5, backgroundColor: '#cccccc', borderColor: '#cccccc', text, fontSize: 16, color: '#000000', ...more })
 const cover = (center, more) => ({ center, width: 0.4, height: 0.4, backgroundColor: '#ffffffff', borderColor: '#000000', borderThickness: 1, ...more })
 const TURNED = puzzleData({
   id: 'ui-tweaks-halo-turned',
-  underlays: [letter([2.5, 2.5], 'C'), letter([5.5, 5.5], 'D', { angle: 30 }), letter([2.5, 5.5], 'N'), letter([8.5, 0.5], 'F'), letter([7.5, 7.5], 'S')],
-  overlays: [cover([4, 4], { width: 6, height: 0.8, angle: 45 }), cover([7, 7])]
+  underlays: [letter([2.5, 2.5], 'C'), letter([5.5, 5.5], 'D', { angle: 30 }), letter([2.5, 5.5], 'N'), letter([8.5, 0.5], 'F'), letter([8.5, 4.5], 'WIDE'), letter([7.5, 7.5], 'S')],
+  overlays: [cover([4, 4], { width: 6, height: 0.8, angle: 45 }), cover([8.5, 4.5]), cover([7, 7])]
 })
 // A text on an opaque shape of its own in every cell: each text has about as many later shapes as there are cells left.
 const CROWDED = puzzleData({
@@ -416,7 +416,7 @@ describe('Halo size on puzzles that hide text', { concurrency: false }, () => {
     await context.close()
   })
 
-  it('a turned shape hides the texts under its outline, not those its box alone holds, and a shape scaled over a text hides it', async () => {
+  it('a shape hides a text by its middle, a turned one the texts under its outline and not those its box alone holds, and a shape scaled over a text hides it', async () => {
     const { context, p, errors } = await openBoard(TURNED)
     await choose(p, '8 px')
     const haloed = async () => [...new Set(await copied(p))].sort()
