@@ -385,6 +385,13 @@ describe('a map with no picture yet', { concurrency: false }, () => {
       // A canvas nothing is drawn on is transparent.
       const drawn = () => settle(async () => (await mapPixels(p)).data[3], 255)
       assert.equal(await drawn(), 255, 'the picture of a map that opens')
+      const [row, col] = await lastEmptyCell(p)
+      const empty = await inkOver(p, [row, col])
+      await wheel(p, 100)
+      assert.equal(await settle(() => mapShown(p), false), false)
+      await enter(p, row, col, '9')
+      await zoomIn(p)
+      assert.equal(await settle(async () => (await inkOver(p, [row, col])) > empty + 20, true), true, 'the picture of a map opened again')
       const { width } = await rectOf(p, MAP)
       await p.setViewportSize({ width: 600, height: 380 })
       assert.equal(await settle(async () => (await rectOf(p, MAP)).width < width, true), true, 'the map is smaller in a small window')
