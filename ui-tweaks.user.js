@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad UI Tweaks
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.1.172
+// @version      0.1.173
 // @author       ChinStrap
 // @description  Small changes to SudokuPad, each chosen in a settings dialog.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/ui-tweaks.html
@@ -119,6 +119,8 @@ var __exports = (() => {
   var keptStarts = null;
   var inMegapack = false;
   var insideMegapack = () => inMegapack;
+  var megapack = null;
+  var megapackInfo = () => inMegapack ? megapack : null;
   function launch(id, start) {
     if (keptStarts === null) start();
     else keptStarts.set(id, start);
@@ -190,6 +192,45 @@ ${stack}`;
       ...off.map(({ label, why }) => `- ${label}: ${typeof why === "string" ? `SudokuPad has no ${why}` : withStack(String(why), why && why.stack).slice(0, REPORT_STACK_LIMIT)}`)
     ].join("\n");
     return `${REPORT_URL}?${new URLSearchParams({ title: `${name}: ${labels} off on SudokuPad ${shownVersion}`, body })}`;
+  }
+  function megapackReportUrl(megapack2, { sudokupad, parts }) {
+    const shownVersion = sudokupad || "unknown";
+    const labelsOf = (off) => off.map((feature) => feature.label).join(", ");
+    const body = [
+      `Script: ${megapack2.name} ${megapack2.version}`,
+      `SudokuPad version: ${shownVersion}`,
+      "",
+      ...parts.flatMap(({ name, version, off }) => [
+        `Part: ${name} ${version}`,
+        ...off.map(({ label, why }) => `- ${label}: ${typeof why === "string" ? `SudokuPad has no ${why}` : withStack(String(why), why && why.stack).slice(0, REPORT_STACK_LIMIT)}`)
+      ])
+    ].join("\n");
+    const title = `${megapack2.name}: ${parts.map(({ name, off }) => `${name} ${labelsOf(off)}`).join("; ")} off on SudokuPad ${shownVersion}`;
+    return `${REPORT_URL}?${new URLSearchParams({ title, body })}`;
+  }
+  var megapackParts = /* @__PURE__ */ new Map();
+  var megapackBar = null;
+  function showMegapackBar(doc, megapack2) {
+    if (megapackBar) megapackBar.remove();
+    megapackBar = null;
+    const parts = [...megapackParts.values()].filter(({ shown }) => shown.length > 0);
+    if (parts.length === 0 || !doc.body) return;
+    const host = noticeHost(doc);
+    const bar = doc.createElement("div");
+    bar.setAttribute("data-script", megapack2.script);
+    bar.style.cssText = NOTICE_BAR_CSS;
+    const text = doc.createElement("span");
+    text.textContent = `${megapack2.name}: ${parts.map(({ name, shown }) => `${name} (${shown.map((reason) => reason.label).join(", ")})`).join(", ")} ${parts.length === 1 && parts[0].shown.length === 1 ? "is" : "are"} off because SudokuPad changed.`;
+    const update = noticeLink(doc, "Check for an update", installUrl(megapack2.script));
+    const report = noticeLink(doc, "Report", megapackReportUrl(megapack2, { sudokupad: parts[0].sudokupad, parts: parts.map(({ name, version, shown }) => ({ name, version, off: shown })) }));
+    const dismiss = dismissButton(doc);
+    dismiss.addEventListener("click", () => {
+      parts.forEach((part) => part.dismiss());
+      showMegapackBar(doc, megapack2);
+    });
+    bar.append(text, update, report, dismiss);
+    host.append(bar);
+    megapackBar = bar;
   }
   var NOTICE_HOST_CSS = "position: fixed; left: 50%; bottom: 8px; transform: translateX(-50%); z-index: 10000; display: flex; flex-direction: column; gap: 4px; align-items: center;";
   var NOTICE_BAR_CSS = `display: flex; align-items: center; gap: 8px; padding: 6px 8px 6px 14px; border-radius: 6px; background: ${SUDOKUPAD_PURPLE}; color: #fff; font: 14px/1.3 sans-serif; box-shadow: 0 2px 6px rgba(0, 0, 0, .3);`;
@@ -268,6 +309,18 @@ ${stack}`;
       bar = null;
       const gone = dismissed();
       const shown = reasons.filter((reason) => !gone.includes(reason.name));
+      const megapack2 = megapackInfo();
+      if (megapack2 && megapack2.script !== script) {
+        const dismissShown = () => {
+          dismissedHere.push(...shown.map((reason) => reason.name));
+          if (savesDismissals()) useStore(() => page.store.setData(dismissKey, { version: page.sudokupad, features: dismissed() }));
+          megapackParts.delete(script);
+        };
+        if (shown.length === 0) megapackParts.delete(script);
+        else megapackParts.set(script, { name, version, shown, sudokupad: page.sudokupad, dismiss: dismissShown });
+        showMegapackBar(page.doc, megapack2);
+        return;
+      }
       if (shown.length === 0 || !page.doc.body) return;
       const { doc } = page;
       const host = noticeHost(doc);
@@ -2569,7 +2622,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
   }
 
   // src/ui-tweaks/ui-tweaks.js
-  var VERSION = "0.1.172";
+  var VERSION = "0.1.173";
   var pageSkips = {};
   var FEATURES = {
     saved: { label: "saved options", needs: { "Framework.getData": "function" } },
