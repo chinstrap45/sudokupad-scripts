@@ -291,6 +291,7 @@ describe('fuzz.yml: the nightly fuzz', () => {
     assert.match(all[smoke], /^ {8}continue-on-error: true$/m)
     const filing = all.find((s) => s.includes("steps.smoke.outcome == 'failure'"))
     assert.match(filing, /uses: \.\/\.github\/actions\/file-issue-once/)
+    assert.match(filing, /if: \$\{\{ always\(\) && /, 'it runs when the fuzz step after the smoke fails too')
   })
 
   it('keeps the job limit over the smoke test limit and the fuzz limit together (#2017)', async () => {

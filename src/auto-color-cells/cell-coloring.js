@@ -32,7 +32,7 @@ function runColorOps (app, cells, ops) {
 }
 
 // Planned twice: with Multi-color off a cell holds one color, so putting back a cell's other colors can take off a group color planned as already there.
-export function recolor (session, app, makeOps) {
+function recolor (session, app, makeOps) {
   const { coloring } = session
   coloring.run(() => {
     const first = allCells(app)

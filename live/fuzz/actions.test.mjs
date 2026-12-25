@@ -295,7 +295,7 @@ describe('the action vocabulary', () => {
     const kindOf = kindsDrawn(31, 800)
     const NEW_KINDS = ['rich note', 'note resize', 'note wheel', 'note rectangle', 'note nudge', 'clear notes', 'tick check box', 'reopen note']
 
-    it('all eight kinds exercise Text Anywhere, are generated', () => {
+    it('all eight kinds exercise Text Anywhere and are generated', () => {
       for (const kind of NEW_KINDS) {
         assert.deepEqual(KIND_SCRIPTS[kind], ['text-anywhere.user.js'], kind)
         assert.ok(kindOf(kind).length > 3, `${kind} is drawn`)
@@ -733,7 +733,7 @@ describe('focusing the actions on a script (#724)', () => {
     const kindOf = kindsDrawn(41, 800)
     const NEW_KINDS = ['pen line mode', 'pen mark', 'pen color edit', 'pen colors dialog']
 
-    it('all four kinds exercise Pen Tool Extras, are generated', () => {
+    it('all four kinds exercise Pen Tool Extras and are generated', () => {
       for (const kind of NEW_KINDS) {
         assert.deepEqual(KIND_SCRIPTS[kind], ['pen-tool-extras.user.js'], kind)
         assert.ok(kindOf(kind).length > 3, `${kind} is drawn`)
@@ -1077,7 +1077,7 @@ describe('the settings dialogs\' Copy, Paste, Restore defaults and error log (#9
     'pen swatch edit': 'pen-tool-extras.user.js'
   }
 
-  it('each new kind exercises its script, is generated, can sit in a busy start', () => {
+  it('each new kind exercises its script, is generated and can sit in a busy start', () => {
     for (const [kind, file] of Object.entries(NEW_KINDS)) {
       assert.deepEqual(KIND_SCRIPTS[kind], [file], kind)
       assert.equal(START_KINDS.includes(kind), !OPEN_ONLY.includes(kind), `${kind} in a busy start`)

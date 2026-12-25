@@ -29,7 +29,7 @@ jobs:
       - uses: ./.github/actions/setup-repo
         with:
           playwright: true
-      # A red smoke files its own issue below and leaves the fuzz to run. 20 minutes is the smoke test's own limit; with the fuzz's 50, the job's 75 holds.
+      # A red smoke files its own issue below and leaves the fuzz to run.
       - id: smoke
         run: npm run test:fuzz:smoke
         continue-on-error: true
@@ -46,7 +46,7 @@ jobs:
           title: 'Fuzz did not run: the nightly fuzz could not be checked'
           body: "A step before `npm run fuzz:nightly` failed (npm ci or the Chromium install), so the fuzz did not run. See ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}."
       - name: File the smoke issue
-        if: ${{ steps.smoke.outcome == 'failure' }}
+        if: ${{ always() && steps.smoke.outcome == 'failure' }}
         uses: ./.github/actions/file-issue-once
         with:
           title: 'Fuzz smoke fails: the fuzz harness is broken'

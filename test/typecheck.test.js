@@ -14,7 +14,7 @@ const WRONG_LIB_ARGUMENT = "wrapIndex('one', 1, 3)\n"
 // Wrong only where types/tools/ is not read, so only the check of lib/ and the scripts sees it.
 const WRONG_DOM_ARGUMENT = "document.body.setAttribute('data-planted', 1)\n"
 
-// `script` is `typecheck` for a case about what the type check finds; only the case that proves `npm run lint` runs it uses `lint`.
+// `script` is the npm script to run in the copy: `typecheck` alone, or `lint` when the case is about `npm run lint` itself.
 function lintCopy (plants, script) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'typecheck-'))
   try {
