@@ -76,7 +76,7 @@ There is nothing worth fixing. On a made-up 9x9 with marks in every open cell, a
   with default settings was cheap when timed alone.
 - **Text Anywhere with Dark Page** reads every pen color again on each zoom or pan step: 46 ms of a step's 51 ms of script time (#1926).
 - **Pen Tool Extras** searches the whole page after every change while the pen tool is off: 2 to 3 ms (#1927).
-- **UI Tweaks' halo** costs 34 to 42 ms of script time per mark or digit with 2,000 cells marked (#1928).
+- **UI Tweaks' halo** costs 34 to 42 ms of script time per mark or digit with 2,000 cells marked (#1928; less since #2099, below).
 - With those rules out and default settings, no script alone made a single mark, digit, undo, selection, color or zoom measurably slower. Larger
   digits and marks cost nothing measurable.
 
@@ -99,6 +99,19 @@ Large Puzzle Tools (#2003) draws UI Tweaks' halo of the marks in the tiles, so t
 - **Paint** of a mark with the halo (size 4) on, a made-up 36x36 grid with 1,667 marks, headless with software drawing, median of 12 actions, to two frames later (33 ms is two frames, the floor of this
   measure): Chromium 62 ms before (tiles off), 33 ms now; Firefox 65 ms before, 33 ms now.
 - **Not exact:** where a mark's halo overlaps another halo of the layer (a cage total, an overlay text) the layer shows one even shade and the tiles' halo is its own translucent group.
+
+## The halo copies only what changed (2026-12-25, #2099)
+
+UI Tweaks' halo used to copy every mark SudokuPad wrote again at an entry, and every text of the board at any class or style change of the page.
+
+- **Now** a mark written again with the same markup keeps its copies. Styles are read once for each kind of part (its attributes but its place, and those of what it is in up to its group). A page change is held
+  against the looks the copies were made with, and copies everything again only when one differs.
+- **A trap:** SudokuPad's conflict check takes the class `conflict` off every element of the board, the halo's copies too, and puts it back on the marks alone. A kept copy must get its class back, or a
+  rule on `.conflict` that sets a size or weight stops reaching it.
+- **A second trap:** the picture the minimap and Screenshot draw adds a style to the board and takes it out in one turn. Holding the looks against the page after each one took a picture of the board below from about
+  60 to 300 ms, because the browser works out every style again, so those records are still passed over (#2066).
+- **Script time**, median of 11, headless Chromium on a loaded box, no conflicts on the board, before and after: a made-up 9x9 with 8 marks in every empty cell, a mark 10 and 5 ms, a digit 11 and 6 ms, a body class that restyles nothing
+  39 and 7 ms; a made-up 36x36 with 3,232 texts and no tiles, 44 and 14 ms, 52 and 22 ms, 322 and 30 ms. A change that does restyle the texts costs what it did.
 
 ## A probe mistake to avoid
 
