@@ -208,7 +208,7 @@ describe('the homepage divider', { concurrency: false }, () => {
   it('moves by the arrow keys once Tab reaches it', async () => {
     await openPage('index.html')
     const { picture } = await drawn()
-    await page.locator('.menu a').last().focus()
+    await page.locator('.megapack a').focus()
     await page.keyboard.press('Tab')
     await page.keyboard.press('ArrowRight')
     await page.keyboard.press('ArrowRight')
