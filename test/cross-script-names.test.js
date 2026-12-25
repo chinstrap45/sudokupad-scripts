@@ -72,7 +72,7 @@ test('Adjustable Grid Labels\' frame paints Dark Page\'s board box in its page c
   const css = adjustableGridLabels.buildCss(adjustableGridLabels.DEFAULT_SETTINGS, true)
   assert.ok(css.includes(`#${adjustableGridLabels.FRAME_ID} { fill: ${lightBox};`), 'the hole is not the box\'s own light color')
   const rule = css.split('\n').find((line) => line.includes(`background-color: var(${DARK_PAGE_COLOR_VAR})`))
-  assert.match(rule, new RegExp(`^html body:has\\(#${adjustableGridLabels.GROUP_ID}\\) #${darkPage.BOARD_ID} \\{`), 'the box rule is more specific than Dark Page\'s (two ids and two types against two ids and one)')
+  assert.match(rule, new RegExp(`^html body #${darkPage.BOARD_ID}\\.${adjustableGridLabels.FRAMED_CLASS}:not\\(#${adjustableGridLabels.GROUP_ID}\\) \\{`), 'the box rule is more specific than Dark Page\'s (two ids, a class and two types against two ids and one type)')
 })
 
 test('Dark Page keeps its button borders off the Text Anywhere tool by the tool name Text Anywhere registers', () => {

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Adjustable Grid Labels
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.8.106
+// @version      0.8.118
 // @author       ChinStrap
 // @description  Row and column numbers around the grid. You pick which cell is row 1, column 1, which helps when a puzzle has an outer ring.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/adjustable-grid-labels.html
@@ -44,6 +44,7 @@ var __exports = (() => {
     DEFAULT_SETTINGS: () => DEFAULT_SETTINGS,
     EARLIER_LOOK: () => EARLIER_LOOK,
     FEATURES: () => FEATURES,
+    FRAMED_CLASS: () => FRAMED_CLASS,
     FRAME_ID: () => FRAME_ID,
     GROUP_ID: () => GROUP_ID,
     ICON_INK_ON_DARK: () => ICON_INK_ON_DARK,
@@ -102,6 +103,24 @@ var __exports = (() => {
     upgradeSaved: () => upgradeSaved,
     upgradedSides: () => upgradedSides
   });
+
+  // lib/basics.js
+  var isPlainObject = (value) => Boolean(value) && typeof value === "object" && !Array.isArray(value);
+  var rem = (value) => Math.round(value * 100) / 100;
+  var PRIMARY_BUTTON = 0;
+  var SECONDARY_BUTTON = 2;
+  var DIALOG_PURPLE = "#6b3fa0";
+  var MIN_TARGET_PX = 24;
+  function writeStyle(id, css, doc = document) {
+    let style = doc.getElementById(id);
+    if (!style) {
+      style = doc.createElement("style");
+      style.id = id;
+      doc.head.appendChild(style);
+    }
+    if (style.textContent !== css) style.textContent = css;
+  }
+  var wrapIndex = (index, delta, count) => ((index + delta) % count + count) % count;
 
   // lib/separate-copy.js
   var NOTE_KEY = "puzzle-megapack-parts";
@@ -172,11 +191,24 @@ var __exports = (() => {
   function inBrowser(start) {
     if (typeof document !== "undefined") start();
   }
-  function onSudokuPad(start) {
+  var NO_SNOW_STYLE_ID = "sudokupad-scripts-no-snow";
+  function turnSnowOff() {
+    try {
+      writeStyle(NO_SNOW_STYLE_ID, "#seasonal-snowtoggle { display: none !important; }");
+      Framework.features?.seasonal?.removeSnow();
+    } catch (error) {
+      console.warn("sudokupad-scripts: snow not turned off because SudokuPad changed:", error);
+    }
+  }
+  function onSudokuPad(start, { keepSnow = false } = {}) {
+    const begin = () => {
+      if (!keepSnow) turnSnowOff();
+      return start();
+    };
     inBrowser(() => {
-      if (typeof Framework !== "undefined") return start();
+      if (typeof Framework !== "undefined") return begin();
       document.addEventListener("DOMContentLoaded", () => {
-        if (typeof Framework !== "undefined") start();
+        if (typeof Framework !== "undefined") begin();
       }, { once: true });
     });
   }
@@ -600,24 +632,6 @@ ${stack}`;
       return reasons.map((reason) => reason.label);
     }, offNote, onOff, probe, start, catchStartup, storeFor, dialogsFor };
   }
-
-  // lib/basics.js
-  var isPlainObject = (value) => Boolean(value) && typeof value === "object" && !Array.isArray(value);
-  var rem = (value) => Math.round(value * 100) / 100;
-  var PRIMARY_BUTTON = 0;
-  var SECONDARY_BUTTON = 2;
-  var DIALOG_PURPLE = "#6b3fa0";
-  var MIN_TARGET_PX = 24;
-  function writeStyle(id, css, doc = document) {
-    let style = doc.getElementById(id);
-    if (!style) {
-      style = doc.createElement("style");
-      style.id = id;
-      doc.head.appendChild(style);
-    }
-    if (style.textContent !== css) style.textContent = css;
-  }
-  var wrapIndex = (index, delta, count) => ((index + delta) % count + count) % count;
 
   // lib/press-end.js
   var RELEASE_EVENTS = ["pointerup", "pointercancel", "mouseup", "touchend"];
@@ -1551,6 +1565,12 @@ ${stack}`;
     else store.setData(row.key, value);
   }
   var saveTable = (store, rows, values) => rows.forEach((row) => saveRow(store, row, values[row.name]));
+  var pastedNames = (rows, values) => new Set(rows.filter((row) => row.key in values).map((row) => row.name));
+  function saveChangedTable(store, rows, draft, current, forced = /* @__PURE__ */ new Set()) {
+    const changed = rows.filter((row) => forced.has(row.name) || changedRows([row], draft, current).length > 0);
+    saveTable(store, changed, draft);
+    return changed;
+  }
 
   // lib/page-style-watch.js
   var DARK_PAGE_COLOR_VAR = "--dark-page-color";
@@ -1874,6 +1894,7 @@ ${stack}`;
   var R1C1_COL_ATTR = "data-r1c1-col";
   var SUDOKUPAD_LABELS_ID = "labels-rowcol";
   var SOLVER_LAYER_IDS = ["cell-highlights", "cell-errors", "cell-pen", "cell-pencilmarks", "cell-candidates", "cell-values"];
+  var GIVENS_LAYER_ID = "cell-givens";
   var SVG_NS = "http://www.w3.org/2000/svg";
 
   // src/adjustable-grid-labels/board.js
@@ -1894,21 +1915,30 @@ ${stack}`;
       group
     );
   }
-  function drawnBoxes(svg) {
+  function drawnBoxes(svg, { rows, cols }, cellSize) {
     const toBoard = svg.getScreenCTM()?.inverse();
     if (!toBoard) return [];
     const skipped = [GROUP_ID, FRAME_ID, SUDOKUPAD_LABELS_ID, ...SOLVER_LAYER_IDS];
+    const boxOf = (element) => {
+      const { x, y, width, height } = element.getBBox();
+      const own = element.getScreenCTM();
+      if (!own) return [];
+      const matrix = toBoard.multiply(own);
+      const corners = [[x, y], [x + width, y], [x, y + height], [x + width, y + height]].map(([cx, cy]) => new window.DOMPoint(cx, cy).matrixTransform(matrix));
+      const xs = corners.map((c) => c.x);
+      const ys = corners.map((c) => c.y);
+      return [{ x: Math.min(...xs), y: Math.min(...ys), width: Math.max(...xs) - Math.min(...xs), height: Math.max(...ys) - Math.min(...ys) }];
+    };
+    const inGrid = (box) => box.x + box.width / 2 >= 0 && box.x + box.width / 2 <= cols * cellSize && box.y + box.height / 2 >= 0 && box.y + box.height / 2 <= rows * cellSize;
     return (
       /** @type {SVGGraphicsElement[]} */
       [...svg.children].filter((child) => !skipped.includes(child.id) && typeof child.getBBox === "function").flatMap((child) => {
-        const { x, y, width, height } = child.getBBox();
-        const own = child.getScreenCTM();
-        if (!own) return [];
-        const matrix = toBoard.multiply(own);
-        const corners = [[x, y], [x + width, y], [x, y + height], [x + width, y + height]].map(([cx, cy]) => new window.DOMPoint(cx, cy).matrixTransform(matrix));
-        const xs = corners.map((c) => c.x);
-        const ys = corners.map((c) => c.y);
-        return [{ x: Math.min(...xs), y: Math.min(...ys), width: Math.max(...xs) - Math.min(...xs), height: Math.max(...ys) - Math.min(...ys) }];
+        if (child.id !== GIVENS_LAYER_ID) return boxOf(child);
+        const members = (
+          /** @type {SVGGraphicsElement[]} */
+          [...child.querySelectorAll("*")].filter((member) => member.tagName !== "g" && !member.parentElement?.closest("text") && typeof member.getBBox === "function")
+        );
+        return members.flatMap((member) => boxOf(member).filter((box) => member.tagName !== "text" || !inGrid(box)));
       })
     );
   }
@@ -2019,6 +2049,7 @@ ${stack}`;
   var DEFAULT_SETTINGS = tableDefaults(SETTING_ROWS);
   var readSettings = (store) => readTable(SETTING_ROWS, store);
   var saveSettings = (store, settings) => saveTable(store, SETTING_ROWS, settings);
+  var saveChangedSettings = (store, settings, current, forced) => saveChangedTable(store, SETTING_ROWS, settings, current, forced);
   var READERS = pasteReaders(SETTING_ROWS);
   var OLD_SIDE_KEYS = SIDES.map((side) => KEY_PREFIX + side);
   var sidesFromOld = (isOn) => SIDES.every(isOn) ? 4 : 2;
@@ -2066,6 +2097,7 @@ ${stack}`;
 
   // src/adjustable-grid-labels/look.js
   var RUN_CLASS = `${CLASS_PREFIX}run`;
+  var FRAMED_CLASS = `${CLASS_PREFIX}framed`;
   var PAGE_COLOR = `var(${DARK_PAGE_COLOR_VAR})`;
   var NUMBERS_ON_DARK = "#f3f4f6";
   var darkFrame = ({ frame }, darkPageOn) => darkPageOn && frame === "dark";
@@ -2091,9 +2123,10 @@ ${stack}`;
       `#${GROUP_ID} text { font-size: ${rem(PENPA_LABEL_REM * size / 100)}rem; font-weight: ${bold ? "bold" : "normal"}; font-variant-numeric: tabular-nums; fill: ${chosenHex(color) || fixedNumbers(settings, darkPageOn) || "currentColor"}; stroke: none !important; stroke-width: 0 !important; paint-order: normal !important; }`,
       `#${GROUP_ID} rect { fill: ${onDarkFrame ? PAGE_COLOR : band}; }`,
       `#${GROUP_ID} feFlood { flood-color: ${onDarkFrame ? PAGE_COLOR : band}; }`,
-      // More specific than Dark Page's own `body:has(#svgrenderer) #svgrenderer`, whichever script's style comes last. The box sits at a fraction of a pixel, and
-      // the hole's light fill showed through its partly covered last pixel column and row: a page-colored shadow round the box covers it.
-      ...onDarkFrame ? [`#${FRAME_ID} { fill: var(--body-bg); pointer-events: none; }`, `html body:has(#${GROUP_ID}) ${BOARD_SELECTOR} { background-color: ${PAGE_COLOR} !important; box-shadow: 0 0 0 2px ${PAGE_COLOR}; }`] : [],
+      // More specific than Dark Page's own rule for the box (the `:not` adds an id for that alone), whichever script's style comes last; no `:has()`, which made the browser
+      // restyle the page for every mark (#2085). The box sits at a fraction of a pixel, and the hole's light fill showed
+      // through its partly covered last pixel column and row: a page-colored shadow round the box covers it.
+      ...onDarkFrame ? [`#${FRAME_ID} { fill: var(--body-bg); pointer-events: none; }`, `html body ${BOARD_SELECTOR}.${FRAMED_CLASS}:not(#${GROUP_ID}) { background-color: ${PAGE_COLOR} !important; box-shadow: 0 0 0 2px ${PAGE_COLOR}; }`] : [],
       `#${SUDOKUPAD_LABELS_ID} { display: none !important; }`
     ].join("\n");
   };
@@ -2155,6 +2188,7 @@ ${stack}`;
     const removeLabels = () => {
       document.getElementById(GROUP_ID)?.remove();
       document.getElementById(FRAME_ID)?.remove();
+      document.querySelector(BOARD_SELECTOR)?.classList.remove(FRAMED_CLASS);
       document.getElementById(STYLE_ID)?.remove();
       drawnExtent = void 0;
     };
@@ -2165,7 +2199,9 @@ ${stack}`;
     let drawnLabels = { rows: [], cols: [] };
     function drawFrame(svg, hole) {
       document.getElementById(FRAME_ID)?.remove();
-      if (!darkFrame(settings, darkPage())) return;
+      const framed = darkFrame(settings, darkPage());
+      svg.classList.toggle(FRAMED_CLASS, framed);
+      if (!framed) return;
       const frame = document.createElementNS(SVG_NS, "rect");
       frame.id = FRAME_ID;
       for (const [name, value] of Object.entries(hole)) frame.setAttribute(name, String(value));
@@ -2183,7 +2219,8 @@ ${stack}`;
       drawnLabels = sideLabels({ rows, cols }, counted, labelling);
       const svg = renderer.getElem();
       const group = labelGroup(svg);
-      const reach = pairedReach(drawnBoxes(svg), { rows, cols }, renderer.constructor.CellSize);
+      if (group.childElementCount === 0) drawnExtent = void 0;
+      const reach = pairedReach(drawnBoxes(svg, { rows, cols }, renderer.constructor.CellSize), { rows, cols }, renderer.constructor.CellSize);
       const probe = document.createElementNS(SVG_NS, "text");
       group.replaceChildren(probe);
       const inkOf = inkReader(probe);
@@ -2521,13 +2558,14 @@ ${stack}`;
       return () => applySettings(was);
     });
     const checkbox = (name, text, hint = "") => `<label class="${CLASS_PREFIX}option"><input type="checkbox" class="${SWITCH_CLASS}" data-setting="${name}"><span>${text}${hint && `<small>${hint}</small>`}</span></label>`;
-    const dialogBody = (hasDarkPage) => sizeRow(SIZE_ID, "Size") + colorRow(COLOR_ID, "color", "Number color", "Default color") + checkbox("bold", OPTION_NAMES.bold) + (hasDarkPage ? frameRow(FRAME_SELECT_ID) : "") + colorRow(BAND_COLOR_ID, "band", "Band color", "Default color") + checkbox("highlight", OPTION_NAMES.highlight) + colorRow(HIGHLIGHT_COLOR_ID, "highlightColor", "Highlight color", "Default color", "Band tint is a faint shade over the strip the numbers are on, the band.") + checkbox("nameSelected", OPTION_NAMES.nameSelected) + checkbox("letters", OPTION_NAMES.letters, "Rows and columns before 1 read A, B instead of -1, 0. A lone 0 stays 0.");
-    function saveAndApply(next) {
-      saveSettings(savedStore, next);
+    const dialogBody = (hasDarkPage) => sizeRow(SIZE_ID, "Size") + colorRow(COLOR_ID, "color", "Number color", "Default color") + checkbox("bold", OPTION_NAMES.bold) + (hasDarkPage ? frameRow(FRAME_SELECT_ID) : "") + colorRow(BAND_COLOR_ID, "band", "Band color", "Default color") + checkbox("highlight", OPTION_NAMES.highlight) + colorRow(HIGHLIGHT_COLOR_ID, "highlightColor", "Highlight color", "Default color", "Band tint shades the strip behind the numbers.") + checkbox("nameSelected", OPTION_NAMES.nameSelected) + checkbox("letters", OPTION_NAMES.letters, "Rows and columns before 1 read A, B instead of -1, 0. A lone 0 stays 0.");
+    function saveAndApply(next, forced) {
+      saveChangedSettings(savedStore, next, savedSettings, forced);
       applySettings(next);
     }
     function openDialog() {
       const draft = { ...savedSettings };
+      const restored = /* @__PURE__ */ new Set();
       const body = showSettingsDialog(dialogs, {
         prefix: CLASS_PREFIX,
         name: SCRIPT_NAME,
@@ -2537,18 +2575,18 @@ ${stack}`;
         bodyId: DIALOG_ID,
         styleId: DIALOG_STYLE_ID,
         css: DIALOG_CSS,
-        changed: () => changedRows(SETTING_ROWS, draft, savedSettings).length > 0,
+        changed: () => changedRows(SETTING_ROWS, draft, savedSettings).length > 0 || restored.size > 0,
         onClosed: restoreSaved,
         snapshot: snapshotSave,
         feature: settingsEntry,
-        save: () => saveAndApply({ ...draft }),
+        save: () => saveAndApply({ ...draft }, restored),
         copyPaste: {
           copied: () => saved.runInDialog(() => copiedSettings(savedStore)),
           readers: READERS,
           upgrade: upgradedSides,
           apply: (values) => {
             const pasted = withPasted(SETTING_ROWS, savedSettings, values);
-            saveAndApply(pasted);
+            saveAndApply(pasted, pastedNames(SETTING_ROWS, values));
             SETTING_ROWS.filter((row) => row.key in values).forEach((row) => {
               draft[row.name] = pasted[row.name];
               drawDraft[row.name]?.();
@@ -2559,6 +2597,7 @@ ${stack}`;
         restore: () => {
           SETTING_ROWS.forEach((row) => {
             draft[row.name] = DEFAULT_SETTINGS[row.name];
+            restored.add(row.name);
             drawDraft[row.name]?.();
           });
           previewDraft();
@@ -2790,6 +2829,7 @@ ${stack}`;
       }, () => DEFAULT_SETTINGS);
       labels.run(() => {
         app.puzzle.on("progressloaded", labels.bind(draw));
+        app.puzzle.on("start", labels.bind(() => queueMicrotask(labels.bind(draw))));
       });
       pick.run(() => app.puzzle.on("progressloaded", pick.bind(() => {
         const picked = loadPick(pickStore, currentPuzzleKey());
@@ -2826,7 +2866,7 @@ ${stack}`;
   }
 
   // src/adjustable-grid-labels/adjustable-grid-labels.js
-  var VERSION = "0.8.106";
+  var VERSION = "0.8.118";
   var SCRIPT_ID = "adjustable-grid-labels";
   var pageSkips = {};
   var FEATURES = {

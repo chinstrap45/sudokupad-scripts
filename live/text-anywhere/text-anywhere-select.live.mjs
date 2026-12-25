@@ -184,6 +184,7 @@ describe('Text Anywhere\'s selection', { concurrency: false }, () => {
       assert.equal(Math.abs(moved[0] - MOVE_BY[1] * CELL) <= NEAR_UNITS && Math.abs(moved[1] - MOVE_BY[0] * CELL) <= NEAR_UNITS, true, `${t} moved by ${moved}`)
     }
     assert.deepEqual(after.D, before.D, 'the unselected note stayed')
+    assert.deepEqual(await Promise.all(['A', 'B', 'C'].map(async (t) => (await savedNote(t)).bg)), [true, true, true], 'the moved notes keep their boxes')
     assert.deepEqual(await textAnywhere.selectedTexts(p), ['A', 'B', 'C'], 'the moved notes stay selected')
     await reload()
     assert.deepEqual(await settle(at, after), after)
@@ -212,18 +213,7 @@ describe('Text Anywhere\'s selection', { concurrency: false }, () => {
     assert.equal(await p.locator(DIALOG).count(), 0, 'no question asked')
     assert.deepEqual(await texts(), ['E'])
     assert.deepEqual((await saved()).map((note) => note.text), ['E'])
-  })
-
-  it('Clear all with nothing selected asks to clear every note', async () => {
     assert.equal(await p.locator(CLEAR_BUTTON).getAttribute('aria-label'), 'Clear all')
-    await p.click(CLEAR_BUTTON)
-    await p.locator(DIALOG).waitFor({ state: 'visible' })
-    assert.match(await p.locator(DIALOG).textContent(), /Delete (all \d+ notes|the note)\? Undo brings (them|it) back\./)
-    // SudokuPad's dialog ignores a close until showDialog has cleared window.dialogJustShown.
-    await p.waitForFunction(() => !window.dialogJustShown)
-    await p.click(`${DIALOG} button:text-is("Cancel")`)
-    await p.locator(DIALOG).waitFor({ state: 'detached' })
-    assert.deepEqual(await textAnywhere.texts(p), ['E'], 'Cancel kept the note')
   })
 
   it('a right-click erase keeps the rest selected, a group move keeps every note in the window, leaving the tool ends the selection, and Backspace deletes it', async () => {

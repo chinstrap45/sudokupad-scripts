@@ -17,6 +17,10 @@ the window loses focus or the font reaches the end of its range; the font is sav
 A button whose end the font is at is grayed, and a press on it does nothing. The last press before an end can move the font by
 a fraction of a px, so an offset stopped at either can be one.
 
+A corner drag keeps the size you picked. The text changes only by what the dragged box itself calls for, as it does with no A press:
+it shrinks when the box is too small for it and may grow when the box is made taller, held to the same 70% to 150%. A drag that only
+changes the width leaves the picked size, and in a box that has been dragged one A press is still 1 px.
+
 ## A puzzle's sizing
 
 Each puzzle keeps its own sizing of the rules pane: its font offset and its dragged box (how far the two drag corners grew or
@@ -29,6 +33,9 @@ shrank the pane, and moved the controls column).
   no move saves nothing. A double-click on a corner clears the box only (the pane returns to the automatic fit, inside the
   limits) and keeps the font offset. A window too small for all of it, or an automatic size already at
   the cap, applies less of it and leaves what is saved alone.
+- The font offset and the drag are saved apart: a tab saves only the one it changed, over what is saved now, so a tab opened earlier
+  and not reloaded does not put back the text size or the box another tab saved. The other tab's change shows after a reload. Reset
+  puzzle size clears both; a double-click on a corner clears only the drag.
 - A puzzle never resized has no key and starts at the default, no offset and no drag.
 - Sizings are kept for the last 50 puzzles only, the way Text Anywhere caps its notes: opening a puzzle with a sizing counts
   as using it, so the 50 are the last opened or resized, not the last resized. `AutoRulesResizer_index` lists the puzzles with a

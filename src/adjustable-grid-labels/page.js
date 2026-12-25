@@ -8,17 +8,17 @@ import { rem, PRIMARY_BUTTON, MIN_TARGET_PX, writeStyle } from '../../lib/basics
 import { pressIsClaimed, claimPress } from '../../lib/press-claim.js'
 import { dropUntilPressEnds } from '../../lib/press-end.js'
 import { SWITCH_CLASS, PRESS_LAYER, snapshotStore, addSettingsEntry, showSettingsDialog } from '../../lib/settings-dialog.js'
-import { tableKeys, changedRows, withPasted } from '../../lib/settings-table.js'
+import { tableKeys, changedRows, withPasted, pastedNames } from '../../lib/settings-table.js'
 import { darkPageColor, watchPageStyles } from '../../lib/page-style-watch.js'
 import { installSliderGuards, sliderCss } from '../../lib/slider-row.js'
 import { currentPuzzleKey } from '../../lib/store.js'
 import { SUDOKUPAD_PURPLE, NOTICE_BAR_CSS } from '../../lib/sudokupad.js'
 import { darkPage, labelGroup, drawnBoxes, halfOuterBorder, screenshotRule } from './board.js'
 import { sideLabels, labelPlacements, selectionBands, BAND_PER_FONT, bandRects, fitDecision, bandRuns, BOARD_SELECTOR, FRAME_ID, frameHole, cellsName, cornerBox, cornerName, cellMiddle, penSpot, cellsTouching, pairedReach, r1c1For, labelledRangeIn, rangeOfCells, numberingOf, cellAtPoint } from './labels.js'
-import { RUN_CLASS, darkFrame, fixedNumbers, highlightFill, shownHighlight, buildCss, BUTTON_NAME, BUTTON, MENU, ARROW, MENU_SIZE_ID, ROW_CLASS, sizeRow, MENU_SLIDER_ROW, colorRow, frameRow, renderMenu, buttonLabel, ICON_INK_VAR, ICON_INK, ICON_INK_ON_DARK, iconHtml, DIALOG_ID, DIALOG_CSS } from './look.js'
+import { FRAMED_CLASS, RUN_CLASS, darkFrame, fixedNumbers, highlightFill, shownHighlight, buildCss, BUTTON_NAME, BUTTON, MENU, ARROW, MENU_SIZE_ID, ROW_CLASS, sizeRow, MENU_SLIDER_ROW, colorRow, frameRow, renderMenu, buttonLabel, ICON_INK_VAR, ICON_INK, ICON_INK_ON_DARK, iconHtml, DIALOG_ID, DIALOG_CSS } from './look.js'
 import { GRID_LABELS_BAND_CLASS, GRID_LABELS_NAME_CLASS } from '../../lib/grid-labels-marks.js'
 import { SCRIPT_NAME, CLASS_PREFIX, STYLE_ID, GROUP_ID, R1C1_ROW_ATTR, R1C1_COL_ATTR, SVG_NS } from './names.js'
-import { loadPick, savePick, forgetPick, loadLabelledRange, saveLabelledRange, forgetLabelledRange, QUIET_COLOR, chosenHex, sidesOn, SETTING_ROWS, OPTION_NAMES, DEFAULT_SETTINGS, readSettings, saveSettings, READERS, upgradeSaved, upgradedSides, copiedSettings } from './saved.js'
+import { loadPick, savePick, forgetPick, loadLabelledRange, saveLabelledRange, forgetLabelledRange, QUIET_COLOR, chosenHex, sidesOn, SETTING_ROWS, OPTION_NAMES, DEFAULT_SETTINGS, readSettings, saveChangedSettings, READERS, upgradeSaved, upgradedSides, copiedSettings } from './saved.js'
 /** @typedef {import('./labels.js').Cell} Cell */
 /** @typedef {import('./labels.js').Rect} Rect */
 /** @typedef {import('./labels.js').Band} Band */
@@ -41,6 +41,7 @@ export function runPage (guard, { version: scriptVersion, skips }) {
   const removeLabels = () => {
     document.getElementById(GROUP_ID)?.remove()
     document.getElementById(FRAME_ID)?.remove()
+    document.querySelector(BOARD_SELECTOR)?.classList.remove(FRAMED_CLASS)
     document.getElementById(STYLE_ID)?.remove()
     // The next draw measures against a board fitted without labels.
     drawnExtent = undefined
@@ -63,7 +64,9 @@ export function runPage (guard, { version: scriptVersion, skips }) {
    */
   function drawFrame (svg, hole) {
     document.getElementById(FRAME_ID)?.remove()
-    if (!darkFrame(settings, darkPage())) return
+    const framed = darkFrame(settings, darkPage())
+    svg.classList.toggle(FRAMED_CLASS, framed)
+    if (!framed) return
     const frame = document.createElementNS(SVG_NS, 'rect')
     frame.id = FRAME_ID
     for (const [name, value] of Object.entries(hole)) frame.setAttribute(name, String(value))
@@ -83,7 +86,9 @@ export function runPage (guard, { version: scriptVersion, skips }) {
     drawnLabels = sideLabels({ rows, cols }, counted, labelling)
     const svg = renderer.getElem()
     const group = labelGroup(svg)
-    const reach = pairedReach(drawnBoxes(svg), { rows, cols }, renderer.constructor.CellSize)
+    // A load in the tab empties the board and fits it with no labels (#2042), so a group with nothing in it is a board fitted around none: the extent drawn last no longer holds.
+    if (group.childElementCount === 0) drawnExtent = undefined
+    const reach = pairedReach(drawnBoxes(svg, { rows, cols }, renderer.constructor.CellSize), { rows, cols }, renderer.constructor.CellSize)
     // A label in the group takes the group's font rule, which is what the ink is measured in.
     const probe = document.createElementNS(SVG_NS, 'text')
     group.replaceChildren(probe)
@@ -483,17 +488,23 @@ export function runPage (guard, { version: scriptVersion, skips }) {
   // applies as soon as a dark one is picked.
   /** @param {boolean} hasDarkPage */
   const dialogBody = (hasDarkPage) => sizeRow(SIZE_ID, 'Size') + colorRow(COLOR_ID, 'color', 'Number color', 'Default color') + checkbox('bold', OPTION_NAMES.bold) + (hasDarkPage ? frameRow(FRAME_SELECT_ID) : '') +
-    colorRow(BAND_COLOR_ID, 'band', 'Band color', 'Default color') + checkbox('highlight', OPTION_NAMES.highlight) + colorRow(HIGHLIGHT_COLOR_ID, 'highlightColor', 'Highlight color', 'Default color', 'Band tint is a faint shade over the strip the numbers are on, the band.') +
+    colorRow(BAND_COLOR_ID, 'band', 'Band color', 'Default color') + checkbox('highlight', OPTION_NAMES.highlight) + colorRow(HIGHLIGHT_COLOR_ID, 'highlightColor', 'Highlight color', 'Default color', 'Band tint shades the strip behind the numbers.') +
     checkbox('nameSelected', OPTION_NAMES.nameSelected) + checkbox('letters', OPTION_NAMES.letters, 'Rows and columns before 1 read A, B instead of -1, 0. A lone 0 stays 0.')
 
-  /** @param {Settings} next */
-  function saveAndApply (next) {
-    saveSettings(savedStore, next)
+  // Only what changed in this tab is written, so a setting another tab saved since this one read them is not put back.
+  /**
+   * @param {Settings} next
+   * @param {Set<string>} [forced] settings written whether changed or not
+   */
+  function saveAndApply (next, forced) {
+    saveChangedSettings(savedStore, next, savedSettings, forced)
     applySettings(next)
   }
 
   function openDialog () {
     const draft = { ...savedSettings }
+    // Restore defaults sets every setting the dialog shows, so a Save writes them all.
+    const restored = new Set()
     const body = showSettingsDialog(dialogs, {
       prefix: CLASS_PREFIX,
       name: SCRIPT_NAME,
@@ -503,18 +514,18 @@ export function runPage (guard, { version: scriptVersion, skips }) {
       bodyId: DIALOG_ID,
       styleId: DIALOG_STYLE_ID,
       css: DIALOG_CSS,
-      changed: () => changedRows(SETTING_ROWS, draft, savedSettings).length > 0,
+      changed: () => changedRows(SETTING_ROWS, draft, savedSettings).length > 0 || restored.size > 0,
       onClosed: restoreSaved,
       snapshot: snapshotSave,
       feature: settingsEntry,
-      save: () => saveAndApply({ ...draft }),
+      save: () => saveAndApply({ ...draft }, restored),
       copyPaste: {
         copied: () => saved.runInDialog(() => copiedSettings(savedStore)),
         readers: READERS,
         upgrade: upgradedSides,
         apply: (values) => {
           const pasted = withPasted(SETTING_ROWS, savedSettings, values)
-          saveAndApply(pasted)
+          saveAndApply(pasted, pastedNames(SETTING_ROWS, values))
           SETTING_ROWS.filter((row) => row.key in values).forEach((row) => {
             draft[row.name] = pasted[row.name]
             drawDraft[row.name]?.()
@@ -525,6 +536,7 @@ export function runPage (guard, { version: scriptVersion, skips }) {
       restore: () => {
         SETTING_ROWS.forEach((row) => {
           draft[row.name] = DEFAULT_SETTINGS[row.name]
+          restored.add(row.name)
           drawDraft[row.name]?.()
         })
         previewDraft()
@@ -760,6 +772,10 @@ export function runPage (guard, { version: scriptVersion, skips }) {
       // Every puzzle load, a change in the tab included, ends with `progressloaded`, after SudokuPad's `clearAllLayers` has emptied the
       // group (docs/research/sudokupad-row-col-labels.md), with saved progress or none.
       app.puzzle.on('progressloaded', labels.bind(draw))
+      // A Restart and a Screenshot's Blank Puzzle send `start` and no `progressloaded`. SudokuPad's emoji replacement copies every non-empty `text` of the board at a
+      // `start` and puts the copies back by position at the next one, so a label drawn after the digits takes the place of a digit that has gone (SudokuPad's own
+      // fault, worked around here; #2041). Its handler runs first, so a draw in a microtask lays the labels over what it put back.
+      app.puzzle.on('start', labels.bind(() => queueMicrotask(labels.bind(draw))))
     })
     // A puzzle opened keeps its pick and its range among the newest 50.
     pick.run(() => app.puzzle.on('progressloaded', pick.bind(() => {

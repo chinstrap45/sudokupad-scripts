@@ -6,14 +6,14 @@ import { CLASS_PREFIX, FONT_BAR_ID } from './ids.js'
 import { LIMITS, limitFromBox, noLimits, readLimits, saveLimits, READERS, copiedSettings } from './limits.js'
 import { largestSize, rulesRoom, rulesWidth, autoFontPx, offsetFontPx, autoPaneFit, noRulesDrag, dragRulesBox, clampDrag, draggedPane, isLandscape } from './fit-math.js'
 import { rulesContainer, clearFit, fitRulesPane } from './fit-pane.js'
-import { SIZING_KEY_PREFIX, SIZING_INDEX_KEY, noSizing, loadSizing, openSizing, adoptSizings, saveSizing, stepSizing } from './sizing.js'
+import { SIZING_KEY_PREFIX, SIZING_INDEX_KEY, noSizing, loadSizing, openSizing, adoptSizings, saveSizing, savePart, stepSizing } from './sizing.js'
 import { watchCornerDrag, watchFontHold } from './pointer-drag.js'
 import { rulesPane, controlsColumn, showControls, takeOffFit, watchHover, STYLE, HOVER_CLASS } from './controls.js'
 import { resetSizeIn } from './limits-dialog.js'
 import { runPage, makeTrailing } from './session.js'
 
 // Keep equal to @version: GM_info is absent without Tampermonkey.
-const VERSION = '0.7.149'
+const VERSION = '0.7.159'
 // A plain string constant on its own line, which guardId matches.
 const SCRIPT_ID = 'auto-rules-resizer'
 const SCRIPT_NAME = 'Auto Rules Resizer'
@@ -75,6 +75,7 @@ export {
   draggedPane,
   loadSizing,
   saveSizing,
+  savePart,
   stepSizing,
   noSizing,
   SIZING_KEY_PREFIX,

@@ -62,6 +62,20 @@ const BOARD = puzzleData({
   underlays: [{ center: [7, 2], width: 0.8, height: 0.8, backgroundColor: '#cccccc', borderColor: '#cccccc', borderThickness: 1, text: '9', fontSize: 16, color: '#000000' }]
 })
 
+// Runs `read(document, arg)` on the page and again on SudokuPad's screenshot (PuzzleTools.puzzleToSvg), which is read in an iframe of its own,
+// so the page's rules do not reach it. `read` runs in the page: it uses nothing of this file's scope.
+const onPageAndScreenshot = (p, read, arg) => p.evaluate(async ({ source, arg }) => {
+  const readIn = (0, eval)(`(${source})`) // eslint-disable-line no-eval
+  const svg = await PuzzleTools.puzzleToSvg({ width: 800, height: 800, trim: false, showselection: false })
+  const frame = document.createElement('iframe')
+  frame.style.cssText = 'position: fixed; left: 0; top: 0; width: 800px; height: 800px;'
+  document.body.append(frame)
+  await new Promise((resolve) => { frame.onload = resolve; frame.srcdoc = `<!DOCTYPE html><html><body style="margin: 0">${svg}</body></html>` })
+  const screenshot = readIn(frame.contentDocument, arg)
+  frame.remove()
+  return { page: readIn(document, arg), screenshot }
+}, { source: read.toString(), arg })
+
 async function openBoard (board = BOARD) {
   const opened = await openWith(browser(), [])
   const { p } = opened
@@ -417,6 +431,7 @@ describe('Halo upkeep after an entry', { concurrency: false }, () => {
   })
   const fresh = (p, group) => p.evaluate((id) => [...document.querySelectorAll(`#ui-tweaks-halo-layer .ui-tweaks-halo > .${id} text`)].map((copy) => `${copy.textContent}:${copy.getAttribute('data-kept') ?? 'new'}`), group)
 
+  const COPIED = '#ui-tweaks-halo-layer .ui-tweaks-halo text'
   const order = (p) => p.evaluate(() => {
     const shown = new Set([...document.querySelectorAll('#ui-tweaks-halo-layer .ui-tweaks-halo > .cell-values text')].map((t) => t.textContent))
     return [[...document.querySelectorAll('#cell-values text')].map((t) => t.textContent).filter((t) => shown.has(t)), [...document.querySelectorAll('#ui-tweaks-halo-layer .ui-tweaks-halo > .cell-values text')].map((t) => t.textContent)]
@@ -475,6 +490,34 @@ describe('Halo upkeep after an entry', { concurrency: false }, () => {
     // A rule scoped to a group does not reach a copy by its class, under the layer or over it.
     const givens = await p.evaluate(() => ['.ui-tweaks-halo', '.ui-tweaks-halo-top'].map((layer) => window.getComputedStyle(document.querySelector(`#ui-tweaks-halo-layer > ${layer} > .cell-givens text`)).fontSize))
     assert.deepEqual(givens, ['40px', '40px'])
+    assert.deepEqual(errors, [])
+    await context.close()
+  })
+
+  it('a picture of the board leaves the copies the same nodes, and a style or root style that stays makes them again', async () => {
+    const { context, p, errors } = await openBoard()
+    await choose(p, '8 px')
+    const kept = async (change) => {
+      await p.evaluate((selector) => document.querySelectorAll(selector).forEach((copy) => copy.setAttribute('data-kept', '')), COPIED)
+      await change()
+      // A frame later the halo's observers have run.
+      await p.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => resolve(undefined))))
+      return p.locator(`${COPIED}[data-kept]`).count()
+    }
+    const size = () => p.locator(COPIED).first().evaluate((copy) => window.getComputedStyle(copy).fontSize)
+    const all = await p.locator(COPIED).count()
+    assert.ok(all > 0)
+    assert.equal(await kept(() => p.evaluate(async () => { await PuzzleTools.puzzleToSvg({ width: 100, height: 100 }) })), all)
+    assert.equal(await kept(() => p.evaluate(() => { document.querySelector('#svgrenderer').setAttribute('style', 'letter-spacing: 1px') })), 0)
+    assert.equal(await kept(() => p.evaluate(() => {
+      const style = document.createElement('style')
+      style.id = 'stays'
+      style.textContent = '#svgrenderer text { font-size: 40px !important; }'
+      document.querySelector('#svgrenderer defs').prepend(style)
+    })), 0)
+    assert.equal(await size(), '40px')
+    assert.equal(await kept(() => p.evaluate(() => document.querySelector('#stays').remove())), 0)
+    assert.notEqual(await size(), '40px')
     assert.deepEqual(errors, [])
     await context.close()
   })
@@ -807,6 +850,20 @@ describe('Digit size', { concurrency: false }, () => {
     assert.deepEqual(fonts, ['53px', '53px'])
   })
 
+  // SudokuPad's Screenshot and the map copy only a rule whose text starts with a cell class (#2033). A cell is 64 units wide on the board and in the
+  // screenshot alike, so the same font size in units is the same share of a cell.
+  it('130% grows givens and entered digits in SudokuPad\'s screenshot to the board\'s share of a cell', async () => {
+    await openScriptDialog(p, 'UI Tweaks', DIALOG)
+    await slideTo(p, DIGIT, '130%')
+    await closeDialogWith(p, 'Save', DIALOG)
+    const { page, screenshot } = await onPageAndScreenshot(p, (doc) => ['#cell-givens text', '#cell-values text'].map((text) => {
+      const el = doc.querySelector(text)
+      return el && parseFloat(doc.defaultView.getComputedStyle(el).fontSize)
+    }))
+    assert.deepEqual(page.map((font) => Math.round(font * 10)), [624, 624], `the board's givens and entered digits: ${page}`)
+    assert.deepEqual(screenshot.map((font) => Math.round(font * 10)), [624, 624], `the screenshot's givens and entered digits: ${screenshot}`)
+  })
+
   it('dragging the slider shows each step on the board and the sample at once, the readout follows, and Cancel puts the saved size back', async () => {
     const saved = (await digitFonts()).filter((f) => f !== null)
     await openScriptDialog(p, 'UI Tweaks', DIALOG)
@@ -946,25 +1003,14 @@ describe('The sample board in Board text, with no reload between checks', { conc
   it('no page error', () => { assert.deepEqual(errors, []) })
 })
 
-// SudokuPad's Screenshot copies only some of the page's rules (docs/research/sudokupad-screenshot-tool.md), Large digits' and Digit size's not among them,
+// SudokuPad's Screenshot copies only some of the page's rules (docs/research/sudokupad-screenshot-tool.md), Large digits' not among them (Digit size's is, since #2033),
 // so a copy has to take its place and size from the same rules as its text.
 describe('Each halo copy lies on its text, on the board and in SudokuPad\'s screenshot', { concurrency: false }, () => {
   const layersOf = (id) => id === 'cell-givens' || !CELL_GROUPS.includes(id) ? ['ui-tweaks-halo', 'ui-tweaks-halo-top'] : ['ui-tweaks-halo']
-  // The screenshot is read in an iframe of its own, so the page's rules do not reach it.
-  const boxes = (p) => p.evaluate(async (groups) => {
-    const read = (doc) => groups.flatMap(([id, layers]) => layers.map((layer) => {
-      const box = (el) => { const { x, y, width, height } = /** @type {any} */ (window).__shapeBox(el); return [x, y, width, height] }
-      return { what: `${layer} ${id}`, texts: [...doc.querySelectorAll(`#${id} text`)].map(box), copies: [...doc.querySelectorAll(`#ui-tweaks-halo-layer > .${layer} > .${id} text`)].map(box) }
-    }))
-    const svg = await PuzzleTools.puzzleToSvg({ width: 800, height: 800, trim: false, showselection: false })
-    const frame = document.createElement('iframe')
-    frame.style.cssText = 'position: fixed; left: 0; top: 0; width: 800px; height: 800px;'
-    document.body.append(frame)
-    await new Promise((resolve) => { frame.onload = resolve; frame.srcdoc = `<!DOCTYPE html><html><body style="margin: 0">${svg}</body></html>` })
-    const screenshot = read(frame.contentDocument)
-    frame.remove()
-    return { page: read(document), screenshot }
-  }, [...CELL_GROUPS, 'cages', 'overlay', 'underlay'].map((id) => [id, layersOf(id)]))
+  const boxes = (p) => onPageAndScreenshot(p, (doc, groups) => groups.flatMap(([id, layers]) => layers.map((layer) => {
+    const box = (el) => { const { x, y, width, height } = /** @type {any} */ (window).__shapeBox(el); return [x, y, width, height] }
+    return { what: `${layer} ${id}`, texts: [...doc.querySelectorAll(`#${id} text`)].map(box), copies: [...doc.querySelectorAll(`#ui-tweaks-halo-layer > .${layer} > .${id} text`)].map(box) }
+  })), [...CELL_GROUPS, 'cages', 'overlay', 'underlay'].map((id) => [id, layersOf(id)]))
 
   function assertOnTheirTexts (read) {
     const off = []

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Large Puzzle Tools
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.1.31
+// @version      0.1.38
 // @author       ChinStrap
 // @description  Turns on SudokuPad's Test Large Puzzle UI, keeps the board in place while it is not zoomed in, and shows a small map of the board while it is.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/large-puzzle-tools.html
@@ -80,6 +80,21 @@ var __exports = (() => {
     turnsOnNow: () => turnsOnNow
   });
 
+  // lib/basics.js
+  var isPlainObject = (value) => Boolean(value) && typeof value === "object" && !Array.isArray(value);
+  var PRIMARY_BUTTON = 0;
+  var DIALOG_PURPLE = "#6b3fa0";
+  var MIN_TARGET_PX = 24;
+  function writeStyle(id, css, doc = document) {
+    let style = doc.getElementById(id);
+    if (!style) {
+      style = doc.createElement("style");
+      style.id = id;
+      doc.head.appendChild(style);
+    }
+    if (style.textContent !== css) style.textContent = css;
+  }
+
   // lib/separate-copy.js
   var NOTE_KEY = "puzzle-megapack-parts";
   var PARTS_ATTRIBUTE = "data-megapack-parts";
@@ -149,11 +164,24 @@ var __exports = (() => {
   function inBrowser(start) {
     if (typeof document !== "undefined") start();
   }
-  function onSudokuPad(start) {
+  var NO_SNOW_STYLE_ID = "sudokupad-scripts-no-snow";
+  function turnSnowOff() {
+    try {
+      writeStyle(NO_SNOW_STYLE_ID, "#seasonal-snowtoggle { display: none !important; }");
+      Framework.features?.seasonal?.removeSnow();
+    } catch (error) {
+      console.warn("sudokupad-scripts: snow not turned off because SudokuPad changed:", error);
+    }
+  }
+  function onSudokuPad(start, { keepSnow = false } = {}) {
+    const begin = () => {
+      if (!keepSnow) turnSnowOff();
+      return start();
+    };
     inBrowser(() => {
-      if (typeof Framework !== "undefined") return start();
+      if (typeof Framework !== "undefined") return begin();
       document.addEventListener("DOMContentLoaded", () => {
-        if (typeof Framework !== "undefined") start();
+        if (typeof Framework !== "undefined") begin();
       }, { once: true });
     });
   }
@@ -576,21 +604,6 @@ ${stack}`;
     return { features: guarded, get off() {
       return reasons.map((reason) => reason.label);
     }, offNote, onOff, probe, start, catchStartup, storeFor, dialogsFor };
-  }
-
-  // lib/basics.js
-  var isPlainObject = (value) => Boolean(value) && typeof value === "object" && !Array.isArray(value);
-  var PRIMARY_BUTTON = 0;
-  var DIALOG_PURPLE = "#6b3fa0";
-  var MIN_TARGET_PX = 24;
-  function writeStyle(id, css, doc = document) {
-    let style = doc.getElementById(id);
-    if (!style) {
-      style = doc.createElement("style");
-      style.id = id;
-      doc.head.appendChild(style);
-    }
-    if (style.textContent !== css) style.textContent = css;
   }
 
   // lib/press-end.js
@@ -1184,9 +1197,10 @@ ${stack}`;
   var saveTable = (store, rows, values) => rows.forEach((row) => saveRow(store, row, values[row.name]));
 
   // lib/dialog-rows.js
-  var switchRow = (prefix, { id, label, hint }) => `<label class="${prefix}option"><input type="checkbox" class="${SWITCH_CLASS}" data-option="${id}"><span>${label}<small>${hint}</small></span></label>`;
-  var rangeRow = (prefix, { name, label, hint, range: { min, max, step }, star = false }) => `<div class="${prefix}option"><label class="${prefix}choice"><span>${label}${star ? " *" : ""}</span><input type="range" class="${prefix}range" data-option="${name}" min="${min}" max="${max}" step="${step}"><output data-readout="${name}"></output></label><small>${hint}</small></div>`;
-  var choiceRow = (prefix, name, label, hint, choices) => `<div class="${prefix}option"><label class="${prefix}choice"><span>${label}</span><select data-option="${name}">${choices.map(([value, text]) => `<option value="${value}">${text}</option>`).join("")}</select><span></span></label><small>${hint}</small></div>`;
+  var small = (hint) => hint ? `<small>${hint}</small>` : "";
+  var switchRow = (prefix, { id, label, hint }) => `<label class="${prefix}option"><input type="checkbox" class="${SWITCH_CLASS}" data-option="${id}"><span>${label}${small(hint)}</span></label>`;
+  var rangeRow = (prefix, { name, label, hint, range: { min, max, step }, star = false }) => `<div class="${prefix}option"><label class="${prefix}choice"><span>${label}${star ? " *" : ""}</span><input type="range" class="${prefix}range" data-option="${name}" min="${min}" max="${max}" step="${step}"><output data-readout="${name}"></output></label>${small(hint)}</div>`;
+  var choiceRow = (prefix, name, label, choices) => `<div class="${prefix}option"><label class="${prefix}choice"><span>${label}</span><select data-option="${name}">${choices.map(([value, text]) => `<option value="${value}">${text}</option>`).join("")}</select><span></span></label></div>`;
   var rowRules = (editor, prefix) => [
     `${editor} .${prefix}option { margin: 6px 0; }`,
     `${editor} .${prefix}choice { display: grid; grid-template-columns: 10em 1fr 4em; align-items: center; gap: 12px; }`,
@@ -1353,7 +1367,7 @@ ${stack}`;
   var DIALOG_CSS = [`#${DIALOG_ID} p { margin: 6px 0; }`, ...rowRules(`#${DIALOG_ID}`, CLASS_PREFIX)].join("\n");
   var CORNER_LABELS = { "bottom-left": "Bottom left", "bottom-right": "Bottom right", "top-left": "Top left", "top-right": "Top right" };
   var SWITCHES = [SPEED_FIXES, MINIMAP];
-  var BODY = `<p ${NOTE_ATTRIBUTE}></p>` + switchRow(CLASS_PREFIX, { id: SPEED_FIXES, label: "Speed fixes", hint: "Speeds up a very large puzzle where SudokuPad is slow: a puzzle with a lot of saved progress opens in seconds, and the checks after each digit or mark are quick. The conflicts shown are the same. Off, SudokuPad does its own work." }) + switchRow(CLASS_PREFIX, { id: MINIMAP, label: "Minimap when zoomed in", hint: "With SudokuPad's Test Large Puzzle UI on and the board zoomed in, a small picture of the whole board sits in a corner of the window, with a box round the part on screen. Press it to move the board there." }) + choiceRow(CLASS_PREFIX, MINIMAP_CORNER, "Corner", "The map sits in this corner of the window. The top corners are below the top bar.", MINIMAP_CORNERS.map((corner) => [corner, CORNER_LABELS[corner]])) + rangeRow(CLASS_PREFIX, { name: MINIMAP_SIZE, label: "Minimap size", hint: "The map's longer side, in px. It shrinks to fit a small window.", range: MINIMAP_SIZE_RANGE });
+  var BODY = `<p ${NOTE_ATTRIBUTE}></p>` + switchRow(CLASS_PREFIX, { id: SPEED_FIXES, label: "Speed fixes", hint: "Very large puzzles open and check faster." }) + switchRow(CLASS_PREFIX, { id: MINIMAP, label: "Minimap when zoomed in", hint: "Shows the whole board. Press it to move there." }) + choiceRow(CLASS_PREFIX, MINIMAP_CORNER, "Corner", MINIMAP_CORNERS.map((corner) => [corner, CORNER_LABELS[corner]])) + rangeRow(CLASS_PREFIX, { name: MINIMAP_SIZE, label: "Minimap size", hint: "It shrinks to fit a small window.", range: MINIMAP_SIZE_RANGE });
   function createDialog({ guard, script, dialogs, entry, saved, store, setting, largePuzzleOn, options, applyOptions }) {
     const snapshot = () => snapshotStore(store, tableKeys(OPTION_ROWS), () => {
       const was = options();
@@ -1537,6 +1551,33 @@ ${stack}`;
     });
   }
 
+  // src/large-puzzle-tools/quick-text.js
+  var usesMeasurement = (options) => Boolean(options?.maxWidth || options?.backgroundColor);
+  var emptyBox = () => ({ x: 0, y: 0, width: 0, height: 0 });
+  function skipMeasurements(guarded, renderer, isOn) {
+    let skipping = false;
+    let text = null;
+    guarded.wrap(renderer, "renderPart", (stock, options, ...rest) => {
+      const part = stock(options, ...rest);
+      if (skipping && options.type === "text") {
+        part.getBBox = emptyBox;
+        text = part;
+      }
+      return part;
+    });
+    guarded.wrap(renderer, "renderText", (stock, options, ...rest) => {
+      if (!isOn() || usesMeasurement(options)) return stock(options, ...rest);
+      skipping = true;
+      try {
+        return stock(options, ...rest);
+      } finally {
+        skipping = false;
+        if (text) delete text.getBBox;
+        text = null;
+      }
+    });
+  }
+
   // lib/grid-labels-marks.js
   var GRID_LABELS_GROUP_ID = "adjustable-grid-labels";
   var GRID_LABELS_FRAME_ID = `${GRID_LABELS_GROUP_ID}-frame`;
@@ -1565,7 +1606,7 @@ ${stack}`;
   // src/large-puzzle-tools/minimap.js
   var MINIMAP_ID = `${CLASS_PREFIX}minimap`;
   var MINIMAP_STYLE_ID = `${MINIMAP_ID}-style`;
-  var REDRAW_WAIT_MS = 0;
+  var REDRAW_WAIT_MS = 500;
   var SVG_REQUEST_PX = 96;
   var SCAN_CELL_PX = 8;
   var MAP_Z_INDEX = 20;
@@ -1597,6 +1638,7 @@ ${stack}`;
     let timer = null;
     let running = false;
     let again = false;
+    let atOnce = false;
     let held = null;
     let warned = false;
     let pictureStyle = "";
@@ -1646,6 +1688,7 @@ ${stack}`;
       return true;
     }
     async function redraw() {
+      timer = null;
       if (running) {
         again = true;
         return;
@@ -1653,6 +1696,7 @@ ${stack}`;
       running = true;
       try {
         if (!shown) return;
+        atOnce = false;
         let drawn = false;
         try {
           drawn = await drawPicture();
@@ -1664,18 +1708,22 @@ ${stack}`;
         moveBox();
       } finally {
         running = false;
-        if (again) {
-          again = false;
+        if (again && timer === null) {
+          atOnce = true;
           schedule();
         }
+        again = false;
       }
     }
     function schedule() {
       clearTimeout(timer);
-      timer = setTimeout(feature.bind(redraw), REDRAW_WAIT_MS);
+      timer = setTimeout(feature.bind(redraw), atOnce ? 0 : REDRAW_WAIT_MS);
     }
     function moveBox() {
-      if (placeMap()) schedule();
+      if (placeMap()) {
+        atOnce = true;
+        schedule();
+      }
       const view = boardSvg().viewBox.baseVal;
       const geometry = { svgRect: rectOf(boardSvg()), viewBox: { x: view.x, y: view.y, width: view.width, height: view.height }, frame: currentFrame(), size };
       held = { geometry, pan: [...largePuzzle().panPos] };
@@ -1730,6 +1778,7 @@ ${stack}`;
           shown = true;
           root.hidden = false;
           watcher.observe(boardSvg(), { subtree: true, attributes: true, childList: true, characterData: true });
+          atOnce = true;
           schedule();
         }
         moveBox();
@@ -2167,7 +2216,7 @@ ${stack}`;
   var SETTINGS_POLL_MS = 100;
   var SETTINGS_WAIT_MS = 1e4;
   function runPage(guard, script) {
-    const { firstRun, boardLock, fastReopen, quickChecks, markTiles, minimap, saved, settings: settingsEntry } = guard.features;
+    const { firstRun, boardLock, fastReopen, quickChecks, quickText, markTiles, minimap, saved, settings: settingsEntry } = guard.features;
     const marker = guard.storeFor(firstRun);
     const savedStore = guard.storeFor(saved);
     const dialogs = guard.dialogsFor(settingsEntry);
@@ -2219,6 +2268,7 @@ ${stack}`;
         });
         wrapChecks(quickChecks, Checker, Framework.app.puzzle, quick, () => options[SPEED_FIXES]);
       });
+      quickText.whenPresent(() => skipMeasurements(quickText, SvgRenderer.prototype, () => options[SPEED_FIXES]));
       markTiles.whenPresent(() => {
         updateTiles = tiles.refresh;
         tiles.start();
@@ -2239,7 +2289,7 @@ ${stack}`;
   }
 
   // src/large-puzzle-tools/large-puzzle-tools.js
-  var VERSION = "0.1.31";
+  var VERSION = "0.1.38";
   var pageSkips = {};
   var FEATURES = {
     saved: { label: "saved options", needs: { "Framework.getData": "function", "Framework.setData": "function", "Framework.removeData": "function" } },
@@ -2281,6 +2331,11 @@ ${stack}`;
         "Framework.app.puzzle.hasSolution": "function",
         "Framework.app.puzzle.getMinMaxRC": "function"
       }
+    },
+    quickText: {
+      label: "quick text",
+      late: true,
+      needs: { "SvgRenderer.prototype.renderText": "function", "SvgRenderer.prototype.renderPart": "function" }
     },
     markTiles: {
       label: "mark tiles",

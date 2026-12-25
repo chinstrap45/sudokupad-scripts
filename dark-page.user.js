@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Dark Page
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.7.136
+// @version      0.7.140
 // @author       ChinStrap
 // @description  Makes the page around the puzzle black, or any color you pick. The board keeps its colors, unlike in SudokuPad's dark mode.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/dark-page.html
@@ -41,6 +41,7 @@ var __exports = (() => {
   // src/dark-page/dark-page.js
   var dark_page_exports = {};
   __export(dark_page_exports, {
+    BOARD_CLASS: () => BOARD_CLASS,
     BOARD_ID: () => BOARD_ID,
     CHIP_BUTTON_ID: () => CHIP_BUTTON_ID,
     DATA_KEY: () => DATA_KEY,
@@ -61,6 +62,20 @@ var __exports = (() => {
     readPageColor: () => readPageColor,
     swatchIndexOf: () => swatchIndexOf
   });
+
+  // lib/basics.js
+  var isPlainObject = (value) => Boolean(value) && typeof value === "object" && !Array.isArray(value);
+  var DIALOG_PURPLE = "#6b3fa0";
+  var MIN_TARGET_PX = 24;
+  function writeStyle(id, css, doc = document) {
+    let style = doc.getElementById(id);
+    if (!style) {
+      style = doc.createElement("style");
+      style.id = id;
+      doc.head.appendChild(style);
+    }
+    if (style.textContent !== css) style.textContent = css;
+  }
 
   // lib/separate-copy.js
   var NOTE_KEY = "puzzle-megapack-parts";
@@ -131,11 +146,24 @@ var __exports = (() => {
   function inBrowser(start) {
     if (typeof document !== "undefined") start();
   }
-  function onSudokuPad(start) {
+  var NO_SNOW_STYLE_ID = "sudokupad-scripts-no-snow";
+  function turnSnowOff() {
+    try {
+      writeStyle(NO_SNOW_STYLE_ID, "#seasonal-snowtoggle { display: none !important; }");
+      Framework.features?.seasonal?.removeSnow();
+    } catch (error) {
+      console.warn("sudokupad-scripts: snow not turned off because SudokuPad changed:", error);
+    }
+  }
+  function onSudokuPad(start, { keepSnow = false } = {}) {
+    const begin = () => {
+      if (!keepSnow) turnSnowOff();
+      return start();
+    };
     inBrowser(() => {
-      if (typeof Framework !== "undefined") return start();
+      if (typeof Framework !== "undefined") return begin();
       document.addEventListener("DOMContentLoaded", () => {
-        if (typeof Framework !== "undefined") start();
+        if (typeof Framework !== "undefined") begin();
       }, { once: true });
     });
   }
@@ -563,20 +591,6 @@ ${stack}`;
     return { features: guarded, get off() {
       return reasons.map((reason) => reason.label);
     }, offNote, onOff, probe, start, catchStartup, storeFor, dialogsFor };
-  }
-
-  // lib/basics.js
-  var isPlainObject = (value) => Boolean(value) && typeof value === "object" && !Array.isArray(value);
-  var DIALOG_PURPLE = "#6b3fa0";
-  var MIN_TARGET_PX = 24;
-  function writeStyle(id, css, doc = document) {
-    let style = doc.getElementById(id);
-    if (!style) {
-      style = doc.createElement("style");
-      style.id = id;
-      doc.head.appendChild(style);
-    }
-    if (style.textContent !== css) style.textContent = css;
   }
 
   // lib/press-end.js
@@ -1228,7 +1242,8 @@ ${stack}`;
   var CLASS_PREFIX = "dark-page-";
   var STYLE_ID = `${CLASS_PREFIX}style`;
   var BOARD_ID = "svgrenderer";
-  var PAGE = `body:has(#${BOARD_ID})`;
+  var BOARD_CLASS = `${CLASS_PREFIX}board`;
+  var PAGE = `:where(.${BOARD_CLASS}) body:not(#${CLASS_PREFIX}none)`;
   var BUTTON_BG = "#2a2a2a";
   var BUTTON_ACCENT = "#d2a8f0";
   var BUTTON_BORDER = "#4a4a4a";
@@ -1399,11 +1414,14 @@ ${stack}`;
         attach();
       }).observe(document, { childList: true });
     }
-    if (document.readyState === "loading") {
+    const markPageIfBoard = () => {
+      if (!document.getElementById(BOARD_ID)) return false;
+      document.documentElement.classList.add(BOARD_CLASS);
+      return true;
+    };
+    if (!markPageIfBoard() && document.readyState === "loading") {
       const boardWatch = new window.MutationObserver(() => {
-        if (!document.getElementById(BOARD_ID)) return;
-        boardWatch.disconnect();
-        style.textContent = buildCss(pageColor);
+        if (markPageIfBoard()) boardWatch.disconnect();
       });
       boardWatch.observe(document, { childList: true, subtree: true });
       document.addEventListener("DOMContentLoaded", () => boardWatch.disconnect());
@@ -1441,7 +1459,7 @@ ${stack}`;
   }
 
   // src/dark-page/dark-page.js
-  var VERSION = "0.7.136";
+  var VERSION = "0.7.140";
   var SCRIPT_ID = "dark-page";
   var SCRIPT_NAME = "Dark Page";
   var FEATURES = {

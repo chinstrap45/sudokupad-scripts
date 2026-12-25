@@ -1,15 +1,15 @@
-import { savedBoolean, tableDefaults, readTable, copiedTable, pasteReaders, withPasted, saveTable } from '../../lib/settings-table.js'
+import { savedBoolean, tableDefaults, readTable, copiedTable, pasteReaders, withPasted, saveTable, saveChangedTable } from '../../lib/settings-table.js'
 
 // Each option's saved boolean is kept under its own key, which is also its name in Copy settings.
 /** @typedef {ReturnType<typeof tableDefaults>} Options the options by name: each one's value is a boolean, a number or a corner name, by its row */
 
 export const OPTIONS = [
-  { id: 'tab', key: 'UiTweaks_tab', label: 'Tab never switches to letters', hint: 'The button and / still switch. Alt, Shift and Alt+Tab leave the pad as it was.', default: true },
-  { id: 'buttonOnly', key: 'UiTweaks_buttonOnly', label: 'Only the letter button switches to letters', hint: 'No key turns letters on, / still turns them off, and puzzles open on digits.', default: false },
-  { id: 'hideSelect', key: 'UiTweaks_hideSelect', label: 'Hide the Select button', hint: 'The other buttons in the row close up.', default: false },
-  { id: 'wrapButtons', key: 'UiTweaks_wrapButtons', label: 'Wrap buttons', hint: 'The bottom row of tool buttons wraps onto a second line after five. It has no effect with Auto Color Cells or Adjustable Grid Labels installed, which already wrap it.', default: false },
-  { id: 'rightDrag', key: 'UiTweaks_rightDrag', label: 'Right-drag pans only when zoomed in', hint: 'With SudokuPad\'s Test Large Puzzle UI on, a right-drag pans the board only after you zoom in, and zooming back out centers it again.', default: true },
-  { id: 'wheelMode', key: 'UiTweaks_wheelMode', label: 'Mouse wheel changes mode', hint: 'Over the board or the tool buttons, the wheel selects the next or previous tool button, wrapping round. With Test Large Puzzle UI on, Shift+wheel zooms the board instead.', default: false }
+  { id: 'tab', key: 'UiTweaks_tab', label: 'Tab never switches to letters', hint: 'The letter button and / still switch.', default: true },
+  { id: 'buttonOnly', key: 'UiTweaks_buttonOnly', label: 'Only the letter button switches to letters', hint: 'Puzzles open on digits. / still turns letters off.', default: false },
+  { id: 'hideSelect', key: 'UiTweaks_hideSelect', label: 'Hide the Select button', hint: '', default: false },
+  { id: 'wrapButtons', key: 'UiTweaks_wrapButtons', label: 'Wrap buttons', hint: 'Puts the buttons after the fifth on a second line.', default: false },
+  { id: 'rightDrag', key: 'UiTweaks_rightDrag', label: 'Right-drag pans only when zoomed in', hint: 'Zooming back out centers the board.', default: true },
+  { id: 'wheelMode', key: 'UiTweaks_wheelMode', label: 'Mouse wheel changes mode', hint: 'Scroll over the board or the tool buttons. Shift+wheel zooms a large puzzle.', default: false }
 ]
 // The size rows are sliders: each range holds every step an earlier pulldown offered, so a saved value still reads as it is.
 /** @param {{ min: number, max: number, step: number }} range */
@@ -106,6 +106,15 @@ export const readOptions = (store) => readTable(OPTION_ROWS, store)
  * @param {Record<string, unknown>} options
  */
 export const saveOptions = (store, options) => saveTable(store, OPTION_ROWS, options)
+
+// A Save writes only the options changed in this tab, and those Restore defaults set, so an option another tab saved is left as it is.
+/**
+ * @param {Store} store
+ * @param {Record<string, unknown>} draft
+ * @param {Record<string, unknown>} current
+ * @param {Set<string>} [restored]
+ */
+export const saveChangedOptions = (store, draft, current, restored) => saveChangedTable(store, OPTION_ROWS, draft, current, restored)
 
 export const READERS = pasteReaders(OPTION_ROWS)
 

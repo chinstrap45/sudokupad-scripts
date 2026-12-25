@@ -7,7 +7,7 @@ import { RULES_MIN, RULES_CORNERS, isLandscape, dragRulesBox, noRulesDrag } from
 import { rulesContainer, fitRulesPane } from './fit-pane.js'
 import { noLimits, readLimits } from './limits.js'
 import { createLimitsDialog } from './limits-dialog.js'
-import { noSizing, openSizing, adoptSizings, saveSizing, stepSizing } from './sizing.js'
+import { noSizing, openSizing, adoptSizings, saveSizing, savePart, stepSizing } from './sizing.js'
 import { computedStyle, readingPlace, keepReadingPlace, paneScale, readableWidth } from './reading-place.js'
 import { FONT_BAR_GAP_PX, CORNER_PX, TEXT_CLASS, STYLE, rulesPane, controlsColumn, installFontBar, grayFontButtons, installCorner, watchHover, placeControls, showControls, takeOffFit } from './controls.js'
 
@@ -59,6 +59,8 @@ export function runPage (guard, script) {
   /** @type {{ puzzle: string | null, wanted: Sizing, applied: Sizing }} */
   let sizing = { puzzle: null, wanted: noSizing(), applied: noSizing() }
   let adopted = false
+  // Set by a pointer step of the A buttons (a key's step moves no pointer): the fit then leaves the bar under the pointer until the pointer leaves it, a resize or a new puzzle.
+  let barKept = false
   function currentSizing () {
     const puzzle = currentPuzzleKey()
     if (sizing.puzzle !== puzzle) {
@@ -85,17 +87,23 @@ export function runPage (guard, script) {
     stepSizing(sizingStore, now, part, change, fitPage, save)
   }
 
-  function saveCurrent () {
+  // `part` is the one the tab changed; none saves the whole sizing.
+  /** @param {keyof Sizing} [part] */
+  function saveCurrent (part) {
     const now = currentSizing()
-    saveSizing(sizingStore, now.puzzle, now.wanted)
+    if (part) savePart(sizingStore, now.puzzle, part, now.wanted)
+    else saveSizing(sizingStore, now.puzzle, now.wanted)
   }
 
-  /** @param {(wanted: Sizing) => Sizing} [restore] */
-  function restoreSizing (restore = noSizing) {
+  /**
+   * @param {(wanted: Sizing) => Sizing} [restore]
+   * @param {keyof Sizing} [part]
+   */
+  function restoreSizing (restore = noSizing, part) {
     const now = currentSizing()
     now.wanted = restore(now.wanted)
     fitPage()
-    saveCurrent()
+    saveCurrent(part)
   }
 
   /** @param {Sizing} wanted */
@@ -156,7 +164,7 @@ export function runPage (guard, script) {
       keepReadingPlace(rules, kept)
       rulesRefit.run(() => watchText(rules))
       showControls(Boolean(applied))
-      if (applied) placeControls(rules)
+      if (applied) placeControls(rules, barKept)
     })
     return fitted
   }
@@ -171,13 +179,13 @@ export function runPage (guard, script) {
       onPress: () => rulesFit.run(() => { pressed = { now: currentSizing(), box: currentSizing().wanted.box } }),
       onEnd: (/** @type {boolean} */ committed) => rulesFit.run(() => {
         const { now, box } = pressed
-        if (committed) saveSizing(sizingStore, now.puzzle, now.wanted)
+        if (committed) savePart(sizingStore, now.puzzle, 'box', now.wanted)
         else if (now.wanted.box !== box) {
           now.wanted = { ...now.wanted, box }
           fitPage()
         }
       }),
-      onReset: () => rulesFit.run(() => restoreSizing(withoutBox))
+      onReset: () => rulesFit.run(() => restoreSizing(withoutBox, 'box'))
     }
   }
 
@@ -206,18 +214,27 @@ export function runPage (guard, script) {
     writeStyle(`${ID}-style`, STYLE)
     // A hold fits on each step and saves once, when it ends, as a corner drag does.
     installFontBar(
-      (/** @type {number} */ step) => rulesFit.run(() => changeSizing('fontOffsetPx', (/** @type {number} */ px) => px + step, false)),
-      () => rulesFit.run(saveCurrent),
+      (/** @type {number} */ step) => rulesFit.run(() => {
+        barKept = true
+        changeSizing('fontOffsetPx', (/** @type {number} */ px) => px + step, false)
+      }),
+      () => rulesFit.run(() => saveCurrent('fontOffsetPx')),
       (/** @type {number} */ step) => rulesFit.run(() => changeSizing('fontOffsetPx', (/** @type {number} */ px) => px + step))
     )
     for (const corner of RULES_CORNERS) installCorner(corner, cornerHandlers(corner))
-    watchHover(document)
+    watchHover(document, () => {
+      if (!barKept) return
+      barKept = false
+      const rules = rulesPane()
+      if (rules) rulesFit.run(() => placeControls(rules))
+    })
     // SudokuPad calls resize on every layout: a new puzzle, a resize, a turn of the device. It scales the controls column to fit the
     // page as it measures it, so it measures with the fit off, or the taller pane would shrink the whole column.
     rulesRefit.run(() => rulesRefit.wrap(app, 'resize', (stock, ...args) => {
       const rules = rulesPane()
       const controls = controlsColumn()
       const kept = rules ? readingPlace(rules) : null
+      barKept = false
       if (rules && controls) takeOffFit(rules, controls)
       try {
         return stock(...args)

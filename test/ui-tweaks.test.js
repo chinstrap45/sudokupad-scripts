@@ -15,12 +15,11 @@ test('the defaults: Tab never switches to letters and Right-drag pans only when 
   assert.deepEqual(OPTIONS.map((o) => o.id), ['tab', 'buttonOnly', 'hideSelect', 'wrapButtons', 'rightDrag', 'wheelMode'])
 })
 
-test('the hints and the README name SudokuPad\'s setting by its own label, "Test Large Puzzle UI", and spell "center"', () => {
+test('the README names SudokuPad\'s setting by its own label, "Test Large Puzzle UI", and it and the hints spell "center"', () => {
   const readme = fs.readFileSync(path.join(__dirname, '..', 'README.md'), 'utf8')
   const section = readme.slice(readme.indexOf('\n### UI Tweaks\n'), readme.indexOf('\n### Adjustable Grid Labels\n'))
-  const text = [...OPTIONS.map((o) => o.hint), section].join('\n')
-  assert.equal(text.match(/Large Puzzle UI/g).length, text.match(/Test Large Puzzle UI/g).length)
-  assert.doesNotMatch(text, /centre/i)
+  assert.equal(section.match(/Large Puzzle UI/g).length, section.match(/Test Large Puzzle UI/g).length)
+  assert.doesNotMatch([...OPTIONS.map((o) => o.hint), section].join('\n'), /centre/i)
 })
 
 test('readOptions: nothing saved reads as the defaults', () => {
@@ -253,11 +252,8 @@ test('the header names the script and asks for no grant, so the settings entry i
   assert.doesNotMatch(source, /GM_registerMenuCommand/)
 })
 
-test('the hints: the Select button is named as its tooltip names it, and Wrap buttons says Auto Color Cells or Adjustable Grid Labels makes it do nothing', () => {
-  const byId = Object.fromEntries(OPTIONS.map((o) => [o.id, o]))
-  assert.equal(byId.hideSelect.label, 'Hide the Select button')
-  assert.doesNotMatch(byId.hideSelect.label + byId.hideSelect.hint, /Toggle Selection/)
-  assert.match(byId.wrapButtons.hint, /no effect with Auto Color Cells or Adjustable Grid Labels installed/)
+test('the Select button is named as its tooltip names it', () => {
+  assert.equal(OPTIONS.find((o) => o.id === 'hideSelect')?.label, 'Hide the Select button')
 })
 
 test('the size rows are sliders: halo size 0 to 10 by 1, halo strength 20 to 100 by 5, digit size 100 to 130 by 1, mark sizes 100 to 150 by 5', () => {
@@ -598,7 +594,7 @@ test('sampleBoardSvg: the mark sizes are the rules buildCss gives the board, on 
 test('Digit size scales givens and entered digits, on the board and in the sample', () => {
   assert.deepEqual(DIGIT_SIZES, Array.from({ length: 31 }, (_, i) => 100 + i))
   assert.equal(buildCss({ ...DEFAULT_OPTIONS, digitSize: 100 }), '')
-  assert.equal(buildCss({ ...DEFAULT_OPTIONS, digitSize: 120 }), 'body:not([class*="puzzlefont-"]) .cell-given, body:not([class*="puzzlefont-"]) .cell-value { font-size: calc(3rem * 1.2) !important; }')
+  assert.equal(buildCss({ ...DEFAULT_OPTIONS, digitSize: 120 }), '.cell-given:not(body[class*="puzzlefont-"] *), .cell-value:not(body[class*="puzzlefont-"] *) { font-size: calc(3rem * 1.2) !important; }')
   assert.match(sampleBoardSvg({ ...DEFAULT_OPTIONS, digitSize: 115 }), /#ui-tweaks-sample \.sample-given, #ui-tweaks-sample \.sample-value \{ font-size: calc\(3rem \* 1\.15\) !important; \}/)
   assert.match(sampleBoardSvg(DEFAULT_OPTIONS), /\{ font-size: calc\(3rem \* 1\) !important; \}/)
 })

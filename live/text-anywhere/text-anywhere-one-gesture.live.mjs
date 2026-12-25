@@ -168,8 +168,9 @@ describe('Text Anywhere runs one gesture at a time and sends one undo mark for e
     assert.equal(later, stopped, 'the held + stepped the size on under the erase')
   })
 
-  it('a hidden page stops a held arrow', async () => {
+  it('a hidden page stops a held arrow and sends the nudge\'s mark, which a closed tab would never release', async () => {
     await plantAndSelect()
+    const marks = await markCount()
     await p.keyboard.down('ArrowRight')
     await wait(100)
     await p.evaluate(() => {
@@ -177,6 +178,7 @@ describe('Text Anywhere runs one gesture at a time and sends one undo mark for e
       document.dispatchEvent(new window.Event('visibilitychange'))
     })
     await wait(100)
+    const sent = (await markCount()) - marks
     const stopped = (await noteMiddle())[0]
     // Nothing is to change over this wait.
     await wait(REPEAT_MS)
@@ -184,6 +186,7 @@ describe('Text Anywhere runs one gesture at a time and sends one undo mark for e
     await p.evaluate(() => { Reflect.deleteProperty(document, 'visibilityState') })
     await p.keyboard.up('ArrowRight')
     assert.equal(later, stopped, 'the held arrow went on nudging')
+    assert.equal(sent, 1, 'the mark went out while the arrow was still down')
   })
 
   it('an arrow let go after Escape ended the selection still sends the nudge\'s mark', async () => {
@@ -239,6 +242,22 @@ describe('Text Anywhere runs one gesture at a time and sends one undo mark for e
     await p.mouse.up()
   })
 
+  it('a right press in the middle of a drag erases no note the drag crosses', async () => {
+    await textAnywhere.pickTextAnywhere(p)
+    await typeText(p, OUTSIDE_AT, 'crossed')
+    await plantAndSelect()
+    const crossed = middleOf(await textAnywhere.tools(p).noteBox('crossed'))
+    await p.mouse.move(...await noteMiddle())
+    await p.mouse.down()
+    await p.mouse.move(...crossed, { steps: 5 })
+    await textAnywhere.frames(p)
+    await p.mouse.down({ button: 'right' })
+    await p.mouse.up({ button: 'right' })
+    await p.mouse.up()
+    await textAnywhere.frames(p)
+    assert.deepEqual((await textAnywhere.texts(p)).sort(), ['N', 'crossed'])
+  })
+
   it('an Enter in the middle of a drag opens no text box', async () => {
     await plantAndSelect()
     const [x, y] = await noteMiddle()
@@ -290,12 +309,17 @@ describe('Text Anywhere runs one gesture at a time and sends one undo mark for e
     }
   })
 
+  // The board has no screen matrix when it is not laid out (a hidden board).
+  /** @param {() => Promise<void>} act */
+  const withNoMatrix = async (act) => {
+    await p.evaluate(() => { Framework.app.svgRenderer.getElem().getScreenCTM = () => null })
+    try { await act() } finally { await p.evaluate(() => { delete Framework.app.svgRenderer.getElem().getScreenCTM }) }
+  }
+
   it('a board with no screen matrix throws nothing and leaves the tool on', async () => {
     await plantAndSelect()
     const at = await noteMiddle()
-    // The board has no screen matrix when it is not laid out (a hidden board).
-    await p.evaluate(() => { Framework.app.svgRenderer.getElem().getScreenCTM = () => null })
-    try {
+    await withNoMatrix(async () => {
       await p.mouse.move(...at)
       await p.mouse.down()
       await p.mouse.move(at[0] + 40, at[1] + 20, { steps: 4 })
@@ -306,10 +330,26 @@ describe('Text Anywhere runs one gesture at a time and sends one undo mark for e
       await p.mouse.dblclick(...at)
       await p.keyboard.press('Escape')
       await textAnywhere.frames(p)
-    } finally {
-      await p.evaluate(() => { delete Framework.app.svgRenderer.getElem().getScreenCTM })
-    }
+    })
     assert.equal(await textAnywhere.tool(p), 'textanywhere', 'Text Anywhere is still the tool')
+    assert.equal((await buttonLook(p, textAnywhere.TOOL_BUTTON)).grayed, false, 'its button is not grayed')
+    assert.deepEqual(errors, [])
+  })
+
+  it('a board that loses its screen matrix in the middle of a move leaves the note where the press found it, and the tool on', async () => {
+    await plantAndSelect()
+    const start = await saved()
+    const [x, y] = await noteMiddle()
+    await p.mouse.move(x, y)
+    await p.mouse.down()
+    await p.mouse.move(x + 40, y + 20, { steps: 4 })
+    await textAnywhere.frames(p)
+    await withNoMatrix(async () => {
+      await p.mouse.up()
+      await textAnywhere.frames(p)
+    })
+    assert.equal(await saved(), start, 'the move saved nothing')
+    assert.deepEqual(await noteMiddle(), [x, y], 'the note is drawn where the press found it')
     assert.equal((await buttonLook(p, textAnywhere.TOOL_BUTTON)).grayed, false, 'its button is not grayed')
     assert.deepEqual(errors, [])
   })

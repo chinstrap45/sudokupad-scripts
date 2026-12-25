@@ -1,7 +1,7 @@
 import { savedHex } from '../../lib/color-math.js'
 import { isPlainObject } from '../../lib/basics.js'
 import { loadIndexed, saveIndexed, forgetIndexed } from '../../lib/puzzle-index.js'
-import { savedBoolean, tableKeys, tableDefaults, readTable, copiedTable, pasteReaders, saveRow, saveTable } from '../../lib/settings-table.js'
+import { savedBoolean, tableKeys, tableDefaults, readTable, copiedTable, pasteReaders, saveRow, saveTable, saveChangedTable } from '../../lib/settings-table.js'
 import { loadEnveloped, saveEnveloped } from '../../lib/store.js'
 import { SIDES } from './labels.js'
 /** @typedef {import('./labels.js').Cell} Cell */
@@ -115,6 +115,14 @@ export const readSettings = (store) => readTable(SETTING_ROWS, store)
  * @param {Record<string, unknown>} settings
  */
 export const saveSettings = (store, settings) => saveTable(store, SETTING_ROWS, settings)
+// Only the settings changed in this tab, and `forced` (a paste's, Restore defaults'), so one another tab saved since is left as it is.
+/**
+ * @param {Store} store
+ * @param {Record<string, unknown>} settings
+ * @param {Record<string, unknown>} current
+ * @param {Set<string>} [forced]
+ */
+export const saveChangedSettings = (store, settings, current, forced) => saveChangedTable(store, SETTING_ROWS, settings, current, forced)
 export const READERS = pasteReaders(SETTING_ROWS)
 
 // Older versions saved a key per side, read once: all four on (a missing side is on) is 4 sides, anything else 2. A choice already saved stands.

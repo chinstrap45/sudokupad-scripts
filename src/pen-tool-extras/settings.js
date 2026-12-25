@@ -1,5 +1,5 @@
 import { isPlainObject } from '../../lib/basics.js'
-import { changedRows, readTable, saveTable, savedBoolean, tableDefaults } from '../../lib/settings-table.js'
+import { changedRows, readTable, saveChangedTable, savedBoolean, tableDefaults } from '../../lib/settings-table.js'
 import { savedSliderValue } from '../../lib/panel.js'
 
 // SudokuPad draws free lines, the cell circle and the cross 5 wide (in cell units, a cell being 64) and the edge X 2.5 wide. The slider's value is the first width
@@ -120,8 +120,7 @@ export const changedSettings = (draft, current) => changedRows(SETTING_ROWS, dra
  * @param {Record<string, unknown>} current
  */
 export function saveChangedSettings (store, draft, current) {
-  const changed = changedSettings(draft, current)
-  saveTable(store, changed.map((name) => SETTINGS[name]), draft)
+  const changed = saveChangedTable(store, SETTING_ROWS, draft, current).map((row) => row.name)
   changed.forEach((name) => { current[name] = draft[name] })
   return changed
 }

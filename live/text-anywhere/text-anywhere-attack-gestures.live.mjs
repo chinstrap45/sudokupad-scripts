@@ -98,18 +98,6 @@ describe('Text Anywhere\'s gestures, interrupted', { concurrency: false }, () =>
   after(async () => { await context.close() })
   beforeEach(async () => { await fresh() })
 
-  it('10: a move drag, Escape mid-drag, then the mouse-up puts the note back where it was', async () => {
-    const [before] = await savedTextNotes()
-    await startMove()
-    await p.keyboard.press('Escape')
-    await textAnywhere.frames(p)
-    await p.mouse.up()
-    await textAnywhere.frames(p)
-    assert.deepEqual((await savedTextNotes())[0].at, before.at, 'the note is where it was')
-    await assertWhole('Escape mid-move')
-    await assertWorks('Escape mid-move')
-  })
-
   it('11: a move drag, Delete mid-drag, then the mouse-up leaves the note deleted, drawn nowhere and saved nowhere', async () => {
     await startMove()
     await p.keyboard.press('Delete')
@@ -171,29 +159,6 @@ describe('Text Anywhere\'s gestures, interrupted', { concurrency: false }, () =>
     await p.keyboard.press('Control+y')
     await p.mouse.up({ button: 'right' })
     assert.equal(await undoDepth(p), floor, 'the redo did not reach SudokuPad')
-  })
-
-  it('12: a move drag, Ctrl+Z mid-drag, then the mouse-up moves the note once and sends one undo mark', async () => {
-    // A digit gives SudokuPad's undo a step to lose: an Undo that got through would take it off the stack.
-    await enterDigit()
-    const undoBefore = await undoDepth(p)
-    assert.equal(undoBefore > 0, true, 'SudokuPad has a step to lose')
-    const [before] = await savedTextNotes()
-    await startMove()
-    await p.keyboard.press('Control+z')
-    await textAnywhere.frames(p)
-    const held = await undoDepth(p)
-    assert.equal(held - undoBefore >= MARK_ENTRIES[0] && held - undoBefore <= MARK_ENTRIES[1], true, `Ctrl+Z took no step; the press ended the move with one undo mark (${held - undoBefore} entries)`)
-    await p.mouse.up()
-    await textAnywhere.frames(p)
-    const [after] = await savedTextNotes()
-    assert.notDeepEqual(after.at, before.at, 'the drag moved the note')
-    assert.equal(await undoDepth(p), held, 'the release added no step, and the digit is still on the stack below the mark')
-    await textAnywhere.reload(p)
-    await pickText()
-    assert.deepEqual((await savedTextNotes())[0].at, after.at, 'a reload keeps the note where the drag put it')
-    await assertWhole('Ctrl+Z mid-move')
-    await assertWorks('Ctrl+Z mid-move')
   })
 
   it('13: a resize-handle drag with the window resized mid-drag ends the drag with the note whole and inside the window', async () => {

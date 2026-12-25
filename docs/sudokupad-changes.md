@@ -18,6 +18,7 @@ only read. `color-by-digit.user.js` is frozen and left out.
 Puzzle History writes nothing, but its pictures call `PuzzleTools.puzzleToSvg`, which changes the board SVG's attributes and puts
 them back before anything is painted. Large Puzzle Tools' minimap calls it too, and watches the board's SVG for changes other than that one's.
 Large Puzzle Tools' mark tiles put the attribute `data-large-puzzle-tools-tiled` on SudokuPad's own center and corner marks (`#cell-pencilmarks`, `#cell-candidates`) once a copy is drawn in a tile over the board, which a rule scoped to `#board #svgrenderer` switches off; the marks are neither replaced nor written to.
+Every SudokuPad script that runs, on its own or as a Megapack part that is on, through `onSudokuPad` (`lib/boot.js`), turns SudokuPad's snow off (Chris, 2026-12-25): it calls SudokuPad's own `Framework.features.seasonal.removeSnow` and hides the snow button with a style. No setting is saved, so the snow is back without the scripts.
 Large Puzzle Tools switches SudokuPad's own `largepuzzle` setting on through `Framework.setSetting`, once, the first time it runs.
 
 The Puzzle Megapack (`puzzle-megapack.user.js`) holds the other scripts' code, so their rows below are its rows too; its own
@@ -40,6 +41,8 @@ Each row is a candidate for reading SudokuPad's own state instead of replacing i
 | `large-puzzle-tools.user.js` | large puzzle feature | `panPos` | writes | Sets the pan to the centre when the board lock is in force, and to the spot a press on the minimap centres. |
 | `large-puzzle-tools.user.js` | `Framework.features.conflictchecker` | `checkConflicts` | replaces | Skips the full conflict check while a replay plays with the cell rendering off (saved progress loading), so a puzzle with a lot of saved progress reopens in seconds; the script's own check on `replaydone` gives the final errors. |
 | `large-puzzle-tools.user.js` | `Checker` | `check` | replaces | Answers the check made after each action (marks and conflicts only) from the lists of cells each cell sees, kept until the puzzle, fog or Conflict Checker setting changes; every other check is SudokuPad's. |
+| `large-puzzle-tools.user.js` | `SvgRenderer.prototype` | `renderText` | replaces | Marks the texts SudokuPad measures and never uses the size of (no maximum width, no background color), so `renderPart` answers for them. |
+| `large-puzzle-tools.user.js` | `SvgRenderer.prototype` | `renderPart` | replaces | Gives such a text an empty `getBBox` for the length of that `renderText`, so the page is not laid out again for each mark. |
 | `large-puzzle-tools.user.js` | `app.puzzle` | `isCompleted` | replaces | On a puzzle with a solution, compares the digits with the solution directly for the same cells; a puzzle with no solution keeps SudokuPad's. |
 | `large-puzzle-tools.user.js` | `app.puzzle` | `execUndo` | replaces | Turns the cell rendering off again after an undo inside a replay that plays with it off, so the conflict check stays skipped to the replay's end. |
 | `large-puzzle-tools.user.js` | `PuzzleTools` | `injectSvgStyles` | replaces | Puts UI Tweaks' halo of the marks, which the mark tiles draw outside the board's SVG, in the SVG while `puzzleToSvg` serializes it, and takes it out before anything is painted. |

@@ -8,7 +8,7 @@ const { startScript } = require('./unit-start.js')
 const { fakeStore, asStore } = require('./fake-store.js')
 const { assertDialogListenersGuarded } = require('./broken-sudokupad.js')
 const { DARK_PAGE_COLOR_VAR } = require('../lib/page-style-watch.js')
-const { buildCss, PAGE, BOARD_ID, DEFAULT_COLOR, readPageColor, earlyColor, LOCAL_DATA_KEY, DATA_KEY, FEATURES, copiedSettings, READERS, PAGE_SWATCHES, swatchIndexOf } = require('../src/dark-page/dark-page.js')
+const { buildCss, PAGE, BOARD_ID, BOARD_CLASS, DEFAULT_COLOR, readPageColor, earlyColor, LOCAL_DATA_KEY, DATA_KEY, FEATURES, copiedSettings, READERS, PAGE_SWATCHES, swatchIndexOf } = require('../src/dark-page/dark-page.js')
 const { contrastRatio, hexChannels } = require('./contrast.js')
 const { pastedSettings } = require('../lib/settings-dialog.js')
 const { lackingInternals } = require('../lib/sudokupad.js')
@@ -32,7 +32,7 @@ test('the page background is black by default', () => {
 
 test('the page background is the color given', () => {
   const given = buildCss('#336699').split('\n').find((line) => line.startsWith(`${PAGE} {`))
-  assert.match(given, /^body:has\(#svgrenderer\) \{ background-color: #336699 !important;/)
+  assert.ok(given.startsWith(`${PAGE} { background-color: #336699 !important;`), given)
 })
 
 test('readPageColor reads the saved color through the Framework, and lets a Framework it cannot read throw', () => {
@@ -154,9 +154,13 @@ test('the board\'s own box takes SudokuPad\'s own page background, so it follows
   assert.deepEqual(rule(`${PAGE} #${BOARD_ID}`), { selector: `${PAGE} #${BOARD_ID}`, declarations: 'background-color: var(--body-bg) !important' })
 })
 
-test('every rule applies only while a board is on the page, so a page with no board keeps its own colors', () => {
+test('every rule applies only while a board is on the page, so a page with no board keeps its own colors, and none hangs on `body:has()`, which restyles the page for every mark', () => {
+  assert.equal(PAGE, `:where(.${BOARD_CLASS}) body:not(#dark-page-none)`, 'one id and one type, the weight the other scripts\' rules are written against')
   for (const { selector } of rules()) {
-    for (const part of selector.split(',').map((s) => s.trim())) assert.ok(part.startsWith(PAGE), `${selector}: ${part}`)
+    for (const part of selector.split(',').map((s) => s.trim())) {
+      assert.ok(part.startsWith(PAGE), `${selector}: ${part}`)
+      assert.doesNotMatch(part, /(html|body|:root)[^ ]*:has\(/, part)
+    }
   }
 })
 
@@ -210,9 +214,10 @@ function startOnBoard (framework) {
   return { warnings, style: appended.find((el) => el.id === 'dark-page-style'), appended, bar: bar ? textOf(bar) : null }
 }
 
-function assertDarkens ({ style, appended }) {
+// On SudokuPad the page also gets the style that hides the snow button (`onSudokuPad`).
+function assertDarkens ({ style, appended }, others = ['sudokupad-scripts-no-snow']) {
   assert.equal(style.textContent, buildCss(DEFAULT_COLOR))
-  assert.deepEqual(appended, [style], 'the stylesheet is all the script puts on the page')
+  assert.deepEqual(appended.map(({ id }) => id), [style.id, ...others], 'the page got other styles than the script\'s own and those expected with it')
 }
 
 test('a Framework without getApp gets the settings entry at once, with no warning and no bar, and the page still darkens', () => {
@@ -235,7 +240,7 @@ test('a page with no Framework at all darkens without a warning', () => {
   const page = startOnBoard()
   assert.deepEqual(page.warnings, [])
   assert.equal(page.bar, null)
-  assertDarkens(page)
+  assertDarkens(page, [])
 })
 
 test('copiedSettings: the color in force, the default when none is saved', () => {

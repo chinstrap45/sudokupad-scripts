@@ -125,3 +125,31 @@ made-up 48x48 board with 1,500 marks and digits and undos among them, Conflict C
 - **Mark tiles** were the one fix that a page load missed: the script starts on SudokuPad's empty 9x9 board, and the puzzle that then loads need not change the board's children, which was all that
   started the tiles later. They now also start on a change of the board's size.
 - **A page that scrolled:** the last tiles used to reach past the grid (28 cells on a 24-cell board), so the page was a few pixels taller with the tiles up and could scroll. A tile now ends with the grid.
+
+## Text measurements (2026-12-25)
+
+SudokuPad's `renderText` measures every text it adds with `getBBox`, which lays the page out again, and uses the answer only for a text with a maximum width or a background color: 81 of 2,663 texts on the
+Quilt with 1,500 cells marked. #1924 and #1925 had found the same call slow and fixed the style rules that made it so; `quick-text.js` (#2095) skips the call. Opening the Quilt, headless Chromium, two loads each:
+
+| Scripts | Before | After |
+| --- | --- | --- |
+| Large Puzzle Tools alone | 2.6, 2.3 s | 2.0, 1.9 s |
+| All nine, welcome bars dismissed | 3.5, 3.3 s | 3.0, 3.0 s |
+| All nine, a welcome bar up (#2094) | 6.5, 6.1 s | 3.4, 3.1 s |
+
+## Audit of every script, action by action (2026-12-25)
+
+Each script beside Large Puzzle Tools on the marked Quilt, then all nine together, and the same on a made-up 9x9 with four center and four corner marks in every empty cell. Halo size 8, welcome bars
+dismissed, headless Chromium, one run each. Main-thread time, with what the time was spent in from a CPU profile, and the elements restyled from a trace.
+
+- **With the halo off, all nine scripts cost nothing measurable on a 9x9**: a mark took 22 to 29 ms, against 21 ms with no script.
+- **The halo makes every entry on a full 9x9 cost 77 to 154 ms**, against 22 to 49 ms with it off. SudokuPad draws all the marks again at each entry, and `copyText` and `fitCopies` read 22 styles of each mark and
+  11 of its copy, though marks of one kind have the same styles. Large Puzzle Tools' tiles read one of each kind (`kindOf`).
+- **The halo redraws the whole board when the page's `<body>` changes a class or a style element joins the head**, whether or not a text looks different. On the Quilt that is 1.2 to 1.4 s each time, most of it in
+  `isCovered` (#2093). What sets it off: the pointer entering or leaving the rules pane (Auto Rules Resizer flips a class on `<body>`; 3.1 s for one pass over the controls, 0.1 s with no other script), closing the
+  settings dialog (1.4 s), and the minimap appearing (its style element).
+- **A picture of the board also redrew every halo** until #2066's change: four notches of zoom took 4.7 s and 3.0 s after it, a window resize 1.5 s and 0.2 s.
+- **Text Anywhere asked what is under the pointer at every mouse move** (`overControl`, `elementsFromPoint`), with its tool off too, until #2100: 2 to 4 ms a move over the controls on the Quilt, 0.1 to 0.2 ms on a 9x9.
+- Nothing else stood out: idle, selecting, digits, colors, undo, redo, dragging and panning were within noise of Large Puzzle Tools alone.
+
+Not covered: Firefox, the pen tool's own strokes with its panel open, an open Text Anywhere or Auto Color Cells panel, and the other two sites' scripts.

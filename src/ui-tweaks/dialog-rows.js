@@ -31,18 +31,18 @@ const sliderRow = (name, label, hint) => rangeRow(CLASS_PREFIX, { name, label, h
 const { layout, sectionTitle, divider } = twoColumnHtml(CLASS_PREFIX)
 const SWITCH_ROWS_TITLE = sectionTitle('Keys and buttons')
 const BOARD_TEXT_ROWS = sectionTitle('Board text') + `<div class="${CLASS_PREFIX}sample-holder"></div>` +
-  sliderRow(MARK_HALO, MARK_HALO_LABEL, "An outline in SudokuPad's outline color behind every number on the board (givens, entered digits, center and corner marks, cage totals and the text of overlays and underlays), so they read on colored cells. While it is on, SudokuPad's own outline is off on that text. Larger sizes cost more on big puzzles.") +
-  sliderRow(HALO_STRENGTH, HALO_STRENGTH_LABEL, 'How solid the halo is. Lower is fainter.') +
-  sliderRow(DIGIT_SIZE, 'Digit size', 'Bigger givens and entered digits. A custom puzzle font keeps its own size.') +
-  sliderRow(CENTER_MARK_SIZE, 'Center mark size', 'Bigger center marks. A mark stops growing where it would run past its cell.') +
-  sliderRow(CORNER_MARK_SIZE, 'Corner mark size', 'Bigger corner marks. They stay in their cell but may overlap each other or a center mark.') +
-  sliderRow(MARK_WEIGHT, MARK_WEIGHT_LABEL, 'Thicker center and corner marks, for a stream that makes thin text look stepped. Off leaves them as SudokuPad draws them. Givens and entered digits stay as they are.') +
+  sliderRow(MARK_HALO, MARK_HALO_LABEL, 'An outline behind every number, so it reads on colored cells. Large sizes can slow big puzzles.') +
+  sliderRow(HALO_STRENGTH, HALO_STRENGTH_LABEL, 'Lower is fainter.') +
+  sliderRow(DIGIT_SIZE, 'Digit size', 'Custom puzzle fonts keep their own size.') +
+  sliderRow(CENTER_MARK_SIZE, 'Center mark size', 'Marks stop growing at the edge of their cell.') +
+  sliderRow(CORNER_MARK_SIZE, 'Corner mark size', 'Large marks may overlap.') +
+  sliderRow(MARK_WEIGHT, MARK_WEIGHT_LABEL, 'Thickens center and corner marks.') +
   // The note explains the *.
   (SLOW_OPTIONS.length ? `<small class="${CLASS_PREFIX}slow-note">${SLOW_NOTE}</small>` : '')
 // The pages live in SudokuPad's own saved palette, not in UI Tweaks' options; the dialog drafts them beside the options.
 const COLOR_PAGE_ROWS = sectionTitle('Color pages') + `<div class="${CLASS_PREFIX}option">` +
   '<button type="button" data-color-page="add">Add color page</button> <button type="button" data-color-page="remove">Remove last added page</button>' +
-  "<small>A page of nine more cell colors, after SudokuPad's three. Recolor a page with SudokuPad's Alt edit mode. Cells painted from a removed page turn gray, and adding the page again brings back its standard colors.</small></div>"
+  '<small>Each page adds nine cell colors. Removing one turns its cells gray.</small></div>'
 
 export const dialogBody = () => layout(
   SWITCH_ROWS_TITLE + OPTIONS.map(optionRow).join(''),

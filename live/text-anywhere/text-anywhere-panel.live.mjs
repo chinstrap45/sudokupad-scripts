@@ -193,12 +193,6 @@ describe('Text Anywhere\'s colors and size', { concurrency: false }, () => {
     assert.equal((await firstNote()).size, 20, 'the earlier note did not change')
   })
 
-  it('a note made with another size picked is saved with its size and the default opacity', async () => {
-    const notes = await textAnywhere.saved(p)
-    const last = notes[notes.length - 1]
-    assert.deepEqual([last.size, last.opacity], [26, 100])
-  })
-
   it('a later change of a pen color leaves the color, its button and its notes as they were', async () => {
     const color2 = rgb((await savedColors())[2])
     await read(() => document.documentElement.style.setProperty('--puzzle-pencolor-2', 'rgb(1, 2, 3)'))

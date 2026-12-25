@@ -69,7 +69,7 @@ In the dialog, a line of small text under Frame under Dark Page (there only whil
   bands alone would leave a
   white rim and a white square at each corner. With Dark Page on the script gives the box Dark Page's own page color as its
   background,
-  `var(--dark-page-color)`, by a rule more specific than Dark Page's own (`html body:has(#adjustable-grid-labels) #svgrenderer`),
+  `var(--dark-page-color)`, by a rule more specific than Dark Page's own (`html body #svgrenderer.adjustable-grid-labels-framed:not(#adjustable-grid-labels)`; the script puts the class on the board while the frame is drawn),
   so the dark area
   runs into the page with no visible edge whatever dark color the solver chose, to the box's edge however much room SudokuPad's
   fit leaves, and on a

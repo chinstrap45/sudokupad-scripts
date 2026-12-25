@@ -41,14 +41,6 @@ export const entrySignature = (cell) => JSON.stringify([cell.value, [...cell.cen
  */
 export const changedIndices = (before, after) => before.flatMap((sig, i) => (sig === after[i] ? [] : [i]))
 
-// A replay entry SudokuPad counts as selection, an unpause among them: not a move.
-/** @param {string} entry */
-export const isSelectionEntry = (entry) => /^(sl|ds|hl|up)(?![a-z])/.test(entry)
-
-// An unplayed puzzle's replay holds these alone: selections, the Undos and Redos of them, and the wait a Restart with Keep Time logs.
-/** @param {string} entry */
-export const isNoMove = (entry) => isSelectionEntry(entry) || /^(ud|rd|wt)(?![a-z])/.test(entry)
-
 /** @param {string} entry */
 const isUndoOrRedoEntry = (entry) => /^(ud|rd)(?![a-z])/.test(entry)
 /** @param {string} entry */
@@ -153,4 +145,32 @@ export function toPlanCell (cell) {
  */
 export function planSwitch (cells, oldGroups, newGroups, alsoAt) {
   return planCellColors(cells, newGroups, everyIndex(cells), [...new Set([...groupKeys(oldGroups), ...groupKeys(newGroups)])], alsoAt)
+}
+
+// The index of the profile whose colors the board's digits hold, or -1. A profile counts the cells it gives a color: it fits when most of them hold it, so one color taken off by hand
+// does not hide it, and one color put on by hand does not make it. Of profiles that fit equally (two that color a board alike), the active one wins, else the first listed.
+/**
+ * @param {Array<{ groups: Group[] }>} profiles
+ * @param {number} active
+ * @param {PlanCell[]} cells
+ */
+export function profileOfBoard (profiles, active, cells) {
+  const entered = enteredIndices(cells)
+  /** @param {Group[]} groups */
+  const margin = (groups) => {
+    const keyOfDigit = keyOfDigitMap(groups)
+    let total = 0
+    for (const index of entered) {
+      const want = pureKey(cells[index], keyOfDigit)
+      if (want !== undefined) total += cells[index].colours.includes(want) ? 1 : -1
+    }
+    return total
+  }
+  let found = -1
+  let best = 0
+  ;[active, ...profiles.map((_, i) => i).filter((i) => i !== active)].forEach((index) => {
+    const score = profiles[index] ? margin(profiles[index].groups) : 0
+    if (score > best) { best = score; found = index }
+  })
+  return found
 }

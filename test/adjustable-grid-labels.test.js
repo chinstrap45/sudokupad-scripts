@@ -159,7 +159,7 @@ test('buildCss: on a new install the band is the page\'s white and the numbers g
   assert.doesNotMatch(css(false), /-frame/)
   assert.match(css(true), /rect \{ fill: var\(--dark-page-color\); \}/)
   assert.match(css(true), /#adjustable-grid-labels-frame \{ fill: var\(--body-bg\); pointer-events: none; \}/)
-  assert.match(css(true), /html body:has\(#adjustable-grid-labels\) #svgrenderer \{ background-color: var\(--dark-page-color\) !important; box-shadow: 0 0 0 2px var\(--dark-page-color\); \}/)
+  assert.match(css(true), /html body #svgrenderer\.adjustable-grid-labels-framed:not\(#adjustable-grid-labels\) \{ background-color: var\(--dark-page-color\) !important; box-shadow: 0 0 0 2px var\(--dark-page-color\); \}/)
   assert.match(css(true), /text \{[^}]*fill: #f3f4f6;/)
   assert.match(css(true, '#ff0000'), /text \{[^}]*fill: #ff0000;/)
 })
@@ -544,8 +544,21 @@ test('drawnBoxes: a child with no screen matrix adds no box, and one with a matr
   try {
     const child = (id, ctm) => ({ id, getBBox: () => ({ x: 0, y: 0, width: 10, height: 20 }), getScreenCTM: () => ctm })
     const svg = (children) => ({ children, getScreenCTM: () => ({ inverse: () => ({ multiply: (m) => m }) }) })
-    assert.deepEqual(drawnBoxes(svg([child('a', null)])), [])
-    assert.deepEqual(drawnBoxes(svg([child('a', null), child('b', {})])), [{ x: 0, y: 0, width: 10, height: 20 }])
+    assert.deepEqual(drawnBoxes(svg([child('a', null)]), { rows: 9, cols: 9 }, 64), [])
+    assert.deepEqual(drawnBoxes(svg([child('a', null), child('b', {})]), { rows: 9, cols: 9 }, 64), [{ x: 0, y: 0, width: 10, height: 20 }])
+  } finally { Object.assign(globalThis, { window: was }) }
+})
+
+test('drawnBoxes: in the givens layer a text counts only when its middle is past the grid, and a group, a tspan or an element with no getBBox adds nothing of its own (#2078)', () => {
+  const was = globalThis.window
+  Object.assign(globalThis, { window: { DOMPoint: class { constructor (x, y) { Object.assign(this, { x, y }) } matrixTransform () { return { x: /** @type {any} */ (this).x, y: /** @type {any} */ (this).y } } } } })
+  try {
+    const member = (tagName, box, { inText = false, noBox = false } = {}) => ({ tagName, parentElement: { closest: () => inText ? {} : null }, getBBox: noBox ? undefined : () => box, getScreenCTM: () => ({}) })
+    const inside = { x: 20, y: -2, width: 24, height: 40 } // the top row's given: a box past the edge, the middle inside
+    const outside = { x: 20, y: -60, width: 24, height: 40 }
+    const layer = { id: 'cell-givens', getBBox: () => ({ x: 0, y: -60, width: 100, height: 100 }), getScreenCTM: () => ({}), querySelectorAll: () => [member('g', inside), member('text', inside), member('tspan', inside, { inText: true }), member('title', inside, { noBox: true }), member('text', outside)] }
+    const svg = { children: [layer], getScreenCTM: () => ({ inverse: () => ({ multiply: (m) => m }) }) }
+    assert.deepEqual(drawnBoxes(/** @type {any} */ (svg), { rows: 9, cols: 9 }, 64), [outside])
   } finally { Object.assign(globalThis, { window: was }) }
 })
 

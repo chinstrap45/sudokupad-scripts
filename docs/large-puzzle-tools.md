@@ -31,7 +31,8 @@ turning it on does not touch Test Large Puzzle UI (the script turns that on once
 The picture is a raster of `PuzzleTools.puzzleToSvg`'s text (`lib/board-picture.js`), never the SVG itself, since the SVG can hold clues the fog hides; while the fog is not all in place the map shows the board's
 outline and the box. A change to the board's marks redraws it (a selection's highlight and Adjustable Grid Labels' selection bands do not, #1958). UI Tweaks' halo layer does not either (#1975), but a change to
 what the halo shows does: the map reads the text of UI Tweaks' two styles (`ui-tweaks-style`, `ui-tweaks-halo-style`) and whether `ui-tweaks-halo-layer` is in the board's SVG, and draws again when that key
-differs from the one its last picture was asked with. The key is looked at when the board's root changes and when the document head does, so an idle page draws nothing. A press on the map centres the board
+differs from the one its last picture was asked with. The key is looked at when the board's root changes and when the document head does, so an idle page draws nothing. The redraw comes 500 ms after the last change (`REDRAW_WAIT_MS`),
+so a run of quick changes makes one picture; a map that opens or whose size changes is drawn without the wait, and the box moves at once. A press on the map centres the board
 on that spot through `panPos` and `updateTransform`.
 
 Its three settings are kept through `saved`, a guard feature: `LargePuzzleTools_minimap` (a boolean, on), `LargePuzzleTools_minimapCorner` (`bottom-left`, `bottom-right`, `top-left` or `top-right`) and
@@ -57,6 +58,10 @@ It also wraps `app.puzzle.isCompleted`, which runs after every digit, clear, und
 (`?` matches anything, a missing digit is `.`), where SudokuPad's own works out every cell's seen cells it does not use (23 ms on the Quilt). A puzzle with no solution keeps SudokuPad's. The wrappers read the switch at each call; when the feature fails, `wrap` runs
 SudokuPad's own and the feature is off. `test/large-puzzle-tools.test.js` and `live/large-puzzle-tools/large-puzzle-tools-quick-checks.live.mjs` compare the errors with SudokuPad's on random boards.
 
+**Quick text** (the `quickText` guard feature, late; internals `SvgRenderer.prototype.renderText` and `renderPart`). `renderText` measures each text it adds with `getBBox`, which lays the page out again, and uses the answer only for a text with a `maxWidth` or a
+`backgroundColor` (cage totals): 81 of 2,663 texts on the marked Quilt. `quick-text.js` wraps both methods: for any other text, `renderPart`'s element answers `getBBox` with an empty box until `renderText` returns, and then has the browser's own again. The same texts are drawn;
+opening the Quilt is faster by about 0.5 s with no other script (`docs/research/large-puzzle-speed.md` § Text measurements), and a style rule that is costly to work out is no longer paid once per mark.
+
 **Mark tiles** (the `markTiles` guard feature, late; internals `Framework.app.svgRenderer.getElem`, `Framework.app.puzzle.rows` and `cols`, `PuzzleTools.injectSvgStyles`, `SvgRenderer.CellSize`). SudokuPad repaints every center and corner mark on the board at any change, even a
 selection (`docs/research/large-puzzle-speed.md` § The tiles prototype). On a board of more than 14 cells either way (`TILE_CELLS`; a 9x9 gets none), `mark-tiles.js` draws a copy of each mark in a tile over the board: one SVG of
 14x14 cells for each part of the board that holds marks, inside `#large-puzzle-tools-tiles`, which sits after the board's SVG in its parent and takes no presses. A mark belongs to the tile of the cell its `x` and `y` are in (`tileOf`). SudokuPad's marks stay in the board
@@ -66,7 +71,7 @@ once for each kind of mark (its tag, class, count and value, `kindOf`) and again
 and SudokuPad's marks come back, when Speed fixes goes off or the feature fails. UI Tweaks' halo of the marks is drawn in the tiles, under the marks. The board's SVG then lacks that halo, so `PuzzleTools.injectSvgStyles`, which `puzzleToSvg` calls right before it serializes the board, is wrapped to put it in for that
 turn alone: every picture made from the board (Screenshot, Puzzle History, the minimap, a puzzle pack's thumbnails) holds it. Under Dark Page the board has an opaque background, so the browser smooths the text of SudokuPad's marks with colored fringes and the tiles' text in grey; nothing else differs.
 
-The switch is **Speed fixes**, key `LargePuzzleTools_speedFixes`, on at first. It is one switch for these three fixes. A script that loads after the progress did cannot skip anything for that load; it skips from the next one on (a restart, a reload).
+The switch is **Speed fixes**, key `LargePuzzleTools_speedFixes`, on at first. It is one switch for all of these fixes. A script that loads after the progress did cannot skip anything for that load; it skips from the next one on (a restart, a reload).
 
 ## The dialog
 
