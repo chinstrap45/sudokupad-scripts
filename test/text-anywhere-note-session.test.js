@@ -65,3 +65,19 @@ test('a note is found by one padded box, on the board and on the screen, and its
   assert.deepEqual(flagStyle({ bold: true, underline: true }), { fontWeight: 'bold', textDecoration: 'underline' })
   assert.deepEqual(pieceKinds(parseMarkdown('- a\n```\nx\n```\nb')).map((piece) => piece.kind), ['bullet', 'code', 'plain'])
 })
+
+test('holds says whether the store has exactly these notes and this record, as another tab may have written over them (#2024)', () => {
+  const other = { ...note, text: '16' }
+  const record = { start: [], changes: [[{ at: 0, removed: [], added: [note] }]] }
+  const { session } = sessionOn({})
+  session.load('p1')
+  assert.equal(session.holds([]), true, 'an empty store holds no notes')
+  session.save([note])
+  session.saveChanges(record)
+  assert.equal(session.holds([note], record), true)
+  assert.equal(session.holds([other], record), false, 'other notes')
+  assert.equal(session.holds([note], { ...record, changes: [] }), false, 'a record the store does not have')
+  assert.equal(session.holds([note]), true, 'with no record asked, only the notes count')
+  session.saveChanges({ start: [], changes: [] })
+  assert.equal(session.holds([note], { start: [], changes: [] }), true, 'no changes is no record')
+})

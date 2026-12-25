@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         ChinStrap's Puzzle Megapack
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.1.23
+// @version      0.1.25
 // @author       ChinStrap
 // @description  Every ChinStrap script for SudokuPad, Logic Masters and Penpa+ in one install.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/
@@ -10860,6 +10860,14 @@ ${editor} .${prefix}divider { margin-left: 0; }
       items = loaded.slice();
       expected = null;
     }
+    const someState = (test) => {
+      let shown = startSet;
+      for (let j = 0; ; j++) {
+        if (test(shown)) return true;
+        if (j >= markChanges.length) return false;
+        shown = applyChange(shown, markChanges[j]);
+      }
+    };
     return {
       shown: () => items,
       rebuild,
@@ -10884,14 +10892,12 @@ ${editor} .${prefix}divider { margin-left: 0; }
         startSet = before;
       },
       // Whether `notes` are the starting set with the first j changes applied, for some j. Notes something else saved (an older Text Anywhere, a planted value) are not.
-      describes(notes) {
-        let shown = startSet;
-        for (let j = 0; ; j++) {
-          if (sameItems(shown, notes)) return true;
-          if (j >= markChanges.length) return false;
-          shown = applyChange(shown, markChanges[j]);
-        }
-      },
+      describes: (notes) => someState((shown) => sameItems(shown, notes)),
+      // Whether `notes` are one of those states with one note added, removed or changed: the open note saved while it is typed in (`saveOpenNote`), which no mark describes yet.
+      describesWithOneNoteEdit: (notes) => someState((shown) => {
+        const change = diffItems(shown, notes);
+        return change.length === 1 && change[0].removed.length <= 1 && change[0].added.length <= 1;
+      }),
       // Restart empties SudokuPad's stack and the starting set. The changes stay, and what was shown waits for the Undo after Restart, which loads the old stack back.
       // A second Restart with no mark or edit since the first keeps what the first set aside: SudokuPad still holds the board from before the first, and the starting set
       // now is the empty one the first left.
@@ -11026,6 +11032,19 @@ ${editor} .${prefix}divider { margin-left: 0; }
           saveChangesTo(store2, key, record);
         } catch (err) {
           report(`Text Anywhere could not save this puzzle's note history: ${err.message}`);
+        }
+      },
+      // Whether the store holds exactly these notes and this record, as another tab of the puzzle may have written over them. `record` is left out when the changes do not matter; a saved value that cannot be read is not held.
+      holds(notes, record) {
+        if (key === null) return true;
+        try {
+          const saved = loadEnveloped(store2, { key: notesKey(key), read: readNotes });
+          const changes = loadEnveloped(store2, { key: changesKey(key), read: readChanges });
+          if (saved.unreadable !== void 0 || changes.unreadable !== void 0) return false;
+          const sameChanges = !record || JSON.stringify(changes.value ?? null) === (record.changes.length > 0 ? JSON.stringify(record) : "null");
+          return JSON.stringify(saved.value?.notes ?? []) === JSON.stringify(notes) && sameChanges;
+        } catch {
+          return false;
         }
       },
       // An explicit wipe (Clear all, Restart) may write over saved notes that could not be read.
@@ -12267,13 +12286,27 @@ ${editor} .${prefix}divider { margin-left: 0; }
         const saved = state.puzzleNotes;
         const record = savedNotes.loadChanges();
         marks.load(record ? { start: readNotes(record.start).notes, changes: record.changes } : { start: saved });
-        if (record && !marks.describes(saved)) {
+        if (record && !marks.describes(saved) && !marks.describesWithOneNoteEdit(saved)) {
           marks.load({ start: saved });
           savedNotes.saveChanges(marks.snapshot());
         }
         state.loadedMarks = { saved, record: marks.snapshot() };
         reconcileMarks(state.loadedMarks);
         state.puzzleNotes = marks.shown().slice();
+      });
+    }
+    function saveWithProgress() {
+      if (state.textBox || state.markShow) return;
+      if (!marking()) {
+        if (!savedNotes.holds(state.puzzleNotes)) writeNotes();
+        return;
+      }
+      undoMarks.run(() => {
+        if (marks.rebuildDue()) return;
+        const record = marks.snapshot();
+        if (savedNotes.holds(state.puzzleNotes, record)) return;
+        writeNotes();
+        savedNotes.saveChanges(record);
       });
     }
     const startHold = () => gestureHold.start(state.puzzleNotes);
@@ -12285,7 +12318,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
       marks.restart();
       savedNotes.saveChanges(marks.snapshot());
     }
-    return { releaseHeld, saveNotes, writeNotes, startHold, dropHold, forgetParsedTexts, loadMarks, loadSaved, replaceUnreadable, restartMarks, marking, marksLoaded, stepMarks };
+    return { releaseHeld, saveNotes, writeNotes, startHold, dropHold, forgetParsedTexts, loadMarks, loadSaved, replaceUnreadable, restartMarks, marking, marksLoaded, stepMarks, saveWithProgress };
   }
 
   // lib/browser.js
@@ -13229,6 +13262,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
         }, boardNotes));
         app.puzzle.on("loaded", boardNotes.bind(parts.noteList.showSavedNotes));
         app.on("restarted", boardNotes.bind(parts.noteList.restartNotes));
+        app.puzzle.on("progresssaved", boardNotes.bind(parts.saving.saveWithProgress));
         if (app.puzzle.currentPuzzle) parts.noteList.showSavedNotes();
       });
     };
@@ -13238,7 +13272,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
   }
 
   // src/text-anywhere/text-anywhere.js
-  var VERSION7 = "0.46.219";
+  var VERSION7 = "0.46.221";
   var pageSkips2 = {};
   var BOARD = { "Framework.getApp": "function", "Framework.app.svgRenderer.getElem": "function", "Framework.app.puzzle": "object", "app.puzzle.on": "function", "app.on": "function" };
   var FEATURES7 = {
@@ -14735,7 +14769,7 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS}`, halo, options[HALO_STRENGTH])}${haloW
   }
 
   // src/puzzle-megapack/puzzle-megapack.js
-  var MEGAPACK_VERSION = "0.1.23";
+  var MEGAPACK_VERSION = "0.1.25";
   var MEGAPACK_NAME = "ChinStrap's Puzzle Megapack";
   var MEGAPACK_ID = "puzzle-megapack";
   setMegapack({ script: MEGAPACK_ID, name: MEGAPACK_NAME, version: MEGAPACK_VERSION });

@@ -176,6 +176,19 @@ export function noteSession ({ store, report }) {
         report(`Text Anywhere could not save this puzzle's note history: ${err.message}`)
       }
     },
+    // Whether the store holds exactly these notes and this record, as another tab of the puzzle may have written over them. `record` is left out when the changes do not matter; a saved value that cannot be read is not held.
+    holds (notes, record) {
+      if (key === null) return true
+      try {
+        const saved = loadEnveloped(store, { key: notesKey(key), read: readNotes })
+        const changes = loadEnveloped(store, { key: changesKey(key), read: readChanges })
+        if (saved.unreadable !== undefined || changes.unreadable !== undefined) return false
+        const sameChanges = !record || JSON.stringify(changes.value ?? null) === (record.changes.length > 0 ? JSON.stringify(record) : 'null')
+        return JSON.stringify(saved.value?.notes ?? []) === JSON.stringify(notes) && sameChanges
+      } catch {
+        return false
+      }
+    },
     // An explicit wipe (Clear all, Restart) may write over saved notes that could not be read.
     replaceUnreadable () { savable = true }
   }

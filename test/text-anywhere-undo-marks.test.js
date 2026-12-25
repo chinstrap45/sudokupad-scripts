@@ -400,6 +400,17 @@ test('describes says whether notes are the starting set with some of the changes
   assert.equal(timeline.describes([]), false)
 })
 
+test('describesWithOneNoteEdit says whether notes are a described state with one note added, removed or changed (#1980)', () => {
+  const [a, b, c] = [note('a'), note('b', 1), note('c', 2)]
+  const timeline = timelineOf([...MARK_GROUP], { start: [a], changes: [changeTo([a], [a, b])] })
+  assert.equal(timeline.describesWithOneNoteEdit([a, c]), true, 'a note added to the start')
+  assert.equal(timeline.describesWithOneNoteEdit([a, b, c]), true, 'a note added to the last state')
+  assert.equal(timeline.describesWithOneNoteEdit([]), true, 'the only note gone from the start')
+  assert.equal(timeline.describesWithOneNoteEdit([{ ...a, text: 'x' }, b]), true, 'a note changed')
+  assert.equal(timeline.describesWithOneNoteEdit([c, c, c]), false, 'two notes off every state')
+  assert.equal(timeline.describesWithOneNoteEdit([c, b, c]), false, 'two notes off the last state')
+})
+
 test('unapplyChange takes a change\'s splices back to front, so two removals at one place come back in their order', () => {
   const [a, b] = [note('a'), note('b', 1)]
   const change = [{ at: 0, removed: [a], added: [] }, { at: 0, removed: [b], added: [] }]

@@ -198,6 +198,15 @@ export function createMarkTimeline ({ pen, start = [], changes = [] }) {
     expected = null
   }
 
+  const someState = (test) => {
+    let shown = startSet
+    for (let j = 0; ; j++) {
+      if (test(shown)) return true
+      if (j >= markChanges.length) return false
+      shown = applyChange(shown, markChanges[j])
+    }
+  }
+
   return {
     shown: () => items,
     rebuild,
@@ -220,14 +229,12 @@ export function createMarkTimeline ({ pen, start = [], changes = [] }) {
       startSet = before
     },
     // Whether `notes` are the starting set with the first j changes applied, for some j. Notes something else saved (an older Text Anywhere, a planted value) are not.
-    describes (notes) {
-      let shown = startSet
-      for (let j = 0; ; j++) {
-        if (sameItems(shown, notes)) return true
-        if (j >= markChanges.length) return false
-        shown = applyChange(shown, markChanges[j])
-      }
-    },
+    describes: (notes) => someState((shown) => sameItems(shown, notes)),
+    // Whether `notes` are one of those states with one note added, removed or changed: the open note saved while it is typed in (`saveOpenNote`), which no mark describes yet.
+    describesWithOneNoteEdit: (notes) => someState((shown) => {
+      const change = diffItems(shown, notes)
+      return change.length === 1 && change[0].removed.length <= 1 && change[0].added.length <= 1
+    }),
     // Restart empties SudokuPad's stack and the starting set. The changes stay, and what was shown waits for the Undo after Restart, which loads the old stack back.
     // A second Restart with no mark or edit since the first keeps what the first set aside: SudokuPad still holds the board from before the first, and the starting set
     // now is the empty one the first left.

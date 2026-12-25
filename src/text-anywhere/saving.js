@@ -115,14 +115,33 @@ export function createSaving ({ textTool, undoMarks, savedData, state, parts }) 
       const saved = state.puzzleNotes
       const record = savedNotes.loadChanges()
       marks.load(record ? { start: readNotes(record.start).notes, changes: record.changes } : { start: saved })
-      // Saved notes the record does not describe (planted, or saved by an older Text Anywhere) are a starting set of their own, and the record goes.
-      if (record && !marks.describes(saved)) {
+      // Saved notes the record does not describe (planted, or saved by an older Text Anywhere) are a starting set of their own, and the record goes. The open note, saved while
+      // it was typed in, is one note off a state the record describes: `reconcileMarks` shows it as an edit with no mark and the record stays.
+      if (record && !marks.describes(saved) && !marks.describesWithOneNoteEdit(saved)) {
         marks.load({ start: saved })
         savedNotes.saveChanges(marks.snapshot())
       }
       state.loadedMarks = { saved, record: marks.snapshot() }
       reconcileMarks(state.loadedMarks)
       state.puzzleNotes = marks.shown().slice()
+    })
+  }
+
+  // SudokuPad writes its progress, digits and undo stack, whole on every move and at unload, and the last tab to write wins. The notes and their record go with it, so a reload
+  // shows the notes that belong to the stack it shows; the last tab to save wins, as for the digits. Not while the notes are being rebuilt from the stack, or while a note is open
+  // (it is saved with the rest as it is typed, and finishing it saves the notes), and not when the store already holds them.
+  function saveWithProgress () {
+    if (state.textBox || state.markShow) return
+    if (!marking()) {
+      if (!savedNotes.holds(state.puzzleNotes)) writeNotes()
+      return
+    }
+    undoMarks.run(() => {
+      if (marks.rebuildDue()) return
+      const record = marks.snapshot()
+      if (savedNotes.holds(state.puzzleNotes, record)) return
+      writeNotes()
+      savedNotes.saveChanges(record)
     })
   }
 
@@ -136,5 +155,5 @@ export function createSaving ({ textTool, undoMarks, savedData, state, parts }) 
     savedNotes.saveChanges(marks.snapshot())
   }
 
-  return { releaseHeld, saveNotes, writeNotes, startHold, dropHold, forgetParsedTexts, loadMarks, loadSaved, replaceUnreadable, restartMarks, marking, marksLoaded, stepMarks }
+  return { releaseHeld, saveNotes, writeNotes, startHold, dropHold, forgetParsedTexts, loadMarks, loadSaved, replaceUnreadable, restartMarks, marking, marksLoaded, stepMarks, saveWithProgress }
 }
