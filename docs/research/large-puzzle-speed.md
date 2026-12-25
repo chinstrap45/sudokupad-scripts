@@ -48,7 +48,7 @@ Question: can the marks be drawn in tiles without moving anything of SudokuPad's
 - **SudokuPad's picture of the board** (`puzzleToSvg`) was the same but for the added attribute.
 - **Traps:** a mark's size depends on the count of marks in its cell, and a corner mark's place is a CSS transform, which the browser reports as none for a mark
   that is switched off.
-- **Not covered:** UI Tweaks' halo, which lost its copies; Firefox; the cost of copying thousands of marks at once; a change of page style while the tiles are up.
+- **Not covered:** UI Tweaks' halo, which lost its copies (done in #2003, below); Firefox; the cost of copying thousands of marks at once; a change of page style while the tiles are up.
 
 ## Mark tiles in Large Puzzle Tools (2026-12-24)
 
@@ -81,6 +81,23 @@ There is nothing worth fixing. On a made-up 9x9 with marks in every open cell, a
   digits and marks cost nothing measurable.
 
 Not covered: rules that load only with an option on, and the open pen, text and settings panels.
+
+## UI Tweaks' halo in the tiles (2026-12-25)
+
+Large Puzzle Tools (#2003) draws UI Tweaks' halo of the marks in the tiles, so the tiles stay on while the halo is on (before, the tiles went off while the halo was).
+
+- **How:** each tile holds, under its marks, a copy of every mark painted as the halo is. The paint is read from a text put for the read in UI Tweaks' halo layer, where the page's
+  own rules reach it (fill, stroke and its width, which UI Tweaks' mark weight changes, join, cap), and the opacity is the layer's, which is the halo strength. A change to the halo
+  (size, strength, off, on) is seen as a change of page style or of the board's children, and every halo copy is made again. UI Tweaks needs no change: a mark of SudokuPad's that is
+  switched off has no client rects, so it makes no halo copy of it.
+- **Minimap:** the map's picture is SudokuPad's SVG of the board, which has no halo of the marks while the tiles draw it. The tiles' halo copies are put in the picture's text before
+  its marks. An idle page draws no new picture (checked with both scripts and the map on).
+- **Looks:** by picture against Speed fixes off, at halo size 1 at 100%, 3 at 70% and 10 at 100%, through marks, digits, conflicts, given marks, reload, undo, redo, zoom and a changed
+  halo setting; the tiles' halo opacity is read at strength 20 and 100. A pixel counts at 96 of 255 in brightness: with a halo the tiles' text edges differ from the board's by
+  up to 64 (grey smoothing against colored), so the small halos at 20% are not told apart by picture. In Firefox the same pictures match but for the zoom step, whose two pictures are one pixel apart in size there (they look alike), so that step is Chromium's only.
+- **Paint** of a mark with the halo (size 4) on, a made-up 36x36 grid with 1,667 marks, headless with software drawing, median of 12 actions, to two frames later (33 ms is two frames, the floor of this
+  measure): Chromium 62 ms before (tiles off), 33 ms now; Firefox 65 ms before, 33 ms now.
+- **Not exact:** where a mark's halo overlaps another halo of the layer (a cage total, an overlay text) the layer shows one even shade and the tiles' halo is its own translucent group.
 
 ## A probe mistake to avoid
 

@@ -46,7 +46,7 @@ function haloCss (size, strength, weight) {
 
 // Mark weight (#1974): a round-joined stroke in the mark's own fill color, in px of the board (a cell is 64). A stroke cannot be said to be "the fill", so each fill SudokuPad gives a mark has its
 // stroke written in the same variable; a fill another script sets by a rule of its own is not followed.
-export const MARK_GROUPS = ['cell-candidates', 'cell-pencilmarks']
+const MARK_GROUPS = ['cell-candidates', 'cell-pencilmarks']
 const CENTER_INK = 'var(--puzzle-candidate, #000)'
 const CORNER_INK = 'var(--puzzle-pencilmark, #000)'
 // Later wins at equal specificity, so the conflict color comes last.

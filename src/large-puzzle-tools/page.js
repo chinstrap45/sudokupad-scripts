@@ -35,7 +35,7 @@ export function runPage (guard, script) {
     updateTiles()
   }
   script.skips.minimap = minimapOf.remove
-  // UI Tweaks' halo of the marks is drawn in the tiles, under the marks, and UI Tweaks makes no copy of a mark while the tiles are up (#2003).
+  // UI Tweaks' halo of the marks is drawn in the tiles, under the marks (#2003).
   const tiles = createMarkTiles(guard, {
     grid: () => ({ rows: Framework.app.puzzle.rows, cols: Framework.app.puzzle.cols }),
     cell: () => SvgRenderer.CellSize,

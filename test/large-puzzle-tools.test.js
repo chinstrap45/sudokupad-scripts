@@ -291,12 +291,6 @@ test('the minimap reads UI Tweaks\' own ids, which UI Tweaks still writes', asyn
   assert.deepEqual(UI_TWEAKS_STYLE_IDS, [STYLE_ID, HALO_STYLE_ID])
 })
 
-test('UI Tweaks reads the id of the tiles\' layer, which Large Puzzle Tools still writes', async () => {
-  const { TILES_ID } = await import('../src/large-puzzle-tools/names.js')
-  const { TILES_ID: read } = await import('../src/ui-tweaks/names.js')
-  assert.equal(read, TILES_ID)
-})
-
 const GRID = { rows: 9, cols: 9, cell: 64 }
 const GEOMETRY = { svgRect: { left: 100, top: 50, right: 1252, bottom: 1202 }, viewBox: { x: 0, y: 0, width: 576, height: 576 }, frame: gridFrame(GRID), size: { width: 200, height: 200 } }
 

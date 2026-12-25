@@ -1,5 +1,5 @@
-import { SVG_NS, CLASS_PREFIX, STYLE_ID, TILES_ID } from './names.js'
-import { HALO_LAYER_ID, HALO_CLASS, HALO_TOP_CLASS, HALO_MIXED_GROUPS, HALO_UNDER_GROUPS, HALO_GROUPS, MIXED_SHAPE_SELECTOR, MARK_GROUPS } from './board-css.js'
+import { SVG_NS, CLASS_PREFIX, STYLE_ID } from './names.js'
+import { HALO_LAYER_ID, HALO_CLASS, HALO_TOP_CLASS, HALO_MIXED_GROUPS, HALO_UNDER_GROUPS, HALO_GROUPS, MIXED_SHAPE_SELECTOR } from './board-css.js'
 
 // A copy keeps its text's class and attributes, so SudokuPad's rules place and size it wherever the board is drawn (its Screenshot copies only some of the page's rules:
 // docs/research/sudokupad-screenshot-tool.md). Its paint is frozen inline; its shape only when a rule that does not reach a copy (one scoped to the text's group) shapes the text (fitCopies).
@@ -145,9 +145,7 @@ function drawHaloCopies (plan) {
     const texts = only ? [...only].filter((text) => source.contains(text)) : [...source.querySelectorAll('text')]
     const gone = only ? [...only].filter((text) => !texts.includes(text)) : []
     const copiedOver = HALO_UNDER_GROUPS.includes(id)
-    // While Large Puzzle Tools' tiles draw the marks, they draw the marks' halo too: SudokuPad's marks are switched off, and a copy of one left in the board is repainted at every change.
-    const tiled = MARK_GROUPS.includes(id) && document.getElementById(TILES_ID) !== null
-    reads.push({ id, source, copiedOver, gone, whole: !only, opacity: window.getComputedStyle(source).opacity, copies: texts.map((text) => [text, tiled ? null : readCopy(text, mixed ? shapes : undefined, copiedOver)]) })
+    reads.push({ id, source, copiedOver, gone, whole: !only, opacity: window.getComputedStyle(source).opacity, copies: texts.map((text) => [text, readCopy(text, mixed ? shapes : undefined, copiedOver)]) })
   }
   if (rebuilt) {
     layer?.remove()
