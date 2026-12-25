@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         ChinStrap's Puzzle Megapack
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.1.63
+// @version      0.1.65
 // @author       ChinStrap
 // @description  Every ChinStrap script for SudokuPad, Logic Masters and Penpa+ in one install.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/
@@ -26,6 +26,29 @@
 (function () {
 'use strict'
 var __exports = (() => {
+  // lib/basics.js
+  var isPlainObject = (value) => Boolean(value) && typeof value === "object" && !Array.isArray(value);
+  var rem = (value) => Math.round(value * 100) / 100;
+  var typedIntoField = (event) => Boolean(event.target && event.target.closest && event.target.closest("input, textarea, select, [contenteditable]"));
+  var hasChord = (event) => Boolean(event.ctrlKey || event.altKey || event.metaKey);
+  var escapeHtml = (text) => String(text).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+  var PRIMARY_BUTTON = 0;
+  var SECONDARY_BUTTON = 2;
+  var PRIMARY_HELD = 1;
+  var SECONDARY_HELD = 2;
+  var DIALOG_PURPLE = "#6b3fa0";
+  var MIN_TARGET_PX = 24;
+  function writeStyle(id, css, doc = document) {
+    let style = doc.getElementById(id);
+    if (!style) {
+      style = doc.createElement("style");
+      style.id = id;
+      doc.head.appendChild(style);
+    }
+    if (style.textContent !== css) style.textContent = css;
+  }
+  var wrapIndex = (index, delta, count) => ((index + delta) % count + count) % count;
+
   // lib/separate-copy.js
   var NOTE_KEY = "puzzle-megapack-parts";
   var PARTS_ATTRIBUTE = "data-megapack-parts";
@@ -105,11 +128,24 @@ var __exports = (() => {
   function inBrowser(start) {
     if (typeof document !== "undefined") start();
   }
-  function onSudokuPad(start) {
+  var NO_SNOW_STYLE_ID = "sudokupad-scripts-no-snow";
+  function turnSnowOff() {
+    try {
+      writeStyle(NO_SNOW_STYLE_ID, "#seasonal-snowtoggle { display: none !important; }");
+      Framework.features?.seasonal?.removeSnow();
+    } catch (error) {
+      console.warn("sudokupad-scripts: snow not turned off because SudokuPad changed:", error);
+    }
+  }
+  function onSudokuPad(start, { keepSnow = false } = {}) {
+    const begin = () => {
+      if (!keepSnow) turnSnowOff();
+      return start();
+    };
     inBrowser(() => {
-      if (typeof Framework !== "undefined") return start();
+      if (typeof Framework !== "undefined") return begin();
       document.addEventListener("DOMContentLoaded", () => {
-        if (typeof Framework !== "undefined") start();
+        if (typeof Framework !== "undefined") begin();
       }, { once: true });
     });
   }
@@ -556,29 +592,6 @@ ${stack}`;
       return reasons.map((reason) => reason.label);
     }, offNote, onOff, probe, start, catchStartup, storeFor, dialogsFor };
   }
-
-  // lib/basics.js
-  var isPlainObject = (value) => Boolean(value) && typeof value === "object" && !Array.isArray(value);
-  var rem = (value) => Math.round(value * 100) / 100;
-  var typedIntoField = (event) => Boolean(event.target && event.target.closest && event.target.closest("input, textarea, select, [contenteditable]"));
-  var hasChord = (event) => Boolean(event.ctrlKey || event.altKey || event.metaKey);
-  var escapeHtml = (text) => String(text).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
-  var PRIMARY_BUTTON = 0;
-  var SECONDARY_BUTTON = 2;
-  var PRIMARY_HELD = 1;
-  var SECONDARY_HELD = 2;
-  var DIALOG_PURPLE = "#6b3fa0";
-  var MIN_TARGET_PX = 24;
-  function writeStyle(id, css, doc = document) {
-    let style = doc.getElementById(id);
-    if (!style) {
-      style = doc.createElement("style");
-      style.id = id;
-      doc.head.appendChild(style);
-    }
-    if (style.textContent !== css) style.textContent = css;
-  }
-  var wrapIndex = (index, delta, count) => ((index + delta) % count + count) % count;
 
   // lib/press-end.js
   var RELEASE_EVENTS = ["pointerup", "pointercancel", "mouseup", "touchend"];
@@ -2824,7 +2837,7 @@ ${stack}`;
   }
 
   // src/adjustable-grid-labels/adjustable-grid-labels.js
-  var VERSION = "0.8.116";
+  var VERSION = "0.8.118";
   var SCRIPT_ID = "adjustable-grid-labels";
   var pageSkips = {};
   var FEATURES = {
@@ -4593,7 +4606,7 @@ ${stack}`;
   }
 
   // src/auto-color-cells/auto-color-cells.js
-  var VERSION2 = "0.30.63";
+  var VERSION2 = "0.30.65";
   var FEATURES2 = {
     // Without these nothing is kept: the script starts from its preloads, mode steps last until reload, and the editor is off.
     saved: { label: "saved settings", needs: { "Framework.getData": "function", "Framework.setData": "function", "Framework.removeData": "function" } },
@@ -5730,7 +5743,7 @@ ${stack}`;
   }
 
   // src/auto-rules-resizer/auto-rules-resizer.js
-  var VERSION3 = "0.7.156";
+  var VERSION3 = "0.7.158";
   var SCRIPT_ID3 = "auto-rules-resizer";
   var SCRIPT_NAME3 = "Auto Rules Resizer";
   var FEATURES3 = {
@@ -6006,7 +6019,7 @@ ${stack}`;
   }
 
   // src/dark-page/dark-page.js
-  var VERSION4 = "0.7.138";
+  var VERSION4 = "0.7.140";
   var SCRIPT_ID4 = "dark-page";
   var SCRIPT_NAME4 = "Dark Page";
   var FEATURES4 = {
@@ -7101,7 +7114,7 @@ ${stack}`;
   }
 
   // src/large-puzzle-tools/large-puzzle-tools.js
-  var VERSION5 = "0.1.37";
+  var VERSION5 = "0.1.38";
   var pageSkips2 = {};
   var FEATURES5 = {
     saved: { label: "saved options", needs: { "Framework.getData": "function", "Framework.setData": "function", "Framework.removeData": "function" } },
@@ -9931,7 +9944,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
   }
 
   // src/pen-tool-extras/pen-tool-extras.js
-  var VERSION6 = "1.34.52";
+  var VERSION6 = "1.34.54";
   var PEN_ACTIONS = {
     "ToolPen.tool.actStart": "function",
     "ToolPen.tool.actAdd": "function",
@@ -11328,7 +11341,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
   }
 
   // src/puzzle-history/puzzle-history.js
-  var VERSION7 = "0.1.100";
+  var VERSION7 = "0.1.102";
   var SCRIPT_ID7 = "puzzle-history";
   var SCRIPT_NAME7 = "Puzzle History";
   var COPY_EVERY_MS = 6e4;
@@ -13296,7 +13309,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
       if (state.textBox) parts.textBox.showTextBox(map);
       else showHandles(state.drag?.move ? null : selectedBox(map));
       if (!state.drag?.move) showSelection(map);
-      if (state.pointer) showHover();
+      if (state.lastMove) showHover();
     }
     function showReachable(notes, map) {
       for (const { element: element3, note } of notes) {
@@ -13377,8 +13390,9 @@ ${editor} .${prefix}divider { margin-left: 0; }
     const pressedNote = (event) => noteOf(event) ?? noteAt(eventPoint(event), HIT_MARGIN_PX);
     function showHover() {
       const layer = notesLayer();
-      const { pointer } = state;
-      const near = pointer && layer.classList.contains(ACTIVE_CLASS) && !state.drag && !state.erasing && !state.resizing && !overControl(pointer) ? noteAt(eventPoint(pointer), HIT_MARGIN_PX) : null;
+      const { lastMove } = state;
+      const beside = lastMove && layer.classList.contains(ACTIVE_CLASS) && !state.drag && !state.erasing && !state.resizing ? noteAt(eventPoint(lastMove), HIT_MARGIN_PX) : null;
+      const near = beside && !overControl(lastMove) ? beside : null;
       for (const element3 of layer.querySelectorAll(`.${HOVERED_CLASS}`)) if (element3 !== near) element3.classList.remove(HOVERED_CLASS);
       near?.classList.add(HOVERED_CLASS);
     }
@@ -13720,7 +13734,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
       state.textBox.box = { left: left + shift[0], top: top + shift[1], right: right + shift[0], bottom: bottom + shift[1] };
       parts.board.showHandles(state.textBox.box);
       parts.board.showSelection(map);
-      showEdgeCursor(state.pointer);
+      showEdgeCursor(state.lastMove);
     }
     function newNote(point, map) {
       const size = textSizeFor(newNoteWidth(state.look.width, boardSize()));
@@ -13932,8 +13946,8 @@ ${editor} .${prefix}divider { margin-left: 0; }
     }
     const onOpenEdge = (point) => Boolean(state.textBox) && inBox(point, grownBox(state.textBox.box, HIT_MARGIN_PX)) && !inBox(point, state.textBox.box);
     let edgeCursor = false;
-    function showEdgeCursor(pointer) {
-      const over = Boolean(pointer) && !state.drag && !state.resizing && onOpenEdge(eventPoint(pointer)) && !overControl(pointer);
+    function showEdgeCursor(move) {
+      const over = Boolean(move) && !state.drag && !state.resizing && onOpenEdge(eventPoint(move)) && !overControl(move);
       if (over !== edgeCursor) holdCursor(over ? "move" : null);
       edgeCursor = over;
     }
@@ -14376,8 +14390,8 @@ ${editor} .${prefix}divider { margin-left: 0; }
       // Hidden by the eye. Not saved, so a reload shows them, and not an undo step.
       notesHidden: false,
       // A note within the hit margin of the pointer but not under it shows its hover look from a class, since :hover needs the pointer on the element.
-      // The last mousemove, or null: whether it is over a control is a costly question, asked only where the answer is used.
-      pointer: null,
+      // Whether the pointer is over a control is a costly question, so the move is kept and the question asked only where the answer is used.
+      lastMove: null,
       // Set when an Undo or Redo of a mark, or a load of the stack, changed the notes the marks describe. A held Undo key or a replay acts many times a frame, so each act only
       // steps the timeline and a load only asks for a read: the stack is read, and the notes saved and drawn, once in the next frame.
       markShow: null,
@@ -14517,7 +14531,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
       handleToolExit() {
         state.returnTool = null;
         notesLayer().classList.remove(ACTIVE_CLASS);
-        state.pointer = null;
+        state.lastMove = null;
         parts.board.showHover();
         parts.keyHolds.showChrome();
         parts.gestures.endGesture(Framework.app.prevTool === TOOL_NAME);
@@ -14619,13 +14633,13 @@ ${editor} .${prefix}divider { margin-left: 0; }
         window.addEventListener("mousemove", textTool.bind(parts.resize.resizeMove), { capture: true });
         window.addEventListener("mousemove", textTool.bind((event) => {
           parts.keyHolds.showChrome();
-          state.pointer = event;
+          state.lastMove = event;
           parts.textBox.showEdgeCursor(parts.board.isHandle(event.target) ? null : event);
           parts.board.inFrame("hover", parts.board.showHover);
         }), { capture: true });
         window.addEventListener("mouseout", textTool.bind((event) => {
           if (event.relatedTarget) return;
-          state.pointer = null;
+          state.lastMove = null;
           parts.board.inFrame("hover", parts.board.showHover);
         }), { capture: true });
         window.addEventListener("mouseup", textTool.bind((event) => {
@@ -14668,7 +14682,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
   }
 
   // src/text-anywhere/text-anywhere.js
-  var VERSION8 = "0.46.234";
+  var VERSION8 = "0.46.236";
   var pageSkips3 = {};
   var BOARD = { "Framework.getApp": "function", "Framework.app.svgRenderer.getElem": "function", "Framework.app.puzzle": "object", "app.puzzle.on": "function", "app.on": "function" };
   var FEATURES8 = {
@@ -15168,6 +15182,21 @@ ${selectors.join(", ")} { stroke-width: ${size + weight}px !important; }` : "";
   var holdsHaloGroup = (node) => node instanceof window.Element && (HALO_GROUPS.includes(node.id) || node.querySelector(HALO_GROUP_IDS) !== null);
   var HALO_GROUP_IDS = HALO_GROUPS.map((id) => `#${id}`).join(", ");
   var HALO_GROUP_SELECTOR = HALO_GROUPS.map((id) => `#svgrenderer #${id}`).join(", ");
+  function pictureWork(records) {
+    const wasIn = /* @__PURE__ */ new Map();
+    const rootBefore = /* @__PURE__ */ new Map();
+    for (const { type, target, attributeName, oldValue, addedNodes, removedNodes } of records) {
+      if (type === "attributes" && target === watchedBoard && !rootBefore.has(attributeName)) rootBefore.set(attributeName, oldValue);
+      for (const node of removedNodes) if (!wasIn.has(node)) wasIn.set(node, true);
+      for (const node of addedNodes) if (!wasIn.has(node)) wasIn.set(node, false);
+    }
+    return {
+      /** @param {Node} node */
+      passingStyle: (node) => node instanceof window.Element && node.matches("style, link") && !node.isConnected && wasIn.get(node) === false,
+      /** @param {MutationRecord} record */
+      rootPutBack: ({ type, target, attributeName }) => type === "attributes" && target === watchedBoard && rootBefore.get(attributeName) === watchedBoard?.getAttribute(String(attributeName))
+    };
+  }
   function haloPlanOf(records) {
     const plan = /* @__PURE__ */ new Map();
     const whole = (ids) => ids.forEach((id) => plan.set(id, null));
@@ -15177,10 +15206,13 @@ ${selectors.join(", ")} { stroke-width: ${size + weight}px !important; }` : "";
       if (!plan.has(id)) plan.set(id, /* @__PURE__ */ new Set());
       if (text) plan.get(id).add(text);
     };
-    for (const { type, target, addedNodes, removedNodes } of records) {
+    const { passingStyle, rootPutBack } = pictureWork(records);
+    for (const record of records) {
+      if (rootPutBack(record)) continue;
+      const { type, target, addedNodes, removedNodes } = record;
       const element3 = target instanceof window.Element ? target : target.parentElement;
       if (!element3 || element3.closest(`#${HALO_LAYER_ID2}`) || element3.closest(OWN_STYLE)) continue;
-      const changed = [...addedNodes, ...removedNodes].filter((node) => !(node instanceof window.Element && node.matches(OWN_STYLE)));
+      const changed = [...addedNodes, ...removedNodes].filter((node) => !(node instanceof window.Element && node.matches(OWN_STYLE)) && !passingStyle(node));
       if (type === "childList" && changed.length === 0) continue;
       const group = element3.closest(HALO_GROUP_SELECTOR);
       if (group) {
@@ -15233,7 +15265,7 @@ ${selectors.join(", ")} { stroke-width: ${size + weight}px !important; }` : "";
       if (now === watchedBoard) return;
       board.disconnect();
       watchedBoard = now;
-      if (now) board.observe(now, { subtree: true, childList: true, attributes: true, characterData: true });
+      if (now) board.observe(now, { subtree: true, childList: true, attributes: true, attributeOldValue: true, characterData: true });
     };
     watchBoard();
     digitHalo.run(() => drawHaloCopies(wholeBoard()));
@@ -15639,7 +15671,7 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS2}`, halo, options[HALO_STRENGTH])}${halo
   }
 
   // src/ui-tweaks/ui-tweaks.js
-  var VERSION9 = "0.1.194";
+  var VERSION9 = "0.1.198";
   var pageSkips4 = {};
   var FEATURES9 = {
     saved: { label: "saved options", needs: { "Framework.getData": "function" } },
@@ -15809,7 +15841,7 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS2}`, halo, options[HALO_STRENGTH])}${halo
   }
 
   // src/puzzle-megapack/puzzle-megapack.js
-  var MEGAPACK_VERSION = "0.1.63";
+  var MEGAPACK_VERSION = "0.1.65";
   var MEGAPACK_NAME = "ChinStrap's Puzzle Megapack";
   var MEGAPACK_ID = "puzzle-megapack";
   setMegapack({ script: MEGAPACK_ID, name: MEGAPACK_NAME, version: MEGAPACK_VERSION });
@@ -15898,7 +15930,7 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS2}`, halo, options[HALO_STRENGTH])}${halo
           else showCopiesBar(lookForCopies(onHere, running, entries));
           if (!isAnswered() && partsOn(savedSwitches(), ALL_IDS).length === 0) showWelcomeBar({ text: emptyText(site), ids: [], open });
         }, SETTLE_MS);
-      }));
+      }), { keepSnow: true });
     } else if (site === "logic-masters") {
       onDocumentReady(() => setTimeout(() => {
         if (lookDue(site, isChosen(), looked())) firstLook(site, running, null, null);

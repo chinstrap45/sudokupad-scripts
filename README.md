@@ -44,6 +44,8 @@ Settings live in the browser's own storage, so another browser profile or device
 
 If a SudokuPad update changes something a script needs, that part logs a console warning and turns itself off, and a bar at the bottom of the page names it, with a link to check for an update, a link to report it and a × to dismiss it. A script's button whose part is off is grayed and says why. The script's dialog lists the same part as off. Under every dialog, beside the script's version, a help link opens in a new tab: the script's own page (**Help: the (script) page**) for a script with one, and **Help** (the homepage, at the script's card) for the rest. While the error log has entries, **Copy error log** beside it puts the record of each part that has turned off on the clipboard, and **Clear error log** empties it.
 
+While a SudokuPad script runs, on its own or as a Megapack part that is switched on, SudokuPad's December and January snow and its button are off.
+
 ## Questions, bugs and suggestions
 
 Message me on Discord, [@ChinStrap](https://discord.com/users/184770560356646923), or [open an issue](https://github.com/chinstrap45/sudokupad-scripts/issues).

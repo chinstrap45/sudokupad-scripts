@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad UI Tweaks
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.1.194
+// @version      0.1.198
 // @author       ChinStrap
 // @description  Small changes to SudokuPad, each chosen in a settings dialog.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/ui-tweaks.html
@@ -88,6 +88,24 @@ var __exports = (() => {
     withoutAddedPages: () => withoutAddedPages
   });
 
+  // lib/basics.js
+  var isPlainObject = (value) => Boolean(value) && typeof value === "object" && !Array.isArray(value);
+  var rem = (value) => Math.round(value * 100) / 100;
+  var typedIntoField = (event) => Boolean(event.target && event.target.closest && event.target.closest("input, textarea, select, [contenteditable]"));
+  var hasChord = (event) => Boolean(event.ctrlKey || event.altKey || event.metaKey);
+  var DIALOG_PURPLE = "#6b3fa0";
+  var MIN_TARGET_PX = 24;
+  function writeStyle(id, css, doc = document) {
+    let style = doc.getElementById(id);
+    if (!style) {
+      style = doc.createElement("style");
+      style.id = id;
+      doc.head.appendChild(style);
+    }
+    if (style.textContent !== css) style.textContent = css;
+  }
+  var wrapIndex = (index, delta, count) => ((index + delta) % count + count) % count;
+
   // lib/separate-copy.js
   var NOTE_KEY = "puzzle-megapack-parts";
   var PARTS_ATTRIBUTE = "data-megapack-parts";
@@ -157,11 +175,24 @@ var __exports = (() => {
   function inBrowser(start) {
     if (typeof document !== "undefined") start();
   }
-  function onSudokuPad(start) {
+  var NO_SNOW_STYLE_ID = "sudokupad-scripts-no-snow";
+  function turnSnowOff() {
+    try {
+      writeStyle(NO_SNOW_STYLE_ID, "#seasonal-snowtoggle { display: none !important; }");
+      Framework.features?.seasonal?.removeSnow();
+    } catch (error) {
+      console.warn("sudokupad-scripts: snow not turned off because SudokuPad changed:", error);
+    }
+  }
+  function onSudokuPad(start, { keepSnow = false } = {}) {
+    const begin = () => {
+      if (!keepSnow) turnSnowOff();
+      return start();
+    };
     inBrowser(() => {
-      if (typeof Framework !== "undefined") return start();
+      if (typeof Framework !== "undefined") return begin();
       document.addEventListener("DOMContentLoaded", () => {
-        if (typeof Framework !== "undefined") start();
+        if (typeof Framework !== "undefined") begin();
       }, { once: true });
     });
   }
@@ -586,24 +617,6 @@ ${stack}`;
       return reasons.map((reason) => reason.label);
     }, offNote, onOff, probe, start, catchStartup, storeFor, dialogsFor };
   }
-
-  // lib/basics.js
-  var isPlainObject = (value) => Boolean(value) && typeof value === "object" && !Array.isArray(value);
-  var rem = (value) => Math.round(value * 100) / 100;
-  var typedIntoField = (event) => Boolean(event.target && event.target.closest && event.target.closest("input, textarea, select, [contenteditable]"));
-  var hasChord = (event) => Boolean(event.ctrlKey || event.altKey || event.metaKey);
-  var DIALOG_PURPLE = "#6b3fa0";
-  var MIN_TARGET_PX = 24;
-  function writeStyle(id, css, doc = document) {
-    let style = doc.getElementById(id);
-    if (!style) {
-      style = doc.createElement("style");
-      style.id = id;
-      doc.head.appendChild(style);
-    }
-    if (style.textContent !== css) style.textContent = css;
-  }
-  var wrapIndex = (index, delta, count) => ((index + delta) % count + count) % count;
 
   // lib/press-end.js
   var RELEASE_EVENTS = ["pointerup", "pointercancel", "mouseup", "touchend"];
@@ -1791,6 +1804,21 @@ ${selectors.join(", ")} { stroke-width: ${size + weight}px !important; }` : "";
   var holdsHaloGroup = (node) => node instanceof window.Element && (HALO_GROUPS.includes(node.id) || node.querySelector(HALO_GROUP_IDS) !== null);
   var HALO_GROUP_IDS = HALO_GROUPS.map((id) => `#${id}`).join(", ");
   var HALO_GROUP_SELECTOR = HALO_GROUPS.map((id) => `#svgrenderer #${id}`).join(", ");
+  function pictureWork(records) {
+    const wasIn = /* @__PURE__ */ new Map();
+    const rootBefore = /* @__PURE__ */ new Map();
+    for (const { type, target, attributeName, oldValue, addedNodes, removedNodes } of records) {
+      if (type === "attributes" && target === watchedBoard && !rootBefore.has(attributeName)) rootBefore.set(attributeName, oldValue);
+      for (const node of removedNodes) if (!wasIn.has(node)) wasIn.set(node, true);
+      for (const node of addedNodes) if (!wasIn.has(node)) wasIn.set(node, false);
+    }
+    return {
+      /** @param {Node} node */
+      passingStyle: (node) => node instanceof window.Element && node.matches("style, link") && !node.isConnected && wasIn.get(node) === false,
+      /** @param {MutationRecord} record */
+      rootPutBack: ({ type, target, attributeName }) => type === "attributes" && target === watchedBoard && rootBefore.get(attributeName) === watchedBoard?.getAttribute(String(attributeName))
+    };
+  }
   function haloPlanOf(records) {
     const plan = /* @__PURE__ */ new Map();
     const whole = (ids) => ids.forEach((id) => plan.set(id, null));
@@ -1800,10 +1828,13 @@ ${selectors.join(", ")} { stroke-width: ${size + weight}px !important; }` : "";
       if (!plan.has(id)) plan.set(id, /* @__PURE__ */ new Set());
       if (text) plan.get(id).add(text);
     };
-    for (const { type, target, addedNodes, removedNodes } of records) {
+    const { passingStyle, rootPutBack } = pictureWork(records);
+    for (const record of records) {
+      if (rootPutBack(record)) continue;
+      const { type, target, addedNodes, removedNodes } = record;
       const element = target instanceof window.Element ? target : target.parentElement;
       if (!element || element.closest(`#${HALO_LAYER_ID}`) || element.closest(OWN_STYLE)) continue;
-      const changed = [...addedNodes, ...removedNodes].filter((node) => !(node instanceof window.Element && node.matches(OWN_STYLE)));
+      const changed = [...addedNodes, ...removedNodes].filter((node) => !(node instanceof window.Element && node.matches(OWN_STYLE)) && !passingStyle(node));
       if (type === "childList" && changed.length === 0) continue;
       const group = element.closest(HALO_GROUP_SELECTOR);
       if (group) {
@@ -1856,7 +1887,7 @@ ${selectors.join(", ")} { stroke-width: ${size + weight}px !important; }` : "";
       if (now === watchedBoard) return;
       board.disconnect();
       watchedBoard = now;
-      if (now) board.observe(now, { subtree: true, childList: true, attributes: true, characterData: true });
+      if (now) board.observe(now, { subtree: true, childList: true, attributes: true, attributeOldValue: true, characterData: true });
     };
     watchBoard();
     digitHalo.run(() => drawHaloCopies(wholeBoard()));
@@ -2307,7 +2338,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
   }
 
   // src/ui-tweaks/ui-tweaks.js
-  var VERSION = "0.1.194";
+  var VERSION = "0.1.198";
   var pageSkips = {};
   var FEATURES = {
     saved: { label: "saved options", needs: { "Framework.getData": "function" } },

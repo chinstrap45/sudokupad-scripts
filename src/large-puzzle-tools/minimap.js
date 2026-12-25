@@ -175,7 +175,7 @@ export function createMinimap (guard, { options }) {
   const isSelectionMark = (node) => GRID_LABELS_SELECTION_CLASSES.some((name) => node.classList?.contains(name))
   /** @param {BoardChange} record */
   const selectionMarksOnly = (record) => record.type === 'childList' && record.target.id === GRID_LABELS_GROUP_ID && [...record.addedNodes, ...record.removedNodes].every(isSelectionMark)
-  // The halo's layer is a copy of the board's texts that changes whenever the picture's own work changes the board, so a change in it asks for no picture (#1975); a change to the halo itself
+  // The halo's layer is a copy of the board's texts, which an older UI Tweaks makes again after every picture, so a change in it asks for no picture (#1975); a change to the halo itself
   // is seen in `styleKey`, which the board's root and the head are checked for, and so is no redraw on an idle page.
   /** @param {BoardChange} record */
   const inHaloLayer = (record) => record.target.closest?.(`#${HALO_LAYER_ID}`)
