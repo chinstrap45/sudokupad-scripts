@@ -60,7 +60,7 @@ reference is [docs/pen-tool-extras.md](docs/pen-tool-extras.md).
 
 ### Auto Color Cells
 
-While coloring is on, every cell holding a digit, and every empty cell whose center marks all belong to one group, takes its group's color and keeps it in step as you solve. Coloring starts off. The button turns it on and off, its switch showing which, and the arrow on it opens the profile menu, which lists the profiles to pick from. You set the groups, and the profiles' order, in the settings dialog. The profile menu works from the keyboard too: Enter on the button's arrow opens it, the arrow keys move, and Enter or Space picks.
+While coloring is on, every cell holding a digit, and every empty cell whose center marks all belong to one group, takes its group's color and keeps it in step as you solve. Coloring starts off. The button turns it on and off, its switch showing which, and the arrow on it opens the profile menu, which lists the profiles to pick from. You set the groups, and the profiles' order, in the settings dialog. The profile menu works from the keyboard too: Enter on the button's arrow opens it, the arrow keys move, and Enter or Space picks. A puzzle you open or reload shows the current choice: it is recolored with the profile in use, or has its profile colors taken off while coloring is off, and colors you gave by hand stay.
 
 The full reference, with every profile and setting, is [docs/auto-color-cells.md](docs/auto-color-cells.md).
 
