@@ -130,6 +130,9 @@ export const withoutUndoMarks = (entries, pen) => entries.filter((entry) => !ent
 /** @type {(page: Page) => Promise<number>} */
 export const undoDepth = (page) => page.evaluate(() => Framework.app.puzzle.undoStack.length)
 
+/** @type {(page: Page) => Promise<number>} */
+export const redoDepth = (page) => page.evaluate(() => Framework.app.puzzle.redoStack.length)
+
 // The first Undo after a Restart brings the board from before it back, which grows the stack. A press that changes nothing fails the step.
 /** @param {Page} page @param {() => Promise<unknown>} [press] */
 export async function undoAll (page, press = () => page.click('#control-undo')) {
@@ -141,7 +144,7 @@ export async function undoAll (page, press = () => page.click('#control-undo')) 
 
 /** @param {Page} page */
 export async function redoAll (page) {
-  const left = () => page.evaluate(() => Framework.app.puzzle.redoStack.length)
+  const left = () => redoDepth(page)
   for (let now = await left(); now > 0; now = await left()) {
     await page.click('#control-redo')
     assert.equal(await settle(async () => (await left()) !== now, true), true, 'a redo changes the redo stack')
