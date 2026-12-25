@@ -97,8 +97,8 @@ changes near that point: the four blocking scripts are one, `puzpatcher.bundle.j
 
 0.7.101 writes its rules again from a `MutationObserver` as the parser adds `#svgrenderer`, before the next frame. The same probe
 then saw no white frame in 120 loads. The probe is `has-restyle-probe.mjs` (`node docs/research/dark-page/has-restyle-probe.mjs
-[loads] [throttle]`, run from the repo root). The live first-frame test catches this only now and then, so beside it a second test
-checks that the rules are written again as the board arrives.
+[loads] [throttle]`, run from the repo root). The live first-frame test catches this only now and then.
 
 Since #2085 no rule of Dark Page hangs on `body:has()`: a class on the page's root, put there from the same observer as the parser
-adds the board, says that the board is up, and the rules are written once.
+adds the board, says that the board is up, and the rules are written once. A second
+live test checks that the class is there before `start`.

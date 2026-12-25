@@ -4,7 +4,7 @@ import { textColorFor, LIGHT_TEXT } from '../../lib/color-math.js'
 export const CLASS_PREFIX = 'dark-page-'
 export const STYLE_ID = `${CLASS_PREFIX}style`
 export const BOARD_ID = 'svgrenderer'
-// On the page's root while a board is on the page (`page.js` puts it there); a page with none keeps its own colors.
+// On the root of a page with a board, from the moment the parser adds it (`page.js`); a page with none keeps its own colors.
 export const BOARD_CLASS = `${CLASS_PREFIX}board`
 // Every rule starts with this. Not `body:has(#svgrenderer)`: beside other scripts it made the browser restyle the whole page for every mark, which a huge board
 // feels (#2085). The `:where` and the `:not` keep that selector's weight, one id and one type, which the other scripts' rules are written against.

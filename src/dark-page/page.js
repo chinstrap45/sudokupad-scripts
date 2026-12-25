@@ -13,7 +13,7 @@ import { STYLE_ID, BOARD_CLASS, BOARD_ID, buildCss } from './page-css.js'
 export function runPage (guard, script) {
   const { savedPageColor, settings: settingsEntry } = guard.features
   // The page color goes in before the first paint, so SudokuPad's white never shows. The board's `#svgrenderer` is in the page's own HTML,
-  // and the rules apply from the moment the parser reaches it (`markPage` below). A page whose storage cannot be read gets the default.
+  // and the rules apply from the moment the parser reaches it (`markPageIfBoard` below). A page whose storage cannot be read gets the default.
   let pageColor = DEFAULT_COLOR
   try {
     pageColor = earlyColor(window.localStorage) || DEFAULT_COLOR
@@ -35,15 +35,14 @@ export function runPage (guard, script) {
     }).observe(document, { childList: true })
   }
 
-  // True once the page has its board, which the class on the root tells the rules.
-  const markPage = () => {
+  const markPageIfBoard = () => {
     if (!document.getElementById(BOARD_ID)) return false
     document.documentElement.classList.add(BOARD_CLASS)
     return true
   }
   // A page still being parsed is marked as the parser adds the board, before the next frame.
-  if (!markPage() && document.readyState === 'loading') {
-    const boardWatch = new window.MutationObserver(() => { if (markPage()) boardWatch.disconnect() })
+  if (!markPageIfBoard() && document.readyState === 'loading') {
+    const boardWatch = new window.MutationObserver(() => { if (markPageIfBoard()) boardWatch.disconnect() })
     boardWatch.observe(document, { childList: true, subtree: true })
     // A page with no board.
     document.addEventListener('DOMContentLoaded', () => boardWatch.disconnect())

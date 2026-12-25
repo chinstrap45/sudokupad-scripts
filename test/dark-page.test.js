@@ -8,7 +8,7 @@ const { startScript } = require('./unit-start.js')
 const { fakeStore, asStore } = require('./fake-store.js')
 const { assertDialogListenersGuarded } = require('./broken-sudokupad.js')
 const { DARK_PAGE_COLOR_VAR } = require('../lib/page-style-watch.js')
-const { buildCss, PAGE, BOARD_ID, DEFAULT_COLOR, readPageColor, earlyColor, LOCAL_DATA_KEY, DATA_KEY, FEATURES, copiedSettings, READERS, PAGE_SWATCHES, swatchIndexOf } = require('../src/dark-page/dark-page.js')
+const { buildCss, PAGE, BOARD_ID, BOARD_CLASS, DEFAULT_COLOR, readPageColor, earlyColor, LOCAL_DATA_KEY, DATA_KEY, FEATURES, copiedSettings, READERS, PAGE_SWATCHES, swatchIndexOf } = require('../src/dark-page/dark-page.js')
 const { contrastRatio, hexChannels } = require('./contrast.js')
 const { pastedSettings } = require('../lib/settings-dialog.js')
 const { lackingInternals } = require('../lib/sudokupad.js')
@@ -155,7 +155,7 @@ test('the board\'s own box takes SudokuPad\'s own page background, so it follows
 })
 
 test('every rule applies only while a board is on the page, so a page with no board keeps its own colors, and none hangs on `body:has()`, which restyles the page for every mark', () => {
-  assert.ok(PAGE.startsWith(':where(.dark-page-board) body'), PAGE)
+  assert.ok(PAGE.startsWith(`:where(.${BOARD_CLASS}) body`), PAGE)
   for (const { selector } of rules()) {
     for (const part of selector.split(',').map((s) => s.trim())) {
       assert.ok(part.startsWith(PAGE), `${selector}: ${part}`)

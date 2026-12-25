@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Adjustable Grid Labels
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.8.111
+// @version      0.8.112
 // @author       ChinStrap
 // @description  Row and column numbers around the grid. You pick which cell is row 1, column 1, which helps when a puzzle has an outer ring.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/adjustable-grid-labels.html
@@ -44,6 +44,7 @@ var __exports = (() => {
     DEFAULT_SETTINGS: () => DEFAULT_SETTINGS,
     EARLIER_LOOK: () => EARLIER_LOOK,
     FEATURES: () => FEATURES,
+    FRAMED_CLASS: () => FRAMED_CLASS,
     FRAME_ID: () => FRAME_ID,
     GROUP_ID: () => GROUP_ID,
     ICON_INK_ON_DARK: () => ICON_INK_ON_DARK,
@@ -2099,7 +2100,7 @@ ${stack}`;
       `#${GROUP_ID} text { font-size: ${rem(PENPA_LABEL_REM * size / 100)}rem; font-weight: ${bold ? "bold" : "normal"}; font-variant-numeric: tabular-nums; fill: ${chosenHex(color) || fixedNumbers(settings, darkPageOn) || "currentColor"}; stroke: none !important; stroke-width: 0 !important; paint-order: normal !important; }`,
       `#${GROUP_ID} rect { fill: ${onDarkFrame ? PAGE_COLOR : band}; }`,
       `#${GROUP_ID} feFlood { flood-color: ${onDarkFrame ? PAGE_COLOR : band}; }`,
-      // More specific than Dark Page's own rule for the box (one id and one type before it), whichever script's style comes last; no `:has()`, which made the browser
+      // More specific than Dark Page's own rule for the box (the `:not` adds an id for that alone), whichever script's style comes last; no `:has()`, which made the browser
       // restyle the page for every mark (#2085). The box sits at a fraction of a pixel, and the hole's light fill showed
       // through its partly covered last pixel column and row: a page-colored shadow round the box covers it.
       ...onDarkFrame ? [`#${FRAME_ID} { fill: var(--body-bg); pointer-events: none; }`, `html body ${BOARD_SELECTOR}.${FRAMED_CLASS}:not(#${GROUP_ID}) { background-color: ${PAGE_COLOR} !important; box-shadow: 0 0 0 2px ${PAGE_COLOR}; }`] : [],
@@ -2840,7 +2841,7 @@ ${stack}`;
   }
 
   // src/adjustable-grid-labels/adjustable-grid-labels.js
-  var VERSION = "0.8.111";
+  var VERSION = "0.8.112";
   var SCRIPT_ID = "adjustable-grid-labels";
   var pageSkips = {};
   var FEATURES = {

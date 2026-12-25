@@ -14,7 +14,7 @@ import { FONT_BAR } from '../auto-rules-resizer/auto-rules-resizer-fixtures.mjs'
 import { headerVersion } from '../../userscript-header.js'
 
 const script = scriptSource('dark-page.user.js')
-const { BOARD_ID, STYLE_ID, LOCAL_DATA_KEY } = createRequire(import.meta.url)('../../src/dark-page/dark-page.js')
+const { BOARD_ID, BOARD_CLASS, STYLE_ID, LOCAL_DATA_KEY } = createRequire(import.meta.url)('../../src/dark-page/dark-page.js')
 const DATA_KEY = 'DarkPage_color'
 
 const settingsEntry = (group) => group.locator('button, [role=button]').filter({ hasText: /^\s*Dark Page\s*$/ })
@@ -409,7 +409,7 @@ describe('at document-start', { concurrency: false }, () => {
             if (frames.length < 600) window.requestAnimationFrame(tick)
           }
           window.requestAnimationFrame(tick)
-        }, [LOCAL_DATA_KEY, saved, atLoad, BOARD_ID, 'dark-page-board'])
+        }, [LOCAL_DATA_KEY, saved, atLoad, BOARD_ID, BOARD_CLASS])
         await page.addInitScript({ content: script })
       }
     })

@@ -12,9 +12,9 @@ document-start. A dark page means Dark Page; SudokuPad's own dark mode is not su
 
 ## When its rules apply
 
-Only while a board is on the page: the script puts the class `dark-page-board` on the page's root as the parser adds
-`#svgrenderer`, and every rule starts with it. It was `body:has(#svgrenderer)` until #2085: beside Adjustable Grid Labels, UI
-Tweaks, Puzzle History or Auto Rules Resizer, that made the browser work out the whole page's styles again for every mark.
+Only on a page with a board: the script puts the class `dark-page-board` on the page's root as the parser adds `#svgrenderer`, which
+is in SudokuPad's own HTML, and every rule starts with it. No rule starts `body:has(…)`: beside Adjustable Grid Labels, UI Tweaks,
+Puzzle History or Auto Rules Resizer, that makes the browser work out the whole page's styles again for every mark (#2085).
 
 ## The board box
 
