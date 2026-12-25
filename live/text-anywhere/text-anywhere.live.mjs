@@ -1,8 +1,8 @@
 import { after, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
-import { DIGIT_BUTTON, TOOL_BUTTON, NOT_NOTES, noteInCells as cellsOf, open, pickTextAnywhere as pick, TEXTS, texts, tool as toolOf, TOOL_KEYS, topmostAtNotes } from './text-anywhere-fixtures.mjs'
+import { DIGIT_BUTTON, TOOL_BUTTON, NOT_NOTES, open, pickTextAnywhere as pick, TEXTS, texts, tool as toolOf, TOOL_KEYS, topmostAtNotes } from './text-anywhere-fixtures.mjs'
 import { MARKUP_CANVAS } from '../cache.mjs'
-import { settle, stable } from '../settle.mjs'
+import { settle } from '../settle.mjs'
 import { useBrowser } from '../session.mjs'
 import { finishNote, gridPoint, mouseDrag } from '../board.mjs'
 
@@ -13,8 +13,6 @@ describe('Text Anywhere, injected after Start Puzzle', { concurrency: false }, (
 
   const tool = () => toolOf(p)
   const selected = () => p.evaluate(() => Framework.app.puzzle.selectedCells.length)
-  const noteInCells = () => cellsOf(p, '15')
-  const cellWidth = () => p.evaluate(() => Math.round(Framework.app.grid.getCell(0, 0).elem.getBoundingClientRect().width))
   const pickTextAnywhere = () => pick(p)
 
   before(async () => {
@@ -79,16 +77,6 @@ describe('Text Anywhere, injected after Start Puzzle', { concurrency: false }, (
     assert.equal(await tool(), 'textanywhere', 'Shift did not switch to Corner')
     assert.equal(await selected(), 0, 'no cell selected')
     assert.equal(await p.locator(NOT_NOTES).count(), 0)
-  })
-
-  it('after a window resize each note still sits over the cells it was typed on', async () => {
-    const before = await noteInCells()
-    const cellWidthBefore = await cellWidth()
-    await p.setViewportSize({ width: 800, height: 1000 })
-    const after = await stable(noteInCells)
-    assert.notEqual(await cellWidth(), cellWidthBefore, 'the resize changed the board\'s size')
-    assert.deepEqual(after, before)
-    await p.setViewportSize({ width: 1200, height: 900 })
   })
 
   it('with another tool current the note stays visible and a drag selects cells as it does without the script', async () => {

@@ -188,6 +188,7 @@ describe('Text Anywhere\'s nudge and bullets', { concurrency: false }, () => {
       await p.keyboard.up('ArrowRight')
     }
     assert.deepEqual(await settle(() => textAnywhere.texts(p), []), [], 'Restart cleared the notes')
+    assert.equal(await textAnywhere.undoMarkCount(p), 0, 'the release after Restart sent no undo mark')
     await p.click('#control-undo')
     const back = await settle(async () => (await textAnywhere.texts(p)).includes('N'), true)
     assert.equal(back, true, 'Undo brought the notes back')

@@ -97,6 +97,22 @@ describe('Text Anywhere\'s notes off the board', { concurrency: false }, () => {
     assert.deepEqual(await settle(texts, ['R', 'B']), ['R', 'B'], 'the notes are drawn again')
   })
 
+  it('a click on another script\'s pop-up menu over the board starts no note', async () => {
+    const at = await gridPoint(p, ON_AT)
+    await read(([x, y]) => {
+      const menu = Object.assign(document.createElement('div'), { id: 'made-up-menu', textContent: 'Menu' })
+      menu.setAttribute('role', 'menu')
+      Object.assign(menu.style, { position: 'fixed', left: `${x - 40}px`, top: `${y - 40}px`, width: '80px', height: '80px', background: '#fff', zIndex: '9999' })
+      document.body.append(menu)
+    }, at)
+    try {
+      await p.mouse.click(...at)
+      assert.equal(await boxOpen(p), false)
+    } finally {
+      await read(() => document.getElementById('made-up-menu').remove())
+    }
+  })
+
   it('a right click beside the board has its menu suppressed, and one on a control keeps it', async () => {
     const undo = await p.locator('#control-undo').boundingBox()
     const { below } = await blankPoints()
