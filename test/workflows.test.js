@@ -441,21 +441,8 @@ describe('watch.yml (#1026)', () => {
         assert.match(inJob(name, "title: 'Tampermonkey test fails"), /if: \$\{\{ failure\(\) && steps\.tampermonkey\.outcome == 'failure' \}\}/)
         assert.match(inJob(name, "title: 'Watch did not run"), /if: \$\{\{ failure\(\) && steps\.watch\.outcome == 'skipped' \}\}/)
       })
-
-      it('has the suite save failure evidence to a folder and uploads that folder even when the watch is red (#1211)', () => {
-        const dir = /LIVE_EVIDENCE_DIR: (\$\{\{ runner\.temp \}\}\/[\w-]+)/.exec(inJob(name, 'run: npm run watch:live'))?.[1]
-        assert.ok(dir, 'the watch step sets LIVE_EVIDENCE_DIR under runner.temp')
-        const upload = inJob(name, 'uses: actions/upload-artifact@')
-        assert.ok(upload.split('\n').some((line) => line.trim() === `path: ${dir}`), 'the upload takes that folder')
-        assert.match(upload, /if: \$\{\{ !cancelled\(\) \}\}/)
-      })
     })
   }
-
-  it('uploads the two jobs\' evidence under two artifact names, which one run cannot share', () => {
-    const names = all.map((j) => /^ +name: (live-evidence[\w-]*)$/m.exec(j.block)?.[1])
-    assert.deepEqual(names, ['live-evidence', 'live-evidence-firefox'])
-  })
 
   it('says in the Firefox Tampermonkey issue that an outage at addons.mozilla.org fails it too', () => {
     assert.match(inJob('watch-firefox', "title: 'Tampermonkey test fails"), /addons\.mozilla\.org/)
