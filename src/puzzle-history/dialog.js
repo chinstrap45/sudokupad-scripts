@@ -14,7 +14,7 @@ import { lookUpTitles, needsTitle } from './titles.js'
 const PREFIX = 'puzzle-history-'
 const BODY_ID = `${PREFIX}dialog`
 const FIND_ROLE = `${PREFIX}find`
-export const FULL_LINE = 'New progress is no longer being backed up: Puzzle History is full. Remove old puzzles in Puzzle History.'
+export const FULL_LINE = 'New progress is no longer being backed up: Puzzle History is full. Save older puzzles to a file, then remove them in Puzzle History.'
 /** @param {number} bytes */
 const warnLine = (bytes) => `Puzzle History holds ${Math.round(bytes / 1e6)} MB. All your Tampermonkey scripts share about 64 MB in Chrome, and past it none of them runs: save older puzzles to a file, then remove them.`
 const inBody = (selector) => `#${BODY_ID} ${selector}`

@@ -138,7 +138,7 @@ set them; a saved note keeps its own), starting at the point clicked: its stored
 - **Opacity**: the second slider (called Transparency until 0.45.6), under the Size slider, drawn as the fade (faint to solid),
   over the same range and steps as Pen Tool Extras' Opacity (20 to 100 percent in steps of 5, default 100). It sets a text's
   `opacity`, the next text's saved under `TextAnywhere_opacity`, by the same rules as the Size slider. The opacity is the note
-  element's own `opacity`, so it fades the letters, the outline, the background box and its frame together; the selection outline
+  element's own `opacity`, so it fades the letters, the outline, the background box and its border together; the selection outline
   and handles sit outside the note and stay solid.
 - **Slider in panel**: the settings dialog has a Size row and an Opacity row (a slider and its value, beside the color pulldown), each
   with a "Slider in panel" box under it, as Pen Tool Extras' Thickness and Opacity rows have. Both boxes are ticked at first. An
@@ -194,13 +194,13 @@ set them; a saved note keeps its own), starting at the point clicked: its stored
   it, even where Dark Page paints the margin) or Own (a #rrggbb color from a picker shown under the row while Own is picked). Global: it recolors every boxed note, old and new, since a note stores
   only `bg: true`. Saved under `TextAnywhere_box` as the preset's id or the hex color; a value that is not one reads as Page. The
   halo stays the page background.
-- **Box border** row (the frame): two sample buttons, None and Thin gray, each a boxed note. With Thin gray, every boxed note gets
+- **Box border** row: two sample buttons, None and Thin gray, each a boxed note. With Thin gray, every boxed note gets
   a 1 screen pixel `#c4c4c4` ring round its box, drawn as a `box-shadow` so it takes no room; a note with no box gets none.
   Global, off by default, saved under `TextAnywhere_frame` (only `true` is on). Copy and Paste settings carry it and the box
   color.
 - **Halo round the letters** row (the outline setting): three sample buttons, None, Thin or Thick (the default), each a colored
   cell with one letter in the text color drawn with that reach of halo. It is the reach of every note's halo (0, 0.07 or 0.14 of
-  its text size), global like the box color and the frame, applied on Save, saved under `TextAnywhere_outline` (the ids `none`,
+  its text size), global like the box color and the box border, applied on Save, saved under `TextAnywhere_outline` (the ids `none`,
   `thin`, `medium`; anything else reads as Thick) and carried by Copy and Paste settings. A note's own `outline` field, saved by
   an earlier version, is ignored and left as saved.
 - **The halo** is drawn in the page background's color round each letter (the board's own white on the board, and Dark Page's page color for

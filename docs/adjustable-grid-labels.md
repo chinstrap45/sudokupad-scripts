@@ -9,7 +9,7 @@ the guard and its notice bar, is in [What every script shares](shared.md).
 Adjustable Grid Labels draws a number beside every row and column of the grid, on the top and the left or on all four sides, in a
 group of its own in the board SVG. It never changes SudokuPad's own labels or their setting; it hides them while its labels show. Its button in SudokuPad's
 bottom row turns the labels on and off, and its corner arrow opens a menu that picks the sides and moves label 1 to a cell of the
-solver's choice, and whose Look section sets the size (the dialog's Font size) and the color (see "The button and its menu" and "The pick"). Its settings dialog holds the rest of how the labels look, the selection highlight and the corner name.
+solver's choice, and whose Look section sets the size (the dialog's Size) and the color (see "The button and its menu" and "The pick"). Its settings dialog holds the rest of how the labels look, the selection highlight and the corner name.
 
 ## Where label 1 sits
 
@@ -53,7 +53,7 @@ In the dialog, a line of small text under Frame under Dark Page (there only whil
   further of the drawing's reach past the grid on the left and on the right, top and bottom likewise, whichever sides are switched
   on (Chris, 2026-12-03). A pair where neither side is drawn past keeps its place, and so does a puzzle with nothing drawn outside
   the grid. There is no limit on how far a side moves.
-- **Look**: the Font size setting is a percent of Penpa's coordinate size (`.ui-grid-coordinate`): 19px against its default
+- **Look**: the Size setting is a percent of Penpa's coordinate size (`.ui-grid-coordinate`): 19px against its default
   38px cell, half a cell, which is 32 units on SudokuPad's cell of 64 and so `2rem`; the numerals are tabular. A new install is quiet (#1519, Chris,
   2026-12-05): the top and the left only, 60%, not bold, the numbers `#8a8a8a`, and bands in the page's own white, so there is no band to see. An
   install from before keeps Penpa's look (see "Settings"). A band runs on past the grid's end into the corner it shares with a
@@ -163,7 +163,7 @@ as Auto Color Cells' is, and sharing the row's width cap from `lib/bottom-row.js
   drag ends. The panel's guards apply: a drag works although SudokuPad cancels mouse moves, reaches nothing else on the page, and the focus goes back to
   the page when the pointer is released, so the digit keys reach the puzzle; the slider is out of the tab order, as the panel's are (a click on it still focuses it, and an arrow key then steps it and saves). A color saves when
   the picker's choice changes. The menu stops a press and a key inside it from reaching SudokuPad, which would stop the slider's drag. The dialog's
-  Font size stays the shared dialog's slider. The menu is at most the window's height less 8px and scrolls inside
+  Size stays the shared dialog's slider. The menu is at most the window's height less 8px and scrolls inside
   itself past that, so it is never off the page. A throw in the Look section takes the button and its menu away, as any throw in the menu does.
 - **The numbers take no stroke.** SudokuPad strokes text in the board SVG white, with a width only under its Outlines on digits setting (`docs/research/sudokupad-text-stroke.md`); the label group's text sets `stroke: none; stroke-width: 0; paint-order: normal`, `!important`, on a normal page and with Dark Page.
 - **Numbering** is two whole-row actions. **Choose r1c1…** starts the pick (see "The pick") and says at its right where the r1c1
@@ -181,14 +181,14 @@ as Auto Color Cells' is, and sharing the row's width cap from `lib/bottom-row.js
 
 The entry **Adjustable Grid Labels** in the ChinStrap's Script Settings section of SudokuPad's settings opens the script's dialog, the shared
 settings dialog (Copy and Paste settings, Save, Cancel, Restore defaults, the error log). It is for how the labels look and shows
-**Font size**, **Color**, **Bold**, **Frame under Dark Page** (only while Dark Page is on the page), **Band color**, **Highlight selected rows and columns**, **Highlight color**, **Name selected cells in the top-left corner** and **Letters for the labels before 1**. The size and the color are also in the menu's Look section, and both places read and write the
+**Size**, **Number color**, **Bold**, **Frame under Dark Page** (only while Dark Page is on the page), **Band color**, **Highlight selected rows and columns**, **Highlight color**, **Name selected cells in the top-left corner** and **Letters for the labels before 1**. The size and the color are also in the menu's Look section, and both places read and write the
 same saved keys. The saved settings are:
 
 | Setting | Key | Default | Values | Where |
 | --- | --- | --- | --- | --- |
 | Show labels | `AdjustableGridLabels_show` | on | on or off | the button |
 | Sides | `AdjustableGridLabels_sides` | 2 | 2 (top and left) or 4 | the menu |
-| Font size | `AdjustableGridLabels_fontSize` | 60 | 20 to 120, in steps of 5: a percent of Penpa's size, `2rem`; a size saved above 120 (the range was 50 to 200) loads as 120 | the menu and the dialog |
+| Size | `AdjustableGridLabels_fontSize` | 60 | 20 to 120, in steps of 5: a percent of Penpa's size, `2rem`; a size saved above 120 (the range was 50 to 200) loads as 120 | the menu and the dialog |
 | Color | `AdjustableGridLabels_color` | `quiet`: `#8a8a8a`, and white on Dark Page's dark frame | `quiet`, `#rrggbb`, or the empty string: the page's text color, the default before #1519 | the menu and the dialog |
 | Bold | `AdjustableGridLabels_bold` | off | on or off | the dialog |
 | Highlight selected rows and columns | `AdjustableGridLabels_highlight` | on | on or off: off draws no selection highlight and attaches none of its listeners. The key is the one Highlight on hover saved, so a saved choice carries over | the dialog |

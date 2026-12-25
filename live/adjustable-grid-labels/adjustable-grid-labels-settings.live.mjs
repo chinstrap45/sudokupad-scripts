@@ -26,7 +26,7 @@ describe('Adjustable Grid Labels\' settings dialog', { concurrency: false }, () 
   beforeEach(async () => { ;({ context, p, errors } = await open(browser())) })
   afterEach(() => closeClean({ context, errors }))
 
-  it('the entry in SudokuPad\'s settings opens the dialog: Font size 60%, the default color and Bold unticked, with no Show labels, sides or r1c1 row', async () => {
+  it('the entry in SudokuPad\'s settings opens the dialog: Size 60%, the default color and Bold unticked, with no Show labels, sides or r1c1 row', async () => {
     await openDialog(p)
     assert.equal((await p.locator('.dialog b').first().textContent()).trim(), NAME)
     assert.equal(await field(p, 'size').inputValue(), '60')

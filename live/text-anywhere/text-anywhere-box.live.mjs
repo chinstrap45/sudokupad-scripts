@@ -42,7 +42,7 @@ const choose = (p, value) => p.locator(`${PICKS}[data-value="${value}"]`).click(
 const pickedBox = (p) => p.locator(`${PICKS}[aria-pressed="true"]`).getAttribute('data-value')
 const frameOn = async (p) => await p.locator(FRAME_ON).getAttribute('aria-pressed') === 'true'
 
-describe('Text Anywhere\'s background box color and frame', { concurrency: false }, () => {
+describe('Text Anywhere\'s background box color and box border', { concurrency: false }, () => {
   let context, p, errors
   before(async () => {
     ;({ context, p, errors } = await open())
@@ -55,7 +55,7 @@ describe('Text Anywhere\'s background box color and frame', { concurrency: false
   after(async () => { await context.close() })
   closeDialogsAFailedCaseOpens(() => p)
 
-  it('by default the boxes are the page background, there is no frame, and a note without a box has neither', async () => {
+  it('by default the boxes are the page background, there is no box border, and a note without a box has neither', async () => {
     const page = await pageBackground(p)
     assert.deepEqual(await looks(p), { one: { fill: page, shadow: 'none' }, six: { fill: page, shadow: 'none' }, bare: { fill: TRANSPARENT, shadow: 'none' } })
     await p.click(SETTINGS_BUTTON)
@@ -127,7 +127,7 @@ describe('Text Anywhere\'s background box color and frame', { concurrency: false
     await closeDialogWith(p, 'Cancel', EDITOR)
   })
 
-  it('Cancel leaves the box color and the frame as they were', async () => {
+  it('Cancel leaves the box color and the box border as they were', async () => {
     const before = await looks(p)
     await dialog(p, async () => {
       await choose(p, 'white')
@@ -138,7 +138,7 @@ describe('Text Anywhere\'s background box color and frame', { concurrency: false
     assert.equal(await savedValue(p, FRAME_KEY), null)
   })
 
-  it('Frame on frames every boxed note with a thin light gray ring and no other, off removes it, and both survive a reload', async () => {
+  it('Box border on puts a ring round every boxed note with a thin light gray ring and no other, off removes it, and both survive a reload', async () => {
     await dialog(p, () => p.locator(FRAME_ON).click())
     assert.equal(await savedValue(p, FRAME_KEY), true)
     const ring = (shadow) => assert.match(shadow, /^rgb\(196, 196, 196\) 0px 0px 0px [\d.]+px$/)
@@ -165,7 +165,7 @@ describe('Text Anywhere\'s background box color and frame', { concurrency: false
     assert.equal((await looks(p)).one.shadow, 'none')
   })
 
-  it('picking Thin, Tint and None, then Save, stores thin, tint and no frame, and redraws the notes', async () => {
+  it('picking Thin, Tint and None, then Save, stores thin, tint and no box border, and redraws the notes', async () => {
     await dialog(p, () => p.locator(FRAME_ON).click())
     await dialog(p, async () => {
       await p.locator(`${EDITOR} button[data-role="outline-pick"][data-value="thin"]`).click()
@@ -190,7 +190,7 @@ describe('Text Anywhere\'s background box color and frame', { concurrency: false
     assert.equal(bare.fill, TRANSPARENT)
   })
 
-  it('Copy then Paste in a fresh page carries the box color and the frame, and an invalid pasted value reads as Page and off', async () => {
+  it('Copy then Paste in a fresh page carries the box color and the box border, and an invalid pasted value reads as Page and off', async () => {
     await dialog(p, async () => {
       await choose(p, 'yellow')
       await p.locator(FRAME_ON).click()

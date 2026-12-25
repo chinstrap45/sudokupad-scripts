@@ -1178,7 +1178,7 @@ test('the settings button is a button named Pen Tool Extras settings, showing an
   assert.match(PANEL_CSS, /\.pen-tool-extras-settings path, \.pen-tool-extras-settings circle \{ fill: none !important; \}/)
 })
 
-test('every page has a measured icon viewBox, so the line type button never shows viewBox="undefined"', () => {
+test('every page has a measured icon viewBox, so the page button never shows viewBox="undefined"', () => {
   PEN_PAGES.forEach((_, page) => assert.doesNotMatch(renderPageIcon(page, 3, BOTH_STYLES), /viewBox="undefined"/, `page ${page + 1}`))
 })
 
