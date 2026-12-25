@@ -19,8 +19,10 @@ interface Feature {
   off: boolean
   skip (why: unknown, installed?: boolean): void
   whenPresent (fn: () => unknown): Promise<unknown>
+  // The fallback is any: `() => null` widens to any, which the strict check refuses without a change to the built script, and the fallback's own result is handed back as it stands.
   run<T> (fn: () => T, fallback?: () => any): T
   bind (handler: (...args: any[]) => unknown, fallback?: () => unknown): (...args: any[]) => any
+  // The arguments and result are SudokuPad's own method's, whatever it takes and gives.
   wrap (owner: Record<string, (...args: any[]) => any>, method: string, body: (stock: any, ...args: any[]) => any): void
   runInDialog<T> (fn: () => T): T
 }

@@ -12,9 +12,9 @@ const ROOT = path.join(__dirname, '..')
 const SOURCE = 'src/pen-tool-extras/pen-tool-extras.js'
 const WRONG_LIB_ARGUMENT = "wrapIndex('one', 1, 3)\n"
 // Wrong only where types/tools/ is not read, so only the check of lib/ and the scripts sees it.
+const WRONG_DOM_ARGUMENT = "document.body.setAttribute('data-planted', 1)\n"
 // An input with no type, which only the strict check (tsconfig.strict.json) refuses.
 const UNTYPED_INPUT = 'export const planted = (value) => value\n'
-const WRONG_DOM_ARGUMENT = "document.body.setAttribute('data-planted', 1)\n"
 
 // `script` is the npm script to run in the copy: `typecheck` alone, or `lint` when the case is about `npm run lint` itself.
 function lintCopy (plants, script) {
