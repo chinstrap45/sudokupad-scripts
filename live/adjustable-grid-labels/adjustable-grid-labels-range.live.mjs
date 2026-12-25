@@ -110,14 +110,6 @@ describe('Adjustable Grid Labels\' letters and labelled range', { concurrency: f
     await nothingSaved()
   })
 
-  it('the two presses may come in either order: the last cell first gives the same range', async () => {
-    await open(WIDE, 12)
-    await pickRange([8, 8], [0, 0])
-    await topIs(NUMBERS(1, 9))
-    const saved = await p.evaluate((prefix) => Object.entries(window.localStorage).filter(([k]) => k.includes(prefix)).map(([, v]) => JSON.parse(v)), RANGE_PREFIX)
-    assert.deepEqual(saved[0].data, { row1: 0, col1: 0, row2: 8, col2: 8 })
-  })
-
   it('a saved range larger than the grid reads as no range, so every row and column is labelled', async () => {
     await open(WIDE, 12)
     await pickRange([0, 0], [8, 8])

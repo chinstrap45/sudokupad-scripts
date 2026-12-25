@@ -360,6 +360,8 @@ Research for the setter-hints map (#1167): a format for a setter's own progressi
   were worth keeping. One file still shrank by 37%, read by hand and checked with the faults.
 - `docs/research/tooling/test-cut/trial-use-page.md` — Does a page helper with parameterized cases shrink the live tests (2026-12-24, #2014)? Little: 35% on a
   repetitive file, 18% on a median one, about 10% expected elsewhere and almost no time. Of 27 planted faults, one was caught by no test (B5, the menu after an erase drag on Windows).
+- `docs/research/tooling/test-cut/review-adjustable-grid-labels.md` — Which Adjustable Grid Labels tests are redundant, and which bugs none catch (2026-12-24, #2014,
+  #2047)? Of 54 planted bugs 4 got through and now have tests; 54 tests are deleted, each with what covers it, and every bug planted again without them is still caught.
 
 ## The site
 
