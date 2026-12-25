@@ -1,4 +1,4 @@
-import { onSudokuPad } from '../../lib/boot.js'
+import { launch, onSudokuPad } from '../../lib/boot.js'
 import { SETTINGS_DIALOG_NEEDS } from '../../lib/settings-dialog.js'
 import { createGuard } from '../../lib/sudokupad.js'
 import { runPage } from './page.js'
@@ -12,7 +12,7 @@ import { TILE_CELLS, needsTiles, tileOf, tileKey, tileRect, kindOf } from './mar
 import { SPEED_FIXES, MINIMAP_SIZES, DEFAULT_OPTIONS, OPTION_ROWS, READERS, readOptions, saveOptions, copiedSettings, pastedOptions, sizeText } from './options.js'
 
 // GM_info is absent without Tampermonkey, so the script cannot read @version; keep this equal to it.
-const VERSION = '0.1.18'
+const VERSION = '0.1.19'
 
 // What a feature's failure undoes lives in the page code (page.js), which fills this before the script starts.
 /** @type {Record<string, () => void>} */
@@ -92,4 +92,4 @@ const scriptGuard = createGuard({ script: SCRIPT_ID, name: SCRIPT_NAME, version:
 // The built file's module.exports holds these names.
 export { VERSION, READERS, FEATURES, LARGE_PUZZLE, TURNED_ON_KEY, turnsOnNow, largePuzzleNote, MINIMAP_CORNERS, MINIMAP_SIZES, gridFrame, snapToGrid, reachPastGrid, frameOfPixels, mapSize, cornerStyle, screenToMap, mapToScreen, boxOf, panToCentre, REDRAW_WAIT_MS, TILE_CELLS, needsTiles, tileOf, tileKey, tileRect, kindOf, skipsCheck, isPerAction, createQuickChecks, SPEED_FIXES, DEFAULT_OPTIONS, OPTION_ROWS, readOptions, saveOptions, copiedSettings, pastedOptions, sizeText }
 
-onSudokuPad(() => runPage(scriptGuard, { name: SCRIPT_NAME, version: VERSION, skips: pageSkips }))
+launch(SCRIPT_ID, () => onSudokuPad(() => runPage(scriptGuard, { name: SCRIPT_NAME, version: VERSION, skips: pageSkips })))

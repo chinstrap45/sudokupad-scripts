@@ -12,7 +12,7 @@ const NOTE = `${DIALOG} [data-large-puzzle-note]`
 const browser = useBrowser()
 const largePuzzleOn = (p) => p.evaluate(() => Framework.getSetting('largepuzzle'))
 
-describe('the first run', { concurrency: false }, () => {
+describe('Large Puzzle Tools first run', { concurrency: false }, () => {
   let context, p, errors
   before(async () => {
     ;({ context, p, errors } = await openWith(browser(), [SCRIPT_FILE], { contextOptions: { permissions: ['clipboard-read', 'clipboard-write'] } }))
