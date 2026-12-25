@@ -5,6 +5,7 @@ import { createDialog } from './dialog.js'
 import { LARGE_PUZZLE, TURNED_ON_KEY, turnsOnNow } from './first-run.js'
 import { skipReplayChecks } from './fast-reopen.js'
 import { createQuickChecks, wrapChecks } from './quick-checks.js'
+import { skipMeasurements } from './quick-text.js'
 import { createMinimap } from './minimap.js'
 import { createMarkTiles } from './mark-tiles.js'
 import { HALO_LAYER_ID } from './names.js'
@@ -20,7 +21,7 @@ const SETTINGS_WAIT_MS = 10000
  * @param {{ name: string, version: string, skips: Record<string, () => void> }} script
  */
 export function runPage (guard, script) {
-  const { firstRun, boardLock, fastReopen, quickChecks, markTiles, minimap, saved, settings: settingsEntry } = guard.features
+  const { firstRun, boardLock, fastReopen, quickChecks, quickText, markTiles, minimap, saved, settings: settingsEntry } = guard.features
   const marker = guard.storeFor(firstRun)
   const savedStore = guard.storeFor(saved)
   const dialogs = guard.dialogsFor(settingsEntry)
@@ -81,6 +82,7 @@ export function runPage (guard, script) {
       })
       wrapChecks(quickChecks, Checker, Framework.app.puzzle, quick, () => options[SPEED_FIXES])
     })
+    quickText.whenPresent(() => skipMeasurements(quickText, SvgRenderer.prototype, () => options[SPEED_FIXES]))
     markTiles.whenPresent(() => {
       updateTiles = tiles.refresh
       tiles.start()
