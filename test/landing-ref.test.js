@@ -28,9 +28,9 @@ describe('landingRef (#1531)', () => {
   })
 
   for (const [file, call] of [['test/version-bump.test.js', 'versionBase(ROOT, process.env)'], ['live/run-live.mjs', 'landingRef(ROOT)']]) {
-    it(`is the base ${file} measures against`, () => {
+    it(`${file} takes its base from ${call}`, () => {
       const source = fs.readFileSync(path.join(__dirname, '..', file), 'utf8')
-      assert.ok(source.includes(call))
+      assert.ok(source.includes(call), `${file} has no ${call}`)
       assert.doesNotMatch(source, /['"`]origin\/(main|dev)['"`]/)
     })
   }
@@ -60,7 +60,8 @@ describe('versionBase (#2054)', () => {
     ['a worker\'s checkout of an ordinary ticket', 'dev', {}, 'origin/dev'],
     ['a branch with no base named', '', {}, 'origin/dev'],
     ['a push, for which GitHub names no base', '', { GITHUB_BASE_REF: '' }, 'origin/dev'],
-    ['a base that is no spec branch', 'spec-notes', {}, 'origin/dev']
+    ['a base that only starts as a spec branch', 'spec-12-notes', {}, 'origin/dev'],
+    ['a base that only ends as a spec branch', 'my-spec-12', {}, 'origin/dev']
   ]
   for (const [name, configured, env, expected] of cases) {
     it(`${name}: ${expected}`, (t) => assert.equal(versionBase(checkout(t, configured).dir, env), expected))
