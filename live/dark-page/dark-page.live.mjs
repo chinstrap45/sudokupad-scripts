@@ -5,6 +5,7 @@ import { createRequire } from 'node:module'
 import { captureConsoleErrors, collectWarnings, START } from '../page.mjs'
 import { enter, markMode, pickTool, placeNote, selectCell } from '../board.mjs'
 import { decode } from '../pixels.mjs'
+import { loadInPlace, puzzleData, puzzleIdFor } from '../puzzles.mjs'
 import { openWithAllScripts } from '../all-scripts.mjs'
 import { DARK_PAGE_STYLE } from '../scripts.mjs'
 import { openSettings, openSettingsDialog } from '../settings.mjs'
@@ -781,9 +782,20 @@ describe('with every script installed', { concurrency: false }, () => {
 
 // What one mark costs the page, as the count of elements the browser works the styles out for again.
 describe('beside Adjustable Grid Labels', { concurrency: false }, () => {
+  const SIDE = 40
   async function restyledByAMark (scripts) {
-    const { context, p } = await openWith(browser(), scripts)
+    const { context, p } = await openWith(browser(), scripts, {
+      afterStart: async (page) => { await loadInPlace(page, undefined, { source: await puzzleIdFor(page, puzzleData({ id: 'dark-page-large', rows: SIDE, cols: SIDE, boxRows: 5, boxCols: 8 })) }) }
+    })
     try {
+      // A mark in every other cell, as a player part way through has them.
+      await p.evaluate(() => {
+        const { app } = Framework
+        app.deselect()
+        app.select(app.puzzle.cells.filter((cell) => (cell.row + cell.col) % 2 === 1))
+        app.act({ type: 'pencilmarks', arg: '1' })
+      })
+      assert.equal(await p.evaluate(() => Framework.app.puzzle.cells.filter((cell) => cell.propGet('pencilmarks')).length), SIDE * SIDE / 2, 'half the cells are marked')
       await selectCell(p, 4, 4)
       await stable(() => p.evaluate(() => document.querySelectorAll('*').length))
       await browser().startTracing(p, { categories: ['devtools.timeline'] })
@@ -796,10 +808,10 @@ describe('beside Adjustable Grid Labels', { concurrency: false }, () => {
     }
   }
 
-  it('a digit restyles about as much of the page as with Dark Page off (#2085)', chromiumOnly('the count is read from a Chromium trace'), async () => {
+  it('on a large board with marks, a digit restyles about as much of the page as with Dark Page off (#2085)', chromiumOnly('the count is read from a Chromium trace'), async () => {
     const without = await restyledByAMark(['adjustable-grid-labels.user.js'])
     const beside = await restyledByAMark(['adjustable-grid-labels.user.js', 'dark-page.user.js'])
     assert.ok(without > 0, 'the trace counts the restyled elements')
-    assert.ok(beside <= without * 1.5, `${beside} elements restyled with Dark Page, ${without} without it`)
+    assert.ok(beside <= without + 5, `${beside} elements restyled with Dark Page, ${without} without it`)
   })
 })
