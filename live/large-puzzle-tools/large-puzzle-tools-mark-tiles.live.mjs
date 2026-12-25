@@ -243,7 +243,13 @@ describe('the large board with UI Tweaks\' halo on', { concurrency: false }, () 
     const { context, p } = await open(PUZZLES.plain(), { scripts: ['ui-tweaks.user.js'], saved: { UiTweaks_markHalo: '4' } })
     try {
       await tilesUp(p)
+      // UI Tweaks makes no copy of a mark for the board while the tiles are up: none is added to its layer.
+      await p.evaluate(() => {
+        window.__haloAdded = 0
+        new MutationObserver((records) => { for (const r of records) for (const n of r.addedNodes) if (n.nodeName === 'text' && r.target.closest?.('.cell-candidates, .cell-pencilmarks')) window.__haloAdded++ }).observe(document.body, { subtree: true, childList: true })
+      })
       await play(p, { seed: 7, steps: 400 })
+      assert.equal(await p.evaluate(() => window.__haloAdded), 0, 'no mark of the halo is made in the board')
       const counts = () => p.evaluate((selector) => ({
         marks: document.querySelectorAll(selector).length,
         haloCopies: document.querySelectorAll('#large-puzzle-tools-tiles .large-puzzle-tools-mark-halo').length,
@@ -286,6 +292,19 @@ describe('the large board with UI Tweaks\' halo and the minimap', { concurrency:
         await p.waitForTimeout(800)
         maps[on ? 'on' : 'off'] = await canvasPixels(p, MINIMAP)
         if (on) {
+          // The picture the map draws holds the halo's copies of the marks: what the page serializes for it is read.
+          await p.evaluate(() => {
+            const stock = XMLSerializer.prototype.serializeToString
+            window.__haloInPicture = 0
+            XMLSerializer.prototype.serializeToString = function (...args) {
+              const text = stock.apply(this, args)
+              if (text.includes('large-puzzle-tools-mark-halo')) window.__haloInPicture++
+              return text
+            }
+          })
+          await play(p, { seed: 13, steps: 5 })
+          assert.equal(await settle(() => p.evaluate(() => window.__haloInPicture > 0), true), true, "the map's picture holds the marks' halo")
+          await p.waitForTimeout(800)
           await p.evaluate(() => {
             const stock = PuzzleTools.puzzleToSvg
             window.__draws = 0
