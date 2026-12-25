@@ -104,6 +104,7 @@ describe('SudokuPad\'s snow with a script on', { concurrency: false }, () => {
     await addSnowButton(p)
     await addScripts(p, [MEGAPACK])
     await p.locator('.megapack-welcome-bar').waitFor({ state: 'visible' })
+    assert.equal(await p.locator(SNOW_BUTTON).isVisible(), true, 'the snow button is still shown')
     await pressSnowButton(p, await buttonMiddle(p))
     await p.waitForFunction(() => /** @type {any} */ (window).__snowMasks > 0)
     assert.equal(await snowing(p), true)
