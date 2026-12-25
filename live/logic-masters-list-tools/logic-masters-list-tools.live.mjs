@@ -513,10 +513,10 @@ describe('Logic Masters List Tools', { timeout: 120000 }, () => {
     await page.waitForFunction(() => document.activeElement?.getAttribute('aria-label') === 'Move up')
     assert.deepEqual(await focused(), [1, 'Move up'])
     await addByLink(page, 'Third', EASY_SEARCH)
-    await rows(page).nth(2).locator('button[title="Move up"]').focus()
+    await rows(page).nth(0).locator('button[title="Move down"]').focus()
     await page.keyboard.press('Enter')
-    await page.waitForFunction(() => document.activeElement?.getAttribute('aria-label') === 'Move up')
-    assert.deepEqual(await focused(), [1, 'Move up'], 'a row moved into the middle keeps the focus on the same arrow')
+    await page.waitForFunction(() => document.activeElement?.getAttribute('aria-label') === 'Move down' && document.activeElement.closest('.lm-list-tools-row')?.previousElementSibling)
+    assert.deepEqual(await focused(), [1, 'Move down'], 'a row moved into the middle keeps the focus on the same arrow, and Move up is not the first enabled')
   })
 
   it('a puzzle the script did not open has no Next and no Ignore, even when it opened another one in this tab', async () => {
