@@ -1,4 +1,3 @@
-/* global Framework */
 // SudokuPad's pen tool stores a stroke's color only when it differs from the tool's `stateColor`, which an Undo leaves as it was (#2028).
 import { after, before, beforeEach, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
