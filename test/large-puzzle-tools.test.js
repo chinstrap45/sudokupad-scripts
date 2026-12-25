@@ -379,6 +379,7 @@ function board ({ seed, fog = false, solution = undefined }) {
     check (target, features = []) {
       const errors = []
       const info = checker.getPuzzleInfo()
+      if (setting.value === 'simple') delete info.antiknight
       for (let i = 0; i < target.cells.length; i++) {
         const seen = seenCageCells(target.cells[i], info)
         if (features.includes('pencilmarks')) checker.checkPencilmarks(errors, target.cells[i], seen)
