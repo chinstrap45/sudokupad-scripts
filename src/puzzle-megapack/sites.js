@@ -12,7 +12,7 @@ export function siteOf ({ hostname, pathname }) {
 }
 
 // Logic Masters Puzzle Preview's own @exclude lines.
-const PREVIEW_EXCLUDED = [/^\/Raetselportal\/Raetsel\//, /^\/Raetselportal\/Statistik\/uebersicht\.php/]
+const PREVIEW_EXCLUDED = [/^\/Raetselportal\/Raetsel\//, /^\/Raetselportal\/Statistik\/uebersicht\.php/, /^\/Raetselportal\/Eigene\/kommentare\.php/]
 
 /**
  * Every part by script id (a SudokuPad script's guard id, else its file's name), with its name for the list of switches and the sites it runs on.
