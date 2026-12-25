@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Auto Rules Resizer
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.7.138
+// @version      0.7.140
 // @author       ChinStrap
 // @description  Makes room for a puzzle's rules in landscape before it shrinks their text. You can also resize them by hand.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/auto-rules-resizer.html
@@ -88,6 +88,65 @@ var __exports = (() => {
     watchHover: () => watchHover
   });
 
+  // lib/separate-copy.js
+  var NOTE_KEY = "puzzle-megapack-parts";
+  var PARTS_ATTRIBUTE = "data-megapack-parts";
+  var RUNNING_ATTRIBUTE = "data-separate-running";
+  var IDLE_ATTRIBUTE = "data-separate-idle";
+  var idsOn = (root, attribute) => (root.getAttribute(attribute) ?? "").split(" ").filter(Boolean);
+  function addId(root, attribute, id) {
+    const ids = idsOn(root, attribute);
+    if (!ids.includes(id)) root.setAttribute(attribute, [...ids, id].join(" "));
+  }
+  function pageStorage() {
+    try {
+      return window.localStorage;
+    } catch {
+      return null;
+    }
+  }
+  function readNote(storage) {
+    try {
+      const note = JSON.parse(storage?.getItem(NOTE_KEY) ?? "null");
+      return Array.isArray(note) ? note.filter((id) => typeof id === "string") : [];
+    } catch {
+      return [];
+    }
+  }
+  function writeNote(storage, ids) {
+    try {
+      storage?.setItem(NOTE_KEY, JSON.stringify(ids));
+    } catch {
+    }
+  }
+  function withRoot(doc, then) {
+    if (doc.documentElement) return then(doc.documentElement);
+    const watch = new MutationObserver(() => {
+      if (!doc.documentElement) return;
+      watch.disconnect();
+      then(doc.documentElement);
+    });
+    watch.observe(doc, { childList: true });
+  }
+  function startUnlessMegapack(id, start, { doc = document, storage = pageStorage() } = {}) {
+    withRoot(doc, (root) => {
+      const run = () => {
+        addId(root, RUNNING_ATTRIBUTE, id);
+        return start();
+      };
+      const megapackRuns = () => idsOn(root, PARTS_ATTRIBUTE).includes(id);
+      if (megapackRuns()) return addId(root, IDLE_ATTRIBUTE, id);
+      if (!readNote(storage).includes(id)) return run();
+      const decide = () => {
+        if (megapackRuns()) return addId(root, IDLE_ATTRIBUTE, id);
+        writeNote(storage, readNote(storage).filter((other) => other !== id));
+        run();
+      };
+      if (doc.readyState !== "loading") decide();
+      else doc.addEventListener("DOMContentLoaded", decide, { once: true });
+    });
+  }
+
   // lib/boot.js
   function inBrowser(start) {
     if (typeof document !== "undefined") start();
@@ -105,9 +164,10 @@ var __exports = (() => {
   var insideMegapack = () => inMegapack;
   var namedMegapack = null;
   var megapackInfo = () => inMegapack ? namedMegapack : null;
-  function launch(id, start) {
-    if (keptStarts === null) start();
-    else keptStarts.set(id, start);
+  function launch(id, start, { alone = false } = {}) {
+    if (keptStarts !== null) keptStarts.set(id, start);
+    else if (inMegapack || alone || typeof document === "undefined") start();
+    else startUnlessMegapack(id, start);
   }
 
   // lib/sudokupad.js
@@ -2130,7 +2190,7 @@ ${stack}`;
   }
 
   // src/auto-rules-resizer/auto-rules-resizer.js
-  var VERSION = "0.7.138";
+  var VERSION = "0.7.140";
   var SCRIPT_ID = "auto-rules-resizer";
   var SCRIPT_NAME = "Auto Rules Resizer";
   var FEATURES = {

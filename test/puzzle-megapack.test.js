@@ -119,3 +119,43 @@ test('a part is on only when the saved switches say true, so a part they do not 
   for (const saved of [null, undefined, 'a', ['a'], 7]) assert.deepEqual(partsOn(saved, ids), [], String(saved))
   assert.deepEqual(switchesFor(ids, ['c', 'a', 'x']), { a: true, c: true }, 'only the parts that are on are kept, and none the Megapack does not hold')
 })
+
+test('every part but Penpa+ Redirect starts through the check for a Megapack, and a part\'s entry name is the one its script adds', () => {
+  const { PARTS } = require('../src/puzzle-megapack/sites.js')
+  for (const file of partFiles()) {
+    const folder = path.join(ROOT, 'src', stemOf(file))
+    const sources = fs.readdirSync(folder).filter((name) => name.endsWith('.js')).map((name) => fs.readFileSync(path.join(folder, name), 'utf8')).join('\n')
+    const alone = sources.includes('{ alone: true }')
+    assert.equal(alone, file === 'penpa-redirect.user.js', `${file}'s launch of the check`)
+    const part = PARTS.find(({ id }) => id === idOf(file))
+    const added = [...sources.matchAll(/addSettingsEntry\([^)]*\{ name: '([a-z]+)'/g)].map(([, name]) => name)
+    assert.deepEqual(part.entry === undefined ? [] : [part.entry], added, `${file}'s settings entry`)
+  }
+})
+
+test('an older separate copy is found by more entries or controls than the Megapack\'s own, and an updated one by its sign', () => {
+  const { findOldCopies } = require('../src/puzzle-megapack/copies.js')
+  const parts = [
+    { id: 'dark-page', entry: 'darkpage' },
+    { id: 'text-anywhere', entry: 'textanywhere' },
+    { id: 'logic-masters-list-tools', controls: { selector: '#lm-list-tools', single: true } },
+    { id: 'logic-masters-puzzle-preview', controls: { selector: '.puzzle-preview', single: false } },
+    { id: 'puzzle-history' }
+  ]
+  const look = (running, aware, entries, counts = {}) => findOldCopies({ parts, running, aware, entries, count: (selector) => counts[selector] ?? 0 })
+  // The Megapack's own entry is one; a second is a copy.
+  assert.deepEqual(look(['dark-page'], [], ['darkpage']).old, [])
+  assert.deepEqual(look(['dark-page'], [], ['darkpage', 'darkpage']).old, ['dark-page'])
+  // A part held back has no entry of the Megapack's, so any is a copy; none means the copy is gone.
+  assert.deepEqual(look([], [], ['darkpage']).old, ['dark-page'])
+  assert.deepEqual(look([], [], []), { checked: ['dark-page', 'text-anywhere', 'logic-masters-list-tools', 'logic-masters-puzzle-preview'], old: [] })
+  // A copy with the sign is no old copy, whatever it adds.
+  assert.deepEqual(look([], ['dark-page'], ['darkpage']).old, [])
+  // Controls: one set where the part runs, a set of many only read while the part is held back.
+  assert.deepEqual(look(['logic-masters-list-tools'], [], [], { '#lm-list-tools': 2 }).old, ['logic-masters-list-tools'])
+  assert.deepEqual(look(['logic-masters-list-tools'], [], [], { '#lm-list-tools': 1 }).old, [])
+  assert.deepEqual(look(['logic-masters-puzzle-preview'], [], [], { '.puzzle-preview': 5 }).old, [])
+  assert.deepEqual(look([], [], [], { '.puzzle-preview': 5 }).old, ['logic-masters-puzzle-preview'])
+  // A part with no way to look says nothing.
+  assert.ok(!look([], [], []).checked.includes('puzzle-history'))
+})

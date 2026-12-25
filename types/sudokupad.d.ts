@@ -41,6 +41,7 @@ interface SudokuPadFramework {
   setData (key: string, value: unknown): any
   setSetting: any
   settingGroups: any
+  settingsOpts: { name?: string, content?: string }[]
   settingsInitialized: any
   showDialog: any
 }
