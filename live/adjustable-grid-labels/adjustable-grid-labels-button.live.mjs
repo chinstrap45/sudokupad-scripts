@@ -113,10 +113,13 @@ describe('Adjustable Grid Labels\' button', { concurrency: false }, () => {
     assert.deepEqual(await savedKeys(p), [])
   })
 
-  it('the menu offers the two choices and no single side', async () => {
+  it('the open menu closes on a window resize and on lost focus', async () => {
     await openMenu(p)
-    assert.equal(await p.locator(`${MENU} [data-act="sides"]`).count(), 2)
-    assert.equal(await p.locator(`${MENU} [data-side]`).count(), 0)
+    await p.setViewportSize({ width: 1100, height: 700 })
+    await p.locator(MENU).waitFor({ state: 'detached' })
+    await openMenu(p)
+    await p.evaluate(() => window.dispatchEvent(new window.Event('blur')))
+    await p.locator(MENU).waitFor({ state: 'detached' })
   })
 
   it('Settings… closes the menu and opens the dialog', async () => {

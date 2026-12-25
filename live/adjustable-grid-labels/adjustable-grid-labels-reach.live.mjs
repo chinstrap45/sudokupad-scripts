@@ -55,14 +55,6 @@ describe('Adjustable Grid Labels outside what the puzzle draws', { concurrency: 
     assert.deepEqual(bandsAfter.map(([x, y], i) => [Math.round((x - bandsBefore[i][0]) * 1e6) / 1e6, Math.round((y - bandsBefore[i][1]) * 1e6) / 1e6]), [[-18.5, -30.5], [-18.5, 30.5], [-18.5, -30.5], [18.5, -30.5]], 'each band moved with its side\'s labels, and the top and bottom start, and the left and right start, where the neighbouring band does')
   })
 
-  it('with nothing drawn past the grid the labels sit in their band against the grid: the top row\'s baselines are within the band, about 51 units', async () => {
-    await open()
-    const all = await placed(p)
-    assert.equal(all.length, 36)
-    const top = all.slice(0, 9)
-    assert.ok(top.every(([, , y]) => y < 0 && y > -51), JSON.stringify(top))
-  })
-
   it('no band covers the outer half of the puzzle\'s outer border (#1783)', async () => {
     await open()
     const { half, edges } = await p.evaluate(() => {

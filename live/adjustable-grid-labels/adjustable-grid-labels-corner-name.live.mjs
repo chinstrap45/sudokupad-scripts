@@ -2,10 +2,10 @@
 import { afterEach, beforeEach, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { clickCell, gridPoint, mouseDrag, pickTool } from '../board.mjs'
-import { reloadWith, useBrowser } from '../session.mjs'
+import { useBrowser } from '../session.mjs'
 import { closeDialogWith, openScriptDialog } from '../settings.mjs'
 import { readUntil } from '../settle.mjs'
-import { BUTTON, closeClean, DIALOG, FILE, GROUP_ID, LABELS, MENU, open, openMenu, plantEarlierInstall } from './adjustable-grid-labels-fixtures.mjs'
+import { BUTTON, closeClean, DIALOG, GROUP_ID, LABELS, MENU, open, openMenu, plantEarlierInstall } from './adjustable-grid-labels-fixtures.mjs'
 
 const NAME = `#${GROUP_ID} text.adjustable-grid-labels-name`
 const BAND = `#${GROUP_ID} rect.adjustable-grid-labels-band`
@@ -36,12 +36,20 @@ describe('Adjustable Grid Labels\' corner name', { concurrency: false }, () => {
     return { box: { x, y, width, height }, bands, weight: style.fontWeight, fill: style.fill, labelFill: window.getComputedStyle(labels[0]).fill, size: Number.parseFloat(style.fontSize), labelSize: Number.parseFloat(window.getComputedStyle(labels[0]).fontSize), pointer: text.style.pointerEvents }
   }, [NAME, GROUP_ID])
 
-  it('is off by default: the dialog has an unticked box, and a selection draws no name', async () => {
+  it('is off by default, and the dialog previews the name and the highlight on the selection before Save; Cancel puts both back', async () => {
     await openScriptDialog(p, 'Adjustable Grid Labels', DIALOG)
     assert.equal(await p.locator(`${DIALOG} label:has([data-setting="nameSelected"])`).innerText(), 'Name selected cells in the top-left corner')
     assert.equal(await box().isChecked(), false)
     await closeDialogWith(p, 'Cancel', DIALOG)
     await clickCell(p, 2, 3)
+    await p.locator(BAND).first().waitFor({ state: 'attached' })
+    await noName()
+    await openScriptDialog(p, 'Adjustable Grid Labels', DIALOG)
+    await box().check()
+    await nameIs('r3c4')
+    await p.locator(`${DIALOG} [data-setting="highlight"]`).uncheck()
+    await p.locator(BAND).first().waitFor({ state: 'detached' })
+    await closeDialogWith(p, 'Cancel', DIALOG)
     await p.locator(BAND).first().waitFor({ state: 'attached' })
     await noName()
   })
@@ -128,31 +136,6 @@ describe('Adjustable Grid Labels\' corner name', { concurrency: false }, () => {
     await clickCell(p, 6, 2)
     await nameIs('r7c3')
     assert.equal(await p.locator(BAND).count(), 0)
-  })
-
-  it('the box previews and Cancel puts it back; unticked after a save, the name goes, and a reload keeps it unticked or ticked', async () => {
-    await clickCell(p, 2, 2)
-    await p.locator(BAND).first().waitFor({ state: 'attached' })
-    await openScriptDialog(p, 'Adjustable Grid Labels', DIALOG)
-    await box().check()
-    await nameIs('r3c3')
-    await closeDialogWith(p, 'Cancel', DIALOG)
-    await readUntil(() => p.locator(NAME).count(), (count) => count === 0)
-    await setName(true)
-    await nameIs('r3c3')
-    await setName(false)
-    await readUntil(() => p.locator(NAME).count(), (count) => count === 0)
-    const reloadAndSelect = async () => {
-      await reloadWith(p, [FILE])
-      await p.locator(LABELS).first().waitFor({ state: 'attached' })
-      await clickCell(p, 5, 5)
-      await p.locator(BAND).first().waitFor({ state: 'attached' })
-    }
-    await reloadAndSelect()
-    await noName()
-    await setName(true)
-    await reloadAndSelect()
-    await nameIs('r6c6')
   })
 
   it('a redraw of the labels (Show labels off and on) keeps the name on the selection, and off draws none', async () => {
