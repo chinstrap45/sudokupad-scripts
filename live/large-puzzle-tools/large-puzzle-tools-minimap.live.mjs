@@ -382,12 +382,13 @@ describe('a map with no picture yet', { concurrency: false }, () => {
     const { context, p } = await open({ saved: { LargePuzzleTools_minimapSize: '400' }, scripts: [{ code: built.replace(waits, 'REDRAW_WAIT_MS = 600000;') }] })
     try {
       await zoomIn(p)
-      const drawn = () => settle(async () => (await inkOver(p, [0, 0])) > 0, true)
-      assert.equal(await drawn(), true, 'the picture of a map that opens')
+      // A canvas nothing is drawn on is transparent.
+      const drawn = () => settle(async () => (await mapPixels(p)).data[3], 255)
+      assert.equal(await drawn(), 255, 'the picture of a map that opens')
       const { width } = await rectOf(p, MAP)
       await p.setViewportSize({ width: 600, height: 380 })
       assert.equal(await settle(async () => (await rectOf(p, MAP)).width < width, true), true, 'the map is smaller in a small window')
-      assert.equal(await drawn(), true, 'the picture of a map whose size changes')
+      assert.equal(await drawn(), 255, 'the picture of a map whose size changes')
     } finally {
       await context.close()
     }
