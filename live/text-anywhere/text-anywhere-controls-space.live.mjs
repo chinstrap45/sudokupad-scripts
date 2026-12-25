@@ -15,8 +15,8 @@ const WINDOW = { width: 1920, height: 1080 }
 const SUDOKUPAD_RULES_PX = 224
 // Between moves of a sweep over the controls box.
 const SWEEP_PX = 60
-// Inside a closed note's hit margin, and on an open note's edge: outside the note, so the pointer is on what lies beside it.
-const BESIDE_PX = 3
+// Inside a closed note's hit margin, and on an open note's edge: outside the note, so the pointer is on what lies beside it. A move lands on a whole pixel, up to 1 px further out.
+const BESIDE_PX = 2
 const TRANSPARENT = 'rgba(0, 0, 0, 0)'
 
 const browser = useBrowser()
