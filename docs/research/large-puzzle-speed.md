@@ -90,8 +90,9 @@ Large Puzzle Tools (#2003) draws UI Tweaks' halo of the marks in the tiles, so t
   own rules reach it (fill, stroke and its width, which UI Tweaks' mark weight changes, join, cap), and the opacity is the layer's, which is the halo strength. A change to the halo
   (size, strength, off, on) is seen as a change of page style or of the board's children, and every halo copy is made again. UI Tweaks needs no change: a mark of SudokuPad's that is
   switched off has no client rects, so it makes no halo copy of it.
-- **Minimap:** the map's picture is SudokuPad's SVG of the board, which has no halo of the marks while the tiles draw it. The tiles' halo copies are put in the picture's text before
-  its marks. An idle page draws no new picture (checked with both scripts and the map on).
+- **Pictures:** every picture of the board (the minimap, SudokuPad's Screenshot, Puzzle History, a pack's thumbnails) is SudokuPad's SVG of the board, which has no halo of the marks while
+  the tiles draw it. The tiles' halo copies are put in the board's SVG while a picture is serialized (a wrap of `PuzzleTools.injectSvgStyles`) and are out again before the page
+  paints or a mutation observer runs. An idle page draws no new picture (checked with both scripts and the map on).
 - **Looks:** by picture against Speed fixes off, at halo size 1 at 100%, 3 at 70% and 10 at 100%, through marks, digits, conflicts, given marks, reload, undo, redo, zoom and a changed
   halo setting; the tiles' halo opacity is read at strength 20 and 100. A pixel counts at 96 of 255 in brightness: with a halo the tiles' text edges differ from the board's by
   up to 64 (grey smoothing against colored), so the small halos at 20% are not told apart by picture. In Firefox the same pictures match but for the zoom step, whose two pictures are one pixel apart in size there (they look alike), so that step is Chromium's only.
@@ -103,3 +104,24 @@ Large Puzzle Tools (#2003) draws UI Tweaks' halo of the marks in the tiles, so t
 
 `Framework` is not on `window`, so a wait for `window.Framework` never ends. `docs/research/script-costs/script-costs-trace.mjs` waits
 that way, and the 39 s load in its results is its own time limit.
+
+## Opening saved progress on a page load (2026-12-25)
+
+SudokuPad replays saved progress while the page loads, before Start Puzzle is pressed, so a fix that is not in place by then does nothing for that opening. Measured on the recording (0.621.1), a
+made-up 48x48 board with 1,500 marks and digits and undos among them, Conflict Checker and its pencil mark check on, one load each:
+
+| Script run at | Replay | Full checks in the replay |
+|---|---|---|
+| no script | 21.5 s | 1,589 |
+| `DOMContentLoaded`, Speed fixes on | 0.42 s | 1 |
+| `DOMContentLoaded`, Speed fixes off | 20.7 s | 1,589 |
+| `load`, Speed fixes on | 0.42 s | 1 |
+| 50 ms after `load`, Speed fixes on | 20.6 s | 1,589 |
+
+- **When the replay starts:** about 85 to 100 ms after the later of `DOMContentLoaded` and `load` (with a picture held back 1.5 s it started after `load`, not before). The 50 ms run was already too late:
+  SudokuPad kept the page busy from before that timer until the replay's end.
+- **A real Tampermonkey** (Playwright's Chromium, 10 loads a value, 3 of them with that held-back picture) runs a `document-idle` script 3 to 5 ms after `DOMContentLoaded` or `load`, and the fixes were in place
+  before every replay. `document-end` and `document-start` did the same, so the header keeps `document-idle`. Not run: Firefox, and the live site.
+- **Mark tiles** were the one fix that a page load missed: the script starts on SudokuPad's empty 9x9 board, and the puzzle that then loads need not change the board's children, which was all that
+  started the tiles later. They now also start on a change of the board's size.
+- **A page that scrolled:** the last tiles used to reach past the grid (28 cells on a 24-cell board), so the page was a few pixels taller with the tiles up and could scroll. A tile now ends with the grid.

@@ -106,7 +106,7 @@ for (const name of Object.keys(PUZZLES)) {
       assert.equal(on.state, off.state)
       assert.ok(JSON.parse(on.state).errors.length > 0 || JSON.parse(on.state).conflicts > 0, 'the progress makes errors to compare')
       assert.ok(off.checks >= MOVES, `SudokuPad checks after each move: ${off.checks}`)
-      // What is left is SudokuPad's own, once the progress has loaded (the conflict check and the finished check), never one per move.
+      // What is left is the script's own check when the replay is done (`replaydone`) and SudokuPad's own once the progress has loaded, never one per move.
       assert.ok(off.checks - on.checks >= MOVES, `the replay is not checked move by move: ${on.checks} against ${off.checks}`)
       assert.ok(on.checks <= 6, `a few checks once the progress has loaded: ${on.checks}`)
     })
