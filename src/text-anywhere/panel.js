@@ -8,6 +8,7 @@ import { SLIDER_LOOKS } from './looks.js'
 /** @param {import('./types.js').Deps} deps */
 export function createPanel ({ textTool, settingsUi, state, parts }) {
   const SETTINGS_LABEL = 'Text Anywhere settings'
+  /** @param {string} paths */
   const controlIcon = (paths) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths}</svg>`
   const CLEAR_LABEL = 'Clear all'
   const DELETE_SELECTED_LABEL = 'Delete the selected notes'
@@ -16,6 +17,7 @@ export function createPanel ({ textTool, settingsUi, state, parts }) {
   const EYE_OPEN_ICON = '<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>'
   const EYE_SHUT_ICON = '<path d="M2 9C6 17 18 17 22 9"/><path d="M4.3 12.1L3.2 14.5M8.5 14.5L7.8 17M15.5 14.5L16.2 17M19.7 12.1L20.8 14.5"/>'
   const CLEAR_ICON = '<path d="M3 6h18"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="M10 11v6M14 11v6"/>'
+  /** @type {HTMLElement[]} */
   let panelParts = []
   const keypad = () => document.querySelector('.controls-input')
   const unmarkColor = () => { for (const button of keypad().querySelectorAll('button.digit.current')) button.classList.remove('current') }
@@ -88,8 +90,8 @@ export function createPanel ({ textTool, settingsUi, state, parts }) {
     unmarkColor()
     if (looks.color !== null) keypad().querySelector(`button[data-key="${looks.color}"]`).classList.add('current')
     // A slider the dialog hid has no element; one shown and missing throws into the feature guard.
-    if (state.look.sizeShown) { const slider = /** @type {HTMLInputElement} */ (document.getElementById(SIZE_SLIDER)); slider.value = looks.width }
-    if (state.look.opacityShown) { const slider = /** @type {HTMLInputElement} */ (document.getElementById(OPACITY_SLIDER)); slider.value = looks.opacity }
+    if (state.look.sizeShown) { const slider = /** @type {HTMLInputElement} */ (document.getElementById(SIZE_SLIDER)); slider.value = String(looks.width) }
+    if (state.look.opacityShown) { const slider = /** @type {HTMLInputElement} */ (document.getElementById(OPACITY_SLIDER)); slider.value = String(looks.opacity) }
     showBackground()
     const clear = /** @type {HTMLElement} */ (document.querySelector(`.${CLEAR_CLASS}`))
     const label = state.selected.length ? DELETE_SELECTED_LABEL : CLEAR_LABEL

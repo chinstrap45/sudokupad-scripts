@@ -5,7 +5,7 @@ import { TOOL_NAME } from './constants.js'
 // list while a keydown is dispatched gives it no key, and keeps every other tool's key where it is without it.
 /**
  * @param {string[]} names
- * @param {any} event
+ * @param {{ type?: string, eventPhase?: number } | null | undefined} event
  */
 export const toolNamesFor = (names, event) => event && event.type === 'keydown' && event.eventPhase !== 0
   ? names.filter((name) => name !== TOOL_NAME)

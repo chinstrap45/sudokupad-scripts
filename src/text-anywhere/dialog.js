@@ -11,6 +11,7 @@ import { BOX_KEY, COLORS_KEY, withNewKeys } from './keys.js'
 import { BOX_CUSTOM, BOX_WHITE, readFont, renderFontChoice, renderSamplePicks } from './note-look.js'
 import { LOOKS, PRESET_LABELS, READERS, copiedSettings, dialogDefaults, dialogPalette, noteColorSet, presetOptions } from './saved-looks.js'
 import { SLIDER_LOOKS } from './looks.js'
+/** @import { SliderLook } from './types.js' */
 
 /** @param {import('./types.js').Deps} deps */
 export function createDialog ({ version, guard, storage, settingsUi, presets, savedData, dialogs, state, parts }) {
@@ -59,7 +60,9 @@ export function createDialog ({ version, guard, storage, settingsUi, presets, sa
     const { pages, note: paletteNote } = dialogPalette(presets.off)
     let draft = state.colorSet ?? parts.looks.firstColors(pages)
     let colorsEdited = false
-    let draftLooks = Object.fromEntries(LOOKS.map(({ name }) => [name, state.look[name]]))
+    /** @type {Record<string, any>} */
+    const looksNow = state.look
+    let draftLooks = Object.fromEntries(LOOKS.map(({ name }) => [name, looksNow[name]]))
     let draftCustom = savedHex(state.look.boxColor) ?? BOX_WHITE
     const editedLooks = () => changedRows(LOOKS, draftLooks, state.look)
     const box = settingsUi.run(() => showSettingsDialog(dialogs, {
@@ -107,6 +110,7 @@ export function createDialog ({ version, guard, storage, settingsUi, presets, sa
       colorsEdited = true
       draw()
     }
+    /** @param {SliderLook} slider */
     const sliderRowHtml = ({ name, shown, label, range }) => `<div class="${CLASS_PREFIX}slider-setting">` +
       `<label for="${CLASS_PREFIX}setting-${name}">${label}</label>` +
       `<input type="range" id="${CLASS_PREFIX}setting-${name}" data-role="slider" data-look="${name}" min="${range.min}" max="${range.max}" step="${range.step}" value="${draftLooks[name]}">` +

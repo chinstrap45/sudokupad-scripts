@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Text Anywhere
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.46.226
+// @version      0.46.228
 // @author       ChinStrap
 // @description  Type notes on the board or beside it, such as cage sums. Each puzzle keeps its own notes.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/text-anywhere.html
@@ -1723,7 +1723,8 @@ ${stack}`;
     };
     function read(at, stop) {
       const key = `${stop}@${at}`;
-      if (memo.has(key)) return memo.get(key);
+      const known = memo.get(key);
+      if (known) return known;
       const runs = [];
       let i = at;
       let result = null;
@@ -1829,7 +1830,10 @@ ${stack}`;
   var parsedTexts = /* @__PURE__ */ new Map();
   function parsedText(text) {
     if (!parsedTexts.has(text)) parsedTexts.set(text, parseMarkdown(text));
-    return parsedTexts.get(text);
+    return (
+      /** @type {Run[][]} */
+      parsedTexts.get(text)
+    );
   }
   var shownLength = (runs) => runs.reduce((sum, run) => sum + run.text.length, 0);
   function lineChars(runs) {
@@ -2188,7 +2192,7 @@ ${stack}`;
   var readBoxColor = (saved) => Object.hasOwn(BOX_PRESETS, saved) ? saved : savedHex(saved) ?? DEFAULT_BOX_COLOR;
   var boxChoice = (setting) => Object.hasOwn(BOX_PRESETS, setting) ? setting : BOX_CUSTOM;
   var BOX_FILLS = {
-    page: (noteColor, backdrop) => backdrop,
+    page: (_noteColor, backdrop) => backdrop,
     white: () => BOX_WHITE,
     yellow: () => BOX_YELLOW,
     tint: (noteColor) => `color-mix(in srgb, ${noteColor} ${BOX_TINT_PERCENT}%, ${PAGE_BACKGROUND})`
@@ -2282,7 +2286,13 @@ ${stack}`;
   };
   var NOTE_PRESETS = [PEN_PRESET, ...PAGE_PRESETS, SUDOKUPAD_PRESET];
   var copiedPenColors = (readPen) => Object.fromEntries(PEN_COLOR_NUMBERS.map((n) => [n, hexColor(readPen(n)) ?? SUDOKUPAD_PEN_COLORS[n]]));
-  var penColorSet = (readPen) => ({ colors: copiedPenColors(readPen), preset: PEN_PRESET, missing: [], fromPreset: null });
+  var penColorSet = (readPen) => ({ colors: copiedPenColors(readPen), preset: PEN_PRESET, missing: (
+    /** @type {number[]} */
+    []
+  ), fromPreset: (
+    /** @type {string | null} */
+    null
+  ) });
   var readNoteColorSet = (saved) => savedColorSet(saved, NOTE_PRESETS);
   var dialogPalette = (presetsOff) => presetsOff ? { pages: [], note: "" } : readPalettePages(SCRIPT_ID);
   var presetOptions = (pageCount) => [PEN_PRESET, ...paletteOptions(pageCount)];
@@ -2304,8 +2314,14 @@ ${stack}`;
     if (sameValue(value, row.fallback) && store.getData(oldKey(row.key)) !== null) store.setData(row.key, value);
     else saveRow(store, row, value);
   }
-  var readLooks = (store, looks = LOOKS) => readTable(looks, store);
-  var dialogDefaults = () => tableDefaults(LOOKS);
+  var readLooks = (store, looks = LOOKS) => (
+    /** @type {import('./types.js').NoteLooks} */
+    readTable(looks, store)
+  );
+  var dialogDefaults = () => (
+    /** @type {import('./types.js').NoteLooks} */
+    tableDefaults(LOOKS)
+  );
   var READERS = { [COLORS_KEY]: (data) => pastedColorSet(data, NOTE_PRESETS), ...pasteReaders(LOOKS) };
   var copiedSettings = (store, looks = LOOKS) => copiedSettingsWithColors(looks, store, COLORS_KEY, NOTE_PRESETS);
 
@@ -2477,7 +2493,10 @@ ${stack}`;
       positions = [];
       for (let i = 0; i < stack.length; i++) if (isUndoMark(stack[i], pen)) positions.push(i);
       length = stack.length;
-      if (changesStale) markChanges = positions.map(() => []);
+      if (changesStale) markChanges = positions.map(() => (
+        /** @type {UndoChange} */
+        []
+      ));
       changesStale = false;
       applied = Math.min(positions.length, markChanges.length);
       const restored = stack.length > 0 ? beforeRestart : null;
@@ -2558,11 +2577,16 @@ ${stack}`;
       },
       rebuildDue: () => rebuildDue,
       // The change the next mark on the stack carries, and the notes it leaves: `notes` already hold it.
+      /**
+       * @param {any[]} notes
+       * @param {UndoChange} change
+       */
       expectMark(notes, change) {
         expected = change;
         items = notes.slice();
       },
       // An edit with no mark: what is shown becomes `notes`, and the starting set is what they were before every mark applied.
+      /** @param {any[]} notes */
       unmarkedEdit(notes) {
         endRestart();
         items = notes.slice();
@@ -2571,10 +2595,13 @@ ${stack}`;
         startSet = before;
       },
       // Whether `notes` are the starting set with the first j changes applied, for some j. Notes something else saved (an older Text Anywhere, a planted value) are not.
+      /** @param {any[]} notes */
       describes: (notes) => someState((shown) => sameItems(shown, notes)),
       // Whether `notes` are one of those states with one note added, removed or changed: the open note saved while it is typed in (`saveOpenNote`), which no mark describes yet.
+      /** @param {any[]} notes */
       describesWithOneNoteEdit: (notes) => someState((shown) => oneNoteApart(shown, notes)),
       // The same, against the notes shown now, which `rebuild` has made the state the stack is at.
+      /** @param {any[]} notes */
       shownWithOneNoteEdit: (notes) => oneNoteApart(items, notes),
       // Restart empties SudokuPad's stack and the starting set. The changes stay, and what was shown waits for the Undo after Restart, which loads the old stack back.
       // A second Restart with no mark or edit since the first keeps what the first set aside: SudokuPad still holds the board from before the first, and the starting set
@@ -2629,7 +2656,7 @@ ${stack}`;
     if (store.getData(notesKey(key)) == null && store.getData(changesKey(key)) == null) store.setData(INDEX_KEY, readKeptIndex(store, NOTES_INDEX).filter((k) => k !== key));
   }
   function saveNotesTo(store, key, notes, kept = []) {
-    const entries = notes.concat(kept);
+    const entries = [...notes, ...kept];
     if (entries.length > 0) {
       saveIndexed(store, NOTES_INDEX, key, entries);
       return;
@@ -2663,15 +2690,16 @@ ${stack}`;
         report(`Text Anywhere could not remove the notes an earlier version kept for Restart: ${err.message}`);
       }
     }
-    function touchOpened(loaded) {
+    function touchOpened(loaded, puzzle) {
       if (loaded.notes.length + loaded.kept.length === 0) return;
       try {
-        if (store.getData(INDEX_KEY) !== null) moveIndexed(store, NOTES_INDEX, readKeptIndex(store, NOTES_INDEX), key);
+        if (store.getData(INDEX_KEY) !== null) moveIndexed(store, NOTES_INDEX, readKeptIndex(store, NOTES_INDEX), puzzle);
       } catch (err) {
         report(`Text Anywhere could not keep this puzzle's notes among the ${KEPT_PUZZLES} kept: ${err.message}`);
       }
     }
     return {
+      /** @param {string} puzzle */
       load(puzzle) {
         key = puzzle;
         dropLeftoverRestarted();
@@ -2680,9 +2708,10 @@ ${stack}`;
         savable = loaded.unreadable === void 0;
         if (!savable) report(UNSAVABLE_MESSAGE, `unsavable ${key}`);
         reportKept();
-        touchOpened(loaded);
+        touchOpened(loaded, puzzle);
         return loaded.notes;
       },
+      /** @param {TextNote[]} notes */
       save(notes) {
         if (key === null) return;
         reportKept();
@@ -2708,6 +2737,7 @@ ${stack}`;
           return null;
         }
       },
+      /** @param {{ start: unknown[], changes: UndoChange[] }} record */
       saveChanges(record) {
         if (key === null) return;
         try {
@@ -2737,6 +2767,7 @@ ${stack}`;
   function noteHold() {
     let held = null;
     return {
+      /** @param {TextNote[]} notes */
       start(notes) {
         held ??= notes.slice();
       },
@@ -2841,7 +2872,7 @@ ${stack}`;
   function applyNoteStyle(element, style) {
     for (const [name, value] of Object.entries(style)) {
       if (name.startsWith("--")) element.style.setProperty(name, value);
-      else element.style[name] = value;
+      else Object.assign(element.style, { [name]: value });
     }
   }
   var NOTE_ELEMENT = /* @__PURE__ */ Symbol("note element");
@@ -3334,7 +3365,7 @@ ${stack}`;
     }
     function setLook(name, value) {
       const row = lookRow(name);
-      state.look[name] = value;
+      Object.assign(state.look, { [name]: value });
       saveLook(savedData, row, value);
       if (row.redraws) showBoxes();
       if (row.shows) parts.panel.showSliderRows();
@@ -3431,7 +3462,8 @@ ${stack}`;
       const { pages, note: paletteNote } = dialogPalette(presets.off);
       let draft = state.colorSet ?? parts.looks.firstColors(pages);
       let colorsEdited = false;
-      let draftLooks = Object.fromEntries(LOOKS.map(({ name }) => [name, state.look[name]]));
+      const looksNow = state.look;
+      let draftLooks = Object.fromEntries(LOOKS.map(({ name }) => [name, looksNow[name]]));
       let draftCustom = savedHex(state.look.boxColor) ?? BOX_WHITE;
       const editedLooks = () => changedRows(LOOKS, draftLooks, state.look);
       const box = settingsUi.run(() => showSettingsDialog(dialogs, {
@@ -3616,14 +3648,14 @@ ${stack}`;
           /** @type {HTMLInputElement} */
           document.getElementById(SIZE_SLIDER)
         );
-        slider.value = looks.width;
+        slider.value = String(looks.width);
       }
       if (state.look.opacityShown) {
         const slider = (
           /** @type {HTMLInputElement} */
           document.getElementById(OPACITY_SLIDER)
         );
-        slider.value = looks.opacity;
+        slider.value = String(looks.opacity);
       }
       showBackground();
       const clear = (
@@ -4452,7 +4484,11 @@ ${stack}`;
     }
     function unresizedSize(element, unit, scale) {
       const { style } = element;
-      const kept = ["width", "height", "maxWidth", "maxHeight"].map((name) => [name, style[name]]);
+      const names = ["width", "height", "maxWidth", "maxHeight"];
+      const kept = names.map((name) => (
+        /** @type {const} */
+        [name, style[name]]
+      ));
       const { scrollTop } = element;
       kept.forEach(([name]) => {
         style[name] = "";
@@ -4637,7 +4673,8 @@ ${stack}`;
       const lines = (axis) => gridLines(Framework.app.grid[axis === 0 ? "cols" : "rows"], (k) => map.toScreen(axis === 0 ? [k * CELL_UNITS, 0] : [0, k * CELL_UNITS])[axis]);
       const box = noteScreenBox(note, map, state.look.outline);
       const others = state.puzzleNotes.filter((other, i) => !d.move.some(({ index }) => index === i)).map((other) => noteScreenBox(other, map, state.look.outline));
-      const snaps = [["left", "right"], ["top", "bottom"]].map(([near, far], axis) => snapAxis(box[near] + raw[axis], box[far] + raw[axis], {
+      const sides = [["left", "right"], ["top", "bottom"]];
+      const snaps = sides.map(([near, far], axis) => snapAxis(box[near] + raw[axis], box[far] + raw[axis], {
         lines: lines(axis),
         reach,
         others: others.map((other) => ({ lo: other[near], hi: other[far] }))
@@ -4820,8 +4857,10 @@ ${stack}`;
     return {
       // Width and opacity are the next note's; outline and font are every note's, and box color and frame every boxed note's.
       look: readLooks(
-        /** @type {any} */
-        { getData: () => null }
+        /** @type {Store} */
+        { getData: () => null, setData() {
+        }, removeData() {
+        } }
       ),
       shadedFor: "",
       color: DEFAULT_COLOR,
@@ -4866,6 +4905,7 @@ ${stack}`;
   }
 
   // src/text-anywhere/runtime.js
+  var STEP_KEYS = SLIDER_STEP_KEYS;
   function runPage(guard, { version, skips = {} }) {
     const { saved: storage, notes: boardNotes, tool: textTool, settings: settingsUi, presets, undoMarks } = guard.features;
     const savedData = guard.storeFor(storage);
@@ -4914,6 +4954,7 @@ ${stack}`;
       name: TOOL_NAME,
       isTool: true,
       // True from a press that starts a drag, so SudokuPad starts no drag of its own and selects no cell; a press that only finished a text box does nothing else.
+      /** @param {ElementEvent} event */
       handleInputdown(event) {
         if (event.type !== "mousedown" || state.drag || state.erasing || state.resizing || overControl(event)) return false;
         if (state.pressFinishedText) return true;
@@ -4932,7 +4973,10 @@ ${stack}`;
         if (event.button !== PRIMARY_BUTTON) return false;
         const element = state.edgeNote ?? parts.board.pressedNote(event);
         state.edgeNote = null;
-        const box = event.target.closest(`.${CHECK_CLASS}`);
+        const box = (
+          /** @type {HTMLElement | null} */
+          event.target.closest(`.${CHECK_CLASS}`)
+        );
         if (element && box) {
           parts.noteList.tickCheck(element, box);
           return true;
@@ -4947,6 +4991,7 @@ ${stack}`;
         return true;
       },
       // A release the page never saw (off the window, or under another tool) leaves the button up on the next move.
+      /** @param {MouseEvent} event */
       handleInputMove(event) {
         if (event.type === "mousemove" && (state.erasing || state.drag) && !(event.buttons & (state.erasing ? SECONDARY_HELD : PRIMARY_HELD))) {
           parts.gestures.endGesture();
@@ -4965,6 +5010,7 @@ ${stack}`;
         parts.board.inFrame("drag", parts.gestures.dragMoves);
         return true;
       },
+      /** @param {MouseEvent} event */
       handleInputup(event) {
         if (event.type === "mouseup" && (state.erasing ? event.button === PRIMARY_BUTTON : state.drag && event.button === SECONDARY_BUTTON)) return true;
         parts.board.flushFrame();
@@ -4997,12 +5043,14 @@ ${stack}`;
         parts.panel.unmarkColor();
       },
       // A digit key or keypad button sends the button's data-value: here it picks a color, and true keeps it from entering anything in a cell.
+      /** @param {string} value */
       handleToolButton(value) {
         const picked = savedColorNumber(value);
         if (picked !== void 0 && !state.erasing && !state.drag && !state.resizing) parts.looks.pickColor(picked);
         return true;
       },
       // SudokuPad calls every tool's handleKeydown first, and true ends the keydown there: Shift would otherwise switch to Corner while held (its tempKey), and a Shift-drag would never reach Text Anywhere.
+      /** @param {KeyboardEvent} event */
       handleKeydown(event) {
         if (Framework.app.tool !== TOOL_NAME) return false;
         state.holdShift = event.shiftKey;
@@ -5014,7 +5062,7 @@ ${stack}`;
           state.erasing = null;
           return true;
         }
-        if (state.erasing && (ARROWS[event.key] || SLIDER_STEP_KEYS[event.key] || DELETE_KEYS[event.key])) return true;
+        if (state.erasing && (ARROWS[event.key] || STEP_KEYS[event.key] || DELETE_KEYS[event.key])) return true;
         if (event.key === "Escape" && state.drag && !state.drag.cancelled) {
           parts.gestures.cancelDrag();
           return true;
@@ -5028,7 +5076,7 @@ ${stack}`;
           parts.textBox.openText(state.selected[0]);
           return true;
         }
-        const sizeDirection = hasChord(event) || !state.look.sizeShown ? void 0 : SLIDER_STEP_KEYS[event.key];
+        const sizeDirection = hasChord(event) || !state.look.sizeShown ? void 0 : STEP_KEYS[event.key];
         if (sizeDirection && !state.textBox) {
           if (!state.drag && !state.resizing) parts.keyHolds.pressSizeKey(event.code, sizeDirection);
           return true;
@@ -5043,6 +5091,7 @@ ${stack}`;
       },
       // SudokuPad calls every tool's handleKeyup too. An arrow, Delete or Backspace released with Shift held would switch to Corner (its tempKey), which leaves this tool and ends
       // the selection. A Delete or Backspace leaves nothing selected, so its release is claimed with or without a selection.
+      /** @param {KeyboardEvent} event */
       handleKeyup(event) {
         state.holdShift = event.shiftKey;
         if (event.key === "Shift" && state.drag?.move) parts.board.inFrame("drag", parts.gestures.dragMoves);
@@ -5134,7 +5183,7 @@ ${stack}`;
   }
 
   // src/text-anywhere/text-anywhere.js
-  var VERSION = "0.46.226";
+  var VERSION = "0.46.228";
   var pageSkips = {};
   var BOARD = { "Framework.getApp": "function", "Framework.app.svgRenderer.getElem": "function", "Framework.app.puzzle": "object", "app.puzzle.on": "function", "app.on": "function" };
   var FEATURES = {

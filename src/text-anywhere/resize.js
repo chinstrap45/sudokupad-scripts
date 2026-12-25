@@ -6,6 +6,10 @@ import { NOTE_ELEMENT, boardMap, contentBox, cornerCursor, cornerPoint, eventPoi
 export function createResize ({ state, parts }) {
   const resizedIndex = () => state.textBox ? state.textBox.index : state.selected.length === 1 ? state.selected[0] : null
   // Any button's press on a handle keeps the note's focus and never reaches SudokuPad; only the left resizes.
+  /**
+   * @param {MouseEvent} event
+   * @param {number[]} corner
+   */
   function startResize (event, corner) {
     event.preventDefault()
     event.stopPropagation()
@@ -28,9 +32,16 @@ export function createResize ({ state, parts }) {
     holdCursor(cornerCursor(corner))
   }
   // Measured live: a typed or resized note's stored size is stale. Clearing the box styles for one synchronous read paints nothing but resets the scroll, so it is put back.
+  /**
+   * @param {HTMLElement} element
+   * @param {number} unit
+   * @param {number} scale
+   */
   function unresizedSize (element, unit, scale) {
     const { style } = element
-    const kept = ['width', 'height', 'maxWidth', 'maxHeight'].map((name) => [name, style[name]])
+    /** @type {('width' | 'height' | 'maxWidth' | 'maxHeight')[]} */
+    const names = ['width', 'height', 'maxWidth', 'maxHeight']
+    const kept = names.map((name) => /** @type {const} */ ([name, style[name]]))
     const { scrollTop } = element
     kept.forEach(([name]) => { style[name] = '' })
     const box = contentBox(element, unit)
@@ -39,6 +50,7 @@ export function createResize ({ state, parts }) {
     return [box.right - box.left, box.bottom - box.top].map((side) => side / scale)
   }
   // A release the page never saw leaves the button up on the next move, which ends the resize.
+  /** @param {MouseEvent} event */
   function resizeMove (event) {
     if (!state.resizing) return
     event.stopImmediatePropagation()
@@ -64,10 +76,12 @@ export function createResize ({ state, parts }) {
     parts.noteList.writeNote(index, resized)
   }
   // A pointer lost mid-resize cancels it as Escape does, so nothing the release never confirmed is saved.
+  /** @param {MouseEvent} [event] */
   function loseResize (event) {
     if (!state.resizing.cancelled && resizedIndex() !== null) cancelResize()
     endResize(event)
   }
+  /** @param {MouseEvent} [event] */
   function endResize (event) {
     if (!state.resizing) return
     event?.stopImmediatePropagation()

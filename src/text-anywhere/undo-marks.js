@@ -5,7 +5,16 @@ import { PEN_CLAIMS } from '../../lib/pen-claims.js'
 
 export const UNDO_MARK = { pen: PEN_CLAIMS.textAnywhereUndoMark.values[0], row: PEN_CLAIMS.textAnywhereUndoMark.row, col: PEN_CLAIMS.textAnywhereUndoMark.col }
 
+/**
+ * @template T
+ * @param {T} item
+ * @returns {T}
+ */
 const plainItem = (item) => JSON.parse(JSON.stringify(item))
+/**
+ * @param {unknown} a
+ * @param {unknown} b
+ */
 export const sameItems = (a, b) => JSON.stringify(a) === JSON.stringify(b)
 
 // One splice per differing item when the lists are as long, else one splice between their common start and end.
@@ -26,8 +35,13 @@ export function diffItems (before, after) {
 }
 
 // Where `removed` sits in `items`: at `at` when it is there, else the first place it is found; -1 when it is gone.
+/**
+ * @param {any[]} items
+ * @param {UndoChange[number]} splice
+ */
 const placeOf = (items, { at, removed }) => {
   if (removed.length === 0) return Math.min(at, items.length)
+  /** @param {number} i */
   const here = (i) => i + removed.length <= items.length && removed.every((item, k) => sameItems(items[i + k], item))
   if (here(at)) return at
   for (let i = 0; i < items.length; i++) if (here(i)) return i
@@ -100,13 +114,16 @@ export function sendUndoMark (app, { pen, row, col }) {
 export function createMarkTimeline ({ pen, start = [], changes = [] }) {
   let startSet = start.slice()
   let markChanges = changes.slice()
+  /** @type {number[]} */
   let positions = []
   let applied = 0
   let length = 0
   let items = start.slice()
+  /** @type {UndoChange | null} */
   let expected = null
   let rebuildDue = false
   // From a Restart until the Undo after it: the starting set and the notes shown before it, which come back with SudokuPad's stack from before it.
+  /** @type {{ start: any[], items: any[], applied: number } | null} */
   let beforeRestart = null
   // A new mark or an edit with no mark after Restart: the changes no longer describe the stack the Undo after Restart loads back.
   let changesStale = false
@@ -123,13 +140,14 @@ export function createMarkTimeline ({ pen, start = [], changes = [] }) {
     beforeRestart = null
   }
 
+  /** @param {unknown[]} stack */
   function rebuild (stack) {
     rebuildDue = false
     positions = []
     for (let i = 0; i < stack.length; i++) if (isUndoMark(stack[i], pen)) positions.push(i)
     length = stack.length
     // The old marks come back with none of the old changes' places: they describe nothing, so the starting set shows.
-    if (changesStale) markChanges = positions.map(() => [])
+    if (changesStale) markChanges = positions.map(() => /** @type {UndoChange} */ ([]))
     changesStale = false
     applied = Math.min(positions.length, markChanges.length)
     // The Undo after Restart loads back the stack from before it, which is never empty, and the notes come back as they were shown, the starting set with them.
@@ -142,6 +160,7 @@ export function createMarkTimeline ({ pen, start = [], changes = [] }) {
     return { save: restored !== null }
   }
 
+  /** @param {unknown[]} stack */
   function step (stack) {
     const result = { changed: false, save: false, rebuild: rebuildDue }
     if (rebuildDue) return result
@@ -185,6 +204,7 @@ export function createMarkTimeline ({ pen, start = [], changes = [] }) {
   }
 
   // A puzzle's saved starting set and changes, before `rebuild` reads its stack; with none, an empty stack with nothing shown.
+  /** @param {{ start?: any[], changes?: UndoChange[] }} [saved] */
   function load ({ start: loaded = [], changes: kept = [] } = {}) {
     beforeRestart = null
     changesStale = false
@@ -198,6 +218,7 @@ export function createMarkTimeline ({ pen, start = [], changes = [] }) {
     expected = null
   }
 
+  /** @param {(shown: any[]) => boolean} test */
   const someState = (test) => {
     let shown = startSet
     for (let j = 0; ; j++) {
@@ -216,11 +237,16 @@ export function createMarkTimeline ({ pen, start = [], changes = [] }) {
     stackLoaded () { rebuildDue = true },
     rebuildDue: () => rebuildDue,
     // The change the next mark on the stack carries, and the notes it leaves: `notes` already hold it.
+    /**
+     * @param {any[]} notes
+     * @param {UndoChange} change
+     */
     expectMark (notes, change) {
       expected = change
       items = notes.slice()
     },
     // An edit with no mark: what is shown becomes `notes`, and the starting set is what they were before every mark applied.
+    /** @param {any[]} notes */
     unmarkedEdit (notes) {
       endRestart()
       items = notes.slice()
@@ -229,10 +255,13 @@ export function createMarkTimeline ({ pen, start = [], changes = [] }) {
       startSet = before
     },
     // Whether `notes` are the starting set with the first j changes applied, for some j. Notes something else saved (an older Text Anywhere, a planted value) are not.
+    /** @param {any[]} notes */
     describes: (notes) => someState((shown) => sameItems(shown, notes)),
     // Whether `notes` are one of those states with one note added, removed or changed: the open note saved while it is typed in (`saveOpenNote`), which no mark describes yet.
+    /** @param {any[]} notes */
     describesWithOneNoteEdit: (notes) => someState((shown) => oneNoteApart(shown, notes)),
     // The same, against the notes shown now, which `rebuild` has made the state the stack is at.
+    /** @param {any[]} notes */
     shownWithOneNoteEdit: (notes) => oneNoteApart(items, notes),
     // Restart empties SudokuPad's stack and the starting set. The changes stay, and what was shown waits for the Undo after Restart, which loads the old stack back.
     // A second Restart with no mark or edit since the first keeps what the first set aside: SudokuPad still holds the board from before the first, and the starting set
@@ -246,11 +275,16 @@ export function createMarkTimeline ({ pen, start = [], changes = [] }) {
   }
 }
 
+/**
+ * @param {any[]} a
+ * @param {any[]} b
+ */
 const oneNoteApart = (a, b) => {
   const change = diffItems(a, b)
   return change.length === 1 && change[0].removed.length <= 1 && change[0].added.length <= 1
 }
 
+/** @param {any} splice saved data, checked here */
 const isSplice = (splice) => splice !== null && typeof splice === 'object' && Number.isInteger(splice.at) && splice.at >= 0 && Array.isArray(splice.removed) && Array.isArray(splice.added)
 
 // The saved record of a puzzle's starting set and changes; saved data that is not that throws, so `loadEnveloped` sets it aside.
@@ -259,7 +293,7 @@ const isSplice = (splice) => splice !== null && typeof splice === 'object' && Nu
  */
 export function readChanges (saved) {
   if (saved === null || saved === undefined) return null
-  if (typeof saved !== 'object' || !Array.isArray(saved.start) || !Array.isArray(saved.changes) || !saved.changes.every((change) => Array.isArray(change) && change.every(isSplice))) {
+  if (typeof saved !== 'object' || !Array.isArray(saved.start) || !Array.isArray(saved.changes) || !saved.changes.every((/** @type {any} */ change) => Array.isArray(change) && change.every(isSplice))) {
     throw new Error(`the saved changes are not a starting set and a list of changes: ${JSON.stringify(saved).slice(0, 200)}`)
   }
   return saved
