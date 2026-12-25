@@ -7801,10 +7801,13 @@ ${stack}`;
   var MAX_BUSY_IN_A_ROW = 3;
   var BusyError = class extends Error {
   };
+  var FAR_RANK = 1e9;
+  var turnOf = (entry) => entry.rank + (entry.near && !entry.near() ? FAR_RANK : 0);
   function takeNext(waiting) {
+    const turns = waiting.map(turnOf);
     let best = 0;
-    waiting.forEach((entry, i) => {
-      if (entry.rank < waiting[best].rank) best = i;
+    turns.forEach((turn, i) => {
+      if (turn < turns[best]) best = i;
     });
     return waiting.splice(best, 1)[0];
   }
@@ -7956,8 +7959,8 @@ ${stack}`;
     if (!pending.has(key)) {
       const answer = make();
       pending.set(key, answer);
-      answer.catch((error) => {
-        if (error instanceof BusyError) pending.delete(key);
+      answer.catch(() => {
+        pending.delete(key);
       });
     }
     return pending.get(key);
@@ -8028,10 +8031,10 @@ ${stack}`;
     if (parent.style.overflow !== "hidden") parent.style.overflow = "auto";
     return preview;
   }
-  function sayBusy(link, preview) {
+  function sayRetry(link, preview, words) {
     const button = document.createElement("button");
     button.type = "button";
-    button.textContent = "Busy \u2013 retry";
+    button.textContent = words;
     button.title = "Try this picture again";
     button.style.cssText = "font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; text-decoration: underline;";
     button.onclick = () => showPreview(link, preview, { rank: CLICKED_RANK, clicked: true });
@@ -8049,11 +8052,9 @@ ${stack}`;
       }
       preview.img.src = await pictureFor(src, turn);
     } catch (error) {
-      if (error instanceof BusyError) sayBusy(link, preview);
-      else sayNoPreview(preview);
+      sayRetry(link, preview, error instanceof BusyError ? "Busy \u2013 retry" : "Failed \u2013 retry");
     }
   }
-  var FAR_RANK = 1e9;
   var CLICKED_RANK = -1;
   var seen = /* @__PURE__ */ new WeakSet();
   var linksSeen = 0;
@@ -8076,8 +8077,7 @@ ${stack}`;
       if (!isPuzzleLink(link)) continue;
       const preview = insertPreview(link);
       if (!preview) continue;
-      const rank = linksSeen++ + (isNearScreen(link) ? 0 : FAR_RANK);
-      showPreview(link, preview, { rank, clicked: false });
+      showPreview(link, preview, { rank: linksSeen++, clicked: false, near: () => isNearScreen(link) });
     }
   }
   function init2() {
@@ -15941,7 +15941,7 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS2}`, halo, options[HALO_STRENGTH])}${halo
     if (hostname.endsWith(".github.io") && pathname.startsWith("/penpa-edit/")) return "penpa";
     return null;
   }
-  var PREVIEW_EXCLUDED = [/^\/Raetselportal\/Raetsel\//, /^\/Raetselportal\/Statistik\/uebersicht\.php/];
+  var PREVIEW_EXCLUDED = [/^\/Raetselportal\/Raetsel\//, /^\/Raetselportal\/Statistik\/uebersicht\.php/, /^\/Raetselportal\/Eigene\/kommentare\.php/];
   var PARTS = [
     { id: "adjustable-grid-labels", name: "Adjustable Grid Labels", sites: ["sudokupad"], entry: "adjustablegridlabels" },
     // Auto Color Cells keeps the id it had before its rename.

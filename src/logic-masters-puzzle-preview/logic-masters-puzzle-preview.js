@@ -71,15 +71,16 @@ function insertPreview (link) {
   return preview
 }
 
-// A Busy label is a button: a click asks for this one picture again, ahead of the links still waiting.
+// A Busy or Failed label is a button: a click asks for this one picture again, ahead of the links still waiting.
 /**
  * @param {HTMLAnchorElement} link
  * @param {Preview} preview
+ * @param {string} words
  */
-function sayBusy (link, preview) {
+function sayRetry (link, preview, words) {
   const button = document.createElement('button')
   button.type = 'button'
-  button.textContent = 'Busy – retry'
+  button.textContent = words
   button.title = 'Try this picture again'
   button.style.cssText = 'font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; text-decoration: underline;'
   button.onclick = () => showPreview(link, preview, { rank: CLICKED_RANK, clicked: true })
@@ -104,13 +105,12 @@ async function showPreview (link, preview, turn) {
     preview.img.src = await pictureFor(src, turn)
   } catch (error) {
     // No direct load of the address: it would skip the queue, the gap and the pause after a 503, and ask the busy server again.
-    if (error instanceof BusyError) sayBusy(link, preview)
-    else sayNoPreview(preview)
+    // Busy is the site's answer to a pace it cannot keep; any other error is a request that failed, which is not "no picture".
+    sayRetry(link, preview, error instanceof BusyError ? 'Busy – retry' : 'Failed – retry')
   }
 }
 
 // Every link is looked up, those on or near the screen first, then the rest in page order.
-const FAR_RANK = 1e9
 const CLICKED_RANK = -1 // below every link's rank
 const seen = new WeakSet()
 let linksSeen = 0
@@ -137,9 +137,7 @@ function watch (root) {
     if (!isPuzzleLink(link)) continue
     const preview = insertPreview(link)
     if (!preview) continue
-    // Measured with this box and the ones before it in place.
-    const rank = linksSeen++ + (isNearScreen(link) ? 0 : FAR_RANK)
-    showPreview(link, preview, { rank, clicked: false })
+    showPreview(link, preview, { rank: linksSeen++, clicked: false, near: () => isNearScreen(link) })
   }
 }
 
