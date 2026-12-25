@@ -92,7 +92,7 @@ Large Puzzle Tools (#2003) draws UI Tweaks' halo of the marks in the tiles, so t
   switched off has no client rects, so it makes no halo copy of it.
 - **Pictures:** every picture of the board (the minimap, SudokuPad's Screenshot, Puzzle History, a pack's thumbnails) is SudokuPad's SVG of the board, which has no halo of the marks while
   the tiles draw it. The tiles' halo copies are put in the board's SVG while a picture is serialized (a wrap of `PuzzleTools.injectSvgStyles`) and are out again before the page
-  paints or a mutation observer runs. An idle page draws no new picture (checked with both scripts and the map on).
+  paints. An idle page draws no new picture (checked with both scripts and the map on).
 - **Looks:** by picture against Speed fixes off, at halo size 1 at 100%, 3 at 70% and 10 at 100%, through marks, digits, conflicts, given marks, reload, undo, redo, zoom and a changed
   halo setting; the tiles' halo opacity is read at strength 20 and 100. A pixel counts at 96 of 255 in brightness: with a halo the tiles' text edges differ from the board's by
   up to 64 (grey smoothing against colored), so the small halos at 20% are not told apart by picture. In Firefox the same pictures match but for the zoom step, whose two pictures are one pixel apart in size there (they look alike), so that step is Chromium's only.

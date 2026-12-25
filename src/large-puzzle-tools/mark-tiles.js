@@ -216,7 +216,9 @@ export function createMarkTiles (guard, source) {
       return
     }
     const { x, y, width, height } = tileRect({ row, col }, source.cell(), grid)
-    tile.setAttribute('viewBox', `${x} ${y} ${width} ${height}`)
+    // Written only when it differs: the browser lays out and paints a whole tile again for a view box written with the same value, and every picture of the board places the tiles.
+    const viewBox = `${x} ${y} ${width} ${height}`
+    if (tile.getAttribute('viewBox') !== viewBox) tile.setAttribute('viewBox', viewBox)
     Object.assign(tile.style, { left: `${origin.left + x * origin.unit}px`, top: `${origin.top + y * origin.unit}px`, width: `${width * origin.unit}px`, height: `${height * origin.unit}px` })
   }
 
@@ -415,7 +417,7 @@ export function createMarkTiles (guard, source) {
     watchPageStyles(feature.bind(() => { if (active && !document.getElementById(STYLE_ID)) writeStyle(STYLE_ID, TILES_CSS); pageStyleChanged() }))
     window.addEventListener('resize', place)
     // Every picture of the board is `puzzleToSvg`'s, which some of SudokuPad's features hold from their load, so what it calls by name right before it serializes the board is wrapped.
-    // The halo is in the board for that turn alone, never painted, and out again before a mutation observer runs: its removal is queued before the first change. Of two pictures
+    // The halo is in the board for that turn alone, never painted. Of two pictures
     // started at once the second is serialized before the first one's removal has run, so it takes the first one's halo out itself.
     /** @type {Element | null} */
     let inBoard = null

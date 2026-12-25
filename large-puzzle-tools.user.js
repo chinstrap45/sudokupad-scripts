@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Large Puzzle Tools
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.1.28
+// @version      0.1.29
 // @author       ChinStrap
 // @description  Turns on SudokuPad's Test Large Puzzle UI, keeps the board in place while it is not zoomed in, and shows a small map of the board while it is.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/large-puzzle-tools.html
@@ -1945,7 +1945,8 @@ ${stack}`;
         return;
       }
       const { x, y, width, height } = tileRect({ row, col }, source.cell(), grid);
-      tile.setAttribute("viewBox", `${x} ${y} ${width} ${height}`);
+      const viewBox = `${x} ${y} ${width} ${height}`;
+      if (tile.getAttribute("viewBox") !== viewBox) tile.setAttribute("viewBox", viewBox);
       Object.assign(tile.style, { left: `${origin.left + x * origin.unit}px`, top: `${origin.top + y * origin.unit}px`, width: `${width * origin.unit}px`, height: `${height * origin.unit}px` });
     }
     function tileFor(key) {
@@ -2236,7 +2237,7 @@ ${stack}`;
   }
 
   // src/large-puzzle-tools/large-puzzle-tools.js
-  var VERSION = "0.1.28";
+  var VERSION = "0.1.29";
   var pageSkips = {};
   var FEATURES = {
     saved: { label: "saved options", needs: { "Framework.getData": "function", "Framework.setData": "function", "Framework.removeData": "function" } },

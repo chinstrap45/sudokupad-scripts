@@ -446,6 +446,16 @@ describe('the tiles', { concurrency: false }, () => {
         assert.ok(copied <= changed + 1, `${name} copies the marks it changed (${changed}), no others: ${copied}`)
         assert.ok(copied < total / 4, `${name} copies a few of the ${total} marks: ${copied}`)
       }
+      // A picture takes the board's view box off and puts it back, which places the tiles again.
+      const written = await p.evaluate(async (selector) => {
+        const records = []
+        const watch = new window.MutationObserver((list) => records.push(...list))
+        for (const tile of document.querySelectorAll(selector)) watch.observe(tile, { attributes: true, attributeFilter: ['viewBox'] })
+        await PuzzleTools.puzzleToSvg(Framework.app.puzzle)
+        await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+        return records.length
+      }, TILES)
+      assert.equal(written, 0, 'a picture writes no view box of a tile, which would paint every tile again')
     } finally {
       await context.close()
     }
