@@ -68,12 +68,16 @@ function place (el, left, top, width, height) {
 }
 
 // The font bar sits in the pane's top padding at the top-left corner, which a widening pane leaves in place, so it covers neither the title ribbon nor a line of the rules. It starts right of SudokuPad's copy-rules icon, which hangs over that corner.
-/** @param {HTMLElement} rules */
-function placeControls (rules) {
+// `keepBar` leaves the bar where it is: a click on an A button resizes the box, and a bar that followed the box would move off the pointer, so the next click would miss.
+/**
+ * @param {HTMLElement} rules
+ * @param {boolean} [keepBar]
+ */
+function placeControls (rules, keepBar = false) {
   const r = rules.getBoundingClientRect()
   const bar = /** @type {HTMLElement} */ (document.getElementById(FONT_BAR_ID))
   const copyIcon = document.querySelector(COPY_ICON)
-  place(bar, r.left + (copyIcon ? copyIcon.getBoundingClientRect().width : 0), r.top, bar.offsetWidth, bar.offsetHeight)
+  if (!keepBar) place(bar, r.left + (copyIcon ? copyIcon.getBoundingClientRect().width : 0), r.top, bar.offsetWidth, bar.offsetHeight)
   place(/** @type {HTMLElement} */ (document.getElementById(cornerId('ur'))), r.right - CORNER_PX, r.top, CORNER_PX, CORNER_PX)
   place(/** @type {HTMLElement} */ (document.getElementById(cornerId('dl'))), r.left, r.bottom - CORNER_PX, CORNER_PX, CORNER_PX)
 }
@@ -83,14 +87,22 @@ function showControls (on) {
   document.body.classList.toggle(SHOWN_CLASS, on)
 }
 
-/** @param {Pick<Document, 'body' | 'addEventListener'>} doc */
-function watchHover (doc) {
+/**
+ * @param {Pick<Document, 'body' | 'addEventListener'>} doc
+ * @param {() => unknown} [onLeaveBar]
+ */
+function watchHover (doc, onLeaveBar) {
   doc.addEventListener('mouseover', (event) => {
-    doc.body.classList.toggle(HOVER_CLASS, Boolean(/** @type {Element} */ (event.target).closest?.(HOVER_TARGETS)))
+    const target = /** @type {Element} */ (event.target)
+    doc.body.classList.toggle(HOVER_CLASS, Boolean(target.closest?.(HOVER_TARGETS)))
+    if (!target.closest?.(`#${FONT_BAR_ID}`)) onLeaveBar?.()
   })
   // A pointer that leaves the window fires no `mouseover` after it.
   doc.addEventListener('mouseout', (event) => {
-    if (!event.relatedTarget) doc.body.classList.toggle(HOVER_CLASS, false)
+    if (!event.relatedTarget) {
+      doc.body.classList.toggle(HOVER_CLASS, false)
+      onLeaveBar?.()
+    }
   })
 }
 

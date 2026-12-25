@@ -1253,6 +1253,22 @@ test('the corners and the font bar show on a body class, with no :has() in the s
   assert.match(STYLE, new RegExp(`body\\.${CLASS_PREFIX}shown:is\\(\\.${CLASS_PREFIX}dragging, \\.${HOVER_CLASS}\\) #${FONT_BAR_ID} \\{ visibility: visible; \\}`))
 })
 
+test('watchHover: onLeaveBar runs when the pointer is over anything but the font bar, and when it leaves the window (#2044)', () => {
+  const listeners = {}
+  const doc = { body: { classList: { toggle: () => {} } }, addEventListener: (type, fn) => { listeners[type] = fn } }
+  let left = 0
+  watchHover(/** @type {any} */ (doc), () => { left++ })
+  const over = (inBar) => listeners.mouseover({ target: { closest: (selector) => (inBar && selector === `#${FONT_BAR_ID}` ? {} : null) } })
+  over(true)
+  assert.equal(left, 0, 'over the bar')
+  over(false)
+  assert.equal(left, 1, 'over the board')
+  listeners.mouseout({ relatedTarget: {} })
+  assert.equal(left, 1, 'a move to another element is the next mouseover\'s')
+  listeners.mouseout({ relatedTarget: null })
+  assert.equal(left, 2, 'out of the window')
+})
+
 test('watchHover: the body wears the hover class while the pointer is over the pane, a corner or the font bar, and loses it anywhere else or out of the window', () => {
   const listeners = {}
   const classes = new Set()
