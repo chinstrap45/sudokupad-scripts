@@ -230,7 +230,8 @@ describe('Text Anywhere and the empty space in SudokuPad\'s controls box', { con
       await p.keyboard.press('t')
       assert.equal(await settle(() => tool(p), 'textanywhere'), 'textanywhere')
       // The drag undone and done again draws the note away and back beside the pointer, which stays still.
-      const left = async () => Math.round((await p.locator(TEXTS).boundingBox()).x)
+      // Read in one go: a redraw swaps the note's element.
+      const left = () => p.evaluate((selector) => Math.round(document.querySelector(selector)?.getBoundingClientRect().x ?? NaN), TEXTS)
       const dragged = await left()
       await p.evaluate(() => /** @type {any} */ (Framework.app).undo())
       await settle(async () => await left() !== dragged, true)
