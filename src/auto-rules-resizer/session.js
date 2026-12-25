@@ -59,6 +59,8 @@ export function runPage (guard, script) {
   /** @type {{ puzzle: string | null, wanted: Sizing, applied: Sizing }} */
   let sizing = { puzzle: null, wanted: noSizing(), applied: noSizing() }
   let adopted = false
+  // Set by a pointer step of the A buttons (a key's step moves no pointer): the fit then leaves the bar under the pointer until the pointer leaves it, a resize or a new puzzle.
+  let barKept = false
   function currentSizing () {
     const puzzle = currentPuzzleKey()
     if (sizing.puzzle !== puzzle) {
@@ -162,7 +164,7 @@ export function runPage (guard, script) {
       keepReadingPlace(rules, kept)
       rulesRefit.run(() => watchText(rules))
       showControls(Boolean(applied))
-      if (applied) placeControls(rules)
+      if (applied) placeControls(rules, barKept)
     })
     return fitted
   }
@@ -212,18 +214,27 @@ export function runPage (guard, script) {
     writeStyle(`${ID}-style`, STYLE)
     // A hold fits on each step and saves once, when it ends, as a corner drag does.
     installFontBar(
-      (/** @type {number} */ step) => rulesFit.run(() => changeSizing('fontOffsetPx', (/** @type {number} */ px) => px + step, false)),
+      (/** @type {number} */ step) => rulesFit.run(() => {
+        barKept = true
+        changeSizing('fontOffsetPx', (/** @type {number} */ px) => px + step, false)
+      }),
       () => rulesFit.run(() => saveCurrent('fontOffsetPx')),
       (/** @type {number} */ step) => rulesFit.run(() => changeSizing('fontOffsetPx', (/** @type {number} */ px) => px + step))
     )
     for (const corner of RULES_CORNERS) installCorner(corner, cornerHandlers(corner))
-    watchHover(document)
+    watchHover(document, () => {
+      if (!barKept) return
+      barKept = false
+      const rules = rulesPane()
+      if (rules) rulesFit.run(() => placeControls(rules))
+    })
     // SudokuPad calls resize on every layout: a new puzzle, a resize, a turn of the device. It scales the controls column to fit the
     // page as it measures it, so it measures with the fit off, or the taller pane would shrink the whole column.
     rulesRefit.run(() => rulesRefit.wrap(app, 'resize', (stock, ...args) => {
       const rules = rulesPane()
       const controls = controlsColumn()
       const kept = rules ? readingPlace(rules) : null
+      barKept = false
       if (rules && controls) takeOffFit(rules, controls)
       try {
         return stock(...args)

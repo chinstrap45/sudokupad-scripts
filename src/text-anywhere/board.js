@@ -1,7 +1,7 @@
 import { ACTIVE_CLASS, BOARD_NOTES_CLASS, ENTERING_CLASS, HANDLE_CLASS, HANDLE_PX, HIT_MARGIN_PX, HOVERED_CLASS, LINE_HEIGHT, OPEN_OUTLINE_CLASS, PIXEL_VAR, SCREEN_NOTES_CLASS, SCROLLS_CLASS, SELECTED_CLASS, SELECTION_CLASS, TEXT_BACKGROUND_CLASS, TEXT_CLASS } from './constants.js'
 import { CORNERS, DRAWN_SIZE, PIXEL_SNAP_EPSILON_PX, SHOWN_AT, drawnPoint, inBox, noteAtPoint, noteMiddle, noteScreenBox, placedNote, reachablePoint, roundPoint, roundToTenth, screenPoint, storedPoint } from './geometry.js'
 import { noteFontFamily, noteStyle } from './note-look.js'
-import { ABOVE_NOTES, NOTE_ELEMENT, SCROLL, applyNoteStyle, boardMap, boardSvg, contentBox, cornerCursor, cornerPoint, eventPoint, noteOf, notesLayer, placeOver, scrollRoom } from './page.js'
+import { ABOVE_NOTES, NOTE_ELEMENT, SCROLL, applyNoteStyle, boardMap, boardSvg, contentBox, cornerCursor, cornerPoint, eventPoint, noteOf, notesLayer, overControl, placeOver, scrollRoom } from './page.js'
 
 /** @import { TextNote, BoardMap, Rect } from './types.js' */
 
@@ -170,7 +170,7 @@ export function createBoard ({ boardNotes, textTool, state, parts }) {
     if (state.textBox) parts.textBox.showTextBox(map)
     else showHandles(state.drag?.move ? null : selectedBox(map))
     if (!state.drag?.move) showSelection(map)
-    if (state.hoverPoint) showHover()
+    if (state.lastMove) showHover()
   }
   // A note the window or the layout has put out of reach is drawn at the nearest point inside the window, its stored point untouched: a short-lived small window (devtools, a window snap) never moves a note for good; only the solver's own move or resize saves a new point.
   // A note being dragged or resized follows the pointer, and is drawn in reach once let go.
@@ -281,7 +281,9 @@ export function createBoard ({ boardNotes, textTool, state, parts }) {
   const pressedNote = (event) => noteOf(event) ?? noteAt(eventPoint(event), HIT_MARGIN_PX)
   function showHover () {
     const layer = notesLayer()
-    const near = state.hoverPoint && layer.classList.contains(ACTIVE_CLASS) && !state.drag && !state.erasing && !state.resizing ? noteAt(state.hoverPoint, HIT_MARGIN_PX) : null
+    const { lastMove } = state
+    const beside = lastMove && layer.classList.contains(ACTIVE_CLASS) && !state.drag && !state.erasing && !state.resizing ? noteAt(eventPoint(lastMove), HIT_MARGIN_PX) : null
+    const near = beside && !overControl(lastMove) ? beside : null
     for (const element of layer.querySelectorAll(`.${HOVERED_CLASS}`)) if (element !== near) element.classList.remove(HOVERED_CLASS)
     near?.classList.add(HOVERED_CLASS)
   }
