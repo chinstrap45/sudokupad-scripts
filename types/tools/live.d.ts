@@ -44,6 +44,7 @@ interface Window {
   __firstColor: string
   __writtenBeforeStart: number
   __fits: number
+  __insideAtDraw: boolean[]
   __frames: any[] // each check keeps its own kind of sample here
   __fwAtIdle: string
   __injectedAt: string
@@ -55,13 +56,13 @@ interface Window {
   __keydowns: boolean[]
   __lastNudgeAt: number
   __leakedMousedowns: number
+  __lookups: number
   __maxWritesPerFrame: number
   __menuListener: (event: Event) => void
   __menuLog: boolean[]
   __menuLogged: boolean
   __menuPrevented: boolean[]
   __move: (point: number[], buttons: number) => void
-  __lookups: number
   __noteMeasures: number
   __notesBefore: Element[]
   __palette: any
