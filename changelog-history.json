@@ -36,7 +36,6 @@
       {
         "script": "UI Tweaks",
         "changes": [
-          "A minimap while you're zoomed in on a large puzzle.",
           "A halo that keeps board text readable over colors, with settings for digit and mark sizes.",
           "More cell color pages beyond SudokuPad's three."
         ]

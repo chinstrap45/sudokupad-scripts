@@ -1,0 +1,568 @@
+'use strict'
+require('./fake-page-storage.js')
+const test = require('node:test')
+const assert = require('node:assert/strict')
+const { pageStandIn } = require('./page-stand-in.js')
+const { withScript } = require('./unit-start.js')
+const { scriptFromSrc } = require('./script-from-src.js')
+const { fakeStore } = require('./fake-store.js')
+const { assertDialogListenersGuarded } = require('./broken-sudokupad.js')
+const { pastedSettings } = require('../lib/settings-dialog.js')
+const { lackingInternals, createGuard } = require('../lib/sudokupad.js')
+const script = require('../src/large-puzzle-tools/large-puzzle-tools.js')
+const { TILE_CELLS, needsTiles, tileOf, tileKey, tileRect, kindOf, skipsCheck, isPerAction, createQuickChecks, MINIMAP_CORNERS, MINIMAP_SIZES, gridFrame, snapToGrid, reachPastGrid, frameOfPixels, mapSize, cornerStyle, screenToMap, mapToScreen, boxOf, panToCentre, REDRAW_WAIT_MS, DEFAULT_OPTIONS, readOptions, saveOptions, copiedSettings, pastedOptions, sizeText } = script
+const { wrapChecks } = require('../src/large-puzzle-tools/quick-checks.js')
+
+const FILE = 'large-puzzle-tools.user.js'
+const tick = () => new Promise((resolve) => setTimeout(resolve, 20))
+
+// A SudokuPad that keeps its data and settings in plain objects and has the Large Puzzle feature's three methods, each counting its calls.
+function sudokupad ({ data = {}, settings = {}, refuseSetting = false } = {}) {
+  const calls = { setSetting: [], saved: 0, moves: 0, transforms: 0, added: [], checks: 0 }
+  const feature = { zoomLevel: 1, panPos: [0, 0], handleMousemove () { calls.moves++ }, handleZoomInOut () {}, updateTransform () { calls.transforms++ } }
+  // SudokuPad's Conflict Checker feature, whose `checkConflicts` runs the full check, and the app's two states the replay sets.
+  const conflictchecker = { checkConflicts () { calls.checks++ } }
+  return {
+    calls,
+    feature,
+    conflictchecker,
+    data,
+    settings,
+    Framework: {
+      getApp: () => Promise.resolve({}),
+      settingsInitialized: true,
+      getData: (key) => (key in data ? data[key] : null),
+      setData: (key, value) => { data[key] = value },
+      removeData: (key) => { delete data[key] },
+      getSetting: (key) => settings[key],
+      setSetting: (key, value) => {
+        calls.setSetting.push([key, value])
+        if (refuseSetting) throw new Error('refused')
+        settings[key] = value
+      },
+      saveSettings: () => { calls.saved++ },
+      addSetting: (setting) => calls.added.push(setting.name),
+      showDialog () {},
+      closeDialog () {},
+      features: { largepuzzle: feature, conflictchecker },
+      app: { cellRendering: true, disableRendering () {}, svgRenderer: { getElem: () => ({ querySelector: () => null }) }, puzzle: { rows: 9, cols: 9, cells: [], replayPlaying: false, execUndo () {}, on () {}, isCompleted () {}, hasSolution () {}, getMinMaxRC () {} } }
+    }
+  }
+}
+
+const checkerStandIn = () => ({ check () {}, checkPencilmarks () {}, checkCellConflicts () {}, getPuzzleInfo () {}, GetCellGroups () {} })
+
+/** @returns {Promise<string[]>} the script's warnings */
+async function run (page, { board = true } = {}) {
+  const stand = pageStandIn()
+  // The script finds #board there when it starts, so a page without one is the odd case; a real observer refuses no node.
+  if (board) stand.document.querySelector = () => stand.document.body
+  stand.window.MutationObserver = class { observe (target) { if (!target) throw new TypeError('no node to observe') } }
+  return /** @type {Promise<string[]>} */ (withScript(scriptFromSrc(FILE), { ...stand, Framework: page.Framework, Checker: checkerStandIn(), PuzzleTools: { puzzleToSvg () {}, injectSvgStyles () {}, seenCageCells () {} }, SvgRenderer: { CellSize: 64 } }, async ({ warnings }) => {
+    await tick()
+    return warnings
+  }))
+}
+
+test('the first run turns Test Large Puzzle UI on and saves the marker', async () => {
+  const page = sudokupad()
+  await run(page)
+  assert.deepEqual(page.calls.setSetting, [[script.LARGE_PUZZLE, true]])
+  assert.equal(page.settings[script.LARGE_PUZZLE], true)
+  assert.equal(page.data[script.TURNED_ON_KEY], true)
+  assert.equal(page.calls.saved, 1, 'the setting is saved at once, not 500 ms later')
+})
+
+test('a later run never turns the setting on again, so one the solver turned off stays off', async () => {
+  const page = sudokupad({ data: { [script.TURNED_ON_KEY]: true }, settings: { [script.LARGE_PUZZLE]: false } })
+  await run(page)
+  assert.deepEqual(page.calls.setSetting, [])
+  assert.equal(page.settings[script.LARGE_PUZZLE], false)
+})
+
+test('a turn-on SudokuPad refuses leaves no marker, so the next run tries again, and the script goes on', async () => {
+  const page = sudokupad({ refuseSetting: true })
+  const warnings = await run(page)
+  assert.equal(script.TURNED_ON_KEY in page.data, false)
+  assert.ok(warnings.some((warning) => warning.startsWith('large-puzzle-tools: large puzzle setting skipped')), warnings.join('\n'))
+  assert.deepEqual(page.calls.added.length, 1, 'the settings entry is still added')
+})
+
+test('the board lock stops a drag move at zoom 1 and lets it through zoomed in', async () => {
+  const page = sudokupad()
+  await run(page)
+  page.feature.handleMousemove()
+  assert.equal(page.calls.moves, 0)
+  page.feature.zoomLevel = 2
+  page.feature.handleMousemove()
+  assert.equal(page.calls.moves, 1)
+})
+
+test('a SudokuPad without the feature turns the board lock off and the rest goes on', async () => {
+  const page = sudokupad()
+  delete page.Framework.features.largepuzzle.handleMousemove
+  // With no getApp the late feature has nothing to wait for.
+  delete page.Framework.getApp
+  const warnings = await run(page)
+  assert.ok(warnings.some((warning) => warning.startsWith('large-puzzle-tools: board lock skipped')), warnings.join('\n'))
+  assert.equal(page.settings[script.LARGE_PUZZLE], true)
+  assert.equal(page.calls.added.length, 1)
+})
+
+test('only a missing marker turns the setting on', () => {
+  assert.equal(script.turnsOnNow(null), true)
+  assert.equal(script.turnsOnNow(undefined), true)
+  assert.equal(script.turnsOnNow(true), false)
+})
+
+test('the dialog says when Test Large Puzzle UI is off', () => {
+  assert.match(script.largePuzzleNote(false), /Test Large Puzzle UI is off/)
+  assert.doesNotMatch(script.largePuzzleNote(true), /off/)
+})
+
+test('the minimap is on by default, in the bottom left corner at 200 px, and its size runs from 120 to 400', () => {
+  assert.deepEqual(DEFAULT_OPTIONS, { speedFixes: true, minimap: true, minimapCorner: 'bottom-left', minimapSize: 200 })
+  assert.deepEqual([MINIMAP_SIZES[0], MINIMAP_SIZES.at(-1)], [120, 400])
+  assert.deepEqual(MINIMAP_CORNERS, ['bottom-left', 'bottom-right', 'top-left', 'top-right'])
+})
+
+test('the redraw wait is one named constant, 0 ms', () => {
+  assert.equal(REDRAW_WAIT_MS, 0)
+})
+
+test('readOptions: nothing saved reads as the defaults, a saved value wins, and a corner or size the dialog does not offer reads as the default', () => {
+  assert.deepEqual(readOptions(fakeStore()), DEFAULT_OPTIONS)
+  assert.deepEqual(readOptions(fakeStore({ LargePuzzleTools_minimap: false, LargePuzzleTools_minimapCorner: 'top-right', LargePuzzleTools_minimapSize: 400 })), { speedFixes: true, minimap: false, minimapCorner: 'top-right', minimapSize: 400 })
+  assert.deepEqual(readOptions(fakeStore({ LargePuzzleTools_minimap: 'yes', LargePuzzleTools_minimapCorner: 'middle', LargePuzzleTools_minimapSize: 205 })), DEFAULT_OPTIONS)
+})
+
+test('saveOptions keeps each option under its own key and leaves none for one at its default, so the default can change for everyone who never chose', () => {
+  const store = fakeStore({ LargePuzzleTools_minimap: false })
+  saveOptions(store, { speedFixes: true, minimap: true, minimapCorner: 'top-left', minimapSize: 200 })
+  assert.deepEqual(store.data, { LargePuzzleTools_minimapCorner: 'top-left' })
+})
+
+test('Copy settings holds the four options, defaults included, and leaves the turned-on marker out; Paste takes a listed value only', () => {
+  const store = fakeStore({ [script.TURNED_ON_KEY]: true, LargePuzzleTools_minimapSize: 300 })
+  assert.deepEqual(JSON.parse(copiedSettings(store)), { LargePuzzleTools_speedFixes: true, LargePuzzleTools_minimap: true, LargePuzzleTools_minimapCorner: 'bottom-left', LargePuzzleTools_minimapSize: 300 })
+  const pasted = pastedSettings(JSON.stringify({ LargePuzzleTools_minimap: false, LargePuzzleTools_minimapCorner: 'middle', LargePuzzleTools_minimapSize: 150, Other_key: 1 }), script.READERS)
+  assert.deepEqual(pasted, { values: { LargePuzzleTools_minimap: false, LargePuzzleTools_minimapSize: 150 }, skipped: 1 })
+  assert.deepEqual(pastedOptions({ ...DEFAULT_OPTIONS, minimapCorner: 'top-left' }, { LargePuzzleTools_minimapSize: 150 }), { speedFixes: true, minimap: true, minimapCorner: 'top-left', minimapSize: 150 })
+})
+
+test('sizeText reads the size in px', () => {
+  assert.equal(sizeText(200), '200 px')
+})
+
+test('the minimap watches #board with no wait: it starts at once, and with no #board it is skipped and the rest goes on', async () => {
+  const started = await run(sudokupad())
+  assert.equal(started.some((warning) => warning.includes('minimap')), false, started.join('\n'))
+  const page = sudokupad()
+  const warnings = await run(page, { board: false })
+  assert.ok(warnings.some((warning) => warning.startsWith('large-puzzle-tools: minimap skipped')), warnings.join('\n'))
+  assert.equal(page.calls.added.length, 1)
+})
+
+test('a SudokuPad without one of the minimap\'s internals turns off only the features that need it', () => {
+  const roots = () => ({ Framework: sudokupad().Framework, PuzzleTools: { puzzleToSvg () {}, injectSvgStyles () {}, seenCageCells () {} }, SvgRenderer: { CellSize: 64 }, Checker: checkerStandIn() })
+  assert.deepEqual(lackingInternals(script.FEATURES, roots()), new Map())
+  /** @type {Array<[string, (r: any) => void, string[]]>} */
+  const removals = [
+    ['Framework.features.largepuzzle.updateTransform', (r) => { delete r.Framework.features.largepuzzle.updateTransform }, ['boardLock', 'minimap']],
+    ['Framework.getSetting', (r) => { delete r.Framework.getSetting }, ['firstRun', 'quickChecks', 'minimap']],
+    ['Framework.app.svgRenderer.getElem', (r) => { delete r.Framework.app.svgRenderer.getElem }, ['markTiles', 'minimap']],
+    ['Framework.app.puzzle.rows', (r) => { delete r.Framework.app.puzzle.rows }, ['markTiles']],
+    ['Framework.app.puzzle.cols', (r) => { delete r.Framework.app.puzzle.cols }, ['markTiles']],
+    ['Framework.app.puzzle.cells', (r) => { delete r.Framework.app.puzzle.cells }, ['minimap']],
+    ['PuzzleTools.puzzleToSvg', (r) => { delete r.PuzzleTools.puzzleToSvg }, ['minimap']],
+    ['SvgRenderer.CellSize', (r) => { delete r.SvgRenderer.CellSize }, ['markTiles', 'minimap']],
+    ['Framework.features.conflictchecker.checkConflicts', (r) => { delete r.Framework.features.conflictchecker.checkConflicts }, ['fastReopen']],
+    ['Framework.app.puzzle.execUndo', (r) => { delete r.Framework.app.puzzle.execUndo }, ['fastReopen']],
+    ['PuzzleTools.injectSvgStyles', (r) => { delete r.PuzzleTools.injectSvgStyles }, ['markTiles']],
+    ['Framework.removeData', (r) => { delete r.Framework.removeData }, ['saved']],
+    ['Checker.check', (r) => { delete r.Checker.check }, ['quickChecks']],
+    ['Checker.GetCellGroups', (r) => { delete r.Checker.GetCellGroups }, ['quickChecks']],
+    ['PuzzleTools.seenCageCells', (r) => { delete r.PuzzleTools.seenCageCells }, ['quickChecks']],
+    ['Framework.app.puzzle.isCompleted', (r) => { delete r.Framework.app.puzzle.isCompleted }, ['quickChecks']]
+  ]
+  for (const [internal, remove, features] of removals) {
+    const missing = roots()
+    remove(missing)
+    assert.deepEqual(lackingInternals(script.FEATURES, missing), new Map([[internal, features]]), internal)
+  }
+  assert.equal(script.FEATURES.minimap.late, true)
+  assert.equal(script.FEATURES.fastReopen.late, true)
+  assert.equal(script.FEATURES.quickChecks.late, true)
+  assert.equal(script.FEATURES.markTiles.late, true)
+})
+
+test('a board that fits in one tile gets no tiles, and a bigger one does', () => {
+  assert.equal(TILE_CELLS, 14)
+  for (const [rows, cols, tiles] of /** @type {Array<[number, number, boolean]>} */ ([[9, 9, false], [14, 14, false], [15, 9, true], [9, 15, true], [24, 24, true]])) assert.equal(needsTiles({ rows, cols }), tiles, `${rows}x${cols}`)
+})
+
+test('a mark belongs to the tile of the cell its text is in: 14 cells of 64 units a tile, the middle of a cell and the corner marks\' baseline inside it', () => {
+  const side = TILE_CELLS * 64
+  assert.deepEqual(tileOf(32, 32, 64), { row: 0, col: 0 })
+  assert.deepEqual(tileOf(32, 35.8, 64), { row: 0, col: 0 })
+  assert.deepEqual(tileOf(side - 32, side - 28.2, 64), { row: 0, col: 0 }, 'the last cell of the first tile')
+  assert.deepEqual(tileOf(side + 32, 32, 64), { row: 0, col: 1 }, 'the first cell of the next tile across')
+  assert.deepEqual(tileOf(32, side + 35.8, 64), { row: 1, col: 0 }, 'and down')
+  assert.deepEqual(tileOf(-32, -28, 64), { row: -1, col: -1 }, 'a cell past the top left')
+  assert.deepEqual(tileOf(96, 96, 32), { row: 0, col: 0 }, 'a smaller cell')
+  assert.equal(tileKey({ row: 2, col: 3 }), '2,3')
+  const large = { rows: 48, cols: 48 }
+  assert.deepEqual(tileRect({ row: 1, col: 2 }, 64, large), { x: 2 * side, y: side, width: side, height: side })
+  assert.deepEqual(tileRect({ row: 1, col: 0 }, 64, { rows: TILE_CELLS + 10, cols: TILE_CELLS - 4 }), { x: 0, y: side, width: 64 * (TILE_CELLS - 4), height: 64 * 10 }, 'the last tiles end with the grid')
+})
+
+test('a mark\'s kind is its tag, class, count and value: what the page\'s rules style it by', () => {
+  const attrs = (map) => /** @type {any} */ ({ tagName: 'text', getAttribute: (name) => map[name] ?? null })
+  assert.equal(kindOf(attrs({ class: 'cell-pencilmark pm-1 conflict', 'data-val': '3' })), 'text|cell-pencilmark pm-1 conflict||3')
+  assert.notEqual(kindOf(attrs({ class: 'cell-candidate', 'data-count': '6' })), kindOf(attrs({ class: 'cell-candidate', 'data-count': '7' })))
+  assert.equal(kindOf(attrs({ class: 'cell-candidate', 'data-count': '6', x: '10' })), kindOf(attrs({ class: 'cell-candidate', 'data-count': '6', x: '90' })), 'its place is no part of its style')
+})
+
+test('skipsCheck is true only while a replay plays with the rendering off, so a replay at a visible speed checks as SudokuPad does', () => {
+  assert.equal(skipsCheck({ replayPlaying: true, cellRendering: false }), true)
+  assert.equal(skipsCheck({ replayPlaying: true, cellRendering: true }), false, 'a visible replay')
+  assert.equal(skipsCheck({ replayPlaying: false, cellRendering: false }), false, 'rendering off with no replay')
+  assert.equal(skipsCheck({ replayPlaying: true, cellRendering: undefined }), false, 'a SudokuPad that renamed the flag')
+})
+
+test('Speed fixes: the conflict check is skipped while a replay plays with the rendering off, and runs otherwise', async () => {
+  const page = sudokupad()
+  await run(page)
+  const { puzzle } = page.Framework.app
+  page.conflictchecker.checkConflicts()
+  assert.equal(page.calls.checks, 1, 'no replay: SudokuPad checks')
+  puzzle.replayPlaying = true
+  page.conflictchecker.checkConflicts()
+  assert.equal(page.calls.checks, 2, 'a replay at a visible speed: SudokuPad checks')
+  page.Framework.app.cellRendering = false
+  for (let i = 0; i < 100; i++) page.conflictchecker.checkConflicts()
+  assert.equal(page.calls.checks, 2, 'a replay with the rendering off: no check')
+  puzzle.replayPlaying = false
+  page.Framework.app.cellRendering = true
+  page.conflictchecker.checkConflicts()
+  assert.equal(page.calls.checks, 3, 'the final check, as SudokuPad\'s own on progressloaded')
+})
+
+test('Speed fixes switched off: SudokuPad checks as it does by itself, and the switch is read at each call', async () => {
+  const page = sudokupad({ data: { LargePuzzleTools_speedFixes: false } })
+  await run(page)
+  page.Framework.app.puzzle.replayPlaying = true
+  page.Framework.app.cellRendering = false
+  page.conflictchecker.checkConflicts()
+  assert.equal(page.calls.checks, 1)
+})
+
+test('a SudokuPad without the Conflict Checker turns off fast reopening alone, and the rest goes on', async () => {
+  const page = sudokupad()
+  delete page.Framework.features.conflictchecker
+  delete page.Framework.getApp
+  const warnings = await run(page)
+  assert.ok(warnings.some((warning) => warning.startsWith('large-puzzle-tools: fast reopening skipped')), warnings.join('\n'))
+  assert.equal(page.settings[script.LARGE_PUZZLE], true)
+  assert.equal(page.calls.added.length, 1)
+})
+
+test('a failure inside the fix leaves the check to SudokuPad and turns fast reopening off', async () => {
+  const page = sudokupad()
+  await run(page)
+  Object.defineProperty(page.Framework.app, 'puzzle', { get () { throw new Error('puzzle gone') } })
+  const warnings = []
+  const warn = console.warn
+  console.warn = (...args) => warnings.push(args.join(' '))
+  try {
+    page.conflictchecker.checkConflicts()
+    page.conflictchecker.checkConflicts()
+  } finally {
+    console.warn = warn
+  }
+  assert.equal(page.calls.checks, 2, 'SudokuPad checks both times')
+  assert.equal(warnings.filter((warning) => warning.includes('fast reopening skipped')).length, 1)
+})
+
+test('a settings dialog listener whose own code throws turns only the settings off, logs it, closes the dialog, and the throw stays in the script', () => {
+  assertDialogListenersGuarded(scriptFromSrc(FILE), script.FEATURES, { count: 4, warning: /^large-puzzle-tools: settings skipped because SudokuPad changed: Error: the listener read event\./ })
+})
+
+test('the minimap reads UI Tweaks\' own ids, which UI Tweaks still writes', async () => {
+  const { HALO_LAYER_ID, UI_TWEAKS_STYLE_IDS } = await import('../src/large-puzzle-tools/names.js')
+  const { HALO_LAYER_ID: layer } = await import('../src/ui-tweaks/board-css.js')
+  const { STYLE_ID, HALO_STYLE_ID } = await import('../src/ui-tweaks/names.js')
+  assert.equal(HALO_LAYER_ID, layer)
+  assert.deepEqual(UI_TWEAKS_STYLE_IDS, [STYLE_ID, HALO_STYLE_ID])
+})
+
+const GRID = { rows: 9, cols: 9, cell: 64 }
+const GEOMETRY = { svgRect: { left: 100, top: 50, right: 1252, bottom: 1202 }, viewBox: { x: 0, y: 0, width: 576, height: 576 }, frame: gridFrame(GRID), size: { width: 200, height: 200 } }
+
+test('screenToMap and mapToScreen are each other\'s inverse, and the grid\'s corners are the map\'s', () => {
+  assert.deepEqual(screenToMap(GEOMETRY, 100, 50), [0, 0])
+  assert.deepEqual(screenToMap(GEOMETRY, 1252, 1202), [200, 200])
+  assert.deepEqual(mapToScreen(GEOMETRY, 100, 50), [100 + 1152 / 2, 50 + 1152 / 4])
+  const [mx, my] = screenToMap(GEOMETRY, 400, 700)
+  const [sx, sy] = mapToScreen(GEOMETRY, mx, my)
+  assert.deepEqual([Math.round(sx), Math.round(sy)], [400, 700])
+})
+
+test('the box is the part of the board in the window, cut to the map', () => {
+  assert.deepEqual(boxOf(GEOMETRY, { left: 0, top: 0, right: 676, bottom: 626 }), { left: 0, top: 0, width: 100, height: 100 })
+  assert.deepEqual(boxOf(GEOMETRY, { left: 388, top: 338, right: 5000, bottom: 5000 }), { left: 50, top: 50, width: 150, height: 150 })
+  assert.deepEqual(boxOf(GEOMETRY, { left: 5000, top: 5000, right: 6000, bottom: 6000 }), { left: 200, top: 200, width: 0, height: 0 })
+})
+
+test('a box over a frame past the grid counts the frame\'s units', () => {
+  const frame = { x: -64, y: 0, width: 640, height: 576 }
+  const geometry = { ...GEOMETRY, frame, size: { width: 200, height: 180 } }
+  assert.deepEqual(screenToMap(geometry, 100, 50), [20, 0])
+})
+
+test('panToCentre gives the pan that puts the pressed spot at the centre of the window', () => {
+  const area = { left: 0, top: 40, right: 700, bottom: 500 }
+  const pan = panToCentre(GEOMETRY, area, [10, -5], 100, 100)
+  assert.deepEqual(pan, [10 + 676 - 350, -5 + 626 - 270])
+})
+
+test('mapSize makes the longer side the length asked for, and shrinks to a room too small', () => {
+  assert.deepEqual(mapSize({ x: 0, y: 0, width: 576, height: 576 }, 200, { width: 1000, height: 1000 }), { width: 200, height: 200 })
+  assert.deepEqual(mapSize({ x: 0, y: 0, width: 640, height: 320 }, 200, { width: 1000, height: 1000 }), { width: 200, height: 100 })
+  assert.deepEqual(mapSize({ x: 0, y: 0, width: 576, height: 576 }, 400, { width: 300, height: 150 }), { width: 150, height: 150 })
+})
+
+test('cornerStyle puts the top corners below the top bar', () => {
+  assert.deepEqual(cornerStyle('bottom-left', 40), { left: '8px', bottom: '8px' })
+  assert.deepEqual(cornerStyle('bottom-right', 40), { right: '8px', bottom: '8px' })
+  assert.deepEqual(cornerStyle('top-left', 40), { left: '8px', top: '48px' })
+  assert.deepEqual(cornerStyle('top-right', 40), { right: '8px', top: '48px' })
+})
+
+test('reachPastGrid is null for a board inside the grid and counts whole cells past it, up to three', () => {
+  assert.equal(reachPastGrid({ x: 0, y: 0, width: 576, height: 576 }, GRID), null)
+  assert.deepEqual(reachPastGrid({ x: -32, y: 0, width: 608, height: 700 }, GRID), [1, 0, 0, 2])
+  assert.deepEqual(reachPastGrid({ x: -1000, y: 0, width: 1576, height: 576 }, GRID), [3, 0, 0, 0])
+})
+
+test('frameOfPixels turns the pixels of a scan back into board units', () => {
+  assert.deepEqual(frameOfPixels([8, 16, 48, 40], { x: -192, y: -192, width: 960, height: 960 }, 0.125), { x: -128, y: -64, width: 320, height: 192 })
+})
+
+test('reachPastGrid takes a drawing less than a tenth of a cell past the grid for the grid\'s own edge, and a bigger one for a reach of a cell', () => {
+  assert.equal(reachPastGrid({ x: -6, y: 0, width: 582, height: 576 }, GRID), null, 'under a tenth of 64')
+  assert.deepEqual(reachPastGrid({ x: -7, y: 0, width: 583, height: 576 }, GRID), [1, 0, 0, 0], 'over it')
+})
+
+test('cells outside the playable range are neither checked for conflicts nor compared with the solution, as in SudokuPad', () => {
+  const { checker, puzzle, quick } = board({ seed: 3, solution: '1'.repeat(36) })
+  puzzle.getMinMaxRC = () => [[1, 0], [5, 5]]
+  const inRange = (cell) => cell.row >= 1
+  const stockErrors = checker.check(puzzle, PER_ACTION)
+  const errors = quick.check(puzzle, PER_ACTION)
+  assert.ok(errors.length > 0 && errors.length < stockErrors.length, 'the first row held errors of its own')
+  for (const error of errors) {
+    if (error.type === 'pencilmark-conflict') assert.ok(inRange(error.cells[0]), 'a mark in the first row was checked')
+    else assert.notEqual(error.by[1], '1', 'a digit in the first row was checked')
+  }
+  puzzle.cells.forEach((cell) => { const v = cell.row === 0 ? '9' : '1'; cell.getVal = () => v })
+  assert.equal(quick.completed(puzzle), true, 'a wrong digit in the first row is not compared')
+})
+
+test('snapToGrid puts a side within a tenth of a cell of the grid on the grid, and leaves one further out', () => {
+  assert.deepEqual(snapToGrid({ x: -3, y: -3, width: 582, height: 582 }, GRID), gridFrame(GRID))
+  assert.deepEqual(snapToGrid({ x: -64, y: -3, width: 646, height: 582 }, GRID), { x: -64, y: 0, width: 640, height: 576 })
+})
+
+// A board of 6x6 cells in 2x3 boxes with SudokuPad's per-cell checks, and a `check` that works every cell's seen cells out each time, as SudokuPad's does.
+/** @param {{ seed: number, fog?: boolean, solution?: string }} options */
+function board ({ seed, fog = false, solution = undefined }) {
+  let state = seed
+  const random = (n) => { state = (state * 1103515245 + 12345) % 2147483648; return state % n }
+  const cells = []
+  for (let r = 0; r < 6; r++) {
+    for (let c = 0; c < 6; c++) {
+      const props = {}
+      if (random(3) === 0) props.normal = String(1 + random(3))
+      if (random(3) === 0) props.corner = [String(1 + random(3))]
+      if (random(3) === 0) props.centre = [String(1 + random(3)), String(1 + random(3))]
+      cells.push({
+        row: r,
+        col: c,
+        hideclue: fog && random(5) === 0,
+        getVal () { return props.normal },
+        propVisible () { return true },
+        propGet (name) { return props[name] ?? (name === 'corner' || name === 'centre' ? [] : undefined) },
+        toRC () { return `r${r + 1}c${c + 1}` }
+      })
+    }
+  }
+  const same = (a, b) => a.row === b.row || a.col === b.col || (Math.floor(a.row / 2) === Math.floor(b.row / 2) && Math.floor(a.col / 3) === Math.floor(b.col / 3))
+  const groups = () => cells.filter((cell) => !cell.hideclue).length && [cells.filter((cell) => !cell.hideclue)]
+  const knight = (a, b) => (Math.abs(a.row - b.row) === 1 && Math.abs(a.col - b.col) === 2) || (Math.abs(a.row - b.row) === 2 && Math.abs(a.col - b.col) === 1)
+  const seenCageCells = (cell, info, ignoreFog = true) => cells.filter((other) => other !== cell && (same(cell, other) || (info.antiknight && knight(cell, other))))
+  const counts = { info: 0, seen: 0 }
+  const checker = {
+    PuzzleInfo_currentPuzzle: undefined,
+    PuzzleInfo_currentPuzzleInfo: undefined,
+    getPuzzleInfo () {
+      counts.info++
+      if (checker.PuzzleInfo_currentPuzzle !== puzzle.currentPuzzle) {
+        checker.PuzzleInfo_currentPuzzle = puzzle.currentPuzzle
+        checker.PuzzleInfo_currentPuzzleInfo = { antiknight: true }
+      }
+      checker.PuzzleInfo_currentPuzzleInfo.cages = groups()
+      return checker.PuzzleInfo_currentPuzzleInfo
+    },
+    GetCellGroups: () => groups(),
+    checkPencilmarks (errors, cell, seen) {
+      for (const prop of ['centre', 'corner']) {
+        for (const other of seen) if (cell.propGet(prop).includes(other.getVal())) errors.push({ type: 'pencilmark-conflict', prop, cells: [cell], other: other.toRC() })
+      }
+    },
+    checkCellConflicts (errors, cell, seen) {
+      if (cell.getVal() === undefined) return
+      for (const other of seen) if (other !== cell && other.getVal() === cell.getVal()) errors.push({ type: 'cell-conflict', cells: [other], by: cell.toRC() })
+    },
+    check (target, features = []) {
+      const errors = []
+      const info = checker.getPuzzleInfo()
+      if (setting.value === 'simple') delete info.antiknight
+      for (let i = 0; i < target.cells.length; i++) {
+        const seen = seenCageCells(target.cells[i], info)
+        if (features.includes('pencilmarks')) checker.checkPencilmarks(errors, target.cells[i], seen)
+        if (features.includes('cellconflicts')) checker.checkCellConflicts(errors, target.cells[i], seen)
+        if (features.includes('solution') && target.currentPuzzle.solution) {
+          const found = target.cells[i].getVal() || '.'
+          const expected = target.currentPuzzle.solution[i]
+          if (expected !== '?' && found !== expected) errors.push({ type: 'incorrect', cells: [target.cells[i]] })
+        }
+      }
+      return errors
+    }
+  }
+  const puzzle = { cells, currentPuzzle: { cages: [], solution }, getMinMaxRC: () => [[0, 0], [5, 5]], hasSolution: () => solution !== undefined }
+  const app = { puzzle }
+  const countedSeen = (cell, info, ignoreFog) => { counts.seen++; return seenCageCells(cell, info, ignoreFog) }
+  const setting = { value: 'on' }
+  const quick = createQuickChecks({ checker: () => checker, seenCageCells: () => countedSeen, app: () => app, setting: () => setting.value })
+  return { cells, checker, puzzle, quick, counts, setting }
+}
+
+const PER_ACTION = ['pencilmarks', 'cellconflicts']
+
+test('the per-action check gives the errors of SudokuPad\'s own, in its order, on 40 random boards, with the fog and the setting changing', () => {
+  for (let seed = 1; seed <= 40; seed++) {
+    const { checker, puzzle, quick, setting } = board({ seed, fog: seed % 2 === 0 })
+    for (const features of [PER_ACTION, ['pencilmarks'], ['cellconflicts']]) {
+      assert.deepEqual(quick.check(puzzle, features), checker.check(puzzle, features), `seed ${seed} ${features}`)
+    }
+    puzzle.cells[seed % 36].hideclue = !puzzle.cells[seed % 36].hideclue
+    assert.deepEqual(quick.check(puzzle, PER_ACTION), checker.check(puzzle, PER_ACTION), `seed ${seed} after the fog changed`)
+    puzzle.cells[seed % 36].propGet = () => []
+    setting.value = 'simple'
+    assert.deepEqual(quick.check(puzzle, PER_ACTION), checker.check(puzzle, PER_ACTION), `seed ${seed} after the setting changed`)
+  }
+})
+
+test('the lists are made once for a board and again when the puzzle, its cells, the fog, the setting or SudokuPad\'s puzzle info change', () => {
+  const { checker, puzzle, quick, counts, setting } = board({ seed: 7 })
+  quick.check(puzzle, PER_ACTION)
+  const first = counts.seen
+  assert.equal(first, 36)
+  for (let i = 0; i < 5; i++) quick.check(puzzle, PER_ACTION)
+  assert.equal(counts.seen, first, 'a check after a digit or mark makes none')
+  puzzle.cells[3].hideclue = true
+  quick.check(puzzle, PER_ACTION)
+  assert.equal(counts.seen, first * 2, 'the fog changed')
+  setting.value = 'simple'
+  quick.check(puzzle, PER_ACTION)
+  assert.equal(counts.seen, first * 3, 'the setting changed')
+  puzzle.currentPuzzle = { cages: [], solution: undefined }
+  quick.check(puzzle, PER_ACTION)
+  assert.equal(counts.seen, first * 4, 'another puzzle')
+  checker.PuzzleInfo_currentPuzzleInfo = { antiknight: true }
+  quick.check(puzzle, PER_ACTION)
+  assert.equal(counts.seen, first * 5, 'the puzzle info was made again')
+  delete checker.PuzzleInfo_currentPuzzleInfo
+  delete checker.PuzzleInfo_currentPuzzle
+  quick.check(puzzle, PER_ACTION)
+  assert.equal(counts.seen, first * 6, 'the puzzle info was dropped')
+  puzzle.cells = puzzle.cells.map((cell) => ({ ...cell }))
+  quick.check(puzzle, PER_ACTION)
+  assert.equal(counts.seen, first * 7, 'new cells')
+})
+
+test('a check that asks for anything past the two conflict features, or for a puzzle that is not the app\'s, is left to SudokuPad', () => {
+  const { puzzle, quick } = board({ seed: 3 })
+  assert.equal(quick.check(puzzle, ['cells', 'cages', 'solution', 'pencilmarks', 'cellconflicts']), undefined)
+  assert.equal(quick.check(puzzle, ['solution']), undefined)
+  assert.equal(quick.check(puzzle, []), undefined)
+  assert.equal(quick.check(puzzle, undefined), undefined)
+  assert.equal(quick.check({ ...puzzle }, PER_ACTION), undefined)
+  assert.equal(quick.check(undefined, PER_ACTION), undefined)
+  assert.equal(isPerAction(PER_ACTION), true)
+})
+
+test('the finished test compares the digits with the solution and answers as SudokuPad\'s does: empty, part filled, finished, one wrong, one missing', () => {
+  const solution = '123123'.repeat(6)
+  const { cells, checker, puzzle, quick } = board({ seed: 5, solution })
+  const stock = () => checker.check(puzzle, ['solution']).length === 0
+  const fill = (digit) => cells.forEach((cell, i) => { const v = digit(i); cell.getVal = () => v })
+  const cases = {
+    empty: () => undefined,
+    partFilled: (i) => (i % 2 ? solution[i] : undefined),
+    finished: (i) => solution[i],
+    oneWrong: (i) => (i === 17 ? '9' : solution[i]),
+    oneMissing: (i) => (i === 17 ? undefined : solution[i])
+  }
+  for (const [name, digit] of Object.entries(cases)) {
+    fill(digit)
+    assert.equal(quick.completed(puzzle), stock(), name)
+  }
+  fill(cases.finished)
+  assert.equal(quick.completed(puzzle), true)
+  fill(cases.oneMissing)
+  assert.equal(quick.completed(puzzle), false)
+  puzzle.currentPuzzle.solution = '1?3'.repeat(12)
+  fill((i) => (i % 3 === 1 ? undefined : '1?3'[i % 3]))
+  assert.equal(quick.completed(puzzle), stock(), 'a "?" is not compared')
+  puzzle.currentPuzzle.solution = ''
+  assert.equal(quick.completed(puzzle), stock(), 'an empty solution compares nothing')
+  assert.equal(board({ seed: 5 }).quick.completed(board({ seed: 5 }).puzzle), undefined, 'a puzzle with no solution keeps SudokuPad\'s own')
+})
+
+test('the quick checks are wrapped, answer in place of SudokuPad\'s while Speed fixes is on, and leave SudokuPad\'s own to run when it is off or when they fail', async () => {
+  const { checker, puzzle, quick } = board({ seed: 9, solution: '1'.repeat(36) })
+  const calls = { stock: 0 }
+  const stockCheck = checker.check
+  checker.check = function (...args) { calls.stock++; return stockCheck.apply(this, args) }
+  const stockDone = () => { calls.stock++; return 'stock' }
+  puzzle.isCompleted = stockDone
+  const warnings = []
+  const warn = console.warn
+  console.warn = (...args) => warnings.push(args.join(' '))
+  try {
+    const guard = createGuard({ script: 'large-puzzle-tools', name: 'Large Puzzle Tools', version: '0', features: { quickChecks: { label: 'quick checks', needs: {} } } })
+    let on = true
+    wrapChecks(guard.features.quickChecks, checker, puzzle, quick, () => on)
+    checker.check(puzzle, PER_ACTION)
+    puzzle.isCompleted()
+    assert.equal(calls.stock, 0, 'on: neither runs')
+    checker.check(puzzle, ['cells', 'solution'])
+    assert.equal(calls.stock, 1, 'a full check is SudokuPad\'s')
+    on = false
+    assert.equal(puzzle.isCompleted(), 'stock')
+    checker.check(puzzle, PER_ACTION)
+    assert.equal(calls.stock, 3, 'off: both run')
+    on = true
+    puzzle.cells = undefined
+    assert.equal(puzzle.isCompleted(), 'stock', 'cells gone: not covered')
+    puzzle.cells = []
+    puzzle.getMinMaxRC = () => { throw new Error('boom') }
+    assert.equal(puzzle.isCompleted(), 'stock', 'a failure leaves it to SudokuPad')
+  } finally {
+    console.warn = warn
+  }
+  assert.equal(warnings.filter((warning) => warning.includes('quick checks skipped')).length, 1, warnings.join('\n'))
+})

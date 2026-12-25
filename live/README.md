@@ -505,13 +505,13 @@ back on, open the Actions tab, pick "Watch SudokuPad" and press "Enable workflow
 on two boards, on the recorded SudokuPad. Each is timed from the user's action to the result showing, and the JSON `{
 "<metric>": <seconds> }` goes to stdout (progress to stderr). It is a measurement tool, not a check: `live/**/*.live.mjs` skips
 it, and `npm test` runs only its pure parts (`live/time.test.mjs`). Each metric is the median of 5 runs (`TIME_RUNS=<k>`), each
-run on a page of its own with the six scripts that run at `document-idle` (all but Dark Page) injected as Tampermonkey does. The
+run on a page of its own with the seven scripts that run at `document-idle` (all but Dark Page) injected as Tampermonkey does. The
 result is read once per animation frame, so a time is good to about 16 ms: a baseline of 0.008 s or 0.036 s is mostly the round
 trip from the browser to the script, and a change in it is a change in kind only when it is several frames.
 
 | Metric | From | To |
 | --- | --- | --- |
-| `startup` | the click on Start Puzzle | all six scripts ready (`ready` in `live/scripts.mjs`) |
+| `startup` | the click on Start Puzzle | all seven scripts ready (`ready` in `live/scripts.mjs`) |
 | `pen-line-empty-board` | a diagonal drag with the pen on an empty board | the line is in the cells |
 | `pen-line-full-board` | the same drag on attack 78's board: 200 notes and a line along every row and column | the line is in the cells |
 | `undo-full-board` | a click on Undo on that board | the line is gone |

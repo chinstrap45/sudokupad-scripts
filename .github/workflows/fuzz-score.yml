@@ -29,7 +29,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        script: [adjustable-grid-labels, auto-color-cells, auto-rules-resizer, dark-page, pen-tool-extras, puzzle-history, text-anywhere, ui-tweaks]
+        script: [adjustable-grid-labels, auto-color-cells, auto-rules-resizer, dark-page, large-puzzle-tools, pen-tool-extras, puzzle-history, text-anywhere, ui-tweaks]
     steps:
       - uses: actions/checkout@v6
       - uses: ./.github/actions/setup-repo
