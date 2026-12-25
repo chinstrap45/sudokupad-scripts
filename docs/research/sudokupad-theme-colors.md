@@ -73,7 +73,7 @@ Run for Dark Page (`dark-page.user.js`, issue #14); the notes above were read fr
   checked once by hand, not in `live/dark-page/dark-page.live.mjs`, since its file lives in another repo.
 - `body.setting-darkmode` changes `--body-bg`; the `#svgrenderer` box takes `var(--body-bg)`, so with
   SudokuPad's dark mode on it is dark and unchanged from SudokuPad's own rendering.
-- With no `#svgrenderer` on the page no rule applies (every selector starts `body:has(#svgrenderer)`), so a page of a
+- With no `#svgrenderer` on the page no rule applies (every selector starts with the class `dark-page-board` on the page's root, which the script puts there once the page has a board; `body:has(#svgrenderer)` until #2085), so a page of a
   matched site that is not a puzzle keeps its white.
 - Screenshots at real size: `dark-page/dark-page.png` (the sample puzzle as it opens, retaken with
   `dark-page/dark-page-screenshot.mjs`) and [dark-page-outside-text.png](https://github.com/chinstrap45/sudokupad-scripts/blob/eaccac6a9f86802869764750c7fe85aeab662e29/docs/research/dark-page/dark-page-outside-text.png) (a 6x6 with clue text outside the grid).

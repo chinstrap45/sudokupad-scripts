@@ -3,7 +3,7 @@ import { addSettingsEntry } from '../../lib/settings-dialog.js'
 import { saveTable } from '../../lib/settings-table.js'
 import { createColorDialog } from './dialog.js'
 import { DEFAULT_COLOR, SETTING_ROWS, readPageColor, earlyColor } from './page-color.js'
-import { STYLE_ID, BOARD_ID, buildCss } from './page-css.js'
+import { STYLE_ID, BOARD_CLASS, BOARD_ID, buildCss } from './page-css.js'
 
 /**
  * Paints the page and starts the script on a SudokuPad page, with the entry's `guard` and `script`.
@@ -12,9 +12,8 @@ import { STYLE_ID, BOARD_ID, buildCss } from './page-css.js'
  */
 export function runPage (guard, script) {
   const { savedPageColor, settings: settingsEntry } = guard.features
-  // The page color goes in before the first paint, so SudokuPad's white never shows. The board's `#svgrenderer`
-  // is in the page's own HTML, so `PAGE` matches as soon as the parser reaches it (the board watch below has the restyle that can
-  // lag). A page whose storage cannot be read gets the default.
+  // The page color goes in before the first paint, so SudokuPad's white never shows. The board's `#svgrenderer` is in the page's own HTML,
+  // and the rules apply from the moment the parser reaches it (`markPageIfBoard` below). A page whose storage cannot be read gets the default.
   let pageColor = DEFAULT_COLOR
   try {
     pageColor = earlyColor(window.localStorage) || DEFAULT_COLOR
@@ -36,14 +35,14 @@ export function runPage (guard, script) {
     }).observe(document, { childList: true })
   }
 
-  // Chrome can leave `body` unrestyled for `:has()` while the page is parsing, painting SudokuPad's white with the rule in place
-  // (docs/research/dark-page/load-flash.md). Writing the rules again as the parser adds the board restyles it.
-  if (document.readyState === 'loading') {
-    const boardWatch = new window.MutationObserver(() => {
-      if (!document.getElementById(BOARD_ID)) return
-      boardWatch.disconnect()
-      style.textContent = buildCss(pageColor)
-    })
+  const markPageIfBoard = () => {
+    if (!document.getElementById(BOARD_ID)) return false
+    document.documentElement.classList.add(BOARD_CLASS)
+    return true
+  }
+  // A page still being parsed is marked as the parser adds the board, before the next frame.
+  if (!markPageIfBoard() && document.readyState === 'loading') {
+    const boardWatch = new window.MutationObserver(() => { if (markPageIfBoard()) boardWatch.disconnect() })
     boardWatch.observe(document, { childList: true, subtree: true })
     // A page with no board.
     document.addEventListener('DOMContentLoaded', () => boardWatch.disconnect())

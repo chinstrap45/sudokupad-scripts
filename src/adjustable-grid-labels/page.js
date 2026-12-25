@@ -15,7 +15,7 @@ import { currentPuzzleKey } from '../../lib/store.js'
 import { SUDOKUPAD_PURPLE, NOTICE_BAR_CSS } from '../../lib/sudokupad.js'
 import { darkPage, labelGroup, drawnBoxes, halfOuterBorder, screenshotRule } from './board.js'
 import { sideLabels, labelPlacements, selectionBands, BAND_PER_FONT, bandRects, fitDecision, bandRuns, BOARD_SELECTOR, FRAME_ID, frameHole, cellsName, cornerBox, cornerName, cellMiddle, penSpot, cellsTouching, pairedReach, r1c1For, labelledRangeIn, rangeOfCells, numberingOf, cellAtPoint } from './labels.js'
-import { RUN_CLASS, darkFrame, fixedNumbers, highlightFill, shownHighlight, buildCss, BUTTON_NAME, BUTTON, MENU, ARROW, MENU_SIZE_ID, ROW_CLASS, sizeRow, MENU_SLIDER_ROW, colorRow, frameRow, renderMenu, buttonLabel, ICON_INK_VAR, ICON_INK, ICON_INK_ON_DARK, iconHtml, DIALOG_ID, DIALOG_CSS } from './look.js'
+import { FRAMED_CLASS, RUN_CLASS, darkFrame, fixedNumbers, highlightFill, shownHighlight, buildCss, BUTTON_NAME, BUTTON, MENU, ARROW, MENU_SIZE_ID, ROW_CLASS, sizeRow, MENU_SLIDER_ROW, colorRow, frameRow, renderMenu, buttonLabel, ICON_INK_VAR, ICON_INK, ICON_INK_ON_DARK, iconHtml, DIALOG_ID, DIALOG_CSS } from './look.js'
 import { GRID_LABELS_BAND_CLASS, GRID_LABELS_NAME_CLASS } from '../../lib/grid-labels-marks.js'
 import { SCRIPT_NAME, CLASS_PREFIX, STYLE_ID, GROUP_ID, R1C1_ROW_ATTR, R1C1_COL_ATTR, SVG_NS } from './names.js'
 import { loadPick, savePick, forgetPick, loadLabelledRange, saveLabelledRange, forgetLabelledRange, QUIET_COLOR, chosenHex, sidesOn, SETTING_ROWS, OPTION_NAMES, DEFAULT_SETTINGS, readSettings, saveChangedSettings, READERS, upgradeSaved, upgradedSides, copiedSettings } from './saved.js'
@@ -41,6 +41,7 @@ export function runPage (guard, { version: scriptVersion, skips }) {
   const removeLabels = () => {
     document.getElementById(GROUP_ID)?.remove()
     document.getElementById(FRAME_ID)?.remove()
+    document.querySelector(BOARD_SELECTOR)?.classList.remove(FRAMED_CLASS)
     document.getElementById(STYLE_ID)?.remove()
     // The next draw measures against a board fitted without labels.
     drawnExtent = undefined
@@ -63,7 +64,9 @@ export function runPage (guard, { version: scriptVersion, skips }) {
    */
   function drawFrame (svg, hole) {
     document.getElementById(FRAME_ID)?.remove()
-    if (!darkFrame(settings, darkPage())) return
+    const framed = darkFrame(settings, darkPage())
+    svg.classList.toggle(FRAMED_CLASS, framed)
+    if (!framed) return
     const frame = document.createElementNS(SVG_NS, 'rect')
     frame.id = FRAME_ID
     for (const [name, value] of Object.entries(hole)) frame.setAttribute(name, String(value))

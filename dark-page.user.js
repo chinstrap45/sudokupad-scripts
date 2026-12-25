@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Dark Page
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.7.136
+// @version      0.7.138
 // @author       ChinStrap
 // @description  Makes the page around the puzzle black, or any color you pick. The board keeps its colors, unlike in SudokuPad's dark mode.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/dark-page.html
@@ -41,6 +41,7 @@ var __exports = (() => {
   // src/dark-page/dark-page.js
   var dark_page_exports = {};
   __export(dark_page_exports, {
+    BOARD_CLASS: () => BOARD_CLASS,
     BOARD_ID: () => BOARD_ID,
     CHIP_BUTTON_ID: () => CHIP_BUTTON_ID,
     DATA_KEY: () => DATA_KEY,
@@ -1228,7 +1229,8 @@ ${stack}`;
   var CLASS_PREFIX = "dark-page-";
   var STYLE_ID = `${CLASS_PREFIX}style`;
   var BOARD_ID = "svgrenderer";
-  var PAGE = `body:has(#${BOARD_ID})`;
+  var BOARD_CLASS = `${CLASS_PREFIX}board`;
+  var PAGE = `:where(.${BOARD_CLASS}) body:not(#${CLASS_PREFIX}none)`;
   var BUTTON_BG = "#2a2a2a";
   var BUTTON_ACCENT = "#d2a8f0";
   var BUTTON_BORDER = "#4a4a4a";
@@ -1399,11 +1401,14 @@ ${stack}`;
         attach();
       }).observe(document, { childList: true });
     }
-    if (document.readyState === "loading") {
+    const markPageIfBoard = () => {
+      if (!document.getElementById(BOARD_ID)) return false;
+      document.documentElement.classList.add(BOARD_CLASS);
+      return true;
+    };
+    if (!markPageIfBoard() && document.readyState === "loading") {
       const boardWatch = new window.MutationObserver(() => {
-        if (!document.getElementById(BOARD_ID)) return;
-        boardWatch.disconnect();
-        style.textContent = buildCss(pageColor);
+        if (markPageIfBoard()) boardWatch.disconnect();
       });
       boardWatch.observe(document, { childList: true, subtree: true });
       document.addEventListener("DOMContentLoaded", () => boardWatch.disconnect());
@@ -1441,7 +1446,7 @@ ${stack}`;
   }
 
   // src/dark-page/dark-page.js
-  var VERSION = "0.7.136";
+  var VERSION = "0.7.138";
   var SCRIPT_ID = "dark-page";
   var SCRIPT_NAME = "Dark Page";
   var FEATURES = {
