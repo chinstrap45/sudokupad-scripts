@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Text Anywhere
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.46.224
+// @version      0.46.226
 // @author       ChinStrap
 // @description  Type notes on the board or beside it, such as cage sums. Each puzzle keeps its own notes.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/text-anywhere.html
@@ -2573,10 +2573,9 @@ ${stack}`;
       // Whether `notes` are the starting set with the first j changes applied, for some j. Notes something else saved (an older Text Anywhere, a planted value) are not.
       describes: (notes) => someState((shown) => sameItems(shown, notes)),
       // Whether `notes` are one of those states with one note added, removed or changed: the open note saved while it is typed in (`saveOpenNote`), which no mark describes yet.
-      describesWithOneNoteEdit: (notes) => someState((shown) => {
-        const change = diffItems(shown, notes);
-        return change.length === 1 && change[0].removed.length <= 1 && change[0].added.length <= 1;
-      }),
+      describesWithOneNoteEdit: (notes) => someState((shown) => oneNoteApart(shown, notes)),
+      // The same, against the notes shown now, which `rebuild` has made the state the stack is at.
+      shownWithOneNoteEdit: (notes) => oneNoteApart(items, notes),
       // Restart empties SudokuPad's stack and the starting set. The changes stay, and what was shown waits for the Undo after Restart, which loads the old stack back.
       // A second Restart with no mark or edit since the first keeps what the first set aside: SudokuPad still holds the board from before the first, and the starting set
       // now is the empty one the first left.
@@ -2588,6 +2587,10 @@ ${stack}`;
       snapshot: () => ({ start: startSet.map(plainItem), changes: markChanges })
     };
   }
+  var oneNoteApart = (a, b) => {
+    const change = diffItems(a, b);
+    return change.length === 1 && change[0].removed.length <= 1 && change[0].added.length <= 1;
+  };
   var isSplice = (splice) => splice !== null && typeof splice === "object" && Number.isInteger(splice.at) && splice.at >= 0 && Array.isArray(splice.removed) && Array.isArray(splice.added);
   function readChanges(saved) {
     if (saved === null || saved === void 0) return null;
@@ -2744,7 +2747,8 @@ ${stack}`;
       },
       drop() {
         held = null;
-      }
+      },
+      active: () => held !== null
     };
   }
   var notesAfterClose = (notes, index, note, text) => {
@@ -4139,13 +4143,19 @@ ${stack}`;
         savedNotes.saveChanges(marks.snapshot());
       }
     }
+    function oneNoteEdit(saved) {
+      const stack = Framework.app.puzzle.undoStack;
+      if (stack.length === 0) return marks.describesWithOneNoteEdit(saved);
+      marks.rebuild(stack);
+      return marks.shownWithOneNoteEdit(saved);
+    }
     function loadMarks() {
       if (!marking()) return;
       undoMarks.run(() => {
         const saved = state.puzzleNotes;
         const record = savedNotes.loadChanges();
         marks.load(record ? { start: readNotes(record.start).notes, changes: record.changes } : { start: saved });
-        if (record && !marks.describes(saved) && !marks.describesWithOneNoteEdit(saved)) {
+        if (record && !marks.describes(saved) && !oneNoteEdit(saved)) {
           marks.load({ start: saved });
           savedNotes.saveChanges(marks.snapshot());
         }
@@ -4155,7 +4165,7 @@ ${stack}`;
       });
     }
     function saveWithProgress() {
-      if (state.markShow) return;
+      if (state.markShow || gestureHold.active() || state.drag || state.resizing || state.erasing) return;
       if (!state.textBox) writeNotes();
       undoMarks.run(() => {
         if (!marks.rebuildDue()) savedNotes.saveChanges(marks.snapshot());
@@ -5124,7 +5134,7 @@ ${stack}`;
   }
 
   // src/text-anywhere/text-anywhere.js
-  var VERSION = "0.46.224";
+  var VERSION = "0.46.226";
   var pageSkips = {};
   var BOARD = { "Framework.getApp": "function", "Framework.app.svgRenderer.getElem": "function", "Framework.app.puzzle": "object", "app.puzzle.on": "function", "app.on": "function" };
   var FEATURES = {

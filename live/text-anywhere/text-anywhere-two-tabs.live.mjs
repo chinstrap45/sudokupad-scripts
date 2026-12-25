@@ -38,6 +38,8 @@ describe('Text Anywhere with two tabs of one puzzle (#2024)', { concurrency: fal
     await a.bringToFront()
     await placeNote(a, [7.5, 1.5], 'A2')
     assert.deepEqual(await texts(a), ['start', 'A2'])
+    // SudokuPad saves a move's progress after a delay; the older tab's has landed, so the reloading tab's save at unload differs from what is stored and is a save.
+    await flushSave(a)
     await b.bringToFront()
     const digits = await boardState(b)
     await textAnywhere.reloadOnTextAnywhere(b)

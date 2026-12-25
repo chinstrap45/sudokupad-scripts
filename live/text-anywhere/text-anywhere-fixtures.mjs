@@ -4,7 +4,7 @@
 import { HOLD_TO_EDIT_MS } from '../../lib/hold-to-edit.js'
 import { openWith, reloadWith, scriptSource } from '../session.mjs'
 import { TEXT_ANYWHERE_BUTTON as TOOL_BUTTON, TEXT_ANYWHERE_EDITOR as SETTINGS_EDITOR } from '../scripts.mjs'
-import { currentTool, gridPoint, noteStart, NOTES_PREFIX, pickTool, plantNotes, puzzleKey, SELECTED, TEXT_BOX, TEXTS, texts } from '../board.mjs'
+import { currentTool, gridPoint, muteProgressSaved, noteStart, NOTES_PREFIX, pickTool, plantNotes, puzzleKey, SELECTED, TEXT_BOX, TEXTS, texts } from '../board.mjs'
 import { holdUntil } from '../input.mjs'
 
 /** @typedef {import('playwright').Page} Page */
@@ -216,10 +216,11 @@ export const moveWithButtonUp = (p, at) => p.evaluate(([x, y]) => document.eleme
 /** @type {(p: Page) => Promise<unknown>} */
 export const frames = (p) => p.evaluate(() => new Promise((resolve) => window.requestAnimationFrame(() => window.requestAnimationFrame(resolve))))
 
-// The frames come first: an Undo or Redo saves the notes it leaves in the next one, which would write them back.
+// The frames come first: an Undo or Redo saves the notes it leaves in the next one, which would write them back. The notes are then wiped by no tab, so the page's saves of the progress tell the script nothing until it reloads.
 /** @type {(p: Page) => Promise<void>} */
 export const forgetNotes = async (p) => {
   await frames(p)
+  await muteProgressSaved(p)
   await p.evaluate(([prefixes, index]) => {
     Object.keys(window.localStorage).filter((k) => prefixes.some((prefix) => k.includes(prefix))).forEach((k) => window.localStorage.removeItem(k))
     Framework.removeData(index)

@@ -4,7 +4,7 @@ import * as textAnywhere from './text-anywhere-fixtures.mjs'
 import { clickUntil, settle, SETTLE_MS } from '../settle.mjs'
 import { addPage, useBrowser } from '../session.mjs'
 import { loadInPlace } from '../puzzles.mjs'
-import { finishNote, gridPoint, mouseDrag, restart, selectCell, typeText } from '../board.mjs'
+import { finishNote, gridPoint, mouseDrag, muteProgressSaved, restart, selectCell, typeText } from '../board.mjs'
 import { collectWarnings } from '../page.mjs'
 import { flushSave } from '../all-scripts.mjs'
 
@@ -238,8 +238,8 @@ describe('Text Anywhere\'s saved notes', { concurrency: false }, () => {
   })
 
   it('notes saved before undo marks, one moved since, all come back with the Undo after Restart, the move included, and Undo then takes the move back', async () => {
-    await textAnywhere.forgetNotes(p)
     await restart(p)
+    await textAnywhere.forgetNotes(p)
     const older = { ...NOTE, text: '30', at: [416, 416] }
     await textAnywhere.plantNotes(p, [NOTE, older])
     await reload()
@@ -264,8 +264,8 @@ describe('Text Anywhere\'s saved notes', { concurrency: false }, () => {
 
   // An older Text Anywhere reads and writes the notes key only, so after a downgrade and an edit the changes record describes notes that are not the ones saved.
   it('saved notes the changes record does not describe start afresh: the record goes, and Undo and Redo of its marks change no note', async () => {
-    await textAnywhere.forgetNotes(p)
     await restart(p)
+    await textAnywhere.forgetNotes(p)
     await reload()
     await pickTextAnywhere()
     await typeText(p, [2.5, 2.5], '15')
@@ -342,6 +342,7 @@ describe('Text Anywhere\'s saved notes', { concurrency: false }, () => {
   it('saved data that cannot be read shows no notes, warns, and is never written over by a note, a move or an erase', async () => {
     const key = NOTES_PREFIX + await puzzleKey()
     const planted = () => read((k) => Framework.getData(k), key)
+    await muteProgressSaved(p)
     await read((k) => Framework.setData(k, 'not a list {'), key)
     // An earlier test already filled `warnings` with a match, so only a warning from this load counts.
     const warnedBefore = warnings.length
@@ -360,6 +361,7 @@ describe('Text Anywhere\'s saved notes', { concurrency: false }, () => {
     assert.deepEqual(await texts(), [])
     assert.equal(await planted(), 'not a list {', 'after an erase')
     assert.equal(await p.locator(DIALOG).count(), 0, 'the dialog is shown once a page')
+    await muteProgressSaved(p)
     await read((k) => Framework.removeData(k), key)
   })
 
@@ -376,6 +378,7 @@ describe('Text Anywhere\'s saved notes', { concurrency: false }, () => {
     assert.equal(await p.locator(DIALOG).count(), 0, 'told once a page')
     const after = await saved()
     assert.deepEqual([after.length, after[0], after[2]], [3, NOTE, BAD], 'the bad note is still stored, after the notes')
+    await muteProgressSaved(p)
     await read((k) => Framework.removeData(k), NOTES_PREFIX + await puzzleKey())
     await read((k) => Framework.removeData(k), INDEX_KEY)
   })
@@ -393,6 +396,7 @@ describe('Text Anywhere\'s saved notes', { concurrency: false }, () => {
       assert.equal(await read((k) => Framework.getData(k), kept), 'not an index {')
       assert.equal(await p.locator(DIALOG).count(), 0)
     } finally {
+      await muteProgressSaved(p)
       await read((keys) => keys.forEach((k) => Framework.removeData(k)), [INDEX_KEY, kept, NOTES_PREFIX + await puzzleKey()])
     }
   })

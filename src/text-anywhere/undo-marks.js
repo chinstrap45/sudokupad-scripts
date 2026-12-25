@@ -231,10 +231,9 @@ export function createMarkTimeline ({ pen, start = [], changes = [] }) {
     // Whether `notes` are the starting set with the first j changes applied, for some j. Notes something else saved (an older Text Anywhere, a planted value) are not.
     describes: (notes) => someState((shown) => sameItems(shown, notes)),
     // Whether `notes` are one of those states with one note added, removed or changed: the open note saved while it is typed in (`saveOpenNote`), which no mark describes yet.
-    describesWithOneNoteEdit: (notes) => someState((shown) => {
-      const change = diffItems(shown, notes)
-      return change.length === 1 && change[0].removed.length <= 1 && change[0].added.length <= 1
-    }),
+    describesWithOneNoteEdit: (notes) => someState((shown) => oneNoteApart(shown, notes)),
+    // The same, against the notes shown now, which `rebuild` has made the state the stack is at.
+    shownWithOneNoteEdit: (notes) => oneNoteApart(items, notes),
     // Restart empties SudokuPad's stack and the starting set. The changes stay, and what was shown waits for the Undo after Restart, which loads the old stack back.
     // A second Restart with no mark or edit since the first keeps what the first set aside: SudokuPad still holds the board from before the first, and the starting set
     // now is the empty one the first left.
@@ -245,6 +244,11 @@ export function createMarkTimeline ({ pen, start = [], changes = [] }) {
     },
     snapshot: () => ({ start: startSet.map(plainItem), changes: markChanges })
   }
+}
+
+const oneNoteApart = (a, b) => {
+  const change = diffItems(a, b)
+  return change.length === 1 && change[0].removed.length <= 1 && change[0].added.length <= 1
 }
 
 export const isSplice = (splice) => splice !== null && typeof splice === 'object' && Number.isInteger(splice.at) && splice.at >= 0 && Array.isArray(splice.removed) && Array.isArray(splice.added)

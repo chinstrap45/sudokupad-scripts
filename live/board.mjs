@@ -19,10 +19,19 @@ export const NOTES_PREFIX = 'TextAnywhere_notes_'
 /** @type {(page: Page) => Promise<string>} */
 export const puzzleKey = (page) => page.evaluate(() => String(Framework.app.puzzle.puzzleId || window.location.href))
 
+// The progress is saved now, and no more is until the next reload: Text Anywhere writes the notes its page holds when SudokuPad saves the progress (`progresssaved`), which would write
+// over notes that no tab saved, as a planted or forgotten set is.
+export const muteProgressSaved = (/** @type {Page} */ page) => page.evaluate(() => {
+  const puzzle = Framework.app.puzzle
+  puzzle.saveProgress(true)
+  puzzle.saveProgress = () => {}
+})
+
 // Takes effect on the next reload, which draws them.
 /** @param {Page} page @param {unknown} entries */
 export async function plantNotes (page, entries) {
   const key = NOTES_PREFIX + await puzzleKey(page)
+  await muteProgressSaved(page)
   await page.evaluate(([k, value]) => Framework.setData(k, value), /** @type {[string, unknown]} */ ([key, entries]))
 }
 

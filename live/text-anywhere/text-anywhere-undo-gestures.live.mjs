@@ -68,8 +68,8 @@ describe('Text Anywhere\'s gestures are one undo mark each', { concurrency: fals
     ;({ context, p, errors } = await textAnywhere.open(browser()))
   })
   beforeEach(async () => {
-    await textAnywhere.forgetNotes(p)
     await restart(p)
+    await textAnywhere.forgetNotes(p)
     await reload()
   })
   after(async () => { await context.close() })
