@@ -39,6 +39,9 @@ export function publishedSource (file) {
 
 export { scriptSource }
 
+// The Megapack as built, for `openWith`: `scriptSource` reads its parts only.
+export const MEGAPACK = { code: readFileSync(new URL('puzzle-megapack.user.js', ROOT), 'utf8') }
+
 // Text to run ahead of a script: hides SudokuPad's `owner.name` from the script's startup check, then puts it back so SudokuPad's own code still runs.
 /** @type {(owner: string, name: string) => string} */
 export const missingBefore = (owner, name) => `;Framework.getApp().then(() => {
