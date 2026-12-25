@@ -133,8 +133,8 @@ Hide the Select button, Wrap buttons, Digit size and the two mark sizes are styl
   forgets the puzzle's pick, so 1 returns to SudokuPad's rule. The pick is kept per puzzle, for the last 50 puzzles picked on. While the numbers are
   off, both rows and their resets are grayed out.
 - **Choose labelled cells…** leaves rows and columns unlabelled: two clicks, the first and the last labelled cell (the rectangle from the first to the pointer is shaded), and every row and column outside that rectangle gets no number on any side (a 9 by 12 puzzle whose last three columns are a notes area can drop their 10, 11 and 12). The bands stay at the grid's edge. It is kept per puzzle, like the pick, and its **↺** forgets only the range. Whether the labels before 1 are letters is decided over the whole grid, so a range that cuts off the -1 row still shows the 0 row as B.
-- Its entry in the ChinStrap's Script Settings section of SudokuPad's settings opens a dialog for how the numbers look: a **Font size** slider from 20% to
-  120% of Penpa's size (60% at first), **Color** (gray, or white on Dark Page's frame, until you choose one) and **Bold** (off at first). The settings are global, not per
+- Its entry in the ChinStrap's Script Settings section of SudokuPad's settings opens a dialog for how the numbers look: a **Size** slider from 20% to
+  120% of Penpa's size (60% at first), **Number color** (gray, or white on Dark Page's frame, until you choose one) and **Bold** (off at first). The settings are global, not per
   puzzle, and take effect on Save; the button and the menu save at once. Copy and Paste settings and Restore defaults carry the
   sides and whether the numbers show too, and Restore defaults gives the quiet look. A copy that saved the four sides one by one under an older version is read once as 4
   sides, or as 2 sides when any was off.

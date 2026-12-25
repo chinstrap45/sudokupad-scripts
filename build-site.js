@@ -162,7 +162,13 @@ function menuOf (checkout, leaveOut) {
 
 // The checkout's homepage's preview card: its picture and size, its alt text, the site name and the card kind. Empty for a main from before it.
 const CARD_TAGS = /^<meta (?:property="og:(?:image|site_name)[^"]*"|name="twitter:card")[^>]*>\n/gm
-const cardTagsOf = (checkout) => (fs.readFileSync(path.join(checkout, 'site', 'index.html'), 'utf8').match(CARD_TAGS) ?? []).join('')
+function cardTagsOf (checkout) {
+  const home = fs.readFileSync(path.join(checkout, 'site', 'index.html'), 'utf8')
+  const tags = home.match(CARD_TAGS) ?? []
+  // A homepage with a card the pattern misses (reformatted tags) would ship a changelog with no picture and fail nothing.
+  if (tags.length === 0 && home.includes('og:image')) throw new Error(`site/index.html of ${checkout} has og:image tags that the changelog page's card pattern does not read`)
+  return tags.join('')
+}
 
 // Built here and not kept in site/, which holds only pages a person writes.
 function changelogPage (sections, menu, cardTags) {

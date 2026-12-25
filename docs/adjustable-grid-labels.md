@@ -62,7 +62,7 @@ In the dialog, a line of small text under Frame under Dark Page (there only whil
   While **Dark Page** is on
   (its `--dark-page-color` on the body is a color that takes light text) and the Frame under Dark Page setting is Dark (the default), the numbers of an unchosen color are white (`#f3f4f6`, as on Penpa's dark desk), and
   the **frame** is drawn
-  (see "The frame under Dark Page"). A chosen Color sets the numbers on either; the Band color setting sets every light band (a normal page's and a Light frame's), and the dark frame is always Dark Page's color. A change of Dark Page
+  (see "The frame under Dark Page"). A chosen Number color sets the numbers on either; the Band color setting sets every light band (a normal page's and a Light frame's), and the dark frame is always Dark Page's color. A change of Dark Page
   while the page is open
   redraws, through a `MutationObserver` on the head.
 - **The frame under Dark Page**: Dark Page keeps the board's box (`#svgrenderer`) light, so the puzzle reads as on paper, and the
@@ -83,7 +83,7 @@ In the dialog, a line of small text under Frame under Dark Page (there only whil
   the extent the labels and bands already give the fit; with 2 sides its right or bottom edge can be the furthest thing there: it
   moves only when the top or left band does, and the fit that move asks for (below) takes the rect in too. A normal page has no frame.
   **A Light frame** (the Frame under Dark Page setting) draws no frame: no rect, no box background rule, so the box stays the light color Dark Page
-  leaves it, the bands take the Band color, the numbers are the default gray `#8a8a8a` unless a Color is chosen (an install that keeps the page's text color gets
+  leaves it, the bands take the Band color, the numbers are the default gray `#8a8a8a` unless a Number color is chosen (an install that keeps the page's text color gets
   `#222222`, Dark Page's own dark text, since the body's text is light there), and the selection highlight is its light form. A change of Dark Page or of this setting redraws.
 - **Selection highlight** (#1326): a square band sits behind the row and column numbers of every row and column that holds a selected
   cell, each once, on every side that is on: `rgba(17, 24, 39, .08)` on the light band, `rgba(255, 255, 255, .15)` on the dark frame
@@ -189,7 +189,7 @@ same saved keys. The saved settings are:
 | Show labels | `AdjustableGridLabels_show` | on | on or off | the button |
 | Sides | `AdjustableGridLabels_sides` | 2 | 2 (top and left) or 4 | the menu |
 | Size | `AdjustableGridLabels_fontSize` | 60 | 20 to 120, in steps of 5: a percent of Penpa's size, `2rem`; a size saved above 120 (the range was 50 to 200) loads as 120 | the menu and the dialog |
-| Color | `AdjustableGridLabels_color` | `quiet`: `#8a8a8a`, and white on Dark Page's dark frame | `quiet`, `#rrggbb`, or the empty string: the page's text color, the default before #1519 | the menu and the dialog |
+| Number color | `AdjustableGridLabels_color` | `quiet`: `#8a8a8a`, and white on Dark Page's dark frame | `quiet`, `#rrggbb`, or the empty string: the page's text color, the default before #1519 | the menu and the dialog |
 | Bold | `AdjustableGridLabels_bold` | off | on or off | the dialog |
 | Highlight selected rows and columns | `AdjustableGridLabels_highlight` | on | on or off: off draws no selection highlight and attaches none of its listeners. The key is the one Highlight on hover saved, so a saved choice carries over | the dialog |
 | Frame under Dark Page | `AdjustableGridLabels_frame` | Dark | `Dark` or `Light`: Light draws the normal page's look while Dark Page is on (see "The frame under Dark Page") | the dialog |
@@ -206,7 +206,7 @@ same saved keys. The saved settings are:
   changes, whichever setting or Restore defaults changed it, and Cancel, Escape or any close that is not a Save draws the saved
   look again and saves nothing. Restore defaults puts the draft back to every default, the sides and Show labels included, for
   Save to keep. The button and the menu save at once instead.
-- **Color** is a color input; with none chosen it shows the numbers' color and reads "default" (or "page text color" where an install from
+- **Number color** is a color input; with none chosen it shows the numbers' color and reads "default" (or "page text color" where an install from
   before #1519 keeps that), and **Default color** puts the default back. A color input has no empty value, so that button is the one way back.
 - **Band color** and **Highlight color** are color inputs like Color, each with its own button (**Default color**) that puts the
   setting back; an unset Band color reads "default", and an unset Highlight color's swatch shows the highlight as it is drawn, the

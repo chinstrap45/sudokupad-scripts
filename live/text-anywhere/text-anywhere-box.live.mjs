@@ -138,7 +138,7 @@ describe('Text Anywhere\'s background box color and box border', { concurrency: 
     assert.equal(await savedValue(p, FRAME_KEY), null)
   })
 
-  it('Box border on puts a ring round every boxed note with a thin light gray ring and no other, off removes it, and both survive a reload', async () => {
+  it('Box border on puts a thin light gray ring round every boxed note and no other, off removes it, and both survive a reload', async () => {
     await dialog(p, () => p.locator(FRAME_ON).click())
     assert.equal(await savedValue(p, FRAME_KEY), true)
     const ring = (shadow) => assert.match(shadow, /^rgb\(196, 196, 196\) 0px 0px 0px [\d.]+px$/)
