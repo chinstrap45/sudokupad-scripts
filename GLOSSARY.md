@@ -12,7 +12,6 @@ Behavior: `docs/shared.md`. The harness words: `live/README.md`.
 - **crash signal** — one of the four things the live suites read as a script failing: a **skip line**, an uncaught page error, a
   console error and the **notice bar**.
 - **daily watch** — the full live suite, run on `dev` every night on GitHub Actions.
-  _Avoid_: nightly watch.
 - **dev** — the branch `dev`, the repo's default, where every change lands; also the site under `/dev/`, built from it
   (`docs/agents/site.md`).
 - **dev copy** — a script as the dev site serves it: " (dev)" on its name, updating from the dev site's address, installed beside its

@@ -1,3 +1,4 @@
+/** @typedef {import('./runtime.js').Runtime} Runtime */
 import { editedColorSet, presetColorSet } from '../../lib/color-set.js'
 import { palettePages, readCellColor } from '../../lib/palette.js'
 import { SUDOKUPAD_PRESET, paletteOptions } from '../../lib/pen-presets.js'
@@ -9,6 +10,7 @@ import { adoptColors, effectsOf, saveColors, saveSettings } from './effects.js'
 import { CLASS_PREFIX, SCRIPT_NAME } from './runtime.js'
 import { SETTINGS, SETTING_NAMES, SETTING_ROWS, changedSettings, draftWithBox, settingDefaults } from './settings.js'
 
+/** @param {Runtime} runtime */
 function snapshotSave (runtime) {
   const { savedData, inForce } = runtime
   return snapshotStore(savedData, [COLORS_KEY, ...tableKeys(SETTING_ROWS)], () => {
@@ -22,11 +24,13 @@ function snapshotSave (runtime) {
   })
 }
 
+/** @param {Runtime} runtime */
 export function openSettings (runtime) {
   const { steps } = runtime
   steps.settings.run(() => openDialog(runtime))
 }
 
+/** @param {Runtime} runtime */
 export function openDialog (runtime) {
   const { guard, steps, savedData, dialogs, scriptVersion, inForce } = runtime
   /** @type {ColorSet} */
@@ -34,6 +38,7 @@ export function openDialog (runtime) {
   // Save writes the colors only once a preset is picked or a picker edited, so opening and saving never stands in for the install save.
   let colorsChosen = false
   let draft = { ...inForce }
+  /** @type {ReturnType<typeof showSettingsDialog>} */
   let box = null
   const { pages, note: paletteNote } = dialogPalette(runtime)
   const presets = paletteOptions(pages.length)
@@ -42,6 +47,7 @@ export function openDialog (runtime) {
     setOffNote(box.closest('.dialog'), guard.off)
   }
   // Computed now, from the palette in force: the saved colors are a snapshot. False when the colors step is off or goes off reading the palette.
+  /** @param {string} id */
   const pickPreset = (id) => {
     const picked = id === SUDOKUPAD_PRESET ? SUDOKUPAD_COLOR_SET : steps.colors.run(() => presetColorSet(id, palettePages(), readCellColor), () => null)
     if (picked) {

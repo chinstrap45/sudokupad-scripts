@@ -393,6 +393,15 @@ test('changelog.html lists changelog-history.json: each heading, its scripts und
   assert.ok(!read('changelog.html').includes(NOINDEX))
 })
 
+test("changelog.html has link-preview tags: its own title and description, and the homepage's preview card at its site's absolute address", (t) => {
+  const read = build(t, withChangelog(t, 'prod', CHANGELOG), withChangelog(t, 'dev', CHANGELOG))
+  for (const [label, dir] of [['prod', ''], ['dev', 'dev/']]) {
+    const html = read(`${dir}changelog.html`)
+    assert.ok(html.includes('<meta property="og:title" content="Changelog: ChinStrap\'s Puzzle Scripts">'), `${dir}changelog.html has no og:title`)
+    assert.ok(html.includes(`<meta property="og:image" content="${PROD_PAGES}${dir}${builtName(`${label} card`, 'card')}">`), `${dir}changelog.html has no absolute preview picture`)
+  }
+})
+
 test("a DEV_SCRIPTS script's changes are on dev/changelog.html only, and a heading with nothing else is left off prod's", (t) => {
   const read = build(t, withChangelog(t, 'prod', CHANGELOG), withChangelog(t, 'dev', CHANGELOG))
   inOrder(read('changelog.html'), ['<h2>2027-01-15</h2>', '<h2>November 2026</h2>'])
@@ -414,6 +423,13 @@ test("a changelog entry naming no script its own checkout publishes stops the bu
   const read = build(t, withChangelog(t, 'prod', CHANGELOG), withChangelog(t, 'dev', uno, renamed))
   assert.ok(read('changelog.html').includes('<h3>One</h3>'))
   assert.ok(read('dev/changelog.html').includes('<h3>Uno</h3>'))
+})
+
+test('a homepage whose preview tags the changelog page cannot read stops the build, not a changelog with no picture', (t) => {
+  const reformatted = page('dev home', overview(ALL_ITEMS), ['one', 'new', 'last']).replace('<meta property="og:image"', '  <meta property="og:image"')
+  const result = run(checkout(t, 'prod'), withChangelog(t, 'dev', CHANGELOG, { 'site/index.html': reformatted }), path.join(tempDir(t), 'out'))
+  assert.equal(result.status, 1)
+  assert.match(result.stderr, /og:image tags that the changelog page's card pattern does not read/)
 })
 
 test('a changelog section with no heading stops the build', (t) => {

@@ -12,7 +12,9 @@ export const MINIMAP_SIZES = Array.from({ length: (MINIMAP_SIZE_RANGE.max - MINI
 export const MINIMAP_DEFAULT = true
 export const MINIMAP_CORNER_DEFAULT = 'bottom-left'
 export const MINIMAP_SIZE_DEFAULT = 200
+/** @param {any} data the saved value, whatever it is */
 const savedMinimapSize = (data) => (MINIMAP_SIZES.includes(data) ? data : undefined)
+/** @param {any} data the saved value, whatever it is */
 const savedMinimapCorner = (data) => (MINIMAP_CORNERS.includes(data) ? data : undefined)
 /** The readout beside the size slider. @param {number} value */
 export const sizeText = (value) => `${value} px`

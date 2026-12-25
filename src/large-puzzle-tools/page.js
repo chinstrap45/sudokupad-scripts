@@ -31,6 +31,7 @@ export function runPage (guard, script) {
   const minimapOf = createMinimap(guard, { options: () => options })
   let updateMinimap = () => {}
   let updateTiles = () => {}
+  /** @param {Record<string, any>} next the options by name */
   const applyOptions = (next) => {
     options = next
     updateMinimap()

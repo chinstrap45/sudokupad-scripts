@@ -3,14 +3,27 @@ import { BACKGROUND_PAD_X, BACKGROUND_PAD_Y, BOX_LINES, BOX_WIDTH_EM, CHAR_WIDTH
 import { lineChars, lineScale, parsedText } from './markdown.js'
 /** @import { TextNote, Rect, PointMap } from './types.js' */
 
+/** @param {number} value */
 export const roundToTenth = (value) => Math.round(value * 10) / 10
 
+/**
+ * @param {number[]} a
+ * @param {number[]} b
+ * @param {number[]} c
+ */
 const cross = ([ax, ay], [bx, by], [cx, cy]) => (bx - ax) * (cy - ay) - (by - ay) * (cx - ax)
+/**
+ * @param {number[]} a
+ * @param {number[]} b
+ * @param {number[]} c
+ * @param {number[]} d
+ */
 const segmentsCross = (a, b, c, d) => cross(a, b, c) * cross(a, b, d) < 0 && cross(c, d, a) * cross(c, d, b) < 0
 
 // The size a note was last drawn at, in board units, kept on the note under a symbol, which a spread copies and JSON leaves out, so no save stores it.
 export const DRAWN_SIZE = Symbol('drawn size')
 
+/** @param {TextNote} note */
 function noteSize (note) {
   if (note.box) return note.box
   if (note[DRAWN_SIZE]) return note[DRAWN_SIZE]
@@ -27,8 +40,13 @@ export function textRect (note) {
   return { left: x, right: x + width, top: y, bottom: y + height }
 }
 
+/** @param {TextNote} note */
 const backgroundPadding = (note) => [BACKGROUND_PAD_X, BACKGROUND_PAD_Y].map((share) => share * note.size)
 
+/**
+ * @param {TextNote} note
+ * @param {string} outline
+ */
 export function notePadding (note, outline) {
   return note.bg ? backgroundPadding(note) : Array(2).fill(OUTLINE_EM[outline] * note.size)
 }
@@ -111,8 +129,10 @@ export function placedNote (note, point, board) {
 export const SHOWN_AT = Symbol('shown at')
 
 // The note's stored point: screen pixels for an earlier version's `fixed` note, board units for the rest.
+/** @param {TextNote} note */
 export const storedPoint = (note) => note.fixed ?? note.at
 
+/** @param {TextNote} note */
 export const drawnPoint = (note) => {
   const stored = storedPoint(note)
   return note[SHOWN_AT]?.from === stored ? note[SHOWN_AT].point : stored
@@ -146,6 +166,11 @@ export function noteScreenBox (note, map, outline) {
   return { left, right, top, bottom }
 }
 
+/**
+ * @param {TextNote} note
+ * @param {{ toBoard: PointMap, toScreen: PointMap }} map
+ * @param {string} outline
+ */
 export function noteMiddle (note, map, outline) {
   const { left, right, top, bottom } = noteScreenBox(note, map, outline)
   return [(left + right) / 2, (top + bottom) / 2]
@@ -163,6 +188,11 @@ export const PIXEL_SNAP_EPSILON_PX = 0.005
  */
 export function reachablePoint ([x, y], [width, height], win) {
   if (win.right <= win.left || win.bottom <= win.top) return [x, y]
+  /**
+   * @param {number} value
+   * @param {number} low
+   * @param {number} high
+   */
   const clamp = (value, low, high) => low > high ? (low + high) / 2 : Math.min(high, Math.max(low, value))
   const [spanX, spanY] = [width / 2 + REACH_MARGIN_PX, height / 2 + REACH_MARGIN_PX]
   return [clamp(x, win.left + spanX, win.right - spanX), clamp(y, win.top + spanY, win.bottom - spanY)]

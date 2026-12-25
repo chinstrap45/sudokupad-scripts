@@ -1,7 +1,7 @@
 import { after, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { ONE_COLUMN_BELOW_PX } from '../../lib/two-column.js'
-import { COLOR_BY_DIGIT_BUTTON, GRID_LABELS_BUTTON, numberPadText, TEXT_ANYWHERE_BUTTON, UI_TWEAKS_DIALOG } from '../scripts.mjs'
+import { AUTO_COLOR_CELLS_BUTTON, GRID_LABELS_BUTTON, numberPadText, TEXT_ANYWHERE_BUTTON, UI_TWEAKS_DIALOG } from '../scripts.mjs'
 import { keydownDefaults } from '../input.mjs'
 import { closeDialogWith, dialogButton, openScriptDialog, closeDialogsAFailedCaseOpens } from '../settings.mjs'
 import { settle } from '../settle.mjs'
@@ -200,7 +200,7 @@ describe('with Auto Color Cells, Pen Tool Extras and Text Anywhere in the row', 
     await p.evaluate(() => Framework.setData('UiTweaks_wrapButtons', true))
     await reloadWith(p, scripts)
     await ready(p)
-    await p.locator(COLOR_BY_DIGIT_BUTTON).waitFor({ state: 'visible' })
+    await p.locator(AUTO_COLOR_CELLS_BUTTON).waitFor({ state: 'visible' })
   })
   after(async () => { await context.close() })
   closeDialogsAFailedCaseOpens(() => p)

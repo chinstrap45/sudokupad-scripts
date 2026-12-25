@@ -84,6 +84,7 @@ function group (title, extra = []) {
       assert.equal(await settle(() => padValues(p), PAGE_TWO), PAGE_TWO)
       assert.equal(await selected(), 'c')
       assert.equal(await currentButtonKey(), '3')
+      assert.equal(await p.locator('.tool-pen button[data-key="3"]').getAttribute('title'), '3', 'the hover text is the key, not the pen\'s letter')
     })
 
     it('ToolPen_color keeps the color number, never a letter, and the pen is saved under the script\'s own key', async () => {

@@ -12,7 +12,7 @@ import { LEAD_SCALE, writePicture } from '../site/lead-picture.mjs'
 const PICTURES = [
   ['ui-tweaks.png', 16, 72, 396, 420],
   ['ui-tweaks-board-text.png', 436, 72, 446, 480],
-  ['ui-tweaks-color-pages.png', 436, 488, 446, 104]
+  ['ui-tweaks-color-pages.png', 436, 562, 446, 124]
 ]
 
 const browser = await chromium.launch()
@@ -22,7 +22,7 @@ await p.addStyleTag({ content: '#svenpeek { display: none !important }' })
 await p.addScriptTag({ content: readFileSync(new URL('../../../ui-tweaks.user.js', import.meta.url), 'utf8') })
 await openScriptDialog(p, 'UI Tweaks', UI_TWEAKS_DIALOG)
 await p.mouse.move(0, 0)
-const DIALOG_SIZE = [902, 792]
+const DIALOG_SIZE = [902, 806]
 const dialog = await p.locator(UI_TWEAKS_DIALOG).locator('xpath=ancestor-or-self::*[contains(concat(" ", @class, " "), " dialog ")][1]').screenshot()
 // The crops above are measured on this size: a dialog of another size would be cut in the wrong places.
 const [shotWidth, shotHeight] = [dialog.readUInt32BE(16), dialog.readUInt32BE(20)]

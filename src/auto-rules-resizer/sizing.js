@@ -10,10 +10,12 @@ import { noRulesDrag } from './fit-math.js'
 
 const SIZING_KEY_PREFIX = 'AutoRulesResizer_sizing_'
 const noSizing = () => ({ fontOffsetPx: 0, box: noRulesDrag() })
+/** @param {Sizing} sizing */
 const isDefaultSizing = ({ fontOffsetPx, box }) => fontOffsetPx === 0 && Object.values(box).every((n) => n === 0)
 
 // Saved as `{ nudgePx, box }`: `nudgePx` is the font offset's name from when the key was first written, kept so saved sizings still read.
 // The offset is any finite number, since one stopped at the floor or cap is a fraction of a px.
+/** @param {any} data whatever storage holds */
 function savedPuzzleSizing (data) {
   if (!isPlainObject(data) || !Number.isFinite(data.nudgePx) || !isPlainObject(data.box)) return undefined
   const { w, h, x, y } = data.box
@@ -53,6 +55,11 @@ function adoptSizings (store, storageKeys) {
   if (puzzles.length > 0) store.setData(SIZING_INDEX_KEY, [...new Set(puzzles)])
 }
 
+/**
+ * @param {Store} store
+ * @param {string} puzzle
+ * @param {Sizing} sizing
+ */
 function writeSizing (store, puzzle, sizing) {
   const { w, h, x, y } = sizing.box
   saveIndexed(store, SIZING_KIND, puzzle, { nudgePx: sizing.fontOffsetPx, box: { w, h, x, y } })
@@ -70,8 +77,9 @@ const saveSizing = (store, puzzle, sizing) => (isDefaultSizing(sizing) ? forgetI
 /**
  * @param {Store} store
  * @param {{ puzzle: string, wanted: Sizing, applied: Sizing }} now
- * @param {keyof Sizing} part
- * @param {(applied: any) => unknown} change
+ * @template {keyof Sizing} P
+ * @param {P} part
+ * @param {(applied: Sizing[P]) => unknown} change
  * @param {() => Sizing | null} fit
  * @param {boolean} [save]
  */

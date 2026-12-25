@@ -2,10 +2,10 @@ import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { openWith, useBrowser } from './session.mjs'
 import { MENU_OVERHANG_PX } from '../lib/arrow-menu.js'
-import { COLOR_BY_DIGIT_BUTTON, GRID_LABELS_BUTTON, GRID_LABELS_MENU } from './scripts.mjs'
+import { AUTO_COLOR_CELLS_BUTTON, GRID_LABELS_BUTTON, GRID_LABELS_MENU } from './scripts.mjs'
 
 const MENUS = [
-  { file: 'auto-color-cells.user.js', button: COLOR_BY_DIGIT_BUTTON, menu: '#color-by-digit-menu' },
+  { file: 'auto-color-cells.user.js', button: AUTO_COLOR_CELLS_BUTTON, menu: '#color-by-digit-menu' },
   { file: 'adjustable-grid-labels.user.js', button: GRID_LABELS_BUTTON, menu: GRID_LABELS_MENU }
 ]
 

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad UI Tweaks
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.1.184
+// @version      0.1.188
 // @author       ChinStrap
 // @description  Small changes to SudokuPad, each chosen in a settings dialog.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/ui-tweaks.html
@@ -475,7 +475,8 @@ ${stack}`;
         // that sends nothing (`stock.sudokupad(fn, false)`) leaves the original to run.
         wrap(owner, method, body) {
           const original = owner[method];
-          owner[method] = function(...args) {
+          owner[method] = /** @param {any[]} args SudokuPad's own arguments, passed on whole */
+          function(...args) {
             if (feature.off) return original.apply(this, args);
             let reached = false;
             let result;
@@ -1672,7 +1673,10 @@ ${selectors.join(", ")} { stroke-width: ${size + weight}px !important; }` : "";
     copies.style.opacity = opacity;
   }
   var haloCopies = /* @__PURE__ */ new Map();
-  var wholeBoard = () => new Map(HALO_GROUPS.map((id) => [id, null]));
+  var wholeBoard = () => new Map(HALO_GROUPS.map(
+    /** @returns {[string, null]} */
+    (id) => [id, null]
+  ));
   function readCopy(text, shapes, copiedOver) {
     const shown = text.getClientRects().length > 0 && !(shapes && isCovered(
       /** @type {SVGGraphicsElement} */
@@ -1705,7 +1709,10 @@ ${selectors.join(", ")} { stroke-width: ${size + weight}px !important; }` : "";
       const texts = only ? [...only].filter((text) => source.contains(text)) : [...source.querySelectorAll("text")];
       const gone = only ? [...only].filter((text) => !texts.includes(text)) : [];
       const copiedOver = HALO_UNDER_GROUPS.includes(id);
-      reads.push({ id, source, copiedOver, gone, whole: !only, opacity: window.getComputedStyle(source).opacity, copies: texts.map((text) => [text, readCopy(text, mixed ? shapes : void 0, copiedOver)]) });
+      reads.push({ id, source, copiedOver, gone, whole: !only, opacity: window.getComputedStyle(source).opacity, copies: texts.map(
+        /** @returns {[Element, ShapedCopy | null]} */
+        (text) => [text, readCopy(text, mixed ? shapes : void 0, copiedOver)]
+      ) });
     }
     if (rebuilt) {
       layer?.remove();
@@ -1977,7 +1984,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
   var SWITCH_ROWS_TITLE = sectionTitle("Keys and buttons");
   var BOARD_TEXT_ROWS = sectionTitle("Board text") + `<div class="${CLASS_PREFIX}sample-holder"></div>` + sliderRow(MARK_HALO, MARK_HALO_LABEL, "An outline in SudokuPad's outline color behind every number on the board (givens, entered digits, center and corner marks, cage totals and the text of overlays and underlays), so they read on colored cells. While it is on, SudokuPad's own outline is off on that text. Larger sizes cost more on big puzzles.") + sliderRow(HALO_STRENGTH, HALO_STRENGTH_LABEL, "How solid the halo is. Lower is fainter.") + sliderRow(DIGIT_SIZE, "Digit size", "Bigger givens and entered digits. A custom puzzle font keeps its own size.") + sliderRow(CENTER_MARK_SIZE, "Center mark size", "Bigger center marks. A mark stops growing where it would run past its cell.") + sliderRow(CORNER_MARK_SIZE, "Corner mark size", "Bigger corner marks. They stay in their cell but may overlap each other or a center mark.") + sliderRow(MARK_WEIGHT, MARK_WEIGHT_LABEL, "Thicker center and corner marks, for a stream that makes thin text look stepped. Off leaves them as SudokuPad draws them. Givens and entered digits stay as they are.") + // The note explains the *.
   (SLOW_OPTIONS.length ? `<small class="${CLASS_PREFIX}slow-note">${SLOW_NOTE}</small>` : "");
-  var COLOR_PAGE_ROWS = sectionTitle("Color pages") + `<div class="${CLASS_PREFIX}option"><button type="button" data-color-page="add">Add color page</button> <button type="button" data-color-page="remove">Remove last added page</button><small>A page of nine more cell colors, after SudokuPad's three. Recolor a page with SudokuPad's Alt edit mode.</small></div>`;
+  var COLOR_PAGE_ROWS = sectionTitle("Color pages") + `<div class="${CLASS_PREFIX}option"><button type="button" data-color-page="add">Add color page</button> <button type="button" data-color-page="remove">Remove last added page</button><small>A page of nine more cell colors, after SudokuPad's three. Recolor a page with SudokuPad's Alt edit mode. Cells painted from a removed page turn gray, and adding the page again brings back its standard colors.</small></div>`;
   var dialogBody = () => layout(
     SWITCH_ROWS_TITLE + OPTIONS.map(optionRow).join(""),
     BOARD_TEXT_ROWS + divider + COLOR_PAGE_ROWS
@@ -2235,7 +2242,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
         );
         const overBoard = target.closest?.(BOARD_SELECTOR);
         if (!overBoard && !target.closest?.(TOOL_BAR)) return;
-        if (scrollsUnder(event.target, overBoard ?? target.closest?.(TOOL_BAR))) return;
+        if (scrollsUnder(target, overBoard ?? target.closest?.(TOOL_BAR))) return;
         const delta = wheelDelta(event);
         if (delta === 0) return;
         if (event.shiftKey) {
@@ -2277,7 +2284,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
   }
 
   // src/ui-tweaks/ui-tweaks.js
-  var VERSION = "0.1.184";
+  var VERSION = "0.1.188";
   var pageSkips = {};
   var FEATURES = {
     saved: { label: "saved options", needs: { "Framework.getData": "function" } },

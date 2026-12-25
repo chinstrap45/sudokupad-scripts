@@ -81,8 +81,9 @@ export function isInTab ({ state, time }, tab, now) {
 }
 
 /** @param {Row[]} rows @param {number} now @returns {Record<typeof TABS[number], number>} */
-export const tabCounts = (rows, now) => /** @type {any} */ (Object.fromEntries(TABS.map((tab) => [tab, rows.filter((row) => isInTab(row, tab, now)).length])))
+export const tabCounts = (rows, now) => /** @type {Record<typeof TABS[number], number>} */ (Object.fromEntries(TABS.map((tab) => [tab, rows.filter((row) => isInTab(row, tab, now)).length])))
 
+/** @type {Record<typeof SORTS[number], (a: Row, b: Row) => number>} */
 const ORDERS = {
   'Last played': (a, b) => b.time - a.time,
   // An untitled row goes last.
@@ -96,6 +97,7 @@ export const sortRows = (rows, by) => [...rows].sort((a, b) => ORDERS[by](a, b) 
 
 /** @param {number} time @param {number} now */
 export function relativeDate (time, now) {
+  /** @param {number} ms */
   const startOfDay = (ms) => new Date(ms).setHours(0, 0, 0, 0)
   // Rounded, since a day that a clock change falls in is not 24 hours.
   const days = Math.round((startOfDay(now) - startOfDay(time)) / DAY_MS)

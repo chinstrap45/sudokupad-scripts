@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import { pickTool } from '../board.mjs'
 import { closeRouted } from '../cache.mjs'
 import { captureConsoleErrors, PICTURE_CONTEXT } from '../page.mjs'
-import { SCRIPTS, seedColorByDigitOn } from '../scripts.mjs'
+import { SCRIPTS, seedAutoColorCellsOn } from '../scripts.mjs'
 import { readFileSync } from 'node:fs'
 import { addPage, GM_PREFIX, openFresh, openWith, publishedSource, reloadWith, scriptSource, useBrowser, withGmStorage } from '../session.mjs'
 import { IDLE_ATTRIBUTE, NOTE_KEY, PARTS_ATTRIBUTE, RUNNING_ATTRIBUTE } from '../../lib/separate-copy.js'
@@ -27,7 +27,7 @@ const ALL = SCRIPTS.map(idOf)
 const seedSwitches = (switches) => async (p, errors) => {
   captureConsoleErrors(p, errors)
   // Auto Color Cells is seeded On only where its own representative action is not what the test runs.
-  if (switches === ALL) await seedColorByDigitOn(p)
+  if (switches === ALL) await seedAutoColorCellsOn(p)
   if (switches !== null) await plant(p, GM_PREFIX + SWITCHES_KEY, JSON.stringify(Object.fromEntries(switches.map((id) => [id, true]))))
 }
 const openMegapack = (switches, code = MEGAPACK) => openWith(browser(), [code], { seed: seedSwitches(switches) })

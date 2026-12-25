@@ -160,8 +160,18 @@ function menuOf (checkout, leaveOut) {
   return withoutMenuLines(menu.replace(' aria-current="page"', ''), leaveOut)
 }
 
+// The checkout's homepage's preview card: its picture and size, its alt text, the site name and the card kind. Empty for a main from before it.
+const CARD_TAGS = /^<meta (?:property="og:(?:image|site_name)[^"]*"|name="twitter:card")[^>]*>\n/gm
+function cardTagsOf (checkout) {
+  const home = fs.readFileSync(path.join(checkout, 'site', 'index.html'), 'utf8')
+  const tags = home.match(CARD_TAGS) ?? []
+  // A homepage with a card the pattern misses (reformatted tags) would ship a changelog with no picture and fail nothing.
+  if (tags.length === 0 && home.includes('og:image')) throw new Error(`site/index.html of ${checkout} has og:image tags that the changelog page's card pattern does not read`)
+  return tags.join('')
+}
+
 // Built here and not kept in site/, which holds only pages a person writes.
-function changelogPage (sections, menu) {
+function changelogPage (sections, menu, cardTags) {
   const list = ({ script, new: isNew, changes }) => `  <h3>${escapeHtml(script)}${isNew ? ' (new)' : ''}</h3>\n  <ul>\n${changes.map((change) => `    <li>${escapeHtml(change)}</li>\n`).join('')}  </ul>\n`
   const body = sections.length === 0
     ? '  <p>Nothing is listed here yet.</p>\n'
@@ -176,7 +186,10 @@ function changelogPage (sections, menu) {
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Changelog: ChinStrap's Puzzle Scripts</title>
 <meta name="description" content="What changed in each script, newest first.">
-<meta name="theme-color" content="#5f519e">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Changelog: ChinStrap's Puzzle Scripts">
+<meta property="og:description" content="What changed in each script, newest first.">
+${cardTags}<meta name="theme-color" content="#5f519e">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="preload" href="Fredoka.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="Nunito.woff2" as="font" type="font/woff2" crossorigin>
@@ -199,8 +212,14 @@ function buildSite (prod, dev, out) {
   const copies = files.map((file) => [file, devCopyOf(file, fs.readFileSync(path.join(dev, file), 'utf8'), !OTHER_SITE_SCRIPTS.includes(file))])
   copySite(prod, out, PROD_PAGES, (html) => prodPage(html, prodDevScripts), prodDevScripts.map(pageOf))
   copySite(dev, path.join(out, 'dev'), DEV_PAGES, (html, name) => devPage(html, files, name))
-  fs.writeFileSync(path.join(out, 'changelog.html'), changelogPage(changelogSections(prod, prodDevScripts), menuOf(prod, prodDevScripts)))
-  fs.writeFileSync(path.join(out, 'dev', 'changelog.html'), devPage(changelogPage(changelogSections(dev, []), menuOf(dev, [])), files, 'changelog.html').text)
+  // Its preview picture is the homepage's, so it is placed as the homepage's is.
+  const writeChangelog = (checkout, to, pages, html) => {
+    const placed = placePictures(html, checkout, to, pages)
+    if (placed.problems.length) throw new Error(`changelog.html: ${placed.problems.join('\n')}`)
+    fs.writeFileSync(path.join(to, 'changelog.html'), placed.text)
+  }
+  writeChangelog(prod, out, PROD_PAGES, changelogPage(changelogSections(prod, prodDevScripts), menuOf(prod, prodDevScripts), cardTagsOf(prod)))
+  writeChangelog(dev, path.join(out, 'dev'), DEV_PAGES, devPage(changelogPage(changelogSections(dev, []), menuOf(dev, []), cardTagsOf(dev)), files, 'changelog.html').text)
   for (const [file, copy] of copies) fs.writeFileSync(path.join(out, 'dev', file), copy)
 }
 

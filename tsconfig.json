@@ -4,6 +4,7 @@
     "checkJs": true,
     "noEmit": true,
     "strict": false,
+    "noImplicitAny": true,
     "target": "es2023",
     "module": "esnext",
     "moduleResolution": "bundler",

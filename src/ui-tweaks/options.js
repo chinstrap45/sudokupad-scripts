@@ -1,6 +1,8 @@
 import { savedBoolean, tableDefaults, readTable, copiedTable, pasteReaders, withPasted, saveTable } from '../../lib/settings-table.js'
 
 // Each option's saved boolean is kept under its own key, which is also its name in Copy settings.
+/** @typedef {ReturnType<typeof tableDefaults>} Options the options by name: each one's value is a boolean, a number or a corner name, by its row */
+
 export const OPTIONS = [
   { id: 'tab', key: 'UiTweaks_tab', label: 'Tab never switches to letters', hint: 'The button and / still switch. Alt, Shift and Alt+Tab leave the pad as it was.', default: true },
   { id: 'buttonOnly', key: 'UiTweaks_buttonOnly', label: 'Only the letter button switches to letters', hint: 'No key turns letters on, / still turns them off, and puzzles open on digits.', default: false },
@@ -10,8 +12,10 @@ export const OPTIONS = [
   { id: 'wheelMode', key: 'UiTweaks_wheelMode', label: 'Mouse wheel changes mode', hint: 'Over the board or the tool buttons, the wheel selects the next or previous tool button, wrapping round. With Test Large Puzzle UI on, Shift+wheel zooms the board instead.', default: false }
 ]
 // The size rows are sliders: each range holds every step an earlier pulldown offered, so a saved value still reads as it is.
+/** @param {{ min: number, max: number, step: number }} range */
 const stepsOf = ({ min, max, step }) => Array.from({ length: (max - min) / step + 1 }, (_, i) => min + i * step)
 const MARK_RANGE = { min: 100, max: 150, step: 5 }
+/** @type {Record<string, { min: number, max: number, step: number }>} */
 export const SIZE_RANGES = {
   markHalo: { min: 0, max: 10, step: 1 },
   haloStrength: { min: 20, max: 100, step: 5 },
@@ -27,13 +31,18 @@ export const MARK_HALO = 'markHalo'
 export const MARK_HALO_LABEL = 'Halo size'
 export const MARK_HALO_SIZES = stepsOf(SIZE_RANGES.markHalo)
 const MARK_HALO_KEY = 'UiTweaks_markHalo'
-export const MARK_HALO_DEFAULT = 0
+const MARK_HALO_DEFAULT = 0
 // The readout beside a size slider: Halo size and Mark weight in px (each also Off), the rest in percent.
+/**
+ * @param {string} name
+ * @param {number} value
+ */
 export const sizeText = (name, value) => {
   if (name === MARK_WEIGHT) return value === MARK_WEIGHT_DEFAULT ? 'Off' : `${value / 100} px`
   if (name === MARK_HALO) return value === MARK_HALO_DEFAULT ? 'Off' : `${value} px`
   return `${value}%`
 }
+/** @type {Reader} */
 const savedMarkHalo = (data) => (MARK_HALO_SIZES.includes(data) ? data : undefined)
 
 // How solid the halo is, in percent: the alpha of its color.
@@ -42,6 +51,7 @@ export const HALO_STRENGTH_LABEL = 'Halo strength'
 export const HALO_STRENGTHS = stepsOf(SIZE_RANGES.haloStrength)
 const HALO_STRENGTH_KEY = 'UiTweaks_haloStrength'
 const HALO_STRENGTH_DEFAULT = 70
+/** @type {Reader} */
 const savedHaloStrength = (data) => (HALO_STRENGTHS.includes(data) ? data : undefined)
 
 // The sizes of digits (givens and entered) and of center and corner marks, in percent of SudokuPad's own (docs/research/sudokupad-digit-size.md).
@@ -49,6 +59,7 @@ export const DIGIT_SIZE = 'digitSize'
 export const DIGIT_SIZES = stepsOf(SIZE_RANGES.digitSize)
 export const DIGIT_SIZE_DEFAULT = 100
 const DIGIT_SIZE_KEY = 'UiTweaks_digitSize'
+/** @type {Reader} */
 const savedDigitSize = (data) => (DIGIT_SIZES.includes(data) ? data : undefined)
 export const CENTER_MARK_SIZE = 'centerMarkSize'
 export const CORNER_MARK_SIZE = 'cornerMarkSize'
@@ -56,6 +67,7 @@ export const MARK_SIZES = stepsOf(MARK_RANGE)
 export const MARK_SIZE_DEFAULT = 100
 const CENTER_MARK_SIZE_KEY = 'UiTweaks_centerMarkSize'
 const CORNER_MARK_SIZE_KEY = 'UiTweaks_cornerMarkSize'
+/** @type {Reader} */
 const savedMarkSize = (data) => (MARK_SIZES.includes(data) ? data : undefined)
 
 // Mark weight: the stroke that thickens center and corner marks, in hundredths of a board px so the slider lands on 0.75 exactly; 0 is Off.
@@ -66,6 +78,7 @@ export const MARK_WEIGHT_DEFAULT = 0
 /** @param {Record<string, any>} options the weight in px */
 export const markWeightPx = (options) => options[MARK_WEIGHT] / 100
 const MARK_WEIGHT_KEY = 'UiTweaks_markWeight'
+/** @type {Reader} */
 const savedMarkWeight = (data) => (MARK_WEIGHTS.includes(data) ? data : undefined)
 
 // The options with a choice that adds more than 100 ms to an entry's redraw on Sudokuvania 2 (docs/research/ui-tweaks/slow-board-text-choices.md).

@@ -31,6 +31,12 @@ export function createQuickChecks (source) {
   let held = null
 
   // The lists hold until the puzzle, its cells, SudokuPad's puzzle info (the rules the lists are worked out from, which `Checker.clearPuzzleInfo` drops), the setting or the fog changes.
+  /**
+   * @param {any} puzzle SudokuPad's puzzle
+   * @param {any} current the puzzle's data
+   * @param {unknown} mode the conflict checker setting
+   * @param {any} checker SudokuPad's Checker
+   */
   const holds = (puzzle, current, mode, checker) => {
     if (held === null || held.puzzle !== puzzle || held.current !== current || held.mode !== mode) return false
     if (checker.PuzzleInfo_currentPuzzle !== current || checker.PuzzleInfo_currentPuzzleInfo !== held.info) return false
@@ -43,21 +49,28 @@ export function createQuickChecks (source) {
   }
 
   // What `Checker.check` does before its loop, then the lists it would work out in it.
+  /**
+   * @param {any} puzzle SudokuPad's puzzle
+   * @param {any} current the puzzle's data
+   * @param {unknown} mode the conflict checker setting
+   * @param {any} checker SudokuPad's Checker
+   */
   const listsFor = (puzzle, current, mode, checker) => {
     if (holds(puzzle, current, mode, checker)) return /** @type {any} */ (held).lists
     const info = checker.getPuzzleInfo()
     if (mode === 'simple') {
-      info.cages = checker.GetCellGroups((current.cages || []).filter(({ type }) => ['region', 'rowcol'].includes(type)))
+      info.cages = checker.GetCellGroups((current.cages || []).filter((/** @type {any} */ { type }) => ['region', 'rowcol'].includes(type)))
       delete info.antiknight
       delete info.antiking
     }
     const seenCageCells = source.seenCageCells()
     const cells = puzzle.cells.slice()
-    const lists = cells.map((cell) => seenCageCells(cell, info, true))
-    held = { puzzle, current, mode, info, cells, fog: cells.map((cell) => Boolean(cell.hideclue)), lists }
+    const lists = cells.map((/** @type {any} */ cell) => seenCageCells(cell, info, true))
+    held = { puzzle, current, mode, info, cells, fog: cells.map((/** @type {any} */ cell) => Boolean(cell.hideclue)), lists }
     return lists
   }
 
+  /** @param {any} puzzle */
   const covers = (puzzle) => {
     const app = source.app()
     return puzzle !== undefined && puzzle === app.puzzle && Boolean(puzzle.currentPuzzle) && Array.isArray(puzzle.cells)
@@ -78,6 +91,7 @@ export function createQuickChecks (source) {
       const [minRC, maxRC] = puzzle.getMinMaxRC()
       const marks = wanted.includes('pencilmarks')
       const values = wanted.includes('cellconflicts')
+      /** @type {any[]} */
       const errors = []
       const { cells } = puzzle
       for (let i = 0, len = cells.length; i < len; i++) {

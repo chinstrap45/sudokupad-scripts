@@ -1,24 +1,38 @@
 export const PORTAL = '/Raetselportal/'
 export const ORIGIN = 'https://logic-masters.de'
-export const OBSERVATION_KEY = 'beobachtung' // the site's name for the observation list, in its addresses
+const OBSERVATION_KEY = 'beobachtung' // the site's name for the observation list, in its addresses
+/** @typedef {{ name: string, url: string }} SearchList a saved search: its name and its address from the path on */
+
+/** @type {SearchList} */
 export const OBSERVATION_LIST = { name: 'Observation list', url: `${PORTAL}Suche/erweitert.php?suchliste=${OBSERVATION_KEY}` }
-export const SEARCH_PAGE = 'Suche/erweitert.php'
-export const OVERVIEW_PAGE = 'Statistik/uebersicht.php'
+const SEARCH_PAGE = 'Suche/erweitert.php'
+const OVERVIEW_PAGE = 'Statistik/uebersicht.php'
 export const PUZZLE_PAGE = 'Raetsel/zeigen.php'
-export const LIST_PAGE = 'Einstellungen/listen.php'
+const LIST_PAGE = 'Einstellungen/listen.php'
 
 /** @param {string} id */
 export const puzzleUrl = (id) => `${PORTAL}${PUZZLE_PAGE}?id=${encodeURIComponent(id)}`
+/**
+ * @param {string} list
+ * @param {string} id
+ * @param {string} action
+ */
 const listActionUrl = (list, id, action) => `${PORTAL}${LIST_PAGE}?list=${list}&id=${encodeURIComponent(id)}&aktion=${action}`
 /** @param {string} id */
 export const ignoreUrl = (id) => listActionUrl('ignoriert', id, 'add')
 /** @param {string} id */
 export const stopObservingUrl = (id) => listActionUrl(OBSERVATION_KEY, id, 'delete')
+/** @param {number} count */
 export const puzzles = (count) => `${count} solved puzzle${count === 1 ? '' : 's'}`
 
 // The observation list is shown by the search filtered to it, that search's overview and the list's own page.
+/** @param {Pick<Location, 'pathname' | 'search'>} where */
 export function isObservationPage ({ pathname, search }) {
   const params = new URLSearchParams(search)
+  /**
+   * @param {string} page
+   * @param {string} name
+   */
   const shows = (page, name) => pathname === PORTAL + page && params.get(name) === OBSERVATION_KEY
   return shows(SEARCH_PAGE, 'suchliste') || shows(OVERVIEW_PAGE, 'suchliste') || shows(LIST_PAGE, 'list')
 }

@@ -1,4 +1,4 @@
-// The throw is in the first step because the redraw that an outline, box color, frame or font change makes runs under a guard that swallows a throw.
+// The throw is in the first step because the redraw that an outline, box color, box border or font change makes runs under a guard that swallows a throw.
 /* global Node */
 import { after, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'

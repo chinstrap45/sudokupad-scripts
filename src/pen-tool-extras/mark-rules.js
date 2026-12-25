@@ -12,6 +12,7 @@ export const MARKS_LAYER_ID = `${CLASS_PREFIX}marks`
 
 // SudokuPad's own edge X values with the values this script adds on each edge, in ADDED_ORDER (lib/pen-marks.js). A click on an edge is always one of these
 // four. `directions` is the shapes dirA and dirB draw.
+/** @type {Record<string, string[]>} */
 const EDGE_DIRECTIONS = { 3: ['>', '<'], 4: ['^', 'v'], b: ['>', '<'], c: ['^', 'v'] }
 
 const EDGES = Object.fromEntries(Object.entries(PEN_EDGE_MARKS).map(([edge, { added }]) => [edge, { added, directions: EDGE_DIRECTIONS[edge] }]))
@@ -43,6 +44,7 @@ export const CORNER_RADIUS_MAX = 0.3
 export const LINE_HIT_RADIUS_MAX = 0.24
 
 // How a grid corner is stored on one cell: lib/pen-marks.js.
+/** @type {Record<string, string[]>} */
 export const CORNER_VALUES = PEN_CORNER_VALUES
 
 // A click in a cell's middle cycles SudokuPad's own circle (5) and cross (6), then the dot.
@@ -92,6 +94,12 @@ export function stepType (current, settings, cycle) {
   return Array.from(order, (_, step) => order[wrapIndex(from, step + 1, order.length)]).find((type) => type === 'empty' || settings[cycle.setting[type]])
 }
 
+/**
+ * @param {Cycle} cycle
+ * @param {Record<string, string>} valueOf
+ * @param {string[]} present
+ * @param {Record<string, boolean>} settings
+ */
 function planCycleClick (cycle, valueOf, present, settings) {
   if (!cycle.types.some((type) => settings[cycle.setting[type]])) return null
   const held = cycle.types.filter((type) => present.includes(valueOf[type]))
@@ -103,8 +111,13 @@ function planCycleClick (cycle, valueOf, present, settings) {
 }
 
 // `valueOf` maps each type of `cycle` to its pen value.
+/**
+ * @param {any} cell SudokuPad's cell.
+ * @param {Cycle} cycle
+ * @param {Record<string, string>} valueOf
+ */
 function marksOf (cell, cycle, valueOf) {
-  return { cell, values: Object.values(valueOf), plan: (present, settings) => planCycleClick(cycle, valueOf, present, settings) }
+  return { cell, values: Object.values(valueOf), plan: (/** @type {string[]} */ present, /** @type {Record<string, boolean>} */ settings) => planCycleClick(cycle, valueOf, present, settings) }
 }
 
 /**
@@ -184,6 +197,7 @@ export function isEdgeActs (acts) {
 }
 
 // SudokuPad's own cell click queues a `select` and then one or two toggles of its circle and cross.
+/** @param {Act[] | null} acts */
 function isCellActs (acts) {
   return acts !== null && acts.length >= 2 && acts[0].type === 'select' && acts.slice(1).every((act) => act.type === 'pen' && STOCK_CELL_VALUES.includes(act.arg))
 }
@@ -202,14 +216,14 @@ export function clickedMarks (acts) {
 
 /**
  * @param {string} kind
- * @param {any} cell
+ * @param {any} cell SudokuPad's cell.
  */
 export function cornerMarks (kind, cell) {
   const [x, circle] = CORNER_VALUES[kind]
   return marksOf(cell, CORNER_CYCLE, { x, circle })
 }
 
-/** @param {any} cell */
+/** @param {{ pen?: string[] }} cell */
 export function penValuesOf (cell) {
   return (cell.pen || []).map((valueColor) => valueColor[0])
 }
@@ -239,7 +253,7 @@ export function marksAtPoint (point, { grid, radius, takesCorner, stockActs }) {
 }
 
 /**
- * @param {any} cell
+ * @param {any} cell SudokuPad's cell.
  * @param {{ remove: string[], add: string | null }} plan
  */
 export function planActs (cell, plan) {

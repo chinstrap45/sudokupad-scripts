@@ -10,6 +10,7 @@ export const DIALOG_ID = `${CLASS_PREFIX}dialog`
 const DIALOG_STYLE_ID = `${DIALOG_ID}-style`
 export const NOTE_ATTRIBUTE = 'data-large-puzzle-note'
 const DIALOG_CSS = [`#${DIALOG_ID} p { margin: 6px 0; }`, ...rowRules(`#${DIALOG_ID}`, CLASS_PREFIX)].join('\n')
+/** @type {Record<string, string>} */
 const CORNER_LABELS = { 'bottom-left': 'Bottom left', 'bottom-right': 'Bottom right', 'top-left': 'Top left', 'top-right': 'Top right' }
 
 const SWITCHES = [SPEED_FIXES, MINIMAP]
@@ -67,7 +68,9 @@ export function createDialog ({ guard, script, dialogs, entry, saved, store, set
       })
     })
     if (!body) return
+    /** @param {string} name */
     const field = (name) => /** @type {HTMLInputElement} */ (body.querySelector(`[data-option="${name}"]`))
+    /** @param {string} name */
     const showDraft = (name) => {
       if (SWITCHES.includes(name)) field(name).checked = draft[name]
       else field(name).value = String(draft[name])
@@ -78,7 +81,7 @@ export function createDialog ({ guard, script, dialogs, entry, saved, store, set
     OPTION_ROWS.forEach((row) => {
       showDraft(row.name)
       // `input` fires at every step of a drag, `change` only when it is let go.
-      field(row.name).addEventListener(row.name === MINIMAP_SIZE ? 'input' : 'change', entry.bind((event) => {
+      field(row.name).addEventListener(row.name === MINIMAP_SIZE ? 'input' : 'change', entry.bind((/** @type {any} */ event) => {
         draft[row.name] = SWITCHES.includes(row.name) ? event.target.checked : row.name === MINIMAP_SIZE ? Number(event.target.value) : event.target.value
         showDraft(row.name)
       }))

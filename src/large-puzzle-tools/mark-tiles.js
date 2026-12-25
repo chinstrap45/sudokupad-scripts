@@ -69,6 +69,7 @@ export const kindOf = (element) => `${element.tagName}|${element.getAttribute('c
 /** @param {Element} mark */
 const signatureOf = (mark) => `${mark.getAttribute('x')}|${mark.getAttribute('y')}|${mark.getAttribute('class')}|${mark.getAttribute('style')}|${mark.getAttribute('data-count')}|${mark.getAttribute('data-val')}|${mark.innerHTML}`
 
+/** @param {Element} element */
 const styleText = (element) => {
   const computed = window.getComputedStyle(element)
   return COPIED_STYLES.map((name) => `${name}:${computed.getPropertyValue(name)}`).join(';')
@@ -107,7 +108,9 @@ export function createMarkTiles (guard, source) {
   let timer = 0
 
   const groupsOf = () => MARK_GROUPS.map((id) => source.board().querySelector(`#${id}`))
+  /** @param {any} node */
   const isMark = (node) => node.nodeType === 1 && groups.includes(node.parentNode)
+  /** @param {any} node */
   const markOf = (node) => {
     let at = node
     while (at && !isMark(at)) at = at.parentNode
@@ -222,6 +225,7 @@ export function createMarkTiles (guard, source) {
     Object.assign(tile.style, { left: `${origin.left + x * origin.unit}px`, top: `${origin.top + y * origin.unit}px`, width: `${width * origin.unit}px`, height: `${height * origin.unit}px` })
   }
 
+  /** @param {string} key */
   function tileFor (key) {
     let tile = tiles.get(key)
     if (tile) return tile
@@ -242,8 +246,16 @@ export function createMarkTiles (guard, source) {
     return tile
   }
 
+  /**
+   * @param {Element} tile
+   * @param {Element} mark
+   */
   const groupIn = (tile, mark) => /** @type {Element} */ (tile.querySelector(`[data-group="${/** @type {Element} */ (mark.parentNode).id}"]`))
 
+  /**
+   * @param {Element} tile
+   * @param {Element} mark
+   */
   const haloGroupIn = (tile, mark) => /** @type {Element} */ (tile.querySelector(`[data-halo="${/** @type {Element} */ (mark.parentNode).id}"]`))
 
   // The halo of a mark: its copy again, painted as the halo is; null when the halo has nothing for the mark's group.
@@ -288,12 +300,14 @@ export function createMarkTiles (guard, source) {
     }
   }
 
+  /** @param {Element} mark */
   function dropMark (mark) {
     copies.get(mark)?.copy.remove()
     copies.get(mark)?.halo?.remove()
     copies.delete(mark)
   }
 
+  /** @param {any[]} records what the MutationObserver reports of the board */
   function changed (records) {
     /** @type {Set<Element>} */
     const dirty = new Set()

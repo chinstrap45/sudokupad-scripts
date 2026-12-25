@@ -69,7 +69,7 @@ describe('the pen panel layout', { concurrency: false }, () => {
     }
   })
 
-  it('under the colors, after a 0.75rem gap, the line mode, line type and settings buttons are 4rem squares on the columns of keys 7, 8 and 9', async () => {
+  it('under the colors, after a 0.75rem gap, the line mode, page and settings buttons are 4rem squares on the columns of keys 7, 8 and 9', async () => {
     const [k7, k8, k9] = await Promise.all([7, 8, 9].map(key))
     const controls = await Promise.all(['.pen-tool-extras-mode', '.pen-tool-extras-page', '.pen-tool-extras-settings'].map(rect))
     controls.forEach((c, i) => {
@@ -145,11 +145,11 @@ describe('the pen panel layout', { concurrency: false }, () => {
     await checkInk('.pen-tool-extras-settings', 'settings')
   })
 
-  it('the line type icon is 34 px on its longest side and centred on its ink, for the icon of each page it turns to', async () => {
+  it('the page button icon is 34 px on its longest side and centred on its ink, for the icon of each page it turns to', async () => {
     const shown = []
     for (let n = 0; n < 3; n++) {
       shown.push(await p.locator('.pen-tool-extras-page [data-page-sample]').getAttribute('data-page-sample'))
-      await checkInk('.pen-tool-extras-page', `line type icon showing page ${shown[n]}`)
+      await checkInk('.pen-tool-extras-page', `page button icon showing page ${shown[n]}`)
       await p.locator('.pen-tool-extras-page').click()
     }
     assert.deepEqual([...shown].sort(), ['1', '2', '3'])

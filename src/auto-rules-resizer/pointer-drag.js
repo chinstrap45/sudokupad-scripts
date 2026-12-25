@@ -24,6 +24,7 @@ function watchCornerDrag (corner, win, onMove, onActive, onEnd = () => {}) {
     let y = e.clientY
     let inDeadZone = true
     let moved = false
+    /** @param {boolean} committed */
     const finish = (committed) => {
       dragging = false
       stop()
@@ -32,6 +33,7 @@ function watchCornerDrag (corner, win, onMove, onActive, onEnd = () => {}) {
       onActive(false)
       onEnd(committed)
     }
+    /** @param {KeyboardEvent} k */
     const escape = (k) => {
       if (k.key !== 'Escape') return
       k.preventDefault()
@@ -73,7 +75,9 @@ const DRIFT_PX = 8
  */
 function watchFontHold (button, win, onStep, onEnd, atEnd) {
   let holding = false
+  /** @type {ReturnType<typeof setTimeout> | null} */
   let wait = null
+  /** @type {ReturnType<typeof setInterval> | null} */
   let every = null
   button.addEventListener('pointerdown', (e) => {
     if (e.button !== PRIMARY_BUTTON || holding || atEnd()) return

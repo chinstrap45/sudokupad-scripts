@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Auto Rules Resizer
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.7.147
+// @version      0.7.149
 // @author       ChinStrap
 // @description  Makes room for a puzzle's rules in landscape before it shrinks their text. You can also resize them by hand.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/auto-rules-resizer.html
@@ -476,7 +476,8 @@ ${stack}`;
         // that sends nothing (`stock.sudokupad(fn, false)`) leaves the original to run.
         wrap(owner, method, body) {
           const original = owner[method];
-          owner[method] = function(...args) {
+          owner[method] = /** @param {any[]} args SudokuPad's own arguments, passed on whole */
+          function(...args) {
             if (feature.off) return original.apply(this, args);
             let reached = false;
             let result;
@@ -1445,7 +1446,10 @@ ${stack}`;
   var LIMITS = [
     { name: "maxWidth", key: "AutoRulesResizer_maxWidth", floor: RULES_MIN.width, label: "Max auto width", hint: `The widest the automatic fit makes the rules, ${RULES_MIN.width} px or more.`, inputId: `${ID}-max-width` },
     { name: "maxHeight", key: "AutoRulesResizer_maxHeight", floor: RULES_MIN.height, label: "Max auto height", hint: `The tallest the automatic fit makes the rules, ${RULES_MIN.height} px or more.`, inputId: `${ID}-max-height` }
-  ].map((limit) => ({ ...limit, fallback: null, read: savedLimit(limit.floor), envelope: { load: loadEnveloped, save: saveEnveloped } }));
+  ].map((limit) => ({ ...limit, fallback: (
+    /** @type {number | null} */
+    null
+  ), read: savedLimit(limit.floor), envelope: { load: loadEnveloped, save: saveEnveloped } }));
   var noLimits = () => tableDefaults(LIMITS);
   var readLimits = (store) => readTable(LIMITS, store);
   var saveLimits = (store, limits) => saveTable(store, LIMITS, limits);
@@ -1478,7 +1482,11 @@ ${stack}`;
   }
   var FIT_STYLES = ["overflowWrap", "width", "maxWidth", "boxSizing", "fontSize", "maxHeight", "minHeight", "overflowY", "hyphens", "paddingTop", "paddingBottom", "borderTop", "borderBottom"];
   function holdPadding(rules, padding) {
-    for (const side of ["Top", "Bottom"]) {
+    for (
+      const side of
+      /** @type {('Top' | 'Bottom')[]} */
+      ["Top", "Bottom"]
+    ) {
       if (!(padding[side] > 0)) continue;
       rules.style[`border${side}`] = `${padding[side]}px solid transparent`;
       rules.style[`padding${side}`] = "0px";
@@ -1839,11 +1847,28 @@ ${stack}`;
   }
   function placeControls(rules) {
     const r = rules.getBoundingClientRect();
-    const bar = document.getElementById(FONT_BAR_ID);
+    const bar = (
+      /** @type {HTMLElement} */
+      document.getElementById(FONT_BAR_ID)
+    );
     const copyIcon = document.querySelector(COPY_ICON);
     place(bar, r.left + (copyIcon ? copyIcon.getBoundingClientRect().width : 0), r.top, bar.offsetWidth, bar.offsetHeight);
-    place(document.getElementById(cornerId("ur")), r.right - CORNER_PX, r.top, CORNER_PX, CORNER_PX);
-    place(document.getElementById(cornerId("dl")), r.left, r.bottom - CORNER_PX, CORNER_PX, CORNER_PX);
+    place(
+      /** @type {HTMLElement} */
+      document.getElementById(cornerId("ur")),
+      r.right - CORNER_PX,
+      r.top,
+      CORNER_PX,
+      CORNER_PX
+    );
+    place(
+      /** @type {HTMLElement} */
+      document.getElementById(cornerId("dl")),
+      r.left,
+      r.bottom - CORNER_PX,
+      CORNER_PX,
+      CORNER_PX
+    );
   }
   function showControls(on) {
     document.body.classList.toggle(SHOWN_CLASS, on);
@@ -1955,7 +1980,7 @@ ${stack}`;
           /** @type {HTMLInputElement} */
           document.getElementById(inputId)
         );
-        box.value = px ?? "";
+        box.value = String(px ?? "");
         clearRefusal(box);
       };
       const body = showSettingsDialog(dialogs, {
@@ -2015,12 +2040,14 @@ ${stack}`;
     if (node.nodeType === window.Node.TEXT_NODE) {
       const range = document.createRange();
       range.setStart(node, offset);
-      range.setEnd(node, offset < node.length ? offset + 1 : offset);
+      range.setEnd(node, offset < /** @type {Text} */
+      node.length ? offset + 1 : offset);
       box = range.getBoundingClientRect();
     } else {
       const child = node.childNodes[offset];
       if (child?.nodeType !== window.Node.ELEMENT_NODE) return null;
-      box = child.getBoundingClientRect();
+      box = /** @type {Element} */
+      child.getBoundingClientRect();
     }
     return box.height > 0 ? box.top : null;
   }
@@ -2201,7 +2228,7 @@ ${stack}`;
   }
 
   // src/auto-rules-resizer/auto-rules-resizer.js
-  var VERSION = "0.7.147";
+  var VERSION = "0.7.149";
   var SCRIPT_ID = "auto-rules-resizer";
   var SCRIPT_NAME = "Auto Rules Resizer";
   var FEATURES = {

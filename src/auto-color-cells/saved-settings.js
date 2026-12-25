@@ -12,7 +12,9 @@ const MODE_WORD_KEY = 'ColorByDigit_mode'
 const AUTO_KEY = 'ColorByDigit_auto'
 export const DEFAULT_MODE = { on: false }
 // The old modes: Cell and Both colored the cells, so they read as on; Digit and Off did not.
+/** @type {Record<string, Mode>} */
 const MODE_FROM_WORD = { cell: { on: true }, both: { on: true }, digit: { on: false }, off: { on: false } }
+/** @type {Record<string, string>} */
 export const MODE_NAMES = { on: 'On', off: 'Off' }
 
 /** @param {Mode} current */
@@ -20,6 +22,7 @@ export const modeWord = (current) => (current.on ? 'on' : 'off')
 /** @param {Mode} current */
 export const pressedMode = (current) => ({ on: !current.on })
 // The old ticks, `{ on, cell, digit }` with a box ticked: on only while it colored cells.
+/** @param {any} data */
 const isOldTicks = (data) => [data.on, data.cell, data.digit].every((b) => typeof b === 'boolean') && (data.cell || data.digit)
 /** @param {any} data */
 export const savedMode = (data) => {
@@ -28,7 +31,9 @@ export const savedMode = (data) => {
   return isOldTicks(data) ? { on: data.on && data.cell } : undefined
 }
 // Whether `data` is saved in the mode's own shape, so the load need not save it again.
+/** @param {any} data */
 const isOnOffMode = (data) => isPlainObject(data) && typeof data.on === 'boolean' && Object.keys(data).length === 1
+/** @param {unknown} auto */
 const modeFromAuto = (auto) => (typeof auto === 'boolean' ? (auto ? 'cell' : 'off') : undefined)
 // The old mode word, else auto mode's on/off. With neither, an install with saved profiles or groups stays on, and one without takes the default.
 // Digit colors saved off (`useDigitColors: false`) unticked Digit, which leaves the same on or off, so they are not read.
@@ -73,6 +78,7 @@ export function savesOldMode (store) {
 const hasSavedProfilesOrGroups = (store) => store.getData(PROFILES_KEY) != null || store.getData(LEGACY_GROUPS_KEY) != null
 /** @param {Pick<Store, 'getData'>} store */
 export const storedMode = (store) => startingMode(store.getData(MODE_KEY), store.getData(MODE_WORD_KEY), store.getData(AUTO_KEY), { hasProfilesOrGroups: hasSavedProfilesOrGroups(store) })
+/** @param {Store} store */
 const withLegacyMode = (store) => /** @type {Store} */ ({ getData: (key) => (key === MODE_KEY ? storedMode(store) : store.getData(key)) })
 // An added-preload mark is copied only when set: an unset one pasted as false would remove the target's mark, and addPreloadsOnce would add back preloads the user deleted.
 /** @param {Store} store */

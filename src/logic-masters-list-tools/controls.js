@@ -4,8 +4,8 @@ import { OBSERVATION_LIST, ORIGIN, PORTAL, PUZZLE_PAGE, ignoreUrl, isObservation
 import { OPENED_KEY, goToRandom, request, unobserveSolved } from './requests.js'
 import { addList, allLists, defaultList, moveList, removeList, renameList, savedAs, setDefault } from './lists.js'
 
-export const UNOBSERVE_LABEL = 'Unobserve all solveds'
-export const ADD_LABEL = '+ Add this search'
+const UNOBSERVE_LABEL = 'Unobserve all solveds'
+const ADD_LABEL = '+ Add this search'
 const DIALOG_TITLE = 'Manage lists'
 
 // The site's own button and box look (/css/base.css) on the script's classes only, so nothing of the site's is restyled: lm-lt-* carry the look, lm-list-tools-* say which control an element is, and layout is set on the element.
@@ -29,12 +29,24 @@ const CSS = `
   .lm-lt-button.lm-lt-primary:hover:not(:disabled) { background: #2a4596; }
 `
 
+/**
+ * @template {keyof HTMLElementTagNameMap} T
+ * @param {T} tag
+ * @param {Partial<HTMLElementTagNameMap[T]>} [properties]
+ * @param {(Node | string)[]} children
+ * @returns {HTMLElementTagNameMap[T]}
+ */
 function element (tag, properties = {}, ...children) {
   const made = Object.assign(document.createElement(tag), properties)
   made.append(...children)
   return made
 }
 
+/**
+ * @param {string} label
+ * @param {string} [id]
+ * @param {string} [extra] more classes
+ */
 function makeButton (label, id, extra = '') {
   const button = element('button', { type: 'button', textContent: label, className: `lm-lt-button ${extra}`.trim() })
   if (id) button.id = id
@@ -42,8 +54,14 @@ function makeButton (label, id, extra = '') {
 }
 
 // A pick started from the menu is at work while its entry is disabled: the menu is not rebuilt under it, which would lose its status and let a second run start beside the first.
+/** @param {HTMLElement} menu */
 const menuBusy = (menu) => Boolean(menu.querySelector('.lm-list-tools-random:disabled'))
 
+/**
+ * @param {HTMLButtonElement} button
+ * @param {string} label
+ * @param {(report: (text: string) => void) => Promise<string | undefined>} work
+ */
 async function withStatus (button, label, work) {
   button.disabled = true
   let shown
@@ -74,6 +92,11 @@ function searchOnPage () {
   return url.pathname + url.search
 }
 
+/**
+ * @param {HTMLButtonElement} button
+ * @param {string} label
+ * @param {string} url
+ */
 const runRandom = (button, label, url) => withStatus(button, label, () => goToRandom(url, null, null))
 
 const mainLabel = (list = readLists().current) => `Random: ${list.name}`
@@ -83,9 +106,14 @@ function relabelMain () {
   if (main && !main.disabled) main.textContent = mainLabel()
 }
 
+/** @param {HTMLElement} menu */
 function addSlot (menu) {
   const slot = element('div', { className: 'lm-list-tools-add' })
   slot.style.cssText = 'display: flex; flex-direction: column; gap: 4px;'
+  /**
+   * @param {string} label
+   * @param {string} [hint]
+   */
   const disabled = (label, hint) => {
     const button = makeButton(label)
     button.disabled = true
@@ -126,6 +154,7 @@ function addSlot (menu) {
   return slot
 }
 
+/** @param {HTMLElement} menu */
 function fillMenu (menu) {
   const { lists, current, unreadable } = readLists()
   menu.replaceChildren(element('h3', { className: 'lm-lt-title', textContent: 'Random from' }))
@@ -159,13 +188,18 @@ function fillMenu (menu) {
   menu.append(element('div', { className: 'lm-lt-separator' }), addSlot(menu), manage)
 }
 
+/** @param {HTMLElement} menu */
 const menuItems = (menu) => /** @type {HTMLButtonElement[]} */ ([...menu.querySelectorAll('button:not(:disabled)')])
 
 // Up and Down only, as the menu is one column; in the name field they stay the field's.
+/**
+ * @param {KeyboardEvent} event
+ * @param {HTMLElement} menu
+ */
 function moveFocus (event, menu) {
-  const step = { ArrowDown: 1, ArrowUp: -1 }[event.key]
+  const step = /** @type {Record<string, number>} */ ({ ArrowDown: 1, ArrowUp: -1 })[event.key]
   const items = menuItems(menu)
-  const at = items.indexOf(event.target)
+  const at = items.indexOf(/** @type {HTMLButtonElement} */ (event.target))
   if (!step || at < 0) return
   event.preventDefault() // the page would scroll
   items[wrapIndex(at, step, items.length)].focus()
@@ -182,6 +216,7 @@ function openManageDialog () {
   // Every change reads the saved lists afresh, so one made in another tab is kept.
   let closing = false // a close is under way (Done pressed, Escape, a click on the backdrop): the blur it causes saves a name being typed
   let renameRefused = false // that name was refused: its error is on show, and the next close leaves it standing once
+  /** @param {() => unknown} change */
   const attempt = (change) => {
     failure.textContent = ''
     renameRefused = false
@@ -208,6 +243,12 @@ function openManageDialog () {
         name.value = list.name
         renameRefused = closing
       })
+      /**
+       * @param {string} label
+       * @param {string} title
+       * @param {boolean} off
+       * @param {() => unknown} change
+       */
       const act = (label, title, off, change) => {
         const button = makeButton(label)
         button.title = title
@@ -278,6 +319,7 @@ function openManageDialog () {
   done.addEventListener('mousedown', () => { closing = true }) // the press moves the focus off a name before the click closes
   done.addEventListener('click', close)
   // A click on the backdrop (the dialog's own area outside its box), and not the end of a text selection dragged out of the box.
+  /** @param {MouseEvent} event */
   const outside = (event) => {
     const { left, right, top, bottom } = box.getBoundingClientRect()
     return event.target === box && (event.clientX < left || event.clientX > right || event.clientY < top || event.clientY > bottom)
@@ -292,6 +334,7 @@ function openManageDialog () {
   box.focus()
 }
 
+/** @param {HTMLElement} split */
 function withUnobserveBeside (split) {
   const row = element('div', { className: 'lm-lt-row' }, split)
   if (!isObservationPage(location)) return row
@@ -323,6 +366,7 @@ export function addCornerMenu () {
   split.style.cssText = 'display: flex; border-radius: 5px;'
 
   // The inline display overrides the hidden attribute, so both are set.
+  /** @param {boolean | 'until-found'} open what `menu.hidden` can hold: the menu is shown when it is falsy */
   const show = (open) => {
     menu.hidden = !open
     menu.style.display = open ? 'flex' : 'none'
@@ -357,6 +401,11 @@ export function addCornerMenu () {
   return corner
 }
 
+/**
+ * @param {HTMLElement} corner
+ * @param {{ url: string, id: string }} opened the pick this puzzle came from
+ * @param {string} id
+ */
 export function addPuzzleButtons (corner, opened, id) {
   const next = makeButton('Next', 'lm-list-tools-next', 'lm-lt-shadow')
   next.addEventListener('click', () => withStatus(next, 'Next', () => goToRandom(opened.url, id, null)))

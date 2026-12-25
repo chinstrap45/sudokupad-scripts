@@ -14,6 +14,8 @@ import { activeGroups, cellProfile, setActive } from './profiles.js'
 import { modeWord, pressedMode } from './saved-settings.js'
 
 /** @typedef {import('./types.js').Chip} Chip */
+/** @typedef {import('./types.js').Session} Session */
+/** @typedef {import('./types.js').App} App */
 
 export const BOTTOM_ROW_STYLE_ID = 'color-by-digit-row'
 
@@ -37,9 +39,11 @@ export const BUTTON_CSS = [
 export const BUTTON_STYLE_ID = 'color-by-digit-button'
 
 // The button switches the cell coloring, so it is off when that is.
+/** @param {Pick<Session, 'guard' | 'coloring'>} session */
 const buttonOffNote = ({ guard, coloring }) => guard.offNote([coloring])
 
 // SudokuPad gives the button the title it was added with and no aria-label.
+/** @param {Session} session */
 export function labelButton (session) {
   const button = /** @type {HTMLElement | null} */ (document.querySelector(BUTTON))
   if (!button) return
@@ -51,6 +55,7 @@ export function labelButton (session) {
 }
 
 // The palette can change after the button was drawn, so the icon is redrawn.
+/** @param {Session} session */
 export function redraw (session) {
   session.modeButton.run(() => {
     const icon = document.querySelector(`${BUTTON} .icon`)
@@ -60,13 +65,17 @@ export function redraw (session) {
 }
 
 // The menu after a pick, fading out: no longer the open menu, so a click on the arrow or the button opens a new one.
+/** @type {HTMLElement | null} */
 let leavingMenu = null
+/** @type {ReturnType<typeof setTimeout> | null} */
 let menuTimer = null
+/** @type {ReturnType<typeof arrowMenu> | null} */
 let buttonMenu = null
 
 export const redrawMenu = () => buttonMenu?.redraw()
 
 // An open menu shows the profile in force after an Undo or Redo that moved it.
+/** @param {Session} session */
 export function followMode (session) {
   session.onModeShown(() => {
     redraw(session)
@@ -86,6 +95,7 @@ export const closeMenu = () => {
 }
 
 const MENU_BLINK_MS = 60
+/** @param {HTMLElement} pickedRow */
 function fadeMenu (pickedRow) {
   if (!buttonMenu?.isOpen() || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return closeMenu()
   dropLeavingMenu()
@@ -98,6 +108,12 @@ function fadeMenu (pickedRow) {
   }, MENU_BLINK_MS)
 }
 
+/**
+ * @param {Session} session
+ * @param {App} app
+ * @param {number} index
+ * @param {HTMLElement} pickedRow
+ */
 function switchProfile (session, app, index, pickedRow) {
   const { loadState, saveState } = session
   const state = loadState()
@@ -109,6 +125,11 @@ function switchProfile (session, app, index, pickedRow) {
   redraw(session)
 }
 
+/**
+ * @param {Session} session
+ * @param {App} app
+ * @param {() => void} openEditor
+ */
 export function listenForButton (session, app, openEditor) {
   const { modeButton, editor, loadState } = session
   buttonMenu = arrowMenu({

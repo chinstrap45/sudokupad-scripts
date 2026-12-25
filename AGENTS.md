@@ -18,9 +18,6 @@ one file (the **A script built from `src/`** bullet), and shared code lives in `
   it is Auto Color Cells' handover, frozen at 0.28.1 (`docs/adr/0012-color-by-digit-hands-over-to-auto-color-cells.md`), and a change to Auto Color Cells never touches it; `test/auto-color-cells-handover.test.js` fails when its bytes change (#1620).
 - **Module formats**: CommonJS at the root and in `test/` (`require`, `.js`); ES modules in `src/` (`import` and `export`, `.js`, with `src/package.json` saying `"type": "module"`) and in `lib/` (`import` and `export`, `.js`, with `lib/package.json` saying `"type": "module"`; its `*.test.js` are ES modules too) and in `live/` (`.mjs`), and a `test/` file that reads `live/` as one (`.mjs`). A `test/` file reads a `lib/` module with `require('../lib/<name>.js')`, setting the page globals it reads (`Framework`, `document`) on `globalThis` first (#1700, ADR 0013).
 - **The fuzz**: before you run or change the fuzz, read `live/README.md` § The fuzz run.
-- **The PR fuzz smoke** (`.github/workflows/fuzz-pr.yml`) runs `npm run test:fuzz:smoke` on a pull request that changes the fuzz harness or
-  what it runs on; it hunts for no bug (the nightly does). It is advisory, not a required check (the `Advisory checks` line of
-  § End-to-end seam): read a red one, do not wait on it to merge (`live/README.md` § The pull-request fuzz smoke, which lists the paths).
 - **The dev-push gate** (`hooks/pre-push-main-gate.sh`, #1328, #1531): a push to `dev` runs `npm test` and `npm run lint` first and is refused on a red one; `sh hooks/install.sh` installs it, and the script's header has the rest.
 - **The daily watch**: `.github/workflows/watch.yml` runs `npm run watch:live`, the full live suite, on `dev` every night at 06:17
   UTC on GitHub Actions (and by hand through `workflow_dispatch`), in Chromium and, in a second job (`watch-firefox`), in Firefox;
@@ -54,7 +51,7 @@ one file (the **A script built from `src/`** bullet), and shared code lives in `
   (`docs/agents/site.md`). `live/puzzle-megapack/` and `live/tampermonkey/megapack.tampermonkey.mjs` test it.
 - **Shared code**: `lib/*.test.js` tests each module. After editing `lib/<name>.js`, run `npm run build`, which rebuilds each script that imports it and
   raises its version; `test/build.test.js` fails until you do. The parameters of a `lib/` function and of a function a script exports carry JSDoc
-  types; the types modules share are in `types/lib.d.ts`, and SudokuPad's globals in `types/sudokupad.d.ts`, which lists each
+  types, which `npm run lint` enforces (`noImplicitAny`, #1991); the types modules share are in `types/lib.d.ts`, and SudokuPad's globals in `types/sudokupad.d.ts`, which lists each
   member of `Framework` and of its app that is read (#1409).
 - **The changelog** is one short list of big changes, `changelog-history.json`, that only a promotion adds to (Chris, 2026-12-24, #1994):
   a pull request never does.
@@ -112,7 +109,6 @@ Before you write or review code: read `CODING_STANDARDS.md`.
 - **Narrowed**: `npm test && npm run lint && npm run test:live:changed -- --changed origin/dev`
 - **Listing**: `node live/run-live.mjs --list --changed origin/dev`
 - **Slice**: `npm test && npm run lint && npm run test:live:changed -- --changed origin/dev`
-- **Advisory checks**: `fuzz`
 - **The per-change run** is the `Narrowed` line: `npm test`, lint, then the live files the diff itself adds or edits. GitHub runs
   every live file on the pull request (`live/README.md` § The live gate): merge only on a green `test` check.
 - **Blind to**: real SudokuPad: the `Framework` calls, rendering, undo. `npm run test:live` (every `live/**/*.live.mjs`)
@@ -122,15 +118,13 @@ Before you write or review code: read `CODING_STANDARDS.md`.
 - **Concurrency**: `npm test` and `npm run test:live:files` (so `npm run test:live` too) run at most 4 test files at once (`node-test.js`, #1090), not one per core.
   `TESTS_JOBS=<k>` sets the width instead; a worker sets it only after recording the parallel job (`implement/SKILL.md` § Control). A value that is not a whole number of 1 or more stops the run with exit 2.
 - Before you run `npm run test:live` or `npm run test:tampermonkey`: read `live/README.md` (§ The Tampermonkey test for the
-  second); neither is in `npm test` or `land.testcmd`.
+  second); neither is in `npm test`.
 - **Each check runs once** (Chris, 2026-11-28; caneff/agent-skills#2066): the worker runs it before "PR up", and the merge reruns
   nothing that report names by its command, with a pass count and no failure, at the PR's head, while the base is in that head. A
   moved base or a run the report does not name is run at the merge. The controller names each run it skipped in a PR comment.
   GitHub's `test` check (`npm test`, lint and every live file in Chromium) must be green on every PR.
 - Extra run: a change to a `// ==UserScript==` header line other than `@version`, or a new script, also runs `npm run test:tampermonkey`. A raised
   `@version` alone does not: every script change raises it, and the nightly watch covers a new Tampermonkey.
-- **The fuzz smoke is no gate**: GitHub's run of it (the **The PR fuzz smoke** bullet) is advisory. Read its result on the PR when it is
-  there; nobody waits on it or starts it on the shared box for a merge.
 - **A slice of a spec** (a PR into `spec-<n>`, which nobody installs from) runs the `Slice` line, with `--changed` at its spec branch, and no extra run.
   The spec's integration PR into `dev` is an ordinary change: the lines above apply to it once, against `origin/dev`.
 - When your change alters behavior on purpose, first change the live tests that check the old behavior, then run them: a
@@ -138,7 +132,7 @@ Before you write or review code: read `CODING_STANDARDS.md`.
 - A PR names as owed only what `live/README.md` § The Tampermonkey test says the test does not cover. `crackingthecryptic.com` only redirects to
   SudokuPad now, so no PR, ticket or report names it as owed (Chris, 2026-11-07).
 
-`npm run lint` runs after the tests in `land.testcmd` and in CI: run it before you hand off a change. It is StandardJS (excluding
+`npm run lint` runs in CI (the `test` job) and in the dev-push gate, and the Narrowed line does not run it: run it before you hand off a change. It is StandardJS (excluding
 `docs/research/`), then `npm run typecheck`; `typecheck.js`'s header explains its two `tsc` passes. Both packages come from `npm ci`,
 run once, in the primary checkout: a worktree under `.claude/worktrees/` finds that copy by itself (one placed elsewhere does not). Install in a
 worktree only when its branch changes `package-lock.json`.

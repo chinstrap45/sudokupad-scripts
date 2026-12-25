@@ -1,4 +1,4 @@
-// What the fuzz loads, for the nightly (to skip a night on which none of it changed) and test/workflows.test.js (to hold `fuzz-pr.yml`'s paths to it).
+// What the fuzz loads, for the nightly (to skip a night on which none of it changed).
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
 import { posix } from 'node:path'
 import { fileURLToPath } from 'node:url'

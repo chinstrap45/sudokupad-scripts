@@ -7,7 +7,7 @@ import { clickCell, emptyCell, finishNote, pickTool, TEXTS, texts } from './boar
 import { drawDiagonalLine, fillWithPenLines, noteMover, NOTE_COUNT, plantCrowdedNotes, RESULT_WAIT_MS } from './crowded-board.mjs'
 import { gotoPuzzle, newPage, PICTURE_CONTEXT, startPuzzle } from './page.mjs'
 import { penDrawnCount } from './pen.mjs'
-import { COLOR_BY_DIGIT_BUTTON, seedColorByDigitOn, SCRIPTS } from './scripts.mjs'
+import { AUTO_COLOR_CELLS_BUTTON, seedAutoColorCellsOn, SCRIPTS } from './scripts.mjs'
 import { installAtIdle, scriptSource } from './session.mjs'
 
 export const METRICS = [
@@ -16,7 +16,7 @@ export const METRICS = [
   'pen-line-full-board',
   'note-move-200-notes',
   'undo-full-board',
-  'color-by-digit-digit'
+  'auto-color-cells-digit'
 ]
 
 const DEFAULT_RUNS = 5
@@ -66,7 +66,7 @@ async function runOnce (browser) {
   const context = await browser.newContext(PICTURE_CONTEXT)
   try {
     const { p, errors } = await newPage(context)
-    await seedColorByDigitOn(p)
+    await seedAutoColorCellsOn(p)
     await installAtIdle(p, scripts.map((script) => script.file))
     await gotoPuzzle(p)
     const times = {}
@@ -88,7 +88,7 @@ async function runOnce (browser) {
     await p.evaluate(() => Framework.saveSettings())
     await p.reload({ waitUntil: 'load' })
     await startPuzzle(p)
-    await p.locator(COLOR_BY_DIGIT_BUTTON).waitFor({ state: 'visible' })
+    await p.locator(AUTO_COLOR_CELLS_BUTTON).waitFor({ state: 'visible' })
     await pickTool(p, 'textanywhere')
     if ((await texts(p)).length !== NOTE_COUNT) throw new Error(`${NOTE_COUNT} notes are not drawn`)
     await pickTool(p, 'pen')
@@ -108,7 +108,7 @@ async function runOnce (browser) {
     const [row, col] = await emptyCell(p)
     await clickCell(p, row, col)
     if (await p.evaluate(cellColored(row, col))) throw new Error('the empty cell is colored before a digit is entered')
-    times['color-by-digit-digit'] = await timed(p, () => p.keyboard.press('5'), cellColored(row, col))
+    times['auto-color-cells-digit'] = await timed(p, () => p.keyboard.press('5'), cellColored(row, col))
 
     if (errors.length) throw new Error(`the page raised errors: ${errors.join('; ')}`)
     return times

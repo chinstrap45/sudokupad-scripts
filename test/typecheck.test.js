@@ -13,8 +13,11 @@ const SOURCE = 'src/pen-tool-extras/pen-tool-extras.js'
 const WRONG_LIB_ARGUMENT = "wrapIndex('one', 1, 3)\n"
 // Wrong only where types/tools/ is not read, so only the check of lib/ and the scripts sees it.
 const WRONG_DOM_ARGUMENT = "document.body.setAttribute('data-planted', 1)\n"
+// An input with no type, which `noImplicitAny` in tsconfig.json refuses.
+const UNTYPED_INPUT = 'export const planted = (value) => value\n'
 
-function lintCopy (plants, script = 'lint') {
+// `script` is the npm script to run in the copy: `typecheck` alone, or `lint` when the case is about `npm run lint` itself.
+function lintCopy (plants, script) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'typecheck-'))
   try {
     const files = execFileSync('git', ['ls-files', '-z', '--cached', '--others', '--exclude-standard'], { cwd: ROOT, encoding: 'utf8' })
@@ -46,7 +49,7 @@ describe('the type check in npm run lint (#1368)', () => {
   it('passes over the tree, reading not the frozen color-by-digit.user.js', () => {
     const { status, output } = lintCopy({
       'color-by-digit.user.js': append("Math.abs('one')\n")
-    })
+    }, 'typecheck')
     assert.equal(status, 0, output)
   })
 
@@ -57,7 +60,7 @@ describe('the type check in npm run lint (#1368)', () => {
   })
 
   it('fails on a wrong argument to a lib export, which the linter alone accepts', () => {
-    assertWrongArgument(lintCopy({ 'lib/basics.js': append(WRONG_LIB_ARGUMENT) }), 'lib/basics.js')
+    assertWrongArgument(lintCopy({ 'lib/basics.js': append(WRONG_LIB_ARGUMENT) }, 'lint'), 'lib/basics.js')
   })
 
   it('checks lib/ and the scripts without the types only live/ and test/ have, naming the line', () => {
@@ -68,9 +71,21 @@ describe('the type check in npm run lint (#1368)', () => {
         line = text.split('\n').length
         return text + WRONG_DOM_ARGUMENT
       }
-    })
+    }, 'typecheck')
     assertWrongArgument(result, 'lib/basics.js')
     assertWrongArgument(result, SOURCE, line)
+  })
+
+  it('fails on a lib function input with no type, naming the line (#1986)', () => {
+    const { status, output } = lintCopy({ 'lib/basics.js': append(UNTYPED_INPUT) }, 'typecheck')
+    assert.notEqual(status, 0, output)
+    assert.match(output, /^lib\/basics\.js\(\d+,\d+\): error TS7006/m)
+  })
+
+  it('fails on a src/ function input with no type (#1991)', () => {
+    const { status, output } = lintCopy({ [SOURCE]: append(UNTYPED_INPUT) }, 'typecheck')
+    assert.notEqual(status, 0, output)
+    assert.match(output, new RegExp(`^${SOURCE.replaceAll('.', '\\.')}\\(\\d+,\\d+\\): error TS7006`, 'm'))
   })
 
   it('fails on a lib name a src/ module uses without importing it', () => {
@@ -86,7 +101,7 @@ describe('the type check in npm run lint (#1368)', () => {
       // Imported where it is used: StandardJS refuses an `import` line below a module's body.
       'live/settle.mjs': append("\n;(await import('node:path')).join(1)\n"),
       'test/unit-start.js': append("\nrequire('node:path').join(1)\n")
-    })
+    }, 'typecheck')
     assertWrongArgument(result, 'live/settle.mjs')
     assertWrongArgument(result, 'test/unit-start.js')
   })
@@ -95,7 +110,7 @@ describe('the type check in npm run lint (#1368)', () => {
     const result = lintCopy({
       'lib/bottom-row.js': (text) => text.replace('app.refreshControls()', 'app.refreshControl()'),
       'lib/settings-dialog.js': (text) => text.replace('framework.closeDialog()', 'framework.closeDialg()')
-    })
+    }, 'typecheck')
     assert.notEqual(result.status, 0, result.output)
     for (const file of ['bottom-row', 'settings-dialog']) assert.match(result.output, new RegExp(`^lib/${file}\\.js\\(\\d+,\\d+\\): error TS2551`, 'm'))
   })

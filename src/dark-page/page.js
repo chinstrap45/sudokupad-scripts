@@ -52,6 +52,7 @@ export function runPage (guard, script) {
   // Save and Copy go through the store of the feature that reads the color at startup (lib/settings-dialog.js).
   const savedColorStore = guard.storeFor(savedPageColor)
 
+  /** @param {string} color */
   function saveColor (color) {
     saveTable(savedColorStore, SETTING_ROWS, { color })
     pageColor = color
@@ -66,7 +67,7 @@ export function runPage (guard, script) {
     entry: settingsEntry,
     feature: savedPageColor,
     store: savedColorStore,
-    page: { color: () => pageColor, show: (color) => { style.textContent = buildCss(color) }, save: saveColor }
+    page: { color: () => pageColor, show: (/** @type {string} */ color) => { style.textContent = buildCss(color) }, save: saveColor }
   })
 
   // At DOMContentLoaded Framework exists (before the app is ready). What it reads is the saved color, and the early

@@ -89,4 +89,4 @@ if (require.main === module) {
   })()
 }
 
-module.exports = { BUNDLE, buildOrder, render, build, problemWith, withoutVersions, RUN }
+module.exports = { BUNDLE, buildOrder, render, build, problemWith, RUN }

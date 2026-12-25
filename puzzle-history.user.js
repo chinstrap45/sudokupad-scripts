@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Puzzle History
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.1.95
+// @version      0.1.98
 // @author       ChinStrap
 // @description  A list of the puzzles you have played, with a picture of each board. It keeps a backup of your progress and can restore it when it is lost.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/puzzle-history.html
@@ -467,7 +467,8 @@ ${stack}`;
         // that sends nothing (`stock.sudokupad(fn, false)`) leaves the original to run.
         wrap(owner, method, body) {
           const original = owner[method];
-          owner[method] = function(...args) {
+          owner[method] = /** @param {any[]} args SudokuPad's own arguments, passed on whole */
+          function(...args) {
             if (feature.off) return original.apply(this, args);
             let reached = false;
             let result;
@@ -1425,7 +1426,7 @@ ${stack}`;
     return !older && (tab === "Recent" || state === tab);
   }
   var tabCounts = (rows, now) => (
-    /** @type {any} */
+    /** @type {Record<typeof TABS[number], number>} */
     Object.fromEntries(TABS.map((tab) => [tab, rows.filter((row) => isInTab(row, tab, now)).length]))
   );
   var ORDERS = {
@@ -1548,7 +1549,9 @@ ${stack}`;
   }, LIMIT_BYTES);
   var refused = /* @__PURE__ */ new Map();
   var gmStore = {
+    /** @param {string} key */
     getData: (key) => GM_getValue(key, null),
+    /** @param {string} key @param {unknown} value */
     setData: (key, value) => {
       if (budget.write(key, value)) refused.delete(key);
       else refused.set(key, value);
@@ -1780,7 +1783,7 @@ ${stack}`;
   var PREFIX = "puzzle-history-";
   var BODY_ID = `${PREFIX}dialog`;
   var FIND_ROLE = `${PREFIX}find`;
-  var FULL_LINE = "New progress is no longer being backed up: Puzzle History is full. Remove old puzzles in Puzzle History.";
+  var FULL_LINE = "New progress is no longer being backed up: Puzzle History is full. Save older puzzles to a file, then remove them in Puzzle History.";
   var warnLine = (bytes) => `Puzzle History holds ${Math.round(bytes / 1e6)} MB. All your Tampermonkey scripts share about 64 MB in Chrome, and past it none of them runs: save older puzzles to a file, then remove them.`;
   var inBody = (selector) => `#${BODY_ID} ${selector}`;
   var STARS = { rated: ["#cc3333", "#cccccc"], estimated: ["#418aaf", "#b3d3e4"] };
@@ -2008,7 +2011,10 @@ ${stack}`;
     const say = (text) => undoSlot.replaceChildren(text, " \xB7 ");
     const saveFile = (saved) => {
       if (saved.length === 0) return say("No puzzle to save");
-      const puzzles = saved.flatMap(({ id }) => entryOf(id) ?? []);
+      const puzzles = saved.flatMap(
+        /** @returns {PuzzleEntry | PuzzleEntry[]} */
+        ({ id }) => entryOf(id) ?? []
+      );
       const url = URL.createObjectURL(new Blob([fileText(puzzles, Date.now())], { type: "application/json" }));
       const link = Object.assign(document.createElement("a"), { href: url, download: fileName(Date.now()) });
       document.body.append(link);
@@ -2500,7 +2506,7 @@ ${stack}`;
   }
 
   // src/puzzle-history/puzzle-history.js
-  var VERSION = "0.1.95";
+  var VERSION = "0.1.98";
   var SCRIPT_ID = "puzzle-history";
   var SCRIPT_NAME = "Puzzle History";
   var COPY_EVERY_MS = 6e4;

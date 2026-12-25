@@ -76,8 +76,13 @@ const fontEndsAt = (fontPx, ownPx) => ({ smaller: fontPx - ownPx * MIN_FONT_RATI
 // Rules that fit at SudokuPad's font may grow it, and the large A then widens for the bigger font. Rules that scroll even at 70% get only the `readable(font)` width: a wider pane would shorten the scroll and lengthen every line.
 /** @param {{ natural: number, widthLimit: number, ownPx: number, fontOffsetPx: number, fits: (width: number, fontPx: number) => boolean, readable?: (fontPx: number) => number }} pane */
 function autoPaneFit ({ natural, widthLimit: limit, ownPx, fontOffsetPx, fits, readable = () => Infinity }) {
+  /**
+   * @param {number} from
+   * @param {(width: number) => boolean} fitsAt
+   */
   const narrowest = (from, fitsAt) => limit - largestSize((slack) => fitsAt(limit - slack), 0, limit - from)
   // `fontOffsetPx` comes back as the offset that took effect (a fraction of a px at the floor or cap), so a press they cancelled is not kept.
+  /** @param {number} autoPx */
   const offset = (autoPx) => {
     const fontPx = offsetFontPx(autoPx, fontOffsetPx, ownPx)
     return { fontPx, fontOffsetPx: fontPx - autoPx }

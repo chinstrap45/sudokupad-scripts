@@ -15,7 +15,9 @@ const FONT_BAR_GAP_PX = 1 // between the font bar and the rules' first line
 const CORNER_PX = PANE_PADDING_PX
 // A corner's hit area is MIN_TARGET_PX (the WCAG 2.2 SC 2.5.8 floor), as the A buttons are: it reaches outward from the pane and along its side padding,
 // so it covers neither the text nor the title ribbon above the pane.
+/** @type {Record<string, string>} */
 const CORNER_CURSOR = { ur: 'ne-resize', dl: 'sw-resize' }
+/** @param {string} corner */
 const cornerId = (corner) => `${ID}-drag-${corner}`
 
 const COPY_ICON = '.rules-copy'
@@ -53,21 +55,30 @@ const rulesPane = () => /** @type {HTMLElement} */ (document.querySelector('.puz
 const controlsColumn = () => /** @type {HTMLElement | null} */ (document.querySelector(CONTROLS_SELECTOR))
 
 // Sizes are passed in: a corner hidden until hover measures 0 x 0.
+/**
+ * @param {HTMLElement} el
+ * @param {number} left
+ * @param {number} top
+ * @param {number} width
+ * @param {number} height
+ */
 function place (el, left, top, width, height) {
   el.style.left = `${Math.max(0, Math.min(left, window.innerWidth - width))}px`
   el.style.top = `${Math.max(0, Math.min(top, window.innerHeight - height))}px`
 }
 
 // The font bar sits in the pane's top padding at the top-left corner, which a widening pane leaves in place, so it covers neither the title ribbon nor a line of the rules. It starts right of SudokuPad's copy-rules icon, which hangs over that corner.
+/** @param {HTMLElement} rules */
 function placeControls (rules) {
   const r = rules.getBoundingClientRect()
-  const bar = document.getElementById(FONT_BAR_ID)
+  const bar = /** @type {HTMLElement} */ (document.getElementById(FONT_BAR_ID))
   const copyIcon = document.querySelector(COPY_ICON)
   place(bar, r.left + (copyIcon ? copyIcon.getBoundingClientRect().width : 0), r.top, bar.offsetWidth, bar.offsetHeight)
-  place(document.getElementById(cornerId('ur')), r.right - CORNER_PX, r.top, CORNER_PX, CORNER_PX)
-  place(document.getElementById(cornerId('dl')), r.left, r.bottom - CORNER_PX, CORNER_PX, CORNER_PX)
+  place(/** @type {HTMLElement} */ (document.getElementById(cornerId('ur'))), r.right - CORNER_PX, r.top, CORNER_PX, CORNER_PX)
+  place(/** @type {HTMLElement} */ (document.getElementById(cornerId('dl'))), r.left, r.bottom - CORNER_PX, CORNER_PX, CORNER_PX)
 }
 
+/** @param {boolean} on */
 function showControls (on) {
   document.body.classList.toggle(SHOWN_CLASS, on)
 }
@@ -83,12 +94,21 @@ function watchHover (doc) {
   })
 }
 
+/**
+ * @param {HTMLElement} rules
+ * @param {HTMLElement} controls
+ */
 function takeOffFit (rules, controls) {
   clearFit(rules, controls)
   rules.classList.remove(TEXT_CLASS)
 }
 
 // `onStep(step)`: -1 smaller, 1 larger; a press steps at once and repeats while held, and `onEnd` saves when the hold ends. `onKeyStep(step)` is a key's click (Enter or Space): one step and one save.
+/**
+ * @param {(step: number) => unknown} onStep
+ * @param {() => unknown} onEnd
+ * @param {(step: number) => unknown} onKeyStep
+ */
 function installFontBar (onStep, onEnd, onKeyStep) {
   const bar = document.createElement('div')
   bar.id = FONT_BAR_ID
@@ -120,6 +140,10 @@ function grayFontButtons (ends) {
   }
 }
 
+/**
+ * @param {string} corner
+ * @param {{ onMove: (dx: number, dy: number) => void, onPress: () => void, onEnd: (committed: boolean) => unknown, onReset: () => void }} handlers
+ */
 function installCorner (corner, { onMove, onPress, onEnd, onReset }) {
   const el = document.createElement('div')
   el.id = cornerId(corner)

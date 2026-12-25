@@ -293,8 +293,8 @@
       {
         "picture": "ui-tweaks-color-pages.png",
         "width": 446,
-        "height": 104,
-        "alt": "The Color pages part of the UI Tweaks options dialog: the buttons Add color page and Remove last added page, with a line under them about a page of nine more cell colors",
+        "height": 124,
+        "alt": "The Color pages part of the UI Tweaks options dialog: the buttons Add color page and Remove last added page, with a line under them about a page of nine more cell colors and what a removed page does to the cells painted from it",
         "caption": "Extra color pages"
       },
       {
