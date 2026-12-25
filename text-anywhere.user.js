@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Text Anywhere
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.46.228
+// @version      0.46.229
 // @author       ChinStrap
 // @description  Type notes on the board or beside it, such as cage sums. Each puzzle keeps its own notes.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/text-anywhere.html
@@ -573,7 +573,8 @@ ${stack}`;
         // that sends nothing (`stock.sudokupad(fn, false)`) leaves the original to run.
         wrap(owner, method, body) {
           const original = owner[method];
-          owner[method] = function(...args) {
+          owner[method] = /** @param {any[]} args SudokuPad's own arguments, passed on whole */
+          function(...args) {
             if (feature.off) return original.apply(this, args);
             let reached = false;
             let result;
@@ -2578,7 +2579,7 @@ ${stack}`;
       rebuildDue: () => rebuildDue,
       // The change the next mark on the stack carries, and the notes it leaves: `notes` already hold it.
       /**
-       * @param {any[]} notes
+       * @param {Entry[]} notes
        * @param {UndoChange} change
        */
       expectMark(notes, change) {
@@ -2586,7 +2587,7 @@ ${stack}`;
         items = notes.slice();
       },
       // An edit with no mark: what is shown becomes `notes`, and the starting set is what they were before every mark applied.
-      /** @param {any[]} notes */
+      /** @param {Entry[]} notes */
       unmarkedEdit(notes) {
         endRestart();
         items = notes.slice();
@@ -2595,13 +2596,13 @@ ${stack}`;
         startSet = before;
       },
       // Whether `notes` are the starting set with the first j changes applied, for some j. Notes something else saved (an older Text Anywhere, a planted value) are not.
-      /** @param {any[]} notes */
+      /** @param {Entry[]} notes */
       describes: (notes) => someState((shown) => sameItems(shown, notes)),
       // Whether `notes` are one of those states with one note added, removed or changed: the open note saved while it is typed in (`saveOpenNote`), which no mark describes yet.
-      /** @param {any[]} notes */
+      /** @param {Entry[]} notes */
       describesWithOneNoteEdit: (notes) => someState((shown) => oneNoteApart(shown, notes)),
       // The same, against the notes shown now, which `rebuild` has made the state the stack is at.
-      /** @param {any[]} notes */
+      /** @param {Entry[]} notes */
       shownWithOneNoteEdit: (notes) => oneNoteApart(items, notes),
       // Restart empties SudokuPad's stack and the starting set. The changes stay, and what was shown waits for the Undo after Restart, which loads the old stack back.
       // A second Restart with no mark or edit since the first keeps what the first set aside: SudokuPad still holds the board from before the first, and the starting set
@@ -4905,7 +4906,6 @@ ${stack}`;
   }
 
   // src/text-anywhere/runtime.js
-  var STEP_KEYS = SLIDER_STEP_KEYS;
   function runPage(guard, { version, skips = {} }) {
     const { saved: storage, notes: boardNotes, tool: textTool, settings: settingsUi, presets, undoMarks } = guard.features;
     const savedData = guard.storeFor(storage);
@@ -5062,7 +5062,7 @@ ${stack}`;
           state.erasing = null;
           return true;
         }
-        if (state.erasing && (ARROWS[event.key] || STEP_KEYS[event.key] || DELETE_KEYS[event.key])) return true;
+        if (state.erasing && (ARROWS[event.key] || SLIDER_STEP_KEYS[event.key] || DELETE_KEYS[event.key])) return true;
         if (event.key === "Escape" && state.drag && !state.drag.cancelled) {
           parts.gestures.cancelDrag();
           return true;
@@ -5076,7 +5076,7 @@ ${stack}`;
           parts.textBox.openText(state.selected[0]);
           return true;
         }
-        const sizeDirection = hasChord(event) || !state.look.sizeShown ? void 0 : STEP_KEYS[event.key];
+        const sizeDirection = hasChord(event) || !state.look.sizeShown ? void 0 : SLIDER_STEP_KEYS[event.key];
         if (sizeDirection && !state.textBox) {
           if (!state.drag && !state.resizing) parts.keyHolds.pressSizeKey(event.code, sizeDirection);
           return true;
@@ -5183,7 +5183,7 @@ ${stack}`;
   }
 
   // src/text-anywhere/text-anywhere.js
-  var VERSION = "0.46.228";
+  var VERSION = "0.46.229";
   var pageSkips = {};
   var BOARD = { "Framework.getApp": "function", "Framework.app.svgRenderer.getElem": "function", "Framework.app.puzzle": "object", "app.puzzle.on": "function", "app.on": "function" };
   var FEATURES = {

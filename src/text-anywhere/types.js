@@ -2,6 +2,7 @@
  * A text note, pinned to the board (`at`) or fixed on the screen (`fixed`).
  * @typedef {{ kind?: string, text: string, color: number, size: number, opacity?: number, bg?: boolean, box?: number[], at?: number[], fixed?: number[], [key: symbol]: any }} TextNote
  */
+/** One entry of a saved or shown note list: a note, or an entry of an earlier version that is kept and saved back as it is, so its shape is anything. @typedef {any} Entry */
 /** @typedef {{ left: number, right: number, top: number, bottom: number }} Rect */
 /** @typedef {(point: number[]) => number[]} PointMap */
 /** @typedef {(note: TextNote) => TextNote} NoteChange */

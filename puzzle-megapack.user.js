@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         ChinStrap's Puzzle Megapack
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.1.33
+// @version      0.1.34
 // @author       ChinStrap
 // @description  Every ChinStrap script for SudokuPad, Logic Masters and Penpa+ in one install.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/
@@ -441,7 +441,8 @@ ${stack}`;
         // that sends nothing (`stock.sudokupad(fn, false)`) leaves the original to run.
         wrap(owner, method, body) {
           const original = owner[method];
-          owner[method] = function(...args) {
+          owner[method] = /** @param {any[]} args SudokuPad's own arguments, passed on whole */
+          function(...args) {
             if (feature.off) return original.apply(this, args);
             let reached = false;
             let result;
@@ -2792,7 +2793,7 @@ ${stack}`;
   }
 
   // src/adjustable-grid-labels/adjustable-grid-labels.js
-  var VERSION = "0.8.102";
+  var VERSION = "0.8.103";
   var SCRIPT_ID = "adjustable-grid-labels";
   var pageSkips = {};
   var FEATURES = {
@@ -4492,7 +4493,7 @@ ${stack}`;
   }
 
   // src/auto-color-cells/auto-color-cells.js
-  var VERSION2 = "0.30.53";
+  var VERSION2 = "0.30.54";
   var FEATURES2 = {
     // Without these nothing is kept: the script starts from its preloads, mode steps last until reload, and the editor is off.
     saved: { label: "saved settings", needs: { "Framework.getData": "function", "Framework.setData": "function", "Framework.removeData": "function" } },
@@ -5607,7 +5608,7 @@ ${stack}`;
   }
 
   // src/auto-rules-resizer/auto-rules-resizer.js
-  var VERSION3 = "0.7.147";
+  var VERSION3 = "0.7.148";
   var SCRIPT_ID3 = "auto-rules-resizer";
   var SCRIPT_NAME3 = "Auto Rules Resizer";
   var FEATURES3 = {
@@ -5879,7 +5880,7 @@ ${stack}`;
   }
 
   // src/dark-page/dark-page.js
-  var VERSION4 = "0.7.134";
+  var VERSION4 = "0.7.135";
   var SCRIPT_ID4 = "dark-page";
   var SCRIPT_NAME4 = "Dark Page";
   var FEATURES4 = {
@@ -7106,9 +7107,8 @@ ${stack}`;
     if (hasModifier(event) || typedIntoField(event)) return null;
     return PEN_COLOR_KEYS.includes(event.key) ? penCharOn(page, event.key) : null;
   }
-  var STEP_KEYS = SLIDER_STEP_KEYS;
   function thicknessKeyDirection(event) {
-    const direction = STEP_KEYS[event.key];
+    const direction = SLIDER_STEP_KEYS[event.key];
     return !direction || event.repeat || hasChord(event) || typedIntoField(event) ? null : direction;
   }
   function thicknessKeyStep(event, thickness) {
@@ -8643,7 +8643,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
   }
 
   // src/pen-tool-extras/pen-tool-extras.js
-  var VERSION5 = "1.34.48";
+  var VERSION5 = "1.34.49";
   var PEN_ACTIONS = {
     "ToolPen.tool.actStart": "function",
     "ToolPen.tool.actAdd": "function",
@@ -10086,7 +10086,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
   }
 
   // src/puzzle-history/puzzle-history.js
-  var VERSION6 = "0.1.96";
+  var VERSION6 = "0.1.97";
   var SCRIPT_ID6 = "puzzle-history";
   var SCRIPT_NAME6 = "Puzzle History";
   var COPY_EVERY_MS = 6e4;
@@ -10983,7 +10983,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
       rebuildDue: () => rebuildDue,
       // The change the next mark on the stack carries, and the notes it leaves: `notes` already hold it.
       /**
-       * @param {any[]} notes
+       * @param {Entry[]} notes
        * @param {UndoChange} change
        */
       expectMark(notes, change) {
@@ -10991,7 +10991,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
         items = notes.slice();
       },
       // An edit with no mark: what is shown becomes `notes`, and the starting set is what they were before every mark applied.
-      /** @param {any[]} notes */
+      /** @param {Entry[]} notes */
       unmarkedEdit(notes) {
         endRestart();
         items = notes.slice();
@@ -11000,13 +11000,13 @@ ${editor} .${prefix}divider { margin-left: 0; }
         startSet = before;
       },
       // Whether `notes` are the starting set with the first j changes applied, for some j. Notes something else saved (an older Text Anywhere, a planted value) are not.
-      /** @param {any[]} notes */
+      /** @param {Entry[]} notes */
       describes: (notes) => someState((shown) => sameItems(shown, notes)),
       // Whether `notes` are one of those states with one note added, removed or changed: the open note saved while it is typed in (`saveOpenNote`), which no mark describes yet.
-      /** @param {any[]} notes */
+      /** @param {Entry[]} notes */
       describesWithOneNoteEdit: (notes) => someState((shown) => oneNoteApart(shown, notes)),
       // The same, against the notes shown now, which `rebuild` has made the state the stack is at.
-      /** @param {any[]} notes */
+      /** @param {Entry[]} notes */
       shownWithOneNoteEdit: (notes) => oneNoteApart(items, notes),
       // Restart empties SudokuPad's stack and the starting set. The changes stay, and what was shown waits for the Undo after Restart, which loads the old stack back.
       // A second Restart with no mark or edit since the first keeps what the first set aside: SudokuPad still holds the board from before the first, and the starting set
@@ -13118,7 +13118,6 @@ ${editor} .${prefix}divider { margin-left: 0; }
   }
 
   // src/text-anywhere/runtime.js
-  var STEP_KEYS2 = SLIDER_STEP_KEYS;
   function runPage5(guard, { version, skips = {} }) {
     const { saved: storage, notes: boardNotes, tool: textTool, settings: settingsUi, presets, undoMarks } = guard.features;
     const savedData = guard.storeFor(storage);
@@ -13275,7 +13274,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
           state.erasing = null;
           return true;
         }
-        if (state.erasing && (ARROWS[event.key] || STEP_KEYS2[event.key] || DELETE_KEYS[event.key])) return true;
+        if (state.erasing && (ARROWS[event.key] || SLIDER_STEP_KEYS[event.key] || DELETE_KEYS[event.key])) return true;
         if (event.key === "Escape" && state.drag && !state.drag.cancelled) {
           parts.gestures.cancelDrag();
           return true;
@@ -13289,7 +13288,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
           parts.textBox.openText(state.selected[0]);
           return true;
         }
-        const sizeDirection = hasChord(event) || !state.look.sizeShown ? void 0 : STEP_KEYS2[event.key];
+        const sizeDirection = hasChord(event) || !state.look.sizeShown ? void 0 : SLIDER_STEP_KEYS[event.key];
         if (sizeDirection && !state.textBox) {
           if (!state.drag && !state.resizing) parts.keyHolds.pressSizeKey(event.code, sizeDirection);
           return true;
@@ -13396,7 +13395,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
   }
 
   // src/text-anywhere/text-anywhere.js
-  var VERSION7 = "0.46.228";
+  var VERSION7 = "0.46.229";
   var pageSkips2 = {};
   var BOARD = { "Framework.getApp": "function", "Framework.app.svgRenderer.getElem": "function", "Framework.app.puzzle": "object", "app.puzzle.on": "function", "app.on": "function" };
   var FEATURES7 = {
@@ -14716,7 +14715,7 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS}`, halo, options[HALO_STRENGTH])}${haloW
   }
 
   // src/ui-tweaks/ui-tweaks.js
-  var VERSION8 = "0.1.185";
+  var VERSION8 = "0.1.186";
   var pageSkips3 = {};
   var FEATURES8 = {
     saved: { label: "saved options", needs: { "Framework.getData": "function" } },
@@ -14899,7 +14898,7 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS}`, halo, options[HALO_STRENGTH])}${haloW
   }
 
   // src/puzzle-megapack/puzzle-megapack.js
-  var MEGAPACK_VERSION = "0.1.33";
+  var MEGAPACK_VERSION = "0.1.34";
   var MEGAPACK_NAME = "ChinStrap's Puzzle Megapack";
   var MEGAPACK_ID = "puzzle-megapack";
   setMegapack({ script: MEGAPACK_ID, name: MEGAPACK_NAME, version: MEGAPACK_VERSION });

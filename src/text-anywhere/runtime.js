@@ -27,10 +27,6 @@ import { ARROWS, DELETE_KEYS, createKeyHolds } from './key-holds.js'
 import { createState } from './state.js'
 /** @import { ElementEvent } from './types.js' */
 
-// The keys that step a slider, by name: lib/panel.js's list as a lookup by any key.
-/** @type {Record<string, number>} */
-const STEP_KEYS = SLIDER_STEP_KEYS
-
 /**
  * @param {ReturnType<typeof import('../../lib/sudokupad.js').createGuard>} guard
  * @param {{ version: string, skips?: Record<string, () => void> }} script
@@ -209,7 +205,7 @@ export function runPage (guard, { version, skips = {} }) {
         return true
       }
       // A key that changes notes would replace the ones the erase touched, so it waits for the release.
-      if (state.erasing && (ARROWS[event.key] || STEP_KEYS[event.key] || DELETE_KEYS[event.key])) return true
+      if (state.erasing && (ARROWS[event.key] || SLIDER_STEP_KEYS[event.key] || DELETE_KEYS[event.key])) return true
       if (event.key === 'Escape' && state.drag && !state.drag.cancelled) {
         parts.gestures.cancelDrag()
         return true
@@ -224,7 +220,7 @@ export function runPage (guard, { version, skips = {} }) {
         return true
       }
       // With the Size slider hidden a step would have nothing to show on, as Pen Tool Extras' + and - with its Thickness slider hidden.
-      const sizeDirection = hasChord(event) || !state.look.sizeShown ? undefined : STEP_KEYS[event.key]
+      const sizeDirection = hasChord(event) || !state.look.sizeShown ? undefined : SLIDER_STEP_KEYS[event.key]
       if (sizeDirection && !state.textBox) {
         // A gesture holds its notes as they were at the press, and its release would put the old size back.
         if (!state.drag && !state.resizing) parts.keyHolds.pressSizeKey(event.code, sizeDirection)
@@ -253,7 +249,7 @@ export function runPage (guard, { version, skips = {} }) {
   // A throw from one turns the Text Anywhere tool off, and the event goes on to SudokuPad's own tools.
   const tool = Object.fromEntries(Object.entries(toolHandlers).map(([name, handler]) => [name, typeof handler === 'function' ? (/** @type {any[]} */ ...args) => textTool.run(() => handler(...args), () => false) : handler]))
   // The index signature is what `textTool.wrap` asks of its owner (types/lib.d.ts's Feature), which SudokuPadApp, an interface, does not have.
-  /** @param {SudokuPadApp & Record<string, any>} app */
+  /** @param {SudokuPadApp} app */
   const startOnApp = (app) => {
     if (!storage.off) copyOldKeys(savedData)
     state.freshInstall = !hasSavedData(savedData)

@@ -2,6 +2,7 @@
 // redoes, saves and replays it. Nothing wraps Undo: the state shown is the starting state plus the changes of the marks still on the stack (docs/research/text-anywhere/undo-marker.md).
 // A change is a list of splices, `{ at, removed, added }`.
 import { PEN_CLAIMS } from '../../lib/pen-claims.js'
+/** @import { Entry } from './types.js' */
 
 export const UNDO_MARK = { pen: PEN_CLAIMS.textAnywhereUndoMark.values[0], row: PEN_CLAIMS.textAnywhereUndoMark.row, col: PEN_CLAIMS.textAnywhereUndoMark.col }
 
@@ -19,8 +20,8 @@ export const sameItems = (a, b) => JSON.stringify(a) === JSON.stringify(b)
 
 // One splice per differing item when the lists are as long, else one splice between their common start and end.
 /**
- * @param {any[]} before
- * @param {any[]} after
+ * @param {Entry[]} before
+ * @param {Entry[]} after
  * @returns {UndoChange}
  */
 export function diffItems (before, after) {
@@ -36,7 +37,7 @@ export function diffItems (before, after) {
 
 // Where `removed` sits in `items`: at `at` when it is there, else the first place it is found; -1 when it is gone.
 /**
- * @param {any[]} items
+ * @param {Entry[]} items
  * @param {UndoChange[number]} splice
  */
 const placeOf = (items, { at, removed }) => {
@@ -50,7 +51,7 @@ const placeOf = (items, { at, removed }) => {
 
 // A splice whose items are gone is skipped, and every item it does not touch stays the same object.
 /**
- * @param {any[]} items
+ * @param {Entry[]} items
  * @param {UndoChange} change
  */
 export function applyChange (items, change) {
@@ -63,7 +64,7 @@ export function applyChange (items, change) {
 }
 
 /**
- * @param {any[]} items
+ * @param {Entry[]} items
  * @param {UndoChange} change
  */
 export const unapplyChange = (items, change) => applyChange(items, change.map(({ at, removed, added }) => ({ at, removed: added, added: removed })).reverse())
@@ -109,7 +110,7 @@ export function sendUndoMark (app, { pen, row, col }) {
 // change per mark on the stack or still in Redo, in mark order, so a Redo's change waits there. Per action it reads only the entries that action added and the top mark's, so
 // an Undo or a selection costs a constant step. `rebuild` is the one full scan, for a stack loaded whole; once one is due, `step` reads nothing until it runs.
 /**
- * @param {{ pen: string, start?: any[], changes?: UndoChange[] }} saved
+ * @param {{ pen: string, start?: Entry[], changes?: UndoChange[] }} saved
  */
 export function createMarkTimeline ({ pen, start = [], changes = [] }) {
   let startSet = start.slice()
@@ -123,7 +124,7 @@ export function createMarkTimeline ({ pen, start = [], changes = [] }) {
   let expected = null
   let rebuildDue = false
   // From a Restart until the Undo after it: the starting set and the notes shown before it, which come back with SudokuPad's stack from before it.
-  /** @type {{ start: any[], items: any[], applied: number } | null} */
+  /** @type {{ start: Entry[], items: Entry[], applied: number } | null} */
   let beforeRestart = null
   // A new mark or an edit with no mark after Restart: the changes no longer describe the stack the Undo after Restart loads back.
   let changesStale = false
@@ -204,7 +205,7 @@ export function createMarkTimeline ({ pen, start = [], changes = [] }) {
   }
 
   // A puzzle's saved starting set and changes, before `rebuild` reads its stack; with none, an empty stack with nothing shown.
-  /** @param {{ start?: any[], changes?: UndoChange[] }} [saved] */
+  /** @param {{ start?: Entry[], changes?: UndoChange[] }} [saved] */
   function load ({ start: loaded = [], changes: kept = [] } = {}) {
     beforeRestart = null
     changesStale = false
@@ -218,7 +219,7 @@ export function createMarkTimeline ({ pen, start = [], changes = [] }) {
     expected = null
   }
 
-  /** @param {(shown: any[]) => boolean} test */
+  /** @param {(shown: Entry[]) => boolean} test */
   const someState = (test) => {
     let shown = startSet
     for (let j = 0; ; j++) {
@@ -238,7 +239,7 @@ export function createMarkTimeline ({ pen, start = [], changes = [] }) {
     rebuildDue: () => rebuildDue,
     // The change the next mark on the stack carries, and the notes it leaves: `notes` already hold it.
     /**
-     * @param {any[]} notes
+     * @param {Entry[]} notes
      * @param {UndoChange} change
      */
     expectMark (notes, change) {
@@ -246,7 +247,7 @@ export function createMarkTimeline ({ pen, start = [], changes = [] }) {
       items = notes.slice()
     },
     // An edit with no mark: what is shown becomes `notes`, and the starting set is what they were before every mark applied.
-    /** @param {any[]} notes */
+    /** @param {Entry[]} notes */
     unmarkedEdit (notes) {
       endRestart()
       items = notes.slice()
@@ -255,13 +256,13 @@ export function createMarkTimeline ({ pen, start = [], changes = [] }) {
       startSet = before
     },
     // Whether `notes` are the starting set with the first j changes applied, for some j. Notes something else saved (an older Text Anywhere, a planted value) are not.
-    /** @param {any[]} notes */
+    /** @param {Entry[]} notes */
     describes: (notes) => someState((shown) => sameItems(shown, notes)),
     // Whether `notes` are one of those states with one note added, removed or changed: the open note saved while it is typed in (`saveOpenNote`), which no mark describes yet.
-    /** @param {any[]} notes */
+    /** @param {Entry[]} notes */
     describesWithOneNoteEdit: (notes) => someState((shown) => oneNoteApart(shown, notes)),
     // The same, against the notes shown now, which `rebuild` has made the state the stack is at.
-    /** @param {any[]} notes */
+    /** @param {Entry[]} notes */
     shownWithOneNoteEdit: (notes) => oneNoteApart(items, notes),
     // Restart empties SudokuPad's stack and the starting set. The changes stay, and what was shown waits for the Undo after Restart, which loads the old stack back.
     // A second Restart with no mark or edit since the first keeps what the first set aside: SudokuPad still holds the board from before the first, and the starting set
@@ -276,8 +277,8 @@ export function createMarkTimeline ({ pen, start = [], changes = [] }) {
 }
 
 /**
- * @param {any[]} a
- * @param {any[]} b
+ * @param {Entry[]} a
+ * @param {Entry[]} b
  */
 const oneNoteApart = (a, b) => {
   const change = diffItems(a, b)

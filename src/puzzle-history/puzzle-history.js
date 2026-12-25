@@ -17,7 +17,7 @@ import { offerRestore, RESTORE_BAR_CLASS } from './restore-bar.js'
 import { addTopButton, TOP_BUTTON_CLASS } from './top-button.js'
 
 // GM_info is not granted, so the script cannot read @version; keep this equal to it.
-const VERSION = '0.1.96'
+const VERSION = '0.1.97'
 // A plain string constant on its own line, which guardId matches.
 const SCRIPT_ID = 'puzzle-history'
 const SCRIPT_NAME = 'Puzzle History'

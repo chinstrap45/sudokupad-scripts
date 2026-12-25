@@ -19,7 +19,7 @@ import { SCRIPT_ID, SCRIPT_NAME, createRuntime } from './runtime.js'
 import { SETTING_NAMES, readSettings } from './settings.js'
 
 // Keep equal to @version: GM_info is absent without Tampermonkey.
-const VERSION = '1.34.48'
+const VERSION = '1.34.49'
 
 /** @type {FeatureDeclaration['needs']} */
 const PEN_ACTIONS = {

@@ -66,12 +66,10 @@ export function digitKeyPen (event, page) {
 
 // SudokuPad's own pen tool does nothing with these keys (docs/research/sudokupad-pen-tool.md § + and -). A held key repeats on Text Anywhere's ramp, timed by the
 // script (see HELD_REPEAT_MS), so a keydown with `event.repeat` is ignored.
-/** @type {Record<string, number>} lib/panel.js's SLIDER_STEP_KEYS, widened so any key can index it. */
-const STEP_KEYS = SLIDER_STEP_KEYS
 
 /** @param {KeyboardEvent} event */
 export function thicknessKeyDirection (event) {
-  const direction = STEP_KEYS[event.key]
+  const direction = SLIDER_STEP_KEYS[event.key]
   return !direction || event.repeat || hasChord(event) || typedIntoField(event) ? null : direction
 }
 

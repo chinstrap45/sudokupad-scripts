@@ -23,7 +23,7 @@ interface Feature {
   run<T> (fn: () => T, fallback?: () => any): T
   bind (handler: (...args: any[]) => unknown, fallback?: () => unknown): (...args: any[]) => any
   // The arguments and result are SudokuPad's own method's, whatever it takes and gives.
-  wrap (owner: Record<string, (...args: any[]) => any>, method: string, body: (stock: any, ...args: any[]) => any): void
+  wrap (owner: Record<string, any>, method: string, body: (stock: any, ...args: any[]) => any): void
   runInDialog<T> (fn: () => T): T
 }
 

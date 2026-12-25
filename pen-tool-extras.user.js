@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Pen Tool Extras
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      1.34.48
+// @version      1.34.49
 // @author       ChinStrap
 // @description  Adds to SudokuPad's pen tool: pen colors you choose, dashed and arrow lines, and marks on cells, edges and corners.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/pen-tool-extras.html
@@ -791,7 +791,8 @@ ${stack}`;
         // that sends nothing (`stock.sudokupad(fn, false)`) leaves the original to run.
         wrap(owner, method, body) {
           const original = owner[method];
-          owner[method] = function(...args) {
+          owner[method] = /** @param {any[]} args SudokuPad's own arguments, passed on whole */
+          function(...args) {
             if (feature.off) return original.apply(this, args);
             let reached = false;
             let result;
@@ -1898,9 +1899,8 @@ ${stack}`;
     if (hasModifier(event) || typedIntoField(event)) return null;
     return PEN_COLOR_KEYS.includes(event.key) ? penCharOn(page, event.key) : null;
   }
-  var STEP_KEYS = SLIDER_STEP_KEYS;
   function thicknessKeyDirection(event) {
-    const direction = STEP_KEYS[event.key];
+    const direction = SLIDER_STEP_KEYS[event.key];
     return !direction || event.repeat || hasChord(event) || typedIntoField(event) ? null : direction;
   }
   function thicknessKeyStep(event, thickness) {
@@ -3477,7 +3477,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
   }
 
   // src/pen-tool-extras/pen-tool-extras.js
-  var VERSION = "1.34.48";
+  var VERSION = "1.34.49";
   var PEN_ACTIONS = {
     "ToolPen.tool.actStart": "function",
     "ToolPen.tool.actAdd": "function",

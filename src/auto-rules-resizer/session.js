@@ -198,7 +198,7 @@ export function runPage (guard, script) {
     })
   }
 
-  /** @param {SudokuPadApp & Record<string, (...args: any[]) => any>} app SudokuPad's own app, whose methods take what SudokuPad gives them (Feature.wrap's owner is a record) */
+  /** @param {SudokuPadApp} app */
   const start = (app) => {
     state.limits = savedMaxSize.run(() => readLimits(Framework), noLimits)
     addSettingsEntry(dialogs, settingsEntry, { name: 'rulesresizer', content: script.name, open: openDialog })
