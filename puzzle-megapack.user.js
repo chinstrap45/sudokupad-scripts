@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         ChinStrap's Puzzle Megapack
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.1.27
+// @version      0.1.30
 // @author       ChinStrap
 // @description  Every ChinStrap script for SudokuPad, Logic Masters and Penpa+ in one install.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/
@@ -6468,7 +6468,12 @@ ${stack}`;
   var needsTiles = ({ rows, cols }) => rows > TILE_CELLS || cols > TILE_CELLS;
   var tileOf = (x, y, cell) => ({ row: Math.floor(y / cell / TILE_CELLS), col: Math.floor(x / cell / TILE_CELLS) });
   var tileKey = ({ row, col }) => `${row},${col}`;
-  var tileRect = ({ row, col }, cell) => ({ x: col * TILE_CELLS * cell, y: row * TILE_CELLS * cell, size: TILE_CELLS * cell });
+  var tileRect = ({ row, col }, cell, { rows, cols }) => ({
+    x: col * TILE_CELLS * cell,
+    y: row * TILE_CELLS * cell,
+    width: Math.min(TILE_CELLS, cols - col * TILE_CELLS) * cell,
+    height: Math.min(TILE_CELLS, rows - row * TILE_CELLS) * cell
+  });
   var kindOf = (element3) => `${element3.tagName}|${element3.getAttribute("class") ?? ""}|${element3.getAttribute("data-count") ?? ""}|${element3.getAttribute("data-val") ?? ""}`;
   var signatureOf = (mark) => `${mark.getAttribute("x")}|${mark.getAttribute("y")}|${mark.getAttribute("class")}|${mark.getAttribute("style")}|${mark.getAttribute("data-count")}|${mark.getAttribute("data-val")}|${mark.innerHTML}`;
   var styleText = (element3) => {
@@ -6574,17 +6579,21 @@ ${stack}`;
     }
     function placeTile(key, tile) {
       const [row, col] = key.split(",").map(Number);
-      const { x, y, size } = tileRect({ row, col }, source.cell());
-      Object.assign(tile.style, { left: `${origin.left + x * origin.unit}px`, top: `${origin.top + y * origin.unit}px`, width: `${size * origin.unit}px`, height: `${size * origin.unit}px` });
+      const grid = source.grid();
+      if (row * TILE_CELLS >= grid.rows || col * TILE_CELLS >= grid.cols) {
+        tile.remove();
+        tiles.delete(key);
+        return;
+      }
+      const { x, y, width, height } = tileRect({ row, col }, source.cell(), grid);
+      tile.setAttribute("viewBox", `${x} ${y} ${width} ${height}`);
+      Object.assign(tile.style, { left: `${origin.left + x * origin.unit}px`, top: `${origin.top + y * origin.unit}px`, width: `${width * origin.unit}px`, height: `${height * origin.unit}px` });
     }
     function tileFor(key) {
       let tile = tiles.get(key);
       if (tile) return tile;
-      const [row, col] = key.split(",").map(Number);
-      const { x, y, size } = tileRect({ row, col }, source.cell());
       tile = /** @type {SVGSVGElement} */
       document.createElementNS(SVG_NS2, "svg");
-      tile.setAttribute("viewBox", `${x} ${y} ${size} ${size}`);
       tile.setAttribute("class", `${CLASS_PREFIX5}tile`);
       const halo = tile.appendChild(document.createElementNS(SVG_NS2, "g"));
       halo.setAttribute("data-halo-layer", "");
@@ -6729,7 +6738,7 @@ ${stack}`;
       });
     }
     function haloPicture() {
-      if (!active || !haloLook) return [];
+      if (!active || !haloLook) return null;
       const all = document.createElementNS(SVG_NS2, "g");
       all.setAttribute("opacity", String(haloLook.opacity));
       for (const id of HALO_ORDER) {
@@ -6738,7 +6747,7 @@ ${stack}`;
         group.setAttribute("opacity", String(haloLook.groups[id].opacity));
         for (const tile of tiles.values()) for (const halo of tile.querySelectorAll(`[data-halo="${id}"] > *`)) group.append(halo.cloneNode(true));
       }
-      return [all];
+      return all;
     }
     function pageStyleChanged() {
       clearTimeout(timer);
@@ -6766,7 +6775,8 @@ ${stack}`;
       if (started) return;
       started = true;
       const place2 = feature.bind(() => {
-        if (active) placeLayer();
+        if (active && wanted()) placeLayer();
+        else refresh();
       });
       new window.MutationObserver(place2).observe(source.board(), { attributes: true, attributeFilter: ["style", "viewBox"] });
       new window.MutationObserver(feature.bind(refresh)).observe(source.board(), { childList: true });
@@ -6776,12 +6786,14 @@ ${stack}`;
         pageStyleChanged();
       }));
       window.addEventListener("resize", place2);
+      let inBoard = null;
       feature.wrap(source.puzzleTools(), "injectSvgStyles", (stock, ...args) => {
-        const halos = haloPicture();
-        queueMicrotask(() => {
-          for (const halo of halos) halo.remove();
-        });
-        source.halo()?.before(...halos);
+        inBoard?.remove();
+        const halo = inBoard = haloPicture();
+        if (halo) {
+          queueMicrotask(() => halo.remove());
+          source.halo()?.before(halo);
+        }
         return stock(...args);
       });
       refresh();
@@ -6865,7 +6877,7 @@ ${stack}`;
   }
 
   // src/large-puzzle-tools/large-puzzle-tools.js
-  var VERSION5 = "0.1.25";
+  var VERSION5 = "0.1.28";
   var pageSkips2 = {};
   var FEATURES5 = {
     saved: { label: "saved options", needs: { "Framework.getData": "function", "Framework.setData": "function", "Framework.removeData": "function" } },
@@ -15408,7 +15420,7 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS2}`, halo, options[HALO_STRENGTH])}${halo
   }
 
   // src/puzzle-megapack/puzzle-megapack.js
-  var MEGAPACK_VERSION = "0.1.27";
+  var MEGAPACK_VERSION = "0.1.30";
   var MEGAPACK_NAME = "ChinStrap's Puzzle Megapack";
   var MEGAPACK_ID = "puzzle-megapack";
   setMegapack({ script: MEGAPACK_ID, name: MEGAPACK_NAME, version: MEGAPACK_VERSION });

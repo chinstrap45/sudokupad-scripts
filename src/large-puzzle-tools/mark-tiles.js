@@ -49,11 +49,17 @@ export const tileOf = (x, y, cell) => ({ row: Math.floor(y / cell / TILE_CELLS),
 export const tileKey = ({ row, col }) => `${row},${col}`
 
 /**
- * A tile's square in the board's units.
+ * A tile's place in the board's units. The last tiles end with the grid: one that reached past the board would make the page larger, so that it scrolls.
  * @param {{ row: number, col: number }} tile
  * @param {number} cell
+ * @param {{ rows: number, cols: number }} grid
  */
-export const tileRect = ({ row, col }, cell) => ({ x: col * TILE_CELLS * cell, y: row * TILE_CELLS * cell, size: TILE_CELLS * cell })
+export const tileRect = ({ row, col }, cell, { rows, cols }) => ({
+  x: col * TILE_CELLS * cell,
+  y: row * TILE_CELLS * cell,
+  width: Math.min(TILE_CELLS, cols - col * TILE_CELLS) * cell,
+  height: Math.min(TILE_CELLS, rows - row * TILE_CELLS) * cell
+})
 
 // What decides a mark's style: its tag, its class, and the count and value its attribute rules read.
 /** @param {Element} element */
@@ -195,23 +201,29 @@ export function createMarkTiles (guard, source) {
     for (const [key, tile] of tiles) placeTile(key, tile)
   }
 
+  // The view box goes with the size: a puzzle of another size loaded in the page keeps the tiles.
   /**
    * @param {string} key
    * @param {SVGSVGElement} tile
    */
   function placeTile (key, tile) {
     const [row, col] = key.split(',').map(Number)
-    const { x, y, size } = tileRect({ row, col }, source.cell())
-    Object.assign(tile.style, { left: `${origin.left + x * origin.unit}px`, top: `${origin.top + y * origin.unit}px`, width: `${size * origin.unit}px`, height: `${size * origin.unit}px` })
+    const grid = source.grid()
+    // A tile past the end of a smaller grid holds no mark any more.
+    if (row * TILE_CELLS >= grid.rows || col * TILE_CELLS >= grid.cols) {
+      tile.remove()
+      tiles.delete(key)
+      return
+    }
+    const { x, y, width, height } = tileRect({ row, col }, source.cell(), grid)
+    tile.setAttribute('viewBox', `${x} ${y} ${width} ${height}`)
+    Object.assign(tile.style, { left: `${origin.left + x * origin.unit}px`, top: `${origin.top + y * origin.unit}px`, width: `${width * origin.unit}px`, height: `${height * origin.unit}px` })
   }
 
   function tileFor (key) {
     let tile = tiles.get(key)
     if (tile) return tile
-    const [row, col] = key.split(',').map(Number)
-    const { x, y, size } = tileRect({ row, col }, source.cell())
     tile = /** @type {SVGSVGElement} */ (document.createElementNS(SVG_NS, 'svg'))
-    tile.setAttribute('viewBox', `${x} ${y} ${size} ${size}`)
     tile.setAttribute('class', `${CLASS_PREFIX}tile`)
     const halo = tile.appendChild(document.createElementNS(SVG_NS, 'g'))
     halo.setAttribute('data-halo-layer', '')
@@ -352,10 +364,10 @@ export function createMarkTiles (guard, source) {
   }
 
   /**
-   * The halo of every mark, in one group, in the board's units, which the board's own SVG lacks while the tiles draw it. Empty with no halo or no tiles.
+   * The halo of every mark, in one group, in the board's units, which the board's own SVG lacks while the tiles draw it. Null with no halo or no tiles.
    */
   function haloPicture () {
-    if (!active || !haloLook) return []
+    if (!active || !haloLook) return null
     const all = document.createElementNS(SVG_NS, 'g')
     all.setAttribute('opacity', String(haloLook.opacity))
     for (const id of HALO_ORDER) {
@@ -364,7 +376,7 @@ export function createMarkTiles (guard, source) {
       group.setAttribute('opacity', String(haloLook.groups[id].opacity))
       for (const tile of tiles.values()) for (const halo of tile.querySelectorAll(`[data-halo="${id}"] > *`)) group.append(halo.cloneNode(true))
     }
-    return [all]
+    return all
   }
 
   // A page style that changed (Dark Page, a size option, a setting): each kind of mark is read again from its sample, and every copy made again if one differs.
@@ -394,19 +406,26 @@ export function createMarkTiles (guard, source) {
   function start () {
     if (started) return
     started = true
-    const place = feature.bind(() => { if (active) placeLayer() })
-    // The board's SVG is sized by its style and view box; a window resize and a new puzzle change what the tiles lie on.
+    // The board's SVG is sized by its style and view box; a window resize and a new puzzle change what the tiles lie on. A script started with the page finds SudokuPad's empty 9x9
+    // board, and the puzzle that then loads need not change the board's children, so this is also what sees that the board now needs tiles, or no longer does.
+    const place = feature.bind(() => { if (active && wanted()) placeLayer(); else refresh() })
     new window.MutationObserver(place).observe(source.board(), { attributes: true, attributeFilter: ['style', 'viewBox'] })
     new window.MutationObserver(feature.bind(refresh)).observe(source.board(), { childList: true })
     new window.MutationObserver(feature.bind(pageStyleChanged)).observe(document.body, { attributes: true, attributeFilter: ['class'] })
     watchPageStyles(feature.bind(() => { if (active && !document.getElementById(STYLE_ID)) writeStyle(STYLE_ID, TILES_CSS); pageStyleChanged() }))
     window.addEventListener('resize', place)
     // Every picture of the board is `puzzleToSvg`'s, which some of SudokuPad's features hold from their load, so what it calls by name right before it serializes the board is wrapped.
-    // The halo is in the board for that turn alone, never painted, and out again before a mutation observer runs: its removal is queued before the first change.
+    // The halo is in the board for that turn alone, never painted, and out again before a mutation observer runs: its removal is queued before the first change. Of two pictures
+    // started at once the second is serialized before the first one's removal has run, so it takes the first one's halo out itself.
+    /** @type {Element | null} */
+    let inBoard = null
     feature.wrap(source.puzzleTools(), 'injectSvgStyles', (stock, ...args) => {
-      const halos = haloPicture()
-      queueMicrotask(() => { for (const halo of halos) halo.remove() })
-      source.halo()?.before(...halos)
+      inBoard?.remove()
+      const halo = inBoard = haloPicture()
+      if (halo) {
+        queueMicrotask(() => halo.remove())
+        source.halo()?.before(halo)
+      }
       return stock(...args)
     })
     refresh()

@@ -211,7 +211,9 @@ test('a mark belongs to the tile of the cell its text is in: 14 cells of 64 unit
   assert.deepEqual(tileOf(-32, -28, 64), { row: -1, col: -1 }, 'a cell past the top left')
   assert.deepEqual(tileOf(96, 96, 32), { row: 0, col: 0 }, 'a smaller cell')
   assert.equal(tileKey({ row: 2, col: 3 }), '2,3')
-  assert.deepEqual(tileRect({ row: 1, col: 2 }, 64), { x: 2 * side, y: side, size: side })
+  const large = { rows: 48, cols: 48 }
+  assert.deepEqual(tileRect({ row: 1, col: 2 }, 64, large), { x: 2 * side, y: side, width: side, height: side })
+  assert.deepEqual(tileRect({ row: 1, col: 0 }, 64, { rows: TILE_CELLS + 10, cols: TILE_CELLS - 4 }), { x: 0, y: side, width: 64 * (TILE_CELLS - 4), height: 64 * 10 }, 'the last tiles end with the grid')
 })
 
 test('a mark\'s kind is its tag, class, count and value: what the page\'s rules style it by', () => {

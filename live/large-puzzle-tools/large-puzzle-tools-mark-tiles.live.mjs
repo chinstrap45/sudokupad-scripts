@@ -1,8 +1,8 @@
 /* global Framework, PuzzleTools, requestAnimationFrame, Node, Image */
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
-import { addScripts, GM_PREFIX, openWith, useBrowser } from '../session.mjs'
-import { answerTagManager, puzzleData, puzzleIdFor } from '../puzzles.mjs'
+import { addScripts, GM_PREFIX, installAtIdle, openWith, useBrowser } from '../session.mjs'
+import { answerTagManager, loadInPlace, puzzleData, puzzleIdFor } from '../puzzles.mjs'
 import { startPuzzle, readyForPicture } from '../page.mjs'
 import { LARGE_PUZZLE_TOOLS_DIALOG, UI_TWEAKS_DIALOG } from '../scripts.mjs'
 import { closeDialogWith, openScriptDialog } from '../settings.mjs'
@@ -22,6 +22,7 @@ const GIVENS = [[0, 0, 1], [3, 5, 2], [10, 12, 3], [15, 15, 4], [23, 23, 5], [20
 const PUZZLES = {
   plain: () => puzzleData({ id: 'mark-tiles-plain', rows: SIDE, cols: SIDE, boxRows: 4, boxCols: 6, givens: GIVENS, metadata: { title: 'mark tiles plain' } }),
   fog: () => puzzleData({ id: 'mark-tiles-fog', rows: SIDE, cols: SIDE, boxRows: 4, boxCols: 6, givens: GIVENS, foglight: [[10, 12], [10, 13], [15, 15]], metadata: { title: 'mark tiles fog' } }),
+  other: () => puzzleData({ id: 'mark-tiles-other', rows: 18, cols: 30, boxRows: 3, boxCols: 6, givens: [[0, 0, 1], [17, 29, 2]], metadata: { title: 'mark tiles other' } }),
   small: () => puzzleData({ id: 'mark-tiles-small', givens: [[0, 0, 1]], metadata: { title: 'mark tiles small' } })
 }
 
@@ -30,15 +31,18 @@ const plant = (saved) => (p) => p.addInitScript((entries) => {
   for (const [key, value] of Object.entries(entries)) window.localStorage.setItem('svencodes_' + key, value)
 }, saved)
 
-// The script is added after the puzzle starts. `scripts` are added with it.
-/** @param {any} data @param {{ on?: boolean, absent?: boolean, expectedSkips?: RegExp[], scripts?: string[], saved?: Record<string, string>, viewport?: { width: number, height: number } }} [options] */
-async function open (data, { on = true, absent = false, scripts = [], saved = {}, viewport, expectedSkips } = {}) {
+// The script is added after the puzzle starts, or, with `atLoad`, installed before the page loads as a userscript manager runs it. `scripts` are added with it.
+/** @param {any} data @param {{ on?: boolean, absent?: boolean, atLoad?: boolean, expectedSkips?: RegExp[], scripts?: string[], saved?: Record<string, string>, viewport?: { width: number, height: number } }} [options] */
+async function open (data, { on = true, absent = false, atLoad = false, scripts = [], saved = {}, viewport, expectedSkips } = {}) {
   const opened = await openWith(browser(), [], { expectedSkips, seed: plant({ ...(on ? {} : { [SPEED_FIXES_KEY]: 'false' }), ...saved }), contextOptions: viewport ? { viewport } : {} })
   const { p } = opened
   await answerTagManager(p)
-  await p.goto(`https://sudokupad.app/${await puzzleIdFor(p, data)}`, { waitUntil: 'load' })
+  const files = [...(absent ? [] : [SCRIPT_FILE]), ...scripts]
+  const id = await puzzleIdFor(p, data)
+  if (atLoad) await installAtIdle(p, files)
+  await p.goto(`https://sudokupad.app/${id}`, { waitUntil: 'load' })
   await startPuzzle(p)
-  await addScripts(p, [...(absent ? [] : [SCRIPT_FILE]), ...scripts])
+  if (!atLoad) await addScripts(p, files)
   await p.evaluate(() => Framework.setSetting('checkpencilmarks', true))
   return opened
 }
@@ -132,11 +136,11 @@ const zoomLevel = (p) => p.evaluate(() => Framework.features.largepuzzle.zoomLev
 
 // The same steps on two pages, one with Speed fixes on and one off, and a picture of each at each step.
 // `against` is the other page: 'off' has Speed fixes off, 'absent' has no Large Puzzle Tools.
-/** @param {string} name @param {any[]} steps @param {{ scripts?: string[], saved?: Record<string, string>, viewport?: { width: number, height: number }, against?: string, tiled?: boolean, step?: number, byLight?: boolean }} [options] */
-async function pictures (name, steps, { scripts = [], saved = {}, viewport, against = 'off', tiled = true, step, byLight } = {}) {
+/** @param {string} name @param {any[]} steps @param {{ scripts?: string[], saved?: Record<string, string>, viewport?: { width: number, height: number }, against?: string, tiled?: boolean, atLoad?: boolean, step?: number, byLight?: boolean }} [options] */
+async function pictures (name, steps, { scripts = [], saved = {}, viewport, against = 'off', tiled = true, atLoad = false, step, byLight } = {}) {
   const out = {}
   for (const on of [true, false]) {
-    const { context, p, errors } = await open(PUZZLES[name](), { on: on || against === 'absent', absent: !on && against === 'absent', scripts, saved, viewport })
+    const { context, p, errors } = await open(PUZZLES[name](), { on: on || against === 'absent', absent: !on && against === 'absent', atLoad, scripts, saved, viewport })
     try {
       await p.evaluate(() => Framework.setSetting('largepuzzle', true))
       await p.waitForFunction(() => Framework.features.largepuzzle.featureEnabled)
@@ -146,7 +150,8 @@ async function pictures (name, steps, { scripts = [], saved = {}, viewport, agai
         await step(p)
         if (on && tiled && label !== 'start') await tilesDraw(p, label)
         if (on && !tiled) assert.equal(await p.locator(TILE_MARK).count(), 0, `${label}: no tiles`)
-        taken.push([label, await board(p)])
+        const picture = await board(p)
+        taken.push([label, picture, await p.evaluate(() => [document.documentElement.scrollWidth, document.documentElement.scrollHeight])])
         if (DUMP) await p.locator('#board').screenshot({ path: `${DUMP}/${name}-${scripts.length}-${on ? 'on' : 'off'}-${label.replace(/\W+/g, '-')}.png` })
       }
       assert.deepEqual(errors, [])
@@ -155,6 +160,8 @@ async function pictures (name, steps, { scripts = [], saved = {}, viewport, agai
       await context.close()
     }
   }
+  // Tiles that reach past the board would make the page scroll.
+  assert.deepEqual(out.on.map(([label, , page]) => [label, page]), out.off.map(([label, , page]) => [label, page]), 'the page is as large with Speed fixes on as off, after each step')
   return out.on.map(([label, picture], i) => ({ label, count: differing(picture, out.off[i][1], step, byLight) }))
 }
 
@@ -172,13 +179,22 @@ const STEPS = [
   ['window resize', (p) => p.setViewportSize({ width: 1000, height: 760 })]
 ]
 
+// With the script installed at the page load, the saved progress is reopened as a solver does it: the page is loaded again.
+const RELOAD = ['saved progress reopened by a reload', async (p) => {
+  await p.evaluate(() => { Framework.saveSettings(); Framework.app.puzzle.saveProgress(true) })
+  await p.reload({ waitUntil: 'load' })
+  await startPuzzle(p)
+  await p.waitForFunction(() => Framework.features.largepuzzle.featureEnabled)
+}]
+const LOAD_STEPS = STEPS.map((step) => step[0] === 'saved progress reopened' ? RELOAD : step)
+
 // Pictures at full zoom match; zoomed out only the edges' shading may differ, by a few pixels.
 const SAME_PIXELS = 40
 
-for (const name of ['plain', 'fog']) {
-  describe(`the ${name} large board with Speed fixes on and off`, { concurrency: false }, () => {
+for (const [name, atLoad] of /** @type {[string, boolean][]} */ ([['plain', false], ['fog', false], ['plain', true], ['fog', true]])) {
+  describe(`the ${name} large board with Speed fixes on and off${atLoad ? ', the script installed at the page load' : ''}`, { concurrency: false }, () => {
     it('looks the same through marks, digits, conflicts, given marks, undo, redo, zoom, pan and a resize', async () => {
-      const results = await pictures(name, STEPS)
+      const results = await pictures(name, atLoad ? LOAD_STEPS : STEPS, { atLoad })
       for (const { label, count } of results) assert.ok(count <= SAME_PIXELS, `${name} after ${label}: ${count} pixels differ (Infinity: the pictures are two sizes)`)
     })
   })
@@ -186,11 +202,13 @@ for (const name of ['plain', 'fog']) {
 
 // UI Tweaks' larger marks and a heavier stroke, and Dark Page's color, change what the page's rules give a mark.
 describe('the large board with UI Tweaks\' larger marks and Dark Page', { concurrency: false }, () => {
-  it('looks the same with Speed fixes on and off', async () => {
-    const saved = { UiTweaks_centerMarkSize: '145', UiTweaks_cornerMarkSize: '140', UiTweaks_markWeight: '50', DarkPage_color: '#336699' }
-    const results = await pictures('plain', STEPS.slice(0, 5), { scripts: ['ui-tweaks.user.js', 'dark-page.user.js'], saved, step: 48, byLight: true })
-    for (const { label, count } of results) assert.ok(count <= SAME_PIXELS, `after ${label}: ${count} pixels differ`)
-  })
+  for (const atLoad of [false, true]) {
+    it(`looks the same with Speed fixes on and off${atLoad ? ', the scripts installed at the page load' : ''}`, async () => {
+      const saved = { UiTweaks_centerMarkSize: '145', UiTweaks_cornerMarkSize: '140', UiTweaks_markWeight: '50', DarkPage_color: '#336699' }
+      const results = await pictures('plain', (atLoad ? LOAD_STEPS : STEPS).slice(0, 5), { atLoad, scripts: ['ui-tweaks.user.js', 'dark-page.user.js'], saved, step: 48, byLight: true })
+      for (const { label, count } of results) assert.ok(count <= SAME_PIXELS, `after ${label}: ${count} pixels differ`)
+    })
+  }
 
   it('looks the same when a page style changes under the tiles', async () => {
     const results = await pictures('plain', [
@@ -228,6 +246,11 @@ describe('the large board with UI Tweaks\' halo on', { concurrency: false }, () 
       for (const { label, count } of results) assert.ok(count <= SAME_PIXELS, `after ${label}: ${count} pixels differ`)
     })
   }
+
+  it('looks as it does with UI Tweaks alone when both scripts are installed at the page load', async () => {
+    const results = await pictures('plain', LOAD_STEPS.slice(0, 6), { atLoad: true, scripts: ['ui-tweaks.user.js'], saved: { UiTweaks_markHalo: '4', UiTweaks_haloStrength: '100' }, step: 96, byLight: true })
+    for (const { label, count } of results) assert.ok(count <= SAME_PIXELS, `after ${label}: ${count} pixels differ`)
+  })
 
   for (const strength of [20, 100]) {
     it(`gives the halo in the tiles the opacity of strength ${strength}`, async () => {
@@ -322,6 +345,30 @@ describe('the pictures of a large board with UI Tweaks\' halo on', { concurrency
   })
 })
 
+describe('two pictures started at once with UI Tweaks\' halo on', { concurrency: false }, () => {
+  it('each hold the halo of every mark once', async () => {
+    const { context, p, errors } = await open(PUZZLES.plain(), { scripts: ['ui-tweaks.user.js'], saved: { UiTweaks_markHalo: '4' } })
+    try {
+      await tilesUp(p)
+      await play(p, { seed: 7, steps: 60 })
+      const copies = () => p.evaluate(() => document.querySelectorAll('#large-puzzle-tools-tiles .large-puzzle-tools-mark-halo').length)
+      assert.equal(await settle(async () => (await copies()) === await p.locator(TILE_MARK).count(), true), true)
+      const halos = await p.evaluate(async () => {
+        const dims = { width: 200, height: 200 }
+        const pictures = await Promise.all([PuzzleTools.puzzleToSvg(dims), PuzzleTools.puzzleToSvg(dims)])
+        return pictures.map((text) => text.split('large-puzzle-tools-mark-halo').length - 1)
+      })
+      const marks = await p.locator(TILE_MARK).count()
+      assert.ok(marks > 10)
+      assert.deepEqual(halos, [marks, marks])
+      assert.equal(await p.locator('#svgrenderer .large-puzzle-tools-mark-halo').count(), 0, 'the board keeps none of it')
+      assert.deepEqual(errors, [])
+    } finally {
+      await context.close()
+    }
+  })
+})
+
 describe('the large board with UI Tweaks\' halo and the minimap', { concurrency: false }, () => {
   it('shows the marks\' halo on the minimap as it does without the tiles, and an idle page draws no new pictures', async () => {
     const maps = {}
@@ -409,6 +456,26 @@ describe('the tiles', { concurrency: false }, () => {
       assert.equal(await small.p.locator('#svgrenderer [data-large-puzzle-tools-tiled]').count(), 0, 'and no mark of SudokuPad is switched off')
     } finally {
       await small.context.close()
+    }
+  })
+
+  it('follow a puzzle of another size loaded in the page, and go for a 9x9', async () => {
+    const load = (name) => async (p) => { await loadInPlace(p, `mark-tiles-${name}`, { source: await puzzleIdFor(p, PUZZLES[name]()) }) }
+    const results = await pictures('plain', [
+      ['marks', (p) => play(p, { seed: 7, steps: 300 })],
+      ['another size', async (p) => { await load('other')(p); await play(p, { seed: 5, steps: 300 }) }],
+      ['the first size', async (p) => { await load('plain')(p); await play(p, { seed: 3, steps: 300 }) }]
+    ])
+    for (const { label, count } of results) assert.ok(count <= SAME_PIXELS, `after ${label}: ${count} pixels differ`)
+    const { context, p } = await open(PUZZLES.plain())
+    try {
+      await tilesUp(p)
+      await load('small')(p)
+      assert.equal(await settle(() => p.locator(TILES).count(), 0), 0, 'the tiles are gone')
+      await play(p, { seed: 3, steps: 60 })
+      assert.equal(await p.locator('#svgrenderer [data-large-puzzle-tools-tiled]').count(), 0, 'and no mark of SudokuPad is switched off')
+    } finally {
+      await context.close()
     }
   })
 

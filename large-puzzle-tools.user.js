@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Large Puzzle Tools
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.1.25
+// @version      0.1.28
 // @author       ChinStrap
 // @description  Turns on SudokuPad's Test Large Puzzle UI, keeps the board in place while it is not zoomed in, and shows a small map of the board while it is.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/large-puzzle-tools.html
@@ -1827,7 +1827,12 @@ ${stack}`;
   var needsTiles = ({ rows, cols }) => rows > TILE_CELLS || cols > TILE_CELLS;
   var tileOf = (x, y, cell) => ({ row: Math.floor(y / cell / TILE_CELLS), col: Math.floor(x / cell / TILE_CELLS) });
   var tileKey = ({ row, col }) => `${row},${col}`;
-  var tileRect = ({ row, col }, cell) => ({ x: col * TILE_CELLS * cell, y: row * TILE_CELLS * cell, size: TILE_CELLS * cell });
+  var tileRect = ({ row, col }, cell, { rows, cols }) => ({
+    x: col * TILE_CELLS * cell,
+    y: row * TILE_CELLS * cell,
+    width: Math.min(TILE_CELLS, cols - col * TILE_CELLS) * cell,
+    height: Math.min(TILE_CELLS, rows - row * TILE_CELLS) * cell
+  });
   var kindOf = (element) => `${element.tagName}|${element.getAttribute("class") ?? ""}|${element.getAttribute("data-count") ?? ""}|${element.getAttribute("data-val") ?? ""}`;
   var signatureOf = (mark) => `${mark.getAttribute("x")}|${mark.getAttribute("y")}|${mark.getAttribute("class")}|${mark.getAttribute("style")}|${mark.getAttribute("data-count")}|${mark.getAttribute("data-val")}|${mark.innerHTML}`;
   var styleText = (element) => {
@@ -1933,17 +1938,21 @@ ${stack}`;
     }
     function placeTile(key, tile) {
       const [row, col] = key.split(",").map(Number);
-      const { x, y, size } = tileRect({ row, col }, source.cell());
-      Object.assign(tile.style, { left: `${origin.left + x * origin.unit}px`, top: `${origin.top + y * origin.unit}px`, width: `${size * origin.unit}px`, height: `${size * origin.unit}px` });
+      const grid = source.grid();
+      if (row * TILE_CELLS >= grid.rows || col * TILE_CELLS >= grid.cols) {
+        tile.remove();
+        tiles.delete(key);
+        return;
+      }
+      const { x, y, width, height } = tileRect({ row, col }, source.cell(), grid);
+      tile.setAttribute("viewBox", `${x} ${y} ${width} ${height}`);
+      Object.assign(tile.style, { left: `${origin.left + x * origin.unit}px`, top: `${origin.top + y * origin.unit}px`, width: `${width * origin.unit}px`, height: `${height * origin.unit}px` });
     }
     function tileFor(key) {
       let tile = tiles.get(key);
       if (tile) return tile;
-      const [row, col] = key.split(",").map(Number);
-      const { x, y, size } = tileRect({ row, col }, source.cell());
       tile = /** @type {SVGSVGElement} */
       document.createElementNS(SVG_NS, "svg");
-      tile.setAttribute("viewBox", `${x} ${y} ${size} ${size}`);
       tile.setAttribute("class", `${CLASS_PREFIX}tile`);
       const halo = tile.appendChild(document.createElementNS(SVG_NS, "g"));
       halo.setAttribute("data-halo-layer", "");
@@ -2088,7 +2097,7 @@ ${stack}`;
       });
     }
     function haloPicture() {
-      if (!active || !haloLook) return [];
+      if (!active || !haloLook) return null;
       const all = document.createElementNS(SVG_NS, "g");
       all.setAttribute("opacity", String(haloLook.opacity));
       for (const id of HALO_ORDER) {
@@ -2097,7 +2106,7 @@ ${stack}`;
         group.setAttribute("opacity", String(haloLook.groups[id].opacity));
         for (const tile of tiles.values()) for (const halo of tile.querySelectorAll(`[data-halo="${id}"] > *`)) group.append(halo.cloneNode(true));
       }
-      return [all];
+      return all;
     }
     function pageStyleChanged() {
       clearTimeout(timer);
@@ -2125,7 +2134,8 @@ ${stack}`;
       if (started) return;
       started = true;
       const place = feature.bind(() => {
-        if (active) placeLayer();
+        if (active && wanted()) placeLayer();
+        else refresh();
       });
       new window.MutationObserver(place).observe(source.board(), { attributes: true, attributeFilter: ["style", "viewBox"] });
       new window.MutationObserver(feature.bind(refresh)).observe(source.board(), { childList: true });
@@ -2135,12 +2145,14 @@ ${stack}`;
         pageStyleChanged();
       }));
       window.addEventListener("resize", place);
+      let inBoard = null;
       feature.wrap(source.puzzleTools(), "injectSvgStyles", (stock, ...args) => {
-        const halos = haloPicture();
-        queueMicrotask(() => {
-          for (const halo of halos) halo.remove();
-        });
-        source.halo()?.before(...halos);
+        inBoard?.remove();
+        const halo = inBoard = haloPicture();
+        if (halo) {
+          queueMicrotask(() => halo.remove());
+          source.halo()?.before(halo);
+        }
         return stock(...args);
       });
       refresh();
@@ -2224,7 +2236,7 @@ ${stack}`;
   }
 
   // src/large-puzzle-tools/large-puzzle-tools.js
-  var VERSION = "0.1.25";
+  var VERSION = "0.1.28";
   var pageSkips = {};
   var FEATURES = {
     saved: { label: "saved options", needs: { "Framework.getData": "function", "Framework.setData": "function", "Framework.removeData": "function" } },
