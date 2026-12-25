@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Auto Color Cells
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.30.54
+// @version      0.30.56
 // @author       ChinStrap
 // @description  Colors cells by digit as you solve. You choose the groups of digits and their colors.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/auto-color-cells.html
@@ -85,6 +85,7 @@ var __exports = (() => {
     planClear: () => planClear,
     planSwitch: () => planSwitch,
     pressedMode: () => pressedMode,
+    profileOfBoard: () => profileOfBoard,
     readCentreMarks: () => readCentreMarks,
     readPalette: () => readPalette,
     reduceDraft: () => reduceDraft,
@@ -1614,6 +1615,28 @@ ${stack}`;
   function planSwitch(cells, oldGroups, newGroups, alsoAt) {
     return planCellColors(cells, newGroups, everyIndex(cells), [.../* @__PURE__ */ new Set([...groupKeys(oldGroups), ...groupKeys(newGroups)])], alsoAt);
   }
+  function profileOfBoard(profiles, active, cells) {
+    const entered = enteredIndices(cells);
+    const margin = (groups) => {
+      const keyOfDigit = keyOfDigitMap(groups);
+      let margin2 = 0;
+      for (const index of entered) {
+        const want = pureKey(cells[index], keyOfDigit);
+        if (want !== void 0) margin2 += cells[index].colours.includes(want) ? 1 : -1;
+      }
+      return margin2;
+    };
+    let found = -1;
+    let best = 0;
+    [active, ...profiles.map((_, i) => i).filter((i) => i !== active)].forEach((index) => {
+      const score = profiles[index] ? margin(profiles[index].groups) : 0;
+      if (score > best) {
+        best = score;
+        found = index;
+      }
+    });
+    return found;
+  }
 
   // lib/store.js
   var STORE_VERSION = 0;
@@ -1911,10 +1934,10 @@ ${stack}`;
   }
   function recolor(session, app, makeOps) {
     const { coloring } = session;
-    coloring.run(() => {
+    return coloring.run(() => {
       const first = allCells(app);
       const ops = makeOps(first.map(toPlanCell));
-      if (ops.length === 0) return;
+      if (ops.length === 0) return false;
       const run = () => {
         runColorOps(app, first, ops);
         const second = allCells(app);
@@ -1922,9 +1945,21 @@ ${stack}`;
       };
       if (app.puzzle.inGroup) run();
       else inOneUndoStep(app, run);
-    });
+      return true;
+    }, () => false);
   }
   var colorEnteredCells = (session, app) => recolor(session, app, (plans) => planCellColors(plans, session.loadGroups(), enteredIndices(plans)));
+  function colorOpenedBoard(session, app) {
+    const { loadState, restoredAt, mode } = session;
+    let boardKeys;
+    return recolor(session, app, (plans) => {
+      const state = loadState();
+      const found = profileOfBoard(state.profiles, state.active, plans);
+      boardKeys ??= found < 0 ? [] : groupKeys(state.profiles[found].groups);
+      const groups = mode.on ? activeGroups(state) : [];
+      return planCellColors(plans, groups, enteredIndices(plans), [.../* @__PURE__ */ new Set([...groupKeys(groups), ...boardKeys])], restoredAt);
+    });
+  }
   function onProgressLoadedOnce(app, feature, fn) {
     const cancel = () => app.puzzle.removeEventListener("progressloaded", handler);
     const handler = feature.bind((...args) => {
@@ -1974,9 +2009,18 @@ ${stack}`;
     const { modeHistory, loadState, saveState, showMode } = session;
     const stackLength = app.puzzle.undoStack.length;
     const target = type === "undo" ? modeHistory.undo(stackLength, cellProfile(loadState())) : modeHistory.redo(stackLength);
-    if (target === void 0) return;
+    if (target === void 0) return false;
     if (target.profile) saveState(withCellProfile(loadState(), target.profile));
     showMode(target.mode);
+    return true;
+  }
+  function followBoardProfile(session, app) {
+    const { loadState, holdProfile, showModeOnPage, mode } = session;
+    const state = loadState();
+    const found = profileOfBoard(state.profiles, state.active, allCells(app).map(toPlanCell));
+    if (found < 0 || found === state.active && mode.on) return;
+    holdProfile(found);
+    showModeOnPage({ on: true });
   }
   function colorAfterRestart(session, app) {
     const { mode } = session;
@@ -2024,8 +2068,8 @@ ${stack}`;
     });
     return function colorOpening() {
       const unplayed = opening.run(() => app.puzzle.replayStack.every(isNoMove) && app.puzzle.redoStack.map(String).every(isSelectionEntry), () => false);
-      if (!unplayed) return colorEnteredCells(session, app);
-      colorEnteredCells(session, app);
+      const colored = colorOpenedBoard(session, app);
+      if (!unplayed || !colored && !session.mode.on) return;
       opening.run(() => {
         const { puzzle } = app;
         held = { undo: puzzle.undoStack.splice(0), replay: puzzle.replayStack.splice(0) };
@@ -2106,8 +2150,9 @@ ${stack}`;
           const before = action.type === "undo" && !loadsBeforeRestart ? allCells(app).map(toPlanCell).map((cell) => ({ ...cell, colours: [...cell.colours] })) : null;
           const undone = stock(action);
           if (loadsBeforeRestart) modeHistory.restoreBeforeRestart();
-          else followUndo(session, app, action.type);
+          const known = loadsBeforeRestart || followUndo(session, app, action.type);
           if (before) followStrippedGivens(session, app, before);
+          if (!known) followBoardProfile(session, app);
           return undone;
         }
         const hadRedo = app.puzzle.redoStack.length > 0;
@@ -3138,6 +3183,10 @@ ${stack}`;
     const dialogs = guard.dialogsFor(editor);
     const modeListeners = [];
     const restoredOn = /* @__PURE__ */ new Map();
+    let pageProfile = null;
+    const holdActive = (state) => {
+      pageProfile = state.profiles[state.active];
+    };
     const made = {
       guard,
       scriptVersion: version,
@@ -3162,10 +3211,28 @@ ${stack}`;
       // Saved profiles with no usable saved mode read as on, so saving the profiles first saves the mode in force.
       /** @param {ProfileState} state */
       saveState(state) {
+        holdActive(state);
         if (savedMode(savedData.getData(MODE_KEY)) === void 0) savedData.setData(MODE_KEY, made.mode);
         saveEnveloped(savedData, PROFILES_KEY, state);
       },
-      loadState: () => stateFromStored(savedData),
+      // The saved profiles, with the page's profile in force. One no longer saved (deleted, renamed) leaves the saved pick.
+      loadState() {
+        const state = stateFromStored(savedData);
+        if (pageProfile === null) return state;
+        const { name, groups } = pageProfile;
+        const same = state.profiles.findIndex((p) => p.name === name && sameGroups(p.groups, groups));
+        const index = same >= 0 ? same : state.profiles.findIndex((p) => p.name === name);
+        return index < 0 ? state : setActive(state, index);
+      },
+      // The page's profile is the saved pick at load, and a later pick of its own.
+      holdSavedProfile() {
+        holdActive(stateFromStored(savedData));
+      },
+      // The profile at `index` of the saved profiles, for this page only.
+      /** @param {number} index */
+      holdProfile(index) {
+        holdActive(setActive(stateFromStored(savedData), index));
+      },
       addPreloadsOnce() {
         for (const { key, names } of ADDED_PRELOADS) {
           if (savedData.getData(key) === true) continue;
@@ -3194,7 +3261,7 @@ ${stack}`;
   }
 
   // src/auto-color-cells/auto-color-cells.js
-  var VERSION = "0.30.54";
+  var VERSION = "0.30.56";
   var FEATURES = {
     // Without these nothing is kept: the script starts from its preloads, mode steps last until reload, and the editor is off.
     saved: { label: "saved settings", needs: { "Framework.getData": "function", "Framework.setData": "function", "Framework.removeData": "function" } },
@@ -3269,6 +3336,7 @@ ${stack}`;
     pageSession.mode = storedMode(savedData);
     if (savesOldMode(savedData)) savedData.setData(MODE_KEY, pageSession.mode);
     pageSession.addPreloadsOnce();
+    pageSession.holdSavedProfile();
     writeStyle(BOTTOM_ROW_STYLE_ID, BOTTOM_ROW_CSS);
     writeStyle(BUTTON_STYLE_ID, BUTTON_CSS);
     modeButton.run(() => {
@@ -3283,10 +3351,8 @@ ${stack}`;
     const colorOpening = createOpening(pageSession, app);
     modeButton.run(() => listenForButton(pageSession, app, openEditor));
     whenProgressLoaded(pageSession, app, () => redraw(pageSession));
-    if (pageSession.mode.on) {
-      const cancelStartupPass = whenProgressLoaded(pageSession, app, colorOpening);
-      coloring.run(() => app.on("restarted", coloring.bind(cancelStartupPass)));
-    }
+    const cancelStartupPass = whenProgressLoaded(pageSession, app, colorOpening);
+    coloring.run(() => app.on("restarted", coloring.bind(cancelStartupPass)));
   };
   launch(SCRIPT_ID, () => onSudokuPad(() => scriptGuard.start(startOnApp)));
   return __toCommonJS(auto_color_cells_exports);

@@ -86,6 +86,16 @@ group's color and keeps it in step as you solve. The button turns coloring on an
   opens with Start Puzzle. Your first move puts that coloring under itself as an ordinary undo step, in the saved progress too, and so is the
   coloring of a puzzle played with coloring off. An Undo past your first move therefore takes the colors off the givens. The button then
   follows: it goes to Off, and Redo puts it back on. That is for this page only: your saved choice stays, and the next puzzle opens with it.
+- **A puzzle you open or reload shows the current choice.** Its board is read for the saved profile whose colors its digits hold, and
+  that profile's group colors come off while the active profile's go on, or just come off when coloring is Off, in one undo step (none
+  for a puzzle you have not played yet). So a puzzle colored with one profile, opened after you picked another or pressed Off in another
+  puzzle, matches the button. Colors you gave by hand stay: a color in no group, and any color on a cell with no digit or center marks.
+  Two profiles that color a board alike are told apart by the active one winning, else the first in the list; a profile you have since
+  deleted or edited is not found, and the board then only gets the active profile's colors, with the old ones left.
+- **A tab keeps the profile it opened with** until it is reloaded: picking another in a second tab changes that tab and what the
+  next puzzle opens with, not the first tab's board, icon or next digits.
+- After a reload, an Undo or Redo can bring back the colors of another saved profile, or group colors while the button reads Off. The
+  button and the next digit then follow the board, for this page only: what is saved for the next puzzle stays.
 - An Undo can bring back the coloring of a profile you have since deleted, or replaced by a Save or a paste: the givens show its colors
   again and the button stays as it was. Turning off, switching the profile or saving changed groups takes those colors off the givens too.
 - Turning off takes every group color of the active profile off every cell, in one undo step; colors in no group stay. A group

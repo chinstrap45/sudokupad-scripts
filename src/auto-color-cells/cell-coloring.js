@@ -1,7 +1,7 @@
 import { trackRestartUndo } from './restart-undo.js'
-import { changedIndices, colorSteps, enteredIndices, entrySignature, isEntryAction, isFogged, isNoMove, isSelectionEntry, planCellColors, planClear, planSwitch, replayFromOpening, toPlanCell } from './color-plan.js'
+import { changedIndices, colorSteps, enteredIndices, entrySignature, isEntryAction, isFogged, isNoMove, isSelectionEntry, planCellColors, planClear, planSwitch, profileOfBoard, replayFromOpening, toPlanCell } from './color-plan.js'
 import { groupKeys, sameGroups } from './groups.js'
-import { cellProfile, withCellProfile } from './profiles.js'
+import { activeGroups, cellProfile, withCellProfile } from './profiles.js'
 import { outsideGroups, restoredColoring, strippedGivens } from './undo-history.js'
 
 /** @typedef {import('./types.js').Group} Group */
@@ -56,13 +56,14 @@ function runColorOps (app, cells, ops) {
  * @param {Session} session
  * @param {App} app
  * @param {(plans: PlanCell[]) => ColorOp[]} makeOps
+ * @returns {boolean} whether it changed any cell
  */
 function recolor (session, app, makeOps) {
   const { coloring } = session
-  coloring.run(() => {
+  return coloring.run(() => {
     const first = allCells(app)
     const ops = makeOps(first.map(toPlanCell))
-    if (ops.length === 0) return
+    if (ops.length === 0) return false
     const run = () => {
       runColorOps(app, first, ops)
       const second = allCells(app)
@@ -70,7 +71,8 @@ function recolor (session, app, makeOps) {
     }
     if (app.puzzle.inGroup) run()
     else inOneUndoStep(app, run)
-  })
+    return true
+  }, () => false)
 }
 
 /**
@@ -78,6 +80,27 @@ function recolor (session, app, makeOps) {
  * @param {App} app
  */
 const colorEnteredCells = (session, app) => recolor(session, app, (plans) => planCellColors(plans, session.loadGroups(), enteredIndices(plans)))
+
+// A puzzle opened or reloaded shows the current choice, whatever profile its saved board was colored with: that profile's colors come off every cell with a digit or center marks, and with coloring on the active profile's go on.
+// A color in no profile's group, and any color on a cell with no digit and no center marks, stays. A board no saved profile colored (or whose profile was deleted or edited since) has only the active profile's colors put on.
+/**
+ * @param {Session} session
+ * @param {App} app
+ * @returns {boolean} whether it changed any cell
+ */
+function colorOpenedBoard (session, app) {
+  const { loadState, restoredAt, mode } = session
+  /** @type {string[] | undefined} */
+  let boardKeys
+  return recolor(session, app, (plans) => {
+    const state = loadState()
+    const found = profileOfBoard(state.profiles, state.active, plans)
+    // The profile is read off the first board only: the second pass of `recolor` sees the first one's colors.
+    boardKeys ??= found < 0 ? [] : groupKeys(state.profiles[found].groups)
+    const groups = mode.on ? activeGroups(state) : []
+    return planCellColors(plans, groups, enteredIndices(plans), [...new Set([...groupKeys(groups), ...boardKeys])], restoredAt)
+  })
+}
 
 // SudokuPad's events ignore `{ once: true }` (docs/research/sudokupad-custom-tool.md), so the handler removes itself.
 /**
@@ -159,19 +182,36 @@ export function setMode (session, app, next) {
   })
 }
 
-// A step that colored or cleared cells is an undo step, so Undo and Redo move the mode and cell profile with the board.
+// A step that colored or cleared cells is an undo step, so Undo and Redo move the mode and cell profile with the board. Returns whether the mode history knew the step.
 /**
  * @param {Session} session
  * @param {App} app
  * @param {string} type
+ * @returns {boolean}
  */
 function followUndo (session, app, type) {
   const { modeHistory, loadState, saveState, showMode } = session
   const stackLength = app.puzzle.undoStack.length
   const target = type === 'undo' ? modeHistory.undo(stackLength, cellProfile(loadState())) : modeHistory.redo(stackLength)
-  if (target === undefined) return
+  if (target === undefined) return false
   if (target.profile) saveState(withCellProfile(loadState(), target.profile))
   showMode(target.mode)
+  return true
+}
+
+// An Undo or Redo the mode history knows nothing of (a step from before a reload, or the load's own) can bring back the colors of another profile, or colors while coloring is off: the button and the next digit follow the board.
+// That is for this page only: what is saved for other puzzles stays, as for an Undo that takes the colors off (`followStrippedGivens`).
+/**
+ * @param {Session} session
+ * @param {App} app
+ */
+function followBoardProfile (session, app) {
+  const { loadState, holdProfile, showModeOnPage, mode } = session
+  const state = loadState()
+  const found = profileOfBoard(state.profiles, state.active, allCells(app).map(toPlanCell))
+  if (found < 0 || (found === state.active && mode.on)) return
+  holdProfile(found)
+  showModeOnPage({ on: true })
 }
 
 // The restart's own coloring is an undo step too.
@@ -245,8 +285,8 @@ export function createOpening (session, app) {
   })
   return function colorOpening () {
     const unplayed = opening.run(() => app.puzzle.replayStack.every(isNoMove) && app.puzzle.redoStack.map(String).every(isSelectionEntry), () => false)
-    if (!unplayed) return colorEnteredCells(session, app)
-    colorEnteredCells(session, app)
+    const colored = colorOpenedBoard(session, app)
+    if (!unplayed || (!colored && !session.mode.on)) return
     // SudokuPad saves a moment after an action (`throttleFunc`, utilities.js v0.616.0), so the save the coloring asked for reads the replay with it held off.
     opening.run(() => {
       const { puzzle } = app
@@ -352,8 +392,9 @@ export function installCellColoring (session, app) {
         const before = action.type === 'undo' && !loadsBeforeRestart ? allCells(app).map(toPlanCell).map((cell) => ({ ...cell, colours: [...cell.colours] })) : null
         const undone = stock(action)
         if (loadsBeforeRestart) modeHistory.restoreBeforeRestart()
-        else followUndo(session, app, action.type)
+        const known = loadsBeforeRestart || followUndo(session, app, action.type)
         if (before) followStrippedGivens(session, app, before)
+        if (!known) followBoardProfile(session, app)
         return undone
       }
       // A new action empties SudokuPad's redo stack, and the mode steps that could have been redone go with it.
