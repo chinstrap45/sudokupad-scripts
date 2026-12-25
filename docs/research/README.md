@@ -363,6 +363,8 @@ Research for the setter-hints map (#1167): a format for a setter's own progressi
 - `docs/research/tooling/test-cut/review-adjustable-grid-labels.md` — Which Adjustable Grid Labels tests are redundant, and which
   bugs none catch (2026-12-24, #2014, #2047)? Of 54 planted bugs 4 got through and now have tests; 54 tests are deleted, each with
   what covers it, and every bug planted again without them is still caught.
+- `docs/research/tooling/test-cut/review-text-anywhere.md` — Which Text Anywhere tests are redundant, and which bugs its tests miss
+  (2026-12-25, #2077): 125 bugs planted, 9 missed and now covered, 39 tests deleted, each with the test that still covers it.
 
 ## The site
 

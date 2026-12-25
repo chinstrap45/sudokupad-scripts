@@ -57,6 +57,16 @@ describe('Text Anywhere\'s undo inside an open note', { concurrency: false }, ()
     await finishNote(p)
   })
 
+  it('Redo makes a symbol again after its swap is undone', async () => {
+    await openNote()
+    await p.keyboard.type('->')
+    await p.keyboard.press('Control+z')
+    assert.equal(await boxText(), '->')
+    await p.keyboard.press('Control+y')
+    assert.equal(await boxText(), '→')
+    await finishNote(p)
+  })
+
   it('the first Backspace right after each symbol swap undoes it', async () => {
     await openNote()
     for (const [typed, swapped, undone] of [['->', '→', '->'], ['a<-', 'a←', 'a<-'], ['!=', '≠', '!='], ['<=', '≤', '<='], ['>=', '≥', '>='], ['sum ', 'Σ ', 'sum ']]) {

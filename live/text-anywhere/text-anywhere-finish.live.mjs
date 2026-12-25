@@ -92,17 +92,6 @@ describe('Text Anywhere\'s endings, clicks and cancelled drags', { concurrency: 
     assert.deepEqual((await textAnywhere.saved(p)).map((note) => note.text), ['A', 'B', 'X'])
   })
 
-  it('digits typed after the click away pick a color, as with no note open', async () => {
-    const color = () => p.evaluate((key) => Framework.getData(key), textAnywhere.COLOR_KEY)
-    await textAnywhere.reopen(p, await gridPoint(p, A_AT))
-    await clickAt(p, EMPTY_TWO)
-    await p.keyboard.press('5')
-    assert.equal(await color(), 5)
-    await p.keyboard.press('2')
-    assert.equal(await color(), 2)
-    assert.deepEqual(await texts(), ['A', 'B', 'X'])
-  })
-
   it('a drag or a slip from empty space with a note open only closes it', async () => {
     await textAnywhere.reopen(p, await gridPoint(p, A_AT))
     const [x, y] = await gridPoint(p, [0.4, 0.4])
@@ -236,6 +225,7 @@ describe('Text Anywhere\'s endings, clicks and cancelled drags', { concurrency: 
       await p.keyboard.up('Shift')
     }
     assert.deepEqual(await textAnywhere.selectedTexts(p), ['Az', 'S'])
+    const savedBefore = await saved()
     const [az, s] = [await textAnywhere.noteInCells(p, 'Az'), await textAnywhere.noteInCells(p, 'S')]
     const [x, y] = await textAnywhere.noteAt(p, A_AT)
     await p.mouse.move(x, y)
@@ -249,6 +239,7 @@ describe('Text Anywhere\'s endings, clicks and cancelled drags', { concurrency: 
     await p.mouse.move(x + 200, y + 100, { steps: 5 })
     await p.mouse.up()
     assert.deepEqual(await textAnywhere.selectedTexts(p), ['Az', 'S'], 'the selection stays')
+    assert.deepEqual(await saved(), savedBefore, 'nothing was saved')
     for (const [text, was] of /** @type {[text: string, was: number[]][]} */ ([['Az', az], ['S', s]])) {
       const now = await textAnywhere.noteInCells(p, text)
       assert.ok(near(now[0], was[0]) && near(now[1], was[1]), `${text} stayed at ${was}, now ${now}`)

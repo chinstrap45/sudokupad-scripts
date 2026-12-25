@@ -5,12 +5,11 @@ import { settle } from '../settle.mjs'
 import { useBrowser } from '../session.mjs'
 import { finishNote, gridPoint, mouseDrag, typeText } from '../board.mjs'
 
-const { BACKGROUND_BUTTON, NOT_NOTES, TEXT_BGS, TEXT_BOX, TEXTS } = textAnywhere
+const { NOT_NOTES, TEXT_BOX, TEXTS } = textAnywhere
 // SudokuPad's board draws a cell 64 units wide from (0, 0); a real mouse lands on whole page pixels, so positions are checked to within NEAR_UNITS.
 const CELL = 64
 const NEAR_UNITS = 1.5
 const TEXT_AT = [7.5, 5.5]
-const SECOND_AT = [2.5, 2.5]
 const EMPTY = [6.2, 4.5]
 const BY = [1, 2]
 
@@ -25,15 +24,7 @@ describe('Text Anywhere\'s moving', { concurrency: false }, () => {
   const reload = () => textAnywhere.reloadOnTextAnywhere(p)
   const texts = () => textAnywhere.texts(p)
   const near = (got, want) => got.length === want.length && got.every((v, i) => Math.abs(v - want[i]) <= NEAR_UNITS)
-  const dragBy = (from) => mouseDrag(p, [from, [from[0] + BY[0], from[1] + BY[1]]])
   const textAts = async () => (await saved()).filter((i) => i.kind === 'text').map((i) => i.at)
-  const bgBoxes = () => read((selector) => {
-    const toBoard = Framework.app.svgRenderer.getElem().getScreenCTM().inverse()
-    return [...document.querySelectorAll(selector)].map((e) => {
-      const { x, y } = new window.DOMPoint(e.getBoundingClientRect().x, e.getBoundingClientRect().y).matrixTransform(toBoard)
-      return [x, y]
-    })
-  }, TEXT_BGS)
 
   before(async () => {
     ;({ context, p, errors } = await textAnywhere.open(browser()))
@@ -71,20 +62,6 @@ describe('Text Anywhere\'s moving', { concurrency: false }, () => {
     assert.equal(await p.locator(NOT_NOTES).count(), 0)
     assert.equal(await p.locator(TEXT_BOX).count(), 0)
     assert.deepEqual(await saved(), before)
-  })
-
-  it('a note made with Background on keeps its box with it when moved, and a reload shows the box in the new place', async () => {
-    await p.click(BACKGROUND_BUTTON)
-    await typeText(p, SECOND_AT, '7')
-    await p.click(BACKGROUND_BUTTON)
-    assert.equal(await p.locator(TEXT_BGS).count(), 1)
-    const [boxBefore] = await bgBoxes()
-    await dragBy(SECOND_AT)
-    const [boxAfter] = await bgBoxes()
-    assert.equal(near(boxAfter, [boxBefore[0] + BY[1] * CELL, boxBefore[1] + BY[0] * CELL]), true, `the box ${boxAfter} moved from ${boxBefore}`)
-    assert.equal((await saved())[1].bg, true)
-    await reload()
-    assert.deepEqual(await settle(bgBoxes, [boxAfter]), [boxAfter])
   })
 
   it('a drag held, or ended, over the controls stays there, and one past the window leaves the note inside it', async () => {

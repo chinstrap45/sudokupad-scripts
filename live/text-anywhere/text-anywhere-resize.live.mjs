@@ -164,17 +164,6 @@ describe('Text Anywhere\'s resize handles', { concurrency: false }, () => {
     assert.ok(after.scrollHeight > before.scrollHeight, `the text is ${after.scrollHeight} high from ${before.scrollHeight}: it wrapped onto more lines`)
   })
 
-  it('the size a corner drag set is saved and survives a reload', async () => {
-    const stored = (await saved())[0].box
-    const before = await box(TEXTS)
-    await textAnywhere.reload(p)
-    await readUntil(() => textAnywhere.texts(p), (t) => t.length === 1)
-    assert.deepEqual((await saved())[0].box, stored)
-    const after = await box(TEXTS)
-    assert.ok(near(after.left, before.left) && near(after.top, before.top) && near(after.right, before.right) && near(after.bottom, before.bottom), 'the note is where it was, at the size it was')
-    await textAnywhere.pickTextAnywhere(p)
-  })
-
   it('the top left handle stops at the minimum box with the bottom right corner held', async () => {
     await p.mouse.click(...await middleOfNote())
     const before = await box(TEXTS)
