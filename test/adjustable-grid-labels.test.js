@@ -538,39 +538,42 @@ test('upgradeSaved: 2 sides from the old keys survive a refused mark, and the ne
   }
 })
 
-test('drawnBoxes: a child with no screen matrix adds no box, and one with a matrix adds its own', () => {
+// Stands in for the page's DOMPoint, under a matrix that moves nothing.
+function withDomPoint (work) {
   const was = globalThis.window
   Object.assign(globalThis, { window: { DOMPoint: class { constructor (x, y) { Object.assign(this, { x, y }) } matrixTransform () { return { x: /** @type {any} */ (this).x, y: /** @type {any} */ (this).y } } } } })
   try {
+    work()
+  } finally { Object.assign(globalThis, { window: was }) }
+}
+
+test('drawnBoxes: a child with no screen matrix adds no box, and one with a matrix adds its own', () => {
+  withDomPoint(() => {
     const child = (id, ctm) => ({ id, getBBox: () => ({ x: 0, y: 0, width: 10, height: 20 }), getScreenCTM: () => ctm })
     const svg = (children) => ({ children, getScreenCTM: () => ({ inverse: () => ({ multiply: (m) => m }) }) })
     assert.deepEqual(drawnBoxes(svg([child('a', null)]), { rows: 9, cols: 9 }, 64), [])
     assert.deepEqual(drawnBoxes(svg([child('a', null), child('b', {})]), { rows: 9, cols: 9 }, 64), [{ x: 0, y: 0, width: 10, height: 20 }])
-  } finally { Object.assign(globalThis, { window: was }) }
+  })
 })
 
 test('drawnBoxes: in the givens layer a text counts only when its middle is past the grid, and a group, a tspan or an element with no getBBox adds nothing of its own (#2078)', () => {
-  const was = globalThis.window
-  Object.assign(globalThis, { window: { DOMPoint: class { constructor (x, y) { Object.assign(this, { x, y }) } matrixTransform () { return { x: /** @type {any} */ (this).x, y: /** @type {any} */ (this).y } } } } })
-  try {
+  withDomPoint(() => {
     const member = (tagName, box, { inText = false, noBox = false } = {}) => ({ tagName, parentElement: { closest: () => inText ? {} : null }, getBBox: noBox ? undefined : () => box, getScreenCTM: () => ({}) })
     const inside = { x: 20, y: -2, width: 24, height: 40 } // the top row's given: a box past the edge, the middle inside
     const outside = { x: 20, y: -60, width: 24, height: 40 }
     const layer = { id: 'cell-givens', getBBox: () => ({ x: 0, y: -60, width: 100, height: 100 }), getScreenCTM: () => ({}), querySelectorAll: () => [member('g', inside), member('text', inside), member('tspan', inside, { inText: true }), member('title', inside, { noBox: true }), member('text', outside)] }
     const svg = { children: [layer], getScreenCTM: () => ({ inverse: () => ({ multiply: (m) => m }) }) }
     assert.deepEqual(drawnBoxes(/** @type {any} */ (svg), { rows: 9, cols: 9 }, 64), [outside])
-  } finally { Object.assign(globalThis, { window: was }) }
+  })
 })
 
-test('drawnBoxes: UI Tweaks\' halo layer, which holds copies of the digits, adds no box (#2104)', async () => {
+test('drawnBoxes: UI Tweaks\' digit halo layer, which holds copies of the puzzle\'s texts, adds no box (#2104)', async () => {
   const { HALO_LAYER_ID } = await import('../src/ui-tweaks/board-css.js')
-  const was = globalThis.window
-  Object.assign(globalThis, { window: { DOMPoint: class { constructor (x, y) { Object.assign(this, { x, y }) } matrixTransform () { return { x: /** @type {any} */ (this).x, y: /** @type {any} */ (this).y } } } } })
-  try {
-    const layer = (id) => ({ id, getBBox: () => ({ x: 20, y: -2, width: 24, height: 40 }), getScreenCTM: () => ({}) })
-    const svg = { children: [layer(HALO_LAYER_ID)], getScreenCTM: () => ({ inverse: () => ({ multiply: (m) => m }) }) }
+  withDomPoint(() => {
+    const layer = { id: HALO_LAYER_ID, getBBox: () => ({ x: 20, y: -2, width: 24, height: 40 }), getScreenCTM: () => ({}) }
+    const svg = { children: [layer], getScreenCTM: () => ({ inverse: () => ({ multiply: (m) => m }) }) }
     assert.deepEqual(drawnBoxes(/** @type {any} */ (svg), { rows: 9, cols: 9 }, 64), [])
-  } finally { Object.assign(globalThis, { window: was }) }
+  })
 })
 
 test('upgradedSides: pasted old keys become the choice by the same rule, and a pasted choice wins', () => {

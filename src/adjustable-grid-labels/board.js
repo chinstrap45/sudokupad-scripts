@@ -26,7 +26,7 @@ export function labelGroup (svg) {
   return /** @type {SVGGraphicsElement} */ (group)
 }
 
-// What the puzzle draws in the board SVG, as boxes in board units: not the solver's marks, UI Tweaks' copies of the digits, the script's group or SudokuPad's own (hidden) row and column labels. A
+// What the puzzle draws in the board SVG, as boxes in board units: not the solver's marks, UI Tweaks' digit halo (its copies of the texts), the script's group or SudokuPad's own (hidden) row and column labels. A
 // board with no screen matrix (not rendered) reads as nothing drawn, and a child with none is left out. A given's text box is its line height, not its ink, and in a
 // tall font a given in the first or last row has a box past the grid's edge (#2078): a text in the givens layer counts only when its middle is past the grid, as an
 // outside clue's is, and then by its whole box.

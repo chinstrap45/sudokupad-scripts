@@ -71,19 +71,20 @@ describe('Adjustable Grid Labels outside what the puzzle draws', { concurrency: 
 
   // #2078: a given's text box is its line height, not its ink. This font size is what a font with a tall line box does at UI Tweaks' 110%: the digit sits whole
   // inside its cell and the box of a given in the top or bottom row passes the grid's edge.
-  const TALL_BOX = '#cell-givens text { font-size: 62px; }'
+  const TALL_BOX = '#cell-givens text, #ui-tweaks-halo-layer .cell-givens text { font-size: 62px !important; }'
   const EDGE_GIVENS = puzzleData({ id: 'labels-reach-edge-givens', givens: [[0, 4, 5], [8, 4, 5], [4, 0, 5], [4, 8, 5]], metadata: { title: 'labels reach edge givens' } })
+  const passesGrid = (selector) => p.evaluate((texts) => {
+    const size = Framework.app.svgRenderer.constructor.CellSize
+    const to = Framework.app.svgRenderer.getElem().getScreenCTM().inverse()
+    return [...document.querySelectorAll(texts)].some((t) => { const r = t.getBoundingClientRect(); const top = new window.DOMPoint(r.left, r.top).matrixTransform(to).y; const bottom = new window.DOMPoint(r.left, r.bottom).matrixTransform(to).y; return top < 0 || bottom > 9 * size })
+  }, selector)
   const bandsAndLabels = async () => ({ placed: await placed(p), bands: await bands(p) })
 
   it('a given whose text box passes the grid\'s edge, its ink inside its cell, moves nothing (#2078)', async () => {
     await openPuzzleId(p, await puzzleIdFor(p, EDGE_GIVENS))
     const flush = await settle(bandsAndLabels, await bandsAndLabels())
     await p.addStyleTag({ content: TALL_BOX })
-    assert.equal(await p.evaluate(() => {
-      const size = Framework.app.svgRenderer.constructor.CellSize
-      const to = Framework.app.svgRenderer.getElem().getScreenCTM().inverse()
-      return [...document.querySelectorAll('#cell-givens text')].some((t) => { const r = t.getBoundingClientRect(); const top = new window.DOMPoint(r.left, r.top).matrixTransform(to).y; const bottom = new window.DOMPoint(r.left, r.bottom).matrixTransform(to).y; return top < 0 || bottom > 9 * size })
-    }), true, 'a given\'s box passes the grid\'s edge')
+    assert.equal(await passesGrid('#cell-givens text'), true, 'a given\'s box passes the grid\'s edge')
     await p.evaluate(() => Framework.app.puzzle.trigger('progressloaded'))
     assert.deepEqual(await settle(bandsAndLabels, flush), flush, 'the bands stay flush on the grid')
   })
@@ -109,22 +110,19 @@ describe('Adjustable Grid Labels outside what the puzzle draws', { concurrency: 
   // #2104: UI Tweaks' halo keeps copies of the digits in a layer of its own. The settings are saved before the load, and UI Tweaks is installed first, so its
   // copies are there when the labels are first drawn. The tall box is in place as the page loads, so the copies are made from it.
   const haloOn = async () => {
-    await context.close()
+    await closeClean({ context, errors })
     ;({ context, p, errors } = await openPage(browser(), {
       seed: async (page) => {
         await plantEarlierInstall(page)
         await page.addInitScript((css) => {
           for (const [key, data] of [['UiTweaks_markHalo', 4], ['UiTweaks_digitSize', 110]]) window.localStorage.setItem('svencodes_' + key, JSON.stringify(data))
           document.addEventListener('DOMContentLoaded', () => document.head.appendChild(Object.assign(document.createElement('style'), { textContent: css })))
-        }, '#cell-givens text, #ui-tweaks-halo-layer .cell-givens text { font-size: 62px !important; }')
+        }, TALL_BOX)
         await installAll(page, undefined, { first: 'ui-tweaks.user.js' })
       }
     }))
   }
-  const copyPassesGrid = () => p.evaluate(() => {
-    const to = Framework.app.svgRenderer.getElem().getScreenCTM().inverse()
-    return [...document.querySelectorAll('#ui-tweaks-halo-layer .cell-givens text')].some((t) => { const r = t.getBoundingClientRect(); return new window.DOMPoint(r.left, r.top).matrixTransform(to).y < 0 })
-  })
+  const copyPassesGrid = () => passesGrid('#ui-tweaks-halo-layer .cell-givens text')
   const topBandFoot = () => p.locator('#adjustable-grid-labels rect').first().evaluate((r) => Number(r.getAttribute('y')) + Number(r.getAttribute('height')))
   // The bands of a grid with nothing past it start at the outer border's edge, as on PLAIN with no halo.
   const flushFoot = async () => { await open(); return settle(topBandFoot, await topBandFoot()) }
@@ -148,6 +146,8 @@ describe('Adjustable Grid Labels outside what the puzzle draws', { concurrency: 
     await plantClue(p)
     const after = await settle(() => placed(p), before)
     assert.ok(after[0][2] < before[0][2], 'the top labels moved out')
+    const copied = () => p.evaluate(() => [...document.querySelectorAll('#ui-tweaks-halo-layer text')].some((t) => t.textContent === '12'))
+    assert.equal(await settle(copied, true), true, 'the halo holds a copy of the clue')
   })
 
   it('a mark in the solver\'s own pen layer past the grid moves nothing', async () => {
