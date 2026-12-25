@@ -379,7 +379,7 @@ describe('a map with no picture yet', { concurrency: false }, () => {
     const built = scriptSource(SCRIPT_FILE)
     assert.ok(built.includes(waits), 'the constant is in the built script')
     // A wait no case lives to see the end of: any picture that comes was not made to wait.
-    const { context, p } = await open({ saved: { LargePuzzleTools_minimapSize: '400' }, scripts: [{ code: built.replace(waits, 'REDRAW_WAIT_MS = 600000;') }] })
+    const { context, p } = await open({ scripts: [{ code: built.replace(waits, 'REDRAW_WAIT_MS = 600000;') }] })
     try {
       await zoomIn(p)
       // A canvas nothing is drawn on is transparent.
@@ -393,7 +393,7 @@ describe('a map with no picture yet', { concurrency: false }, () => {
       await zoomIn(p)
       assert.equal(await settle(async () => (await inkOver(p, [row, col])) > empty + 20, true), true, 'the picture of a map opened again')
       const { width } = await rectOf(p, MAP)
-      await p.setViewportSize({ width: 600, height: 380 })
+      await p.setViewportSize({ width: 600, height: 230 })
       assert.equal(await settle(async () => (await rectOf(p, MAP)).width < width, true), true, 'the map is smaller in a small window')
       assert.equal(await drawn(), 255, 'the picture of a map whose size changes')
     } finally {
