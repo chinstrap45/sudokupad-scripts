@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Large Puzzle Tools
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.1.12
+// @version      0.1.15
 // @author       ChinStrap
 // @description  Turns on SudokuPad's Test Large Puzzle UI, keeps the board in place while it is not zoomed in, and shows a small map of the board while it is.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/large-puzzle-tools.html
@@ -1443,7 +1443,15 @@ ${stack}`;
     const { left, top, right, bottom } = element.getBoundingClientRect();
     return { left, top, right, bottom };
   };
-  function createMinimap(guard, { options }) {
+  function withMarkHalos(text, halos) {
+    if (halos.length === 0) return text;
+    const picture = new window.DOMParser().parseFromString(text, "image/svg+xml");
+    const marks = picture.querySelector("#cell-pencilmarks");
+    if (!marks?.parentNode) return text;
+    for (const halo of halos) marks.parentNode.insertBefore(picture.importNode(halo, true), marks);
+    return new window.XMLSerializer().serializeToString(picture.documentElement);
+  }
+  function createMinimap(guard, { options, markHalos }) {
     const { minimap: feature } = guard.features;
     const largePuzzle = () => Framework.features[LARGE_PUZZLE];
     let root;
@@ -1481,7 +1489,7 @@ ${stack}`;
     async function drawPicture() {
       if (!fogReady()) return false;
       pictureStyle = styleKey();
-      const text = await PuzzleTools.puzzleToSvg({ width: SVG_REQUEST_PX, height: SVG_REQUEST_PX, background: "#fff", showselection: false });
+      const text = withMarkHalos(await PuzzleTools.puzzleToSvg({ width: SVG_REQUEST_PX, height: SVG_REQUEST_PX, background: "#fff", showselection: false }), markHalos());
       if (!fogReady()) return false;
       frame = await frameFor(text);
       placeMap();
@@ -1648,7 +1656,10 @@ ${stack}`;
   var TILE_CELLS = 14;
   var STYLE_ID = `${TILES_ID}-style`;
   var MARK_CLASS = `${CLASS_PREFIX}mark`;
+  var HALO_CLASS = `${CLASS_PREFIX}mark-halo`;
   var MARK_GROUPS = ["cell-pencilmarks", "cell-candidates"];
+  var HALO_ORDER = [...MARK_GROUPS].reverse();
+  var HALO_PAINT = ["fill", "fill-opacity", "stroke", "stroke-width", "stroke-opacity", "stroke-linejoin", "stroke-linecap", "paint-order"];
   var COPIED_STYLES = [
     "display",
     "visibility",
@@ -1704,6 +1715,8 @@ ${stack}`;
     let styles = /* @__PURE__ */ new Map();
     let samples = /* @__PURE__ */ new Map();
     let origin = { left: 0, top: 0, unit: 1 };
+    let haloLook = null;
+    let haloKey = "";
     let watchers = [];
     let timer = 0;
     const groupsOf = () => MARK_GROUPS.map((id) => source.board().querySelector(`#${id}`));
@@ -1713,7 +1726,7 @@ ${stack}`;
       while (at && !isMark(at)) at = at.parentNode;
       return at;
     };
-    const wanted = () => Boolean(source.isOn()) && needsTiles(source.grid()) && !source.halo();
+    const wanted = () => Boolean(source.isOn()) && needsTiles(source.grid());
     function styleOf(element) {
       const key = kindOf(element);
       const known = styles.get(key);
@@ -1739,6 +1752,40 @@ ${stack}`;
       });
       copy.setAttribute("class", MARK_CLASS);
       return copy;
+    }
+    function readHalo() {
+      const layer2 = source.halo();
+      if (!layer2) return null;
+      const groups2 = {};
+      let layerOpacity = 1;
+      for (const id of MARK_GROUPS) {
+        const group = layer2.querySelector(`.${id}`);
+        if (!group) continue;
+        const probe = group.appendChild(document.createElementNS(SVG_NS, "text"));
+        const computed = window.getComputedStyle(probe);
+        const paint = HALO_PAINT.map((name) => `${name}:${computed.getPropertyValue(name)}`).join(";");
+        probe.remove();
+        layerOpacity = 1;
+        for (let at = group.parentElement; at; at = at.parentElement) {
+          layerOpacity *= Number(window.getComputedStyle(at).opacity);
+          if (at === layer2) break;
+        }
+        groups2[id] = { paint, opacity: Number(window.getComputedStyle(group).opacity) };
+      }
+      return { opacity: layerOpacity, groups: groups2 };
+    }
+    function restyleHalo() {
+      const look = readHalo();
+      const key = JSON.stringify(look);
+      if (key === haloKey) return false;
+      haloKey = key;
+      haloLook = look;
+      for (const tile of tiles.values()) setHaloOpacity(tile);
+      return true;
+    }
+    function setHaloOpacity(tile) {
+      tile.querySelector("[data-halo-layer]").style.opacity = String(haloLook?.opacity ?? 1);
+      for (const id of MARK_GROUPS) tile.querySelector(`[data-halo="${id}"]`).style.opacity = String(haloLook?.groups[id]?.opacity ?? 1);
     }
     function placeLayer() {
       const svg = source.board();
@@ -1769,11 +1816,19 @@ ${stack}`;
       document.createElementNS(SVG_NS, "svg");
       tile.setAttribute("viewBox", `${x} ${y} ${size} ${size}`);
       tile.setAttribute("class", `${CLASS_PREFIX}tile`);
-      for (const id of MARK_GROUPS) {
-        const group = document.createElementNS(SVG_NS, "g");
-        group.setAttribute("data-group", id);
-        tile.append(group);
+      const halo = tile.appendChild(document.createElementNS(SVG_NS, "g"));
+      halo.setAttribute("data-halo-layer", "");
+      for (
+        const [parent, attribute, ids] of
+        /** @type {[Element, string, string[]][]} */
+        [[halo, "data-halo", HALO_ORDER], [tile, "data-group", MARK_GROUPS]]
+      ) {
+        for (const id of ids) {
+          const group = parent.appendChild(document.createElementNS(SVG_NS, "g"));
+          group.setAttribute(attribute, id);
+        }
       }
+      setHaloOpacity(tile);
       tiles.set(key, tile);
       placeTile(key, tile);
       layer.append(tile);
@@ -1784,25 +1839,54 @@ ${stack}`;
       tile.querySelector(`[data-group="${/** @type {Element} */
       mark.parentNode.id}"]`)
     );
+    const haloGroupIn = (tile, mark) => (
+      /** @type {Element} */
+      tile.querySelector(`[data-halo="${/** @type {Element} */
+      mark.parentNode.id}"]`)
+    );
+    function haloOf(mark, copy) {
+      const paint = haloLook?.groups[
+        /** @type {Element} */
+        mark.parentNode.id
+      ]?.paint;
+      if (paint === void 0) return null;
+      const halo = (
+        /** @type {Element} */
+        copy.cloneNode(true)
+      );
+      for (const part of [halo, ...halo.querySelectorAll("*")]) part.setAttribute("style", `${part.getAttribute("style")};${paint}`);
+      halo.setAttribute("class", HALO_CLASS);
+      return halo;
+    }
     function copyMarks(marks) {
       const made = marks.map((mark) => {
         const at = tileOf(Number(mark.getAttribute("x")) || 0, Number(mark.getAttribute("y")) || 0, source.cell());
-        return { mark, key: tileKey(at), copy: copyOf(mark), signature: signatureOf(mark) };
+        const copy = copyOf(mark);
+        return { mark, key: tileKey(at), copy, halo: haloOf(mark, copy), signature: signatureOf(mark) };
       });
-      for (const { mark, key, copy, signature } of made) {
+      for (const { mark, key, copy, halo, signature } of made) {
         const held = copies.get(mark);
         const tile = tileFor(key);
-        if (held && held.tile === key) held.copy.replaceWith(copy);
-        else {
+        if (held && held.tile === key) {
+          held.copy.replaceWith(copy);
+          if (held.halo && halo) held.halo.replaceWith(halo);
+          else {
+            held.halo?.remove();
+            if (halo) haloGroupIn(tile, mark).append(halo);
+          }
+        } else {
           held?.copy.remove();
+          held?.halo?.remove();
           groupIn(tile, mark).append(copy);
+          if (halo) haloGroupIn(tile, mark).append(halo);
         }
-        copies.set(mark, { copy, tile: key, signature });
+        copies.set(mark, { copy, halo, tile: key, signature });
         mark.setAttribute(TILED_ATTR, "");
       }
     }
     function dropMark(mark) {
       copies.get(mark)?.copy.remove();
+      copies.get(mark)?.halo?.remove();
       copies.delete(mark);
     }
     function changed(records) {
@@ -1841,6 +1925,8 @@ ${stack}`;
       source.board().after(layer);
       active = true;
       placeLayer();
+      haloKey = "";
+      restyleHalo();
       copyMarks(groups.flatMap((group) => [...group.children]));
       const watcher = new window.MutationObserver(feature.bind(changed));
       for (const group of groups) watcher.observe(group, { subtree: true, childList: true, attributes: true, characterData: true });
@@ -1858,6 +1944,8 @@ ${stack}`;
       styles = /* @__PURE__ */ new Map();
       samples = /* @__PURE__ */ new Map();
       groups = [];
+      haloLook = null;
+      haloKey = "";
       active = false;
     }
     function refresh() {
@@ -1866,12 +1954,26 @@ ${stack}`;
         const current = MARK_GROUPS.map((id) => board.querySelector(`#${id}`));
         if (active && (!wanted() || current.some((group, i) => group !== groups[i]) || layer?.previousElementSibling !== board)) deactivate();
         if (!active && wanted()) activate();
+        else if (active && restyleHalo()) copyMarks([...copies.keys()].filter((mark) => mark.isConnected));
       });
+    }
+    function haloPicture() {
+      if (!active || !haloLook) return [];
+      const layer2 = document.createElementNS(SVG_NS, "g");
+      layer2.setAttribute("opacity", String(haloLook.opacity));
+      for (const id of HALO_ORDER) {
+        if (!haloLook.groups[id]) continue;
+        const group = layer2.appendChild(document.createElementNS(SVG_NS, "g"));
+        group.setAttribute("opacity", String(haloLook.groups[id].opacity));
+        for (const tile of tiles.values()) for (const halo of tile.querySelectorAll(`[data-halo="${id}"] > *`)) group.append(halo.cloneNode(true));
+      }
+      return [layer2];
     }
     function pageStyleChanged() {
       clearTimeout(timer);
       timer = window.setTimeout(feature.bind(() => {
         if (!active) return;
+        const haloChanged = restyleHalo();
         const differs = [...samples].some(([key, sample]) => {
           if (!sample.isConnected) return true;
           const off = sample.closest(`[${TILED_ATTR}]`);
@@ -1880,9 +1982,11 @@ ${stack}`;
           off?.setAttribute(TILED_ATTR, "");
           return read !== styles.get(key);
         });
-        if (!differs) return;
-        styles = /* @__PURE__ */ new Map();
-        samples = /* @__PURE__ */ new Map();
+        if (!differs && !haloChanged) return;
+        if (differs) {
+          styles = /* @__PURE__ */ new Map();
+          samples = /* @__PURE__ */ new Map();
+        }
         copyMarks([...copies.keys()].filter((mark) => mark.isConnected));
       }), 0);
     }
@@ -1903,7 +2007,7 @@ ${stack}`;
       window.addEventListener("resize", place);
       refresh();
     }
-    return { start, refresh, remove: deactivate };
+    return { start, refresh, remove: deactivate, haloPicture };
   }
 
   // src/large-puzzle-tools/page.js
@@ -1914,7 +2018,7 @@ ${stack}`;
     const dialogs = guard.dialogsFor(settingsEntry);
     const largePuzzleOn = () => Boolean(Framework.getSetting(LARGE_PUZZLE));
     let options = DEFAULT_OPTIONS;
-    const minimapOf = createMinimap(guard, { options: () => options });
+    const minimapOf = createMinimap(guard, { options: () => options, markHalos: () => tiles.haloPicture() });
     let updateMinimap = () => {
     };
     let updateTiles = () => {
@@ -1929,7 +2033,7 @@ ${stack}`;
       grid: () => ({ rows: Framework.app.puzzle.rows, cols: Framework.app.puzzle.cols }),
       cell: () => SvgRenderer.CellSize,
       board: () => Framework.app.svgRenderer.getElem(),
-      halo: () => Boolean(document.getElementById(HALO_LAYER_ID)),
+      halo: () => document.getElementById(HALO_LAYER_ID),
       isOn: () => options[SPEED_FIXES]
     });
     script.skips.markTiles = tiles.remove;
@@ -1974,7 +2078,7 @@ ${stack}`;
   }
 
   // src/large-puzzle-tools/large-puzzle-tools.js
-  var VERSION = "0.1.12";
+  var VERSION = "0.1.15";
   var pageSkips = {};
   var FEATURES = {
     saved: { label: "saved options", needs: { "Framework.getData": "function", "Framework.setData": "function", "Framework.removeData": "function" } },

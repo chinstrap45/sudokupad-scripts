@@ -25,7 +25,8 @@ export function runPage (guard, script) {
 
   // The minimap reads the options at each call; its `optionsChanged` is put here once Large Puzzle UI is there.
   let options = DEFAULT_OPTIONS
-  const minimapOf = createMinimap(guard, { options: () => options })
+  // The minimap's picture of the board lacks the marks' halo while the tiles draw it, so the tiles give it the halo's copies (`tiles`, below).
+  const minimapOf = createMinimap(guard, { options: () => options, markHalos: () => tiles.haloPicture() })
   let updateMinimap = () => {}
   let updateTiles = () => {}
   const applyOptions = (next) => {
@@ -34,12 +35,12 @@ export function runPage (guard, script) {
     updateTiles()
   }
   script.skips.minimap = minimapOf.remove
-  // The tiles are off while UI Tweaks' halo is on: its copies of the marks are made from SudokuPad's and are lost when those are switched off.
+  // UI Tweaks' halo of the marks is drawn in the tiles, under the marks, and UI Tweaks makes no copy of a mark while the tiles are up (#2003).
   const tiles = createMarkTiles(guard, {
     grid: () => ({ rows: Framework.app.puzzle.rows, cols: Framework.app.puzzle.cols }),
     cell: () => SvgRenderer.CellSize,
     board: () => Framework.app.svgRenderer.getElem(),
-    halo: () => Boolean(document.getElementById(HALO_LAYER_ID)),
+    halo: () => document.getElementById(HALO_LAYER_ID),
     isOn: () => options[SPEED_FIXES]
   })
   script.skips.markTiles = tiles.remove

@@ -35,13 +35,27 @@ const windowArea = () => ({ left: 0, top: document.querySelector('.topbar')?.get
 const styleKey = () => `${UI_TWEAKS_STYLE_IDS.map((id) => document.getElementById(id)?.textContent ?? '').join('|')}|${document.getElementById(HALO_LAYER_ID) ? 'halo' : ''}`
 const rectOf = (element) => { const { left, top, right, bottom } = element.getBoundingClientRect(); return { left, top, right, bottom } }
 
+// The board's SVG as text with the halo of its marks put in before them, where the tiles draw that halo and the board's own layer has none of it; `halos` is empty otherwise.
+/**
+ * @param {string} text
+ * @param {Element[]} halos
+ */
+function withMarkHalos (text, halos) {
+  if (halos.length === 0) return text
+  const picture = new window.DOMParser().parseFromString(text, 'image/svg+xml')
+  const marks = picture.querySelector('#cell-pencilmarks')
+  if (!marks?.parentNode) return text
+  for (const halo of halos) marks.parentNode.insertBefore(picture.importNode(halo, true), marks)
+  return new window.XMLSerializer().serializeToString(picture.documentElement)
+}
+
 // `options` reads the saved options at each call: `minimap`, `minimapCorner` and `minimapSize`. Returns `start`, which watches the board, `optionsChanged`, to call when an
 // option changes, and `remove`, for a feature that has turned off. A change to UI Tweaks' halo or sizes is seen by the map itself (`styleKey`).
 /**
  * @param {ReturnType<typeof import('../../lib/sudokupad.js').createGuard>} guard
- * @param {{ options: () => Record<string, any> }} setup
+ * @param {{ options: () => Record<string, any>, markHalos: () => Element[] }} setup
  */
-export function createMinimap (guard, { options }) {
+export function createMinimap (guard, { options, markHalos }) {
   const { minimap: feature } = guard.features
   const largePuzzle = () => Framework.features[LARGE_PUZZLE]
   /** @type {HTMLElement} */
@@ -91,7 +105,7 @@ export function createMinimap (guard, { options }) {
   async function drawPicture () {
     if (!fogReady()) return false
     pictureStyle = styleKey()
-    const text = await PuzzleTools.puzzleToSvg({ width: SVG_REQUEST_PX, height: SVG_REQUEST_PX, background: '#fff', showselection: false })
+    const text = withMarkHalos(await PuzzleTools.puzzleToSvg({ width: SVG_REQUEST_PX, height: SVG_REQUEST_PX, background: '#fff', showselection: false }), markHalos())
     // The fog can have moved while the board's styles were read.
     if (!fogReady()) return false
     frame = await frameFor(text)
