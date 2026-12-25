@@ -1,8 +1,11 @@
 import { saveEnveloped } from '../../lib/store.js'
-import { ADDED_PRELOADS, PROFILES_KEY, activeGroups, stateFromStored, withAddedPreloads } from './profiles.js'
+import { sameGroups } from './groups.js'
+import { ADDED_PRELOADS, PROFILES_KEY, activeGroups, setActive, stateFromStored, withAddedPreloads } from './profiles.js'
 import { DEFAULT_MODE, MODE_KEY, savedMode } from './saved-settings.js'
 import { createModeHistory } from './undo-history.js'
 
+/** @typedef {import('./types.js').Mode} Mode */
+/** @typedef {import('./types.js').ProfileState} ProfileState */
 /** @typedef {ReturnType<typeof import('../../lib/sudokupad.js').createGuard>} Guard */
 
 /**
@@ -18,6 +21,11 @@ export function createSession (guard, { version }) {
   const modeListeners = []
   // The colors a restored coloring put on each given, by cell index: turning coloring off or changing the cell profile takes them off that given only.
   const restoredOn = new Map()
+  // The profile this page colors with, kept apart from the saved pick: a pick made in another tab leaves it, and an Undo that brings back another profile's colors moves it without saving.
+  /** @type {import('./types.js').Profile | null} */
+  let pageProfile = null
+  /** @param {ProfileState} state */
+  const holdActive = (state) => { pageProfile = state.profiles[state.active] }
 
   const made = {
     guard,
@@ -34,15 +42,33 @@ export function createSession (guard, { version }) {
     mode: { ...DEFAULT_MODE },
     modeHistory: createModeHistory(),
     restoredOn,
+    /** @param {number} index */
     restoredAt: (index) => [...(restoredOn.get(index) ?? [])],
     /** @param {() => void} listener Called each time the mode is shown, after it is in force. */
     onModeShown: (listener) => { modeListeners.push(listener) },
     // Saved profiles with no usable saved mode read as on, so saving the profiles first saves the mode in force.
+    /** @param {ProfileState} state */
     saveState (state) {
+      holdActive(state)
       if (savedMode(savedData.getData(MODE_KEY)) === undefined) savedData.setData(MODE_KEY, made.mode)
       saveEnveloped(savedData, PROFILES_KEY, state)
     },
-    loadState: () => stateFromStored(savedData),
+    // The saved profiles, with the page's profile in force: found by name and groups, else by name alone (another tab edited its groups). One no longer saved (deleted, renamed) leaves the saved pick.
+    loadState () {
+      /** @type {ProfileState} */
+      const state = stateFromStored(savedData)
+      if (pageProfile === null) return state
+      const { name, groups } = pageProfile
+      const same = state.profiles.findIndex((p) => p.name === name && sameGroups(p.groups, groups))
+      const index = same >= 0 ? same : state.profiles.findIndex((p) => p.name === name)
+      return index < 0 ? state : setActive(state, index)
+    },
+    // The profile at `index` of the saved profiles (the saved pick when none is given) is this page's, and saved nowhere: the saved pick at load, or the one an Undo brought back.
+    /** @param {number} [index] */
+    holdProfile (index) {
+      const state = stateFromStored(savedData)
+      holdActive(setActive(state, index ?? state.active))
+    },
     addPreloadsOnce () {
       for (const { key, names } of ADDED_PRELOADS) {
         if (savedData.getData(key) === true) continue
@@ -57,11 +83,13 @@ export function createSession (guard, { version }) {
       }
     },
     loadGroups: () => activeGroups(made.loadState()),
+    /** @param {Mode} next */
     showMode (next) {
       // The default mode is written, not removed as saveRow would: with the key gone, storedMode reads the mode word or auto mode's on/off saved before it.
       savedData.setData(MODE_KEY, next)
       made.showModeOnPage(next)
     },
+    /** @param {Mode} next */
     showModeOnPage (next) {
       made.mode = next
       modeListeners.forEach((listener) => listener())

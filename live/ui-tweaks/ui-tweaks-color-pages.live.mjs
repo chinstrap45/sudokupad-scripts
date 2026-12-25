@@ -48,6 +48,13 @@ describe('UI Tweaks: color pages', { concurrency: false }, () => {
   after(async () => { await context.close() })
   closeDialogsAFailedCaseOpens(() => p)
 
+  it('under the two buttons the dialog says that a removed page turns its cells gray', async () => {
+    await openDialog(p)
+    const line = await p.locator(`${DIALOG} [data-color-page="add"]`).locator('xpath=following-sibling::small').textContent()
+    assert.match(line, /Removing one turns its cells gray\./)
+    await closeDialogWith(p, 'Cancel', DIALOG)
+  })
+
   it('Add color page then Cancel adds no page, and Remove is off until the draft has one', async () => {
     await openDialog(p)
     assert.equal(await remove(p).isDisabled(), true)

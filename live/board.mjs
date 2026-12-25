@@ -19,10 +19,19 @@ export const NOTES_PREFIX = 'TextAnywhere_notes_'
 /** @type {(page: Page) => Promise<string>} */
 export const puzzleKey = (page) => page.evaluate(() => String(Framework.app.puzzle.puzzleId || window.location.href))
 
+// The progress is saved now, and no more is until the next reload: Text Anywhere writes the notes its page holds when SudokuPad saves the progress (`progresssaved`), which would write
+// over notes that no tab saved, as a planted or forgotten set is.
+export const muteProgressSaved = (/** @type {Page} */ page) => page.evaluate(() => {
+  const puzzle = Framework.app.puzzle
+  puzzle.saveProgress(true)
+  puzzle.saveProgress = () => {}
+})
+
 // Takes effect on the next reload, which draws them.
 /** @param {Page} page @param {unknown} entries */
 export async function plantNotes (page, entries) {
   const key = NOTES_PREFIX + await puzzleKey(page)
+  await muteProgressSaved(page)
   await page.evaluate(([k, value]) => Framework.setData(k, value), /** @type {[string, unknown]} */ ([key, entries]))
 }
 
@@ -121,6 +130,9 @@ export const withoutUndoMarks = (entries, pen) => entries.filter((entry) => !ent
 /** @type {(page: Page) => Promise<number>} */
 export const undoDepth = (page) => page.evaluate(() => Framework.app.puzzle.undoStack.length)
 
+/** @type {(page: Page) => Promise<number>} */
+export const redoDepth = (page) => page.evaluate(() => Framework.app.puzzle.redoStack.length)
+
 // The first Undo after a Restart brings the board from before it back, which grows the stack. A press that changes nothing fails the step.
 /** @param {Page} page @param {() => Promise<unknown>} [press] */
 export async function undoAll (page, press = () => page.click('#control-undo')) {
@@ -132,17 +144,18 @@ export async function undoAll (page, press = () => page.click('#control-undo')) 
 
 /** @param {Page} page */
 export async function redoAll (page) {
-  const left = () => page.evaluate(() => Framework.app.puzzle.redoStack.length)
+  const left = () => redoDepth(page)
   for (let now = await left(); now > 0; now = await left()) {
     await page.click('#control-redo')
     assert.equal(await settle(async () => (await left()) !== now, true), true, 'a redo changes the redo stack')
   }
 }
 
-/** @param {Page} page */
-export async function restart (page) {
+/** @param {Page} page @param {{ keepTime?: boolean }} [options] */
+export async function restart (page, { keepTime = false } = {}) {
   await page.click('#control-restart')
-  await page.locator('.dialog button').filter({ hasText: /Restart/ }).filter({ hasNotText: /Keep Time/ }).first().click()
+  const buttons = page.locator('.dialog button')
+  await (keepTime ? buttons.filter({ hasText: /Keep Time/ }) : buttons.filter({ hasText: /Restart/ }).filter({ hasNotText: /Keep Time/ })).first().click()
   await page.locator('.dialog').waitFor({ state: 'detached' })
 }
 

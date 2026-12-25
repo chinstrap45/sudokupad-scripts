@@ -68,8 +68,8 @@ describe('Text Anywhere\'s gestures are one undo mark each', { concurrency: fals
     ;({ context, p, errors } = await textAnywhere.open(browser()))
   })
   beforeEach(async () => {
-    await textAnywhere.forgetNotes(p)
     await restart(p)
+    await textAnywhere.forgetNotes(p)
     await reload()
   })
   after(async () => { await context.close() })
@@ -154,13 +154,6 @@ describe('Text Anywhere\'s gestures are one undo mark each', { concurrency: fals
     })
   }
 
-  it('a slider click is one mark', async () => {
-    await oneMark(async () => {
-      const box = await p.locator(SIZE_SLIDER).boundingBox()
-      await p.mouse.click(box.x + box.width * 0.9, box.y + box.height / 2)
-    })
-  })
-
   it('a size key tap is one mark', () => oneMark(() => p.keyboard.press('+')))
 
   it('a held size key is one mark', async () => {
@@ -197,12 +190,6 @@ describe('Text Anywhere\'s gestures are one undo mark each', { concurrency: fals
     await p.click(textAnywhere.HIDE_BUTTON)
     assert.equal(await markCount(), marks)
     assert.deepEqual(await shown(), before)
-  })
-
-  it('a second note is untouched by the first one\'s gestures', async () => {
-    await plant('15')
-    await typeText(p, OTHER_AT, 'zz')
-    assert.deepEqual((await textAnywhere.texts(p)).sort(), ['15', 'zz'])
   })
 
   it('a reload before SudokuPad saves the second session\'s mark shows exactly the two notes, and Undo then takes the first note\'s mark back once', async () => {

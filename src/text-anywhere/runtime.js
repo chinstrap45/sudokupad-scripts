@@ -25,6 +25,7 @@ import { createResize } from './resize.js'
 import { createGestures } from './gestures.js'
 import { ARROWS, DELETE_KEYS, createKeyHolds } from './key-holds.js'
 import { createState } from './state.js'
+/** @import { ElementEvent } from './types.js' */
 
 /**
  * @param {ReturnType<typeof import('../../lib/sudokupad.js').createGuard>} guard
@@ -55,9 +56,11 @@ export function runPage (guard, { version, skips = {} }) {
 
   // A note change sends its undo mark only when the press ends (ADR 0010), so an Undo mid-gesture would take off the step before it. The press stays held after Ctrl
   // has switched SudokuPad to Centre, so the tool is read as stopCellCopy reads it. Pen Tool Extras has no twin: its strokes are SudokuPad's own undo steps (docs/agents/keys.md).
+  /** @param {KeyboardEvent} event */
   function stopUndoInGesture (event) {
     if (state.pressHeld && (isCommandKey(event, 'KeyZ') || isCommandKey(event, 'KeyY')) && underTextAnywhere()) event.stopImmediatePropagation()
   }
+  /** @param {KeyboardEvent} event */
   function switchOnT (event) {
     const seen = {
       tool: Framework.app.tool,
@@ -72,12 +75,18 @@ export function runPage (guard, { version, skips = {} }) {
   // SudokuPad's cell copy (feature-cellpaste.js) throws on Ctrl+C or Cmd+C for a tool not in its SmartSelectToolOrder, as Text Anywhere is not. It reads the tool the key was
   // pressed under (prevTool while Ctrl has switched to Centre). The key's default is left alone, so a copy in an open note is still the browser's.
   const underTextAnywhere = () => (Framework.app.prevTool || Framework.app.tool) === TOOL_NAME
+  /**
+   * @param {KeyboardEvent} event
+   * @param {string} code
+   */
   const isCommandKey = (event, code) => (event.ctrlKey || event.metaKey) && event.code === code
+  /** @param {KeyboardEvent} event */
   function stopCellCopy (event) {
     if (isCommandKey(event, 'KeyC') && underTextAnywhere()) event.stopImmediatePropagation()
   }
   // SudokuPad gives a tool every button's mousedown. The browser opens its menu on the press on Linux and on the release on Windows, so it is suppressed off the controls
   // while Text Anywhere is current. On Windows a right-drag that ends over a control still opens the menu there.
+  /** @param {MouseEvent} event */
   function suppressMenu (event) {
     if (Framework.app.tool === TOOL_NAME && !overControl(event)) event.preventDefault()
   }
@@ -85,6 +94,7 @@ export function runPage (guard, { version, skips = {} }) {
     name: TOOL_NAME,
     isTool: true,
     // True from a press that starts a drag, so SudokuPad starts no drag of its own and selects no cell; a press that only finished a text box does nothing else.
+    /** @param {ElementEvent} event */
     handleInputdown (event) {
       if (event.type !== 'mousedown' || state.drag || state.erasing || state.resizing || overControl(event)) return false
       if (state.pressFinishedText) return true
@@ -104,7 +114,7 @@ export function runPage (guard, { version, skips = {} }) {
       if (event.button !== PRIMARY_BUTTON) return false
       const element = state.edgeNote ?? parts.board.pressedNote(event)
       state.edgeNote = null
-      const box = event.target.closest(`.${CHECK_CLASS}`)
+      const box = /** @type {HTMLElement | null} */ (event.target.closest(`.${CHECK_CLASS}`))
       if (element && box) {
         parts.noteList.tickCheck(element, box)
         return true
@@ -119,6 +129,7 @@ export function runPage (guard, { version, skips = {} }) {
       return true
     },
     // A release the page never saw (off the window, or under another tool) leaves the button up on the next move.
+    /** @param {MouseEvent} event */
     handleInputMove (event) {
       if (event.type === 'mousemove' && (state.erasing || state.drag) && !(event.buttons & (state.erasing ? SECONDARY_HELD : PRIMARY_HELD))) {
         parts.gestures.endGesture()
@@ -138,6 +149,7 @@ export function runPage (guard, { version, skips = {} }) {
       parts.board.inFrame('drag', parts.gestures.dragMoves)
       return true
     },
+    /** @param {MouseEvent} event */
     handleInputup (event) {
       // The other button's release does not end this press (a middle click still ends a move: live/attacks-input.live.mjs, attack 69).
       if (event.type === 'mouseup' && (state.erasing ? event.button === PRIMARY_BUTTON : state.drag && event.button === SECONDARY_BUTTON)) return true
@@ -161,7 +173,7 @@ export function runPage (guard, { version, skips = {} }) {
     handleToolExit () {
       state.returnTool = null
       notesLayer().classList.remove(ACTIVE_CLASS)
-      state.hoverPoint = null
+      state.lastMove = null
       parts.board.showHover()
       parts.keyHolds.showChrome()
       parts.gestures.endGesture(Framework.app.prevTool === TOOL_NAME)
@@ -172,6 +184,7 @@ export function runPage (guard, { version, skips = {} }) {
       parts.panel.unmarkColor()
     },
     // A digit key or keypad button sends the button's data-value: here it picks a color, and true keeps it from entering anything in a cell.
+    /** @param {string} value */
     handleToolButton (value) {
       const picked = savedColorNumber(value)
       // A held erase, move or resize keeps the notes as they were at the press, and a color pick would be put back by its end.
@@ -179,6 +192,7 @@ export function runPage (guard, { version, skips = {} }) {
       return true
     },
     // SudokuPad calls every tool's handleKeydown first, and true ends the keydown there: Shift would otherwise switch to Corner while held (its tempKey), and a Shift-drag would never reach Text Anywhere.
+    /** @param {KeyboardEvent} event */
     handleKeydown (event) {
       if (Framework.app.tool !== TOOL_NAME) return false
       state.holdShift = event.shiftKey
@@ -223,6 +237,7 @@ export function runPage (guard, { version, skips = {} }) {
     },
     // SudokuPad calls every tool's handleKeyup too. An arrow, Delete or Backspace released with Shift held would switch to Corner (its tempKey), which leaves this tool and ends
     // the selection. A Delete or Backspace leaves nothing selected, so its release is claimed with or without a selection.
+    /** @param {KeyboardEvent} event */
     handleKeyup (event) {
       state.holdShift = event.shiftKey
       if (event.key === 'Shift' && state.drag?.move) parts.board.inFrame('drag', parts.gestures.dragMoves)
@@ -232,7 +247,9 @@ export function runPage (guard, { version, skips = {} }) {
     }
   }
   // A throw from one turns the Text Anywhere tool off, and the event goes on to SudokuPad's own tools.
-  const tool = Object.fromEntries(Object.entries(toolHandlers).map(([name, handler]) => [name, typeof handler === 'function' ? (...args) => textTool.run(() => handler(...args), () => false) : handler]))
+  const tool = Object.fromEntries(Object.entries(toolHandlers).map(([name, handler]) => [name, typeof handler === 'function' ? (/** @type {any[]} */ ...args) => textTool.run(() => handler(...args), () => false) : handler]))
+  // The index signature is what `textTool.wrap` asks of its owner (types/lib.d.ts's Feature), which SudokuPadApp, an interface, does not have.
+  /** @param {SudokuPadApp} app */
   const startOnApp = (app) => {
     if (!storage.off) copyOldKeys(savedData)
     state.freshInstall = !hasSavedData(savedData)
@@ -264,13 +281,13 @@ export function runPage (guard, { version, skips = {} }) {
       window.addEventListener('mousemove', textTool.bind(parts.resize.resizeMove), { capture: true })
       window.addEventListener('mousemove', textTool.bind((event) => {
         parts.keyHolds.showChrome()
-        state.hoverPoint = overControl(event) ? null : eventPoint(event)
-        parts.textBox.showEdgeCursor(parts.board.isHandle(event.target) ? null : state.hoverPoint)
+        state.lastMove = event
+        parts.textBox.showEdgeCursor(parts.board.isHandle(event.target) ? null : event)
         parts.board.inFrame('hover', parts.board.showHover)
       }), { capture: true })
       window.addEventListener('mouseout', textTool.bind((event) => {
         if (event.relatedTarget) return
-        state.hoverPoint = null
+        state.lastMove = null
         parts.board.inFrame('hover', parts.board.showHover)
       }), { capture: true })
       // A right release is not the end of a resize (a middle one ends it, as it ends a move).
@@ -300,6 +317,7 @@ export function runPage (guard, { version, skips = {} }) {
       watchPageStyles(() => parts.board.inFrame('shade', () => { parts.noteView.forgetPenColors(); if (parts.noteView.shadeKey() !== state.shadedFor) parts.looks.showBoxes() }, boardNotes))
       app.puzzle.on('loaded', boardNotes.bind(parts.noteList.showSavedNotes))
       app.on('restarted', boardNotes.bind(parts.noteList.restartNotes))
+      app.puzzle.on('progresssaved', boardNotes.bind(parts.saving.saveWithProgress))
       if (app.puzzle.currentPuzzle) parts.noteList.showSavedNotes()
     })
   }

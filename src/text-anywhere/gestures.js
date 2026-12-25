@@ -4,17 +4,27 @@ import { CELL_UNITS, SETTLE_SLACK_MS, SPEED_WINDOW_MS, axisLocked, gridLines, is
 import { boardView, drawnPoint, grownBox, isClick, isSmallRectangle, noteScreenBox, notesTouched, roundToTenth, screenPoint, touchesBox } from './geometry.js'
 import { noteOpacity } from './note-look.js'
 import { NOTE_ELEMENT, boardMap, holdCursor, notesLayer, placeOver } from './page.js'
+/** @import { Drag, BoardMap, Rect } from './types.js' */
 
 /** @param {import('./types.js').Deps} deps */
 export function createGestures ({ state, parts }) {
+  /** @param {BoardMap} map */
   const notesOnBoard = (map) => state.puzzleNotes.map((note) => boardView(note, map.toBoard))
   // Keeps the pointer's samples of the last SPEED_WINDOW_MS and draws a move again once the pointer has stood still that long, so a note held near a line then snaps.
+  /**
+   * @param {Drag} d
+   * @param {number[]} point
+   */
   function recordSample (d, point) {
     const now = window.performance.now()
     d.samples = [...d.samples.filter(([, , time]) => time >= now - SPEED_WINDOW_MS), [...point, now]]
     clearTimeout(d.settle)
     if (d.move) d.settle = setTimeout(() => { if (state.drag === d) parts.board.inFrame('drag', dragMoves) }, SPEED_WINDOW_MS + SETTLE_SLACK_MS)
   }
+  /**
+   * @param {Drag} d
+   * @param {() => void} [between]
+   */
   function clearDrag (d, between = () => {}) {
     clearTimeout(d.settle)
     between()
@@ -24,7 +34,7 @@ export function createGestures ({ state, parts }) {
       parts.board.showSelection(boardMap())
     }
   }
-  /** @param {(ended?: any) => void} [click] */
+  /** @param {(ended: Drag) => void} [click] */
   function endDrag (click = () => {}) {
     const ended = state.drag
     state.drag = null
@@ -57,6 +67,7 @@ export function createGestures ({ state, parts }) {
     if (state.resizing) kept ? parts.resize.endResize() : parts.resize.loseResize()
   }
   // The second press of a double-click has a click count (`detail`) of 2.
+  /** @param {Drag} drag */
   function clickNote ({ start, points, shift, detail }) {
     if (start === -1) {
       if (state.selected.length) parts.noteList.select([])
@@ -65,11 +76,17 @@ export function createGestures ({ state, parts }) {
     else if (shift) parts.noteList.select(state.selected.includes(start) ? state.selected.filter((i) => i !== start) : [...state.selected, start])
     else parts.noteList.select([start])
   }
+  /** @param {Drag} drag */
   function rectangleBox ({ points }) {
     const [[ax, ay], [bx, by]] = [points[0], points[points.length - 1]]
     return { left: Math.min(ax, bx), top: Math.min(ay, by), width: Math.abs(bx - ax), height: Math.abs(by - ay) }
   }
+  /**
+   * @param {Drag} d
+   * @param {BoardMap} map
+   */
   const notesInRectangle = (d, map) => state.notesHidden ? [] : notesTouched(notesOnBoard(map), map.toBoard(d.points[0]), map.toBoard(d.points[d.points.length - 1]), state.look.outline)
+  /** @param {Drag} d */
   function showRectangle (d) {
     if (!d.rectangle) {
       d.rectangle = document.createElement('div')
@@ -83,7 +100,15 @@ export function createGestures ({ state, parts }) {
     state.previewed = rectangleSelection(d, notesInRectangle(d, map))
     parts.board.showSelection(map)
   }
+  /**
+   * @param {Drag} d
+   * @param {number[]} touched
+   */
   const rectangleSelection = (d, touched) => d.shift ? [...new Set([...state.selected, ...touched])] : touched
+  /**
+   * @param {Drag} d
+   * @param {(ended: Drag) => void} click
+   */
   function selectInRectangle (d, click) {
     const map = boardMap()
     if (!map) return
@@ -91,9 +116,21 @@ export function createGestures ({ state, parts }) {
     if (touched.length === 0 && isSmallRectangle(d.points)) return click(d)
     parts.noteList.select(rectangleSelection(d, touched))
   }
+  /**
+   * @param {Drag} d
+   * @param {number[]} [point]
+   */
   const dragDelta = (d, [px, py] = d.points[d.points.length - 1]) => [px - d.points[0][0], py - d.points[0][1]]
+  /**
+   * @param {Drag} d
+   * @param {number[]} [point]
+   */
   const dragOffset = (d, point) => axisLocked(dragDelta(d, point), state.holdShift)
   // While a move is in progress each moving note's element follows the pointer by a translation, in the units of its own group, and nothing is drawn again.
+  /**
+   * @param {Drag} d
+   * @param {BoardMap} map
+   */
   function showMove (d, map) {
     const { offset: [dx, dy], guides } = snappedOffset(d, map)
     // The release drops the note where this showed it, so it never jumps.
@@ -113,15 +150,23 @@ export function createGestures ({ state, parts }) {
       element.style.opacity = String(noteOpacity(note) * MOVING_OPACITY)
     }
   }
+  /**
+   * @param {Drag} d
+   * @param {BoardMap} map
+   * @returns {{ offset: number[], guides: (number | null)[] }}
+   */
   function snappedOffset (d, map) {
     const raw = dragOffset(d)
     const note = state.puzzleNotes[d.start]
     if (!note) return { offset: raw, guides: [] }
     const reach = SELECTION_OFFSET_PX + SELECTION_OUTLINE_PX / 2
+    /** @param {number} axis */
     const lines = (axis) => gridLines(Framework.app.grid[axis === 0 ? 'cols' : 'rows'], (k) => map.toScreen(axis === 0 ? [k * CELL_UNITS, 0] : [0, k * CELL_UNITS])[axis])
     const box = noteScreenBox(note, map, state.look.outline)
     const others = state.puzzleNotes.filter((other, i) => !d.move.some(({ index }) => index === i)).map((other) => noteScreenBox(other, map, state.look.outline))
-    const snaps = [['left', 'right'], ['top', 'bottom']].map(([near, far], axis) => snapAxis(box[near] + raw[axis], box[far] + raw[axis], {
+    /** @type {[keyof Rect, keyof Rect][]} */
+    const sides = [['left', 'right'], ['top', 'bottom']]
+    const snaps = sides.map(([near, far], axis) => snapAxis(box[near] + raw[axis], box[far] + raw[axis], {
       lines: lines(axis), reach, others: others.map((other) => ({ lo: other[near], hi: other[far] }))
     }))
     // A fast drag passes the lines freely: only a note being placed is pulled. With Shift held the locked axis stays as it is, and only the free one is pulled.
@@ -138,6 +183,7 @@ export function createGestures ({ state, parts }) {
     const crisp = d.origin.map((side, axis) => Math.round((side + offset[axis]) * ratio) / ratio - side - offset[axis])
     return { offset: offset.map((v, axis) => v + crisp[axis]), guides: snaps.map((snap, axis) => snap ? snap.guide + crisp[axis] : null) }
   }
+  /** @param {(number | null)[] | null} guides */
   function showGuides (guides) {
     const layer = notesLayer()
     ;['x', 'y'].forEach((axis, i) => {
@@ -150,6 +196,7 @@ export function createGestures ({ state, parts }) {
       Object.assign(line.style, axis === 'x' ? { left: at, top: '0', width: thick, height: '100%' } : { top: at, left: '0', height: thick, width: '100%' })
     })
   }
+  /** @param {Drag} d */
   function clearMove (d) {
     showGuides(null)
     for (const { note } of d.move) if (note[NOTE_ELEMENT]) Object.assign(note[NOTE_ELEMENT].style, { translate: '', opacity: String(noteOpacity(note)) })
@@ -166,7 +213,13 @@ export function createGestures ({ state, parts }) {
       showMove(d, map)
     } else if (d.start === -1) showRectangle(d)
   }
+  /**
+   * @param {Drag} d
+   * @param {number[]} point
+   * @param {BoardMap} map
+   */
   const moveKeepsReachable = (d, point, map) => parts.board.movedBy(d.move, dragOffset(d, point), map).every(({ middle }) => parts.board.reachable(middle))
+  /** @param {Drag} d */
   function endMove (d) {
     const before = state.puzzleNotes.slice()
     const map = boardMap()
@@ -188,6 +241,11 @@ export function createGestures ({ state, parts }) {
     parts.saving.saveNotes(before)
     parts.noteList.redraw()
   }
+  /**
+   * @param {number[]} from
+   * @param {number[]} to
+   * @param {BoardMap} map
+   */
   function touchAlong (from, to, map) {
     const [a, b] = [from, to].map(map.toScreen)
     for (const note of state.puzzleNotes) {

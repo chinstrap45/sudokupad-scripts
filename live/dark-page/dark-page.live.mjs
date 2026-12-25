@@ -9,12 +9,12 @@ import { openWithAllScripts } from '../all-scripts.mjs'
 import { DARK_PAGE_STYLE } from '../scripts.mjs'
 import { openSettings, openSettingsDialog } from '../settings.mjs'
 import { readUntil, SETTLE_MS, settle, stable } from '../settle.mjs'
-import { chromiumOnly, openWith, reloadWith, scriptSource, useBrowser } from '../session.mjs'
+import { openWith, reloadWith, scriptSource, useBrowser } from '../session.mjs'
 import { FONT_BAR } from '../auto-rules-resizer/auto-rules-resizer-fixtures.mjs'
 import { headerVersion } from '../../userscript-header.js'
 
 const script = scriptSource('dark-page.user.js')
-const { BOARD_ID, STYLE_ID, LOCAL_DATA_KEY } = createRequire(import.meta.url)('../../src/dark-page/dark-page.js')
+const { BOARD_ID, BOARD_CLASS, STYLE_ID, LOCAL_DATA_KEY } = createRequire(import.meta.url)('../../src/dark-page/dark-page.js')
 const DATA_KEY = 'DarkPage_color'
 
 const settingsEntry = (group) => group.locator('button, [role=button]').filter({ hasText: /^\s*Dark Page\s*$/ })
@@ -394,17 +394,9 @@ describe('at document-start', { concurrency: false }, () => {
       // Init scripts run at document start, where `document.documentElement` does not exist yet, as in an injector that runs the script first.
       seed: async (page, errors) => {
         captureConsoleErrors(page, errors)
-        await page.addInitScript(([key, color, atLoad, boardId, styleId]) => {
+        await page.addInitScript(([key, color, atLoad, boardId, boardClass]) => {
           if (color) window.localStorage.setItem(key, color)
-          let written = 0
-          const count = (records) => { written += records.filter((r) => r.target.id === styleId && document.getElementById(boardId)).length }
-          const writes = new window.MutationObserver(count)
-          writes.observe(document, { childList: true, subtree: true })
-          document.addEventListener('DOMContentLoaded', () => {
-            count(writes.takeRecords())
-            writes.disconnect()
-            window.__writtenBeforeStart = written
-          })
+          document.addEventListener('DOMContentLoaded', () => { /** @type {any} */ (window).__markedBeforeStart = document.documentElement.classList.contains(boardClass) })
           if (atLoad !== false) {
             document.addEventListener('DOMContentLoaded', () => {
               if (atLoad === null) window.localStorage.removeItem(key)
@@ -417,7 +409,7 @@ describe('at document-start', { concurrency: false }, () => {
             if (frames.length < 600) window.requestAnimationFrame(tick)
           }
           window.requestAnimationFrame(tick)
-        }, [LOCAL_DATA_KEY, saved, atLoad, BOARD_ID, STYLE_ID])
+        }, [LOCAL_DATA_KEY, saved, atLoad, BOARD_ID, BOARD_CLASS])
         await page.addInitScript({ content: script })
       }
     })
@@ -426,7 +418,7 @@ describe('at document-start', { concurrency: false }, () => {
       return {
         errors,
         frames: await p.evaluate(() => window.__frames),
-        writtenBeforeStart: await p.evaluate(() => window.__writtenBeforeStart),
+        markedBeforeStart: await p.evaluate(() => /** @type {any} */ (window).__markedBeforeStart),
         color: await p.evaluate(() => window.getComputedStyle(document.body).backgroundColor),
         entries: await settingsEntry(await openSettings(p)).count(),
         stored: await p.evaluate((name) => {
@@ -456,8 +448,8 @@ describe('at document-start', { concurrency: false }, () => {
     assert.deepEqual(errors, [])
   })
 
-  it('writes its rules again as the board arrives, before `start`', chromiumOnly('the write works around Chrome leaving `body` unrestyled for `:has()` while the page parses'), async () => {
-    assert.ok((await samples('#336699')).writtenBeforeStart >= 1, 'the rules were not written again with the board on the page')
+  it('marks the page as the board arrives, before `start`', async () => {
+    assert.equal((await samples('#336699')).markedBeforeStart, true)
   })
 
   it('the key and the format the early read uses are Framework\'s own', async () => {

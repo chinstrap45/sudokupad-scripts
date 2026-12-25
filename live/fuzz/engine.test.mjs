@@ -11,15 +11,14 @@ import { FUZZ_PUZZLES } from './puzzle-set.mjs'
 const PEN = 'pen-tool-extras.user.js'
 const cell = (puzzle) => fc.nat(puzzle.cells.length - 1)
 const KINDS = [
-  { kind: 'click cell', group: 'ordinary', scripts: [], start: true, weight: 6, arg: cell, label: (i, at) => `click ${at(i)}`, run: async (env, i) => env.page.mouse.click(...await env.cellPoint(i)) },
-  { kind: 'tab', group: 'ordinary', scripts: [], start: false, weight: 2, arg: () => fc.constant(null), label: () => 'press Tab', run: (env) => env.page.keyboard.press('Tab') },
-  { kind: 'undo', group: 'ordinary', scripts: [], start: false, weight: 3, arg: () => fc.constant(null), label: () => 'undo', run: (env) => env.undo() },
-  { kind: 'redo', group: 'ordinary', scripts: [], start: false, weight: 2, arg: () => fc.constant(null), label: () => 'redo', run: (env) => env.redo() },
-  { kind: 'blur and focus', group: 'page', scripts: [], start: false, weight: 2, arg: () => fc.constant(null), label: () => 'window blur and focus', run: (env) => env.blurFocus() },
-  { kind: 'reload', group: 'page', scripts: [], start: false, weight: 1, arg: () => fc.constant(null), label: () => 'reload the page', run: (env) => env.reload() },
+  { kind: 'click cell', scripts: [], start: true, weight: 6, arg: cell, label: (i, at) => `click ${at(i)}`, run: async (env, i) => env.page.mouse.click(...await env.cellPoint(i)) },
+  { kind: 'tab', scripts: [], start: false, weight: 2, arg: () => fc.constant(null), label: () => 'press Tab', run: (env) => env.page.keyboard.press('Tab') },
+  { kind: 'undo', scripts: [], start: false, weight: 3, arg: () => fc.constant(null), label: () => 'undo', run: (env) => env.undo() },
+  { kind: 'redo', scripts: [], start: false, weight: 2, arg: () => fc.constant(null), label: () => 'redo', run: (env) => env.redo() },
+  { kind: 'blur and focus', scripts: [], start: false, weight: 2, arg: () => fc.constant(null), label: () => 'window blur and focus', run: (env) => env.blurFocus() },
+  { kind: 'reload', scripts: [], start: false, weight: 1, arg: () => fc.constant(null), label: () => 'reload the page', run: (env) => env.reload() },
   {
     kind: 'pen drag, Escape',
-    group: 'interruption',
     scripts: [PEN],
     start: false,
     weight: 2,
@@ -402,7 +401,7 @@ describe('the fuzz engine on a fake page', () => {
   })
 
   describe('a reload after the settings actions (#936)', () => {
-    const SETTINGS = { kind: 'color mode', group: 'ordinary', scripts: [], start: true, weight: 6, arg: () => fc.constant(null), label: () => 'press the Auto Color Cells button', run: (env) => env.clickColorMode() }
+    const SETTINGS = { kind: 'color mode', scripts: [], start: true, weight: 6, arg: () => fc.constant(null), label: () => 'press the Auto Color Cells button', run: (env) => env.clickColorMode() }
     const RELOADS = [SETTINGS, KINDS.find((k) => k.kind === 'reload'), KINDS.find((k) => k.kind === 'tab')]
     const reloadsOf = async (options) => {
       const { openTarget, targets } = fakeTargets()

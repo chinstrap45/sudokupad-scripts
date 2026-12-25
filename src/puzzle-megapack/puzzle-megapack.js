@@ -4,6 +4,7 @@ import '../adjustable-grid-labels/adjustable-grid-labels.js'
 import '../auto-color-cells/auto-color-cells.js'
 import '../auto-rules-resizer/auto-rules-resizer.js'
 import '../dark-page/dark-page.js'
+import '../large-puzzle-tools/large-puzzle-tools.js'
 import '../logic-masters-list-tools/logic-masters-list-tools.js'
 import '../logic-masters-puzzle-preview/logic-masters-puzzle-preview.js'
 import '../pen-tool-extras/pen-tool-extras.js'
@@ -23,7 +24,7 @@ import { emptyText, foundText, isAnswered, isChosen, listOf, lookDue, looked, ma
 import { PARTS, partsFor, siteOf } from './sites.js'
 import { partsOn, saveSwitches, savedSwitches } from './switches.js'
 
-const MEGAPACK_VERSION = '0.1.23'
+const MEGAPACK_VERSION = '0.1.70'
 const MEGAPACK_NAME = "ChinStrap's Puzzle Megapack"
 const MEGAPACK_ID = 'puzzle-megapack'
 setMegapack({ script: MEGAPACK_ID, name: MEGAPACK_NAME, version: MEGAPACK_VERSION })
@@ -131,7 +132,7 @@ inBrowser(() => {
         else showCopiesBar(lookForCopies(onHere, running, entries))
         if (!isAnswered() && partsOn(savedSwitches(), ALL_IDS).length === 0) showWelcomeBar({ text: emptyText(site), ids: [], open })
       }, SETTLE_MS)
-    }))
+    }), { keepSnow: true })
   } else if (site === 'logic-masters') {
     onDocumentReady(() => setTimeout(() => {
       if (lookDue(site, isChosen(), looked())) firstLook(site, running, null, null)

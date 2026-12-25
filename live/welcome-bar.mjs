@@ -103,6 +103,8 @@ export function welcomeBarSuite (browser, file) {
         await bar.waitFor({ state: 'visible' })
         await openSettingsDialog(p)
         assert.equal(await bar.isVisible(), false, 'under the settings dialog')
+        await bar.evaluate((el) => document.body.append(el.parentElement))
+        assert.equal(await bar.isVisible(), false, 'a bar put up while the dialog is open')
         await p.keyboard.press('Escape')
         await bar.waitFor({ state: 'visible' })
         await assertNoCrash(p, errors)

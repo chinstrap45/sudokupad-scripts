@@ -5,10 +5,12 @@ import { dbGet, dbPut } from './storage.js'
 
 const REQUEST_TIMEOUT_MS = 20 * 1000 // a request that never answers would hold the queue and leave its box at Loading...
 
+/** @param {number} ms */
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+/** @type {import('./queue.js').Queue} */
 export const queue = { waiting: [], running: false, busyInARow: 0, stopped: false }
 
-/** @typedef {{ rank: number, clicked: boolean }} Turn */
+/** @typedef {{ rank: number, clicked: boolean, near?: () => boolean }} Turn */
 
 /**
  * @param {() => Promise<Response>} job
@@ -23,6 +25,11 @@ function politely (job, turn) {
   })
 }
 
+/**
+ * @param {string} pageUrl
+ * @param {Turn} turn
+ * @returns {Promise<string | null>}
+ */
 async function fetchImageAddress (pageUrl, turn) {
   const response = await politely(() => fetch(pageUrl, { signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) }), turn)
   if (!response.ok) throw new Error(`HTTP ${response.status}`)
@@ -31,18 +38,29 @@ async function fetchImageAddress (pageUrl, turn) {
   return match ? new URL(match[1].replace(/&amp;/g, '&'), pageUrl).href : null
 }
 
-// Each lookup is asked once per page view even when two links point at one puzzle, unless the answer was Busy.
+// Each lookup is asked once per page view even when two links point at one puzzle, unless the answer was Busy or a failure.
+/** @type {Map<string, Promise<any>>} */ // any: one map holds the address lookups (string or null) and the picture lookups (string)
 const pending = new Map()
+/**
+ * @template T
+ * @param {string} key
+ * @param {() => Promise<T>} make
+ * @returns {Promise<T>}
+ */
 function once (key, make) {
   if (!pending.has(key)) {
     const answer = make()
     pending.set(key, answer)
-    // A busy answer is not kept, so a click asks again.
-    answer.catch((error) => { if (error instanceof BusyError) pending.delete(key) })
+    // A failed answer, busy or not, is not kept, so a click asks again.
+    answer.catch(() => { pending.delete(key) })
   }
   return pending.get(key)
 }
 
+/**
+ * @param {string} pageUrl
+ * @param {Turn} turn
+ */
 export function imageAddressFor (pageUrl, turn) {
   return once('page:' + pageUrl, async () => currentAddress(
     await dbGet('pages', pageUrl),
@@ -51,12 +69,20 @@ export function imageAddressFor (pageUrl, turn) {
   ))
 }
 
+/**
+ * @param {string} src
+ * @param {Turn} turn
+ */
 async function downloadImage (src, turn) {
   const response = await politely(() => fetch(src, { signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) }), turn)
   if (!response.ok) throw new Error(`HTTP ${response.status}`)
   return response.blob()
 }
 
+/**
+ * @param {string} src
+ * @param {Turn} turn
+ */
 export function pictureFor (src, turn) {
   return once('image:' + src, async () => {
     const saved = await dbGet('images', src)

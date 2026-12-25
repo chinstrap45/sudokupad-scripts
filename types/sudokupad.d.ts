@@ -14,7 +14,7 @@ interface SudokuPadApp {
   on: any
   preRestartSavedProgress: any
   prevTool: any
-  puzzle: any
+  puzzle: { cells: Record<string, any>[], rows: any, cols: any, constructor: any, [member: string]: any }
   refreshControls: any
   resize: any
   select: any
@@ -40,6 +40,7 @@ interface SudokuPadFramework {
   removeData (key: string): any
   setData (key: string, value: unknown): any
   setSetting: any
+  saveSettings: any
   settingGroups: any
   settingsOpts: { name?: string, content?: string }[]
   settingsInitialized: any
@@ -54,9 +55,12 @@ declare const PuzzleLoader: any
 // SudokuPad's replay codec: Puzzle History reads a saved progress's replay with `Replay.decode`, which gives `{ actions: string[] }`.
 declare const Replay: any
 
-// SudokuPad's puzzle tools and renderer, which Puzzle History's pictures and UI Tweaks' minimap draw a board with.
+// SudokuPad's puzzle tools and renderer, which Puzzle History's pictures and Large Puzzle Tools' minimap draw a board with.
 declare const PuzzleTools: any
 declare const SvgRenderer: any
+
+// SudokuPad's conflict checker: Large Puzzle Tools' quick checks wrap its `check` (`src/large-puzzle-tools/quick-checks.js`), and its live test counts the full checks.
+declare const Checker: any
 
 // SudokuPad's pen and letter tools, which pen-tool-extras and ui-tweaks reach.
 declare const ToolPen: { tool: any }

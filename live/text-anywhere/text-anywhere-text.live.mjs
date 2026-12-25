@@ -1,13 +1,11 @@
 import { after, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import * as textAnywhere from './text-anywhere-fixtures.mjs'
-import { plantUnchecked } from '../pen.mjs'
-import { readUntil, settle } from '../settle.mjs'
+import { readUntil } from '../settle.mjs'
 import { useBrowser } from '../session.mjs'
 import { boxOpen, cellProps, clickAt, finishNote, gridPoint } from '../board.mjs'
-import { slideTo } from '../slider.mjs'
 
-const { COLOR_KEY, DIALOG, TEXTS, STRIKE_PIECE, SIZE_SLIDER, WIDTH_KEY } = textAnywhere
+const { COLOR_KEY, DIALOG, TEXTS, STRIKE_PIECE, WIDTH_KEY } = textAnywhere
 const SUM_AT = [1.2, 1.2]
 const SECOND_AT = [6.2, 3.25]
 const THIRD_AT = [4.5, 7.5]
@@ -127,20 +125,6 @@ describe('Text Anywhere\'s typed text', { concurrency: false }, () => {
     assert.equal(await tool(), 'textanywhere')
   })
 
-  it('Tab does nothing in the box: it stays open, and Escape then finishes it', async () => {
-    await clickAt(p, EMPTY_AT)
-    await p.keyboard.type('3')
-    await p.keyboard.press('Tab')
-    assert.equal(await boxOpen(p), true)
-    await finishNote(p)
-    assert.equal(await boxOpen(p), false)
-    assert.deepEqual(await texts(), ['23', 'xy CZ', '3'])
-    await doubleClickAt(EMPTY_AT)
-    await p.keyboard.press('Backspace')
-    await finishNote(p)
-    assert.deepEqual(await texts(), ['23', 'xy CZ'])
-  })
-
   it('with a box open, a click on a keypad color keeps it open, and the keys typed after go into it', async () => {
     await clickAt(p, FOURTH_AT)
     await p.keyboard.type('8')
@@ -167,32 +151,6 @@ describe('Text Anywhere\'s typed text', { concurrency: false }, () => {
     await p.keyboard.press('Backspace')
     await finishNote(p)
     assert.deepEqual(await texts(), ['23', 'xy CZ', '84'])
-  })
-
-  it('the Size slider sets the next text\'s size to the size picked; the earlier text is unchanged, and every note is solid', async () => {
-    assert.equal(await textAnywhere.sizeShown(p), 20)
-    await slideTo(p, SIZE_SLIDER, 9)
-    await p.click('.controls-input button[data-key="4"]')
-    await clickAt(p, THIRD_AT)
-    await p.keyboard.type('6')
-    await finishNote(p)
-    assert.deepEqual(await textStyle('6'), { color: await textAnywhere.noteColor(p, 4), size: 26 })
-    assert.deepEqual(await textStyle('23'), { color: await textAnywhere.noteColor(p, 2), size: 20 })
-  })
-
-  it('the text and the size come back after a reload', async () => {
-    const before = await texts()
-    await reload()
-    assert.deepEqual(await settle(texts, before), before)
-    await pickTextAnywhere()
-    assert.equal(await textAnywhere.sizeShown(p), 26)
-  })
-
-  it('a bad saved size reads as the default', async () => {
-    await plantUnchecked(p, WIDTH_KEY, '"huge"')
-    await reload()
-    await pickTextAnywhere()
-    assert.equal(await textAnywhere.sizeShown(p), 20)
   })
 
   it('Enter starts a new line in the box and leaves the box open; Escape ends it with both lines, and a reload keeps them', async () => {

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Adjustable Grid Labels
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.8.100
+// @version      0.8.120
 // @author       ChinStrap
 // @description  Row and column numbers around the grid. You pick which cell is row 1, column 1, which helps when a puzzle has an outer ring.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/adjustable-grid-labels.html
@@ -44,6 +44,7 @@ var __exports = (() => {
     DEFAULT_SETTINGS: () => DEFAULT_SETTINGS,
     EARLIER_LOOK: () => EARLIER_LOOK,
     FEATURES: () => FEATURES,
+    FRAMED_CLASS: () => FRAMED_CLASS,
     FRAME_ID: () => FRAME_ID,
     GROUP_ID: () => GROUP_ID,
     ICON_INK_ON_DARK: () => ICON_INK_ON_DARK,
@@ -102,6 +103,24 @@ var __exports = (() => {
     upgradeSaved: () => upgradeSaved,
     upgradedSides: () => upgradedSides
   });
+
+  // lib/basics.js
+  var isPlainObject = (value) => Boolean(value) && typeof value === "object" && !Array.isArray(value);
+  var rem = (value) => Math.round(value * 100) / 100;
+  var PRIMARY_BUTTON = 0;
+  var SECONDARY_BUTTON = 2;
+  var DIALOG_PURPLE = "#6b3fa0";
+  var MIN_TARGET_PX = 24;
+  function writeStyle(id, css, doc = document) {
+    let style = doc.getElementById(id);
+    if (!style) {
+      style = doc.createElement("style");
+      style.id = id;
+      doc.head.appendChild(style);
+    }
+    if (style.textContent !== css) style.textContent = css;
+  }
+  var wrapIndex = (index, delta, count) => ((index + delta) % count + count) % count;
 
   // lib/separate-copy.js
   var NOTE_KEY = "puzzle-megapack-parts";
@@ -172,11 +191,24 @@ var __exports = (() => {
   function inBrowser(start) {
     if (typeof document !== "undefined") start();
   }
-  function onSudokuPad(start) {
+  var NO_SNOW_STYLE_ID = "sudokupad-scripts-no-snow";
+  function turnSnowOff() {
+    try {
+      writeStyle(NO_SNOW_STYLE_ID, "#seasonal-snowtoggle { display: none !important; }");
+      Framework.features?.seasonal?.removeSnow();
+    } catch (error) {
+      console.warn("sudokupad-scripts: snow not turned off because SudokuPad changed:", error);
+    }
+  }
+  function onSudokuPad(start, { keepSnow = false } = {}) {
+    const begin = () => {
+      if (!keepSnow) turnSnowOff();
+      return start();
+    };
     inBrowser(() => {
-      if (typeof Framework !== "undefined") return start();
+      if (typeof Framework !== "undefined") return begin();
       document.addEventListener("DOMContentLoaded", () => {
-        if (typeof Framework !== "undefined") start();
+        if (typeof Framework !== "undefined") begin();
       }, { once: true });
     });
   }
@@ -458,12 +490,16 @@ ${stack}`;
         run(fn, fallback = () => {
         }) {
           if (feature.off) return fallback();
-          try {
-            return fn();
-          } catch (error) {
+          const failed = (error) => {
             if (storeFailures.has(error)) throw error;
             feature.skip(error);
             return fallback();
+          };
+          try {
+            const result = fn();
+            return typeof result?.then === "function" ? result.then(void 0, failed) : result;
+          } catch (error) {
+            return failed(error);
           }
         },
         bind(handler, fallback) {
@@ -485,7 +521,8 @@ ${stack}`;
         // that sends nothing (`stock.sudokupad(fn, false)`) leaves the original to run.
         wrap(owner, method, body) {
           const original = owner[method];
-          owner[method] = function(...args) {
+          owner[method] = /** @param {any[]} args SudokuPad's own arguments, passed on whole */
+          function(...args) {
             if (feature.off) return original.apply(this, args);
             let reached = false;
             let result;
@@ -595,24 +632,6 @@ ${stack}`;
       return reasons.map((reason) => reason.label);
     }, offNote, onOff, probe, start, catchStartup, storeFor, dialogsFor };
   }
-
-  // lib/basics.js
-  var isPlainObject = (value) => Boolean(value) && typeof value === "object" && !Array.isArray(value);
-  var rem = (value) => Math.round(value * 100) / 100;
-  var PRIMARY_BUTTON = 0;
-  var SECONDARY_BUTTON = 2;
-  var DIALOG_PURPLE = "#6b3fa0";
-  var MIN_TARGET_PX = 24;
-  function writeStyle(id, css, doc = document) {
-    let style = doc.getElementById(id);
-    if (!style) {
-      style = doc.createElement("style");
-      style.id = id;
-      doc.head.appendChild(style);
-    }
-    if (style.textContent !== css) style.textContent = css;
-  }
-  var wrapIndex = (index, delta, count) => ((index + delta) % count + count) % count;
 
   // lib/press-end.js
   var RELEASE_EVENTS = ["pointerup", "pointercancel", "mouseup", "touchend"];
@@ -853,6 +872,7 @@ ${stack}`;
     AutoRulesResizer_: "Auto Rules Resizer",
     ColorByDigit_: "Auto Color Cells",
     DarkPage_: "Dark Page",
+    LargePuzzleTools_: "Large Puzzle Tools",
     PenColor_: "Pen Tool Extras",
     EdgeMarks_: "Pen Tool Extras",
     TextAnywhere_: "Text Anywhere",
@@ -1545,6 +1565,12 @@ ${stack}`;
     else store.setData(row.key, value);
   }
   var saveTable = (store, rows, values) => rows.forEach((row) => saveRow(store, row, values[row.name]));
+  var pastedNames = (rows, values) => new Set(rows.filter((row) => row.key in values).map((row) => row.name));
+  function saveChangedTable(store, rows, draft, current, forced = /* @__PURE__ */ new Set()) {
+    const changed = rows.filter((row) => forced.has(row.name) || changedRows([row], draft, current).length > 0);
+    saveTable(store, changed, draft);
+    return changed;
+  }
 
   // lib/page-style-watch.js
   var DARK_PAGE_COLOR_VAR = "--dark-page-color";
@@ -1694,20 +1720,10 @@ ${stack}`;
 
   // lib/grid-labels-marks.js
   var GRID_LABELS_GROUP_ID = "adjustable-grid-labels";
+  var GRID_LABELS_FRAME_ID = `${GRID_LABELS_GROUP_ID}-frame`;
   var GRID_LABELS_CLASS_PREFIX = `${GRID_LABELS_GROUP_ID}-`;
   var GRID_LABELS_BAND_CLASS = `${GRID_LABELS_CLASS_PREFIX}band`;
   var GRID_LABELS_NAME_CLASS = `${GRID_LABELS_CLASS_PREFIX}name`;
-
-  // src/adjustable-grid-labels/names.js
-  var SCRIPT_NAME = "Adjustable Grid Labels";
-  var CLASS_PREFIX = GRID_LABELS_CLASS_PREFIX;
-  var STYLE_ID = `${CLASS_PREFIX}style`;
-  var GROUP_ID = GRID_LABELS_GROUP_ID;
-  var R1C1_ROW_ATTR = "data-r1c1-row";
-  var R1C1_COL_ATTR = "data-r1c1-col";
-  var SUDOKUPAD_LABELS_ID = "labels-rowcol";
-  var SOLVER_LAYER_IDS = ["cell-highlights", "cell-errors", "cell-pen", "cell-pencilmarks", "cell-candidates", "cell-values"];
-  var SVG_NS = "http://www.w3.org/2000/svg";
 
   // src/adjustable-grid-labels/labels.js
   var labelOf = (index, first) => index - first + 1;
@@ -1772,7 +1788,8 @@ ${stack}`;
     return SIDES.filter((side) => sides[side]).map((side) => ({ side, ...rects[side] }));
   }
   function fitDecision(before, extent, view) {
-    if (before && Object.keys(extent).every((key) => Math.abs(extent[key] - before[key]) < 1)) return { changed: false, refit: false };
+    if (before && /** @type {(keyof Rect)[]} */
+    Object.keys(extent).every((key) => Math.abs(extent[key] - before[key]) < 1)) return { changed: false, refit: false };
     const pastEdge = (inner, outer) => inner.x < outer.x || inner.y < outer.y || inner.x + inner.width > outer.x + outer.width || inner.y + inner.height > outer.y + outer.height;
     const shrunk = Boolean(before) && (extent.x > before.x || extent.y > before.y || extent.x + extent.width < before.x + before.width || extent.y + extent.height < before.y + before.height);
     return { changed: true, refit: extent.width > 0 && (pastEdge(extent, view) || shrunk) };
@@ -1784,7 +1801,7 @@ ${stack}`;
     return bands.map(({ side, x, y, width: w, height: h }) => side === "top" || side === "bottom" ? { side, x1: x + w, y1: y, x2: x + w, y2: y + h, flood: { x: x + w - 1, y, width: reach + 1, height: h } } : { side, x1: x, y1: y + h, x2: x + w, y2: y + h, flood: { x, y: y + h - 1, width: w, height: reach + 1 } });
   }
   var BOARD_SELECTOR = "#svgrenderer";
-  var FRAME_ID = `${GROUP_ID}-frame`;
+  var FRAME_ID = GRID_LABELS_FRAME_ID;
   function frameHole({ rows, cols }, cellSize, reach = {}) {
     const from = (side) => reachOf(reach, side);
     return { x: 0 - from("left"), y: 0 - from("top"), width: from("left") + cols * cellSize + from("right"), height: from("top") + rows * cellSize + from("bottom") };
@@ -1868,6 +1885,19 @@ ${stack}`;
     return row >= 0 && row < rows && col >= 0 && col < cols ? { row, col } : null;
   }
 
+  // src/adjustable-grid-labels/names.js
+  var SCRIPT_NAME = "Adjustable Grid Labels";
+  var CLASS_PREFIX = GRID_LABELS_CLASS_PREFIX;
+  var STYLE_ID = `${CLASS_PREFIX}style`;
+  var GROUP_ID = GRID_LABELS_GROUP_ID;
+  var R1C1_ROW_ATTR = "data-r1c1-row";
+  var R1C1_COL_ATTR = "data-r1c1-col";
+  var SUDOKUPAD_LABELS_ID = "labels-rowcol";
+  var SOLVER_LAYER_IDS = ["cell-highlights", "cell-errors", "cell-pen", "cell-pencilmarks", "cell-candidates", "cell-values"];
+  var GIVENS_LAYER_ID = "cell-givens";
+  var HALO_LAYER_ID = "ui-tweaks-halo-layer";
+  var SVG_NS = "http://www.w3.org/2000/svg";
+
   // src/adjustable-grid-labels/board.js
   function darkPage() {
     const color = darkPageColor();
@@ -1881,22 +1911,37 @@ ${stack}`;
       group.id = GROUP_ID;
       svg.appendChild(group);
     }
-    return group;
+    return (
+      /** @type {SVGGraphicsElement} */
+      group
+    );
   }
-  function drawnBoxes(svg) {
+  function drawnBoxes(svg, { rows, cols }, cellSize) {
     const toBoard = svg.getScreenCTM()?.inverse();
     if (!toBoard) return [];
-    const skipped = [GROUP_ID, FRAME_ID, SUDOKUPAD_LABELS_ID, ...SOLVER_LAYER_IDS];
-    return [...svg.children].filter((child) => !skipped.includes(child.id) && typeof child.getBBox === "function").flatMap((child) => {
-      const { x, y, width, height } = child.getBBox();
-      const own = child.getScreenCTM();
+    const skipped = [GROUP_ID, FRAME_ID, SUDOKUPAD_LABELS_ID, HALO_LAYER_ID, ...SOLVER_LAYER_IDS];
+    const boxOf = (element) => {
+      const { x, y, width, height } = element.getBBox();
+      const own = element.getScreenCTM();
       if (!own) return [];
       const matrix = toBoard.multiply(own);
       const corners = [[x, y], [x + width, y], [x, y + height], [x + width, y + height]].map(([cx, cy]) => new window.DOMPoint(cx, cy).matrixTransform(matrix));
       const xs = corners.map((c) => c.x);
       const ys = corners.map((c) => c.y);
       return [{ x: Math.min(...xs), y: Math.min(...ys), width: Math.max(...xs) - Math.min(...xs), height: Math.max(...ys) - Math.min(...ys) }];
-    });
+    };
+    const inGrid = (box) => box.x + box.width / 2 >= 0 && box.x + box.width / 2 <= cols * cellSize && box.y + box.height / 2 >= 0 && box.y + box.height / 2 <= rows * cellSize;
+    return (
+      /** @type {SVGGraphicsElement[]} */
+      [...svg.children].filter((child) => !skipped.includes(child.id) && typeof child.getBBox === "function").flatMap((child) => {
+        if (child.id !== GIVENS_LAYER_ID) return boxOf(child);
+        const members = (
+          /** @type {SVGGraphicsElement[]} */
+          [...child.querySelectorAll("*")].filter((member) => member.tagName !== "g" && !member.parentElement?.closest("text") && typeof member.getBBox === "function")
+        );
+        return members.flatMap((member) => boxOf(member).filter((box) => member.tagName !== "text" || !inGrid(box)));
+      })
+    );
   }
   function halfOuterBorder(svg) {
     const widths = [...svg.querySelector("#cell-grids")?.querySelectorAll("[stroke-width]") ?? []].map((element) => Number.parseFloat(element.getAttribute("stroke-width") ?? ""));
@@ -2005,6 +2050,7 @@ ${stack}`;
   var DEFAULT_SETTINGS = tableDefaults(SETTING_ROWS);
   var readSettings = (store) => readTable(SETTING_ROWS, store);
   var saveSettings = (store, settings) => saveTable(store, SETTING_ROWS, settings);
+  var saveChangedSettings = (store, settings, current, forced) => saveChangedTable(store, SETTING_ROWS, settings, current, forced);
   var READERS = pasteReaders(SETTING_ROWS);
   var OLD_SIDE_KEYS = SIDES.map((side) => KEY_PREFIX + side);
   var sidesFromOld = (isOn) => SIDES.every(isOn) ? 4 : 2;
@@ -2052,6 +2098,7 @@ ${stack}`;
 
   // src/adjustable-grid-labels/look.js
   var RUN_CLASS = `${CLASS_PREFIX}run`;
+  var FRAMED_CLASS = `${CLASS_PREFIX}framed`;
   var PAGE_COLOR = `var(${DARK_PAGE_COLOR_VAR})`;
   var NUMBERS_ON_DARK = "#f3f4f6";
   var darkFrame = ({ frame }, darkPageOn) => darkPageOn && frame === "dark";
@@ -2077,9 +2124,10 @@ ${stack}`;
       `#${GROUP_ID} text { font-size: ${rem(PENPA_LABEL_REM * size / 100)}rem; font-weight: ${bold ? "bold" : "normal"}; font-variant-numeric: tabular-nums; fill: ${chosenHex(color) || fixedNumbers(settings, darkPageOn) || "currentColor"}; stroke: none !important; stroke-width: 0 !important; paint-order: normal !important; }`,
       `#${GROUP_ID} rect { fill: ${onDarkFrame ? PAGE_COLOR : band}; }`,
       `#${GROUP_ID} feFlood { flood-color: ${onDarkFrame ? PAGE_COLOR : band}; }`,
-      // More specific than Dark Page's own `body:has(#svgrenderer) #svgrenderer`, whichever script's style comes last. The box sits at a fraction of a pixel, and
-      // the hole's light fill showed through its partly covered last pixel column and row: a page-colored shadow round the box covers it.
-      ...onDarkFrame ? [`#${FRAME_ID} { fill: var(--body-bg); pointer-events: none; }`, `html body:has(#${GROUP_ID}) ${BOARD_SELECTOR} { background-color: ${PAGE_COLOR} !important; box-shadow: 0 0 0 2px ${PAGE_COLOR}; }`] : [],
+      // More specific than Dark Page's own rule for the box (the `:not` adds an id for that alone), whichever script's style comes last; no `:has()`, which made the browser
+      // restyle the page for every mark (#2085). The box sits at a fraction of a pixel, and the hole's light fill showed
+      // through its partly covered last pixel column and row: a page-colored shadow round the box covers it.
+      ...onDarkFrame ? [`#${FRAME_ID} { fill: var(--body-bg); pointer-events: none; }`, `html body ${BOARD_SELECTOR}.${FRAMED_CLASS}:not(#${GROUP_ID}) { background-color: ${PAGE_COLOR} !important; box-shadow: 0 0 0 2px ${PAGE_COLOR}; }`] : [],
       `#${SUDOKUPAD_LABELS_ID} { display: none !important; }`
     ].join("\n");
   };
@@ -2097,7 +2145,7 @@ ${stack}`;
   var colorRow = (id, name, label, button, hint = "") => `<div class="${ROW_CLASS}"><label class="${CLASS_PREFIX}row-name" for="${id}">${label}</label><input type="color" id="${id}" data-setting="${name}"><output data-readout="${name}"></output><button type="button" data-act="default-${name}">${button}</button></div>${hint && `<small>${hint}</small>`}`;
   var FRAME_NAMES = { dark: "Dark", light: "Light" };
   var frameRow = (id) => `<div class="${ROW_CLASS}"><label class="${CLASS_PREFIX}row-name" for="${id}">Frame under Dark Page</label><select id="${id}" data-setting="frame">${FRAME_CHOICES.map((choice) => `<option value="${choice}">${FRAME_NAMES[choice]}</option>`).join("")}</select></div><small>Dark puts white numbers on the page's dark color. Light keeps the look of a normal page.</small>`;
-  var numberingRow = ({ act, name, value, resetAct, resetName, changed, off }) => `<div class="${CLASS_PREFIX}line"><button type="button" data-act="${act}"${off}><span>${name}</span><span class="${CLASS_PREFIX}value">${value}</span></button>` + (changed ? `<button type="button" class="${CLASS_PREFIX}reset" data-act="${resetAct}" aria-label="${resetName}" title="${resetName}"${off}>\u21BA</button>` : `<span class="${CLASS_PREFIX}reset"></span>`) + "</div>";
+  var numberingRow = ({ act, name, value, resetAct, resetName, changed, off }) => `<div class="${CLASS_PREFIX}line${off && ` ${CLASS_PREFIX}line-off`}"><button type="button" data-act="${act}"${off}><span>${name}</span><span class="${CLASS_PREFIX}value">${value}</span></button>` + (changed ? `<button type="button" class="${CLASS_PREFIX}reset" data-act="${resetAct}" aria-label="${resetName}" title="${resetName}"${off}>\u21BA</button>` : `<span class="${CLASS_PREFIX}reset"></span>`) + "</div>";
   function renderMenu({ show, sides }, { pickOff = false, more = true, numbering = {} } = {}) {
     const title = (text) => `<div class="${CLASS_PREFIX}menu-title">${text}</div>`;
     const radio = (count) => `<button type="button" role="menuitemradio" data-act="sides" data-sides="${count}" aria-checked="${sides === count}">${count} sides</button>`;
@@ -2141,6 +2189,7 @@ ${stack}`;
     const removeLabels = () => {
       document.getElementById(GROUP_ID)?.remove();
       document.getElementById(FRAME_ID)?.remove();
+      document.querySelector(BOARD_SELECTOR)?.classList.remove(FRAMED_CLASS);
       document.getElementById(STYLE_ID)?.remove();
       drawnExtent = void 0;
     };
@@ -2151,10 +2200,12 @@ ${stack}`;
     let drawnLabels = { rows: [], cols: [] };
     function drawFrame(svg, hole) {
       document.getElementById(FRAME_ID)?.remove();
-      if (!darkFrame(settings, darkPage())) return;
+      const framed = darkFrame(settings, darkPage());
+      svg.classList.toggle(FRAMED_CLASS, framed);
+      if (!framed) return;
       const frame = document.createElementNS(SVG_NS, "rect");
       frame.id = FRAME_ID;
-      for (const [name, value] of Object.entries(hole)) frame.setAttribute(name, value);
+      for (const [name, value] of Object.entries(hole)) frame.setAttribute(name, String(value));
       svg.prepend(frame);
     }
     function draw() {
@@ -2169,7 +2220,8 @@ ${stack}`;
       drawnLabels = sideLabels({ rows, cols }, counted, labelling);
       const svg = renderer.getElem();
       const group = labelGroup(svg);
-      const reach = pairedReach(drawnBoxes(svg), { rows, cols }, renderer.constructor.CellSize);
+      if (group.childElementCount === 0) drawnExtent = void 0;
+      const reach = pairedReach(drawnBoxes(svg, { rows, cols }, renderer.constructor.CellSize), { rows, cols }, renderer.constructor.CellSize);
       const probe = document.createElementNS(SVG_NS, "text");
       group.replaceChildren(probe);
       const inkOf = inkReader(probe);
@@ -2179,7 +2231,7 @@ ${stack}`;
       labelBands = bandRects({ rows, cols }, cellSize, sides, band, reach, halfOuterBorder(svg));
       const bands = labelBands.map(({ side, ...box }) => {
         const rect = document.createElementNS(SVG_NS, "rect");
-        Object.entries(box).forEach(([name, value]) => rect.setAttribute(name, value));
+        Object.entries(box).forEach(([name, value]) => rect.setAttribute(name, String(value)));
         return rect;
       });
       const runs = bandRuns(labelBands).map(({ side, flood, ...ends }) => {
@@ -2212,7 +2264,7 @@ ${stack}`;
           /** @type {any} */
           x
         );
-        label.setAttribute("y", y);
+        label.setAttribute("y", String(y));
         label.style.textAnchor = "start";
         label.style.dominantBaseline = "alphabetic";
         label.textContent = text;
@@ -2507,13 +2559,14 @@ ${stack}`;
       return () => applySettings(was);
     });
     const checkbox = (name, text, hint = "") => `<label class="${CLASS_PREFIX}option"><input type="checkbox" class="${SWITCH_CLASS}" data-setting="${name}"><span>${text}${hint && `<small>${hint}</small>`}</span></label>`;
-    const dialogBody = (hasDarkPage) => sizeRow(SIZE_ID, "Font size") + colorRow(COLOR_ID, "color", "Color", "Default color") + checkbox("bold", OPTION_NAMES.bold) + (hasDarkPage ? frameRow(FRAME_SELECT_ID) : "") + colorRow(BAND_COLOR_ID, "band", "Band color", "Default color") + checkbox("highlight", OPTION_NAMES.highlight) + colorRow(HIGHLIGHT_COLOR_ID, "highlightColor", "Highlight color", "Default color", "Band tint is a faint shade over the strip the numbers are on, the band.") + checkbox("nameSelected", OPTION_NAMES.nameSelected) + checkbox("letters", OPTION_NAMES.letters, "Rows and columns before 1 read A, B instead of -1, 0. A lone 0 stays 0.");
-    function saveAndApply(next) {
-      saveSettings(savedStore, next);
+    const dialogBody = (hasDarkPage) => sizeRow(SIZE_ID, "Size") + colorRow(COLOR_ID, "color", "Number color", "Default color") + checkbox("bold", OPTION_NAMES.bold) + (hasDarkPage ? frameRow(FRAME_SELECT_ID) : "") + colorRow(BAND_COLOR_ID, "band", "Band color", "Default color") + checkbox("highlight", OPTION_NAMES.highlight) + colorRow(HIGHLIGHT_COLOR_ID, "highlightColor", "Highlight color", "Default color", "Band tint shades the strip behind the numbers.") + checkbox("nameSelected", OPTION_NAMES.nameSelected) + checkbox("letters", OPTION_NAMES.letters, "Rows and columns before 1 read A, B instead of -1, 0. A lone 0 stays 0.");
+    function saveAndApply(next, forced) {
+      saveChangedSettings(savedStore, next, savedSettings, forced);
       applySettings(next);
     }
     function openDialog() {
       const draft = { ...savedSettings };
+      const restored = /* @__PURE__ */ new Set();
       const body = showSettingsDialog(dialogs, {
         prefix: CLASS_PREFIX,
         name: SCRIPT_NAME,
@@ -2523,18 +2576,18 @@ ${stack}`;
         bodyId: DIALOG_ID,
         styleId: DIALOG_STYLE_ID,
         css: DIALOG_CSS,
-        changed: () => changedRows(SETTING_ROWS, draft, savedSettings).length > 0,
+        changed: () => changedRows(SETTING_ROWS, draft, savedSettings).length > 0 || restored.size > 0,
         onClosed: restoreSaved,
         snapshot: snapshotSave,
         feature: settingsEntry,
-        save: () => saveAndApply({ ...draft }),
+        save: () => saveAndApply({ ...draft }, restored),
         copyPaste: {
           copied: () => saved.runInDialog(() => copiedSettings(savedStore)),
           readers: READERS,
           upgrade: upgradedSides,
           apply: (values) => {
             const pasted = withPasted(SETTING_ROWS, savedSettings, values);
-            saveAndApply(pasted);
+            saveAndApply(pasted, pastedNames(SETTING_ROWS, values));
             SETTING_ROWS.filter((row) => row.key in values).forEach((row) => {
               draft[row.name] = pasted[row.name];
               drawDraft[row.name]?.();
@@ -2545,6 +2598,7 @@ ${stack}`;
         restore: () => {
           SETTING_ROWS.forEach((row) => {
             draft[row.name] = DEFAULT_SETTINGS[row.name];
+            restored.add(row.name);
             drawDraft[row.name]?.();
           });
           previewDraft();
@@ -2623,7 +2677,10 @@ ${stack}`;
       highlightColor: (values) => ({ value: shownHighlight(values, darkPage(), darkPageColor()), readout: values.highlightColor || "band tint", unset: !values.highlightColor })
     };
     function drawControl(root, name, values) {
-      const field = root.querySelector(`[data-setting="${name}"]`);
+      const field = (
+        /** @type {HTMLInputElement} */
+        root.querySelector(`[data-setting="${name}"]`)
+      );
       const readout = root.querySelector(`[data-readout="${name}"]`);
       if (name === "size") {
         field.value = String(values.size);
@@ -2632,7 +2689,10 @@ ${stack}`;
         const shown = COLOR_SHOWN[name](values);
         field.value = shown.value;
         if (readout) readout.textContent = shown.readout;
-        const unset = root.querySelector(`[data-act="default-${name}"]`);
+        const unset = (
+          /** @type {HTMLButtonElement | null} */
+          root.querySelector(`[data-act="default-${name}"]`)
+        );
         if (unset) unset.disabled = shown.unset;
       }
     }
@@ -2659,13 +2719,15 @@ ${stack}`;
       `${MENU} .${CLASS_PREFIX}menu-title { padding: 8px 8px 4px 6px; font: 600 12px/1 sans-serif; color: ${MENU_MUTED}; }`,
       `${MENU} .${CLASS_PREFIX}menu-title:first-child { padding-top: 2px; }`,
       `${MENU} button { ${MENU_ROW_CSS}; box-sizing: border-box; width: 100%; min-width: 0; margin: 0; border: none; background: none; box-shadow: none; color: inherit; font: inherit; justify-content: flex-start; text-align: left; white-space: nowrap; cursor: pointer; }`,
-      `${MENU} button:not(:disabled):hover, ${MENU} .${CLASS_PREFIX}line:has(button:not(:disabled):hover) { background: ${MENU_HOVER_FILL}; }`,
+      `${MENU} button:not(:disabled):hover, ${MENU} .${CLASS_PREFIX}line:not(.${CLASS_PREFIX}line-off):hover { background: ${MENU_HOVER_FILL}; }`,
       `${MENU} button:disabled { opacity: .45; cursor: default; }`,
       `${MENU} [role="menuitemradio"]::before { content: ''; flex: none; box-sizing: border-box; width: 12px; height: 12px; border: 2px solid ${SUDOKUPAD_PURPLE}; border-radius: 50%; }`,
       `${MENU} [role="menuitemradio"][aria-checked="true"] { background: ${MENU_ACTIVE_FILL}; color: ${MENU_ACTIVE_INK}; font-weight: 600; }`,
       `${MENU} [role="menuitemradio"][aria-checked="true"]::before { background: radial-gradient(${SUDOKUPAD_PURPLE} 40%, #fff 45%); }`,
-      // The line takes the tint under the pointer, so a row and its reset read as one row.
-      `${MENU} .${CLASS_PREFIX}line { display: flex; border-radius: 6px; }`,
+      // The line takes the tint under the pointer, so a row and its reset read as one row. Only its buttons take the pointer, so the empty box of a row with no reset gives no tint.
+      // No `:has()` on the line: beside another script's it made the browser restyle much of the page for every mark a big board drew.
+      `${MENU} .${CLASS_PREFIX}line { display: flex; border-radius: 6px; pointer-events: none; }`,
+      `${MENU} .${CLASS_PREFIX}line button { pointer-events: auto; }`,
       `${MENU} .${CLASS_PREFIX}line button:hover { background: none; }`,
       `${MENU} .${CLASS_PREFIX}line button:first-child { flex: 1; width: auto; padding-right: 0; }`,
       `${MENU} .${CLASS_PREFIX}value { margin-left: auto; padding-left: 8px; font-size: 13px; color: ${MENU_MUTED}; }`,
@@ -2700,7 +2762,10 @@ ${stack}`;
     });
     const menuMarkup = () => renderMenu(savedSettings, { numbering: menuNumbering(), pickOff: pick.off || labels.off, more: !settingsEntry.off });
     function drawMenu(menu) {
-      const focused = menu.querySelector(":focus")?.dataset.setting;
+      const focused = (
+        /** @type {HTMLElement | null} */
+        menu.querySelector(":focus")?.dataset.setting
+      );
       menu.innerHTML = menuMarkup();
       for (const name of ["size", "color"]) drawControl(menu, name, savedSettings);
       if (focused) menu.querySelector(`[data-setting="${focused}"]`)?.focus();
@@ -2767,6 +2832,7 @@ ${stack}`;
       }, () => DEFAULT_SETTINGS);
       labels.run(() => {
         app.puzzle.on("progressloaded", labels.bind(draw));
+        app.puzzle.on("start", labels.bind(() => queueMicrotask(labels.bind(draw))));
       });
       pick.run(() => app.puzzle.on("progressloaded", pick.bind(() => {
         const picked = loadPick(pickStore, currentPuzzleKey());
@@ -2803,7 +2869,7 @@ ${stack}`;
   }
 
   // src/adjustable-grid-labels/adjustable-grid-labels.js
-  var VERSION = "0.8.100";
+  var VERSION = "0.8.120";
   var SCRIPT_ID = "adjustable-grid-labels";
   var pageSkips = {};
   var FEATURES = {

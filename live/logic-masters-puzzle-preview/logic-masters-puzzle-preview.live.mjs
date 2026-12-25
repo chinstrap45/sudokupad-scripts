@@ -23,6 +23,7 @@ const BUSY_PAUSE_MS = 1500 // stands in for the script's 30 s pause
 const CLOCK_SLACK_MS = 30
 const HOLD_WRITE_MS = 3000
 const BUSY_TEXT = 'Busy – retry'
+const FAILED_TEXT = 'Failed – retry'
 const WAITING_TEXT = 'Waiting – the site is busy'
 const LONG_PAUSE_MS = 5000
 const BOX_PX = 100 // the script's PREVIEW_PX
@@ -55,8 +56,9 @@ const rowHeights = () => [...document.querySelectorAll('body > div')].map((row) 
 const open = []
 const browser = useBrowser()
 
+// `failPages` and `failImages` map an id to how its request fails (`drop` the connection, or an HTTP status), until the test deletes the id; `scrollAfter` is a time in ms after which the page jumps to its end.
 // `profile` is the folder a later session finds again, or null. `rowHeight` 0 is a row as tall as what is in it; `picture` replaces the 1x1 PNG; `holdWrite` is a cache key the browser commits only HOLD_WRITE_MS after the script writes it, as a slow disk would.
-async function session (profile, { busyPages = [], busyImages = [], hangPages = [], delay = 0, scrollTo = 0, holdWrite = '', links = LINK_COUNT, rowHeight = ROW_HEIGHT, picture = null, noImagePages = [], pause = BUSY_PAUSE_MS } = {}) {
+async function session (profile, { busyPages = [], busyImages = [], hangPages = [], delay = 0, scrollTo = 0, holdWrite = '', links = LINK_COUNT, rowHeight = ROW_HEIGHT, picture = null, noImagePages = [], pause = BUSY_PAUSE_MS, failPages = {}, failImages = {}, scrollAfter = 0 } = {}) {
   const context = profile
     ? await launchPersistent(profile, { headless: true, viewport: VIEWPORT })
     : await browser().newContext({ ...PICTURE_CONTEXT, viewport: VIEWPORT })
@@ -79,12 +81,16 @@ async function session (profile, { busyPages = [], busyImages = [], hangPages = 
       const id = url.searchParams.get('id')
       if (hangPages.includes(id)) return new Promise(() => {})
       hits.pages.push(id)
+      if (failPages[id] === 'drop') return route.abort('connectionreset')
+      if (failPages[id]) return route.fulfill({ status: failPages[id], body: 'failed' })
       if (busyPages.includes(id)) return route.fulfill({ status: 503, body: 'busy' })
       return route.fulfill({ contentType: 'text/html; charset=utf-8', body: noImagePages.includes(id) ? '<!doctype html><body>no picture</body>' : puzzleHtml(id) })
     }
     if (url.pathname.endsWith('/bild.php')) {
       const id = url.searchParams.get('data').replace('synthetic-', '')
       hits.images.push(id)
+      if (failImages[id] === 'drop') return route.abort('connectionreset')
+      if (failImages[id]) return route.fulfill({ status: failImages[id], body: 'failed' })
       if (busyImages.includes(id)) return route.fulfill({ status: 503, body: 'busy' })
       return route.fulfill({ contentType: picture ? 'image/svg+xml' : 'image/png', body: picture ? svg(picture) : PNG, headers: { pragma: 'no-cache', 'cache-control': 'no-cache', expires: '0' } })
     }
@@ -106,7 +112,7 @@ async function session (profile, { busyPages = [], busyImages = [], hangPages = 
     await context.addInitScript({ content: holdScript })
   }
   await context.addInitScript({
-    content: `document.addEventListener('DOMContentLoaded', () => { window.scrollTo(0, ${scrollTo}); ${scriptWithPause(pause)}
+    content: `document.addEventListener('DOMContentLoaded', () => { window.scrollTo(0, ${scrollTo}); ${scrollAfter ? `setTimeout(() => window.scrollTo(0, 1e7), ${scrollAfter});` : ''} ${scriptWithPause(pause)}
 ;window.firstRowHeights = (${rowHeights})() })`
   })
   const page = await context.newPage()
@@ -116,7 +122,7 @@ async function session (profile, { busyPages = [], busyImages = [], hangPages = 
   return { context, page, hits, errors }
 }
 
-const retry = (page, id) => page.locator(`body > div:has(a[href$="id=${id}"]) .puzzle-preview`).getByRole('button', { name: BUSY_TEXT }).click()
+const retry = (page, id, name = BUSY_TEXT) => page.locator(`body > div:has(a[href$="id=${id}"]) .puzzle-preview`).getByRole('button', { name }).click()
 const times = (hits, id) => hits.filter((hit) => hit === id).length
 
 const nearIds = (page) => page.evaluate(({ margin, links }) => [...document.querySelectorAll(links)]
@@ -152,7 +158,7 @@ const assertPlaceholders = async (page, text) => {
 }
 
 const imageStore = (page, mode, use) => page.evaluate(({ mode, use }) => new Promise((resolve, reject) => {
-  const run = new Function(`return ${use}`)() // eslint-disable-line no-new-func
+  const run = new Function(`return ${use}`)() // eslint-disable-line no-new-func -- Playwright passes no function into the page, so `use` goes as its source
   const open = window.indexedDB.open('lm-puzzle-preview', 1)
   open.onerror = () => reject(open.error)
   open.onsuccess = () => {
@@ -206,9 +212,10 @@ describe('Logic Masters Puzzle Preview', { timeout: 480000 }, () => {
     })
   }
 
-  it('a box with no picture to show stays at its reserved size: no picture on the page, No preview and Busy – retry', async () => {
+  it('a box with no picture to show stays at its reserved size: no picture on the page, No preview, Busy – retry and Failed – retry', async () => {
     const { page } = await session(null, { links: 3, rowHeight: 0, noImagePages: ['1'], busyPages: ['2'], hangPages: ['3'] })
-    await waitForLabels(page, 'No preview', 2, 30000)
+    await waitForLabels(page, 'No preview', 1, 30000)
+    await waitForLabels(page, FAILED_TEXT, 1, 30000)
     await waitForLabels(page, BUSY_TEXT, 1, 5000)
     assert.deepEqual(await boxSizes(page), Array(3).fill([BOX_PX, BOX_PX]))
   })
@@ -261,13 +268,13 @@ describe('Logic Masters Puzzle Preview', { timeout: 480000 }, () => {
     assert.deepEqual(keys.sort(), Array.from({ length: 600 }, (_, i) => `image${i}`).sort())
   })
 
-  it('a puzzle page that never answers ends as No preview, and the queue goes on', async () => {
+  it('a puzzle page that never answers ends as Failed – retry, and the queue goes on', async () => {
     const { page } = await session(null, { hangPages: ['5'] })
     await waitForShown(page, LINK_COUNT - 1, 120000)
-    await waitForLabels(page, 'No preview', 1, 5000)
-    const color = await page.$$eval('.puzzle-preview div', (labels) => window.getComputedStyle(labels.find((d) => d.textContent === 'No preview')).color)
+    await waitForLabels(page, FAILED_TEXT, 1, 5000)
+    const color = await page.$$eval('.puzzle-preview div', (labels) => window.getComputedStyle(labels.find((d) => d.textContent === 'Failed – retry')).color)
     assert.equal(color, 'rgb(102, 102, 102)')
-    assert.deepEqual(await page.$$eval('.puzzle-preview', (boxes) => boxes.filter((b) => b.textContent === 'No preview').map((b) => b.querySelector('img').getAttribute('alt'))), [''])
+    assert.deepEqual(await page.$$eval('.puzzle-preview', (boxes) => boxes.filter((b) => b.textContent === 'Failed – retry').map((b) => b.querySelector('img').getAttribute('alt'))), [''])
     assert.equal(await page.$$eval('.puzzle-preview div', (labels) => labels.filter((d) => d.textContent === 'Loading...').length), 0)
   })
 
@@ -323,6 +330,43 @@ describe('Logic Masters Puzzle Preview', { timeout: 480000 }, () => {
     const rest = Array.from({ length: LINK_COUNT }, (_, i) => String(i + 1)).filter((id) => !near.includes(id))
     assert.deepEqual(hits.pages, [...near, ...rest])
   })
+
+  it('links scrolled to while the first ones wait go before the ones above them, at the same pace', async () => {
+    const links = 20
+    const { page, hits } = await session(null, { links, scrollAfter: 500 })
+    await page.waitForFunction(() => window.scrollY > 0, null, { timeout: 5000 })
+    const near = await nearIds(page)
+    assert.ok(near.length > 0 && !near.includes('1') && !near.includes('8'), `near links: ${near}`)
+    await page.waitForFunction((n) => document.querySelectorAll('.puzzle-preview img[src]').length >= n, near.length + 1, { timeout: 60000 }) // the near ones, and the one fetched before the jump
+    assert.deepEqual([...hits.pages.slice(0, near.length + 2)].filter((id) => near.includes(id)).sort(), [...near].sort())
+    assert.equal(hits.maxInFlight, 1)
+    const gaps = hits.log.slice(1).map((e, i) => e.start - hits.log[i].end)
+    assert.ok(Math.min(...gaps) >= REQUEST_GAP_MS - CLOCK_SLACK_MS, `gaps ${gaps}`)
+    assert.deepEqual(hits.pages, [...new Set(hits.pages)], 'no puzzle page is asked twice') // the same requests as before, only in another order
+  })
+
+  for (const [what, answer, option] of /** @type {[string, string | number | null, 'failPages' | 'failImages' | 'hangPages'][]} */ ([
+    ['a dropped connection', 'drop', 'failPages'], ['a timeout', null, 'hangPages'], ['a 500', 500, 'failPages'], ['a 502', 502, 'failPages'],
+    ['a dropped picture', 'drop', 'failImages'], ['a 500 on the picture', 500, 'failImages']
+  ])) {
+    it(`${what} shows Failed – retry, not No preview, and a click then shows the picture`, async () => {
+      const failing = option === 'hangPages' ? ['2'] : { 2: answer }
+      const { page, hits, errors } = await session(null, { links: 3, rowHeight: 0, [option]: failing })
+      await waitForShown(page, 2, 30000)
+      await waitForLabels(page, FAILED_TEXT, 1, 10000)
+      assert.deepEqual(await idsLabelled(page, FAILED_TEXT), ['2'])
+      assert.deepEqual(await idsLabelled(page, 'No preview'), [])
+      const before = await boxSizes(page)
+      if (Array.isArray(failing)) failing.length = 0
+      else delete failing[2]
+      await retry(page, '2', FAILED_TEXT)
+      await waitForShown(page, 3, 30000)
+      assert.equal(times(hits.pages, '2'), option === 'failPages' ? 2 : 1) // a page that hangs is not counted until it answers
+      assert.deepEqual(await boxSizes(page), before)
+      assert.equal(hits.maxInFlight, 1)
+      assert.deepEqual(errors, [])
+    })
+  }
 
   it('a 503 gives only its own link "Busy – retry", the queue waits, and the next load tries that link again', async () => {
     const profile = join(dir, 'busy-profile')

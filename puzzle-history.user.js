@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Puzzle History
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.1.94
+// @version      0.1.103
 // @author       ChinStrap
 // @description  A list of the puzzles you have played, with a picture of each board. It keeps a backup of your progress and can restore it when it is lost.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/puzzle-history.html
@@ -74,6 +74,20 @@ var __exports = (() => {
     tabCounts: () => tabCounts
   });
 
+  // lib/basics.js
+  var isPlainObject = (value) => Boolean(value) && typeof value === "object" && !Array.isArray(value);
+  var DIALOG_PURPLE = "#6b3fa0";
+  var MIN_TARGET_PX = 24;
+  function writeStyle(id, css, doc = document) {
+    let style = doc.getElementById(id);
+    if (!style) {
+      style = doc.createElement("style");
+      style.id = id;
+      doc.head.appendChild(style);
+    }
+    if (style.textContent !== css) style.textContent = css;
+  }
+
   // lib/separate-copy.js
   var NOTE_KEY = "puzzle-megapack-parts";
   var PARTS_ATTRIBUTE = "data-megapack-parts";
@@ -143,11 +157,24 @@ var __exports = (() => {
   function inBrowser(start) {
     if (typeof document !== "undefined") start();
   }
-  function onSudokuPad(start) {
+  var NO_SNOW_STYLE_ID = "sudokupad-scripts-no-snow";
+  function turnSnowOff() {
+    try {
+      writeStyle(NO_SNOW_STYLE_ID, "#seasonal-snowtoggle { display: none !important; }");
+      Framework.features?.seasonal?.removeSnow();
+    } catch (error) {
+      console.warn("sudokupad-scripts: snow not turned off because SudokuPad changed:", error);
+    }
+  }
+  function onSudokuPad(start, { keepSnow = false } = {}) {
+    const begin = () => {
+      if (!keepSnow) turnSnowOff();
+      return start();
+    };
     inBrowser(() => {
-      if (typeof Framework !== "undefined") return start();
+      if (typeof Framework !== "undefined") return begin();
       document.addEventListener("DOMContentLoaded", () => {
-        if (typeof Framework !== "undefined") start();
+        if (typeof Framework !== "undefined") begin();
       }, { once: true });
     });
   }
@@ -170,6 +197,7 @@ var __exports = (() => {
 
   // lib/sudokupad.js
   var NOTICE_HOST_ID = "sudokupad-scripts-notices";
+  var hostWithDialog = (holding = "") => `:is(.dialog-overlay${holding && `:has(${holding})`} ~ #${NOTICE_HOST_ID}, #${NOTICE_HOST_ID}:has(~ .dialog-overlay ${holding}))`;
   var BOARD_SELECTOR = "#board";
   var SUDOKUPAD_PURPLE = "#6a1b9a";
   var REPORT_URL = "https://github.com/chinstrap45/sudokupad-scripts/issues/new";
@@ -436,12 +464,16 @@ ${stack}`;
         run(fn, fallback = () => {
         }) {
           if (feature.off) return fallback();
-          try {
-            return fn();
-          } catch (error) {
+          const failed = (error) => {
             if (storeFailures.has(error)) throw error;
             feature.skip(error);
             return fallback();
+          };
+          try {
+            const result = fn();
+            return typeof result?.then === "function" ? result.then(void 0, failed) : result;
+          } catch (error) {
+            return failed(error);
           }
         },
         bind(handler, fallback) {
@@ -463,7 +495,8 @@ ${stack}`;
         // that sends nothing (`stock.sudokupad(fn, false)`) leaves the original to run.
         wrap(owner, method, body) {
           const original = owner[method];
-          owner[method] = function(...args) {
+          owner[method] = /** @param {any[]} args SudokuPad's own arguments, passed on whole */
+          function(...args) {
             if (feature.off) return original.apply(this, args);
             let reached = false;
             let result;
@@ -572,20 +605,6 @@ ${stack}`;
     return { features: guarded, get off() {
       return reasons.map((reason) => reason.label);
     }, offNote, onOff, probe, start, catchStartup, storeFor, dialogsFor };
-  }
-
-  // lib/basics.js
-  var isPlainObject = (value) => Boolean(value) && typeof value === "object" && !Array.isArray(value);
-  var DIALOG_PURPLE = "#6b3fa0";
-  var MIN_TARGET_PX = 24;
-  function writeStyle(id, css, doc = document) {
-    let style = doc.getElementById(id);
-    if (!style) {
-      style = doc.createElement("style");
-      style.id = id;
-      doc.head.appendChild(style);
-    }
-    if (style.textContent !== css) style.textContent = css;
   }
 
   // lib/press-end.js
@@ -790,6 +809,7 @@ ${stack}`;
     AutoRulesResizer_: "Auto Rules Resizer",
     ColorByDigit_: "Auto Color Cells",
     DarkPage_: "Dark Page",
+    LargePuzzleTools_: "Large Puzzle Tools",
     PenColor_: "Pen Tool Extras",
     EdgeMarks_: "Pen Tool Extras",
     TextAnywhere_: "Text Anywhere",
@@ -1029,7 +1049,7 @@ ${stack}`;
     // The host is as wide as half the window, which would wrap the text.
     `.${bar} { ${NOTICE_BAR_CSS} width: max-content; max-width: 96vw; box-sizing: border-box; }`,
     // It would cover the foot of a SudokuPad dialog, where the settings dialog has the scripts' own entries.
-    `body:has(.dialog-overlay) .${bar} { display: none; }`,
+    `${hostWithDialog()} .${bar} { display: none; }`,
     // SudokuPad gives every button on the page the size of its own.
     `.${bar} button { height: 28px; min-width: 28px; flex: none; }`,
     `.${bar} [data-act="${act}"] { background: #fff; color: ${SUDOKUPAD_PURPLE}; border: none; border-radius: 4px; padding: 4px 10px; font: bold 14px/1.3 sans-serif; white-space: nowrap; cursor: pointer; }`,
@@ -1249,6 +1269,11 @@ ${stack}`;
   var INDEX_KEY = KEY_PREFIX + "index";
   var CHANGES_PREFIX = KEY_PREFIX + "changes_";
 
+  // lib/replay-entries.js
+  var isSelectionEntry = (entry) => /^(sl|ds|hl|up)(?![a-z])/.test(entry);
+  var isWaitEntry = (entry) => /^wt(?![a-z])/.test(entry);
+  var isNoMove = (entry) => isSelectionEntry(entry) || isWaitEntry(entry) || /^(ud|rd)(?![a-z])/.test(entry);
+
   // src/puzzle-history/copies.js
   var PROGRESS_PREFIX = "progress_";
   var SAVED_NOTES = `svencodes_${NOTES_PREFIX}`;
@@ -1266,15 +1291,18 @@ ${stack}`;
     }
     return Number.isFinite(saved?.time) ? saved.time : null;
   }
-  function moveActions(replay) {
-    if (Array.isArray(replay)) return replay.filter((action) => !/^(up|wt):/.test(action));
+  function replayActions(replay) {
+    if (Array.isArray(replay)) return replay.map(String);
     if (typeof replay !== "string" || typeof Replay === "undefined") return null;
     try {
       const { actions } = Replay.decode(replay);
-      return Array.isArray(actions) ? moveActions(actions) : null;
+      return Array.isArray(actions) ? actions.map(String) : null;
     } catch {
       return null;
     }
+  }
+  function moveActions(replay) {
+    return replayActions(replay)?.filter((action) => !isSelectionEntry(action) && !isWaitEntry(action)) ?? null;
   }
   function progressWithoutTime(text) {
     try {
@@ -1291,6 +1319,7 @@ ${stack}`;
     const actions = moveActions(moves.replay);
     return JSON.stringify(actions ? { ...moves, replay: actions } : moves);
   }
+  var hasNoMoves = (text) => replayActions(JSON.parse(text).replay)?.every(isNoMove) ?? false;
   function hashOf(text) {
     let hash = 0;
     for (let i = 0; i < text.length; i++) hash = Math.imul(hash, 31) + text.charCodeAt(i) | 0;
@@ -1320,7 +1349,7 @@ ${stack}`;
     if (isProgress(key)) {
       const time = savedTime(text);
       const removed = removal !== void 0 && (time === null || time <= removal.time || removal.moves != null && movesMark(text) === movesMark(removal.moves));
-      return time === null || held && time <= held.time || removed ? null : { text, time };
+      return time === null || held && time <= held.time || removed || hasNoMoves(text) ? null : { text, time };
     }
     if (removal !== void 0 && key !== NOTES_INDEX_KEY) return null;
     const next = key === NOTES_INDEX_KEY ? mergedIndex(held?.text ?? "[]", text) : text;
@@ -1420,7 +1449,7 @@ ${stack}`;
     return !older && (tab === "Recent" || state === tab);
   }
   var tabCounts = (rows, now) => (
-    /** @type {any} */
+    /** @type {Record<typeof TABS[number], number>} */
     Object.fromEntries(TABS.map((tab) => [tab, rows.filter((row) => isInTab(row, tab, now)).length]))
   );
   var ORDERS = {
@@ -1543,7 +1572,9 @@ ${stack}`;
   }, LIMIT_BYTES);
   var refused = /* @__PURE__ */ new Map();
   var gmStore = {
+    /** @param {string} key */
     getData: (key) => GM_getValue(key, null),
+    /** @param {string} key @param {unknown} value */
     setData: (key, value) => {
       if (budget.write(key, value)) refused.delete(key);
       else refused.set(key, value);
@@ -1739,6 +1770,7 @@ ${stack}`;
   }
   var pendingKey = (puzzleId) => `loaded_copy_${puzzleId}`;
   var pendingTime = (puzzleId) => loadEnveloped(gmStore, { key: pendingKey(puzzleId), read: (data) => Number.isFinite(data) ? data : void 0 }).value;
+  var markPending = (puzzleId, time) => saveEnveloped(gmStore, pendingKey(puzzleId), time);
   var answerPending = (puzzleId) => budget.remove(pendingKey(puzzleId));
   var dismissedKey = (key) => `dismissed_copy_${key}`;
   var dismissedTime = (key) => loadEnveloped(gmStore, { key: dismissedKey(key), read: (data) => Number.isFinite(data) ? data : void 0 }).value ?? 0;
@@ -1775,7 +1807,7 @@ ${stack}`;
   var PREFIX = "puzzle-history-";
   var BODY_ID = `${PREFIX}dialog`;
   var FIND_ROLE = `${PREFIX}find`;
-  var FULL_LINE = "New progress is no longer being backed up: Puzzle History is full. Remove old puzzles in Puzzle History.";
+  var FULL_LINE = "New progress is no longer being backed up: Puzzle History is full. Save older puzzles to a file, then remove them in Puzzle History.";
   var warnLine = (bytes) => `Puzzle History holds ${Math.round(bytes / 1e6)} MB. All your Tampermonkey scripts share about 64 MB in Chrome, and past it none of them runs: save older puzzles to a file, then remove them.`;
   var inBody = (selector) => `#${BODY_ID} ${selector}`;
   var STARS = { rated: ["#cc3333", "#cccccc"], estimated: ["#418aaf", "#b3d3e4"] };
@@ -2003,7 +2035,10 @@ ${stack}`;
     const say = (text) => undoSlot.replaceChildren(text, " \xB7 ");
     const saveFile = (saved) => {
       if (saved.length === 0) return say("No puzzle to save");
-      const puzzles = saved.flatMap(({ id }) => entryOf(id) ?? []);
+      const puzzles = saved.flatMap(
+        /** @returns {PuzzleEntry | PuzzleEntry[]} */
+        ({ id }) => entryOf(id) ?? []
+      );
       const url = URL.createObjectURL(new Blob([fileText(puzzles, Date.now())], { type: "application/json" }));
       const link = Object.assign(document.createElement("a"), { href: url, download: fileName(Date.now()) });
       document.body.append(link);
@@ -2280,6 +2315,20 @@ ${stack}`;
       window.URL.revokeObjectURL(url);
     }
   }
+  function scanBoard(text, { rows, cols, cell, cellPx }, use) {
+    const margin = MARGIN_CELLS * cell;
+    const view = { x: -margin, y: -margin, width: cols * cell + 2 * margin, height: rows * cell + 2 * margin };
+    const scale = cellPx / cell;
+    const [width, height] = [view.width * scale, view.height * scale];
+    return withBoardImage(text, { viewBox: [view.x, view.y, view.width, view.height], width, height }, (image) => {
+      const canvas = canvasOf(width, height);
+      const context = canvas.getContext("2d", { willReadFrequently: true });
+      context.drawImage(image, 0, 0, width, height);
+      const inner = margin * scale;
+      const bounds = drawnBounds(context.getImageData(0, 0, width, height), [inner, inner, width - inner, height - inner]);
+      return use({ canvas, bounds, view, scale });
+    });
+  }
 
   // src/puzzle-history/pictures.js
   var SIZE_PX = 96;
@@ -2292,18 +2341,7 @@ ${stack}`;
   }
   async function rasterOf(text) {
     const { rows, cols } = Framework.app.puzzle;
-    const cell = SvgRenderer.CellSize;
-    const margin = MARGIN_CELLS * cell;
-    const scale = CELL_PX / cell;
-    const width = (cols * cell + 2 * margin) * scale;
-    const height = (rows * cell + 2 * margin) * scale;
-    const viewBox = [-margin, -margin, cols * cell + 2 * margin, rows * cell + 2 * margin];
-    return withBoardImage(text, { viewBox, width, height }, (image) => {
-      const full = canvasOf(width, height);
-      const context = full.getContext("2d", { willReadFrequently: true });
-      context.drawImage(image, 0, 0, width, height);
-      const grid = margin * scale;
-      const [left, top, right, bottom] = drawnBounds(context.getImageData(0, 0, width, height), [grid, grid, width - grid, height - grid]);
+    return scanBoard(text, { rows, cols, cell: SvgRenderer.CellSize, cellPx: CELL_PX }, ({ canvas: full, bounds: [left, top, right, bottom] }) => {
       const out = canvasOf(SIZE_PX, SIZE_PX);
       const small = out.getContext("2d");
       small.fillStyle = "#fff";
@@ -2404,6 +2442,7 @@ ${stack}`;
       const loaded = progress !== void 0 && pendingTime(puzzleId) === progress.time;
       const over = savedText(key) !== null;
       if (!progress || over && !loaded || !loaded && progress.time <= dismissedTime(key)) return;
+      if (!loaded) markPending(puzzleId, progress.time);
       const copies = puzzleCopies(backupOf, puzzleId, window.location.href);
       copies.forEach(([copied]) => held.add(copied));
       const release = () => copies.forEach(([copied]) => held.delete(copied));
@@ -2422,7 +2461,7 @@ ${stack}`;
         }
       });
       const restoreThis = () => {
-        const writes = restoreWrites(copies, savedText, { replaceNotes: over });
+        const writes = restoreWrites(puzzleCopies(backupOf, puzzleId, window.location.href), savedText, { replaceNotes: over });
         if (writeSaved(writes) < writes.length) return bar("Not restored: the browser has no room. Free some space and try again.", "Retry");
         answerPending(puzzleId);
         reloadWith(writes, held);
@@ -2492,7 +2531,7 @@ ${stack}`;
   }
 
   // src/puzzle-history/puzzle-history.js
-  var VERSION = "0.1.94";
+  var VERSION = "0.1.103";
   var SCRIPT_ID = "puzzle-history";
   var SCRIPT_NAME = "Puzzle History";
   var COPY_EVERY_MS = 6e4;

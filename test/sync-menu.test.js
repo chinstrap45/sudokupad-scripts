@@ -53,6 +53,8 @@ test('node sync-menu.js writes the menu into a page that lost it, and changes no
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sync-menu-cli-'))
   try {
     for (const file of ['sync-menu.js', 'site-pages.js', 'script-registry.js', 'userscript-header.js', 'site', 'lib', ...partFiles()]) fs.cpSync(path.join(root, file), path.join(dir, file), { recursive: true })
+    // script-registry.js reads the built scripts' folders off src/.
+    fs.mkdirSync(path.join(dir, 'src'))
     const read = (name) => fs.readFileSync(path.join(dir, 'site', name), 'utf8')
     const pages = fs.readdirSync(path.join(dir, 'site')).filter((f) => f.endsWith('.html'))
     const before = pages.map(read)

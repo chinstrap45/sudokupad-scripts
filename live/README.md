@@ -41,8 +41,7 @@ npm run test:live:changed -- [--changed <ref>] [--list]
 `<ref>` is `origin/dev` when left out. `--list` prints the files and runs none. A change to what a script does on purpose also
 changes the live tests that check the old behavior: find them by searching `live/`, or read them off the red CI run.
 
-GitHub runs `npm run test:fuzz:smoke` (§ The fuzz run) on a pull request that changes the harness or what it runs on (§ The
-pull-request fuzz smoke); it is no merge gate (`AGENTS.md` § End-to-end seam).
+No pull request runs the fuzz or its smoke test: the nightly runs the smoke before the fuzz (§ The nightly fuzz).
 
 ## Opening SudokuPad
 
@@ -102,7 +101,7 @@ Three checks load a script another way, each because no time `live/session.mjs` 
 `npm run look -- <flags>` (`live/look.mjs`) is for a one-off look that would otherwise be a scratch Playwright script: it opens the
 recorded SudokuPad as a suite does (`openWith`: the scripts are injected after Start Puzzle), runs each chosen script's `ready` from
 `live/scripts.mjs` (the page a suite tests: Pen Tool Extras turns the pen tool on, UI Tweaks the letter tool, Auto Rules Resizer gives the puzzle
-sample rules by "Tester"), selects a tool, then runs a snippet and/or takes a screenshot. It is not a check: `npm test` and `land.testcmd` never run it.
+sample rules by "Tester"), selects a tool, then runs a snippet and/or takes a screenshot. It is not a check: `npm test` never runs it.
 
 | Flag | Meaning |
 | --- | --- |
@@ -172,6 +171,9 @@ Every top-level attack suite is `live/attacks-*.live.mjs`, and each attack numbe
 and the rest of `live/attacks-*.live.mjs` are #628's: every SudokuPad script on one page
 (`live/all-scripts.mjs`), each test named for its attack number, checking the crash signals (a skip line, a page error, a console
 error, the notice bar) and what a player expects to see. The ones for one script's own gestures are in `live/<script name>/`.
+
+`live/digit-restyle.live.mjs` is the standing guard against a style rule that makes a huge board slow (Chris, 2026-12-25, #2094): with every SudokuPad script on,
+it counts the elements one digit makes Chromium restyle on a 40x40 board. A red one names no script: look for a new `:has()` first.
 
 - A test that finds a bug on `dev` is marked `{ todo: '#<bug>' }` with a filed `bug` ticket, so the suite stays green; the fix
   PR removes the mark.
@@ -273,7 +275,7 @@ instead of waiting for Start Puzzle (#1212, `docs/research/sudokupad-already-sol
 
 `npm run test:fuzz` (#593, from #590) tries to break the SudokuPad scripts with random sequences of what a user does, on real SudokuPad
 (`live/fuzz/`): fast-check generates a list of actions, each list runs on a page of its own with every script installed the way a userscript
-manager does, and the run fails on a crash signal. It runs for 2 minutes. It is not in `npm test`, `npm run test:live` or `land.testcmd`.
+manager does, and the run fails on a crash signal. It runs for 2 minutes. It is not in `npm test` or `npm run test:live`.
 
 The time limit can fire while a list is still running: `fuzz` returns only once that list's page is closed, and a page is
 closed with its routes dropped first (`closeRouted` in `live/cache.mjs`), since a route still in flight would otherwise end
@@ -409,6 +411,10 @@ what it finds, on GitHub Actions in its own workflow (`.github/workflows/fuzz.ym
 `workflow_dispatch` runs it by hand). It is a workflow of its own, not a job of `watch.yml`, so 30 minutes of fuzzing never holds
 up the watch and the two keep separate concurrency groups.
 
+- **The smoke test runs first** (#2017). `npm run test:fuzz:smoke` (§ The fuzz run) runs before the fuzz, on every run, a skipped night included, so a broken harness shows within a day.
+  A red smoke files one `bug` and `needs-info` issue, "Fuzz smoke fails: the fuzz harness is broken", once while it is open, and the fuzz runs anyway. The job's time limit covers both.
+  No pull request runs either (a pull request's `test` check has the harness's unit tests on a fake page). SudokuPad is recorded fresh on every run (#1114), as the watch's is: a runner starts with no recording
+  (`live/cache.mjs` records one, § The recording), and nothing is kept between runs.
 - **A night with nothing changed is skipped** (#1750). A scheduled run first reads the commit of the last run of `fuzz.yml` that ended
   green on `dev` (`unchangedSince`). If no SudokuPad script, its `src/` folder, `lib/`, `live/fuzz/` or a file the fuzz imports changed
   between that commit and the head, it writes `skipped: nothing changed since <sha>` to the job summary, hunts not at all and exits
@@ -419,8 +425,8 @@ up the watch and the two keep separate concurrency groups.
   `Fuzz: crash: <first signal>` (numbers folded to `N`) for a crash signal. The body has the seed, the puzzle, the shrunk steps, the replay command, the shared
   error log and the run's link, then a `## Blocked by` section reading `None`, as the watch's issues do. When an open issue already has that title, the run comments on it with the same details and files nothing. Closing the issue
   is what makes the next occurrence file a new one.
-- **Hunts at once** (#925). `NIGHTLY_HUNTS` hunts run together, each on its own seeds and with its own "hunt again" loop below; two that fail on one title file or comment once. `FUZZ_HUNTS` (the `hunts` input of a
-  `workflow_dispatch` of `fuzz.yml`) overrides the count and must be a whole number of 1 or more, or the run stops. Each hunt's own never-run list is in the log, and after them one list of the functions no hunt ran
+- **Hunts at once** (#925). `NIGHTLY_HUNTS` hunts run together, each on its own seeds and with its own "hunt again" loop below; two that fail on one title file or comment once.
+  Each hunt's own never-run list is in the log, and after them one list of the functions no hunt ran
   (`mergeNeverRun`). `docs/research/tooling/fuzz-hit-rate.md` § Hunts at once has the measurement that chose the count.
 - **The hunt goes on after a failure** (#676). `run.mjs` stops at its first failure, so after a failure is filed or commented on, the night starts `run.mjs` again on a
   new seed with the minutes left of the 30, until they are used (less than one minute left is not worth a page start). A failure's title is filed or
@@ -474,28 +480,6 @@ tables in the run's summary and compares with the last score: a lower caught sha
 files one `bug` and `needs-info` issue, "Fuzz score dropped", or comments on it while it is open. The history is the comments of the closed issue "Fuzz score history";
 only the workflow's own are read. A part that did not finish records nothing and files "Fuzz score did not run". Dispatch it on `dev`: it records whatever ref it runs on.
 
-## The pull-request fuzz smoke
-
-`.github/workflows/fuzz-pr.yml` (#724, #1747) runs `npm run test:fuzz:smoke` on a `pull_request` whose paths are `live/fuzz/`, a live
-module or `script-registry.js` that the fuzz imports from outside it (`live/session.mjs`, `live/page.mjs` and the rest;
-`test/workflows.test.js` follows the fuzz's imports and fails on one the paths miss), `userscript-header.js`, `package-lock.json` (a new
-Playwright is a new Chromium), the setup action or the workflow itself. The harness's own unit tests run on a fake page, and the smoke
-is its test on the real one.
-No pull request runs the fuzz hunt: in 200 runs it caught no bug a pull request brought, and its real failures were bugs already on
-`dev` that the nightly also found (`docs/research/tooling/test-cost-1740.md`). A change to a script or `lib/` alone starts nothing
-here: they are the code under test, not the harness.
-
-- **It is advisory** (#1030). `dev` has no branch protection, so it is no required check: a red run is read, not waited on. It comments
-  nothing and files no issue.
-- **A push to the pull request cancels the run on the old head.**
-- **SudokuPad is recorded fresh on every run, here and in the nightly fuzz** (#1114). A runner starts with no recording
-  (`live/cache.mjs` records one when none exists, § The recording), and neither fuzz workflow keeps it between runs (no Actions
-  cache, no artifact). CI's `live` job starts the same way, and the watch
-  sets `LIVE_REFRESH=1`, so all four read whatever sudokupad.app serves
-  that minute. Restoring one recording across runs would mean a cache keyed on SudokuPad's version, which the watch deliberately
-  avoids (`?v=` may not move when its assets do). So **a SudokuPad change can fail a pull request's smoke or live files** with no change of the
-  pull request's own.
-
 ## The daily watch
 
 `npm run watch:live` (`live/watch.mjs`) runs the full live suite every night (#1026) on `dev`, where work lands (`watch.yml` checks that branch out, #1531), so a SudokuPad update that breaks a script, a break only Firefox shows and a check that CI's second run let through show up as a bug and not when someone installs it. Its header comment is the full rule.
@@ -512,8 +496,6 @@ A run with `XDG_CACHE_HOME` set moves the recording and Playwright's browser loo
   that could not be read); a suite that exited 0 having run no tests (`testsRan` reads the TAP summary: no summary or `# tests 0`); and a **skipped night**: the run before this one (read with `gh run list`, which is why the workflow has `actions: read`) started more than 36 hours ago (`MISSED_NIGHT_MS`),
   so GitHub never started one. A run that never started cannot say so itself, so the next night's run does, and still runs the suite. A `gh run list` that fails or gives a time that does not parse is the same issue (a skipped night cannot be ruled out), and the suite still runs. A workflow step before the watch that fails (`npm ci`, a browser install) files the same issue from the workflow.
 
-**Failure evidence** (#1211): the watch sets `LIVE_EVIDENCE_DIR`, and a file that uses `live/evidence.mjs` (`attacks-display.live.mjs`) saves a screenshot and a Playwright trace (`<test name>.png`, `<test name>.zip`; open the zip with `npx playwright show-trace`) there for each test that fails. The trace has screenshots and the actions, no page snapshots or sources. The harness serves SudokuPad from its recording with `route.fulfill`, and Playwright records each such call with its body, so `evidence.mjs` rewrites the saved zip with every recorded body emptied (the call, its status and headers stay) and deletes the zip, saying so on stderr, when it cannot or finds no `trace.trace` to scrub (#1318). `live/evidence-trace.live.mjs` witnesses it on a real trace of a replayed recording. SudokuPad's files stay out of the artifact; the trace still names the elements an action touched. `watch.yml` uploads the folder as the `live-evidence` artifact (`live-evidence-firefox` from the Firefox job) (14 days), also after a red watch. With the variable unset nothing is traced.
-
 It runs nightly on GitHub Actions (`.github/workflows/watch.yml`, 06:17 UTC, though GitHub often starts it hours late; `workflow_dispatch` runs it by hand), 120 minutes at most. The recording never goes in the repo, an artifact or the Actions cache.
 
 GitHub turns off a public repository's scheduled workflows after 60 days with no repository activity. To turn it
@@ -526,18 +508,18 @@ back on, open the Actions tab, pick "Watch SudokuPad" and press "Enable workflow
 on two boards, on the recorded SudokuPad. Each is timed from the user's action to the result showing, and the JSON `{
 "<metric>": <seconds> }` goes to stdout (progress to stderr). It is a measurement tool, not a check: `live/**/*.live.mjs` skips
 it, and `npm test` runs only its pure parts (`live/time.test.mjs`). Each metric is the median of 5 runs (`TIME_RUNS=<k>`), each
-run on a page of its own with the six scripts that run at `document-idle` (all but Dark Page) injected as Tampermonkey does. The
+run on a page of its own with the seven scripts that run at `document-idle` (all but Dark Page) injected as Tampermonkey does. The
 result is read once per animation frame, so a time is good to about 16 ms: a baseline of 0.008 s or 0.036 s is mostly the round
 trip from the browser to the script, and a change in it is a change in kind only when it is several frames.
 
 | Metric | From | To |
 | --- | --- | --- |
-| `startup` | the click on Start Puzzle | all six scripts ready (`ready` in `live/scripts.mjs`) |
+| `startup` | the click on Start Puzzle | all seven scripts ready (`ready` in `live/scripts.mjs`) |
 | `pen-line-empty-board` | a diagonal drag with the pen on an empty board | the line is in the cells |
 | `pen-line-full-board` | the same drag on attack 78's board: 200 notes and a line along every row and column | the line is in the cells |
 | `undo-full-board` | a click on Undo on that board | the line is gone |
 | `note-move-200-notes` | a drag of one note by a cell, among the 200 | the note is drawn somewhere else |
-| `color-by-digit-digit` | the key 5 in an empty cell | the cell has a color (Auto Color Cells' On mode, saved before the page loads) |
+| `auto-color-cells-digit` | the key 5 in an empty cell | the cell has a color (Auto Color Cells' On mode, saved before the page loads) |
 
 Attack 78's board and its drags are `live/crowded-board.mjs`'s, which that attack uses too, so the two measure one board. The
 drag's own time (the mouse's 8 steps) is in the two pen lines and the note move: they are what a player does. It leaves out the

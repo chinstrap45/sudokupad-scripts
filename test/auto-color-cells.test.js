@@ -7,7 +7,7 @@ const { failEachListener, assertDialogListenersGuarded, openSettingsDialog, thro
 const { fakeStore, quietly } = require('./fake-store.js')
 const { withScript, withoutPath } = require('./unit-start.js')
 const pageGlobals = /** @type {{ Framework?: unknown }} */ (global)
-const { restoredColoring, strippedGivens, isSelectionEntry, replayFromOpening, createModeHistory, withCellProfile, openingDraft, reduceDraft, FEATURES, copiedSettings, READERS, installButton, buttonLabel, colorSteps, planCellColors, groupKeys, isEntryAction, entrySignature, changedIndices, pressedMode, modeWord, startingMode, storedMode, planClear, readCentreMarks, toPlanCell, enteredIndices, setDigitGroup, strokeKey, paintDigit, canonicalGroups, startingBrush, rowAfterKey, gridTarget, normalizeGroups, stateFromStored, withAddedPreloads, copyProfile, renameProfile, deleteProfile, moveProfile, indexAfterDelete, indexAfterMove, setActive, setProfileGroups, activeGroups, cellChips, renderPulldowns, dropIndex, asideOf, planSwitch, iconHtml, renderChips, renderProfiles, renderMenu, isVisibleColor, layoutPages, layoutColors, readPalette, PAGE_COLUMNS, initialPage, renderEditor, unreadableSlots, swatchWithKey, STYLE_CSS, PRELOADS, MAX_PROFILES, MAX_NAME_LENGTH } = require('../src/auto-color-cells/auto-color-cells.js')
+const { restoredColoring, strippedGivens, replayFromOpening, createModeHistory, withCellProfile, openingDraft, reduceDraft, FEATURES, copiedSettings, READERS, installButton, buttonLabel, colorSteps, planCellColors, groupKeys, isEntryAction, entrySignature, changedIndices, pressedMode, modeWord, startingMode, storedMode, planClear, readCentreMarks, toPlanCell, enteredIndices, setDigitGroup, strokeKey, paintDigit, canonicalGroups, startingBrush, rowAfterKey, gridTarget, normalizeGroups, stateFromStored, withAddedPreloads, copyProfile, renameProfile, deleteProfile, moveProfile, indexAfterDelete, indexAfterMove, setActive, setProfileGroups, activeGroups, cellChips, renderPulldowns, dropIndex, asideOf, planSwitch, profileOfBoard, iconHtml, renderChips, renderProfiles, renderMenu, isVisibleColor, layoutPages, layoutColors, readPalette, PAGE_COLUMNS, initialPage, renderEditor, unreadableSlots, swatchWithKey, STYLE_CSS, PRELOADS, MAX_PROFILES, MAX_NAME_LENGTH } = require('../src/auto-color-cells/auto-color-cells.js')
 const { parseColor } = require('../lib/color-math.js')
 const { palettePages } = require('../lib/palette.js')
 const { pastedSettings } = require('../lib/settings-dialog.js')
@@ -532,6 +532,38 @@ test('planSwitch leaves a color outside both profiles alone, and plans nothing w
 test('planSwitch to a profile with a key the old one also uses keeps that color on a cell that stays pure', () => {
   const ops = planSwitch(/** @type {Parameters<typeof planSwitch>[0]} */ (/** @type {unknown} */ ([{ given: '2', colours: ['a'] }])), oldProfile, newProfile)
   assert.deepEqual(ops, [])
+})
+
+const boardProfiles = [
+  { name: 'Odd/Even', groups: [{ key: 'a', digits: ['1', '3'] }, { key: 'b', digits: ['2', '4'] }] },
+  { name: 'Low/High', groups: [{ key: 'c', digits: ['1', '2'] }, { key: 'd', digits: ['3', '4'] }] },
+  { name: 'Same as Odd/Even', groups: [{ key: 'a', digits: ['1', '3'] }, { key: 'b', digits: ['2', '4'] }] }
+]
+const boardOf = (...pairs) => pairs.map(([given, ...colours]) => planCellOf({ given, colours }))
+
+test('profileOfBoard names the profile whose colors the digits hold, and none when no profile\'s colors are there', () => {
+  assert.equal(profileOfBoard(boardProfiles, 0, boardOf(['1', 'c'], ['2', 'c'], ['3', 'd'], ['4', 'd'])), 1)
+  assert.equal(profileOfBoard(boardProfiles, 0, boardOf(['1'], ['2'], ['3'], ['4'])), -1)
+  assert.equal(profileOfBoard(boardProfiles, 0, boardOf([''], [''])), -1)
+})
+
+test('profileOfBoard prefers the active profile when profiles color the board alike, else the first of them', () => {
+  const board = boardOf(['1', 'a'], ['2', 'b'])
+  assert.equal(profileOfBoard(boardProfiles, 2, board), 2)
+  assert.equal(profileOfBoard(boardProfiles, 1, board), 0)
+})
+
+test('profileOfBoard ignores a cell a profile gives no color, an empty cell and a color in no group, and takes one hand-removed color', () => {
+  assert.equal(profileOfBoard(boardProfiles, 1, boardOf(['1', 'a', 'z'], ['2', 'b'], ['5'], [''])), 0)
+  assert.equal(profileOfBoard(boardProfiles, 1, boardOf(['1', 'a'], ['2', 'b'], ['3', 'a'], ['4'])), 0)
+})
+
+test('profileOfBoard counts only the cells a profile gives a color', () => {
+  assert.equal(profileOfBoard([{ groups: [{ key: 'a', digits: ['1'] }] }], 0, boardOf(['1', 'a'], ['5'], [''])), 0)
+})
+
+test('profileOfBoard takes one hand-colored digit for no profile\'s coloring', () => {
+  assert.equal(profileOfBoard(boardProfiles, 1, boardOf(['1', 'a'], ['2'], ['3'], ['4'])), -1)
 })
 
 test('swatchWithKey finds the swatch of a key holding a quote or a backslash, and none for a key not shown', () => {
@@ -2179,11 +2211,6 @@ test('replayFromOpening: the coloring, then the selections as they are, and with
   assert.deepEqual(replayFromOpening(coloring, ['up:5/0', 'sl:r1c1/300', 'ud/200', 'sl:r2c2/40'], ['up:5', 'sl:r2c2']), ['gs/542', 'co:5/0', 'ge/0', 'up:5/0', 'sl:r2c2/0'])
   assert.deepEqual(replayFromOpening(coloring, ['sl:r1c1/300', 'ud/200', 'wt/50'], []), ['gs/502', 'co:5/0', 'ge/0', 'wt/50'])
   assert.deepEqual(replayFromOpening([], ['sl:r1c1/300', 'ud/200'], []), ['sl:r1c1/300', 'ud/200'], 'a board with nothing to color')
-})
-
-test('isSelectionEntry: SudokuPad\'s select, deselect, highlight and unpause entries, and no other', () => {
-  for (const entry of ['sl:r1c1/3', 'ds/1', 'ds:r1c1/1', 'hl:r2c2', 'up:5/0']) assert.equal(isSelectionEntry(entry), true, entry)
-  for (const entry of ['vl:4/2', 'co:a/0', 'gs/0', 'ge/0', 'cl:3/1', 'ud/1', 'wt/9']) assert.equal(isSelectionEntry(entry), false, entry)
 })
 
 test('createModeHistory: a step taken back that was never recorded is put back by the Redo that reaches its length', () => {

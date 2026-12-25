@@ -4,18 +4,21 @@ import { BOARD_SELECTOR } from '../../lib/sudokupad.js'
 import { offerWelcomeBar } from '../../lib/welcome-bar.js'
 import { snapshotStore, writeOrRestore, addSettingsEntry, showSettingsDialog } from '../../lib/settings-dialog.js'
 import { rowIsCapped } from '../../lib/bottom-row.js'
-import { tableKeys, changedRows } from '../../lib/settings-table.js'
+import { tableKeys, changedRows, pastedNames } from '../../lib/settings-table.js'
 import { SCRIPT_ID, SCRIPT_NAME, CLASS_PREFIX, STYLE_ID, HALO_STYLE_ID } from './names.js'
-import { SIZE_NAMES, CHOICE_NAMES, MINIMAP_OPTION_ID, MINIMAP_ASKED_KEY, firstMinimapChoice, sizeText, MARK_HALO, OPTION_ROWS, DEFAULT_OPTIONS, readOptions, saveOptions, READERS, copiedSettings, pastedOptions } from './options.js'
+import { SIZE_NAMES, sizeText, MARK_HALO, OPTION_ROWS, DEFAULT_OPTIONS, readOptions, saveChangedOptions, READERS, copiedSettings, pastedOptions } from './options.js'
 import { LETTER_MODE_KEY, letterKeyHandlers, setLetterModeUnder, opensOnDigits, isHeldTabToStop } from './letter-keys.js'
 import { wheelDelta, accumulateWheel, steppedIndex } from './wheel.js'
-import { limitRightDrag } from './right-drag.js'
-import { createMinimap, LARGE_PUZZLE } from './minimap.js'
-import { colorPageCss, paintablePalette, addColorPage, removeColorPage, withoutAddedPages, samePalette } from './color-pages.js'
+import { limitRightDrag } from '../../lib/right-drag.js'
+import { colorPageCss, paintablePalette, addColorPage, removeColorPage, lastAddedPage, withoutAddedPages, samePalette } from './color-pages.js'
 import { buildBoardCss, buildHaloCss, HALO_LAYER_ID } from './board-css.js'
 import { watchHaloCopies } from './halo.js'
 import { sampleBoardSvg, fitCageLabelBox } from './sample.js'
 import { DIALOG_ID, DIALOG_STYLE_ID, DIALOG_CSS, dialogBody } from './dialog-rows.js'
+
+/** @typedef {Parameters<typeof samePalette>[0]} Palette SudokuPad's color palette: its colors by key, and the keys of each page */
+/** @import { Options } from './options.js' */
+/** @import { KeyEntry } from './letter-keys.js' */
 
 // `guard` is the entry's; `skips` is filled with what a feature's failure undoes (`FEATURES`' `onSkip`s).
 /**
@@ -23,11 +26,13 @@ import { DIALOG_ID, DIALOG_STYLE_ID, DIALOG_CSS, dialogBody } from './dialog-row
  * @param {{ version: string, skips: Record<string, () => void> }} entry
  */
 export function runPage (guard, { version: scriptVersion, skips }) {
-  const { saved, letterKeys, rightDrag, minimap, colorPages, wheel, welcomeBar, digitHalo, settings: settingsEntry } = guard.features
+  const { saved, letterKeys, rightDrag, colorPages, wheel, welcomeBar, digitHalo, settings: settingsEntry } = guard.features
 
   let options = DEFAULT_OPTIONS
+  /** @type {{ tool: typeof ToolLetter.tool, original: KeyEntry[] } | null} */
   let swapped = null
 
+  /** @param {Options} chosen */
   function applyLetterKeys (chosen) {
     letterKeys.run(() => {
       if (swapped) swapped.tool.keyHandlers = swapped.original
@@ -56,6 +61,7 @@ export function runPage (guard, { version: scriptVersion, skips }) {
   }
 
   // Runs once, at startup, whether or not SudokuPad's letter tool has read the saved mode yet.
+  /** @param {Store} store */
   function openOnDigits (store) {
     letterKeys.run(() => {
       if (!opensOnDigits(store.getData(LETTER_MODE_KEY), options)) return
@@ -69,6 +75,7 @@ export function runPage (guard, { version: scriptVersion, skips }) {
   }
 
   const COLOR_STYLE_ID = `${CLASS_PREFIX}color-pages`
+  /** @param {Palette} palette */
   const writeColorRules = (palette) => writeStyle(COLOR_STYLE_ID, colorPageCss(palette))
 
   // setColor, the edit mode's write, changes only the variable the rules already read, so setPalette is the one method to follow.
@@ -91,23 +98,30 @@ export function runPage (guard, { version: scriptVersion, skips }) {
 
   const currentPalette = () => colorPages.run(() => Framework.app.tools.colour.palette)
 
+  // The palette another tab may have saved since this one read it: the dialog's adds and removes are made on this, not on the tab's copy.
+  // No saved palette, or one that cannot be read as a palette, is the tab's own: SudokuPad's default is held until a color changes.
+  const PALETTE_KEY = 'ToolColor_palette'
+  /** @param {Palette} own the tab's palette */
+  const storedPalette = (own) => {
+    const stored = Framework.getData(PALETTE_KEY)
+    return (stored && paintablePalette(stored)) ?? (stored?.colors && Array.isArray(stored.pages) ? stored : own)
+  }
+
   // A Save action: a throw goes to the dialog, which says so and puts the options back, and the tool gets its earlier palette again.
-  function savePalette (next) {
+  /** @param {((palette: Palette) => Palette | null)[]} steps what the dialog did to the pages, in order */
+  function savePalette (steps) {
     colorPages.runInDialog(() => {
       const tool = Framework.app.tools.colour
       writeOrRestore(() => {
         const was = tool.palette
         return () => tool.setPalette(was)
       }, () => {
+        const next = steps.reduce((palette, step) => step(palette) ?? palette, storedPalette(tool.palette))
         tool.setPalette(next)
         tool.savePalette(next)
       })
     })
   }
-
-  // The minimap reads the options at each call; its `optionsChanged` is put here once Large Puzzle UI is there.
-  const minimapOf = createMinimap(guard, { options: () => options })
-  let updateMinimap = () => {}
 
   // The board is put at the centre when the option comes on with Large Puzzle UI at zoom 1, since no right-drag can then do it.
   let recentreBoard = () => {}
@@ -120,6 +134,7 @@ export function runPage (guard, { version: scriptVersion, skips }) {
   }
 
   // The dialog's size sliders show on the board while they are dragged: the saved options with the draft's sizes, until the dialog closes.
+  /** @param {Options} draft */
   function previewSizes (draft) {
     const shown = { ...options }
     for (const name of SIZE_NAMES) shown[name] = draft[name]
@@ -129,9 +144,9 @@ export function runPage (guard, { version: scriptVersion, skips }) {
     const copiesWanted = Boolean(shown[MARK_HALO]) && !digitHalo.off
     if (copiesWanted === (document.getElementById(HALO_LAYER_ID) !== null)) return
     watchHaloCopies(copiesWanted, digitHalo)
-    updateMinimap()
   }
 
+  /** @param {Options} next */
   function applyOptions (next) {
     const rightDragTurnedOn = next.rightDrag && !options.rightDrag
     options = next
@@ -139,19 +154,11 @@ export function runPage (guard, { version: scriptVersion, skips }) {
     writeBoardStyle()
     watchHaloCopies(Boolean(next[MARK_HALO]) && !digitHalo.off, digitHalo)
     applyLetterKeys(next)
-    updateMinimap()
   }
 
-  // Switching the minimap on switches on SudokuPad's Test Large Puzzle UI, which it needs. In a dialog action, so a refusal goes back to the dialog.
-  const turnsOnLargePuzzle = (next) => {
-    if (next.minimap && !options.minimap) minimap.runInDialog(() => Framework.setSetting(LARGE_PUZZLE, true))
-  }
-
-  skips.minimap = minimapOf.remove
   skips.digitHalo = () => {
     writeBoardStyle()
     watchHaloCopies(false, digitHalo)
-    updateMinimap()
   }
   const dialogs = guard.dialogsFor(settingsEntry)
   // Save and Copy go through the store of the feature that reads the options at startup (lib/settings-dialog.js).
@@ -164,7 +171,13 @@ export function runPage (guard, { version: scriptVersion, skips }) {
   function openDialog () {
     const draft = { ...options }
     // The draft's palette, once Add, Remove or Restore defaults has changed the pages.
+    /** @type {Palette | null} */
     let pages = null
+    // Each change to the pages, kept to be made again on the palette as saved when Save is pressed.
+    /** @type {((palette: Palette) => Palette | null)[]} */
+    const pageSteps = []
+    // The options Restore defaults set: a Save writes them even where this tab's copy already shows the default.
+    const restored = new Set()
     const draftPalette = () => pages ?? currentPalette()
     // A palette that cannot be read counts as changed, so Save tries to write the draft and says that it cannot.
     const pagesChanged = () => {
@@ -181,24 +194,22 @@ export function runPage (guard, { version: scriptVersion, skips }) {
       bodyId: DIALOG_ID,
       styleId: DIALOG_STYLE_ID,
       css: DIALOG_CSS,
-      changed: () => changedRows(OPTION_ROWS, draft, options).length > 0 || pagesChanged(),
+      changed: () => changedRows(OPTION_ROWS, draft, options).length > 0 || restored.size > 0 || pagesChanged(),
       centerOverBoard: false,
       snapshot: snapshotSave,
       feature: settingsEntry,
       save: () => {
-        turnsOnLargePuzzle(draft)
-        saveOptions(savedOptionsStore, draft)
+        saveChangedOptions(savedOptionsStore, draft, options, restored)
         applyOptions({ ...draft })
         // Last, so a failure here still has the options' snapshot to go back to.
-        if (pagesChanged()) savePalette(pages)
+        if (pagesChanged()) savePalette(pageSteps)
       },
       copyPaste: {
         copied: () => saved.runInDialog(() => copiedSettings(savedOptionsStore)),
         readers: READERS,
         apply: (values) => {
           const next = pastedOptions(options, values)
-          turnsOnLargePuzzle(next)
-          saveOptions(savedOptionsStore, next)
+          saveChangedOptions(savedOptionsStore, next, options, pastedNames(OPTION_ROWS, values))
           applyOptions(next)
           OPTION_ROWS.filter((row) => row.key in values).forEach((row) => {
             draft[row.name] = next[row.name]
@@ -212,6 +223,7 @@ export function runPage (guard, { version: scriptVersion, skips }) {
       onClosed: () => previewSizes(options)
     })
     if (!body) return
+    /** @param {string} name */
     const field = (name) => /** @type {HTMLInputElement} */ (body.querySelector(`[data-option="${name}"]`))
     const drawSample = () => {
       previewSizes(draft)
@@ -220,31 +232,26 @@ export function runPage (guard, { version: scriptVersion, skips }) {
       holder.innerHTML = sampleBoardSvg(draft, { compactMarks: Boolean(Framework.getSetting('compactmarks')) })
       fitCageLabelBox(holder)
     }
+    /** @param {string} name */
     const showDraft = (name) => {
       if (SIZE_NAMES.includes(name)) {
         field(name).value = String(draft[name])
         body.querySelector(`output[data-readout="${name}"]`).textContent = sizeText(name, draft[name])
-      } else if (CHOICE_NAMES.includes(name)) field(name).value = draft[name]
-      else field(name).checked = draft[name]
-      if (name === MINIMAP_OPTION_ID) showMinimapNote()
-    }
-    // A minimap that has turned itself off reads as the setting on: its own notice bar says so.
-    const showMinimapNote = () => {
-      const off = minimap.run(() => !Framework.getSetting(LARGE_PUZZLE), () => false)
-      let text = ''
-      if (off) text = options.minimap ? "SudokuPad's Test Large Puzzle UI is off, so no map shows." : "Saving this turns on SudokuPad's Test Large Puzzle UI."
-      body.querySelector('[data-minimap-note]').textContent = draft.minimap ? text : ''
+      } else field(name).checked = draft[name]
     }
     const restoreDefaults = () => {
       // A disabled switch keeps its saved value: the player cannot see or undo a change to it.
       OPTION_ROWS.filter((row) => !field(row.name).disabled).forEach((row) => {
         draft[row.name] = DEFAULT_OPTIONS[row.name]
+        restored.add(row.name)
         showDraft(row.name)
       })
       drawSample()
       colorPages.run(() => {
         const palette = draftPalette()
-        if (palette) pages = withoutAddedPages(palette) ?? pages
+        if (!palette) return
+        pages = withoutAddedPages(palette) ?? pages
+        pageSteps.push(withoutAddedPages)
       })
       showPageButtons()
     }
@@ -254,6 +261,7 @@ export function runPage (guard, { version: scriptVersion, skips }) {
       field('wrapButtons').disabled = true
       field('wrapButtons').parentElement.querySelector('small').textContent = 'Auto Color Cells or Adjustable Grid Labels already wraps this row, so this has no effect.'
     }
+    /** @param {string} act */
     const colorPageButton = (act) => /** @type {HTMLButtonElement} */ (body.querySelector(`[data-color-page="${act}"]`))
     function showPageButtons () {
       const palette = draftPalette()
@@ -263,7 +271,13 @@ export function runPage (guard, { version: scriptVersion, skips }) {
     for (const act of ['add', 'remove']) {
       colorPageButton(act).addEventListener('click', settingsEntry.bind((event) => {
         const change = event.currentTarget.dataset.colorPage === 'add' ? addColorPage : removeColorPage
-        colorPages.run(() => { pages = change(draftPalette()) ?? pages })
+        colorPages.run(() => {
+          const current = draftPalette()
+          // A removal is replayed on the saved palette by the page the player saw go, not by its place.
+          const keys = change === removeColorPage ? lastAddedPage(current) : undefined
+          pages = change(current) ?? pages
+          pageSteps.push(keys ? (palette) => removeColorPage(palette, keys) : change)
+        })
         showPageButtons()
       }))
     }
@@ -271,10 +285,9 @@ export function runPage (guard, { version: scriptVersion, skips }) {
     OPTION_ROWS.forEach((row) => {
       showDraft(row.name)
       const sized = SIZE_NAMES.includes(row.name)
-      const chosen = CHOICE_NAMES.includes(row.name)
       // `input` fires at every step of a drag, `change` only when it is let go.
       field(row.name).addEventListener(sized ? 'input' : 'change', settingsEntry.bind((event) => {
-        draft[row.name] = sized ? Number(event.target.value) : chosen ? event.target.value : event.target.checked
+        draft[row.name] = sized ? Number(event.target.value) : event.target.checked
         showDraft(row.name)
         // A switch changes nothing the sample shows.
         if (sized) drawSample()
@@ -304,6 +317,7 @@ export function runPage (guard, { version: scriptVersion, skips }) {
       .map(({ button }) => button)
   }
 
+  /** @param {number} steps */
   function stepTool (steps) {
     const buttons = toolButtonsOnScreen()
     if (buttons.length === 0) return
@@ -313,10 +327,15 @@ export function runPage (guard, { version: scriptVersion, skips }) {
     const button = buttons[steppedIndex(current, buttons.length, steps)]
     const { left, top, width, height } = button.getBoundingClientRect()
     // SudokuPad acts on a button's press, not its click, and ignores a press at (0, 0) as a keyboard's simulated click.
-    button.dispatchEvent(new window.MouseEvent('mousedown', { bubbles: true, cancelable: true, view: window, clientX: left + width / 2, clientY: top + height / 2 }))
+    // No `view`: the Megapack runs in Tampermonkey's sandbox, whose `window` an event refuses (#2124).
+    button.dispatchEvent(new window.MouseEvent('mousedown', { bubbles: true, cancelable: true, clientX: left + width / 2, clientY: top + height / 2 }))
   }
 
   // Something that scrolls under the pointer (a Text Anywhere note with text past its box) keeps the wheel, whichever script's listener runs first.
+  /**
+   * @param {Element} target
+   * @param {Element | null | undefined} boundary
+   */
   function scrollsUnder (target, boundary) {
     for (let element = target; element && element !== boundary; element = element.parentElement) {
       const { overflowY } = window.getComputedStyle(element)
@@ -335,7 +354,7 @@ export function runPage (guard, { version: scriptVersion, skips }) {
       const overBoard = target.closest?.(BOARD_SELECTOR)
       if (!overBoard && !target.closest?.(TOOL_BAR)) return
       // Over the tool bar the walk stops at the bar, so a page that scrolls (a short window) does not take the wheel.
-      if (scrollsUnder(event.target, overBoard ?? target.closest?.(TOOL_BAR))) return
+      if (scrollsUnder(target, overBoard ?? target.closest?.(TOOL_BAR))) return
       const delta = wheelDelta(event)
       if (delta === 0) return
       if (event.shiftKey) {
@@ -343,7 +362,7 @@ export function runPage (guard, { version: scriptVersion, skips }) {
         event.preventDefault()
         event.stopPropagation()
         const { clientX, clientY, deltaMode } = event
-        document.querySelector(BOARD_SELECTOR).dispatchEvent(new window.WheelEvent('wheel', { bubbles: true, cancelable: true, view: window, clientX, clientY, deltaMode, deltaY: delta }))
+        document.querySelector(BOARD_SELECTOR).dispatchEvent(new window.WheelEvent('wheel', { bubbles: true, cancelable: true, clientX, clientY, deltaMode, deltaY: delta }))
         return
       }
       event.preventDefault()
@@ -354,26 +373,13 @@ export function runPage (guard, { version: scriptVersion, skips }) {
     }), { capture: true, passive: false })
   }
 
-  function startMinimap () {
-    const first = firstMinimapChoice(savedOptionsStore.getData(MINIMAP_ASKED_KEY), Framework.getSetting(LARGE_PUZZLE))
-    if (first.mark) savedOptionsStore.setData(MINIMAP_ASKED_KEY, true)
-    if (first.minimap) {
-      const next = { ...options, minimap: true }
-      saveOptions(savedOptionsStore, next)
-      options = next
-    }
-    updateMinimap = minimapOf.optionsChanged
-    minimapOf.start()
-  }
-
   const start = () => {
     listenForWheel()
     showColorPages()
     wrapSetLetterMode()
     applyOptions(saved.run(() => readOptions(Framework), () => DEFAULT_OPTIONS))
     openOnDigits(savedOptionsStore)
-    rightDrag.whenPresent(() => { recentreBoard = limitRightDrag(Framework.features.largepuzzle, () => options.rightDrag) })
-    minimap.whenPresent(startMinimap)
+    rightDrag.whenPresent(() => { recentreBoard = limitRightDrag(rightDrag, Framework.features.largepuzzle, () => options.rightDrag) })
     listenForHeldTab()
     listenForBlur()
     addSettingsEntry(dialogs, settingsEntry, { name: 'uitweaks', content: SCRIPT_NAME, open: openDialog })

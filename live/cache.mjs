@@ -174,7 +174,7 @@ export const recordedFile = (har, path) => bodyOf(newestEntry(har, (e) => new UR
 
 // Every status is returned: the caller decides what counts as a failure.
 /** @param {string} url @returns {Promise<Answer>} */
-export async function fetchAnswer (url) {
+async function fetchAnswer (url) {
   const response = await fetch(url, { signal: AbortSignal.timeout(30000) })
   return { status: response.status, statusText: response.statusText, headers: [...response.headers].map(([name, value]) => ({ name, value })), body: Buffer.from(await response.arrayBuffer()) }
 }
@@ -185,7 +185,7 @@ const WIRE_HEADER = /^(content-encoding|content-length|transfer-encoding|connect
 /** @param {Answer['headers']} headers */
 const withoutWireHeaders = (headers) => headers.filter((h) => !WIRE_HEADER.test(h.name))
 /** @param {string} url @param {Answer} answer @returns {HarEntry} */
-export function entryFor (url, { status, statusText = '', headers, body }) {
+function entryFor (url, { status, statusText = '', headers, body }) {
   const font = FONT_FILE.test(url)
   const type = font ? 'application/octet-stream' : headers.find((h) => h.name.toLowerCase() === 'content-type')?.value ?? ''
   const asText = !font && BODY_AS_TEXT.test(type)

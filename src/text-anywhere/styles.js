@@ -16,7 +16,12 @@ const CONTROL_COLUMNS = { [CLEAR_CLASS]: 1, [BACKGROUND_CLASS]: 2, [SETTINGS_CLA
 export const PANEL = '.tool-textanywhere .controls-input'
 const HIDE_ALL = `${PANEL} button.${HIDE_ALL_CLASS}`
 const CONTROL_BUTTONS = Object.keys(CONTROL_COLUMNS).map((name) => `${PANEL} button.${name}`).join(', ')
+/** @param {number} percent */
 const hoverShare = (percent) => `color-mix(in srgb, ${SUDOKUPAD_PURPLE} min(100%, calc(${percent}% / var(${NOTE_OPACITY_VAR}))), transparent)`
+/**
+ * @param {number} outlinePercent
+ * @param {number} fillPercent
+ */
 const hoverLook = (outlinePercent, fillPercent) => `outline: 1px solid ${hoverShare(outlinePercent)}; outline-offset: 2px; background-image: linear-gradient(${hoverShare(fillPercent)}, ${hoverShare(fillPercent)});`
 const IDLE_NOTE = `.${ACTIVE_CLASS} .${TEXT_CLASS}:not(.${TEXT_BOX_CLASS}, .${SELECTED_CLASS})`
 // The tool button's own rules, which a grayed button keeps once the panel's rules are gone.

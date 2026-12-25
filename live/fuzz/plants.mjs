@@ -18,6 +18,15 @@ export const PLANTS = [
     expect: /getItm/
   },
   {
+    id: 'large-puzzle-turn-on-typo',
+    file: 'large-puzzle-tools.user.js',
+    kind: 'crash',
+    bug: 'Large Puzzle Tools calls a misspelled method as it turns on Test Large Puzzle UI at its first run, which turns that part off',
+    find: 'Framework.setSetting(LARGE_PUZZLE, true);',
+    replace: 'Framework.setSettin(LARGE_PUZZLE, true);',
+    expect: /setSettin/
+  },
+  {
     id: 'tab-turns-pad-to-letters',
     file: 'ui-tweaks.user.js',
     kind: 'rule',
@@ -76,8 +85,8 @@ export const PLANTS = [
     file: 'text-anywhere.user.js',
     kind: 'rule',
     bug: 'Text Anywhere saves a changed box color but keeps drawing boxes in the old one',
-    find: '      state.look[name] = value;\n      saveLook(savedData, row, value);',
-    replace: '      state.look[name] = name === "boxColor" ? state.look[name] : value;\n      saveLook(savedData, row, value);',
+    find: '      Object.assign(state.look, { [name]: value });\n      saveLook(savedData, row, value);',
+    replace: '      Object.assign(state.look, { [name]: name === "boxColor" ? state.look[name] : value });\n      saveLook(savedData, row, value);',
     expect: /note-box-color/
   },
   {

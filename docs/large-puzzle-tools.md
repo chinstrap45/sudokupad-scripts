@@ -1,0 +1,78 @@
+# Large Puzzle Tools
+
+> [!WARNING]
+> **This script can break at any time, and there are no guarantees.** It relies on SudokuPad's internals, which aren't a public API, so any SudokuPad update can break it without notice.
+
+The full reference. What a solver sees is in the README's script notes; this page adds how it does it. What every script shares,
+the settings dialog and the guard, is in [What every script shares](shared.md). Each part of the script has a section below.
+
+## Test Large Puzzle UI, once
+
+At its first run the script turns on SudokuPad's `largepuzzle` setting through `Framework.setSetting` and `Framework.saveSettings` (which does not wait the 500 ms `setSetting` waits, so a page left at once keeps the setting), then saves the marker
+`LargePuzzleTools_turnedOn` (`true`) through `Framework.setData`, in that order, so a refused turn-on is tried again at the next run. A saved
+marker means the script never turns the setting on again. The marker is no setting: Copy settings leaves it out and Restore defaults keeps it.
+This feature is `firstRun` in the guard.
+
+## The board lock
+
+The board lock is `limitRightDrag` of `lib/right-drag.js`, always on (its `isOn` is `() => true`). It is the same code as UI Tweaks' right-drag option
+(research: `docs/research/large-puzzle-ui-right-drag.md`): a wrapper on the Large Puzzle feature's `handleMousemove` stops a move while `zoomLevel`
+is 1 or less, and one on `handleZoomInOut` puts `panPos` back at `[0, 0]` after a zoom that returns to 1. Each script's wrapper calls the other's
+through `stock`, so with both installed a move is stopped when either is on, and UI Tweaks' option off lets nothing through. This feature is
+`boardLock` in the guard, a late one: it waits for the Large Puzzle feature's methods. When it fails, SudokuPad's own drag runs.
+
+## The minimap
+
+While Test Large Puzzle UI is zoomed in (`zoomLevel` above 1) and the minimap switch is on, a small canvas of the whole board sits in a corner of the window, with a box round the part on screen.
+It is the minimap of #1711 as it was built in UI Tweaks, moved here by #1999 (`src/large-puzzle-tools/minimap.js`, its arithmetic in `minimap-geometry.js`), with two rules changed: it starts on, and
+turning it on does not touch Test Large Puzzle UI (the script turns that on once, above). It is the `minimap` guard feature, a late one: its internals are `Framework.features.largepuzzle.updateTransform`,
+`Framework.getSetting`, `Framework.app.svgRenderer.getElem`, `Framework.app.puzzle.cells`, `PuzzleTools.puzzleToSvg` and `SvgRenderer.CellSize`. It waits for nothing else: `#board` is there when the script starts.
+
+The picture is a raster of `PuzzleTools.puzzleToSvg`'s text (`lib/board-picture.js`), never the SVG itself, since the SVG can hold clues the fog hides; while the fog is not all in place the map shows the board's
+outline and the box. A change to the board's marks redraws it (a selection's highlight and Adjustable Grid Labels' selection bands do not, #1958). UI Tweaks' halo layer does not either (#1975), but a change to
+what the halo shows does: the map reads the text of UI Tweaks' two styles (`ui-tweaks-style`, `ui-tweaks-halo-style`) and whether `ui-tweaks-halo-layer` is in the board's SVG, and draws again when that key
+differs from the one its last picture was asked with. The key is looked at when the board's root changes and when the document head does, so an idle page draws nothing. The redraw comes 500 ms after the last change (`REDRAW_WAIT_MS`),
+so a run of quick changes makes one picture; a map that opens or whose size changes is drawn without the wait, and the box moves at once. A press on the map centres the board
+on that spot through `panPos` and `updateTransform`.
+
+Its three settings are kept through `saved`, a guard feature: `LargePuzzleTools_minimap` (a boolean, on), `LargePuzzleTools_minimapCorner` (`bottom-left`, `bottom-right`, `top-left` or `top-right`) and
+`LargePuzzleTools_minimapSize` (120 to 400 by 10, 200). A value at its default leaves no key. UI Tweaks' old `UiTweaks_minimap*` keys are read by nothing, and no saved value is carried over.
+
+## Speed fixes
+
+Opening a puzzle with saved progress runs `loadProgress`, which replays every saved move through `replayPlay` at speed -1 with the cell rendering off. SudokuPad's Conflict Checker feature
+(`Framework.features.conflictchecker`) runs `checkConflicts`, a full `Checker.check`, on every `act` of it (`handleAct`), though nothing is drawn until the end: 105 to 149 s for 4,000 marks on the
+4,941-cell Quilt, 2 s without it (`docs/research/large-puzzle-speed.md`). `fast-reopen.js` wraps `checkConflicts` and returns without calling the stock one while `app.puzzle.replayPlaying` is `true` and
+`app.cellRendering` is `false`. SudokuPad's `execUndo` turns the rendering back on, so it is wrapped too and turns it off again while such a replay plays: without that, one undo in the saved moves brought every check after
+it back (14 s for 1,500 marks on a 48x48 grid, 0.4 s with it). A replay at a visible speed has its rendering on, so it is checked as SudokuPad does. When a replay that skipped a check is done (`replaydone`, after `renderCells` has turned the rendering on), one
+check gives the final errors and conflict marks; a jump of the Replay tool, a blank Screenshot and Stream Tool's clone view get no `progressloaded`, so SudokuPad's own check there is not enough. The wrappers read the switch at each call. It is the
+`fastReopen` guard feature, a late one (internals `Framework.features.conflictchecker.checkConflicts`, `Framework.app.disableRendering` and `Framework.app.puzzle`'s `execUndo` and `on`); when it fails, `wrap` runs SudokuPad's own and the feature is off. `Framework`, `Checker` and `PuzzleTools` are read by name, never off `window`.
+
+**Quick checks** (the `quickChecks` guard feature, late; internals `Checker.check`, `checkPencilmarks`, `checkCellConflicts`, `getPuzzleInfo`, `GetCellGroups`, `PuzzleTools.seenCageCells`,
+`Framework.getSetting` and `Framework.app.puzzle`'s `isCompleted`, `hasSolution` and `getMinMaxRC`). `Checker.check` works out every cell's seen cells from scratch on each call, 40 ms on the Quilt, and runs after every action
+(`App.check({ checkConflicts: true })`, features `pencilmarks` and `cellconflicts`). `quick-checks.js` wraps `Checker.check`: for that call and no other (a call with `cages`, `cells` or `solution` is SudokuPad's, so the full check a
+solver asks for stays whole) it keeps one list of seen cells per cell and runs SudokuPad's own `checkPencilmarks` and `checkCellConflicts` over them, in SudokuPad's order. The lists are made again when the puzzle (`currentPuzzle`),
+its cells, SudokuPad's puzzle info (`Checker.PuzzleInfo_currentPuzzleInfo`, which `Checker.clearPuzzleInfo` drops when the Conflict Checker setting changes), the setting (On or Classic Sudoku) or any cell's fog (`hideclue`) changes. A call from
+another puzzle object, or with nothing loaded, is SudokuPad's.
+It also wraps `app.puzzle.isCompleted`, which runs after every digit, clear, undo and redo: on a puzzle with a solution it compares each cell's digit with the solution, for the cells `Checker.check` goes over and with its test of one cell
+(`?` matches anything, a missing digit is `.`), where SudokuPad's own works out every cell's seen cells it does not use (23 ms on the Quilt). A puzzle with no solution keeps SudokuPad's. The wrappers read the switch at each call; when the feature fails, `wrap` runs
+SudokuPad's own and the feature is off. `test/large-puzzle-tools.test.js` and `live/large-puzzle-tools/large-puzzle-tools-quick-checks.live.mjs` compare the errors with SudokuPad's on random boards.
+
+**Quick text** (the `quickText` guard feature, late; internals `SvgRenderer.prototype.renderText` and `renderPart`). `renderText` measures each text it adds with `getBBox`, which lays the page out again, and uses the answer only for a text with a `maxWidth` or a
+`backgroundColor` (cage totals): 81 of 2,663 texts on the marked Quilt. `quick-text.js` wraps both methods: for any other text, `renderPart`'s element answers `getBBox` with an empty box until `renderText` returns, and then has the browser's own again. The same texts are drawn;
+opening the Quilt is faster by about 0.5 s with no other script (`docs/research/large-puzzle-speed.md` § Text measurements), and a style rule that is costly to work out is no longer paid once per mark.
+
+**Mark tiles** (the `markTiles` guard feature, late; internals `Framework.app.svgRenderer.getElem`, `Framework.app.puzzle.rows` and `cols`, `PuzzleTools.injectSvgStyles`, `SvgRenderer.CellSize`). SudokuPad repaints every center and corner mark on the board at any change, even a
+selection (`docs/research/large-puzzle-speed.md` § The tiles prototype). On a board of more than 14 cells either way (`TILE_CELLS`; a 9x9 gets none), `mark-tiles.js` draws a copy of each mark in a tile over the board: one SVG of
+14x14 cells for each part of the board that holds marks, inside `#large-puzzle-tools-tiles`, which sits after the board's SVG in its parent and takes no presses. A mark belongs to the tile of the cell its `x` and `y` are in (`tileOf`). SudokuPad's marks stay in the board
+and stay the truth: each gets the attribute `data-large-puzzle-tools-tiled` once its copy is made, and the rule `#board #svgrenderer [data-large-puzzle-tools-tiled] { display: none !important; }` switches it off on the page's board only, so a screenshot,
+the minimap and Puzzle History's pictures, which copy the board's SVG without that rule, hold every mark. A copy keeps the text and its parts but no class or data, with each style the page's rules gave the mark written on it; the styles are read, while the mark is still on,
+once for each kind of mark (its tag, class, count and value, `kindOf`) and again when a page style (a head style, a root attribute, the body's class) changes. A change copies only the marks it touched: a mark is copied again only when its place, class, style, count, value or parts differ from what its copy was made from. Tiles go,
+and SudokuPad's marks come back, when Speed fixes goes off or the feature fails. UI Tweaks' halo of the marks is drawn in the tiles, under the marks. The board's SVG then lacks that halo, so `PuzzleTools.injectSvgStyles`, which `puzzleToSvg` calls right before it serializes the board, is wrapped to put it in for that
+turn alone: every picture made from the board (Screenshot, Puzzle History, the minimap, a puzzle pack's thumbnails) holds it. Under Dark Page the board has an opaque background, so the browser smooths the text of SudokuPad's marks with colored fringes and the tiles' text in grey; nothing else differs.
+
+The switch is **Speed fixes**, key `LargePuzzleTools_speedFixes`, on at first. It is one switch for all of these fixes. A script that loads after the progress did cannot skip anything for that load; it skips from the next one on (a restart, a reload).
+
+## The dialog
+
+A line saying whether Test Large Puzzle UI is on, then the Speed fixes switch, the minimap's switch, its Corner and its Minimap size. Save, Copy, Paste and Restore defaults work on the four; the turn-on marker is none of them.

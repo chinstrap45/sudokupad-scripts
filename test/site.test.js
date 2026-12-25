@@ -26,6 +26,7 @@ const HISTORY = 'puzzle-history.html'
 const PENPA = 'penpa-redirect.html'
 const DARK = 'dark-page.html'
 const RESIZER = 'auto-rules-resizer.html'
+const LARGE = 'large-puzzle-tools.html'
 const TWEAKS = 'ui-tweaks.html'
 const PREVIEW = 'logic-masters-puzzle-preview.html'
 const LISTS = 'logic-masters-list-tools.html'
@@ -193,6 +194,7 @@ const DETAIL_PAGES = [
   { page: HISTORY, script: 'puzzle-history', name: 'Puzzle History', noSlideshow: true },
   { page: DARK, script: 'dark-page', name: 'Dark Page' },
   { page: RESIZER, script: 'auto-rules-resizer', name: 'Auto Rules Resizer', noSlideshow: true },
+  { page: LARGE, script: 'large-puzzle-tools', name: 'Large Puzzle Tools', noSlideshow: true },
   { page: TWEAKS, script: 'ui-tweaks', name: 'UI Tweaks', noReference: true },
   { page: PREVIEW, script: 'logic-masters-puzzle-preview', name: 'Logic Masters Puzzle Preview', noSlideshow: true, noReference: true },
   { page: LISTS, script: 'logic-masters-list-tools', name: 'Logic Masters List Tools', noReference: true },
@@ -615,7 +617,7 @@ shared({
 
 // The details-page frame is as tall as its tallest slide, so slides of differing shape leave empty bands.
 // UI Tweaks' four pictures of the settings dialog are the slides of other shapes (Chris, 2026-12-24).
-const OWN_SIZE = /\/ui-tweaks(-board-text|-minimap|-color-pages)?\.png"/
+const OWN_SIZE = /\/ui-tweaks(-board-text|-color-pages)?\.png"/
 for (const { heading, page: file } of SHOWS) {
   test(`${file}'s ${heading} slides all declare one width and height, the settings dialog aside`, () => {
     const sizes = new Set([...showOf(read(file)).matchAll(/<img class="slide[^>]*? width="(\d+)" height="(\d+)"/g)].filter(([img]) => !OWN_SIZE.test(img)).map(m => `${m[1]}x${m[2]}`))
@@ -630,7 +632,8 @@ const SUMMARY_SCRIPTS = [
   { name: 'Auto Color Cells', details: CBD },
   { name: 'Dark Page', details: DARK },
   { name: 'Auto Rules Resizer', details: RESIZER },
-  { name: 'UI Tweaks', details: TWEAKS }
+  { name: 'UI Tweaks', details: TWEAKS },
+  { name: 'Large Puzzle Tools', details: LARGE }
 ]
 const fileOf = name => stemOf(name) + SCRIPT_SUFFIX
 const descriptionOf = name => headerField(fs.readFileSync(path.join(ROOT, fileOf(name)), 'utf8'), 'description')

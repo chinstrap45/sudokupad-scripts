@@ -4,7 +4,6 @@ import { assertNoCrash, openWithAllScripts, reloadWithScripts } from './all-scri
 import { finishNote, gridPoint, mouseDrag, pickTool, typeText, withoutUndoMarks } from './board.mjs'
 import { drawDiagonalLine, fillWithPenLines, noteMover, NOTE_COUNT, plantCrowdedNotes, RESULT_WAIT_MS } from './crowded-board.mjs'
 import { penDrawnCount, penEntries as allPenEntries } from './pen.mjs'
-import { evidenceDir, finishEvidence, startEvidence } from './evidence.mjs'
 import { settle } from './settle.mjs'
 import * as textAnywhere from './text-anywhere/text-anywhere-fixtures.mjs'
 import { chromiumOnly, useBrowser } from './session.mjs'
@@ -23,10 +22,8 @@ describe('attacks on the display and scale', { concurrency: false }, () => {
   let context, p, errors
   beforeEach(async () => {
     ;({ context, p, errors } = await openWithAllScripts(browser()))
-    await startEvidence(context, evidenceDir())
   })
-  afterEach(async (t) => {
-    await finishEvidence(context, p, evidenceDir(), t.name, /** @type {import('node:test').TestContext & { passed: boolean }} */ (t).passed)
+  afterEach(async () => {
     await context?.close()
   })
 

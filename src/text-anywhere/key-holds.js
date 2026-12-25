@@ -3,11 +3,17 @@ import { NUDGING_CLASS } from './constants.js'
 import { NUDGE_PX, NUDGE_SHIFT_PX, nudgeStep } from './drag.js'
 import { boardMap, dialogIsOpen, notesLayer } from './page.js'
 
+/** @type {Record<string, number[]>} */
 export const ARROWS = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }
+/** @type {Record<string, boolean>} */
 export const DELETE_KEYS = { Delete: true, Backspace: true }
 
 /** @param {import('./types.js').Deps} deps */
 export function createKeyHolds ({ state, parts }) {
+  /**
+   * @param {number[]} direction
+   * @param {number} step
+   */
   function nudgeSelected (direction, step) {
     const map = boardMap()
     if (!map) return
@@ -23,6 +29,7 @@ export function createKeyHolds ({ state, parts }) {
   }
   // The outline and the handles are hidden while arrow keys nudge, so the notes are easier to line up by eye, and come back CHROME_BACK_MS after the last nudge or on a pointer move.
   const CHROME_BACK_MS = 300
+  /** @type {ReturnType<typeof setTimeout> | null} */
   let chromeTimer = null
   function hideChrome () {
     notesLayer().classList.add(NUDGING_CLASS)
@@ -40,8 +47,10 @@ export function createKeyHolds ({ state, parts }) {
     stopHold()
     parts.saving.releaseHeld()
   }
+  /** @type {Set<string>} */
   const heldArrows = new Set()
   let holdStart = 0
+  /** @type {ReturnType<typeof setInterval> | null} */
   let holdTimer = null
   function stopHold () {
     clearInterval(holdTimer)
@@ -55,6 +64,10 @@ export function createKeyHolds ({ state, parts }) {
     const direction = [...heldArrows].reduce(([x, y], key) => [x + ARROWS[key][0], y + ARROWS[key][1]], [0, 0])
     nudgeSelected(direction, step)
   }
+  /**
+   * @param {string} key
+   * @param {boolean} shift
+   */
   function pressArrow (key, shift) {
     nudgeSelected(ARROWS[key], shift ? NUDGE_SHIFT_PX : NUDGE_PX)
     if (heldArrows.size === 0) {
@@ -65,6 +78,7 @@ export function createKeyHolds ({ state, parts }) {
   }
   // With nothing selected a hold steps the next note's size. A dialog stops it, as Pen Tool Extras' thickness hold: a step behind this script's own dialog would be undone by its Save.
   // The code of the size key whose hold is running: only its release ends the hold's one undo mark, so any other key coming up (a diagonal nudge's, a Shift's, one pressed in a slider drag) leaves it open.
+  /** @type {string | null} */
   let sizeKey = null
   const sizeHold = sliderKeyHold((hold) => {
     if (state.textBox || state.drag || state.resizing || dialogIsOpen()) {
@@ -74,6 +88,10 @@ export function createKeyHolds ({ state, parts }) {
     const steps = heldSliderSteps(Date.now() - hold.start)
     if (steps > 0) parts.looks.stepSize(hold.direction, steps)
   })
+  /**
+   * @param {string} code
+   * @param {number} direction
+   */
   function pressSizeKey (code, direction) {
     parts.looks.stepSize(direction)
     sizeKey = code
@@ -84,6 +102,7 @@ export function createKeyHolds ({ state, parts }) {
     parts.saving.releaseHeld()
   }
   // An arrow's release ends the nudge even when a stopHold (Escape, a click off the notes) already emptied heldArrows, which leaves the hold open.
+  /** @param {KeyboardEvent} event */
   function releaseKey (event) {
     sizeHold.release(event.code)
     if (event.code === sizeKey) endSizeHold()

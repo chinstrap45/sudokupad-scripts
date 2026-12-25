@@ -1,5 +1,5 @@
 import { isPlainObject } from '../../lib/basics.js'
-import { changedRows, readTable, saveTable, savedBoolean, tableDefaults } from '../../lib/settings-table.js'
+import { changedRows, readTable, saveChangedTable, savedBoolean, tableDefaults } from '../../lib/settings-table.js'
 import { savedSliderValue } from '../../lib/panel.js'
 
 // SudokuPad draws free lines, the cell circle and the cross 5 wide (in cell units, a cell being 64) and the edge X 2.5 wide. The slider's value is the first width
@@ -21,6 +21,11 @@ export const OPACITY_LABEL = 'Opacity'
 export const OUTLINE_WIDTH = { min: 0.5, max: 4, step: 0.5, fallback: 1 }
 
 // Data saved before a name existed reads as true.
+/**
+ * @param {string[]} names
+ * @param {any} [data] Saved data, whatever it holds.
+ * @returns {Record<string, boolean>}
+ */
 function decodeFlags (names, data) {
   const saved = isPlainObject(data) ? data : {}
   return Object.fromEntries(names.map((name) => [name, saved[name] !== false]))
@@ -36,7 +41,7 @@ const OLD_MARK_NAMES = { circle: 'dot', cornerCircle: 'cornerDot' }
  * @param {DialogRow} [dialog]
  */
 export function slider (key, range, dialog) {
-  return { key, fallback: range.fallback, read: (data) => savedSliderValue(range, data), range, dialog }
+  return { key, fallback: range.fallback, read: (/** @type {any} */ data) => savedSliderValue(range, data), range, dialog }
 }
 
 /**
@@ -53,12 +58,14 @@ export function flag (key, dialog) {
  * @param {DialogRow} [dialog]
  * @param {{ normalize?: (data: any) => Record<string, boolean>, legacyNames?: string[] }} [options]
  */
-export function flags (key, names, dialog, { normalize = (data) => decodeFlags(names, data), legacyNames = [] } = {}) {
+export function flags (key, names, dialog, { normalize = (/** @type {any} */ data) => decodeFlags(names, data), legacyNames = [] } = {}) {
+  /** @param {any} data Saved data, whatever it holds. */
   const accepts = (data) => isPlainObject(data) && Object.keys(data).length > 0 && Object.entries(data).every(([name, value]) => (names.includes(name) || legacyNames.includes(name)) && typeof value === 'boolean')
-  return { key, fallback: decodeFlags(names), read: (data) => accepts(data) ? normalize(data) : undefined, dialog }
+  return { key, fallback: decodeFlags(names), read: (/** @type {any} */ data) => accepts(data) ? normalize(data) : undefined, dialog }
 }
 
 // The line mode is saved its own way. A row `under` a box is hidden while that box is unticked.
+/** @type {Record<string, { key: string, fallback: any, read: Reader, range?: SliderRange, dialog?: DialogRow }>} */
 const SETTING_TABLE = {
   thickness: slider('PenColor_thickness', THICKNESS, { label: 'Thickness', section: 'Line settings', box: 'show' }),
   opacity: slider('PenColor_opacity', OPACITY, { label: OPACITY_LABEL, section: 'Line settings', box: 'show' }),
@@ -113,15 +120,17 @@ export const changedSettings = (draft, current) => changedRows(SETTING_ROWS, dra
  * @param {Record<string, unknown>} current
  */
 export function saveChangedSettings (store, draft, current) {
-  const changed = changedSettings(draft, current)
-  saveTable(store, changed.map((name) => SETTINGS[name]), draft)
+  const changed = saveChangedTable(store, SETTING_ROWS, draft, current).map((row) => row.name)
   changed.forEach((name) => { current[name] = draft[name] })
   return changed
 }
 
 // Data saved before the corner boxes or the cell boxes existed has no entry for them, so they read as ticked. A circle box saved under its old name reads as the new one, which wins when both are
 // there; the result holds only the new names, so the next save writes those.
-/** @param {any} data */
+/**
+ * @param {any} data Saved data, whatever it holds.
+ * @returns {Record<string, boolean>}
+ */
 export function normalizeMarkSettings (data) {
   const saved = isPlainObject(data) ? data : {}
   const underOldNames = Object.fromEntries(Object.entries(OLD_MARK_NAMES).map(([name, old]) => [name, saved[old]]))

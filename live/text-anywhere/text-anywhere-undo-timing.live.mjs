@@ -25,8 +25,8 @@ describe('Text Anywhere\'s note Undo stays fast', { concurrency: false }, () => 
   const selectNote = async (at = TEXT_AT) => { await p.mouse.click(...await gridPoint(p, at)) }
   const fresh = async () => {
     nudged = 0
-    await textAnywhere.forgetNotes(p)
     await restart(p)
+    await textAnywhere.forgetNotes(p)
     await textAnywhere.reloadOnTextAnywhere(p)
   }
   let nudged = 0

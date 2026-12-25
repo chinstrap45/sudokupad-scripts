@@ -3,14 +3,21 @@ import { groupKeys, keyOfDigitMap, sharedKey } from './groups.js'
 /** @typedef {import('./types.js').Group} Group */
 /** @typedef {import('./types.js').PlanCell} PlanCell */
 /** @typedef {import('./types.js').ColorOp} ColorOp */
+/** @typedef {import('./types.js').SudokuCell} SudokuCell */
 
+/** @param {Pick<PlanCell, 'given' | 'value'>} cell */
 const placedDigit = (cell) => cell.given || cell.value
 
+/**
+ * @param {PlanCell} cell
+ * @param {Record<string, string>} keyOfDigit
+ */
 function pureKey (cell, keyOfDigit) {
   const placed = placedDigit(cell)
   return placed === '' ? sharedKey(cell.centre, keyOfDigit) : keyOfDigit[placed]
 }
 
+/** @param {unknown[]} cells */
 const everyIndex = (cells) => cells.map((_, i) => i)
 
 // An empty cell with no centre marks is left alone, so a group color painted by hand stays; a fogged given is not: a color put on it before the fog was honored comes off.
@@ -34,14 +41,11 @@ export const entrySignature = (cell) => JSON.stringify([cell.value, [...cell.cen
  */
 export const changedIndices = (before, after) => before.flatMap((sig, i) => (sig === after[i] ? [] : [i]))
 
-// A replay entry SudokuPad counts as selection, an unpause among them: not a move.
-export const isSelectionEntry = (entry) => /^(sl|ds|hl|up)(?![a-z])/.test(entry)
-
-// An unplayed puzzle's replay holds these alone: selections, the Undos and Redos of them, and the wait a Restart with Keep Time logs.
-export const isNoMove = (entry) => isSelectionEntry(entry) || /^(ud|rd|wt)(?![a-z])/.test(entry)
-
+/** @param {string} entry */
 const isUndoOrRedoEntry = (entry) => /^(ud|rd)(?![a-z])/.test(entry)
+/** @param {string} entry */
 const isPause = (entry) => /^(up|wt)(?![a-z])/.test(entry)
+/** @param {string} entry */
 const elapsedOf = (entry) => Number(entry.split('/')[1])
 
 // The replay (entries of `act/elapsed`) once an unplayed puzzle's `coloring` goes back under the first move. Behind it an Undo of a selection would take the coloring too, so with one in `replay` only the selections that stand, on `undoStack`, are kept.
@@ -72,6 +76,11 @@ export function planCellColors (cells, groups, indices, managedKeys = groupKeys(
   const keyOfDigit = keyOfDigitMap(groups)
   const removals = new Map()
   const additions = new Map()
+  /**
+   * @param {Map<string, number[]>} map
+   * @param {string} key
+   * @param {number} index
+   */
   const push = (map, key, index) => map.set(key, [...(map.get(key) || []), index])
   indices.forEach((index) => {
     const cell = cells[index]
@@ -97,6 +106,7 @@ export const planClear = (cells, keys, alsoAt) => planCellColors(cells, [], ever
 /**
  * @param {Array<Pick<PlanCell, 'colours'>>} cells
  * @param {ColorOp[]} ops
+ * @returns {Array<{ type: string, arg: string, indices: number[] }>}
  */
 export function colorSteps (cells, ops) {
   const removed = new Map()
@@ -112,15 +122,16 @@ export function colorSteps (cells, ops) {
 }
 
 // Read as SudokuPad's SolverTool.getCellOptions does: none when the cell hides them, as a given does.
-/** @param {any} cell */
+/** @param {SudokuCell} cell */
 export function readCentreMarks (cell) {
   return cell.propVisible('centre') ? cell.propGet('centre') : []
 }
 
+/** @param {SudokuCell} cell */
 export const isFogged = (cell) => cell.hideclue === true
 
 // A given the fog hides is not a digit the solver can see, so it takes no color.
-/** @param {any} cell */
+/** @param {SudokuCell} cell */
 export function toPlanCell (cell) {
   const fogged = isFogged(cell)
   return { fogged, given: fogged ? '' : String(cell.given || ''), value: String(cell.value || ''), colours: cell.colours || [], centre: readCentreMarks(cell) }
@@ -134,4 +145,32 @@ export function toPlanCell (cell) {
  */
 export function planSwitch (cells, oldGroups, newGroups, alsoAt) {
   return planCellColors(cells, newGroups, everyIndex(cells), [...new Set([...groupKeys(oldGroups), ...groupKeys(newGroups)])], alsoAt)
+}
+
+// The index of the profile whose colors the board's digits hold, or -1. A profile counts the cells it gives a color: it fits when most of them hold it, so one color taken off by hand
+// does not hide it, and one color put on by hand does not make it. Of profiles that fit equally (two that color a board alike), the active one wins, else the first listed.
+/**
+ * @param {Array<{ groups: Group[] }>} profiles
+ * @param {number} active
+ * @param {PlanCell[]} cells
+ */
+export function profileOfBoard (profiles, active, cells) {
+  const entered = enteredIndices(cells)
+  /** @param {Group[]} groups */
+  const margin = (groups) => {
+    const keyOfDigit = keyOfDigitMap(groups)
+    let total = 0
+    for (const index of entered) {
+      const want = pureKey(cells[index], keyOfDigit)
+      if (want !== undefined) total += cells[index].colours.includes(want) ? 1 : -1
+    }
+    return total
+  }
+  let found = -1
+  let best = 0
+  ;[active, ...profiles.map((_, i) => i).filter((i) => i !== active)].forEach((index) => {
+    const score = profiles[index] ? margin(profiles[index].groups) : 0
+    if (score > best) { best = score; found = index }
+  })
+  return found
 }

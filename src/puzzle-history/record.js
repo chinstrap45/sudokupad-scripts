@@ -10,6 +10,7 @@ export function recordPuzzles (guard) {
   const feature = guard.features.records
   const { app } = Framework
   // SudokuPad saves a puzzle's progress under this same text, `undefined` for one with no id.
+  /** @param {import('./puzzle-list.js').PuzzleRecord} seen */
   const record = (seen) => saveRecord(String(app.puzzle.puzzleId), seen)
   const opened = () => {
     const puzzle = app.puzzle.currentPuzzle

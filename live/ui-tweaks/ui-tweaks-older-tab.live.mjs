@@ -1,0 +1,149 @@
+/* global Framework */
+// #2032: two tabs of one profile, the older not reloaded. A Save writes only what was changed in its tab.
+import { after, before, describe, it } from 'node:test'
+import assert from 'node:assert/strict'
+import { clickCell, pickTool } from '../board.mjs'
+import { closeDialogWith, closeDialogsAFailedCaseOpens, dialogButton, openScriptDialog, paste, savedValue } from '../settings.mjs'
+import { settle } from '../settle.mjs'
+import { addPage, openWith, reloadWith, useBrowser } from '../session.mjs'
+import { UI_TWEAKS_DIALOG as DIALOG } from '../scripts.mjs'
+
+const SCRIPT_FILE = 'ui-tweaks.user.js'
+const browser = useBrowser()
+
+const box = (p, id) => p.locator(`${DIALOG} input[data-option="${id}"]`)
+const openDialog = (p) => openScriptDialog(p, 'UI Tweaks', DIALOG)
+const addPageButton = (p) => p.locator(`${DIALOG} [data-color-page="add"]`)
+const pageCount = (p) => p.evaluate(() => Framework.app.tools.colour.palette.pages.length)
+const storedPageCount = async (p) => (await savedValue(p, 'ToolColor_palette'))?.pages.length ?? 3
+const stored = (p, key) => savedValue(p, key)
+async function save (p, choices) {
+  await openDialog(p)
+  for (const [id, on] of Object.entries(choices)) await box(p, id).setChecked(on)
+  await dialogButton(p, 'Save').click()
+  await p.locator(DIALOG).waitFor({ state: 'detached' })
+}
+
+// `older` opens first and is not reloaded; `newer` opens after it.
+async function twoTabs () {
+  const first = await openWith(browser(), [SCRIPT_FILE], { contextOptions: { permissions: ['clipboard-read', 'clipboard-write'] } })
+  const second = await addPage(first.context, [SCRIPT_FILE])
+  return { context: first.context, older: first.p, newer: second.p, errors: [...first.errors, ...second.errors] }
+}
+
+describe('UI Tweaks: a Save in an older tab (#2032)', { concurrency: false }, () => {
+  let tabs
+  before(async () => { tabs = await twoTabs() })
+  after(async () => { await tabs.context.close() })
+  closeDialogsAFailedCaseOpens(() => tabs.older)
+  closeDialogsAFailedCaseOpens(() => tabs.newer)
+
+  it('keeps the option the newer tab saved, and a reload shows both', async () => {
+    await save(tabs.newer, { hideSelect: true })
+    await save(tabs.older, { wrapButtons: true })
+    assert.equal(await stored(tabs.older, 'UiTweaks_hideSelect'), true, 'the newer tab\'s option')
+    assert.equal(await stored(tabs.older, 'UiTweaks_wrapButtons'), true, 'the older tab\'s option')
+    await reloadWith(tabs.older, [SCRIPT_FILE])
+    await openDialog(tabs.older)
+    assert.deepEqual(await Promise.all(['hideSelect', 'wrapButtons'].map((id) => box(tabs.older, id).isChecked())), [true, true])
+    await closeDialogWith(tabs.older, 'Cancel', DIALOG)
+  })
+
+  it('Restore defaults still sets every option the dialog shows, the one the newer tab saved included', async () => {
+    await save(tabs.newer, { rightDrag: false })
+    await openDialog(tabs.older)
+    assert.equal(await box(tabs.older, 'rightDrag').isChecked(), true, 'the older tab still shows the default')
+    await dialogButton(tabs.older, 'Restore defaults').click()
+    await dialogButton(tabs.older, 'Save').click()
+    await tabs.older.locator(DIALOG).waitFor({ state: 'detached' })
+    assert.equal(await stored(tabs.older, 'UiTweaks_rightDrag'), null, 'back at the default')
+    assert.equal(await stored(tabs.older, 'UiTweaks_hideSelect'), null)
+  })
+
+  it('Paste settings still sets every option it carries', async () => {
+    await save(tabs.newer, { buttonOnly: true })
+    await tabs.older.bringToFront()
+    await openDialog(tabs.older)
+    await paste(tabs.older, JSON.stringify({ UiTweaks_buttonOnly: false }))
+    assert.equal(await stored(tabs.older, 'UiTweaks_buttonOnly'), null, 'back at the default')
+    await closeDialogWith(tabs.older, 'Cancel', DIALOG)
+  })
+})
+
+describe('UI Tweaks: color pages and a Save in an older tab (#2032)', { concurrency: false }, () => {
+  let tabs
+  before(async () => { tabs = await twoTabs() })
+  after(async () => { await tabs.context.close() })
+  closeDialogsAFailedCaseOpens(() => tabs.older)
+  closeDialogsAFailedCaseOpens(() => tabs.newer)
+
+  it('a page added in the newer tab survives a Save in the older one, and the cells painted from it keep their color', async () => {
+    const { newer, older } = tabs
+    await openDialog(newer)
+    await addPageButton(newer).click()
+    await dialogButton(newer, 'Save').click()
+    await newer.locator(DIALOG).waitFor({ state: 'detached' })
+    assert.equal(await storedPageCount(newer), 4)
+    await pickTool(newer, 'colour')
+    await newer.evaluate(() => Framework.app.tools.colour.setPage(3))
+    await clickCell(newer, 0, 0)
+    await newer.locator('.controls-input button.digit[data-value="u3"]').click()
+    const painted = () => newer.evaluate(() => {
+      const el = document.querySelector('#cell-colors .color-u3')
+      return el && window.getComputedStyle(el).fill
+    })
+    const color = await settle(async () => (await painted()) !== null && (await painted()) !== 'none', true).then(painted)
+    await save(older, { hideSelect: true })
+    assert.equal(await storedPageCount(older), 4, 'the saved palette still has the page')
+    await reloadWith(newer, [SCRIPT_FILE])
+    assert.equal(await pageCount(newer), 4)
+    assert.equal(await settle(painted, color), color, 'the painted cell keeps its color')
+  })
+
+  it('a page added in the older tab is added to the saved palette, not to its own copy of it', async () => {
+    const { newer, older } = tabs
+    await openDialog(newer)
+    await addPageButton(newer).click()
+    await dialogButton(newer, 'Save').click()
+    await newer.locator(DIALOG).waitFor({ state: 'detached' })
+    assert.equal(await storedPageCount(newer), 5)
+    await openDialog(older)
+    await addPageButton(older).click()
+    await dialogButton(older, 'Save').click()
+    await older.locator(DIALOG).waitFor({ state: 'detached' })
+    assert.equal(await storedPageCount(older), 6)
+  })
+
+  it('no page error', () => assert.deepEqual(tabs.errors, []))
+})
+
+describe('UI Tweaks: Remove color page in an older tab (#2032)', { concurrency: false }, () => {
+  let tabs
+  before(async () => { tabs = await twoTabs() })
+  after(async () => { await tabs.context.close() })
+  closeDialogsAFailedCaseOpens(() => tabs.older)
+  closeDialogsAFailedCaseOpens(() => tabs.newer)
+
+  const addAndSave = async (p) => {
+    await openDialog(p)
+    await addPageButton(p).click()
+    await dialogButton(p, 'Save').click()
+    await p.locator(DIALOG).waitFor({ state: 'detached' })
+  }
+
+  it('removes the page the older tab showed, not the one the newer tab added since', async () => {
+    const { newer, older } = tabs
+    await addAndSave(newer)
+    await reloadWith(older, [SCRIPT_FILE])
+    const shown = await older.evaluate(() => Framework.app.tools.colour.palette.pages.at(-1))
+    await addAndSave(newer)
+    assert.equal(await storedPageCount(older), 5)
+    await openDialog(older)
+    await older.locator(`${DIALOG} [data-color-page="remove"]`).click()
+    await dialogButton(older, 'Save').click()
+    await older.locator(DIALOG).waitFor({ state: 'detached' })
+    assert.equal(await storedPageCount(older), 4, 'one page removed')
+    const keys = Object.keys((await savedValue(older, 'ToolColor_palette')).colors)
+    assert.equal(shown.some((key) => keys.includes(key)), false, 'the page the older tab showed is gone')
+  })
+})

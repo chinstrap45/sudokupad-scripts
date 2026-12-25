@@ -19,9 +19,20 @@ function rulesContainer (rules, getStyle) {
 }
 
 // The pane's max-height is the room or a drag's, so a size fits when the rules take no more than the room.
+/**
+ * @param {HTMLElement} rules
+ * @param {number} room
+ */
 const fitsRoom = (rules, room) => rules.scrollHeight <= Math.min(room, rules.clientHeight)
 
+/**
+ * @param {HTMLElement} rules
+ * @param {number} room
+ * @param {number} ownPx
+ * @param {number} fontOffsetPx
+ */
 function fitRulesFont (rules, room, ownPx, fontOffsetPx) {
+  /** @param {number} n */
   const fits = (n) => {
     rules.style.fontSize = `${n}px`
     return fitsRoom(rules, room)
@@ -34,18 +45,28 @@ function fitRulesFont (rules, room, ownPx, fontOffsetPx) {
 
 // Automatic hyphens only below this width (css px, about 35 characters a line at SudokuPad's font), where a long word would otherwise break at any letter or overflow. Set with the width, so every fit measures the text as it will be set.
 const NARROW_PANE_PX = 360
+/**
+ * @param {HTMLElement} rules
+ * @param {number} width
+ * @param {number} natural
+ */
 function setPaneWidth (rules, width, natural) {
   rules.style.hyphens = width < NARROW_PANE_PX ? 'auto' : 'manual'
   if (width === natural) Object.assign(rules.style, { boxSizing: '', maxWidth: '', width: '' })
   else Object.assign(rules.style, { boxSizing: 'border-box', maxWidth: 'none', width: `${width}px` })
 }
 
+/** @type {('overflowWrap' | 'width' | 'maxWidth' | 'boxSizing' | 'fontSize' | 'maxHeight' | 'minHeight' | 'overflowY' | 'hyphens' | 'paddingTop' | 'paddingBottom' | 'borderTop' | 'borderBottom')[]} */
 const FIT_STYLES = ['overflowWrap', 'width', 'maxWidth', 'boxSizing', 'fontSize', 'maxHeight', 'minHeight', 'overflowY', 'hyphens', 'paddingTop', 'paddingBottom', 'borderTop', 'borderBottom']
 
 // SudokuPad's top and bottom padding scroll with the text, so a scrolled line would pass under the font bar and the corners that sit
 // in them. A transparent border as wide holds still, and the text is clipped at it; the layout is the same, so it goes on after the fit.
+/**
+ * @param {HTMLElement} rules
+ * @param {{ Top: number, Bottom: number }} padding
+ */
 function holdPadding (rules, padding) {
-  for (const side of ['Top', 'Bottom']) {
+  for (const side of /** @type {('Top' | 'Bottom')[]} */ (['Top', 'Bottom'])) {
     if (!(padding[side] > 0)) continue
     rules.style[`border${side}`] = `${padding[side]}px solid transparent`
     rules.style[`padding${side}`] = '0px'
@@ -109,6 +130,10 @@ function fitRulesPane ({ rules, container, controls, getStyle, viewport, pageTop
   rules.style.paddingTop = `${padding.Top}px`
   rules.style.paddingBottom = `${padding.Bottom}px`
   rules.style.maxHeight = `${limits.maxHeight === null ? paneMax : Math.min(paneMax, limits.maxHeight)}px`
+  /**
+   * @param {number} paneWidth
+   * @param {number} font
+   */
   const fitsAt = (paneWidth, font) => {
     setPaneWidth(rules, paneWidth, natural)
     rules.style.fontSize = `${font}px`
@@ -143,9 +168,17 @@ function fitRulesPane ({ rules, container, controls, getStyle, viewport, pageTop
     setPaneWidth(rules, width, natural) // the trial narrowed the pane; the drag's height is read on the fitted one
   }
   // A drag adds to the fitted pane's height: a drag that started from SudokuPad's own height would shrink a pane the fit had grown.
+  // The text's own size is read in the box with the text at its automatic size, whatever the A buttons picked, so the drag asks of the text what it asks with no A press.
   const dragging = Boolean(applied.w || applied.h)
   const sideways = Boolean(applied.w && !applied.h)
+  const autoFontUndragged = fontPx - appliedOffset
   const startRoom = dragging ? rules.offsetHeight : autoRoom
+  let autoRoomHeight = startRoom
+  if (dragging && appliedOffset !== 0) {
+    rules.style.fontSize = `${autoFontUndragged}px`
+    autoRoomHeight = rules.offsetHeight
+    rules.style.fontSize = `${fontPx}px`
+  }
   const sized = draggedPane({ width, room: startRoom, box: applied, scale })
   // The floor holds the pane taller than a stored shrink asks once a smaller font (the small A) has shortened the fitted pane the shrink is taken from; the column moves only by what the pane gave up, or it ends below the window's bottom.
   const held = Math.max(0, Math.round((sized.room - startRoom) * scale - applied.h))
@@ -155,7 +188,14 @@ function fitRulesPane ({ rules, container, controls, getStyle, viewport, pageTop
   setPaneWidth(rules, sized.width, natural)
   let shown = { fontPx, fontOffsetPx: appliedOffset }
   if (dragging) {
-    const dragged = fitRulesFont(rules, sized.room, ownPx, fontOffsetPx)
+    // The size the dragged box calls for, with the picked offset on it: the box's height is that of the automatic size, so the text changes by what the box itself asks, as with no A press.
+    const autoDraggedRoom = draggedPane({ width, room: autoRoomHeight, box: applied, scale }).room
+    const heldMaxHeight = rules.style.maxHeight
+    rules.style.maxHeight = `${autoDraggedRoom}px`
+    const autoFontDragged = fitRulesFont(rules, autoDraggedRoom, ownPx, 0).fontPx
+    rules.style.maxHeight = heldMaxHeight
+    const draggedPx = offsetFontPx(autoFontDragged, fontOffsetPx, ownPx)
+    const dragged = { fontPx: draggedPx, fontOffsetPx: draggedPx - autoFontDragged }
     // The text may shrink to the held height, never grow into it.
     if (!sideways || dragged.fontPx <= fontPx) shown = dragged
   }

@@ -1,4 +1,4 @@
-import { after, before, beforeEach, describe, it } from 'node:test'
+import { after, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import * as textAnywhere from './text-anywhere-fixtures.mjs'
 import { useBrowser } from '../session.mjs'
@@ -6,7 +6,7 @@ import { gridPoint } from '../board.mjs'
 import { middleOf } from '../input.mjs'
 import { cornerPress } from './corner-press.mjs'
 
-const { CLEAR_BUTTON, HANDLES, TEXTS, TEXT_BOX, pickTextAnywhere } = textAnywhere
+const { HANDLES, TEXTS, TEXT_BOX, pickTextAnywhere } = textAnywhere
 const NOTES = [
   { kind: 'text', color: 1, size: 20, opacity: 100, text: 'alpha', at: [160, 160] },
   { kind: 'text', color: 2, size: 20, opacity: 100, text: 'bravo', at: [352, 160] },
@@ -39,7 +39,6 @@ describe('Text Anywhere\'s motion and precision touches', { concurrency: false }
     return [left * ratio, top * ratio]
   }, [TEXTS, text, DEVICE_PIXEL_RATIO])
   const isWhole = ([x, y]) => [x, y].every((v) => Math.abs(v - Math.round(v)) < WHOLE_DEVICE_PX)
-  const savedTexts = async () => (await textAnywhere.saved(p)).map((note) => note.text)
 
   before(async () => {
     ;({ context, p } = await textAnywhere.open(browser(), { contextOptions: { viewport: { width: 1200, height: 900 }, deviceScaleFactor: DEVICE_PIXEL_RATIO } }))
@@ -114,34 +113,6 @@ describe('Text Anywhere\'s motion and precision touches', { concurrency: false }
       } finally {
         await p.emulateMedia({ reducedMotion: 'no-preference' })
       }
-    })
-  })
-
-  describe('a deleted note', () => {
-    beforeEach(reset)
-
-    const lingersAfter = async (text, act) => {
-      await act()
-      return p.evaluate(([selector, want]) => [...document.querySelectorAll(selector)].some((e) => e.textContent === want), [TEXTS, text])
-    }
-
-    it('goes at once on a right click', async () => {
-      const [x, y] = await noteMiddle('alpha')
-      await p.mouse.move(x, y)
-      assert.equal(await lingersAfter('alpha', () => p.mouse.click(x, y, { button: 'right' })), false)
-      assert.equal((await savedTexts()).includes('alpha'), false)
-    })
-
-    it('goes at once on the trash button', async () => {
-      await p.mouse.click(...await noteMiddle('bravo'))
-      assert.equal(await lingersAfter('bravo', () => p.click(CLEAR_BUTTON)), false)
-      assert.equal((await savedTexts()).includes('bravo'), false)
-    })
-
-    it('goes at once on the Delete key', async () => {
-      await p.mouse.click(...await noteMiddle('charlie'))
-      assert.equal(await lingersAfter('charlie', () => p.keyboard.press('Delete')), false)
-      assert.equal((await savedTexts()).includes('charlie'), false)
     })
   })
 

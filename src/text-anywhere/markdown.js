@@ -1,15 +1,20 @@
 import { CHAR_WIDTH } from './constants.js'
-/** @import { Run } from './types.js' */
+/** @import { Run, Piece } from './types.js' */
 
+/** @type {('bold' | 'italic' | 'strike' | 'underline' | 'code')[]} */
 export const FLAGS = ['bold', 'italic', 'strike', 'underline', 'code']
 // Markers in the order they are tried, each with the flag it sets. `**` comes before `*` and `__` before `_`, so a double marker is never read as two single ones.
 const MARKERS = [['**', 'bold'], ['__', 'underline'], ['~~', 'strike'], ['*', 'italic'], ['_', 'italic']]
 // An underscore is not a word character here, so `___a___` opens `_` after the `__`.
+/** @param {string | undefined} char */
 const isWordChar = (char) => char !== undefined && /[^\W_]/.test(char)
+/** @param {string | undefined} char */
 const isSpace = (char) => char === undefined || /\s/.test(char)
 
 // A pair of backticks with nothing between is no span; `open` is the last backtick left without a partner.
+/** @param {string} line */
 function codeSpans (line) {
+  /** @type {[number, number][]} */
   const spans = []
   let at = line.indexOf('`')
   while (at !== -1) {
@@ -25,20 +30,37 @@ function codeSpans (line) {
 
 // One line of a note as runs of text, each `{ text }` with its FLAGS set where they apply. Inside inline code nothing else is read.
 // A marker opens only before a non-space and closes only after one, `_` only at a word's edge and never as half of a `__` that did not open, and a marker with no partner shows as typed.
+/**
+ * @param {string} line
+ * @returns {Run[]}
+ */
 function parseLine (line) {
+  /** @type {Map<string, { runs: Run[], end: number, closed: boolean }>} */
   const memo = new Map()
   const codeEnds = new Map(codeSpans(line).spans)
+  /**
+   * @param {Run[]} runs
+   * @param {Run} run
+   */
   const add = (runs, run) => {
     const last = runs[runs.length - 1]
     if (last && FLAGS.every((flag) => Boolean(last[flag]) === Boolean(run[flag]))) last.text += run.text
     else runs.push({ ...run })
   }
   // The runs from `at` up to the marker that closes `stop`, or to the end when `stop` is empty; `closed` says whether it was found.
+  /**
+   * @param {number} at
+   * @param {string} stop
+   * @returns {{ runs: Run[], end: number, closed: boolean }}
+   */
   function read (at, stop) {
     const key = `${stop}@${at}`
-    if (memo.has(key)) return memo.get(key)
+    const known = memo.get(key)
+    if (known) return known
+    /** @type {Run[]} */
     const runs = []
     let i = at
+    /** @type {{ runs: Run[], end: number, closed: boolean } | null} */
     let result = null
     while (i < line.length && !result) {
       const codeEnd = codeEnds.get(i)
@@ -73,10 +95,20 @@ const NUMBER_MARK = new RegExp(`^${INDENT}(\\d+\\.) `)
 const CHECK_MARK = new RegExp(`^${INDENT}([-*] )?\\[([ xX]?)\\](?: |$)`)
 const HEADER_MARK = /^(#{1,3}) /
 const SUBTEXT_MARK = '-# '
+/** @param {string} state */
 const isTicked = (state) => /x/i.test(state)
+/**
+ * @param {string | undefined} indent
+ * @param {Run} mark
+ * @returns {Run}
+ */
 const listMark = (indent, mark) => ({ ...mark, bullet: true, ...(indent && { level: indent.length / INDENT_SPACES }) })
 // A list line's first run is its marker, `{ text: '•', bullet: true }`, with `level` when nested. A numbered item's marker is its number as typed, with `numbered: true`.
 // A checklist line takes the bullet's place with `{ text: '☐' | '☑', bullet: true, checked }`. A header line's first run is `{ text: '', header: 1 | 2 | 3 }`, a subtext line's `{ text: '', subtext: true }`.
+/**
+ * @param {string} line
+ * @returns {Run[]}
+ */
 function parseBlock (line) {
   const check = CHECK_MARK.exec(line)
   if (check) {
@@ -94,6 +126,7 @@ function parseBlock (line) {
 
 const FENCE_OPEN = /^```[^\s`]*[ \t]*$/
 const FENCE_CLOSE = /^```[ \t]*$/
+/** @param {string[]} lines */
 function lineKinds (lines) {
   let fenced = false
   return lines.map((line) => {
@@ -106,6 +139,11 @@ function lineKinds (lines) {
 }
 
 // Whether the character at index `at` of `text` is code: in a block or in inline code. While `typing`, text after a backtick with no partner yet counts too, since the typist is mid-span.
+/**
+ * @param {string} text
+ * @param {number} at
+ * @param {boolean} typing
+ */
 function inCode (text, at, typing) {
   const lineStart = at === 0 ? 0 : text.lastIndexOf('\n', at - 1) + 1
   const lines = text.slice(0, at).split('\n')
@@ -125,6 +163,7 @@ export function toggledCheck (text, index) {
 }
 
 // Symbols typed as ASCII. `sum` is a word of its own, so "summary" stays.
+/** @type {Record<string, string>} */
 const SYMBOLS = { '->': '→', '<-': '←', '!=': '≠', '<=': '≤', '>=': '≥', sum: 'Σ' }
 const SYMBOL_PATTERN = /->|<-|!=|<=|>=|\bsum\b/g
 // A note that ends in the word `sum` has no character typed after it to complete it, so closing the note does.
@@ -149,15 +188,20 @@ export function symbolJustTyped (text, caret) {
   return null
 }
 
+/** @param {Run[]} runs */
 const isBullet = (runs) => Boolean(runs[0]?.bullet)
 const BULLET_INDENT_EM = 1.2
 const NUMBER_DIGIT_EM = 0.5
 const HEADER_SCALES = [1.5, 1.25, 1.1]
 const SUBTEXT_SCALE = 0.8
 export const SUBTEXT_OPACITY = 0.6
+/** @param {Run} mark */
 export const levelIndentEm = (mark) => (mark.level ?? 0) * BULLET_INDENT_EM
+/** @param {Run} mark */
 export const markerIndentEm = (mark) => BULLET_INDENT_EM + (mark.numbered ? Math.max(0, mark.text.length - 2) * NUMBER_DIGIT_EM : 0)
+/** @param {Run[]} runs */
 const isSizedLine = (runs) => Boolean(runs[0]?.header || runs[0]?.subtext)
+/** @param {Run[]} runs */
 export const lineScale = (runs) => runs[0]?.header ? HEADER_SCALES[runs[0].header - 1] : runs[0]?.subtext ? SUBTEXT_SCALE : 1
 
 /**
@@ -171,22 +215,30 @@ export function parseMarkdown (text) {
 }
 
 // Each text parsed once: a redraw, a move or a recolor reads a note's runs again without parsing it again.
+/** @type {Map<string, Run[][]>} */
 export const parsedTexts = new Map()
+/** @param {string} text */
 export function parsedText (text) {
   if (!parsedTexts.has(text)) parsedTexts.set(text, parseMarkdown(text))
-  return parsedTexts.get(text)
+  return /** @type {Run[][]} */ (parsedTexts.get(text))
 }
 
+/** @param {Run[]} runs */
 const shownLength = (runs) => runs.reduce((sum, run) => sum + run.text.length, 0)
 
+/** @param {Run[]} runs */
 export function lineChars (runs) {
   const markerChars = isBullet(runs) ? (levelIndentEm(runs[0]) + markerIndentEm(runs[0])) / CHAR_WIDTH - runs[0].text.length : 0
   return (shownLength(runs) + markerChars) * lineScale(runs)
 }
 
+/** @param {Run[]} runs */
 const isFence = (runs) => Boolean(runs[0]?.fence)
 
-/** @param {Run[][]} lines */
+/**
+ * @param {Run[][]} lines
+ * @returns {Piece[]}
+ */
 export function pieceKinds (lines) {
   const pieces = []
   for (let i = 0; i < lines.length; i++) {

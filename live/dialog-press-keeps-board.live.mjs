@@ -8,7 +8,7 @@ import { restingMiddle } from './input.mjs'
 import { gotoPuzzle, newPage, PICTURE_CONTEXT } from './page.mjs'
 import { penEntries } from './pen.mjs'
 import { loadInPlace, puzzleData, puzzleIdFor } from './puzzles.mjs'
-import { COLOR_BY_DIGIT_BUTTON, GRID_LABELS_BUTTON, GRID_LABELS_MENU, scriptRecord, settingsScript, SETTINGS_SCRIPTS } from './scripts.mjs'
+import { AUTO_COLOR_CELLS_BUTTON, GRID_LABELS_BUTTON, GRID_LABELS_MENU, scriptRecord, settingsScript, SETTINGS_SCRIPTS } from './scripts.mjs'
 import { installAtIdle, openWith, useBrowser } from './session.mjs'
 import { dialogButton, openSettings } from './settings.mjs'
 import { settle } from './settle.mjs'
@@ -33,7 +33,7 @@ const openMenuOf = (button) => (p) => p.click(button, { button: 'right' })
 const OPENERS = {
   'pen-tool-extras.user.js': { what: 'settings button, in the pen tool', prepare: (p) => pickTool(p, 'pen'), button: '.pen-tool-extras-settings' },
   'text-anywhere.user.js': { what: 'settings button, in the text tool', prepare: (p) => pickTool(p, 'textanywhere'), button: '.text-anywhere-settings' },
-  'auto-color-cells.user.js': { what: 'menu row', prepare: openMenuOf(COLOR_BY_DIGIT_BUTTON), button: '#color-by-digit-menu [data-act="edit"]' },
+  'auto-color-cells.user.js': { what: 'menu row', prepare: openMenuOf(AUTO_COLOR_CELLS_BUTTON), button: '#color-by-digit-menu [data-act="edit"]' },
   'adjustable-grid-labels.user.js': { what: 'menu row', prepare: openMenuOf(GRID_LABELS_BUTTON), button: `${GRID_LABELS_MENU} .adjustable-grid-labels-more` }
 }
 

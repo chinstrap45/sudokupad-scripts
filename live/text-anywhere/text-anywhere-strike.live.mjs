@@ -53,6 +53,7 @@ describe('Text Anywhere\'s struck text under the halo', { concurrency: false }, 
         await reload()
         inks[outline] = await inkOf('HEXAM')
       }
+      assert.deepEqual(await p.locator(STRIKE_PIECES).allTextContents(), ['HEXAM'], 'the word is struck through')
       assert.ok(inks.none > 200, `the letters are drawn: ${JSON.stringify(inks)}`)
       for (const outline of ['thin', 'medium']) assert.ok(inks[outline] >= inks.none * (1 - LOSS_MAX), `${outline} halo covers the letters: ${JSON.stringify(inks)}`)
     })

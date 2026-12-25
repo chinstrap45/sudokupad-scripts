@@ -7,7 +7,7 @@ import { cellCentre, finishNote, gridPoint, undoAll } from '../board.mjs'
 import { goToPenPage, openPenTool, PAGE_BUTTON, PAGE_THREE } from '../pen.mjs'
 import { holdUntil, middleOf, setInputValue } from '../input.mjs'
 import { actButton, animationsDone, closeDialogWith, dialogButton, paste, STATUS } from '../settings.mjs'
-import { closeExtrasEditorWith, COLOR_BY_DIGIT_DIALOG, EXTRAS_EDITOR, GRID_LABELS_BUTTON, GRID_LABELS_MENU, openExtrasEditor, SETTINGS_SCRIPTS, settingsScript } from '../scripts.mjs'
+import { closeExtrasEditorWith, AUTO_COLOR_CELLS_DIALOG, EXTRAS_EDITOR, GRID_LABELS_BUTTON, GRID_LABELS_MENU, openExtrasEditor, SETTINGS_SCRIPTS, settingsScript } from '../scripts.mjs'
 import { CORNER, FONT_BUTTON, isGrayed, MAX_HEIGHT_INPUT, MAX_WIDTH_INPUT, REFUSAL, RULES_PANE } from '../auto-rules-resizer/auto-rules-resizer-fixtures.mjs'
 import { HOLD_WAIT_MS } from '../pen-tool-extras/pen-tool-extras-fixtures.mjs'
 import { BACKGROUND_BUTTON, BOX_CUSTOM_INPUT, BOX_PICKS, CHECK_BOXES, CLEAR_BUTTON, DIALOG, HANDLES, HIDE_BUTTON, KEYPAD, PICKER_BOX, OPACITY_SLIDER as NOTE_OPACITY_SLIDER, SELECTED, SETTINGS_BUTTON, SETTINGS_EDITOR, SIZE_SLIDER as NOTE_SIZE_SLIDER, pickTextAnywhere, TEXT_BOX, TEXTS, tool as noteTool } from '../text-anywhere/text-anywhere-fixtures.mjs'
@@ -172,7 +172,7 @@ async function editProfiles (p, edits, save, fromMenu) {
     await p.locator(PROFILE_EDITOR).waitFor({ state: 'visible' })
     await animationsDone(p.locator(PROFILE_EDITOR))
   } else {
-    await COLOR_BY_DIGIT_DIALOG.open(p)
+    await AUTO_COLOR_CELLS_DIALOG.open(p)
   }
   await makeProfileEdits(p, edits)
   await closeDialogWith(p, save ? 'Save' : 'Cancel', PROFILE_EDITOR)

@@ -1,4 +1,4 @@
-// Takes the site's pictures of UI Tweaks (#1516, #1952): its options dialog, cut into four. The whole dialog is too small to read at the size
+// Takes the site's pictures of UI Tweaks (#1516, #1952): its options dialog, cut into three. The whole dialog is too small to read at the size
 // the page shows a picture (24rem tall), so each piece is shown at about its own pixels. Mascot hidden.
 // Run from the repo root: node docs/research/ui-tweaks/ui-tweaks-screenshot.mjs
 import { chromium } from 'playwright'
@@ -10,10 +10,9 @@ import { LEAD_SCALE, writePicture } from '../site/lead-picture.mjs'
 
 // Each picture: its file, then its left, top, width and height in the dialog's own pixels (DIALOG_SIZE below).
 const PICTURES = [
-  ['ui-tweaks.png', 16, 72, 396, 420],
-  ['ui-tweaks-board-text.png', 436, 72, 446, 480],
-  ['ui-tweaks-minimap.png', 16, 494, 396, 244],
-  ['ui-tweaks-color-pages.png', 436, 488, 446, 104]
+  ['ui-tweaks.png', 16, 72, 396, 300],
+  ['ui-tweaks-board-text.png', 436, 72, 446, 394],
+  ['ui-tweaks-color-pages.png', 436, 472, 446, 92]
 ]
 
 const browser = await chromium.launch()
@@ -23,7 +22,7 @@ await p.addStyleTag({ content: '#svenpeek { display: none !important }' })
 await p.addScriptTag({ content: readFileSync(new URL('../../../ui-tweaks.user.js', import.meta.url), 'utf8') })
 await openScriptDialog(p, 'UI Tweaks', UI_TWEAKS_DIALOG)
 await p.mouse.move(0, 0)
-const DIALOG_SIZE = [902, 860]
+const DIALOG_SIZE = [902, 686]
 const dialog = await p.locator(UI_TWEAKS_DIALOG).locator('xpath=ancestor-or-self::*[contains(concat(" ", @class, " "), " dialog ")][1]').screenshot()
 // The crops above are measured on this size: a dialog of another size would be cut in the wrong places.
 const [shotWidth, shotHeight] = [dialog.readUInt32BE(16), dialog.readUInt32BE(20)]

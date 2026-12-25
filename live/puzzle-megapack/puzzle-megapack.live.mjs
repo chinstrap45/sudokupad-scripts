@@ -4,9 +4,8 @@ import assert from 'node:assert/strict'
 import { pickTool } from '../board.mjs'
 import { closeRouted } from '../cache.mjs'
 import { captureConsoleErrors, PICTURE_CONTEXT } from '../page.mjs'
-import { SCRIPTS, seedColorByDigitOn } from '../scripts.mjs'
-import { readFileSync } from 'node:fs'
-import { addPage, GM_PREFIX, openFresh, openWith, publishedSource, reloadWith, scriptSource, useBrowser, withGmStorage } from '../session.mjs'
+import { SCRIPTS, seedAutoColorCellsOn } from '../scripts.mjs'
+import { addPage, GM_PREFIX, MEGAPACK, openFresh, openWith, publishedSource, reloadWith, scriptSource, useBrowser, withGmStorage } from '../session.mjs'
 import { IDLE_ATTRIBUTE, NOTE_KEY, PARTS_ATTRIBUTE, RUNNING_ATTRIBUTE } from '../../lib/separate-copy.js'
 import { LOCAL_DATA_KEY as DARK_PAGE_COLOR_KEY } from '../../src/dark-page/page-color.js'
 import { OLD_COPIES_KEY } from '../../src/puzzle-megapack/copies.js'
@@ -16,7 +15,6 @@ import { SWITCHES_KEY } from '../../src/puzzle-megapack/switches.js'
 import { ANSWERED_KEY, CHOSEN_KEY } from '../../src/puzzle-megapack/first-run.js'
 
 const browser = useBrowser()
-const MEGAPACK = { code: readFileSync(new URL('../../puzzle-megapack.user.js', import.meta.url), 'utf8') }
 const MEGAPACK_NAME = "ChinStrap's Puzzle Megapack"
 const DIALOG = '#megapack-dialog'
 // Auto Color Cells keeps the id it had before its rename.
@@ -27,7 +25,7 @@ const ALL = SCRIPTS.map(idOf)
 const seedSwitches = (switches) => async (p, errors) => {
   captureConsoleErrors(p, errors)
   // Auto Color Cells is seeded On only where its own representative action is not what the test runs.
-  if (switches === ALL) await seedColorByDigitOn(p)
+  if (switches === ALL) await seedAutoColorCellsOn(p)
   if (switches !== null) await plant(p, GM_PREFIX + SWITCHES_KEY, JSON.stringify(Object.fromEntries(switches.map((id) => [id, true]))))
 }
 const openMegapack = (switches, code = MEGAPACK) => openWith(browser(), [code], { seed: seedSwitches(switches) })
@@ -469,6 +467,14 @@ describe('the first run', () => {
       assert.equal(await p.locator(WELCOME).count(), 0, 'the button takes the bar away')
       assert.equal(await answered(p), true)
     }
+  }))
+
+  it('a SudokuPad dialog hides the bar while it is open', () => inLoads([{ scripts: [MEGAPACK] }], async (p) => {
+    await bar(p)
+    await openSettings(p)
+    assert.equal(await p.locator(WELCOME).isVisible(), false, 'under the settings dialog')
+    await p.keyboard.press('Escape')
+    await p.locator(WELCOME).waitFor({ state: 'visible' })
   }))
 
   it('answered by its × it stays away on the next load', () => inLoads([{ scripts: [MEGAPACK] }, { scripts: [MEGAPACK] }], async (p, index) => {

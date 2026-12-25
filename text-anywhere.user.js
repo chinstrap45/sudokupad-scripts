@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Text Anywhere
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.46.219
+// @version      0.46.236
 // @author       ChinStrap
 // @description  Type notes on the board or beside it, such as cage sums. Each puzzle keeps its own notes.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/text-anywhere.html
@@ -127,7 +127,9 @@ var __exports = (() => {
     lockedAxis: () => lockedAxis,
     lookTarget: () => lookTarget,
     newNoteWidth: () => newNoteWidth,
+    nextNoteStep: () => nextNoteStep,
     nextNoteWidth: () => nextNoteWidth,
+    nextWidthRange: () => nextWidthRange,
     noteAtPoint: () => noteAtPoint,
     noteBackdrop: () => noteBackdrop,
     noteBox: () => noteBox,
@@ -188,8 +190,31 @@ var __exports = (() => {
     unapplyChange: () => unapplyChange,
     viewShift: () => viewShift,
     wantsTextTool: () => wantsTextTool,
+    widthRange: () => widthRange,
     withNewKeys: () => withNewKeys
   });
+
+  // lib/basics.js
+  var isPlainObject = (value) => Boolean(value) && typeof value === "object" && !Array.isArray(value);
+  var rem = (value) => Math.round(value * 100) / 100;
+  var typedIntoField = (event) => Boolean(event.target && event.target.closest && event.target.closest("input, textarea, select, [contenteditable]"));
+  var hasChord = (event) => Boolean(event.ctrlKey || event.altKey || event.metaKey);
+  var escapeHtml = (text) => String(text).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+  var PRIMARY_BUTTON = 0;
+  var SECONDARY_BUTTON = 2;
+  var PRIMARY_HELD = 1;
+  var SECONDARY_HELD = 2;
+  var DIALOG_PURPLE = "#6b3fa0";
+  var MIN_TARGET_PX = 24;
+  function writeStyle(id, css, doc = document) {
+    let style = doc.getElementById(id);
+    if (!style) {
+      style = doc.createElement("style");
+      style.id = id;
+      doc.head.appendChild(style);
+    }
+    if (style.textContent !== css) style.textContent = css;
+  }
 
   // lib/separate-copy.js
   var NOTE_KEY = "puzzle-megapack-parts";
@@ -260,11 +285,24 @@ var __exports = (() => {
   function inBrowser(start) {
     if (typeof document !== "undefined") start();
   }
-  function onSudokuPad(start) {
+  var NO_SNOW_STYLE_ID = "sudokupad-scripts-no-snow";
+  function turnSnowOff() {
+    try {
+      writeStyle(NO_SNOW_STYLE_ID, "#seasonal-snowtoggle { display: none !important; }");
+      Framework.features?.seasonal?.removeSnow();
+    } catch (error) {
+      console.warn("sudokupad-scripts: snow not turned off because SudokuPad changed:", error);
+    }
+  }
+  function onSudokuPad(start, { keepSnow = false } = {}) {
+    const begin = () => {
+      if (!keepSnow) turnSnowOff();
+      return start();
+    };
     inBrowser(() => {
-      if (typeof Framework !== "undefined") return start();
+      if (typeof Framework !== "undefined") return begin();
       document.addEventListener("DOMContentLoaded", () => {
-        if (typeof Framework !== "undefined") start();
+        if (typeof Framework !== "undefined") begin();
       }, { once: true });
     });
   }
@@ -546,12 +584,16 @@ ${stack}`;
         run(fn, fallback = () => {
         }) {
           if (feature.off) return fallback();
-          try {
-            return fn();
-          } catch (error) {
+          const failed = (error) => {
             if (storeFailures.has(error)) throw error;
             feature.skip(error);
             return fallback();
+          };
+          try {
+            const result = fn();
+            return typeof result?.then === "function" ? result.then(void 0, failed) : result;
+          } catch (error) {
+            return failed(error);
           }
         },
         bind(handler, fallback) {
@@ -573,7 +615,8 @@ ${stack}`;
         // that sends nothing (`stock.sudokupad(fn, false)`) leaves the original to run.
         wrap(owner, method, body) {
           const original = owner[method];
-          owner[method] = function(...args) {
+          owner[method] = /** @param {any[]} args SudokuPad's own arguments, passed on whole */
+          function(...args) {
             if (feature.off) return original.apply(this, args);
             let reached = false;
             let result;
@@ -682,28 +725,6 @@ ${stack}`;
     return { features: guarded, get off() {
       return reasons.map((reason) => reason.label);
     }, offNote, onOff, probe, start, catchStartup, storeFor, dialogsFor };
-  }
-
-  // lib/basics.js
-  var isPlainObject = (value) => Boolean(value) && typeof value === "object" && !Array.isArray(value);
-  var rem = (value) => Math.round(value * 100) / 100;
-  var typedIntoField = (event) => Boolean(event.target && event.target.closest && event.target.closest("input, textarea, select, [contenteditable]"));
-  var hasChord = (event) => Boolean(event.ctrlKey || event.altKey || event.metaKey);
-  var escapeHtml = (text) => String(text).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
-  var PRIMARY_BUTTON = 0;
-  var SECONDARY_BUTTON = 2;
-  var PRIMARY_HELD = 1;
-  var SECONDARY_HELD = 2;
-  var DIALOG_PURPLE = "#6b3fa0";
-  var MIN_TARGET_PX = 24;
-  function writeStyle(id, css, doc = document) {
-    let style = doc.getElementById(id);
-    if (!style) {
-      style = doc.createElement("style");
-      style.id = id;
-      doc.head.appendChild(style);
-    }
-    if (style.textContent !== css) style.textContent = css;
   }
 
   // lib/press-end.js
@@ -946,6 +967,7 @@ ${stack}`;
     AutoRulesResizer_: "Auto Rules Resizer",
     ColorByDigit_: "Auto Color Cells",
     DarkPage_: "Dark Page",
+    LargePuzzleTools_: "Large Puzzle Tools",
     PenColor_: "Pen Tool Extras",
     EdgeMarks_: "Pen Tool Extras",
     TextAnywhere_: "Text Anywhere",
@@ -1723,7 +1745,8 @@ ${stack}`;
     };
     function read(at, stop) {
       const key = `${stop}@${at}`;
-      if (memo.has(key)) return memo.get(key);
+      const known = memo.get(key);
+      if (known) return known;
       const runs = [];
       let i = at;
       let result = null;
@@ -1829,7 +1852,10 @@ ${stack}`;
   var parsedTexts = /* @__PURE__ */ new Map();
   function parsedText(text) {
     if (!parsedTexts.has(text)) parsedTexts.set(text, parseMarkdown(text));
-    return parsedTexts.get(text);
+    return (
+      /** @type {Run[][]} */
+      parsedTexts.get(text)
+    );
   }
   var shownLength = (runs) => runs.reduce((sum, run) => sum + run.text.length, 0);
   function lineChars(runs) {
@@ -2148,7 +2174,7 @@ ${stack}`;
       return `${em(reach * Math.cos(angle))}em ${em(reach * Math.sin(angle))}em 0 ${color}`;
     }).join(", ");
   }
-  var noteBackdrop = (middle, board) => inBox(middle, board) ? PAGE_BACKGROUND : MARGIN_COLOR;
+  var noteBackdrop = (middle, lit) => inBox(middle, lit) ? PAGE_BACKGROUND : MARGIN_COLOR;
   var MIN_CONTRAST = 4.5;
   function readableShade(own, behind) {
     const [ink, ground] = [own, behind].map(parseColor);
@@ -2188,7 +2214,7 @@ ${stack}`;
   var readBoxColor = (saved) => Object.hasOwn(BOX_PRESETS, saved) ? saved : savedHex(saved) ?? DEFAULT_BOX_COLOR;
   var boxChoice = (setting) => Object.hasOwn(BOX_PRESETS, setting) ? setting : BOX_CUSTOM;
   var BOX_FILLS = {
-    page: (noteColor, backdrop) => backdrop,
+    page: (_noteColor, backdrop) => backdrop,
     white: () => BOX_WHITE,
     yellow: () => BOX_YELLOW,
     tint: (noteColor) => `color-mix(in srgb, ${noteColor} ${BOX_TINT_PERCENT}%, ${PAGE_BACKGROUND})`
@@ -2229,16 +2255,36 @@ ${stack}`;
   var TEXT_SIZE_PER_WIDTH = 2;
   var TEXT_SIZE_BASE = 8;
   var textSizeFor = (width) => TEXT_SIZE_PER_WIDTH * width + TEXT_SIZE_BASE;
-  var sizeStep = (width, direction) => steppedSlider(WIDTH_RANGE, width, direction);
   var REFERENCE_GRID = 9;
-  var gridScaledWidth = (width, ratio) => {
-    const stepped = Math.round(widthFor(textSizeFor(width) * ratio) / WIDTH_STEP) * WIDTH_STEP;
-    return Math.min(MAX_WIDTH, Math.max(MIN_WIDTH, stepped));
-  };
   var gridRatio = (gridSize) => (gridSize > 0 ? gridSize : REFERENCE_GRID) / REFERENCE_GRID;
-  var newNoteWidth = (width, gridSize) => gridScaledWidth(width, gridRatio(gridSize));
-  var nextNoteWidth = (noteWidth, gridSize) => gridScaledWidth(noteWidth, 1 / gridRatio(gridSize));
-  var steppedNote = (note, direction) => ({ ...note, size: textSizeFor(sizeStep(widthFor(note.size), direction)) });
+  function widthRange(gridSize) {
+    const ratio = gridRatio(gridSize);
+    const wholeSize = (size) => Math.floor(size * ratio + 1e-9);
+    return {
+      min: ratio < 1 ? widthFor(wholeSize(textSizeFor(MIN_WIDTH))) : MIN_WIDTH,
+      max: ratio > 1 ? widthFor(wholeSize(textSizeFor(MAX_WIDTH))) : MAX_WIDTH,
+      step: WIDTH_STEP
+    };
+  }
+  var sizeStep = (width, direction, gridSize = REFERENCE_GRID) => steppedSlider(widthRange(gridSize), width, direction);
+  var snapped = ({ min, max, step }, width) => Math.min(max, Math.max(min, min + Math.round((width - min) / step) * step));
+  var gridScaledWidth = (width, ratio, gridSize) => snapped(widthRange(gridSize), widthFor(textSizeFor(width) * ratio));
+  var newNoteWidth = (width, gridSize) => gridScaledWidth(width, gridRatio(gridSize), gridSize);
+  var nextNoteWidth = (noteWidth, gridSize) => gridScaledWidth(noteWidth, 1 / gridRatio(gridSize), REFERENCE_GRID);
+  function nextWidthRange(gridSize) {
+    const { min, max, step } = widthRange(gridSize);
+    return { min: Math.max(min, newNoteWidth(MIN_WIDTH, gridSize)), max: Math.min(max, newNoteWidth(MAX_WIDTH, gridSize)), step };
+  }
+  function nextNoteStep(width, direction, gridSize) {
+    const range = nextWidthRange(gridSize);
+    const shown = (value) => Math.min(range.max, Math.max(range.min, newNoteWidth(nextNoteWidth(value, gridSize), gridSize)));
+    const from = shown(width);
+    for (let next = width + direction * range.step; next >= range.min - range.step && next <= range.max + range.step; next += direction * range.step) {
+      if (shown(next) !== from) return shown(next);
+    }
+    return from;
+  }
+  var steppedNote = (note, direction, gridSize) => ({ ...note, size: textSizeFor(sizeStep(widthFor(note.size), direction, gridSize)) });
   var widthFor = (size) => (size - TEXT_SIZE_BASE) / TEXT_SIZE_PER_WIDTH;
   var noteOpacityPercent = (note) => note.opacity ?? DEFAULT_OPACITY;
   var noteOpacity = (note) => noteOpacityPercent(note) / 100;
@@ -2282,7 +2328,13 @@ ${stack}`;
   };
   var NOTE_PRESETS = [PEN_PRESET, ...PAGE_PRESETS, SUDOKUPAD_PRESET];
   var copiedPenColors = (readPen) => Object.fromEntries(PEN_COLOR_NUMBERS.map((n) => [n, hexColor(readPen(n)) ?? SUDOKUPAD_PEN_COLORS[n]]));
-  var penColorSet = (readPen) => ({ colors: copiedPenColors(readPen), preset: PEN_PRESET, missing: [], fromPreset: null });
+  var penColorSet = (readPen) => ({ colors: copiedPenColors(readPen), preset: PEN_PRESET, missing: (
+    /** @type {number[]} */
+    []
+  ), fromPreset: (
+    /** @type {string | null} */
+    null
+  ) });
   var readNoteColorSet = (saved) => savedColorSet(saved, NOTE_PRESETS);
   var dialogPalette = (presetsOff) => presetsOff ? { pages: [], note: "" } : readPalettePages(SCRIPT_ID);
   var presetOptions = (pageCount) => [PEN_PRESET, ...paletteOptions(pageCount)];
@@ -2304,8 +2356,14 @@ ${stack}`;
     if (sameValue(value, row.fallback) && store.getData(oldKey(row.key)) !== null) store.setData(row.key, value);
     else saveRow(store, row, value);
   }
-  var readLooks = (store, looks = LOOKS) => readTable(looks, store);
-  var dialogDefaults = () => tableDefaults(LOOKS);
+  var readLooks = (store, looks = LOOKS) => (
+    /** @type {import('./types.js').NoteLooks} */
+    readTable(looks, store)
+  );
+  var dialogDefaults = () => (
+    /** @type {import('./types.js').NoteLooks} */
+    tableDefaults(LOOKS)
+  );
   var READERS = { [COLORS_KEY]: (data) => pastedColorSet(data, NOTE_PRESETS), ...pasteReaders(LOOKS) };
   var copiedSettings = (store, looks = LOOKS) => copiedSettingsWithColors(looks, store, COLORS_KEY, NOTE_PRESETS);
 
@@ -2477,7 +2535,10 @@ ${stack}`;
       positions = [];
       for (let i = 0; i < stack.length; i++) if (isUndoMark(stack[i], pen)) positions.push(i);
       length = stack.length;
-      if (changesStale) markChanges = positions.map(() => []);
+      if (changesStale) markChanges = positions.map(() => (
+        /** @type {UndoChange} */
+        []
+      ));
       changesStale = false;
       applied = Math.min(positions.length, markChanges.length);
       const restored = stack.length > 0 ? beforeRestart : null;
@@ -2539,6 +2600,14 @@ ${stack}`;
       items = loaded.slice();
       expected = null;
     }
+    const someState = (test) => {
+      let shown = startSet;
+      for (let j = 0; ; j++) {
+        if (test(shown)) return true;
+        if (j >= markChanges.length) return false;
+        shown = applyChange(shown, markChanges[j]);
+      }
+    };
     return {
       shown: () => items,
       rebuild,
@@ -2550,11 +2619,16 @@ ${stack}`;
       },
       rebuildDue: () => rebuildDue,
       // The change the next mark on the stack carries, and the notes it leaves: `notes` already hold it.
+      /**
+       * @param {Entry[]} notes
+       * @param {UndoChange} change
+       */
       expectMark(notes, change) {
         expected = change;
         items = notes.slice();
       },
       // An edit with no mark: what is shown becomes `notes`, and the starting set is what they were before every mark applied.
+      /** @param {Entry[]} notes */
       unmarkedEdit(notes) {
         endRestart();
         items = notes.slice();
@@ -2563,14 +2637,14 @@ ${stack}`;
         startSet = before;
       },
       // Whether `notes` are the starting set with the first j changes applied, for some j. Notes something else saved (an older Text Anywhere, a planted value) are not.
-      describes(notes) {
-        let shown = startSet;
-        for (let j = 0; ; j++) {
-          if (sameItems(shown, notes)) return true;
-          if (j >= markChanges.length) return false;
-          shown = applyChange(shown, markChanges[j]);
-        }
-      },
+      /** @param {Entry[]} notes */
+      describes: (notes) => someState((shown) => sameItems(shown, notes)),
+      // Whether `notes` are one of those states with one note added, removed or changed: the open note saved while it is typed in (`saveOpenNote`), which no mark describes yet.
+      /** @param {Entry[]} notes */
+      describesWithOneNoteEdit: (notes) => someState((shown) => oneNoteApart(shown, notes)),
+      // The same, against the notes shown now, which `rebuild` has made the state the stack is at.
+      /** @param {Entry[]} notes */
+      shownWithOneNoteEdit: (notes) => oneNoteApart(items, notes),
       // Restart empties SudokuPad's stack and the starting set. The changes stay, and what was shown waits for the Undo after Restart, which loads the old stack back.
       // A second Restart with no mark or edit since the first keeps what the first set aside: SudokuPad still holds the board from before the first, and the starting set
       // now is the empty one the first left.
@@ -2582,6 +2656,10 @@ ${stack}`;
       snapshot: () => ({ start: startSet.map(plainItem), changes: markChanges })
     };
   }
+  var oneNoteApart = (a, b) => {
+    const change = diffItems(a, b);
+    return change.length === 1 && change[0].removed.length <= 1 && change[0].added.length <= 1;
+  };
   var isSplice = (splice) => splice !== null && typeof splice === "object" && Number.isInteger(splice.at) && splice.at >= 0 && Array.isArray(splice.removed) && Array.isArray(splice.added);
   function readChanges(saved) {
     if (saved === null || saved === void 0) return null;
@@ -2620,7 +2698,7 @@ ${stack}`;
     if (store.getData(notesKey(key)) == null && store.getData(changesKey(key)) == null) store.setData(INDEX_KEY, readKeptIndex(store, NOTES_INDEX).filter((k) => k !== key));
   }
   function saveNotesTo(store, key, notes, kept = []) {
-    const entries = notes.concat(kept);
+    const entries = [...notes, ...kept];
     if (entries.length > 0) {
       saveIndexed(store, NOTES_INDEX, key, entries);
       return;
@@ -2654,15 +2732,16 @@ ${stack}`;
         report(`Text Anywhere could not remove the notes an earlier version kept for Restart: ${err.message}`);
       }
     }
-    function touchOpened(loaded) {
+    function touchOpened(loaded, puzzle) {
       if (loaded.notes.length + loaded.kept.length === 0) return;
       try {
-        if (store.getData(INDEX_KEY) !== null) moveIndexed(store, NOTES_INDEX, readKeptIndex(store, NOTES_INDEX), key);
+        if (store.getData(INDEX_KEY) !== null) moveIndexed(store, NOTES_INDEX, readKeptIndex(store, NOTES_INDEX), puzzle);
       } catch (err) {
         report(`Text Anywhere could not keep this puzzle's notes among the ${KEPT_PUZZLES} kept: ${err.message}`);
       }
     }
     return {
+      /** @param {string} puzzle */
       load(puzzle) {
         key = puzzle;
         dropLeftoverRestarted();
@@ -2671,9 +2750,10 @@ ${stack}`;
         savable = loaded.unreadable === void 0;
         if (!savable) report(UNSAVABLE_MESSAGE, `unsavable ${key}`);
         reportKept();
-        touchOpened(loaded);
+        touchOpened(loaded, puzzle);
         return loaded.notes;
       },
+      /** @param {TextNote[]} notes */
       save(notes) {
         if (key === null) return;
         reportKept();
@@ -2699,6 +2779,7 @@ ${stack}`;
           return null;
         }
       },
+      /** @param {{ start: unknown[], changes: UndoChange[] }} record */
       saveChanges(record) {
         if (key === null) return;
         try {
@@ -2728,6 +2809,7 @@ ${stack}`;
   function noteHold() {
     let held = null;
     return {
+      /** @param {TextNote[]} notes */
       start(notes) {
         held ??= notes.slice();
       },
@@ -2738,7 +2820,8 @@ ${stack}`;
       },
       drop() {
         held = null;
-      }
+      },
+      active: () => held !== null
     };
   }
   var notesAfterClose = (notes, index, note, text) => {
@@ -2789,6 +2872,13 @@ ${stack}`;
     });
   }
 
+  // lib/grid-labels-marks.js
+  var GRID_LABELS_GROUP_ID = "adjustable-grid-labels";
+  var GRID_LABELS_FRAME_ID = `${GRID_LABELS_GROUP_ID}-frame`;
+  var GRID_LABELS_CLASS_PREFIX = `${GRID_LABELS_GROUP_ID}-`;
+  var GRID_LABELS_BAND_CLASS = `${GRID_LABELS_CLASS_PREFIX}band`;
+  var GRID_LABELS_NAME_CLASS = `${GRID_LABELS_CLASS_PREFIX}name`;
+
   // src/text-anywhere/page.js
   var boardSvg = () => Framework.app.svgRenderer.getElem();
   var ABOVE_NOTES = `.dialog-overlay, #appmenu, [role="menu"], #${NOTICE_HOST_ID}`;
@@ -2826,12 +2916,18 @@ ${stack}`;
       return [p.x, p.y];
     };
     const { left, top, right, bottom } = svg.getBoundingClientRect();
-    return { box: { left, top, right, bottom }, toBoard: through(ctm.inverse()), toScreen: through(ctm), scale: ctm.a, matrix: [ctm.a, ctm.b, ctm.c, ctm.d, ctm.e, ctm.f] };
+    return { box: { left, top, right, bottom }, lit: litBox() ?? { left, top, right, bottom }, toBoard: through(ctm.inverse()), toScreen: through(ctm), scale: ctm.a, matrix: [ctm.a, ctm.b, ctm.c, ctm.d, ctm.e, ctm.f] };
+  }
+  function litBox() {
+    const frame = document.getElementById(GRID_LABELS_FRAME_ID);
+    if (!frame) return null;
+    const { left, top, right, bottom } = frame.getBoundingClientRect();
+    return { left, top, right, bottom };
   }
   function applyNoteStyle(element, style) {
     for (const [name, value] of Object.entries(style)) {
       if (name.startsWith("--")) element.style.setProperty(name, value);
-      else element.style[name] = value;
+      else Object.assign(element.style, { [name]: value });
     }
   }
   var NOTE_ELEMENT = /* @__PURE__ */ Symbol("note element");
@@ -3126,7 +3222,7 @@ ${stack}`;
       return color;
     };
     const forgetPenColors = () => penColors.clear();
-    const backdropOf = (note, map, offset = [0, 0]) => noteBackdrop(noteMiddle(note, map, state.look.outline).map((v, i) => v + offset[i]), map.box);
+    const backdropOf = (note, map, offset = [0, 0]) => noteBackdrop(noteMiddle(note, map, state.look.outline).map((v, i) => v + offset[i]), map.lit);
     function noteInk(note, backdrop) {
       const css = noteColorCss(note.color);
       if (backdrop !== MARGIN_COLOR) return css;
@@ -3141,7 +3237,7 @@ ${stack}`;
     function shadeKey() {
       const page = darkPageColor();
       if (!page) return "";
-      return JSON.stringify([page, state.colorSet?.colors ?? PEN_COLOR_NUMBERS.map(penColor)]);
+      return JSON.stringify([page, litBox(), state.colorSet?.colors ?? PEN_COLOR_NUMBERS.map(penColor)]);
     }
     function styleNote(element, note, map) {
       const backdrop = backdropOf(note, map);
@@ -3284,7 +3380,7 @@ ${stack}`;
 
   // src/text-anywhere/looks.js
   var SLIDER_LOOKS = {
-    [SIZE_SLIDER]: { name: "width", shown: "sizeShown", label: SIZE_LABEL, range: WIDTH_RANGE, read: readWidth, change: (value) => (note) => ({ ...note, size: textSizeFor(value) }) },
+    [SIZE_SLIDER]: { name: "width", shown: "sizeShown", label: SIZE_LABEL, range: WIDTH_RANGE, read: readWidth, fromPanel: (value) => sizeStep(value, 0, boardSize()), change: (value) => (note) => ({ ...note, size: textSizeFor(value) }) },
     [OPACITY_SLIDER]: { name: "opacity", shown: "opacityShown", label: OPACITY_LABEL, range: OPACITY_RANGE, read: readOpacity, change: (value) => (note) => ({ ...note, opacity: value }) }
   };
   function createLooks({ boardNotes, presets, savedData, state, parts }) {
@@ -3324,7 +3420,7 @@ ${stack}`;
     }
     function setLook(name, value) {
       const row = lookRow(name);
-      state.look[name] = value;
+      Object.assign(state.look, { [name]: value });
       saveLook(savedData, row, value);
       if (row.redraws) showBoxes();
       if (row.shows) parts.panel.showSliderRows();
@@ -3354,25 +3450,26 @@ ${stack}`;
     }
     const panelValues = () => {
       const notes = targetNotes();
-      return notes ? panelLooks(notes) : { color: state.color, width: state.look.width, opacity: state.look.opacity };
+      return notes ? panelLooks(notes) : { color: state.color, width: newNoteWidth(state.look.width, boardSize()), opacity: state.look.opacity };
     };
-    const setNextLook = (name, value) => setLook(name, name === "width" && targetNotes() ? readWidth(nextNoteWidth(value, boardSize())) : value);
+    const setNextLook = (name, value) => setLook(name, name === "width" ? readWidth(nextNoteWidth(value, boardSize())) : value);
     function slideLook(input) {
-      const { name, read, change } = SLIDER_LOOKS[input.id];
-      const value = read(Number(input.value));
+      const { name, read, fromPanel = read, change } = SLIDER_LOOKS[input.id];
+      const value = fromPanel(Number(input.value));
       applyLook(change(value), () => setNextLook(name, value), true);
     }
+    const panelRange = (id) => id === SIZE_SLIDER ? targetNotes() ? widthRange(boardSize()) : nextWidthRange(boardSize()) : OPACITY_RANGE;
     function stepSize(direction, steps = 1) {
       let next = panelValues().width;
-      for (let i = 0; i < steps; i++) next = sizeStep(next, direction);
+      for (let i = 0; i < steps; i++) next = targetNotes() ? sizeStep(next, direction, boardSize()) : nextNoteStep(next, direction, boardSize());
       const stepped = (note) => {
-        for (let i = 0; i < steps; i++) note = steppedNote(note, direction);
+        for (let i = 0; i < steps; i++) note = steppedNote(note, direction, boardSize());
         return note;
       };
-      applyLook(stepped, () => setNextLook("width", readWidth(next)), true);
+      applyLook(stepped, () => setNextLook("width", next), true);
       parts.panel.showPanelValues();
     }
-    return { showBoxes, showColors, startingColors, applyPasted, setLook, keepStartingColors, saveColors, firstColors, backgroundShown, slideLook, pressBackground, panelValues, stepSize, pickColor };
+    return { showBoxes, showColors, startingColors, applyPasted, setLook, keepStartingColors, saveColors, firstColors, backgroundShown, slideLook, pressBackground, panelValues, panelRange, stepSize, pickColor };
   }
 
   // src/text-anywhere/dialog.js
@@ -3421,7 +3518,8 @@ ${stack}`;
       const { pages, note: paletteNote } = dialogPalette(presets.off);
       let draft = state.colorSet ?? parts.looks.firstColors(pages);
       let colorsEdited = false;
-      let draftLooks = Object.fromEntries(LOOKS.map(({ name }) => [name, state.look[name]]));
+      const looksNow = state.look;
+      let draftLooks = Object.fromEntries(LOOKS.map(({ name }) => [name, looksNow[name]]));
       let draftCustom = savedHex(state.look.boxColor) ?? BOX_WHITE;
       const editedLooks = () => changedRows(LOOKS, draftLooks, state.look);
       const box = settingsUi.run(() => showSettingsDialog(dialogs, {
@@ -3549,7 +3647,7 @@ ${stack}`;
       button.setAttribute("aria-label", label);
       button.setAttribute("aria-pressed", shown === null ? "mixed" : String(shown));
     }
-    const sliderRowsMarkup = () => Object.entries(SLIDER_LOOKS).map(([id, { name, shown, label, range }]) => sliderRowMarkup(SLIDER_ROW_CLASS, state.look[shown], { id, label, range, value: state.look[name] })).join("");
+    const sliderRowsMarkup = () => Object.entries(SLIDER_LOOKS).map(([id, { name, shown, label }]) => sliderRowMarkup(SLIDER_ROW_CLASS, state.look[shown], { id, label, range: parts.looks.panelRange(id), value: parts.looks.panelValues()[name] })).join("");
     function showSliderRows() {
       const sliderRows = document.querySelector(`.${SLIDER_ROWS_CLASS}`);
       if (sliderRows) sliderRows.innerHTML = sliderRowsMarkup();
@@ -3606,14 +3704,16 @@ ${stack}`;
           /** @type {HTMLInputElement} */
           document.getElementById(SIZE_SLIDER)
         );
-        slider.value = looks.width;
+        const { min, max, step } = parts.looks.panelRange(SIZE_SLIDER);
+        Object.assign(slider, { min: String(min), max: String(max), step: String(step) });
+        slider.value = String(looks.width);
       }
       if (state.look.opacityShown) {
         const slider = (
           /** @type {HTMLInputElement} */
           document.getElementById(OPACITY_SLIDER)
         );
-        slider.value = looks.opacity;
+        slider.value = String(looks.opacity);
       }
       showBackground();
       const clear = (
@@ -3770,7 +3870,7 @@ ${stack}`;
       if (state.textBox) parts.textBox.showTextBox(map);
       else showHandles(state.drag?.move ? null : selectedBox(map));
       if (!state.drag?.move) showSelection(map);
-      if (state.hoverPoint) showHover();
+      if (state.lastMove) showHover();
     }
     function showReachable(notes, map) {
       for (const { element, note } of notes) {
@@ -3851,7 +3951,9 @@ ${stack}`;
     const pressedNote = (event) => noteOf(event) ?? noteAt(eventPoint(event), HIT_MARGIN_PX);
     function showHover() {
       const layer = notesLayer();
-      const near = state.hoverPoint && layer.classList.contains(ACTIVE_CLASS) && !state.drag && !state.erasing && !state.resizing ? noteAt(state.hoverPoint, HIT_MARGIN_PX) : null;
+      const { lastMove } = state;
+      const beside = lastMove && layer.classList.contains(ACTIVE_CLASS) && !state.drag && !state.erasing && !state.resizing ? noteAt(eventPoint(lastMove), HIT_MARGIN_PX) : null;
+      const near = beside && !overControl(lastMove) ? beside : null;
       for (const element of layer.querySelectorAll(`.${HOVERED_CLASS}`)) if (element !== near) element.classList.remove(HOVERED_CLASS);
       near?.classList.add(HOVERED_CLASS);
     }
@@ -4122,6 +4224,7 @@ ${stack}`;
       state.puzzleNotes = marks.shown().slice();
       state.selected = chosen.map((note) => state.puzzleNotes.indexOf(note)).filter((i) => i !== -1);
       writeNotes();
+      saveWithProgress();
       parts.noteList.redraw();
     }
     function reconcileMarks({ saved, record }) {
@@ -4132,19 +4235,32 @@ ${stack}`;
         savedNotes.saveChanges(marks.snapshot());
       }
     }
+    function oneNoteEdit(saved) {
+      const stack = Framework.app.puzzle.undoStack;
+      if (stack.length === 0) return marks.describesWithOneNoteEdit(saved);
+      marks.rebuild(stack);
+      return marks.shownWithOneNoteEdit(saved);
+    }
     function loadMarks() {
       if (!marking()) return;
       undoMarks.run(() => {
         const saved = state.puzzleNotes;
         const record = savedNotes.loadChanges();
         marks.load(record ? { start: readNotes(record.start).notes, changes: record.changes } : { start: saved });
-        if (record && !marks.describes(saved)) {
+        if (record && !marks.describes(saved) && !oneNoteEdit(saved)) {
           marks.load({ start: saved });
           savedNotes.saveChanges(marks.snapshot());
         }
         state.loadedMarks = { saved, record: marks.snapshot() };
         reconcileMarks(state.loadedMarks);
         state.puzzleNotes = marks.shown().slice();
+      });
+    }
+    function saveWithProgress() {
+      if (state.markShow || gestureHold.active() || state.drag || state.resizing || state.erasing) return;
+      if (!state.textBox) writeNotes();
+      undoMarks.run(() => {
+        if (!marks.rebuildDue()) savedNotes.saveChanges(marks.snapshot());
       });
     }
     const startHold = () => gestureHold.start(state.puzzleNotes);
@@ -4156,7 +4272,7 @@ ${stack}`;
       marks.restart();
       savedNotes.saveChanges(marks.snapshot());
     }
-    return { releaseHeld, saveNotes, writeNotes, startHold, dropHold, forgetParsedTexts, loadMarks, loadSaved, replaceUnreadable, restartMarks, marking, marksLoaded, stepMarks };
+    return { releaseHeld, saveNotes, writeNotes, startHold, dropHold, forgetParsedTexts, loadMarks, loadSaved, replaceUnreadable, restartMarks, marking, marksLoaded, stepMarks, saveWithProgress };
   }
 
   // lib/browser.js
@@ -4179,7 +4295,7 @@ ${stack}`;
       state.textBox.box = { left: left + shift[0], top: top + shift[1], right: right + shift[0], bottom: bottom + shift[1] };
       parts.board.showHandles(state.textBox.box);
       parts.board.showSelection(map);
-      showEdgeCursor(state.hoverPoint);
+      showEdgeCursor(state.lastMove);
     }
     function newNote(point, map) {
       const size = textSizeFor(newNoteWidth(state.look.width, boardSize()));
@@ -4391,8 +4507,8 @@ ${stack}`;
     }
     const onOpenEdge = (point) => Boolean(state.textBox) && inBox(point, grownBox(state.textBox.box, HIT_MARGIN_PX)) && !inBox(point, state.textBox.box);
     let edgeCursor = false;
-    function showEdgeCursor(point) {
-      const over = Boolean(point) && !state.drag && !state.resizing && onOpenEdge(point);
+    function showEdgeCursor(move) {
+      const over = Boolean(move) && !state.drag && !state.resizing && onOpenEdge(eventPoint(move)) && !overControl(move);
       if (over !== edgeCursor) holdCursor(over ? "move" : null);
       edgeCursor = over;
     }
@@ -4428,7 +4544,11 @@ ${stack}`;
     }
     function unresizedSize(element, unit, scale) {
       const { style } = element;
-      const kept = ["width", "height", "maxWidth", "maxHeight"].map((name) => [name, style[name]]);
+      const names = ["width", "height", "maxWidth", "maxHeight"];
+      const kept = names.map((name) => (
+        /** @type {const} */
+        [name, style[name]]
+      ));
       const { scrollTop } = element;
       kept.forEach(([name]) => {
         style[name] = "";
@@ -4613,7 +4733,8 @@ ${stack}`;
       const lines = (axis) => gridLines(Framework.app.grid[axis === 0 ? "cols" : "rows"], (k) => map.toScreen(axis === 0 ? [k * CELL_UNITS, 0] : [0, k * CELL_UNITS])[axis]);
       const box = noteScreenBox(note, map, state.look.outline);
       const others = state.puzzleNotes.filter((other, i) => !d.move.some(({ index }) => index === i)).map((other) => noteScreenBox(other, map, state.look.outline));
-      const snaps = [["left", "right"], ["top", "bottom"]].map(([near, far], axis) => snapAxis(box[near] + raw[axis], box[far] + raw[axis], {
+      const sides = [["left", "right"], ["top", "bottom"]];
+      const snaps = sides.map(([near, far], axis) => snapAxis(box[near] + raw[axis], box[far] + raw[axis], {
         lines: lines(axis),
         reach,
         others: others.map((other) => ({ lo: other[near], hi: other[far] }))
@@ -4796,8 +4917,10 @@ ${stack}`;
     return {
       // Width and opacity are the next note's; outline and font are every note's, and box color and frame every boxed note's.
       look: readLooks(
-        /** @type {any} */
-        { getData: () => null }
+        /** @type {Store} */
+        { getData: () => null, setData() {
+        }, removeData() {
+        } }
       ),
       shadedFor: "",
       color: DEFAULT_COLOR,
@@ -4828,7 +4951,8 @@ ${stack}`;
       // Hidden by the eye. Not saved, so a reload shows them, and not an undo step.
       notesHidden: false,
       // A note within the hit margin of the pointer but not under it shows its hover look from a class, since :hover needs the pointer on the element.
-      hoverPoint: null,
+      // Whether the pointer is over a control is a costly question, so the move is kept and the question asked only where the answer is used.
+      lastMove: null,
       // Set when an Undo or Redo of a mark, or a load of the stack, changed the notes the marks describe. A held Undo key or a replay acts many times a frame, so each act only
       // steps the timeline and a load only asks for a read: the stack is read, and the notes saved and drawn, once in the next frame.
       markShow: null,
@@ -4890,6 +5014,7 @@ ${stack}`;
       name: TOOL_NAME,
       isTool: true,
       // True from a press that starts a drag, so SudokuPad starts no drag of its own and selects no cell; a press that only finished a text box does nothing else.
+      /** @param {ElementEvent} event */
       handleInputdown(event) {
         if (event.type !== "mousedown" || state.drag || state.erasing || state.resizing || overControl(event)) return false;
         if (state.pressFinishedText) return true;
@@ -4908,7 +5033,10 @@ ${stack}`;
         if (event.button !== PRIMARY_BUTTON) return false;
         const element = state.edgeNote ?? parts.board.pressedNote(event);
         state.edgeNote = null;
-        const box = event.target.closest(`.${CHECK_CLASS}`);
+        const box = (
+          /** @type {HTMLElement | null} */
+          event.target.closest(`.${CHECK_CLASS}`)
+        );
         if (element && box) {
           parts.noteList.tickCheck(element, box);
           return true;
@@ -4923,6 +5051,7 @@ ${stack}`;
         return true;
       },
       // A release the page never saw (off the window, or under another tool) leaves the button up on the next move.
+      /** @param {MouseEvent} event */
       handleInputMove(event) {
         if (event.type === "mousemove" && (state.erasing || state.drag) && !(event.buttons & (state.erasing ? SECONDARY_HELD : PRIMARY_HELD))) {
           parts.gestures.endGesture();
@@ -4941,6 +5070,7 @@ ${stack}`;
         parts.board.inFrame("drag", parts.gestures.dragMoves);
         return true;
       },
+      /** @param {MouseEvent} event */
       handleInputup(event) {
         if (event.type === "mouseup" && (state.erasing ? event.button === PRIMARY_BUTTON : state.drag && event.button === SECONDARY_BUTTON)) return true;
         parts.board.flushFrame();
@@ -4962,7 +5092,7 @@ ${stack}`;
       handleToolExit() {
         state.returnTool = null;
         notesLayer().classList.remove(ACTIVE_CLASS);
-        state.hoverPoint = null;
+        state.lastMove = null;
         parts.board.showHover();
         parts.keyHolds.showChrome();
         parts.gestures.endGesture(Framework.app.prevTool === TOOL_NAME);
@@ -4973,12 +5103,14 @@ ${stack}`;
         parts.panel.unmarkColor();
       },
       // A digit key or keypad button sends the button's data-value: here it picks a color, and true keeps it from entering anything in a cell.
+      /** @param {string} value */
       handleToolButton(value) {
         const picked = savedColorNumber(value);
         if (picked !== void 0 && !state.erasing && !state.drag && !state.resizing) parts.looks.pickColor(picked);
         return true;
       },
       // SudokuPad calls every tool's handleKeydown first, and true ends the keydown there: Shift would otherwise switch to Corner while held (its tempKey), and a Shift-drag would never reach Text Anywhere.
+      /** @param {KeyboardEvent} event */
       handleKeydown(event) {
         if (Framework.app.tool !== TOOL_NAME) return false;
         state.holdShift = event.shiftKey;
@@ -5019,6 +5151,7 @@ ${stack}`;
       },
       // SudokuPad calls every tool's handleKeyup too. An arrow, Delete or Backspace released with Shift held would switch to Corner (its tempKey), which leaves this tool and ends
       // the selection. A Delete or Backspace leaves nothing selected, so its release is claimed with or without a selection.
+      /** @param {KeyboardEvent} event */
       handleKeyup(event) {
         state.holdShift = event.shiftKey;
         if (event.key === "Shift" && state.drag?.move) parts.board.inFrame("drag", parts.gestures.dragMoves);
@@ -5061,13 +5194,13 @@ ${stack}`;
         window.addEventListener("mousemove", textTool.bind(parts.resize.resizeMove), { capture: true });
         window.addEventListener("mousemove", textTool.bind((event) => {
           parts.keyHolds.showChrome();
-          state.hoverPoint = overControl(event) ? null : eventPoint(event);
-          parts.textBox.showEdgeCursor(parts.board.isHandle(event.target) ? null : state.hoverPoint);
+          state.lastMove = event;
+          parts.textBox.showEdgeCursor(parts.board.isHandle(event.target) ? null : event);
           parts.board.inFrame("hover", parts.board.showHover);
         }), { capture: true });
         window.addEventListener("mouseout", textTool.bind((event) => {
           if (event.relatedTarget) return;
-          state.hoverPoint = null;
+          state.lastMove = null;
           parts.board.inFrame("hover", parts.board.showHover);
         }), { capture: true });
         window.addEventListener("mouseup", textTool.bind((event) => {
@@ -5100,6 +5233,7 @@ ${stack}`;
         }, boardNotes));
         app.puzzle.on("loaded", boardNotes.bind(parts.noteList.showSavedNotes));
         app.on("restarted", boardNotes.bind(parts.noteList.restartNotes));
+        app.puzzle.on("progresssaved", boardNotes.bind(parts.saving.saveWithProgress));
         if (app.puzzle.currentPuzzle) parts.noteList.showSavedNotes();
       });
     };
@@ -5109,7 +5243,7 @@ ${stack}`;
   }
 
   // src/text-anywhere/text-anywhere.js
-  var VERSION = "0.46.219";
+  var VERSION = "0.46.236";
   var pageSkips = {};
   var BOARD = { "Framework.getApp": "function", "Framework.app.svgRenderer.getElem": "function", "Framework.app.puzzle": "object", "app.puzzle.on": "function", "app.on": "function" };
   var FEATURES = {

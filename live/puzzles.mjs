@@ -5,7 +5,7 @@ import { startPuzzle, START } from './page.mjs'
 import { texts } from './board.mjs'
 import { installAtIdle, SCRIPT_FILES, scriptSource } from './session.mjs'
 import { animationsDone } from './settings.mjs'
-import { seedColorByDigitOn, SCRIPTS } from './scripts.mjs'
+import { seedAutoColorCellsOn, SCRIPTS } from './scripts.mjs'
 
 /** @typedef {import('playwright').Page} Page */
 
@@ -29,7 +29,7 @@ export async function installAll (p, patch = (file, code) => code, { first } = {
   await answerTagManager(p)
   await p.route(/\/images\/(?:sven)?toby-icon\.png/, (route) => route.fulfill({ status: 200, contentType: 'image/png', body: PIXEL }))
   const files = first ? [first, ...SCRIPT_FILES.filter((file) => file !== first)] : SCRIPT_FILES
-  await seedColorByDigitOn(p)
+  await seedAutoColorCellsOn(p)
   await installAtIdle(p, files.map((file) => ({ code: patch(file, scriptSource(file)) })))
 }
 

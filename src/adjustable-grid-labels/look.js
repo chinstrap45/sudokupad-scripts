@@ -13,6 +13,8 @@ import { PENPA_LABEL_REM, SIZE_RANGE, DEFAULT_SIZE, QUIET_COLOR, QUIET_GRAY, cho
 // One rule hides SudokuPad's labels while these show; its setting is never changed. On the dark frame the numbers are Penpa's dark-desk `#f3f4f6`
 // (penpa-edit docs/ui/desk.css, `.ui-dark`).
 export const RUN_CLASS = `${CLASS_PREFIX}run`
+// On the board while the dark frame is drawn.
+export const FRAMED_CLASS = `${CLASS_PREFIX}framed`
 // DARK_PAGE_COLOR_VAR (lib/page-style-watch.js) is Dark Page's page color on the body. On the dark frame (Dark Page on, frame setting Dark) the band and the
 // frame take it, so the dark area runs into the page whatever dark color the solver chose.
 const PAGE_COLOR = `var(${DARK_PAGE_COLOR_VAR})`
@@ -31,6 +33,7 @@ const NUMBERS_ON_LIGHT_FRAME = '#222222'
 export const fixedNumbers = (settings, darkPageOn) => (darkFrame(settings, darkPageOn) ? NUMBERS_ON_DARK : settings.color === QUIET_COLOR ? QUIET_GRAY : darkPageOn ? NUMBERS_ON_LIGHT_FRAME : null)
 const SELECTION_TINT = { ink: [17, 24, 39], alpha: 0.08 }
 const SELECTION_TINT_DARK_PAGE = { ink: [255, 255, 255], alpha: 0.15 }
+/** @param {{ ink: number[], alpha: number }} tint */
 const tintFill = ({ ink, alpha }) => `rgba(${ink.join(', ')}, ${alpha})`
 const SELECTION_FILL = tintFill(SELECTION_TINT)
 const SELECTION_FILL_DARK_PAGE = tintFill(SELECTION_TINT_DARK_PAGE)
@@ -65,9 +68,10 @@ export const buildCss = (settings, darkPageOn = false) => {
     `#${GROUP_ID} text { font-size: ${rem(PENPA_LABEL_REM * size / 100)}rem; font-weight: ${bold ? 'bold' : 'normal'}; font-variant-numeric: tabular-nums; fill: ${chosenHex(color) || fixedNumbers(settings, darkPageOn) || 'currentColor'}; stroke: none !important; stroke-width: 0 !important; paint-order: normal !important; }`,
     `#${GROUP_ID} rect { fill: ${onDarkFrame ? PAGE_COLOR : band}; }`,
     `#${GROUP_ID} feFlood { flood-color: ${onDarkFrame ? PAGE_COLOR : band}; }`,
-    // More specific than Dark Page's own `body:has(#svgrenderer) #svgrenderer`, whichever script's style comes last. The box sits at a fraction of a pixel, and
-    // the hole's light fill showed through its partly covered last pixel column and row: a page-colored shadow round the box covers it.
-    ...(onDarkFrame ? [`#${FRAME_ID} { fill: var(--body-bg); pointer-events: none; }`, `html body:has(#${GROUP_ID}) ${BOARD_SELECTOR} { background-color: ${PAGE_COLOR} !important; box-shadow: 0 0 0 2px ${PAGE_COLOR}; }`] : []),
+    // More specific than Dark Page's own rule for the box (the `:not` adds an id for that alone), whichever script's style comes last; no `:has()`, which made the browser
+    // restyle the page for every mark (#2085). The box sits at a fraction of a pixel, and the hole's light fill showed
+    // through its partly covered last pixel column and row: a page-colored shadow round the box covers it.
+    ...(onDarkFrame ? [`#${FRAME_ID} { fill: var(--body-bg); pointer-events: none; }`, `html body ${BOARD_SELECTOR}.${FRAMED_CLASS}:not(#${GROUP_ID}) { background-color: ${PAGE_COLOR} !important; box-shadow: 0 0 0 2px ${PAGE_COLOR}; }`] : []),
     `#${SUDOKUPAD_LABELS_ID} { display: none !important; }`
   ].join('\n')
 }
@@ -81,23 +85,38 @@ export const MENU_SIZE_ID = `${CLASS_PREFIX}menu-size`
 const MENU_COLOR_ID = `${CLASS_PREFIX}menu-color`
 
 export const ROW_CLASS = `${CLASS_PREFIX}row`
+/**
+ * @param {string} id
+ * @param {string} name
+ */
 export const sizeRow = (id, name) => `<div class="${ROW_CLASS}"><label class="${CLASS_PREFIX}row-name" for="${id}">${name}</label>` +
   `<input type="range" id="${id}" data-setting="size" min="${SIZE_RANGE.min}" max="${SIZE_RANGE.max}" step="${SIZE_RANGE.step}"><output data-readout="size"></output></div>`
 // The slider is the pen panel's (lib/slider-row.js); its value is a placeholder, since the menu is drawn from the saved settings after it is built.
 // A color input has no empty value, so the dialog's Default color button is the one way to unset the color, and the menu's swatch says where it is.
 export const MENU_SLIDER_ROW = `${CLASS_PREFIX}menu-slider`
+/** @param {boolean} more */
 const menuLookRows = (more) => `<label class="${ROW_CLASS}"><input type="color" id="${MENU_COLOR_ID}" data-setting="color" aria-label="Number color" title="Number color${more ? '. The default color is set in Settings.' : ''}"><span>Number color</span></label>` +
   `<div class="${ROW_CLASS}"><span>Size</span>${sliderRowMarkup(MENU_SLIDER_ROW, true, { id: MENU_SIZE_ID, label: 'Size', range: SIZE_RANGE, value: DEFAULT_SIZE }).replace('<input ', '<input data-setting="size" ')}<output data-readout="size"></output></div>`
+/**
+ * @param {string} id
+ * @param {string} name
+ * @param {string} label
+ * @param {string} button
+ * @param {string} [hint]
+ */
 export const colorRow = (id, name, label, button, hint = '') => `<div class="${ROW_CLASS}"><label class="${CLASS_PREFIX}row-name" for="${id}">${label}</label>` +
   `<input type="color" id="${id}" data-setting="${name}"><output data-readout="${name}"></output><button type="button" data-act="default-${name}">${button}</button></div>${hint && `<small>${hint}</small>`}`
+/** @type {Record<string, string>} */
 const FRAME_NAMES = { dark: 'Dark', light: 'Light' }
+/** @param {string} id */
 export const frameRow = (id) => `<div class="${ROW_CLASS}"><label class="${CLASS_PREFIX}row-name" for="${id}">Frame under Dark Page</label>` +
   `<select id="${id}" data-setting="frame">${FRAME_CHOICES.map((choice) => `<option value="${choice}">${FRAME_NAMES[choice]}</option>`).join('')}</select></div>` +
   '<small>Dark puts white numbers on the page\'s dark color. Light keeps the look of a normal page.</small>'
 
 // A numbering row starts pick mode; its reset is a second item beside it, and an empty box keeps the values in one column while there is none.
+/** @param {{ act: string, name: string, value: string, resetAct: string, resetName: string, changed: boolean, off: string }} row */
 const numberingRow = ({ act, name, value, resetAct, resetName, changed, off }) =>
-  `<div class="${CLASS_PREFIX}line"><button type="button" data-act="${act}"${off}><span>${name}</span><span class="${CLASS_PREFIX}value">${value}</span></button>` +
+  `<div class="${CLASS_PREFIX}line${off && ` ${CLASS_PREFIX}line-off`}"><button type="button" data-act="${act}"${off}><span>${name}</span><span class="${CLASS_PREFIX}value">${value}</span></button>` +
   (changed ? `<button type="button" class="${CLASS_PREFIX}reset" data-act="${resetAct}" aria-label="${resetName}" title="${resetName}"${off}>↺</button>` : `<span class="${CLASS_PREFIX}reset"></span>`) + '</div>'
 
 // The numbering rows move the labels, so they are off while the labels are, or the pick is.
@@ -106,7 +125,9 @@ const numberingRow = ({ act, name, value, resetAct, resetName, changed, off }) =
  * @param {{ pickOff?: boolean, more?: boolean, numbering?: Partial<ReturnType<typeof import('./labels.js').numberingOf>> }} [menu]
  */
 export function renderMenu ({ show, sides }, { pickOff = false, more = true, numbering = {} } = {}) {
+  /** @param {string} text */
   const title = (text) => `<div class="${CLASS_PREFIX}menu-title">${text}</div>`
+  /** @param {number} count */
   const radio = (count) => `<button type="button" role="menuitemradio" data-act="sides" data-sides="${count}" aria-checked="${sides === count}">${count} sides</button>`
   const off = show && !pickOff ? '' : ' disabled'
   const { r1c1 = '', r1c1Changed = false, range = '', rangeChanged = false } = numbering
@@ -118,6 +139,7 @@ export function renderMenu ({ show, sides }, { pickOff = false, more = true, num
     (more ? `${MENU_DIVIDER_HTML}<button type="button" class="${CLASS_PREFIX}more" data-act="more">⚙ Settings…</button>` : '')
 }
 
+/** @param {boolean} show */
 export const buttonLabel = (show) => `${SCRIPT_NAME}: ${show ? 'on' : 'off'}`
 
 // The icon's numbers are white; on a dark page the band is light purple, so showButtonState sets this variable to Dark Page's button face (`BUTTON_BG` in dark-page.user.js; test/cross-script-names.test.js keeps them equal) instead.

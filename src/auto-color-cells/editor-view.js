@@ -9,12 +9,19 @@ import { PAGE_COLUMNS, layoutColors, zeroLast } from './palette-layout.js'
 import { MAX_NAME_LENGTH, MAX_PROFILES } from './profiles.js'
 
 /** @typedef {import('./types.js').Group} Group */
+/** @typedef {import('./types.js').Chip} Chip */
 /** @typedef {import('./types.js').Profile} Profile */
 /** @typedef {import('./types.js').ProfileState} ProfileState */
 /** @typedef {import('./types.js').LaidPage} LaidPage */
 
+/** @param {LaidPage} page */
 const pageLabel = (page) => `Page ${page.page + 1}${page.current ? ' (current)' : ''}`
 
+/**
+ * @param {string} digit
+ * @param {string | undefined} key
+ * @param {Array<{ key: string, value: string }>} colors
+ */
 function renderDigitKey (digit, key, colors) {
   const color = colors.find((c) => c.key === key)
   const look = !key ? '' : color ? ` style="background:${fillWithOpacity(escapeHtml(color.value), CELL_COLOR_OPACITY)}"` : ` class="${CLASS_PREFIX}unset"`
@@ -22,8 +29,13 @@ function renderDigitKey (digit, key, colors) {
 }
 
 // The 0 key sits under 7, where SudokuPad's own pad puts 0.
+/**
+ * @param {Group[]} groups
+ * @param {Array<{ key: string, value: string }>} colors
+ */
 function renderPad (groups, colors) {
   const keyOfDigit = keyOfDigitMap(groups)
+  /** @param {string} d */
   const digitKey = (d) => renderDigitKey(d, keyOfDigit[d], colors)
   const pad = '<span data-empty="pad"></span>'
   const rows = Math.floor(NUMPAD_DIGITS.length / PAGE_COLUMNS)
@@ -34,6 +46,13 @@ function renderPad (groups, colors) {
 }
 
 // The page's index 0 color comes after 1 to 9, so it sits on a fourth row beside the 0 key.
+/**
+ * @param {Group[]} groups
+ * @param {LaidPage[]} pages
+ * @param {LaidPage} shown
+ * @param {string | null} brush
+ * @param {Array<{ key: string, value: string }>} colors
+ */
 function renderPaint (groups, pages, shown, brush, colors) {
   return renderColorBlock({
     prefix: CLASS_PREFIX,
@@ -46,6 +65,10 @@ function renderPaint (groups, pages, shown, brush, colors) {
   })
 }
 
+/**
+ * @param {string} text
+ * @param {string} [extra]
+ */
 const heading = (text, extra = '') => `<div class="${CLASS_PREFIX}heading">${text}${extra}</div>`
 const FULL_NOTE = `${MAX_PROFILES} profiles is the most. Delete one to add another.`
 /**
@@ -66,6 +89,11 @@ export function renderProfiles (state, colorOf, selected) {
       `<button type="button" class="${CLASS_PREFIX}text-button" data-act="delete" data-index="${i}" aria-label="Delete profile ${escapeHtml(profile.name)}"${only ? ' disabled' : ''}>&#215;</button></div>`
   }).join('')
   const full = state.profiles.length >= MAX_PROFILES
+  /**
+   * @param {string} way
+   * @param {number} step
+   * @param {boolean} atEnd
+   */
   const move = (way, step, atEnd) => `<button type="button" class="${CLASS_PREFIX}text-button" data-act="move" data-step="${step}"${atEnd ? ' disabled' : ''}>Move ${way}</button>`
   return heading('Profiles') +
     `<div class="${CLASS_PREFIX}list" data-role="profile-list" role="radiogroup" aria-label="Profile to edit">${rows}</div>` +
@@ -80,9 +108,14 @@ const MENU_NAME_EM = 10
 const MENU_RING_PX = 3
 const MENU_ROWS_ROLE = 'menu-rows'
 const MENU_ROWS = `[data-role="${MENU_ROWS_ROLE}"]`
+/**
+ * @param {Chip[]} chips
+ * @param {(key: string) => string} colorOf
+ */
 const chipColumn = (chips, colorOf) =>
   `<span data-role="chip-column" style="display:flex;flex:none;width:${CHIP_COLUMN_PX}px">${renderChips(chips, colorOf, { size: CHIP_PX })}</span>`
 // The column also shrinks in a narrow window, so the row stays on screen.
+/** @param {string} name */
 const menuName = (name) => `<span data-role="name" title="${escapeHtml(name)}" style="flex:0 1 auto;width:${MENU_NAME_EM}em;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escapeHtml(name)}</span>`
 /**
  * @param {ProfileState} state
@@ -116,6 +149,12 @@ export function drawMenu (element, html) {
   rows.scrollTop = scrolled
 }
 
+/**
+ * @param {string | number} value
+ * @param {string} label
+ * @param {boolean} selected
+ * @param {number} [index]
+ */
 const optionHtml = (value, label, selected, index) =>
   `<option value="${value}"${index === undefined ? '' : ` data-index="${index}"`}${selected ? ' selected' : ''}>${escapeHtml(label)}</option>`
 

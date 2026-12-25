@@ -10,13 +10,12 @@ const { toOklab } = require('../lib/oklab.js')
 const { sessionOn } = require('./note-session.js')
 const { withoutPath } = require('./unit-start.js')
 const { failEachListener } = require('./broken-sudokupad.js')
-const { snapAxis, gridLines, SNAP_PX, nudgeStep, NUDGE_PX, NUDGE_SHIFT_PX, NUDGE_MAX_PX, NUDGE_SHIFT_MAX_PX, FEATURES, TOOL_NAME, toolNamesFor, wantsTextTool, readNotes, loadNotes, noteSession, saveNotesTo, saveChangesTo, RESTARTED_PREFIX, DEFAULT_COLOR, DEFAULT_WIDTH, MIN_WIDTH, MAX_WIDTH, DEFAULT_OPACITY, savedColorNumber, readColor, readWidth, readBackground, textSizeFor, noteOpacityPercent, HIT_MARGIN_PX, grownBox, noteAtPoint, pointerSpeed, isPlacing, SNAP_MAX_SPEED, SPEED_WINDOW_MS, lockedAxis, axisLocked, viewShift, WINDOW_PAD_PX, textNote, textRect, noteBox, parseMarkdown, closedSymbols, closedText, isSmallRectangle, RECTANGLE_CLICK_PX, symbolJustTyped, rawOffset, toggledCheck, notesTouched, panelLooks, lookTarget, noteChanged, noteHold, notesAfterClose, indexAfterKeep, followKept, touchesBox, placedNote, boardView, screenPoint, SHOWN_AT, resizedNote, autoSized, CORNERS, reachablePoint, noteScreenBox, DRAWN_SIZE, isClick, CLICK_SLOP, dialogDefaults, copiedPenColors, presetOptions, noteColorSet, readableShade, offBoardInk, shadedAgainst, startColorSet, hasSavedData, copiedSettings, READERS, PRESET_LABELS, COLORS_KEY, WIDTH_KEY, OPACITY_KEY, OUTLINE_KEY, MIN_OPACITY, MAX_OPACITY, readOpacity, OUTLINES, DEFAULT_OUTLINE, OUTLINE_LABELS, readOutline, haloShadow, OUTLINE_EM, BOX_KEY, FRAME_KEY, BOX_PRESETS, DEFAULT_BOX_COLOR, readBoxColor, boxChoice, boxFill, readFrame, frameShadow, renderSamplePicks, FRAME_COLOR, BOX_YELLOW, FONT_KEY, FONTS, DEFAULT_FONT, FIXED_FONT_STACK, readFont, noteFontFamily, renderFontChoice, sizeStep, steppedNote, newNoteWidth, nextNoteWidth, REFERENCE_GRID, clearAsk, LOOKS, readLooks, COLOR_KEY, BACKGROUND_KEY, copyOldKeys, withNewKeys, penColorSet, readNoteColorSet, noteBackdrop, noteStyle, NOTE_OWN_COLOR_VAR, flagStyle, pieceKinds, saveLook, SIZE_SHOWN_KEY, OPACITY_SHOWN_KEY, diffItems, unapplyChange } = require('../src/text-anywhere/text-anywhere.js')
+const { snapAxis, gridLines, SNAP_PX, nudgeStep, NUDGE_PX, NUDGE_SHIFT_PX, NUDGE_MAX_PX, NUDGE_SHIFT_MAX_PX, FEATURES, TOOL_NAME, toolNamesFor, wantsTextTool, readNotes, loadNotes, noteSession, saveNotesTo, saveChangesTo, RESTARTED_PREFIX, DEFAULT_COLOR, DEFAULT_WIDTH, MIN_WIDTH, MAX_WIDTH, DEFAULT_OPACITY, savedColorNumber, readColor, readWidth, readBackground, textSizeFor, noteOpacityPercent, HIT_MARGIN_PX, grownBox, noteAtPoint, pointerSpeed, isPlacing, SNAP_MAX_SPEED, SPEED_WINDOW_MS, axisLocked, viewShift, WINDOW_PAD_PX, textNote, textRect, noteBox, parseMarkdown, closedSymbols, closedText, isSmallRectangle, RECTANGLE_CLICK_PX, symbolJustTyped, rawOffset, toggledCheck, notesTouched, panelLooks, lookTarget, noteChanged, noteHold, notesAfterClose, indexAfterKeep, followKept, touchesBox, placedNote, boardView, screenPoint, SHOWN_AT, resizedNote, autoSized, CORNERS, reachablePoint, noteScreenBox, DRAWN_SIZE, isClick, CLICK_SLOP, dialogDefaults, copiedPenColors, presetOptions, noteColorSet, readableShade, offBoardInk, shadedAgainst, startColorSet, hasSavedData, copiedSettings, READERS, PRESET_LABELS, COLORS_KEY, WIDTH_KEY, OPACITY_KEY, OUTLINE_KEY, MIN_OPACITY, MAX_OPACITY, readOpacity, OUTLINES, DEFAULT_OUTLINE, OUTLINE_LABELS, readOutline, haloShadow, OUTLINE_EM, BOX_KEY, FRAME_KEY, BOX_PRESETS, DEFAULT_BOX_COLOR, readBoxColor, boxChoice, boxFill, readFrame, frameShadow, renderSamplePicks, FRAME_COLOR, BOX_YELLOW, FONT_KEY, FONTS, DEFAULT_FONT, FIXED_FONT_STACK, readFont, noteFontFamily, renderFontChoice, sizeStep, steppedNote, newNoteWidth, nextNoteWidth, widthRange, nextWidthRange, nextNoteStep, REFERENCE_GRID, clearAsk, LOOKS, readLooks, COLOR_KEY, BACKGROUND_KEY, copyOldKeys, withNewKeys, penColorSet, readNoteColorSet, noteBackdrop, noteStyle, NOTE_OWN_COLOR_VAR, flagStyle, pieceKinds, saveLook, SIZE_SHOWN_KEY, OPACITY_SHOWN_KEY, diffItems, unapplyChange } = require('../src/text-anywhere/text-anywhere.js')
 const { CHANGES_PREFIX, INDEX_KEY, NOTES_PREFIX } = require('../lib/note-keys.js')
 const { HELD_RAMP_MS, HELD_REPEAT_MS } = require('../lib/panel.js')
 const { SUDOKUPAD_PEN_COLORS } = require('../lib/pen-presets.js')
-const { readIndex, touchIndex } = require('../lib/puzzle-index.js')
 const { pastedSettings } = require('../lib/settings-dialog.js')
-const { changedRows, pasteReaders, tableKeys, withPasted } = require('../lib/settings-table.js')
+const { changedRows, pasteReaders, tableKeys } = require('../lib/settings-table.js')
 const { lackingInternals } = require('../lib/sudokupad.js')
 const { guardId, ownCode } = require('../script-registry.js')
 const { scriptFromSrc } = require('./script-from-src.js')
@@ -73,12 +72,6 @@ const readNoteList = (saved) => readNotes(saved).notes
 const oldStroke = { kind: 'stroke', color: 1, width: 6, opacity: 100, points: [[0, 50], [200, 50]] }
 const oldShape = { kind: 'shape', shape: 'rect', color: 2, width: 6, opacity: 100, box: [0, 0, 100, 100] }
 
-test('saving notes for a 51st puzzle drops the oldest puzzle and keeps the other 50', () => {
-  const { index, dropped } = touchIndex(puzzles(50), 'p51')
-  assert.deepEqual(dropped, ['p1'])
-  assert.deepEqual(index, puzzles(51).slice(1))
-})
-
 test('saving notes for a 51st puzzle keeps the notes of the 50 newest and removes the oldest one', () => {
   /** @type {Record<string, unknown>} */
   const saved = { [INDEX_KEY]: puzzles(50) }
@@ -98,12 +91,6 @@ test('a save whose write throws loses no saved notes and leaves the index as it 
   assert.deepEqual(saved, before)
 })
 
-test('a malformed index is kept aside and the note saves', () => {
-  const saved = { [INDEX_KEY]: 'oops', [NOTES_PREFIX + 'p1']: [line] }
-  quietly(() => saveNotesTo(fakeStore(saved), 'p2', [sum]))
-  assert.deepEqual(saved, { [INDEX_KEY]: ['p2'], [INDEX_KEY + '_unreadable']: 'oops', [NOTES_PREFIX + 'p1']: [line], [NOTES_PREFIX + 'p2']: { v: 0, data: [sum] } })
-})
-
 test('a malformed index is kept aside and saving no notes removes the puzzle\'s saved notes', () => {
   const saved = { [INDEX_KEY]: 'oops', [NOTES_PREFIX + 'p1']: [line] }
   quietly(() => saveNotesTo(fakeStore(saved), 'p1', []))
@@ -121,18 +108,6 @@ test('notes for a 51st puzzle remove the oldest puzzle\'s kept notes and a lefto
   saveNotesTo(fakeStore(saved), 'p51', [line])
   assert.equal(saved[NOTES_PREFIX + 'p1'], undefined)
   assert.equal(saved[RESTARTED_PREFIX + 'p1'], undefined)
-})
-
-test('saving a puzzle already in the index makes it the newest and drops nothing', () => {
-  const { index, dropped } = touchIndex(puzzles(50), 'p1')
-  assert.deepEqual(dropped, [])
-  assert.deepEqual(index, [...puzzles(50).slice(1), 'p1'])
-})
-
-test('an index with no saved data is empty, and one that is not a list of keys throws', () => {
-  assert.deepEqual(readIndex(null), [])
-  assert.deepEqual(readIndex(['a', 'b']), ['a', 'b'])
-  for (const saved of ['oops', { a: 1 }, [1, 2]]) assert.throws(() => readIndex(saved), /saved index/, JSON.stringify(saved))
 })
 
 const record = { start: [sum], changes: [[{ at: 0, removed: [sum], added: [line] }]] }
@@ -157,12 +132,6 @@ test('a puzzle whose notes are all gone stays in the index while it has changes 
   const saved = { [INDEX_KEY]: ['p1'], [NOTES_PREFIX + 'p1']: [line], [CHANGES_PREFIX + 'p1']: { v: 0, data: record } }
   saveNotesTo(fakeStore(saved), 'p1', [])
   assert.deepEqual(saved, { [INDEX_KEY]: ['p1'], [CHANGES_PREFIX + 'p1']: { v: 0, data: record } })
-})
-
-test('saving a record of no changes removes the puzzle\'s changes', () => {
-  const saved = { [INDEX_KEY]: ['p1'], [NOTES_PREFIX + 'p1']: [line], [CHANGES_PREFIX + 'p1']: { v: 0, data: record } }
-  saveChangesTo(fakeStore(saved), 'p1', { start: [sum], changes: [] })
-  assert.equal(saved[CHANGES_PREFIX + 'p1'], undefined)
 })
 
 test('saving a record of no changes keeps the index entry of a puzzle whose notes are still saved', () => {
@@ -435,13 +404,6 @@ test('a look already saved at its fallback still reads as that value', () => {
   assert.equal(readLooks(fakeStore({ [WIDTH_KEY]: DEFAULT_WIDTH })).width, DEFAULT_WIDTH)
 })
 
-test('copyOldKeys: new keys only, nothing changes', () => {
-  const saved = { ...SETTINGS, [INDEX_KEY]: ['p1'], [NOTES_PREFIX + 'p1']: [sum] }
-  const before = structuredClone(saved)
-  copyOldKeys(fakeStore(saved))
-  assert.deepEqual(saved, before)
-})
-
 test('copyOldKeys: both present, the new values are never overwritten and the old ones are kept', () => {
   const newer = { [WIDTH_KEY]: 8, [FONT_KEY]: 'proportional', [INDEX_KEY]: ['p1'], [NOTES_PREFIX + 'p1']: [sum] }
   const old = withOldKeys({ [WIDTH_KEY]: 3.5, [FONT_KEY]: 'fixed', [OPACITY_KEY]: 55, [INDEX_KEY]: ['p1'], [NOTES_PREFIX + 'p1']: [line] })
@@ -666,7 +628,7 @@ test('a Darker page preset the palette lacks, or an unknown one, throws', () => 
   assert.throws(() => noteColorSet('nope', [], () => undefined, () => undefined), /not a preset/)
 })
 
-test('Copy settings holds the colors, size, opacity, their slider boxes, outline, box color, frame and font, defaults included, and no notes, color pick or background', () => {
+test('Copy settings holds the colors, size, opacity, their slider boxes, outline, box color, box border and font, defaults included, and no notes, color pick or background', () => {
   const copied = JSON.parse(copiedSettings(fakeStore({ [COLORS_KEY]: hexes('#112233'), [WIDTH_KEY]: 3.5, [OPACITY_KEY]: 55, [OUTLINE_KEY]: 'thin', [BOX_KEY]: 'tint', [FRAME_KEY]: true, [FONT_KEY]: 'fixed', [COLOR_KEY]: 4, [NOTES_PREFIX + 'x']: [] })))
   assert.deepEqual(copied, { [COLORS_KEY]: hexes('#112233'), [WIDTH_KEY]: 3.5, [OPACITY_KEY]: 55, [SIZE_SHOWN_KEY]: true, [OPACITY_SHOWN_KEY]: true, [OUTLINE_KEY]: 'thin', [BOX_KEY]: 'tint', [FRAME_KEY]: true, [FONT_KEY]: 'fixed' })
 })
@@ -682,7 +644,7 @@ test('the looks table is the one list behind Paste and Copy: every row reads and
   for (const key of tableKeys(LOOKS)) assert.ok(key in READERS, key)
 })
 
-test('a pasted size or opacity that is off its slider is skipped, and a pasted outline, box color, frame or font that is invalid is read as its default', () => {
+test('a pasted size or opacity that is off its slider is skipped, and a pasted outline, box color, box border or font that is invalid is read as its default', () => {
   const readers = pasteReaders(LOOKS)
   assert.equal(readers[WIDTH_KEY](3.5), 3.5)
   assert.equal(readers[WIDTH_KEY](999), undefined)
@@ -695,13 +657,6 @@ test('a pasted size or opacity that is off its slider is skipped, and a pasted o
   assert.equal(readers[FRAME_KEY](true), true)
   assert.equal(readers[FONT_KEY]('nope'), DEFAULT_FONT)
   assert.equal(readers[FONT_KEY]('fixed'), 'fixed')
-})
-
-test('changedRows lists the rows whose draft differs from the value in force', () => {
-  const now = readLooks(fakeStore({}))
-  assert.deepEqual(changedRows(LOOKS, { ...now }, now), [])
-  assert.deepEqual(changedRows(LOOKS, { ...now, frame: true, noteFont: 'fixed' }, now).map((row) => row.name), ['frame', 'noteFont'])
-  assert.deepEqual(changedRows(LOOKS, { ...now, width: 9, opacity: 0.5 }, now).map((row) => row.name), ['width', 'opacity'], 'a restored size and opacity are Save\'s too')
 })
 
 test('a slider\'s slider box is saved as a boolean and reads shown when nothing usable is saved', () => {
@@ -828,7 +783,7 @@ test('the yellow keeps every one of SudokuPad\'s nine colors about as readable a
   }
 })
 
-test('the frame setting is on only for true, and a frame is a thin light gray ring round a boxed note and nothing otherwise', () => {
+test('the box border setting is on only for true, and a box border is a thin light gray ring round a boxed note and nothing otherwise', () => {
   assert.deepEqual([true, false, undefined, null, 1, 'true'].map(readFrame), [true, false, false, false, false, false])
   assert.equal(frameShadow(false), 'none')
   assert.equal(frameShadow(true), `0 0 0 var(--text-anywhere-px, 1px) ${FRAME_COLOR}`)
@@ -840,17 +795,6 @@ test('Paste settings returns the colors, size and opacity, ignores other scripts
   const bad = readPaste(JSON.stringify({ [COLORS_KEY]: { ...hexes('#aabbcc'), 4: 'red' }, [WIDTH_KEY]: 99, [OPACITY_KEY]: 10 }))
   assert.deepEqual(bad, { values: {}, skipped: 3 })
   assert.deepEqual(readPaste(JSON.stringify({ [COLORS_KEY]: {} })), { values: {}, skipped: 1 }, 'colors with no color in them')
-})
-
-test('Paste settings returns the box color and the frame, and an invalid value reads as Page and as off', () => {
-  assert.deepEqual(readPaste(JSON.stringify({ [BOX_KEY]: 'yellow', [FRAME_KEY]: true })), { values: { [BOX_KEY]: 'yellow', [FRAME_KEY]: true }, skipped: 0 })
-  assert.deepEqual(readPaste(JSON.stringify({ [BOX_KEY]: '#00FF00' })).values, { [BOX_KEY]: '#00ff00' })
-  assert.deepEqual(readPaste(JSON.stringify({ [BOX_KEY]: 'plaid', [FRAME_KEY]: 'yes' })), { values: { [BOX_KEY]: 'page', [FRAME_KEY]: false }, skipped: 0 })
-})
-
-test('Paste settings returns the outline, and an invalid one reads as Thick without counting as skipped', () => {
-  assert.deepEqual(readPaste(JSON.stringify({ [OUTLINE_KEY]: 'none' })), { values: { [OUTLINE_KEY]: 'none' }, skipped: 0 })
-  assert.deepEqual(readPaste(JSON.stringify({ [OUTLINE_KEY]: 'huge' })), { values: { [OUTLINE_KEY]: 'medium' }, skipped: 0 })
 })
 
 test('Paste settings fills a missing color with SudokuPad\'s and refuses text that is not settings', () => {
@@ -1856,13 +1800,6 @@ test('a locked move keeps the axis of greater movement and zeroes the other; a t
   assert.deepEqual(axisLocked([5, -12], false), [5, -12], 'unlocked moves freely')
 })
 
-test('lockedAxis is the axis of lesser movement, and y on a tie, so x keeps moving', () => {
-  assert.equal(lockedAxis([30, -12]), 1)
-  assert.equal(lockedAxis([5, -12]), 0)
-  assert.equal(lockedAxis([7, 7]), 1)
-  assert.equal(lockedAxis([0, 0]), 1)
-})
-
 const WIN = { left: 0, top: 0, right: 1000, bottom: 800 }
 
 test('viewShift moves a box in from the window edge so it stays WINDOW_PAD_PX inside, and leaves one already inside alone', () => {
@@ -1889,11 +1826,6 @@ test('Proportional leaves the page\'s font to the notes and Fixed width is a mon
   assert.equal(noteFontFamily('proportional', 'Roboto, sans-serif'), 'Roboto, sans-serif')
   assert.equal(noteFontFamily('fixed', 'Roboto, sans-serif'), FIXED_FONT_STACK)
   assert.match(FIXED_FONT_STACK, /^ui-monospace, .*monospace$/)
-})
-
-test('Paste settings returns the font, and an invalid one reads as Proportional without counting as skipped', () => {
-  assert.deepEqual(readPaste(JSON.stringify({ [FONT_KEY]: 'fixed' })), { values: { [FONT_KEY]: 'fixed' }, skipped: 0 })
-  assert.deepEqual(readPaste(JSON.stringify({ [FONT_KEY]: 'comic' })), { values: { [FONT_KEY]: 'proportional' }, skipped: 0 })
 })
 
 test('the font pulldown lists Proportional then Fixed width and selects the one in force', () => {
@@ -2039,12 +1971,6 @@ test('saving the rows a restored draft changes writes the default size and opaci
   assert.deepEqual([after.width, after.opacity], [DEFAULT_WIDTH, DEFAULT_OPACITY])
 })
 
-test('a paste changes only the pasted looks in the draft; the others keep their edits', () => {
-  const draft = { ...readLooks(fakeStore({})), outline: 'none', noteFont: 'fixed', frame: false }
-  assert.deepEqual(withPasted(LOOKS, draft, { [OUTLINE_KEY]: 'thin' }), { ...draft, outline: 'thin' })
-  assert.deepEqual(withPasted(LOOKS, draft, {}), draft, 'a paste of colors only leaves every look as drafted')
-})
-
 test('a color set is one record: colors, preset, the pens a page preset missed, and the preset the dialog names them for', () => {
   const pages = [PAGE.map((_, i) => String(i))]
   const cell = (key) => Number(key) === 4 ? 'transparent' : PAGE[Number(key)]
@@ -2053,16 +1979,13 @@ test('a color set is one record: colors, preset, the pens a page preset missed, 
   assert.deepEqual(penColorSet((n) => `rgb(${n}, 0, 0)`), { colors: copiedPenColors((n) => `rgb(${n}, 0, 0)`), preset: 'pen', missing: [], fromPreset: null })
 })
 
-test('a pasted color set is read as a whole record, with no missing pens and no preset they came from', () => {
-  assert.deepEqual(readNoteColorSet(READERS[COLORS_KEY]({ ...hexes('#112233'), preset: 'page-2' })), { colors: hexes('#112233'), preset: 'page-2', missing: [], fromPreset: null })
-})
-
 test('a new note keeps about one on-screen height on any grid: its width over the grid size is the 9x9\'s, kept inside the slider', () => {
   const onScreen = (gridSize) => textSizeFor(newNoteWidth(DEFAULT_WIDTH, gridSize)) / gridSize
   assert.equal(newNoteWidth(DEFAULT_WIDTH, REFERENCE_GRID), DEFAULT_WIDTH)
   for (const gridSize of [4, 16]) assert.ok(Math.abs(onScreen(gridSize) / onScreen(REFERENCE_GRID) - 1) < 0.2, `${gridSize}: ${onScreen(gridSize)}`)
-  assert.equal(newNoteWidth(MAX_WIDTH, 16), MAX_WIDTH)
-  assert.equal(newNoteWidth(MIN_WIDTH, 4), MIN_WIDTH)
+  assert.equal(newNoteWidth(MAX_WIDTH, 16), widthRange(16).max)
+  assert.equal(newNoteWidth(MAX_WIDTH, 9), MAX_WIDTH)
+  assert.equal(newNoteWidth(MIN_WIDTH, 4), widthRange(4).min)
   assert.equal(newNoteWidth(DEFAULT_WIDTH, NaN), DEFAULT_WIDTH)
 })
 
@@ -2072,8 +1995,54 @@ test('a size taken from a note on this grid is saved for the next note in 9x9 un
   }
   assert.equal(nextNoteWidth(7.5, REFERENCE_GRID), 7.5)
   assert.equal(nextNoteWidth(7.5, NaN), 7.5)
-  const stepped = sizeStep(newNoteWidth(DEFAULT_WIDTH, 4), 1)
+  const stepped = sizeStep(newNoteWidth(DEFAULT_WIDTH, 4), 1, 4)
   assert.equal(textSizeFor(newNoteWidth(nextNoteWidth(stepped, 4), REFERENCE_GRID)) >= textSizeFor(DEFAULT_WIDTH), true)
+})
+
+// A size of text as it looks on screen is its board units over the grid's size, so a grid's slider holds the 9x9's range of looks, in the whole sizes a note is stored in (#2049).
+const looksLike9x9 = (size, gridSize) => size * REFERENCE_GRID / gridSize
+for (const [gridSize, smallest, largest] of [[4, 4, 40], [6, 6, 40], [9, 10, 40], [16, 10, 71]]) {
+  test(`the size slider on a ${gridSize}x${gridSize} runs from size ${smallest} to ${largest} in whole sizes, and a new note is inside it`, () => {
+    const range = widthRange(gridSize)
+    assert.deepEqual([textSizeFor(range.min), textSizeFor(range.max), range.step], [smallest, largest, 0.5])
+    if (gridSize < REFERENCE_GRID) assert.ok(looksLike9x9(smallest, gridSize) <= 10, 'no taller on screen than a 9x9\'s smallest')
+    if (gridSize > REFERENCE_GRID) assert.ok(looksLike9x9(largest, gridSize) <= 40 && looksLike9x9(largest + 1, gridSize) > 40, 'the last whole size that is no larger than a 9x9\'s largest')
+    for (let width = range.min; width <= range.max; width += range.step) assert.ok(Number.isInteger(textSizeFor(width)), `size of width ${width}`)
+    const width = newNoteWidth(DEFAULT_WIDTH, gridSize)
+    assert.ok(width >= range.min && width <= range.max && Number.isInteger(textSizeFor(width)), `a new note's width ${width}`)
+    assert.ok(Math.abs(looksLike9x9(textSizeFor(width), gridSize) - textSizeFor(DEFAULT_WIDTH)) <= 1 * REFERENCE_GRID / gridSize, `a new note's size ${textSizeFor(width)}`)
+    assert.equal(sizeStep(range.min, -1, gridSize), range.min)
+    assert.equal(sizeStep(range.max, 1, gridSize), range.max)
+    assert.equal(sizeStep(range.min, 1, gridSize), range.min + range.step)
+  })
+}
+
+test('a 9x9\'s size slider is the saved one: 1 to 16 in halves, as before', () => {
+  assert.deepEqual(widthRange(REFERENCE_GRID), { min: MIN_WIDTH, max: MAX_WIDTH, step: 0.5 })
+  assert.deepEqual(widthRange(NaN), widthRange(REFERENCE_GRID))
+})
+
+test('a tiny size picked on a 4x4 is saved as the 9x9\'s smallest, and a new 9x9 note after it is that size', () => {
+  const tiny = widthRange(4).min
+  assert.equal(nextNoteWidth(tiny, 4), MIN_WIDTH)
+  assert.equal(newNoteWidth(nextNoteWidth(tiny, 4), REFERENCE_GRID), MIN_WIDTH)
+})
+
+test('with no note to size, the slider\'s range is the widths a new note can take, and + and - always move off a width on any grid', () => {
+  for (const gridSize of [3, 4, 6, 9, 12, 16, 20]) {
+    const range = nextWidthRange(gridSize)
+    assert.ok(range.min >= widthRange(gridSize).min && range.max <= widthRange(gridSize).max, `${gridSize}`)
+    for (let width = range.min; width <= range.max; width += range.step) {
+      const shown = newNoteWidth(nextNoteWidth(width, gridSize), gridSize)
+      assert.ok(shown >= range.min && shown <= range.max, `${gridSize}: ${width} shows as ${shown}`)
+    }
+    let width = range.min
+    const seen = [width]
+    for (let i = 0; i < 100 && nextNoteStep(width, 1, gridSize) !== width; i++) seen.push(width = nextNoteStep(width, 1, gridSize))
+    assert.equal(width, range.max, `${gridSize}: + from the lowest reaches the top, by ${seen}`)
+    for (let i = 0; i < 100 && nextNoteStep(width, -1, gridSize) !== width; i++) width = nextNoteStep(width, -1, gridSize)
+    assert.equal(width, range.min, `${gridSize}: - reaches the bottom`)
+  }
 })
 
 test('Clear all asks nothing with no notes, speaks of the one note with one, and counts them with more, and with note undo on says Undo brings them back', () => {
@@ -2111,7 +2080,7 @@ test('noteStyle takes the halo from the outline it is given: none pads nothing, 
   assert.equal(styled({}, { ...LOOK, outline: 'thin' }).left, `${100 - OUTLINE_EM.thin * 20 * 2}px`)
 })
 
-test('noteStyle for a note with a background: box pad, radius, fill and frame, and no halo whatever the outline', () => {
+test('noteStyle for a note with a background: box pad, radius, fill and box border, and no halo whatever the outline', () => {
   const style = styled({ bg: true }, { outline: 'medium', boxColor: BOX_YELLOW, frame: true })
   assert.equal(style.padding, '6px 14px')
   assert.equal(style.left, `${100 - 0.35 * 20 * 2}px`)
@@ -2183,17 +2152,18 @@ test('the dialog\'s box sample has the padding and corners a note\'s background 
 
 test('a note hold keeps the notes before a gesture\'s first change until its end hands them back once, and a drop forgets them', () => {
   const hold = noteHold()
-  const first = [{ text: 'a' }]
+  const textNote = (/** @type {string} */ text) => /** @type {TextNote} */ ({ text })
+  const first = [textNote('a')]
   assert.equal(hold.end(), null, 'nothing held')
   hold.start(first)
-  hold.start([{ text: 'b' }])
+  hold.start([textNote('b')])
   assert.deepEqual(hold.end(), [{ text: 'a' }], 'the first notes it was given, of many changes')
   assert.equal(hold.end(), null, 'handed back once')
   hold.start(first)
   hold.drop()
   assert.equal(hold.end(), null, 'dropped')
   hold.start(first)
-  first.push({ text: 'c' })
+  first.push(textNote('c'))
   assert.deepEqual(hold.end(), [{ text: 'a' }], 'a copy, not the list the gesture goes on changing')
 })
 

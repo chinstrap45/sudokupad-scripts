@@ -30,17 +30,18 @@ const canPaint = (key) => key === key.toLowerCase() && !/[/,_]/.test(key)
 
 // Each key SudokuPad cannot paint with is renamed to a free added key, in the palette's own order, so the same palette always renames the same way. Null when there is
 // nothing to rename, or the value is no palette object.
-/** @param {any} palette */
+/** @param {any} palette SudokuPad's saved palette, read from storage: each part is checked below */
 export function paintablePalette (palette) {
   if (!palette?.colors || !Array.isArray(palette.pages) || !palette.pages.every(Array.isArray)) return null
   const free = ADDED_COLOR_KEYS.filter((key) => !Object.hasOwn(palette.colors, key))
   const names = new Map(Object.keys(palette.colors).filter((key) => !canPaint(key)).slice(0, free.length).map((key, at) => [key, free[at]]))
   if (names.size === 0) return null
+  /** @param {string} key */
   const named = (key) => names.get(key) ?? key
   return {
     ...palette,
     colors: Object.fromEntries(Object.entries(palette.colors).map(([key, color]) => [named(key), color])),
-    pages: palette.pages.map((page) => page.map(named))
+    pages: palette.pages.map((/** @type {string[]} */ page) => page.map(named))
   }
 }
 
@@ -63,10 +64,14 @@ export function addColorPage (palette) {
   }
 }
 
-// A key another page shows stays.
-/** @param {{ colors: Record<string, string>, pages: string[][] }} palette */
-export function removeColorPage (palette) {
-  const at = palette.pages.findLastIndex(isAddedPage)
+// A key another page shows stays. `keys` names the added page to remove, as the player saw it; with none, the last added page.
+// Null when there is no such page, as when another tab removed it first.
+/**
+ * @param {{ colors: Record<string, string>, pages: string[][] }} palette
+ * @param {string[]} [keys]
+ */
+export function removeColorPage (palette, keys) {
+  const at = keys ? palette.pages.findLastIndex((page) => isAddedPage(page) && page.join() === keys.join()) : palette.pages.findLastIndex(isAddedPage)
   if (at < 0) return null
   const pages = palette.pages.filter((page, index) => index !== at)
   const shown = new Set(pages.flat())
@@ -81,6 +86,10 @@ export function withoutAddedPages (palette) {
   for (let less = removeColorPage(palette); less; less = removeColorPage(less)) next = less
   return next
 }
+
+// The keys of the page `removeColorPage` would remove.
+/** @param {{ pages: string[][] }} palette */
+export const lastAddedPage = (palette) => palette.pages.findLast(isAddedPage)
 
 // The order of `colors`' keys does not count: removing a page and adding it again moves its keys to the end.
 /**

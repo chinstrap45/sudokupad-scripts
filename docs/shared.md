@@ -3,7 +3,7 @@
 The parts the SudokuPad scripts have in common: the settings dialog, the color block, the guard that turns off a part SudokuPad
 has broken, and how a saved value is read. Each script's own page has the rest: [Pen Tool Extras](pen-tool-extras.md), [Text
 Anywhere](text-anywhere.md), [Auto Color Cells](auto-color-cells.md), [Auto Rules Resizer](auto-rules-resizer.md), [Dark
-Page](dark-page.md), [Adjustable Grid Labels](adjustable-grid-labels.md) and [Puzzle History](puzzle-history.md). UI Tweaks' is the README's script notes. The words are defined in `GLOSSARY.md`.
+Page](dark-page.md), [Adjustable Grid Labels](adjustable-grid-labels.md), [Puzzle History](puzzle-history.md) and [Large Puzzle Tools](large-puzzle-tools.md). UI Tweaks' is the README's script notes. The words are defined in `GLOSSARY.md`.
 
 ## The settings dialog
 
@@ -16,7 +16,7 @@ Page](dark-page.md), [Adjustable Grid Labels](adjustable-grid-labels.md) and [Pu
   Space press the focused button, Save, Cancel and Restore defaults included (Chris, 2026-12-03); a held Enter presses it once.
   SudokuPad's own dialogs do none of this. Escape closes the dialog and drops the draft, as in SudokuPad's, and the keys then reach
   the puzzle. A screen reader is told of a dialog with its script's name.
-- **Drafts**: while a dialog is open, an edit changes the draft only. Save writes every draft, and Cancel drops them. A Restore
+- **Drafts**: while a dialog is open, an edit changes the draft only. Save writes the settings changed in this tab, and Cancel drops them. A tab opened earlier and not reloaded does not put back what another tab saved since (Chris, Q36); the other tab's change shows after a reload. Restore defaults and Paste settings still set every setting they show or carry. UI Tweaks, Adjustable Grid Labels and Auto Rules Resizer's limits dialog write this way, as Pen Tool Extras and Text Anywhere already did; Large Puzzle Tools' dialog still writes every setting. A Restore
   defaults press and a Paste settings also fill the draft. A slider in a pen panel is no draft: it saves at once. Two dialogs
   show their draft on the page while open: Dark Page, because a page color can only be judged on the page, and Adjustable Grid
   Labels, on its labels and selection highlight, because the labels follow the Size slider as it is dragged (Chris, 2026-11-28)
@@ -100,6 +100,12 @@ The guard is `lib/sudokupad.js`.
   not a SudokuPad change: the guard warns once in the console and puts up a second, plain bar in the notice bar's place,
   "<script>: the browser has no room left, so <feature> could not be saved.", with a × and no Report link, once per page load. The
   feature keeps saving once space frees.
+
+## SudokuPad's snow
+
+SudokuPad's December and January snow and its button are off on a page where a script runs, on its own or as a Megapack part that is
+on (Chris, 2026-12-25; `onSudokuPad` of `lib/boot.js`). A Megapack with every part off leaves them. No SudokuPad setting is changed, so the
+snow is back on the next load without the scripts. When SudokuPad's own switch-off is gone or throws, the script starts all the same and the console has a warning.
 
 ## The welcome bar
 

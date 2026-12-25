@@ -1,7 +1,7 @@
 /* global PuzzleTools, SvgRenderer */
 // Drawn from SudokuPad's own `puzzleToSvg` and kept only as a raster, since the SVG's text can hold clues the fog hides. It makes no request.
 import { backupOf, budget, picturedIds, pictureOf, removePicture, savePicture } from './backups.js'
-import { MARGIN_CELLS, canvasOf, drawnBounds, fogReady, withBoardImage } from '../../lib/board-picture.js'
+import { canvasOf, fogReady, scanBoard } from '../../lib/board-picture.js'
 import { WARN_BYTES } from './budget.js'
 import { hashOf, progressKey } from './copies.js'
 import { isOlder } from './puzzle-list.js'
@@ -24,20 +24,10 @@ function canDraw () {
 
 // The raster of `text`, the board's SVG. The frame is the grid with whatever is drawn around it, taken off the pixels: SudokuPad's own
 // content bounds count what the fog hides, so two puzzles that differ only there would get two sizes.
+/** @param {string} text */
 async function rasterOf (text) {
   const { rows, cols } = Framework.app.puzzle
-  const cell = SvgRenderer.CellSize
-  const margin = MARGIN_CELLS * cell
-  const scale = CELL_PX / cell
-  const width = (cols * cell + 2 * margin) * scale
-  const height = (rows * cell + 2 * margin) * scale
-  const viewBox = [-margin, -margin, cols * cell + 2 * margin, rows * cell + 2 * margin]
-  return withBoardImage(text, { viewBox, width, height }, (image) => {
-    const full = canvasOf(width, height)
-    const context = full.getContext('2d', { willReadFrequently: true })
-    context.drawImage(image, 0, 0, width, height)
-    const grid = margin * scale
-    const [left, top, right, bottom] = drawnBounds(context.getImageData(0, 0, width, height), [grid, grid, width - grid, height - grid])
+  return scanBoard(text, { rows, cols, cell: SvgRenderer.CellSize, cellPx: CELL_PX }, ({ canvas: full, bounds: [left, top, right, bottom] }) => {
     const out = canvasOf(SIZE_PX, SIZE_PX)
     const small = out.getContext('2d')
     small.fillStyle = '#fff'
@@ -53,6 +43,7 @@ async function rasterOf (text) {
 
 // A short mark of a saved progress's replay, so a save that moved only its time draws nothing. The `2:` makes a picture saved under an older mark
 // drawn again.
+/** @param {string} text */
 function markOf (text) {
   let replay
   try {
@@ -81,6 +72,7 @@ export function createPictures ({ feature, held }) {
     savePicture(id, { url: await rasterOf(text), of })
   }
   // A decode the page's leaving aborts fails as an EncodingError while the page is hidden. That is no change of SudokuPad's: the next draw tries again.
+  /** @param {Error} error */
   const skipped = (error) => {
     if (error?.name === 'EncodingError' && document.hidden) return
     feature.skip(error)

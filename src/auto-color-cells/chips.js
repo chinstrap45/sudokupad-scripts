@@ -9,6 +9,10 @@ import { MODE_NAMES } from './saved-settings.js'
 
 /** @typedef {import('./types.js').Chip} Chip */
 
+/**
+ * @param {number[]} rgb
+ * @param {number} opacity
+ */
 const overWhite = (rgb, opacity) => rgb.map((c) => opacity * c + (1 - opacity) * 255)
 
 const UNREADABLE_FILL = '#ccc'
@@ -42,6 +46,7 @@ export const buttonLabel = (word) => `${SCRIPT_NAME}: ${MODE_NAMES[word]}`
 export const ENTERED_DIGIT_BLUE = 'rgb(29, 106, 229)'
 
 const DIM_LINE = '#aaa'
+/** @type {Record<string, { tints: boolean, ink: string, line: string }>} */
 const CHIP_LOOKS = {
   on: { tints: true, ink: ENTERED_DIGIT_BLUE, line: '#000' },
   off: { tints: false, ink: '#888', line: DIM_LINE }
@@ -50,6 +55,11 @@ const RUN_CELL = 10
 const CHIP_INK_CONTRAST = 3
 
 // Shaded to read on the chip's color over white: the board's digit blue falls just short on orange.
+/**
+ * @param {string} ink
+ * @param {string} fill
+ * @param {number} opacity
+ */
 function chipInk (ink, fill, opacity) {
   const under = parseColor(fill)
   const rgb = parseColor(ink)
@@ -60,6 +70,14 @@ function chipInk (ink, fill, opacity) {
 }
 const STROKE = 'stroke-width="1" vector-effect="non-scaling-stroke" shape-rendering="crispEdges"'
 
+/**
+ * @param {number} count
+ * @param {number} size
+ * @param {number | undefined} x
+ * @param {number | undefined} y
+ * @param {string} inner
+ * @param {string} outline
+ */
 function chipRun (count, size, x, y, inner, outline) {
   const width = count * RUN_CELL
   const place = x === undefined ? '' : ` x="${x}" y="${y}"`
@@ -67,9 +85,18 @@ function chipRun (count, size, x, y, inner, outline) {
     `${inner}<rect x="0" y="0" width="${width}" height="${RUN_CELL}" fill="none" ${outline} ${STROKE}/></svg>`
 }
 
+/**
+ * @param {number} i
+ * @param {string} attrs
+ */
 const verticalLine = (i, attrs) => `<line x1="${i * RUN_CELL}" y1="0" x2="${i * RUN_CELL}" y2="${RUN_CELL}" ${attrs} ${STROKE}/>`
 
 // Three dashed blank cells, so a profile with no groups does not read as broken.
+/**
+ * @param {number} size
+ * @param {number | undefined} x
+ * @param {number | undefined} y
+ */
 function renderBlankChips (size, x, y) {
   const dash = `stroke="${DIM_LINE}" stroke-dasharray="2 2"`
   const cells = Array.from({ length: CHIP_MAX_GROUPS }, (_, i) => `<rect data-role="blank-chip" x="${i * RUN_CELL}" y="0" width="${RUN_CELL}" height="${RUN_CELL}" fill="#fff"/>`).join('')

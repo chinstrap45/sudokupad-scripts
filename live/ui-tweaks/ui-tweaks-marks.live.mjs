@@ -1,5 +1,5 @@
 /* global Framework, PuzzleTools, Element, Node, requestAnimationFrame */
-import { after, before, describe, it } from 'node:test'
+import { after, afterEach, before, beforeEach, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { UI_TWEAKS_DIALOG } from '../scripts.mjs'
 import { closeDialogWith, openScriptDialog, closeDialogsAFailedCaseOpens } from '../settings.mjs'
@@ -8,6 +8,7 @@ import { installShapeBox } from '../shape-box.mjs'
 import { answerTagManager, puzzleData, puzzleIdFor } from '../puzzles.mjs'
 import { startPuzzle } from '../page.mjs'
 import { decode } from '../pixels.mjs'
+import { settle } from '../settle.mjs'
 import { draw } from '../pen.mjs'
 
 const SCRIPT_FILE = 'ui-tweaks.user.js'
@@ -61,6 +62,20 @@ const BOARD = puzzleData({
     { center: [1, 7], width: 0.25, height: 0.25, rounded: false, text: SETTER_TEXT, fontSize: 32, color: '#ffffff', textStroke: '#000' }],
   underlays: [{ center: [7, 2], width: 0.8, height: 0.8, backgroundColor: '#cccccc', borderColor: '#cccccc', borderThickness: 1, text: '9', fontSize: 16, color: '#000000' }]
 })
+
+// Runs `read(document, arg)` on the page and again on SudokuPad's screenshot (PuzzleTools.puzzleToSvg), which is read in an iframe of its own,
+// so the page's rules do not reach it. `read` runs in the page: it uses nothing of this file's scope.
+const onPageAndScreenshot = (p, read, arg) => p.evaluate(async ({ source, arg }) => {
+  const readIn = (0, eval)(`(${source})`) // eslint-disable-line no-eval
+  const svg = await PuzzleTools.puzzleToSvg({ width: 800, height: 800, trim: false, showselection: false })
+  const frame = document.createElement('iframe')
+  frame.style.cssText = 'position: fixed; left: 0; top: 0; width: 800px; height: 800px;'
+  document.body.append(frame)
+  await new Promise((resolve) => { frame.onload = resolve; frame.srcdoc = `<!DOCTYPE html><html><body style="margin: 0">${svg}</body></html>` })
+  const screenshot = readIn(frame.contentDocument, arg)
+  frame.remove()
+  return { page: readIn(document, arg), screenshot }
+}, { source: read.toString(), arg })
 
 async function openBoard (board = BOARD) {
   const opened = await openWith(browser(), [])
@@ -162,11 +177,11 @@ describe('Halo size on a puzzle with cages, an overlay and an underlay, with no 
     await openScriptDialog(p, 'UI Tweaks', DIALOG)
     assert.equal(await p.locator(HALO).inputValue(), '0')
     assert.equal(await p.locator(STRENGTH).inputValue(), '70')
-    assert.deepEqual(await p.locator(`${DIALOG} .ui-tweaks-section-title`).allTextContents(), ['Keys and buttons', 'Minimap', 'Board text', 'Color pages'])
+    assert.deepEqual(await p.locator(`${DIALOG} .ui-tweaks-section-title`).allTextContents(), ['Keys and buttons', 'Board text', 'Color pages'])
     const range = (selector) => p.locator(selector).evaluate((el) => ({ type: el.type, min: el.min, max: el.max, step: el.step }))
     assert.deepEqual(await range(HALO), { type: 'range', min: '0', max: '10', step: '1' })
     assert.deepEqual(await range(STRENGTH), { type: 'range', min: '20', max: '100', step: '5' })
-    assert.deepEqual(await p.locator(`${DIALOG} output[data-readout]`).allTextContents(), ['200 px', 'Off', '70%', '100%', '100%', '100%', 'Off'])
+    assert.deepEqual(await p.locator(`${DIALOG} output[data-readout]`).allTextContents(), ['Off', '70%', '100%', '100%', '100%', 'Off'])
     await closeDialogWith(p, 'Cancel', DIALOG)
   })
 
@@ -349,6 +364,21 @@ const COVERED = puzzleData({
   overlays: [{ center: [2.5, 2.5], width: 0.9, height: 0.9, backgroundColor: '#ffffffff', borderColor: '#000000', borderThickness: 1 }]
 })
 
+// Underlay texts, all drawn before the overlays: C and D under a long bar turned 45 degrees, off its middle; N in the bar's box on the page but clear of its outline;
+// WIDE under a square narrower than it, over its middle only; F clear of everything; S under a small square only once that is scaled up.
+const letter = (center, text, more = {}) => ({ center, width: 0.5, height: 0.5, backgroundColor: '#cccccc', borderColor: '#cccccc', text, fontSize: 16, color: '#000000', ...more })
+const cover = (center, more) => ({ center, width: 0.4, height: 0.4, backgroundColor: '#ffffffff', borderColor: '#000000', borderThickness: 1, ...more })
+const TURNED = puzzleData({
+  id: 'ui-tweaks-halo-turned',
+  underlays: [letter([2.5, 2.5], 'C'), letter([5.5, 5.5], 'D', { angle: 30 }), letter([2.5, 5.5], 'N'), letter([8.5, 0.5], 'F'), letter([8.5, 4.5], 'WIDE'), letter([7.5, 7.5], 'S')],
+  overlays: [cover([4, 4], { width: 6, height: 0.8, angle: 45 }), cover([8.5, 4.5]), cover([7, 7])]
+})
+// A text on an opaque shape of its own in every cell: each text has about as many later shapes as there are cells left.
+const CROWDED = puzzleData({
+  id: 'ui-tweaks-halo-crowded',
+  overlays: Array.from({ length: 81 }, (_, i) => cover([Math.floor(i / 9) + 0.5, i % 9 + 0.5], { width: 0.8, height: 0.8, text: String(i), fontSize: 16, color: '#000000' }))
+})
+
 const copied = (p) => p.evaluate(() => [...document.querySelectorAll('#ui-tweaks-halo-layer text')].map((text) => text.textContent))
 
 describe('Halo size on puzzles that hide text', { concurrency: false }, () => {
@@ -386,6 +416,39 @@ describe('Halo size on puzzles that hide text', { concurrency: false }, () => {
     await context.close()
   })
 
+  it('a shape hides a text by its middle, a turned one the texts under its outline and not those its box alone holds, and a shape scaled over a text hides it', async () => {
+    const { context, p, errors } = await openBoard(TURNED)
+    await choose(p, '8 px')
+    const haloed = async () => [...new Set(await copied(p))].sort()
+    assert.deepEqual(await haloed(), ['F', 'N', 'S'])
+    await p.evaluate(() => {
+      const shapes = [...document.querySelectorAll('#svgrenderer #overlay :is(rect, path)')]
+      const square = /** @type {SVGGraphicsElement} */ (shapes[shapes.length - 1])
+      const { x, y, width, height } = square.getBBox()
+      const [cx, cy] = [x + width / 2, y + height / 2]
+      square.setAttribute('transform', `translate(${cx} ${cy}) scale(5) translate(${-cx} ${-cy})`)
+    })
+    assert.deepEqual(await settle(haloed, ['F', 'N']), ['F', 'N'])
+    assert.deepEqual(errors, [])
+    await context.close()
+  })
+
+  it('on a board full of texts and opaque shapes, a text\'s middle is held against the outlines at that spot only (#2093)', async () => {
+    const { context, p, errors } = await openBoard(CROWDED)
+    const checks = await p.evaluateHandle(() => {
+      const count = { made: 0 }
+      const own = window.SVGGeometryElement.prototype.isPointInFill
+      window.SVGGeometryElement.prototype.isPointInFill = function (...args) { count.made++; return own.apply(this, args) }
+      return count
+    })
+    await choose(p, '8 px')
+    assert.equal(new Set(await copied(p)).size, 81, 'a text over an earlier shape keeps its halo')
+    const { made } = await checks.jsonValue()
+    assert.ok(made <= 81, `${made} outline checks for 81 texts and 81 shapes`)
+    assert.deepEqual(errors, [])
+    await context.close()
+  })
+
   // The layer lies under #cell-pencilmarks and the givens under the layer.
   for (const [what, id] of [['givens', 'cell-givens'], ['corner marks', 'cell-pencilmarks']]) {
     it(`a board with no layer of ${what} turns the digit halo off and keeps SudokuPad's outline`, async () => {
@@ -400,14 +463,16 @@ describe('Halo size on puzzles that hide text', { concurrency: false }, () => {
   }
 })
 
+const act = (p, row, col, type, arg) => p.evaluate(([r, c, t, a]) => {
+  const app = Framework.app
+  app.deselect()
+  app.select(app.grid.getCell(r, c))
+  app.act({ type: t, arg: a })
+  app.deselect()
+}, [row, col, type, arg])
+const COPIED = '#ui-tweaks-halo-layer .ui-tweaks-halo text'
+
 describe('Halo upkeep after an entry', { concurrency: false }, () => {
-  const act = (p, row, col, type, arg) => p.evaluate(([r, c, t, a]) => {
-    const app = Framework.app
-    app.deselect()
-    app.select(app.grid.getCell(r, c))
-    app.act({ type: t, arg: a })
-    app.deselect()
-  }, [row, col, type, arg])
   const mark = (p) => p.evaluate(() => {
     const out = []
     for (const group of ['cell-values', 'cell-candidates']) {
@@ -479,6 +544,34 @@ describe('Halo upkeep after an entry', { concurrency: false }, () => {
     await context.close()
   })
 
+  it('a picture of the board leaves the copies the same nodes, and a style or root style that stays and restyles the texts makes them again', async () => {
+    const { context, p, errors } = await openBoard()
+    await choose(p, '8 px')
+    const kept = async (change) => {
+      await p.evaluate((selector) => document.querySelectorAll(selector).forEach((copy) => copy.setAttribute('data-kept', '')), COPIED)
+      await change()
+      // A frame later the halo's observers have run.
+      await p.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => resolve(undefined))))
+      return p.locator(`${COPIED}[data-kept]`).count()
+    }
+    const size = () => p.locator(COPIED).first().evaluate((copy) => window.getComputedStyle(copy).fontSize)
+    const all = await p.locator(COPIED).count()
+    assert.ok(all > 0)
+    assert.equal(await kept(() => p.evaluate(async () => { await PuzzleTools.puzzleToSvg({ width: 100, height: 100 }) })), all)
+    assert.equal(await kept(() => p.evaluate(() => { document.querySelector('#svgrenderer').setAttribute('style', 'letter-spacing: 1px') })), 0)
+    assert.equal(await kept(() => p.evaluate(() => {
+      const style = document.createElement('style')
+      style.id = 'stays'
+      style.textContent = '#svgrenderer text { font-size: 40px !important; }'
+      document.querySelector('#svgrenderer defs').prepend(style)
+    })), 0)
+    assert.equal(await size(), '40px')
+    assert.equal(await kept(() => p.evaluate(() => document.querySelector('#stays').remove())), 0)
+    assert.notEqual(await size(), '40px')
+    assert.deepEqual(errors, [])
+    await context.close()
+  })
+
   // A full listing of a group, or a check of every saved copy, grows with the marks already there; the two counts show either.
   it('one entry lists and checks no more texts on a board of many entries than on an empty one', async () => {
     const { context, p, errors } = await openBoard()
@@ -512,6 +605,249 @@ describe('Halo upkeep after an entry', { concurrency: false }, () => {
     assert.ok(full.listed <= empty.listed && full.checked <= empty.checked, `${JSON.stringify(full)} against ${JSON.stringify(empty)} on the empty board`)
     assert.deepEqual(errors, [])
     await context.close()
+  })
+})
+
+// Texts the redraw must not mix up: a text over an opaque shape of its own group, and one turned.
+const KEPT = puzzleData({
+  id: 'ui-tweaks-halo-kept',
+  givens: [[4, 4, 5], [8, 8, 9]],
+  cages: [{ cells: [[0, 0], [0, 1]], value: '12' }],
+  underlays: [letter([5.5, 5.5], 'U')],
+  overlays: [cover([5.5, 5.5]), letter([6.5, 6.5], 'O', { angle: 30 })]
+})
+describe('Halo copies that did not change (#2099)', { concurrency: false }, () => {
+  // Four center and four corner marks in every empty cell, many in conflict, with a check that shows it.
+  let opened
+  beforeEach(async () => {
+    opened = await openBoard(KEPT)
+    await opened.p.evaluate(() => {
+      Framework.setSetting('checkpencilmarks', true)
+      const a = Framework.app
+      for (const [i, cell] of a.puzzle.cells.entries()) {
+        if (cell.given) continue
+        a.deselect()
+        a.select(cell)
+        for (let k = 0; k < 4; k++) for (const type of ['candidates', 'pencilmarks']) a.act({ type, arg: String(1 + (i + k) % 9) })
+      }
+      a.deselect()
+    })
+    await choose(opened.p, '8 px')
+  })
+  afterEach(async () => {
+    await opened.context.close()
+    assert.deepEqual(opened.errors, [])
+  })
+  // Runs `change` and gives the texts of the copies the page then has that it did not have before.
+  const madeBy = async (p, change) => {
+    await p.evaluate((selector) => document.querySelectorAll(selector).forEach((copy) => copy.setAttribute('data-kept', '')), COPIED)
+    await change()
+    await redrawn(p)
+    return p.locator(`${COPIED}:not([data-kept])`).allTextContents()
+  }
+  // The halo's observers run before the next paint.
+  const redrawn = (p) => p.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve(undefined)))))
+  // The style element, which `takeOut` takes from the page again.
+  const addStyle = async (p, content) => {
+    const style = await p.addStyleTag({ content })
+    await redrawn(p)
+    return style
+  }
+  const takeOut = async (p, style) => {
+    await style.evaluate((el) => el.remove())
+    await redrawn(p)
+  }
+  // Each copy held against its own text as the page computes it now: the paint written on it, its shape styles, its class, and its group's opacity. `hidden` is a text under a shape.
+  const wrong = (p, hidden = 'U') => p.evaluate((hidden) => {
+    const PAINT = ['display', 'visibility', 'opacity', 'fill', 'fill-opacity', 'stroke', 'stroke-width']
+    const SHAPE = ['font-family', 'font-size', 'font-weight', 'letter-spacing', 'text-transform', 'text-anchor', 'transform', 'transform-origin']
+    const parts = (element) => [element, ...element.querySelectorAll('*')]
+    const out = []
+    for (const group of document.querySelectorAll('#ui-tweaks-halo-layer > g > g')) {
+      const source = document.getElementById(group.getAttribute('class'))
+      if (window.getComputedStyle(group).opacity !== window.getComputedStyle(source).opacity) out.push(`${source.id}: opacity`)
+      const texts = [...source.querySelectorAll('text')].filter((text) => text.getClientRects().length > 0 && text.textContent !== hidden)
+      const copies = [...group.children]
+      if (copies.map((copy) => copy.textContent).join() !== texts.map((text) => text.textContent).join()) out.push(`${source.id}: ${copies.length} copies of ${texts.length} texts`)
+      else {
+        texts.forEach((text, i) => parts(text).forEach((part, at) => {
+          const copy = parts(copies[i])[at]
+          const [wanted, own] = [window.getComputedStyle(part), window.getComputedStyle(copy)]
+          for (const name of PAINT) if (/** @type {SVGElement} */ (copy).style.getPropertyValue(name) !== wanted.getPropertyValue(name)) out.push(`${source.id} ${text.textContent}: ${name}`)
+          for (const name of SHAPE) if (own.getPropertyValue(name) !== wanted.getPropertyValue(name)) out.push(`${source.id} ${text.textContent}: ${name}`)
+          if (copy.getAttribute('class') !== part.getAttribute('class')) out.push(`${source.id} ${text.textContent}: class`)
+        }))
+      }
+    }
+    return [...new Set(out)].slice(0, 8)
+  }, hidden)
+
+  it('a mark, a color and an undo on a full board make copies of the changed marks alone, and the kept ones keep their conflict class and its style', async () => {
+    const { p } = opened
+    await addStyle(p, '#svgrenderer .conflict { font-weight: bold; }')
+    assert.ok(await p.locator(COPIED).count() > 300)
+    assert.ok(await p.locator('#ui-tweaks-halo-layer .conflict').count() > 20)
+    assert.deepEqual(await wrong(p), [])
+    // The cell held 6 to 9.
+    assert.deepEqual(await madeBy(p, () => act(p, 0, 5, 'candidates', '1')), ['16789'])
+    assert.deepEqual(await wrong(p), [])
+    assert.deepEqual(await madeBy(p, () => act(p, 0, 6, 'colour', '4')), [])
+    assert.deepEqual(await wrong(p), [])
+    // Undo also takes back selections, which change no mark.
+    const undone = await madeBy(p, () => p.evaluate(() => {
+      const a = Framework.app
+      for (let i = 0; i < 9 && a.grid.getCell(0, 5).candidates.length === 5; i++) a.act({ type: 'undo' })
+    }))
+    assert.deepEqual(undone, ['6789'])
+    assert.deepEqual(await wrong(p), [])
+    // A digit takes its cell's marks and the conflicts it ends or makes along its row, column and box.
+    const made = await madeBy(p, () => act(p, 0, 5, 'value', '3'))
+    assert.ok(made.length > 0 && made.length < 40, `${made.length} new copies`)
+    assert.deepEqual(await wrong(p), [])
+  })
+
+  it('a page change that restyles no text keeps every copy, and an entry made with it still gets its own', async () => {
+    const { p } = opened
+    let style
+    for (const [what, change] of Object.entries({
+      'a class on the body': () => p.evaluate(() => { document.body.classList.toggle('a-test') }),
+      'a class on the root': () => p.evaluate(() => { document.documentElement.classList.toggle('a-test') }),
+      'a style sheet': async () => { style = await addStyle(p, '.nothing { color: red; }') },
+      'its removal': () => takeOut(p, style),
+      'an attribute of the board': () => p.evaluate(() => { document.querySelector('#svgrenderer').setAttribute('data-test', '1') })
+    })) assert.deepEqual(await madeBy(p, change), [], what)
+    const made = await madeBy(p, () => p.evaluate(() => {
+      const a = Framework.app
+      document.body.classList.toggle('a-test')
+      a.select(a.grid.getCell(0, 5))
+      a.act({ type: 'candidates', arg: '1' })
+    }))
+    assert.deepEqual(made, ['16789'])
+    assert.deepEqual(await wrong(p), [])
+  })
+
+  // One rule at a time. A rule on the group's id does not reach a copy, so the copy shows it only once made again. The last four uncover the text U.
+  for (const [what, css, hidden] of [
+    ['one corner mark\'s size', '#cell-pencilmarks .cell-pencilmark[data-val="6"] { font-size: 30px !important; }'],
+    ['one digit of the center marks', '#svgrenderer .cell-candidate tspan[data-val="3"] { opacity: 0.5; }'],
+    ['the conflicting marks alone', '#cell-pencilmarks .conflict { letter-spacing: 2px; }'],
+    ['the givens\' color, by a variable', ':root body { --puzzle-given: #0000cc; }'],
+    ['whether a group is shown', '#cell-givens { display: none; }'],
+    ['whether one kind of mark is shown', '.cell-pencilmark[data-val="6"] { display: none; }'],
+    ['a group\'s opacity', '#svgrenderer #cell-candidates { opacity: 0.3; }'],
+    ['a covering shape\'s fill', '#svgrenderer #overlay rect { fill: none !important; }', ''],
+    ['whether a covering shape is shown', '#overlay rect { display: none; }', ''],
+    ['a covering shape\'s place', '#overlay rect { x: 0px; }', ''],
+    ['a covering shape\'s transform', '#overlay rect { transform: translate(-300px, 0px); }', '']
+  ]) {
+    it(`a style sheet that changes ${what} makes the copies again, and so does its removal`, async () => {
+      const { p } = opened
+      const plain = await p.locator('#ui-tweaks-halo-layer').innerHTML()
+      const style = await addStyle(p, css)
+      assert.notEqual(await p.locator('#ui-tweaks-halo-layer').innerHTML(), plain)
+      assert.deepEqual(await wrong(p, hidden), [])
+      await takeOut(p, style)
+      assert.equal(await p.locator('#ui-tweaks-halo-layer').innerHTML(), plain)
+      assert.deepEqual(await wrong(p), [])
+    })
+  }
+
+  it('a rule that does not reach the copies, taking a size over from one that did, reaches every copy', async () => {
+    const { p } = opened
+    const reaching = await addStyle(p, '.cell-pencilmark { font-size: 30px !important; }')
+    await addStyle(p, '#cell-pencilmarks .cell-pencilmark { font-size: 30px !important; }')
+    assert.deepEqual(await wrong(p), [])
+    await takeOut(p, reaching)
+    assert.deepEqual(await wrong(p), [])
+  })
+
+  // The halo watches no element between the body and the board, so the next mark SudokuPad writes is what shows it.
+  it('a class on the board\'s parent that restyles the marks reaches every copy when a mark is next written, changed or not', async () => {
+    const { p } = opened
+    await addStyle(p, '.a-test #cell-pencilmarks text, .a-test #cell-candidates text { font-size: 30px !important; }')
+    await p.evaluate(() => { document.querySelector('#board').classList.add('a-test') })
+    await redrawn(p)
+    await p.evaluate(() => { const mark = document.querySelector('#cell-pencilmarks text'); mark.setAttribute('class', mark.getAttribute('class')) })
+    await redrawn(p)
+    assert.deepEqual((await wrong(p)).filter((line) => line.startsWith('cell-pencilmarks')), [])
+    await act(p, 0, 5, 'candidates', '1')
+    await redrawn(p)
+    assert.deepEqual(await wrong(p), [])
+  })
+
+  it('marks of one class that differ by their own style, their count or their group keep looks of their own', async () => {
+    const { p } = opened
+    await p.evaluate(() => {
+      document.querySelectorAll('#cell-pencilmarks text').forEach((mark, i) => { if (i % 3 === 0) mark.setAttribute('style', 'font-size: 25px; opacity: 0.5') })
+      const a = Framework.app
+      a.select(a.grid.getCell(0, 5))
+      for (const arg of ['1', '2', '3']) a.act({ type: 'candidates', arg })
+    })
+    await redrawn(p)
+    assert.deepEqual(await wrong(p), [])
+    // Made all at once, not one by one. A digit of a center mark takes its color from the mark it is in, which now has 7.
+    await addStyle(p, '#svgrenderer .cell-candidate[data-count="7"] { fill: #0000cc; }')
+    assert.deepEqual(await wrong(p), [])
+  })
+
+  it('a redraw of the whole board reads the styles of each kind of mark once, however many marks there are', async () => {
+    const { p } = opened
+    await p.evaluate(() => { const a = Framework.app; a.select(a.puzzle.cells); for (let i = 0; i < 2; i++) a.act({ type: 'clear', arg: 'normal' }); a.deselect() })
+    assert.equal(await p.locator('#cell-candidates text, #cell-pencilmarks text').count(), 0)
+    const reads = (spacing) => p.evaluate(async (spacing) => {
+      let made = 0
+      const own = window.getComputedStyle
+      window.getComputedStyle = (...args) => { made++; return own.apply(window, args) }
+      try {
+        /** @type {SVGElement} */ (document.querySelector('#svgrenderer')).style.letterSpacing = spacing
+        await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+      } finally { window.getComputedStyle = own }
+      return made
+    }, spacing)
+    const mark = (rows) => p.evaluate((rows) => {
+      const a = Framework.app
+      a.deselect()
+      a.select(a.puzzle.cells.filter((cell) => !cell.given && rows.includes(cell.row)))
+      for (const arg of ['1', '2']) for (const type of ['candidates', 'pencilmarks']) a.act({ type, arg })
+      a.deselect()
+    }, rows)
+    await mark([0])
+    const few = await reads('1px')
+    await mark([1, 2, 3, 5, 6, 7])
+    assert.equal(await p.locator('#cell-candidates text').count(), 63)
+    assert.equal(await reads('2px'), few)
+    assert.deepEqual(await wrong(p), [])
+  })
+
+  it('a text moved under a shape of its own group loses its copy, though its markup is the same', async () => {
+    const { p } = opened
+    const over = () => p.locator('#ui-tweaks-halo-layer .ui-tweaks-halo > .overlay text').allTextContents()
+    assert.deepEqual(await over(), ['O'])
+    await p.evaluate(() => {
+      const [text, shape] = [[...document.querySelectorAll('#overlay text')].find((text) => text.textContent === 'O'), document.querySelector('#overlay rect')]
+      for (const name of ['x', 'y']) shape.setAttribute(name, String(Number(text.getAttribute(name)) - 20))
+      for (const name of ['width', 'height']) shape.setAttribute(name, '40')
+    })
+    await redrawn(p)
+    assert.deepEqual(await over(), ['O'])
+    await p.evaluate(() => { document.querySelector('#overlay').prepend([...document.querySelectorAll('#overlay text')].find((text) => text.textContent === 'O')) })
+    await redrawn(p)
+    assert.deepEqual(await over(), [])
+  })
+
+  // SudokuPad's emoji feature puts a picture in the place of every text of the board that is an emoji, the copies too.
+  it('a copy that SudokuPad replaced with a picture leaves no picture in the halo', async () => {
+    const { p } = opened
+    await p.evaluate(() => {
+      for (const text of [...document.querySelectorAll('#svgrenderer text')].filter((text) => text.textContent === 'O')) {
+        text.insertAdjacentHTML('afterend', '<image class="twemoji"/>')
+        text.remove()
+      }
+    })
+    await redrawn(p)
+    assert.equal(await p.locator('#overlay image').count(), 1)
+    assert.equal(await p.locator('#ui-tweaks-halo-layer image').count(), 0)
+    assert.deepEqual(await wrong(p), [])
   })
 })
 
@@ -807,6 +1143,20 @@ describe('Digit size', { concurrency: false }, () => {
     assert.deepEqual(fonts, ['53px', '53px'])
   })
 
+  // SudokuPad's Screenshot and the map copy only a rule whose text starts with a cell class (#2033). A cell is 64 units wide on the board and in the
+  // screenshot alike, so the same font size in units is the same share of a cell.
+  it('130% grows givens and entered digits in SudokuPad\'s screenshot to the board\'s share of a cell', async () => {
+    await openScriptDialog(p, 'UI Tweaks', DIALOG)
+    await slideTo(p, DIGIT, '130%')
+    await closeDialogWith(p, 'Save', DIALOG)
+    const { page, screenshot } = await onPageAndScreenshot(p, (doc) => ['#cell-givens text', '#cell-values text'].map((text) => {
+      const el = doc.querySelector(text)
+      return el && parseFloat(doc.defaultView.getComputedStyle(el).fontSize)
+    }))
+    assert.deepEqual(page.map((font) => Math.round(font * 10)), [624, 624], `the board's givens and entered digits: ${page}`)
+    assert.deepEqual(screenshot.map((font) => Math.round(font * 10)), [624, 624], `the screenshot's givens and entered digits: ${screenshot}`)
+  })
+
   it('dragging the slider shows each step on the board and the sample at once, the readout follows, and Cancel puts the saved size back', async () => {
     const saved = (await digitFonts()).filter((f) => f !== null)
     await openScriptDialog(p, 'UI Tweaks', DIALOG)
@@ -889,7 +1239,7 @@ describe('The sample board in Board text, with no reload between checks', { conc
     assert.notDeepEqual((await looks(p)).board, before.board, 'the real board shows the sliders while the dialog is open')
     assert.equal((await haloLook(p)).strokeWidth, '8px', 'the real board has the halo while the dialog is open')
     // A drag of a size or strength is a style rule alone: the halo layer is not rebuilt. The layer's outer <g> survives a rebuild of the copies, so the copies are
-    // tagged too. A dialog just closed holds a press marker on <html> for a moment, and its release rightly re-copies every text; the copies are tagged after it.
+    // tagged too. A dialog just closed holds a press marker on <html> for a moment, and its release makes the halo compare the page's looks; the copies are tagged after it.
     await p.waitForFunction(() => !document.documentElement.hasAttribute('data-sudokupad-scripts-press-claimed'))
     const tagged = await p.evaluate(() => {
       document.querySelector('#ui-tweaks-halo-layer').setAttribute('data-kept', '')
@@ -946,25 +1296,14 @@ describe('The sample board in Board text, with no reload between checks', { conc
   it('no page error', () => { assert.deepEqual(errors, []) })
 })
 
-// SudokuPad's Screenshot copies only some of the page's rules (docs/research/sudokupad-screenshot-tool.md), Large digits' and Digit size's not among them,
+// SudokuPad's Screenshot copies only some of the page's rules (docs/research/sudokupad-screenshot-tool.md), Large digits' not among them (Digit size's is, since #2033),
 // so a copy has to take its place and size from the same rules as its text.
 describe('Each halo copy lies on its text, on the board and in SudokuPad\'s screenshot', { concurrency: false }, () => {
   const layersOf = (id) => id === 'cell-givens' || !CELL_GROUPS.includes(id) ? ['ui-tweaks-halo', 'ui-tweaks-halo-top'] : ['ui-tweaks-halo']
-  // The screenshot is read in an iframe of its own, so the page's rules do not reach it.
-  const boxes = (p) => p.evaluate(async (groups) => {
-    const read = (doc) => groups.flatMap(([id, layers]) => layers.map((layer) => {
-      const box = (el) => { const { x, y, width, height } = /** @type {any} */ (window).__shapeBox(el); return [x, y, width, height] }
-      return { what: `${layer} ${id}`, texts: [...doc.querySelectorAll(`#${id} text`)].map(box), copies: [...doc.querySelectorAll(`#ui-tweaks-halo-layer > .${layer} > .${id} text`)].map(box) }
-    }))
-    const svg = await PuzzleTools.puzzleToSvg({ width: 800, height: 800, trim: false, showselection: false })
-    const frame = document.createElement('iframe')
-    frame.style.cssText = 'position: fixed; left: 0; top: 0; width: 800px; height: 800px;'
-    document.body.append(frame)
-    await new Promise((resolve) => { frame.onload = resolve; frame.srcdoc = `<!DOCTYPE html><html><body style="margin: 0">${svg}</body></html>` })
-    const screenshot = read(frame.contentDocument)
-    frame.remove()
-    return { page: read(document), screenshot }
-  }, [...CELL_GROUPS, 'cages', 'overlay', 'underlay'].map((id) => [id, layersOf(id)]))
+  const boxes = (p) => onPageAndScreenshot(p, (doc, groups) => groups.flatMap(([id, layers]) => layers.map((layer) => {
+    const box = (el) => { const { x, y, width, height } = /** @type {any} */ (window).__shapeBox(el); return [x, y, width, height] }
+    return { what: `${layer} ${id}`, texts: [...doc.querySelectorAll(`#${id} text`)].map(box), copies: [...doc.querySelectorAll(`#ui-tweaks-halo-layer > .${layer} > .${id} text`)].map(box) }
+  })), [...CELL_GROUPS, 'cages', 'overlay', 'underlay'].map((id) => [id, layersOf(id)]))
 
   function assertOnTheirTexts (read) {
     const off = []

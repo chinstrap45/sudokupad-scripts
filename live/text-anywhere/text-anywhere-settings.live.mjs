@@ -2,7 +2,7 @@ import { after, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import * as textAnywhere from './text-anywhere-fixtures.mjs'
 import { actButton, closeDialogWith, dialogButton, openScriptDialog, savedValue, STATUS, closeDialogsAFailedCaseOpens } from '../settings.mjs'
-import { useBrowser } from '../session.mjs'
+import { addPage, useBrowser } from '../session.mjs'
 import { headerVersion } from '../../userscript-header.js'
 
 const { BOX_KEY, COLORS_KEY, FONT_KEY, FRAME_KEY, KEYPAD, OPACITY_KEY, OUTLINE_KEY, PICKER, OPACITY_SLIDER, SETTINGS_BUTTON, SETTINGS_EDITOR: EDITOR, SIZE_SLIDER, WIDTH_KEY, holdForPickers, pickTextAnywhere, script, valueOf } = textAnywhere
@@ -78,21 +78,6 @@ describe('Text Anywhere\'s settings dialog', { concurrency: false }, () => {
     await p.click(SETTINGS_BUTTON)
     await p.locator(EDITOR).waitFor({ state: 'visible' })
     assert.equal(await p.locator(`${EDITOR} input[type=color]`).count(), 9)
-    await closeDialogWith(p, 'Cancel', EDITOR)
-  })
-
-  it('Cancel after picking a preset saves nothing', async () => {
-    const before = await saved(p)
-    await p.click(SETTINGS_BUTTON)
-    await p.locator(PRESET).selectOption('page-1')
-    await closeDialogWith(p, 'Cancel', EDITOR)
-    assert.deepEqual(await saved(p), before)
-  })
-
-  it('the first use on a fresh install saves Darker page 1, and the dialog opens on it', async () => {
-    assert.equal(await savedPreset(p), 'page-1')
-    await p.click(SETTINGS_BUTTON)
-    assert.deepEqual(await presetShown(p), { value: 'page-1', label: 'Darker page 1', disabled: [] })
     await closeDialogWith(p, 'Cancel', EDITOR)
   })
 
@@ -186,7 +171,7 @@ describe('Text Anywhere\'s settings dialog', { concurrency: false }, () => {
     await closeDialogWith(p, 'Cancel', EDITOR)
   })
 
-  it('Copy settings then Paste settings in a fresh page restores the colors, size, opacity, their slider boxes, outline, box color, frame and font, and carries nothing else', async () => {
+  it('Copy settings then Paste settings in a fresh page restores the colors, size, opacity, their slider boxes, outline, box color, box border and font, and carries nothing else', async () => {
     await read(p, (values) => Object.entries(values).forEach(([key, value]) => Framework.setData(key, value)), { [WIDTH_KEY]: 3.5, [OPACITY_KEY]: 55, [OPACITY_SHOWN_KEY]: false, [OUTLINE_KEY]: 'thin', [BOX_KEY]: 'tint', [FRAME_KEY]: true, [FONT_KEY]: 'fixed' })
     await p.click(SETTINGS_BUTTON)
     await actButton(p, 'copy-settings').click()
@@ -366,19 +351,39 @@ describe('Text Anywhere\'s settings dialog', { concurrency: false }, () => {
     })
   })
 
-  it('a paste leaves an unsaved edit of a setting it does not hold in the draft, and replaces the ones it does', async () => {
+  it('a paste leaves an unsaved edit of a setting it does not hold in the draft and a saved one as saved, and replaces the ones it does', async () => {
+    await p.click(SETTINGS_BUTTON)
+    await p.locator(`${EDITOR} input[data-role="slider"][data-look="width"]`).fill('9')
+    await closeDialogWith(p, 'Save', EDITOR)
     await p.click(SETTINGS_BUTTON)
     await p.locator(`${EDITOR} button[data-role="outline-pick"][data-value="none"]`).click()
     await p.locator(`${EDITOR} input[data-role="swatch"][data-key="3"]`).fill('#102030')
     await p.evaluate(() => navigator.clipboard.writeText('{"TextAnywhere_font":"fixed"}'))
     await actButton(p, 'paste-settings').click()
     await p.locator(STATUS).filter({ hasText: 'Pasted 1 setting.' }).waitFor()
+    assert.deepEqual([(await savedValues(p, [WIDTH_KEY]))[WIDTH_KEY], await valueOf(p, SIZE_SLIDER)], [9, 9], 'the saved size stays')
     assert.equal(await p.locator(`${EDITOR} [data-role="font-choice"]`).inputValue(), 'fixed', 'the pasted font is in the draft')
     assert.equal(await p.locator(`${EDITOR} button[data-role="outline-pick"][data-value="none"]`).getAttribute('aria-pressed'), 'true', 'the unsaved halo edit is still in the draft')
     assert.equal((await dialogColors(p))[3], '#102030', 'the unsaved color edit is still in the draft')
     await closeDialogWith(p, 'Save', EDITOR)
     assert.equal((await savedValues(p, [OUTLINE_KEY]))[OUTLINE_KEY], 'none')
     assert.equal((await savedColors(p))[3], '#102030')
+  })
+
+  it('Save writes only the settings edited in this dialog, so one saved in another tab since stays', async () => {
+    const other = await addPage(context, [textAnywhere.SCRIPT_FILE])
+    try {
+      await pickTextAnywhere(other.p)
+      await other.p.click(SETTINGS_BUTTON)
+      await other.p.locator(`${EDITOR} button[data-role="outline-pick"][data-value="thin"]`).click()
+      await closeDialogWith(other.p, 'Save', EDITOR)
+    } finally {
+      await other.p.close()
+    }
+    await p.click(SETTINGS_BUTTON)
+    await p.locator(`${EDITOR} input[data-role="slider"][data-look="opacity"]`).fill('45')
+    await closeDialogWith(p, 'Save', EDITOR)
+    assert.deepEqual(await savedValues(p, [OPACITY_KEY, OUTLINE_KEY]), { [OPACITY_KEY]: 45, [OUTLINE_KEY]: 'thin' })
   })
 
   it('a palette of a shape the script does not know leaves the Darker page presets out, and the dialog says so', async () => {

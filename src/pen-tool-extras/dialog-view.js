@@ -11,6 +11,7 @@ import { SETTINGS, SETTING_NAMES } from './settings.js'
 export const DIALOG_ID = `${CLASS_PREFIX}editor`
 export const DIALOG_STYLE_ID = `${DIALOG_ID}-style`
 
+/** @type {Record<string, string[]>} */
 const MARK_PICTURES = {
   x: ['16', '<path d="M3 3 L13 13 M13 3 L3 13"/>'],
   directions: ['30', '<path d="M3 11 L8 5 L13 11 M17 5 L22 11 L27 5"/>'],
@@ -18,6 +19,7 @@ const MARK_PICTURES = {
   dot: ['16', '<circle cx="8" cy="8" r="3.2" fill="currentColor"/>']
 }
 
+/** @param {string} key */
 const markPicture = (key) => {
   const [width, shapes] = MARK_PICTURES[key]
   return `<svg width="${width}" height="16" viewBox="0 0 ${width} 16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${shapes}</svg>`
@@ -35,6 +37,7 @@ const MARK_CELL_PX = 28
 
 const MARK_COLUMNS = ['x', 'circle', 'directions', 'dot']
 
+/** @type {[string, ([string, string] | null)[]][]} A row's label and its four boxes, each the setting's name and label or none. */
 const MARK_ROWS = [
   ['Edge', [['x', 'Edge X Mark'], ['circle', 'Edge Circle'], ['directions', 'Edge Directions'], null]],
   ['Corner', [['cornerX', 'Corner X Mark'], ['cornerCircle', 'Corner Circle'], null, null]],
@@ -45,10 +48,15 @@ const SLIDER_COLUMNS = `${CLASS_PREFIX}columns`
 
 const CELL = `${CLASS_PREFIX}cell`
 
+/**
+ * @param {readonly number[]} missing
+ * @param {string | null} fromPreset
+ */
 const missingNote = (missing, fromPreset) => missing.length ? `<div class="${NOTE}">${missingColorsText(missing, fromPreset)}</div>` : ''
 
 const EDITOR = `#${DIALOG_ID}`
 
+/** @param {string} name */
 const hiddenRowCss = (name) => `${EDITOR}:not(:has(input[data-box="${SETTINGS[name].dialog.under}"]:checked)) [data-row="${name}"] { visibility: hidden; }`
 
 export const DIALOG_CSS = [
@@ -87,9 +95,14 @@ export function renderEditor (state) {
     options: presetChoices(state.preset, state.presets, PRESET_LABELS),
     swatches: PEN_COLOR_KEYS.map((n) => ({ key: String(n), value: state.colors[n], label: `Pen color ${n}` }))
   })
+  /**
+   * @param {string} key
+   * @param {string} name
+   */
   const markBox = (key, name) =>
     `<label title="${name}" class="${CLASS_PREFIX}mark">` +
     `<input type="checkbox" data-box="marks.${key}" aria-label="${name}" title="${name}"${state.marks[key] ? ' checked' : ''}></label>`
+  /** @param {string} key */
   const sliderRow = (key) => {
     const { range, dialog: { label, under } } = SETTINGS[key]
     const value = state[key]
@@ -98,18 +111,29 @@ export function renderEditor (state) {
       `<input type="range" data-setting="${key}" min="${range.min}" max="${range.max}" step="${range.step}" value="${value}" id="${CLASS_PREFIX}setting-${key}" class="${CLASS_PREFIX}range">` +
       `<output data-readout="${key}">${value}</output></div>`
   }
+  /** @param {string} path */
   const rowsUnder = (path) => SETTING_NAMES.filter((name) => SETTINGS[name].dialog.under === path).map(sliderRow).join('')
+  /**
+   * @param {string} path
+   * @param {boolean} checked
+   * @param {string} text
+   * @param {{ under?: boolean, title?: string }} [options]
+   */
   const labelled = (path, checked, text, { under = false, title = '' } = {}) =>
     `<label${under ? ` class="${CLASS_PREFIX}under"` : ''}${title ? ` title="${title}"` : ''}>` +
     `<input type="checkbox" class="${SWITCH_CLASS}" data-box="${path}"${checked ? ' checked' : ''}>${text}</label>`
+  /** @param {string} name */
   const settingRows = (name) => {
     const { range, dialog: { labels, box } } = SETTINGS[name]
     if (range) return sliderRow(name) + (box ? labelled(`${box}.${name}`, state[box][name], 'Slider in panel', { under: true, title: SETTINGS[box].dialog.title }) : '')
     if (labels) return Object.entries(labels).map(([flagName, text]) => labelled(`${name}.${flagName}`, state[name][flagName], text) + rowsUnder(`${name}.${flagName}`)).join('')
     return labelled(name, state[name], SETTINGS[name].dialog.label) + rowsUnder(name)
   }
+  /** @param {string} title */
   const section = (title) => sectionTitle(title) + SETTING_NAMES.filter((name) => SETTINGS[name].dialog.section === title).map(settingRows).join('')
+  /** @param {[string, ([string, string] | null)[]]} row */
   const markRow = ([label, boxes]) => `<div>${label}</div>` + boxes.map((b) => b === null ? '<div></div>' : markBox(...b)).join('')
+  /** @param {string} picture */
   const columnHead = (picture) => `<div class="${CLASS_PREFIX}mark-head">${markPicture(picture)}</div>`
   const marksTable = `<div class="${CLASS_PREFIX}marks-table">` +
     '<div></div>' + MARK_COLUMNS.map(columnHead).join('') + MARK_ROWS.map(markRow).join('') +

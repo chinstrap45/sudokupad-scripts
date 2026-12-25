@@ -1,7 +1,7 @@
 import { savedHex } from '../../lib/color-math.js'
 import { isPlainObject } from '../../lib/basics.js'
 import { loadIndexed, saveIndexed, forgetIndexed } from '../../lib/puzzle-index.js'
-import { savedBoolean, tableKeys, tableDefaults, readTable, copiedTable, pasteReaders, saveRow, saveTable } from '../../lib/settings-table.js'
+import { savedBoolean, tableKeys, tableDefaults, readTable, copiedTable, pasteReaders, saveRow, saveTable, saveChangedTable } from '../../lib/settings-table.js'
 import { loadEnveloped, saveEnveloped } from '../../lib/store.js'
 import { SIDES } from './labels.js'
 /** @typedef {import('./labels.js').Cell} Cell */
@@ -13,6 +13,7 @@ export const PICK_PREFIX = `${KEY_PREFIX}pick_`
 export const PICK_INDEX_KEY = `${KEY_PREFIX}pickIndex`
 export const RANGE_PREFIX = `${KEY_PREFIX}range_`
 export const RANGE_INDEX_KEY = `${KEY_PREFIX}rangeIndex`
+/** @param {number} n */
 const isGridIndex = (n) => Number.isInteger(n) && n >= 0
 /** @param {any} data */
 export const savedPick = (data) => (isPlainObject(data) && Object.keys(data).length === 2 && isGridIndex(data.row) && isGridIndex(data.col) ? { row: data.row, col: data.col } : undefined)
@@ -62,10 +63,14 @@ export const SIZE_RANGE = { min: 20, max: 120, step: 5 }
 export const DEFAULT_SIZE = 60
 // The slider once ran 50 to 200 by 10: such a size loads as the maximum; any other value above it is set aside as unreadable (ADR 0008).
 const OLD_MAX_SIZE = 200
+/** @param {any} data whatever storage holds */
 const savedOldSize = (data) => Number.isInteger(data) && data > SIZE_RANGE.max && data <= OLD_MAX_SIZE && data % 10 === 0
+/** @param {any} data whatever storage holds */
 const savedInRange = (data) => Number.isInteger(data) && data >= SIZE_RANGE.min && data <= SIZE_RANGE.max && (data - SIZE_RANGE.min) % SIZE_RANGE.step === 0
+/** @param {any} data whatever storage holds */
 const savedSize = (data) => (savedOldSize(data) ? SIZE_RANGE.max : savedInRange(data) ? data : undefined)
 // '' is no color chosen: the numbers take the page's text color, the highlight its band's tint.
+/** @param {any} data whatever storage holds */
 const savedColor = (data) => (data === '' ? '' : savedHex(data))
 // The numbers' default: gray on a light page, white on Dark Page's frame. '' is the default before it, the page's text color, which older installs keep.
 export const QUIET_COLOR = 'quiet'
@@ -73,14 +78,17 @@ export const QUIET_GRAY = '#8a8a8a'
 /** @param {unknown} data */
 const savedLabelColor = (data) => (data === QUIET_COLOR ? QUIET_COLOR : savedColor(data))
 // undefined for a setting that names no hex: the default, or the page's text color.
+/** @param {any} color a saved setting, which may be none */
 export const chosenHex = (color) => savedHex(color)
 const ENVELOPE = { load: loadEnveloped, save: saveEnveloped }
 export const SIDE_CHOICES = [2, 4]
+/** @param {any} data whatever storage holds */
 const savedSides = (data) => (SIDE_CHOICES.includes(data) ? data : undefined)
 /** @param {number} count */
 export const sidesOn = (count) => ({ top: true, left: true, bottom: count === 4, right: count === 4 })
 const SIDES_KEY = `${KEY_PREFIX}sides`
 export const FRAME_CHOICES = ['dark', 'light']
+/** @param {any} data whatever storage holds */
 const savedFrame = (data) => (FRAME_CHOICES.includes(data) ? data : undefined)
 // A light band defaults to the page's white, so none shows.
 const BAND_BLENDED = '#ffffff'
@@ -107,10 +115,19 @@ export const readSettings = (store) => readTable(SETTING_ROWS, store)
  * @param {Record<string, unknown>} settings
  */
 export const saveSettings = (store, settings) => saveTable(store, SETTING_ROWS, settings)
+// Only the settings changed in this tab, and `forced` (a paste's, Restore defaults'), so one another tab saved since is left as it is.
+/**
+ * @param {Store} store
+ * @param {Record<string, unknown>} settings
+ * @param {Record<string, unknown>} current
+ * @param {Set<string>} [forced]
+ */
+export const saveChangedSettings = (store, settings, current, forced) => saveChangedTable(store, SETTING_ROWS, settings, current, forced)
 export const READERS = pasteReaders(SETTING_ROWS)
 
 // Older versions saved a key per side, read once: all four on (a missing side is on) is 4 sides, anything else 2. A choice already saved stands.
 const OLD_SIDE_KEYS = SIDES.map((side) => KEY_PREFIX + side)
+/** @param {(side: import('./labels.js').Side) => boolean} isOn */
 const sidesFromOld = (isOn) => (SIDES.every(isOn) ? 4 : 2)
 // True when the choice is saved (already there, or it reads back), so the old keys are safe to remove; false with no old keys or a refused write, which the next load retries.
 /** @param {Store} store */
@@ -123,6 +140,7 @@ function moveSides (store) {
   saveRow(store, row, chosen)
   return chosen === row.fallback || loadEnveloped(store, row).value === chosen
 }
+/** @param {Store} store */
 const dropOldSides = (store) => OLD_SIDE_KEYS.forEach((key) => store.removeData(key))
 /** @param {Store} store */
 export function migrateSides (store) {
@@ -131,6 +149,7 @@ export function migrateSides (store) {
 
 // A new install's look is quiet. A browser holding any earlier key keeps its look: once, the earlier defaults are written for each setting it never saved, and LOOK_KEY marks that done.
 export const LOOK_KEY = `${KEY_PREFIX}quietDefaults`
+/** @type {Record<string, string | number | boolean>} */
 export const EARLIER_LOOK = { sides: 4, size: 100, color: '', bold: true, band: '#e4e1d8' }
 const EARLIER_KEYS = [...tableKeys(SETTING_ROWS).flatMap((key) => [key, `${key}_unreadable`]), ...OLD_SIDE_KEYS, PICK_INDEX_KEY, RANGE_INDEX_KEY]
 // No saved value, or an unreadable one, whose copy is set aside first (ADR 0008); a value whose copy the browser refused stays.
@@ -144,6 +163,7 @@ function neverChosen (store, row) {
 }
 /** @param {Store} store */
 export function upgradeSaved (store) {
+  /** @param {string} key */
   const holds = (key) => store.getData(key) != null
   // Asked before `dropOldSides` removes the old side keys.
   const earlier = !holds(LOOK_KEY) && EARLIER_KEYS.some(holds)

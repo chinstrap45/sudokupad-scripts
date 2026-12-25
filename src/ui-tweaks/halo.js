@@ -5,43 +5,130 @@ import { HALO_LAYER_ID, HALO_CLASS, HALO_TOP_CLASS, HALO_MIXED_GROUPS, HALO_UNDE
 // docs/research/sudokupad-screenshot-tool.md). Its paint is frozen inline; its shape only when a rule that does not reach a copy (one scoped to the text's group) shapes the text (fitCopies).
 const PAINT_STYLES = ['display', 'visibility', 'opacity', 'fill', 'fill-opacity', 'stroke', 'stroke-width', 'stroke-opacity', 'stroke-linecap', 'stroke-linejoin', 'paint-order']
 const SHAPE_STYLES = ['font-family', 'font-size', 'font-style', 'font-weight', 'font-variant', 'letter-spacing', 'text-transform', 'text-anchor', 'dominant-baseline', 'transform', 'transform-origin']
-/** @typedef {{ under: Element, over?: Element, shape: string[][] }} ShapedCopy a text's copies, and its shape styles part by part */
+// What a rule can move, turn or size a covering shape by.
+const COVER_STYLES = ['x', 'y', 'width', 'height', 'rx', 'ry', 'cx', 'cy', 'r', 'd', 'transform', 'transform-origin', 'translate', 'rotate', 'scale']
+/** @typedef {{ paint: string[], shape: string[], misses?: string[][] }} PartLook a part's paint and shape styles, in the order of the two lists, and the shape styles its copies do not get from their classes */
+/** @typedef {{ under: Element, over?: Element, markup: string, looks: PartLook[] }} HaloEntry a text's copies, the text's markup they were made from and its parts' looks */
 // An element and everything in it, in document order, so a text's parts and its copies' line up by index.
 /** @param {Element} element */
 const partsOf = (element) => [element, ...element.querySelectorAll('*')]
 /**
- * @param {Element} text
- * @param {boolean} copiedOver
- * @returns {ShapedCopy}
+ * @param {Element} element
+ * @param {string[]} names
  */
-function copyText (text, copiedOver) {
-  const under = /** @type {Element} */ (text.cloneNode(true))
-  const from = partsOf(text)
-  const shape = []
-  for (const [i, part] of partsOf(under).entries()) {
-    const computed = window.getComputedStyle(from[i])
-    part.removeAttribute('id')
-    for (const name of PAINT_STYLES) /** @type {SVGElement} */ (part).style.setProperty(name, computed.getPropertyValue(name))
-    shape.push(SHAPE_STYLES.map((name) => computed.getPropertyValue(name)))
-  }
-  return { under, over: copiedOver ? /** @type {Element} */ (under.cloneNode(true)) : undefined, shape }
+function stylesOf (element, names) {
+  const computed = window.getComputedStyle(element)
+  return names.map((name) => computed.getPropertyValue(name))
 }
 
-// Writes on the copies in the page each shape style their classes did not give them. All reads come before the writes, so the page restyles once and not per copy.
-/** @param {ShapedCopy[]} made */
-function fitCopies (made) {
-  const misses = []
-  for (const { under, over, shape } of made) {
-    const overParts = over ? partsOf(over) : []
-    for (const [i, part] of partsOf(under).entries()) {
-      const computed = window.getComputedStyle(part)
-      for (const [at, name] of SHAPE_STYLES.entries()) {
-        if (computed.getPropertyValue(name) !== shape[i][at]) misses.push({ parts: [part, overParts[i]], name, value: shape[i][at] })
-      }
+// The looks the copies on the board were made with, by group and then by kind of part. A look that differs from the one here is a change made outside the text's own markup
+// (a rule, a class higher up), which can have reached every text.
+/** @type {Map<string, Map<string, string>>} */
+const madeWith = new Map()
+// The parts that share one reading of their styles: those with the same attributes but their place, on them and on what they are in, up to their group. A setter's style and a turned text's
+// origin are attributes too. The limit: a rule by position or sibling (`:nth-child`, `+`), by `:has()` or on a text's `x` or `y` can style two parts of one kind differently, and only one is read.
+// Not Large Puzzle Tools' `kindOf` (mark-tiles.js), which reads marks alone and leaves out their own style and what they are in.
+/**
+ * @param {Element} part
+ * @param {Element} group
+ * @returns {string}
+ */
+const kindOf = (part, group) => part === group
+  ? ''
+  : `${kindOf(/** @type {Element} */ (part.parentElement), group)}<${part.tagName}${[...part.attributes].map(({ name, value }) => name === 'x' || name === 'y' ? '' : ` ${name}="${value}"`).join('')}>`
+/** @param {Element} text */
+const isShown = (text) => text.getClientRects().length > 0
+
+// One reading of the page, before any write: each look is read once, however many texts have it. A look the copies were not made with yet is noted in `madeWith`; one that differs from the noted
+// look sets `restyled`.
+function createReading () {
+  /** @type {Map<string, any>} */
+  const read = new Map()
+  const reading = {
+    restyled: false,
+    /**
+     * @template T
+     * @param {Element} group
+     * @param {string} kind
+     * @param {() => T} readLook
+     * @returns {T}
+     */
+    note (group, kind, readLook) {
+      const key = `${group.id} ${kind}`
+      if (read.has(key)) return read.get(key)
+      const look = readLook()
+      read.set(key, look)
+      const made = madeWith.get(group.id) ?? new Map()
+      madeWith.set(group.id, made)
+      const now = JSON.stringify(look)
+      if (!made.has(kind)) made.set(kind, now)
+      else if (made.get(kind) !== now) reading.restyled = true
+      return look
+    },
+    /** @param {Element} group */
+    opacity: (group) => reading.note(group, 'opacity', () => window.getComputedStyle(group).opacity),
+    /**
+     * The looks of a text's parts, or null for one that is not shown, which gets no copy.
+     * @param {Element} group
+     * @param {Element} text
+     * @returns {PartLook[] | null}
+     */
+    text (group, text) {
+      const shown = isShown(text)
+      reading.note(group, `${kindOf(text, group)} shown`, () => shown)
+      return shown ? partsOf(text).map((part) => reading.note(group, kindOf(part, group), () => ({ paint: stylesOf(part, PAINT_STYLES), shape: stylesOf(part, SHAPE_STYLES) }))) : null
+    },
+    /**
+     * The shapes of a mixed group that can hide a text under them.
+     * @param {Element} group
+     */
+    opaqueShapes (group) {
+      const shapes = /** @type {SVGGeometryElement[]} */ ([...group.querySelectorAll(MIXED_SHAPE_SELECTOR)])
+      const looks = reading.note(group, 'shapes', () => shapes.map((shape) => {
+        const { fill, fillOpacity, opacity } = window.getComputedStyle(shape)
+        const opaque = fill !== 'none' && !fill.startsWith('rgba') && Number(fillOpacity) === 1 && Number(opacity) === 1 && isShown(shape)
+        return opaque ? stylesOf(shape, COVER_STYLES) : null
+      }))
+      return shapes.filter((_, i) => looks[i])
     }
   }
-  for (const { parts, name, value } of misses) {
-    for (const part of parts) if (part) /** @type {SVGElement} */ (part).style.setProperty(name, value, 'important')
+  return reading
+}
+
+/**
+ * @param {Element} text
+ * @param {PartLook[]} looks
+ * @param {boolean} copiedOver
+ * @returns {HaloEntry}
+ */
+function copyText (text, looks, copiedOver) {
+  const under = /** @type {Element} */ (text.cloneNode(true))
+  for (const [i, part] of partsOf(under).entries()) {
+    part.removeAttribute('id')
+    for (const [at, name] of PAINT_STYLES.entries()) /** @type {SVGElement} */ (part).style.setProperty(name, looks[i].paint[at])
+  }
+  return { under, over: copiedOver ? /** @type {Element} */ (under.cloneNode(true)) : undefined, markup: text.outerHTML, looks }
+}
+
+/**
+ * Reads, once for each look, the shape styles a copy in the page does not have as its text has them.
+ * @param {Element} copy
+ * @param {PartLook[]} looks its text's
+ */
+function readMisses (copy, looks) {
+  for (const [i, part] of partsOf(copy).entries()) {
+    const { shape } = looks[i]
+    looks[i].misses ??= stylesOf(part, SHAPE_STYLES).flatMap((value, at) => value === shape[at] ? [] : [[SHAPE_STYLES[at], shape[at]]])
+  }
+}
+// Writes on the copies in the page each shape style their classes did not give them. All reads come before the writes, so the page restyles once and not per copy.
+/** @param {HaloEntry[]} made */
+function fitCopies (made) {
+  for (const { under, looks } of made) readMisses(under, looks)
+  for (const { under, over, looks } of made) {
+    for (const copy of over ? [under, over] : [under]) {
+      for (const [i, part] of partsOf(copy).entries()) for (const [name, value] of looks[i].misses ?? []) /** @type {SVGElement} */ (part).style.setProperty(name, value, 'important')
+    }
   }
 }
 
@@ -57,21 +144,34 @@ function childGroup (parent, cls) {
   return made
 }
 
-const opaqueShapes = () => /** @type {SVGGeometryElement[]} */ ([...document.querySelectorAll(HALO_MIXED_GROUPS.map((id) => `#svgrenderer #${id} ${MIXED_SHAPE_SELECTOR}`).join(', '))])
-  .filter((shape) => {
-    const { fill, fillOpacity, opacity } = window.getComputedStyle(shape)
-    return fill !== 'none' && !fill.startsWith('rgba') && Number(fillOpacity) === 1 && Number(opacity) === 1
-  })
+// Each with its box on the screen, read once for all the texts it is held against. Plain numbers, since a big board compares them millions of times.
+/** @typedef {{ shape: SVGGeometryElement, left: number, top: number, right: number, bottom: number }} BoxedShape */
+/**
+ * @param {SVGGeometryElement} shape
+ * @returns {BoxedShape}
+ */
+function boxed (shape) {
+  const { left, top, right, bottom } = shape.getBoundingClientRect()
+  return { shape, left, top, right, bottom }
+}
 
+// Far more than the rounding of the boxes, measured under turned and scaled shapes: under 0.0001 px in Chromium, 0.03 px in Firefox.
+const BOX_SLACK_PX = 1
 // Whether a later shape hides the text's middle. A copy would bring such a text back over it.
+// The document order and the outline are slow to ask, so only of the shapes whose box holds the middle. A turned text's box on the screen has the same middle.
 /**
  * @param {SVGGraphicsElement} text
- * @param {SVGGeometryElement[]} shapes
+ * @param {BoxedShape[]} shapes
  */
 function isCovered (text, shapes) {
+  const onScreen = text.getBoundingClientRect()
+  const x = onScreen.left + onScreen.width / 2
+  const y = onScreen.top + onScreen.height / 2
+  const near = shapes.filter(({ left, top, right, bottom }) => x >= left - BOX_SLACK_PX && x <= right + BOX_SLACK_PX && y >= top - BOX_SLACK_PX && y <= bottom + BOX_SLACK_PX)
+  if (near.length === 0) return false
   const box = text.getBBox()
   const middle = new window.DOMPoint(box.x + box.width / 2, box.y + box.height / 2).matrixTransform(text.getCTM() ?? undefined)
-  return shapes.some((shape) => Boolean(text.compareDocumentPosition(shape) & window.Node.DOCUMENT_POSITION_FOLLOWING) &&
+  return near.some(({ shape }) => Boolean(text.compareDocumentPosition(shape) & window.Node.DOCUMENT_POSITION_FOLLOWING) &&
     shape.isPointInFill(middle.matrixTransform(shape.getCTM()?.inverse())))
 }
 
@@ -91,25 +191,13 @@ function hideAs (copies, source, opacity) {
 }
 
 // Each group's copies by the text they were made from: a change to one text re-copies that text and leaves every other copy in its group the same node.
-/** @typedef {{ under: Element, over?: Element }} HaloEntry */
 /** @type {Map<string, Map<Element, HaloEntry>>} */
 const haloCopies = new Map()
 
-// What a redraw does: a group id to the texts to re-copy, or null for the whole group.
+// What a redraw looks at: a group id to the texts that may have changed, or null to copy the whole group again.
 /** @typedef {Map<string, Set<Element> | null>} HaloPlan */
 /** @returns {HaloPlan} */
-const wholeBoard = () => new Map(HALO_GROUPS.map((id) => [id, null]))
-
-/**
- * Null when the text is not shown or a shape covers it. The copy stays detached, so the reads write nothing to the page.
- * @param {Element} text
- * @param {SVGGeometryElement[] | undefined} shapes the opaque shapes of a mixed group
- * @param {boolean} copiedOver
- */
-function readCopy (text, shapes, copiedOver) {
-  const shown = text.getClientRects().length > 0 && !(shapes && isCovered(/** @type {SVGGraphicsElement} */ (text), shapes))
-  return shown ? copyText(text, copiedOver) : null
-}
+const wholeBoard = () => new Map(HALO_GROUPS.map(/** @returns {[string, null]} */ (id) => [id, null]))
 
 /**
  * @param {Map<Element, HaloEntry>} entries
@@ -133,20 +221,34 @@ function drawHaloCopies (plan) {
   let layer = document.getElementById(HALO_LAYER_ID)
   const rebuilt = !layer || layer.nextElementSibling !== marks
   if (rebuilt) plan = wholeBoard()
+  for (const [id, only] of plan) if (!only) madeWith.delete(id)
   // Reads first: the mixed groups' shapes only when one of them changed, then each text's copy.
-  const shapes = [...plan].some(([id, only]) => HALO_MIXED_GROUPS.includes(id) && (!only || only.size > 0)) ? opaqueShapes() : undefined
+  const reading = createReading()
+  const shapes = [...plan].some(([id, only]) => HALO_MIXED_GROUPS.includes(id) && (!only || only.size > 0))
+    ? [...board.querySelectorAll(HALO_MIXED_GROUPS.map((id) => `#${id}`).join(', '))].flatMap((group) => reading.opaqueShapes(group)).map(boxed)
+    : []
   const reads = []
   for (const [id, only] of plan) {
     const source = board.querySelector(`#${id}`)
     if (!source) continue
-    const mixed = HALO_MIXED_GROUPS.includes(id)
     // A whole group lists its texts; a change to some of them asks after those alone, so the work does not grow with the texts the group already holds.
     /** @type {Element[]} */
     const texts = only ? [...only].filter((text) => source.contains(text)) : [...source.querySelectorAll('text')]
     const gone = only ? [...only].filter((text) => !texts.includes(text)) : []
+    const mixed = HALO_MIXED_GROUPS.includes(id)
     const copiedOver = HALO_UNDER_GROUPS.includes(id)
-    reads.push({ id, source, copiedOver, gone, whole: !only, opacity: window.getComputedStyle(source).opacity, copies: texts.map((text) => [text, readCopy(text, mixed ? shapes : undefined, copiedOver)]) })
+    // SudokuPad writes a mark's class and parts again at each entry whether or not they changed. In a mixed group a text put back at another place can lie under other shapes.
+    const kept = only && !mixed ? haloCopies.get(id) : undefined
+    /** @type {[Element, HaloEntry | null][]} */
+    const copies = []
+    for (const text of texts) {
+      const looks = reading.text(source, text)
+      if (kept?.get(text)?.markup === text.outerHTML) continue
+      copies.push([text, looks && !(mixed && isCovered(/** @type {SVGGraphicsElement} */ (text), shapes)) ? copyText(text, looks, copiedOver) : null])
+    }
+    reads.push({ id, source, copiedOver, gone, whole: !only, opacity: reading.opacity(source), copies })
   }
+  if (reading.restyled) return drawHaloCopies(wholeBoard())
   if (rebuilt) {
     layer?.remove()
     haloCopies.clear()
@@ -157,7 +259,7 @@ function drawHaloCopies (plan) {
   }
   const halo = childGroup(/** @type {Element} */ (layer), HALO_CLASS)
   const top = childGroup(/** @type {Element} */ (layer), HALO_TOP_CLASS)
-  /** @type {ShapedCopy[]} */
+  /** @type {HaloEntry[]} */
   const made = []
   for (const { id, source, copiedOver, whole, opacity, copies, gone } of reads) {
     made.push(...copies.flatMap(([, copy]) => copy ? [copy] : []))
@@ -165,7 +267,7 @@ function drawHaloCopies (plan) {
     const over = copiedOver ? childGroup(top, id) : undefined
     if (whole) {
       const entries = new Map()
-      for (const [text, copy] of copies) if (copy) entries.set(text, { under: copy.under, over: copy.over })
+      for (const [text, copy] of copies) if (copy) entries.set(text, copy)
       under.replaceChildren(...[...entries.values()].map((entry) => entry.under))
       over?.replaceChildren(...[...entries.values()].map((entry) => /** @type {Element} */ (entry.over)))
       haloCopies.set(id, entries)
@@ -174,13 +276,12 @@ function drawHaloCopies (plan) {
       haloCopies.set(id, entries)
       for (const text of gone) dropCopies(entries, text)
       // Last to first, so the copy of the next text after each new one is already in `entries` and its walk stops there, not past every later new text.
-      for (const [text, copy] of [...copies].reverse()) {
+      for (const [text, entry] of [...copies].reverse()) {
         const old = entries.get(text)
-        if (!copy) {
+        if (!entry) {
           dropCopies(entries, text)
           continue
         }
-        const entry = { under: copy.under, over: copy.over }
         if (old) {
           old.under.replaceWith(entry.under)
           if (old.over && entry.over) old.over.replaceWith(entry.over)
@@ -202,15 +303,66 @@ function drawHaloCopies (plan) {
   fitCopies(made)
 }
 
-// This script's own styles that restyle no text: the halo's (written before its copies are made), the color pages' and the dialog's. The options' (`STYLE_ID`) set the digit and mark sizes, so a change to it re-copies.
+// This script's own styles that restyle no text: the halo's (written before its copies are made), the color pages' and the dialog's. The options' (`STYLE_ID`) set the digit and mark sizes, so a change to it can restyle the texts.
 const OWN_STYLE = `style[id^="${CLASS_PREFIX}"]:not(#${STYLE_ID})`
 // A node added to or taken from the board itself that is a halo group or holds one; another script's sibling element (a frame) is no change to a text.
 /** @param {Node} node */
 const holdsHaloGroup = (node) => node instanceof window.Element && (HALO_GROUPS.includes(node.id) || node.querySelector(HALO_GROUP_IDS) !== null)
 const HALO_GROUP_IDS = HALO_GROUPS.map((id) => `#${id}`).join(', ')
 const HALO_GROUP_SELECTOR = HALO_GROUPS.map((id) => `#svgrenderer #${id}`).join(', ')
+// SudokuPad draws a picture of the board (its Screenshot, and Large Puzzle Tools' minimap after each pause in play) by adding a style to the board and changing the root's attributes, and puts
+// both back in the same turn. That restyles no text, and holding the looks against the page would make the browser work the whole board's styles out again (#2066).
+/** @param {MutationRecord[]} records in the order they happened, those of the board with their old values */
+function pictureWork (records) {
+  // A node or root attribute as it was before the first record that names it.
+  /** @type {Map<Node, boolean>} */
+  const wasIn = new Map()
+  /** @type {Map<string | null, string | null>} */
+  const rootBefore = new Map()
+  for (const { type, target, attributeName, oldValue, addedNodes, removedNodes } of records) {
+    if (type === 'attributes' && target === watchedBoard && !rootBefore.has(attributeName)) rootBefore.set(attributeName, oldValue)
+    for (const node of removedNodes) if (!wasIn.has(node)) wasIn.set(node, true)
+    for (const node of addedNodes) if (!wasIn.has(node)) wasIn.set(node, false)
+  }
+  return {
+    /** @param {Node} node */
+    wasThere: (node) => wasIn.get(node) === true,
+    /** @param {Node} node */
+    passingStyle: (node) => node instanceof window.Element && node.matches('style, link') && !node.isConnected && wasIn.get(node) === false,
+    /** @param {MutationRecord} record */
+    rootPutBack: ({ type, target, attributeName }) => type === 'attributes' && target === watchedBoard &&
+      rootBefore.get(attributeName) === watchedBoard?.getAttribute(String(attributeName))
+  }
+}
+// SudokuPad's conflict check takes its class off every element of the board that has it, the copies too, and puts it back on the marks alone. A copy that is kept gets its own class again.
+/** @param {MutationRecord[]} records */
+function putCopiesClassesBack (records) {
+  for (const { attributeName, target, oldValue } of records) {
+    if (attributeName === 'class' && oldValue !== null && target instanceof window.Element && target.closest(`#${HALO_LAYER_ID}`)) target.setAttribute('class', oldValue)
+  }
+}
+// Whether something on the page looks other than when the copies were made. A class or a style sheet can restyle every text, and most changes of one restyle none: a tool key held, the
+// pointer over the rules. A copy is held against its text too: a rule that did not reach it may have taken a look over from one that did, and the text looks as before.
+function isRestyled () {
+  const reading = createReading()
+  for (const id of HALO_GROUPS) {
+    const group = document.querySelector(`#svgrenderer #${id}`)
+    if (!group) continue
+    reading.opacity(group)
+    if (HALO_MIXED_GROUPS.includes(id)) reading.opaqueShapes(group)
+    for (const text of group.querySelectorAll('text')) {
+      const looks = reading.text(group, text)
+      if (reading.restyled) return true
+      const entry = haloCopies.get(id)?.get(text)
+      if (!looks || looks.every(({ misses }) => misses) || entry?.markup !== text.outerHTML) continue
+      readMisses(entry.under, looks)
+      if (looks.some(({ misses }) => misses?.length)) return true
+    }
+  }
+  return reading.restyled
+}
 // The texts a record touched, or a whole group when a record cannot say which text it changed (a shape of one mixed group can cover or uncover a text of another).
-// A class or a style sheet that may have restyled the texts re-copies every group.
+// A class or a style sheet that restyled something, or a new board, re-copies every group.
 /** @param {MutationRecord[]} records */
 function haloPlanOf (records) {
   /** @type {HaloPlan} */
@@ -227,11 +379,20 @@ function haloPlanOf (records) {
     if (!plan.has(id)) plan.set(id, new Set())
     if (text) /** @type {Set<Element>} */ (plan.get(id)).add(text)
   }
-  for (const { type, target, addedNodes, removedNodes } of records) {
+  let styled = false
+  const { wasThere, passingStyle, rootPutBack } = pictureWork(records)
+  for (const record of records) {
+    if (rootPutBack(record)) continue
+    const { type, target, addedNodes, removedNodes } = record
     const element = target instanceof window.Element ? target : target.parentElement
-    if (!element || element.closest(`#${HALO_LAYER_ID}`) || element.closest(OWN_STYLE)) continue
-    // Not this script's own styles: they change no text.
-    const changed = [...addedNodes, ...removedNodes].filter((node) => !(node instanceof window.Element && node.matches(OWN_STYLE)))
+    if (element?.closest(`#${HALO_LAYER_ID}`)) {
+      // SudokuPad put a picture in the place of a copy that is an emoji. Large Puzzle Tools' own text, put here for a reading, comes and goes in one turn.
+      if ([...removedNodes].some(wasThere)) return wholeBoard()
+      continue
+    }
+    if (!element || element.closest(OWN_STYLE)) continue
+    // Not this script's own styles, nor a picture's: they change no text.
+    const changed = [...addedNodes, ...removedNodes].filter((node) => !(node instanceof window.Element && node.matches(OWN_STYLE)) && !passingStyle(node))
     if (type === 'childList' && changed.length === 0) continue
     const group = element.closest(HALO_GROUP_SELECTOR)
     if (group) {
@@ -247,12 +408,14 @@ function haloPlanOf (records) {
         }
         touch(group.id)
       }
-    } else if ((element.id === 'svgrenderer' && (type !== 'childList' || changed.some(holdsHaloGroup))) || element.closest('head') ||
-      (type !== 'childList' && (element === document.body || element === document.documentElement)) ||
-      changed.some((node) => node instanceof window.Element && (node.id === 'svgrenderer' || node.querySelector('#svgrenderer') || node.matches('style, link')))) {
+    } else if (changed.some((node) => (element.id === 'svgrenderer' && holdsHaloGroup(node)) || (node instanceof window.Element && (node.id === 'svgrenderer' || node.querySelector('#svgrenderer'))))) {
       return wholeBoard()
+    } else if (element.closest('head') || (type !== 'childList' && (element.id === 'svgrenderer' || element === document.body || element === document.documentElement)) ||
+      changed.some((node) => node instanceof window.Element && node.matches('style, link'))) {
+      styled = true
     }
   }
+  if (styled && isRestyled()) return wholeBoard()
   return plan
 }
 
@@ -274,12 +437,15 @@ const stopHaloWatches = () => {
 export function watchHaloCopies (on, digitHalo) {
   stopHaloWatches()
   haloCopies.clear()
+  madeWith.clear()
   document.getElementById(HALO_LAYER_ID)?.remove()
   if (!on) return
   /** @param {MutationRecord[]} records */
   const keepInStep = (records) => digitHalo.run(() => {
     // The observers run one after another, so this one's callback takes what the others have queued, never drops it unread.
-    const plan = haloPlanOf([...records, ...haloWatches.flatMap((watch) => watch.takeRecords())])
+    const all = [...records, ...haloWatches.flatMap((watch) => watch.takeRecords())]
+    putCopiesClassesBack(all)
+    const plan = haloPlanOf(all)
     if (plan.size > 0) drawHaloCopies(plan)
     watchBoard()
     for (const watch of haloWatches) watch.takeRecords()
@@ -298,7 +464,7 @@ export function watchHaloCopies (on, digitHalo) {
     if (now === watchedBoard) return
     board.disconnect()
     watchedBoard = now
-    if (now) board.observe(now, { subtree: true, childList: true, attributes: true, characterData: true })
+    if (now) board.observe(now, { subtree: true, childList: true, attributes: true, attributeOldValue: true, characterData: true })
   }
   watchBoard()
   digitHalo.run(() => drawHaloCopies(wholeBoard()))

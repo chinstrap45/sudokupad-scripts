@@ -4,8 +4,11 @@ import { textColorFor, LIGHT_TEXT } from '../../lib/color-math.js'
 export const CLASS_PREFIX = 'dark-page-'
 export const STYLE_ID = `${CLASS_PREFIX}style`
 export const BOARD_ID = 'svgrenderer'
-// Every rule applies only while a board is on the page; a page with none keeps its own colors.
-export const PAGE = `body:has(#${BOARD_ID})`
+// On the root of a page with a board, from the moment the parser adds it (`page.js`); a page with none keeps its own colors.
+export const BOARD_CLASS = `${CLASS_PREFIX}board`
+// Every rule starts with this. Not `body:has(#svgrenderer)`: beside other scripts it made the browser restyle the whole page for every mark, which a huge board
+// feels (#2085). The `:where` and the `:not` keep that selector's weight, one id and one type, which the other scripts' rules are written against.
+export const PAGE = `:where(.${BOARD_CLASS}) body:not(#${CLASS_PREFIX}none)`
 // SudokuPad's own buttons are light `#eee`, which glare on a dark page; an on button keeps SudokuPad's fill.
 const BUTTON_BG = '#2a2a2a'
 const BUTTON_ACCENT = '#d2a8f0'
@@ -45,9 +48,12 @@ const PAGE_DARK_TEXT = '#000000'
 // lies on the page color. The replay readout is the `::after` of `.controls-input`, drawn on the page.
 /** @param {string} pageColor */
 export function buildCss (pageColor) {
+  /** @param {string} selector @param {...string} declarations */
   const rule = (selector, ...declarations) => `${selector} { ${declarations.map((d) => `${d} !important`).join('; ')} }`
+  /** @param {string[]} selectors @param {...string} declarations */
   const pageRule = (selectors, ...declarations) => rule(selectors.map((selector) => `${PAGE} ${selector}`).join(', '), ...declarations)
   const textColor = textColorFor(pageColor, PAGE_LIGHT_TEXT, PAGE_DARK_TEXT)
+  /** @param {string} state */
   const trayButtons = (state) => TRAY_PANELS.map((panel) => `${panel} ${TRAY_BUTTON}${state}`)
   // A tray button that is on (`aria-pressed`) keeps the tray's fill under its outline, as it does on a light page.
   const offTrayButton = ':not([aria-pressed="true"])'

@@ -4,7 +4,7 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileIssue, issueTrailer, run } from '../issues.mjs'
-import { FUZZ_MINUTES, FUZZ_TIMEOUT_MS, MINUTE_MS, NIGHTLY_CONFIG, NIGHTLY_HUNTS, didNotRunIssue, exitCodeFor, failureTitle, fuzzProcess, huntCount, mergeNeverRun, nightly, unchangedSince } from './nightly.mjs'
+import { FUZZ_MINUTES, FUZZ_TIMEOUT_MS, MINUTE_MS, NIGHTLY_CONFIG, NIGHTLY_HUNTS, didNotRunIssue, exitCodeFor, failureTitle, fuzzProcess, mergeNeverRun, nightly, unchangedSince } from './nightly.mjs'
 import { CONFIGS } from './configs.mjs'
 import { formatFuzzReport, parseFuzzOutput } from './fuzz-report.mjs'
 
@@ -261,17 +261,6 @@ describe('hunts at once', () => {
     const printed = []
     await concurrent(fakeGh(), 2, [passedOutput(1) + list('f', 'g'), passedOutput(2) + list('f')], { ok: true, print: (line) => printed.push(line) })
     assert.deepEqual(printed, ["fuzz:nightly: functions no hunt ran (the lists above are each hunt's own):", 'a.user.js: 1 of 9 functions never ran', '  f (line 1, column 3)'])
-  })
-})
-
-describe('huntCount', () => {
-  it('is the default when FUZZ_HUNTS is unset or blank, and the number when it is a whole number', () => {
-    assert.equal(huntCount({}), NIGHTLY_HUNTS)
-    assert.equal(huntCount({ FUZZ_HUNTS: '' }), NIGHTLY_HUNTS)
-    assert.equal(huntCount({ FUZZ_HUNTS: '3' }), 3)
-  })
-  it('refuses anything else, so a typo is never a quiet other count', () => {
-    for (const bad of ['0', '-1', '2.5', 'three', ' 3', '03']) assert.throws(() => huntCount({ FUZZ_HUNTS: bad }), /FUZZ_HUNTS/, bad)
   })
 })
 

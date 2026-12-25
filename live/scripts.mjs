@@ -12,7 +12,7 @@ export const LETTER_MODE_KEY = 'ToolLetter_letterMode'
 /** @param {import('playwright').Page} p */
 export const numberPadText = (p) => p.evaluate(() => [...document.querySelectorAll('.controls-buttons .digit')].map((d) => d.textContent).join(''))
 // Each script's element ids, named here because a shared module imports no script's fixtures; fixtures and suites import them from here.
-export const COLOR_BY_DIGIT_BUTTON = '#control-colorbydigit'
+export const AUTO_COLOR_CELLS_BUTTON = '#control-colorbydigit'
 export const TEXT_ANYWHERE_BUTTON = '#control-textanywhere'
 export const TEXT_ANYWHERE_EDITOR = '#text-anywhere-dialog'
 export const TEXT_ANYWHERE_STYLE = '#text-anywhere-style'
@@ -21,6 +21,7 @@ export const PEN_TOOL_EXTRAS_STYLE = 'style#pen-tool-extras-style'
 export const PUZZLE_HISTORY_DIALOG = '#puzzle-history-dialog'
 const DARK_PAGE_DIALOG = '#dark-page-dialog'
 export const DARK_PAGE_STYLE = '#dark-page-style'
+export const LARGE_PUZZLE_TOOLS_DIALOG = '#large-puzzle-tools-dialog'
 export const UI_TWEAKS_DIALOG = '#ui-tweaks-dialog'
 export const UI_TWEAKS_BAR = '#sudokupad-scripts-notices [data-script="ui-tweaks"]'
 const UI_TWEAKS_STYLE = '#ui-tweaks-style'
@@ -33,11 +34,9 @@ export const GRID_LABELS_MENU = '#adjustable-grid-labels-menu'
 // SudokuPad's own Show Row/Col Labels group, which Adjustable Grid Labels hides.
 export const SUDOKUPAD_LABELS = '#labels-rowcol'
 const LABEL_PREFIX = 'Auto Color Cells: '
-/** @param {string} mode */
-export const modeLabel = (mode) => `${LABEL_PREFIX}${mode}`
 /** @param {import('playwright').Page} p */
 export const labelOn = async (p) => {
-  const label = await p.locator(COLOR_BY_DIGIT_BUTTON).getAttribute('aria-label')
+  const label = await p.locator(AUTO_COLOR_CELLS_BUTTON).getAttribute('aria-label')
   return label?.startsWith(LABEL_PREFIX) ? label.slice(LABEL_PREFIX.length) : label
 }
 const LETTER_TOGGLE = 'button[data-control="toggleletter"]'
@@ -52,15 +51,15 @@ export const group = (key, digits) => ({ key, digits })
 export const ODD_EVEN = [group('1', ['1', '3', '5', '7', '9']), group('2', ['0', '2', '4', '6', '8'])]
 
 // Auto Color Cells' saved mode and the localStorage key Framework.setData stores it at, typed here per docs/adr/0001-live-tests-type-storage-keys.md.
-export const COLOR_BY_DIGIT_MODE_KEY = 'ColorByDigit_ticks'
-export const COLOR_BY_DIGIT_MODE_STORAGE_KEY = `svencodes_${COLOR_BY_DIGIT_MODE_KEY}`
-export const COLOR_BY_DIGIT_ON = { on: true }
+export const AUTO_COLOR_CELLS_MODE_KEY = 'ColorByDigit_ticks'
+export const AUTO_COLOR_CELLS_MODE_STORAGE_KEY = `svencodes_${AUTO_COLOR_CELLS_MODE_KEY}`
+export const AUTO_COLOR_CELLS_ON = { on: true }
 // Auto Color Cells starts off on a fresh install, so a run about every script at work saves it on before the page loads, and only
 // while no mode is saved, so a reload keeps the run's own.
 /** @param {import('playwright').Page} p */
-export const seedColorByDigitOn = (p) => p.addInitScript(([key, value]) => {
+export const seedAutoColorCellsOn = (p) => p.addInitScript(([key, value]) => {
   if (window.localStorage.getItem(key) === null) window.localStorage.setItem(key, value)
-}, [COLOR_BY_DIGIT_MODE_STORAGE_KEY, JSON.stringify(COLOR_BY_DIGIT_ON)])
+}, [AUTO_COLOR_CELLS_MODE_STORAGE_KEY, JSON.stringify(AUTO_COLOR_CELLS_ON)])
 
 // `dialog`: `asDefault`, where there is one, is what Copy writes for a setting at its default and the script saves as no key; `saved` is a value saved under
 // `key`, inside a `{ v, data }` envelope where `enveloped` is set; `badKey` and `bad` are a value the script's reader refuses.
@@ -69,15 +68,15 @@ export const SCRIPTS = [
   {
     name: 'Auto Color Cells',
     file: 'auto-color-cells.user.js',
-    button: COLOR_BY_DIGIT_BUTTON,
+    button: AUTO_COLOR_CELLS_BUTTON,
     dialog: { owns: /^ColorByDigit_/, editor: '#color-by-digit-editor', key: 'ColorByDigit_profiles', saved: { profiles: [{ name: 'Mine', groups: ODD_EVEN }], active: 0 }, enveloped: true, badKey: 'ColorByDigit_addedPreloads', bad: 'sideways' },
-    ready: (p) => p.locator(COLOR_BY_DIGIT_BUTTON).waitFor({ state: 'attached' }),
-    control: (p) => p.locator(COLOR_BY_DIGIT_BUTTON).waitFor({ state: 'visible' }),
+    ready: (p) => p.locator(AUTO_COLOR_CELLS_BUTTON).waitFor({ state: 'attached' }),
+    control: (p) => p.locator(AUTO_COLOR_CELLS_BUTTON).waitFor({ state: 'visible' }),
     act: async (p) => {
       const colored = () => p.evaluate(() => [].concat(Framework.app.puzzle.cells).flat(Infinity).some((c) => (c.colours || []).length > 0))
       assert.equal(await labelOn(p), 'Off')
       assert.equal(await colored(), false, 'a fresh install colored nothing')
-      await p.click(COLOR_BY_DIGIT_BUTTON)
+      await p.click(AUTO_COLOR_CELLS_BUTTON)
       assert.equal(await settle(() => labelOn(p), 'On'), 'On')
       assert.equal(await settle(colored, true), true, 'On colored a cell')
     }
@@ -182,6 +181,17 @@ export const SCRIPTS = [
     }
   },
   {
+    name: 'Large Puzzle Tools',
+    file: 'large-puzzle-tools.user.js',
+    dialog: { owns: /^LargePuzzleTools_/, editor: LARGE_PUZZLE_TOOLS_DIALOG, key: 'LargePuzzleTools_minimapSize', saved: 300, asDefault: 200, badKey: 'LargePuzzleTools_minimapCorner', bad: 'middle' },
+    // Its first run turns SudokuPad's Test Large Puzzle UI on, so a script's turn-on is the sign it has started.
+    ready: (p) => p.waitForFunction(() => Framework.getSetting('largepuzzle') === true),
+    control: (p) => settingsEntry(p, /^\s*Large Puzzle Tools\s*$/),
+    act: async (p) => {
+      assert.equal(await p.evaluate(() => Framework.getSetting('largepuzzle')), true, 'the first run turned Test Large Puzzle UI on')
+    }
+  },
+  {
     name: 'Text Anywhere',
     file: 'text-anywhere.user.js',
     button: TEXT_ANYWHERE_BUTTON,
@@ -230,4 +240,4 @@ export const SETTINGS_SCRIPTS = SCRIPTS.filter((script) => script.dialog).map(({
 /** @param {string} file */
 export const settingsScript = (file) => SETTINGS_SCRIPTS.find((script) => script.file === file)
 
-export const COLOR_BY_DIGIT_DIALOG = settingsScript('auto-color-cells.user.js')
+export const AUTO_COLOR_CELLS_DIALOG = settingsScript('auto-color-cells.user.js')

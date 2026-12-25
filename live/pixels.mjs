@@ -23,7 +23,7 @@ export const decode = async (p, png) => {
 export const canvasPixels = async (p, selector) => {
   const image = await p.locator(selector).evaluate((element) => {
     const canvas = /** @type {HTMLCanvasElement} */ (element)
-    const { width, height, data } = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height)
+    const { width, height, data } = /** @type {CanvasRenderingContext2D} */ (canvas.getContext('2d')).getImageData(0, 0, canvas.width, canvas.height)
     let binary = ''
     for (let i = 0; i < data.length; i += 0x8000) binary += String.fromCharCode(...data.subarray(i, i + 0x8000))
     return { width, height, data: window.btoa(binary) }

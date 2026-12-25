@@ -16,8 +16,10 @@ A change the test cannot see is not listed: a write through another name for the
 `withOwnProperty(` call whose member is not a quoted name makes the test throw. `types/sudokupad.d.ts` lists the members the scripts
 only read. `color-by-digit.user.js` is frozen and left out.
 Puzzle History writes nothing, but its pictures call `PuzzleTools.puzzleToSvg`, which changes the board SVG's attributes and puts
-them back before anything is painted. UI Tweaks' minimap calls it too, and watches the board's SVG for changes other than that one's.
-UI Tweaks' minimap also switches SudokuPad's own `largepuzzle` setting on through `Framework.setSetting`, when the option is saved on.
+them back before anything is painted. Large Puzzle Tools' minimap calls it too, and watches the board's SVG for changes other than that one's.
+Large Puzzle Tools' mark tiles put the attribute `data-large-puzzle-tools-tiled` on SudokuPad's own center and corner marks (`#cell-pencilmarks`, `#cell-candidates`) once a copy is drawn in a tile over the board, which a rule scoped to `#board #svgrenderer` switches off; the marks are neither replaced nor written to.
+Every SudokuPad script that runs, on its own or as a Megapack part that is on, through `onSudokuPad` (`lib/boot.js`), turns SudokuPad's snow off (Chris, 2026-12-25): it calls SudokuPad's own `Framework.features.seasonal.removeSnow` and hides the snow button with a style. No setting is saved, so the snow is back without the scripts.
+Large Puzzle Tools switches SudokuPad's own `largepuzzle` setting on through `Framework.setSetting`, once, the first time it runs.
 
 The Puzzle Megapack (`puzzle-megapack.user.js`) holds the other scripts' code, so their rows below are its rows too; its own
 code replaces and writes nothing in SudokuPad.
@@ -34,8 +36,18 @@ Each row is a candidate for reading SudokuPad's own state instead of replacing i
 | `auto-color-cells.user.js` | `app.puzzle` | `inGroup` | writes | Opens an undo group around the opening color pass, so SudokuPad records it as no step. |
 | `auto-color-cells.user.js` | `app.puzzle` | `stateStack` | writes | Makes the colored opening board the only saved state until the first move, or until another puzzle loads. |
 | `auto-color-cells.user.js` | `app.puzzle` | `undoStack` | writes | Holds the opening coloring's step back until the first move, so an untouched puzzle has nothing to undo, and shows Undo past a Restart its empty stack. |
+| `large-puzzle-tools.user.js` | large puzzle feature | `handleMousemove` | replaces | Drops the feature's right-button move at zoom 1, so the board cannot be panned off centre (the same wrap as UI Tweaks', from `lib/right-drag.js`). |
+| `large-puzzle-tools.user.js` | large puzzle feature | `handleZoomInOut` | replaces | Puts the board back at the centre when a zoom returns to 1. |
+| `large-puzzle-tools.user.js` | large puzzle feature | `panPos` | writes | Sets the pan to the centre when the board lock is in force, and to the spot a press on the minimap centres. |
+| `large-puzzle-tools.user.js` | `Framework.features.conflictchecker` | `checkConflicts` | replaces | Skips the full conflict check while a replay plays with the cell rendering off (saved progress loading), so a puzzle with a lot of saved progress reopens in seconds; the script's own check on `replaydone` gives the final errors. |
+| `large-puzzle-tools.user.js` | `Checker` | `check` | replaces | Answers the check made after each action (marks and conflicts only) from the lists of cells each cell sees, kept until the puzzle, fog or Conflict Checker setting changes; every other check is SudokuPad's. |
+| `large-puzzle-tools.user.js` | `SvgRenderer.prototype` | `renderText` | replaces | Marks the texts SudokuPad measures and never uses the size of (no maximum width, no background color), so `renderPart` answers for them. |
+| `large-puzzle-tools.user.js` | `SvgRenderer.prototype` | `renderPart` | replaces | Gives such a text an empty `getBBox` for the length of that `renderText`, so the page is not laid out again for each mark. |
+| `large-puzzle-tools.user.js` | `app.puzzle` | `isCompleted` | replaces | On a puzzle with a solution, compares the digits with the solution directly for the same cells; a puzzle with no solution keeps SudokuPad's. |
+| `large-puzzle-tools.user.js` | `app.puzzle` | `execUndo` | replaces | Turns the cell rendering off again after an undo inside a replay that plays with it off, so the conflict check stays skipped to the replay's end. |
+| `large-puzzle-tools.user.js` | `PuzzleTools` | `injectSvgStyles` | replaces | Puts UI Tweaks' halo of the marks, which the mark tiles draw outside the board's SVG, in the SVG while `puzzleToSvg` serializes it, and takes it out before anything is painted. |
 | `pen-tool-extras.user.js` | pen tool | `_actList` | writes | Empties the actions a probe click queued, so the probe sends nothing. |
-| `pen-tool-extras.user.js` | pen tool | `actSend` | replaces | Takes off the other-type segments a drag draws over, rewrites the queued actions of a dragged line to its arrow-line character, sends a drag from a line in its pen, and for one click holds them back to see what a mark click queued. |
+| `pen-tool-extras.user.js` | pen tool | `actSend` | replaces | Takes off the other-type segments a drag draws over, rewrites the queued actions of a dragged line to its arrow-line character, sends a drag from a line in its pen, for one click holds them back to see what a mark click queued, and clears `stateColor` before each send. |
 | `pen-tool-extras.user.js` | pen tool | `cellHasPen` | replaces | Asks for the drag's line type as well as the value, for the length of one `getEraseMode` or `handleDragEnd`. |
 | `pen-tool-extras.user.js` | pen tool | `getEraseMode` | replaces | Erases only when the drag's first segment holds a line of the drag's own line type. |
 | `pen-tool-extras.user.js` | pen tool | `handleDragEnd` | replaces | Skips only the segments already holding a line of the drag's own line type. |
@@ -48,14 +60,15 @@ Each row is a candidate for reading SudokuPad's own state instead of replacing i
 | `pen-tool-extras.user.js` | pen tool | `handleToolEnter` | replaces | Reads the saved pen before SudokuPad's own enter replaces it, then shows that pen's page. |
 | `pen-tool-extras.user.js` | pen tool | `handleToolExit` | replaces | Cancels a pen erase in progress, and returns the pen pad to its first page when the tool is left. |
 | `pen-tool-extras.user.js` | pen tool | `lineMode` | writes | Sets the line mode where SudokuPad saves it, so its hidden pulldown shows it when the pen tool is on. |
+| `pen-tool-extras.user.js` | pen tool | `stateColor` | writes | Clears the color the tool believes the board is in before each send, so every stroke records its color and an Undo cannot turn a redrawn line the color of the stroke undone after it. |
 | `pen-tool-extras.user.js` | pen tool | `selectedColor` | replaces | Lends the tool the pen of the line a drag started on, for the length of the drag's preview and send. |
 | `pen-tool-extras.user.js` | pen tool | `setSelectedColor` | replaces | Shows the pad page of the chosen pen, and saves the pen and, as the color number, `ToolPen_color`. |
 | `pen-tool-extras.user.js` | svg renderer prototype | `renderPen` | replaces | Draws the mark values and the arrow lines, which SudokuPad's `renderPen` has no case for. |
 | `text-anywhere.user.js` | `app` | `getToolNames` | replaces | Adds the text tool to the tool list for the current event. |
 | `ui-tweaks.user.js` | color tool | `setPalette` | replaces | Renames a key SudokuPad cannot paint with, and writes the stylesheet rules for keys past its thirty after each palette change. |
-| `ui-tweaks.user.js` | large puzzle feature | `handleMousemove` | writes | Drops the feature's right-button move at zoom 1, so the board cannot be panned off centre. |
-| `ui-tweaks.user.js` | large puzzle feature | `handleZoomInOut` | writes | Puts the board back at the centre when a zoom returns to 1. |
-| `ui-tweaks.user.js` | large puzzle feature | `panPos` | writes | Sets the pan to the centre when the right-drag limit is in force, and to the spot a press on the minimap centres. |
+| `ui-tweaks.user.js` | large puzzle feature | `handleMousemove` | replaces | Drops the feature's right-button move at zoom 1, so the board cannot be panned off centre. |
+| `ui-tweaks.user.js` | large puzzle feature | `handleZoomInOut` | replaces | Puts the board back at the centre when a zoom returns to 1. |
+| `ui-tweaks.user.js` | large puzzle feature | `panPos` | writes | Sets the pan to the centre when the right-drag limit is in force. |
 | `ui-tweaks.user.js` | letter tool | `keyHandlers` | writes | Swaps the letter tool's Tab binding for the toggle, and puts the original back when the option goes off. |
 | `ui-tweaks.user.js` | letter tool | `letterMode` | writes | Sets digit mode directly when the tool is not enabled, so there is no number pad to redraw. |
 | `ui-tweaks.user.js` | letter tool | `prevMode` | writes | Records the mode a temporary switch leaves, so releasing Tab returns to it. |

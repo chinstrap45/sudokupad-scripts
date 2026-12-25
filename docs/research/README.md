@@ -363,6 +363,8 @@ Research for the setter-hints map (#1167): a format for a setter's own progressi
 - `docs/research/tooling/test-cut/review-adjustable-grid-labels.md` — Which Adjustable Grid Labels tests are redundant, and which
   bugs none catch (2026-12-24, #2014, #2047)? Of 54 planted bugs 4 got through and now have tests; 54 tests are deleted, each with
   what covers it, and every bug planted again without them is still caught.
+- `docs/research/tooling/test-cut/review-text-anywhere.md` — Which Text Anywhere tests are redundant, and which bugs its tests miss
+  (2026-12-25, #2077): 125 bugs planted, 9 missed and now covered, 39 tests deleted, each with the test that still covers it.
 
 ## The site
 
@@ -396,6 +398,7 @@ Every path:
 - `docs/research/auto-color-cells/auto-color-cells-slide-9-modular.png`
 - `docs/research/dark-page/dark-page-color.png`
 - `docs/research/dark-page/dark-page.png`
+- `docs/research/large-puzzle-tools/large-puzzle-tools.png`
 - `docs/research/logic-masters-list-tools/corner-closed.png`
 - `docs/research/logic-masters-list-tools/inline-add.png`
 - `docs/research/logic-masters-list-tools/logic-masters-list-tools.png`
@@ -454,5 +457,4 @@ Every path:
 - `docs/research/ui-tweaks/marks-halo-dark-page.png`
 - `docs/research/ui-tweaks/ui-tweaks.png`
 - `docs/research/ui-tweaks/ui-tweaks-board-text.png`
-- `docs/research/ui-tweaks/ui-tweaks-minimap.png`
 - `docs/research/ui-tweaks/ui-tweaks-color-pages.png`

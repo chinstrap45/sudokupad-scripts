@@ -20,16 +20,27 @@ const loading = new Set()
 const loadingText = () => queue.paused ? 'Waiting – the site is busy' : 'Loading...'
 queue.onPause = () => { for (const preview of loading) preview.label.textContent = loadingText() }
 
+/** @typedef {{ box: HTMLDivElement, img: HTMLImageElement, label: HTMLDivElement }} Preview */
+
+/**
+ * @param {Preview} preview
+ * @param {...(Node | string)} words
+ */
 function stopLoading (preview, ...words) {
   loading.delete(preview)
   preview.label.replaceChildren(...words)
 }
 
+/** @param {Preview} preview */
 function sayNoPreview (preview) {
   preview.label.style.cssText = LABEL_STYLE
   stopLoading(preview, 'No preview')
 }
 
+/**
+ * @param {HTMLAnchorElement} link
+ * @returns {Preview | null}
+ */
 function insertPreview (link) {
   const parent = link.parentElement
   if (!parent || parent.querySelector('.puzzle-preview')) return null
@@ -60,17 +71,27 @@ function insertPreview (link) {
   return preview
 }
 
-// A Busy label is a button: a click asks for this one picture again, ahead of the links still waiting.
-function sayBusy (link, preview) {
+// A Busy or Failed label is a button: a click asks for this one picture again, ahead of the links still waiting.
+/**
+ * @param {HTMLAnchorElement} link
+ * @param {Preview} preview
+ * @param {string} words
+ */
+function sayRetry (link, preview, words) {
   const button = document.createElement('button')
   button.type = 'button'
-  button.textContent = 'Busy – retry'
+  button.textContent = words
   button.title = 'Try this picture again'
   button.style.cssText = 'font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; text-decoration: underline;'
   button.onclick = () => showPreview(link, preview, { rank: CLICKED_RANK, clicked: true })
   stopLoading(preview, button)
 }
 
+/**
+ * @param {HTMLAnchorElement} link
+ * @param {Preview} preview
+ * @param {import('./network.js').Turn} turn
+ */
 async function showPreview (link, preview, turn) {
   loading.add(preview)
   preview.label.style.cssText = PLACEHOLDER_STYLE
@@ -84,39 +105,39 @@ async function showPreview (link, preview, turn) {
     preview.img.src = await pictureFor(src, turn)
   } catch (error) {
     // No direct load of the address: it would skip the queue, the gap and the pause after a 503, and ask the busy server again.
-    if (error instanceof BusyError) sayBusy(link, preview)
-    else sayNoPreview(preview)
+    // Busy is the site's answer to a pace it cannot keep; any other error is a request that failed, which is not "no picture".
+    sayRetry(link, preview, error instanceof BusyError ? 'Busy – retry' : 'Failed – retry')
   }
 }
 
 // Every link is looked up, those on or near the screen first, then the rest in page order.
-const FAR_RANK = 1e9
 const CLICKED_RANK = -1 // below every link's rank
 const seen = new WeakSet()
 let linksSeen = 0
 
 // A puzzle's page is /Raetsel/zeigen.php with an id; the menu's "Rätsel anzeigen" has none, and kommentarezeigen.php and loeserzeigen.php are other pages.
+/** @param {HTMLAnchorElement} link */
 function isPuzzleLink (link) {
   const url = new URL(link.href, location.href)
   return url.pathname.endsWith('/Raetsel/zeigen.php') && Boolean(url.searchParams.get('id'))
 }
 
+/** @param {HTMLAnchorElement} link */
 function isNearScreen (link) {
   const rect = link.getBoundingClientRect()
   return rect.bottom > -NEAR_SCREEN_PX && rect.top < window.innerHeight + NEAR_SCREEN_PX
 }
 
+/** @param {Document | Element} root a page or a node added to it */
 function watch (root) {
-  const links = root.matches && root.matches(LINKS) ? [root] : root.querySelectorAll(LINKS)
+  const links = /** @type {HTMLAnchorElement[] | NodeListOf<HTMLAnchorElement>} */ ('matches' in root && root.matches(LINKS) ? [root] : root.querySelectorAll(LINKS))
   for (const link of links) {
     if (seen.has(link)) continue
     seen.add(link)
     if (!isPuzzleLink(link)) continue
     const preview = insertPreview(link)
     if (!preview) continue
-    // Measured with this box and the ones before it in place.
-    const rank = linksSeen++ + (isNearScreen(link) ? 0 : FAR_RANK)
-    showPreview(link, preview, { rank, clicked: false })
+    showPreview(link, preview, { rank: linksSeen++, clicked: false, near: () => isNearScreen(link) })
   }
 }
 
@@ -125,7 +146,7 @@ function init () {
   new MutationObserver((mutations) => {
     for (const mutation of mutations) {
       for (const node of mutation.addedNodes) {
-        if (node.nodeType === Node.ELEMENT_NODE) watch(node)
+        if (node.nodeType === Node.ELEMENT_NODE) watch(/** @type {Element} */ (node))
       }
     }
   }).observe(document.body, { childList: true, subtree: true })

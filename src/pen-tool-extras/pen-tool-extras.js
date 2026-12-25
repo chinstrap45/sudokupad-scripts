@@ -19,7 +19,7 @@ import { SCRIPT_ID, SCRIPT_NAME, createRuntime } from './runtime.js'
 import { SETTING_NAMES, readSettings } from './settings.js'
 
 // Keep equal to @version: GM_info is absent without Tampermonkey.
-const VERSION = '1.34.46'
+const VERSION = '1.34.54'
 
 /** @type {FeatureDeclaration['needs']} */
 const PEN_ACTIONS = {
@@ -54,7 +54,7 @@ const FEATURES = {
   // With pen pages off the pad cannot turn back from page 2 or 3, so it and the pen go back to page 1.
   pages: {
     label: 'pen pages',
-    needs: { ...APP, 'ToolPen.tool.setSelectedColor': 'function', 'ToolPen.tool.handleToolEnter': 'function', 'ToolPen.tool.handleToolExit': 'function' },
+    needs: { ...APP, 'ToolPen.tool.setSelectedColor': 'function', 'ToolPen.tool.actSend': 'function', 'ToolPen.tool.handleToolEnter': 'function', 'ToolPen.tool.handleToolExit': 'function' },
     onSkip () {
       setPadPage(0)
       putStockPenBack()

@@ -39,6 +39,10 @@ export function reachPastGrid (bounds, { rows, cols, cell }) {
  */
 export function snapToGrid (frame, grid) {
   const own = gridFrame(grid)
+  /**
+   * @param {number} value
+   * @param {number} edge
+   */
   const snap = (value, edge) => (Math.abs(value - edge) <= EDGE_SLACK * grid.cell ? edge : value)
   const [left, top] = [snap(frame.x, own.x), snap(frame.y, own.y)]
   const [right, bottom] = [snap(frame.x + frame.width, own.width), snap(frame.y + frame.height, own.height)]
@@ -110,6 +114,10 @@ export function boxOf (geometry, area) {
   const [left, top] = screenToMap(geometry, area.left, area.top)
   const [right, bottom] = screenToMap(geometry, area.right, area.bottom)
   const { width, height } = geometry.size
+  /**
+   * @param {number} value
+   * @param {number} limit
+   */
   const within = (value, limit) => Math.min(limit, Math.max(0, value))
   const [x0, x1] = [within(left, width), within(right, width)]
   const [y0, y1] = [within(top, height), within(bottom, height)]

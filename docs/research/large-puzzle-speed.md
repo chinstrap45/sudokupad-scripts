@@ -48,7 +48,21 @@ Question: can the marks be drawn in tiles without moving anything of SudokuPad's
 - **SudokuPad's picture of the board** (`puzzleToSvg`) was the same but for the added attribute.
 - **Traps:** a mark's size depends on the count of marks in its cell, and a corner mark's place is a CSS transform, which the browser reports as none for a mark
   that is switched off.
-- **Not covered:** UI Tweaks' halo, which lost its copies; Firefox; the cost of copying thousands of marks at once; a change of page style while the tiles are up.
+- **Not covered:** UI Tweaks' halo, which lost its copies (done in #2003, below); Firefox; the cost of copying thousands of marks at once; a change of page style while the tiles are up.
+
+## Mark tiles in Large Puzzle Tools (2026-12-24)
+
+The script's tiles (`src/large-puzzle-tools/mark-tiles.js`, #2002) measured by `docs/research/large-puzzle-tools/mark-tiles-paint.mjs`: a made-up 48x48 grid (16 tiles) with about 1,800 cells marked, headless Chromium with software drawing,
+median of 15 for each action, Speed fixes on against off. Paint is the summed `Paint` events of a trace from the action to two frames later; wait is the time to those two frames.
+
+| Action | Paint, off | Paint, on | Wait, off | Wait, on |
+|---|---|---|---|---|
+| a selection | 11.0 ms | 1.3 ms | 32.6 ms | 29.1 ms |
+| a mark | 10.2 ms | 2.2 ms | 37.0 ms | 29.0 ms |
+| an undo | 10.5 ms | 2.4 ms | 38.3 ms | 29.9 ms |
+
+The pictures of a made-up 24x24 plain grid and fog grid match with the switch on and off (a few pixels of edge shading at most) in Chromium and Firefox, through marks, digits, conflicts, given marks, undo, redo, saved progress opened again, zoom, pan and a window resize, and with UI Tweaks' larger marks.
+One difference was found: with Dark Page the board's SVG has an opaque background, so the browser smooths the text of SudokuPad's own marks with colored fringes (LCD text) and the tiles' text, which lies over nothing opaque of its own, in grey. Compared by brightness the pictures match.
 
 ## An ordinary 9x9
 
@@ -62,13 +76,93 @@ There is nothing worth fixing. On a made-up 9x9 with marks in every open cell, a
   with default settings was cheap when timed alone.
 - **Text Anywhere with Dark Page** reads every pen color again on each zoom or pan step: 46 ms of a step's 51 ms of script time (#1926).
 - **Pen Tool Extras** searches the whole page after every change while the pen tool is off: 2 to 3 ms (#1927).
-- **UI Tweaks' halo** costs 34 to 42 ms of script time per mark or digit with 2,000 cells marked (#1928).
+- **UI Tweaks' halo** costs 34 to 42 ms of script time per mark or digit with 2,000 cells marked (#1928; less since #2099, below).
 - With those rules out and default settings, no script alone made a single mark, digit, undo, selection, color or zoom measurably slower. Larger
   digits and marks cost nothing measurable.
 
 Not covered: rules that load only with an option on, and the open pen, text and settings panels.
 
+## UI Tweaks' halo in the tiles (2026-12-25)
+
+Large Puzzle Tools (#2003) draws UI Tweaks' halo of the marks in the tiles, so the tiles stay on while the halo is on (before, the tiles went off while the halo was).
+
+- **How:** each tile holds, under its marks, a copy of every mark painted as the halo is. The paint is read from a text put for the read in UI Tweaks' halo layer, where the page's
+  own rules reach it (fill, stroke and its width, which UI Tweaks' mark weight changes, join, cap), and the opacity is the layer's, which is the halo strength. A change to the halo
+  (size, strength, off, on) is seen as a change of page style or of the board's children, and every halo copy is made again. UI Tweaks needs no change: a mark of SudokuPad's that is
+  switched off has no client rects, so it makes no halo copy of it.
+- **Pictures:** every picture of the board (the minimap, SudokuPad's Screenshot, Puzzle History, a pack's thumbnails) is SudokuPad's SVG of the board, which has no halo of the marks while
+  the tiles draw it. The tiles' halo copies are put in the board's SVG while a picture is serialized (a wrap of `PuzzleTools.injectSvgStyles`) and are out again before the page
+  paints. An idle page draws no new picture (checked with both scripts and the map on).
+- **Looks:** by picture against Speed fixes off, at halo size 1 at 100%, 3 at 70% and 10 at 100%, through marks, digits, conflicts, given marks, reload, undo, redo, zoom and a changed
+  halo setting; the tiles' halo opacity is read at strength 20 and 100. A pixel counts at 96 of 255 in brightness: with a halo the tiles' text edges differ from the board's by
+  up to 64 (grey smoothing against colored), so the small halos at 20% are not told apart by picture. In Firefox the same pictures match but for the zoom step, whose two pictures are one pixel apart in size there (they look alike), so that step is Chromium's only.
+- **Paint** of a mark with the halo (size 4) on, a made-up 36x36 grid with 1,667 marks, headless with software drawing, median of 12 actions, to two frames later (33 ms is two frames, the floor of this
+  measure): Chromium 62 ms before (tiles off), 33 ms now; Firefox 65 ms before, 33 ms now.
+- **Not exact:** where a mark's halo overlaps another halo of the layer (a cage total, an overlay text) the layer shows one even shade and the tiles' halo is its own translucent group.
+
+## The halo copies only what changed (2026-12-25, #2099)
+
+UI Tweaks' halo used to copy every mark SudokuPad wrote again at an entry, and every text of the board at any class or style change of the page.
+
+- **Now** a mark written again with the same markup keeps its copies. Styles are read once for each kind of part (its attributes but its place, and those of what it is in up to its group; two parts of one kind that a rule by position, `:nth-child`, tells apart are read as one). A page change is held
+  against the looks the copies were made with, and copies everything again only when one differs.
+- **A trap:** SudokuPad's conflict check takes the class `conflict` off every element of the board, the halo's copies too, and puts it back on the marks alone. A kept copy must get its class back, or a
+  rule on `.conflict` that sets a size or weight stops reaching it.
+- **A second trap:** the picture the minimap and Screenshot draw adds a style to the board and takes it out in one turn. Holding the looks against the page after each one took a picture of the board below from about
+  60 to 300 ms, because the browser works out every style again, so those records are still passed over (#2066).
+- **Script time**, median of 11, headless Chromium on a loaded box, no conflicts on the board, before and after: a made-up 9x9 with 8 marks in every empty cell, a mark 10 and 5 ms, a digit 11 and 6 ms, a body class that restyles nothing
+  39 and 7 ms; a made-up 36x36 with 3,232 texts and no tiles, 44 and 14 ms, 52 and 22 ms, 322 and 30 ms. A change that does restyle the texts costs what it did.
+
 ## A probe mistake to avoid
 
 `Framework` is not on `window`, so a wait for `window.Framework` never ends. `docs/research/script-costs/script-costs-trace.mjs` waits
 that way, and the 39 s load in its results is its own time limit.
+
+## Opening saved progress on a page load (2026-12-25)
+
+SudokuPad replays saved progress while the page loads, before Start Puzzle is pressed, so a fix that is not in place by then does nothing for that opening. Measured on the recording (0.621.1), a
+made-up 48x48 board with 1,500 marks and digits and undos among them, Conflict Checker and its pencil mark check on, one load each:
+
+| Script run at | Replay | Full checks in the replay |
+|---|---|---|
+| no script | 21.5 s | 1,589 |
+| `DOMContentLoaded`, Speed fixes on | 0.42 s | 1 |
+| `DOMContentLoaded`, Speed fixes off | 20.7 s | 1,589 |
+| `load`, Speed fixes on | 0.42 s | 1 |
+| 50 ms after `load`, Speed fixes on | 20.6 s | 1,589 |
+
+- **When the replay starts:** about 85 to 100 ms after the later of `DOMContentLoaded` and `load` (with a picture held back 1.5 s it started after `load`, not before). The 50 ms run was already too late:
+  SudokuPad kept the page busy from before that timer until the replay's end.
+- **A real Tampermonkey** (Playwright's Chromium, 10 loads a value, 3 of them with that held-back picture) runs a `document-idle` script 3 to 5 ms after `DOMContentLoaded` or `load`, and the fixes were in place
+  before every replay. `document-end` and `document-start` did the same, so the header keeps `document-idle`. Not run: Firefox, and the live site.
+- **Mark tiles** were the one fix that a page load missed: the script starts on SudokuPad's empty 9x9 board, and the puzzle that then loads need not change the board's children, which was all that
+  started the tiles later. They now also start on a change of the board's size.
+- **A page that scrolled:** the last tiles used to reach past the grid (28 cells on a 24-cell board), so the page was a few pixels taller with the tiles up and could scroll. A tile now ends with the grid.
+
+## Text measurements (2026-12-25)
+
+SudokuPad's `renderText` measures every text it adds with `getBBox`, which lays the page out again, and uses the answer only for a text with a maximum width or a background color: 81 of 2,663 texts on the
+Quilt with 1,500 cells marked. #1924 and #1925 had found the same call slow and fixed the style rules that made it so; `quick-text.js` (#2095) skips the call. Opening the Quilt, headless Chromium, two loads each:
+
+| Scripts | Before | After |
+| --- | --- | --- |
+| Large Puzzle Tools alone | 2.6, 2.3 s | 2.0, 1.9 s |
+| All nine, welcome bars dismissed | 3.5, 3.3 s | 3.0, 3.0 s |
+| All nine, a welcome bar up (#2094) | 6.5, 6.1 s | 3.4, 3.1 s |
+
+## Audit of every script, action by action (2026-12-25)
+
+Each script beside Large Puzzle Tools on the marked Quilt, then all nine together, and the same on a made-up 9x9 with four center and four corner marks in every empty cell. Halo size 8, welcome bars
+dismissed, headless Chromium, one run each. Main-thread time, with what the time was spent in from a CPU profile, and the elements restyled from a trace.
+
+- **With the halo off, all nine scripts cost nothing measurable on a 9x9**: a mark took 22 to 29 ms, against 21 ms with no script.
+- **The halo made every entry on a full 9x9 cost 77 to 154 ms** until #2099, against 22 to 49 ms with it off. SudokuPad draws all the marks again at each entry, and `copyText` and `fitCopies` read 22 styles of each
+  mark and 11 of its copy, though marks of one kind have the same styles. Large Puzzle Tools' tiles read one of each kind (`kindOf`).
+- **The halo redrew the whole board when the page's `<body>` changed a class or a style element joined the head**, whether or not a text looked different, until #2099. On the Quilt that was 1.2 to 1.4 s each time, most of it in
+  `isCovered` (#2093). What set it off: the pointer entering or leaving the rules pane (Auto Rules Resizer flips a class on `<body>`; 3.1 s for one pass over the controls, 0.1 s with no other script), closing the
+  settings dialog (1.4 s), and the minimap appearing (its style element).
+- **A picture of the board also redrew every halo** until #2066's change: four notches of zoom took 4.7 s and 3.0 s after it, a window resize 1.5 s and 0.2 s.
+- **Text Anywhere asked what is under the pointer at every mouse move** (`overControl`, `elementsFromPoint`), with its tool off too, until #2100: 2 to 4 ms a move over the controls on the Quilt, 0.1 to 0.2 ms on a 9x9.
+- Nothing else stood out: idle, selecting, digits, colors, undo, redo, dragging and panning were within noise of Large Puzzle Tools alone.
+
+Not covered: Firefox, the pen tool's own strokes with its panel open, an open Text Anywhere or Auto Color Cells panel, and the other two sites' scripts.

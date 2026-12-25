@@ -279,29 +279,22 @@
       {
         "picture": "ui-tweaks.png",
         "width": 396,
-        "height": 420,
-        "alt": "The first part of the UI Tweaks options dialog, under a Keys and buttons heading: six switches, each with its name and a line of small print under it: Tab never switches to letters, Only the letter button switches to letters, Hide the Select button, Wrap buttons, Right-drag pans only when zoomed in and Mouse wheel changes mode",
+        "height": 300,
+        "alt": "The first part of the UI Tweaks options dialog, under a Keys and buttons heading: six switches, most with a line of small print under the name: Tab never switches to letters, Only the letter button switches to letters, Hide the Select button, Wrap buttons, Right-drag pans only when zoomed in and Mouse wheel changes mode",
         "caption": "Every tweak has its own setting: keys and buttons"
       },
       {
         "picture": "ui-tweaks-board-text.png",
         "width": 446,
-        "height": 480,
+        "height": 394,
         "alt": "The Board text part of the UI Tweaks options dialog: a small sample of the board above six sliders, Halo size, Halo strength, Digit size, Center mark size, Corner mark size and Mark weight, each with a line of small print under it",
         "caption": "Board text has six sliders"
       },
       {
-        "picture": "ui-tweaks-minimap.png",
-        "width": 396,
-        "height": 244,
-        "alt": "The Minimap part of the UI Tweaks options dialog: a switch, Minimap when zoomed in, a Corner pulldown set to Bottom left and a Minimap size slider at 200 px, each with a line of small print under it",
-        "caption": "A minimap when zoomed in"
-      },
-      {
         "picture": "ui-tweaks-color-pages.png",
         "width": 446,
-        "height": 104,
-        "alt": "The Color pages part of the UI Tweaks options dialog: the buttons Add color page and Remove last added page, with a line under them about a page of nine more cell colors",
+        "height": 92,
+        "alt": "The Color pages part of the UI Tweaks options dialog: the buttons Add color page and Remove last added page, with a line under them saying that each page adds nine cell colors and that removing one turns its cells gray",
         "caption": "Extra color pages"
       },
       {
