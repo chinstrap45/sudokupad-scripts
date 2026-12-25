@@ -594,7 +594,7 @@ test('sampleBoardSvg: the mark sizes are the rules buildCss gives the board, on 
 test('Digit size scales givens and entered digits, on the board and in the sample', () => {
   assert.deepEqual(DIGIT_SIZES, Array.from({ length: 31 }, (_, i) => 100 + i))
   assert.equal(buildCss({ ...DEFAULT_OPTIONS, digitSize: 100 }), '')
-  assert.equal(buildCss({ ...DEFAULT_OPTIONS, digitSize: 120 }), 'body:not([class*="puzzlefont-"]) .cell-given, body:not([class*="puzzlefont-"]) .cell-value { font-size: calc(3rem * 1.2) !important; }')
+  assert.equal(buildCss({ ...DEFAULT_OPTIONS, digitSize: 120 }), '.cell-given:not(body[class*="puzzlefont-"] *), .cell-value:not(body[class*="puzzlefont-"] *) { font-size: calc(3rem * 1.2) !important; }')
   assert.match(sampleBoardSvg({ ...DEFAULT_OPTIONS, digitSize: 115 }), /#ui-tweaks-sample \.sample-given, #ui-tweaks-sample \.sample-value \{ font-size: calc\(3rem \* 1\.15\) !important; \}/)
   assert.match(sampleBoardSvg(DEFAULT_OPTIONS), /\{ font-size: calc\(3rem \* 1\) !important; \}/)
 })
