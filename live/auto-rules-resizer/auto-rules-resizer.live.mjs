@@ -1850,6 +1850,16 @@ describe('an older tab keeps what a newer tab saved', { concurrency: false }, ()
     assert.equal(saved.nudgePx, 1, 'the text size')
     assert.equal(saved.box.w > 0, true, 'the drag')
   })
+  it('a double-click on a corner in the older tab clears the drag and keeps the text size the newer tab set', async () => {
+    const saved = await bothKept(largerA, async (p) => {
+      await dragWider(p)
+      await hoverPane(p)
+      await p.locator(CORNER('ur')).dblclick()
+      await settle(async () => (await savedSizing(p))?.box?.w, 0)
+    })
+    assert.equal(saved.nudgePx, 1, 'the text size')
+    assert.equal(saved.box.w, 0, 'the drag is cleared')
+  })
   it('an A press in the older tab keeps the drag the newer tab made', async () => {
     const saved = await bothKept(dragWider, largerA)
     assert.equal(saved.nudgePx, 1, 'the text size')
