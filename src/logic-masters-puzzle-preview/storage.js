@@ -4,6 +4,7 @@ import { imagesToDrop } from './freshness.js'
 const DB_NAME = 'lm-puzzle-preview'
 const MAX_IMAGES = 600 // about 25 MB at the usual 40-50 KB a picture; the oldest go first
 
+/** @returns {Promise<IDBDatabase | null>} */
 const openDb = () => new Promise((resolve) => {
   const open = indexedDB.open(DB_NAME, 1)
   open.onupgradeneeded = () => {
@@ -16,7 +17,9 @@ const openDb = () => new Promise((resolve) => {
 
 // Opened on first use, so a test that imports the script in Node never reaches for IndexedDB.
 // The browser closes the connection when it evicts the site's storage, and another tab's upgrade asks this one to close it; `opened` is then dropped, so the next call opens it again.
+/** @type {Promise<IDBDatabase | null> | null} */
 let opened = null
+/** @type {IDBDatabase | null} */
 let openDatabase = null // the connection `opened` holds, once it is open
 const database = () => {
   if (opened) return opened
@@ -34,6 +37,13 @@ const database = () => {
 
 // A connection closed with no event throws InvalidStateError from transaction(); it is dropped and the call is made once more on a fresh one.
 // Any other error is a bug and surfaces. Resolves undefined when there is no database.
+/**
+ * @param {string} store
+ * @param {IDBTransactionMode} mode
+ * @param {(objects: IDBObjectStore, tx: IDBTransaction, resolve: (value?: any) => void) => void} use
+ * @param {boolean} [retry]
+ * @returns {Promise<any>} the value `use` resolves with: a cached entry of either store, or nothing
+ */
 async function withStore (store, mode, use, retry = true) {
   const db = await database()
   if (!db) return undefined
@@ -50,8 +60,16 @@ async function withStore (store, mode, use, retry = true) {
 }
 
 // A write that fails or aborts resolves too: it only means a later visit looks the entry up again.
+/**
+ * @param {IDBTransaction} tx
+ * @param {() => void} resolve
+ */
 const settles = (tx, resolve) => { tx.oncomplete = tx.onerror = tx.onabort = () => resolve() }
 
+/**
+ * @param {string} store
+ * @param {string} key
+ */
 export const dbGet = (store, key) => withStore(store, 'readonly', (objects, tx, resolve) => {
   const req = objects.get(key)
   req.onsuccess = () => resolve(req.result)
@@ -59,6 +77,11 @@ export const dbGet = (store, key) => withStore(store, 'readonly', (objects, tx, 
 })
 
 // Resolves once the write is committed. A caller that shows something waits for this, so closing the tab right after it is shown loses no entry.
+/**
+ * @param {string} store
+ * @param {string} key
+ * @param {unknown} value
+ */
 export const dbPut = (store, key, value) => withStore(store, 'readwrite', (objects, tx, resolve) => {
   settles(tx, resolve)
   objects.put(value, key)
@@ -66,9 +89,11 @@ export const dbPut = (store, key, value) => withStore(store, 'readwrite', (objec
 
 export const pruneImages = () => withStore('images', 'readwrite', (objects, tx, resolve) => {
   settles(tx, resolve)
+  /** @type {[IDBValidKey, number][]} */
   const entries = []
-  objects.openCursor().onsuccess = (e) => {
-    const cursor = e.target.result
+  const request = objects.openCursor()
+  request.onsuccess = () => {
+    const cursor = request.result
     if (cursor) {
       entries.push([cursor.key, cursor.value.used])
       cursor.continue()

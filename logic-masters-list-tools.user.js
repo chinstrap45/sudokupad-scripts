@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Logic Masters List Tools
 // @namespace    http://tampermonkey.net/
-// @version      1.1.18
+// @version      1.1.19
 // @description  Opens a random puzzle you have not solved from a Logic Masters list you choose, and takes solved puzzles off your observation list.
 // @author       ChinStrap
 // @match        https://logic-masters.de/Raetselportal/*
@@ -466,9 +466,15 @@ var __exports = (() => {
     [...menu.querySelectorAll("button:not(:disabled)")]
   );
   function moveFocus(event, menu) {
-    const step = { ArrowDown: 1, ArrowUp: -1 }[event.key];
+    const step = (
+      /** @type {Record<string, number>} */
+      { ArrowDown: 1, ArrowUp: -1 }[event.key]
+    );
     const items = menuItems(menu);
-    const at = items.indexOf(event.target);
+    const at = items.indexOf(
+      /** @type {HTMLButtonElement} */
+      event.target
+    );
     if (!step || at < 0) return;
     event.preventDefault();
     items[wrapIndex(at, step, items.length)].focus();

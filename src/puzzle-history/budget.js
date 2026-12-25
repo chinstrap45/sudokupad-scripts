@@ -6,6 +6,7 @@ export const WARN_BYTES = 40 * 1000 * 1000
 export const LIMIT_BYTES = 50 * 1000 * 1000
 
 // Made per call: the tests' stand-in page has no TextEncoder to build one with as the script loads.
+/** @param {string} text */
 const bytesOf = (text) => new TextEncoder().encode(text).length
 // What Tampermonkey sends for one value: the UTF-8 bytes of the key, and of the value as JSON inside JSON.
 /** @param {string} key @param {unknown} value */
@@ -16,7 +17,9 @@ export const storedSize = (key, value) => bytesOf(key) + bytesOf(JSON.stringify(
 /** @param {Held} held @param {number} limit */
 export function createBudget (held, limit) {
   // Added up at the first need and then kept, until `forget` says another tab may have written.
+  /** @type {number | null} */
   let total = null
+  /** @param {string} key */
   const sizeOf = (key) => {
     const value = held.get(key)
     return value === null ? 0 : storedSize(key, value)

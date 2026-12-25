@@ -11,15 +11,21 @@ import { noSizing, openSizing, adoptSizings, saveSizing, stepSizing } from './si
 import { computedStyle, readingPlace, keepReadingPlace, paneScale, readableWidth } from './reading-place.js'
 import { FONT_BAR_GAP_PX, CORNER_PX, TEXT_CLASS, STYLE, rulesPane, controlsColumn, installFontBar, grayFontButtons, installCorner, watchHover, placeControls, showControls, takeOffFit } from './controls.js'
 
+/** @typedef {import('./fit-math.js').Drag} Drag */
+/** @typedef {import('./fit-math.js').Sizing} Sizing */
+/** @typedef {import('./reading-place.js').Place} Place */
+/** @typedef {ReturnType<typeof import('../../lib/sudokupad.js').createGuard>} Guard */
+
 const RESIZE_MS = 100
 
 /**
  * @param {() => unknown} fn
  * @param {number} ms
  * @param {(fn: () => void, ms: number) => unknown} [schedule]
- * @param {(timer: any) => void} [cancel]
+ * @param {(timer: unknown) => void} [cancel]
  */
 export function makeTrailing (fn, ms, schedule = setTimeout, cancel = clearTimeout) {
+  /** @type {unknown} */
   let timer = null
   return () => {
     cancel(timer)
@@ -32,7 +38,7 @@ export function makeTrailing (fn, ms, schedule = setTimeout, cancel = clearTimeo
 
 /**
  * Starts the script on a SudokuPad page with the entry file's `guard` and `script`.
- * @param {any} guard
+ * @param {Guard} guard
  * @param {{ id: string, name: string, version: string }} script
  */
 export function runPage (guard, script) {
@@ -43,11 +49,14 @@ export function runPage (guard, script) {
   const sizingStore = guard.storeFor(savedSizing)
   const { dialogs, openDialog } = createLimitsDialog({ guard, state, rulesFit, savedMaxSize, settingsEntry, name: script.name, version: script.version, fitPage: () => fitPage(), restoreSizing: () => restoreSizing() })
 
+  /** @type {MutationObserver | null} */
   let textWatch = null
+  /** @type {Element | null} */
   let watchedPane = null
 
   // The current puzzle's sizing: `wanted` is the user's own, as saved, and `applied` what the last fit could apply of it in this window. A
   // fit changes only `applied`, so a narrower window or a roomier automatic size never rewrites what is saved.
+  /** @type {{ puzzle: string | null, wanted: Sizing, applied: Sizing }} */
   let sizing = { puzzle: null, wanted: noSizing(), applied: noSizing() }
   let adopted = false
   function currentSizing () {
@@ -65,6 +74,12 @@ export function runPage (guard, script) {
 
   // The A buttons, a corner drag, a double click on a corner and Reset puzzle size are the only changes to a saved sizing. `change` takes the `part` the last fit applied
   // (`fontOffsetPx` or `box`), so a step starts from what is on the page.
+  /**
+   * @template {keyof Sizing} P
+   * @param {P} part
+   * @param {(applied: Sizing[P]) => Sizing[P]} change
+   * @param {boolean} [save]
+   */
   function changeSizing (part, change, save = true) {
     const now = currentSizing()
     stepSizing(sizingStore, now, part, change, fitPage, save)
@@ -75,7 +90,7 @@ export function runPage (guard, script) {
     saveSizing(sizingStore, now.puzzle, now.wanted)
   }
 
-  /** @param {(wanted: any) => any} [restore] */
+  /** @param {(wanted: Sizing) => Sizing} [restore] */
   function restoreSizing (restore = noSizing) {
     const now = currentSizing()
     now.wanted = restore(now.wanted)
@@ -83,10 +98,12 @@ export function runPage (guard, script) {
     saveCurrent()
   }
 
+  /** @param {Sizing} wanted */
   const withoutBox = (wanted) => ({ ...wanted, box: noRulesDrag() })
 
   // Other SudokuPad features write into the pane after it is shown, some without a layout pass (a support link, emoji images).
   // The observer follows the pane if SudokuPad replaces it. Not the attributes: the fit's own writes are styles.
+  /** @param {Element} rules */
   function watchText (rules) {
     if (!textWatch || rules === watchedPane) return
     textWatch.disconnect()
@@ -95,7 +112,12 @@ export function runPage (guard, script) {
   }
 
   // `given` is the reading place kept from before the fit came off: null is nothing to keep, and undefined reads the pane's current place.
+  /**
+   * @param {Place | null} [given]
+   * @returns {Sizing | null}
+   */
   function fitPage (given) {
+    /** @type {Sizing | null} */
     let fitted = null
     rulesFit.run(() => {
       const rules = rulesPane()
@@ -125,7 +147,7 @@ export function runPage (guard, script) {
         fontOffsetPx: now.wanted.fontOffsetPx,
         box: now.wanted.box,
         limits: state.limits,
-        readable: (fontPx) => readableWidth(rules, fontPx)
+        readable: (/** @type {number} */ fontPx) => readableWidth(rules, fontPx)
       })
       if (applied) {
         fitted = now.applied = applied
@@ -140,12 +162,14 @@ export function runPage (guard, script) {
   }
 
   // The box at the press, which Escape and a lost pointer put back. A drag fits on each move but saves once, on release.
+  /** @param {string} corner */
   function cornerHandlers (corner) {
+    /** @type {{ now: ReturnType<typeof currentSizing>, box: Drag } | null} */
     let pressed = null
     return {
-      onMove: (dx, dy) => dragRules(corner, dx, dy),
+      onMove: (/** @type {number} */ dx, /** @type {number} */ dy) => dragRules(corner, dx, dy),
       onPress: () => rulesFit.run(() => { pressed = { now: currentSizing(), box: currentSizing().wanted.box } }),
-      onEnd: (committed) => rulesFit.run(() => {
+      onEnd: (/** @type {boolean} */ committed) => rulesFit.run(() => {
         const { now, box } = pressed
         if (committed) saveSizing(sizingStore, now.puzzle, now.wanted)
         else if (now.wanted.box !== box) {
@@ -158,6 +182,11 @@ export function runPage (guard, script) {
   }
 
   // The drag reads the puzzle's id, so it is the fit's.
+  /**
+   * @param {string} corner
+   * @param {number} dx
+   * @param {number} dy
+   */
   function dragRules (corner, dx, dy) {
     rulesFit.run(() => {
       const rules = rulesPane()
@@ -165,10 +194,11 @@ export function runPage (guard, script) {
       const paneSize = rules.getBoundingClientRect()
       const scale = paneScale(rules)
       const minSize = { width: RULES_MIN.width * scale, height: RULES_MIN.height * scale }
-      changeSizing('box', (box) => dragRulesBox(box, corner, dx, dy, paneSize, minSize), false)
+      changeSizing('box', (/** @type {Drag} */ box) => dragRulesBox(box, corner, dx, dy, paneSize, minSize), false)
     })
   }
 
+  /** @param {SudokuPadApp & Record<string, (...args: any[]) => any>} app SudokuPad's own app, whose methods take what SudokuPad gives them (Feature.wrap's owner is a record) */
   const start = (app) => {
     state.limits = savedMaxSize.run(() => readLimits(Framework), noLimits)
     addSettingsEntry(dialogs, settingsEntry, { name: 'rulesresizer', content: script.name, open: openDialog })
@@ -176,9 +206,9 @@ export function runPage (guard, script) {
     writeStyle(`${ID}-style`, STYLE)
     // A hold fits on each step and saves once, when it ends, as a corner drag does.
     installFontBar(
-      (step) => rulesFit.run(() => changeSizing('fontOffsetPx', (px) => px + step, false)),
+      (/** @type {number} */ step) => rulesFit.run(() => changeSizing('fontOffsetPx', (/** @type {number} */ px) => px + step, false)),
       () => rulesFit.run(saveCurrent),
-      (step) => rulesFit.run(() => changeSizing('fontOffsetPx', (px) => px + step))
+      (/** @type {number} */ step) => rulesFit.run(() => changeSizing('fontOffsetPx', (/** @type {number} */ px) => px + step))
     )
     for (const corner of RULES_CORNERS) installCorner(corner, cornerHandlers(corner))
     watchHover(document)

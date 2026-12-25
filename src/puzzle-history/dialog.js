@@ -9,6 +9,7 @@ import { allCopies, difficultyOf, entryOf, loadPuzzles, pictureOf, recordOf, rem
 import { fileName, fileText, PROBLEMS, readFile } from './file.js'
 import { filterRows, isInTab, MAX_LEVEL, puzzleRows, relativeDate, SORTS, sortRows, tabCounts, TABS } from './puzzle-list.js'
 import { lookUpTitles, needsTitle } from './titles.js'
+/** @import { PuzzleEntry } from './file.js' */
 /** @import { Difficulty, Row } from './puzzle-list.js' */
 
 const PREFIX = 'puzzle-history-'
@@ -17,6 +18,7 @@ const FIND_ROLE = `${PREFIX}find`
 export const FULL_LINE = 'New progress is no longer being backed up: Puzzle History is full. Save older puzzles to a file, then remove them in Puzzle History.'
 /** @param {number} bytes */
 const warnLine = (bytes) => `Puzzle History holds ${Math.round(bytes / 1e6)} MB. All your Tampermonkey scripts share about 64 MB in Chrome, and past it none of them runs: save older puzzles to a file, then remove them.`
+/** @param {string} selector */
 const inBody = (selector) => `#${BODY_ID} ${selector}`
 // Logic Masters' own inks: a rated puzzle's stars are red, the setter's estimate blue; [filled, empty].
 const STARS = { rated: ['#cc3333', '#cccccc'], estimated: ['#418aaf', '#b3d3e4'] }
@@ -83,6 +85,14 @@ const LIST_CSS = [
 ].join('\n')
 
 // A title and a setter are the puzzle's own text, so they go in as text, never as HTML.
+/**
+ * @template {keyof HTMLElementTagNameMap} T
+ * @param {T} tag
+ * @param {string} className without the prefix; '' for none
+ * @param {string} text
+ * @param {(Node | string)[]} children
+ * @returns {HTMLElementTagNameMap[T]}
+ */
 function element (tag, className, text, ...children) {
   const node = document.createElement(tag)
   if (className) node.className = PREFIX + className
@@ -157,6 +167,11 @@ function rowElement (now, row, picked, onPick) {
   return element('li', '', '', pickElement(row, picked.has(row), onPick), link)
 }
 
+/**
+ * @param {string} className
+ * @param {string} text
+ * @param {() => void} press
+ */
 const pressButton = (className, text, press) => {
   const each = element('button', className, text)
   each.setAttribute('type', 'button')
@@ -187,6 +202,7 @@ function showList (body, now, { findButton, titles, undoSlot, readRows, guarded,
   fileInput.setAttribute('aria-label', 'Puzzle History file')
   const searchRow = element('div', 'search-row', '', search, pressButton('save-all', 'Save all', () => saveFile(rows)), pressButton('load-file', 'Load a file', () => fileInput.click()), fileInput)
   const list = element('ul', '', '')
+  /** @type {typeof TABS[number]} */
   let open = TABS[0]
   const buttons = TABS.map((tab) => {
     const button = pressButton('tab', tab, () => show(tab))
@@ -234,6 +250,7 @@ function showList (body, now, { findButton, titles, undoSlot, readRows, guarded,
     lastPicked = undefined
     paintPicks()
   }
+  /** @type {(row: Row, on: boolean, shift: boolean) => void} */
   const onPick = (row, on, shift) => {
     const from = shown.indexOf(lastPicked)
     const rangeEnd = shown.indexOf(row)
@@ -261,10 +278,12 @@ function showList (body, now, { findButton, titles, undoSlot, readRows, guarded,
     search.focus()
   }
   // What the last file action did, in the bottom row where a removal says what it removed.
+  /** @param {string} text */
   const say = (text) => undoSlot.replaceChildren(text, ' \u00b7 ')
+  /** @param {Row[]} saved */
   const saveFile = (saved) => {
     if (saved.length === 0) return say('No puzzle to save')
-    const puzzles = saved.flatMap(({ id }) => entryOf(id) ?? [])
+    const puzzles = saved.flatMap(/** @returns {PuzzleEntry | PuzzleEntry[]} */ ({ id }) => entryOf(id) ?? [])
     const url = URL.createObjectURL(new Blob([fileText(puzzles, Date.now())], { type: 'application/json' }))
     const link = Object.assign(document.createElement('a'), { href: url, download: fileName(Date.now()) })
     document.body.append(link)
@@ -320,6 +339,7 @@ function showList (body, now, { findButton, titles, undoSlot, readRows, guarded,
     offerFind()
   }
   // A row's answer takes its place and no other row moves.
+  /** @param {Row} row */
   const answered = (row) => {
     if (row.failed) failedIds.add(row.id)
     const item = items.get(row)
@@ -347,6 +367,7 @@ function showList (body, now, { findButton, titles, undoSlot, readRows, guarded,
     if (first && due().length === 0) list.scrollTop += items.get(first).getBoundingClientRect().top - list.getBoundingClientRect().top
     return lookUpTitles(due(), { stopped: () => !body.isConnected, listed: (row) => rows.some((each) => each.id === row.id), answered })
   }
+  /** @param {typeof TABS[number]} tab */
   const show = (tab) => {
     open = tab
     picked.clear()
@@ -354,6 +375,7 @@ function showList (body, now, { findButton, titles, undoSlot, readRows, guarded,
     draw()
     list.scrollTop = 0
   }
+  /** @param {Record<typeof TABS[number], number>} counts */
   const emptyElement = (counts) => {
     const searching = /** @type {HTMLInputElement} */ (search).value.trim() !== ''
     const note = element('p', '', searching ? `No match in ${open}.` : `No puzzle in ${open}.`)
@@ -376,6 +398,7 @@ function showList (body, now, { findButton, titles, undoSlot, readRows, guarded,
   if (full || warn) body.append(element('p', 'storage', full ? FULL_LINE : warnLine(bytes)))
   body.append(searchRow, bar, element('div', 'line', '', element('div', 'tabs', '', ...buttons), sort), list)
   // Called once a row's picture is there.
+  /** @param {string} id */
   const redraw = (id) => {
     const row = rows.find((each) => each.id === id)
     if (row) answered(row)
@@ -385,6 +408,10 @@ function showList (body, now, { findButton, titles, undoSlot, readRows, guarded,
 
 // The help link and the version join the dialog's button row, at its left; the error log links stay on their own line above it.
 // Its first part says what the last removal (with Undo) or file action did, and a screen reader hears it fill.
+/**
+ * @param {HTMLElement} dialog
+ * @param {string} version
+ */
 function joinBottomRow (dialog, version) {
   const small = dialog.querySelector(`.${PREFIX}version`)
   small.textContent = `v${version}`
@@ -404,6 +431,10 @@ export function createDialog (guard, { id, name, version, copy, dropOld }) {
   // One run of requests at a time, a dialog closed and opened again included.
   let asking = false
   // The list closes for the dialog that says some puzzles did not fit, and opens again at its OK.
+  /**
+   * @param {number} loaded
+   * @param {number} total
+   */
   const tellPartial = (loaded, total) => {
     dialogs.closeDialog()
     window.setTimeout(() => entry.run(() => dialogs.showDialog({
@@ -411,7 +442,7 @@ export function createDialog (guard, { id, name, version, copy, dropOld }) {
       parts: [
         { tag: 'text', innerHTML: '<strong>Not all puzzles were loaded</strong>' },
         { tag: 'text', content: `Loaded ${loaded} of ${total} puzzles. There was no room for the other ${total - loaded}, the ones played longest ago. They are still in your file. To load them, remove some puzzles from the list, then load the file again.` },
-        { tag: 'options', options: [{ tag: 'button', content: 'OK', handler: (press) => { closeDialogKeepingGrid(dialogs, press, window); window.setTimeout(() => entry.run(openDialog), 0) } }] }
+        { tag: 'options', options: [{ tag: 'button', content: 'OK', handler: (/** @type {PointerEvent} */ press) => { closeDialogKeepingGrid(dialogs, press, window); window.setTimeout(() => entry.run(openDialog), 0) } }] }
       ]
     })), 0)
   }
@@ -435,7 +466,7 @@ export function createDialog (guard, { id, name, version, copy, dropOld }) {
     })
     const buttons = [
       { content: 'Find missing titles', role: FIND_ROLE, handler: pressFind },
-      { content: 'Close', role: 'save', handler: (press) => closeDialogKeepingGrid(dialogs, press, window) }
+      { content: 'Close', role: 'save', handler: (/** @type {PointerEvent} */ press) => closeDialogKeepingGrid(dialogs, press, window) }
     ]
     dialogs.showDialog({
       centerOverBoard: true,

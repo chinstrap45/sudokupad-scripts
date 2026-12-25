@@ -19,9 +19,20 @@ function rulesContainer (rules, getStyle) {
 }
 
 // The pane's max-height is the room or a drag's, so a size fits when the rules take no more than the room.
+/**
+ * @param {HTMLElement} rules
+ * @param {number} room
+ */
 const fitsRoom = (rules, room) => rules.scrollHeight <= Math.min(room, rules.clientHeight)
 
+/**
+ * @param {HTMLElement} rules
+ * @param {number} room
+ * @param {number} ownPx
+ * @param {number} fontOffsetPx
+ */
 function fitRulesFont (rules, room, ownPx, fontOffsetPx) {
+  /** @param {number} n */
   const fits = (n) => {
     rules.style.fontSize = `${n}px`
     return fitsRoom(rules, room)
@@ -34,18 +45,28 @@ function fitRulesFont (rules, room, ownPx, fontOffsetPx) {
 
 // Automatic hyphens only below this width (css px, about 35 characters a line at SudokuPad's font), where a long word would otherwise break at any letter or overflow. Set with the width, so every fit measures the text as it will be set.
 const NARROW_PANE_PX = 360
+/**
+ * @param {HTMLElement} rules
+ * @param {number} width
+ * @param {number} natural
+ */
 function setPaneWidth (rules, width, natural) {
   rules.style.hyphens = width < NARROW_PANE_PX ? 'auto' : 'manual'
   if (width === natural) Object.assign(rules.style, { boxSizing: '', maxWidth: '', width: '' })
   else Object.assign(rules.style, { boxSizing: 'border-box', maxWidth: 'none', width: `${width}px` })
 }
 
+/** @type {('overflowWrap' | 'width' | 'maxWidth' | 'boxSizing' | 'fontSize' | 'maxHeight' | 'minHeight' | 'overflowY' | 'hyphens' | 'paddingTop' | 'paddingBottom' | 'borderTop' | 'borderBottom')[]} */
 const FIT_STYLES = ['overflowWrap', 'width', 'maxWidth', 'boxSizing', 'fontSize', 'maxHeight', 'minHeight', 'overflowY', 'hyphens', 'paddingTop', 'paddingBottom', 'borderTop', 'borderBottom']
 
 // SudokuPad's top and bottom padding scroll with the text, so a scrolled line would pass under the font bar and the corners that sit
 // in them. A transparent border as wide holds still, and the text is clipped at it; the layout is the same, so it goes on after the fit.
+/**
+ * @param {HTMLElement} rules
+ * @param {{ Top: number, Bottom: number }} padding
+ */
 function holdPadding (rules, padding) {
-  for (const side of ['Top', 'Bottom']) {
+  for (const side of /** @type {('Top' | 'Bottom')[]} */ (['Top', 'Bottom'])) {
     if (!(padding[side] > 0)) continue
     rules.style[`border${side}`] = `${padding[side]}px solid transparent`
     rules.style[`padding${side}`] = '0px'
@@ -109,6 +130,10 @@ function fitRulesPane ({ rules, container, controls, getStyle, viewport, pageTop
   rules.style.paddingTop = `${padding.Top}px`
   rules.style.paddingBottom = `${padding.Bottom}px`
   rules.style.maxHeight = `${limits.maxHeight === null ? paneMax : Math.min(paneMax, limits.maxHeight)}px`
+  /**
+   * @param {number} paneWidth
+   * @param {number} font
+   */
   const fitsAt = (paneWidth, font) => {
     setPaneWidth(rules, paneWidth, natural)
     rules.style.fontSize = `${font}px`

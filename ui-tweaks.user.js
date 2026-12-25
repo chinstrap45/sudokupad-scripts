@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad UI Tweaks
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.1.184
+// @version      0.1.185
 // @author       ChinStrap
 // @description  Small changes to SudokuPad, each chosen in a settings dialog.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/ui-tweaks.html
@@ -2048,7 +2048,10 @@ ${selectors.join(", ")} { stroke-width: ${size + weight}px !important; }` : "";
     copies.style.opacity = opacity;
   }
   var haloCopies = /* @__PURE__ */ new Map();
-  var wholeBoard = () => new Map(HALO_GROUPS.map((id) => [id, null]));
+  var wholeBoard = () => new Map(HALO_GROUPS.map(
+    /** @returns {[string, null]} */
+    (id) => [id, null]
+  ));
   function readCopy(text, shapes, copiedOver) {
     const shown = text.getClientRects().length > 0 && !(shapes && isCovered(
       /** @type {SVGGraphicsElement} */
@@ -2081,7 +2084,10 @@ ${selectors.join(", ")} { stroke-width: ${size + weight}px !important; }` : "";
       const texts = only ? [...only].filter((text) => source.contains(text)) : [...source.querySelectorAll("text")];
       const gone = only ? [...only].filter((text) => !texts.includes(text)) : [];
       const copiedOver = HALO_UNDER_GROUPS.includes(id);
-      reads.push({ id, source, copiedOver, gone, whole: !only, opacity: window.getComputedStyle(source).opacity, copies: texts.map((text) => [text, readCopy(text, mixed ? shapes : void 0, copiedOver)]) });
+      reads.push({ id, source, copiedOver, gone, whole: !only, opacity: window.getComputedStyle(source).opacity, copies: texts.map(
+        /** @returns {[Element, ShapedCopy | null]} */
+        (text) => [text, readCopy(text, mixed ? shapes : void 0, copiedOver)]
+      ) });
     }
     if (rebuilt) {
       layer?.remove();
@@ -2634,7 +2640,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
         );
         const overBoard = target.closest?.(BOARD_SELECTOR);
         if (!overBoard && !target.closest?.(TOOL_BAR)) return;
-        if (scrollsUnder(event.target, overBoard ?? target.closest?.(TOOL_BAR))) return;
+        if (scrollsUnder(target, overBoard ?? target.closest?.(TOOL_BAR))) return;
         const delta = wheelDelta(event);
         if (delta === 0) return;
         if (event.shiftKey) {
@@ -2688,7 +2694,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
   }
 
   // src/ui-tweaks/ui-tweaks.js
-  var VERSION = "0.1.184";
+  var VERSION = "0.1.185";
   var pageSkips = {};
   var FEATURES = {
     saved: { label: "saved options", needs: { "Framework.getData": "function" } },

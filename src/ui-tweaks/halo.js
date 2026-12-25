@@ -98,7 +98,7 @@ const haloCopies = new Map()
 // What a redraw does: a group id to the texts to re-copy, or null for the whole group.
 /** @typedef {Map<string, Set<Element> | null>} HaloPlan */
 /** @returns {HaloPlan} */
-const wholeBoard = () => new Map(HALO_GROUPS.map((id) => [id, null]))
+const wholeBoard = () => new Map(HALO_GROUPS.map(/** @returns {[string, null]} */ (id) => [id, null]))
 
 /**
  * Null when the text is not shown or a shape covers it. The copy stays detached, so the reads write nothing to the page.
@@ -145,7 +145,7 @@ function drawHaloCopies (plan) {
     const texts = only ? [...only].filter((text) => source.contains(text)) : [...source.querySelectorAll('text')]
     const gone = only ? [...only].filter((text) => !texts.includes(text)) : []
     const copiedOver = HALO_UNDER_GROUPS.includes(id)
-    reads.push({ id, source, copiedOver, gone, whole: !only, opacity: window.getComputedStyle(source).opacity, copies: texts.map((text) => [text, readCopy(text, mixed ? shapes : undefined, copiedOver)]) })
+    reads.push({ id, source, copiedOver, gone, whole: !only, opacity: window.getComputedStyle(source).opacity, copies: texts.map(/** @returns {[Element, ShapedCopy | null]} */ (text) => [text, readCopy(text, mixed ? shapes : undefined, copiedOver)]) })
   }
   if (rebuilt) {
     layer?.remove()

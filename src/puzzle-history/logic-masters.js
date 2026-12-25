@@ -10,6 +10,7 @@ const LONGEST_SHORTID = 200
 
 // The id SudokuPad opens a link under, as its `getPuzzleId` reads it, or null for a link that is not one to a puzzle. A link that carries the
 // puzzle itself gives its packed text, which no saved progress is known by.
+/** @param {string} href */
 function linkIdOf (href) {
   try {
     const url = new URL(href.replaceAll('&amp;', '&'))

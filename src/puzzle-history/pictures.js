@@ -24,6 +24,7 @@ function canDraw () {
 
 // The raster of `text`, the board's SVG. The frame is the grid with whatever is drawn around it, taken off the pixels: SudokuPad's own
 // content bounds count what the fog hides, so two puzzles that differ only there would get two sizes.
+/** @param {string} text */
 async function rasterOf (text) {
   const { rows, cols } = Framework.app.puzzle
   const cell = SvgRenderer.CellSize
@@ -53,6 +54,7 @@ async function rasterOf (text) {
 
 // A short mark of a saved progress's replay, so a save that moved only its time draws nothing. The `2:` makes a picture saved under an older mark
 // drawn again.
+/** @param {string} text */
 function markOf (text) {
   let replay
   try {
@@ -81,6 +83,7 @@ export function createPictures ({ feature, held }) {
     savePicture(id, { url: await rasterOf(text), of })
   }
   // A decode the page's leaving aborts fails as an EncodingError while the page is hidden. That is no change of SudokuPad's: the next draw tries again.
+  /** @param {Error} error */
   const skipped = (error) => {
     if (error?.name === 'EncodingError' && document.hidden) return
     feature.skip(error)

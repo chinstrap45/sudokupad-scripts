@@ -7,6 +7,9 @@ import { trackPointer } from '../../lib/pointer-session.js'
 import { CLASS_PREFIX } from './names.js'
 import { HALO_LAYER_ID } from './board-css.js'
 import { BORDER_PX, EDGE_PX, boxOf, cornerStyle, frameOfPixels, gridFrame, mapSize, panToCentre, reachPastGrid, snapToGrid } from './minimap-geometry.js'
+/** @import { Frame, Geometry } from './minimap-geometry.js' */
+
+/** @typedef {{ type: string, target: Node & { id?: string, closest?: Element['closest'] }, addedNodes: Iterable<Node>, removedNodes: Iterable<Node> }} BoardChange what a MutationObserver reports of the board; a text's change has a text node for its target */
 
 const MINIMAP_ID = `${CLASS_PREFIX}minimap`
 const MINIMAP_STYLE_ID = `${MINIMAP_ID}-style`
@@ -33,6 +36,7 @@ export const LARGE_PUZZLE = 'largepuzzle'
 const gridOfPuzzle = () => ({ rows: Framework.app.puzzle.rows, cols: Framework.app.puzzle.cols, cell: SvgRenderer.CellSize })
 const boardSvg = () => Framework.app.svgRenderer.getElem()
 const windowArea = () => ({ left: 0, top: document.querySelector('.topbar')?.getBoundingClientRect().bottom ?? 0, right: window.innerWidth, bottom: window.innerHeight })
+/** @param {Element} element */
 const rectOf = (element) => { const { left, top, right, bottom } = element.getBoundingClientRect(); return { left, top, right, bottom } }
 
 // `options` reads the saved options at each call: `minimap`, `minimapCorner` and `minimapSize`. Returns `start`, which watches the board, `optionsChanged`, to call when an
@@ -52,14 +56,18 @@ export function createMinimap (guard, { options }) {
   let box
   let shown = false
   // What the picture shows, in board units, and the key of what it was found from.
+  /** @type {Frame | null} */
   let frame = null
+  /** @type {string | null} */
   let cropKey = null
   let size = { width: 1, height: 1 }
   let drawnSize = ''
+  /** @type {number | ReturnType<typeof setTimeout> | null} */
   let timer = null
   let running = false
   let again = false
   // The board's place on the screen as last read, with the pan it was read at: a press works out the pan that centres a spot from these two.
+  /** @type {{ geometry: Geometry, pan: number[] } | null} */
   let held = null
   let warned = false
 
@@ -68,6 +76,7 @@ export function createMinimap (guard, { options }) {
 
   // The frame the picture shows: the grid, and what is drawn past it. Found again only when the board's bounds, to the unit, or the fog have changed;
   // the scan is of the drawn pixels, so what the fog hides decides nothing but when it runs.
+  /** @param {string} text */
   async function frameFor (text) {
     const grid = gridOfPuzzle()
     const bounds = boardSvg().getBBox()
@@ -163,10 +172,14 @@ export function createMinimap (guard, { options }) {
 
   // A change to the board's marks: not the selection's highlight, and not the work a picture makes of the SVG (its root attributes, its styles).
   // Adjustable Grid Labels' selection highlight is no change to the board either: what it paints in the labels' group on every selection, the bands and the corner name (lib/grid-labels-marks.js).
+  /** @param {Node & { classList?: DOMTokenList }} node */
   const isSelectionMark = (node) => GRID_LABELS_SELECTION_CLASSES.some((name) => node.classList?.contains(name))
+  /** @param {BoardChange} record */
   const selectionMarksOnly = (record) => record.type === 'childList' && record.target.id === GRID_LABELS_GROUP_ID && [...record.addedNodes, ...record.removedNodes].every(isSelectionMark)
   // The halo's layer is a copy of the board's texts that changes whenever the picture's own work changes the board, so a change in it asks for no picture (#1975); a change to the halo itself asks through `optionsChanged`.
+  /** @param {BoardChange} record */
   const inHaloLayer = (record) => record.target.closest?.(`#${HALO_LAYER_ID}`)
+  /** @param {BoardChange} record */
   const matters = (record) => record.target !== boardSvg() && !record.target.closest?.('defs, #cell-highlights') && !selectionMarksOnly(record) && !inHaloLayer(record)
   const watcher = new window.MutationObserver(feature.bind((records) => { if (records.some(matters)) schedule() }))
 
@@ -210,8 +223,10 @@ export function createMinimap (guard, { options }) {
   }
 
   // A press on the map centres the board on that spot, and a drag keeps moving it.
+  /** @param {PointerEvent} event */
   function press (event) {
     if (event.button !== PRIMARY_BUTTON) return
+    /** @param {PointerEvent} at */
     const centre = (at) => {
       const inner = root.getBoundingClientRect()
       const lp = largePuzzle()

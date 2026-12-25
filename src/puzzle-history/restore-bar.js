@@ -35,6 +35,10 @@ export function offerRestore (guard, { held }) {
     copies.forEach(([copied]) => held.add(copied))
     const release = () => copies.forEach(([copied]) => held.delete(copied))
     writeStyle(`${RESTORE_BAR_CLASS}-style`, actionBarCss(RESTORE_BAR_CLASS, 'restore'))
+    /**
+     * @param {string} text
+     * @param {string} label
+     */
     const bar = (text, label) => showActionBar({
       feature,
       className: RESTORE_BAR_CLASS,

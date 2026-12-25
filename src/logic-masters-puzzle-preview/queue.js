@@ -6,9 +6,10 @@ const BUSY_PAUSE_MS = 30 * 1000
 const MAX_BUSY_IN_A_ROW = 3
 export class BusyError extends Error {}
 
-/** @typedef {{ rank: number, clicked?: boolean, job: () => Promise<any>, resolve: (response: any) => void, reject: (error: unknown) => void }} Waiting */
+/** @typedef {{ rank: number, clicked?: boolean, job: () => Promise<Response>, resolve: (response: Response) => void, reject: (error: unknown) => void }} Waiting */
 /** @typedef {{ waiting: Waiting[], running: boolean, busyInARow: number, stopped: boolean, paused?: boolean, onPause?: () => void }} Queue */
 
+/** @param {Waiting[]} waiting */
 function takeNext (waiting) {
   let best = 0
   waiting.forEach((entry, i) => { if (entry.rank < waiting[best].rank) best = i })

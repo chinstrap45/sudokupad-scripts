@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Logic Masters Puzzle Preview
 // @namespace    http://tampermonkey.net/
-// @version      1.5.19
+// @version      1.5.20
 // @description  Shows a small picture of each puzzle's grid on Logic Masters portal pages.
 // @author       juggler (first version); caching and request limits by ChinStrap
 // @match        https://logic-masters.de/Raetselportal/*
@@ -253,8 +253,9 @@ var __exports = (() => {
   var pruneImages = () => withStore("images", "readwrite", (objects, tx, resolve) => {
     settles(tx, resolve);
     const entries = [];
-    objects.openCursor().onsuccess = (e) => {
-      const cursor = e.target.result;
+    const request = objects.openCursor();
+    request.onsuccess = () => {
+      const cursor = request.result;
       if (cursor) {
         entries.push([cursor.key, cursor.value.used]);
         cursor.continue();
@@ -397,7 +398,10 @@ var __exports = (() => {
     return rect.bottom > -NEAR_SCREEN_PX && rect.top < window.innerHeight + NEAR_SCREEN_PX;
   }
   function watch(root) {
-    const links = root.matches && root.matches(LINKS) ? [root] : root.querySelectorAll(LINKS);
+    const links = (
+      /** @type {HTMLAnchorElement[] | NodeListOf<HTMLAnchorElement>} */
+      "matches" in root && root.matches(LINKS) ? [root] : root.querySelectorAll(LINKS)
+    );
     for (const link of links) {
       if (seen.has(link)) continue;
       seen.add(link);
@@ -413,7 +417,10 @@ var __exports = (() => {
     new MutationObserver((mutations) => {
       for (const mutation of mutations) {
         for (const node of mutation.addedNodes) {
-          if (node.nodeType === Node.ELEMENT_NODE) watch(node);
+          if (node.nodeType === Node.ELEMENT_NODE) watch(
+            /** @type {Element} */
+            node
+          );
         }
       }
     }).observe(document.body, { childList: true, subtree: true });

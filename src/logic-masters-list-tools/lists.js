@@ -1,22 +1,34 @@
 import { OBSERVATION_LIST, ORIGIN, overviewUrl } from './site.js'
 
+/** @typedef {import('./site.js').SearchList} SearchList */
+
 export const RANDOMS_KEY = 'lm-list-tools:randoms'
 const DEFAULT_KEY = 'lm-list-tools:default'
 export const OFFERED_KEY = 'lm-list-tools:offered:'
 
-/** @param {Pick<Storage, 'getItem'>} storage */
+/**
+ * @param {Pick<Storage, 'getItem'>} storage
+ * @returns {SearchList[]}
+ */
 export const savedRandoms = (storage) => {
   const raw = storage.getItem(RANDOMS_KEY)
   return raw === null ? [] : JSON.parse(raw)
 }
 
 // The observation list is stored only once it has been renamed or moved, or another list added after it; until then it comes first.
-/** @param {Pick<Storage, 'getItem'>} storage */
+/**
+ * @param {Pick<Storage, 'getItem'>} storage
+ * @returns {SearchList[]}
+ */
 export function allLists (storage) {
   const saved = savedRandoms(storage)
   return saved.some((list) => list.url === OBSERVATION_LIST.url) ? saved : [OBSERVATION_LIST, ...saved]
 }
 
+/**
+ * @param {Pick<Storage, 'setItem'>} storage
+ * @param {SearchList[]} lists
+ */
 const saveLists = (storage, lists) => storage.setItem(RANDOMS_KEY, JSON.stringify(lists))
 
 // What a search finds: its sort order, result page and language change nothing about which puzzles a random picks from.
@@ -34,6 +46,10 @@ function searchKey (searchUrl) {
  */
 export const savedAs = (storage, searchUrl) => allLists(storage).find((list) => searchKey(list.url) === searchKey(searchUrl))
 
+/**
+ * @param {SearchList[]} lists
+ * @param {string} name
+ */
 const cleanName = (lists, name) => {
   const clean = String(name).trim()
   if (!clean) throw new Error('Give the list a name')
@@ -57,12 +73,21 @@ export function addList (storage, name, address) {
   saveLists(storage, [...lists, { name: cleanName(lists, name), url: url.pathname + url.search }])
 }
 
+/**
+ * @param {SearchList[]} lists
+ * @param {SearchList} list
+ */
 const indexOfList = (lists, { name, url }) => {
   const at = lists.findIndex((list) => list.name === name && list.url === url)
   if (at < 0) throw new Error(`"${name}" is no longer saved`)
   return at
 }
 
+/**
+ * @param {Pick<Storage, 'getItem' | 'setItem'>} storage
+ * @param {SearchList} list
+ * @param {string} name
+ */
 export function renameList (storage, list, name) {
   const lists = allLists(storage)
   const at = indexOfList(lists, list)
@@ -71,7 +96,11 @@ export function renameList (storage, list, name) {
   return { name: clean, url: list.url }
 }
 
-/** @param {-1 | 1} step */
+/**
+ * @param {Pick<Storage, 'getItem' | 'setItem'>} storage
+ * @param {SearchList} list
+ * @param {-1 | 1} step
+ */
 export function moveList (storage, list, step) {
   const lists = [...allLists(storage)]
   const at = indexOfList(lists, list)
@@ -88,8 +117,16 @@ export function defaultList (storage) {
   return lists.find((list) => list.url === url) || lists.find((list) => list.url === OBSERVATION_LIST.url)
 }
 
+/**
+ * @param {Pick<Storage, 'setItem'>} storage
+ * @param {string} url
+ */
 export const setDefault = (storage, url) => storage.setItem(DEFAULT_KEY, url)
 
+/**
+ * @param {Pick<Storage, 'getItem' | 'setItem'>} storage
+ * @param {SearchList} list
+ */
 export function removeList (storage, list) {
   if (list.url === OBSERVATION_LIST.url) throw new Error('The observation list cannot be removed')
   const lists = allLists(storage)
@@ -98,4 +135,9 @@ export function removeList (storage, list) {
   saveLists(storage, lists.filter((_, i) => i !== at))
 }
 
+/**
+ * @param {Pick<Storage, 'getItem'>} storage
+ * @param {string} url
+ * @returns {string[]}
+ */
 export const offeredIn = (storage, url) => JSON.parse(storage.getItem(OFFERED_KEY + url) || '[]')
