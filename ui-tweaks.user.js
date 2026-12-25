@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad UI Tweaks
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.1.199
+// @version      0.1.200
 // @author       ChinStrap
 // @description  Small changes to SudokuPad, each chosen in a settings dialog.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/ui-tweaks.html
@@ -1632,38 +1632,100 @@ ${selectors.join(", ")} { stroke-width: ${size + weight}px !important; }` : "";
   // src/ui-tweaks/halo.js
   var PAINT_STYLES = ["display", "visibility", "opacity", "fill", "fill-opacity", "stroke", "stroke-width", "stroke-opacity", "stroke-linecap", "stroke-linejoin", "paint-order"];
   var SHAPE_STYLES = ["font-family", "font-size", "font-style", "font-weight", "font-variant", "letter-spacing", "text-transform", "text-anchor", "dominant-baseline", "transform", "transform-origin"];
+  var COVER_STYLES = ["x", "y", "width", "height", "rx", "ry", "cx", "cy", "r", "d", "transform", "transform-origin", "translate", "rotate", "scale"];
   var partsOf = (element) => [element, ...element.querySelectorAll("*")];
-  function copyText(text, copiedOver) {
+  function stylesOf(element, names) {
+    const computed = window.getComputedStyle(element);
+    return names.map((name) => computed.getPropertyValue(name));
+  }
+  var madeWith = /* @__PURE__ */ new Map();
+  var kindOf = (part, group) => part === group ? "" : `${kindOf(
+    /** @type {Element} */
+    part.parentElement,
+    group
+  )}<${part.tagName}${[...part.attributes].map(({ name, value }) => name === "x" || name === "y" ? "" : ` ${name}="${value}"`).join("")}>`;
+  var isShown = (text) => text.getClientRects().length > 0;
+  function createReading() {
+    const read = /* @__PURE__ */ new Map();
+    const reading = {
+      restyled: false,
+      /**
+       * @template T
+       * @param {Element} group
+       * @param {string} kind
+       * @param {() => T} readLook
+       * @returns {T}
+       */
+      note(group, kind, readLook) {
+        const key = `${group.id} ${kind}`;
+        if (read.has(key)) return read.get(key);
+        const look = readLook();
+        read.set(key, look);
+        const made = madeWith.get(group.id) ?? /* @__PURE__ */ new Map();
+        madeWith.set(group.id, made);
+        const now = JSON.stringify(look);
+        if (!made.has(kind)) made.set(kind, now);
+        else if (made.get(kind) !== now) reading.restyled = true;
+        return look;
+      },
+      /** @param {Element} group */
+      opacity: (group) => reading.note(group, "opacity", () => window.getComputedStyle(group).opacity),
+      /**
+       * The looks of a text's parts, or null for one that is not shown, which gets no copy.
+       * @param {Element} group
+       * @param {Element} text
+       * @returns {PartLook[] | null}
+       */
+      text(group, text) {
+        const shown = isShown(text);
+        reading.note(group, `${kindOf(text, group)} shown`, () => shown);
+        return shown ? partsOf(text).map((part) => reading.note(group, kindOf(part, group), () => ({ paint: stylesOf(part, PAINT_STYLES), shape: stylesOf(part, SHAPE_STYLES) }))) : null;
+      },
+      /**
+       * The shapes of a mixed group that can hide a text under them.
+       * @param {Element} group
+       */
+      opaqueShapes(group) {
+        const shapes = (
+          /** @type {SVGGeometryElement[]} */
+          [...group.querySelectorAll(MIXED_SHAPE_SELECTOR)]
+        );
+        const looks = reading.note(group, "shapes", () => shapes.map((shape) => {
+          const { fill, fillOpacity, opacity } = window.getComputedStyle(shape);
+          const opaque = fill !== "none" && !fill.startsWith("rgba") && Number(fillOpacity) === 1 && Number(opacity) === 1 && isShown(shape);
+          return opaque ? stylesOf(shape, COVER_STYLES) : null;
+        }));
+        return shapes.filter((_, i) => looks[i]);
+      }
+    };
+    return reading;
+  }
+  function copyText(text, looks, copiedOver) {
     const under = (
       /** @type {Element} */
       text.cloneNode(true)
     );
-    const from = partsOf(text);
-    const shape = [];
     for (const [i, part] of partsOf(under).entries()) {
-      const computed = window.getComputedStyle(from[i]);
       part.removeAttribute("id");
-      for (const name of PAINT_STYLES) part.style.setProperty(name, computed.getPropertyValue(name));
-      shape.push(SHAPE_STYLES.map((name) => computed.getPropertyValue(name)));
+      for (const [at, name] of PAINT_STYLES.entries()) part.style.setProperty(name, looks[i].paint[at]);
     }
     return { under, over: copiedOver ? (
       /** @type {Element} */
       under.cloneNode(true)
-    ) : void 0, shape };
+    ) : void 0, markup: text.outerHTML, looks };
+  }
+  function readMisses(copy, looks) {
+    for (const [i, part] of partsOf(copy).entries()) {
+      const { shape } = looks[i];
+      looks[i].misses ??= stylesOf(part, SHAPE_STYLES).flatMap((value, at) => value === shape[at] ? [] : [[SHAPE_STYLES[at], shape[at]]]);
+    }
   }
   function fitCopies(made) {
-    const misses = [];
-    for (const { under, over, shape } of made) {
-      const overParts = over ? partsOf(over) : [];
-      for (const [i, part] of partsOf(under).entries()) {
-        const computed = window.getComputedStyle(part);
-        for (const [at, name] of SHAPE_STYLES.entries()) {
-          if (computed.getPropertyValue(name) !== shape[i][at]) misses.push({ parts: [part, overParts[i]], name, value: shape[i][at] });
-        }
+    for (const { under, looks } of made) readMisses(under, looks);
+    for (const { under, over, looks } of made) {
+      for (const copy of over ? [under, over] : [under]) {
+        for (const [i, part] of partsOf(copy).entries()) for (const [name, value] of looks[i].misses ?? []) part.style.setProperty(name, value, "important");
       }
-    }
-    for (const { parts, name, value } of misses) {
-      for (const part of parts) if (part) part.style.setProperty(name, value, "important");
     }
   }
   function childGroup(parent, cls) {
@@ -1673,16 +1735,10 @@ ${selectors.join(", ")} { stroke-width: ${size + weight}px !important; }` : "";
     made.setAttribute("class", cls);
     return made;
   }
-  var opaqueShapes = () => (
-    /** @type {SVGGeometryElement[]} */
-    [...document.querySelectorAll(HALO_MIXED_GROUPS.map((id) => `#svgrenderer #${id} ${MIXED_SHAPE_SELECTOR}`).join(", "))].filter((shape) => {
-      const { fill, fillOpacity, opacity } = window.getComputedStyle(shape);
-      return fill !== "none" && !fill.startsWith("rgba") && Number(fillOpacity) === 1 && Number(opacity) === 1;
-    }).map((shape) => {
-      const { left, top, right, bottom } = shape.getBoundingClientRect();
-      return { shape, left, top, right, bottom };
-    })
-  );
+  function boxed(shape) {
+    const { left, top, right, bottom } = shape.getBoundingClientRect();
+    return { shape, left, top, right, bottom };
+  }
   var BOX_SLACK_PX = 1;
   function isCovered(text, shapes) {
     const onScreen = text.getBoundingClientRect();
@@ -1708,14 +1764,6 @@ ${selectors.join(", ")} { stroke-width: ${size + weight}px !important; }` : "";
     /** @returns {[string, null]} */
     (id) => [id, null]
   ));
-  function readCopy(text, shapes, copiedOver) {
-    const shown = text.getClientRects().length > 0 && !(shapes && isCovered(
-      /** @type {SVGGraphicsElement} */
-      text,
-      shapes
-    ));
-    return shown ? copyText(text, copiedOver) : null;
-  }
   function dropCopies(entries, text) {
     entries.get(text)?.under.remove();
     entries.get(text)?.over?.remove();
@@ -1731,20 +1779,31 @@ ${selectors.join(", ")} { stroke-width: ${size + weight}px !important; }` : "";
     let layer = document.getElementById(HALO_LAYER_ID);
     const rebuilt = !layer || layer.nextElementSibling !== marks;
     if (rebuilt) plan = wholeBoard();
-    const shapes = [...plan].some(([id, only]) => HALO_MIXED_GROUPS.includes(id) && (!only || only.size > 0)) ? opaqueShapes() : void 0;
+    for (const [id, only] of plan) if (!only) madeWith.delete(id);
+    const reading = createReading();
+    const shapes = [...plan].some(([id, only]) => HALO_MIXED_GROUPS.includes(id) && (!only || only.size > 0)) ? [...board.querySelectorAll(HALO_MIXED_GROUPS.map((id) => `#${id}`).join(", "))].flatMap((group) => reading.opaqueShapes(group)).map(boxed) : [];
     const reads = [];
     for (const [id, only] of plan) {
       const source = board.querySelector(`#${id}`);
       if (!source) continue;
-      const mixed = HALO_MIXED_GROUPS.includes(id);
       const texts = only ? [...only].filter((text) => source.contains(text)) : [...source.querySelectorAll("text")];
       const gone = only ? [...only].filter((text) => !texts.includes(text)) : [];
+      const mixed = HALO_MIXED_GROUPS.includes(id);
       const copiedOver = HALO_UNDER_GROUPS.includes(id);
-      reads.push({ id, source, copiedOver, gone, whole: !only, opacity: window.getComputedStyle(source).opacity, copies: texts.map(
-        /** @returns {[Element, ShapedCopy | null]} */
-        (text) => [text, readCopy(text, mixed ? shapes : void 0, copiedOver)]
-      ) });
+      const kept = only && !mixed ? haloCopies.get(id) : void 0;
+      const copies = [];
+      for (const text of texts) {
+        const looks = reading.text(source, text);
+        if (kept?.get(text)?.markup === text.outerHTML) continue;
+        copies.push([text, looks && !(mixed && isCovered(
+          /** @type {SVGGraphicsElement} */
+          text,
+          shapes
+        )) ? copyText(text, looks, copiedOver) : null]);
+      }
+      reads.push({ id, source, copiedOver, gone, whole: !only, opacity: reading.opacity(source), copies });
     }
+    if (reading.restyled) return drawHaloCopies(wholeBoard());
     if (rebuilt) {
       layer?.remove();
       haloCopies.clear();
@@ -1770,7 +1829,7 @@ ${selectors.join(", ")} { stroke-width: ${size + weight}px !important; }` : "";
       const over = copiedOver ? childGroup(top, id) : void 0;
       if (whole) {
         const entries = /* @__PURE__ */ new Map();
-        for (const [text, copy] of copies) if (copy) entries.set(text, { under: copy.under, over: copy.over });
+        for (const [text, copy] of copies) if (copy) entries.set(text, copy);
         under.replaceChildren(...[...entries.values()].map((entry) => entry.under));
         over?.replaceChildren(...[...entries.values()].map((entry) => (
           /** @type {Element} */
@@ -1781,13 +1840,12 @@ ${selectors.join(", ")} { stroke-width: ${size + weight}px !important; }` : "";
         const entries = haloCopies.get(id) ?? /* @__PURE__ */ new Map();
         haloCopies.set(id, entries);
         for (const text of gone) dropCopies(entries, text);
-        for (const [text, copy] of [...copies].reverse()) {
+        for (const [text, entry] of [...copies].reverse()) {
           const old = entries.get(text);
-          if (!copy) {
+          if (!entry) {
             dropCopies(entries, text);
             continue;
           }
-          const entry = { under: copy.under, over: copy.over };
           if (old) {
             old.under.replaceWith(entry.under);
             if (old.over && entry.over) old.over.replaceWith(entry.over);
@@ -1824,10 +1882,35 @@ ${selectors.join(", ")} { stroke-width: ${size + weight}px !important; }` : "";
     }
     return {
       /** @param {Node} node */
+      wasThere: (node) => wasIn.get(node) === true,
+      /** @param {Node} node */
       passingStyle: (node) => node instanceof window.Element && node.matches("style, link") && !node.isConnected && wasIn.get(node) === false,
       /** @param {MutationRecord} record */
       rootPutBack: ({ type, target, attributeName }) => type === "attributes" && target === watchedBoard && rootBefore.get(attributeName) === watchedBoard?.getAttribute(String(attributeName))
     };
+  }
+  function putCopiesClassesBack(records) {
+    for (const { attributeName, target, oldValue } of records) {
+      if (attributeName === "class" && oldValue !== null && target instanceof window.Element && target.closest(`#${HALO_LAYER_ID}`)) target.setAttribute("class", oldValue);
+    }
+  }
+  function isRestyled() {
+    const reading = createReading();
+    for (const id of HALO_GROUPS) {
+      const group = document.querySelector(`#svgrenderer #${id}`);
+      if (!group) continue;
+      reading.opacity(group);
+      if (HALO_MIXED_GROUPS.includes(id)) reading.opaqueShapes(group);
+      for (const text of group.querySelectorAll("text")) {
+        const looks = reading.text(group, text);
+        if (reading.restyled) return true;
+        const entry = haloCopies.get(id)?.get(text);
+        if (!looks || looks.every(({ misses }) => misses) || entry?.markup !== text.outerHTML) continue;
+        readMisses(entry.under, looks);
+        if (looks.some(({ misses }) => misses?.length)) return true;
+      }
+    }
+    return reading.restyled;
   }
   function haloPlanOf(records) {
     const plan = /* @__PURE__ */ new Map();
@@ -1838,12 +1921,17 @@ ${selectors.join(", ")} { stroke-width: ${size + weight}px !important; }` : "";
       if (!plan.has(id)) plan.set(id, /* @__PURE__ */ new Set());
       if (text) plan.get(id).add(text);
     };
-    const { passingStyle, rootPutBack } = pictureWork(records);
+    let styled = false;
+    const { wasThere, passingStyle, rootPutBack } = pictureWork(records);
     for (const record of records) {
       if (rootPutBack(record)) continue;
       const { type, target, addedNodes, removedNodes } = record;
       const element = target instanceof window.Element ? target : target.parentElement;
-      if (!element || element.closest(`#${HALO_LAYER_ID}`) || element.closest(OWN_STYLE)) continue;
+      if (element?.closest(`#${HALO_LAYER_ID}`)) {
+        if ([...removedNodes].some(wasThere)) return wholeBoard();
+        continue;
+      }
+      if (!element || element.closest(OWN_STYLE)) continue;
       const changed = [...addedNodes, ...removedNodes].filter((node) => !(node instanceof window.Element && node.matches(OWN_STYLE)) && !passingStyle(node));
       if (type === "childList" && changed.length === 0) continue;
       const group = element.closest(HALO_GROUP_SELECTOR);
@@ -1860,10 +1948,13 @@ ${selectors.join(", ")} { stroke-width: ${size + weight}px !important; }` : "";
           }
           touch(group.id);
         }
-      } else if (element.id === "svgrenderer" && (type !== "childList" || changed.some(holdsHaloGroup)) || element.closest("head") || type !== "childList" && (element === document.body || element === document.documentElement) || changed.some((node) => node instanceof window.Element && (node.id === "svgrenderer" || node.querySelector("#svgrenderer") || node.matches("style, link")))) {
+      } else if (changed.some((node) => element.id === "svgrenderer" && holdsHaloGroup(node) || node instanceof window.Element && (node.id === "svgrenderer" || node.querySelector("#svgrenderer")))) {
         return wholeBoard();
+      } else if (element.closest("head") || type !== "childList" && (element.id === "svgrenderer" || element === document.body || element === document.documentElement) || changed.some((node) => node instanceof window.Element && node.matches("style, link"))) {
+        styled = true;
       }
     }
+    if (styled && isRestyled()) return wholeBoard();
     return plan;
   }
   var haloWatches = [];
@@ -1876,10 +1967,13 @@ ${selectors.join(", ")} { stroke-width: ${size + weight}px !important; }` : "";
   function watchHaloCopies(on, digitHalo) {
     stopHaloWatches();
     haloCopies.clear();
+    madeWith.clear();
     document.getElementById(HALO_LAYER_ID)?.remove();
     if (!on) return;
     const keepInStep = (records) => digitHalo.run(() => {
-      const plan = haloPlanOf([...records, ...haloWatches.flatMap((watch) => watch.takeRecords())]);
+      const all = [...records, ...haloWatches.flatMap((watch) => watch.takeRecords())];
+      putCopiesClassesBack(all);
+      const plan = haloPlanOf(all);
       if (plan.size > 0) drawHaloCopies(plan);
       watchBoard();
       for (const watch of haloWatches) watch.takeRecords();
@@ -2348,7 +2442,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
   }
 
   // src/ui-tweaks/ui-tweaks.js
-  var VERSION = "0.1.199";
+  var VERSION = "0.1.200";
   var pageSkips = {};
   var FEATURES = {
     saved: { label: "saved options", needs: { "Framework.getData": "function" } },
