@@ -31,7 +31,7 @@
  * @typedef {{
  *   look: NoteLooks, shadedFor: string, color: number, background: boolean, colorSet: ColorSet | null, freshInstall: boolean,
  *   drag: Drag | null, pressHeld: boolean, erasing: Erase | null, textBox: OpenText | null, resizing: Resizing | null, pressFinishedText: boolean,
- *   puzzleNotes: TextNote[], selected: number[], previewed: number[] | null, notesHidden: boolean, pointer: MouseEvent | null,
+ *   puzzleNotes: TextNote[], selected: number[], previewed: number[] | null, notesHidden: boolean, lastMove: MouseEvent | null,
  *   markShow: { rebuilt: boolean } | null, loadedMarks: { saved: TextNote[], record: MarkRecord } | null,
  *   returnTool: string | null, edgeNote: HTMLElement | null, holdShift: boolean
  * }} State

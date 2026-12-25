@@ -35,8 +35,8 @@ export function createState () {
     // Hidden by the eye. Not saved, so a reload shows them, and not an undo step.
     notesHidden: false,
     // A note within the hit margin of the pointer but not under it shows its hover look from a class, since :hover needs the pointer on the element.
-    // The last mousemove, or null: whether it is over a control is a costly question, asked only where the answer is used.
-    pointer: null,
+    // Whether the pointer is over a control is a costly question, so the move is kept and the question asked only where the answer is used.
+    lastMove: null,
     // Set when an Undo or Redo of a mark, or a load of the stack, changed the notes the marks describe. A held Undo key or a replay acts many times a frame, so each act only
     // steps the timeline and a load only asks for a read: the stack is read, and the notes saved and drawn, once in the next frame.
     markShow: null,

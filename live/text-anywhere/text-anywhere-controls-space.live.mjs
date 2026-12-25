@@ -17,6 +17,8 @@ const SUDOKUPAD_RULES_PX = 224
 const SWEEP_PX = 60
 // Inside a closed note's hit margin, and on an open note's edge: outside the note, so the pointer is on what lies beside it. A move lands on a whole pixel, up to 1 px further out.
 const BESIDE_PX = 2
+// Between the points `emptySpots` looks at.
+const SPOT_STEP_PX = 6
 const TRANSPARENT = 'rgba(0, 0, 0, 0)'
 
 const browser = useBrowser()
@@ -29,11 +31,11 @@ describe('Text Anywhere and the empty space in SudokuPad\'s controls box', { con
     const b = e.getBoundingClientRect()
     return [b.x + b.width / 2, b.y + b.height / 2]
   })
-  const emptySpots = () => p.evaluate((transparent) => {
+  const emptySpots = () => p.evaluate(([transparent, step]) => {
     const box = document.querySelector('#controls').getBoundingClientRect()
     const spots = []
-    for (let y = box.y + 2; y < box.bottom; y += 6) {
-      for (let x = box.x + 2; x < box.right; x += 6) {
+    for (let y = box.y + 2; y < box.bottom; y += step) {
+      for (let x = box.x + 2; x < box.right; x += step) {
         const stack = document.elementsFromPoint(x, y).filter((e) => e.closest('#controls'))
         const plain = (e) => {
           const s = window.getComputedStyle(e)
@@ -44,7 +46,7 @@ describe('Text Anywhere and the empty space in SudokuPad\'s controls box', { con
       }
     }
     return spots
-  }, TRANSPARENT)
+  }, /** @type {[string, number]} */ ([TRANSPARENT, SPOT_STEP_PX]))
 
   before(async () => {
     ;({ context, p, errors } = await openWithAllScripts(browser(), { contextOptions: { viewport: WINDOW, permissions: ['clipboard-write'] } }))
@@ -116,27 +118,33 @@ describe('Text Anywhere and the empty space in SudokuPad\'s controls box', { con
     assert.equal(await p.evaluate(([px, py, button]) => document.elementFromPoint(px, py).closest(button) !== null, [x, y, TEXT_ANYWHERE_BUTTON]), true, 'the tool button is on top')
   })
 
-  it('with another tool current, moving over the controls never asks the page what is under the pointer; with Text Anywhere current it does', async () => {
-    const box = await p.locator('#controls').boundingBox()
-    const lookupsOfSweep = async () => {
-      await p.evaluate(() => { window.__lookups = 0 })
-      for (let y = box.y + 2; y < box.y + box.height; y += SWEEP_PX) for (let x = box.x + 2; x < box.x + box.width; x += SWEEP_PX) await p.mouse.move(x, y)
-      await frames(p)
-      return p.evaluate(() => window.__lookups)
-    }
+  // How many times `act`, and the frames after it, ask the page for every element under a point.
+  const lookupsIn = async (act) => {
     await p.evaluate(() => {
+      window.__lookups = 0
       const stock = document.elementsFromPoint
       document.elementsFromPoint = function (x, y) { window.__lookups++; return stock.call(this, x, y) }
     })
     try {
-      await p.keyboard.press('z')
-      assert.equal(await tool(p), 'normal')
-      assert.equal(await lookupsOfSweep(), 0, 'with the Digit tool')
-      await pickTextAnywhere(p)
-      assert.notEqual(await lookupsOfSweep(), 0, 'with Text Anywhere the same moves do ask')
+      await act()
+      await frames(p)
+      return await p.evaluate(() => window.__lookups)
     } finally {
       await p.evaluate(() => { delete document.elementsFromPoint })
     }
+  }
+
+  it('with no note on the page, moving over the controls never asks the page what is under the pointer, whichever tool is current', async () => {
+    assert.deepEqual(await textAnywhere.texts(p), [])
+    const box = await p.locator('#controls').boundingBox()
+    const sweep = async () => {
+      for (let y = box.y + 2; y < box.y + box.height; y += SWEEP_PX) for (let x = box.x + 2; x < box.x + box.width; x += SWEEP_PX) await p.mouse.move(x, y)
+    }
+    await p.keyboard.press('z')
+    assert.equal(await tool(p), 'normal')
+    assert.equal(await lookupsIn(sweep), 0, 'with the Digit tool')
+    await pickTextAnywhere(p)
+    assert.equal(await lookupsIn(sweep), 0, 'with Text Anywhere')
   })
 
   describe('a note beside the pointer', () => {
@@ -157,11 +165,17 @@ describe('Text Anywhere and the empty space in SudokuPad\'s controls box', { con
       const spots = (await emptySpots()).map((s) => s.at)
       const isSpot = ([x, y]) => spots.some(([sx, sy]) => sx === x && sy === y)
       // Empty all round, so the point beside the note is empty too.
-      const empty = spots.find(([x, y]) => isSpot([x - 6, y]) && isSpot([x + 6, y]) && isSpot([x, y - 6]) && isSpot([x, y + 6]))
+      const empty = spots.find(([x, y]) => [[-SPOT_STEP_PX, 0], [SPOT_STEP_PX, 0], [0, -SPOT_STEP_PX], [0, SPOT_STEP_PX]].every(([dx, dy]) => isSpot([x + dx, y + dy])))
       await p.mouse.click(...empty)
       await p.keyboard.type('beside')
       await finishNote(p)
       await p.keyboard.press('Escape')
+    })
+    // The page goes on to the next test as it came: no note, and none open.
+    after(async () => {
+      if (await boxOpen(p)) await closeBox()
+      await p.mouse.click(...middleOf(await p.locator(TEXTS).boundingBox()), { button: 'right' })
+      await p.locator(TEXTS).waitFor({ state: 'detached' })
     })
     const dragOverKey = async () => {
       const note = await p.locator(TEXTS).boundingBox()
@@ -176,6 +190,16 @@ describe('Text Anywhere and the empty space in SudokuPad\'s controls box', { con
       assert.equal(await isOn(KEY, at), true, 'the point beside the note is on a digit button')
       return at
     }
+
+    it('over empty space in the controls the page is asked what is under the pointer with Text Anywhere current, and not with another tool', async () => {
+      const at = await beside(TEXTS)
+      const come = async () => { await moveTo(AWAY); await moveTo(at) }
+      assert.notEqual(await lookupsIn(come), 0, 'Text Anywhere current')
+      await p.keyboard.press('z')
+      assert.equal(await tool(p), 'normal')
+      assert.equal(await lookupsIn(come), 0, 'the Digit tool current')
+      await pickTextAnywhere(p)
+    })
 
     it('over empty space in the controls the note shows its hover outline, also in a redraw after T with the pointer still', async () => {
       const at = await beside(TEXTS)
@@ -196,7 +220,7 @@ describe('Text Anywhere and the empty space in SudokuPad\'s controls box', { con
       assert.equal(await settle(hovered, 1), 1, 'redrawn after T, the pointer still')
     })
 
-    it('over a button the note shows no hover outline, also after T, and open it shows no move cursor', async () => {
+    it('over a button the note shows no hover outline, also in a redraw after T with the pointer still, and open it shows no move cursor', async () => {
       const at = await dragOverKey()
       await moveTo(at)
       assert.equal(await hovered(), 0, 'Text Anywhere current')
@@ -205,8 +229,15 @@ describe('Text Anywhere and the empty space in SudokuPad\'s controls box', { con
       await moveTo(at)
       await p.keyboard.press('t')
       assert.equal(await settle(() => tool(p), 'textanywhere'), 'textanywhere')
-      await moveTo([at[0], at[1] + 1])
-      assert.equal(await hovered(), 0, 'after T')
+      // The drag undone and done again draws the note away and back beside the pointer, which stays still.
+      const left = async () => Math.round((await p.locator(TEXTS).boundingBox()).x)
+      const dragged = await left()
+      await p.evaluate(() => /** @type {any} */ (Framework.app).undo())
+      await settle(async () => await left() !== dragged, true)
+      assert.notEqual(await left(), dragged, 'the drag is undone')
+      await p.evaluate(() => /** @type {any} */ (Framework.app).redo())
+      assert.equal(await settle(left, dragged), dragged, 'and done again')
+      assert.equal(await hovered(), 0, 'redrawn after T, the pointer still')
       await p.mouse.dblclick(...middleOf(await p.locator(TEXTS).boundingBox()))
       const edge = await beside(TEXT_BOX)
       assert.equal(await isOn(KEY, edge), true, 'the open note\'s edge is on a digit button')

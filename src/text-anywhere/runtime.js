@@ -173,7 +173,7 @@ export function runPage (guard, { version, skips = {} }) {
     handleToolExit () {
       state.returnTool = null
       notesLayer().classList.remove(ACTIVE_CLASS)
-      state.pointer = null
+      state.lastMove = null
       parts.board.showHover()
       parts.keyHolds.showChrome()
       parts.gestures.endGesture(Framework.app.prevTool === TOOL_NAME)
@@ -281,13 +281,13 @@ export function runPage (guard, { version, skips = {} }) {
       window.addEventListener('mousemove', textTool.bind(parts.resize.resizeMove), { capture: true })
       window.addEventListener('mousemove', textTool.bind((event) => {
         parts.keyHolds.showChrome()
-        state.pointer = event
+        state.lastMove = event
         parts.textBox.showEdgeCursor(parts.board.isHandle(event.target) ? null : event)
         parts.board.inFrame('hover', parts.board.showHover)
       }), { capture: true })
       window.addEventListener('mouseout', textTool.bind((event) => {
         if (event.relatedTarget) return
-        state.pointer = null
+        state.lastMove = null
         parts.board.inFrame('hover', parts.board.showHover)
       }), { capture: true })
       // A right release is not the end of a resize (a middle one ends it, as it ends a move).
