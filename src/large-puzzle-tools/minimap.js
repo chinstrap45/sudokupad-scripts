@@ -216,7 +216,6 @@ export function createMinimap (guard, { options, markHalos }) {
   }
 
   // The size and corner are placed by `moveBox`, and a map that has just opened draws itself.
-  const optionsChanged = refresh
 
   // A press on the map centres the board on that spot, and a drag keeps moving it.
   function press (event) {
@@ -253,5 +252,5 @@ export function createMinimap (guard, { options, markHalos }) {
     root?.remove()
   }
 
-  return { start, optionsChanged, remove }
+  return { start, optionsChanged: refresh, remove }
 }

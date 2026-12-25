@@ -30,6 +30,7 @@ function sudokupad ({ data = {}, settings = {}, refuseSetting = false } = {}) {
     settings,
     Framework: {
       getApp: () => Promise.resolve({}),
+      settingsInitialized: true,
       getData: (key) => (key in data ? data[key] : null),
       setData: (key, value) => { data[key] = value },
       removeData: (key) => { delete data[key] },
@@ -162,7 +163,7 @@ test('the minimap watches #board with no wait: it starts at once, and with no #b
   assert.equal(page.calls.added.length, 1)
 })
 
-test('a SudokuPad without one of the minimap\'s internals turns off the minimap alone', () => {
+test('a SudokuPad without one of the minimap\'s internals turns off only the features that need it', () => {
   const roots = () => ({ Framework: sudokupad().Framework, PuzzleTools: { puzzleToSvg () {}, seenCageCells () {} }, SvgRenderer: { CellSize: 64 }, Checker: checkerStandIn() })
   assert.deepEqual(lackingInternals(script.FEATURES, roots()), new Map())
   /** @type {Array<[string, (r: any) => void, string[]]>} */
@@ -347,6 +348,21 @@ test('frameOfPixels turns the pixels of a scan back into board units', () => {
 test('reachPastGrid takes a drawing less than a tenth of a cell past the grid for the grid\'s own edge, and a bigger one for a reach of a cell', () => {
   assert.equal(reachPastGrid({ x: -6, y: 0, width: 582, height: 576 }, GRID), null, 'under a tenth of 64')
   assert.deepEqual(reachPastGrid({ x: -7, y: 0, width: 583, height: 576 }, GRID), [1, 0, 0, 0], 'over it')
+})
+
+test('cells outside the playable range are neither checked for conflicts nor compared with the solution, as in SudokuPad', () => {
+  const { checker, puzzle, quick } = board({ seed: 3, solution: '1'.repeat(36) })
+  puzzle.getMinMaxRC = () => [[1, 0], [5, 5]]
+  const inRange = (cell) => cell.row >= 1
+  const stockErrors = checker.check(puzzle, PER_ACTION)
+  const errors = quick.check(puzzle, PER_ACTION)
+  assert.ok(errors.length > 0 && errors.length < stockErrors.length, 'the first row held errors of its own')
+  for (const error of errors) {
+    if (error.type === 'pencilmark-conflict') assert.ok(inRange(error.cells[0]), 'a mark in the first row was checked')
+    else assert.notEqual(error.by[1], '1', 'a digit in the first row was checked')
+  }
+  puzzle.cells.forEach((cell) => { const v = cell.row === 0 ? '9' : '1'; cell.getVal = () => v })
+  assert.equal(quick.completed(puzzle), true, 'a wrong digit in the first row is not compared')
 })
 
 test('snapToGrid puts a side within a tenth of a cell of the grid on the grid, and leaves one further out', () => {

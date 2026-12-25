@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         ChinStrap's Puzzle Megapack
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.1.21
+// @version      0.1.25
 // @author       ChinStrap
 // @description  Every ChinStrap script for SudokuPad, Logic Masters and Penpa+ in one install.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/
@@ -5937,7 +5937,7 @@ ${stack}`;
       context.drawImage(image, 0, 0, width, height);
       const inner = margin * scale;
       const bounds = drawnBounds(context.getImageData(0, 0, width, height), [inner, inner, width - inner, height - inner]);
-      return use({ canvas, bounds, view, scale, width, height });
+      return use({ canvas, bounds, view, scale });
     });
   }
 
@@ -6082,7 +6082,7 @@ ${stack}`;
         if (name === MINIMAP_SIZE) body.querySelector(`output[data-readout="${name}"]`).textContent = sizeText(draft[name]);
       };
       body.innerHTML = BODY;
-      body.querySelector(`[${NOTE_ATTRIBUTE}]`).textContent = largePuzzleNote(setting.run(largePuzzleOn, () => true));
+      body.querySelector(`[${NOTE_ATTRIBUTE}]`).textContent = largePuzzleNote(setting.run(largePuzzleOn, () => false));
       OPTION_ROWS.forEach((row) => {
         showDraft(row.name);
         field(row.name).addEventListener(row.name === MINIMAP_SIZE ? "input" : "change", entry.bind((event) => {
@@ -6381,7 +6381,6 @@ ${stack}`;
         moveBox();
       });
     }
-    const optionsChanged = refresh;
     function press(event) {
       if (event.button !== PRIMARY_BUTTON) return;
       const centre = (at) => {
@@ -6414,7 +6413,7 @@ ${stack}`;
       clearTimeout(timer);
       root?.remove();
     }
-    return { start, optionsChanged, remove };
+    return { start, optionsChanged: refresh, remove };
   }
 
   // src/large-puzzle-tools/mark-tiles.js
@@ -6625,8 +6624,9 @@ ${stack}`;
       return halo;
     }
     function copyMarks(marks) {
-      const made = marks.map((mark) => {
-        const at = tileOf(Number(mark.getAttribute("x")) || 0, Number(mark.getAttribute("y")) || 0, source.cell());
+      const placed = marks.filter((mark) => Number.isFinite(parseFloat(mark.getAttribute("x"))) && Number.isFinite(parseFloat(mark.getAttribute("y"))));
+      const made = placed.map((mark) => {
+        const at = tileOf(parseFloat(mark.getAttribute("x")), parseFloat(mark.getAttribute("y")), source.cell());
         const copy = copyOf(mark);
         return { mark, key: tileKey(at), copy, halo: haloOf(mark, copy), signature: signatureOf(mark) };
       });
@@ -6777,6 +6777,8 @@ ${stack}`;
   }
 
   // src/large-puzzle-tools/page.js
+  var SETTINGS_POLL_MS = 100;
+  var SETTINGS_WAIT_MS = 1e4;
   function runPage4(guard, script) {
     const { firstRun, boardLock, fastReopen, quickChecks, markTiles, minimap, saved, settings: settingsEntry } = guard.features;
     const marker = guard.storeFor(firstRun);
@@ -6810,8 +6812,12 @@ ${stack}`;
       Framework.saveSettings();
       marker.setData(TURNED_ON_KEY, true);
     });
+    const turnOnOnceSettingsRead = (waited = 0) => {
+      if (Framework.settingsInitialized) turnOnOnce();
+      else if (waited < SETTINGS_WAIT_MS) setTimeout(() => turnOnOnceSettingsRead(waited + SETTINGS_POLL_MS), SETTINGS_POLL_MS);
+    };
     const start = () => {
-      turnOnOnce();
+      turnOnOnceSettingsRead();
       options = saved.run(() => readOptions(Framework), () => DEFAULT_OPTIONS);
       boardLock.whenPresent(() => limitRightDrag(boardLock, Framework.features.largepuzzle, () => true));
       fastReopen.whenPresent(() => skipReplayChecks(fastReopen, Framework.features.conflictchecker, Framework.app, () => options[SPEED_FIXES]));
@@ -6844,7 +6850,7 @@ ${stack}`;
   }
 
   // src/large-puzzle-tools/large-puzzle-tools.js
-  var VERSION5 = "0.1.19";
+  var VERSION5 = "0.1.23";
   var pageSkips2 = {};
   var FEATURES5 = {
     saved: { label: "saved options", needs: { "Framework.getData": "function", "Framework.setData": "function", "Framework.removeData": "function" } },
@@ -11025,7 +11031,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
   }
 
   // src/puzzle-history/puzzle-history.js
-  var VERSION7 = "0.1.92";
+  var VERSION7 = "0.1.93";
   var SCRIPT_ID7 = "puzzle-history";
   var SCRIPT_NAME7 = "Puzzle History";
   var COPY_EVERY_MS = 6e4;
@@ -15381,7 +15387,7 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS2}`, halo, options[HALO_STRENGTH])}${halo
   }
 
   // src/puzzle-megapack/puzzle-megapack.js
-  var MEGAPACK_VERSION = "0.1.21";
+  var MEGAPACK_VERSION = "0.1.25";
   var MEGAPACK_NAME = "ChinStrap's Puzzle Megapack";
   var MEGAPACK_ID = "puzzle-megapack";
   setMegapack({ script: MEGAPACK_ID, name: MEGAPACK_NAME, version: MEGAPACK_VERSION });

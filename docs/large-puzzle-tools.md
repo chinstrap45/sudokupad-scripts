@@ -4,8 +4,7 @@
 > **This script can break at any time, and there are no guarantees.** It relies on SudokuPad's internals, which aren't a public API, so any SudokuPad update can break it without notice.
 
 The full reference. What a solver sees is in the README's script notes; this page adds how it does it. What every script shares,
-the settings dialog and the guard, is in [What every script shares](shared.md). It is the first part of spec #1929; its later parts
-(more speed fixes, mark tiles) each add their own section here.
+the settings dialog and the guard, is in [What every script shares](shared.md). Each part of the script has a section below.
 
 ## Test Large Puzzle UI, once
 
@@ -63,7 +62,7 @@ selection (`docs/research/large-puzzle-speed.md` § The tiles prototype). On a b
 and stay the truth: each gets the attribute `data-large-puzzle-tools-tiled` once its copy is made, and the rule `#board #svgrenderer [data-large-puzzle-tools-tiled] { display: none !important; }` switches it off on the page's board only, so a screenshot,
 the minimap and Puzzle History's pictures, which copy the board's SVG without that rule, hold every mark. A copy keeps the text and its parts but no class or data, with each style the page's rules gave the mark written on it; the styles are read, while the mark is still on,
 once for each kind of mark (its tag, class, count and value, `kindOf`) and again when a page style (a head style, a root attribute, the body's class) changes. A change copies only the marks it touched: a mark is copied again only when its place, class, style, count, value or parts differ from what its copy was made from. Tiles go,
-and SudokuPad's marks come back, when Speed fixes goes off or the feature fails. They are off while UI Tweaks' halo layer is in the board (the halo's copies are made from SudokuPad's marks). Under Dark Page the board has an opaque background, so the browser smooths the text of SudokuPad's marks with colored fringes and the tiles' text in grey; nothing else differs.
+and SudokuPad's marks come back, when Speed fixes goes off or the feature fails. UI Tweaks' halo of the marks is drawn in the tiles, under the marks. Under Dark Page the board has an opaque background, so the browser smooths the text of SudokuPad's marks with colored fringes and the tiles' text in grey; nothing else differs.
 
 The switch is **Speed fixes**, key `LargePuzzleTools_speedFixes`, on at first. It is one switch for these three fixes. A script that loads after the progress did cannot skip anything for that load; it skips from the next one on (a restart, a reload).
 

@@ -10,6 +10,9 @@ import { createMarkTiles } from './mark-tiles.js'
 import { HALO_LAYER_ID } from './names.js'
 import { SPEED_FIXES, DEFAULT_OPTIONS, readOptions } from './options.js'
 
+const SETTINGS_POLL_MS = 100
+const SETTINGS_WAIT_MS = 10000
+
 // `guard` is the entry's; `skips` is filled with what a feature's failure undoes (`FEATURES`' `onSkip`s).
 /**
  * Starts the script on a SudokuPad page, with the entry's `guard` and `script`.
@@ -55,8 +58,14 @@ export function runPage (guard, script) {
     marker.setData(TURNED_ON_KEY, true)
   })
 
+  // `Framework.getApp` resolves before SudokuPad reads its saved settings, and a save made before that writes the one setting over all of them (as Pen Tool Extras' turn-on knows).
+  const turnOnOnceSettingsRead = (waited = 0) => {
+    if (Framework.settingsInitialized) turnOnOnce()
+    else if (waited < SETTINGS_WAIT_MS) setTimeout(() => turnOnOnceSettingsRead(waited + SETTINGS_POLL_MS), SETTINGS_POLL_MS)
+  }
+
   const start = () => {
-    turnOnOnce()
+    turnOnOnceSettingsRead()
     options = saved.run(() => readOptions(Framework), () => DEFAULT_OPTIONS)
     boardLock.whenPresent(() => limitRightDrag(boardLock, Framework.features.largepuzzle, () => true))
     fastReopen.whenPresent(() => skipReplayChecks(fastReopen, Framework.features.conflictchecker, Framework.app, () => options[SPEED_FIXES]))

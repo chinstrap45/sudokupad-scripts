@@ -74,7 +74,7 @@ export function createDialog ({ guard, script, dialogs, entry, saved, store, set
       if (name === MINIMAP_SIZE) body.querySelector(`output[data-readout="${name}"]`).textContent = sizeText(draft[name])
     }
     body.innerHTML = BODY
-    body.querySelector(`[${NOTE_ATTRIBUTE}]`).textContent = largePuzzleNote(setting.run(largePuzzleOn, () => true))
+    body.querySelector(`[${NOTE_ATTRIBUTE}]`).textContent = largePuzzleNote(setting.run(largePuzzleOn, () => false))
     OPTION_ROWS.forEach((row) => {
       showDraft(row.name)
       // `input` fires at every step of a drag, `change` only when it is let go.

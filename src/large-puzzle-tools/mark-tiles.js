@@ -14,7 +14,7 @@ const STYLE_ID = `${TILES_ID}-style`
 const MARK_CLASS = `${CLASS_PREFIX}mark`
 const HALO_CLASS = `${CLASS_PREFIX}mark-halo`
 // The board's two groups of marks, in the order SudokuPad draws them (the corner marks, then the center marks over them).
-export const MARK_GROUPS = ['cell-pencilmarks', 'cell-candidates']
+const MARK_GROUPS = ['cell-pencilmarks', 'cell-candidates']
 // The halo is drawn in the order of UI Tweaks' layer, the center marks' halo and then the corner marks'; every halo lies under every mark.
 const HALO_ORDER = [...MARK_GROUPS].reverse()
 // What the halo's paint is read from, on a copy in UI Tweaks' layer: the rest of a halo copy's style is its mark's own.
@@ -245,8 +245,10 @@ export function createMarkTiles (guard, source) {
   // Reads for every mark come before any write, so the page restyles once for a batch and not for each mark.
   /** @param {Element[]} marks */
   function copyMarks (marks) {
-    const made = marks.map((mark) => {
-      const at = tileOf(Number(mark.getAttribute('x')) || 0, Number(mark.getAttribute('y')) || 0, source.cell())
+    // A mark with no position of its own is left as SudokuPad drew it, not put in the first tile and switched off.
+    const placed = marks.filter((mark) => Number.isFinite(parseFloat(mark.getAttribute('x'))) && Number.isFinite(parseFloat(mark.getAttribute('y'))))
+    const made = placed.map((mark) => {
+      const at = tileOf(parseFloat(mark.getAttribute('x')), parseFloat(mark.getAttribute('y')), source.cell())
       const copy = copyOf(mark)
       return { mark, key: tileKey(at), copy, halo: haloOf(mark, copy), signature: signatureOf(mark) }
     })
