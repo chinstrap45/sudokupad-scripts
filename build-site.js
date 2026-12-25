@@ -34,7 +34,8 @@ function rewriteLine (text, line, rewrite, what) {
   return text.replace(new RegExp(line, 'm'), rewrite)
 }
 
-function devCopy (file, source, needsName) {
+// `nameVariable` is the constant holding the script's name: the Megapack's bundle holds a SCRIPT_NAME for each part, so it has its own, and only that one gets the suffix.
+function devCopy (file, source, needsName, nameVariable = 'SCRIPT_NAME') {
   const header = HEADER.exec(source)
   if (header === null) throw new Error(`${file}: no ==UserScript== header`)
   let head = rewriteLine(header[0], '^(// @name[ \\t]+.*\\S)[ \\t]*$', `$1${SUFFIX}`, `${file}: @name`)
@@ -44,24 +45,25 @@ function devCopy (file, source, needsName) {
   // A dev copy's homepage link opens the dev site's page: the prod site has no page for a DEV_SCRIPTS script, and main lacks a new one until a promotion.
   head = head.replace(new RegExp(`^(// @homepageURL[ \\t]+)${PROD_PAGES.replace(/[.]/g, '\\.')}`, 'm'), `$1${DEV_PAGES}`)
   const copy = source.replace(header[0], () => head)
-  const declaration = '^[ \\t]*(?:const|var) SCRIPT_NAME\\b.*$'
+  const declaration = `^[ \\t]*(?:const|var) ${nameVariable}\\b.*$`
   if (!needsName && !new RegExp(declaration, 'm').test(copy)) return copy
   return rewriteLine(copy, declaration, (line) => {
-    const quoted = /^([ \t]*(?:const|var) SCRIPT_NAME = (['"])[^'"\\]*)(\2;?[ \t]*)$/.exec(line)
-    if (quoted === null) throw new Error(`${file}: SCRIPT_NAME is not a plain quoted string`)
+    const quoted = new RegExp(`^([ \\t]*(?:const|var) ${nameVariable} = (['"])(?:(?!\\2)[^\\\\])*)(\\2;?[ \\t]*)$`).exec(line)
+    if (quoted === null) throw new Error(`${file}: ${nameVariable} is not a plain quoted string`)
     return `${quoted[1]}${SUFFIX}${quoted[3]}`
-  }, `${file}: SCRIPT_NAME`)
+  }, `${file}: ${nameVariable}`)
 }
 
 // The fork's dev site should catch every puzzle link, so this copy also matches the public site; the dev address starts with the public one, hence the @exclude.
-function penpaDevCopy (file, source, needsName) {
-  const copy = devCopy(file, source, needsName)
+function penpaDevCopy (file, source, needsName, nameVariable) {
+  const copy = devCopy(file, source, needsName, nameVariable)
   const [, fork] = onlyLine(copy, '^[ \\t]*(?:const|var) FORK_URL = "([^"]+)";?$', `${file}: FORK_URL`)
   const aimed = rewriteLine(copy, '^([ \\t]*(?:const|var) TARGET_URL = FORK_URL)(;?)$', '$1 + "dev/"$2', `${file}: TARGET_URL`)
   return rewriteLine(aimed, '^// @updateURL', `// @match        ${fork}*\n// @exclude      ${fork}dev/*\n$&`, `${file}: @updateURL`)
 }
 
-const DEV_COPIES = { 'penpa-redirect.user.js': penpaDevCopy }
+// The Megapack holds the redirect as a part, so its dev copy goes to the fork's dev site as the redirect's own does.
+const DEV_COPIES = { 'penpa-redirect.user.js': penpaDevCopy, 'puzzle-megapack.user.js': (file, source, needsName) => penpaDevCopy(file, source, needsName, 'MEGAPACK_NAME') }
 const devCopyOf = (file, source, needsName) => (DEV_COPIES[file] ?? devCopy)(file, source, needsName)
 
 const withoutMenuLines = (html, scripts) => html.replace(MENU_BLOCK, (menu) => menu.split('\n').filter((line) => !scripts.some((file) => line.includes(`href="${pageOf(file)}"`))).join('\n'))

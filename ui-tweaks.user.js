@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad UI Tweaks
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.1.169
+// @version      0.1.171
 // @author       ChinStrap
 // @description  Small changes to SudokuPad, each chosen in a settings dialog.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/ui-tweaks.html
@@ -115,6 +115,11 @@ var __exports = (() => {
         if (typeof Framework !== "undefined") start();
       }, { once: true });
     });
+  }
+  var keptStarts = null;
+  function launch(id, start) {
+    if (keptStarts === null) start();
+    else keptStarts.set(id, start);
   }
 
   // lib/sudokupad.js
@@ -2562,7 +2567,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
   }
 
   // src/ui-tweaks/ui-tweaks.js
-  var VERSION = "0.1.169";
+  var VERSION = "0.1.171";
   var pageSkips = {};
   var FEATURES = {
     saved: { label: "saved options", needs: { "Framework.getData": "function" } },
@@ -2611,7 +2616,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
     }
   };
   var scriptGuard = createGuard({ script: SCRIPT_ID, name: SCRIPT_NAME, version: VERSION, features: FEATURES });
-  onSudokuPad(() => runPage(scriptGuard, { version: VERSION, skips: pageSkips }));
+  launch(SCRIPT_ID, () => onSudokuPad(() => runPage(scriptGuard, { version: VERSION, skips: pageSkips })));
   return __toCommonJS(ui_tweaks_exports);
 })();
 

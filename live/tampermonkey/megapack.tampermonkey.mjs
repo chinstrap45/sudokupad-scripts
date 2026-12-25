@@ -1,0 +1,134 @@
+// The Megapack in a real Tampermonkey (#2005, spec #1933): it installs, updates over an earlier copy, and every part works under its one header, with Puzzle History's
+// four storage permissions and `document-start`. It is installed in a Tampermonkey of its own: beside the separate scripts of install.tampermonkey.mjs they would run twice.
+import { after, before, describe, it } from 'node:test'
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { headerField, headerVersion } from '../../userscript-header.js'
+import { RAW } from '../../site-pages.js'
+import { newPage, gotoPuzzle, startPuzzle } from '../page.mjs'
+import { openSettings } from '../settings.mjs'
+import { SCRIPTS } from '../scripts.mjs'
+import { lmdPage } from '../../test/lmd-page.js'
+import { installedScripts, installScript, launchTampermonkey, serveFiles } from './tampermonkey.mjs'
+
+const FILE = 'puzzle-megapack.user.js'
+const SOURCE = readFileSync(new URL(`../../${FILE}`, import.meta.url), 'utf8')
+const RUN_MS = 10000
+const MARKER = ';((page) => (page.__ran ||= []).push("megapack"))(typeof unsafeWindow === \'undefined\' ? window : unsafeWindow);'
+const HEADER_END = '// ==/UserScript=='
+const marked = (text) => text.replace(HEADER_END, `${HEADER_END}\n${MARKER}`)
+const earlier = (text) => text.replace(/^(\/\/ @version\s+).*$/m, '$10.0.1')
+const html = (body) => ({ contentType: 'text/html; charset=utf-8', body })
+const PORTAL = 'https://logic-masters.de/Raetselportal/'
+const PENPA = 'https://swaroopg92.github.io/penpa-edit/'
+const FORK = 'https://chinstrap45.github.io/penpa-edit/'
+
+describe('the Megapack in Tampermonkey', { concurrency: false }, () => {
+  let tm, served
+  const files = {}
+
+  before(async () => {
+    tm = await launchTampermonkey()
+    served = await serveFiles(files)
+    files[FILE] = marked(earlier(SOURCE))
+  })
+  after(async () => {
+    await served?.close()
+    await tm?.close()
+  })
+
+  it('installs, and the checkout\'s copy then installs over it as an update', async () => {
+    assert.equal(await installScript(tm, served.url + FILE), 'Install')
+    files[FILE] = marked(SOURCE)
+    assert.notEqual(await installScript(tm, served.url + FILE), 'Install', 'Tampermonkey offered the checkout\'s copy as a new script, not an update')
+  })
+
+  it('the dashboard lists it once, at the checkout\'s @version', async () => {
+    assert.deepEqual(await installedScripts(tm), [{ name: headerField(SOURCE, 'name'), version: headerVersion(SOURCE) }])
+  })
+
+  for (const script of SCRIPTS) {
+    it(`${script.file}'s part works on the puzzle page`, async () => {
+      const { p, errors } = await newPage(tm.context)
+      try {
+        await gotoPuzzle(p)
+        await startPuzzle(p)
+        await p.waitForFunction(() => window.__ran?.includes('megapack'), null, { timeout: RUN_MS })
+          .catch((cause) => { throw new Error('Tampermonkey did not run the Megapack on the page', { cause }) })
+        await script.ready(p)
+          .catch((cause) => { throw new Error(`${script.file}'s part ran but did not start; the page's errors and skip lines: ${JSON.stringify(errors)}`, { cause }) })
+        await script.act(p)
+        assert.deepEqual(errors, [], 'the page raised no error')
+      } finally {
+        await p.close()
+      }
+    })
+  }
+
+  it('on a stand-in for Logic Masters, the list tools and the preview start, and Puzzle History\'s part raises no error', async () => {
+    const p = await tm.context.newPage()
+    const errors = []
+    p.on('pageerror', (error) => errors.push(error.message))
+    try {
+      await p.route(`${PORTAL}**`, (route) => route.request().url().includes('/Raetsel/zeigen.php?id=1')
+        ? route.fulfill(html('<!doctype html><meta charset="utf-8"><body><img src="bild.php?data=1"></body>'))
+        : route.fulfill(html(`<!doctype html><meta charset="utf-8"><body><a href="Raetsel/zeigen.php?id=1">Puzzle 1</a>${lmdPage()}</body>`)))
+      await p.route('https://logic-masters.de/**', (route) => route.request().url().startsWith(PORTAL) ? route.fallback() : route.abort())
+      await p.goto(`${PORTAL}Suche/einfach.php`)
+      await p.waitForFunction(() => window.__ran?.includes('megapack'), null, { timeout: RUN_MS })
+        .catch((cause) => { throw new Error('Tampermonkey did not run the Megapack on the stand-in', { cause }) })
+      await p.locator('.lm-lt-button').first().waitFor({ state: 'attached', timeout: RUN_MS })
+      await p.locator('.puzzle-preview').first().waitFor({ state: 'attached', timeout: RUN_MS })
+      assert.deepEqual(errors, [])
+    } finally {
+      await p.close()
+    }
+  })
+
+  it('on a Penpa+ address, the redirect part opens the link on the fork', async () => {
+    const p = await tm.context.newPage()
+    try {
+      await p.route('**/*', (route) => [PENPA, FORK].some((site) => route.request().url().startsWith(site)) ? route.fulfill(html('<!doctype html><title>blank</title>')) : route.abort())
+      await p.goto(`${PENPA}index.html#m=edit&p=abc`, { waitUntil: 'commit' })
+      await p.waitForURL(`${FORK}index.html#m=edit&p=abc`, { timeout: RUN_MS })
+    } finally {
+      await p.close()
+    }
+  })
+})
+
+// What the Megapack will use to tell an older separate copy from nothing: the entry its settings dialog adds to SudokuPad's settings. A copy installed
+// the way a user has it, from main where main has the script and from the checkout where it does not yet, has no check of the Megapack's, as an old one has none.
+describe('an older separate copy of each SudokuPad script, in Tampermonkey', { concurrency: false }, () => {
+  let tm, served
+
+  before(async () => {
+    tm = await launchTampermonkey()
+    const copies = {}
+    for (const script of SCRIPTS) {
+      const main = await fetch(RAW + script.file)
+      copies[script.file] = main.ok ? await main.text() : readFileSync(new URL(`../../${script.file}`, import.meta.url), 'utf8')
+    }
+    served = await serveFiles(copies)
+    for (const script of SCRIPTS) assert.equal(await installScript(tm, served.url + script.file), 'Install')
+  })
+  after(async () => {
+    await served?.close()
+    await tm?.close()
+  })
+
+  for (const script of SCRIPTS) {
+    it(`${script.name}'s settings entry is on the page`, async () => {
+      const { p, errors } = await newPage(tm.context)
+      try {
+        await gotoPuzzle(p)
+        await startPuzzle(p)
+        const menu = await openSettings(p)
+        await menu.locator('button, [role=button]').filter({ hasText: new RegExp(`^\\s*${script.name}\\s*$`) }).first().waitFor({ state: 'visible', timeout: RUN_MS })
+        assert.deepEqual(errors, [])
+      } finally {
+        await p.close()
+      }
+    })
+  }
+})

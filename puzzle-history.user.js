@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Puzzle History
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.1.78
+// @version      0.1.80
 // @author       ChinStrap
 // @description  A list of the puzzles you have played, with a picture of each board. It keeps a backup of your progress and can restore it when it is lost.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/puzzle-history.html
@@ -91,6 +91,11 @@ var __exports = (() => {
       if (document.readyState !== "loading") return start();
       document.addEventListener("DOMContentLoaded", () => start(), { once: true });
     });
+  }
+  var keptStarts = null;
+  function launch(id, start) {
+    if (keptStarts === null) start();
+    else keptStarts.set(id, start);
   }
 
   // lib/sudokupad.js
@@ -2358,7 +2363,7 @@ ${stack}`;
   }
 
   // src/puzzle-history/puzzle-history.js
-  var VERSION = "0.1.78";
+  var VERSION = "0.1.80";
   var SCRIPT_ID = "puzzle-history";
   var SCRIPT_NAME = "Puzzle History";
   var COPY_EVERY_MS = 6e4;
@@ -2445,14 +2450,16 @@ ${stack}`;
     window.addEventListener("pagehide", copy);
     backup.run(() => window.setInterval(copyAndDraw, COPY_EVERY_MS));
   }
-  onSudokuPad(() => scriptGuard.start(startBackups, {
-    roots: () => ({
-      PuzzleLoader: typeof PuzzleLoader === "undefined" ? void 0 : PuzzleLoader,
-      PuzzleTools: typeof PuzzleTools === "undefined" ? void 0 : PuzzleTools,
-      SvgRenderer: typeof SvgRenderer === "undefined" ? void 0 : SvgRenderer
-    })
-  }));
-  onDocumentReady(recordDifficulty);
+  launch(SCRIPT_ID, () => {
+    onSudokuPad(() => scriptGuard.start(startBackups, {
+      roots: () => ({
+        PuzzleLoader: typeof PuzzleLoader === "undefined" ? void 0 : PuzzleLoader,
+        PuzzleTools: typeof PuzzleTools === "undefined" ? void 0 : PuzzleTools,
+        SvgRenderer: typeof SvgRenderer === "undefined" ? void 0 : SvgRenderer
+      })
+    }));
+    onDocumentReady(recordDifficulty);
+  });
   return __toCommonJS(puzzle_history_exports);
 })();
 
