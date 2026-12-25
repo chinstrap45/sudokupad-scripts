@@ -19,8 +19,11 @@ interface Feature {
   off: boolean
   skip (why: unknown, installed?: boolean): void
   whenPresent (fn: () => unknown): Promise<unknown>
-  run<T> (fn: () => T, fallback?: () => T): T
+  // The fallback is any: `() => null` widens to any, which the strict check refuses without a change to the built script, and the fallback's own result is handed back as it stands.
+  run<T> (fn: () => T, fallback?: () => any): T
   bind (handler: (...args: any[]) => unknown, fallback?: () => unknown): (...args: any[]) => any
+  // The arguments and result are SudokuPad's own method's, whatever it takes and gives.
+  wrap (owner: Record<string, (...args: any[]) => any>, method: string, body: (stock: any, ...args: any[]) => any): void
   runInDialog<T> (fn: () => T): T
 }
 
@@ -72,7 +75,12 @@ interface RecordKind {
 }
 
 // What a settings dialog calls of SudokuPad: Framework itself, or a guard's stand-in for it (`dialogsFor`, lib/sudokupad.js).
-type DialogFramework = Pick<SudokuPadFramework, 'settingGroups' | 'addGroup' | 'addSetting' | 'showDialog' | 'closeDialog'>
+type DialogFramework = Pick<SudokuPadFramework, 'closeDialog'> & {
+  settingGroups: { name?: string }[]
+  addGroup (group: unknown): unknown
+  showDialog (options: unknown): unknown
+  addSetting (entry: { tag: string, name: string, group: string, content: string, handler (press: PointerEvent): void }): unknown
+}
 
 interface CopyPaste {
   copied (): string
