@@ -65,7 +65,7 @@ const BOARD = puzzleData({
 // Runs `read(document, arg)` on the page and again on SudokuPad's screenshot (PuzzleTools.puzzleToSvg), which is read in an iframe of its own,
 // so the page's rules do not reach it. `read` runs in the page: it uses nothing of this file's scope.
 const onPageAndScreenshot = (p, read, arg) => p.evaluate(async ({ source, arg }) => {
-  const readIn = (0, eval)(`(${source})`)
+  const readIn = (0, eval)(`(${source})`) // eslint-disable-line no-eval
   const svg = await PuzzleTools.puzzleToSvg({ width: 800, height: 800, trim: false, showselection: false })
   const frame = document.createElement('iframe')
   frame.style.cssText = 'position: fixed; left: 0; top: 0; width: 800px; height: 800px;'
