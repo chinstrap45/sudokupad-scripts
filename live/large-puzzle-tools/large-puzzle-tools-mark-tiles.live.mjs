@@ -207,6 +207,8 @@ describe('the large board with UI Tweaks\' larger marks and Dark Page', { concur
 const UI_TWEAKS_HALO = `${UI_TWEAKS_DIALOG} input[data-option="markHalo"]`
 const HALO_STEPS = [
   ...STEPS.slice(0, 6),
+  // Firefox places a zoomed board at a fraction of a pixel and its two pictures are one pixel apart in size (the pictures look alike); the zoom is Chromium's here.
+  ...(process.env.LIVE_BROWSER === 'firefox' ? [] : [['zoom in', STEPS[6][1]]]),
   ['a changed halo setting', async (p) => {
     await openScriptDialog(p, 'UI Tweaks', UI_TWEAKS_DIALOG)
     try {
@@ -215,9 +217,7 @@ const HALO_STEPS = [
       await closeDialogWith(p, 'Save', UI_TWEAKS_DIALOG)
     }
     await p.waitForTimeout(300)
-  }],
-  // Firefox places a zoomed board at a fraction of a pixel and its two pictures are one pixel apart in size (the pictures look alike); the zoom is Chromium's here.
-  ...(process.env.LIVE_BROWSER === 'firefox' ? [] : [['zoom in', STEPS[6][1]]])
+  }]
 ]
 describe('the large board with UI Tweaks\' halo on', { concurrency: false }, () => {
   // The pictures differ in the smoothing of the marks' edges (the tiles' text is grey, the board's has colored fringes), so a pixel counts at 96 of 255 in brightness: a missing halo at
