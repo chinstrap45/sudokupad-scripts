@@ -300,6 +300,8 @@ export function lineAtPoint (segments, point, cellPx) {
 export function crossPoint (marksAt, erase, point, cellPx) {
   const hit = lineAtPoint(erase.segments, point, cellPx)
   if (hit !== null) {
+    // A line already crossed has all its segments in `lines`, so the walk over every segment is done once.
+    if (erase.lines.has(hit)) return
     connectedLine(erase.segments, hit).forEach((segment) => erase.lines.add(segment))
     return
   }

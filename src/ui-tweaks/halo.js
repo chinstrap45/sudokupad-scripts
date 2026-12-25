@@ -173,7 +173,8 @@ function drawHaloCopies (plan) {
       const entries = haloCopies.get(id) ?? new Map()
       haloCopies.set(id, entries)
       for (const text of gone) dropCopies(entries, text)
-      for (const [text, copy] of copies) {
+      // Last to first, so the copy of the next text after each new one is already in `entries` and its walk stops there, not past every later new text.
+      for (const [text, copy] of [...copies].reverse()) {
         const old = entries.get(text)
         if (!copy) {
           dropCopies(entries, text)

@@ -196,6 +196,9 @@ function showList (body, now, { findButton, titles, undoSlot, readRows, guarded,
   /** @type {Row[]} */
   let shown = []
   const items = new Map()
+  // Each row's element, kept from one draw to the next, so a letter typed in the search box does not build every row and read every picture again. A reread of the rows makes new row objects, and `answered` replaces an entry.
+  /** @type {WeakMap<Row, HTMLElement>} */
+  const built = new WeakMap()
   // `lastPicked` is where a Shift-click range starts.
   /** @type {Set<Row>} */
   const picked = new Set()
@@ -307,7 +310,10 @@ function showList (body, now, { findButton, titles, undoSlot, readRows, guarded,
     })
     shown = sortRows(found.filter((row) => isInTab(row, open, now)), /** @type {typeof SORTS[number]} */ (sort.value))
     items.clear()
-    shown.forEach((row) => items.set(row, rowElement(now, row, picked, onPick)))
+    shown.forEach((row) => {
+      if (!built.has(row)) built.set(row, rowElement(now, row, picked, onPick))
+      items.set(row, built.get(row))
+    })
     list.replaceChildren(...(shown.length > 0 ? items.values() : [emptyElement(counts)]))
     for (const row of picked) if (!shown.includes(row)) picked.delete(row)
     paintPicks()
@@ -322,8 +328,9 @@ function showList (body, now, { findButton, titles, undoSlot, readRows, guarded,
       const next = rowElement(now, row, picked, onPick)
       item.replaceWith(next)
       items.set(row, next)
+      built.set(row, next)
       if (focused) next.querySelector('a').focus()
-    }
+    } else built.delete(row)
     offerFind()
   }
   // The rows the list shows without a scroll that need a title.
@@ -338,7 +345,7 @@ function showList (body, now, { findButton, titles, undoSlot, readRows, guarded,
     // With none of those on screen, the first one further on is scrolled to.
     const first = shown.find(needsTitle)
     if (first && due().length === 0) list.scrollTop += items.get(first).getBoundingClientRect().top - list.getBoundingClientRect().top
-    return lookUpTitles(due(), { stopped: () => !body.isConnected, answered })
+    return lookUpTitles(due(), { stopped: () => !body.isConnected, listed: (row) => rows.some((each) => each.id === row.id), answered })
   }
   const show = (tab) => {
     open = tab
