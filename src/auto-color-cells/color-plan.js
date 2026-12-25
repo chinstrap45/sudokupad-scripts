@@ -37,6 +37,29 @@ export const changedIndices = (before, after) => before.flatMap((sig, i) => (sig
 // A replay entry SudokuPad counts as selection, an unpause among them: not a move.
 export const isSelectionEntry = (entry) => /^(sl|ds|hl|up)(?![a-z])/.test(entry)
 
+// An unplayed puzzle's replay holds these alone: selections, the Undos and Redos of them, and the wait a Restart with Keep Time logs.
+export const isNoMove = (entry) => isSelectionEntry(entry) || /^(ud|rd|wt)(?![a-z])/.test(entry)
+
+const isUndoOrRedoEntry = (entry) => /^(ud|rd)(?![a-z])/.test(entry)
+const isPause = (entry) => /^(up|wt)(?![a-z])/.test(entry)
+const elapsedOf = (entry) => Number(entry.split('/')[1])
+
+// The replay (entries of `act/elapsed`) once an unplayed puzzle's `coloring` goes back under the first move. Behind it an Undo of a selection would take the coloring too, so with one in `replay` only the selections that stand, on `undoStack`, are kept.
+// The coloring's first entry takes the time the others took, so the timer reads the same: a wait entry would, but a reload makes an undo step of it.
+/**
+ * @param {string[]} coloring
+ * @param {string[]} replay
+ * @param {string[]} undoStack
+ * @returns {string[]}
+ */
+export function replayFromOpening (coloring, replay, undoStack) {
+  if (coloring.length === 0 || !replay.some(isUndoOrRedoEntry)) return [...coloring, ...replay]
+  const [first, ...rest] = coloring
+  const time = [first, ...replay.filter((entry) => !isPause(entry))].reduce((sum, entry) => sum + elapsedOf(entry), 0)
+  const standing = undoStack.map(String).filter((act) => !isPause(act)).map((act) => `${act}/0`)
+  return [`${first.split('/')[0]}/${time}`, ...rest, ...replay.filter(isPause), ...standing]
+}
+
 // `managedKeys` is wider than the groups' keys when a Save drops an old group whose color must come off too, and `alsoAt` names more colors to manage on one cell.
 /**
  * @param {PlanCell[]} cells

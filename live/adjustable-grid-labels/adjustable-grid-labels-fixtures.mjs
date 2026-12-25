@@ -9,7 +9,7 @@ import { settle } from '../settle.mjs'
 import { GRID_LABELS, GRID_LABELS_BUTTON, GRID_LABELS_DIALOG, GRID_LABELS_MENU, SUDOKUPAD_LABELS } from '../scripts.mjs'
 
 export { DARK_PAGE_COLOR_VAR } from '../../lib/page-style-watch.js'
-export const { GROUP_ID, FRAME_ID, R1C1_ROW_ATTR, R1C1_COL_ATTR, PICK_PREFIX, RANGE_PREFIX, SETTING_KEYS, LOOK_KEY } = createRequire(import.meta.url)('../../src/adjustable-grid-labels/adjustable-grid-labels.js')
+export const { GROUP_ID, FRAME_ID, R1C1_ROW_ATTR, R1C1_COL_ATTR, PICK_PREFIX, PICK_INDEX_KEY, RANGE_PREFIX, RANGE_INDEX_KEY, SETTING_KEYS, LOOK_KEY } = createRequire(import.meta.url)('../../src/adjustable-grid-labels/adjustable-grid-labels.js')
 export { GRID_LABELS as LABELS, GRID_LABELS_BUTTON as BUTTON, GRID_LABELS_DIALOG as DIALOG, GRID_LABELS_MENU as MENU, SUDOKUPAD_LABELS }
 
 /** @typedef {import('playwright').Page} Page */
@@ -31,7 +31,7 @@ export const plantEarlierInstall = (p) => p.addInitScript((mark) => {
   window.localStorage.setItem('svencodes_AdjustableGridLabels_show', JSON.stringify({ v: 0, data: true }))
 }, LOOK_KEY)
 
-/** @param {import('playwright').Browser} browser @param {{ seed?: (p: Page) => Promise<unknown> }} [options] */
+/** @param {import('playwright').Browser} browser @param {{ seed?: (p: Page) => Promise<unknown>, contextOptions?: import('playwright').BrowserContextOptions }} [options] */
 export async function open (browser, options = {}) {
   const opened = await openWith(browser, [FILE], options)
   await opened.p.locator(GRID_LABELS).first().waitFor({ state: 'attached' })

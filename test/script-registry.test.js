@@ -3,14 +3,14 @@ const test = require('node:test')
 const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const path = require('node:path')
-const { scriptFiles, publishedScriptFiles, scriptSource, guardId, entryOf, srcModules, libsOf, ownCode, OTHER_SITE_SCRIPTS, BOTH_SITE_SCRIPTS, DEV_SCRIPTS, HANDOVERS } = require('../script-registry.js')
+const { scriptFiles, publishedScriptFiles, scriptSource, guardId, entryOf, srcModules, libsOf, ownCode, OTHER_SITE_SCRIPTS, COMBINED_SCRIPTS, BOTH_SITE_SCRIPTS, DEV_SCRIPTS, HANDOVERS } = require('../script-registry.js')
 
 test('scriptFiles lists every *.user.js at the root but a handover and a script of another site, and each handover names a script', () => {
   const root = fs.readdirSync(path.join(__dirname, '..')).filter((f) => f.endsWith('.user.js')).sort()
   for (const old of Object.keys(HANDOVERS)) assert.ok(root.includes(old), `${old} is a handover and is missing`)
   for (const other of OTHER_SITE_SCRIPTS) assert.ok(root.includes(other), `${other} is a script of another site and is missing`)
   assert.deepEqual(publishedScriptFiles(), root.filter((f) => !(f in HANDOVERS)))
-  assert.deepEqual(scriptFiles(), publishedScriptFiles().filter((f) => !OTHER_SITE_SCRIPTS.includes(f)))
+  assert.deepEqual(scriptFiles(), publishedScriptFiles().filter((f) => !OTHER_SITE_SCRIPTS.includes(f) && !COMBINED_SCRIPTS.includes(f)))
   for (const dev of DEV_SCRIPTS) assert.ok(publishedScriptFiles().includes(dev), `${dev} is a dev script and is missing`)
   assert.ok(Object.values(HANDOVERS).every((file) => scriptFiles().includes(file)), 'every handover names a script')
 })
@@ -19,7 +19,8 @@ test('scriptFiles lists every *.user.js at the root but a handover and a script 
 const HOST_SITES = { 'logic-masters.de': 'Logic Masters', 'swaroopg92.github.io': 'Penpa+', 'zwegner.github.io': 'Penpa+' }
 const OTHER_SITES = { 'penpa-redirect.user.js': 'Penpa+' }
 test('a script matches one other site alone, both Logic Masters and SudokuPad, or SudokuPad alone, as the registry lists it', () => {
-  for (const file of publishedScriptFiles()) {
+  // The Megapack's header joins every part's @match lines (test/puzzle-megapack.test.js).
+  for (const file of publishedScriptFiles().filter((f) => !COMBINED_SCRIPTS.includes(f))) {
     const matches = [...fs.readFileSync(path.join(__dirname, '..', file), 'utf8').matchAll(/^\/\/ @match\s+https:\/\/(?:\*\.)?([^/]+)\//gm)].map((match) => match[1])
     const sites = [...new Set(matches.map((host) => HOST_SITES[host] ?? 'SudokuPad'))]
     const listed = OTHER_SITE_SCRIPTS.includes(file) ? [OTHER_SITES[file] ?? 'Logic Masters'] : BOTH_SITE_SCRIPTS.includes(file) ? ['SudokuPad', 'Logic Masters'] : ['SudokuPad']

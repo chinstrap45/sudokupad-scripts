@@ -1,5 +1,5 @@
 import { createGuard } from '../../lib/sudokupad.js'
-import { onSudokuPad } from '../../lib/boot.js'
+import { launch, onSudokuPad } from '../../lib/boot.js'
 import { SETTINGS_DIALOG_NEEDS } from '../../lib/settings-dialog.js'
 import { snapAxis, gridLines, SNAP_PX, nudgeStep, NUDGE_PX, NUDGE_SHIFT_PX, NUDGE_MAX_PX, NUDGE_SHIFT_MAX_PX, pointerSpeed, isPlacing, SNAP_MAX_SPEED, SPEED_WINDOW_MS, lockedAxis, axisLocked, viewShift, WINDOW_PAD_PX } from './drag.js'
 import { toolNamesFor, wantsTextTool } from './features.js'
@@ -16,7 +16,7 @@ import { diffItems, unapplyChange } from './undo-marks.js'
 import { runPage } from './runtime.js'
 
 // GM_info is absent without Tampermonkey, so the script cannot read @version; keep this equal to it.
-const VERSION = '0.46.208'
+const VERSION = '0.46.220'
 
 // What a feature's failure undoes lives in the runtime (runtime.js), which fills this before the script starts.
 /** @type {Record<string, () => void>} */
@@ -64,4 +64,4 @@ const scriptGuard = createGuard({ script: SCRIPT_ID, name: SCRIPT_NAME, version:
 // The script's exports: the built file's module.exports holds the same names.
 export { VERSION, snapAxis, gridLines, SNAP_PX, nudgeStep, NUDGE_PX, NUDGE_SHIFT_PX, NUDGE_MAX_PX, NUDGE_SHIFT_MAX_PX, pointerSpeed, isPlacing, SNAP_MAX_SPEED, SPEED_WINDOW_MS, lockedAxis, axisLocked, viewShift, WINDOW_PAD_PX, FEATURES, toolNamesFor, wantsTextTool, READERS, dialogDefaults, presetOptions, noteColorSet, startColorSet, dialogPalette, copiedSettings, LOOKS, readLooks, PRESET_LABELS, copiedPenColors, penColorSet, readNoteColorSet, saveLook, TOOL_NAME, DEFAULT_COLOR, DEFAULT_WIDTH, MIN_WIDTH, MAX_WIDTH, MIN_OPACITY, MAX_OPACITY, DEFAULT_OPACITY, OUTLINES, DEFAULT_OUTLINE, OUTLINE_LABELS, readOutline, OUTLINE_EM, HIT_MARGIN_PX, RECTANGLE_CLICK_PX, BOX_WIDTH_EM, BOX_LINES, LINE_HEIGHT, MIN_BOX_EM, CLICK_SLOP, NOTE_OWN_COLOR_VAR, TRAY_CLASS, readNotes, loadNotes, noteSession, saveNotesTo, saveChangesTo, textNote, RESTARTED_PREFIX, withNewKeys, COLOR_KEY, COLORS_KEY, WIDTH_KEY, OPACITY_KEY, SIZE_SHOWN_KEY, OPACITY_SHOWN_KEY, OUTLINE_KEY, BACKGROUND_KEY, BOX_KEY, FRAME_KEY, FONT_KEY, savedColorNumber, readColor, readWidth, readBackground, textSizeFor, haloShadow, noteOpacityPercent, readOpacity, readableShade, offBoardInk, shadedAgainst, FONTS, DEFAULT_FONT, FIXED_FONT_STACK, readFont, noteFontFamily, renderFontChoice, sizeStep, steppedNote, newNoteWidth, nextNoteWidth, REFERENCE_GRID, BOX_PRESETS, DEFAULT_BOX_COLOR, BOX_YELLOW, readBoxColor, boxChoice, boxFill, FRAME_COLOR, readFrame, frameShadow, renderSamplePicks, noteBackdrop, noteStyle, flagStyle, grownBox, noteAtPoint, textRect, noteBox, isSmallRectangle, notesTouched, touchesBox, placedNote, boardView, screenPoint, SHOWN_AT, noteScreenBox, resizedNote, autoSized, CORNERS, reachablePoint, DRAWN_SIZE, isClick, parseMarkdown, closedSymbols, closedText, symbolJustTyped, rawOffset, toggledCheck, pieceKinds, panelLooks, lookTarget, noteChanged, noteHold, notesAfterClose, indexAfterKeep, followKept, pressCancelledByDelete, clearAsk, hasSavedData, copyOldKeys, diffItems, unapplyChange }
 
-onSudokuPad(() => runPage(scriptGuard, { version: VERSION, skips: pageSkips }))
+launch(SCRIPT_ID, () => onSudokuPad(() => runPage(scriptGuard, { version: VERSION, skips: pageSkips })))

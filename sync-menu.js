@@ -2,7 +2,7 @@
 // Run after changing the side menu here, or a script's name: node sync-menu.js
 // The one source of the side menu: it rewrites the `<!-- menu -->` ... `<!-- /menu -->` block in the pages of site/, with the page's own
 // line marked. build-site.js takes the changelog page's menu from the homepage's block.
-const { MENU_BLOCK, pageOf, runOnSite } = require('./site-pages.js')
+const { MENU_BLOCK, RAW, pageOf, runOnSite } = require('./site-pages.js')
 const { scriptName } = require('./script-registry.js')
 const { escapeHtml } = require('./lib/basics.js')
 
@@ -24,6 +24,9 @@ const ICONS = {
 const HOME_ICON = '<path d="M4 11l8-7 8 7M6 9.5V20h12V9.5"/>'
 const MENU_ORDER = Object.keys(ICONS)
 
+// The one install link of every script at once; the dev site's builder points it at the dev copy.
+const MEGAPACK_FILE = 'puzzle-megapack.user.js'
+
 const FORWARDS = /<meta http-equiv="refresh"/
 
 // One script to a line, which build-site.js cuts by.
@@ -36,7 +39,8 @@ const menuFor = (page) => [
   '    <a class="brand" href="index.html">ChinStrap\'s Puzzle Scripts</a>',
   `    ${item('index.html', HOME_ICON, 'Overview', page)}`,
   '    <div class="box">',
-  '      <strong>Scripts</strong>',
+  '      <strong>Puzzle Megapack</strong>',
+  `      <a class="install" href="${RAW}${MEGAPACK_FILE}">Install all</a>`,
   ...MENU_ORDER.map((file) => `      ${item(pageOf(file), ICONS[file], scriptName(file), page)}`),
   '    </div>',
   '  </div>',
@@ -55,4 +59,4 @@ function syncMenu (text, page) {
 
 if (require.main === module) runOnSite(syncMenu)
 
-module.exports = { MENU_ORDER, syncMenu }
+module.exports = { MEGAPACK_FILE, MENU_ORDER, syncMenu }

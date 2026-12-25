@@ -1,4 +1,4 @@
-import { onSudokuPad } from '../../lib/boot.js'
+import { launch, onSudokuPad } from '../../lib/boot.js'
 import { SETTINGS_DIALOG_NEEDS } from '../../lib/settings-dialog.js'
 import { createGuard } from '../../lib/sudokupad.js'
 import { welcomeBarFeature } from '../../lib/welcome-bar.js'
@@ -13,7 +13,7 @@ import { resetSizeIn } from './limits-dialog.js'
 import { runPage, makeTrailing } from './session.js'
 
 // Keep equal to @version: GM_info is absent without Tampermonkey.
-const VERSION = '0.7.135'
+const VERSION = '0.7.147'
 // A plain string constant on its own line, which guardId matches.
 const SCRIPT_ID = 'auto-rules-resizer'
 const SCRIPT_NAME = 'Auto Rules Resizer'
@@ -95,4 +95,4 @@ export {
   watchHover
 }
 
-onSudokuPad(() => runPage(scriptGuard, { id: SCRIPT_ID, name: SCRIPT_NAME, version: VERSION }))
+launch(SCRIPT_ID, () => onSudokuPad(() => runPage(scriptGuard, { id: SCRIPT_ID, name: SCRIPT_NAME, version: VERSION })))

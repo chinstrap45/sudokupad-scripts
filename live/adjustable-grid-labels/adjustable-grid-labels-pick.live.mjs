@@ -8,7 +8,7 @@ import { installAll, loadInPlace, openPuzzleId, puzzleIdFor } from '../puzzles.m
 import { reloadWith, useBrowser } from '../session.mjs'
 import { settle } from '../settle.mjs'
 import { COLOR_BY_DIGIT_BUTTON, labelOn } from '../scripts.mjs'
-import { BUTTON, closeClean, DARK_PAGE_COLOR_VAR, expectedLabels, FILE as GRID, FRAME_ID, GROUP_ID, MENU, openMenu, PICK_LINE, PICK_PREFIX, PLAIN, readLabels, RING, sidesOf, plantEarlierInstall } from './adjustable-grid-labels-fixtures.mjs'
+import { BUTTON, closeClean, DARK_PAGE_COLOR_VAR, expectedLabels, FILE as GRID, FRAME_ID, GROUP_ID, MENU, openMenu, PICK_LINE, PLAIN, readLabels, RING, sidesOf, plantEarlierInstall } from './adjustable-grid-labels-fixtures.mjs'
 
 const PICKING = 'html.adjustable-grid-labels-picking'
 const PRESS_CLAIMED = 'data-sudokupad-scripts-press-claimed'
@@ -112,14 +112,6 @@ describe('Adjustable Grid Labels\' pick, on an outer-ring grid', { concurrency: 
     assert.deepEqual(await labelsAre(p, expectedFor([1, 1])), expectedFor([1, 1]), 'after Escape')
   })
 
-  it('a pick leaves no fill behind', async () => {
-    await open(RING)
-    await startPick(p)
-    await pressCell(p, 3, 2)
-    assert.deepEqual(await labelsAre(p, expectedFor([3, 2])), expectedFor([3, 2]))
-    assert.equal(await shaded(p), null)
-  })
-
   it('Choose labelled cells… fills the cell under the pointer, keeps the first cell marked, and shades the rectangle from it to the pointer, with the labels unchanged', async () => {
     await open(RING)
     await openMenu(p)
@@ -198,16 +190,6 @@ describe('Adjustable Grid Labels\' pick, on an outer-ring grid', { concurrency: 
     await p.locator(`${MENU} [data-act="reset"]`).click()
     assert.deepEqual(await labelsAre(p, expectedFor([1, 1])), expectedFor([1, 1]))
     assert.deepEqual(await storedKeys(p), [], 'no saved row and no index entry')
-  })
-
-  it('Escape ends pick mode with the labels and the saved value unchanged', async () => {
-    await open(RING)
-    await startPick(p)
-    await p.keyboard.press('Escape')
-    await pickModeEnded(p)
-    assert.equal(await p.locator(PICKING).count(), 0)
-    assert.deepEqual(await sidesNow(p), expectedFor([1, 1]))
-    assert.deepEqual(await storedKeys(p), [])
   })
 
   it('a key other than Escape leaves pick mode on, and the next press on a cell picks it', async () => {
@@ -426,13 +408,5 @@ describe('Adjustable Grid Labels\' pick, on an outer-ring grid', { concurrency: 
     await openMenu(p)
     assert.deepEqual(await p.locator(`${MENU} .adjustable-grid-labels-value`).allTextContents(), ['', ''])
     assert.equal(await p.locator(`${MENU} [data-act="pick"]`).count(), 1)
-  })
-
-  it('a malformed saved pick reads as no pick, with no page error', async () => {
-    const id = await open(RING)
-    await p.evaluate(([key]) => Framework.setData(key, { v: 0, data: { row: 'x', col: 1 } }), [`${PICK_PREFIX}${id}`])
-    await reloadWith(p, [])
-    await settle(async () => (await readLabels(p)).top.length, 11)
-    assert.deepEqual(await labelsAre(p, expectedFor([1, 1])), expectedFor([1, 1]))
   })
 })

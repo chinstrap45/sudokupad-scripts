@@ -150,7 +150,11 @@ export function installPenPanel (runtime, { onSave, onOpenSettings }) {
   const actions = [[LINE_MODE_BUTTON, () => steps.penPanel.run(() => applyLineMode(runtime, nextLineMode(currentLineMode(runtime))))], [SETTINGS_BUTTON, onOpenSettings]]
   // SudokuPad stops `mousedown` on the buttons it knew at startup, so a press on them never reaches its board; the panel's own buttons come later and need the same stop.
   document.addEventListener('mousedown', steps.penPanel.bind((event) => {
-    if (/** @type {Element} */ (event.target).closest(controlButtonsSelector)) event.stopPropagation()
+    if (!(/** @type {Element} */ (event.target).closest(controlButtonsSelector))) return
+    event.stopPropagation()
+    // Keeps the focus off the button, whichever mouse button pressed it. A held Ctrl or Shift makes SudokuPad take the panel away, and removing a focused button makes it
+    // enter the pen tool again halfway through, which turned the panel off (#2027).
+    event.preventDefault()
   }))
   window.addEventListener('touchstart', steps.penPanel.bind((event) => {
     const action = actions.find(([name]) => /** @type {Element} */ (event.target).closest(`.${name}`))

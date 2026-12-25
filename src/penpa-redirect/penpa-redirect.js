@@ -1,5 +1,5 @@
 /* eslint-env browser */
-import { inBrowser } from '../../lib/boot.js'
+import { inBrowser, launch } from '../../lib/boot.js'
 
 const FORK_URL = 'https://chinstrap45.github.io/penpa-edit/'
 // Where links are sent. The dev copy's is the fork's dev site: build-site.js rewrites this line.
@@ -22,8 +22,8 @@ function targetOf (href) {
   return TARGET_URL + (parts.includes('m=solve') ? 'solve.html' + data : tail)
 }
 
-inBrowser(() => {
+launch('penpa-redirect', () => inBrowser(() => {
   const target = targetOf(location.href)
   // `replace`, so Back does not return to the link and loop.
   if (target) location.replace(target)
-})
+}), { alone: true }) // It leaves the page before anything can be looked for, and two copies do the same thing (ADR 0016).

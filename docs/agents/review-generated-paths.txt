@@ -12,3 +12,4 @@ penpa-redirect.user.js
 puzzle-history.user.js
 text-anywhere.user.js
 ui-tweaks.user.js
+puzzle-megapack.user.js

@@ -1,5 +1,5 @@
 /* eslint-env browser */
-import { onDocumentReady } from '../../lib/boot.js'
+import { launch, onDocumentReady } from '../../lib/boot.js'
 import { BusyError, runQueue } from './queue.js'
 import { currentAddress, imagesToDrop } from './freshness.js'
 import { imageAddressFor, pictureFor, queue } from './network.js'
@@ -132,4 +132,4 @@ function init () {
   setTimeout(pruneImages, PRUNE_DELAY_MS)
 }
 
-onDocumentReady(init)
+launch('logic-masters-puzzle-preview', () => onDocumentReady(init))

@@ -567,6 +567,9 @@ marks the page when it runs, so a script Tampermonkey never ran fails after 10 s
 start (#1641). The scripts for other sites only install and update (#1079): no check requests logic-masters.de or Penpa+, so they
 never start. The recipe and its caveats are `docs/research/tooling/tampermonkey-in-playwright.md`.
 
+- The Megapack (`puzzle-megapack.user.js`) is installed apart from the separate scripts, in
+  `live/tampermonkey/megapack.tampermonkey.mjs`: it installs, updates over an earlier copy, and each part works under its
+  header; a second Tampermonkey there holds an older separate copy of each SudokuPad script and finds its settings entry.
 - Tampermonkey is closed-source freeware: its CRX is fetched at run time from Google's update endpoint into
   `tampermonkey/` beside the recording, again once it is a day old, and never committed.
 - It needs `tampermonkey.net`, `raw.githubusercontent.com` and Google's CRX endpoint (`clients2.google.com`), or
