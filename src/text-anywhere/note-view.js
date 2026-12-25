@@ -5,7 +5,7 @@ import { noteMiddle, screenPoint } from './geometry.js'
 import { FLAGS, SUBTEXT_OPACITY, levelIndentEm, lineScale, markerIndentEm, parsedText, pieceKinds } from './markdown.js'
 import { BOX_WHITE, flagStyle, noteBackdrop, noteColorCss, noteStyle, offBoardInk, shadedAgainst } from './note-look.js'
 import { darkPageColor } from '../../lib/page-style-watch.js'
-import { applyNoteStyle } from './page.js'
+import { applyNoteStyle, litBox } from './page.js'
 /** @import { TextNote, Run, Piece, BoardMap } from './types.js' */
 
 /** @param {import('./types.js').Deps} deps */
@@ -29,7 +29,7 @@ export function createNoteView ({ state }) {
    * @param {BoardMap} map
    * @param {number[]} [offset]
    */
-  const backdropOf = (note, map, offset = [0, 0]) => noteBackdrop(noteMiddle(note, map, state.look.outline).map((v, i) => v + offset[i]), map.box)
+  const backdropOf = (note, map, offset = [0, 0]) => noteBackdrop(noteMiddle(note, map, state.look.outline).map((v, i) => v + offset[i]), map.lit)
   // The color a note's text is drawn in: its own, or, off the board on Dark Page's color or in a box it does not read on, offBoardInk's. The saved color number stays.
   /**
    * @param {TextNote} note
@@ -46,11 +46,11 @@ export function createNoteView ({ state }) {
     if (!behind) return css
     return offBoardInk(ink, behind, note.color === DEFAULT_COLOR) || css
   }
-  // What the shades are drawn from, so a change of it draws the notes again; '' without Dark Page, where nothing is shaded.
+  // What the shades are drawn from (the light part of the board's box too, which the labels' frame changes), so a change of it draws the notes again; '' without Dark Page, where nothing is shaded.
   function shadeKey () {
     const page = darkPageColor()
     if (!page) return ''
-    return JSON.stringify([page, state.colorSet?.colors ?? PEN_COLOR_NUMBERS.map(penColor)])
+    return JSON.stringify([page, litBox(), state.colorSet?.colors ?? PEN_COLOR_NUMBERS.map(penColor)])
   }
   /**
    * @param {HTMLElement} element

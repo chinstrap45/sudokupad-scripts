@@ -743,6 +743,12 @@ test('a Page box off the board takes the color behind it, and a Tint, White or Y
   assert.equal(boxFill('yellow', 'var(--c)', behind), BOX_YELLOW)
 })
 
+test('with Adjustable Grid Labels\' dark frame a note over the labels, in the box but off its light part, has the page color behind it', () => {
+  const lit = { left: 150, top: 150, right: 450, bottom: 450 }
+  for (const middle of [[300, 300], [150, 150], [450, 450]]) assert.equal(noteBackdrop(middle, lit), 'var(--body-bg, #fff)', String(middle))
+  for (const middle of [[120, 300], [300, 120], [480, 300], [300, 480]]) assert.equal(noteBackdrop(middle, lit), 'var(--dark-page-color, var(--body-bg, #fff))', String(middle))
+})
+
 test('a note whose middle is on the board has the board\'s color behind it, and one off the board the page color Dark Page paints', () => {
   const board = { left: 100, top: 100, right: 500, bottom: 500 }
   for (const middle of [[300, 300], [100, 100], [500, 500]]) assert.equal(noteBackdrop(middle, board), 'var(--body-bg, #fff)', String(middle))

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Text Anywhere
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.46.229
+// @version      0.46.230
 // @author       ChinStrap
 // @description  Type notes on the board or beside it, such as cage sums. Each puzzle keeps its own notes.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/text-anywhere.html
@@ -2153,7 +2153,7 @@ ${stack}`;
       return `${em(reach * Math.cos(angle))}em ${em(reach * Math.sin(angle))}em 0 ${color}`;
     }).join(", ");
   }
-  var noteBackdrop = (middle, board) => inBox(middle, board) ? PAGE_BACKGROUND : MARGIN_COLOR;
+  var noteBackdrop = (middle, lit) => inBox(middle, lit) ? PAGE_BACKGROUND : MARGIN_COLOR;
   var MIN_CONTRAST = 4.5;
   function readableShade(own, behind) {
     const [ink, ground] = [own, behind].map(parseColor);
@@ -2831,6 +2831,13 @@ ${stack}`;
     });
   }
 
+  // lib/grid-labels-marks.js
+  var GRID_LABELS_GROUP_ID = "adjustable-grid-labels";
+  var GRID_LABELS_FRAME_ID = `${GRID_LABELS_GROUP_ID}-frame`;
+  var GRID_LABELS_CLASS_PREFIX = `${GRID_LABELS_GROUP_ID}-`;
+  var GRID_LABELS_BAND_CLASS = `${GRID_LABELS_CLASS_PREFIX}band`;
+  var GRID_LABELS_NAME_CLASS = `${GRID_LABELS_CLASS_PREFIX}name`;
+
   // src/text-anywhere/page.js
   var boardSvg = () => Framework.app.svgRenderer.getElem();
   var ABOVE_NOTES = `.dialog-overlay, #appmenu, [role="menu"], #${NOTICE_HOST_ID}`;
@@ -2868,7 +2875,13 @@ ${stack}`;
       return [p.x, p.y];
     };
     const { left, top, right, bottom } = svg.getBoundingClientRect();
-    return { box: { left, top, right, bottom }, toBoard: through(ctm.inverse()), toScreen: through(ctm), scale: ctm.a, matrix: [ctm.a, ctm.b, ctm.c, ctm.d, ctm.e, ctm.f] };
+    return { box: { left, top, right, bottom }, lit: litBox() ?? { left, top, right, bottom }, toBoard: through(ctm.inverse()), toScreen: through(ctm), scale: ctm.a, matrix: [ctm.a, ctm.b, ctm.c, ctm.d, ctm.e, ctm.f] };
+  }
+  function litBox() {
+    const frame = document.getElementById(GRID_LABELS_FRAME_ID);
+    if (!frame) return null;
+    const { left, top, right, bottom } = frame.getBoundingClientRect();
+    return { left, top, right, bottom };
   }
   function applyNoteStyle(element, style) {
     for (const [name, value] of Object.entries(style)) {
@@ -3168,7 +3181,7 @@ ${stack}`;
       return color;
     };
     const forgetPenColors = () => penColors.clear();
-    const backdropOf = (note, map, offset = [0, 0]) => noteBackdrop(noteMiddle(note, map, state.look.outline).map((v, i) => v + offset[i]), map.box);
+    const backdropOf = (note, map, offset = [0, 0]) => noteBackdrop(noteMiddle(note, map, state.look.outline).map((v, i) => v + offset[i]), map.lit);
     function noteInk(note, backdrop) {
       const css = noteColorCss(note.color);
       if (backdrop !== MARGIN_COLOR) return css;
@@ -3183,7 +3196,7 @@ ${stack}`;
     function shadeKey() {
       const page = darkPageColor();
       if (!page) return "";
-      return JSON.stringify([page, state.colorSet?.colors ?? PEN_COLOR_NUMBERS.map(penColor)]);
+      return JSON.stringify([page, litBox(), state.colorSet?.colors ?? PEN_COLOR_NUMBERS.map(penColor)]);
     }
     function styleNote(element, note, map) {
       const backdrop = backdropOf(note, map);
@@ -3713,7 +3726,7 @@ ${stack}`;
     function flushFrame() {
       if (frameRequest) runFrame();
     }
-    const layoutKey = (map) => JSON.stringify([map.matrix, map.box, window.innerWidth, window.innerHeight]);
+    const layoutKey = (map) => JSON.stringify([map.matrix, map.box, map.lit, window.innerWidth, window.innerHeight]);
     const watchedBoards = /* @__PURE__ */ new WeakSet();
     const placeIfMoved = () => {
       const map = boardMap();
@@ -5183,7 +5196,7 @@ ${stack}`;
   }
 
   // src/text-anywhere/text-anywhere.js
-  var VERSION = "0.46.229";
+  var VERSION = "0.46.230";
   var pageSkips = {};
   var BOARD = { "Framework.getApp": "function", "Framework.app.svgRenderer.getElem": "function", "Framework.app.puzzle": "object", "app.puzzle.on": "function", "app.on": "function" };
   var FEATURES = {

@@ -41,7 +41,7 @@ export function createBoard ({ boardNotes, textTool, state, parts }) {
     if (frameRequest) runFrame()
   }
   /** @param {BoardMap} map */
-  const layoutKey = (map) => JSON.stringify([map.matrix, map.box, window.innerWidth, window.innerHeight])
+  const layoutKey = (map) => JSON.stringify([map.matrix, map.box, map.lit, window.innerWidth, window.innerHeight])
   // SudokuPad's layout sets the styles of the board and the boxes round it, so the notes are placed again whenever those change and the board or the window has moved.
   // A page scroll moves the board under the notes' layer, which stays on the window, and writes no attribute, so it is heard on its own.
   const watchedBoards = new WeakSet()

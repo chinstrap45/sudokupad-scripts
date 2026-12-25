@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         ChinStrap's Puzzle Megapack
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.1.34
+// @version      0.1.35
 // @author       ChinStrap
 // @description  Every ChinStrap script for SudokuPad, Logic Masters and Penpa+ in one install.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/
@@ -1670,6 +1670,7 @@ ${stack}`;
 
   // lib/grid-labels-marks.js
   var GRID_LABELS_GROUP_ID = "adjustable-grid-labels";
+  var GRID_LABELS_FRAME_ID = `${GRID_LABELS_GROUP_ID}-frame`;
   var GRID_LABELS_CLASS_PREFIX = `${GRID_LABELS_GROUP_ID}-`;
   var GRID_LABELS_BAND_CLASS = `${GRID_LABELS_CLASS_PREFIX}band`;
   var GRID_LABELS_NAME_CLASS = `${GRID_LABELS_CLASS_PREFIX}name`;
@@ -1762,7 +1763,7 @@ ${stack}`;
     return bands.map(({ side, x, y, width: w, height: h }) => side === "top" || side === "bottom" ? { side, x1: x + w, y1: y, x2: x + w, y2: y + h, flood: { x: x + w - 1, y, width: reach + 1, height: h } } : { side, x1: x, y1: y + h, x2: x + w, y2: y + h, flood: { x, y: y + h - 1, width: w, height: reach + 1 } });
   }
   var BOARD_SELECTOR2 = "#svgrenderer";
-  var FRAME_ID = `${GROUP_ID}-frame`;
+  var FRAME_ID = GRID_LABELS_FRAME_ID;
   function frameHole({ rows, cols }, cellSize, reach = {}) {
     const from = (side) => reachOf(reach, side);
     return { x: 0 - from("left"), y: 0 - from("top"), width: from("left") + cols * cellSize + from("right"), height: from("top") + rows * cellSize + from("bottom") };
@@ -2793,7 +2794,7 @@ ${stack}`;
   }
 
   // src/adjustable-grid-labels/adjustable-grid-labels.js
-  var VERSION = "0.8.103";
+  var VERSION = "0.8.104";
   var SCRIPT_ID = "adjustable-grid-labels";
   var pageSkips = {};
   var FEATURES = {
@@ -10650,7 +10651,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
       return `${em(reach * Math.cos(angle))}em ${em(reach * Math.sin(angle))}em 0 ${color}`;
     }).join(", ");
   }
-  var noteBackdrop = (middle, board) => inBox(middle, board) ? PAGE_BACKGROUND : MARGIN_COLOR;
+  var noteBackdrop = (middle, lit) => inBox(middle, lit) ? PAGE_BACKGROUND : MARGIN_COLOR;
   var MIN_CONTRAST = 4.5;
   function readableShade(own, behind) {
     const [ink, ground] = [own, behind].map(parseColor);
@@ -11272,7 +11273,13 @@ ${editor} .${prefix}divider { margin-left: 0; }
       return [p.x, p.y];
     };
     const { left, top, right, bottom } = svg.getBoundingClientRect();
-    return { box: { left, top, right, bottom }, toBoard: through(ctm.inverse()), toScreen: through(ctm), scale: ctm.a, matrix: [ctm.a, ctm.b, ctm.c, ctm.d, ctm.e, ctm.f] };
+    return { box: { left, top, right, bottom }, lit: litBox() ?? { left, top, right, bottom }, toBoard: through(ctm.inverse()), toScreen: through(ctm), scale: ctm.a, matrix: [ctm.a, ctm.b, ctm.c, ctm.d, ctm.e, ctm.f] };
+  }
+  function litBox() {
+    const frame = document.getElementById(GRID_LABELS_FRAME_ID);
+    if (!frame) return null;
+    const { left, top, right, bottom } = frame.getBoundingClientRect();
+    return { left, top, right, bottom };
   }
   function applyNoteStyle(element3, style) {
     for (const [name, value] of Object.entries(style)) {
@@ -11405,7 +11412,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
       return color;
     };
     const forgetPenColors = () => penColors.clear();
-    const backdropOf = (note, map, offset = [0, 0]) => noteBackdrop(noteMiddle(note, map, state.look.outline).map((v, i) => v + offset[i]), map.box);
+    const backdropOf = (note, map, offset = [0, 0]) => noteBackdrop(noteMiddle(note, map, state.look.outline).map((v, i) => v + offset[i]), map.lit);
     function noteInk(note, backdrop) {
       const css = noteColorCss(note.color);
       if (backdrop !== MARGIN_COLOR) return css;
@@ -11420,7 +11427,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
     function shadeKey() {
       const page = darkPageColor();
       if (!page) return "";
-      return JSON.stringify([page, state.colorSet?.colors ?? PEN_COLOR_NUMBERS.map(penColor)]);
+      return JSON.stringify([page, litBox(), state.colorSet?.colors ?? PEN_COLOR_NUMBERS.map(penColor)]);
     }
     function styleNote(element3, note, map) {
       const backdrop = backdropOf(note, map);
@@ -11925,7 +11932,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
     function flushFrame() {
       if (frameRequest) runFrame();
     }
-    const layoutKey = (map) => JSON.stringify([map.matrix, map.box, window.innerWidth, window.innerHeight]);
+    const layoutKey = (map) => JSON.stringify([map.matrix, map.box, map.lit, window.innerWidth, window.innerHeight]);
     const watchedBoards = /* @__PURE__ */ new WeakSet();
     const placeIfMoved = () => {
       const map = boardMap();
@@ -13395,7 +13402,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
   }
 
   // src/text-anywhere/text-anywhere.js
-  var VERSION7 = "0.46.229";
+  var VERSION7 = "0.46.230";
   var pageSkips2 = {};
   var BOARD = { "Framework.getApp": "function", "Framework.app.svgRenderer.getElem": "function", "Framework.app.puzzle": "object", "app.puzzle.on": "function", "app.on": "function" };
   var FEATURES7 = {
@@ -14715,7 +14722,7 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS}`, halo, options[HALO_STRENGTH])}${haloW
   }
 
   // src/ui-tweaks/ui-tweaks.js
-  var VERSION8 = "0.1.186";
+  var VERSION8 = "0.1.187";
   var pageSkips3 = {};
   var FEATURES8 = {
     saved: { label: "saved options", needs: { "Framework.getData": "function" } },
@@ -14898,7 +14905,7 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS}`, halo, options[HALO_STRENGTH])}${haloW
   }
 
   // src/puzzle-megapack/puzzle-megapack.js
-  var MEGAPACK_VERSION = "0.1.34";
+  var MEGAPACK_VERSION = "0.1.35";
   var MEGAPACK_NAME = "ChinStrap's Puzzle Megapack";
   var MEGAPACK_ID = "puzzle-megapack";
   setMegapack({ script: MEGAPACK_ID, name: MEGAPACK_NAME, version: MEGAPACK_VERSION });

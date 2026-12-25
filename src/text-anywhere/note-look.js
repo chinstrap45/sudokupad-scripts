@@ -23,11 +23,12 @@ export function haloShadow (outline, color) {
   }).join(', ')
 }
 
+// `lit` is the part of the board's box that stays the page's light color (BoardMap.lit): all of it, or with Adjustable Grid Labels' dark frame the grid and what it draws.
 /**
  * @param {number[]} middle
- * @param {Rect} board
+ * @param {Rect} lit
  */
-export const noteBackdrop = (middle, board) => inBox(middle, board) ? PAGE_BACKGROUND : MARGIN_COLOR
+export const noteBackdrop = (middle, lit) => inBox(middle, lit) ? PAGE_BACKGROUND : MARGIN_COLOR
 
 // WCAG 2.2 SC 1.4.3, the contrast text is read at.
 const MIN_CONTRAST = 4.5

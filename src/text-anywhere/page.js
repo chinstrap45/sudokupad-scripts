@@ -1,5 +1,6 @@
 import { HELD_CURSOR_CLASS, HELD_CURSOR_VAR, LAYER_ID, SCROLLS_CLASS, TEXT_CLASS } from './constants.js'
 import { roundToTenth } from './geometry.js'
+import { GRID_LABELS_FRAME_ID } from '../../lib/grid-labels-marks.js'
 import { CONTROLS_SELECTOR, NOTICE_HOST_ID } from '../../lib/sudokupad.js'
 /** @import { Rect, BoardMap } from './types.js' */
 
@@ -48,7 +49,16 @@ export function boardMap () {
     return [p.x, p.y]
   }
   const { left, top, right, bottom } = svg.getBoundingClientRect()
-  return { box: { left, top, right, bottom }, toBoard: through(ctm.inverse()), toScreen: through(ctm), scale: ctm.a, matrix: [ctm.a, ctm.b, ctm.c, ctm.d, ctm.e, ctm.f] }
+  return { box: { left, top, right, bottom }, lit: litBox() ?? { left, top, right, bottom }, toBoard: through(ctm.inverse()), toScreen: through(ctm), scale: ctm.a, matrix: [ctm.a, ctm.b, ctm.c, ctm.d, ctm.e, ctm.f] }
+}
+// Under Dark Page's dark frame Adjustable Grid Labels keeps a rect of the box's light color where the board stays light; the box round it is Dark Page's color.
+// null when that rect is not drawn: the whole box is the board's.
+/** @returns {Rect | null} */
+export function litBox () {
+  const frame = document.getElementById(GRID_LABELS_FRAME_ID)
+  if (!frame) return null
+  const { left, top, right, bottom } = frame.getBoundingClientRect()
+  return { left, top, right, bottom }
 }
 // A custom property needs setProperty: assigning to the style's own fields does not set it.
 /**
