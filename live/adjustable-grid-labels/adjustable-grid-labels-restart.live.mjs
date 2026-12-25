@@ -16,12 +16,13 @@ const browser = useBrowser()
 /** @type {[number, number, string][]} */
 const DIGITS = [[0, 2, '1'], [0, 3, '6'], [1, 1, '7']]
 
-// Every non-empty `text` of the board that is neither the script's nor SudokuPad's own row and column labels: what the player sees as digits and notes.
+// The board's digits and notes: every non-empty `text` but the script's and SudokuPad's own labels.
 const boardTexts = (p) => p.evaluate(([groupId, theirs]) => [...Framework.app.svgRenderer.getElem().querySelectorAll('text')]
   .filter((t) => !t.closest(`#${groupId}`) && !t.closest(theirs) && t.textContent !== '')
   .map((t) => t.textContent).sort(), [GROUP_ID, SUDOKUPAD_LABELS])
-// The digits the puzzle holds now: PLAIN's one given, and what was entered and not restarted away.
-const held = (p) => p.evaluate(() => ['1', ...Framework.app.puzzle.cells.filter((c) => !c.given).map((c) => c.propGet('normal')).filter(Boolean).map(String)].sort())
+// The digits the puzzle holds now: PLAIN's givens, and what was entered and not restarted away.
+const GIVENS = PLAIN.cells.flat().filter((cell) => cell.value).map((cell) => String(cell.value))
+const held = async (p) => [...GIVENS, ...await p.evaluate(() => Framework.app.puzzle.cells.filter((c) => !c.given).map((c) => c.propGet('normal')).filter(Boolean).map(String))].sort()
 
 describe('Adjustable Grid Labels after SudokuPad starts a puzzle again', { concurrency: false }, () => {
   let context, p, errors
@@ -44,40 +45,12 @@ describe('Adjustable Grid Labels after SudokuPad starts a puzzle again', { concu
     assert.deepEqual(await settle(() => boardTexts(p), there), there, `${why}: the board shows no digit that is not there`)
   }
 
-  it('a Restart after digits and a reload leaves the board with its own digits and every number', async () => {
-    await openPlain()
+  const reloaded = async () => {
     await typeDigits()
     await reloadWith(p, [FILE])
     await p.locator(`#${GROUP_ID} text`).first().waitFor({ state: 'attached' })
-    await restart(p)
-    await assertWhole(expectedLabels({ rows: 9, cols: 9, r1c1: [0, 0] }), 'restart after a reload')
-  })
-
-  it('a Restart with Keep Time does the same', async () => {
-    await openPlain()
-    await typeDigits()
-    await reloadWith(p, [FILE])
-    await p.locator(`#${GROUP_ID} text`).first().waitFor({ state: 'attached' })
-    await p.click('#control-restart')
-    await p.locator('.dialog button').filter({ hasText: /Keep Time/ }).first().click()
-    await p.locator('.dialog').waitFor({ state: 'detached' })
-    await assertWhole(expectedLabels({ rows: 9, cols: 9, r1c1: [0, 0] }), 'restart with keep time')
-  })
-
-  it('a Restart after the numbers changed since the page loaded, with no reload, lays no old number over a new one', async () => {
-    await openPlain()
-    await openMenu(p)
-    await p.locator(`${MENU} [data-act="pick"]`).click()
-    await p.locator(MENU).waitFor({ state: 'detached' })
-    await p.mouse.click(...await gridPoint(p, [1.5, 1.5]))
-    await settle(async () => (await readLabels(p)).top[0], '0')
-    await restart(p)
-    await assertWhole(expectedLabels({ rows: 9, cols: 9, r1c1: [1, 1] }), 'restart after the numbers changed')
-  })
-
-  it('Screenshot with Blank Puzzle ticked, then Close, leaves no copy on a digit', async () => {
-    await openPlain()
-    await typeDigits()
+  }
+  const blankScreenshot = async () => {
     await openSettingsDialog(p)
     const shot = p.locator('.dialog button[name=screenshot]')
     const group = p.locator('.dialog .setting-group').filter({ has: p.locator('button[name=screenshot]') })
@@ -87,6 +60,26 @@ describe('Adjustable Grid Labels after SudokuPad starts a puzzle again', { concu
     await p.locator('#ssoption_blank').check()
     await p.locator('.screenshot-dialog button').filter({ hasText: /^Close$/ }).click()
     await p.locator('.screenshot-dialog').waitFor({ state: 'detached' })
-    await assertWhole(expectedLabels({ rows: 9, cols: 9, r1c1: [0, 0] }), 'blank puzzle screenshot')
-  })
+  }
+  const pickCorner = async () => {
+    await openMenu(p)
+    await p.locator(`${MENU} [data-act="pick"]`).click()
+    await p.locator(MENU).waitFor({ state: 'detached' })
+    await p.mouse.click(...await gridPoint(p, [1.5, 1.5]))
+    await settle(async () => (await readLabels(p)).top[0], '0')
+  }
+
+  for (const { name, r1c1, before, act } of [
+    { name: 'a Restart after digits and a reload', r1c1: [0, 0], before: reloaded, act: () => restart(p) },
+    { name: 'a Restart with Keep Time after digits and a reload', r1c1: [0, 0], before: reloaded, act: () => restart(p, { keepTime: true }) },
+    { name: 'a Restart after the numbers changed since the page loaded, with no reload', r1c1: [1, 1], before: pickCorner, act: () => restart(p) },
+    { name: 'a Screenshot with Blank Puzzle ticked, then Close, after digits and a reload', r1c1: [0, 0], before: reloaded, act: blankScreenshot }
+  ]) {
+    it(`${name}: every number is there and no digit is that is not`, async () => {
+      await openPlain()
+      await before()
+      await act()
+      await assertWhole(expectedLabels({ rows: 9, cols: 9, r1c1 }), name)
+    })
+  }
 })

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Adjustable Grid Labels
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.8.115
+// @version      0.8.116
 // @author       ChinStrap
 // @description  Row and column numbers around the grid. You pick which cell is row 1, column 1, which helps when a puzzle has an outer ring.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/adjustable-grid-labels.html
@@ -1923,7 +1923,7 @@ ${stack}`;
         if (child.id !== GIVENS_LAYER_ID) return boxOf(child);
         const members = (
           /** @type {SVGGraphicsElement[]} */
-          [...child.querySelectorAll("*")].filter((member) => member.tagName !== "g" && !member.parentElement?.closest("text"))
+          [...child.querySelectorAll("*")].filter((member) => member.tagName !== "g" && !member.parentElement?.closest("text") && typeof member.getBBox === "function")
         );
         return members.flatMap((member) => boxOf(member).filter((box) => member.tagName !== "text" || !inGrid(box)));
       })
@@ -2853,7 +2853,7 @@ ${stack}`;
   }
 
   // src/adjustable-grid-labels/adjustable-grid-labels.js
-  var VERSION = "0.8.115";
+  var VERSION = "0.8.116";
   var SCRIPT_ID = "adjustable-grid-labels";
   var pageSkips = {};
   var FEATURES = {

@@ -54,8 +54,7 @@ export function drawnBoxes (svg, { rows, cols }, cellSize) {
   // Not every child is graphics: the filter below drops one with no `getBBox`.
   return /** @type {SVGGraphicsElement[]} */ ([...svg.children]).filter((child) => !skipped.includes(child.id) && typeof child.getBBox === 'function').flatMap((child) => {
     if (child.id !== GIVENS_LAYER_ID) return boxOf(child)
-    // What the layer holds one by one: a group is its members, and a `tspan` is its text.
-    const members = /** @type {SVGGraphicsElement[]} */ ([...child.querySelectorAll('*')]).filter((member) => member.tagName !== 'g' && !member.parentElement?.closest('text'))
+    const members = /** @type {SVGGraphicsElement[]} */ ([...child.querySelectorAll('*')]).filter((member) => member.tagName !== 'g' && !member.parentElement?.closest('text') && typeof member.getBBox === 'function')
     return members.flatMap((member) => boxOf(member).filter((box) => member.tagName !== 'text' || !inGrid(box)))
   })
 }
