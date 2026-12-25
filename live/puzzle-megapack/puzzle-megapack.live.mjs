@@ -5,8 +5,7 @@ import { pickTool } from '../board.mjs'
 import { closeRouted } from '../cache.mjs'
 import { captureConsoleErrors, PICTURE_CONTEXT } from '../page.mjs'
 import { SCRIPTS, seedAutoColorCellsOn } from '../scripts.mjs'
-import { readFileSync } from 'node:fs'
-import { addPage, GM_PREFIX, openFresh, openWith, publishedSource, reloadWith, scriptSource, useBrowser, withGmStorage } from '../session.mjs'
+import { addPage, GM_PREFIX, MEGAPACK, openFresh, openWith, publishedSource, reloadWith, scriptSource, useBrowser, withGmStorage } from '../session.mjs'
 import { IDLE_ATTRIBUTE, NOTE_KEY, PARTS_ATTRIBUTE, RUNNING_ATTRIBUTE } from '../../lib/separate-copy.js'
 import { LOCAL_DATA_KEY as DARK_PAGE_COLOR_KEY } from '../../src/dark-page/page-color.js'
 import { OLD_COPIES_KEY } from '../../src/puzzle-megapack/copies.js'
@@ -16,7 +15,6 @@ import { SWITCHES_KEY } from '../../src/puzzle-megapack/switches.js'
 import { ANSWERED_KEY, CHOSEN_KEY } from '../../src/puzzle-megapack/first-run.js'
 
 const browser = useBrowser()
-const MEGAPACK = { code: readFileSync(new URL('../../puzzle-megapack.user.js', import.meta.url), 'utf8') }
 const MEGAPACK_NAME = "ChinStrap's Puzzle Megapack"
 const DIALOG = '#megapack-dialog'
 // Auto Color Cells keeps the id it had before its rename.

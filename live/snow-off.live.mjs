@@ -1,13 +1,12 @@
 /* global Framework, FeatureSeasonal */
-// SudokuPad's snow is off while any of the scripts runs (`turnSnowOff`, lib/boot.js).
+// SudokuPad's snow is off on a page where one of the scripts runs (`turnSnowOff`, lib/boot.js).
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
 import { middleOf } from './input.mjs'
-import { addScripts, openWith, useBrowser } from './session.mjs'
+import { SWITCHES_KEY } from '../src/puzzle-megapack/switches.js'
+import { addScripts, GM_PREFIX, MEGAPACK, openWith, useBrowser } from './session.mjs'
 
 const browser = useBrowser()
-const MEGAPACK = { code: readFileSync(new URL('../puzzle-megapack.user.js', import.meta.url), 'utf8') }
 const SNOW_BUTTON = '#seasonal-snowtoggle'
 // The mask is drawn as the snow starts, and again 120 ms after a change to the board.
 const QUIET_MS = 1500
@@ -61,10 +60,15 @@ async function placeOfButton () {
   return at
 }
 
+// The Megapack's saved switches; a script on its own reads none.
+const seedTextAnywhereOn = (p) => p.addInitScript(([key, value]) => {
+  if (window.location.hostname === 'sudokupad.app') window.localStorage.setItem(key, value)
+}, [GM_PREFIX + SWITCHES_KEY, JSON.stringify({ 'text-anywhere': true })])
+
 describe('SudokuPad\'s snow with a script on', { concurrency: false }, () => {
-  for (const [file, script] of /** @type {[string, import('./session.mjs').Script][]} */ ([['text-anywhere.user.js', 'text-anywhere.user.js'], ['puzzle-megapack.user.js', MEGAPACK]])) {
-    it(`${file} stops a snow that is on, and takes its button away`, async () => {
-      const { context, p, errors } = await openWith(browser(), [])
+  for (const [name, script] of /** @type {[string, import('./session.mjs').Script][]} */ ([['Text Anywhere', 'text-anywhere.user.js'], ['the Megapack with Text Anywhere on', MEGAPACK]])) {
+    it(`${name} stops a snow that is on, and takes its button away`, async () => {
+      const { context, p, errors } = await openWith(browser(), [], { seed: seedTextAnywhereOn })
       await addSnowButton(p)
       await pressSnowButton(p, await buttonMiddle(p))
       await p.waitForFunction(() => /** @type {any} */ (window).__snowMasks > 0 && Framework.features.seasonal.snow?.fx)
@@ -80,9 +84,9 @@ describe('SudokuPad\'s snow with a script on', { concurrency: false }, () => {
       await context.close()
     })
 
-    it(`${file} hides a snow button that comes after it, and a press where the button would be starts no snow`, async () => {
+    it(`${name} hides a snow button that comes after it, and a press where the button would be starts no snow`, async () => {
       const at = await placeOfButton()
-      const { context, p, errors } = await openWith(browser(), [script])
+      const { context, p, errors } = await openWith(browser(), [script], { seed: seedTextAnywhereOn })
       await addSnowButton(p)
       await pressSnowButton(p, at)
       await enterDigit(p)
@@ -94,4 +98,17 @@ describe('SudokuPad\'s snow with a script on', { concurrency: false }, () => {
       await context.close()
     })
   }
+
+  it('the Megapack with every part off leaves the button and the snow', async () => {
+    const { context, p, errors } = await openWith(browser(), [])
+    await addSnowButton(p)
+    await addScripts(p, [MEGAPACK])
+    await p.locator('.megapack-welcome-bar').waitFor({ state: 'visible' })
+    assert.equal(await p.locator(SNOW_BUTTON).isVisible(), true, 'the snow button is still shown')
+    await pressSnowButton(p, await buttonMiddle(p))
+    await p.waitForFunction(() => /** @type {any} */ (window).__snowMasks > 0)
+    assert.equal(await snowing(p), true)
+    assert.deepEqual(errors, [])
+    await context.close()
+  })
 })

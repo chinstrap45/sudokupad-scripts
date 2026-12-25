@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Adjustable Grid Labels
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.8.117
+// @version      0.8.119
 // @author       ChinStrap
 // @description  Row and column numbers around the grid. You pick which cell is row 1, column 1, which helps when a puzzle has an outer ring.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/adjustable-grid-labels.html
@@ -193,18 +193,22 @@ var __exports = (() => {
   }
   var NO_SNOW_STYLE_ID = "sudokupad-scripts-no-snow";
   function turnSnowOff() {
-    writeStyle(NO_SNOW_STYLE_ID, "#seasonal-snowtoggle { display: none !important; }");
-    Framework.features?.seasonal?.removeSnow?.();
+    try {
+      writeStyle(NO_SNOW_STYLE_ID, "#seasonal-snowtoggle { display: none !important; }");
+      Framework.features?.seasonal?.removeSnow();
+    } catch (error) {
+      console.warn("sudokupad-scripts: snow not turned off because SudokuPad changed:", error);
+    }
   }
-  function onSudokuPad(start) {
-    const startWithoutSnow = () => {
-      turnSnowOff();
+  function onSudokuPad(start, { keepSnow = false } = {}) {
+    const begin = () => {
+      if (!keepSnow) turnSnowOff();
       return start();
     };
     inBrowser(() => {
-      if (typeof Framework !== "undefined") return startWithoutSnow();
+      if (typeof Framework !== "undefined") return begin();
       document.addEventListener("DOMContentLoaded", () => {
-        if (typeof Framework !== "undefined") startWithoutSnow();
+        if (typeof Framework !== "undefined") begin();
       }, { once: true });
     });
   }
@@ -2864,7 +2868,7 @@ ${stack}`;
   }
 
   // src/adjustable-grid-labels/adjustable-grid-labels.js
-  var VERSION = "0.8.117";
+  var VERSION = "0.8.119";
   var SCRIPT_ID = "adjustable-grid-labels";
   var pageSkips = {};
   var FEATURES = {
