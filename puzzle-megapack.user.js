@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         ChinStrap's Puzzle Megapack
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.1.64
+// @version      0.1.65
 // @author       ChinStrap
 // @description  Every ChinStrap script for SudokuPad, Logic Masters and Penpa+ in one install.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/
@@ -13309,7 +13309,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
       if (state.textBox) parts.textBox.showTextBox(map);
       else showHandles(state.drag?.move ? null : selectedBox(map));
       if (!state.drag?.move) showSelection(map);
-      if (state.hoverPoint) showHover();
+      if (state.lastMove) showHover();
     }
     function showReachable(notes, map) {
       for (const { element: element3, note } of notes) {
@@ -13390,7 +13390,9 @@ ${editor} .${prefix}divider { margin-left: 0; }
     const pressedNote = (event) => noteOf(event) ?? noteAt(eventPoint(event), HIT_MARGIN_PX);
     function showHover() {
       const layer = notesLayer();
-      const near = state.hoverPoint && layer.classList.contains(ACTIVE_CLASS) && !state.drag && !state.erasing && !state.resizing ? noteAt(state.hoverPoint, HIT_MARGIN_PX) : null;
+      const { lastMove } = state;
+      const beside = lastMove && layer.classList.contains(ACTIVE_CLASS) && !state.drag && !state.erasing && !state.resizing ? noteAt(eventPoint(lastMove), HIT_MARGIN_PX) : null;
+      const near = beside && !overControl(lastMove) ? beside : null;
       for (const element3 of layer.querySelectorAll(`.${HOVERED_CLASS}`)) if (element3 !== near) element3.classList.remove(HOVERED_CLASS);
       near?.classList.add(HOVERED_CLASS);
     }
@@ -13732,7 +13734,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
       state.textBox.box = { left: left + shift[0], top: top + shift[1], right: right + shift[0], bottom: bottom + shift[1] };
       parts.board.showHandles(state.textBox.box);
       parts.board.showSelection(map);
-      showEdgeCursor(state.hoverPoint);
+      showEdgeCursor(state.lastMove);
     }
     function newNote(point, map) {
       const size = textSizeFor(newNoteWidth(state.look.width, boardSize()));
@@ -13944,8 +13946,8 @@ ${editor} .${prefix}divider { margin-left: 0; }
     }
     const onOpenEdge = (point) => Boolean(state.textBox) && inBox(point, grownBox(state.textBox.box, HIT_MARGIN_PX)) && !inBox(point, state.textBox.box);
     let edgeCursor = false;
-    function showEdgeCursor(point) {
-      const over = Boolean(point) && !state.drag && !state.resizing && onOpenEdge(point);
+    function showEdgeCursor(move) {
+      const over = Boolean(move) && !state.drag && !state.resizing && onOpenEdge(eventPoint(move)) && !overControl(move);
       if (over !== edgeCursor) holdCursor(over ? "move" : null);
       edgeCursor = over;
     }
@@ -14388,7 +14390,8 @@ ${editor} .${prefix}divider { margin-left: 0; }
       // Hidden by the eye. Not saved, so a reload shows them, and not an undo step.
       notesHidden: false,
       // A note within the hit margin of the pointer but not under it shows its hover look from a class, since :hover needs the pointer on the element.
-      hoverPoint: null,
+      // Whether the pointer is over a control is a costly question, so the move is kept and the question asked only where the answer is used.
+      lastMove: null,
       // Set when an Undo or Redo of a mark, or a load of the stack, changed the notes the marks describe. A held Undo key or a replay acts many times a frame, so each act only
       // steps the timeline and a load only asks for a read: the stack is read, and the notes saved and drawn, once in the next frame.
       markShow: null,
@@ -14528,7 +14531,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
       handleToolExit() {
         state.returnTool = null;
         notesLayer().classList.remove(ACTIVE_CLASS);
-        state.hoverPoint = null;
+        state.lastMove = null;
         parts.board.showHover();
         parts.keyHolds.showChrome();
         parts.gestures.endGesture(Framework.app.prevTool === TOOL_NAME);
@@ -14630,13 +14633,13 @@ ${editor} .${prefix}divider { margin-left: 0; }
         window.addEventListener("mousemove", textTool.bind(parts.resize.resizeMove), { capture: true });
         window.addEventListener("mousemove", textTool.bind((event) => {
           parts.keyHolds.showChrome();
-          state.hoverPoint = overControl(event) ? null : eventPoint(event);
-          parts.textBox.showEdgeCursor(parts.board.isHandle(event.target) ? null : state.hoverPoint);
+          state.lastMove = event;
+          parts.textBox.showEdgeCursor(parts.board.isHandle(event.target) ? null : event);
           parts.board.inFrame("hover", parts.board.showHover);
         }), { capture: true });
         window.addEventListener("mouseout", textTool.bind((event) => {
           if (event.relatedTarget) return;
-          state.hoverPoint = null;
+          state.lastMove = null;
           parts.board.inFrame("hover", parts.board.showHover);
         }), { capture: true });
         window.addEventListener("mouseup", textTool.bind((event) => {
@@ -14679,7 +14682,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
   }
 
   // src/text-anywhere/text-anywhere.js
-  var VERSION8 = "0.46.235";
+  var VERSION8 = "0.46.236";
   var pageSkips3 = {};
   var BOARD = { "Framework.getApp": "function", "Framework.app.svgRenderer.getElem": "function", "Framework.app.puzzle": "object", "app.puzzle.on": "function", "app.on": "function" };
   var FEATURES8 = {
@@ -15838,7 +15841,7 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS2}`, halo, options[HALO_STRENGTH])}${halo
   }
 
   // src/puzzle-megapack/puzzle-megapack.js
-  var MEGAPACK_VERSION = "0.1.64";
+  var MEGAPACK_VERSION = "0.1.65";
   var MEGAPACK_NAME = "ChinStrap's Puzzle Megapack";
   var MEGAPACK_ID = "puzzle-megapack";
   setMegapack({ script: MEGAPACK_ID, name: MEGAPACK_NAME, version: MEGAPACK_VERSION });

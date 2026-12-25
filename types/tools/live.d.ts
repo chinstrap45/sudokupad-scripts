@@ -56,6 +56,7 @@ interface Window {
   __keydowns: boolean[]
   __lastNudgeAt: number
   __leakedMousedowns: number
+  __lookups: number
   __maxWritesPerFrame: number
   __menuListener: (event: Event) => void
   __menuLog: boolean[]
