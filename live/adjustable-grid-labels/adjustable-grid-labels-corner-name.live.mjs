@@ -36,12 +36,20 @@ describe('Adjustable Grid Labels\' corner name', { concurrency: false }, () => {
     return { box: { x, y, width, height }, bands, weight: style.fontWeight, fill: style.fill, labelFill: window.getComputedStyle(labels[0]).fill, size: Number.parseFloat(style.fontSize), labelSize: Number.parseFloat(window.getComputedStyle(labels[0]).fontSize), pointer: text.style.pointerEvents }
   }, [NAME, GROUP_ID])
 
-  it('is off by default: the dialog has an unticked box, and a selection draws no name', async () => {
+  it('is off by default, and the dialog previews the name and the highlight on the selection before Save; Cancel puts both back', async () => {
     await openScriptDialog(p, 'Adjustable Grid Labels', DIALOG)
     assert.equal(await p.locator(`${DIALOG} label:has([data-setting="nameSelected"])`).innerText(), 'Name selected cells in the top-left corner')
     assert.equal(await box().isChecked(), false)
     await closeDialogWith(p, 'Cancel', DIALOG)
     await clickCell(p, 2, 3)
+    await p.locator(BAND).first().waitFor({ state: 'attached' })
+    await noName()
+    await openScriptDialog(p, 'Adjustable Grid Labels', DIALOG)
+    await box().check()
+    await nameIs('r3c4')
+    await p.locator(`${DIALOG} [data-setting="highlight"]`).uncheck()
+    await p.locator(BAND).first().waitFor({ state: 'detached' })
+    await closeDialogWith(p, 'Cancel', DIALOG)
     await p.locator(BAND).first().waitFor({ state: 'attached' })
     await noName()
   })

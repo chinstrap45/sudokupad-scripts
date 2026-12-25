@@ -47,14 +47,14 @@ const bandsFollowSelection = async (p, sides) => {
 describe('Adjustable Grid Labels\' selection highlight', { concurrency: false }, () => {
   let context, p, errors
 
-  const start = async (files) => {
-    ;({ context, p, errors } = await openWith(browser(), files, { seed: plantEarlierInstall }))
+  const start = async () => {
+    ;({ context, p, errors } = await openWith(browser(), [FILE], { seed: plantEarlierInstall }))
     await p.locator(LABELS).first().waitFor({ state: 'attached' })
   }
   afterEach(() => closeClean({ context, errors }))
 
   describe('with the script alone', () => {
-    beforeEach(() => start([FILE]))
+    beforeEach(start)
 
     it('with nothing selected there is no band, and moving the mouse over the board tints nothing', async () => {
       assert.deepEqual(await selected(p), [])
@@ -188,7 +188,7 @@ describe('Adjustable Grid Labels\' selection highlight', { concurrency: false },
 
   describe('with the pen tool on and nothing selected', () => {
     beforeEach(async () => {
-      await start([FILE])
+      await start()
       await p.evaluate(() => Framework.setSetting('toolpen', true))
       await pickTool(p, 'pen')
     })
@@ -285,7 +285,7 @@ describe('Adjustable Grid Labels\' selection highlight', { concurrency: false },
   })
 
   describe('with Highlight selected rows and columns turned off in the dialog', () => {
-    beforeEach(() => start([FILE]))
+    beforeEach(start)
 
     const box = () => p.locator(`${DIALOG} [data-setting="highlight"]`)
     const setHighlight = async (on) => {

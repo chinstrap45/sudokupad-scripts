@@ -3,6 +3,7 @@ import { afterEach, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { openPage } from '../page.mjs'
 import { clickCell, gridPoint } from '../board.mjs'
+import { KEPT_PUZZLES } from '../../lib/puzzle-index.js'
 import { installAll, openPuzzleId, puzzleData, puzzleIdFor } from '../puzzles.mjs'
 import { reloadWith, useBrowser } from '../session.mjs'
 import { closeDialogWith, openScriptDialog } from '../settings.mjs'
@@ -61,9 +62,9 @@ describe('Adjustable Grid Labels\' letters and labelled range', { concurrency: f
     await topIs(NUMBERS(-3, 7))
   })
 
-  it('Choose labelled cells… takes two presses, and the rows and columns outside the rectangle get no label on any side', async () => {
+  it('Choose labelled cells… takes two presses in either order, here the last corner first, and the rows and columns outside the rectangle get no label on any side', async () => {
     await open(WIDE, 12)
-    await pickRange([0, 0], [8, 8])
+    await pickRange([8, 8], [0, 0])
     const cut = await topIs(NUMBERS(1, 9))
     const read = await readLabels(p)
     assert.deepEqual([cut, read.bottom, read.left, read.right], [NUMBERS(1, 9), NUMBERS(1, 9), NUMBERS(1, 9), NUMBERS(1, 9)])
@@ -128,10 +129,10 @@ describe('Adjustable Grid Labels\' letters and labelled range', { concurrency: f
     await pickRange([0, 1], [8, 9])
     await topIs(NUMBERS(1, 9))
     const id = await puzzleIdFor(p, WIDE)
-    // This puzzle is the oldest of the 50 kept; the next pick and range saved drop the oldest.
-    await p.evaluate((keys) => {
-      for (const key of keys) Framework.setData(key, [...Framework.getData(key), ...Array.from({ length: 49 }, (_, i) => `other-${i}`)])
-    }, [PICK_INDEX_KEY, RANGE_INDEX_KEY])
+    // This puzzle is the oldest of the KEPT_PUZZLES kept; the next pick and range saved drop the oldest.
+    await p.evaluate(([keys, others]) => {
+      for (const key of keys) Framework.setData(key, [...Framework.getData(key), ...Array.from({ length: others }, (_, i) => `other-${i}`)])
+    }, [[PICK_INDEX_KEY, RANGE_INDEX_KEY], KEPT_PUZZLES - 1])
     await reloadWith(p, [])
     await topIs(NUMBERS(1, 9))
     await openPuzzleId(p, await puzzleIdFor(p, RING))

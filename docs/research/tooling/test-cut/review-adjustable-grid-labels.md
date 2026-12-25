@@ -1,18 +1,27 @@
 # Test review: Adjustable Grid Labels
 
-The first script of the review in #2014, done on 2026-12-24 at `2671ff91`. Chris approved the deletions the same day (#2047), and this note says what was deleted.
+The first script of the review in #2014, done on 2026-12-24 at `2671ff91`. The deletions are approved (Chris, 2026-12-24, #2047),
+and this note says what was deleted.
 
 ## Result
 
 - 54 bugs planted, 50 caught (18 by the unit tests, 32 by the live tests), 4 missed.
 - The 4 misses are real: each changes the board or loses something saved. Two new live tests and one longer one catch them.
-- 54 redundant tests are deleted: 31 unit tests (195 lines, under 1 second) and 23 live tests (262 lines, 31.6 seconds of test time out of about 250). One short live test is added in their place: the open menu closes on a window resize and on lost focus.
-- With the 54 gone, the 54 bugs and the 60 breaks used as proof were planted again. Every one turned at least one remaining test red, so no deleted test came back.
-- Lines are the tests' own, without the blank line after each. Seconds are the sum of each test's own time in one clean run. The live tests run two files at a time, so a run saves about half of that: run in turn on a busy machine, the script's live files took 133 seconds before and 118 after, then 203 before and 183 after.
+- 54 redundant tests are deleted: 31 unit tests (195 lines, under 1 second) and 23 live tests (262 lines, 31.6 seconds of test
+  time out of about 250). One short live test is added in their place: the open menu closes on a window resize and on lost focus.
+- With the 54 gone, the 54 bugs and the 60 breaks used as proof were planted again. Every one turned at least one remaining test
+  red, so no deleted test came back.
+- Lines are the tests' own, without the blank line after each. Seconds are the sum of each test's own time in one clean run. The
+  live tests run two files at a time, so a run saves about half of that: run in turn on a busy machine, the script's live files
+  took 133 seconds before and 118 after, then 203 before and 183 after.
 
 ## How it was done
 
-The list of 53 bugs was written from `site/adjustable-grid-labels.html`, `docs/adjustable-grid-labels.md`, the closed issues and the code before any test was opened. Some test titles had been seen earlier in the trial notes. The Firefox one (B1810) was added afterwards. Each bug was planted alone in `src/`, the script was built, and the unit tests ran. When they stayed green, every live file of the script ran in headless Chromium; B1810 ran in Firefox on the band, refit and reach files. A bug the unit tests caught was not run live.
+The list of 53 bugs was written from `site/adjustable-grid-labels.html`, `docs/adjustable-grid-labels.md`, the closed issues and
+the code before any test was opened. Some test titles had been seen earlier in the trial notes. The Firefox one (B1810) was added
+afterwards. Each bug was planted alone in `src/`, the script was built, and the unit tests ran. When they stayed green, every live
+file of the script ran in headless Chromium; B1810 ran in Firefox on the band, refit and reach files. A bug the unit tests caught
+was not run live.
 
 Ids: P is a promise on a help page, B a past bug by its issue number, S a way of losing or spoiling saved work.
 
@@ -20,7 +29,8 @@ Not planted: #1958 (it changes speed, not what a player sees), and #1660 and #15
 
 ## The bugs planted
 
-"Red" is how many tests failed in the review, before the deletion. The last column names a remaining test that fails for the bug now that the 54 are gone.
+"Red" is how many tests failed in the review, before the deletion. The last column names a remaining test that fails for the bug
+now that the 54 are gone.
 
 | Id | What the player sees | Caught by, in the review | Red | Still caught by |
 |---|---|---|---|---|
@@ -81,7 +91,8 @@ Not planted: #1958 (it changes speed, not what a player sees), and #1660 and #15
 
 ## The four misses
 
-The four also passed four live files outside the folder: settings-copy-paste, settings-shell, attacks-storage and startup. The other top-level live files were not run against them.
+The four also passed four live files outside the folder: settings-copy-paste, settings-shell, attacks-storage and startup. The
+other top-level live files were not run against them.
 
 | Id | What happens | Seen on the page | Test that catches it now |
 |---|---|---|---|
@@ -90,11 +101,15 @@ The four also passed four live files outside the folder: settings-copy-paste, se
 | S6 | Reset r1c1 also forgets the labelled cells | the labels run past the chosen range, 0 to 10 | longer: range file, "each Reset clears only its own row". It reset the range first, so it could not see this |
 | S9 | A paste of one setting resets the others | a saved size of 110% goes back to 60% | new: settings file, "a paste of one setting keeps the others as they were saved" |
 
-Each was red with its bug and green without. The new pick-and-range test writes 49 made-up puzzle names into the two saved lists, in place of opening 49 puzzles.
+Each was red with its bug and green without. The new pick-and-range test writes made-up puzzle names, one fewer than the number
+kept, into the two saved lists, in place of opening 49 puzzles.
 
 ## Deleted unit tests: 31, 195 lines
 
-All were in `test/adjustable-grid-labels.test.js`; the line is where each stood at `2671ff91`. The proof is a bug that turned the test red together with a test that stays; the bugs are listed under "Breaks used as proof". For three tests the proof is "trial": the earlier trial's table of one-token faults (`trial-planted-faults.md`). Taking out all 31 together loses none of the 715 faults the trial's tests caught.
+All were in `test/adjustable-grid-labels.test.js`; the line is where each stood at `2671ff91`. The proof is a bug that turned the
+test red together with a test that stays; the bugs are listed under "Breaks used as proof". For three tests the proof is "trial":
+the earlier trial's table of one-token faults (`trial-planted-faults.md`). Taking out all 31 together loses none of the 715 faults
+the trial's tests caught.
 
 | Line | Lines | Test | What covers it | Proof |
 |---|---|---|---|---|
@@ -153,19 +168,36 @@ All were in `live/adjustable-grid-labels/`, file names without the `adjustable-g
 | settings | a malformed saved setting reads as its default | 9 | 1.4 | the unit test of the same name. The live test stays green with the bug | L15 |
 | settings | the four side keys an older version saved | 7 | 1.2 | unit upgradeSaved; "keeps its look, saved as its own settings" still runs the upgrade on the page | L16 |
 
-The menu-open file was the only real-browser test that a resize or a lost focus closes this script's menu, so the button file keeps one: "the open menu closes on a window resize and on lost focus".
+The menu-open file was the only real-browser test that a resize or a lost focus closes this script's menu, so the button file
+keeps one: "the open menu closes on a window resize and on lost focus".
 
-Also gone, used only by the deleted tests: the menu-open file's helpers and its entry in `live/file-seconds.json`, the selection file's Dark Page group, and unused imports. The script still exports `labelOf` and `fixedNumbers`, which no test imports now; removing them changes the script, so it is left for a later change.
+Also gone, used only by the deleted tests: the menu-open file's helpers and its entry in `live/file-seconds.json`, the selection
+file's Dark Page group, and unused imports. The script no longer exports `labelOf` and `fixedNumbers`, which only those tests
+read.
 
 ## Planted again without the 54
 
-Each of the 54 bugs and 60 breaks was planted alone on the tree without the deleted tests. The unit tests ran first, then the live file most likely to catch it, then every live file of the script. Every one turned a remaining test red on an assertion about that behavior or on a wait for it. B1810 ran in Firefox. L3 (resize) and L4 (lost focus) were run separately in Chromium, and each turned the kept menu test red.
+Each of the 54 bugs and 60 breaks was planted alone on the tree without the deleted tests. The unit tests ran first, then the live
+file most likely to catch it, then every live file of the script. Every one turned a remaining test red on an assertion about that
+behavior or on a wait for it. B1810 ran in Firefox. L3 (resize) and L4 (lost focus) were run separately in Chromium, and each
+turned the kept menu test red.
+
+The review of the deletion (#2047) then found two breaks outside this list that only a deleted test caught. Kept tests now cover
+them:
+
+- labelled cells picked last corner first are saved unsorted, so the choice is lost: "Choose labelled cells… takes two presses in
+  either order" of the range file;
+- the dialog's boxes for the corner name and the highlight show nothing before Save: "is off by default, and the dialog
+  previews..." of the corner-name file.
 
 ## Tests kept that looked redundant
 
-- unit "r1c1For: with no pick, a malformed range", "loadPick: a malformed saved pick", "cellsName with a range: the count" (U29) and "bandRuns: with art past the grid" (U27): each is the only test that catches some fault.
-- unit "migrateSides: a choice already saved stands": the only one that catches the old side keys winning over a saved choice (U12). It should be a row of the upgradeSaved test, since only tests call `migrateSides` by itself.
-- unit "forgetPick: an index entry left with no saved row": the only one that catches U17. It tests `lib/puzzle-index.js` and belongs in `lib/puzzle-index.test.js`.
+- unit "r1c1For: with no pick, a malformed range", "loadPick: a malformed saved pick", "cellsName with a range: the count" (U29)
+  and "bandRuns: with art past the grid" (U27): each is the only test that catches some fault.
+- unit "migrateSides: a choice already saved stands": the only one that catches the old side keys winning over a saved choice
+  (U12). It should be a row of the upgradeSaved test, since only tests call `migrateSides` by itself.
+- unit "forgetPick: an index entry left with no saved row": the only one that catches U17. It tests `lib/puzzle-index.js` and
+  belongs in `lib/puzzle-index.test.js`.
 - unit "the dialog names the highlight" and live "the dialog names it" check the same words. One of the two could still go.
 - live "Restore defaults turns it back on": the only one that catches Restore defaults leaving the highlight off (N2).
 
@@ -183,7 +215,10 @@ Each of the 54 bugs and 60 breaks was planted alone on the tree without the dele
 | sideLabels with letters | 3 |
 | live range: Escape, and a press that is no cell, each end the range pick | 2 |
 
-The unit rows come from the earlier trial's draft, which was written before the deletions. Two live tests are already parameterized and have rows that proved nothing more here: the three "with Dark Page" rows of the refit file (3.5 s; L26 turned all six rows red together), and two of the three rows of "on the ring puzzle, no white outside the grid" in the band file (1.8 s; P26 and P29 also turned rows of the band file's first test red). Still there.
+The unit rows come from the earlier trial's draft, which was written before the deletions. Two live tests are already
+parameterized and have rows that proved nothing more here: the three "with Dark Page" rows of the refit file (3.5 s; L26 turned
+all six rows red together), and two of the three rows of "on the ring puzzle, no white outside the grid" in the band file (1.8 s;
+P26 and P29 also turned rows of the band file's first test red). Still there.
 
 ## Breaks used as proof
 
@@ -250,12 +285,15 @@ The unit rows come from the earlier trial's draft, which was written before the 
 | N6 | a keyboard pick in the menu loses the focus | unit: a redraw hands a focused item's focus to the item in its place, and takes none that was else... |
 | N2 | Restore defaults leaves the highlight off | live: Restore defaults turns it back on, and Cancel leaves it as saved |
 
-L5, L8, L15 and N4 turned only unit tests red: the live tests that seemed to be about them stayed green, and are among the deleted ones. A sixty-first break, L12 (the dialog's preview no longer asks for the selection to be drawn again), turned nothing red before or after the deletion and proves nothing: the labels' own redraw also draws the selection.
+L5, L8, L15 and N4 turned only unit tests red: the live tests that seemed to be about them stayed green, and are among the deleted
+ones. A sixty-first break, L12 (the dialog's preview no longer asks for the selection to be drawn again), turned nothing red
+before or after the deletion and proves nothing: the labels' own redraw also draws the selection.
 
 ## Not checked
 
 - Bugs the unit tests caught were not run against the live tests, except where a break repeats them, or L3 and L4.
 - Live tests ran in Chromium only, except B1810.
-- The button file's tests for a failing menu, install and state (2.0 s) may repeat the look file's; this was not tested, so they stay.
+- The button file's tests for a failing menu, install and state (2.0 s) may repeat the look file's; this was not tested, so they
+  stay.
 - A real SudokuPad, a real Tampermonkey and other browsers.
 - A bug outside this list. 54 bugs, chosen by one reader, are a sample.
