@@ -12,6 +12,7 @@ import { OLD_COPIES_KEY } from '../../src/puzzle-megapack/copies.js'
 import { openScriptDialog, openSettings, dialogButton } from '../settings.mjs'
 import { headerVersion } from '../../userscript-header.js'
 import { SWITCHES_KEY } from '../../src/puzzle-megapack/switches.js'
+import { ANSWERED_KEY } from '../../src/puzzle-megapack/first-run.js'
 
 const browser = useBrowser()
 const MEGAPACK = { code: readFileSync(new URL('../../puzzle-megapack.user.js', import.meta.url), 'utf8') }
@@ -53,10 +54,12 @@ describe('the Puzzle Megapack on SudokuPad', () => {
 
   for (const [name, switches] of [['with no switch saved', null], ['with switches that name no part', []]]) {
     it(`adds only its one settings button when every part is off, ${name}`, () => withPage(switches, async (p, errors) => {
+      // The bar first: the settings dialog that lists the entries hides it. It is the one thing besides the button, and the Megapack's own.
+      await p.locator('.megapack-welcome-bar').waitFor({ state: 'visible', timeout: 5000 })
+      assert.deepEqual(await p.locator('#sudokupad-scripts-notices > *').evaluateAll((bars) => bars.map((bar) => bar.className)), ['megapack-welcome-bar'])
       assert.deepEqual(await entries(p), [MEGAPACK_NAME])
       for (const script of SCRIPTS.filter((s) => s.style)) assert.equal(await p.locator(script.style).count(), 0, `${script.name} left ${script.style}`)
       for (const script of SCRIPTS.filter((s) => s.button)) assert.equal(await p.locator(script.button).count(), 0, `${script.name} left ${script.button}`)
-      assert.equal(await p.locator('#sudokupad-scripts-notices > *').count(), 0, 'a bar is up')
       assert.deepEqual(errors, [])
     }))
   }
@@ -174,12 +177,13 @@ const OLD = (file) => {
 const DARK = SEPARATE('dark-page.user.js')
 const DARK_PAGE = SCRIPTS.find((script) => script.name === 'Dark Page')
 const plant = (p, key, value) => p.addInitScript(([k, v]) => { if (window.localStorage.getItem(k) === null) window.localStorage.setItem(k, v) }, [key, value])
-const loadWith = async (context, scripts, { switches = null, note = null, late = [] } = {}) => {
+const loadWith = async (context, scripts, { switches = null, note = null, late = [], plants = {} } = {}) => {
   const { p, errors } = await addPage(context, late, {
     seed: async (p, errors) => {
       captureConsoleErrors(p, errors)
       if (switches !== null) await plant(p, GM_PREFIX + SWITCHES_KEY, JSON.stringify(Object.fromEntries(switches.map((id) => [id, true]))))
       if (note !== null) await plant(p, NOTE_KEY, JSON.stringify(note))
+      for (const [key, value] of Object.entries(plants)) await plant(p, key, value)
       for (const script of scripts) await p.addInitScript({ content: withGmStorage(script.code) })
     }
   })
@@ -375,7 +379,7 @@ describe('a Logic Masters script installed both ways runs once, and the Megapack
       for (const [index, { scripts, switches }] of loads.entries()) {
         const p = await context.newPage()
         try {
-          await plant(p, GM_PREFIX + SWITCHES_KEY, JSON.stringify(Object.fromEntries(switches.map((id) => [id, true]))))
+          if (switches !== null) await plant(p, GM_PREFIX + SWITCHES_KEY, JSON.stringify(Object.fromEntries(switches.map((id) => [id, true]))))
           for (const script of scripts) await p.addInitScript({ content: withGmStorage(script.code) })
           await p.goto(PORTAL + 'index.php', { waitUntil: 'load' })
           await check(p, index)
@@ -425,5 +429,127 @@ describe('a Logic Masters script installed both ways runs once, and the Megapack
   it('Puzzle History runs once beside the Megapack on Logic Masters', () => loadsOnPortal([{ scripts: [MEGAPACK, HISTORY], switches: ['puzzle-history'] }], async (p) => {
     await p.waitForFunction(() => document.documentElement.hasAttribute('data-separate-idle'))
     assert.deepEqual(await whoRuns(p), { megapack: ['puzzle-history'], copy: [], idle: ['puzzle-history'] })
+  }))
+})
+
+// The first run (#2009, spec #1933): the Megapack switches on the parts that have a separate copy running, once for each site.
+describe('the first run', () => {
+  const WELCOME = '.megapack-welcome-bar'
+  const TEXT_ANYWHERE = SEPARATE('text-anywhere.user.js')
+  const answered = (p) => p.evaluate((key) => JSON.parse(window.localStorage.getItem(key)), GM_PREFIX + ANSWERED_KEY)
+  const bar = async (p) => {
+    await p.locator(WELCOME).waitFor({ state: 'visible', timeout: SETTLE_WAIT_MS * 2 })
+    return p.locator(WELCOME).innerText()
+  }
+
+  it('with no copy it changes nothing but the bar and the button, the bar opens the switches, and it stays on every load until it is answered', () => inLoads([
+    { scripts: [MEGAPACK] },
+    { scripts: [MEGAPACK] },
+    { scripts: [MEGAPACK] }
+  ], async (p, index) => {
+    assert.match(await bar(p), /everything in it is off/)
+    assert.deepEqual((await whoRuns(p)).megapack, [])
+    assert.equal(await savedSwitches(p), null)
+    if (index === 2) {
+      await p.locator(`${WELCOME} [data-act="open-switches"]`).click()
+      await p.locator(DIALOG).waitFor({ state: 'visible' })
+      assert.equal(await p.locator(WELCOME).count(), 0, 'the button takes the bar away')
+      assert.equal(await answered(p), true)
+    }
+  }))
+
+  it('answered by its × it stays away on the next load', () => inLoads([{ scripts: [MEGAPACK] }, { scripts: [MEGAPACK] }], async (p, index) => {
+    if (index === 0) {
+      await bar(p)
+      await p.locator(`${WELCOME} [aria-label="Dismiss"]`).click()
+      assert.equal(await answered(p), true)
+    } else {
+      await p.waitForTimeout(SETTLE_WAIT_MS)
+      assert.equal(await p.locator(WELCOME).count(), 0)
+    }
+  }))
+
+  it('a removed script\'s leftover settings switch nothing on', () => inLoads([{ scripts: [MEGAPACK], plants: { [GM_PREFIX + 'dark-page']: '{"leftover":true}', darkpage: '{"leftover":true}' } }], async (p) => {
+    assert.match(await bar(p), /everything in it is off/)
+    assert.equal(await savedSwitches(p), null)
+  }))
+
+  it('with a copy of some parts, those parts are on after a reload and the copies go idle', () => inLoads([
+    { scripts: [MEGAPACK, DARK, TEXT_ANYWHERE] },
+    { scripts: [MEGAPACK, DARK, TEXT_ANYWHERE] }
+  ], async (p, index) => {
+    if (index === 0) {
+      const text = await bar(p)
+      assert.match(text, /switched on Dark Page and Text Anywhere/)
+      assert.match(text, /can be removed in Tampermonkey/)
+      assert.deepEqual(await savedSwitches(p), { 'dark-page': true, 'text-anywhere': true })
+      assert.equal(await p.locator(`${WELCOME} [data-act="open-switches"]`).count(), 1)
+      assert.deepEqual((await whoRuns(p)).megapack, [], 'every part is off for the load of the first run')
+    } else {
+      await DARK_PAGE.ready(p)
+      await p.waitForTimeout(500)
+      const who = await whoRuns(p)
+      assert.deepEqual(who.megapack, ['dark-page', 'text-anywhere'])
+      assert.deepEqual(who.idle, ['dark-page', 'text-anywhere'])
+      assert.equal(await p.locator(SCRIPTS.find((script) => script.name === 'UI Tweaks').style).count(), 0)
+    }
+  }))
+
+  it('with a copy of every part, every part is on', () => inLoads([{ scripts: [MEGAPACK, ...SCRIPTS.map((script) => SEPARATE(script.file))] }], async (p) => {
+    await bar(p)
+    assert.deepEqual(Object.keys(await savedSwitches(p)).sort(), [...ALL].sort())
+  }))
+
+  it('a part switched off after the first run stays off with its copy still installed', () => inLoads([
+    { scripts: [MEGAPACK, DARK] },
+    { scripts: [MEGAPACK, DARK] },
+    { scripts: [MEGAPACK, DARK] }
+  ], async (p, index) => {
+    if (index === 0) {
+      await bar(p)
+    } else if (index === 1) {
+      await DARK_PAGE.ready(p)
+      await openScriptDialog(p, MEGAPACK_NAME, DIALOG)
+      await p.locator(`${DIALOG} input[data-part="dark-page"]`).uncheck()
+      await dialogButton(p, 'Save').click()
+      assert.deepEqual(await savedSwitches(p), {})
+    } else {
+      await DARK_PAGE.ready(p)
+      await p.waitForTimeout(SETTLE_WAIT_MS)
+      assert.deepEqual(await savedSwitches(p), {}, 'the look did not switch it on again')
+      assert.deepEqual((await whoRuns(p)).copy, ['dark-page'], 'its copy runs')
+    }
+  }))
+})
+
+describe('the first run on Logic Masters', () => {
+  const PAGE = { contentType: 'text/html; charset=utf-8', body: '<!doctype html><meta charset="utf-8"><body><div><a href="/Raetselportal/Raetsel/zeigen.php?id=1">One</a></div></body>' }
+  const LIST_TOOLS = SEPARATE('logic-masters-list-tools.user.js')
+  const visit = async (scripts, seeded, check) => {
+    const context = await browser().newContext(PICTURE_CONTEXT)
+    try {
+      await context.route('**/*', (route) => route.request().url().startsWith(PORTAL) ? route.fulfill(PAGE) : route.abort())
+      const p = await context.newPage()
+      if (seeded) await plant(p, GM_PREFIX + SWITCHES_KEY, JSON.stringify({ 'dark-page': true }))
+      for (const script of scripts) await p.addInitScript({ content: withGmStorage(script.code) })
+      await p.goto(PORTAL + 'index.php', { waitUntil: 'load' })
+      await p.locator('.megapack-welcome-bar').waitFor({ state: 'visible', timeout: SETTLE_WAIT_MS * 2 })
+      await check(p)
+    } finally {
+      await context.close()
+    }
+  }
+
+  it('finds a copy there on the first visit though the switches are already saved, and the bar says where the switches are', () => visit([MEGAPACK, LIST_TOOLS], true, async (p) => {
+    const text = await p.locator('.megapack-welcome-bar').innerText()
+    assert.match(text, /switched on Logic Masters List Tools/)
+    assert.match(text, /SudokuPad's settings/)
+    assert.equal(await p.locator('.megapack-welcome-bar [data-act="open-sudokupad"]').count(), 1)
+    assert.deepEqual(await savedSwitches(p), { 'dark-page': true, 'logic-masters-list-tools': true })
+  }))
+
+  it('with no copy the bar links to SudokuPad and nothing is switched on', () => visit([MEGAPACK], false, async (p) => {
+    assert.match(await p.locator('.megapack-welcome-bar').innerText(), /SudokuPad's settings/)
+    assert.equal(await savedSwitches(p), null)
   }))
 })

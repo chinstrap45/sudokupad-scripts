@@ -159,3 +159,31 @@ test('an older separate copy is found by more entries or controls than the Megap
   // A part with no way to look says nothing.
   assert.ok(!look([], [], []).checked.includes('puzzle-history'))
 })
+
+test('the look at a site is due once: on SudokuPad only while no switch is saved, on Logic Masters whatever the switches say', () => {
+  const { lookDue } = require('../src/puzzle-megapack/first-run.js')
+  assert.equal(lookDue('sudokupad', null, {}), true)
+  assert.equal(lookDue('sudokupad', null, { sudokupad: true }), false, 'made once')
+  assert.equal(lookDue('sudokupad', {}, {}), false, 'a solver\'s own Save is never switched over by the look')
+  assert.equal(lookDue('sudokupad', { 'dark-page': true }, {}), false)
+  assert.equal(lookDue('logic-masters', { 'dark-page': true }, { sudokupad: true }), true, 'the first visit to Logic Masters')
+  assert.equal(lookDue('logic-masters', null, { 'logic-masters': true }), false)
+  assert.equal(lookDue('penpa', null, {}), false, 'Penpa+ Redirect gets no look')
+})
+
+test('after a look the parts that were on and the parts with a copy are on, and a part off before stays off unless it has a copy', () => {
+  const { switchesAfterLook } = require('../src/puzzle-megapack/first-run.js')
+  const ids = ['a', 'b', 'c']
+  assert.deepEqual(switchesAfterLook(ids, null, ['c', 'a']), { a: true, c: true })
+  assert.deepEqual(switchesAfterLook(ids, { b: true }, ['a']), { a: true, b: true })
+  assert.deepEqual(switchesAfterLook(ids, null, []), {})
+})
+
+test('the bar says what the look did, and from Logic Masters where the switches are', () => {
+  const { emptyText, foundText } = require('../src/puzzle-megapack/first-run.js')
+  assert.match(foundText('sudokupad', ['Dark Page', 'UI Tweaks']), /switched on Dark Page and UI Tweaks, which you have as separate scripts.*can be removed in Tampermonkey/)
+  assert.doesNotMatch(foundText('sudokupad', ['Dark Page']), /SudokuPad's settings/)
+  assert.match(foundText('logic-masters', ['Dark Page']), /SudokuPad's settings/)
+  assert.match(emptyText('logic-masters'), /SudokuPad's settings/)
+  assert.doesNotMatch(emptyText('sudokupad'), /SudokuPad's settings/)
+})

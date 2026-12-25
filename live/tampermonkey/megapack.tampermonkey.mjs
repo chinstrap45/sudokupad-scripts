@@ -233,3 +233,45 @@ describe('the Megapack beside a separate copy, in Tampermonkey', { concurrency: 
     })
   }
 })
+
+// The first run (#2009, spec #1933): the Megapack installed over a separate Dark Page switches that part on, and it holds over a reload. A Tampermonkey of its own, since the switches are saved.
+describe('the Megapack\'s first run beside a separate copy, in Tampermonkey', { concurrency: false }, () => {
+  const COPY = 'dark-page.user.js'
+  const dark = SCRIPTS.find((script) => script.name === 'Dark Page')
+  let tm, served
+
+  before(async () => {
+    tm = await launchTampermonkey()
+    served = await serveFiles({ [FILE]: marked(SOURCE), [COPY]: readFileSync(new URL(`../../${COPY}`, import.meta.url), 'utf8') })
+    for (const file of [COPY, FILE]) assert.equal(await installScript(tm, served.url + file), 'Install')
+  })
+  after(async () => {
+    await served?.close()
+    await tm?.close()
+  })
+
+  it('switches the part on, says so in its bar, and the copy goes idle on the next load', async () => {
+    const first = await newPage(tm.context)
+    try {
+      await gotoPuzzle(first.p)
+      await startPuzzle(first.p)
+      await first.p.waitForFunction(() => window.__ran?.includes('megapack'), null, { timeout: RUN_MS })
+      const bar = first.p.locator('.megapack-welcome-bar')
+      await bar.waitFor({ state: 'visible', timeout: RUN_MS })
+      assert.match(await bar.innerText(), /switched on Dark Page/)
+    } finally {
+      await first.p.close()
+    }
+    const { p, errors } = await newPage(tm.context)
+    try {
+      await gotoPuzzle(p)
+      await startPuzzle(p)
+      await dark.ready(p)
+      assert.equal(await p.evaluate(() => document.documentElement.getAttribute('data-megapack-parts')), 'dark-page')
+      assert.equal(await p.evaluate(() => document.documentElement.getAttribute('data-separate-idle')), 'dark-page')
+      assert.deepEqual(errors, [])
+    } finally {
+      await p.close()
+    }
+  })
+})
