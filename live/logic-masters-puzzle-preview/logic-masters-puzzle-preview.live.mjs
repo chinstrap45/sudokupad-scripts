@@ -342,10 +342,11 @@ describe('Logic Masters Puzzle Preview', { timeout: 480000 }, () => {
     assert.equal(hits.maxInFlight, 1)
     const gaps = hits.log.slice(1).map((e, i) => e.start - hits.log[i].end)
     assert.ok(Math.min(...gaps) >= REQUEST_GAP_MS - CLOCK_SLACK_MS, `gaps ${gaps}`)
+    assert.deepEqual(hits.pages, [...new Set(hits.pages)], 'no puzzle page is asked twice') // the same requests as before, only in another order
   })
 
-  for (const [what, answer, option] of /** @type {[string, string | number, 'failPages' | 'failImages' | 'hangPages'][]} */ ([
-    ['a dropped connection', 'drop', 'failPages'], ['a timeout', 'hang', 'hangPages'], ['a 500', 500, 'failPages'], ['a 502', 502, 'failPages'],
+  for (const [what, answer, option] of /** @type {[string, string | number | null, 'failPages' | 'failImages' | 'hangPages'][]} */ ([
+    ['a dropped connection', 'drop', 'failPages'], ['a timeout', null, 'hangPages'], ['a 500', 500, 'failPages'], ['a 502', 502, 'failPages'],
     ['a dropped picture', 'drop', 'failImages'], ['a 500 on the picture', 500, 'failImages']
   ])) {
     it(`${what} shows Failed – retry, not No preview, and a click then shows the picture`, async () => {

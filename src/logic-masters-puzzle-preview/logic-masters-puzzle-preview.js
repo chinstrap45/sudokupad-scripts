@@ -137,7 +137,6 @@ function watch (root) {
     if (!isPuzzleLink(link)) continue
     const preview = insertPreview(link)
     if (!preview) continue
-    // How near the link is is asked again each time a request is taken (queue.js), as the page scrolls.
     showPreview(link, preview, { rank: linksSeen++, clicked: false, near: () => isNearScreen(link) })
   }
 }
