@@ -47,6 +47,16 @@ Opening a puzzle with saved progress runs `loadProgress`, which replays every sa
 check, which gives the final errors and conflict marks. The wrapper reads the switch at each call. It is the `fastReopen` guard feature, a late one (internals `Framework.features.conflictchecker.checkConflicts` and
 `Framework.app.puzzle`); when it fails, `wrap` runs the stock check and the feature is off. `Framework`, `Checker` and `PuzzleTools` are read by name, never off `window`.
 
+**Quick checks** (the `quickChecks` guard feature, late; internals `Checker.check`, `checkPencilmarks`, `checkCellConflicts`, `getPuzzleInfo`, `GetCellGroups`, `PuzzleTools.seenCageCells`,
+`Framework.getSetting` and `Framework.app.puzzle`'s `isCompleted`, `hasSolution` and `getMinMaxRC`). `Checker.check` works out every cell's seen cells from scratch on each call, 40 ms on the Quilt, and runs after every action
+(`App.check({ checkConflicts: true })`, features `pencilmarks` and `cellconflicts`). `quick-checks.js` wraps `Checker.check`: for that call and no other (a call with `cages`, `cells` or `solution` is SudokuPad's, so the full check a
+solver asks for stays whole) it keeps one list of seen cells per cell and runs SudokuPad's own `checkPencilmarks` and `checkCellConflicts` over them, in SudokuPad's order. The lists are made again when the puzzle (`currentPuzzle`),
+its cells, SudokuPad's puzzle info (`Checker.PuzzleInfo_currentPuzzleInfo`, which `Checker.clearPuzzleInfo` drops when the Conflict Checker setting changes), the setting (On or Classic Sudoku) or any cell's fog (`hideclue`) changes. A call from
+another puzzle object, or with nothing loaded, is SudokuPad's.
+It also wraps `app.puzzle.isCompleted`, which runs after every digit, clear, undo and redo: on a puzzle with a solution it compares each cell's digit with the solution, for the cells `Checker.check` goes over and with its test of one cell
+(`?` matches anything, a missing digit is `.`), where SudokuPad's own works out every cell's seen cells it does not use (23 ms on the Quilt). A puzzle with no solution keeps SudokuPad's. The wrappers read the switch at each call; when the feature fails, `wrap` runs
+SudokuPad's own and the feature is off. `test/large-puzzle-tools.test.js` and `live/large-puzzle-tools/large-puzzle-tools-quick-checks.live.mjs` compare the errors with SudokuPad's on random boards.
+
 The switch is **Speed fixes**, key `LargePuzzleTools_speedFixes`, on at first. It is one switch for this and the speed fixes of the later parts of spec #1929. A script that loads after the progress did cannot skip anything for that load; it skips from the next one on (a restart, a reload).
 
 ## The dialog
