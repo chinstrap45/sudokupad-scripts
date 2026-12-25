@@ -1,4 +1,3 @@
-import { isSelectionEntry } from '../../lib/replay-entries.js'
 import { groupKeys, keyOfDigitMap, sharedKey } from './groups.js'
 
 /** @typedef {import('./types.js').Group} Group */
@@ -41,10 +40,6 @@ export const entrySignature = (cell) => JSON.stringify([cell.value, [...cell.cen
  * @param {unknown[]} after
  */
 export const changedIndices = (before, after) => before.flatMap((sig, i) => (sig === after[i] ? [] : [i]))
-
-// An unplayed puzzle's replay holds these alone: selections, the Undos and Redos of them, and the wait a Restart with Keep Time logs.
-/** @param {string} entry */
-export const isNoMove = (entry) => isSelectionEntry(entry) || /^(ud|rd|wt)(?![a-z])/.test(entry)
 
 /** @param {string} entry */
 const isUndoOrRedoEntry = (entry) => /^(ud|rd)(?![a-z])/.test(entry)

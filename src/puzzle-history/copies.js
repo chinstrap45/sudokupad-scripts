@@ -1,6 +1,6 @@
 /* global Replay */
 import { CHANGES_PREFIX, INDEX_KEY, NOTES_PREFIX } from '../../lib/note-keys.js'
-import { isSelectionEntry } from '../../lib/replay-entries.js'
+import { isNoMove, isSelectionEntry, isWaitEntry } from '../../lib/replay-entries.js'
 import { puzzleKey, isKeptSlot } from '../../lib/store.js'
 
 const PROGRESS_PREFIX = 'progress_'
@@ -37,15 +37,20 @@ export function savedTime (text) {
  * @param {unknown} replay
  * @returns {string[] | null}
  */
-function moveActions (replay) {
-  if (Array.isArray(replay)) return replay.filter((action) => !isSelectionEntry(String(action)) && !/^wt(?![a-z])/.test(String(action)))
+function replayActions (replay) {
+  if (Array.isArray(replay)) return replay.map(String)
   if (typeof replay !== 'string' || typeof Replay === 'undefined') return null
   try {
     const { actions } = Replay.decode(replay)
-    return Array.isArray(actions) ? moveActions(actions) : null
+    return Array.isArray(actions) ? actions.map(String) : null
   } catch {
     return null
   }
+}
+
+/** @param {unknown} replay */
+function moveActions (replay) {
+  return replayActions(replay)?.filter((action) => !isSelectionEntry(action) && !isWaitEntry(action)) ?? null
 }
 
 // A saved progress without its `time`, which SudokuPad stamps afresh on every save. Null for a text that is not JSON.
@@ -71,16 +76,10 @@ export function savedMoves (text) {
   return JSON.stringify(actions ? { ...moves, replay: actions } : moves)
 }
 
-// True when a saved progress's replay can be read and holds no move: SudokuPad saves a board a click or an Escape has touched, and it is not a puzzle played.
+// True when a saved progress's replay can be read and holds nothing but selections, their Undos and waits: SudokuPad saves a board a click or an
+// Escape has touched, and it is not a puzzle played.
 /** @param {string} text */
-function hasNoMoves (text) {
-  try {
-    const actions = moveActions(JSON.parse(text).replay)
-    return actions !== null && actions.length === 0
-  } catch {
-    return false
-  }
-}
+const hasNoMoves = (text) => replayActions(JSON.parse(text).replay)?.every(isNoMove) ?? false
 
 // A 32-bit hash of a text, for the short marks of a replay and of moves.
 /** @param {string} text */
@@ -146,8 +145,8 @@ export function nextCopy (key, text, held, now, removal) {
 }
 
 // What a restore writes to localStorage: the saved progress, over whatever a move made while the offer was up has saved, notes that are
-// missing, and the index with the copy's puzzles added. Notes written since the copy are never replaced, unless the offer was made over an
-// older saved progress (`replaceNotes`): the notes of a copy loaded from a file are those of the progress it brings.
+// missing, and the index with the copy's puzzles added. Notes written since the copy are never replaced, unless the offer was made over a
+// saved progress SudokuPad holds (`replaceNotes`): the notes of a copy loaded from a file are those of the progress it brings.
 /**
  * @param {[string, Copy][]} copies
  * @param {(key: string) => string | null} read the saved value now

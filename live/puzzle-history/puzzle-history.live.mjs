@@ -729,7 +729,8 @@ describe('Puzzle History', { concurrency: 3 }, () => {
   }
   /** @type {Record<string, (p: Page) => Promise<unknown>>} */
   const answers = {
-    'a clicked cell': (p) => clickCell(p, 5, 5),
+    // Three clicks: SudokuPad drops the last action of a replay of selections alone, and saves a replay of two.
+    'a clicked cell': async (p) => { for (const col of [5, 6, 7]) await clickCell(p, 5, col) },
     'a digit': (p) => typeDigitKept(p, 3, 3, '7'),
     'a digit and Undo': async (p) => { await typeDigitKept(p, 3, 3, '7'); await p.keyboard.press('Control+z') }
   }
@@ -1329,7 +1330,8 @@ describe('Puzzle History: removing', { concurrency: 3 }, () => {
   it('a puzzle only clicked in is not listed and shows no bar on later visits, and a digit typed after the clicks is backed up (#2040)', () => withPage(async ({ p, open }) => {
     for (let visit = 0; visit < 3; visit++) {
       await open('first')
-      if (visit < 2) await clickCell(p, 5, 5)
+      // SudokuPad drops the last action of a replay of selections alone, so three clicks leave two entries, which it saves.
+      if (visit < 2) for (const col of [5, 6, 7]) await clickCell(p, 5, col)
       // The offer is made as the script starts: a "nothing happened" window.
       await p.waitForTimeout(500)
       assert.equal(await p.locator(BAR).count(), 0)

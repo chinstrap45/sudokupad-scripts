@@ -27,7 +27,7 @@ export function offerRestore (guard, { held }) {
     }
     const key = progressKey(puzzleId)
     const progress = backupOf(key)
-    // A copy loaded from a file is offered over the saved progress SudokuPad holds, until the offer is answered.
+    // A copy whose bar has not been answered (marked below, or by a file load) is offered over the saved progress SudokuPad holds, until it is answered.
     const loaded = progress !== undefined && pendingTime(puzzleId) === progress.time
     const over = savedText(key) !== null
     if (!progress || (over && !loaded) || (!loaded && progress.time <= dismissedTime(key))) return
