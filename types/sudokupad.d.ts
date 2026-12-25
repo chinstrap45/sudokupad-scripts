@@ -58,6 +58,9 @@ declare const Replay: any
 declare const PuzzleTools: any
 declare const SvgRenderer: any
 
+// SudokuPad's conflict checker: the live test of Large Puzzle Tools' Speed fixes counts its full checks.
+declare const Checker: any
+
 // SudokuPad's pen and letter tools, which pen-tool-extras and ui-tweaks reach.
 declare const ToolPen: { tool: any }
 declare const ToolLetter: { tool: any }
