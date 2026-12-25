@@ -246,10 +246,7 @@ export function runPage (guard, script) {
       }
     }))
     const refitSoon = makeTrailing(fitPage, RESIZE_MS)
-    window.addEventListener('resize', () => {
-      barKept = false
-      refitSoon()
-    })
+    window.addEventListener('resize', refitSoon)
     rulesRefit.run(() => { textWatch = new window.MutationObserver(refitSoon) })
     fitPage()
   }

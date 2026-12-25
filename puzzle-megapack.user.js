@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         ChinStrap's Puzzle Megapack
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.1.62
+// @version      0.1.63
 // @author       ChinStrap
 // @description  Every ChinStrap script for SudokuPad, Logic Masters and Penpa+ in one install.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/
@@ -5738,10 +5738,7 @@ ${stack}`;
         }
       }));
       const refitSoon = makeTrailing(fitPage, RESIZE_MS);
-      window.addEventListener("resize", () => {
-        barKept = false;
-        refitSoon();
-      });
+      window.addEventListener("resize", refitSoon);
       rulesRefit.run(() => {
         textWatch = new window.MutationObserver(refitSoon);
       });
@@ -5751,7 +5748,7 @@ ${stack}`;
   }
 
   // src/auto-rules-resizer/auto-rules-resizer.js
-  var VERSION3 = "0.7.157";
+  var VERSION3 = "0.7.158";
   var SCRIPT_ID3 = "auto-rules-resizer";
   var SCRIPT_NAME3 = "Auto Rules Resizer";
   var FEATURES3 = {
@@ -15795,7 +15792,7 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS2}`, halo, options[HALO_STRENGTH])}${halo
   }
 
   // src/puzzle-megapack/puzzle-megapack.js
-  var MEGAPACK_VERSION = "0.1.62";
+  var MEGAPACK_VERSION = "0.1.63";
   var MEGAPACK_NAME = "ChinStrap's Puzzle Megapack";
   var MEGAPACK_ID = "puzzle-megapack";
   setMegapack({ script: MEGAPACK_ID, name: MEGAPACK_NAME, version: MEGAPACK_VERSION });
