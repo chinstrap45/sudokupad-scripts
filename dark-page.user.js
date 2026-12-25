@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Dark Page
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.7.121
+// @version      0.7.123
 // @author       ChinStrap
 // @description  Makes the page around the puzzle black, or any color you pick. The board keeps its colors, unlike in SudokuPad's dark mode.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/dark-page.html
@@ -79,6 +79,11 @@ var __exports = (() => {
       if (document.readyState !== "loading") return start();
       document.addEventListener("DOMContentLoaded", () => start(), { once: true });
     });
+  }
+  var keptStarts = null;
+  function launch(id, start) {
+    if (keptStarts === null) start();
+    else keptStarts.set(id, start);
   }
 
   // lib/sudokupad.js
@@ -1310,7 +1315,7 @@ ${stack}`;
   }
 
   // src/dark-page/dark-page.js
-  var VERSION = "0.7.121";
+  var VERSION = "0.7.123";
   var SCRIPT_ID = "dark-page";
   var SCRIPT_NAME = "Dark Page";
   var FEATURES = {
@@ -1328,7 +1333,7 @@ ${stack}`;
     }
   };
   var scriptGuard = createGuard({ script: SCRIPT_ID, name: SCRIPT_NAME, version: VERSION, features: FEATURES });
-  inBrowser(() => runPage(scriptGuard, { name: SCRIPT_NAME, version: VERSION }));
+  launch(SCRIPT_ID, () => inBrowser(() => runPage(scriptGuard, { name: SCRIPT_NAME, version: VERSION })));
   return __toCommonJS(dark_page_exports);
 })();
 

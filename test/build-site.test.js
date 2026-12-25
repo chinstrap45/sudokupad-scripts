@@ -6,7 +6,7 @@ const fs = require('node:fs')
 const os = require('node:os')
 const path = require('node:path')
 
-const { publishedScriptFiles, scriptFiles, scriptName, DEV_SCRIPTS } = require('../script-registry.js')
+const { publishedScriptFiles, partFiles, scriptFiles, scriptName, DEV_SCRIPTS } = require('../script-registry.js')
 const { TAG_LENGTH } = require('../site-pages.js')
 const { redirectOf } = require('./redirect-of.js')
 
@@ -359,7 +359,13 @@ test("the repo's own tree, as both checkouts, builds a dev copy of every publish
     assert.match(copy, /^\/\/ @name .* \(dev\)$/m, file)
     for (const field of ['updateURL', 'downloadURL']) assert.match(copy, new RegExp(`^// @${field} +${DEV_PAGES}${file}$`, 'm'), file)
     if (scriptFiles().includes(file)) assert.match(copy, /^ *(?:const|var) SCRIPT_NAME = ['"].* \(dev\)['"];?$/m, file)
+    if (!partFiles().includes(file)) assert.match(copy, /^ *(?:const|var) MEGAPACK_NAME = ['"].* \(dev\)['"];?$/m, file)
     assert.deepEqual(kept(copy), kept(source), file)
+    // No page names the Megapack yet (the site ticket of #1933 adds it), so the stream rig installs nothing of it from the dev homepage.
+    if (!partFiles().includes(file)) {
+      assert.ok(!read('dev/index.html').includes(file), `the dev homepage names ${file}`)
+      continue
+    }
     assert.ok(read('dev/index.html').includes(`<link rel="alternate" href="${file}">`), `the dev homepage has no <link> for ${file}`)
     assert.equal(read('index.html').includes(`${MAIN}${file}"`), !DEV_SCRIPTS.includes(file), `the prod homepage and ${file}`)
   }

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Logic Masters Puzzle Preview
 // @namespace    http://tampermonkey.net/
-// @version      1.5.10
+// @version      1.5.12
 // @description  Shows a small picture of each puzzle's grid on Logic Masters portal pages.
 // @author       juggler (first version); caching and request limits by ChinStrap
 // @match        https://logic-masters.de/Raetselportal/*
@@ -53,6 +53,11 @@ var __exports = (() => {
       if (document.readyState !== "loading") return start();
       document.addEventListener("DOMContentLoaded", () => start(), { once: true });
     });
+  }
+  var keptStarts = null;
+  function launch(id, start) {
+    if (keptStarts === null) start();
+    else keptStarts.set(id, start);
   }
 
   // src/logic-masters-puzzle-preview/queue.js
@@ -347,7 +352,7 @@ var __exports = (() => {
     }).observe(document.body, { childList: true, subtree: true });
     setTimeout(pruneImages, PRUNE_DELAY_MS);
   }
-  onDocumentReady(init);
+  launch("logic-masters-puzzle-preview", () => onDocumentReady(init));
   return __toCommonJS(logic_masters_puzzle_preview_exports);
 })();
 

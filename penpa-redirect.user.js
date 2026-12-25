@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Penpa+ Redirect
 // @namespace    https://github.com/chinstrap45/penpa-edit
-// @version      1.6.1
+// @version      1.6.3
 // @author       ChinStrap
 // @description  Opens every Penpa+ link on the chinstrap45 fork, with the same query and # data; a solve link opens on its solve page, and a link the fork's Penpa+ button marked stays on Penpa+'s site.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/penpa-redirect.html
@@ -22,6 +22,11 @@ var __exports = (() => {
   function inBrowser(start) {
     if (typeof document !== "undefined") start();
   }
+  var keptStarts = null;
+  function launch(id, start) {
+    if (keptStarts === null) start();
+    else keptStarts.set(id, start);
+  }
 
   // src/penpa-redirect/penpa-redirect.js
   var FORK_URL = "https://chinstrap45.github.io/penpa-edit/";
@@ -37,10 +42,10 @@ var __exports = (() => {
     if (parts.includes("ui=penpa")) return null;
     return TARGET_URL + (parts.includes("m=solve") ? "solve.html" + data : tail);
   }
-  inBrowser(() => {
+  launch("penpa-redirect", () => inBrowser(() => {
     const target = targetOf(location.href);
     if (target) location.replace(target);
-  });
+  }));
 })();
 
 if (typeof module !== 'undefined' && module.exports) Object.assign(module.exports, __exports)

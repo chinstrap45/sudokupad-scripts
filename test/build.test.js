@@ -5,7 +5,7 @@ const fs = require('node:fs')
 const os = require('node:os')
 const path = require('node:path')
 const { render, build, problemWith, RUN } = require('../build.js')
-const { SOURCE_FOLDERS, HANDOVERS, OTHER_SITE_SCRIPTS, publishedScriptFiles, entryOf } = require('../script-registry.js')
+const { SOURCE_FOLDERS, HANDOVERS, OTHER_SITE_SCRIPTS, COMBINED_SCRIPTS, publishedScriptFiles, entryOf, versionConstant } = require('../script-registry.js')
 const { headerVersion, VERSION_LINE } = require('../userscript-header.js')
 
 const ROOT = path.join(__dirname, '..')
@@ -31,17 +31,18 @@ function copyOf (file) {
 
 for (const [file, folder] of MOVED) {
   test(`${file} is what ${folder}/ builds: ${RUN} when it is not`, async () => {
-    assert.equal(problemWith(await render(folder), fs.readFileSync(path.join(ROOT, file), 'utf8')), null)
+    assert.equal(problemWith(await render(folder), fs.readFileSync(path.join(ROOT, file), 'utf8'), versionConstant(file)), null)
   })
 
   test(`${file} starts with its header, is not minified, and keeps the version its header and VERSION share`, () => {
     const text = fs.readFileSync(path.join(ROOT, file), 'utf8')
     assert.ok(text.startsWith('// ==UserScript==\n'), 'the header is first')
     assert.ok(text.includes(`\n  // ${folder}/`), 'esbuild names each module in a comment, which a minified build drops')
-    if (!OTHER_SITE_SCRIPTS.includes(file)) assert.ok(text.includes(`VERSION = "${headerVersion(text)}"`), 'const VERSION equals @version')
+    if (!OTHER_SITE_SCRIPTS.includes(file)) assert.ok(text.includes(`${versionConstant(file)} = "${headerVersion(text)}"`), 'const VERSION equals @version')
   })
 
-  test(`${file} keeps the names of ${folder}/ and lib/: esbuild renamed none to a name with a number after it`, () => {
+  // The Megapack's bundle holds every part, whose names collide by design.
+  test(`${file} keeps the names of ${folder}/ and lib/: esbuild renamed none to a name with a number after it`, { skip: COMBINED_SCRIPTS.includes(file) && 'it holds every part' }, () => {
     assert.deepEqual(collisionNames(fs.readFileSync(path.join(ROOT, file), 'utf8'), folder), [])
   })
 

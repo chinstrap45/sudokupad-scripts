@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Logic Masters List Tools
 // @namespace    http://tampermonkey.net/
-// @version      1.1.9
+// @version      1.1.11
 // @description  Opens a random puzzle you have not solved from a Logic Masters list you choose, and takes solved puzzles off your observation list.
 // @author       ChinStrap
 // @match        https://logic-masters.de/Raetselportal/*
@@ -66,6 +66,11 @@ var __exports = (() => {
       if (document.readyState !== "loading") return start();
       document.addEventListener("DOMContentLoaded", () => start(), { once: true });
     });
+  }
+  var keptStarts = null;
+  function launch(id, start) {
+    if (keptStarts === null) start();
+    else keptStarts.set(id, start);
   }
 
   // lib/basics.js
@@ -641,7 +646,7 @@ var __exports = (() => {
     if (puzzle) addPuzzleButtons(corner, puzzle.opened, puzzle.id);
     addSearchRandom();
   }
-  onDocumentReady(init);
+  launch("logic-masters-list-tools", () => onDocumentReady(init));
   return __toCommonJS(logic_masters_list_tools_exports);
 })();
 

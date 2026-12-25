@@ -10,7 +10,7 @@ const ROOT = path.join(__dirname, '..')
 const modulesOf = (folder) => fs.readdirSync(path.join(ROOT, folder)).filter((f) => f.endsWith('.js')).map((f) => `${folder}/${f}`)
 const read = (file) => fs.readFileSync(path.join(ROOT, file), 'utf8')
 const folders = Object.values(SOURCE_FOLDERS)
-const BOOT_WAITS = new Set(['onSudokuPad', 'onDocumentReady', 'inBrowser'])
+const BOOT_WAITS = new Set(['onSudokuPad', 'onDocumentReady', 'inBrowser', 'launch'])
 
 /** @param {string} file @param {'module' | 'script'} [sourceType] */
 const astOf = (file, sourceType = 'module') => parse(read(file), { ecmaVersion: 'latest', sourceType })
