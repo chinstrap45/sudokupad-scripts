@@ -451,10 +451,10 @@ describe('the tiles', { concurrency: false }, () => {
         const records = []
         const watch = new window.MutationObserver((list) => records.push(...list))
         for (const tile of document.querySelectorAll(selector)) watch.observe(tile, { attributes: true, attributeFilter: ['viewBox'] })
-        await PuzzleTools.puzzleToSvg(Framework.app.puzzle)
+        await PuzzleTools.puzzleToSvg({ width: 200, height: 200 })
         await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
         return records.length
-      }, TILES)
+      }, `${TILES} > svg`)
       assert.equal(written, 0, 'a picture writes no view box of a tile, which would paint every tile again')
     } finally {
       await context.close()
