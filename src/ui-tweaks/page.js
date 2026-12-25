@@ -327,7 +327,8 @@ export function runPage (guard, { version: scriptVersion, skips }) {
     const button = buttons[steppedIndex(current, buttons.length, steps)]
     const { left, top, width, height } = button.getBoundingClientRect()
     // SudokuPad acts on a button's press, not its click, and ignores a press at (0, 0) as a keyboard's simulated click.
-    button.dispatchEvent(new window.MouseEvent('mousedown', { bubbles: true, cancelable: true, view: window, clientX: left + width / 2, clientY: top + height / 2 }))
+    // No `view`: the Megapack runs in Tampermonkey's sandbox, whose `window` an event refuses (#2124).
+    button.dispatchEvent(new window.MouseEvent('mousedown', { bubbles: true, cancelable: true, clientX: left + width / 2, clientY: top + height / 2 }))
   }
 
   // Something that scrolls under the pointer (a Text Anywhere note with text past its box) keeps the wheel, whichever script's listener runs first.
@@ -361,7 +362,7 @@ export function runPage (guard, { version: scriptVersion, skips }) {
         event.preventDefault()
         event.stopPropagation()
         const { clientX, clientY, deltaMode } = event
-        document.querySelector(BOARD_SELECTOR).dispatchEvent(new window.WheelEvent('wheel', { bubbles: true, cancelable: true, view: window, clientX, clientY, deltaMode, deltaY: delta }))
+        document.querySelector(BOARD_SELECTOR).dispatchEvent(new window.WheelEvent('wheel', { bubbles: true, cancelable: true, clientX, clientY, deltaMode, deltaY: delta }))
         return
       }
       event.preventDefault()
