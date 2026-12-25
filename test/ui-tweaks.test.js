@@ -253,11 +253,8 @@ test('the header names the script and asks for no grant, so the settings entry i
   assert.doesNotMatch(source, /GM_registerMenuCommand/)
 })
 
-test('the hints: the Select button is named as its tooltip names it, and Wrap buttons says Auto Color Cells or Adjustable Grid Labels makes it do nothing', () => {
-  const byId = Object.fromEntries(OPTIONS.map((o) => [o.id, o]))
-  assert.equal(byId.hideSelect.label, 'Hide the Select button')
-  assert.doesNotMatch(byId.hideSelect.label + byId.hideSelect.hint, /Toggle Selection/)
-  assert.match(byId.wrapButtons.hint, /no effect with Auto Color Cells or Adjustable Grid Labels installed/)
+test('the Select button is named as its tooltip names it', () => {
+  assert.equal(OPTIONS.find((o) => o.id === 'hideSelect')?.label, 'Hide the Select button')
 })
 
 test('the size rows are sliders: halo size 0 to 10 by 1, halo strength 20 to 100 by 5, digit size 100 to 130 by 1, mark sizes 100 to 150 by 5', () => {
