@@ -51,7 +51,7 @@ one file (the **A script built from `src/`** bullet), and shared code lives in `
   (`docs/agents/site.md`). `live/puzzle-megapack/` and `live/tampermonkey/megapack.tampermonkey.mjs` test it.
 - **Shared code**: `lib/*.test.js` tests each module. After editing `lib/<name>.js`, run `npm run build`, which rebuilds each script that imports it and
   raises its version; `test/build.test.js` fails until you do. The parameters of a `lib/` function and of a function a script exports carry JSDoc
-  types; the types modules share are in `types/lib.d.ts`, and SudokuPad's globals in `types/sudokupad.d.ts`, which lists each
+  types, which `npm run lint` enforces (`noImplicitAny`, #1991); the types modules share are in `types/lib.d.ts`, and SudokuPad's globals in `types/sudokupad.d.ts`, which lists each
   member of `Framework` and of its app that is read (#1409).
 - **The changelog** is one short list of big changes, `changelog-history.json`, that only a promotion adds to (Chris, 2026-12-24, #1994):
   a pull request never does.
