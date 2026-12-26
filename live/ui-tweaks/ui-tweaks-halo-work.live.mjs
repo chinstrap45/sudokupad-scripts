@@ -3,7 +3,7 @@
 // as it was keeps every copy, and a look over the page after a class on <body> reads one text of each kind and not each text.
 import { after, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
-import { UI_TWEAKS_DIALOG } from '../scripts.mjs'
+import { DARK_PAGE_STYLE, UI_TWEAKS_DIALOG } from '../scripts.mjs'
 import { closeDialogWith, closeDialogsAFailedCaseOpens, openScriptDialog } from '../settings.mjs'
 import { addScripts, openWith, useBrowser } from '../session.mjs'
 import { answerTagManager, puzzleData, puzzleIdFor } from '../puzzles.mjs'
@@ -24,6 +24,7 @@ const copies = (p) => p.evaluate((layer) => document.querySelectorAll(`${layer} 
 // The copies that are not the ones marked before the step.
 const unmarked = (p) => p.evaluate((layer) => document.querySelectorAll(`${layer} text:not([data-kept])`).length, LAYER)
 const mark = (p) => p.evaluate((layer) => { for (const copy of document.querySelectorAll(`${layer} text`)) copy.setAttribute('data-kept', '') }, LAYER)
+const boardPicture = async (p) => { await afterFrames(p); return p.locator('#svgrenderer').screenshot() }
 const strokeWidth = (p) => p.evaluate((layer) => window.getComputedStyle(document.querySelector(`${layer} .ui-tweaks-halo text`)).strokeWidth, LAYER)
 
 describe('UI Tweaks\' halo on a board of many texts', { concurrency: false }, () => {
@@ -35,7 +36,7 @@ describe('UI Tweaks\' halo on a board of many texts', { concurrency: false }, ()
     await answerTagManager(p)
     await p.goto(`https://sudokupad.app/${await puzzleIdFor(p, BOARD)}`, { waitUntil: 'load' })
     await startPuzzle(p)
-    await addScripts(p, ['ui-tweaks.user.js'])
+    await addScripts(p, ['ui-tweaks.user.js', 'dark-page.user.js'])
     await p.evaluate(() => Framework.setSetting('outlinesondigits', true))
     await p.evaluate((side) => {
       const { app } = Framework
@@ -60,9 +61,11 @@ describe('UI Tweaks\' halo on a board of many texts', { concurrency: false }, ()
 
   it('keeps every copy through a Save of another option and of the halo\'s strength', async () => {
     await mark(p)
+    const picture = await boardPicture(p)
     await saveWith(() => p.locator(`${DIALOG} input[data-option="wrapButtons"]`).setChecked(true))
     assert.equal(await copies(p), TEXTS)
     assert.equal(await unmarked(p), 0, 'a Save of another option made no copy again')
+    assert.ok(picture.equals(await boardPicture(p)), 'and the board looks as before')
     await saveWith(() => p.locator(`${DIALOG} input[data-option="haloStrength"]`).fill('40'))
     assert.equal(await unmarked(p), 0, 'a Save of the strength made no copy again')
     assert.equal(await p.evaluate((layer) => window.getComputedStyle(document.querySelector(`${layer} .ui-tweaks-halo`)).opacity, LAYER), '0.4', 'and the strength shows')
@@ -79,7 +82,16 @@ describe('UI Tweaks\' halo on a board of many texts', { concurrency: false }, ()
     assert.equal(await settle(() => copies(p), TEXTS), TEXTS)
   })
 
-  it('reads one text of each kind after a class on <body>, not each text', async () => {
+  it('looks the same after Dark Page\'s style is switched off and on', async () => {
+    const picture = await boardPicture(p)
+    for (const media of ['not all', '']) {
+      await p.evaluate(([selector, value]) => { document.querySelector(selector).media = value }, [DARK_PAGE_STYLE, media])
+      await afterFrames(p)
+    }
+    assert.ok(picture.equals(await boardPicture(p)))
+  })
+
+  it('reads one text of each kind after a class on <body>, not each text', async (t) => {
     await p.evaluate(() => {
       const stock = Element.prototype.getClientRects
       const root = document.documentElement
@@ -92,6 +104,7 @@ describe('UI Tweaks\' halo on a board of many texts', { concurrency: false }, ()
     await p.evaluate(() => document.body.classList.add('halo-work-probe'))
     await afterFrames(p)
     const reads = Number(await p.evaluate(() => document.documentElement.dataset.textReads))
+    t.diagnostic(`${reads} texts read for ${TEXTS}`)
     assert.ok(reads <= TEXTS / 4, `${reads} texts read for ${TEXTS} texts of a few kinds`)
     assert.equal(await copies(p), TEXTS)
     assert.deepEqual(errors, [])

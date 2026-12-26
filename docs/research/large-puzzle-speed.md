@@ -280,3 +280,19 @@ after these runs.
 
 **Not covered:** Firefox, a real graphics card, the pointer over the rules pane (the probe's step did not reach it), a Save made with Dark Page's own dialog (its style text was switched by hand), a zoomed 9x9, and which part of a picture's
 extra time is the halo's text and which its drawing. The Screenshot figures with all nine are of a Screenshot that fails.
+
+## The halo no longer redoes the board on a Save (2026-12-26, #2145)
+
+Fixed in `src/ui-tweaks/page.js` and `src/ui-tweaks/halo.js`: `applyOptions` makes the copies again only when the halo goes on or off (the same check the size sliders' preview had), a look over the page reads one text of each
+`kindOf` and not every text, and `kindOf` reads `getAttributeNames` in place of spreading `part.attributes`. A new size or strength is a style rule alone, so it shows without the copies (`live/ui-tweaks/ui-tweaks-halo-work.live.mjs`
+checks that a size shows, that a strength shows, and that the halo going off and on still removes and makes the copies).
+
+**Figures, before → after, counts.** The audit's drawn 5,103-cell board: Save `getClientRects` 10,404 → 66 and elements added 10,203 → 2, with all three changes together (the audit's what-if on the built text, not run again on
+the fixed script). On a made-up 12x12 with a digit in every cell (144 texts of 2 kinds, one class on `<body>`): 288 `getClientRects` calls on texts before, 2 after.
+
+**`getAttributeNames` by itself.** On a made-up 24x24 with a digit in every cell, the halo on at 8 px, DOM nodes after a collection of garbage, with only this change against the script before #2145: 7,130 → 4,827 (the nodes were
+not freed in either run by the class change that followed: 7,130 → 7,130 and 4,827 → 4,826). So the spread of `part.attributes` is what held about a third of the nodes, and the audit's guess is right. With all three changes the count
+is 4,826. One run each, one board, headless Chromium.
+
+**Pictures.** The board's picture is the same after a Save that changes another option and after Dark Page's style is switched off and on (`ui-tweaks-halo-work.live.mjs`, compared byte for byte on a 12x12). Not taken: a Save that
+changes the halo's size on the drawn 5,103-cell board.
