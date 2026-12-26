@@ -1227,8 +1227,6 @@ ${stack}`;
   var SCRIPT_ID = "large-puzzle-tools";
   var SCRIPT_NAME = "Large Puzzle Tools";
   var CLASS_PREFIX = "large-puzzle-tools-";
-  var HALO_LAYER_ID = "ui-tweaks-halo-layer";
-  var UI_TWEAKS_STYLE_IDS = ["ui-tweaks-style", "ui-tweaks-halo-style"];
   var TILED_ATTR = "data-large-puzzle-tools-tiled";
   var TILES_ID = `${CLASS_PREFIX}tiles`;
 
@@ -1473,6 +1471,7 @@ ${stack}`;
   // src/large-puzzle-tools/quick-checks.js
   var PER_ACTION = ["pencilmarks", "cellconflicts"];
   var isPerAction = (features) => Array.isArray(features) && features.length > 0 && features.every((feature) => PER_ACTION.includes(feature));
+  var inPlayRange = ({ row, col }, minRC, maxRC) => row >= minRC[0] && row <= maxRC[0] && col >= minRC[1] && col <= maxRC[1];
   function createQuickChecks(source) {
     let held = null;
     const holds = (puzzle, current, mode, checker) => {
@@ -1528,8 +1527,7 @@ ${stack}`;
         const { cells } = puzzle;
         for (let i = 0, len = cells.length; i < len; i++) {
           const cell = cells[i];
-          const { row, col } = cell;
-          if (!(row >= minRC[0] && row <= maxRC[0] && col >= minRC[1] && col <= maxRC[1])) continue;
+          if (!inPlayRange(cell, minRC, maxRC)) continue;
           if (marks) checker.checkPencilmarks(errors, cell, lists[i]);
           if (values) checker.checkCellConflicts(errors, cell, lists[i]);
         }
@@ -1548,8 +1546,7 @@ ${stack}`;
         const { cells } = puzzle;
         for (let i = 0, len = cells.length; i < len; i++) {
           const cell = cells[i];
-          const { row, col } = cell;
-          if (!(row >= minRC[0] && row <= maxRC[0] && col >= minRC[1] && col <= maxRC[1])) continue;
+          if (!inPlayRange(cell, minRC, maxRC)) continue;
           const expected = solution[i];
           if (expected !== "?" && (cell.getVal() || ".") !== expected) return false;
         }
@@ -1619,6 +1616,14 @@ ${stack}`;
     PRESS_END_EVENTS.forEach((type) => target.addEventListener(type, finish, CAPTURE));
     return stop;
   }
+
+  // lib/ui-tweaks-halo.js
+  var UI_TWEAKS_STYLE_ID = "ui-tweaks-style";
+  var UI_TWEAKS_HALO_STYLE_ID = "ui-tweaks-halo-style";
+  var UI_TWEAKS_STYLE_IDS = [UI_TWEAKS_STYLE_ID, UI_TWEAKS_HALO_STYLE_ID];
+  var HALO_LAYER_ID = "ui-tweaks-halo-layer";
+  var MARK_GROUPS = ["cell-pencilmarks", "cell-candidates"];
+  var HALO_GROUP_ORDER = [...MARK_GROUPS].reverse();
 
   // src/large-puzzle-tools/minimap.js
   var MINIMAP_ID = `${CLASS_PREFIX}minimap`;
@@ -1872,8 +1877,6 @@ ${stack}`;
   var STYLE_ID = `${TILES_ID}-style`;
   var MARK_CLASS = `${CLASS_PREFIX}mark`;
   var HALO_CLASS = `${CLASS_PREFIX}mark-halo`;
-  var MARK_GROUPS = ["cell-pencilmarks", "cell-candidates"];
-  var HALO_ORDER = [...MARK_GROUPS].reverse();
   var HALO_PAINT = ["fill", "fill-opacity", "stroke", "stroke-width", "stroke-opacity", "stroke-linejoin", "stroke-linecap", "paint-order"];
   var COPIED_STYLES = [
     "display",
@@ -2059,7 +2062,7 @@ ${stack}`;
       for (
         const [parent, attribute, ids] of
         /** @type {[Element, string, string[]][]} */
-        [[halo, "data-halo", HALO_ORDER], [tile, "data-group", MARK_GROUPS]]
+        [[halo, "data-halo", HALO_GROUP_ORDER], [tile, "data-group", MARK_GROUPS]]
       ) {
         for (const id of ids) {
           const group = parent.appendChild(document.createElementNS(SVG_NS, "g"));
@@ -2200,7 +2203,7 @@ ${stack}`;
       if (!active || !haloLook) return null;
       const all = document.createElementNS(SVG_NS, "g");
       all.setAttribute("opacity", String(haloLook.opacity));
-      for (const id of HALO_ORDER) {
+      for (const id of HALO_GROUP_ORDER) {
         if (!haloLook.groups[id]) continue;
         const group = all.appendChild(document.createElementNS(SVG_NS, "g"));
         group.setAttribute("opacity", String(haloLook.groups[id].opacity));

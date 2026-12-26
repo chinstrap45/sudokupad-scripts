@@ -2,8 +2,8 @@
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { addScripts, openWith, useBrowser } from '../session.mjs'
-import { answerTagManager, puzzleData, puzzleIdFor } from '../puzzles.mjs'
-import { startPuzzle } from '../page.mjs'
+import { puzzleData } from '../puzzles.mjs'
+import { openPuzzleStarted } from './large-puzzle-tools-fixtures.mjs'
 import { settle } from '../settle.mjs'
 
 const SCRIPT_FILE = 'large-puzzle-tools.user.js'
@@ -23,10 +23,8 @@ async function open (on) {
     }, !on)
   })
   const { p } = opened
-  await answerTagManager(p)
   const stockText = () => p.evaluate(() => Framework.app.svgRenderer.renderText.toString().includes('getBBox'))
-  await p.goto(`https://sudokupad.app/${await puzzleIdFor(p, PUZZLE)}`, { waitUntil: 'load' })
-  await startPuzzle(p)
+  await openPuzzleStarted(p, PUZZLE)
   await addScripts(p, [SCRIPT_FILE])
   assert.equal(await settle(stockText, false), false, 'the script wrapped the text drawing')
   return opened
