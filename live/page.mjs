@@ -1,5 +1,5 @@
 // Not a check itself, so `live/**/*.live.mjs` skips it.
-/* global Timer */
+/* global Framework, Timer */
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { closeRouted, LOAD_MS, puzzleUrl, routeSudokuPad, routeStubs, START } from './cache.mjs'
@@ -259,6 +259,10 @@ export async function gotoLivePuzzle (p, url, { frameworkMs = FRAMEWORK_MS } = {
   const loaded = await Promise.race([hasCells(frameworkMs), loadError.then(() => hasCells(LOAD_ERROR_GRACE_MS))])
   if (!loaded) throw noPuzzle(logged === undefined ? 'an empty board' : `SudokuPad logged "${logged}"`)
 }
+
+// For `beforeStart`: the page seems to have waited 1.5 s for Start Puzzle, which SudokuPad's timer counts as a pause.
+/** @param {Page} p */
+export const waitedForStart = (p) => p.evaluate(() => { Framework.app.timer.lastPauseTime -= 1500 })
 
 // Returns once the controls exist. `beforeStart()` runs while the Start Puzzle button still shows.
 // SudokuPad logs the end of a pause of 1 s or more, a slow start and a page out of focus included, and its `Replay.fixReplay` then cuts a single move made after it from the progress a reload loads.

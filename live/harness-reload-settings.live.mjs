@@ -3,7 +3,7 @@
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { selectCell } from './board.mjs'
-import { gotoPuzzle, startPuzzle } from './page.mjs'
+import { gotoPuzzle, startPuzzle, waitedForStart } from './page.mjs'
 import { openWith, reloadWith, useBrowser } from './session.mjs'
 
 const browser = useBrowser()
@@ -29,7 +29,7 @@ describe('a single move after a slow start', () => {
       const { context, p } = await openWith(browser(), [])
       try {
         await gotoPuzzle(p)
-        await startPuzzle(p, { beforeStart: () => p.waitForTimeout(1100), logPauses })
+        await startPuzzle(p, { beforeStart: () => waitedForStart(p), logPauses })
         await selectCell(p, 0, 2)
         await p.keyboard.press('4')
         await reloadWith(p, [])
