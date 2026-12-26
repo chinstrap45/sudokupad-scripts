@@ -408,7 +408,8 @@ describe('the sticker', { concurrency: false }, () => {
 
   // Back to a page left part way down, with its pictures held so that its load waits: `during` runs before the load. Returns where it was left.
   const backBeforeLoad = async (during) => {
-    await openPage(LONG, WIDE)
+    // Low enough that a PageDown stops well short of the end, which the fonts still move.
+    await openPage(LONG, { width: 1366, height: 600 })
     await page.keyboard.press('PageDown')
     await textPast(0)
     const { text: left } = await scrolled()
