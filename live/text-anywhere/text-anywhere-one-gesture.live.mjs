@@ -133,6 +133,33 @@ describe('Text Anywhere runs one gesture at a time and sends one undo mark for e
     assert.equal(await marksAfter(marks), 1, 'one mark, for the resize')
   })
 
+  it('a left press on a selected note\'s corner during an erase does nothing: the erase finishes as if it had not happened, and one Undo brings back every note it erased', async () => {
+    await textAnywhere.pickTextAnywhere(p)
+    await typeText(p, [1.5, 1.5], 'M')
+    await typeText(p, [7.5, 1.5], 'K')
+    await plantAndSelect()
+    const all = await textAnywhere.texts(p)
+    const marks = await markCount()
+    const width = await noteWidth()
+    const [hx, hy] = await handleAt()
+    await p.mouse.move(...await gridPoint(p, [1.5, 1.5]))
+    await p.mouse.down({ button: 'right' })
+    await p.mouse.move(hx, hy)
+    await p.mouse.down()
+    await p.mouse.move(hx + 40, hy + 10, { steps: 6 })
+    await textAnywhere.frames(p)
+    assert.equal(await noteWidth(), width, 'the press on the corner resized nothing')
+    await p.mouse.up()
+    await p.mouse.move(...await gridPoint(p, [7.5, 1.5]), { steps: 8 })
+    await p.mouse.up({ button: 'right' })
+    // The pointer went over the corner to press it, so the erase touched the selected note too.
+    assert.deepEqual(await textAnywhere.texts(p), [], 'the erase erased every note it touched')
+    assert.equal(await marksAfter(marks), 1, 'one mark, for the erase')
+    await p.click('#control-undo')
+    await settle(markCount, marks)
+    assert.deepEqual((await textAnywhere.texts(p)).sort(), [...all].sort(), 'one Undo brought back every erased note')
+  })
+
   it('Ctrl in the middle of a resize ends it where it is, with its one mark, and the pointer then resizes nothing', async () => {
     await plantAndSelect()
     const marks = await markCount()

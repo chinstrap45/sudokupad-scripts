@@ -3,6 +3,7 @@ import { OK_LABEL } from './constants.js'
 import { parsedTexts } from './markdown.js'
 import { noteHold } from './note-changes.js'
 import { noteSession, readNotes } from './notes-store.js'
+import { pressOf } from './state.js'
 /** @import { TextNote, MarkRecord } from './types.js' */
 
 /** @param {import('./types.js').Deps} deps */
@@ -147,7 +148,7 @@ export function createSaving ({ textTool, undoMarks, savedData, state, parts }) 
   // shows the notes that belong to the stack it shows; a value the store already holds is not written again (`saveEnveloped`). An open note is saved with the notes as it is typed,
   // so only the record is written then; nothing is written while the notes are being rebuilt from the stack or a gesture still changes them.
   function saveWithProgress () {
-    if (state.markShow || gestureHold.active() || state.drag || state.resizing || state.erasing) return
+    if (state.markShow || gestureHold.active() || pressOf(state)) return
     if (!state.textBox) writeNotes()
     undoMarks.run(() => {
       if (!marks.rebuildDue()) savedNotes.saveChanges(marks.snapshot())

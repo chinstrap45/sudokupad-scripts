@@ -4,6 +4,7 @@ import { CELL_UNITS, SETTLE_SLACK_MS, SPEED_WINDOW_MS, axisLocked, gridLines, is
 import { boardView, drawnPoint, grownBox, isClick, isSmallRectangle, noteScreenBox, notesTouched, roundToTenth, screenPoint, touchesBox } from './geometry.js'
 import { noteOpacity } from './note-look.js'
 import { NOTE_ELEMENT, boardMap, holdCursor, notesLayer, placeOver } from './page.js'
+import { dropGesture, gestureOf, startGesture } from './state.js'
 /** @import { Drag, BoardMap, Rect } from './types.js' */
 
 /** @param {import('./types.js').Deps} deps */
@@ -19,7 +20,7 @@ export function createGestures ({ state, parts }) {
     const now = window.performance.now()
     d.samples = [...d.samples.filter(([, , time]) => time >= now - SPEED_WINDOW_MS), [...point, now]]
     clearTimeout(d.settle)
-    if (d.move) d.settle = setTimeout(() => { if (state.drag === d) parts.board.inFrame('drag', dragMoves) }, SPEED_WINDOW_MS + SETTLE_SLACK_MS)
+    if (d.move) d.settle = setTimeout(() => { if (state.gesture === d) parts.board.inFrame('drag', dragMoves) }, SPEED_WINDOW_MS + SETTLE_SLACK_MS)
   }
   /**
    * @param {Drag} d
@@ -36,8 +37,8 @@ export function createGestures ({ state, parts }) {
   }
   /** @param {(ended: Drag) => void} [click] */
   function endDrag (click = () => {}) {
-    const ended = state.drag
-    state.drag = null
+    const ended = gestureOf(state, 'drag')
+    dropGesture(state, ended)
     clearDrag(ended, () => holdCursor(null))
     if (ended.cancelled) return
     if (isClick(ended.points)) click(ended)
@@ -46,7 +47,7 @@ export function createGestures ({ state, parts }) {
   }
   // Cancelling a drag puts the notes back where they were at the press. The press stays the tool's until its release, which then does nothing.
   function cancelDrag () {
-    const d = state.drag
+    const d = gestureOf(state, 'drag')
     if (d.move) clearMove(d)
     clearDrag(d)
     Object.assign(d, { move: null, rectangle: null, pending: [], cancelled: true })
@@ -59,12 +60,21 @@ export function createGestures ({ state, parts }) {
     parts.keyHolds.stopSizeHold()
     parts.saving.releaseHeld()
     parts.board.flushFrame()
-    state.erasing = null
+    dropGesture(state, gestureOf(state, 'erase'))
     if (!kept) state.pressHeld = false
-    if (state.drag && !kept && !state.drag.cancelled) cancelDrag()
-    if (state.drag) endDrag()
+    const drag = gestureOf(state, 'drag')
+    if (drag && !kept && !drag.cancelled) cancelDrag()
+    if (drag) endDrag()
     // A resize a Ctrl or Shift tool switch ends keeps what it showed, as its release would; a lost pointer puts the note back.
-    if (state.resizing) kept ? parts.resize.endResize() : parts.resize.loseResize()
+    if (gestureOf(state, 'resize')) kept ? parts.resize.endResize() : parts.resize.loseResize()
+  }
+  // A press Text Anywhere takes starts its gesture here. It first ends the change of a held key with its own Undo step, which the press's gesture would otherwise run beside.
+  // The caller has checked that no press is in progress.
+  /** @param {import('./types.js').Drag | import('./types.js').Erase | import('./types.js').Resizing} record */
+  function begin (record) {
+    parts.keyHolds.endHolds()
+    state.pressHeld = true
+    return startGesture(state, record)
   }
   // The second press of a double-click has a click count (`detail`) of 2.
   /** @param {Drag} drag */
@@ -202,8 +212,8 @@ export function createGestures ({ state, parts }) {
     for (const { note } of d.move) if (note[NOTE_ELEMENT]) Object.assign(note[NOTE_ELEMENT].style, { translate: '', opacity: String(noteOpacity(note)) })
   }
   function dragMoves () {
-    if (!state.drag || state.drag.cancelled) return
-    const d = state.drag
+    const d = gestureOf(state, 'drag')
+    if (!d || d.cancelled) return
     const map = boardMap()
     if (!map) return
     for (const point of d.pending.splice(0)) if (!d.move || moveKeepsReachable(d, point, map)) d.points.push(point)
@@ -234,8 +244,9 @@ export function createGestures ({ state, parts }) {
     parts.saving.saveNotes(before)
   }
   function endErase () {
-    const { touched } = state.erasing
-    state.erasing = null
+    const erase = gestureOf(state, 'erase')
+    dropGesture(state, erase)
+    const { touched } = erase
     const before = state.puzzleNotes.slice()
     if (!parts.noteList.keepNotes((note) => !touched.has(note))) return
     parts.saving.saveNotes(before)
@@ -249,19 +260,20 @@ export function createGestures ({ state, parts }) {
   function touchAlong (from, to, map) {
     const [a, b] = [from, to].map(map.toScreen)
     for (const note of state.puzzleNotes) {
-      if (touchesBox(grownBox(noteScreenBox(note, map, state.look.outline), HIT_MARGIN_PX), a, b)) state.erasing.touched.add(note)
+      if (touchesBox(grownBox(noteScreenBox(note, map, state.look.outline), HIT_MARGIN_PX), a, b)) gestureOf(state, 'erase').touched.add(note)
     }
   }
   function touchMoves () {
-    if (!state.erasing) return
+    const erase = gestureOf(state, 'erase')
+    if (!erase) return
     const map = boardMap()
     if (!map) return
-    for (const point of state.erasing.pending.splice(0)) {
+    for (const point of erase.pending.splice(0)) {
       const at = map.toBoard(point)
-      touchAlong(state.erasing.last, at, map)
-      state.erasing.last = at
+      touchAlong(erase.last, at, map)
+      erase.last = at
     }
   }
 
-  return { showMove, endGesture, cancelDrag, clearDrag, clearMove, dragMoves, clickNote, endDrag, endErase, touchMoves, recordSample, touchAlong }
+  return { begin, showMove, endGesture, cancelDrag, clearDrag, clearMove, dragMoves, clickNote, endDrag, endErase, touchMoves, recordSample, touchAlong }
 }

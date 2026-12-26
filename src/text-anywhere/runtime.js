@@ -24,7 +24,7 @@ import { createTextBox } from './text-box.js'
 import { createResize } from './resize.js'
 import { createGestures } from './gestures.js'
 import { ARROWS, DELETE_KEYS, createKeyHolds } from './key-holds.js'
-import { createState } from './state.js'
+import { createState, dropGesture, gestureOf, pressOf } from './state.js'
 /** @import { ElementEvent } from './types.js' */
 
 /**
@@ -96,7 +96,7 @@ export function runPage (guard, { version, skips = {} }) {
     // True from a press that starts a drag, so SudokuPad starts no drag of its own and selects no cell; a press that only finished a text box does nothing else.
     /** @param {ElementEvent} event */
     handleInputdown (event) {
-      if (event.type !== 'mousedown' || state.drag || state.erasing || state.resizing || overControl(event)) return false
+      if (event.type !== 'mousedown' || pressOf(state) || overControl(event)) return false
       if (state.pressFinishedText) return true
       const map = boardMap()
       if (!map) return false
@@ -104,10 +104,8 @@ export function runPage (guard, { version, skips = {} }) {
       if (event.button === SECONDARY_BUTTON) {
         if (state.notesHidden) return true
         // An erase works on the notes as they are, so no arrow or size hold goes on under it.
-        parts.keyHolds.endHolds()
         const at = map.toBoard(point)
-        state.erasing = { last: at, pending: [], touched: new Set() }
-        state.pressHeld = true
+        parts.gestures.begin({ kind: 'erase', last: at, pending: [], touched: new Set() })
         parts.gestures.touchAlong(at, at, map)
         return true
       }
@@ -122,45 +120,46 @@ export function runPage (guard, { version, skips = {} }) {
       const start = parts.board.indexOfNote(element)
       const shift = event.shiftKey
       if (start !== -1 && !shift && !state.selected.includes(start)) parts.noteList.select([start])
-      if (start !== -1 && !shift) parts.keyHolds.endNudge()
       const move = start === -1 || shift ? null : state.selected.map((index) => ({ index, note: state.puzzleNotes[index] }))
-      state.drag = { start, move, points: [point], pending: [], samples: [[...point, window.performance.now()]], settle: null, shift, detail: event.detail, rectangle: null }
-      state.pressHeld = true
+      parts.gestures.begin({ kind: 'drag', start, move, points: [point], pending: [], samples: [[...point, window.performance.now()]], settle: null, shift, detail: event.detail, rectangle: null })
       return true
     },
     // A release the page never saw (off the window, or under another tool) leaves the button up on the next move.
     /** @param {MouseEvent} event */
     handleInputMove (event) {
-      if (event.type === 'mousemove' && (state.erasing || state.drag) && !(event.buttons & (state.erasing ? SECONDARY_HELD : PRIMARY_HELD))) {
+      const erase = gestureOf(state, 'erase')
+      const drag = gestureOf(state, 'drag')
+      if (event.type === 'mousemove' && (erase || drag) && !(event.buttons & (erase ? SECONDARY_HELD : PRIMARY_HELD))) {
         parts.gestures.endGesture()
         return false
       }
-      if (state.erasing) {
-        state.erasing.pending.push(eventPoint(event))
+      if (erase) {
+        erase.pending.push(eventPoint(event))
         parts.board.inFrame('erase', parts.gestures.touchMoves)
         return true
       }
-      if (!state.drag) return false
+      if (!drag) return false
       if (event.type === 'mousemove') state.holdShift = event.shiftKey
-      if (state.drag.cancelled) return true
+      if (drag.cancelled) return true
       // The browser goes on sending a held drag's moves past the window's edge, so the frame checks each one.
-      state.drag.pending.push(eventPoint(event))
-      parts.gestures.recordSample(state.drag, eventPoint(event))
+      drag.pending.push(eventPoint(event))
+      parts.gestures.recordSample(drag, eventPoint(event))
       parts.board.inFrame('drag', parts.gestures.dragMoves)
       return true
     },
     /** @param {MouseEvent} event */
     handleInputup (event) {
       // The other button's release does not end this press (a middle click still ends a move: live/attacks-input.live.mjs, attack 69).
-      if (event.type === 'mouseup' && (state.erasing ? event.button === PRIMARY_BUTTON : state.drag && event.button === SECONDARY_BUTTON)) return true
+      const erase = gestureOf(state, 'erase')
+      if (event.type === 'mouseup' && (erase ? event.button === PRIMARY_BUTTON : gestureOf(state, 'drag') && event.button === SECONDARY_BUTTON)) return true
       parts.board.flushFrame()
-      if (state.erasing) {
-        state.erasing.pending.push(eventPoint(event))
+      if (erase) {
+        erase.pending.push(eventPoint(event))
         parts.gestures.touchMoves()
         parts.gestures.endErase()
         return true
       }
-      if (!state.drag) return false
+      if (!gestureOf(state, 'drag')) return false
       // A click acts only on the release of Text Anywhere's own press, never on a release or click alone.
       parts.gestures.endDrag(parts.gestures.clickNote)
       return true
@@ -188,7 +187,7 @@ export function runPage (guard, { version, skips = {} }) {
     handleToolButton (value) {
       const picked = savedColorNumber(value)
       // A held erase, move or resize keeps the notes as they were at the press, and a color pick would be put back by its end.
-      if (picked !== undefined && !state.erasing && !state.drag && !state.resizing) parts.looks.pickColor(picked)
+      if (picked !== undefined && !pressOf(state)) parts.looks.pickColor(picked)
       return true
     },
     // SudokuPad calls every tool's handleKeydown first, and true ends the keydown there: Shift would otherwise switch to Corner while held (its tempKey), and a Shift-drag would never reach Text Anywhere.
@@ -197,24 +196,25 @@ export function runPage (guard, { version, skips = {} }) {
       if (Framework.app.tool !== TOOL_NAME) return false
       state.holdShift = event.shiftKey
       if (event.key === 'Shift') {
-        if (state.drag?.move) parts.board.inFrame('drag', parts.gestures.dragMoves)
+        if (gestureOf(state, 'drag')?.move) parts.board.inFrame('drag', parts.gestures.dragMoves)
         return true
       }
-      if (event.key === 'Escape' && state.erasing) {
-        state.erasing = null
+      const press = pressOf(state)
+      if (event.key === 'Escape' && press?.kind === 'erase') {
+        dropGesture(state, press)
         return true
       }
       // A key that changes notes would replace the ones the erase touched, so it waits for the release.
-      if (state.erasing && (ARROWS[event.key] || SLIDER_STEP_KEYS[event.key] || DELETE_KEYS[event.key])) return true
-      if (event.key === 'Escape' && state.drag && !state.drag.cancelled) {
+      if (press?.kind === 'erase' && (ARROWS[event.key] || SLIDER_STEP_KEYS[event.key] || DELETE_KEYS[event.key])) return true
+      if (event.key === 'Escape' && press?.kind === 'drag' && !press.cancelled) {
         parts.gestures.cancelDrag()
         return true
       }
-      if (event.key === 'Escape' && state.resizing && !state.resizing.cancelled) {
+      if (event.key === 'Escape' && press?.kind === 'resize' && !press.cancelled) {
         parts.resize.cancelResize()
         return true
       }
-      if (event.key === 'Enter' && !hasChord(event) && !event.shiftKey && state.selected.length === 1 && !state.textBox && !state.drag && !state.resizing && !state.erasing) {
+      if (event.key === 'Enter' && !hasChord(event) && !event.shiftKey && state.selected.length === 1 && !state.textBox && !press) {
         event.preventDefault()
         parts.textBox.openText(state.selected[0])
         return true
@@ -223,11 +223,11 @@ export function runPage (guard, { version, skips = {} }) {
       const sizeDirection = hasChord(event) || !state.look.sizeShown ? undefined : SLIDER_STEP_KEYS[event.key]
       if (sizeDirection && !state.textBox) {
         // A gesture holds its notes as they were at the press, and its release would put the old size back.
-        if (!state.drag && !state.resizing) parts.keyHolds.pressSizeKey(event.code, sizeDirection)
+        if (!press) parts.keyHolds.pressSizeKey(event.code, sizeDirection)
         return true
       }
-      // A nudge would move or save a note the gesture holds as it was at the press.
-      if ((state.drag?.move || state.resizing) && ARROWS[event.key]) return true
+      // A nudge would move or save a note the gesture holds as it was at the press, and a press and a held key are never both the gesture in progress.
+      if (press && ARROWS[event.key]) return true
       if (state.selected.length === 0) return false
       if (event.key === 'Escape') parts.noteList.select([])
       else if (ARROWS[event.key]) parts.keyHolds.pressArrow(event.key, event.shiftKey)
@@ -240,7 +240,7 @@ export function runPage (guard, { version, skips = {} }) {
     /** @param {KeyboardEvent} event */
     handleKeyup (event) {
       state.holdShift = event.shiftKey
-      if (event.key === 'Shift' && state.drag?.move) parts.board.inFrame('drag', parts.gestures.dragMoves)
+      if (event.key === 'Shift' && gestureOf(state, 'drag')?.move) parts.board.inFrame('drag', parts.gestures.dragMoves)
       if (Framework.app.tool !== TOOL_NAME) return false
       if (DELETE_KEYS[event.key]) return true
       return state.selected.length > 0 && Boolean(ARROWS[event.key])

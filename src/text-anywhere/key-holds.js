@@ -2,6 +2,7 @@ import { HELD_TICK_MS, heldSliderSteps, sliderKeyHold } from '../../lib/panel.js
 import { NUDGING_CLASS } from './constants.js'
 import { NUDGE_PX, NUDGE_SHIFT_PX, nudgeStep } from './drag.js'
 import { boardMap, dialogIsOpen, notesLayer } from './page.js'
+import { dropGesture, gestureOf, startGesture } from './state.js'
 
 /** @type {Record<string, number[]>} */
 export const ARROWS = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }
@@ -47,21 +48,28 @@ export function createKeyHolds ({ state, parts }) {
     stopHold()
     parts.saving.releaseHeld()
   }
-  /** @type {Set<string>} */
-  const heldArrows = new Set()
-  let holdStart = 0
-  /** @type {ReturnType<typeof setInterval> | null} */
-  let holdTimer = null
+  // The keys held are the one gesture in progress while any is held (a press never starts under them): an arrow's part and a size key's part share one record, which ends with the last of them.
+  const heldKeys = () => gestureOf(state, 'hold')
+  const holdRecord = () => heldKeys() ?? startGesture(state, { kind: 'hold', arrows: new Set(), start: 0, timer: null, sizeKey: null })
+  function dropIdleHold () {
+    const held = heldKeys()
+    if (held && held.arrows.size === 0 && held.sizeKey === null) dropGesture(state, held)
+  }
   function stopHold () {
-    clearInterval(holdTimer)
-    holdTimer = null
-    heldArrows.clear()
+    const held = heldKeys()
+    if (!held) return
+    clearInterval(held.timer)
+    held.timer = null
+    held.arrows.clear()
+    dropIdleHold()
   }
   function repeatNudge () {
+    const held = heldKeys()
+    if (!held) return
     if (state.selected.length === 0) return stopHold()
-    const step = nudgeStep(Date.now() - holdStart, state.holdShift)
+    const step = nudgeStep(Date.now() - held.start, state.holdShift)
     if (step === 0) return
-    const direction = [...heldArrows].reduce(([x, y], key) => [x + ARROWS[key][0], y + ARROWS[key][1]], [0, 0])
+    const direction = [...held.arrows].reduce(([x, y], key) => [x + ARROWS[key][0], y + ARROWS[key][1]], [0, 0])
     nudgeSelected(direction, step)
   }
   /**
@@ -70,18 +78,17 @@ export function createKeyHolds ({ state, parts }) {
    */
   function pressArrow (key, shift) {
     nudgeSelected(ARROWS[key], shift ? NUDGE_SHIFT_PX : NUDGE_PX)
-    if (heldArrows.size === 0) {
-      holdStart = Date.now()
-      holdTimer = setInterval(repeatNudge, HELD_TICK_MS)
+    const held = holdRecord()
+    if (held.arrows.size === 0) {
+      held.start = Date.now()
+      held.timer = setInterval(repeatNudge, HELD_TICK_MS)
     }
-    heldArrows.add(key)
+    held.arrows.add(key)
   }
   // With nothing selected a hold steps the next note's size. A dialog stops it, as Pen Tool Extras' thickness hold: a step behind this script's own dialog would be undone by its Save.
-  // The code of the size key whose hold is running: only its release ends the hold's one undo mark, so any other key coming up (a diagonal nudge's, a Shift's, one pressed in a slider drag) leaves it open.
-  /** @type {string | null} */
-  let sizeKey = null
+  // The hold's `sizeKey` is the code of the size key whose hold is running: only its release ends the hold's one undo mark, so any other key coming up (a diagonal nudge's, a Shift's, one pressed in a slider drag) leaves it open.
   const sizeHold = sliderKeyHold((hold) => {
-    if (state.textBox || state.drag || state.resizing || dialogIsOpen()) {
+    if (state.textBox || dialogIsOpen()) {
       endSizeHold()
       return sizeHold.stop()
     }
@@ -94,25 +101,30 @@ export function createKeyHolds ({ state, parts }) {
    */
   function pressSizeKey (code, direction) {
     parts.looks.stepSize(direction)
-    sizeKey = code
+    holdRecord().sizeKey = code
     sizeHold.press(code, direction)
   }
   function endSizeHold () {
-    sizeKey = null
+    const held = heldKeys()
+    if (held) held.sizeKey = null
+    dropIdleHold()
     parts.saving.releaseHeld()
   }
   // An arrow's release ends the nudge even when a stopHold (Escape, a click off the notes) already emptied heldArrows, which leaves the hold open.
   /** @param {KeyboardEvent} event */
   function releaseKey (event) {
     sizeHold.release(event.code)
-    if (event.code === sizeKey) endSizeHold()
-    heldArrows.delete(event.key)
-    if (heldArrows.size > 0 || !ARROWS[event.key]) return
+    const held = heldKeys()
+    if (held && event.code === held.sizeKey) endSizeHold()
+    held?.arrows.delete(event.key)
+    if (held?.arrows.size > 0 || !ARROWS[event.key]) return
     endNudge()
   }
 
   function stopSizeHold () {
-    sizeKey = null
+    const held = heldKeys()
+    if (held) held.sizeKey = null
+    dropIdleHold()
     sizeHold.stop()
   }
   // An edit with a mark of its own (an erase, a delete, a tick, an opened note) works on the notes as they are: no arrow or size hold goes on under it, and the hold's

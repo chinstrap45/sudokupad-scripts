@@ -4,6 +4,7 @@ import { HIDDEN_CLASS } from './constants.js'
 import { toggledCheck } from './markdown.js'
 import { clearAsk, followKept, pressCancelledByDelete } from './note-changes.js'
 import { boardMap, holdCursor, notesLayer } from './page.js'
+import { dropGesture, gestureOf } from './state.js'
 /** @import { TextNote, NoteChange } from './types.js' */
 
 /** @param {import('./types.js').Deps} deps */
@@ -77,16 +78,18 @@ export function createNoteList ({ textTool, state, parts }) {
   }
   /** @param {boolean[]} flags */
   function keepMarked (flags) {
-    const next = followKept({ textBoxIndex: state.textBox ? state.textBox.index : null, resizing: state.resizing }, flags)
+    const resizing = gestureOf(state, 'resize')
+    const next = followKept({ textBoxIndex: state.textBox ? state.textBox.index : null, resizing }, flags)
     if (state.textBox) state.textBox.index = next.textBoxIndex
-    state.resizing = next.resizing
+    if (resizing) Object.assign(resizing, next.resizing)
   }
   function deleteSelected () {
     parts.keyHolds.endHolds()
     // Cancelled before the notes go, while its indexes still hold, so its release does nothing.
-    if (pressCancelledByDelete(state.drag)) parts.gestures.cancelDrag()
+    if (pressCancelledByDelete(gestureOf(state, 'drag'))) parts.gestures.cancelDrag()
     // A resize in progress is put back first, so Undo returns the note as it was at the press.
-    if (state.resizing && !state.resizing.cancelled) parts.resize.cancelResize()
+    const resize = gestureOf(state, 'resize')
+    if (resize && !resize.cancelled) parts.resize.cancelResize()
     const gone = state.selected
     const before = state.puzzleNotes.slice()
     keepNotes((_, i) => !gone.includes(i))
@@ -111,12 +114,12 @@ export function createNoteList ({ textTool, state, parts }) {
     parts.keyHolds.stopHold()
     parts.keyHolds.stopSizeHold()
     parts.saving.dropHold()
-    if (state.drag?.move) parts.gestures.clearMove(state.drag)
-    if (state.drag) parts.gestures.clearDrag(state.drag)
-    state.drag = null
+    const drag = gestureOf(state, 'drag')
+    if (drag?.move) parts.gestures.clearMove(drag)
+    if (drag) parts.gestures.clearDrag(drag)
+    // A press's gesture ends; the hold's was stopped above.
+    dropGesture(state, state.gesture)
     parts.keyHolds.showChrome()
-    state.erasing = null
-    state.resizing = null
     state.returnTool = null
     holdCursor(null)
     state.selected = []
