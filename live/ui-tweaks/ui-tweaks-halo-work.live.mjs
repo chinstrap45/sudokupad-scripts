@@ -174,9 +174,11 @@ describe('UI Tweaks\' halo on a board of many conflicting marks', { concurrency:
         // The records given to the one observer that watches the board with old values, the halo's.
         await page.addInitScript(() => {
           const Stock = window.MutationObserver
+          window.__records = 0
           window.MutationObserver = class extends Stock {
-            constructor (changed) { super((records, observer) => { this.count(records); changed(records, observer) }) }
-            count (records) { if (this.watchesBoard) window.__records = (window.__records ?? 0) + records.length; return records }
+            watchesBoard = false
+            constructor (changed) { super((records, observer) => { /** @type {any} */ (observer).count(records); changed(records, observer) }) }
+            count (records) { if (this.watchesBoard) window.__records += records.length; return records }
             observe (target, options) { this.watchesBoard ||= Boolean(options.attributeOldValue) && target instanceof Element && target.id === 'svgrenderer'; super.observe(target, options) }
             takeRecords () { return this.count(super.takeRecords()) }
           }
