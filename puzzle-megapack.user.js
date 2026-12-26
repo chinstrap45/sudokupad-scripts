@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         ChinStrap's Puzzle Megapack
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.1.78
+// @version      0.1.79
 // @author       ChinStrap
 // @description  Every ChinStrap script for SudokuPad, Logic Masters and Penpa+ in one install.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/
@@ -6833,7 +6833,11 @@ ${stack}`;
     width: Math.min(TILE_CELLS, cols - col * TILE_CELLS) * cell,
     height: Math.min(TILE_CELLS, rows - row * TILE_CELLS) * cell
   });
-  var kindOf = (element3) => `${element3.tagName}|${element3.getAttribute("class") ?? ""}|${element3.getAttribute("data-count") ?? ""}|${element3.getAttribute("data-val") ?? ""}`;
+  var kindOf = (element3) => {
+    const own = `${element3.tagName}|${element3.getAttribute("class") ?? ""}|${element3.getAttribute("data-count") ?? ""}|${element3.getAttribute("data-val") ?? ""}`;
+    const mark = element3.parentElement;
+    return mark?.tagName === "text" ? `${own}|${mark.getAttribute("class") ?? ""}|${mark.getAttribute("data-count") ?? ""}` : own;
+  };
   var signatureOf = (mark) => `${mark.getAttribute("x")}|${mark.getAttribute("y")}|${mark.getAttribute("class")}|${mark.getAttribute("style")}|${mark.getAttribute("data-count")}|${mark.getAttribute("data-val")}|${mark.innerHTML}`;
   var styleText = (element3) => {
     const computed = window.getComputedStyle(element3);
@@ -7114,19 +7118,33 @@ ${stack}`;
       }
       return all;
     }
+    const otherOfKind = (key) => {
+      for (const group of groups) for (const element3 of group.querySelectorAll("*")) if (kindOf(element3) === key) return element3;
+      return null;
+    };
     function pageStyleChanged() {
       clearTimeout(timer);
       timer = window.setTimeout(feature.bind(() => {
         if (!active) return;
         const haloChanged = restyleHalo();
-        const differs = [...samples].some(([key, sample]) => {
-          if (!sample.isConnected) return true;
+        let differs = false;
+        for (const [key, held] of [...samples]) {
+          const sample = held.isConnected ? held : otherOfKind(key);
+          if (!sample) {
+            samples.delete(key);
+            styles.delete(key);
+            continue;
+          }
+          samples.set(key, sample);
           const off = sample.closest(`[${TILED_ATTR}]`);
           off?.removeAttribute(TILED_ATTR);
           const read = styleText(sample);
           off?.setAttribute(TILED_ATTR, "");
-          return read !== styles.get(key);
-        });
+          if (read !== styles.get(key)) {
+            differs = true;
+            break;
+          }
+        }
         if (!differs && !haloChanged) return;
         if (differs) {
           styles = /* @__PURE__ */ new Map();
@@ -7243,7 +7261,7 @@ ${stack}`;
   }
 
   // src/large-puzzle-tools/large-puzzle-tools.js
-  var VERSION5 = "0.1.44";
+  var VERSION5 = "0.1.45";
   var pageSkips2 = {};
   var FEATURES5 = {
     saved: { label: "saved options", needs: { "Framework.getData": "function", "Framework.setData": "function", "Framework.removeData": "function" } },
@@ -16113,7 +16131,7 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS2}`, halo, options[HALO_STRENGTH])}${halo
   }
 
   // src/puzzle-megapack/puzzle-megapack.js
-  var MEGAPACK_VERSION = "0.1.78";
+  var MEGAPACK_VERSION = "0.1.79";
   var MEGAPACK_NAME = "ChinStrap's Puzzle Megapack";
   var MEGAPACK_ID = "puzzle-megapack";
   setMegapack({ script: MEGAPACK_ID, name: MEGAPACK_NAME, version: MEGAPACK_VERSION });

@@ -62,9 +62,14 @@ export const tileRect = ({ row, col }, cell, { rows, cols }) => ({
   height: Math.min(TILE_CELLS, rows - row * TILE_CELLS) * cell
 })
 
-// What decides a mark's style: its tag, its class, and the count and value its attribute rules read.
+// What decides a mark's style: its tag, its class, and the count and value its attribute rules read. A digit of a mark (a `tspan`) is also styled by the mark it sits in, whose count
+// makes the digits of a long center mark smaller, and whose class says it is a given mark or in conflict (#2108).
 /** @param {Element} element */
-export const kindOf = (element) => `${element.tagName}|${element.getAttribute('class') ?? ''}|${element.getAttribute('data-count') ?? ''}|${element.getAttribute('data-val') ?? ''}`
+export const kindOf = (element) => {
+  const own = `${element.tagName}|${element.getAttribute('class') ?? ''}|${element.getAttribute('data-count') ?? ''}|${element.getAttribute('data-val') ?? ''}`
+  const mark = element.parentElement
+  return mark?.tagName === 'text' ? `${own}|${mark.getAttribute('class') ?? ''}|${mark.getAttribute('data-count') ?? ''}` : own
+}
 
 // What a copy is made from: SudokuPad writes a mark's class and parts again whether or not they changed, so a mark is copied again only when this differs.
 /** @param {Element} mark */
@@ -398,20 +403,37 @@ export function createMarkTiles (guard, source) {
     return all
   }
 
+  /** @param {string} key */
+  const otherOfKind = (key) => {
+    for (const group of groups) for (const element of group.querySelectorAll('*')) if (kindOf(element) === key) return element
+    return null
+  }
+
   // A page style that changed (Dark Page, a size option, a setting): each kind of mark is read again from its sample, and every copy made again if one differs.
   function pageStyleChanged () {
     clearTimeout(timer)
     timer = window.setTimeout(feature.bind(() => {
       if (!active) return
       const haloChanged = restyleHalo()
-      const differs = [...samples].some(([key, sample]) => {
-        if (!sample.isConnected) return true
+      let differs = false
+      for (const [key, held] of [...samples]) {
+        // A sample that left the board is no change of style (#2117): another element of its kind still on the board stands in, and a kind with none is forgotten.
+        const sample = held.isConnected ? held : otherOfKind(key)
+        if (!sample) {
+          samples.delete(key)
+          styles.delete(key)
+          continue
+        }
+        samples.set(key, sample)
         const off = sample.closest(`[${TILED_ATTR}]`)
         off?.removeAttribute(TILED_ATTR)
         const read = styleText(sample)
         off?.setAttribute(TILED_ATTR, '')
-        return read !== styles.get(key)
-      })
+        if (read !== styles.get(key)) {
+          differs = true
+          break
+        }
+      }
       if (!differs && !haloChanged) return
       if (differs) {
         styles = new Map()
