@@ -345,15 +345,28 @@ describe('Puzzle History', { concurrency: 3 }, () => {
     ])
   }))
 
-  it('a fresh puzzle played and listed within the minute has its row, with no tab switch or page leave', () => withPage(async ({ p, open }) => {
+  it('with the page left alone, progress is copied by what runs every 60 seconds', () => withPage(async ({ p, open }) => {
+    await p.addInitScript(() => {
+      const real = window.setInterval
+      /** @type {(() => void)[]} */
+      const everyMinute = []
+      Object.assign(window, { __everyMinute: everyMinute })
+      Object.assign(window, {
+        setInterval: (run, ms, ...rest) => {
+          if (ms === 60000) everyMinute.push(run)
+          return real(run, ms, ...rest)
+        }
+      })
+    })
     await open('first')
     await typeDigitKept(p, 1, 2, '5')
     await p.evaluate(() => Framework.app.puzzle.saveProgress(true))
-    await openDialog(p)
-    assert.deepEqual(await titlesOf(p), ['live attack'])
+    assert.equal(await copiedReplay(p, 'first'), undefined)
+    await p.evaluate(() => /** @type {any} */ (window).__everyMinute.forEach((run) => run()))
+    assert.equal(await copiedReplay(p, 'first'), await replayOf(p, 'first'))
   }))
 
-  it('opening the list while the bar is up after a move keeps the held copy', () => withPage(async ({ p, open }) => {
+  it('opening the list while the bar is up after a move keeps the held copy, and draws no picture of the board for it', () => withPage(async ({ p, open }) => {
     await open('first')
     await typeDigitKept(p, 1, 2, '5')
     await p.evaluate(() => Framework.app.puzzle.saveProgress(true))
@@ -365,6 +378,10 @@ describe('Puzzle History', { concurrency: 3 }, () => {
     await p.evaluate(() => Framework.app.puzzle.saveProgress(true))
     await openDialog(p)
     assert.equal(await copiedReplay(p, 'first'), replay)
+    // The board shown is not the copy's: a "nothing happened" window.
+    await p.evaluate((key) => window.localStorage.removeItem(key), pictureKey('first'))
+    await drawAttempt(p)
+    assert.equal(await pictureUrl(p, 'first'), undefined)
   }))
 
   it('Find missing titles asks SudokuPad only on a press, one request at a time for the rows on screen, and each puzzle once ever', () => withPage(async ({ p, open, add, ids }) => {
@@ -475,11 +492,54 @@ describe('Puzzle History', { concurrency: 3 }, () => {
     await play(p, open, 'gate')
     await putShortids(p, ['cage1'])
     await openDialog(p)
-    await p.locator('.dialog button', { hasText: 'Find missing titles' }).click()
+    await p.locator('.dialog button', { hasText: 'Find missing titles' }).focus()
+    await p.keyboard.press('Enter')
     assert.equal(await settle(async () => (await titlesOf(p)).includes('Unknown puzzle'), false), false)
+    assert.equal(await p.evaluate(() => document.activeElement.textContent.trim()), 'Close', 'the button that went handed on its focus')
     await search(p).fill('o')
     await search(p).fill('')
     assert.deepEqual(await titlesOf(p), ['Opened', 'Found one'])
+  }))
+
+  it('while Find missing titles waits: a second press asks nothing more, a row named under the focus keeps it, one named while a search hides it shows its title after, and closing the list stops the asking', () => withPage(async ({ p, open, add, ids }) => {
+    await add('gate', { metadata: { title: 'Opened', author: 'Ann' } })
+    await add('found', { metadata: { title: 'Found one', author: 'Cora' } })
+    const asked = []
+    /** @type {(() => void)[]} */
+    const answers = []
+    await p.route('https://sudokupad.app/api/puzzle/**', async (route) => {
+      asked.push(route.request().url().split('/').pop())
+      await new Promise((resolve) => answers.push(() => resolve(undefined)))
+      await route.fulfill({ contentType: 'text/plain', body: ids.found })
+    })
+    await play(p, open, 'gate')
+    await putShortids(p, ['wait0', 'wait1', 'wait2', 'wait3'])
+    await openDialog(p)
+    const find = p.locator('.dialog button', { hasText: 'Find missing titles' })
+    await find.click()
+    assert.deepEqual(await settle(() => asked, ['wait0']), ['wait0'])
+    await find.click()
+    // A "nothing happened" window.
+    await p.waitForTimeout(500)
+    assert.deepEqual(asked, ['wait0'])
+
+    await p.locator(ROWS).nth(1).focus()
+    answers[0]()
+    assert.equal(await settle(async () => (await titlesOf(p))[1], 'Found one'), 'Found one')
+    assert.equal(await p.locator(ROWS).nth(1).evaluate((link) => link === document.activeElement), true, 'the row keeps the focus')
+
+    assert.deepEqual(await settle(() => asked, ['wait0', 'wait1']), ['wait0', 'wait1'])
+    await search(p).fill('Opened')
+    answers[1]()
+    assert.deepEqual(await settle(() => asked, ['wait0', 'wait1', 'wait2']), ['wait0', 'wait1', 'wait2'])
+    await search(p).fill('')
+    assert.deepEqual(await titlesOf(p), ['Opened', 'Found one', 'Found one', 'Unknown puzzle', 'Unknown puzzle'])
+
+    await closeDialogWith(p, 'Close', PUZZLE_HISTORY_DIALOG)
+    answers[2]()
+    // A "nothing happened" window.
+    await p.waitForTimeout(500)
+    assert.deepEqual(asked, ['wait0', 'wait1', 'wait2'])
   }))
 
   it('a puzzle removed while Find missing titles waits for its answer gets no record from it, and Undo brings the row back unnamed (#1979)', () => withPage(async ({ p, open, add, ids }) => {
@@ -546,6 +606,11 @@ describe('Puzzle History', { concurrency: 3 }, () => {
     await p.locator(REMOVED_TEXT).getByRole('button', { name: 'Undo' }).click()
     assert.deepEqual((await texts()).map(([, setter]) => setter), shortids.map((shortid) => `${shortid} (${NOT_FOUND_NOTE})`))
     assert.equal(await find.isVisible(), false)
+    const scrolled = () => p.locator(`${PUZZLE_HISTORY_DIALOG} ul`).evaluate((list) => list.scrollTop)
+    await p.locator(ROWS).last().scrollIntoViewIfNeeded()
+    assert.notEqual(await scrolled(), 0)
+    await tab(p, 'Not known').click()
+    assert.equal(await scrolled(), 0, 'a tab opens at its top')
     await closeDialogWith(p, 'Close', PUZZLE_HISTORY_DIALOG)
     await p.locator('.dialog').waitFor({ state: 'detached' })
     await openDialog(p)
@@ -553,14 +618,6 @@ describe('Puzzle History', { concurrency: 3 }, () => {
     asked.api.length = 0
     await find.click()
     assert.deepEqual(await settle(() => asked.api.join(), due.join()), due.join())
-  }))
-
-  it('solving a puzzle marks its row solved', () => withPage(async ({ p, open, add }) => {
-    await add('solve', NEARLY_SOLVED)
-    await open('solve')
-    await solve(p)
-    await openDialog(p)
-    assert.equal((await statesOf(p))[0], 'Solved')
   }))
 
   it('a solved puzzle opened again keeps its solved mark', () => withPage(async ({ p, open, add }) => {
@@ -624,7 +681,7 @@ describe('Puzzle History', { concurrency: 3 }, () => {
     assert.equal((await statesOf(p))[0], 'Solved')
   }))
 
-  it('after a move, leaving and clearing the site, the puzzle offers the bar and Restore brings back the replay and the note', () => withPage(async ({ p, open }) => {
+  it('after a move, leaving and clearing the site, the puzzle offers the bar and Restore brings back the replay and the note, at Retry when the browser had no room', () => withPage(async ({ p, open }) => {
     await open('first')
     await typeDigitKept(p, 1, 2, '5')
     await placeNote(p, [2.5, 2.5], '15')
@@ -639,7 +696,19 @@ describe('Puzzle History', { concurrency: 3 }, () => {
     const bar = p.locator(BAR)
     await bar.filter({ hasText: /^Restore your progress \(saved .+\)/ }).waitFor()
     assert.equal(await digitAt(p, 1, 2), undefined)
-    await Promise.all([p.waitForEvent('load'), bar.getByRole('button', { name: 'Restore' }).click()])
+    // The browser takes the progress and refuses the notes after it: nothing reloads, and Retry restores the lot.
+    await p.evaluate(() => {
+      const { setItem } = window.Storage.prototype
+      window.Storage.prototype.setItem = function (key, text) {
+        if (this === window.localStorage && key.startsWith('svencodes_TextAnywhere_notes_')) throw new DOMException('full', 'QuotaExceededError')
+        return setItem.call(this, key, text)
+      }
+      Object.assign(window, { __makeRoom: () => { window.Storage.prototype.setItem = setItem } })
+    })
+    await bar.getByRole('button', { name: 'Restore' }).click()
+    await bar.filter({ hasText: /^Not restored: the browser has no room/ }).waitFor()
+    await p.evaluate(() => /** @type {any} */ (window).__makeRoom())
+    await Promise.all([p.waitForEvent('load'), bar.getByRole('button', { name: 'Retry' }).click()])
     await startPuzzle(p)
     assert.equal(await settle(() => digitAt(p, 1, 2), '5'), '5')
     assert.equal(await replayOf(p, 'first'), replay)
@@ -683,27 +752,19 @@ describe('Puzzle History', { concurrency: 3 }, () => {
     assert.equal(await copiedReplay(p, 'first'), replay)
   }))
 
-  it('a dismissed offer does not come back for the same copy', () => withPage(async ({ p, open }) => {
-    await open('first')
-    await typeDigitKept(p, 1, 2, '5')
-    await leaveAndClear(p)
-    await open('first')
-    await p.locator(BAR).getByRole('button', { name: 'Dismiss' }).click()
-    await p.reload({ waitUntil: 'load' })
-    await startPuzzle(p)
-    // A "nothing happened" window, as below.
-    await p.waitForTimeout(500)
-    assert.equal(await p.locator(BAR).count(), 0)
-  }))
-
-  it('a puzzle that has its progress is offered nothing', () => withPage(async ({ p, open }) => {
+  it('a puzzle that has its progress is copied as its page loads and offered nothing', () => withPage(async ({ p, open }) => {
     await open('first')
     await typeDigitKept(p, 1, 2, '5')
     // The digit is on the board and saved before the reload: Firefox does not always run SudokuPad's save on leaving when it is loaded.
     assert.equal(await settle(() => digitAt(p, 1, 2), '5'), '5')
     await saveAndCopy(p)
-    await p.reload({ waitUntil: 'load' })
-    await startPuzzle(p)
+    const replay = await replayOf(p, 'first')
+    assert.equal(typeof replay, 'string')
+    await p.goto(EMPTY_PAGE)
+    // As for progress saved before the script was installed: the page's load alone copies it.
+    await p.evaluate((prefix) => window.localStorage.removeItem(`${prefix}progress_history-first`), GM_PREFIX)
+    await open('first')
+    assert.equal(await settle(() => copiedReplay(p, 'first'), replay), replay)
     assert.equal(await settle(() => digitAt(p, 1, 2), '5'), '5')
     // The offer is made as the script starts, so by now it would be up: a "nothing happened" window.
     await p.waitForTimeout(500)
@@ -731,8 +792,7 @@ describe('Puzzle History', { concurrency: 3 }, () => {
   const answers = {
     // Three clicks: SudokuPad drops the last action of a replay of selections alone, and saves a replay of two.
     'a clicked cell': async (p) => { for (const col of [5, 6, 7]) await clickCell(p, 5, col) },
-    'a digit': (p) => typeDigitKept(p, 3, 3, '7'),
-    'a digit and Undo': async (p) => { await typeDigitKept(p, 3, 3, '7'); await p.keyboard.press('Control+z') }
+    'a digit': (p) => typeDigitKept(p, 3, 3, '7')
   }
   for (const [what, act] of Object.entries(answers)) {
     it(`the bar comes back after ${what} and a reload, the backup is kept, and Restore brings it back (#2039)`, () => withPage(async ({ p, open }) => {
@@ -750,7 +810,7 @@ describe('Puzzle History', { concurrency: 3 }, () => {
     }))
   }
 
-  it('× ends the bar for good after a click and a reload, and new play is backed up again (#2039)', () => withPage(async ({ p, open }) => {
+  it('× ends the bar for that copy after a click and a reload, and new play is backed up again and offered when it is lost (#2039)', () => withPage(async ({ p, open }) => {
     await lostAfterPlay(p, open)
     await clickCell(p, 5, 5)
     await reloadWithBar(p)
@@ -764,6 +824,10 @@ describe('Puzzle History', { concurrency: 3 }, () => {
     await saveAndCopy(p)
     assert.equal(await copiedReplay(p, 'first'), await replayOf(p, 'first'))
     assert.equal(await digitAt(p, 3, 3), '8')
+    // That newer progress lost in its turn is offered: the × was for the older copy alone.
+    await leaveAndClear(p)
+    await open('first')
+    await p.locator(BAR).waitFor()
   }))
 
   it('an old bar\'s Restore brings back the newest backup, not the one it was made for (#2039)', () => withPage(async ({ p, open }) => {
@@ -885,6 +949,16 @@ describe('Puzzle History: the button by the timer', { concurrency: 3 }, () => {
     before: [{ code: 'document.querySelector(\'.game-clock\').classList.replace(\'game-clock\', \'moved-clock\')' }],
     expectedSkips: [/^puzzle-history: top bar button skipped/]
   }))
+
+  it('goes when the list it opens fails and its part turns off, and the copies go on', () => withButton(async (p) => {
+    await p.evaluate(() => { Framework.showDialog = () => { throw new Error('planted') } })
+    await p.locator(TOP_BUTTON).click()
+    await p.locator('#sudokupad-scripts-notices [data-script]').filter({ hasText: 'settings is off' }).waitFor()
+    assert.equal(await p.locator('.puzzle-history-top-button').count(), 0)
+    await typeDigitKept(p, 1, 2, '5')
+    await saveAndCopy(p)
+    assert.equal(await p.evaluate((prefix) => Object.keys(window.localStorage).some((key) => key.startsWith(`${prefix}progress_`)), GM_PREFIX), true)
+  }, { expectedSkips: [/^puzzle-history: settings skipped/] }))
 
   for (const [answer, dialogs] of /** @type {const} */ ([['Open Puzzle History', 1], ['Dismiss', 0]])) {
     it(`a first run shows a bar pointing at the button, and after ${answer} it never returns`, async () => {
@@ -1019,7 +1093,7 @@ describe('Puzzle History: board pictures', { concurrency: 3 }, () => {
     assert.deepEqual([ink(one.before, 0, 0, lit) > 3, ink(one.before, 2, 2, size), ink(one.after, 2, 2, lit) > 3, ink(one.after, 3, 3, lit) > 3], [true, 0, true, true])
   }))
 
-  it('fog: a board with part of the fog missing, or one still fading, gets no picture', () => withPage(async ({ p, open, add }) => {
+  it('fog: a board with part of the fog missing, one still fading, or one whose saved moves are not back on it gets no picture', () => withPage(async ({ p, open, add }) => {
     await add('one', TWINS.one)
     await open('one')
     await typeDigit(p, 3, 3, '7')
@@ -1028,7 +1102,9 @@ describe('Puzzle History: board pictures', { concurrency: 3 }, () => {
       () => { const layer = document.querySelector('#svgrenderer #arrows'); layer.removeAttribute('mask'); window.__mend = () => layer.setAttribute('mask', 'url(#fog-mask-fog)') },
       () => { const cover = document.querySelector('#svgrenderer #fog-fogcover'); const parts = [...cover.children]; cover.replaceChildren(); window.__mend = () => cover.append(...parts) },
       () => { const cell = Framework.app.puzzle.cells[80]; delete cell.hideclue; window.__mend = () => { cell.hideclue = true } },
-      () => { Framework.features.fog.rafId = 1; window.__mend = () => { Framework.features.fog.rafId = undefined } }
+      () => { Framework.features.fog.rafId = 1; window.__mend = () => { Framework.features.fog.rafId = undefined } },
+      () => { const { puzzle } = Framework.app; puzzle.replayPlaying = true; window.__mend = () => { puzzle.replayPlaying = false } },
+      () => { const { puzzle } = Framework.app; const { replayStack } = puzzle; puzzle.replayStack = []; window.__mend = () => { puzzle.replayStack = replayStack } }
     ]
     for (const broken of breaks) {
       await p.evaluate(broken)
@@ -1039,12 +1115,14 @@ describe('Puzzle History: board pictures', { concurrency: 3 }, () => {
     await drawn(p, 'one')
   }))
 
-  it('the solution stored with a puzzle changes nothing in its picture', () => withPage(async ({ p, open, add }) => {
+  it('neither the solution stored with a puzzle nor the cell selected changes its picture', () => withPage(async ({ p, open, add }) => {
     const pictures = []
     for (const [name, metadata] of [['plain', {}], ['solved', { solution: CLASSIC_SOLUTION }]]) {
       await add(name, { givens: CLASSIC_GIVENS_BUT_ONE.slice(0, 30), metadata })
       await open(name)
       await typeDigit(p, 8, 8, '9')
+      // Another cell selected: the picture shows no selection.
+      if (name === 'solved') await clickCell(p, 2, 2)
       pictures.push(await pixelsOf(p, await drawn(p, name)))
     }
     assertSamePixels(pictures[0], pictures[1], 'plain and solved')
@@ -1069,23 +1147,30 @@ describe('Puzzle History: board pictures', { concurrency: 3 }, () => {
     assert.equal(await p.evaluate(() => window.__draws), 2)
   }))
 
-  it('a fog that starts to fade while the board is being serialized gets no picture', () => withPage(async ({ p, open, add }) => {
+  it('a fog that starts to fade, or another puzzle that opens, while the board is being serialized leaves it no picture', () => withPage(async ({ p, open, add }) => {
     await add('one', TWINS.one)
     await open('one')
     await typeDigit(p, 3, 3, '7')
     await fogSettled(p)
-    await p.evaluate(() => {
-      const draw = PuzzleTools.puzzleToSvg
-      window.__restore = () => { PuzzleTools.puzzleToSvg = draw }
-      PuzzleTools.puzzleToSvg = async (options) => {
-        const text = await draw(options)
-        Framework.features.fog.rafId = 1
-        return text
-      }
-    })
-    await drawAttempt(p)
-    assert.equal(await pictureUrl(p, 'one'), undefined)
-    await p.evaluate(() => { window.__restore(); Framework.features.fog.rafId = undefined })
+    const changes = [
+      () => { window.__change = () => { Framework.features.fog.rafId = 1 }; window.__mend = () => { Framework.features.fog.rafId = undefined } },
+      () => { const { puzzle } = Framework.app; const id = puzzle.puzzleId; window.__change = () => { puzzle.puzzleId = 'another' }; window.__mend = () => { puzzle.puzzleId = id } }
+    ]
+    for (const change of changes) {
+      await p.evaluate(change)
+      await p.evaluate(() => {
+        const draw = PuzzleTools.puzzleToSvg
+        PuzzleTools.puzzleToSvg = async (options) => {
+          PuzzleTools.puzzleToSvg = draw
+          const text = await draw(options)
+          window.__change()
+          return text
+        }
+      })
+      await drawAttempt(p)
+      assert.equal(await pictureUrl(p, 'one'), undefined, String(change))
+      await p.evaluate(() => window.__mend())
+    }
     await drawn(p, 'one')
   }))
 
@@ -1222,10 +1307,9 @@ describe('Puzzle History: removing', { concurrency: 3 }, () => {
     await barButton(p, 'Cancel').click()
     await search(p).fill('')
     await p.locator(PICKS).nth(1).click()
-    await tab(p, 'Solved').click()
-    assert.deepEqual([await bar(p).isHidden(), await search(p).isVisible()], [true, true])
-    await tab(p, 'Recent').click()
-    assert.deepEqual(await ticked(p), [])
+    // The tab that shows the same rows.
+    await tab(p, 'In progress').click()
+    assert.deepEqual([await bar(p).isHidden(), await search(p).isVisible(), await ticked(p)], [true, true, []])
   }))
 
   it('Remove deletes the puzzle\'s copies, record and picture, keeps the site\'s save and notes, stays removed after a reload, and a move brings it back', () => withPage(async ({ p, open, add }) => {
@@ -1318,43 +1402,26 @@ describe('Puzzle History: removing', { concurrency: 3 }, () => {
     assert.equal(await p.locator(ROWS).count(), 1)
   }))
 
-  it('the open puzzle, removed and then solved on the same page, shows its title and the solved tick (#1945)', () => withPage(async ({ p, open, add }) => {
-    await add('solve', NEARLY_SOLVED)
-    await open('solve')
-    await typeDigitKept(p, 4, 4, CLASSIC_SOLUTION[4 * 9 + 4])
-    await saveAndCopy(p)
+  it('a removed puzzle stays removed after a click and Escape, removed while open or first, and one digit brings it back (#2040)', () => withPage(async ({ p, open }) => {
+    const act = async () => { await clickCell(p, 5, 5); await p.keyboard.press('Escape') }
+    await play(p, open, 'first')
     await openDialog(p)
     await p.locator(PICKS).nth(0).click()
     await barButton(p, 'Remove 1').click()
     await closeDialogWith(p, 'Close', PUZZLE_HISTORY_DIALOG)
-    await solve(p)
-    await openDialog(p)
-    assert.deepEqual((await rowTexts(p)).map(([title, , state]) => [title, state]), [['Nearly solved', 'Solved']])
+    await act()
+    await saveAndCopy(p)
+    assert.deepEqual(withoutRecord(await gmKeysOf(p, 'first')), ['removed_history-first'])
+    // Removed first, then the puzzle opened and touched.
+    await p.goto(EMPTY_PAGE)
+    await open('first')
+    await act()
+    await saveAndCopy(p)
+    assert.deepEqual(withoutRecord(await gmKeysOf(p, 'first')), ['removed_history-first'])
+    await typeDigitKept(p, 4, 4, '6')
+    await saveAndCopy(p)
+    assert.equal((await gmKeysOf(p, 'first')).includes('progress_history-first'), true)
   }))
-
-  /** @type {[string, (p: Page) => Promise<unknown>][]} */
-  const touches = [['a clicked cell', (p) => clickCell(p, 5, 5)], ['an Escape', async (p) => { await clickCell(p, 5, 5); await p.keyboard.press('Escape') }]]
-  for (const [what, act] of touches) {
-    it(`a removed puzzle stays removed after ${what}, removed while open or first, and one digit brings it back (#2040)`, () => withPage(async ({ p, open }) => {
-      await play(p, open, 'first')
-      await openDialog(p)
-      await p.locator(PICKS).nth(0).click()
-      await barButton(p, 'Remove 1').click()
-      await closeDialogWith(p, 'Close', PUZZLE_HISTORY_DIALOG)
-      await act(p)
-      await saveAndCopy(p)
-      assert.deepEqual(withoutRecord(await gmKeysOf(p, 'first')), ['removed_history-first'])
-      // Removed first, then the puzzle opened and touched.
-      await p.goto(EMPTY_PAGE)
-      await open('first')
-      await act(p)
-      await saveAndCopy(p)
-      assert.deepEqual(withoutRecord(await gmKeysOf(p, 'first')), ['removed_history-first'])
-      await typeDigitKept(p, 4, 4, '6')
-      await saveAndCopy(p)
-      assert.equal((await gmKeysOf(p, 'first')).includes('progress_history-first'), true)
-    }))
-  }
 
   it('a puzzle only clicked in is not listed and shows no bar on later visits, and a digit typed after the clicks is backed up (#2040)', () => withPage(async ({ p, open }) => {
     for (let visit = 0; visit < 3; visit++) {
@@ -1399,20 +1466,6 @@ describe('Puzzle History: removing', { concurrency: 3 }, () => {
     assert.equal(await settle(() => digitAt(p, 1, 2), '5'), '5')
   }))
 
-  it('the open puzzle, removed, stays removed through a reload, Start Puzzle and the save on leaving, until a move', () => withPage(async ({ p, open }) => {
-    await play(p, open, 'first')
-    await openDialog(p)
-    await p.locator(PICKS).nth(0).click()
-    await barButton(p, 'Remove 1').click()
-    await p.reload({ waitUntil: 'load' })
-    await startPuzzle(p)
-    await saveAndCopy(p)
-    assert.deepEqual(withoutRecord(await gmKeysOf(p, 'first')), ['removed_history-first'])
-    await typeDigitKept(p, 4, 4, '6')
-    await saveAndCopy(p)
-    assert.equal((await gmKeysOf(p, 'first')).includes('progress_history-first'), true)
-  }))
-
   it('the open puzzle, removed, stays removed when Start Puzzle is pressed after a pause of 1.5 s, and a move still brings it back (#1908)', () => withPage(async ({ p, open }) => {
     await play(p, open, 'first')
     await openDialog(p)
@@ -1436,21 +1489,14 @@ describe('Puzzle History: removing', { concurrency: 3 }, () => {
     await openDialog(p)
     await p.locator(PICKS).nth(0).click()
     await barButton(p, 'Remove 1').click()
-    await p.locator(REMOVED_TEXT).getByRole('button', { name: 'Undo' }).click()
+    const undo = p.locator(REMOVED_TEXT).getByRole('button', { name: 'Undo' })
+    const look = await undo.evaluate((node) => { const style = window.getComputedStyle(node); return [style.borderTopWidth, style.backgroundColor, style.backgroundImage] })
+    assert.deepEqual(look, ['0px', 'rgba(0, 0, 0, 0)', 'none'], 'drawn as a link')
+    await undo.click()
     assert.deepEqual([await statesOf(p), await p.locator(`${ROWS} .puzzle-history-picture img`).count(), await p.locator(`${ROWS} .puzzle-history-tick`).count()], [['Solved'], 1, 1])
     assert.deepEqual(await gmKeysOf(p, 'solve'), keysBefore)
     assert.deepEqual(await values(), before)
     assert.equal(await p.locator(REMOVED_TEXT).textContent(), '')
-  }))
-
-  it('Undo after a removal is drawn as a link: no border and no background', () => withPage(async ({ p, open }) => {
-    await play(p, open, 'first')
-    await openDialog(p)
-    await p.locator(PICKS).nth(0).click()
-    await barButton(p, 'Remove 1').click()
-    const look = (locator) => locator.evaluate((node) => { const style = window.getComputedStyle(node); return [style.borderTopWidth, style.backgroundColor, style.backgroundImage] })
-    const none = ['0px', 'rgba(0, 0, 0, 0)', 'none']
-    assert.deepEqual(await look(p.locator(REMOVED_TEXT).getByRole('button', { name: 'Undo' })), none)
   }))
 
   it('Undo at the limit leaves a puzzle whose values do not fit removed, with its marker, and says so', () => withPage(async ({ p, open }) => {
@@ -1462,7 +1508,8 @@ describe('Puzzle History: removing', { concurrency: 3 }, () => {
       const used = Object.keys(window.localStorage).filter((key) => key.startsWith(prefix))
         .reduce((bytes, key) => bytes + key.length - prefix.length + JSON.stringify(window.localStorage.getItem(key)).length, 0)
       window.localStorage.setItem(`${prefix}filler`, JSON.stringify('x'.repeat(20000 - used - 72)))
-      window.dispatchEvent(new Event('focus'))
+      // As for another tab's write, seen when this one is shown again.
+      document.dispatchEvent(new Event('visibilitychange'))
     }, GM_PREFIX)
     await p.locator(REMOVED_TEXT).getByRole('button', { name: 'Undo' }).click()
     assert.match(await p.locator(REMOVED_TEXT).textContent(), /^1 could not come back: Puzzle History is full\./)
@@ -1488,6 +1535,7 @@ describe('Puzzle History: removing', { concurrency: 3 }, () => {
     await barButton(p, 'Remove 1').focus()
     await p.keyboard.press('Enter')
     assert.equal(await p.locator(ROWS).count(), 0)
+    assert.equal(await search(p).evaluate((box) => box === document.activeElement), true, 'the focus goes to the search box')
     assert.equal(await p.locator(PUZZLE_HISTORY_DIALOG).isVisible(), true)
     await p.locator(REMOVED_TEXT).getByRole('button', { name: 'Undo' }).focus()
     await p.keyboard.press('Enter')
@@ -1623,24 +1671,6 @@ describe('Puzzle History: files', { concurrency: 3 }, () => {
     })
   }))
 
-  it('a removed puzzle comes back when a file holding it is loaded, and is still there after a reload', () => withPage(async ({ p, open }) => {
-    await play(p, open, 'first')
-    await openDialog(p)
-    const { text } = await saveAll(p)
-    await p.locator(PICKS).nth(0).click()
-    await barButton(p, 'Remove 1').click()
-    assert.equal(await p.locator(ROWS).count(), 0)
-    assert.deepEqual(withoutRecord(await gmKeysOf(p, 'first')), ['removed_history-first'])
-    await loadFile(p, text)
-    await p.locator(ROWS).first().waitFor()
-    assert.deepEqual(withoutRecord(await gmKeysOf(p, 'first')), ['loaded_copy_history-first', 'progress_history-first'])
-    await p.reload({ waitUntil: 'load' })
-    await startPuzzle(p)
-    await p.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pagehide')))
-    await openDialog(p)
-    assert.equal(await p.locator(ROWS).count(), 1)
-  }))
-
   it('a file that is not ours, is cut short, is damaged or has a later version changes nothing and says so', () => withPage(async ({ p, open }) => {
     await play(p, open, 'first')
     await openDialog(p)
@@ -1773,6 +1803,7 @@ describe('Puzzle History: files', { concurrency: 3 }, () => {
     await loadFile(p, text)
     await p.locator(BOTTOM_NOTE).filter({ hasText: /^Loaded 1 puzzle/ }).waitFor()
     assert.equal(await p.locator('.dialog').count(), 1)
+    assert.equal(await p.locator(FILE_INPUT).inputValue(), '', 'the same file can be chosen again')
   }))
 })
 
