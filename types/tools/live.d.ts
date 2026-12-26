@@ -41,6 +41,7 @@ interface Window {
   __clicks: string[]
   __closes: number
   __boardStyleReads: number
+  __textReads: number
   __contextmenu: boolean[]
   __copyWatch: MutationObserver
   __countReleases: () => void

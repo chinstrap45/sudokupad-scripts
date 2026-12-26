@@ -9,6 +9,7 @@ import { addScripts, openWith, useBrowser } from '../session.mjs'
 import { answerTagManager, puzzleData, puzzleIdFor } from '../puzzles.mjs'
 import { startPuzzle } from '../page.mjs'
 import { settle } from '../settle.mjs'
+import { PRESS_CLAIM_ATTRIBUTE } from '../../lib/press-claim.js'
 
 const browser = useBrowser()
 const DIALOG = UI_TWEAKS_DIALOG
@@ -25,6 +26,9 @@ const copies = (p) => p.evaluate((layer) => document.querySelectorAll(`${layer} 
 const unmarked = (p) => p.evaluate((layer) => document.querySelectorAll(`${layer} text:not([data-kept])`).length, LAYER)
 const mark = (p) => p.evaluate((layer) => { for (const copy of document.querySelectorAll(`${layer} text`)) copy.setAttribute('data-kept', '') }, LAYER)
 const boardPicture = async (p) => { await afterFrames(p); return p.locator('#svgrenderer').screenshot() }
+// The texts the halo has read since the count was last started. A plain variable of the page: written on an element, the count would itself be a change the halo looks at.
+const countReads = (p) => p.evaluate(() => { window.__textReads = 0 })
+const reads = (p) => p.evaluate(() => window.__textReads)
 const strokeWidth = (p) => p.evaluate((layer) => window.getComputedStyle(document.querySelector(`${layer} .ui-tweaks-halo text`)).strokeWidth, LAYER)
 
 describe('UI Tweaks\' halo on a board of many texts', { concurrency: false }, () => {
@@ -48,6 +52,10 @@ describe('UI Tweaks\' halo on a board of many texts', { concurrency: false }, ()
       app.deselect()
     }, SIDE)
     assert.equal(await settle(() => copies(p), TEXTS), TEXTS, 'every digit has its copy')
+    await p.evaluate(() => {
+      const stock = Element.prototype.getClientRects
+      Element.prototype.getClientRects = function () { if (this.localName === 'text') window.__textReads++; return stock.call(this) }
+    })
   })
   after(async () => { await context.close() })
   closeDialogsAFailedCaseOpens(() => p)
@@ -92,22 +100,25 @@ describe('UI Tweaks\' halo on a board of many texts', { concurrency: false }, ()
   })
 
   it('reads one text of each kind after a class on <body>, not each text', async (t) => {
-    await p.evaluate(() => {
-      const stock = Element.prototype.getClientRects
-      const root = document.documentElement
-      root.dataset.textReads = '0'
-      Element.prototype.getClientRects = function () {
-        if (this.localName === 'text') root.dataset.textReads = String(Number(root.dataset.textReads) + 1)
-        return stock.call(this)
-      }
-    })
+    await countReads(p)
     await p.evaluate(() => document.body.classList.add('halo-work-probe'))
     await afterFrames(p)
-    const reads = Number(await p.evaluate(() => document.documentElement.dataset.textReads))
-    t.diagnostic(`${reads} texts read for ${TEXTS}`)
-    assert.ok(reads <= TEXTS / 4, `${reads} texts read for ${TEXTS} texts of a few kinds`)
+    const read = await reads(p)
+    t.diagnostic(`${read} texts read for ${TEXTS}`)
+    assert.ok(read > 0 && read <= TEXTS / 4, `${read} texts read for ${TEXTS} texts of a few kinds`)
     assert.equal(await copies(p), TEXTS)
     assert.deepEqual(errors, [])
+  })
+
+  // A dialog holds the press claim on <html> for a moment after a press closes it, and no rule reads it (#2183).
+  it('reads no text when a press claim comes and goes on <html>', async () => {
+    await countReads(p)
+    for (const on of [true, false]) {
+      await p.evaluate(([name, claimed]) => { document.documentElement.toggleAttribute(name, claimed) }, [PRESS_CLAIM_ATTRIBUTE, on])
+      await afterFrames(p)
+    }
+    assert.equal(await reads(p), 0)
+    assert.equal(await copies(p), TEXTS)
   })
 
   // SudokuPad's conflict check takes `conflict` off every text and puts it back, three times for a digit with Auto Color Cells on. An attribute that ends where it began is no change, so no text is read for it (#2135).
@@ -115,22 +126,19 @@ describe('UI Tweaks\' halo on a board of many texts', { concurrency: false }, ()
     const group = '#svgrenderer #cell-values'
     await p.evaluate((selector) => { for (const text of document.querySelectorAll(`${selector} text`)) text.classList.add('conflict') }, group)
     await afterFrames(p)
-    const reads = await p.evaluate(async (selector) => {
-      const stock = Element.prototype.getClientRects
-      let read = 0
-      Element.prototype.getClientRects = function () { if (this.localName === 'text') read++; return stock.call(this) }
+    await countReads(p)
+    await p.evaluate((selector) => {
       const texts = [...document.querySelectorAll(`${selector} text`)]
       for (let check = 0; check < 3; check++) {
         for (const text of texts) text.classList.remove('conflict')
         for (const text of texts) text.classList.add('conflict')
       }
-      await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
-      Element.prototype.getClientRects = stock
-      for (const text of texts) text.classList.remove('conflict')
-      return read
     }, group)
-    t.diagnostic(`${reads} texts read for ${TEXTS}`)
-    assert.equal(reads, 0, `${reads} texts read for ${TEXTS} texts that ended as they began`)
+    await afterFrames(p)
+    const read = await reads(p)
+    await p.evaluate((selector) => { for (const text of document.querySelectorAll(`${selector} text`)) text.classList.remove('conflict') }, group)
+    t.diagnostic(`${read} texts read for ${TEXTS}`)
+    assert.equal(read, 0, `${read} texts read for ${TEXTS} texts that ended as they began`)
     assert.equal(await copies(p), TEXTS)
   })
 
