@@ -62,9 +62,14 @@ export const tileRect = ({ row, col }, cell, { rows, cols }) => ({
   height: Math.min(TILE_CELLS, rows - row * TILE_CELLS) * cell
 })
 
-// What decides a mark's style: its tag, its class, and the count and value its attribute rules read.
+// What decides a mark's style: its tag, its class, and the count and value its attribute rules read. A digit (a `tspan`) also takes the count of the mark it sits in, which makes the
+// digits of a long center mark smaller (#2108); its own class says given or conflict.
 /** @param {Element} element */
-export const kindOf = (element) => `${element.tagName}|${element.getAttribute('class') ?? ''}|${element.getAttribute('data-count') ?? ''}|${element.getAttribute('data-val') ?? ''}`
+export const kindOf = (element) => {
+  const own = `${element.tagName}|${element.getAttribute('class') ?? ''}|${element.getAttribute('data-count') ?? ''}|${element.getAttribute('data-val') ?? ''}`
+  const mark = element.parentElement
+  return mark?.tagName === 'text' ? `${own}|${mark.getAttribute('data-count') ?? ''}` : own
+}
 
 // What a copy is made from: SudokuPad writes a mark's class and parts again whether or not they changed, so a mark is copied again only when this differs.
 /** @param {Element} mark */
@@ -121,14 +126,20 @@ export function createMarkTiles (guard, source) {
 
   // A style is read while its mark is switched on: the browser gives no position or size for a mark that is off.
   /** @param {Element} element */
-  function styleOf (element) {
-    const key = kindOf(element)
-    const known = styles.get(key)
-    if (known !== undefined) return known
+  function readStyle (element) {
     const off = element.closest(`[${TILED_ATTR}]`)
     off?.removeAttribute(TILED_ATTR)
     const read = styleText(element)
     off?.setAttribute(TILED_ATTR, '')
+    return read
+  }
+
+  /** @param {Element} element */
+  function styleOf (element) {
+    const key = kindOf(element)
+    const known = styles.get(key)
+    if (known !== undefined) return known
+    const read = readStyle(element)
     styles.set(key, read)
     samples.set(key, element)
     return read
@@ -398,20 +409,37 @@ export function createMarkTiles (guard, source) {
     return all
   }
 
+  // The first element of each kind on the board, read in one pass.
+  const elementsByKind = () => {
+    /** @type {Map<string, Element>} */
+    const found = new Map()
+    for (const group of groups) for (const element of group.querySelectorAll('*')) if (!found.has(kindOf(element))) found.set(kindOf(element), element)
+    return found
+  }
+
   // A page style that changed (Dark Page, a size option, a setting): each kind of mark is read again from its sample, and every copy made again if one differs.
   function pageStyleChanged () {
     clearTimeout(timer)
     timer = window.setTimeout(feature.bind(() => {
       if (!active) return
       const haloChanged = restyleHalo()
-      const differs = [...samples].some(([key, sample]) => {
-        if (!sample.isConnected) return true
-        const off = sample.closest(`[${TILED_ATTR}]`)
-        off?.removeAttribute(TILED_ATTR)
-        const read = styleText(sample)
-        off?.setAttribute(TILED_ATTR, '')
-        return read !== styles.get(key)
-      })
+      let differs = false
+      /** @type {Map<string, Element> | null} */
+      let onBoard = null
+      for (const [key, held] of [...samples]) {
+        // A sample that left the board, or that SudokuPad reused for a mark of another kind, is no change of style (#2117): another element of its kind stands in, and a kind with none is forgotten.
+        const sample = held.isConnected && kindOf(held) === key ? held : (onBoard ??= elementsByKind()).get(key)
+        if (!sample) {
+          samples.delete(key)
+          styles.delete(key)
+          continue
+        }
+        samples.set(key, sample)
+        if (readStyle(sample) !== styles.get(key)) {
+          differs = true
+          break
+        }
+      }
       if (!differs && !haloChanged) return
       if (differs) {
         styles = new Map()

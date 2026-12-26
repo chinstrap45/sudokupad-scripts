@@ -224,6 +224,10 @@ test('a mark\'s kind is its tag, class, count and value: what the page\'s rules 
   assert.equal(kindOf(attrs({ class: 'cell-pencilmark pm-1 conflict', 'data-val': '3' })), 'text|cell-pencilmark pm-1 conflict||3')
   assert.notEqual(kindOf(attrs({ class: 'cell-candidate', 'data-count': '6' })), kindOf(attrs({ class: 'cell-candidate', 'data-count': '7' })))
   assert.equal(kindOf(attrs({ class: 'cell-candidate', 'data-count': '6', x: '10' })), kindOf(attrs({ class: 'cell-candidate', 'data-count': '6', x: '90' })), 'its place is no part of its style')
+  // A digit is styled by the count of the mark it sits in (#2108).
+  const digit = (count) => /** @type {any} */ ({ tagName: 'tspan', getAttribute: (name) => (name === 'data-val' ? '1' : null), parentElement: attrs({ class: 'cell-candidate', 'data-count': count }) })
+  assert.notEqual(kindOf(digit('1')), kindOf(digit('9')))
+  assert.equal(kindOf(digit('2')), kindOf(digit('2')))
 })
 
 test('skipsCheck is true only while a replay plays with the rendering off, so a replay at a visible speed checks as SudokuPad does', () => {
