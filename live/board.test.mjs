@@ -19,9 +19,9 @@ describe('undoAll', () => {
     assert.equal(presses, 1)
   })
 
-  // Text Anywhere: an Undo with a note open closes it and takes its typing back, so the stack is as long as it was (ADR 0010).
   it('finishes an open note first, since an Undo with a note open leaves the depth as it was', async () => {
     const note = { open: true, depth: 2 }
+    /** @type {any} */
     const page = {
       evaluate: async () => note.depth,
       locator: () => ({ count: async () => note.open ? 1 : 0 }),

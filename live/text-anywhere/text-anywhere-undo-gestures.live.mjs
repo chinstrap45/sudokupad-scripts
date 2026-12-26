@@ -4,7 +4,7 @@ import * as textAnywhere from './text-anywhere-fixtures.mjs'
 import { settle } from '../settle.mjs'
 import { useBrowser } from '../session.mjs'
 import { flushSave } from '../all-scripts.mjs'
-import { clickAt, finishNote, gridPoint, restart, typeText } from '../board.mjs'
+import { clickAt, finishNote, gridPoint, restart, typeText, undoAll, undoDepth } from '../board.mjs'
 
 const { BACKGROUND_BUTTON, CHECK_BOXES, HANDLES, OPACITY_SLIDER, SIZE_SLIDER, TEXT_BOX } = textAnywhere
 const TEXT_AT = [7.5, 5.5]
@@ -135,6 +135,17 @@ describe('Text Anywhere\'s gestures are one undo mark each', { concurrency: fals
     assert.equal(await markCount(), marks)
     await redo(marks + 1)
     assert.deepEqual(await textAnywhere.texts(p), ['abc'])
+  })
+
+  it('undoAll with a text open finishes it first and takes everything back (#2091)', async () => {
+    await textAnywhere.pickTextAnywhere(p)
+    await clickAt(p, TEXT_AT)
+    await p.locator(TEXT_BOX).waitFor({ state: 'attached' })
+    await p.keyboard.type('abc')
+    await flushSave(p)
+    await undoAll(p)
+    assert.equal(await undoDepth(p), 0)
+    assert.equal(await p.locator(TEXT_BOX).count(), 0, 'the box closed')
   })
 
   it('Ctrl+Z in an open box stays the box\'s own typing history and sends no mark', async () => {
