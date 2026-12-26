@@ -3,7 +3,7 @@
 // @namespace    https://github.com/caneff/sudokupad-scripts
 // @version      0.1.46
 // @author       ChinStrap
-// @description  Turns on SudokuPad's Test Large Puzzle UI, keeps the board in place while it is not zoomed in, and shows a small map of the board while it is.
+// @description  Makes SudokuPad quick on very large puzzles, and shows a small map of the board while you are zoomed in. It turns on SudokuPad's Test Large Puzzle UI for you.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/large-puzzle-tools.html
 // @supportURL   https://github.com/chinstrap45/sudokupad-scripts/issues
 // @license      MIT

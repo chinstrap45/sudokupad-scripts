@@ -10745,13 +10745,19 @@ ${editor} .${prefix}divider { margin-left: 0; }
       budget.remove(removedKey(puzzle.id));
       loaded++;
     }
+    copier(/* @__PURE__ */ new Set())();
     return { loaded, total: puzzles2.length };
   }
   function writesFor(id, held, merged) {
     const [progressName, notesName, changesName] = puzzleSavedKeys(id, "");
     const wanted = [[progressName, merged.progress, held?.progress], [notesName, merged.notes, held?.notes], [changesName, merged.changes, held?.changes]];
     const shortid = shortidOf(merged.progress.text);
-    if (merged.progress !== held?.progress || merged.progress.time <= dismissedTime(progressName) && (savedTimeOf(progressName) ?? 0) < merged.progress.time) wanted.push([pendingKey(id), merged.progress.time, void 0]);
+    const saved = savedTimeOf(progressName);
+    const newer = saved === null || merged.progress.time > saved || hasNoMoves(
+      /** @type {string} */
+      savedText(progressName)
+    );
+    if (newer && (merged.progress !== held?.progress || merged.progress.time <= dismissedTime(progressName))) wanted.push([pendingKey(id), merged.progress.time, void 0]);
     if (Object.keys(merged.record).length > 0) wanted.push([recordKey(id), { ...recordOf(id), ...merged.record }, recordOf(id)]);
     if (merged.difficulty) wanted.push([difficultyKey(shortid || id), merged.difficulty, held?.difficulty]);
     return wanted.flatMap(([key, value, had]) => value === void 0 || JSON.stringify(value) === JSON.stringify(had) ? [] : [

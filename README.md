@@ -28,7 +28,7 @@ Browse them with pictures at <https://chinstrap45.github.io/sudokupad-scripts/>.
 | UI Tweaks | Small changes to SudokuPad, each chosen in a settings dialog. [Details](https://chinstrap45.github.io/sudokupad-scripts/ui-tweaks.html) | [Install](https://raw.githubusercontent.com/chinstrap45/sudokupad-scripts/main/ui-tweaks.user.js) |
 | Adjustable Grid Labels | Row and column numbers around the grid. You pick which cell is row 1, column 1, which helps when a puzzle has an outer ring. [Details](https://chinstrap45.github.io/sudokupad-scripts/adjustable-grid-labels.html) | [Install](https://raw.githubusercontent.com/chinstrap45/sudokupad-scripts/main/adjustable-grid-labels.user.js) |
 | Puzzle History | A list of the puzzles you have played, with a picture of each board. It keeps a backup of your progress and can restore it when it is lost. [Details](https://chinstrap45.github.io/sudokupad-scripts/puzzle-history.html) | [Install](https://raw.githubusercontent.com/chinstrap45/sudokupad-scripts/main/puzzle-history.user.js) |
-| Large Puzzle Tools | Turns on SudokuPad's Test Large Puzzle UI, keeps the board in place while it is not zoomed in, and shows a small map of the board while it is. [Details](https://chinstrap45.github.io/sudokupad-scripts/large-puzzle-tools.html) | [Install](https://raw.githubusercontent.com/chinstrap45/sudokupad-scripts/main/large-puzzle-tools.user.js) |
+| Large Puzzle Tools | Makes SudokuPad quick on very large puzzles, and shows a small map of the board while you are zoomed in. It turns on SudokuPad's Test Large Puzzle UI for you. [Details](https://chinstrap45.github.io/sudokupad-scripts/large-puzzle-tools.html) | [Install](https://raw.githubusercontent.com/chinstrap45/sudokupad-scripts/main/large-puzzle-tools.user.js) |
 | Logic Masters Puzzle Preview | Shows a small picture of each puzzle's grid on Logic Masters portal pages. | [Install](https://raw.githubusercontent.com/chinstrap45/sudokupad-scripts/main/logic-masters-puzzle-preview.user.js) |
 | Penpa+ Redirect | Sends swaroopg92 and zwegner Penpa+ links to ChinStrap's version, so shared puzzle links open there. It runs on Penpa+, not SudokuPad. [Details](https://chinstrap45.github.io/sudokupad-scripts/penpa-redirect.html) | [Install](https://raw.githubusercontent.com/chinstrap45/sudokupad-scripts/main/penpa-redirect.user.js) |
 
@@ -162,6 +162,10 @@ The minimap is on at first. With Test Large Puzzle UI on and the board zoomed in
 
 Its settings dialog says when Test Large Puzzle UI is off, and holds the Speed fixes switch, the minimap's switch, its **Corner** (bottom left at first, any of the four corners, the top ones below the top bar) and its **Minimap size** (200 px at first, a slider from 120 to 400 px for its longer side; the map shrinks to fit a small window). Each is kept in the browser on Save, and Copy, Paste and Restore defaults work on them. Switching the minimap on leaves Test Large Puzzle UI as it was: switching that setting off hides the map and leaves the switch on, and the dialog says so. The full reference is [docs/large-puzzle-tools.md](docs/large-puzzle-tools.md).
 
+### Logic Masters Puzzle Preview
+
+- It looks up the puzzles on or near the screen first, even after you scroll, one at a time, with a pause after each.
+
 ### Logic Masters List Tools
 
 - A corner button on every Logic Masters [portal](https://logic-masters.de/Raetselportal/) page opens a random puzzle you have not solved from your default list, and the ▾ beside it opens the menu of your lists. Picking a list there opens a puzzle from it and makes it the default; your observation list is there from the start.
@@ -169,6 +173,16 @@ Its settings dialog says when Test Large Puzzle UI is off, and holds the Speed f
 - Beside a search's permanent link, **Random from this search** picks from it without saving it.
 - On a puzzle it opened, **Next** picks again and **Ignore** puts the puzzle on the site's Ignore list first. Both are still there when you come back to that puzzle with the browser's Back button, and **Next** says "This is the only one left" and stays when no other puzzle is left. The Random button's name follows a default list changed in another tab.
 - On your observation list, a separate **Unobserve all solveds** button takes every solved puzzle off the list, after asking, one request every two seconds.
+
+### Penpa+ Redirect
+
+What ChinStrap's Penpa+ has beyond [its page](https://chinstrap45.github.io/sudokupad-scripts/penpa-redirect.html):
+
+- **Try** can be pressed again inside a guess, for a guess within a guess.
+- The pinned tools are on **Z**, **X**, **C**, **V**, **B** and **N**, and you can save your own presets.
+- Coordinates outside the grid can be turned on, and you choose which cell is row 1, column 1.
+- The cards can be dragged, resized, folded or closed, and the next puzzle opens with the same layout.
+- An edit link opens its own page, with the same cards, its own pinned tools and no clock.
 
 ## License
 

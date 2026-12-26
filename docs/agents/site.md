@@ -69,6 +69,9 @@ The rule is `AGENTS.md`'s (Chris, 2026-11-06). The pictures it retakes are the s
   gets a new name and no cache serves old bytes. A retake needs no step of its own. `og:image` is written as an absolute address
   on the Pages host, since a chat site fetches it. An address handed out for an old picture stops serving at the next deploy.
   README pictures, if added, need their own rule: GitHub renders the README, not Pages.
+- A bullet on a script's page stays only if it would make someone install the script, or tells them something that would surprise them
+  once it runs (Chris, 2026-12-26, #2157). What the slideshow shows, what anyone would expect and how a thing works inside go in the README's
+  script notes or the reference page. Four or five bullets are plenty.
 - A small touch a user would not look for (a hover state, a fade, a snap feel, a cursor) gets no line in `site/`, on any script's
   page; only a feature a user would look up gets one (Chris, 2026-11-08). Pictures are still retaken when a change alters what
   they show.

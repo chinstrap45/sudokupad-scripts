@@ -31,7 +31,7 @@ interface Element {
 interface Window {
   __draws: number
   __mend: () => void
-  __restore: () => void
+  __change: () => void
   firstRowHeights: number[]
   __added: string[]
   __backAt: number
