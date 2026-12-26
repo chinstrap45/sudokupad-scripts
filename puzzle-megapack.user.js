@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         ChinStrap's Puzzle Megapack
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.1.81
+// @version      0.1.84
 // @author       ChinStrap
 // @description  Every ChinStrap script for SudokuPad, Logic Masters and Penpa+ in one install.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/
@@ -11320,6 +11320,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
   // src/puzzle-history/pictures.js
   var SIZE_PX = 96;
   var CELL_PX = 32;
+  var SLOW_DRAW_MS = 100;
   var openId = () => String(Framework.app.puzzle.puzzleId);
   function canDraw() {
     const { puzzle } = Framework.app;
@@ -11350,8 +11351,9 @@ ${editor} .${prefix}divider { margin-left: 0; }
     }
     return `2:${replay.length}.${hashOf(replay)}`;
   }
-  function createPictures({ feature, held }) {
+  function createPictures({ feature, held, clock = () => performance.now(), raster = rasterOf }) {
     let drawing = Promise.resolve();
+    let lastDrawMs = 0;
     const draw = async () => {
       const id = openId();
       const key = progressKey(id);
@@ -11359,17 +11361,20 @@ ${editor} .${prefix}divider { margin-left: 0; }
       if (!copy || held.has(key) || budget.total() > WARN_BYTES || !canDraw()) return;
       const of = markOf(copy.text);
       if (pictureOf(id)?.of === of) return;
+      const started = clock();
       const text = await PuzzleTools.puzzleToSvg({ width: SIZE_PX, height: SIZE_PX, background: "#fff", showselection: false });
       if (id !== openId() || !canDraw()) return;
-      savePicture(id, { url: await rasterOf(text), of });
+      savePicture(id, { url: await raster(text), of });
+      lastDrawMs = clock() - started;
     };
     const skipped = (error) => {
       if (error?.name === "EncodingError" && document.hidden) return;
       feature.skip(error);
     };
     return {
-      // One draw at a time; a failed one turns the pictures off.
-      draw() {
+      // One draw at a time; a failed one turns the pictures off. The minute timer (`timer`) draws none after a slow drawing.
+      draw({ timer = false } = {}) {
+        if (timer && lastDrawMs > SLOW_DRAW_MS) return drawing;
         if (!feature.off) drawing = drawing.then(draw).catch(skipped);
         return drawing;
       },
@@ -11518,7 +11523,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
   }
 
   // src/puzzle-history/puzzle-history.js
-  var VERSION7 = "0.1.105";
+  var VERSION7 = "0.1.108";
   var SCRIPT_ID7 = "puzzle-history";
   var SCRIPT_NAME7 = "Puzzle History";
   var COPY_EVERY_MS = 6e4;
@@ -11571,14 +11576,14 @@ ${editor} .${prefix}divider { margin-left: 0; }
     let toldFull = false;
     let ensureRecord = () => {
     };
-    const copyAndDraw = () => {
+    const copyAndDraw = ({ timer = false } = {}) => {
       copy();
       ensureRecord();
       if (!toldFull && hasRefused()) {
         toldFull = true;
         tellFull();
       }
-      return pictures.draw();
+      return pictures.draw({ timer });
     };
     const open = createDialog2(scriptGuard7, { id: SCRIPT_ID7, name: SCRIPT_NAME7, version: VERSION7, copy: copyAndDraw, dropOld: pictures.dropOld });
     const tellFull = () => backup.run(() => {
@@ -11602,7 +11607,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
       else budget.forget();
     });
     window.addEventListener("pagehide", copy);
-    backup.run(() => window.setInterval(copyAndDraw, COPY_EVERY_MS));
+    backup.run(() => window.setInterval(() => copyAndDraw({ timer: true }), COPY_EVERY_MS));
   }
   launch(SCRIPT_ID7, () => {
     onSudokuPad(() => scriptGuard7.start(startBackups, {
@@ -16134,7 +16139,7 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS2}`, halo, options[HALO_STRENGTH])}${halo
   }
 
   // src/puzzle-megapack/puzzle-megapack.js
-  var MEGAPACK_VERSION = "0.1.81";
+  var MEGAPACK_VERSION = "0.1.84";
   var MEGAPACK_NAME = "ChinStrap's Puzzle Megapack";
   var MEGAPACK_ID = "puzzle-megapack";
   setMegapack({ script: MEGAPACK_ID, name: MEGAPACK_NAME, version: MEGAPACK_VERSION });

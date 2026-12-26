@@ -17,7 +17,7 @@ import { offerRestore, RESTORE_BAR_CLASS } from './restore-bar.js'
 import { addTopButton, TOP_BUTTON_CLASS } from './top-button.js'
 
 // GM_info is not granted, so the script cannot read @version; keep this equal to it.
-const VERSION = '0.1.105'
+const VERSION = '0.1.108'
 // A plain string constant on its own line, which guardId matches.
 const SCRIPT_ID = 'puzzle-history'
 const SCRIPT_NAME = 'Puzzle History'
@@ -80,14 +80,14 @@ function startBackups () {
   let toldFull = false
   // Nothing waits for the picture; the returned promise is for the list, to show it once drawn.
   let ensureRecord = () => {}
-  const copyAndDraw = () => {
+  const copyAndDraw = ({ timer = false } = {}) => {
     copy()
     ensureRecord()
     if (!toldFull && hasRefused()) {
       toldFull = true
       tellFull()
     }
-    return pictures.draw()
+    return pictures.draw({ timer })
   }
   const open = createDialog(scriptGuard, { id: SCRIPT_ID, name: SCRIPT_NAME, version: VERSION, copy: copyAndDraw, dropOld: pictures.dropOld })
   const tellFull = () => backup.run(() => {
@@ -110,7 +110,7 @@ function startBackups () {
     else budget.forget()
   })
   window.addEventListener('pagehide', copy)
-  backup.run(() => window.setInterval(copyAndDraw, COPY_EVERY_MS))
+  backup.run(() => window.setInterval(() => copyAndDraw({ timer: true }), COPY_EVERY_MS))
 }
 
 launch(SCRIPT_ID, () => {
