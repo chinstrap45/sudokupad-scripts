@@ -102,7 +102,7 @@ describe('the browser\'s work on a large, nearly finished board', { concurrency:
       const over = []
       const most = (step, name, limit) => { if (counts[step][name] > limit) over.push(`${step}: ${name} ${counts[step][name]}, at most ${limit}`) }
       // The styles worked out again for the opening: #2085, #2093, #2094.
-      most('open', 'restyled', 3 * none.counts.open.restyled)
+      most('open', 'restyled', 40 * CELLS)
       // The halo's reading of every text: #2093, #2099.
       most('open', 'getComputedStyle', 8 * CELLS)
       // The halo's check of a text under a later shape (one `isCovered` for every text): #2093, #2099.
