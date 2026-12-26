@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Pen Tool Extras
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      1.34.55
+// @version      1.34.59
 // @author       ChinStrap
 // @description  Adds to SudokuPad's pen tool: pen colors you choose, dashed and arrow lines, and marks on cells, edges and corners.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/pen-tool-extras.html
@@ -138,6 +138,7 @@ var __exports = (() => {
     startupPenColors: () => startupPenColors,
     stepEnabledPage: () => stepEnabledPage,
     stepType: () => stepType,
+    syncHiddenRows: () => syncHiddenRows,
     thicknessKeyStep: () => thicknessKeyStep,
     watchControls: () => watchControls,
     whenReady: () => whenReady
@@ -1284,7 +1285,8 @@ ${stack}`;
     ] : [`${at(`input.${SWITCH_CLASS}::after`)} { content: none; }`];
     return [
       `${at("label")} { margin: 0; }`,
-      `${at("label:where(:has(> input[type=checkbox]))")} { box-sizing: border-box; display: flex; align-items: flex-start; gap: ${CHECKBOX_GAP_PX}px; min-height: ${MIN_TARGET_PX}px; padding: 2px 0; cursor: pointer; }`,
+      // No attribute in the `:has()`: one on the page, once a dialog has been open, makes a digit restyle some 200 more elements beside a `body:has()` rule (#2107). Every dialog's checkbox is its label's first child.
+      `${at("label:where(:has(> input:first-child))")} { box-sizing: border-box; display: flex; align-items: flex-start; gap: ${CHECKBOX_GAP_PX}px; min-height: ${MIN_TARGET_PX}px; padding: 2px 0; cursor: pointer; }`,
       `${at("input:where([type=checkbox])")} { flex: none; width: ${CHECKBOX_PX}px; height: ${CHECKBOX_PX}px; margin: 1px 0 0; cursor: pointer; }`,
       `${at("input:where([type=range])")} { height: ${MIN_TARGET_PX}px; margin: 0; }`,
       `${at("input:where([type=color])")} { flex: none; width: 44px; height: 30px; margin: 0; padding: 0; cursor: pointer; }`,
@@ -3240,11 +3242,18 @@ ${editor} .${prefix}divider { margin-left: 0; }
   var CELL = `${CLASS_PREFIX}cell`;
   var missingNote = (missing, fromPreset) => missing.length ? `<div class="${NOTE}">${missingColorsText(missing, fromPreset)}</div>` : "";
   var EDITOR = `#${DIALOG_ID}`;
-  var hiddenRowCss = (name) => `${EDITOR}:not(:has(input[data-box="${SETTINGS[name].dialog.under}"]:checked)) [data-row="${name}"] { visibility: hidden; }`;
+  var ROW_HIDDEN = `${CLASS_PREFIX}row-hidden`;
+  var boxTicked = (state, path) => Boolean(path.split(".").reduce((at, key) => at?.[key], state));
+  var ROWS_UNDER_A_BOX = SETTING_NAMES.filter((name) => SETTINGS[name].dialog.under);
+  function syncHiddenRows(box, draft) {
+    for (const name of ROWS_UNDER_A_BOX) {
+      box.querySelector(`[data-row="${name}"]`)?.classList.toggle(ROW_HIDDEN, !boxTicked(draft, SETTINGS[name].dialog.under));
+    }
+  }
   var DIALOG_CSS = [
     // The first column is as wide as the marks table; the pen colors fill it and never set it.
     twoColumnCss({ editor: EDITOR, prefix: CLASS_PREFIX, columns: "max-content 1fr" }),
-    ...SETTING_NAMES.filter((name) => SETTINGS[name].dialog.under).map(hiddenRowCss),
+    `${EDITOR} .${ROW_HIDDEN} { visibility: hidden; }`,
     `${EDITOR} .${NOTE} { margin: 6px 0; max-width: 20em; }`,
     // In the first column the note wraps to the column set by the marks table; it never sets it.
     `${EDITOR} .${CELL} .${NOTE} { width: 0; min-width: 100%; max-width: none; }`,
@@ -3277,7 +3286,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
     const sliderRow = (key) => {
       const { range, dialog: { label, under } } = SETTINGS[key];
       const value = state[key];
-      return `<div data-row="${key}" class="${SLIDER_COLUMNS}"><label for="${CLASS_PREFIX}setting-${key}" ${under ? ` class="${CLASS_PREFIX}under"` : ""}>${label}</label><input type="range" data-setting="${key}" min="${range.min}" max="${range.max}" step="${range.step}" value="${value}" id="${CLASS_PREFIX}setting-${key}" class="${CLASS_PREFIX}range"><output data-readout="${key}">${value}</output></div>`;
+      return `<div data-row="${key}" class="${SLIDER_COLUMNS}${under && !boxTicked(state, under) ? ` ${ROW_HIDDEN}` : ""}"><label for="${CLASS_PREFIX}setting-${key}" ${under ? ` class="${CLASS_PREFIX}under"` : ""}>${label}</label><input type="range" data-setting="${key}" min="${range.min}" max="${range.max}" step="${range.step}" value="${value}" id="${CLASS_PREFIX}setting-${key}" class="${CLASS_PREFIX}range"><output data-readout="${key}">${value}</output></div>`;
     };
     const rowsUnder = (path) => SETTING_NAMES.filter((name) => SETTINGS[name].dialog.under === path).map(sliderRow).join("");
     const labelled = (path, checked, text, { under = false, title = "" } = {}) => `<label${under ? ` class="${CLASS_PREFIX}under"` : ""}${title ? ` title="${title}"` : ""}><input type="checkbox" class="${SWITCH_CLASS}" data-box="${path}"${checked ? " checked" : ""}>${text}</label>`;
@@ -3398,6 +3407,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
       const ticked = event.target.closest('input[type="checkbox"]');
       if (ticked) {
         draft = draftWithBox(draft, ticked.dataset.box || "", ticked.checked);
+        syncHiddenRows(box, draft);
         return;
       }
       const el = event.target.closest('input[data-role="swatch"]');
@@ -3502,7 +3512,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
   }
 
   // src/pen-tool-extras/pen-tool-extras.js
-  var VERSION = "1.34.55";
+  var VERSION = "1.34.59";
   var PEN_ACTIONS = {
     "ToolPen.tool.actStart": "function",
     "ToolPen.tool.actAdd": "function",

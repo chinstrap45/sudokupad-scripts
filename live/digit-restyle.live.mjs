@@ -78,9 +78,8 @@ const SCRIPTS_OWN = 12
 // the next came. So each case plants the partner of one kind; an older copy of a script, or somebody else's, can bring one too.
 /** @type {{ name: string, rule: string, dialogs: boolean }[]} */
 const CASES = [
-  // It costs only where the element it styles is on the page, so it styles the bar. No dialog here: the shared rule for a checkbox's label (lib/settings-dialog.js) and Pen Tool Extras'
-  // for a row under a checkbox name an attribute or `:checked` in `:has()`, and beside this one each restyles 200 elements more.
-  { name: 'beside a rule on `body:has()`', rule: `body:has(.dialog-overlay) ${WELCOME_BAR}`, dialogs: false },
+  // It costs only where the element it styles is on the page, so it styles the bar. With every dialog opened first, the rules a dialog leaves on the page (#2107) are in the count too.
+  { name: 'beside a rule on `body:has()`', rule: `body:has(.dialog-overlay) ${WELCOME_BAR}`, dialogs: true },
   { name: 'with every script\'s dialog opened once, beside a rule on a hovered button in `:has()`', rule: '.planted:has(button:not(:disabled):hover)', dialogs: true }
 ]
 
@@ -95,7 +94,7 @@ describe('what one digit restyles on a large board, with every script on and the
   })
 
   for (const { name, rule, dialogs } of CASES) {
-    it(`is about as much of the page as with no script, ${name} (#2085, #2094)`, async () => {
+    it(`is about as much of the page as with no script, ${name} (#2085, #2094, #2107)`, async () => {
       const { context, p } = await openMarked(SCRIPT_FILES, { firstRun: true, seed: seedAll })
       try {
         if (dialogs) await throughEveryDialog(p)

@@ -19,7 +19,7 @@ import { SCRIPT_ID, SCRIPT_NAME, createRuntime } from './runtime.js'
 import { SETTING_NAMES, readSettings } from './settings.js'
 
 // Keep equal to @version: GM_info is absent without Tampermonkey.
-const VERSION = '1.34.55'
+const VERSION = '1.34.59'
 
 /** @type {FeatureDeclaration['needs']} */
 const PEN_ACTIONS = {
@@ -119,7 +119,7 @@ export { enabledPages, stepEnabledPage, pageAfterSave, PEN_PAGES, penPageOf, pen
 export { LINE_VALUES, directionCharOf, arrowLineWayOf, ARROW_LINE, lineSegment, splitLineActs, holdsLineOfType, lineReplaceActs, linePoints, lineIdentityOf, segmentNear, connectedLine, eraseActs, LINE_HIT_RADIUS, arrowLine, arrowLineOf, lineSegmentsOf, crossPoint, crossTo, FULL_WIDTH_VALUES, arrowHeads } from './pen-lines.js'
 export { normalizeLineMode, LINE_MODES, renderPanelSliders, renderLineModeButton, renderSettingsButton, nextLineMode, PANEL_CSS, TRAY_CLASS } from './panel-view.js'
 export { buildPagesCss, pageSwatch, PAGE_BUTTON_ANGLE, renderPageIcon } from './page-look.js'
-export { renderEditor, DIALOG_CSS } from './dialog-view.js'
+export { renderEditor, syncHiddenRows, DIALOG_CSS } from './dialog-view.js'
 export { whenReady } from './pen-tool.js'
 export { installPenPanel, watchControls } from './pen-panel.js'
 

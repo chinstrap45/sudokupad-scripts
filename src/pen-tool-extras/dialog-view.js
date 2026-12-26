@@ -56,13 +56,31 @@ const missingNote = (missing, fromPreset) => missing.length ? `<div class="${NOT
 
 const EDITOR = `#${DIALOG_ID}`
 
-/** @param {string} name */
-const hiddenRowCss = (name) => `${EDITOR}:not(:has(input[data-box="${SETTINGS[name].dialog.under}"]:checked)) [data-row="${name}"] { visibility: hidden; }`
+// A row under a box is hidden while the box is unticked: the dialog's code sets its class (a rule on `:has()` of the box would restyle far more than the dialog, once it has been open).
+const ROW_HIDDEN = `${CLASS_PREFIX}row-hidden`
+
+/**
+ * @param {Record<string, any>} state
+ * @param {string} path A box's path in the settings, as `lineStyles.dashed` or `outline`.
+ */
+const boxTicked = (state, path) => Boolean(path.split('.').reduce((at, key) => at?.[key], state))
+
+const ROWS_UNDER_A_BOX = SETTING_NAMES.filter((name) => SETTINGS[name].dialog.under)
+
+/**
+ * @param {ParentNode} box
+ * @param {Record<string, any>} draft
+ */
+export function syncHiddenRows (box, draft) {
+  for (const name of ROWS_UNDER_A_BOX) {
+    box.querySelector(`[data-row="${name}"]`)?.classList.toggle(ROW_HIDDEN, !boxTicked(draft, SETTINGS[name].dialog.under))
+  }
+}
 
 export const DIALOG_CSS = [
   // The first column is as wide as the marks table; the pen colors fill it and never set it.
   twoColumnCss({ editor: EDITOR, prefix: CLASS_PREFIX, columns: 'max-content 1fr' }),
-  ...SETTING_NAMES.filter((name) => SETTINGS[name].dialog.under).map(hiddenRowCss),
+  `${EDITOR} .${ROW_HIDDEN} { visibility: hidden; }`,
   `${EDITOR} .${NOTE} { margin: 6px 0; max-width: 20em; }`,
   // In the first column the note wraps to the column set by the marks table; it never sets it.
   `${EDITOR} .${CELL} .${NOTE} { width: 0; min-width: 100%; max-width: none; }`,
@@ -106,7 +124,7 @@ export function renderEditor (state) {
   const sliderRow = (key) => {
     const { range, dialog: { label, under } } = SETTINGS[key]
     const value = state[key]
-    return `<div data-row="${key}" class="${SLIDER_COLUMNS}">` +
+    return `<div data-row="${key}" class="${SLIDER_COLUMNS}${under && !boxTicked(state, under) ? ` ${ROW_HIDDEN}` : ''}">` +
       `<label for="${CLASS_PREFIX}setting-${key}" ${under ? ` class="${CLASS_PREFIX}under"` : ''}>${label}</label>` +
       `<input type="range" data-setting="${key}" min="${range.min}" max="${range.max}" step="${range.step}" value="${value}" id="${CLASS_PREFIX}setting-${key}" class="${CLASS_PREFIX}range">` +
       `<output data-readout="${key}">${value}</output></div>`
