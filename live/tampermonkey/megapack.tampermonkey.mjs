@@ -38,7 +38,7 @@ const FORK = 'https://chinstrap45.github.io/penpa-edit/'
 
 const attributeOf = (p, name) => p.evaluate((attribute) => document.documentElement.getAttribute(attribute), name)
 
-// Opens the puzzle in a new page of `context`, starts it, waits for Tampermonkey to have run the Megapack there, runs `check(p)` and asserts the page raised no error.
+// One page on the puzzle with the Megapack run on it, handed to `check(p, errors)`.
 // An `origin` other than sudokupad.app opens the same puzzle there, every request of it answered as sudokupad.app's own.
 const onPuzzlePageIn = async (context, check, { origin = SUDOKUPAD_ORIGIN } = {}) => {
   const { p, errors } = await newPage(context)
@@ -240,25 +240,24 @@ describe('the Megapack beside a separate copy, in Tampermonkey', { concurrency: 
         await tm?.close()
       })
 
-      const onPage = (check) => onPuzzlePageIn(tm.context, check)
       const darkEntries = async (p) => (await (await openSettings(p)).locator('button').allTextContents()).filter((text) => text.trim() === 'Dark Page').length
 
-      it('before the Megapack\'s part is on, the copy runs', () => onPage(async (p) => {
+      it('before the Megapack\'s part is on, the copy runs', () => onPuzzlePageIn(tm.context, async (p) => {
         await dark.ready(p)
         assert.equal(await attributeOf(p, RUNNING_ATTRIBUTE), 'dark-page')
       }))
 
       // The first run finds the copy on the load above and notes its part (#2009), so a copy that starts first already has a note to wait for: it stands aside on every load from here.
       it('the part switched on in the Megapack runs once on every load after, and the copy stands aside', async () => {
-        await onPage(async (p) => {
+        await onPuzzlePageIn(tm.context, async (p) => {
           await openScriptDialog(p, MEGAPACK_NAME, DIALOG)
           await p.locator(`${DIALOG} input[data-part="dark-page"]`).check()
           await dialogButton(p, 'Save').click()
         })
         for (let load = 0; load < 3; load++) {
-          await onPage(async (p) => {
+          await onPuzzlePageIn(tm.context, async (p) => {
             await dark.ready(p)
-            const sign = await Promise.all([IDLE_ATTRIBUTE, RUNNING_ATTRIBUTE, PARTS_ATTRIBUTE].map((name) => attributeOf(p, name))).then(([idle, running, parts]) => ({ idle, running, parts }))
+            const sign = { idle: await attributeOf(p, IDLE_ATTRIBUTE), running: await attributeOf(p, RUNNING_ATTRIBUTE), parts: await attributeOf(p, PARTS_ATTRIBUTE) }
             assert.deepEqual(sign, { idle: 'dark-page', running: null, parts: 'dark-page' }, `load ${load + 1}`)
             assert.equal(await darkEntries(p), 1, 'Dark Page ran once')
           })
