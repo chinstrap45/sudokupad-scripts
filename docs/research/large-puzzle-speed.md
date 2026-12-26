@@ -322,5 +322,5 @@ opening of each) in one file. No time is compared.
 #2066 is not guarded. Its halo part is absorbed by #2099's look over the page (a picture restyles nothing, so the look finds that and no whole redraw follows), and its snow part needs SudokuPad's snow on, which the
 recording may not have. The ticket named it among the five the sketch would have caught; the sketch's figure (651,549 restyled elements before the fixes, against 16,860 after) is of all the fixes together.
 
-**The two guards of #2065.** `test/pen-tool-extras.test.js` counts the walks over the segment list in an erase drag across one line (7; 12 with the old code), and `live/ui-tweaks/ui-tweaks-halo-work.live.mjs` adds 100 new
-texts to a group of copies at once and counts `TreeWalker.nextNode` calls (100; the old order, first to last, passes every later new text, about 5,000). Both are red with the old code put back.
+**The two guards of #2065.** `test/pen-tool-extras.test.js` counts the walks over the segment list in an erase drag across one line (7; the audit measured 12 with the old code), and `live/ui-tweaks/ui-tweaks-halo-work.live.mjs` adds 100 new
+texts to a group of copies at once and counts `TreeWalker.nextNode` calls (100; 5,050 with the old order, first to last, which passes every later new text). Both are red with the old code put back.
