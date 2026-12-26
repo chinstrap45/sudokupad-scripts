@@ -36,11 +36,17 @@ describe('Large Puzzle Tools: a Save in an older tab (#2115)', { concurrency: fa
   })
 
   it('Restore defaults still sets every option the dialog shows', async () => {
+    await openDialog(tabs.newer)
+    await tabs.newer.locator(`${DIALOG} [data-option="minimapCorner"]`).selectOption('top-left')
+    await dialogButton(tabs.newer, 'Save').click()
+    await tabs.newer.locator(DIALOG).waitFor({ state: 'detached' })
+    assert.equal(await savedValue(tabs.older, 'LargePuzzleTools_minimapCorner'), 'top-left')
     await openDialog(tabs.older)
     await dialogButton(tabs.older, 'Restore defaults').click()
     await dialogButton(tabs.older, 'Save').click()
     await tabs.older.locator(DIALOG).waitFor({ state: 'detached' })
     assert.equal(await savedValue(tabs.older, 'LargePuzzleTools_speedFixes'), null)
     assert.equal(await savedValue(tabs.older, 'LargePuzzleTools_minimap'), null)
+    assert.equal(await savedValue(tabs.older, 'LargePuzzleTools_minimapCorner'), null, 'the corner the newer tab saved')
   })
 })

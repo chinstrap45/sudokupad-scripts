@@ -179,14 +179,26 @@ export function deleteProfile (state, index) {
 }
 
 /**
+ * @template T
+ * @param {T[]} list
+ * @param {number} from
+ * @param {number} to
+ * @returns {T[]}
+ */
+export function movedItem (list, from, to) {
+  const order = [...list]
+  order.splice(to, 0, ...order.splice(from, 1))
+  return order
+}
+
+/**
  * @param {ProfileState} state
  * @param {number} from
  * @param {number} to
  */
 export function moveProfile (state, from, to) {
   if (from === to) return state
-  const order = state.profiles.map((_, i) => i)
-  order.splice(to, 0, ...order.splice(from, 1))
+  const order = movedItem(state.profiles.map((_, i) => i), from, to)
   return editState(state, { profiles: order.map((i) => cloneProfile(state.profiles[i])), active: order.indexOf(state.active) })
 }
 

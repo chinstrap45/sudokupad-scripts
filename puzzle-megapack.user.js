@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         ChinStrap's Puzzle Megapack
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.1.78
+// @version      0.1.79
 // @author       ChinStrap
 // @description  Every ChinStrap script for SudokuPad, Logic Masters and Penpa+ in one install.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/
@@ -3186,10 +3186,14 @@ ${stack}`;
     const profiles = state.profiles.filter((_, i) => i !== index).map(cloneProfile);
     return editState(state, { profiles, active: indexAfterDelete(state.active, index, state.profiles.length) });
   }
+  function movedItem(list, from, to) {
+    const order = [...list];
+    order.splice(to, 0, ...order.splice(from, 1));
+    return order;
+  }
   function moveProfile(state, from, to) {
     if (from === to) return state;
-    const order = state.profiles.map((_, i) => i);
-    order.splice(to, 0, ...order.splice(from, 1));
+    const order = movedItem(state.profiles.map((_, i) => i), from, to);
     return editState(state, { profiles: order.map((i) => cloneProfile(state.profiles[i])), active: order.indexOf(state.active) });
   }
   function setActive(state, index) {
@@ -4181,11 +4185,6 @@ ${stack}`;
     /** @type {Array<null>} */
     new Array(state.profiles.length).fill(null)
   );
-  function movedOrigins(origins, from, to) {
-    const order = [...origins];
-    order.splice(to, 0, ...order.splice(from, 1));
-    return order;
-  }
   function reduceDraft(draft, event) {
     const { state, selected, brush } = draft;
     const groups = state.profiles[selected].groups;
@@ -4226,7 +4225,7 @@ ${stack}`;
       case "delete":
         return showing(deleteProfile(state, event.index), indexAfterDelete(selected, event.index, state.profiles.length), draft.origins.filter((_, i) => i !== event.index));
       case "move":
-        return event.from === event.to ? draft : showing(moveProfile(state, event.from, event.to), indexAfterMove(selected, event.from, event.to), movedOrigins(draft.origins, event.from, event.to));
+        return event.from === event.to ? draft : showing(moveProfile(state, event.from, event.to), indexAfterMove(selected, event.from, event.to), movedItem(draft.origins, event.from, event.to));
       case "paste":
         return event.state ? showingProfile({ ...draft, origins: openedOn(event.state) }, event.state, event.state.active) : draft;
     }
@@ -4253,21 +4252,23 @@ ${stack}`;
     pass(() => true);
     return found;
   }
-  function mergeProfiles(base, draft, origins, latest) {
-    if (JSON.stringify(base.profiles) === JSON.stringify(latest.profiles)) return draft;
+  function mergeProfiles(base, draft, origins, latest, openedPick) {
     const found = matchInLatest(base.profiles, latest.profiles);
     const baseOf = new Map(found.flatMap((at, o) => at === null ? [] : [[at, o]]));
+    const pickChanged = origins[draft.active] !== base.active;
+    const otherPicked = baseOf.get(latest.active) !== openedPick;
+    if (JSON.stringify(base.profiles) === JSON.stringify(latest.profiles)) return !pickChanged && otherPicked ? { profiles: draft.profiles, active: latest.active } : draft;
     const draftOf = new Map(origins.flatMap((o, d) => o === null ? [] : [[o, d]]));
     const items = [];
     latest.profiles.forEach((profile, at) => {
       const o = baseOf.get(at);
       if (o === void 0) {
-        items.push({ profile, draftIndex: null });
+        items.push({ profile, draftIndex: null, latestIndex: at });
         return;
       }
       const d = draftOf.get(o);
       if (d === void 0) return;
-      items.push({ profile: sameProfile(base.profiles[o], draft.profiles[d]) ? profile : draft.profiles[d], draftIndex: d });
+      items.push({ profile: sameProfile(base.profiles[o], draft.profiles[d]) ? profile : draft.profiles[d], draftIndex: d, latestIndex: at });
     });
     const kept = (
       /** @type {number[]} */
@@ -4288,16 +4289,17 @@ ${stack}`;
       if (items.some((item) => item.draftIndex === d) || items.length >= MAX_PROFILES) return;
       const o = origins[d];
       if (o !== null && sameProfile(base.profiles[o], profile)) return;
-      let after = -1;
-      items.forEach((item, i) => {
-        if (item.draftIndex !== null && item.draftIndex < d && (after < 0 || item.draftIndex > /** @type {number} */
-        items[after].draftIndex)) after = i;
-      });
-      items.splice(after + 1, 0, { profile, draftIndex: d });
+      const earlier = items.filter((item) => item.draftIndex !== null && item.draftIndex < d);
+      const nearest = earlier.reduce((best, item) => (
+        /** @type {number} */
+        item.draftIndex > /** @type {number} */
+        best.draftIndex ? item : best
+      ), earlier[0]);
+      items.splice(nearest ? items.indexOf(nearest) + 1 : 0, 0, { profile, draftIndex: d, latestIndex: null });
     });
     if (items.length === 0) return latest;
-    const active = items.findIndex((item) => item.draftIndex === draft.active);
-    return { profiles: items.map((item) => item.profile), active: active >= 0 ? active : Math.min(latest.active, items.length - 1) };
+    const wanted = !pickChanged && otherPicked ? items.findIndex((item) => item.latestIndex === latest.active) : items.findIndex((item) => item.draftIndex === draft.active);
+    return { profiles: items.map((item) => item.profile), active: wanted >= 0 ? wanted : Math.min(latest.active, items.length - 1) };
   }
 
   // src/auto-color-cells/editor.js
@@ -4324,6 +4326,7 @@ ${stack}`;
   function openDialog(session, app) {
     const { guard, editor, storage, savedData, dialogs, scriptVersion, paletteStep, loadState } = session;
     let savedState = loadState();
+    let openedPick = stateFromStored(savedData).active;
     const keptSlots = unreadableSlots(savedData, PROFILES_KEY);
     const palette = paletteStep.run(() => readPalette(paletteKeyColor), () => ({ pages: [], note: "" }));
     let draft = openingDraft(savedState, palette.pages);
@@ -4340,7 +4343,7 @@ ${stack}`;
       snapshot: () => snapshotSave(session),
       feature: editor,
       // A Save puts only this dialog's changes on the profiles saved now, so a profile another tab saved since the dialog opened stays (#2101).
-      save: () => saveDialog(session, app, savedState, mergeProfiles(savedState, draft.state, draft.origins, loadState())),
+      save: () => saveDialog(session, app, savedState, mergeProfiles(savedState, draft.state, draft.origins, stateFromStored(savedData), openedPick)),
       copyPaste: {
         // A copy with the saved settings off says so, not the defaults as if saved.
         copied: () => storage.runInDialog(() => copiedSettings2(savedData)),
@@ -4348,8 +4351,9 @@ ${stack}`;
         apply: (values) => {
           saveTable(savedData, PRELOAD_ROWS.filter((row) => row.key in values), values);
           if (PROFILES_KEY in values) {
-            saveDialog(session, app, savedState, mergeProfiles(savedState, values[PROFILES_KEY], madeHere(values[PROFILES_KEY]), loadState()));
+            saveDialog(session, app, savedState, mergeProfiles(savedState, values[PROFILES_KEY], madeHere(values[PROFILES_KEY]), stateFromStored(savedData), openedPick));
             savedState = loadState();
+            openedPick = stateFromStored(savedData).active;
             edit({ type: "paste", state: savedState });
           } else edit({ type: "paste" });
           drawAtSelected();
@@ -4695,7 +4699,7 @@ ${stack}`;
   }
 
   // src/auto-color-cells/auto-color-cells.js
-  var VERSION2 = "0.30.70";
+  var VERSION2 = "0.30.71";
   var FEATURES2 = {
     // Without these nothing is kept: the script starts from its preloads, mode steps last until reload, and the editor is off.
     saved: { label: "saved settings", needs: { "Framework.getData": "function", "Framework.setData": "function", "Framework.removeData": "function" } },
@@ -16069,7 +16073,7 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS2}`, halo, options[HALO_STRENGTH])}${halo
   }
 
   // src/puzzle-megapack/puzzle-megapack.js
-  var MEGAPACK_VERSION = "0.1.78";
+  var MEGAPACK_VERSION = "0.1.79";
   var MEGAPACK_NAME = "ChinStrap's Puzzle Megapack";
   var MEGAPACK_ID = "puzzle-megapack";
   setMegapack({ script: MEGAPACK_ID, name: MEGAPACK_NAME, version: MEGAPACK_VERSION });

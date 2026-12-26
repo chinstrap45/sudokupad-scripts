@@ -2,7 +2,7 @@ import { ACTIVATE_KEYS, ARROW_STEP } from '../../lib/arrow-menu.js'
 import { wrapIndex } from '../../lib/basics.js'
 import { paintDigit, sameGroups, setDigitGroup, strokeKey } from './groups.js'
 import { initialPage, startingBrush } from './palette-layout.js'
-import { copyProfile, deleteProfile, indexAfterDelete, indexAfterMove, moveProfile, preloadedState, renameProfile, setActive, setProfileGroups } from './profiles.js'
+import { copyProfile, deleteProfile, indexAfterDelete, indexAfterMove, movedItem, moveProfile, preloadedState, renameProfile, setActive, setProfileGroups } from './profiles.js'
 
 /** @typedef {import('./types.js').ProfileState} ProfileState */
 /** @typedef {import('./types.js').LaidPage} LaidPage */
@@ -77,7 +77,6 @@ function showingProfile (draft, state, selected) {
  */
 export const openingDraft = (state, pages) => showingProfile({ pages, paintKey: undefined, origins: openedOn(state) }, state, state.active)
 
-// An edit that changes nothing may still return a new object, so edit()'s changed answer is exact only for the events whose callers read it.
 /**
  * @param {ProfileState} state
  * @returns {Array<number | null>}
@@ -89,18 +88,7 @@ export const openedOn = (state) => state.profiles.map((_, i) => i)
  */
 export const madeHere = (state) => /** @type {Array<null>} */ (new Array(state.profiles.length).fill(null))
 
-// `moveProfile`'s order, applied to the origins.
-/**
- * @param {Array<number | null>} origins
- * @param {number} from
- * @param {number} to
- */
-function movedOrigins (origins, from, to) {
-  const order = [...origins]
-  order.splice(to, 0, ...order.splice(from, 1))
-  return order
-}
-
+// An edit that changes nothing may still return a new object, so edit()'s changed answer is exact only for the events whose callers read it.
 /**
  * @param {Draft} draft
  * @param {{ type: string, [field: string]: any }} event
@@ -141,7 +129,7 @@ export function reduceDraft (draft, event) {
       return showing(next, next.profiles.length - 1, [...draft.origins, null])
     }
     case 'delete': return showing(deleteProfile(state, event.index), indexAfterDelete(selected, event.index, state.profiles.length), draft.origins.filter((_, i) => i !== event.index))
-    case 'move': return event.from === event.to ? draft : showing(moveProfile(state, event.from, event.to), indexAfterMove(selected, event.from, event.to), movedOrigins(draft.origins, event.from, event.to))
+    case 'move': return event.from === event.to ? draft : showing(moveProfile(state, event.from, event.to), indexAfterMove(selected, event.from, event.to), movedItem(draft.origins, event.from, event.to))
     case 'paste': return event.state ? showingProfile({ ...draft, origins: openedOn(event.state) }, event.state, event.state.active) : draft
   }
   throw new Error(`reduceDraft: no edit ${event.type}`)

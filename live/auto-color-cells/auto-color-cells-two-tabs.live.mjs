@@ -1,7 +1,7 @@
 // Two tabs of one browser share the saved settings: a pick in one tab's menu keeps what the other tab saved. A Save in the dialog writes only what its tab changed (#2101).
 import { after, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
-import { BUTTON, EDITOR, MENU, deleteProfileRow, openEditorOn, openMenuOn, openSession, PLANTED_PROFILES, pressTo, SAVED_MODE, savedModeOn, tools, typeProfileName } from './auto-color-cells-fixtures.mjs'
+import { BUTTON, EDITOR, MENU, PROFILE_ROWS, deleteProfileRow, openEditorOn, openMenuOn, openSession, PLANTED_PROFILES, pressTo, SAVED_MODE, savedModeOn, tools, typeProfileName } from './auto-color-cells-fixtures.mjs'
 import { closeDialogWith, closeDialogsAFailedCaseOpens, paste } from '../settings.mjs'
 import { addPage, scriptSource, useBrowser } from '../session.mjs'
 
@@ -85,6 +85,23 @@ describe('Auto Color Cells in two tabs: a Save in the dialog', { concurrency: fa
     const saved = await names(b)
     assert.equal(saved.includes('Mine'), true, saved.join())
     assert.equal(saved.includes('Renamed'), true, saved.join())
+  })
+
+  it('keeps a profile the other tab edited as it left it, after a rename of another here', async () => {
+    await b.bringToFront()
+    await openEditorOn(b)
+    await a.bringToFront()
+    await openEditorOn(a)
+    await a.locator(`${PROFILE_ROWS}:nth-child(2)`).click()
+    await a.locator(`${EDITOR} button[data-act=clear]`).click()
+    await closeDialogWith(a, 'Save', EDITOR)
+    await b.bringToFront()
+    await b.locator(`${PROFILE_ROWS}:nth-child(3)`).click()
+    await typeProfileName(b, 'Mine2')
+    await closeDialogWith(b, 'Save', EDITOR)
+    const saved = (await tools(b).getState()).profiles
+    assert.deepEqual(saved.map((profile) => profile.name), ['Renamed', 'Low/5/High', 'Mine2'])
+    assert.deepEqual(saved[1].groups, [], 'the other tab\'s edit')
   })
 
   it('keeps a profile the other tab removed removed, after a rename here', async () => {
