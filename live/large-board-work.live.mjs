@@ -101,15 +101,15 @@ describe('the browser\'s work on a large, nearly finished board', { concurrency:
     try {
       const over = []
       const most = (step, name, limit) => { if (counts[step][name] > limit) over.push(`${step}: ${name} ${counts[step][name]}, at most ${limit}`) }
-      // The styles worked out again for the opening: #2085, #2093, #2094.
+      // The styles worked out again for the opening: #2085 (a rule on `body:has()`) and #2099 (every text copied again).
       most('open', 'restyled', 40 * CELLS)
-      // The halo's reading of every text: #2093, #2099.
+      // The halo's reading of every text: #2099.
       most('open', 'getComputedStyle', 8 * CELLS)
-      // The halo's check of a text under a later shape (one `isCovered` for every text): #2093, #2099.
+      // The halo asks only the shapes at a text's middle whether they hide it: #2093.
       for (const step of Object.keys(counts)) for (const name of ['compareDocumentPosition', 'isPointInFill']) most(step, name, CELLS)
-      // A digit restyles about what it does with no script: #2085, #2099.
+      // A digit restyles about what it does with no script: #2099.
       most('digit', 'restyled', none.counts.digit.restyled + 30)
-      // No step copies the halo's texts again: #2066 (the picture), #2099 (a digit).
+      // No step copies the halo's texts again: #2099. (#2066's halo part is absorbed by #2099's look over the page, and no limit here names it.)
       for (const step of ['digit', 'controls', 'rules', 'picture']) most(step, 'cloneNode', CELLS / 2)
       // Text Anywhere asks what is under the pointer only when it uses the answer: #2100.
       most('controls', 'elementsFromPoint', 2)
