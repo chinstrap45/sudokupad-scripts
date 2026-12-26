@@ -1,11 +1,12 @@
 import { PRIMARY_BUTTON, PRIMARY_HELD } from '../../lib/basics.js'
 import { autoSized, resizedNote } from './geometry.js'
+import { dropGesture, gestureOf, pressOf } from './state.js'
 import { NOTE_ELEMENT, boardMap, contentBox, cornerCursor, cornerPoint, eventPoint, holdCursor } from './page.js'
 
 /** @param {import('./types.js').Deps} deps */
 export function createResize ({ state, parts }) {
   const resizedIndex = () => state.textBox ? state.textBox.index : state.selected.length === 1 ? state.selected[0] : null
-  // Any button's press on a handle keeps the note's focus and never reaches SudokuPad; only the left resizes.
+  // Any button's press on a handle keeps the note's focus and never reaches SudokuPad; only the left resizes, and not while another press (an erase, say) is in progress.
   /**
    * @param {MouseEvent} event
    * @param {number[]} corner
@@ -14,11 +15,9 @@ export function createResize ({ state, parts }) {
     event.preventDefault()
     event.stopPropagation()
     const index = resizedIndex()
-    if (event.button !== PRIMARY_BUTTON || index === null) return
+    if (event.button !== PRIMARY_BUTTON || index === null || pressOf(state)) return
     const map = boardMap()
     if (!map) return
-    parts.keyHolds.endNudge()
-    state.pressHeld = true
     const note = parts.noteList.readNote(index)
     const element = state.textBox ? state.textBox.element : note[NOTE_ELEMENT]
     const unit = state.textBox || note.fixed ? 1 : map.scale
@@ -28,7 +27,7 @@ export function createResize ({ state, parts }) {
     const grabbed = cornerPoint(box, corner)
     const anchor = cornerPoint(box, corner, true).map((v, i) => v - shift[i])
     const autoSize = unresizedSize(element, unit, map.scale)
-    state.resizing = { index, note, corner, anchor, offset: [grabbed[0] - x, grabbed[1] - y], autoSize, to: null }
+    parts.gestures.begin({ kind: 'resize', index, note, corner, anchor, offset: [grabbed[0] - x, grabbed[1] - y], autoSize, to: null })
     holdCursor(cornerCursor(corner))
   }
   // Measured live: a typed or resized note's stored size is stale. Clearing the box styles for one synchronous read paints nothing but resets the scroll, so it is put back.
@@ -52,7 +51,8 @@ export function createResize ({ state, parts }) {
   // A release the page never saw leaves the button up on the next move, which ends the resize.
   /** @param {MouseEvent} event */
   function resizeMove (event) {
-    if (!state.resizing) return
+    const resize = gestureOf(state, 'resize')
+    if (!resize) return
     event.stopImmediatePropagation()
     const released = !(event.buttons & PRIMARY_HELD)
     if (released || resizedIndex() === null) {
@@ -61,13 +61,14 @@ export function createResize ({ state, parts }) {
       loseResize(event)
       return
     }
-    if (state.resizing.cancelled) return
-    state.resizing.to = eventPoint(event)
+    if (resize.cancelled) return
+    resize.to = eventPoint(event)
     parts.board.inFrame('resize', showResize)
   }
   function showResize () {
-    if (!state.resizing?.to || state.resizing.cancelled) return
-    const { index, note, corner, anchor, offset, autoSize, to } = state.resizing
+    const resize = gestureOf(state, 'resize')
+    if (!resize?.to || resize.cancelled) return
+    const { index, note, corner, anchor, offset, autoSize, to } = resize
     const map = boardMap()
     if (!map) return
     // The anchor is where the note's box lies without the view shift of an open note, so the pointer is taken out of that shift too.
@@ -78,16 +79,17 @@ export function createResize ({ state, parts }) {
   // A pointer lost mid-resize cancels it as Escape does, so nothing the release never confirmed is saved.
   /** @param {MouseEvent} [event] */
   function loseResize (event) {
-    if (!state.resizing.cancelled && resizedIndex() !== null) cancelResize()
+    if (!gestureOf(state, 'resize').cancelled && resizedIndex() !== null) cancelResize()
     endResize(event)
   }
   /** @param {MouseEvent} [event] */
   function endResize (event) {
-    if (!state.resizing) return
+    const resize = gestureOf(state, 'resize')
+    if (!resize) return
     event?.stopImmediatePropagation()
     parts.board.flushFrame()
-    const { index, note, cancelled } = state.resizing
-    state.resizing = null
+    const { index, note, cancelled } = resize
+    dropGesture(state, resize)
     holdCursor(null)
     if (cancelled || state.textBox || String(state.puzzleNotes[index]?.box) === String(note.box)) return
     // The note as it was at the press is the notes before the resize; the drag's moves changed only it.
@@ -114,8 +116,9 @@ export function createResize ({ state, parts }) {
     }
   }
   function cancelResize () {
-    const { index, note } = state.resizing
-    state.resizing.cancelled = true
+    const resize = gestureOf(state, 'resize')
+    const { index, note } = resize
+    resize.cancelled = true
     parts.noteList.writeNote(index, note)
   }
 
