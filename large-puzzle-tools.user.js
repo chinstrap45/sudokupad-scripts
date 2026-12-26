@@ -1649,6 +1649,7 @@ ${stack}`;
     let running = false;
     let again = false;
     let atOnce = false;
+    let pictured = false;
     let held = null;
     let warned = false;
     let pictureStyle = "";
@@ -1715,6 +1716,7 @@ ${stack}`;
           warned = true;
         }
         canvas.style.display = drawn ? "block" : "none";
+        if (drawn && shown) pictured = true;
         moveBox();
       } finally {
         running = false;
@@ -1730,7 +1732,7 @@ ${stack}`;
       timer = setTimeout(feature.bind(redraw), atOnce ? 0 : REDRAW_WAIT_MS);
     }
     function moveBox() {
-      if (placeMap()) {
+      if (placeMap() && pictured) {
         atOnce = true;
         schedule();
       }
@@ -1777,9 +1779,11 @@ ${stack}`;
         if (!wanted()) {
           if (shown) {
             shown = false;
+            pictured = false;
             watcher.disconnect();
             clearTimeout(timer);
             root.hidden = true;
+            canvas.style.display = "none";
           }
           return;
         }
@@ -1788,7 +1792,8 @@ ${stack}`;
           shown = true;
           root.hidden = false;
           watcher.observe(boardSvg(), { subtree: true, attributes: true, childList: true, characterData: true });
-          atOnce = true;
+          schedule();
+        } else if (!pictured && !running) {
           schedule();
         }
         moveBox();

@@ -32,7 +32,7 @@ The picture is a raster of `PuzzleTools.puzzleToSvg`'s text (`lib/board-picture.
 outline and the box. A change to the board's marks redraws it (a selection's highlight and Adjustable Grid Labels' selection bands do not, #1958). UI Tweaks' halo layer does not either (#1975), but a change to
 what the halo shows does: the map reads the text of UI Tweaks' two styles (`ui-tweaks-style`, `ui-tweaks-halo-style`) and whether `ui-tweaks-halo-layer` is in the board's SVG, and draws again when that key
 differs from the one its last picture was asked with. The key is looked at when the board's root changes and when the document head does, so an idle page draws nothing. The redraw comes 500 ms after the last change (`REDRAW_WAIT_MS`),
-so a run of quick changes makes one picture; a map that opens or whose size changes is drawn without the wait, and the box moves at once. A press on the map centres the board
+so a run of quick changes makes one picture; the first picture after the map opens waits until the board has been still for that long (a zoom or a pan puts it off again, so no wheel notch stalls on it, #2136), the map shows its white background and the box meanwhile, a map whose size changes after its picture is drawn again without the wait, and the box moves at once. A press on the map centres the board
 on that spot through `panPos` and `updateTransform`.
 
 Its three settings are kept through `saved`, a guard feature: `LargePuzzleTools_minimap` (a boolean, on), `LargePuzzleTools_minimapCorner` (`bottom-left`, `bottom-right`, `top-left` or `top-right`) and

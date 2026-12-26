@@ -66,8 +66,11 @@ export function createMinimap (guard, { options }) {
   let timer = null
   let running = false
   let again = false
-  // The next picture is drawn without the wait: the map has opened, its size has changed, or the wait was over while another picture was drawn.
+  // The next picture is drawn without the wait: its size has changed, or the wait was over while another picture was drawn.
   let atOnce = false
+  // Whether the canvas holds a picture of the board since the map opened. The first picture of a very large board takes 0.3 s of the page, so until it is drawn each zoom or pan
+  // puts it off again, and it comes once the board has been still for the wait (#2136).
+  let pictured = false
   // The board's place on the screen as last read, with the pan it was read at: a press works out the pan that centres a spot from these two.
   /** @type {{ geometry: Geometry, pan: number[] } | null} */
   let held = null
@@ -145,6 +148,7 @@ export function createMinimap (guard, { options }) {
         warned = true
       }
       canvas.style.display = drawn ? 'block' : 'none'
+      if (drawn && shown) pictured = true
       moveBox()
     } finally {
       running = false
@@ -161,7 +165,8 @@ export function createMinimap (guard, { options }) {
 
   // The part of the board in the window, from where the board is now; no new picture.
   function moveBox () {
-    if (placeMap()) { atOnce = true; schedule() }
+    // A map not yet drawn has its first picture waiting; one that is drawn and has changed size draws again at once.
+    if (placeMap() && pictured) { atOnce = true; schedule() }
     const view = boardSvg().viewBox.baseVal
     const geometry = { svgRect: rectOf(boardSvg()), viewBox: { x: view.x, y: view.y, width: view.width, height: view.height }, frame: currentFrame(), size }
     held = { geometry, pan: [...largePuzzle().panPos] }
@@ -206,16 +211,17 @@ export function createMinimap (guard, { options }) {
   function refresh () {
     feature.run(() => {
       if (!wanted()) {
-        if (shown) { shown = false; watcher.disconnect(); clearTimeout(timer); root.hidden = true }
+        if (shown) { shown = false; pictured = false; watcher.disconnect(); clearTimeout(timer); root.hidden = true; canvas.style.display = 'none' }
         return
       }
       if (!root) build()
       if (!shown) {
         shown = true
         root.hidden = false
-        // A map that opens shows the board as it is now, whatever changed while it was hidden.
+        // A map that opens shows the board as it is now, whatever changed while it was hidden, once the zoom that opened it has stopped.
         watcher.observe(boardSvg(), { subtree: true, attributes: true, childList: true, characterData: true })
-        atOnce = true
+        schedule()
+      } else if (!pictured && !running) {
         schedule()
       }
       moveBox()
