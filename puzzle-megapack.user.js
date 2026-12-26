@@ -6655,7 +6655,7 @@ ${stack}`;
           warned = true;
         }
         canvas.style.display = drawn ? "block" : "none";
-        if (drawn) pictured = true;
+        if (drawn && shown) pictured = true;
         moveBox();
       } finally {
         running = false;
@@ -6722,6 +6722,7 @@ ${stack}`;
             watcher.disconnect();
             clearTimeout(timer);
             root.hidden = true;
+            canvas.style.display = "none";
           }
           return;
         }

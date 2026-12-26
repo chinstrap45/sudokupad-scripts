@@ -391,8 +391,11 @@ describe('with a digit halo set', { concurrency: false }, () => {
   })
 })
 
+// The wait of the case that tells a picture that waited from one that did not.
+const LONG_WAIT_MS = 3000
+
 describe('the first picture', { concurrency: false }, () => {
-  // #2136: the first picture of a very large board stalled the second wheel notch for 0.3 to 0.4 s; it now comes once the board has been still for the wait.
+  // The first picture of a very large board costs the page 0.3 s: it must not land inside a zoom or a pan.
   it('is not drawn during a zoom or a pan, but once the board is still', async () => {
     const { context, p } = await open({ largePuzzle: true })
     try {
@@ -400,12 +403,44 @@ describe('the first picture', { concurrency: false }, () => {
       await zoomIn(p)
       await p.locator(MAP).waitFor()
       assert.equal((await draws(p)).calls, 0, 'no picture is asked for during the zoom')
-      await p.waitForTimeout(REDRAW_WAIT_MS / 2)
+      await p.waitForTimeout(REDRAW_WAIT_MS / 2) // part of the wait passes with nothing to draw
       await p.evaluate(() => { const lp = Framework.features.largepuzzle; lp.panPos = [lp.panPos[0] + 20, lp.panPos[1] + 10]; lp.updateTransform() })
-      await p.waitForTimeout(REDRAW_WAIT_MS / 2 + 100)
+      await p.waitForTimeout(REDRAW_WAIT_MS / 2 + 100) // the wait from the first notch has run out; the pan's own has not
       assert.equal((await draws(p)).calls, 0, 'a pan puts the picture off again')
       assert.equal(await pictureDrawn(p), 255, 'the picture comes')
       assert.equal((await draws(p)).calls, 1, 'one picture')
+    } finally {
+      await context.close()
+    }
+  })
+
+  it('of a map that opens again waits too, and a zoom out during the first draw leaves it waiting', async () => {
+    const { context, p } = await open({ largePuzzle: true })
+    try {
+      await countDraws(p, 1500)
+      await zoomIn(p)
+      await readUntil(() => draws(p), ({ now }) => now === 1) // the first picture is being drawn
+      await wheel(p, 100)
+      assert.equal(await settle(() => mapShown(p), false), false)
+      await p.waitForTimeout(1800)
+      await countDraws(p)
+      await zoomIn(p)
+      assert.equal((await draws(p)).calls, 0, 'the picture of the map opened again waits')
+      await readUntil(() => draws(p), ({ calls }) => calls === 1)
+    } finally {
+      await context.close()
+    }
+  })
+
+  it('is asked for once when a pan comes while it is drawn', async () => {
+    const { context, p } = await open({ largePuzzle: true })
+    try {
+      await countDraws(p, 1500)
+      await zoomIn(p)
+      await readUntil(() => draws(p), ({ now }) => now === 1)
+      await p.evaluate(() => { const lp = Framework.features.largepuzzle; lp.panPos = [lp.panPos[0] + 20, lp.panPos[1] + 10]; lp.updateTransform() })
+      await p.waitForTimeout(REDRAW_WAIT_MS + 2500)
+      assert.equal((await draws(p)).calls, 1, 'a pan during the picture asks for no second one')
     } finally {
       await context.close()
     }
@@ -416,17 +451,16 @@ describe('the first picture', { concurrency: false }, () => {
     const built = scriptSource(SCRIPT_FILE)
     assert.ok(built.includes(waits), 'the constant is in the built script')
     // A wait long enough to tell a picture that waited from one that did not, and short enough for the first picture to come.
-    const { context, p } = await open({ scripts: [{ code: built.replace(waits, 'REDRAW_WAIT_MS = 3000;') }] })
+    const { context, p } = await open({ scripts: [{ code: built.replace(waits, `REDRAW_WAIT_MS = ${LONG_WAIT_MS};`) }] })
     try {
       await zoomIn(p)
-      const drawn = () => pictureDrawn(p)
-      assert.equal(await drawn(), 255, 'the picture of a map that opens')
+      assert.equal(await pictureDrawn(p), 255, 'the picture of a map that opens')
       const { width } = await rectOf(p, MAP)
       const resized = Date.now()
       await p.setViewportSize({ width: 600, height: 230 })
       assert.equal(await settle(async () => (await rectOf(p, MAP)).width < width, true), true, 'the map is smaller in a small window')
-      assert.equal(await drawn(), 255, 'the picture of a map whose size changes')
-      assert.ok(Date.now() - resized < 2500, `drawn before the wait ran out: ${Date.now() - resized} ms`)
+      assert.equal(await pictureDrawn(p), 255, 'the picture of a map whose size changes')
+      assert.ok(Date.now() - resized < LONG_WAIT_MS - 500, `drawn before the wait ran out: ${Date.now() - resized} ms`)
     } finally {
       await context.close()
     }

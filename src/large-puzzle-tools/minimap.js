@@ -68,8 +68,8 @@ export function createMinimap (guard, { options }) {
   let again = false
   // The next picture is drawn without the wait: its size has changed, or the wait was over while another picture was drawn.
   let atOnce = false
-  // A picture of the board is on the canvas since the map last opened. Until then a zoom or a pan puts its drawing off again (#2136): the first picture of a very large board takes
-  // 0.3 s of the page, and it came at the first notch of a zoom; now it comes once the board has been still for the wait.
+  // Whether the canvas holds a picture of the board since the map opened. The first picture of a very large board takes 0.3 s of the page, so until it is drawn each zoom or pan
+  // puts it off again, and it comes once the board has been still for the wait (#2136).
   let pictured = false
   // The board's place on the screen as last read, with the pan it was read at: a press works out the pan that centres a spot from these two.
   /** @type {{ geometry: Geometry, pan: number[] } | null} */
@@ -148,7 +148,7 @@ export function createMinimap (guard, { options }) {
         warned = true
       }
       canvas.style.display = drawn ? 'block' : 'none'
-      if (drawn) pictured = true
+      if (drawn && shown) pictured = true
       moveBox()
     } finally {
       running = false
@@ -211,7 +211,7 @@ export function createMinimap (guard, { options }) {
   function refresh () {
     feature.run(() => {
       if (!wanted()) {
-        if (shown) { shown = false; pictured = false; watcher.disconnect(); clearTimeout(timer); root.hidden = true }
+        if (shown) { shown = false; pictured = false; watcher.disconnect(); clearTimeout(timer); root.hidden = true; canvas.style.display = 'none' }
         return
       }
       if (!root) build()
