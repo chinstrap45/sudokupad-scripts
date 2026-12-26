@@ -1,4 +1,4 @@
-// The switches on a page that has no SudokuPad dialog (Logic Masters, Penpa+): the same rows in a dialog of the page's own, saved to the same storage.
+// The switches where SudokuPad's dialog cannot show them (Logic Masters, Penpa+, and SudokuPad while another of its dialogs is open): the same rows in a dialog of the page's own, saved to the same storage.
 import { writeStyle } from '../../lib/basics.js'
 import { writeOrRestore } from '../../lib/settings-dialog.js'
 import { saveChoice, snapshotChoice } from './choice.js'
@@ -10,8 +10,10 @@ const PLAIN_CSS = [
   `#${PLAIN_ID} { font: 15px/1.4 sans-serif; color: #222; width: min(460px, calc(100vw - 24px)); max-height: calc(100vh - 24px); overflow: auto; border: 1px solid #aaa; border-radius: 8px; padding: 16px 20px; }`,
   `#${PLAIN_ID} h2 { margin: 0 0 10px; font-size: 18px; }`,
   `#${PLAIN_ID} small { color: #555; }`,
+  // On SudokuPad the switch class draws SudokuPad's own toggle over the checkbox.
+  `#${PLAIN_ID} input::after { content: none; }`,
   `#${PLAIN_ID} .${CLASS_PREFIX}buttons { display: flex; gap: 8px; margin-top: 14px; }`,
-  `#${PLAIN_ID} .${CLASS_PREFIX}buttons button { font: inherit; padding: 4px 14px; cursor: pointer; }`,
+  `#${PLAIN_ID} .${CLASS_PREFIX}buttons button { font: inherit; width: auto; height: auto; padding: 4px 14px; cursor: pointer; }`,
   `#${PLAIN_ID} .${CLASS_PREFIX}status { color: #b3261e; min-height: 1.4em; margin-top: 6px; }`
 ].join('\n')
 

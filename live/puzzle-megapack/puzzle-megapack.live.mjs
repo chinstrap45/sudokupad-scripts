@@ -205,6 +205,45 @@ describe('the Puzzle Megapack on SudokuPad', () => {
       }, withoutMenu)
     })
 
+    // SudokuPad shows no second dialog while one is open, as its Start Puzzle dialog is on every load (#2165).
+    it('"Choose scripts" opens the switches over SudokuPad\'s Start Puzzle dialog, and Save there is kept', async () => {
+      const { context, p, errors } = await openWith(browser(), [MEGAPACK], { mode: 'document-idle', seed: seedSwitches(['dark-page']) })
+      try {
+        await p.reload()
+        const start = p.getByRole('button', { name: 'Start Puzzle' })
+        await start.waitFor({ state: 'visible' })
+        await p.waitForFunction((label) => /** @type {any} */ (window).__gmMenu?.[label] !== undefined, MENU_LABEL)
+        await pressMenu(p)
+        const box = p.locator(PLAIN_DIALOG)
+        await box.waitFor({ state: 'visible' })
+        await box.locator('input[data-part="penpa-redirect"]').check()
+        await box.getByRole('button', { name: 'Save' }).click()
+        assert.deepEqual(await savedSwitches(p), { 'dark-page': true, 'penpa-redirect': true })
+        assert.equal(await box.count(), 0)
+        await start.click()
+        await start.waitFor({ state: 'detached' })
+        await pressMenu(p)
+        await p.locator(`.dialog ${DIALOG}`).waitFor({ state: 'visible' })
+        assert.equal(await p.locator(`${DIALOG} input[data-part="penpa-redirect"]`).isChecked(), true)
+        assert.deepEqual(errors, [])
+      } finally {
+        await closeRouted(context)
+        await context.close()
+      }
+    })
+
+    it('"Choose scripts" chosen again with the switches open leaves them as ticked, and Save writes what they show (#2165)', () => withPage(['dark-page'], async (p) => {
+      await pressMenu(p)
+      await p.locator(`${DIALOG} input[data-part="penpa-redirect"]`).check()
+      await pressMenu(p)
+      assert.equal(await p.locator(`${DIALOG} input[data-part="penpa-redirect"]`).isChecked(), true, 'the tick stays')
+      await p.locator(`${DIALOG} input[data-part="ui-tweaks"]`).check()
+      await dialogButton(p, 'Save').click()
+      assert.deepEqual(await savedSwitches(p), { 'dark-page': true, 'penpa-redirect': true, 'ui-tweaks': true })
+      await pressMenu(p)
+      await p.locator(DIALOG).waitFor({ state: 'visible' })
+    }))
+
     it('Save keeps the switches, Cancel changes nothing, and the part that was switched on starts after a reload', () => withPage(null, async (p) => {
       await openScriptDialog(p, MEGAPACK_NAME, DIALOG)
       await p.locator(`${DIALOG} input[data-part="dark-page"]`).check()
@@ -414,7 +453,7 @@ describe('a script installed both ways runs once, and the Megapack wins', () => 
   describe('a copy older than the check', () => {
     const old = OLD('dark-page.user.js')
     for (const [name, order] of [['the Megapack first', [MEGAPACK, old]], ['the copy first', [old, MEGAPACK]]]) {
-      it(`keeps running, and the Megapack's part stays off on every load until the copy is gone, ${name}`, () => inLoads([
+      it(`keeps running, and the Megapack's part stays off until the first load without the copy, ${name}`, () => inLoads([
         { scripts: order, switches: ['dark-page'] },
         { scripts: order, switches: ['dark-page'] },
         { scripts: [MEGAPACK], switches: ['dark-page'] },
@@ -432,9 +471,11 @@ describe('a script installed both ways runs once, and the Megapack wins', () => 
           assert.equal(await darkEntries(p), 1, 'the older copy runs alone')
           assert.deepEqual((await whoRuns(p)).megapack, [], 'the Megapack held its part back')
         } else if (index === 2) {
-          // The copy is gone, and the look at this load finds it so; the part is still held back by what the last load saved.
-          await p.waitForFunction((key) => JSON.parse(window.localStorage.getItem(key)).length === 0, GM_PREFIX + OLD_COPIES_KEY, { timeout: SETTLE_WAIT_MS * 2 })
-          assert.equal(await p.locator(DARK_PAGE.style).count(), 0)
+          // The copy is gone: the look at this load finds it so and starts the part that what the last load saved had held back (#2165).
+          await p.locator(DARK_PAGE.style).first().waitFor({ state: 'attached', timeout: SETTLE_WAIT_MS * 2 })
+          assert.deepEqual((await whoRuns(p)).megapack, ['dark-page'])
+          assert.deepEqual(await storedOld(p), [])
+          assert.equal(await darkEntries(p), 1, 'the part started once')
         } else {
           await p.locator(DARK_PAGE.style).first().waitFor({ state: 'attached' })
           assert.deepEqual((await whoRuns(p)).megapack, ['dark-page'])
@@ -451,7 +492,10 @@ describe('a script installed both ways runs once, and the Megapack wins', () => 
     ], async (p, index) => {
       await p.locator(DARK_PAGE.style).first().waitFor({ state: 'attached' })
       if (index < 2) await p.locator(MEGAPACK_BAR).waitFor({ state: 'visible', timeout: SETTLE_WAIT_MS * 2 })
-      if (index === 2) await p.waitForFunction((key) => JSON.parse(window.localStorage.getItem(key)).length === 0, GM_PREFIX + OLD_COPIES_KEY, { timeout: SETTLE_WAIT_MS * 2 })
+      if (index === 2) {
+        await p.waitForFunction((key) => JSON.parse(window.localStorage.getItem(key)).length === 0, GM_PREFIX + OLD_COPIES_KEY, { timeout: SETTLE_WAIT_MS * 2 })
+        assert.deepEqual(await whoRuns(p), { megapack: [], copy: ['dark-page'], idle: [] }, 'the updated copy started, so the part does not')
+      }
       if (index === 3) assert.deepEqual((await whoRuns(p)).idle, ['dark-page'])
     }))
   })

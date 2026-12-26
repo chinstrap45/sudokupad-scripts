@@ -16272,8 +16272,10 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS2}`, halo, options[HALO_STRENGTH])}${halo
     `#${PLAIN_ID} { font: 15px/1.4 sans-serif; color: #222; width: min(460px, calc(100vw - 24px)); max-height: calc(100vh - 24px); overflow: auto; border: 1px solid #aaa; border-radius: 8px; padding: 16px 20px; }`,
     `#${PLAIN_ID} h2 { margin: 0 0 10px; font-size: 18px; }`,
     `#${PLAIN_ID} small { color: #555; }`,
+    // On SudokuPad the switch class draws SudokuPad's own toggle over the checkbox.
+    `#${PLAIN_ID} input::after { content: none; }`,
     `#${PLAIN_ID} .${CLASS_PREFIX9}buttons { display: flex; gap: 8px; margin-top: 14px; }`,
-    `#${PLAIN_ID} .${CLASS_PREFIX9}buttons button { font: inherit; padding: 4px 14px; cursor: pointer; }`,
+    `#${PLAIN_ID} .${CLASS_PREFIX9}buttons button { font: inherit; width: auto; height: auto; padding: 4px 14px; cursor: pointer; }`,
     `#${PLAIN_ID} .${CLASS_PREFIX9}status { color: #b3261e; min-height: 1.4em; margin-top: 6px; }`
   ].join("\n");
   function openPlainDialog({ name, parts }) {
@@ -16370,6 +16372,11 @@ ${DIALOG_CSS6}`);
     if (typeof GM_registerMenuCommand === "function") GM_registerMenuCommand(MENU_LABEL, open);
   }
   var openChoice = () => openPlainDialog({ name: MEGAPACK_NAME, parts: PARTS });
+  function openOnSudokuPad(open) {
+    if (document.getElementById(DIALOG_ID7)) return;
+    if (document.querySelector(".dialog-overlay")) openChoice();
+    else open();
+  }
   var SETTLE_MS = 1e3;
   var COPIES_BAR_CLASS = "megapack-copies-bar";
   var namesOf = (ids) => ids.map((id) => PARTS.find((part) => part.id === id)?.name ?? id);
@@ -16426,16 +16433,33 @@ ${DIALOG_CSS6}`);
     const held = [...savedOldCopies(), ...copiesRunning()];
     const running = onHere.filter((part) => !held.includes(part));
     announceParts({ note: onHere, running });
+    const startParts = (ids) => {
+      for (const id of ids) {
+        try {
+          starts.get(id)?.();
+        } catch (error) {
+          console.error(`${MEGAPACK_NAME} ${MEGAPACK_VERSION}: ${id} did not start`, error);
+        }
+      }
+    };
+    const startFreed = () => {
+      const stillHeld = [...running, ...savedOldCopies(), ...copiesRunning()];
+      const freed = onHere.filter((part) => !stillHeld.includes(part));
+      if (freed.length === 0) return;
+      announceParts({ note: onHere, running: [...running, ...freed] });
+      startParts(freed);
+    };
     const site = siteOf(location);
     if (site === "sudokupad") {
       onSudokuPad(() => megapackGuard.start(() => {
         const dialog = startSwitches();
-        const open = () => megapackGuard.features.settings.run(dialog);
+        const open = () => megapackGuard.features.settings.run(() => openOnSudokuPad(dialog));
         addMenuItem(open);
         setTimeout(() => {
           const entries = (Framework.settingsOpts ?? []).map(({ name }) => name);
           if (lookDue(site, isChosen(), looked())) firstLook(site, running, entries, open);
           else showCopiesBar(lookForCopies(onHere, running, entries));
+          startFreed();
           if (!isAnswered() && partsOn(savedSwitches(), ALL_IDS).length === 0) showWelcomeBar({ text: emptyText(site), ids: [], open });
         }, SETTLE_MS);
       }), { keepSnow: true });
@@ -16444,17 +16468,12 @@ ${DIALOG_CSS6}`);
       onDocumentReady(() => setTimeout(() => {
         if (lookDue(site, isChosen(), looked())) firstLook(site, running, null, openChoice);
         else showCopiesBar(lookForCopies(onHere, running, null));
+        startFreed();
         if (!isAnswered() && partsOn(savedSwitches(), ALL_IDS).length === 0) showWelcomeBar({ text: emptyText(site), ids: [], open: openChoice });
       }, SETTLE_MS));
     }
     if (site === "penpa") addMenuItem(openChoice);
-    for (const id of running) {
-      try {
-        starts.get(id)?.();
-      } catch (error) {
-        console.error(`${MEGAPACK_NAME} ${MEGAPACK_VERSION}: ${id} did not start`, error);
-      }
-    }
+    startParts(running);
   });
 })();
 
