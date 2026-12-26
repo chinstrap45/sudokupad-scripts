@@ -174,6 +174,7 @@ error, the notice bar) and what a player expects to see. The ones for one script
 
 `live/digit-restyle.live.mjs` is the standing guard against a style rule that makes a huge board slow (Chris, 2026-12-25, #2094): with every SudokuPad script on,
 it counts the elements one digit makes Chromium restyle on a 40x40 board. A red one names no script: look for a new `:has()` first.
+`live/see-through-halo.live.mjs` is the guard against a see-through group that Chromium cannot keep in one drawing layer (#2110): it counts the layers of a nearly finished 48x48 board with the halo on and off.
 
 - A test that finds a bug on `dev` is marked `{ todo: '#<bug>' }` with a filed `bug` ticket, so the suite stays green; the fix
   PR removes the mark.

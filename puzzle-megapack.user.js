@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         ChinStrap's Puzzle Megapack
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.1.79
+// @version      0.1.74
 // @author       ChinStrap
 // @description  Every ChinStrap script for SudokuPad, Logic Masters and Penpa+ in one install.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/
@@ -6766,6 +6766,19 @@ ${stack}`;
     return { start, optionsChanged: refresh, remove };
   }
 
+  // lib/one-layer.js
+  function keepInOneLayer(group, { x, y, width, height }, reach = 0) {
+    let rect = group.firstElementChild;
+    if (rect?.tagName !== "rect") {
+      rect = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+      rect.setAttribute("fill", "transparent");
+      rect.setAttribute("stroke", "transparent");
+      rect.setAttribute("stroke-width", String(2 * reach));
+      group.prepend(rect);
+    }
+    for (const [name, value] of Object.entries({ x, y, width, height })) if (rect.getAttribute(name) !== String(value)) rect.setAttribute(name, String(value));
+  }
+
   // src/large-puzzle-tools/mark-tiles.js
   var SVG_NS2 = "http://www.w3.org/2000/svg";
   var TILE_CELLS = 14;
@@ -6933,6 +6946,11 @@ ${stack}`;
       const { x, y, width, height } = tileRect({ row, col }, source.cell(), grid);
       const viewBox = `${x} ${y} ${width} ${height}`;
       if (tile.getAttribute("viewBox") !== viewBox) tile.setAttribute("viewBox", viewBox);
+      keepInOneLayer(
+        /** @type {Element} */
+        tile.querySelector("[data-halo-layer]"),
+        { x, y, width, height }
+      );
       Object.assign(tile.style, { left: `${origin.left + x * origin.unit}px`, top: `${origin.top + y * origin.unit}px`, width: `${width * origin.unit}px`, height: `${height * origin.unit}px` });
     }
     function tileFor(key) {
@@ -7224,7 +7242,7 @@ ${stack}`;
   }
 
   // src/large-puzzle-tools/large-puzzle-tools.js
-  var VERSION5 = "0.1.39";
+  var VERSION5 = "0.1.42";
   var pageSkips2 = {};
   var FEATURES5 = {
     saved: { label: "saved options", needs: { "Framework.getData": "function", "Framework.setData": "function", "Framework.removeData": "function" } },
@@ -15265,6 +15283,17 @@ ${selectors.join(", ")} { stroke-width: ${size + weight}px !important; }` : "";
     ;
     copies.style.opacity = opacity;
   }
+  var PAST_COPIES = 64;
+  function boxOfCopies(halo) {
+    const boxes = (
+      /** @type {SVGGraphicsElement[]} */
+      [...halo.querySelectorAll(":scope > g")].map((group) => group.getBBox()).filter(({ width }) => width > 0)
+    );
+    if (boxes.length === 0) return null;
+    const x = Math.min(...boxes.map((box) => box.x));
+    const y = Math.min(...boxes.map((box) => box.y));
+    return { x, y, width: Math.max(...boxes.map((box) => box.x + box.width)) - x, height: Math.max(...boxes.map((box) => box.y + box.height)) - y };
+  }
   var haloCopies = /* @__PURE__ */ new Map();
   var wholeBoard = () => new Map(HALO_GROUPS.map(
     /** @returns {[string, null]} */
@@ -15373,6 +15402,8 @@ ${selectors.join(", ")} { stroke-width: ${size + weight}px !important; }` : "";
       if (over) hideAs(over, source, opacity);
     }
     fitCopies(made);
+    const box = isFirefox() ? null : boxOfCopies(halo);
+    if (box) keepInOneLayer(halo, box, PAST_COPIES);
   }
   var OWN_STYLE = `style[id^="${CLASS_PREFIX8}"]:not(#${STYLE_ID6})`;
   var holdsHaloGroup = (node) => node instanceof window.Element && (HALO_GROUPS.includes(node.id) || node.querySelector(HALO_GROUP_IDS) !== null);
@@ -15903,7 +15934,7 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS2}`, halo, options[HALO_STRENGTH])}${halo
   }
 
   // src/ui-tweaks/ui-tweaks.js
-  var VERSION9 = "0.1.201";
+  var VERSION9 = "0.1.202";
   var pageSkips4 = {};
   var FEATURES9 = {
     saved: { label: "saved options", needs: { "Framework.getData": "function" } },
@@ -16073,7 +16104,7 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS2}`, halo, options[HALO_STRENGTH])}${halo
   }
 
   // src/puzzle-megapack/puzzle-megapack.js
-  var MEGAPACK_VERSION = "0.1.79";
+  var MEGAPACK_VERSION = "0.1.74";
   var MEGAPACK_NAME = "ChinStrap's Puzzle Megapack";
   var MEGAPACK_ID = "puzzle-megapack";
   setMegapack({ script: MEGAPACK_ID, name: MEGAPACK_NAME, version: MEGAPACK_VERSION });
