@@ -73,13 +73,19 @@ var __exports = (() => {
       const megapackRuns = () => idsOn(root, PARTS_ATTRIBUTE).includes(id);
       if (megapackRuns()) return addId(root, IDLE_ATTRIBUTE, id);
       if (!readPartsNote(storage).includes(id)) return run();
+      let decided = false;
       const decide = () => {
+        if (decided) return;
+        decided = true;
         if (megapackRuns()) return addId(root, IDLE_ATTRIBUTE, id);
         writePartsNote(storage, readPartsNote(storage).filter((other) => other !== id));
         run();
       };
-      if (doc.readyState !== "loading") decide();
-      else doc.addEventListener("DOMContentLoaded", decide, { once: true });
+      if (doc.readyState === "complete") return decide();
+      doc.addEventListener("DOMContentLoaded", decide, { once: true });
+      doc.addEventListener("readystatechange", () => {
+        if (doc.readyState === "complete") decide();
+      });
     });
   }
 

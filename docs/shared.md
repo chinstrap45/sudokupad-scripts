@@ -171,8 +171,8 @@ forms meet on the page:
   it would run in the page's own storage (`puzzle-megapack-parts`).
 - A copy sets its id in `data-separate-running` when it starts and in `data-separate-idle` when it stands aside. A copy that
   finds its part in `data-megapack-parts` stands aside. One that finds its part in the note and not on the page waits for
-  DOMContentLoaded, and if the Megapack has not shown itself by then it starts and clears its part of the note, so the next load
-  has no wait. One that finds no note starts at once.
+  DOMContentLoaded, or for the loaded page (`readyState` `complete`) when it came after that. If the Megapack has not shown
+  itself by then it starts and clears its part of the note, so the next load has no wait. One that finds no note starts at once.
 - A copy that has started first holds the Megapack's part back for that load (`copiesRunning`), and the note brings the copy to
   stand aside on the next.
 - A copy older than the check has no sign, so the Megapack looks about a second after the page is up (`SETTLE_MS`): more
