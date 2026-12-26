@@ -96,6 +96,32 @@ describe('a press that slides past SudokuPad\'s click distance steps the cycle a
     await nothing()
   })
 
+  // Shift's keyup and the mouseup arrive within one task, so the tool is the pen again by the time a timer after the release runs (#2114).
+  it('a slid press whose Shift and mouse button are let go together changes nothing', async () => {
+    for (let attempt = 0; attempt < 5; attempt++) {
+      await undoAll(p)
+      const [x, y] = await cellCentre(p, 4, 4)
+      await p.mouse.move(x, y)
+      await p.mouse.down()
+      await p.keyboard.down('Shift')
+      await p.mouse.move(x + SLIDE, y, { steps: 2 })
+      await Promise.all([p.mouse.up(), p.keyboard.up('Shift')])
+      await nothing()
+    }
+  })
+
+  it('a slid press whose Shift is let go before the mouse button still places a mark, as it did', async () => {
+    await undoAll(p)
+    const [x, y] = await cellCentre(p, 4, 4)
+    await p.mouse.move(x, y)
+    await p.mouse.down()
+    await p.keyboard.down('Shift')
+    await p.mouse.move(x + SLIDE, y, { steps: 2 })
+    await p.keyboard.up('Shift')
+    await p.mouse.up()
+    assert.deepEqual(await stable(() => extras.shown(p, [4, 4])), { held: ['5'], drawn: 1 })
+  })
+
   it('with the corner boxes unticked, a line along one cell side draws the line and no edge mark', async () => {
     await p.evaluate(([key, boxes]) => Framework.setData(key, Object.fromEntries(boxes.map((box) => [box, false]))), [extras.MARKS_DATA_KEY, ['cornerX', 'cornerCircle']])
     await extras.reload(p)

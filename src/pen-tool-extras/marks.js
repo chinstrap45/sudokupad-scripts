@@ -97,12 +97,14 @@ function installSlidClick (runtime, app, tool, sudokupadClick) {
         if (press === mine) mine.path.push(pointerRc(moveEvent))
       }, () => { press = null }),
       end: steps.marks.bind((endEvent) => {
+        // The tool is read at the release: Shift's keyup can come before the timer below, and the pen is the tool again by then (#2114).
+        const toolAtRelease = app.tool
         // SudokuPad takes its click from the release's `mouseup`, which follows this `pointerup` in the same task.
         setTimeout(steps.marks.bind(() => {
           if (press !== mine) return
           press = null
           const moved = Math.hypot(endEvent.clientX - mine.at.clientX, endEvent.clientY - mine.at.clientY)
-          if (endEvent.type !== 'pointerup' || mine.sent || app.tool !== 'pen' || moved < app.constructor.DoubleInputDistance) return
+          if (endEvent.type !== 'pointerup' || mine.sent || toolAtRelease !== 'pen' || moved < app.constructor.DoubleInputDistance) return
           const targets = new Set([...mine.path, pointerRc(endEvent)].map(targetAt))
           if (targets.size !== 1) return
           withOwnProperty(tool, 'getInputRc', () => mine.point, () => tool.clickCell())

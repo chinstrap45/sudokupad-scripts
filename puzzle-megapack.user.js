@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         ChinStrap's Puzzle Megapack
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.1.80
+// @version      0.1.81
 // @author       ChinStrap
 // @description  Every ChinStrap script for SudokuPad, Logic Masters and Penpa+ in one install.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/
@@ -9760,11 +9760,12 @@ ${stack}`;
           press = null;
         }),
         end: steps.marks.bind((endEvent) => {
+          const toolAtRelease = app.tool;
           setTimeout(steps.marks.bind(() => {
             if (press !== mine) return;
             press = null;
             const moved = Math.hypot(endEvent.clientX - mine.at.clientX, endEvent.clientY - mine.at.clientY);
-            if (endEvent.type !== "pointerup" || mine.sent || app.tool !== "pen" || moved < app.constructor.DoubleInputDistance) return;
+            if (endEvent.type !== "pointerup" || mine.sent || toolAtRelease !== "pen" || moved < app.constructor.DoubleInputDistance) return;
             const targets = new Set([...mine.path, pointerRc(endEvent)].map(targetAt));
             if (targets.size !== 1) return;
             withOwnProperty(tool, "getInputRc", () => mine.point, () => tool.clickCell());
@@ -10120,7 +10121,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
   }
 
   // src/pen-tool-extras/pen-tool-extras.js
-  var VERSION6 = "1.34.59";
+  var VERSION6 = "1.34.60";
   var PEN_ACTIONS = {
     "ToolPen.tool.actStart": "function",
     "ToolPen.tool.actAdd": "function",
@@ -16133,7 +16134,7 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS2}`, halo, options[HALO_STRENGTH])}${halo
   }
 
   // src/puzzle-megapack/puzzle-megapack.js
-  var MEGAPACK_VERSION = "0.1.80";
+  var MEGAPACK_VERSION = "0.1.81";
   var MEGAPACK_NAME = "ChinStrap's Puzzle Megapack";
   var MEGAPACK_ID = "puzzle-megapack";
   setMegapack({ script: MEGAPACK_ID, name: MEGAPACK_NAME, version: MEGAPACK_VERSION });
