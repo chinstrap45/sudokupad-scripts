@@ -1,4 +1,4 @@
-/* global Framework, PuzzleTools, requestAnimationFrame, Node, Image */
+/* global Framework, PuzzleTools, requestAnimationFrame, Node, Image, MutationObserver */
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { addScripts, GM_PREFIX, installAtIdle, openWith, useBrowser } from '../session.mjs'
@@ -576,7 +576,7 @@ const sizeMarks = (p, entries) => p.evaluate((entries) => {
 const sizesInTiles = (p) => p.evaluate(() => {
   const out = []
   for (const copy of document.querySelectorAll('#large-puzzle-tools-tiles [data-group] > *')) {
-    const id = copy.parentNode.getAttribute('data-group')
+    const id = /** @type {Element} */ (copy.parentNode).getAttribute('data-group')
     const own = [...document.querySelectorAll(`#svgrenderer #${id} > *`)].find((m) => m.getAttribute('x') === copy.getAttribute('x') && m.getAttribute('y') === copy.getAttribute('y'))
     const parts = (mark) => [mark, ...mark.querySelectorAll('*')]
     parts(copy).forEach((part, i) => out.push({ id, text: copy.textContent, i, tile: part.style.fontSize, board: window.getComputedStyle(parts(own)[i]).fontSize }))
@@ -610,11 +610,12 @@ describe('the marks in the tiles of a large board', { concurrency: false }, () =
     const { context, p } = await open(PUZZLES.plain())
     try {
       await tilesUp(p)
-      const reads = () => p.evaluate(() => window.__styleReads ?? 0)
+      const reads = () => p.evaluate(() => /** @type {any} */ (window).__styleReads ?? 0)
       await p.evaluate(() => {
-        const stock = window.getComputedStyle
-        window.__styleReads = 0
-        window.getComputedStyle = (...args) => { window.__styleReads++; return stock.apply(window, args) }
+        const w = /** @type {any} */ (window)
+        const stock = w.getComputedStyle
+        w.__styleReads = 0
+        w.getComputedStyle = (...args) => { w.__styleReads++; return stock.apply(window, args) }
       })
       await sizeMarks(p, [[3, '78']])
       await settle(() => p.locator(TILE_MARK).count(), 1)
@@ -629,10 +630,11 @@ describe('the marks in the tiles of a large board', { concurrency: false }, () =
 
   // The copies made: each mark's copy added to a tile.
   const countCopies = (p) => p.evaluate(() => {
-    window.__copies = 0
-    new MutationObserver((records) => { for (const r of records) for (const n of r.addedNodes) if (n.nodeType === 1 && n.classList.contains('large-puzzle-tools-mark')) window.__copies++ }).observe(document.getElementById('large-puzzle-tools-tiles'), { subtree: true, childList: true })
+    const w = /** @type {any} */ (window)
+    w.__copies = 0
+    new MutationObserver((records) => { for (const r of records) for (const n of r.addedNodes) if (n.nodeType === 1 && /** @type {Element} */ (n).classList.contains('large-puzzle-tools-mark')) w.__copies++ }).observe(/** @type {Element} */ (document.getElementById('large-puzzle-tools-tiles')), { subtree: true, childList: true })
   })
-  const copies = (p) => p.evaluate(() => window.__copies)
+  const copies = (p) => p.evaluate(() => /** @type {any} */ (window).__copies)
   // A style change on the page, as the pointer crossing the rules does: the body's class changes and the page's styles are read.
   const crossRules = (p) => p.evaluate(() => document.body.classList.toggle('probe-crossing'))
 
@@ -673,7 +675,7 @@ describe('the marks in the tiles of a large board', { concurrency: false }, () =
       await countCopies(p)
       await p.evaluate(() => { const style = document.createElement('style'); style.id = 'probe-size'; style.textContent = '.cell-candidate { font-size: 1.5rem !important; }'; document.head.append(style) })
       assert.equal(await settle(() => copies(p), 3), 3, 'a real style change copies each of the three marks again')
-      const size = await p.evaluate(() => document.querySelector('#large-puzzle-tools-tiles .large-puzzle-tools-mark').style.fontSize)
+      const size = await p.evaluate(() => /** @type {SVGElement} */ (document.querySelector('#large-puzzle-tools-tiles .large-puzzle-tools-mark')).style.fontSize)
       assert.equal(size, '24px')
     } finally {
       await context.close()
