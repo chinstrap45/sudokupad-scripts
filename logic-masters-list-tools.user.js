@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Logic Masters List Tools
 // @namespace    http://tampermonkey.net/
-// @version      1.1.20
+// @version      1.1.25
 // @description  Opens a random puzzle you have not solved from a Logic Masters list you choose, and takes solved puzzles off your observation list.
 // @author       ChinStrap
 // @match        https://logic-masters.de/Raetselportal/*
@@ -180,15 +180,15 @@ var __exports = (() => {
   var idsOfKinds = (links, ...kinds) => links.filter((link) => kinds.includes(link.kind)).map((link) => link.id);
   function pickPuzzle(candidates, offered, current, random = Math.random) {
     if (candidates.length === 0) return null;
+    if (candidates.every((puzzle) => puzzle === current)) return { only: true };
     let pool = candidates.filter((puzzle) => !offered.includes(puzzle));
     let kept = offered;
     if (pool.length === 0) {
       pool = candidates.filter((puzzle) => puzzle !== current);
-      if (pool.length === 0) pool = candidates;
       kept = [];
     }
     const id = pool[Math.floor(random() * pool.length)];
-    return { id, offered: [...kept, id] };
+    return { only: false, id, offered: [...kept, id] };
   }
 
   // src/logic-masters-list-tools/lists.js
@@ -267,6 +267,15 @@ var __exports = (() => {
   var UNOBSERVE_GAP_MS = 2e3;
   var REQUEST_TIMEOUT_MS = 20 * 1e3;
   var NOTHING_UNSOLVED = "Nothing unsolved here";
+  var ONLY_ONE_LEFT = "This is the only one left";
+  function openedIn(storage) {
+    try {
+      const opened = JSON.parse(storage.getItem(OPENED_KEY) || "{}");
+      return opened && typeof opened === "object" && !Array.isArray(opened) ? opened : {};
+    } catch {
+      return {};
+    }
+  }
   var sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
   var LOGIN_BOX = /type\s*=\s*["']?password/i;
   async function request(url) {
@@ -284,15 +293,16 @@ var __exports = (() => {
   async function pickFor(searchUrl, current, skip) {
     const candidates = idsOfKinds(await overviewOf(overviewUrl(searchUrl)), "notsolved").filter((id) => id !== skip);
     const picked = pickPuzzle(candidates, offeredIn(sessionStorage, searchUrl), current);
-    if (!picked) return null;
+    if (!picked) return { message: NOTHING_UNSOLVED };
+    if (!("id" in picked)) return { message: ONLY_ONE_LEFT };
     sessionStorage.setItem(OFFERED_KEY + searchUrl, JSON.stringify(picked.offered));
-    sessionStorage.setItem(OPENED_KEY, JSON.stringify({ url: searchUrl, id: picked.id }));
-    return puzzleUrl(picked.id);
+    sessionStorage.setItem(OPENED_KEY, JSON.stringify({ ...openedIn(sessionStorage), [picked.id]: searchUrl }));
+    return { address: puzzleUrl(picked.id) };
   }
   async function goToRandom(searchUrl, current, skip) {
-    const address = await pickFor(searchUrl, current, skip);
-    if (address === null) return NOTHING_UNSOLVED;
-    location.assign(address);
+    const picked = await pickFor(searchUrl, current, skip);
+    if ("message" in picked) return picked.message;
+    location.assign(picked.address);
     return void 0;
   }
   async function unobserveSolved(report) {
@@ -418,6 +428,7 @@ var __exports = (() => {
         }
         if (!menuBusy(menu)) fillMenu(menu);
         else slot.replaceWith(addSlot(menu));
+        setTimeout(() => menuItems(menu)[0]?.focus(), 0);
       };
       save.addEventListener("click", submit);
       name.addEventListener("keydown", (event) => {
@@ -503,7 +514,7 @@ var __exports = (() => {
         return false;
       }
     };
-    const fillRows = () => {
+    const fillRows = (keep = null) => {
       const lists = allLists(localStorage);
       rows.replaceChildren(...lists.map((saved, i) => {
         let list = saved;
@@ -517,13 +528,13 @@ var __exports = (() => {
           name.value = list.name;
           renameRefused = closing;
         });
-        const act = (label, title, off, change) => {
+        const act = (label, title, off, change, step = 0) => {
           const button = makeButton(label);
           button.title = title;
           button.setAttribute("aria-label", title);
           button.disabled = off;
           button.addEventListener("click", () => {
-            if (attempt(change)) fillRows();
+            if (attempt(change)) fillRows(step ? { row: i + step, title } : null);
           });
           return button;
         };
@@ -531,12 +542,21 @@ var __exports = (() => {
           "div",
           { className: "lm-lt-row lm-list-tools-row" },
           name,
-          act("\u2191", "Move up", i === 0, () => moveList(localStorage, list, -1)),
-          act("\u2193", "Move down", i === lists.length - 1, () => moveList(localStorage, list, 1)),
+          act("\u2191", "Move up", i === 0, () => moveList(localStorage, list, -1), -1),
+          act("\u2193", "Move down", i === lists.length - 1, () => moveList(localStorage, list, 1), 1),
           act("Remove", "Remove", list.url === OBSERVATION_LIST.url, () => removeList(localStorage, list))
         );
         return row;
       }));
+      if (!keep) return;
+      const moved = rows.children[keep.row];
+      const arrows = (
+        /** @type {HTMLButtonElement[]} */
+        [...moved.querySelectorAll('button[aria-label^="Move"]')]
+      );
+      const same = arrows.find((button) => button.getAttribute("aria-label") === keep.title);
+      const wanted = same && !same.disabled ? same : arrows.find((button) => !button.disabled);
+      setTimeout(() => wanted?.focus(), 0);
     };
     const newName = element("input", { type: "text", className: "lm-lt-input", id: "lm-list-tools-new-name", placeholder: "Name" });
     newName.setAttribute("aria-label", "New list name");
@@ -658,6 +678,9 @@ var __exports = (() => {
       show(menu.hidden);
       if (event.detail === 0 && !menu.hidden) menuItems(menu)[0]?.focus();
     });
+    window.addEventListener("storage", (event) => {
+      if (event.storageArea === localStorage && (event.key === null || event.key === DEFAULT_KEY || event.key === RANDOMS_KEY)) relabelMain();
+    });
     menu.addEventListener("keydown", (event) => moveFocus(event, menu));
     menu.addEventListener("lm-close", () => show(false));
     document.addEventListener("keydown", (event) => {
@@ -695,12 +718,8 @@ var __exports = (() => {
   function openedPuzzle() {
     if (!location.pathname.endsWith(`${PORTAL}${PUZZLE_PAGE}`)) return null;
     const id = new URLSearchParams(location.search).get("id");
-    let opened = null;
-    try {
-      opened = JSON.parse(sessionStorage.getItem(OPENED_KEY) || "null");
-    } catch {
-    }
-    return id && opened && opened.id === id ? { opened, id } : null;
+    const url = id && openedIn(sessionStorage)[id];
+    return id && typeof url === "string" ? { opened: { url, id }, id } : null;
   }
   function addSearchRandom() {
     const url = searchOnPage();

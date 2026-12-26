@@ -43,20 +43,22 @@ test('the three list links are the ones read from the site', () => {
 })
 
 test('pickPuzzle passes over what this tab was offered, and records what it picks', () => {
-  assert.deepEqual(pickPuzzle(['a', 'b', 'c'], ['a', 'c'], 'c', () => 0), { id: 'b', offered: ['a', 'c', 'b'] })
+  assert.deepEqual(pickPuzzle(['a', 'b', 'c'], ['a', 'c'], 'c', () => 0), { only: false, id: 'b', offered: ['a', 'c', 'b'] })
 })
 
 test('pickPuzzle chooses by the random number among what is left', () => {
-  assert.equal(pickPuzzle(['a', 'b', 'c', 'd'], ['a'], null, () => 0.99).id, 'd')
-  assert.equal(pickPuzzle(['a', 'b', 'c', 'd'], ['a'], null, () => 0).id, 'b')
+  assert.equal(/** @type {any} */ (pickPuzzle(['a', 'b', 'c', 'd'], ['a'], null, () => 0.99)).id, 'd')
+  assert.equal(/** @type {any} */ (pickPuzzle(['a', 'b', 'c', 'd'], ['a'], null, () => 0)).id, 'b')
 })
 
 test('once every puzzle was offered the round starts over, without the puzzle just left first', () => {
-  assert.deepEqual(pickPuzzle(['a', 'b'], ['a', 'b'], 'b', () => 0.99), { id: 'a', offered: ['a'] })
+  assert.deepEqual(pickPuzzle(['a', 'b'], ['a', 'b'], 'b', () => 0.99), { only: false, id: 'a', offered: ['a'] })
 })
 
-test('with one puzzle left the round starts over on it', () => {
-  assert.deepEqual(pickPuzzle(['a'], ['a'], 'a', () => 0), { id: 'a', offered: ['a'] })
+test('with only the puzzle left that is open now, the pick says so and offers nothing new', () => {
+  assert.deepEqual(pickPuzzle(['a'], ['a'], 'a', () => 0), { only: true })
+  assert.deepEqual(pickPuzzle(['b'], ['a'], 'b', () => 0), { only: true }, 'even when this tab never offered it')
+  assert.equal(pickPuzzle(['a'], [], null, () => 0)?.only, false, 'from the main button there is no puzzle to stay on')
 })
 
 test('pickPuzzle with nothing unsolved picks nothing', () => {
@@ -186,8 +188,10 @@ test('openedPuzzle reads what the script stored for this puzzle, and null for a 
   const store = { value: null }
   globalThis.sessionStorage = /** @type {any} */ ({ getItem: () => store.value })
   globalThis.location = /** @type {any} */ ({ pathname: '/Raetselportal/Raetsel/zeigen.php', search: '?id=A1' })
-  store.value = JSON.stringify({ url: '/s', id: 'A1' })
+  store.value = JSON.stringify({ B9: '/t', A1: '/s' })
   assert.deepEqual(openedPuzzle(), { opened: { url: '/s', id: 'A1' }, id: 'A1' })
+  store.value = JSON.stringify({ B9: '/t' })
+  assert.equal(openedPuzzle(), null, 'a puzzle this tab did not open')
   store.value = '{not json'
   assert.equal(openedPuzzle(), null)
   store.value = JSON.stringify({ url: '/s', id: 'B2' })

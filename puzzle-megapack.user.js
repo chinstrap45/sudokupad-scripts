@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         ChinStrap's Puzzle Megapack
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.1.65
+// @version      0.1.72
 // @author       ChinStrap
 // @description  Every ChinStrap script for SudokuPad, Logic Masters and Penpa+ in one install.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/
@@ -183,6 +183,7 @@ var __exports = (() => {
 
   // lib/sudokupad.js
   var NOTICE_HOST_ID = "sudokupad-scripts-notices";
+  var hostWithDialog = (holding = "") => `:is(.dialog-overlay${holding && `:has(${holding})`} ~ #${NOTICE_HOST_ID}, #${NOTICE_HOST_ID}:has(~ .dialog-overlay ${holding}))`;
   var BOARD_SELECTOR = "#board";
   var CONTROLS_SELECTOR = "#controls";
   var SUDOKUPAD_PURPLE = "#6a1b9a";
@@ -1870,6 +1871,7 @@ ${stack}`;
   var SUDOKUPAD_LABELS_ID = "labels-rowcol";
   var SOLVER_LAYER_IDS = ["cell-highlights", "cell-errors", "cell-pen", "cell-pencilmarks", "cell-candidates", "cell-values"];
   var GIVENS_LAYER_ID = "cell-givens";
+  var HALO_LAYER_ID = "ui-tweaks-halo-layer";
   var SVG_NS = "http://www.w3.org/2000/svg";
 
   // src/adjustable-grid-labels/board.js
@@ -1893,7 +1895,7 @@ ${stack}`;
   function drawnBoxes(svg, { rows, cols }, cellSize) {
     const toBoard = svg.getScreenCTM()?.inverse();
     if (!toBoard) return [];
-    const skipped = [GROUP_ID, FRAME_ID, SUDOKUPAD_LABELS_ID, ...SOLVER_LAYER_IDS];
+    const skipped = [GROUP_ID, FRAME_ID, SUDOKUPAD_LABELS_ID, HALO_LAYER_ID, ...SOLVER_LAYER_IDS];
     const boxOf2 = (element3) => {
       const { x, y, width, height } = element3.getBBox();
       const own = element3.getScreenCTM();
@@ -2115,7 +2117,7 @@ ${stack}`;
   var colorRow = (id, name, label, button, hint2 = "") => `<div class="${ROW_CLASS}"><label class="${CLASS_PREFIX}row-name" for="${id}">${label}</label><input type="color" id="${id}" data-setting="${name}"><output data-readout="${name}"></output><button type="button" data-act="default-${name}">${button}</button></div>${hint2 && `<small>${hint2}</small>`}`;
   var FRAME_NAMES = { dark: "Dark", light: "Light" };
   var frameRow = (id) => `<div class="${ROW_CLASS}"><label class="${CLASS_PREFIX}row-name" for="${id}">Frame under Dark Page</label><select id="${id}" data-setting="frame">${FRAME_CHOICES.map((choice) => `<option value="${choice}">${FRAME_NAMES[choice]}</option>`).join("")}</select></div><small>Dark puts white numbers on the page's dark color. Light keeps the look of a normal page.</small>`;
-  var numberingRow = ({ act, name, value, resetAct, resetName, changed, off }) => `<div class="${CLASS_PREFIX}line"><button type="button" data-act="${act}"${off}><span>${name}</span><span class="${CLASS_PREFIX}value">${value}</span></button>` + (changed ? `<button type="button" class="${CLASS_PREFIX}reset" data-act="${resetAct}" aria-label="${resetName}" title="${resetName}"${off}>\u21BA</button>` : `<span class="${CLASS_PREFIX}reset"></span>`) + "</div>";
+  var numberingRow = ({ act, name, value, resetAct, resetName, changed, off }) => `<div class="${CLASS_PREFIX}line${off && ` ${CLASS_PREFIX}line-off`}"><button type="button" data-act="${act}"${off}><span>${name}</span><span class="${CLASS_PREFIX}value">${value}</span></button>` + (changed ? `<button type="button" class="${CLASS_PREFIX}reset" data-act="${resetAct}" aria-label="${resetName}" title="${resetName}"${off}>\u21BA</button>` : `<span class="${CLASS_PREFIX}reset"></span>`) + "</div>";
   function renderMenu({ show, sides }, { pickOff = false, more = true, numbering = {} } = {}) {
     const title = (text) => `<div class="${CLASS_PREFIX}menu-title">${text}</div>`;
     const radio = (count) => `<button type="button" role="menuitemradio" data-act="sides" data-sides="${count}" aria-checked="${sides === count}">${count} sides</button>`;
@@ -2689,13 +2691,15 @@ ${stack}`;
       `${MENU} .${CLASS_PREFIX}menu-title { padding: 8px 8px 4px 6px; font: 600 12px/1 sans-serif; color: ${MENU_MUTED}; }`,
       `${MENU} .${CLASS_PREFIX}menu-title:first-child { padding-top: 2px; }`,
       `${MENU} button { ${MENU_ROW_CSS}; box-sizing: border-box; width: 100%; min-width: 0; margin: 0; border: none; background: none; box-shadow: none; color: inherit; font: inherit; justify-content: flex-start; text-align: left; white-space: nowrap; cursor: pointer; }`,
-      `${MENU} button:not(:disabled):hover, ${MENU} .${CLASS_PREFIX}line:has(button:not(:disabled):hover) { background: ${MENU_HOVER_FILL}; }`,
+      `${MENU} button:not(:disabled):hover, ${MENU} .${CLASS_PREFIX}line:not(.${CLASS_PREFIX}line-off):hover { background: ${MENU_HOVER_FILL}; }`,
       `${MENU} button:disabled { opacity: .45; cursor: default; }`,
       `${MENU} [role="menuitemradio"]::before { content: ''; flex: none; box-sizing: border-box; width: 12px; height: 12px; border: 2px solid ${SUDOKUPAD_PURPLE}; border-radius: 50%; }`,
       `${MENU} [role="menuitemradio"][aria-checked="true"] { background: ${MENU_ACTIVE_FILL}; color: ${MENU_ACTIVE_INK}; font-weight: 600; }`,
       `${MENU} [role="menuitemradio"][aria-checked="true"]::before { background: radial-gradient(${SUDOKUPAD_PURPLE} 40%, #fff 45%); }`,
-      // The line takes the tint under the pointer, so a row and its reset read as one row.
-      `${MENU} .${CLASS_PREFIX}line { display: flex; border-radius: 6px; }`,
+      // The line takes the tint under the pointer, so a row and its reset read as one row. Only its buttons take the pointer, so the empty box of a row with no reset gives no tint.
+      // No `:has()` on the line: beside another script's it made the browser restyle much of the page for every mark a big board drew.
+      `${MENU} .${CLASS_PREFIX}line { display: flex; border-radius: 6px; pointer-events: none; }`,
+      `${MENU} .${CLASS_PREFIX}line button { pointer-events: auto; }`,
       `${MENU} .${CLASS_PREFIX}line button:hover { background: none; }`,
       `${MENU} .${CLASS_PREFIX}line button:first-child { flex: 1; width: auto; padding-right: 0; }`,
       `${MENU} .${CLASS_PREFIX}value { margin-left: auto; padding-left: 8px; font-size: 13px; color: ${MENU_MUTED}; }`,
@@ -2837,7 +2841,7 @@ ${stack}`;
   }
 
   // src/adjustable-grid-labels/adjustable-grid-labels.js
-  var VERSION = "0.8.118";
+  var VERSION = "0.8.120";
   var SCRIPT_ID = "adjustable-grid-labels";
   var pageSkips = {};
   var FEATURES = {
@@ -4710,7 +4714,7 @@ ${stack}`;
     // The host is as wide as half the window, which would wrap the text.
     `.${bar} { ${NOTICE_BAR_CSS} width: max-content; max-width: 96vw; box-sizing: border-box; }`,
     // It would cover the foot of a SudokuPad dialog, where the settings dialog has the scripts' own entries.
-    `body:has(.dialog-overlay) .${bar} { display: none; }`,
+    `${hostWithDialog()} .${bar} { display: none; }`,
     // SudokuPad gives every button on the page the size of its own.
     `.${bar} button { height: 28px; min-width: 28px; flex: none; }`,
     `.${bar} [data-act="${act}"] { background: #fff; color: ${SUDOKUPAD_PURPLE}; border: none; border-radius: 4px; padding: 4px 10px; font: bold 14px/1.3 sans-serif; white-space: nowrap; cursor: pointer; }`,
@@ -5758,7 +5762,7 @@ ${stack}`;
   }
 
   // src/auto-rules-resizer/auto-rules-resizer.js
-  var VERSION3 = "0.7.159";
+  var VERSION3 = "0.7.160";
   var SCRIPT_ID3 = "auto-rules-resizer";
   var SCRIPT_NAME3 = "Auto Rules Resizer";
   var FEATURES3 = {
@@ -6090,7 +6094,7 @@ ${stack}`;
   var SCRIPT_ID5 = "large-puzzle-tools";
   var SCRIPT_NAME5 = "Large Puzzle Tools";
   var CLASS_PREFIX5 = "large-puzzle-tools-";
-  var HALO_LAYER_ID = "ui-tweaks-halo-layer";
+  var HALO_LAYER_ID2 = "ui-tweaks-halo-layer";
   var UI_TWEAKS_STYLE_IDS = ["ui-tweaks-style", "ui-tweaks-halo-style"];
   var TILED_ATTR = "data-large-puzzle-tools-tiled";
   var TILES_ID = `${CLASS_PREFIX5}tiles`;
@@ -6471,7 +6475,7 @@ ${stack}`;
   var gridOfPuzzle = () => ({ rows: Framework.app.puzzle.rows, cols: Framework.app.puzzle.cols, cell: SvgRenderer.CellSize });
   var boardSvg = () => Framework.app.svgRenderer.getElem();
   var windowArea = () => ({ left: 0, top: document.querySelector(".topbar")?.getBoundingClientRect().bottom ?? 0, right: window.innerWidth, bottom: window.innerHeight });
-  var styleKey = () => `${UI_TWEAKS_STYLE_IDS.map((id) => document.getElementById(id)?.textContent ?? "").join("|")}|${document.getElementById(HALO_LAYER_ID) ? "halo" : ""}`;
+  var styleKey = () => `${UI_TWEAKS_STYLE_IDS.map((id) => document.getElementById(id)?.textContent ?? "").join("|")}|${document.getElementById(HALO_LAYER_ID2) ? "halo" : ""}`;
   var rectOf = (element3) => {
     const { left, top, right, bottom } = element3.getBoundingClientRect();
     return { left, top, right, bottom };
@@ -6584,7 +6588,7 @@ ${stack}`;
     }
     const isSelectionMark = (node) => GRID_LABELS_SELECTION_CLASSES.some((name) => node.classList?.contains(name));
     const selectionMarksOnly = (record) => record.type === "childList" && record.target.id === GRID_LABELS_GROUP_ID && [...record.addedNodes, ...record.removedNodes].every(isSelectionMark);
-    const inHaloLayer = (record) => record.target.closest?.(`#${HALO_LAYER_ID}`);
+    const inHaloLayer = (record) => record.target.closest?.(`#${HALO_LAYER_ID2}`);
     const tilingOnly = (record) => record.type === "attributes" && record.attributeName === TILED_ATTR;
     const matters = (record) => record.target !== boardSvg() && !tilingOnly(record) && !record.target.closest?.("defs, #cell-highlights") && !selectionMarksOnly(record) && !inHaloLayer(record);
     const styleChanged = () => styleKey() !== pictureStyle;
@@ -7077,7 +7081,7 @@ ${stack}`;
       grid: () => ({ rows: Framework.app.puzzle.rows, cols: Framework.app.puzzle.cols }),
       cell: () => SvgRenderer.CellSize,
       board: () => Framework.app.svgRenderer.getElem(),
-      halo: () => document.getElementById(HALO_LAYER_ID),
+      halo: () => document.getElementById(HALO_LAYER_ID2),
       puzzleTools: () => PuzzleTools,
       isOn: () => options[SPEED_FIXES]
     });
@@ -7250,15 +7254,15 @@ ${stack}`;
   var idsOfKinds = (links, ...kinds) => links.filter((link) => kinds.includes(link.kind)).map((link) => link.id);
   function pickPuzzle(candidates, offered, current, random = Math.random) {
     if (candidates.length === 0) return null;
+    if (candidates.every((puzzle) => puzzle === current)) return { only: true };
     let pool = candidates.filter((puzzle) => !offered.includes(puzzle));
     let kept = offered;
     if (pool.length === 0) {
       pool = candidates.filter((puzzle) => puzzle !== current);
-      if (pool.length === 0) pool = candidates;
       kept = [];
     }
     const id = pool[Math.floor(random() * pool.length)];
-    return { id, offered: [...kept, id] };
+    return { only: false, id, offered: [...kept, id] };
   }
 
   // src/logic-masters-list-tools/lists.js
@@ -7337,6 +7341,15 @@ ${stack}`;
   var UNOBSERVE_GAP_MS = 2e3;
   var REQUEST_TIMEOUT_MS = 20 * 1e3;
   var NOTHING_UNSOLVED = "Nothing unsolved here";
+  var ONLY_ONE_LEFT = "This is the only one left";
+  function openedIn(storage) {
+    try {
+      const opened2 = JSON.parse(storage.getItem(OPENED_KEY) || "{}");
+      return opened2 && typeof opened2 === "object" && !Array.isArray(opened2) ? opened2 : {};
+    } catch {
+      return {};
+    }
+  }
   var sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
   var LOGIN_BOX = /type\s*=\s*["']?password/i;
   async function request(url) {
@@ -7354,15 +7367,16 @@ ${stack}`;
   async function pickFor(searchUrl, current, skip) {
     const candidates = idsOfKinds(await overviewOf(overviewUrl(searchUrl)), "notsolved").filter((id) => id !== skip);
     const picked = pickPuzzle(candidates, offeredIn(sessionStorage, searchUrl), current);
-    if (!picked) return null;
+    if (!picked) return { message: NOTHING_UNSOLVED };
+    if (!("id" in picked)) return { message: ONLY_ONE_LEFT };
     sessionStorage.setItem(OFFERED_KEY + searchUrl, JSON.stringify(picked.offered));
-    sessionStorage.setItem(OPENED_KEY, JSON.stringify({ url: searchUrl, id: picked.id }));
-    return puzzleUrl(picked.id);
+    sessionStorage.setItem(OPENED_KEY, JSON.stringify({ ...openedIn(sessionStorage), [picked.id]: searchUrl }));
+    return { address: puzzleUrl(picked.id) };
   }
   async function goToRandom(searchUrl, current, skip) {
-    const address = await pickFor(searchUrl, current, skip);
-    if (address === null) return NOTHING_UNSOLVED;
-    location.assign(address);
+    const picked = await pickFor(searchUrl, current, skip);
+    if ("message" in picked) return picked.message;
+    location.assign(picked.address);
     return void 0;
   }
   async function unobserveSolved(report) {
@@ -7488,6 +7502,7 @@ ${stack}`;
         }
         if (!menuBusy(menu)) fillMenu(menu);
         else slot.replaceWith(addSlot(menu));
+        setTimeout(() => menuItems(menu)[0]?.focus(), 0);
       };
       save.addEventListener("click", submit);
       name.addEventListener("keydown", (event) => {
@@ -7573,7 +7588,7 @@ ${stack}`;
         return false;
       }
     };
-    const fillRows = () => {
+    const fillRows = (keep = null) => {
       const lists = allLists(localStorage);
       rows.replaceChildren(...lists.map((saved, i) => {
         let list = saved;
@@ -7587,13 +7602,13 @@ ${stack}`;
           name.value = list.name;
           renameRefused = closing;
         });
-        const act = (label, title, off, change) => {
+        const act = (label, title, off, change, step = 0) => {
           const button = makeButton(label);
           button.title = title;
           button.setAttribute("aria-label", title);
           button.disabled = off;
           button.addEventListener("click", () => {
-            if (attempt(change)) fillRows();
+            if (attempt(change)) fillRows(step ? { row: i + step, title } : null);
           });
           return button;
         };
@@ -7601,12 +7616,21 @@ ${stack}`;
           "div",
           { className: "lm-lt-row lm-list-tools-row" },
           name,
-          act("\u2191", "Move up", i === 0, () => moveList(localStorage, list, -1)),
-          act("\u2193", "Move down", i === lists.length - 1, () => moveList(localStorage, list, 1)),
+          act("\u2191", "Move up", i === 0, () => moveList(localStorage, list, -1), -1),
+          act("\u2193", "Move down", i === lists.length - 1, () => moveList(localStorage, list, 1), 1),
           act("Remove", "Remove", list.url === OBSERVATION_LIST.url, () => removeList(localStorage, list))
         );
         return row;
       }));
+      if (!keep) return;
+      const moved = rows.children[keep.row];
+      const arrows = (
+        /** @type {HTMLButtonElement[]} */
+        [...moved.querySelectorAll('button[aria-label^="Move"]')]
+      );
+      const same = arrows.find((button) => button.getAttribute("aria-label") === keep.title);
+      const wanted = same && !same.disabled ? same : arrows.find((button) => !button.disabled);
+      setTimeout(() => wanted?.focus(), 0);
     };
     const newName = element("input", { type: "text", className: "lm-lt-input", id: "lm-list-tools-new-name", placeholder: "Name" });
     newName.setAttribute("aria-label", "New list name");
@@ -7728,6 +7752,9 @@ ${stack}`;
       show(menu.hidden);
       if (event.detail === 0 && !menu.hidden) menuItems(menu)[0]?.focus();
     });
+    window.addEventListener("storage", (event) => {
+      if (event.storageArea === localStorage && (event.key === null || event.key === DEFAULT_KEY || event.key === RANDOMS_KEY)) relabelMain();
+    });
     menu.addEventListener("keydown", (event) => moveFocus2(event, menu));
     menu.addEventListener("lm-close", () => show(false));
     document.addEventListener("keydown", (event) => {
@@ -7765,12 +7792,8 @@ ${stack}`;
   function openedPuzzle() {
     if (!location.pathname.endsWith(`${PORTAL}${PUZZLE_PAGE}`)) return null;
     const id = new URLSearchParams(location.search).get("id");
-    let opened2 = null;
-    try {
-      opened2 = JSON.parse(sessionStorage.getItem(OPENED_KEY) || "null");
-    } catch {
-    }
-    return id && opened2 && opened2.id === id ? { opened: opened2, id } : null;
+    const url = id && openedIn(sessionStorage)[id];
+    return id && typeof url === "string" ? { opened: { url, id }, id } : null;
   }
   function addSearchRandom() {
     const url = searchOnPage();
@@ -7797,10 +7820,13 @@ ${stack}`;
   var MAX_BUSY_IN_A_ROW = 3;
   var BusyError = class extends Error {
   };
+  var FAR_RANK = 1e9;
+  var turnOf = (entry) => entry.rank + (entry.near && !entry.near() ? FAR_RANK : 0);
   function takeNext(waiting) {
+    const turns = waiting.map(turnOf);
     let best = 0;
-    waiting.forEach((entry, i) => {
-      if (entry.rank < waiting[best].rank) best = i;
+    turns.forEach((turn, i) => {
+      if (turn < turns[best]) best = i;
     });
     return waiting.splice(best, 1)[0];
   }
@@ -7952,8 +7978,8 @@ ${stack}`;
     if (!pending.has(key)) {
       const answer = make();
       pending.set(key, answer);
-      answer.catch((error) => {
-        if (error instanceof BusyError) pending.delete(key);
+      answer.catch(() => {
+        pending.delete(key);
       });
     }
     return pending.get(key);
@@ -8024,10 +8050,10 @@ ${stack}`;
     if (parent.style.overflow !== "hidden") parent.style.overflow = "auto";
     return preview;
   }
-  function sayBusy(link, preview) {
+  function sayRetry(link, preview, words) {
     const button = document.createElement("button");
     button.type = "button";
-    button.textContent = "Busy \u2013 retry";
+    button.textContent = words;
     button.title = "Try this picture again";
     button.style.cssText = "font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; text-decoration: underline;";
     button.onclick = () => showPreview(link, preview, { rank: CLICKED_RANK, clicked: true });
@@ -8045,11 +8071,9 @@ ${stack}`;
       }
       preview.img.src = await pictureFor(src, turn);
     } catch (error) {
-      if (error instanceof BusyError) sayBusy(link, preview);
-      else sayNoPreview(preview);
+      sayRetry(link, preview, error instanceof BusyError ? "Busy \u2013 retry" : "Failed \u2013 retry");
     }
   }
-  var FAR_RANK = 1e9;
   var CLICKED_RANK = -1;
   var seen = /* @__PURE__ */ new WeakSet();
   var linksSeen = 0;
@@ -8072,8 +8096,7 @@ ${stack}`;
       if (!isPuzzleLink(link)) continue;
       const preview = insertPreview(link);
       if (!preview) continue;
-      const rank = linksSeen++ + (isNearScreen(link) ? 0 : FAR_RANK);
-      showPreview(link, preview, { rank, clicked: false });
+      showPreview(link, preview, { rank: linksSeen++, clicked: false, near: () => isNearScreen(link) });
     }
   }
   function init2() {
@@ -11356,7 +11379,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
   }
 
   // src/puzzle-history/puzzle-history.js
-  var VERSION7 = "0.1.102";
+  var VERSION7 = "0.1.103";
   var SCRIPT_ID7 = "puzzle-history";
   var SCRIPT_NAME7 = "Puzzle History";
   var COPY_EVERY_MS = 6e4;
@@ -11984,18 +12007,18 @@ ${editor} .${prefix}divider { margin-left: 0; }
     const pickButton = (role, value, label, pressed, sample) => `<button type="button" class="${CLASS_PREFIX7}pick" data-role="${role}" data-value="${value}" aria-label="${escapeHtml(label)}" aria-pressed="${pressed}">${sample}<span class="${CLASS_PREFIX7}pick-label">${escapeHtml(label)}</span></button>`;
     const row = (title, note, buttons, after = "") => `<div class="${CLASS_PREFIX7}section-title">${title}<span class="${CLASS_PREFIX7}pick-note">${note}</span></div><div class="${CLASS_PREFIX7}pick-row">${buttons.join("")}</div>${after}`;
     const halo = (name) => `<span class="${CLASS_PREFIX7}sample" data-cell style="background:${HALO_CELL_COLOR};color:${escapeHtml(textColor)};font-size:20px;text-shadow:${escapeHtml(haloShadow(name, PAGE_BACKGROUND))}">A</span>`;
-    const boxed = (fill, framed) => `<span class="${CLASS_PREFIX7}sample" style="color:${escapeHtml(textColor)};font-size:18px"><span style="${SAMPLE_BOX_STYLE};background:${escapeHtml(fill)};box-shadow:${frameShadow(framed)}">A=B</span></span>`;
+    const boxed2 = (fill, framed) => `<span class="${CLASS_PREFIX7}sample" style="color:${escapeHtml(textColor)};font-size:18px"><span style="${SAMPLE_BOX_STYLE};background:${escapeHtml(fill)};box-shadow:${frameShadow(framed)}">A=B</span></span>`;
     const choice = boxChoice(box);
     const fillFor = (id) => id === BOX_CUSTOM ? custom : boxFill(id, textColor);
     return row("Halo round the letters", "for notes without a box", OUTLINES.map((name) => pickButton("outline-pick", name, OUTLINE_LABELS[name], outline === name, halo(name)))) + row(
       "Box color",
       "for notes with Background on",
-      [...Object.keys(BOX_PRESETS), BOX_CUSTOM].map((id) => pickButton("box-pick", id, BOX_PRESETS[id] ?? BOX_CUSTOM_LABEL, choice === id, boxed(fillFor(id), frame))),
+      [...Object.keys(BOX_PRESETS), BOX_CUSTOM].map((id) => pickButton("box-pick", id, BOX_PRESETS[id] ?? BOX_CUSTOM_LABEL, choice === id, boxed2(fillFor(id), frame))),
       choice === BOX_CUSTOM ? `<input type="color" class="${CLASS_PREFIX7}swatch" data-role="box-custom" value="${escapeHtml(custom)}" aria-label="Own box color" title="Own box color">` : ""
     ) + row(
       "Box border",
       "the line round a note with a box",
-      FRAME_CHOICES2.map(([value, label]) => pickButton("frame-pick", value, label, frame === (value === "on"), boxed(fillFor(choice), value === "on")))
+      FRAME_CHOICES2.map(([value, label]) => pickButton("frame-pick", value, label, frame === (value === "on"), boxed2(fillFor(choice), value === "on")))
     );
   }
   var TEXT_SIZE_PER_WIDTH = 2;
@@ -14942,7 +14965,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
 
   // src/ui-tweaks/board-css.js
   var HIDE_SELECT_CSS = `${BOTTOM_ROW} [data-control="select"] { display: none !important; }`;
-  var HALO_LAYER_ID2 = `${CLASS_PREFIX8}halo-layer`;
+  var HALO_LAYER_ID3 = `${CLASS_PREFIX8}halo-layer`;
   var HALO_CLASS2 = `${CLASS_PREFIX8}halo`;
   var HALO_TOP_CLASS = `${CLASS_PREFIX8}halo-top`;
   var HALO_CELL_GROUPS = ["cell-givens", "cell-values", "cell-candidates", "cell-pencilmarks"];
@@ -14958,7 +14981,7 @@ ${group} { opacity: ${strength / 100}; }`;
     if (!size) return false;
     const texts = [...HALO_CELL_GROUPS.map((id) => `#svgrenderer #${id} text`), ...HALO_MIXED_GROUPS.map((id) => `#svgrenderer #${id} text${SETTER_STROKE}`)];
     return `${texts.join(", ")} { stroke: none !important; }
-` + haloStrokeCss(`#${HALO_LAYER_ID2} > .${HALO_CLASS2}`, size, strength) + haloWeightCss(MARK_GROUPS2.flatMap((id) => [`#${HALO_LAYER_ID2} > .${HALO_CLASS2} > .${id} text`, `#${HALO_LAYER_ID2} > .${HALO_CLASS2} > .${id} tspan`]), size, weight);
+` + haloStrokeCss(`#${HALO_LAYER_ID3} > .${HALO_CLASS2}`, size, strength) + haloWeightCss(MARK_GROUPS2.flatMap((id) => [`#${HALO_LAYER_ID3} > .${HALO_CLASS2} > .${id} text`, `#${HALO_LAYER_ID3} > .${HALO_CLASS2} > .${id} tspan`]), size, weight);
   }
   var MARK_GROUPS2 = ["cell-candidates", "cell-pencilmarks"];
   var CENTER_INK = "var(--puzzle-candidate, #000)";
@@ -15024,38 +15047,100 @@ ${selectors.join(", ")} { stroke-width: ${size + weight}px !important; }` : "";
   // src/ui-tweaks/halo.js
   var PAINT_STYLES = ["display", "visibility", "opacity", "fill", "fill-opacity", "stroke", "stroke-width", "stroke-opacity", "stroke-linecap", "stroke-linejoin", "paint-order"];
   var SHAPE_STYLES = ["font-family", "font-size", "font-style", "font-weight", "font-variant", "letter-spacing", "text-transform", "text-anchor", "dominant-baseline", "transform", "transform-origin"];
+  var COVER_STYLES = ["x", "y", "width", "height", "rx", "ry", "cx", "cy", "r", "d", "transform", "transform-origin", "translate", "rotate", "scale"];
   var partsOf = (element3) => [element3, ...element3.querySelectorAll("*")];
-  function copyText(text, copiedOver) {
+  function stylesOf(element3, names) {
+    const computed = window.getComputedStyle(element3);
+    return names.map((name) => computed.getPropertyValue(name));
+  }
+  var madeWith = /* @__PURE__ */ new Map();
+  var kindOf2 = (part, group) => part === group ? "" : `${kindOf2(
+    /** @type {Element} */
+    part.parentElement,
+    group
+  )}<${part.tagName}${[...part.attributes].map(({ name, value }) => name === "x" || name === "y" ? "" : ` ${name}="${value}"`).join("")}>`;
+  var isShown = (text) => text.getClientRects().length > 0;
+  function createReading() {
+    const read = /* @__PURE__ */ new Map();
+    const reading = {
+      restyled: false,
+      /**
+       * @template T
+       * @param {Element} group
+       * @param {string} kind
+       * @param {() => T} readLook
+       * @returns {T}
+       */
+      note(group, kind, readLook) {
+        const key = `${group.id} ${kind}`;
+        if (read.has(key)) return read.get(key);
+        const look = readLook();
+        read.set(key, look);
+        const made = madeWith.get(group.id) ?? /* @__PURE__ */ new Map();
+        madeWith.set(group.id, made);
+        const now = JSON.stringify(look);
+        if (!made.has(kind)) made.set(kind, now);
+        else if (made.get(kind) !== now) reading.restyled = true;
+        return look;
+      },
+      /** @param {Element} group */
+      opacity: (group) => reading.note(group, "opacity", () => window.getComputedStyle(group).opacity),
+      /**
+       * The looks of a text's parts, or null for one that is not shown, which gets no copy.
+       * @param {Element} group
+       * @param {Element} text
+       * @returns {PartLook[] | null}
+       */
+      text(group, text) {
+        const shown = isShown(text);
+        reading.note(group, `${kindOf2(text, group)} shown`, () => shown);
+        return shown ? partsOf(text).map((part) => reading.note(group, kindOf2(part, group), () => ({ paint: stylesOf(part, PAINT_STYLES), shape: stylesOf(part, SHAPE_STYLES) }))) : null;
+      },
+      /**
+       * The shapes of a mixed group that can hide a text under them.
+       * @param {Element} group
+       */
+      opaqueShapes(group) {
+        const shapes = (
+          /** @type {SVGGeometryElement[]} */
+          [...group.querySelectorAll(MIXED_SHAPE_SELECTOR)]
+        );
+        const looks = reading.note(group, "shapes", () => shapes.map((shape) => {
+          const { fill, fillOpacity, opacity } = window.getComputedStyle(shape);
+          const opaque = fill !== "none" && !fill.startsWith("rgba") && Number(fillOpacity) === 1 && Number(opacity) === 1 && isShown(shape);
+          return opaque ? stylesOf(shape, COVER_STYLES) : null;
+        }));
+        return shapes.filter((_, i) => looks[i]);
+      }
+    };
+    return reading;
+  }
+  function copyText(text, looks, copiedOver) {
     const under = (
       /** @type {Element} */
       text.cloneNode(true)
     );
-    const from = partsOf(text);
-    const shape = [];
     for (const [i, part] of partsOf(under).entries()) {
-      const computed = window.getComputedStyle(from[i]);
       part.removeAttribute("id");
-      for (const name of PAINT_STYLES) part.style.setProperty(name, computed.getPropertyValue(name));
-      shape.push(SHAPE_STYLES.map((name) => computed.getPropertyValue(name)));
+      for (const [at, name] of PAINT_STYLES.entries()) part.style.setProperty(name, looks[i].paint[at]);
     }
     return { under, over: copiedOver ? (
       /** @type {Element} */
       under.cloneNode(true)
-    ) : void 0, shape };
+    ) : void 0, markup: text.outerHTML, looks };
+  }
+  function readMisses(copy, looks) {
+    for (const [i, part] of partsOf(copy).entries()) {
+      const { shape } = looks[i];
+      looks[i].misses ??= stylesOf(part, SHAPE_STYLES).flatMap((value, at) => value === shape[at] ? [] : [[SHAPE_STYLES[at], shape[at]]]);
+    }
   }
   function fitCopies(made) {
-    const misses = [];
-    for (const { under, over, shape } of made) {
-      const overParts = over ? partsOf(over) : [];
-      for (const [i, part] of partsOf(under).entries()) {
-        const computed = window.getComputedStyle(part);
-        for (const [at, name] of SHAPE_STYLES.entries()) {
-          if (computed.getPropertyValue(name) !== shape[i][at]) misses.push({ parts: [part, overParts[i]], name, value: shape[i][at] });
-        }
+    for (const { under, looks } of made) readMisses(under, looks);
+    for (const { under, over, looks } of made) {
+      for (const copy of over ? [under, over] : [under]) {
+        for (const [i, part] of partsOf(copy).entries()) for (const [name, value] of looks[i].misses ?? []) part.style.setProperty(name, value, "important");
       }
-    }
-    for (const { parts, name, value } of misses) {
-      for (const part of parts) if (part) part.style.setProperty(name, value, "important");
     }
   }
   function childGroup(parent, cls) {
@@ -15065,17 +15150,20 @@ ${selectors.join(", ")} { stroke-width: ${size + weight}px !important; }` : "";
     made.setAttribute("class", cls);
     return made;
   }
-  var opaqueShapes = () => (
-    /** @type {SVGGeometryElement[]} */
-    [...document.querySelectorAll(HALO_MIXED_GROUPS.map((id) => `#svgrenderer #${id} ${MIXED_SHAPE_SELECTOR}`).join(", "))].filter((shape) => {
-      const { fill, fillOpacity, opacity } = window.getComputedStyle(shape);
-      return fill !== "none" && !fill.startsWith("rgba") && Number(fillOpacity) === 1 && Number(opacity) === 1;
-    })
-  );
+  function boxed(shape) {
+    const { left, top, right, bottom } = shape.getBoundingClientRect();
+    return { shape, left, top, right, bottom };
+  }
+  var BOX_SLACK_PX = 1;
   function isCovered(text, shapes) {
+    const onScreen = text.getBoundingClientRect();
+    const x = onScreen.left + onScreen.width / 2;
+    const y = onScreen.top + onScreen.height / 2;
+    const near = shapes.filter(({ left, top, right, bottom }) => x >= left - BOX_SLACK_PX && x <= right + BOX_SLACK_PX && y >= top - BOX_SLACK_PX && y <= bottom + BOX_SLACK_PX);
+    if (near.length === 0) return false;
     const box = text.getBBox();
     const middle = new window.DOMPoint(box.x + box.width / 2, box.y + box.height / 2).matrixTransform(text.getCTM() ?? void 0);
-    return shapes.some((shape) => Boolean(text.compareDocumentPosition(shape) & window.Node.DOCUMENT_POSITION_FOLLOWING) && shape.isPointInFill(middle.matrixTransform(shape.getCTM()?.inverse())));
+    return near.some(({ shape }) => Boolean(text.compareDocumentPosition(shape) & window.Node.DOCUMENT_POSITION_FOLLOWING) && shape.isPointInFill(middle.matrixTransform(shape.getCTM()?.inverse())));
   }
   function hideAs(copies, source, opacity) {
     for (const name of ["mask", "clip-path"]) {
@@ -15091,14 +15179,6 @@ ${selectors.join(", ")} { stroke-width: ${size + weight}px !important; }` : "";
     /** @returns {[string, null]} */
     (id) => [id, null]
   ));
-  function readCopy2(text, shapes, copiedOver) {
-    const shown = text.getClientRects().length > 0 && !(shapes && isCovered(
-      /** @type {SVGGraphicsElement} */
-      text,
-      shapes
-    ));
-    return shown ? copyText(text, copiedOver) : null;
-  }
   function dropCopies(entries, text) {
     entries.get(text)?.under.remove();
     entries.get(text)?.over?.remove();
@@ -15111,28 +15191,39 @@ ${selectors.join(", ")} { stroke-width: ${size + weight}px !important; }` : "";
     if (!givens) throw new Error("#cell-givens is missing from the board");
     const marks = board.querySelector("#cell-pencilmarks");
     if (!marks) throw new Error("#cell-pencilmarks is missing from the board");
-    let layer = document.getElementById(HALO_LAYER_ID2);
+    let layer = document.getElementById(HALO_LAYER_ID3);
     const rebuilt = !layer || layer.nextElementSibling !== marks;
     if (rebuilt) plan = wholeBoard();
-    const shapes = [...plan].some(([id, only]) => HALO_MIXED_GROUPS.includes(id) && (!only || only.size > 0)) ? opaqueShapes() : void 0;
+    for (const [id, only] of plan) if (!only) madeWith.delete(id);
+    const reading = createReading();
+    const shapes = [...plan].some(([id, only]) => HALO_MIXED_GROUPS.includes(id) && (!only || only.size > 0)) ? [...board.querySelectorAll(HALO_MIXED_GROUPS.map((id) => `#${id}`).join(", "))].flatMap((group) => reading.opaqueShapes(group)).map(boxed) : [];
     const reads = [];
     for (const [id, only] of plan) {
       const source = board.querySelector(`#${id}`);
       if (!source) continue;
-      const mixed = HALO_MIXED_GROUPS.includes(id);
       const texts = only ? [...only].filter((text) => source.contains(text)) : [...source.querySelectorAll("text")];
       const gone = only ? [...only].filter((text) => !texts.includes(text)) : [];
+      const mixed = HALO_MIXED_GROUPS.includes(id);
       const copiedOver = HALO_UNDER_GROUPS.includes(id);
-      reads.push({ id, source, copiedOver, gone, whole: !only, opacity: window.getComputedStyle(source).opacity, copies: texts.map(
-        /** @returns {[Element, ShapedCopy | null]} */
-        (text) => [text, readCopy2(text, mixed ? shapes : void 0, copiedOver)]
-      ) });
+      const kept = only && !mixed ? haloCopies.get(id) : void 0;
+      const copies = [];
+      for (const text of texts) {
+        const looks = reading.text(source, text);
+        if (kept?.get(text)?.markup === text.outerHTML) continue;
+        copies.push([text, looks && !(mixed && isCovered(
+          /** @type {SVGGraphicsElement} */
+          text,
+          shapes
+        )) ? copyText(text, looks, copiedOver) : null]);
+      }
+      reads.push({ id, source, copiedOver, gone, whole: !only, opacity: reading.opacity(source), copies });
     }
+    if (reading.restyled) return drawHaloCopies(wholeBoard());
     if (rebuilt) {
       layer?.remove();
       haloCopies.clear();
       layer = document.createElementNS(SVG_NS3, "g");
-      layer.id = HALO_LAYER_ID2;
+      layer.id = HALO_LAYER_ID3;
       layer.setAttribute("pointer-events", "none");
       marks.before(layer);
     }
@@ -15153,7 +15244,7 @@ ${selectors.join(", ")} { stroke-width: ${size + weight}px !important; }` : "";
       const over = copiedOver ? childGroup(top, id) : void 0;
       if (whole) {
         const entries = /* @__PURE__ */ new Map();
-        for (const [text, copy] of copies) if (copy) entries.set(text, { under: copy.under, over: copy.over });
+        for (const [text, copy] of copies) if (copy) entries.set(text, copy);
         under.replaceChildren(...[...entries.values()].map((entry) => entry.under));
         over?.replaceChildren(...[...entries.values()].map((entry) => (
           /** @type {Element} */
@@ -15164,13 +15255,12 @@ ${selectors.join(", ")} { stroke-width: ${size + weight}px !important; }` : "";
         const entries = haloCopies.get(id) ?? /* @__PURE__ */ new Map();
         haloCopies.set(id, entries);
         for (const text of gone) dropCopies(entries, text);
-        for (const [text, copy] of [...copies].reverse()) {
+        for (const [text, entry] of [...copies].reverse()) {
           const old = entries.get(text);
-          if (!copy) {
+          if (!entry) {
             dropCopies(entries, text);
             continue;
           }
-          const entry = { under: copy.under, over: copy.over };
           if (old) {
             old.under.replaceWith(entry.under);
             if (old.over && entry.over) old.over.replaceWith(entry.over);
@@ -15207,10 +15297,35 @@ ${selectors.join(", ")} { stroke-width: ${size + weight}px !important; }` : "";
     }
     return {
       /** @param {Node} node */
+      wasThere: (node) => wasIn.get(node) === true,
+      /** @param {Node} node */
       passingStyle: (node) => node instanceof window.Element && node.matches("style, link") && !node.isConnected && wasIn.get(node) === false,
       /** @param {MutationRecord} record */
       rootPutBack: ({ type, target, attributeName }) => type === "attributes" && target === watchedBoard && rootBefore.get(attributeName) === watchedBoard?.getAttribute(String(attributeName))
     };
+  }
+  function putCopiesClassesBack(records) {
+    for (const { attributeName, target, oldValue } of records) {
+      if (attributeName === "class" && oldValue !== null && target instanceof window.Element && target.closest(`#${HALO_LAYER_ID3}`)) target.setAttribute("class", oldValue);
+    }
+  }
+  function isRestyled() {
+    const reading = createReading();
+    for (const id of HALO_GROUPS) {
+      const group = document.querySelector(`#svgrenderer #${id}`);
+      if (!group) continue;
+      reading.opacity(group);
+      if (HALO_MIXED_GROUPS.includes(id)) reading.opaqueShapes(group);
+      for (const text of group.querySelectorAll("text")) {
+        const looks = reading.text(group, text);
+        if (reading.restyled) return true;
+        const entry = haloCopies.get(id)?.get(text);
+        if (!looks || looks.every(({ misses }) => misses) || entry?.markup !== text.outerHTML) continue;
+        readMisses(entry.under, looks);
+        if (looks.some(({ misses }) => misses?.length)) return true;
+      }
+    }
+    return reading.restyled;
   }
   function haloPlanOf(records) {
     const plan = /* @__PURE__ */ new Map();
@@ -15221,12 +15336,17 @@ ${selectors.join(", ")} { stroke-width: ${size + weight}px !important; }` : "";
       if (!plan.has(id)) plan.set(id, /* @__PURE__ */ new Set());
       if (text) plan.get(id).add(text);
     };
-    const { passingStyle, rootPutBack } = pictureWork(records);
+    let styled = false;
+    const { wasThere, passingStyle, rootPutBack } = pictureWork(records);
     for (const record of records) {
       if (rootPutBack(record)) continue;
       const { type, target, addedNodes, removedNodes } = record;
       const element3 = target instanceof window.Element ? target : target.parentElement;
-      if (!element3 || element3.closest(`#${HALO_LAYER_ID2}`) || element3.closest(OWN_STYLE)) continue;
+      if (element3?.closest(`#${HALO_LAYER_ID3}`)) {
+        if ([...removedNodes].some(wasThere)) return wholeBoard();
+        continue;
+      }
+      if (!element3 || element3.closest(OWN_STYLE)) continue;
       const changed = [...addedNodes, ...removedNodes].filter((node) => !(node instanceof window.Element && node.matches(OWN_STYLE)) && !passingStyle(node));
       if (type === "childList" && changed.length === 0) continue;
       const group = element3.closest(HALO_GROUP_SELECTOR);
@@ -15243,10 +15363,13 @@ ${selectors.join(", ")} { stroke-width: ${size + weight}px !important; }` : "";
           }
           touch(group.id);
         }
-      } else if (element3.id === "svgrenderer" && (type !== "childList" || changed.some(holdsHaloGroup)) || element3.closest("head") || type !== "childList" && (element3 === document.body || element3 === document.documentElement) || changed.some((node) => node instanceof window.Element && (node.id === "svgrenderer" || node.querySelector("#svgrenderer") || node.matches("style, link")))) {
+      } else if (changed.some((node) => element3.id === "svgrenderer" && holdsHaloGroup(node) || node instanceof window.Element && (node.id === "svgrenderer" || node.querySelector("#svgrenderer")))) {
         return wholeBoard();
+      } else if (element3.closest("head") || type !== "childList" && (element3.id === "svgrenderer" || element3 === document.body || element3 === document.documentElement) || changed.some((node) => node instanceof window.Element && node.matches("style, link"))) {
+        styled = true;
       }
     }
+    if (styled && isRestyled()) return wholeBoard();
     return plan;
   }
   var haloWatches = [];
@@ -15259,10 +15382,13 @@ ${selectors.join(", ")} { stroke-width: ${size + weight}px !important; }` : "";
   function watchHaloCopies(on, digitHalo) {
     stopHaloWatches();
     haloCopies.clear();
-    document.getElementById(HALO_LAYER_ID2)?.remove();
+    madeWith.clear();
+    document.getElementById(HALO_LAYER_ID3)?.remove();
     if (!on) return;
     const keepInStep = (records) => digitHalo.run(() => {
-      const plan = haloPlanOf([...records, ...haloWatches.flatMap((watch2) => watch2.takeRecords())]);
+      const all = [...records, ...haloWatches.flatMap((watch2) => watch2.takeRecords())];
+      putCopiesClassesBack(all);
+      const plan = haloPlanOf(all);
       if (plan.size > 0) drawHaloCopies(plan);
       watchBoard();
       for (const watch2 of haloWatches) watch2.takeRecords();
@@ -15364,7 +15490,7 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS2}`, halo, options[HALO_STRENGTH])}${halo
     `#${DIALOG_ID6} [data-color-page] { font: inherit; min-height: ${MIN_TARGET_PX}px; margin: 4px 8px 4px 0; padding: 4px 12px; }`,
     `#${DIALOG_ID6} [data-color-page]:disabled { opacity: 0.5; }`,
     // The notice bars sit at the foot of the page, where this dialog's buttons reach on a laptop's height, so they go to the top while it is open.
-    `body:has(#${DIALOG_ID6}) #${NOTICE_HOST_ID} { top: 8px !important; bottom: auto !important; }`
+    `${hostWithDialog(`#${DIALOG_ID6}`)} { top: 8px !important; bottom: auto !important; }`
   ].join("\n");
   var optionRow = (option) => switchRow(CLASS_PREFIX8, option);
   var sliderRow = (name, label, hint2) => rangeRow(CLASS_PREFIX8, { name, label, hint: hint2, range: SIZE_RANGES[name], star: SLOW_OPTIONS.includes(name) });
@@ -15463,7 +15589,7 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS2}`, halo, options[HALO_STRENGTH])}${halo
       for (const name of SIZE_NAMES) shown[name] = draft[name];
       writeBoardStyle(shown);
       const copiesWanted = Boolean(shown[MARK_HALO]) && !digitHalo.off;
-      if (copiesWanted === (document.getElementById(HALO_LAYER_ID2) !== null)) return;
+      if (copiesWanted === (document.getElementById(HALO_LAYER_ID3) !== null)) return;
       watchHaloCopies(copiesWanted, digitHalo);
     }
     function applyOptions(next) {
@@ -15625,7 +15751,7 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS2}`, halo, options[HALO_STRENGTH])}${halo
       const current = buttons.findIndex((candidate) => candidate.id === `control-${Framework.app.tool}`);
       const button = buttons[steppedIndex(current, buttons.length, steps)];
       const { left, top, width, height } = button.getBoundingClientRect();
-      button.dispatchEvent(new window.MouseEvent("mousedown", { bubbles: true, cancelable: true, view: window, clientX: left + width / 2, clientY: top + height / 2 }));
+      button.dispatchEvent(new window.MouseEvent("mousedown", { bubbles: true, cancelable: true, clientX: left + width / 2, clientY: top + height / 2 }));
     }
     function scrollsUnder(target, boundary) {
       for (let element3 = target; element3 && element3 !== boundary; element3 = element3.parentElement) {
@@ -15652,7 +15778,7 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS2}`, halo, options[HALO_STRENGTH])}${halo
           event.preventDefault();
           event.stopPropagation();
           const { clientX, clientY, deltaMode } = event;
-          document.querySelector(BOARD_SELECTOR).dispatchEvent(new window.WheelEvent("wheel", { bubbles: true, cancelable: true, view: window, clientX, clientY, deltaMode, deltaY: delta }));
+          document.querySelector(BOARD_SELECTOR).dispatchEvent(new window.WheelEvent("wheel", { bubbles: true, cancelable: true, clientX, clientY, deltaMode, deltaY: delta }));
           return;
         }
         event.preventDefault();
@@ -15686,7 +15812,7 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS2}`, halo, options[HALO_STRENGTH])}${halo
   }
 
   // src/ui-tweaks/ui-tweaks.js
-  var VERSION9 = "0.1.198";
+  var VERSION9 = "0.1.201";
   var pageSkips4 = {};
   var FEATURES9 = {
     saved: { label: "saved options", needs: { "Framework.getData": "function" } },
@@ -15834,7 +15960,7 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS2}`, halo, options[HALO_STRENGTH])}${halo
     if (hostname.endsWith(".github.io") && pathname.startsWith("/penpa-edit/")) return "penpa";
     return null;
   }
-  var PREVIEW_EXCLUDED = [/^\/Raetselportal\/Raetsel\//, /^\/Raetselportal\/Statistik\/uebersicht\.php/];
+  var PREVIEW_EXCLUDED = [/^\/Raetselportal\/Raetsel\//, /^\/Raetselportal\/Statistik\/uebersicht\.php/, /^\/Raetselportal\/Eigene\/kommentare\.php/];
   var PARTS = [
     { id: "adjustable-grid-labels", name: "Adjustable Grid Labels", sites: ["sudokupad"], entry: "adjustablegridlabels" },
     // Auto Color Cells keeps the id it had before its rename.
@@ -15856,7 +15982,7 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS2}`, halo, options[HALO_STRENGTH])}${halo
   }
 
   // src/puzzle-megapack/puzzle-megapack.js
-  var MEGAPACK_VERSION = "0.1.65";
+  var MEGAPACK_VERSION = "0.1.72";
   var MEGAPACK_NAME = "ChinStrap's Puzzle Megapack";
   var MEGAPACK_ID = "puzzle-megapack";
   setMegapack({ script: MEGAPACK_ID, name: MEGAPACK_NAME, version: MEGAPACK_VERSION });

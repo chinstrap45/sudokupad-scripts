@@ -34,7 +34,7 @@ Browse them with pictures at <https://chinstrap45.github.io/sudokupad-scripts/>.
 
 Logic Masters Puzzle Preview's first version is by juggler, published here with their permission. Each of its pictures has its space
 from the start, so the list never grows or jumps while pictures load. When the site answers that it is busy, the rows still to load say
-they are waiting, and a click on a **Busy – retry** label tries that picture again.
+they are waiting, and a click on a **Busy – retry** label tries that picture again. A picture that failed (a dropped connection, a timeout or a server error) says **Failed – retry** and a click tries it again; **No preview** means the puzzle has no picture, or its picture will not open.
 
 ## Settings
 
@@ -165,7 +165,7 @@ Its settings dialog says when Test Large Puzzle UI is off, and holds the Speed f
 - A corner button on every Logic Masters [portal](https://logic-masters.de/Raetselportal/) page opens a random puzzle you have not solved from your default list, and the ▾ beside it opens the menu of your lists. Picking a list there opens a puzzle from it and makes it the default; your observation list is there from the start.
 - To add a search of your own, choose **+ Add this search** in the menu on its page. **Manage lists...** renames, reorders and removes lists, and adds one from a pasted permanent link. Opened from the keyboard, the menu takes the focus: ↑ and ↓ move between its items and Escape closes it.
 - Beside a search's permanent link, **Random from this search** picks from it without saving it.
-- On a puzzle it opened, **Next** picks again and **Ignore** puts the puzzle on the site's Ignore list first.
+- On a puzzle it opened, **Next** picks again and **Ignore** puts the puzzle on the site's Ignore list first. Both are still there when you come back to that puzzle with the browser's Back button, and **Next** says "This is the only one left" and stays when no other puzzle is left. The Random button's name follows a default list changed in another tab.
 - On your observation list, a separate **Unobserve all solveds** button takes every solved puzzle off the list, after asking, one request every two seconds.
 
 ## License
