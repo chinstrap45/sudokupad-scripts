@@ -424,7 +424,8 @@ describe('the first picture', { concurrency: false }, () => {
       assert.equal(await settle(() => mapShown(p), false), false)
       await p.waitForTimeout(1800)
       await countDraws(p)
-      await p.mouse.move(...await boardMiddle(p))
+      const [x, y] = await boardMiddle(p)
+      await p.mouse.move(x, y)
       await p.mouse.wheel(0, -100) // one notch opens the map
       await p.waitForTimeout(REDRAW_WAIT_MS * 0.6)
       await p.evaluate(() => { const lp = Framework.features.largepuzzle; lp.panPos = [lp.panPos[0] + 20, lp.panPos[1] + 10]; lp.updateTransform() })
