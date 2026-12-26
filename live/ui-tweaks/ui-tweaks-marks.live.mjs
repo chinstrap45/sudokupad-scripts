@@ -2,7 +2,7 @@
 import { after, afterEach, before, beforeEach, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { UI_TWEAKS_DIALOG } from '../scripts.mjs'
-import { closeDialogWith, openScriptDialog, closeDialogsAFailedCaseOpens } from '../settings.mjs'
+import { closeDialogWith, dialogButton, openScriptDialog, closeDialogsAFailedCaseOpens } from '../settings.mjs'
 import { chromiumOnly, addScripts, openWith, reloadWith, IS_FIREFOX, useBrowser } from '../session.mjs'
 import { installShapeBox } from '../shape-box.mjs'
 import { answerTagManager, puzzleData, puzzleIdFor } from '../puzzles.mjs'
@@ -360,8 +360,8 @@ const FOGGED = puzzleData({
 })
 const COVERED = puzzleData({
   id: 'ui-tweaks-halo-covered',
-  underlays: [{ center: [2.5, 2.5], width: 0.5, height: 0.5, backgroundColor: '#cccccc', borderColor: '#cccccc', text: 'U', fontSize: 16, color: '#000000' }],
-  overlays: [{ center: [2.5, 2.5], width: 0.9, height: 0.9, backgroundColor: '#ffffffff', borderColor: '#000000', borderThickness: 1 }]
+  underlays: [[2.5, 'U'], [5.5, 'T']].map(([at, text]) => ({ center: [at, at], width: 0.5, height: 0.5, backgroundColor: '#cccccc', borderColor: '#cccccc', text, fontSize: 16, color: '#000000' })),
+  overlays: [[2.5, '#ffffffff'], [5.5, '#ffffff40']].map(([at, backgroundColor]) => ({ center: [at, at], width: 0.9, height: 0.9, backgroundColor, borderColor: '#000000', borderThickness: 1 }))
 })
 
 // Underlay texts, all drawn before the overlays: C and D under a long bar turned 45 degrees, off its middle; N in the bar's box on the page but clear of its outline;
@@ -407,11 +407,12 @@ describe('Halo size on puzzles that hide text', { concurrency: false }, () => {
     await context.close()
   })
 
-  it('an underlay\'s text under an opaque overlay gets no copy', async () => {
+  it('an underlay\'s text under an opaque overlay gets no copy, and one under a see-through overlay does', async () => {
     const { context, p, errors } = await openBoard(COVERED)
-    assert.equal(await p.locator('#svgrenderer #underlay text').textContent(), 'U')
+    assert.deepEqual(await p.locator('#svgrenderer #underlay text').allTextContents(), ['U', 'T'])
     await choose(p, '8 px')
-    assert.deepEqual(await copied(p), [])
+    // One in the halo and one drawn again over it.
+    assert.deepEqual(await copied(p), ['T', 'T'])
     assert.deepEqual(errors, [])
     await context.close()
   })
@@ -454,7 +455,10 @@ describe('Halo size on puzzles that hide text', { concurrency: false }, () => {
     it(`a board with no layer of ${what} turns the digit halo off and keeps SudokuPad's outline`, async () => {
       const { context, p } = await openBoard()
       await p.evaluate((from) => { document.querySelector(`#svgrenderer #${from}`).id = 'renamed' }, id)
+      const stroke = () => p.evaluate(() => window.getComputedStyle(document.querySelector('#svgrenderer .cell-given')).stroke)
+      const outline = await stroke()
       await choose(p, '8 px')
+      assert.equal(await stroke(), outline)
       assert.equal(await p.locator('#ui-tweaks-halo-layer').count(), 0)
       assert.equal(await p.evaluate(() => window.getComputedStyle(document.querySelector('#svgrenderer .cell-given')).strokeWidth), OUTLINE_WIDTH)
       assert.match(await p.locator('[data-script="ui-tweaks"]').textContent(), /digit halo/)
@@ -1260,6 +1264,8 @@ describe('The sample board in Board text, with no reload between checks', { conc
     await p.waitForTimeout(300)
     assert.equal(await p.locator('#ui-tweaks-halo-layer text[data-kept]').count(), tagged.count, 'every copy is the same node after a sibling element joined the board')
     await p.evaluate(() => document.querySelector('#sibling-frame-test').remove())
+    await dialogButton(p, 'Restore defaults').click()
+    assert.deepEqual((await looks(p)).sample, shown.sample, 'Restore defaults redraws the sample')
     await closeDialogWith(p, 'Cancel', DIALOG)
     assert.deepEqual((await looks(p)).board, before.board)
     assert.equal(await haloLook(p), null)

@@ -38,7 +38,10 @@ describe('the mouse wheel changes mode', { concurrency: false }, () => {
   before(async () => {
     ;({ context, p, errors } = await openWith(browser(), SCRIPTS))
     await p.setViewportSize(SMALL_WINDOW)
-    await p.evaluate(() => { Framework.setSetting('toolpen', true); Framework.setSetting('largepuzzle', true) })
+    // The pen's button, switched off and on, comes after Text Anywhere's in the page and before it on the screen.
+    await p.evaluate(() => { Framework.setSetting('toolpen', false); Framework.setSetting('largepuzzle', true) })
+    await p.locator('#control-pen').waitFor({ state: 'detached' })
+    await p.evaluate(() => Framework.setSetting('toolpen', true))
     await p.locator('#control-pen').waitFor({ state: 'visible' })
     await p.locator(TEXT_ANYWHERE_BUTTON).waitFor({ state: 'visible' })
     await p.evaluate((name) => Framework.addToolButton({ name: name.replace('control-', ''), title: 'replay', content: '<div class="icon">R</div>', onClick () {} }), NON_TOOL)
@@ -72,9 +75,10 @@ describe('the mouse wheel changes mode', { concurrency: false }, () => {
   })
 
   it('a plain wheel over the board never zooms, even with Large Puzzle UI on', async () => {
-    const before = await tool(p)
-    await turn(p, '#board', 1)
-    assert.notEqual(await settle(() => tool(p), order[(order.indexOf(before) + 1) % order.length]), before, 'the wheel did step')
+    // Up, the way the wheel zooms in: at zoom 1 a turn down could not zoom.
+    const next = order.at(order.indexOf(await tool(p)) - 1)
+    await turn(p, '#board', -1)
+    assert.equal(await settle(() => tool(p), next), next, 'the wheel did step')
     assert.equal(await zoomLevel(p), 1)
   })
 
@@ -150,6 +154,24 @@ describe('the mouse wheel changes mode', { concurrency: false }, () => {
     // Nothing happens in 300 ms: a wait for a negative.
     await p.waitForTimeout(300)
     assert.equal(await tool(p), before)
+  })
+
+  it('Ctrl+wheel, the browser\'s own zoom, steps no mode', async () => {
+    const before = await tool(p)
+    await moveOver(p, '#board')
+    await p.keyboard.down('Control')
+    await p.mouse.wheel(0, NOTCH)
+    await p.keyboard.up('Control')
+    // Nothing happens in 300 ms: a wait for a negative.
+    await p.waitForTimeout(300)
+    assert.equal(await tool(p), before)
+  })
+
+  it('small turns, as a trackpad sends them, add up to one step', async () => {
+    const next = order[(order.indexOf(await tool(p)) + 1) % order.length]
+    await moveOver(p, '#board')
+    for (let i = 0; i < 4; i++) await p.mouse.wheel(0, NOTCH / 4)
+    assert.equal(await settle(() => tool(p), next), next)
   })
 
   it('Shift+wheel over the board zooms and changes no mode', async () => {

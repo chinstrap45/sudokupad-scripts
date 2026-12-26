@@ -3,7 +3,7 @@ import { after, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { clickCell, pickTool } from '../board.mjs'
 import { setInputValue } from '../input.mjs'
-import { closeDialogWith, dialogButton, openScriptDialog, closeDialogsAFailedCaseOpens } from '../settings.mjs'
+import { STATUS, closeDialogWith, dialogButton, openScriptDialog, closeDialogsAFailedCaseOpens, savedValue } from '../settings.mjs'
 import { settle } from '../settle.mjs'
 import { addScripts, openWith, reloadWith, useBrowser } from '../session.mjs'
 import { UI_TWEAKS_DIALOG as DIALOG } from '../scripts.mjs'
@@ -136,6 +136,7 @@ describe('UI Tweaks: color pages', { concurrency: false }, () => {
     assert.equal(await add(p).isDisabled(), true)
     await closeDialogWith(p, 'Save', DIALOG)
     assert.equal(await pageCount(p), 6)
+    assert.equal(await wanted(p, 'u1'), 'rgb(16, 32, 48)', 'the color picked on the first added page')
     await openDialog(p)
     for (let step = 0; step < 3; step++) await remove(p).click()
     assert.equal(await remove(p).isDisabled(), true)
@@ -203,6 +204,26 @@ describe('the color pages fail while the draft holds a new one', () => {
   before(async () => { ;({ context, p } = await openWith(browser(), [SCRIPT_FILE])) })
   after(async () => { await context.close() })
   closeDialogsAFailedCaseOpens(() => p)
+
+  it('a page that cannot be written takes the whole Save back: the options saved, shown and the pages are as before', async () => {
+    await openDialog(p)
+    await p.locator(`${DIALOG} input[data-option="hideSelect"]`).check()
+    await add(p).click()
+    await p.evaluate(() => {
+      const setData = Framework.setData
+      Framework.setData = function (key, value) {
+        if (key !== 'ToolColor_palette') return setData.call(this, key, value)
+        Framework.setData = setData
+        throw new Error('planted write failure')
+      }
+    })
+    await dialogButton(p, 'Save').click()
+    await p.locator(STATUS).filter({ hasText: 'Not saved: planted write failure' }).waitFor()
+    await closeDialogWith(p, 'Cancel', DIALOG)
+    assert.equal(await savedValue(p, 'UiTweaks_hideSelect'), null)
+    assert.equal(await p.locator('.controls-aux [data-control="select"]').isVisible(), true, 'the button is still in the row')
+    assert.equal(await pageCount(p), 3)
+  })
 
   it('Save says it did not save, and keeps the dialog open', async () => {
     await openDialog(p)
