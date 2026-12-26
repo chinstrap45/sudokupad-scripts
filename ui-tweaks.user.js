@@ -1565,7 +1565,7 @@ ${stack}`;
   var HIDE_SELECT_CSS = `${BOTTOM_ROW} [data-control="select"] { display: none !important; }`;
   var HALO_CLASS = `${CLASS_PREFIX}halo`;
   var HALO_TOP_CLASS = `${CLASS_PREFIX}halo-top`;
-  var HALO_CELL_GROUPS = ["cell-givens", "cell-values", "cell-candidates", "cell-pencilmarks"];
+  var HALO_CELL_GROUPS = ["cell-givens", "cell-values", ...HALO_GROUP_ORDER];
   var HALO_MIXED_GROUPS = ["underlay", "cages", "overlay"];
   var HALO_GROUPS = [...HALO_MIXED_GROUPS, ...HALO_CELL_GROUPS];
   var HALO_UNDER_GROUPS = [...HALO_MIXED_GROUPS, "cell-givens"];

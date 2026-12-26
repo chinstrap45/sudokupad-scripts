@@ -46,7 +46,7 @@ export async function open (data, { on = true, absent = false, atLoad = false, s
 // Seeded random play as one page script: corner and center marks, digits, clears, undo and redo, on the cells a solver can enter in.
 export const play = (p, { seed, steps, marks = 0.8 }) => p.evaluate(({ numbers, steps, marks }) => {
   let at = 0
-  const random = (n) => numbers[at++] % n
+  const random = (n) => { if (at >= numbers.length) throw new Error('the seeded numbers ran out'); return numbers[at++] % n }
   const { app } = Framework
   const empty = app.puzzle.cells.filter((c) => !c.given)
   for (let i = 0; i < steps; i++) {
@@ -199,6 +199,6 @@ export const HALO_STEPS = [
     } finally {
       await closeDialogWith(p, 'Save', UI_TWEAKS_DIALOG)
     }
-    await p.waitForTimeout(300)
+    await stable(() => p.evaluate(() => document.getElementById('ui-tweaks-halo-style')?.textContent))
   }]
 ]

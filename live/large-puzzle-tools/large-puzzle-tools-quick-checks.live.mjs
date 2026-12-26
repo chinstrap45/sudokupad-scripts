@@ -45,7 +45,7 @@ async function open (data, { on = true, expectedSkips, solution } = {}) {
 // after each the errors the per-action check gives, the finished test, and what the board shows. Same seed, same steps; the traces of two pages are compared.
 const play = (p, { seed, steps, setting }) => p.evaluate(({ numbers, steps, setting }) => {
   let at = 0
-  const random = (n) => numbers[at++] % n
+  const random = (n) => { if (at >= numbers.length) throw new Error('the seeded numbers ran out'); return numbers[at++] % n }
   const { app } = Framework
   const { puzzle } = app
   Framework.setSetting('conflictchecker', setting)
