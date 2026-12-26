@@ -1,4 +1,4 @@
-// Two tabs of one browser share the saved settings: what one tab changes stays when the other then changes something else.
+// Two tabs of one browser share the saved settings: a pick in one tab's menu keeps what the other tab saved. A Save in the dialog does not yet (#2101).
 import { after, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { BUTTON, EDITOR, MENU, openEditorOn, openMenuOn, openSession, PLANTED_PROFILES, pressTo, SAVED_MODE, savedModeOn, tools, typeProfileName } from './auto-color-cells-fixtures.mjs'

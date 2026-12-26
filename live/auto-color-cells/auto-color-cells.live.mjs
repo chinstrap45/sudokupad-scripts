@@ -179,6 +179,7 @@ describe('Auto Color Cells: injected after Start Puzzle', { concurrency: false }
 
     it('off: a cell that held its group color under another color before the press ends with its group color', async () => {
       await setMultiColor(true)
+      // The cell holds color 3 from the case above. Painting 3 takes it off, so 1, its group color, lies under 2 and the 3 painted last.
       for (const key of ['3', '1', '2', '3']) await paint(0, 0, key)
       assert.deepEqual(await settle(() => colorsAt(0, 0), ['1', '2', '3']), ['1', '2', '3'])
       await setMultiColor(false)

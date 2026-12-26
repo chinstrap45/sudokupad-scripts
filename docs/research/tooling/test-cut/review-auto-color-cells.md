@@ -173,7 +173,7 @@ remaining test that fails for the bug with the listed tests out. A name in front
 | P90 | a Restart leaves the givens uncolored | unit | 1 | unit: cell coloring: a restart colors the givens again | unit: cell coloring: a restart colors the givens again |
 | P91 | an Undo past the first move leaves the button On over bare givens | live | 3 | opening: takes the givens' colors off and reads Off when the Undos go back p... | opening: takes the givens' colors off and reads Off when the Undos go back p... |
 | P92 | the next puzzle opens with coloring off after that Undo | live | 2 | opening: never reads On over bare givens: the Undo that takes their colors t... | opening: never reads On over bare givens: the Undo that takes their colors t... |
-| P93 | a Redo after that Undo leaves the button Off | live | 3 | opening: takes the givens' colors off and reads Off when the Undos go back p... | opening: takes the givens' colors off and reads Off when the Undos go back p... |
+| P93 | a Redo after that Undo leaves the button Off | live | 3 | opening: takes the givens' colors off and reads Off when the Undos go back p... | opening: reads On again when a Redo brings the colors back after a Save clear... |
 | P94 | turning off leaves a deleted profile's colors an Undo brought back | live | 5 | undo: deleting profile 0 and pressing Save (#1545) and one Undo: the give... | undo: deleting profile 0 and pressing Save (#1545) and one Undo: the give... |
 | P95 | a new profile leaves a deleted profile's colors an Undo brought back | live | 3 | undo: deleting profile 0 and pressing Save (#1545), one Undo and picking ... | undo: deleting profile 0 and pressing Save (#1545), one Undo and picking ... |
 | P96 | changing a digit loses the cell's own colors | unit | 2 | unit: colorSteps clears a cell that loses a color and puts back the color... | unit: colorSteps clears a cell that loses a color and puts back the color... |
@@ -186,8 +186,8 @@ remaining test that fails for the bug with the listed tests out. A name in front
 | B537 | Undo of a press leaves the button as it was | live | 6 | undo: Off to On colors the board; one Undo uncolors it and the button fol... | undo: Off to On colors the board; one Undo uncolors it and the button fol... |
 | B755 | Undo of a pick leaves the new profile active | live | 1 | undo: the Undo of a press from On to Off brings back the profile the boar... | undo: the Undo of a press from On to Off brings back the profile the boar... |
 | B755b | Undo of a dialog Save leaves the saved groups in force | **nothing** | 0 |  | undo: the Undo of a Save puts back the saved groups the Save changed, and... |
-| B606 | Undo after a Restart does not bring back the board from before it with its own steps | live | 5 | undo: the first Undo after a Restart loads the board from before it, leav... | undo: the first Undo after a Restart loads the board from before it, leav... |
-| B606b | Undo after a Restart takes off the coloring instead of loading the board from before it | live | 6 | undo: the first Undo after a Restart loads the board from before it, leav... | undo: the first Undo after a Restart loads the board from before it, leav... |
+| B606 | Undo after a Restart does not bring back the board from before it with its own steps | live | 5 | undo: the first Undo after a Restart with Keep Time loads the board from before it, leav... | undo: the first Undo after a Restart loads the board from before it, leav... |
+| B606b | Undo after a Restart takes off the coloring instead of loading the board from before it | live | 6 | undo: the first Undo after a Restart with Keep Time loads the board from before it, leav... | undo: the first Undo after a Restart loads the board from before it, leav... |
 | B622 | the board an Undo loads from before a Restart is left uncolored | live | 5 | undo: every Undo leaves the button and the board agreeing, down to the Of... | undo: every Undo leaves the button and the board agreeing, down to the Of... |
 | B1032 | after Restart, Undo to the start and a reload the colors are back | live | 2 | undo: the replay holds as many groups as the undo stack after the first U... | undo: the replay holds as many groups as the undo stack after the first U... |
 | B1032b | a startup pass still waiting colors the board an Undo loads | unit | 1 | unit: a Restart before the first load ends the startup coloring wait, so ... | unit: a Restart before the first load ends the startup coloring wait, so ... |
@@ -249,7 +249,7 @@ and SudokuPad does nothing with the key.
 | P76 | an unreadable palette is not explained in the dialog | main, new: "with a palette page SudokuPad would not write..." |
 | B4 | with Multi-color off, a cell can lose its group color when coloring goes on | main, new: "off: a cell that held its group color under another color..." |
 | B755b | the Undo of a Save leaves the saved groups as the Save made them, though the board goes back | undo, new: "the Undo of a Save puts back the saved groups..." |
-| B1032c | the first Undo after a Keep Time Restart loses the kept time from the replay | undo: "the first Undo after a Restart loads the board..." now restarts with Keep Time, and "the replay holds as many groups..." also counts the wait |
+| B1032c | the first Undo after a Keep Time Restart loses the kept time from the replay | undo: "the first Undo after a Restart with Keep Time loads the board..." now restarts with Keep Time, and "the replay holds as many groups..." also counts the wait |
 | S6 | a paste of one setting puts the profiles back to the defaults | ../live/settings-copy-paste, new: "a pasted preload mark is saved..." |
 | S7 | a paste that holds no profiles throws away the unsaved edits | the same test |
 | S19 | a second paste puts back the profiles from before the first | the same test |
@@ -306,7 +306,6 @@ Text Anywhere's list lost 7 of 42 to a second reader, so each entry was held aga
 - **What a control goes back to:** I passed main:214 because main:238 clears another digit. That was wrong: a bug in the 0 key
   alone gets past main:238.
 
-The second reader's report is `auto-color-check.md`.
 
 ## Redundant unit tests
 
@@ -367,8 +366,7 @@ Not done here.
 | unit 1571 to 1615, `renderChips` (5 tests) | the groups, the look and the cells drawn |
 | unit 1956 to 2076, `createModeHistory` (7 tests) | the steps recorded, the moves and what each gives |
 | unit 2016 to 2040, `withCellProfile` (3 tests) | the profiles, the step and what is active |
-| unit 676 to 717, the old modes, if they stay | the saved shape and on or off |
-| opening 164, 130 | plain Restart, Restart with Keep Time |
+| unit 686 to 717, the old modes that stay | the saved shape and on or off |
 
 ## Breaks used as proof
 

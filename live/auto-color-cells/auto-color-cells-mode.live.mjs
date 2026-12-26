@@ -1,6 +1,6 @@
 import { after, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
-import { ARROW, AUTO_KEY, AUTO_STORAGE_KEY, BUTTON, buttonPoint, chipLookOn, coloredCountOn, DEFAULT_FILL, EDITOR, GIVEN_COUNT, givensColoredOn, labelOn, LOW_FIVE_HIGH, MENU, MODE_KEY, MODE_STORAGE_KEY, OLD_TICKS, savedModeOn, modeTo, ODD_EVEN, openSession, paletteColorOn, pressTo, PROFILES_KEY, SAVED_MODE, PLANTED_PROFILES, savedProfiles, watch, cellsStateOn, wrongColorCountOn, reloadSession, openEditorOn, openMenuOn } from './auto-color-cells-fixtures.mjs'
+import { ARROW, AUTO_KEY, AUTO_STORAGE_KEY, BUTTON, buttonPoint, chipLookOn, coloredCountOn, DEFAULT_FILL, EDITOR, GIVEN_COUNT, givensColoredOn, labelOn, LOW_FIVE_HIGH, MENU, MODE_KEY, MODE_STORAGE_KEY, OLD_DIGIT_TICKS, savedModeOn, modeTo, ODD_EVEN, openSession, paletteColorOn, pressTo, PROFILES_KEY, SAVED_MODE, PLANTED_PROFILES, savedProfiles, watch, cellsStateOn, wrongColorCountOn, reloadSession, openEditorOn, openMenuOn } from './auto-color-cells-fixtures.mjs'
 import { SWITCH_OFF, SWITCH_ON, switchOn, assertSwitchPlaced } from '../button-switch.mjs'
 import { MODES } from '../page.mjs'
 import { colorCell, restart, selectCell } from '../board.mjs'
@@ -370,7 +370,7 @@ describe('the Off chips under Dark Page (#1744)', () => {
 // `test/auto-color-cells.test.js` reads every older shape a mode was saved in; here the page starts On with none saved, and Off from one old shape.
 for (const [what, force, label, colored] of /** @type {[what: string, force: Record<string, unknown>, label: string, colored: number][]} */ ([
   ['nothing saved', {}, 'On', GIVEN_COUNT],
-  ['the ticks of Digit saved', { [MODE_STORAGE_KEY]: OLD_TICKS.Digit }, 'Off', 0]
+  ['the ticks of Digit saved', { [MODE_STORAGE_KEY]: OLD_DIGIT_TICKS }, 'Off', 0]
 ])) {
   describe(`the starting mode with ${what}, injected after Start Puzzle`, { concurrency: false }, () => {
     let context, p, errors

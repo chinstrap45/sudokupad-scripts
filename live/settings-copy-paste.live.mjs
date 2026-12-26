@@ -196,8 +196,8 @@ describe('auto-color-cells.user.js: a Paste replaces only the pasted settings in
     const rows = p.locator(`${editor} .cbd-profile`)
     await dialog.open(p)
     const before = await stored()
-    const renamed = { profiles: [{ name: 'Pasted', groups: [{ key: '7', digits: ['1'] }] }], active: 0 }
-    assert.equal(await paste(p, JSON.stringify({ ColorByDigit_profiles: renamed })), 'Pasted 1 setting.')
+    const other = { profiles: [{ name: 'Pasted', groups: [{ key: '7', digits: ['1'] }] }], active: 0 }
+    assert.equal(await paste(p, JSON.stringify({ ColorByDigit_profiles: other })), 'Pasted 1 setting.')
     const pasted = await stored()
     assert.notDeepEqual(pasted, before)
     await p.click(`${editor} button[data-act="new-profile"]`)

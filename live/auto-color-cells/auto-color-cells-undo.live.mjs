@@ -5,7 +5,7 @@ import { closeDialogWith, paste, closeDialogsAFailedCaseOpens, closeLeftoverDial
 import { setTimeout as sleep } from 'node:timers/promises'
 import { POLL_MS, settle } from '../settle.mjs'
 import * as textAnywhere from '../text-anywhere/text-anywhere-fixtures.mjs'
-import { finishNote, gridPoint, selectCell, undoDepth } from '../board.mjs'
+import { finishNote, gridPoint, restart, selectCell, undoDepth } from '../board.mjs'
 import { flushSave } from '../all-scripts.mjs'
 import { reloadWith, scriptSource, useBrowser } from '../session.mjs'
 
@@ -132,13 +132,13 @@ describe('The first Undo after a Restart', { concurrency: false }, () => {
   })
   after(async () => { await context.close() })
 
-  it('the first Undo after a Restart loads the board from before it, leaves the mode On and saves it, the givens colored', async () => {
+  it('the first Undo after a Restart with Keep Time loads the board from before it, leaves the mode On and saves it, the givens colored', async () => {
     await p.evaluate(() => { const a = Framework.app; a.deselect(); a.select(a.grid.getCell(0, 2)); a.act({ type: 'value', arg: '4' }); a.deselect() })
     await pressTo(p, 'On')
     assert.equal(await settle(async () => (await coloredCount()) > 0, true), true)
     givens = await givensColoredOn(p)
     assert.equal(givens > 0, true)
-    await p.evaluate(() => Framework.app.restartPuzzle(true))
+    await restart(p, { keepTime: true })
     assert.equal(await settle(() => givensColoredOn(p), givens), givens)
     assert.equal(await p.evaluate(() => Framework.app.preRestartSavedProgress !== undefined), true, 'SudokuPad kept the board from before the Restart')
     await undo()

@@ -674,9 +674,10 @@ test('upgrade: the reading order stays: a saved mode, then the old word, then au
   assert.deepEqual(startingMode(OFF, null, null, { hasProfilesOrGroups: true }), OFF)
 })
 
-test('upgrade: profiles saved with digit colors off (useDigitColors: false) and no mode saved start On', () => {
+test('upgrade: with profiles saved with digit colors off (useDigitColors: false), an old mode word still says on or off, and with none saved it starts On', () => {
   const store = (data) => ({ getData: (key) => data[key] ?? null })
   const profiles = { profiles: [{ name: 'A', groups }], active: 0, useDigitColors: false }
+  for (const [word, mode] of OLD_WORDS) assert.deepEqual(storedMode(store({ ColorByDigit_mode: word, ColorByDigit_profiles: profiles })), mode, word)
   assert.deepEqual(storedMode(store({ ColorByDigit_profiles: profiles })), ON)
 })
 

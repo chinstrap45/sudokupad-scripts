@@ -1,4 +1,4 @@
-// With no mode saved, a Save writes it beside the profiles, so a Save that fails has to take it away again.
+// A Save or a Paste that fails leaves everything as it was. With no mode saved, a Save writes it beside the profiles, so a Save that fails has to take it away again.
 import { after, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { BUTTON, chipLookOn, EDITOR, MODE_KEY, openSession, PROFILES_KEY, savedProfiles, PLANTED_PROFILES, openEditorOn } from './auto-color-cells-fixtures.mjs'
@@ -10,7 +10,7 @@ const ROWS = `${EDITOR} [data-role=profile-row]`
 
 const browser = useBrowser()
 
-describe('Auto Color Cells\'s Save is all-or-nothing', { concurrency: false }, () => {
+describe('Auto Color Cells\'s Save and Paste are all-or-nothing', { concurrency: false }, () => {
   let context, p
   before(async () => {
     ;({ context, p } = await openSession(browser(), script, { saved: savedProfiles(PLANTED_PROFILES), contextOptions: { permissions: ['clipboard-read', 'clipboard-write'] } }))
