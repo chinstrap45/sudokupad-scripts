@@ -137,9 +137,12 @@ group, and Chromium could not keep that group in one drawing layer.
 - **Each script's part:** before the fix, all but Dark Page made 518 layers, all but Adjustable Grid Labels 515, all but UI Tweaks 66. So the halo makes the layers, and the other two add few of their own. The larger part they had on
   the real board of the ticket (a selection of 211 to 241 ms with all nine, 68 without Dark Page, 99 without the labels) did not show on this board, and why is not known.
 - **The picture** (a made-up 24x24 with colored cells, halo 10, light and Dark Page, with and without Large Puzzle Tools, zoomed in and out): the old layers were each drawn a fraction of a pixel off, which softened all of the board's
-  text a little at any strength under 100. Now the row and column numbers of the light page are the same pixels as with the halo off. A halo at 70% is the halo-off picture and the one at 100% mixed 30 to 70, overlaps too, but for up to 36 pixels.
+  text a little (seen at 70 and 35%). Now the row and column numbers of the light page are the same pixels as with the halo off. A halo at 70% is the halo-off picture and the one at 100% mixed 30 to 70, overlaps too, but for up to 36 pixels.
   With Dark Page zoomed in, the halo still softens the text as before. At strength 100 no pixel moved by more than 16 of 255, and SudokuPad's Screenshot with UI Tweaks alone is the same to the pixel.
-- **A digit** still takes 1.6 s of script time with all nine on this made-up board, before and after: its digits break the rules nearly everywhere, which no real solve does.
+- **Zoomed in**, the same 70x72 board at 1.29: 525 layers before and 75 after without Dark Page, 522 and 72 without the labels, 117 and 42 without Large Puzzle Tools.
+- **A less crowded board** (48x48, 1,440 digits, 2,592 marks, no conflicts, old and new taken in turn, median of 9): `Layerize` is only 6 to 11 ms without Large Puzzle Tools, before and after. With all nine a selection's went from
+  9 to 4 ms and the selection from 23 to 17 ms. Reading the box round the copies takes 0.5 to 0.8 ms at each entry, and the time for styles and layout is the same.
+- **A digit** still takes 1.6 s of script time with all nine on this made-up board, before and after. Its digits break the rules nearly everywhere, which no real solve does and which is the likely cause (not checked): on the 48x48 above, with no conflict, a digit takes about 0.3 s.
 
 ## A probe mistake to avoid
 
