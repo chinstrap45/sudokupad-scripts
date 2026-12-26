@@ -5,7 +5,7 @@ import { addScripts, installAtIdle, openWith, useBrowser } from '../session.mjs'
 import { answerTagManager, puzzleData, puzzleIdFor } from '../puzzles.mjs'
 import { startPuzzle, readyForPicture } from '../page.mjs'
 import { plant, seededNumbers } from './large-puzzle-tools-fixtures.mjs'
-import { decode } from '../pixels.mjs'
+import { decode, pixelsDiffering } from '../pixels.mjs'
 import { settle, stable } from '../settle.mjs'
 import { UI_TWEAKS_DIALOG } from '../scripts.mjs'
 import { closeDialogWith, openScriptDialog } from '../settings.mjs'
@@ -28,12 +28,12 @@ export const PUZZLES = {
 }
 
 // The script is added after the puzzle starts, or, with `atLoad`, installed before the page loads as a userscript manager runs it. `scripts` are added with it.
-/** @param {any} data @param {{ on?: boolean, absent?: boolean, atLoad?: boolean, expectedSkips?: RegExp[], scripts?: string[], saved?: Record<string, string>, viewport?: { width: number, height: number } }} [options] */
-export async function open (data, { on = true, absent = false, atLoad = false, scripts = [], saved = {}, viewport, expectedSkips } = {}) {
+/** @param {any} data @param {{ on?: boolean, atLoad?: boolean, expectedSkips?: RegExp[], scripts?: string[], saved?: Record<string, string>, viewport?: { width: number, height: number } }} [options] */
+export async function open (data, { on = true, atLoad = false, scripts = [], saved = {}, viewport, expectedSkips } = {}) {
   const opened = await openWith(browser(), [], { expectedSkips, seed: plant({ ...(on ? {} : { [SPEED_FIXES_KEY]: 'false' }), ...saved }), contextOptions: viewport ? { viewport } : {} })
   const { p } = opened
   await answerTagManager(p)
-  const files = [...(absent ? [] : [SCRIPT_FILE]), ...scripts]
+  const files = [SCRIPT_FILE, ...scripts]
   const id = await puzzleIdFor(p, data)
   if (atLoad) await installAtIdle(p, files)
   await p.goto(`https://sudokupad.app/${id}`, { waitUntil: 'load' })
@@ -81,24 +81,7 @@ async function board (p) {
   await stable(async () => [await p.locator('#board').getAttribute('style'), await p.locator('#board').boundingBox()])
   await readyForPicture(p)
   await p.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))))
-  return decode(p, await p.locator('#board').screenshot({ animations: 'disabled', caret: 'hide' }))
-}
-
-// The pixels that differ by more than `step` in any channel.
-// With `byLight` the brightness of a pixel is compared, not each channel: Dark Page gives the board an opaque background, which lets the browser smooth the text beside the tiles
-// with colored fringes (LCD text) and the tiles' text, over nothing opaque of their own, in grey. Only that smoothing differs.
-export const differing = (a, b, step = 16, byLight = false) => {
-  if (a.width !== b.width || a.height !== b.height) return Infinity
-  let count = 0
-  const light = (d, i) => 0.3 * d[i] + 0.59 * d[i + 1] + 0.11 * d[i + 2]
-  for (let i = 0; i < a.data.length; i += 4) {
-    if (byLight) {
-      if (Math.abs(light(a.data, i) - light(b.data, i)) > step) count++
-      continue
-    }
-    if (Math.abs(a.data[i] - b.data[i]) > step || Math.abs(a.data[i + 1] - b.data[i + 1]) > step || Math.abs(a.data[i + 2] - b.data[i + 2]) > step) count++
-  }
-  return count
+  return decode(await p.locator('#board').screenshot({ animations: 'disabled', caret: 'hide' }))
 }
 
 export const tilesUp = async (p) => assert.equal(await settle(() => p.evaluate((selector) => document.querySelectorAll(selector).length > 0, TILES), true), true, 'the tiles come up')
@@ -131,21 +114,22 @@ const zoomHeld = async (p) => {
 export const zoomLevel = (p) => p.evaluate(() => Framework.features.largepuzzle.zoomLevel)
 
 // The same steps on two pages, one with Speed fixes on and one off, and a picture of each at each step.
-// `against` is the other page: 'off' has Speed fixes off, 'absent' has no Large Puzzle Tools.
-/** @param {string} name @param {any[]} steps @param {{ scripts?: string[], saved?: Record<string, string>, viewport?: { width: number, height: number }, against?: string, tiled?: boolean, atLoad?: boolean, step?: number, byLight?: boolean }} [options] */
-export async function pictures (name, steps, { scripts = [], saved = {}, viewport, against = 'off', tiled = true, atLoad = false, step, byLight } = {}) {
+// How far a channel may differ before a pixel counts as another.
+export const PICTURE_STEP = 16
+
+/** @param {string} name @param {any[]} steps @param {{ scripts?: string[], saved?: Record<string, string>, viewport?: { width: number, height: number }, atLoad?: boolean, step?: number, byLight?: boolean }} [options] */
+export async function pictures (name, steps, { scripts = [], saved = {}, viewport, atLoad = false, step = PICTURE_STEP, byLight } = {}) {
   const out = {}
   for (const on of [true, false]) {
-    const { context, p, errors } = await open(PUZZLES[name](), { on: on || against === 'absent', absent: !on && against === 'absent', atLoad, scripts, saved, viewport })
+    const { context, p, errors } = await open(PUZZLES[name](), { on, atLoad, scripts, saved, viewport })
     try {
       await p.evaluate(() => Framework.setSetting('largepuzzle', true))
       await p.waitForFunction(() => Framework.features.largepuzzle.featureEnabled)
-      if (on && tiled) await tilesUp(p)
+      if (on) await tilesUp(p)
       const taken = []
       for (const [label, step] of steps) {
         await step(p)
-        if (on && tiled && label !== 'start') await tilesDraw(p, label)
-        if (on && !tiled) assert.equal(await p.locator(TILE_MARK).count(), 0, `${label}: no tiles`)
+        if (on && label !== 'start') await tilesDraw(p, label)
         const picture = await board(p)
         taken.push([label, picture, await p.evaluate(() => [document.documentElement.scrollWidth, document.documentElement.scrollHeight])])
         if (DUMP) await p.locator('#board').screenshot({ path: `${DUMP}/${name}-${scripts.length}-${on ? 'on' : 'off'}-${label.replace(/\W+/g, '-')}.png` })
@@ -158,7 +142,7 @@ export async function pictures (name, steps, { scripts = [], saved = {}, viewpor
   }
   // Tiles that reach past the board would make the page scroll.
   assert.deepEqual(out.on.map(([label, , page]) => [label, page]), out.off.map(([label, , page]) => [label, page]), 'the page is as large with Speed fixes on as off, after each step')
-  return out.on.map(([label, picture], i) => ({ label, count: differing(picture, out.off[i][1], step, byLight) }))
+  return out.on.map(([label, picture], i) => ({ label, count: pixelsDiffering(picture, out.off[i][1], step, byLight) }))
 }
 
 const DUMP = process.env.MARK_TILES_DUMP

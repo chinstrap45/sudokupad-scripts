@@ -819,7 +819,7 @@ describe('Pen Tool Extras marks: injected after Start Puzzle', { concurrency: fa
       assert.equal(await sameAt('0.8')(), true, 'SudokuPad\'s own rule gives 0.8 alone')
       const without = await grid()
       // Fading the layer as one picture and fading each stroke differ only in rounding where nothing overlaps.
-      const [x, y] = [(await decode(p, withRule)).data, (await decode(p, without)).data]
+      const [x, y] = [decode(withRule).data, decode(without).data]
       const largest = x.length === y.length ? x.reduce((max, v, i) => Math.max(max, Math.abs(v - y[i])), 0) : Infinity
       assert.equal(largest <= 4, true, `largest channel difference ${largest}`)
       await reload()

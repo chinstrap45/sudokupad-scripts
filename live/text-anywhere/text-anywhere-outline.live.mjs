@@ -166,7 +166,7 @@ async function ringCheck (p, shadow, radius) {
   const letters = await shot('color: #000;')
   const ring = await shot(`color: transparent; text-shadow: ${shadow.replace(/rgba?\([^)]*\)/g, '#000')};`)
   await p.evaluate(() => document.getElementById('ring-check').remove())
-  const [lettersData, ringData] = [await decode(p, letters), await decode(p, ring)]
+  const [lettersData, ringData] = [decode(letters), decode(ring)]
   const { width, height } = lettersData
   const dark = (data, x, y) => data.data[(y * width + x) * 4] < 160
   const reach = Math.ceil(radius) + 3

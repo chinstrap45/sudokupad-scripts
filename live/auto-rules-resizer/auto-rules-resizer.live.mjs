@@ -1,6 +1,7 @@
 // The recorded puzzle has no rules, so each page is given some through SudokuPad's own showMetaInfoUI, as a loaded puzzle gets them.
 import { after, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
+import { STATUS_ERROR_COLOR } from '../../lib/settings-dialog.js'
 import { addPage, addScripts, openWith, scriptSource, chromiumOnly, IS_FIREFOX, useBrowser } from '../session.mjs'
 import { undoDepth } from '../board.mjs'
 import { loadInPlace } from '../puzzles.mjs'
@@ -38,7 +39,7 @@ const EDGE_PX = 8
 const NARROW_PANE_PX = 360
 const PORTRAIT = { width: 800, height: 1100 }
 const WARNING = /^auto-rules-resizer: /
-const REFUSED_BORDER = `rgb(${/STATUS_ERROR_COLOR = ['"]#(\w{6})['"]/.exec(scriptSource('auto-rules-resizer.user.js'))[1].match(/../g).map((hex) => parseInt(hex, 16)).join(', ')})`
+const REFUSED_BORDER = `rgb(${STATUS_ERROR_COLOR.slice(1).match(/../g).map((hex) => parseInt(hex, 16)).join(', ')})`
 
 const browser = useBrowser()
 

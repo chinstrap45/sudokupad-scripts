@@ -16,7 +16,7 @@ const HEADS = '.pen-tool-extras-hint-arrows'
 const browser = useBrowser()
 
 describe('Pen Tool Extras feedback: injected after Start Puzzle', { concurrency: false }, () => {
-  let context, p, errors, reader, read
+  let context, p, errors, read
 
   const moveTo = async (point) => { await p.mouse.move(...await gridPoint(p, point)) }
   const dimming = () => read(() => {
@@ -29,16 +29,13 @@ describe('Pen Tool Extras feedback: injected after Start Puzzle', { concurrency:
   const NOT_DIMMED = { copies: 0, under1: 0 }
   const pixelAt = async (x, y) => {
     const png = await p.screenshot({ clip: { x: Math.floor(x), y: Math.floor(y), width: 1, height: 1 } })
-    const color = [...(await decode(reader, png)).data.subarray(0, 3)]
-    await p.bringToFront() // the second page took the focus, and a drag on this one then draws nothing
-    return color
+    return [...decode(png).data.subarray(0, 3)]
   }
   const sameColor = (a, b) => a.every((v, i) => Math.abs(v - b[i]) <= 2)
 
   before(async () => {
     ;({ context, p, errors } = await extras.open(browser(), { seed: captureConsoleErrors }))
     ;({ read } = extras.tools(p))
-    reader = await context.newPage()
     await read((keys) => keys.forEach((k) => Framework.removeData(k)), KEYS)
   })
   after(async () => {
