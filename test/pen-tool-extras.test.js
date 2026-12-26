@@ -2004,6 +2004,18 @@ test('crossPoint on a line takes the whole connected line of the same pen, and n
   assert.deepEqual([...erase.lines], [first, next])
 })
 
+// How many times the segment list is walked: each point of a drag walks it once to find the segment near it, and a line not crossed before walks it once more for its whole line (#2118, the speed fix of #2065).
+test('crossPoint walks every segment once more only for a line not crossed before', () => {
+  let walks = 0
+  const list = [seg('1', 0, 0), seg('1', 0, 1), seg('1', 0, 2), seg('1', 1, 0, '2')]
+  const segments = new Proxy(list, { get: (target, name) => { if (name === Symbol.iterator) walks++; return Reflect.get(target, name) } })
+  const erase = freshErase(segments)
+  for (const c of [0.5, 1.0, 1.5, 2.0, 2.5, 2.8]) crossPoint(noMarks, erase, { r: 0.5, c }, SWEEP_PX)
+  assert.deepEqual([...erase.lines], list.slice(0, 3))
+  // Six points: six walks to find the segment, and one for the whole line at the first.
+  assert.equal(walks, 7)
+})
+
 test('crossPoint takes a mark only where no line is, and a line beats a mark at the same point', () => {
   const line = seg('1', 0, 0)
   const everywhere = () => ({ cell: 'cell', values: ['x'] })

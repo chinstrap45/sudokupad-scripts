@@ -11,8 +11,8 @@ import { LETTER_MODE_KEY, letterKeyHandlers, setLetterModeUnder, opensOnDigits, 
 import { wheelDelta, accumulateWheel, steppedIndex } from './wheel.js'
 import { limitRightDrag } from '../../lib/right-drag.js'
 import { colorPageCss, paintablePalette, addColorPage, removeColorPage, lastAddedPage, withoutAddedPages, samePalette } from './color-pages.js'
-import { buildBoardCss, buildHaloCss, HALO_LAYER_ID } from './board-css.js'
-import { watchHaloCopies } from './halo.js'
+import { buildBoardCss, buildHaloCss } from './board-css.js'
+import { watchHaloCopies, isWatchingHalo } from './halo.js'
 import { sampleBoardSvg, fitCageLabelBox } from './sample.js'
 import { DIALOG_ID, DIALOG_STYLE_ID, DIALOG_CSS, dialogBody } from './dialog-rows.js'
 
@@ -133,6 +133,12 @@ export function runPage (guard, { version: scriptVersion, skips }) {
     writeStyle(HALO_STYLE_ID, buildHaloCss(wanted))
   }
 
+  /** @param {boolean} wanted */
+  function setHaloCopies (wanted) {
+    if (wanted === isWatchingHalo()) return
+    watchHaloCopies(wanted, digitHalo)
+  }
+
   // The dialog's size sliders show on the board while they are dragged: the saved options with the draft's sizes, until the dialog closes.
   /** @param {Options} draft */
   function previewSizes (draft) {
@@ -141,9 +147,7 @@ export function runPage (guard, { version: scriptVersion, skips }) {
     // The copies come and go with Off; a size or strength is a style rule alone, so a drag does not redraw them.
     // The style comes first: copies made before SudokuPad's own stroke is off would keep it.
     writeBoardStyle(shown)
-    const copiesWanted = Boolean(shown[MARK_HALO]) && !digitHalo.off
-    if (copiesWanted === (document.getElementById(HALO_LAYER_ID) !== null)) return
-    watchHaloCopies(copiesWanted, digitHalo)
+    setHaloCopies(Boolean(shown[MARK_HALO]) && !digitHalo.off)
   }
 
   /** @param {Options} next */
@@ -152,7 +156,7 @@ export function runPage (guard, { version: scriptVersion, skips }) {
     options = next
     if (rightDragTurnedOn) recentreBoard()
     writeBoardStyle()
-    watchHaloCopies(Boolean(next[MARK_HALO]) && !digitHalo.off, digitHalo)
+    setHaloCopies(Boolean(next[MARK_HALO]) && !digitHalo.off)
     applyLetterKeys(next)
   }
 

@@ -6,7 +6,7 @@ const os = require('node:os')
 const path = require('node:path')
 const { spawnSync } = require('node:child_process')
 const { scriptFiles } = require('../script-registry.js')
-const { throwawayRepo } = require('./throwaway-repo.js')
+const { throwawayRepo, commitAll } = require('./throwaway-repo.js')
 
 const ROOT = path.join(__dirname, '..')
 const SCRIPT = path.join(ROOT, '.github', 'actions', 'file-issue-once', 'file-issue-once.sh')
@@ -258,7 +258,7 @@ describe('ci.yml (#1027)', () => {
     assert.equal(live.match(/if: \$\{\{ steps\.docs\.outputs\.only != 'true' \}\}/g).length, 2)
   })
 
-  it('has the history, for the version-bump test', () => {
+  it('has the whole history', () => {
     assert.match(jobNamed(yml, 'unit'), /fetch-depth: 0/)
   })
 
@@ -353,6 +353,11 @@ describe('pages.yml (#1531)', () => {
     assert.doesNotMatch(on, /paths/)
   })
 
+  it('fetches the full history of dev, which the builder counts for a dev copy\'s number (#2123)', () => {
+    const dev = jobs(yml).flatMap((j) => steps(j.block)).find((s) => /path: dev$/m.test(s))
+    assert.match(dev, /fetch-depth: 0/)
+  })
+
   it('checks out main as prod and dev as dev', () => {
     const checkouts = jobs(yml).flatMap((j) => steps(j.block)).filter((s) => s.includes('actions/checkout@'))
     assert.deepEqual(checkouts.map((s) => [/ref: (\S+)/.exec(s)?.[1], /path: (\S+)/.exec(s)?.[1]]), [['main', 'prod'], ['dev', 'dev']])
@@ -374,6 +379,8 @@ describe('pages.yml (#1531)', () => {
     fs.mkdirSync(path.join(dir, 'dev', 'src'))
     fs.mkdirSync(path.join(dir, 'dev', 'lib'))
     for (const file of ['build-site.js', 'site-pages.js', 'script-registry.js', 'userscript-header.js', 'lib/basics.js', 'lib/package.json']) fs.copyFileSync(path.join(ROOT, file), path.join(dir, 'dev', file))
+    // The builder counts commits, so dev is a repository.
+    commitAll(path.join(dir, 'dev'), 'dev')
     const r = spawnSync('bash', ['-e', '-c', command], { cwd: dir, encoding: 'utf8' })
     assert.equal(r.status, 0, r.stderr)
     const out = /path: (\S+)/.exec(stepWith(yml, 'actions/upload-pages-artifact@'))[1]
@@ -432,9 +439,8 @@ describe('watch.yml (#1026)', () => {
     assert.match(inJob('watch-firefox', "title: 'Tampermonkey test fails"), /addons\.mozilla\.org/)
   })
 
-  it('times the shipped steps in the Chrome job alone', () => {
-    assert.ok(inJob('watch', 'node live/time.mjs'))
-    assert.doesNotMatch(job('watch-firefox'), /time\.mjs/)
+  it('runs no timing script in either job (#2119)', () => {
+    assert.doesNotMatch(read('watch.yml'), /time\.mjs/)
   })
 
   it('runs every night, and may file issues and read its earlier runs, which is how it sees a skipped night', () => {

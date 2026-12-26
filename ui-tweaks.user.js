@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad UI Tweaks
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.1.204
+// @version      0.1.206
 // @author       ChinStrap
 // @description  Small changes to SudokuPad, each chosen in a settings dialog.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/ui-tweaks.html
@@ -893,14 +893,14 @@ ${stack}`;
     if (applied === 0 && skipped === 0) return "Nothing to paste: the text holds none of this script's settings.";
     return `Pasted ${applied} setting${applied === 1 ? "" : "s"}${skipped ? `; skipped ${skipped} that did not check out` : ""}.`;
   }
-  function wireActs(root, { copied, readers, upgrade, apply, snapshot, feature }, win) {
+  function wireActs(root, { copied, copiedMessage = "Settings copied.", readers, upgrade, apply, report = (values, skipped, from) => pasteReport(Object.keys(values).length, skipped, from), snapshot, feature }, win) {
     const say = (message, options) => setDialogStatus(root, message, options);
     const acts = {
       "copy-settings": {
         verb: "copy",
         run: async () => {
           await win.navigator.clipboard.writeText(copied());
-          say("Settings copied.");
+          say(copiedMessage);
         }
       },
       "paste-settings": {
@@ -908,7 +908,7 @@ ${stack}`;
         run: async () => {
           const { values, skipped, from } = pastedSettings(await win.navigator.clipboard.readText(), readers, upgrade);
           if (Object.keys(values).length > 0) feature.runInDialog(() => writeOrRestore(snapshot, () => apply(values)));
-          say(pasteReport(Object.keys(values).length, skipped, from));
+          say(report(values, skipped, from));
         }
       },
       "copy-error-log": {
@@ -1166,7 +1166,7 @@ ${stack}`;
       event.target
     ));
     if (onClosed) watchDialogClosed(body, onClosed, feature, { doc, win });
-    wireDialog(dialog, { buttons, off, name, acts: { ...copyPaste, snapshot, feature } }, { doc, win });
+    wireDialog(dialog, { buttons, off, name, acts: { snapshot, ...copyPaste, feature } }, { doc, win });
     return body;
   }
 
@@ -1657,7 +1657,7 @@ ${selectors.join(", ")} { stroke-width: ${size + weight}px !important; }` : "";
     /** @type {Element} */
     part.parentElement,
     group
-  )}<${part.tagName}${[...part.attributes].map(({ name, value }) => name === "x" || name === "y" ? "" : ` ${name}="${value}"`).join("")}>`;
+  )}<${part.tagName}${part.getAttributeNames().map((name) => name === "x" || name === "y" ? "" : ` ${name}="${part.getAttribute(name)}"`).join("")}>`;
   var isShown = (text) => text.getClientRects().length > 0;
   function createReading() {
     const read = /* @__PURE__ */ new Map();
@@ -1688,11 +1688,17 @@ ${selectors.join(", ")} { stroke-width: ${size + weight}px !important; }` : "";
        * The looks of a text's parts, or null for one that is not shown, which gets no copy.
        * @param {Element} group
        * @param {Element} text
+       * @param {boolean} [byKind] whether one text of each kind says whether its kind is shown, as a look over the page needs (#2145); a draw asks of each text
        * @returns {PartLook[] | null}
        */
-      text(group, text) {
-        const shown = isShown(text);
-        reading.note(group, `${kindOf(text, group)} shown`, () => shown);
+      text(group, text, byKind = false) {
+        const key = `${kindOf(text, group)} shown`;
+        let shown;
+        if (byKind) shown = reading.note(group, key, () => isShown(text));
+        else {
+          shown = isShown(text);
+          reading.note(group, key, () => shown);
+        }
         return shown ? partsOf(text).map((part) => reading.note(group, kindOf(part, group), () => ({ paint: stylesOf(part, PAINT_STYLES), shape: stylesOf(part, SHAPE_STYLES) }))) : null;
       },
       /**
@@ -1901,9 +1907,15 @@ ${selectors.join(", ")} { stroke-width: ${size + weight}px !important; }` : "";
   var HALO_GROUP_SELECTOR = HALO_GROUPS.map((id) => `#svgrenderer #${id}`).join(", ");
   function pictureWork(records) {
     const wasIn = /* @__PURE__ */ new Map();
-    const rootBefore = /* @__PURE__ */ new Map();
+    const attributeBefore = /* @__PURE__ */ new Map();
     for (const { type, target, attributeName, oldValue, addedNodes, removedNodes } of records) {
-      if (type === "attributes" && target === watchedBoard && !rootBefore.has(attributeName)) rootBefore.set(attributeName, oldValue);
+      if (type === "attributes") {
+        let before = attributeBefore.get(target);
+        if (!before && watchedBoard?.contains(target)) attributeBefore.set(target, before = /* @__PURE__ */ new Map());
+        const seen = before?.get(attributeName);
+        if (seen) seen.count++;
+        else before?.set(attributeName, { old: oldValue, count: 1 });
+      }
       for (const node of removedNodes) if (!wasIn.has(node)) wasIn.set(node, true);
       for (const node of addedNodes) if (!wasIn.has(node)) wasIn.set(node, false);
     }
@@ -1913,7 +1925,11 @@ ${selectors.join(", ")} { stroke-width: ${size + weight}px !important; }` : "";
       /** @param {Node} node */
       passingStyle: (node) => node instanceof window.Element && node.matches("style, link") && !node.isConnected && wasIn.get(node) === false,
       /** @param {MutationRecord} record */
-      rootPutBack: ({ type, target, attributeName }) => type === "attributes" && target === watchedBoard && rootBefore.get(attributeName) === watchedBoard?.getAttribute(String(attributeName))
+      putBack: ({ type, target, attributeName }) => {
+        const seen = type === "attributes" && target instanceof window.Element ? attributeBefore.get(target)?.get(attributeName) : void 0;
+        return seen !== void 0 && seen.count > 1 && seen.old === /** @type {Element} */
+        target.getAttribute(String(attributeName));
+      }
     };
   }
   function putCopiesClassesBack(records) {
@@ -1929,7 +1945,7 @@ ${selectors.join(", ")} { stroke-width: ${size + weight}px !important; }` : "";
       reading.opacity(group);
       if (HALO_MIXED_GROUPS.includes(id)) reading.opaqueShapes(group);
       for (const text of group.querySelectorAll("text")) {
-        const looks = reading.text(group, text);
+        const looks = reading.text(group, text, true);
         if (reading.restyled) return true;
         const entry = haloCopies.get(id)?.get(text);
         if (!looks || looks.every(({ misses }) => misses) || entry?.markup !== text.outerHTML) continue;
@@ -1949,9 +1965,9 @@ ${selectors.join(", ")} { stroke-width: ${size + weight}px !important; }` : "";
       if (text) plan.get(id).add(text);
     };
     let styled = false;
-    const { wasThere, passingStyle, rootPutBack } = pictureWork(records);
+    const { wasThere, passingStyle, putBack } = pictureWork(records);
     for (const record of records) {
-      if (rootPutBack(record)) continue;
+      if (putBack(record)) continue;
       const { type, target, addedNodes, removedNodes } = record;
       const element = target instanceof window.Element ? target : target.parentElement;
       if (element?.closest(`#${HALO_LAYER_ID}`)) {
@@ -1986,6 +2002,7 @@ ${selectors.join(", ")} { stroke-width: ${size + weight}px !important; }` : "";
   }
   var haloWatches = [];
   var watchedBoard = null;
+  var isWatchingHalo = () => haloWatches.length > 0;
   var stopHaloWatches = () => {
     for (const watch of haloWatches) watch.disconnect();
     haloWatches = [];
@@ -2241,20 +2258,22 @@ ${editor} .${prefix}divider { margin-left: 0; }
       writeStyle(STYLE_ID, buildBoardCss(wanted));
       writeStyle(HALO_STYLE_ID, buildHaloCss(wanted));
     }
+    function setHaloCopies(wanted) {
+      if (wanted === isWatchingHalo()) return;
+      watchHaloCopies(wanted, digitHalo);
+    }
     function previewSizes(draft) {
       const shown = { ...options };
       for (const name of SIZE_NAMES) shown[name] = draft[name];
       writeBoardStyle(shown);
-      const copiesWanted = Boolean(shown[MARK_HALO]) && !digitHalo.off;
-      if (copiesWanted === (document.getElementById(HALO_LAYER_ID) !== null)) return;
-      watchHaloCopies(copiesWanted, digitHalo);
+      setHaloCopies(Boolean(shown[MARK_HALO]) && !digitHalo.off);
     }
     function applyOptions(next) {
       const rightDragTurnedOn = next.rightDrag && !options.rightDrag;
       options = next;
       if (rightDragTurnedOn) recentreBoard();
       writeBoardStyle();
-      watchHaloCopies(Boolean(next[MARK_HALO]) && !digitHalo.off, digitHalo);
+      setHaloCopies(Boolean(next[MARK_HALO]) && !digitHalo.off);
       applyLetterKeys(next);
     }
     skips.digitHalo = () => {
@@ -2469,7 +2488,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
   }
 
   // src/ui-tweaks/ui-tweaks.js
-  var VERSION = "0.1.204";
+  var VERSION = "0.1.206";
   var pageSkips = {};
   var FEATURES = {
     saved: { label: "saved options", needs: { "Framework.getData": "function" } },

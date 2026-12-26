@@ -21,4 +21,14 @@ function throwawayRepo (t) {
   return { dir, env, git, put }
 }
 
-module.exports = { throwawayRepo }
+// Commits everything under `dir` (a repository after the first call), whatever the checkout's own identity and Git's own variables say.
+/** @param {string} dir @param {string} message */
+function commitAll (dir, message) {
+  const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith('GIT_')))
+  const git = (/** @type {string[]} */ ...args) => execFileSync('git', ['-c', 'user.email=t@t', '-c', 'user.name=t', ...args], { cwd: dir, env, stdio: 'pipe' })
+  if (!fs.existsSync(path.join(dir, '.git'))) git('init', '-q')
+  git('add', '-A')
+  git('commit', '-q', '--allow-empty', '-m', message)
+}
+
+module.exports = { throwawayRepo, commitAll }

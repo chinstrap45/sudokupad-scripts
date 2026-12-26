@@ -320,3 +320,148 @@ in Chrome on Windows (2026-12-25, nearly finished) it opened in 105 to 118 s wit
 - **The artwork, in elements of the board's SVG:** 1,382 for lines and arrows, 947 for shapes, letters and lines on top, 45 underneath, and 250 for the cages with totals. The made-up board has the same, with 264 for the cages, and
   379 more for its grid and box lines, which the Quilt's own link turns off.
 - **Side by side**, headless on a busy machine, an almost empty board and no scripts, the made-up board against the Quilt: a mark 45 and 37 ms, a digit 92 and 72 ms.
+
+## The second halo audit (2026-12-25)
+
+Question: after #2093, #2094, #2099 and #2110, what does UI Tweaks' halo still cost, on a 9x9 and on a very large board, and what is worth removing? Verdict: nothing on a 9x9. On a large board, four things in
+the script's own code are worth it: a settings Save, the look over the page after a style change, a check that puts every conflict back, and the attribute objects the script leaves in memory. The rest is paint.
+
+**How.** `docs/research/script-costs/halo-audit.mjs` on 6f755209, headless Chromium with software drawing, on the recording, halo 8 at 70 against halo off. Made-up boards: a 9x9 with 51 marked cells, the drawn 5,103-cell
+board of #2113 (851 marked cells, 2,551 digits, no conflicts, and a second fill where 4,206 texts conflict), a 48x48 (6,048 texts conflict), and the 9x9 and the drawn board with fog. Fixes were tried by changing
+the built text (`docs/research/script-costs/halo-audit-what-if.mjs`); no script was changed. **Counts** (calls, elements, bytes) are of single runs with 2 or 3 repeats and depend on the cell. **Times** are main-thread ms,
+median of 2 to 9 (one Save, one dialog and one Puzzle History picture a run), one run each unless it says otherwise, on a machine with a load of 12 to 33 on 32 cores: the same step gave 340 and 381 ms in two runs, so a difference under a third is not a finding.
+
+**Times, halo off → on**
+
+| Action | 9x9, all nine | Drawn, all nine | Drawn, UI Tweaks alone |
+| --- | --- | --- | --- |
+| Select | 6.5 → 8.0 | 109 → 156 | 140 → 223 |
+| Drag over 6 cells | 20 → 24 | 244 → 381 | 442 → 651 |
+| Center mark | 5.1 → 8.7 | 52 → 68 | 121 → 144 |
+| Digit | 7.5 → 12.5 | 65 → 97 | 149 → 193 |
+| Undo of a digit | 8.9 → 14.5 | 76 → 94 | 194 → 219 |
+| Color | 4.7 → 8.2 | 34 → 52 | 109 → 133 |
+| Pen line | 30 → 38 | 281 → 464 | not measured |
+| Pan, 6 moves | no zoom | 212 → 346 | 312 → 464 |
+| Window resize | 15 → 19 | 162 → 206 | 207 → 299 |
+| Save of another option | 15 → 50 | 237 → 572 | 100 → 687 |
+| Settings dialogs opened | 62 → 70 | 295 → 476 | 225 → 401 |
+| Dark Page's style off or on | 15 → 23 | 252 → 447 | no Dark Page |
+| Picture of the board, 96 px | 15.5 → 24 | 387 → 681 | 259 → 430 |
+| Puzzle History's picture | 63 → 102 | 1,200 → 2,128 | no Puzzle History |
+
+- **Fog:** a digit that may lift fog took 20 → 30 ms on the 9x9 and 72 → 129 on the drawn board, its undo 17 → 39 and 127 → 188 (all nine).
+- **Idle:** nothing to remove. The observers wake about 41 times in 10 s, 2 to 4 ms in all. With the halo off they are not there: 0 wakes. Size 0 is off, and strength starts at 20, so there is no strength 0.
+- **Held** on the drawn board, all nine (counts): elements 21,638 → 28,611, DOM nodes 40,117 → 79,362, script heap 16 → 17.5 MB, 1.02 MB of HTML in the halo layer. On the 9x9: 423 halo elements. Drawing layers are the same
+  with the halo on and off: 26, 52 or 66 by board and script set.
+- **Most of the extra time of a selection, a drag, a pen line or a pan is paint**: the halo's texts are painted again with every change of the board's SVG (drag 268 → 343 ms of paint, pen line 220 → 385). UI Tweaks' own script
+  takes 1.4 to 4.8 ms of an entry without conflicts.
+
+**Work that changes nothing**
+
+- **A Save remakes every copy, whatever was saved**: `applyOptions` (`src/ui-tweaks/page.js`) calls `watchHaloCopies`, 10,203 elements on the drawn board and 20,948 with UI Tweaks alone. A Save that leaves the halo on or off as it
+  was needs none. Fixed in #2145 (§ The halo no longer redoes the board on a Save).
+- **A look over the page reads every text**: `isRestyled` (`src/ui-tweaks/halo.js`) makes 5,213 `getClientRects` calls for one class on `<body>`, twice after a Save, three times for the opened dialogs. One text of each kind
+  (`kindOf`) needs 44. Fixed in #2145 (§ The halo no longer redoes the board on a Save).
+- **A conflict check makes the halo read every mark again.** SudokuPad's check takes `conflict` off every text and puts it back. For one digit that is 39,774 attribute writes on the drawn board, 27,168 of them ending where they
+  began. `haloPlanOf` leaves out such a write only for the board's root (`rootPutBack`), so it reads 2,953 marks and draws 1 copy. With every attribute that is back at its old value left out, it reads 1.
+- **`kindOf` seems to leave an `Attr` object on every attribute it reads** (`part.attributes`). With `getAttributeNames` instead, nodes fell from 79,362 to 53,198, in one run with the Save, look and shorter-style fixes; the elements stayed 28,611, so
+  the drop is put down to this change, which was not measured by itself. Fixed in #2145 (§ The halo no longer redoes the board on a Save).
+- An entry with mark tiles draws the halo twice (UI Tweaks copies the new mark, Large Puzzle Tools' tile then replaces it): about 1.5 ms, left alone.
+
+**Tried fixes**, drawn board or 48x48, all nine scripts
+
+| Change | Count | Time | Pictures |
+| --- | --- | --- | --- |
+| Save keeps the copies, and a look reads one text of each kind | Save: `getClientRects` 10,404 → 66, elements added 10,203 → 2 | Save 529 → 219 ms, script 215 → 44; body class, script 57 → 25 | no pixel differs |
+| A put-back is no change | marks read for a digit 2,953 → 1 | drawn 402 → 350 (halo off 202); 48x48 867 → 735 (478) | no pixel differs |
+| Copies with shorter styles, in the layer and the tiles | picture text 5.39 → 3.30 MB | none measured (693 → 681) | no pixel differs |
+| No `conflict` class on the copies | none | none | no pixel differs, on a fill without conflicts |
+| Entered digits' halo as their own see-through stroke | 2,552 fewer elements | none measured (select paint 245 → 224, drag 290 → 297) | differs: at most 18 of 255 at Digit 100, 109 at 130 |
+
+The first and third rows were timed in one run, with the `kindOf` change. The pictures (whole window, the picture SudokuPad makes, and zoomed in; zoomed only for the put-back and the digit stroke) are of the opened board. None was taken
+after a Save, a new halo size or a style change.
+
+**#2135, a digit on a board full of conflicts.** The cause has three parts. With Auto Color Cells on, a digit runs SudokuPad's check three times (39,774 writes on the drawn board, against 13,270 for a color); each check takes off
+and puts back every conflict; and each script that watches the board goes through all those writes. Without the halo a digit on the 48x48 still takes 478 ms, so the put-back fix is only a part of the answer: a digit was 52 and 132 ms
+shorter with it (one run on each board, less than the third named above; the count is the firm figure).
+Zoomed in, the same digit took 644 ms with the halo off and 3,401 with it on (667 and 3,085 in another run). That compares unlike things: with the halo on, the step lasts long enough to hold the minimap's redraw as well (about 1 s of the
+profile, `drawPicture`), and the off run ends before it.
+
+**#2136, one zoom notch stalls.** With Large Puzzle Tools alone on the drawn board, the first notch in took 574 ms and the later ones 46 to 67. With its minimap off the first took 43. So there it is the picture the minimap draws at
+once when it first shows (`drawPicture`, `atOnce`, `src/large-puzzle-tools/minimap.js`), not the halo. With all nine the first notch took 1,414 ms without the halo and 1,559 with it; what the other scripts add was not traced.
+
+**Left alone:** the 9x9, idle, the double draw, the digit stroke (another look, no measured gain) and shorter copy styles (a smaller picture, no measured time).
+
+**A finding beside the halo:** Adjustable Grid Labels alone made SudokuPad's Screenshot fail after its 3 s limit, on a 9x9 too. A `url()` set as a style, whose quotes broke the SVG text SudokuPad makes, was the cause; fixed in #2129,
+after these runs.
+
+**Not covered:** Firefox, a real graphics card, the pointer over the rules pane (the probe's step did not reach it), a Save made with Dark Page's own dialog (its style text was switched by hand), a zoomed 9x9, and which part of a picture's
+extra time is the halo's text and which its drawing. The Screenshot figures with all nine are of a Screenshot that fails.
+
+## The halo no longer redoes the board on a Save (2026-12-25, #2145)
+
+Fixed in `src/ui-tweaks/page.js` and `src/ui-tweaks/halo.js`: `applyOptions` makes the copies again only when the halo goes on or off (the same check the size sliders' preview had), a look over the page reads one text of each
+`kindOf` and not every text, and `kindOf` reads `getAttributeNames` in place of spreading `part.attributes`. A new size or strength is a style rule alone, so it shows without the copies (`live/ui-tweaks/ui-tweaks-halo-work.live.mjs`
+checks that a size shows, that a strength shows, and that the halo going off and on still removes and makes the copies).
+
+**Figures, before → after, counts.** The audit's drawn 5,103-cell board: Save `getClientRects` 10,404 → 66 and elements added 10,203 → 2, with all three changes together (the audit's what-if on the built text, not run again on
+the fixed script). On a made-up 12x12 with a digit in every cell (144 texts of 2 kinds, one class on `<body>`): 288 `getClientRects` calls on texts before, 2 after.
+
+**`getAttributeNames` by itself.** On a made-up 24x24 with a digit in every cell, the halo on at 8 px, DOM nodes after a collection of garbage, with only this change against the script before #2145: 7,130 → 4,827 (the nodes were
+not freed in either run by the class change that followed: 7,130 → 7,130 and 4,827 → 4,826). So the spread of `part.attributes` is what held about a third of the nodes, and the audit's guess is right. With all three changes the count
+is 4,826. One run each, one board, headless Chromium.
+
+**Pictures.** The board's picture is the same after a Save that changes another option and after Dark Page's style is switched off and on (`ui-tweaks-halo-work.live.mjs`, compared byte for byte on a 12x12). Not taken: a Save that
+changes the halo's size on the drawn 5,103-cell board.
+
+## A test over all scripts, counting work (2026-12-25, #2118)
+
+`live/large-board-work.live.mjs` is one test of every script on a made-up 24x24 board, three cells in four filled (the rest two center and two corner marks), with cages, overlays and underlays, the halo at 8 px and the welcome bar up.
+It counts, over five steps, the elements Chromium restyles (a trace's `UpdateLayoutTree`) and five DOM calls (`getComputedStyle`, `cloneNode`, `compareDocumentPosition`, `isPointInFill`, `elementsFromPoint`), and the
+drawing layers (`live/layers.mjs`, shared with `live/see-through-halo.live.mjs`) against the same board with the halo off. It runs in about 16 s on a busy machine, four runs of it (none, halo off, all scripts, and the
+opening of each) in one file. No time is compared.
+
+**Counts, five runs, all scripts** (576 cells): opening restyled 18,887 to 19,226 (limit 38 per cell, 21,888), `getComputedStyle` at opening 3,829 to 3,863 (limit 8 per cell, 4,608), `compareDocumentPosition` 78 (limit 576),
+`isPointInFill` 0, a digit restyled 19 against 5 with no script (limit: that plus 30), `cloneNode` in the picture 191 and in the other steps 0 to 5 (limit 288), `elementsFromPoint` over the controls 0 (limit 2),
+41 drawing layers with the halo on and off (room 4). The counts did not move between runs but for the opening's restyled elements (within 2%) and two `getComputedStyle` calls.
+
+**Each limit with the old code of its fix put back** (a reverse patch of the fix, or one line, through the witness check):
+
+| Fix put back | Result |
+|---|---|
+| #2085, Dark Page's and the labels' rules on `body:has()` | red: opening restyled 29,219, at most 23,040 (the limit was then 40 per cell) |
+| #2093, the halo asks every shape and not those at the text's middle | red: `compareDocumentPosition` 15,552 and `isPointInFill` 5,148, at most 576 |
+| #2099, the halo copies the whole board for every change | red: nine limits, among them a digit restyling 2,181 elements and `cloneNode` 9,086 over the rules |
+| #2100, Text Anywhere asks what is under the pointer at every move | red: `elementsFromPoint` 20 over the controls, at most 2 |
+| #2110, a see-through halo in Large Puzzle Tools' tiles (removing the call, or the shared one) | red: 55 drawing layers, 41 with the halo off |
+| #2110, the same in UI Tweaks' own halo | **green** here; `live/see-through-halo.live.mjs` goes red |
+| #2066, the halo's pass over a picture's change, the snow off, or both | **green**: no limit names it |
+
+#2066 is not guarded. Its halo part is absorbed by #2099's look over the page (a picture restyles nothing, so the look finds that and no whole redraw follows), and its snow part needs SudokuPad's snow on, which the
+recording may not have. The ticket named it among the five the sketch would have caught; the sketch's figure (651,549 restyled elements before the fixes, against 16,860 after) is of all the fixes together.
+
+**The two guards of #2065.** `test/pen-tool-extras.test.js` counts the walks over the segment list in an erase drag across one line (7; the audit measured 12 with the old code), and `live/ui-tweaks/ui-tweaks-halo-work.live.mjs` adds 100 new
+texts to a group of copies at once and counts `TreeWalker.nextNode` calls (100; 5,050 with the old order, first to last, which passes every later new text). Both are red with the old code put back.
+
+## A digit on a board full of conflicts (2026-12-26, #2135)
+
+Fixed in `src/ui-tweaks/halo.js`: `haloPlanOf` leaves out every attribute record of the board that ends where it began (it was the board's root alone, `rootPutBack`), so SudokuPad's conflict check, which takes `conflict` off every text and puts it back, no longer makes the halo read each mark. `live/ui-tweaks/ui-tweaks-halo-work.live.mjs` takes `conflict` off 144 texts and puts it back three times and counts the texts read: 144 before, 0 after (red with the put-back left out, through the witness check). The pass over a record's old value asks the board's `contains` once for each element, not for each of the 40,000 records.
+
+**Time**, a made-up 48x48 with 1,152 digits and marks that break the rules (7,680 conflicting texts), halo 8, `halo-audit.mjs 48x48 <set> 8 time 5` with `CONFLICTS=1`, headless Chromium on a loaded box, main-thread task of the median digit, one run each: all nine scripts 636 ms before, 516 after the put-back, 484 with the `contains` change; only Large Puzzle Tools 137 and 111. So a digit with all nine is still about 4 times one with Large Puzzle Tools alone: **the 1.5 times of the ticket is not reached.**
+
+**What is left** (a CPU profile of a digit with all nine, 216 ms of SudokuPad's call): Auto Color Cells' `enter` and `recolor` hold it, as the audit said (SudokuPad's conflict check runs three times for one digit with that script on: `enter` 126 ms, `recolor` 69 ms). Under it, UI Tweaks' observer still takes about 180 ms (`haloPlanOf` 129, of which `pictureWork` 66 for reading about 40,000 records; `putCopiesClassesBack` 26; the copy 22) and Large Puzzle Tools' `check` 45 ms. The 40,000 records are SudokuPad's own writes, three checks over 7,680 conflicting texts, and every script that watches the board reads each one. Making the checks fewer is Auto Color Cells' change (`inOneUndoStep` runs them), which this ticket did not touch; reading fewer records would need the halo's observer to stop recording a class it only puts back, which SudokuPad's writes do not allow. Both are left for #2151.
+
+**Pictures:** the halo copies are the same ones as before (the live test above keeps every copy, and a conflict colour comes from the page's rule on the mark, which this change leaves alone); no new picture was taken.
+
+## One zoom notch stalled (2026-12-26, #2136)
+
+**Cause.** The minimap's first picture. It was drawn at once when the map first showed, which is at the first zoom notch (the map shows from zoom 1 up), so that notch's main-thread time held `PuzzleTools.puzzleToSvg`, the DOM parse and serialize of its text (about 36 and 13 ms), the image decode (114 ms) and the `drawImage` raster (60 ms): 330 ms in all in the trace of one task chain. Later notches draw nothing, since a zoom changes only the board's transform, which is why exactly one notch stalled. With the minimap off the notch is 17 to 30 ms. The marks' tiles were not run off by themselves; with the minimap off the notch is as quick as the later ones, so the tiles are not in it.
+
+**Fix** (`src/large-puzzle-tools/minimap.js`): the first picture after the map opens waits for the board to be still for `REDRAW_WAIT_MS`: a zoom or a pan puts it off again, and only the first picture waits (a map that changes size after it has a picture still draws at once). The map shows its white background and the red box while it waits.
+
+**Before and after**, made-up 48x48 board with three in four cells filled and marks (`halo-audit.mjs`'s board), Large Puzzle Tools alone, headless Chromium with software drawing, one run each, 10 wheel notches in a row, ms from the wheel to two frames (a floor of about 66 on this box): before `[193, 187, 67, 67, 67, 66, 67, 67, 66, 67]`, after `[65, 66, 67, 66, 67, 66, 67, 67, 67, 66]`; the picture is drawn after the burst in both (alpha 255 on the canvas). So the slowest notch is 193 ms before and 67 after, at the floor. The 70x72 board, Chris's screen and a picture compared by pixels before and after were not run; `mark-tiles.js` is untouched, and the live tests read the drawn map's content. The picture itself still costs the page about 300 ms, once, half a second after the zoom stops; making that picture cheaper (the parse and serialize are done twice, and the SVG's own raster) was left.
+
+**Not traced:** the stall with all nine scripts (1.4 s in the audit, the halo's and other scripts' share).
+
+**Test:** `live/large-puzzle-tools/large-puzzle-tools-minimap.live.mjs` counts `puzzleToSvg` calls: 0 during a zoom and after a pan half a wait later, 1 after the board is still.

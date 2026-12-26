@@ -3,7 +3,7 @@
 // @namespace    https://github.com/caneff/sudokupad-scripts
 // @version      0.1.46
 // @author       ChinStrap
-// @description  Turns on SudokuPad's Test Large Puzzle UI, keeps the board in place while it is not zoomed in, and shows a small map of the board while it is.
+// @description  Makes SudokuPad quick on very large puzzles, and shows a small map of the board while you are zoomed in. It turns on SudokuPad's Test Large Puzzle UI for you.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/large-puzzle-tools.html
 // @supportURL   https://github.com/chinstrap45/sudokupad-scripts/issues
 // @license      MIT
@@ -880,14 +880,14 @@ ${stack}`;
     if (applied === 0 && skipped === 0) return "Nothing to paste: the text holds none of this script's settings.";
     return `Pasted ${applied} setting${applied === 1 ? "" : "s"}${skipped ? `; skipped ${skipped} that did not check out` : ""}.`;
   }
-  function wireActs(root, { copied, readers, upgrade, apply, snapshot, feature }, win) {
+  function wireActs(root, { copied, copiedMessage = "Settings copied.", readers, upgrade, apply, report = (values, skipped, from) => pasteReport(Object.keys(values).length, skipped, from), snapshot, feature }, win) {
     const say = (message, options) => setDialogStatus(root, message, options);
     const acts = {
       "copy-settings": {
         verb: "copy",
         run: async () => {
           await win.navigator.clipboard.writeText(copied());
-          say("Settings copied.");
+          say(copiedMessage);
         }
       },
       "paste-settings": {
@@ -895,7 +895,7 @@ ${stack}`;
         run: async () => {
           const { values, skipped, from } = pastedSettings(await win.navigator.clipboard.readText(), readers, upgrade);
           if (Object.keys(values).length > 0) feature.runInDialog(() => writeOrRestore(snapshot, () => apply(values)));
-          say(pasteReport(Object.keys(values).length, skipped, from));
+          say(report(values, skipped, from));
         }
       },
       "copy-error-log": {
@@ -1153,7 +1153,7 @@ ${stack}`;
       event.target
     ));
     if (onClosed) watchDialogClosed(body, onClosed, feature, { doc, win });
-    wireDialog(dialog, { buttons, off, name, acts: { ...copyPaste, snapshot, feature } }, { doc, win });
+    wireDialog(dialog, { buttons, off, name, acts: { snapshot, ...copyPaste, feature } }, { doc, win });
     return body;
   }
 
@@ -1649,6 +1649,7 @@ ${stack}`;
     let running = false;
     let again = false;
     let atOnce = false;
+    let pictured = false;
     let held = null;
     let warned = false;
     let pictureStyle = "";
@@ -1715,6 +1716,7 @@ ${stack}`;
           warned = true;
         }
         canvas.style.display = drawn ? "block" : "none";
+        if (drawn && shown) pictured = true;
         moveBox();
       } finally {
         running = false;
@@ -1730,7 +1732,7 @@ ${stack}`;
       timer = setTimeout(feature.bind(redraw), atOnce ? 0 : REDRAW_WAIT_MS);
     }
     function moveBox() {
-      if (placeMap()) {
+      if (placeMap() && pictured) {
         atOnce = true;
         schedule();
       }
@@ -1777,9 +1779,11 @@ ${stack}`;
         if (!wanted()) {
           if (shown) {
             shown = false;
+            pictured = false;
             watcher.disconnect();
             clearTimeout(timer);
             root.hidden = true;
+            canvas.style.display = "none";
           }
           return;
         }
@@ -1788,7 +1792,8 @@ ${stack}`;
           shown = true;
           root.hidden = false;
           watcher.observe(boardSvg(), { subtree: true, attributes: true, childList: true, characterData: true });
-          atOnce = true;
+          schedule();
+        } else if (!pictured && !running) {
           schedule();
         }
         moveBox();

@@ -34,6 +34,7 @@ interface Window {
   __restore: () => void
   __restored?: number
   __wait: Promise<number>
+  __change: () => void
   firstRowHeights: number[]
   __added: string[]
   __backAt: number

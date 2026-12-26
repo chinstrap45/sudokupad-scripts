@@ -2,15 +2,19 @@
 // Writes the folder GitHub Pages deploys: node build-site.js <prod checkout> <dev checkout> <out folder>
 // prod's site/ at the root, without anything of a DEV_SCRIPTS script; dev's site/ under dev/, with a dev copy of every published script.
 const crypto = require('node:crypto')
+const { execFileSync } = require('node:child_process')
 const fs = require('node:fs')
 const path = require('node:path')
 const { RAW, TAG_LENGTH, MENU_BLOCK, mapPictures, pageOf, repoPicture, rewritePages } = require('./site-pages.js')
 const { escapeHtml } = require('./lib/basics.js')
-const { nameOf } = require('./script-registry.js')
+const { nameOf, versionConstant } = require('./script-registry.js')
+const { headerVersion, reversion } = require('./userscript-header.js')
 
 const PROD_PAGES = 'https://chinstrap45.github.io/sudokupad-scripts/'
 const DEV_PAGES = `${PROD_PAGES}dev/`
 const DEV_RAW = RAW.replace(/main\/$/, 'dev/')
+// A reference page named by a link is on dev until a promotion, so the dev site's links to the repo read dev (#2122).
+const BLOB = 'github.com/chinstrap45/sudokupad-scripts/blob/'
 const SUFFIX = ' (dev)'
 const NOINDEX = '<meta name="robots" content="noindex">'
 const HEADER = /^\/\/ ==UserScript==$[\s\S]*?^\/\/ ==\/UserScript==$/m
@@ -66,6 +70,13 @@ function penpaDevCopy (file, source, needsName, nameVariable) {
 const DEV_COPIES = { 'penpa-redirect.user.js': penpaDevCopy, 'puzzle-megapack.user.js': (file, source, needsName) => penpaDevCopy(file, source, needsName, 'MEGAPACK_NAME') }
 const devCopyOf = (file, source, needsName) => (DEV_COPIES[file] ?? devCopy)(file, source, needsName)
 
+// A dev copy's number (#2123): the committed version with its patch raised by the commits that changed the built file, so it rises with each change between
+// promotions, which raise no version, and stays put without one. Three parts, never more: Tampermonkey sorts 1.1.1.1.1 below 1.1.1.1.
+function numbered (copy, count, constant) {
+  headerVersion(copy) // throws for a copy with no @version
+  return reversion(copy, constant, (major, minor, patch) => `${major}.${minor}.${patch + count}`)
+}
+
 const withoutMenuLines = (html, scripts) => html.replace(MENU_BLOCK, (menu) => menu.split('\n').filter((line) => !scripts.some((file) => line.includes(`href="${pageOf(file)}"`))).join('\n'))
 
 function prodPage (html, devScripts) {
@@ -81,7 +92,7 @@ function prodPage (html, devScripts) {
 function devPage (html, files, name) {
   const home = name === 'index.html'
   if (home && !MAIN.test(html)) return { text: html, problems: ['has no <main> to put the dev warning in'] }
-  let text = files.reduce((page, file) => page.replaceAll(`"${RAW}${file}"`, `"${file}"`), html).replaceAll(RAW, DEV_RAW)
+  let text = files.reduce((page, file) => page.replaceAll(`"${RAW}${file}"`, `"${file}"`), html).replaceAll(RAW, DEV_RAW).replaceAll(`${BLOB}main/`, `${BLOB}dev/`)
   if (!text.includes('<head>')) return { text, problems: ['has no <head> to take the noindex line'] }
   if (!text.includes(NOINDEX)) text = text.replace('<head>', `<head>\n${NOINDEX}`)
   if (home) text = text.replace(MAIN, (tag) => `${tag}\n  ${DEV_WARNING}`)
@@ -208,8 +219,11 @@ function buildSite (prod, dev, out) {
   const { OTHER_SITE_SCRIPTS, publishedScriptFiles } = registryOf(dev)
   const prodDevScripts = registryOf(prod).DEV_SCRIPTS
   const files = publishedScriptFiles()
+  // A shallow clone counts too few commits, so a dev copy's number would fall and Tampermonkey would stop updating it.
+  if (execFileSync('git', ['rev-parse', '--is-shallow-repository'], { cwd: dev, encoding: 'utf8' }).trim() !== 'false') throw new Error(`${dev} is a shallow clone: a dev copy's number counts its commits, so fetch the full history`)
   // Every copy is made before anything is written, so a script that stops the build leaves no half-built folder.
-  const copies = files.map((file) => [file, devCopyOf(file, fs.readFileSync(path.join(dev, file), 'utf8'), !OTHER_SITE_SCRIPTS.includes(file))])
+  const commitsTo = (file) => Number(execFileSync('git', ['rev-list', '--count', 'HEAD', '--', file], { cwd: dev, encoding: 'utf8' }))
+  const copies = files.map((file) => [file, numbered(devCopyOf(file, fs.readFileSync(path.join(dev, file), 'utf8'), !OTHER_SITE_SCRIPTS.includes(file)), commitsTo(file), versionConstant(file))])
   copySite(prod, out, PROD_PAGES, (html) => prodPage(html, prodDevScripts), prodDevScripts.map(pageOf))
   copySite(dev, path.join(out, 'dev'), DEV_PAGES, (html, name) => devPage(html, files, name))
   // Its preview picture is the homepage's, so it is placed as the homepage's is.

@@ -8,7 +8,7 @@ const { headerField } = require('./userscript-header.js')
 // file, so copies installed from it update there (docs/adr/0012-color-by-digit-hands-over-to-auto-color-cells.md;
 // docs/research/tooling/tampermonkey-in-playwright.md § Driving an update check).
 const HANDOVERS = { 'color-by-digit.user.js': 'auto-color-cells.user.js' }
-// Scripts for another site than SudokuPad: published like the others (a line in the side menu and in the homepage's <link> list; @version raised on a change) but
+// Scripts for another site than SudokuPad: published like the others (a line in the side menu and in the homepage's <link> list; @version raised at a promotion) but
 // with no Framework, guard or settings dialog, so every loop over SudokuPad's scripts (scriptFiles) leaves them out.
 const OTHER_SITE_SCRIPTS = ['logic-masters-puzzle-preview.user.js', 'logic-masters-list-tools.user.js', 'penpa-redirect.user.js']
 // SudokuPad scripts that also run on Logic Masters. scriptFiles lists them and OTHER_SITE_SCRIPTS does not, so every check of a SudokuPad
@@ -23,7 +23,8 @@ const VERSION_CONSTANTS = { 'puzzle-megapack.user.js': 'MEGAPACK_VERSION' }
 const versionConstant = (file) => VERSION_CONSTANTS[file] ?? 'VERSION'
 // Scripts not in prod yet: build-site.js leaves their menu line, homepage <link> and details page off the prod site and keeps them on the dev site, and the
 // README's table never lists them. They keep their root path and @updateURL, so copies already installed still update.
-const DEV_SCRIPTS = ['logic-masters-list-tools.user.js']
+/** @type {string[]} */
+const DEV_SCRIPTS = []
 // SudokuPad scripts whose settings dialog saves no setting, so the loops over dialogs of settings leave them out.
 const NO_SETTINGS_SCRIPTS = ['puzzle-history.user.js']
 /** @param {string} file */

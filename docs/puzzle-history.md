@@ -34,7 +34,7 @@ The full reference. For a quick look, see the [details page](https://chinstrap45
 
 ## Pictures
 
-- Each row shows a small picture of its board, with a green tick on a solved one. The picture is made from the open puzzle, with no request, when its progress has changed: about once a minute, when you switch away from the tab and when you open the list. Leaving the page does not wait for one, so a puzzle you have just left can show an older picture, or none after a short visit, until you open it again; a fog puzzle's picture shows only what the fog has lifted from. A puzzle not opened since this version has none, and one that goes to **Older** loses its picture until you open it again.
+- Each row shows a small picture of its board, with a green tick on a solved one. The picture is made from the open puzzle, with no request, when its progress has changed: about once a minute, when you switch away from the tab and when you open the list. The minute's turn draws none once the last drawing took over about 100 ms, as on a large board, so its picture waits for the next time you switch away from the tab or open the list; the progress is copied every minute all the same. Leaving the page does not wait for one, so a puzzle you have just left can show an older picture, or none after a short visit, until you open it again; a fog puzzle's picture shows only what the fog has lifted from. A puzzle not opened since this version has none, and one that goes to **Older** loses its picture until you open it again.
 
 ## Removing
 
@@ -49,3 +49,4 @@ The full reference. For a quick look, see the [details page](https://chinstrap45
 - The script keeps watch on its own storage, since past about 64 MB shared by all your userscripts Chrome runs none of them on the page. Past 40 MB the list says so, saves no more pictures and suggests saving older puzzles to a file and then removing them. It never stores more than 50 MB: there it stops copying, says so in a bar and in the list, and deletes nothing.
 - The copies live in the script's own Tampermonkey storage, in this browser profile. Removing the script removes them. The dev copy keeps its own.
 - SudokuPad's native apps run no userscripts, so their progress is not copied.
+- A few long SudokuPad links hold a puzzle that has no id. SudokuPad keeps one save for all of them, so opening a second one shows the first one's digits, with or without the script. The list has one row for all of them, their progress is never offered back, and a file from Save all leaves their notes out.

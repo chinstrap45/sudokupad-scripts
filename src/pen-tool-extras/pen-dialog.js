@@ -3,7 +3,7 @@ import { editedColorSet, presetColorSet } from '../../lib/color-set.js'
 import { palettePages, readCellColor } from '../../lib/palette.js'
 import { SUDOKUPAD_PRESET, paletteOptions } from '../../lib/pen-presets.js'
 import { redrawKeepingFocus, setOffNote, showSettingsDialog, snapshotStore } from '../../lib/settings-dialog.js'
-import { tableKeys, withPasted } from '../../lib/settings-table.js'
+import { pastedNames, tableKeys, withPasted } from '../../lib/settings-table.js'
 import { COLORS_KEY, READERS, SUDOKUPAD_COLOR_SET, copiedSettings, dialogPalette, readPenColors } from './colors.js'
 import { DIALOG_CSS, DIALOG_ID, DIALOG_STYLE_ID, renderEditor, syncHiddenRows } from './dialog-view.js'
 import { adoptColors, effectsOf, saveColors, saveSettings } from './effects.js'
@@ -38,6 +38,9 @@ export function openDialog (runtime) {
   // Save writes the colors only once a preset is picked or a picker edited, so opening and saving never stands in for the install save.
   let colorsChosen = false
   let draft = { ...inForce }
+  // The settings Restore defaults set, which a Save writes whether changed or not.
+  /** @type {Set<string>} */
+  let restored = new Set()
   /** @type {ReturnType<typeof showSettingsDialog>} */
   let box = null
   const { pages, note: paletteNote } = dialogPalette(runtime)
@@ -60,6 +63,7 @@ export function openDialog (runtime) {
   const restoreDefaults = () => {
     // The sliders and boxes, the mark boxes too, are drafts like the colors: Cancel leaves what is in force.
     draft = settingDefaults()
+    restored = new Set(SETTING_NAMES)
     if (!pickPreset(presets[0])) pickPreset(SUDOKUPAD_PRESET)
   }
   box = showSettingsDialog(dialogs, {
@@ -73,19 +77,19 @@ export function openDialog (runtime) {
     // The largest, two-column dialog: centred in the window instead of over the board.
     centerOverBoard: false,
     off: guard.off,
-    changed: () => colorsChosen || changedSettings(draft, inForce).length > 0,
+    changed: () => colorsChosen || changedSettings(draft, inForce).length > 0 || restored.size > 0,
     snapshot: () => snapshotSave(runtime),
     feature: steps.settings,
     save: () => {
       if (colorsChosen) saveColors(runtime, set)
-      saveSettings(runtime, draft)
+      saveSettings(runtime, draft, restored)
     },
     copyPaste: {
       // A copy with the saved settings off says so, not the defaults as if saved.
       copied: () => steps.saved.runInDialog(() => copiedSettings(savedData)),
       readers: READERS,
       apply: (values) => {
-        saveSettings(runtime, withPasted(SETTING_ROWS, inForce, values))
+        saveSettings(runtime, withPasted(SETTING_ROWS, inForce, values), pastedNames(SETTING_ROWS, values))
         // The draft takes the paste only once every write is done, so a paste the snapshot put back leaves the draft as the dialog shows it.
         const pastedSet = COLORS_KEY in values ? readPenColors(values[COLORS_KEY]) : null
         if (pastedSet) saveColors(runtime, pastedSet)

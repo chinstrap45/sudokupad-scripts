@@ -1,5 +1,36 @@
 [
   {
+    "heading": "2026-12-26",
+    "scripts": [
+      {
+        "script": "All SudokuPad scripts",
+        "changes": [
+          "Copy all your settings at once from the Puzzle Megapack's window."
+        ]
+      },
+      {
+        "script": "UI Tweaks",
+        "changes": [
+          "Make center and corner marks heavier."
+        ]
+      },
+      {
+        "script": "Large Puzzle Tools",
+        "new": true,
+        "changes": [
+          "Makes very large puzzles open and play much faster, with a small map while you're zoomed in."
+        ]
+      },
+      {
+        "script": "ChinStrap's Puzzle Megapack",
+        "new": true,
+        "changes": [
+          "Every script in one install. Switch on the ones you want."
+        ]
+      }
+    ]
+  },
+  {
     "heading": "December 2026",
     "scripts": [
       {

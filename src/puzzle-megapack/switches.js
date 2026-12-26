@@ -24,3 +24,20 @@ export const savedSwitches = () => typeof GM_getValue === 'function' ? GM_getVal
 
 /** @param {Record<string, true>} value */
 export const saveSwitches = (value) => GM_setValue(SWITCHES_KEY, value)
+
+/**
+ * What the "All scripts" switch shows: on when every script is, off when none is, else mixed (a checkbox's `indeterminate`, unchecked, so pressing it turns every script on).
+ * @param {number} on how many scripts are on
+ * @param {number} total how many there are
+ * @returns {{ checked: boolean, indeterminate: boolean }}
+ */
+export const allSwitchState = (on, total) => ({ checked: total > 0 && on === total, indeterminate: on > 0 && on < total })
+
+/**
+ * The parts that are on after a paste of switches: the pasted ones decide, and a part the paste does not name stays as it was.
+ * @param {unknown} saved what is stored under SWITCHES_KEY
+ * @param {string[]} ids every part's id
+ * @param {Record<string, boolean>} pasted
+ * @returns {string[]}
+ */
+export const partsAfterPaste = (saved, ids, pasted) => ids.filter((id) => (Object.hasOwn(pasted, id) ? pasted[id] : partsOn(saved, ids).includes(id)))

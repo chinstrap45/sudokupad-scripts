@@ -79,7 +79,7 @@ export function savedMoves (text) {
 // True when a saved progress's replay can be read and holds nothing but selections, their Undos and waits: SudokuPad saves a board a click or an
 // Escape has touched, and it is not a puzzle played.
 /** @param {string} text */
-const hasNoMoves = (text) => replayActions(JSON.parse(text).replay)?.every(isNoMove) ?? false
+export const hasNoMoves = (text) => replayActions(JSON.parse(text).replay)?.every(isNoMove) ?? false
 
 // A 32-bit hash of a text, for the short marks of a replay and of moves.
 /** @param {string} text */

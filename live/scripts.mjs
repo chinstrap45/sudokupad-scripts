@@ -23,6 +23,8 @@ const DARK_PAGE_DIALOG = '#dark-page-dialog'
 export const DARK_PAGE_STYLE = '#dark-page-style'
 export const LARGE_PUZZLE_TOOLS_DIALOG = '#large-puzzle-tools-dialog'
 export const UI_TWEAKS_DIALOG = '#ui-tweaks-dialog'
+// The halo size UI Tweaks saves, which a test seeds before the page loads.
+export const UI_TWEAKS_HALO_KEY = 'svencodes_UiTweaks_markHalo'
 export const UI_TWEAKS_BAR = '#sudokupad-scripts-notices [data-script="ui-tweaks"]'
 const UI_TWEAKS_STYLE = '#ui-tweaks-style'
 export const AUTO_RULES_RESIZER_STYLE = '#auto-rules-resizer-style'

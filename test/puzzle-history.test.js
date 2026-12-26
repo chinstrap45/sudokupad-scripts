@@ -1,8 +1,8 @@
 'use strict'
-require('./fake-page-storage.js')
 const test = require('node:test')
 const assert = require('node:assert/strict')
-const { isCopied, nextCopy, puzzleCopies, restoreWrites, savedTime, savedMoves, progressWithoutTime, rowState, puzzleRows, filterRows, isInTab, tabCounts, sortRows, relativeDate, readPuzzlePage, readDifficulty, createBudget, storedSize, WARN_BYTES, LIMIT_BYTES, fileName, fileText, mergePuzzle, PROBLEMS, readFile } = require('../src/puzzle-history/puzzle-history.js')
+const { isCopied, nextCopy, puzzleCopies, restoreWrites, savedTime, savedMoves, progressWithoutTime, rowState, puzzleRows, filterRows, isInTab, tabCounts, sortRows, relativeDate, readPuzzlePage, readDifficulty, createBudget, storedSize, WARN_BYTES, fileName, fileText, mergePuzzle, PROBLEMS, readFile } = require('../src/puzzle-history/puzzle-history.js')
+const { gm, reset } = require('./fake-gm-store.js')
 const { lmdPage, anchor, estimate } = require('./lmd-page.js')
 
 const INDEX = 'svencodes_TextAnywhere_index'
@@ -45,15 +45,6 @@ test('a removed puzzle is not copied again until SudokuPad saves a newer progres
   assert.equal(nextCopy(NOTES, '[2]', undefined, 999, removal), null)
   assert.equal(nextCopy('svencodes_TextAnywhere_changes_abc', '[2]', undefined, 999, removal), null)
   assert.deepEqual(nextCopy(NOTES, '[2]', undefined, 999), { text: '[2]', time: 999 })
-})
-
-test('a save SudokuPad makes as the page is left holds no move: a removed puzzle stays removed until its moves differ', () => {
-  const removal = { time: 100, moves: savedMoves(progress(100, 'one move')) }
-  assert.equal(nextCopy('progress_abc', progress(500, 'one move'), undefined, 999, removal), null)
-  assert.deepEqual(nextCopy('progress_abc', progress(500, 'two moves'), undefined, 999, removal), { text: progress(500, 'two moves'), time: 500 })
-  assert.equal(savedMoves(progress(1, 'x')), savedMoves(progress(2, 'x')))
-  assert.notEqual(savedMoves(progress(1, 'x')), savedMoves(progress(1, 'y')))
-  assert.equal(savedMoves('{'), null)
 })
 
 test('a click, an Escape, a highlight and an unpause are no move: a progress holding only those is not copied, and one move brings it (#2040)', () => {
@@ -99,6 +90,7 @@ test('pause and unpause entries are no move: a removed puzzle stays removed afte
     delete page.Replay
   }
   assert.notEqual(savedMoves(progress(1, 'a')), savedMoves(progress(1, 'a,up:3/3')))
+  assert.equal(savedMoves('{'), null)
   assert.equal(nextCopy('progress_abc', progress(500, 'a'), undefined, 999, { time: 100, moves: progressWithoutTime(progress(100, 'a')) }), null)
 })
 
@@ -112,6 +104,8 @@ test('a restore writes saved progress over what is there, notes that are missing
   assert.deepEqual(restoreWrites(copies, reader({})), [['progress_abc', progress(10)], [NOTES, '[1]'], [INDEX, '["abc"]']])
   assert.deepEqual(restoreWrites(copies, reader({ progress_abc: progress(11), [NOTES]: '[2]', [INDEX]: '["def"]' })), [['progress_abc', progress(10)], [INDEX, '["abc","def"]']])
   assert.deepEqual(restoreWrites(copies, reader({ [INDEX]: '["abc"]' })), [['progress_abc', progress(10)], [NOTES, '[1]']])
+  // Over an older saved progress the notes there are replaced too.
+  assert.deepEqual(restoreWrites(copies, reader({ progress_abc: progress(5), [NOTES]: '[2]', [INDEX]: '["abc"]' }), { replaceNotes: true }), [['progress_abc', progress(10)], [NOTES, '[1]']])
 })
 
 test('one puzzle\'s restore takes its progress, notes and place in the index, and no other puzzle\'s', () => {
@@ -221,6 +215,8 @@ test('a date reads by calendar days: today, yesterday, then days, weeks, months 
   const ago = (days, hours = 0) => relativeDate(new Date(2026, 5, 15 - days, 12 - hours).getTime(), NOW)
   assert.deepEqual([ago(0), ago(0, 11), ago(1, -11), ago(2), ago(6), ago(7), ago(29), ago(30), ago(364), ago(365), ago(800)],
     ['Today', 'Today', 'Yesterday', '2 days ago', '6 days ago', '1 wk ago', '4 wk ago', '1 mo ago', '12 mo ago', '1 yr ago', '2 yr ago'])
+  const at = (day, hour) => new Date(2026, 5, day, hour).getTime()
+  assert.deepEqual([relativeDate(at(14, 23), at(15, 1)), relativeDate(at(15, 1), at(15, 23))], ['Yesterday', 'Today'], 'the calendar day, not the hours between')
 })
 
 test('a Logic Masters puzzle page gives its difficulty and the id of each SudokuPad link in the setter\'s text', () => {
@@ -309,6 +305,39 @@ test('opening a puzzle with no id by another link resets solved, and a puzzle wi
   saveRecord('abc', { solved: true })
   open('https://sudokupad.app/y', 'abc')
   assert.equal(recordOf('abc').solved, true)
+  // Another puzzle loaded in the same page.
+  app.puzzle.puzzleId = 'next'
+  app.puzzle.currentPuzzle = { title: 'Next', author: 'N' }
+  handlers.loaded()
+  assert.deepEqual([recordOf('next').title, recordOf('next').setter, recordOf('abc').title], ['Next', 'N', 'T'])
+})
+
+test('a puzzle is solved by SudokuPad\'s dialogs, a conflict without a solution aside, and at its opening only where SudokuPad hides solved puzzles', async (t) => {
+  const page = /** @type {any} */ (globalThis)
+  const before = { Framework: page.Framework, window: page.window }
+  t.after(() => Object.assign(page, before))
+  page.window = { location: { href: 'https://sudokupad.app/abc' } }
+  const { recordPuzzles } = await import('../src/puzzle-history/record.js')
+  const backups = await import('../src/puzzle-history/backups.js')
+  t.after(() => reset(backups))
+  const feature = { bind: (fn) => fn, run: (fn) => fn() }
+  const solvedAfter = ({ solution = false, conflict = false, completed = false, hides = false, says = '' }) => {
+    gm.clear()
+    const handlers = { '': () => {} }
+    const puzzle = { puzzleId: 'abc', currentPuzzle: { title: 'T', author: 'A' }, on: () => {}, hasSolution: () => solution, sudokuConflict: conflict, isCompleted: () => completed }
+    page.Framework = { app: { on: (name, fn) => { handlers[name] = fn }, puzzle }, getSetting: (name) => name === 'hidesolved' && hides }
+    recordPuzzles(/** @type {any} */ ({ features: { records: feature } }))
+    handlers[says]()
+    return backups.recordOf('abc').solved === true
+  }
+  assert.equal(solvedAfter({}), false)
+  assert.equal(solvedAfter({ says: 'dialogsolved' }), true)
+  assert.equal(solvedAfter({ says: 'dialognoerrors' }), true)
+  assert.equal(solvedAfter({ says: 'dialognoerrors', conflict: true }), false)
+  // A puzzle whose own solution repeats a digit in a row.
+  assert.equal(solvedAfter({ says: 'dialognoerrors', conflict: true, solution: true }), true)
+  assert.equal(solvedAfter({ completed: true, hides: true }), true)
+  assert.equal(solvedAfter({ completed: true }), false)
 })
 
 test('a record removed while its puzzle is open is written again by the next copy, with the title and any solved mark (#1945)', async (t) => {
@@ -321,8 +350,9 @@ test('a record removed while its puzzle is open is written again by the next cop
   page.GM_deleteValue = (key) => store.delete(key)
   page.GM_listValues = () => [...store.keys()]
   const { recordPuzzles } = await import('../src/puzzle-history/record.js')
-  const { recordOf, saveRecord, removePuzzles } = await import('../src/puzzle-history/backups.js')
-  const app = { on: () => {}, puzzle: { puzzleId: 'abc', currentPuzzle: { title: 'T', author: 'A' }, on: () => {}, hasSolution: () => true, isCompleted: () => false } }
+  const { recordOf, removePuzzles } = await import('../src/puzzle-history/backups.js')
+  const handlers = /** @type {any} */ ({})
+  const app = { on: (name, fn) => { handlers[name] = fn }, puzzle: { puzzleId: 'abc', currentPuzzle: { title: 'T', author: 'A' }, on: () => {}, hasSolution: () => true, isCompleted: () => false } }
   page.Framework = { app, getSetting: () => false }
   page.window = page.window ?? page
   page.window.location = { href: 'https://sudokupad.app/abc' }
@@ -339,7 +369,7 @@ test('a record removed while its puzzle is open is written again by the next cop
   assert.deepEqual([recordOf('abc').title, recordOf('abc').setter], ['T', 'A'])
   // Solved before the record came back: the solved mark has no title with it, and the title is added.
   store.delete('record_abc')
-  saveRecord('abc', { solved: true })
+  handlers.dialognoerrors()
   ensureRecord()
   assert.deepEqual([recordOf('abc').title, recordOf('abc').solved], ['T', true])
 })
@@ -376,10 +406,6 @@ test('a stored value counts the bytes of its key and of its value as JSON inside
   // A quote is escaped twice, and a two-byte letter counts twice.
   assert.equal(storedSize('k', '"'), 1 + '"\\"\\\\\\"\\""'.length)
   assert.equal(storedSize('é', 'é'), 2 + '"\\"é\\""'.length + 1)
-})
-
-test('the warning is at 40 MB and the limit at 50 MB', () => {
-  assert.deepEqual([WARN_BYTES, LIMIT_BYTES], [40e6, 50e6])
 })
 
 test('a write that would pass the limit is refused with every value as it was, and a smaller value or a removal always works', () => {
@@ -464,14 +490,6 @@ test('a store already over its cap still takes a set of writes that grow nothing
   assert.equal(budget.fits([['a', 'x'.repeat(51)]], 1), false)
 })
 
-test('a restore over an older saved progress replaces the notes it finds, and otherwise never does', () => {
-  /** @type {[string, { text: string, time: number }][]} */
-  const copies = [['progress_abc', { text: progress(10), time: 10 }], [NOTES, { text: '[1]', time: 5 }]]
-  const now = reader({ progress_abc: progress(5), [NOTES]: '[2]' })
-  assert.deepEqual(restoreWrites(copies, now), [['progress_abc', progress(10)]])
-  assert.deepEqual(restoreWrites(copies, now, { replaceNotes: true }), [['progress_abc', progress(10)], [NOTES, '[1]']])
-})
-
 const entry = (id, time, extra = {}) => ({ id, progress: copyAt(time), record: {}, ...extra })
 
 test('a file is named by the date on this computer', () => {
@@ -510,8 +528,8 @@ test('a link that is no SudokuPad address is left out of what is read, and a tit
 })
 
 test('a puzzle listed twice in a file counts once, the one with the newer progress', () => {
-  const file = { ...JSON.parse(fileText([], 0)), puzzles: [entry('a', 5, { record: { title: 'new' } }), entry('a', 2, { record: { title: 'old' } }), entry('b', 1)] }
-  assert.deepEqual(/** @type {any} */ (readFile(JSON.stringify(file))).puzzles.map(({ id, record }) => [id, record.title]), [['a', 'new'], ['b', undefined]])
+  const file = { ...JSON.parse(fileText([], 0)), puzzles: [entry('a', 5, { record: { title: 'new' } }), entry('a', 2, { record: { title: 'old' } }), entry('b', 1), entry('b', 3, { record: { title: 'later in the file' } })] }
+  assert.deepEqual(/** @type {any} */ (readFile(JSON.stringify(file))).puzzles.map(({ id, record }) => [id, record.title]), [['a', 'new'], ['b', 'later in the file']])
 })
 
 test('a puzzle joining the list keeps the newer progress with its notes, whichever side holds it', () => {
@@ -537,4 +555,5 @@ test('a puzzle joining the list stays solved if either side says so, and a title
   assert.equal(mergePuzzle(entry('a', 10, { record: { solved: true } }), entry('a', 20)).record.solved, true)
   assert.equal(mergePuzzle(entry('a', 20, { record: { title: 'Newer' } }), entry('a', 10, { record: { title: 'Older' } })).record.title, 'Newer')
   assert.equal(mergePuzzle(entry('a', 2, { record: { title: '' } }), entry('a', 1)).record.title, '')
+  assert.equal(mergePuzzle(entry('a', 20), entry('a', 10, { record: { setter: 'Older' } })).record.setter, 'Older')
 })

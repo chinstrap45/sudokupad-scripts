@@ -1,0 +1,91 @@
+/* global PuzzleTools */
+import { describe, it } from 'node:test'
+import assert from 'node:assert/strict'
+import { LARGE_PUZZLE_TOOLS_DIALOG, UI_TWEAKS_DIALOG } from '../scripts.mjs'
+import { closeDialogWith, openScriptDialog } from '../settings.mjs'
+import { settle } from '../settle.mjs'
+import { TILES, TILE_MARK, PUZZLES, open, play, tilesUp, pictures, LOAD_STEPS, SAME_PIXELS, UI_TWEAKS_HALO, HALO_STEPS } from './large-puzzle-tools-mark-tiles-helpers.mjs'
+
+describe('the large board with UI Tweaks\' halo on', { concurrency: false }, () => {
+  // The pictures differ in the smoothing of the marks' edges (the tiles' text is grey, the board's has colored fringes), so a pixel counts at 96 of 255 in brightness: a missing halo at
+  // full strength or 70% is far past it. The strength limits (20 and 100) are read off the tiles' halo opacity below.
+  for (const [size, strength] of [[1, 100], [3, 70], [10, 100]]) {
+    it(`looks as it does with UI Tweaks alone, at halo size ${size} and strength ${strength}, with tiles and the halo in them`, async () => {
+      const results = await pictures('plain', HALO_STEPS, { scripts: ['ui-tweaks.user.js'], saved: { UiTweaks_markHalo: String(size), UiTweaks_haloStrength: String(strength) }, step: 96, byLight: true })
+      for (const { label, count } of results) assert.ok(count <= SAME_PIXELS, `after ${label}: ${count} pixels differ`)
+    })
+  }
+
+  it('looks as it does with UI Tweaks alone when both scripts are installed at the page load', async () => {
+    const results = await pictures('plain', LOAD_STEPS.slice(0, 6), { atLoad: true, scripts: ['ui-tweaks.user.js'], saved: { UiTweaks_markHalo: '4', UiTweaks_haloStrength: '100' }, step: 96, byLight: true })
+    for (const { label, count } of results) assert.ok(count <= SAME_PIXELS, `after ${label}: ${count} pixels differ`)
+  })
+
+  for (const strength of [20, 100]) {
+    it(`gives the halo in the tiles the opacity of strength ${strength}`, async () => {
+      const { context, p } = await open(PUZZLES.plain(), { scripts: ['ui-tweaks.user.js'], saved: { UiTweaks_markHalo: '10', UiTweaks_haloStrength: String(strength) } })
+      try {
+        await tilesUp(p)
+        await play(p, { seed: 7, steps: 100 })
+        const opacity = () => p.evaluate(() => Number(window.getComputedStyle(document.querySelector('#large-puzzle-tools-tiles [data-halo-layer]')).opacity))
+        assert.equal(await settle(opacity, strength / 100), strength / 100)
+      } finally {
+        await context.close()
+      }
+    })
+  }
+
+  it('draws the halo of a mark in its tile and leaves none of it in the board', async () => {
+    const { context, p } = await open(PUZZLES.plain(), { scripts: ['ui-tweaks.user.js'], saved: { UiTweaks_markHalo: '4' } })
+    try {
+      await tilesUp(p)
+      await play(p, { seed: 7, steps: 400 })
+      const counts = () => p.evaluate((selector) => ({
+        marks: document.querySelectorAll(selector).length,
+        haloCopies: document.querySelectorAll('#large-puzzle-tools-tiles .large-puzzle-tools-mark-halo').length,
+        inBoard: document.querySelectorAll('#ui-tweaks-halo-layer .cell-candidates text, #ui-tweaks-halo-layer .cell-pencilmarks text').length,
+        layer: document.querySelectorAll('#ui-tweaks-halo-layer').length
+      }), TILE_MARK)
+      assert.equal(await settle(async () => { const c = await counts(); return c.marks > 50 && c.haloCopies === c.marks && c.inBoard === 0 }, true), true, JSON.stringify(await counts()))
+      // Halo off: no halo copies in the tiles; on again: they are back.
+      for (const { value, halo } of [{ value: '0', halo: false }, { value: '4', halo: true }]) {
+        await openScriptDialog(p, 'UI Tweaks', UI_TWEAKS_DIALOG)
+        await p.locator(UI_TWEAKS_HALO).fill(value)
+        await closeDialogWith(p, 'Save', UI_TWEAKS_DIALOG)
+        assert.equal(await settle(async () => { const c = await counts(); return halo ? c.haloCopies === c.marks && c.marks > 50 : c.haloCopies === 0 && c.marks > 50 }, true), true, `halo ${value}: ${JSON.stringify(await counts())}`)
+      }
+      // Speed fixes off: SudokuPad's marks are back with the halo's own copies in the board, and the halo layer is where it was.
+      await openScriptDialog(p, 'Large Puzzle Tools', LARGE_PUZZLE_TOOLS_DIALOG)
+      await p.locator(`${LARGE_PUZZLE_TOOLS_DIALOG} input[data-option="speedFixes"]`).uncheck()
+      await closeDialogWith(p, 'Save', LARGE_PUZZLE_TOOLS_DIALOG)
+      assert.equal(await settle(() => p.locator(TILES).count(), 0), 0, 'the tiles are gone')
+      assert.equal(await settle(async () => { const c = await counts(); return c.inBoard > 50 && c.haloCopies === 0 }, true), true, JSON.stringify(await counts()))
+    } finally {
+      await context.close()
+    }
+  })
+})
+
+describe('two pictures started at once with UI Tweaks\' halo on', { concurrency: false }, () => {
+  it('each hold the halo of every mark once', async () => {
+    const { context, p, errors } = await open(PUZZLES.plain(), { scripts: ['ui-tweaks.user.js'], saved: { UiTweaks_markHalo: '4' } })
+    try {
+      await tilesUp(p)
+      await play(p, { seed: 7, steps: 60 })
+      const copies = () => p.evaluate(() => document.querySelectorAll('#large-puzzle-tools-tiles .large-puzzle-tools-mark-halo').length)
+      assert.equal(await settle(async () => (await copies()) === await p.locator(TILE_MARK).count(), true), true)
+      const halos = await p.evaluate(async () => {
+        const dims = { width: 200, height: 200 }
+        const pictures = await Promise.all([PuzzleTools.puzzleToSvg(dims), PuzzleTools.puzzleToSvg(dims)])
+        return pictures.map((text) => text.split('large-puzzle-tools-mark-halo').length - 1)
+      })
+      const marks = await p.locator(TILE_MARK).count()
+      assert.ok(marks > 10)
+      assert.deepEqual(halos, [marks, marks])
+      assert.equal(await p.locator('#svgrenderer .large-puzzle-tools-mark-halo').count(), 0, 'the board keeps none of it')
+      assert.deepEqual(errors, [])
+    } finally {
+      await context.close()
+    }
+  })
+})

@@ -1003,14 +1003,14 @@ ${stack}`;
     if (applied === 0 && skipped === 0) return "Nothing to paste: the text holds none of this script's settings.";
     return `Pasted ${applied} setting${applied === 1 ? "" : "s"}${skipped ? `; skipped ${skipped} that did not check out` : ""}.`;
   }
-  function wireActs(root, { copied, readers, upgrade, apply, snapshot, feature }, win) {
+  function wireActs(root, { copied, copiedMessage = "Settings copied.", readers, upgrade, apply, report = (values, skipped, from) => pasteReport(Object.keys(values).length, skipped, from), snapshot, feature }, win) {
     const say = (message, options) => setDialogStatus(root, message, options);
     const acts = {
       "copy-settings": {
         verb: "copy",
         run: async () => {
           await win.navigator.clipboard.writeText(copied());
-          say("Settings copied.");
+          say(copiedMessage);
         }
       },
       "paste-settings": {
@@ -1018,7 +1018,7 @@ ${stack}`;
         run: async () => {
           const { values, skipped, from } = pastedSettings(await win.navigator.clipboard.readText(), readers, upgrade);
           if (Object.keys(values).length > 0) feature.runInDialog(() => writeOrRestore(snapshot, () => apply(values)));
-          say(pasteReport(Object.keys(values).length, skipped, from));
+          say(report(values, skipped, from));
         }
       },
       "copy-error-log": {
@@ -1285,7 +1285,7 @@ ${stack}`;
       event.target
     ));
     if (onClosed) watchDialogClosed(body, onClosed, feature, { doc, win });
-    wireDialog(dialog, { buttons, off, name, acts: { ...copyPaste, snapshot, feature } }, { doc, win });
+    wireDialog(dialog, { buttons, off, name, acts: { snapshot, ...copyPaste, feature } }, { doc, win });
     return body;
   }
 
@@ -3522,7 +3522,8 @@ ${stack}`;
       const looksNow = state.look;
       let draftLooks = Object.fromEntries(LOOKS.map(({ name }) => [name, looksNow[name]]));
       let draftCustom = savedHex(state.look.boxColor) ?? BOX_WHITE;
-      const editedLooks = () => changedRows(LOOKS, draftLooks, state.look);
+      let restored = false;
+      const looksToSave = () => restored ? LOOKS : changedRows(LOOKS, draftLooks, state.look);
       const box = settingsUi.run(() => showSettingsDialog(dialogs, {
         prefix: CLASS_PREFIX,
         name: SCRIPT_NAME,
@@ -3532,13 +3533,13 @@ ${stack}`;
         bodyId: DIALOG_ID,
         styleId: DIALOG_STYLE_ID,
         css: DIALOG_CSS,
-        changed: () => colorsEdited || editedLooks().length > 0,
+        changed: () => colorsEdited || looksToSave().length > 0,
         snapshot: snapshotSave,
         feature: settingsUi,
         save: () => {
           if (colorsEdited) parts.looks.saveColors(draft);
-          else if (editedLooks().length) parts.looks.keepStartingColors();
-          for (const { name } of editedLooks()) parts.looks.setLook(name, draftLooks[name]);
+          else if (looksToSave().length) parts.looks.keepStartingColors();
+          for (const { name } of looksToSave()) parts.looks.setLook(name, draftLooks[name]);
           parts.panel.showPanelValues();
         },
         copyPaste: {
@@ -3562,6 +3563,7 @@ ${stack}`;
       if (!box) return;
       const restoreDefaults = () => {
         draftLooks = { ...draftLooks, ...dialogDefaults() };
+        restored = true;
         draft = parts.looks.startingColors(pages);
         colorsEdited = true;
         draw();

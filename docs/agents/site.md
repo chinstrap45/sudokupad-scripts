@@ -15,8 +15,9 @@ Read this before you change `site/`, retake a picture, edit a slideshow or touch
   #1529): prod's `site/` at the root, and under `/dev/` dev's `site/`, marked noindex, each site with its own pictures, and dev's install
   links naming a dev copy of every published script. The dev homepage has a warning at the top of the overview (`DEV_WARNING` in
   `build-site.js`, Chris, 2026-12-19); the builder stops at a dev homepage with no `<main>`. A dev copy has " (dev)" on
-  its `@name` and `SCRIPT_NAME` and updates from its own Pages address; `SCRIPT_ID`, `@namespace` and `@version` stay, so both
-  copies share saved settings (Chris, 2026-12-05). Penpa+ Redirect's dev copy (`penpaDevCopy`) also sends links to the fork's dev site
+  its `@name` and `SCRIPT_NAME` and updates from its own Pages address; `SCRIPT_ID` and `@namespace` stay, so both
+  copies share saved settings (Chris, 2026-12-05). Its `@version` and version constant are `X.Y.(Z + the commits to that built file)` (#2123):
+  `.github/workflows/pages.yml` fetches the full history of `dev`, and the builder refuses a shallow clone. Penpa+ Redirect's dev copy (`penpaDevCopy`) also sends links to the fork's dev site
   (`https://chinstrap45.github.io/penpa-edit/dev/`), catches links to the fork's public site, and stays off the dev site's own pages.
   The builder stops at a script lacking a line to rewrite, and refuses an out folder that holds files.
 - **The changelog page** (#1763, #1994): the page changelog.html is not in `site/`: `build-site.js` writes it at the root and under `/dev/`, each
@@ -68,6 +69,9 @@ The rule is `AGENTS.md`'s (Chris, 2026-11-06). The pictures it retakes are the s
   gets a new name and no cache serves old bytes. A retake needs no step of its own. `og:image` is written as an absolute address
   on the Pages host, since a chat site fetches it. An address handed out for an old picture stops serving at the next deploy.
   README pictures, if added, need their own rule: GitHub renders the README, not Pages.
+- A bullet on a script's page stays only if it would make someone install the script, or tells them something that would surprise them
+  once it runs (Chris, 2026-12-26, #2157). What the slideshow shows, what anyone would expect and how a thing works inside go in the README's
+  script notes or the reference page. Four or five bullets are plenty.
 - A small touch a user would not look for (a hover state, a fade, a snap feel, a cursor) gets no line in `site/`, on any script's
   page; only a feature a user would look up gets one (Chris, 2026-11-08). Pictures are still retaken when a change alters what
   they show.

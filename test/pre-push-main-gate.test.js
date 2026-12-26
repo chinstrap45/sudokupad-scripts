@@ -29,7 +29,7 @@ beforeEach(() => {
 afterEach(() => fs.rmSync(dir, { recursive: true, force: true }))
 
 function fakeNpm (failing = '') {
-  fs.writeFileSync(path.join(bin, 'npm'), `#!/bin/sh\necho "$*" >> "${dir}/npm.log"\necho "\${GIT_DIR:-unset}" >> "${dir}/npm.gitdir"\n[ "$*" = "${failing}" ] && exit 1\nexit 0\n`, { mode: 0o755 })
+  fs.writeFileSync(path.join(bin, 'npm'), `#!/bin/sh\necho "$*" >> "${dir}/npm.log"\necho "\${GIT_DIR:-unset}" >> "${dir}/npm.gitdir"\necho "\${VERSION_BASE_REF:-unset}" >> "${dir}/npm.base"\n[ "$*" = "${failing}" ] && exit 1\nexit 0\n`, { mode: 0o755 })
 }
 
 // `refs` are the lines git writes to a pre-push hook's stdin.
@@ -53,11 +53,29 @@ describe('the dev-push gate (#1328, #1531)', () => {
     assert.deepEqual(npmCalls(), [])
   })
 
-  it('lets a push to main through, red or not: a promotion only moves main to a commit the gate passed', () => {
+  it('runs only the version check for a push to main, whatever the suites say, with the sha main has on the remote (#2123)', () => {
     fakeNpm('test')
-    const result = push([line('refs/heads/main', 'a'.repeat(40))])
+    const released = 'b'.repeat(40)
+    const result = push([`refs/heads/dev ${head} refs/heads/main ${released}`])
     assert.equal(result.status, 0, result.stderr)
+    assert.deepEqual(npmCalls(), ['run test:version-bump'])
+    assert.deepEqual(fs.readFileSync(path.join(dir, 'npm.base'), 'utf8').trim().split('\n'), [released])
+  })
+
+  it('refuses a push to main when the version check fails', () => {
+    fakeNpm('run test:version-bump')
+    const result = push([`refs/heads/dev ${head} refs/heads/main ${'b'.repeat(40)}`])
+    assert.notEqual(result.status, 0)
+    assert.match(result.stderr, /npm run release/)
+  })
+
+  it('checks nothing for the first push of main, or a push of main that is not HEAD refuses', () => {
+    fakeNpm()
+    assert.equal(push([`refs/heads/dev ${head} refs/heads/main ${ZERO}`]).status, 0)
     assert.deepEqual(npmCalls(), [])
+    const result = push([`refs/heads/dev ${'a'.repeat(40)} refs/heads/main ${'b'.repeat(40)}`])
+    assert.notEqual(result.status, 0)
+    assert.match(result.stderr, /not HEAD/)
   })
 
   it('runs nothing when dev is deleted', () => {

@@ -10,6 +10,12 @@ prod, promotion; spec #1529). The push to `main` starts the Pages deploy.
 promotion ships, big changes only (`docs/agents/site.md` § The changelog page), under a new first heading, the promotion's date
 (`YYYY-MM-DD`). Show the lines to Chris with what the promotion ships, land the approved ones on `dev`, and promote that commit.
 
+**The release, with the changelog** (Chris, 2026-12-25, #2123): a change raises no `@version`; `npm run build` leaves versions alone. In the same commit as the
+changelog, on `dev` just before the push, run `git fetch origin main && npm run release`: it raises, once, each script whose built file differs from `origin/main`'s, to
+`main`'s next patch, the Megapack last, and a second run raises nothing. Commit what it changes. The push to `main` runs `test/version-bump.test.js` through
+`hooks/pre-push-main-gate.sh` and is refused when a changed script is not above the `main` it replaces. A dev copy's number is `X.Y.(Z + the commits to its built file)`,
+made by `build-site.js` from `dev`'s full history (`docs/agents/site.md`).
+
 **The player trial, before the walk-through** (Chris, 2026-12-24): run `docs/agents/player-trial.md` on each script whose behavior this promotion changes,
 and show Chris the confirmed problems with what the promotion ships. Chris decides whether one holds the promotion.
 

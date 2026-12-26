@@ -274,8 +274,11 @@ describe('Text Anywhere\'s settings dialog', { concurrency: false }, () => {
     assert.deepEqual(await savedValues(p, keys), before, 'Cancel keeps the saved settings')
     assert.deepEqual([await valueOf(p, SIZE_SLIDER), await valueOf(p, OPACITY_SLIDER)], [10, 40], 'and the sliders')
     await p.click(SETTINGS_BUTTON)
+    // As another tab saves it: this one still holds the default.
+    await read(p, (key) => Framework.setData(key, false), OPACITY_SHOWN_KEY)
     await dialogButton(p, 'Restore defaults').click()
     await closeDialogWith(p, 'Save', EDITOR)
+    assert.deepEqual(await savedValues(p, [OPACITY_SHOWN_KEY]), { [OPACITY_SHOWN_KEY]: null }, 'a setting another tab saved is restored too (#2159)')
     assert.deepEqual([await valueOf(p, SIZE_SLIDER), await valueOf(p, OPACITY_SLIDER)], [6, 100], 'Save moves the sliders to the default size and opacity')
     assert.equal(await savedPreset(p), 'page-1')
     assert.deepEqual(await savedColors(p), startColors, 'the saved colors are the starting colors')

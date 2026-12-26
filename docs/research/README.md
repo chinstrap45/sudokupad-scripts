@@ -61,8 +61,9 @@ folder (`docs/research/setter-hints/`, `docs/research/sudokumaker/`). Paths belo
 - `docs/research/large-puzzle-ui-right-drag.md` — SudokuPad's "Test Large Puzzle UI" takes the right-button drag (2026-11-07). Why
   no feature relies on a right-drag (ruled; `AGENTS.md`).
 - `docs/research/large-puzzle-speed.md` — What makes SudokuPad slow on very large puzzles (2026-12-23). Verdict: the conflict check, repeated for
-  every saved move on a reload, and the repainting of every mark; a script can fix both. Also what our own scripts add (#1924 to #1928),
-  and the times of 2026-12-25 in Chrome on Windows: with Large Puzzle Tools a nearly finished board opens in seconds, not 6 minutes, and all nine scripts together slow it (#2110).
+  every saved move on a reload, and the repainting of every mark; a script can fix both. Also what our own scripts add (#1924 to #1928), what UI Tweaks'
+  halo still costs (the second halo audit, 2026-12-25; probe `docs/research/script-costs/halo-audit.mjs`, tried changes `docs/research/script-costs/halo-audit-what-if.mjs`),
+  and the times in Chrome on Windows with each set of scripts (`docs/agents/large-puzzle-timing.md`).
 - `docs/research/sudokupad-row-col-labels.md` — SudokuPad's Show Row/Col Labels (2026-11-28). What it draws, which cell it
   calls 1 (`getMinMaxRC`), and the Penpa UI's four-sided labels; read for Adjustable Grid Labels (#1264), then run live for #1266:
   label 1, the labels' color and margin, a script's own group through a puzzle load, and the rule that hides them; also that fog's
@@ -334,6 +335,8 @@ Research for the setter-hints map (#1167): a format for a setter's own progressi
 - `docs/research/tooling/attack-78-control-pen-1211.md` — Attack 78 fails waiting for `#control-pen` on GitHub (2026-11-28). Which nights, why #1061 and #1210 are cleared, and the cause (#1269): a reload sooner than SudokuPad's 500 ms settings save loses the pen tool.
 - `docs/research/tooling/shared-code-inventory.md` — Shared code inventory (2026-11-07). What is duplicated across the scripts, as
   candidates for `lib/`.
+- `docs/research/tooling/repeated-code-across-scripts.md` — What is still written more than once in `src/` (2026-12-26)? The saved settings and
+  their dialogs, about 170 lines, which have drifted: Pen Tool Extras' Restore defaults and Paste miss a setting another tab saved.
 - `docs/research/tooling/tampermonkey-control-other-scripts.md` — Can one userscript switch off or remove another? (2026-12-24). No, so a separate copy
   must look for the Megapack and not start. Also the size of a bundle of all eight SudokuPad scripts: 669 KB against 1,090 KB.
 - `docs/research/tooling/tampermonkey-in-playwright.md` — Can a test install the scripts into a real Tampermonkey? (2026-11-07).
@@ -368,6 +371,8 @@ Research for the setter-hints map (#1167): a format for a setter's own progressi
   (2026-12-25, #2077): 125 bugs planted, 9 missed and now covered, 39 tests deleted, each with the test that still covers it.
 - `docs/research/tooling/test-cut/review-pen-tool-extras.md` — Which Pen Tool Extras tests are redundant, and which bugs its tests miss
   (2026-12-25, #2132): 176 bugs planted, 18 missed and now covered, 44 tests deleted, each with the test that still covers it.
+- `docs/research/tooling/test-cut/review-puzzle-history.md` — Which Puzzle History tests are redundant, and which bugs its tests miss
+  (2026-12-26, #2156): 224 bugs planted, 27 missed and now covered, 14 tests and 2 rows deleted, each with the test that still covers it.
 - `docs/research/tooling/test-cut/review-auto-color-cells.md` — Which Auto Color Cells tests are redundant, and which bugs its tests miss
   (2026-12-25, #2130): 154 bugs planted, 13 missed and now covered, 37 entries deleted, each with the test that still covers it.
 

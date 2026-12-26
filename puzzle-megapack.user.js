@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         ChinStrap's Puzzle Megapack
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.1.81
+// @version      0.1.86
 // @author       ChinStrap
 // @description  Every ChinStrap script for SudokuPad, Logic Masters and Penpa+ in one install.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/
@@ -18,6 +18,7 @@
 // @grant        GM_setValue
 // @grant        GM_listValues
 // @grant        GM_deleteValue
+// @grant        GM_registerMenuCommand
 // @run-at       document-start
 // @updateURL    https://raw.githubusercontent.com/chinstrap45/sudokupad-scripts/main/puzzle-megapack.user.js
 // @downloadURL  https://raw.githubusercontent.com/chinstrap45/sudokupad-scripts/main/puzzle-megapack.user.js
@@ -872,14 +873,14 @@ ${stack}`;
     if (applied === 0 && skipped === 0) return "Nothing to paste: the text holds none of this script's settings.";
     return `Pasted ${applied} setting${applied === 1 ? "" : "s"}${skipped ? `; skipped ${skipped} that did not check out` : ""}.`;
   }
-  function wireActs(root, { copied, readers, upgrade, apply, snapshot, feature }, win) {
+  function wireActs(root, { copied, copiedMessage = "Settings copied.", readers, upgrade, apply, report = (values, skipped, from) => pasteReport(Object.keys(values).length, skipped, from), snapshot, feature }, win) {
     const say = (message, options) => setDialogStatus(root, message, options);
     const acts = {
       "copy-settings": {
         verb: "copy",
         run: async () => {
           await win.navigator.clipboard.writeText(copied());
-          say("Settings copied.");
+          say(copiedMessage);
         }
       },
       "paste-settings": {
@@ -887,7 +888,7 @@ ${stack}`;
         run: async () => {
           const { values, skipped, from } = pastedSettings(await win.navigator.clipboard.readText(), readers, upgrade);
           if (Object.keys(values).length > 0) feature.runInDialog(() => writeOrRestore(snapshot, () => apply(values)));
-          say(pasteReport(Object.keys(values).length, skipped, from));
+          say(report(values, skipped, from));
         }
       },
       "copy-error-log": {
@@ -1154,7 +1155,7 @@ ${stack}`;
       event.target
     ));
     if (onClosed) watchDialogClosed(body, onClosed, feature, { doc, win });
-    wireDialog(dialog, { buttons, off, name, acts: { ...copyPaste, snapshot, feature } }, { doc, win });
+    wireDialog(dialog, { buttons, off, name, acts: { snapshot, ...copyPaste, feature } }, { doc, win });
     return body;
   }
 
@@ -6587,6 +6588,7 @@ ${stack}`;
     let running = false;
     let again = false;
     let atOnce = false;
+    let pictured = false;
     let held = null;
     let warned = false;
     let pictureStyle = "";
@@ -6653,6 +6655,7 @@ ${stack}`;
           warned = true;
         }
         canvas.style.display = drawn ? "block" : "none";
+        if (drawn && shown) pictured = true;
         moveBox();
       } finally {
         running = false;
@@ -6668,7 +6671,7 @@ ${stack}`;
       timer = setTimeout(feature.bind(redraw2), atOnce ? 0 : REDRAW_WAIT_MS);
     }
     function moveBox() {
-      if (placeMap()) {
+      if (placeMap() && pictured) {
         atOnce = true;
         schedule();
       }
@@ -6715,9 +6718,11 @@ ${stack}`;
         if (!wanted()) {
           if (shown) {
             shown = false;
+            pictured = false;
             watcher.disconnect();
             clearTimeout(timer);
             root.hidden = true;
+            canvas.style.display = "none";
           }
           return;
         }
@@ -6726,7 +6731,8 @@ ${stack}`;
           shown = true;
           root.hidden = false;
           watcher.observe(boardSvg(), { subtree: true, attributes: true, childList: true, characterData: true });
-          atOnce = true;
+          schedule();
+        } else if (!pictured && !running) {
           schedule();
         }
         moveBox();
@@ -8527,8 +8533,8 @@ ${stack}`;
   var settingDefaults = () => tableDefaults(SETTING_ROWS4);
   var readSettings2 = (store2) => readTable(SETTING_ROWS4, store2);
   var changedSettings = (draft, current) => changedRows(SETTING_ROWS4, draft, current).map((row) => row.name);
-  function saveChangedSettings2(store2, draft, current) {
-    const changed = saveChangedTable(store2, SETTING_ROWS4, draft, current).map((row) => row.name);
+  function saveChangedSettings2(store2, draft, current, forced) {
+    const changed = saveChangedTable(store2, SETTING_ROWS4, draft, current, forced).map((row) => row.name);
     changed.forEach((name) => {
       current[name] = draft[name];
     });
@@ -9681,9 +9687,9 @@ ${stack}`;
       steps.penPanel.off ? "" : PANEL_CSS
     ].join("\n"));
   }
-  function saveSettings2(runtime, draft) {
+  function saveSettings2(runtime, draft, forced) {
     const { savedData } = runtime;
-    const changed = saveChangedSettings2(savedData, draft, runtime.inForce);
+    const changed = saveChangedSettings2(savedData, draft, runtime.inForce, forced);
     if (!changed.length) return;
     effectsOf(changed).forEach((effect) => effect(runtime));
     applyStyle(runtime);
@@ -9939,6 +9945,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
     let set = runtime.active;
     let colorsChosen = false;
     let draft = { ...inForce };
+    let restored = /* @__PURE__ */ new Set();
     let box = null;
     const { pages, note: paletteNote } = dialogPalette(runtime);
     const presets = paletteOptions(pages.length);
@@ -9959,6 +9966,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
     };
     const restoreDefaults = () => {
       draft = settingDefaults();
+      restored = new Set(SETTING_NAMES);
       if (!pickPreset(presets[0])) pickPreset(SUDOKUPAD_PRESET);
     };
     box = showSettingsDialog(dialogs, {
@@ -9972,19 +9980,19 @@ ${editor} .${prefix}divider { margin-left: 0; }
       // The largest, two-column dialog: centred in the window instead of over the board.
       centerOverBoard: false,
       off: guard.off,
-      changed: () => colorsChosen || changedSettings(draft, inForce).length > 0,
+      changed: () => colorsChosen || changedSettings(draft, inForce).length > 0 || restored.size > 0,
       snapshot: () => snapshotSave2(runtime),
       feature: steps.settings,
       save: () => {
         if (colorsChosen) saveColors(runtime, set);
-        saveSettings2(runtime, draft);
+        saveSettings2(runtime, draft, restored);
       },
       copyPaste: {
         // A copy with the saved settings off says so, not the defaults as if saved.
         copied: () => steps.saved.runInDialog(() => copiedSettings6(savedData)),
         readers: READERS6,
         apply: (values) => {
-          saveSettings2(runtime, withPasted(SETTING_ROWS4, inForce, values));
+          saveSettings2(runtime, withPasted(SETTING_ROWS4, inForce, values), pastedNames(SETTING_ROWS4, values));
           const pastedSet = COLORS_KEY in values ? readPenColors(values[COLORS_KEY]) : null;
           if (pastedSet) saveColors(runtime, pastedSet);
           draft = withPasted(SETTING_ROWS4, draft, values);
@@ -10737,13 +10745,19 @@ ${editor} .${prefix}divider { margin-left: 0; }
       budget.remove(removedKey(puzzle.id));
       loaded++;
     }
+    copier(/* @__PURE__ */ new Set())();
     return { loaded, total: puzzles2.length };
   }
   function writesFor(id, held, merged) {
     const [progressName, notesName, changesName] = puzzleSavedKeys(id, "");
     const wanted = [[progressName, merged.progress, held?.progress], [notesName, merged.notes, held?.notes], [changesName, merged.changes, held?.changes]];
     const shortid = shortidOf(merged.progress.text);
-    if (merged.progress !== held?.progress || merged.progress.time <= dismissedTime(progressName) && (savedTimeOf(progressName) ?? 0) < merged.progress.time) wanted.push([pendingKey(id), merged.progress.time, void 0]);
+    const saved = savedTimeOf(progressName);
+    const newer = saved === null || merged.progress.time > saved || hasNoMoves(
+      /** @type {string} */
+      savedText(progressName)
+    );
+    if (newer && (merged.progress !== held?.progress || merged.progress.time <= dismissedTime(progressName))) wanted.push([pendingKey(id), merged.progress.time, void 0]);
     if (Object.keys(merged.record).length > 0) wanted.push([recordKey(id), { ...recordOf(id), ...merged.record }, recordOf(id)]);
     if (merged.difficulty) wanted.push([difficultyKey(shortid || id), merged.difficulty, held?.difficulty]);
     return wanted.flatMap(([key, value, had]) => value === void 0 || JSON.stringify(value) === JSON.stringify(had) ? [] : [
@@ -10766,8 +10780,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
         owner
       )?.time;
     };
-    const pass = () => {
-      const covered = coveredKeys();
+    const pass = (covered = coveredKeys()) => {
       const storage = window.localStorage;
       let dropped = false;
       for (let i = 0; i < storage.length; i++) {
@@ -10788,8 +10801,11 @@ ${editor} .${prefix}divider { margin-left: 0; }
       return dropped;
     };
     return () => {
+      const covered = coveredKeys();
+      const removedIds = new Set([...covered.values()].map(({ id }) => id));
+      for (const key of [...refused.keys()]) if (covered.has(key) || [...removedIds].some((id) => [recordKey(id), PICTURE_PREFIX + id, pendingKey(id)].includes(key))) refused.delete(key);
       for (const [key, value] of refused) gmStore.setData(key, value);
-      if (pass()) pass();
+      if (pass(covered)) pass();
     };
   }
   function writeSaved(writes) {
@@ -11320,6 +11336,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
   // src/puzzle-history/pictures.js
   var SIZE_PX = 96;
   var CELL_PX = 32;
+  var SLOW_DRAW_MS = 100;
   var openId = () => String(Framework.app.puzzle.puzzleId);
   function canDraw() {
     const { puzzle } = Framework.app;
@@ -11350,8 +11367,9 @@ ${editor} .${prefix}divider { margin-left: 0; }
     }
     return `2:${replay.length}.${hashOf(replay)}`;
   }
-  function createPictures({ feature, held }) {
+  function createPictures({ feature, held, clock = () => performance.now(), raster = rasterOf }) {
     let drawing = Promise.resolve();
+    let lastDrawMs = 0;
     const draw = async () => {
       const id = openId();
       const key = progressKey(id);
@@ -11359,17 +11377,20 @@ ${editor} .${prefix}divider { margin-left: 0; }
       if (!copy || held.has(key) || budget.total() > WARN_BYTES || !canDraw()) return;
       const of = markOf(copy.text);
       if (pictureOf(id)?.of === of) return;
+      const started = clock();
       const text = await PuzzleTools.puzzleToSvg({ width: SIZE_PX, height: SIZE_PX, background: "#fff", showselection: false });
       if (id !== openId() || !canDraw()) return;
-      savePicture(id, { url: await rasterOf(text), of });
+      savePicture(id, { url: await raster(text), of });
+      lastDrawMs = clock() - started;
     };
     const skipped = (error) => {
       if (error?.name === "EncodingError" && document.hidden) return;
       feature.skip(error);
     };
     return {
-      // One draw at a time; a failed one turns the pictures off.
-      draw() {
+      // One draw at a time; a failed one turns the pictures off. The minute timer (`timer`) draws none after a slow drawing.
+      draw({ timer = false } = {}) {
+        if (timer && lastDrawMs > SLOW_DRAW_MS) return drawing;
         if (!feature.off) drawing = drawing.then(draw).catch(skipped);
         return drawing;
       },
@@ -11518,7 +11539,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
   }
 
   // src/puzzle-history/puzzle-history.js
-  var VERSION7 = "0.1.105";
+  var VERSION7 = "0.1.108";
   var SCRIPT_ID7 = "puzzle-history";
   var SCRIPT_NAME7 = "Puzzle History";
   var COPY_EVERY_MS = 6e4;
@@ -11571,14 +11592,14 @@ ${editor} .${prefix}divider { margin-left: 0; }
     let toldFull = false;
     let ensureRecord = () => {
     };
-    const copyAndDraw = () => {
+    const copyAndDraw = ({ timer = false } = {}) => {
       copy();
       ensureRecord();
       if (!toldFull && hasRefused()) {
         toldFull = true;
         tellFull();
       }
-      return pictures.draw();
+      return pictures.draw({ timer });
     };
     const open = createDialog2(scriptGuard7, { id: SCRIPT_ID7, name: SCRIPT_NAME7, version: VERSION7, copy: copyAndDraw, dropOld: pictures.dropOld });
     const tellFull = () => backup.run(() => {
@@ -11602,7 +11623,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
       else budget.forget();
     });
     window.addEventListener("pagehide", copy);
-    backup.run(() => window.setInterval(copyAndDraw, COPY_EVERY_MS));
+    backup.run(() => window.setInterval(() => copyAndDraw({ timer: true }), COPY_EVERY_MS));
   }
   launch(SCRIPT_ID7, () => {
     onSudokuPad(() => scriptGuard7.start(startBackups, {
@@ -13137,7 +13158,8 @@ ${editor} .${prefix}divider { margin-left: 0; }
       const looksNow = state.look;
       let draftLooks = Object.fromEntries(LOOKS.map(({ name }) => [name, looksNow[name]]));
       let draftCustom = savedHex(state.look.boxColor) ?? BOX_WHITE;
-      const editedLooks = () => changedRows(LOOKS, draftLooks, state.look);
+      let restored = false;
+      const looksToSave = () => restored ? LOOKS : changedRows(LOOKS, draftLooks, state.look);
       const box = settingsUi.run(() => showSettingsDialog(dialogs, {
         prefix: CLASS_PREFIX7,
         name: SCRIPT_NAME8,
@@ -13147,13 +13169,13 @@ ${editor} .${prefix}divider { margin-left: 0; }
         bodyId: DIALOG_ID8,
         styleId: DIALOG_STYLE_ID6,
         css: DIALOG_CSS7,
-        changed: () => colorsEdited || editedLooks().length > 0,
+        changed: () => colorsEdited || looksToSave().length > 0,
         snapshot: snapshotSave3,
         feature: settingsUi,
         save: () => {
           if (colorsEdited) parts.looks.saveColors(draft);
-          else if (editedLooks().length) parts.looks.keepStartingColors();
-          for (const { name } of editedLooks()) parts.looks.setLook(name, draftLooks[name]);
+          else if (looksToSave().length) parts.looks.keepStartingColors();
+          for (const { name } of looksToSave()) parts.looks.setLook(name, draftLooks[name]);
           parts.panel.showPanelValues();
         },
         copyPaste: {
@@ -13177,6 +13199,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
       if (!box) return;
       const restoreDefaults = () => {
         draftLooks = { ...draftLooks, ...dialogDefaults() };
+        restored = true;
         draft = parts.looks.startingColors(pages);
         colorsEdited = true;
         draw();
@@ -15197,7 +15220,7 @@ ${selectors.join(", ")} { stroke-width: ${size + weight}px !important; }` : "";
     /** @type {Element} */
     part.parentElement,
     group
-  )}<${part.tagName}${[...part.attributes].map(({ name, value }) => name === "x" || name === "y" ? "" : ` ${name}="${value}"`).join("")}>`;
+  )}<${part.tagName}${part.getAttributeNames().map((name) => name === "x" || name === "y" ? "" : ` ${name}="${part.getAttribute(name)}"`).join("")}>`;
   var isShown = (text) => text.getClientRects().length > 0;
   function createReading() {
     const read = /* @__PURE__ */ new Map();
@@ -15228,11 +15251,17 @@ ${selectors.join(", ")} { stroke-width: ${size + weight}px !important; }` : "";
        * The looks of a text's parts, or null for one that is not shown, which gets no copy.
        * @param {Element} group
        * @param {Element} text
+       * @param {boolean} [byKind] whether one text of each kind says whether its kind is shown, as a look over the page needs (#2145); a draw asks of each text
        * @returns {PartLook[] | null}
        */
-      text(group, text) {
-        const shown = isShown(text);
-        reading.note(group, `${kindOf2(text, group)} shown`, () => shown);
+      text(group, text, byKind = false) {
+        const key = `${kindOf2(text, group)} shown`;
+        let shown;
+        if (byKind) shown = reading.note(group, key, () => isShown(text));
+        else {
+          shown = isShown(text);
+          reading.note(group, key, () => shown);
+        }
         return shown ? partsOf(text).map((part) => reading.note(group, kindOf2(part, group), () => ({ paint: stylesOf(part, PAINT_STYLES), shape: stylesOf(part, SHAPE_STYLES) }))) : null;
       },
       /**
@@ -15441,9 +15470,15 @@ ${selectors.join(", ")} { stroke-width: ${size + weight}px !important; }` : "";
   var HALO_GROUP_SELECTOR = HALO_GROUPS.map((id) => `#svgrenderer #${id}`).join(", ");
   function pictureWork(records) {
     const wasIn = /* @__PURE__ */ new Map();
-    const rootBefore = /* @__PURE__ */ new Map();
+    const attributeBefore = /* @__PURE__ */ new Map();
     for (const { type, target, attributeName, oldValue, addedNodes, removedNodes } of records) {
-      if (type === "attributes" && target === watchedBoard && !rootBefore.has(attributeName)) rootBefore.set(attributeName, oldValue);
+      if (type === "attributes") {
+        let before = attributeBefore.get(target);
+        if (!before && watchedBoard?.contains(target)) attributeBefore.set(target, before = /* @__PURE__ */ new Map());
+        const seen2 = before?.get(attributeName);
+        if (seen2) seen2.count++;
+        else before?.set(attributeName, { old: oldValue, count: 1 });
+      }
       for (const node of removedNodes) if (!wasIn.has(node)) wasIn.set(node, true);
       for (const node of addedNodes) if (!wasIn.has(node)) wasIn.set(node, false);
     }
@@ -15453,7 +15488,11 @@ ${selectors.join(", ")} { stroke-width: ${size + weight}px !important; }` : "";
       /** @param {Node} node */
       passingStyle: (node) => node instanceof window.Element && node.matches("style, link") && !node.isConnected && wasIn.get(node) === false,
       /** @param {MutationRecord} record */
-      rootPutBack: ({ type, target, attributeName }) => type === "attributes" && target === watchedBoard && rootBefore.get(attributeName) === watchedBoard?.getAttribute(String(attributeName))
+      putBack: ({ type, target, attributeName }) => {
+        const seen2 = type === "attributes" && target instanceof window.Element ? attributeBefore.get(target)?.get(attributeName) : void 0;
+        return seen2 !== void 0 && seen2.count > 1 && seen2.old === /** @type {Element} */
+        target.getAttribute(String(attributeName));
+      }
     };
   }
   function putCopiesClassesBack(records) {
@@ -15469,7 +15508,7 @@ ${selectors.join(", ")} { stroke-width: ${size + weight}px !important; }` : "";
       reading.opacity(group);
       if (HALO_MIXED_GROUPS.includes(id)) reading.opaqueShapes(group);
       for (const text of group.querySelectorAll("text")) {
-        const looks = reading.text(group, text);
+        const looks = reading.text(group, text, true);
         if (reading.restyled) return true;
         const entry = haloCopies.get(id)?.get(text);
         if (!looks || looks.every(({ misses }) => misses) || entry?.markup !== text.outerHTML) continue;
@@ -15489,9 +15528,9 @@ ${selectors.join(", ")} { stroke-width: ${size + weight}px !important; }` : "";
       if (text) plan.get(id).add(text);
     };
     let styled = false;
-    const { wasThere, passingStyle, rootPutBack } = pictureWork(records);
+    const { wasThere, passingStyle, putBack } = pictureWork(records);
     for (const record of records) {
-      if (rootPutBack(record)) continue;
+      if (putBack(record)) continue;
       const { type, target, addedNodes, removedNodes } = record;
       const element3 = target instanceof window.Element ? target : target.parentElement;
       if (element3?.closest(`#${HALO_LAYER_ID3}`)) {
@@ -15526,6 +15565,7 @@ ${selectors.join(", ")} { stroke-width: ${size + weight}px !important; }` : "";
   }
   var haloWatches = [];
   var watchedBoard = null;
+  var isWatchingHalo = () => haloWatches.length > 0;
   var stopHaloWatches = () => {
     for (const watch2 of haloWatches) watch2.disconnect();
     haloWatches = [];
@@ -15736,20 +15776,22 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS2}`, halo, options[HALO_STRENGTH])}${halo
       writeStyle(STYLE_ID6, buildBoardCss(wanted));
       writeStyle(HALO_STYLE_ID, buildHaloCss(wanted));
     }
+    function setHaloCopies(wanted) {
+      if (wanted === isWatchingHalo()) return;
+      watchHaloCopies(wanted, digitHalo);
+    }
     function previewSizes(draft) {
       const shown = { ...options };
       for (const name of SIZE_NAMES) shown[name] = draft[name];
       writeBoardStyle(shown);
-      const copiesWanted = Boolean(shown[MARK_HALO]) && !digitHalo.off;
-      if (copiesWanted === (document.getElementById(HALO_LAYER_ID3) !== null)) return;
-      watchHaloCopies(copiesWanted, digitHalo);
+      setHaloCopies(Boolean(shown[MARK_HALO]) && !digitHalo.off);
     }
     function applyOptions(next) {
       const rightDragTurnedOn = next.rightDrag && !options.rightDrag;
       options = next;
       if (rightDragTurnedOn) recentreBoard();
       writeBoardStyle();
-      watchHaloCopies(Boolean(next[MARK_HALO]) && !digitHalo.off, digitHalo);
+      setHaloCopies(Boolean(next[MARK_HALO]) && !digitHalo.off);
       applyLetterKeys(next);
     }
     skips.digitHalo = () => {
@@ -15964,7 +16006,7 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS2}`, halo, options[HALO_STRENGTH])}${halo
   }
 
   // src/ui-tweaks/ui-tweaks.js
-  var VERSION9 = "0.1.204";
+  var VERSION9 = "0.1.206";
   var pageSkips4 = {};
   var FEATURES9 = {
     saved: { label: "saved options", needs: { "Framework.getData": "function" } },
@@ -16029,6 +16071,8 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS2}`, halo, options[HALO_STRENGTH])}${halo
   var switchesFor = (allIds, on) => Object.fromEntries(allIds.filter((id) => on.includes(id)).map((id) => [id, true]));
   var savedSwitches = () => typeof GM_getValue === "function" ? GM_getValue(SWITCHES_KEY, null) : null;
   var saveSwitches = (value) => GM_setValue(SWITCHES_KEY, value);
+  var allSwitchState = (on, total) => ({ checked: total > 0 && on === total, indeterminate: on > 0 && on < total });
+  var partsAfterPaste = (saved, ids, pasted) => ids.filter((id) => Object.hasOwn(pasted, id) ? pasted[id] : partsOn(saved, ids).includes(id));
 
   // src/puzzle-megapack/first-run.js
   var LOOKED_KEY = "megapack-looked";
@@ -16050,12 +16094,112 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS2}`, halo, options[HALO_STRENGTH])}${halo
   var lookDue = (site, chosen, done) => site === "sudokupad" && !chosen && !done.sudokupad || site === "logic-masters" && !done["logic-masters"];
   var switchesAfterLook = (allIds, saved, found) => switchesFor(allIds, [...partsOn(saved, allIds), ...found]);
   var listOf = (names) => names.length === 1 ? names[0] : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
+  var ON_LOGIC_MASTERS = `Its switches are in Tampermonkey's menu, under "Choose scripts".`;
   function foundText(site, names) {
     const copies = names.length === 1 ? "a separate script" : "separate scripts";
-    const where = site === "logic-masters" ? " The switches are in SudokuPad's settings." : "";
+    const where = site === "logic-masters" ? ` ${ON_LOGIC_MASTERS}` : "";
     return `Puzzle Megapack switched on ${listOf(names)}, which you have as ${copies}. They take over after a reload, and then the ${names.length === 1 ? "separate script" : "separate scripts"} can be removed in Tampermonkey.${where}`;
   }
-  var emptyText = (site) => site === "logic-masters" ? "Puzzle Megapack is installed, and everything in it is off. Its switches are in SudokuPad's settings." : "Puzzle Megapack is installed, and everything in it is off until you switch it on.";
+  var emptyText = (site) => site === "logic-masters" ? `Puzzle Megapack is installed, and everything in it is off. ${ON_LOGIC_MASTERS}` : "Puzzle Megapack is installed, and everything in it is off until you switch it on.";
+
+  // src/puzzle-megapack/choice.js
+  var MENU_LABEL = "Choose scripts";
+  var store = {
+    getData: (key) => GM_getValue(key, null),
+    setData: (key, value) => GM_setValue(key, value),
+    removeData: (key) => GM_deleteValue(key)
+  };
+  function saveChoice(ids, chosen) {
+    saveSwitches(switchesFor(ids, chosen));
+    markChosen();
+  }
+  var snapshotChoice = () => snapshotStore(store, [SWITCHES_KEY, CHOSEN_KEY]);
+
+  // src/puzzle-megapack/transfer.js
+  var SWITCHES_COPY_KEY = "megapack_switches";
+  var NOT_CARRIED_NOTE = "Not carried: Logic Masters List Tools' saved lists, which stay in Logic Masters, and Puzzle History, notes and the error log.";
+  function savedProfilesKeepingMode(store2, state) {
+    const mode = storedMode(store2);
+    saveEnveloped(store2, PROFILES_KEY, state);
+    if (!savedMode(store2.getData(MODE_KEY))) store2.setData(MODE_KEY, mode);
+  }
+  var SCRIPTS = [
+    { id: "adjustable-grid-labels", readers: READERS, upgrade: upgradedSides, copied: copiedSettings, rows: SETTING_ROWS },
+    { id: "color-by-digit", readers: READERS2, copied: copiedSettings2, rows: PRELOAD_ROWS, raw: { [PROFILES_KEY]: savedProfilesKeepingMode }, alsoWrites: [MODE_KEY] },
+    { id: "auto-rules-resizer", readers: READERS3, copied: copiedSettings3, rows: LIMITS },
+    { id: "dark-page", readers: READERS4, copied: copiedSettings4, rows: SETTING_ROWS3 },
+    { id: "large-puzzle-tools", readers: READERS5, copied: copiedSettings5, rows: OPTION_ROWS },
+    { id: "pen-tool-extras", readers: READERS6, copied: copiedSettings6, rows: SETTING_ROWS4, raw: { [COLORS_KEY]: (store2, colors) => store2.setData(COLORS_KEY, colors) } },
+    { id: "text-anywhere", readers: READERS7, upgrade: withNewKeys, copied: copiedSettings7, rows: LOOKS, save: saveLook, raw: { [COLORS_KEY2]: (store2, colors) => store2.setData(COLORS_KEY2, colors) } },
+    { id: "ui-tweaks", readers: READERS8, copied: copiedSettings8, rows: OPTION_ROWS2 }
+  ];
+  function readSwitches(data, ids) {
+    if (!isPlainObject(data)) return void 0;
+    const known = Object.entries(data).filter(([id]) => ids.includes(id));
+    if (known.length === 0 || known.some(([, on]) => typeof on !== "boolean")) return void 0;
+    return (
+      /** @type {Record<string, boolean>} */
+      Object.fromEntries(known)
+    );
+  }
+  var megapackReaders = (ids) => ({
+    [SWITCHES_COPY_KEY]: (data) => readSwitches(data, ids),
+    ...Object.assign({}, ...SCRIPTS.map(({ readers }) => readers))
+  });
+  var upgradedCopy = (data) => SCRIPTS.reduce((upgraded, { upgrade }) => upgrade ? upgrade(upgraded) : upgraded, data);
+  function copiedText(store2, ids, savedOn) {
+    const on = partsOn(savedOn, ids);
+    return JSON.stringify(Object.assign({ [SWITCHES_COPY_KEY]: Object.fromEntries(ids.map((id) => [id, on.includes(id)])) }, ...SCRIPTS.map(({ copied }) => JSON.parse(copied(store2)))));
+  }
+  function writeSettings(store2, values) {
+    for (const { rows, save = saveRow, raw = {} } of SCRIPTS) {
+      for (const row of rows) if (Object.hasOwn(values, row.key)) save(store2, row, values[row.key]);
+      for (const [key, write] of Object.entries(raw)) if (Object.hasOwn(values, key)) write(store2, values[key]);
+    }
+  }
+  var scriptsIn = (values) => SCRIPTS.filter(({ readers }) => Object.keys(readers).some((key) => Object.hasOwn(values, key))).map(({ id }) => id);
+  function pasteMessage(values, skipped, from) {
+    const scripts = scriptsIn(values).length;
+    const switches = Object.hasOwn(values, SWITCHES_COPY_KEY);
+    if (from) return pasteReport(0, 0, from);
+    const skip = skipped ? `skipped ${skipped} value${skipped === 1 ? "" : "s"} that did not check out` : "";
+    if (!switches && scripts === 0) return skipped ? `Pasted nothing; ${skip}.` : "Nothing to paste: the text is not Megapack settings.";
+    const set = [switches ? "the switches" : "", scripts ? `the settings of ${scripts} script${scripts === 1 ? "" : "s"}` : ""].filter(Boolean).join(" and ");
+    return `Pasted ${set}${skip ? `; ${skip}` : ""}. Reload the page for them to take effect.`;
+  }
+  var undoAll = (undos) => () => {
+    const failures = [];
+    for (const undo of undos) {
+      try {
+        undo();
+      } catch (error) {
+        failures.push(error);
+      }
+    }
+    if (failures.length > 0) throw failures[0];
+  };
+  function copyPasteOf({ ids, pageStore, feature }, show) {
+    const readers = megapackReaders(ids);
+    const keys = [...Object.keys(readers).filter((key) => key !== SWITCHES_COPY_KEY), ...SCRIPTS.flatMap(({ alsoWrites = [] }) => alsoWrites)];
+    return {
+      copied: () => feature.runInDialog(() => copiedText(pageStore, ids, savedSwitches())),
+      copiedMessage: `Settings copied. ${NOT_CARRIED_NOTE}`,
+      readers,
+      upgrade: upgradedCopy,
+      report: pasteMessage,
+      // The pasted settings are in two places, so a snapshot of both puts both back.
+      snapshot: () => undoAll([snapshotStore(pageStore, keys), snapshotChoice()]),
+      apply: (values) => {
+        const pasted = values[SWITCHES_COPY_KEY];
+        if (pasted) {
+          saveSwitches(switchesFor(ids, partsAfterPaste(savedSwitches(), ids, pasted)));
+          markChosen();
+        }
+        writeSettings(pageStore, values);
+        if (pasted) show(partsOn(savedSwitches(), ids));
+      }
+    };
+  }
 
   // src/puzzle-megapack/dialog.js
   var CLASS_PREFIX9 = "megapack-";
@@ -16064,18 +16208,44 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS2}`, halo, options[HALO_STRENGTH])}${halo
   var hint = (sites) => sites.length === 1 && sites[0] === "sudokupad" ? "" : `<small>Runs on ${sites.map((site) => SITE_NAMES[site]).join(" and ")}.</small>`;
   var DIALOG_CSS6 = [
     `#${DIALOG_ID7} .${CLASS_PREFIX9}option { display: flex; margin: 6px 0; }`,
-    `#${DIALOG_ID7} .${CLASS_PREFIX9}option small { display: block; }`,
+    // A summary is one line at the dialog's normal width.
+    `#${DIALOG_ID7} .${CLASS_PREFIX9}option small { display: block; white-space: nowrap; }`,
+    `#${DIALOG_ID7} .${CLASS_PREFIX9}all { padding-bottom: 8px; border-bottom: 1px solid ${DIALOG_RULE}; }`,
     `#${DIALOG_ID7} .${CLASS_PREFIX9}note { margin: 0 0 10px; }`
   ].join("\n");
-  var store = {
-    getData: (key) => GM_getValue(key, null),
-    setData: (key, value) => GM_setValue(key, value),
-    removeData: (key) => GM_deleteValue(key)
-  };
-  function createSwitchDialog({ guard, dialogs, feature, name, version, parts }) {
+  var switchesHtml = (parts, on, moreNote = "") => `<p class="${CLASS_PREFIX9}note">Each switch is one script. A change takes effect after you reload the page.${moreNote ? `<br><small>${moreNote}</small>` : ""}</p><label class="${CLASS_PREFIX9}option ${CLASS_PREFIX9}all"><input type="checkbox" class="${SWITCH_CLASS}" data-all><span>All scripts</span></label>` + parts.map((part) => `<label class="${CLASS_PREFIX9}option"><input type="checkbox" class="${SWITCH_CLASS}" data-part="${part.id}"${on.includes(part.id) ? " checked" : ""}><span>${part.name}<small>${part.summary}</small>${hint(part.sites)}</span></label>`).join("");
+  function wireSwitches(body, ids) {
+    const all = (
+      /** @type {HTMLInputElement} */
+      body.querySelector("[data-all]")
+    );
+    const boxes = ids.map((id) => (
+      /** @type {HTMLInputElement} */
+      body.querySelector(`[data-part="${id}"]`)
+    ));
+    const showAll = () => Object.assign(all, allSwitchState(boxes.filter((box) => box.checked).length, boxes.length));
+    body.addEventListener("change", (event) => {
+      if (event.target === all) for (const box of boxes) box.checked = all.checked;
+      showAll();
+    });
+    showAll();
+    return {
+      checked: () => ids.filter((id, i) => boxes[i].checked),
+      /** @param {string[]} on */
+      show(on) {
+        boxes.forEach((box, i) => {
+          box.checked = on.includes(ids[i]);
+        });
+        showAll();
+      }
+    };
+  }
+  function createSwitchDialog({ guard, dialogs, feature, saved, name, version, parts }) {
     const ids = parts.map(({ id }) => id);
-    const saved = () => partsOn(savedSwitches(), ids);
+    const savedOn = () => partsOn(savedSwitches(), ids);
+    const pageStore = guard.storeFor(saved);
     return function openDialog3() {
+      let wired = null;
       const body = showSettingsDialog(dialogs, {
         prefix: CLASS_PREFIX9,
         name,
@@ -16084,25 +16254,72 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS2}`, halo, options[HALO_STRENGTH])}${halo
         bodyId: DIALOG_ID7,
         styleId: `${DIALOG_ID7}-style`,
         css: DIALOG_CSS6,
-        copyPaste: false,
+        copyPaste: copyPasteOf({ ids, pageStore, feature: saved }, (on) => wired?.show(on)),
         feature,
-        snapshot: () => snapshotStore(store, [SWITCHES_KEY]),
-        changed: () => checked().join() !== saved().join(),
-        save: () => {
-          const chosen = checked();
-          saveSwitches(switchesFor(ids, chosen));
-          markChosen();
-        }
+        snapshot: snapshotChoice,
+        changed: () => wired.checked().join() !== savedOn().join(),
+        save: () => saveChoice(ids, wired.checked())
       });
       if (!body) return;
-      body.innerHTML = `<p class="${CLASS_PREFIX9}note">Each switch is one script. A change takes effect after you reload the page.</p>` + parts.map((part) => `<label class="${CLASS_PREFIX9}option"><input type="checkbox" class="${SWITCH_CLASS}" data-part="${part.id}"${saved().includes(part.id) ? " checked" : ""}><span>${part.name}${hint(part.sites)}</span></label>`).join("");
-      function checked() {
-        return ids.filter((id) => (
-          /** @type {HTMLInputElement} */
-          body.querySelector(`[data-part="${id}"]`).checked
-        ));
-      }
+      body.innerHTML = switchesHtml(parts, savedOn(), `Copy and Paste move the switches and every script's settings to another browser. ${NOT_CARRIED_NOTE}`);
+      wired = wireSwitches(body, ids);
     };
+  }
+
+  // src/puzzle-megapack/plain-dialog.js
+  var PLAIN_ID = `${CLASS_PREFIX9}plain`;
+  var PLAIN_CSS = [
+    `#${PLAIN_ID} { font: 15px/1.4 sans-serif; color: #222; width: min(460px, calc(100vw - 24px)); max-height: calc(100vh - 24px); overflow: auto; border: 1px solid #aaa; border-radius: 8px; padding: 16px 20px; }`,
+    `#${PLAIN_ID} h2 { margin: 0 0 10px; font-size: 18px; }`,
+    `#${PLAIN_ID} small { color: #555; }`,
+    // On SudokuPad the switch class draws SudokuPad's own toggle over the checkbox.
+    `#${PLAIN_ID} input::after { content: none; }`,
+    `#${PLAIN_ID} .${CLASS_PREFIX9}buttons { display: flex; gap: 8px; margin-top: 14px; }`,
+    `#${PLAIN_ID} .${CLASS_PREFIX9}buttons button { font: inherit; width: auto; height: auto; padding: 4px 14px; cursor: pointer; }`,
+    `#${PLAIN_ID} .${CLASS_PREFIX9}status { color: #b3261e; min-height: 1.4em; margin-top: 6px; }`
+  ].join("\n");
+  function openPlainDialog({ name, parts }) {
+    if (document.getElementById(PLAIN_ID)) return;
+    const ids = parts.map(({ id }) => id);
+    writeStyle(`${PLAIN_ID}-style`, `${PLAIN_CSS}
+${DIALOG_CSS6}`);
+    const box = document.createElement("dialog");
+    box.id = PLAIN_ID;
+    box.setAttribute("aria-label", name);
+    box.innerHTML = `<h2>${name}</h2><div id="${DIALOG_ID7}"></div><div class="${CLASS_PREFIX9}status" role="alert"></div><div class="${CLASS_PREFIX9}buttons"><button type="button" data-act="save">Save</button><button type="button" data-act="cancel">Cancel</button></div>`;
+    const body = (
+      /** @type {HTMLElement} */
+      box.querySelector(`#${DIALOG_ID7}`)
+    );
+    body.innerHTML = switchesHtml(parts, partsOn(savedSwitches(), ids), "Copy and Paste of the settings are in SudokuPad's own dialog.");
+    const wired = wireSwitches(body, ids);
+    const close = () => {
+      box.close();
+      box.remove();
+    };
+    box.addEventListener("cancel", (event) => {
+      event.preventDefault();
+      close();
+    });
+    for (const type of ["keydown", "keyup", "keypress"]) box.addEventListener(type, (event) => event.stopPropagation());
+    box.addEventListener("close", () => box.remove());
+    box.addEventListener("click", (event) => {
+      const { left, right, top, bottom } = box.getBoundingClientRect();
+      const { clientX: x, clientY: y } = event;
+      if (event.target === box && (x < left || x > right || y < top || y > bottom)) close();
+    });
+    box.querySelector('[data-act="cancel"]').addEventListener("click", close);
+    box.querySelector('[data-act="save"]').addEventListener("click", () => {
+      try {
+        writeOrRestore(snapshotChoice, () => saveChoice(ids, wired.checked()));
+      } catch (error) {
+        box.querySelector(`.${CLASS_PREFIX9}status`).textContent = `Not saved: ${error?.message ?? error}`;
+        return;
+      }
+      close();
+    });
+    document.body.append(box);
+    box.showModal();
   }
 
   // src/puzzle-megapack/sites.js
@@ -16114,19 +16331,19 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS2}`, halo, options[HALO_STRENGTH])}${halo
   }
   var PREVIEW_EXCLUDED = [/^\/Raetselportal\/Raetsel\//, /^\/Raetselportal\/Statistik\/uebersicht\.php/, /^\/Raetselportal\/Eigene\/kommentare\.php/];
   var PARTS = [
-    { id: "adjustable-grid-labels", name: "Adjustable Grid Labels", sites: ["sudokupad"], entry: "adjustablegridlabels" },
+    { id: "adjustable-grid-labels", name: "Adjustable Grid Labels", summary: "Row and column numbers around the grid", sites: ["sudokupad"], entry: "adjustablegridlabels" },
     // Auto Color Cells keeps the id it had before its rename.
-    { id: "color-by-digit", name: "Auto Color Cells", sites: ["sudokupad"], entry: "colorbydigit" },
-    { id: "auto-rules-resizer", name: "Auto Rules Resizer", sites: ["sudokupad"], entry: "rulesresizer" },
-    { id: "dark-page", name: "Dark Page", sites: ["sudokupad"], entry: "darkpage" },
-    { id: "large-puzzle-tools", name: "Large Puzzle Tools", sites: ["sudokupad"], entry: "largepuzzletools" },
-    { id: "logic-masters-list-tools", name: "Logic Masters List Tools", sites: ["logic-masters"], controls: { selector: "#lm-list-tools", single: true } },
-    { id: "logic-masters-puzzle-preview", name: "Logic Masters Puzzle Preview", sites: ["logic-masters"], skip: ({ pathname }) => PREVIEW_EXCLUDED.some((pattern) => pattern.test(pathname)), controls: { selector: ".puzzle-preview", single: false } },
-    { id: "pen-tool-extras", name: "Pen Tool Extras", sites: ["sudokupad"], entry: "pentoolextras" },
-    { id: "penpa-redirect", name: "Penpa+ Redirect", sites: ["penpa"] },
-    { id: "puzzle-history", name: "Puzzle History", sites: ["sudokupad", "logic-masters"], entry: "puzzlehistory" },
-    { id: "text-anywhere", name: "Text Anywhere", sites: ["sudokupad"], entry: "textanywhere" },
-    { id: "ui-tweaks", name: "UI Tweaks", sites: ["sudokupad"], entry: "uitweaks" }
+    { id: "color-by-digit", name: "Auto Color Cells", summary: "Colors cells by digit as you solve", sites: ["sudokupad"], entry: "colorbydigit" },
+    { id: "auto-rules-resizer", name: "Auto Rules Resizer", summary: "More room for the rules", sites: ["sudokupad"], entry: "rulesresizer" },
+    { id: "dark-page", name: "Dark Page", summary: "Dark page, normal board", sites: ["sudokupad"], entry: "darkpage" },
+    { id: "large-puzzle-tools", name: "Large Puzzle Tools", summary: "Zoom help and a small map for big boards", sites: ["sudokupad"], entry: "largepuzzletools" },
+    { id: "logic-masters-list-tools", name: "Logic Masters List Tools", summary: "Random puzzle, tidier observation list", sites: ["logic-masters"], controls: { selector: "#lm-list-tools", single: true } },
+    { id: "logic-masters-puzzle-preview", name: "Logic Masters Puzzle Preview", summary: "Grid pictures on portal pages", sites: ["logic-masters"], skip: ({ pathname }) => PREVIEW_EXCLUDED.some((pattern) => pattern.test(pathname)), controls: { selector: ".puzzle-preview", single: false } },
+    { id: "pen-tool-extras", name: "Pen Tool Extras", summary: "More pen colors, lines and marks", sites: ["sudokupad"], entry: "pentoolextras" },
+    { id: "penpa-redirect", name: "Penpa+ Redirect", summary: "Opens Penpa+ links on ChinStrap's version", sites: ["penpa"] },
+    { id: "puzzle-history", name: "Puzzle History", summary: "Puzzles you played, with a backup of your progress", sites: ["sudokupad", "logic-masters"], entry: "puzzlehistory" },
+    { id: "text-anywhere", name: "Text Anywhere", summary: "Type notes on or beside the board", sites: ["sudokupad"], entry: "textanywhere" },
+    { id: "ui-tweaks", name: "UI Tweaks", summary: "Small changes to SudokuPad you pick", sites: ["sudokupad"], entry: "uitweaks" }
   ];
   function partsFor(place2) {
     const site = siteOf(place2);
@@ -16134,7 +16351,7 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS2}`, halo, options[HALO_STRENGTH])}${halo
   }
 
   // src/puzzle-megapack/puzzle-megapack.js
-  var MEGAPACK_VERSION = "0.1.81";
+  var MEGAPACK_VERSION = "0.1.86";
   var MEGAPACK_NAME = "ChinStrap's Puzzle Megapack";
   var MEGAPACK_ID = "puzzle-megapack";
   setMegapack({ script: MEGAPACK_ID, name: MEGAPACK_NAME, version: MEGAPACK_VERSION });
@@ -16142,14 +16359,24 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS2}`, halo, options[HALO_STRENGTH])}${halo
     settings: { label: "switches", needs: SETTINGS_DIALOG_NEEDS, onSkip() {
       Framework.closeDialog();
     } },
+    saved: { label: "copy and paste", needs: { "Framework.getData": "function", "Framework.setData": "function", "Framework.removeData": "function" } },
     copies: { label: "bar of separate copies", needs: {} }
   };
   var megapackGuard = createGuard({ script: MEGAPACK_ID, name: MEGAPACK_NAME, version: MEGAPACK_VERSION, features: FEATURES10 });
   function startSwitches() {
-    const { settings } = megapackGuard.features;
-    const open = createSwitchDialog({ guard: megapackGuard, dialogs: megapackGuard.dialogsFor(settings), feature: settings, name: MEGAPACK_NAME, version: MEGAPACK_VERSION, parts: PARTS });
+    const { settings, saved } = megapackGuard.features;
+    const open = createSwitchDialog({ guard: megapackGuard, dialogs: megapackGuard.dialogsFor(settings), feature: settings, saved, name: MEGAPACK_NAME, version: MEGAPACK_VERSION, parts: PARTS });
     addSettingsEntry(megapackGuard.dialogsFor(settings), settings, { name: MEGAPACK_ID, content: MEGAPACK_NAME, open });
     return open;
+  }
+  function addMenuItem(open) {
+    if (typeof GM_registerMenuCommand === "function") GM_registerMenuCommand(MENU_LABEL, open);
+  }
+  var openChoice = () => openPlainDialog({ name: MEGAPACK_NAME, parts: PARTS });
+  function openOnSudokuPad(open) {
+    if (document.getElementById(DIALOG_ID7)) return;
+    if (document.querySelector(".dialog-overlay")) openChoice();
+    else open();
   }
   var SETTLE_MS = 1e3;
   var COPIES_BAR_CLASS = "megapack-copies-bar";
@@ -16170,17 +16397,11 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS2}`, halo, options[HALO_STRENGTH])}${halo
     });
   }
   var WELCOME_BAR_CLASS2 = "megapack-welcome-bar";
-  var SUDOKUPAD_URL = "https://sudokupad.app/";
   function showWelcomeBar({ text, ids, open }) {
-    const action = open ? { act: "open-switches", label: "Open the switches" } : { act: "open-sudokupad", label: "Open SudokuPad" };
-    writeStyle(`${WELCOME_BAR_CLASS2}-style`, actionBarCss(WELCOME_BAR_CLASS2, action.act));
-    const onAction = () => {
-      if (open) megapackGuard.features.settings.run(open);
-      else window.open(SUDOKUPAD_URL, "_blank", "noopener");
-    };
-    showActionBar({ feature: megapackGuard.features.copies, className: WELCOME_BAR_CLASS2, attribute: ["data-megapack-welcome", ids.join(" ")], text, action, onAction: () => {
+    writeStyle(`${WELCOME_BAR_CLASS2}-style`, actionBarCss(WELCOME_BAR_CLASS2, "open-switches"));
+    showActionBar({ feature: megapackGuard.features.copies, className: WELCOME_BAR_CLASS2, attribute: ["data-megapack-welcome", ids.join(" ")], text, action: { act: "open-switches", label: "Open the switches" }, onAction: () => {
       markAnswered();
-      onAction();
+      open();
     }, onDismiss: markAnswered });
   }
   function firstLook(site, running, entries, open) {
@@ -16208,36 +16429,52 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS2}`, halo, options[HALO_STRENGTH])}${halo
   }
   inBrowser(() => {
     const starts = releaseStarts();
-    const on = partsOn(savedSwitches(), ALL_IDS);
-    const onHere = partsFor(location).filter((part) => on.includes(part));
+    const onHereNow = () => partsFor(location).filter((part) => partsOn(savedSwitches(), ALL_IDS).includes(part));
+    const onHere = onHereNow();
     const held = [...savedOldCopies(), ...copiesRunning()];
     const running = onHere.filter((part) => !held.includes(part));
     announceParts({ note: onHere, running });
+    const startParts = (ids) => {
+      for (const id of ids) {
+        try {
+          starts.get(id)?.();
+        } catch (error) {
+          console.error(`${MEGAPACK_NAME} ${MEGAPACK_VERSION}: ${id} did not start`, error);
+        }
+      }
+    };
+    const startFreed = () => {
+      const stillHeld = [...running, ...savedOldCopies(), ...copiesRunning()];
+      const freed = onHere.filter((part) => !stillHeld.includes(part));
+      if (freed.length === 0) return;
+      announceParts({ note: onHereNow(), running: [...running, ...freed] });
+      startParts(freed);
+    };
     const site = siteOf(location);
     if (site === "sudokupad") {
       onSudokuPad(() => megapackGuard.start(() => {
-        const open = startSwitches();
+        const dialog = startSwitches();
+        const open = () => megapackGuard.features.settings.run(() => openOnSudokuPad(dialog));
+        addMenuItem(open);
         setTimeout(() => {
           const entries = (Framework.settingsOpts ?? []).map(({ name }) => name);
           if (lookDue(site, isChosen(), looked())) firstLook(site, running, entries, open);
           else showCopiesBar(lookForCopies(onHere, running, entries));
+          startFreed();
           if (!isAnswered() && partsOn(savedSwitches(), ALL_IDS).length === 0) showWelcomeBar({ text: emptyText(site), ids: [], open });
         }, SETTLE_MS);
       }), { keepSnow: true });
     } else if (site === "logic-masters") {
+      addMenuItem(openChoice);
       onDocumentReady(() => setTimeout(() => {
-        if (lookDue(site, isChosen(), looked())) firstLook(site, running, null, null);
+        if (lookDue(site, isChosen(), looked())) firstLook(site, running, null, openChoice);
         else showCopiesBar(lookForCopies(onHere, running, null));
-        if (!isAnswered() && partsOn(savedSwitches(), ALL_IDS).length === 0) showWelcomeBar({ text: emptyText(site), ids: [], open: null });
+        startFreed();
+        if (!isAnswered() && partsOn(savedSwitches(), ALL_IDS).length === 0) showWelcomeBar({ text: emptyText(site), ids: [], open: openChoice });
       }, SETTLE_MS));
     }
-    for (const id of running) {
-      try {
-        starts.get(id)?.();
-      } catch (error) {
-        console.error(`${MEGAPACK_NAME} ${MEGAPACK_VERSION}: ${id} did not start`, error);
-      }
-    }
+    if (site === "penpa") addMenuItem(openChoice);
+    startParts(running);
   });
 })();
 

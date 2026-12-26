@@ -9,7 +9,7 @@ import { answerTagManager, puzzleData, puzzleIdFor, CLASSIC_GIVENS } from '../pu
 import { startPuzzle } from '../page.mjs'
 import { enter, selectCell } from '../board.mjs'
 import { decode } from '../pixels.mjs'
-import { readUntil, settle } from '../settle.mjs'
+import { readUntil, settle, SETTLE_MS } from '../settle.mjs'
 
 const { REDRAW_WAIT_MS } = createRequire(import.meta.url)('../../src/large-puzzle-tools/large-puzzle-tools.js')
 /** @typedef {import('../session.mjs').Script} Script */
@@ -130,6 +130,8 @@ const picture = async (p) => {
   return `${width}x${height} ${data.toString('base64')}`
 }
 const lastEmptyCell = (p) => p.evaluate(() => Framework.app.puzzle.cells.filter((c) => !c.given && !c.propGet('normal')).map((c) => [c.row, c.col]).pop())
+// The first picture waits for the board to be still, so a case that needs one waits as long as it takes. A canvas nothing is drawn on is transparent.
+const pictureDrawn = (p) => settle(async () => (await mapPixels(p)).data[3], 255, SETTLE_MS, Infinity)
 const canvasShown = (p) => p.locator(`${MAP} canvas`).isVisible()
 // A given is black and an entered digit blue.
 const inkOver = async (p, [row, col]) => {
@@ -251,7 +253,7 @@ describe('the picture follows the board', { concurrency: false }, () => {
     ;({ context, p } = await open())
     await zoomIn(p)
     await p.locator(MAP).waitFor()
-    await settle(() => canvasShown(p), true)
+    await pictureDrawn(p)
   })
   after(async () => { await context.close() })
 
@@ -299,7 +301,7 @@ describe('the picture follows the board', { concurrency: false }, () => {
     assert.equal(await settle(() => mapShown(p), false), false)
     await enter(p, row, col, '9')
     await zoomIn(p)
-    await settle(() => canvasShown(p), true)
+    await pictureDrawn(p)
     const ink = await settle(async () => (await inkOver(p, [row, col])) > empty + 20, true)
     assert.equal(ink, true, 'the digit entered while hidden is on the picture')
   })
@@ -315,7 +317,7 @@ for (const [title, saved] of /** @type {[string, Record<string, string>][]} */ (
       await p.waitForFunction(() => Framework.features.largepuzzle.featureEnabled)
       await zoomIn(p)
       await p.locator(MAP).waitFor()
-      await settle(() => canvasShown(p), true)
+      await pictureDrawn(p)
     })
     after(async () => { await context.close() })
 
@@ -346,7 +348,7 @@ describe('with a digit halo set', { concurrency: false }, () => {
     ;({ context, p } = await open({ saved: { UiTweaks_markHalo: '4' }, scripts: ['ui-tweaks.user.js', SCRIPT_FILE] }))
     await zoomIn(p)
     await p.locator(MAP).waitFor()
-    await settle(() => canvasShown(p), true)
+    await pictureDrawn(p)
     await p.locator(HALO_LAYER).waitFor({ state: 'attached' })
   })
   after(async () => { await context.close() })
@@ -389,29 +391,81 @@ describe('with a digit halo set', { concurrency: false }, () => {
   })
 })
 
-describe('a picture that does not wait', { concurrency: false }, () => {
-  it('draws at once when it opens and when its size changes, not after the wait', async () => {
+// The wait of the case that tells a picture that waited from one that did not.
+const LONG_WAIT_MS = 3000
+
+describe('the first picture', { concurrency: false }, () => {
+  // The first picture of a very large board costs the page 0.3 s: it must not land inside a zoom or a pan.
+  it('is not drawn during a zoom or a pan, but once the board is still', async () => {
+    const { context, p } = await open({ largePuzzle: true })
+    try {
+      await countDraws(p)
+      await zoomIn(p)
+      await p.locator(MAP).waitFor()
+      assert.equal((await draws(p)).calls, 0, 'no picture is asked for during the zoom')
+      await p.waitForTimeout(REDRAW_WAIT_MS / 2) // part of the wait passes with nothing to draw
+      await p.evaluate(() => { const lp = Framework.features.largepuzzle; lp.panPos = [lp.panPos[0] + 20, lp.panPos[1] + 10]; lp.updateTransform() })
+      await p.waitForTimeout(REDRAW_WAIT_MS / 2 + 100) // the wait from the first notch has run out; the pan's own has not
+      assert.equal((await draws(p)).calls, 0, 'a pan puts the picture off again')
+      assert.equal(await pictureDrawn(p), 255, 'the picture comes')
+      assert.equal((await draws(p)).calls, 1, 'one picture')
+    } finally {
+      await context.close()
+    }
+  })
+
+  it('of a map that opens again waits too, and a zoom out during the first draw leaves it waiting', async () => {
+    const { context, p } = await open({ largePuzzle: true })
+    try {
+      await countDraws(p, 1500)
+      await zoomIn(p)
+      await readUntil(() => draws(p), ({ now }) => now === 1) // the first picture is being drawn
+      await wheel(p, 100)
+      assert.equal(await settle(() => mapShown(p), false), false)
+      await p.waitForTimeout(1800)
+      await countDraws(p)
+      const [x, y] = await boardMiddle(p)
+      await p.mouse.move(x, y)
+      await p.mouse.wheel(0, -100) // one notch opens the map
+      await p.waitForTimeout(REDRAW_WAIT_MS * 0.6)
+      await p.evaluate(() => { const lp = Framework.features.largepuzzle; lp.panPos = [lp.panPos[0] + 20, lp.panPos[1] + 10]; lp.updateTransform() })
+      await p.waitForTimeout(REDRAW_WAIT_MS * 0.6) // past the first notch's wait, inside the pan's
+      assert.equal((await draws(p)).calls, 0, 'the picture of the map opened again waits')
+      await readUntil(() => draws(p), ({ calls }) => calls === 1)
+    } finally {
+      await context.close()
+    }
+  })
+
+  it('is asked for once when a pan comes while it is drawn', async () => {
+    const { context, p } = await open({ largePuzzle: true })
+    try {
+      await countDraws(p, 1500)
+      await zoomIn(p)
+      await readUntil(() => draws(p), ({ now }) => now === 1)
+      await p.evaluate(() => { const lp = Framework.features.largepuzzle; lp.panPos = [lp.panPos[0] + 20, lp.panPos[1] + 10]; lp.updateTransform() })
+      await p.waitForTimeout(REDRAW_WAIT_MS + 2500)
+      assert.equal((await draws(p)).calls, 1, 'a pan during the picture asks for no second one')
+    } finally {
+      await context.close()
+    }
+  })
+
+  it('is followed at once by a picture when the map changes size, not after the wait', async () => {
     const waits = `REDRAW_WAIT_MS = ${REDRAW_WAIT_MS};`
     const built = scriptSource(SCRIPT_FILE)
     assert.ok(built.includes(waits), 'the constant is in the built script')
-    // A wait no case lives to see the end of: any picture that comes was not made to wait.
-    const { context, p } = await open({ scripts: [{ code: built.replace(waits, 'REDRAW_WAIT_MS = 600000;') }] })
+    // A wait long enough to tell a picture that waited from one that did not, and short enough for the first picture to come.
+    const { context, p } = await open({ scripts: [{ code: built.replace(waits, `REDRAW_WAIT_MS = ${LONG_WAIT_MS};`) }] })
     try {
       await zoomIn(p)
-      // A canvas nothing is drawn on is transparent.
-      const drawn = () => settle(async () => (await mapPixels(p)).data[3], 255)
-      assert.equal(await drawn(), 255, 'the picture of a map that opens')
-      const [row, col] = await lastEmptyCell(p)
-      const empty = await inkOver(p, [row, col])
-      await wheel(p, 100)
-      assert.equal(await settle(() => mapShown(p), false), false)
-      await enter(p, row, col, '9')
-      await zoomIn(p)
-      assert.equal(await settle(async () => (await inkOver(p, [row, col])) > empty + 20, true), true, 'the picture of a map opened again')
+      assert.equal(await pictureDrawn(p), 255, 'the picture of a map that opens')
       const { width } = await rectOf(p, MAP)
+      const resized = Date.now()
       await p.setViewportSize({ width: 600, height: 230 })
       assert.equal(await settle(async () => (await rectOf(p, MAP)).width < width, true), true, 'the map is smaller in a small window')
-      assert.equal(await drawn(), 255, 'the picture of a map whose size changes')
+      assert.equal(await pictureDrawn(p), 255, 'the picture of a map whose size changes')
+      assert.ok(Date.now() - resized < LONG_WAIT_MS - 500, `drawn before the wait ran out: ${Date.now() - resized} ms`)
     } finally {
       await context.close()
     }
@@ -564,7 +618,7 @@ describe('when no picture can be drawn', { concurrency: false }, () => {
   before(async () => {
     ;({ context, p, errors } = await open())
     await zoomIn(p)
-    await settle(() => canvasShown(p), true)
+    await pictureDrawn(p)
   })
   after(async () => { await context.close() })
 

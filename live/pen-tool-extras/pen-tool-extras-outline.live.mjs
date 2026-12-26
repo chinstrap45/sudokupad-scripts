@@ -214,6 +214,8 @@ describe('Pen Tool Extras outline: injected after Start Puzzle', { concurrency: 
     assert.equal(await layerFilter(), 'none')
     await openExtrasEditor(p)
     assert.equal(await outlineBox().isChecked(), false)
+    // As another tab saves it: this one still holds the default.
+    await read(([k]) => Framework.setData(k, 9), [THICKNESS_KEY])
     await dialogButton(p, 'Restore defaults').click()
     assert.equal(await outlineBox().isChecked(), true)
     assert.equal(await widthSlider().inputValue(), '1')
@@ -221,6 +223,7 @@ describe('Pen Tool Extras outline: injected after Start Puzzle', { concurrency: 
     assert.equal(await settle(layerFilter, FILTER_ON), FILTER_ON)
     assert.equal(await saved(OUTLINE_KEY), null)
     assert.equal(await saved(OUTLINE_WIDTH_KEY), null)
+    assert.equal(await saved(THICKNESS_KEY), null, 'a setting another tab saved is restored too (#2159)')
     await read(([k]) => Framework.setData(k, 9), [THICKNESS_KEY])
     await reload()
     assert.equal(await layerFilter(), FILTER_ON)

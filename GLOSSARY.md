@@ -35,8 +35,8 @@ Behavior: `docs/shared.md`. The harness words: `live/README.md`.
   The site offers it beside the separate scripts: an "Install all" button in every page's menu and a large Install button on the
   homepage
   (`docs/adr/0016-an-optional-combined-script-beside-the-separate-ones.md`). Avoid: bundle, suite, omni script.
-- **Megapack part** — one script as the **Megapack** holds it, with a switch of its own in the dialog its settings button opens;
-  a part with no saved switch is off. The same script installed by itself is its
+- **Megapack part** — one script as the **Megapack** holds it, with a switch of its own in the dialog its settings button or Tampermonkey's "Choose scripts" menu item opens
+  (on SudokuPad, Logic Masters and Penpa+), under an "All scripts" switch; a part with no saved switch is off. The same script installed by itself is its
   **separate copy**.
 - **mutant** — an edit of a script's text made mechanically on its syntax tree, in memory and never in the `*.user.js`, for
   `npm run fuzz:mutants` to catch.

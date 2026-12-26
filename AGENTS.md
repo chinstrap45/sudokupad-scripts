@@ -23,7 +23,7 @@ one file (the **A script built from `src/`** bullet), and shared code lives in `
   UTC on GitHub Actions (and by hand through `workflow_dispatch`), in Chromium and, in a second job (`watch-firefox`), in Firefox;
   `live/README.md` § The daily watch has the rule.
 - **The timing script** (`live/time.mjs`, `perf-baseline.json`): `node live/time.mjs` times the five ruled steps (six metrics)
-  against the recorded SudokuPad; the nightly watch runs it on `dev`, never the PR seam. Before you change a step or its baseline:
+  against the recorded SudokuPad; the performance audit runs it, and no workflow does. Before you change a step or its baseline:
   read `live/README.md` § The timing script.
 - **The large puzzle timing** (`live/large-puzzle-timing/run.mjs`): times opening, marks, digits, undo, dragging and zooming on a board of about 5,000 cells
   in Chrome on Chris's screen, with and without the scripts. Before a promotion that touches a script's drawing or Large Puzzle Tools, and before you say how fast or
@@ -38,8 +38,8 @@ one file (the **A script built from `src/`** bullet), and shared code lives in `
 - **A script built from `src/`** (#1701): edit `src/<script name>/` (its entry file `<script name>.js`, its modules, and `header.txt`, the
   `// ==UserScript==` block) and run `npm run build`, which bundles it with esbuild into the root `*.user.js` (an IIFE, not minified, the
   header as its banner, the test exports handed to `module.exports`). The
-  build raises the patch `@version` and `const VERSION` (in `header.txt` and the entry file) when the output differs from the committed
-  file other than in those lines. Never edit the root file: `test/build.test.js` fails, naming `npm run build`, when it is not what
+  build leaves `@version` and `const VERSION` (in `header.txt` and the entry file) alone: versions rise only at a promotion, through
+  `npm run release` (Chris, 2026-12-25, #2123; `docs/agents/promotion.md`). Never edit the root file: `test/build.test.js` fails, naming `npm run build`, when it is not what
   `src/` builds. The split rule is `CODING_STANDARDS.md` § Structure. `npm run lint` checks `src/` and ignores the root file; the type check
   reads `src/`, never the root file. The tests read `src/` too (`entryOf`, `ownCode` and `libsOf` of `script-registry.js`; `test/script-from-src.js` to run
   a script), and only `test/build.test.js` checks that the root file exports what its entry file does.
@@ -49,11 +49,11 @@ one file (the **A script built from `src/`** bullet), and shared code lives in `
   keeps each start and runs the parts that are switched on (`src/puzzle-megapack/switches.js`, a part with no saved switch is
   off) and whose sites match the page (`src/puzzle-megapack/sites.js`; add a new script there, or `test/puzzle-megapack.test.js`
   fails). Its version constant is `MEGAPACK_VERSION` (and `MEGAPACK_NAME` is the one `build-site.js` gives " (dev)"), and `npm
-  run build` builds it last, so a part's new version raises it. `scriptFiles()` leaves it out; `partFiles()` is every script it
+  run build` builds it last, since it holds every other script's output. `scriptFiles()` leaves it out; `partFiles()` is every script it
   holds. The site offers it: "Install all" in every page's menu and a large Install button on the homepage
   (`docs/agents/site.md`). `live/puzzle-megapack/` and `live/tampermonkey/megapack.tampermonkey.mjs` test it.
-- **Shared code**: `lib/*.test.js` tests each module. After editing `lib/<name>.js`, run `npm run build`, which rebuilds each script that imports it and
-  raises its version; `test/build.test.js` fails until you do. The parameters of a `lib/` function and of a function a script exports carry JSDoc
+- **Shared code**: `lib/*.test.js` tests each module. After editing `lib/<name>.js`, run `npm run build`, which rebuilds each script that imports it;
+  `test/build.test.js` fails until you do. The parameters of a `lib/` function and of a function a script exports carry JSDoc
   types, which `npm run lint` enforces (`noImplicitAny`, #1991); the types modules share are in `types/lib.d.ts`, and SudokuPad's globals in `types/sudokupad.d.ts`, which lists each
   member of `Framework` and of its app that is read (#1409).
 - **The changelog** is one short list of big changes, `changelog-history.json`, that only a promotion adds to (Chris, 2026-12-24, #1994):
@@ -127,7 +127,7 @@ Before you write or review code: read `CODING_STANDARDS.md`.
   moved base or a run the report does not name is run at the merge. The controller names each run it skipped in a PR comment.
   GitHub's `test` check (`npm test`, lint and every live file in Chromium) must be green on every PR.
 - Extra run: a change to a `// ==UserScript==` header line other than `@version`, or a new script, also runs `npm run test:tampermonkey`. A raised
-  `@version` alone does not: every script change raises it, and the nightly watch covers a new Tampermonkey.
+  `@version` alone does not, and the nightly watch covers a new Tampermonkey.
 - **A slice of a spec** (a PR into `spec-<n>`, which nobody installs from) runs the `Slice` line, with `--changed` at its spec branch, and no extra run.
   The spec's integration PR into `dev` is an ordinary change: the lines above apply to it once, against `origin/dev`.
 - When your change alters behavior on purpose, first change the live tests that check the old behavior, then run them: a

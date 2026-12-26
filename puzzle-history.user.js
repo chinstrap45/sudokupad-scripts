@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Puzzle History
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.1.105
+// @version      0.1.108
 // @author       ChinStrap
 // @description  A list of the puzzles you have played, with a picture of each board. It keeps a backup of your progress and can restore it when it is lost.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/puzzle-history.html
@@ -845,14 +845,14 @@ ${stack}`;
     if (applied === 0 && skipped === 0) return "Nothing to paste: the text holds none of this script's settings.";
     return `Pasted ${applied} setting${applied === 1 ? "" : "s"}${skipped ? `; skipped ${skipped} that did not check out` : ""}.`;
   }
-  function wireActs(root, { copied, readers, upgrade, apply, snapshot, feature }, win) {
+  function wireActs(root, { copied, copiedMessage = "Settings copied.", readers, upgrade, apply, report = (values, skipped, from) => pasteReport(Object.keys(values).length, skipped, from), snapshot, feature }, win) {
     const say = (message, options) => setDialogStatus(root, message, options);
     const acts = {
       "copy-settings": {
         verb: "copy",
         run: async () => {
           await win.navigator.clipboard.writeText(copied());
-          say("Settings copied.");
+          say(copiedMessage);
         }
       },
       "paste-settings": {
@@ -860,7 +860,7 @@ ${stack}`;
         run: async () => {
           const { values, skipped, from } = pastedSettings(await win.navigator.clipboard.readText(), readers, upgrade);
           if (Object.keys(values).length > 0) feature.runInDialog(() => writeOrRestore(snapshot, () => apply(values)));
-          say(pasteReport(Object.keys(values).length, skipped, from));
+          say(report(values, skipped, from));
         }
       },
       "copy-error-log": {
@@ -1696,13 +1696,19 @@ ${stack}`;
       budget.remove(removedKey(puzzle.id));
       loaded++;
     }
+    copier(/* @__PURE__ */ new Set())();
     return { loaded, total: puzzles.length };
   }
   function writesFor(id, held, merged) {
     const [progressName, notesName, changesName] = puzzleSavedKeys(id, "");
     const wanted = [[progressName, merged.progress, held?.progress], [notesName, merged.notes, held?.notes], [changesName, merged.changes, held?.changes]];
     const shortid = shortidOf(merged.progress.text);
-    if (merged.progress !== held?.progress || merged.progress.time <= dismissedTime(progressName) && (savedTimeOf(progressName) ?? 0) < merged.progress.time) wanted.push([pendingKey(id), merged.progress.time, void 0]);
+    const saved = savedTimeOf(progressName);
+    const newer = saved === null || merged.progress.time > saved || hasNoMoves(
+      /** @type {string} */
+      savedText(progressName)
+    );
+    if (newer && (merged.progress !== held?.progress || merged.progress.time <= dismissedTime(progressName))) wanted.push([pendingKey(id), merged.progress.time, void 0]);
     if (Object.keys(merged.record).length > 0) wanted.push([recordKey(id), { ...recordOf(id), ...merged.record }, recordOf(id)]);
     if (merged.difficulty) wanted.push([difficultyKey(shortid || id), merged.difficulty, held?.difficulty]);
     return wanted.flatMap(([key, value, had]) => value === void 0 || JSON.stringify(value) === JSON.stringify(had) ? [] : [
@@ -1725,8 +1731,7 @@ ${stack}`;
         owner
       )?.time;
     };
-    const pass = () => {
-      const covered = coveredKeys();
+    const pass = (covered = coveredKeys()) => {
       const storage = window.localStorage;
       let dropped = false;
       for (let i = 0; i < storage.length; i++) {
@@ -1747,8 +1752,11 @@ ${stack}`;
       return dropped;
     };
     return () => {
+      const covered = coveredKeys();
+      const removedIds = new Set([...covered.values()].map(({ id }) => id));
+      for (const key of [...refused.keys()]) if (covered.has(key) || [...removedIds].some((id) => [recordKey(id), PICTURE_PREFIX + id, pendingKey(id)].includes(key))) refused.delete(key);
       for (const [key, value] of refused) gmStore.setData(key, value);
-      if (pass()) pass();
+      if (pass(covered)) pass();
     };
   }
   function writeSaved(writes) {
@@ -2334,6 +2342,7 @@ ${stack}`;
   // src/puzzle-history/pictures.js
   var SIZE_PX = 96;
   var CELL_PX = 32;
+  var SLOW_DRAW_MS = 100;
   var openId = () => String(Framework.app.puzzle.puzzleId);
   function canDraw() {
     const { puzzle } = Framework.app;
@@ -2364,8 +2373,9 @@ ${stack}`;
     }
     return `2:${replay.length}.${hashOf(replay)}`;
   }
-  function createPictures({ feature, held }) {
+  function createPictures({ feature, held, clock = () => performance.now(), raster = rasterOf }) {
     let drawing = Promise.resolve();
+    let lastDrawMs = 0;
     const draw = async () => {
       const id = openId();
       const key = progressKey(id);
@@ -2373,17 +2383,20 @@ ${stack}`;
       if (!copy || held.has(key) || budget.total() > WARN_BYTES || !canDraw()) return;
       const of = markOf(copy.text);
       if (pictureOf(id)?.of === of) return;
+      const started = clock();
       const text = await PuzzleTools.puzzleToSvg({ width: SIZE_PX, height: SIZE_PX, background: "#fff", showselection: false });
       if (id !== openId() || !canDraw()) return;
-      savePicture(id, { url: await rasterOf(text), of });
+      savePicture(id, { url: await raster(text), of });
+      lastDrawMs = clock() - started;
     };
     const skipped = (error) => {
       if (error?.name === "EncodingError" && document.hidden) return;
       feature.skip(error);
     };
     return {
-      // One draw at a time; a failed one turns the pictures off.
-      draw() {
+      // One draw at a time; a failed one turns the pictures off. The minute timer (`timer`) draws none after a slow drawing.
+      draw({ timer = false } = {}) {
+        if (timer && lastDrawMs > SLOW_DRAW_MS) return drawing;
         if (!feature.off) drawing = drawing.then(draw).catch(skipped);
         return drawing;
       },
@@ -2532,7 +2545,7 @@ ${stack}`;
   }
 
   // src/puzzle-history/puzzle-history.js
-  var VERSION = "0.1.105";
+  var VERSION = "0.1.108";
   var SCRIPT_ID = "puzzle-history";
   var SCRIPT_NAME = "Puzzle History";
   var COPY_EVERY_MS = 6e4;
@@ -2586,14 +2599,14 @@ ${stack}`;
     let toldFull = false;
     let ensureRecord = () => {
     };
-    const copyAndDraw = () => {
+    const copyAndDraw = ({ timer = false } = {}) => {
       copy();
       ensureRecord();
       if (!toldFull && hasRefused()) {
         toldFull = true;
         tellFull();
       }
-      return pictures.draw();
+      return pictures.draw({ timer });
     };
     const open = createDialog(scriptGuard, { id: SCRIPT_ID, name: SCRIPT_NAME, version: VERSION, copy: copyAndDraw, dropOld: pictures.dropOld });
     const tellFull = () => backup.run(() => {
@@ -2617,7 +2630,7 @@ ${stack}`;
       else budget.forget();
     });
     window.addEventListener("pagehide", copy);
-    backup.run(() => window.setInterval(copyAndDraw, COPY_EVERY_MS));
+    backup.run(() => window.setInterval(() => copyAndDraw({ timer: true }), COPY_EVERY_MS));
   }
   launch(SCRIPT_ID, () => {
     onSudokuPad(() => scriptGuard.start(startBackups, {

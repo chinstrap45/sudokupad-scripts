@@ -438,6 +438,7 @@ var __exports = (() => {
     else store.setData(row.key, value);
   }
   var saveTable = (store, rows, values) => rows.forEach((row) => saveRow(store, row, values[row.name]));
+  var pastedNames = (rows, values) => new Set(rows.filter((row) => row.key in values).map((row) => row.name));
   function saveChangedTable(store, rows, draft, current, forced = /* @__PURE__ */ new Set()) {
     const changed = rows.filter((row) => forced.has(row.name) || changedRows([row], draft, current).length > 0);
     saveTable(store, changed, draft);
@@ -1201,14 +1202,14 @@ ${stack}`;
     if (applied === 0 && skipped === 0) return "Nothing to paste: the text holds none of this script's settings.";
     return `Pasted ${applied} setting${applied === 1 ? "" : "s"}${skipped ? `; skipped ${skipped} that did not check out` : ""}.`;
   }
-  function wireActs(root, { copied, readers, upgrade, apply, snapshot, feature }, win) {
+  function wireActs(root, { copied, copiedMessage = "Settings copied.", readers, upgrade, apply, report = (values, skipped, from) => pasteReport(Object.keys(values).length, skipped, from), snapshot, feature }, win) {
     const say = (message, options) => setDialogStatus(root, message, options);
     const acts = {
       "copy-settings": {
         verb: "copy",
         run: async () => {
           await win.navigator.clipboard.writeText(copied());
-          say("Settings copied.");
+          say(copiedMessage);
         }
       },
       "paste-settings": {
@@ -1216,7 +1217,7 @@ ${stack}`;
         run: async () => {
           const { values, skipped, from } = pastedSettings(await win.navigator.clipboard.readText(), readers, upgrade);
           if (Object.keys(values).length > 0) feature.runInDialog(() => writeOrRestore(snapshot, () => apply(values)));
-          say(pasteReport(Object.keys(values).length, skipped, from));
+          say(report(values, skipped, from));
         }
       },
       "copy-error-log": {
@@ -1483,7 +1484,7 @@ ${stack}`;
       event.target
     ));
     if (onClosed) watchDialogClosed(body, onClosed, feature, { doc, win });
-    wireDialog(dialog, { buttons, off, name, acts: { ...copyPaste, snapshot, feature } }, { doc, win });
+    wireDialog(dialog, { buttons, off, name, acts: { snapshot, ...copyPaste, feature } }, { doc, win });
     return body;
   }
 
@@ -1877,8 +1878,8 @@ ${stack}`;
   var settingDefaults = () => tableDefaults(SETTING_ROWS);
   var readSettings = (store) => readTable(SETTING_ROWS, store);
   var changedSettings = (draft, current) => changedRows(SETTING_ROWS, draft, current).map((row) => row.name);
-  function saveChangedSettings(store, draft, current) {
-    const changed = saveChangedTable(store, SETTING_ROWS, draft, current).map((row) => row.name);
+  function saveChangedSettings(store, draft, current, forced) {
+    const changed = saveChangedTable(store, SETTING_ROWS, draft, current, forced).map((row) => row.name);
     changed.forEach((name) => {
       current[name] = draft[name];
     });
@@ -3056,9 +3057,9 @@ ${stack}`;
       steps.penPanel.off ? "" : PANEL_CSS
     ].join("\n"));
   }
-  function saveSettings(runtime, draft) {
+  function saveSettings(runtime, draft, forced) {
     const { savedData } = runtime;
-    const changed = saveChangedSettings(savedData, draft, runtime.inForce);
+    const changed = saveChangedSettings(savedData, draft, runtime.inForce, forced);
     if (!changed.length) return;
     effectsOf(changed).forEach((effect) => effect(runtime));
     applyStyle(runtime);
@@ -3331,6 +3332,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
     let set = runtime.active;
     let colorsChosen = false;
     let draft = { ...inForce };
+    let restored = /* @__PURE__ */ new Set();
     let box = null;
     const { pages, note: paletteNote } = dialogPalette(runtime);
     const presets = paletteOptions(pages.length);
@@ -3351,6 +3353,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
     };
     const restoreDefaults = () => {
       draft = settingDefaults();
+      restored = new Set(SETTING_NAMES);
       if (!pickPreset(presets[0])) pickPreset(SUDOKUPAD_PRESET);
     };
     box = showSettingsDialog(dialogs, {
@@ -3364,19 +3367,19 @@ ${editor} .${prefix}divider { margin-left: 0; }
       // The largest, two-column dialog: centred in the window instead of over the board.
       centerOverBoard: false,
       off: guard.off,
-      changed: () => colorsChosen || changedSettings(draft, inForce).length > 0,
+      changed: () => colorsChosen || changedSettings(draft, inForce).length > 0 || restored.size > 0,
       snapshot: () => snapshotSave(runtime),
       feature: steps.settings,
       save: () => {
         if (colorsChosen) saveColors(runtime, set);
-        saveSettings(runtime, draft);
+        saveSettings(runtime, draft, restored);
       },
       copyPaste: {
         // A copy with the saved settings off says so, not the defaults as if saved.
         copied: () => steps.saved.runInDialog(() => copiedSettings(savedData)),
         readers: READERS,
         apply: (values) => {
-          saveSettings(runtime, withPasted(SETTING_ROWS, inForce, values));
+          saveSettings(runtime, withPasted(SETTING_ROWS, inForce, values), pastedNames(SETTING_ROWS, values));
           const pastedSet = COLORS_KEY in values ? readPenColors(values[COLORS_KEY]) : null;
           if (pastedSet) saveColors(runtime, pastedSet);
           draft = withPasted(SETTING_ROWS, draft, values);

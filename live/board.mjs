@@ -134,9 +134,13 @@ export const undoDepth = (page) => page.evaluate(() => Framework.app.puzzle.undo
 export const redoDepth = (page) => page.evaluate(() => Framework.app.puzzle.redoStack.length)
 
 // The first Undo after a Restart brings the board from before it back, which grows the stack. A press that changes nothing fails the step.
+// An Undo with a note open finishes the note (`applyMarkedNotes` of Text Anywhere's saving.js) and takes that typing back, which leaves the stack as long as it was, so an open note is finished first, as a player undoing everything does.
 /** @param {Page} page @param {() => Promise<unknown>} [press] */
 export async function undoAll (page, press = () => page.click('#control-undo')) {
-  for (let now = await undoDepth(page); now > 0; now = await undoDepth(page)) {
+  for (;;) {
+    if (await boxOpen(page)) await finishNote(page)
+    const now = await undoDepth(page)
+    if (now === 0) return
     await press()
     assert.equal(await settle(async () => (await undoDepth(page)) !== now, true), true, 'an undo changes the undo stack')
   }
