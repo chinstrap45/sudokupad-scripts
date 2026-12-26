@@ -103,6 +103,7 @@ main > footer { margin-top: 2.5rem; padding-top: 1rem; border-top: 1px solid var
 /* A feature's name, not a bold word inside its text. */
 .details .features li > strong { display: block; margin-bottom: .15rem; }
 .details .features p { margin: 0; }
+.details .features + p { margin-top: 1.25rem; }
 .details .figure { margin: 1rem 0; }
 .details .figure img { display: block; max-width: 100%; height: auto; }
 .details .notes li { margin-bottom: .45rem; }
