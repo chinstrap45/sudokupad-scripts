@@ -223,6 +223,7 @@ export function createMarkTiles (guard, source) {
     // Written only when it differs: the browser lays out and paints a whole tile again for a view box written with the same value, and every picture of the board places the tiles.
     const viewBox = `${x} ${y} ${width} ${height}`
     if (tile.getAttribute('viewBox') !== viewBox) tile.setAttribute('viewBox', viewBox)
+    // No reach, and in Firefox too: the tile clips what is drawn past it, and SudokuPad does not measure a tile to fit the board.
     keepInOneLayer(/** @type {Element} */ (tile.querySelector('[data-halo-layer]')), { x, y, width, height })
     Object.assign(tile.style, { left: `${origin.left + x * origin.unit}px`, top: `${origin.top + y * origin.unit}px`, width: `${width * origin.unit}px`, height: `${height * origin.unit}px` })
   }

@@ -194,7 +194,7 @@ function hideAs (copies, source, opacity) {
 
 // A cell, in the board's units: far more than a halo reaches past its text's box.
 const PAST_COPIES = 64
-// The box round all the copies, in the board's units, or null with none. The texts they copy fill it too, so a rect in it makes SudokuPad fit the board no wider.
+// The texts the copies are made from fill their box too, so a rect in it makes SudokuPad fit the board no wider.
 /** @param {Element} halo */
 function boxOfCopies (halo) {
   const boxes = /** @type {SVGGraphicsElement[]} */ ([...halo.querySelectorAll(':scope > g')]).map((group) => group.getBBox()).filter(({ width }) => width > 0)

@@ -78,11 +78,12 @@ const CASES = [
   { name: 'with every script but Large Puzzle Tools, so that the board holds the marks\' halo', scripts: SCRIPT_FILES.filter((file) => file !== 'large-puzzle-tools.user.js'), tiles: 0 },
   { name: 'with every script on and turned texts far apart', scripts: SCRIPT_FILES, tiles: TILES, overlays: TURNED }
 ]
+// The halo adds no layer on this board, and adds a hundred or more with the fault: room for a browser that splits the page a little differently.
 const ROOM = 4
 
-describe('the drawing layers of a large, nearly finished board with a see-through halo', { concurrency: false, ...chromiumOnly('the layers are Chromium\'s') }, () => {
+describe('a large, nearly finished board with a see-through halo', { concurrency: false }, () => {
   for (const { name, scripts, tiles, overlays } of CASES) {
-    it(`are about as many as with the halo off, ${name} (#2110)`, async (t) => {
+    it(`has about as many drawing layers as with the halo off, ${name} (#2110)`, chromiumOnly('the layers are Chromium\'s'), async (t) => {
       const off = await countWith(scripts, { halo: 0, overlays })
       const on = await countWith(scripts, { halo: 8, overlays }, async (p) => {
         const halos = await p.evaluate((selector) => [...document.querySelectorAll(selector)].map((group) => window.getComputedStyle(group).opacity), `${HALO}, ${TILE_HALOS}`)
@@ -93,8 +94,10 @@ describe('the drawing layers of a large, nearly finished board with a see-throug
     })
   }
 
-  it('are kept few by nothing that makes SudokuPad fit the board wider (#2110)', async () => {
-    await countWith(SCRIPT_FILES, { halo: 8, overlays: TURNED }, async (p) => {
+  // In Firefox too, whose `getBBox` counts a stroke.
+  it('is fitted no wider by SudokuPad than without the halo (#2110)', async () => {
+    const { context, p, errors } = await openNearlyFinished(SCRIPT_FILES, { halo: 8, overlays: TURNED })
+    try {
       const [on, off] = await p.evaluate(() => {
         const bounds = () => { const { left, top, width, height } = Framework.app.svgRenderer.getContentBounds(); return { left, top, width, height } }
         const withHalo = bounds()
@@ -102,6 +105,9 @@ describe('the drawing layers of a large, nearly finished board with a see-throug
         return [withHalo, bounds()]
       })
       assert.deepEqual(on, off)
-    })
+      assert.deepEqual(errors, [])
+    } finally {
+      await context.close()
+    }
   })
 })

@@ -134,10 +134,15 @@ group, and Chromium could not keep that group in one drawing layer.
 | all but Large Puzzle Tools | 113, 36 | 942, 35 ms | 1,073, 165 ms |
 | all nine, a full 9x9 | 36, 36 | 1, 2 ms | 7, 5 ms |
 
+- **The drawn board** (the timing's made-up 5,103 cells with artwork, 3,402 cells marked, 2,552 digits, #2113; all nine scripts, one headless run each, old and new side by side) shows the ticket's slowdown, which the
+  70x72 above does not: selecting a cell took 4,571 ms before and 63 after, a cell of a drag 2,239 and 19, a mark 2,399 and 63. The puzzle opened in 6.1 s before and 3.4 after.
+- **In Chrome on Windows** the ticket has the times before (a selection 786 ms with all nine, 46 with only Large Puzzle Tools). The times after are owed, by the timing of #2113, and so is its Start button, which took 18.5 s
+  to answer with all nine against 2.3 to 2.9 s with only Large Puzzle Tools.
+- **Not held on a smaller board:** a selection with all nine is 1.4 times one with only Large Puzzle Tools on the 70x72, and 2.4 times on the 48x48 below (17 and 7 ms).
 - **Each script's part:** before the fix, all but Dark Page made 518 layers, all but Adjustable Grid Labels 515, all but UI Tweaks 66. So the halo makes the layers, and the other two add few of their own. The larger part they had on
   the real board of the ticket (a selection of 211 to 241 ms with all nine, 68 without Dark Page, 99 without the labels) did not show on this board, and why is not known.
 - **The picture** (a made-up 24x24 with colored cells, halo 10, light and Dark Page, with and without Large Puzzle Tools, zoomed in and out): the old layers were each drawn a fraction of a pixel off, which softened all of the board's
-  text a little (seen at 70 and 35%). Now the row and column numbers of the light page are the same pixels as with the halo off. A halo at 70% is the halo-off picture and the one at 100% mixed 30 to 70, overlaps too, but for up to 36 pixels.
+  text a little (seen at 70 and 35%). So with a see-through halo the text is now a little sharper than before. Now the row and column numbers of the light page are the same pixels as with the halo off. A halo at 70% is the halo-off picture and the one at 100% mixed 30 to 70, overlaps too, but for up to 36 pixels.
   With Dark Page zoomed in, the halo still softens the text as before. At strength 100 no pixel moved by more than 16 of 255, and SudokuPad's Screenshot with UI Tweaks alone is the same to the pixel.
 - **Zoomed in**, the same 70x72 board at 1.29: 525 layers before and 75 after without Dark Page, 522 and 72 without the labels, 117 and 42 without Large Puzzle Tools.
 - **A less crowded board** (48x48, 1,440 digits, 2,592 marks, no conflicts, old and new taken in turn, median of 9): `Layerize` is only 6 to 11 ms without Large Puzzle Tools, before and after. With all nine a selection's went from
