@@ -642,7 +642,7 @@ const readmeRow = name => {
   assert.ok(row, `the README has no ${name} row`)
   return row[1].replace(/ \[Details\]\([^)]*\)$/, '')
 }
-for (const { name, details } of [...SUMMARY_SCRIPTS, { name: 'Logic Masters Puzzle Preview', details: PREVIEW }, { name: 'Puzzle History', details: HISTORY }]) {
+for (const { name, details } of [...SUMMARY_SCRIPTS, { name: 'Logic Masters Puzzle Preview', details: PREVIEW }, { name: 'Logic Masters List Tools', details: LISTS }, { name: 'Puzzle History', details: HISTORY }]) {
   test(`${name}'s README row says its @description`, () => {
     assert.equal(readmeRow(name), descriptionOf(name))
   })
