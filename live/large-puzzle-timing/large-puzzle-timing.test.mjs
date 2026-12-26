@@ -113,13 +113,18 @@ describe('madeUpBoard', () => {
   })
 
   it('is solved by its solution: each box, row and column holds 1 to 9 once', () => {
-    const lines = board.cages.map(({ cells }) => {
-      const [top, left, bottom, right] = cells.match(/\d+/g).map((n) => Number(n) - 1)
-      return Array.from({ length: 9 }, (_, i) => bottom > top ? [top + i, left] : [top, left + i]).filter(([r, c]) => r <= bottom && c <= right)
-    })
+    const lines = board.cages.filter(({ type }) => type === 'rowcol').map(({ cells }) => cells)
     assert.equal(lines.length, 42 * 18)
     assert.equal(board.regions.length, 42 * 9)
     for (const cells of [...lines, ...board.regions]) assert.equal(cells.map(digitAt).sort().join(''), '123456789')
+  })
+
+  it('is drawn as heavily as a real puzzle, every drawing inside the board', () => {
+    assert.deepEqual([board.lines, board.arrows, board.underlays, board.overlays].map((drawn) => drawn.length), [988, 121, 45, 404])
+    const cages = board.cages.filter(({ type }) => type !== 'rowcol')
+    assert.equal(cages.length, 88)
+    const points = [...[...board.lines, ...board.arrows].flatMap(({ wayPoints }) => wayPoints), ...[...board.underlays, ...board.overlays].map(({ center }) => center), ...cages.flatMap(({ cells }) => cells)]
+    assert.deepEqual(points.filter(([r, c]) => solution[Math.floor(r) * cols + Math.floor(c)] === '.'), [])
   })
 
   it('is the same board every time, so two runs compare', () => {

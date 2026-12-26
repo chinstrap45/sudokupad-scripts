@@ -273,3 +273,14 @@ Sudokuvania 2, 2,500 cells, 1,376 marked, 1,032 digits entered:
 - **Zoomed in, Large Puzzle Tools does not help on the nearly finished Sudokuvania 2:** a digit took 56 ms in both rounds against 43 and 38 with no scripts, a mark 46 and 37 against 39 and 35. Cause not looked for.
 - **One early notch of zooming in is slow with Large Puzzle Tools:** 157 to 230 ms in most rounds, 3.1 s once, and 65 and 73 s with all nine on the half solved Quilt, before the halo fixes. Probably the map being drawn; not checked.
 - **All nine opened the half solved Sudokuvania 2 more slowly (61 s) than the Quilt (26 and 30 s)**, though it has half the cells. Cause not looked for.
+
+### What the made-up board copies
+
+Question: what must a made-up board hold to be as slow as a real one of its size? Verdict: its rows and columns as cages that count, and its artwork. The made-up board of `live/large-puzzle-timing/board.mjs` first had neither, and
+in Chrome on Windows (2026-12-25, nearly finished) it opened in 105 to 118 s with no scripts, where the Quilt takes about 360, and a digit with all nine scripts took 30 ms, where the Quilt takes about 780.
+
+- **The cages are most of a move with no scripts.** After every mark and digit SudokuPad checks each cage for repeats (`check`, `seenCageCells`). The Quilt has 1,168 cages: 720 rows and columns, 360 boxes and 88 with a total.
+  The made-up board now has 1,222: 756, 378 and 88. **SudokuPad drops a row or column written as a range** (`r1c1-r1c9`) without a word, so the first version had 466. Written as a list of cells it counts.
+- **The artwork, in elements of the board's SVG:** 1,382 for lines and arrows, 947 for shapes, letters and lines on top, 45 underneath, and 250 for the cages with totals. The made-up board has the same, with 264 for the cages, and
+  379 more for its grid and box lines, which the Quilt's own link turns off.
+- **Side by side**, headless on a busy machine, an almost empty board and no scripts, the made-up board against the Quilt: a mark 45 and 37 ms, a digit 92 and 72 ms.
