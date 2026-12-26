@@ -1,7 +1,7 @@
 # Test review: UI Tweaks
 
-The sixth script of the review in #2014, done on 2026-12-26 at `91d11958`. The deletion list is a proposal: every test on it is still
-there, and it goes to a second reader and then to Chris. `dev` has moved on since. At `cf9b8fe0`, #2186 had changed `halo.js` and the
+The sixth script of the review in #2014, done on 2026-12-26 at `91d11958`. A second reader checked the
+deletion list, five checks moved into other tests (§ The second reader), and Chris approved it the same day (#2193). `dev` had moved on. At `cf9b8fe0`, #2186 had changed `halo.js` and the
 halo-work test. None of the misses, new tests or listed tests is in either file. Nothing was run there.
 
 ## Result
@@ -11,8 +11,8 @@ halo-work test. None of the misses, new tests or listed tests is in either file.
   chance, through the way the bug was planted. 9 have no effect a player can see. One (B2124) needs the Tampermonkey test, which was
   not run.
 - Each of the 18 misses now has a test: 6 new live tests, and 8 older ones made longer.
-- Two real bugs were found in the script (§ Bugs in the script). Neither is fixed.
-- 9 tests and 5 rows of a parameterized test are listed as redundant: 5 unit tests (18 lines, no time to speak of), and 4 live tests
+- Two real bugs were found in the script (§ Bugs in the script), filed as #2192.
+- 9 tests and 5 rows of a parameterized test were redundant, five of the tests once a check of theirs had moved, and are deleted: 5 unit tests (18 lines, no time to speak of), and 4 live tests
   with the 5 rows (33 lines, 16.4 seconds of about 241).
 - With those out in a scratch commit, 78 of the bugs and the 12 breaks used as proof were planted again. Each turned a remaining test
   red, and the script's own files pass clean without the listed tests (307 tests).
@@ -21,14 +21,15 @@ halo-work test. None of the misses, new tests or listed tests is in either file.
 ## Bugs in the script
 
 Both need two tabs with UI Tweaks, the older one opened first and not reloaded. Both were seen in headless Chromium on the recording.
-A search of the issues found neither.
+A search of the issues found neither, and a second reader reproduced both from scratch, at `cf9b8fe0` too.
 
 1. **Restore defaults leaves another tab's color page.** In the newer tab: Add color page, Save. In the older tab: Restore defaults,
    Save. The page is still saved. If the older tab already showed an added page, the same steps remove both. In `restoreDefaults`
    (`src/ui-tweaks/page.js`) `pages` stays null when this tab's palette has no added page, so `pagesChanged()` is false and
    `savePalette` never runs.
 2. **Add, Remove, Add wipes another tab's recolored page.** In the newer tab: Add color page, Save, give its first color (key `u1`)
-   another color. In the older tab: Add, Remove, Add, Save. `u1` is back at the preset color. The removal is replayed on the saved
+   another color. In the older tab: Add, Remove, Add, Save. `u1` is `rgb(128, 0, 0)`, the first color of the second preset, not the
+   color the page started with: the page was removed and one built again in its place. The removal is replayed on the saved
    palette by its keys, u0 to u9, which there belong to the other tab's page. The color was set through the color tool's own palette
    and save, not with the color picker.
 
@@ -205,7 +206,7 @@ A number is the line in `live/ui-tweaks/ui-tweaks-marks.live.mjs` at `91d11958`.
 
 R3, R4, R6, R8, R11 and P44 turned a unit test red, so the live tests were not run for them. R7, R9, R10 and P88 are live proof.
 
-With 944 out, the constant `NINE_DIGIT_PX` is unused and goes too.
+With 944 out, the constant `NINE_DIGIT_PX` was unused and went too.
 
 ## Redundant unit tests
 
@@ -218,6 +219,27 @@ A number is the line in `test/ui-tweaks.test.js`. Each takes under 5 ms.
 | 433 | Mark sizes: 100 to 150 percent in steps of 5 | 3 | "the size rows are sliders" | R4 |
 | 458 | buildCss: both mark sizes at 100 add nothing | 3 | "buildCss: the defaults add no rule": the same input | R3 |
 | 487 | centerMarkScale: a mark that fits at the step takes it in full | 3 | the next test, and live marks:923 for the steps under 150 percent | R5, R5b |
+
+## The second reader
+
+A second reader planted bugs of their own against each listed test, aimed at what it alone checks. Five tests each held a check that no
+other test had, so the check moved before the test went:
+
+| Test | The bug only it caught | Where the check is now |
+|---|---|---|
+| unit 433 | `MARK_SIZES` in steps of 10 while the slider stays at 5: a saved 115% reads back as 100% (R4 changed the range both share, which hid this) | unit "the size rows are sliders" |
+| unit 487 | the center mark scale rounded down to tens: 105% does nothing | unit "every count from 1 to 10": each scale is the full step or the largest that fits |
+| marks 317 | after Off, the overlay's and underlay's texts do not get their outline back | marks 1224, which compares `state(p)` before the dialog and after Cancel |
+| marks 913 | the two mark sliders with a step of 1 or a minimum of 80 | marks "the dialog has a Board text heading ..." |
+| marks 1121 | the dialog opens with the sample at 100% though another size is saved; a Save rounds Digit size to tens | marks 1160 (as the dialog opens) and 1172 (117% after a reload) |
+
+With the listed tests out and the checks moved, nine of these bugs were planted again and each turned a remaining test red. Marks 923,
+1160, 1224 and 1268 cover the others and must stay. Two bugs that only a deleted test caught were judged contrived and are not covered:
+a rule written when the Tab option is off (unit 83), and a shift of the sample's corner marks strictly between 100% and 150% (the 130%
+rows of 1084).
+
+The reader also found that the new "small turns" wheel test failed when 400 ms or more passed between two turns, where the script drops a
+part-turn. It now stops the page's clock while it turns the wheel, and passes with 600 ms between turns.
 
 ## Breaks used as proof
 

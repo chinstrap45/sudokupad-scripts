@@ -170,8 +170,11 @@ describe('the mouse wheel changes mode', { concurrency: false }, () => {
   it('small turns, as a trackpad sends them, add up to one step', async () => {
     const next = order[(order.indexOf(await tool(p)) + 1) % order.length]
     await moveOver(p, '#board')
+    // The clock stands still: a part-turn is dropped 400 ms after the last one, which a slow machine can leave between two turns.
+    await p.evaluate(() => { const at = performance.now(); performance.now = () => at })
     for (let i = 0; i < 4; i++) await p.mouse.wheel(0, NOTCH / 4)
     assert.equal(await settle(() => tool(p), next), next)
+    await p.evaluate(() => { delete performance.now })
   })
 
   it('Shift+wheel over the board zooms and changes no mode', async () => {
