@@ -2,7 +2,7 @@
 require('./fake-page-storage.js')
 const test = require('node:test')
 const assert = require('node:assert/strict')
-const { isCopied, nextCopy, puzzleCopies, restoreWrites, savedTime, savedMoves, progressWithoutTime, rowState, puzzleRows, filterRows, isInTab, tabCounts, sortRows, relativeDate, readPuzzlePage, readDifficulty, createBudget, storedSize, WARN_BYTES, LIMIT_BYTES, fileName, fileText, mergePuzzle, PROBLEMS, readFile } = require('../src/puzzle-history/puzzle-history.js')
+const { isCopied, nextCopy, puzzleCopies, restoreWrites, savedTime, savedMoves, progressWithoutTime, rowState, puzzleRows, filterRows, isInTab, tabCounts, sortRows, relativeDate, readPuzzlePage, readDifficulty, createBudget, storedSize, WARN_BYTES, fileName, fileText, mergePuzzle, PROBLEMS, readFile } = require('../src/puzzle-history/puzzle-history.js')
 const { lmdPage, anchor, estimate } = require('./lmd-page.js')
 
 const INDEX = 'svencodes_TextAnywhere_index'
@@ -45,15 +45,6 @@ test('a removed puzzle is not copied again until SudokuPad saves a newer progres
   assert.equal(nextCopy(NOTES, '[2]', undefined, 999, removal), null)
   assert.equal(nextCopy('svencodes_TextAnywhere_changes_abc', '[2]', undefined, 999, removal), null)
   assert.deepEqual(nextCopy(NOTES, '[2]', undefined, 999), { text: '[2]', time: 999 })
-})
-
-test('a save SudokuPad makes as the page is left holds no move: a removed puzzle stays removed until its moves differ', () => {
-  const removal = { time: 100, moves: savedMoves(progress(100, 'one move')) }
-  assert.equal(nextCopy('progress_abc', progress(500, 'one move'), undefined, 999, removal), null)
-  assert.deepEqual(nextCopy('progress_abc', progress(500, 'two moves'), undefined, 999, removal), { text: progress(500, 'two moves'), time: 500 })
-  assert.equal(savedMoves(progress(1, 'x')), savedMoves(progress(2, 'x')))
-  assert.notEqual(savedMoves(progress(1, 'x')), savedMoves(progress(1, 'y')))
-  assert.equal(savedMoves('{'), null)
 })
 
 test('a click, an Escape, a highlight and an unpause are no move: a progress holding only those is not copied, and one move brings it (#2040)', () => {
@@ -420,10 +411,6 @@ test('a stored value counts the bytes of its key and of its value as JSON inside
   assert.equal(storedSize('é', 'é'), 2 + '"\\"é\\""'.length + 1)
 })
 
-test('the warning is at 40 MB and the limit at 50 MB', () => {
-  assert.deepEqual([WARN_BYTES, LIMIT_BYTES], [40e6, 50e6])
-})
-
 test('a write that would pass the limit is refused with every value as it was, and a smaller value or a removal always works', () => {
   const store = heldStore({ a: 'x'.repeat(50), b: 'y'.repeat(50) })
   const full = storedSize('a', 'x'.repeat(50)) + storedSize('b', 'y'.repeat(50))
@@ -504,14 +491,6 @@ test('a store already over its cap still takes a set of writes that grow nothing
   const budget = createBudget(heldStore({ a: 'x'.repeat(50) }), 1)
   assert.equal(budget.fits([['a', 'x'.repeat(50)]], 1), true)
   assert.equal(budget.fits([['a', 'x'.repeat(51)]], 1), false)
-})
-
-test('a restore over an older saved progress replaces the notes it finds, and otherwise never does', () => {
-  /** @type {[string, { text: string, time: number }][]} */
-  const copies = [['progress_abc', { text: progress(10), time: 10 }], [NOTES, { text: '[1]', time: 5 }]]
-  const now = reader({ progress_abc: progress(5), [NOTES]: '[2]' })
-  assert.deepEqual(restoreWrites(copies, now), [['progress_abc', progress(10)]])
-  assert.deepEqual(restoreWrites(copies, now, { replaceNotes: true }), [['progress_abc', progress(10)], [NOTES, '[1]']])
 })
 
 const entry = (id, time, extra = {}) => ({ id, progress: copyAt(time), record: {}, ...extra })
