@@ -17,17 +17,21 @@ import { outsideGroups, restoredColoring, strippedGivens } from './undo-history.
 /** @param {App} app */
 const allCells = (app) => [].concat(app.puzzle.cells).flat(Infinity)
 
-// SudokuPad undoes everything between groupstart and groupend in one step.
+// SudokuPad undoes everything between groupstart and groupend in one step. It checks for conflicts after each action inside and after groupend, and each check writes the class of every
+// conflicting mark on the board, so only the last one is let through (#2151).
 /**
  * @template T
+ * @param {Session} session
  * @param {App} app
  * @param {() => T} fn
  */
-function inOneUndoStep (app, fn) {
+function inOneUndoStep (session, app, fn) {
   app.act({ type: 'groupstart' })
+  session.holdsConflictChecks = true
   try {
     return fn()
   } finally {
+    session.holdsConflictChecks = false
     app.act({ type: 'groupend' })
   }
 }
@@ -71,7 +75,7 @@ function recolor (session, app, makeOps) {
       runColorOps(app, second, makeOps(second.map(toPlanCell)))
     }
     if (app.puzzle.inGroup) run()
-    else inOneUndoStep(app, run)
+    else inOneUndoStep(session, app, run)
     return true
   }, () => false)
 }
@@ -356,6 +360,7 @@ export function installCellColoring (session, app) {
   const { coloring, modeHistory, loadGroups } = session
   coloring.run(() => {
     const restartUndo = trackRestartUndo(app, coloring.bind)
+    coloring.wrap(app, 'check', (stock, opts) => session.holdsConflictChecks && opts?.checkConflicts ? undefined : stock(opts))
     // The replay length to cut the Restart's coloring back to at the next forced save, which `Puzzle.execUndo` makes in the same turn as its push; a later turn finds it cleared.
     /** @type {number | null} */
     let cutReplayAtSave = null
@@ -387,7 +392,7 @@ export function installCellColoring (session, app) {
         recolor(session, app, (plans) => planCellColors(plans, loadGroups(), changed))
         return result
       }
-      return app.puzzle.inGroup ? enter() : inOneUndoStep(app, enter)
+      return app.puzzle.inGroup ? enter() : inOneUndoStep(session, app, enter)
     }
     coloring.wrap(app, 'act', function (stock, action) {
       if (action?.type === 'undo' || action?.type === 'redo') {

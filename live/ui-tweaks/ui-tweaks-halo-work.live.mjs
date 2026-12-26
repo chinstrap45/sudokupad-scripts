@@ -161,3 +161,66 @@ describe('UI Tweaks\' halo on a board of many texts', { concurrency: false }, ()
     assert.ok(steps <= 4 * NEW, `${steps} steps of a walk for ${NEW} new texts`)
   })
 })
+
+// SudokuPad's conflict check takes the class `conflict` off every mark that has it and puts it back, and each write is a record the halo's observer has to read (#2151). The copies do not have the
+// class, so a digit costs the two records of each mark, and none for the copies.
+describe('UI Tweaks\' halo on a board of many conflicting marks', { concurrency: false }, () => {
+  // The records of the digit itself: its text, its color of the board's error cells, and the selection.
+  const OTHER_RECORDS = 100
+  it('reads the two records of each conflicting mark for one digit, and copies nothing but the digit', async (t) => {
+    const { context, p, errors } = await openWith(browser(), [], {
+      seed: async (page) => {
+        await page.addInitScript((key) => { if (window.location.hostname === 'sudokupad.app') window.localStorage.setItem(key, '8') }, UI_TWEAKS_HALO_KEY)
+        // The records given to the one observer that watches the board with old values, the halo's.
+        await page.addInitScript(() => {
+          const Stock = window.MutationObserver
+          window.MutationObserver = class extends Stock {
+            constructor (changed) { super((records, observer) => { this.count(records); changed(records, observer) }) }
+            count (records) { if (this.watchesBoard) window.__records = (window.__records ?? 0) + records.length; return records }
+            observe (target, options) { this.watchesBoard ||= Boolean(options.attributeOldValue) && target instanceof Element && target.id === 'svgrenderer'; super.observe(target, options) }
+            takeRecords () { return this.count(super.takeRecords()) }
+          }
+        })
+      }
+    })
+    try {
+      await answerTagManager(p)
+      await p.goto(`https://sudokupad.app/${await puzzleIdFor(p, { ...BOARD, id: 'ui-tweaks-halo-conflicts' })}`, { waitUntil: 'load' })
+      await startPuzzle(p)
+      await addScripts(p, ['ui-tweaks.user.js'])
+      const marks = await p.evaluate(() => {
+        Framework.setSetting('checkpencilmarks', true)
+        const { app } = Framework
+        const act = (cells, type, arg) => { app.deselect(); app.select(cells); app.act({ type, arg }); app.deselect() }
+        const { cells } = app.puzzle
+        for (const digit of ['1', '2', '3', '4']) {
+          act(cells.filter((cell) => cell.row > 0), 'pencilmarks', digit)
+          act(cells.filter((cell) => cell.row === 0 && cell.col === Number(digit)), 'value', digit)
+          act(cells.filter((cell) => cell.row === 6 && cell.col === 4 + Number(digit)), 'value', digit)
+          act(cells.filter((cell) => cell.row === 9 && cell.col === 8 + Number(digit) - 1), 'value', digit)
+        }
+        return document.querySelectorAll('#cell-pencilmarks .conflict').length
+      })
+      assert.ok(marks > 100, `${marks} conflicting marks`)
+      assert.ok(await settle(async () => (await copies(p)) >= marks, true), 'the marks have copies')
+      await afterFrames(p)
+      await mark(p)
+      await p.evaluate(() => { const { app } = Framework; app.deselect(); app.select(app.grid.getCell(0, 11)) })
+      await afterFrames(p)
+      const read = await p.evaluate(async () => {
+        window.__records = 0
+        Framework.app.act({ type: 'value', arg: '9' })
+        await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+        return window.__records
+      })
+      t.diagnostic(`${read} records read for ${marks} conflicting marks`)
+      assert.equal(await p.locator('#cell-pencilmarks .conflict').count(), marks, 'the digit changed no conflict')
+      assert.equal(await unmarked(p), 1, 'the digit alone is copied')
+      assert.ok(read >= 2 * marks, `${read} records read for ${marks} marks: SudokuPad's writes are counted`)
+      assert.ok(read <= 2 * marks + OTHER_RECORDS, `${read} records read for ${marks} conflicting marks`)
+      assert.deepEqual(errors, [])
+    } finally {
+      await context.close()
+    }
+  })
+})

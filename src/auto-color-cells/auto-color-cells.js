@@ -33,6 +33,7 @@ const FEATURES = {
     needs: {
       'Framework.getApp': 'function',
       'app.act': 'function',
+      'app.check': 'function',
       'app.select': 'function',
       'app.deselect': 'function',
       'app.on': 'function',

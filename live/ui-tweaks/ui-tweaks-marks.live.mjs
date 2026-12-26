@@ -655,7 +655,7 @@ describe('Halo copies that did not change (#2099)', { concurrency: false }, () =
     await style.evaluate((el) => el.remove())
     await redrawn(p)
   }
-  // Each copy held against its own text as the page computes it now: the paint written on it, its shape styles, its class, and its group's opacity. `hidden` is a text under a shape.
+  // Each copy held against its own text as the page computes it now: the paint written on it, its shape styles, its class but for SudokuPad's `conflict` (#2151), and its group's opacity. `hidden` is a text under a shape.
   const wrong = (p, hidden = 'U') => p.evaluate((hidden) => {
     const PAINT = ['display', 'visibility', 'opacity', 'fill', 'fill-opacity', 'stroke', 'stroke-width']
     const SHAPE = ['font-family', 'font-size', 'font-weight', 'letter-spacing', 'text-transform', 'text-anchor', 'transform', 'transform-origin']
@@ -673,18 +673,18 @@ describe('Halo copies that did not change (#2099)', { concurrency: false }, () =
           const [wanted, own] = [window.getComputedStyle(part), window.getComputedStyle(copy)]
           for (const name of PAINT) if (/** @type {SVGElement} */ (copy).style.getPropertyValue(name) !== wanted.getPropertyValue(name)) out.push(`${source.id} ${text.textContent}: ${name}`)
           for (const name of SHAPE) if (own.getPropertyValue(name) !== wanted.getPropertyValue(name)) out.push(`${source.id} ${text.textContent}: ${name}`)
-          if (copy.getAttribute('class') !== part.getAttribute('class')) out.push(`${source.id} ${text.textContent}: class`)
+          if ([...copy.classList].join() !== [...part.classList].filter((name) => name !== 'conflict').join()) out.push(`${source.id} ${text.textContent}: class`)
         }))
       }
     }
     return [...new Set(out)].slice(0, 8)
   }, hidden)
 
-  it('a mark, a color and an undo on a full board make copies of the changed marks alone, and the kept ones keep their conflict class and its style', async () => {
+  it('a mark, a color and an undo on a full board make copies of the changed marks alone, and the copies of conflicting marks have the style of the class conflict', async () => {
     const { p } = opened
     await addStyle(p, '#svgrenderer .conflict { font-weight: bold; }')
     assert.ok(await p.locator(COPIED).count() > 300)
-    assert.ok(await p.locator('#ui-tweaks-halo-layer .conflict').count() > 20)
+    assert.ok(await p.locator('#cell-candidates .conflict, #cell-pencilmarks .conflict').count() > 20)
     assert.deepEqual(await wrong(p), [])
     // The cell held 6 to 9.
     assert.deepEqual(await madeBy(p, () => act(p, 0, 5, 'candidates', '1')), ['16789'])

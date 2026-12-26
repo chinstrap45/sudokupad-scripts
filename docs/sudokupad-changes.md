@@ -30,6 +30,7 @@ Each row is a candidate for reading SudokuPad's own state instead of replacing i
 |---|---|---|---|---|
 | `auto-rules-resizer.user.js` | `app` | `resize` | replaces | Measures the controls column with its fit off, so the taller rules pane does not shrink the column. |
 | `auto-color-cells.user.js` | `app` | `act` | replaces | Colors the cells an entry changed inside that action's undo step, and shows Undo past a Restart its empty stack. |
+| `auto-color-cells.user.js` | `app` | `check` | replaces | Holds back the conflict checks inside its own undo step but the one at its end. |
 | `auto-color-cells.user.js` | `app.puzzle` | `logReplayAct` | replaces | Puts the held opening coloring back under the first real action, on the undo stack and the replay alike. |
 | `auto-color-cells.user.js` | `app.puzzle` | `replayPlay` | replaces | Puts the held opening coloring back before SudokuPad plays a replay or saved progress. |
 | `auto-color-cells.user.js` | `app.puzzle` | `saveProgress` | replaces | Cuts a Restart's coloring back out of the replay at the forced save its undo makes. |

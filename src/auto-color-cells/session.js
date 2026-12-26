@@ -41,6 +41,7 @@ export function createSession (guard, { version }) {
     dialogs,
     mode: { ...DEFAULT_MODE },
     modeHistory: createModeHistory(),
+    holdsConflictChecks: false,
     restoredOn,
     /** @param {number} index */
     restoredAt: (index) => [...(restoredOn.get(index) ?? [])],

@@ -1944,11 +1944,13 @@ ${stack}`;
 
   // src/auto-color-cells/cell-coloring.js
   var allCells = (app) => [].concat(app.puzzle.cells).flat(Infinity);
-  function inOneUndoStep(app, fn) {
+  function inOneUndoStep(session, app, fn) {
     app.act({ type: "groupstart" });
+    session.holdsConflictChecks = true;
     try {
       return fn();
     } finally {
+      session.holdsConflictChecks = false;
       app.act({ type: "groupend" });
     }
   }
@@ -1977,7 +1979,7 @@ ${stack}`;
         runColorOps(app, second, makeOps(second.map(toPlanCell)));
       };
       if (app.puzzle.inGroup) run();
-      else inOneUndoStep(app, run);
+      else inOneUndoStep(session, app, run);
       return true;
     }, () => false);
   }
@@ -2147,6 +2149,7 @@ ${stack}`;
     const { coloring, modeHistory, loadGroups } = session;
     coloring.run(() => {
       const restartUndo = trackRestartUndo(app, coloring.bind);
+      coloring.wrap(app, "check", (stock, opts) => session.holdsConflictChecks && opts?.checkConflicts ? void 0 : stock(opts));
       let cutReplayAtSave = null;
       coloring.wrap(app.puzzle, "saveProgress", function(stock, force) {
         if (force && cutReplayAtSave !== null) {
@@ -2172,7 +2175,7 @@ ${stack}`;
           recolor(session, app, (plans) => planCellColors(plans, loadGroups(), changed));
           return result;
         };
-        return app.puzzle.inGroup ? enter() : inOneUndoStep(app, enter);
+        return app.puzzle.inGroup ? enter() : inOneUndoStep(session, app, enter);
       };
       coloring.wrap(app, "act", function(stock, action) {
         if (action?.type === "undo" || action?.type === "redo") {
@@ -3322,6 +3325,7 @@ ${stack}`;
       dialogs,
       mode: { ...DEFAULT_MODE },
       modeHistory: createModeHistory(),
+      holdsConflictChecks: false,
       restoredOn,
       /** @param {number} index */
       restoredAt: (index) => [...restoredOn.get(index) ?? []],
@@ -3388,6 +3392,7 @@ ${stack}`;
       needs: {
         "Framework.getApp": "function",
         "app.act": "function",
+        "app.check": "function",
         "app.select": "function",
         "app.deselect": "function",
         "app.on": "function",

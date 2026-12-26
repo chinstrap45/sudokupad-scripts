@@ -1734,6 +1734,7 @@ ${selectors.join(", ")} { stroke-width: ${size + weight}px !important; }` : "";
     );
     for (const [i, part] of partsOf(under).entries()) {
       part.removeAttribute("id");
+      part.classList.remove("conflict");
       for (const [at, name] of PAINT_STYLES.entries()) part.style.setProperty(name, looks[i].paint[at]);
     }
     return { under, over: copiedOver ? (
@@ -1933,16 +1934,13 @@ ${selectors.join(", ")} { stroke-width: ${size + weight}px !important; }` : "";
       passingStyle: (node) => node instanceof window.Element && node.matches("style, link") && !node.isConnected && wasIn.get(node) === false,
       /** @param {MutationRecord} record */
       putBack: ({ type, target, attributeName }) => {
-        const seen = type === "attributes" && target instanceof window.Element ? attributeBefore.get(target)?.get(attributeName) : void 0;
-        return seen !== void 0 && seen.count > 1 && seen.old === /** @type {Element} */
+        const seen = type === "attributes" ? attributeBefore.get(target)?.get(attributeName) : void 0;
+        if (!seen) return false;
+        seen.putBack ??= seen.count > 1 && seen.old === /** @type {Element} */
         target.getAttribute(String(attributeName));
+        return seen.putBack;
       }
     };
-  }
-  function putCopiesClassesBack(records) {
-    for (const { attributeName, target, oldValue } of records) {
-      if (attributeName === "class" && oldValue !== null && target instanceof window.Element && target.closest(`#${HALO_LAYER_ID}`)) target.setAttribute("class", oldValue);
-    }
   }
   function isRestyled() {
     const reading = createReading();
@@ -2023,7 +2021,6 @@ ${selectors.join(", ")} { stroke-width: ${size + weight}px !important; }` : "";
     if (!on) return;
     const keepInStep = (records) => digitHalo.run(() => {
       const all = [...records, ...haloWatches.flatMap((watch) => watch.takeRecords())];
-      putCopiesClassesBack(all);
       const plan = haloPlanOf(all);
       if (plan.size > 0) drawHaloCopies(plan);
       watchBoard();

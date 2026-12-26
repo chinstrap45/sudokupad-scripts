@@ -3327,11 +3327,13 @@ ${stack}`;
 
   // src/auto-color-cells/cell-coloring.js
   var allCells = (app) => [].concat(app.puzzle.cells).flat(Infinity);
-  function inOneUndoStep(app, fn) {
+  function inOneUndoStep(session, app, fn) {
     app.act({ type: "groupstart" });
+    session.holdsConflictChecks = true;
     try {
       return fn();
     } finally {
+      session.holdsConflictChecks = false;
       app.act({ type: "groupend" });
     }
   }
@@ -3360,7 +3362,7 @@ ${stack}`;
         runColorOps(app, second, makeOps(second.map(toPlanCell)));
       };
       if (app.puzzle.inGroup) run();
-      else inOneUndoStep(app, run);
+      else inOneUndoStep(session, app, run);
       return true;
     }, () => false);
   }
@@ -3530,6 +3532,7 @@ ${stack}`;
     const { coloring, modeHistory, loadGroups } = session;
     coloring.run(() => {
       const restartUndo = trackRestartUndo(app, coloring.bind);
+      coloring.wrap(app, "check", (stock, opts) => session.holdsConflictChecks && opts?.checkConflicts ? void 0 : stock(opts));
       let cutReplayAtSave = null;
       coloring.wrap(app.puzzle, "saveProgress", function(stock, force) {
         if (force && cutReplayAtSave !== null) {
@@ -3555,7 +3558,7 @@ ${stack}`;
           recolor(session, app, (plans) => planCellColors(plans, loadGroups(), changed));
           return result;
         };
-        return app.puzzle.inGroup ? enter() : inOneUndoStep(app, enter);
+        return app.puzzle.inGroup ? enter() : inOneUndoStep(session, app, enter);
       };
       coloring.wrap(app, "act", function(stock, action) {
         if (action?.type === "undo" || action?.type === "redo") {
@@ -4651,6 +4654,7 @@ ${stack}`;
       dialogs,
       mode: { ...DEFAULT_MODE },
       modeHistory: createModeHistory(),
+      holdsConflictChecks: false,
       restoredOn,
       /** @param {number} index */
       restoredAt: (index) => [...restoredOn.get(index) ?? []],
@@ -4717,6 +4721,7 @@ ${stack}`;
       needs: {
         "Framework.getApp": "function",
         "app.act": "function",
+        "app.check": "function",
         "app.select": "function",
         "app.deselect": "function",
         "app.on": "function",
@@ -15330,6 +15335,7 @@ ${selectors.join(", ")} { stroke-width: ${size + weight}px !important; }` : "";
     );
     for (const [i, part] of partsOf(under).entries()) {
       part.removeAttribute("id");
+      part.classList.remove("conflict");
       for (const [at, name] of PAINT_STYLES.entries()) part.style.setProperty(name, looks[i].paint[at]);
     }
     return { under, over: copiedOver ? (
@@ -15529,16 +15535,13 @@ ${selectors.join(", ")} { stroke-width: ${size + weight}px !important; }` : "";
       passingStyle: (node) => node instanceof window.Element && node.matches("style, link") && !node.isConnected && wasIn.get(node) === false,
       /** @param {MutationRecord} record */
       putBack: ({ type, target, attributeName }) => {
-        const seen2 = type === "attributes" && target instanceof window.Element ? attributeBefore.get(target)?.get(attributeName) : void 0;
-        return seen2 !== void 0 && seen2.count > 1 && seen2.old === /** @type {Element} */
+        const seen2 = type === "attributes" ? attributeBefore.get(target)?.get(attributeName) : void 0;
+        if (!seen2) return false;
+        seen2.putBack ??= seen2.count > 1 && seen2.old === /** @type {Element} */
         target.getAttribute(String(attributeName));
+        return seen2.putBack;
       }
     };
-  }
-  function putCopiesClassesBack(records) {
-    for (const { attributeName, target, oldValue } of records) {
-      if (attributeName === "class" && oldValue !== null && target instanceof window.Element && target.closest(`#${HALO_LAYER_ID3}`)) target.setAttribute("class", oldValue);
-    }
   }
   function isRestyled() {
     const reading = createReading();
@@ -15619,7 +15622,6 @@ ${selectors.join(", ")} { stroke-width: ${size + weight}px !important; }` : "";
     if (!on) return;
     const keepInStep = (records) => digitHalo.run(() => {
       const all = [...records, ...haloWatches.flatMap((watch2) => watch2.takeRecords())];
-      putCopiesClassesBack(all);
       const plan = haloPlanOf(all);
       if (plan.size > 0) drawHaloCopies(plan);
       watchBoard();
