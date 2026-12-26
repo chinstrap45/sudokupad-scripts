@@ -824,6 +824,23 @@ describe('the color tool is not ready yet', { concurrency: false }, () => {
     }
   })
 
+  it('a Save of only a changed setting while the script waits stores no colors, so Darker page 1 still arrives', async () => {
+    const { context, p } = await openWithNoPalette()
+    const saved = () => p.evaluate((k) => Framework.getData(k), DATA_KEY)
+    try {
+      await addScripts(p, [extras.SCRIPT_FILE])
+      await openExtrasEditor(p)
+      await p.locator(`${EXTRAS_EDITOR} input[data-setting="thickness"]`).fill('9')
+      await closeExtrasEditorWith(p, 'Save')
+      assert.equal(await p.evaluate((k) => Framework.getData(k), THICKNESS_KEY), 9)
+      assert.equal(await saved(), null)
+      await putBackRemovedPalette(p)
+      assert.deepEqual(await settle(saved, INSTALLED), INSTALLED)
+    } finally {
+      await context.close()
+    }
+  })
+
   it('the install save arriving after a thickness is set in the panel leaves the thickness in place', async () => {
     const { context, p } = await openWithNoPalette()
     try {

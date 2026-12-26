@@ -1,7 +1,8 @@
 # Test review: Pen Tool Extras
 
-The third script of the review in #2014, done on 2026-12-25 at `1c8c0938`. 44 of the 55 listed tests are deleted (Chris approved the
-list, #2132); the other 11 stay, because a bug was found that only they catch (§ Tests on the list that stay).
+The third script of the review in #2014, done on 2026-12-25 at `1c8c0938`. Of the 55 tests listed, a second reader took 9 off and
+44 of the 46 left are deleted (Chris, 2026-12-25, #2132). The other 11 stay, because a bug was found that only they catch
+(§ Tests on the list that stay).
 
 ## Result
 
@@ -157,7 +158,7 @@ remaining test that fails for the bug with the 55 out. A name in front of a colo
 | P118 | a click on a dialog box of a line style changes nothing on Save | live | 6 | pages: Dashed lines unticked: Save moves a page 2 pen to page 1, the button, Tab and... | pages: Dashed lines unticked: Save moves a page 2 pen to page 1, the button, Tab and... |
 | P119 | Tab does nothing in the pen tool | live | 5 | pages: Tab turns the page forward through all three and round, keeping the color num... | pages: Tab turns the page forward through all three and round, keeping the color num... |
 | P120 | a held + ramps past an open dialog of another script | live | 9 | thickness-keys: a hold stops when the pen tool is no longer the tool | thickness-keys: a hold stops when the pen tool is no longer the tool |
-| P121 | the first puzzle's marks layer is kept for the next puzzle in the tab, so its marks are not drawn | **nothing** | 0 |  | marks: its marks are drawn, over its lines, and no part is turned off |
+| P121 | the first puzzle's marks layer is kept for the next puzzle in the tab, so its marks are not drawn | **nothing** | 0 |  | marks: its marks are drawn, and no part is turned off |
 | P122 | on small cells a line is hit only within a fifth of a cell, under 10 px | unit | 1 | pen-tool-extras: crossPoint widens its line hit radius for a small cell: 0.22 off a line misse... | pen-tool-extras: crossPoint widens its line hit radius for a small cell: 0.22 off a line misse... |
 | B2027 | Ctrl after a click on the page button makes the pen panel vanish | live | 6 | pages: the page button, then Ctrl+Z and Shift: the line is undone, the held key swit... | pages: the page button, then Ctrl+Z and Shift: the line is undone, the held key swit... |
 | B1927 | every mark on the board searches the whole page again | unit | 1 | panel: a mark added or taken away runs no search of the page, and the pulldown, the ... | panel: a mark added or taken away runs no search of the page, and the pulldown, the ... |
@@ -231,11 +232,11 @@ The five with no effect:
 | S2 | a paste throws away an unsaved edit of another setting | the same test |
 | S3 | a paste throws away an unsaved color edit | the same test |
 | S5 | a Save of a setting in one tab puts back the pen colors another tab changed | main: "Save with no pick and no edit writes no colors, alone or with a setting changed" |
-| P10 | opening the dialog and pressing Save with a setting changed writes the colors too | the same test |
+| P10 | opening the dialog and pressing Save with a setting changed writes the colors too; before the install save, Darker page 1 then never arrives | the same test, and main, new: "a Save of only a changed setting while the script waits..." |
 | S8 | a Save that fails leaves the panel's slider at the refused value | save-failure: its one test also opens the pen tool and reads the slider |
 | S13 | a pen picked while the script was gone loses to the old saved one | pages: "with the script gone..." also picks a pen and comes back |
 | S28 | a second color edit over a button puts the first one back | main: "a picker input event alone..." edits a second pen |
-| P2 | the settings button also changes the selected pen | settings-button: "a click on the button..." starts from pen 4, not pen 1 |
+| P2 | the settings button also changes the selected pen | settings-button: "a click on the button..." starts from pen 4 of page 2 and compares the pen itself |
 | P49 | a saved pen on an unticked page comes back when the pen tool opens | pages: "Dashed lines unticked..." saves pen c behind the script and opens the tool again |
 | P54 | the page button does not show a new Dash length | pages: "the dialog's dash length..." reads the button after a Save |
 | P76 | with "Drag from a line uses its color" unticked after such a drag, the next drag keeps that color | drag-color, new: "the box unticked after a drag from a line..." |
@@ -244,7 +245,7 @@ The five with no effect:
 | P95 | when pen pages turn off on page 2, the pen stays on a page the panel cannot leave | guard, new: "the panel and the selected pen go back to page 1" |
 | P107 | with no color tool, SudokuPad's own colors are never saved | guard, new: "SudokuPad's own colors are saved, under their name" |
 | P109 | a part that turns off while the dialog is open is not named in it | dialog, new: "is named in the dialog's note at once" |
-| P121 | the marks of the second puzzle loaded in the same page are not drawn | marks, new: "its marks are drawn, over its lines..." |
+| P121 | the marks of the second puzzle loaded in the same page are not drawn | marks, new: "its marks are drawn, and no part is turned off" |
 
 Each was run red with its bug and green without. The new dialog test also makes S6 (pasted colors are not saved) red in the
 script's own folder. Before, only `../settings-copy-paste` caught it.
@@ -257,13 +258,13 @@ The two bugs to look for first, found in the scripts before this one:
 
 ## The six checks on the list
 
-Each test on the list was read against the six gaps found in the Text Anywhere list. Two could go only because a remaining test
-gained a line:
+Each test on the list was read against the six gaps found in the Text Anywhere list. For two of them a remaining test gained
+a line:
 
 - marks:926 (Restore defaults and the saved opacity). panel:383 ran with the opacity already at its default, so it could not see
-  it. It now sets 100 first and reads the saved value and the line after Cancel.
+  it. It now sets 100 first and reads the saved value and the line after Cancel, so marks:926 is deleted.
 - outline:209 (Restore defaults from an unticked White outlines). outline:133 only ever restored a ticked box. It now unticks it
-  first.
+  first. outline:209 stays all the same (§ Tests on the list that stay).
 
 
 ## Redundant live tests
@@ -311,7 +312,7 @@ Lines without a file are in `test/pen-tool-extras.test.js`; the others are in `t
 | Line | Lines | Test | What covers it | Proof |
 |---|---|---|---|---|
 | 168 | 4 | lines are never scaled | :151 | U1 |
-| 230 | 4 | settings saved under the old names dot and cornerDot load as circle and cornerCircle with the same values | settings-table:9, marks-and-pen-colors:17, :1862 | U3 |
+| 230 | 4 | settings saved under the old names dot and cornerDot load as circle and cornerCircle with the same values | marks live: settings saved under the old names dot and cornerDot. No unit test sees the two names swapped | U3 |
 | 253 | 9 | with everything ticked the cycle is X, circle, direction, other direction, empty | :240 | U4 |
 | 280 | 5 | a mark whose type is unticked moves to the next ticked mark, or to empty | :263, :311 | U5 |
 | 286 | 14 | each edge has its own characters, none shared with another edge or with SudokuPad's lines | :240, :404 | U6 |
@@ -344,12 +345,11 @@ Lines without a file are in `test/pen-tool-extras.test.js`; the others are in `t
 
 ## What a deletion leaves unused
 
-Found by running the linter on the copy without the tests:
+Gone with the 44 tests:
 
-- attacks: `cellCentre`, `penValuesAt`, `readUntil`, `LINE_MODE_BUTTON`, `THICKNESS`, `OPACITY`, `THICKNESS_LIMITS`,
-  `OPACITY_LIMITS`, `CELL_CYCLE`, `CELL`, `lineMode`
-- feedback: `undoDepth`, and the whole describe "row 7"
-- `test/pen-tool-extras.test.js`: `slider`, `changedSettings`, `directionCharOf`, `lineIdentityOf`
+- attacks: `penValuesAt`, `CELL_CYCLE`
+- `test/pen-tool-extras.test.js`: `slider` (with its export from `pen-tool-extras.js`, which nothing else read), `changedSettings`,
+  `lineIdentityOf`
 - `test/pen-tool-extras-erase-sweep.test.js`: the whole file
 
 No later test leans on a listed one: with all of them out every remaining test of the script passes on a clean build.
