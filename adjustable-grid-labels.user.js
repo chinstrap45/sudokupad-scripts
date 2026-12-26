@@ -1893,6 +1893,11 @@ ${stack}`;
     return row >= 0 && row < rows && col >= 0 && col < cols ? { row, col } : null;
   }
 
+  // lib/ui-tweaks-halo.js
+  var HALO_LAYER_ID = "ui-tweaks-halo-layer";
+  var MARK_GROUPS = ["cell-pencilmarks", "cell-candidates"];
+  var HALO_GROUP_ORDER = [...MARK_GROUPS].reverse();
+
   // src/adjustable-grid-labels/names.js
   var SCRIPT_NAME = "Adjustable Grid Labels";
   var CLASS_PREFIX = GRID_LABELS_CLASS_PREFIX;
@@ -1903,7 +1908,6 @@ ${stack}`;
   var SUDOKUPAD_LABELS_ID = "labels-rowcol";
   var SOLVER_LAYER_IDS = ["cell-highlights", "cell-errors", "cell-pen", "cell-pencilmarks", "cell-candidates", "cell-values"];
   var GIVENS_LAYER_ID = "cell-givens";
-  var HALO_LAYER_ID = "ui-tweaks-halo-layer";
   var SVG_NS = "http://www.w3.org/2000/svg";
 
   // src/adjustable-grid-labels/board.js

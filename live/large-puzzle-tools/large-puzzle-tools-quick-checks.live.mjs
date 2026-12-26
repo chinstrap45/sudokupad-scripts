@@ -2,8 +2,8 @@
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { addScripts, openWith, useBrowser } from '../session.mjs'
-import { answerTagManager, puzzleData, puzzleIdFor, loadInPlace, dialogWith, CLASSIC_GIVENS, CLASSIC_SOLUTION } from '../puzzles.mjs'
-import { startPuzzle } from '../page.mjs'
+import { puzzleData, puzzleIdFor, loadInPlace, dialogWith, CLASSIC_GIVENS, CLASSIC_SOLUTION } from '../puzzles.mjs'
+import { plant, openPuzzleStarted, seededNumbers } from './large-puzzle-tools-fixtures.mjs'
 import { clickCell } from '../board.mjs'
 import { settle } from '../settle.mjs'
 
@@ -26,19 +26,12 @@ const PUZZLES = {
   solved: () => puzzleData({ id: 'quick-checks-solved', givens: CLASSIC_GIVENS, metadata: { title: 'quick checks solved' } })
 }
 
-const plant = (saved) => (p) => p.addInitScript((entries) => {
-  if (window.location.hostname !== 'sudokupad.app') return
-  for (const [key, value] of Object.entries(entries)) window.localStorage.setItem('svencodes_' + key, value)
-}, saved)
-
 // The script is added after the puzzle starts, so its wrappers are waited for before any move.
 /** @param {any} data @param {{ on?: boolean, expectedSkips?: RegExp[], solution?: string }} [options] */
 async function open (data, { on = true, expectedSkips, solution } = {}) {
   const opened = await openWith(browser(), [], { seed: plant(on ? {} : { [SPEED_FIXES_KEY]: 'false' }), expectedSkips })
   const { p } = opened
-  await answerTagManager(p)
-  await p.goto(`https://sudokupad.app/${await puzzleIdFor(p, data)}`, { waitUntil: 'load' })
-  await startPuzzle(p)
+  await openPuzzleStarted(p, data)
   await p.evaluate(() => { const w = /** @type {any} */ (window); w.stockCheck = Checker.check })
   await addScripts(p, [SCRIPT_FILE])
   assert.equal(await settle(() => p.evaluate(() => Checker.check !== /** @type {any} */ (window).stockCheck), true), true, 'the script wrapped the check')
@@ -50,9 +43,9 @@ async function open (data, { on = true, expectedSkips, solution } = {}) {
 
 // Seeded random play, as one page script: each step is an action (a digit, a corner or centre mark, a clear, an undo or redo), now and then a fog change, and
 // after each the errors the per-action check gives, the finished test, and what the board shows. Same seed, same steps; the traces of two pages are compared.
-const play = (p, { seed, steps, setting }) => p.evaluate(({ seed, steps, setting }) => {
-  let state = seed
-  const random = (n) => { state = (state * 1103515245 + 12345) % 2147483648; return Math.floor(state / 65536) % n }
+const play = (p, { seed, steps, setting }) => p.evaluate(({ numbers, steps, setting }) => {
+  let at = 0
+  const random = (n) => { if (at >= numbers.length) throw new Error('the seeded numbers ran out'); return numbers[at++] % n }
   const { app } = Framework
   const { puzzle } = app
   Framework.setSetting('conflictchecker', setting)
@@ -85,7 +78,7 @@ const play = (p, { seed, steps, setting }) => p.evaluate(({ seed, steps, setting
     })
   }
   return { trace, rules: JSON.stringify(Checker.getPuzzleInfo().antiknight) + JSON.stringify(Checker.getPuzzleInfo().antiking) }
-}, { seed, steps, setting })
+}, { numbers: seededNumbers(seed, steps), steps, setting })
 
 async function played (name, { on, seeds, steps = 60, setting = 'on', second }) {
   const { context, p, errors } = await open(PUZZLES[name](), { on })

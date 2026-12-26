@@ -1,7 +1,8 @@
 import { LIGHT_TEXT, isTransparent, parseColor, textColorFor } from '../../lib/color-math.js'
 import { darkPageColor } from '../../lib/page-style-watch.js'
 import { BOARD_SELECTOR, FRAME_ID } from './labels.js'
-import { GIVENS_LAYER_ID, GROUP_ID, HALO_LAYER_ID, SOLVER_LAYER_IDS, SUDOKUPAD_LABELS_ID, SVG_NS } from './names.js'
+import { HALO_LAYER_ID } from '../../lib/ui-tweaks-halo.js'
+import { GIVENS_LAYER_ID, GROUP_ID, SOLVER_LAYER_IDS, SUDOKUPAD_LABELS_ID, SVG_NS } from './names.js'
 
 // A page color that takes light text, by Dark Page's own test, is a dark page. No variable, or one that is not a color, is no Dark Page.
 export function darkPage () {
