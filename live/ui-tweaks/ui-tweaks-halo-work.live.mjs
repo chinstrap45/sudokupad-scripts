@@ -1,4 +1,4 @@
-/* global Framework, Element, requestAnimationFrame */
+/* global Framework, Element, TreeWalker, requestAnimationFrame */
 // What UI Tweaks' halo redoes when nothing about it changed, as counts, never times (#2145; docs/research/large-puzzle-speed.md § The second halo audit): a Save that leaves the halo on or off
 // as it was keeps every copy, and a look over the page after a class on <body> reads one text of each kind and not each text.
 import { after, before, describe, it } from 'node:test'
@@ -108,5 +108,24 @@ describe('UI Tweaks\' halo on a board of many texts', { concurrency: false }, ()
     assert.ok(reads <= TEXTS / 4, `${reads} texts read for ${TEXTS} texts of a few kinds`)
     assert.equal(await copies(p), TEXTS)
     assert.deepEqual(errors, [])
+  })
+
+  // Each new copy goes before the copy of the next text after it, found by a walk; made last to first, the walk of each stops at once (#2065, #2118). Made first to last it passes every later new text: about N²/2 steps.
+  it('makes many new texts\' copies with a walk of a few steps each', async (t) => {
+    const NEW = 100
+    const steps = await p.evaluate(async (count) => {
+      const stock = TreeWalker.prototype.nextNode
+      let walked = 0
+      TreeWalker.prototype.nextNode = function () { walked++; return stock.call(this) }
+      const group = document.querySelector('#svgrenderer #cell-values')
+      const model = group.querySelector('text')
+      for (let i = 0; i < count; i++) group.append(model.cloneNode(true))
+      await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+      TreeWalker.prototype.nextNode = stock
+      return walked
+    }, NEW)
+    t.diagnostic(`${steps} steps for ${NEW} new texts`)
+    assert.equal(await copies(p), TEXTS + NEW)
+    assert.ok(steps <= 4 * NEW, `${steps} steps of a walk for ${NEW} new texts`)
   })
 })
