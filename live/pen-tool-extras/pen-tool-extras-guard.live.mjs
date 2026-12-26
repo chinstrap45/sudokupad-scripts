@@ -352,3 +352,50 @@ describe('the pulldown is missing at one look of the panel check only', { concur
     assert.deepEqual(errors, [])
   })
 })
+
+describe('pen pages turn off while page 2 is showing', { concurrency: false }, () => {
+  let context, p, warned
+  before(async () => {
+    warned = []
+    ;({ context, p } = await extras.open(browser(), { seed: watchWarnings(warned), expectedSkips: [changed('pen pages')] }))
+  })
+  after(async () => { await context.close() })
+
+  it('the panel and the selected pen go back to page 1', async () => {
+    await p.locator(PAGE_BUTTON).click()
+    await p.locator('.tool-pen button[data-key="3"]').click()
+    assert.equal(await settle(() => p.evaluate(() => ToolPen.tool.selectedColor), 'c'), 'c')
+    await p.evaluate(() => {
+      let color = ToolPen.tool.selectedColor
+      let failing = true
+      Object.defineProperty(ToolPen.tool, 'selectedColor', {
+        configurable: true,
+        get () {
+          if (failing) { failing = false; throw new TypeError('selectedColor is gone') }
+          return color
+        },
+        set (value) { color = value }
+      })
+    })
+    await p.locator(PAGE_BUTTON).click()
+    assert.equal(await settle(() => p.evaluate(() => ToolPen.tool.selectedColor), '3'), '3')
+    assert.equal(await padValues(p), '123456789')
+    assert.match(warned.join(), changed('pen pages'))
+  })
+})
+
+// The color tool is hidden from the script's startup check only: SudokuPad's own page needs it.
+describe('no color tool at startup and no colors saved', { concurrency: false }, () => {
+  let context, p
+  before(async () => {
+    const breaks = `const colour = Framework.app.tools.colour
+      delete Framework.app.tools.colour
+      Framework.getApp().then(() => { Framework.app.tools.colour = colour })`
+    ;({ context, p } = await extras.open(browser(), { scripts: [{ code: withBreak({ breaks }) }], expectedSkips: [missing('colors', 'Framework.app.tools.colour')] }))
+  })
+  after(async () => { await context.close() })
+
+  it('SudokuPad\'s own colors are saved, under their name', async () => {
+    assert.equal(await settle(() => p.evaluate(() => Framework.getData('PenColor_colors')?.preset), 'sudokupad'), 'sudokupad')
+  })
+})

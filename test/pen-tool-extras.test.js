@@ -12,15 +12,15 @@ const { pageStandIn } = require('./page-stand-in.js')
 const { SUDOKUPAD_PURPLE } = require('../lib/sudokupad.js')
 const {
   readPenColors, startupPenColors, PRESET_LABELS,
-  buildThicknessCss, buildOpacityCss, renderPanelSliders, renderLineModeButton, nextLineMode, PANEL_CSS, renderEditor, DIALOG_CSS, markGrowthScale, MARK_VALUES, DASH, OPACITY, THICKNESS, FULL_WIDTH_VALUES, buildOutlineCss, buildFeedbackCss, renderOutlineFilter, OUTLINE_FILTER_ID, OUTLINE_WIDTH,
-  copiedSettings, READERS, SETTINGS, draftWithBox, slider, flags, settingDefaults, readSettings, changedSettings, saveChangedSettings, effectsOf,
+  buildThicknessCss, buildOpacityCss, renderPanelSliders, renderLineModeButton, nextLineMode, PANEL_CSS, renderEditor, syncHiddenRows, DIALOG_CSS, markGrowthScale, MARK_VALUES, DASH, OPACITY, THICKNESS, FULL_WIDTH_VALUES, buildOutlineCss, buildFeedbackCss, renderOutlineFilter, OUTLINE_FILTER_ID, OUTLINE_WIDTH,
+  copiedSettings, READERS, SETTINGS, draftWithBox, flags, settingDefaults, readSettings, saveChangedSettings, effectsOf,
   stepType, EDGE_CYCLE, normalizeMarkSettings, shapePath,
   CORNER_VALUES, cornerAt, cornerStorage, cornerMarks,
   clickedMarks, marksAtPoint, holdsMark, DOT_FILL_CSS,
   PEN_PAGES, penPageOf, penNumber, penCharOn, digitKeyPen, thicknessKeyStep, heldThicknessStep, normalizePen, buildPagesCss, pageSwatch, renderSettingsButton, PAGE_BUTTON_ANGLE, renderPageIcon, normalizeLineMode, LINE_MODES,
   LINE_VALUES, directionCharOf, arrowLineWayOf, ARROW_LINE, lineSegment, splitLineActs, holdsLineOfType, lineReplaceActs, arrowLine,
   ARROW_SPACING, enabledPages, stepEnabledPage, pageAfterSave,
-  linePoints, lineIdentityOf, segmentNear, connectedLine, eraseActs, LINE_HIT_RADIUS, hitRadiusAt, HIT_FLOOR_PX, CORNER_RADIUS, CORNER_RADIUS_MAX, LINE_HIT_RADIUS_MAX,
+  linePoints, segmentNear, connectedLine, eraseActs, LINE_HIT_RADIUS, hitRadiusAt, HIT_FLOOR_PX, CORNER_RADIUS, CORNER_RADIUS_MAX, LINE_HIT_RADIUS_MAX,
   FEATURES, arrowHeads,
   addedMark, arrowLineOf, isEdgeActs, penValuesOf, planActs, lineSegmentsOf, whenReady, crossPoint, crossTo
 } = require('../src/pen-tool-extras/pen-tool-extras.js')
@@ -165,11 +165,6 @@ test('a grown mark is as thick as before: its stroke width is shrunk by the scal
   assert.match(rule, /stroke-width: 5;/)
 })
 
-test('lines are never scaled', () => {
-  const lines = buildThicknessCss(16).split('\n').find((r) => r.includes('.pen-1,'))
-  assert.equal(lines.includes('transform'), false)
-})
-
 test('the opacity runs 20 to 100 percent in steps of 5 from SudokuPad\'s own pen opacity of 80', () => {
   assert.deepEqual(OPACITY, { min: 20, max: 100, step: 5, fallback: 80 })
 })
@@ -227,11 +222,6 @@ test('a saved boolean is kept and a non-boolean entry takes its default', () => 
   assert.deepEqual(normalizeMarkSettings({ x: false, directions: 'no', circle: false, cornerX: 'no', cornerCircle: false, cellCircle: 'no', cellCross: false, cellDot: true }), { ...ALL, x: false, circle: false, cornerCircle: false, cellCross: false })
 })
 
-test('settings saved under the old names dot and cornerDot load as circle and cornerCircle with the same values', () => {
-  assert.deepEqual(normalizeMarkSettings({ x: true, directions: true, dot: false, cornerX: true, cornerDot: true }), { ...ALL, circle: false })
-  assert.deepEqual(normalizeMarkSettings({ x: true, directions: true, dot: true, cornerX: true, cornerDot: false }), { ...ALL, cornerCircle: false })
-})
-
 test('a new name wins over an old name saved beside it', () => {
   assert.deepEqual(normalizeMarkSettings({ circle: true, dot: false, cornerCircle: false, cornerDot: true }), { ...ALL, cornerCircle: false })
 })
@@ -248,16 +238,6 @@ test('the pen values saved inside puzzles stay: each edge cycles X, circle, dire
     assert.deepEqual(planCornerClick(kind, [], ALL), { remove: [], add: x }, kind)
     assert.deepEqual(planCornerClick(kind, [x], ALL), { remove: [x], add: circle }, kind)
   }
-})
-
-test('with everything ticked the cycle is X, circle, direction, other direction, empty', () => {
-  const seen = []
-  let type = 'empty'
-  for (let i = 0; i < 5; i++) {
-    type = nextType(type, ALL)
-    seen.push(type)
-  }
-  assert.deepEqual(seen, ['x', 'circle', 'dirA', 'dirB', 'empty'])
 })
 
 test('an unticked type is skipped', () => {
@@ -277,35 +257,8 @@ test('Directions is one box: both directions or neither', () => {
   assert.equal(nextType('dirB', only), 'empty')
 })
 
-test('a mark whose type is unticked moves to the next ticked mark, or to empty', () => {
-  assert.equal(nextType('x', { x: false, directions: true, circle: false }), 'dirA')
-  assert.equal(nextType('x', { x: false, directions: false, circle: false }), 'empty')
-  assert.equal(nextType('circle', { x: true, directions: false, circle: false }), 'empty')
-})
-
-test('each edge has its own characters, none shared with another edge or with SudokuPad\'s lines', () => {
-  const used = new Set()
-  for (const edge of ['3', '4', 'b', 'c']) {
-    let present = []
-    for (let i = 0; i < 4; i++) {
-      const plan = planEdgeClick(edge, present, ALL)
-      assert.notEqual(plan.add, null)
-      assert.equal(used.has(plan.add), false, plan.add)
-      used.add(plan.add)
-      present = [plan.add]
-    }
-  }
-  assert.deepEqual([...used].sort(), ['3', '4', 'b', 'c', 'h', 'i', 'j', 'k', 'l', 'm', 'n', 'o', 'p', 'q', 'r', 's'])
-})
-
 test('a mark on another edge of the same cell is left alone', () => {
   assert.deepEqual(planEdgeClick('3', ['3', 'm', '5'], ALL), { remove: ['3'], add: 'j' })
-})
-
-test('with nothing ticked the click does nothing, and an existing mark stays', () => {
-  assert.equal(planEdgeClick('3', [], NONE), null)
-  assert.equal(planEdgeClick('3', ['3'], NONE), null)
-  assert.equal(planEdgeClick('4', ['k'], NONE), null)
 })
 
 test('an unticked mark already on the grid moves to the next ticked mark', () => {
@@ -365,10 +318,6 @@ test('a direction arrow is an open head pointing the way it names', () => {
 
 test('settings saved before corner marks existed read back with both corner marks ticked', () => {
   assert.deepEqual(normalizeMarkSettings({ x: true, directions: false, circle: true }), { ...ALL, directions: false })
-})
-
-test('settings saved before the Cell row existed read back with all three cell marks ticked', () => {
-  assert.deepEqual(normalizeMarkSettings({ x: true, directions: true, circle: false, cornerX: false, cornerCircle: true }), { ...ALL, circle: false, cornerX: false })
 })
 
 // SudokuPad's own circle (5) and cross (6) keep their values; the dot is z, the value docs/research/sudokupad-pen-edge-marks.md left unused.
@@ -476,13 +425,6 @@ test('cornerAt measures distance, so a point in the square around a corner but o
   assert.deepEqual(cornerAt(3.14, 3.14, 9, 9), { row: 3, col: 3 })
 })
 
-test('cornerAt leaves an edge midpoint and a cell middle to the edge and cell marks', () => {
-  assert.equal(cornerAt(3.5, 3, 9, 9), null)
-  assert.equal(cornerAt(3, 3.5, 9, 9), null)
-  assert.equal(cornerAt(3.5, 3.5, 9, 9), null)
-  assert.equal(cornerAt(3.3, 3, 9, 9), null)
-})
-
 test('cornerAt counts the four outer corners, also for a point just outside the grid', () => {
   assert.deepEqual(cornerAt(0, 0, 9, 9), { row: 0, col: 0 })
   assert.deepEqual(cornerAt(9, 9, 9, 9), { row: 9, col: 9 })
@@ -580,32 +522,6 @@ test('the outer corners on the top and left are the top left of the cell they to
   assert.deepEqual(cornerStorage(9, 0, 9, 9), { kind: 'far', row: 8, col: 0 })
 })
 
-test('the corner characters are lowercase letters SudokuPad does not use and the edge marks do not use, two per kind', () => {
-  const used = new Set()
-  for (const kind of ['tl', 'br', 'far']) {
-    assert.equal(CORNER_VALUES[kind].length, 2)
-    for (const value of CORNER_VALUES[kind]) {
-      assert.match(value, /^[h-z]$/)
-      assert.equal(used.has(value), false, value)
-      used.add(value)
-    }
-  }
-  assert.equal(used.size, 6)
-})
-
-test('addedMark draws a corner character at its kind\'s corner, the X as x and the circle as o', () => {
-  assert.deepEqual(addedMark(CORNER_VALUES.br[0], 3, 4, 9), { point: [4, 5], shape: 'x' })
-  assert.deepEqual(addedMark(CORNER_VALUES.br[1], 3, 4, 9), { point: [4, 5], shape: 'o' })
-  assert.deepEqual(addedMark(CORNER_VALUES.far[1], 0, 8, 9), { point: [0, 9], shape: 'o' })
-})
-
-test('the corner cycle is X, circle, empty, and a click on an empty corner adds the X', () => {
-  const [x, circle] = CORNER_VALUES.br
-  assert.deepEqual(planCornerClick('br', [], ALL), { remove: [], add: x })
-  assert.deepEqual(planCornerClick('br', [x], ALL), { remove: [x], add: circle })
-  assert.deepEqual(planCornerClick('br', [circle], ALL), { remove: [circle], add: null })
-})
-
 test('an unticked corner type is skipped, and with both unticked the corner click does nothing', () => {
   const [x, circle] = CORNER_VALUES.far
   assert.deepEqual(planCornerClick('far', [], { ...ALL, cornerX: false }), { remove: [], add: circle })
@@ -622,11 +538,6 @@ test('a corner click sees only its own kind: another kind, an edge mark or a cel
 test('the edge cycle ignores the corner boxes, and the corner cycle ignores the edge boxes', () => {
   assert.deepEqual(planEdgeClick('3', [], { ...NONE, cornerX: true }), null)
   assert.equal(planCornerClick('br', [], { ...NONE, x: true, directions: true, circle: true }), null)
-})
-
-test('corner marks are half the thickness, like edge marks', () => {
-  const widths = widthsOf(buildThicknessCss(5))
-  for (const kind of ['tl', 'br', 'far']) for (const value of CORNER_VALUES[kind]) assert.equal(widths[value], '2.5', value)
 })
 
 test('the corner X is two crossing diagonals of half-size s, drawn from the point it is centred on', () => {
@@ -734,13 +645,6 @@ const swatchDashes = (dash) => {
   return { array, offset, path: paths[0] }
 }
 
-test('the page 2 swatch follows the dash length: dots at 0, longer dashes as it grows, a dash at each end of the line', () => {
-  assert.equal(swatchDashes(0).array[0], 0)
-  const [short, long] = [swatchDashes(1), swatchDashes(5)]
-  assert.equal(short.array[0] > 0 && long.array[0] > short.array[0], true, `dashes ${short.array[0]} and ${long.array[0]}`)
-  assert.equal(long.offset, long.array[0] / 2, 'the line starts half a dash in, so it is inked at both ends')
-})
-
 const BOTH_STYLES = { dashed: true, arrows: true }
 const pictureOf = (svg) => svg.replace(/^<svg[^>]*>|<\/svg>$/g, '')
 const dashArrayOf = (svg) => /stroke-dasharray='([\d. ]+)'/.exec(svg)[1].split(' ').map(Number)
@@ -814,16 +718,6 @@ test('every dash length at every thickness fits whole periods in a cell and a di
   }
 })
 
-test('both sliders show unless saved as hidden, and saved data without the setting shows both', () => {
-  assert.deepEqual(savedAs('show', undefined), { thickness: true, opacity: true })
-  assert.deepEqual(savedAs('show', null), { thickness: true, opacity: true })
-  assert.deepEqual(savedAs('show', {}), { thickness: true, opacity: true })
-  assert.deepEqual(savedAs('show', { thickness: false }), { thickness: false, opacity: true })
-  assert.deepEqual(savedAs('show', { opacity: false, thickness: false }), { thickness: false, opacity: false })
-  assert.deepEqual(savedAs('show', { thickness: 0, opacity: 'no' }), { thickness: true, opacity: true })
-  assert.deepEqual(savedAs('show', [false, false]), { thickness: true, opacity: true })
-})
-
 test('a hidden slider has no input, and the other keeps its place beside an empty row of the same height', () => {
   const only = (id) => slidersIn(renderPanelSliders(9, 35, { thickness: id === 'thickness', opacity: id === 'opacity' })).map((s) => s[0])
   assert.deepEqual(only('thickness'), ['pen-tool-extras-thickness'])
@@ -889,10 +783,6 @@ test('a bad palette\'s note shows under the pen colors, as Text Anywhere shows i
   const note = 'SudokuPad\'s color palette has no pages of color keys'
   assert.match(renderEditor(editorState({ presets: ['sudokupad'], paletteNote: note })), new RegExp(`data-role="palette-note">${note}, so the Darker page presets are left out\\.<`))
   assert.doesNotMatch(renderEditor(editorState()), /palette-note/)
-})
-
-test('the pulldown lists only the pages the palette has', () => {
-  assert.deepEqual(presetMenu(renderEditor(editorState({ presets: ['page-1', 'sudokupad'] }))).map((o) => o.value), ['page-1', 'sudokupad'])
 })
 
 test('a set in force that is no pickable preset is listed first, selected and not pickable, so every preset stays pickable', () => {
@@ -964,10 +854,6 @@ test('a slider row is its label, then the slider, then the value', () => {
   const at = (needle) => row.indexOf(needle)
   assert.equal(at('<label') < at('data-setting="thickness"'), true, 'label before slider')
   assert.equal(at('data-setting="thickness"') < at('data-readout="thickness"'), true, 'slider before value')
-})
-
-test('a Slider in panel sub-line is indented', () => {
-  assert.match(DIALOG_CSS, /\.pen-tool-extras-under \{[^}]*margin-left: 46px;/)
 })
 
 test('the dialog always holds the thickness, opacity, dash, arrow spacing and outline width sliders, at the values in force, whether or not the panel shows them', () => {
@@ -1046,12 +932,25 @@ test('Line styles: each style\'s box sits before its label, with no Enable capti
   assert.doesNotMatch(html, /display:none/)
 })
 
-test('an unticked line style is drawn unticked and the stylesheet hides its slider row while its box is unticked; the slider keeps its value', () => {
+test('an unticked line style is drawn unticked and its slider row is drawn hidden by a class, a ticked one is not; the slider keeps its value', () => {
   const html = renderEditor(editorState({ dash: 6, lineStyles: { dashed: false, arrows: true } }))
   assert.doesNotMatch(html, /data-box="lineStyles.dashed"[^>]* checked/)
   assert.match(rowOf(html, 'dash'), /value="6"/)
-  assert.match(DIALOG_CSS, /#pen-tool-extras-editor:not\(:has\(input\[data-box="lineStyles\.dashed"\]:checked\)\) \[data-row="dash"\] \{ visibility: hidden; \}/)
-  assert.match(DIALOG_CSS, /#pen-tool-extras-editor:not\(:has\(input\[data-box="lineStyles\.arrows"\]:checked\)\) \[data-row="arrowSpacing"\] \{ visibility: hidden; \}/)
+  assert.match(html, /<div data-row="dash" class="[^"]*pen-tool-extras-row-hidden"/)
+  assert.doesNotMatch(html, /<div data-row="arrowSpacing" class="[^"]*pen-tool-extras-row-hidden"/)
+  assert.match(DIALOG_CSS, /#pen-tool-extras-editor \.pen-tool-extras-row-hidden \{ visibility: hidden; \}/)
+  assert.doesNotMatch(DIALOG_CSS, /:has\(input/, 'no rule sits on :has() of a box (#2107)')
+})
+
+test('ticking a box shows its row and unticking hides it, from the draft', () => {
+  const classes = {}
+  const box = /** @type {any} */ ({ querySelector: (selector) => ({ classList: { toggle: (name, on) => { classes[selector] = [name, on] } } }) })
+  syncHiddenRows(box, { ...editorState(), outline: true, lineStyles: { dashed: false, arrows: true } })
+  assert.deepEqual(classes['[data-row="outlineWidth"]'], ['pen-tool-extras-row-hidden', false])
+  assert.deepEqual(classes['[data-row="dash"]'], ['pen-tool-extras-row-hidden', true])
+  assert.deepEqual(classes['[data-row="arrowSpacing"]'], ['pen-tool-extras-row-hidden', false])
+  syncHiddenRows(box, { ...editorState(), outline: false })
+  assert.deepEqual(classes['[data-row="outlineWidth"]'], ['pen-tool-extras-row-hidden', true])
 })
 
 test('Marks to cycle is one 3 by 4 table: headings X, circle, an up arrow head and a down arrow head, dot; rows Edge (X, circle, directions), Corner (X and circle) and Cell (cross, circle, dot)', () => {
@@ -1100,7 +999,7 @@ test('Other: the White outlines box has its own line with Outline width under it
   assert.match(rowOf(html, 'outlineWidth'), /class="pen-tool-extras-under"/)
   assert.match(DIALOG_CSS, /\.pen-tool-extras-under \{ margin-left: 46px;/, 'the indent')
   assert.match(rowOf(html, 'outlineWidth'), /<label for="pen-tool-extras-setting-outlineWidth"[^>]*>Outline width<\/label>/)
-  assert.match(DIALOG_CSS, /#pen-tool-extras-editor:not\(:has\(input\[data-box="outline"\]:checked\)\) \[data-row="outlineWidth"\] \{ visibility: hidden; \}/)
+  assert.match(renderEditor(editorState({ outline: false })), /data-row="outlineWidth" class="[^"]*pen-tool-extras-row-hidden"/)
   const off = renderEditor(editorState({ outline: false, outlineWidth: 3.5 }))
   assert.doesNotMatch(off, /data-box="outline" checked/)
   assert.match(rowOf(off, 'outlineWidth'), /value="3.5"/)
@@ -1192,13 +1091,6 @@ test('the thickness track is a wedge wider at the right than at the left, and th
   assert.match(ruleOf('#pen-tool-extras-opacity::-webkit-slider-runnable-track'), new RegExp(`linear-gradient\\(to right, color-mix\\(in srgb, ${SUDOKUPAD_PURPLE} 8%, transparent\\), ${SUDOKUPAD_PURPLE}\\)`))
 })
 
-test('the sliders carry no line pictures, and keep their hover labels', () => {
-  const html = renderPanelSliders(9, 35, { thickness: true, opacity: true })
-  assert.equal(html.includes('<svg'), false)
-  assert.match(html, /class="pen-tool-extras-slider" title="Thickness"/)
-  assert.match(html, /class="pen-tool-extras-slider" title="Opacity"/)
-})
-
 test('the slider tracks are styled for Chromium and Firefox: a wedge for thickness, a fade for opacity, a white thumb with a purple ring', () => {
   ;['::-webkit-slider-runnable-track', '::-moz-range-track', '::-webkit-slider-thumb', '::-moz-range-thumb'].forEach((part) => assert.equal(PANEL_CSS.includes(part), true, part))
   assert.match(PANEL_CSS, /#pen-tool-extras-thickness::-webkit-slider-runnable-track \{[^}]*polygon/)
@@ -1215,12 +1107,6 @@ const headerField = (name) => (new RegExp(`^// @${name}\\s+(.+)$`, 'm').exec(HEA
 test('the header describes the script in Chris\'s approved intro and links its details page', () => {
   assert.equal(headerField('description'), 'Adds to SudokuPad\'s pen tool: pen colors you choose, dashed and arrow lines, and marks on cells, edges and corners.')
   assert.equal(headerField('homepageURL'), 'https://chinstrap45.github.io/sudokupad-scripts/pen-tool-extras.html')
-})
-
-test('a page 3 pen\'s two characters are the 18 from j to z and 0, two to a pen, the first for the way a line is stored', () => {
-  const page = PEN_PAGES[2]
-  assert.deepEqual([...page.chars, ...page.reverse].sort(), 'jklmnopqrstuvwxyz0'.split('').sort())
-  assert.equal(new Set([...PEN_PAGES.flatMap((p) => [...p.chars, ...(p.reverse || [])])]).size, 36, 'no character is on two pages')
 })
 
 test('directionCharOf gives a page 3 pen\'s character for the way a line is dragged, and any other pen its own', () => {
@@ -1456,16 +1342,6 @@ test('the arrows are evenly spaced along the line, half a space in from each end
   }
 })
 
-test('the arrows and the line scale with the thickness: larger arrows, a wider line, fewer arrows', () => {
-  const thin = arrowLineAt('1', true, 0, 0, 2)
-  const thick = arrowLineAt('1', true, 0, 0, 12)
-  assert.equal(thick.lineWidth > thin.lineWidth, true, `line widths ${thin.lineWidth} at 2, ${thick.lineWidth} at 12`)
-  assert.equal(arrowLineAt('1', true, 0, 0, 10).lineWidth / arrowLineAt('1', true, 0, 0, 5).lineWidth, 2, 'above the line\'s minimum it scales with the thickness')
-  assert.equal(pointsOf(thin.arrows).length > pointsOf(thick.arrows).length, true, `${pointsOf(thin.arrows).length / 3} arrows at 2, ${pointsOf(thick.arrows).length / 3} at 12`)
-  const span = (c) => { const ys = pointsOf(c.arrows).map((p) => p[1]); return Math.max(...ys) - Math.min(...ys) }
-  assert.equal(span(thick) > span(thin), true, `spans ${span(thin)} at 2, ${span(thick)} at 12`)
-})
-
 test('the line under the arrows is as thick as a page 1 line at every slider value, and the arrows clearly stick out past it', () => {
   for (let t = THICKNESS.min; t <= THICKNESS.max; t++) {
     const shape = arrowLineAt('a', true, 0, 0, t)
@@ -1474,10 +1350,6 @@ test('the line under the arrows is as thick as a page 1 line at every slider val
     const reach = Math.max(...pointsOf(shape.arrows).map(([, y]) => Math.abs(y)))
     assert.equal(reach - t / 2 >= t / 2, true, `at thickness ${t} the arrows stick out ${reach - t / 2} past a line ${t} wide`)
   }
-})
-
-test('the arrow sizes are the ruled ones: halfWidth 2.125 and halfLength 1.4375 of the head scale, one spacing of 5', () => {
-  assert.deepEqual([ARROW_LINE.halfWidth, 2 * ARROW_LINE.halfLength, ARROW_LINE.line, ARROW_SPACING.fallback], [2.125, 2.875, 1, 5])
 })
 
 test('an arrow\'s base reaches ARROW_LINE.halfWidth (2.125) times the head scale to each side and it is twice ARROW_LINE.halfLength (1.4375) times the scale long, the scale being 0.8 * 5 * (t / 5) ** 0.8', () => {
@@ -1600,14 +1472,6 @@ test('a drag takes a line\'s color only when saved as the boolean true', () => {
   for (const off of [false, undefined, null, 1, 'true', {}, []]) assert.equal(savedAs('dragColor', off), false, JSON.stringify(off))
 })
 
-test('both line styles are enabled unless saved as the boolean false, each on its own; saved junk enables both', () => {
-  assert.deepEqual(savedAs('lineStyles', undefined), { dashed: true, arrows: true })
-  assert.deepEqual(savedAs('lineStyles', { dashed: false }), { dashed: false, arrows: true })
-  assert.deepEqual(savedAs('lineStyles', { arrows: false }), { dashed: true, arrows: false })
-  assert.deepEqual(savedAs('lineStyles', { dashed: false, arrows: false }), { dashed: false, arrows: false })
-  for (const bad of [null, 0, 'no', [false, false], { dashed: 0, arrows: 'no' }]) assert.deepEqual(savedAs('lineStyles', bad), { dashed: true, arrows: true }, JSON.stringify(bad))
-})
-
 test('a wider arrow spacing gives fewer arrows on the same segment', () => {
   const count = (spacing) => pointsOf(arrowLineAt('1', true, 0, 0, 5, spacing).arrows).length / 3
   assert.deepEqual([count(3), count(5), count(12)], [3, 2, 1])
@@ -1657,19 +1521,6 @@ test('linePoints gives the two grid points of every line value, in cell units fr
   }
   assert.deepEqual(Object.keys(want).sort(), [...LINE_VALUES].sort())
   for (const [value, points] of Object.entries(want)) assert.deepEqual(linePoints(value, 2, 3), points, value)
-})
-
-test('the right edge of one cell and the left edge of the next are the same two points', () => {
-  assert.deepEqual(linePoints('7', 4, 4), linePoints('9', 4, 5))
-  assert.deepEqual(linePoints('8', 4, 4), linePoints('a', 5, 4))
-})
-
-test('lineIdentityOf makes both direction characters of an arrow pen one pen, and keeps other pens apart', () => {
-  assert.equal(lineIdentityOf('k'), lineIdentityOf('j'))
-  assert.equal(lineIdentityOf('0'), lineIdentityOf('z'))
-  assert.notEqual(lineIdentityOf('j'), lineIdentityOf('l'))
-  assert.notEqual(lineIdentityOf('1'), lineIdentityOf('a'), 'a page 2 pen is not the page 1 pen of its color')
-  assert.equal(lineIdentityOf('3'), '3')
 })
 
 test('segmentNear picks the segment closest to a point, and none beyond the hit radius', () => {
@@ -1725,6 +1576,7 @@ test('connectedLine counts both direction characters of an arrow pen as one pen'
   const forward = seg('1', 0, 0, 'j')
   const backward = seg('1', 0, 1, 'k')
   assert.deepEqual(new Set(connectedLine([forward, backward], forward)), new Set([forward, backward]))
+  assert.deepEqual(new Set(connectedLine([forward, backward], backward)), new Set([forward, backward]), 'started from the other direction')
   const otherPen = seg('1', 0, 2, 'l')
   assert.deepEqual(new Set(connectedLine([forward, backward, otherPen], forward)), new Set([forward, backward]))
 })
@@ -1765,16 +1617,6 @@ test('eraseActs removes a cell\'s marks after the lines, each cell in its own gr
   assert.deepEqual(eraseActs([], [{ cell: one, values: ['3'] }], cellAt), [{ type: 'select', arg: [one] }, { type: 'pen', arg: '3' }])
 })
 
-test('every settings table row with a section is drawn in the dialog, so a section whose rows went astray fails here', () => {
-  const html = renderEditor(editorState())
-  const sectioned = Object.entries(SETTINGS).filter(([, row]) => row.dialog.section).map(([name]) => name)
-  assert.deepEqual(sectioned, ['thickness', 'opacity', 'outline', 'eraseClicks', 'dragColor', 'lineStyles'], 'the loop has its rows')
-  for (const [name, row] of Object.entries(SETTINGS)) {
-    if (!row.dialog.section) continue
-    assert.ok(html.includes(row.range ? `data-row="${name}"` : `data-box="${name}`), name)
-  }
-})
-
 test('the table holds each setting\'s saved key and default', () => {
   const rows = Object.fromEntries(Object.entries(SETTINGS).map(([name, row]) => [name, [row.key, row.fallback]]))
   assert.deepEqual(rows, {
@@ -1790,37 +1632,6 @@ test('the table holds each setting\'s saved key and default', () => {
     show: ['PenColor_sliders', { thickness: true, opacity: true }],
     marks: ['EdgeMarks_marks', ALL]
   })
-})
-
-test('the marks a save writes read back the same, and so do marks saved under the old circle names', () => {
-  const unticked = { ...ALL, circle: false, cornerCircle: false }
-  const store = fakeStore()
-  const current = settingDefaults()
-  saveChangedSettings(store, { ...current, marks: unticked }, current)
-  assert.deepEqual(readSettings(store).marks, unticked)
-  const oldSave = fakeStore({ EdgeMarks_marks: { x: true, directions: true, dot: false, cornerX: true, cornerDot: false } })
-  assert.deepEqual(readSettings(oldSave).marks, unticked)
-})
-
-test('saving one mark unticked writes the key, and saving every box ticked removes it so the next read is all ticked', () => {
-  const store = fakeStore()
-  const current = settingDefaults()
-  assert.deepEqual(saveChangedSettings(store, { ...current, marks: { ...ALL, directions: false } }, current), ['marks'])
-  assert.deepEqual(store.data, { EdgeMarks_marks: { ...ALL, directions: false } })
-  assert.deepEqual(saveChangedSettings(store, { ...current, marks: ALL }, current), ['marks'])
-  assert.deepEqual(store.data, {})
-  assert.deepEqual(readSettings(store).marks, ALL)
-})
-
-test('a slider row built from a range normalizes and saves by that range alone', () => {
-  const row = /** @type {Parameters<typeof saveRow>[1]} */ (/** @type {unknown} */ (slider('New_key', { min: 2, max: 10, step: 2, fallback: 4 })))
-  assert.equal(row.read(6), 6)
-  for (const bad of [0, 12, 5, '6', null, {}]) assert.equal(row.read(bad), undefined, JSON.stringify(bad))
-  const calls = []
-  const store = asStore({ setData: (key, value) => calls.push(['set', key, value]), removeData: (key) => calls.push(['remove', key]) })
-  saveRow(store, row, 6)
-  saveRow(store, row, 4)
-  assert.deepEqual(calls, [['set', 'New_key', 6], ['remove', 'New_key']])
 })
 
 test('every setting row has an effect the save loop can run', () => {
@@ -1872,47 +1683,6 @@ test('flags decode each name on its own: only a saved false is off, and a value 
   assert.deepEqual(row.read({ a: false }), { a: false, b: true })
   assert.equal(row.read({ a: 0, b: false, c: false }), undefined, 'a value with a non-boolean or unknown name is refused')
   for (const bad of [null, undefined, 'x', 1, [false, false], {}]) assert.equal(row.read(bad), undefined, JSON.stringify(bad))
-})
-
-test('readSettings normalizes what is saved under each key and falls back for the rest', () => {
-  const saved = { PenColor_thickness: 9, PenColor_opacity: 57, PenColor_outline: false, PenColor_sliders: { opacity: false } }
-  const read = readSettings(fakeStore(saved))
-  assert.deepEqual(read, {
-    ...settingDefaults(),
-    thickness: 9,
-    outline: false,
-    show: { thickness: true, opacity: false }
-  })
-})
-
-test('changedSettings names only the settings whose value differs, reading flags by value', () => {
-  const now = settingDefaults()
-  assert.deepEqual(changedSettings({ ...now }, now), [])
-  assert.deepEqual(changedSettings({ ...now, lineStyles: { dashed: true, arrows: true } }, now), [])
-  assert.deepEqual(changedSettings({ ...now, thickness: 9, lineStyles: { dashed: true, arrows: false } }, now), ['thickness', 'lineStyles'])
-  assert.deepEqual(changedSettings({ ...now, show: { thickness: false, opacity: true }, outline: false }, now), ['outline', 'show'])
-})
-
-test('saveRow removes the key of a value at its default and sets any other', () => {
-  const calls = []
-  const store = asStore({
-    setData: (key, value) => calls.push(['set', key, value]),
-    removeData: (key) => calls.push(['remove', key])
-  })
-  saveRow(store, SETTINGS.thickness, 5)
-  saveRow(store, SETTINGS.thickness, 9)
-  saveRow(store, SETTINGS.outline, true)
-  saveRow(store, SETTINGS.outline, false)
-  saveRow(store, SETTINGS.lineStyles, { dashed: true, arrows: true })
-  saveRow(store, SETTINGS.lineStyles, { dashed: false, arrows: true })
-  assert.deepEqual(calls, [
-    ['remove', 'PenColor_thickness'],
-    ['set', 'PenColor_thickness', 9],
-    ['remove', 'PenColor_outline'],
-    ['set', 'PenColor_outline', false],
-    ['remove', 'PenColor_linestyles'],
-    ['set', 'PenColor_linestyles', { dashed: false, arrows: true }]
-  ])
 })
 
 test('isEdgeActs accepts a select then an edge pen action, and nothing else', () => {

@@ -5,7 +5,7 @@ import { SUDOKUPAD_PRESET, paletteOptions } from '../../lib/pen-presets.js'
 import { redrawKeepingFocus, setOffNote, showSettingsDialog, snapshotStore } from '../../lib/settings-dialog.js'
 import { tableKeys, withPasted } from '../../lib/settings-table.js'
 import { COLORS_KEY, READERS, SUDOKUPAD_COLOR_SET, copiedSettings, dialogPalette, readPenColors } from './colors.js'
-import { DIALOG_CSS, DIALOG_ID, DIALOG_STYLE_ID, renderEditor } from './dialog-view.js'
+import { DIALOG_CSS, DIALOG_ID, DIALOG_STYLE_ID, renderEditor, syncHiddenRows } from './dialog-view.js'
 import { adoptColors, effectsOf, saveColors, saveSettings } from './effects.js'
 import { CLASS_PREFIX, SCRIPT_NAME } from './runtime.js'
 import { SETTINGS, SETTING_NAMES, SETTING_ROWS, changedSettings, draftWithBox, settingDefaults } from './settings.js'
@@ -119,6 +119,7 @@ export function openDialog (runtime) {
     const ticked = event.target.closest('input[type="checkbox"]')
     if (ticked) {
       draft = draftWithBox(draft, ticked.dataset.box || '', ticked.checked)
+      syncHiddenRows(box, draft)
       return
     }
     const el = event.target.closest('input[data-role="swatch"]')

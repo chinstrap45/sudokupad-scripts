@@ -5,6 +5,7 @@ import assert from 'node:assert/strict'
 import * as extras from './pen-tool-extras-fixtures.mjs'
 import { useBrowser } from '../session.mjs'
 import { EXTRAS_EDITOR as EDITOR } from '../scripts.mjs'
+import { PAGES, selectPenOnPage } from '../pen.mjs'
 
 const BUTTON = '.pen-tool-extras-settings'
 
@@ -14,7 +15,7 @@ describe('the settings button in the pen panel', { concurrency: false }, () => {
   let context, p
 
   const selectedId = () => p.evaluate(() => (document.querySelector('.controls-tool .selected, .controls-tool [aria-pressed=true], .controls-tool .active') || {}).id || null)
-  const currentPen = () => p.evaluate(() => /** @type {HTMLElement} */ (document.querySelector('.tool-pen button.current'))?.dataset.key)
+  const currentPen = () => p.evaluate(() => /** @type {HTMLElement} */ (document.querySelector('.tool-pen button.current'))?.dataset.value)
   const closeDialog = async () => {
     // SudokuPad ignores a key until the zero-delay timer of showDialog has fired; a timer set after it fires after it.
     await p.evaluate(() => new Promise((resolve) => setTimeout(resolve, 0)))
@@ -46,7 +47,10 @@ describe('the settings button in the pen panel', { concurrency: false }, () => {
   })
 
   it('a click on the button opens the dialog and leaves the pen tool and its color selected', async () => {
+    // Page 2: a button that puts the pen back on page 1 keeps its color number.
+    await selectPenOnPage(p, 2, 4)
     const pen = await currentPen()
+    assert.equal(pen, PAGES[2][3])
     await p.locator(BUTTON).click()
     await p.locator(EDITOR).waitFor({ state: 'visible' })
     assert.equal(await selectedId(), 'control-pen')

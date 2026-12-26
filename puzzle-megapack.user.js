@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         ChinStrap's Puzzle Megapack
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.1.73
+// @version      0.1.81
 // @author       ChinStrap
 // @description  Every ChinStrap script for SudokuPad, Logic Masters and Penpa+ in one install.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/
@@ -956,7 +956,8 @@ ${stack}`;
     ] : [`${at(`input.${SWITCH_CLASS}::after`)} { content: none; }`];
     return [
       `${at("label")} { margin: 0; }`,
-      `${at("label:where(:has(> input[type=checkbox]))")} { box-sizing: border-box; display: flex; align-items: flex-start; gap: ${CHECKBOX_GAP_PX}px; min-height: ${MIN_TARGET_PX}px; padding: 2px 0; cursor: pointer; }`,
+      // No attribute in the `:has()`: one on the page, once a dialog has been open, makes a digit restyle some 200 more elements beside a `body:has()` rule (#2107). Every dialog's checkbox is its label's first child.
+      `${at("label:where(:has(> input:first-child))")} { box-sizing: border-box; display: flex; align-items: flex-start; gap: ${CHECKBOX_GAP_PX}px; min-height: ${MIN_TARGET_PX}px; padding: 2px 0; cursor: pointer; }`,
       `${at("input:where([type=checkbox])")} { flex: none; width: ${CHECKBOX_PX}px; height: ${CHECKBOX_PX}px; margin: 1px 0 0; cursor: pointer; }`,
       `${at("input:where([type=range])")} { height: ${MIN_TARGET_PX}px; margin: 0; }`,
       `${at("input:where([type=color])")} { flex: none; width: 44px; height: 30px; margin: 0; padding: 0; cursor: pointer; }`,
@@ -2219,7 +2220,7 @@ ${stack}`;
         ));
         filter.append(document.createElementNS(SVG_NS, "feFlood"));
         const run = document.createElementNS(SVG_NS, "line");
-        run.style.filter = `url(#${id})`;
+        run.setAttribute("filter", `url(#${id})`);
         Object.entries(ends).forEach(([name, value]) => run.setAttribute(
           name,
           /** @type {any} */
@@ -2841,7 +2842,7 @@ ${stack}`;
   }
 
   // src/adjustable-grid-labels/adjustable-grid-labels.js
-  var VERSION = "0.8.120";
+  var VERSION = "0.8.123";
   var SCRIPT_ID = "adjustable-grid-labels";
   var pageSkips = {};
   var FEATURES = {
@@ -3186,10 +3187,14 @@ ${stack}`;
     const profiles = state.profiles.filter((_, i) => i !== index).map(cloneProfile);
     return editState(state, { profiles, active: indexAfterDelete(state.active, index, state.profiles.length) });
   }
+  function movedItem(list, from, to) {
+    const order = [...list];
+    order.splice(to, 0, ...order.splice(from, 1));
+    return order;
+  }
   function moveProfile(state, from, to) {
     if (from === to) return state;
-    const order = state.profiles.map((_, i) => i);
-    order.splice(to, 0, ...order.splice(from, 1));
+    const order = movedItem(state.profiles.map((_, i) => i), from, to);
     return editState(state, { profiles: order.map((i) => cloneProfile(state.profiles[i])), active: order.indexOf(state.active) });
   }
   function setActive(state, index) {
@@ -3259,7 +3264,7 @@ ${stack}`;
         if (now && now.name !== taken[0].profiles.to.name) taken[0].profiles = { ...taken[0].profiles, to: now };
         undone.push(...taken);
         const earliest = taken[taken.length - 1];
-        return { mode: earliest.from, profile: earliest.profiles.from };
+        return { mode: earliest.from, profile: earliest.profiles.from, pageOnly: earliest.pageOnly === true };
       },
       /** @param {number} stackLength */
       redo(stackLength) {
@@ -3268,12 +3273,12 @@ ${stack}`;
         if (put.length === 0) return void 0;
         done.push(...put);
         const latest = put[put.length - 1];
-        return { mode: latest.to, profile: latest.profiles.to };
+        return { mode: latest.to, profile: latest.profiles.to, pageOnly: latest.pageOnly === true };
       },
       forgetRedo() {
         undone = [];
       },
-      // A step this history never recorded (the load's or the opening's coloring, or one from before a reload) that an Undo took back: a Redo that brings the stack to `at` puts it back.
+      // A step this history never recorded (the load's or the opening's coloring, or one from before a reload) that an Undo took back: a Redo that brings the stack to `at` puts it back, and it and the Undo after it move this page only.
       /**
        * @param {number} at
        * @param {Mode} from
@@ -3281,7 +3286,7 @@ ${stack}`;
        * @param {StepProfiles} profiles
        */
       tookBack(at, from, to, profiles) {
-        undone.push({ at, from, to, profiles });
+        undone.push({ at, from, to, profiles, pageOnly: true });
       },
       // A Restart empties the undo stack, but SudokuPad's next Undo on the empty stack brings back the board from before it, stack included.
       // `sameBoard`: SudokuPad kept the board from before the earlier Restart, because nothing was entered since; when something was, the board it keeps is the later one's,
@@ -3409,13 +3414,18 @@ ${stack}`;
     });
   }
   function followUndo(session, app, type) {
-    const { modeHistory, loadState, saveState, showMode } = session;
+    const { modeHistory, loadState, saveState, showMode, showModeOnPage, holdProfile } = session;
     const stackLength = app.puzzle.undoStack.length;
     const inForce = cellProfile(loadState());
     const target = type === "undo" ? modeHistory.undo(stackLength, inForce) : modeHistory.redo(stackLength);
     if (target === void 0) return false;
-    if (target.profile && (target.profile.groups || target.profile.name !== inForce.name)) saveState(withCellProfile(loadState(), target.profile));
-    showMode(target.mode);
+    if (target.profile && (target.profile.groups || target.profile.name !== inForce.name)) {
+      const state = withCellProfile(loadState(), target.profile);
+      if (target.pageOnly) holdProfile(state.active);
+      else saveState(state);
+    }
+    if (target.pageOnly) showModeOnPage(target.mode);
+    else showMode(target.mode);
     return true;
   }
   function followBoardProfile(session, app, before) {
@@ -4170,12 +4180,17 @@ ${stack}`;
     const brush = startingBrush(groups, draft.pages);
     return { ...draft, state, selected, keptName: state.profiles[selected].name, brush, page: initialPage(draft.pages, brush) };
   }
-  var openingDraft = (state, pages) => showingProfile({ pages, paintKey: void 0 }, state, state.active);
+  var openingDraft = (state, pages) => showingProfile({ pages, paintKey: void 0, origins: openedOn(state) }, state, state.active);
+  var openedOn = (state) => state.profiles.map((_, i) => i);
+  var madeHere = (state) => (
+    /** @type {Array<null>} */
+    new Array(state.profiles.length).fill(null)
+  );
   function reduceDraft(draft, event) {
     const { state, selected, brush } = draft;
     const groups = state.profiles[selected].groups;
     const withGroups = (next) => sameGroups(next, groups) ? draft : { ...draft, state: setProfileGroups(state, selected, next) };
-    const showing = (next, nextSelected) => next === state ? draft : showingProfile(draft, next, nextSelected);
+    const showing = (next, nextSelected, origins = draft.origins) => next === state ? draft : showingProfile({ ...draft, origins }, next, nextSelected);
     switch (event.type) {
       case "select":
         return showingProfile(draft, state, event.index);
@@ -4189,7 +4204,7 @@ ${stack}`;
         return withGroups([]);
       case "restore": {
         const preloaded = preloadedState();
-        return JSON.stringify(state) === JSON.stringify(preloaded) ? draft : showingProfile(draft, preloaded, 0);
+        return JSON.stringify(state) === JSON.stringify(preloaded) ? draft : showingProfile({ ...draft, origins: madeHere(preloaded) }, preloaded, 0);
       }
       case "press":
         return draft.paintKey === void 0 ? draft : { ...draft, paintKey: void 0 };
@@ -4206,16 +4221,86 @@ ${stack}`;
         throw new Error(`reduceDraft: no pulldown ${event.role}`);
       case "new-profile": {
         const next = copyProfile(state, selected);
-        return showing(next, next.profiles.length - 1);
+        return showing(next, next.profiles.length - 1, [...draft.origins, null]);
       }
       case "delete":
-        return showing(deleteProfile(state, event.index), indexAfterDelete(selected, event.index, state.profiles.length));
+        return showing(deleteProfile(state, event.index), indexAfterDelete(selected, event.index, state.profiles.length), draft.origins.filter((_, i) => i !== event.index));
       case "move":
-        return event.from === event.to ? draft : showing(moveProfile(state, event.from, event.to), indexAfterMove(selected, event.from, event.to));
+        return event.from === event.to ? draft : showing(moveProfile(state, event.from, event.to), indexAfterMove(selected, event.from, event.to), movedItem(draft.origins, event.from, event.to));
       case "paste":
-        return event.state ? showingProfile(draft, event.state, event.state.active) : draft;
+        return event.state ? showingProfile({ ...draft, origins: openedOn(event.state) }, event.state, event.state.active) : draft;
     }
     throw new Error(`reduceDraft: no edit ${event.type}`);
+  }
+
+  // src/auto-color-cells/merge-profiles.js
+  var sameProfile = (a, b) => a.name === b.name && sameGroups(a.groups, b.groups);
+  function matchInLatest(base, latest) {
+    const found = (
+      /** @type {Array<number | null>} */
+      new Array(base.length).fill(null)
+    );
+    const taken = /* @__PURE__ */ new Set();
+    const pass = (fits) => base.forEach((profile, o) => {
+      if (found[o] !== null) return;
+      const at = latest.findIndex((p, i) => !taken.has(i) && p.name === profile.name && fits(p, o));
+      if (at >= 0) {
+        found[o] = at;
+        taken.add(at);
+      }
+    });
+    pass((p, o) => sameGroups(p.groups, base[o].groups));
+    pass(() => true);
+    return found;
+  }
+  function mergeProfiles(base, draft, origins, latest, openedPick) {
+    const found = matchInLatest(base.profiles, latest.profiles);
+    const baseOf = new Map(found.flatMap((at, o) => at === null ? [] : [[at, o]]));
+    const pickChanged = origins[draft.active] !== base.active;
+    const otherPicked = baseOf.get(latest.active) !== openedPick;
+    if (JSON.stringify(base.profiles) === JSON.stringify(latest.profiles)) return !pickChanged && otherPicked ? { profiles: draft.profiles, active: latest.active } : draft;
+    const draftOf = new Map(origins.flatMap((o, d) => o === null ? [] : [[o, d]]));
+    const items = [];
+    latest.profiles.forEach((profile, at) => {
+      const o = baseOf.get(at);
+      if (o === void 0) {
+        items.push({ profile, draftIndex: null, latestIndex: at });
+        return;
+      }
+      const d = draftOf.get(o);
+      if (d === void 0) return;
+      items.push({ profile: sameProfile(base.profiles[o], draft.profiles[d]) ? profile : draft.profiles[d], draftIndex: d, latestIndex: at });
+    });
+    const kept = (
+      /** @type {number[]} */
+      origins.filter((o) => o !== null)
+    );
+    if (kept.some((o, i) => i > 0 && o < kept[i - 1])) {
+      const slots = items.flatMap((item, i) => item.draftIndex === null ? [] : [i]);
+      const ordered = slots.map((i) => items[i]).sort((a, b) => (
+        /** @type {number} */
+        a.draftIndex - /** @type {number} */
+        b.draftIndex
+      ));
+      slots.forEach((slot, i) => {
+        items[slot] = ordered[i];
+      });
+    }
+    draft.profiles.forEach((profile, d) => {
+      if (items.some((item) => item.draftIndex === d) || items.length >= MAX_PROFILES) return;
+      const o = origins[d];
+      if (o !== null && sameProfile(base.profiles[o], profile)) return;
+      const earlier = items.filter((item) => item.draftIndex !== null && item.draftIndex < d);
+      const nearest = earlier.reduce((best, item) => (
+        /** @type {number} */
+        item.draftIndex > /** @type {number} */
+        best.draftIndex ? item : best
+      ), earlier[0]);
+      items.splice(nearest ? items.indexOf(nearest) + 1 : 0, 0, { profile, draftIndex: d, latestIndex: null });
+    });
+    if (items.length === 0) return latest;
+    const wanted = !pickChanged && otherPicked ? items.findIndex((item) => item.latestIndex === latest.active) : items.findIndex((item) => item.draftIndex === draft.active);
+    return { profiles: items.map((item) => item.profile), active: wanted >= 0 ? wanted : Math.min(latest.active, items.length - 1) };
   }
 
   // src/auto-color-cells/editor.js
@@ -4242,6 +4327,7 @@ ${stack}`;
   function openDialog(session, app) {
     const { guard, editor, storage, savedData, dialogs, scriptVersion, paletteStep, loadState } = session;
     let savedState = loadState();
+    let openedPick = stateFromStored(savedData).active;
     const keptSlots = unreadableSlots(savedData, PROFILES_KEY);
     const palette = paletteStep.run(() => readPalette(paletteKeyColor), () => ({ pages: [], note: "" }));
     let draft = openingDraft(savedState, palette.pages);
@@ -4257,16 +4343,20 @@ ${stack}`;
       changed: () => JSON.stringify(draft.state) !== JSON.stringify(savedState),
       snapshot: () => snapshotSave(session),
       feature: editor,
-      save: () => saveDialog(session, app, savedState, draft.state),
+      // A Save puts only this dialog's changes on the profiles saved now, so a profile another tab saved since the dialog opened stays (#2101).
+      save: () => saveDialog(session, app, savedState, mergeProfiles(savedState, draft.state, draft.origins, stateFromStored(savedData), openedPick)),
       copyPaste: {
         // A copy with the saved settings off says so, not the defaults as if saved.
         copied: () => storage.runInDialog(() => copiedSettings2(savedData)),
         readers: READERS2,
         apply: (values) => {
           saveTable(savedData, PRELOAD_ROWS.filter((row) => row.key in values), values);
-          saveDialog(session, app, savedState, values[PROFILES_KEY] ?? savedState);
-          savedState = loadState();
-          edit({ type: "paste", ...PROFILES_KEY in values ? { state: savedState } : {} });
+          if (PROFILES_KEY in values) {
+            saveDialog(session, app, savedState, mergeProfiles(savedState, values[PROFILES_KEY], madeHere(values[PROFILES_KEY]), stateFromStored(savedData), openedPick));
+            savedState = loadState();
+            openedPick = stateFromStored(savedData).active;
+            edit({ type: "paste", state: savedState });
+          } else edit({ type: "paste" });
           drawAtSelected();
         }
       },
@@ -4610,7 +4700,7 @@ ${stack}`;
   }
 
   // src/auto-color-cells/auto-color-cells.js
-  var VERSION2 = "0.30.65";
+  var VERSION2 = "0.30.73";
   var FEATURES2 = {
     // Without these nothing is kept: the script starts from its preloads, mode steps last until reload, and the editor is off.
     saved: { label: "saved settings", needs: { "Framework.getData": "function", "Framework.setData": "function", "Framework.removeData": "function" } },
@@ -5762,7 +5852,7 @@ ${stack}`;
   }
 
   // src/auto-rules-resizer/auto-rules-resizer.js
-  var VERSION3 = "0.7.160";
+  var VERSION3 = "0.7.162";
   var SCRIPT_ID3 = "auto-rules-resizer";
   var SCRIPT_NAME3 = "Auto Rules Resizer";
   var FEATURES3 = {
@@ -6038,7 +6128,7 @@ ${stack}`;
   }
 
   // src/dark-page/dark-page.js
-  var VERSION4 = "0.7.140";
+  var VERSION4 = "0.7.142";
   var SCRIPT_ID4 = "dark-page";
   var SCRIPT_NAME4 = "Dark Page";
   var FEATURES4 = {
@@ -6236,7 +6326,7 @@ ${stack}`;
   ];
   var DEFAULT_OPTIONS = tableDefaults(OPTION_ROWS);
   var readOptions = (store2) => readTable(OPTION_ROWS, store2);
-  var saveOptions = (store2, options) => saveTable(store2, OPTION_ROWS, options);
+  var saveChangedOptions = (store2, draft, current, restored) => saveChangedTable(store2, OPTION_ROWS, draft, current, restored);
   var READERS5 = pasteReaders(OPTION_ROWS);
   var copiedSettings5 = (store2) => JSON.stringify(copiedTable(OPTION_ROWS, store2));
   var pastedOptions = (current, values) => withPasted(OPTION_ROWS, current, values);
@@ -6256,6 +6346,7 @@ ${stack}`;
     });
     return function openDialog3() {
       const draft = { ...options() };
+      const restored = /* @__PURE__ */ new Set();
       const body = showSettingsDialog(dialogs, {
         prefix: CLASS_PREFIX5,
         name: script.name,
@@ -6265,11 +6356,11 @@ ${stack}`;
         bodyId: DIALOG_ID4,
         styleId: DIALOG_STYLE_ID3,
         css: DIALOG_CSS3,
-        changed: () => changedRows(OPTION_ROWS, draft, options()).length > 0,
+        changed: () => changedRows(OPTION_ROWS, draft, options()).length > 0 || restored.size > 0,
         snapshot,
         feature: entry,
         save: () => {
-          saveOptions(store2, draft);
+          saveChangedOptions(store2, draft, options(), restored);
           applyOptions({ ...draft });
         },
         copyPaste: {
@@ -6277,7 +6368,7 @@ ${stack}`;
           readers: READERS5,
           apply: (values) => {
             const next = pastedOptions(options(), values);
-            saveOptions(store2, next);
+            saveChangedOptions(store2, next, options(), pastedNames(OPTION_ROWS, values));
             applyOptions(next);
             OPTION_ROWS.filter((row) => row.key in values).forEach((row) => {
               draft[row.name] = next[row.name];
@@ -6287,6 +6378,7 @@ ${stack}`;
         },
         restore: () => OPTION_ROWS.forEach((row) => {
           draft[row.name] = DEFAULT_OPTIONS[row.name];
+          restored.add(row.name);
           showDraft(row.name);
         })
       });
@@ -6741,7 +6833,11 @@ ${stack}`;
     width: Math.min(TILE_CELLS, cols - col * TILE_CELLS) * cell,
     height: Math.min(TILE_CELLS, rows - row * TILE_CELLS) * cell
   });
-  var kindOf = (element3) => `${element3.tagName}|${element3.getAttribute("class") ?? ""}|${element3.getAttribute("data-count") ?? ""}|${element3.getAttribute("data-val") ?? ""}`;
+  var kindOf = (element3) => {
+    const own = `${element3.tagName}|${element3.getAttribute("class") ?? ""}|${element3.getAttribute("data-count") ?? ""}|${element3.getAttribute("data-val") ?? ""}`;
+    const mark = element3.parentElement;
+    return mark?.tagName === "text" ? `${own}|${mark.getAttribute("data-count") ?? ""}` : own;
+  };
   var signatureOf = (mark) => `${mark.getAttribute("x")}|${mark.getAttribute("y")}|${mark.getAttribute("class")}|${mark.getAttribute("style")}|${mark.getAttribute("data-count")}|${mark.getAttribute("data-val")}|${mark.innerHTML}`;
   var styleText = (element3) => {
     const computed = window.getComputedStyle(element3);
@@ -6769,14 +6865,18 @@ ${stack}`;
       return at;
     };
     const wanted = () => Boolean(source.isOn()) && needsTiles(source.grid());
-    function styleOf(element3) {
-      const key = kindOf(element3);
-      const known = styles.get(key);
-      if (known !== void 0) return known;
+    function readStyle(element3) {
       const off = element3.closest(`[${TILED_ATTR}]`);
       off?.removeAttribute(TILED_ATTR);
       const read = styleText(element3);
       off?.setAttribute(TILED_ATTR, "");
+      return read;
+    }
+    function styleOf(element3) {
+      const key = kindOf(element3);
+      const known = styles.get(key);
+      if (known !== void 0) return known;
+      const read = readStyle(element3);
       styles.set(key, read);
       samples.set(key, element3);
       return read;
@@ -7022,19 +7122,31 @@ ${stack}`;
       }
       return all;
     }
+    const elementsByKind = () => {
+      const found = /* @__PURE__ */ new Map();
+      for (const group of groups) for (const element3 of group.querySelectorAll("*")) if (!found.has(kindOf(element3))) found.set(kindOf(element3), element3);
+      return found;
+    };
     function pageStyleChanged() {
       clearTimeout(timer);
       timer = window.setTimeout(feature.bind(() => {
         if (!active) return;
         const haloChanged = restyleHalo();
-        const differs = [...samples].some(([key, sample]) => {
-          if (!sample.isConnected) return true;
-          const off = sample.closest(`[${TILED_ATTR}]`);
-          off?.removeAttribute(TILED_ATTR);
-          const read = styleText(sample);
-          off?.setAttribute(TILED_ATTR, "");
-          return read !== styles.get(key);
-        });
+        let differs = false;
+        let onBoard = null;
+        for (const [key, held] of [...samples]) {
+          const sample = held.isConnected && kindOf(held) === key ? held : (onBoard ??= elementsByKind()).get(key);
+          if (!sample) {
+            samples.delete(key);
+            styles.delete(key);
+            continue;
+          }
+          samples.set(key, sample);
+          if (readStyle(sample) !== styles.get(key)) {
+            differs = true;
+            break;
+          }
+        }
         if (!differs && !haloChanged) return;
         if (differs) {
           styles = /* @__PURE__ */ new Map();
@@ -7151,7 +7263,7 @@ ${stack}`;
   }
 
   // src/large-puzzle-tools/large-puzzle-tools.js
-  var VERSION5 = "0.1.41";
+  var VERSION5 = "0.1.46";
   var pageSkips2 = {};
   var FEATURES5 = {
     saved: { label: "saved options", needs: { "Framework.getData": "function", "Framework.setData": "function", "Framework.removeData": "function" } },
@@ -9648,11 +9760,12 @@ ${stack}`;
           press = null;
         }),
         end: steps.marks.bind((endEvent) => {
+          const toolAtRelease = app.tool;
           setTimeout(steps.marks.bind(() => {
             if (press !== mine) return;
             press = null;
             const moved = Math.hypot(endEvent.clientX - mine.at.clientX, endEvent.clientY - mine.at.clientY);
-            if (endEvent.type !== "pointerup" || mine.sent || app.tool !== "pen" || moved < app.constructor.DoubleInputDistance) return;
+            if (endEvent.type !== "pointerup" || mine.sent || toolAtRelease !== "pen" || moved < app.constructor.DoubleInputDistance) return;
             const targets = new Set([...mine.path, pointerRc(endEvent)].map(targetAt));
             if (targets.size !== 1) return;
             withOwnProperty(tool, "getInputRc", () => mine.point, () => tool.clickCell());
@@ -9738,11 +9851,18 @@ ${editor} .${prefix}divider { margin-left: 0; }
   var CELL = `${CLASS_PREFIX6}cell`;
   var missingNote = (missing, fromPreset) => missing.length ? `<div class="${NOTE}">${missingColorsText(missing, fromPreset)}</div>` : "";
   var EDITOR2 = `#${DIALOG_ID5}`;
-  var hiddenRowCss = (name) => `${EDITOR2}:not(:has(input[data-box="${SETTINGS[name].dialog.under}"]:checked)) [data-row="${name}"] { visibility: hidden; }`;
+  var ROW_HIDDEN = `${CLASS_PREFIX6}row-hidden`;
+  var boxTicked = (state, path) => Boolean(path.split(".").reduce((at, key) => at?.[key], state));
+  var ROWS_UNDER_A_BOX = SETTING_NAMES.filter((name) => SETTINGS[name].dialog.under);
+  function syncHiddenRows(box, draft) {
+    for (const name of ROWS_UNDER_A_BOX) {
+      box.querySelector(`[data-row="${name}"]`)?.classList.toggle(ROW_HIDDEN, !boxTicked(draft, SETTINGS[name].dialog.under));
+    }
+  }
   var DIALOG_CSS4 = [
     // The first column is as wide as the marks table; the pen colors fill it and never set it.
     twoColumnCss({ editor: EDITOR2, prefix: CLASS_PREFIX6, columns: "max-content 1fr" }),
-    ...SETTING_NAMES.filter((name) => SETTINGS[name].dialog.under).map(hiddenRowCss),
+    `${EDITOR2} .${ROW_HIDDEN} { visibility: hidden; }`,
     `${EDITOR2} .${NOTE} { margin: 6px 0; max-width: 20em; }`,
     // In the first column the note wraps to the column set by the marks table; it never sets it.
     `${EDITOR2} .${CELL} .${NOTE} { width: 0; min-width: 100%; max-width: none; }`,
@@ -9775,7 +9895,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
     const sliderRow2 = (key) => {
       const { range, dialog: { label, under } } = SETTINGS[key];
       const value = state[key];
-      return `<div data-row="${key}" class="${SLIDER_COLUMNS}"><label for="${CLASS_PREFIX6}setting-${key}" ${under ? ` class="${CLASS_PREFIX6}under"` : ""}>${label}</label><input type="range" data-setting="${key}" min="${range.min}" max="${range.max}" step="${range.step}" value="${value}" id="${CLASS_PREFIX6}setting-${key}" class="${CLASS_PREFIX6}range"><output data-readout="${key}">${value}</output></div>`;
+      return `<div data-row="${key}" class="${SLIDER_COLUMNS}${under && !boxTicked(state, under) ? ` ${ROW_HIDDEN}` : ""}"><label for="${CLASS_PREFIX6}setting-${key}" ${under ? ` class="${CLASS_PREFIX6}under"` : ""}>${label}</label><input type="range" data-setting="${key}" min="${range.min}" max="${range.max}" step="${range.step}" value="${value}" id="${CLASS_PREFIX6}setting-${key}" class="${CLASS_PREFIX6}range"><output data-readout="${key}">${value}</output></div>`;
     };
     const rowsUnder = (path) => SETTING_NAMES.filter((name) => SETTINGS[name].dialog.under === path).map(sliderRow2).join("");
     const labelled = (path, checked, text, { under = false, title = "" } = {}) => `<label${under ? ` class="${CLASS_PREFIX6}under"` : ""}${title ? ` title="${title}"` : ""}><input type="checkbox" class="${SWITCH_CLASS}" data-box="${path}"${checked ? " checked" : ""}>${text}</label>`;
@@ -9896,6 +10016,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
       const ticked = event.target.closest('input[type="checkbox"]');
       if (ticked) {
         draft = draftWithBox(draft, ticked.dataset.box || "", ticked.checked);
+        syncHiddenRows(box, draft);
         return;
       }
       const el = event.target.closest('input[data-role="swatch"]');
@@ -10000,7 +10121,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
   }
 
   // src/pen-tool-extras/pen-tool-extras.js
-  var VERSION6 = "1.34.54";
+  var VERSION6 = "1.34.60";
   var PEN_ACTIONS = {
     "ToolPen.tool.actStart": "function",
     "ToolPen.tool.actAdd": "function",
@@ -11397,7 +11518,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
   }
 
   // src/puzzle-history/puzzle-history.js
-  var VERSION7 = "0.1.103";
+  var VERSION7 = "0.1.105";
   var SCRIPT_ID7 = "puzzle-history";
   var SCRIPT_NAME7 = "Puzzle History";
   var COPY_EVERY_MS = 6e4;
@@ -14738,7 +14859,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
   }
 
   // src/text-anywhere/text-anywhere.js
-  var VERSION8 = "0.46.236";
+  var VERSION8 = "0.46.238";
   var pageSkips3 = {};
   var BOARD = { "Framework.getApp": "function", "Framework.app.svgRenderer.getElem": "function", "Framework.app.puzzle": "object", "app.puzzle.on": "function", "app.on": "function" };
   var FEATURES8 = {
@@ -14852,7 +14973,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
   ];
   var DEFAULT_OPTIONS2 = tableDefaults(OPTION_ROWS2);
   var readOptions2 = (store2) => readTable(OPTION_ROWS2, store2);
-  var saveChangedOptions = (store2, draft, current, restored) => saveChangedTable(store2, OPTION_ROWS2, draft, current, restored);
+  var saveChangedOptions2 = (store2, draft, current, restored) => saveChangedTable(store2, OPTION_ROWS2, draft, current, restored);
   var READERS8 = pasteReaders(OPTION_ROWS2);
   var copiedSettings8 = (store2) => JSON.stringify(copiedTable(OPTION_ROWS2, store2));
   var pastedOptions2 = (current, values) => withPasted(OPTION_ROWS2, current, values);
@@ -15666,7 +15787,7 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS2}`, halo, options[HALO_STRENGTH])}${halo
         snapshot: snapshotSave3,
         feature: settingsEntry,
         save: () => {
-          saveChangedOptions(savedOptionsStore, draft, options, restored);
+          saveChangedOptions2(savedOptionsStore, draft, options, restored);
           applyOptions({ ...draft });
           if (pagesChanged()) savePalette(pageSteps);
         },
@@ -15675,7 +15796,7 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS2}`, halo, options[HALO_STRENGTH])}${halo
           readers: READERS8,
           apply: (values) => {
             const next = pastedOptions2(options, values);
-            saveChangedOptions(savedOptionsStore, next, options, pastedNames(OPTION_ROWS2, values));
+            saveChangedOptions2(savedOptionsStore, next, options, pastedNames(OPTION_ROWS2, values));
             applyOptions(next);
             OPTION_ROWS2.filter((row) => row.key in values).forEach((row) => {
               draft[row.name] = next[row.name];
@@ -15843,7 +15964,7 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS2}`, halo, options[HALO_STRENGTH])}${halo
   }
 
   // src/ui-tweaks/ui-tweaks.js
-  var VERSION9 = "0.1.202";
+  var VERSION9 = "0.1.204";
   var pageSkips4 = {};
   var FEATURES9 = {
     saved: { label: "saved options", needs: { "Framework.getData": "function" } },
@@ -16013,7 +16134,7 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS2}`, halo, options[HALO_STRENGTH])}${halo
   }
 
   // src/puzzle-megapack/puzzle-megapack.js
-  var MEGAPACK_VERSION = "0.1.73";
+  var MEGAPACK_VERSION = "0.1.81";
   var MEGAPACK_NAME = "ChinStrap's Puzzle Megapack";
   var MEGAPACK_ID = "puzzle-megapack";
   setMegapack({ script: MEGAPACK_ID, name: MEGAPACK_NAME, version: MEGAPACK_VERSION });

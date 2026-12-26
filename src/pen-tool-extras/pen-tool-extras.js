@@ -19,7 +19,7 @@ import { SCRIPT_ID, SCRIPT_NAME, createRuntime } from './runtime.js'
 import { SETTING_NAMES, readSettings } from './settings.js'
 
 // Keep equal to @version: GM_info is absent without Tampermonkey.
-const VERSION = '1.34.54'
+const VERSION = '1.34.60'
 
 /** @type {FeatureDeclaration['needs']} */
 const PEN_ACTIONS = {
@@ -113,13 +113,13 @@ export { VERSION, FEATURES }
 export { clickedMarks, cornerMarks, marksAtPoint, holdsMark, DOT_FILL_CSS, MARK_VALUES, MARKS_LAYER_ID, hitRadiusAt, HIT_FLOOR_PX, CORNER_RADIUS_MAX, LINE_HIT_RADIUS_MAX, stepType, addedMark, isEdgeActs, penValuesOf, planActs, cornerAt, cornerStorage, shapePath, EDGE_CYCLE, CORNER_RADIUS, CORNER_VALUES } from './mark-rules.js'
 export { READERS, copiedSettings, readPenColors, startupPenColors, PRESET_LABELS } from './colors.js'
 export { EFFECT_SETTINGS as SETTINGS, effectsOf } from './effects.js'
-export { draftWithBox, slider, flag, flags, settingDefaults, readSettings, changedSettings, saveChangedSettings, OUTLINE_WIDTH, ARROW_SPACING, DASH, normalizeMarkSettings, THICKNESS, OPACITY } from './settings.js'
+export { draftWithBox, flag, flags, settingDefaults, readSettings, changedSettings, saveChangedSettings, OUTLINE_WIDTH, ARROW_SPACING, DASH, normalizeMarkSettings, THICKNESS, OPACITY } from './settings.js'
 export { buildThicknessCss, buildOpacityCss, buildOutlineCss, buildFeedbackCss, renderOutlineFilter, OUTLINE_FILTER_ID, markGrowthScale } from './line-css.js'
 export { enabledPages, stepEnabledPage, pageAfterSave, PEN_PAGES, penPageOf, penNumber, penCharOn, digitKeyPen, thicknessKeyStep, heldThicknessStep, normalizePen } from './pen-values.js'
 export { LINE_VALUES, directionCharOf, arrowLineWayOf, ARROW_LINE, lineSegment, splitLineActs, holdsLineOfType, lineReplaceActs, linePoints, lineIdentityOf, segmentNear, connectedLine, eraseActs, LINE_HIT_RADIUS, arrowLine, arrowLineOf, lineSegmentsOf, crossPoint, crossTo, FULL_WIDTH_VALUES, arrowHeads } from './pen-lines.js'
 export { normalizeLineMode, LINE_MODES, renderPanelSliders, renderLineModeButton, renderSettingsButton, nextLineMode, PANEL_CSS, TRAY_CLASS } from './panel-view.js'
 export { buildPagesCss, pageSwatch, PAGE_BUTTON_ANGLE, renderPageIcon } from './page-look.js'
-export { renderEditor, DIALOG_CSS } from './dialog-view.js'
+export { renderEditor, syncHiddenRows, DIALOG_CSS } from './dialog-view.js'
 export { whenReady } from './pen-tool.js'
 export { installPenPanel, watchControls } from './pen-panel.js'
 

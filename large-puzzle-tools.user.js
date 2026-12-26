@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Large Puzzle Tools
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.1.41
+// @version      0.1.46
 // @author       ChinStrap
 // @description  Turns on SudokuPad's Test Large Puzzle UI, keeps the board in place while it is not zoomed in, and shows a small map of the board while it is.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/large-puzzle-tools.html
@@ -964,7 +964,8 @@ ${stack}`;
     ] : [`${at(`input.${SWITCH_CLASS}::after`)} { content: none; }`];
     return [
       `${at("label")} { margin: 0; }`,
-      `${at("label:where(:has(> input[type=checkbox]))")} { box-sizing: border-box; display: flex; align-items: flex-start; gap: ${CHECKBOX_GAP_PX}px; min-height: ${MIN_TARGET_PX}px; padding: 2px 0; cursor: pointer; }`,
+      // No attribute in the `:has()`: one on the page, once a dialog has been open, makes a digit restyle some 200 more elements beside a `body:has()` rule (#2107). Every dialog's checkbox is its label's first child.
+      `${at("label:where(:has(> input:first-child))")} { box-sizing: border-box; display: flex; align-items: flex-start; gap: ${CHECKBOX_GAP_PX}px; min-height: ${MIN_TARGET_PX}px; padding: 2px 0; cursor: pointer; }`,
       `${at("input:where([type=checkbox])")} { flex: none; width: ${CHECKBOX_PX}px; height: ${CHECKBOX_PX}px; margin: 1px 0 0; cursor: pointer; }`,
       `${at("input:where([type=range])")} { height: ${MIN_TARGET_PX}px; margin: 0; }`,
       `${at("input:where([type=color])")} { flex: none; width: 44px; height: 30px; margin: 0; padding: 0; cursor: pointer; }`,
@@ -1195,6 +1196,12 @@ ${stack}`;
     else store.setData(row.key, value);
   }
   var saveTable = (store, rows, values) => rows.forEach((row) => saveRow(store, row, values[row.name]));
+  var pastedNames = (rows, values) => new Set(rows.filter((row) => row.key in values).map((row) => row.name));
+  function saveChangedTable(store, rows, draft, current, forced = /* @__PURE__ */ new Set()) {
+    const changed = rows.filter((row) => forced.has(row.name) || changedRows([row], draft, current).length > 0);
+    saveTable(store, changed, draft);
+    return changed;
+  }
 
   // lib/dialog-rows.js
   var small = (hint) => hint ? `<small>${hint}</small>` : "";
@@ -1356,6 +1363,7 @@ ${stack}`;
   var DEFAULT_OPTIONS = tableDefaults(OPTION_ROWS);
   var readOptions = (store) => readTable(OPTION_ROWS, store);
   var saveOptions = (store, options) => saveTable(store, OPTION_ROWS, options);
+  var saveChangedOptions = (store, draft, current, restored) => saveChangedTable(store, OPTION_ROWS, draft, current, restored);
   var READERS = pasteReaders(OPTION_ROWS);
   var copiedSettings = (store) => JSON.stringify(copiedTable(OPTION_ROWS, store));
   var pastedOptions = (current, values) => withPasted(OPTION_ROWS, current, values);
@@ -1375,6 +1383,7 @@ ${stack}`;
     });
     return function openDialog() {
       const draft = { ...options() };
+      const restored = /* @__PURE__ */ new Set();
       const body = showSettingsDialog(dialogs, {
         prefix: CLASS_PREFIX,
         name: script.name,
@@ -1384,11 +1393,11 @@ ${stack}`;
         bodyId: DIALOG_ID,
         styleId: DIALOG_STYLE_ID,
         css: DIALOG_CSS,
-        changed: () => changedRows(OPTION_ROWS, draft, options()).length > 0,
+        changed: () => changedRows(OPTION_ROWS, draft, options()).length > 0 || restored.size > 0,
         snapshot,
         feature: entry,
         save: () => {
-          saveOptions(store, draft);
+          saveChangedOptions(store, draft, options(), restored);
           applyOptions({ ...draft });
         },
         copyPaste: {
@@ -1396,7 +1405,7 @@ ${stack}`;
           readers: READERS,
           apply: (values) => {
             const next = pastedOptions(options(), values);
-            saveOptions(store, next);
+            saveChangedOptions(store, next, options(), pastedNames(OPTION_ROWS, values));
             applyOptions(next);
             OPTION_ROWS.filter((row) => row.key in values).forEach((row) => {
               draft[row.name] = next[row.name];
@@ -1406,6 +1415,7 @@ ${stack}`;
         },
         restore: () => OPTION_ROWS.forEach((row) => {
           draft[row.name] = DEFAULT_OPTIONS[row.name];
+          restored.add(row.name);
           showDraft(row.name);
         })
       });
@@ -1897,7 +1907,11 @@ ${stack}`;
     width: Math.min(TILE_CELLS, cols - col * TILE_CELLS) * cell,
     height: Math.min(TILE_CELLS, rows - row * TILE_CELLS) * cell
   });
-  var kindOf = (element) => `${element.tagName}|${element.getAttribute("class") ?? ""}|${element.getAttribute("data-count") ?? ""}|${element.getAttribute("data-val") ?? ""}`;
+  var kindOf = (element) => {
+    const own = `${element.tagName}|${element.getAttribute("class") ?? ""}|${element.getAttribute("data-count") ?? ""}|${element.getAttribute("data-val") ?? ""}`;
+    const mark = element.parentElement;
+    return mark?.tagName === "text" ? `${own}|${mark.getAttribute("data-count") ?? ""}` : own;
+  };
   var signatureOf = (mark) => `${mark.getAttribute("x")}|${mark.getAttribute("y")}|${mark.getAttribute("class")}|${mark.getAttribute("style")}|${mark.getAttribute("data-count")}|${mark.getAttribute("data-val")}|${mark.innerHTML}`;
   var styleText = (element) => {
     const computed = window.getComputedStyle(element);
@@ -1925,14 +1939,18 @@ ${stack}`;
       return at;
     };
     const wanted = () => Boolean(source.isOn()) && needsTiles(source.grid());
-    function styleOf(element) {
-      const key = kindOf(element);
-      const known = styles.get(key);
-      if (known !== void 0) return known;
+    function readStyle(element) {
       const off = element.closest(`[${TILED_ATTR}]`);
       off?.removeAttribute(TILED_ATTR);
       const read = styleText(element);
       off?.setAttribute(TILED_ATTR, "");
+      return read;
+    }
+    function styleOf(element) {
+      const key = kindOf(element);
+      const known = styles.get(key);
+      if (known !== void 0) return known;
+      const read = readStyle(element);
       styles.set(key, read);
       samples.set(key, element);
       return read;
@@ -2178,19 +2196,31 @@ ${stack}`;
       }
       return all;
     }
+    const elementsByKind = () => {
+      const found = /* @__PURE__ */ new Map();
+      for (const group of groups) for (const element of group.querySelectorAll("*")) if (!found.has(kindOf(element))) found.set(kindOf(element), element);
+      return found;
+    };
     function pageStyleChanged() {
       clearTimeout(timer);
       timer = window.setTimeout(feature.bind(() => {
         if (!active) return;
         const haloChanged = restyleHalo();
-        const differs = [...samples].some(([key, sample]) => {
-          if (!sample.isConnected) return true;
-          const off = sample.closest(`[${TILED_ATTR}]`);
-          off?.removeAttribute(TILED_ATTR);
-          const read = styleText(sample);
-          off?.setAttribute(TILED_ATTR, "");
-          return read !== styles.get(key);
-        });
+        let differs = false;
+        let onBoard = null;
+        for (const [key, held] of [...samples]) {
+          const sample = held.isConnected && kindOf(held) === key ? held : (onBoard ??= elementsByKind()).get(key);
+          if (!sample) {
+            samples.delete(key);
+            styles.delete(key);
+            continue;
+          }
+          samples.set(key, sample);
+          if (readStyle(sample) !== styles.get(key)) {
+            differs = true;
+            break;
+          }
+        }
         if (!differs && !haloChanged) return;
         if (differs) {
           styles = /* @__PURE__ */ new Map();
@@ -2307,7 +2337,7 @@ ${stack}`;
   }
 
   // src/large-puzzle-tools/large-puzzle-tools.js
-  var VERSION = "0.1.41";
+  var VERSION = "0.1.46";
   var pageSkips = {};
   var FEATURES = {
     saved: { label: "saved options", needs: { "Framework.getData": "function", "Framework.setData": "function", "Framework.removeData": "function" } },
