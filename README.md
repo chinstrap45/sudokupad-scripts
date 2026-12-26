@@ -162,6 +162,10 @@ The minimap is on at first. With Test Large Puzzle UI on and the board zoomed in
 
 Its settings dialog says when Test Large Puzzle UI is off, and holds the Speed fixes switch, the minimap's switch, its **Corner** (bottom left at first, any of the four corners, the top ones below the top bar) and its **Minimap size** (200 px at first, a slider from 120 to 400 px for its longer side; the map shrinks to fit a small window). Each is kept in the browser on Save, and Copy, Paste and Restore defaults work on them. Switching the minimap on leaves Test Large Puzzle UI as it was: switching that setting off hides the map and leaves the switch on, and the dialog says so. The full reference is [docs/large-puzzle-tools.md](docs/large-puzzle-tools.md).
 
+### Logic Masters Puzzle Preview
+
+- It looks up the puzzles on or near the screen first, even after you scroll, one at a time, with a pause after each.
+
 ### Logic Masters List Tools
 
 - A corner button on every Logic Masters [portal](https://logic-masters.de/Raetselportal/) page opens a random puzzle you have not solved from your default list, and the ▾ beside it opens the menu of your lists. Picking a list there opens a puzzle from it and makes it the default; your observation list is there from the start.
@@ -169,10 +173,6 @@ Its settings dialog says when Test Large Puzzle UI is off, and holds the Speed f
 - Beside a search's permanent link, **Random from this search** picks from it without saving it.
 - On a puzzle it opened, **Next** picks again and **Ignore** puts the puzzle on the site's Ignore list first. Both are still there when you come back to that puzzle with the browser's Back button, and **Next** says "This is the only one left" and stays when no other puzzle is left. The Random button's name follows a default list changed in another tab.
 - On your observation list, a separate **Unobserve all solveds** button takes every solved puzzle off the list, after asking, one request every two seconds.
-
-### Logic Masters Puzzle Preview
-
-- It looks up the puzzles on or near the screen first, even after you scroll, one at a time, with a pause after each.
 
 ### Penpa+ Redirect
 
