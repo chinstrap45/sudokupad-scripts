@@ -39,6 +39,7 @@
       "PageTransitionEvent",
       "GM_listValues",
       "GM_deleteValue",
+      "GM_registerMenuCommand",
       "GM_setValue",
       "Framework",
       "ToolLetter"

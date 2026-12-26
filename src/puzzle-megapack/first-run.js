@@ -45,14 +45,16 @@ export const switchesAfterLook = (allIds, saved, found) => switchesFor(allIds, [
 /** @param {string[]} names @returns {string} */
 export const listOf = (names) => names.length === 1 ? names[0] : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`
 
+const ON_LOGIC_MASTERS = 'Its switches are in Tampermonkey\'s menu, under "Choose scripts".'
+
 /** @param {string} site @param {string[]} names the parts switched on */
 export function foundText (site, names) {
   const copies = names.length === 1 ? 'a separate script' : 'separate scripts'
-  const where = site === 'logic-masters' ? ' The switches are in SudokuPad\'s settings.' : ''
+  const where = site === 'logic-masters' ? ` ${ON_LOGIC_MASTERS}` : ''
   return `Puzzle Megapack switched on ${listOf(names)}, which you have as ${copies}. They take over after a reload, and then the ${names.length === 1 ? 'separate script' : 'separate scripts'} can be removed in Tampermonkey.${where}`
 }
 
 /** @param {string} site */
 export const emptyText = (site) => site === 'logic-masters'
-  ? 'Puzzle Megapack is installed, and everything in it is off. Its switches are in SudokuPad\'s settings.'
+  ? `Puzzle Megapack is installed, and everything in it is off. ${ON_LOGIC_MASTERS}`
   : 'Puzzle Megapack is installed, and everything in it is off until you switch it on.'

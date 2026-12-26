@@ -19,7 +19,9 @@ import { addSettingsEntry, SETTINGS_DIALOG_NEEDS } from '../../lib/settings-dial
 import { createGuard } from '../../lib/sudokupad.js'
 import { actionBarCss, showActionBar } from '../../lib/welcome-bar.js'
 import { findOldCopies, saveOldCopies, savedOldCopies } from './copies.js'
+import { MENU_LABEL } from './choice.js'
 import { createSwitchDialog } from './dialog.js'
+import { openPlainDialog } from './plain-dialog.js'
 import { emptyText, foundText, isAnswered, isChosen, listOf, lookDue, looked, markAnswered, markLooked, switchesAfterLook } from './first-run.js'
 import { PARTS, partsFor, siteOf } from './sites.js'
 import { partsOn, saveSwitches, savedSwitches } from './switches.js'
@@ -32,6 +34,7 @@ setMegapack({ script: MEGAPACK_ID, name: MEGAPACK_NAME, version: MEGAPACK_VERSIO
 /** @type {Record<string, FeatureDeclaration>} */
 const FEATURES = {
   settings: { label: 'switches', needs: SETTINGS_DIALOG_NEEDS, onSkip () { Framework.closeDialog() } },
+  saved: { label: 'copy and paste', needs: { 'Framework.getData': 'function', 'Framework.setData': 'function', 'Framework.removeData': 'function' } },
   copies: { label: 'bar of separate copies', needs: {} }
 }
 const megapackGuard = createGuard({ script: MEGAPACK_ID, name: MEGAPACK_NAME, version: MEGAPACK_VERSION, features: FEATURES })
@@ -39,11 +42,19 @@ const megapackGuard = createGuard({ script: MEGAPACK_ID, name: MEGAPACK_NAME, ve
 // The button goes in first, so it is at the top of the scripts' section, above the entry of each part that is on.
 /** @returns {() => void} what opens the switches */
 function startSwitches () {
-  const { settings } = megapackGuard.features
-  const open = createSwitchDialog({ guard: megapackGuard, dialogs: megapackGuard.dialogsFor(settings), feature: settings, name: MEGAPACK_NAME, version: MEGAPACK_VERSION, parts: PARTS })
+  const { settings, saved } = megapackGuard.features
+  const open = createSwitchDialog({ guard: megapackGuard, dialogs: megapackGuard.dialogsFor(settings), feature: settings, saved, name: MEGAPACK_NAME, version: MEGAPACK_VERSION, parts: PARTS })
   addSettingsEntry(megapackGuard.dialogsFor(settings), settings, { name: MEGAPACK_ID, content: MEGAPACK_NAME, open })
   return open
 }
+
+// Tampermonkey's menu item. Where the manager has no `GM_registerMenuCommand` the Megapack starts as it does without one.
+/** @param {() => void} open */
+function addMenuItem (open) {
+  if (typeof GM_registerMenuCommand === 'function') GM_registerMenuCommand(MENU_LABEL, open)
+}
+
+const openChoice = () => openPlainDialog({ name: MEGAPACK_NAME, parts: PARTS })
 
 // How long after the page is up the separate copies are looked for: each adds its entry or controls as it starts.
 const SETTLE_MS = 1000
@@ -71,20 +82,17 @@ function showCopiesBar (ids) {
 }
 
 const WELCOME_BAR_CLASS = 'megapack-welcome-bar'
-const SUDOKUPAD_URL = 'https://sudokupad.app/'
 
-// The bar of the first run: what the look found, or that everything is off. Its button opens the switches on SudokuPad and SudokuPad from Logic Masters, and it stays on every load until the button or its × answers it.
-/** @param {{ text: string, ids: string[], open: (() => void) | null }} bar */
+// The bar of the first run: what the look found, or that everything is off. Its button opens the switches, and it stays on every load until the button or its × answers it.
+/** @param {{ text: string, ids: string[], open: () => void }} bar */
 function showWelcomeBar ({ text, ids, open }) {
-  const action = open ? { act: 'open-switches', label: 'Open the switches' } : { act: 'open-sudokupad', label: 'Open SudokuPad' }
-  writeStyle(`${WELCOME_BAR_CLASS}-style`, actionBarCss(WELCOME_BAR_CLASS, action.act))
-  const onAction = () => { if (open) megapackGuard.features.settings.run(open); else window.open(SUDOKUPAD_URL, '_blank', 'noopener') }
-  showActionBar({ feature: megapackGuard.features.copies, className: WELCOME_BAR_CLASS, attribute: ['data-megapack-welcome', ids.join(' ')], text, action, onAction: () => { markAnswered(); onAction() }, onDismiss: markAnswered })
+  writeStyle(`${WELCOME_BAR_CLASS}-style`, actionBarCss(WELCOME_BAR_CLASS, 'open-switches'))
+  showActionBar({ feature: megapackGuard.features.copies, className: WELCOME_BAR_CLASS, attribute: ['data-megapack-welcome', ids.join(' ')], text, action: { act: 'open-switches', label: 'Open the switches' }, onAction: () => { markAnswered(); open() }, onDismiss: markAnswered })
 }
 
 /**
  * The first look at a site: the parts with a separate copy running here are switched on for the next load. The settings are the copies' own, kept under their own keys.
- * @param {string} site @param {string[]} running the parts the Megapack runs on this page, which the look must not mistake for copies @param {string[] | null} entries @param {(() => void) | null} open
+ * @param {string} site @param {string[]} running the parts the Megapack runs on this page, which the look must not mistake for copies @param {string[] | null} entries @param {() => void} open
  */
 function firstLook (site, running, entries, open) {
   const found = lookForCopies(partsFor(location), running, entries)
@@ -125,7 +133,9 @@ inBrowser(() => {
   const site = siteOf(location)
   if (site === 'sudokupad') {
     onSudokuPad(() => megapackGuard.start(() => {
-      const open = startSwitches()
+      const dialog = startSwitches()
+      const open = () => megapackGuard.features.settings.run(dialog)
+      addMenuItem(open)
       setTimeout(() => {
         const entries = (Framework.settingsOpts ?? []).map(({ name }) => name)
         if (lookDue(site, isChosen(), looked())) firstLook(site, running, entries, open)
@@ -134,12 +144,15 @@ inBrowser(() => {
       }, SETTLE_MS)
     }), { keepSnow: true })
   } else if (site === 'logic-masters') {
+    addMenuItem(openChoice)
     onDocumentReady(() => setTimeout(() => {
-      if (lookDue(site, isChosen(), looked())) firstLook(site, running, null, null)
+      if (lookDue(site, isChosen(), looked())) firstLook(site, running, null, openChoice)
       else showCopiesBar(lookForCopies(onHere, running, null))
-      if (!isAnswered() && partsOn(savedSwitches(), ALL_IDS).length === 0) showWelcomeBar({ text: emptyText(site), ids: [], open: null })
+      if (!isAnswered() && partsOn(savedSwitches(), ALL_IDS).length === 0) showWelcomeBar({ text: emptyText(site), ids: [], open: openChoice })
     }, SETTLE_MS))
   }
+  // A Penpa+ page the redirect leaves at once gets an item that is never used.
+  if (site === 'penpa') addMenuItem(openChoice)
   for (const id of running) {
     try {
       starts.get(id)?.()

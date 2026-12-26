@@ -893,14 +893,14 @@ ${stack}`;
     if (applied === 0 && skipped === 0) return "Nothing to paste: the text holds none of this script's settings.";
     return `Pasted ${applied} setting${applied === 1 ? "" : "s"}${skipped ? `; skipped ${skipped} that did not check out` : ""}.`;
   }
-  function wireActs(root, { copied, readers, upgrade, apply, snapshot, feature }, win) {
+  function wireActs(root, { copied, copiedMessage = "Settings copied.", readers, upgrade, apply, report = (values, skipped, from) => pasteReport(Object.keys(values).length, skipped, from), snapshot, feature }, win) {
     const say = (message, options) => setDialogStatus(root, message, options);
     const acts = {
       "copy-settings": {
         verb: "copy",
         run: async () => {
           await win.navigator.clipboard.writeText(copied());
-          say("Settings copied.");
+          say(copiedMessage);
         }
       },
       "paste-settings": {
@@ -908,7 +908,7 @@ ${stack}`;
         run: async () => {
           const { values, skipped, from } = pastedSettings(await win.navigator.clipboard.readText(), readers, upgrade);
           if (Object.keys(values).length > 0) feature.runInDialog(() => writeOrRestore(snapshot, () => apply(values)));
-          say(pasteReport(Object.keys(values).length, skipped, from));
+          say(report(values, skipped, from));
         }
       },
       "copy-error-log": {
@@ -1166,7 +1166,7 @@ ${stack}`;
       event.target
     ));
     if (onClosed) watchDialogClosed(body, onClosed, feature, { doc, win });
-    wireDialog(dialog, { buttons, off, name, acts: { ...copyPaste, snapshot, feature } }, { doc, win });
+    wireDialog(dialog, { buttons, off, name, acts: { snapshot, ...copyPaste, feature } }, { doc, win });
     return body;
   }
 

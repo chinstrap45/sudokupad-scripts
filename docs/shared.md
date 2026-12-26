@@ -133,9 +133,18 @@ script for the stream rig. Each separate script keeps its menu line, page and In
 The Megapack starts only the parts its switches name `true`, and a part they do not name, or a saved value that is not an
 object, is off (`src/puzzle-megapack/switches.js`). They are kept in Tampermonkey's storage
 (`GM_getValue('megapack-switches')`), so every SudokuPad address and the other sites read the same ones. On SudokuPad the first
-entry of the scripts' section, "ChinStrap's Puzzle Megapack", opens a dialog (`src/puzzle-megapack/dialog.js`, on
-`showSettingsDialog` with `copyPaste: false`) with a switch for every part, the parts for other sites too; a change takes effect
-after a reload. A part that throws while it starts is logged and the others still start.
+entry of the scripts' section, "ChinStrap's Puzzle Megapack", and Tampermonkey's "Choose scripts" item (`GM_registerMenuCommand`, which only the
+Megapack's header grants; where it is missing nothing is added) open a dialog (`src/puzzle-megapack/dialog.js`, on
+`showSettingsDialog`) with an "All scripts" switch and a switch for every part, the parts for other sites too, each with a one-line summary
+(`summary` in `PARTS`, `sites.js`); a change takes effect after a reload. "All scripts" is no setting: Save stores the parts' own switches only.
+On Logic Masters and Penpa+ the item opens the same rows in a dialog of the page's own (`plain-dialog.js`), saved to the same storage.
+A part that throws while it starts is logged and the others still start.
+
+Copy and Paste in the SudokuPad dialog (`transfer.js`, #2131) carry the switches (`megapack_switches`, every part true or false) and the scripts' own
+copies side by side: each script's keys start with its own name, so one text holds them all, and each value goes through that script's reader
+(`SCRIPTS` lists them). A paste is written at once, the switches in Tampermonkey's storage and the settings in SudokuPad's, and a failure
+puts back both. A new script that keeps settings is added to `SCRIPTS`; `test/puzzle-megapack-transfer.test.js` fails on a key two scripts read.
+Left out, and named in the dialog: Logic Masters List Tools' lists (Logic Masters' own storage), Puzzle History, notes and the error log.
 
 ## The Megapack's first run
 
@@ -148,8 +157,8 @@ bar (`.megapack-welcome-bar`) names them and says the copies can be removed in T
 sites have had their look is kept in Tampermonkey's storage (`megapack-looked`), so a part the solver switches off later is
 never switched on again. Penpa+ Redirect has no look.
 
-With none found everything stays off and the bar opens the switches (on Logic Masters it says they are in SudokuPad's settings
-and links there). It is on every load until its button or its × answers it (`megapack-answered`), and not while any part is on.
+With none found everything stays off and the bar opens the switches (on Logic Masters in the page's own dialog, and the text says
+they are in Tampermonkey's menu too). It is on every load until its button or its × answers it (`megapack-answered`), and not while any part is on.
 
 ## A separate copy beside the Megapack
 

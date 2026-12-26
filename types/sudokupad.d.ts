@@ -74,3 +74,5 @@ declare function GM_getValue (key: string, fallback?: unknown): any
 declare function GM_setValue (key: string, value: unknown): void
 declare function GM_deleteValue (key: string): void
 declare function GM_listValues (): string[]
+// Tampermonkey's menu, which `@grant` gives the Megapack: absent where the manager has none.
+declare function GM_registerMenuCommand (name: string, handler: () => void): unknown
