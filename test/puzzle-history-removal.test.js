@@ -9,6 +9,7 @@ const { LIMIT_BYTES } = require('../src/puzzle-history/budget.js')
 const progress = (time, replay = 'r') => JSON.stringify({ puzzleId: 'abc', time, replay })
 const copyOf = (time, replay) => ({ v: 0, data: { text: progress(time, replay), time } })
 const fill = (backups, left) => fillTo(backups, left, LIMIT_BYTES)
+const markerOf = (time, moves = null) => ({ v: 0, data: { time, keys: ['progress_abc'], moves } })
 const row = (time) => ({ id: 'abc', href: '', time })
 
 test('removing a puzzle frees most of what it held, and a marker already stored shrinks and still holds', async (t) => {
@@ -139,7 +140,6 @@ test('a refused save newer than the file\'s copy is still copied after the file 
   assert.equal(backups.backupOf('progress_abc')?.time, 300)
 })
 
-// Another tab removes a puzzle this tab holds a refused copy of: the retry reads the marker as the ordinary copy does (#2147).
 test('a refused copy of a puzzle another tab removed since is not tried again, and one of a puzzle never removed is', async (t) => {
   const backups = await import('../src/puzzle-history/backups.js')
   t.after(() => reset(backups))
@@ -150,7 +150,7 @@ test('a refused copy of a puzzle another tab removed since is not tried again, a
   run()
   assert.equal(backups.hasRefused(), true)
   // The removal made in the other tab: its marker covers the saved time and moves, and the room it freed.
-  gm.set('removed_abc', { v: 0, data: { time: 10, keys: ['progress_abc'], moves: null } })
+  gm.set('removed_abc', markerOf(10))
   gm.delete('filler')
   backups.budget.forget()
   run()
@@ -165,10 +165,23 @@ test('a refused copy of a removed puzzle is still copied once play with other mo
   const run = backups.copier(new Set())
   run()
   assert.equal(backups.hasRefused(), true)
-  gm.set('removed_abc', { v: 0, data: { time: 10, keys: ['progress_abc'], moves: null } })
+  gm.set('removed_abc', markerOf(10))
   site.set('progress_abc', progress(20, 'a'.repeat(3000) + 'more'))
   gm.delete('filler')
   backups.budget.forget()
   run()
   assert.deepEqual([backups.backupOf('progress_abc')?.time, gm.has('removed_abc'), backups.hasRefused()], [20, false, false])
+})
+
+test('a refused record of a puzzle another tab removed since is not written back either', async (t) => {
+  const backups = await import('../src/puzzle-history/backups.js')
+  t.after(() => reset(backups))
+  fill(backups, 100)
+  backups.saveRecord('abc', { title: 'T'.repeat(500) })
+  assert.equal(backups.hasRefused(), true)
+  gm.set('removed_abc', markerOf(10))
+  gm.delete('filler')
+  backups.budget.forget()
+  backups.copier(new Set())()
+  assert.deepEqual([gm.has('record_abc'), backups.hasRefused()], [false, false])
 })

@@ -217,8 +217,7 @@ export function copier (held) {
     return waiting !== undefined && waiting === backupOf(/** @type {string} */ (owner))?.time
   }
   // One pass over the saved keys. True when it dropped a removal's marker: the puzzle's notes it passed by are then copied by one more.
-  const pass = () => {
-    const covered = coveredKeys()
+  const pass = (covered = coveredKeys()) => {
     const storage = window.localStorage
     let dropped = false
     for (let i = 0; i < storage.length; i++) {
@@ -240,14 +239,12 @@ export function copier (held) {
     return dropped
   }
   return () => {
-    // A refused copy another tab has removed the puzzle of since is not tried again: the pass below copies from the saved value, which reads the
-    // removal's marker, as it does for any copy (#2147).
-    if (refused.size > 0) {
-      const covered = coveredKeys()
-      for (const key of [...refused.keys()]) if (covered.has(key)) refused.delete(key)
-    }
+    // A refused write of a puzzle another tab has removed since is not tried again: the pass copies from the saved value, which reads the marker (#2147).
+    const covered = coveredKeys()
+    const removedIds = new Set([...covered.values()].map(({ id }) => id))
+    for (const key of [...refused.keys()]) if (covered.has(key) || [...removedIds].some((id) => [recordKey(id), PICTURE_PREFIX + id, pendingKey(id)].includes(key))) refused.delete(key)
     for (const [key, value] of refused) gmStore.setData(key, value)
-    if (pass()) pass()
+    if (pass(covered)) pass()
   }
 }
 

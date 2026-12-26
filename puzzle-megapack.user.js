@@ -10772,8 +10772,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
         owner
       )?.time;
     };
-    const pass = () => {
-      const covered = coveredKeys();
+    const pass = (covered = coveredKeys()) => {
       const storage = window.localStorage;
       let dropped = false;
       for (let i = 0; i < storage.length; i++) {
@@ -10794,12 +10793,11 @@ ${editor} .${prefix}divider { margin-left: 0; }
       return dropped;
     };
     return () => {
-      if (refused.size > 0) {
-        const covered = coveredKeys();
-        for (const key of [...refused.keys()]) if (covered.has(key)) refused.delete(key);
-      }
+      const covered = coveredKeys();
+      const removedIds = new Set([...covered.values()].map(({ id }) => id));
+      for (const key of [...refused.keys()]) if (covered.has(key) || [...removedIds].some((id) => [recordKey(id), PICTURE_PREFIX + id, pendingKey(id)].includes(key))) refused.delete(key);
       for (const [key, value] of refused) gmStore.setData(key, value);
-      if (pass()) pass();
+      if (pass(covered)) pass();
     };
   }
   function writeSaved(writes) {
