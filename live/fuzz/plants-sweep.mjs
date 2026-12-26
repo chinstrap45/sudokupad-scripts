@@ -18,14 +18,18 @@ export const seedList = ({ base, count }) => Array.from({ length: count }, (_, i
 const round1 = (ms) => Math.round(ms / 100) / 10
 
 // Resolves to `{ <configuration>: runs }` (`Run` of `plants-stats.mjs`, plus `config`, `seed`, `error?` and `replayCommand?`): a failed hunt keeps its error and replay command, since a failure that is not the plant's is a bug of the shipped scripts.
-// A hunt that finds nothing in the budget is a miss costing the whole budget; a failure that is not the plant's ends the hunt and is a miss too (`other`). A `fuzz` call past `limitSeconds` is abandoned and `onTimeout` awaited, which must stop it: the run is marked `timedOut` and the sweep goes on.
+// A hunt that finds nothing in the budget is a miss costing the whole budget; a failure that is not the plant's ends the hunt and is a miss too (`other`). A `fuzz` call past `limitSeconds`, or one that fails while `isConnected()` is false (a dead browser, not a bug), is abandoned and `onTimeout` awaited, which must stop it and give the next run a live browser: the run is marked `timedOut` and the sweep goes on.
 /**
- * @param {{ fuzz: (options: any) => Promise<any>, plants: any[], configs: string[], seeds: number[], budgetSeconds: number, shrinkMinutes: number, checkReplay?: boolean, limitSeconds?: number, onTimeout?: () => unknown, onStart?: (run: { plant: string, config: string, seed: number }) => unknown, onRun?: (run: any) => unknown }} options
+ * @param {{ fuzz: (options: any) => Promise<any>, plants: any[], configs: string[], seeds: number[], budgetSeconds: number, shrinkMinutes: number, checkReplay?: boolean, limitSeconds?: number, onTimeout?: () => unknown, isConnected?: () => boolean, onStart?: (run: { plant: string, config: string, seed: number }) => unknown, onRun?: (run: any) => unknown }} options
  */
-export async function sweep ({ fuzz, plants, configs, seeds, budgetSeconds, shrinkMinutes, checkReplay = true, limitSeconds = budgetSeconds + shrinkMinutes * 60 + MARGIN_SECONDS, onTimeout = () => {}, onStart = () => {}, onRun = () => {} }) {
+export async function sweep ({ fuzz, plants, configs, seeds, budgetSeconds, shrinkMinutes, checkReplay = true, limitSeconds = budgetSeconds + shrinkMinutes * 60 + MARGIN_SECONDS, onTimeout = () => {}, isConnected = () => true, onStart = () => {}, onRun = () => {} }) {
   const limited = async (options) => {
     const result = await withinLimit(fuzz(options), limitSeconds * 1000)
-    if (result === TIMED_OUT) await onTimeout()
+    // A failure on a closed browser is the browser's, not a bug the plant caused: it counts as a timed-out run, and the next run gets a new browser.
+    if (result === TIMED_OUT || (result.failed && !isConnected())) {
+      await onTimeout()
+      return TIMED_OUT
+    }
     return result
   }
   const byConfig = Object.fromEntries(configs.map((name) => [name, []]))
