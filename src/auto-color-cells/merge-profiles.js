@@ -1,0 +1,75 @@
+import { sameGroups } from './groups.js'
+import { MAX_PROFILES } from './profiles.js'
+
+/** @typedef {import('./types.js').Profile} Profile */
+/** @typedef {import('./types.js').ProfileState} ProfileState */
+
+/**
+ * @param {Profile} a
+ * @param {Profile} b
+ */
+const sameProfile = (a, b) => a.name === b.name && sameGroups(a.groups, b.groups)
+
+/**
+ * For each profile of `base`, the index of the profile of `latest` that is the same one: found by name and groups, else by name alone (another tab edited its groups). Profiles have no id.
+ * @param {Profile[]} base
+ * @param {Profile[]} latest
+ */
+function matchInLatest (base, latest) {
+  const found = /** @type {Array<number | null>} */ (new Array(base.length).fill(null))
+  const taken = new Set()
+  /** @param {(p: Profile, o: number) => boolean} fits */
+  const pass = (fits) => base.forEach((profile, o) => {
+    if (found[o] !== null) return
+    const at = latest.findIndex((p, i) => !taken.has(i) && p.name === profile.name && fits(p, o))
+    if (at >= 0) { found[o] = at; taken.add(at) }
+  })
+  pass((p, o) => sameGroups(p.groups, base[o].groups))
+  pass(() => true)
+  return found
+}
+
+/**
+ * The profiles a Save writes (#2101): the profiles saved now (`latest`), with only this dialog's changes put on them. `base` is the state the dialog opened on,
+ * `draft` the profiles it holds and `origins` each draft profile's place in `base` (null for one made here). A profile this dialog added, changed, removed or moved is as
+ * the dialog has it; every other is as `latest` has it. A profile both tabs changed is the dialog's, so the later Save wins. With nothing saved since the dialog opened, the draft is the result.
+ * @param {ProfileState} base
+ * @param {ProfileState} draft
+ * @param {Array<number | null>} origins
+ * @param {ProfileState} latest
+ * @returns {ProfileState}
+ */
+export function mergeProfiles (base, draft, origins, latest) {
+  if (JSON.stringify(base.profiles) === JSON.stringify(latest.profiles)) return draft
+  const found = matchInLatest(base.profiles, latest.profiles)
+  const baseOf = new Map(found.flatMap((at, o) => (at === null ? [] : [[at, o]])))
+  const draftOf = new Map(origins.flatMap((o, d) => (o === null ? [] : [[o, d]])))
+  /** @type {Array<{ profile: Profile, draftIndex: number | null }>} */
+  const items = []
+  latest.profiles.forEach((profile, at) => {
+    const o = baseOf.get(at)
+    if (o === undefined) { items.push({ profile, draftIndex: null }); return }
+    const d = draftOf.get(o)
+    if (d === undefined) return
+    items.push({ profile: sameProfile(base.profiles[o], draft.profiles[d]) ? profile : draft.profiles[d], draftIndex: d })
+  })
+  // A move: the draft's profiles take the places they held, in the draft's order.
+  const kept = /** @type {number[]} */ (origins.filter((o) => o !== null))
+  if (kept.some((o, i) => i > 0 && o < kept[i - 1])) {
+    const slots = items.flatMap((item, i) => (item.draftIndex === null ? [] : [i]))
+    const ordered = slots.map((i) => items[i]).sort((a, b) => /** @type {number} */ (a.draftIndex) - /** @type {number} */ (b.draftIndex))
+    slots.forEach((slot, i) => { items[slot] = ordered[i] })
+  }
+  // A profile made here, or changed here and gone from `latest`, goes in after the nearest profile before it in the draft that is in the result.
+  draft.profiles.forEach((profile, d) => {
+    if (items.some((item) => item.draftIndex === d) || items.length >= MAX_PROFILES) return
+    const o = origins[d]
+    if (o !== null && sameProfile(base.profiles[o], profile)) return
+    let after = -1
+    items.forEach((item, i) => { if (item.draftIndex !== null && item.draftIndex < d && (after < 0 || item.draftIndex > /** @type {number} */ (items[after].draftIndex))) after = i })
+    items.splice(after + 1, 0, { profile, draftIndex: d })
+  })
+  if (items.length === 0) return latest
+  const active = items.findIndex((item) => item.draftIndex === draft.active)
+  return { profiles: items.map((item) => item.profile), active: active >= 0 ? active : Math.min(latest.active, items.length - 1) }
+}

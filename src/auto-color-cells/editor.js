@@ -5,7 +5,8 @@ import { saveTable, tableKeys } from '../../lib/settings-table.js'
 import { redraw } from './button.js'
 import { recolorProfileChange } from './cell-coloring.js'
 import { CLASS_PREFIX, DIALOG_ID, DIALOG_STYLE_ID, RING_PX, STYLE_CSS } from './editor-css.js'
-import { asideOf, dropIndex, gridTarget, openingDraft, reduceDraft, rowAfterKey } from './editor-draft.js'
+import { asideOf, dropIndex, gridTarget, madeHere, openingDraft, reduceDraft, rowAfterKey } from './editor-draft.js'
+import { mergeProfiles } from './merge-profiles.js'
 import { renderEditor, renderProfiles, renderPulldowns, renderRestoreConfirm, swatchWithKey } from './editor-view.js'
 import { SCRIPT_NAME } from './identity.js'
 import { PAGE_COLUMNS, paletteKeyColor, readPalette } from './palette-layout.js'
@@ -73,16 +74,20 @@ export function openDialog (session, app) {
     changed: () => JSON.stringify(draft.state) !== JSON.stringify(savedState),
     snapshot: () => snapshotSave(session),
     feature: editor,
-    save: () => saveDialog(session, app, savedState, draft.state),
+    // A Save puts only this dialog's changes on the profiles saved now, so a profile another tab saved since the dialog opened stays (#2101).
+    save: () => saveDialog(session, app, savedState, mergeProfiles(savedState, draft.state, draft.origins, loadState())),
     copyPaste: {
       // A copy with the saved settings off says so, not the defaults as if saved.
       copied: () => storage.runInDialog(() => copiedSettings(savedData)),
       readers: READERS,
       apply: (values) => {
         saveTable(savedData, PRELOAD_ROWS.filter((row) => row.key in values), values)
-        saveDialog(session, app, savedState, values[PROFILES_KEY] ?? savedState)
-        savedState = loadState()
-        edit({ type: 'paste', ...(PROFILES_KEY in values ? { state: savedState } : {}) })
+        // Pasted marks alone leave the profiles, and this dialog's view of them, as they are: writing the dialog's copy back would undo another tab's Save.
+        if (PROFILES_KEY in values) {
+          saveDialog(session, app, savedState, mergeProfiles(savedState, values[PROFILES_KEY], madeHere(values[PROFILES_KEY]), loadState()))
+          savedState = loadState()
+          edit({ type: 'paste', state: savedState })
+        } else edit({ type: 'paste' })
         drawAtSelected()
       }
     },
