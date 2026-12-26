@@ -34,6 +34,15 @@ describe('a press that slides past SudokuPad\'s click distance steps the cycle a
     await p.mouse.move(5, 5)
   }
 
+  // Presses on the centre of (4,4), holds Shift and slides past the click distance, ready to be released.
+  async function slideHoldingShift () {
+    const [x, y] = await cellCentre(p, 4, 4)
+    await p.mouse.move(x, y)
+    await p.mouse.down()
+    await p.keyboard.down('Shift')
+    await p.mouse.move(x + SLIDE, y, { steps: 2 })
+  }
+
   for (const [name, { cell, at, cycle, slide: way }] of Object.entries(TARGETS)) {
     it(`${name}: clicks to the last shape, then a ${SLIDE} px slide erases it, and one undo brings it back`, async () => {
       await undoAll(p)
@@ -86,14 +95,28 @@ describe('a press that slides past SudokuPad\'s click distance steps the cycle a
 
   it('a slid press that a held Shift turns into another tool changes nothing', async () => {
     await undoAll(p)
-    const [x, y] = await cellCentre(p, 4, 4)
-    await p.mouse.move(x, y)
-    await p.mouse.down()
-    await p.keyboard.down('Shift')
-    await p.mouse.move(x + SLIDE, y, { steps: 2 })
+    await slideHoldingShift()
     await p.mouse.up()
     await p.keyboard.up('Shift')
     await nothing()
+  })
+
+  // The two releases are sent together and Playwright does not fix which lands first, so the test repeats to meet the order where Shift's keyup follows the mouseup within one task (#2114).
+  it('a slid press whose Shift and mouse button are let go together changes nothing', async () => {
+    for (let attempt = 0; attempt < 5; attempt++) {
+      await undoAll(p)
+      await slideHoldingShift()
+      await Promise.all([p.mouse.up(), p.keyboard.up('Shift')])
+      await nothing()
+    }
+  })
+
+  it('a slid press whose Shift is let go before the mouse button places the first shape', async () => {
+    await undoAll(p)
+    await slideHoldingShift()
+    await p.keyboard.up('Shift')
+    await p.mouse.up()
+    assert.deepEqual(await stable(() => extras.shown(p, [4, 4])), { held: ['5'], drawn: 1 })
   })
 
   it('with the corner boxes unticked, a line along one cell side draws the line and no edge mark', async () => {
