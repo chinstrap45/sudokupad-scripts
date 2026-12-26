@@ -137,7 +137,8 @@ entry of the scripts' section, "ChinStrap's Puzzle Megapack", and Tampermonkey's
 Megapack's header grants; where it is missing nothing is added) open a dialog (`src/puzzle-megapack/dialog.js`, on
 `showSettingsDialog`) with an "All scripts" switch and a switch for every part, the parts for other sites too, each with a one-line summary
 (`summary` in `PARTS`, `sites.js`); a change takes effect after a reload. "All scripts" is no setting: Save stores the parts' own switches only.
-On Logic Masters and Penpa+ the item opens the same rows in a dialog of the page's own (`plain-dialog.js`), saved to the same storage.
+On Logic Masters and Penpa+, and on SudokuPad while another of its dialogs is open (Start Puzzle, on every load: SudokuPad shows no second one), the item
+opens the same rows in a dialog of the Megapack's own (`plain-dialog.js`), saved to the same storage. Chosen again with the switches open, it leaves them as they are.
 A part that throws while it starts is logged and the others still start.
 
 Copy and Paste in the SudokuPad dialog (`transfer.js`, #2131) carry the switches (`megapack_switches`, every part true or false) and the scripts' own
@@ -179,7 +180,7 @@ forms meet on the page:
   `src/puzzle-megapack/sites.js`), or on Logic Masters more of its controls (`#lm-list-tools`; for Logic Masters Puzzle Preview,
   any `.puzzle-preview` while its part is held back, since the Megapack's own cannot be told from the copy's). The parts found
   are kept in Tampermonkey's storage (`megapack-old-copies`) and held back on later loads, until a look finds the copy gone or a
-  sign of the same script updated. Puzzle History on Logic Masters has no look.
+  sign of the same script updated. The part of a copy that is gone starts right after that look, so the first load without the copy has the script, about a second late. Puzzle History on Logic Masters has no look.
 - One bar on SudokuPad (`.megapack-copies-bar`) names the parts that are on and have a copy, running or idle, or an older one
   found.
 

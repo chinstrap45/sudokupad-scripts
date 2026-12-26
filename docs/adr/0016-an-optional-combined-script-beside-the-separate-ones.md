@@ -24,8 +24,8 @@ separate copies running on it, so the Megapack looks again on the first visit to
 looked for, and two copies of it do the same thing, so its part gets no look: it starts off.
 
 **Where the switches are** (Chris, 2026-12-25, #2125, #2131): in one list, opened from the button in SudokuPad's settings and from a Tampermonkey menu item, "Choose scripts",
-on SudokuPad, Logic Masters and Penpa+ (the Megapack's header alone asks for `GM_registerMenuCommand`; no separate script does). On Logic Masters and Penpa+ the list is a dialog of the
-page's own, saved to the same storage. Each switch has a one-line summary, kept in `src/puzzle-megapack/sites.js` beside the part's name, and "All scripts" above them turns every
+on SudokuPad, Logic Masters and Penpa+ (the Megapack's header alone asks for `GM_registerMenuCommand`; no separate script does). On Logic Masters and Penpa+, and on SudokuPad
+while another dialog is open there, the list is a dialog of the Megapack's own, saved to the same storage. Each switch has a one-line summary, kept in `src/puzzle-megapack/sites.js` beside the part's name, and "All scripts" above them turns every
 script on or off (it is no setting: Save stores the scripts' own switches only, so a script added later keeps its own default). Copy and Paste in SudokuPad's dialog move the switches and
 every script's settings to another browser (`src/puzzle-megapack/transfer.js`): the scripts' own copies side by side, each value through its script's reader. What stays behind is
 named in the dialog: Logic Masters List Tools' lists (Logic Masters' own storage, which SudokuPad's page cannot read), Puzzle History, notes and the error log.

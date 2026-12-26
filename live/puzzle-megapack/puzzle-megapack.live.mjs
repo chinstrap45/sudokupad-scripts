@@ -3,9 +3,9 @@ import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { pickTool } from '../board.mjs'
 import { closeRouted } from '../cache.mjs'
-import { captureConsoleErrors, PICTURE_CONTEXT } from '../page.mjs'
+import { captureConsoleErrors, openPage, PICTURE_CONTEXT, START, startPuzzle } from '../page.mjs'
 import { SCRIPTS, seedAutoColorCellsOn } from '../scripts.mjs'
-import { addPage, GM_PREFIX, MEGAPACK, openFresh, openWith, publishedSource, reloadWith, scriptSource, useBrowser, withGmStorage } from '../session.mjs'
+import { addPage, GM_PREFIX, installAtIdle, MEGAPACK, openFresh, openWith, publishedSource, reloadWith, scriptSource, useBrowser, withGmStorage } from '../session.mjs'
 import { IDLE_ATTRIBUTE, NOTE_KEY, PARTS_ATTRIBUTE, RUNNING_ATTRIBUTE } from '../../lib/separate-copy.js'
 import { LOCAL_DATA_KEY as DARK_PAGE_COLOR_KEY } from '../../src/dark-page/page-color.js'
 import { OLD_COPIES_KEY } from '../../src/puzzle-megapack/copies.js'
@@ -204,6 +204,59 @@ describe('the Puzzle Megapack on SudokuPad', () => {
         assert.deepEqual(errors, [])
       }, withoutMenu)
     })
+
+    // SudokuPad shows no second dialog while one is open, as its Start Puzzle dialog is on every load (#2165).
+    it('"Choose scripts" opens the switches over SudokuPad\'s Start Puzzle dialog, by mouse and by keys, and Save there is kept', async () => {
+      const { context, p, errors } = await openPage(browser(), { seed: async (p, errors) => { await seedSwitches(['dark-page'])(p, errors); await installAtIdle(p, [MEGAPACK]) } })
+      const box = p.locator(PLAIN_DIALOG)
+      const redirect = box.locator('input[data-part="penpa-redirect"]')
+      const start = p.locator('.dialog').getByRole('button', { name: START })
+      try {
+        await startPuzzle(p, {
+          beforeStart: async () => {
+            await p.waitForFunction((label) => /** @type {any} */ (window).__gmMenu?.[label] !== undefined, MENU_LABEL)
+            await pressMenu(p)
+            await redirect.check()
+            await box.getByRole('button', { name: 'Save' }).click()
+            assert.deepEqual(await savedSwitches(p), { 'dark-page': true, 'penpa-redirect': true })
+            // SudokuPad takes a Space, an Enter or an Escape on the page as a press of Start Puzzle.
+            await pressMenu(p)
+            await redirect.focus()
+            for (const checked of [false, true]) {
+              await p.keyboard.press('Space')
+              assert.equal(await redirect.isChecked(), checked)
+            }
+            await p.keyboard.press('Escape')
+            assert.equal(await box.count(), 0)
+            await pressMenu(p)
+            await redirect.uncheck()
+            await box.getByRole('button', { name: 'Save' }).press('Enter')
+            assert.equal(await box.count(), 0)
+            assert.deepEqual(await savedSwitches(p), { 'dark-page': true })
+            assert.equal(await start.isVisible(), true, 'no key started the puzzle')
+          }
+        })
+        await pressMenu(p)
+        await p.locator(`.dialog ${DIALOG}`).waitFor({ state: 'visible' })
+        assert.equal(await p.locator(`${DIALOG} input[data-part="penpa-redirect"]`).isChecked(), false)
+        assert.deepEqual(errors, [])
+      } finally {
+        await closeRouted(context)
+        await context.close()
+      }
+    })
+
+    it('"Choose scripts" chosen again with the switches open leaves them as ticked, and Save writes what they show (#2165)', () => withPage(['dark-page'], async (p) => {
+      await pressMenu(p)
+      await p.locator(`${DIALOG} input[data-part="penpa-redirect"]`).check()
+      await pressMenu(p)
+      assert.equal(await p.locator(`${DIALOG} input[data-part="penpa-redirect"]`).isChecked(), true, 'the tick stays')
+      await p.locator(`${DIALOG} input[data-part="ui-tweaks"]`).check()
+      await dialogButton(p, 'Save').click()
+      assert.deepEqual(await savedSwitches(p), { 'dark-page': true, 'penpa-redirect': true, 'ui-tweaks': true })
+      await pressMenu(p)
+      await p.locator(DIALOG).waitFor({ state: 'visible' })
+    }))
 
     it('Save keeps the switches, Cancel changes nothing, and the part that was switched on starts after a reload', () => withPage(null, async (p) => {
       await openScriptDialog(p, MEGAPACK_NAME, DIALOG)
@@ -414,7 +467,7 @@ describe('a script installed both ways runs once, and the Megapack wins', () => 
   describe('a copy older than the check', () => {
     const old = OLD('dark-page.user.js')
     for (const [name, order] of [['the Megapack first', [MEGAPACK, old]], ['the copy first', [old, MEGAPACK]]]) {
-      it(`keeps running, and the Megapack's part stays off on every load until the copy is gone, ${name}`, () => inLoads([
+      it(`keeps running, and the Megapack's part stays off until the first load without the copy, ${name}`, () => inLoads([
         { scripts: order, switches: ['dark-page'] },
         { scripts: order, switches: ['dark-page'] },
         { scripts: [MEGAPACK], switches: ['dark-page'] },
@@ -432,9 +485,11 @@ describe('a script installed both ways runs once, and the Megapack wins', () => 
           assert.equal(await darkEntries(p), 1, 'the older copy runs alone')
           assert.deepEqual((await whoRuns(p)).megapack, [], 'the Megapack held its part back')
         } else if (index === 2) {
-          // The copy is gone, and the look at this load finds it so; the part is still held back by what the last load saved.
-          await p.waitForFunction((key) => JSON.parse(window.localStorage.getItem(key)).length === 0, GM_PREFIX + OLD_COPIES_KEY, { timeout: SETTLE_WAIT_MS * 2 })
-          assert.equal(await p.locator(DARK_PAGE.style).count(), 0)
+          // The copy is gone: the look at this load finds it so and starts the part that what the last load saved had held back (#2165).
+          await p.locator(DARK_PAGE.style).first().waitFor({ state: 'attached', timeout: SETTLE_WAIT_MS * 2 })
+          assert.deepEqual((await whoRuns(p)).megapack, ['dark-page'])
+          assert.deepEqual(await storedOld(p), [])
+          assert.equal(await darkEntries(p), 1, 'the part started once')
         } else {
           await p.locator(DARK_PAGE.style).first().waitFor({ state: 'attached' })
           assert.deepEqual((await whoRuns(p)).megapack, ['dark-page'])
@@ -451,7 +506,10 @@ describe('a script installed both ways runs once, and the Megapack wins', () => 
     ], async (p, index) => {
       await p.locator(DARK_PAGE.style).first().waitFor({ state: 'attached' })
       if (index < 2) await p.locator(MEGAPACK_BAR).waitFor({ state: 'visible', timeout: SETTLE_WAIT_MS * 2 })
-      if (index === 2) await p.waitForFunction((key) => JSON.parse(window.localStorage.getItem(key)).length === 0, GM_PREFIX + OLD_COPIES_KEY, { timeout: SETTLE_WAIT_MS * 2 })
+      if (index === 2) {
+        await p.waitForFunction((key) => JSON.parse(window.localStorage.getItem(key)).length === 0, GM_PREFIX + OLD_COPIES_KEY, { timeout: SETTLE_WAIT_MS * 2 })
+        assert.deepEqual(await whoRuns(p), { megapack: [], copy: ['dark-page'], idle: [] }, 'the updated copy started, so the part does not')
+      }
       if (index === 3) assert.deepEqual((await whoRuns(p)).idle, ['dark-page'])
     }))
   })
@@ -610,16 +668,21 @@ describe('a Logic Masters script installed both ways runs once, and the Megapack
     }
   }
 
-  it('a Logic Masters List Tools copy older than the check keeps running, and the Megapack\'s part is held back from the next load', () => loadsOnPortal([
+  it('a Logic Masters List Tools copy older than the check keeps running, and the Megapack\'s part is held back from the next load until the first one without the copy', () => loadsOnPortal([
     { scripts: [MEGAPACK, OLD('logic-masters-list-tools.user.js')], switches: ['logic-masters-list-tools'] },
-    { scripts: [MEGAPACK, OLD('logic-masters-list-tools.user.js')], switches: ['logic-masters-list-tools'] }
+    { scripts: [MEGAPACK, OLD('logic-masters-list-tools.user.js')], switches: ['logic-masters-list-tools'] },
+    { scripts: [MEGAPACK], switches: ['logic-masters-list-tools'] }
   ], async (p, index) => {
     await p.waitForFunction((name) => document.documentElement.hasAttribute(name), PARTS_ATTRIBUTE)
     if (index === 0) {
       assert.equal(await p.locator('#lm-list-tools').count(), 2, 'both ran on the first load')
       await p.waitForFunction((key) => window.localStorage.getItem(key) !== null, GM_PREFIX + OLD_COPIES_KEY, { timeout: SETTLE_WAIT_MS * 2 })
-    } else {
+    } else if (index === 1) {
       assert.deepEqual((await whoRuns(p)).megapack, [])
+      assert.equal(await p.locator('#lm-list-tools').count(), 1)
+    } else {
+      await p.locator('#lm-list-tools').waitFor({ state: 'attached', timeout: SETTLE_WAIT_MS * 2 })
+      assert.deepEqual((await whoRuns(p)).megapack, ['logic-masters-list-tools'])
       assert.equal(await p.locator('#lm-list-tools').count(), 1)
     }
   }))

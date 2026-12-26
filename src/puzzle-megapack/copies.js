@@ -1,5 +1,5 @@
 // Separate copies of the Megapack's parts. A copy new enough to have the check says so on the page (`lib/separate-copy.js`); an older one is found by what it adds to the page,
-// and its part is held back from the next load on, until the copy is gone or updated. A copy found by what it adds to the page can only be seen after it has started, so on the load that finds it the copy and the part both run once.
+// and its part is held back from the next load on, until a look finds the copy gone or updated. A copy found by what it adds to the page can only be seen after it has started, so on the load that finds it the copy and the part both run once.
 
 export const OLD_COPIES_KEY = 'megapack-old-copies'
 
