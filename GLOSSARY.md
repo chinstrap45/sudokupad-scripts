@@ -70,6 +70,7 @@ Behavior: `docs/shared.md`. The harness words: `live/README.md`.
   pen color button.
 - **unreadable value** — a saved value its script's reader refuses, as a later version's shape would be after a downgrade. It is
   kept under a copy of its key before any save can write over it.
+- **waiting write** — a write Puzzle History's own size limit did not take, kept to be tried again at its next copy.
 - **welcome bar** — the bar at the bottom of the page by which UI Tweaks, Auto Rules Resizer and Puzzle History say they are on after
   install, until it is answered. Its button opens the script's options, or for Puzzle History its list. Not the **notice bar**, which
   reports a fault.
