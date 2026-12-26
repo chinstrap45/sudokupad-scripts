@@ -6,11 +6,9 @@ const fs = require('node:fs')
 const { spawnSync } = require('node:child_process')
 const path = require('node:path')
 const esbuild = require('esbuild')
-const { VERSION_LINE, compareVersions } = require('./userscript-header.js')
+const { VERSION_LINE, compareVersions, reversion } = require('./userscript-header.js')
 const { SOURCE_FOLDERS, COMBINED_SCRIPTS, entryIn, versionConstant } = require('./script-registry.js')
 
-// The constant holding the script's version in its entry file, and the line esbuild builds from it: `VERSION`, or the Megapack's own `MEGAPACK_VERSION`, since its bundle holds a VERSION for each part.
-const constVersion = (name) => new RegExp(`^(const ${name} = ')(\\d+)\\.(\\d+)\\.(\\d+)(')$`, 'm')
 // Held in a variable of the function around the bundle so nothing reaches the page, and handed to `module.exports` when there is one (test/build.test.js compares them with the entry file's).
 const EXPORTS = '__exports'
 const RUN = 'npm run build'
@@ -63,9 +61,11 @@ async function build (file, root = __dirname) {
   return { file, changed: built !== committed }
 }
 
-// The file as `ref` holds it, or null when it has none there (a new script).
+// The file as `ref` holds it, or null when it has none there (a new script). A ref that is not in the checkout stops the run: it would read as every script new.
 function fileAt (ref, file, root) {
-  const shown = spawnSync('git', ['show', `${ref}:${file}`], { cwd: root, encoding: 'utf8', maxBuffer: 1 << 28 })
+  const git = (/** @type {string[]} */ ...args) => spawnSync('git', args, { cwd: root, encoding: 'utf8', maxBuffer: 1 << 28 })
+  if (git('rev-parse', '--verify', '--quiet', `${ref}^{commit}`).status !== 0) throw new Error(`${ref} is not in this checkout; fetch it`)
+  const shown = git('show', `${ref}:${file}`)
   return shown.status === 0 ? shown.stdout : null
 }
 
@@ -85,10 +85,8 @@ async function release (file, root = __dirname, ref = 'origin/main') {
   if (released === null || withoutVersions(built, name) === withoutVersions(released, name) || compareVersions(versionOf(built), versionOf(released)) > 0) return { file, raised: null }
   const [major, minor, patch] = versionOf(released).split('.').map(Number)
   const raised = `${major}.${minor}.${patch + 1}`
-  /** @type {[string, RegExp][]} */
-  const versioned = [[path.join(root, folder, 'header.txt'), VERSION_LINE], [path.join(root, entryIn(folder)), constVersion(name)]]
-  for (const [source, pattern] of versioned) {
-    fs.writeFileSync(source, fs.readFileSync(source, 'utf8').replace(pattern, (_, head, _a, _b, _c, tail) => `${head}${raised}${tail}`))
+  for (const source of [path.join(root, folder, 'header.txt'), path.join(root, entryIn(folder))]) {
+    fs.writeFileSync(source, reversion(fs.readFileSync(source, 'utf8'), name, () => raised))
   }
   await build(file, root)
   return { file, raised }

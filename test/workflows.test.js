@@ -6,7 +6,7 @@ const os = require('node:os')
 const path = require('node:path')
 const { spawnSync } = require('node:child_process')
 const { scriptFiles } = require('../script-registry.js')
-const { throwawayRepo } = require('./throwaway-repo.js')
+const { throwawayRepo, commitAll } = require('./throwaway-repo.js')
 
 const ROOT = path.join(__dirname, '..')
 const SCRIPT = path.join(ROOT, '.github', 'actions', 'file-issue-once', 'file-issue-once.sh')
@@ -380,7 +380,7 @@ describe('pages.yml (#1531)', () => {
     fs.mkdirSync(path.join(dir, 'dev', 'lib'))
     for (const file of ['build-site.js', 'site-pages.js', 'script-registry.js', 'userscript-header.js', 'lib/basics.js', 'lib/package.json']) fs.copyFileSync(path.join(ROOT, file), path.join(dir, 'dev', file))
     // The builder counts commits, so dev is a repository.
-    for (const args of [['init', '-q'], ['add', '-A'], ['-c', 'user.email=t@example.test', '-c', 'user.name=t', 'commit', '-qm', 'dev']]) spawnSync('git', args, { cwd: path.join(dir, 'dev') })
+    commitAll(path.join(dir, 'dev'), 'dev')
     const r = spawnSync('bash', ['-e', '-c', command], { cwd: dir, encoding: 'utf8' })
     assert.equal(r.status, 0, r.stderr)
     const out = /path: (\S+)/.exec(stepWith(yml, 'actions/upload-pages-artifact@'))[1]

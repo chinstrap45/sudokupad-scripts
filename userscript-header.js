@@ -24,4 +24,20 @@ function compareVersions (a, b) {
   return 0
 }
 
-module.exports = { headerField, headerVersion, VERSION_LINE, compareVersions }
+/**
+ * The text with its `// @version` line and its `<name> = '<X.Y.Z>'` constant (each when it has one) set to what `next(major, minor, patch)` returns:
+ * the one writer of a version, for the release and for a dev copy's number. Throws when more than one line holds the constant.
+ * @param {string} text
+ * @param {string} name the constant's name
+ * @param {(major: number, minor: number, patch: number) => string} next
+ */
+function reversion (text, name, next) {
+  const constant = () => new RegExp(`^([ \\t]*(?:const|var) ${name} = (['"]))(\\d+\\.\\d+\\.\\d+)(\\2;?[ \\t]*)$`, 'gm')
+  const held = [...text.matchAll(constant())].length
+  if (held > 1) throw new Error(`${held} ${name} lines, not 1`)
+  return text
+    .replace(VERSION_LINE, (_, head, major, minor, patch, tail) => `${head}${next(Number(major), Number(minor), Number(patch))}${tail}`)
+    .replace(constant(), (_, head, _quote, version, tail) => `${head}${next(...(/** @type {[number, number, number]} */ (version.split('.').map(Number))))}${tail}`)
+}
+
+module.exports = { headerField, headerVersion, VERSION_LINE, compareVersions, reversion }

@@ -9,6 +9,7 @@ const path = require('node:path')
 const { publishedScriptFiles, partFiles, scriptFiles, scriptName, DEV_SCRIPTS } = require('../script-registry.js')
 const { TAG_LENGTH } = require('../site-pages.js')
 const { compareVersions, headerVersion } = require('../userscript-header.js')
+const { commitAll } = require('./throwaway-repo.js')
 const { redirectOf } = require('./redirect-of.js')
 
 const ROOT = path.join(__dirname, '..')
@@ -87,13 +88,6 @@ const picturesOf = (label) => Object.fromEntries(PICTURES.map((name) => [`docs/$
 const builtName = (bytes, name) => `img/${execFileSync('git', ['hash-object', '--stdin'], { input: bytes, encoding: 'utf8' }).slice(0, TAG_LENGTH)}-${name}.png`
 const builtPage = (label, title, body, scripts) => page(title, body, scripts)
   .replace('../docs/card.png', PROD_PAGES + (label === 'dev' ? 'dev/' : '') + builtName(`${label} card`, 'card'))
-
-const git = (dir, ...args) => execFileSync('git', ['-c', 'user.email=t@example.test', '-c', 'user.name=t', ...args], { cwd: dir, encoding: 'utf8', stdio: 'pipe' })
-const commitAll = (dir, message) => {
-  if (!fs.existsSync(path.join(dir, '.git'))) git(dir, 'init', '-q')
-  git(dir, 'add', '-A')
-  git(dir, 'commit', '-q', '--allow-empty', '-m', message)
-}
 
 const checkout = (t, label, extra = {}) => {
   const dir = tempDir(t)

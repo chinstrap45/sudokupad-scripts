@@ -46,7 +46,7 @@ one file (the **A script built from `src/`** bullet), and shared code lives in `
   keeps each start and runs the parts that are switched on (`src/puzzle-megapack/switches.js`, a part with no saved switch is
   off) and whose sites match the page (`src/puzzle-megapack/sites.js`; add a new script there, or `test/puzzle-megapack.test.js`
   fails). Its version constant is `MEGAPACK_VERSION` (and `MEGAPACK_NAME` is the one `build-site.js` gives " (dev)"), and `npm
-  run build` builds it last, so a part's raised version changes it. `scriptFiles()` leaves it out; `partFiles()` is every script it
+  run build` builds it last, since it holds every other script's output. `scriptFiles()` leaves it out; `partFiles()` is every script it
   holds. The site offers it: "Install all" in every page's menu and a large Install button on the homepage
   (`docs/agents/site.md`). `live/puzzle-megapack/` and `live/tampermonkey/megapack.tampermonkey.mjs` test it.
 - **Shared code**: `lib/*.test.js` tests each module. After editing `lib/<name>.js`, run `npm run build`, which rebuilds each script that imports it;

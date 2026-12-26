@@ -61,7 +61,7 @@ describe('versionProblems', () => {
 })
 
 describe('this checkout against the released main', () => {
-  it('raises the @version of every *.user.js it changed', (t) => {
+  it('has a @version above the released main\'s for every *.user.js that differs from it', (t) => {
     const ref = process.env.VERSION_BASE_REF
     if (!ref) return t.skip('VERSION_BASE_REF is not set: only a push to main checks it')
     const tracked = new Set(spawnSync('git', ['ls-files', '*.user.js'], { cwd: ROOT, encoding: 'utf8' }).stdout.split('\n').filter(Boolean))
