@@ -24,7 +24,7 @@ test('each helper shared by several suites has one home', () => {
   const only = (home, names, under = '') => {
     for (const name of names) assert.deepEqual(declarersOf(name).filter((file) => file.startsWith(under) && !file.endsWith('.test.mjs')), [home], name)
   }
-  only('live/pixels.mjs', ['decode'])
+  only('live/pixels.mjs', ['decode', 'pixelsDiffering'])
   only('live/board.mjs', ['enter', 'markMode'])
   only('live/input.mjs', ['menuPrevented'])
   only('live/session.mjs', ['missingBefore'])
@@ -38,6 +38,10 @@ test('each helper shared by several suites has one home', () => {
 
 test('a screenshot is read back as pixels in live/pixels.mjs alone, and one probe finds the text at the top of the rules pane', () => {
   assert.deepEqual(liveFiles.filter((file) => read(file).includes('getImageData(')), ['live/pixels.mjs'])
+  // One reader, and it runs in Node: no page decodes a picture (createImageBitmap), and the PNG's inflating is in one file (#2180).
+  const outsideTests = liveFiles.filter((file) => !file.endsWith('.test.mjs'))
+  assert.deepEqual(outsideTests.filter((file) => read(file).includes('createImageBitmap')), [])
+  assert.deepEqual(outsideTests.filter((file) => read(file).includes('inflateSync')), ['live/pixels.mjs'])
   assert.deepEqual(liveFiles.flatMap((file) => read(file).match(/caretPositionFromPoint\(/g)?.map(() => file) ?? []), ['live/auto-rules-resizer/auto-rules-resizer.live.mjs'])
 })
 

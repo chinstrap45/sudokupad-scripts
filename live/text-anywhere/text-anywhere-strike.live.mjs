@@ -21,7 +21,7 @@ describe('Text Anywhere\'s struck text under the halo', { concurrency: false }, 
 
   const reload = () => textAnywhere.reloadOnTextAnywhere(p)
   const greenIn = async (clip) => {
-    const { width, data } = await decode(p, await p.screenshot({ clip }))
+    const { width, data } = decode(await p.screenshot({ clip }))
     const flags = []
     for (let i = 0; i < data.length; i += 4) flags.push(data[i + 1] - data[i] > GREEN_LEAD && data[i + 1] - data[i + 2] > GREEN_LEAD)
     return { width, flags }

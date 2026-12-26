@@ -19,17 +19,29 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # One job a browser, each its own run, so one browser failing to start does not stop the other (fail-fast: false). The issue titles name the browser and are dedupe keys: keep them as they are.
   watch:
+    name: watch (${{ matrix.name }})
     runs-on: ubuntu-latest
     timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { browser: chromium, name: Chrome, firefox: false, install: 'the Chromium install', outage: "raw.githubusercontent.com or Google's CRX endpoint" }
+          - { browser: firefox, name: Firefox, firefox: true, install: 'a browser install', outage: 'raw.githubusercontent.com or addons.mozilla.org' }
+    env:
+      LIVE_BROWSER: ${{ matrix.browser }}
     steps:
       # dev, where work lands: a regression shows before it is promoted to main.
       - uses: actions/checkout@v6
         with:
           ref: dev
+      # Firefox replays a recording Chromium makes, hence both installs.
       - uses: ./.github/actions/setup-repo
         with:
           playwright: true
+          firefox: ${{ matrix.firefox }}
       # The recording is SudokuPad's own code: made again every run and kept nowhere (not the repo, an artifact or the Actions cache).
       - id: watch
         run: npm run watch:live
@@ -40,8 +52,8 @@ jobs:
         if: ${{ failure() && steps.watch.outcome == 'skipped' }}
         uses: ./.github/actions/file-issue-once
         with:
-          title: 'Watch did not run in Chrome: the live suite could not be checked'
-          body: "A step before `npm run watch:live` failed (npm ci or the Chromium install), so the live suite was not checked. See ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}."
+          title: 'Watch did not run in ${{ matrix.name }}: the live suite could not be checked'
+          body: "A step before `npm run watch:live` failed (npm ci or ${{ matrix.install }}), so the live suite was not checked. See ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}."
       # Fetches the current Tampermonkey each night, so a new one shows within a day. Runs after a red watch, not after one that never ran
       # (live/README.md § The Tampermonkey test).
       - id: tampermonkey
@@ -54,42 +66,5 @@ jobs:
         if: ${{ failure() && steps.tampermonkey.outcome == 'failure' }}
         uses: ./.github/actions/file-issue-once
         with:
-          title: 'Tampermonkey test fails in Chrome: a script does not install or run in real Tampermonkey'
-          body: "`npm run test:tampermonkey` failed in the nightly watch. A new Tampermonkey, or an outage at tampermonkey.net, raw.githubusercontent.com or Google's CRX endpoint, fails it too. So does a failed fetch of origin/main, which the step runs before the test. See ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}."
-
-  # The same suite and Tampermonkey test in Playwright's Firefox, as its own job so one browser failing to start does not stop the other.
-  watch-firefox:
-    runs-on: ubuntu-latest
-    timeout-minutes: 120
-    env:
-      LIVE_BROWSER: firefox
-    steps:
-      - uses: actions/checkout@v6
-        with:
-          ref: dev
-      - uses: ./.github/actions/setup-repo
-        with:
-          playwright: true
-          firefox: true
-      # Firefox replays a recording Chromium makes, hence both installs.
-      - id: watch
-        run: npm run watch:live
-        env:
-          GH_TOKEN: ${{ github.token }}
-      - name: File the did-not-run issue
-        if: ${{ failure() && steps.watch.outcome == 'skipped' }}
-        uses: ./.github/actions/file-issue-once
-        with:
-          title: 'Watch did not run in Firefox: the live suite could not be checked'
-          body: "A step before `npm run watch:live` failed (npm ci or a browser install), so the live suite was not checked. See ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}."
-      - id: tampermonkey
-        run: |
-          git fetch --no-tags --depth=1 origin main:refs/remotes/origin/main
-          npm run test:tampermonkey
-        if: ${{ !cancelled() && steps.watch.outcome != 'skipped' }}
-      - name: File the Tampermonkey issue
-        if: ${{ failure() && steps.tampermonkey.outcome == 'failure' }}
-        uses: ./.github/actions/file-issue-once
-        with:
-          title: 'Tampermonkey test fails in Firefox: a script does not install or run in real Tampermonkey'
-          body: "`npm run test:tampermonkey` failed in the nightly watch. A new Tampermonkey, or an outage at tampermonkey.net, raw.githubusercontent.com or addons.mozilla.org, fails it too. So does a failed fetch of origin/main, which the step runs before the test. See ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}."
+          title: 'Tampermonkey test fails in ${{ matrix.name }}: a script does not install or run in real Tampermonkey'
+          body: "`npm run test:tampermonkey` failed in the nightly watch. A new Tampermonkey, or an outage at tampermonkey.net, ${{ matrix.outage }}, fails it too. So does a failed fetch of origin/main, which the step runs before the test. See ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}."

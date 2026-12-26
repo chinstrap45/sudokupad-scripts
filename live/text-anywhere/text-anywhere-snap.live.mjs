@@ -1,6 +1,6 @@
 import { after, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
+import { SETTLE_SLACK_MS } from '../../src/text-anywhere/drag.js'
 import { createRequire } from 'node:module'
 import * as textAnywhere from './text-anywhere-fixtures.mjs'
 import { useBrowser } from '../session.mjs'
@@ -18,7 +18,6 @@ const RIGHT_LINE = 9
 const NEAR_PX = 0.6
 const CLEAR_PX = SNAP_PX + 2
 const OUTLINE_ON_GUIDE_PX = 0.25
-const SETTLE_SLACK_MS = Number(/(?:const|var) SETTLE_SLACK_MS = (\d+)/.exec(readFileSync(new URL('../../text-anywhere.user.js', import.meta.url), 'utf8'))[1])
 // A "nothing happened" wait: a pointer that rests this long would have been pulled by now, were the note near enough a target.
 const NOTHING_HAPPENS_MS = 300
 // What an earlier version saved, planted as it wrote it.

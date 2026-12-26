@@ -5,7 +5,7 @@ import { pathToFileURL } from 'node:url'
 import { scriptFiles } from '../../script-registry.js'
 import { REPO, fileIssue, gh, issueTrailer, run, runUrlOf } from '../issues.mjs'
 import { FAMILIES } from './mutants.mjs'
-import { mutantTables } from './mutants-stats.mjs'
+import { mutantTables, VERDICTS } from './mutants-stats.mjs'
 import { PLANTS } from './plants.mjs'
 import { compareTable } from './plants-stats.mjs'
 
@@ -15,7 +15,7 @@ const MARKER = '<!-- fuzz-score -->'
 const BOT = 'github-actions[bot]'
 // "Below 30 of 60", read as a share so that adding a plant does not change what it asks.
 const PLANT_FLOOR = 0.5
-const COUNTS = () => ({ caught: 0, missed: 0, invisible: 0, unreachable: 0, 'load-error': 0, 'timed-out': 0 })
+const COUNTS = () => /** @type {Counts} */ (Object.fromEntries(VERDICTS.map((verdict) => [verdict, 0])))
 
 /** @typedef {{ caught: number, missed: number, invisible: number, unreachable: number, 'load-error': number, 'timed-out': number }} Counts */
 /** @typedef {{ scripts: Record<string, Record<string, Counts>>, plants: { caught: number, hunts: number } }} Score */

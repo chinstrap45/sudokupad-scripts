@@ -1,7 +1,7 @@
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { deflateSync } from 'node:zlib'
-import { decodePng, pixelsDiffering } from './png.mjs'
+import { decode, pixelsDiffering } from './pixels.mjs'
 
 // A PNG of RGB pixels written by hand, each row filtered with `filter` (0 to 4 as the spec numbers them) over the bytes of `rows`.
 const png = (rows, filter = 0) => {
@@ -36,39 +36,47 @@ const png = (rows, filter = 0) => {
 
 const rows = [[10, 20, 30, 200, 100, 0], [11, 25, 33, 190, 120, 5]]
 
-describe('decodePng', () => {
+describe('decode', () => {
   for (const filter of [0, 1, 2, 3, 4]) {
     it(`reads rows filtered with type ${filter}`, () => {
-      const { width, height, pixels } = decodePng(png(rows, filter))
-      assert.deepEqual([width, height, [...pixels]], [2, 2, rows.flat()])
+      const { width, height, data } = decode(png(rows, filter))
+      assert.deepEqual([width, height, [...data]], [2, 2, [10, 20, 30, 255, 200, 100, 0, 255, 11, 25, 33, 255, 190, 120, 5, 255]])
     })
   }
 
   // The left pixel (0) and the one above (200) lie on either side of the one above and to the left (100): Paeth takes the third, a different branch from each other case.
   it('reads a Paeth row whose nearest neighbour is the pixel above and to the left', () => {
     const edge = [[100, 100, 100, 200, 200, 200], [0, 0, 0, 90, 150, 30]]
-    assert.deepEqual([...decodePng(png(edge, 4)).pixels], edge.flat())
+    assert.deepEqual([...decode(png(edge, 4)).data], [100, 100, 100, 255, 200, 200, 200, 255, 0, 0, 0, 255, 90, 150, 30, 255])
   })
 
   it('refuses what is not a PNG', () => {
-    assert.throws(() => decodePng(Buffer.from('nope, not a png')), /not a PNG/)
+    assert.throws(() => decode(Buffer.from('nope, not a png')), /not a PNG/)
   })
 })
 
 describe('pixelsDiffering', () => {
   const other = (bump) => png([[10, 20, 30, 200 + bump, 100, 0], rows[1]])
 
+  it('counts a pixel of the brightness a step apart only by light', () => {
+    // (200,100,0) against (200,100,30): the blue channel moves 30, the brightness 3.3.
+    const a = decode(png([[200, 100, 0]]))
+    const b = decode(png([[200, 100, 30]]))
+    assert.equal(pixelsDiffering(a, b, 10), 1)
+    assert.equal(pixelsDiffering(a, b, 10, true), 0)
+  })
+
   it('counts no pixel for a picture against itself', () => {
-    assert.equal(pixelsDiffering(png(rows), png(rows)), 0)
+    assert.equal(pixelsDiffering(decode(png(rows)), decode(png(rows))), 0)
   })
 
   it('lets a step of 1 pass when allowed 1, and counts a step of 2', () => {
-    assert.equal(pixelsDiffering(png(rows), other(1), 1), 0)
-    assert.equal(pixelsDiffering(png(rows), other(1)), 1)
-    assert.equal(pixelsDiffering(png(rows), other(2), 1), 1)
+    assert.equal(pixelsDiffering(decode(png(rows)), decode(other(1)), 1), 0)
+    assert.equal(pixelsDiffering(decode(png(rows)), decode(other(1))), 1)
+    assert.equal(pixelsDiffering(decode(png(rows)), decode(other(2)), 1), 1)
   })
 
-  it('counts every pixel of a picture of another size', () => {
-    assert.equal(pixelsDiffering(png(rows), png([rows[0]]), 1), 4)
+  it('counts a picture of another size as differing everywhere', () => {
+    assert.equal(pixelsDiffering(decode(png(rows)), decode(png([rows[0]])), 1), Infinity)
   })
 })

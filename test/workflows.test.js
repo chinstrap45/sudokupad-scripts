@@ -12,9 +12,9 @@ const ROOT = path.join(__dirname, '..')
 const SCRIPT = path.join(ROOT, '.github', 'actions', 'file-issue-once', 'file-issue-once.sh')
 // Each workflow's filing steps, by title: a step swapped for something else must fail here.
 const WORKFLOWS = {
+  // One matrix job files both browsers' issues: its titles name the browser by `matrix.name`, and the watch.yml tests below expand them for Chrome and Firefox.
   'watch.yml': [
-    'Watch did not run in Chrome: the live suite could not be checked', 'Tampermonkey test fails in Chrome: a script does not install or run in real Tampermonkey',
-    'Watch did not run in Firefox: the live suite could not be checked', 'Tampermonkey test fails in Firefox: a script does not install or run in real Tampermonkey'
+    'Watch did not run in ${{ matrix.name }}: the live suite could not be checked', 'Tampermonkey test fails in ${{ matrix.name }}: a script does not install or run in real Tampermonkey' // eslint-disable-line no-template-curly-in-string
   ],
   'fuzz.yml': ['Fuzz did not run: the nightly fuzz could not be checked', 'Fuzz smoke run failed'],
   'fuzz-score.yml': ['Fuzz score did not run: no score was recorded']
@@ -173,9 +173,9 @@ describe('the setup action', () => {
     for (const key of keys) assert.ok(/\$\{\{ inputs\.firefox == 'true' && '-firefox' \|\| '' \}\}$/.test(key), key)
   })
 
-  it('only the Firefox job of the watch asks for Firefox, so the pull-request workflows install Chromium alone', () => {
+  it('only the watch asks for Firefox, and only for its Firefox entry, so the pull-request workflows install Chromium alone', () => {
     const asking = workflowFiles.flatMap((name) => jobs(read(name)).filter((j) => /^ +firefox: /m.test(j.block)).map((j) => `${name} ${j.name}`))
-    assert.deepEqual(asking, ['watch.yml watch-firefox'])
+    assert.deepEqual(asking, ['watch.yml watch'])
   })
 
   const USERS = [['ci.yml', 'unit', false], ['ci.yml', 'live', true], ['fuzz.yml', 'fuzz', true]]
@@ -399,47 +399,66 @@ describe('watch.yml (#1026)', () => {
     return found[0]
   }
 
-  it('runs one job for Chrome and one for Firefox, neither waiting on the other (#1795)', () => {
-    assert.deepEqual(all.map((j) => j.name), ['watch', 'watch-firefox'])
+  // The matrix entries, `include: - { browser: chromium, name: Chrome, ... }`, read off the file.
+  const entries = [...yml.matchAll(/^ +- \{ (browser: .*) \}$/gm)].map(([, line]) => Object.fromEntries([...line.matchAll(/(\w+): ('[^']*'|"[^"]*"|\w+)/g)].map(([, key, value]) => [key, value.replace(/^(['"])(.*)\1$/, '$2')])))
+  // A step of the watch job as one browser runs it: its `${{ matrix.* }}` filled in.
+  const asRun = (entry, text) => text.replace(/\$\{\{ matrix\.(\w+) \}\}/g, (_, key) => entry[key])
+
+  it('runs one job with a matrix of Chrome and Firefox, neither waiting on the other (#1795, #2180)', () => {
+    assert.deepEqual(all.map((j) => j.name), ['watch'])
+    assert.deepEqual(entries.map((e) => [e.browser, e.name, e.firefox]), [['chromium', 'Chrome', 'false'], ['firefox', 'Firefox', 'true']])
+    assert.match(job('watch'), /^ {4}strategy:\n {6}fail-fast: false\n {6}matrix:\n {8}include:\n/m)
+    assert.match(job('watch'), /^ {4}env:\n {6}LIVE_BROWSER: \$\{\{ matrix\.browser \}\}$/m)
     assert.doesNotMatch(yml, /^ +needs:/m)
-    assert.match(job('watch-firefox'), /^ {4}env:\n {6}LIVE_BROWSER: firefox$/m)
-    assert.doesNotMatch(job('watch'), /LIVE_BROWSER|firefox/)
   })
 
-  it('neither job repeats what the setup action does', () => {
+  it('neither browser repeats what the setup action does', () => {
     assert.doesNotMatch(yml, /^\s*(- )?(uses|run): .*(setup-node|npm ci|playwright install)/m)
   })
 
-  for (const [name, playwrightInputs] of [['watch', ['playwright']], ['watch-firefox', ['playwright', 'firefox']]]) {
-    describe(`the ${name} job`, () => {
-      it('sets up through the action after its checkout of dev (#1531), asking for its browsers, and repeats none of it', () => {
-        const setup = inJob(name, `uses: ${SETUP_ACTION}`)
-        for (const input of playwrightInputs) assert.match(setup, new RegExp(`^ +${input}: true$`, 'm'))
-        assert.match(inJob(name, 'actions/checkout@'), /ref: dev$/m)
-        const list = steps(job(name))
-        assert.ok(list.findIndex((s) => s.includes('actions/checkout@')) < list.findIndex((s) => s.includes(SETUP_ACTION)))
-      })
-
-      it('runs the full live suite through watch:live, which files the issue and exits 1 when the night is not green', () => {
-        assert.match(inJob(name, 'run: npm run watch:live'), /id: watch/)
-      })
-
-      // The Tampermonkey test asks git whether origin/main has a script RAW answers 404 for, and the checkout of dev brings no origin/main.
-      it('runs the Tampermonkey test unless the watch never ran, fetching origin/main before it, and files its issue', () => {
-        const step = inJob(name, 'npm run test:tampermonkey\n')
-        assert.match(step, /^ +git fetch --no-tags --depth=1 origin main:refs\/remotes\/origin\/main\n +npm run test:tampermonkey$/m)
-        assert.match(step, /if: \$\{\{ !cancelled\(\) && steps\.watch\.outcome != 'skipped' \}\}/)
-        assert.match(inJob(name, "title: 'Tampermonkey test fails"), /if: \$\{\{ failure\(\) && steps\.tampermonkey\.outcome == 'failure' \}\}/)
-        assert.match(inJob(name, "title: 'Watch did not run"), /if: \$\{\{ failure\(\) && steps\.watch\.outcome == 'skipped' \}\}/)
-      })
-    })
-  }
-
-  it('says in the Firefox Tampermonkey issue that an outage at addons.mozilla.org fails it too', () => {
-    assert.match(inJob('watch-firefox', "title: 'Tampermonkey test fails"), /addons\.mozilla\.org/)
+  it('sets up through the action after its checkout of dev (#1531), asking for Firefox only in the Firefox entry', () => {
+    const setup = inJob('watch', `uses: ${SETUP_ACTION}`)
+    assert.match(setup, /^ +playwright: true$/m)
+    assert.match(setup, /^ +firefox: \$\{\{ matrix\.firefox \}\}$/m)
+    assert.deepEqual(entries.map((e) => asRun(e, setup).includes('firefox: true')), [false, true])
+    assert.match(inJob('watch', 'actions/checkout@'), /ref: dev$/m)
+    const list = steps(job('watch'))
+    assert.ok(list.findIndex((s) => s.includes('actions/checkout@')) < list.findIndex((s) => s.includes(SETUP_ACTION)))
   })
 
-  it('runs no timing script in either job (#2119)', () => {
+  it('runs the full live suite through watch:live, which files the issue and exits 1 when the night is not green', () => {
+    assert.match(inJob('watch', 'run: npm run watch:live'), /id: watch/)
+  })
+
+  // The Tampermonkey test asks git whether origin/main has a script RAW answers 404 for, and the checkout of dev brings no origin/main.
+  it('runs the Tampermonkey test unless the watch never ran, fetching origin/main before it, and files its issue', () => {
+    const step = inJob('watch', 'npm run test:tampermonkey\n')
+    assert.match(step, /^ +git fetch --no-tags --depth=1 origin main:refs\/remotes\/origin\/main\n +npm run test:tampermonkey$/m)
+    assert.match(step, /if: \$\{\{ !cancelled\(\) && steps\.watch\.outcome != 'skipped' \}\}/)
+    assert.match(inJob('watch', "title: 'Tampermonkey test fails"), /if: \$\{\{ failure\(\) && steps\.tampermonkey\.outcome == 'failure' \}\}/)
+    assert.match(inJob('watch', "title: 'Watch did not run"), /if: \$\{\{ failure\(\) && steps\.watch\.outcome == 'skipped' \}\}/)
+  })
+
+  it('files each issue of each browser under the title the watch itself files, so the open-issue check matches (#1795)', async () => {
+    const { didNotRunIssue } = await import('../live/watch.mjs')
+    const titleOf = (step) => /title: '([^']+)'/.exec(step)[1]
+    const [didNotRun, tampermonkey] = [titleOf(inJob('watch', "title: 'Watch did not run")), titleOf(inJob('watch', "title: 'Tampermonkey test fails"))]
+    for (const entry of entries) {
+      assert.equal(asRun(entry, didNotRun), didNotRunIssue('x', 'y', { browser: /** @type {'chromium' | 'firefox'} */ (entry.browser) }).title)
+      assert.match(asRun(entry, tampermonkey), new RegExp(`^Tampermonkey test fails in ${entry.name}: `))
+    }
+  })
+
+  it('says in each browser\'s issues what its own setup and outage can be', () => {
+    const [didNotRun, tampermonkey] = [inJob('watch', "title: 'Watch did not run"), inJob('watch', "title: 'Tampermonkey test fails")]
+    const [chrome, firefox] = entries
+    assert.match(asRun(chrome, didNotRun), /npm ci or the Chromium install\)/)
+    assert.match(asRun(firefox, didNotRun), /npm ci or a browser install\)/)
+    assert.match(asRun(chrome, tampermonkey), /raw\.githubusercontent\.com or Google's CRX endpoint, fails it too/)
+    assert.match(asRun(firefox, tampermonkey), /addons\.mozilla\.org, fails it too/)
+  })
+
+  it('runs no timing script in the watch (#2119)', () => {
     assert.doesNotMatch(read('watch.yml'), /time\.mjs/)
   })
 

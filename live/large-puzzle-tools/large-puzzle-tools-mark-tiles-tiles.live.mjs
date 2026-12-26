@@ -7,9 +7,11 @@ import { readyForPicture } from '../page.mjs'
 import { LARGE_PUZZLE_TOOLS_DIALOG } from '../scripts.mjs'
 import { closeDialogWith, openScriptDialog } from '../settings.mjs'
 import { screenshotOf } from '../board.mjs'
-import { decode, canvasPixels } from '../pixels.mjs'
+import { decode, canvasPixels, pixelsDiffering } from '../pixels.mjs'
 import { settle, stable } from '../settle.mjs'
-import { TILES, TILE_MARK, MINIMAP, PUZZLES, open, play, givenMarks, differing, tilesUp, wheel, zoomLevel, pictures, STEPS, LOAD_STEPS, SAME_PIXELS } from './large-puzzle-tools-mark-tiles-helpers.mjs'
+import { TILES, TILE_MARK, MINIMAP, PUZZLES, open, play, givenMarks, tilesUp, wheel, zoomLevel, pictures, STEPS, LOAD_STEPS, SAME_PIXELS } from './large-puzzle-tools-mark-tiles-helpers.mjs'
+// The step a pixel may differ by in a channel before it counts as another pixel.
+const STEP = 16
 
 // UI Tweaks' larger marks and a heavier stroke, and Dark Page's color, change what the page's rules give a mark.
 describe('the large board with UI Tweaks\' larger marks and Dark Page', { concurrency: false }, () => {
@@ -63,7 +65,7 @@ describe('the pictures of a large board with UI Tweaks\' halo on', { concurrency
         assert.equal(await settle(async () => typeof await saved(), 'string'), 'string', 'Puzzle History drew its picture')
         // The dialog, not `PuzzleTools.puzzleToSvg`: SudokuPad's Screenshot holds that function from its load, so a wrap of it would not reach the dialog.
         const screenshot = await screenshotOf(p)
-        const pixels = (url) => decode(p, Buffer.from(url.split(',')[1], 'base64'))
+        const pixels = (url) => decode(Buffer.from(url.split(',')[1], 'base64'))
         taken[name] = { screenshot: await pixels(screenshot), history: await pixels(await saved()) }
         assert.equal(await p.locator('#svgrenderer .large-puzzle-tools-mark-halo').count(), 0, 'the board keeps none of it')
         assert.deepEqual(errors, [])
@@ -72,8 +74,8 @@ describe('the pictures of a large board with UI Tweaks\' halo on', { concurrency
       }
     }
     for (const picture of ['screenshot', 'history']) {
-      assert.ok(differing(taken['no tiles'][picture], taken['no halo'][picture]) > SAME_PIXELS, `${picture}: a halo shows in it`)
-      assert.equal(differing(taken.tiles[picture], taken['no tiles'][picture]), 0, `${picture}: pixels that differ from the picture without tiles`)
+      assert.ok(pixelsDiffering(taken['no tiles'][picture], taken['no halo'][picture], STEP) > SAME_PIXELS, `${picture}: a halo shows in it`)
+      assert.equal(pixelsDiffering(taken.tiles[picture], taken['no tiles'][picture], STEP), 0, `${picture}: pixels that differ from the picture without tiles`)
     }
   })
 })
@@ -122,7 +124,7 @@ describe('the large board with UI Tweaks\' halo and the minimap', { concurrency:
         await context.close()
       }
     }
-    const count = differing(maps.on, maps.off, 96, true)
+    const count = pixelsDiffering(maps.on, maps.off, 96, true)
     assert.ok(count <= SAME_PIXELS, `${count} pixels of the minimap differ`)
   })
 })
@@ -255,7 +257,7 @@ describe('the tiles', { concurrency: false }, () => {
           URL.revokeObjectURL(url)
           return canvas.toDataURL('image/png')
         }, text)
-        const shot = await decode(p, Buffer.from(rendered.split(',')[1], 'base64'))
+        const shot = decode(Buffer.from(rendered.split(',')[1], 'base64'))
         // The minimap draws once the board has settled.
         await settle(() => p.locator(MINIMAP).isVisible(), true)
         await p.waitForTimeout(500)
@@ -265,8 +267,8 @@ describe('the tiles', { concurrency: false }, () => {
         await context.close()
       }
     }
-    assert.ok(differing(counts.on.shot, counts.off.shot) <= SAME_PIXELS, 'the picture of the board holds every mark')
-    assert.ok(differing(counts.on.map, counts.off.map) <= SAME_PIXELS, 'the minimap holds every mark')
+    assert.ok(pixelsDiffering(counts.on.shot, counts.off.shot, STEP) <= SAME_PIXELS, 'the picture of the board holds every mark')
+    assert.ok(pixelsDiffering(counts.on.map, counts.off.map, STEP) <= SAME_PIXELS, 'the minimap holds every mark')
   })
 })
 

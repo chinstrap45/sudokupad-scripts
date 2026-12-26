@@ -60,7 +60,7 @@ const zoomIn = async (p) => {
 }
 const mapShown = (p) => p.locator(MAP).isVisible()
 // The map's canvas as pixels: a screenshot of it would hold the frame drawn over the map as well.
-const mapPixels = async (p) => decode(p, Buffer.from((await p.locator(`${MAP} canvas`).evaluate((canvas) => /** @type {HTMLCanvasElement} */ (canvas).toDataURL('image/png'))).split(',')[1], 'base64'))
+const mapPixels = async (p) => decode(Buffer.from((await p.locator(`${MAP} canvas`).evaluate((canvas) => /** @type {HTMLCanvasElement} */ (canvas).toDataURL('image/png'))).split(',')[1], 'base64'))
 
 const gridRect = (p) => p.evaluate(() => {
   const { puzzle, grid } = Framework.app

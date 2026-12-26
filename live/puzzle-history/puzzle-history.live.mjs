@@ -1001,7 +1001,7 @@ async function drawAttempt (p) {
   await hideAndShow(p)
   await p.waitForTimeout(700)
 }
-const pixelsOf = (p, url) => decode(p, Buffer.from(url.split(',')[1], 'base64'))
+const pixelsOf = (url) => decode(Buffer.from(url.split(',')[1], 'base64'))
 // A typed digit is blue and, this small, pale, so it is asked for with a higher `under`, above the fog's gray.
 function ink ({ width, data }, row, col, { rows = 9, cols = 9, under = 140 } = {}) {
   const cell = width / Math.max(rows, cols)
@@ -1054,7 +1054,7 @@ async function twinPictures (p, open, add) {
     await typeDigit(p, 3, 3, '7')
     await fogSettled(p)
     const after = await drawn(p, name, before)
-    pictures[name] = { before: await pixelsOf(p, before), after: await pixelsOf(p, after) }
+    pictures[name] = { before: await pixelsOf(before), after: await pixelsOf(after) }
   }
   return pictures
 }
@@ -1070,7 +1070,7 @@ describe('Puzzle History: board pictures', { concurrency: 3 }, () => {
     await openDialog(p)
     const picture = p.locator(`${ROWS} .puzzle-history-picture img`)
     await picture.waitFor()
-    const pixels = await pixelsOf(p, await picture.getAttribute('src'))
+    const pixels = await pixelsOf(await picture.getAttribute('src'))
     assert.deepEqual([pixels.width, pixels.height, ink(pixels, 4, 4, { under: 210 }) > 3, ink(pixels, 4, 5, { under: 210 })], [96, 96, true, 0])
     assert.deepEqual(asked, [])
     const values = await p.evaluate((prefix) => Object.entries(window.localStorage).filter(([key]) => key.startsWith(prefix)).map(([, value]) => value), GM_PREFIX)
@@ -1118,7 +1118,7 @@ describe('Puzzle History: board pictures', { concurrency: 3 }, () => {
       await typeDigit(p, 8, 8, '9')
       // Another cell selected: the picture shows no selection.
       if (name === 'solved') await clickCell(p, 2, 2)
-      pictures.push(await pixelsOf(p, await drawn(p, name)))
+      pictures.push(await pixelsOf(await drawn(p, name)))
     }
     assertSamePixels(pictures[0], pictures[1], 'plain and solved')
   }))
@@ -1826,13 +1826,13 @@ describe('Puzzle History: pictures of cells colored from a UI Tweaks color page'
     const svg = await p.evaluate(() => PuzzleTools.puzzleToSvg({ width: 200, height: 200, background: '#fff', showselection: false }))
     assert.match(svg, /--cell-color-u1:\s*rgb\(255, 179, 186\)/, 'the svg names the added color')
     const first = await drawn(p, 'first')
-    const [red, green, blue] = middleOfFirstCell(await pixelsOf(p, first))
+    const [red, green, blue] = middleOfFirstCell(await pixelsOf(first))
     assert.equal(red > 200 && red - green > 15 && red - blue > 10, true, `pink, not gray: rgb(${red}, ${green}, ${blue})`)
     await p.keyboard.down('AltLeft')
     await setInputValue(p.locator('.controls-input input[type="color"][data-val="u1"]'), '#102030')
     await p.keyboard.up('AltLeft')
     await typeDigit(p, 4, 4, '7')
-    const [r, g, b] = middleOfFirstCell(await pixelsOf(p, await drawn(p, 'first', first)))
+    const [r, g, b] = middleOfFirstCell(await pixelsOf(await drawn(p, 'first', first)))
     assert.equal(b > r + 5 && r < 200, true, `the picked blue: rgb(${r}, ${g}, ${b})`)
   }, { scripts }))
 

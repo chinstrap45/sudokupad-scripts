@@ -1,7 +1,7 @@
 import { after, afterEach, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { closeDialogWith } from './settings.mjs'
-import { decode } from './pixels.mjs'
+import { decode, pixelsDiffering } from './pixels.mjs'
 import { SETTINGS_SCRIPTS } from './scripts.mjs'
 import { openWith, useBrowser } from './session.mjs'
 
@@ -51,14 +51,10 @@ async function footerPicture (p) {
   return picture(p, { x, y, width: Math.floor(row.right) - x, height: Math.floor(view.bottom) - y })
 }
 
-async function differingPixels (p, a, b) {
-  const [one, two] = [await decode(p, a), await decode(p, b)]
+function differingPixels (a, b) {
+  const [one, two] = [decode(a), decode(b)]
   assert.deepEqual([one.width, one.height], [two.width, two.height])
-  let count = 0
-  for (let i = 0; i < one.data.length; i += 4) {
-    if ([0, 1, 2].some((c) => Math.abs(one.data[i + c] - two.data[i + c]) > NOISE)) count++
-  }
-  return count
+  return pixelsDiffering(one, two, NOISE)
 }
 
 // The focus is given after a key, so the ring shows as it does for a keyboard user.
@@ -139,7 +135,7 @@ for (const { file, entry, editor, open } of SETTINGS_SCRIPTS) {
             const hidden = await p.addStyleTag({ content: '.dialog > :not(.dialog-options) { visibility: hidden !important; }' })
             const bare = await footerPicture(p)
             await hidden.evaluate((el) => el.remove())
-            assert.equal(await differingPixels(p, over, bare), 0, `scrolled ${share} of the way, pixels of the row that change with the content under it hidden`)
+            assert.equal(differingPixels(over, bare), 0, `scrolled ${share} of the way, pixels of the row that change with the content under it hidden`)
           }
         })
       }
@@ -162,7 +158,7 @@ for (const { file, entry, editor, open } of SETTINGS_SCRIPTS) {
         const style = await p.addStyleTag({ content: UNSTUCK_CSS })
         const unstuck = await picture(p, dialog)
         await style.evaluate((el) => el.remove())
-        assert.equal(await differingPixels(p, stuck, unstuck), 0)
+        assert.equal(differingPixels(stuck, unstuck), 0)
       })
 
       it('the page raised no error', () => {
