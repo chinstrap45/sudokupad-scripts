@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Large Puzzle Tools
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.1.38
+// @version      0.1.41
 // @author       ChinStrap
 // @description  Turns on SudokuPad's Test Large Puzzle UI, keeps the board in place while it is not zoomed in, and shows a small map of the board while it is.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/large-puzzle-tools.html
@@ -1819,6 +1819,19 @@ ${stack}`;
     return { start, optionsChanged: refresh, remove };
   }
 
+  // lib/one-layer.js
+  function keepInOneLayer(group, { x, y, width, height }, reach = 0) {
+    let rect = group.firstElementChild;
+    if (rect?.tagName !== "rect") {
+      rect = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+      rect.setAttribute("fill", "transparent");
+      rect.setAttribute("stroke", "transparent");
+      rect.setAttribute("stroke-width", String(2 * reach));
+      group.prepend(rect);
+    }
+    for (const [name, value] of Object.entries({ x, y, width, height })) if (rect.getAttribute(name) !== String(value)) rect.setAttribute(name, String(value));
+  }
+
   // lib/page-style-watch.js
   function watchPageStyles(onChange, { attributes = false } = {}) {
     const root = document.documentElement;
@@ -1998,6 +2011,11 @@ ${stack}`;
       const { x, y, width, height } = tileRect({ row, col }, source.cell(), grid);
       const viewBox = `${x} ${y} ${width} ${height}`;
       if (tile.getAttribute("viewBox") !== viewBox) tile.setAttribute("viewBox", viewBox);
+      keepInOneLayer(
+        /** @type {Element} */
+        tile.querySelector("[data-halo-layer]"),
+        { x, y, width, height }
+      );
       Object.assign(tile.style, { left: `${origin.left + x * origin.unit}px`, top: `${origin.top + y * origin.unit}px`, width: `${width * origin.unit}px`, height: `${height * origin.unit}px` });
     }
     function tileFor(key) {
@@ -2289,7 +2307,7 @@ ${stack}`;
   }
 
   // src/large-puzzle-tools/large-puzzle-tools.js
-  var VERSION = "0.1.38";
+  var VERSION = "0.1.41";
   var pageSkips = {};
   var FEATURES = {
     saved: { label: "saved options", needs: { "Framework.getData": "function", "Framework.setData": "function", "Framework.removeData": "function" } },

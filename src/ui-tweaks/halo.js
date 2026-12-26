@@ -1,3 +1,5 @@
+import { isFirefox } from '../../lib/browser.js'
+import { keepInOneLayer } from '../../lib/one-layer.js'
 import { SVG_NS, CLASS_PREFIX, STYLE_ID } from './names.js'
 import { HALO_LAYER_ID, HALO_CLASS, HALO_TOP_CLASS, HALO_MIXED_GROUPS, HALO_UNDER_GROUPS, HALO_GROUPS, MIXED_SHAPE_SELECTOR } from './board-css.js'
 
@@ -190,6 +192,18 @@ function hideAs (copies, source, opacity) {
   ;/** @type {SVGElement} */ (copies).style.opacity = opacity
 }
 
+// A cell, in the board's units: far more than a halo reaches past its text's box.
+const PAST_COPIES = 64
+// The texts the copies are made from fill their box too, so a rect in it makes SudokuPad fit the board no wider.
+/** @param {Element} halo */
+function boxOfCopies (halo) {
+  const boxes = /** @type {SVGGraphicsElement[]} */ ([...halo.querySelectorAll(':scope > g')]).map((group) => group.getBBox()).filter(({ width }) => width > 0)
+  if (boxes.length === 0) return null
+  const x = Math.min(...boxes.map((box) => box.x))
+  const y = Math.min(...boxes.map((box) => box.y))
+  return { x, y, width: Math.max(...boxes.map((box) => box.x + box.width)) - x, height: Math.max(...boxes.map((box) => box.y + box.height)) - y }
+}
+
 // Each group's copies by the text they were made from: a change to one text re-copies that text and leaves every other copy in its group the same node.
 /** @type {Map<string, Map<Element, HaloEntry>>} */
 const haloCopies = new Map()
@@ -301,6 +315,8 @@ function drawHaloCopies (plan) {
     if (over) hideAs(over, source, opacity)
   }
   fitCopies(made)
+  const box = isFirefox() ? null : boxOfCopies(halo)
+  if (box) keepInOneLayer(halo, box, PAST_COPIES)
 }
 
 // This script's own styles that restyle no text: the halo's (written before its copies are made), the color pages' and the dialog's. The options' (`STYLE_ID`) set the digit and mark sizes, so a change to it can restyle the texts.

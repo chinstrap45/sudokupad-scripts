@@ -49,5 +49,5 @@ jobs:
         if: ${{ always() && steps.smoke.outcome == 'failure' }}
         uses: ./.github/actions/file-issue-once
         with:
-          title: 'Fuzz smoke fails: the fuzz harness is broken'
-          body: "`npm run test:fuzz:smoke` failed before the nightly fuzz, which ran anyway. See ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}."
+          title: 'Fuzz smoke run failed'
+          body: "The smoke run (`npm run test:fuzz:smoke`) failed before the nightly fuzz, which ran anyway. See ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}."
