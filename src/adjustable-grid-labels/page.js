@@ -112,7 +112,8 @@ export function runPage (guard, { version: scriptVersion, skips }) {
       Object.entries(flood).forEach(([name, value]) => filter.setAttribute(name, /** @type {any} */ (value)))
       filter.append(document.createElementNS(SVG_NS, 'feFlood'))
       const run = document.createElementNS(SVG_NS, 'line')
-      run.style.filter = `url(#${id})`
+      // An attribute, not a style: SudokuPad's Screenshot unescapes the quotes a style's url() gets, and the copy no longer loads as a picture (#2129).
+      run.setAttribute('filter', `url(#${id})`)
       Object.entries(ends).forEach(([name, value]) => run.setAttribute(name, /** @type {any} */ (value)))
       return { filter, run }
     })
