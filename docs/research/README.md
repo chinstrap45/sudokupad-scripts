@@ -334,6 +334,8 @@ Research for the setter-hints map (#1167): a format for a setter's own progressi
 - `docs/research/tooling/attack-78-control-pen-1211.md` — Attack 78 fails waiting for `#control-pen` on GitHub (2026-11-28). Which nights, why #1061 and #1210 are cleared, and the cause (#1269): a reload sooner than SudokuPad's 500 ms settings save loses the pen tool.
 - `docs/research/tooling/shared-code-inventory.md` — Shared code inventory (2026-11-07). What is duplicated across the scripts, as
   candidates for `lib/`.
+- `docs/research/tooling/repeated-code-across-scripts.md` — What is still written more than once in `src/` (2026-12-26)? The saved settings and
+  their dialogs, about 170 lines, which have drifted: Pen Tool Extras' Restore defaults and Paste miss a setting another tab saved.
 - `docs/research/tooling/tampermonkey-control-other-scripts.md` — Can one userscript switch off or remove another? (2026-12-24). No, so a separate copy
   must look for the Megapack and not start. Also the size of a bundle of all eight SudokuPad scripts: 669 KB against 1,090 KB.
 - `docs/research/tooling/tampermonkey-in-playwright.md` — Can a test install the scripts into a real Tampermonkey? (2026-11-07).
