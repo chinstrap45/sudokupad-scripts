@@ -50,6 +50,7 @@ try {
     shrinkMinutes,
     checkReplay: !values['no-replay-check'],
     onTimeout: () => held.restart(),
+    isConnected: () => held.browser.isConnected(),
     onStart: (r) => console.log(`${r.plant} ${r.config} seed ${r.seed}: started`),
     // One line per run, in the order they finish, so a status check or a killed run still has what was found.
     // A failure that is not the plant's is a bug of the shipped scripts, so its error and replay command print in full.

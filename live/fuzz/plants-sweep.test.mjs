@@ -86,6 +86,20 @@ describe('sweep', () => {
     const [run] = (await sweep({ fuzz, plants: [plantA], configs: ['current'], seeds: [1], budgetSeconds: 60, shrinkMinutes: 1, limitSeconds: 0.05, onTimeout: async () => { timeouts++ } })).current
     assert.deepEqual({ caught: run.caught, replayed: run.replayed, timedOut: run.timedOut, timeouts }, { caught: true, replayed: false, timedOut: true, timeouts: 1 })
   })
+
+  it('a failure on a disconnected browser is a timed-out run, not a catch, and the next run gets a live browser (#2121)', async () => {
+    let connected = true
+    let restarts = 0
+    const seen = []
+    const fuzz = async ({ seed }) => {
+      seen.push([seed, connected])
+      if (seed === 1) { connected = false; return { failed: true, error: 'rule-a: browser has been closed', huntMs: 0, path: 'p' } }
+      return { failed: true, error: 'rule-a', huntMs: 1000, path: 'p' }
+    }
+    const runs = (await sweep({ fuzz, plants: [plantA], configs: ['current'], seeds: [1, 2], budgetSeconds: 60, shrinkMinutes: 1, checkReplay: false, isConnected: () => connected, onTimeout: async () => { restarts++; connected = true } })).current
+    assert.deepEqual(runs.map(({ caught, timedOut }) => ({ caught, timedOut })), [{ caught: false, timedOut: true }, { caught: true, timedOut: undefined }])
+    assert.deepEqual({ restarts, seen }, { restarts: 1, seen: [[1, true], [2, true]] })
+  })
 })
 
 describe('the shards of the plants', () => {
