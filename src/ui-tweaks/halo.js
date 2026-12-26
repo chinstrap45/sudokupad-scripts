@@ -344,10 +344,11 @@ function pictureWork (records) {
   /** @type {Map<Node, Map<string | null, string | null>>} */
   const attributeBefore = new Map()
   for (const { type, target, attributeName, oldValue, addedNodes, removedNodes } of records) {
-    if (type === 'attributes' && watchedBoard?.contains(target)) {
-      if (!attributeBefore.has(target)) attributeBefore.set(target, new Map())
-      const before = /** @type {Map<string | null, string | null>} */ (attributeBefore.get(target))
-      if (!before.has(attributeName)) before.set(attributeName, oldValue)
+    if (type === 'attributes') {
+      // The board's `contains` is asked once for each element, and not for each of its 40,000 records.
+      let before = attributeBefore.get(target)
+      if (!before && watchedBoard?.contains(target)) attributeBefore.set(target, before = new Map())
+      if (before && !before.has(attributeName)) before.set(attributeName, oldValue)
     }
     for (const node of removedNodes) if (!wasIn.has(node)) wasIn.set(node, true)
     for (const node of addedNodes) if (!wasIn.has(node)) wasIn.set(node, false)
