@@ -3,6 +3,7 @@
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { openWith, useBrowser } from '../session.mjs'
+import { screenshotOf } from '../board.mjs'
 import { FILE, FRAME_ID, GROUP_ID, LABELS } from './adjustable-grid-labels-fixtures.mjs'
 
 const browser = useBrowser()
@@ -36,6 +37,18 @@ describe('Adjustable Grid Labels in SudokuPad\'s screenshot', { concurrency: fal
           assert.notEqual(read.page[FRAME_ID], 'none')
           assert.notEqual(read.page[FRAME_ID], 'absent')
         }
+        assert.deepEqual(errors, [])
+      } finally {
+        await context.close()
+      }
+    })
+
+    // Loaded as a picture, which takes no broken markup where the iframe above does.
+    it(`on ${name} the Screenshot dialog shows its picture (#2129)`, async () => {
+      const { context, p, errors } = await openWith(browser(), files)
+      try {
+        await p.locator(LABELS).first().waitFor({ state: 'attached' })
+        assert.match(await screenshotOf(p), /^data:image\//)
         assert.deepEqual(errors, [])
       } finally {
         await context.close()

@@ -6,6 +6,7 @@ import { answerTagManager, loadInPlace, puzzleData, puzzleIdFor } from '../puzzl
 import { startPuzzle, readyForPicture } from '../page.mjs'
 import { LARGE_PUZZLE_TOOLS_DIALOG, UI_TWEAKS_DIALOG } from '../scripts.mjs'
 import { closeDialogWith, openScriptDialog } from '../settings.mjs'
+import { screenshotOf } from '../board.mjs'
 import { decode, canvasPixels } from '../pixels.mjs'
 import { settle, stable } from '../settle.mjs'
 
@@ -327,9 +328,7 @@ describe('the pictures of a large board with UI Tweaks\' halo on', { concurrency
         const saved = () => p.evaluate((key) => JSON.parse(window.localStorage.getItem(key) ?? 'null')?.data.url, `${GM_PREFIX}picture_mark-tiles-plain`)
         assert.equal(await settle(async () => typeof await saved(), 'string'), 'string', 'Puzzle History drew its picture')
         // The dialog, not `PuzzleTools.puzzleToSvg`: SudokuPad's Screenshot holds that function from its load, so a wrap of it would not reach the dialog.
-        await p.evaluate(() => Framework.features.screenshot.handleOpenDialog())
-        await p.waitForFunction(() => /** @type {HTMLImageElement | null} */ (document.querySelector('#screenshot_preview'))?.naturalWidth > 0)
-        const screenshot = await p.evaluate(() => /** @type {HTMLImageElement} */ (document.querySelector('#screenshot_preview')).src)
+        const screenshot = await screenshotOf(p)
         const pixels = (url) => decode(p, Buffer.from(url.split(',')[1], 'base64'))
         taken[name] = { screenshot: await pixels(screenshot), history: await pixels(await saved()) }
         assert.equal(await p.locator('#svgrenderer .large-puzzle-tools-mark-halo').count(), 0, 'the board keeps none of it')

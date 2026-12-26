@@ -2220,7 +2220,7 @@ ${stack}`;
         ));
         filter.append(document.createElementNS(SVG_NS, "feFlood"));
         const run = document.createElementNS(SVG_NS, "line");
-        run.style.filter = `url(#${id})`;
+        run.setAttribute("filter", `url(#${id})`);
         Object.entries(ends).forEach(([name, value]) => run.setAttribute(
           name,
           /** @type {any} */
@@ -2842,7 +2842,7 @@ ${stack}`;
   }
 
   // src/adjustable-grid-labels/adjustable-grid-labels.js
-  var VERSION = "0.8.122";
+  var VERSION = "0.8.123";
   var SCRIPT_ID = "adjustable-grid-labels";
   var pageSkips = {};
   var FEATURES = {
