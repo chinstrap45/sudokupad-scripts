@@ -53,6 +53,7 @@ Behavior: `docs/shared.md`. The harness words: `live/README.md`.
   outside the repo.
 - **refused write** — a save the browser refuses because `localStorage` is full (`QuotaExceededError`). It is the browser's doing,
   not a SudokuPad change, so it turns no feature off.
+- **waiting write** — a write Puzzle History's own size limit did not take, kept to be tried again at its next copy.
 - **Restore defaults** — a settings dialog's button that sets the **draft** of every setting the dialog holds back to its default
   and saves nothing.
 - **scripts' section** — the **settings group** labelled "ChinStrap's Script Settings", at the bottom of SudokuPad's settings dialog below

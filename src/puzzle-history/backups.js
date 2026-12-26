@@ -8,9 +8,10 @@ import { gmStore } from './gm-store.js'
 import { readDifficulty } from './puzzle-list.js'
 /** @import { Copy } from './copies.js' */
 /** @import { PuzzleEntry } from './file.js' */
+/** @import { Taken } from './gm-store.js' */
 /** @import { Difficulty, PuzzleRecord, Row } from './puzzle-list.js' */
 
-export const { hasRefused, state: storageState, forgetTotal } = gmStore
+export const { hasWaiting: hasRefused, state: storageState, forgetTotal } = gmStore
 
 // A puzzle's picture, a value apart from its copies: the raster and a mark of the progress it shows.
 const PICTURE_PREFIX = 'picture_'
@@ -31,6 +32,8 @@ const readCopy = (data) => (isPlainObject(data) && typeof data.text === 'string'
  * @returns {Copy | undefined}
  */
 export const backupOf = (key) => gmStore.load(key, readCopy)
+/** @param {string} key @returns {Copy | undefined} */
+const latestCopyOf = (key) => gmStore.loadLatest(key, readCopy)
 
 /** @returns {[string, Copy][]} */
 export const allCopies = () => gmStore.keys().filter(isCopied).flatMap((key) => {
@@ -38,7 +41,8 @@ export const allCopies = () => gmStore.keys().filter(isCopied).flatMap((key) => 
   return copy ? [/** @type {[string, Copy]} */([key, copy])] : []
 })
 
-// The keys of a puzzle's own values, which a removal takes with its copies. A new kind of value goes in here.
+// The keys a removal takes with a puzzle's copies. Its difficulty stays, which only a visit to Logic Masters brings, and so does the time of a dismissed
+// offer, so a copy Undo brings back is not offered again.
 /** @param {string} id */
 const ownKeys = (id) => [recordKey(id), PICTURE_PREFIX + id, pendingKey(id)]
 
@@ -56,7 +60,7 @@ export const saveRecord = (puzzleId, seen) => gmStore.save(recordKey(puzzleId), 
 /** @param {string} id */
 const difficultyKey = (id) => `difficulty_${id}`
 /** @param {string} id @returns {Difficulty | undefined} */
-export const difficultyOf = (id) => gmStore.load(difficultyKey(id), readDifficulty)
+export const difficultyOf = (id) => gmStore.loadLatest(difficultyKey(id), readDifficulty)
 /** @param {string} id @param {Difficulty} difficulty */
 export const saveDifficulty = (id, difficulty) => gmStore.save(difficultyKey(id), difficulty)
 
@@ -81,19 +85,17 @@ function coveredKeys () {
   return covered
 }
 
-/** @typedef {{ id: string, saved: [string, unknown][] }} Removed what a removal took, for Undo to put back */
+/** @typedef {{ id: string, saved: Taken[] }} Removed what a removal took, for Undo to put back */
 // Leaves a marker so the copier does not copy the puzzle again. SudokuPad's own save and Text Anywhere's notes, in the site's storage, are not touched.
 /** @param {Pick<Row, 'id' | 'href' | 'time'>[]} rows @returns {Removed[]} */
 export function removePuzzles (rows) {
   return rows.map(({ id, href, time }) => {
     const keys = puzzleSavedKeys(id, href)
-    const own = [...keys, ...ownKeys(id)]
-    const saved = own.flatMap((key) => { const raw = gmStore.getData(key); return raw === null ? [] : [/** @type {[string, unknown]} */([key, raw])] })
     // What the removal covers is the newer of the copy and SudokuPad's own save, which the copy may not have caught up with.
     const current = savedText(progressKey(id))
     const currentTime = savedTimeOf(progressKey(id))
     const [text, covers] = current !== null && currentTime !== null && currentTime > time ? [current, currentTime] : [backupOf(progressKey(id))?.text, time]
-    own.forEach(gmStore.remove)
+    const saved = [...keys, ...ownKeys(id)].map(gmStore.remove)
     // After the deletes, so the marker finds the room they made.
     gmStore.save(removedKey(id), { time: covers, keys, moves: text == null ? null : movesMark(text) })
     return { id, saved }
@@ -106,22 +108,8 @@ export function removePuzzles (rows) {
 export function undoRemoval (removed) {
   const failed = []
   for (const { id, saved } of removed) {
-    /** @type {string[]} */
-    const written = []
-    // A newer value the full storage refused since the removal is tried again after the older one.
-    const newer = saved.flatMap(([key]) => { const value = gmStore.refusedOf(key); return value === undefined ? [] : [/** @type {[string, unknown]} */([key, value])] })
-    const restored = saved.every(([key, raw]) => {
-      if (gmStore.getData(key) !== null) return true
-      const taken = gmStore.write(key, raw)
-      if (taken) written.push(key)
-      return taken
-    })
-    if (restored) gmStore.remove(removedKey(id))
-    else {
-      written.forEach(gmStore.remove)
-      failed.push(id)
-    }
-    newer.forEach(([key, value]) => gmStore.setData(key, value))
+    if (gmStore.putBack(saved)) gmStore.remove(removedKey(id))
+    else failed.push(id)
   }
   return failed
 }
@@ -130,10 +118,10 @@ export function undoRemoval (removed) {
 /** @param {string} id @returns {PuzzleEntry | undefined} */
 export function entryOf (id) {
   const [progressName, notesName, changesName] = puzzleSavedKeys(id, '')
-  const progress = backupOf(progressName)
+  const progress = latestCopyOf(progressName)
   if (!progress) return undefined
-  const notes = backupOf(notesName)
-  const changes = backupOf(changesName)
+  const notes = latestCopyOf(notesName)
+  const changes = latestCopyOf(changesName)
   const shortid = shortidOf(progress.text)
   const difficulty = (shortid && difficultyOf(shortid)) || difficultyOf(id)
   return {
@@ -154,12 +142,7 @@ export function loadPuzzles (puzzles) {
     const held = entryOf(puzzle.id)
     const writes = writesFor(puzzle.id, held, mergePuzzle(held, puzzle))
     if (!gmStore.fits(writes, WARN_BYTES)) break
-    writes.forEach(([key, value]) => {
-      const waiting = gmStore.refusedOf(key)
-      gmStore.setData(key, value)
-      // Only a refused progress no newer than the loaded one is dropped: a newer one is still the copy to make.
-      if (isProgress(key) && waiting?.data.time > /** @type {any} */ (value).data.time) gmStore.setData(key, waiting)
-    })
+    writes.forEach(([key, value]) => gmStore.setData(key, value))
     gmStore.remove(removedKey(puzzle.id))
     loaded++
   }
@@ -168,7 +151,7 @@ export function loadPuzzles (puzzles) {
   return { loaded, total: puzzles.length }
 }
 
-// The values that change when `held` becomes `merged`, as stored.
+// The values to store when `held` becomes `merged`: each that differs, and each whose key has a waiting write, which would replace the stored one later.
 /** @param {string} id @param {PuzzleEntry | undefined} held @param {PuzzleEntry} merged @returns {[string, unknown][]} */
 function writesFor (id, held, merged) {
   const [progressName, notesName, changesName] = puzzleSavedKeys(id, '')
@@ -180,9 +163,9 @@ function writesFor (id, held, merged) {
   const saved = savedTimeOf(progressName)
   const newer = saved === null || merged.progress.time > saved || hasNoMoves(/** @type {string} */ (savedText(progressName)))
   if (newer && (merged.progress !== held?.progress || merged.progress.time <= dismissedTime(progressName))) wanted.push([pendingKey(id), merged.progress.time, undefined])
-  if (Object.keys(merged.record).length > 0) wanted.push([recordKey(id), { ...recordOf(id), ...merged.record }, gmStore.load(recordKey(id), readSavedRecord)])
+  if (Object.keys(merged.record).length > 0) wanted.push([recordKey(id), { ...recordOf(id), ...merged.record }, recordOf(id)])
   if (merged.difficulty) wanted.push([difficultyKey(shortid || id), merged.difficulty, held?.difficulty])
-  return wanted.flatMap(([key, value, had]) => (value === undefined || JSON.stringify(value) === JSON.stringify(had) ? [] : [/** @type {[string, unknown]} */([key, { v: STORE_VERSION, data: value }])]))
+  return wanted.flatMap(([key, value, had]) => (value === undefined || (JSON.stringify(value) === JSON.stringify(had) && !gmStore.isWaiting(key)) ? [] : [/** @type {[string, unknown]} */([key, { v: STORE_VERSION, data: value }])]))
 }
 
 /** @param {string} key */
@@ -215,7 +198,7 @@ export function copier (held) {
       // A covered key is looked at every run: the marker can go, and then its text is new to the copier.
       if (!removal && seen.get(key) === text) continue
       if (awaitsAnswer(key)) continue
-      const next = nextCopy(key, text, gmStore.loadLatest(key, readCopy), Date.now(), removal)
+      const next = nextCopy(key, text, latestCopyOf(key), Date.now(), removal)
       if (next) gmStore.save(key, next)
       if (removal && next && isProgress(key)) {
         gmStore.remove(removedKey(removal.id))
@@ -226,9 +209,9 @@ export function copier (held) {
     return dropped
   }
   return () => {
-    // A refused write of a puzzle another tab has removed since is not tried again: the pass copies from the saved value, which reads the marker (#2147).
+    // A waiting write of a puzzle another tab has removed since is not tried again: the pass copies from the saved value, which reads the marker (#2147).
     const covered = coveredKeys()
-    gmStore.retryRefused(new Set([...covered.keys(), ...[...covered.values()].flatMap(({ id }) => ownKeys(id))]))
+    gmStore.retryWaiting(new Set([...covered.keys(), ...[...covered.values()].flatMap(({ id }) => ownKeys(id))]))
     if (pass(covered)) pass()
   }
 }

@@ -62,7 +62,7 @@ function moveActions (replay) {
 
 // The moves of a saved progress: it without its `time` and with its replay cut to the actions that are moves, so two saves that differ in
 // neither hold the same moves. Where the replay cannot be read the whole progress stays. Applying it to its own result, or to the `moves` of a
-// marker saved before the `m:` mark (a progress without its `time`), changes nothing more. Null for a text that is not JSON.
+// marker saved before the `m:` mark (a progress without its `time`), changes nothing more. Null for a text `readProgress` cannot read.
 /** @param {string} text */
 export function savedMoves (text) {
   const progress = readProgress(text)
@@ -87,7 +87,7 @@ export function hashOf (text) {
 }
 
 // The short mark a removal's marker holds in place of the replay (#1944). A mark, or a marker saved before, which holds the progress without its `time`,
-// gives the mark of those moves. Null for a text that is not JSON.
+// gives the mark of those moves. Null for a text `readProgress` cannot read.
 /** @param {string} text */
 export function movesMark (text) {
   if (text.startsWith(MARK_PREFIX)) return text
@@ -190,7 +190,7 @@ export function ownerProgressKey (key) {
   return prefix === undefined ? null : PROGRESS_PREFIX + key.slice(prefix.length)
 }
 
-// The `shortid` SudokuPad saved with a progress, which a puzzle opened by a short link has; undefined for none or a text that is not JSON.
+// The `shortid` SudokuPad saved with a progress, which a puzzle opened by a short link has; undefined for none or a text `readProgress` cannot read.
 /** @param {string} text @returns {string | undefined} */
 export const shortidOf = (text) => readProgress(text)?.shortid
 

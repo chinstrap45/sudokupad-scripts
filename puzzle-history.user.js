@@ -1560,67 +1560,85 @@ ${stack}`;
   };
 
   // src/puzzle-history/gm-store.js
-  var budget = createBudget({
+  var tampermonkey = {
     get: (key) => GM_getValue(key, null),
     set: (key, value) => GM_setValue(key, value),
     remove: (key) => GM_deleteValue(key),
     keys: () => GM_listValues()
-  }, LIMIT_BYTES);
-  var refused = /* @__PURE__ */ new Map();
+  };
+  var budget = createBudget(tampermonkey, LIMIT_BYTES);
+  var waitingWrites = /* @__PURE__ */ new Map();
   var gmStore = {
-    keys: () => GM_listValues(),
-    /** @param {string} key */
-    getData: (key) => GM_getValue(key, null),
+    keys: tampermonkey.keys,
+    getData: tampermonkey.get,
     // False, with nothing kept for later, for a write that would take the total past `cap`.
     /** @param {string} key @param {unknown} value @param {number} [cap] */
     write(key, value, cap) {
       const taken = budget.write(key, value, cap);
-      if (taken) refused.delete(key);
+      if (taken) waitingWrites.delete(key);
       return taken;
     },
     /** @param {string} key @param {unknown} value */
     setData(key, value) {
-      if (!gmStore.write(key, value)) refused.set(key, value);
+      if (!gmStore.write(key, value)) waitingWrites.set(key, value);
     },
-    /** @param {string} key */
+    /** @param {string} key @returns {Taken} what it held, for `putBack` */
     remove(key) {
+      const taken = { key, stored: tampermonkey.get(key), waiting: waitingWrites.get(key) };
       budget.remove(key);
-      refused.delete(key);
+      waitingWrites.delete(key);
+      return taken;
+    },
+    // Puts back what `remove` took, except under a key saved again since. False, with nothing changed, when the limit will not take every stored
+    // value; a waiting one goes back to waiting, unless a newer one does.
+    /** @param {Taken[]} taken */
+    putBack(taken) {
+      const gone = taken.filter(({ key }) => tampermonkey.get(key) === null);
+      const written = [];
+      for (const { key, stored } of gone) {
+        if (stored === null) continue;
+        if (!budget.write(key, stored)) {
+          written.forEach((each) => budget.remove(each));
+          return false;
+        }
+        written.push(key);
+      }
+      for (const { key, waiting } of gone) if (waiting !== void 0 && !waitingWrites.has(key)) gmStore.setData(key, waiting);
+      return true;
     },
     /** @param {string} key @param {Reader} read */
     load: (key, read) => loadEnveloped(gmStore, { key, read }).value,
-    // What `key` holds once its refused write is taken: what a new value is merged into.
+    // What `key` holds once its waiting write is taken: what a new value is merged into.
     /** @param {string} key @param {Reader} read */
-    loadLatest: (key, read) => refused.has(key) ? read(refused.get(key).data) : gmStore.load(key, read),
-    // A value equal to the stored one is still written while a refused one waits, which would replace it later.
+    loadLatest: (key, read) => waitingWrites.has(key) ? read(waitingWrites.get(key).data) : gmStore.load(key, read),
+    // A value equal to the stored one is still written over a waiting one, which would replace it later.
     /** @param {string} key @param {unknown} data */
     save(key, data) {
-      if (refused.has(key)) gmStore.setData(key, { v: STORE_VERSION, data });
+      if (waitingWrites.has(key)) gmStore.setData(key, { v: STORE_VERSION, data });
       else saveEnveloped(gmStore, key, data);
     },
     /** @param {string} key */
-    refusedOf: (key) => refused.get(key),
-    hasRefused: () => refused.size > 0,
-    // Tries every refused write again, dropping those of the keys in `gone`.
+    isWaiting: (key) => waitingWrites.has(key),
+    hasWaiting: () => waitingWrites.size > 0,
+    // Tries every waiting write again, dropping those of the keys in `gone`.
     /** @param {Set<string>} gone */
-    retryRefused(gone) {
-      for (const [key, value] of [...refused]) {
-        if (gone.has(key)) refused.delete(key);
+    retryWaiting(gone) {
+      for (const [key, value] of [...waitingWrites]) {
+        if (gone.has(key)) waitingWrites.delete(key);
         else gmStore.setData(key, value);
       }
     },
-    /** @param {[string, unknown][]} writes @param {number} cap */
-    fits: (writes, cap) => budget.fits(writes, cap),
+    fits: budget.fits,
     /** @returns {{ bytes: number, warn: boolean, full: boolean }} how much the script holds, for the list to say */
     state() {
       const bytes = budget.total();
-      return { bytes, warn: bytes > WARN_BYTES, full: refused.size > 0 || bytes >= LIMIT_BYTES };
+      return { bytes, warn: bytes > WARN_BYTES, full: waitingWrites.size > 0 || bytes >= LIMIT_BYTES };
     },
-    forgetTotal: () => budget.forget()
+    forgetTotal: budget.forget
   };
 
   // src/puzzle-history/backups.js
-  var { hasRefused, state: storageState, forgetTotal } = gmStore;
+  var { hasWaiting: hasRefused, state: storageState, forgetTotal } = gmStore;
   var PICTURE_PREFIX = "picture_";
   var pictureOf = (puzzleId) => gmStore.load(PICTURE_PREFIX + puzzleId, (data) => isPlainObject(data) && typeof data.url === "string" && typeof data.of === "string" ? data : void 0);
   var savePicture = (puzzleId, picture) => gmStore.write(PICTURE_PREFIX + puzzleId, { v: STORE_VERSION, data: picture }, WARN_BYTES);
@@ -1628,6 +1646,7 @@ ${stack}`;
   var removePicture = (puzzleId) => gmStore.remove(PICTURE_PREFIX + puzzleId);
   var readCopy = (data) => isPlainObject(data) && typeof data.text === "string" && Number.isFinite(data.time) ? data : void 0;
   var backupOf = (key) => gmStore.load(key, readCopy);
+  var latestCopyOf = (key) => gmStore.loadLatest(key, readCopy);
   var allCopies = () => gmStore.keys().filter(isCopied).flatMap((key) => {
     const copy = backupOf(key);
     return copy ? [
@@ -1641,7 +1660,7 @@ ${stack}`;
   var recordOf = (puzzleId) => gmStore.loadLatest(recordKey(puzzleId), readSavedRecord);
   var saveRecord = (puzzleId, seen) => gmStore.save(recordKey(puzzleId), { ...recordOf(puzzleId), ...seen });
   var difficultyKey = (id) => `difficulty_${id}`;
-  var difficultyOf = (id) => gmStore.load(difficultyKey(id), readDifficulty);
+  var difficultyOf = (id) => gmStore.loadLatest(difficultyKey(id), readDifficulty);
   var saveDifficulty = (id, difficulty) => gmStore.save(difficultyKey(id), difficulty);
   var REMOVED_PREFIX = "removed_";
   var removedKey = (puzzleId) => REMOVED_PREFIX + puzzleId;
@@ -1661,18 +1680,10 @@ ${stack}`;
   function removePuzzles(rows) {
     return rows.map(({ id, href, time }) => {
       const keys = puzzleSavedKeys(id, href);
-      const own = [...keys, ...ownKeys(id)];
-      const saved = own.flatMap((key) => {
-        const raw = gmStore.getData(key);
-        return raw === null ? [] : [
-          /** @type {[string, unknown]} */
-          [key, raw]
-        ];
-      });
       const current = savedText(progressKey(id));
       const currentTime = savedTimeOf(progressKey(id));
       const [text, covers] = current !== null && currentTime !== null && currentTime > time ? [current, currentTime] : [backupOf(progressKey(id))?.text, time];
-      own.forEach(gmStore.remove);
+      const saved = [...keys, ...ownKeys(id)].map(gmStore.remove);
       gmStore.save(removedKey(id), { time: covers, keys, moves: text == null ? null : movesMark(text) });
       return { id, saved };
     });
@@ -1680,35 +1691,17 @@ ${stack}`;
   function undoRemoval(removed) {
     const failed = [];
     for (const { id, saved } of removed) {
-      const written = [];
-      const newer = saved.flatMap(([key]) => {
-        const value = gmStore.refusedOf(key);
-        return value === void 0 ? [] : [
-          /** @type {[string, unknown]} */
-          [key, value]
-        ];
-      });
-      const restored = saved.every(([key, raw]) => {
-        if (gmStore.getData(key) !== null) return true;
-        const taken = gmStore.write(key, raw);
-        if (taken) written.push(key);
-        return taken;
-      });
-      if (restored) gmStore.remove(removedKey(id));
-      else {
-        written.forEach(gmStore.remove);
-        failed.push(id);
-      }
-      newer.forEach(([key, value]) => gmStore.setData(key, value));
+      if (gmStore.putBack(saved)) gmStore.remove(removedKey(id));
+      else failed.push(id);
     }
     return failed;
   }
   function entryOf(id) {
     const [progressName, notesName, changesName] = puzzleSavedKeys(id, "");
-    const progress = backupOf(progressName);
+    const progress = latestCopyOf(progressName);
     if (!progress) return void 0;
-    const notes = backupOf(notesName);
-    const changes = backupOf(changesName);
+    const notes = latestCopyOf(notesName);
+    const changes = latestCopyOf(changesName);
     const shortid = shortidOf(progress.text);
     const difficulty = shortid && difficultyOf(shortid) || difficultyOf(id);
     return {
@@ -1726,12 +1719,7 @@ ${stack}`;
       const held = entryOf(puzzle.id);
       const writes = writesFor(puzzle.id, held, mergePuzzle(held, puzzle));
       if (!gmStore.fits(writes, WARN_BYTES)) break;
-      writes.forEach(([key, value]) => {
-        const waiting = gmStore.refusedOf(key);
-        gmStore.setData(key, value);
-        if (isProgress(key) && waiting?.data.time > /** @type {any} */
-        value.data.time) gmStore.setData(key, waiting);
-      });
+      writes.forEach(([key, value]) => gmStore.setData(key, value));
       gmStore.remove(removedKey(puzzle.id));
       loaded++;
     }
@@ -1748,9 +1736,9 @@ ${stack}`;
       savedText(progressName)
     );
     if (newer && (merged.progress !== held?.progress || merged.progress.time <= dismissedTime(progressName))) wanted.push([pendingKey(id), merged.progress.time, void 0]);
-    if (Object.keys(merged.record).length > 0) wanted.push([recordKey(id), { ...recordOf(id), ...merged.record }, gmStore.load(recordKey(id), readSavedRecord)]);
+    if (Object.keys(merged.record).length > 0) wanted.push([recordKey(id), { ...recordOf(id), ...merged.record }, recordOf(id)]);
     if (merged.difficulty) wanted.push([difficultyKey(shortid || id), merged.difficulty, held?.difficulty]);
-    return wanted.flatMap(([key, value, had]) => value === void 0 || JSON.stringify(value) === JSON.stringify(had) ? [] : [
+    return wanted.flatMap(([key, value, had]) => value === void 0 || JSON.stringify(value) === JSON.stringify(had) && !gmStore.isWaiting(key) ? [] : [
       /** @type {[string, unknown]} */
       [key, { v: STORE_VERSION, data: value }]
     ]);
@@ -1780,7 +1768,7 @@ ${stack}`;
         const removal = covered.get(key);
         if (!removal && seen.get(key) === text) continue;
         if (awaitsAnswer(key)) continue;
-        const next = nextCopy(key, text, gmStore.loadLatest(key, readCopy), Date.now(), removal);
+        const next = nextCopy(key, text, latestCopyOf(key), Date.now(), removal);
         if (next) gmStore.save(key, next);
         if (removal && next && isProgress(key)) {
           gmStore.remove(removedKey(removal.id));
@@ -1792,7 +1780,7 @@ ${stack}`;
     };
     return () => {
       const covered = coveredKeys();
-      gmStore.retryRefused(/* @__PURE__ */ new Set([...covered.keys(), ...[...covered.values()].flatMap(({ id }) => ownKeys(id))]));
+      gmStore.retryWaiting(/* @__PURE__ */ new Set([...covered.keys(), ...[...covered.values()].flatMap(({ id }) => ownKeys(id))]));
       if (pass(covered)) pass();
     };
   }
