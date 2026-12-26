@@ -1914,13 +1914,13 @@ ${stack}`;
       /** @type {Element | null} */
       element3
     ); at; at = at === topmost ? null : at.parentElement) {
-      const style2 = window.getComputedStyle(at);
-      if (style2.display === "none" || style2.visibility === "hidden" || style2.visibility === "collapse" || Number.parseFloat(style2.opacity) === 0) return false;
+      const css = window.getComputedStyle(at);
+      if (css.display === "none" || css.visibility === "hidden" || css.visibility === "collapse" || Number.parseFloat(css.opacity) === 0) return false;
     }
     if (!PAINTED_TAGS.includes(element3.tagName)) return true;
-    const style = window.getComputedStyle(element3);
+    const own = window.getComputedStyle(element3);
     const shows = (paint, opacity) => paint !== "none" && !isTransparent(paint) && Number.parseFloat(opacity) !== 0;
-    return shows(style.fill, style.fillOpacity) || shows(style.stroke, style.strokeOpacity) && Number.parseFloat(style.strokeWidth) !== 0;
+    return shows(own.fill, own.fillOpacity) || shows(own.stroke, own.strokeOpacity) && Number.parseFloat(own.strokeWidth) !== 0;
   }
   function membersOf(root, hidden = "") {
     return (

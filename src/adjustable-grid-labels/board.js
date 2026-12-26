@@ -36,13 +36,13 @@ const PAINTED_TAGS = ['rect', 'circle', 'ellipse', 'path', 'polygon', 'polyline'
  */
 function paints (element, topmost) {
   for (let at = /** @type {Element | null} */ (element); at; at = at === topmost ? null : at.parentElement) {
-    const style = window.getComputedStyle(at)
-    if (style.display === 'none' || style.visibility === 'hidden' || style.visibility === 'collapse' || Number.parseFloat(style.opacity) === 0) return false
+    const css = window.getComputedStyle(at)
+    if (css.display === 'none' || css.visibility === 'hidden' || css.visibility === 'collapse' || Number.parseFloat(css.opacity) === 0) return false
   }
   if (!PAINTED_TAGS.includes(element.tagName)) return true
-  const style = window.getComputedStyle(element)
+  const own = window.getComputedStyle(element)
   const shows = (/** @type {string} */ paint, /** @type {string} */ opacity) => paint !== 'none' && !isTransparent(paint) && Number.parseFloat(opacity) !== 0
-  return shows(style.fill, style.fillOpacity) || (shows(style.stroke, style.strokeOpacity) && Number.parseFloat(style.strokeWidth) !== 0)
+  return shows(own.fill, own.fillOpacity) || (shows(own.stroke, own.strokeOpacity) && Number.parseFloat(own.strokeWidth) !== 0)
 }
 
 // The shapes inside `root`: not a container, not a tspan, and nothing in a definition, which is never drawn where it is. `hidden` lists what else a member may not be inside.
