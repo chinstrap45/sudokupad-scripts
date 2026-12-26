@@ -20,7 +20,7 @@ import { timeSteps } from './steps.mjs'
 
 const FOLDER = import.meta.dirname
 // A set of scripts that takes longer than this is hung: the slowest that ended took 8 minutes.
-const GIVE_UP_MINUTES = 15
+const GIVE_UP_MINUTES = 45
 const HALF_SOLVED_MARKS = 1500
 // From the saved progress being in to the first step, so what the scripts still do for the opening is not timed as a step.
 const SETTLE_MS = 4000

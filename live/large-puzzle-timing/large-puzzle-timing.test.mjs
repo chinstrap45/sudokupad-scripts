@@ -73,10 +73,10 @@ describe('summaryOf', () => {
   })
 
   it('keeps what a failed run did time, marks the rest as not timed and says why', () => {
-    const text = summaryOf([row('none', 0, { opening: 1000 }), row('all', 0, { opening: 2000, waits: { 'whole select': [5] } }), row('all', 1, { failed: 'given up after 15 minutes' })])
+    const text = summaryOf([row('none', 0, { opening: 1000 }), row('all', 0, { opening: 2000, waits: { 'whole select': [5] } }), row('all', 1, { failed: 'given up after 45 minutes' })])
     assert.equal(lineOf(text, 'opening'), '| opening, s | 1.0 / – | 2.0 / – |')
     assert.equal(lineOf(text, 'select, whole board'), '| select, whole board, ms | – / – | 5 / – |')
-    assert.match(text, /^- All, round 2, failed: given up after 15 minutes$/m)
+    assert.match(text, /^- All, round 2, failed: given up after 45 minutes$/m)
   })
 
   it('gives the zoomed-in steps their own lines', () => {
