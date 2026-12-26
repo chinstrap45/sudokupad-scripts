@@ -202,3 +202,81 @@ dismissed, headless Chromium, one run each. Main-thread time, with what the time
 - Nothing else stood out: idle, selecting, digits, colors, undo, redo, dragging and panning were within noise of Large Puzzle Tools alone.
 
 Not covered: Firefox, the pen tool's own strokes with its panel open, an open Text Anywhere or Auto Color Cells panel, and the other two sites' scripts.
+
+## The second halo audit (2026-12-25)
+
+Question: after #2093, #2094, #2099 and #2110, what does UI Tweaks' halo still cost, on a 9x9 and on a very large board, and what is worth removing? Verdict: nothing on a 9x9. On a large board, four things in
+the script's own code are worth it: a settings Save, the look over the page after a style change, a check that puts every conflict back, and the attribute objects the script leaves in memory. The rest is paint.
+
+**How.** `docs/research/script-costs/halo-audit.mjs` on 6f755209, headless Chromium with software drawing, on the recording, halo 8 at 70 against halo off. Made-up boards: a 9x9 with 51 marked cells, the drawn 5,103-cell
+board of #2113 (851 marked cells, 2,551 digits, no conflicts, and a second fill where 4,206 texts conflict), a 48x48 (6,048 texts conflict), and the 9x9 and the drawn board with fog. Fixes were tried by changing
+the built text (`docs/research/script-costs/halo-audit-what-if.mjs`); no script was changed. **Counts** (calls, elements, bytes) are of single runs with 2 or 3 repeats and depend on the cell. **Times** are main-thread ms,
+median of 2 to 9 (one Save, one dialog and one Puzzle History picture a run), one run each unless it says otherwise, on a machine with a load of 12 to 33 on 32 cores: the same step gave 340 and 381 ms in two runs, so a difference under a third is not a finding.
+
+**Times, halo off → on**
+
+| Action | 9x9, all nine | Drawn, all nine | Drawn, UI Tweaks alone |
+| --- | --- | --- | --- |
+| Select | 6.5 → 8.0 | 109 → 156 | 140 → 223 |
+| Drag over 6 cells | 20 → 24 | 244 → 381 | 442 → 651 |
+| Center mark | 5.1 → 8.7 | 52 → 68 | 121 → 144 |
+| Digit | 7.5 → 12.5 | 65 → 97 | 149 → 193 |
+| Undo of a digit | 8.9 → 14.5 | 76 → 94 | 194 → 219 |
+| Color | 4.7 → 8.2 | 34 → 52 | 109 → 133 |
+| Pen line | 30 → 38 | 281 → 464 | not measured |
+| Pan, 6 moves | no zoom | 212 → 346 | 312 → 464 |
+| Window resize | 15 → 19 | 162 → 206 | 207 → 299 |
+| Save of another option | 15 → 50 | 237 → 572 | 100 → 687 |
+| Settings dialogs opened | 62 → 70 | 295 → 476 | 225 → 401 |
+| Dark Page's style off or on | 15 → 23 | 252 → 447 | no Dark Page |
+| Picture of the board, 96 px | 15.5 → 24 | 387 → 681 | 259 → 430 |
+| Puzzle History's picture | 63 → 102 | 1,200 → 2,128 | no Puzzle History |
+
+- **Fog:** a digit that may lift fog took 20 → 30 ms on the 9x9 and 72 → 129 on the drawn board, its undo 17 → 39 and 127 → 188 (all nine).
+- **Idle:** nothing to remove. The observers wake about 41 times in 10 s, 2 to 4 ms in all. With the halo off they are not there: 0 wakes. Size 0 is off, and strength starts at 20, so there is no strength 0.
+- **Held** on the drawn board, all nine (counts): elements 21,638 → 28,611, DOM nodes 40,117 → 79,362, script heap 16 → 17.5 MB, 1.02 MB of HTML in the halo layer. On the 9x9: 423 halo elements. Drawing layers are the same
+  with the halo on and off: 26, 52 or 66 by board and script set.
+- **Most of the extra time of a selection, a drag, a pen line or a pan is paint**: the halo's texts are painted again with every change of the board's SVG (drag 268 → 343 ms of paint, pen line 220 → 385). UI Tweaks' own script
+  takes 1.4 to 4.8 ms of an entry without conflicts.
+
+**Work that changes nothing**
+
+- **A Save remakes every copy, whatever was saved**: `applyOptions` (`src/ui-tweaks/page.js`) calls `watchHaloCopies`, 10,203 elements on the drawn board and 20,948 with UI Tweaks alone. A Save that leaves the halo on or off as it
+  was needs none.
+- **A look over the page reads every text**: `isRestyled` (`src/ui-tweaks/halo.js`) makes 5,213 `getClientRects` calls for one class on `<body>`, twice after a Save, three times for the opened dialogs. One text of each kind
+  (`kindOf`) needs 44.
+- **A conflict check makes the halo read every mark again.** SudokuPad's check takes `conflict` off every text and puts it back. For one digit that is 39,774 attribute writes on the drawn board, 27,168 of them ending where they
+  began. `haloPlanOf` leaves out such a write only for the board's root (`rootPutBack`), so it reads 2,953 marks and draws 1 copy. With every attribute that is back at its old value left out, it reads 1.
+- **`kindOf` seems to leave an `Attr` object on every attribute it reads** (`part.attributes`). With `getAttributeNames` instead, nodes fell from 79,362 to 53,198, in one run with the Save, look and shorter-style fixes; the elements stayed 28,611, so
+  the drop is put down to this change, which was not measured by itself.
+- An entry with mark tiles draws the halo twice (UI Tweaks copies the new mark, Large Puzzle Tools' tile then replaces it): about 1.5 ms, left alone.
+
+**Tried fixes**, drawn board or 48x48, all nine scripts
+
+| Change | Count | Time | Pictures |
+| --- | --- | --- | --- |
+| Save keeps the copies, and a look reads one text of each kind | Save: `getClientRects` 10,404 → 66, elements added 10,203 → 2 | Save 529 → 219 ms, script 215 → 44; body class, script 57 → 25 | no pixel differs |
+| A put-back is no change | marks read for a digit 2,953 → 1 | drawn 402 → 350 (halo off 202); 48x48 867 → 735 (478) | no pixel differs |
+| Copies with shorter styles, in the layer and the tiles | picture text 5.39 → 3.30 MB | none measured (693 → 681) | no pixel differs |
+| No `conflict` class on the copies | none | none | no pixel differs, on a fill without conflicts |
+| Entered digits' halo as their own see-through stroke | 2,552 fewer elements | none measured (select paint 245 → 224, drag 290 → 297) | differs: at most 18 of 255 at Digit 100, 109 at 130 |
+
+The first and third rows were timed in one run, with the `kindOf` change. The pictures (whole window, the picture SudokuPad makes, and zoomed in; zoomed only for the put-back and the digit stroke) are of the opened board. None was taken
+after a Save, a new halo size or a style change.
+
+**#2135, a digit on a board full of conflicts.** The cause has three parts. With Auto Color Cells on, a digit runs SudokuPad's check three times (39,774 writes on the drawn board, against 13,270 for a color); each check takes off
+and puts back every conflict; and each script that watches the board goes through all those writes. Without the halo a digit on the 48x48 still takes 478 ms, so the put-back fix is only a part of the answer: a digit was 52 and 132 ms
+shorter with it (one run on each board, less than the third named above; the count is the firm figure).
+Zoomed in, the same digit took 644 ms with the halo off and 3,401 with it on (667 and 3,085 in another run). That compares unlike things: with the halo on, the step lasts long enough to hold the minimap's redraw as well (about 1 s of the
+profile, `drawPicture`), and the off run ends before it.
+
+**#2136, one zoom notch stalls.** With Large Puzzle Tools alone on the drawn board, the first notch in took 574 ms and the later ones 46 to 67. With its minimap off the first took 43. So there it is the picture the minimap draws at
+once when it first shows (`drawPicture`, `atOnce`, `src/large-puzzle-tools/minimap.js`), not the halo. With all nine the first notch took 1,414 ms without the halo and 1,559 with it; what the other scripts add was not traced.
+
+**Left alone:** the 9x9, idle, the double draw, the digit stroke (another look, no measured gain) and shorter copy styles (a smaller picture, no measured time).
+
+**A finding beside the halo:** Adjustable Grid Labels alone makes SudokuPad's Screenshot fail after its 3 s limit, on a 9x9 too. `draw` in `src/adjustable-grid-labels/page.js` writes `run.style.filter = url(#id)`, whose quotes break the SVG text
+SudokuPad makes. Set as an attribute instead, the Screenshot worked in 20 to 25 ms on a live page.
+
+**Not covered:** Firefox, a real graphics card, the pointer over the rules pane (the probe's step did not reach it), a Save made with Dark Page's own dialog (its style text was switched by hand), a zoomed 9x9, and which part of a picture's
+extra time is the halo's text and which its drawing. The Screenshot figures with all nine are of a Screenshot that fails.
