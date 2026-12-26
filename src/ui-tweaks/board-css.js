@@ -1,5 +1,6 @@
 import { BOTTOM_ROW, BOTTOM_ROW_CSS } from '../../lib/bottom-row.js'
 import { isFirefox } from '../../lib/browser.js'
+import { HALO_LAYER_ID, HALO_GROUP_ORDER } from '../../lib/ui-tweaks-halo.js'
 import { CLASS_PREFIX } from './names.js'
 import { MARK_HALO, HALO_STRENGTH, markWeightPx, DIGIT_SIZE, DIGIT_SIZE_DEFAULT, CENTER_MARK_SIZE, CORNER_MARK_SIZE, MARK_SIZE_DEFAULT } from './options.js'
 
@@ -7,7 +8,7 @@ const HIDE_SELECT_CSS = `${BOTTOM_ROW} [data-control="select"] { display: none !
 
 // A group's own stroke would paint its halo over the groups below it, so the halos are one layer of copies, over SudokuPad's pen and under the marks, so the halo cuts a pen line
 // round each digit (docs/research/digit-outline-halo/README.md § One layer, § Over the pen).
-export const HALO_LAYER_ID = `${CLASS_PREFIX}halo-layer`
+export { HALO_LAYER_ID }
 export const HALO_CLASS = `${CLASS_PREFIX}halo`
 export const HALO_TOP_CLASS = `${CLASS_PREFIX}halo-top`
 const HALO_CELL_GROUPS = ['cell-givens', 'cell-values', 'cell-candidates', 'cell-pencilmarks']
@@ -41,12 +42,11 @@ function haloCss (size, strength, weight) {
   const texts = [...HALO_CELL_GROUPS.map((id) => `#svgrenderer #${id} text`), ...HALO_MIXED_GROUPS.map((id) => `#svgrenderer #${id} text${SETTER_STROKE}`)]
   return `${texts.join(', ')} { stroke: none !important; }\n` +
     haloStrokeCss(`#${HALO_LAYER_ID} > .${HALO_CLASS}`, size, strength) +
-    haloWeightCss(MARK_GROUPS.flatMap((id) => [`#${HALO_LAYER_ID} > .${HALO_CLASS} > .${id} text`, `#${HALO_LAYER_ID} > .${HALO_CLASS} > .${id} tspan`]), size, weight)
+    haloWeightCss(HALO_GROUP_ORDER.flatMap((id) => [`#${HALO_LAYER_ID} > .${HALO_CLASS} > .${id} text`, `#${HALO_LAYER_ID} > .${HALO_CLASS} > .${id} tspan`]), size, weight)
 }
 
 // Mark weight (#1974): a round-joined stroke in the mark's own fill color, in px of the board (a cell is 64). A stroke cannot be said to be "the fill", so each fill SudokuPad gives a mark has its
 // stroke written in the same variable; a fill another script sets by a rule of its own is not followed.
-const MARK_GROUPS = ['cell-candidates', 'cell-pencilmarks']
 const CENTER_INK = 'var(--puzzle-candidate, #000)'
 const CORNER_INK = 'var(--puzzle-pencilmark, #000)'
 // Later wins at equal specificity, so the conflict color comes last.

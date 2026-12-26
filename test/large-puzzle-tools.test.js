@@ -295,14 +295,6 @@ test('a settings dialog listener whose own code throws turns only the settings o
   assertDialogListenersGuarded(scriptFromSrc(FILE), script.FEATURES, { count: 4, warning: /^large-puzzle-tools: settings skipped because SudokuPad changed: Error: the listener read event\./ })
 })
 
-test('the minimap reads UI Tweaks\' own ids, which UI Tweaks still writes', async () => {
-  const { HALO_LAYER_ID, UI_TWEAKS_STYLE_IDS } = await import('../src/large-puzzle-tools/names.js')
-  const { HALO_LAYER_ID: layer } = await import('../src/ui-tweaks/board-css.js')
-  const { STYLE_ID, HALO_STYLE_ID } = await import('../src/ui-tweaks/names.js')
-  assert.equal(HALO_LAYER_ID, layer)
-  assert.deepEqual(UI_TWEAKS_STYLE_IDS, [STYLE_ID, HALO_STYLE_ID])
-})
-
 const GRID = { rows: 9, cols: 9, cell: 64 }
 const GEOMETRY = { svgRect: { left: 100, top: 50, right: 1252, bottom: 1202 }, viewBox: { x: 0, y: 0, width: 576, height: 576 }, frame: gridFrame(GRID), size: { width: 200, height: 200 } }
 

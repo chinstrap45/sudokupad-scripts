@@ -14,6 +14,14 @@ const PER_ACTION = ['pencilmarks', 'cellconflicts']
 export const isPerAction = (features) => Array.isArray(features) && features.length > 0 && features.every((feature) => PER_ACTION.includes(feature))
 
 /**
+ * Whether a cell lies in the range SudokuPad's check goes over (`puzzle.getMinMaxRC()`).
+ * @param {{ row: number, col: number }} cell
+ * @param {number[]} minRC
+ * @param {number[]} maxRC
+ */
+const inPlayRange = ({ row, col }, minRC, maxRC) => row >= minRC[0] && row <= maxRC[0] && col >= minRC[1] && col <= maxRC[1]
+
+/**
  * What the quick checks read, by name at each call.
  * @typedef {object} QuickChecksSource
  * @property {() => any} checker SudokuPad's `Checker`
@@ -96,8 +104,7 @@ export function createQuickChecks (source) {
       const { cells } = puzzle
       for (let i = 0, len = cells.length; i < len; i++) {
         const cell = cells[i]
-        const { row, col } = cell
-        if (!(row >= minRC[0] && row <= maxRC[0] && col >= minRC[1] && col <= maxRC[1])) continue
+        if (!inPlayRange(cell, minRC, maxRC)) continue
         if (marks) checker.checkPencilmarks(errors, cell, lists[i])
         if (values) checker.checkCellConflicts(errors, cell, lists[i])
       }
@@ -118,8 +125,7 @@ export function createQuickChecks (source) {
       const { cells } = puzzle
       for (let i = 0, len = cells.length; i < len; i++) {
         const cell = cells[i]
-        const { row, col } = cell
-        if (!(row >= minRC[0] && row <= maxRC[0] && col >= minRC[1] && col <= maxRC[1])) continue
+        if (!inPlayRange(cell, minRC, maxRC)) continue
         const expected = solution[i]
         if (expected !== '?' && (cell.getVal() || '.') !== expected) return false
       }
