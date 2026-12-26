@@ -367,8 +367,9 @@ Research for the setter-hints map (#1167): a format for a setter's own progressi
 - `docs/research/tooling/test-cut/review-text-anywhere.md` — Which Text Anywhere tests are redundant, and which bugs its tests miss
   (2026-12-25, #2077): 125 bugs planted, 9 missed and now covered, 39 tests deleted, each with the test that still covers it.
 - `docs/research/tooling/test-cut/review-pen-tool-extras.md` — Which Pen Tool Extras tests are redundant, and which bugs its tests miss
-- `docs/research/tooling/test-cut/review-puzzle-history.md` — Which Puzzle History tests are redundant, and which bugs its tests miss
   (2026-12-25, #2132): 176 bugs planted, 18 missed and now covered, 44 tests deleted, each with the test that still covers it.
+- `docs/research/tooling/test-cut/review-puzzle-history.md` — Which Puzzle History tests are redundant, and which bugs its tests miss
+  (2026-12-26, #2156): 224 bugs planted, 27 missed and now covered, 14 tests and 2 rows deleted, each with the test that still covers it.
 - `docs/research/tooling/test-cut/review-auto-color-cells.md` — Which Auto Color Cells tests are redundant, and which bugs its tests miss
   (2026-12-25, #2130): 154 bugs planted, 13 missed and now covered, 37 entries deleted, each with the test that still covers it.
 

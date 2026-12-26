@@ -94,6 +94,9 @@ test('loading a file offers a copy again whether or not it was dismissed, and wi
   t.after(() => reset(backups))
   const entry = { id: 'abc', progress: { text: progress(200, 'b'), time: 200 }, record: {} }
   gm.set('progress_abc', { v: 0, data: entry.progress })
+  backups.rememberDismissed('progress_abc', 100)
+  backups.loadPuzzles([entry])
+  assert.equal(backups.pendingTime('abc'), undefined, 'what was dismissed is an older copy')
   backups.rememberDismissed('progress_abc', 200)
   assert.equal(backups.pendingTime('abc'), undefined)
   assert.equal(backups.dismissedTime('progress_def'), 0, 'for that puzzle alone')

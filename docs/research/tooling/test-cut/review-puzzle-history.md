@@ -23,6 +23,7 @@ test off; the other 14 tests and the 2 rows are deleted (Chris, 2026-12-26, #215
    the newer play, and new play is not backed up until the bar is answered. In `writesFor` (`src/puzzle-history/backups.js`) a loaded
    copy is marked to be offered whenever it differs from the held one, and a removed puzzle has none held. SudokuPad's own save is not
    compared. `docs/puzzle-history.md` says the bar shows only when SudokuPad's own save is older.
+   The fix also copies SudokuPad's newer save again as the file is loaded, and counts no save that holds only clicks as newer.
 2. **With the storage full, a puzzle removed in one tab comes back from another.** Seen by calling the modules, not in a browser. Tab A
    holds a refused write of the puzzle. Tab B removes the puzzle, which makes room. A's next copy run writes the refused value back
    without looking at the removal marker (the refused writes in `copier`, `src/puzzle-history/backups.js`).
@@ -343,7 +344,7 @@ A second reader then planted 21 bugs against the list. It took main:204 off (§ 
 could go only after another gained a check, and one gap that nothing covered. All four checks are in:
 
 - live:1292: main:320 (a record removed while its puzzle is open) now sets the solved mark through the page's own event.
-- live:1597: backups:201 now loads the file with a save of SudokuPad's as new as the file.
+- live:1597: backups:201 now loads the file with a save of SudokuPad's as new as the file, and expects no offer.
 - backups:99: backups:87 now loads the file over a newer copy.
 - the gap: removal:91 now loads a dismissed copy with a save of SudokuPad's as new, and expects no offer.
 
@@ -392,10 +393,9 @@ The two rows are in the count of seconds, not of lines.
 
 main:204 stays. After main:381 goes, R6 and R7 are caught only by live tests.
 
-## What a deletion leaves unused
+## What the deletions left unused
 
-- `test/puzzle-history-backups.test.js`: `INDEX`
-- `test/puzzle-history.test.js`: the import `LIMIT_BYTES`
+`INDEX` in `test/puzzle-history-backups.test.js` and the import `LIMIT_BYTES` in `test/puzzle-history.test.js`, both removed with them.
 
 No later test leans on a listed one: with all of them out every remaining test passes on a clean build.
 
@@ -423,8 +423,8 @@ Not done here.
 | main 226 to 253, `readPuzzlePage` | the page and what is read |
 | main 517 and 530, `mergePuzzle` | the two sides and the result |
 | main 385, 400, 451, 461, the size budget | what is held, the write and whether it fits |
-| live 558 to 610, the solved mark | how it was solved and the state shown |
-| live 1309, 1373, 1387, a removed puzzle stays removed | what is done after the removal |
+| live 566 to 610, the solved mark | how it was solved and the state shown |
+| live 1309 and 1387, a removed puzzle stays removed | what is done after the removal |
 | main 487 and live 1615, a refused file | the file and the words shown |
 
 ## Breaks used as proof

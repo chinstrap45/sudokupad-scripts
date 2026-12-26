@@ -1,8 +1,8 @@
 'use strict'
-require('./fake-page-storage.js')
 const test = require('node:test')
 const assert = require('node:assert/strict')
 const { isCopied, nextCopy, puzzleCopies, restoreWrites, savedTime, savedMoves, progressWithoutTime, rowState, puzzleRows, filterRows, isInTab, tabCounts, sortRows, relativeDate, readPuzzlePage, readDifficulty, createBudget, storedSize, WARN_BYTES, fileName, fileText, mergePuzzle, PROBLEMS, readFile } = require('../src/puzzle-history/puzzle-history.js')
+const { gm, reset } = require('./fake-gm-store.js')
 const { lmdPage, anchor, estimate } = require('./lmd-page.js')
 
 const INDEX = 'svencodes_TextAnywhere_index'
@@ -314,24 +314,21 @@ test('opening a puzzle with no id by another link resets solved, and a puzzle wi
 
 test('a puzzle is solved by SudokuPad\'s dialogs, a conflict without a solution aside, and at its opening only where SudokuPad hides solved puzzles', async (t) => {
   const page = /** @type {any} */ (globalThis)
-  const before = { GM_getValue: page.GM_getValue, GM_setValue: page.GM_setValue, GM_listValues: page.GM_listValues, Framework: page.Framework, window: page.window }
+  const before = { Framework: page.Framework, window: page.window }
   t.after(() => Object.assign(page, before))
-  const store = new Map()
-  page.GM_getValue = (key, fallback) => (store.has(key) ? store.get(key) : fallback)
-  page.GM_setValue = (key, value) => store.set(key, value)
-  page.GM_listValues = () => [...store.keys()]
   page.window = { location: { href: 'https://sudokupad.app/abc' } }
   const { recordPuzzles } = await import('../src/puzzle-history/record.js')
-  const { recordOf } = await import('../src/puzzle-history/backups.js')
+  const backups = await import('../src/puzzle-history/backups.js')
+  t.after(() => reset(backups))
   const feature = { bind: (fn) => fn, run: (fn) => fn() }
   const solvedAfter = ({ solution = false, conflict = false, completed = false, hides = false, says = '' }) => {
-    store.clear()
+    gm.clear()
     const handlers = { '': () => {} }
     const puzzle = { puzzleId: 'abc', currentPuzzle: { title: 'T', author: 'A' }, on: () => {}, hasSolution: () => solution, sudokuConflict: conflict, isCompleted: () => completed }
     page.Framework = { app: { on: (name, fn) => { handlers[name] = fn }, puzzle }, getSetting: (name) => name === 'hidesolved' && hides }
     recordPuzzles(/** @type {any} */ ({ features: { records: feature } }))
     handlers[says]()
-    return recordOf('abc').solved === true
+    return backups.recordOf('abc').solved === true
   }
   assert.equal(solvedAfter({}), false)
   assert.equal(solvedAfter({ says: 'dialogsolved' }), true)

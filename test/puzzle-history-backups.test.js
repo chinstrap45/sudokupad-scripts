@@ -157,7 +157,7 @@ test('an undo does not write over a value the puzzle was saved under again since
   assert.equal(backups.backupOf('progress_abc')?.time, 300)
 })
 
-test('loading a file brings back a removed puzzle: its marker goes, and the copier copies it again', async (t) => {
+test('loading a file brings back a removed puzzle: its marker goes and its copy is held', async (t) => {
   const backups = await load()
   t.after(() => reset(backups))
   gm.set('progress_abc', env({ text: progress(100, 'one'), time: 100 }))
@@ -167,6 +167,7 @@ test('loading a file brings back a removed puzzle: its marker goes, and the copi
   backups.loadPuzzles([entry(200)])
   assert.equal(gm.has('removed_abc'), false)
   assert.equal(backups.backupOf('progress_abc')?.time, 200)
+  assert.equal(backups.pendingTime('abc'), undefined, 'not offered over a save as new')
 })
 
 test('a file loaded after a removal is offered only when its copy is newer than SudokuPad\'s own save, which is copied again otherwise (#2155)', async (t) => {
@@ -181,6 +182,31 @@ test('a file loaded after a removal is offered only when its copy is newer than 
     backups.copier(new Set())()
     assert.equal(backups.backupOf('progress_abc')?.time, copied, `the copy after a file at ${time}`)
   }
+})
+
+test('a load over newer progress keeps that progress as the copy, with a copier running all along that has seen it before the removal (#2155)', async (t) => {
+  const backups = await load()
+  t.after(() => reset(backups))
+  site.set('progress_abc', progress(300, 'one,two'))
+  site.set(NOTES, '[3]')
+  const run = backups.copier(new Set())
+  run()
+  backups.removePuzzles([{ id: 'abc', href: '', time: 300 }])
+  run()
+  backups.loadPuzzles([entry(200, { notes: { text: '[2]', time: 200 } })])
+  run()
+  assert.deepEqual([backups.pendingTime('abc'), backups.backupOf('progress_abc')?.time, backups.backupOf(NOTES)?.text], [undefined, 300, '[3]'])
+})
+
+test('a file is offered over a newer save of SudokuPad\'s that holds only a clicked cell (#2155)', async (t) => {
+  const backups = await load()
+  t.after(() => reset(backups))
+  const page = /** @type {any} */ (globalThis)
+  page.Replay = { decode: (text) => ({ actions: text.split(',') }) }
+  t.after(() => { delete page.Replay })
+  site.set('progress_abc', progress(300, 'sl:r1c1/0'))
+  backups.loadPuzzles([entry(200)])
+  assert.deepEqual([backups.pendingTime('abc'), backups.backupOf('progress_abc')?.time], [200, 200])
 })
 
 test('a copy that cannot be read is set aside and left out of the list, and the others stay in it', async (t) => {
