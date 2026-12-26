@@ -1,9 +1,9 @@
-/* global Framework, PuzzleTools */
+/* global PuzzleTools */
 // SudokuPad's Screenshot dialog copies the whole board SVG (`PuzzleTools.puzzleToSvg`, docs/research/sudokupad-screenshot-tool.md).
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { openWith, useBrowser } from '../session.mjs'
-import { settle } from '../settle.mjs'
+import { screenshotOf } from '../board.mjs'
 import { FILE, FRAME_ID, GROUP_ID, LABELS } from './adjustable-grid-labels-fixtures.mjs'
 
 const browser = useBrowser()
@@ -48,9 +48,7 @@ describe('Adjustable Grid Labels in SudokuPad\'s screenshot', { concurrency: fal
       const { context, p, errors } = await openWith(browser(), files)
       try {
         await p.locator(LABELS).first().waitFor({ state: 'attached' })
-        await p.evaluate(() => Framework.features.screenshot.handleOpenDialog())
-        const width = () => p.evaluate(() => /** @type {HTMLImageElement | null} */ (document.querySelector('#screenshot_preview'))?.naturalWidth ?? 0)
-        assert.equal(await settle(async () => (await width()) > 0, true), true, 'the preview holds a picture')
+        assert.match(await screenshotOf(p), /^data:image\//)
         assert.deepEqual(errors, [])
       } finally {
         await context.close()
