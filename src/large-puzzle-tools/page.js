@@ -8,7 +8,7 @@ import { createQuickChecks, wrapChecks } from './quick-checks.js'
 import { skipMeasurements } from './quick-text.js'
 import { createMinimap } from './minimap.js'
 import { createMarkTiles } from './mark-tiles.js'
-import { HALO_LAYER_ID } from './names.js'
+import { HALO_LAYER_ID } from '../../lib/ui-tweaks-halo.js'
 import { SPEED_FIXES, DEFAULT_OPTIONS, readOptions } from './options.js'
 
 const SETTINGS_POLL_MS = 100

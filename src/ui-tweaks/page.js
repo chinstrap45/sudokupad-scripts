@@ -112,11 +112,14 @@ export function runPage (guard, { version: scriptVersion, skips }) {
   function savePalette (steps) {
     colorPages.runInDialog(() => {
       const tool = Framework.app.tools.colour
+      const stored = storedPalette(tool.palette)
+      const next = steps.reduce((palette, step) => step(palette) ?? palette, stored)
+      // Both are asked, since another tab may have saved since this one read the palette.
+      if (samePalette(next, stored) && samePalette(next, tool.palette)) return
       writeOrRestore(() => {
         const was = tool.palette
         return () => tool.setPalette(was)
       }, () => {
-        const next = steps.reduce((palette, step) => step(palette) ?? palette, storedPalette(tool.palette))
         tool.setPalette(next)
         tool.savePalette(next)
       })
@@ -177,18 +180,12 @@ export function runPage (guard, { version: scriptVersion, skips }) {
     // The draft's palette, once Add, Remove or Restore defaults has changed the pages.
     /** @type {Palette | null} */
     let pages = null
-    // Each change to the pages, kept to be made again on the palette as saved when Save is pressed.
+    // The changes that lead to the draft's pages, to be made again on the palette as saved when Save is pressed.
     /** @type {((palette: Palette) => Palette | null)[]} */
-    const pageSteps = []
+    let pageSteps = []
     // The options Restore defaults set: a Save writes them even where this tab's copy already shows the default.
     const restored = new Set()
     const draftPalette = () => pages ?? currentPalette()
-    // A palette that cannot be read counts as changed, so Save tries to write the draft and says that it cannot.
-    const pagesChanged = () => {
-      if (pages === null) return false
-      const palette = currentPalette()
-      return !palette || !samePalette(pages, palette)
-    }
     const body = showSettingsDialog(dialogs, {
       prefix: CLASS_PREFIX,
       name: SCRIPT_NAME,
@@ -198,7 +195,7 @@ export function runPage (guard, { version: scriptVersion, skips }) {
       bodyId: DIALOG_ID,
       styleId: DIALOG_STYLE_ID,
       css: DIALOG_CSS,
-      changed: () => changedRows(OPTION_ROWS, draft, options).length > 0 || restored.size > 0 || pagesChanged(),
+      changed: () => changedRows(OPTION_ROWS, draft, options).length > 0 || restored.size > 0 || pageSteps.length > 0,
       centerOverBoard: false,
       snapshot: snapshotSave,
       feature: settingsEntry,
@@ -206,7 +203,7 @@ export function runPage (guard, { version: scriptVersion, skips }) {
         saveChangedOptions(savedOptionsStore, draft, options, restored)
         applyOptions({ ...draft })
         // Last, so a failure here still has the options' snapshot to go back to.
-        if (pagesChanged()) savePalette(pageSteps)
+        if (pageSteps.length > 0) savePalette(pageSteps)
       },
       copyPaste: {
         copied: () => saved.runInDialog(() => copiedSettings(savedOptionsStore)),
@@ -255,7 +252,7 @@ export function runPage (guard, { version: scriptVersion, skips }) {
         const palette = draftPalette()
         if (!palette) return
         pages = withoutAddedPages(palette) ?? pages
-        pageSteps.push(withoutAddedPages)
+        pageSteps = [withoutAddedPages]
       })
       showPageButtons()
     }
@@ -277,10 +274,13 @@ export function runPage (guard, { version: scriptVersion, skips }) {
         const change = event.currentTarget.dataset.colorPage === 'add' ? addColorPage : removeColorPage
         colorPages.run(() => {
           const current = draftPalette()
-          // A removal is replayed on the saved palette by the page the player saw go, not by its place.
-          const keys = change === removeColorPage ? lastAddedPage(current) : undefined
           pages = change(current) ?? pages
-          pageSteps.push(keys ? (palette) => removeColorPage(palette, keys) : change)
+          if (change === addColorPage) return pageSteps.push(addColorPage)
+          // A page added in this dialog is the last one, and its Remove drops the Add: another tab may have saved a page under the same keys.
+          if (pageSteps.at(-1) === addColorPage) return pageSteps.pop()
+          // A removal is replayed on the saved palette by the page the player saw go, not by its place.
+          const keys = lastAddedPage(current)
+          pageSteps.push((palette) => removeColorPage(palette, keys))
         })
         showPageButtons()
       }))

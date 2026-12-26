@@ -4,6 +4,7 @@ import assert from 'node:assert/strict'
 import { addScripts, installAtIdle, openWith, useBrowser } from '../session.mjs'
 import { answerTagManager, puzzleData, puzzleIdFor } from '../puzzles.mjs'
 import { startPuzzle, readyForPicture } from '../page.mjs'
+import { plant, seededNumbers } from './large-puzzle-tools-fixtures.mjs'
 import { decode, pixelsDiffering } from '../pixels.mjs'
 import { settle, stable } from '../settle.mjs'
 import { UI_TWEAKS_DIALOG } from '../scripts.mjs'
@@ -26,11 +27,6 @@ export const PUZZLES = {
   small: () => puzzleData({ id: 'mark-tiles-small', givens: [[0, 0, 1]], metadata: { title: 'mark tiles small' } })
 }
 
-const plant = (saved) => (p) => p.addInitScript((entries) => {
-  if (window.location.hostname !== 'sudokupad.app') return
-  for (const [key, value] of Object.entries(entries)) window.localStorage.setItem('svencodes_' + key, value)
-}, saved)
-
 // The script is added after the puzzle starts, or, with `atLoad`, installed before the page loads as a userscript manager runs it. `scripts` are added with it.
 /** @param {any} data @param {{ on?: boolean, atLoad?: boolean, expectedSkips?: RegExp[], scripts?: string[], saved?: Record<string, string>, viewport?: { width: number, height: number } }} [options] */
 export async function open (data, { on = true, atLoad = false, scripts = [], saved = {}, viewport, expectedSkips } = {}) {
@@ -48,9 +44,9 @@ export async function open (data, { on = true, atLoad = false, scripts = [], sav
 }
 
 // Seeded random play as one page script: corner and center marks, digits, clears, undo and redo, on the cells a solver can enter in.
-export const play = (p, { seed, steps, marks = 0.8 }) => p.evaluate(({ seed, steps, marks }) => {
-  let state = seed
-  const random = (n) => { state = (state * 1103515245 + 12345) % 2147483648; return Math.floor(state / 65536) % n }
+export const play = (p, { seed, steps, marks = 0.8 }) => p.evaluate(({ numbers, steps, marks }) => {
+  let at = 0
+  const random = (n) => { if (at >= numbers.length) throw new Error('the seeded numbers ran out'); return numbers[at++] % n }
   const { app } = Framework
   const empty = app.puzzle.cells.filter((c) => !c.given)
   for (let i = 0; i < steps; i++) {
@@ -65,7 +61,7 @@ export const play = (p, { seed, steps, marks = 0.8 }) => p.evaluate(({ seed, ste
     }
   }
   app.deselect()
-}, { seed, steps, marks })
+}, { numbers: seededNumbers(seed, steps), steps, marks })
 
 export const givenMarks = (p) => p.evaluate(() => {
   const { cells } = Framework.app.puzzle
@@ -187,6 +183,6 @@ export const HALO_STEPS = [
     } finally {
       await closeDialogWith(p, 'Save', UI_TWEAKS_DIALOG)
     }
-    await p.waitForTimeout(300)
+    await stable(() => p.evaluate(() => document.getElementById('ui-tweaks-halo-style')?.textContent))
   }]
 ]

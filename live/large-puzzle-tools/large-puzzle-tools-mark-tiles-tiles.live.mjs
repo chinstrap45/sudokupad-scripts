@@ -11,6 +11,9 @@ import { decode, canvasPixels, imagePixels, pixelsDiffering } from '../pixels.mj
 import { settle, stable } from '../settle.mjs'
 import { TILES, TILE_MARK, MINIMAP, PUZZLES, open, play, givenMarks, tilesUp, wheel, zoomLevel, pictures, STEPS, LOAD_STEPS, SAME_PIXELS, PICTURE_STEP } from './large-puzzle-tools-mark-tiles-helpers.mjs'
 
+// The minimap's pixels once they have stopped changing.
+const settledMap = (p) => stable(() => canvasPixels(p, MINIMAP), 10000, (a, b) => a.data.equals(b.data))
+
 // UI Tweaks' larger marks and a heavier stroke, and Dark Page's color, change what the page's rules give a mark.
 describe('the large board with UI Tweaks\' larger marks and Dark Page', { concurrency: false }, () => {
   for (const atLoad of [false, true]) {
@@ -90,8 +93,7 @@ describe('the large board with UI Tweaks\' halo and the minimap', { concurrency:
         await wheel(p, -100)
         assert.ok(await settle(async () => (await zoomLevel(p)) > 1, true))
         await settle(() => p.locator(MINIMAP).isVisible(), true)
-        await p.waitForTimeout(800)
-        maps[on ? 'on' : 'off'] = await canvasPixels(p, MINIMAP)
+        maps[on ? 'on' : 'off'] = await settledMap(p)
         if (on) {
           // The picture the map draws holds the halo's copies of the marks: what the page serializes for it is read.
           await p.evaluate(() => {
@@ -106,13 +108,13 @@ describe('the large board with UI Tweaks\' halo and the minimap', { concurrency:
           })
           await play(p, { seed: 13, steps: 5 })
           assert.equal(await settle(() => p.evaluate(() => /** @type {any} */ (window).__haloInPicture > 0), true), true, "the map's picture holds the marks' halo")
-          await p.waitForTimeout(800)
+          await settledMap(p)
           await p.evaluate(() => {
             const stock = PuzzleTools.puzzleToSvg
             window.__draws = 0
             PuzzleTools.puzzleToSvg = (...args) => { window.__draws++; return stock(...args) }
           })
-          await p.waitForTimeout(1500)
+          await p.waitForTimeout(1500) // nothing is to happen: the time is longer than the minimap waits before a redraw
           assert.equal(await p.evaluate(() => window.__draws), 0, 'an idle page draws no new pictures')
           assert.equal(await p.locator('#ui-tweaks-halo-layer .cell-candidates text, #ui-tweaks-halo-layer .cell-pencilmarks text').count(), 0, 'no mark of the halo is in the board')
         }
@@ -143,7 +145,7 @@ describe('the tiles', { concurrency: false }, () => {
         const before = new Set(await says())
         await p.evaluate(act)
         await settle(() => p.evaluate((selector) => document.querySelectorAll(selector + ':not([data-seen])').length > 0, TILE_MARK), true, 2000)
-        await p.waitForTimeout(200)
+        await p.waitForTimeout(200) // the copies one action makes come in a batch, so the count is read once the batch is over
         const changed = (await says()).filter((say) => !before.has(say)).length
         return { changed, copied: await fresh() }
       }
@@ -257,8 +259,7 @@ describe('the tiles', { concurrency: false }, () => {
         const shot = decode(Buffer.from(rendered.split(',')[1], 'base64'))
         // The minimap draws once the board has settled.
         await settle(() => p.locator(MINIMAP).isVisible(), true)
-        await p.waitForTimeout(500)
-        const map = await canvasPixels(p, MINIMAP)
+        const map = await settledMap(p)
         counts[on ? 'on' : 'off'] = { shot, map }
       } finally {
         await context.close()

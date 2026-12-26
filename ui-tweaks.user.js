@@ -1327,12 +1327,17 @@ ${stack}`;
     return changed;
   }
 
+  // lib/ui-tweaks-halo.js
+  var UI_TWEAKS_STYLE_ID = "ui-tweaks-style";
+  var UI_TWEAKS_HALO_STYLE_ID = "ui-tweaks-halo-style";
+  var HALO_LAYER_ID = "ui-tweaks-halo-layer";
+  var MARK_GROUPS = ["cell-pencilmarks", "cell-candidates"];
+  var HALO_GROUP_ORDER = [...MARK_GROUPS].reverse();
+
   // src/ui-tweaks/names.js
   var SCRIPT_ID = "ui-tweaks";
   var SCRIPT_NAME = "UI Tweaks";
   var CLASS_PREFIX = "ui-tweaks-";
-  var STYLE_ID = `${CLASS_PREFIX}style`;
-  var HALO_STYLE_ID = `${CLASS_PREFIX}halo-style`;
   var SVG_NS = "http://www.w3.org/2000/svg";
 
   // src/ui-tweaks/options.js
@@ -1558,10 +1563,9 @@ ${stack}`;
 
   // src/ui-tweaks/board-css.js
   var HIDE_SELECT_CSS = `${BOTTOM_ROW} [data-control="select"] { display: none !important; }`;
-  var HALO_LAYER_ID = `${CLASS_PREFIX}halo-layer`;
   var HALO_CLASS = `${CLASS_PREFIX}halo`;
   var HALO_TOP_CLASS = `${CLASS_PREFIX}halo-top`;
-  var HALO_CELL_GROUPS = ["cell-givens", "cell-values", "cell-candidates", "cell-pencilmarks"];
+  var HALO_CELL_GROUPS = ["cell-givens", "cell-values", ...HALO_GROUP_ORDER];
   var HALO_MIXED_GROUPS = ["underlay", "cages", "overlay"];
   var HALO_GROUPS = [...HALO_MIXED_GROUPS, ...HALO_CELL_GROUPS];
   var HALO_UNDER_GROUPS = [...HALO_MIXED_GROUPS, "cell-givens"];
@@ -1574,9 +1578,8 @@ ${group} { opacity: ${strength / 100}; }`;
     if (!size) return false;
     const texts = [...HALO_CELL_GROUPS.map((id) => `#svgrenderer #${id} text`), ...HALO_MIXED_GROUPS.map((id) => `#svgrenderer #${id} text${SETTER_STROKE}`)];
     return `${texts.join(", ")} { stroke: none !important; }
-` + haloStrokeCss(`#${HALO_LAYER_ID} > .${HALO_CLASS}`, size, strength) + haloWeightCss(MARK_GROUPS.flatMap((id) => [`#${HALO_LAYER_ID} > .${HALO_CLASS} > .${id} text`, `#${HALO_LAYER_ID} > .${HALO_CLASS} > .${id} tspan`]), size, weight);
+` + haloStrokeCss(`#${HALO_LAYER_ID} > .${HALO_CLASS}`, size, strength) + haloWeightCss(HALO_GROUP_ORDER.flatMap((id) => [`#${HALO_LAYER_ID} > .${HALO_CLASS} > .${id} text`, `#${HALO_LAYER_ID} > .${HALO_CLASS} > .${id} tspan`]), size, weight);
   }
-  var MARK_GROUPS = ["cell-candidates", "cell-pencilmarks"];
   var CENTER_INK = "var(--puzzle-candidate, #000)";
   var CORNER_INK = "var(--puzzle-pencilmark, #000)";
   var BOARD_MARK_COLORS = [
@@ -1908,7 +1911,7 @@ ${selectors.join(", ")} { stroke-width: ${size + weight}px !important; }` : "";
     const box = isFirefox() ? null : boxOfCopies(halo);
     if (box) keepInOneLayer(halo, box, PAST_COPIES);
   }
-  var OWN_STYLE = `style[id^="${CLASS_PREFIX}"]:not(#${STYLE_ID})`;
+  var OWN_STYLE = `style[id^="${CLASS_PREFIX}"]:not(#${UI_TWEAKS_STYLE_ID})`;
   var holdsHaloGroup = (node) => node instanceof window.Element && (HALO_GROUPS.includes(node.id) || node.querySelector(HALO_GROUP_IDS) !== null);
   var HALO_GROUP_IDS = HALO_GROUPS.map((id) => `#${id}`).join(", ");
   var HALO_GROUP_SELECTOR = HALO_GROUPS.map((id) => `#svgrenderer #${id}`).join(", ");
@@ -2248,11 +2251,13 @@ ${editor} .${prefix}divider { margin-left: 0; }
     function savePalette(steps) {
       colorPages.runInDialog(() => {
         const tool = Framework.app.tools.colour;
+        const stored = storedPalette(tool.palette);
+        const next = steps.reduce((palette, step) => step(palette) ?? palette, stored);
+        if (samePalette(next, stored) && samePalette(next, tool.palette)) return;
         writeOrRestore(() => {
           const was = tool.palette;
           return () => tool.setPalette(was);
         }, () => {
-          const next = steps.reduce((palette, step) => step(palette) ?? palette, storedPalette(tool.palette));
           tool.setPalette(next);
           tool.savePalette(next);
         });
@@ -2262,8 +2267,8 @@ ${editor} .${prefix}divider { margin-left: 0; }
     };
     function writeBoardStyle(shown = options) {
       const wanted = digitHalo.off ? { ...shown, [MARK_HALO]: 0 } : shown;
-      writeStyle(STYLE_ID, buildBoardCss(wanted));
-      writeStyle(HALO_STYLE_ID, buildHaloCss(wanted));
+      writeStyle(UI_TWEAKS_STYLE_ID, buildBoardCss(wanted));
+      writeStyle(UI_TWEAKS_HALO_STYLE_ID, buildHaloCss(wanted));
     }
     function setHaloCopies(wanted) {
       if (wanted === isWatchingHalo()) return;
@@ -2296,14 +2301,9 @@ ${editor} .${prefix}divider { margin-left: 0; }
     function openDialog() {
       const draft = { ...options };
       let pages = null;
-      const pageSteps = [];
+      let pageSteps = [];
       const restored = /* @__PURE__ */ new Set();
       const draftPalette = () => pages ?? currentPalette();
-      const pagesChanged = () => {
-        if (pages === null) return false;
-        const palette = currentPalette();
-        return !palette || !samePalette(pages, palette);
-      };
       const body = showSettingsDialog(dialogs, {
         prefix: CLASS_PREFIX,
         name: SCRIPT_NAME,
@@ -2313,14 +2313,14 @@ ${editor} .${prefix}divider { margin-left: 0; }
         bodyId: DIALOG_ID,
         styleId: DIALOG_STYLE_ID,
         css: DIALOG_CSS,
-        changed: () => changedRows(OPTION_ROWS, draft, options).length > 0 || restored.size > 0 || pagesChanged(),
+        changed: () => changedRows(OPTION_ROWS, draft, options).length > 0 || restored.size > 0 || pageSteps.length > 0,
         centerOverBoard: false,
         snapshot: snapshotSave,
         feature: settingsEntry,
         save: () => {
           saveChangedOptions(savedOptionsStore, draft, options, restored);
           applyOptions({ ...draft });
-          if (pagesChanged()) savePalette(pageSteps);
+          if (pageSteps.length > 0) savePalette(pageSteps);
         },
         copyPaste: {
           copied: () => saved.runInDialog(() => copiedSettings(savedOptionsStore)),
@@ -2369,12 +2369,12 @@ ${editor} .${prefix}divider { margin-left: 0; }
           const palette = draftPalette();
           if (!palette) return;
           pages = withoutAddedPages(palette) ?? pages;
-          pageSteps.push(withoutAddedPages);
+          pageSteps = [withoutAddedPages];
         });
         showPageButtons();
       };
       body.innerHTML = dialogBody();
-      if (rowIsCapped(document, STYLE_ID)) {
+      if (rowIsCapped(document, UI_TWEAKS_STYLE_ID)) {
         field("wrapButtons").disabled = true;
         field("wrapButtons").parentElement.querySelector("small").textContent = "Auto Color Cells or Adjustable Grid Labels already wraps this row, so this has no effect.";
       }
@@ -2392,9 +2392,11 @@ ${editor} .${prefix}divider { margin-left: 0; }
           const change = event.currentTarget.dataset.colorPage === "add" ? addColorPage : removeColorPage;
           colorPages.run(() => {
             const current = draftPalette();
-            const keys = change === removeColorPage ? lastAddedPage(current) : void 0;
             pages = change(current) ?? pages;
-            pageSteps.push(keys ? (palette) => removeColorPage(palette, keys) : change);
+            if (change === addColorPage) return pageSteps.push(addColorPage);
+            if (pageSteps.at(-1) === addColorPage) return pageSteps.pop();
+            const keys = lastAddedPage(current);
+            pageSteps.push((palette) => removeColorPage(palette, keys));
           });
           showPageButtons();
         }));
