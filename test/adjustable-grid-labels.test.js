@@ -568,7 +568,7 @@ test('drawnBoxes: in the givens layer a text counts only when its middle is past
 })
 
 test('drawnBoxes: UI Tweaks\' digit halo layer, which holds copies of the puzzle\'s texts, adds no box (#2104)', async () => {
-  const { HALO_LAYER_ID } = await import('../src/ui-tweaks/board-css.js')
+  const { HALO_LAYER_ID } = await import('../lib/ui-tweaks-halo.js')
   withDomPoint(() => {
     const layer = { id: HALO_LAYER_ID, getBBox: () => ({ x: 20, y: -2, width: 24, height: 40 }), getScreenCTM: () => ({}) }
     const svg = { children: [layer], getScreenCTM: () => ({ inverse: () => ({ multiply: (m) => m }) }) }

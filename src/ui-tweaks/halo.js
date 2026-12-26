@@ -2,7 +2,8 @@ import { isFirefox } from '../../lib/browser.js'
 import { keepInOneLayer } from '../../lib/one-layer.js'
 import { PRESS_CLAIM_ATTRIBUTE } from '../../lib/press-claim.js'
 import { SVG_NS, CLASS_PREFIX, STYLE_ID } from './names.js'
-import { HALO_LAYER_ID, HALO_CLASS, HALO_TOP_CLASS, HALO_MIXED_GROUPS, HALO_UNDER_GROUPS, HALO_GROUPS, MIXED_SHAPE_SELECTOR } from './board-css.js'
+import { HALO_LAYER_ID } from '../../lib/ui-tweaks-halo.js'
+import { HALO_CLASS, HALO_TOP_CLASS, HALO_MIXED_GROUPS, HALO_UNDER_GROUPS, HALO_GROUPS, MIXED_SHAPE_SELECTOR } from './board-css.js'
 
 // A copy keeps its text's class and attributes, so SudokuPad's rules place and size it wherever the board is drawn (its Screenshot copies only some of the page's rules:
 // docs/research/sudokupad-screenshot-tool.md). Its paint is frozen inline; its shape only when a rule that does not reach a copy (one scoped to the text's group) shapes the text (fitCopies).

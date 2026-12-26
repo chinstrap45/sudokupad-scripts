@@ -1870,6 +1870,14 @@ ${stack}`;
     return row >= 0 && row < rows && col >= 0 && col < cols ? { row, col } : null;
   }
 
+  // lib/ui-tweaks-halo.js
+  var UI_TWEAKS_STYLE_ID = "ui-tweaks-style";
+  var UI_TWEAKS_HALO_STYLE_ID = "ui-tweaks-halo-style";
+  var UI_TWEAKS_STYLE_IDS = [UI_TWEAKS_STYLE_ID, UI_TWEAKS_HALO_STYLE_ID];
+  var HALO_LAYER_ID = "ui-tweaks-halo-layer";
+  var MARK_GROUPS = ["cell-pencilmarks", "cell-candidates"];
+  var HALO_GROUP_ORDER = [...MARK_GROUPS].reverse();
+
   // src/adjustable-grid-labels/names.js
   var SCRIPT_NAME = "Adjustable Grid Labels";
   var CLASS_PREFIX = GRID_LABELS_CLASS_PREFIX;
@@ -1880,7 +1888,6 @@ ${stack}`;
   var SUDOKUPAD_LABELS_ID = "labels-rowcol";
   var SOLVER_LAYER_IDS = ["cell-highlights", "cell-errors", "cell-pen", "cell-pencilmarks", "cell-candidates", "cell-values"];
   var GIVENS_LAYER_ID = "cell-givens";
-  var HALO_LAYER_ID = "ui-tweaks-halo-layer";
   var SVG_NS = "http://www.w3.org/2000/svg";
 
   // src/adjustable-grid-labels/board.js
@@ -6192,8 +6199,6 @@ ${stack}`;
   var SCRIPT_ID5 = "large-puzzle-tools";
   var SCRIPT_NAME5 = "Large Puzzle Tools";
   var CLASS_PREFIX5 = "large-puzzle-tools-";
-  var HALO_LAYER_ID2 = "ui-tweaks-halo-layer";
-  var UI_TWEAKS_STYLE_IDS = ["ui-tweaks-style", "ui-tweaks-halo-style"];
   var TILED_ATTR = "data-large-puzzle-tools-tiled";
   var TILES_ID = `${CLASS_PREFIX5}tiles`;
 
@@ -6437,6 +6442,7 @@ ${stack}`;
   // src/large-puzzle-tools/quick-checks.js
   var PER_ACTION = ["pencilmarks", "cellconflicts"];
   var isPerAction = (features) => Array.isArray(features) && features.length > 0 && features.every((feature) => PER_ACTION.includes(feature));
+  var inPlayRange = ({ row, col }, minRC, maxRC) => row >= minRC[0] && row <= maxRC[0] && col >= minRC[1] && col <= maxRC[1];
   function createQuickChecks(source) {
     let held = null;
     const holds = (puzzle, current, mode, checker) => {
@@ -6492,8 +6498,7 @@ ${stack}`;
         const { cells } = puzzle;
         for (let i = 0, len = cells.length; i < len; i++) {
           const cell = cells[i];
-          const { row, col } = cell;
-          if (!(row >= minRC[0] && row <= maxRC[0] && col >= minRC[1] && col <= maxRC[1])) continue;
+          if (!inPlayRange(cell, minRC, maxRC)) continue;
           if (marks) checker.checkPencilmarks(errors, cell, lists[i]);
           if (values) checker.checkCellConflicts(errors, cell, lists[i]);
         }
@@ -6512,8 +6517,7 @@ ${stack}`;
         const { cells } = puzzle;
         for (let i = 0, len = cells.length; i < len; i++) {
           const cell = cells[i];
-          const { row, col } = cell;
-          if (!(row >= minRC[0] && row <= maxRC[0] && col >= minRC[1] && col <= maxRC[1])) continue;
+          if (!inPlayRange(cell, minRC, maxRC)) continue;
           const expected = solution[i];
           if (expected !== "?" && (cell.getVal() || ".") !== expected) return false;
         }
@@ -6575,7 +6579,7 @@ ${stack}`;
   var gridOfPuzzle = () => ({ rows: Framework.app.puzzle.rows, cols: Framework.app.puzzle.cols, cell: SvgRenderer.CellSize });
   var boardSvg = () => Framework.app.svgRenderer.getElem();
   var windowArea = () => ({ left: 0, top: document.querySelector(".topbar")?.getBoundingClientRect().bottom ?? 0, right: window.innerWidth, bottom: window.innerHeight });
-  var styleKey = () => `${UI_TWEAKS_STYLE_IDS.map((id) => document.getElementById(id)?.textContent ?? "").join("|")}|${document.getElementById(HALO_LAYER_ID2) ? "halo" : ""}`;
+  var styleKey = () => `${UI_TWEAKS_STYLE_IDS.map((id) => document.getElementById(id)?.textContent ?? "").join("|")}|${document.getElementById(HALO_LAYER_ID) ? "halo" : ""}`;
   var rectOf = (element3) => {
     const { left, top, right, bottom } = element3.getBoundingClientRect();
     return { left, top, right, bottom };
@@ -6690,7 +6694,7 @@ ${stack}`;
     }
     const isSelectionMark = (node) => GRID_LABELS_SELECTION_CLASSES.some((name) => node.classList?.contains(name));
     const selectionMarksOnly = (record) => record.type === "childList" && record.target.id === GRID_LABELS_GROUP_ID && [...record.addedNodes, ...record.removedNodes].every(isSelectionMark);
-    const inHaloLayer = (record) => record.target.closest?.(`#${HALO_LAYER_ID2}`);
+    const inHaloLayer = (record) => record.target.closest?.(`#${HALO_LAYER_ID}`);
     const tilingOnly = (record) => record.type === "attributes" && record.attributeName === TILED_ATTR;
     const matters = (record) => record.target !== boardSvg() && !tilingOnly(record) && !record.target.closest?.("defs, #cell-highlights") && !selectionMarksOnly(record) && !inHaloLayer(record);
     const styleChanged = () => styleKey() !== pictureStyle;
@@ -6799,8 +6803,6 @@ ${stack}`;
   var STYLE_ID4 = `${TILES_ID}-style`;
   var MARK_CLASS = `${CLASS_PREFIX5}mark`;
   var HALO_CLASS = `${CLASS_PREFIX5}mark-halo`;
-  var MARK_GROUPS = ["cell-pencilmarks", "cell-candidates"];
-  var HALO_ORDER = [...MARK_GROUPS].reverse();
   var HALO_PAINT = ["fill", "fill-opacity", "stroke", "stroke-width", "stroke-opacity", "stroke-linejoin", "stroke-linecap", "paint-order"];
   var COPIED_STYLES = [
     "display",
@@ -6986,7 +6988,7 @@ ${stack}`;
       for (
         const [parent, attribute, ids] of
         /** @type {[Element, string, string[]][]} */
-        [[halo, "data-halo", HALO_ORDER], [tile, "data-group", MARK_GROUPS]]
+        [[halo, "data-halo", HALO_GROUP_ORDER], [tile, "data-group", MARK_GROUPS]]
       ) {
         for (const id of ids) {
           const group = parent.appendChild(document.createElementNS(SVG_NS2, "g"));
@@ -7127,7 +7129,7 @@ ${stack}`;
       if (!active || !haloLook) return null;
       const all = document.createElementNS(SVG_NS2, "g");
       all.setAttribute("opacity", String(haloLook.opacity));
-      for (const id of HALO_ORDER) {
+      for (const id of HALO_GROUP_ORDER) {
         if (!haloLook.groups[id]) continue;
         const group = all.appendChild(document.createElementNS(SVG_NS2, "g"));
         group.setAttribute("opacity", String(haloLook.groups[id].opacity));
@@ -7224,7 +7226,7 @@ ${stack}`;
       grid: () => ({ rows: Framework.app.puzzle.rows, cols: Framework.app.puzzle.cols }),
       cell: () => SvgRenderer.CellSize,
       board: () => Framework.app.svgRenderer.getElem(),
-      halo: () => document.getElementById(HALO_LAYER_ID2),
+      halo: () => document.getElementById(HALO_LAYER_ID),
       puzzleTools: () => PuzzleTools,
       isOn: () => options[SPEED_FIXES]
     });
@@ -14963,8 +14965,6 @@ ${editor} .${prefix}divider { margin-left: 0; }
   var SCRIPT_ID9 = "ui-tweaks";
   var SCRIPT_NAME9 = "UI Tweaks";
   var CLASS_PREFIX8 = "ui-tweaks-";
-  var STYLE_ID6 = `${CLASS_PREFIX8}style`;
-  var HALO_STYLE_ID = `${CLASS_PREFIX8}halo-style`;
   var SVG_NS3 = "http://www.w3.org/2000/svg";
 
   // src/ui-tweaks/options.js
@@ -15167,10 +15167,9 @@ ${editor} .${prefix}divider { margin-left: 0; }
 
   // src/ui-tweaks/board-css.js
   var HIDE_SELECT_CSS = `${BOTTOM_ROW} [data-control="select"] { display: none !important; }`;
-  var HALO_LAYER_ID3 = `${CLASS_PREFIX8}halo-layer`;
   var HALO_CLASS2 = `${CLASS_PREFIX8}halo`;
   var HALO_TOP_CLASS = `${CLASS_PREFIX8}halo-top`;
-  var HALO_CELL_GROUPS = ["cell-givens", "cell-values", "cell-candidates", "cell-pencilmarks"];
+  var HALO_CELL_GROUPS = ["cell-givens", "cell-values", ...HALO_GROUP_ORDER];
   var HALO_MIXED_GROUPS = ["underlay", "cages", "overlay"];
   var HALO_GROUPS = [...HALO_MIXED_GROUPS, ...HALO_CELL_GROUPS];
   var HALO_UNDER_GROUPS = [...HALO_MIXED_GROUPS, "cell-givens"];
@@ -15183,9 +15182,8 @@ ${group} { opacity: ${strength / 100}; }`;
     if (!size) return false;
     const texts = [...HALO_CELL_GROUPS.map((id) => `#svgrenderer #${id} text`), ...HALO_MIXED_GROUPS.map((id) => `#svgrenderer #${id} text${SETTER_STROKE}`)];
     return `${texts.join(", ")} { stroke: none !important; }
-` + haloStrokeCss(`#${HALO_LAYER_ID3} > .${HALO_CLASS2}`, size, strength) + haloWeightCss(MARK_GROUPS2.flatMap((id) => [`#${HALO_LAYER_ID3} > .${HALO_CLASS2} > .${id} text`, `#${HALO_LAYER_ID3} > .${HALO_CLASS2} > .${id} tspan`]), size, weight);
+` + haloStrokeCss(`#${HALO_LAYER_ID} > .${HALO_CLASS2}`, size, strength) + haloWeightCss(HALO_GROUP_ORDER.flatMap((id) => [`#${HALO_LAYER_ID} > .${HALO_CLASS2} > .${id} text`, `#${HALO_LAYER_ID} > .${HALO_CLASS2} > .${id} tspan`]), size, weight);
   }
-  var MARK_GROUPS2 = ["cell-candidates", "cell-pencilmarks"];
   var CENTER_INK = "var(--puzzle-candidate, #000)";
   var CORNER_INK = "var(--puzzle-pencilmark, #000)";
   var BOARD_MARK_COLORS = [
@@ -15410,7 +15408,7 @@ ${selectors.join(", ")} { stroke-width: ${size + weight}px !important; }` : "";
     if (!givens) throw new Error("#cell-givens is missing from the board");
     const marks = board.querySelector("#cell-pencilmarks");
     if (!marks) throw new Error("#cell-pencilmarks is missing from the board");
-    let layer = document.getElementById(HALO_LAYER_ID3);
+    let layer = document.getElementById(HALO_LAYER_ID);
     const rebuilt = !layer || layer.nextElementSibling !== marks;
     if (rebuilt) plan = wholeBoard();
     for (const [id, only] of plan) if (!only) madeWith.delete(id);
@@ -15442,7 +15440,7 @@ ${selectors.join(", ")} { stroke-width: ${size + weight}px !important; }` : "";
       layer?.remove();
       haloCopies.clear();
       layer = document.createElementNS(SVG_NS3, "g");
-      layer.id = HALO_LAYER_ID3;
+      layer.id = HALO_LAYER_ID;
       layer.setAttribute("pointer-events", "none");
       marks.before(layer);
     }
@@ -15504,7 +15502,7 @@ ${selectors.join(", ")} { stroke-width: ${size + weight}px !important; }` : "";
     const box = isFirefox() ? null : boxOfCopies(halo);
     if (box) keepInOneLayer(halo, box, PAST_COPIES);
   }
-  var OWN_STYLE = `style[id^="${CLASS_PREFIX8}"]:not(#${STYLE_ID6})`;
+  var OWN_STYLE = `style[id^="${CLASS_PREFIX8}"]:not(#${UI_TWEAKS_STYLE_ID})`;
   var holdsHaloGroup = (node) => node instanceof window.Element && (HALO_GROUPS.includes(node.id) || node.querySelector(HALO_GROUP_IDS) !== null);
   var HALO_GROUP_IDS = HALO_GROUPS.map((id) => `#${id}`).join(", ");
   var HALO_GROUP_SELECTOR = HALO_GROUPS.map((id) => `#svgrenderer #${id}`).join(", ");
@@ -15537,7 +15535,7 @@ ${selectors.join(", ")} { stroke-width: ${size + weight}px !important; }` : "";
   }
   function putCopiesClassesBack(records) {
     for (const { attributeName, target, oldValue } of records) {
-      if (attributeName === "class" && oldValue !== null && target instanceof window.Element && target.closest(`#${HALO_LAYER_ID3}`)) target.setAttribute("class", oldValue);
+      if (attributeName === "class" && oldValue !== null && target instanceof window.Element && target.closest(`#${HALO_LAYER_ID}`)) target.setAttribute("class", oldValue);
     }
   }
   function isRestyled() {
@@ -15573,7 +15571,7 @@ ${selectors.join(", ")} { stroke-width: ${size + weight}px !important; }` : "";
       if (putBack(record)) continue;
       const { type, target, attributeName, addedNodes, removedNodes } = record;
       const element3 = target instanceof window.Element ? target : target.parentElement;
-      if (element3?.closest(`#${HALO_LAYER_ID3}`)) {
+      if (element3?.closest(`#${HALO_LAYER_ID}`)) {
         if ([...removedNodes].some(wasThere)) return wholeBoard();
         continue;
       }
@@ -15615,7 +15613,7 @@ ${selectors.join(", ")} { stroke-width: ${size + weight}px !important; }` : "";
     stopHaloWatches();
     haloCopies.clear();
     madeWith.clear();
-    document.getElementById(HALO_LAYER_ID3)?.remove();
+    document.getElementById(HALO_LAYER_ID)?.remove();
     if (!on) return;
     const keepInStep = (records) => digitHalo.run(() => {
       const all = [...records, ...haloWatches.flatMap((watch2) => watch2.takeRecords())];
@@ -15813,8 +15811,8 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS2}`, halo, options[HALO_STRENGTH])}${halo
     };
     function writeBoardStyle(shown = options) {
       const wanted = digitHalo.off ? { ...shown, [MARK_HALO]: 0 } : shown;
-      writeStyle(STYLE_ID6, buildBoardCss(wanted));
-      writeStyle(HALO_STYLE_ID, buildHaloCss(wanted));
+      writeStyle(UI_TWEAKS_STYLE_ID, buildBoardCss(wanted));
+      writeStyle(UI_TWEAKS_HALO_STYLE_ID, buildHaloCss(wanted));
     }
     function setHaloCopies(wanted) {
       if (wanted === isWatchingHalo()) return;
@@ -15925,7 +15923,7 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS2}`, halo, options[HALO_STRENGTH])}${halo
         showPageButtons();
       };
       body.innerHTML = dialogBody();
-      if (rowIsCapped(document, STYLE_ID6)) {
+      if (rowIsCapped(document, UI_TWEAKS_STYLE_ID)) {
         field("wrapButtons").disabled = true;
         field("wrapButtons").parentElement.querySelector("small").textContent = "Auto Color Cells or Adjustable Grid Labels already wraps this row, so this has no effect.";
       }
