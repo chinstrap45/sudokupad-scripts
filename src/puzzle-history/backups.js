@@ -191,8 +191,9 @@ function writesFor (id, held, merged) {
   const wanted = [[progressName, merged.progress, held?.progress], [notesName, merged.notes, held?.notes], [changesName, merged.changes, held?.changes]]
   const shortid = shortidOf(merged.progress.text)
   // A copy that came from the file waits for an answer at the restore bar, until then the copier leaves it be.
-  // Loading asks for the progress again: a copy dismissed before is offered again, unless SudokuPad's own save is as new (#1949).
-  if (merged.progress !== held?.progress || (merged.progress.time <= dismissedTime(progressName) && (savedTimeOf(progressName) ?? 0) < merged.progress.time)) wanted.push([pendingKey(id), merged.progress.time, undefined])
+  // Loading asks for the progress again, so a copy dismissed before is offered again (#1949). None is offered over a save of SudokuPad's as new (#2155).
+  const newer = merged.progress.time > (savedTimeOf(progressName) ?? 0)
+  if (newer && (merged.progress !== held?.progress || merged.progress.time <= dismissedTime(progressName))) wanted.push([pendingKey(id), merged.progress.time, undefined])
   if (Object.keys(merged.record).length > 0) wanted.push([recordKey(id), { ...recordOf(id), ...merged.record }, recordOf(id)])
   if (merged.difficulty) wanted.push([difficultyKey(shortid || id), merged.difficulty, held?.difficulty])
   return wanted.flatMap(([key, value, had]) => (value === undefined || JSON.stringify(value) === JSON.stringify(had) ? [] : [/** @type {[string, unknown]} */([key, { v: STORE_VERSION, data: value }])]))

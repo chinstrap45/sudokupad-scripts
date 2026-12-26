@@ -95,6 +95,9 @@ test('loading a file writes only the values that change, and a second load of th
   writes.length = 0
   backups.loadPuzzles([file])
   assert.deepEqual(writes, [])
+  gm.set('progress_abc', env({ text: progress(500), time: 500 }))
+  backups.loadPuzzles([file])
+  assert.equal(backups.pendingTime('abc'), undefined, 'an older file is not offered')
 })
 
 test('loading a file over a newer copy keeps the newer progress, adds what it lacks and does not offer a restore', async (t) => {
@@ -205,9 +208,24 @@ test('loading a file brings back a removed puzzle: its marker goes, and the copi
   gm.set('progress_abc', env({ text: progress(100, 'one'), time: 100 }))
   backups.removePuzzles([{ id: 'abc', href: '', time: 100 }])
   assert.ok(gm.has('removed_abc'))
+  site.set('progress_abc', progress(200, 'one'))
   backups.loadPuzzles([entry(200)])
   assert.equal(gm.has('removed_abc'), false)
   assert.equal(backups.backupOf('progress_abc')?.time, 200)
+})
+
+test('a file loaded after a removal is offered only when its copy is newer than SudokuPad\'s own save, which is copied again otherwise (#2155)', async (t) => {
+  const backups = await load()
+  t.after(() => reset(backups))
+  site.set('progress_abc', progress(300, 'one,two'))
+  for (const [time, offered, copied] of [[200, undefined, 300], [300, undefined, 300], [400, 400, 400]]) {
+    gm.set('progress_abc', env({ text: progress(300, 'one,two'), time: 300 }))
+    backups.removePuzzles([{ id: 'abc', href: '', time: 300 }])
+    backups.loadPuzzles([entry(time)])
+    assert.equal(backups.pendingTime('abc'), offered, `the file's copy at ${time}`)
+    backups.copier(new Set())()
+    assert.equal(backups.backupOf('progress_abc')?.time, copied, `the copy after a file at ${time}`)
+  }
 })
 
 test('a pending mark holds the copy against a newer save until it is answered, as the mark of a restore bar does (#2039)', async (t) => {

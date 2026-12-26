@@ -362,8 +362,9 @@ test('a record removed while its puzzle is open is written again by the next cop
   page.GM_deleteValue = (key) => store.delete(key)
   page.GM_listValues = () => [...store.keys()]
   const { recordPuzzles } = await import('../src/puzzle-history/record.js')
-  const { recordOf, saveRecord, removePuzzles } = await import('../src/puzzle-history/backups.js')
-  const app = { on: () => {}, puzzle: { puzzleId: 'abc', currentPuzzle: { title: 'T', author: 'A' }, on: () => {}, hasSolution: () => true, isCompleted: () => false } }
+  const { recordOf, removePuzzles } = await import('../src/puzzle-history/backups.js')
+  const handlers = /** @type {any} */ ({})
+  const app = { on: (name, fn) => { handlers[name] = fn }, puzzle: { puzzleId: 'abc', currentPuzzle: { title: 'T', author: 'A' }, on: () => {}, hasSolution: () => true, isCompleted: () => false } }
   page.Framework = { app, getSetting: () => false }
   page.window = page.window ?? page
   page.window.location = { href: 'https://sudokupad.app/abc' }
@@ -380,7 +381,7 @@ test('a record removed while its puzzle is open is written again by the next cop
   assert.deepEqual([recordOf('abc').title, recordOf('abc').setter], ['T', 'A'])
   // Solved before the record came back: the solved mark has no title with it, and the title is added.
   store.delete('record_abc')
-  saveRecord('abc', { solved: true })
+  handlers.dialognoerrors()
   ensureRecord()
   assert.deepEqual([recordOf('abc').title, recordOf('abc').solved], ['T', true])
 })

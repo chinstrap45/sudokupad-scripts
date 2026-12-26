@@ -106,6 +106,9 @@ test('loading a file offers a copy again whether or not it was dismissed, and wi
   assert.equal(backups.pendingTime('abc'), 200)
   // A copy no newer than SudokuPad's own save is not offered over it.
   backups.answerPending('abc')
+  site.set('progress_abc', progress(200, 'b'))
+  backups.loadPuzzles([entry])
+  assert.equal(backups.pendingTime('abc'), undefined, 'as new')
   site.set('progress_abc', progress(900, 'c'))
   backups.loadPuzzles([entry])
   assert.equal(backups.pendingTime('abc'), undefined)
