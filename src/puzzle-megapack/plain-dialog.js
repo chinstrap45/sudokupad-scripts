@@ -1,0 +1,48 @@
+// The switches on a page that has no SudokuPad dialog (Logic Masters, Penpa+): the same rows in a dialog of the page's own, saved to the same storage.
+import { writeStyle } from '../../lib/basics.js'
+import { writeOrRestore } from '../../lib/settings-dialog.js'
+import { saveChoice, snapshotChoice } from './choice.js'
+import { CLASS_PREFIX, DIALOG_CSS, DIALOG_ID, switchesHtml, wireSwitches } from './dialog.js'
+import { partsOn, savedSwitches } from './switches.js'
+
+const PLAIN_ID = `${CLASS_PREFIX}plain`
+const PLAIN_CSS = [
+  `#${PLAIN_ID} { font: 15px/1.4 sans-serif; color: #222; width: min(460px, calc(100vw - 24px)); max-height: calc(100vh - 24px); overflow: auto; border: 1px solid #aaa; border-radius: 8px; padding: 16px 20px; }`,
+  `#${PLAIN_ID} h2 { margin: 0 0 10px; font-size: 18px; }`,
+  `#${PLAIN_ID} small { color: #555; }`,
+  `#${PLAIN_ID} .${CLASS_PREFIX}buttons { display: flex; gap: 8px; margin-top: 14px; }`,
+  `#${PLAIN_ID} .${CLASS_PREFIX}buttons button { font: inherit; padding: 4px 14px; cursor: pointer; }`,
+  `#${PLAIN_ID} .${CLASS_PREFIX}status { color: #b3261e; min-height: 1.4em; margin-top: 6px; }`
+].join('\n')
+
+/**
+ * Opens the dialog of switches, one for each part, over the page. Save stores them as the SudokuPad dialog does; a failed Save keeps the dialog open and says why.
+ * @param {{ name: string, parts: { id: string, name: string, summary: string, sites: import('./sites.js').Site[] }[] }} context
+ */
+export function openPlainDialog ({ name, parts }) {
+  if (document.getElementById(PLAIN_ID)) return
+  const ids = parts.map(({ id }) => id)
+  writeStyle(`${PLAIN_ID}-style`, `${PLAIN_CSS}\n${DIALOG_CSS}`)
+  const box = document.createElement('dialog')
+  box.id = PLAIN_ID
+  box.setAttribute('aria-label', name)
+  box.innerHTML = `<h2>${name}</h2><div id="${DIALOG_ID}"></div><div class="${CLASS_PREFIX}status" role="alert"></div>` +
+    `<div class="${CLASS_PREFIX}buttons"><button type="button" data-act="save">Save</button><button type="button" data-act="cancel">Cancel</button></div>`
+  const body = /** @type {HTMLElement} */ (box.querySelector(`#${DIALOG_ID}`))
+  body.innerHTML = switchesHtml(parts, partsOn(savedSwitches(), ids), 'Copy and Paste of the settings are in SudokuPad\'s own dialog.')
+  const wired = wireSwitches(body, ids)
+  const close = () => { box.close(); box.remove() }
+  box.addEventListener('cancel', (event) => { event.preventDefault(); close() })
+  box.querySelector('[data-act="cancel"]').addEventListener('click', close)
+  box.querySelector('[data-act="save"]').addEventListener('click', () => {
+    try {
+      writeOrRestore(snapshotChoice, () => saveChoice(ids, wired.checked()))
+    } catch (error) {
+      box.querySelector(`.${CLASS_PREFIX}status`).textContent = `Not saved: ${error?.message ?? error}`
+      return
+    }
+    close()
+  })
+  document.body.append(box)
+  box.showModal()
+}

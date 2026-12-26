@@ -1,0 +1,182 @@
+'use strict'
+// Copy and Paste of the Megapack's dialog (#2131), the switches' summaries and the "All scripts" state (#2125).
+const { test } = require('node:test')
+const assert = require('node:assert/strict')
+
+const { PARTS } = require('../src/puzzle-megapack/sites.js')
+const { allSwitchState, partsAfterPaste } = require('../src/puzzle-megapack/switches.js')
+const { SCRIPTS, SWITCHES_COPY_KEY, copiedText, megapackReaders, pasteMessage, readSwitches, scriptsIn, upgradedCopy, writeSettings } = require('../src/puzzle-megapack/transfer.js')
+const { pastedSettings, wireActs } = require('../lib/settings-dialog.js')
+const { copyPasteOf } = require('../src/puzzle-megapack/transfer.js')
+const { SWITCHES_KEY } = require('../src/puzzle-megapack/switches.js')
+const { CHOSEN_KEY } = require('../src/puzzle-megapack/first-run.js')
+
+const IDS = PARTS.map(({ id }) => id)
+const memoryStore = (/** @type {Record<string, unknown>} */ start = {}) => {
+  const held = new Map(Object.entries(start))
+  return { held, getData: (key) => (held.has(key) ? held.get(key) : null), setData: (key, value) => held.set(key, value), removeData: (key) => held.delete(key) }
+}
+const parsed = (text) => JSON.parse(text)
+// The text a paste reads, as the dialog reads it.
+const pastedFrom = (text) => pastedSettings(text, megapackReaders(IDS), upgradedCopy)
+
+test('every part has a one-line summary beside its name', () => {
+  for (const part of PARTS) {
+    assert.equal(typeof part.summary, 'string', `${part.id} has no summary`)
+    assert.ok(part.summary.length > 0 && part.summary.length <= 50 && !part.summary.includes('\n') && !/[.]$/.test(part.summary), `${part.id}: "${part.summary}"`)
+  }
+})
+
+test('"All scripts" is on when every script is, off when none is, and mixed in between', () => {
+  assert.deepEqual(allSwitchState(12, 12), { checked: true, indeterminate: false })
+  assert.deepEqual(allSwitchState(0, 12), { checked: false, indeterminate: false })
+  assert.deepEqual(allSwitchState(5, 12), { checked: false, indeterminate: true })
+  assert.deepEqual(allSwitchState(11, 12), { checked: false, indeterminate: true })
+})
+
+test('pasted switches decide the parts they name, and a part the paste does not name stays as it was', () => {
+  assert.deepEqual(partsAfterPaste({ a: true, b: true }, ['a', 'b', 'c'], { a: false, c: true }), ['b', 'c'])
+  assert.deepEqual(partsAfterPaste(null, ['a', 'b'], { b: true }), ['b'])
+})
+
+test('no two scripts read the same key, so one text can hold them all', () => {
+  const seen = new Map()
+  for (const { id, readers } of SCRIPTS) {
+    for (const key of Object.keys(readers)) {
+      assert.equal(seen.get(key), undefined, `${key} is read by ${seen.get(key)} and ${id}`)
+      seen.set(key, id)
+    }
+  }
+  assert.ok(!seen.has(SWITCHES_COPY_KEY))
+  assert.deepEqual(Object.keys(megapackReaders(IDS)).sort(), [...seen.keys(), SWITCHES_COPY_KEY].sort())
+})
+
+test('the switches in a copy are those of the known parts, each true or false', () => {
+  assert.deepEqual(readSwitches({ 'dark-page': true, 'ui-tweaks': false, 'future-part': true }, IDS), { 'dark-page': true, 'ui-tweaks': false })
+  for (const bad of [null, 'dark-page', ['dark-page'], {}, { 'future-part': true }, { 'dark-page': 'yes' }, { 'dark-page': true, 'ui-tweaks': 1 }]) assert.equal(readSwitches(bad, IDS), undefined, JSON.stringify(bad))
+})
+
+test('Copy puts one line with every switch, switched-off scripts included, and every script\'s own settings', () => {
+  const text = copiedText(memoryStore({ DarkPage_color: '#336699', UiTweaks_digitSize: 120 }), IDS, { 'dark-page': true })
+  assert.ok(!text.includes('\n'))
+  const copy = parsed(text)
+  assert.deepEqual(copy[SWITCHES_COPY_KEY], Object.fromEntries(IDS.map((id) => [id, id === 'dark-page'])))
+  assert.equal(copy.DarkPage_color, '#336699')
+  assert.equal(copy.UiTweaks_digitSize, 120, 'UI Tweaks is switched off and is copied')
+  // Auto Color Cells' marks of added preloads and the pen and note colors are copied only once saved.
+  for (const { readers } of SCRIPTS) for (const key of Object.keys(readers).filter((one) => !one.startsWith('ColorByDigit_added') && !one.endsWith('_colors'))) assert.ok(Object.hasOwn(copy, key), `${key} is not in the copy`)
+})
+
+test('what Copy writes pastes into another browser, and a second Copy there is the same text', () => {
+  const desktop = memoryStore({
+    DarkPage_color: '#336699',
+    UiTweaks_digitSize: 120,
+    UiTweaks_markHalo: 3,
+    TextAnywhere_width: 9,
+    LargePuzzleTools_minimapCorner: 'top-right',
+    ColorByDigit_profiles: { v: 0, data: { profiles: [{ name: 'Mine', groups: [{ key: 'j', digits: ['1', '2'] }] }], active: 0 } },
+    PenColor_thickness: 7
+  })
+  const text = copiedText(desktop, IDS, { 'dark-page': true, 'text-anywhere': true })
+  const laptop = memoryStore()
+  const { values, skipped } = pastedFrom(text)
+  assert.equal(skipped, 0)
+  writeSettings(laptop, values)
+  assert.equal(laptop.getData('DarkPage_color'), '#336699')
+  // A paste carries no Auto Color Cells mode, which only its button sets.
+  const withoutMode = (copy) => ({ ...parsed(copy), ColorByDigit_ticks: undefined })
+  assert.deepEqual(withoutMode(copiedText(laptop, IDS, { 'dark-page': true, 'text-anywhere': true })), withoutMode(text))
+  assert.deepEqual(laptop.getData('ColorByDigit_ticks'), { on: false }, 'profiles pasted into an install with no saved mode do not turn Auto Color Cells on')
+  assert.equal(laptop.getData('UiTweaks_markHalo'), 3)
+  assert.equal(laptop.getData('PenColor_thickness'), 7)
+  assert.equal(parsed(text).ColorByDigit_profiles.profiles[0].name, 'Mine')
+})
+
+test('the pen colors and the note colors, and a script that is off, travel with the rest', () => {
+  const colors = { 1: '#aa0000', 2: '#00aa00', 3: '#0000aa', 4: '#aaaa00', 5: '#00aaaa', 6: '#aa00aa', 7: '#111111', 8: '#222222', 9: '#333333' }
+  const desktop = memoryStore({ PenColor_colors: colors, TextAnywhere_colors: colors, TextAnywhere_width: 9 })
+  const text = copiedText(desktop, IDS, null)
+  const laptop = memoryStore()
+  writeSettings(laptop, pastedFrom(text).values)
+  assert.deepEqual(laptop.getData('PenColor_colors'), colors)
+  assert.deepEqual(laptop.getData('TextAnywhere_colors'), colors)
+  assert.equal(copiedText(laptop, IDS, null), text)
+})
+
+test('each value goes through its script\'s reader: one it refuses is skipped and counted, and the rest are saved', () => {
+  const text = JSON.stringify({ [SWITCHES_COPY_KEY]: { 'dark-page': true }, DarkPage_color: 'not a color', UiTweaks_digitSize: 120, UiTweaks_markHalo: 'big' })
+  const { values, skipped } = pastedFrom(text)
+  assert.equal(skipped, 2)
+  assert.deepEqual(Object.keys(values).sort(), [SWITCHES_COPY_KEY, 'UiTweaks_digitSize'].sort())
+  const store = memoryStore()
+  writeSettings(store, values)
+  assert.deepEqual([...store.held.keys()].sort(), ['UiTweaks_digitSize'], 'a refused value writes nothing, and a switch is no setting of a script')
+})
+
+test('a script the text does not hold is left as it was', () => {
+  const store = memoryStore({ UiTweaks_digitSize: 140, DarkPage_color: '#336699' })
+  writeSettings(store, pastedFrom(JSON.stringify({ DarkPage_color: '#112233' })).values)
+  assert.equal(store.getData('DarkPage_color'), '#112233')
+  assert.equal(store.getData('UiTweaks_digitSize'), 140)
+})
+
+test('text that is not Megapack settings changes nothing and says so', () => {
+  assert.deepEqual(pastedFrom('{"hello":1}'), { values: {}, skipped: 0 })
+  assert.equal(pasteMessage({}, 0), 'Nothing to paste: the text is not Megapack settings.')
+  assert.throws(() => pastedFrom('not json'), /not .*cop/i)
+})
+
+test('an older copy\'s keys are read as the script reads them in its own dialog', () => {
+  const { values } = pastedFrom(JSON.stringify({ DrawTool_width: 9 }))
+  assert.equal(values.TextAnywhere_width, 9)
+})
+
+test('the paste says how many scripts it set, how many values it skipped, and that a reload is needed', () => {
+  const values = { [SWITCHES_COPY_KEY]: { 'dark-page': true }, DarkPage_color: '#112233', UiTweaks_digitSize: 120 }
+  assert.deepEqual(scriptsIn(values).sort(), ['dark-page', 'ui-tweaks'])
+  assert.equal(pasteMessage(values, 0), 'Pasted the switches and the settings of 2 scripts. Reload the page for them to take effect.')
+  assert.equal(pasteMessage({ DarkPage_color: '#112233' }, 1), 'Pasted the settings of 1 script; skipped 1 value that did not check out. Reload the page for them to take effect.')
+  assert.match(pasteMessage({}, 3), /^Pasted nothing; skipped 3 values/)
+})
+
+// The Paste button as the dialog wires it, on a page with Tampermonkey's storage in `gm` and SudokuPad's in `page`.
+const pressPaste = async (text, { gm, page, shown }) => {
+  Object.assign(globalThis, { GM_getValue: (key, fallback) => (gm.has(key) ? gm.get(key) : fallback), GM_setValue: (key, value) => gm.set(key, value), GM_deleteValue: (key) => gm.delete(key) })
+  const status = { textContent: '', dataset: {} }
+  let listener
+  const root = /** @type {any} */ ({ querySelector: () => status, addEventListener: (type, fn) => { listener = fn } })
+  const feature = /** @type {any} */ ({ runInDialog: (fn) => fn() })
+  const acts = copyPasteOf({ ids: IDS, pageStore: page, feature }, (on) => shown.push(on))
+  wireActs(root, /** @type {any} */ ({ ...acts, feature }), /** @type {any} */ ({ navigator: { clipboard: { readText: async () => text } } }))
+  await listener({ target: { closest: () => ({ dataset: { act: 'paste-settings' } }) }, preventDefault () {}, stopPropagation () {} })
+  return status
+}
+
+test('Paste saves the switches and the settings at once, shows the switches in the dialog, and says what it did', async () => {
+  const gm = new Map([[SWITCHES_KEY, { 'ui-tweaks': true, 'dark-page': true }]])
+  const page = memoryStore({ DarkPage_color: '#000001' })
+  const shown = []
+  const text = JSON.stringify({ [SWITCHES_COPY_KEY]: { 'dark-page': false, 'text-anywhere': true }, DarkPage_color: '#112233', UiTweaks_markHalo: 'big' })
+  const status = await pressPaste(text, { gm, page, shown })
+  assert.deepEqual(gm.get(SWITCHES_KEY), { 'text-anywhere': true, 'ui-tweaks': true })
+  assert.equal(gm.get(CHOSEN_KEY), true)
+  assert.equal(page.getData('DarkPage_color'), '#112233')
+  assert.deepEqual(shown, [['text-anywhere', 'ui-tweaks']])
+  assert.equal(status.textContent, 'Pasted the switches and the settings of 1 script; skipped 1 value that did not check out. Reload the page for them to take effect.')
+})
+
+test('a Paste that fails halfway puts back every setting and every switch it had changed', async () => {
+  const before = { 'ui-tweaks': true }
+  const gm = new Map([[SWITCHES_KEY, before]])
+  const page = memoryStore({ DarkPage_color: '#000001' })
+  const setData = page.setData
+  page.setData = (key, value) => { if (key === 'UiTweaks_digitSize') throw new Error('the browser refused the write'); return setData(key, value) }
+  const shown = []
+  const text = JSON.stringify({ [SWITCHES_COPY_KEY]: { 'dark-page': true }, DarkPage_color: '#112233', UiTweaks_digitSize: 120 })
+  const status = await pressPaste(text, { gm, page, shown })
+  assert.deepEqual(gm.get(SWITCHES_KEY), before)
+  assert.equal(gm.has(CHOSEN_KEY), false)
+  assert.equal(page.getData('DarkPage_color'), '#000001')
+  assert.deepEqual(shown, [], 'the dialog\'s switches are as they were')
+  assert.match(status.textContent, /^Could not paste: the browser refused the write/)
+})

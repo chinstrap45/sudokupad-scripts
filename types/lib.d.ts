@@ -84,9 +84,12 @@ type DialogFramework = Pick<SudokuPadFramework, 'closeDialog'> & {
 
 interface CopyPaste {
   copied (): string
+  copiedMessage?: string
   readers: Record<string, Reader>
   upgrade? (data: any): any
   apply (values: Record<string, any>): void
+  report? (values: Record<string, any>, skipped: number, from?: string): string
+  snapshot? (): () => void
 }
 
 // What a script gives lib/settings-dialog.js's showSettingsDialog.

@@ -94,15 +94,20 @@ const codeOf = (script) => withGmStorage(typeof script === 'string' ? scriptSour
 // Where `withGmStorage` keeps Tampermonkey's storage: a suite that clears the site's data leaves these keys, as a browser leaves the extension's.
 export const GM_PREFIX = '__gm__:'
 // No userscript manager runs here, so a script that is granted Tampermonkey's storage gets the four calls ahead of it, on the page's
-// localStorage under GM_PREFIX. `npm run test:tampermonkey` runs it on the real ones.
+// localStorage under GM_PREFIX, and a script that is granted the menu gets its call, which records the items. `npm run test:tampermonkey` runs it on the real ones.
 /** @param {string} code */
 export const withGmStorage = (code) => {
   if (!/^\/\/ @grant\s+GM_/m.test(code)) return code
+  const menu = `
+  // Tampermonkey's menu: the items a script added, which \`window.__gmMenu[name]()\` presses.
+  window.__gmMenu = {}
+  window.GM_registerMenuCommand = (name, handler) => { window.__gmMenu[name] = handler }`
+  const grantsMenu = /^\/\/ @grant\s+GM_registerMenuCommand\s*$/m.test(code)
   return `;{
   window.GM_getValue = (key, fallback) => { const held = window.localStorage.getItem('${GM_PREFIX}' + key); return held === null ? fallback : JSON.parse(held) }
   window.GM_setValue = (key, value) => window.localStorage.setItem('${GM_PREFIX}' + key, JSON.stringify(value))
   window.GM_listValues = () => Object.keys(window.localStorage).filter((key) => key.startsWith('${GM_PREFIX}')).map((key) => key.slice(${GM_PREFIX.length}))
-  window.GM_deleteValue = (key) => window.localStorage.removeItem('${GM_PREFIX}' + key)
+  window.GM_deleteValue = (key) => window.localStorage.removeItem('${GM_PREFIX}' + key)${grantsMenu ? menu : ''}
 }
 ${code}`
 }

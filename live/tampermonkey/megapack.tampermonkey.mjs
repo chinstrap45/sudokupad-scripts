@@ -19,10 +19,13 @@ const DIALOG = '#megapack-dialog'
 const MEGAPACK_BAR = '#sudokupad-scripts-notices [data-script="puzzle-megapack"]'
 const SOURCE = readFileSync(new URL(`../../${FILE}`, import.meta.url), 'utf8')
 const RUN_MS = 10000
-const MARKER = ';((page) => (page.__ran ||= []).push("megapack"))(typeof unsafeWindow === \'undefined\' ? window : unsafeWindow);'
+// The marker also records whether Tampermonkey gave the script `GM_registerMenuCommand` (#2125).
+const MARKER = ';((page) => { (page.__ran ||= []).push("megapack"); page.__menuGrant = typeof GM_registerMenuCommand })(typeof unsafeWindow === \'undefined\' ? window : unsafeWindow);'
 const HEADER_END = '// ==/UserScript=='
 const marked = (text) => text.replace(HEADER_END, `${HEADER_END}\n${MARKER}`)
-const earlier = (text) => text.replace(/^(\/\/ @version\s+).*$/m, '$10.0.1')
+const MENU_GRANT = /^\/\/ @grant\s+GM_registerMenuCommand\n/m
+// A version before the menu item: older, and without its grant.
+const earlier = (text) => text.replace(/^(\/\/ @version\s+).*$/m, '$10.0.1').replace(MENU_GRANT, '')
 const html = (body) => ({ contentType: 'text/html; charset=utf-8', body })
 const PORTAL = 'https://logic-masters.de/Raetselportal/'
 const PENPA = 'https://swaroopg92.github.io/penpa-edit/'
@@ -42,16 +45,6 @@ describe('the Megapack in Tampermonkey', { concurrency: false }, () => {
     await tm?.close()
   })
 
-  it('installs, and the checkout\'s copy then installs over it as an update', async () => {
-    assert.equal(await installScript(tm, served.url + FILE), 'Install')
-    files[FILE] = marked(SOURCE)
-    assert.notEqual(await installScript(tm, served.url + FILE), 'Install', 'Tampermonkey offered the checkout\'s copy as a new script, not an update')
-  })
-
-  it('the dashboard lists it once, at the checkout\'s @version', async () => {
-    assert.deepEqual(await installedScripts(tm), [{ name: headerField(SOURCE, 'name'), version: headerVersion(SOURCE) }])
-  })
-
   const onPuzzlePage = async (check) => {
     const { p, errors } = await newPage(tm.context)
     try {
@@ -65,6 +58,35 @@ describe('the Megapack in Tampermonkey', { concurrency: false }, () => {
       await p.close()
     }
   }
+  it('installs an earlier version, which has no menu item, and a switch saved there', async () => {
+    assert.ok(MENU_GRANT.test(SOURCE), 'the checkout\'s copy asks for the menu')
+    assert.equal(await installScript(tm, served.url + FILE), 'Install')
+    await onPuzzlePage(async (p) => {
+      assert.equal(await p.evaluate(() => /** @type {any} */ (window).__menuGrant), 'undefined')
+      await openScriptDialog(p, MEGAPACK_NAME, DIALOG)
+      await p.locator(`${DIALOG} input[data-part="dark-page"]`).check()
+      await dialogButton(p, 'Save').click()
+    })
+  })
+
+  it('the checkout\'s copy then installs over it as an update, Tampermonkey accepts its menu grant, and the switch saved before stays', async () => {
+    files[FILE] = marked(SOURCE)
+    assert.notEqual(await installScript(tm, served.url + FILE), 'Install', 'Tampermonkey offered the checkout\'s copy as a new script, not an update')
+    await onPuzzlePage(async (p) => {
+      assert.equal(await p.evaluate(() => /** @type {any} */ (window).__menuGrant), 'function', 'the updated script has GM_registerMenuCommand')
+      await SCRIPTS.find((script) => script.name === 'Dark Page').ready(p)
+      await openScriptDialog(p, MEGAPACK_NAME, DIALOG)
+      assert.deepEqual(await p.locator(`${DIALOG} input[data-part]:checked`).evaluateAll((boxes) => boxes.map((box) => box.dataset.part)), ['dark-page'])
+      // Back to no part on, as the tests after this one start from.
+      await p.locator(`${DIALOG} input[data-part="dark-page"]`).uncheck()
+      await dialogButton(p, 'Save').click()
+    })
+  })
+
+  it('the dashboard lists it once, at the checkout\'s @version', async () => {
+    assert.deepEqual(await installedScripts(tm), [{ name: headerField(SOURCE, 'name'), version: headerVersion(SOURCE) }])
+  })
+
   const styled = SCRIPTS.filter((script) => script.style)
 
   it('with no switch saved, a new install changes nothing on the puzzle page but its one settings button', () => onPuzzlePage(async (p) => {

@@ -18,6 +18,7 @@
 // @grant        GM_setValue
 // @grant        GM_listValues
 // @grant        GM_deleteValue
+// @grant        GM_registerMenuCommand
 // @run-at       document-start
 // @updateURL    https://raw.githubusercontent.com/chinstrap45/sudokupad-scripts/main/puzzle-megapack.user.js
 // @downloadURL  https://raw.githubusercontent.com/chinstrap45/sudokupad-scripts/main/puzzle-megapack.user.js
@@ -872,14 +873,14 @@ ${stack}`;
     if (applied === 0 && skipped === 0) return "Nothing to paste: the text holds none of this script's settings.";
     return `Pasted ${applied} setting${applied === 1 ? "" : "s"}${skipped ? `; skipped ${skipped} that did not check out` : ""}.`;
   }
-  function wireActs(root, { copied, readers, upgrade, apply, snapshot, feature }, win) {
+  function wireActs(root, { copied, copiedMessage = "Settings copied.", readers, upgrade, apply, report = (values, skipped, from) => pasteReport(Object.keys(values).length, skipped, from), snapshot, feature }, win) {
     const say = (message, options) => setDialogStatus(root, message, options);
     const acts = {
       "copy-settings": {
         verb: "copy",
         run: async () => {
           await win.navigator.clipboard.writeText(copied());
-          say("Settings copied.");
+          say(copiedMessage);
         }
       },
       "paste-settings": {
@@ -887,7 +888,7 @@ ${stack}`;
         run: async () => {
           const { values, skipped, from } = pastedSettings(await win.navigator.clipboard.readText(), readers, upgrade);
           if (Object.keys(values).length > 0) feature.runInDialog(() => writeOrRestore(snapshot, () => apply(values)));
-          say(pasteReport(Object.keys(values).length, skipped, from));
+          say(report(values, skipped, from));
         }
       },
       "copy-error-log": {
@@ -1154,7 +1155,7 @@ ${stack}`;
       event.target
     ));
     if (onClosed) watchDialogClosed(body, onClosed, feature, { doc, win });
-    wireDialog(dialog, { buttons, off, name, acts: { ...copyPaste, snapshot, feature } }, { doc, win });
+    wireDialog(dialog, { buttons, off, name, acts: { snapshot, ...copyPaste, feature } }, { doc, win });
     return body;
   }
 
@@ -16043,6 +16044,8 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS2}`, halo, options[HALO_STRENGTH])}${halo
   var switchesFor = (allIds, on) => Object.fromEntries(allIds.filter((id) => on.includes(id)).map((id) => [id, true]));
   var savedSwitches = () => typeof GM_getValue === "function" ? GM_getValue(SWITCHES_KEY, null) : null;
   var saveSwitches = (value) => GM_setValue(SWITCHES_KEY, value);
+  var allSwitchState = (on, total) => ({ checked: total > 0 && on === total, indeterminate: on > 0 && on < total });
+  var partsAfterPaste = (saved, ids, pasted) => ids.filter((id) => Object.hasOwn(pasted, id) ? pasted[id] : partsOn(saved, ids).includes(id));
 
   // src/puzzle-megapack/first-run.js
   var LOOKED_KEY = "megapack-looked";
@@ -16064,12 +16067,109 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS2}`, halo, options[HALO_STRENGTH])}${halo
   var lookDue = (site, chosen, done) => site === "sudokupad" && !chosen && !done.sudokupad || site === "logic-masters" && !done["logic-masters"];
   var switchesAfterLook = (allIds, saved, found) => switchesFor(allIds, [...partsOn(saved, allIds), ...found]);
   var listOf = (names) => names.length === 1 ? names[0] : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
+  var ON_LOGIC_MASTERS = `Its switches are in Tampermonkey's menu, under "Choose scripts".`;
   function foundText(site, names) {
     const copies = names.length === 1 ? "a separate script" : "separate scripts";
-    const where = site === "logic-masters" ? " The switches are in SudokuPad's settings." : "";
+    const where = site === "logic-masters" ? ` ${ON_LOGIC_MASTERS}` : "";
     return `Puzzle Megapack switched on ${listOf(names)}, which you have as ${copies}. They take over after a reload, and then the ${names.length === 1 ? "separate script" : "separate scripts"} can be removed in Tampermonkey.${where}`;
   }
-  var emptyText = (site) => site === "logic-masters" ? "Puzzle Megapack is installed, and everything in it is off. Its switches are in SudokuPad's settings." : "Puzzle Megapack is installed, and everything in it is off until you switch it on.";
+  var emptyText = (site) => site === "logic-masters" ? `Puzzle Megapack is installed, and everything in it is off. ${ON_LOGIC_MASTERS}` : "Puzzle Megapack is installed, and everything in it is off until you switch it on.";
+
+  // src/puzzle-megapack/choice.js
+  var store = {
+    getData: (key) => GM_getValue(key, null),
+    setData: (key, value) => GM_setValue(key, value),
+    removeData: (key) => GM_deleteValue(key)
+  };
+  function saveChoice(ids, chosen) {
+    saveSwitches(switchesFor(ids, chosen));
+    markChosen();
+  }
+  var snapshotChoice = () => snapshotStore(store, [SWITCHES_KEY, CHOSEN_KEY]);
+
+  // src/puzzle-megapack/transfer.js
+  var SWITCHES_COPY_KEY = "megapack_switches";
+  var NOT_CARRIED_NOTE = "Not carried: Logic Masters List Tools' saved lists, which stay in Logic Masters, and Puzzle History, notes and the error log.";
+  function savedProfilesKeepingMode(store2, state) {
+    const mode = storedMode(store2);
+    saveEnveloped(store2, PROFILES_KEY, state);
+    if (!savedMode(store2.getData(MODE_KEY))) store2.setData(MODE_KEY, mode);
+  }
+  var SCRIPTS = [
+    { id: "adjustable-grid-labels", readers: READERS, upgrade: upgradedSides, copied: copiedSettings, rows: SETTING_ROWS },
+    { id: "color-by-digit", readers: READERS2, copied: copiedSettings2, rows: PRELOAD_ROWS, raw: { [PROFILES_KEY]: savedProfilesKeepingMode }, alsoWrites: [MODE_KEY] },
+    { id: "auto-rules-resizer", readers: READERS3, copied: copiedSettings3, rows: LIMITS },
+    { id: "dark-page", readers: READERS4, copied: copiedSettings4, rows: SETTING_ROWS3 },
+    { id: "large-puzzle-tools", readers: READERS5, copied: copiedSettings5, rows: OPTION_ROWS },
+    { id: "pen-tool-extras", readers: READERS6, copied: copiedSettings6, rows: SETTING_ROWS4, raw: { [COLORS_KEY]: (store2, colors) => store2.setData(COLORS_KEY, colors) } },
+    { id: "text-anywhere", readers: READERS7, upgrade: withNewKeys, copied: copiedSettings7, rows: LOOKS, save: saveLook, raw: { [COLORS_KEY2]: (store2, colors) => store2.setData(COLORS_KEY2, colors) } },
+    { id: "ui-tweaks", readers: READERS8, copied: copiedSettings8, rows: OPTION_ROWS2 }
+  ];
+  function readSwitches(data, ids) {
+    if (!isPlainObject(data)) return void 0;
+    const known = Object.entries(data).filter(([id]) => ids.includes(id));
+    if (known.length === 0 || known.some(([, on]) => typeof on !== "boolean")) return void 0;
+    return (
+      /** @type {Record<string, boolean>} */
+      Object.fromEntries(known)
+    );
+  }
+  var megapackReaders = (ids) => ({
+    [SWITCHES_COPY_KEY]: (data) => readSwitches(data, ids),
+    ...Object.assign({}, ...SCRIPTS.map(({ readers }) => readers))
+  });
+  var upgradedCopy = (data) => SCRIPTS.reduce((upgraded, { upgrade }) => upgrade ? upgrade(upgraded) : upgraded, data);
+  function copiedText(store2, ids, savedOn) {
+    const on = partsOn(savedOn, ids);
+    return JSON.stringify(Object.assign({ [SWITCHES_COPY_KEY]: Object.fromEntries(ids.map((id) => [id, on.includes(id)])) }, ...SCRIPTS.map(({ copied }) => JSON.parse(copied(store2)))));
+  }
+  function writeSettings(store2, values) {
+    for (const { rows, save = saveRow, raw = {} } of SCRIPTS) {
+      for (const row of rows) if (Object.hasOwn(values, row.key)) save(store2, row, values[row.key]);
+      for (const [key, write] of Object.entries(raw)) if (Object.hasOwn(values, key)) write(store2, values[key]);
+    }
+  }
+  var scriptsIn = (values) => SCRIPTS.filter(({ readers }) => Object.keys(readers).some((key) => Object.hasOwn(values, key))).map(({ id }) => id);
+  function pasteMessage(values, skipped, from) {
+    const scripts = scriptsIn(values).length;
+    const switches = Object.hasOwn(values, SWITCHES_COPY_KEY);
+    if (from || !switches && scripts === 0 && skipped === 0) return from ? pasteReport(0, 0, from) : "Nothing to paste: the text is not Megapack settings.";
+    const set = [switches ? "the switches" : "", scripts ? `the settings of ${scripts} script${scripts === 1 ? "" : "s"}` : ""].filter(Boolean).join(" and ");
+    return `${set ? `Pasted ${set}` : "Pasted nothing"}${skipped ? `; skipped ${skipped} value${skipped === 1 ? "" : "s"} that did not check out` : ""}. Reload the page for them to take effect.`;
+  }
+  var undoAll = (undos) => () => {
+    const failures = [];
+    for (const undo of undos) {
+      try {
+        undo();
+      } catch (error) {
+        failures.push(error);
+      }
+    }
+    if (failures.length > 0) throw failures[0];
+  };
+  function copyPasteOf({ ids, pageStore, feature }, show) {
+    const readers = megapackReaders(ids);
+    const keys = [...Object.keys(readers).filter((key) => key !== SWITCHES_COPY_KEY), ...SCRIPTS.flatMap(({ alsoWrites = [] }) => alsoWrites)];
+    return {
+      copied: () => feature.runInDialog(() => copiedText(pageStore, ids, savedSwitches())),
+      copiedMessage: `Settings copied. ${NOT_CARRIED_NOTE}`,
+      readers,
+      upgrade: upgradedCopy,
+      report: pasteMessage,
+      // The pasted settings are in two places, so a snapshot of both puts both back.
+      snapshot: () => undoAll([snapshotStore(pageStore, keys), snapshotChoice()]),
+      apply: (values) => {
+        const pasted = values[SWITCHES_COPY_KEY];
+        if (pasted) {
+          saveSwitches(switchesFor(ids, partsAfterPaste(savedSwitches(), ids, pasted)));
+          markChosen();
+        }
+        writeSettings(pageStore, values);
+        show(partsOn(savedSwitches(), ids));
+      }
+    };
+  }
 
   // src/puzzle-megapack/dialog.js
   var CLASS_PREFIX9 = "megapack-";
@@ -16078,18 +16178,44 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS2}`, halo, options[HALO_STRENGTH])}${halo
   var hint = (sites) => sites.length === 1 && sites[0] === "sudokupad" ? "" : `<small>Runs on ${sites.map((site) => SITE_NAMES[site]).join(" and ")}.</small>`;
   var DIALOG_CSS6 = [
     `#${DIALOG_ID7} .${CLASS_PREFIX9}option { display: flex; margin: 6px 0; }`,
-    `#${DIALOG_ID7} .${CLASS_PREFIX9}option small { display: block; }`,
+    // A summary is one line at the dialog's normal width.
+    `#${DIALOG_ID7} .${CLASS_PREFIX9}option small { display: block; white-space: nowrap; }`,
+    `#${DIALOG_ID7} .${CLASS_PREFIX9}all { padding-bottom: 8px; border-bottom: 1px solid ${DIALOG_RULE}; }`,
     `#${DIALOG_ID7} .${CLASS_PREFIX9}note { margin: 0 0 10px; }`
   ].join("\n");
-  var store = {
-    getData: (key) => GM_getValue(key, null),
-    setData: (key, value) => GM_setValue(key, value),
-    removeData: (key) => GM_deleteValue(key)
-  };
+  var switchesHtml = (parts, on, moreNote = "") => `<p class="${CLASS_PREFIX9}note">Each switch is one script. A change takes effect after you reload the page.${moreNote ? `<br><small>${moreNote}</small>` : ""}</p><label class="${CLASS_PREFIX9}option ${CLASS_PREFIX9}all"><input type="checkbox" class="${SWITCH_CLASS}" data-all><span>All scripts</span></label>` + parts.map((part) => `<label class="${CLASS_PREFIX9}option"><input type="checkbox" class="${SWITCH_CLASS}" data-part="${part.id}"${on.includes(part.id) ? " checked" : ""}><span>${part.name}<small>${part.summary}</small>${hint(part.sites)}</span></label>`).join("");
+  function wireSwitches(body, ids) {
+    const all = (
+      /** @type {HTMLInputElement} */
+      body.querySelector("[data-all]")
+    );
+    const boxes = ids.map((id) => (
+      /** @type {HTMLInputElement} */
+      body.querySelector(`[data-part="${id}"]`)
+    ));
+    const showAll = () => Object.assign(all, allSwitchState(boxes.filter((box) => box.checked).length, boxes.length));
+    body.addEventListener("change", (event) => {
+      if (event.target === all) for (const box of boxes) box.checked = all.checked;
+      showAll();
+    });
+    showAll();
+    return {
+      checked: () => ids.filter((id, i) => boxes[i].checked),
+      /** @param {string[]} on */
+      show(on) {
+        boxes.forEach((box, i) => {
+          box.checked = on.includes(ids[i]);
+        });
+        showAll();
+      }
+    };
+  }
   function createSwitchDialog({ guard, dialogs, feature, name, version, parts }) {
     const ids = parts.map(({ id }) => id);
     const saved = () => partsOn(savedSwitches(), ids);
+    const pageStore = guard.storeFor(feature);
     return function openDialog3() {
+      let wired = null;
       const body = showSettingsDialog(dialogs, {
         prefix: CLASS_PREFIX9,
         name,
@@ -16098,25 +16224,63 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS2}`, halo, options[HALO_STRENGTH])}${halo
         bodyId: DIALOG_ID7,
         styleId: `${DIALOG_ID7}-style`,
         css: DIALOG_CSS6,
-        copyPaste: false,
+        copyPaste: copyPasteOf({ ids, pageStore, feature }, (on) => wired?.show(on)),
         feature,
-        snapshot: () => snapshotStore(store, [SWITCHES_KEY]),
-        changed: () => checked().join() !== saved().join(),
-        save: () => {
-          const chosen = checked();
-          saveSwitches(switchesFor(ids, chosen));
-          markChosen();
-        }
+        snapshot: snapshotChoice,
+        changed: () => wired.checked().join() !== saved().join(),
+        save: () => saveChoice(ids, wired.checked())
       });
       if (!body) return;
-      body.innerHTML = `<p class="${CLASS_PREFIX9}note">Each switch is one script. A change takes effect after you reload the page.</p>` + parts.map((part) => `<label class="${CLASS_PREFIX9}option"><input type="checkbox" class="${SWITCH_CLASS}" data-part="${part.id}"${saved().includes(part.id) ? " checked" : ""}><span>${part.name}${hint(part.sites)}</span></label>`).join("");
-      function checked() {
-        return ids.filter((id) => (
-          /** @type {HTMLInputElement} */
-          body.querySelector(`[data-part="${id}"]`).checked
-        ));
-      }
+      body.innerHTML = switchesHtml(parts, saved(), `Copy and Paste move the switches and every script's settings to another browser. ${NOT_CARRIED_NOTE}`);
+      wired = wireSwitches(body, ids);
     };
+  }
+
+  // src/puzzle-megapack/plain-dialog.js
+  var PLAIN_ID = `${CLASS_PREFIX9}plain`;
+  var PLAIN_CSS = [
+    `#${PLAIN_ID} { font: 15px/1.4 sans-serif; color: #222; width: min(460px, calc(100vw - 24px)); max-height: calc(100vh - 24px); overflow: auto; border: 1px solid #aaa; border-radius: 8px; padding: 16px 20px; }`,
+    `#${PLAIN_ID} h2 { margin: 0 0 10px; font-size: 18px; }`,
+    `#${PLAIN_ID} small { color: #555; }`,
+    `#${PLAIN_ID} .${CLASS_PREFIX9}buttons { display: flex; gap: 8px; margin-top: 14px; }`,
+    `#${PLAIN_ID} .${CLASS_PREFIX9}buttons button { font: inherit; padding: 4px 14px; cursor: pointer; }`,
+    `#${PLAIN_ID} .${CLASS_PREFIX9}status { color: #b3261e; min-height: 1.4em; margin-top: 6px; }`
+  ].join("\n");
+  function openPlainDialog({ name, parts }) {
+    if (document.getElementById(PLAIN_ID)) return;
+    const ids = parts.map(({ id }) => id);
+    writeStyle(`${PLAIN_ID}-style`, `${PLAIN_CSS}
+${DIALOG_CSS6}`);
+    const box = document.createElement("dialog");
+    box.id = PLAIN_ID;
+    box.setAttribute("aria-label", name);
+    box.innerHTML = `<h2>${name}</h2><div id="${DIALOG_ID7}"></div><div class="${CLASS_PREFIX9}status" role="alert"></div><div class="${CLASS_PREFIX9}buttons"><button type="button" data-act="save">Save</button><button type="button" data-act="cancel">Cancel</button></div>`;
+    const body = (
+      /** @type {HTMLElement} */
+      box.querySelector(`#${DIALOG_ID7}`)
+    );
+    body.innerHTML = switchesHtml(parts, partsOn(savedSwitches(), ids), "Copy and Paste of the settings are in SudokuPad's own dialog.");
+    const wired = wireSwitches(body, ids);
+    const close = () => {
+      box.close();
+      box.remove();
+    };
+    box.addEventListener("cancel", (event) => {
+      event.preventDefault();
+      close();
+    });
+    box.querySelector('[data-act="cancel"]').addEventListener("click", close);
+    box.querySelector('[data-act="save"]').addEventListener("click", () => {
+      try {
+        writeOrRestore(snapshotChoice, () => saveChoice(ids, wired.checked()));
+      } catch (error) {
+        box.querySelector(`.${CLASS_PREFIX9}status`).textContent = `Not saved: ${error?.message ?? error}`;
+        return;
+      }
+      close();
+    });
+    document.body.append(box);
+    box.showModal();
   }
 
   // src/puzzle-megapack/sites.js
@@ -16128,19 +16292,19 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS2}`, halo, options[HALO_STRENGTH])}${halo
   }
   var PREVIEW_EXCLUDED = [/^\/Raetselportal\/Raetsel\//, /^\/Raetselportal\/Statistik\/uebersicht\.php/, /^\/Raetselportal\/Eigene\/kommentare\.php/];
   var PARTS = [
-    { id: "adjustable-grid-labels", name: "Adjustable Grid Labels", sites: ["sudokupad"], entry: "adjustablegridlabels" },
+    { id: "adjustable-grid-labels", name: "Adjustable Grid Labels", summary: "Row and column numbers around the grid", sites: ["sudokupad"], entry: "adjustablegridlabels" },
     // Auto Color Cells keeps the id it had before its rename.
-    { id: "color-by-digit", name: "Auto Color Cells", sites: ["sudokupad"], entry: "colorbydigit" },
-    { id: "auto-rules-resizer", name: "Auto Rules Resizer", sites: ["sudokupad"], entry: "rulesresizer" },
-    { id: "dark-page", name: "Dark Page", sites: ["sudokupad"], entry: "darkpage" },
-    { id: "large-puzzle-tools", name: "Large Puzzle Tools", sites: ["sudokupad"], entry: "largepuzzletools" },
-    { id: "logic-masters-list-tools", name: "Logic Masters List Tools", sites: ["logic-masters"], controls: { selector: "#lm-list-tools", single: true } },
-    { id: "logic-masters-puzzle-preview", name: "Logic Masters Puzzle Preview", sites: ["logic-masters"], skip: ({ pathname }) => PREVIEW_EXCLUDED.some((pattern) => pattern.test(pathname)), controls: { selector: ".puzzle-preview", single: false } },
-    { id: "pen-tool-extras", name: "Pen Tool Extras", sites: ["sudokupad"], entry: "pentoolextras" },
-    { id: "penpa-redirect", name: "Penpa+ Redirect", sites: ["penpa"] },
-    { id: "puzzle-history", name: "Puzzle History", sites: ["sudokupad", "logic-masters"], entry: "puzzlehistory" },
-    { id: "text-anywhere", name: "Text Anywhere", sites: ["sudokupad"], entry: "textanywhere" },
-    { id: "ui-tweaks", name: "UI Tweaks", sites: ["sudokupad"], entry: "uitweaks" }
+    { id: "color-by-digit", name: "Auto Color Cells", summary: "Colors cells by digit as you solve", sites: ["sudokupad"], entry: "colorbydigit" },
+    { id: "auto-rules-resizer", name: "Auto Rules Resizer", summary: "More room for the rules", sites: ["sudokupad"], entry: "rulesresizer" },
+    { id: "dark-page", name: "Dark Page", summary: "Dark page, normal board", sites: ["sudokupad"], entry: "darkpage" },
+    { id: "large-puzzle-tools", name: "Large Puzzle Tools", summary: "Zoom help and a small map for big boards", sites: ["sudokupad"], entry: "largepuzzletools" },
+    { id: "logic-masters-list-tools", name: "Logic Masters List Tools", summary: "Random puzzle, tidier observation list", sites: ["logic-masters"], controls: { selector: "#lm-list-tools", single: true } },
+    { id: "logic-masters-puzzle-preview", name: "Logic Masters Puzzle Preview", summary: "Grid pictures on portal pages", sites: ["logic-masters"], skip: ({ pathname }) => PREVIEW_EXCLUDED.some((pattern) => pattern.test(pathname)), controls: { selector: ".puzzle-preview", single: false } },
+    { id: "pen-tool-extras", name: "Pen Tool Extras", summary: "More pen colors, lines and marks", sites: ["sudokupad"], entry: "pentoolextras" },
+    { id: "penpa-redirect", name: "Penpa+ Redirect", summary: "Opens Penpa+ links on ChinStrap's version", sites: ["penpa"] },
+    { id: "puzzle-history", name: "Puzzle History", summary: "Puzzles you played, with a backup of your progress", sites: ["sudokupad", "logic-masters"], entry: "puzzlehistory" },
+    { id: "text-anywhere", name: "Text Anywhere", summary: "Type notes on or beside the board", sites: ["sudokupad"], entry: "textanywhere" },
+    { id: "ui-tweaks", name: "UI Tweaks", summary: "Small changes to SudokuPad you pick", sites: ["sudokupad"], entry: "uitweaks" }
   ];
   function partsFor(place2) {
     const site = siteOf(place2);
@@ -16153,7 +16317,7 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS2}`, halo, options[HALO_STRENGTH])}${halo
   var MEGAPACK_ID = "puzzle-megapack";
   setMegapack({ script: MEGAPACK_ID, name: MEGAPACK_NAME, version: MEGAPACK_VERSION });
   var FEATURES10 = {
-    settings: { label: "switches", needs: SETTINGS_DIALOG_NEEDS, onSkip() {
+    settings: { label: "switches", needs: { ...SETTINGS_DIALOG_NEEDS, "Framework.getData": "function", "Framework.setData": "function", "Framework.removeData": "function" }, onSkip() {
       Framework.closeDialog();
     } },
     copies: { label: "bar of separate copies", needs: {} }
@@ -16165,6 +16329,11 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS2}`, halo, options[HALO_STRENGTH])}${halo
     addSettingsEntry(megapackGuard.dialogsFor(settings), settings, { name: MEGAPACK_ID, content: MEGAPACK_NAME, open });
     return open;
   }
+  var MENU_LABEL = "Choose scripts";
+  function addMenuItem(open) {
+    if (typeof GM_registerMenuCommand === "function") GM_registerMenuCommand(MENU_LABEL, open);
+  }
+  var openChoice = () => openPlainDialog({ name: MEGAPACK_NAME, parts: PARTS });
   var SETTLE_MS = 1e3;
   var COPIES_BAR_CLASS = "megapack-copies-bar";
   var namesOf = (ids) => ids.map((id) => PARTS.find((part) => part.id === id)?.name ?? id);
@@ -16184,14 +16353,10 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS2}`, halo, options[HALO_STRENGTH])}${halo
     });
   }
   var WELCOME_BAR_CLASS2 = "megapack-welcome-bar";
-  var SUDOKUPAD_URL = "https://sudokupad.app/";
   function showWelcomeBar({ text, ids, open }) {
-    const action = open ? { act: "open-switches", label: "Open the switches" } : { act: "open-sudokupad", label: "Open SudokuPad" };
+    const action = { act: "open-switches", label: "Open the switches" };
     writeStyle(`${WELCOME_BAR_CLASS2}-style`, actionBarCss(WELCOME_BAR_CLASS2, action.act));
-    const onAction = () => {
-      if (open) megapackGuard.features.settings.run(open);
-      else window.open(SUDOKUPAD_URL, "_blank", "noopener");
-    };
+    const onAction = open;
     showActionBar({ feature: megapackGuard.features.copies, className: WELCOME_BAR_CLASS2, attribute: ["data-megapack-welcome", ids.join(" ")], text, action, onAction: () => {
       markAnswered();
       onAction();
@@ -16230,7 +16395,9 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS2}`, halo, options[HALO_STRENGTH])}${halo
     const site = siteOf(location);
     if (site === "sudokupad") {
       onSudokuPad(() => megapackGuard.start(() => {
-        const open = startSwitches();
+        const dialog = startSwitches();
+        const open = () => megapackGuard.features.settings.run(dialog);
+        addMenuItem(open);
         setTimeout(() => {
           const entries = (Framework.settingsOpts ?? []).map(({ name }) => name);
           if (lookDue(site, isChosen(), looked())) firstLook(site, running, entries, open);
@@ -16239,12 +16406,14 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS2}`, halo, options[HALO_STRENGTH])}${halo
         }, SETTLE_MS);
       }), { keepSnow: true });
     } else if (site === "logic-masters") {
+      addMenuItem(openChoice);
       onDocumentReady(() => setTimeout(() => {
-        if (lookDue(site, isChosen(), looked())) firstLook(site, running, null, null);
+        if (lookDue(site, isChosen(), looked())) firstLook(site, running, null, openChoice);
         else showCopiesBar(lookForCopies(onHere, running, null));
-        if (!isAnswered() && partsOn(savedSwitches(), ALL_IDS).length === 0) showWelcomeBar({ text: emptyText(site), ids: [], open: null });
+        if (!isAnswered() && partsOn(savedSwitches(), ALL_IDS).length === 0) showWelcomeBar({ text: emptyText(site), ids: [], open: openChoice });
       }, SETTLE_MS));
     }
+    if (site === "penpa") addMenuItem(openChoice);
     for (const id of running) {
       try {
         starts.get(id)?.();

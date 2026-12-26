@@ -47,6 +47,9 @@ test('the header joins what the parts need: their @match lines, Puzzle History\'
     for (const grant of field('grant', read(file)).filter((g) => g !== 'none')) assert.ok(field('grant', header).includes(grant), `${file} @grant ${grant}`)
   }
   assert.deepEqual(field('run-at', header), ['document-start'])
+  // The menu item is the Megapack's own (#2125): no separate script asks for it.
+  assert.ok(field('grant', header).includes('GM_registerMenuCommand'))
+  for (const file of partFiles()) assert.ok(!field('grant', read(file)).includes('GM_registerMenuCommand'), `${file} asks for the menu`)
   assert.equal(headerField(header, 'updateURL'), `https://raw.githubusercontent.com/chinstrap45/sudokupad-scripts/main/${MEGAPACK}`)
 })
 
@@ -184,8 +187,8 @@ test('after a look the parts that were on and the parts with a copy are on, and 
 test('the bar says what the look did, and from Logic Masters where the switches are', () => {
   const { emptyText, foundText } = require('../src/puzzle-megapack/first-run.js')
   assert.match(foundText('sudokupad', ['Dark Page', 'UI Tweaks']), /switched on Dark Page and UI Tweaks, which you have as separate scripts.*can be removed in Tampermonkey/)
-  assert.doesNotMatch(foundText('sudokupad', ['Dark Page']), /SudokuPad's settings/)
-  assert.match(foundText('logic-masters', ['Dark Page']), /SudokuPad's settings/)
-  assert.match(emptyText('logic-masters'), /SudokuPad's settings/)
-  assert.doesNotMatch(emptyText('sudokupad'), /SudokuPad's settings/)
+  assert.doesNotMatch(foundText('sudokupad', ['Dark Page']), /Tampermonkey's menu/)
+  assert.match(foundText('logic-masters', ['Dark Page']), /Tampermonkey's menu, under "Choose scripts"/)
+  assert.match(emptyText('logic-masters'), /Tampermonkey's menu, under "Choose scripts"/)
+  assert.doesNotMatch(emptyText('sudokupad'), /Tampermonkey's menu/)
 })
