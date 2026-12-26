@@ -1,5 +1,5 @@
 import { MINIMAP_CORNERS } from './minimap-geometry.js'
-import { savedBoolean, tableDefaults, readTable, copiedTable, pasteReaders, withPasted, saveTable } from '../../lib/settings-table.js'
+import { savedBoolean, tableDefaults, readTable, copiedTable, pasteReaders, withPasted, saveTable, saveChangedTable } from '../../lib/settings-table.js'
 
 // The settings: Speed fixes, one switch for every speed-up of the script, and the minimap's: its switch, the window corner it sits in and its longer side in px. Each is kept under its own key, which is also its name in Copy settings.
 export const SPEED_FIXES = 'speedFixes'
@@ -36,6 +36,15 @@ export const readOptions = (store) => readTable(OPTION_ROWS, store)
  * @param {Record<string, unknown>} options
  */
 export const saveOptions = (store, options) => saveTable(store, OPTION_ROWS, options)
+
+// A Save writes only the options changed in this tab, and those Restore defaults set, so an option another tab saved is left as it is.
+/**
+ * @param {Store} store
+ * @param {Record<string, unknown>} draft
+ * @param {Record<string, unknown>} current
+ * @param {Set<string>} [restored]
+ */
+export const saveChangedOptions = (store, draft, current, restored) => saveChangedTable(store, OPTION_ROWS, draft, current, restored)
 
 export const READERS = pasteReaders(OPTION_ROWS)
 

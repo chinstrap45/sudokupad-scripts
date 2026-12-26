@@ -3186,10 +3186,14 @@ ${stack}`;
     const profiles = state.profiles.filter((_, i) => i !== index).map(cloneProfile);
     return editState(state, { profiles, active: indexAfterDelete(state.active, index, state.profiles.length) });
   }
+  function movedItem(list, from, to) {
+    const order = [...list];
+    order.splice(to, 0, ...order.splice(from, 1));
+    return order;
+  }
   function moveProfile(state, from, to) {
     if (from === to) return state;
-    const order = state.profiles.map((_, i) => i);
-    order.splice(to, 0, ...order.splice(from, 1));
+    const order = movedItem(state.profiles.map((_, i) => i), from, to);
     return editState(state, { profiles: order.map((i) => cloneProfile(state.profiles[i])), active: order.indexOf(state.active) });
   }
   function setActive(state, index) {
@@ -3259,7 +3263,7 @@ ${stack}`;
         if (now && now.name !== taken[0].profiles.to.name) taken[0].profiles = { ...taken[0].profiles, to: now };
         undone.push(...taken);
         const earliest = taken[taken.length - 1];
-        return { mode: earliest.from, profile: earliest.profiles.from };
+        return { mode: earliest.from, profile: earliest.profiles.from, pageOnly: earliest.pageOnly === true };
       },
       /** @param {number} stackLength */
       redo(stackLength) {
@@ -3268,12 +3272,12 @@ ${stack}`;
         if (put.length === 0) return void 0;
         done.push(...put);
         const latest = put[put.length - 1];
-        return { mode: latest.to, profile: latest.profiles.to };
+        return { mode: latest.to, profile: latest.profiles.to, pageOnly: latest.pageOnly === true };
       },
       forgetRedo() {
         undone = [];
       },
-      // A step this history never recorded (the load's or the opening's coloring, or one from before a reload) that an Undo took back: a Redo that brings the stack to `at` puts it back.
+      // A step this history never recorded (the load's or the opening's coloring, or one from before a reload) that an Undo took back: a Redo that brings the stack to `at` puts it back, and it and the Undo after it move this page only.
       /**
        * @param {number} at
        * @param {Mode} from
@@ -3281,7 +3285,7 @@ ${stack}`;
        * @param {StepProfiles} profiles
        */
       tookBack(at, from, to, profiles) {
-        undone.push({ at, from, to, profiles });
+        undone.push({ at, from, to, profiles, pageOnly: true });
       },
       // A Restart empties the undo stack, but SudokuPad's next Undo on the empty stack brings back the board from before it, stack included.
       // `sameBoard`: SudokuPad kept the board from before the earlier Restart, because nothing was entered since; when something was, the board it keeps is the later one's,
@@ -3409,13 +3413,18 @@ ${stack}`;
     });
   }
   function followUndo(session, app, type) {
-    const { modeHistory, loadState, saveState, showMode } = session;
+    const { modeHistory, loadState, saveState, showMode, showModeOnPage, holdProfile } = session;
     const stackLength = app.puzzle.undoStack.length;
     const inForce = cellProfile(loadState());
     const target = type === "undo" ? modeHistory.undo(stackLength, inForce) : modeHistory.redo(stackLength);
     if (target === void 0) return false;
-    if (target.profile && (target.profile.groups || target.profile.name !== inForce.name)) saveState(withCellProfile(loadState(), target.profile));
-    showMode(target.mode);
+    if (target.profile && (target.profile.groups || target.profile.name !== inForce.name)) {
+      const state = withCellProfile(loadState(), target.profile);
+      if (target.pageOnly) holdProfile(state.active);
+      else saveState(state);
+    }
+    if (target.pageOnly) showModeOnPage(target.mode);
+    else showMode(target.mode);
     return true;
   }
   function followBoardProfile(session, app, before) {
@@ -4170,12 +4179,17 @@ ${stack}`;
     const brush = startingBrush(groups, draft.pages);
     return { ...draft, state, selected, keptName: state.profiles[selected].name, brush, page: initialPage(draft.pages, brush) };
   }
-  var openingDraft = (state, pages) => showingProfile({ pages, paintKey: void 0 }, state, state.active);
+  var openingDraft = (state, pages) => showingProfile({ pages, paintKey: void 0, origins: openedOn(state) }, state, state.active);
+  var openedOn = (state) => state.profiles.map((_, i) => i);
+  var madeHere = (state) => (
+    /** @type {Array<null>} */
+    new Array(state.profiles.length).fill(null)
+  );
   function reduceDraft(draft, event) {
     const { state, selected, brush } = draft;
     const groups = state.profiles[selected].groups;
     const withGroups = (next) => sameGroups(next, groups) ? draft : { ...draft, state: setProfileGroups(state, selected, next) };
-    const showing = (next, nextSelected) => next === state ? draft : showingProfile(draft, next, nextSelected);
+    const showing = (next, nextSelected, origins = draft.origins) => next === state ? draft : showingProfile({ ...draft, origins }, next, nextSelected);
     switch (event.type) {
       case "select":
         return showingProfile(draft, state, event.index);
@@ -4189,7 +4203,7 @@ ${stack}`;
         return withGroups([]);
       case "restore": {
         const preloaded = preloadedState();
-        return JSON.stringify(state) === JSON.stringify(preloaded) ? draft : showingProfile(draft, preloaded, 0);
+        return JSON.stringify(state) === JSON.stringify(preloaded) ? draft : showingProfile({ ...draft, origins: madeHere(preloaded) }, preloaded, 0);
       }
       case "press":
         return draft.paintKey === void 0 ? draft : { ...draft, paintKey: void 0 };
@@ -4206,16 +4220,86 @@ ${stack}`;
         throw new Error(`reduceDraft: no pulldown ${event.role}`);
       case "new-profile": {
         const next = copyProfile(state, selected);
-        return showing(next, next.profiles.length - 1);
+        return showing(next, next.profiles.length - 1, [...draft.origins, null]);
       }
       case "delete":
-        return showing(deleteProfile(state, event.index), indexAfterDelete(selected, event.index, state.profiles.length));
+        return showing(deleteProfile(state, event.index), indexAfterDelete(selected, event.index, state.profiles.length), draft.origins.filter((_, i) => i !== event.index));
       case "move":
-        return event.from === event.to ? draft : showing(moveProfile(state, event.from, event.to), indexAfterMove(selected, event.from, event.to));
+        return event.from === event.to ? draft : showing(moveProfile(state, event.from, event.to), indexAfterMove(selected, event.from, event.to), movedItem(draft.origins, event.from, event.to));
       case "paste":
-        return event.state ? showingProfile(draft, event.state, event.state.active) : draft;
+        return event.state ? showingProfile({ ...draft, origins: openedOn(event.state) }, event.state, event.state.active) : draft;
     }
     throw new Error(`reduceDraft: no edit ${event.type}`);
+  }
+
+  // src/auto-color-cells/merge-profiles.js
+  var sameProfile = (a, b) => a.name === b.name && sameGroups(a.groups, b.groups);
+  function matchInLatest(base, latest) {
+    const found = (
+      /** @type {Array<number | null>} */
+      new Array(base.length).fill(null)
+    );
+    const taken = /* @__PURE__ */ new Set();
+    const pass = (fits) => base.forEach((profile, o) => {
+      if (found[o] !== null) return;
+      const at = latest.findIndex((p, i) => !taken.has(i) && p.name === profile.name && fits(p, o));
+      if (at >= 0) {
+        found[o] = at;
+        taken.add(at);
+      }
+    });
+    pass((p, o) => sameGroups(p.groups, base[o].groups));
+    pass(() => true);
+    return found;
+  }
+  function mergeProfiles(base, draft, origins, latest, openedPick) {
+    const found = matchInLatest(base.profiles, latest.profiles);
+    const baseOf = new Map(found.flatMap((at, o) => at === null ? [] : [[at, o]]));
+    const pickChanged = origins[draft.active] !== base.active;
+    const otherPicked = baseOf.get(latest.active) !== openedPick;
+    if (JSON.stringify(base.profiles) === JSON.stringify(latest.profiles)) return !pickChanged && otherPicked ? { profiles: draft.profiles, active: latest.active } : draft;
+    const draftOf = new Map(origins.flatMap((o, d) => o === null ? [] : [[o, d]]));
+    const items = [];
+    latest.profiles.forEach((profile, at) => {
+      const o = baseOf.get(at);
+      if (o === void 0) {
+        items.push({ profile, draftIndex: null, latestIndex: at });
+        return;
+      }
+      const d = draftOf.get(o);
+      if (d === void 0) return;
+      items.push({ profile: sameProfile(base.profiles[o], draft.profiles[d]) ? profile : draft.profiles[d], draftIndex: d, latestIndex: at });
+    });
+    const kept = (
+      /** @type {number[]} */
+      origins.filter((o) => o !== null)
+    );
+    if (kept.some((o, i) => i > 0 && o < kept[i - 1])) {
+      const slots = items.flatMap((item, i) => item.draftIndex === null ? [] : [i]);
+      const ordered = slots.map((i) => items[i]).sort((a, b) => (
+        /** @type {number} */
+        a.draftIndex - /** @type {number} */
+        b.draftIndex
+      ));
+      slots.forEach((slot, i) => {
+        items[slot] = ordered[i];
+      });
+    }
+    draft.profiles.forEach((profile, d) => {
+      if (items.some((item) => item.draftIndex === d) || items.length >= MAX_PROFILES) return;
+      const o = origins[d];
+      if (o !== null && sameProfile(base.profiles[o], profile)) return;
+      const earlier = items.filter((item) => item.draftIndex !== null && item.draftIndex < d);
+      const nearest = earlier.reduce((best, item) => (
+        /** @type {number} */
+        item.draftIndex > /** @type {number} */
+        best.draftIndex ? item : best
+      ), earlier[0]);
+      items.splice(nearest ? items.indexOf(nearest) + 1 : 0, 0, { profile, draftIndex: d, latestIndex: null });
+    });
+    if (items.length === 0) return latest;
+    const wanted = !pickChanged && otherPicked ? items.findIndex((item) => item.latestIndex === latest.active) : items.findIndex((item) => item.draftIndex === draft.active);
+    return { profiles: items.map((item) => item.profile), active: wanted >= 0 ? wanted : Math.min(latest.active, items.length - 1) };
   }
 
   // src/auto-color-cells/editor.js
@@ -4242,6 +4326,7 @@ ${stack}`;
   function openDialog(session, app) {
     const { guard, editor, storage, savedData, dialogs, scriptVersion, paletteStep, loadState } = session;
     let savedState = loadState();
+    let openedPick = stateFromStored(savedData).active;
     const keptSlots = unreadableSlots(savedData, PROFILES_KEY);
     const palette = paletteStep.run(() => readPalette(paletteKeyColor), () => ({ pages: [], note: "" }));
     let draft = openingDraft(savedState, palette.pages);
@@ -4257,16 +4342,20 @@ ${stack}`;
       changed: () => JSON.stringify(draft.state) !== JSON.stringify(savedState),
       snapshot: () => snapshotSave(session),
       feature: editor,
-      save: () => saveDialog(session, app, savedState, draft.state),
+      // A Save puts only this dialog's changes on the profiles saved now, so a profile another tab saved since the dialog opened stays (#2101).
+      save: () => saveDialog(session, app, savedState, mergeProfiles(savedState, draft.state, draft.origins, stateFromStored(savedData), openedPick)),
       copyPaste: {
         // A copy with the saved settings off says so, not the defaults as if saved.
         copied: () => storage.runInDialog(() => copiedSettings2(savedData)),
         readers: READERS2,
         apply: (values) => {
           saveTable(savedData, PRELOAD_ROWS.filter((row) => row.key in values), values);
-          saveDialog(session, app, savedState, values[PROFILES_KEY] ?? savedState);
-          savedState = loadState();
-          edit({ type: "paste", ...PROFILES_KEY in values ? { state: savedState } : {} });
+          if (PROFILES_KEY in values) {
+            saveDialog(session, app, savedState, mergeProfiles(savedState, values[PROFILES_KEY], madeHere(values[PROFILES_KEY]), stateFromStored(savedData), openedPick));
+            savedState = loadState();
+            openedPick = stateFromStored(savedData).active;
+            edit({ type: "paste", state: savedState });
+          } else edit({ type: "paste" });
           drawAtSelected();
         }
       },
@@ -4610,7 +4699,7 @@ ${stack}`;
   }
 
   // src/auto-color-cells/auto-color-cells.js
-  var VERSION2 = "0.30.65";
+  var VERSION2 = "0.30.71";
   var FEATURES2 = {
     // Without these nothing is kept: the script starts from its preloads, mode steps last until reload, and the editor is off.
     saved: { label: "saved settings", needs: { "Framework.getData": "function", "Framework.setData": "function", "Framework.removeData": "function" } },
@@ -6236,7 +6325,7 @@ ${stack}`;
   ];
   var DEFAULT_OPTIONS = tableDefaults(OPTION_ROWS);
   var readOptions = (store2) => readTable(OPTION_ROWS, store2);
-  var saveOptions = (store2, options) => saveTable(store2, OPTION_ROWS, options);
+  var saveChangedOptions = (store2, draft, current, restored) => saveChangedTable(store2, OPTION_ROWS, draft, current, restored);
   var READERS5 = pasteReaders(OPTION_ROWS);
   var copiedSettings5 = (store2) => JSON.stringify(copiedTable(OPTION_ROWS, store2));
   var pastedOptions = (current, values) => withPasted(OPTION_ROWS, current, values);
@@ -6256,6 +6345,7 @@ ${stack}`;
     });
     return function openDialog3() {
       const draft = { ...options() };
+      const restored = /* @__PURE__ */ new Set();
       const body = showSettingsDialog(dialogs, {
         prefix: CLASS_PREFIX5,
         name: script.name,
@@ -6265,11 +6355,11 @@ ${stack}`;
         bodyId: DIALOG_ID4,
         styleId: DIALOG_STYLE_ID3,
         css: DIALOG_CSS3,
-        changed: () => changedRows(OPTION_ROWS, draft, options()).length > 0,
+        changed: () => changedRows(OPTION_ROWS, draft, options()).length > 0 || restored.size > 0,
         snapshot,
         feature: entry,
         save: () => {
-          saveOptions(store2, draft);
+          saveChangedOptions(store2, draft, options(), restored);
           applyOptions({ ...draft });
         },
         copyPaste: {
@@ -6277,7 +6367,7 @@ ${stack}`;
           readers: READERS5,
           apply: (values) => {
             const next = pastedOptions(options(), values);
-            saveOptions(store2, next);
+            saveChangedOptions(store2, next, options(), pastedNames(OPTION_ROWS, values));
             applyOptions(next);
             OPTION_ROWS.filter((row) => row.key in values).forEach((row) => {
               draft[row.name] = next[row.name];
@@ -6287,6 +6377,7 @@ ${stack}`;
         },
         restore: () => OPTION_ROWS.forEach((row) => {
           draft[row.name] = DEFAULT_OPTIONS[row.name];
+          restored.add(row.name);
           showDraft(row.name);
         })
       });
@@ -7151,7 +7242,7 @@ ${stack}`;
   }
 
   // src/large-puzzle-tools/large-puzzle-tools.js
-  var VERSION5 = "0.1.41";
+  var VERSION5 = "0.1.42";
   var pageSkips2 = {};
   var FEATURES5 = {
     saved: { label: "saved options", needs: { "Framework.getData": "function", "Framework.setData": "function", "Framework.removeData": "function" } },
@@ -14852,7 +14943,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
   ];
   var DEFAULT_OPTIONS2 = tableDefaults(OPTION_ROWS2);
   var readOptions2 = (store2) => readTable(OPTION_ROWS2, store2);
-  var saveChangedOptions = (store2, draft, current, restored) => saveChangedTable(store2, OPTION_ROWS2, draft, current, restored);
+  var saveChangedOptions2 = (store2, draft, current, restored) => saveChangedTable(store2, OPTION_ROWS2, draft, current, restored);
   var READERS8 = pasteReaders(OPTION_ROWS2);
   var copiedSettings8 = (store2) => JSON.stringify(copiedTable(OPTION_ROWS2, store2));
   var pastedOptions2 = (current, values) => withPasted(OPTION_ROWS2, current, values);
@@ -15666,7 +15757,7 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS2}`, halo, options[HALO_STRENGTH])}${halo
         snapshot: snapshotSave3,
         feature: settingsEntry,
         save: () => {
-          saveChangedOptions(savedOptionsStore, draft, options, restored);
+          saveChangedOptions2(savedOptionsStore, draft, options, restored);
           applyOptions({ ...draft });
           if (pagesChanged()) savePalette(pageSteps);
         },
@@ -15675,7 +15766,7 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS2}`, halo, options[HALO_STRENGTH])}${halo
           readers: READERS8,
           apply: (values) => {
             const next = pastedOptions2(options, values);
-            saveChangedOptions(savedOptionsStore, next, options, pastedNames(OPTION_ROWS2, values));
+            saveChangedOptions2(savedOptionsStore, next, options, pastedNames(OPTION_ROWS2, values));
             applyOptions(next);
             OPTION_ROWS2.filter((row) => row.key in values).forEach((row) => {
               draft[row.name] = next[row.name];

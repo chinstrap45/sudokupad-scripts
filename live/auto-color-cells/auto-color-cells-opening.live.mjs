@@ -1,6 +1,6 @@
 import { after, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
-import { EDITOR, GIVEN_COUNT, givensColoredOn, labelOn, MODE_STORAGE_KEY, openEditorOn, openSession, pressTo, reloadSession, SAVED_MODE, savedProfiles, PLANTED_PROFILES, r1c3DigitOn, savedModeOn } from './auto-color-cells-fixtures.mjs'
+import { EDITOR, GIVEN_COUNT, givensColoredOn, labelOn, MENU, MODE_STORAGE_KEY, openEditorOn, openMenuOn, tools, openSession, pressTo, reloadSession, SAVED_MODE, savedProfiles, PLANTED_PROFILES, r1c3DigitOn, savedModeOn } from './auto-color-cells-fixtures.mjs'
 import { settle } from '../settle.mjs'
 import { boardState, colorCell, enter, redoAll, selectCell, undoAll, undoDepth } from '../board.mjs'
 import { flushSave } from '../all-scripts.mjs'
@@ -80,6 +80,32 @@ describe('An unplayed puzzle opened with coloring on', { concurrency: false }, (
     await redo(p)
     assert.equal(await settle(() => givensColoredOn(p), GIVEN_COUNT), GIVEN_COUNT)
     assert.equal(await settle(() => labelOn(p), 'On'), 'On')
+  }))
+
+  // Undo and Redo of this kind move the button on this page only: the player never turned coloring off (#2128).
+  it('Undo, Undo, Redo, Undo leaves the saved setting On', () => withPage({ saved: SAVED_ON }, async (p) => {
+    await typeDigit(p, '4')
+    await undo(p)
+    await undo(p)
+    assert.equal(await settle(() => labelOn(p), 'Off'), 'Off')
+    await redo(p)
+    assert.equal(await settle(() => labelOn(p), 'On'), 'On')
+    await undo(p)
+    assert.equal(await settle(() => labelOn(p), 'Off'), 'Off')
+    assert.deepEqual(await savedModeOn(p), SAVED_MODE.On)
+  }))
+
+  it('a profile picked while the button reads Off stays picked after a Redo', () => withPage({ saved: SAVED_ON }, async (p) => {
+    await typeDigit(p, '4')
+    await undo(p)
+    await undo(p)
+    assert.equal(await settle(() => labelOn(p), 'Off'), 'Off')
+    await openMenuOn(p)
+    await p.locator(`${MENU} [data-act=pick][aria-checked=false]`).first().click()
+    const picked = (await tools(p).getState()).active
+    assert.notEqual(picked, 0)
+    await redo(p)
+    assert.equal((await tools(p).getState()).active, picked)
   }))
 
   // The saved game replays the player's Undos and Redos, so it must find the steps they were pressed on (#2031).
