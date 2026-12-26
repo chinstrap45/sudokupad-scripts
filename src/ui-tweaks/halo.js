@@ -348,15 +348,20 @@ function pictureWork (records) {
   // One record alone is a write of the same value, which SudokuPad's own marks rely on to be copied again (#2099); only a change and its undoing, two records or more, is a put-back.
   /** @type {Map<Node, Map<string | null, { old: string | null, count: number, putBack?: boolean }>>} */
   const attributeBefore = new Map()
-  for (const { type, target, attributeName, oldValue, addedNodes, removedNodes } of records) {
+  for (const record of records) {
+    const { type, target } = record
     if (type === 'attributes') {
+      const { attributeName, oldValue } = record
       // The board's `contains` is asked once for each element, not for each record.
       let before = attributeBefore.get(target)
       if (!before && watchedBoard?.contains(target)) attributeBefore.set(target, before = new Map())
       const seen = before?.get(attributeName)
       if (seen) seen.count++
       else before?.set(attributeName, { old: oldValue, count: 1 })
+      // Its lists of nodes are empty, and asking for them makes two objects a record.
+      continue
     }
+    const { addedNodes, removedNodes } = record
     for (const node of removedNodes) if (!wasIn.has(node)) wasIn.set(node, true)
     for (const node of addedNodes) if (!wasIn.has(node)) wasIn.set(node, false)
   }

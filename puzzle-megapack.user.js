@@ -15517,14 +15517,18 @@ ${selectors.join(", ")} { stroke-width: ${size + weight}px !important; }` : "";
   function pictureWork(records) {
     const wasIn = /* @__PURE__ */ new Map();
     const attributeBefore = /* @__PURE__ */ new Map();
-    for (const { type, target, attributeName, oldValue, addedNodes, removedNodes } of records) {
+    for (const record of records) {
+      const { type, target } = record;
       if (type === "attributes") {
+        const { attributeName, oldValue } = record;
         let before = attributeBefore.get(target);
         if (!before && watchedBoard?.contains(target)) attributeBefore.set(target, before = /* @__PURE__ */ new Map());
         const seen2 = before?.get(attributeName);
         if (seen2) seen2.count++;
         else before?.set(attributeName, { old: oldValue, count: 1 });
+        continue;
       }
+      const { addedNodes, removedNodes } = record;
       for (const node of removedNodes) if (!wasIn.has(node)) wasIn.set(node, true);
       for (const node of addedNodes) if (!wasIn.has(node)) wasIn.set(node, false);
     }
