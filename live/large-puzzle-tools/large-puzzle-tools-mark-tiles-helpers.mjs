@@ -9,16 +9,16 @@ import { settle, stable } from '../settle.mjs'
 import { UI_TWEAKS_DIALOG } from '../scripts.mjs'
 import { closeDialogWith, openScriptDialog } from '../settings.mjs'
 
-export const SCRIPT_FILE = 'large-puzzle-tools.user.js'
-export const SPEED_FIXES_KEY = 'LargePuzzleTools_speedFixes'
+const SCRIPT_FILE = 'large-puzzle-tools.user.js'
+const SPEED_FIXES_KEY = 'LargePuzzleTools_speedFixes'
 export const TILES = '#large-puzzle-tools-tiles'
 export const TILE_MARK = `${TILES} .large-puzzle-tools-mark`
 export const MINIMAP = '#large-puzzle-tools-minimap canvas'
-export const browser = useBrowser()
+const browser = useBrowser()
 
 // Made-up puzzles only: a 24x24 grid (two tiles each way) in 4x6 boxes, plain and with fog.
-export const SIDE = 24
-export const GIVENS = [[0, 0, 1], [3, 5, 2], [10, 12, 3], [15, 15, 4], [23, 23, 5], [20, 2, 6]]
+const SIDE = 24
+const GIVENS = [[0, 0, 1], [3, 5, 2], [10, 12, 3], [15, 15, 4], [23, 23, 5], [20, 2, 6]]
 export const PUZZLES = {
   plain: () => puzzleData({ id: 'mark-tiles-plain', rows: SIDE, cols: SIDE, boxRows: 4, boxCols: 6, givens: GIVENS, metadata: { title: 'mark tiles plain' } }),
   fog: () => puzzleData({ id: 'mark-tiles-fog', rows: SIDE, cols: SIDE, boxRows: 4, boxCols: 6, givens: GIVENS, foglight: [[10, 12], [10, 13], [15, 15]], metadata: { title: 'mark tiles fog' } }),
@@ -26,7 +26,7 @@ export const PUZZLES = {
   small: () => puzzleData({ id: 'mark-tiles-small', givens: [[0, 0, 1]], metadata: { title: 'mark tiles small' } })
 }
 
-export const plant = (saved) => (p) => p.addInitScript((entries) => {
+const plant = (saved) => (p) => p.addInitScript((entries) => {
   if (window.location.hostname !== 'sudokupad.app') return
   for (const [key, value] of Object.entries(entries)) window.localStorage.setItem('svencodes_' + key, value)
 }, saved)
@@ -80,7 +80,7 @@ export const givenMarks = (p) => p.evaluate(() => {
 })
 
 // Waits for a board to be quiet and takes a picture of it.
-export async function board (p) {
+async function board (p) {
   // A wheel or a resize moves the board a little later (SudokuPad throttles them).
   await stable(async () => [await p.locator('#board').getAttribute('style'), await p.locator('#board').boundingBox()])
   await readyForPicture(p)
@@ -107,7 +107,7 @@ export const differing = (a, b, step = 16, byLight = false) => {
 
 export const tilesUp = async (p) => assert.equal(await settle(() => p.evaluate((selector) => document.querySelectorAll(selector).length > 0, TILES), true), true, 'the tiles come up')
 // The tiles hold the marks and SudokuPad's own are off: nothing of the board's marks is drawn twice, and none is missing.
-export async function tilesDraw (p, label) {
+async function tilesDraw (p, label) {
   const counts = await p.evaluate((selector) => ({
     own: document.querySelectorAll('#cell-pencilmarks > *, #cell-candidates > *').length,
     off: document.querySelectorAll('#svgrenderer [data-large-puzzle-tools-tiled]').length,
@@ -123,7 +123,7 @@ export const wheel = async (p, deltaY, notches = 8) => {
   await zoomHeld(p)
 }
 // SudokuPad throttles the wheel, and Firefox takes the notches in batches: the zoom is read until it has held for a second.
-export const zoomHeld = async (p) => {
+const zoomHeld = async (p) => {
   let last = null
   let since = Date.now()
   while (Date.now() - since < 1000) {
@@ -165,7 +165,7 @@ export async function pictures (name, steps, { scripts = [], saved = {}, viewpor
   return out.on.map(([label, picture], i) => ({ label, count: differing(picture, out.off[i][1], step, byLight) }))
 }
 
-export const DUMP = process.env.MARK_TILES_DUMP
+const DUMP = process.env.MARK_TILES_DUMP
 export const STEPS = [
   ['marks', (p) => play(p, { seed: 7, steps: 700 })],
   ['digits and conflicts', (p) => play(p, { seed: 11, steps: 300, marks: 0.3 })],
@@ -180,7 +180,7 @@ export const STEPS = [
 ]
 
 // With the script installed at the page load, the saved progress is reopened as a solver does it: the page is loaded again.
-export const RELOAD = ['saved progress reopened by a reload', async (p) => {
+const RELOAD = ['saved progress reopened by a reload', async (p) => {
   await p.evaluate(() => { Framework.saveSettings(); Framework.app.puzzle.saveProgress(true) })
   await p.reload({ waitUntil: 'load' })
   await startPuzzle(p)

@@ -511,7 +511,7 @@ back on, open the Actions tab, pick "Watch SudokuPad" and press "Enable workflow
 on two boards, on the recorded SudokuPad. Each is timed from the user's action to the result showing, and the JSON `{
 "<metric>": <seconds> }` goes to stdout (progress to stderr). It is a measurement tool, not a check: `live/**/*.live.mjs` skips
 it, and `npm test` runs only its pure parts (`live/time.test.mjs`). Each metric is the median of 5 runs (`TIME_RUNS=<k>`), each
-run on a page of its own with the seven scripts that run at `document-idle` (all but Dark Page) injected as Tampermonkey does. The
+run on a page of its own with the seven scripts that run at `document-idle` (all but Dark Page and Puzzle History) injected as Tampermonkey does. The
 result is read once per animation frame, so a time is good to about 16 ms: a baseline of 0.008 s or 0.036 s is mostly the round
 trip from the browser to the script, and a change in it is a change in kind only when it is several frames.
 
