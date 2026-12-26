@@ -23,7 +23,8 @@ const VERSION_CONSTANTS = { 'puzzle-megapack.user.js': 'MEGAPACK_VERSION' }
 const versionConstant = (file) => VERSION_CONSTANTS[file] ?? 'VERSION'
 // Scripts not in prod yet: build-site.js leaves their menu line, homepage <link> and details page off the prod site and keeps them on the dev site, and the
 // README's table never lists them. They keep their root path and @updateURL, so copies already installed still update.
-const DEV_SCRIPTS = ['logic-masters-list-tools.user.js']
+/** @type {string[]} */
+const DEV_SCRIPTS = []
 // SudokuPad scripts whose settings dialog saves no setting, so the loops over dialogs of settings leave them out.
 const NO_SETTINGS_SCRIPTS = ['puzzle-history.user.js']
 /** @param {string} file */
