@@ -1,4 +1,4 @@
-import { LIGHT_TEXT, parseColor, textColorFor } from '../../lib/color-math.js'
+import { LIGHT_TEXT, isTransparent, parseColor, textColorFor } from '../../lib/color-math.js'
 import { darkPageColor } from '../../lib/page-style-watch.js'
 import { BOARD_SELECTOR, FRAME_ID } from './labels.js'
 import { GIVENS_LAYER_ID, GROUP_ID, HALO_LAYER_ID, SOLVER_LAYER_IDS, SUDOKUPAD_LABELS_ID, SVG_NS } from './names.js'
@@ -26,6 +26,24 @@ export function labelGroup (svg) {
   return /** @type {SVGGraphicsElement} */ (group)
 }
 
+// Whether a shape shows anything, by its computed style: not hidden, not fully transparent, and, for a shape that fills or strokes, with a fill or a stroke that has a
+// visible color and opacity. `layer` is the topmost element whose own opacity, display and visibility are read too (a hidden group hides what is in it).
+const PAINTED_TAGS = ['rect', 'circle', 'ellipse', 'path', 'polygon', 'polyline', 'line', 'text']
+/**
+ * @param {Element} element
+ * @param {Element} layer
+ */
+function paints (element, layer) {
+  for (let at = /** @type {Element | null} */ (element); at; at = at === layer ? null : at.parentElement) {
+    const style = window.getComputedStyle(at)
+    if (style.display === 'none' || style.visibility === 'hidden' || style.visibility === 'collapse' || Number.parseFloat(style.opacity) === 0) return false
+  }
+  if (!PAINTED_TAGS.includes(element.tagName)) return true
+  const style = window.getComputedStyle(element)
+  const shows = (/** @type {string} */ paint, /** @type {string} */ opacity) => paint !== 'none' && paint !== '' && !isTransparent(paint) && Number.parseFloat(opacity) !== 0
+  return shows(style.fill, style.fillOpacity) || (shows(style.stroke, style.strokeOpacity) && Number.parseFloat(style.strokeWidth) !== 0)
+}
+
 // What the puzzle draws in the board SVG, as boxes in board units: not the solver's marks, UI Tweaks' digit halo (its copies of the texts), the script's group or SudokuPad's own (hidden) row and column labels. A
 // board with no screen matrix (not rendered) reads as nothing drawn, and a child with none is left out. A given's text box is its line height, not its ink, and in a
 // tall font a given in the first or last row has a box past the grid's edge (#2078): a text in the givens layer counts only when its middle is past the grid, as an
@@ -51,9 +69,18 @@ export function drawnBoxes (svg, { rows, cols }, cellSize) {
     return [{ x: Math.min(...xs), y: Math.min(...ys), width: Math.max(...xs) - Math.min(...xs), height: Math.max(...ys) - Math.min(...ys) }]
   }
   const inGrid = (/** @type {{ x: number, y: number, width: number, height: number }} */ box) => box.x + box.width / 2 >= 0 && box.x + box.width / 2 <= cols * cellSize && box.y + box.height / 2 >= 0 && box.y + box.height / 2 <= rows * cellSize
+  const pastGrid = (/** @type {{ x: number, y: number, width: number, height: number }} */ box) => box.x < 0 || box.y < 0 || box.x + box.width > cols * cellSize || box.y + box.height > rows * cellSize
+  // A layer inside the grid moves nothing, so it is taken whole; one that reaches past it is judged shape by shape (#2170), and only then is each shape's style read, which keeps the cost off a puzzle whose art stays in the grid.
+  /** @param {SVGGraphicsElement} layer */
+  const shapesOf = (layer) => {
+    const whole = boxOf(layer)
+    if (!whole.some(pastGrid) || typeof layer.querySelectorAll !== 'function') return whole
+    const members = /** @type {SVGGraphicsElement[]} */ ([...layer.querySelectorAll('*')]).filter((member) => member.tagName !== 'g' && !member.parentElement?.closest('text, defs, clipPath, mask, pattern, symbol, marker') && typeof member.getBBox === 'function')
+    return (members.length === 0 ? [layer] : members).filter((member) => paints(member, layer)).flatMap(boxOf)
+  }
   // Not every child is graphics: the filter below drops one with no `getBBox`.
   return /** @type {SVGGraphicsElement[]} */ ([...svg.children]).filter((child) => !skipped.includes(child.id) && typeof child.getBBox === 'function').flatMap((child) => {
-    if (child.id !== GIVENS_LAYER_ID) return boxOf(child)
+    if (child.id !== GIVENS_LAYER_ID) return shapesOf(child)
     const members = /** @type {SVGGraphicsElement[]} */ ([...child.querySelectorAll('*')]).filter((member) => member.tagName !== 'g' && !member.parentElement?.closest('text') && typeof member.getBBox === 'function')
     return members.flatMap((member) => boxOf(member).filter((box) => member.tagName !== 'text' || !inGrid(box)))
   })

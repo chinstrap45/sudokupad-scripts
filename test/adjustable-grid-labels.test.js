@@ -541,7 +541,7 @@ test('upgradeSaved: 2 sides from the old keys survive a refused mark, and the ne
 // Stands in for the page's DOMPoint, under a matrix that moves nothing.
 function withDomPoint (work) {
   const was = globalThis.window
-  Object.assign(globalThis, { window: { DOMPoint: class { constructor (x, y) { Object.assign(this, { x, y }) } matrixTransform () { return { x: /** @type {any} */ (this).x, y: /** @type {any} */ (this).y } } } } })
+  Object.assign(globalThis, { window: { getComputedStyle: (el) => ({ fill: 'rgb(0, 0, 0)', stroke: 'none', fillOpacity: '1', strokeOpacity: '1', strokeWidth: '1px', opacity: '1', display: 'inline', visibility: 'visible', ...el.style }), DOMPoint: class { constructor (x, y) { Object.assign(this, { x, y }) } matrixTransform () { return { x: /** @type {any} */ (this).x, y: /** @type {any} */ (this).y } } } } })
   try {
     work()
   } finally { Object.assign(globalThis, { window: was }) }
@@ -565,6 +565,37 @@ test('drawnBoxes: in the givens layer a text counts only when its middle is past
     const svg = { children: [layer], getScreenCTM: () => ({ inverse: () => ({ multiply: (m) => m }) }) }
     assert.deepEqual(drawnBoxes(/** @type {any} */ (svg), { rows: 9, cols: 9 }, 64), [outside])
   })
+})
+
+// A layer holding shapes, as the board's SVG draws it: its own box is the union of its shapes'.
+function layerOf (id, shapes, style) {
+  const box = (s) => s.box
+  const xs = shapes.map((s) => s.box.x)
+  const ys = shapes.map((s) => s.box.y)
+  const whole = { x: Math.min(...xs), y: Math.min(...ys), width: Math.max(...shapes.map((s) => s.box.x + s.box.width)) - Math.min(...xs), height: Math.max(...shapes.map((s) => s.box.y + s.box.height)) - Math.min(...ys) }
+  const members = shapes.map((s) => ({ tagName: 'rect', style: s.style, parentElement: { closest: () => null }, getBBox: () => box(s), getScreenCTM: () => ({}) }))
+  const layer = { id, tagName: 'g', style, getBBox: () => whole, getScreenCTM: () => ({}), querySelectorAll: () => members }
+  members.forEach((m) => { m.parentElement = Object.assign(layer, { closest: () => null }) })
+  return layer
+}
+
+test('drawnBoxes: a shape that paints nothing adds no box, and a visible one beside it still does (#2170)', () => {
+  const grid = { x: 0, y: 0, width: 576, height: 576 }
+  const wide = { x: 0, y: -192, width: 1152, height: 1152 }
+  const art = { x: 0, y: -40, width: 576, height: 30 }
+  const svgOf = (layer) => ({ children: [layer], getScreenCTM: () => ({ inverse: () => ({ multiply: (m) => m }) }) })
+  const boxes = (shapes, layerStyle) => { let out; withDomPoint(() => { out = drawnBoxes(/** @type {any} */ (svgOf(layerOf('underlay', shapes, layerStyle))), { rows: 9, cols: 9 }, 64) }); return out }
+  const invisible = [
+    { fill: 'rgba(255, 255, 255, 0)' }, { fill: 'none' }, { fill: 'rgb(0, 0, 0)', fillOpacity: '0' }, { opacity: '0' },
+    { visibility: 'hidden' }, { display: 'none' }, { fill: 'none', stroke: 'rgb(0, 0, 0)', strokeWidth: '0px' }
+  ]
+  for (const style of invisible) {
+    assert.deepEqual(boxes([{ box: grid }, { box: wide, style }]), [grid], JSON.stringify(style))
+  }
+  assert.deepEqual(boxes([{ box: wide, style: invisible[0] }, { box: art }]), [art], 'a visible shape beside the invisible one still moves the labels out')
+  assert.deepEqual(boxes([{ box: grid }, { box: wide }]), [grid, wide], 'a filled shape counts')
+  assert.deepEqual(boxes([{ box: grid }, { box: wide, style: { fill: 'none', stroke: 'rgb(0, 0, 0)' } }]), [grid, wide], 'a stroke alone counts')
+  assert.deepEqual(boxes([{ box: grid }, { box: wide }], { opacity: '0' }), [], 'a hidden layer hides what is in it')
 })
 
 test('drawnBoxes: UI Tweaks\' digit halo layer, which holds copies of the puzzle\'s texts, adds no box (#2104)', async () => {

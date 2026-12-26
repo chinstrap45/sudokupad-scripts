@@ -107,6 +107,25 @@ describe('Adjustable Grid Labels outside what the puzzle draws', { concurrency: 
     assert.ok(after[0][2] < before[0][2], 'the top labels moved out')
   })
 
+  // #2170: SudokuPad's `#underlay` holds a transparent rect larger than the grid on a puzzle that is not square.
+  const plantRect = (p, attributes) => p.evaluate((attrs) => {
+    const size = Framework.app.svgRenderer.constructor.CellSize
+    const rect = document.createElementNS('http://www.w3.org/2000/svg', 'rect')
+    for (const [name, value] of Object.entries({ x: 0, y: -3 * size, width: 9 * size, height: 12 * size, ...attrs })) rect.setAttribute(name, value)
+    document.getElementById('underlay').appendChild(rect)
+    Framework.app.puzzle.trigger('progressloaded')
+  }, attributes)
+
+  it('a transparent shape larger than the grid moves nothing, and a visible one beside it still does (#2170)', async () => {
+    await open()
+    const before = await settle(() => placed(p), await placed(p))
+    await plantRect(p, { fill: '#FFFFFF00', stroke: 'none' })
+    assert.deepEqual(await settle(() => placed(p), before), before, 'the labels stay against the grid')
+    await plantRect(p, { fill: '#000000', y: -32, height: 9 * 64 + 32 })
+    const after = await settle(() => placed(p), before)
+    assert.ok(after[0][2] < before[0][2], 'the top labels moved out for the visible shape')
+  })
+
   // #2104: UI Tweaks' halo keeps copies of the digits in a layer of its own. The settings are saved before the load, and UI Tweaks is installed first, so its
   // copies are there when the labels are first drawn. The tall box is in place as the page loads, so the copies are made from it.
   const haloOn = async () => {
