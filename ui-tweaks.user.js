@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad UI Tweaks
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.1.204
+// @version      0.1.205
 // @author       ChinStrap
 // @description  Small changes to SudokuPad, each chosen in a settings dialog.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/ui-tweaks.html
@@ -1657,7 +1657,7 @@ ${selectors.join(", ")} { stroke-width: ${size + weight}px !important; }` : "";
     /** @type {Element} */
     part.parentElement,
     group
-  )}<${part.tagName}${[...part.attributes].map(({ name, value }) => name === "x" || name === "y" ? "" : ` ${name}="${value}"`).join("")}>`;
+  )}<${part.tagName}${part.getAttributeNames().map((name) => name === "x" || name === "y" ? "" : ` ${name}="${part.getAttribute(name)}"`).join("")}>`;
   var isShown = (text) => text.getClientRects().length > 0;
   function createReading() {
     const read = /* @__PURE__ */ new Map();
@@ -1688,11 +1688,17 @@ ${selectors.join(", ")} { stroke-width: ${size + weight}px !important; }` : "";
        * The looks of a text's parts, or null for one that is not shown, which gets no copy.
        * @param {Element} group
        * @param {Element} text
+       * @param {boolean} [byKind] whether one text of each kind says whether its kind is shown, as a look over the page needs (#2145); a draw asks of each text
        * @returns {PartLook[] | null}
        */
-      text(group, text) {
-        const shown = isShown(text);
-        reading.note(group, `${kindOf(text, group)} shown`, () => shown);
+      text(group, text, byKind = false) {
+        const key = `${kindOf(text, group)} shown`;
+        let shown;
+        if (byKind) shown = reading.note(group, key, () => isShown(text));
+        else {
+          shown = isShown(text);
+          reading.note(group, key, () => shown);
+        }
         return shown ? partsOf(text).map((part) => reading.note(group, kindOf(part, group), () => ({ paint: stylesOf(part, PAINT_STYLES), shape: stylesOf(part, SHAPE_STYLES) }))) : null;
       },
       /**
@@ -1929,7 +1935,7 @@ ${selectors.join(", ")} { stroke-width: ${size + weight}px !important; }` : "";
       reading.opacity(group);
       if (HALO_MIXED_GROUPS.includes(id)) reading.opaqueShapes(group);
       for (const text of group.querySelectorAll("text")) {
-        const looks = reading.text(group, text);
+        const looks = reading.text(group, text, true);
         if (reading.restyled) return true;
         const entry = haloCopies.get(id)?.get(text);
         if (!looks || looks.every(({ misses }) => misses) || entry?.markup !== text.outerHTML) continue;
@@ -2241,20 +2247,22 @@ ${editor} .${prefix}divider { margin-left: 0; }
       writeStyle(STYLE_ID, buildBoardCss(wanted));
       writeStyle(HALO_STYLE_ID, buildHaloCss(wanted));
     }
+    function setHaloCopies(wanted) {
+      if (wanted === (document.getElementById(HALO_LAYER_ID) !== null)) return;
+      watchHaloCopies(wanted, digitHalo);
+    }
     function previewSizes(draft) {
       const shown = { ...options };
       for (const name of SIZE_NAMES) shown[name] = draft[name];
       writeBoardStyle(shown);
-      const copiesWanted = Boolean(shown[MARK_HALO]) && !digitHalo.off;
-      if (copiesWanted === (document.getElementById(HALO_LAYER_ID) !== null)) return;
-      watchHaloCopies(copiesWanted, digitHalo);
+      setHaloCopies(Boolean(shown[MARK_HALO]) && !digitHalo.off);
     }
     function applyOptions(next) {
       const rightDragTurnedOn = next.rightDrag && !options.rightDrag;
       options = next;
       if (rightDragTurnedOn) recentreBoard();
       writeBoardStyle();
-      watchHaloCopies(Boolean(next[MARK_HALO]) && !digitHalo.off, digitHalo);
+      setHaloCopies(Boolean(next[MARK_HALO]) && !digitHalo.off);
       applyLetterKeys(next);
     }
     skips.digitHalo = () => {
@@ -2469,7 +2477,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
   }
 
   // src/ui-tweaks/ui-tweaks.js
-  var VERSION = "0.1.204";
+  var VERSION = "0.1.205";
   var pageSkips = {};
   var FEATURES = {
     saved: { label: "saved options", needs: { "Framework.getData": "function" } },

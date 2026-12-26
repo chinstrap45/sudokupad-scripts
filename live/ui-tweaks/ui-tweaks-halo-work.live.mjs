@@ -1,0 +1,99 @@
+/* global Framework, Element, requestAnimationFrame */
+// What UI Tweaks' halo redoes when nothing about it changed, as counts, never times (#2145; docs/research/large-puzzle-speed.md § The second halo audit): a Save that leaves the halo on or off
+// as it was keeps every copy, and a look over the page after a class on <body> reads one text of each kind and not each text.
+import { after, before, describe, it } from 'node:test'
+import assert from 'node:assert/strict'
+import { UI_TWEAKS_DIALOG } from '../scripts.mjs'
+import { closeDialogWith, closeDialogsAFailedCaseOpens, openScriptDialog } from '../settings.mjs'
+import { addScripts, openWith, useBrowser } from '../session.mjs'
+import { answerTagManager, puzzleData, puzzleIdFor } from '../puzzles.mjs'
+import { startPuzzle } from '../page.mjs'
+import { settle } from '../settle.mjs'
+
+const browser = useBrowser()
+const DIALOG = UI_TWEAKS_DIALOG
+const LAYER = '#ui-tweaks-halo-layer'
+const SIDE = 12
+const TEXTS = SIDE * SIDE
+
+// A digit in every cell, so that the texts are many and of a few kinds.
+const BOARD = puzzleData({ id: 'ui-tweaks-halo-work', rows: SIDE, cols: SIDE, boxRows: 3, boxCols: 4, metadata: { title: 'halo work' } })
+
+const afterFrames = (p) => p.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))))
+const copies = (p) => p.evaluate((layer) => document.querySelectorAll(`${layer} text`).length, LAYER)
+// The copies that are not the ones marked before the step.
+const unmarked = (p) => p.evaluate((layer) => document.querySelectorAll(`${layer} text:not([data-kept])`).length, LAYER)
+const mark = (p) => p.evaluate((layer) => { for (const copy of document.querySelectorAll(`${layer} text`)) copy.setAttribute('data-kept', '') }, LAYER)
+const strokeWidth = (p) => p.evaluate((layer) => window.getComputedStyle(document.querySelector(`${layer} .ui-tweaks-halo text`)).strokeWidth, LAYER)
+
+describe('UI Tweaks\' halo on a board of many texts', { concurrency: false }, () => {
+  let context, p, errors
+  before(async () => {
+    ;({ context, p, errors } = await openWith(browser(), [], {
+      seed: (page) => page.addInitScript(() => { if (window.location.hostname === 'sudokupad.app') window.localStorage.setItem('svencodes_UiTweaks_markHalo', '8') })
+    }))
+    await answerTagManager(p)
+    await p.goto(`https://sudokupad.app/${await puzzleIdFor(p, BOARD)}`, { waitUntil: 'load' })
+    await startPuzzle(p)
+    await addScripts(p, ['ui-tweaks.user.js'])
+    await p.evaluate(() => Framework.setSetting('outlinesondigits', true))
+    await p.evaluate((side) => {
+      const { app } = Framework
+      for (let d = 1; d <= side; d++) {
+        app.deselect()
+        app.select(app.puzzle.cells.filter((cell) => 1 + (cell.row * 5 + cell.col) % side === d))
+        app.act({ type: 'value', arg: String(d % 10) })
+      }
+      app.deselect()
+    }, SIDE)
+    assert.equal(await settle(() => copies(p), TEXTS), TEXTS, 'every digit has its copy')
+  })
+  after(async () => { await context.close() })
+  closeDialogsAFailedCaseOpens(() => p)
+
+  const saveWith = async (change) => {
+    await openScriptDialog(p, 'UI Tweaks', DIALOG)
+    await change()
+    await closeDialogWith(p, 'Save', DIALOG)
+    await afterFrames(p)
+  }
+
+  it('keeps every copy through a Save of another option and of the halo\'s strength', async () => {
+    await mark(p)
+    await saveWith(() => p.locator(`${DIALOG} input[data-option="wrapButtons"]`).setChecked(true))
+    assert.equal(await copies(p), TEXTS)
+    assert.equal(await unmarked(p), 0, 'a Save of another option made no copy again')
+    await saveWith(() => p.locator(`${DIALOG} input[data-option="haloStrength"]`).fill('40'))
+    assert.equal(await unmarked(p), 0, 'a Save of the strength made no copy again')
+    assert.equal(await p.evaluate((layer) => window.getComputedStyle(document.querySelector(`${layer} .ui-tweaks-halo`)).opacity, LAYER), '0.4', 'and the strength shows')
+  })
+
+  it('shows a new size at once, and the halo going off and on', async () => {
+    const was = await strokeWidth(p)
+    await saveWith(() => p.locator(`${DIALOG} input[data-option="markHalo"]`).fill('4'))
+    assert.notEqual(await strokeWidth(p), was)
+    assert.equal(await copies(p), TEXTS)
+    await saveWith(() => p.locator(`${DIALOG} input[data-option="markHalo"]`).fill('0'))
+    assert.equal(await copies(p), 0)
+    await saveWith(() => p.locator(`${DIALOG} input[data-option="markHalo"]`).fill('6'))
+    assert.equal(await settle(() => copies(p), TEXTS), TEXTS)
+  })
+
+  it('reads one text of each kind after a class on <body>, not each text', async () => {
+    await p.evaluate(() => {
+      const stock = Element.prototype.getClientRects
+      const root = document.documentElement
+      root.dataset.textReads = '0'
+      Element.prototype.getClientRects = function () {
+        if (this.localName === 'text') root.dataset.textReads = String(Number(root.dataset.textReads) + 1)
+        return stock.call(this)
+      }
+    })
+    await p.evaluate(() => document.body.classList.add('halo-work-probe'))
+    await afterFrames(p)
+    const reads = Number(await p.evaluate(() => document.documentElement.dataset.textReads))
+    assert.ok(reads <= TEXTS / 4, `${reads} texts read for ${TEXTS} texts of a few kinds`)
+    assert.equal(await copies(p), TEXTS)
+    assert.deepEqual(errors, [])
+  })
+})

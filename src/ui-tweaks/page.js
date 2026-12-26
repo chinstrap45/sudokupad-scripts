@@ -133,6 +133,13 @@ export function runPage (guard, { version: scriptVersion, skips }) {
     writeStyle(HALO_STYLE_ID, buildHaloCss(wanted))
   }
 
+  // The copies are remade only when they come or go.
+  /** @param {boolean} wanted */
+  function setHaloCopies (wanted) {
+    if (wanted === (document.getElementById(HALO_LAYER_ID) !== null)) return
+    watchHaloCopies(wanted, digitHalo)
+  }
+
   // The dialog's size sliders show on the board while they are dragged: the saved options with the draft's sizes, until the dialog closes.
   /** @param {Options} draft */
   function previewSizes (draft) {
@@ -141,9 +148,7 @@ export function runPage (guard, { version: scriptVersion, skips }) {
     // The copies come and go with Off; a size or strength is a style rule alone, so a drag does not redraw them.
     // The style comes first: copies made before SudokuPad's own stroke is off would keep it.
     writeBoardStyle(shown)
-    const copiesWanted = Boolean(shown[MARK_HALO]) && !digitHalo.off
-    if (copiesWanted === (document.getElementById(HALO_LAYER_ID) !== null)) return
-    watchHaloCopies(copiesWanted, digitHalo)
+    setHaloCopies(Boolean(shown[MARK_HALO]) && !digitHalo.off)
   }
 
   /** @param {Options} next */
@@ -152,7 +157,8 @@ export function runPage (guard, { version: scriptVersion, skips }) {
     options = next
     if (rightDragTurnedOn) recentreBoard()
     writeBoardStyle()
-    watchHaloCopies(Boolean(next[MARK_HALO]) && !digitHalo.off, digitHalo)
+    // A size or strength is a style rule alone (writeBoardStyle), so a Save that leaves the halo on or off as it was keeps its copies (#2145).
+    setHaloCopies(Boolean(next[MARK_HALO]) && !digitHalo.off)
     applyLetterKeys(next)
   }
 
