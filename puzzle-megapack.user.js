@@ -15796,15 +15796,16 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS2}`, halo, options[HALO_STRENGTH])}${halo
       const stored2 = Framework.getData(PALETTE_KEY);
       return (stored2 && paintablePalette(stored2)) ?? (stored2?.colors && Array.isArray(stored2.pages) ? stored2 : own);
     };
-    const addedPagesSaved = () => colorPages.runInDialog(() => addedPageCount(storedPalette(Framework.app.tools.colour.palette)) > 0);
     function savePalette(steps) {
       colorPages.runInDialog(() => {
         const tool = Framework.app.tools.colour;
+        const stored2 = storedPalette(tool.palette);
+        const next = steps.reduce((palette, step) => step(palette) ?? palette, stored2);
+        if (samePalette(next, stored2) && samePalette(next, tool.palette)) return;
         writeOrRestore(() => {
           const was = tool.palette;
           return () => tool.setPalette(was);
         }, () => {
-          const next = steps.reduce((palette, step) => step(palette) ?? palette, storedPalette(tool.palette));
           tool.setPalette(next);
           tool.savePalette(next);
         });
@@ -15851,11 +15852,6 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS2}`, halo, options[HALO_STRENGTH])}${halo
       let pageSteps = [];
       const restored = /* @__PURE__ */ new Set();
       const draftPalette = () => pages ?? currentPalette();
-      const pagesChanged = () => {
-        if (pages === null) return false;
-        const palette = currentPalette();
-        return !palette || !samePalette(pages, palette);
-      };
       const body = showSettingsDialog(dialogs, {
         prefix: CLASS_PREFIX8,
         name: SCRIPT_NAME9,
@@ -15865,14 +15861,14 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS2}`, halo, options[HALO_STRENGTH])}${halo
         bodyId: DIALOG_ID6,
         styleId: DIALOG_STYLE_ID5,
         css: DIALOG_CSS5,
-        changed: () => changedRows(OPTION_ROWS2, draft, options).length > 0 || restored.size > 0 || pagesChanged(),
+        changed: () => changedRows(OPTION_ROWS2, draft, options).length > 0 || restored.size > 0 || pageSteps.length > 0,
         centerOverBoard: false,
         snapshot: snapshotSave3,
         feature: settingsEntry,
         save: () => {
           saveChangedOptions2(savedOptionsStore, draft, options, restored);
           applyOptions({ ...draft });
-          if (pagesChanged() || pageSteps.includes(withoutAddedPages) && addedPagesSaved()) savePalette(pageSteps);
+          if (pageSteps.length > 0) savePalette(pageSteps);
         },
         copyPaste: {
           copied: () => saved.runInDialog(() => copiedSettings8(savedOptionsStore)),

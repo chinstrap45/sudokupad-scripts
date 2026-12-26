@@ -10,7 +10,7 @@ import { SIZE_NAMES, sizeText, MARK_HALO, OPTION_ROWS, DEFAULT_OPTIONS, readOpti
 import { LETTER_MODE_KEY, letterKeyHandlers, setLetterModeUnder, opensOnDigits, isHeldTabToStop } from './letter-keys.js'
 import { wheelDelta, accumulateWheel, steppedIndex } from './wheel.js'
 import { limitRightDrag } from '../../lib/right-drag.js'
-import { colorPageCss, paintablePalette, addColorPage, removeColorPage, lastAddedPage, addedPageCount, withoutAddedPages, samePalette } from './color-pages.js'
+import { colorPageCss, paintablePalette, addColorPage, removeColorPage, lastAddedPage, withoutAddedPages, samePalette } from './color-pages.js'
 import { buildBoardCss, buildHaloCss } from './board-css.js'
 import { watchHaloCopies, isWatchingHalo } from './halo.js'
 import { sampleBoardSvg, fitCageLabelBox } from './sample.js'
@@ -107,18 +107,19 @@ export function runPage (guard, { version: scriptVersion, skips }) {
     return (stored && paintablePalette(stored)) ?? (stored?.colors && Array.isArray(stored.pages) ? stored : own)
   }
 
-  const addedPagesSaved = () => colorPages.runInDialog(() => addedPageCount(storedPalette(Framework.app.tools.colour.palette)) > 0)
-
   // A Save action: a throw goes to the dialog, which says so and puts the options back, and the tool gets its earlier palette again.
   /** @param {((palette: Palette) => Palette | null)[]} steps what the dialog did to the pages, in order */
   function savePalette (steps) {
     colorPages.runInDialog(() => {
       const tool = Framework.app.tools.colour
+      const stored = storedPalette(tool.palette)
+      const next = steps.reduce((palette, step) => step(palette) ?? palette, stored)
+      // Both are asked, since another tab may have saved since this one read the palette.
+      if (samePalette(next, stored) && samePalette(next, tool.palette)) return
       writeOrRestore(() => {
         const was = tool.palette
         return () => tool.setPalette(was)
       }, () => {
-        const next = steps.reduce((palette, step) => step(palette) ?? palette, storedPalette(tool.palette))
         tool.setPalette(next)
         tool.savePalette(next)
       })
@@ -179,18 +180,12 @@ export function runPage (guard, { version: scriptVersion, skips }) {
     // The draft's palette, once Add, Remove or Restore defaults has changed the pages.
     /** @type {Palette | null} */
     let pages = null
-    // Each change to the pages, kept to be made again on the palette as saved when Save is pressed.
+    // The changes that lead to the draft's pages, to be made again on the palette as saved when Save is pressed.
     /** @type {((palette: Palette) => Palette | null)[]} */
     let pageSteps = []
     // The options Restore defaults set: a Save writes them even where this tab's copy already shows the default.
     const restored = new Set()
     const draftPalette = () => pages ?? currentPalette()
-    // A palette that cannot be read counts as changed, so Save tries to write the draft and says that it cannot.
-    const pagesChanged = () => {
-      if (pages === null) return false
-      const palette = currentPalette()
-      return !palette || !samePalette(pages, palette)
-    }
     const body = showSettingsDialog(dialogs, {
       prefix: CLASS_PREFIX,
       name: SCRIPT_NAME,
@@ -200,7 +195,7 @@ export function runPage (guard, { version: scriptVersion, skips }) {
       bodyId: DIALOG_ID,
       styleId: DIALOG_STYLE_ID,
       css: DIALOG_CSS,
-      changed: () => changedRows(OPTION_ROWS, draft, options).length > 0 || restored.size > 0 || pagesChanged(),
+      changed: () => changedRows(OPTION_ROWS, draft, options).length > 0 || restored.size > 0 || pageSteps.length > 0,
       centerOverBoard: false,
       snapshot: snapshotSave,
       feature: settingsEntry,
@@ -208,8 +203,7 @@ export function runPage (guard, { version: scriptVersion, skips }) {
         saveChangedOptions(savedOptionsStore, draft, options, restored)
         applyOptions({ ...draft })
         // Last, so a failure here still has the options' snapshot to go back to.
-        // Restore defaults also takes out a page another tab saved, which this tab's palette does not show.
-        if (pagesChanged() || (pageSteps.includes(withoutAddedPages) && addedPagesSaved())) savePalette(pageSteps)
+        if (pageSteps.length > 0) savePalette(pageSteps)
       },
       copyPaste: {
         copied: () => saved.runInDialog(() => copiedSettings(savedOptionsStore)),
