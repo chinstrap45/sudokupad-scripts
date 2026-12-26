@@ -3,7 +3,7 @@
 // as it was keeps every copy, and a look over the page after a class on <body> reads one text of each kind and not each text.
 import { after, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
-import { DARK_PAGE_STYLE, UI_TWEAKS_DIALOG } from '../scripts.mjs'
+import { DARK_PAGE_STYLE, UI_TWEAKS_DIALOG, UI_TWEAKS_HALO_KEY } from '../scripts.mjs'
 import { closeDialogWith, closeDialogsAFailedCaseOpens, openScriptDialog } from '../settings.mjs'
 import { addScripts, openWith, useBrowser } from '../session.mjs'
 import { answerTagManager, puzzleData, puzzleIdFor } from '../puzzles.mjs'
@@ -31,7 +31,7 @@ describe('UI Tweaks\' halo on a board of many texts', { concurrency: false }, ()
   let context, p, errors
   before(async () => {
     ;({ context, p, errors } = await openWith(browser(), [], {
-      seed: (page) => page.addInitScript(() => { if (window.location.hostname === 'sudokupad.app') window.localStorage.setItem('svencodes_UiTweaks_markHalo', '8') })
+      seed: (page) => page.addInitScript((key) => { if (window.location.hostname === 'sudokupad.app') window.localStorage.setItem(key, '8') }, UI_TWEAKS_HALO_KEY)
     }))
     await answerTagManager(p)
     await p.goto(`https://sudokupad.app/${await puzzleIdFor(p, BOARD)}`, { waitUntil: 'load' })
@@ -88,7 +88,7 @@ describe('UI Tweaks\' halo on a board of many texts', { concurrency: false }, ()
       await p.evaluate(([selector, value]) => { document.querySelector(selector).media = value }, [DARK_PAGE_STYLE, media])
       await afterFrames(p)
     }
-    assert.ok(picture.equals(await boardPicture(p)))
+    assert.ok(picture.equals(await boardPicture(p)), 'the board looks as before')
   })
 
   it('reads one text of each kind after a class on <body>, not each text', async (t) => {

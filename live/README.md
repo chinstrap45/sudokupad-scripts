@@ -176,7 +176,7 @@ error, the notice bar) and what a player expects to see. The ones for one script
 it counts the elements one digit makes Chromium restyle on a 40x40 board. A red one names no script: look for a new `:has()` first.
 `live/see-through-halo.live.mjs` is the guard against a see-through group that Chromium cannot keep in one drawing layer (#2110): it counts the layers of a nearly finished 48x48 board with the halo on and off.
 `live/large-board-work.live.mjs` is the standing guard over all scripts on a large, nearly finished board (#2118): on a 24x24 board with three cells in four filled and every script on, it counts the elements restyled
-and five DOM calls over five steps (opening, a digit, the pointer over the controls, over the rules, a picture), and the drawing layers against the halo off, never a time. A red one names a step and a call: the comment
+and five DOM calls over five steps (opening, a digit, the pointer over the controls, over the rules, a picture), and the drawing layers against the halo off (Large Puzzle Tools' tile halo; UI Tweaks' own is `see-through-halo`), never a time. A red one names a step and a call: the comment
 over each limit says which fix it guards, and `docs/research/large-puzzle-speed.md` § A test over all scripts has the counts. About 16 s.
 
 - A test that finds a bug on `dev` is marked `{ todo: '#<bug>' }` with a filed `bug` ticket, so the suite stays green; the fix

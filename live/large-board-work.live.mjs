@@ -7,11 +7,13 @@ import { layersOf } from './layers.mjs'
 import { answerTagManager, puzzleData, puzzleIdFor } from './puzzles.mjs'
 import { chromiumOnly, installAtIdle, openWith, SCRIPT_FILES, useBrowser } from './session.mjs'
 import { readyForPicture, startPuzzle } from './page.mjs'
-import { seedAutoColorCellsOn } from './scripts.mjs'
+import { seedAutoColorCellsOn, UI_TWEAKS_HALO_KEY } from './scripts.mjs'
 import { stable } from './settle.mjs'
 
 const browser = useBrowser()
 const SIDE = 24
+// The rules pane answers the pointer on a timer of its own, so each move waits for it: a pause, not a check that nothing happened.
+const POINTER_PAUSE_MS = 60
 // Room for a browser that splits the page a little differently; the fault of #2110 adds a hundred or more.
 const LAYER_ROOM = 4
 const spread = (n, make) => Array.from({ length: n }, (_, i) => make(i))
@@ -27,6 +29,8 @@ const PUZZLE = puzzleData({
   underlays: spread(CELLS / 8, (i) => ({ center: [0.5 + (i * 7) % SIDE, 0.5 + (i * 9) % SIDE], width: 0.8, height: 0.8, backgroundColor: '#CFCFCF' })),
   metadata: { title: 'large board work', rules: 'Normal rules apply. '.repeat(10) }
 })
+// The browser calls the test counts, each from the start of a step.
+const CALLS = ['getComputedStyle', 'cloneNode', 'compareDocumentPosition', 'isPointInFill', 'elementsFromPoint']
 const countCalls = () => {
   if (window.location.hostname !== 'sudokupad.app') return
   const calls = /** @type {any} */ (window).__calls = {}
@@ -47,7 +51,7 @@ async function openNearlyFinished (scripts, halo = 8) {
     firstRun: true,
     seed: async (p) => {
       await seedAutoColorCellsOn(p)
-      await p.addInitScript((size) => { if (window.location.hostname === 'sudokupad.app') window.localStorage.setItem('svencodes_UiTweaks_markHalo', size) }, String(halo))
+      await p.addInitScript(([key, size]) => { if (window.location.hostname === 'sudokupad.app') window.localStorage.setItem(key, size) }, [UI_TWEAKS_HALO_KEY, String(halo)])
     }
   })
   const { p } = opened
@@ -75,7 +79,7 @@ async function openNearlyFinished (scripts, halo = 8) {
     const { traceEvents } = JSON.parse((await browser().stopTracing()).toString())
     const restyled = traceEvents.filter(({ name }) => name === 'UpdateLayoutTree').reduce((sum, { args }) => sum + (args.elementCount ?? 0), 0)
     const calls = await p.evaluate(() => Object.assign({}, /** @type {any} */ (window).__calls))
-    return { restyled, getComputedStyle: 0, cloneNode: 0, compareDocumentPosition: 0, isPointInFill: 0, elementsFromPoint: 0, ...calls }
+    return { restyled, ...Object.fromEntries(CALLS.map((name) => [name, 0])), ...calls }
   }
   const quiet = () => stable(() => p.evaluate(() => document.querySelectorAll('*').length), 60000)
   const counts = {}
@@ -85,7 +89,7 @@ async function openNearlyFinished (scripts, halo = 8) {
   counts.digit = await work(() => p.evaluate(() => { const { app } = Framework; app.select(app.grid.getCell(8, 8)); app.act({ type: 'value', arg: '9' }) }))
   counts.controls = await work(async () => { for (let i = 0; i < 20; i++) await p.mouse.move(900 + i * 5, 300 + i * 6) })
   const rules = /** @type {{ x: number, y: number }} */ (await p.locator('.puzzle-rules').first().boundingBox())
-  counts.rules = await work(async () => { for (let i = 0; i < 4; i++) for (const at of [[rules.x + 20, rules.y + 20], [2, 2]]) { await p.mouse.move(at[0], at[1]); await p.waitForTimeout(60) } })
+  counts.rules = await work(async () => { for (let i = 0; i < 4; i++) for (const at of [[rules.x + 20, rules.y + 20], [2, 2]]) { await p.mouse.move(at[0], at[1]); await p.waitForTimeout(POINTER_PAUSE_MS) } })
   counts.picture = await work(() => p.evaluate(async () => { await PuzzleTools.puzzleToSvg({ width: 100, height: 100 }) }))
   return { ...opened, counts }
 }
@@ -102,7 +106,7 @@ describe('the browser\'s work on a large, nearly finished board', { concurrency:
       const over = []
       const most = (step, name, limit) => { if (counts[step][name] > limit) over.push(`${step}: ${name} ${counts[step][name]}, at most ${limit}`) }
       // The styles worked out again for the opening: #2085 (a rule on `body:has()`) and #2099 (every text copied again).
-      most('open', 'restyled', 40 * CELLS)
+      most('open', 'restyled', 38 * CELLS)
       // The halo's reading of every text: #2099.
       most('open', 'getComputedStyle', 8 * CELLS)
       // The halo asks only the shapes at a text's middle whether they hide it: #2093.
@@ -114,8 +118,10 @@ describe('the browser\'s work on a large, nearly finished board', { concurrency:
       // Text Anywhere asks what is under the pointer only when it uses the answer: #2100.
       most('controls', 'elementsFromPoint', 2)
       t.diagnostic(JSON.stringify({ none: none.counts, all: counts }))
+      // A call that was never counted reads 0, so the opening must show that the counters were installed (one init script installs all five).
+      assert.ok(counts.open.getComputedStyle > 0 && counts.open.cloneNode > 0, 'the DOM calls are counted')
       assert.deepEqual(over, [])
-      // The see-through halo holds no drawing layer of its own: #2110.
+      // Large Puzzle Tools' tile halo holds no drawing layer of its own: #2110. UI Tweaks' own halo in the board is guarded by live/see-through-halo.live.mjs, which this board has too few shapes for.
       const layers = await layersOf(context, p)
       t.diagnostic(`${layers} drawing layers, ${layersWithHaloOff} with the halo off`)
       assert.ok(layers <= layersWithHaloOff + LAYER_ROOM, `${layers} drawing layers with the halo on, ${layersWithHaloOff} with it off`)

@@ -447,6 +447,8 @@ function haloPlanOf (records) {
 let haloWatches = []
 /** @type {Element | null} */
 let watchedBoard = null
+/** Whether the observers of the copies are running, which the layer's being there does not say: a page with no board has watchers and no layer. */
+export const isWatchingHalo = () => haloWatches.length > 0
 const stopHaloWatches = () => {
   for (const watch of haloWatches) watch.disconnect()
   haloWatches = []

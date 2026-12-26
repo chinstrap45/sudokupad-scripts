@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad UI Tweaks
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.1.205
+// @version      0.1.206
 // @author       ChinStrap
 // @description  Small changes to SudokuPad, each chosen in a settings dialog.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/ui-tweaks.html
@@ -1992,6 +1992,7 @@ ${selectors.join(", ")} { stroke-width: ${size + weight}px !important; }` : "";
   }
   var haloWatches = [];
   var watchedBoard = null;
+  var isWatchingHalo = () => haloWatches.length > 0;
   var stopHaloWatches = () => {
     for (const watch of haloWatches) watch.disconnect();
     haloWatches = [];
@@ -2248,7 +2249,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
       writeStyle(HALO_STYLE_ID, buildHaloCss(wanted));
     }
     function setHaloCopies(wanted) {
-      if (wanted === (document.getElementById(HALO_LAYER_ID) !== null)) return;
+      if (wanted === isWatchingHalo()) return;
       watchHaloCopies(wanted, digitHalo);
     }
     function previewSizes(draft) {
@@ -2477,7 +2478,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
   }
 
   // src/ui-tweaks/ui-tweaks.js
-  var VERSION = "0.1.205";
+  var VERSION = "0.1.206";
   var pageSkips = {};
   var FEATURES = {
     saved: { label: "saved options", needs: { "Framework.getData": "function" } },
