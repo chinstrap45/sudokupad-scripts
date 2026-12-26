@@ -3,7 +3,7 @@
 import { after, afterEach, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import * as extras from './pen-tool-extras-fixtures.mjs'
-import { paste, savedValue, STATUS } from '../settings.mjs'
+import { dialogButton, paste, savedValue, STATUS } from '../settings.mjs'
 import { useBrowser } from '../session.mjs'
 import { closeExtrasEditorWith, EXTRAS_EDITOR, openExtrasEditor } from '../scripts.mjs'
 
@@ -364,7 +364,11 @@ describe('Paste settings holds some of the settings', { concurrency: false }, ()
     await p.evaluate(() => Framework.setData('PenColor_thickness', 12))
     assert.equal(await paste(p, JSON.stringify({ PenColor_thickness: 9 })), 'Pasted 1 setting.')
     assert.equal(await savedValue(p, 'PenColor_thickness'), 9, 'a pasted value replaces what another tab saved (#2159)')
+    await p.evaluate(() => Framework.setData('PenColor_thickness', 12))
+    await paste(p, JSON.stringify({ PenColor_dash: 7 }))
+    assert.equal(await savedValue(p, 'PenColor_thickness'), 12, 'a paste without the setting leaves what another tab saved')
     await closeExtrasEditorWith(p, 'Save')
+    assert.equal(await savedValue(p, 'PenColor_thickness'), 12, 'and so does a Save with other edits')
     assert.deepEqual([await savedValue(p, 'PenColor_opacity'), (await savedValue(p, 'PenColor_colors'))[4]], [40, '#123456'], 'Save then keeps the edits')
     await openExtrasEditor(p)
     const colors = Object.fromEntries([1, 2, 3, 4, 5, 6, 7, 8, 9].map((key) => [key, `#0${key}0${key}0${key}`]))
@@ -373,6 +377,19 @@ describe('Paste settings holds some of the settings', { concurrency: false }, ()
     assert.equal(await swatch(4).inputValue(), '#040404')
     await closeExtrasEditorWith(p, 'Cancel')
     assert.deepEqual(errors, [])
+  })
+
+  it('Restore defaults, a paste of colors and Save restore the settings too, one another tab saved included', async () => {
+    const restore = () => dialogButton(p, 'Restore defaults').click()
+    await openExtrasEditor(p)
+    await restore()
+    await closeExtrasEditorWith(p, 'Save')
+    await p.evaluate(() => Framework.setData('PenColor_thickness', 12))
+    await openExtrasEditor(p)
+    await restore()
+    await paste(p, JSON.stringify({ PenColor_colors: Object.fromEntries([1, 2, 3, 4, 5, 6, 7, 8, 9].map((key) => [key, `#0${key}0${key}0${key}`])) }))
+    await closeExtrasEditorWith(p, 'Save')
+    assert.equal(await savedValue(p, 'PenColor_thickness'), null)
   })
 })
 

@@ -118,7 +118,7 @@ export const changedSettings = (draft, current) => changedRows(SETTING_ROWS, dra
  * @param {Store} store
  * @param {Record<string, unknown>} draft
  * @param {Record<string, unknown>} current
- * @param {Set<string>} [forced] written whether changed or not: a paste's, Restore defaults'
+ * @param {Set<string>} [forced] settings written whether changed or not
  */
 export function saveChangedSettings (store, draft, current, forced) {
   const changed = saveChangedTable(store, SETTING_ROWS, draft, current, forced).map((row) => row.name)

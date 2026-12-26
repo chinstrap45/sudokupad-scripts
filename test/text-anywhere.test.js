@@ -15,7 +15,7 @@ const { CHANGES_PREFIX, INDEX_KEY, NOTES_PREFIX } = require('../lib/note-keys.js
 const { HELD_RAMP_MS, HELD_REPEAT_MS } = require('../lib/panel.js')
 const { SUDOKUPAD_PEN_COLORS } = require('../lib/pen-presets.js')
 const { pastedSettings } = require('../lib/settings-dialog.js')
-const { changedRows, pasteReaders, tableKeys } = require('../lib/settings-table.js')
+const { pasteReaders, tableKeys } = require('../lib/settings-table.js')
 const { lackingInternals } = require('../lib/sudokupad.js')
 const { guardId, ownCode } = require('../script-registry.js')
 const { scriptFromSrc } = require('./script-from-src.js')
@@ -1958,14 +1958,12 @@ test('the dialog defaults are the default of every look, the sliders\' size and 
   assert.deepEqual(dialogDefaults(), { width: DEFAULT_WIDTH, opacity: DEFAULT_OPACITY, sizeShown: true, opacityShown: true, outline: 'medium', boxColor: 'page', frame: false, noteFont: 'proportional' })
 })
 
-test('saving the rows a restored draft changes writes the default size and opacity, and keeps no key for them', () => {
+test('saving every row of a restored draft puts the default size and opacity back, and keeps no key for them', () => {
   const saved = fakeStore({ [WIDTH_KEY]: MAX_WIDTH, [OPACITY_KEY]: MIN_OPACITY })
   const now = readLooks(saved)
   assert.deepEqual([now.width, now.opacity], [MAX_WIDTH, MIN_OPACITY])
   const restored = { ...now, ...dialogDefaults() }
-  const changed = changedRows(LOOKS, restored, now)
-  assert.deepEqual(changed.map((row) => row.name), ['width', 'opacity'])
-  for (const row of changed) saveLook(saved, row, restored[row.name])
+  for (const row of LOOKS) saveLook(saved, row, restored[row.name])
   assert.deepEqual([saved.getData(WIDTH_KEY), saved.getData(OPACITY_KEY)], [null, null])
   const after = readLooks(saved)
   assert.deepEqual([after.width, after.opacity], [DEFAULT_WIDTH, DEFAULT_OPACITY])
