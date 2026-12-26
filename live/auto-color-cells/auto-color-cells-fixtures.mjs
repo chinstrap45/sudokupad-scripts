@@ -43,16 +43,9 @@ export const MODE_STORAGE_KEY = AUTO_COLOR_CELLS_MODE_STORAGE_KEY
 export const SAVED_MODE = { On: AUTO_COLOR_CELLS_ON, Off: { on: false } }
 /** @type {(name: string) => { on: boolean }} */
 export const savedModeOf = (name) => SAVED_MODE[name[0].toUpperCase() + name.slice(1)]
-// The ticks saved while the script also colored digits: Cell and Both read as on, Digit and Off as off.
-export const OLD_TICKS = {
-  Cell: { on: true, cell: true, digit: false },
-  Digit: { on: true, cell: false, digit: true },
-  Both: { on: true, cell: true, digit: true },
-  Off: { on: false, cell: true, digit: false }
-}
-// The mode word saved before the ticks, and auto mode's on/off from before that.
-const MODE_WORD_KEY = 'ColorByDigit_mode'
-export const MODE_WORD_STORAGE_KEY = storedAt(MODE_WORD_KEY)
+// The ticks saved with only Digit ticked, while the script also colored digits: they read as off.
+export const OLD_DIGIT_TICKS = { on: true, cell: false, digit: true }
+// Auto mode's on/off, from before the mode word and the ticks.
 export const AUTO_KEY = 'ColorByDigit_auto'
 export const AUTO_STORAGE_KEY = storedAt(AUTO_KEY)
 export const PLANTED_OFF = { ...savedProfiles(PLANTED_PROFILES), [MODE_STORAGE_KEY]: SAVED_MODE.Off }

@@ -88,6 +88,7 @@ describe('the dialog with more profiles than its list shows', { concurrency: fal
     assert.equal(await t.selectedRow(), MAX_PROFILES - 1)
     assert.equal(await rowShown(p, MAX_PROFILES - 1), true)
     assert.equal(await p.locator(NEW_PROFILE).isDisabled(), true)
+    assert.match(await p.locator(NEW_PROFILE).getAttribute('title'), new RegExp(`${MAX_PROFILES} profiles`))
     assert.match(await p.locator(`${EDITOR} [data-role=full-note]`).innerText(), new RegExp(`${MAX_PROFILES} profiles is the most`))
     await closeDialogWith(p, 'Cancel', EDITOR)
   })

@@ -16,7 +16,7 @@ const WORKFLOWS = {
     'Watch did not run in Chrome: the live suite could not be checked', 'Tampermonkey test fails in Chrome: a script does not install or run in real Tampermonkey',
     'Watch did not run in Firefox: the live suite could not be checked', 'Tampermonkey test fails in Firefox: a script does not install or run in real Tampermonkey'
   ],
-  'fuzz.yml': ['Fuzz did not run: the nightly fuzz could not be checked', 'Fuzz smoke fails: the fuzz harness is broken'],
+  'fuzz.yml': ['Fuzz did not run: the nightly fuzz could not be checked', 'Fuzz smoke run failed'],
   'fuzz-score.yml': ['Fuzz score did not run: no score was recorded']
 }
 

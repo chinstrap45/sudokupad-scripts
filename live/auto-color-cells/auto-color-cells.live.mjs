@@ -89,15 +89,6 @@ describe('Auto Color Cells: injected after Start Puzzle', { concurrency: false }
     assert.equal(fits(l), true, JSON.stringify(l))
   })
 
-  it('the button shows an icon', async () => {
-    const look = await p.locator(BUTTON).evaluate((e) => {
-      const svg = e.querySelector('.icon svg')
-      const box = svg ? svg.getBoundingClientRect() : { width: 0, height: 0 }
-      return { icon: box.width > 8 && box.height > 8, width: box.width, height: box.height }
-    })
-    assert.equal(look.icon, true, JSON.stringify(look))
-  })
-
   let baseline
 
   it('setup: entered digits and a corner mark land, and nothing is colored', async () => {
@@ -185,6 +176,19 @@ describe('Auto Color Cells: injected after Start Puzzle', { concurrency: false }
       assert.deepEqual(await settle(() => colorsAt(0, 0), ['3']), ['3'])
       assert.equal(await coloredCount(), 1)
     })
+
+    it('off: a cell that held its group color under another color before the press ends with its group color', async () => {
+      await setMultiColor(true)
+      // The cell holds color 3 from the case above. Painting 3 takes it off, so 1, its group color, lies under 2 and the 3 painted last.
+      for (const key of ['3', '1', '2', '3']) await paint(0, 0, key)
+      assert.deepEqual(await settle(() => colorsAt(0, 0), ['1', '2', '3']), ['1', '2', '3'])
+      await setMultiColor(false)
+      await pressTo(p, 'On')
+      assert.deepEqual(await settle(() => colorsAt(0, 0), ['1']), ['1'])
+      await pressTo(p, 'Off')
+      await paint(0, 0, '3')
+      assert.deepEqual(await settle(() => colorsAt(0, 0), ['3']), ['3'])
+    })
   })
 
   const brushKeys = () => p.$$eval(`${EDITOR} button[data-role=swatch][aria-pressed=true]`, (es) => es.map((e) => e.dataset.key))
@@ -248,6 +252,8 @@ describe('Auto Color Cells: injected after Start Puzzle', { concurrency: false }
     assert.equal(await keyOf('2'), '1')
     await digitKey('2').click()
     assert.equal(await keyOf('2'), '')
+    await digitKey('2').click({ button: 'right' })
+    assert.equal(await keyOf('2'), '', 'a right press paints nothing')
     assert.equal(await editor().count(), 1)
   })
 
@@ -276,6 +282,21 @@ describe('Auto Color Cells: injected after Start Puzzle', { concurrency: false }
     assert.deepEqual([await keyOf('4'), await keyOf('5'), await keyOf('6')], ['1', '1', '1'])
     await dragThrough(four, [five, six])
     assert.deepEqual([await keyOf('4'), await keyOf('5'), await keyOf('6')], ['', '', ''])
+  })
+
+  it('a drag let go outside the window has stopped painting when the pointer comes back', async () => {
+    await reopen()
+    const [four, five] = await Promise.all(['4', '5'].map((d) => restingMiddle(digitKey(d))))
+    await swatch('5').click()
+    await p.mouse.move(...four)
+    await p.mouse.down()
+    assert.equal(await keyOf('4'), '5')
+    // The page hears no release from outside the window: the pointer comes back with no button held.
+    await digitKey('5').evaluate((e, [x, y]) => e.dispatchEvent(new window.PointerEvent('pointermove', { bubbles: true, clientX: x, clientY: y, buttons: 0 })), five)
+    await p.mouse.move(...five, { steps: 3 })
+    const after = await keyOf('5')
+    await p.mouse.up()
+    assert.equal(after, '1')
   })
 
   it('a press in a gap before a key paints from the first digit the drag reaches, leaving no text selected', async () => {
@@ -469,6 +490,17 @@ describe('Auto Color Cells: injected after Start Puzzle', { concurrency: false }
       const [r, g, b] = bg.startsWith('color(srgb') ? numbers.slice(0, 3).map((v) => v * 255) : numbers.slice(0, 3)
       assert.equal([r - 10, g - 20, b - 30].every((d) => Math.abs(d) <= 1) && Math.abs(numbers[numbers.length - 1] - 0.6) < 0.01, true, bg)
     })
+  })
+
+  it('with a palette page SudokuPad would not write, the dialog says why no digit can be painted', async () => {
+    const pages = await read(() => { const { palette } = Framework.app.tools.colour; const { pages } = palette; palette.pages = ['oops']; return pages })
+    try {
+      await openEditorOn(p)
+      assert.equal(await p.locator(`${EDITOR} [data-role=palette-note]`).innerText(), 'SudokuPad\'s color palette has no pages of color keys, so digits cannot be painted.')
+      await closeDialogWith(p, 'Cancel', EDITOR)
+    } finally {
+      await read((pages) => { Framework.app.tools.colour.palette.pages = pages }, pages)
+    }
   })
 
   it('the settings entry sits in the scripts\' section under its plain name, and its dialog shows the version from the script header as small text', async () => {

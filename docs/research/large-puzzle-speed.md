@@ -113,6 +113,42 @@ UI Tweaks' halo used to copy every mark SudokuPad wrote again at an entry, and e
 - **Script time**, median of 11, headless Chromium on a loaded box, no conflicts on the board, before and after: a made-up 9x9 with 8 marks in every empty cell, a mark 10 and 5 ms, a digit 11 and 6 ms, a body class that restyles nothing
   39 and 7 ms; a made-up 36x36 with 3,232 texts and no tiles, 44 and 14 ms, 52 and 22 ms, 322 and 30 ms. A change that does restyle the texts costs what it did.
 
+## The see-through halo (2026-12-25, #2110)
+
+Question: why does every action, a plain selection too, wait on Chromium's `Layerize` step on a nearly finished large board with the halo on? Because the halo's strength is the opacity of a whole
+group, and Chromium could not keep that group in one drawing layer.
+
+- **How Chromium does it** (`paint_artifact_compositor.cc` and `pending_layer.cc`): each part with a CSS transform is a piece of its own, and SudokuPad's corner marks and turned texts have one, so a board
+  has thousands. Two pieces join one layer only when the box round both holds little empty space (10,000 square units more than the two boxes, counted in the board's units, where a cell is 64). A see-through
+  group is joined to the board under it only when all its pieces made one layer. One left in several layers stays apart, and so does what is drawn over it, and each later piece is held against the layers before it.
+- **The fix** is one clear rect behind the pieces, as large as the group (`lib/one-layer.js`), in UI Tweaks' halo group and in the halo of each of Large Puzzle Tools' tiles. Every piece then lies inside the first one, so
+  the group is one layer. The strength is still one opacity for the group, so overlapping halos do not add up.
+- **Two traps.** The box round the texts is not enough: a halo reaches a few units past it, and a strip that thin along a 48-cell side is already too much empty space. And a rect past the board's content makes SudokuPad
+  fit the board wider, so the reach past the texts is a stroke, which Chromium's `getBBox` leaves out. Firefox's counts it, and Firefox has no such step, so UI Tweaks draws no rect there.
+- **Layers and time**, a made-up 70x72 board with 2,450 digits and 11,225 marks, halo 8 at 70%, headless Chromium on a loaded box, one page each, median of 7, main-thread time of a selection; `Layerize` is one trace:
+
+| Scripts | Layers, before and after | `Layerize`, before and after | Selection, before and after |
+| --- | --- | --- | --- |
+| only Large Puzzle Tools | 55, 55 | 3, 3 ms | 38, 37 ms |
+| all nine | 518, 66 | 48, 15 ms | 82, 52 ms |
+| all but Large Puzzle Tools | 113, 36 | 942, 35 ms | 1,073, 165 ms |
+| all nine, a full 9x9 | 36, 36 | 1, 2 ms | 7, 5 ms |
+
+- **The drawn board** (the timing's made-up 5,103 cells with artwork, 3,402 cells marked, 2,552 digits, #2113; all nine scripts, one headless run each, old and new side by side) shows the ticket's slowdown, which the
+  70x72 above does not: selecting a cell took 4,571 ms before and 63 after, a cell of a drag 2,239 and 19, a mark 2,399 and 63. The puzzle opened in 6.1 s before and 3.4 after.
+- **In Chrome on Windows** the ticket has the times before (a selection 786 ms with all nine, 46 with only Large Puzzle Tools). The times after are owed, by the timing of #2113, and so is its Start button, which took 18.5 s
+  to answer with all nine against 2.3 to 2.9 s with only Large Puzzle Tools.
+- **Not held on a smaller board:** a selection with all nine is 1.4 times one with only Large Puzzle Tools on the 70x72, and 2.4 times on the 48x48 below (17 and 7 ms).
+- **Each script's part:** before the fix, all but Dark Page made 518 layers, all but Adjustable Grid Labels 515, all but UI Tweaks 66. So the halo makes the layers, and the other two add few of their own. The larger part they had on
+  the real board of the ticket (a selection of 211 to 241 ms with all nine, 68 without Dark Page, 99 without the labels) did not show on this board, and why is not known.
+- **The picture** (a made-up 24x24 with colored cells, halo 10, light and Dark Page, with and without Large Puzzle Tools, zoomed in and out): the old layers were each drawn a fraction of a pixel off, which softened all of the board's
+  text a little (seen at 70 and 35%). So with a see-through halo the text is now a little sharper than before. Now the row and column numbers of the light page are the same pixels as with the halo off. A halo at 70% is the halo-off picture and the one at 100% mixed 30 to 70, overlaps too, but for up to 36 pixels.
+  With Dark Page zoomed in, the halo still softens the text as before. At strength 100 no pixel moved by more than 16 of 255, and SudokuPad's Screenshot with UI Tweaks alone is the same to the pixel.
+- **Zoomed in**, the same 70x72 board at 1.29: 525 layers before and 75 after without Dark Page, 522 and 72 without the labels, 117 and 42 without Large Puzzle Tools.
+- **A less crowded board** (48x48, 1,440 digits, 2,592 marks, no conflicts, old and new taken in turn, median of 9): `Layerize` is only 6 to 11 ms without Large Puzzle Tools, before and after. With all nine a selection's went from
+  9 to 4 ms and the selection from 23 to 17 ms. Reading the box round the copies takes 0.5 to 0.8 ms at each entry, and the time for styles and layout is the same.
+- **A digit** still takes 1.6 s of script time with all nine on this made-up board, before and after. Its digits break the rules nearly everywhere, which no real solve does and which is the likely cause (not checked): on the 48x48 above, with no conflict, a digit takes about 0.3 s.
+
 ## A probe mistake to avoid
 
 `Framework` is not on `window`, so a wait for `window.Framework` never ends. `docs/research/script-costs/script-costs-trace.mjs` waits

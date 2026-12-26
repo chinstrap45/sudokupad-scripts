@@ -1,7 +1,7 @@
 // The numbers of the planted-bug harness: per plant, how many of its seeded runs caught it and how long the median run took, for one fuzz configuration or more side by side. Not a check itself.
 /** @typedef {{ plant: string, caught: boolean, seconds: number, other?: boolean, replayed?: boolean, timedOut?: boolean }} Run */
 
-// `seconds` is the hunt's time (to the catch, or the whole budget when it caught nothing), `other` a failure that is not the plant's (counted as a miss), `replayed` whether the catch's own path failed again (absent when nobody checked), `timedOut` that the hunt or the replay passed its time limit.
+// `seconds` is the hunt's time (to the catch, or the whole budget when it caught nothing), `other` a failure that is not the plant's (counted as a miss), `replayed` whether the catch's own path failed again (absent when nobody checked), `timedOut` that the hunt or the replay passed its time limit or failed on a disconnected browser.
 
 // The median time to catch over `runs`, a miss counting as slower than every catch: null when the middle of the runs is a miss (more than half missed, or half of an even count).
 /** @param {{ caught: boolean, seconds: number }[]} runs */

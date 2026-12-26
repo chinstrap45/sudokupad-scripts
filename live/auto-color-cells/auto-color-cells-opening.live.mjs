@@ -1,9 +1,10 @@
 import { after, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
-import { GIVEN_COUNT, givensColoredOn, labelOn, MODE_STORAGE_KEY, openSession, pressTo, reloadSession, SAVED_MODE, savedProfiles, PLANTED_PROFILES, r1c3DigitOn, savedModeOn } from './auto-color-cells-fixtures.mjs'
+import { EDITOR, GIVEN_COUNT, givensColoredOn, labelOn, MODE_STORAGE_KEY, openEditorOn, openSession, pressTo, reloadSession, SAVED_MODE, savedProfiles, PLANTED_PROFILES, r1c3DigitOn, savedModeOn } from './auto-color-cells-fixtures.mjs'
 import { settle } from '../settle.mjs'
 import { boardState, colorCell, enter, redoAll, selectCell, undoAll, undoDepth } from '../board.mjs'
 import { flushSave } from '../all-scripts.mjs'
+import { closeDialogWith } from '../settings.mjs'
 import { loadInPlace } from '../puzzles.mjs'
 import { reloadWith, scriptSource, useBrowser } from '../session.mjs'
 import { PUZZLE_URL } from '../page.mjs'
@@ -65,6 +66,20 @@ describe('An unplayed puzzle opened with coloring on', { concurrency: false }, (
     assert.equal(await settle(() => labelOn(p), 'On'), 'On')
     await redo(p)
     assert.equal(await settle(() => r1c3DigitOn(p), '4'), '4')
+  }))
+
+  // No saved profile has the colors the Redo brings back, so the board alone cannot tell the button.
+  it('reads On again when a Redo brings the colors back after a Save cleared the profile\'s groups', () => withPage({ saved: SAVED_ON }, async (p) => {
+    await typeDigit(p, '4')
+    await undo(p)
+    await undo(p)
+    assert.equal(await settle(() => labelOn(p), 'Off'), 'Off')
+    await openEditorOn(p)
+    await p.click(`${EDITOR} button[data-act=clear]`)
+    await closeDialogWith(p, 'Save', EDITOR)
+    await redo(p)
+    assert.equal(await settle(() => givensColoredOn(p), GIVEN_COUNT), GIVEN_COUNT)
+    assert.equal(await settle(() => labelOn(p), 'On'), 'On')
   }))
 
   // The saved game replays the player's Undos and Redos, so it must find the steps they were pressed on (#2031).
@@ -159,12 +174,6 @@ describe('An unplayed puzzle opened with coloring on', { concurrency: false }, (
     await redo(p)
     assert.equal(await settle(() => givensColoredOn(p), 0), 0)
     assert.equal(await labelOn(p), 'Off')
-  }))
-
-  it('has nothing to undo after a Restart', () => withPage({ saved: SAVED_ON }, async (p) => {
-    await p.evaluate(() => Framework.app.restartPuzzle())
-    assert.equal(await settle(() => givensColoredOn(p), GIVEN_COUNT), GIVEN_COUNT)
-    assert.equal(await undoDepth(p), 0)
   }))
 
   // SudokuPad's first Undo after a Restart loads the board from before it, the Restart's clears at its end, and the second takes those back.

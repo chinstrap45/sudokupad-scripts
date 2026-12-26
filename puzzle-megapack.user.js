@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         ChinStrap's Puzzle Megapack
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.1.70
+// @version      0.1.73
 // @author       ChinStrap
 // @description  Every ChinStrap script for SudokuPad, Logic Masters and Penpa+ in one install.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/
@@ -6675,6 +6675,19 @@ ${stack}`;
     return { start, optionsChanged: refresh, remove };
   }
 
+  // lib/one-layer.js
+  function keepInOneLayer(group, { x, y, width, height }, reach = 0) {
+    let rect = group.firstElementChild;
+    if (rect?.tagName !== "rect") {
+      rect = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+      rect.setAttribute("fill", "transparent");
+      rect.setAttribute("stroke", "transparent");
+      rect.setAttribute("stroke-width", String(2 * reach));
+      group.prepend(rect);
+    }
+    for (const [name, value] of Object.entries({ x, y, width, height })) if (rect.getAttribute(name) !== String(value)) rect.setAttribute(name, String(value));
+  }
+
   // src/large-puzzle-tools/mark-tiles.js
   var SVG_NS2 = "http://www.w3.org/2000/svg";
   var TILE_CELLS = 14;
@@ -6842,6 +6855,11 @@ ${stack}`;
       const { x, y, width, height } = tileRect({ row, col }, source.cell(), grid);
       const viewBox = `${x} ${y} ${width} ${height}`;
       if (tile.getAttribute("viewBox") !== viewBox) tile.setAttribute("viewBox", viewBox);
+      keepInOneLayer(
+        /** @type {Element} */
+        tile.querySelector("[data-halo-layer]"),
+        { x, y, width, height }
+      );
       Object.assign(tile.style, { left: `${origin.left + x * origin.unit}px`, top: `${origin.top + y * origin.unit}px`, width: `${width * origin.unit}px`, height: `${height * origin.unit}px` });
     }
     function tileFor(key) {
@@ -7133,7 +7151,7 @@ ${stack}`;
   }
 
   // src/large-puzzle-tools/large-puzzle-tools.js
-  var VERSION5 = "0.1.38";
+  var VERSION5 = "0.1.41";
   var pageSkips2 = {};
   var FEATURES5 = {
     saved: { label: "saved options", needs: { "Framework.getData": "function", "Framework.setData": "function", "Framework.removeData": "function" } },
@@ -7254,15 +7272,15 @@ ${stack}`;
   var idsOfKinds = (links, ...kinds) => links.filter((link) => kinds.includes(link.kind)).map((link) => link.id);
   function pickPuzzle(candidates, offered, current, random = Math.random) {
     if (candidates.length === 0) return null;
+    if (candidates.every((puzzle) => puzzle === current)) return { only: true };
     let pool = candidates.filter((puzzle) => !offered.includes(puzzle));
     let kept = offered;
     if (pool.length === 0) {
       pool = candidates.filter((puzzle) => puzzle !== current);
-      if (pool.length === 0) pool = candidates;
       kept = [];
     }
     const id = pool[Math.floor(random() * pool.length)];
-    return { id, offered: [...kept, id] };
+    return { only: false, id, offered: [...kept, id] };
   }
 
   // src/logic-masters-list-tools/lists.js
@@ -7341,6 +7359,15 @@ ${stack}`;
   var UNOBSERVE_GAP_MS = 2e3;
   var REQUEST_TIMEOUT_MS = 20 * 1e3;
   var NOTHING_UNSOLVED = "Nothing unsolved here";
+  var ONLY_ONE_LEFT = "This is the only one left";
+  function openedIn(storage) {
+    try {
+      const opened2 = JSON.parse(storage.getItem(OPENED_KEY) || "{}");
+      return opened2 && typeof opened2 === "object" && !Array.isArray(opened2) ? opened2 : {};
+    } catch {
+      return {};
+    }
+  }
   var sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
   var LOGIN_BOX = /type\s*=\s*["']?password/i;
   async function request(url) {
@@ -7358,15 +7385,16 @@ ${stack}`;
   async function pickFor(searchUrl, current, skip) {
     const candidates = idsOfKinds(await overviewOf(overviewUrl(searchUrl)), "notsolved").filter((id) => id !== skip);
     const picked = pickPuzzle(candidates, offeredIn(sessionStorage, searchUrl), current);
-    if (!picked) return null;
+    if (!picked) return { message: NOTHING_UNSOLVED };
+    if (!("id" in picked)) return { message: ONLY_ONE_LEFT };
     sessionStorage.setItem(OFFERED_KEY + searchUrl, JSON.stringify(picked.offered));
-    sessionStorage.setItem(OPENED_KEY, JSON.stringify({ url: searchUrl, id: picked.id }));
-    return puzzleUrl(picked.id);
+    sessionStorage.setItem(OPENED_KEY, JSON.stringify({ ...openedIn(sessionStorage), [picked.id]: searchUrl }));
+    return { address: puzzleUrl(picked.id) };
   }
   async function goToRandom(searchUrl, current, skip) {
-    const address = await pickFor(searchUrl, current, skip);
-    if (address === null) return NOTHING_UNSOLVED;
-    location.assign(address);
+    const picked = await pickFor(searchUrl, current, skip);
+    if ("message" in picked) return picked.message;
+    location.assign(picked.address);
     return void 0;
   }
   async function unobserveSolved(report) {
@@ -7492,6 +7520,7 @@ ${stack}`;
         }
         if (!menuBusy(menu)) fillMenu(menu);
         else slot.replaceWith(addSlot(menu));
+        setTimeout(() => menuItems(menu)[0]?.focus(), 0);
       };
       save.addEventListener("click", submit);
       name.addEventListener("keydown", (event) => {
@@ -7577,7 +7606,7 @@ ${stack}`;
         return false;
       }
     };
-    const fillRows = () => {
+    const fillRows = (keep = null) => {
       const lists = allLists(localStorage);
       rows.replaceChildren(...lists.map((saved, i) => {
         let list = saved;
@@ -7591,13 +7620,13 @@ ${stack}`;
           name.value = list.name;
           renameRefused = closing;
         });
-        const act = (label, title, off, change) => {
+        const act = (label, title, off, change, step = 0) => {
           const button = makeButton(label);
           button.title = title;
           button.setAttribute("aria-label", title);
           button.disabled = off;
           button.addEventListener("click", () => {
-            if (attempt(change)) fillRows();
+            if (attempt(change)) fillRows(step ? { row: i + step, title } : null);
           });
           return button;
         };
@@ -7605,12 +7634,21 @@ ${stack}`;
           "div",
           { className: "lm-lt-row lm-list-tools-row" },
           name,
-          act("\u2191", "Move up", i === 0, () => moveList(localStorage, list, -1)),
-          act("\u2193", "Move down", i === lists.length - 1, () => moveList(localStorage, list, 1)),
+          act("\u2191", "Move up", i === 0, () => moveList(localStorage, list, -1), -1),
+          act("\u2193", "Move down", i === lists.length - 1, () => moveList(localStorage, list, 1), 1),
           act("Remove", "Remove", list.url === OBSERVATION_LIST.url, () => removeList(localStorage, list))
         );
         return row;
       }));
+      if (!keep) return;
+      const moved = rows.children[keep.row];
+      const arrows = (
+        /** @type {HTMLButtonElement[]} */
+        [...moved.querySelectorAll('button[aria-label^="Move"]')]
+      );
+      const same = arrows.find((button) => button.getAttribute("aria-label") === keep.title);
+      const wanted = same && !same.disabled ? same : arrows.find((button) => !button.disabled);
+      setTimeout(() => wanted?.focus(), 0);
     };
     const newName = element("input", { type: "text", className: "lm-lt-input", id: "lm-list-tools-new-name", placeholder: "Name" });
     newName.setAttribute("aria-label", "New list name");
@@ -7732,6 +7770,9 @@ ${stack}`;
       show(menu.hidden);
       if (event.detail === 0 && !menu.hidden) menuItems(menu)[0]?.focus();
     });
+    window.addEventListener("storage", (event) => {
+      if (event.storageArea === localStorage && (event.key === null || event.key === DEFAULT_KEY || event.key === RANDOMS_KEY)) relabelMain();
+    });
     menu.addEventListener("keydown", (event) => moveFocus2(event, menu));
     menu.addEventListener("lm-close", () => show(false));
     document.addEventListener("keydown", (event) => {
@@ -7769,12 +7810,8 @@ ${stack}`;
   function openedPuzzle() {
     if (!location.pathname.endsWith(`${PORTAL}${PUZZLE_PAGE}`)) return null;
     const id = new URLSearchParams(location.search).get("id");
-    let opened2 = null;
-    try {
-      opened2 = JSON.parse(sessionStorage.getItem(OPENED_KEY) || "null");
-    } catch {
-    }
-    return id && opened2 && opened2.id === id ? { opened: opened2, id } : null;
+    const url = id && openedIn(sessionStorage)[id];
+    return id && typeof url === "string" ? { opened: { url, id }, id } : null;
   }
   function addSearchRandom() {
     const url = searchOnPage();
@@ -15155,6 +15192,17 @@ ${selectors.join(", ")} { stroke-width: ${size + weight}px !important; }` : "";
     ;
     copies.style.opacity = opacity;
   }
+  var PAST_COPIES = 64;
+  function boxOfCopies(halo) {
+    const boxes = (
+      /** @type {SVGGraphicsElement[]} */
+      [...halo.querySelectorAll(":scope > g")].map((group) => group.getBBox()).filter(({ width }) => width > 0)
+    );
+    if (boxes.length === 0) return null;
+    const x = Math.min(...boxes.map((box) => box.x));
+    const y = Math.min(...boxes.map((box) => box.y));
+    return { x, y, width: Math.max(...boxes.map((box) => box.x + box.width)) - x, height: Math.max(...boxes.map((box) => box.y + box.height)) - y };
+  }
   var haloCopies = /* @__PURE__ */ new Map();
   var wholeBoard = () => new Map(HALO_GROUPS.map(
     /** @returns {[string, null]} */
@@ -15263,6 +15311,8 @@ ${selectors.join(", ")} { stroke-width: ${size + weight}px !important; }` : "";
       if (over) hideAs(over, source, opacity);
     }
     fitCopies(made);
+    const box = isFirefox() ? null : boxOfCopies(halo);
+    if (box) keepInOneLayer(halo, box, PAST_COPIES);
   }
   var OWN_STYLE = `style[id^="${CLASS_PREFIX8}"]:not(#${STYLE_ID6})`;
   var holdsHaloGroup = (node) => node instanceof window.Element && (HALO_GROUPS.includes(node.id) || node.querySelector(HALO_GROUP_IDS) !== null);
@@ -15793,7 +15843,7 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS2}`, halo, options[HALO_STRENGTH])}${halo
   }
 
   // src/ui-tweaks/ui-tweaks.js
-  var VERSION9 = "0.1.201";
+  var VERSION9 = "0.1.202";
   var pageSkips4 = {};
   var FEATURES9 = {
     saved: { label: "saved options", needs: { "Framework.getData": "function" } },
@@ -15963,7 +16013,7 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS2}`, halo, options[HALO_STRENGTH])}${halo
   }
 
   // src/puzzle-megapack/puzzle-megapack.js
-  var MEGAPACK_VERSION = "0.1.70";
+  var MEGAPACK_VERSION = "0.1.73";
   var MEGAPACK_NAME = "ChinStrap's Puzzle Megapack";
   var MEGAPACK_ID = "puzzle-megapack";
   setMegapack({ script: MEGAPACK_ID, name: MEGAPACK_NAME, version: MEGAPACK_VERSION });

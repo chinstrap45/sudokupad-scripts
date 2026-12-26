@@ -1,8 +1,8 @@
 /* eslint-env browser */
 import { wrapIndex } from '../../lib/basics.js'
 import { OBSERVATION_LIST, ORIGIN, PORTAL, PUZZLE_PAGE, ignoreUrl, isObservationPage } from './site.js'
-import { OPENED_KEY, goToRandom, request, unobserveSolved } from './requests.js'
-import { addList, allLists, defaultList, moveList, removeList, renameList, savedAs, setDefault } from './lists.js'
+import { goToRandom, openedIn, request, unobserveSolved } from './requests.js'
+import { DEFAULT_KEY, RANDOMS_KEY, addList, allLists, defaultList, moveList, removeList, renameList, savedAs, setDefault } from './lists.js'
 
 const UNOBSERVE_LABEL = 'Unobserve all solveds'
 const ADD_LABEL = '+ Add this search'
@@ -144,6 +144,8 @@ function addSlot (menu) {
       }
       if (!menuBusy(menu)) fillMenu(menu)
       else slot.replaceWith(addSlot(menu))
+      // The field or button that had the focus is gone. Later than the key press: Enter on a button that has the focus by then would click it.
+      setTimeout(() => menuItems(menu)[0]?.focus(), 0)
     }
     save.addEventListener('click', submit)
     name.addEventListener('keydown', (event) => { if (event.key === 'Enter') submit() })
@@ -230,7 +232,8 @@ function openManageDialog () {
     }
   }
 
-  const fillRows = () => {
+  /** @param {{ row: number, title: string } | null} [keep] the arrow to put the focus back on */
+  const fillRows = (keep = null) => {
     const lists = allLists(localStorage)
     rows.replaceChildren(...lists.map((saved, i) => {
       let list = saved
@@ -248,21 +251,28 @@ function openManageDialog () {
        * @param {string} title
        * @param {boolean} off
        * @param {() => unknown} change
+       * @param {number} [step] where a move takes the row
        */
-      const act = (label, title, off, change) => {
+      const act = (label, title, off, change, step = 0) => {
         const button = makeButton(label)
         button.title = title
         button.setAttribute('aria-label', title)
         button.disabled = off
-        button.addEventListener('click', () => { if (attempt(change)) fillRows() })
+        button.addEventListener('click', () => { if (attempt(change)) fillRows(step ? { row: i + step, title } : null) })
         return button
       }
       const row = element('div', { className: 'lm-lt-row lm-list-tools-row' }, name,
-        act('↑', 'Move up', i === 0, () => moveList(localStorage, list, -1)),
-        act('↓', 'Move down', i === lists.length - 1, () => moveList(localStorage, list, 1)),
+        act('↑', 'Move up', i === 0, () => moveList(localStorage, list, -1), -1),
+        act('↓', 'Move down', i === lists.length - 1, () => moveList(localStorage, list, 1), 1),
         act('Remove', 'Remove', list.url === OBSERVATION_LIST.url, () => removeList(localStorage, list)))
       return row
     }))
+    if (!keep) return
+    const moved = rows.children[keep.row]
+    const arrows = /** @type {HTMLButtonElement[]} */ ([...moved.querySelectorAll('button[aria-label^="Move"]')])
+    const same = arrows.find((button) => button.getAttribute('aria-label') === keep.title)
+    const wanted = same && !same.disabled ? same : arrows.find((button) => !button.disabled)
+    setTimeout(() => wanted?.focus(), 0) // later than the key press, as in the menu
   }
 
   const newName = element('input', { type: 'text', className: 'lm-lt-input', id: 'lm-list-tools-new-name', placeholder: 'Name' })
@@ -382,6 +392,10 @@ export function addCornerMenu () {
     // A click made from the keyboard counts no presses. The menu comes before the button in the page, so Tab would not reach it.
     if (event.detail === 0 && !menu.hidden) menuItems(menu)[0]?.focus()
   })
+  // The saved lists and the default are in localStorage, shared with every tab: a change made in another tab renames the button here.
+  window.addEventListener('storage', (event) => {
+    if (event.storageArea === localStorage && (event.key === null || event.key === DEFAULT_KEY || event.key === RANDOMS_KEY)) relabelMain()
+  })
   menu.addEventListener('keydown', (event) => moveFocus(event, menu))
   menu.addEventListener('lm-close', () => show(false))
   // Both on the way down, so a page handler that stops the event does not keep the menu open.
@@ -424,11 +438,8 @@ export function addPuzzleButtons (corner, opened, id) {
 export function openedPuzzle () {
   if (!location.pathname.endsWith(`${PORTAL}${PUZZLE_PAGE}`)) return null
   const id = new URLSearchParams(location.search).get('id')
-  let opened = null // unreadable storage or a value that is not JSON: no puzzle of this script's
-  try {
-    opened = JSON.parse(sessionStorage.getItem(OPENED_KEY) || 'null')
-  } catch {}
-  return id && opened && opened.id === id ? { opened, id } : null
+  const url = id && openedIn(sessionStorage)[id]
+  return id && typeof url === 'string' ? { opened: { url, id }, id } : null
 }
 
 export function addSearchRandom () {
