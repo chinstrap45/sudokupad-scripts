@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Large Puzzle Tools
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.1.45
+// @version      0.1.46
 // @author       ChinStrap
 // @description  Turns on SudokuPad's Test Large Puzzle UI, keeps the board in place while it is not zoomed in, and shows a small map of the board while it is.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/large-puzzle-tools.html
@@ -1910,7 +1910,7 @@ ${stack}`;
   var kindOf = (element) => {
     const own = `${element.tagName}|${element.getAttribute("class") ?? ""}|${element.getAttribute("data-count") ?? ""}|${element.getAttribute("data-val") ?? ""}`;
     const mark = element.parentElement;
-    return mark?.tagName === "text" ? `${own}|${mark.getAttribute("class") ?? ""}|${mark.getAttribute("data-count") ?? ""}` : own;
+    return mark?.tagName === "text" ? `${own}|${mark.getAttribute("data-count") ?? ""}` : own;
   };
   var signatureOf = (mark) => `${mark.getAttribute("x")}|${mark.getAttribute("y")}|${mark.getAttribute("class")}|${mark.getAttribute("style")}|${mark.getAttribute("data-count")}|${mark.getAttribute("data-val")}|${mark.innerHTML}`;
   var styleText = (element) => {
@@ -1939,14 +1939,18 @@ ${stack}`;
       return at;
     };
     const wanted = () => Boolean(source.isOn()) && needsTiles(source.grid());
-    function styleOf(element) {
-      const key = kindOf(element);
-      const known = styles.get(key);
-      if (known !== void 0) return known;
+    function readStyle(element) {
       const off = element.closest(`[${TILED_ATTR}]`);
       off?.removeAttribute(TILED_ATTR);
       const read = styleText(element);
       off?.setAttribute(TILED_ATTR, "");
+      return read;
+    }
+    function styleOf(element) {
+      const key = kindOf(element);
+      const known = styles.get(key);
+      if (known !== void 0) return known;
+      const read = readStyle(element);
       styles.set(key, read);
       samples.set(key, element);
       return read;
@@ -2192,9 +2196,10 @@ ${stack}`;
       }
       return all;
     }
-    const otherOfKind = (key) => {
-      for (const group of groups) for (const element of group.querySelectorAll("*")) if (kindOf(element) === key) return element;
-      return null;
+    const elementsByKind = () => {
+      const found = /* @__PURE__ */ new Map();
+      for (const group of groups) for (const element of group.querySelectorAll("*")) if (!found.has(kindOf(element))) found.set(kindOf(element), element);
+      return found;
     };
     function pageStyleChanged() {
       clearTimeout(timer);
@@ -2202,19 +2207,16 @@ ${stack}`;
         if (!active) return;
         const haloChanged = restyleHalo();
         let differs = false;
+        let onBoard = null;
         for (const [key, held] of [...samples]) {
-          const sample = held.isConnected ? held : otherOfKind(key);
+          const sample = held.isConnected && kindOf(held) === key ? held : (onBoard ??= elementsByKind()).get(key);
           if (!sample) {
             samples.delete(key);
             styles.delete(key);
             continue;
           }
           samples.set(key, sample);
-          const off = sample.closest(`[${TILED_ATTR}]`);
-          off?.removeAttribute(TILED_ATTR);
-          const read = styleText(sample);
-          off?.setAttribute(TILED_ATTR, "");
-          if (read !== styles.get(key)) {
+          if (readStyle(sample) !== styles.get(key)) {
             differs = true;
             break;
           }
@@ -2335,7 +2337,7 @@ ${stack}`;
   }
 
   // src/large-puzzle-tools/large-puzzle-tools.js
-  var VERSION = "0.1.45";
+  var VERSION = "0.1.46";
   var pageSkips = {};
   var FEATURES = {
     saved: { label: "saved options", needs: { "Framework.getData": "function", "Framework.setData": "function", "Framework.removeData": "function" } },

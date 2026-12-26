@@ -587,6 +587,7 @@ const sizesInTiles = (p) => p.evaluate(() => {
 describe('the marks in the tiles of a large board', { concurrency: false }, () => {
   // The same marks, in both orders of entry: a size is read once per kind, from the first mark of the kind, so the order is what a wrong kind shows in.
   const LONG = '123456789'
+  const sizesDiffering = async (p) => (await sizesInTiles(p)).filter((s) => s.tile !== s.board)
   for (const [name, entries] of /** @type {[string, [number, string][]][]} */ ([
     ['a one-digit mark first', [[3, '1'], [10, LONG], [60, '12'], [90, '12']]],
     ['a nine-digit mark first', [[10, LONG], [3, '1'], [60, '12'], [90, '12']]]
@@ -596,10 +597,11 @@ describe('the marks in the tiles of a large board', { concurrency: false }, () =
       try {
         await tilesUp(p)
         await sizeMarks(p, entries)
+        const before = (await sizesInTiles(p)).length
+        assert.ok(await p.evaluate(() => document.querySelector('#svgrenderer #cell-candidates tspan.conflict') !== null), 'a digit in conflict is among them')
         await givenMarks(p)
-        const sizes = await settle(async () => (await sizesInTiles(p)).filter((s) => s.tile !== s.board).length, 0)
-        assert.equal(sizes, 0, JSON.stringify((await sizesInTiles(p)).filter((s) => s.tile !== s.board).slice(0, 5)))
-        assert.ok((await sizesInTiles(p)).length > 15, 'the marks were compared')
+        assert.equal(await settle(async () => (await sizesInTiles(p)).length > before, true), true, 'the given marks are among them')
+        assert.equal(await settle(async () => (await sizesDiffering(p)).length, 0), 0, JSON.stringify((await sizesDiffering(p)).slice(0, 5)))
       } finally {
         await context.close()
       }
@@ -619,10 +621,10 @@ describe('the marks in the tiles of a large board', { concurrency: false }, () =
       })
       await sizeMarks(p, [[3, '78']])
       await settle(() => p.locator(TILE_MARK).count(), 1)
-      const one = await settle(reads, await reads())
+      const one = await stable(reads)
       await sizeMarks(p, Array.from({ length: 40 }, (_, i) => [100 + i, '78']))
       await settle(() => p.locator(TILE_MARK).count(), 41)
-      assert.equal(await settle(reads, await reads()) - one, 0, 'forty more marks of the kind read nothing')
+      assert.equal(await stable(reads) - one, 0, 'forty more marks of the kind read nothing')
     } finally {
       await context.close()
     }
@@ -635,48 +637,66 @@ describe('the marks in the tiles of a large board', { concurrency: false }, () =
     new MutationObserver((records) => { for (const r of records) for (const n of r.addedNodes) if (n.nodeType === 1 && /** @type {Element} */ (n).classList.contains('large-puzzle-tools-mark')) w.__copies++ }).observe(/** @type {Element} */ (document.getElementById('large-puzzle-tools-tiles')), { subtree: true, childList: true })
   })
   const copies = (p) => p.evaluate(() => /** @type {any} */ (window).__copies)
-  // A style change on the page, as the pointer crossing the rules does: the body's class changes and the page's styles are read.
+  // A style change on the page: the page's own observer reads the body's class, which is what the pointer crossing the rules changes.
   const crossRules = (p) => p.evaluate(() => document.body.classList.toggle('probe-crossing'))
+  // The digit of cell `at` as its value, which takes the cell's marks away.
+  const digitIn = (p, at) => p.evaluate((at) => { const { app } = Framework; app.deselect(); app.select(app.puzzle.cells.filter((c) => !c.given)[at]); app.act({ type: 'value', arg: '5' }); app.deselect() }, at)
+  // Nothing is expected, so the wait is the time a copy would take to show (pageStyleChanged runs on a timer of 0 ms).
+  const QUIET_MS = 400
+  const noCopiesAfterCrossing = async (p, label) => {
+    const before = await stable(() => copies(p))
+    await crossRules(p)
+    await p.waitForTimeout(QUIET_MS)
+    assert.equal(await copies(p) - before, 0, label)
+  }
+  const ENTRIES = [[3, '1'], [10, '12'], [60, '12'], [90, '12']]
+  const withMarks = async (p, entries) => {
+    await tilesUp(p)
+    await sizeMarks(p, entries)
+    await settle(() => p.locator(TILE_MARK).count(), entries.length)
+    await countCopies(p)
+  }
 
   it('make no copy at a style change after a digit used up the last mark of a kind', async () => {
     const { context, p } = await open(PUZZLES.plain())
     try {
-      await tilesUp(p)
-      // Cell 3 holds the only mark of its kind (one digit); the others hold two.
-      await sizeMarks(p, [[3, '1'], [10, '12'], [60, '12'], [90, '12']])
-      await settle(() => p.locator(TILE_MARK).count(), 4)
-      await countCopies(p)
-      await crossRules(p)
-      await p.waitForTimeout(400)
-      assert.equal(await copies(p), 0, 'a style change with every sample on the board copies nothing')
-      // A digit in cell 3 takes its marks away.
-      await p.evaluate(() => { const { app } = Framework; const cell = app.puzzle.cells.filter((c) => !c.given)[3]; app.deselect(); app.select(cell); app.act({ type: 'value', arg: '5' }); app.deselect() })
+      await withMarks(p, ENTRIES)
+      await noCopiesAfterCrossing(p, 'every sample on the board: nothing copied')
+      await digitIn(p, 3)
       await settle(() => p.locator(TILE_MARK).count(), 3)
-      await p.waitForTimeout(400)
-      const before = await copies(p)
-      await crossRules(p)
-      await p.waitForTimeout(400)
-      await crossRules(p)
-      await p.waitForTimeout(400)
-      assert.equal(await copies(p) - before, 0, 'the sample is gone and no style changed: no copy')
+      await noCopiesAfterCrossing(p, 'the sample is gone and no style changed: no copy')
+      await noCopiesAfterCrossing(p, 'and again')
     } finally {
       await context.close()
     }
   })
 
-  it('still redraw every tile when a style really changes', async () => {
+  it('make no copy at a style change after a mark grew into another kind', async () => {
     const { context, p } = await open(PUZZLES.plain())
     try {
-      await tilesUp(p)
-      await sizeMarks(p, [[3, '1'], [10, '12'], [60, '12'], [90, '12']])
-      await settle(() => p.locator(TILE_MARK).count(), 4)
-      await p.evaluate(() => { const { app } = Framework; const cell = app.puzzle.cells.filter((c) => !c.given)[3]; app.deselect(); app.select(cell); app.act({ type: 'value', arg: '5' }); app.deselect() })
-      await settle(() => p.locator(TILE_MARK).count(), 3)
-      await countCopies(p)
+      await withMarks(p, ENTRIES)
+      // SudokuPad keeps the element of a mark whose digits change, so the sample of the one-digit kind is now a longer mark.
+      await sizeMarks(p, [[3, '23456']])
+      await noCopiesAfterCrossing(p, 'a sample of another kind stands for no kind: no copy')
+      await noCopiesAfterCrossing(p, 'and again')
+    } finally {
+      await context.close()
+    }
+  })
+
+  it('still check a kind with another mark on the board when its sample is gone, and redraw every tile for a real style change', async () => {
+    const { context, p } = await open(PUZZLES.plain())
+    try {
+      // The first mark of each kind is the sample: cell 3's.
+      await withMarks(p, [[3, '78'], [10, '78'], [60, '78']])
+      await digitIn(p, 3)
+      await settle(() => p.locator(TILE_MARK).count(), 2)
+      await noCopiesAfterCrossing(p, 'the sample is gone and no style changed: no copy')
       await p.evaluate(() => { const style = document.createElement('style'); style.id = 'probe-size'; style.textContent = '.cell-candidate { font-size: 1.5rem !important; }'; document.head.append(style) })
-      assert.equal(await settle(() => copies(p), 3), 3, 'a real style change copies each of the three marks again')
-      const size = await p.evaluate(() => /** @type {SVGElement} */ (document.querySelector('#large-puzzle-tools-tiles .large-puzzle-tools-mark')).style.fontSize)
-      assert.equal(size, '24px')
+      const before = await copies(p)
+      assert.equal(await settle(async () => await copies(p) - before, 2), 2, 'a real style change copies each of the two marks again')
+      const sizes = await p.evaluate(() => ({ root: Number.parseFloat(window.getComputedStyle(document.documentElement).fontSize), tile: /** @type {SVGElement} */ (document.querySelector('#large-puzzle-tools-tiles .large-puzzle-tools-mark')).style.fontSize }))
+      assert.equal(sizes.tile, `${sizes.root * 1.5}px`)
     } finally {
       await context.close()
     }
