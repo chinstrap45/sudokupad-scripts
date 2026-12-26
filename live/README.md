@@ -396,7 +396,7 @@ npm run fuzz:plants -- [--seeds <k>] [--budget <seconds per hunt>] [--seed <firs
   (`plants.test.mjs` checks every plant against the shipped scripts in `npm test`). `kind` is `rule` or `crash`; `expect` matches the failure message that counts as a catch (a crash plant names its own error text), so a
   failure the real scripts already have (it prints as "other failure") is not scored.
 - **The time limit** (#1830, `time-limit.mjs`): a bug can freeze its page, where no Playwright call ever answers. Each `fuzz` call of a sweep (a hunt, or a catch's replay) past its budget, its shrink and 180 s more
-  is abandoned, the browser is replaced, and the run is *timed out*: a miss (a catch whose replay timed out stays a catch that did not replay), counted under the table and left out of the monthly score's planted-bug hunts.
+  is abandoned, the browser is replaced, and the run is *timed out*; so is a `fuzz` call that fails while the browser is disconnected (#2121), which would otherwise count as a catch in 0 s: a miss (a catch whose replay timed out stays a catch that did not replay), counted under the table and left out of the monthly score's planted-bug hunts.
 - **The budget** is 60 seconds a plant on each of 5 seeds, each hunt over the whole puzzle set (#679), plus a short shrink of each
   catch for the replay check. A hunt ends at its first failure, so the 13 plants take about 50 minutes per configuration on one
   core and one Chromium (the third run in `docs/research/tooling/fuzz-planted-bugs.md` took 2 h 08 min for three).

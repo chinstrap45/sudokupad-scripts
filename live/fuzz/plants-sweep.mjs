@@ -18,7 +18,7 @@ export const seedList = ({ base, count }) => Array.from({ length: count }, (_, i
 const round1 = (ms) => Math.round(ms / 100) / 10
 
 // Resolves to `{ <configuration>: runs }` (`Run` of `plants-stats.mjs`, plus `config`, `seed`, `error?` and `replayCommand?`): a failed hunt keeps its error and replay command, since a failure that is not the plant's is a bug of the shipped scripts.
-// A hunt that finds nothing in the budget is a miss costing the whole budget; a failure that is not the plant's ends the hunt and is a miss too (`other`). A `fuzz` call past `limitSeconds` is abandoned and `onTimeout` awaited, which must stop it: the run is marked `timedOut` and the sweep goes on.
+// A hunt that finds nothing in the budget is a miss costing the whole budget; a failure that is not the plant's ends the hunt and is a miss too (`other`). A `fuzz` call past `limitSeconds`, or one that fails while `isConnected()` is false (a dead browser, not a bug), is abandoned and `onTimeout` awaited, which must stop it and give the next run a live browser: the run is marked `timedOut` and the sweep goes on.
 /**
  * @param {{ fuzz: (options: any) => Promise<any>, plants: any[], configs: string[], seeds: number[], budgetSeconds: number, shrinkMinutes: number, checkReplay?: boolean, limitSeconds?: number, onTimeout?: () => unknown, isConnected?: () => boolean, onStart?: (run: { plant: string, config: string, seed: number }) => unknown, onRun?: (run: any) => unknown }} options
  */

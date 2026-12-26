@@ -81,6 +81,7 @@ try {
       shrinkMinutes,
       checkReplay: true,
       onTimeout: () => held.restart(),
+      isConnected: () => held.browser.isConnected(),
       onStart: (r) => console.log(`${r.plant} seed ${r.seed}: started`),
       onRun: (r) => console.log(`${r.plant} seed ${r.seed}: ${r.caught ? `caught in ${r.seconds} s${r.replayed ? ', replays' : ', DID NOT REPLAY'}` : r.timedOut ? 'timed out' : `not caught${reached.get(runKey(r.plant, r.seed)) === false ? ', its code never ran' : ''}`}${r.replayCommand ? `\n  replay: ${r.replayCommand}` : ''}`)
     })
