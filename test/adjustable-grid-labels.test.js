@@ -567,16 +567,14 @@ test('drawnBoxes: in the givens layer a text counts only when its middle is past
   })
 })
 
-// A layer holding shapes, as the board's SVG draws it: its own box is the union of its shapes'.
+// A layer holding shapes, as the board's SVG draws it: its own box is the union of its shapes'. A shape marked `inDefs` sits inside a definition.
 function layerOf (id, shapes, style) {
-  const box = (s) => s.box
   const xs = shapes.map((s) => s.box.x)
   const ys = shapes.map((s) => s.box.y)
   const whole = { x: Math.min(...xs), y: Math.min(...ys), width: Math.max(...shapes.map((s) => s.box.x + s.box.width)) - Math.min(...xs), height: Math.max(...shapes.map((s) => s.box.y + s.box.height)) - Math.min(...ys) }
-  const members = shapes.map((s) => ({ tagName: 'rect', style: s.style, parentElement: { closest: () => null }, getBBox: () => box(s), getScreenCTM: () => ({}) }))
-  const layer = { id, tagName: 'g', style, getBBox: () => whole, getScreenCTM: () => ({}), querySelectorAll: () => members }
-  members.forEach((m) => { m.parentElement = Object.assign(layer, { closest: () => null }) })
-  return layer
+  const layer = { id, tagName: 'g', style, getBBox: () => whole, getScreenCTM: () => ({}) }
+  const members = shapes.map((s) => ({ tagName: 'rect', style: s.style, parentElement: s.inDefs ? { closest: () => ({}) } : Object.assign(layer, { closest: () => null }), getBBox: () => s.box, getScreenCTM: () => ({}) }))
+  return Object.assign(layer, { querySelectorAll: () => members })
 }
 
 test('drawnBoxes: a shape that paints nothing adds no box, and a visible one beside it still does (#2170)', () => {
@@ -596,6 +594,14 @@ test('drawnBoxes: a shape that paints nothing adds no box, and a visible one bes
   assert.deepEqual(boxes([{ box: grid }, { box: wide }]), [grid, wide], 'a filled shape counts')
   assert.deepEqual(boxes([{ box: grid }, { box: wide, style: { fill: 'none', stroke: 'rgb(0, 0, 0)' } }]), [grid, wide], 'a stroke alone counts')
   assert.deepEqual(boxes([{ box: grid }, { box: wide }], { opacity: '0' }), [], 'a hidden layer hides what is in it')
+  withDomPoint(() => {
+    const svg = (layer) => ({ children: [layer], getScreenCTM: () => ({ inverse: () => ({ multiply: (m) => m }) }) })
+    const defs = layerOf('underlay', [{ box: grid }, { box: wide, inDefs: true }])
+    assert.deepEqual(drawnBoxes(/** @type {any} */ (svg(defs)), { rows: 9, cols: 9 }, 64), [grid], 'a shape inside a definition is not drawn where it is')
+    const bare = Object.assign(layerOf('underlay', [{ box: wide }]), { tagName: 'rect', querySelectorAll: () => [] })
+    assert.deepEqual(drawnBoxes(/** @type {any} */ (svg(bare)), { rows: 9, cols: 9 }, 64), [wide], 'a layer with no shape in it is judged itself, and shown')
+    assert.deepEqual(drawnBoxes(/** @type {any} */ (svg(Object.assign(bare, { style: { fill: 'none' } }))), { rows: 9, cols: 9 }, 64), [], 'and left out when it paints nothing')
+  })
 })
 
 test('drawnBoxes: UI Tweaks\' digit halo layer, which holds copies of the puzzle\'s texts, adds no box (#2104)', async () => {

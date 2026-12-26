@@ -1925,18 +1925,24 @@ ${stack}`;
     );
   }
   var PAINTED_TAGS = ["rect", "circle", "ellipse", "path", "polygon", "polyline", "line", "text"];
-  function paints(element, layer) {
+  function paints(element, topmost) {
     for (let at = (
       /** @type {Element | null} */
       element
-    ); at; at = at === layer ? null : at.parentElement) {
+    ); at; at = at === topmost ? null : at.parentElement) {
       const style2 = window.getComputedStyle(at);
       if (style2.display === "none" || style2.visibility === "hidden" || style2.visibility === "collapse" || Number.parseFloat(style2.opacity) === 0) return false;
     }
     if (!PAINTED_TAGS.includes(element.tagName)) return true;
     const style = window.getComputedStyle(element);
-    const shows = (paint, opacity) => paint !== "none" && paint !== "" && !isTransparent(paint) && Number.parseFloat(opacity) !== 0;
+    const shows = (paint, opacity) => paint !== "none" && !isTransparent(paint) && Number.parseFloat(opacity) !== 0;
     return shows(style.fill, style.fillOpacity) || shows(style.stroke, style.strokeOpacity) && Number.parseFloat(style.strokeWidth) !== 0;
+  }
+  function membersOf(root, hidden = "") {
+    return (
+      /** @type {SVGGraphicsElement[]} */
+      [...root.querySelectorAll("*")].filter((member) => !["g", "svg", "a", "switch"].includes(member.tagName) && !member.parentElement?.closest("text" + hidden) && typeof member.getBBox === "function")
+    );
   }
   function drawnBoxes(svg, { rows, cols }, cellSize) {
     const toBoard = svg.getScreenCTM()?.inverse();
@@ -1956,22 +1962,15 @@ ${stack}`;
     const pastGrid = (box) => box.x < 0 || box.y < 0 || box.x + box.width > cols * cellSize || box.y + box.height > rows * cellSize;
     const shapesOf = (layer) => {
       const whole = boxOf(layer);
-      if (!whole.some(pastGrid) || typeof layer.querySelectorAll !== "function") return whole;
-      const members = (
-        /** @type {SVGGraphicsElement[]} */
-        [...layer.querySelectorAll("*")].filter((member) => member.tagName !== "g" && !member.parentElement?.closest("text, defs, clipPath, mask, pattern, symbol, marker") && typeof member.getBBox === "function")
-      );
+      if (!whole.some(pastGrid)) return whole;
+      const members = membersOf(layer, ", defs, clipPath, mask, pattern, symbol, marker");
       return (members.length === 0 ? [layer] : members).filter((member) => paints(member, layer)).flatMap(boxOf);
     };
     return (
       /** @type {SVGGraphicsElement[]} */
       [...svg.children].filter((child) => !skipped.includes(child.id) && typeof child.getBBox === "function").flatMap((child) => {
         if (child.id !== GIVENS_LAYER_ID) return shapesOf(child);
-        const members = (
-          /** @type {SVGGraphicsElement[]} */
-          [...child.querySelectorAll("*")].filter((member) => member.tagName !== "g" && !member.parentElement?.closest("text") && typeof member.getBBox === "function")
-        );
-        return members.flatMap((member) => boxOf(member).filter((box) => member.tagName !== "text" || !inGrid(box)));
+        return membersOf(child).flatMap((member) => boxOf(member).filter((box) => member.tagName !== "text" || !inGrid(box)));
       })
     );
   }
