@@ -33,6 +33,13 @@ export function openPlainDialog ({ name, parts }) {
   const wired = wireSwitches(body, ids)
   const close = () => { box.close(); box.remove() }
   box.addEventListener('cancel', (event) => { event.preventDefault(); close() })
+  // A second Escape closes a dialog with no `cancel`, and a press on the backdrop (the dialog's own area outside its box) closes it too.
+  box.addEventListener('close', () => box.remove())
+  box.addEventListener('click', (event) => {
+    const { left, right, top, bottom } = box.getBoundingClientRect()
+    const { clientX: x, clientY: y } = event
+    if (event.target === box && (x < left || x > right || y < top || y > bottom)) close()
+  })
   box.querySelector('[data-act="cancel"]').addEventListener('click', close)
   box.querySelector('[data-act="save"]').addEventListener('click', () => {
     try {

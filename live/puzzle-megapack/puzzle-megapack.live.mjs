@@ -11,6 +11,7 @@ import { LOCAL_DATA_KEY as DARK_PAGE_COLOR_KEY } from '../../src/dark-page/page-
 import { OLD_COPIES_KEY } from '../../src/puzzle-megapack/copies.js'
 import { openScriptDialog, openSettings, dialogButton, paste, actButton, STATUS } from '../settings.mjs'
 import { PARTS } from '../../src/puzzle-megapack/sites.js'
+import { MENU_LABEL } from '../../src/puzzle-megapack/choice.js'
 import { headerVersion } from '../../userscript-header.js'
 import { SWITCHES_KEY } from '../../src/puzzle-megapack/switches.js'
 import { ANSWERED_KEY, CHOSEN_KEY } from '../../src/puzzle-megapack/first-run.js'
@@ -18,7 +19,7 @@ import { ANSWERED_KEY, CHOSEN_KEY } from '../../src/puzzle-megapack/first-run.js
 const browser = useBrowser()
 const MEGAPACK_NAME = "ChinStrap's Puzzle Megapack"
 // Tampermonkey's menu, as the harness records it (`withGmStorage`).
-const pressMenu = (p) => p.evaluate(() => /** @type {any} */ (window).__gmMenu['Choose scripts']())
+const pressMenu = (p) => p.evaluate((label) => /** @type {any} */ (window).__gmMenu[label](), MENU_LABEL)
 const DIALOG = '#megapack-dialog'
 // Auto Color Cells keeps the id it had before its rename.
 const idOf = (script) => script.file === 'auto-color-cells.user.js' ? 'color-by-digit' : script.file.replace('.user.js', '')
@@ -184,12 +185,12 @@ describe('the Puzzle Megapack on SudokuPad', () => {
       await all.click()
       await dialogButton(p, 'Save').click()
       assert.deepEqual(Object.keys(await savedSwitches(p)).sort(), PARTS.map(({ id }) => id).sort(), 'only the scripts\' own switches')
-      assert.ok(Object.values(await savedSwitches(p)).every((on) => on === true))
+      assert.deepEqual([...new Set(Object.values(await savedSwitches(p)))], [true])
     }))
 
     it('Tampermonkey\'s "Choose scripts" opens the same dialog as the settings button, and where the menu is missing the Megapack starts as before', async () => {
       await withPage(['dark-page'], async (p, errors) => {
-        assert.deepEqual(await p.evaluate(() => Object.keys(/** @type {any} */ (window).__gmMenu)), ['Choose scripts'])
+        assert.deepEqual(await p.evaluate(() => Object.keys(/** @type {any} */ (window).__gmMenu)), [MENU_LABEL])
         await pressMenu(p)
         await p.locator(DIALOG).waitFor({ state: 'visible' })
         assert.equal(await p.locator(`${DIALOG} input[data-part="dark-page"]`).isChecked(), true)
@@ -463,12 +464,12 @@ const BLANK = { contentType: 'text/html; charset=utf-8', body: '<!doctype html><
 const LIST_TOOLS_BUTTON = '#lm-list-tools-menu-button'
 
 // A page of another site, every request answered here or aborted, the Megapack run at the start of the page as Tampermonkey runs it.
-async function onOtherSite (t, switches, url, check) {
+async function onOtherSite (t, switches, url, check, megapack = MEGAPACK) {
   const context = await browser().newContext(PICTURE_CONTEXT)
   t.after(() => context.close())
   await context.route('**/*', (route) => [PORTAL, PENPA, FORK].some((site) => route.request().url().startsWith(site)) ? route.fulfill(BLANK) : route.abort())
   await context.addInitScript(([key, value]) => window.localStorage.setItem(key, value), [GM_PREFIX + SWITCHES_KEY, JSON.stringify(Object.fromEntries(switches.map((id) => [id, true])))])
-  await context.addInitScript({ content: withGmStorage(MEGAPACK.code) })
+  await context.addInitScript({ content: withGmStorage(megapack.code) })
   const p = await context.newPage()
   await p.goto(url, { waitUntil: 'commit' })
   await check(p)
@@ -480,7 +481,7 @@ describe('the Puzzle Megapack on the other sites', () => {
   it('Logic Masters has a "Choose scripts" menu item whose dialog has the same switches, summaries and "All scripts", and saves to the same storage', async (t) => {
     await onOtherSite(t, ['logic-masters-list-tools'], PORTAL, async (p) => {
       await p.locator(LIST_TOOLS_BUTTON).waitFor({ state: 'attached' })
-      assert.deepEqual(await p.evaluate(() => Object.keys(/** @type {any} */ (window).__gmMenu)), ['Choose scripts'])
+      assert.deepEqual(await p.evaluate(() => Object.keys(/** @type {any} */ (window).__gmMenu)), [MENU_LABEL])
       await pressMenu(p)
       const box = p.locator(PLAIN_DIALOG)
       await box.waitFor({ state: 'visible' })
@@ -505,10 +506,41 @@ describe('the Puzzle Megapack on the other sites', () => {
     })
   })
 
+  it('without Tampermonkey\'s menu the parts still start on Logic Masters and Penpa+, with no error', async (t) => {
+    const withoutMenu = { ...MEGAPACK, code: MEGAPACK.code.replace('// @grant        GM_registerMenuCommand\n', '') }
+    assert.notEqual(withoutMenu.code, MEGAPACK.code)
+    await onOtherSite(t, ['logic-masters-list-tools'], PORTAL, async (p) => {
+      await p.locator(LIST_TOOLS_BUTTON).waitFor({ state: 'attached' })
+      assert.equal(await p.evaluate(() => /** @type {any} */ (window).__gmMenu), undefined)
+    }, withoutMenu)
+    await onOtherSite(t, ['penpa-redirect'], `${PENPA}index.html#m=solve&p=abc%2Fdef`, (p) => p.waitForURL(`${FORK}solve.html#m=solve&p=abc%2Fdef`), withoutMenu)
+  })
+
+  it('a Save that fails in the Logic Masters dialog keeps the dialog open, says so, and leaves the switches as they were', async (t) => {
+    await onOtherSite(t, ['logic-masters-list-tools'], PORTAL, async (p) => {
+      await p.locator(LIST_TOOLS_BUTTON).waitFor({ state: 'attached' })
+      await p.evaluate(() => {
+        const set = window.GM_setValue
+        window.GM_setValue = (key, value) => { if (key === 'megapack-chosen') throw new Error('refused'); return set(key, value) }
+      })
+      await pressMenu(p)
+      const box = p.locator(PLAIN_DIALOG)
+      await box.locator('input[data-part="dark-page"]').check()
+      await box.getByRole('button', { name: 'Save' }).click()
+      assert.match(await box.locator('[role="alert"]').innerText(), /^Not saved: refused/)
+      assert.equal(await box.isVisible(), true)
+      assert.deepEqual(await savedSwitches(p), { 'logic-masters-list-tools': true })
+      await p.keyboard.press('Escape')
+      assert.equal(await box.count(), 0)
+      await pressMenu(p)
+      await box.waitFor({ state: 'visible' })
+    })
+  })
+
   it('a Penpa+ page that stays open has the menu item, and it opens the switches there', async (t) => {
     await onOtherSite(t, [], `${PENPA}index.html`, async (p) => {
       await p.waitForLoadState('load')
-      assert.deepEqual(await p.evaluate(() => Object.keys(/** @type {any} */ (window).__gmMenu)), ['Choose scripts'])
+      assert.deepEqual(await p.evaluate(() => Object.keys(/** @type {any} */ (window).__gmMenu)), [MENU_LABEL])
       await pressMenu(p)
       await p.locator(PLAIN_DIALOG).waitFor({ state: 'visible' })
     })

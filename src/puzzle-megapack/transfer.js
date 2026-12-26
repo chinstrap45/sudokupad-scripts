@@ -91,14 +91,16 @@ export const scriptsIn = (values) => SCRIPTS.filter(({ readers }) => Object.keys
 export function pasteMessage (values, skipped, from) {
   const scripts = scriptsIn(values).length
   const switches = Object.hasOwn(values, SWITCHES_COPY_KEY)
-  if (from || (!switches && scripts === 0 && skipped === 0)) return from ? pasteReport(0, 0, from) : 'Nothing to paste: the text is not Megapack settings.'
+  if (from) return pasteReport(0, 0, from)
+  const skip = skipped ? `skipped ${skipped} value${skipped === 1 ? '' : 's'} that did not check out` : ''
+  if (!switches && scripts === 0) return skipped ? `Pasted nothing; ${skip}.` : 'Nothing to paste: the text is not Megapack settings.'
   const set = [switches ? 'the switches' : '', scripts ? `the settings of ${scripts} script${scripts === 1 ? '' : 's'}` : ''].filter(Boolean).join(' and ')
-  return `${set ? `Pasted ${set}` : 'Pasted nothing'}${skipped ? `; skipped ${skipped} value${skipped === 1 ? '' : 's'} that did not check out` : ''}. Reload the page for them to take effect.`
+  return `Pasted ${set}${skip ? `; ${skip}` : ''}. Reload the page for them to take effect.`
 }
 
 // Every undo runs even when one throws, and the first throw goes on.
 /** @param {(() => void)[]} undos */
-const undoAll = (undos) => () => {
+export const undoAll = (undos) => () => {
   /** @type {unknown[]} */
   const failures = []
   for (const undo of undos) {
@@ -135,7 +137,8 @@ export function copyPasteOf ({ ids, pageStore, feature }, show) {
         markChosen()
       }
       writeSettings(pageStore, values)
-      show(partsOn(savedSwitches(), ids))
+      // Boxes ticked and not yet saved stay as they are unless the paste carried switches.
+      if (pasted) show(partsOn(savedSwitches(), ids))
     }
   }
 }

@@ -57,12 +57,12 @@ export function wireSwitches (body, ids) {
 /**
  * Returns what opens the dialog of switches, one for each part. It shows the switches as saved when it opens, which a first look since the page loaded may have changed.
  * Copy and Paste carry the switches and every script's settings, which SudokuPad's page holds (`transfer.js`).
- * @param {{ guard: ReturnType<typeof import('../../lib/sudokupad.js').createGuard>, dialogs: any, feature: Feature, name: string, version: string, parts: { id: string, name: string, summary: string, sites: import('./sites.js').Site[] }[] }} context
+ * @param {{ guard: ReturnType<typeof import('../../lib/sudokupad.js').createGuard>, dialogs: any, feature: Feature, saved: Feature, name: string, version: string, parts: { id: string, name: string, summary: string, sites: import('./sites.js').Site[] }[] }} context
  */
-export function createSwitchDialog ({ guard, dialogs, feature, name, version, parts }) {
+export function createSwitchDialog ({ guard, dialogs, feature, saved, name, version, parts }) {
   const ids = parts.map(({ id }) => id)
-  const saved = () => partsOn(savedSwitches(), ids)
-  const pageStore = guard.storeFor(feature)
+  const savedOn = () => partsOn(savedSwitches(), ids)
+  const pageStore = guard.storeFor(saved)
   return function openDialog () {
     /** @type {ReturnType<typeof wireSwitches> | null} */
     let wired = null
@@ -74,14 +74,14 @@ export function createSwitchDialog ({ guard, dialogs, feature, name, version, pa
       bodyId: DIALOG_ID,
       styleId: `${DIALOG_ID}-style`,
       css: DIALOG_CSS,
-      copyPaste: copyPasteOf({ ids, pageStore, feature }, (on) => wired?.show(on)),
+      copyPaste: copyPasteOf({ ids, pageStore, feature: saved }, (on) => wired?.show(on)),
       feature,
       snapshot: snapshotChoice,
-      changed: () => wired.checked().join() !== saved().join(),
+      changed: () => wired.checked().join() !== savedOn().join(),
       save: () => saveChoice(ids, wired.checked())
     })
     if (!body) return
-    body.innerHTML = switchesHtml(parts, saved(), `Copy and Paste move the switches and every script's settings to another browser. ${NOT_CARRIED_NOTE}`)
+    body.innerHTML = switchesHtml(parts, savedOn(), `Copy and Paste move the switches and every script's settings to another browser. ${NOT_CARRIED_NOTE}`)
     wired = wireSwitches(body, ids)
   }
 }

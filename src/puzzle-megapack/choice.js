@@ -3,6 +3,8 @@ import { snapshotStore } from '../../lib/settings-dialog.js'
 import { CHOSEN_KEY, markChosen } from './first-run.js'
 import { saveSwitches, switchesFor, SWITCHES_KEY } from './switches.js'
 
+export const MENU_LABEL = 'Choose scripts'
+
 // Tampermonkey's storage as the dialog's snapshot reads it: a failed Save puts the earlier switches back.
 const store = {
   getData: (/** @type {string} */ key) => GM_getValue(key, null),

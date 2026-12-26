@@ -19,6 +19,7 @@ import { addSettingsEntry, SETTINGS_DIALOG_NEEDS } from '../../lib/settings-dial
 import { createGuard } from '../../lib/sudokupad.js'
 import { actionBarCss, showActionBar } from '../../lib/welcome-bar.js'
 import { findOldCopies, saveOldCopies, savedOldCopies } from './copies.js'
+import { MENU_LABEL } from './choice.js'
 import { createSwitchDialog } from './dialog.js'
 import { openPlainDialog } from './plain-dialog.js'
 import { emptyText, foundText, isAnswered, isChosen, listOf, lookDue, looked, markAnswered, markLooked, switchesAfterLook } from './first-run.js'
@@ -32,7 +33,8 @@ setMegapack({ script: MEGAPACK_ID, name: MEGAPACK_NAME, version: MEGAPACK_VERSIO
 
 /** @type {Record<string, FeatureDeclaration>} */
 const FEATURES = {
-  settings: { label: 'switches', needs: { ...SETTINGS_DIALOG_NEEDS, 'Framework.getData': 'function', 'Framework.setData': 'function', 'Framework.removeData': 'function' }, onSkip () { Framework.closeDialog() } },
+  settings: { label: 'switches', needs: SETTINGS_DIALOG_NEEDS, onSkip () { Framework.closeDialog() } },
+  saved: { label: 'copy and paste', needs: { 'Framework.getData': 'function', 'Framework.setData': 'function', 'Framework.removeData': 'function' } },
   copies: { label: 'bar of separate copies', needs: {} }
 }
 const megapackGuard = createGuard({ script: MEGAPACK_ID, name: MEGAPACK_NAME, version: MEGAPACK_VERSION, features: FEATURES })
@@ -40,13 +42,11 @@ const megapackGuard = createGuard({ script: MEGAPACK_ID, name: MEGAPACK_NAME, ve
 // The button goes in first, so it is at the top of the scripts' section, above the entry of each part that is on.
 /** @returns {() => void} what opens the switches */
 function startSwitches () {
-  const { settings } = megapackGuard.features
-  const open = createSwitchDialog({ guard: megapackGuard, dialogs: megapackGuard.dialogsFor(settings), feature: settings, name: MEGAPACK_NAME, version: MEGAPACK_VERSION, parts: PARTS })
+  const { settings, saved } = megapackGuard.features
+  const open = createSwitchDialog({ guard: megapackGuard, dialogs: megapackGuard.dialogsFor(settings), feature: settings, saved, name: MEGAPACK_NAME, version: MEGAPACK_VERSION, parts: PARTS })
   addSettingsEntry(megapackGuard.dialogsFor(settings), settings, { name: MEGAPACK_ID, content: MEGAPACK_NAME, open })
   return open
 }
-
-const MENU_LABEL = 'Choose scripts'
 
 // Tampermonkey's menu item. Where the manager has no `GM_registerMenuCommand` the Megapack starts as it does without one.
 /** @param {() => void} open */
@@ -86,10 +86,8 @@ const WELCOME_BAR_CLASS = 'megapack-welcome-bar'
 // The bar of the first run: what the look found, or that everything is off. Its button opens the switches, and it stays on every load until the button or its × answers it.
 /** @param {{ text: string, ids: string[], open: () => void }} bar */
 function showWelcomeBar ({ text, ids, open }) {
-  const action = { act: 'open-switches', label: 'Open the switches' }
-  writeStyle(`${WELCOME_BAR_CLASS}-style`, actionBarCss(WELCOME_BAR_CLASS, action.act))
-  const onAction = open
-  showActionBar({ feature: megapackGuard.features.copies, className: WELCOME_BAR_CLASS, attribute: ['data-megapack-welcome', ids.join(' ')], text, action, onAction: () => { markAnswered(); onAction() }, onDismiss: markAnswered })
+  writeStyle(`${WELCOME_BAR_CLASS}-style`, actionBarCss(WELCOME_BAR_CLASS, 'open-switches'))
+  showActionBar({ feature: megapackGuard.features.copies, className: WELCOME_BAR_CLASS, attribute: ['data-megapack-welcome', ids.join(' ')], text, action: { act: 'open-switches', label: 'Open the switches' }, onAction: () => { markAnswered(); open() }, onDismiss: markAnswered })
 }
 
 /**

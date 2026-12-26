@@ -16076,6 +16076,7 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS2}`, halo, options[HALO_STRENGTH])}${halo
   var emptyText = (site) => site === "logic-masters" ? `Puzzle Megapack is installed, and everything in it is off. ${ON_LOGIC_MASTERS}` : "Puzzle Megapack is installed, and everything in it is off until you switch it on.";
 
   // src/puzzle-megapack/choice.js
+  var MENU_LABEL = "Choose scripts";
   var store = {
     getData: (key) => GM_getValue(key, null),
     setData: (key, value) => GM_setValue(key, value),
@@ -16133,9 +16134,11 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS2}`, halo, options[HALO_STRENGTH])}${halo
   function pasteMessage(values, skipped, from) {
     const scripts = scriptsIn(values).length;
     const switches = Object.hasOwn(values, SWITCHES_COPY_KEY);
-    if (from || !switches && scripts === 0 && skipped === 0) return from ? pasteReport(0, 0, from) : "Nothing to paste: the text is not Megapack settings.";
+    if (from) return pasteReport(0, 0, from);
+    const skip = skipped ? `skipped ${skipped} value${skipped === 1 ? "" : "s"} that did not check out` : "";
+    if (!switches && scripts === 0) return skipped ? `Pasted nothing; ${skip}.` : "Nothing to paste: the text is not Megapack settings.";
     const set = [switches ? "the switches" : "", scripts ? `the settings of ${scripts} script${scripts === 1 ? "" : "s"}` : ""].filter(Boolean).join(" and ");
-    return `${set ? `Pasted ${set}` : "Pasted nothing"}${skipped ? `; skipped ${skipped} value${skipped === 1 ? "" : "s"} that did not check out` : ""}. Reload the page for them to take effect.`;
+    return `Pasted ${set}${skip ? `; ${skip}` : ""}. Reload the page for them to take effect.`;
   }
   var undoAll = (undos) => () => {
     const failures = [];
@@ -16166,7 +16169,7 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS2}`, halo, options[HALO_STRENGTH])}${halo
           markChosen();
         }
         writeSettings(pageStore, values);
-        show(partsOn(savedSwitches(), ids));
+        if (pasted) show(partsOn(savedSwitches(), ids));
       }
     };
   }
@@ -16210,10 +16213,10 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS2}`, halo, options[HALO_STRENGTH])}${halo
       }
     };
   }
-  function createSwitchDialog({ guard, dialogs, feature, name, version, parts }) {
+  function createSwitchDialog({ guard, dialogs, feature, saved, name, version, parts }) {
     const ids = parts.map(({ id }) => id);
-    const saved = () => partsOn(savedSwitches(), ids);
-    const pageStore = guard.storeFor(feature);
+    const savedOn = () => partsOn(savedSwitches(), ids);
+    const pageStore = guard.storeFor(saved);
     return function openDialog3() {
       let wired = null;
       const body = showSettingsDialog(dialogs, {
@@ -16224,14 +16227,14 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS2}`, halo, options[HALO_STRENGTH])}${halo
         bodyId: DIALOG_ID7,
         styleId: `${DIALOG_ID7}-style`,
         css: DIALOG_CSS6,
-        copyPaste: copyPasteOf({ ids, pageStore, feature }, (on) => wired?.show(on)),
+        copyPaste: copyPasteOf({ ids, pageStore, feature: saved }, (on) => wired?.show(on)),
         feature,
         snapshot: snapshotChoice,
-        changed: () => wired.checked().join() !== saved().join(),
+        changed: () => wired.checked().join() !== savedOn().join(),
         save: () => saveChoice(ids, wired.checked())
       });
       if (!body) return;
-      body.innerHTML = switchesHtml(parts, saved(), `Copy and Paste move the switches and every script's settings to another browser. ${NOT_CARRIED_NOTE}`);
+      body.innerHTML = switchesHtml(parts, savedOn(), `Copy and Paste move the switches and every script's settings to another browser. ${NOT_CARRIED_NOTE}`);
       wired = wireSwitches(body, ids);
     };
   }
@@ -16268,6 +16271,12 @@ ${DIALOG_CSS6}`);
     box.addEventListener("cancel", (event) => {
       event.preventDefault();
       close();
+    });
+    box.addEventListener("close", () => box.remove());
+    box.addEventListener("click", (event) => {
+      const { left, right, top, bottom } = box.getBoundingClientRect();
+      const { clientX: x, clientY: y } = event;
+      if (event.target === box && (x < left || x > right || y < top || y > bottom)) close();
     });
     box.querySelector('[data-act="cancel"]').addEventListener("click", close);
     box.querySelector('[data-act="save"]').addEventListener("click", () => {
@@ -16317,19 +16326,19 @@ ${DIALOG_CSS6}`);
   var MEGAPACK_ID = "puzzle-megapack";
   setMegapack({ script: MEGAPACK_ID, name: MEGAPACK_NAME, version: MEGAPACK_VERSION });
   var FEATURES10 = {
-    settings: { label: "switches", needs: { ...SETTINGS_DIALOG_NEEDS, "Framework.getData": "function", "Framework.setData": "function", "Framework.removeData": "function" }, onSkip() {
+    settings: { label: "switches", needs: SETTINGS_DIALOG_NEEDS, onSkip() {
       Framework.closeDialog();
     } },
+    saved: { label: "copy and paste", needs: { "Framework.getData": "function", "Framework.setData": "function", "Framework.removeData": "function" } },
     copies: { label: "bar of separate copies", needs: {} }
   };
   var megapackGuard = createGuard({ script: MEGAPACK_ID, name: MEGAPACK_NAME, version: MEGAPACK_VERSION, features: FEATURES10 });
   function startSwitches() {
-    const { settings } = megapackGuard.features;
-    const open = createSwitchDialog({ guard: megapackGuard, dialogs: megapackGuard.dialogsFor(settings), feature: settings, name: MEGAPACK_NAME, version: MEGAPACK_VERSION, parts: PARTS });
+    const { settings, saved } = megapackGuard.features;
+    const open = createSwitchDialog({ guard: megapackGuard, dialogs: megapackGuard.dialogsFor(settings), feature: settings, saved, name: MEGAPACK_NAME, version: MEGAPACK_VERSION, parts: PARTS });
     addSettingsEntry(megapackGuard.dialogsFor(settings), settings, { name: MEGAPACK_ID, content: MEGAPACK_NAME, open });
     return open;
   }
-  var MENU_LABEL = "Choose scripts";
   function addMenuItem(open) {
     if (typeof GM_registerMenuCommand === "function") GM_registerMenuCommand(MENU_LABEL, open);
   }
@@ -16354,12 +16363,10 @@ ${DIALOG_CSS6}`);
   }
   var WELCOME_BAR_CLASS2 = "megapack-welcome-bar";
   function showWelcomeBar({ text, ids, open }) {
-    const action = { act: "open-switches", label: "Open the switches" };
-    writeStyle(`${WELCOME_BAR_CLASS2}-style`, actionBarCss(WELCOME_BAR_CLASS2, action.act));
-    const onAction = open;
-    showActionBar({ feature: megapackGuard.features.copies, className: WELCOME_BAR_CLASS2, attribute: ["data-megapack-welcome", ids.join(" ")], text, action, onAction: () => {
+    writeStyle(`${WELCOME_BAR_CLASS2}-style`, actionBarCss(WELCOME_BAR_CLASS2, "open-switches"));
+    showActionBar({ feature: megapackGuard.features.copies, className: WELCOME_BAR_CLASS2, attribute: ["data-megapack-welcome", ids.join(" ")], text, action: { act: "open-switches", label: "Open the switches" }, onAction: () => {
       markAnswered();
-      onAction();
+      open();
     }, onDismiss: markAnswered });
   }
   function firstLook(site, running, entries, open) {

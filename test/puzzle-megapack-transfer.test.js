@@ -4,11 +4,9 @@ const { test } = require('node:test')
 const assert = require('node:assert/strict')
 
 const { PARTS } = require('../src/puzzle-megapack/sites.js')
-const { allSwitchState, partsAfterPaste } = require('../src/puzzle-megapack/switches.js')
-const { SCRIPTS, SWITCHES_COPY_KEY, copiedText, megapackReaders, pasteMessage, readSwitches, scriptsIn, upgradedCopy, writeSettings } = require('../src/puzzle-megapack/transfer.js')
+const { allSwitchState, partsAfterPaste, SWITCHES_KEY } = require('../src/puzzle-megapack/switches.js')
+const { SCRIPTS, SWITCHES_COPY_KEY, copiedText, copyPasteOf, undoAll, megapackReaders, pasteMessage, readSwitches, scriptsIn, upgradedCopy, writeSettings } = require('../src/puzzle-megapack/transfer.js')
 const { pastedSettings, wireActs } = require('../lib/settings-dialog.js')
-const { copyPasteOf } = require('../src/puzzle-megapack/transfer.js')
-const { SWITCHES_KEY } = require('../src/puzzle-megapack/switches.js')
 const { CHOSEN_KEY } = require('../src/puzzle-megapack/first-run.js')
 
 const IDS = PARTS.map(({ id }) => id)
@@ -136,7 +134,7 @@ test('the paste says how many scripts it set, how many values it skipped, and th
   assert.deepEqual(scriptsIn(values).sort(), ['dark-page', 'ui-tweaks'])
   assert.equal(pasteMessage(values, 0), 'Pasted the switches and the settings of 2 scripts. Reload the page for them to take effect.')
   assert.equal(pasteMessage({ DarkPage_color: '#112233' }, 1), 'Pasted the settings of 1 script; skipped 1 value that did not check out. Reload the page for them to take effect.')
-  assert.match(pasteMessage({}, 3), /^Pasted nothing; skipped 3 values/)
+  assert.equal(pasteMessage({}, 3), 'Pasted nothing; skipped 3 values that did not check out.')
 })
 
 // The Paste button as the dialog wires it, on a page with Tampermonkey's storage in `gm` and SudokuPad's in `page`.
@@ -179,4 +177,28 @@ test('a Paste that fails halfway puts back every setting and every switch it had
   assert.equal(page.getData('DarkPage_color'), '#000001')
   assert.deepEqual(shown, [], 'the dialog\'s switches are as they were')
   assert.match(status.textContent, /^Could not paste: the browser refused the write/)
+})
+
+test('a paste with no switches leaves the dialog\'s unsaved boxes as they are', async () => {
+  const shown = []
+  await pressPaste(JSON.stringify({ DarkPage_color: '#112233' }), { gm: new Map(), page: memoryStore(), shown })
+  assert.deepEqual(shown, [])
+})
+
+test('a paste that fails after Auto Color Cells\' profiles went in puts back the mode it saved with them', async () => {
+  const gm = new Map()
+  const page = memoryStore()
+  const setData = page.setData
+  page.setData = (key, value) => { if (key === 'UiTweaks_digitSize') throw new Error('refused'); return setData(key, value) }
+  const profiles = parsed(copiedText(memoryStore(), IDS, null)).ColorByDigit_profiles
+  await pressPaste(JSON.stringify({ ColorByDigit_profiles: profiles, UiTweaks_digitSize: 120 }), { gm, page, shown: [] })
+  assert.equal(page.getData('ColorByDigit_ticks'), null)
+  assert.equal(page.getData('ColorByDigit_profiles'), null)
+})
+
+test('every undo runs when one fails, and the first failure is the one thrown', () => {
+  const ran = []
+  const undo = undoAll([() => { ran.push(1); throw new Error('first') }, () => { ran.push(2); throw new Error('second') }, () => ran.push(3)])
+  assert.throws(undo, /first/)
+  assert.deepEqual(ran, [1, 2, 3])
 })
