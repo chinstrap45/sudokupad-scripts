@@ -240,6 +240,12 @@ export function copier (held) {
     return dropped
   }
   return () => {
+    // A refused copy another tab has removed the puzzle of since is not tried again: the pass below copies from the saved value, which reads the
+    // removal's marker, as it does for any copy (#2147).
+    if (refused.size > 0) {
+      const covered = coveredKeys()
+      for (const key of [...refused.keys()]) if (covered.has(key)) refused.delete(key)
+    }
     for (const [key, value] of refused) gmStore.setData(key, value)
     if (pass()) pass()
   }

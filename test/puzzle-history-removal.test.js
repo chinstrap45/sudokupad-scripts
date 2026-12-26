@@ -138,3 +138,37 @@ test('a refused save newer than the file\'s copy is still copied after the file 
   backups.copier(new Set())()
   assert.equal(backups.backupOf('progress_abc')?.time, 300)
 })
+
+// Another tab removes a puzzle this tab holds a refused copy of: the retry reads the marker as the ordinary copy does (#2147).
+test('a refused copy of a puzzle another tab removed since is not tried again, and one of a puzzle never removed is', async (t) => {
+  const backups = await import('../src/puzzle-history/backups.js')
+  t.after(() => reset(backups))
+  site.set('progress_abc', progress(10, 'a'.repeat(3000)))
+  site.set('progress_def', JSON.stringify({ puzzleId: 'def', time: 10, replay: 'b'.repeat(3000) }))
+  fill(backups, 200)
+  const run = backups.copier(new Set())
+  run()
+  assert.equal(backups.hasRefused(), true)
+  // The removal made in the other tab: its marker covers the saved time and moves, and the room it freed.
+  gm.set('removed_abc', { v: 0, data: { time: 10, keys: ['progress_abc'], moves: null } })
+  gm.delete('filler')
+  backups.budget.forget()
+  run()
+  assert.deepEqual([gm.has('progress_abc'), gm.has('removed_abc'), backups.backupOf('progress_def')?.time, backups.hasRefused()], [false, true, 10, false])
+})
+
+test('a refused copy of a removed puzzle is still copied once play with other moves has saved over it', async (t) => {
+  const backups = await import('../src/puzzle-history/backups.js')
+  t.after(() => reset(backups))
+  site.set('progress_abc', progress(10, 'a'.repeat(3000)))
+  fill(backups, 200)
+  const run = backups.copier(new Set())
+  run()
+  assert.equal(backups.hasRefused(), true)
+  gm.set('removed_abc', { v: 0, data: { time: 10, keys: ['progress_abc'], moves: null } })
+  site.set('progress_abc', progress(20, 'a'.repeat(3000) + 'more'))
+  gm.delete('filler')
+  backups.budget.forget()
+  run()
+  assert.deepEqual([backups.backupOf('progress_abc')?.time, gm.has('removed_abc'), backups.hasRefused()], [20, false, false])
+})

@@ -1267,6 +1267,35 @@ describe('Puzzle History: removing', { concurrency: 3 }, () => {
     assert.equal(await p.locator(ROWS).count(), 1)
   }))
 
+  it('a puzzle removed in one tab does not come back from another tab\'s refused copy, with the storage full (#2147)', () => withPage(async ({ p, open }) => {
+    await play(p, open, 'first')
+    const held = () => p.evaluate((prefix) => Object.keys(window.localStorage).filter((key) => key.startsWith(prefix)).sort(), GM_PREFIX)
+    await p.evaluate((prefix) => window.localStorage.setItem(`${prefix}filler`, JSON.stringify('x'.repeat(30000))), GM_PREFIX)
+    await p.reload({ waitUntil: 'load' })
+    await startPuzzle(p)
+    // Newer play, which the full storage refuses: this tab keeps it to try again.
+    await typeDigitKept(p, 4, 4, '5')
+    await hideAndShow(p)
+    await hideAndShow(p)
+    await p.locator('.puzzle-history-full-bar').waitFor()
+    const { p: other, errors } = await newPage(p.context())
+    await answerTagManager(other)
+    await installAtIdle(other, ['puzzle-history.user.js', 'text-anywhere.user.js'])
+    await other.goto(p.url(), { waitUntil: 'load' })
+    await startPuzzle(other)
+    await openDialog(other)
+    await other.locator(PICKS).nth(0).click()
+    await barButton(other, 'Remove 1').click()
+    assert.equal(await other.locator(ROWS).count(), 0)
+    await other.close()
+    assert.equal((await held()).some((key) => key.includes('progress_')), false)
+    // Room again: this tab's next copy run must not write the puzzle back.
+    await p.evaluate((prefix) => { window.localStorage.removeItem(`${prefix}filler`); window.dispatchEvent(new Event('focus')) }, GM_PREFIX)
+    await p.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pagehide')))
+    assert.deepEqual((await held()).filter((key) => key.includes('progress_') || key.includes('removed_')), [`${GM_PREFIX}removed_history-first`])
+    assert.deepEqual(errors, [])
+  }, { scripts: [smallLimits(20000, 20000), 'text-anywhere.user.js'] }))
+
   it('the open puzzle, removed and then moved on with no reload, comes back with its title and setter, and is found by a search (#1945)', () => withPage(async ({ p, open, add }) => {
     await add('second', { metadata: { title: 'Second one', author: 'Sec' } })
     await open('second')

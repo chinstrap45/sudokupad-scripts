@@ -10794,6 +10794,10 @@ ${editor} .${prefix}divider { margin-left: 0; }
       return dropped;
     };
     return () => {
+      if (refused.size > 0) {
+        const covered = coveredKeys();
+        for (const key of [...refused.keys()]) if (covered.has(key)) refused.delete(key);
+      }
       for (const [key, value] of refused) gmStore.setData(key, value);
       if (pass()) pass();
     };
