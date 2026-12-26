@@ -1094,7 +1094,8 @@ ${stack}`;
       `${at("input:where([type=color])")} { flex: none; width: 44px; height: 30px; margin: 0; padding: 0; cursor: pointer; }`,
       `${at("input:where([type=number])")} { box-sizing: border-box; margin: 0; padding: 4px 10px; ${FIELD_FACE} }`,
       `${at("select")} { box-sizing: border-box; flex: none; margin: 0; padding: 4px 28px 4px 10px; ${SELECT_FACE} appearance: none; background: #fff ${DROPDOWN_ARROW} no-repeat right 10px center; cursor: pointer; }`,
-      `${at("small")} { display: block; line-height: 1.125; opacity: .65; }`,
+      // A click goes through it: under a row it can lie over the control's lowest pixel (#2083).
+      `${at("small")} { display: block; line-height: 1.125; opacity: .65; pointer-events: none; }`,
       `${at('[aria-invalid="true"]')} { border-color: ${STATUS_ERROR_COLOR}; }`,
       `${at(`[${REFUSAL_ATTRIBUTE}]`)} { font-size: .8rem; font-weight: 600; color: ${STATUS_ERROR_COLOR}; }`,
       `${at(`[${REFUSAL_ATTRIBUTE}]:empty`)} { display: none; }`,

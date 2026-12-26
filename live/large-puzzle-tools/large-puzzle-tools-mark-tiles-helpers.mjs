@@ -173,7 +173,8 @@ export const STEPS = [
   ['saved progress reopened', (p) => p.evaluate(async () => { const { puzzle } = Framework.app; const progress = puzzle.getProgress(); puzzle.resetPuzzle(); await puzzle.loadProgress(progress) })],
   ['undo', (p) => p.evaluate(() => { for (let i = 0; i < 40; i++) Framework.app.act({ type: 'undo' }) })],
   ['redo', (p) => p.evaluate(() => { for (let i = 0; i < 25; i++) Framework.app.act({ type: 'redo' }) })],
-  ['zoom in', (p) => wheel(p, -100)],
+  // The batches leave the board a thousandth of a pixel off in one of the two pages, and that picture a pixel larger: it goes to a whole pixel (#2083).
+  ['zoom in', async (p) => { await wheel(p, -100); await p.evaluate(() => { const lp = Framework.features.largepuzzle; lp.panPos = lp.panPos.map(Math.round); lp.updateTransform() }) }],
   ['pan', (p) => p.evaluate(() => { const lp = Framework.features.largepuzzle; lp.panPos = [lp.panPos[0] + 120, lp.panPos[1] - 80]; lp.updateTransform() })],
   ['zoom out', (p) => wheel(p, 100, 12)],
   ['window resize', (p) => p.setViewportSize({ width: 1000, height: 760 })]
@@ -195,8 +196,7 @@ export const SAME_PIXELS = 40
 export const UI_TWEAKS_HALO = `${UI_TWEAKS_DIALOG} input[data-option="markHalo"]`
 export const HALO_STEPS = [
   ...STEPS.slice(0, 6),
-  // Firefox places a zoomed board at a fraction of a pixel and its two pictures are one pixel apart in size (the pictures look alike); the zoom is Chromium's here.
-  ...(process.env.LIVE_BROWSER === 'firefox' ? [] : [['zoom in', STEPS[6][1]]]),
+  STEPS[6],
   ['a changed halo setting', async (p) => {
     await openScriptDialog(p, 'UI Tweaks', UI_TWEAKS_DIALOG)
     try {
