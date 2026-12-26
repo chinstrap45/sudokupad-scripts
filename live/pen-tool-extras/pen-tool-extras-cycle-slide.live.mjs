@@ -5,7 +5,7 @@ import * as extras from './pen-tool-extras-fixtures.mjs'
 import { cellCentre, mouseDrag, undoAll } from '../board.mjs'
 import { penEntries, penValuesNoColor } from '../pen.mjs'
 import { stable } from '../settle.mjs'
-import { useBrowser } from '../session.mjs'
+import { chromiumOnly, useBrowser } from '../session.mjs'
 
 // SudokuPad calls `clickCell` only for a press that moved less than `App.DoubleInputDistance` (6 px), and a pen line needs about 0.7 of a cell, so a press between the two did nothing.
 const SLIDE = 7
@@ -102,7 +102,8 @@ describe('a press that slides past SudokuPad\'s click distance steps the cycle a
   })
 
   // The two releases are sent together and Playwright does not fix which lands first, so the test repeats to meet the order where Shift's keyup follows the mouseup within one task (#2114).
-  it('a slid press whose Shift and mouse button are let go together changes nothing', async () => {
+  // Playwright's Firefox delivers Shift's keyup first every time (#2083), which is the next test's order.
+  it('a slid press whose Shift and mouse button are let go together changes nothing', chromiumOnly('Playwright\'s Firefox never delivers the mouseup first'), async () => {
     for (let attempt = 0; attempt < 5; attempt++) {
       await undoAll(p)
       await slideHoldingShift()

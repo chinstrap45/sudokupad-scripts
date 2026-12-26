@@ -29,6 +29,8 @@ const POLL_MS = 200
 const ASK_MS = 5000
 const ASK_TRIES = 6
 const PAGE_MS = 30000
+const WELCOME_MS = 5000
+const WELCOME_URL = 'https://www.tampermonkey.net/'
 
 /** @typedef {Awaited<ReturnType<typeof connectRdp>>} Rdp */
 /**
@@ -202,6 +204,9 @@ async function launchFirefox () {
     rdp = await look(PAGE_MS, () => connectRdp(port))
     const id = await look(PAGE_MS, async () => extensionUuid(readFileSync(join(profile, 'prefs.js'), 'utf8'), ADDON_ID))
     if (!rdp || !id) throw new Error(`Firefox did not start Tampermonkey: ${ADDON_ID} has no UUID in prefs.js`)
+    // Tampermonkey opens its welcome tab some 1.6 s after the launch, and Playwright refuses a page of ours that opens beside it (#2083). A Tampermonkey that opens none costs the wait.
+    const browser = rdp
+    await look(WELCOME_MS, async () => (await browser.listTabs()).some((tab) => tab.url?.startsWith(WELCOME_URL)))
     return { context, id, rdp, close }
   } catch (e) {
     await close()
