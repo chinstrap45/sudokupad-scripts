@@ -15458,7 +15458,9 @@ ${selectors.join(", ")} { stroke-width: ${size + weight}px !important; }` : "";
       if (type === "attributes") {
         let before = attributeBefore.get(target);
         if (!before && watchedBoard?.contains(target)) attributeBefore.set(target, before = /* @__PURE__ */ new Map());
-        if (before && !before.has(attributeName)) before.set(attributeName, oldValue);
+        const seen2 = before?.get(attributeName);
+        if (seen2) seen2.count++;
+        else before?.set(attributeName, { old: oldValue, count: 1 });
       }
       for (const node of removedNodes) if (!wasIn.has(node)) wasIn.set(node, true);
       for (const node of addedNodes) if (!wasIn.has(node)) wasIn.set(node, false);
@@ -15468,9 +15470,12 @@ ${selectors.join(", ")} { stroke-width: ${size + weight}px !important; }` : "";
       wasThere: (node) => wasIn.get(node) === true,
       /** @param {Node} node */
       passingStyle: (node) => node instanceof window.Element && node.matches("style, link") && !node.isConnected && wasIn.get(node) === false,
-      // An attribute that is back at its old value is no change: SudokuPad's conflict check takes `conflict` off every text and puts it back (#2135).
       /** @param {MutationRecord} record */
-      putBack: ({ type, target, attributeName }) => type === "attributes" && target instanceof window.Element && attributeBefore.get(target)?.get(attributeName) === target.getAttribute(String(attributeName)) && attributeBefore.get(target)?.has(attributeName) === true
+      putBack: ({ type, target, attributeName }) => {
+        const seen2 = type === "attributes" && target instanceof window.Element ? attributeBefore.get(target)?.get(attributeName) : void 0;
+        return seen2 !== void 0 && seen2.count > 1 && seen2.old === /** @type {Element} */
+        target.getAttribute(String(attributeName));
+      }
     };
   }
   function putCopiesClassesBack(records) {

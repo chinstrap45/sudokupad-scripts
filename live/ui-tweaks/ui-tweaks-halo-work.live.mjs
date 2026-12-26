@@ -130,7 +130,7 @@ describe('UI Tweaks\' halo on a board of many texts', { concurrency: false }, ()
       return read
     }, group)
     t.diagnostic(`${reads} texts read for ${TEXTS}`)
-    assert.ok(reads <= 10, `${reads} texts read for ${TEXTS} texts that ended as they began`)
+    assert.equal(reads, 0, `${reads} texts read for ${TEXTS} texts that ended as they began`)
     assert.equal(await copies(p), TEXTS)
   })
 
