@@ -426,7 +426,7 @@ function haloPlanOf (records) {
       if ([...removedNodes].some(wasThere)) return wholeBoard()
       continue
     }
-    // A dialog or menu of these scripts sets and clears the press claim on <html> at each press it takes, and no rule reads it.
+    // No style rule reads the press claim these scripts keep on <html>.
     if (!element || element.closest(OWN_STYLE) || attributeName === PRESS_CLAIM_ATTRIBUTE) continue
     // Not this script's own styles, nor a picture's: they change no text.
     const changed = [...addedNodes, ...removedNodes].filter((node) => !(node instanceof window.Element && node.matches(OWN_STYLE)) && !passingStyle(node))
