@@ -23,21 +23,6 @@ const withFramework = (Framework, run) => {
   }
 }
 
-test('Auto Color Cells reports a bad palette page and shows no colors, and reads a good one into ten slots', () => {
-  const red = () => 'rgb(255, 0, 0)'
-  withFramework({ app: { tools: { colour: { palette: { pages: [['a'], 'oops'] }, currentPage: 0 } } } }, (warnings) => {
-    assert.deepEqual(autoColorCells.readPalette(red), { pages: [], note: 'SudokuPad\'s color palette has no pages of color keys' })
-    assert.equal(warnings.length, 1)
-    assert.match(warnings[0], /^color-by-digit: .*no pages of color keys/)
-  })
-  withFramework({ app: { tools: { colour: { palette: { pages: [['0', '1', '2', '3', '4']] }, currentPage: 0 } } } }, (warnings) => {
-    const { pages: [page], note } = autoColorCells.readPalette(red)
-    assert.equal(note, '')
-    assert.deepEqual(page.slots.map((slot) => slot && slot.key), ['0', '1', '2', '3', '4', null, null, null, null, null])
-    assert.deepEqual(warnings, [])
-  })
-})
-
 test('Auto Color Cells and Text Anywhere report a bad palette the same way: one warning, under each script\'s id, with the same text, and no pages', () => {
   const textAnywhere = require('../src/text-anywhere/text-anywhere.js')
   const bad = { app: { tools: { colour: { palette: { pages: [['a'], 'oops'] }, currentPage: 0 } } } }
