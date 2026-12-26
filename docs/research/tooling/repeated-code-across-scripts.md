@@ -31,7 +31,7 @@ saved something else. `saveChangedTable` (`lib/settings-table.js`) takes those a
 
 What a player would see: with two tabs open, turn Pen Tool Extras' outline off in one, then Restore defaults and Save in the other. The
 outline stays off at the next load. Pen Tool Extras' Restore defaults was seen by calling its settings module, with UI Tweaks beside it as the one that is
-right. Its Paste and Text Anywhere's row are from reading the code. None was tried in a browser.
+right. Its Paste and Text Anywhere's row were from reading the code. All three were then seen in a browser and fixed (#2159).
 
 ## Worth sharing
 

@@ -8533,8 +8533,8 @@ ${stack}`;
   var settingDefaults = () => tableDefaults(SETTING_ROWS4);
   var readSettings2 = (store2) => readTable(SETTING_ROWS4, store2);
   var changedSettings = (draft, current) => changedRows(SETTING_ROWS4, draft, current).map((row) => row.name);
-  function saveChangedSettings2(store2, draft, current) {
-    const changed = saveChangedTable(store2, SETTING_ROWS4, draft, current).map((row) => row.name);
+  function saveChangedSettings2(store2, draft, current, forced) {
+    const changed = saveChangedTable(store2, SETTING_ROWS4, draft, current, forced).map((row) => row.name);
     changed.forEach((name) => {
       current[name] = draft[name];
     });
@@ -9687,9 +9687,9 @@ ${stack}`;
       steps.penPanel.off ? "" : PANEL_CSS
     ].join("\n"));
   }
-  function saveSettings2(runtime, draft) {
+  function saveSettings2(runtime, draft, forced) {
     const { savedData } = runtime;
-    const changed = saveChangedSettings2(savedData, draft, runtime.inForce);
+    const changed = saveChangedSettings2(savedData, draft, runtime.inForce, forced);
     if (!changed.length) return;
     effectsOf(changed).forEach((effect) => effect(runtime));
     applyStyle(runtime);
@@ -9945,6 +9945,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
     let set = runtime.active;
     let colorsChosen = false;
     let draft = { ...inForce };
+    let restored = /* @__PURE__ */ new Set();
     let box = null;
     const { pages, note: paletteNote } = dialogPalette(runtime);
     const presets = paletteOptions(pages.length);
@@ -9965,6 +9966,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
     };
     const restoreDefaults = () => {
       draft = settingDefaults();
+      restored = new Set(SETTING_NAMES);
       if (!pickPreset(presets[0])) pickPreset(SUDOKUPAD_PRESET);
     };
     box = showSettingsDialog(dialogs, {
@@ -9978,19 +9980,19 @@ ${editor} .${prefix}divider { margin-left: 0; }
       // The largest, two-column dialog: centred in the window instead of over the board.
       centerOverBoard: false,
       off: guard.off,
-      changed: () => colorsChosen || changedSettings(draft, inForce).length > 0,
+      changed: () => colorsChosen || changedSettings(draft, inForce).length > 0 || restored.size > 0,
       snapshot: () => snapshotSave2(runtime),
       feature: steps.settings,
       save: () => {
         if (colorsChosen) saveColors(runtime, set);
-        saveSettings2(runtime, draft);
+        saveSettings2(runtime, draft, restored);
       },
       copyPaste: {
         // A copy with the saved settings off says so, not the defaults as if saved.
         copied: () => steps.saved.runInDialog(() => copiedSettings6(savedData)),
         readers: READERS6,
         apply: (values) => {
-          saveSettings2(runtime, withPasted(SETTING_ROWS4, inForce, values));
+          saveSettings2(runtime, withPasted(SETTING_ROWS4, inForce, values), pastedNames(SETTING_ROWS4, values));
           const pastedSet = COLORS_KEY in values ? readPenColors(values[COLORS_KEY]) : null;
           if (pastedSet) saveColors(runtime, pastedSet);
           draft = withPasted(SETTING_ROWS4, draft, values);
@@ -13150,7 +13152,8 @@ ${editor} .${prefix}divider { margin-left: 0; }
       const looksNow = state.look;
       let draftLooks = Object.fromEntries(LOOKS.map(({ name }) => [name, looksNow[name]]));
       let draftCustom = savedHex(state.look.boxColor) ?? BOX_WHITE;
-      const editedLooks = () => changedRows(LOOKS, draftLooks, state.look);
+      let restored = false;
+      const looksToSave = () => restored ? LOOKS : changedRows(LOOKS, draftLooks, state.look);
       const box = settingsUi.run(() => showSettingsDialog(dialogs, {
         prefix: CLASS_PREFIX7,
         name: SCRIPT_NAME8,
@@ -13160,13 +13163,13 @@ ${editor} .${prefix}divider { margin-left: 0; }
         bodyId: DIALOG_ID8,
         styleId: DIALOG_STYLE_ID6,
         css: DIALOG_CSS7,
-        changed: () => colorsEdited || editedLooks().length > 0,
+        changed: () => colorsEdited || looksToSave().length > 0,
         snapshot: snapshotSave3,
         feature: settingsUi,
         save: () => {
           if (colorsEdited) parts.looks.saveColors(draft);
-          else if (editedLooks().length) parts.looks.keepStartingColors();
-          for (const { name } of editedLooks()) parts.looks.setLook(name, draftLooks[name]);
+          else if (looksToSave().length) parts.looks.keepStartingColors();
+          for (const { name } of looksToSave()) parts.looks.setLook(name, draftLooks[name]);
           parts.panel.showPanelValues();
         },
         copyPaste: {
@@ -13190,6 +13193,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
       if (!box) return;
       const restoreDefaults = () => {
         draftLooks = { ...draftLooks, ...dialogDefaults() };
+        restored = true;
         draft = parts.looks.startingColors(pages);
         colorsEdited = true;
         draw();
