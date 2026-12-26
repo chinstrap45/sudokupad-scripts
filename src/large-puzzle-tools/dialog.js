@@ -1,10 +1,10 @@
 import { showSettingsDialog, snapshotStore } from '../../lib/settings-dialog.js'
-import { tableKeys, changedRows } from '../../lib/settings-table.js'
+import { tableKeys, changedRows, pastedNames } from '../../lib/settings-table.js'
 import { switchRow, rangeRow, choiceRow, rowRules } from '../../lib/dialog-rows.js'
 import { CLASS_PREFIX } from './names.js'
 import { largePuzzleNote } from './first-run.js'
 import { MINIMAP_CORNERS } from './minimap-geometry.js'
-import { SPEED_FIXES, MINIMAP, MINIMAP_CORNER, MINIMAP_SIZE, MINIMAP_SIZE_RANGE, OPTION_ROWS, DEFAULT_OPTIONS, READERS, saveOptions, copiedSettings, pastedOptions, sizeText } from './options.js'
+import { SPEED_FIXES, MINIMAP, MINIMAP_CORNER, MINIMAP_SIZE, MINIMAP_SIZE_RANGE, OPTION_ROWS, DEFAULT_OPTIONS, READERS, saveChangedOptions, copiedSettings, pastedOptions, sizeText } from './options.js'
 
 export const DIALOG_ID = `${CLASS_PREFIX}dialog`
 const DIALOG_STYLE_ID = `${DIALOG_ID}-style`
@@ -33,6 +33,8 @@ export function createDialog ({ guard, script, dialogs, entry, saved, store, set
   })
   return function openDialog () {
     const draft = { ...options() }
+    // The options Restore defaults set, which a Save writes whether changed or not.
+    const restored = new Set()
     const body = showSettingsDialog(dialogs, {
       prefix: CLASS_PREFIX,
       name: script.name,
@@ -42,11 +44,11 @@ export function createDialog ({ guard, script, dialogs, entry, saved, store, set
       bodyId: DIALOG_ID,
       styleId: DIALOG_STYLE_ID,
       css: DIALOG_CSS,
-      changed: () => changedRows(OPTION_ROWS, draft, options()).length > 0,
+      changed: () => changedRows(OPTION_ROWS, draft, options()).length > 0 || restored.size > 0,
       snapshot,
       feature: entry,
       save: () => {
-        saveOptions(store, draft)
+        saveChangedOptions(store, draft, options(), restored)
         applyOptions({ ...draft })
       },
       copyPaste: {
@@ -54,7 +56,7 @@ export function createDialog ({ guard, script, dialogs, entry, saved, store, set
         readers: READERS,
         apply: (values) => {
           const next = pastedOptions(options(), values)
-          saveOptions(store, next)
+          saveChangedOptions(store, next, options(), pastedNames(OPTION_ROWS, values))
           applyOptions(next)
           OPTION_ROWS.filter((row) => row.key in values).forEach((row) => {
             draft[row.name] = next[row.name]
@@ -64,6 +66,7 @@ export function createDialog ({ guard, script, dialogs, entry, saved, store, set
       },
       restore: () => OPTION_ROWS.forEach((row) => {
         draft[row.name] = DEFAULT_OPTIONS[row.name]
+        restored.add(row.name)
         showDraft(row.name)
       })
     })
