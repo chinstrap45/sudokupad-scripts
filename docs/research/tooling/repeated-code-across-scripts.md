@@ -4,7 +4,7 @@ Asked by Chris: "audit for more ways we can simplify duplication across scripts"
 `lib/` holds the shared code, and what is worth sharing?
 
 **Answer: the saved settings and the dialogs that edit them. One settings object and one dialog draft would take out about 170 lines, and
-the copies have already drifted: Pen Tool Extras and Text Anywhere miss a rule the other dialogs follow.** Everything else is small.
+the copies had already drifted: Pen Tool Extras and Text Anywhere missed a rule the other dialogs follow (fixed since, #2159).** Everything else is small.
 In all about 270 lines could go, near 1% of `src/`, so the gain is one place for each rule and not size.
 
 ## How it was looked for
@@ -18,7 +18,9 @@ At `dev` `71b7881b`, over the tracked `.js` files of `src/` and `lib/` without t
 
 Line counts are estimates from reading, not from a change that was tried.
 
-## A rule that has drifted
+## A rule that had drifted
+
+This section is as it was at `71b7881b`. Both scripts follow the rule since #2159.
 
 Restore defaults and Paste should save every setting they set, also one that looks unchanged in this tab, since another tab may have
 saved something else. `saveChangedTable` (`lib/settings-table.js`) takes those as `forced`.
@@ -31,7 +33,7 @@ saved something else. `saveChangedTable` (`lib/settings-table.js`) takes those a
 
 What a player would see: with two tabs open, turn Pen Tool Extras' outline off in one, then Restore defaults and Save in the other. The
 outline stays off at the next load. Pen Tool Extras' Restore defaults was seen by calling its settings module, with UI Tweaks beside it as the one that is
-right. Its Paste and Text Anywhere's row are from reading the code. None was tried in a browser.
+right. Its Paste and Text Anywhere's row were from reading the code. All three were then seen in a browser.
 
 ## Worth sharing
 
@@ -41,7 +43,7 @@ right. Its Paste and Text Anywhere's row are from reading the code. None was tri
    `read`, `save`, `saveChanged`, `defaults`, `readers`, `copied` and `pasted`.
 2. **One draft for a settings dialog** (about 70 lines). `src/large-puzzle-tools/dialog.js`, `src/ui-tweaks/page.js` and `src/adjustable-grid-labels/page.js` each write out the same
    steps: the draft, the names Restore defaults set, `changed`, the snapshot, Save, what a Paste leaves, and Restore. Auto Rules Resizer has most of
-   them. Pen Tool Extras and Text Anywhere would take the settings part and keep their colors, which ends the drift above. A script passes how a
+   them. Pen Tool Extras and Text Anywhere would take the settings part and keep their colors, so the drift above cannot come back. A script passes how a
    row is drawn and what happens after a change. UI Tweaks' Restore skips a disabled switch, so that stays its own choice.
 3. **One `settingsFeature()`, as `welcomeBarFeature` is** (about 60 lines). Each SudokuPad script declares the same `settings` feature: what the dialog needs, and
    closing the dialog when it turns off. Four are the same 13 lines. Pen Tool Extras also refreshes its panel, so the function takes that step.

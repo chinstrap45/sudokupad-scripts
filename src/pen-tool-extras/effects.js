@@ -58,10 +58,11 @@ export function applyStyle (runtime) {
 /**
  * @param {Runtime} runtime
  * @param {Record<string, any>} draft
+ * @param {Set<string>} [forced] settings written whether changed or not
  */
-export function saveSettings (runtime, draft) {
+export function saveSettings (runtime, draft, forced) {
   const { savedData } = runtime
-  const changed = saveChangedSettings(savedData, draft, runtime.inForce)
+  const changed = saveChangedSettings(savedData, draft, runtime.inForce, forced)
   if (!changed.length) return
   effectsOf(changed).forEach((effect) => effect(runtime))
   applyStyle(runtime)

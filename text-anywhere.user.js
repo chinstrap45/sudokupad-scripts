@@ -3522,7 +3522,8 @@ ${stack}`;
       const looksNow = state.look;
       let draftLooks = Object.fromEntries(LOOKS.map(({ name }) => [name, looksNow[name]]));
       let draftCustom = savedHex(state.look.boxColor) ?? BOX_WHITE;
-      const editedLooks = () => changedRows(LOOKS, draftLooks, state.look);
+      let restored = false;
+      const looksToSave = () => restored ? LOOKS : changedRows(LOOKS, draftLooks, state.look);
       const box = settingsUi.run(() => showSettingsDialog(dialogs, {
         prefix: CLASS_PREFIX,
         name: SCRIPT_NAME,
@@ -3532,13 +3533,13 @@ ${stack}`;
         bodyId: DIALOG_ID,
         styleId: DIALOG_STYLE_ID,
         css: DIALOG_CSS,
-        changed: () => colorsEdited || editedLooks().length > 0,
+        changed: () => colorsEdited || looksToSave().length > 0,
         snapshot: snapshotSave,
         feature: settingsUi,
         save: () => {
           if (colorsEdited) parts.looks.saveColors(draft);
-          else if (editedLooks().length) parts.looks.keepStartingColors();
-          for (const { name } of editedLooks()) parts.looks.setLook(name, draftLooks[name]);
+          else if (looksToSave().length) parts.looks.keepStartingColors();
+          for (const { name } of looksToSave()) parts.looks.setLook(name, draftLooks[name]);
           parts.panel.showPanelValues();
         },
         copyPaste: {
@@ -3562,6 +3563,7 @@ ${stack}`;
       if (!box) return;
       const restoreDefaults = () => {
         draftLooks = { ...draftLooks, ...dialogDefaults() };
+        restored = true;
         draft = parts.looks.startingColors(pages);
         colorsEdited = true;
         draw();
