@@ -1907,9 +1907,15 @@ ${selectors.join(", ")} { stroke-width: ${size + weight}px !important; }` : "";
   var HALO_GROUP_SELECTOR = HALO_GROUPS.map((id) => `#svgrenderer #${id}`).join(", ");
   function pictureWork(records) {
     const wasIn = /* @__PURE__ */ new Map();
-    const rootBefore = /* @__PURE__ */ new Map();
+    const attributeBefore = /* @__PURE__ */ new Map();
     for (const { type, target, attributeName, oldValue, addedNodes, removedNodes } of records) {
-      if (type === "attributes" && target === watchedBoard && !rootBefore.has(attributeName)) rootBefore.set(attributeName, oldValue);
+      if (type === "attributes") {
+        let before = attributeBefore.get(target);
+        if (!before && watchedBoard?.contains(target)) attributeBefore.set(target, before = /* @__PURE__ */ new Map());
+        const seen = before?.get(attributeName);
+        if (seen) seen.count++;
+        else before?.set(attributeName, { old: oldValue, count: 1 });
+      }
       for (const node of removedNodes) if (!wasIn.has(node)) wasIn.set(node, true);
       for (const node of addedNodes) if (!wasIn.has(node)) wasIn.set(node, false);
     }
@@ -1919,7 +1925,11 @@ ${selectors.join(", ")} { stroke-width: ${size + weight}px !important; }` : "";
       /** @param {Node} node */
       passingStyle: (node) => node instanceof window.Element && node.matches("style, link") && !node.isConnected && wasIn.get(node) === false,
       /** @param {MutationRecord} record */
-      rootPutBack: ({ type, target, attributeName }) => type === "attributes" && target === watchedBoard && rootBefore.get(attributeName) === watchedBoard?.getAttribute(String(attributeName))
+      putBack: ({ type, target, attributeName }) => {
+        const seen = type === "attributes" && target instanceof window.Element ? attributeBefore.get(target)?.get(attributeName) : void 0;
+        return seen !== void 0 && seen.count > 1 && seen.old === /** @type {Element} */
+        target.getAttribute(String(attributeName));
+      }
     };
   }
   function putCopiesClassesBack(records) {
@@ -1955,9 +1965,9 @@ ${selectors.join(", ")} { stroke-width: ${size + weight}px !important; }` : "";
       if (text) plan.get(id).add(text);
     };
     let styled = false;
-    const { wasThere, passingStyle, rootPutBack } = pictureWork(records);
+    const { wasThere, passingStyle, putBack } = pictureWork(records);
     for (const record of records) {
-      if (rootPutBack(record)) continue;
+      if (putBack(record)) continue;
       const { type, target, addedNodes, removedNodes } = record;
       const element = target instanceof window.Element ? target : target.parentElement;
       if (element?.closest(`#${HALO_LAYER_ID}`)) {

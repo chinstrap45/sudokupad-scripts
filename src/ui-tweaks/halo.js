@@ -334,16 +334,26 @@ const holdsHaloGroup = (node) => node instanceof window.Element && (HALO_GROUPS.
 const HALO_GROUP_IDS = HALO_GROUPS.map((id) => `#${id}`).join(', ')
 const HALO_GROUP_SELECTOR = HALO_GROUPS.map((id) => `#svgrenderer #${id}`).join(', ')
 // SudokuPad draws a picture of the board (its Screenshot, and Large Puzzle Tools' minimap after each pause in play) by adding a style to the board and changing the root's attributes, and puts
-// both back in the same turn. That restyles no text, and holding the looks against the page would make the browser work the whole board's styles out again (#2066).
+// both back in the same turn. That restyles no text, and holding the looks against the page would make the browser work the whole board's styles out again (#2066). The same pass finds an attribute
+// of anything in the board that was taken off and put back (SudokuPad's conflict check does it to every text, #2135), which changes nothing either.
 /** @param {MutationRecord[]} records in the order they happened, those of the board with their old values */
 function pictureWork (records) {
-  // A node or root attribute as it was before the first record that names it.
+  // A node as it was before the first record that names it.
   /** @type {Map<Node, boolean>} */
   const wasIn = new Map()
-  /** @type {Map<string | null, string | null>} */
-  const rootBefore = new Map()
+  // An attribute of the board or of anything in it as it was before the first record that names it, and how many records name it (the board's observer keeps old values; the page's and the roots' do not).
+  // One record alone is a write of the same value, which SudokuPad's own marks rely on to be copied again (#2099); only a change and its undoing, two records or more, is a put-back.
+  /** @type {Map<Node, Map<string | null, { old: string | null, count: number }>>} */
+  const attributeBefore = new Map()
   for (const { type, target, attributeName, oldValue, addedNodes, removedNodes } of records) {
-    if (type === 'attributes' && target === watchedBoard && !rootBefore.has(attributeName)) rootBefore.set(attributeName, oldValue)
+    if (type === 'attributes') {
+      // The board's `contains` is asked once for each element, not for each record.
+      let before = attributeBefore.get(target)
+      if (!before && watchedBoard?.contains(target)) attributeBefore.set(target, before = new Map())
+      const seen = before?.get(attributeName)
+      if (seen) seen.count++
+      else before?.set(attributeName, { old: oldValue, count: 1 })
+    }
     for (const node of removedNodes) if (!wasIn.has(node)) wasIn.set(node, true)
     for (const node of addedNodes) if (!wasIn.has(node)) wasIn.set(node, false)
   }
@@ -353,8 +363,10 @@ function pictureWork (records) {
     /** @param {Node} node */
     passingStyle: (node) => node instanceof window.Element && node.matches('style, link') && !node.isConnected && wasIn.get(node) === false,
     /** @param {MutationRecord} record */
-    rootPutBack: ({ type, target, attributeName }) => type === 'attributes' && target === watchedBoard &&
-      rootBefore.get(attributeName) === watchedBoard?.getAttribute(String(attributeName))
+    putBack: ({ type, target, attributeName }) => {
+      const seen = type === 'attributes' && target instanceof window.Element ? attributeBefore.get(target)?.get(attributeName) : undefined
+      return seen !== undefined && seen.count > 1 && seen.old === /** @type {Element} */ (target).getAttribute(String(attributeName))
+    }
   }
 }
 // SudokuPad's conflict check takes its class off every element of the board that has it, the copies too, and puts it back on the marks alone. A copy that is kept gets its own class again.
@@ -403,9 +415,9 @@ function haloPlanOf (records) {
     if (text) /** @type {Set<Element>} */ (plan.get(id)).add(text)
   }
   let styled = false
-  const { wasThere, passingStyle, rootPutBack } = pictureWork(records)
+  const { wasThere, passingStyle, putBack } = pictureWork(records)
   for (const record of records) {
-    if (rootPutBack(record)) continue
+    if (putBack(record)) continue
     const { type, target, addedNodes, removedNodes } = record
     const element = target instanceof window.Element ? target : target.parentElement
     if (element?.closest(`#${HALO_LAYER_ID}`)) {
