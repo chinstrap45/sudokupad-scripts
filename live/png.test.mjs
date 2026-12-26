@@ -44,6 +44,12 @@ describe('decodePng', () => {
     })
   }
 
+  // The left pixel (0) and the one above (200) lie on either side of the one above and to the left (100): Paeth takes the third, a different branch from each other case.
+  it('reads a Paeth row whose nearest neighbour is the pixel above and to the left', () => {
+    const edge = [[100, 100, 100, 200, 200, 200], [0, 0, 0, 90, 150, 30]]
+    assert.deepEqual([...decodePng(png(edge, 4)).pixels], edge.flat())
+  })
+
   it('refuses what is not a PNG', () => {
     assert.throws(() => decodePng(Buffer.from('nope, not a png')), /not a PNG/)
   })
