@@ -87,9 +87,10 @@ test('a removal marker is dropped by the first newer save, and the notes SudokuP
 test('loading a file writes only the values that change, and a second load of the same file writes nothing', async (t) => {
   const backups = await load()
   t.after(() => reset(backups))
-  const file = entry(200, { notes: { text: '[9]', time: 200 }, record: { title: 'T', setter: 'S' }, difficulty: { level: 3, estimated: false } })
+  const file = entry(200, { notes: { text: '[9]', time: 200 }, changes: { text: '[8]', time: 200 }, record: { title: 'T', setter: 'S' }, difficulty: { level: 3, estimated: false } })
   assert.deepEqual(backups.loadPuzzles([file]), { loaded: 1, total: 1 })
   assert.deepEqual([backups.backupOf('progress_abc')?.time, backups.backupOf(NOTES)?.text, backups.recordOf('abc')?.title, backups.difficultyOf('abc')], [200, '[9]', 'T', { level: 3, estimated: false }])
+  assert.deepEqual(backups.entryOf('abc'), file, 'and Save all writes them all again')
   backups.answerPending('abc')
   writes.length = 0
   backups.loadPuzzles([file])
@@ -221,4 +222,14 @@ test('a pending mark holds the copy against a newer save until it is answered, a
   backups.answerPending('abc')
   backups.copier(new Set())()
   assert.equal(backups.backupOf('progress_abc')?.time, 300)
+})
+
+test('a copy that cannot be read is set aside and left out of the list, and the others stay in it', async (t) => {
+  t.mock.method(console, 'warn', () => {})
+  const backups = await load()
+  t.after(() => reset(backups))
+  gm.set('progress_abc', env({ text: progress(100), time: 100 }))
+  gm.set('progress_bad', env({ text: 7, time: 100 }))
+  assert.deepEqual(backups.allCopies(), [['progress_abc', { text: progress(100), time: 100 }]])
+  assert.deepEqual(gm.get('progress_bad_unreadable'), env({ text: 7, time: 100 }))
 })

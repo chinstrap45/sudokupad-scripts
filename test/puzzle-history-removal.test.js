@@ -96,6 +96,7 @@ test('loading a file offers a copy again whether or not it was dismissed, and wi
   gm.set('progress_abc', { v: 0, data: entry.progress })
   backups.rememberDismissed('progress_abc', 200)
   assert.equal(backups.pendingTime('abc'), undefined)
+  assert.equal(backups.dismissedTime('progress_def'), 0, 'for that puzzle alone')
   backups.loadPuzzles([entry])
   assert.equal(backups.pendingTime('abc'), 200)
   // Dismissed again, then removed and loaded: offered again.
@@ -120,6 +121,7 @@ test('with the storage full, removing one puzzle makes room for another puzzle\'
   backups.copier(new Set())()
   assert.equal(backups.hasRefused(), true)
   backups.removePuzzles([row(100)])
+  assert.ok(gm.has('removed_abc'), 'the marker has the room the removal made')
   backups.copier(new Set())()
   assert.equal(backups.backupOf('progress_def')?.time, 200)
   assert.equal(backups.hasRefused(), false)
