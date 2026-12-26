@@ -465,3 +465,34 @@ Fixed in `src/ui-tweaks/halo.js`: `haloPlanOf` leaves out every attribute record
 **Not traced:** the stall with all nine scripts (1.4 s in the audit, the halo's and other scripts' share).
 
 **Test:** `live/large-puzzle-tools/large-puzzle-tools-minimap.live.mjs` counts `puzzleToSvg` calls: 0 during a zoom and after a pan half a wait later, 1 after the board is still.
+
+## The made-up board in Chrome on Windows (2026-12-26, #2113)
+
+Question: how slow is a nearly finished large board now, and what did the speed fixes of 2026-12-25 and 2026-12-26 gain? Verdict: with Large Puzzle Tools alone it opens in 2 s against 317 with no scripts, and a mark, a digit and an undo take
+a fifth to a half of the time. With all scripts a move takes about 180 ms, against about 1,090 before the fixes, and is still about twice as slow as with no scripts.
+
+The made-up board: 5,103 cells, 3,402 marked, 2,552 digits. Chrome 159, 15:03 to 15:38 UTC, by `docs/agents/large-puzzle-timing.md`. The first three sets are one run of two rounds, first / second; the last two columns are a run each,
+taken straight after it on the same machine. The scripts are those of `94d9339e` (dev at `a7ca4dc1`), and before the fixes those of `41acf4db`, both built.
+
+| Step | No scripts | Only Large Puzzle Tools | All | All but Large Puzzle Tools, one round | All, before the speed fixes, one round |
+| --- | --- | --- | --- | --- | --- |
+| opening, s | 322.3 / 312.7 | 1.8 / 1.9 | 12.6 / 6.7 | 327.3 | 18.8 |
+| select, whole board, ms | 31 / 37 | 25 / 27 | 189 / 182 | 351 | 1129 |
+| drag, whole board, ms | 5 / 4 | 5 / 6 | 141 / 139 | 308 | 985 |
+| mark, whole board, ms | 93 / 103 | 21 / 22 | 179 / 179 | 422 | 1059 |
+| digit, whole board, ms | 96 / 109 | 29 / 25 | 190 / 175 | 428 | 1087 |
+| undo, whole board, ms | 69 / 79 | 36 / 32 | 174 / 172 | 464 | 1088 |
+| select, zoomed in, ms | 34 / 40 | 28 / 26 | 202 / 182 | 341 | 1114 |
+| drag, zoomed in, ms | 15 / 17 | 11 / 10 | 140 / 138 | 295 | 1034 |
+| mark, zoomed in, ms | 90 / 107 | 18 / 19 | 264 / 269 | 416 | 1134 |
+| digit, zoomed in, ms | 87 / 118 | 25 / 25 | 279 / 304 | 460 | 1104 |
+| undo, zoomed in, ms | 68 / 78 | 29 / 30 | 175 / 163 | 428 | 1150 |
+| zoom in, a notch, ms | 9 / 8 | 8 / 7 | 26 / 23 | 36 | 42 |
+| zoom in, the slowest notch, ms | 24 / 12 | 9 / 8 | 188 / 163 | 113 | 3524 |
+| pan, ms | 5 / 4 | 4 / 3 | 8 / 6 | 6 | 7 |
+| zoom out, a notch, ms | 7 / 8 | 7 / 8 | 29 / 36 | 30 | 26 |
+
+- **No step failed and no page reported an error.** Other sessions worked in WSL during the runs (load 3 to 7 on 32 cores); Windows was under 20% just before and after them, the runs' own Chrome closing aside.
+- **The two openings with all scripts differ** (12.6 and 6.7 s). Cause not looked for, so read it as "about 10 s".
+- **The last two columns have one round**, so only their large differences count.
+- **Not timed:** the half solved board, and a real puzzle with these scripts.

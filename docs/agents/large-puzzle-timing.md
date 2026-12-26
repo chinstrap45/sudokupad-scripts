@@ -11,8 +11,8 @@ does not answer that: how the browser draws is most of the cost, and it differs.
 - **A quiet machine**: no hunt, live suite or build in WSL or Windows until it ends. Note anything that ran anyway, with its times.
 - **The checkout under test, built** (`npm run build`): the run reads its root `*.user.js` files.
 
-**How long**: on about 5,000 cells the whole run can take two hours. One round of one set takes 1 to 8 minutes; opening a nearly finished board with no scripts is about 6 of them. A set still going after 45 minutes is
-given up and listed as failed. For an answer about one change, narrow it: `--stage nearly-finished --skip all-but-large-puzzle-tools` is about half an hour.
+**How long**: nearly finished, one round of a set took this long on the made-up board (2026-12-26): no scripts and all but Large Puzzle Tools about 7 to 8 minutes each, most of it opening; Large Puzzle Tools alone half a minute; all, a minute and a half.
+So `--stage nearly-finished` is about 35 minutes, and 17 with `--skip all-but-large-puzzle-tools`. The half solved board was not timed there. A set still going after 45 minutes is given up and listed as failed.
 
 ## Run
 
