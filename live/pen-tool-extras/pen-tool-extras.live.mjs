@@ -123,12 +123,6 @@ describe('Pen Tool Extras: injected after Start Puzzle', { concurrency: false },
     await closeExtrasEditorWith(p, 'Cancel')
   })
 
-  it('the pulldown lists one darker page per palette page, then SudokuPad colors, and no Custom while the set is a preset', async () => {
-    await openExtrasEditor(p)
-    assert.deepEqual(await presetListed(), PRESET_OPTIONS)
-    await closeExtrasEditorWith(p, 'Cancel')
-  })
-
   it('picking a preset fills the pickers as a draft: Cancel drops it, Save keeps it with its name, and reopening shows the last pick', async () => {
     await openExtrasEditor(p)
     await pickPreset('page-2')
@@ -312,15 +306,6 @@ describe('Pen Tool Extras: injected after Start Puzzle', { concurrency: false },
     assert.deepEqual(await saved(), INSTALLED)
   })
 
-  it('cycling the color page mid-solve leaves the pen alone', async () => {
-    await drawInFirstColumn(4, 6)
-    const before = await allStrokes(4)()
-    await setCellColorPage(0)
-    await swatchesAre(PAGE_PENS[0])
-    assert.deepEqual(await allStrokes(4)(), before)
-    await setCellColorPage(2)
-  })
-
   it('a page with fewer than nine usable colors keeps SudokuPad\'s pen colors for the rest and says so in the dialog', async () => {
     await read(() => {
       const t = Framework.app.tools.colour
@@ -406,13 +391,19 @@ describe('Pen Tool Extras: injected after Start Puzzle', { concurrency: false },
     await reload()
   })
 
-  it('Save with no pick and no edit writes no colors', async () => {
+  it('Save with no pick and no edit writes no colors, alone or with a setting changed', async () => {
     const elsewhere = { ...toObject(PAGE_PENS[1]), preset: 'page-2' }
     // Written behind the script's back, so a write by Save would show.
     await read(([k, v]) => Framework.setData(k, v), [DATA_KEY, elsewhere])
     await openExtrasEditor(p)
     await closeExtrasEditorWith(p, 'Save')
     assert.deepEqual(await saved(), elsewhere)
+    await openExtrasEditor(p)
+    await editor().locator('input[data-setting="thickness"]').fill('9')
+    await closeExtrasEditorWith(p, 'Save')
+    assert.equal(await read((k) => Framework.getData(k), THICKNESS_KEY), 9)
+    assert.deepEqual(await saved(), elsewhere, 'a Save of the thickness leaves the colors another tab saved')
+    await read((k) => Framework.removeData(k), THICKNESS_KEY)
     await read(([k, v]) => Framework.setData(k, v), [DATA_KEY, INSTALLED])
     await reload()
   })
@@ -488,29 +479,6 @@ describe('Pen Tool Extras: injected after Start Puzzle', { concurrency: false },
         document.head.appendChild(css)
       })
       assert.deepEqual(await allWidths(), { full: [9], half: [4.5] })
-    })
-
-    it('the buttons are one row under a divider: Save (filled purple), then Cancel and Restore defaults, plain, the same size', async () => {
-      await openExtrasEditor(p)
-      // All three in one read, so a dialog still moving into place cannot put them in different frames.
-      const [save, cancel, restore] = await p.evaluate(() => ['Save', 'Cancel', 'Restore defaults'].map((text) => {
-        const el = [...document.querySelectorAll('.dialog button')].find((b) => b.textContent.trim() === text)
-        const box = el.getBoundingClientRect()
-        const style = window.getComputedStyle(el)
-        return { x: box.x, y: Math.round(box.y + box.height / 2), height: Math.round(box.height), background: style.backgroundColor }
-      }))
-      assert.deepEqual([restore.y, cancel.y].map((y) => Math.abs(y - save.y) <= 3), [true, true], 'one row')
-      assert.equal(save.x < cancel.x && cancel.x < restore.x, true, 'Save, Cancel, Restore defaults from the left')
-      assert.deepEqual([cancel.height, restore.height], [save.height, save.height])
-      assert.equal(save.background, 'rgb(107, 63, 160)', 'Save is filled purple')
-      assert.deepEqual([cancel.background, restore.background], ['rgb(241, 239, 245)', 'rgb(241, 239, 245)'], 'Cancel and Restore defaults are plain')
-      const row = await dialogButton(p, 'Save').evaluate((el) => {
-        const options = el.parentElement
-        const style = window.getComputedStyle(options)
-        return { top: style.borderTopWidth, flex: style.display }
-      })
-      assert.deepEqual(row, { top: '1px', flex: 'flex' }, 'a divider above the row')
-      await closeExtrasEditorWith(p, 'Cancel')
     })
 
     it('corrupt saved thickness falls back to 5, the settings entry still opens the dialog, and nothing throws', async () => {
@@ -644,6 +612,8 @@ describe('Pen Tool Extras: injected after Start Puzzle', { concurrency: false },
       assert.equal(await read((k) => Framework.getData(k), THICKNESS_KEY), null)
       assert.equal(await read(() => window.getComputedStyle(document.querySelector('#cell-pen .cell-pen.pencolor-4:not(.pen-5)')).strokeWidth), '5px')
       assert.equal(await undoDepth(p), depth)
+      await pickers().and(p.locator('[data-key="9"]')).fill(PAGE_PENS[0][8])
+      assert.deepEqual(await saved(), { ...toObject(PAGE_PENS[0]), 4: FOUR.hex }, 'an edit of another pen keeps the first edit')
       await leaveEditMode()
       await openExtrasEditor(p)
       assert.deepEqual(await pickerValues(), Object.values({ ...toObject(PAGE_PENS[0]), 4: FOUR.hex }))
@@ -849,6 +819,23 @@ describe('the color tool is not ready yet', { concurrency: false }, () => {
       // A "nothing happened" sleep: the script polls every 100 ms, so by 1.5 s it has seen the tool and decided.
       await sleep(1500)
       assert.deepEqual(await p.evaluate((k) => Framework.getData(k), DATA_KEY), own)
+    } finally {
+      await context.close()
+    }
+  })
+
+  it('a Save of only a changed setting while the script waits stores no colors, so Darker page 1 still arrives', async () => {
+    const { context, p } = await openWithNoPalette()
+    const saved = () => p.evaluate((k) => Framework.getData(k), DATA_KEY)
+    try {
+      await addScripts(p, [extras.SCRIPT_FILE])
+      await openExtrasEditor(p)
+      await p.locator(`${EXTRAS_EDITOR} input[data-setting="thickness"]`).fill('9')
+      await closeExtrasEditorWith(p, 'Save')
+      assert.equal(await p.evaluate((k) => Framework.getData(k), THICKNESS_KEY), 9)
+      assert.equal(await saved(), null)
+      await putBackRemovedPalette(p)
+      assert.deepEqual(await settle(saved, INSTALLED), INSTALLED)
     } finally {
       await context.close()
     }

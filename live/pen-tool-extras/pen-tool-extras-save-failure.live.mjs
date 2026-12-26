@@ -14,15 +14,17 @@ const browser = useBrowser()
 describe('Pen Tool Extras\' Save is all-or-nothing', { concurrency: false }, () => {
   let context, p
   before(async () => {
-    ;({ context, p } = await extras.open(browser(), { penTool: false }))
+    ;({ context, p } = await extras.open(browser()))
   })
   after(async () => { await context.close() })
 
   const stored = (key) => savedValue(p, key)
+  const panelThickness = () => p.locator('#pen-tool-extras-thickness').inputValue()
 
   it('a Save whose settings step throws leaves the stored pen colors and thickness as they were, and says Not saved', async () => {
     const colorsBefore = await stored(COLORS_KEY)
     const thicknessBefore = await stored(THICKNESS_KEY)
+    const panelBefore = await panelThickness()
     const styleBefore = await p.locator(extras.STYLE).evaluate((el) => el.textContent)
     // The style is written once for the colors and once after the settings; the second write throws.
     await p.evaluate((selector) => {
@@ -50,6 +52,7 @@ describe('Pen Tool Extras\' Save is all-or-nothing', { concurrency: false }, () 
     assert.deepEqual(await stored(COLORS_KEY), colorsBefore)
     assert.equal(await stored(THICKNESS_KEY), thicknessBefore)
     assert.equal(await p.locator(extras.STYLE).evaluate((el) => el.textContent), styleBefore, 'the page draws with the colors and thickness in force before Save')
+    assert.equal(await panelThickness(), panelBefore, 'the panel\'s slider goes back too')
     await closeExtrasEditorWith(p, 'Cancel')
   })
 })

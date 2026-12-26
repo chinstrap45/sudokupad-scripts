@@ -86,6 +86,17 @@ describe('a drag from a line takes its pen', { concurrency: false }, () => {
     })
   }
 
+  it('the box unticked after a drag from a line: the next drag draws in the selected pen', async () => {
+    await setBox(true)
+    const line = await lineThenPenOne(1, 3)
+    await drag(p, [[2.5, 3.5], [4.5, 3.5]])
+    const both = await penEntries(p)
+    assert.deepEqual(pens(both.filter((entry) => !line.includes(entry))), ['3'])
+    await setBox(false)
+    await drag(p, [[6.5, 2.5], [6.5, 4.5]])
+    assert.deepEqual(pens(await added(both)), ['1'])
+  })
+
   it('a drag along the pressed line erases it, in one undo step', async () => {
     await setBox(true)
     const line = await lineThenPenOne(1, 3)

@@ -1,8 +1,9 @@
 // A touch screen stays untested.
+/* global Framework */
 import { after, afterEach, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import * as extras from './pen-tool-extras-fixtures.mjs'
-import { STATUS } from '../settings.mjs'
+import { paste, savedValue, STATUS } from '../settings.mjs'
 import { useBrowser } from '../session.mjs'
 import { closeExtrasEditorWith, EXTRAS_EDITOR, openExtrasEditor } from '../scripts.mjs'
 
@@ -335,5 +336,56 @@ describe('the settings dialog layout', { concurrency: false }, () => {
 
   it('no uncaught page errors', () => {
     assert.deepEqual(errors, [])
+  })
+})
+
+describe('Paste settings holds some of the settings', { concurrency: false }, () => {
+  let context, p, errors, editor
+  const slider = (name) => editor().locator(`input[data-setting="${name}"]`)
+  const swatch = (key) => editor().locator(`input[data-role="swatch"][data-key="${key}"]`)
+
+  before(async () => {
+    ;({ context, p, errors } = await extras.open(browser(), { contextOptions: { permissions: ['clipboard-read', 'clipboard-write'] }, penTool: false }))
+    ;({ editor } = extras.tools(p))
+  })
+  after(async () => { await context.close() })
+
+  it('the others keep what is saved and what is unsaved in the dialog, and pasted colors are saved and shown', async () => {
+    await openExtrasEditor(p)
+    await slider('thickness').fill('9')
+    await closeExtrasEditorWith(p, 'Save')
+    await openExtrasEditor(p)
+    await slider('opacity').fill('40')
+    await swatch(4).fill('#123456')
+    assert.equal(await paste(p, JSON.stringify({ PenColor_dash: 6 })), 'Pasted 1 setting.')
+    assert.deepEqual([await savedValue(p, 'PenColor_dash'), await savedValue(p, 'PenColor_thickness')], [6, 9], 'the saved thickness stays')
+    assert.deepEqual([await slider('dash').inputValue(), await slider('opacity').inputValue(), await swatch(4).inputValue()], ['6', '40', '#123456'], 'the unsaved edits stay')
+    await closeExtrasEditorWith(p, 'Save')
+    assert.deepEqual([await savedValue(p, 'PenColor_opacity'), (await savedValue(p, 'PenColor_colors'))[4]], [40, '#123456'], 'Save then keeps the edits')
+    await openExtrasEditor(p)
+    const colors = Object.fromEntries([1, 2, 3, 4, 5, 6, 7, 8, 9].map((key) => [key, `#0${key}0${key}0${key}`]))
+    assert.equal(await paste(p, JSON.stringify({ PenColor_colors: colors })), 'Pasted 1 setting.')
+    assert.deepEqual(await savedValue(p, 'PenColor_colors'), colors)
+    assert.equal(await swatch(4).inputValue(), '#040404')
+    await closeExtrasEditorWith(p, 'Cancel')
+    assert.deepEqual(errors, [])
+  })
+})
+
+describe('a feature that goes off while the dialog is open', { concurrency: false }, () => {
+  let context, p
+  before(async () => {
+    ;({ context, p } = await extras.open(browser(), { penTool: false, expectedSkips: [/^pen-tool-extras: colors skipped because SudokuPad changed: /] }))
+  })
+  after(async () => { await context.close() })
+
+  it('is named in the dialog\'s note at once', async () => {
+    await openExtrasEditor(p)
+    const note = p.locator('.dialog .pen-tool-extras-off-note')
+    assert.equal(await note.textContent(), '')
+    await p.evaluate(() => { Framework.app.tools.colour.palette.pages[1] = undefined })
+    await p.locator(`${EXTRAS_EDITOR} select[data-role="color-choice"]`).selectOption('page-2')
+    assert.equal(await note.textContent(), 'Off because SudokuPad changed: colors')
+    await closeExtrasEditorWith(p, 'Cancel')
   })
 })
