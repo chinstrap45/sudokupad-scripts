@@ -412,7 +412,7 @@ what it finds, on GitHub Actions in its own workflow (`.github/workflows/fuzz.ym
 up the watch and the two keep separate concurrency groups.
 
 - **The smoke test runs first** (#2017). `npm run test:fuzz:smoke` (§ The fuzz run) runs before the fuzz, on every run, a skipped night included, so a broken harness shows within a day.
-  A red smoke files one `bug` and `needs-info` issue, "Fuzz smoke fails: the fuzz harness is broken", once while it is open, and the fuzz runs anyway. The job's time limit covers both.
+  A red smoke files one `bug` and `needs-info` issue, "Fuzz smoke run failed", once while it is open, and the fuzz runs anyway. The job's time limit covers both.
   No pull request runs either (a pull request's `test` check has the harness's unit tests on a fake page). SudokuPad is recorded fresh on every run (#1114), as the watch's is: a runner starts with no recording
   (`live/cache.mjs` records one, § The recording), and nothing is kept between runs.
 - **A night with nothing changed is skipped** (#1750). A scheduled run first reads the commit of the last run of `fuzz.yml` that ended
