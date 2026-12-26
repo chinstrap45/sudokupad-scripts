@@ -71,6 +71,9 @@ once for each kind of mark (its tag, class, count and value, `kindOf`) and again
 and SudokuPad's marks come back, when Speed fixes goes off or the feature fails. UI Tweaks' halo of the marks is drawn in the tiles, under the marks. The board's SVG then lacks that halo, so `PuzzleTools.injectSvgStyles`, which `puzzleToSvg` calls right before it serializes the board, is wrapped to put it in for that
 turn alone: every picture made from the board (Screenshot, Puzzle History, the minimap, a puzzle pack's thumbnails) holds it. Under Dark Page the board has an opaque background, so the browser smooths the text of SudokuPad's marks with colored fringes and the tiles' text in grey; nothing else differs.
 
+**What they gain**, on a nearly finished board of 5,103 cells with the whole board in the window, SudokuPad alone against this script alone (Chrome on Windows, 2026-12-26): it opens in about 317 s against 2, a mark takes 100 against 20 ms, a digit 100 against 25, an undo 75 against 35. Zoomed in the gain is the same.
+Dragging over cells gains nothing. On a real board of 2,500 cells the day before, the gain was smaller, and zoomed in a mark or digit was no faster (`docs/research/large-puzzle-speed.md` § The nine scripts in Chrome on Windows). The table on `site/large-puzzle-tools.html` has the figures of 2026-12-26.
+
 The switch is **Speed fixes**, key `LargePuzzleTools_speedFixes`, on at first. It is one switch for all of these fixes. A script that loads after the progress did cannot skip anything for that load; it skips from the next one on (a restart, a reload).
 
 ## The dialog

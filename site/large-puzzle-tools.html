@@ -61,6 +61,22 @@
     <li><strong>A board that stays put</strong> <p>A right-button drag moves the board only while you are zoomed in, and zooming back out centers it.</p></li>
   </ul>
 
+  <h2>How long things take</h2>
+  <p>How long you wait for each on a nearly finished board of about 5,000 cells. 1,000 ms is one second.</p>
+  <table class="timings">
+    <thead>
+      <tr><td></td><th scope="col">SudokuPad alone</th><th scope="col">With Large Puzzle Tools</th></tr>
+    </thead>
+    <tbody>
+      <tr><th scope="row">Opening a saved puzzle</th><td>over 5 minutes</td><td>about 2 seconds</td></tr>
+      <tr><th scope="row">A mark</th><td>100 ms</td><td>20 ms</td></tr>
+      <tr><th scope="row">A digit</th><td>100 ms</td><td>25 ms</td></tr>
+      <tr><th scope="row">Undo</th><td>75 ms</td><td>35 ms</td></tr>
+      <tr><th scope="row">Dragging over a cell</th><td>5 ms</td><td>5 ms</td></tr>
+    </tbody>
+  </table>
+  <p class="timings-note">Timed on December 26, 2026 in Chrome on a desktop computer, with the whole board in the window and no other script on: the middle of two rounds.</p>
+
   <p>More detail: <a href="https://github.com/chinstrap45/sudokupad-scripts/blob/main/docs/large-puzzle-tools.md">the full reference</a>.</p>
   <footer><a href="https://github.com/chinstrap45/sudokupad-scripts">Source on GitHub</a> &middot; <a href="changelog.html">Changelog</a><br>Questions, bugs or suggestions? Message me on Discord: <a href="https://discord.com/users/184770560356646923">@ChinStrap</a></footer>
   </main>

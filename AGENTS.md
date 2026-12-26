@@ -25,6 +25,9 @@ one file (the **A script built from `src/`** bullet), and shared code lives in `
 - **The timing script** (`live/time.mjs`, `perf-baseline.json`): `node live/time.mjs` times the five ruled steps (six metrics)
   against the recorded SudokuPad; the performance audit runs it, and no workflow does. Before you change a step or its baseline:
   read `live/README.md` § The timing script.
+- **The large puzzle timing** (`live/large-puzzle-timing/run.mjs`): times opening, marks, digits, undo, dragging and zooming on a board of about 5,000 cells
+  in Chrome on Chris's screen, with and without the scripts. Before a promotion that touches a script's drawing or Large Puzzle Tools, and before you say how fast or
+  slow a large puzzle is: read `docs/agents/large-puzzle-timing.md`; every such claim comes from it.
 - **Logic Masters Puzzle Preview** and **Logic Masters List Tools** run on logic-masters.de, not SudokuPad, and **Puzzle History**
   also reads a puzzle page there. Before you change `logic-masters-*.user.js` or `src/puzzle-history/logic-masters.js`, or query
   logic-masters.de: read `docs/agents/logic-masters.md` (no test requests the site).
@@ -65,7 +68,7 @@ one file (the **A script built from `src/`** bullet), and shared code lives in `
   stroke, and the notes shown are read off the stack; the script wraps no Undo (`docs/adr/0010-text-anywhere-notes-follow-undo-through-undo-marks.md`).
 - **SudokuPad's own dark mode** is not supported, in any script (Chris, 2026-11-06): `.out-of-scope/sudokupad-dark-mode.md`. A
   dark page means Dark Page.
-- **A SudokuPad page is opened through the harness** (`npm run look`, or the `live/` helpers), never a hand-rolled Playwright page, because the harness is what turns the peeking mascot off (Chris, 2026-11-28; `live/README.md` § Peeking Sven). The scripts under `docs/research/` are left as they are.
+- **A SudokuPad page is opened through the harness** (`npm run look`, or the `live/` helpers), never a hand-rolled Playwright page, because the harness is what turns the peeking mascot off (Chris, 2026-11-28; `live/README.md` § Peeking Sven). The scripts under `docs/research/` are left as they are, and the large puzzle timing opens a Chrome of its own on Windows, where the harness cannot reach, with the mascot off.
 - **A visual check uses the picture options** (Chris, 2026-11-28), so two looks at the same thing compare: before you take a picture, read `live/README.md` § The picture options, and take it with `npm run look` or `pictureOf`.
 - **SudokuPad's own code is never published** (Chris, 2026-11-29): no artifact, upload, commit or page of this repo holds a file sudokupad.app served (its scripts, styles or the recording). A Playwright trace of a page served by `route.fulfill` holds every served body (#1318), so a trace is uploaded only once that is stripped.
 - **Nothing is reported to SudokuPad** (Chris, 2026-12-23): no bug report, message or issue goes to SudokuPad's author or site. A bug in SudokuPad's own code is worked around here and noted in a comment (#1914).

@@ -539,6 +539,8 @@ No workflow runs it (the nightly's timing step was deleted, #2119: its 9x9 board
 compared its figures); the `performance` audit runs it. It is no gate and files no issue, and a run that fails (a page error, a board
 that is not full) exits 1. The PR seam never runs it: it needs a live page and a quiet box.
 
+This script times an ordinary board, headless. How fast a very large puzzle is comes from `live/large-puzzle-timing/run.mjs`, a visible Chrome on Windows: `docs/agents/large-puzzle-timing.md`.
+
 ## The Tampermonkey test
 
 `npm run test:tampermonkey` (`live/tampermonkey/install.tampermonkey.mjs`) installs every published script (`publishedScriptFiles()` of

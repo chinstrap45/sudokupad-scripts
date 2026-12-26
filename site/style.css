@@ -108,6 +108,14 @@ main > footer { margin-top: 2.5rem; padding-top: 1rem; border-top: 1px solid var
 .details .figure img { display: block; max-width: 100%; height: auto; }
 .details .notes li { margin-bottom: .45rem; }
 .details .notes { padding-left: 1.4rem; }
+/* Wide or narrow it fits the text's width: the figures wrap before the page scrolls sideways. */
+.details .timings { width: 100%; max-width: 44rem; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.details .timings :is(th, td) { padding: .4rem .7rem; text-align: left; vertical-align: top; border-bottom: 1px solid var(--frame-edge); }
+.details .timings thead th { font-family: Fredoka, sans-serif; font-weight: 600; color: var(--accent); border-bottom: 2px solid var(--lavender); }
+.details .timings thead td { border-bottom: 2px solid var(--lavender); }
+.details .timings [scope="row"] { font-weight: 400; }
+.details .timings-note { margin-top: .6rem; font-size: .95rem; color: var(--soft); }
+@media (max-width: 30rem) { .details .timings { font-size: .95rem; } .details .timings :is(th, td) { padding-inline: .3rem; } }
 .actions { display: flex; align-items: center; gap: 1.25rem; flex-wrap: wrap; }
 .actions .trouble { font-size: .85rem; color: #555; }
 .details h3 { margin: 1.1rem 0 0; }

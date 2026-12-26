@@ -18,3 +18,6 @@ made by `build-site.js` from `dev`'s full history (`docs/agents/site.md`).
 
 **The player trial, before the walk-through** (Chris, 2026-12-24): run `docs/agents/player-trial.md` on each script whose behavior this promotion changes,
 and show Chris the confirmed problems with what the promotion ships. Chris decides whether one holds the promotion.
+
+**The large puzzle timing, before the walk-through**, when the promotion touches a script's drawing or Large Puzzle Tools: `docs/agents/large-puzzle-timing.md`.
+It takes over Chris's screen, so ask for it early.
