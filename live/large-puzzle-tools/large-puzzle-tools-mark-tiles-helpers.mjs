@@ -195,8 +195,7 @@ export const SAME_PIXELS = 40
 // UI Tweaks' halo is drawn in the tiles, under the marks (#2003): the page looks as it does with UI Tweaks alone (Speed fixes off), at each halo size and strength limit.
 export const UI_TWEAKS_HALO = `${UI_TWEAKS_DIALOG} input[data-option="markHalo"]`
 export const HALO_STEPS = [
-  ...STEPS.slice(0, 6),
-  STEPS[6],
+  ...STEPS.slice(0, 7),
   ['a changed halo setting', async (p) => {
     await openScriptDialog(p, 'UI Tweaks', UI_TWEAKS_DIALOG)
     try {
