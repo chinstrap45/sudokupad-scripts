@@ -11,7 +11,7 @@ import { PUZZLE_HISTORY_DIALOG, UI_TWEAKS_DIALOG } from '../scripts.mjs'
 import { addScripts, GM_PREFIX, installAtIdle, openFresh, openWith, reloadWith, scriptSource, useBrowser } from '../session.mjs'
 import { actButton, closeDialogWith, openScriptDialog } from '../settings.mjs'
 import { setInputValue } from '../input.mjs'
-import { settle, SETTLE_MS, stable } from '../settle.mjs'
+import { settle, SETTLE_MS } from '../settle.mjs'
 import { closeRouted } from '../cache.mjs'
 import { decode } from '../pixels.mjs'
 import { assertNoBar, WELCOME_BAR } from '../welcome-bar.mjs'
@@ -86,6 +86,11 @@ const rowTexts = (p) => p.locator(ROWS).evaluateAll((links) => links.map((link) 
     return node ? node.getAttribute('aria-label') ?? node.textContent : null
   })))
 const titlesOf = async (p) => (await rowTexts(p)).map(([title]) => title)
+// The rows the list shows without a scroll, by their place in it.
+const rowsOnScreen = (p) => p.locator(ROWS).evaluateAll((links) => {
+  const box = links[0].closest('ul').getBoundingClientRect()
+  return links.map((link, i) => ({ i, box: link.getBoundingClientRect() })).filter((row) => row.box.top < box.bottom - 1 && row.box.bottom > box.top + 1).map((row) => row.i)
+})
 const statesOf = async (p) => (await rowTexts(p)).map(([, , state]) => state)
 const TAB = `${PUZZLE_HISTORY_DIALOG} .puzzle-history-tab`
 const tab = (p, name) => p.locator(TAB).filter({ hasText: new RegExp(`^${name}\\d`) })
@@ -416,14 +421,10 @@ describe('Puzzle History', { concurrency: 3 }, () => {
     // A "nothing happened" window: opening the list asks for nothing.
     await p.waitForTimeout(500)
     assert.deepEqual(asked, [])
-    const onScreen = await p.locator(ROWS).evaluateAll((links) => {
-      const box = links[0].closest('ul').getBoundingClientRect()
-      return links.map((link, i) => ({ i, box: link.getBoundingClientRect() })).filter((row) => row.box.top < box.bottom - 1 && row.box.bottom > box.top + 1).map((row) => row.i)
-    })
-    const due = onScreen.filter((i) => i > 0).map((i) => `short${i - 1}`)
+    const due = (await rowsOnScreen(p)).filter((i) => i > 0).map((i) => `short${i - 1}`)
     assert.ok(due.length >= 3 && due.length < shortids.length, `some rows are off screen: ${due}`)
     await find.click()
-    assert.deepEqual(await settle(() => asked.length, due.length), due.length)
+    assert.deepEqual(await settle(() => asked.length, due.length, SETTLE_MS, Infinity), due.length)
     // A "nothing happened" window: no row off screen is asked.
     await p.waitForTimeout(500)
     assert.deepEqual(asked, due)
@@ -439,16 +440,20 @@ describe('Puzzle History', { concurrency: 3 }, () => {
     await p.locator('.dialog').waitFor({ state: 'detached' })
     await openDialog(p)
     asked.length = 0
+    // A press is over once each row on screen has its title. Row 2, `short1`, never gets one.
+    const unnamedOnScreen = async () => {
+      const titles = await titlesOf(p)
+      return (await rowsOnScreen(p)).filter((i) => i !== 2 && titles[i] === 'Unknown puzzle')
+    }
     await find.click()
-    assert.deepEqual(await settle(() => asked.join(), 'short2'), 'short2')
+    assert.deepEqual(await settle(unnamedOnScreen, [], SETTLE_MS, Infinity), [])
+    assert.deepEqual(asked, ['short2'])
     for (let i = 0; i < 4 && await find.isVisible(); i++) {
-      const before = asked.length
       await find.click()
-      await settle(() => asked.length > before, true)
-      await stable(() => [asked.length, open1])
+      assert.deepEqual(await settle(unnamedOnScreen, [], SETTLE_MS, Infinity), [])
     }
     const expected = ['short2', ...shortids.filter((shortid) => !due.includes(shortid))]
-    assert.deepEqual(await settle(() => asked.join(), expected.join()), expected.join())
+    assert.deepEqual(asked, expected)
     assert.equal(await settle(() => find.isVisible(), false), false)
   }))
 
@@ -578,17 +583,13 @@ describe('Puzzle History', { concurrency: 3 }, () => {
     await openDialog(p)
     const find = p.locator('.dialog button', { hasText: 'Find missing titles' })
     await find.waitFor()
-    const rowsOnScreen = () => p.locator(ROWS).evaluateAll((links) => {
-      const box = links[0].closest('ul').getBoundingClientRect()
-      return links.map((link, i) => ({ i, box: link.getBoundingClientRect() })).filter((row) => row.box.top < box.bottom - 1 && row.box.bottom > box.top + 1).map((row) => row.i)
-    })
-    const due = (await rowsOnScreen()).filter((i) => i > 0).map((i) => `miss${i - 1}`)
+    const due = (await rowsOnScreen(p)).filter((i) => i > 0).map((i) => `miss${i - 1}`)
     assert.ok(due.length >= 3 && due.length < shortids.length, `some rows are off screen: ${due}`)
     const texts = async () => (await rowTexts(p)).slice(1).map(([title, setter]) => [title, setter])
     // A press is over once each row on screen says so. On a slow machine its requests can lie further apart than any quiet time.
     const unsaidOnScreen = async () => {
       const said = await rowTexts(p)
-      return (await rowsOnScreen()).filter((i) => i > 0 && !said[i][1]?.includes(NOT_FOUND_NOTE))
+      return (await rowsOnScreen(p)).filter((i) => i > 0 && !said[i][1]?.includes(NOT_FOUND_NOTE))
     }
     let presses = 0
     for (; presses < 10 && await find.isVisible(); presses++) {
