@@ -141,6 +141,15 @@ test('every dev page carries noindex and links the dev copies', (t) => {
   assert.ok(read('dev/one.html').includes('href="one.user.js"'), 'the install link is not the dev copy beside the page')
 })
 
+test("a dev page's reference link goes to blob/dev, and the prod page keeps blob/main (#2122)", (t) => {
+  const BLOB = 'https://github.com/chinstrap45/sudokupad-scripts/blob/'
+  const body = (branch) => `  <p><a href="${BLOB}${branch}/docs/one.md">the full reference</a></p>\n`
+  const read = build(t, checkout(t, 'prod', { 'site/one.html': page('one', body('main')) }), checkout(t, 'dev', { 'site/one.html': page('one', body('main')) }))
+  assert.ok(read('one.html').includes(`${BLOB}main/docs/one.md`), 'prod lost its blob/main link')
+  assert.ok(!read('dev/one.html').includes('blob/main/'), 'the dev page still links blob/main')
+  assert.ok(read('dev/one.html').includes(`${BLOB}dev/docs/one.md`))
+})
+
 test('each site serves the pictures its own pages name, from its own checkout, under img/<blob hash>-<file name> (#1683)', (t) => {
   const out = buildOut(t, checkout(t, 'prod'), checkout(t, 'dev'))
   for (const [label, dir] of [['prod', ''], ['dev', 'dev/']]) {

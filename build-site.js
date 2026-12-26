@@ -11,6 +11,9 @@ const { nameOf } = require('./script-registry.js')
 const PROD_PAGES = 'https://chinstrap45.github.io/sudokupad-scripts/'
 const DEV_PAGES = `${PROD_PAGES}dev/`
 const DEV_RAW = RAW.replace(/main\/$/, 'dev/')
+// A reference page named by a link is on dev until a promotion, so the dev site's links to the repo read dev (#2122).
+const DEV_BLOB_FROM = 'github.com/chinstrap45/sudokupad-scripts/blob/main/'
+const DEV_BLOB_TO = 'github.com/chinstrap45/sudokupad-scripts/blob/dev/'
 const SUFFIX = ' (dev)'
 const NOINDEX = '<meta name="robots" content="noindex">'
 const HEADER = /^\/\/ ==UserScript==$[\s\S]*?^\/\/ ==\/UserScript==$/m
@@ -81,7 +84,7 @@ function prodPage (html, devScripts) {
 function devPage (html, files, name) {
   const home = name === 'index.html'
   if (home && !MAIN.test(html)) return { text: html, problems: ['has no <main> to put the dev warning in'] }
-  let text = files.reduce((page, file) => page.replaceAll(`"${RAW}${file}"`, `"${file}"`), html).replaceAll(RAW, DEV_RAW)
+  let text = files.reduce((page, file) => page.replaceAll(`"${RAW}${file}"`, `"${file}"`), html).replaceAll(RAW, DEV_RAW).replaceAll(DEV_BLOB_FROM, DEV_BLOB_TO)
   if (!text.includes('<head>')) return { text, problems: ['has no <head> to take the noindex line'] }
   if (!text.includes(NOINDEX)) text = text.replace('<head>', `<head>\n${NOINDEX}`)
   if (home) text = text.replace(MAIN, (tag) => `${tag}\n  ${DEV_WARNING}`)
