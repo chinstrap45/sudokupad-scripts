@@ -7,7 +7,7 @@ const { failEachListener, assertDialogListenersGuarded, openSettingsDialog, thro
 const { fakeStore, quietly } = require('./fake-store.js')
 const { withScript, withoutPath } = require('./unit-start.js')
 const pageGlobals = /** @type {{ Framework?: unknown }} */ (global)
-const { restoredColoring, strippedGivens, replayFromOpening, createModeHistory, withCellProfile, openingDraft, reduceDraft, FEATURES, copiedSettings, READERS, installButton, buttonLabel, colorSteps, planCellColors, groupKeys, isEntryAction, entrySignature, changedIndices, pressedMode, modeWord, startingMode, storedMode, planClear, readCentreMarks, toPlanCell, enteredIndices, setDigitGroup, strokeKey, paintDigit, canonicalGroups, startingBrush, rowAfterKey, gridTarget, normalizeGroups, stateFromStored, withAddedPreloads, copyProfile, renameProfile, deleteProfile, moveProfile, indexAfterDelete, indexAfterMove, setActive, setProfileGroups, activeGroups, cellChips, renderPulldowns, dropIndex, asideOf, planSwitch, profileOfBoard, iconHtml, renderChips, renderProfiles, renderMenu, isVisibleColor, layoutPages, layoutColors, readPalette, PAGE_COLUMNS, initialPage, renderEditor, unreadableSlots, swatchWithKey, STYLE_CSS, PRELOADS, MAX_PROFILES, MAX_NAME_LENGTH } = require('../src/auto-color-cells/auto-color-cells.js')
+const { mergeProfiles, restoredColoring, strippedGivens, replayFromOpening, createModeHistory, withCellProfile, openingDraft, reduceDraft, FEATURES, copiedSettings, READERS, installButton, buttonLabel, colorSteps, planCellColors, groupKeys, isEntryAction, entrySignature, changedIndices, pressedMode, modeWord, startingMode, storedMode, planClear, readCentreMarks, toPlanCell, enteredIndices, setDigitGroup, strokeKey, paintDigit, canonicalGroups, startingBrush, rowAfterKey, gridTarget, normalizeGroups, stateFromStored, withAddedPreloads, copyProfile, renameProfile, deleteProfile, moveProfile, indexAfterDelete, indexAfterMove, setActive, setProfileGroups, activeGroups, cellChips, renderPulldowns, dropIndex, asideOf, planSwitch, profileOfBoard, iconHtml, renderChips, renderProfiles, renderMenu, isVisibleColor, layoutPages, layoutColors, readPalette, PAGE_COLUMNS, initialPage, renderEditor, unreadableSlots, swatchWithKey, STYLE_CSS, PRELOADS, MAX_PROFILES, MAX_NAME_LENGTH } = require('../src/auto-color-cells/auto-color-cells.js')
 const { parseColor } = require('../lib/color-math.js')
 const { palettePages } = require('../lib/palette.js')
 const { pastedSettings } = require('../lib/settings-dialog.js')
@@ -1942,11 +1942,11 @@ test('createModeHistory: an Undo given the profile in force makes it the one a R
   const b = { name: 'B' }
   history.record(6, 'cell', 'cell', { from: a, to: a })
   history.record(12, 'cell', 'digit', { from: a, to: a })
-  assert.deepEqual(history.undo(6, b), { mode: 'cell', profile: a })
-  assert.deepEqual(history.redo(12), { mode: 'digit', profile: b })
-  assert.deepEqual(history.undo(0, b), { mode: 'cell', profile: a })
-  assert.deepEqual(history.redo(6), { mode: 'cell', profile: a })
-  assert.deepEqual(history.redo(12), { mode: 'digit', profile: b })
+  assert.deepEqual(history.undo(6, b), { mode: 'cell', profile: a, pageOnly: false })
+  assert.deepEqual(history.redo(12), { mode: 'digit', profile: b, pageOnly: false })
+  assert.deepEqual(history.undo(0, b), { mode: 'cell', profile: a, pageOnly: false })
+  assert.deepEqual(history.redo(6), { mode: 'cell', profile: a, pageOnly: false })
+  assert.deepEqual(history.redo(12), { mode: 'digit', profile: b, pageOnly: false })
 })
 
 test('createModeHistory: an Undo given the profile the step already names keeps the step\'s groups, so a Redo of a Save puts the saved groups back', () => {
@@ -2145,4 +2145,64 @@ test('createModeHistory: a step taken back that was never recorded is put back b
   history.tookBack(8, 'off', 'cell', IN_FORCE)
   assert.equal(history.redo(5), undefined)
   assert.equal(history.redo(8).mode, 'cell')
+})
+
+test('createModeHistory: a step taken back that was never recorded moves this page only, in its Redo and in the Undo after it, and a recorded step does not (#2128)', () => {
+  const history = createModeHistory()
+  history.record(4, 'off', 'cell', IN_FORCE)
+  history.tookBack(8, 'off', 'cell', IN_FORCE)
+  assert.equal(history.redo(8).pageOnly, true)
+  assert.equal(history.undo(7).pageOnly, true)
+  assert.equal(history.redo(8).pageOnly, true)
+  assert.equal(history.undo(2).pageOnly, false, 'the recorded step is the earliest of the two')
+})
+
+// #2101: a Save puts only this dialog's changes on the profiles saved now.
+const mk = (name, key = '1') => ({ name, groups: [{ key, digits: ['1'] }] })
+const stateOf = (names, active = 0) => ({ profiles: names.map((n) => (typeof n === 'string' ? mk(n) : n)), active })
+const namesOf = (state) => state.profiles.map((p) => p.name)
+const base3 = stateOf(['A', 'B', 'C'])
+
+test('mergeProfiles: with nothing saved since the dialog opened, the draft is the result', () => {
+  const draft = stateOf(['A', 'B2', 'C'])
+  assert.equal(mergeProfiles(base3, draft, [0, 1, 2], stateOf(['A', 'B', 'C'])), draft)
+})
+
+test('mergeProfiles: a profile another tab added stays when this dialog renames another', () => {
+  const merged = mergeProfiles(base3, stateOf(['A', 'B2', 'C']), [0, 1, 2], stateOf(['A', 'B', 'C', 'Mine']))
+  assert.deepEqual(namesOf(merged), ['A', 'B2', 'C', 'Mine'])
+})
+
+test('mergeProfiles: a profile another tab edited stays as it left it, and one this dialog deleted is gone', () => {
+  const merged = mergeProfiles(base3, stateOf(['A', 'C']), [0, 2], stateOf([mk('A', '9'), 'B', 'C']))
+  assert.deepEqual(merged.profiles, [mk('A', '9'), mk('C')])
+})
+
+test('mergeProfiles: a profile another tab removed stays removed, and a profile this dialog added goes in after its neighbor', () => {
+  const draft = stateOf(['A', 'New', 'B', 'C'])
+  const merged = mergeProfiles(base3, draft, [0, null, 1, 2], stateOf(['A', 'C', 'Mine']))
+  assert.deepEqual(namesOf(merged), ['A', 'New', 'C', 'Mine'])
+})
+
+test('mergeProfiles: both tabs changed one profile, and this dialog\'s version wins', () => {
+  const merged = mergeProfiles(base3, stateOf(['A', mk('B', '5'), 'C']), [0, 1, 2], stateOf(['A', mk('B', '9'), 'C']))
+  assert.deepEqual(merged.profiles[1], mk('B', '5'))
+})
+
+test('mergeProfiles: a move here puts the moved profile in its new place and leaves the other tab\'s profile where it was', () => {
+  const merged = mergeProfiles(base3, stateOf(['C', 'A', 'B']), [2, 0, 1], stateOf(['A', 'B', 'C', 'Mine']))
+  assert.deepEqual(namesOf(merged), ['C', 'A', 'B', 'Mine'])
+})
+
+test('mergeProfiles: the active pick is the dialog\'s', () => {
+  const merged = mergeProfiles(base3, { ...stateOf(['A', 'B', 'C']), active: 2 }, [0, 1, 2], stateOf(['Mine', 'A', 'B', 'C']))
+  assert.equal(merged.profiles[merged.active].name, 'C')
+})
+
+test('reduceDraft origins: a new profile has none, a delete drops its own, a move carries them', () => {
+  const draft = openingDraft(base3, [])
+  assert.deepEqual(draft.origins, [0, 1, 2])
+  assert.deepEqual(reduceDraft(draft, { type: 'new-profile' }).origins, [0, 1, 2, null])
+  assert.deepEqual(reduceDraft(draft, { type: 'delete', index: 1 }).origins, [0, 2])
+  assert.deepEqual(reduceDraft(draft, { type: 'move', from: 0, to: 2 }).origins, [1, 2, 0])
 })

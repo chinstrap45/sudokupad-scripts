@@ -191,14 +191,20 @@ export function setMode (session, app, next) {
  * @returns {boolean}
  */
 function followUndo (session, app, type) {
-  const { modeHistory, loadState, saveState, showMode } = session
+  const { modeHistory, loadState, saveState, showMode, showModeOnPage, holdProfile } = session
   const stackLength = app.puzzle.undoStack.length
   const inForce = cellProfile(loadState())
   const target = type === 'undo' ? modeHistory.undo(stackLength, inForce) : modeHistory.redo(stackLength)
   if (target === undefined) return false
   // A step that moved no profile saves none: a page holding a profile of its own does not save it for other puzzles with an Off or On.
-  if (target.profile && (target.profile.groups || target.profile.name !== inForce.name)) saveState(withCellProfile(loadState(), target.profile))
-  showMode(target.mode)
+  // A step the player did not take (`followStrippedGivens`) moves this page only: the saved mode and the saved pick stay as the player left them.
+  if (target.profile && (target.profile.groups || target.profile.name !== inForce.name)) {
+    const state = withCellProfile(loadState(), target.profile)
+    if (target.pageOnly) holdProfile(state.active)
+    else saveState(state)
+  }
+  if (target.pageOnly) showModeOnPage(target.mode)
+  else showMode(target.mode)
   return true
 }
 

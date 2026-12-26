@@ -5,7 +5,7 @@ import { groupKeys, keyOfDigitMap } from './groups.js'
 /** @typedef {any} Mode a session mode, kept as given and never read here: the tests give it plain labels, the session its `{ on }` object. */
 /** @typedef {import('./types.js').CellProfile} CellProfile */
 /** @typedef {import('./types.js').StepProfiles} StepProfiles */
-/** @typedef {{ at: number, from: Mode, to: Mode, profiles: StepProfiles }} ModeStep */
+/** @typedef {{ at: number, from: Mode, to: Mode, profiles: StepProfiles, pageOnly?: boolean }} ModeStep `pageOnly`: a step the player did not take, which moves the button on this page and saves nothing. */
 
 // The coloring of a replaced profile that an Undo brought back, as the colors it put on each given: it took a group color off a given and left every
 // clear given of one digit colored alike, as a profile does and a color given by hand does not. Empty for any other Undo.
@@ -79,7 +79,7 @@ export function createModeHistory () {
       if (now && now.name !== taken[0].profiles.to.name) taken[0].profiles = { ...taken[0].profiles, to: now }
       undone.push(...taken)
       const earliest = taken[taken.length - 1]
-      return { mode: earliest.from, profile: earliest.profiles.from }
+      return { mode: earliest.from, profile: earliest.profiles.from, pageOnly: earliest.pageOnly === true }
     },
     /** @param {number} stackLength */
     redo (stackLength) {
@@ -88,17 +88,17 @@ export function createModeHistory () {
       if (put.length === 0) return undefined
       done.push(...put)
       const latest = put[put.length - 1]
-      return { mode: latest.to, profile: latest.profiles.to }
+      return { mode: latest.to, profile: latest.profiles.to, pageOnly: latest.pageOnly === true }
     },
     forgetRedo () { undone = [] },
-    // A step this history never recorded (the load's or the opening's coloring, or one from before a reload) that an Undo took back: a Redo that brings the stack to `at` puts it back.
+    // A step this history never recorded (the load's or the opening's coloring, or one from before a reload) that an Undo took back: a Redo that brings the stack to `at` puts it back, and it and the Undo after it move this page only.
     /**
      * @param {number} at
      * @param {Mode} from
      * @param {Mode} to
      * @param {StepProfiles} profiles
      */
-    tookBack (at, from, to, profiles) { undone.push({ at, from, to, profiles }) },
+    tookBack (at, from, to, profiles) { undone.push({ at, from, to, profiles, pageOnly: true }) },
     // A Restart empties the undo stack, but SudokuPad's next Undo on the empty stack brings back the board from before it, stack included.
     // `sameBoard`: SudokuPad kept the board from before the earlier Restart, because nothing was entered since; when something was, the board it keeps is the later one's,
     // which holds none of the steps set aside before, and they are dropped.

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Auto Color Cells
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.30.65
+// @version      0.30.70
 // @author       ChinStrap
 // @description  Colors cells by digit as you solve. You choose the groups of digits and their colors.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/auto-color-cells.html
@@ -75,6 +75,7 @@ var __exports = (() => {
     isVisibleColor: () => isVisibleColor,
     layoutColors: () => layoutColors,
     layoutPages: () => layoutPages,
+    mergeProfiles: () => mergeProfiles,
     modeWord: () => modeWord,
     moveProfile: () => moveProfile,
     normalizeGroups: () => normalizeGroups,
@@ -1876,7 +1877,7 @@ ${stack}`;
         if (now && now.name !== taken[0].profiles.to.name) taken[0].profiles = { ...taken[0].profiles, to: now };
         undone.push(...taken);
         const earliest = taken[taken.length - 1];
-        return { mode: earliest.from, profile: earliest.profiles.from };
+        return { mode: earliest.from, profile: earliest.profiles.from, pageOnly: earliest.pageOnly === true };
       },
       /** @param {number} stackLength */
       redo(stackLength) {
@@ -1885,12 +1886,12 @@ ${stack}`;
         if (put.length === 0) return void 0;
         done.push(...put);
         const latest = put[put.length - 1];
-        return { mode: latest.to, profile: latest.profiles.to };
+        return { mode: latest.to, profile: latest.profiles.to, pageOnly: latest.pageOnly === true };
       },
       forgetRedo() {
         undone = [];
       },
-      // A step this history never recorded (the load's or the opening's coloring, or one from before a reload) that an Undo took back: a Redo that brings the stack to `at` puts it back.
+      // A step this history never recorded (the load's or the opening's coloring, or one from before a reload) that an Undo took back: a Redo that brings the stack to `at` puts it back, and it and the Undo after it move this page only.
       /**
        * @param {number} at
        * @param {Mode} from
@@ -1898,7 +1899,7 @@ ${stack}`;
        * @param {StepProfiles} profiles
        */
       tookBack(at, from, to, profiles) {
-        undone.push({ at, from, to, profiles });
+        undone.push({ at, from, to, profiles, pageOnly: true });
       },
       // A Restart empties the undo stack, but SudokuPad's next Undo on the empty stack brings back the board from before it, stack included.
       // `sameBoard`: SudokuPad kept the board from before the earlier Restart, because nothing was entered since; when something was, the board it keeps is the later one's,
@@ -2026,13 +2027,18 @@ ${stack}`;
     });
   }
   function followUndo(session, app, type) {
-    const { modeHistory, loadState, saveState, showMode } = session;
+    const { modeHistory, loadState, saveState, showMode, showModeOnPage, holdProfile } = session;
     const stackLength = app.puzzle.undoStack.length;
     const inForce = cellProfile(loadState());
     const target = type === "undo" ? modeHistory.undo(stackLength, inForce) : modeHistory.redo(stackLength);
     if (target === void 0) return false;
-    if (target.profile && (target.profile.groups || target.profile.name !== inForce.name)) saveState(withCellProfile(loadState(), target.profile));
-    showMode(target.mode);
+    if (target.profile && (target.profile.groups || target.profile.name !== inForce.name)) {
+      const state = withCellProfile(loadState(), target.profile);
+      if (target.pageOnly) holdProfile(state.active);
+      else saveState(state);
+    }
+    if (target.pageOnly) showModeOnPage(target.mode);
+    else showMode(target.mode);
     return true;
   }
   function followBoardProfile(session, app, before) {
@@ -2841,12 +2847,22 @@ ${stack}`;
     const brush = startingBrush(groups, draft.pages);
     return { ...draft, state, selected, keptName: state.profiles[selected].name, brush, page: initialPage(draft.pages, brush) };
   }
-  var openingDraft = (state, pages) => showingProfile({ pages, paintKey: void 0 }, state, state.active);
+  var openingDraft = (state, pages) => showingProfile({ pages, paintKey: void 0, origins: openedOn(state) }, state, state.active);
+  var openedOn = (state) => state.profiles.map((_, i) => i);
+  var madeHere = (state) => (
+    /** @type {Array<null>} */
+    new Array(state.profiles.length).fill(null)
+  );
+  function movedOrigins(origins, from, to) {
+    const order = [...origins];
+    order.splice(to, 0, ...order.splice(from, 1));
+    return order;
+  }
   function reduceDraft(draft, event) {
     const { state, selected, brush } = draft;
     const groups = state.profiles[selected].groups;
     const withGroups = (next) => sameGroups(next, groups) ? draft : { ...draft, state: setProfileGroups(state, selected, next) };
-    const showing = (next, nextSelected) => next === state ? draft : showingProfile(draft, next, nextSelected);
+    const showing = (next, nextSelected, origins = draft.origins) => next === state ? draft : showingProfile({ ...draft, origins }, next, nextSelected);
     switch (event.type) {
       case "select":
         return showingProfile(draft, state, event.index);
@@ -2860,7 +2876,7 @@ ${stack}`;
         return withGroups([]);
       case "restore": {
         const preloaded = preloadedState();
-        return JSON.stringify(state) === JSON.stringify(preloaded) ? draft : showingProfile(draft, preloaded, 0);
+        return JSON.stringify(state) === JSON.stringify(preloaded) ? draft : showingProfile({ ...draft, origins: madeHere(preloaded) }, preloaded, 0);
       }
       case "press":
         return draft.paintKey === void 0 ? draft : { ...draft, paintKey: void 0 };
@@ -2877,16 +2893,83 @@ ${stack}`;
         throw new Error(`reduceDraft: no pulldown ${event.role}`);
       case "new-profile": {
         const next = copyProfile(state, selected);
-        return showing(next, next.profiles.length - 1);
+        return showing(next, next.profiles.length - 1, [...draft.origins, null]);
       }
       case "delete":
-        return showing(deleteProfile(state, event.index), indexAfterDelete(selected, event.index, state.profiles.length));
+        return showing(deleteProfile(state, event.index), indexAfterDelete(selected, event.index, state.profiles.length), draft.origins.filter((_, i) => i !== event.index));
       case "move":
-        return event.from === event.to ? draft : showing(moveProfile(state, event.from, event.to), indexAfterMove(selected, event.from, event.to));
+        return event.from === event.to ? draft : showing(moveProfile(state, event.from, event.to), indexAfterMove(selected, event.from, event.to), movedOrigins(draft.origins, event.from, event.to));
       case "paste":
-        return event.state ? showingProfile(draft, event.state, event.state.active) : draft;
+        return event.state ? showingProfile({ ...draft, origins: openedOn(event.state) }, event.state, event.state.active) : draft;
     }
     throw new Error(`reduceDraft: no edit ${event.type}`);
+  }
+
+  // src/auto-color-cells/merge-profiles.js
+  var sameProfile = (a, b) => a.name === b.name && sameGroups(a.groups, b.groups);
+  function matchInLatest(base, latest) {
+    const found = (
+      /** @type {Array<number | null>} */
+      new Array(base.length).fill(null)
+    );
+    const taken = /* @__PURE__ */ new Set();
+    const pass = (fits) => base.forEach((profile, o) => {
+      if (found[o] !== null) return;
+      const at = latest.findIndex((p, i) => !taken.has(i) && p.name === profile.name && fits(p, o));
+      if (at >= 0) {
+        found[o] = at;
+        taken.add(at);
+      }
+    });
+    pass((p, o) => sameGroups(p.groups, base[o].groups));
+    pass(() => true);
+    return found;
+  }
+  function mergeProfiles(base, draft, origins, latest) {
+    if (JSON.stringify(base.profiles) === JSON.stringify(latest.profiles)) return draft;
+    const found = matchInLatest(base.profiles, latest.profiles);
+    const baseOf = new Map(found.flatMap((at, o) => at === null ? [] : [[at, o]]));
+    const draftOf = new Map(origins.flatMap((o, d) => o === null ? [] : [[o, d]]));
+    const items = [];
+    latest.profiles.forEach((profile, at) => {
+      const o = baseOf.get(at);
+      if (o === void 0) {
+        items.push({ profile, draftIndex: null });
+        return;
+      }
+      const d = draftOf.get(o);
+      if (d === void 0) return;
+      items.push({ profile: sameProfile(base.profiles[o], draft.profiles[d]) ? profile : draft.profiles[d], draftIndex: d });
+    });
+    const kept = (
+      /** @type {number[]} */
+      origins.filter((o) => o !== null)
+    );
+    if (kept.some((o, i) => i > 0 && o < kept[i - 1])) {
+      const slots = items.flatMap((item, i) => item.draftIndex === null ? [] : [i]);
+      const ordered = slots.map((i) => items[i]).sort((a, b) => (
+        /** @type {number} */
+        a.draftIndex - /** @type {number} */
+        b.draftIndex
+      ));
+      slots.forEach((slot, i) => {
+        items[slot] = ordered[i];
+      });
+    }
+    draft.profiles.forEach((profile, d) => {
+      if (items.some((item) => item.draftIndex === d) || items.length >= MAX_PROFILES) return;
+      const o = origins[d];
+      if (o !== null && sameProfile(base.profiles[o], profile)) return;
+      let after = -1;
+      items.forEach((item, i) => {
+        if (item.draftIndex !== null && item.draftIndex < d && (after < 0 || item.draftIndex > /** @type {number} */
+        items[after].draftIndex)) after = i;
+      });
+      items.splice(after + 1, 0, { profile, draftIndex: d });
+    });
+    if (items.length === 0) return latest;
+    const active = items.findIndex((item) => item.draftIndex === draft.active);
+    return { profiles: items.map((item) => item.profile), active: active >= 0 ? active : Math.min(latest.active, items.length - 1) };
   }
 
   // src/auto-color-cells/editor.js
@@ -2928,16 +3011,19 @@ ${stack}`;
       changed: () => JSON.stringify(draft.state) !== JSON.stringify(savedState),
       snapshot: () => snapshotSave(session),
       feature: editor,
-      save: () => saveDialog(session, app, savedState, draft.state),
+      // A Save puts only this dialog's changes on the profiles saved now, so a profile another tab saved since the dialog opened stays (#2101).
+      save: () => saveDialog(session, app, savedState, mergeProfiles(savedState, draft.state, draft.origins, loadState())),
       copyPaste: {
         // A copy with the saved settings off says so, not the defaults as if saved.
         copied: () => storage.runInDialog(() => copiedSettings(savedData)),
         readers: READERS,
         apply: (values) => {
           saveTable(savedData, PRELOAD_ROWS.filter((row) => row.key in values), values);
-          saveDialog(session, app, savedState, values[PROFILES_KEY] ?? savedState);
-          savedState = loadState();
-          edit({ type: "paste", ...PROFILES_KEY in values ? { state: savedState } : {} });
+          if (PROFILES_KEY in values) {
+            saveDialog(session, app, savedState, mergeProfiles(savedState, values[PROFILES_KEY], madeHere(values[PROFILES_KEY]), loadState()));
+            savedState = loadState();
+            edit({ type: "paste", state: savedState });
+          } else edit({ type: "paste" });
           drawAtSelected();
         }
       },
@@ -3281,7 +3367,7 @@ ${stack}`;
   }
 
   // src/auto-color-cells/auto-color-cells.js
-  var VERSION = "0.30.65";
+  var VERSION = "0.30.70";
   var FEATURES = {
     // Without these nothing is kept: the script starts from its preloads, mode steps last until reload, and the editor is off.
     saved: { label: "saved settings", needs: { "Framework.getData": "function", "Framework.setData": "function", "Framework.removeData": "function" } },
