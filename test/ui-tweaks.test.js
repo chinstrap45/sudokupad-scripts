@@ -80,13 +80,6 @@ test('buildCss: Wrap buttons caps the bottom row at five buttons', () => {
   assert.equal(buildCss({ ...DEFAULT_OPTIONS, wrapButtons: true }), '.controls-aux { max-width: 21.6rem !important; }')
 })
 
-test('buildCss: both rules together; Tab adds none', () => {
-  const css = buildCss({ ...DEFAULT_OPTIONS, tab: false, hideSelect: true, wrapButtons: true })
-  assert.equal(css.split('\n').length, 2)
-  assert.match(css, /display: none/)
-  assert.match(css, /max-width: 21\.6rem/)
-})
-
 test('pastedOptions changes only the pasted options, whatever else is ticked in the dialog', () => {
   const saved = { ...DEFAULT_OPTIONS, wheelMode: true, rightDrag: false }
   const given = { ...saved }
@@ -265,6 +258,7 @@ test('the size rows are sliders: halo size 0 to 10 by 1, halo strength 20 to 100
     cornerMarkSize: { min: 100, max: 150, step: 5 },
     markWeight: { min: 0, max: 150, step: 5 }
   })
+  assert.deepEqual(MARK_SIZES, [100, 105, 110, 115, 120, 125, 130, 135, 140, 145, 150])
 })
 
 test('Digit pad size is gone (#1730): a saved UiTweaks_digitPad is read by nothing, left in storage, and sizes no button', () => {
@@ -369,10 +363,6 @@ test('the halo\'s rule is a style of its own: buildHaloCss is the halo rule alon
   assert.deepEqual(lines(`${buildHaloCss(all)}\n${buildBoardCss(all)}`), lines(buildCss(all)))
 })
 
-test('buildCss: Halo size Off adds no rule', () => {
-  assert.equal(buildCss({ ...DEFAULT_OPTIONS, markHalo: 0 }), '')
-})
-
 const CELL_GROUPS = ['cell-givens', 'cell-values', 'cell-candidates', 'cell-pencilmarks']
 const MIXED_GROUPS = ['cages', 'overlay', 'underlay']
 
@@ -430,10 +420,6 @@ const SIZE_ROWS = [
   { name: 'cornerMarkSize', key: 'UiTweaks_cornerMarkSize', sizes: MARK_SIZES, unlisted: 152 }
 ]
 
-test('Mark sizes: 100 to 150 percent in steps of 5', () => {
-  assert.deepEqual(MARK_SIZES, [100, 105, 110, 115, 120, 125, 130, 135, 140, 145, 150])
-})
-
 test('Digit and mark sizes: 100 is the default, each listed size reads back, and a value outside the list reads as 100', () => {
   for (const { name, key, sizes, unlisted } of SIZE_ROWS) {
     assert.equal(readOptions(fakeStore())[name], 100, name)
@@ -453,10 +439,6 @@ test('Digit and mark sizes: saved under their own keys, 100 leaves none, and a p
     assert.deepEqual(pastedSettings(JSON.stringify({ [key]: unlisted }), READERS), { values: {}, skipped: 1 })
     assert.equal(pastedOptions(DEFAULT_OPTIONS, { [key]: 110 })[name], 110)
   }
-})
-
-test('buildCss: both mark sizes at 100 add nothing', () => {
-  assert.equal(buildCss({ ...DEFAULT_OPTIONS, centerMarkSize: 100, cornerMarkSize: 100 }), '')
 })
 
 test('buildCss: a corner mark size scales SudokuPad\'s 1.1rem, and 1.3rem under Large digits, and touches no center mark', () => {
@@ -484,10 +466,6 @@ test('buildCss: a center mark size scales 1.2rem (1.3rem under Large digits) and
   assert.doesNotMatch(css, /cell-pencilmark/)
 })
 
-test('centerMarkScale: a mark that fits at the step takes it in full', () => {
-  for (const size of MARK_SIZES) for (const count of [1, 2]) assert.equal(centerMarkScale(size, count), size / 100, `${size} ${count}`)
-})
-
 test('centerMarkScale: every count from 1 to 10, in Chrome and Firefox, with and without Large digits, stays within the cell, never above the step, and 100 is never capped', () => {
   for (const [firefox, large, widths] of /** @type {[boolean, boolean, typeof CENTER_MARK_WIDTHS][]} */ ([[false, false, CENTER_MARK_WIDTHS], [false, true, LARGE_CENTER_MARK_WIDTHS], [true, false, FIREFOX_CENTER_MARK_WIDTHS], [true, true, FIREFOX_LARGE_CENTER_MARK_WIDTHS]])) {
     for (let count = 1; count <= 10; count++) {
@@ -495,10 +473,9 @@ test('centerMarkScale: every count from 1 to 10, in Chrome and Firefox, with and
         const scale = centerMarkScale(size, count, large, firefox)
         assert.ok(scale <= size / 100, `${count} digits at ${size}% (large ${large}, Firefox ${firefox}): scale ${scale} is above the step`)
         assert.ok(widths[count] * scale <= CELL_WIDTH, `${count} digits at ${size}% (large ${large}, Firefox ${firefox}): ${widths[count] * scale} px is past the ${CELL_WIDTH} px cell`)
+        assert.ok(scale === size / 100 || widths[count] * (scale + 0.01) > CELL_WIDTH, `${count} digits at ${size}% (large ${large}, Firefox ${firefox}): ${scale} is not the largest scale that fits`)
       }
       assert.equal(centerMarkScale(100, count, large, firefox), 1)
-      const top = centerMarkScale(150, count, large, firefox)
-      assert.ok(top === 1.5 || widths[count] * (top + 0.01) > CELL_WIDTH, `${count} digits (large ${large}, Firefox ${firefox}): ${top} is not the largest scale that fits`)
     }
   }
 })

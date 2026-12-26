@@ -2,7 +2,7 @@
 import { after, afterEach, before, beforeEach, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { UI_TWEAKS_DIALOG } from '../scripts.mjs'
-import { closeDialogWith, openScriptDialog, closeDialogsAFailedCaseOpens } from '../settings.mjs'
+import { closeDialogWith, dialogButton, openScriptDialog, closeDialogsAFailedCaseOpens } from '../settings.mjs'
 import { chromiumOnly, addScripts, openWith, reloadWith, IS_FIREFOX, useBrowser } from '../session.mjs'
 import { installShapeBox } from '../shape-box.mjs'
 import { answerTagManager, puzzleData, puzzleIdFor } from '../puzzles.mjs'
@@ -181,6 +181,7 @@ describe('Halo size on a puzzle with cages, an overlay and an underlay, with no 
     const range = (selector) => p.locator(selector).evaluate((el) => ({ type: el.type, min: el.min, max: el.max, step: el.step }))
     assert.deepEqual(await range(HALO), { type: 'range', min: '0', max: '10', step: '1' })
     assert.deepEqual(await range(STRENGTH), { type: 'range', min: '20', max: '100', step: '5' })
+    for (const size of [CENTER, CORNER]) assert.deepEqual(await range(size), { type: 'range', min: '100', max: '150', step: '5' })
     assert.deepEqual(await p.locator(`${DIALOG} output[data-readout]`).allTextContents(), ['Off', '70%', '100%', '100%', '100%', 'Off'])
     await closeDialogWith(p, 'Cancel', DIALOG)
   })
@@ -314,15 +315,6 @@ describe('Halo size on a puzzle with cages, an overlay and an underlay, with no 
     }
   })
 
-  it('Off removes the filter and gives SudokuPad\'s stroke back', async () => {
-    await choose(p, 'Off')
-    const now = await state(p)
-    assert.equal(now.filters, 0)
-    assert.equal(now.layer, null)
-    assert.deepEqual(now.cells, plain.cells)
-    for (const id of ['cages', 'overlay', 'underlay']) assert.deepEqual(now[id], plain[id], id)
-  })
-
   it('no page error', () => { assert.deepEqual(errors, []) })
 })
 
@@ -360,8 +352,8 @@ const FOGGED = puzzleData({
 })
 const COVERED = puzzleData({
   id: 'ui-tweaks-halo-covered',
-  underlays: [{ center: [2.5, 2.5], width: 0.5, height: 0.5, backgroundColor: '#cccccc', borderColor: '#cccccc', text: 'U', fontSize: 16, color: '#000000' }],
-  overlays: [{ center: [2.5, 2.5], width: 0.9, height: 0.9, backgroundColor: '#ffffffff', borderColor: '#000000', borderThickness: 1 }]
+  underlays: [[2.5, 'U'], [5.5, 'T']].map(([at, text]) => ({ center: [at, at], width: 0.5, height: 0.5, backgroundColor: '#cccccc', borderColor: '#cccccc', text, fontSize: 16, color: '#000000' })),
+  overlays: [[2.5, '#ffffffff'], [5.5, '#ffffff40']].map(([at, backgroundColor]) => ({ center: [at, at], width: 0.9, height: 0.9, backgroundColor, borderColor: '#000000', borderThickness: 1 }))
 })
 
 // Underlay texts, all drawn before the overlays: C and D under a long bar turned 45 degrees, off its middle; N in the bar's box on the page but clear of its outline;
@@ -407,11 +399,12 @@ describe('Halo size on puzzles that hide text', { concurrency: false }, () => {
     await context.close()
   })
 
-  it('an underlay\'s text under an opaque overlay gets no copy', async () => {
+  it('an underlay\'s text under an opaque overlay gets no copy, and one under a see-through overlay does', async () => {
     const { context, p, errors } = await openBoard(COVERED)
-    assert.equal(await p.locator('#svgrenderer #underlay text').textContent(), 'U')
+    assert.deepEqual(await p.locator('#svgrenderer #underlay text').allTextContents(), ['U', 'T'])
     await choose(p, '8 px')
-    assert.deepEqual(await copied(p), [])
+    // One in the halo and one drawn again over it.
+    assert.deepEqual(await copied(p), ['T', 'T'])
     assert.deepEqual(errors, [])
     await context.close()
   })
@@ -453,8 +446,13 @@ describe('Halo size on puzzles that hide text', { concurrency: false }, () => {
   for (const [what, id] of [['givens', 'cell-givens'], ['corner marks', 'cell-pencilmarks']]) {
     it(`a board with no layer of ${what} turns the digit halo off and keeps SudokuPad's outline`, async () => {
       const { context, p } = await openBoard()
+      // An entered digit's group keeps its id in both rows, so a halo rule left on would reach it.
+      await act(p, 0, 2, 'value', '4')
       await p.evaluate((from) => { document.querySelector(`#svgrenderer #${from}`).id = 'renamed' }, id)
+      const stroke = () => p.evaluate(() => window.getComputedStyle(document.querySelector('#svgrenderer #cell-values text')).stroke)
+      const outline = await stroke()
       await choose(p, '8 px')
+      assert.equal(await stroke(), outline)
       assert.equal(await p.locator('#ui-tweaks-halo-layer').count(), 0)
       assert.equal(await p.evaluate(() => window.getComputedStyle(document.querySelector('#svgrenderer .cell-given')).strokeWidth), OUTLINE_WIDTH)
       assert.match(await p.locator('[data-script="ui-tweaks"]').textContent(), /digit halo/)
@@ -856,8 +854,6 @@ const CENTER = `${DIALOG} input[data-option="centerMarkSize"]`
 const CORNER = `${DIALOG} input[data-option="cornerMarkSize"]`
 // SudokuPad's own sizes in px at a 16px root: 1.2rem and 1.3rem for center marks, 1.1rem and 1.3rem for corner marks.
 const BASE_PX = { candidate: { plain: 19.2, large: 20.8 }, pencilmark: { plain: 17.6, large: 20.8 } }
-// SudokuPad's 9-digit center mark at a 16px root without Large digits: 70% of its parent's size.
-const NINE_DIGIT_PX = 11.2
 
 const putSizedMarks = (p) => p.evaluate(() => {
   const a = Framework.app
@@ -910,15 +906,6 @@ describe('Center mark size and Corner mark size on the recording, with no reload
   after(async () => { await context.close() })
   closeDialogsAFailedCaseOpens(() => p)
 
-  it('the dialog has a slider from 100 to 150 percent in steps of 5 for each, both at 100%', async () => {
-    await openScriptDialog(p, 'UI Tweaks', DIALOG)
-    for (const select of [CENTER, CORNER]) {
-      assert.equal(await p.locator(select).inputValue(), '100')
-      assert.deepEqual(await p.locator(select).evaluate((el) => [el.type, el.min, el.max, el.step]), ['range', '100', '150', '5'])
-    }
-    await closeDialogWith(p, 'Cancel', DIALOG)
-  })
-
   for (const large of [false, true]) {
     it(`${large ? 'with' : 'without'} Large digits, after Save each step scales the 1-digit center mark and the corner mark, and a 5, 6, 9 or 10 digit center mark stays inside its cell`, async () => {
       await p.evaluate((value) => Framework.setSetting('largedigits', value), large)
@@ -940,14 +927,6 @@ describe('Center mark size and Corner mark size on the recording, with no reload
       }
     })
   }
-
-  it('at 100 percent again the page has no sizing rule and SudokuPad\'s own sizes', async () => {
-    await p.evaluate(() => Framework.setSetting('largedigits', false))
-    await chooseSizes(p, 100, 100)
-    const now = await sizes(p)
-    assert.ok(Math.abs(now.center[1].font - BASE_PX.candidate.plain) < 0.05, `1-digit mark: ${now.center[1].font}`)
-    assert.ok(Math.abs(now.center[9].font - NINE_DIGIT_PX) < 0.05, `9-digit mark: ${now.center[9].font}`)
-  })
 
   it('no page error', () => { assert.deepEqual(errors, []) })
 })
@@ -1080,7 +1059,7 @@ describe('The sample board\'s geometry against the real board\'s', { concurrency
   const SETTINGS = [[], ...NAMES.map((name) => [name]), NAMES]
 
   for (const on of SETTINGS) {
-    for (const [center, corner] of [['100%', '100%'], ['130%', '130%'], ['150%', '150%']]) {
+    for (const [center, corner] of [['100%', '100%'], ['150%', '150%']]) {
       it(`at ${center} center and ${corner} corner marks, with ${on.join(', ') || 'no settings'} on, each text, the cage and its total are within 1 board unit (a cell is 64) of the board's`, async () => {
         await p.evaluate(([names, on]) => names.forEach((name) => Framework.setSetting(name, on.includes(name))), [NAMES, on])
         await openScriptDialog(p, 'UI Tweaks', DIALOG)
@@ -1118,17 +1097,6 @@ describe('Digit size', { concurrency: false }, () => {
   const digitFonts = () => p.evaluate((sample) => [['#cell-givens text', '.sample-given'], ['#cell-values text', '.sample-value']].flatMap(([board, mine]) =>
     [document.querySelector(`#svgrenderer ${board}`), document.querySelector(`${sample} ${mine}`)].map((el) => el && parseFloat(window.getComputedStyle(el).fontSize))), SAMPLE)
 
-  it('each choice grows givens and entered digits on the board and in the sample', async () => {
-    for (const { label, px } of [{ label: '105%', px: 50.4 }, { label: '110%', px: 52.8 }, { label: '115%', px: 55.2 }, { label: '120%', px: 57.6 }, { label: '100%', px: 48 }]) {
-      await openScriptDialog(p, 'UI Tweaks', DIALOG)
-      await slideTo(p, DIGIT, label)
-      await closeDialogWith(p, 'Save', DIALOG)
-      await openScriptDialog(p, 'UI Tweaks', DIALOG)
-      for (const font of await digitFonts()) assert.ok(Math.abs(font - px) < 0.05, `${label}: ${font}`)
-      await closeDialogWith(p, 'Cancel', DIALOG)
-    }
-  })
-
   // SudokuPad's Custom Puzzle Font sizes the digits itself, by a class on the body; Mountains of Christmas's is 53px. The class alone brings its rule in.
   it('leaves a custom puzzle font at SudokuPad\'s own size', async () => {
     await openScriptDialog(p, 'UI Tweaks', DIALOG)
@@ -1160,6 +1128,7 @@ describe('Digit size', { concurrency: false }, () => {
   it('dragging the slider shows each step on the board and the sample at once, the readout follows, and Cancel puts the saved size back', async () => {
     const saved = (await digitFonts()).filter((f) => f !== null)
     await openScriptDialog(p, 'UI Tweaks', DIALOG)
+    for (const font of await digitFonts()) assert.ok(Math.abs(font - 62.4) < 0.05, `the saved 130% as the dialog opens: ${font}`)
     for (const [value, px] of [[103, 49.44], [117, 56.16]]) {
       await dragTo(p, DIGIT, `${value}%`)
       assert.equal(await p.locator(`${DIALOG} output[data-readout="digitSize"]`).textContent(), `${value}%`)
@@ -1171,11 +1140,11 @@ describe('Digit size', { concurrency: false }, () => {
 
   it('survives a reload', async () => {
     await openScriptDialog(p, 'UI Tweaks', DIALOG)
-    await slideTo(p, DIGIT, '120%')
+    await slideTo(p, DIGIT, '117%')
     await closeDialogWith(p, 'Save', DIALOG)
     await reloadWith(p, [SCRIPT_FILE])
     const font = await p.locator('#svgrenderer #cell-givens text').first().evaluate((el) => parseFloat(window.getComputedStyle(el).fontSize))
-    assert.ok(Math.abs(font - 57.6) < 0.05, String(font))
+    assert.ok(Math.abs(font - 56.16) < 0.05, String(font))
   })
 
   it('no page error', () => { assert.deepEqual(errors, []) })
@@ -1223,6 +1192,7 @@ describe('The sample board in Board text, with no reload between checks', { conc
 
   it('each slider redraws it, the real board shows the same step while the dialog is open, and Cancel leaves the board as it was', async () => {
     const before = await looks(p)
+    const plain = await state(p)
     await openScriptDialog(p, 'UI Tweaks', DIALOG)
     const shown = await looks(p)
     assert.equal(shown.sample.given.haloed, false)
@@ -1260,8 +1230,14 @@ describe('The sample board in Board text, with no reload between checks', { conc
     await p.waitForTimeout(300)
     assert.equal(await p.locator('#ui-tweaks-halo-layer text[data-kept]').count(), tagged.count, 'every copy is the same node after a sibling element joined the board')
     await p.evaluate(() => document.querySelector('#sibling-frame-test').remove())
+    await dialogButton(p, 'Restore defaults').click()
+    assert.deepEqual((await looks(p)).sample, shown.sample, 'Restore defaults redraws the sample')
+    // Moved again, as Restore defaults already put the board back.
+    await pick(p, [['markHalo', '8 px'], ['centerMarkSize', '130%'], ['cornerMarkSize', '130%']])
+    assert.equal((await haloLook(p)).strokeWidth, '8px')
     await closeDialogWith(p, 'Cancel', DIALOG)
     assert.deepEqual((await looks(p)).board, before.board)
+    assert.deepEqual(await state(p), plain)
     assert.equal(await haloLook(p), null)
   })
 

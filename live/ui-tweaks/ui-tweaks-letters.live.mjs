@@ -1,9 +1,9 @@
 import { after, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { keydownDefaults } from '../input.mjs'
-import { LETTER_MODE_KEY as MODE_KEY, numberPadText } from '../scripts.mjs'
+import { LETTER_MODE_KEY as MODE_KEY, numberPadText, UI_TWEAKS_DIALOG } from '../scripts.mjs'
 import { openWith, reloadWith, useBrowser } from '../session.mjs'
-import { openSettingsDialog } from '../settings.mjs'
+import { closeDialogWith, openScriptDialog, openSettingsDialog } from '../settings.mjs'
 
 const SCRIPT_FILE = 'ui-tweaks.user.js'
 const DIGITS = '1234567890'
@@ -95,6 +95,17 @@ describe('a held Alt, with "Tab never switches to letters" on', { concurrency: f
     await reopen('undefined')
     assert.equal(await pad(), DIGITS, 'pad')
     assert.equal(await saved(), false, 'saved')
+  })
+
+  it('once "only the button switches" is saved, a held Alt leaves the pad on digits with no reload', async () => {
+    const { p, pad } = page
+    await openScriptDialog(p, 'UI Tweaks', UI_TWEAKS_DIALOG)
+    await p.locator(`${UI_TWEAKS_DIALOG} input[data-option="buttonOnly"]`).check()
+    await closeDialogWith(p, 'Save', UI_TWEAKS_DIALOG)
+    await p.keyboard.down('Alt')
+    const held = await pad()
+    await p.keyboard.up('Alt')
+    assert.equal(held, DIGITS)
   })
 
   it('the page raised no error', () => {

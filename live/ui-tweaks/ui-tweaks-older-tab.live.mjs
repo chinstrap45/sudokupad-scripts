@@ -3,7 +3,7 @@
 import { after, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { clickCell, pickTool } from '../board.mjs'
-import { closeDialogWith, closeDialogsAFailedCaseOpens, dialogButton, openScriptDialog, paste, savedValue } from '../settings.mjs'
+import { STATUS, actButton, closeDialogWith, closeDialogsAFailedCaseOpens, dialogButton, openScriptDialog, paste, savedValue } from '../settings.mjs'
 import { settle } from '../settle.mjs'
 import { addPage, openWith, reloadWith, useBrowser } from '../session.mjs'
 import { UI_TWEAKS_DIALOG as DIALOG } from '../scripts.mjs'
@@ -58,15 +58,39 @@ describe('UI Tweaks: a Save in an older tab (#2032)', { concurrency: false }, ()
     await tabs.older.locator(DIALOG).waitFor({ state: 'detached' })
     assert.equal(await stored(tabs.older, 'UiTweaks_rightDrag'), null, 'back at the default')
     assert.equal(await stored(tabs.older, 'UiTweaks_hideSelect'), null)
+    // The older tab is now at every default, so the restored options are all the Save has to write.
+    await save(tabs.newer, { wheelMode: true })
+    await openDialog(tabs.older)
+    await dialogButton(tabs.older, 'Restore defaults').click()
+    await closeDialogWith(tabs.older, 'Save', DIALOG)
+    assert.equal(await stored(tabs.older, 'UiTweaks_wheelMode'), null, 'back at the default with nothing else to save')
   })
 
-  it('Paste settings still sets every option it carries', async () => {
+  it('Copy settings in the older tab copies what the newer one saved', async () => {
     await save(tabs.newer, { buttonOnly: true })
     await tabs.older.bringToFront()
     await openDialog(tabs.older)
-    await paste(tabs.older, JSON.stringify({ UiTweaks_buttonOnly: false }))
-    assert.equal(await stored(tabs.older, 'UiTweaks_buttonOnly'), null, 'back at the default')
+    await actButton(tabs.older, 'copy-settings').click()
+    await tabs.older.locator(STATUS).filter({ hasText: 'Settings copied.' }).waitFor()
+    const copied = JSON.parse(await tabs.older.evaluate(() => navigator.clipboard.readText()))
     await closeDialogWith(tabs.older, 'Cancel', DIALOG)
+    assert.equal(copied.UiTweaks_buttonOnly, true)
+  })
+
+  it('Paste settings still sets every option it carries, shows them in the dialog and its sample, and leaves a box ticked before it for Save', async () => {
+    const { older } = tabs
+    assert.equal(await stored(older, 'UiTweaks_buttonOnly'), true, 'saved by the newer tab')
+    await older.bringToFront()
+    await openDialog(older)
+    await box(older, 'wrapButtons').check()
+    await paste(older, JSON.stringify({ UiTweaks_buttonOnly: false, UiTweaks_hideSelect: true, UiTweaks_digitSize: 120 }))
+    assert.equal(await stored(older, 'UiTweaks_buttonOnly'), null, 'back at the default')
+    assert.equal(await stored(older, 'UiTweaks_wrapButtons'), null, 'the ticked box is not saved yet')
+    assert.deepEqual(await Promise.all(['hideSelect', 'wrapButtons'].map((id) => box(older, id).isChecked())), [true, true])
+    const givenSize = await older.locator('#ui-tweaks-sample > .sample-given').evaluate((el) => window.getComputedStyle(el).fontSize)
+    assert.equal(givenSize, '57.6px', 'the sample shows the pasted size')
+    await closeDialogWith(older, 'Save', DIALOG)
+    assert.deepEqual(await Promise.all(['hideSelect', 'wrapButtons', 'digitSize'].map((id) => stored(older, `UiTweaks_${id}`))), [true, true, 120])
   })
 })
 
@@ -145,5 +169,16 @@ describe('UI Tweaks: Remove color page in an older tab (#2032)', { concurrency: 
     assert.equal(await storedPageCount(older), 4, 'one page removed')
     const keys = Object.keys((await savedValue(older, 'ToolColor_palette')).colors)
     assert.equal(shown.some((key) => keys.includes(key)), false, 'the page the older tab showed is gone')
+  })
+
+  it('Restore defaults removes the pages the older tab shows and the one the newer tab added since', async () => {
+    const { newer, older } = tabs
+    await reloadWith(older, [SCRIPT_FILE])
+    await addAndSave(newer)
+    assert.equal(await storedPageCount(older), 5)
+    await openDialog(older)
+    await dialogButton(older, 'Restore defaults').click()
+    await closeDialogWith(older, 'Save', DIALOG)
+    assert.equal(await storedPageCount(older), 3)
   })
 })
