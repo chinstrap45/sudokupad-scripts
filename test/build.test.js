@@ -4,7 +4,8 @@ const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const os = require('node:os')
 const path = require('node:path')
-const { render, build, problemWith, RUN } = require('../build.js')
+const { commitAll } = require('./throwaway-repo.js')
+const { render, build, release, problemWith, RUN } = require('../build.js')
 const { SOURCE_FOLDERS, HANDOVERS, OTHER_SITE_SCRIPTS, COMBINED_SCRIPTS, publishedScriptFiles, entryOf, versionConstant } = require('../script-registry.js')
 const { headerVersion, VERSION_LINE } = require('../userscript-header.js')
 
@@ -72,7 +73,7 @@ test('problemWith: equal files are fine; any other difference names the build co
   const file = (version, code) => `// ==UserScript==\n// @version      ${version}\n// ==/UserScript==\nconst VERSION = '${version}'\n${code}\n`
   assert.equal(problemWith(file('1.2.3', 'a'), file('1.2.3', 'a')), null)
   assert.match(problemWith(file('1.2.4', 'a'), file('1.2.3', 'a')), /version lines differ.*npm run build/)
-  assert.match(problemWith(file('1.2.3', 'b'), file('1.2.3', 'a')), /@version did not change.*npm run build/)
+  assert.match(problemWith(file('1.2.3', 'b'), file('1.2.3', 'a')), /not what its sources build.*npm run build/)
   assert.match(problemWith(file('1.2.4', 'b'), file('1.2.3', 'a')), /not what its sources build.*npm run build/)
 })
 
@@ -90,20 +91,43 @@ test('collisionNames finds a name esbuild suffixed and leaves a name the sources
 
 {
   const [[file, folder]] = MOVED
-  test(`building ${file} after a change in ${folder}/ raises the patch version once, in the header, VERSION and the file; a second build changes nothing`, async () => {
+  const change = (dir) => {
+    const entry = path.join(dir, folder, `${path.basename(folder)}.js`)
+    fs.writeFileSync(entry, fs.readFileSync(entry, 'utf8') + "\nglobalThis.__changedByTest = 'x'\n")
+  }
+  const versionsIn = (dir) => [headerVersion(fs.readFileSync(path.join(dir, file), 'utf8')), headerVersion(fs.readFileSync(path.join(dir, folder, 'header.txt'), 'utf8'))]
+
+  test(`building ${file} after a change in ${folder}/ leaves its versions alone (#2123); a second build changes nothing`, async () => {
     const dir = copyOf(file)
     try {
+      const before = versionsIn(dir)
       assert.equal((await build(file, dir)).changed, false, 'nothing changed, nothing rewritten')
-      const entry = path.join(dir, folder, `${path.basename(folder)}.js`)
-      fs.writeFileSync(entry, fs.readFileSync(entry, 'utf8') + "\nglobalThis.__changedByTest = 'x'\n")
-      const before = headerVersion(fs.readFileSync(path.join(dir, file), 'utf8')).split('.').map(Number)
+      change(dir)
       assert.equal((await build(file, dir)).changed, true)
       const built = fs.readFileSync(path.join(dir, file), 'utf8')
-      const after = `${before[0]}.${before[1]}.${before[2] + 1}`
-      assert.equal(headerVersion(built), after)
-      assert.ok(built.includes(`VERSION = "${after}"`))
-      assert.equal(headerVersion(fs.readFileSync(path.join(dir, folder, 'header.txt'), 'utf8')), after, 'the source header holds it too')
-      assert.equal((await build(file, dir)).changed, false, 'a second build finds nothing to raise')
+      assert.deepEqual(versionsIn(dir), before)
+      assert.ok(built.includes(`${versionConstant(file)} = "${before[0]}"`))
+      assert.equal((await build(file, dir)).changed, false)
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
+  test(`releasing ${file} raises it once, to the next patch of the ref's, only when it differs from the ref's (#2123)`, async () => {
+    const dir = copyOf(file)
+    try {
+      commitAll(dir, 'main')
+      const [now] = versionsIn(dir)
+      const [major, minor, patch] = now.split('.').map(Number)
+      await assert.rejects(release(file, dir, 'no-such-ref'), /no-such-ref is not in this checkout/)
+      assert.equal((await release(file, dir, 'HEAD')).raised, null, 'the same as the ref')
+      change(dir)
+      await build(file, dir)
+      assert.deepEqual(await release(file, dir, 'HEAD'), { file, raised: `${major}.${minor}.${patch + 1}` })
+      const built = fs.readFileSync(path.join(dir, file), 'utf8')
+      assert.deepEqual(versionsIn(dir), [`${major}.${minor}.${patch + 1}`, `${major}.${minor}.${patch + 1}`])
+      assert.ok(built.includes(`${versionConstant(file)} = "${major}.${minor}.${patch + 1}"`))
+      assert.equal((await release(file, dir, 'HEAD')).raised, null, 'a second run raises nothing')
       assert.equal(fs.readFileSync(path.join(dir, file), 'utf8'), built)
     } finally {
       fs.rmSync(dir, { recursive: true, force: true })
@@ -118,24 +142,6 @@ test('collisionNames finds a name esbuild suffixed and leaves a name the sources
       const held = headerVersion(await render(folder, dir))
       await build(file, dir)
       assert.equal(headerVersion(fs.readFileSync(target, 'utf8')), held)
-    } finally {
-      fs.rmSync(dir, { recursive: true, force: true })
-    }
-  })
-
-  test(`building ${file} keeps a version the author raised by hand above the committed one, with a code change in the same build`, async () => {
-    const dir = copyOf(file)
-    try {
-      const committed = headerVersion(fs.readFileSync(path.join(dir, file), 'utf8')).split('.').map(Number)
-      const handSet = `${committed[0]}.${committed[1] + 1}.0`
-      const header = path.join(dir, folder, 'header.txt')
-      fs.writeFileSync(header, fs.readFileSync(header, 'utf8').replace(VERSION_LINE, (_, head, _a, _b, _c, tail) => `${head}${handSet}${tail}`))
-      const entry = path.join(dir, folder, `${path.basename(folder)}.js`)
-      fs.writeFileSync(entry, fs.readFileSync(entry, 'utf8').replace(/^(const VERSION = ')[\d.]+(')$/m, `$1${handSet}$2`) + "\nglobalThis.__changedByTest = 'x'\n")
-      await build(file, dir)
-      const built = fs.readFileSync(path.join(dir, file), 'utf8')
-      assert.equal(headerVersion(built), handSet)
-      assert.ok(built.includes(`VERSION = "${handSet}"`))
     } finally {
       fs.rmSync(dir, { recursive: true, force: true })
     }

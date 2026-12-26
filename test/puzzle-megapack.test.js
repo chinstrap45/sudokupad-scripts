@@ -65,7 +65,7 @@ test('a part runs on its own sites: the SudokuPad ones on SudokuPad, the Logic M
   assert.deepEqual(partsFor({ hostname: 'logic-masters.de', pathname: '/other' }), [])
 })
 
-test('a changed part raises the Megapack\'s version in the same build, and a second build changes nothing', async (t) => {
+test('a changed part changes the Megapack in the same build, no version moves, and a second build changes nothing', async (t) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'megapack-build-'))
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }))
   fs.cpSync(path.join(ROOT, 'lib'), path.join(dir, 'lib'), { recursive: true })
@@ -74,16 +74,14 @@ test('a changed part raises the Megapack\'s version in the same build, and a sec
   const part = 'dark-page.user.js'
   assert.equal((await build(part, dir)).changed, false)
   assert.equal((await build(MEGAPACK, dir)).changed, false, 'the committed Megapack is what its sources build')
-  const before = headerVersion(fs.readFileSync(path.join(dir, MEGAPACK), 'utf8')).split('.').map(Number)
+  const before = headerVersion(fs.readFileSync(path.join(dir, MEGAPACK), 'utf8'))
   const entry = path.join(dir, entryOf(part).slice(ROOT.length + 1))
   fs.writeFileSync(entry, fs.readFileSync(entry, 'utf8') + "\nglobalThis.__changedByTest = 'x'\n")
   assert.equal((await build(part, dir)).changed, true)
-  assert.equal((await build(MEGAPACK, dir)).changed, true, 'the part\'s new version line is a change to the Megapack\'s output')
-  const built = fs.readFileSync(path.join(dir, MEGAPACK), 'utf8')
-  assert.equal(headerVersion(built), `${before[0]}.${before[1]}.${before[2] + 1}`)
-  assert.ok(built.includes(`MEGAPACK_VERSION = "${headerVersion(built)}"`))
+  assert.equal((await build(MEGAPACK, dir)).changed, true, 'the part\'s new code is a change to the Megapack\'s output')
+  assert.equal(headerVersion(fs.readFileSync(path.join(dir, MEGAPACK), 'utf8')), before)
   assert.equal((await build(part, dir)).changed, false)
-  assert.equal((await build(MEGAPACK, dir)).changed, false, 'a second build finds nothing to raise')
+  assert.equal((await build(MEGAPACK, dir)).changed, false)
 })
 
 test('the dev copy takes " (dev)" on the Megapack\'s own name only, and its redirect part goes to the fork\'s dev site on the redirect\'s own @match lines', () => {
