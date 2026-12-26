@@ -491,8 +491,7 @@ SudokuPad is recorded again for every run (`LIVE_REFRESH=1`), since `?v=` may no
 A run with `XDG_CACHE_HOME` set moves the recording and Playwright's browser lookup alike, so `suiteEnv` pins `PLAYWRIGHT_BROWSERS_PATH` to `~/.cache/ms-playwright` for the suite (on Linux, unless it or npm's `playwright_browsers_path` is already set, which is how to point the watch at browsers installed under a moved `XDG_CACHE_HOME`).
 
 - **Two jobs, one a browser** (#1795): `watch` runs in Chromium and `watch-firefox` in Playwright's Firefox (`LIVE_BROWSER=firefox`, § Running in Firefox),
-  each `watch:live` and then the Tampermonkey test. Neither waits on the other, so one that cannot start does not stop the other's run. The timing step is
-  the Chromium job's alone. Every title filed names its browser, "Chrome" or "Firefox", and each browser's issue is deduped on its own.
+  each `watch:live` and then the Tampermonkey test. Neither waits on the other, so one that cannot start does not stop the other's run. Every title filed names its browser, "Chrome" or "Firefox", and each browser's issue is deduped on its own.
 - **A run writes its skips into the job summary**: the number of tests skipped, the whole suites skipped beside them (their tests are not in that
   number) and each skip line with its reason.
 - **A red night files one `bug` and `needs-info` issue** titled "Live tests fail in Chrome: the nightly full suite is red" (or "in Firefox"), naming every failing test and the SudokuPad version. A night that is red while that issue is still open (whatever the version) comments on it with that night's failing tests instead of filing another.
@@ -512,7 +511,7 @@ back on, open the Actions tab, pick "Watch SudokuPad" and press "Enable workflow
 on two boards, on the recorded SudokuPad. Each is timed from the user's action to the result showing, and the JSON `{
 "<metric>": <seconds> }` goes to stdout (progress to stderr). It is a measurement tool, not a check: `live/**/*.live.mjs` skips
 it, and `npm test` runs only its pure parts (`live/time.test.mjs`). Each metric is the median of 5 runs (`TIME_RUNS=<k>`), each
-run on a page of its own with the seven scripts that run at `document-idle` (all but Dark Page) injected as Tampermonkey does. The
+run on a page of its own with the seven scripts that run at `document-idle` (all but Dark Page and Puzzle History) injected as Tampermonkey does. The
 result is read once per animation frame, so a time is good to about 16 ms: a baseline of 0.008 s or 0.036 s is mostly the round
 trip from the browser to the script, and a change in it is a change in kind only when it is several frames.
 
@@ -536,9 +535,9 @@ runner's numbers read against it differ for that reason alone. A baseline is mov
 does: run `node live/time.mjs` and copy the result in. `live/time.test.mjs` fails when the file and the script's `METRICS`
 disagree.
 
-The nightly watch runs it as its own step (`.github/workflows/watch.yml`), on `dev` like the rest of the watch, and prints the JSON in the log and the run's summary.
-It is no gate and files no issue, but a run that fails (a page error, a board that is not full) turns the step red. The PR seam
-never runs it: it needs a live page and a quiet box.
+No workflow runs it (the nightly's timing step was deleted, #2119: its 9x9 board could not show a large board's slowness, and nobody
+compared its figures); the `performance` audit runs it. It is no gate and files no issue, and a run that fails (a page error, a board
+that is not full) exits 1. The PR seam never runs it: it needs a live page and a quiet box.
 
 ## The Tampermonkey test
 

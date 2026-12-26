@@ -22,7 +22,7 @@ export const METRICS = [
 const DEFAULT_RUNS = 5
 const IDLE = /^\/\/ @run-at\s+document-idle$/m
 
-// The scripts a manager injects at document-idle: every SudokuPad script but Dark Page, which runs at document-start.
+// The scripts a manager injects at document-idle: every SudokuPad script but Dark Page (document-start) and Puzzle History (no `@run-at` line).
 export const idleScripts = () => SCRIPTS.filter((script) => IDLE.test(scriptSource(script.file)))
 
 /** @param {number} ms */

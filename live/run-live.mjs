@@ -79,7 +79,10 @@ export async function runPart (files, runOnce = runFiles, log = console.log) {
   log(`running ${first.failed.size} failed file(s) once more`)
   const second = await runOnce([...first.failed.keys()])
   for (const [file, checks] of first.failed) {
-    log(`${second.failed.has(file) ? 'failed twice' : 'needed a second run'}: ${file}: ${(second.failed.get(file) ?? checks).join('; ') || 'no check named'}`)
+    const named = `${file}: ${(second.failed.get(file) ?? checks).join('; ') || 'no check named'}`
+    log(`${second.failed.has(file) ? 'failed twice' : 'needed a second run'}: ${named}`)
+    // A GitHub annotation, so a green run's page says which file needed it (#2119).
+    if (!second.failed.has(file)) log(`::warning title=Needed a second run::${named.replace(/%/g, '%25').replace(/\r/g, '%0D').replace(/\n/g, '%0A')}`)
   }
   return second.failed.size === 0
 }

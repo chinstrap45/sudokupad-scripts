@@ -4,9 +4,14 @@ import { execFileSync } from 'node:child_process'
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { pixelsDiffering } from './png.mjs'
 
 const dir = mkdtempSync(join(tmpdir(), 'look-picture-'))
 after(() => rmSync(dir, { recursive: true, force: true }))
+
+// A slowed core renders a pixel 1 step of 255 off in some channel (about 280 pixels in all, #2119): that is no selection, whose fill is far more.
+const STEP = 1
+const assertSame = (a, b, why) => assert.equal(pixelsDiffering(a, b, STEP), 0, `${why}: pixels differing by more than ${STEP}`)
 
 const lookAt = (name, snippet) => {
   const snippetFile = join(dir, `${name}.js`)
@@ -17,15 +22,15 @@ const lookAt = (name, snippet) => {
 }
 
 describe('npm run look --screenshot', () => {
-  it('shows no selection the snippet left, so its picture equals one of a page that selected nothing', () => {
+  it('shows no selection the snippet left, so its picture matches one of a page that selected nothing', () => {
     const plain = lookAt('plain', 'return 1')
     const selected = lookAt('selected', 'Framework.app.select([Framework.app.puzzle.cells[40]]); return 1')
-    assert.ok(plain.equals(selected), 'a selected cell is in the picture')
+    assertSame(plain, selected, 'a selected cell is in the picture')
   })
 
-  it('writes the same picture when SudokuPad\'s timer in the header has moved on', () => {
+  it('writes a matching picture when SudokuPad\'s timer in the header has moved on', () => {
     const plain = lookAt('sooner', 'return 1')
     const later = lookAt('later', 'Framework.app.timer.setStartTime(Date.now() - 3600000); return 1')
-    assert.ok(plain.equals(later), 'the timer is in the picture')
+    assertSame(plain, later, 'the timer is in the picture')
   })
 })

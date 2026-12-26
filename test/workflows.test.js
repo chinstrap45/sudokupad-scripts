@@ -432,9 +432,8 @@ describe('watch.yml (#1026)', () => {
     assert.match(inJob('watch-firefox', "title: 'Tampermonkey test fails"), /addons\.mozilla\.org/)
   })
 
-  it('times the shipped steps in the Chrome job alone', () => {
-    assert.ok(inJob('watch', 'node live/time.mjs'))
-    assert.doesNotMatch(job('watch-firefox'), /time\.mjs/)
+  it('runs no timing script in either job (#2119)', () => {
+    assert.doesNotMatch(read('watch.yml'), /time\.mjs/)
   })
 
   it('runs every night, and may file issues and read its earlier runs, which is how it sees a skipped night', () => {

@@ -23,7 +23,7 @@ one file (the **A script built from `src/`** bullet), and shared code lives in `
   UTC on GitHub Actions (and by hand through `workflow_dispatch`), in Chromium and, in a second job (`watch-firefox`), in Firefox;
   `live/README.md` § The daily watch has the rule.
 - **The timing script** (`live/time.mjs`, `perf-baseline.json`): `node live/time.mjs` times the five ruled steps (six metrics)
-  against the recorded SudokuPad; the nightly watch runs it on `dev`, never the PR seam. Before you change a step or its baseline:
+  against the recorded SudokuPad; the performance audit runs it, and no workflow does. Before you change a step or its baseline:
   read `live/README.md` § The timing script.
 - **Logic Masters Puzzle Preview** and **Logic Masters List Tools** run on logic-masters.de, not SudokuPad, and **Puzzle History**
   also reads a puzzle page there. Before you change `logic-masters-*.user.js` or `src/puzzle-history/logic-masters.js`, or query

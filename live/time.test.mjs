@@ -1,4 +1,4 @@
-// Blind to real SudokuPad: the timing itself needs a live page, so it runs in the nightly watch and no test here times anything.
+// Blind to real SudokuPad: the timing itself needs a live page, so the performance audit runs it and no test here times anything.
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
