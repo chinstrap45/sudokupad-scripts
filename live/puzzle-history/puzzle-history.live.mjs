@@ -1477,7 +1477,7 @@ describe('Puzzle History: removing', { concurrency: 3 }, () => {
     await barButton(p, 'Remove 1').click()
     await p.reload({ waitUntil: 'load' })
     // SudokuPad's timer logs an unpause entry in the replay when Start Puzzle comes 1000 ms or more after the page loaded.
-    await startPuzzle(p, { beforeStart: () => p.waitForTimeout(1500) })
+    await startPuzzle(p, { beforeStart: () => p.waitForTimeout(1500), logPauses: true })
     await saveAndCopy(p)
     assert.deepEqual(withoutRecord(await gmKeysOf(p, 'first')), ['removed_history-first'])
     await typeDigitKept(p, 4, 4, '6')

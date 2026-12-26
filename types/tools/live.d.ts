@@ -21,6 +21,7 @@ interface SudokuPadFramework {
 }
 
 declare const loadFPuzzle: any
+declare const Timer: any
 
 // The DOM turns a number into its string, and the checks' planted art passes one.
 interface Element {

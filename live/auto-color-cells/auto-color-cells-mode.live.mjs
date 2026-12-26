@@ -400,9 +400,6 @@ for (const mode of MODES) {
 
     before(async () => {
       ({ context, p, errors } = await openSession(browser(), script, { saved: { ...savedProfiles(PLANTED_PROFILES), [AUTO_STORAGE_KEY]: false }, mode }))
-      // Two digits: with one alone after a pause's end, SudokuPad 0.621.1 cuts the digit from the progress it loads (`Replay.fixReplay`), and a slow start logs such an end.
-      await selectCell(p, 0, 3)
-      await p.keyboard.press('7')
       await selectCell(p, 0, 2)
       await p.keyboard.press('4')
       // SudokuPad saves progress a moment after a change.
