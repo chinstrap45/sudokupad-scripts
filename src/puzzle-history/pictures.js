@@ -9,6 +9,8 @@ import { isOlder } from './puzzle-list.js'
 // The picture's side, and the pixels of one cell while the picture's frame is found.
 const SIZE_PX = 96
 const CELL_PX = 32
+// A drawing slower than this keeps the minute timer from drawing again (#2116): on a large board one costs a long stretch of the page's time.
+export const SLOW_DRAW_MS = 100
 
 /** @typedef {ReturnType<typeof import('../../lib/sudokupad.js').createGuard>} Guard */
 
@@ -55,9 +57,11 @@ function markOf (text) {
   return `2:${replay.length}.${hashOf(replay)}`
 }
 
-/** @param {{ feature: Guard['features'][string], held: Set<string> }} context */
-export function createPictures ({ feature, held }) {
+/** @param {{ feature: Guard['features'][string], held: Set<string>, clock?: () => number, raster?: (text: string) => Promise<string> }} context `clock` and `raster` are for a test. */
+export function createPictures ({ feature, held, clock = () => performance.now(), raster = rasterOf }) {
   let drawing = Promise.resolve()
+  // How long the last drawing took, from the board's SVG to the saved picture.
+  let lastMs = 0
   const draw = async () => {
     const id = openId()
     const key = progressKey(id)
@@ -66,10 +70,12 @@ export function createPictures ({ feature, held }) {
     if (!copy || held.has(key) || budget.total() > WARN_BYTES || !canDraw()) return
     const of = markOf(copy.text)
     if (pictureOf(id)?.of === of) return
+    const started = clock()
     const text = await PuzzleTools.puzzleToSvg({ width: SIZE_PX, height: SIZE_PX, background: '#fff', showselection: false })
     // Checked again with nothing run since the board was serialized: the puzzle or its fog can have changed while its styles were read.
     if (id !== openId() || !canDraw()) return
-    savePicture(id, { url: await rasterOf(text), of })
+    savePicture(id, { url: await raster(text), of })
+    lastMs = clock() - started
   }
   // A decode the page's leaving aborts fails as an EncodingError while the page is hidden. That is no change of SudokuPad's: the next draw tries again.
   /** @param {Error} error */
@@ -78,8 +84,10 @@ export function createPictures ({ feature, held }) {
     feature.skip(error)
   }
   return {
-    // One draw at a time; a failed one turns the pictures off.
-    draw () {
+    // One draw at a time; a failed one turns the pictures off. The minute timer (`timer`) draws none after a slow drawing; the board is
+    // drawn when the puzzle opens, when the tab is hidden and when the list opens.
+    draw ({ timer = false } = {}) {
+      if (timer && lastMs > SLOW_DRAW_MS) return drawing
       if (!feature.off) drawing = drawing.then(draw).catch(skipped)
       return drawing
     },
