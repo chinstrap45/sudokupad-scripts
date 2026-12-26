@@ -473,11 +473,9 @@ test('centerMarkScale: every count from 1 to 10, in Chrome and Firefox, with and
         const scale = centerMarkScale(size, count, large, firefox)
         assert.ok(scale <= size / 100, `${count} digits at ${size}% (large ${large}, Firefox ${firefox}): scale ${scale} is above the step`)
         assert.ok(widths[count] * scale <= CELL_WIDTH, `${count} digits at ${size}% (large ${large}, Firefox ${firefox}): ${widths[count] * scale} px is past the ${CELL_WIDTH} px cell`)
-        assert.ok(scale === size / 100 || widths[count] * (scale + 0.01) > CELL_WIDTH, `${count} digits at ${size}%: ${scale} is smaller than it need be`)
+        assert.ok(scale === size / 100 || widths[count] * (scale + 0.01) > CELL_WIDTH, `${count} digits at ${size}% (large ${large}, Firefox ${firefox}): ${scale} is not the largest scale that fits`)
       }
       assert.equal(centerMarkScale(100, count, large, firefox), 1)
-      const top = centerMarkScale(150, count, large, firefox)
-      assert.ok(top === 1.5 || widths[count] * (top + 0.01) > CELL_WIDTH, `${count} digits (large ${large}, Firefox ${firefox}): ${top} is not the largest scale that fits`)
     }
   }
 })

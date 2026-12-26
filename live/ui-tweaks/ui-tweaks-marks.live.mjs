@@ -446,8 +446,10 @@ describe('Halo size on puzzles that hide text', { concurrency: false }, () => {
   for (const [what, id] of [['givens', 'cell-givens'], ['corner marks', 'cell-pencilmarks']]) {
     it(`a board with no layer of ${what} turns the digit halo off and keeps SudokuPad's outline`, async () => {
       const { context, p } = await openBoard()
+      // An entered digit's group keeps its id in both rows, so a halo rule left on would reach it.
+      await act(p, 0, 2, 'value', '4')
       await p.evaluate((from) => { document.querySelector(`#svgrenderer #${from}`).id = 'renamed' }, id)
-      const stroke = () => p.evaluate(() => window.getComputedStyle(document.querySelector('#svgrenderer .cell-given')).stroke)
+      const stroke = () => p.evaluate(() => window.getComputedStyle(document.querySelector('#svgrenderer #cell-values text')).stroke)
       const outline = await stroke()
       await choose(p, '8 px')
       assert.equal(await stroke(), outline)
@@ -1230,6 +1232,9 @@ describe('The sample board in Board text, with no reload between checks', { conc
     await p.evaluate(() => document.querySelector('#sibling-frame-test').remove())
     await dialogButton(p, 'Restore defaults').click()
     assert.deepEqual((await looks(p)).sample, shown.sample, 'Restore defaults redraws the sample')
+    // Moved again, as Restore defaults already put the board back.
+    await pick(p, [['markHalo', '8 px'], ['centerMarkSize', '130%'], ['cornerMarkSize', '130%']])
+    assert.equal((await haloLook(p)).strokeWidth, '8px')
     await closeDialogWith(p, 'Cancel', DIALOG)
     assert.deepEqual((await looks(p)).board, before.board)
     assert.deepEqual(await state(p), plain)

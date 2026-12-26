@@ -1,8 +1,9 @@
 # Test review: UI Tweaks
 
-The sixth script of the review in #2014, done on 2026-12-26 at `91d11958`. A second reader checked the
-deletion list, five checks moved into other tests (§ The second reader), and Chris approved it the same day (#2193). `dev` had moved on. At `cf9b8fe0`, #2186 had changed `halo.js` and the
-halo-work test. None of the misses, new tests or listed tests is in either file. Nothing was run there.
+The sixth script of the review in #2014, done on 2026-12-26 at `91d11958`. A second reader checked the deletion list, and five checks
+moved into other tests (§ The second reader). The deletions are approved (Chris, 2026-12-26; #2193). `dev` had moved on meanwhile: at
+`cf9b8fe0`, #2186 had changed `halo.js` and the halo-work test. None of the misses, new tests or listed tests is in either file, and only
+the two real bugs were run there.
 
 ## Result
 
