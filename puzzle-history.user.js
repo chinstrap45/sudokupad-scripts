@@ -1617,8 +1617,6 @@ ${stack}`;
       if (waitingWrites.has(key)) gmStore.setData(key, { v: STORE_VERSION, data });
       else saveEnveloped(gmStore, key, data);
     },
-    /** @param {string} key */
-    isWaiting: (key) => waitingWrites.has(key),
     hasWaiting: () => waitingWrites.size > 0,
     // Tries every waiting write again, dropping those of the keys in `gone`.
     /** @param {Set<string>} gone */
@@ -1738,7 +1736,7 @@ ${stack}`;
     if (newer && (merged.progress !== held?.progress || merged.progress.time <= dismissedTime(progressName))) wanted.push([pendingKey(id), merged.progress.time, void 0]);
     if (Object.keys(merged.record).length > 0) wanted.push([recordKey(id), { ...recordOf(id), ...merged.record }, recordOf(id)]);
     if (merged.difficulty) wanted.push([difficultyKey(shortid || id), merged.difficulty, held?.difficulty]);
-    return wanted.flatMap(([key, value, had]) => value === void 0 || JSON.stringify(value) === JSON.stringify(had) && !gmStore.isWaiting(key) ? [] : [
+    return wanted.flatMap(([key, value, had]) => value === void 0 || JSON.stringify(value) === JSON.stringify(had) ? [] : [
       /** @type {[string, unknown]} */
       [key, { v: STORE_VERSION, data: value }]
     ]);

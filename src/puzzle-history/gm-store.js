@@ -66,8 +66,6 @@ export const gmStore = {
     if (waitingWrites.has(key)) gmStore.setData(key, { v: STORE_VERSION, data })
     else saveEnveloped(gmStore, key, data)
   },
-  /** @param {string} key */
-  isWaiting: (key) => waitingWrites.has(key),
   hasWaiting: () => waitingWrites.size > 0,
   // Tries every waiting write again, dropping those of the keys in `gone`.
   /** @param {Set<string>} gone */

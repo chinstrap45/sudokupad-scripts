@@ -151,7 +151,7 @@ export function loadPuzzles (puzzles) {
   return { loaded, total: puzzles.length }
 }
 
-// The values to store when `held` becomes `merged`: each that differs, and each whose key has a waiting write, which would replace the stored one later.
+// The values that change when `held` becomes `merged`, as stored. `held` has the waiting writes in it, so what the file changes replaces them.
 /** @param {string} id @param {PuzzleEntry | undefined} held @param {PuzzleEntry} merged @returns {[string, unknown][]} */
 function writesFor (id, held, merged) {
   const [progressName, notesName, changesName] = puzzleSavedKeys(id, '')
@@ -165,7 +165,7 @@ function writesFor (id, held, merged) {
   if (newer && (merged.progress !== held?.progress || merged.progress.time <= dismissedTime(progressName))) wanted.push([pendingKey(id), merged.progress.time, undefined])
   if (Object.keys(merged.record).length > 0) wanted.push([recordKey(id), { ...recordOf(id), ...merged.record }, recordOf(id)])
   if (merged.difficulty) wanted.push([difficultyKey(shortid || id), merged.difficulty, held?.difficulty])
-  return wanted.flatMap(([key, value, had]) => (value === undefined || (JSON.stringify(value) === JSON.stringify(had) && !gmStore.isWaiting(key)) ? [] : [/** @type {[string, unknown]} */([key, { v: STORE_VERSION, data: value }])]))
+  return wanted.flatMap(([key, value, had]) => (value === undefined || JSON.stringify(value) === JSON.stringify(had) ? [] : [/** @type {[string, unknown]} */([key, { v: STORE_VERSION, data: value }])]))
 }
 
 /** @param {string} key */

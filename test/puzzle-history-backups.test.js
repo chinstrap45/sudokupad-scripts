@@ -375,6 +375,7 @@ test('a file load that keeps a refused newer progress keeps the refused notes wi
   site.set('progress_abc', progress(300, 'longer'))
   site.set(NOTES, '[1,2,3]')
   backups.copier(new Set())()
+  assert.equal(backups.entryOf('abc')?.notes?.text, '[1,2,3]', 'and Save all has them')
   makeRoom(backups)
   site.clear()
   backups.loadPuzzles([entry(200, { notes: { text: '[9]', time: 200 } })])
