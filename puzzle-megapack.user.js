@@ -15538,13 +15538,13 @@ ${selectors.join(", ")} { stroke-width: ${size + weight}px !important; }` : "";
     const { wasThere, passingStyle, putBack } = pictureWork(records);
     for (const record of records) {
       if (putBack(record)) continue;
-      const { type, target, addedNodes, removedNodes } = record;
+      const { type, target, attributeName, addedNodes, removedNodes } = record;
       const element3 = target instanceof window.Element ? target : target.parentElement;
       if (element3?.closest(`#${HALO_LAYER_ID3}`)) {
         if ([...removedNodes].some(wasThere)) return wholeBoard();
         continue;
       }
-      if (!element3 || element3.closest(OWN_STYLE)) continue;
+      if (!element3 || element3.closest(OWN_STYLE) || attributeName === PRESS_CLAIM_ATTRIBUTE) continue;
       const changed = [...addedNodes, ...removedNodes].filter((node) => !(node instanceof window.Element && node.matches(OWN_STYLE)) && !passingStyle(node));
       if (type === "childList" && changed.length === 0) continue;
       const group = element3.closest(HALO_GROUP_SELECTOR);

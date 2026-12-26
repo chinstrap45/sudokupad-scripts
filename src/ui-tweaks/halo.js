@@ -1,5 +1,6 @@
 import { isFirefox } from '../../lib/browser.js'
 import { keepInOneLayer } from '../../lib/one-layer.js'
+import { PRESS_CLAIM_ATTRIBUTE } from '../../lib/press-claim.js'
 import { SVG_NS, CLASS_PREFIX, STYLE_ID } from './names.js'
 import { HALO_LAYER_ID, HALO_CLASS, HALO_TOP_CLASS, HALO_MIXED_GROUPS, HALO_UNDER_GROUPS, HALO_GROUPS, MIXED_SHAPE_SELECTOR } from './board-css.js'
 
@@ -418,14 +419,15 @@ function haloPlanOf (records) {
   const { wasThere, passingStyle, putBack } = pictureWork(records)
   for (const record of records) {
     if (putBack(record)) continue
-    const { type, target, addedNodes, removedNodes } = record
+    const { type, target, attributeName, addedNodes, removedNodes } = record
     const element = target instanceof window.Element ? target : target.parentElement
     if (element?.closest(`#${HALO_LAYER_ID}`)) {
       // SudokuPad put a picture in the place of a copy that is an emoji. Large Puzzle Tools' own text, put here for a reading, comes and goes in one turn.
       if ([...removedNodes].some(wasThere)) return wholeBoard()
       continue
     }
-    if (!element || element.closest(OWN_STYLE)) continue
+    // No style rule reads the press claim these scripts keep on <html>.
+    if (!element || element.closest(OWN_STYLE) || attributeName === PRESS_CLAIM_ATTRIBUTE) continue
     // Not this script's own styles, nor a picture's: they change no text.
     const changed = [...addedNodes, ...removedNodes].filter((node) => !(node instanceof window.Element && node.matches(OWN_STYLE)) && !passingStyle(node))
     if (type === 'childList' && changed.length === 0) continue
