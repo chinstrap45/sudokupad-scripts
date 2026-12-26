@@ -170,6 +170,20 @@ Its settings dialog says when Test Large Puzzle UI is off, and holds the Speed f
 - On a puzzle it opened, **Next** picks again and **Ignore** puts the puzzle on the site's Ignore list first. Both are still there when you come back to that puzzle with the browser's Back button, and **Next** says "This is the only one left" and stays when no other puzzle is left. The Random button's name follows a default list changed in another tab.
 - On your observation list, a separate **Unobserve all solveds** button takes every solved puzzle off the list, after asking, one request every two seconds.
 
+### Logic Masters Puzzle Preview
+
+- It looks up the puzzles on or near the screen first, even after you scroll, one at a time, with a pause after each.
+
+### Penpa+ Redirect
+
+What ChinStrap's Penpa+ has beyond [its page](https://chinstrap45.github.io/sudokupad-scripts/penpa-redirect.html):
+
+- **Try** can be pressed again inside a guess, for a guess within a guess.
+- The pinned tools are on **Z**, **X**, **C**, **V**, **B** and **N**, and you can save your own presets.
+- Coordinates outside the grid can be turned on, and you choose which cell is row 1, column 1.
+- The cards can be dragged, resized, folded or closed, and the next puzzle opens with the same layout.
+- An edit link opens its own page, with the same cards, its own pinned tools and no clock.
+
 ## License
 
 [MIT](LICENSE)
