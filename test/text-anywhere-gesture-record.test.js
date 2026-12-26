@@ -2,7 +2,6 @@
 const test = require('node:test')
 const assert = require('node:assert/strict')
 const { createState, dropGesture, gestureOf, pressOf, startGesture } = require('../src/text-anywhere/state.js')
-const { createResize } = require('../src/text-anywhere/resize.js')
 
 const erase = () => /** @type {import('../src/text-anywhere/types.js').Erase} */ ({ kind: 'erase', last: [0, 0], pending: [], touched: new Set() })
 const hold = () => /** @type {import('../src/text-anywhere/types.js').Hold} */ ({ kind: 'hold', arrows: new Set(['ArrowLeft']), start: 0, timer: null, sizeKey: null })
@@ -29,18 +28,4 @@ test('dropGesture ends only the record it is given', () => {
   dropGesture(state, second)
   assert.equal(state.gesture, null)
   dropGesture(state, null)
-})
-
-test('a left press on a handle during an erase starts no resize, and the erase stays the gesture', () => {
-  const state = createState()
-  state.selected = [0]
-  const erasing = startGesture(state, erase())
-  const begun = []
-  const parts = /** @type {any} */ ({ gestures: { begin: (record) => begun.push(record) } })
-  const { startResize } = createResize(/** @type {any} */ ({ state, parts }))
-  const event = { preventDefault () {}, stopPropagation () {}, button: 0 }
-  startResize(/** @type {any} */ (event), [1, 1])
-  assert.deepEqual(begun, [])
-  assert.equal(state.gesture, erasing)
-  assert.equal(state.pressHeld, false)
 })

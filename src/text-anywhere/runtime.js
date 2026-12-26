@@ -103,7 +103,7 @@ export function runPage (guard, { version, skips = {} }) {
       const point = eventPoint(event)
       if (event.button === SECONDARY_BUTTON) {
         if (state.notesHidden) return true
-        // An erase works on the notes as they are, so no arrow or size hold goes on under it.
+        // An erase works on the notes as they are, so `begin` first ends any arrow or size hold.
         const at = map.toBoard(point)
         parts.gestures.begin({ kind: 'erase', last: at, pending: [], touched: new Set() })
         parts.gestures.touchAlong(at, at, map)
@@ -227,7 +227,8 @@ export function runPage (guard, { version, skips = {} }) {
         return true
       }
       // A nudge would move or save a note the gesture holds as it was at the press, and a press and a held key are never both the gesture in progress.
-      if (press && ARROWS[event.key]) return true
+      // A rectangle drag with nothing selected has no nudge to start, so the arrow goes on to the cell cursor as before.
+      if (press && ARROWS[event.key] && (state.selected.length > 0 || press.kind !== 'drag' || press.move)) return true
       if (state.selected.length === 0) return false
       if (event.key === 'Escape') parts.noteList.select([])
       else if (ARROWS[event.key]) parts.keyHolds.pressArrow(event.key, event.shiftKey)

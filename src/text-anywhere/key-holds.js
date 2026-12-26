@@ -110,7 +110,7 @@ export function createKeyHolds ({ state, parts }) {
     dropIdleHold()
     parts.saving.releaseHeld()
   }
-  // An arrow's release ends the nudge even when a stopHold (Escape, a click off the notes) already emptied heldArrows, which leaves the hold open.
+  // An arrow's release ends the nudge even when a stopHold (Escape, a click off the notes) already emptied the hold's arrows, which leaves the hold open.
   /** @param {KeyboardEvent} event */
   function releaseKey (event) {
     sizeHold.release(event.code)

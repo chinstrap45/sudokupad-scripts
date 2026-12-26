@@ -14820,7 +14820,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
           if (!press) parts.keyHolds.pressSizeKey(event.code, sizeDirection);
           return true;
         }
-        if (press && ARROWS[event.key]) return true;
+        if (press && ARROWS[event.key] && (state.selected.length > 0 || press.kind !== "drag" || press.move)) return true;
         if (state.selected.length === 0) return false;
         if (event.key === "Escape") parts.noteList.select([]);
         else if (ARROWS[event.key]) parts.keyHolds.pressArrow(event.key, event.shiftKey);
