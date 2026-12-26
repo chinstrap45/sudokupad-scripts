@@ -111,6 +111,7 @@ describe('runPart', () => {
     assert.equal(ok, true)
     assert.deepEqual(ran, [['a', 'b']])
     assert.doesNotMatch(log, /second run/)
+    assert.doesNotMatch(log, /::warning/)
   })
 
   it('runs only the failed file again, and is green naming its check when it then passes', async () => {
@@ -118,6 +119,7 @@ describe('runPart', () => {
     assert.equal(ok, true)
     assert.deepEqual(ran, [['a', 'b'], ['b']])
     assert.match(log, /^needed a second run: b: slow check$/m)
+    assert.match(log, /^::warning title=Needed a second run::b: slow check$/m)
   })
 
   it('is red when a file fails twice, naming the check that failed the second time', async () => {
@@ -126,6 +128,8 @@ describe('runPart', () => {
     assert.equal(ran.length, 2)
     assert.match(log, /^needed a second run: a: one$/m)
     assert.match(log, /^failed twice: b: three$/m)
+    assert.doesNotMatch(log, /::warning title=Needed a second run::b/)
+    assert.match(log, /^::warning title=Needed a second run::a: one$/m)
   })
 })
 
