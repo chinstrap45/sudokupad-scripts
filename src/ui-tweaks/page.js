@@ -10,7 +10,7 @@ import { SIZE_NAMES, sizeText, MARK_HALO, OPTION_ROWS, DEFAULT_OPTIONS, readOpti
 import { LETTER_MODE_KEY, letterKeyHandlers, setLetterModeUnder, opensOnDigits, isHeldTabToStop } from './letter-keys.js'
 import { wheelDelta, accumulateWheel, steppedIndex } from './wheel.js'
 import { limitRightDrag } from '../../lib/right-drag.js'
-import { colorPageCss, paintablePalette, addColorPage, removeColorPage, lastAddedPage, withoutAddedPages, samePalette } from './color-pages.js'
+import { colorPageCss, paintablePalette, addColorPage, removeColorPage, lastAddedPage, addedPageCount, withoutAddedPages, samePalette } from './color-pages.js'
 import { buildBoardCss, buildHaloCss } from './board-css.js'
 import { watchHaloCopies, isWatchingHalo } from './halo.js'
 import { sampleBoardSvg, fitCageLabelBox } from './sample.js'
@@ -107,6 +107,8 @@ export function runPage (guard, { version: scriptVersion, skips }) {
     return (stored && paintablePalette(stored)) ?? (stored?.colors && Array.isArray(stored.pages) ? stored : own)
   }
 
+  const addedPagesSaved = () => colorPages.runInDialog(() => addedPageCount(storedPalette(Framework.app.tools.colour.palette)) > 0)
+
   // A Save action: a throw goes to the dialog, which says so and puts the options back, and the tool gets its earlier palette again.
   /** @param {((palette: Palette) => Palette | null)[]} steps what the dialog did to the pages, in order */
   function savePalette (steps) {
@@ -179,7 +181,7 @@ export function runPage (guard, { version: scriptVersion, skips }) {
     let pages = null
     // Each change to the pages, kept to be made again on the palette as saved when Save is pressed.
     /** @type {((palette: Palette) => Palette | null)[]} */
-    const pageSteps = []
+    let pageSteps = []
     // The options Restore defaults set: a Save writes them even where this tab's copy already shows the default.
     const restored = new Set()
     const draftPalette = () => pages ?? currentPalette()
@@ -206,7 +208,8 @@ export function runPage (guard, { version: scriptVersion, skips }) {
         saveChangedOptions(savedOptionsStore, draft, options, restored)
         applyOptions({ ...draft })
         // Last, so a failure here still has the options' snapshot to go back to.
-        if (pagesChanged()) savePalette(pageSteps)
+        // Restore defaults also takes out a page another tab saved, which this tab's palette does not show.
+        if (pagesChanged() || (pageSteps.includes(withoutAddedPages) && addedPagesSaved())) savePalette(pageSteps)
       },
       copyPaste: {
         copied: () => saved.runInDialog(() => copiedSettings(savedOptionsStore)),
@@ -255,7 +258,7 @@ export function runPage (guard, { version: scriptVersion, skips }) {
         const palette = draftPalette()
         if (!palette) return
         pages = withoutAddedPages(palette) ?? pages
-        pageSteps.push(withoutAddedPages)
+        pageSteps = [withoutAddedPages]
       })
       showPageButtons()
     }
@@ -277,10 +280,13 @@ export function runPage (guard, { version: scriptVersion, skips }) {
         const change = event.currentTarget.dataset.colorPage === 'add' ? addColorPage : removeColorPage
         colorPages.run(() => {
           const current = draftPalette()
-          // A removal is replayed on the saved palette by the page the player saw go, not by its place.
-          const keys = change === removeColorPage ? lastAddedPage(current) : undefined
           pages = change(current) ?? pages
-          pageSteps.push(keys ? (palette) => removeColorPage(palette, keys) : change)
+          if (change === addColorPage) return pageSteps.push(addColorPage)
+          // A page added in this dialog is the last one, and its Remove drops the Add: another tab may have saved a page under the same keys.
+          if (pageSteps.at(-1) === addColorPage) return pageSteps.pop()
+          // A removal is replayed on the saved palette by the page the player saw go, not by its place.
+          const keys = lastAddedPage(current)
+          pageSteps.push((palette) => removeColorPage(palette, keys))
         })
         showPageButtons()
       }))

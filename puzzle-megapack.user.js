@@ -15796,6 +15796,7 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS2}`, halo, options[HALO_STRENGTH])}${halo
       const stored2 = Framework.getData(PALETTE_KEY);
       return (stored2 && paintablePalette(stored2)) ?? (stored2?.colors && Array.isArray(stored2.pages) ? stored2 : own);
     };
+    const addedPagesSaved = () => colorPages.runInDialog(() => addedPageCount(storedPalette(Framework.app.tools.colour.palette)) > 0);
     function savePalette(steps) {
       colorPages.runInDialog(() => {
         const tool = Framework.app.tools.colour;
@@ -15847,7 +15848,7 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS2}`, halo, options[HALO_STRENGTH])}${halo
     function openDialog3() {
       const draft = { ...options };
       let pages = null;
-      const pageSteps = [];
+      let pageSteps = [];
       const restored = /* @__PURE__ */ new Set();
       const draftPalette = () => pages ?? currentPalette();
       const pagesChanged = () => {
@@ -15871,7 +15872,7 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS2}`, halo, options[HALO_STRENGTH])}${halo
         save: () => {
           saveChangedOptions2(savedOptionsStore, draft, options, restored);
           applyOptions({ ...draft });
-          if (pagesChanged()) savePalette(pageSteps);
+          if (pagesChanged() || pageSteps.includes(withoutAddedPages) && addedPagesSaved()) savePalette(pageSteps);
         },
         copyPaste: {
           copied: () => saved.runInDialog(() => copiedSettings8(savedOptionsStore)),
@@ -15920,7 +15921,7 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS2}`, halo, options[HALO_STRENGTH])}${halo
           const palette = draftPalette();
           if (!palette) return;
           pages = withoutAddedPages(palette) ?? pages;
-          pageSteps.push(withoutAddedPages);
+          pageSteps = [withoutAddedPages];
         });
         showPageButtons();
       };
@@ -15943,9 +15944,11 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS2}`, halo, options[HALO_STRENGTH])}${halo
           const change = event.currentTarget.dataset.colorPage === "add" ? addColorPage : removeColorPage;
           colorPages.run(() => {
             const current = draftPalette();
-            const keys = change === removeColorPage ? lastAddedPage(current) : void 0;
             pages = change(current) ?? pages;
-            pageSteps.push(keys ? (palette) => removeColorPage(palette, keys) : change);
+            if (change === addColorPage) return pageSteps.push(addColorPage);
+            if (pageSteps.at(-1) === addColorPage) return pageSteps.pop();
+            const keys = lastAddedPage(current);
+            pageSteps.push((palette) => removeColorPage(palette, keys));
           });
           showPageButtons();
         }));

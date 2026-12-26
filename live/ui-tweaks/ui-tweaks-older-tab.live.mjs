@@ -64,6 +64,7 @@ describe('UI Tweaks: a Save in an older tab (#2032)', { concurrency: false }, ()
     await dialogButton(tabs.older, 'Restore defaults').click()
     await closeDialogWith(tabs.older, 'Save', DIALOG)
     assert.equal(await stored(tabs.older, 'UiTweaks_wheelMode'), null, 'back at the default with nothing else to save')
+    assert.equal(await stored(tabs.older, 'ToolColor_palette'), null, 'with no added page to take out, SudokuPad\'s default palette is not saved')
   })
 
   it('Copy settings in the older tab copies what the newer one saved', async () => {
@@ -181,4 +182,60 @@ describe('UI Tweaks: Remove color page in an older tab (#2032)', { concurrency: 
     await closeDialogWith(older, 'Save', DIALOG)
     assert.equal(await storedPageCount(older), 3)
   })
+})
+
+// #2192: the older tab, opened first, shows no added page in any case here.
+describe('UI Tweaks: a color page the older tab never showed (#2192)', { concurrency: false }, () => {
+  let tabs
+  before(async () => { tabs = await twoTabs() })
+  after(async () => { await tabs.context.close() })
+  closeDialogsAFailedCaseOpens(() => tabs.older)
+  closeDialogsAFailedCaseOpens(() => tabs.newer)
+
+  const removePageButton = (p) => p.locator(`${DIALOG} [data-color-page="remove"]`)
+  const storedPalette = (p) => savedValue(p, 'ToolColor_palette')
+
+  it('Add, Remove, Add in the older tab adds one page and leaves the newer tab\'s page and its colors', async () => {
+    const { newer, older } = tabs
+    await openDialog(newer)
+    await addPageButton(newer).click()
+    await closeDialogWith(newer, 'Save', DIALOG)
+    // What SudokuPad's own edit mode does to a color.
+    await newer.evaluate(() => {
+      const tool = Framework.app.tools.colour
+      tool.setColor('u1', 'rgb(1, 2, 3)')
+      tool.savePalette(tool.palette)
+    })
+    const saved = await storedPalette(newer)
+    assert.equal(saved.colors.u1, 'rgb(1, 2, 3)', 'the recolor is saved')
+    assert.equal(await pageCount(older), 3, 'the older tab does not show the page')
+    await openDialog(older)
+    await addPageButton(older).click()
+    await removePageButton(older).click()
+    await addPageButton(older).click()
+    await closeDialogWith(older, 'Save', DIALOG)
+    const after = await storedPalette(older)
+    assert.deepEqual(after.pages.slice(0, -1), saved.pages, 'the pages the newer tab saved, and one more')
+    assert.deepEqual(Object.fromEntries(Object.keys(saved.colors).map((key) => [key, after.colors[key]])), saved.colors)
+  })
+
+  it('Restore defaults in the older tab removes the page the newer tab added', async () => {
+    const { newer, older } = tabs
+    await reloadWith(newer, [SCRIPT_FILE])
+    await openDialog(newer)
+    await dialogButton(newer, 'Restore defaults').click()
+    await closeDialogWith(newer, 'Save', DIALOG)
+    await reloadWith(older, [SCRIPT_FILE])
+    assert.equal(await pageCount(older), 3)
+    await openDialog(newer)
+    await addPageButton(newer).click()
+    await closeDialogWith(newer, 'Save', DIALOG)
+    assert.equal(await storedPageCount(newer), 4)
+    await openDialog(older)
+    await dialogButton(older, 'Restore defaults').click()
+    await closeDialogWith(older, 'Save', DIALOG)
+    assert.equal(await storedPageCount(older), 3)
+  })
+
+  it('no page error', () => assert.deepEqual(tabs.errors, []))
 })
