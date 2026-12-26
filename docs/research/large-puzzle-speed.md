@@ -107,7 +107,7 @@ UI Tweaks' halo used to copy every mark SudokuPad wrote again at an entry, and e
 - **Now** a mark written again with the same markup keeps its copies. Styles are read once for each kind of part (its attributes but its place, and those of what it is in up to its group; two parts of one kind that a rule by position, `:nth-child`, tells apart are read as one). A page change is held
   against the looks the copies were made with, and copies everything again only when one differs.
 - **A trap:** SudokuPad's conflict check takes the class `conflict` off every element of the board, the halo's copies too, and puts it back on the marks alone. A kept copy must get its class back, or a
-  rule on `.conflict` that sets a size or weight stops reaching it.
+  rule on `.conflict` that sets a size or weight stops reaching it. Since #2151 a copy has no such class, and gets the size or weight written on it.
 - **A second trap:** the picture the minimap and Screenshot draw adds a style to the board and takes it out in one turn. Holding the looks against the page after each one took a picture of the board below from about
   60 to 300 ms, because the browser works out every style again, so those records are still passed over (#2066).
 - **Script time**, median of 11, headless Chromium on a loaded box, no conflicts on the board, before and after: a made-up 9x9 with 8 marks in every empty cell, a mark 10 and 5 ms, a digit 11 and 6 ms, a body class that restyles nothing
@@ -450,9 +450,49 @@ Fixed in `src/ui-tweaks/halo.js`: `haloPlanOf` leaves out every attribute record
 
 **Time**, a made-up 48x48 with 1,152 digits and marks that break the rules (7,680 conflicting texts), halo 8, `halo-audit.mjs 48x48 <set> 8 time 5` with `CONFLICTS=1`, headless Chromium on a loaded box, main-thread task of the median digit, one run each: all nine scripts 636 ms before, 516 after the put-back, 484 with the `contains` change; only Large Puzzle Tools 137 and 111. So a digit with all nine is still about 4 times one with Large Puzzle Tools alone: **the 1.5 times of the ticket is not reached.**
 
-**What is left** (a CPU profile of a digit with all nine, 216 ms of SudokuPad's call): Auto Color Cells' `enter` and `recolor` hold it, as the audit said (SudokuPad's conflict check runs three times for one digit with that script on: `enter` 126 ms, `recolor` 69 ms). Under it, UI Tweaks' observer still takes about 180 ms (`haloPlanOf` 129, of which `pictureWork` 66 for reading about 40,000 records; `putCopiesClassesBack` 26; the copy 22) and Large Puzzle Tools' `check` 45 ms. The 40,000 records are SudokuPad's own writes, three checks over 7,680 conflicting texts, and every script that watches the board reads each one. Making the checks fewer is Auto Color Cells' change (`inOneUndoStep` runs them), which this ticket did not touch; reading fewer records would need the halo's observer to stop recording a class it only puts back, which SudokuPad's writes do not allow. Both are left for #2151.
+**What is left** (a CPU profile of a digit with all nine, 216 ms of SudokuPad's call): Auto Color Cells' `enter` and `recolor` hold it, as the audit said (SudokuPad's conflict check runs three times for one digit with that script on: `enter` 126 ms, `recolor` 69 ms). Under it, UI Tweaks' observer still takes about 180 ms (`haloPlanOf` 129, of which `pictureWork` 66 for reading about 40,000 records; `putCopiesClassesBack` 26; the copy 22) and Large Puzzle Tools' `check` 45 ms. The 40,000 records are SudokuPad's own writes, three checks over 7,680 conflicting texts, and every script that watches the board reads each one. Making the checks fewer is Auto Color Cells' change (`inOneUndoStep` runs them), which this ticket did not touch; reading fewer records would need the halo's observer to stop recording a class it only puts back, which SudokuPad's writes do not allow. Both were left for #2151 (the next section).
 
 **Pictures:** the halo copies are the same ones as before (the live test above keeps every copy, and a conflict colour comes from the page's rule on the mark, which this change leaves alone); no new picture was taken.
+
+## One check for a digit (2026-12-26, #2151)
+
+Question: can a digit on a board full of conflicts cost at most 1.5 times what it does with only Large Puzzle Tools? Verdict: yes, on both made-up boards, about 1.4 times.
+
+**Three changes.**
+
+- **Auto Color Cells makes one check a digit** (`inOneUndoStep`, `src/auto-color-cells/cell-coloring.js`). It puts the entry and its colors in one undo step, and SudokuPad checked after the entry, after each color and at the step's end.
+  Now `App.check` is held back until the end. A color never makes or ends a conflict, so the last check says what the board shows. A step SudokuPad opened itself (a paste) and an Undo are as before.
+- **The halo's copies do not have the class `conflict`** (`copyText`, `src/ui-tweaks/halo.js`), so a check writes nothing on them and there is nothing to put back. A shape style that a rule on `.conflict` gives a mark is written on its copy, as for any rule that does not reach a copy.
+- **The halo asks an attribute record for no lists of nodes** (`pictureWork`), and asks once for each element whether its attribute was put back.
+
+**Counts.** Checks of one digit that changes its cell's color: 4 before, 1 after (`live/auto-color-cells/auto-color-cells-one-check.live.mjs`). Records the halo reads for one digit with 240 conflicting marks and UI Tweaks alone: 982 before, 502 after, of which 480 are SudokuPad's own two writes a mark
+(`live/ui-tweaks/ui-tweaks-halo-work.live.mjs`).
+
+**Time**, main-thread ms, headless Chromium on a loaded box (load 12 to 21), `halo-audit.mjs 48x48 <set> 8 time 9` with `CONFLICTS=1 ONLY=digit`, the 48x48 with 1,152 digits and 7,680 conflicting marks. Each figure is the median of five runs taken in turn, with the lowest and highest run:
+
+| Scripts | A digit | An undo of it | A redo of it |
+| --- | --- | --- | --- |
+| all nine, before | 610 (492 to 727) | 266 (226 to 347) | 314 (243 to 397) |
+| all nine, after | 215 (196 to 282) | 218 (195 to 295) | 267 (235 to 339) |
+| only Large Puzzle Tools | 156 (137 to 225) | 170 (148 to 177) | 183 (153 to 204) |
+
+**Leave-one-out**, a digit, before and after, one run each (load 10 to 34), so a difference under about 80 ms says nothing. The 70x72 has 2,520 digits and 16,800 conflicting marks; the one of the ticket (2,450 digits and 11,225 marks, 1,594 ms) was not kept, so this board stands in for it:
+
+| Scripts | 48x48 | 70x72 |
+| --- | --- | --- |
+| all nine | 801, 223 | 1,702, 654 |
+| all but UI Tweaks | 274, 238 | 522, 548 |
+| all but Dark Page | 446, 295 | 818, 632 |
+| all but Adjustable Grid Labels | 330, 277 | 742, 618 |
+| all but Auto Color Cells | 319, 238 | 652, 630 |
+| only Large Puzzle Tools (its code is the same in both) | 162, 239 | 508, 465 |
+
+Before, all nine took far longer than all but any one script. That was not looked into; after, no script left out makes a difference larger than the noise.
+
+**What takes the rest** (a CPU profile of a digit on the 48x48 with all nine, one run): UI Tweaks' observer 61 ms, of which `haloPlanOf` 32 for the two records a mark, and `drawHaloCopies` 28, nearly all of it the first question about the layout after the entry, which makes the browser work it out. Auto Color Cells' own code is 2 ms.
+Fewer records would need SudokuPad to leave the class on a mark that keeps it.
+
+**Pictures:** a made-up 12x12 and a 36x36 (with Large Puzzle Tools' tiles on), halo 8 at 70, with all scripts and without Large Puzzle Tools, before and after the change: a digit, its undo and redo, a digit in three cells, a digit that clears a conflict, a clear and five undos give the same picture to the byte, and the same digits, colors and conflicts.
 
 ## One zoom notch stalled (2026-12-26, #2136)
 

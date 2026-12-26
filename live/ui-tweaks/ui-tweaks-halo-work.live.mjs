@@ -121,7 +121,7 @@ describe('UI Tweaks\' halo on a board of many texts', { concurrency: false }, ()
     assert.equal(await copies(p), TEXTS)
   })
 
-  // SudokuPad's conflict check takes `conflict` off every text and puts it back, three times for a digit with Auto Color Cells on. An attribute that ends where it began is no change, so no text is read for it (#2135).
+  // SudokuPad's conflict check takes `conflict` off every text and puts it back, once for each check. An attribute that ends where it began is no change, so no text is read for it (#2135).
   it('reads no text when a check takes the class conflict off every text and puts it back', async (t) => {
     const group = '#svgrenderer #cell-values'
     await p.evaluate((selector) => { for (const text of document.querySelectorAll(`${selector} text`)) text.classList.add('conflict') }, group)
