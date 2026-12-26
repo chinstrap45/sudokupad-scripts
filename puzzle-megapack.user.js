@@ -15797,11 +15797,13 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS2}`, halo, options[HALO_STRENGTH])}${halo
     function savePalette(steps) {
       colorPages.runInDialog(() => {
         const tool = Framework.app.tools.colour;
+        const stored2 = storedPalette(tool.palette);
+        const next = steps.reduce((palette, step) => step(palette) ?? palette, stored2);
+        if (samePalette(next, stored2) && samePalette(next, tool.palette)) return;
         writeOrRestore(() => {
           const was = tool.palette;
           return () => tool.setPalette(was);
         }, () => {
-          const next = steps.reduce((palette, step) => step(palette) ?? palette, storedPalette(tool.palette));
           tool.setPalette(next);
           tool.savePalette(next);
         });
@@ -15845,14 +15847,9 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS2}`, halo, options[HALO_STRENGTH])}${halo
     function openDialog3() {
       const draft = { ...options };
       let pages = null;
-      const pageSteps = [];
+      let pageSteps = [];
       const restored = /* @__PURE__ */ new Set();
       const draftPalette = () => pages ?? currentPalette();
-      const pagesChanged = () => {
-        if (pages === null) return false;
-        const palette = currentPalette();
-        return !palette || !samePalette(pages, palette);
-      };
       const body = showSettingsDialog(dialogs, {
         prefix: CLASS_PREFIX8,
         name: SCRIPT_NAME9,
@@ -15862,14 +15859,14 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS2}`, halo, options[HALO_STRENGTH])}${halo
         bodyId: DIALOG_ID6,
         styleId: DIALOG_STYLE_ID5,
         css: DIALOG_CSS5,
-        changed: () => changedRows(OPTION_ROWS2, draft, options).length > 0 || restored.size > 0 || pagesChanged(),
+        changed: () => changedRows(OPTION_ROWS2, draft, options).length > 0 || restored.size > 0 || pageSteps.length > 0,
         centerOverBoard: false,
         snapshot: snapshotSave3,
         feature: settingsEntry,
         save: () => {
           saveChangedOptions2(savedOptionsStore, draft, options, restored);
           applyOptions({ ...draft });
-          if (pagesChanged()) savePalette(pageSteps);
+          if (pageSteps.length > 0) savePalette(pageSteps);
         },
         copyPaste: {
           copied: () => saved.runInDialog(() => copiedSettings8(savedOptionsStore)),
@@ -15918,7 +15915,7 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS2}`, halo, options[HALO_STRENGTH])}${halo
           const palette = draftPalette();
           if (!palette) return;
           pages = withoutAddedPages(palette) ?? pages;
-          pageSteps.push(withoutAddedPages);
+          pageSteps = [withoutAddedPages];
         });
         showPageButtons();
       };
@@ -15941,9 +15938,11 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS2}`, halo, options[HALO_STRENGTH])}${halo
           const change = event.currentTarget.dataset.colorPage === "add" ? addColorPage : removeColorPage;
           colorPages.run(() => {
             const current = draftPalette();
-            const keys = change === removeColorPage ? lastAddedPage(current) : void 0;
             pages = change(current) ?? pages;
-            pageSteps.push(keys ? (palette) => removeColorPage(palette, keys) : change);
+            if (change === addColorPage) return pageSteps.push(addColorPage);
+            if (pageSteps.at(-1) === addColorPage) return pageSteps.pop();
+            const keys = lastAddedPage(current);
+            pageSteps.push((palette) => removeColorPage(palette, keys));
           });
           showPageButtons();
         }));
