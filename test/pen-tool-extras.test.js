@@ -12,7 +12,7 @@ const { pageStandIn } = require('./page-stand-in.js')
 const { SUDOKUPAD_PURPLE } = require('../lib/sudokupad.js')
 const {
   readPenColors, startupPenColors, PRESET_LABELS,
-  buildThicknessCss, buildOpacityCss, renderPanelSliders, renderLineModeButton, nextLineMode, PANEL_CSS, renderEditor, DIALOG_CSS, markGrowthScale, MARK_VALUES, DASH, OPACITY, THICKNESS, FULL_WIDTH_VALUES, buildOutlineCss, buildFeedbackCss, renderOutlineFilter, OUTLINE_FILTER_ID, OUTLINE_WIDTH,
+  buildThicknessCss, buildOpacityCss, renderPanelSliders, renderLineModeButton, nextLineMode, PANEL_CSS, renderEditor, syncHiddenRows, DIALOG_CSS, markGrowthScale, MARK_VALUES, DASH, OPACITY, THICKNESS, FULL_WIDTH_VALUES, buildOutlineCss, buildFeedbackCss, renderOutlineFilter, OUTLINE_FILTER_ID, OUTLINE_WIDTH,
   copiedSettings, READERS, SETTINGS, draftWithBox, flags, settingDefaults, readSettings, saveChangedSettings, effectsOf,
   stepType, EDGE_CYCLE, normalizeMarkSettings, shapePath,
   CORNER_VALUES, cornerAt, cornerStorage, cornerMarks,
@@ -932,12 +932,25 @@ test('Line styles: each style\'s box sits before its label, with no Enable capti
   assert.doesNotMatch(html, /display:none/)
 })
 
-test('an unticked line style is drawn unticked and the stylesheet hides its slider row while its box is unticked; the slider keeps its value', () => {
+test('an unticked line style is drawn unticked and its slider row is drawn hidden by a class, a ticked one is not; the slider keeps its value', () => {
   const html = renderEditor(editorState({ dash: 6, lineStyles: { dashed: false, arrows: true } }))
   assert.doesNotMatch(html, /data-box="lineStyles.dashed"[^>]* checked/)
   assert.match(rowOf(html, 'dash'), /value="6"/)
-  assert.match(DIALOG_CSS, /#pen-tool-extras-editor:not\(:has\(input\[data-box="lineStyles\.dashed"\]:checked\)\) \[data-row="dash"\] \{ visibility: hidden; \}/)
-  assert.match(DIALOG_CSS, /#pen-tool-extras-editor:not\(:has\(input\[data-box="lineStyles\.arrows"\]:checked\)\) \[data-row="arrowSpacing"\] \{ visibility: hidden; \}/)
+  assert.match(html, /<div data-row="dash" class="[^"]*pen-tool-extras-row-hidden"/)
+  assert.doesNotMatch(html, /<div data-row="arrowSpacing" class="[^"]*pen-tool-extras-row-hidden"/)
+  assert.match(DIALOG_CSS, /#pen-tool-extras-editor \.pen-tool-extras-row-hidden \{ visibility: hidden; \}/)
+  assert.doesNotMatch(DIALOG_CSS, /:has\(input/, 'no rule sits on :has() of a box (#2107)')
+})
+
+test('ticking a box shows its row and unticking hides it, from the draft', () => {
+  const classes = {}
+  const box = /** @type {any} */ ({ querySelector: (selector) => ({ classList: { toggle: (name, on) => { classes[selector] = [name, on] } } }) })
+  syncHiddenRows(box, { ...editorState(), outline: true, lineStyles: { dashed: false, arrows: true } })
+  assert.deepEqual(classes['[data-row="outlineWidth"]'], ['pen-tool-extras-row-hidden', false])
+  assert.deepEqual(classes['[data-row="dash"]'], ['pen-tool-extras-row-hidden', true])
+  assert.deepEqual(classes['[data-row="arrowSpacing"]'], ['pen-tool-extras-row-hidden', false])
+  syncHiddenRows(box, { ...editorState(), outline: false })
+  assert.deepEqual(classes['[data-row="outlineWidth"]'], ['pen-tool-extras-row-hidden', true])
 })
 
 test('Marks to cycle is one 3 by 4 table: headings X, circle, an up arrow head and a down arrow head, dot; rows Edge (X, circle, directions), Corner (X and circle) and Cell (cross, circle, dot)', () => {
@@ -986,7 +999,7 @@ test('Other: the White outlines box has its own line with Outline width under it
   assert.match(rowOf(html, 'outlineWidth'), /class="pen-tool-extras-under"/)
   assert.match(DIALOG_CSS, /\.pen-tool-extras-under \{ margin-left: 46px;/, 'the indent')
   assert.match(rowOf(html, 'outlineWidth'), /<label for="pen-tool-extras-setting-outlineWidth"[^>]*>Outline width<\/label>/)
-  assert.match(DIALOG_CSS, /#pen-tool-extras-editor:not\(:has\(input\[data-box="outline"\]:checked\)\) \[data-row="outlineWidth"\] \{ visibility: hidden; \}/)
+  assert.match(renderEditor(editorState({ outline: false })), /data-row="outlineWidth" class="[^"]*pen-tool-extras-row-hidden"/)
   const off = renderEditor(editorState({ outline: false, outlineWidth: 3.5 }))
   assert.doesNotMatch(off, /data-box="outline" checked/)
   assert.match(rowOf(off, 'outlineWidth'), /value="3.5"/)
