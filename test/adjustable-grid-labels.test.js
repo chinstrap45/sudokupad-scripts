@@ -573,7 +573,7 @@ function layerOf (id, shapes, style) {
   const ys = shapes.map((s) => s.box.y)
   const whole = { x: Math.min(...xs), y: Math.min(...ys), width: Math.max(...shapes.map((s) => s.box.x + s.box.width)) - Math.min(...xs), height: Math.max(...shapes.map((s) => s.box.y + s.box.height)) - Math.min(...ys) }
   const layer = { id, tagName: 'g', style, getBBox: () => whole, getScreenCTM: () => ({}) }
-  const members = shapes.map((s) => ({ tagName: 'rect', style: s.style, parentElement: s.inDefs ? { closest: () => ({}) } : Object.assign(layer, { closest: () => null }), getBBox: () => s.box, getScreenCTM: () => ({}) }))
+  const members = shapes.map((s) => ({ tagName: s.tag ?? 'rect', style: s.style, parentElement: s.inDefs ? { closest: (selector) => (selector.includes('defs') ? {} : null) } : Object.assign(layer, { closest: () => null }), getBBox: () => s.box, getScreenCTM: () => ({}) }))
   return Object.assign(layer, { querySelectorAll: () => members })
 }
 
@@ -598,6 +598,7 @@ test('drawnBoxes: a shape that paints nothing adds no box, and a visible one bes
     const svg = (layer) => ({ children: [layer], getScreenCTM: () => ({ inverse: () => ({ multiply: (m) => m }) }) })
     const defs = layerOf('underlay', [{ box: grid }, { box: wide, inDefs: true }])
     assert.deepEqual(drawnBoxes(/** @type {any} */ (svg(defs)), { rows: 9, cols: 9 }, 64), [grid], 'a shape inside a definition is not drawn where it is')
+    assert.deepEqual(drawnBoxes(/** @type {any} */ (svg(layerOf('underlay', [{ box: grid }, { box: wide, tag: 'a' }]))), { rows: 9, cols: 9 }, 64), [grid], 'a link, switch or nested svg adds no box of its own: its shapes do')
     const bare = Object.assign(layerOf('underlay', [{ box: wide }]), { tagName: 'rect', querySelectorAll: () => [] })
     assert.deepEqual(drawnBoxes(/** @type {any} */ (svg(bare)), { rows: 9, cols: 9 }, 64), [wide], 'a layer with no shape in it is judged itself, and shown')
     assert.deepEqual(drawnBoxes(/** @type {any} */ (svg(Object.assign(bare, { style: { fill: 'none' } }))), { rows: 9, cols: 9 }, 64), [], 'and left out when it paints nothing')
