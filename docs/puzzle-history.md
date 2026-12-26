@@ -34,7 +34,7 @@ The full reference. For a quick look, see the [details page](https://chinstrap45
 
 ## Pictures
 
-- Each row shows a small picture of its board, with a green tick on a solved one. The picture is made from the open puzzle, with no request, when its progress has changed: about once a minute, when you switch away from the tab and when you open the list. On a large board the minute's turn draws none once the last drawing took over about 100 ms, so its picture waits for the next time you switch away from the tab or open the list; the progress is copied every minute all the same. Leaving the page does not wait for one, so a puzzle you have just left can show an older picture, or none after a short visit, until you open it again; a fog puzzle's picture shows only what the fog has lifted from. A puzzle not opened since this version has none, and one that goes to **Older** loses its picture until you open it again.
+- Each row shows a small picture of its board, with a green tick on a solved one. The picture is made from the open puzzle, with no request, when its progress has changed: about once a minute, when you switch away from the tab and when you open the list. The minute's turn draws none once the last drawing took over about 100 ms, as on a large board, so its picture waits for the next time you switch away from the tab or open the list; the progress is copied every minute all the same. Leaving the page does not wait for one, so a puzzle you have just left can show an older picture, or none after a short visit, until you open it again; a fog puzzle's picture shows only what the fog has lifted from. A puzzle not opened since this version has none, and one that goes to **Older** loses its picture until you open it again.
 
 ## Removing
 

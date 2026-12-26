@@ -1,5 +1,5 @@
 'use strict'
-// src/puzzle-history/pictures.js: the minute timer draws no picture after a slow drawing (#2116). The clock and the raster are the test's, so no
+// src/puzzle-history/pictures.js: the minute timer draws no picture after a slow drawing (#2116); that the script passes the flag only from its timer is not tested here. The clock and the raster are the test's, so no
 // test compares real milliseconds.
 const test = require('node:test')
 const assert = require('node:assert/strict')
@@ -8,7 +8,7 @@ const { site, reset } = require('./fake-gm-store.js')
 const page = /** @type {any} */ (globalThis)
 const progress = (n) => JSON.stringify({ puzzleId: 'abc', time: n, replay: `r${n}` })
 
-async function setup (t, drawMs) {
+async function setup (t, drawMs /* { current }: the milliseconds the next raster takes */) {
   const backups = await import('../src/puzzle-history/backups.js')
   const { createPictures, SLOW_DRAW_MS } = await import('../src/puzzle-history/pictures.js')
   t.after(() => { reset(backups); delete page.Framework; delete page.PuzzleTools })
@@ -28,7 +28,7 @@ async function setup (t, drawMs) {
   return { pictures, save, drawn: () => drawn, SLOW_DRAW_MS }
 }
 
-test('after a slow drawing the timer copies nothing new into a picture, and after a quick one it draws', async (t) => {
+test('after a slow drawing the timer draws no picture, and after a quick one it draws', async (t) => {
   const ms = { current: 0 }
   const { pictures, save, drawn, SLOW_DRAW_MS } = await setup(t, ms)
   ms.current = 5
@@ -47,7 +47,7 @@ test('after a slow drawing the timer copies nothing new into a picture, and afte
   assert.equal(drawn(), 3, 'after a slow drawing the timer draws none')
 })
 
-test('after a slow drawing, opening the list or hiding the tab still draws', async (t) => {
+test('after a slow drawing, a draw that is not the timer’s still runs', async (t) => {
   const ms = { current: 0 }
   const { pictures, save, drawn, SLOW_DRAW_MS } = await setup(t, ms)
   ms.current = SLOW_DRAW_MS + 1

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Puzzle History
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.1.107
+// @version      0.1.108
 // @author       ChinStrap
 // @description  A list of the puzzles you have played, with a picture of each board. It keeps a backup of your progress and can restore it when it is lost.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/puzzle-history.html
@@ -2367,7 +2367,7 @@ ${stack}`;
   }
   function createPictures({ feature, held, clock = () => performance.now(), raster = rasterOf }) {
     let drawing = Promise.resolve();
-    let lastMs = 0;
+    let lastDrawMs = 0;
     const draw = async () => {
       const id = openId();
       const key = progressKey(id);
@@ -2379,17 +2379,16 @@ ${stack}`;
       const text = await PuzzleTools.puzzleToSvg({ width: SIZE_PX, height: SIZE_PX, background: "#fff", showselection: false });
       if (id !== openId() || !canDraw()) return;
       savePicture(id, { url: await raster(text), of });
-      lastMs = clock() - started;
+      lastDrawMs = clock() - started;
     };
     const skipped = (error) => {
       if (error?.name === "EncodingError" && document.hidden) return;
       feature.skip(error);
     };
     return {
-      // One draw at a time; a failed one turns the pictures off. The minute timer (`timer`) draws none after a slow drawing; the board is
-      // drawn when the puzzle opens, when the tab is hidden and when the list opens.
+      // One draw at a time; a failed one turns the pictures off. The minute timer (`timer`) draws none after a slow drawing.
       draw({ timer = false } = {}) {
-        if (timer && lastMs > SLOW_DRAW_MS) return drawing;
+        if (timer && lastDrawMs > SLOW_DRAW_MS) return drawing;
         if (!feature.off) drawing = drawing.then(draw).catch(skipped);
         return drawing;
       },
@@ -2538,7 +2537,7 @@ ${stack}`;
   }
 
   // src/puzzle-history/puzzle-history.js
-  var VERSION = "0.1.107";
+  var VERSION = "0.1.108";
   var SCRIPT_ID = "puzzle-history";
   var SCRIPT_NAME = "Puzzle History";
   var COPY_EVERY_MS = 6e4;
