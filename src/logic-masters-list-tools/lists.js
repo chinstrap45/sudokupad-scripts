@@ -3,7 +3,7 @@ import { OBSERVATION_LIST, ORIGIN, overviewUrl } from './site.js'
 /** @typedef {import('./site.js').SearchList} SearchList */
 
 export const RANDOMS_KEY = 'lm-list-tools:randoms'
-const DEFAULT_KEY = 'lm-list-tools:default'
+export const DEFAULT_KEY = 'lm-list-tools:default'
 export const OFFERED_KEY = 'lm-list-tools:offered:'
 
 /**

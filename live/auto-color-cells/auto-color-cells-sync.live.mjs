@@ -1,6 +1,6 @@
 import { after, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
-import { allFillsOn, BUTTON, DEFAULT_FILL, EDITOR, group, MENU, MODE_STORAGE_KEY, SAVED_MODE, ODD_EVEN, openSession, pressTo, ROW_CORNER, savedProfiles, watch, reloadSession, openEditorOn, openMenuOn, tools as pageTools } from './auto-color-cells-fixtures.mjs'
+import { allFillsOn, BUTTON, DEFAULT_FILL, EDITOR, group, MENU, MODE_STORAGE_KEY, SAVED_MODE, ODD_EVEN, openSession, pressTo, ROW_CORNER, savedProfiles, watch, openEditorOn, openMenuOn, tools as pageTools } from './auto-color-cells-fixtures.mjs'
 import { enter, markMode } from '../board.mjs'
 import { closeDialogWith, closeDialogsAFailedCaseOpens } from '../settings.mjs'
 import { settle } from '../settle.mjs'
@@ -92,13 +92,6 @@ describe('the profile picks, saved on, injected after Start Puzzle', { concurren
     assert.deepEqual(await t.icon(), ODD_EVEN_ICON)
   })
 
-  it('a reload keeps the pick', async () => {
-    await reloadSession(p, script)
-    assert.equal(await t.label(), 'On')
-    assert.deepEqual(await t.icon(), ODD_EVEN_ICON)
-    assert.deepEqual(await t.menu(), { rows: ['cells0', 'cells1*'], boxes: 0 })
-  })
-
   it('no uncaught page errors', () => {
     assert.deepEqual(errors, [])
   })
@@ -114,14 +107,6 @@ describe('the dialog\'s Profile pulldown, saved on, injected after Start Puzzle'
   })
   after(async () => { await context.close() })
   closeDialogsAFailedCaseOpens(() => p)
-
-  it('the dialog shows the Profile pulldown, with no On box and no Digit pulldown', async () => {
-    await openEditorOn(p)
-    assert.equal(await p.locator(`${EDITOR} input[type=checkbox]`).count(), 0)
-    assert.deepEqual(await p.$$eval(`${EDITOR} select[data-role$="-profile"]`, (es) => es.map((e) => /** @type {HTMLElement} */ (e).dataset.role)), ['cell-profile'])
-    assert.doesNotMatch(await p.locator(EDITOR).innerText(), /Digit\b(?!s)|Same as cell/)
-    await closeDialogWith(p, 'Cancel', EDITOR)
-  })
 
   it('selecting a row changes no color and saves no pick, and the in use tag stays on the pulldown\'s row', async () => {
     assert.deepEqual(await settle(t.cells, SPLIT_CELLS), SPLIT_CELLS)

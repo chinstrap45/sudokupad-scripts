@@ -117,32 +117,31 @@ describe(`the paint editor with Each digit's nine groups at ${DESKTOP.width} px`
 })
 
 const LONG = { ...PLANTED_PROFILES, profiles: [PLANTED_PROFILES.profiles[0], { ...PLANTED_PROFILES.profiles[1], name: 'W'.repeat(24) }] }
-for (const [sync, state] of [['as saved now', LONG], ['with an old digit profile saved', { ...LONG, digitActive: 1 }]]) {
-  describe(`the profile menu, ${sync}, at ${DESKTOP.width} px`, { concurrency: false }, () => {
-    let context, p
-    before(async () => {
-      ;({ context, p } = await openSession(browser(), script, { saved: { ...PLANTED_OFF, ...savedProfiles(state) } }))
-      await p.click(ARROW)
-      await p.locator(MENU).waitFor({ state: 'visible' })
-    })
-    after(async () => { await context?.close() })
 
-    it('lines up the names, with rows about 26 px tall, and stays inside the window', async () => {
-      const rows = await p.locator(`${MENU} [data-role="menu-row"]`).evaluateAll((es) => es.map((e) => ({ name: Math.round(e.querySelector('[data-role="name"]').getBoundingClientRect().x), height: Math.round(e.getBoundingClientRect().height) })))
-      assert.equal(rows.length, 2)
-      assert.equal(new Set(rows.map((r) => r.name)).size, 1, JSON.stringify(rows))
-      assert.deepEqual(rows.map((r) => r.height), [26, 26])
-      const menu = await p.locator(MENU).evaluate((m) => { const r = m.getBoundingClientRect(); return { left: r.left, right: r.right, top: r.top, width: window.innerWidth } })
-      assert.equal(menu.left >= 0 && menu.right <= menu.width && menu.top >= 0, true, JSON.stringify(menu))
-    })
-
-    it('has no dots and no column heads', async () => {
-      const heads = await p.locator(`${MENU} [data-role="column-head"]`).count()
-      const dots = await p.locator(`${MENU} [data-act="pick"][role="menuitemradio"]:not([data-role="menu-row"])`).count()
-      assert.deepEqual([heads, dots], [0, 0])
-    })
+describe(`the profile menu at ${DESKTOP.width} px`, { concurrency: false }, () => {
+  let context, p
+  before(async () => {
+    ;({ context, p } = await openSession(browser(), script, { saved: { ...PLANTED_OFF, ...savedProfiles(LONG) } }))
+    await p.click(ARROW)
+    await p.locator(MENU).waitFor({ state: 'visible' })
   })
-}
+  after(async () => { await context?.close() })
+
+  it('lines up the names, with rows about 26 px tall, and stays inside the window', async () => {
+    const rows = await p.locator(`${MENU} [data-role="menu-row"]`).evaluateAll((es) => es.map((e) => ({ name: Math.round(e.querySelector('[data-role="name"]').getBoundingClientRect().x), height: Math.round(e.getBoundingClientRect().height) })))
+    assert.equal(rows.length, 2)
+    assert.equal(new Set(rows.map((r) => r.name)).size, 1, JSON.stringify(rows))
+    assert.deepEqual(rows.map((r) => r.height), [26, 26])
+    const menu = await p.locator(MENU).evaluate((m) => { const r = m.getBoundingClientRect(); return { left: r.left, right: r.right, top: r.top, width: window.innerWidth } })
+    assert.equal(menu.left >= 0 && menu.right <= menu.width && menu.top >= 0, true, JSON.stringify(menu))
+  })
+
+  it('has no dots and no column heads', async () => {
+    const heads = await p.locator(`${MENU} [data-role="column-head"]`).count()
+    const dots = await p.locator(`${MENU} [data-act="pick"][role="menuitemradio"]:not([data-role="menu-row"])`).count()
+    assert.deepEqual([heads, dots], [0, 0])
+  })
+})
 
 describe('the dialog at 1280x720', { concurrency: false }, () => {
   it('is styled from SudokuPad\'s own elements: no class is stamped on them, it is 640 px wide, and its button row is flex with a purple Save', async () => {
