@@ -94,8 +94,12 @@ test('loading a file offers a copy again whether or not it was dismissed, and wi
   t.after(() => reset(backups))
   const entry = { id: 'abc', progress: { text: progress(200, 'b'), time: 200 }, record: {} }
   gm.set('progress_abc', { v: 0, data: entry.progress })
+  backups.rememberDismissed('progress_abc', 100)
+  backups.loadPuzzles([entry])
+  assert.equal(backups.pendingTime('abc'), undefined, 'what was dismissed is an older copy')
   backups.rememberDismissed('progress_abc', 200)
   assert.equal(backups.pendingTime('abc'), undefined)
+  assert.equal(backups.dismissedTime('progress_def'), 0, 'for that puzzle alone')
   backups.loadPuzzles([entry])
   assert.equal(backups.pendingTime('abc'), 200)
   // Dismissed again, then removed and loaded: offered again.
@@ -105,6 +109,9 @@ test('loading a file offers a copy again whether or not it was dismissed, and wi
   assert.equal(backups.pendingTime('abc'), 200)
   // A copy no newer than SudokuPad's own save is not offered over it.
   backups.answerPending('abc')
+  site.set('progress_abc', progress(200, 'b'))
+  backups.loadPuzzles([entry])
+  assert.equal(backups.pendingTime('abc'), undefined, 'as new')
   site.set('progress_abc', progress(900, 'c'))
   backups.loadPuzzles([entry])
   assert.equal(backups.pendingTime('abc'), undefined)
@@ -120,6 +127,7 @@ test('with the storage full, removing one puzzle makes room for another puzzle\'
   backups.copier(new Set())()
   assert.equal(backups.hasRefused(), true)
   backups.removePuzzles([row(100)])
+  assert.ok(gm.has('removed_abc'), 'the marker has the room the removal made')
   backups.copier(new Set())()
   assert.equal(backups.backupOf('progress_def')?.time, 200)
   assert.equal(backups.hasRefused(), false)
