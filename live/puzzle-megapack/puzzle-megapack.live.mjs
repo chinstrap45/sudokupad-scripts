@@ -3,9 +3,9 @@ import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { pickTool } from '../board.mjs'
 import { closeRouted } from '../cache.mjs'
-import { captureConsoleErrors, PICTURE_CONTEXT } from '../page.mjs'
+import { captureConsoleErrors, openPage, PICTURE_CONTEXT, START, startPuzzle } from '../page.mjs'
 import { SCRIPTS, seedAutoColorCellsOn } from '../scripts.mjs'
-import { addPage, GM_PREFIX, MEGAPACK, openFresh, openWith, publishedSource, reloadWith, scriptSource, useBrowser, withGmStorage } from '../session.mjs'
+import { addPage, GM_PREFIX, installAtIdle, MEGAPACK, openFresh, openWith, publishedSource, reloadWith, scriptSource, useBrowser, withGmStorage } from '../session.mjs'
 import { IDLE_ATTRIBUTE, NOTE_KEY, PARTS_ATTRIBUTE, RUNNING_ATTRIBUTE } from '../../lib/separate-copy.js'
 import { LOCAL_DATA_KEY as DARK_PAGE_COLOR_KEY } from '../../src/dark-page/page-color.js'
 import { OLD_COPIES_KEY } from '../../src/puzzle-megapack/copies.js'
@@ -206,25 +206,39 @@ describe('the Puzzle Megapack on SudokuPad', () => {
     })
 
     // SudokuPad shows no second dialog while one is open, as its Start Puzzle dialog is on every load (#2165).
-    it('"Choose scripts" opens the switches over SudokuPad\'s Start Puzzle dialog, and Save there is kept', async () => {
-      const { context, p, errors } = await openWith(browser(), [MEGAPACK], { mode: 'document-idle', seed: seedSwitches(['dark-page']) })
+    it('"Choose scripts" opens the switches over SudokuPad\'s Start Puzzle dialog, by mouse and by keys, and Save there is kept', async () => {
+      const { context, p, errors } = await openPage(browser(), { seed: async (p, errors) => { await seedSwitches(['dark-page'])(p, errors); await installAtIdle(p, [MEGAPACK]) } })
+      const box = p.locator(PLAIN_DIALOG)
+      const redirect = box.locator('input[data-part="penpa-redirect"]')
+      const start = p.locator('.dialog').getByRole('button', { name: START })
       try {
-        await p.reload()
-        const start = p.getByRole('button', { name: 'Start Puzzle' })
-        await start.waitFor({ state: 'visible' })
-        await p.waitForFunction((label) => /** @type {any} */ (window).__gmMenu?.[label] !== undefined, MENU_LABEL)
-        await pressMenu(p)
-        const box = p.locator(PLAIN_DIALOG)
-        await box.waitFor({ state: 'visible' })
-        await box.locator('input[data-part="penpa-redirect"]').check()
-        await box.getByRole('button', { name: 'Save' }).click()
-        assert.deepEqual(await savedSwitches(p), { 'dark-page': true, 'penpa-redirect': true })
-        assert.equal(await box.count(), 0)
-        await start.click()
-        await start.waitFor({ state: 'detached' })
+        await startPuzzle(p, {
+          beforeStart: async () => {
+            await p.waitForFunction((label) => /** @type {any} */ (window).__gmMenu?.[label] !== undefined, MENU_LABEL)
+            await pressMenu(p)
+            await redirect.check()
+            await box.getByRole('button', { name: 'Save' }).click()
+            assert.deepEqual(await savedSwitches(p), { 'dark-page': true, 'penpa-redirect': true })
+            // SudokuPad takes a Space, an Enter or an Escape on the page as a press of Start Puzzle.
+            await pressMenu(p)
+            await redirect.focus()
+            for (const checked of [false, true]) {
+              await p.keyboard.press('Space')
+              assert.equal(await redirect.isChecked(), checked)
+            }
+            await p.keyboard.press('Escape')
+            assert.equal(await box.count(), 0)
+            await pressMenu(p)
+            await redirect.uncheck()
+            await box.getByRole('button', { name: 'Save' }).press('Enter')
+            assert.equal(await box.count(), 0)
+            assert.deepEqual(await savedSwitches(p), { 'dark-page': true })
+            assert.equal(await start.isVisible(), true, 'no key started the puzzle')
+          }
+        })
         await pressMenu(p)
         await p.locator(`.dialog ${DIALOG}`).waitFor({ state: 'visible' })
-        assert.equal(await p.locator(`${DIALOG} input[data-part="penpa-redirect"]`).isChecked(), true)
+        assert.equal(await p.locator(`${DIALOG} input[data-part="penpa-redirect"]`).isChecked(), false)
         assert.deepEqual(errors, [])
       } finally {
         await closeRouted(context)
@@ -654,16 +668,21 @@ describe('a Logic Masters script installed both ways runs once, and the Megapack
     }
   }
 
-  it('a Logic Masters List Tools copy older than the check keeps running, and the Megapack\'s part is held back from the next load', () => loadsOnPortal([
+  it('a Logic Masters List Tools copy older than the check keeps running, and the Megapack\'s part is held back from the next load until the first one without the copy', () => loadsOnPortal([
     { scripts: [MEGAPACK, OLD('logic-masters-list-tools.user.js')], switches: ['logic-masters-list-tools'] },
-    { scripts: [MEGAPACK, OLD('logic-masters-list-tools.user.js')], switches: ['logic-masters-list-tools'] }
+    { scripts: [MEGAPACK, OLD('logic-masters-list-tools.user.js')], switches: ['logic-masters-list-tools'] },
+    { scripts: [MEGAPACK], switches: ['logic-masters-list-tools'] }
   ], async (p, index) => {
     await p.waitForFunction((name) => document.documentElement.hasAttribute(name), PARTS_ATTRIBUTE)
     if (index === 0) {
       assert.equal(await p.locator('#lm-list-tools').count(), 2, 'both ran on the first load')
       await p.waitForFunction((key) => window.localStorage.getItem(key) !== null, GM_PREFIX + OLD_COPIES_KEY, { timeout: SETTLE_WAIT_MS * 2 })
-    } else {
+    } else if (index === 1) {
       assert.deepEqual((await whoRuns(p)).megapack, [])
+      assert.equal(await p.locator('#lm-list-tools').count(), 1)
+    } else {
+      await p.locator('#lm-list-tools').waitFor({ state: 'attached', timeout: SETTLE_WAIT_MS * 2 })
+      assert.deepEqual((await whoRuns(p)).megapack, ['logic-masters-list-tools'])
       assert.equal(await p.locator('#lm-list-tools').count(), 1)
     }
   }))

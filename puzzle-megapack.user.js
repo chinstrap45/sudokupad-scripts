@@ -16301,6 +16301,7 @@ ${DIALOG_CSS6}`);
       event.preventDefault();
       close();
     });
+    for (const type of ["keydown", "keyup", "keypress"]) box.addEventListener(type, (event) => event.stopPropagation());
     box.addEventListener("close", () => box.remove());
     box.addEventListener("click", (event) => {
       const { left, right, top, bottom } = box.getBoundingClientRect();
@@ -16428,8 +16429,8 @@ ${DIALOG_CSS6}`);
   }
   inBrowser(() => {
     const starts = releaseStarts();
-    const on = partsOn(savedSwitches(), ALL_IDS);
-    const onHere = partsFor(location).filter((part) => on.includes(part));
+    const onHereNow = () => partsFor(location).filter((part) => partsOn(savedSwitches(), ALL_IDS).includes(part));
+    const onHere = onHereNow();
     const held = [...savedOldCopies(), ...copiesRunning()];
     const running = onHere.filter((part) => !held.includes(part));
     announceParts({ note: onHere, running });
@@ -16446,7 +16447,7 @@ ${DIALOG_CSS6}`);
       const stillHeld = [...running, ...savedOldCopies(), ...copiesRunning()];
       const freed = onHere.filter((part) => !stillHeld.includes(part));
       if (freed.length === 0) return;
-      announceParts({ note: onHere, running: [...running, ...freed] });
+      announceParts({ note: onHereNow(), running: [...running, ...freed] });
       startParts(freed);
     };
     const site = siteOf(location);

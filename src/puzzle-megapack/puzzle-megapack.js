@@ -134,8 +134,8 @@ function lookForCopies (onHere, running, entries) {
 // on that load, a second or so late.
 inBrowser(() => {
   const starts = releaseStarts()
-  const on = partsOn(savedSwitches(), ALL_IDS)
-  const onHere = partsFor(location).filter((part) => on.includes(part))
+  const onHereNow = () => partsFor(location).filter((part) => partsOn(savedSwitches(), ALL_IDS).includes(part))
+  const onHere = onHereNow()
   const held = [...savedOldCopies(), ...copiesRunning()]
   const running = onHere.filter((part) => !held.includes(part))
   announceParts({ note: onHere, running })
@@ -149,12 +149,12 @@ inBrowser(() => {
       }
     }
   }
-  // After a look, which saves the older copies still here.
+  // After a look, which saves the older copies still here and may have switched parts on.
   const startFreed = () => {
     const stillHeld = [...running, ...savedOldCopies(), ...copiesRunning()]
     const freed = onHere.filter((part) => !stillHeld.includes(part))
     if (freed.length === 0) return
-    announceParts({ note: onHere, running: [...running, ...freed] })
+    announceParts({ note: onHereNow(), running: [...running, ...freed] })
     startParts(freed)
   }
   const site = siteOf(location)

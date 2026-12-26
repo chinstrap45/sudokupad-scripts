@@ -1,4 +1,4 @@
-// The switches where SudokuPad's dialog cannot show them (Logic Masters, Penpa+, and SudokuPad while another of its dialogs is open): the same rows in a dialog of the page's own, saved to the same storage.
+// The switches where SudokuPad's dialog cannot show them (Logic Masters, Penpa+, and SudokuPad while another of its dialogs is open): the same rows in a dialog of the Megapack's own, saved to the same storage.
 import { writeStyle } from '../../lib/basics.js'
 import { writeOrRestore } from '../../lib/settings-dialog.js'
 import { saveChoice, snapshotChoice } from './choice.js'
@@ -35,6 +35,8 @@ export function openPlainDialog ({ name, parts }) {
   const wired = wireSwitches(body, ids)
   const close = () => { box.close(); box.remove() }
   box.addEventListener('cancel', (event) => { event.preventDefault(); close() })
+  // SudokuPad listens for keys on the document, and an Escape, Space or Enter that reached it would press Start Puzzle under this dialog.
+  for (const type of ['keydown', 'keyup', 'keypress']) box.addEventListener(type, (event) => event.stopPropagation())
   // A second Escape closes a dialog with no `cancel`, and a press on the backdrop (the dialog's own area outside its box) closes it too.
   box.addEventListener('close', () => box.remove())
   box.addEventListener('click', (event) => {
