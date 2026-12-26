@@ -275,8 +275,8 @@ once when it first shows (`drawPicture`, `atOnce`, `src/large-puzzle-tools/minim
 
 **Left alone:** the 9x9, idle, the double draw, the digit stroke (another look, no measured gain) and shorter copy styles (a smaller picture, no measured time).
 
-**A finding beside the halo:** Adjustable Grid Labels alone makes SudokuPad's Screenshot fail after its 3 s limit, on a 9x9 too. `draw` in `src/adjustable-grid-labels/page.js` writes `run.style.filter = url(#id)`, whose quotes break the SVG text
-SudokuPad makes. Set as an attribute instead, the Screenshot worked in 20 to 25 ms on a live page.
+**A finding beside the halo:** Adjustable Grid Labels alone made SudokuPad's Screenshot fail after its 3 s limit, on a 9x9 too. A `url()` set as a style, whose quotes broke the SVG text SudokuPad makes, was the cause; fixed in #2129,
+after these runs.
 
 **Not covered:** Firefox, a real graphics card, the pointer over the rules pane (the probe's step did not reach it), a Save made with Dark Page's own dialog (its style text was switched by hand), a zoomed 9x9, and which part of a picture's
 extra time is the halo's text and which its drawing. The Screenshot figures with all nine are of a Screenshot that fails.
