@@ -110,6 +110,30 @@ describe('UI Tweaks\' halo on a board of many texts', { concurrency: false }, ()
     assert.deepEqual(errors, [])
   })
 
+  // SudokuPad's conflict check takes `conflict` off every text and puts it back, three times for a digit with Auto Color Cells on. An attribute that ends where it began is no change, so no text is read for it (#2135).
+  it('reads no text when a check takes the class conflict off every text and puts it back', async (t) => {
+    const group = '#svgrenderer #cell-values'
+    await p.evaluate((selector) => { for (const text of document.querySelectorAll(`${selector} text`)) text.classList.add('conflict') }, group)
+    await afterFrames(p)
+    const reads = await p.evaluate(async (selector) => {
+      const stock = Element.prototype.getClientRects
+      let read = 0
+      Element.prototype.getClientRects = function () { if (this.localName === 'text') read++; return stock.call(this) }
+      const texts = [...document.querySelectorAll(`${selector} text`)]
+      for (let check = 0; check < 3; check++) {
+        for (const text of texts) text.classList.remove('conflict')
+        for (const text of texts) text.classList.add('conflict')
+      }
+      await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+      Element.prototype.getClientRects = stock
+      for (const text of texts) text.classList.remove('conflict')
+      return read
+    }, group)
+    t.diagnostic(`${reads} texts read for ${TEXTS}`)
+    assert.ok(reads <= 10, `${reads} texts read for ${TEXTS} texts that ended as they began`)
+    assert.equal(await copies(p), TEXTS)
+  })
+
   // Each new copy goes before the copy of the next text after it, found by a walk; made last to first, the walk of each stops at once (#2065, #2118). Made first to last it passes every later new text: about N²/2 steps.
   it('makes many new texts\' copies with a walk of a few steps each', async (t) => {
     const NEW = 100

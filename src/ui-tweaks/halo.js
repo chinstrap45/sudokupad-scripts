@@ -340,10 +340,15 @@ function pictureWork (records) {
   // A node or root attribute as it was before the first record that names it.
   /** @type {Map<Node, boolean>} */
   const wasIn = new Map()
-  /** @type {Map<string | null, string | null>} */
-  const rootBefore = new Map()
+  // An attribute of the board or of anything in it as it was before the first record that names it (the board's observer keeps old values; the page's and the roots' do not).
+  /** @type {Map<Node, Map<string | null, string | null>>} */
+  const attributeBefore = new Map()
   for (const { type, target, attributeName, oldValue, addedNodes, removedNodes } of records) {
-    if (type === 'attributes' && target === watchedBoard && !rootBefore.has(attributeName)) rootBefore.set(attributeName, oldValue)
+    if (type === 'attributes' && watchedBoard?.contains(target)) {
+      if (!attributeBefore.has(target)) attributeBefore.set(target, new Map())
+      const before = /** @type {Map<string | null, string | null>} */ (attributeBefore.get(target))
+      if (!before.has(attributeName)) before.set(attributeName, oldValue)
+    }
     for (const node of removedNodes) if (!wasIn.has(node)) wasIn.set(node, true)
     for (const node of addedNodes) if (!wasIn.has(node)) wasIn.set(node, false)
   }
@@ -352,9 +357,10 @@ function pictureWork (records) {
     wasThere: (node) => wasIn.get(node) === true,
     /** @param {Node} node */
     passingStyle: (node) => node instanceof window.Element && node.matches('style, link') && !node.isConnected && wasIn.get(node) === false,
+    // An attribute that is back at its old value is no change: SudokuPad's conflict check takes `conflict` off every text and puts it back (#2135).
     /** @param {MutationRecord} record */
-    rootPutBack: ({ type, target, attributeName }) => type === 'attributes' && target === watchedBoard &&
-      rootBefore.get(attributeName) === watchedBoard?.getAttribute(String(attributeName))
+    putBack: ({ type, target, attributeName }) => type === 'attributes' && target instanceof window.Element &&
+      attributeBefore.get(target)?.get(attributeName) === target.getAttribute(String(attributeName)) && attributeBefore.get(target)?.has(attributeName) === true
   }
 }
 // SudokuPad's conflict check takes its class off every element of the board that has it, the copies too, and puts it back on the marks alone. A copy that is kept gets its own class again.
@@ -403,9 +409,9 @@ function haloPlanOf (records) {
     if (text) /** @type {Set<Element>} */ (plan.get(id)).add(text)
   }
   let styled = false
-  const { wasThere, passingStyle, rootPutBack } = pictureWork(records)
+  const { wasThere, passingStyle, putBack } = pictureWork(records)
   for (const record of records) {
-    if (rootPutBack(record)) continue
+    if (putBack(record)) continue
     const { type, target, addedNodes, removedNodes } = record
     const element = target instanceof window.Element ? target : target.parentElement
     if (element?.closest(`#${HALO_LAYER_ID}`)) {
