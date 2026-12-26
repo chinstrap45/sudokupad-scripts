@@ -5,7 +5,10 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { headerField, headerVersion } from '../../userscript-header.js'
 import { RAW } from '../../site-pages.js'
-import { newPage, gotoPuzzle, startPuzzle } from '../page.mjs'
+import { newPage, gotoPuzzle, PUZZLE_URL, startPuzzle } from '../page.mjs'
+import { SUDOKUPAD_ORIGIN } from '../cache.mjs'
+import { IDLE_ATTRIBUTE, PARTS_ATTRIBUTE, RUNNING_ATTRIBUTE } from '../../lib/separate-copy.js'
+import { DIALOG_ID } from '../../src/puzzle-megapack/dialog.js'
 import { closeDialogWith, dialogButton, openScriptDialog, openSettings } from '../settings.mjs'
 import { SCRIPTS, UI_TWEAKS_DIALOG } from '../scripts.mjs'
 import { middleOf } from '../input.mjs'
@@ -14,10 +17,12 @@ import { lmdPage } from '../../test/lmd-page.js'
 import { installedScripts, installScript, launchTampermonkey, serveFiles } from './tampermonkey.mjs'
 
 const FILE = 'puzzle-megapack.user.js'
-const MEGAPACK_NAME = "ChinStrap's Puzzle Megapack"
-const DIALOG = '#megapack-dialog'
 const MEGAPACK_BAR = '#sudokupad-scripts-notices [data-script="puzzle-megapack"]'
 const SOURCE = readFileSync(new URL(`../../${FILE}`, import.meta.url), 'utf8')
+const MEGAPACK_NAME = headerField(SOURCE, 'name')
+const DIALOG = `#${DIALOG_ID}`
+// An address the Megapack's header matches besides sudokupad.app itself (`@match https://*.sudokupad.app/*`).
+const SUBDOMAIN = 'https://beta.sudokupad.app'
 const RUN_MS = 10000
 // The marker also records whether Tampermonkey gave the script `GM_registerMenuCommand` (#2125).
 const MARKER = ';((page) => { (page.__ran ||= []).push("megapack"); page.__menuGrant = typeof GM_registerMenuCommand })(typeof unsafeWindow === \'undefined\' ? window : unsafeWindow);'
@@ -30,6 +35,25 @@ const html = (body) => ({ contentType: 'text/html; charset=utf-8', body })
 const PORTAL = 'https://logic-masters.de/Raetselportal/'
 const PENPA = 'https://swaroopg92.github.io/penpa-edit/'
 const FORK = 'https://chinstrap45.github.io/penpa-edit/'
+
+const attributeOf = (p, name) => p.evaluate((attribute) => document.documentElement.getAttribute(attribute), name)
+
+// One page on the puzzle with the Megapack run on it, handed to `check(p, errors)`.
+// An `origin` other than sudokupad.app opens the same puzzle there, every request of it answered as sudokupad.app's own.
+const onPuzzlePageIn = async (context, check, { origin = SUDOKUPAD_ORIGIN } = {}) => {
+  const { p, errors } = await newPage(context)
+  try {
+    if (origin !== SUDOKUPAD_ORIGIN) await p.route((url) => url.origin === origin, (route) => route.fallback({ url: route.request().url().replace(origin, SUDOKUPAD_ORIGIN) }))
+    await gotoPuzzle(p, PUZZLE_URL.replace(SUDOKUPAD_ORIGIN, origin))
+    await startPuzzle(p)
+    await p.waitForFunction(() => window.__ran?.includes('megapack'), null, { timeout: RUN_MS })
+      .catch((cause) => { throw new Error('Tampermonkey did not run the Megapack on the page', { cause }) })
+    await check(p, errors)
+    assert.deepEqual(errors, [], 'the page raised no error')
+  } finally {
+    await p.close()
+  }
+}
 
 describe('the Megapack in Tampermonkey', { concurrency: false }, () => {
   let tm, served
@@ -45,19 +69,7 @@ describe('the Megapack in Tampermonkey', { concurrency: false }, () => {
     await tm?.close()
   })
 
-  const onPuzzlePage = async (check) => {
-    const { p, errors } = await newPage(tm.context)
-    try {
-      await gotoPuzzle(p)
-      await startPuzzle(p)
-      await p.waitForFunction(() => window.__ran?.includes('megapack'), null, { timeout: RUN_MS })
-        .catch((cause) => { throw new Error('Tampermonkey did not run the Megapack on the page', { cause }) })
-      await check(p)
-      assert.deepEqual(errors, [], 'the page raised no error')
-    } finally {
-      await p.close()
-    }
-  }
+  const onPuzzlePage = (check, options) => onPuzzlePageIn(tm.context, check, options)
   it('installs an earlier version, which has no menu item, and a switch saved there', async () => {
     assert.ok(MENU_GRANT.test(SOURCE), 'the checkout\'s copy asks for the menu')
     assert.equal(await installScript(tm, served.url + FILE), 'Install')
@@ -103,22 +115,18 @@ describe('the Megapack in Tampermonkey', { concurrency: false }, () => {
   }))
 
   for (const script of SCRIPTS) {
-    it(`${script.file}'s part works on the puzzle page`, async () => {
-      const { p, errors } = await newPage(tm.context)
-      try {
-        await gotoPuzzle(p)
-        await startPuzzle(p)
-        await p.waitForFunction(() => window.__ran?.includes('megapack'), null, { timeout: RUN_MS })
-          .catch((cause) => { throw new Error('Tampermonkey did not run the Megapack on the page', { cause }) })
-        await script.ready(p)
-          .catch((cause) => { throw new Error(`${script.file}'s part ran but did not start; the page's errors and skip lines: ${JSON.stringify(errors)}`, { cause }) })
-        await script.act(p)
-        assert.deepEqual(errors, [], 'the page raised no error')
-      } finally {
-        await p.close()
-      }
-    })
+    it(`${script.file}'s part works on the puzzle page`, () => onPuzzlePage(async (p, errors) => {
+      await script.ready(p)
+        .catch((cause) => { throw new Error(`${script.file}'s part ran but did not start; the page's errors and skip lines: ${JSON.stringify(errors)}`, { cause }) })
+      await script.act(p)
+    }))
   }
+
+  // The switches are Tampermonkey's, one set for every address the header matches (#2006); in the page's own storage, each origin would have its own.
+  it('the switches saved on sudokupad.app are in force on a subdomain of it', () => onPuzzlePage(async (p) => {
+    assert.equal(new URL(p.url()).origin, SUBDOMAIN)
+    for (const script of styled) await p.locator(script.style).waitFor({ state: 'attached', timeout: RUN_MS })
+  }, { origin: SUBDOMAIN }))
 
   // Tampermonkey runs a script with grants in a sandbox whose `window` is not the page's, and an event takes no such window as its `view` (#2124).
   it('UI Tweaks\' part: the wheel over the board changes the tool, and Shift+wheel turns nothing off', () => onPuzzlePage(async (p) => {
@@ -232,37 +240,24 @@ describe('the Megapack beside a separate copy, in Tampermonkey', { concurrency: 
         await tm?.close()
       })
 
-      const onPage = async (check) => {
-        const { p, errors } = await newPage(tm.context)
-        try {
-          await gotoPuzzle(p)
-          await startPuzzle(p)
-          await p.waitForFunction(() => window.__ran?.includes('megapack'), null, { timeout: RUN_MS })
-            .catch((cause) => { throw new Error('Tampermonkey did not run the Megapack on the page', { cause }) })
-          await check(p)
-          assert.deepEqual(errors, [], 'the page raised no error')
-        } finally {
-          await p.close()
-        }
-      }
       const darkEntries = async (p) => (await (await openSettings(p)).locator('button').allTextContents()).filter((text) => text.trim() === 'Dark Page').length
 
-      it('before the Megapack\'s part is on, the copy runs', () => onPage(async (p) => {
+      it('before the Megapack\'s part is on, the copy runs', () => onPuzzlePageIn(tm.context, async (p) => {
         await dark.ready(p)
-        assert.equal(await p.evaluate(() => document.documentElement.getAttribute('data-separate-running')), 'dark-page')
+        assert.equal(await attributeOf(p, RUNNING_ATTRIBUTE), 'dark-page')
       }))
 
       // The first run finds the copy on the load above and notes its part (#2009), so a copy that starts first already has a note to wait for: it stands aside on every load from here.
       it('the part switched on in the Megapack runs once on every load after, and the copy stands aside', async () => {
-        await onPage(async (p) => {
+        await onPuzzlePageIn(tm.context, async (p) => {
           await openScriptDialog(p, MEGAPACK_NAME, DIALOG)
           await p.locator(`${DIALOG} input[data-part="dark-page"]`).check()
           await dialogButton(p, 'Save').click()
         })
         for (let load = 0; load < 3; load++) {
-          await onPage(async (p) => {
+          await onPuzzlePageIn(tm.context, async (p) => {
             await dark.ready(p)
-            const sign = await p.evaluate(() => ({ idle: document.documentElement.getAttribute('data-separate-idle'), running: document.documentElement.getAttribute('data-separate-running'), parts: document.documentElement.getAttribute('data-megapack-parts') }))
+            const sign = { idle: await attributeOf(p, IDLE_ATTRIBUTE), running: await attributeOf(p, RUNNING_ATTRIBUTE), parts: await attributeOf(p, PARTS_ATTRIBUTE) }
             assert.deepEqual(sign, { idle: 'dark-page', running: null, parts: 'dark-page' }, `load ${load + 1}`)
             assert.equal(await darkEntries(p), 1, 'Dark Page ran once')
           })
@@ -289,27 +284,15 @@ describe('the Megapack\'s first run beside a separate copy, in Tampermonkey', { 
   })
 
   it('switches the part on, says so in its bar, and the copy goes idle on the next load', async () => {
-    const first = await newPage(tm.context)
-    try {
-      await gotoPuzzle(first.p)
-      await startPuzzle(first.p)
-      await first.p.waitForFunction(() => window.__ran?.includes('megapack'), null, { timeout: RUN_MS })
-      const bar = first.p.locator('.megapack-welcome-bar')
+    await onPuzzlePageIn(tm.context, async (p) => {
+      const bar = p.locator('.megapack-welcome-bar')
       await bar.waitFor({ state: 'visible', timeout: RUN_MS })
       assert.match(await bar.innerText(), /switched on Dark Page/)
-    } finally {
-      await first.p.close()
-    }
-    const { p, errors } = await newPage(tm.context)
-    try {
-      await gotoPuzzle(p)
-      await startPuzzle(p)
+    })
+    await onPuzzlePageIn(tm.context, async (p) => {
       await dark.ready(p)
-      assert.equal(await p.evaluate(() => document.documentElement.getAttribute('data-megapack-parts')), 'dark-page')
-      assert.equal(await p.evaluate(() => document.documentElement.getAttribute('data-separate-idle')), 'dark-page')
-      assert.deepEqual(errors, [])
-    } finally {
-      await p.close()
-    }
+      assert.equal(await attributeOf(p, PARTS_ATTRIBUTE), 'dark-page')
+      assert.equal(await attributeOf(p, IDLE_ATTRIBUTE), 'dark-page')
+    })
   })
 })
