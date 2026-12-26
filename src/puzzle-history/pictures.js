@@ -1,9 +1,8 @@
 /* global PuzzleTools, SvgRenderer */
 // Drawn from SudokuPad's own `puzzleToSvg` and kept only as a raster, since the SVG's text can hold clues the fog hides. It makes no request.
-import { backupOf, budget, picturedIds, pictureOf, removePicture, savePicture } from './backups.js'
+import { backupOf, picturedIds, pictureOf, removePicture, savePicture, storageState } from './backups.js'
 import { canvasOf, fogReady, scanBoard } from '../../lib/board-picture.js'
-import { WARN_BYTES } from './budget.js'
-import { hashOf, progressKey } from './copies.js'
+import { hashOf, progressKey, readProgress } from './copies.js'
 import { isOlder } from './puzzle-list.js'
 
 // The picture's side, and the pixels of one cell while the picture's frame is found.
@@ -47,13 +46,8 @@ async function rasterOf (text) {
 // drawn again.
 /** @param {string} text */
 function markOf (text) {
-  let replay
-  try {
-    replay = String(JSON.parse(text)?.replay)
-  } catch (error) {
-    console.warn('puzzle-history: a saved progress is not JSON:', error)
-    replay = text
-  }
+  const progress = readProgress(text)
+  const replay = progress ? String(progress.replay) : text
   return `2:${replay.length}.${hashOf(replay)}`
 }
 
@@ -66,7 +60,7 @@ export function createPictures ({ feature, held, clock = () => performance.now()
     const key = progressKey(id)
     const copy = backupOf(key)
     // A held copy is being offered for restore, over an empty board.
-    if (!copy || held.has(key) || budget.total() > WARN_BYTES || !canDraw()) return
+    if (!copy || held.has(key) || storageState().warn || !canDraw()) return
     const of = markOf(copy.text)
     if (pictureOf(id)?.of === of) return
     const started = clock()

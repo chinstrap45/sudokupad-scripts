@@ -4,15 +4,19 @@
 // test leaves the stores empty.
 const test = require('node:test')
 const assert = require('node:assert/strict')
+const fs = require('node:fs')
+const path = require('node:path')
 const { gm, site, writes, fill: fillTo, reset } = require('./fake-gm-store.js')
 const { LIMIT_BYTES, WARN_BYTES } = require('../src/puzzle-history/budget.js')
 
 const NOTES = 'svencodes_TextAnywhere_notes_abc'
+const INDEX = 'svencodes_TextAnywhere_index'
 const progress = (time, replay = 'r', extra = {}) => JSON.stringify({ puzzleId: 'abc', time, replay, ...extra })
 const env = (data) => ({ v: 0, data })
 const entry = (time, extra = {}) => ({ id: 'abc', progress: { text: progress(time), time }, record: {}, ...extra })
 const load = () => import('../src/puzzle-history/backups.js')
 const fill = (backups, left, limit = LIMIT_BYTES) => fillTo(backups, left, limit)
+const makeRoom = (backups) => { gm.delete('filler'); backups.forgetTotal() }
 
 test('the copier copies a saved value once, and a key whose copy is current writes nothing again', async (t) => {
   const backups = await load()
@@ -122,7 +126,7 @@ test('with the storage full the copier keeps the refused copy and tries it again
   run()
   assert.deepEqual([gm.has('progress_abc'), backups.hasRefused(), backups.storageState().full], [false, true, true])
   gm.delete('filler')
-  backups.budget.forget()
+  backups.forgetTotal()
   run()
   assert.deepEqual([backups.backupOf('progress_abc')?.time, backups.hasRefused(), backups.storageState().full], [10, false, false])
 })
@@ -142,7 +146,7 @@ test('an undo that the full storage will not take back leaves the puzzle removed
   assert.deepEqual([...writes], ['progress_abc'])
   assert.deepEqual([gm.has('progress_abc'), gm.has('record_abc'), gm.has('removed_abc')], [false, false, true])
   gm.delete('filler')
-  backups.budget.forget()
+  backups.forgetTotal()
   assert.deepEqual(backups.undoRemoval(removed), [])
   assert.deepEqual([gm.has('progress_abc'), gm.has('record_abc'), gm.has('removed_abc')], [true, true, false])
 })
@@ -217,4 +221,95 @@ test('a copy that cannot be read is set aside and left out of the list, and the 
   gm.set('progress_bad', env({ text: 7, time: 100 }))
   assert.deepEqual(backups.allCopies(), [['progress_abc', { text: progress(100), time: 100 }]])
   assert.deepEqual(gm.get('progress_bad_unreadable'), env({ text: 7, time: 100 }))
+})
+
+test('with the storage full, a dismissed restore bar does not come back once there is room, and newer progress is copied', async (t) => {
+  const backups = await load()
+  t.after(() => reset(backups))
+  gm.set('progress_abc', env({ text: progress(100), time: 100 }))
+  fill(backups, 20)
+  backups.markPending('abc', 100)
+  assert.equal(backups.hasRefused(), true)
+  backups.rememberDismissed('progress_abc', 100)
+  backups.answerPending('abc')
+  makeRoom(backups)
+  site.set('progress_abc', progress(200))
+  backups.copier(new Set())()
+  assert.deepEqual([backups.pendingTime('abc'), backups.dismissedTime('progress_abc'), backups.backupOf('progress_abc')?.time], [undefined, 100, 200])
+})
+
+test('with the storage full, a refused title and a later solved mark are both kept', async (t) => {
+  const backups = await load()
+  t.after(() => reset(backups))
+  fill(backups, 20)
+  backups.saveRecord('abc', { title: 'T' })
+  backups.saveRecord('abc', { solved: true })
+  makeRoom(backups)
+  backups.copier(new Set())()
+  assert.deepEqual(gm.get('record_abc'), env({ title: 'T', solved: true }))
+})
+
+test('a file loaded over a refused record keeps what that record held', async (t) => {
+  const backups = await load()
+  t.after(() => reset(backups))
+  fill(backups, 20)
+  backups.saveRecord('abc', { solved: true })
+  makeRoom(backups)
+  backups.loadPuzzles([entry(200, { record: { title: 'T' } })])
+  assert.deepEqual(gm.get('record_abc'), env({ solved: true, title: 'T' }))
+})
+
+test('a notes index merged while its last copy is refused keeps the puzzles of that copy', async (t) => {
+  const backups = await load()
+  t.after(() => reset(backups))
+  const run = backups.copier(new Set())
+  fill(backups, 20)
+  site.set(INDEX, '["one"]')
+  run()
+  // SudokuPad's storage was cleared, and its index starts over.
+  site.set(INDEX, '["two"]')
+  run()
+  makeRoom(backups)
+  run()
+  assert.equal(backups.backupOf(INDEX)?.text, '["one","two"]')
+})
+
+test('notes put back as they were last copied are not written over by the refused copy between', async (t) => {
+  const backups = await load()
+  t.after(() => reset(backups))
+  const run = backups.copier(new Set())
+  site.set(NOTES, '[1]')
+  run()
+  fill(backups, 0)
+  site.set(NOTES, '[1,2]')
+  run()
+  assert.equal(backups.hasRefused(), true)
+  site.set(NOTES, '[1]')
+  run()
+  makeRoom(backups)
+  run()
+  assert.equal(backups.backupOf(NOTES)?.text, '[1]')
+})
+
+test('an undo puts the removed copy back and still tries a newer copy refused since', async (t) => {
+  const backups = await load()
+  t.after(() => reset(backups))
+  gm.set('progress_abc', env({ text: progress(100, 'a'), time: 100 }))
+  const removed = backups.removePuzzles([{ id: 'abc', href: '', time: 100 }])
+  const run = backups.copier(new Set())
+  fill(backups, 300)
+  site.set('progress_abc', progress(200, 'b'.repeat(3000)))
+  run()
+  assert.equal(backups.hasRefused(), true)
+  assert.deepEqual(backups.undoRemoval(removed), [])
+  assert.equal(backups.backupOf('progress_abc')?.time, 100)
+  makeRoom(backups)
+  run()
+  assert.equal(backups.backupOf('progress_abc')?.time, 200)
+})
+
+test('only gm-store.js names Tampermonkey\'s writes and removals', () => {
+  const folder = path.join(__dirname, '../src/puzzle-history')
+  const naming = fs.readdirSync(folder).filter((file) => /GM_(setValue|deleteValue)/.test(fs.readFileSync(path.join(folder, file), 'utf8').replace(/^\/\/.*$/gm, '')))
+  assert.deepEqual(naming, ['gm-store.js'])
 })

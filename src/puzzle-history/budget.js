@@ -1,4 +1,4 @@
-// Every write to Tampermonkey's storage goes through here, under a limit: Tampermonkey runs no script on a page once all scripts' values pass about 64 MB in Chrome (docs/research/tooling/, the storage limit notes). The storage is handed in.
+// The size limit on Tampermonkey's storage, which gm-store.js puts every write under: Tampermonkey runs no script on a page once all scripts' values pass about 64 MB in Chrome (docs/research/tooling/, the storage limit notes). The storage is handed in.
 
 // Past this many bytes the list warns and no picture is saved.
 export const WARN_BYTES = 40 * 1000 * 1000

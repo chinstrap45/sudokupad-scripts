@@ -1,13 +1,15 @@
 'use strict'
 const test = require('node:test')
 const assert = require('node:assert/strict')
-const { isCopied, nextCopy, puzzleCopies, restoreWrites, savedTime, savedMoves, progressWithoutTime, rowState, puzzleRows, filterRows, isInTab, tabCounts, sortRows, relativeDate, readPuzzlePage, readDifficulty, createBudget, storedSize, WARN_BYTES, fileName, fileText, mergePuzzle, PROBLEMS, readFile } = require('../src/puzzle-history/puzzle-history.js')
+const { isCopied, nextCopy, puzzleCopies, restoreWrites, savedTime, savedMoves, rowState, puzzleRows, filterRows, isInTab, tabCounts, sortRows, relativeDate, readPuzzlePage, readDifficulty, createBudget, storedSize, WARN_BYTES, fileName, fileText, mergePuzzle, PROBLEMS, readFile } = require('../src/puzzle-history/puzzle-history.js')
 const { gm, reset } = require('./fake-gm-store.js')
 const { lmdPage, anchor, estimate } = require('./lmd-page.js')
 
 const INDEX = 'svencodes_TextAnywhere_index'
 const NOTES = 'svencodes_TextAnywhere_notes_abc'
 const progress = (time, replay = 'r') => JSON.stringify({ puzzleId: 'abc', time, replay })
+// What a removal's marker saved before the moves were cut to a mark: the progress without its `time`.
+const progressWithoutTime = (text) => JSON.stringify({ ...JSON.parse(text), time: undefined })
 const reader = (saved) => (key) => (key in saved ? saved[key] : null)
 
 test('saved progress, Text Anywhere notes, changes and index are copied, and nothing else', () => {
@@ -28,6 +30,17 @@ test('a saved progress with no time never replaces a copy', (t) => {
   assert.equal(savedTime('{'), null)
   assert.equal(nextCopy('progress_abc', '{', { text: progress(1), time: 1 }, 999), null)
   assert.equal(nextCopy('progress_abc', '{}', undefined, 999), null)
+})
+
+test('a saved progress that is not a JSON object gives nothing and one warning, whoever reads it', async (t) => {
+  const warn = t.mock.method(console, 'warn', () => {})
+  const { hasNoMoves, movesMark, shortidOf } = await import('../src/puzzle-history/copies.js')
+  for (const text of ['{', 'null', '7']) {
+    for (const [read, nothing] of /** @type {[(text: string) => unknown, unknown][]} */ ([[savedTime, null], [savedMoves, null], [movesMark, null], [shortidOf, undefined], [hasNoMoves, false]])) {
+      warn.mock.resetCalls()
+      assert.deepEqual([read(text), warn.mock.callCount()], [nothing, 1], `${read.name} of ${text}`)
+    }
+  }
 })
 
 test('notes are copied when they change, and the index copy keeps every puzzle it has held', () => {
@@ -454,9 +467,9 @@ test('a picture that would take what the script holds past the warning size is n
   page.GM_getValue = (key, fallback) => (store.has(key) ? store.get(key) : fallback)
   page.GM_setValue = (key, value) => store.set(key, value)
   page.GM_listValues = () => [...store.keys()]
-  const { budget, savePicture } = await import('../src/puzzle-history/backups.js')
-  budget.forget()
-  t.after(budget.forget)
+  const { forgetTotal, savePicture } = await import('../src/puzzle-history/backups.js')
+  forgetTotal()
+  t.after(forgetTotal)
   savePicture('big', { url: 'y'.repeat(2000), of: '1' })
   savePicture('small', { url: 'y', of: '1' })
   assert.deepEqual([...store.keys()], ['filler', 'picture_small'])
