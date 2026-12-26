@@ -32,12 +32,12 @@ const plant = (saved) => (p) => p.addInitScript((entries) => {
 }, saved)
 
 // The script is added after the puzzle starts, or, with `atLoad`, installed before the page loads as a userscript manager runs it. `scripts` are added with it.
-/** @param {any} data @param {{ on?: boolean, absent?: boolean, atLoad?: boolean, expectedSkips?: RegExp[], scripts?: string[], saved?: Record<string, string>, viewport?: { width: number, height: number } }} [options] */
-export async function open (data, { on = true, absent = false, atLoad = false, scripts = [], saved = {}, viewport, expectedSkips } = {}) {
+/** @param {any} data @param {{ on?: boolean, atLoad?: boolean, expectedSkips?: RegExp[], scripts?: string[], saved?: Record<string, string>, viewport?: { width: number, height: number } }} [options] */
+export async function open (data, { on = true, atLoad = false, scripts = [], saved = {}, viewport, expectedSkips } = {}) {
   const opened = await openWith(browser(), [], { expectedSkips, seed: plant({ ...(on ? {} : { [SPEED_FIXES_KEY]: 'false' }), ...saved }), contextOptions: viewport ? { viewport } : {} })
   const { p } = opened
   await answerTagManager(p)
-  const files = [...(absent ? [] : [SCRIPT_FILE]), ...scripts]
+  const files = [SCRIPT_FILE, ...scripts]
   const id = await puzzleIdFor(p, data)
   if (atLoad) await installAtIdle(p, files)
   await p.goto(`https://sudokupad.app/${id}`, { waitUntil: 'load' })
@@ -118,8 +118,11 @@ const zoomHeld = async (p) => {
 export const zoomLevel = (p) => p.evaluate(() => Framework.features.largepuzzle.zoomLevel)
 
 // The same steps on two pages, one with Speed fixes on and one off, and a picture of each at each step.
+// How far a channel may differ before a pixel counts as another.
+export const PICTURE_STEP = 16
+
 /** @param {string} name @param {any[]} steps @param {{ scripts?: string[], saved?: Record<string, string>, viewport?: { width: number, height: number }, atLoad?: boolean, step?: number, byLight?: boolean }} [options] */
-export async function pictures (name, steps, { scripts = [], saved = {}, viewport, atLoad = false, step = 16, byLight } = {}) {
+export async function pictures (name, steps, { scripts = [], saved = {}, viewport, atLoad = false, step = PICTURE_STEP, byLight } = {}) {
   const out = {}
   for (const on of [true, false]) {
     const { context, p, errors } = await open(PUZZLES[name](), { on, atLoad, scripts, saved, viewport })

@@ -1,4 +1,4 @@
-// Reads a screenshot back as pixels, in Node: the PNGs Playwright writes (8-bit RGB or RGBA, not interlaced) and, for a canvas, `canvasPixels` (#2119, #2180).
+// Reads a screenshot back as pixels, in Node: the PNGs Playwright writes (8-bit RGB or RGBA, not interlaced). A picture that is not a PNG (`imagePixels`) and a live canvas (`canvasPixels`) are read in the page (#2119, #2180).
 // No dependency: node:zlib does the inflating. A tool of the live tests, not a check itself, so `live/**/*.live.mjs` skips it.
 import { inflateSync } from 'node:zlib'
 
@@ -26,6 +26,7 @@ export function decode (png) {
     } else if (type === 'IDAT') idat.push(body)
     at += 12 + size
   }
+  if (width === 0) throw new Error('a PNG with no header')
   const raw = inflateSync(Buffer.concat(idat))
   const row = width * channels
   const pixels = new Uint8Array(row * height)
@@ -57,15 +58,33 @@ export function decode (png) {
 // How many pixels of two decoded pictures differ by more than `step` (of 255) in any channel, or, with `byLight`, in brightness: Dark Page gives the board an opaque background,
 // which lets the browser smooth the text beside the tiles with colored fringes (LCD text) and the tiles' text, over nothing opaque of their own, in grey. Only that smoothing differs.
 // A picture of another size differs everywhere: Infinity.
-/** @param {{ width: number, height: number, data: Buffer }} a @param {{ width: number, height: number, data: Uint8Array }} b @param {number} [step] @param {boolean} [byLight] */
+/** @param {{ width: number, height: number, data: Buffer }} a @param {{ width: number, height: number, data: Buffer }} b @param {number} [step] @param {boolean} [byLight] */
 export function pixelsDiffering (a, b, step = 0, byLight = false) {
   if (a.width !== b.width || a.height !== b.height) return Infinity
-  const light = (/** @type {Uint8Array} */ d, /** @type {number} */ i) => 0.3 * d[i] + 0.59 * d[i + 1] + 0.11 * d[i + 2]
+  const light = (/** @type {Buffer} */ d, /** @type {number} */ i) => 0.3 * d[i] + 0.59 * d[i + 1] + 0.11 * d[i + 2]
   let count = 0
   for (let i = 0; i < a.data.length; i += 4) {
     if (byLight ? Math.abs(light(a.data, i) - light(b.data, i)) > step : [0, 1, 2].some((c) => Math.abs(a.data[i + c] - b.data[i + c]) > step)) count++
   }
   return count
+}
+
+// Same shape as `decode`, for a picture that is not a PNG, as Puzzle History's are (WebP): the page draws the data URL and reads it back.
+/** @param {import('playwright').Page} p @param {string} url */
+export const imagePixels = async (p, url) => {
+  const image = await p.evaluate(async (src) => {
+    const bitmap = await window.createImageBitmap(await (await fetch(src)).blob())
+    const canvas = document.createElement('canvas')
+    canvas.width = bitmap.width
+    canvas.height = bitmap.height
+    const ctx = /** @type {CanvasRenderingContext2D} */ (canvas.getContext('2d'))
+    ctx.drawImage(bitmap, 0, 0)
+    const { width, height, data } = ctx.getImageData(0, 0, bitmap.width, bitmap.height)
+    let binary = ''
+    for (let i = 0; i < data.length; i += 0x8000) binary += String.fromCharCode(...data.subarray(i, i + 0x8000))
+    return { width, height, data: window.btoa(binary) }
+  }, url)
+  return { ...image, data: Buffer.from(image.data, 'base64') }
 }
 
 // Same shape as `decode`, read from a live canvas.

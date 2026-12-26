@@ -38,10 +38,11 @@ test('each helper shared by several suites has one home', () => {
 
 test('a screenshot is read back as pixels in live/pixels.mjs alone, and one probe finds the text at the top of the rules pane', () => {
   assert.deepEqual(liveFiles.filter((file) => read(file).includes('getImageData(')), ['live/pixels.mjs'])
-  // One reader, and it runs in Node: no page decodes a picture (createImageBitmap), and the PNG's inflating is in one file (#2180).
+  // One PNG reader, in Node: the inflating of a picture is in one file, and so is any page-side reading of an image (#2180).
   const outsideTests = liveFiles.filter((file) => !file.endsWith('.test.mjs'))
-  assert.deepEqual(outsideTests.filter((file) => read(file).includes('createImageBitmap')), [])
-  assert.deepEqual(outsideTests.filter((file) => read(file).includes('inflateSync')), ['live/pixels.mjs'])
+  const using = (pattern) => outsideTests.filter((file) => pattern.test(read(file)))
+  assert.deepEqual(using(/inflateSync|inflate\(|\bzlib\b|\bpngjs\b|\bupng\b/), ['live/pixels.mjs'])
+  assert.deepEqual(using(/createImageBitmap|\.decode\(\)/), ['live/pixels.mjs'])
   assert.deepEqual(liveFiles.flatMap((file) => read(file).match(/caretPositionFromPoint\(/g)?.map(() => file) ?? []), ['live/auto-rules-resizer/auto-rules-resizer.live.mjs'])
 })
 

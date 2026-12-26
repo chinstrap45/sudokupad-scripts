@@ -7,11 +7,9 @@ import { readyForPicture } from '../page.mjs'
 import { LARGE_PUZZLE_TOOLS_DIALOG } from '../scripts.mjs'
 import { closeDialogWith, openScriptDialog } from '../settings.mjs'
 import { screenshotOf } from '../board.mjs'
-import { decode, canvasPixels, pixelsDiffering } from '../pixels.mjs'
+import { decode, canvasPixels, imagePixels, pixelsDiffering } from '../pixels.mjs'
 import { settle, stable } from '../settle.mjs'
-import { TILES, TILE_MARK, MINIMAP, PUZZLES, open, play, givenMarks, tilesUp, wheel, zoomLevel, pictures, STEPS, LOAD_STEPS, SAME_PIXELS } from './large-puzzle-tools-mark-tiles-helpers.mjs'
-// The step a pixel may differ by in a channel before it counts as another pixel.
-const STEP = 16
+import { TILES, TILE_MARK, MINIMAP, PUZZLES, open, play, givenMarks, tilesUp, wheel, zoomLevel, pictures, STEPS, LOAD_STEPS, SAME_PIXELS, PICTURE_STEP } from './large-puzzle-tools-mark-tiles-helpers.mjs'
 
 // UI Tweaks' larger marks and a heavier stroke, and Dark Page's color, change what the page's rules give a mark.
 describe('the large board with UI Tweaks\' larger marks and Dark Page', { concurrency: false }, () => {
@@ -65,8 +63,7 @@ describe('the pictures of a large board with UI Tweaks\' halo on', { concurrency
         assert.equal(await settle(async () => typeof await saved(), 'string'), 'string', 'Puzzle History drew its picture')
         // The dialog, not `PuzzleTools.puzzleToSvg`: SudokuPad's Screenshot holds that function from its load, so a wrap of it would not reach the dialog.
         const screenshot = await screenshotOf(p)
-        const pixels = (url) => decode(Buffer.from(url.split(',')[1], 'base64'))
-        taken[name] = { screenshot: await pixels(screenshot), history: await pixels(await saved()) }
+        taken[name] = { screenshot: await imagePixels(p, screenshot), history: await imagePixels(p, await saved()) }
         assert.equal(await p.locator('#svgrenderer .large-puzzle-tools-mark-halo').count(), 0, 'the board keeps none of it')
         assert.deepEqual(errors, [])
       } finally {
@@ -74,8 +71,8 @@ describe('the pictures of a large board with UI Tweaks\' halo on', { concurrency
       }
     }
     for (const picture of ['screenshot', 'history']) {
-      assert.ok(pixelsDiffering(taken['no tiles'][picture], taken['no halo'][picture], STEP) > SAME_PIXELS, `${picture}: a halo shows in it`)
-      assert.equal(pixelsDiffering(taken.tiles[picture], taken['no tiles'][picture], STEP), 0, `${picture}: pixels that differ from the picture without tiles`)
+      assert.ok(pixelsDiffering(taken['no tiles'][picture], taken['no halo'][picture], PICTURE_STEP) > SAME_PIXELS, `${picture}: a halo shows in it`)
+      assert.equal(pixelsDiffering(taken.tiles[picture], taken['no tiles'][picture], PICTURE_STEP), 0, `${picture}: pixels that differ from the picture without tiles`)
     }
   })
 })
@@ -267,8 +264,8 @@ describe('the tiles', { concurrency: false }, () => {
         await context.close()
       }
     }
-    assert.ok(pixelsDiffering(counts.on.shot, counts.off.shot, STEP) <= SAME_PIXELS, 'the picture of the board holds every mark')
-    assert.ok(pixelsDiffering(counts.on.map, counts.off.map, STEP) <= SAME_PIXELS, 'the minimap holds every mark')
+    assert.ok(pixelsDiffering(counts.on.shot, counts.off.shot, PICTURE_STEP) <= SAME_PIXELS, 'the picture of the board holds every mark')
+    assert.ok(pixelsDiffering(counts.on.map, counts.off.map, PICTURE_STEP) <= SAME_PIXELS, 'the minimap holds every mark')
   })
 })
 

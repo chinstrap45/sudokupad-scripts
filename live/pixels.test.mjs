@@ -4,9 +4,9 @@ import { deflateSync } from 'node:zlib'
 import { decode, pixelsDiffering } from './pixels.mjs'
 
 // A PNG of RGB pixels written by hand, each row filtered with `filter` (0 to 4 as the spec numbers them) over the bytes of `rows`.
-const png = (rows, filter = 0) => {
+const png = (rows, filter = 0, channels = 3) => {
   const height = rows.length
-  const width = rows[0].length / 3
+  const width = rows[0].length / channels
   const chunk = (type, body) => {
     const out = Buffer.alloc(12 + body.length)
     out.writeUInt32BE(body.length, 0)
@@ -17,14 +17,14 @@ const png = (rows, filter = 0) => {
   const head = Buffer.alloc(13)
   head.writeUInt32BE(width, 0)
   head.writeUInt32BE(height, 4)
-  head.set([8, 2, 0, 0, 0], 8)
+  head.set([8, channels === 3 ? 2 : 6, 0, 0, 0], 8)
   const lines = rows.map((row, y) => {
     const line = Buffer.alloc(row.length + 1)
     line[0] = filter
     row.forEach((v, x) => {
-      const left = x >= 3 ? row[x - 3] : 0
+      const left = x >= channels ? row[x - channels] : 0
       const up = y > 0 ? rows[y - 1][x] : 0
-      const upLeft = y > 0 && x >= 3 ? rows[y - 1][x - 3] : 0
+      const upLeft = y > 0 && x >= channels ? rows[y - 1][x - channels] : 0
       const p = left + up - upLeft
       const paeth = Math.abs(p - left) <= Math.abs(p - up) && Math.abs(p - left) <= Math.abs(p - upLeft) ? left : Math.abs(p - up) <= Math.abs(p - upLeft) ? up : upLeft
       line[x + 1] = (v - [0, left, up, (left + up) >> 1, paeth][filter]) & 255
@@ -48,6 +48,16 @@ describe('decode', () => {
   it('reads a Paeth row whose nearest neighbour is the pixel above and to the left', () => {
     const edge = [[100, 100, 100, 200, 200, 200], [0, 0, 0, 90, 150, 30]]
     assert.deepEqual([...decode(png(edge, 4)).data], [100, 100, 100, 255, 200, 200, 200, 255, 0, 0, 0, 255, 90, 150, 30, 255])
+  })
+
+  it('keeps the alpha of an RGBA PNG, as Firefox and a canvas write them', () => {
+    const rgba = [[10, 20, 30, 128, 200, 100, 0, 255], [11, 25, 33, 7, 190, 120, 5, 0]]
+    for (const filter of [0, 1, 4]) assert.deepEqual([...decode(png(rgba, filter, 4)).data], rgba.flat())
+  })
+
+  it('refuses a PNG with no header, which would read as an empty picture', () => {
+    const noHeader = Buffer.concat([Buffer.from('89504e470d0a1a0a', 'hex'), Buffer.alloc(12)])
+    assert.throws(() => decode(noHeader))
   })
 
   it('refuses what is not a PNG', () => {

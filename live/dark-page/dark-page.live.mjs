@@ -108,15 +108,10 @@ const at = (image, x, y) => (y * image.width + x) * 4
 // An opaque svg backdrop shifts glyph and line antialiasing (up to 50 levels seen on the sample 9x9 with digits, at 1200x900). A puzzle pixel left on the black page color differs by about 255, so anything under half the range is the same pixel.
 const ANTIALIAS_LEVELS = 127
 
-function compareBoards (off, on) {
-  const [a, b] = [decode(off.png), decode(on.png)]
-  if (a.width !== b.width || a.height !== b.height) return null
-  return { changed: pixelsDiffering(a, b, ANTIALIAS_LEVELS) }
-}
-
 async function expectKept (p, off, on) {
-  const result = compareBoards(off, on)
-  assert.notEqual(result, null, 'the board region has the same size with the script on and off')
+  const [a, b] = [decode(off.png), decode(on.png)]
+  assert.deepEqual([a.width, a.height], [b.width, b.height], 'the board region has the same size with the script on and off')
+  const result = { changed: pixelsDiffering(a, b, ANTIALIAS_LEVELS) }
   assert.deepEqual(result, { changed: 0 }, 'pixels of the board region that differ from the script-off page')
   return result
 }
