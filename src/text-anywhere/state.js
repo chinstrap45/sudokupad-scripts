@@ -1,6 +1,42 @@
 import { DEFAULT_COLOR } from './constants.js'
 import { readLooks } from './saved-looks.js'
 
+/**
+ * The gesture in progress when it is of this kind, else null.
+ * @template {import('./types.js').Gesture['kind']} K
+ * @param {import('./types.js').State} state
+ * @param {K} kind
+ * @returns {Extract<import('./types.js').Gesture, { kind: K }> | null}
+ */
+export const gestureOf = (state, kind) => /** @type {any} */ (state.gesture?.kind === kind ? state.gesture : null)
+
+/**
+ * The press in progress (a drag, an erase or a resize), which another press must wait out; a held key is not one.
+ * @param {import('./types.js').State} state
+ */
+export const pressOf = (state) => state.gesture?.kind === 'hold' ? null : state.gesture
+
+/**
+ * Makes `record` the gesture in progress. Nothing else sets it.
+ * @template {import('./types.js').Gesture} G
+ * @param {import('./types.js').State} state
+ * @param {G} record
+ * @returns {G}
+ */
+export function startGesture (state, record) {
+  state.gesture = record
+  return record
+}
+
+/**
+ * Ends `record` when it is still the gesture in progress (a later one may have taken its place). Nothing else clears it.
+ * @param {import('./types.js').State} state
+ * @param {import('./types.js').Gesture | null} record
+ */
+export function dropGesture (state, record) {
+  if (record && state.gesture === record) state.gesture = null
+}
+
 /** @returns {import('./types.js').State} */
 export function createState () {
   return {
@@ -13,19 +49,13 @@ export function createState () {
     colorSet: null,
     // Nothing was saved when the page loaded, so the first colors are the starting ones, not the pen colors this install has been showing.
     freshInstall: false,
-    // A left press in progress. `start`: the index of the note it began on, or -1. `points`: its points on the screen; `pending`: those since the last frame. `samples`: the pointer's
-    // `[x, y, time]` over the last SPEED_WINDOW_MS; `settle`: the timer that redraws the move once that window passes with the pointer still. `move`: the notes it moves (each with its
-    // index and the note as it was at the press), or null. `shift`, `detail`: the press's Shift key and click count. `rectangle`: the selection rectangle's element once a press on no note has dragged.
-    drag: null,
+    // The one gesture in progress, or null: a left press that drags or selects (`drag`), a right-drag that erases (`erase`), a drag of a resize handle (`resize`) or an arrow or size key held (`hold`).
+    // Each kind's own data is its record's (types.js); `startGesture` and `dropGesture` are the only writers.
+    gesture: null,
     // A press Text Anywhere took (a drag, a resize or an erase) is still down: until its pointerup or pointercancel, or an endGesture that is not a tool switch (a blur, a release the page never saw).
     pressHeld: false,
-    // A right-drag in progress: the last point it reached, the points since the last frame, and the notes it has touched, which go on its release. The right button's `buttons` bit holds it.
-    erasing: null,
     // The note open for typing: the index of the text it reopened (-1 for a new one), the note and its element.
     textBox: null,
-    // A drag of a resize handle: the note's index in `puzzleNotes`, the note as it was at the press, the corner dragged, the opposite corner on
-    // the screen, the dragged corner's offset from the pointer at the press, and the point the last move reached, or null.
-    resizing: null,
     // True from a press that only finished a text box until its release, so the press does nothing else on the page.
     pressFinishedText: false,
     puzzleNotes: [],

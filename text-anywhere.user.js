@@ -3757,6 +3757,65 @@ ${stack}`;
     return { showPanelValues, showSliderRows, showHideAllLook, unmarkColor, hidePanel, showPanel, installColorPickers };
   }
 
+  // src/text-anywhere/state.js
+  var gestureOf = (state, kind) => (
+    /** @type {any} */
+    state.gesture?.kind === kind ? state.gesture : null
+  );
+  var pressOf = (state) => state.gesture?.kind === "hold" ? null : state.gesture;
+  function startGesture(state, record) {
+    state.gesture = record;
+    return record;
+  }
+  function dropGesture(state, record) {
+    if (record && state.gesture === record) state.gesture = null;
+  }
+  function createState() {
+    return {
+      // Width and opacity are the next note's; outline and font are every note's, and box color and frame every boxed note's.
+      look: readLooks(
+        /** @type {Store} */
+        { getData: () => null, setData() {
+        }, removeData() {
+        } }
+      ),
+      shadedFor: "",
+      color: DEFAULT_COLOR,
+      background: false,
+      // Text Anywhere's color set, or null until its first colors are saved.
+      colorSet: null,
+      // Nothing was saved when the page loaded, so the first colors are the starting ones, not the pen colors this install has been showing.
+      freshInstall: false,
+      // The one gesture in progress, or null: a left press that drags or selects (`drag`), a right-drag that erases (`erase`), a drag of a resize handle (`resize`) or an arrow or size key held (`hold`).
+      // Each kind's own data is its record's (types.js); `startGesture` and `dropGesture` are the only writers.
+      gesture: null,
+      // A press Text Anywhere took (a drag, a resize or an erase) is still down: until its pointerup or pointercancel, or an endGesture that is not a tool switch (a blur, a release the page never saw).
+      pressHeld: false,
+      // The note open for typing: the index of the text it reopened (-1 for a new one), the note and its element.
+      textBox: null,
+      // True from a press that only finished a text box until its release, so the press does nothing else on the page.
+      pressFinishedText: false,
+      puzzleNotes: [],
+      selected: [],
+      // The selection a rectangle being dragged would leave at its release, outlined in place of the selection; null with no rectangle.
+      previewed: null,
+      // Hidden by the eye. Not saved, so a reload shows them, and not an undo step.
+      notesHidden: false,
+      // A note within the hit margin of the pointer but not under it shows its hover look from a class, since :hover needs the pointer on the element.
+      // Whether the pointer is over a control is a costly question, so the move is kept and the question asked only where the answer is used.
+      lastMove: null,
+      // Set when an Undo or Redo of a mark, or a load of the stack, changed the notes the marks describe. A held Undo key or a replay acts many times a frame, so each act only
+      // steps the timeline and a load only asks for a read: the stack is read, and the notes saved and drawn, once in the next frame.
+      markShow: null,
+      // What the last load read: the notes saved, and the record (starting set and changes) they came with, kept until a gesture or Restart.
+      loadedMarks: null,
+      // The tool a double click on a note switched from, which the box's closing goes back to; null when the solver is in the tool on their own.
+      returnTool: null,
+      edgeNote: null,
+      holdShift: false
+    };
+  }
+
   // src/text-anywhere/board.js
   function createBoard({ boardNotes, textTool, state, parts }) {
     let handles = [];
@@ -3875,11 +3934,13 @@ ${stack}`;
       const inserted = orderNotes(notes);
       for (const { element, note } of measureNotes(notes, map)) showNote(element, note, map);
       for (const element of inserted) element.scrollTop = shownNotes.get(element).note[SCROLL] ?? 0;
-      if (!state.drag?.move && !state.resizing) showReachable(notes, map);
-      if (state.drag?.move) parts.gestures.showMove(state.drag, map);
+      const drag = gestureOf(state, "drag");
+      const moving = drag?.move ? drag : null;
+      if (!moving && !gestureOf(state, "resize")) showReachable(notes, map);
+      if (moving) parts.gestures.showMove(moving, map);
       if (state.textBox) parts.textBox.showTextBox(map);
-      else showHandles(state.drag?.move ? null : selectedBox(map));
-      if (!state.drag?.move) showSelection(map);
+      else showHandles(moving ? null : selectedBox(map));
+      if (!moving) showSelection(map);
       if (state.lastMove) showHover();
     }
     function showReachable(notes, map) {
@@ -3962,7 +4023,7 @@ ${stack}`;
     function showHover() {
       const layer = notesLayer();
       const { lastMove } = state;
-      const beside = lastMove && layer.classList.contains(ACTIVE_CLASS) && !state.drag && !state.erasing && !state.resizing ? noteAt(eventPoint(lastMove), HIT_MARGIN_PX) : null;
+      const beside = lastMove && layer.classList.contains(ACTIVE_CLASS) && !pressOf(state) ? noteAt(eventPoint(lastMove), HIT_MARGIN_PX) : null;
       const near = beside && !overControl(lastMove) ? beside : null;
       for (const element of layer.querySelectorAll(`.${HOVERED_CLASS}`)) if (element !== near) element.classList.remove(HOVERED_CLASS);
       near?.classList.add(HOVERED_CLASS);
@@ -4068,14 +4129,16 @@ ${stack}`;
       return removed;
     }
     function keepMarked(flags) {
-      const next = followKept({ textBoxIndex: state.textBox ? state.textBox.index : null, resizing: state.resizing }, flags);
+      const resizing = gestureOf(state, "resize");
+      const next = followKept({ textBoxIndex: state.textBox ? state.textBox.index : null, resizing }, flags);
       if (state.textBox) state.textBox.index = next.textBoxIndex;
-      state.resizing = next.resizing;
+      if (resizing) Object.assign(resizing, next.resizing);
     }
     function deleteSelected() {
       parts.keyHolds.endHolds();
-      if (pressCancelledByDelete(state.drag)) parts.gestures.cancelDrag();
-      if (state.resizing && !state.resizing.cancelled) parts.resize.cancelResize();
+      if (pressCancelledByDelete(gestureOf(state, "drag"))) parts.gestures.cancelDrag();
+      const resize = gestureOf(state, "resize");
+      if (resize && !resize.cancelled) parts.resize.cancelResize();
       const gone = state.selected;
       const before = state.puzzleNotes.slice();
       keepNotes((_, i) => !gone.includes(i));
@@ -4095,12 +4158,11 @@ ${stack}`;
       parts.keyHolds.stopHold();
       parts.keyHolds.stopSizeHold();
       parts.saving.dropHold();
-      if (state.drag?.move) parts.gestures.clearMove(state.drag);
-      if (state.drag) parts.gestures.clearDrag(state.drag);
-      state.drag = null;
+      const drag = gestureOf(state, "drag");
+      if (drag?.move) parts.gestures.clearMove(drag);
+      if (drag) parts.gestures.clearDrag(drag);
+      dropGesture(state, state.gesture);
       parts.keyHolds.showChrome();
-      state.erasing = null;
-      state.resizing = null;
       state.returnTool = null;
       holdCursor(null);
       state.selected = [];
@@ -4267,7 +4329,7 @@ ${stack}`;
       });
     }
     function saveWithProgress() {
-      if (state.markShow || gestureHold.active() || state.drag || state.resizing || state.erasing) return;
+      if (state.markShow || gestureHold.active() || pressOf(state)) return;
       if (!state.textBox) writeNotes();
       undoMarks.run(() => {
         if (!marks.rebuildDue()) savedNotes.saveChanges(marks.snapshot());
@@ -4438,7 +4500,7 @@ ${stack}`;
       clearTimeout(openNoteSaveTimer);
       const open = state.textBox;
       state.textBox = null;
-      state.resizing = null;
+      dropGesture(state, gestureOf(state, "resize"));
       holdCursor(null);
       open.element.remove();
       parts.board.showHandles(null);
@@ -4494,7 +4556,8 @@ ${stack}`;
       state.textBox.swapCaret = null;
       if (event.key === "Escape" || event.key === "Enter" && (event.ctrlKey || event.metaKey)) {
         event.preventDefault();
-        if (state.resizing && !state.resizing.cancelled) return parts.resize.cancelResize();
+        const resize = gestureOf(state, "resize");
+        if (resize && !resize.cancelled) return parts.resize.cancelResize();
         endedByEnter = event.key === "Enter";
         const left = finishText();
         if (left !== -1 && Framework.app.tool === TOOL_NAME) parts.noteList.select([left]);
@@ -4518,7 +4581,7 @@ ${stack}`;
     const onOpenEdge = (point) => Boolean(state.textBox) && inBox(point, grownBox(state.textBox.box, HIT_MARGIN_PX)) && !inBox(point, state.textBox.box);
     let edgeCursor = false;
     function showEdgeCursor(move) {
-      const over = Boolean(move) && !state.drag && !state.resizing && onOpenEdge(eventPoint(move)) && !overControl(move);
+      const over = Boolean(move) && !pressOf(state) && onOpenEdge(eventPoint(move)) && !overControl(move);
       if (over !== edgeCursor) holdCursor(over ? "move" : null);
       edgeCursor = over;
     }
@@ -4535,11 +4598,9 @@ ${stack}`;
       event.preventDefault();
       event.stopPropagation();
       const index = resizedIndex();
-      if (event.button !== PRIMARY_BUTTON || index === null) return;
+      if (event.button !== PRIMARY_BUTTON || index === null || pressOf(state)) return;
       const map = boardMap();
       if (!map) return;
-      parts.keyHolds.endNudge();
-      state.pressHeld = true;
       const note = parts.noteList.readNote(index);
       const element = state.textBox ? state.textBox.element : note[NOTE_ELEMENT];
       const unit = state.textBox || note.fixed ? 1 : map.scale;
@@ -4549,7 +4610,7 @@ ${stack}`;
       const grabbed = cornerPoint(box, corner);
       const anchor = cornerPoint(box, corner, true).map((v, i) => v - shift[i]);
       const autoSize = unresizedSize(element, unit, map.scale);
-      state.resizing = { index, note, corner, anchor, offset: [grabbed[0] - x, grabbed[1] - y], autoSize, to: null };
+      parts.gestures.begin({ kind: "resize", index, note, corner, anchor, offset: [grabbed[0] - x, grabbed[1] - y], autoSize, to: null });
       holdCursor(cornerCursor(corner));
     }
     function unresizedSize(element, unit, scale) {
@@ -4571,7 +4632,8 @@ ${stack}`;
       return [box.right - box.left, box.bottom - box.top].map((side) => side / scale);
     }
     function resizeMove(event) {
-      if (!state.resizing) return;
+      const resize = gestureOf(state, "resize");
+      if (!resize) return;
       event.stopImmediatePropagation();
       const released = !(event.buttons & PRIMARY_HELD);
       if (released || resizedIndex() === null) {
@@ -4579,13 +4641,14 @@ ${stack}`;
         loseResize(event);
         return;
       }
-      if (state.resizing.cancelled) return;
-      state.resizing.to = eventPoint(event);
+      if (resize.cancelled) return;
+      resize.to = eventPoint(event);
       parts.board.inFrame("resize", showResize);
     }
     function showResize() {
-      if (!state.resizing?.to || state.resizing.cancelled) return;
-      const { index, note, corner, anchor, offset, autoSize, to } = state.resizing;
+      const resize = gestureOf(state, "resize");
+      if (!resize?.to || resize.cancelled) return;
+      const { index, note, corner, anchor, offset, autoSize, to } = resize;
       const map = boardMap();
       if (!map) return;
       const shift = state.textBox?.shift ?? [0, 0];
@@ -4593,15 +4656,16 @@ ${stack}`;
       parts.noteList.writeNote(index, resized);
     }
     function loseResize(event) {
-      if (!state.resizing.cancelled && resizedIndex() !== null) cancelResize();
+      if (!gestureOf(state, "resize").cancelled && resizedIndex() !== null) cancelResize();
       endResize(event);
     }
     function endResize(event) {
-      if (!state.resizing) return;
+      const resize = gestureOf(state, "resize");
+      if (!resize) return;
       event?.stopImmediatePropagation();
       parts.board.flushFrame();
-      const { index, note, cancelled } = state.resizing;
-      state.resizing = null;
+      const { index, note, cancelled } = resize;
+      dropGesture(state, resize);
       holdCursor(null);
       if (cancelled || state.textBox || String(state.puzzleNotes[index]?.box) === String(note.box)) return;
       const map = boardMap();
@@ -4626,8 +4690,9 @@ ${stack}`;
       }
     }
     function cancelResize() {
-      const { index, note } = state.resizing;
-      state.resizing.cancelled = true;
+      const resize = gestureOf(state, "resize");
+      const { index, note } = resize;
+      resize.cancelled = true;
       parts.noteList.writeNote(index, note);
     }
     return { resetSize, startResize, cancelResize, loseResize, endResize, resizeMove };
@@ -4641,7 +4706,7 @@ ${stack}`;
       d.samples = [...d.samples.filter(([, , time]) => time >= now - SPEED_WINDOW_MS), [...point, now]];
       clearTimeout(d.settle);
       if (d.move) d.settle = setTimeout(() => {
-        if (state.drag === d) parts.board.inFrame("drag", dragMoves);
+        if (state.gesture === d) parts.board.inFrame("drag", dragMoves);
       }, SPEED_WINDOW_MS + SETTLE_SLACK_MS);
     }
     function clearDrag(d, between = () => {
@@ -4656,8 +4721,8 @@ ${stack}`;
     }
     function endDrag(click = () => {
     }) {
-      const ended = state.drag;
-      state.drag = null;
+      const ended = gestureOf(state, "drag");
+      dropGesture(state, ended);
       clearDrag(ended, () => holdCursor(null));
       if (ended.cancelled) return;
       if (isClick(ended.points)) click(ended);
@@ -4665,7 +4730,7 @@ ${stack}`;
       else if (ended.start === -1) selectInRectangle(ended, click);
     }
     function cancelDrag() {
-      const d = state.drag;
+      const d = gestureOf(state, "drag");
       if (d.move) clearMove(d);
       clearDrag(d);
       Object.assign(d, { move: null, rectangle: null, pending: [], cancelled: true });
@@ -4676,11 +4741,17 @@ ${stack}`;
       parts.keyHolds.stopSizeHold();
       parts.saving.releaseHeld();
       parts.board.flushFrame();
-      state.erasing = null;
+      dropGesture(state, gestureOf(state, "erase"));
       if (!kept) state.pressHeld = false;
-      if (state.drag && !kept && !state.drag.cancelled) cancelDrag();
-      if (state.drag) endDrag();
-      if (state.resizing) kept ? parts.resize.endResize() : parts.resize.loseResize();
+      const drag = gestureOf(state, "drag");
+      if (drag && !kept && !drag.cancelled) cancelDrag();
+      if (drag) endDrag();
+      if (gestureOf(state, "resize")) kept ? parts.resize.endResize() : parts.resize.loseResize();
+    }
+    function begin(record) {
+      parts.keyHolds.endHolds();
+      state.pressHeld = true;
+      return startGesture(state, record);
     }
     function clickNote({ start, points, shift, detail }) {
       if (start === -1) {
@@ -4779,8 +4850,8 @@ ${stack}`;
       for (const { note } of d.move) if (note[NOTE_ELEMENT]) Object.assign(note[NOTE_ELEMENT].style, { translate: "", opacity: String(noteOpacity(note)) });
     }
     function dragMoves() {
-      if (!state.drag || state.drag.cancelled) return;
-      const d = state.drag;
+      const d = gestureOf(state, "drag");
+      if (!d || d.cancelled) return;
       const map = boardMap();
       if (!map) return;
       for (const point of d.pending.splice(0)) if (!d.move || moveKeepsReachable(d, point, map)) d.points.push(point);
@@ -4804,8 +4875,9 @@ ${stack}`;
       parts.saving.saveNotes(before);
     }
     function endErase() {
-      const { touched } = state.erasing;
-      state.erasing = null;
+      const erase = gestureOf(state, "erase");
+      dropGesture(state, erase);
+      const { touched } = erase;
       const before = state.puzzleNotes.slice();
       if (!parts.noteList.keepNotes((note) => !touched.has(note))) return;
       parts.saving.saveNotes(before);
@@ -4814,20 +4886,21 @@ ${stack}`;
     function touchAlong(from, to, map) {
       const [a, b] = [from, to].map(map.toScreen);
       for (const note of state.puzzleNotes) {
-        if (touchesBox(grownBox(noteScreenBox(note, map, state.look.outline), HIT_MARGIN_PX), a, b)) state.erasing.touched.add(note);
+        if (touchesBox(grownBox(noteScreenBox(note, map, state.look.outline), HIT_MARGIN_PX), a, b)) gestureOf(state, "erase").touched.add(note);
       }
     }
     function touchMoves() {
-      if (!state.erasing) return;
+      const erase = gestureOf(state, "erase");
+      if (!erase) return;
       const map = boardMap();
       if (!map) return;
-      for (const point of state.erasing.pending.splice(0)) {
+      for (const point of erase.pending.splice(0)) {
         const at = map.toBoard(point);
-        touchAlong(state.erasing.last, at, map);
-        state.erasing.last = at;
+        touchAlong(erase.last, at, map);
+        erase.last = at;
       }
     }
-    return { showMove, endGesture, cancelDrag, clearDrag, clearMove, dragMoves, clickNote, endDrag, endErase, touchMoves, recordSample, touchAlong };
+    return { begin, showMove, endGesture, cancelDrag, clearDrag, clearMove, dragMoves, clickNote, endDrag, endErase, touchMoves, recordSample, touchAlong };
   }
 
   // src/text-anywhere/key-holds.js
@@ -4863,32 +4936,40 @@ ${stack}`;
       stopHold();
       parts.saving.releaseHeld();
     }
-    const heldArrows = /* @__PURE__ */ new Set();
-    let holdStart = 0;
-    let holdTimer = null;
+    const heldKeys = () => gestureOf(state, "hold");
+    const holdRecord = () => heldKeys() ?? startGesture(state, { kind: "hold", arrows: /* @__PURE__ */ new Set(), start: 0, timer: null, sizeKey: null });
+    function dropIdleHold() {
+      const held = heldKeys();
+      if (held && held.arrows.size === 0 && held.sizeKey === null) dropGesture(state, held);
+    }
     function stopHold() {
-      clearInterval(holdTimer);
-      holdTimer = null;
-      heldArrows.clear();
+      const held = heldKeys();
+      if (!held) return;
+      clearInterval(held.timer);
+      held.timer = null;
+      held.arrows.clear();
+      dropIdleHold();
     }
     function repeatNudge() {
+      const held = heldKeys();
+      if (!held) return;
       if (state.selected.length === 0) return stopHold();
-      const step = nudgeStep(Date.now() - holdStart, state.holdShift);
+      const step = nudgeStep(Date.now() - held.start, state.holdShift);
       if (step === 0) return;
-      const direction = [...heldArrows].reduce(([x, y], key) => [x + ARROWS[key][0], y + ARROWS[key][1]], [0, 0]);
+      const direction = [...held.arrows].reduce(([x, y], key) => [x + ARROWS[key][0], y + ARROWS[key][1]], [0, 0]);
       nudgeSelected(direction, step);
     }
     function pressArrow(key, shift) {
       nudgeSelected(ARROWS[key], shift ? NUDGE_SHIFT_PX : NUDGE_PX);
-      if (heldArrows.size === 0) {
-        holdStart = Date.now();
-        holdTimer = setInterval(repeatNudge, HELD_TICK_MS);
+      const held = holdRecord();
+      if (held.arrows.size === 0) {
+        held.start = Date.now();
+        held.timer = setInterval(repeatNudge, HELD_TICK_MS);
       }
-      heldArrows.add(key);
+      held.arrows.add(key);
     }
-    let sizeKey = null;
     const sizeHold = sliderKeyHold((hold) => {
-      if (state.textBox || state.drag || state.resizing || dialogIsOpen()) {
+      if (state.textBox || dialogIsOpen()) {
         endSizeHold();
         return sizeHold.stop();
       }
@@ -4897,22 +4978,27 @@ ${stack}`;
     });
     function pressSizeKey(code, direction) {
       parts.looks.stepSize(direction);
-      sizeKey = code;
+      holdRecord().sizeKey = code;
       sizeHold.press(code, direction);
     }
     function endSizeHold() {
-      sizeKey = null;
+      const held = heldKeys();
+      if (held) held.sizeKey = null;
+      dropIdleHold();
       parts.saving.releaseHeld();
     }
     function releaseKey(event) {
       sizeHold.release(event.code);
-      if (event.code === sizeKey) endSizeHold();
-      heldArrows.delete(event.key);
-      if (heldArrows.size > 0 || !ARROWS[event.key]) return;
+      const held = heldKeys();
+      if (held && event.code === held.sizeKey) endSizeHold();
+      held?.arrows.delete(event.key);
+      if (held?.arrows.size > 0 || !ARROWS[event.key]) return;
       endNudge();
     }
     function stopSizeHold() {
-      sizeKey = null;
+      const held = heldKeys();
+      if (held) held.sizeKey = null;
+      dropIdleHold();
       sizeHold.stop();
     }
     function endHolds() {
@@ -4920,59 +5006,6 @@ ${stack}`;
       stopSizeHold();
     }
     return { endNudge, endHolds, stopHold, stopSizeHold, showChrome, pressArrow, pressSizeKey, releaseKey };
-  }
-
-  // src/text-anywhere/state.js
-  function createState() {
-    return {
-      // Width and opacity are the next note's; outline and font are every note's, and box color and frame every boxed note's.
-      look: readLooks(
-        /** @type {Store} */
-        { getData: () => null, setData() {
-        }, removeData() {
-        } }
-      ),
-      shadedFor: "",
-      color: DEFAULT_COLOR,
-      background: false,
-      // Text Anywhere's color set, or null until its first colors are saved.
-      colorSet: null,
-      // Nothing was saved when the page loaded, so the first colors are the starting ones, not the pen colors this install has been showing.
-      freshInstall: false,
-      // A left press in progress. `start`: the index of the note it began on, or -1. `points`: its points on the screen; `pending`: those since the last frame. `samples`: the pointer's
-      // `[x, y, time]` over the last SPEED_WINDOW_MS; `settle`: the timer that redraws the move once that window passes with the pointer still. `move`: the notes it moves (each with its
-      // index and the note as it was at the press), or null. `shift`, `detail`: the press's Shift key and click count. `rectangle`: the selection rectangle's element once a press on no note has dragged.
-      drag: null,
-      // A press Text Anywhere took (a drag, a resize or an erase) is still down: until its pointerup or pointercancel, or an endGesture that is not a tool switch (a blur, a release the page never saw).
-      pressHeld: false,
-      // A right-drag in progress: the last point it reached, the points since the last frame, and the notes it has touched, which go on its release. The right button's `buttons` bit holds it.
-      erasing: null,
-      // The note open for typing: the index of the text it reopened (-1 for a new one), the note and its element.
-      textBox: null,
-      // A drag of a resize handle: the note's index in `puzzleNotes`, the note as it was at the press, the corner dragged, the opposite corner on
-      // the screen, the dragged corner's offset from the pointer at the press, and the point the last move reached, or null.
-      resizing: null,
-      // True from a press that only finished a text box until its release, so the press does nothing else on the page.
-      pressFinishedText: false,
-      puzzleNotes: [],
-      selected: [],
-      // The selection a rectangle being dragged would leave at its release, outlined in place of the selection; null with no rectangle.
-      previewed: null,
-      // Hidden by the eye. Not saved, so a reload shows them, and not an undo step.
-      notesHidden: false,
-      // A note within the hit margin of the pointer but not under it shows its hover look from a class, since :hover needs the pointer on the element.
-      // Whether the pointer is over a control is a costly question, so the move is kept and the question asked only where the answer is used.
-      lastMove: null,
-      // Set when an Undo or Redo of a mark, or a load of the stack, changed the notes the marks describe. A held Undo key or a replay acts many times a frame, so each act only
-      // steps the timeline and a load only asks for a read: the stack is read, and the notes saved and drawn, once in the next frame.
-      markShow: null,
-      // What the last load read: the notes saved, and the record (starting set and changes) they came with, kept until a gesture or Restart.
-      loadedMarks: null,
-      // The tool a double click on a note switched from, which the box's closing goes back to; null when the solver is in the tool on their own.
-      returnTool: null,
-      edgeNote: null,
-      holdShift: false
-    };
   }
 
   // src/text-anywhere/runtime.js
@@ -5026,17 +5059,15 @@ ${stack}`;
       // True from a press that starts a drag, so SudokuPad starts no drag of its own and selects no cell; a press that only finished a text box does nothing else.
       /** @param {ElementEvent} event */
       handleInputdown(event) {
-        if (event.type !== "mousedown" || state.drag || state.erasing || state.resizing || overControl(event)) return false;
+        if (event.type !== "mousedown" || pressOf(state) || overControl(event)) return false;
         if (state.pressFinishedText) return true;
         const map = boardMap();
         if (!map) return false;
         const point = eventPoint(event);
         if (event.button === SECONDARY_BUTTON) {
           if (state.notesHidden) return true;
-          parts.keyHolds.endHolds();
           const at = map.toBoard(point);
-          state.erasing = { last: at, pending: [], touched: /* @__PURE__ */ new Set() };
-          state.pressHeld = true;
+          parts.gestures.begin({ kind: "erase", last: at, pending: [], touched: /* @__PURE__ */ new Set() });
           parts.gestures.touchAlong(at, at, map);
           return true;
         }
@@ -5054,43 +5085,44 @@ ${stack}`;
         const start = parts.board.indexOfNote(element);
         const shift = event.shiftKey;
         if (start !== -1 && !shift && !state.selected.includes(start)) parts.noteList.select([start]);
-        if (start !== -1 && !shift) parts.keyHolds.endNudge();
         const move = start === -1 || shift ? null : state.selected.map((index) => ({ index, note: state.puzzleNotes[index] }));
-        state.drag = { start, move, points: [point], pending: [], samples: [[...point, window.performance.now()]], settle: null, shift, detail: event.detail, rectangle: null };
-        state.pressHeld = true;
+        parts.gestures.begin({ kind: "drag", start, move, points: [point], pending: [], samples: [[...point, window.performance.now()]], settle: null, shift, detail: event.detail, rectangle: null });
         return true;
       },
       // A release the page never saw (off the window, or under another tool) leaves the button up on the next move.
       /** @param {MouseEvent} event */
       handleInputMove(event) {
-        if (event.type === "mousemove" && (state.erasing || state.drag) && !(event.buttons & (state.erasing ? SECONDARY_HELD : PRIMARY_HELD))) {
+        const erase = gestureOf(state, "erase");
+        const drag = gestureOf(state, "drag");
+        if (event.type === "mousemove" && (erase || drag) && !(event.buttons & (erase ? SECONDARY_HELD : PRIMARY_HELD))) {
           parts.gestures.endGesture();
           return false;
         }
-        if (state.erasing) {
-          state.erasing.pending.push(eventPoint(event));
+        if (erase) {
+          erase.pending.push(eventPoint(event));
           parts.board.inFrame("erase", parts.gestures.touchMoves);
           return true;
         }
-        if (!state.drag) return false;
+        if (!drag) return false;
         if (event.type === "mousemove") state.holdShift = event.shiftKey;
-        if (state.drag.cancelled) return true;
-        state.drag.pending.push(eventPoint(event));
-        parts.gestures.recordSample(state.drag, eventPoint(event));
+        if (drag.cancelled) return true;
+        drag.pending.push(eventPoint(event));
+        parts.gestures.recordSample(drag, eventPoint(event));
         parts.board.inFrame("drag", parts.gestures.dragMoves);
         return true;
       },
       /** @param {MouseEvent} event */
       handleInputup(event) {
-        if (event.type === "mouseup" && (state.erasing ? event.button === PRIMARY_BUTTON : state.drag && event.button === SECONDARY_BUTTON)) return true;
+        const erase = gestureOf(state, "erase");
+        if (event.type === "mouseup" && (erase ? event.button === PRIMARY_BUTTON : gestureOf(state, "drag") && event.button === SECONDARY_BUTTON)) return true;
         parts.board.flushFrame();
-        if (state.erasing) {
-          state.erasing.pending.push(eventPoint(event));
+        if (erase) {
+          erase.pending.push(eventPoint(event));
           parts.gestures.touchMoves();
           parts.gestures.endErase();
           return true;
         }
-        if (!state.drag) return false;
+        if (!gestureOf(state, "drag")) return false;
         parts.gestures.endDrag(parts.gestures.clickNote);
         return true;
       },
@@ -5116,7 +5148,7 @@ ${stack}`;
       /** @param {string} value */
       handleToolButton(value) {
         const picked = savedColorNumber(value);
-        if (picked !== void 0 && !state.erasing && !state.drag && !state.resizing) parts.looks.pickColor(picked);
+        if (picked !== void 0 && !pressOf(state)) parts.looks.pickColor(picked);
         return true;
       },
       // SudokuPad calls every tool's handleKeydown first, and true ends the keydown there: Shift would otherwise switch to Corner while held (its tempKey), and a Shift-drag would never reach Text Anywhere.
@@ -5125,33 +5157,34 @@ ${stack}`;
         if (Framework.app.tool !== TOOL_NAME) return false;
         state.holdShift = event.shiftKey;
         if (event.key === "Shift") {
-          if (state.drag?.move) parts.board.inFrame("drag", parts.gestures.dragMoves);
+          if (gestureOf(state, "drag")?.move) parts.board.inFrame("drag", parts.gestures.dragMoves);
           return true;
         }
-        if (event.key === "Escape" && state.erasing) {
-          state.erasing = null;
+        const press = pressOf(state);
+        if (event.key === "Escape" && press?.kind === "erase") {
+          dropGesture(state, press);
           return true;
         }
-        if (state.erasing && (ARROWS[event.key] || SLIDER_STEP_KEYS[event.key] || DELETE_KEYS[event.key])) return true;
-        if (event.key === "Escape" && state.drag && !state.drag.cancelled) {
+        if (press?.kind === "erase" && (ARROWS[event.key] || SLIDER_STEP_KEYS[event.key] || DELETE_KEYS[event.key])) return true;
+        if (event.key === "Escape" && press?.kind === "drag" && !press.cancelled) {
           parts.gestures.cancelDrag();
           return true;
         }
-        if (event.key === "Escape" && state.resizing && !state.resizing.cancelled) {
+        if (event.key === "Escape" && press?.kind === "resize" && !press.cancelled) {
           parts.resize.cancelResize();
           return true;
         }
-        if (event.key === "Enter" && !hasChord(event) && !event.shiftKey && state.selected.length === 1 && !state.textBox && !state.drag && !state.resizing && !state.erasing) {
+        if (event.key === "Enter" && !hasChord(event) && !event.shiftKey && state.selected.length === 1 && !state.textBox && !press) {
           event.preventDefault();
           parts.textBox.openText(state.selected[0]);
           return true;
         }
         const sizeDirection = hasChord(event) || !state.look.sizeShown ? void 0 : SLIDER_STEP_KEYS[event.key];
         if (sizeDirection && !state.textBox) {
-          if (!state.drag && !state.resizing) parts.keyHolds.pressSizeKey(event.code, sizeDirection);
+          if (!press) parts.keyHolds.pressSizeKey(event.code, sizeDirection);
           return true;
         }
-        if ((state.drag?.move || state.resizing) && ARROWS[event.key]) return true;
+        if (press && ARROWS[event.key] && (state.selected.length > 0 || press.kind !== "drag" || press.move)) return true;
         if (state.selected.length === 0) return false;
         if (event.key === "Escape") parts.noteList.select([]);
         else if (ARROWS[event.key]) parts.keyHolds.pressArrow(event.key, event.shiftKey);
@@ -5164,7 +5197,7 @@ ${stack}`;
       /** @param {KeyboardEvent} event */
       handleKeyup(event) {
         state.holdShift = event.shiftKey;
-        if (event.key === "Shift" && state.drag?.move) parts.board.inFrame("drag", parts.gestures.dragMoves);
+        if (event.key === "Shift" && gestureOf(state, "drag")?.move) parts.board.inFrame("drag", parts.gestures.dragMoves);
         if (Framework.app.tool !== TOOL_NAME) return false;
         if (DELETE_KEYS[event.key]) return true;
         return state.selected.length > 0 && Boolean(ARROWS[event.key]);

@@ -15,12 +15,14 @@
  */
 /** @typedef {{ width: number, opacity: number, sizeShown: boolean, opacityShown: boolean, outline: string, boxColor: string, frame: boolean, noteFont: string }} NoteLooks */
 /**
- * A left press in progress (state.drag). `start`: the index of the note it began on, or -1. `move`: the notes it moves, each with its index and the note as it was at the press.
+ * A left press in progress (a gesture of kind `drag`). `start`: the index of the note it began on, or -1. `move`: the notes it moves, each with its index and the note as it was at the press.
+ * `points`: its points on the screen; `pending`: those since the last frame; `samples`: the pointer's `[x, y, time]` over the last SPEED_WINDOW_MS; `settle`: the timer that redraws the move once that window passes with the pointer still;
+ * `shift`, `detail`: the press's Shift key and click count; `rectangle`: the selection rectangle's element once a press on no note has dragged.
  * `shown`: the offset the last frame drew the move at; `origin`: where the pressed note's element was at the first move.
- * @typedef {{ start: number, move: { index: number, note: TextNote }[] | null, points: number[][], pending: number[][], samples: number[][], settle: ReturnType<typeof setTimeout> | null, shift: boolean, detail: number, rectangle: HTMLElement | null, cancelled?: boolean, shown?: number[], origin?: number[] }} Drag
+ * @typedef {{ kind: 'drag', start: number, move: { index: number, note: TextNote }[] | null, points: number[][], pending: number[][], samples: number[][], settle: ReturnType<typeof setTimeout> | null, shift: boolean, detail: number, rectangle: HTMLElement | null, cancelled?: boolean, shown?: number[], origin?: number[] }} Drag
  */
-/** @typedef {{ last: number[], pending: number[][], touched: Set<TextNote> }} Erase */
-/** @typedef {{ index: number, note: TextNote, corner: number[], anchor: number[], offset: number[], autoSize: number[], to: number[] | null, cancelled?: boolean }} Resizing */
+/** A right-drag in progress (a gesture of kind `erase`): the last point it reached, the points since the last frame, and the notes it has touched, which go on its release. @typedef {{ kind: 'erase', last: number[], pending: number[][], touched: Set<TextNote> }} Erase */
+/** A drag of a resize handle (a gesture of kind `resize`): the note's index, the note as it was at the press, the corner dragged, the opposite corner on the screen, the dragged corner's offset from the pointer at the press, and the point the last move reached. @typedef {{ kind: 'resize', index: number, note: TextNote, corner: number[], anchor: number[], offset: number[], autoSize: number[], to: number[] | null, cancelled?: boolean }} Resizing */
 /**
  * The note open for typing (state.textBox). `box`, `shift`: where it lies on the screen and how far it is moved in from the window's edge; `caret`: the selection kept while a panel control has the focus;
  * `swapCaret`: where a typed symbol's swap left the caret; `saved`: the open note was saved as typed.
@@ -28,9 +30,14 @@
  */
 /** @typedef {{ start: TextNote[], changes: UndoChange[] }} MarkRecord */
 /**
+ * An arrow or size key held (a gesture of kind `hold`). `arrows`: the arrow keys down; `start`: when the first went down; `timer`: the interval that repeats the nudge, or null; `sizeKey`: the code of the size key whose hold is running, or null.
+ * @typedef {{ kind: 'hold', arrows: Set<string>, start: number, timer: ReturnType<typeof setInterval> | null, sizeKey: string | null }} Hold
+ */
+/** The one gesture in progress, or none: they never run together. @typedef {Drag | Erase | Resizing | Hold} Gesture */
+/**
  * @typedef {{
  *   look: NoteLooks, shadedFor: string, color: number, background: boolean, colorSet: ColorSet | null, freshInstall: boolean,
- *   drag: Drag | null, pressHeld: boolean, erasing: Erase | null, textBox: OpenText | null, resizing: Resizing | null, pressFinishedText: boolean,
+ *   gesture: Gesture | null, pressHeld: boolean, textBox: OpenText | null, pressFinishedText: boolean,
  *   puzzleNotes: TextNote[], selected: number[], previewed: number[] | null, notesHidden: boolean, lastMove: MouseEvent | null,
  *   markShow: { rebuilt: boolean } | null, loadedMarks: { saved: TextNote[], record: MarkRecord } | null,
  *   returnTool: string | null, edgeNote: HTMLElement | null, holdShift: boolean

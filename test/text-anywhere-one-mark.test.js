@@ -22,7 +22,7 @@ function page (notes) {
     }
   })
   Object.assign(globalThis, { document: { querySelector: () => null, getElementById: () => null } })
-  const state = { puzzleNotes: notes, selected: [], markShow: null, loadedMarks: null, textBox: null, drag: null, resizing: null }
+  const state = { puzzleNotes: notes, selected: [], markShow: null, loadedMarks: null, textBox: null, gesture: null }
   const parts = {}
   const deps = /** @type {any} */ ({ textTool: { run: (fn) => fn() }, undoMarks: { off: false, run: (fn) => fn() }, savedData: fakeStore(), state, parts })
   parts.saving = createSaving(deps)

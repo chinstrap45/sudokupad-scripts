@@ -9,6 +9,7 @@ import { noteChanged, notesAfterClose } from './note-changes.js'
 import { newNoteWidth, textSizeFor } from './note-look.js'
 import { textNote } from './notes-store.js'
 import { ABOVE_NOTES, NOTE_ELEMENT, boardMap, boardSize, eventPoint, holdCursor, markScrolling, notesLayer, overControl } from './page.js'
+import { dropGesture, gestureOf, pressOf } from './state.js'
 import { PANEL } from './styles.js'
 /** @import { TextNote, BoardMap, OpenText, ElementEvent } from './types.js' */
 
@@ -205,7 +206,7 @@ export function createTextBox ({ textTool, state, parts }) {
     clearTimeout(openNoteSaveTimer)
     const open = state.textBox
     state.textBox = null
-    state.resizing = null
+    dropGesture(state, gestureOf(state, 'resize'))
     holdCursor(null)
     open.element.remove()
     parts.board.showHandles(null)
@@ -274,7 +275,8 @@ export function createTextBox ({ textTool, state, parts }) {
     state.textBox.swapCaret = null
     if (event.key === 'Escape' || (event.key === 'Enter' && (event.ctrlKey || event.metaKey))) {
       event.preventDefault()
-      if (state.resizing && !state.resizing.cancelled) return parts.resize.cancelResize()
+      const resize = gestureOf(state, 'resize')
+      if (resize && !resize.cancelled) return parts.resize.cancelResize()
       endedByEnter = event.key === 'Enter'
       const left = finishText()
       // A box a double click opened in another mode closes back into that mode, where nothing is selected.
@@ -310,7 +312,7 @@ export function createTextBox ({ textTool, state, parts }) {
   let edgeCursor = false
   /** @param {MouseEvent | null} move */
   function showEdgeCursor (move) {
-    const over = Boolean(move) && !state.drag && !state.resizing && onOpenEdge(eventPoint(move)) && !overControl(move)
+    const over = Boolean(move) && !pressOf(state) && onOpenEdge(eventPoint(move)) && !overControl(move)
     if (over !== edgeCursor) holdCursor(over ? 'move' : null)
     edgeCursor = over
   }
