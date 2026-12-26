@@ -266,7 +266,7 @@ describe('the settings dialog layout', { concurrency: false }, () => {
     await closeExtrasEditorWith(p, 'Cancel')
   })
 
-  it('Dash length, Arrow spacing and Outline width are hidden by the stylesheet while their own box is unticked (Dash length and Arrow spacing indented under their style names)', async () => {
+  it('Dash length, Arrow spacing and Outline width are hidden while their own box is unticked (Dash length and Arrow spacing indented under their style names)', async () => {
     await openSettledEditor(p)
     const label = (key) => editor().locator(`[data-row="${key}"] label`)
     assert.equal(await left(editor().locator('input[data-box="lineStyles.dashed"]')) < await left(label('dash')), true)
