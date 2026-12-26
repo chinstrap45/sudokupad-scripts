@@ -68,7 +68,6 @@ const boxTicked = (state, path) => Boolean(path.split('.').reduce((at, key) => a
 const ROWS_UNDER_A_BOX = SETTING_NAMES.filter((name) => SETTINGS[name].dialog.under)
 
 /**
- * Hides each row whose box is unticked in the draft, and shows the rest.
  * @param {ParentNode} box
  * @param {Record<string, any>} draft
  */
