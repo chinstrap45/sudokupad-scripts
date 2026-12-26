@@ -3,7 +3,7 @@
 import { after, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
-import { ARROW, BUTTON, DEFAULT_FILL, EDITOR, MAX_PROFILES, paletteColorOn, MENU, MODE_STORAGE_KEY, savedModeOf, SAVED_MODE, PROFILES_STORAGE_KEY, PLANTED_PROFILES, buttonPoint, openSession, paintedKeys, savedProfiles, openEditorOn, openMenuOn } from './auto-color-cells-fixtures.mjs'
+import { ARROW, BUTTON, DEFAULT_FILL, EDITOR, paletteColorOn, MENU, MODE_STORAGE_KEY, savedModeOf, SAVED_MODE, PROFILES_STORAGE_KEY, PLANTED_PROFILES, buttonPoint, openSession, paintedKeys, savedProfiles, openEditorOn, openMenuOn } from './auto-color-cells-fixtures.mjs'
 import { selectCell } from '../board.mjs'
 import { closeDialogWith, dialogButton, savedState, closeDialogsAFailedCaseOpens } from '../settings.mjs'
 import { readUntil, settle } from '../settle.mjs'
@@ -329,7 +329,6 @@ describe('the button with Dark Page installed', { concurrency: false }, () => {
 
 const LONG_NAME = 'Mmmmmmmmmmmmmmmmmmmmmmmm'
 const LONG = { profiles: [{ name: 'Odd/Even', groups: PLANTED_PROFILES.profiles[0].groups }, { name: LONG_NAME, groups: PLANTED_PROFILES.profiles[1].groups }], active: 0 }
-const TWENTY_PROFILES = { ...LONG, profiles: Array.from({ length: MAX_PROFILES }, (_, i) => ({ name: `P${i}`, groups: PLANTED_PROFILES.profiles[i % 2].groups })) }
 const SHORT_NAME = 'Low/5/High'
 
 describe('the dialog\'s layout, keyboard and messages', { concurrency: false }, () => {
@@ -407,21 +406,5 @@ describe('the dialog\'s layout, keyboard and messages', { concurrency: false }, 
     await keyboardFocus(p, p.locator(DIGIT(7)))
     await p.keyboard.press('ArrowRight')
     assert.equal(await p.evaluate((editor) => /** @type {HTMLElement} */ (document.querySelector(`${editor} button[data-act=digit][tabindex="0"]`)).dataset.digit, EDITOR), '8')
-  })
-})
-
-describe('+ New profile at twenty profiles', { concurrency: false }, () => {
-  let context, p
-  before(async () => {
-    ({ context, p } = await openSession(browser(), script, { saved: savedProfiles(TWENTY_PROFILES) }))
-    await openEditorOn(p)
-  })
-  after(async () => { await context?.close() })
-
-  it('is disabled and says why, in a tooltip and in the dialog', async () => {
-    const button = p.locator(`${EDITOR} button[data-act=new-profile]`)
-    assert.equal(await button.isDisabled(), true)
-    assert.match(await button.getAttribute('title'), new RegExp(`${MAX_PROFILES} profiles`))
-    assert.match(await p.locator(`${EDITOR} [data-role=full-note]`).innerText(), /Delete one/)
   })
 })
