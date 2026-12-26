@@ -4,15 +4,14 @@ Status: accepted, 2026-12-15 (Chris, 2026-12-15, triage grilling of #1681). Shar
 
 Each published script is written as ES modules in `src/<script name>/`, importing shared code from `lib/`. A dev-only esbuild build
 (`npm run build`) writes the root `*.user.js` an installed copy updates from: one file, no minifying, the `// ==UserScript==` header
-kept as a banner. The root files stay committed, `test/build.test.js` fails when one differs from a fresh build, and the build
-raises a script's patch version when its output changed. The handover `color-by-digit.user.js` is never built.
+kept as a banner. The root files stay committed, `test/build.test.js` fails when one differs from a fresh build, and a release (`npm run release`, at a promotion)
+raises the patch version of each script that differs from main's. The handover `color-by-digit.user.js` is never built.
 
 Why: a script split into modules is easier for an agent to read and change, because each module names what it uses at its top
 and is small enough to read whole (Chris, 2026-12-15). Size is not the reason: the copied blocks carried about 1% unused shared
 code (`docs/research/tooling/unused-shared-code.md`). How a script splits is `CODING_STANDARDS.md` § Structure.
 
-What it costs: esbuild as a devDependency, and a build step before a change to a script or to `lib/` can be tested. Two PRs that
-change `lib/` still clash on version lines (`.out-of-scope/version-bumps-at-merge.md`).
+What it costs: esbuild as a devDependency, and a build step before a change to a script or to `lib/` can be tested.
 
 ## Considered Options
 

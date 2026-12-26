@@ -29,6 +29,8 @@ jobs:
         with:
           ref: dev
           path: dev
+          # A dev copy's number counts the commits to its file, and the site builder refuses a shallow clone.
+          fetch-depth: 0
       - uses: actions/setup-node@v6
         with:
           node-version-file: dev/.nvmrc

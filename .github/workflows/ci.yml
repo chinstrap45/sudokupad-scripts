@@ -22,7 +22,7 @@ jobs:
     steps:
       - uses: actions/checkout@v6
         with:
-          # test/version-bump.test.js compares each changed @version with the one on the branch the change goes into (landing-ref.js), so it needs the history.
+          # The whole history, kept from when test/version-bump.test.js read it on every pull request (it now runs only for a push to main, #2123).
           fetch-depth: 0
       - uses: ./.github/actions/setup-repo
       # shellcheck is installed, never downloaded while a check runs (Chris, 2026-11-24): ubuntu-latest ships it, and test/shellcheck.test.js fails when it is missing.

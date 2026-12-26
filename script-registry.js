@@ -8,7 +8,7 @@ const { headerField } = require('./userscript-header.js')
 // file, so copies installed from it update there (docs/adr/0012-color-by-digit-hands-over-to-auto-color-cells.md;
 // docs/research/tooling/tampermonkey-in-playwright.md § Driving an update check).
 const HANDOVERS = { 'color-by-digit.user.js': 'auto-color-cells.user.js' }
-// Scripts for another site than SudokuPad: published like the others (a line in the side menu and in the homepage's <link> list; @version raised on a change) but
+// Scripts for another site than SudokuPad: published like the others (a line in the side menu and in the homepage's <link> list; @version raised at a promotion) but
 // with no Framework, guard or settings dialog, so every loop over SudokuPad's scripts (scriptFiles) leaves them out.
 const OTHER_SITE_SCRIPTS = ['logic-masters-puzzle-preview.user.js', 'logic-masters-list-tools.user.js', 'penpa-redirect.user.js']
 // SudokuPad scripts that also run on Logic Masters. scriptFiles lists them and OTHER_SITE_SCRIPTS does not, so every check of a SudokuPad

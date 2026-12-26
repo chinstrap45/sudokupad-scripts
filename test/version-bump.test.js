@@ -1,87 +1,74 @@
 'use strict'
+// A promotion's check (#2123): every script that differs from the one on main, other than in its versions, has a version above main's. A pull request raises
+// no version (npm run release does, in the commit before a promotion), so this runs only where VERSION_BASE_REF names the ref being replaced:
+// hooks/pre-push-main-gate.sh sets it to the sha main has on the remote, for a push to main.
 const { describe, it } = require('node:test')
 const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const path = require('node:path')
 const { spawnSync } = require('node:child_process')
 const { compareVersions, headerVersion } = require('../userscript-header.js')
-const { publishedScriptFiles } = require('../script-registry.js')
-const { versionBase } = require('../landing-ref.js')
+const { publishedScriptFiles, versionConstant } = require('../script-registry.js')
+const { fileAt, withoutVersions } = require('../build.js')
 
 const ROOT = path.join(__dirname, '..')
-const BASE_REF = versionBase(ROOT, process.env)
 
-function versionProblems (files, { current, mergeBase, tip }, baseRef) {
+/**
+ * @param {string[]} files
+ * @param {{ current: (file: string) => string, released: (file: string) => string | null }} read
+ * @param {string} ref
+ */
+function versionProblems (files, { current, released }, ref) {
   const problems = []
   for (const file of files) {
-    const [now, forked, onTip] = [current(file), mergeBase(file), tip(file)]
-    if (now === null || forked === null || onTip === null || now === forked) continue
-    const [nowVersion, tipVersion] = [headerVersion(now), headerVersion(onTip)]
-    if (compareVersions(nowVersion, tipVersion) <= 0) problems.push(`${file} changed but @version ${nowVersion} is not above ${baseRef}'s ${tipVersion}`)
+    const [now, before] = [current(file), released(file)]
+    if (before === null) continue
+    const name = versionConstant(file)
+    if (withoutVersions(now, name) === withoutVersions(before, name)) continue
+    const [nowVersion, beforeVersion] = [headerVersion(now), headerVersion(before)]
+    if (compareVersions(nowVersion, beforeVersion) <= 0) problems.push(`${file} changed but @version ${nowVersion} is not above ${ref}'s ${beforeVersion}; run npm run release`)
   }
   return problems
 }
 
 describe('versionProblems', () => {
-  const src = (version, body = '') => `// @version      ${version}\n${body}`
-  const at = (text) => (file) => text === null ? null : text
-  const check = ({ current, mergeBase, tip }) => versionProblems(['a.user.js'], { current: at(current), mergeBase: at(mergeBase), tip: at(tip) }, 'tip')
+  const src = (version, body = '') => `// @version      ${version}\nconst VERSION = '${version}'\n${body}`
+  const check = (current, released) => versionProblems(['a.user.js'], { current: () => current, released: () => released }, 'main')
 
-  it('passes a changed script whose version is above the tip\'s', () => {
-    assert.deepEqual(check({ current: src('1.0.1', 'x'), mergeBase: src('1.0.0'), tip: src('1.0.0') }), [])
+  it('passes a changed script whose version is above the released one', () => {
+    assert.deepEqual(check(src('1.0.1', 'x'), src('1.0.0')), [])
   })
 
-  it('fails a changed script whose version equals the tip\'s', () => {
-    assert.deepEqual(check({ current: src('1.0.1', 'x'), mergeBase: src('1.0.0'), tip: src('1.0.1', 'y') }), ["a.user.js changed but @version 1.0.1 is not above tip's 1.0.1"])
+  it('fails a changed script whose version is the released one, naming the release', () => {
+    assert.deepEqual(check(src('1.0.0', 'x'), src('1.0.0')), ["a.user.js changed but @version 1.0.0 is not above main's 1.0.0; run npm run release"])
   })
 
   it('compares numerically, so 0.9.0 is below 0.10.0', () => {
-    assert.equal(check({ current: src('0.9.0', 'x'), mergeBase: src('0.8.0'), tip: src('0.10.0') }).length, 1)
+    assert.equal(check(src('0.9.0', 'x'), src('0.10.0')).length, 1)
   })
 
-  it('ignores a script this branch did not change, even when the tip moved ahead', () => {
-    assert.deepEqual(check({ current: src('1.0.0'), mergeBase: src('1.0.0'), tip: src('1.0.5') }), [])
+  it('ignores a script that differs from the released one only in its versions', () => {
+    assert.deepEqual(check(src('1.0.0', 'x'), src('1.0.5', 'x')), [])
   })
 
-  it('ignores a script new on this branch (absent at the merge base)', () => {
-    assert.deepEqual(check({ current: src('0.0.1'), mergeBase: null, tip: null }), [])
-    assert.deepEqual(check({ current: src('0.0.1'), mergeBase: null, tip: src('0.0.1') }), [])
-  })
-
-  it('ignores a script the tip deleted', () => {
-    assert.deepEqual(check({ current: src('1.0.1', 'x'), mergeBase: src('1.0.0'), tip: null }), [])
+  it('ignores a script new since the release', () => {
+    assert.deepEqual(check(src('0.0.1'), null), [])
   })
 
   it('throws on a version that is not X.Y.Z, rather than passing it', () => {
-    assert.throws(() => check({ current: src('1.2', 'x'), mergeBase: src('1.0.0'), tip: src('1.0.0') }), /"1.2" is not X.Y.Z/)
-    assert.throws(() => check({ current: src('1.0.1', 'x'), mergeBase: src('1.0.0'), tip: src('1.0.0-beta') }), /"1.0.0-beta" is not X.Y.Z/)
+    assert.throws(() => check(src('1.2', 'x'), src('1.0.0')), /"1.2" is not X.Y.Z/)
   })
 })
 
-function git (...args) {
-  const r = spawnSync('git', args, { cwd: ROOT, encoding: 'utf8' })
-  if (r.status !== 0) throw new Error(`git ${args.join(' ')} failed: ${r.stderr}`)
-  return r.stdout
-}
-
-function fileAt (rev, file) {
-  return git('ls-tree', rev, '--', file) === '' ? null : git('show', `${rev}:${file}`)
-}
-
-describe(`this checkout against ${BASE_REF}`, () => {
+describe('this checkout against the released main', () => {
   it('raises the @version of every *.user.js it changed', (t) => {
-    const hasBase = spawnSync('git', ['rev-parse', '--verify', '-q', BASE_REF], { cwd: ROOT }).status === 0
-    if (!hasBase) {
-      // CI and a slice must have the ref: a skip there would pass a script that was not raised. Any other local clone may lack it.
-      assert.ok(process.env.CI !== 'true' && !BASE_REF.startsWith('origin/spec-'), `${BASE_REF} is not fetched; fetch it (ci.yml does)`)
-      return t.skip(`${BASE_REF} is not fetched`)
-    }
-    const mergeBase = git('merge-base', BASE_REF, 'HEAD').trim()
-    // A handover is frozen at one version, so its bump is not checked.
-    const tracked = new Set(git('ls-files', '*.user.js').split('\n').filter(Boolean))
+    const ref = process.env.VERSION_BASE_REF
+    if (!ref) return t.skip('VERSION_BASE_REF is not set: only a push to main checks it')
+    const tracked = new Set(spawnSync('git', ['ls-files', '*.user.js'], { cwd: ROOT, encoding: 'utf8' }).stdout.split('\n').filter(Boolean))
     const files = publishedScriptFiles().filter((file) => tracked.has(file))
     assert.notEqual(files.length, 0, 'git ls-files found no *.user.js')
+    assert.equal(spawnSync('git', ['cat-file', '-e', `${ref}^{commit}`], { cwd: ROOT }).status, 0, `${ref} is not in this checkout; fetch it`)
     const current = (file) => fs.readFileSync(path.join(ROOT, file), 'utf8')
-    assert.deepEqual(versionProblems(files, { current, mergeBase: (file) => fileAt(mergeBase, file), tip: (file) => fileAt(BASE_REF, file) }, BASE_REF), [])
+    assert.deepEqual(versionProblems(files, { current, released: (file) => fileAt(ref, file, ROOT) }, ref), [])
   })
 })

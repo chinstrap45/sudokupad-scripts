@@ -8,6 +8,7 @@ const path = require('node:path')
 
 const { publishedScriptFiles, partFiles, scriptFiles, scriptName, DEV_SCRIPTS } = require('../script-registry.js')
 const { TAG_LENGTH } = require('../site-pages.js')
+const { compareVersions, headerVersion } = require('../userscript-header.js')
 const { redirectOf } = require('./redirect-of.js')
 
 const ROOT = path.join(__dirname, '..')
@@ -87,6 +88,13 @@ const builtName = (bytes, name) => `img/${execFileSync('git', ['hash-object', '-
 const builtPage = (label, title, body, scripts) => page(title, body, scripts)
   .replace('../docs/card.png', PROD_PAGES + (label === 'dev' ? 'dev/' : '') + builtName(`${label} card`, 'card'))
 
+const git = (dir, ...args) => execFileSync('git', ['-c', 'user.email=t@example.test', '-c', 'user.name=t', ...args], { cwd: dir, encoding: 'utf8', stdio: 'pipe' })
+const commitAll = (dir, message) => {
+  if (!fs.existsSync(path.join(dir, '.git'))) git(dir, 'init', '-q')
+  git(dir, 'add', '-A')
+  git(dir, 'commit', '-q', '--allow-empty', '-m', message)
+}
+
 const checkout = (t, label, extra = {}) => {
   const dir = tempDir(t)
   write(dir, {
@@ -100,6 +108,8 @@ const checkout = (t, label, extra = {}) => {
     ...picturesOf(label),
     ...extra
   })
+  // The dev builder counts commits, so dev is a repository.
+  if (label === 'dev') commitAll(dir, 'dev')
   return dir
 }
 
@@ -139,6 +149,39 @@ test('every dev page carries noindex and links the dev copies', (t) => {
     assert.ok(!read(name).includes(MAIN), `${name} still names main`)
   }
   assert.ok(read('dev/one.html').includes('href="one.user.js"'), 'the install link is not the dev copy beside the page')
+})
+
+test('a dev copy is numbered by the commits to its file: above the committed version, up with a change to that script, and still without one (#2123)', (t) => {
+  const dev = checkout(t, 'dev')
+  const numberOf = (file) => headerVersion(fs.readFileSync(path.join(buildOut(t, checkout(t, 'prod'), dev), 'dev', file), 'utf8'))
+  assert.equal(numberOf('one.user.js'), '2.0.1')
+  assert.equal(numberOf('new.user.js'), '1.0.1')
+  write(dev, { 'site/style.css': 'changed' })
+  commitAll(dev, 'a change to no script')
+  assert.equal(numberOf('one.user.js'), '2.0.1')
+  write(dev, { 'one.user.js': script('one.user.js', 'SudokuPad One', { constant: 'One', version: '2.0.0' }) + '// changed\n' })
+  commitAll(dev, 'a change to one')
+  assert.equal(numberOf('one.user.js'), '2.0.2')
+  assert.equal(numberOf('new.user.js'), '1.0.1')
+})
+
+test("a dev copy's version constant takes the same number as its header", (t) => {
+  const withConstant = script('one.user.js', 'SudokuPad One', { constant: 'One', version: '2.0.0' }).replace('const SCRIPT_ID', "const VERSION = '2.0.0'\n  const SCRIPT_ID")
+  const out = buildOut(t, checkout(t, 'prod'), checkout(t, 'dev', { 'one.user.js': withConstant }))
+  const built = fs.readFileSync(path.join(out, 'dev', 'one.user.js'), 'utf8')
+  assert.equal(headerVersion(built), '2.0.1')
+  assert.match(built, /const VERSION = '2\.0\.1'/)
+})
+
+test('a shallow clone of dev stops the build (#2123)', (t) => {
+  const dev = checkout(t, 'dev')
+  write(dev, { 'one.user.js': script('one.user.js', 'SudokuPad One', { constant: 'One', version: '2.0.0' }) + '// changed\n' })
+  commitAll(dev, 'a second commit')
+  const shallow = path.join(tempDir(t), 'shallow')
+  execFileSync('git', ['clone', '-q', '--depth', '1', `file://${dev}`, shallow])
+  const result = run(checkout(t, 'prod'), shallow, path.join(tempDir(t), 'out'))
+  assert.equal(result.status, 1)
+  assert.match(result.stderr, /shallow clone/)
 })
 
 test("a dev page's reference link goes to blob/dev, and the prod page keeps blob/main (#2122)", (t) => {
@@ -269,7 +312,7 @@ test('a prod page that names a DEV_SCRIPTS script outside its homepage <link> st
 test("a dev copy is dev's root file with (dev) on @name and SCRIPT_NAME and its own update addresses, and nothing else changed", (t) => {
   const dev = checkout(t, 'dev')
   const read = build(t, checkout(t, 'prod'), dev)
-  const expected = script('one.user.js', 'SudokuPad One (dev)', { constant: 'One (dev)', version: '2.0.0' }).replaceAll(`${MAIN}one.user.js`, `${DEV_PAGES}one.user.js`)
+  const expected = script('one.user.js', 'SudokuPad One (dev)', { constant: 'One (dev)', version: '2.0.1' }).replaceAll(`${MAIN}one.user.js`, `${DEV_PAGES}one.user.js`)
   assert.equal(read('dev/one.user.js'), expected)
   assert.equal(fs.readFileSync(path.join(dev, 'one.user.js'), 'utf8'), script('one.user.js', 'SudokuPad One', { constant: 'One', version: '2.0.0' }), "dev's root file was edited")
 })
@@ -292,7 +335,8 @@ test("Penpa+ Redirect's dev copy also matches the fork's public site and exclude
   assert.deepEqual(headerLines(copy, 'match'), [...PENPA_PLUS, FORK].map((url) => `${url}*`))
   assert.deepEqual(headerLines(copy, 'exclude'), [`${FORK}dev/*`])
   assert.deepEqual(headerLines(copy, 'name'), ['Penpa+ Redirect (dev)'])
-  for (const field of ['namespace', 'version', 'run-at']) assert.deepEqual(headerLines(copy, field), headerLines(PENPA_SOURCE, field), field)
+  assert.deepEqual(headerLines(copy, 'version').map((version) => version.split('.').length), [3])
+  for (const field of ['namespace', 'run-at']) assert.deepEqual(headerLines(copy, field), headerLines(PENPA_SOURCE, field), field)
 })
 
 test("Penpa+ Redirect's dev copy sends Penpa+ links and the fork's public ones to the same path of the dev site, and leaves the dev site alone", (t) => {
@@ -354,7 +398,7 @@ test('an output folder that already holds files is refused and left as it was', 
 test("the repo's own tree, as both checkouts, builds a dev copy of every published script", (t) => {
   const out = buildOut(t, ROOT, ROOT)
   const read = (name) => fs.readFileSync(path.join(out, name), 'utf8')
-  const kept = (source) => source.split('\n').filter((line) => /^\/\/ @(namespace|version) |^ *(?:const|var) SCRIPT_ID = /.test(line))
+  const kept = (source) => source.split('\n').filter((line) => /^\/\/ @namespace |^ *(?:const|var) SCRIPT_ID = /.test(line))
   assert.ok(read('dev/index.html').includes(DEV_WARNING), 'the dev homepage has no warning')
   for (const name of ['index.html', 'dev/index.html']) {
     const pictures = [...read(name).matchAll(/<(?:img|source)\b[^>]*?\b(?:src|srcset)="([^"]*)"/g)].map((m) => m[1])
@@ -370,6 +414,7 @@ test("the repo's own tree, as both checkouts, builds a dev copy of every publish
     if (scriptFiles().includes(file)) assert.match(copy, /^ *(?:const|var) SCRIPT_NAME = ['"].* \(dev\)['"];?$/m, file)
     if (!partFiles().includes(file)) assert.match(copy, /^ *(?:const|var) MEGAPACK_NAME = ['"].* \(dev\)['"];?$/m, file)
     assert.deepEqual(kept(copy), kept(source), file)
+    assert.ok(compareVersions(headerVersion(copy), headerVersion(source)) > 0, `${file}: the dev copy's number is not above the committed one`)
     // The stream rig installs what the dev homepage links, the Megapack beside the separate scripts (#2010).
     assert.ok(read('dev/index.html').includes(`<link rel="alternate" href="${file}">`), `the dev homepage has no <link> for ${file}`)
     assert.equal(read('index.html').includes(`${MAIN}${file}"`), !DEV_SCRIPTS.includes(file), `the prod homepage and ${file}`)

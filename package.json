@@ -3,6 +3,7 @@
   "private": true,
   "scripts": {
     "test": "node node-test.js \"test/**/*.test.*\" \"lib/**/*.test.js\" \"live/**/*.test.mjs\"",
+    "test:version-bump": "node node-test.js --test-timeout=120000 test/version-bump.test.js",
     "test:live": "npm run test:live:files -- \"live/**/*.live.mjs\"",
     "test:live:changed": "node live/run-live.mjs",
     "test:live:files": "node node-test.js --test-timeout=1200000",
@@ -15,6 +16,7 @@
     "watch:live": "node live/watch.mjs",
     "test:tampermonkey": "node --test --test-timeout=1200000 --test-concurrency=1 \"live/**/*.tampermonkey.mjs\"",
     "build": "node build.js",
+    "release": "node build.js --release",
     "lint": "standard && npm run typecheck",
     "typecheck": "node typecheck.js"
   },
