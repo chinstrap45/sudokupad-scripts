@@ -3,11 +3,12 @@
 // action slow (#2110, docs/research/large-puzzle-speed.md § The see-through halo). A count, never a time.
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
+import { layersOf } from './layers.mjs'
 import { readyForPicture } from './page.mjs'
 import { loadInPlace, puzzleData, puzzleIdFor } from './puzzles.mjs'
 import { seedAutoColorCellsOn } from './scripts.mjs'
 import { chromiumOnly, openWith, SCRIPT_FILES, useBrowser } from './session.mjs'
-import { settle, stable } from './settle.mjs'
+import { stable } from './settle.mjs'
 
 /** @typedef {import('playwright').Page} Page */
 
@@ -43,20 +44,6 @@ async function openNearlyFinished (scripts, { halo, overlays = [] }) {
   await readyForPicture(opened.p)
   await stable(() => opened.p.evaluate(() => document.querySelectorAll('*').length))
   return opened
-}
-
-/** @param {import('playwright').BrowserContext} context @param {Page} p */
-async function layersOf (context, p) {
-  const cdp = await context.newCDPSession(p)
-  let count = 0
-  cdp.on('LayerTree.layerTreeDidChange', ({ layers }) => { if (layers) count = layers.length })
-  await cdp.send('LayerTree.enable')
-  // The browser names its layers at the next change of the page.
-  await p.evaluate(() => { document.body.style.outline = '1px solid red' })
-  assert.equal(await settle(() => count > 0, true), true, 'the browser names its layers')
-  const layers = await stable(() => count)
-  await cdp.detach()
-  return layers
 }
 
 /** @param {string[]} scripts @param {{ halo: number, overlays?: object[] }} options @param {(p: Page) => Promise<void>} [check] */

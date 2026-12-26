@@ -37,7 +37,7 @@ const madeWith = new Map()
  */
 const kindOf = (part, group) => part === group
   ? ''
-  : `${kindOf(/** @type {Element} */ (part.parentElement), group)}<${part.tagName}${[...part.attributes].map(({ name, value }) => name === 'x' || name === 'y' ? '' : ` ${name}="${value}"`).join('')}>`
+  : `${kindOf(/** @type {Element} */ (part.parentElement), group)}<${part.tagName}${part.getAttributeNames().map((name) => name === 'x' || name === 'y' ? '' : ` ${name}="${part.getAttribute(name)}"`).join('')}>`
 /** @param {Element} text */
 const isShown = (text) => text.getClientRects().length > 0
 
@@ -73,11 +73,18 @@ function createReading () {
      * The looks of a text's parts, or null for one that is not shown, which gets no copy.
      * @param {Element} group
      * @param {Element} text
+     * @param {boolean} [byKind] whether one text of each kind says whether its kind is shown, as a look over the page needs (#2145); a draw asks of each text
      * @returns {PartLook[] | null}
      */
-    text (group, text) {
-      const shown = isShown(text)
-      reading.note(group, `${kindOf(text, group)} shown`, () => shown)
+    text (group, text, byKind = false) {
+      const key = `${kindOf(text, group)} shown`
+      /** @type {boolean} */
+      let shown
+      if (byKind) shown = reading.note(group, key, () => isShown(text))
+      else {
+        shown = isShown(text)
+        reading.note(group, key, () => shown)
+      }
       return shown ? partsOf(text).map((part) => reading.note(group, kindOf(part, group), () => ({ paint: stylesOf(part, PAINT_STYLES), shape: stylesOf(part, SHAPE_STYLES) }))) : null
     },
     /**
@@ -367,7 +374,7 @@ function isRestyled () {
     reading.opacity(group)
     if (HALO_MIXED_GROUPS.includes(id)) reading.opaqueShapes(group)
     for (const text of group.querySelectorAll('text')) {
-      const looks = reading.text(group, text)
+      const looks = reading.text(group, text, true)
       if (reading.restyled) return true
       const entry = haloCopies.get(id)?.get(text)
       if (!looks || looks.every(({ misses }) => misses) || entry?.markup !== text.outerHTML) continue
@@ -440,6 +447,8 @@ function haloPlanOf (records) {
 let haloWatches = []
 /** @type {Element | null} */
 let watchedBoard = null
+/** Whether the observers of the copies are running, which the layer's being there does not say: a page with no board has watchers and no layer. */
+export const isWatchingHalo = () => haloWatches.length > 0
 const stopHaloWatches = () => {
   for (const watch of haloWatches) watch.disconnect()
   haloWatches = []

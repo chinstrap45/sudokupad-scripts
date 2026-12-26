@@ -242,13 +242,13 @@ median of 2 to 9 (one Save, one dialog and one Puzzle History picture a run), on
 **Work that changes nothing**
 
 - **A Save remakes every copy, whatever was saved**: `applyOptions` (`src/ui-tweaks/page.js`) calls `watchHaloCopies`, 10,203 elements on the drawn board and 20,948 with UI Tweaks alone. A Save that leaves the halo on or off as it
-  was needs none.
+  was needs none. Fixed in #2145 (§ The halo no longer redoes the board on a Save).
 - **A look over the page reads every text**: `isRestyled` (`src/ui-tweaks/halo.js`) makes 5,213 `getClientRects` calls for one class on `<body>`, twice after a Save, three times for the opened dialogs. One text of each kind
-  (`kindOf`) needs 44.
+  (`kindOf`) needs 44. Fixed in #2145 (§ The halo no longer redoes the board on a Save).
 - **A conflict check makes the halo read every mark again.** SudokuPad's check takes `conflict` off every text and puts it back. For one digit that is 39,774 attribute writes on the drawn board, 27,168 of them ending where they
   began. `haloPlanOf` leaves out such a write only for the board's root (`rootPutBack`), so it reads 2,953 marks and draws 1 copy. With every attribute that is back at its old value left out, it reads 1.
 - **`kindOf` seems to leave an `Attr` object on every attribute it reads** (`part.attributes`). With `getAttributeNames` instead, nodes fell from 79,362 to 53,198, in one run with the Save, look and shorter-style fixes; the elements stayed 28,611, so
-  the drop is put down to this change, which was not measured by itself.
+  the drop is put down to this change, which was not measured by itself. Fixed in #2145 (§ The halo no longer redoes the board on a Save).
 - An entry with mark tiles draws the halo twice (UI Tweaks copies the new mark, Large Puzzle Tools' tile then replaces it): about 1.5 ms, left alone.
 
 **Tried fixes**, drawn board or 48x48, all nine scripts
@@ -280,3 +280,48 @@ after these runs.
 
 **Not covered:** Firefox, a real graphics card, the pointer over the rules pane (the probe's step did not reach it), a Save made with Dark Page's own dialog (its style text was switched by hand), a zoomed 9x9, and which part of a picture's
 extra time is the halo's text and which its drawing. The Screenshot figures with all nine are of a Screenshot that fails.
+
+## The halo no longer redoes the board on a Save (2026-12-25, #2145)
+
+Fixed in `src/ui-tweaks/page.js` and `src/ui-tweaks/halo.js`: `applyOptions` makes the copies again only when the halo goes on or off (the same check the size sliders' preview had), a look over the page reads one text of each
+`kindOf` and not every text, and `kindOf` reads `getAttributeNames` in place of spreading `part.attributes`. A new size or strength is a style rule alone, so it shows without the copies (`live/ui-tweaks/ui-tweaks-halo-work.live.mjs`
+checks that a size shows, that a strength shows, and that the halo going off and on still removes and makes the copies).
+
+**Figures, before → after, counts.** The audit's drawn 5,103-cell board: Save `getClientRects` 10,404 → 66 and elements added 10,203 → 2, with all three changes together (the audit's what-if on the built text, not run again on
+the fixed script). On a made-up 12x12 with a digit in every cell (144 texts of 2 kinds, one class on `<body>`): 288 `getClientRects` calls on texts before, 2 after.
+
+**`getAttributeNames` by itself.** On a made-up 24x24 with a digit in every cell, the halo on at 8 px, DOM nodes after a collection of garbage, with only this change against the script before #2145: 7,130 → 4,827 (the nodes were
+not freed in either run by the class change that followed: 7,130 → 7,130 and 4,827 → 4,826). So the spread of `part.attributes` is what held about a third of the nodes, and the audit's guess is right. With all three changes the count
+is 4,826. One run each, one board, headless Chromium.
+
+**Pictures.** The board's picture is the same after a Save that changes another option and after Dark Page's style is switched off and on (`ui-tweaks-halo-work.live.mjs`, compared byte for byte on a 12x12). Not taken: a Save that
+changes the halo's size on the drawn 5,103-cell board.
+
+## A test over all scripts, counting work (2026-12-25, #2118)
+
+`live/large-board-work.live.mjs` is one test of every script on a made-up 24x24 board, three cells in four filled (the rest two center and two corner marks), with cages, overlays and underlays, the halo at 8 px and the welcome bar up.
+It counts, over five steps, the elements Chromium restyles (a trace's `UpdateLayoutTree`) and five DOM calls (`getComputedStyle`, `cloneNode`, `compareDocumentPosition`, `isPointInFill`, `elementsFromPoint`), and the
+drawing layers (`live/layers.mjs`, shared with `live/see-through-halo.live.mjs`) against the same board with the halo off. It runs in about 16 s on a busy machine, four runs of it (none, halo off, all scripts, and the
+opening of each) in one file. No time is compared.
+
+**Counts, five runs, all scripts** (576 cells): opening restyled 18,887 to 19,226 (limit 38 per cell, 21,888), `getComputedStyle` at opening 3,829 to 3,863 (limit 8 per cell, 4,608), `compareDocumentPosition` 78 (limit 576),
+`isPointInFill` 0, a digit restyled 19 against 5 with no script (limit: that plus 30), `cloneNode` in the picture 191 and in the other steps 0 to 5 (limit 288), `elementsFromPoint` over the controls 0 (limit 2),
+41 drawing layers with the halo on and off (room 4). The counts did not move between runs but for the opening's restyled elements (within 2%) and two `getComputedStyle` calls.
+
+**Each limit with the old code of its fix put back** (a reverse patch of the fix, or one line, through the witness check):
+
+| Fix put back | Result |
+|---|---|
+| #2085, Dark Page's and the labels' rules on `body:has()` | red: opening restyled 29,219, at most 23,040 (the limit was then 40 per cell) |
+| #2093, the halo asks every shape and not those at the text's middle | red: `compareDocumentPosition` 15,552 and `isPointInFill` 5,148, at most 576 |
+| #2099, the halo copies the whole board for every change | red: nine limits, among them a digit restyling 2,181 elements and `cloneNode` 9,086 over the rules |
+| #2100, Text Anywhere asks what is under the pointer at every move | red: `elementsFromPoint` 20 over the controls, at most 2 |
+| #2110, a see-through halo in Large Puzzle Tools' tiles (removing the call, or the shared one) | red: 55 drawing layers, 41 with the halo off |
+| #2110, the same in UI Tweaks' own halo | **green** here; `live/see-through-halo.live.mjs` goes red |
+| #2066, the halo's pass over a picture's change, the snow off, or both | **green**: no limit names it |
+
+#2066 is not guarded. Its halo part is absorbed by #2099's look over the page (a picture restyles nothing, so the look finds that and no whole redraw follows), and its snow part needs SudokuPad's snow on, which the
+recording may not have. The ticket named it among the five the sketch would have caught; the sketch's figure (651,549 restyled elements before the fixes, against 16,860 after) is of all the fixes together.
+
+**The two guards of #2065.** `test/pen-tool-extras.test.js` counts the walks over the segment list in an erase drag across one line (7; the audit measured 12 with the old code), and `live/ui-tweaks/ui-tweaks-halo-work.live.mjs` adds 100 new
+texts to a group of copies at once and counts `TreeWalker.nextNode` calls (100; 5,050 with the old order, first to last, which passes every later new text). Both are red with the old code put back.
