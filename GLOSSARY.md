@@ -246,7 +246,7 @@ Behavior: the README's script notes.
   as wide as **Halo size** and as solid as **Halo strength**. Not a Text Anywhere note's **halo**.
 - **Digit size** — UI Tweaks' Board text row that scales SudokuPad's givens and entered digits.
 - **Halo size** — UI Tweaks' first Board text row, which sets the width of the **digit halo**, or turns it off.
-- **Halo strength** — UI Tweaks' Board text row that sets the opacity of the **digit halo**.
+- **Halo strength** — UI Tweaks' Board text row that sets the opacity of the **digit halo**, hidden while **Halo size** is Off.
 - **Mark weight** — UI Tweaks' Board text row that thickens center and corner marks with a round-joined stroke in each mark's own fill color; its slider counts hundredths of a board px, so 0.75 px is a step.
 - **options** — UI Tweaks' settings, each a switch or a Board text row, all in its one dialog.
 - **UI Tweaks** — the script `ui-tweaks.user.js`: **options** for SudokuPad's keys, buttons and board text.
@@ -300,7 +300,7 @@ Behavior: `docs/adjustable-grid-labels.md`.
 
 Behavior: `docs/large-puzzle-tools.md`.
 
-- **board lock** — Large Puzzle Tools' guard feature, always on: while the board is not zoomed in, a right-button drag does not move it, and zooming back out centers it. UI Tweaks' "Right-drag pans only when zoomed in" does the same through the same shared module; with both installed the board is locked whatever that option says.
+- **board lock** — Large Puzzle Tools' guard feature, always on: while the board is not zoomed in, a right-button drag does not move it, and zooming back out centers it. UI Tweaks' "Right-drag pans only when zoomed in" does the same through the same shared module; with both installed the board is locked whatever that option says, and UI Tweaks disables the switch.
 - **Large Puzzle Tools** — the script `large-puzzle-tools.user.js`: turns on SudokuPad's **Large Puzzle UI** once, keeps the board in place while it is not zoomed in, and makes very large puzzles quicker (Speed fixes: fast reopening, quick conflict and finished checks, quick text, mark tiles) and adds a minimap.
 - **mark tiles** — Large Puzzle Tools' copies of a big board's center and corner marks, drawn in SVGs of 14x14 cells over the board so that a change repaints only its own tile. SudokuPad's own marks stay in the board as the truth and are switched off on the page (`display: none`, by the attribute `data-large-puzzle-tools-tiled`). A board that fits in one tile gets none, and UI Tweaks' halo of the marks is drawn in them, under the marks.
 - **minimap** — Large Puzzle Tools' small picture of the whole board in a corner of the window, with a box round the part on screen, shown while Test Large Puzzle UI is zoomed in. It is a guard feature of its own and starts on. Its switch is Minimap when zoomed in; **Corner** and **Minimap size** place it. It shows UI Tweaks' digit halo and redraws when the halo's styles change.
