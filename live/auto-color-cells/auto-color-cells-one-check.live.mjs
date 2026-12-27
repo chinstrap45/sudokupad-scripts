@@ -5,7 +5,7 @@ import assert from 'node:assert/strict'
 import { BUTTON, openSession, PLANTED_PROFILES, SAVED_MODE, savedProfiles, MODE_STORAGE_KEY } from './auto-color-cells-fixtures.mjs'
 import { captureConsoleErrors, startPuzzle } from '../page.mjs'
 import { addScripts, scriptSource, useBrowser } from '../session.mjs'
-import { CLASSIC_SOLUTION, dialogWith, puzzleData, puzzleIdFor } from '../puzzles.mjs'
+import { answerTagManager, CLASSIC_SOLUTION, dialogWith, puzzleData, puzzleIdFor } from '../puzzles.mjs'
 
 const browser = useBrowser()
 
@@ -20,7 +20,7 @@ describe('Auto Color Cells and SudokuPad\'s conflict check', { concurrency: fals
       Framework.setSetting('checkpencilmarks', true)
       const { puzzle } = Framework.app
       const stock = puzzle.check
-      puzzle.check = function (features) {
+      puzzle.check = function (features = []) {
         if (features.includes('cellconflicts') && !features.includes('solution')) window.__checks++
         return stock.call(this, features)
       }
@@ -91,6 +91,7 @@ describe('Auto Color Cells and SudokuPad\'s conflict check', { concurrency: fals
   // Check on Finish asks, on the last digit's own act, whether errors show. Nothing but the knight's move breaks here, which only the conflict check sees, so a check held back would say the puzzle is solved.
   it('says nothing of a solve when the last digit leaves conflicts, with Check on Finish switched on', async () => {
     const givens = [...CLASSIC_SOLUTION].flatMap((digit, i) => i === 2 ? [] : [[Math.floor(i / 9), i % 9, Number(digit)]])
+    await answerTagManager(p)
     await p.goto(`https://sudokupad.app/${await puzzleIdFor(p, puzzleData({ id: 'one-check-finish', givens, metadata: { title: 'one check', antiknight: true } }))}`, { waitUntil: 'load' })
     await startPuzzle(p)
     await addScripts(p, ['auto-color-cells.user.js'])
