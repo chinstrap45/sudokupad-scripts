@@ -63,7 +63,7 @@ describe('the map where Chrome draws with the graphics card', { concurrency: fal
         const path = Array.from({ length: lines }, (_, i) => `M${(i + 1) * gap} 0V20`).join('')
         const width = Math.ceil((lines + 1) * gap)
         const image = Object.assign(new window.Image(), { src: `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="20"><path d="${path}" stroke="#000" stroke-width="${thickness}"/></svg>`)}` })
-        await image.decode()
+        await new Promise((resolve, reject) => Object.assign(image, { onload: resolve, onerror: reject }))
         const canvas = Object.assign(document.createElement('canvas'), { width, height: 20 })
         const ink = canvas.getContext('2d')
         ink.fillStyle = '#fff'
