@@ -28,7 +28,7 @@ const BODY = `<p ${NOTE_ATTRIBUTE}></p>` +
  */
 export function createDialog ({ guard, script, dialogs, entry, saved, store, setting, largePuzzleOn, options, applyOptions }) {
   return function openDialog () {
-    const { draft, changed, snapshot, save, restore, copyPaste } = settingsDraft({ rows: OPTION_ROWS, table: optionsTable, store, current: options, apply: applyOptions, show: (name) => showDraft(name), runInDialog: (read) => saved.runInDialog(read) })
+    const { draft, changed, snapshot, save, restore, copyPaste } = settingsDraft({ table: optionsTable, store, current: options, apply: applyOptions, show: (name) => showDraft(name), runInDialog: (read) => saved.runInDialog(read) })
     const body = showSettingsDialog(dialogs, {
       prefix: CLASS_PREFIX,
       name: script.name,

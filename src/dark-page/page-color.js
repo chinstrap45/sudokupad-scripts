@@ -20,9 +20,9 @@ export const swatchIndexOf = (color) => PAGE_SWATCHES.findIndex((swatch) => swat
 
 export const SETTING_ROWS = [{ name: 'color', key: DATA_KEY, fallback: DEFAULT_COLOR, read: (/** @type {any} */ data) => savedHex(data) }]
 
-// Throws when storage cannot be read.
-/** @param {Store} store */
 const table = settingsOf(SETTING_ROWS)
+
+// Throws when storage cannot be read.
 /** @param {Store} store */
 export const readPageColor = (store) => table.read(store).color
 

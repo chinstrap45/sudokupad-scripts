@@ -90,8 +90,6 @@ export const OPTION_ROWS = [
   { name: CORNER_MARK_SIZE, key: CORNER_MARK_SIZE_KEY, fallback: MARK_SIZE_DEFAULT, read: savedMarkSize },
   { name: MARK_WEIGHT, key: MARK_WEIGHT_KEY, fallback: MARK_WEIGHT_DEFAULT, read: savedMarkWeight }
 ]
-// An option at its default leaves no key, so a default that changes later reaches everyone who never chose another. A Save writes only the options changed in this tab, and those Restore defaults set, so an option another tab saved is left as it is.
-// What a paste leaves in force (`pasted`) is the options now saved with only the pasted ones changed, so a box ticked in the dialog and not saved is not saved by it.
 export const optionsTable = settingsOf(OPTION_ROWS)
 export const DEFAULT_OPTIONS = optionsTable.defaults
 export const { read: readOptions, save: saveOptions, readers: READERS, copied: copiedSettings, pasted: pastedOptions } = optionsTable

@@ -23,8 +23,6 @@ export const OPTION_ROWS = [
   { name: MINIMAP_CORNER, key: 'LargePuzzleTools_minimapCorner', fallback: MINIMAP_CORNER_DEFAULT, read: savedMinimapCorner },
   { name: MINIMAP_SIZE, key: 'LargePuzzleTools_minimapSize', fallback: MINIMAP_SIZE_DEFAULT, read: savedMinimapSize }
 ]
-// An option at its default leaves no key, so a default that changes later reaches everyone who never chose another. A Save writes only the options changed in this tab, and those Restore defaults set, so an option another tab saved is left as it is.
-// What a paste leaves in force (`pasted`) is the options now saved with only the pasted ones changed, so a box ticked in the dialog and not saved is not saved by it.
 export const optionsTable = settingsOf(OPTION_ROWS)
 export const DEFAULT_OPTIONS = optionsTable.defaults
 export const { read: readOptions, save: saveOptions, readers: READERS, copied: copiedSettings, pasted: pastedOptions } = optionsTable

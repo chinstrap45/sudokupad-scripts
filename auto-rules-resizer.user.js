@@ -1385,6 +1385,7 @@ ${stack}`;
   }
   function settingsOf(rows, pasteRows = rows) {
     return {
+      rows,
       defaults: tableDefaults(rows),
       /** @param {Store} store */
       read: (store) => readTable(rows, store),

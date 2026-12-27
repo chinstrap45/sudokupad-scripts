@@ -172,7 +172,7 @@ export function runPage (guard, { version: scriptVersion, skips }) {
   const savedOptionsStore = guard.storeFor(saved)
 
   function openDialog () {
-    const { draft, changed, snapshot, save, restore, paste, copyPaste } = settingsDraft({ rows: OPTION_ROWS, table: optionsTable, store: savedOptionsStore, current: () => options, apply: applyOptions, show: (name) => showDraft(name), runInDialog: (read) => saved.runInDialog(read), canRestore: (name) => !field(name).disabled })
+    const { draft, changed, snapshot, save, restore, paste, copyPaste } = settingsDraft({ table: optionsTable, store: savedOptionsStore, current: () => options, apply: applyOptions, show: (name) => showDraft(name), runInDialog: (read) => saved.runInDialog(read), canRestore: (name) => !field(name).disabled })
     // The draft's palette, once Add, Remove or Restore defaults has changed the pages.
     /** @type {Palette | null} */
     let pages = null

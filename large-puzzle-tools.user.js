@@ -1227,6 +1227,7 @@ ${stack}`;
   }
   function settingsOf(rows, pasteRows = rows) {
     return {
+      rows,
       defaults: tableDefaults(rows),
       /** @param {Store} store */
       read: (store) => readTable(rows, store),
@@ -1254,7 +1255,8 @@ ${stack}`;
   }
 
   // lib/settings-draft.js
-  function settingsDraft({ rows, table, store, current, apply, show, runInDialog, canRestore = () => true }) {
+  function settingsDraft({ table, store, current, apply, show, runInDialog, canRestore = () => true }) {
+    const { rows } = table;
     const draft = { ...current() };
     const restored = /* @__PURE__ */ new Set();
     function paste(values) {
@@ -1456,7 +1458,7 @@ ${stack}`;
   var BODY = `<p ${NOTE_ATTRIBUTE}></p>` + switchRow(CLASS_PREFIX, { id: SPEED_FIXES, label: "Speed fixes", hint: "Very large puzzles open and check faster." }) + switchRow(CLASS_PREFIX, { id: MINIMAP, label: "Minimap when zoomed in", hint: "Shows the whole board. Press it to move there." }) + choiceRow(CLASS_PREFIX, MINIMAP_CORNER, "Corner", MINIMAP_CORNERS.map((corner) => [corner, CORNER_LABELS[corner]])) + rangeRow(CLASS_PREFIX, { name: MINIMAP_SIZE, label: "Minimap size", hint: "It shrinks to fit a small window.", range: MINIMAP_SIZE_RANGE });
   function createDialog({ guard, script, dialogs, entry, saved, store, setting, largePuzzleOn, options, applyOptions }) {
     return function openDialog() {
-      const { draft, changed, snapshot, save, restore, copyPaste } = settingsDraft({ rows: OPTION_ROWS, table: optionsTable, store, current: options, apply: applyOptions, show: (name) => showDraft(name), runInDialog: (read) => saved.runInDialog(read) });
+      const { draft, changed, snapshot, save, restore, copyPaste } = settingsDraft({ table: optionsTable, store, current: options, apply: applyOptions, show: (name) => showDraft(name), runInDialog: (read) => saved.runInDialog(read) });
       const body = showSettingsDialog(dialogs, {
         prefix: CLASS_PREFIX,
         name: script.name,

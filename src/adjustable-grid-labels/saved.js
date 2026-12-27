@@ -105,7 +105,6 @@ export const SETTING_ROWS = [
   { name: 'highlightColor', key: `${KEY_PREFIX}highlightColor`, read: savedColor, fallback: '' }
 ].map((row) => ({ ...row, envelope: ENVELOPE }))
 export const OPTION_NAMES = { bold: 'Bold', highlight: 'Highlight selected rows and columns', nameSelected: 'Name selected cells in the top-left corner', letters: 'Letters for the labels before 1' }
-// Only the settings changed in this tab are saved, and `forced` (a paste's, Restore defaults'), so one another tab saved since is left as it is.
 export const settingsTable = settingsOf(SETTING_ROWS)
 export const DEFAULT_SETTINGS = settingsTable.defaults
 export const { read: readSettings, save: saveSettings, saveChanged: saveChangedSettings, readers: READERS, copied: copiedSettings } = settingsTable

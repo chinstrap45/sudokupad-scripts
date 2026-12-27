@@ -44,7 +44,6 @@ const LIMITS = [
 /** @typedef {(typeof LIMITS)[number]} Limit */
 
 // The reader of a pasted limit is strict (`pastedLimit`), as the dialog is. null is no limit, so a paste can clear one.
-// A Save writes only the limits changed in this tab, and `forced` (a paste's, Restore defaults'), so one another tab saved since is left as it is.
 const table = settingsOf(LIMITS, LIMITS.map((limit) => ({ ...limit, read: pastedLimit(limit) })))
 const noLimits = () => ({ ...table.defaults })
 const { read: readLimits, save: saveLimits, saveChanged: saveChangedLimits, readers: READERS, copied: copiedSettings } = table

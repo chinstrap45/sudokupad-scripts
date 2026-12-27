@@ -498,7 +498,7 @@ export function runPage (guard, { version: scriptVersion, skips }) {
   }
 
   function openDialog () {
-    const { draft, changed, snapshot, save, restore, paste, copyPaste } = settingsDraft({ rows: SETTING_ROWS, table: settingsTable, store: savedStore, current: () => savedSettings, apply: applySettings, show: (name) => drawDraft[name]?.(), runInDialog: (read) => saved.runInDialog(read) })
+    const { draft, changed, snapshot, save, restore, paste, copyPaste } = settingsDraft({ table: settingsTable, store: savedStore, current: () => savedSettings, apply: applySettings, show: (name) => drawDraft[name]?.(), runInDialog: (read) => saved.runInDialog(read) })
     const body = showSettingsDialog(dialogs, {
       prefix: CLASS_PREFIX,
       name: SCRIPT_NAME,

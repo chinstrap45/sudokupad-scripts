@@ -1572,6 +1572,7 @@ ${stack}`;
   }
   function settingsOf(rows, pasteRows = rows) {
     return {
+      rows,
       defaults: tableDefaults(rows),
       /** @param {Store} store */
       read: (store2) => readTable(rows, store2),
@@ -1599,7 +1600,8 @@ ${stack}`;
   }
 
   // lib/settings-draft.js
-  function settingsDraft({ rows, table: table4, store: store2, current, apply, show, runInDialog, canRestore = () => true }) {
+  function settingsDraft({ table: table4, store: store2, current, apply, show, runInDialog, canRestore = () => true }) {
+    const { rows } = table4;
     const draft = { ...current() };
     const restored = /* @__PURE__ */ new Set();
     function paste(values) {
@@ -2647,7 +2649,7 @@ ${stack}`;
       applySettings(next);
     }
     function openDialog3() {
-      const { draft, changed, snapshot, save, restore, paste, copyPaste } = settingsDraft({ rows: SETTING_ROWS, table: settingsTable, store: savedStore, current: () => savedSettings, apply: applySettings, show: (name) => drawDraft[name]?.(), runInDialog: (read) => saved.runInDialog(read) });
+      const { draft, changed, snapshot, save, restore, paste, copyPaste } = settingsDraft({ table: settingsTable, store: savedStore, current: () => savedSettings, apply: applySettings, show: (name) => drawDraft[name]?.(), runInDialog: (read) => saved.runInDialog(read) });
       const body = showSettingsDialog(dialogs, {
         prefix: CLASS_PREFIX,
         name: SCRIPT_NAME,
@@ -6398,7 +6400,7 @@ ${stack}`;
   var BODY = `<p ${NOTE_ATTRIBUTE}></p>` + switchRow(CLASS_PREFIX5, { id: SPEED_FIXES, label: "Speed fixes", hint: "Very large puzzles open and check faster." }) + switchRow(CLASS_PREFIX5, { id: MINIMAP, label: "Minimap when zoomed in", hint: "Shows the whole board. Press it to move there." }) + choiceRow(CLASS_PREFIX5, MINIMAP_CORNER, "Corner", MINIMAP_CORNERS.map((corner) => [corner, CORNER_LABELS[corner]])) + rangeRow(CLASS_PREFIX5, { name: MINIMAP_SIZE, label: "Minimap size", hint: "It shrinks to fit a small window.", range: MINIMAP_SIZE_RANGE });
   function createDialog({ guard, script, dialogs, entry, saved, store: store2, setting, largePuzzleOn, options, applyOptions }) {
     return function openDialog3() {
-      const { draft, changed, snapshot, save, restore, copyPaste } = settingsDraft({ rows: OPTION_ROWS, table: optionsTable, store: store2, current: options, apply: applyOptions, show: (name) => showDraft(name), runInDialog: (read) => saved.runInDialog(read) });
+      const { draft, changed, snapshot, save, restore, copyPaste } = settingsDraft({ table: optionsTable, store: store2, current: options, apply: applyOptions, show: (name) => showDraft(name), runInDialog: (read) => saved.runInDialog(read) });
       const body = showSettingsDialog(dialogs, {
         prefix: CLASS_PREFIX5,
         name: script.name,
@@ -15830,7 +15832,7 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS2}`, halo, options[HALO_STRENGTH])}${halo
     const dialogs = guard.dialogsFor(settingsEntry);
     const savedOptionsStore = guard.storeFor(saved);
     function openDialog3() {
-      const { draft, changed, snapshot, save, restore, paste, copyPaste } = settingsDraft({ rows: OPTION_ROWS2, table: optionsTable2, store: savedOptionsStore, current: () => options, apply: applyOptions, show: (name) => showDraft(name), runInDialog: (read) => saved.runInDialog(read), canRestore: (name) => !field(name).disabled });
+      const { draft, changed, snapshot, save, restore, paste, copyPaste } = settingsDraft({ table: optionsTable2, store: savedOptionsStore, current: () => options, apply: applyOptions, show: (name) => showDraft(name), runInDialog: (read) => saved.runInDialog(read), canRestore: (name) => !field(name).disabled });
       let pages = null;
       let pageSteps = [];
       const draftPalette = () => pages ?? currentPalette();

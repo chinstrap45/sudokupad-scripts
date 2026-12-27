@@ -1597,6 +1597,7 @@ ${stack}`;
   }
   function settingsOf(rows, pasteRows = rows) {
     return {
+      rows,
       defaults: tableDefaults(rows),
       /** @param {Store} store */
       read: (store) => readTable(rows, store),
@@ -1624,7 +1625,8 @@ ${stack}`;
   }
 
   // lib/settings-draft.js
-  function settingsDraft({ rows, table, store, current, apply, show, runInDialog, canRestore = () => true }) {
+  function settingsDraft({ table, store, current, apply, show, runInDialog, canRestore = () => true }) {
+    const { rows } = table;
     const draft = { ...current() };
     const restored = /* @__PURE__ */ new Set();
     function paste(values) {
@@ -2670,7 +2672,7 @@ ${stack}`;
       applySettings(next);
     }
     function openDialog() {
-      const { draft, changed, snapshot, save, restore, paste, copyPaste } = settingsDraft({ rows: SETTING_ROWS, table: settingsTable, store: savedStore, current: () => savedSettings, apply: applySettings, show: (name) => drawDraft[name]?.(), runInDialog: (read) => saved.runInDialog(read) });
+      const { draft, changed, snapshot, save, restore, paste, copyPaste } = settingsDraft({ table: settingsTable, store: savedStore, current: () => savedSettings, apply: applySettings, show: (name) => drawDraft[name]?.(), runInDialog: (read) => saved.runInDialog(read) });
       const body = showSettingsDialog(dialogs, {
         prefix: CLASS_PREFIX,
         name: SCRIPT_NAME,

@@ -1344,6 +1344,7 @@ ${stack}`;
   }
   function settingsOf(rows, pasteRows = rows) {
     return {
+      rows,
       defaults: tableDefaults(rows),
       /** @param {Store} store */
       read: (store) => readTable(rows, store),
@@ -1371,7 +1372,8 @@ ${stack}`;
   }
 
   // lib/settings-draft.js
-  function settingsDraft({ rows, table, store, current, apply, show, runInDialog, canRestore = () => true }) {
+  function settingsDraft({ table, store, current, apply, show, runInDialog, canRestore = () => true }) {
+    const { rows } = table;
     const draft = { ...current() };
     const restored = /* @__PURE__ */ new Set();
     function paste(values) {
@@ -2371,7 +2373,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
     const dialogs = guard.dialogsFor(settingsEntry);
     const savedOptionsStore = guard.storeFor(saved);
     function openDialog() {
-      const { draft, changed, snapshot, save, restore, paste, copyPaste } = settingsDraft({ rows: OPTION_ROWS, table: optionsTable, store: savedOptionsStore, current: () => options, apply: applyOptions, show: (name) => showDraft(name), runInDialog: (read) => saved.runInDialog(read), canRestore: (name) => !field(name).disabled });
+      const { draft, changed, snapshot, save, restore, paste, copyPaste } = settingsDraft({ table: optionsTable, store: savedOptionsStore, current: () => options, apply: applyOptions, show: (name) => showDraft(name), runInDialog: (read) => saved.runInDialog(read), canRestore: (name) => !field(name).disabled });
       let pages = null;
       let pageSteps = [];
       const draftPalette = () => pages ?? currentPalette();
