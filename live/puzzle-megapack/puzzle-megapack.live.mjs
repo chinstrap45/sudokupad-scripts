@@ -6,6 +6,7 @@ import { closeRouted } from '../cache.mjs'
 import { captureConsoleErrors, openPage, PICTURE_CONTEXT, START, startPuzzle } from '../page.mjs'
 import { SCRIPTS, seedAutoColorCellsOn } from '../scripts.mjs'
 import { addPage, GM_PREFIX, installAtIdle, MEGAPACK, openFresh, openWith, publishedSource, reloadWith, scriptSource, useBrowser, withGmStorage } from '../session.mjs'
+import { HOMEPAGE_URL } from '../../lib/settings-dialog.js'
 import { IDLE_ATTRIBUTE, NOTE_KEY, PARTS_ATTRIBUTE, RUNNING_ATTRIBUTE } from '../../lib/separate-copy.js'
 import { LOCAL_DATA_KEY as DARK_PAGE_COLOR_KEY } from '../../src/dark-page/page-color.js'
 import { OLD_COPIES_KEY } from '../../src/puzzle-megapack/copies.js'
@@ -21,6 +22,30 @@ const MEGAPACK_NAME = "ChinStrap's Puzzle Megapack"
 // Tampermonkey's menu, as the harness records it (`withGmStorage`).
 const pressMenu = (p) => p.evaluate((label) => /** @type {any} */ (window).__gmMenu[label](), MENU_LABEL)
 const DIALOG = '#megapack-dialog'
+// The Megapack's own dialog: the link sits in one row with Cancel, and Tab from Cancel reaches it.
+const checkPlainRow = async (p, box) => {
+  const cancel = box.getByRole('button', { name: 'Cancel' })
+  const link = box.getByRole('link', { name: 'Homepage' })
+  const [a, b] = await Promise.all([cancel.boundingBox(), link.boundingBox()])
+  assert.ok(a.y < b.y + b.height && b.y < a.y + a.height, 'in one row with the buttons')
+  await cancel.focus()
+  await p.keyboard.press('Tab')
+  assert.equal(await link.evaluate((el) => el === document.activeElement), true, 'Tab reaches it')
+}
+// The link back to the homepage, which a click opens in a new tab and a key press does too (#2197); each caller checks the switches stay as ticked.
+const checkHomepageLink = async (p, link) => {
+  assert.equal(await link.getAttribute('href'), HOMEPAGE_URL)
+  assert.equal(await link.getAttribute('target'), '_blank')
+  assert.equal(await link.getAttribute('rel'), 'noopener')
+  await p.context().route(HOMEPAGE_URL, (route) => route.fulfill({ contentType: 'text/html', body: '<title>stub page</title>' }))
+  for (const open of [() => link.click(), async () => { await link.focus(); await p.keyboard.press('Enter') }]) {
+    const opened = p.context().waitForEvent('page')
+    await open()
+    const tab = await opened
+    await tab.waitForURL(HOMEPAGE_URL)
+    await tab.close()
+  }
+}
 // Auto Color Cells keeps the id it had before its rename.
 const idOf = (script) => script.file === 'auto-color-cells.user.js' ? 'color-by-digit' : script.file.replace('.user.js', '')
 const ALL = SCRIPTS.map(idOf)
@@ -148,6 +173,12 @@ describe('the Puzzle Megapack on SudokuPad', () => {
       assert.match(await p.locator(DIALOG).innerText(), /takes effect after you reload/)
       assert.equal(await p.locator('.dialog [data-act="copy-settings"]').count(), 1)
       assert.equal(await p.locator('.dialog [data-act="paste-settings"]').count(), 1)
+      const link = p.locator('.dialog a', { hasText: 'Homepage' })
+      assert.equal(await link.count(), 1)
+      assert.equal(await p.locator('.dialog a', { hasText: /^Help/ }).count(), 0)
+      await p.locator(`${DIALOG} input[data-part="ui-tweaks"]`).check()
+      await checkHomepageLink(p, link)
+      assert.equal(await p.locator(`${DIALOG} input[data-part="ui-tweaks"]`).isChecked(), true, 'the switches stay as ticked')
     }))
 
     it('shows a one-line summary under each name, the "Runs on" hint staying, and the words are those the part table keeps', () => withPage(null, async (p) => {
@@ -216,6 +247,7 @@ describe('the Puzzle Megapack on SudokuPad', () => {
           beforeStart: async () => {
             await p.waitForFunction((label) => /** @type {any} */ (window).__gmMenu?.[label] !== undefined, MENU_LABEL)
             await pressMenu(p)
+            await checkPlainRow(p, box)
             await redirect.check()
             await box.getByRole('button', { name: 'Save' }).click()
             assert.deepEqual(await savedSwitches(p), { 'dark-page': true, 'penpa-redirect': true })
@@ -549,6 +581,11 @@ describe('the Puzzle Megapack on the other sites', () => {
       assert.match(await box.innerText(), /takes effect after you reload/)
       assert.match(await box.innerText(), new RegExp(PARTS.find(({ id }) => id === 'dark-page').summary))
       assert.equal(await box.locator('[data-act="copy-settings"]').count(), 0, 'the settings are SudokuPad\'s')
+      await box.locator('input[data-part="dark-page"]').check()
+      await checkHomepageLink(p, box.getByRole('link', { name: 'Homepage' }))
+      assert.equal(await box.locator('input[data-part="dark-page"]').isChecked(), true, 'the switches stay as ticked')
+      await checkPlainRow(p, box)
+      await box.locator('input[data-part="dark-page"]').uncheck()
       await box.locator('input[data-all]').click()
       await box.locator('input[data-all]').click()
       await box.locator('input[data-part="dark-page"]').check()

@@ -100,6 +100,7 @@ interface SettingsDialog {
   name: string
   version: string
   detailsPage?: string
+  helpLabel?: string
   bodyId: string
   styleId?: string
   css?: string

@@ -1,6 +1,6 @@
 // The switches where SudokuPad's dialog cannot show them (Logic Masters, Penpa+, and SudokuPad while another of its dialogs is open): the same rows in a dialog of the Megapack's own, saved to the same storage.
 import { writeStyle } from '../../lib/basics.js'
-import { writeOrRestore } from '../../lib/settings-dialog.js'
+import { HOMEPAGE_URL, writeOrRestore } from '../../lib/settings-dialog.js'
 import { saveChoice, snapshotChoice } from './choice.js'
 import { CLASS_PREFIX, DIALOG_CSS, DIALOG_ID, switchesHtml, wireSwitches } from './dialog.js'
 import { partsOn, savedSwitches } from './switches.js'
@@ -14,6 +14,7 @@ const PLAIN_CSS = [
   `#${PLAIN_ID} input::after { content: none; }`,
   `#${PLAIN_ID} .${CLASS_PREFIX}buttons { display: flex; gap: 8px; margin-top: 14px; }`,
   `#${PLAIN_ID} .${CLASS_PREFIX}buttons button { font: inherit; width: auto; height: auto; padding: 4px 14px; cursor: pointer; }`,
+  `#${PLAIN_ID} .${CLASS_PREFIX}buttons a { align-self: center; margin-left: auto; color: #555; }`,
   `#${PLAIN_ID} .${CLASS_PREFIX}status { color: #b3261e; min-height: 1.4em; margin-top: 6px; }`
 ].join('\n')
 
@@ -29,7 +30,7 @@ export function openPlainDialog ({ name, parts }) {
   box.id = PLAIN_ID
   box.setAttribute('aria-label', name)
   box.innerHTML = `<h2>${name}</h2><div id="${DIALOG_ID}"></div><div class="${CLASS_PREFIX}status" role="alert"></div>` +
-    `<div class="${CLASS_PREFIX}buttons"><button type="button" data-act="save">Save</button><button type="button" data-act="cancel">Cancel</button></div>`
+    `<div class="${CLASS_PREFIX}buttons"><button type="button" data-act="save">Save</button><button type="button" data-act="cancel">Cancel</button><a href="${HOMEPAGE_URL}" target="_blank" rel="noopener">Homepage</a></div>`
   const body = /** @type {HTMLElement} */ (box.querySelector(`#${DIALOG_ID}`))
   body.innerHTML = switchesHtml(parts, partsOn(savedSwitches(), ids), 'Copy and Paste of the settings are in SudokuPad\'s own dialog.')
   const wired = wireSwitches(body, ids)

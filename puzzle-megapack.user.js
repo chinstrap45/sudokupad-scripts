@@ -830,8 +830,8 @@ ${stack}`;
       `${row} a:focus-visible, ${row} button:focus-visible { outline: 2px solid ${SUDOKUPAD_PURPLE} !important; outline-offset: 2px; }`
     ].join("\n");
   }
-  function renderBottomRow({ prefix, name, version, detailsPage }) {
-    const help = `<a href="${HOMEPAGE_URL}${detailsPage ?? ""}" target="_blank" rel="noopener">Help${detailsPage ? `: the ${name} page` : ""}</a>`;
+  function renderBottomRow({ prefix, name, version, detailsPage, helpLabel = "Help" }) {
+    const help = `<a href="${HOMEPAGE_URL}${detailsPage ?? ""}" target="_blank" rel="noopener">${helpLabel}${detailsPage ? `: the ${name} page` : ""}</a>`;
     return `<style>${bottomRowCss(prefix)}</style><div class="${prefix}bottom-row">${help}<span ${ERROR_LOG_ATTRIBUTE} hidden><button type="button" data-act="copy-error-log">Copy error log</button><button type="button" data-act="clear-error-log">Clear error log</button></span><small class="${prefix}version">v${version} by ${AUTHOR}</small></div>`;
   }
   function showErrorLogLinks(dialog, win) {
@@ -1107,7 +1107,7 @@ ${stack}`;
     }
     keepFocusInDialog(dialog, name, doc);
   }
-  function showSettingsDialog(framework, { prefix, name, version, detailsPage, bodyId, styleId, css, centerOverBoard = true, off, changed, save, snapshot, feature, copyPaste, restore, extraButtons = [], onClosed }, { doc = document, win = window } = {}) {
+  function showSettingsDialog(framework, { prefix, name, version, detailsPage, helpLabel, bodyId, styleId, css, centerOverBoard = true, off, changed, save, snapshot, feature, copyPaste, restore, extraButtons = [], onClosed }, { doc = document, win = window } = {}) {
     if (typeof snapshot !== "function") throw new Error(`${name}: a settings dialog needs a snapshot`);
     if (!Array.isArray(off)) throw new Error(`${name}: a settings dialog needs the guard's off list`);
     writeStyle(`settings-dialog-shell-${bodyId}`, dialogShellCss(bodyId, hasSwitchPicture(doc)), doc);
@@ -1149,7 +1149,7 @@ ${stack}`;
         { tag: "text", innerHTML: `<div id="${bodyId}"></div>` },
         { tag: "options", options: buttons.map(({ content, handler }) => ({ tag: "button", content, handler })) },
         // Below the footer, so the script's own layout still runs down to the footer line.
-        { tag: "text", innerHTML: renderBottomRow({ prefix, name, version, detailsPage }) }
+        { tag: "text", innerHTML: renderBottomRow({ prefix, name, version, detailsPage, helpLabel }) }
       ]
     });
     const body = doc.getElementById(bodyId);
@@ -16291,6 +16291,7 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS2}`, halo, options[HALO_STRENGTH])}${halo
         prefix: CLASS_PREFIX9,
         name,
         version,
+        helpLabel: "Homepage",
         off: guard.off,
         bodyId: DIALOG_ID7,
         styleId: `${DIALOG_ID7}-style`,
@@ -16317,6 +16318,7 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS2}`, halo, options[HALO_STRENGTH])}${halo
     `#${PLAIN_ID} input::after { content: none; }`,
     `#${PLAIN_ID} .${CLASS_PREFIX9}buttons { display: flex; gap: 8px; margin-top: 14px; }`,
     `#${PLAIN_ID} .${CLASS_PREFIX9}buttons button { font: inherit; width: auto; height: auto; padding: 4px 14px; cursor: pointer; }`,
+    `#${PLAIN_ID} .${CLASS_PREFIX9}buttons a { align-self: center; margin-left: auto; color: #555; }`,
     `#${PLAIN_ID} .${CLASS_PREFIX9}status { color: #b3261e; min-height: 1.4em; margin-top: 6px; }`
   ].join("\n");
   function openPlainDialog({ name, parts }) {
@@ -16327,7 +16329,7 @@ ${DIALOG_CSS6}`);
     const box = document.createElement("dialog");
     box.id = PLAIN_ID;
     box.setAttribute("aria-label", name);
-    box.innerHTML = `<h2>${name}</h2><div id="${DIALOG_ID7}"></div><div class="${CLASS_PREFIX9}status" role="alert"></div><div class="${CLASS_PREFIX9}buttons"><button type="button" data-act="save">Save</button><button type="button" data-act="cancel">Cancel</button></div>`;
+    box.innerHTML = `<h2>${name}</h2><div id="${DIALOG_ID7}"></div><div class="${CLASS_PREFIX9}status" role="alert"></div><div class="${CLASS_PREFIX9}buttons"><button type="button" data-act="save">Save</button><button type="button" data-act="cancel">Cancel</button><a href="${HOMEPAGE_URL}" target="_blank" rel="noopener">Homepage</a></div>`;
     const body = (
       /** @type {HTMLElement} */
       box.querySelector(`#${DIALOG_ID7}`)
