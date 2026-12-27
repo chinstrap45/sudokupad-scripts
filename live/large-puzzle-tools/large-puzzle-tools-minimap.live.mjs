@@ -31,12 +31,13 @@ const browser = useBrowser()
 const PAST_THE_WAIT_MS = REDRAW_WAIT_MS + 300
 // The minimap starts on, so a saved setting is none.
 const DEFAULTS = /** @type {Record<string, string>} */ ({})
+async function turnOnLargePuzzle (p) {
+  await p.evaluate(() => Framework.setSetting('largepuzzle', true))
+  await p.waitForFunction(() => Framework.features.largepuzzle.featureEnabled)
+}
 async function open ({ viewport = SCALED_DOWN, saved = DEFAULTS, largePuzzle = true, scripts = /** @type {Script[]} */ ([SCRIPT_FILE]) } = {}) {
   const opened = await openWith(browser(), scripts, { contextOptions: { viewport }, seed: plant(saved) })
-  if (largePuzzle) {
-    await opened.p.evaluate(() => Framework.setSetting('largepuzzle', true))
-    await opened.p.waitForFunction(() => Framework.features.largepuzzle.featureEnabled)
-  }
+  if (largePuzzle) await turnOnLargePuzzle(opened.p)
   return opened
 }
 
@@ -673,8 +674,7 @@ async function openPuzzle (data) {
   const { p } = opened
   await openPuzzleStarted(p, data)
   await addScripts(p, [SCRIPT_FILE])
-  await p.evaluate(() => Framework.setSetting('largepuzzle', true))
-  await p.waitForFunction(() => Framework.features.largepuzzle.featureEnabled)
+  await turnOnLargePuzzle(p)
   await zoomIn(p)
   return opened
 }
@@ -834,8 +834,7 @@ async function zoomToMap (p, notches = 3) {
 }
 async function openLarge (p, id, extra = {}) {
   await openPuzzleStarted(p, puzzleData({ id, ...LARGE, ...extra }))
-  await p.evaluate(() => Framework.setSetting('largepuzzle', true))
-  await p.waitForFunction(() => Framework.features.largepuzzle.featureEnabled)
+  await turnOnLargePuzzle(p)
 }
 // SudokuPad's controls column is beside the board but left of the window's middle in the first window, and below the board, with the map over it, in the second.
 for (const [place, viewport, side] of /** @type {[string, { width: number, height: number }, 'right' | 'bottom'][]} */ ([
