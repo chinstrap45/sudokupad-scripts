@@ -110,10 +110,10 @@ snow is back on the next load without the scripts. When SudokuPad's own switch-o
 
 ## The welcome bar
 
-UI Tweaks and Auto Rules Resizer put nothing on the page until you use them, so after install a bar at the bottom says they are on
-(`lib/welcome-bar.js`). With one script waiting it reads "<script> is on. Its options: Settings › ChinStrap's Script Settings ›
-<script>", with an **Open options** button that opens its dialog and a × that dismisses it. With both waiting they share one bar:
-"Auto Rules Resizer and UI Tweaks are on.", a **<script> options** button for each, and one × that answers both. A script's button
+UI Tweaks, Auto Rules Resizer and Large Puzzle Tools put nothing on the page until you use them, so after install a bar at the bottom says they are on,
+and Puzzle History has it to point at its button (`lib/welcome-bar.js`). With one script waiting it reads "<script> is on. Its options: Settings › ChinStrap's Script Settings ›
+<script>", with an **Open options** button that opens its dialog and a × that dismisses it. With two or more waiting they share one bar:
+"Auto Rules Resizer and UI Tweaks are on.", a **<script> options** button for each, and one × that answers them all. A script's button
 answers it alone, and the bar goes back to the other's. Large Puzzle Tools has the bar too, with a sentence that names the SudokuPad setting it
 turned on; the sentence stays when the bar is shared.
 

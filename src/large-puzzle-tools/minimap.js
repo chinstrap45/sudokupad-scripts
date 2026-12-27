@@ -1,10 +1,10 @@
 /* global PuzzleTools, SvgRenderer */
 // The minimap: while Test Large Puzzle UI is zoomed in, a small picture of the whole board in a corner of the window, with a box round the part on screen.
-import { PRIMARY_BUTTON, PRIMARY_HELD, writeStyle } from '../../lib/basics.js'
+import { PRIMARY_BUTTON, writeStyle } from '../../lib/basics.js'
 import { fogReady, scanBoard, withBoardImage } from '../../lib/board-picture.js'
 import { boxAround } from '../../lib/box-around.js'
 import { GRID_LABELS_GROUP_ID, GRID_LABELS_SELECTION_CLASSES } from '../../lib/grid-labels-marks.js'
-import { CAPTURE, trackPointer } from '../../lib/pointer-session.js'
+import { trackDrag } from '../../lib/pointer-session.js'
 import { BOARD_SELECTOR } from '../../lib/sudokupad.js'
 import { HALO_LAYER_ID, UI_TWEAKS_STYLE_IDS } from '../../lib/ui-tweaks-halo.js'
 import { CLASS_PREFIX, TILED_ATTR } from './names.js'
@@ -23,7 +23,7 @@ const SVG_REQUEST_PX = 96
 // The layer the map sits in: over the board, under every dialog and the menu (docs/research/sudokupad-page-layers.md).
 const MAP_Z_INDEX = 20
 // Events a press or wheel on the map keeps from the board and the tools. Not `mouseup`: SudokuPad ends a drag over its board at it, wherever the drag is let go, and a press that
-// began on the map sends none, since its `pointerdown` is prevented.
+// began on the map sends none, since its `pointerdown` is prevented. A `touchend` goes to where its touch began, so one heard here is the map's own.
 const KEPT_EVENTS = ['pointermove', 'pointerup', 'mousedown', 'touchstart', 'touchend', 'click', 'dblclick', 'contextmenu', 'wheel']
 
 const CSS = `
@@ -243,7 +243,7 @@ export function createMinimap (guard, { options }) {
   }
 
   // A press on the map centres the board on that spot, and a drag keeps moving it; the board stops at the edge of the room it has (#2214).
-  // Escape leaves the view where the drag took it, as SudokuPad's own drag of the board does: nothing of the puzzle was changed, so there is nothing to put back.
+  // A cancelled drag (Escape, a lost window, a move with no button held) leaves the view where it is, where Auto Rules Resizer's and Text Anywhere's put things back: a view is no change to undo.
   /** @param {PointerEvent} event */
   function press (event) {
     if (event.button !== PRIMARY_BUTTON) return
@@ -259,28 +259,10 @@ export function createMinimap (guard, { options }) {
       lp.updateTransform()
     }
     centre(event)
-    const finish = () => {
-      stop()
-      window.removeEventListener('keydown', escape, CAPTURE)
-      window.removeEventListener('blur', finish)
-    }
-    const escape = feature.bind((key) => {
-      if (key.key !== 'Escape') return
-      key.preventDefault()
-      key.stopPropagation()
-      finish()
+    trackDrag(window, {
+      move: feature.bind((at) => { at.stopPropagation(); centre(at) }),
+      end: feature.bind((_released, at) => at?.stopPropagation())
     })
-    const stop = trackPointer(window, {
-      move: feature.bind((at) => {
-        // The button was let go where the page could not hear it, outside the window.
-        if (!(at.buttons & PRIMARY_HELD)) return finish()
-        at.stopPropagation()
-        centre(at)
-      }),
-      end: feature.bind((at) => { at.stopPropagation(); finish() })
-    })
-    window.addEventListener('keydown', escape, CAPTURE)
-    window.addEventListener('blur', finish)
   }
 
   let started = false
@@ -295,7 +277,7 @@ export function createMinimap (guard, { options }) {
     refresh()
   }
 
-  // For a feature that has turned off. The observer and the resize listener `start` added stay, idle while the feature is off.
+  // For a feature that has turned off. The observer and the window's listeners `start` added stay, idle while the feature is off.
   function remove () {
     watcher.disconnect()
     headWatcher.disconnect()

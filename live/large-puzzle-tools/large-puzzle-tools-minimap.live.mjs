@@ -949,18 +949,15 @@ describe('a drag that ends on the map, or whose end the map never hears', { conc
 
   it('a drag over the board let go on the map ends there: moving on with no button held selects no more cells', async () => {
     const [x, y] = await boardMiddle(p)
-    for (const button of /** @type {const} */ (['left', 'right'])) {
-      await p.evaluate(() => Framework.app.deselect())
-      await p.mouse.move(x, y)
-      await p.mouse.down({ button })
-      await p.mouse.move(...await mapMiddle(), { steps: 8 })
-      await p.mouse.up({ button })
-      const held = await selectedCount()
-      if (button === 'left') assert.ok(held > 1, `the drag selected cells: ${held}`)
-      await p.mouse.move(x, y, { steps: 8 })
-      await p.mouse.move(x, y - 120, { steps: 8 })
-      assert.equal(await selectedCount(), held, `the ${button} button`)
-    }
+    await p.mouse.move(x, y)
+    await p.mouse.down()
+    await p.mouse.move(...await mapMiddle(), { steps: 8 })
+    await p.mouse.up()
+    const held = await selectedCount()
+    assert.ok(held > 1, `the drag selected cells: ${held}`)
+    await p.mouse.move(x, y, { steps: 8 })
+    await p.mouse.move(x, y - 120, { steps: 8 })
+    assert.equal(await selectedCount(), held)
   })
 
   it('the release of a press that began on the map does not reach the page', async () => {

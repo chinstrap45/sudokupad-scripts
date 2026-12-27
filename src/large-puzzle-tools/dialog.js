@@ -1,6 +1,6 @@
 import { showSettingsDialog } from '../../lib/settings-dialog.js'
 import { settingsDraft } from '../../lib/settings-draft.js'
-import { switchRow, rangeRow, choiceRow, rowRules } from '../../lib/dialog-rows.js'
+import { hiddenRowClass, hiddenRowRule, switchRow, rangeRow, choiceRow, rowRules } from '../../lib/dialog-rows.js'
 import { CLASS_PREFIX } from './names.js'
 import { largePuzzleNote } from './first-run.js'
 import { MINIMAP_CORNERS } from './minimap-geometry.js'
@@ -9,10 +9,9 @@ import { SPEED_FIXES, MINIMAP, MINIMAP_CORNER, MINIMAP_SIZE, MINIMAP_SIZE_RANGE,
 export const DIALOG_ID = `${CLASS_PREFIX}dialog`
 const DIALOG_STYLE_ID = `${DIALOG_ID}-style`
 export const NOTE_ATTRIBUTE = 'data-large-puzzle-note'
-// Corner and Minimap size do nothing while the minimap is off. Their places stay, as those of Pen Tool Extras' rows under a box do, so nothing in the dialog moves.
+// Corner and Minimap size do nothing while the minimap is off.
 const MINIMAP_ROWS = [MINIMAP_CORNER, MINIMAP_SIZE]
-const ROW_HIDDEN = `${CLASS_PREFIX}row-hidden`
-const DIALOG_CSS = [`#${DIALOG_ID} p { margin: 6px 0; }`, `#${DIALOG_ID} .${ROW_HIDDEN} { visibility: hidden; }`, ...rowRules(`#${DIALOG_ID}`, CLASS_PREFIX)].join('\n')
+const DIALOG_CSS = [`#${DIALOG_ID} p { margin: 6px 0; }`, hiddenRowRule(`#${DIALOG_ID}`, CLASS_PREFIX), ...rowRules(`#${DIALOG_ID}`, CLASS_PREFIX)].join('\n')
 /** @type {Record<string, string>} */
 const CORNER_LABELS = { 'bottom-left': 'Bottom left', 'bottom-right': 'Bottom right', 'top-left': 'Top left', 'top-right': 'Top right' }
 
@@ -55,7 +54,7 @@ export function createDialog ({ guard, script, dialogs, entry, saved, store, set
     const showDraft = (name) => {
       if (SWITCHES.includes(name)) field(name).checked = draft[name]
       else field(name).value = String(draft[name])
-      if (name === MINIMAP) MINIMAP_ROWS.forEach((row) => field(row).closest(`.${CLASS_PREFIX}option`).classList.toggle(ROW_HIDDEN, !draft[MINIMAP]))
+      if (name === MINIMAP) MINIMAP_ROWS.forEach((row) => field(row).closest(`.${CLASS_PREFIX}option`).classList.toggle(hiddenRowClass(CLASS_PREFIX), !draft[MINIMAP]))
       if (name === MINIMAP_SIZE) body.querySelector(`output[data-readout="${name}"]`).textContent = sizeText(draft[name])
     }
     body.innerHTML = BODY

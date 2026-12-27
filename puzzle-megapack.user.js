@@ -1187,6 +1187,27 @@ ${stack}`;
     PRESS_END_EVENTS.forEach((type) => target.addEventListener(type, finish, CAPTURE));
     return stop;
   }
+  function trackDrag(win, { move, end }) {
+    const finish = (released, event) => {
+      stop();
+      win.removeEventListener("keydown", escape, CAPTURE);
+      win.removeEventListener("blur", lost);
+      end(released, event);
+    };
+    const escape = (event) => {
+      if (event.key !== "Escape") return;
+      event.preventDefault();
+      event.stopPropagation();
+      finish(false);
+    };
+    const lost = () => finish(false);
+    const stop = trackPointer(win, {
+      move: (event) => event.buttons & PRIMARY_HELD ? move(event) : finish(false),
+      end: (event) => finish(event.type === "pointerup", event)
+    });
+    win.addEventListener("keydown", escape, CAPTURE);
+    win.addEventListener("blur", lost);
+  }
 
   // lib/arrow-menu.js
   var ARROW_BOX_PX = 14;
@@ -5447,24 +5468,8 @@ ${stack}`;
       let y = e.clientY;
       let inDeadZone = true;
       let moved = false;
-      const finish = (committed) => {
-        dragging = false;
-        stop();
-        win.removeEventListener("keydown", escape, CAPTURE);
-        win.removeEventListener("blur", lost);
-        onActive(false);
-        onEnd(committed);
-      };
-      const escape = (k) => {
-        if (k.key !== "Escape") return;
-        k.preventDefault();
-        k.stopPropagation();
-        finish(false);
-      };
-      const lost = () => finish(false);
-      const stop = trackPointer(win, {
+      trackDrag(win, {
         move: (m) => {
-          if (!(m.buttons & PRIMARY_HELD)) return finish(false);
           const dx = m.clientX - x;
           x = m.clientX;
           if (Math.abs(m.clientY - e.clientY) >= VERTICAL_DEAD_PX) inDeadZone = false;
@@ -5475,10 +5480,12 @@ ${stack}`;
             onMove(dx, dy);
           }
         },
-        end: (up) => finish(moved && up.type === "pointerup")
+        end: (released) => {
+          dragging = false;
+          onActive(false);
+          onEnd(moved && released);
+        }
       });
-      win.addEventListener("keydown", escape, CAPTURE);
-      win.addEventListener("blur", lost);
       onActive(true);
     });
   }
@@ -6275,6 +6282,8 @@ ${stack}`;
   var switchRow = (prefix, { id, label, hint: hint2 }) => `<label class="${prefix}option"><input type="checkbox" class="${SWITCH_CLASS}" data-option="${id}"><span>${label}${small(hint2)}</span></label>`;
   var rangeRow = (prefix, { name, label, hint: hint2, range: { min, max, step } }) => `<div class="${prefix}option"><label class="${prefix}choice"><span>${label}</span><input type="range" class="${prefix}range" data-option="${name}" min="${min}" max="${max}" step="${step}"><output data-readout="${name}"></output></label>${small(hint2)}</div>`;
   var choiceRow = (prefix, name, label, choices) => `<div class="${prefix}option"><label class="${prefix}choice"><span>${label}</span><select data-option="${name}">${choices.map(([value, text]) => `<option value="${value}">${text}</option>`).join("")}</select><span></span></label></div>`;
+  var hiddenRowClass = (prefix) => `${prefix}row-hidden`;
+  var hiddenRowRule = (editor, prefix) => `${editor} .${hiddenRowClass(prefix)} { visibility: hidden; }`;
   var rowRules = (editor, prefix) => [
     `${editor} .${prefix}option { margin: 6px 0; }`,
     `${editor} .${prefix}choice { display: grid; grid-template-columns: 10em 1fr 4em; align-items: center; gap: 12px; }`,
@@ -6473,8 +6482,7 @@ ${stack}`;
   var DIALOG_STYLE_ID4 = `${DIALOG_ID4}-style`;
   var NOTE_ATTRIBUTE = "data-large-puzzle-note";
   var MINIMAP_ROWS = [MINIMAP_CORNER, MINIMAP_SIZE];
-  var ROW_HIDDEN = `${CLASS_PREFIX5}row-hidden`;
-  var DIALOG_CSS3 = [`#${DIALOG_ID4} p { margin: 6px 0; }`, `#${DIALOG_ID4} .${ROW_HIDDEN} { visibility: hidden; }`, ...rowRules(`#${DIALOG_ID4}`, CLASS_PREFIX5)].join("\n");
+  var DIALOG_CSS3 = [`#${DIALOG_ID4} p { margin: 6px 0; }`, hiddenRowRule(`#${DIALOG_ID4}`, CLASS_PREFIX5), ...rowRules(`#${DIALOG_ID4}`, CLASS_PREFIX5)].join("\n");
   var CORNER_LABELS = { "bottom-left": "Bottom left", "bottom-right": "Bottom right", "top-left": "Top left", "top-right": "Top right" };
   var SWITCHES = [SPEED_FIXES, MINIMAP];
   var BODY = `<p ${NOTE_ATTRIBUTE}></p>` + switchRow(CLASS_PREFIX5, { id: SPEED_FIXES, label: "Speed fixes", hint: "Very large puzzles open and check faster." }) + switchRow(CLASS_PREFIX5, { id: MINIMAP, label: "Minimap when zoomed in", hint: "Shows the whole board. Press it to move there." }) + choiceRow(CLASS_PREFIX5, MINIMAP_CORNER, "Corner", MINIMAP_CORNERS.map((corner) => [corner, CORNER_LABELS[corner]])) + rangeRow(CLASS_PREFIX5, { name: MINIMAP_SIZE, label: "Minimap size", hint: "It shrinks to fit a small window.", range: MINIMAP_SIZE_RANGE });
@@ -6505,7 +6513,7 @@ ${stack}`;
       const showDraft = (name) => {
         if (SWITCHES.includes(name)) field(name).checked = draft[name];
         else field(name).value = String(draft[name]);
-        if (name === MINIMAP) MINIMAP_ROWS.forEach((row) => field(row).closest(`.${CLASS_PREFIX5}option`).classList.toggle(ROW_HIDDEN, !draft[MINIMAP]));
+        if (name === MINIMAP) MINIMAP_ROWS.forEach((row) => field(row).closest(`.${CLASS_PREFIX5}option`).classList.toggle(hiddenRowClass(CLASS_PREFIX5), !draft[MINIMAP]));
         if (name === MINIMAP_SIZE) body.querySelector(`output[data-readout="${name}"]`).textContent = sizeText(draft[name]);
       };
       body.innerHTML = BODY;
@@ -6880,30 +6888,13 @@ ${stack}`;
         lp.updateTransform();
       };
       centre(event);
-      const finish = () => {
-        stop();
-        window.removeEventListener("keydown", escape, CAPTURE);
-        window.removeEventListener("blur", finish);
-      };
-      const escape = feature.bind((key) => {
-        if (key.key !== "Escape") return;
-        key.preventDefault();
-        key.stopPropagation();
-        finish();
-      });
-      const stop = trackPointer(window, {
+      trackDrag(window, {
         move: feature.bind((at) => {
-          if (!(at.buttons & PRIMARY_HELD)) return finish();
           at.stopPropagation();
           centre(at);
         }),
-        end: feature.bind((at) => {
-          at.stopPropagation();
-          finish();
-        })
+        end: feature.bind((_released, at) => at?.stopPropagation())
       });
-      window.addEventListener("keydown", escape, CAPTURE);
-      window.addEventListener("blur", finish);
     }
     let started = false;
     function start() {
@@ -10026,18 +10017,18 @@ ${editor} .${prefix}divider { margin-left: 0; }
   var CELL = `${CLASS_PREFIX6}cell`;
   var missingNote = (missing, fromPreset) => missing.length ? `<div class="${NOTE}">${missingColorsText(missing, fromPreset)}</div>` : "";
   var EDITOR2 = `#${DIALOG_ID5}`;
-  var ROW_HIDDEN2 = `${CLASS_PREFIX6}row-hidden`;
+  var ROW_HIDDEN = hiddenRowClass(CLASS_PREFIX6);
   var boxTicked = (state, path) => Boolean(path.split(".").reduce((at, key) => at?.[key], state));
   var ROWS_UNDER_A_BOX = SETTING_NAMES.filter((name) => SETTINGS[name].dialog.under);
   function syncHiddenRows(box, draft) {
     for (const name of ROWS_UNDER_A_BOX) {
-      box.querySelector(`[data-row="${name}"]`)?.classList.toggle(ROW_HIDDEN2, !boxTicked(draft, SETTINGS[name].dialog.under));
+      box.querySelector(`[data-row="${name}"]`)?.classList.toggle(ROW_HIDDEN, !boxTicked(draft, SETTINGS[name].dialog.under));
     }
   }
   var DIALOG_CSS4 = [
     // The first column is as wide as the marks table; the pen colors fill it and never set it.
     twoColumnCss({ editor: EDITOR2, prefix: CLASS_PREFIX6, columns: "max-content 1fr" }),
-    `${EDITOR2} .${ROW_HIDDEN2} { visibility: hidden; }`,
+    hiddenRowRule(EDITOR2, CLASS_PREFIX6),
     `${EDITOR2} .${NOTE} { margin: 6px 0; max-width: 20em; }`,
     // In the first column the note wraps to the column set by the marks table; it never sets it.
     `${EDITOR2} .${CELL} .${NOTE} { width: 0; min-width: 100%; max-width: none; }`,
@@ -10070,7 +10061,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
     const sliderRow2 = (key) => {
       const { range, dialog: { label, under } } = SETTINGS[key];
       const value = state[key];
-      return `<div data-row="${key}" class="${SLIDER_COLUMNS}${under && !boxTicked(state, under) ? ` ${ROW_HIDDEN2}` : ""}"><label for="${CLASS_PREFIX6}setting-${key}" ${under ? ` class="${CLASS_PREFIX6}under"` : ""}>${label}</label><input type="range" data-setting="${key}" min="${range.min}" max="${range.max}" step="${range.step}" value="${value}" id="${CLASS_PREFIX6}setting-${key}" class="${CLASS_PREFIX6}range"><output data-readout="${key}">${value}</output></div>`;
+      return `<div data-row="${key}" class="${SLIDER_COLUMNS}${under && !boxTicked(state, under) ? ` ${ROW_HIDDEN}` : ""}"><label for="${CLASS_PREFIX6}setting-${key}" ${under ? ` class="${CLASS_PREFIX6}under"` : ""}>${label}</label><input type="range" data-setting="${key}" min="${range.min}" max="${range.max}" step="${range.step}" value="${value}" id="${CLASS_PREFIX6}setting-${key}" class="${CLASS_PREFIX6}range"><output data-readout="${key}">${value}</output></div>`;
     };
     const rowsUnder = (path) => SETTING_NAMES.filter((name) => SETTINGS[name].dialog.under === path).map(sliderRow2).join("");
     const labelled = (path, checked, text, { under = false, title = "" } = {}) => `<label${under ? ` class="${CLASS_PREFIX6}under"` : ""}${title ? ` title="${title}"` : ""}><input type="checkbox" class="${SWITCH_CLASS}" data-box="${path}"${checked ? " checked" : ""}>${text}</label>`;

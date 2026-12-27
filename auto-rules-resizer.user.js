@@ -1759,6 +1759,27 @@ ${stack}`;
     PRESS_END_EVENTS.forEach((type) => target.addEventListener(type, finish, CAPTURE));
     return stop;
   }
+  function trackDrag(win, { move, end }) {
+    const finish = (released, event) => {
+      stop();
+      win.removeEventListener("keydown", escape, CAPTURE);
+      win.removeEventListener("blur", lost);
+      end(released, event);
+    };
+    const escape = (event) => {
+      if (event.key !== "Escape") return;
+      event.preventDefault();
+      event.stopPropagation();
+      finish(false);
+    };
+    const lost = () => finish(false);
+    const stop = trackPointer(win, {
+      move: (event) => event.buttons & PRIMARY_HELD ? move(event) : finish(false),
+      end: (event) => finish(event.type === "pointerup", event)
+    });
+    win.addEventListener("keydown", escape, CAPTURE);
+    win.addEventListener("blur", lost);
+  }
 
   // lib/slider-row.js
   var SLIDER_TRACK_REM = 0.8;
@@ -1801,24 +1822,8 @@ ${stack}`;
       let y = e.clientY;
       let inDeadZone = true;
       let moved = false;
-      const finish = (committed) => {
-        dragging = false;
-        stop();
-        win.removeEventListener("keydown", escape, CAPTURE);
-        win.removeEventListener("blur", lost);
-        onActive(false);
-        onEnd(committed);
-      };
-      const escape = (k) => {
-        if (k.key !== "Escape") return;
-        k.preventDefault();
-        k.stopPropagation();
-        finish(false);
-      };
-      const lost = () => finish(false);
-      const stop = trackPointer(win, {
+      trackDrag(win, {
         move: (m) => {
-          if (!(m.buttons & PRIMARY_HELD)) return finish(false);
           const dx = m.clientX - x;
           x = m.clientX;
           if (Math.abs(m.clientY - e.clientY) >= VERTICAL_DEAD_PX) inDeadZone = false;
@@ -1829,10 +1834,12 @@ ${stack}`;
             onMove(dx, dy);
           }
         },
-        end: (up) => finish(moved && up.type === "pointerup")
+        end: (released) => {
+          dragging = false;
+          onActive(false);
+          onEnd(moved && released);
+        }
       });
-      win.addEventListener("keydown", escape, CAPTURE);
-      win.addEventListener("blur", lost);
       onActive(true);
     });
   }
