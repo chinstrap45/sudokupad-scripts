@@ -15,7 +15,8 @@ const NOTCH = 100
 const REST_MS = 60
 const CTRL = 2
 
-// Empty cells with nothing over them, spread over the board; run in the page.
+// Empty cells with nothing over them, spread over the board; run in the page. What lies over a cell is asked only of the cells tried: asking it of all 5,000 froze the page for 2.4 s.
+/** @param {number} count */
 export function emptyCells (count) {
   const board = document.querySelector('#board').getBoundingClientRect()
   const covered = (x, y) => document.elementFromPoint(x, y)?.closest('.dialog, .controls, #controls, button, #large-puzzle-tools-minimap') !== null
@@ -23,9 +24,17 @@ export function emptyCells (count) {
   const points = Framework.app.puzzle.cells.filter((cell) => cell.elem && !cell.given && cell.value === undefined).map((cell) => {
     const { x, y, width, height } = cell.elem.getBoundingClientRect()
     return { x: x + width / 2, y: y + height / 2, size: width }
-  }).filter(({ x, y }) => x > Math.max(margin, board.x) && x < Math.min(window.innerWidth - margin, board.right) && y > margin && y < window.innerHeight - margin && !covered(x, y))
+  }).filter(({ x, y }) => x > Math.max(margin, board.x) && x < Math.min(window.innerWidth - margin, board.right) && y > margin && y < window.innerHeight - margin)
+  const tried = new Set()
+  const found = []
   // Steps of the golden ratio: neighbours in the list are far apart on the board.
-  return [...new Set(Array.from({ length: Math.min(count, points.length) }, (_, i) => points[Math.floor((i * 0.618034 % 1) * points.length)]))]
+  for (let i = 0; i < 2 * points.length && found.length < count; i++) {
+    const point = points[Math.floor((i * 0.618034 % 1) * points.length)]
+    if (tried.has(point)) continue
+    tried.add(point)
+    if (!covered(point.x, point.y)) found.push(point)
+  }
+  return found
 }
 
 /** @param {Tab} tab @param {string} type the event the page gets @param {() => Promise<unknown>} act */

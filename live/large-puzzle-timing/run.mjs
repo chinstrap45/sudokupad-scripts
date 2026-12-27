@@ -1,5 +1,5 @@
 // `node live/large-puzzle-timing/run.mjs --screen-is-free` times SudokuPad on a very large puzzle with four sets of this checkout's scripts, in a visible Chrome on Windows, and
-// prints a Markdown table. When to run it and how to read it: docs/agents/large-puzzle-timing.md. A measurement tool, not a check: `npm test` runs only its pure parts.
+// prints a Markdown table and what does not pass. When to run it and how to read it: docs/agents/large-puzzle-timing.md. A measurement tool, not a check: `npm test` runs only its pure parts.
 import { execFileSync, spawn } from 'node:child_process'
 import { appendFileSync, copyFileSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { homedir, tmpdir } from 'node:os'
