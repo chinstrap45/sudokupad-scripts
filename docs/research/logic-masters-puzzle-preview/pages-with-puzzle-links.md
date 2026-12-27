@@ -1,6 +1,6 @@
 # Which portal pages hold many puzzle links
 
-Puzzle Preview looks up every puzzle link (`Raetsel/zeigen.php?id=…`) on a page: those near the screen first, then the rest
+Puzzle Preview looks up every puzzle link with text (`Raetsel/zeigen.php?id=…`) on a page: those near the screen first, then the rest
 in page order. A page that holds hundreds of puzzle links means hundreds of fetches against a site that answers 503 after a
 few dozen requests in a minute or two. This note records which portal pages are like that, for the script's `@exclude` list
 (#1354).

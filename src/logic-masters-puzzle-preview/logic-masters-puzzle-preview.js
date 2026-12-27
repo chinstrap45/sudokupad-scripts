@@ -110,7 +110,7 @@ async function showPreview (link, preview, turn) {
   }
 }
 
-// Every link is looked up, those on or near the screen first, then the rest in page order.
+// Every puzzle link with text is looked up, those on or near the screen first, then the rest in page order.
 const CLICKED_RANK = -1 // below every link's rank
 const seen = new WeakSet()
 let linksSeen = 0
@@ -134,7 +134,7 @@ function watch (root) {
   for (const link of links) {
     if (seen.has(link)) continue
     seen.add(link)
-    if (!isPuzzleLink(link)) continue
+    if (!isPuzzleLink(link) || !link.textContent.trim()) continue // a link with no text is a picture, as the front page's archway
     const preview = insertPreview(link)
     if (!preview) continue
     showPreview(link, preview, { rank: linksSeen++, clicked: false, near: () => isNearScreen(link) })
