@@ -42,13 +42,13 @@ export async function listDrawn (p, current) {
 /** @param {Page} p */
 export async function closeList (p) {
   await p.locator('.dialog-options button', { hasText: 'Close' }).click()
-  await p.locator('.dialog').waitFor({ state: 'detached' })
+  await p.locator('.dialog').first().waitFor({ state: 'hidden' })
 }
 // A picture of the list opens its puzzle.
 /** @param {Page} p @param {number} index @param {string} id */
 export async function pickFromList (p, index, id) {
   await p.locator(`#puzzle${index} img`).click()
-  await p.locator('.dialog').waitFor({ state: 'detached' })
+  await p.locator('.dialog').first().waitFor({ state: 'hidden' })
   await puzzleOpened(p, id)
 }
 // With the list closed: the link its picture has.

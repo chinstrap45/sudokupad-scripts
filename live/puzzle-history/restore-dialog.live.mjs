@@ -308,6 +308,8 @@ describe('Puzzle History: the restore dialog', { concurrency: 3 }, () => {
     await p.locator(DIALOG).waitFor()
     const before = await siteData(p)
     await p.evaluate(() => {
+      // SudokuPad's own late save of its settings would fail too.
+      Framework.setData = () => {}
       let filler = ''
       for (let size = 2 ** 22; size >= 1; size /= 2) {
         try {
