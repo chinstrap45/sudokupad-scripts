@@ -1235,8 +1235,6 @@ test('watchFontHold: a second press while one is held stacks no second repeat', 
   assert.equal(log.ends, 1)
 })
 
-// A `:has()` over the pointer's place made every new mark on a big board work out the page's styles again.
-
 test('watchHover: onLeaveBar runs when the pointer is over anything but the font bar, and when it leaves the window (#2044)', () => {
   const listeners = {}
   const doc = { body: { classList: { toggle: () => {} } }, addEventListener: (type, fn) => { listeners[type] = fn } }

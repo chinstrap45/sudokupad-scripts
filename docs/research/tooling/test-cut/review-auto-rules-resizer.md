@@ -113,7 +113,7 @@ A name in front of a colon is the test file: `unit` is `test/auto-rules-resizer.
 | B828 | The large A makes rules scroll in place of widening the pane | unit, live | live: the large A widens the pane when the bigger font would scroll, and the small A back to the fit narro... | live: the large A widens the pane when the bigger font would scroll, and the small A back to the fit narro... |
 | B602a | Rules that fit get the widest pane anyway | unit, live | live: ur wider by 120 px with 0 px of drift, spare room below | live: keeps the column inside the window, and the button's arrow opens the menu |
 | B602b | The text shrinks before the pane widens | unit, live | live: ur wider by 120 px with 0 px of drift, no spare room below | live: ur wider by 120 px with 3 px of drift, no spare room below |
-| B602c | Long rules shrink to 50% of the size | unit, live | live: 1920 x 1080, rules that scroll: a gap of 1 px or more, the bar clear of the title ribbon, and the dr... | live: 1000 x 600, rules that scroll: a gap of 1 px or more, the bar clear of the title ribbon, and the dra... |
+| B602c | Long rules shrink to 50% of the size | unit, live | live: 1920 x 1080, rules that scroll: a gap of 1 px or more, the bar clear of the title ribbon, and the dr... | live: rules that scroll: a gap of 1 px or more, the bar clear of the title ribbon, and the dra... |
 | B602d | Short rules grow to 200% of the size | unit, live | live: on short rules the large A grays once the font is at 150%, and a press on it leaves the page as it w... | live: on short rules the large A grays once the font is at 150%, and a press on it leaves the page as it w... |
 | B625a | After a resize the whole controls column is shrunk | live | live: keep the line at the top at the top after a resize | live: keeps the column inside the window, and the button's arrow opens the menu |
 | B625b | The pane does not use the free height of the page | live | live: ur wider by 120 px with 0 px of drift, no spare room below | live: ur wider by 120 px with 3 px of drift, no spare room below |
@@ -124,7 +124,7 @@ A name in front of a colon is the test file: `unit` is `test/auto-rules-resizer.
 | B542c | Rules that change after opening are not fitted again | live | live: refits when the rules change with no resize, as a support link or emoji images do | live: refits when the rules change with no resize, as a support link or emoji images do |
 | B542d | A resize or an A press loses your place in long rules | live | live: keep the line at the top at the top after a resize | live: keep the line at the top at the top after a resize |
 | B542e | Line spacing is not the promised one | live | live: widen the pane just enough to stop scrolling at SudokuPad's font size, short of the right edge | live: widen the pane just enough to stop scrolling at SudokuPad's font size, short of the right edge |
-| B1394 | A scrolled line passes under the A buttons | unit, live | live: 1366 x 768, rules that scroll: a gap of 1 px or more, the bar clear of the title ribbon, and the dra... | live: 1000 x 600, rules that scroll: a gap of 1 px or more, the bar clear of the title ribbon, and the dra... |
+| B1394 | A scrolled line passes under the A buttons | unit, live | live: 1366 x 768, rules that scroll: a gap of 1 px or more, the bar clear of the title ribbon, and the dra... | live: rules that scroll: a gap of 1 px or more, the bar clear of the title ribbon, and the dra... |
 | B1394b | The A buttons cover the first line of rules | live | live: the font bar overlaps neither the title ribbon nor a line of the rules | live: the font bar overlaps neither the title ribbon nor a line of the rules |
 | B957 | Words are split with hyphens in a wide pane | live | live: no line of the rules ends in a split word | live: no line of the rules ends in a split word |
 | B1514 | The wrong A button is grayed at an end | live | live: on short rules the large A grays once the font is at 150%, and a press on it leaves the page as it w... | live: on short rules the large A grays once the font is at 150%, and a press on it leaves the page as it w... |
@@ -225,8 +225,8 @@ R3, R4, R8 and R9 were planted again with the listed tests out. The others were 
 | Id | The break | First red test | Red with the listed tests out |
 |---|---|---|---|
 | R1 | A press while the fit bails saves the press all the same | unit: stepSizing: a capped step saves what the fit applied; a fit that bails saves nothing and keeps the s... | not planted again |
-| R3 | The corners are 28 px squares over the text (#957) | live: 1366 x 768, rules that fit: a gap of 1 px or more, the bar clear of the title ribbon, and the drag c... | live: 1000 x 600, rules that fit: a gap of 1 px or more, the bar clear of the title ribbon, and the drag c... |
-| R4 | The corners are 28 px and the text makes no room for them | live: 1366 x 768, rules that fit: a gap of 1 px or more, the bar clear of the title ribbon, and the drag c... | live: 1000 x 600, rules that fit: a gap of 1 px or more, the bar clear of the title ribbon, and the drag c... |
+| R3 | The corners are 28 px squares over the text (#957) | live: 1366 x 768, rules that fit: a gap of 1 px or more, the bar clear of the title ribbon, and the drag c... | live: rules that fit: a gap of 1 px or more, the bar clear of the title ribbon, and the drag c... |
+| R4 | The corners are 28 px and the text makes no room for them | live: 1366 x 768, rules that fit: a gap of 1 px or more, the bar clear of the title ribbon, and the drag c... | live: rules that fit: a gap of 1 px or more, the bar clear of the title ribbon, and the drag c... |
 | R5 | The fit comes a moment after each SudokuPad layout | live: never shows SudokuPad's size once the script is in: the fit runs in the same task as the layout | not planted again |
 | R6 | The corners show with the mouse on the board | live: the drag corners show only while the pointer is over the rules pane | not planted again |
 | R7 | A corner never moves the pane up or down | unit: watchCornerDrag: follows move and release on the window, so a fast drag past the corner holds | not planted again |
@@ -253,7 +253,7 @@ Thought of and not planted, so nothing here says that they are caught:
 
 ## Not checked
 
-- Firefox, the Tampermonkey test and the fuzz.
+- The Tampermonkey test and the fuzz, and in Firefox all but the 18 new and changed live tests, which pass.
 - The live files for the settings footer, the keyboard and presses on a dialog.
 - S1, S2, S10 and S11 against the attack files, and P11 and P20 against the settings files.
 - The auditor's other proof bugs (P12, P13, P14, B2044a, B239a, B602a to d, B1394, R3, R4, S14, S15) with the list as it was applied.

@@ -37,6 +37,8 @@ const MAX_FONT_PX = SUDOKUPAD_FONT_PX * 1.5
 const EDGE_PX = 8
 // The script's own threshold below which a pane hyphenates automatically.
 const NARROW_PANE_PX = 360
+// The script's least pane width.
+const MIN_WIDTH_PX = 240
 const PORTRAIT = { width: 800, height: 1100 }
 const WARNING = /^auto-rules-resizer: /
 const REFUSED_BORDER = `rgb(${STATUS_ERROR_COLOR.slice(1).match(/../g).map((hex) => parseInt(hex, 16)).join(', ')})`
@@ -47,10 +49,10 @@ const browser = useBrowser()
  * @param {{ width: number, height: number }} viewport
  * @param {((p: import('../session.mjs').Page) => unknown) | null} [seed]
  * @param {string} [rules]
- * @param {{ expectedSkips?: RegExp[] }} [options]
+ * @param {{ expectedSkips?: RegExp[], permissions?: string[] }} [options]
  */
-async function rulesPage (viewport, seed, rules = RULES, { expectedSkips } = {}) {
-  const opened = await openWith(browser(), [], { contextOptions: { viewport }, expectedSkips })
+async function rulesPage (viewport, seed, rules = RULES, { expectedSkips, permissions } = {}) {
+  const opened = await openWith(browser(), [], { contextOptions: { viewport, permissions }, expectedSkips })
   await opened.p.evaluate((rules) => {
     Framework.app.showMetaInfoUI({ title: 'Arrows and dots', author: 'Tester', rules })
     Framework.app.resize()
@@ -257,7 +259,7 @@ it('a dl corner dragged far past the least width stops the pane there, its right
     const start = await stable(() => pane(p))
     await dragCorner(p, 'dl', 700, 0)
     const now = await stable(() => pane(p))
-    assert.equal(Math.abs(now.cssWidth - 240) <= 1, true, `the pane is ${now.cssWidth} css px wide, the least is 240`)
+    assert.equal(Math.abs(now.cssWidth - MIN_WIDTH_PX) <= 1, true, `the pane is ${now.cssWidth} css px wide, the least is ${MIN_WIDTH_PX}`)
     assert.equal(Math.abs(now.right - start.right) <= 1, true, `the pane's right edge ${start.right} -> ${now.right}`)
     assert.deepEqual(errors, [])
   } finally {
@@ -265,12 +267,11 @@ it('a dl corner dragged far past the least width stops the pane there, its right
   }
 })
 
-// The fuzz's seed 1198984770: the ur corner dragged 241 px down and the small A pressed 3 times. Each press shortens the fitted pane the shrink is taken from, until the
+// The fuzz's seed 1198984770: the ur corner dragged down and the small A pressed, on shorter rules than the seed's own, which start at the smallest text now, where a press changes nothing. Each press shortens the fitted pane the shrink is taken from, until the
 // pane's floor holds it taller than the shrink asks; the column kept the whole move and ended below the window's bottom, so the button's menu never opened.
 describe('a ur corner drag that shrinks a pane, then the small A, with Auto Color Cells\'s button in the column', { concurrency: false }, () => {
   const window = { width: 1200, height: 900 }
   it('keeps the column inside the window, and the button\'s arrow opens the menu', async () => {
-    // The seed's own rules start at the smallest text now, where a press changes nothing.
     const { context, p, errors } = await rulesPage(window, undefined, Array(3).fill(RULES).join(' '))
     try {
       await inject(p, [SCRIPT_FILE, 'auto-color-cells.user.js'])
@@ -912,10 +913,8 @@ describe('the max auto width and height', { concurrency: false }, () => {
   })
 
   it('Paste settings of one limit sets it at once and shows it, and leaves the other limit as saved, not as typed', async () => {
-    const { context, p, errors } = await openWith(browser(), [], { contextOptions: { viewport: LANDSCAPE, permissions: ['clipboard-read', 'clipboard-write'] } })
+    const { context, p, errors } = await rulesPage(LANDSCAPE, saved({ v: 0, data: 650 }, { v: 0, data: 300 }), WIDE_RULES, { permissions: ['clipboard-read', 'clipboard-write'] })
     try {
-      await p.evaluate((rules) => { Framework.app.showMetaInfoUI({ title: 'Arrows and dots', author: 'Tester', rules }); Framework.app.resize() }, WIDE_RULES)
-      await saved({ v: 0, data: 650 }, { v: 0, data: 300 })(p)
       await inject(p)
       assert.equal(await settle(async () => (await pane(p)).cssWidth, 650), 650, 'the saved width')
       await openScriptDialog(p, 'Auto Rules Resizer', MAX_WIDTH_INPUT)
