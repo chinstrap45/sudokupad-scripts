@@ -449,8 +449,10 @@ describe('watch.yml (#1026)', () => {
 
   it('every job checks out the same commit, the one a run by hand names or else the newest on dev when the run started, and then sets up through the action (#1531, #2268)', () => {
     assert.match(section(yml, 'on'), /^ {2}workflow_dispatch:\n {4}inputs:\n {6}ref:$/m)
+    assert.match(section(yml, 'env'), /^ {2}TESTED_COMMIT: \$\{\{ inputs\.ref \|\| github\.sha \}\}$/m)
+    assert.match(yml, /^run-name: .*inputs\.ref/m)
     for (const { name } of all) {
-      assert.match(inJob(name, 'actions/checkout@'), /ref: \$\{\{ inputs\.ref \|\| github\.sha \}\}$/m)
+      assert.match(inJob(name, 'actions/checkout@'), /ref: \$\{\{ env\.TESTED_COMMIT \}\}$/m)
       const list = steps(job(name))
       assert.ok(list.findIndex((s) => s.includes('actions/checkout@')) < list.findIndex((s) => s.includes(SETUP_ACTION)))
     }

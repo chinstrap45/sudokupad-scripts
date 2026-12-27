@@ -1,4 +1,6 @@
 name: Watch SudokuPad
+# A run by hand on a named commit says which: GitHub shows it under the newest commit of the branch it was started on. Empty is GitHub's own name for the run.
+run-name: ${{ inputs.ref && format('Watch SudokuPad on {0}', inputs.ref) || '' }}
 
 # The full live suite on dev, every night: a fresh recording on each machine, both browsers and one more run of a file with a failed check (live/README.md § The daily watch).
 
@@ -21,6 +23,10 @@ concurrency:
   group: watch-sudokupad
   cancel-in-progress: false
 
+# A night's sha is the newest on dev, the default branch, where work lands: a regression shows before it is promoted to main. A sha, so every job tests the same commit.
+env:
+  TESTED_COMMIT: ${{ inputs.ref || github.sha }}
+
 jobs:
   # Every live file of each browser, each in exactly one part. Firefox takes twice as long as Chromium, so it gets twice the parts (live/README.md § The daily watch).
   live:
@@ -40,10 +46,9 @@ jobs:
     env:
       LIVE_BROWSER: ${{ matrix.browser }}
     steps:
-      # A night's sha is the newest on dev, the default branch, where work lands: a regression shows before it is promoted to main. A sha, so every job tests the same commit.
       - uses: actions/checkout@v6
         with:
-          ref: ${{ inputs.ref || github.sha }}
+          ref: ${{ env.TESTED_COMMIT }}
       # Firefox replays a recording Chromium makes, hence both installs.
       - uses: ./.github/actions/setup-repo
         with:
@@ -76,7 +81,7 @@ jobs:
     steps:
       - uses: actions/checkout@v6
         with:
-          ref: ${{ inputs.ref || github.sha }}
+          ref: ${{ env.TESTED_COMMIT }}
       - uses: ./.github/actions/setup-repo
         with:
           playwright: true
@@ -110,7 +115,7 @@ jobs:
     steps:
       - uses: actions/checkout@v6
         with:
-          ref: ${{ inputs.ref || github.sha }}
+          ref: ${{ env.TESTED_COMMIT }}
       - uses: ./.github/actions/setup-repo
       - uses: actions/download-artifact@v4
         with:
