@@ -7,6 +7,8 @@ export const EDGE_PX = 8
 export const BORDER_PX = 1
 // A drawing past the grid by less than this share of a cell is the grid's own edge: a grid line's stroke reaches half its width outside it.
 const EDGE_SLACK = 0.1
+// The px two edges may differ by and be at the same place.
+const SAME = 0.5
 
 /**
  * @typedef {{ x: number, y: number, width: number, height: number }} Frame
@@ -124,18 +126,16 @@ export function boxOf (geometry, area) {
   return { left: x0, top: y0, width: x1 - x0, height: y1 - y0 }
 }
 
-// The part of `area` the page's controls column leaves for the board: the column sits at one side of the window (SudokuPad lays the board and `#controls` side by side, and
-// the column is drawn over the board once it is zoomed), so the room stops at its edge; no column (null, or an empty box) leaves the whole area.
+// The part of `area` the page's controls column leaves for the board. SudokuPad draws the column over the board once it is zoomed: beside it at the right, or below it when the window is tall; null is no column.
 /**
  * @param {Area} area
  * @param {Area | null} controls
  * @returns {Area}
  */
 export function roomOf (area, controls) {
-  if (!controls || controls.right <= controls.left || controls.bottom <= controls.top) return area
-  const middle = (area.left + area.right) / 2
-  if (controls.left >= middle) return { ...area, right: Math.max(area.left, Math.min(area.right, controls.left)) }
-  if (controls.right <= middle) return { ...area, left: Math.min(area.right, Math.max(area.left, controls.right)) }
+  if (!controls) return area
+  if (controls.left >= (area.left + area.right) / 2) return { ...area, right: controls.left }
+  if (controls.top >= (area.top + area.bottom) / 2) return { ...area, bottom: controls.top }
   return area
 }
 
@@ -147,18 +147,16 @@ export function roomOf (area, controls) {
  * @returns {Area}
  */
 export function coveredBy (room, rect) {
-  const reach = (/** @type {number} */ value) => Math.max(0, value)
   const [atLeft, atTop] = [rect.left + rect.right < room.left + room.right, rect.top + rect.bottom < room.top + room.bottom]
   return {
-    left: atLeft ? reach(rect.right - room.left) : 0,
-    right: atLeft ? 0 : reach(room.right - rect.left),
-    top: atTop ? reach(rect.bottom - room.top) : 0,
-    bottom: atTop ? 0 : reach(room.bottom - rect.top)
+    left: atLeft ? Math.max(0, rect.right - room.left) : 0,
+    right: atLeft ? 0 : Math.max(0, room.right - rect.left),
+    top: atTop ? Math.max(0, rect.bottom - room.top) : 0,
+    bottom: atTop ? 0 : Math.max(0, room.bottom - rect.top)
   }
 }
 
-// The shift of the board along one axis that is nearest `want` and shows no empty space past the board's edges `[low, high]` in the room `[start, end]`, bar `past` at each end;
-// a board no longer than the room is centred.
+// The shift of the board along one axis that is nearest `want` and shows no empty space past the board's edges `[low, high]` in the room `[start, end]`, bar `past` at each end.
 /**
  * @param {number} want
  * @param {number[]} board
@@ -171,26 +169,31 @@ function keepInRoom (want, [low, high], [start, end], [pastStart, pastEnd]) {
 }
 
 // The pan that puts the map point (mx, my) at the centre of `room`. A pan is the board's position read the other way round: dragging the board
-// right by d takes `panPos` down by d (docs/research/large-puzzle-ui-right-drag.md). With `past`, the board (the map's frame) stays in `room` on each axis it is larger than,
-// past it by `past` at the map's own corner, and is centred on each axis it is smaller than (#2214).
+// right by d takes `panPos` down by d (docs/research/large-puzzle-ui-right-drag.md). The board stays in `room` on each axis it is larger than, past it by `past` only where the map covers the board's corner (#2214), and is centred on each axis it is smaller than.
 /**
  * @param {Geometry} geometry
  * @param {Area} room
  * @param {number[]} pan
  * @param {number} mx
  * @param {number} my
- * @param {Area} [past]
+ * @param {Area} past
  */
 export function panToCentre (geometry, room, pan, mx, my, past) {
   const [sx, sy] = mapToScreen(geometry, mx, my)
-  let shift = [(room.left + room.right) / 2 - sx, (room.top + room.bottom) / 2 - sy]
-  if (past) {
-    const [left, top] = mapToScreen(geometry, 0, 0)
-    const [right, bottom] = mapToScreen(geometry, geometry.size.width, geometry.size.height)
-    shift = [
-      keepInRoom(shift[0], [left, right], [room.left, room.right], [past.left, past.right]),
-      keepInRoom(shift[1], [top, bottom], [room.top, room.bottom], [past.top, past.bottom])
-    ]
-  }
-  return [pan[0] - shift[0], pan[1] - shift[1]]
+  const want = [(room.left + room.right) / 2 - sx, (room.top + room.bottom) / 2 - sy]
+  const [left, top] = mapToScreen(geometry, 0, 0)
+  const [right, bottom] = mapToScreen(geometry, geometry.size.width, geometry.size.height)
+  /** @param {Area} allowed */
+  const shiftWith = (allowed) => [
+    keepInRoom(want[0], [left, right], [room.left, room.right], [allowed.left, allowed.right]),
+    keepInRoom(want[1], [top, bottom], [room.top, room.bottom], [allowed.top, allowed.bottom])
+  ]
+  const shift = shiftWith({ left: 0, top: 0, right: 0, bottom: 0 })
+  // The board goes past the room only where the map covers its corner: when the board's corner on the map's side lies under the map.
+  const [corner0, corner1] = [(past.left ? left : right) + shift[0], (past.top ? top : bottom) + shift[1]]
+  const underX = past.left ? corner0 <= room.left + past.left && corner0 >= room.left - SAME : corner0 >= room.right - past.right && corner0 <= room.right + SAME
+  const underY = past.top ? corner1 <= room.top + past.top && corner1 >= room.top - SAME : corner1 >= room.bottom - past.bottom && corner1 <= room.bottom + SAME
+  const covered = (past.left || past.right || past.top || past.bottom) && (underX || !(past.left || past.right)) && (underY || !(past.top || past.bottom))
+  const final = covered ? shiftWith(past) : shift
+  return [pan[0] - final[0], pan[1] - final[1]]
 }

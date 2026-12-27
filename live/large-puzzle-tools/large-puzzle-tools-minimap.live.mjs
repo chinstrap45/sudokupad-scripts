@@ -65,10 +65,7 @@ const gridRect = (p) => p.evaluate(() => {
 })
 const windowArea = (p) => p.evaluate(() => ({ left: 0, top: document.querySelector('.topbar').getBoundingClientRect().bottom, right: window.innerWidth, bottom: window.innerHeight }))
 // What the board has to show in: the window below the top bar, to the controls column's left edge, where the column is drawn over the board.
-const roomArea = (p) => p.evaluate(() => {
-  const controls = document.querySelector('#controls').getBoundingClientRect()
-  return { left: 0, top: document.querySelector('.topbar').getBoundingClientRect().bottom, right: Math.min(window.innerWidth, controls.left), bottom: window.innerHeight }
-})
+const roomArea = async (p) => ({ ...await windowArea(p), right: await p.evaluate(() => Math.min(window.innerWidth, document.querySelector('#controls').getBoundingClientRect().left)) })
 const rectOf = (p, selector) => p.locator(selector).evaluate((element) => {
   const { left, top, right, bottom, width, height } = element.getBoundingClientRect()
   return { left, top, right, bottom, width, height }
@@ -225,16 +222,16 @@ describe('pressing the map', { concurrency: false }, () => {
   it('a press near a corner or a side leaves no empty space past the board there, but the map\'s own corner', async () => {
     const room = await roomArea(p)
     const map = await rectOf(p, MAP)
-    // The default corner is bottom left: the board may go past the room by what the map covers there.
+    // The default corner is bottom left: only the board's bottom left corner may go past the room, by what the map covers there.
     const past = { left: map.right - room.left, bottom: room.bottom - map.top }
     const edges = async () => {
       const grid = await gridRect(p)
       return { left: grid.left - room.left, top: grid.top - room.top, right: room.right - grid.right, bottom: room.bottom - grid.bottom }
     }
     const cases = [
-      [0, 0, { left: past.left, top: 0 }], [0.5, 0, { top: 0 }], [1, 0, { right: 0, top: 0 }],
-      [0, 0.5, { left: past.left }], [1, 0.5, { right: 0 }],
-      [0, 1, { left: past.left, bottom: past.bottom }], [0.5, 1, { bottom: past.bottom }], [1, 1, { right: 0, bottom: past.bottom }]
+      [0, 0, { left: 0, top: 0 }], [0.5, 0, { top: 0 }], [1, 0, { right: 0, top: 0 }],
+      [0, 0.5, { left: 0 }], [1, 0.5, { right: 0 }],
+      [0, 1, { left: past.left, bottom: past.bottom }], [0.5, 1, { bottom: 0 }], [1, 1, { right: 0, bottom: 0 }]
     ]
     for (const [x, y, want] of cases) {
       await pressAt(x, y)
@@ -808,9 +805,12 @@ for (const corner of ['bottom-left', 'bottom-right', 'top-left', 'top-right']) {
         await p.mouse.down()
         await p.mouse.up()
         const clear = await settle(async () => {
-          const grid = await gridRect(p)
-          // The grid's corner cell is where the grid's corner is; it is clear when that corner is in the room and outside the map.
-          const [cx, cy] = [x < 0.5 ? grid.left + 4 : grid.right - 4, y < 0.5 ? grid.top + 4 : grid.bottom - 4]
+          // The centre of the grid's corner cell is in the room and outside the map.
+          const [cx, cy] = await p.evaluate(([right, bottom]) => {
+            const { puzzle, grid } = Framework.app
+            const cell = grid.getCell(bottom ? puzzle.rows - 1 : 0, right ? puzzle.cols - 1 : 0).elem.getBoundingClientRect()
+            return [(cell.left + cell.right) / 2, (cell.top + cell.bottom) / 2]
+          }, [x, y])
           const inRoom = cx >= room.left && cx <= room.right && cy >= room.top && cy <= room.bottom
           const underMap = cx >= map.left && cx <= map.right && cy >= map.top && cy <= map.bottom
           return inRoom && !underMap

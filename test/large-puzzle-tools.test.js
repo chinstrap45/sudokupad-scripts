@@ -299,6 +299,9 @@ test('a settings dialog listener whose own code throws turns only the settings o
 const GRID = { rows: 9, cols: 9, cell: 64 }
 const GEOMETRY = { svgRect: { left: 100, top: 50, right: 1252, bottom: 1202 }, viewBox: { x: 0, y: 0, width: 576, height: 576 }, frame: gridFrame(GRID), size: { width: 200, height: 200 } }
 
+const ROOM = { left: 0, top: 40, right: 700, bottom: 500 }
+const NO_PAST = { left: 0, top: 0, right: 0, bottom: 0 }
+
 test('screenToMap and mapToScreen are each other\'s inverse, and the grid\'s corners are the map\'s', () => {
   assert.deepEqual(screenToMap(GEOMETRY, 100, 50), [0, 0])
   assert.deepEqual(screenToMap(GEOMETRY, 1252, 1202), [200, 200])
@@ -322,12 +325,10 @@ test('a box over a frame past the grid counts the frame\'s units', () => {
 
 test('panToCentre gives the pan that puts the pressed spot at the centre of the window', () => {
   const area = { left: 0, top: 40, right: 700, bottom: 500 }
-  const pan = panToCentre(GEOMETRY, area, [10, -5], 100, 100)
+  const pan = panToCentre(GEOMETRY, area, [10, -5], 100, 100, NO_PAST)
   assert.deepEqual(pan, [10 + 676 - 350, -5 + 626 - 270])
 })
 
-const ROOM = { left: 0, top: 40, right: 700, bottom: 500 }
-const NO_PAST = { left: 0, top: 0, right: 0, bottom: 0 }
 const limited = (mx, my, past = NO_PAST) => panToCentre(GEOMETRY, ROOM, [0, 0], mx, my, past)
 
 test('panToCentre with a limit stops the board at the room\'s edge at each corner and side of the map', () => {
@@ -350,11 +351,6 @@ test('panToCentre with a limit keeps what is drawn past the grid at the edge: th
   assert.equal(panToCentre(GEOMETRY, ROOM, [0, 0], 0, 90, NO_PAST)[0], 100)
 })
 
-test('panToCentre with a limit centres a spot that does not reach an edge, as it did with none', () => {
-  const free = panToCentre(GEOMETRY, ROOM, [10, -5], 100, 100)
-  assert.deepEqual(panToCentre(GEOMETRY, ROOM, [10, -5], 100, 100, NO_PAST), free)
-})
-
 test('panToCentre with a limit centres a board smaller than the room on that axis and does not move it for a press', () => {
   const geometry = { ...GEOMETRY, svgRect: { left: 100, top: 50, right: 400, bottom: 1202 } }
   const [pan] = panToCentre(geometry, ROOM, [0, 0], 0, 100, NO_PAST)
@@ -362,17 +358,21 @@ test('panToCentre with a limit centres a board smaller than the room on that axi
   assert.equal(panToCentre(geometry, ROOM, [0, 0], 200, 100, NO_PAST)[0], pan)
 })
 
-test('panToCentre with a limit lets the board go past the edge by what the map covers', () => {
-  const past = { left: 0, top: 0, right: 120, bottom: 90 }
-  const [px, py] = panToCentre(GEOMETRY, ROOM, [0, 0], 200, 200, past)
-  assert.deepEqual([px, py], [1152 - 700 + 100 + 120, 1202 - 500 + 90])
+test('panToCentre lets the board go past the room only where the map covers the board\'s corner', () => {
+  const bottomRight = { left: 0, top: 0, right: 120, bottom: 90 }
+  const topLeft = { left: 120, top: 90, right: 0, bottom: 0 }
+  assert.deepEqual(limited(200, 200, bottomRight), [552 + 120, 702 + 90], 'the corner under the map is brought out from under it')
+  assert.deepEqual(limited(200, 100, bottomRight), [552, 356], 'a press at the side away from the corner leaves no strip')
+  assert.deepEqual(limited(100, 200, bottomRight), [326, 702], 'nor one at the bottom')
+  assert.deepEqual(limited(0, 0, topLeft), [100 - 120, 10 - 90], 'the top left, with the map there')
+  assert.deepEqual(limited(0, 100, topLeft), [100, 356], 'the left side, away from the map')
+  assert.deepEqual(limited(100, 0, topLeft), [326, 10], 'the top side, away from the map')
 })
 
-test('roomOf leaves out the controls column at the right or the left, and nothing for none', () => {
+test('roomOf leaves out the controls column at the right or below, and nothing for none', () => {
   assert.deepEqual(roomOf(ROOM, null), ROOM)
-  assert.deepEqual(roomOf(ROOM, { left: 0, top: 0, right: 0, bottom: 0 }), ROOM)
   assert.deepEqual(roomOf(ROOM, { left: 422, top: 157, right: 592, bottom: 466 }), { ...ROOM, right: 422 })
-  assert.deepEqual(roomOf(ROOM, { left: 10, top: 157, right: 120, bottom: 466 }), { ...ROOM, left: 120 })
+  assert.deepEqual(roomOf(ROOM, { left: 20, top: 380, right: 600, bottom: 500 }), { ...ROOM, bottom: 380 })
 })
 
 test('coveredBy is how far the map reaches into the room from the side it sits at', () => {

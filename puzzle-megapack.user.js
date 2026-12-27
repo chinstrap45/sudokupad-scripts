@@ -6339,6 +6339,7 @@ ${stack}`;
   var EDGE_PX2 = 8;
   var BORDER_PX = 1;
   var EDGE_SLACK = 0.1;
+  var SAME = 0.5;
   var gridFrame = ({ rows, cols, cell }) => ({ x: 0, y: 0, width: cols * cell, height: rows * cell });
   function reachPastGrid(bounds, { rows, cols, cell }) {
     const past = [-bounds.x, -bounds.y, bounds.x + bounds.width - cols * cell, bounds.y + bounds.height - rows * cell];
@@ -6384,20 +6385,18 @@ ${stack}`;
     return { left: x0, top: y0, width: x1 - x0, height: y1 - y0 };
   }
   function roomOf(area, controls) {
-    if (!controls || controls.right <= controls.left || controls.bottom <= controls.top) return area;
-    const middle = (area.left + area.right) / 2;
-    if (controls.left >= middle) return { ...area, right: Math.max(area.left, Math.min(area.right, controls.left)) };
-    if (controls.right <= middle) return { ...area, left: Math.min(area.right, Math.max(area.left, controls.right)) };
+    if (!controls) return area;
+    if (controls.left >= (area.left + area.right) / 2) return { ...area, right: controls.left };
+    if (controls.top >= (area.top + area.bottom) / 2) return { ...area, bottom: controls.top };
     return area;
   }
   function coveredBy(room, rect) {
-    const reach = (value) => Math.max(0, value);
     const [atLeft, atTop] = [rect.left + rect.right < room.left + room.right, rect.top + rect.bottom < room.top + room.bottom];
     return {
-      left: atLeft ? reach(rect.right - room.left) : 0,
-      right: atLeft ? 0 : reach(room.right - rect.left),
-      top: atTop ? reach(rect.bottom - room.top) : 0,
-      bottom: atTop ? 0 : reach(room.bottom - rect.top)
+      left: atLeft ? Math.max(0, rect.right - room.left) : 0,
+      right: atLeft ? 0 : Math.max(0, room.right - rect.left),
+      top: atTop ? Math.max(0, rect.bottom - room.top) : 0,
+      bottom: atTop ? 0 : Math.max(0, room.bottom - rect.top)
     };
   }
   function keepInRoom(want, [low, high], [start, end], [pastStart, pastEnd]) {
@@ -6406,16 +6405,20 @@ ${stack}`;
   }
   function panToCentre(geometry, room, pan, mx, my, past) {
     const [sx, sy] = mapToScreen(geometry, mx, my);
-    let shift = [(room.left + room.right) / 2 - sx, (room.top + room.bottom) / 2 - sy];
-    if (past) {
-      const [left, top] = mapToScreen(geometry, 0, 0);
-      const [right, bottom] = mapToScreen(geometry, geometry.size.width, geometry.size.height);
-      shift = [
-        keepInRoom(shift[0], [left, right], [room.left, room.right], [past.left, past.right]),
-        keepInRoom(shift[1], [top, bottom], [room.top, room.bottom], [past.top, past.bottom])
-      ];
-    }
-    return [pan[0] - shift[0], pan[1] - shift[1]];
+    const want = [(room.left + room.right) / 2 - sx, (room.top + room.bottom) / 2 - sy];
+    const [left, top] = mapToScreen(geometry, 0, 0);
+    const [right, bottom] = mapToScreen(geometry, geometry.size.width, geometry.size.height);
+    const shiftWith = (allowed) => [
+      keepInRoom(want[0], [left, right], [room.left, room.right], [allowed.left, allowed.right]),
+      keepInRoom(want[1], [top, bottom], [room.top, room.bottom], [allowed.top, allowed.bottom])
+    ];
+    const shift = shiftWith({ left: 0, top: 0, right: 0, bottom: 0 });
+    const [corner0, corner1] = [(past.left ? left : right) + shift[0], (past.top ? top : bottom) + shift[1]];
+    const underX = past.left ? corner0 <= room.left + past.left && corner0 >= room.left - SAME : corner0 >= room.right - past.right && corner0 <= room.right + SAME;
+    const underY = past.top ? corner1 <= room.top + past.top && corner1 >= room.top - SAME : corner1 >= room.bottom - past.bottom && corner1 <= room.bottom + SAME;
+    const covered = (past.left || past.right || past.top || past.bottom) && (underX || !(past.left || past.right)) && (underY || !(past.top || past.bottom));
+    const final = covered ? shiftWith(past) : shift;
+    return [pan[0] - final[0], pan[1] - final[1]];
   }
 
   // src/large-puzzle-tools/options.js
