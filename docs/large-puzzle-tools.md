@@ -33,7 +33,10 @@ outline and the box. A change to the board's marks redraws it (a selection's hig
 what the halo shows does: the map reads the text of UI Tweaks' two styles (`ui-tweaks-style`, `ui-tweaks-halo-style`) and whether `ui-tweaks-halo-layer` is in the board's SVG, and draws again when that key
 differs from the one its last picture was asked with. The key is looked at when the board's root changes and when the document head does, so an idle page draws nothing. The redraw comes 500 ms after the last change (`REDRAW_WAIT_MS`),
 so a run of quick changes makes one picture; the first picture after the map opens waits until the board has been still for that long (a zoom or a pan puts it off again, so no wheel notch stalls on it, #2136), the map shows its white background and the box meanwhile, a map whose size changes after its picture is drawn again without the wait, and the box moves at once. A press on the map centres the board
-on that spot through `panPos` and `updateTransform`.
+on that spot through `panPos` and `updateTransform`, and a drag keeps doing so; the view stops where the board ends (#2214). The board here is the map's frame (the grid and anything drawn past it), and the room it must
+fill is the window below the top bar, up to the left edge of `#controls`, the controls column, which SudokuPad draws over the board once it is zoomed (`roomOf`). On an axis where the board is larger than the room, no empty space shows between its edge and the
+room's; where it is smaller, it stays centred and a press does not move it. So that every cell can be reached with the map alone, the board may go past the room's edge at the map's own corner by as much as the map reaches into the room there, and no more
+(`coveredBy`), which brings a corner cell clear of the map. A press in the middle of the board still centres that spot, in the room.
 
 Its three settings are kept through `saved`, a guard feature: `LargePuzzleTools_minimap` (a boolean, on), `LargePuzzleTools_minimapCorner` (`bottom-left`, `bottom-right`, `top-left` or `top-right`) and
 `LargePuzzleTools_minimapSize` (120 to 400 by 10, 200). A value at its default leaves no key. UI Tweaks' old `UiTweaks_minimap*` keys are read by nothing, and no saved value is carried over.
