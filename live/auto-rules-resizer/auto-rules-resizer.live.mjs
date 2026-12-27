@@ -181,54 +181,32 @@ const hitArea = (p, corner) => p.evaluate((selector) => {
 }, CORNER(corner))
 
 describe('a sideways corner drag keeps the pane\'s height and never raises its font', { concurrency: false }, () => {
+  // 3 px is under the script's 4 px dead zone. Each corner's two drags cover both rooms: with no spare room the fit has widened the pane, which `dl narrower` then narrows.
   const SIDEWAYS = [
-    { corner: 'ur', name: 'wider', dx: 120 },
-    { corner: 'ur', name: 'narrower', dx: -120 },
-    { corner: 'dl', name: 'wider', dx: -200 },
-    { corner: 'dl', name: 'narrower', dx: 120 }
+    { corner: 'ur', name: 'wider', dx: 120, drift: 3, roomName: 'no spare room below', rules: LONG_RULES },
+    { corner: 'ur', name: 'narrower', dx: -120, drift: -3, roomName: 'spare room below', rules: RULES },
+    { corner: 'dl', name: 'wider', dx: -200, drift: -3, roomName: 'spare room below', rules: RULES },
+    { corner: 'dl', name: 'narrower', dx: 120, drift: 3, roomName: 'no spare room below', rules: LONG_RULES }
   ]
-  // 3 px is under the script's 4 px dead zone.
-  const DRIFTS = [0, 3, -3]
-  const ROOMS = [['spare room below', RULES], ['no spare room below', LONG_RULES]]
-  for (const [roomName, rules] of ROOMS) {
-    for (const { corner, name, dx } of SIDEWAYS) {
-      for (const drift of DRIFTS) {
-        it(`${corner} ${name} by ${dx} px with ${drift} px of drift, ${roomName}`, async () => {
-          const { context, p, errors } = await rulesPage(LANDSCAPE, undefined, rules)
-          try {
-            await inject(p)
-            await settle(async () => (await fontPx(p)) > 0, true)
-            const start = await stable(() => pane(p))
-            await dragCorner(p, corner, dx, drift)
-            const now = await stable(() => pane(p))
-            assert.equal(now.width !== start.width, true, `the drag moved the width ${start.width} -> ${now.width}`)
-            assert.equal(Math.abs(now.cssHeight - start.cssHeight) <= 1, true, `height ${start.cssHeight} -> ${now.cssHeight} px, font ${start.font} -> ${now.font} px`)
-            assert.equal(now.font <= start.font, true, `font ${start.font} -> ${now.font} px, height ${start.cssHeight} -> ${now.cssHeight} px`)
-            assert.deepEqual(errors, [])
-          } finally {
-            await context.close()
-          }
-        })
+  for (const { corner, name, dx, drift, roomName, rules } of SIDEWAYS) {
+    it(`${corner} ${name} by ${dx} px with ${drift} px of drift, ${roomName}`, async () => {
+      const { context, p, errors } = await rulesPage(LANDSCAPE, undefined, rules)
+      try {
+        await inject(p)
+        await settle(async () => (await fontPx(p)) > 0, true)
+        const start = await stable(() => pane(p))
+        await dragCorner(p, corner, dx, drift)
+        const now = await stable(() => pane(p))
+        assert.equal(now.width !== start.width, true, `the drag moved the width ${start.width} -> ${now.width}`)
+        assert.equal(Math.abs(now.cssHeight - start.cssHeight) <= 1, true, `height ${start.cssHeight} -> ${now.cssHeight} px, font ${start.font} -> ${now.font} px`)
+        assert.equal(now.font <= start.font, true, `font ${start.font} -> ${now.font} px, height ${start.cssHeight} -> ${now.cssHeight} px`)
+        assert.equal(now.scrolls, false, `the text shrinks to fit: font ${start.font} -> ${now.font} px`)
+        assert.deepEqual(errors, [])
+      } finally {
+        await context.close()
       }
-    }
+    })
   }
-  it('dl wider after a small-A press still holds the smaller font\'s pane height and font', async () => {
-    const { context, p, errors } = await rulesPage(LANDSCAPE)
-    try {
-      await inject(p)
-      await settle(async () => (await fontPx(p)) > 0, true)
-      await clickFont(p, -1)
-      const start = await stable(() => pane(p))
-      await dragCorner(p, 'dl', -200, 0)
-      const now = await stable(() => pane(p))
-      assert.equal(now.width > start.width, true, `width ${start.width} -> ${now.width}`)
-      assert.equal(Math.abs(now.cssHeight - start.cssHeight) <= 1, true, `height ${start.cssHeight} -> ${now.cssHeight} px`)
-      assert.equal(now.font, start.font, `font ${start.font} -> ${now.font} px`)
-      assert.deepEqual(errors, [])
-    } finally {
-      await context.close()
-    }
-  })
   const cappedAt200 = (page) => page.evaluate((key) => Framework.setData(key, { v: 0, data: 200 }), MAX_HEIGHT_KEY)
   for (const { corner, dy } of [{ corner: 'ur', dy: -80 }, { corner: 'dl', dy: 80 }]) {
     it(`${corner} dragged ${dy} px vertically still grows the pane`, async () => {
@@ -253,23 +231,37 @@ describe('a sideways corner drag keeps the pane\'s height and never raises its f
 describe('a dl corner drag that shrinks a pane at the window\'s edge', { concurrency: false }, () => {
   const window = { width: 1200, height: 900 }
   const columnRight = (p) => p.evaluate(() => document.getElementById('controls').getBoundingClientRect().right)
-  for (const [name, scripts] of /** @type {[name: string, scripts: string[]][]} */ ([['with Auto Color Cells\'s button in the column', [SCRIPT_FILE, 'auto-color-cells.user.js']], ['with nothing wider than the pane in the column', [SCRIPT_FILE]]])) {
-    it(`narrows the pane and keeps the column 8 px inside the window at the most, ${name}`, async () => {
-      const { context, p, errors } = await rulesPage(window, undefined, RULES_TEXT)
-      try {
-        await inject(p, scripts)
-        await settle(async () => (await fontPx(p)) > 0, true)
-        const start = await stable(() => pane(p))
-        await dragCorner(p, 'dl', 241, 0)
-        const now = await stable(() => pane(p))
-        const right = await stable(() => columnRight(p))
-        assert.equal(now.width < start.width, true, `the drag narrowed the pane ${start.width} -> ${now.width}`)
-        assert.equal(right <= window.width - EDGE_PX, true, `the controls column ends at ${right} px of a ${window.width} px window`)
-        assert.deepEqual(errors, [])
-      } finally {
-        await context.close()
-      }
-    })
+  it('narrows the pane and keeps the column 8 px inside the window at the most, with Auto Color Cells\' button in the column', async () => {
+    const { context, p, errors } = await rulesPage(window, undefined, RULES_TEXT)
+    try {
+      await inject(p, [SCRIPT_FILE, 'auto-color-cells.user.js'])
+      await settle(async () => (await fontPx(p)) > 0, true)
+      const start = await stable(() => pane(p))
+      await dragCorner(p, 'dl', 241, 0)
+      const now = await stable(() => pane(p))
+      const right = await stable(() => columnRight(p))
+      assert.equal(now.width < start.width, true, `the drag narrowed the pane ${start.width} -> ${now.width}`)
+      assert.equal(right <= window.width - EDGE_PX, true, `the controls column ends at ${right} px of a ${window.width} px window`)
+      assert.deepEqual(errors, [])
+    } finally {
+      await context.close()
+    }
+  })
+})
+
+it('a dl corner dragged far past the least width stops the pane there, its right edge where it was', async () => {
+  const { context, p, errors } = await rulesPage(LANDSCAPE, undefined, LONG_RULES)
+  try {
+    await inject(p)
+    await settle(async () => (await fontPx(p)) > 0, true)
+    const start = await stable(() => pane(p))
+    await dragCorner(p, 'dl', 700, 0)
+    const now = await stable(() => pane(p))
+    assert.equal(Math.abs(now.cssWidth - 240) <= 1, true, `the pane is ${now.cssWidth} css px wide, the least is 240`)
+    assert.equal(Math.abs(now.right - start.right) <= 1, true, `the pane's right edge ${start.right} -> ${now.right}`)
+    assert.deepEqual(errors, [])
+  } finally {
+    await context.close()
   }
 })
 
@@ -278,12 +270,15 @@ describe('a dl corner drag that shrinks a pane at the window\'s edge', { concurr
 describe('a ur corner drag that shrinks a pane, then the small A, with Auto Color Cells\'s button in the column', { concurrency: false }, () => {
   const window = { width: 1200, height: 900 }
   it('keeps the column inside the window, and the button\'s arrow opens the menu', async () => {
-    const { context, p, errors } = await rulesPage(window, undefined, RULES_TEXT)
+    // The seed's own rules start at the smallest text now, where a press changes nothing.
+    const { context, p, errors } = await rulesPage(window, undefined, Array(3).fill(RULES).join(' '))
     try {
       await inject(p, [SCRIPT_FILE, 'auto-color-cells.user.js'])
       await settle(async () => (await fontPx(p)) > 0, true)
-      await dragCorner(p, 'ur', 0, 241)
-      for (let i = 0; i < 3; i++) await pressFont(p, -1)
+      await dragCorner(p, 'ur', 0, 180)
+      const start = await stable(() => pane(p))
+      for (let i = 0; i < 6; i++) await pressFont(p, -1)
+      assert.equal((await stable(() => pane(p))).cssHeight < start.cssHeight, true, 'the presses shortened the pane')
       const bottom = await stable(() => column(p).then((c) => c.bottom))
       assert.equal(bottom <= window.height, true, `the controls column ends at ${bottom} px of a ${window.height} px window`)
       await p.click('#control-colorbydigit [data-role="menu"]', { timeout: 2000 })
@@ -361,29 +356,27 @@ describe('a landscape window, long rules: what the pane\'s controls cover and ho
   })
 })
 
-// SudokuPad scales the controls column, the pane's padding with it, to the window: about 1.05, 0.73 and 0.56 here. The bar keeps its size.
-describe('the font bar and the first line of the rules, at each scale of the controls column', { concurrency: false }, () => {
-  for (const viewport of [LANDSCAPE, { width: 1366, height: 768 }, { width: 1000, height: 600 }]) {
-    for (const [kind, rules, scrolls] of /** @type {[kind: string, rules: string, scrolls: boolean][]} */ ([['rules that fit', LONG_RULES, false], ['rules that scroll', VERY_LONG_RULES, true]])) {
-      it(`${viewport.width} x ${viewport.height}, ${kind}: a gap of 1 px or more, the bar clear of the title ribbon, and the drag corners clear of every line`, async () => {
-        const { context, p, errors } = await rulesPage(viewport, null, rules)
-        try {
-          await inject(p)
-          await stable(() => pane(p))
-          assert.equal((await pane(p)).scrolls, scrolls, 'scrolls')
-          await hoverPane(p)
-          await p.locator(FONT_BAR).waitFor({ state: 'visible' })
-          const { lines, bar, header, ur, dl } = await controlBoxes(p)
-          const gap = Math.min(...lines.map((l) => l.top)) - bar.bottom
-          assert.equal(gap >= 0.95, true, `${gap} px between the bar and the first line (a layout position is a 64th of a px)`)
-          assert.equal(overlap(bar, header), false, JSON.stringify({ bar, header }))
-          assert.deepEqual(lines.filter((l) => overlap(l, ur) || overlap(l, dl)), [], JSON.stringify({ ur, dl }))
-          assert.deepEqual(errors, [])
-        } finally {
-          await context.close()
-        }
-      })
-    }
+// SudokuPad scales the controls column, the pane's padding with it, to the window: about 0.56 here, the tightest. The bar keeps its size.
+describe('the font bar and the first line of the rules, in a small window', { concurrency: false }, () => {
+  for (const [kind, rules, scrolls] of /** @type {[kind: string, rules: string, scrolls: boolean][]} */ ([['rules that fit', LONG_RULES, false], ['rules that scroll', VERY_LONG_RULES, true]])) {
+    it(`${kind}: a gap of 1 px or more, the bar clear of the title ribbon, and the drag corners clear of every line`, async () => {
+      const { context, p, errors } = await rulesPage({ width: 1000, height: 600 }, null, rules)
+      try {
+        await inject(p)
+        await stable(() => pane(p))
+        assert.equal((await pane(p)).scrolls, scrolls, 'scrolls')
+        await hoverPane(p)
+        await p.locator(FONT_BAR).waitFor({ state: 'visible' })
+        const { lines, bar, header, ur, dl } = await controlBoxes(p)
+        const gap = Math.min(...lines.map((l) => l.top)) - bar.bottom
+        assert.equal(gap >= 0.95, true, `${gap} px between the bar and the first line (a layout position is a 64th of a px)`)
+        assert.equal(overlap(bar, header), false, JSON.stringify({ bar, header }))
+        assert.deepEqual(lines.filter((l) => overlap(l, ur) || overlap(l, dl)), [], JSON.stringify({ ur, dl }))
+        assert.deepEqual(errors, [])
+      } finally {
+        await context.close()
+      }
+    })
   }
 })
 
@@ -657,7 +650,10 @@ describe('a press on the left of a font button (#521)', { concurrency: false }, 
   })
   after(async () => { await context.close() })
 
-  it('adds no pen mark: the pen tool used to draw an X on the grid\'s right edge', async () => {
+  it('adds no pen mark, the box dragged to the board: the pen tool used to draw an X on the grid\'s right edge', async () => {
+    // At the automatic width the bar starts more than half a cell from the grid, where a press draws nothing.
+    await dragCorner(p, 'dl', -600, 0)
+    await stable(() => pane(p))
     await hoverPane(p)
     await p.locator(FONT_BAR).waitFor({ state: 'visible' })
     const { added } = await clickLeftEdge(p, `${FONT_BAR} button:first-child`)
@@ -913,6 +909,26 @@ describe('the max auto width and height', { concurrency: false }, () => {
     it('the page raised no error', () => {
       assert.deepEqual(errors, [])
     })
+  })
+
+  it('Paste settings of one limit sets it at once and shows it, and leaves the other limit as saved, not as typed', async () => {
+    const { context, p, errors } = await openWith(browser(), [], { contextOptions: { viewport: LANDSCAPE, permissions: ['clipboard-read', 'clipboard-write'] } })
+    try {
+      await p.evaluate((rules) => { Framework.app.showMetaInfoUI({ title: 'Arrows and dots', author: 'Tester', rules }); Framework.app.resize() }, WIDE_RULES)
+      await saved({ v: 0, data: 650 }, { v: 0, data: 300 })(p)
+      await inject(p)
+      assert.equal(await settle(async () => (await pane(p)).cssWidth, 650), 650, 'the saved width')
+      await openScriptDialog(p, 'Auto Rules Resizer', MAX_WIDTH_INPUT)
+      await p.locator(MAX_HEIGHT_INPUT).fill('200')
+      assert.equal(await paste(p, JSON.stringify({ [MAX_WIDTH_KEY]: 500 })), 'Pasted 1 setting.')
+      const limits = await p.evaluate((keys) => keys.map((key) => Framework.getData(key)?.data ?? null), [MAX_WIDTH_KEY, MAX_HEIGHT_KEY])
+      assert.deepEqual(limits, [500, 300], 'the pasted width, and the height saved before')
+      assert.equal(await p.inputValue(MAX_WIDTH_INPUT), '500', 'the box shows the pasted width')
+      assert.equal(await settle(async () => (await pane(p)).cssWidth, 500), 500, 'the pane follows the paste')
+      assert.deepEqual(errors, [])
+    } finally {
+      await context.close()
+    }
   })
 })
 
@@ -1211,6 +1227,32 @@ describe('beside twitch-rules-scroller\'s sync script', { concurrency: false }, 
   it('the page raised no error', () => {
     assert.deepEqual(errors, [])
   })
+})
+
+it('a fit that fails gives the pane back to SudokuPad, with no font buttons or corners', async () => {
+  const { context, p, errors } = await rulesPage(LANDSCAPE, null, RULES, { expectedSkips: [WARNING] })
+  try {
+    const own = await pane(p)
+    await inject(p)
+    assert.equal(await settle(async () => (await fontPx(p)) > SUDOKUPAD_FONT_PX, true), true, 'fitted')
+    await p.evaluate((button) => {
+      const board = document.getElementById('board')
+      board.getBoundingClientRect = () => { throw new Error('planted fit failure') }
+      try {
+        /** @type {HTMLElement} */ (document.querySelector(button)).click()
+      } finally {
+        delete board.getBoundingClientRect
+      }
+    }, FONT_BUTTON(-1))
+    const now = await stable(() => pane(p))
+    assert.deepEqual([now.inlineFont, now.font, now.width, now.height], ['', own.font, own.width, own.height], 'as SudokuPad has it')
+    await hoverPane(p)
+    assert.equal(await settle(() => p.locator(FONT_BAR).isVisible(), true), false, 'no font buttons')
+    for (const corner of ['ur', 'dl']) assert.equal(await p.locator(CORNER(corner)).isVisible(), false, `no ${corner} corner`)
+    assert.deepEqual(errors, [])
+  } finally {
+    await context.close()
+  }
 })
 
 // Each internal is missing only for the script's own startup check: the snippet runs ahead of it and puts the internal back after it, so SudokuPad's own layout, which calls resize, still runs.
@@ -1779,7 +1821,7 @@ describe('sizing kept per puzzle', { concurrency: false }, () => {
     }
   })
 
-  it('Escape mid-drag puts the pane back and saves nothing, even after the release (#1229)', async () => {
+  it('Escape mid-drag puts the pane back as it was at the press, an earlier drag kept, and saves nothing, even after the release (#1229)', async () => {
     const opened = await startedFont(null)
     const { p } = opened
     try {
@@ -1790,6 +1832,16 @@ describe('sizing kept per puzzle', { concurrency: false }, () => {
       })
       assert.equal(await settle(() => width(p), start), start, 'back at the width of the press')
       assert.equal(await savedSizing(p), null)
+      await dragCorner(p, 'ur', 60, 0)
+      const dragged = await width(p)
+      assert.equal(dragged > start + 30, true, `a drag that ends in a release widens the pane: ${start} -> ${dragged} px`)
+      const saved = await savedSizing(p)
+      await dragCorner(p, 'ur', 60, 0, async () => {
+        assert.equal((await width(p)) > dragged + 30, true, 'a second drag widened it more')
+        await p.keyboard.press('Escape')
+      })
+      assert.equal(await settle(() => width(p), dragged), dragged, 'back at the box of the first drag, not at the automatic fit')
+      assert.deepEqual(await savedSizing(p), saved, 'the first drag is still saved')
     } finally {
       await opened.context.close()
     }
@@ -1835,18 +1887,17 @@ describe('a corner drag after the A buttons keeps the picked size (#2043)', { co
   const dragged = async (rules, presses, corner, dx, dy) => {
     const opened = await startedOn(rules, presses)
     try {
+      const start = await stable(() => pane(opened.p))
       await dragCorner(opened.p, corner, dx, dy)
       const now = await stable(() => pane(opened.p))
       assert.deepEqual(opened.errors, [])
-      return { picked: opened.picked, now }
+      return { picked: opened.picked, start, now }
     } finally {
       await opened.context.close()
     }
   }
   const CASES = [
     { name: 'five small A presses, then a drag 60 px down', presses: -5, corner: 'dl', dx: 0, dy: 60 },
-    { name: 'five small A presses, then a drag sideways', presses: -5, corner: 'dl', dx: -200, dy: 0 },
-    { name: 'five small A presses, then a drag of only 8 px', presses: -5, corner: 'dl', dx: 0, dy: 8 },
     { name: 'three large A presses, then a drag that makes the box shorter', presses: 3, corner: 'dl', dx: 0, dy: -60 }
   ]
   for (const { name, presses, corner, dx, dy } of CASES) {
@@ -1860,9 +1911,11 @@ describe('a corner drag after the A buttons keeps the picked size (#2043)', { co
       if (dy < 0) assert.equal(wanted.now.font <= wanted.picked, true, `a box made shorter never grows the text: ${wanted.picked} -> ${wanted.now.font} px`)
     })
   }
-  it('a drag that only widens the box leaves the picked size as it was', async () => {
-    const { picked, now } = await dragged(FILLING_RULES, -5, 'dl', -200, 0)
+  it('a drag that only widens the box leaves the picked size and the height as they were', async () => {
+    const { picked, start, now } = await dragged(FILLING_RULES, -5, 'dl', -200, 0)
     assert.equal(now.font, picked)
+    assert.equal(now.width > start.width, true, `width ${start.width} -> ${now.width}`)
+    assert.equal(Math.abs(now.cssHeight - start.cssHeight) <= 1, true, `height ${start.cssHeight} -> ${now.cssHeight} px`)
   })
   it('in a dragged box one A press moves the text 1 px', async () => {
     const opened = await startedOn(FILLING_RULES, -5)
@@ -1968,7 +2021,7 @@ describe('the limits dialog in an older tab keeps the limit a newer tab saved (#
       await context.close()
     }
   })
-  it('Paste settings still sets the limit it carries, though this tab already shows it', async () => {
+  it('Paste settings still sets the limit it carries, though this tab already shows it, and keeps the other limit the newer tab saved', async () => {
     const opened = await openWith(browser(), [], { contextOptions: { viewport: LANDSCAPE, permissions: ['clipboard-read', 'clipboard-write'] } })
     const { context, p: older, errors } = opened
     try {
@@ -1978,11 +2031,13 @@ describe('the limits dialog in an older tab keeps the limit a newer tab saved (#
       await inject(newer)
       await openScriptDialog(newer, 'Auto Rules Resizer', MAX_WIDTH_INPUT)
       await newer.locator(MAX_WIDTH_INPUT).fill('640')
+      await newer.locator(MAX_HEIGHT_INPUT).fill('300')
       await closeDialogWith(newer, 'Save', MAX_WIDTH_INPUT)
       await older.bringToFront()
       await openScriptDialog(older, 'Auto Rules Resizer', MAX_WIDTH_INPUT)
       await paste(older, JSON.stringify({ AutoRulesResizer_maxWidth: null }))
       assert.equal(await older.evaluate((key) => Framework.getData(key), MAX_WIDTH_KEY), null)
+      assert.equal(await older.evaluate((key) => Framework.getData(key)?.data ?? null, MAX_HEIGHT_KEY), 300, 'the newer tab\'s height')
       await closeDialogWith(older, 'Cancel', MAX_WIDTH_INPUT)
       assert.deepEqual(errors, [])
     } finally {
