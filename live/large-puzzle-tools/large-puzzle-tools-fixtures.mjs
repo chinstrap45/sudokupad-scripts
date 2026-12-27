@@ -1,6 +1,8 @@
-// What the Large Puzzle Tools live files share (#2063): the saved settings planted before the page loads and the seeded numbers a page script plays with.
+// What the Large Puzzle Tools live files share (#2063): the minimap's selectors, the saved settings planted before the page loads and the seeded numbers a page script plays with.
 // Not a check itself, so `live/**/*.live.mjs` skips it.
 
+export const MAP = '#large-puzzle-tools-minimap'
+export const MINIMAP = `${MAP} canvas`
 const PICK = 5
 
 /**

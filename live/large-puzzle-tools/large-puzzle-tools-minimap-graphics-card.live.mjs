@@ -7,16 +7,16 @@ import { openPuzzleStarted, puzzleData } from '../puzzles.mjs'
 import { turnOnLargePuzzle, wheel } from '../large-puzzle.mjs'
 import { canvasPixels } from '../pixels.mjs'
 import { readUntil } from '../settle.mjs'
-import { plant } from './large-puzzle-tools-fixtures.mjs'
+import { MINIMAP, plant } from './large-puzzle-tools-fixtures.mjs'
 
 // SwiftShader stands in for a card, so a machine with none runs this too.
 const GRAPHICS_CARD = ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--enable-gpu-rasterization', '--enable-accelerated-2d-canvas']
-const MAP_CANVAS = '#large-puzzle-tools-minimap canvas'
 const [ROWS, COLS, BOX] = [61, 81, 3]
 const BOARD = puzzleData({ id: 'minimap-graphics-card', rows: ROWS, cols: COLS, boxRows: BOX, boxCols: BOX })
-// A line as thin as the cell lines are on a small map, 2.5 px apart.
+// The lines of the first check: as far apart and as thin as BOARD's cell lines are on a map of 200 px.
 const THIN_LINES = 40
-const THIN_LINE_GAP_PX = 2.47
+const THIN_LINE_GAP_PX = 200 / COLS
+const THIN_LINE_PX = THIN_LINE_GAP_PX / 64
 
 const browser = useBrowser(IS_FIREFOX ? undefined : { args: GRAPHICS_CARD })
 
@@ -35,7 +35,7 @@ async function mapLines (mapSize) {
     await addScripts(p, ['large-puzzle-tools.user.js'])
     await turnOnLargePuzzle(p)
     await wheel(p, -100)
-    const picture = await readUntil(() => canvasPixels(p, MAP_CANVAS), ({ data }) => data[3] === 255)
+    const picture = await readUntil(() => canvasPixels(p, MINIMAP), ({ data }) => data[3] === 255)
     assert.equal(picture.width, mapSize)
     const gap = mapSize / COLS
     // Halfway down the second row of cells, where no level line is.
@@ -59,10 +59,10 @@ describe('the map where Chrome draws with the graphics card', { concurrency: fal
     const context = await browser().newContext()
     try {
       const p = await context.newPage()
-      await p.evaluate(async ([lines, gap]) => {
+      await p.evaluate(async ([lines, gap, thickness]) => {
         const path = Array.from({ length: lines }, (_, i) => `M${(i + 1) * gap} 0V20`).join('')
         const width = Math.ceil((lines + 1) * gap)
-        const image = Object.assign(new window.Image(), { src: `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="20"><path d="${path}" stroke="#000" stroke-width="0.04"/></svg>`)}` })
+        const image = Object.assign(new window.Image(), { src: `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="20"><path d="${path}" stroke="#000" stroke-width="${thickness}"/></svg>`)}` })
         await image.decode()
         const canvas = Object.assign(document.createElement('canvas'), { width, height: 20 })
         const ink = canvas.getContext('2d')
@@ -70,7 +70,7 @@ describe('the map where Chrome draws with the graphics card', { concurrency: fal
         ink.fillRect(0, 0, width, 20)
         ink.drawImage(image, 0, 0)
         document.body.append(canvas)
-      }, [THIN_LINES, THIN_LINE_GAP_PX])
+      }, [THIN_LINES, THIN_LINE_GAP_PX, THIN_LINE_PX])
       const inks = inkOfLines(await canvasPixels(p, 'canvas'), { lines: THIN_LINES, gap: THIN_LINE_GAP_PX, y: 10 })
       assert.ok(Math.max(...inks) > 5 * Math.min(...inks), `the lines are uneven, got ${inks}`)
     } finally {

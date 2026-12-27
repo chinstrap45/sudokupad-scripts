@@ -47,7 +47,8 @@ brings that spot clear of the map; no other press leaves a strip, and none does 
 
 The picture is drawn on a canvas kept in software (`willReadFrequently`). On one drawn by the graphics card Chrome loses a line much thinner than a pixel or draws it far too dark, so a large board's map
 showed strong lines that matched no cell or box and few of the real ones (#2272). The lines between all cells (`.cell-grid`) are left out of the picture where a cell has under 4 px on the map, a board of
-more than 50 cells on its longer side at the starting size: they would cover half the map or more, as an uneven grey. The box and region lines are always drawn.
+more than 50 cells on its longer side at the starting size: they would cover half the map or more, as an uneven grey. The box and region lines are always drawn. The
+same path holds the grid's outer edge, so a board that size with no boxes or regions has no line on its map: the map's own border shows where it ends, and its digits and drawings show as ever.
 
 Its three settings are kept through `saved`, a guard feature: `LargePuzzleTools_minimap` (a boolean, on), `LargePuzzleTools_minimapCorner` (`bottom-left`, `bottom-right`, `top-left` or `top-right`) and
 `LargePuzzleTools_minimapSize` (120 to 400 by 10, 200). A value at its default leaves no key. UI Tweaks' old `UiTweaks_minimap*` keys are read by nothing, and no saved value is carried over.
