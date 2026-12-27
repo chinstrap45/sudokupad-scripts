@@ -15,11 +15,12 @@ This feature is `firstRun` in the guard.
 
 ## The board lock
 
-The board lock is `limitRightDrag` of `lib/right-drag.js`, always on (its `isOn` is `() => true`). It is the same code as UI Tweaks' right-drag option
+The board lock is `lockBoard` of `lib/right-drag.js`: `limitRightDrag`, always on (its `isOn` is `() => true`), and a sign on the page's root. It is the same code as UI Tweaks' right-drag option
 (research: `docs/research/large-puzzle-ui-right-drag.md`): a wrapper on the Large Puzzle feature's `handleMousemove` stops a move while `zoomLevel`
 is 1 or less, and one on `handleZoomInOut` puts `panPos` back at `[0, 0]` after a zoom that returns to 1. Each script's wrapper calls the other's
-through `stock`, so with both installed a move is stopped when either is on, and UI Tweaks' option off lets nothing through. This feature is
-`boardLock` in the guard, a late one: it waits for the Large Puzzle feature's methods. When it fails, SudokuPad's own drag runs.
+through `stock`, so with both installed a move is stopped when either is on, and UI Tweaks' option off lets nothing through: while the sign is
+there (`boardIsLocked`), UI Tweaks' dialog disables that switch and says why. This feature is
+`boardLock` in the guard, a late one: it waits for the Large Puzzle feature's methods. When it fails, the sign goes and SudokuPad's own drag runs.
 
 ## The minimap
 

@@ -22,7 +22,7 @@ Every SudokuPad script that runs, on its own or as a Megapack part that is on, t
 Large Puzzle Tools switches SudokuPad's own `largepuzzle` setting on through `Framework.setSetting`, once, the first time it runs.
 
 The Puzzle Megapack (`puzzle-megapack.user.js`) holds the other scripts' code, so their rows below are its rows too; its own
-code replaces and writes nothing in SudokuPad.
+code replaces and writes nothing in SudokuPad, except that its Paste adds UI Tweaks' color pages to SudokuPad's saved palette (`ToolColor_palette`).
 
 Each row is a candidate for reading SudokuPad's own state instead of replacing it.
 

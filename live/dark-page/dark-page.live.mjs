@@ -616,12 +616,6 @@ describe('two tabs, the older not reloaded (#2232)', { concurrency: false }, () 
   const DIALOG_PICKER = `.dialog ${PICKER}`
   let context, older, newer
   const openIn = (p) => openScriptDialog(p, 'Dark Page', DIALOG_PICKER)
-  const saveNavyInNewer = async () => {
-    await openIn(newer)
-    await newer.locator(`${SWATCH}[aria-label=Navy]`).click()
-    await closeDialogWith(newer, 'Save', DIALOG_PICKER)
-    assert.equal(await savedValue(older, DATA_KEY), '#14264d')
-  }
 
   before(async () => {
     ;({ context, p: older } = await openWith(browser(), [FILE]))
@@ -631,19 +625,21 @@ describe('two tabs, the older not reloaded (#2232)', { concurrency: false }, () 
   closeDialogsAFailedCaseOpens(() => older)
   closeDialogsAFailedCaseOpens(() => newer)
 
+  it('a Save with nothing changed in the older tab leaves the newer one\'s color', async () => {
+    await openIn(newer)
+    await newer.locator(`${SWATCH}[aria-label=Navy]`).click()
+    await closeDialogWith(newer, 'Save', DIALOG_PICKER)
+    await openIn(older)
+    await closeDialogWith(older, 'Save', DIALOG_PICKER)
+    assert.equal(await savedValue(older, DATA_KEY), '#14264d')
+  })
+
   it('Restore defaults then Save in the older tab replaces the color the newer one saved, though the older already showed the default', async () => {
-    await saveNavyInNewer()
+    assert.equal(await savedValue(older, DATA_KEY), '#14264d', 'as the newer tab left it')
     await openIn(older)
     await dialogButton(older, 'Restore defaults').click()
     await closeDialogWith(older, 'Save', DIALOG_PICKER)
     assert.equal(await savedValue(older, DATA_KEY), null)
-  })
-
-  it('a Save with nothing changed in the older tab leaves the newer one\'s color', async () => {
-    await saveNavyInNewer()
-    await openIn(older)
-    await closeDialogWith(older, 'Save', DIALOG_PICKER)
-    assert.equal(await savedValue(older, DATA_KEY), '#14264d')
   })
 })
 
