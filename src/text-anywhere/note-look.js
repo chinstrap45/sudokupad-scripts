@@ -23,7 +23,7 @@ export function haloShadow (outline, color) {
   }).join(', ')
 }
 
-// `lit` is the part of the board's box that stays the page's light color (BoardMap.lit): all of it, or with Adjustable Grid Labels' dark frame the grid and what it draws.
+// `lit` is the part of the board's box that stays the page's light color (BoardMap.lit): all of it, or with Adjustable Grid Labels' frame under Dark Page the grid, what it draws and any light bands.
 /**
  * @param {number[]} middle
  * @param {Rect} lit

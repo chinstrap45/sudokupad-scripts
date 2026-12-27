@@ -4,7 +4,7 @@ import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { openWith, useBrowser } from '../session.mjs'
 import { screenshotOf } from '../board.mjs'
-import { FILE, FRAME_ID, GROUP_ID, LABELS, NUMBERS_ID } from './adjustable-grid-labels-fixtures.mjs'
+import { FILE, FRAME_ID, GROUP_ID, LABELS, NUMBERS_ID, plantSaved } from './adjustable-grid-labels-fixtures.mjs'
 
 const browser = useBrowser()
 
@@ -22,10 +22,12 @@ const displays = (p) => p.evaluate(async ([ids]) => {
   return result
 }, [[GROUP_ID, NUMBERS_ID, FRAME_ID]])
 
+const plantFrame = (choice) => async (p) => { if (choice) await plantSaved(p, { frame: choice }) }
+
 describe('Adjustable Grid Labels in SudokuPad\'s screenshot', { concurrency: false }, () => {
-  for (const [name, files, frame] of /** @type {[name: string, files: string[], frame: boolean][]} */ ([['a normal page', [FILE], false], ['Dark Page', [FILE, 'dark-page.user.js'], true]])) {
+  for (const [name, files, frame, choice] of /** @type {[name: string, files: string[], frame: boolean, choice?: string][]} */ ([['a normal page', [FILE], false], ['Dark Page', [FILE, 'dark-page.user.js'], true], ['Dark Page with a Light frame', [FILE, 'dark-page.user.js'], true, 'light']])) {
     it(`on ${name} the copy hides the labels${frame ? ' and the frame' : ''} and the page keeps them`, async () => {
-      const { context, p, errors } = await openWith(browser(), files)
+      const { context, p, errors } = await openWith(browser(), files, { seed: plantFrame(choice) })
       try {
         await p.locator(LABELS).first().waitFor({ state: 'attached' })
         const read = await displays(p)
@@ -47,7 +49,7 @@ describe('Adjustable Grid Labels in SudokuPad\'s screenshot', { concurrency: fal
 
     // Loaded as a picture, which takes no broken markup where the iframe above does.
     it(`on ${name} the Screenshot dialog shows its picture (#2129)`, async () => {
-      const { context, p, errors } = await openWith(browser(), files)
+      const { context, p, errors } = await openWith(browser(), files, { seed: plantFrame(choice) })
       try {
         await p.locator(LABELS).first().waitFor({ state: 'attached' })
         assert.match(await screenshotOf(p), /^data:image\//)
