@@ -27,6 +27,7 @@ describe('Adjustable Grid Labels and the solver\'s marks', { concurrency: false 
   for (const [name, seed] of /** @type {[string, ((p: any) => Promise<unknown>) | undefined][]} */ ([['the default look', undefined], ['four sides with colored bands', plantEarlierInstall]])) {
     it(`a pen mark on the grid's top and left border is whole, with ${name}`, async () => {
       ;({ context, p, errors } = await openWith(browser(), [FILE], { seed }))
+      await p.evaluate(() => Framework.setSetting('toolpen', true))
       await openPenTool(p)
       await p.click('.tool-pen button[data-key="4"]')
       await clickAt(p, [0, 1.5])

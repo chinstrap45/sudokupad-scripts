@@ -208,7 +208,8 @@ describe('Adjustable Grid Labels outside what the puzzle draws', { concurrency: 
     }))
   }
   const copyPassesGrid = () => passesGrid('#ui-tweaks-halo-layer .cell-givens text')
-  const topBandFoot = () => p.locator('#adjustable-grid-labels rect').first().evaluate((r) => Number(r.getAttribute('y')) + Number(r.getAttribute('height')))
+  // Rounded: a box read through the screen matrix is a trillionth of a unit off.
+  const topBandFoot = () => p.locator('#adjustable-grid-labels rect').first().evaluate((r) => Math.round((Number(r.getAttribute('y')) + Number(r.getAttribute('height'))) * 1e6) / 1e6)
   // The bands of a grid with nothing past it start at the outer border's edge, as on PLAIN with no halo.
   const flushFoot = async () => { await open(); return settle(topBandFoot, await topBandFoot()) }
 

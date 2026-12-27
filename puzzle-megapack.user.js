@@ -1926,9 +1926,17 @@ ${stack}`;
       const gap = gapOf(whole);
       const isGrid = layer.id === GRID_LAYER_ID;
       if (gap >= 0 && isGrid) return [whole];
-      const members = membersOf(gap < 0 ? allIn(layer) : writtenStrokes(layer).filter(({ half }) => half > gap).flatMap(({ element: element2 }) => [element2, ...allIn(element2)]), ", defs, clipPath, mask, pattern, symbol, marker");
-      const seen2 = (gap < 0 && members.length === 0 ? [layer] : members).filter((member) => drawnToBeSeen(member, layer)).flatMap((member) => isGrid ? boxOf2(member) : strokedBox(member));
-      return gap < 0 ? seen2 : [whole, ...seen2];
+      const stroked = strokedIn(layer);
+      const elements = gap < 0 ? allIn(layer) : stroked.filter((element2) => writtenHalf(element2) > gap).flatMap((element2) => [element2, ...allIn(element2)]);
+      const members = membersOf(elements, ", defs, clipPath, mask, pattern, symbol, marker");
+      const widest = widestHalf(stroked);
+      const boxes = (gap < 0 && members.length === 0 ? [layer] : members).flatMap((member) => {
+        const bare = boxOf2(member);
+        if (bare.every((box) => gapOf(box) >= widest)) return bare;
+        if (!drawnToBeSeen(member, layer)) return [];
+        return isGrid ? bare : strokedBox(member);
+      });
+      return gap < 0 ? boxes : [whole, ...boxes];
     };
     return (
       /** @type {SVGGraphicsElement[]} */
@@ -1939,10 +1947,12 @@ ${stack}`;
     );
   }
   var allIn = (root) => [...root.querySelectorAll("*")];
-  var writtenStrokes = (root) => [...root.querySelectorAll("[stroke-width]")].map((element2) => ({ element: element2, half: (Number.parseFloat(element2.getAttribute("stroke-width") ?? "") || 0) / 2 }));
+  var strokedIn = (root) => [...root.querySelectorAll("[stroke-width]")];
+  var writtenHalf = (element2) => (Number.parseFloat(element2.getAttribute("stroke-width") ?? "") || 0) / 2;
+  var widestHalf = (elements) => elements.reduce((widest, element2) => Math.max(widest, writtenHalf(element2)), 0);
   function halfOuterBorder(svg) {
     const layer = svg.querySelector(`#${GRID_LAYER_ID}`);
-    return Math.max(0, ...layer ? writtenStrokes(layer).map(({ half }) => half) : []);
+    return layer ? widestHalf(strokedIn(layer)) : 0;
   }
   var SCREENSHOT_CSS = `${[GROUP_ID, NUMBERS_ID, FRAME_ID].map((id) => `svg:not(${BOARD_SELECTOR2}) #${id}`).join(", ")} { display: none; }`;
   function screenshotRule() {

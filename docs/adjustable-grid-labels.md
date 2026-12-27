@@ -37,7 +37,10 @@ In the dialog, a line of small text under Frame under Dark Page (there only whil
 
 ## How the labels are drawn
 
-- **Where**: in `<g id="adjustable-grid-labels">`, the **label group**, the last child of the board SVG (`#svgrenderer`), on the
+- **Where**: in two groups of the board SVG (`#svgrenderer`). `<g id="adjustable-grid-labels">`, the **label group**, holds the bands, the selection highlight and pick mode's
+  fill, right under SudokuPad's pen layer (`#cell-pen`), so a pen mark on the grid's border, half of which lies over a band, is whole (#2230). `<g id="adjustable-grid-labels-numbers">`, the last child, holds the
+  numbers and the corner name, over the pen. They are last because SudokuPad's emoji replacement puts the board's texts back by position at a Restart: with the numbers before the pencil marks, a change in how many
+  numbers there are put the wrong marks in a puzzle's own pencil marks. Both groups are drawn on the
   sides the settings have on (2 sides: the top and the left; 4 sides: all four). Each side has a **band** behind its labels, a
   `<rect>` from the grid's edge outward (past half the puzzle's outer border, which SudokuPad draws centred on that edge, so the band never covers it), as Penpa's
   coordinates sit in its board's gutter: the band is 30/19 of the label's font size thick (Penpa's 30px gutter against its 19px label,
@@ -49,10 +52,12 @@ In the dialog, a line of small text under Frame under Dark Page (there only whil
 - **Outside the puzzle's art**: a side's labels (its band included) sit outside everything SudokuPad draws on that side: on the side of
   a pair that is drawn further past, just outside the drawing, with the band between the two and no gap. The script reads the bounding box of each of SudokuPad's layers in the board SVG (`#underlay`,
   `#overlay`, the arrows, cages and the rest, never the solver's own marks (pen strokes, highlights, errors, pencil marks, candidates, values), UI Tweaks' digit halo layer (copies of the puzzle's texts), its own label group or SudokuPad's hidden `#labels-rowcol`) at every redraw,
-  and each side's whole line moves out together. In a layer that reaches past the grid it reads each shape, and leaves out one the puzzle drew to show nothing (docs/research/adjustable-grid-labels/transparent-shapes.md). Opposite sides take the same distance, the larger of the two: left and right the
+  and each side's whole line moves out together. In a layer that reaches past the grid it reads each shape, and leaves out one the puzzle drew to show nothing (docs/research/adjustable-grid-labels/transparent-shapes.md). A shape's box takes half its stroke's width on every side, which the browser's own box leaves out, so a thick border or line is whole; a text's does not, nor do the grid's own lines, and an arrow's head is not counted (#2230). Opposite sides take the same distance, the larger of the two: left and right the
   further of the drawing's reach past the grid on the left and on the right, top and bottom likewise, whichever sides are switched
   on (Chris, 2026-12-03). A pair where neither side is drawn past keeps its place, and so does a puzzle with nothing drawn outside
   the grid. There is no limit on how far a side moves.
+  A puzzle's **background picture** counts too: SudokuPad adds it once it has fetched it, after the labels are drawn, so the script watches its layer and draws again when it arrives, and when SudokuPad's Hide
+  Background Image takes it off. SudokuPad makes the picture as big as the board is without labels, 16 units past the grid, so the board is about 2% smaller with it (#2230).
 - **Look**: the Size setting is a percent of Penpa's coordinate size (`.ui-grid-coordinate`): 19px against its default
   38px cell, half a cell, which is 32 units on SudokuPad's cell of 64 and so `2rem`; the numerals are tabular. A new install is quiet (#1519, Chris,
   2026-12-05): the top and the left only, 60%, not bold, the numbers `#8a8a8a`, and bands in the page's own white, so there is no band to see. An
@@ -89,7 +94,7 @@ In the dialog, a line of small text under Frame under Dark Page (there only whil
   cell, each once, on every side that is on: `rgba(17, 24, 39, .08)` on the light band, `rgba(255, 255, 255, .15)` on the dark frame
   (Dark Page, by the test the frame uses). A chosen **Highlight color** fills it opaque on every band, light or dark, and the numbers keep their color on it. It is the whole cell along the side (a column's width on the top and bottom, a row's height on
   the left and right) and the label band's whole depth across it: no inset and no corner radius, as in Penpa Edit. It is a `rect` in the
-  label group above the label band and below the numbers, so they keep their color and weight, and it takes no pointer. Nothing selected,
+  label group above the label band, and so below the numbers, so they keep their color and weight, and it takes no pointer. Nothing selected,
   nothing banded; it never follows the pointer. It follows SudokuPad's own `act` events (`select`, `deselect`, `undo`, `redo`), as
   SudokuPad's Show Seen Cells does, so a click, a drag, the arrow keys, Ctrl+A, a deselect and Undo all move it, and every redraw of the
   labels paints it again.
@@ -108,13 +113,13 @@ In the dialog, a line of small text under Frame under Dark Page (there only whil
   cell pressed) in the square where the top and left bands meet, where the left band (its width) and the top band (its height) cross, so it is the bands' own corner even when the puzzle draws past the grid, and it exists with
   2 sides and with 4. It counts from the r1c1 cell as the labels do, so it follows a pick: `r3c5` for one cell, `r3c567` for cells in one row, `r357c5` for cells
   in one column, else `N cells`; nothing to name leaves the corner empty. A label that is not one digit (10, 0, -1) puts commas between the run's labels
-  (`r1c9,10,11`), so `r1c910` is never read for it. It is one bold `text` (class `adjustable-grid-labels-name`, no pointer) after the numbers in the label
+  (`r1c9,10,11`), so `r1c910` is never read for it. It is one bold `text` (class `adjustable-grid-labels-name`, no pointer) after the numbers in their
   group, in the labels' color; its size is at most 62% of the labels' font size and smaller when its ink would take over 90% of the corner's width or height, so a
   long name is small. It is painted with the bands, so every event that moves them moves it, and it is on the same guard feature (a failure turns both off).
-- **SudokuPad's Screenshot** (#1338): the dialog copies the whole board SVG (`PuzzleTools.puzzleToSvg`), so a `<style>` that is the first child of the label group holds `svg:not(#svgrenderer) #adjustable-grid-labels, svg:not(#svgrenderer) #adjustable-grid-labels-frame { display: none; }`. The copy's root has no id, so the rule hides the labels and Dark Page's frame there and the page keeps them (`docs/research/sudokupad-screenshot-tool.md`).
+- **SudokuPad's Screenshot** (#1338): the dialog copies the whole board SVG (`PuzzleTools.puzzleToSvg`), so a `<style>` that is the first child of the label group holds `svg:not(#svgrenderer) #adjustable-grid-labels, svg:not(#svgrenderer) #adjustable-grid-labels-numbers, svg:not(#svgrenderer) #adjustable-grid-labels-frame { display: none; }`. The copy's root has no id, so the rule hides the labels and Dark Page's frame there and the page keeps them (`docs/research/sudokupad-screenshot-tool.md`).
 - **SudokuPad's labels**: one style rule, `#labels-rowcol { display: none !important; }`, in `<style id="adjustable-grid-labels-style">`.
 - **When**: at startup once a puzzle is loaded, and on the puzzle's `progressloaded` event, which ends every load, so a puzzle opened or
-  changed in the tab is labelled again. SudokuPad's `clearAllLayers` on a load empties the group and the redraw fills it. The labels
+  changed in the tab is labelled again. SudokuPad's `clearAllLayers` on a load empties the groups and the redraw fills them. The labels
   are in cell units, so a window resize needs no redraw.
 - **The board's size**: SudokuPad fits the board to what it draws, in steps of a quarter cell (16 units), as it makes room above
   for its own labels. With 4 sides at 100% the band is 50.5 units and the viewBox is `-64 -64 704 704` on a 9x9 (SudokuPad's own,
@@ -165,7 +170,7 @@ as Auto Color Cells' is, and sharing the row's width cap from `lib/bottom-row.js
   the picker's choice changes. The menu stops a press and a key inside it from reaching SudokuPad, which would stop the slider's drag. The dialog's
   Size stays the shared dialog's slider. The menu is at most the window's height less 8px and scrolls inside
   itself past that, so it is never off the page. A throw in the Look section takes the button and its menu away, as any throw in the menu does.
-- **The numbers take no stroke.** SudokuPad strokes text in the board SVG white, with a width only under its Outlines on digits setting (`docs/research/sudokupad-text-stroke.md`); the label group's text sets `stroke: none; stroke-width: 0; paint-order: normal`, `!important`, on a normal page and with Dark Page.
+- **The numbers take no stroke.** SudokuPad strokes text in the board SVG white, with a width only under its Outlines on digits setting (`docs/research/sudokupad-text-stroke.md`); the numbers' group sets `stroke: none; stroke-width: 0; paint-order: normal`, `!important`, on a normal page and with Dark Page.
 - **Numbering** is two whole-row actions. **Choose r1c1…** starts the pick (see "The pick") and says at its right where the r1c1
   cell is in the whole grid: `top left`, else its row and column counted from the grid's corner, such as `r2c2`.
   **Choose labelled cells…** starts the range (see "The labelled range") and says `all`, else the range's two corners in the
@@ -211,9 +216,10 @@ same saved keys. The saved settings are:
 - **Band color** and **Highlight color** are color inputs like Color, each with its own button (**Default color**) that puts the
   setting back; an unset Band color reads "default", and an unset Highlight color's swatch shows the highlight as it is drawn, the
   tint mixed with what is under it (the Band color, or Dark Page's page color on the dark frame), and reads "band tint".
-  Nothing is saved for it, and a color picked there fills the highlight opaque. **Frame under Dark Page** is a drop-down, there only while Dark Page is on the page
+  Nothing is saved for it, and a color picked there fills the highlight opaque. Highlight color and its line of help are hidden, their room kept, while Highlight selected rows and columns is unticked, as Pen Tool
+  Extras hides a row with no effect (#2230). **Frame under Dark Page** is a drop-down, there only while Dark Page is on the page
   (its `--dark-page-color` is on the body when the dialog opens); changing it also changes what the unset Color and Highlight color show.
-- **Show labels off** removes the label group and the rule that hides SudokuPad's labels, so SudokuPad's own show again if its
+- **Show labels off** removes both groups and the rule that hides SudokuPad's labels, so SudokuPad's own show again if its
   Show Row/Col Labels is on, and a reader of the r1c1 attributes falls back to SudokuPad's rule. On again draws them and hides
   SudokuPad's.
 - **A malformed saved value** (a choice of sides that is not 2 or 4, a size off the slider's steps, a color that is not `#rrggbb`)
@@ -247,7 +253,7 @@ open puzzle, and are no part of the settings dialog's draft.
 - **↺** forgets the puzzle's pick, so label 1 returns to `getMinMaxRC()`'s rule, and removes its saved row.
 - **Pick mode shows** (#1515): `crosshair` over the board (`html.adjustable-grid-labels-picking #svgrenderer`); a line of text,
   `#adjustable-grid-labels-pick-line`, dark on pale yellow, centred on top of the labels and held inside the window's left and top
-  edges; a purple fill, `.adjustable-grid-labels-shade`, on the cell under the pointer; and the numbers counted as if that
+  edges; a purple fill, `.adjustable-grid-labels-shade`, on the cell under the pointer, under the solver's pen and digits and over the givens; and the numbers counted as if that
   cell were the r1c1 cell. Off the grid the fill goes and the numbers count from what is picked. Nothing is saved by pointing, and the
   r1c1 attributes stay on what is picked. All of it is gone when pick mode ends.
 - **The pick press only picks**: a capture-phase `pointerdown` on the window, stopped and default-prevented, which also stops its

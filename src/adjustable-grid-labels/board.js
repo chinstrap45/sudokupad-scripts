@@ -107,9 +107,18 @@ export function drawnBoxes (svg, { rows, cols }, cellSize) {
     const gap = gapOf(whole)
     const isGrid = layer.id === GRID_LAYER_ID
     if (gap >= 0 && isGrid) return [whole]
-    const members = membersOf(gap < 0 ? allIn(layer) : writtenStrokes(layer).filter(({ half }) => half > gap).flatMap(({ element }) => [element, ...allIn(element)]), ', defs, clipPath, mask, pattern, symbol, marker')
-    const seen = (gap < 0 && members.length === 0 ? [layer] : members).filter((member) => drawnToBeSeen(member, layer)).flatMap((member) => (isGrid ? boxOf(member) : strokedBox(member)))
-    return gap < 0 ? seen : [whole, ...seen]
+    const stroked = strokedIn(layer)
+    const elements = gap < 0 ? allIn(layer) : stroked.filter((element) => writtenHalf(element) > gap).flatMap((element) => [element, ...allIn(element)])
+    const members = membersOf(elements, ', defs, clipPath, mask, pattern, symbol, marker')
+    // A shape further inside than any stroke of the layer reaches moves nothing, seen or not, and its style, which is slow to read, is left alone.
+    const widest = widestHalf(stroked)
+    const boxes = (gap < 0 && members.length === 0 ? [layer] : members).flatMap((member) => {
+      const bare = boxOf(member)
+      if (bare.every((box) => gapOf(box) >= widest)) return bare
+      if (!drawnToBeSeen(member, layer)) return []
+      return isGrid ? bare : strokedBox(member)
+    })
+    return gap < 0 ? boxes : [whole, ...boxes]
   }
   // Not every child is graphics: the filter below drops one with no `getBBox`.
   return /** @type {SVGGraphicsElement[]} */ ([...svg.children]).filter((child) => !skipped.includes(child.id) && typeof child.getBBox === 'function').flatMap((child) => {
@@ -119,14 +128,16 @@ export function drawnBoxes (svg, { rows, cols }, cellSize) {
 }
 
 const allIn = (/** @type {Element} */ root) => [...root.querySelectorAll('*')]
-const writtenStrokes = (/** @type {Element} */ root) => [...root.querySelectorAll('[stroke-width]')].map((element) => ({ element, half: (Number.parseFloat(element.getAttribute('stroke-width') ?? '') || 0) / 2 }))
+const strokedIn = (/** @type {Element} */ root) => [...root.querySelectorAll('[stroke-width]')]
+const writtenHalf = (/** @type {Element} */ element) => (Number.parseFloat(element.getAttribute('stroke-width') ?? '') || 0) / 2
+const widestHalf = (/** @type {Element[]} */ elements) => elements.reduce((widest, element) => Math.max(widest, writtenHalf(element)), 0)
 
 // Half the width of the puzzle's outer border, in board units: the widest stroke SudokuPad draws in its grid layer, which is the box's border, centred on the grid's
 // edge.
 /** @param {SVGSVGElement} svg */
 export function halfOuterBorder (svg) {
   const layer = svg.querySelector(`#${GRID_LAYER_ID}`)
-  return Math.max(0, ...(layer ? writtenStrokes(layer).map(({ half }) => half) : []))
+  return layer ? widestHalf(strokedIn(layer)) : 0
 }
 
 // SudokuPad's Screenshot copies the whole board SVG (docs/research/sudokupad-screenshot-tool.md), so what the script draws there would be in every screenshot.

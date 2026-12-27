@@ -607,7 +607,7 @@ test('drawnBoxes: a shape written to show nothing adds no box, and a visible one
   assert.deepEqual(boxes([{ box: grid }, { box: wide, written: { fill: 'none' }, computed: { stroke: 'rgba(0, 0, 0, 0)' } }]), [grid], 'a transparent stroke from the group does not')
   assert.deepEqual(boxes([{ box: grid }, { box: wide, written: { fill: '#00000000' }, computed: { stroke: 'rgba(255, 255, 255, 0.7)', 'stroke-width': '0px' } }]), [grid], "nor the page's stroke of no width, which every text has")
   assert.deepEqual(boxes([{ box: grid }, { box: wide, written: { fill: '#ff8080' }, computed: { fill: 'rgba(0, 0, 0, 0)', 'fill-opacity': '0', opacity: '0' } }]), [grid, wide], 'what the page hides for a while counts')
-  assert.deepEqual(boxes([{ box: grid }, { box: wide }], { opacity: '0' }), [], 'a hidden layer hides what is in it')
+  assert.deepEqual(boxes([{ box: wide }], { opacity: '0' }), [], 'a hidden layer hides what is in it')
   withDomPoint(() => {
     const svg = (layer) => ({ children: [layer], getScreenCTM: () => ({ inverse: () => ({ multiply: (m) => m }) }) })
     const defs = layerOf('underlay', [{ box: grid }, { box: wide, inDefs: true }])
