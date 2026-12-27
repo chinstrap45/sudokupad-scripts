@@ -60,76 +60,95 @@ describe('runFiles', () => {
     'fails-in-a-helper': "const { shared } = await import('./helper.mjs'); shared()",
     'fails-a-hook': "test.describe('group', () => { test.before(() => { throw new Error('no browser') }); test('inside', () => {}) })",
     'does-not-load': "import './not-there.mjs'",
+    skips: "test('why not', { skip: 'slow' }, () => {}); test.describe.skip('whole', () => { test('inside', () => {}) }); test('ran', () => {})",
     'exits-non-zero': "test('fine', () => {}); process.on('exit', () => { process.exitCode = 1 })"
   }
 
   // What `runFiles` answers for `names` of BODIES, in a process of its own with `context` as NODE_TEST_CONTEXT.
-  const resultOf = (t, names, context) => {
+  const resultOf = (t, names, { context, ...options } = /** @type {{ context?: string, only?: string[] }} */ ({})) => {
     const { dir, put } = throwawayRepo(t)
     put('helper.mjs', "import test from 'node:test'\nexport const shared = () => { test('from a helper', () => { throw new Error('red') }) }\n")
     for (const name of names) put(`${name}.mjs`, `import test from 'node:test'\n${BODIES[name]}\n`)
     const files = names.map((name) => relative(ROOT, join(dir, `${name}.mjs`)))
     put('driver.mjs', `const { runFiles } = await import(${JSON.stringify(new URL('./run-live.mjs', import.meta.url).href)})
-      const { failed, seconds } = await runFiles(${JSON.stringify(files)})
-      console.log('\\nRESULT ' + JSON.stringify({ failed: [...failed], timed: Object.keys(seconds).length }))`)
+      const { failed, seconds, tests, skipped } = await runFiles(${JSON.stringify(files)}, ${JSON.stringify(options)})
+      console.log('\\nRESULT ' + JSON.stringify({ failed: [...failed], timed: Object.keys(seconds).length, tests, skipped }))`)
     const { stdout, stderr } = spawnSync(process.execPath, [join(dir, 'driver.mjs')], { env: { ...process.env, NODE_TEST_CONTEXT: context }, encoding: 'utf8' })
-    const { failed, timed } = JSON.parse(/^RESULT (.*)$/m.exec(stdout)?.[1] ?? assert.fail(stderr))
+    const { failed, timed, tests, skipped } = JSON.parse(/^RESULT (.*)$/m.exec(stdout)?.[1] ?? assert.fail(stderr))
     const bare = (path) => path.replace(/.*\//, '')
-    return { failed: Object.fromEntries(failed.map(([file, checks]) => [bare(file), checks.map(bare)])), timed, stdout }
+    return { failed: Object.fromEntries(failed.map(([file, failures]) => [bare(file), failures.map((f) => [bare(f.name), f.kind])])), failures: failed.flatMap(([, f]) => f), timed, tests, skipped, stdout }
   }
 
-  it('names each failed file with its checks: a failed check or hook, a file that does not load, one that exits non-zero', (t) => {
-    const { failed, timed, stdout } = resultOf(t, Object.keys(BODIES), undefined)
+  it('names each failed file with its failures: a failed check is one that ran, and a failed hook, a file that does not load and one that exits non-zero did not run', (t) => {
+    const { failed, timed, stdout } = resultOf(t, Object.keys(BODIES))
     assert.deepEqual(failed, {
-      'fails-a-check.mjs': ['broken'],
-      'fails-in-a-helper.mjs': ['from a helper'],
-      'fails-a-hook.mjs': ['group'],
-      'does-not-load.mjs': ['does-not-load.mjs'],
-      'exits-non-zero.mjs': ['exits-non-zero.mjs']
+      'fails-a-check.mjs': [['broken', 'check']],
+      'fails-in-a-helper.mjs': [['from a helper', 'check']],
+      'fails-a-hook.mjs': [['group', 'unrun']],
+      'does-not-load.mjs': [['does-not-load.mjs', 'unrun']],
+      'exits-non-zero.mjs': [['exits-non-zero.mjs', 'unrun']]
     })
     assert.ok(timed >= 5, 'each file that loaded is timed')
     assert.match(stdout, /✖ broken/, 'the checks are printed')
   })
 
   it('counts a file that never ran as failed: Node skips every file, with no failure, when it takes the run for one inside a test', (t) => {
-    assert.deepEqual(resultOf(t, ['passes'], 'child').failed, { 'passes.mjs': [] })
+    assert.deepEqual(resultOf(t, ['passes'], { context: 'child' }).failed, { 'passes.mjs': [['passes.mjs', 'unrun']] })
+  })
+
+  it('gives each test its path and a failure its error, and lists what was skipped', (t) => {
+    const { tests, failures, skipped } = resultOf(t, ['fails-a-check', 'skips'])
+    assert.deepEqual(tests, ['group broken', 'later', 'why not', 'ran'])
+    assert.deepEqual(failures.map(({ path, error }) => ({ path, error })), [{ path: 'group broken', error: 'red' }])
+    assert.deepEqual(skipped, [{ name: 'why not', suite: false, reason: 'slow' }, { name: 'whole', suite: true, reason: '' }])
+  })
+
+  it('runs only the tests whose path matches', (t) => {
+    assert.deepEqual(resultOf(t, ['fails-a-check'], { only: ['(?:^| )later$'] }).tests, ['later'])
   })
 })
 
 describe('runPart', () => {
-  // `outcomes`: the failed files of each run in turn.
-  const part = async (...outcomes) => {
+  const failure = (name, kind = /** @type {'check' | 'unrun'} */ ('check')) => ({ name, path: `suite ${name}`, kind, error: 'red' })
+  // `outcomes`: the failures of each run in turn, by file.
+  const part = async (outcomes, again = undefined) => {
     const ran = []
     const lines = []
-    const runOnce = async (files) => { ran.push(files); return { failed: new Map(Object.entries(outcomes.shift())), seconds: {} } }
-    const ok = await runPart(['a', 'b'], runOnce, (line) => lines.push(line))
-    return { ok, ran, log: lines.join('\n') }
+    const runOnce = async (files) => { ran.push(files); return { failed: new Map(Object.entries(outcomes.shift())), seconds: {}, tests: [], skipped: [] } }
+    const { failed, slipped } = await runPart(['a', 'b'], { runOnce, log: (line) => lines.push(line), again })
+    return { failed: Object.fromEntries([...failed].map(([file, f]) => [file, f.map(({ name }) => name)])), slipped: slipped.map(({ file, name }) => [file, name]), ran, log: lines.join('\n') }
   }
 
   it('runs a green part once', async () => {
-    const { ok, ran, log } = await part({})
-    assert.equal(ok, true)
+    const { failed, slipped, ran, log } = await part([{}])
+    assert.deepEqual({ failed, slipped }, { failed: {}, slipped: [] })
     assert.deepEqual(ran, [['a', 'b']])
     assert.doesNotMatch(log, /second run/)
     assert.doesNotMatch(log, /::warning/)
   })
 
   it('runs only the failed file again, and is green naming its check when it then passes', async () => {
-    const { ok, ran, log } = await part({ b: ['slow check'] }, {})
-    assert.equal(ok, true)
+    const { failed, slipped, ran, log } = await part([{ b: [failure('slow check')] }, {}])
+    assert.deepEqual({ failed, slipped }, { failed: {}, slipped: [['b', 'slow check']] })
     assert.deepEqual(ran, [['a', 'b'], ['b']])
     assert.match(log, /^needed a second run: b: slow check$/m)
     assert.match(log, /^::warning title=Needed a second run::b: slow check$/m)
   })
 
-  it('is red when a file fails twice, naming the check that failed the second time', async () => {
-    const { ok, ran, log } = await part({ a: ['one'], b: ['two'] }, { b: ['three'] })
-    assert.equal(ok, false)
+  it('is red when a file fails twice, naming the check that failed the second time and, apart, the one that then passed', async () => {
+    const { failed, slipped, ran, log } = await part([{ a: [failure('one')], b: [failure('two'), failure('four')] }, { b: [failure('three'), failure('four')] }])
+    assert.deepEqual({ failed, slipped }, { failed: { b: ['three', 'four'] }, slipped: [['a', 'one'], ['b', 'two']] })
     assert.equal(ran.length, 2)
     assert.match(log, /^needed a second run: a: one$/m)
-    assert.match(log, /^failed twice: b: three$/m)
+    assert.match(log, /^failed twice: b: three; four$/m)
     assert.doesNotMatch(log, /::warning title=Needed a second run::b/)
     assert.match(log, /^::warning title=Needed a second run::a: one$/m)
+  })
+
+  it('leaves a file red with no second run when `again` says no of its failures', async () => {
+    const { failed, ran } = await part([{ a: [failure('one')], b: [failure('b', 'unrun')] }, {}], (failures) => failures.some((f) => f.kind !== 'unrun'))
+    assert.deepEqual(failed, { b: ['b'] })
+    assert.deepEqual(ran, [['a', 'b'], ['a']])
   })
 })
 
