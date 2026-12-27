@@ -59,4 +59,4 @@ It is done when it prints a table for each stage and exits 0. Exit 1 means it di
 ## Record it
 
 1. Add a dated section to `docs/research/large-puzzle-speed.md`: the tables, the commit of the scripts, and what failed, was left out or ran beside it. The rows are kept at the path the run prints.
-2. When Large Puzzle Tools' own figures changed, update the table on `site/large-puzzle-tools.html` and its line in `docs/large-puzzle-tools.md` (§ Speed fixes) from that section, all rows and the date.
+2. When Large Puzzle Tools' own figures changed, update the table on `site/large-puzzle-tools.html` and its line in `docs/large-puzzle-tools.md` (§ Speed fixes) from that section, all rows. The page keeps to the rows that gain and says nothing of how it was timed (Chris, 2026-12-27).
