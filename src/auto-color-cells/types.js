@@ -12,7 +12,6 @@
  * @typedef {{ from: CellProfile, to: CellProfile }} StepProfiles
  * @typedef {ReturnType<typeof import('./session.js').createSession>} Session
  * @typedef {SudokuPadApp} App SudokuPad's app.
- * @typedef {any} SudokuCell One of SudokuPad's own cell objects, whose members are SudokuPad's.
  * @typedef {{ pages: LaidPage[], paintKey: string | null | undefined, state: ProfileState, selected: number, keptName: string, brush: string | null, page: number, origins: Array<number | null> }} Draft
  */
 

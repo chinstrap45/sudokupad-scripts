@@ -7,7 +7,7 @@ import { TIMED_OUT, withinLimit } from './time-limit.mjs'
 
 /** @typedef {{ mutant: { file: string, family: string }, verdict: string, runs: import('./plants-stats.mjs').Run[] }} Outcome */
 
-const VERDICTS = ['caught', 'missed', 'invisible', 'unreachable', 'load-error', 'timed-out']
+export const VERDICTS = ['caught', 'missed', 'invisible', 'unreachable', 'load-error', 'timed-out']
 // A page opens and answers in seconds; past this it is stuck.
 const LOAD_LIMIT_MS = 120000
 // A page that answered closes in well under this; a longer wait on it is the browser stuck, not a slow close.

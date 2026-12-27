@@ -18,7 +18,7 @@ const whiteOutsideHole = async (p) => {
     const r = document.getElementById('adjustable-grid-labels-frame').getBoundingClientRect()
     return { left: r.left - box.left, top: r.top - box.top, right: r.right - box.left, bottom: r.bottom - box.top }
   })
-  const { data, width, height } = await decode(p, await p.locator('#svgrenderer').screenshot())
+  const { data, width, height } = decode(await p.locator('#svgrenderer').screenshot())
   let white = 0
   // The box's own fractional edge leaves a sliver of the page in its last pixel row and column.
   for (let y = 0; y < height - 1; y++) {
@@ -69,7 +69,7 @@ describe('Adjustable Grid Labels\' frame on a Dark Page', { concurrency: false }
       const r = Framework.app.svgRenderer.getElem().getBoundingClientRect()
       return { left: r.left, top: r.top, right: r.right, bottom: r.bottom, page: window.getComputedStyle(document.body).backgroundColor.match(/\d+/g).slice(0, 3).map(Number) }
     })
-    const { data, width } = await decode(opened.p, await opened.p.screenshot())
+    const { data, width } = decode(await opened.p.screenshot())
     const lighter = []
     const check = (x, y, edge) => {
       const i = (y * width + x) * 4
@@ -296,7 +296,7 @@ describe('Adjustable Grid Labels\' bands on a normal page', { concurrency: false
   })
 
   const pixelAt = async (p, [x, y]) => {
-    const { width, data } = await decode(p, await p.screenshot())
+    const { width, data } = decode(await p.screenshot())
     const i = (Math.floor(y) * width + Math.floor(x)) * 4
     return [...data.subarray(i, i + 3)]
   }

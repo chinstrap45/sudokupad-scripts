@@ -12,7 +12,6 @@ import { outsideGroups, restoredColoring, strippedGivens } from './undo-history.
 /** @typedef {import('./types.js').StepProfiles} StepProfiles */
 /** @typedef {import('./types.js').Session} Session */
 /** @typedef {import('./types.js').App} App */
-/** @typedef {import('./types.js').SudokuCell} SudokuCell */
 
 /** @param {App} app */
 const allCells = (app) => [].concat(app.puzzle.cells).flat(Infinity)

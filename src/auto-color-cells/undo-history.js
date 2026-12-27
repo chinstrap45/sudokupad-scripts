@@ -2,7 +2,7 @@ import { groupKeys, keyOfDigitMap } from './groups.js'
 
 /** @typedef {import('./types.js').Group} Group */
 /** @typedef {import('./types.js').PlanCell} PlanCell */
-/** @typedef {any} Mode a session mode, kept as given and never read here: the tests give it plain labels, the session its `{ on }` object. */
+/** @typedef {import('./types.js').Mode} Mode */
 /** @typedef {import('./types.js').CellProfile} CellProfile */
 /** @typedef {import('./types.js').StepProfiles} StepProfiles */
 /** @typedef {{ at: number, from: Mode, to: Mode, profiles: StepProfiles, pageOnly?: boolean }} ModeStep `pageOnly`: a step the player did not take, which moves the button on this page and saves nothing. */

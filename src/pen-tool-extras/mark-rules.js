@@ -112,7 +112,7 @@ function planCycleClick (cycle, valueOf, present, settings) {
 
 // `valueOf` maps each type of `cycle` to its pen value.
 /**
- * @param {any} cell SudokuPad's cell.
+ * @param {SudokuCell} cell
  * @param {Cycle} cycle
  * @param {Record<string, string>} valueOf
  */
@@ -216,7 +216,7 @@ export function clickedMarks (acts) {
 
 /**
  * @param {string} kind
- * @param {any} cell SudokuPad's cell.
+ * @param {SudokuCell} cell
  */
 export function cornerMarks (kind, cell) {
   const [x, circle] = CORNER_VALUES[kind]
@@ -228,7 +228,7 @@ export function penValuesOf (cell) {
   return (cell.pen || []).map((valueColor) => valueColor[0])
 }
 
-/** @typedef {{ cell: any, values: string[] }} HeldMarks A cell and the mark values meant on it. */
+/** @typedef {{ cell: SudokuCell, values: string[] }} HeldMarks A cell and the mark values meant on it. */
 /** @param {HeldMarks} marks */
 export function holdsMark (marks) {
   return marks.values.some((value) => penValuesOf(marks.cell).includes(value))
@@ -253,7 +253,7 @@ export function marksAtPoint (point, { grid, radius, takesCorner, stockActs }) {
 }
 
 /**
- * @param {any} cell SudokuPad's cell.
+ * @param {SudokuCell} cell
  * @param {{ remove: string[], add: string | null }} plan
  */
 export function planActs (cell, plan) {

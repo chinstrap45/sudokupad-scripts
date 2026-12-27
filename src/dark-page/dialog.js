@@ -23,7 +23,7 @@ const DIALOG_CSS = [
 
 /**
  * Returns a function that opens the Page color dialog. `page`: `color()` is the color in force, `show(color)` paints one without saving it, `save(color)` keeps it.
- * @param {{ guard: ReturnType<typeof import('../../lib/sudokupad.js').createGuard>, script: { name: string, version: string }, dialogs: DialogFramework, entry: Feature, feature: Feature, store: Store, page: { color: () => string, show: (color: string) => void, save: (color: string) => void } }} context
+ * @param {{ guard: Guard, script: { name: string, version: string }, dialogs: DialogFramework, entry: Feature, feature: Feature, store: Store, page: { color: () => string, show: (color: string) => void, save: (color: string) => void } }} context
  */
 export function createColorDialog ({ guard, script, dialogs, entry, feature, store, page }) {
   // `page.color()` is set only after the write, so the stored color is all a failed Save or Paste can leave changed.

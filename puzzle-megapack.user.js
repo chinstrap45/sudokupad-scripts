@@ -770,6 +770,15 @@ ${stack}`;
     });
   }
   var SETTINGS_DIALOG_NEEDS = { "Framework.addSetting": "function", "Framework.showDialog": "function", "Framework.closeDialog": "function" };
+  var settingsFeature = ({ saves = false, onSkip = () => {
+  } } = {}) => ({
+    label: "settings",
+    needs: saves ? { ...SETTINGS_DIALOG_NEEDS, "Framework.setData": "function", "Framework.removeData": "function" } : SETTINGS_DIALOG_NEEDS,
+    onSkip() {
+      onSkip();
+      Framework.closeDialog();
+    }
+  });
   function settingsGroup(framework) {
     const isSection = ({ name }) => name === SETTINGS_SECTION.name;
     try {
@@ -1236,9 +1245,9 @@ ${stack}`;
     }
     const close = () => release()?.remove();
     function place2() {
-      const element3 = document.querySelector(button);
-      if (!menu || !element3) return;
-      const rect = element3.getBoundingClientRect();
+      const element2 = document.querySelector(button);
+      if (!menu || !element2) return;
+      const rect = element2.getBoundingClientRect();
       const columnLeft = document.querySelector(CONTROLS_SELECTOR)?.getBoundingClientRect().left ?? 0;
       const left = Math.min(Math.max(rect.right - menu.offsetWidth + MENU_OVERHANG_PX, columnLeft, MENU_EDGE_PX), window.innerWidth - menu.offsetWidth - MENU_EDGE_PX);
       menu.style.left = `${Math.max(left, 0)}px`;
@@ -1489,8 +1498,8 @@ ${stack}`;
 
   // src/adjustable-grid-labels/ink.js
   var INK_KEYS = ["left", "right", "ascent", "descent"];
-  function inkReader(element3, weight) {
-    const style = window.getComputedStyle(element3);
+  function inkReader(element2, weight) {
+    const style = window.getComputedStyle(element2);
     const context = document.createElement("canvas").getContext("2d");
     context.font = `${style.fontStyle} ${weight ?? style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
     return (text) => {
@@ -1530,6 +1539,13 @@ ${stack}`;
 
   // lib/settings-table.js
   var savedBoolean = (data) => typeof data === "boolean" ? data : void 0;
+  var oneOf = (values) => (data) => values.includes(
+    /** @type {T} */
+    data
+  ) ? (
+    /** @type {T} */
+    data
+  ) : void 0;
   function sameValue(a, b) {
     return a === b || isPlainObject(a) && isPlainObject(b) && Object.keys(a).every((name) => a[name] === b[name]);
   }
@@ -1553,6 +1569,69 @@ ${stack}`;
     const changed = rows.filter((row) => forced.has(row.name) || changedRows([row], draft, current).length > 0);
     saveTable(store2, changed, draft);
     return changed;
+  }
+  function settingsOf(rows, pasteRows = rows) {
+    return {
+      rows,
+      defaults: tableDefaults(rows),
+      /** @param {Store} store */
+      read: (store2) => readTable(rows, store2),
+      /**
+       * @param {Store} store
+       * @param {Record<string, unknown>} values
+       */
+      save: (store2, values) => saveTable(store2, rows, values),
+      /**
+       * @param {Store} store
+       * @param {Record<string, unknown>} draft
+       * @param {Record<string, unknown>} current
+       * @param {Set<string>} [forced]
+       */
+      saveChanged: (store2, draft, current, forced) => saveChangedTable(store2, rows, draft, current, forced),
+      readers: pasteReaders(pasteRows),
+      /** @param {Store} store */
+      copied: (store2) => JSON.stringify(copiedTable(rows, store2)),
+      /**
+       * @param {Record<string, unknown>} current
+       * @param {Record<string, unknown>} values
+       */
+      pasted: (current, values) => withPasted(rows, current, values)
+    };
+  }
+
+  // lib/settings-draft.js
+  function settingsDraft({ table: table4, store: store2, current, apply, show, runInDialog, canRestore = () => true }) {
+    const { rows } = table4;
+    const draft = { ...current() };
+    const restored = /* @__PURE__ */ new Set();
+    function paste(values) {
+      const next = table4.pasted(current(), values);
+      table4.saveChanged(store2, next, current(), pastedNames(rows, values));
+      apply(next);
+      rows.filter((row) => row.key in values).forEach((row) => {
+        draft[row.name] = next[row.name];
+        show(row.name);
+      });
+    }
+    return {
+      draft,
+      changed: () => changedRows(rows, draft, current()).length > 0 || restored.size > 0,
+      snapshot: () => snapshotStore(store2, tableKeys(rows), () => {
+        const was = current();
+        return () => apply(was);
+      }),
+      save: () => {
+        table4.saveChanged(store2, draft, current(), restored);
+        apply({ ...draft });
+      },
+      restore: () => rows.filter((row) => canRestore(row.name)).forEach((row) => {
+        draft[row.name] = table4.defaults[row.name];
+        restored.add(row.name);
+        show(row.name);
+      }),
+      paste,
+      copyPaste: { copied: () => runInDialog(() => table4.copied(store2)), readers: table4.readers, apply: paste }
+    };
   }
 
   // lib/page-style-watch.js
@@ -1870,6 +1949,14 @@ ${stack}`;
     return row >= 0 && row < rows && col >= 0 && col < cols ? { row, col } : null;
   }
 
+  // lib/ui-tweaks-halo.js
+  var UI_TWEAKS_STYLE_ID = "ui-tweaks-style";
+  var UI_TWEAKS_HALO_STYLE_ID = "ui-tweaks-halo-style";
+  var UI_TWEAKS_STYLE_IDS = [UI_TWEAKS_STYLE_ID, UI_TWEAKS_HALO_STYLE_ID];
+  var HALO_LAYER_ID = "ui-tweaks-halo-layer";
+  var MARK_GROUPS = ["cell-pencilmarks", "cell-candidates"];
+  var HALO_GROUP_ORDER = [...MARK_GROUPS].reverse();
+
   // src/adjustable-grid-labels/names.js
   var SCRIPT_NAME = "Adjustable Grid Labels";
   var CLASS_PREFIX = GRID_LABELS_CLASS_PREFIX;
@@ -1880,7 +1967,6 @@ ${stack}`;
   var SUDOKUPAD_LABELS_ID = "labels-rowcol";
   var SOLVER_LAYER_IDS = ["cell-highlights", "cell-errors", "cell-pen", "cell-pencilmarks", "cell-candidates", "cell-values"];
   var GIVENS_LAYER_ID = "cell-givens";
-  var HALO_LAYER_ID = "ui-tweaks-halo-layer";
   var SVG_NS = "http://www.w3.org/2000/svg";
 
   // src/adjustable-grid-labels/board.js
@@ -1901,13 +1987,33 @@ ${stack}`;
       group
     );
   }
+  var PAINTED_TAGS = ["rect", "circle", "ellipse", "path", "polygon", "polyline", "line", "text"];
+  function paints(element2, topmost) {
+    for (let at = (
+      /** @type {Element | null} */
+      element2
+    ); at; at = at === topmost ? null : at.parentElement) {
+      const css = window.getComputedStyle(at);
+      if (css.display === "none" || css.visibility === "hidden" || css.visibility === "collapse" || Number.parseFloat(css.opacity) === 0) return false;
+    }
+    if (!PAINTED_TAGS.includes(element2.tagName)) return true;
+    const own = window.getComputedStyle(element2);
+    const shows = (paint, opacity) => paint !== "none" && !isTransparent(paint) && Number.parseFloat(opacity) !== 0;
+    return shows(own.fill, own.fillOpacity) || shows(own.stroke, own.strokeOpacity) && Number.parseFloat(own.strokeWidth) !== 0;
+  }
+  function membersOf(root, hidden = "") {
+    return (
+      /** @type {SVGGraphicsElement[]} */
+      [...root.querySelectorAll("*")].filter((member) => !["g", "svg", "a", "switch"].includes(member.tagName) && !member.parentElement?.closest("text" + hidden) && typeof member.getBBox === "function")
+    );
+  }
   function drawnBoxes(svg, { rows, cols }, cellSize) {
     const toBoard = svg.getScreenCTM()?.inverse();
     if (!toBoard) return [];
     const skipped = [GROUP_ID, FRAME_ID, SUDOKUPAD_LABELS_ID, HALO_LAYER_ID, ...SOLVER_LAYER_IDS];
-    const boxOf2 = (element3) => {
-      const { x, y, width, height } = element3.getBBox();
-      const own = element3.getScreenCTM();
+    const boxOf2 = (element2) => {
+      const { x, y, width, height } = element2.getBBox();
+      const own = element2.getScreenCTM();
       if (!own) return [];
       const matrix = toBoard.multiply(own);
       const corners = [[x, y], [x + width, y], [x, y + height], [x + width, y + height]].map(([cx, cy]) => new window.DOMPoint(cx, cy).matrixTransform(matrix));
@@ -1916,20 +2022,23 @@ ${stack}`;
       return [{ x: Math.min(...xs), y: Math.min(...ys), width: Math.max(...xs) - Math.min(...xs), height: Math.max(...ys) - Math.min(...ys) }];
     };
     const inGrid = (box) => box.x + box.width / 2 >= 0 && box.x + box.width / 2 <= cols * cellSize && box.y + box.height / 2 >= 0 && box.y + box.height / 2 <= rows * cellSize;
+    const pastGrid = (box) => box.x < 0 || box.y < 0 || box.x + box.width > cols * cellSize || box.y + box.height > rows * cellSize;
+    const shapesOf = (layer) => {
+      const whole = boxOf2(layer);
+      if (!whole.some(pastGrid)) return whole;
+      const members = membersOf(layer, ", defs, clipPath, mask, pattern, symbol, marker");
+      return (members.length === 0 ? [layer] : members).filter((member) => paints(member, layer)).flatMap(boxOf2);
+    };
     return (
       /** @type {SVGGraphicsElement[]} */
       [...svg.children].filter((child) => !skipped.includes(child.id) && typeof child.getBBox === "function").flatMap((child) => {
-        if (child.id !== GIVENS_LAYER_ID) return boxOf2(child);
-        const members = (
-          /** @type {SVGGraphicsElement[]} */
-          [...child.querySelectorAll("*")].filter((member) => member.tagName !== "g" && !member.parentElement?.closest("text") && typeof member.getBBox === "function")
-        );
-        return members.flatMap((member) => boxOf2(member).filter((box) => member.tagName !== "text" || !inGrid(box)));
+        if (child.id !== GIVENS_LAYER_ID) return shapesOf(child);
+        return membersOf(child).flatMap((member) => boxOf2(member).filter((box) => member.tagName !== "text" || !inGrid(box)));
       })
     );
   }
   function halfOuterBorder(svg) {
-    const widths = [...svg.querySelector("#cell-grids")?.querySelectorAll("[stroke-width]") ?? []].map((element3) => Number.parseFloat(element3.getAttribute("stroke-width") ?? ""));
+    const widths = [...svg.querySelector("#cell-grids")?.querySelectorAll("[stroke-width]") ?? []].map((element2) => Number.parseFloat(element2.getAttribute("stroke-width") ?? ""));
     return Math.max(0, ...widths.filter(Number.isFinite)) / 2;
   }
   var SCREENSHOT_CSS = `svg:not(${BOARD_SELECTOR2}) #${GROUP_ID}, svg:not(${BOARD_SELECTOR2}) #${FRAME_ID} { display: none; }`;
@@ -2011,11 +2120,11 @@ ${stack}`;
   var chosenHex = (color) => savedHex(color);
   var ENVELOPE = { load: loadEnveloped, save: saveEnveloped };
   var SIDE_CHOICES = [2, 4];
-  var savedSides = (data) => SIDE_CHOICES.includes(data) ? data : void 0;
+  var savedSides = oneOf(SIDE_CHOICES);
   var sidesOn = (count) => ({ top: true, left: true, bottom: count === 4, right: count === 4 });
   var SIDES_KEY = `${KEY_PREFIX}sides`;
   var FRAME_CHOICES = ["dark", "light"];
-  var savedFrame = (data) => FRAME_CHOICES.includes(data) ? data : void 0;
+  var savedFrame = oneOf(FRAME_CHOICES);
   var BAND_BLENDED = "#ffffff";
   var SETTING_ROWS = [
     { name: "show", key: `${KEY_PREFIX}show`, read: savedBoolean, fallback: true },
@@ -2032,10 +2141,9 @@ ${stack}`;
     { name: "highlightColor", key: `${KEY_PREFIX}highlightColor`, read: savedColor, fallback: "" }
   ].map((row) => ({ ...row, envelope: ENVELOPE }));
   var OPTION_NAMES = { bold: "Bold", highlight: "Highlight selected rows and columns", nameSelected: "Name selected cells in the top-left corner", letters: "Letters for the labels before 1" };
-  var DEFAULT_SETTINGS = tableDefaults(SETTING_ROWS);
-  var readSettings = (store2) => readTable(SETTING_ROWS, store2);
-  var saveChangedSettings = (store2, settings, current, forced) => saveChangedTable(store2, SETTING_ROWS, settings, current, forced);
-  var READERS = pasteReaders(SETTING_ROWS);
+  var settingsTable = settingsOf(SETTING_ROWS);
+  var DEFAULT_SETTINGS = settingsTable.defaults;
+  var { read: readSettings, save: saveSettings, saveChanged: saveChangedSettings, readers: READERS, copied: copiedSettings } = settingsTable;
   var OLD_SIDE_KEYS = SIDES.map((side) => KEY_PREFIX + side);
   var sidesFromOld = (isOn) => SIDES.every(isOn) ? 4 : 2;
   function moveSides(store2) {
@@ -2075,7 +2183,6 @@ ${stack}`;
     const malformed = OLD_SIDE_KEYS.find((key) => key in data && typeof data[key] !== "boolean");
     return { ...rest, [SIDES_KEY]: malformed ? data[malformed] ?? null : sidesFromOld((side) => data[KEY_PREFIX + side] !== false) };
   }
-  var copiedSettings = (store2) => JSON.stringify(copiedTable(SETTING_ROWS, store2));
 
   // src/adjustable-grid-labels/look.js
   var RUN_CLASS = `${CLASS_PREFIX}run`;
@@ -2237,7 +2344,7 @@ ${stack}`;
         return { filter, run };
       });
       const defs = runs.length > 0 ? [document.createElementNS(SVG_NS, "defs")] : [];
-      defs.forEach((element3) => element3.append(...runs.map(({ filter }) => filter)));
+      defs.forEach((element2) => element2.append(...runs.map(({ filter }) => filter)));
       group.replaceChildren(screenshotRule(), ...defs, ...runs.map(({ run }) => run), ...bands, ...labelPlacements(drawnLabels, cellSize, labelBands, inkOf).map(({ text, x, y }) => {
         const label = document.createElementNS(SVG_NS, "text");
         label.setAttribute(
@@ -2535,10 +2642,6 @@ ${stack}`;
     const dialogs = guard.dialogsFor(settingsEntry);
     const savedStore = guard.storeFor(saved);
     const pickStore = guard.storeFor(pick);
-    const snapshotSave3 = () => snapshotStore(savedStore, tableKeys(SETTING_ROWS), () => {
-      const was = savedSettings;
-      return () => applySettings(was);
-    });
     const checkbox = (name, text, hint2 = "") => `<label class="${CLASS_PREFIX}option"><input type="checkbox" class="${SWITCH_CLASS}" data-setting="${name}"><span>${text}${hint2 && `<small>${hint2}</small>`}</span></label>`;
     const dialogBody2 = (hasDarkPage) => sizeRow(SIZE_ID, "Size") + colorRow(COLOR_ID, "color", "Number color", "Default color") + checkbox("bold", OPTION_NAMES.bold) + (hasDarkPage ? frameRow(FRAME_SELECT_ID) : "") + colorRow(BAND_COLOR_ID, "band", "Band color", "Default color") + checkbox("highlight", OPTION_NAMES.highlight) + colorRow(HIGHLIGHT_COLOR_ID, "highlightColor", "Highlight color", "Default color", "Band tint shades the strip behind the numbers.") + checkbox("nameSelected", OPTION_NAMES.nameSelected) + checkbox("letters", OPTION_NAMES.letters, "Rows and columns before 1 read A, B instead of -1, 0. A lone 0 stays 0.");
     function saveAndApply(next, forced) {
@@ -2546,8 +2649,7 @@ ${stack}`;
       applySettings(next);
     }
     function openDialog3() {
-      const draft = { ...savedSettings };
-      const restored = /* @__PURE__ */ new Set();
+      const { draft, changed, snapshot, save, restore, paste, copyPaste } = settingsDraft({ table: settingsTable, store: savedStore, current: () => savedSettings, apply: applySettings, show: (name) => drawDraft[name]?.(), runInDialog: (read) => saved.runInDialog(read) });
       const body = showSettingsDialog(dialogs, {
         prefix: CLASS_PREFIX,
         name: SCRIPT_NAME,
@@ -2557,31 +2659,17 @@ ${stack}`;
         bodyId: DIALOG_ID,
         styleId: DIALOG_STYLE_ID6,
         css: DIALOG_CSS,
-        changed: () => changedRows(SETTING_ROWS, draft, savedSettings).length > 0 || restored.size > 0,
+        changed,
         onClosed: restoreSaved,
-        snapshot: snapshotSave3,
+        snapshot,
         feature: settingsEntry,
-        save: () => saveAndApply({ ...draft }, restored),
-        copyPaste: {
-          copied: () => saved.runInDialog(() => copiedSettings(savedStore)),
-          readers: READERS,
-          upgrade: upgradedSides,
-          apply: (values) => {
-            const pasted = withPasted(SETTING_ROWS, savedSettings, values);
-            saveAndApply(pasted, pastedNames(SETTING_ROWS, values));
-            SETTING_ROWS.filter((row) => row.key in values).forEach((row) => {
-              draft[row.name] = pasted[row.name];
-              drawDraft[row.name]?.();
-            });
-            previewDraft();
-          }
-        },
+        save,
+        copyPaste: { ...copyPaste, upgrade: upgradedSides, apply: (values) => {
+          paste(values);
+          previewDraft();
+        } },
         restore: () => {
-          SETTING_ROWS.forEach((row) => {
-            draft[row.name] = DEFAULT_SETTINGS[row.name];
-            restored.add(row.name);
-            drawDraft[row.name]?.();
-          });
+          restore();
           previewDraft();
         }
       });
@@ -2723,17 +2811,17 @@ ${stack}`;
     ].join("\n");
     const buttonOffNote2 = () => guard.offNote([labels]);
     const showButtonState = () => {
-      const element3 = (
+      const element2 = (
         /** @type {HTMLElement | null} */
         document.querySelector(BUTTON)
       );
-      if (!element3) return;
+      if (!element2) return;
       const offNote = buttonOffNote2();
-      showButtonSwitch(element3, offNote === null && Boolean(settings.show));
-      if (offNote === null) element3.setAttribute("aria-pressed", String(settings.show));
-      else element3.removeAttribute("aria-pressed");
-      nameToolButton(element3, buttonLabel(settings.show), offNote);
-      element3.style.setProperty(ICON_INK_VAR, darkPage() ? ICON_INK_ON_DARK : ICON_INK);
+      showButtonSwitch(element2, offNote === null && Boolean(settings.show));
+      if (offNote === null) element2.setAttribute("aria-pressed", String(settings.show));
+      else element2.removeAttribute("aria-pressed");
+      nameToolButton(element2, buttonLabel(settings.show), offNote);
+      element2.style.setProperty(ICON_INK_VAR, darkPage() ? ICON_INK_ON_DARK : ICON_INK);
     };
     const menuNumbering = () => labels.run(() => {
       if (!app.puzzle.currentPuzzle) return;
@@ -2868,17 +2956,7 @@ ${stack}`;
         pageSkips.stopSelection?.();
       }
     },
-    settings: {
-      label: "settings",
-      needs: {
-        ...SETTINGS_DIALOG_NEEDS,
-        "Framework.setData": "function",
-        "Framework.removeData": "function"
-      },
-      onSkip() {
-        Framework.closeDialog();
-      }
-    },
+    settings: settingsFeature({ saves: true }),
     // The menu's numbering rows and their resets, pick mode and the saved picks and ranges: a failure in any of them costs them only, and the labels go on from SudokuPad's rule and every row and column.
     pick: {
       label: "pick",
@@ -4031,13 +4109,13 @@ ${stack}`;
     const foot = `<div data-role="menu-foot">${MENU_DIVIDER_HTML}<div role="menuitem" tabindex="0" data-act="edit" style="${MENU_FOOT_CSS}">&#9881; Edit profiles\u2026</div></div>`;
     return `<div data-role="${MENU_ROWS_ROLE}" style="min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:${MENU_RING_PX}px;margin:-${MENU_RING_PX}px">${rows}</div>` + (edit ? foot : "");
   }
-  function drawMenu(element3, html) {
-    const scrolled = element3.querySelector(MENU_ROWS)?.scrollTop ?? 0;
-    Object.assign(element3.style, { display: "flex", flexDirection: "column" });
-    element3.innerHTML = html;
+  function drawMenu(element2, html) {
+    const scrolled = element2.querySelector(MENU_ROWS)?.scrollTop ?? 0;
+    Object.assign(element2.style, { display: "flex", flexDirection: "column" });
+    element2.innerHTML = html;
     const rows = (
       /** @type {HTMLElement} */
-      element3.querySelector(MENU_ROWS)
+      element2.querySelector(MENU_ROWS)
     );
     rows.scrollTop = scrolled;
   }
@@ -4151,7 +4229,7 @@ ${stack}`;
         redraw(session);
         writeStyle(STYLE_ID2, STYLE_CSS);
       },
-      draw: (element3) => drawMenu(element3, renderMenu2(loadState(), paletteKeyColor, { edit: !editor.off })),
+      draw: (element2) => drawMenu(element2, renderMenu2(loadState(), paletteKeyColor, { edit: !editor.off })),
       act(row) {
         if (row.dataset.act === "edit") {
           closeMenu();
@@ -5055,11 +5133,9 @@ ${stack}`;
     /** @type {number | null} */
     null
   ), read: savedLimit(limit.floor), envelope: { load: loadEnveloped, save: saveEnveloped } }));
-  var noLimits = () => tableDefaults(LIMITS);
-  var readLimits = (store2) => readTable(LIMITS, store2);
-  var saveChangedLimits = (store2, limits, current, forced) => saveChangedTable(store2, LIMITS, limits, current, forced);
-  var READERS3 = pasteReaders(LIMITS.map((limit) => ({ ...limit, read: pastedLimit(limit) })));
-  var copiedSettings3 = (store2) => JSON.stringify(copiedTable(LIMITS, store2));
+  var table = settingsOf(LIMITS, LIMITS.map((limit) => ({ ...limit, read: pastedLimit(limit) })));
+  var noLimits = () => ({ ...table.defaults });
+  var { read: readLimits, save: saveLimits, saveChanged: saveChangedLimits, readers: READERS3, copied: copiedSettings3 } = table;
 
   // src/auto-rules-resizer/fit-pane.js
   function rulesContainer(rules, getStyle) {
@@ -5887,17 +5963,7 @@ ${stack}`;
     },
     savedMaxSize: { label: "saved max size", needs: { "Framework.getData": "function" } },
     welcomeBar: welcomeBarFeature(SCRIPT_ID3),
-    settings: {
-      label: "settings",
-      needs: {
-        ...SETTINGS_DIALOG_NEEDS,
-        "Framework.setData": "function",
-        "Framework.removeData": "function"
-      },
-      onSkip() {
-        Framework.closeDialog();
-      }
-    }
+    settings: settingsFeature({ saves: true })
   };
   var scriptGuard3 = createGuard({ script: SCRIPT_ID3, name: SCRIPT_NAME3, version: VERSION3, features: FEATURES3 });
   launch(SCRIPT_ID3, () => onSudokuPad(() => runPage2(scriptGuard3, { id: SCRIPT_ID3, name: SCRIPT_NAME3, version: VERSION3 })));
@@ -5915,11 +5981,11 @@ ${stack}`;
   ];
   var swatchIndexOf = (color) => PAGE_SWATCHES.findIndex((swatch) => swatch.color === color.toLowerCase());
   var SETTING_ROWS3 = [{ name: "color", key: DATA_KEY, fallback: DEFAULT_COLOR, read: (data) => savedHex(data) }];
-  var readPageColor = (store2) => readTable(SETTING_ROWS3, store2).color;
+  var table2 = settingsOf(SETTING_ROWS3);
+  var readPageColor = (store2) => table2.read(store2).color;
   var LOCAL_DATA_KEY = `svencodes_${DATA_KEY}`;
   var earlyColor = (storage) => savedHex(storage.getItem(LOCAL_DATA_KEY)) ?? null;
-  var READERS4 = pasteReaders(SETTING_ROWS3);
-  var copiedSettings4 = (store2) => JSON.stringify(copiedTable(SETTING_ROWS3, store2));
+  var { readers: READERS4, copied: copiedSettings4 } = table2;
 
   // src/dark-page/page-css.js
   var CLASS_PREFIX4 = "dark-page-";
@@ -6147,17 +6213,7 @@ ${stack}`;
   var SCRIPT_NAME4 = "Dark Page";
   var FEATURES4 = {
     savedPageColor: { label: "saved color", needs: { "Framework.getData": "function" } },
-    settings: {
-      label: "settings",
-      needs: {
-        ...SETTINGS_DIALOG_NEEDS,
-        "Framework.setData": "function",
-        "Framework.removeData": "function"
-      },
-      onSkip() {
-        Framework.closeDialog();
-      }
-    }
+    settings: settingsFeature({ saves: true })
   };
   var scriptGuard4 = createGuard({ script: SCRIPT_ID4, name: SCRIPT_NAME4, version: VERSION4, features: FEATURES4 });
   launch(SCRIPT_ID4, () => inBrowser(() => runPage3(scriptGuard4, { name: SCRIPT_NAME4, version: VERSION4 })));
@@ -6198,8 +6254,6 @@ ${stack}`;
   var SCRIPT_ID5 = "large-puzzle-tools";
   var SCRIPT_NAME5 = "Large Puzzle Tools";
   var CLASS_PREFIX5 = "large-puzzle-tools-";
-  var HALO_LAYER_ID2 = "ui-tweaks-halo-layer";
-  var UI_TWEAKS_STYLE_IDS = ["ui-tweaks-style", "ui-tweaks-halo-style"];
   var TILED_ATTR = "data-large-puzzle-tools-tiled";
   var TILES_ID = `${CLASS_PREFIX5}tiles`;
 
@@ -6329,8 +6383,8 @@ ${stack}`;
   var MINIMAP_DEFAULT = true;
   var MINIMAP_CORNER_DEFAULT = "bottom-left";
   var MINIMAP_SIZE_DEFAULT = 200;
-  var savedMinimapSize = (data) => MINIMAP_SIZES.includes(data) ? data : void 0;
-  var savedMinimapCorner = (data) => MINIMAP_CORNERS.includes(data) ? data : void 0;
+  var savedMinimapSize = oneOf(MINIMAP_SIZES);
+  var savedMinimapCorner = oneOf(MINIMAP_CORNERS);
   var sizeText = (value) => `${value} px`;
   var OPTION_ROWS = [
     { name: SPEED_FIXES, key: "LargePuzzleTools_speedFixes", fallback: SPEED_FIXES_DEFAULT, read: savedBoolean },
@@ -6338,12 +6392,9 @@ ${stack}`;
     { name: MINIMAP_CORNER, key: "LargePuzzleTools_minimapCorner", fallback: MINIMAP_CORNER_DEFAULT, read: savedMinimapCorner },
     { name: MINIMAP_SIZE, key: "LargePuzzleTools_minimapSize", fallback: MINIMAP_SIZE_DEFAULT, read: savedMinimapSize }
   ];
-  var DEFAULT_OPTIONS = tableDefaults(OPTION_ROWS);
-  var readOptions = (store2) => readTable(OPTION_ROWS, store2);
-  var saveChangedOptions = (store2, draft, current, restored) => saveChangedTable(store2, OPTION_ROWS, draft, current, restored);
-  var READERS5 = pasteReaders(OPTION_ROWS);
-  var copiedSettings5 = (store2) => JSON.stringify(copiedTable(OPTION_ROWS, store2));
-  var pastedOptions = (current, values) => withPasted(OPTION_ROWS, current, values);
+  var optionsTable = settingsOf(OPTION_ROWS);
+  var DEFAULT_OPTIONS = optionsTable.defaults;
+  var { read: readOptions, save: saveOptions, readers: READERS5, copied: copiedSettings5, pasted: pastedOptions } = optionsTable;
 
   // src/large-puzzle-tools/dialog.js
   var DIALOG_ID4 = `${CLASS_PREFIX5}dialog`;
@@ -6354,13 +6405,8 @@ ${stack}`;
   var SWITCHES = [SPEED_FIXES, MINIMAP];
   var BODY = `<p ${NOTE_ATTRIBUTE}></p>` + switchRow(CLASS_PREFIX5, { id: SPEED_FIXES, label: "Speed fixes", hint: "Very large puzzles open and check faster." }) + switchRow(CLASS_PREFIX5, { id: MINIMAP, label: "Minimap when zoomed in", hint: "Shows the whole board. Press it to move there." }) + choiceRow(CLASS_PREFIX5, MINIMAP_CORNER, "Corner", MINIMAP_CORNERS.map((corner) => [corner, CORNER_LABELS[corner]])) + rangeRow(CLASS_PREFIX5, { name: MINIMAP_SIZE, label: "Minimap size", hint: "It shrinks to fit a small window.", range: MINIMAP_SIZE_RANGE });
   function createDialog({ guard, script, dialogs, entry, saved, store: store2, setting, largePuzzleOn, options, applyOptions }) {
-    const snapshot = () => snapshotStore(store2, tableKeys(OPTION_ROWS), () => {
-      const was = options();
-      return () => applyOptions(was);
-    });
     return function openDialog3() {
-      const draft = { ...options() };
-      const restored = /* @__PURE__ */ new Set();
+      const { draft, changed, snapshot, save, restore, copyPaste } = settingsDraft({ table: optionsTable, store: store2, current: options, apply: applyOptions, show: (name) => showDraft(name), runInDialog: (read) => saved.runInDialog(read) });
       const body = showSettingsDialog(dialogs, {
         prefix: CLASS_PREFIX5,
         name: script.name,
@@ -6370,31 +6416,12 @@ ${stack}`;
         bodyId: DIALOG_ID4,
         styleId: DIALOG_STYLE_ID3,
         css: DIALOG_CSS3,
-        changed: () => changedRows(OPTION_ROWS, draft, options()).length > 0 || restored.size > 0,
+        changed,
         snapshot,
         feature: entry,
-        save: () => {
-          saveChangedOptions(store2, draft, options(), restored);
-          applyOptions({ ...draft });
-        },
-        copyPaste: {
-          copied: () => saved.runInDialog(() => copiedSettings5(store2)),
-          readers: READERS5,
-          apply: (values) => {
-            const next = pastedOptions(options(), values);
-            saveChangedOptions(store2, next, options(), pastedNames(OPTION_ROWS, values));
-            applyOptions(next);
-            OPTION_ROWS.filter((row) => row.key in values).forEach((row) => {
-              draft[row.name] = next[row.name];
-              showDraft(row.name);
-            });
-          }
-        },
-        restore: () => OPTION_ROWS.forEach((row) => {
-          draft[row.name] = DEFAULT_OPTIONS[row.name];
-          restored.add(row.name);
-          showDraft(row.name);
-        })
+        save,
+        copyPaste,
+        restore
       });
       if (!body) return;
       const field = (name) => (
@@ -6443,6 +6470,7 @@ ${stack}`;
   // src/large-puzzle-tools/quick-checks.js
   var PER_ACTION = ["pencilmarks", "cellconflicts"];
   var isPerAction = (features) => Array.isArray(features) && features.length > 0 && features.every((feature) => PER_ACTION.includes(feature));
+  var inPlayRange = ({ row, col }, minRC, maxRC) => row >= minRC[0] && row <= maxRC[0] && col >= minRC[1] && col <= maxRC[1];
   function createQuickChecks(source) {
     let held = null;
     const holds = (puzzle, current, mode, checker) => {
@@ -6498,8 +6526,7 @@ ${stack}`;
         const { cells } = puzzle;
         for (let i = 0, len = cells.length; i < len; i++) {
           const cell = cells[i];
-          const { row, col } = cell;
-          if (!(row >= minRC[0] && row <= maxRC[0] && col >= minRC[1] && col <= maxRC[1])) continue;
+          if (!inPlayRange(cell, minRC, maxRC)) continue;
           if (marks) checker.checkPencilmarks(errors, cell, lists[i]);
           if (values) checker.checkCellConflicts(errors, cell, lists[i]);
         }
@@ -6518,8 +6545,7 @@ ${stack}`;
         const { cells } = puzzle;
         for (let i = 0, len = cells.length; i < len; i++) {
           const cell = cells[i];
-          const { row, col } = cell;
-          if (!(row >= minRC[0] && row <= maxRC[0] && col >= minRC[1] && col <= maxRC[1])) continue;
+          if (!inPlayRange(cell, minRC, maxRC)) continue;
           const expected = solution[i];
           if (expected !== "?" && (cell.getVal() || ".") !== expected) return false;
         }
@@ -6581,9 +6607,9 @@ ${stack}`;
   var gridOfPuzzle = () => ({ rows: Framework.app.puzzle.rows, cols: Framework.app.puzzle.cols, cell: SvgRenderer.CellSize });
   var boardSvg = () => Framework.app.svgRenderer.getElem();
   var windowArea = () => ({ left: 0, top: document.querySelector(".topbar")?.getBoundingClientRect().bottom ?? 0, right: window.innerWidth, bottom: window.innerHeight });
-  var styleKey = () => `${UI_TWEAKS_STYLE_IDS.map((id) => document.getElementById(id)?.textContent ?? "").join("|")}|${document.getElementById(HALO_LAYER_ID2) ? "halo" : ""}`;
-  var rectOf = (element3) => {
-    const { left, top, right, bottom } = element3.getBoundingClientRect();
+  var styleKey = () => `${UI_TWEAKS_STYLE_IDS.map((id) => document.getElementById(id)?.textContent ?? "").join("|")}|${document.getElementById(HALO_LAYER_ID) ? "halo" : ""}`;
+  var rectOf = (element2) => {
+    const { left, top, right, bottom } = element2.getBoundingClientRect();
     return { left, top, right, bottom };
   };
   function createMinimap(guard, { options }) {
@@ -6696,7 +6722,7 @@ ${stack}`;
     }
     const isSelectionMark = (node) => GRID_LABELS_SELECTION_CLASSES.some((name) => node.classList?.contains(name));
     const selectionMarksOnly = (record) => record.type === "childList" && record.target.id === GRID_LABELS_GROUP_ID && [...record.addedNodes, ...record.removedNodes].every(isSelectionMark);
-    const inHaloLayer = (record) => record.target.closest?.(`#${HALO_LAYER_ID2}`);
+    const inHaloLayer = (record) => record.target.closest?.(`#${HALO_LAYER_ID}`);
     const tilingOnly = (record) => record.type === "attributes" && record.attributeName === TILED_ATTR;
     const matters = (record) => record.target !== boardSvg() && !tilingOnly(record) && !record.target.closest?.("defs, #cell-highlights") && !selectionMarksOnly(record) && !inHaloLayer(record);
     const styleChanged = () => styleKey() !== pictureStyle;
@@ -6786,11 +6812,32 @@ ${stack}`;
     return { start, optionsChanged: refresh, remove };
   }
 
+  // lib/element.js
+  var SVG_NAMESPACE = "http://www.w3.org/2000/svg";
+  var SVG_TAGS = /* @__PURE__ */ new Set(["svg", "g", "defs", "path", "rect", "circle", "ellipse", "line", "polygon", "polyline", "text", "tspan", "use", "clipPath", "mask", "pattern", "linearGradient", "radialGradient", "stop", "filter", "marker", "symbol", "image"]);
+  var isSvg = (tag) => SVG_TAGS.has(tag) || /^fe[A-Z]/.test(tag) || tag.startsWith("svg:");
+  var ATTRIBUTE_NAME = /^(data-|aria-)|^role$/;
+  function element(tag, properties = {}, ...children) {
+    const svg = isSvg(tag);
+    const made = (
+      /** @type {any} */
+      svg ? document.createElementNS(SVG_NAMESPACE, tag.replace(/^svg:/, "")) : document.createElement(tag)
+    );
+    for (const [name, value] of Object.entries(properties)) {
+      if (value === void 0) continue;
+      if (name === "style" && typeof value === "object") Object.assign(made.style, value);
+      else if (svg && name !== "textContent" || ATTRIBUTE_NAME.test(name)) made.setAttribute(name === "className" ? "class" : name, String(value));
+      else made[name] = value;
+    }
+    made.append(...children);
+    return made;
+  }
+
   // lib/one-layer.js
   function keepInOneLayer(group, { x, y, width, height }, reach = 0) {
     let rect = group.firstElementChild;
     if (rect?.tagName !== "rect") {
-      rect = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+      rect = document.createElementNS(SVG_NAMESPACE, "rect");
       rect.setAttribute("fill", "transparent");
       rect.setAttribute("stroke", "transparent");
       rect.setAttribute("stroke-width", String(2 * reach));
@@ -6805,8 +6852,6 @@ ${stack}`;
   var STYLE_ID4 = `${TILES_ID}-style`;
   var MARK_CLASS = `${CLASS_PREFIX5}mark`;
   var HALO_CLASS = `${CLASS_PREFIX5}mark-halo`;
-  var MARK_GROUPS = ["cell-pencilmarks", "cell-candidates"];
-  var HALO_ORDER = [...MARK_GROUPS].reverse();
   var HALO_PAINT = ["fill", "fill-opacity", "stroke", "stroke-width", "stroke-opacity", "stroke-linejoin", "stroke-linecap", "paint-order"];
   var COPIED_STYLES = [
     "display",
@@ -6852,14 +6897,14 @@ ${stack}`;
     width: Math.min(TILE_CELLS, cols - col * TILE_CELLS) * cell,
     height: Math.min(TILE_CELLS, rows - row * TILE_CELLS) * cell
   });
-  var kindOf = (element3) => {
-    const own = `${element3.tagName}|${element3.getAttribute("class") ?? ""}|${element3.getAttribute("data-count") ?? ""}|${element3.getAttribute("data-val") ?? ""}`;
-    const mark = element3.parentElement;
+  var kindOf = (element2) => {
+    const own = `${element2.tagName}|${element2.getAttribute("class") ?? ""}|${element2.getAttribute("data-count") ?? ""}|${element2.getAttribute("data-val") ?? ""}`;
+    const mark = element2.parentElement;
     return mark?.tagName === "text" ? `${own}|${mark.getAttribute("data-count") ?? ""}` : own;
   };
   var signatureOf = (mark) => `${mark.getAttribute("x")}|${mark.getAttribute("y")}|${mark.getAttribute("class")}|${mark.getAttribute("style")}|${mark.getAttribute("data-count")}|${mark.getAttribute("data-val")}|${mark.innerHTML}`;
-  var styleText = (element3) => {
-    const computed = window.getComputedStyle(element3);
+  var styleText = (element2) => {
+    const computed = window.getComputedStyle(element2);
     return COPIED_STYLES.map((name) => `${name}:${computed.getPropertyValue(name)}`).join(";");
   };
   function createMarkTiles(guard, source) {
@@ -6884,20 +6929,20 @@ ${stack}`;
       return at;
     };
     const wanted = () => Boolean(source.isOn()) && needsTiles(source.grid());
-    function readStyle(element3) {
-      const off = element3.closest(`[${TILED_ATTR}]`);
+    function readStyle(element2) {
+      const off = element2.closest(`[${TILED_ATTR}]`);
       off?.removeAttribute(TILED_ATTR);
-      const read = styleText(element3);
+      const read = styleText(element2);
       off?.setAttribute(TILED_ATTR, "");
       return read;
     }
-    function styleOf(element3) {
-      const key = kindOf(element3);
+    function styleOf(element2) {
+      const key = kindOf(element2);
       const known = styles.get(key);
       if (known !== void 0) return known;
-      const read = readStyle(element3);
+      const read = readStyle(element2);
       styles.set(key, read);
-      samples.set(key, element3);
+      samples.set(key, element2);
       return read;
     }
     function copyOf(mark) {
@@ -6992,7 +7037,7 @@ ${stack}`;
       for (
         const [parent, attribute, ids] of
         /** @type {[Element, string, string[]][]} */
-        [[halo, "data-halo", HALO_ORDER], [tile, "data-group", MARK_GROUPS]]
+        [[halo, "data-halo", HALO_GROUP_ORDER], [tile, "data-group", MARK_GROUPS]]
       ) {
         for (const id of ids) {
           const group = parent.appendChild(document.createElementNS(SVG_NS2, "g"));
@@ -7133,7 +7178,7 @@ ${stack}`;
       if (!active || !haloLook) return null;
       const all = document.createElementNS(SVG_NS2, "g");
       all.setAttribute("opacity", String(haloLook.opacity));
-      for (const id of HALO_ORDER) {
+      for (const id of HALO_GROUP_ORDER) {
         if (!haloLook.groups[id]) continue;
         const group = all.appendChild(document.createElementNS(SVG_NS2, "g"));
         group.setAttribute("opacity", String(haloLook.groups[id].opacity));
@@ -7143,7 +7188,7 @@ ${stack}`;
     }
     const elementsByKind = () => {
       const found = /* @__PURE__ */ new Map();
-      for (const group of groups) for (const element3 of group.querySelectorAll("*")) if (!found.has(kindOf(element3))) found.set(kindOf(element3), element3);
+      for (const group of groups) for (const element2 of group.querySelectorAll("*")) if (!found.has(kindOf(element2))) found.set(kindOf(element2), element2);
       return found;
     };
     function pageStyleChanged() {
@@ -7230,7 +7275,7 @@ ${stack}`;
       grid: () => ({ rows: Framework.app.puzzle.rows, cols: Framework.app.puzzle.cols }),
       cell: () => SvgRenderer.CellSize,
       board: () => Framework.app.svgRenderer.getElem(),
-      halo: () => document.getElementById(HALO_LAYER_ID2),
+      halo: () => document.getElementById(HALO_LAYER_ID),
       puzzleTools: () => PuzzleTools,
       isOn: () => options[SPEED_FIXES]
     });
@@ -7355,13 +7400,7 @@ ${stack}`;
         "SvgRenderer.CellSize": "number"
       }
     },
-    settings: {
-      label: "settings",
-      needs: SETTINGS_DIALOG_NEEDS,
-      onSkip() {
-        Framework.closeDialog();
-      }
-    }
+    settings: settingsFeature()
   };
   var scriptGuard5 = createGuard({ script: SCRIPT_ID5, name: SCRIPT_NAME5, version: VERSION5, features: FEATURES5 });
   launch(SCRIPT_ID5, () => onSudokuPad(() => runPage4(scriptGuard5, { name: SCRIPT_NAME5, version: VERSION5, skips: pageSkips2 })));
@@ -7569,11 +7608,6 @@ ${stack}`;
   .lm-lt-button.lm-lt-primary { color: #fff; background: #3557b7; border-color: #3557b7; }
   .lm-lt-button.lm-lt-primary:hover:not(:disabled) { background: #2a4596; }
 `;
-  function element(tag, properties = {}, ...children) {
-    const made = Object.assign(document.createElement(tag), properties);
-    made.append(...children);
-    return made;
-  }
   function makeButton(label, id, extra = "") {
     const button = element("button", { type: "button", textContent: label, className: `lm-lt-button ${extra}`.trim() });
     if (id) button.id = id;
@@ -8543,11 +8577,12 @@ ${stack}`;
     if (!known) throw new Error(`pen-tool-extras: the dialog box path "${path}" names no box of the settings table`);
     return { ...draft, [name]: flagName === void 0 ? checked : { ...draft[name], [flagName]: checked } };
   }
-  var settingDefaults = () => tableDefaults(SETTING_ROWS4);
-  var readSettings2 = (store2) => readTable(SETTING_ROWS4, store2);
+  var table3 = settingsOf(SETTING_ROWS4);
+  var settingDefaults = () => ({ ...table3.defaults });
+  var readSettings2 = table3.read;
   var changedSettings = (draft, current) => changedRows(SETTING_ROWS4, draft, current).map((row) => row.name);
   function saveChangedSettings2(store2, draft, current, forced) {
-    const changed = saveChangedTable(store2, SETTING_ROWS4, draft, current, forced).map((row) => row.name);
+    const changed = table3.saveChanged(store2, draft, current, forced).map((row) => row.name);
     changed.forEach((name) => {
       current[name] = draft[name];
     });
@@ -8627,7 +8662,7 @@ ${stack}`;
   var STYLE_ID5 = `${CLASS_PREFIX6}style`;
   var GRID_SELECTOR = "#svgrenderer";
   var PEN_LAYER = "#cell-pen";
-  var SVG_NAMESPACE = "http://www.w3.org/2000/svg";
+  var SVG_NAMESPACE2 = "http://www.w3.org/2000/svg";
   var UNSAVED = "unsaved";
   function createRuntime(guard, { version }) {
     const steps = guard.features;
@@ -8823,7 +8858,7 @@ ${stack}`;
     let layer = document.getElementById(id);
     const penLayer = document.querySelector(PEN_LAYER);
     if (!layer && penLayer) {
-      layer = document.createElementNS(SVG_NAMESPACE, "g");
+      layer = document.createElementNS(SVG_NAMESPACE2, "g");
       layer.id = id;
       if (beside) penLayer.after(layer);
       else penLayer.appendChild(layer);
@@ -9404,7 +9439,7 @@ ${stack}`;
     const pen = selectedPen();
     if (!layer || !tool.linePart || tool.eraseMode || arrowLineWayOf(pen) === null || !Array.isArray(path) || path.length < 2) return removeHintArrows();
     if (hintArrows === null) {
-      hintArrows = document.createElementNS(SVG_NAMESPACE, "path");
+      hintArrows = document.createElementNS(SVG_NAMESPACE2, "path");
       hintArrows.setAttribute("class", `${HINT_ARROWS_CLASS} pencolor-${pen}`);
       layer.appendChild(hintArrows);
     }
@@ -9416,7 +9451,7 @@ ${stack}`;
     const shape = arrowLine(opts.value, forward, opts.row, opts.col, runtime.inForce.thickness, runtime.inForce.arrowSpacing);
     const group = renderer.renderPart({ target: "cell-pen", type: "g", attr: { class: opts.className } });
     [["line", shape.line], ["arrows", shape.arrows]].forEach(([name, d]) => {
-      const path = document.createElementNS(SVG_NAMESPACE, "path");
+      const path = document.createElementNS(SVG_NAMESPACE2, "path");
       path.setAttribute("d", d);
       if (name === "line") path.setAttribute("stroke-width", String(shape.lineWidth));
       path.setAttribute("data-arrow-line-part", name);
@@ -10156,14 +10191,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
   var FEATURES6 = {
     saved: { label: "saved settings", needs: { "Framework.getData": "function", "Framework.setData": "function", "Framework.removeData": "function" } },
     // The panel's settings button goes with the step, so one already showing is taken out now rather than at the next change to the page.
-    settings: {
-      label: "settings",
-      needs: SETTINGS_DIALOG_NEEDS,
-      onSkip() {
-        syncPenPanel(pageRuntime);
-        Framework.closeDialog();
-      }
-    },
+    settings: settingsFeature({ onSkip: () => syncPenPanel(pageRuntime) }),
     colors: { label: "colors", needs: { ...APP, "Framework.app.tools.colour": "object" } },
     // The install save runs once the app is ready and waits for the color tool to hold a palette; one that is not ready in time turns only this off, and the pen keeps SudokuPad's own colors.
     colorSave: { label: "color save", needs: { ...APP, "Framework.setData": "function" } },
@@ -10344,15 +10372,19 @@ ${editor} .${prefix}divider { margin-left: 0; }
   var NOTES_INDEX_KEY = `svencodes_${INDEX_KEY}`;
   var isCopied = (key) => key === NOTES_INDEX_KEY || [PROGRESS_PREFIX, SAVED_NOTES, SAVED_CHANGES].some((prefix) => key.startsWith(prefix)) && !isKeptSlot(key);
   var isProgress = (key) => key.startsWith(PROGRESS_PREFIX);
-  function savedTime(text) {
-    let saved;
+  function readProgress(text) {
     try {
-      saved = JSON.parse(text);
+      const progress = JSON.parse(text);
+      if (isPlainObject(progress)) return progress;
+      console.warn("puzzle-history: a saved progress is not an object:", text);
     } catch (error) {
       console.warn("puzzle-history: a saved progress is not JSON:", error);
-      return null;
     }
-    return Number.isFinite(saved?.time) ? saved.time : null;
+    return null;
+  }
+  function savedTime(text) {
+    const time = readProgress(text)?.time;
+    return Number.isFinite(time) ? time : null;
   }
   function replayActions(replay) {
     if (Array.isArray(replay)) return replay.map(String);
@@ -10367,22 +10399,14 @@ ${editor} .${prefix}divider { margin-left: 0; }
   function moveActions(replay) {
     return replayActions(replay)?.filter((action) => !isSelectionEntry(action) && !isWaitEntry(action)) ?? null;
   }
-  function progressWithoutTime(text) {
-    try {
-      const { time, ...moves } = JSON.parse(text);
-      return JSON.stringify(moves);
-    } catch {
-      return null;
-    }
-  }
   function savedMoves(text) {
-    const bare = progressWithoutTime(text);
-    if (bare === null) return null;
-    const moves = JSON.parse(bare);
+    const progress = readProgress(text);
+    if (!progress) return null;
+    const { time, ...moves } = progress;
     const actions = moveActions(moves.replay);
     return JSON.stringify(actions ? { ...moves, replay: actions } : moves);
   }
-  var hasNoMoves = (text) => replayActions(JSON.parse(text).replay)?.every(isNoMove) ?? false;
+  var hasNoMoves = (text) => replayActions(readProgress(text)?.replay)?.every(isNoMove) ?? false;
   function hashOf(text) {
     let hash = 0;
     for (let i = 0; i < text.length; i++) hash = Math.imul(hash, 31) + text.charCodeAt(i) | 0;
@@ -10448,14 +10472,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
     const prefix = [SAVED_NOTES, SAVED_CHANGES].find((each) => key.startsWith(each));
     return prefix === void 0 ? null : PROGRESS_PREFIX + key.slice(prefix.length);
   }
-  function shortidOf(text) {
-    try {
-      return JSON.parse(text)?.shortid;
-    } catch (error) {
-      console.warn("puzzle-history: a saved progress is not JSON:", error);
-      return void 0;
-    }
-  }
+  var shortidOf = (text) => readProgress(text)?.shortid;
   var progressKey = (puzzleId) => PROGRESS_PREFIX + puzzleId;
   var puzzleIdOf = (key) => key.slice(PROGRESS_PREFIX.length);
 
@@ -10626,59 +10643,118 @@ ${editor} .${prefix}divider { margin-left: 0; }
     "later version": "That file was saved by a later version of Puzzle History. Update the script to load it. Nothing was loaded."
   };
 
-  // src/puzzle-history/backups.js
-  var budget = createBudget({
+  // src/puzzle-history/gm-store.js
+  var tampermonkey = {
     get: (key) => GM_getValue(key, null),
     set: (key, value) => GM_setValue(key, value),
     remove: (key) => GM_deleteValue(key),
     keys: () => GM_listValues()
-  }, LIMIT_BYTES);
-  var refused = /* @__PURE__ */ new Map();
-  var gmStore = {
-    /** @param {string} key */
-    getData: (key) => GM_getValue(key, null),
-    /** @param {string} key @param {unknown} value */
-    setData: (key, value) => {
-      if (budget.write(key, value)) refused.delete(key);
-      else refused.set(key, value);
-    }
   };
-  var hasRefused = () => refused.size > 0;
-  function storageState() {
-    const bytes = budget.total();
-    return { bytes, warn: bytes > WARN_BYTES, full: hasRefused() || bytes >= LIMIT_BYTES };
-  }
+  var budget = createBudget(tampermonkey, LIMIT_BYTES);
+  var waitingWrites = /* @__PURE__ */ new Map();
+  var gmStore = {
+    keys: tampermonkey.keys,
+    getData: tampermonkey.get,
+    // False, with nothing kept for later, for a write that would take the total past `cap`.
+    /** @param {string} key @param {unknown} value @param {number} [cap] */
+    write(key, value, cap) {
+      const taken = budget.write(key, value, cap);
+      if (taken) waitingWrites.delete(key);
+      return taken;
+    },
+    /** @param {string} key @param {unknown} value */
+    setData(key, value) {
+      if (!gmStore.write(key, value)) waitingWrites.set(key, value);
+    },
+    /** @param {string} key @returns {Taken} what it held, for `putBack` */
+    remove(key) {
+      const taken = { key, stored: tampermonkey.get(key), waiting: waitingWrites.get(key) };
+      budget.remove(key);
+      waitingWrites.delete(key);
+      return taken;
+    },
+    // Puts back what `remove` took, except under a key saved again since. False, with nothing changed, when the limit will not take every stored
+    // value; a waiting one goes back to waiting, unless a newer one does.
+    /** @param {Taken[]} taken */
+    putBack(taken) {
+      const gone = taken.filter(({ key }) => tampermonkey.get(key) === null);
+      const written = [];
+      for (const { key, stored: stored2 } of gone) {
+        if (stored2 === null) continue;
+        if (!budget.write(key, stored2)) {
+          written.forEach((each) => budget.remove(each));
+          return false;
+        }
+        written.push(key);
+      }
+      for (const { key, waiting } of gone) if (waiting !== void 0 && !waitingWrites.has(key)) gmStore.setData(key, waiting);
+      return true;
+    },
+    /** @param {string} key @param {Reader} read */
+    load: (key, read) => loadEnveloped(gmStore, { key, read }).value,
+    // What `key` holds once its waiting write is taken: what a new value is merged into.
+    /** @param {string} key @param {Reader} read */
+    loadLatest: (key, read) => waitingWrites.has(key) ? read(waitingWrites.get(key).data) : gmStore.load(key, read),
+    // A value equal to the stored one is still written over a waiting one, which would replace it later.
+    /** @param {string} key @param {unknown} data */
+    save(key, data) {
+      if (waitingWrites.has(key)) gmStore.setData(key, { v: STORE_VERSION, data });
+      else saveEnveloped(gmStore, key, data);
+    },
+    hasWaiting: () => waitingWrites.size > 0,
+    // Tries every waiting write again, dropping those of the keys in `gone`.
+    /** @param {Set<string>} gone */
+    retryWaiting(gone) {
+      for (const [key, value] of [...waitingWrites]) {
+        if (gone.has(key)) waitingWrites.delete(key);
+        else gmStore.setData(key, value);
+      }
+    },
+    fits: budget.fits,
+    /** @returns {{ bytes: number, warn: boolean, full: boolean }} how much the script holds, for the list to say */
+    state() {
+      const bytes = budget.total();
+      return { bytes, warn: bytes > WARN_BYTES, full: waitingWrites.size > 0 || bytes >= LIMIT_BYTES };
+    },
+    forgetTotal: budget.forget
+  };
+
+  // src/puzzle-history/backups.js
+  var { hasWaiting: hasRefused, state: storageState, forgetTotal } = gmStore;
   var PICTURE_PREFIX = "picture_";
-  var pictureOf = (puzzleId) => loadEnveloped(gmStore, { key: PICTURE_PREFIX + puzzleId, read: (data) => isPlainObject(data) && typeof data.url === "string" && typeof data.of === "string" ? data : void 0 }).value;
-  var savePicture = (puzzleId, picture) => budget.write(PICTURE_PREFIX + puzzleId, { v: STORE_VERSION, data: picture }, WARN_BYTES);
-  var picturedIds = () => GM_listValues().filter((key) => key.startsWith(PICTURE_PREFIX) && !isKeptSlot(key)).map((key) => key.slice(PICTURE_PREFIX.length));
-  var removePicture = (puzzleId) => budget.remove(PICTURE_PREFIX + puzzleId);
+  var pictureOf = (puzzleId) => gmStore.load(PICTURE_PREFIX + puzzleId, (data) => isPlainObject(data) && typeof data.url === "string" && typeof data.of === "string" ? data : void 0);
+  var savePicture = (puzzleId, picture) => gmStore.write(PICTURE_PREFIX + puzzleId, { v: STORE_VERSION, data: picture }, WARN_BYTES);
+  var picturedIds = () => gmStore.keys().filter((key) => key.startsWith(PICTURE_PREFIX) && !isKeptSlot(key)).map((key) => key.slice(PICTURE_PREFIX.length));
+  var removePicture = (puzzleId) => gmStore.remove(PICTURE_PREFIX + puzzleId);
   var readCopy = (data) => isPlainObject(data) && typeof data.text === "string" && Number.isFinite(data.time) ? data : void 0;
-  var backupOf = (key) => loadEnveloped(gmStore, { key, read: readCopy }).value;
-  var allCopies = () => GM_listValues().filter(isCopied).flatMap((key) => {
+  var backupOf = (key) => gmStore.load(key, readCopy);
+  var latestCopyOf = (key) => gmStore.loadLatest(key, readCopy);
+  var allCopies = () => gmStore.keys().filter(isCopied).flatMap((key) => {
     const copy = backupOf(key);
     return copy ? [
       /** @type {[string, Copy]} */
       [key, copy]
     ] : [];
   });
+  var ownKeys = (id) => [recordKey(id), PICTURE_PREFIX + id, pendingKey(id)];
   var recordKey = (puzzleId) => `record_${puzzleId}`;
-  var recordOf = (puzzleId) => loadEnveloped(gmStore, { key: recordKey(puzzleId), read: (data) => isPlainObject(data) ? data : void 0 }).value;
-  var saveRecord = (puzzleId, seen2) => saveEnveloped(gmStore, recordKey(puzzleId), { ...recordOf(puzzleId), ...seen2 });
+  var readSavedRecord = (data) => isPlainObject(data) ? data : void 0;
+  var recordOf = (puzzleId) => gmStore.loadLatest(recordKey(puzzleId), readSavedRecord);
+  var saveRecord = (puzzleId, seen2) => gmStore.save(recordKey(puzzleId), { ...recordOf(puzzleId), ...seen2 });
   var difficultyKey = (id) => `difficulty_${id}`;
-  var difficultyOf = (id) => loadEnveloped(gmStore, { key: difficultyKey(id), read: readDifficulty }).value;
-  var saveDifficulty = (id, difficulty) => saveEnveloped(gmStore, difficultyKey(id), difficulty);
+  var difficultyOf = (id) => gmStore.loadLatest(difficultyKey(id), readDifficulty);
+  var saveDifficulty = (id, difficulty) => gmStore.save(difficultyKey(id), difficulty);
   var REMOVED_PREFIX = "removed_";
   var removedKey = (puzzleId) => REMOVED_PREFIX + puzzleId;
   function coveredKeys() {
     const covered = /* @__PURE__ */ new Map();
-    for (const key of GM_listValues()) {
+    for (const key of gmStore.keys()) {
       if (!key.startsWith(REMOVED_PREFIX) || isKeptSlot(key)) continue;
       const id = key.slice(REMOVED_PREFIX.length);
-      const removal = loadEnveloped(gmStore, { key, read: (data) => isPlainObject(data) && Number.isFinite(data.time) && Array.isArray(data.keys) ? data : void 0 }).value;
+      const removal = gmStore.load(key, (data) => isPlainObject(data) && Number.isFinite(data.time) && Array.isArray(data.keys) ? data : void 0);
       if (!removal) continue;
       const moves = typeof removal.moves === "string" ? movesMark(removal.moves) : removal.moves;
-      if (moves !== removal.moves && moves !== null) saveEnveloped(gmStore, key, { ...removal, moves });
+      if (moves !== removal.moves && moves !== null) gmStore.save(key, { ...removal, moves });
       removal.keys.forEach((covers) => covered.set(covers, { id, time: removal.time, moves }));
     }
     return covered;
@@ -10686,49 +10762,28 @@ ${editor} .${prefix}divider { margin-left: 0; }
   function removePuzzles(rows) {
     return rows.map(({ id, href, time }) => {
       const keys = puzzleSavedKeys(id, href);
-      const own = [...keys, recordKey(id), PICTURE_PREFIX + id, pendingKey(id)];
-      const saved = own.flatMap((key) => {
-        const raw = gmStore.getData(key);
-        return raw === null ? [] : [
-          /** @type {[string, unknown]} */
-          [key, raw]
-        ];
-      });
       const current = savedText(progressKey(id));
       const currentTime = savedTimeOf(progressKey(id));
       const [text, covers] = current !== null && currentTime !== null && currentTime > time ? [current, currentTime] : [backupOf(progressKey(id))?.text, time];
-      own.forEach((key) => {
-        budget.remove(key);
-        refused.delete(key);
-      });
-      saveEnveloped(gmStore, removedKey(id), { time: covers, keys, moves: text == null ? null : movesMark(text) });
+      const saved = [...keys, ...ownKeys(id)].map(gmStore.remove);
+      gmStore.save(removedKey(id), { time: covers, keys, moves: text == null ? null : movesMark(text) });
       return { id, saved };
     });
   }
   function undoRemoval(removed) {
     const failed = [];
     for (const { id, saved } of removed) {
-      const written = [];
-      const restored = saved.every(([key, raw]) => {
-        if (GM_getValue(key, null) !== null) return true;
-        const taken = budget.write(key, raw);
-        if (taken) written.push(key);
-        return taken;
-      });
-      if (restored) budget.remove(removedKey(id));
-      else {
-        written.forEach((key) => budget.remove(key));
-        failed.push(id);
-      }
+      if (gmStore.putBack(saved)) gmStore.remove(removedKey(id));
+      else failed.push(id);
     }
     return failed;
   }
   function entryOf(id) {
     const [progressName, notesName, changesName] = puzzleSavedKeys(id, "");
-    const progress = backupOf(progressName);
+    const progress = latestCopyOf(progressName);
     if (!progress) return void 0;
-    const notes = backupOf(notesName);
-    const changes = backupOf(changesName);
+    const notes = latestCopyOf(notesName);
+    const changes = latestCopyOf(changesName);
     const shortid = shortidOf(progress.text);
     const difficulty = shortid && difficultyOf(shortid) || difficultyOf(id);
     return {
@@ -10745,17 +10800,9 @@ ${editor} .${prefix}divider { margin-left: 0; }
     for (const puzzle of [...puzzles2].sort((a, b) => b.progress.time - a.progress.time)) {
       const held = entryOf(puzzle.id);
       const writes = writesFor(puzzle.id, held, mergePuzzle(held, puzzle));
-      if (!budget.fits(writes, WARN_BYTES)) break;
-      writes.forEach(([key, value]) => {
-        const loadedTime = (
-          /** @type {any} */
-          value.data?.time
-        );
-        budget.write(key, value);
-        if (!isProgress(key) || !/** @type {any} */
-        (refused.get(key)?.data?.time > loadedTime)) refused.delete(key);
-      });
-      budget.remove(removedKey(puzzle.id));
+      if (!gmStore.fits(writes, WARN_BYTES)) break;
+      writes.forEach(([key, value]) => gmStore.setData(key, value));
+      gmStore.remove(removedKey(puzzle.id));
       loaded++;
     }
     copier(/* @__PURE__ */ new Set())();
@@ -10803,10 +10850,10 @@ ${editor} .${prefix}divider { margin-left: 0; }
         const removal = covered.get(key);
         if (!removal && seen2.get(key) === text) continue;
         if (awaitsAnswer(key)) continue;
-        const next = nextCopy(key, text, backupOf(key), Date.now(), removal);
-        if (next) saveEnveloped(gmStore, key, next);
+        const next = nextCopy(key, text, latestCopyOf(key), Date.now(), removal);
+        if (next) gmStore.save(key, next);
         if (removal && next && isProgress(key)) {
-          budget.remove(removedKey(removal.id));
+          gmStore.remove(removedKey(removal.id));
           dropped = true;
         }
         if (!removal || next) seen2.set(key, text);
@@ -10815,9 +10862,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
     };
     return () => {
       const covered = coveredKeys();
-      const removedIds = new Set([...covered.values()].map(({ id }) => id));
-      for (const key of [...refused.keys()]) if (covered.has(key) || [...removedIds].some((id) => [recordKey(id), PICTURE_PREFIX + id, pendingKey(id)].includes(key))) refused.delete(key);
-      for (const [key, value] of refused) gmStore.setData(key, value);
+      gmStore.retryWaiting(/* @__PURE__ */ new Set([...covered.keys(), ...[...covered.values()].flatMap(({ id }) => ownKeys(id))]));
       if (pass(covered)) pass();
     };
   }
@@ -10840,12 +10885,12 @@ ${editor} .${prefix}divider { margin-left: 0; }
     window.location.reload();
   }
   var pendingKey = (puzzleId) => `loaded_copy_${puzzleId}`;
-  var pendingTime = (puzzleId) => loadEnveloped(gmStore, { key: pendingKey(puzzleId), read: (data) => Number.isFinite(data) ? data : void 0 }).value;
-  var markPending = (puzzleId, time) => saveEnveloped(gmStore, pendingKey(puzzleId), time);
-  var answerPending = (puzzleId) => budget.remove(pendingKey(puzzleId));
+  var pendingTime = (puzzleId) => gmStore.load(pendingKey(puzzleId), (data) => Number.isFinite(data) ? data : void 0);
+  var markPending = (puzzleId, time) => gmStore.save(pendingKey(puzzleId), time);
+  var answerPending = (puzzleId) => gmStore.remove(pendingKey(puzzleId));
   var dismissedKey = (key) => `dismissed_copy_${key}`;
-  var dismissedTime = (key) => loadEnveloped(gmStore, { key: dismissedKey(key), read: (data) => Number.isFinite(data) ? data : void 0 }).value ?? 0;
-  var rememberDismissed = (key, time) => saveEnveloped(gmStore, dismissedKey(key), time);
+  var dismissedTime = (key) => gmStore.load(dismissedKey(key), (data) => Number.isFinite(data) ? data : void 0) ?? 0;
+  var rememberDismissed = (key, time) => gmStore.save(dismissedKey(key), time);
 
   // src/puzzle-history/titles.js
   var needsTitle = ({ title, shortid, asked, failed }) => !title && Boolean(shortid) && !asked && !failed;
@@ -10876,6 +10921,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
 
   // src/puzzle-history/dialog.js
   var PREFIX = "puzzle-history-";
+  var historyClass = (name) => PREFIX + name;
   var BODY_ID = `${PREFIX}dialog`;
   var FIND_ROLE = `${PREFIX}find`;
   var FULL_LINE = "New progress is no longer being backed up: Puzzle History is full. Save older puzzles to a file, then remove them in Puzzle History.";
@@ -10939,102 +10985,69 @@ ${editor} .${prefix}divider { margin-left: 0; }
     `.${PREFIX}removed:empty { display: none; }`,
     `.dialog:has(#${BODY_ID}) .dialog-options .${PREFIX}help button { ${LINK_BUTTON} padding: 0 4px !important; text-decoration: underline !important; }`
   ].join("\n");
-  function element2(tag, className, text, ...children) {
-    const node = document.createElement(tag);
-    if (className) node.className = PREFIX + className;
-    if (text) node.textContent = text;
-    node.append(...children);
-    return node;
-  }
   function binIcon() {
-    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-    svg.setAttribute("viewBox", "0 0 16 16");
-    svg.setAttribute("aria-hidden", "true");
-    const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
-    path.setAttribute("d", "M3 4h10M6 4V2.5h4V4M4.5 4l.6 9.5h5.8l.6-9.5M7 6.5v5M9 6.5v5");
-    path.setAttribute("fill", "none");
-    path.setAttribute("stroke", "currentColor");
-    path.setAttribute("stroke-width", "1.4");
-    path.setAttribute("stroke-linecap", "round");
-    svg.append(path);
-    return svg;
+    const path = element("path", { d: "M3 4h10M6 4V2.5h4V4M4.5 4l.6 9.5h5.8l.6-9.5M7 6.5v5M9 6.5v5", fill: "none", stroke: "currentColor", "stroke-width": "1.4", "stroke-linecap": "round" });
+    return element("svg", { viewBox: "0 0 16 16", "aria-hidden": "true" }, path);
   }
   function starsElement({ level, estimated }) {
     const name = estimated ? `Setter's estimate: ${level} of ${MAX_LEVEL}` : `Logic Masters difficulty ${level} of ${MAX_LEVEL}`;
-    const stars = element2("span", "difficulty", "", element2("span", "", "\u2605".repeat(level)), element2("span", "", "\u2605".repeat(MAX_LEVEL - level)));
-    stars.dataset.kind = estimated ? "estimated" : "rated";
-    stars.title = name;
-    stars.setAttribute("role", "img");
-    stars.setAttribute("aria-label", name);
+    const stars = element("span", { className: historyClass("difficulty"), "data-kind": estimated ? "estimated" : "rated", title: name, role: "img", "aria-label": name }, element("span", { textContent: "\u2605".repeat(level) }), element("span", { textContent: "\u2605".repeat(MAX_LEVEL - level) }));
     return stars;
   }
   function pickElement(row, ticked, onPick) {
     const box = (
       /** @type {HTMLInputElement} */
-      element2("input", "pick", "")
+      element("input", { className: historyClass("pick"), type: "checkbox", checked: ticked, "aria-label": `Select ${row.title || "puzzle"}` })
     );
-    box.type = "checkbox";
-    box.checked = ticked;
-    box.setAttribute("aria-label", `Select ${row.title || "puzzle"}`);
     box.addEventListener("click", (event) => onPick(row, box.checked, event.shiftKey));
     return box;
   }
   function rowElement(now, row, picked, onPick) {
     const { title, setter, href, shortid, difficulty, state, time } = row;
     const unknown = !title && state === "Not known";
-    const frame = element2("span", "picture", "");
+    const frame = element("span", { className: historyClass("picture"), "aria-hidden": "true" });
     const picture = pictureOf(row.id);
-    if (picture) frame.append(Object.assign(element2("img", "", ""), { alt: "", src: picture.url }));
-    if (state === "Solved") frame.append(element2("span", "tick", "\u2713"));
-    frame.setAttribute("aria-hidden", "true");
-    const chip = element2("span", "chip", state);
-    chip.dataset.state = state;
-    const facts = element2("span", "facts", "", chip);
+    if (picture) frame.append(element("img", { alt: "", src: picture.url }));
+    if (state === "Solved") frame.append(element("span", { className: historyClass("tick"), textContent: "\u2713" }));
+    const chip = element("span", { className: historyClass("chip"), "data-state": state, textContent: state });
+    const facts = element("span", { className: historyClass("facts") }, chip);
     if (difficulty) facts.append(starsElement(difficulty));
-    const about = element2("span", "about", "", element2("span", "title", unknown ? "Unknown puzzle" : title || href));
+    const about = element("span", { className: historyClass("about") }, element("span", { className: historyClass("title"), textContent: unknown ? "Unknown puzzle" : title || href }));
     const where = shortid || href;
-    if (unknown) about.append(element2("span", "setter", row.failed ? `${where} (title not found)` : where));
-    else if (setter) about.append(element2("span", "setter", `by ${setter}`));
+    if (unknown) about.append(element("span", { className: historyClass("setter"), textContent: row.failed ? `${where} (title not found)` : where }));
+    else if (setter) about.append(element("span", { className: historyClass("setter"), textContent: `by ${setter}` }));
     about.append(facts);
-    const date = element2("span", "date", relativeDate(time, now));
-    date.title = new Date(time).toLocaleDateString();
+    const date = element("span", { className: historyClass("date"), title: new Date(time).toLocaleDateString(), textContent: relativeDate(time, now) });
     const link = (
       /** @type {HTMLAnchorElement} */
-      element2("a", unknown ? "unknown" : "", "", frame, about, date)
+      element("a", { className: unknown ? historyClass("unknown") : void 0, href }, frame, about, date)
     );
-    link.href = href;
-    return element2("li", "", "", pickElement(row, picked.has(row), onPick), link);
+    return element("li", void 0, pickElement(row, picked.has(row), onPick), link);
   }
   var pressButton = (className, text, press) => {
-    const each = element2("button", className, text);
-    each.setAttribute("type", "button");
+    const each = element("button", { className: className ? historyClass(className) : void 0, textContent: text, type: "button" });
     each.addEventListener("click", press);
     return each;
   };
   function showList(body, now, { findButton, titles, undoSlot, readRows, guarded, tellPartial }) {
-    const search = element2("input", "search", "");
-    Object.assign(search, { type: "search", placeholder: "Search title or setter" });
-    search.setAttribute("aria-label", search.placeholder);
+    const search = element("input", { className: historyClass("search"), type: "search", placeholder: "Search title or setter", "aria-label": "Search title or setter" });
     const sort = (
       /** @type {HTMLSelectElement} */
-      element2("select", "sort", "", ...SORTS.map((by) => element2("option", "", by)))
+      element("select", { className: historyClass("sort"), "aria-label": "Sort by" }, ...SORTS.map((by) => element("option", { textContent: by })))
     );
-    sort.setAttribute("aria-label", "Sort by");
     const failedIds = /* @__PURE__ */ new Set();
     const readRowsAndFailures = () => readRows().map((row) => failedIds.has(row.id) ? { ...row, failed: true } : row);
     let rows = readRowsAndFailures();
     const fileInput = (
       /** @type {HTMLInputElement} */
-      element2("input", "file", "")
+      element("input", { className: historyClass("file"), type: "file", accept: ".json,application/json", hidden: true, "aria-label": "Puzzle History file" })
     );
-    Object.assign(fileInput, { type: "file", accept: ".json,application/json", hidden: true });
-    fileInput.setAttribute("aria-label", "Puzzle History file");
-    const searchRow = element2("div", "search-row", "", search, pressButton("save-all", "Save all", () => saveFile(rows)), pressButton("load-file", "Load a file", () => fileInput.click()), fileInput);
-    const list = element2("ul", "", "");
+    const searchRow = element("div", { className: historyClass("search-row") }, search, pressButton("save-all", "Save all", () => saveFile(rows)), pressButton("load-file", "Load a file", () => fileInput.click()), fileInput);
+    const list = element("ul");
     let open = TABS[0];
     const buttons = TABS.map((tab) => {
       const button = pressButton("tab", tab, () => show(tab));
-      button.append(element2("span", "", ""));
+      button.append(element("span"));
       return button;
     });
     let shown = [];
@@ -11042,7 +11055,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
     const built = /* @__PURE__ */ new WeakMap();
     const picked = /* @__PURE__ */ new Set();
     let lastPicked;
-    const count = element2("span", "count", "");
+    const count = element("span", { className: historyClass("count") });
     const selectAll = pressButton("all", "", () => {
       shown.forEach((row) => picked.add(row));
       paintPicks();
@@ -11051,13 +11064,10 @@ ${editor} .${prefix}divider { margin-left: 0; }
     const removeText = document.createTextNode("");
     remove.append(binIcon(), removeText);
     const saveTicked = pressButton("save-picked", "", () => saveFile([...picked]));
-    const bar = element2("div", "bar", "", count, selectAll, saveTicked, remove, pressButton("cancel", "Cancel", () => {
+    const bar = element("div", { className: historyClass("bar"), hidden: true, role: "group", "aria-label": "Selected puzzles" }, count, selectAll, saveTicked, remove, pressButton("cancel", "Cancel", () => {
       clearPicks();
       search.focus();
     }));
-    bar.hidden = true;
-    bar.setAttribute("role", "group");
-    bar.setAttribute("aria-label", "Selected puzzles");
     const paintPicks = () => {
       for (const row of shown) {
         const box = items.get(row)?.querySelector("input");
@@ -11111,7 +11121,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
         ({ id }) => entryOf(id) ?? []
       );
       const url = URL.createObjectURL(new Blob([fileText(puzzles2, Date.now())], { type: "application/json" }));
-      const link = Object.assign(document.createElement("a"), { href: url, download: fileName(Date.now()) });
+      const link = element("a", { href: url, download: fileName(Date.now()) });
       document.body.append(link);
       link.click();
       link.remove();
@@ -11206,7 +11216,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
         /** @type {HTMLInputElement} */
         search.value.trim() !== ""
       );
-      const note = element2("p", "", searching ? `No match in ${open}.` : `No puzzle in ${open}.`);
+      const note = element("p", { textContent: searching ? `No match in ${open}.` : `No puzzle in ${open}.` });
       const elsewhere = TABS.find((tab) => counts[tab] > 0);
       if (elsewhere) {
         const link = pressButton("", elsewhere, () => {
@@ -11215,7 +11225,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
         });
         note.append(` ${counts[elsewhere]} in `, link, ".");
       }
-      return element2("li", "", "", note);
+      return element("li", void 0, note);
     };
     for (const type of ["keydown", "keyup"]) {
       body.addEventListener(type, (event) => {
@@ -11226,8 +11236,8 @@ ${editor} .${prefix}divider { margin-left: 0; }
     sort.addEventListener("change", draw);
     draw();
     const { bytes, warn, full } = storageState();
-    if (full || warn) body.append(element2("p", "storage", full ? FULL_LINE : warnLine(bytes)));
-    body.append(searchRow, bar, element2("div", "line", "", element2("div", "tabs", "", ...buttons), sort), list);
+    if (full || warn) body.append(element("p", { className: historyClass("storage"), textContent: full ? FULL_LINE : warnLine(bytes) }));
+    body.append(searchRow, bar, element("div", { className: historyClass("line") }, element("div", { className: historyClass("tabs") }, ...buttons), sort), list);
     const redraw2 = (id) => {
       const row = rows.find((each) => each.id === id);
       if (row) answered(row);
@@ -11237,9 +11247,8 @@ ${editor} .${prefix}divider { margin-left: 0; }
   function joinBottomRow(dialog, version) {
     const small2 = dialog.querySelector(`.${PREFIX}version`);
     small2.textContent = `v${version}`;
-    const undoSlot = element2("span", "removed", "");
-    undoSlot.setAttribute("role", "status");
-    dialog.querySelector(".dialog-options").prepend(element2("span", "help", "", undoSlot, dialog.querySelector(`.${PREFIX}bottom-row a`), " \xB7 ", small2));
+    const undoSlot = element("span", { className: historyClass("removed"), role: "status" });
+    dialog.querySelector(".dialog-options").prepend(element("span", { className: historyClass("help") }, undoSlot, dialog.querySelector(`.${PREFIX}bottom-row a`), " \xB7 ", small2));
     return undoSlot;
   }
   function createDialog2(guard, { id, name, version, copy, dropOld }) {
@@ -11371,13 +11380,8 @@ ${editor} .${prefix}divider { margin-left: 0; }
     });
   }
   function markOf(text) {
-    let replay;
-    try {
-      replay = String(JSON.parse(text)?.replay);
-    } catch (error) {
-      console.warn("puzzle-history: a saved progress is not JSON:", error);
-      replay = text;
-    }
+    const progress = readProgress(text);
+    const replay = progress ? String(progress.replay) : text;
     return `2:${replay.length}.${hashOf(replay)}`;
   }
   function createPictures({ feature, held, clock = () => performance.now(), raster = rasterOf }) {
@@ -11387,7 +11391,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
       const id = openId();
       const key = progressKey(id);
       const copy = backupOf(key);
-      if (!copy || held.has(key) || budget.total() > WARN_BYTES || !canDraw()) return;
+      if (!copy || held.has(key) || storageState().warn || !canDraw()) return;
       const of = markOf(copy.text);
       if (pictureOf(id)?.of === of) return;
       const started = clock();
@@ -11583,14 +11587,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
       needs: { "PuzzleTools.puzzleToSvg": "function", "SvgRenderer.CellSize": "number", "Framework.app.svgRenderer.getElem": "function", "Framework.app.puzzle.cells": "array" }
     },
     titles: { label: "missing titles", needs: { "PuzzleLoader.fetchPuzzle": "function", "PuzzleLoader.parsePuzzleData": "function", "Framework.app.extractPuzzleMeta": "function" } },
-    settings: {
-      label: "settings",
-      needs: SETTINGS_DIALOG_NEEDS,
-      onSkip() {
-        removeTopButton();
-        Framework.closeDialog();
-      }
-    }
+    settings: settingsFeature({ onSkip: removeTopButton })
   };
   function removeTopButton() {
     document.querySelectorAll(`.${TOP_BUTTON_CLASS}`).forEach((button) => button.remove());
@@ -11630,10 +11627,10 @@ ${editor} .${prefix}divider { margin-left: 0; }
     restore.run(() => offerRestore(scriptGuard7, { held }));
     scriptGuard7.features.pictures.run(pictures.dropOld);
     copyAndDraw();
-    window.addEventListener("focus", budget.forget);
+    window.addEventListener("focus", forgetTotal);
     document.addEventListener("visibilitychange", () => {
       if (document.hidden) copyAndDraw();
-      else budget.forget();
+      else forgetTotal();
     });
     window.addEventListener("pagehide", copy);
     backup.run(() => window.setInterval(() => copyAndDraw({ timer: true }), COPY_EVERY_MS));
@@ -12725,10 +12722,10 @@ ${editor} .${prefix}divider { margin-left: 0; }
   var boardSvg2 = () => Framework.app.svgRenderer.getElem();
   var ABOVE_NOTES = `.dialog-overlay, #appmenu, [role="menu"], #${NOTICE_HOST_ID}`;
   var CONTROLS = `.topbar, ${ABOVE_NOTES}, button, a, input, select, textarea`;
-  var isLayoutOnly = (element3) => {
-    if (element3.tagName !== "DIV") return false;
-    const style = window.getComputedStyle(element3);
-    const ownText = [...element3.childNodes].some((node) => node.nodeType === window.Node.TEXT_NODE && node.textContent.trim() !== "");
+  var isLayoutOnly = (element2) => {
+    if (element2.tagName !== "DIV") return false;
+    const style = window.getComputedStyle(element2);
+    const ownText = [...element2.childNodes].some((node) => node.nodeType === window.Node.TEXT_NODE && node.textContent.trim() !== "");
     return !ownText && style.backgroundColor === "rgba(0, 0, 0, 0)" && style.backgroundImage === "none";
   };
   var overControl = (event) => {
@@ -12736,7 +12733,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
     if (event.target.closest(CONTROLS) !== null) return true;
     const box = event.target.closest(CONTROLS_SELECTOR);
     if (box === null) return false;
-    return document.elementsFromPoint(event.clientX, event.clientY).some((element3) => box.contains(element3) && !isLayoutOnly(element3));
+    return document.elementsFromPoint(event.clientX, event.clientY).some((element2) => box.contains(element2) && !isLayoutOnly(element2));
   };
   function notesLayer() {
     let layer = document.getElementById(LAYER_ID);
@@ -12766,17 +12763,17 @@ ${editor} .${prefix}divider { margin-left: 0; }
     const { left, top, right, bottom } = frame.getBoundingClientRect();
     return { left, top, right, bottom };
   }
-  function applyNoteStyle(element3, style) {
+  function applyNoteStyle(element2, style) {
     for (const [name, value] of Object.entries(style)) {
-      if (name.startsWith("--")) element3.style.setProperty(name, value);
-      else Object.assign(element3.style, { [name]: value });
+      if (name.startsWith("--")) element2.style.setProperty(name, value);
+      else Object.assign(element2.style, { [name]: value });
     }
   }
   var NOTE_ELEMENT = /* @__PURE__ */ Symbol("note element");
   var SCROLL = /* @__PURE__ */ Symbol("scroll");
   var cornerPoint = (box, corner, opposite = false) => [0, 1].map((i) => corner[i] < 0 !== opposite ? [box.left, box.top][i] : [box.right, box.bottom][i]);
-  function placeOver(element3, { left, top, right, bottom }, offset = [0, 0]) {
-    Object.assign(element3.style, { left: `${roundToTenth(left + offset[0])}px`, top: `${roundToTenth(top + offset[1])}px`, width: `${roundToTenth(right - left)}px`, height: `${roundToTenth(bottom - top)}px` });
+  function placeOver(element2, { left, top, right, bottom }, offset = [0, 0]) {
+    Object.assign(element2.style, { left: `${roundToTenth(left + offset[0])}px`, top: `${roundToTenth(top + offset[1])}px`, width: `${roundToTenth(right - left)}px`, height: `${roundToTenth(bottom - top)}px` });
   }
   var cornerCursor = (corner) => corner[0] * corner[1] > 0 ? "nwse-resize" : "nesw-resize";
   function holdCursor(cursor) {
@@ -12785,15 +12782,15 @@ ${editor} .${prefix}divider { margin-left: 0; }
     if (cursor === null) root.style.removeProperty(HELD_CURSOR_VAR);
     else root.style.setProperty(HELD_CURSOR_VAR, cursor);
   }
-  function contentBox(element3, unit = 1) {
-    const { left, top, right, bottom } = element3.getBoundingClientRect();
-    const style = window.getComputedStyle(element3);
+  function contentBox(element2, unit = 1) {
+    const { left, top, right, bottom } = element2.getBoundingClientRect();
+    const style = window.getComputedStyle(element2);
     const pad = (side) => parseFloat(style[`padding${side}`]) * unit;
     return { left: left + pad("Left"), top: top + pad("Top"), right: right - pad("Right"), bottom: bottom - pad("Bottom") };
   }
-  var scrollRoom = (element3) => element3.scrollHeight - element3.clientHeight;
-  function markScrolling(element3) {
-    element3.classList.toggle(SCROLLS_CLASS, scrollRoom(element3) > 1);
+  var scrollRoom = (element2) => element2.scrollHeight - element2.clientHeight;
+  function markScrolling(element2) {
+    element2.classList.toggle(SCROLLS_CLASS, scrollRoom(element2) > 1);
   }
   var noteOf = (event) => event.target instanceof window.Element ? event.target.closest(`#${LAYER_ID} .${TEXT_CLASS2}`) : null;
   var dialogIsOpen = () => document.querySelector(".dialog") !== null;
@@ -12914,10 +12911,10 @@ ${editor} .${prefix}divider { margin-left: 0; }
       if (!page) return "";
       return JSON.stringify([page, litBox(), state.colorSet?.colors ?? PEN_COLOR_NUMBERS.map(penColor)]);
     }
-    function styleNote(element3, note, map) {
+    function styleNote(element2, note, map) {
       const backdrop = backdropOf(note, map);
-      applyNoteStyle(element3, noteStyle(note, screenPoint(note, map.toScreen), map.scale, backdrop, state.look, noteInk(note, backdrop)));
-      element3.classList.toggle(TEXT_BACKGROUND_CLASS, Boolean(note.bg));
+      applyNoteStyle(element2, noteStyle(note, screenPoint(note, map.toScreen), map.scale, backdrop, state.look, noteInk(note, backdrop)));
+      element2.classList.toggle(TEXT_BACKGROUND_CLASS, Boolean(note.bg));
     }
     function struckPieces(text) {
       return text.split(/(\s+)/).filter(Boolean).map((part) => {
@@ -12929,12 +12926,12 @@ ${editor} .${prefix}divider { margin-left: 0; }
     }
     function runElement(run) {
       if (!FLAGS.some((flag2) => run[flag2])) return run.text;
-      const element3 = document.createElement("span");
-      if (run.strike) element3.append(...struckPieces(run.text));
-      else element3.textContent = run.text;
-      element3.className = [run.code && CODE_CLASS, run.strike && STRIKE_CLASS].filter(Boolean).join(" ");
-      Object.assign(element3.style, flagStyle(run));
-      return element3;
+      const element2 = document.createElement("span");
+      if (run.strike) element2.append(...struckPieces(run.text));
+      else element2.textContent = run.text;
+      element2.className = [run.code && CODE_CLASS, run.strike && STRIKE_CLASS].filter(Boolean).join(" ");
+      Object.assign(element2.style, flagStyle(run));
+      return element2;
     }
     function checkBox(checked, lineIndex) {
       const box = document.createElement("span");
@@ -12981,11 +12978,11 @@ ${editor} .${prefix}divider { margin-left: 0; }
       return pieces.flatMap((piece, i) => [...i && breaksBefore(piece, pieces[i - 1]) ? ["\n"] : [], ...piece.content]);
     }
     function newTextBox(note, map) {
-      const element3 = document.createElement("div");
-      element3.className = `${TEXT_CLASS2} ${TEXT_BOX_CLASS}`;
-      element3.textContent = note.text;
-      styleNote(element3, note, map);
-      return element3;
+      const element2 = document.createElement("div");
+      element2.className = `${TEXT_CLASS2} ${TEXT_BOX_CLASS}`;
+      element2.textContent = note.text;
+      styleNote(element2, note, map);
+      return element2;
     }
     return { noteInk, noteContent, backdropOf, shadeKey, forgetPenColors, styleNote, newTextBox };
   }
@@ -13415,44 +13412,50 @@ ${editor} .${prefix}divider { margin-left: 0; }
   function createState() {
     return {
       // Width and opacity are the next note's; outline and font are every note's, and box color and frame every boxed note's.
-      look: readLooks(
-        /** @type {Store} */
-        { getData: () => null, setData() {
-        }, removeData() {
-        } }
-      ),
+      look: dialogDefaults(),
       shadedFor: "",
       color: DEFAULT_COLOR2,
       background: false,
       // Text Anywhere's color set, or null until its first colors are saved.
+      /** @type {ColorSet | null} */
       colorSet: null,
       // Nothing was saved when the page loaded, so the first colors are the starting ones, not the pen colors this install has been showing.
       freshInstall: false,
       // The one gesture in progress, or null: a left press that drags or selects (`drag`), a right-drag that erases (`erase`), a drag of a resize handle (`resize`) or an arrow or size key held (`hold`).
       // Each kind's own data is its record's (types.js); `startGesture` and `dropGesture` are the only writers.
+      /** @type {import('./types.js').Gesture | null} */
       gesture: null,
       // A press Text Anywhere took (a drag, a resize or an erase) is still down: until its pointerup or pointercancel, or an endGesture that is not a tool switch (a blur, a release the page never saw).
       pressHeld: false,
       // The note open for typing: the index of the text it reopened (-1 for a new one), the note and its element.
+      /** @type {import('./types.js').OpenText | null} */
       textBox: null,
       // True from a press that only finished a text box until its release, so the press does nothing else on the page.
       pressFinishedText: false,
+      /** @type {import('./types.js').TextNote[]} */
       puzzleNotes: [],
+      /** @type {number[]} */
       selected: [],
       // The selection a rectangle being dragged would leave at its release, outlined in place of the selection; null with no rectangle.
+      /** @type {number[] | null} */
       previewed: null,
       // Hidden by the eye. Not saved, so a reload shows them, and not an undo step.
       notesHidden: false,
       // A note within the hit margin of the pointer but not under it shows its hover look from a class, since :hover needs the pointer on the element.
       // Whether the pointer is over a control is a costly question, so the move is kept and the question asked only where the answer is used.
+      /** @type {MouseEvent | null} */
       lastMove: null,
       // Set when an Undo or Redo of a mark, or a load of the stack, changed the notes the marks describe. A held Undo key or a replay acts many times a frame, so each act only
       // steps the timeline and a load only asks for a read: the stack is read, and the notes saved and drawn, once in the next frame.
+      /** @type {{ rebuilt: boolean } | null} */
       markShow: null,
       // What the last load read: the notes saved, and the record (starting set and changes) they came with, kept until a gesture or Restart.
+      /** @type {{ saved: import('./types.js').TextNote[], record: import('./types.js').MarkRecord } | null} */
       loadedMarks: null,
       // The tool a double click on a note switched from, which the box's closing goes back to; null when the solver is in the tool on their own.
+      /** @type {string | null} */
       returnTool: null,
+      /** @type {HTMLElement | null} */
       edgeNote: null,
       holdShift: false
     };
@@ -13509,45 +13512,45 @@ ${editor} .${prefix}divider { margin-left: 0; }
       groups.board.style.cssText = css;
       groups.css = css;
     }
-    function showNote(element3, note, map, backdrop = parts.noteView.backdropOf(note, map)) {
-      const shown = shownNotes.get(element3) ?? {};
-      if (shown.text !== note.text) element3.replaceChildren(...parts.noteView.noteContent(note.text));
+    function showNote(element2, note, map, backdrop = parts.noteView.backdropOf(note, map)) {
+      const shown = shownNotes.get(element2) ?? {};
+      if (shown.text !== note.text) element2.replaceChildren(...parts.noteView.noteContent(note.text));
       const ink = parts.noteView.noteInk(note, backdrop);
       const style = note.fixed ? noteStyle(note, drawnPoint(note), map.scale, backdrop, state.look, ink) : noteStyle(note, drawnPoint(note), 1, backdrop, state.look, ink);
       const drawn = JSON.stringify(style);
       if (drawn !== shown.drawn) {
-        applyNoteStyle(element3, style);
-        element3.classList.toggle(TEXT_BACKGROUND_CLASS, Boolean(note.bg));
+        applyNoteStyle(element2, style);
+        element2.classList.toggle(TEXT_BACKGROUND_CLASS, Boolean(note.bg));
       }
-      shownNotes.set(element3, { ...shown, note, text: note.text, drawn });
+      shownNotes.set(element2, { ...shown, note, text: note.text, drawn });
     }
     function orderNotes(notes) {
-      const kept = new Set(notes.map(({ element: element3 }) => element3));
+      const kept = new Set(notes.map(({ element: element2 }) => element2));
       for (const group of [groups.board, groups.screen]) for (const child of [...group.children]) if (!kept.has(child)) child.remove();
       const inserted = [];
       for (const group of [groups.board, groups.screen]) {
         let next = group.firstChild;
-        for (const { element: element3, note } of notes) {
+        for (const { element: element2, note } of notes) {
           if ((note.fixed ? groups.screen : groups.board) !== group) continue;
-          if (element3 === next) {
+          if (element2 === next) {
             next = next.nextSibling;
             continue;
           }
-          group.insertBefore(element3, next);
-          inserted.push(element3);
+          group.insertBefore(element2, next);
+          inserted.push(element2);
         }
       }
       return inserted;
     }
     const measuredFor = (note, map) => JSON.stringify([note.text, note.size, note.box, Boolean(note.bg), state.look.outline, layerFont, note.fixed ? map.scale : null]);
     function measureNotes(notes, map) {
-      const stale = notes.filter(({ element: element3, note }) => shownNotes.get(element3).measured !== measuredFor(note, map));
-      const rooms = stale.map(({ element: element3 }) => scrollRoom(element3));
-      stale.forEach(({ element: element3 }, i) => element3.classList.toggle(SCROLLS_CLASS, rooms[i] > 1));
-      const boxes = stale.map(({ element: element3, note }) => contentBox(element3, note.fixed ? 1 : map.scale));
-      stale.forEach(({ element: element3, note }, i) => {
+      const stale = notes.filter(({ element: element2, note }) => shownNotes.get(element2).measured !== measuredFor(note, map));
+      const rooms = stale.map(({ element: element2 }) => scrollRoom(element2));
+      stale.forEach(({ element: element2 }, i) => element2.classList.toggle(SCROLLS_CLASS, rooms[i] > 1));
+      const boxes = stale.map(({ element: element2, note }) => contentBox(element2, note.fixed ? 1 : map.scale));
+      stale.forEach(({ element: element2, note }, i) => {
         note[DRAWN_SIZE] = [boxes[i].right - boxes[i].left, boxes[i].bottom - boxes[i].top].map((side) => side / map.scale);
-        shownNotes.get(element3).measured = measuredFor(note, map);
+        shownNotes.get(element2).measured = measuredFor(note, map);
       });
       return stale;
     }
@@ -13567,15 +13570,15 @@ ${editor} .${prefix}divider { margin-left: 0; }
       const notes = state.puzzleNotes.flatMap((note, index) => {
         if (state.textBox && state.textBox.index === index) return [];
         if (!note[NOTE_ELEMENT] || claimed.has(note[NOTE_ELEMENT])) note[NOTE_ELEMENT] = Object.assign(document.createElement("div"), { className: TEXT_CLASS2 });
-        const element3 = note[NOTE_ELEMENT];
-        claimed.add(element3);
-        showNote(element3, note, map);
-        element3.classList.toggle(SELECTED_CLASS, state.selected.includes(index));
-        return [{ element: element3, note, index }];
+        const element2 = note[NOTE_ELEMENT];
+        claimed.add(element2);
+        showNote(element2, note, map);
+        element2.classList.toggle(SELECTED_CLASS, state.selected.includes(index));
+        return [{ element: element2, note, index }];
       });
       const inserted = orderNotes(notes);
-      for (const { element: element3, note } of measureNotes(notes, map)) showNote(element3, note, map);
-      for (const element3 of inserted) element3.scrollTop = shownNotes.get(element3).note[SCROLL] ?? 0;
+      for (const { element: element2, note } of measureNotes(notes, map)) showNote(element2, note, map);
+      for (const element2 of inserted) element2.scrollTop = shownNotes.get(element2).note[SCROLL] ?? 0;
       const drag = gestureOf(state, "drag");
       const moving = drag?.move ? drag : null;
       if (!moving && !gestureOf(state, "resize")) showReachable(notes, map);
@@ -13586,12 +13589,12 @@ ${editor} .${prefix}divider { margin-left: 0; }
       if (state.lastMove) showHover();
     }
     function showReachable(notes, map) {
-      for (const { element: element3, note } of notes) {
+      for (const { element: element2, note } of notes) {
         const stored2 = storedPoint(note);
         const point = reachOf2(note, map);
         if (point.every((v, i) => Math.abs(v - stored2[i]) <= PIXEL_SNAP_EPSILON_PX)) delete note[SHOWN_AT];
         else note[SHOWN_AT] = { from: stored2, point };
-        showNote(element3, note, map);
+        showNote(element2, note, map);
       }
     }
     function reachOf2(note, map) {
@@ -13610,41 +13613,41 @@ ${editor} .${prefix}divider { margin-left: 0; }
       const outlines = state.textBox ? [{ box: state.textBox.box, color: parts.noteView.noteInk(state.textBox.note, parts.noteView.backdropOf(state.textBox.note, map)) }] : (state.previewed ?? state.selected).map((index) => ({ box: noteScreenBox(state.puzzleNotes[index], map, state.look.outline) }));
       const layer = notesLayer();
       const shown = [...layer.querySelectorAll(`.${SELECTION_CLASS}`)];
-      for (const element3 of shown.slice(outlines.length)) element3.remove();
+      for (const element2 of shown.slice(outlines.length)) element2.remove();
       outlines.forEach(({ box, color: outline }, i) => {
-        const element3 = (
+        const element2 = (
           /** @type {HTMLElement} */
           shown[i] ?? layer.appendChild(Object.assign(document.createElement("div"), { className: SELECTION_CLASS }))
         );
-        element3.classList.toggle(OPEN_OUTLINE_CLASS, Boolean(outline));
-        element3.style.outlineColor = outline ?? "";
-        placeOver(element3, box, offset);
+        element2.classList.toggle(OPEN_OUTLINE_CLASS, Boolean(outline));
+        element2.style.outlineColor = outline ?? "";
+        placeOver(element2, box, offset);
       });
     }
     function showHandles(box) {
       if (!box) {
-        for (const { element: element3 } of handles) element3.remove();
+        for (const { element: element2 } of handles) element2.remove();
         handles = [];
         return;
       }
       if (handles.length === 0) {
         handles = Object.values(CORNERS).map((corner) => {
-          const element3 = document.createElement("div");
-          element3.className = `${HANDLE_CLASS} ${ENTERING_CLASS}`;
-          element3.style.cursor = cornerCursor(corner);
-          element3.addEventListener("mousedown", textTool.bind((event) => parts.resize.startResize(event, corner)));
-          element3.addEventListener("dblclick", textTool.bind(parts.resize.resetSize));
-          element3.addEventListener("touchstart", (event) => event.stopPropagation());
-          notesLayer().append(element3);
-          return { element: element3, corner };
+          const element2 = document.createElement("div");
+          element2.className = `${HANDLE_CLASS} ${ENTERING_CLASS}`;
+          element2.style.cursor = cornerCursor(corner);
+          element2.addEventListener("mousedown", textTool.bind((event) => parts.resize.startResize(event, corner)));
+          element2.addEventListener("dblclick", textTool.bind(parts.resize.resetSize));
+          element2.addEventListener("touchstart", (event) => event.stopPropagation());
+          notesLayer().append(element2);
+          return { element: element2, corner };
         });
         window.getComputedStyle(handles[0].element).getPropertyValue("opacity");
-        for (const { element: element3 } of handles) element3.classList.remove(ENTERING_CLASS);
+        for (const { element: element2 } of handles) element2.classList.remove(ENTERING_CLASS);
       }
-      for (const { element: element3, corner } of handles) {
+      for (const { element: element2, corner } of handles) {
         const [x, y] = cornerPoint(box, corner);
-        element3.style.left = `${roundToTenth(x - HANDLE_PX / 2)}px`;
-        element3.style.top = `${roundToTenth(y - HANDLE_PX / 2)}px`;
+        element2.style.left = `${roundToTenth(x - HANDLE_PX / 2)}px`;
+        element2.style.top = `${roundToTenth(y - HANDLE_PX / 2)}px`;
       }
     }
     function wheelNote(event) {
@@ -13660,30 +13663,30 @@ ${editor} .${prefix}divider { margin-left: 0; }
       const onTop = [...drawn.filter((note) => !note.fixed), ...drawn.filter((note) => note.fixed)];
       return onTop[noteAtPoint(onTop.map((note) => noteScreenBox(note, map, state.look.outline)), point, margin)]?.[NOTE_ELEMENT] ?? null;
     }
-    const indexOfNote = (element3) => element3 ? state.puzzleNotes.findIndex((note) => note[NOTE_ELEMENT] === element3) : -1;
+    const indexOfNote = (element2) => element2 ? state.puzzleNotes.findIndex((note) => note[NOTE_ELEMENT] === element2) : -1;
     const pressedNote = (event) => noteOf(event) ?? noteAt(eventPoint(event), HIT_MARGIN_PX);
     function showHover() {
       const layer = notesLayer();
       const { lastMove } = state;
       const beside = lastMove && layer.classList.contains(ACTIVE_CLASS) && !pressOf(state) ? noteAt(eventPoint(lastMove), HIT_MARGIN_PX) : null;
       const near = beside && !overControl(lastMove) ? beside : null;
-      for (const element3 of layer.querySelectorAll(`.${HOVERED_CLASS}`)) if (element3 !== near) element3.classList.remove(HOVERED_CLASS);
+      for (const element2 of layer.querySelectorAll(`.${HOVERED_CLASS}`)) if (element2 !== near) element2.classList.remove(HOVERED_CLASS);
       near?.classList.add(HOVERED_CLASS);
     }
-    const WHEEL_UNITS = { [window.WheelEvent.DOM_DELTA_LINE]: (element3) => parseFloat(window.getComputedStyle(element3).fontSize) * LINE_HEIGHT, [window.WheelEvent.DOM_DELTA_PAGE]: (element3) => element3.clientHeight };
+    const WHEEL_UNITS = { [window.WheelEvent.DOM_DELTA_LINE]: (element2) => parseFloat(window.getComputedStyle(element2).fontSize) * LINE_HEIGHT, [window.WheelEvent.DOM_DELTA_PAGE]: (element2) => element2.clientHeight };
     function scrollNote(event) {
       if (event.ctrlKey || event.deltaY === 0) return;
-      const element3 = wheelNote(event);
-      if (!element3 || !element3.classList.contains(SCROLLS_CLASS)) return;
-      const room = event.deltaY < 0 ? element3.scrollTop : scrollRoom(element3) - element3.scrollTop;
+      const element2 = wheelNote(event);
+      if (!element2 || !element2.classList.contains(SCROLLS_CLASS)) return;
+      const room = event.deltaY < 0 ? element2.scrollTop : scrollRoom(element2) - element2.scrollTop;
       if (room < 1) return;
       event.preventDefault();
       event.stopImmediatePropagation();
-      element3.scrollTop += event.deltaY * (WHEEL_UNITS[event.deltaMode]?.(element3) ?? 1);
-      const note = shownNotes.get(element3)?.note;
-      if (note) note[SCROLL] = element3.scrollTop;
+      element2.scrollTop += event.deltaY * (WHEEL_UNITS[event.deltaMode]?.(element2) ?? 1);
+      const note = shownNotes.get(element2)?.note;
+      if (note) note[SCROLL] = element2.scrollTop;
     }
-    const isHandle = (target) => handles.some(({ element: element3 }) => element3 === target);
+    const isHandle = (target) => handles.some(({ element: element2 }) => element2 === target);
     const movedBy = (moves, [dx, dy], map) => moves.map(({ index, note }) => {
       const [x, y] = screenPoint(note, map.toScreen);
       const [middleX, middleY] = noteMiddle(note, map, state.look.outline);
@@ -13697,9 +13700,9 @@ ${editor} .${prefix}divider { margin-left: 0; }
       const map = boardMap();
       if (!map) return;
       const shifts = indices.flatMap((index) => {
-        const element3 = state.puzzleNotes[index][NOTE_ELEMENT];
-        if (!element3?.isConnected) return [];
-        const { left, top } = element3.getBoundingClientRect();
+        const element2 = state.puzzleNotes[index][NOTE_ELEMENT];
+        if (!element2?.isConnected) return [];
+        const { left, top } = element2.getBoundingClientRect();
         return [{ index, shift: [left, top].map((side) => Math.round(side * ratio) / ratio - side) }];
       });
       const moving = shifts.filter(({ shift }) => shift.some((side) => Math.abs(side) > PIXEL_SNAP_EPSILON_PX));
@@ -13787,9 +13790,9 @@ ${editor} .${prefix}divider { margin-left: 0; }
       parts.saving.saveNotes(before);
       redraw2();
     }
-    function tickCheck(element3, box) {
+    function tickCheck(element2, box) {
       parts.keyHolds.endHolds();
-      const index = parts.board.indexOfNote(element3);
+      const index = parts.board.indexOfNote(element2);
       if (index === -1) return;
       const before = state.puzzleNotes.slice();
       state.puzzleNotes[index] = { ...state.puzzleNotes[index], text: toggledCheck(state.puzzleNotes[index].text, Number(box.dataset.line)) };
@@ -13997,14 +14000,14 @@ ${editor} .${prefix}divider { margin-left: 0; }
     let endedByEnter = false;
     function showTextBox(map) {
       if (!map) return;
-      const { element: element3, note } = state.textBox;
-      element3.style.translate = "";
-      parts.noteView.styleNote(element3, note, map);
-      element3.classList.toggle(EMPTY_CLASS, typedText(element3) === "");
-      markScrolling(element3);
-      const { left, top, right, bottom } = element3.getBoundingClientRect();
+      const { element: element2, note } = state.textBox;
+      element2.style.translate = "";
+      parts.noteView.styleNote(element2, note, map);
+      element2.classList.toggle(EMPTY_CLASS, typedText(element2) === "");
+      markScrolling(element2);
+      const { left, top, right, bottom } = element2.getBoundingClientRect();
       const shift = viewShift({ left, top, right, bottom }, { left: 0, top: 0, right: window.innerWidth, bottom: window.innerHeight });
-      element3.style.translate = `${shift[0]}px ${shift[1]}px`;
+      element2.style.translate = `${shift[0]}px ${shift[1]}px`;
       state.textBox.shift = shift;
       state.textBox.box = { left: left + shift[0], top: top + shift[1], right: right + shift[0], bottom: bottom + shift[1] };
       parts.board.showHandles(state.textBox.box);
@@ -14023,11 +14026,11 @@ ${editor} .${prefix}divider { margin-left: 0; }
       const range = document.caretRangeFromPoint?.(x, y);
       return range ? { node: range.startContainer, offset: range.startOffset } : null;
     }
-    function shownCaretIndex(element3, point) {
+    function shownCaretIndex(element2, point) {
       const caret = caretAt(point);
-      if (!caret || !(element3 === caret.node || element3.contains(caret.node))) return null;
+      if (!caret || !(element2 === caret.node || element2.contains(caret.node))) return null;
       const range = document.createRange();
-      range.setStart(element3, 0);
+      range.setStart(element2, 0);
       range.setEnd(caret.node, caret.offset);
       return range.toString().length;
     }
@@ -14041,33 +14044,33 @@ ${editor} .${prefix}divider { margin-left: 0; }
       const closed = index === -1 ? null : note[NOTE_ELEMENT];
       const shownIndex = closed && point ? shownCaretIndex(closed, point) : null;
       const shownText = closed?.textContent;
-      const element3 = parts.noteView.newTextBox(note, map);
-      element3.contentEditable = "plaintext-only";
-      element3.spellcheck = false;
-      for (const type of ["mousedown", "touchstart"]) element3.addEventListener(type, (event) => event.stopPropagation());
-      element3.addEventListener("blur", textTool.bind((event) => {
-        if (!state.textBox || state.textBox.element !== element3) return;
+      const element2 = parts.noteView.newTextBox(note, map);
+      element2.contentEditable = "plaintext-only";
+      element2.spellcheck = false;
+      for (const type of ["mousedown", "touchstart"]) element2.addEventListener(type, (event) => event.stopPropagation());
+      element2.addEventListener("blur", textTool.bind((event) => {
+        if (!state.textBox || state.textBox.element !== element2) return;
         if (isPanelControl(event.relatedTarget)) state.textBox.caret = window.getSelection().rangeCount ? window.getSelection().getRangeAt(0).cloneRange() : null;
         else finishText();
       }));
-      element3.addEventListener("beforeinput", textTool.bind(typeByCommand));
+      element2.addEventListener("beforeinput", textTool.bind(typeByCommand));
       let lastEditType = "";
       let insertingByCommand = false;
-      element3.addEventListener("input", textTool.bind((event) => {
-        if (!state.textBox || state.textBox.element !== element3) return;
+      element2.addEventListener("input", textTool.bind((event) => {
+        if (!state.textBox || state.textBox.element !== element2) return;
         lastEditType = event.inputType;
         if (event.inputType === "insertText" && !insertingByCommand) afterTypedCharacter();
         showTextBox(boardMap());
         clearTimeout(openNoteSaveTimer);
         openNoteSaveTimer = setTimeout(textTool.bind(saveOpenNote), OPEN_NOTE_SAVE_MS);
       }));
-      state.textBox = { index, note, element: element3, before: state.puzzleNotes.slice() };
-      notesLayer().append(element3);
+      state.textBox = { index, note, element: element2, before: state.puzzleNotes.slice() };
+      notesLayer().append(element2);
       parts.noteList.redraw();
-      element3.focus();
-      window.getSelection().selectAllChildren(element3);
+      element2.focus();
+      window.getSelection().selectAllChildren(element2);
       window.getSelection().collapseToEnd();
-      if (shownIndex !== null && element3.firstChild) window.getSelection().collapse(element3.firstChild, rawOffset(note.text, shownText, shownIndex));
+      if (shownIndex !== null && element2.firstChild) window.getSelection().collapse(element2.firstChild, rawOffset(note.text, shownText, shownIndex));
       function typeByCommand(event) {
         if (!isFirefox() || event.inputType !== "insertText" || event.isComposing || lastEditType === "insertLineBreak" || lastEditType === "insertParagraph") return;
         event.preventDefault();
@@ -14113,20 +14116,20 @@ ${editor} .${prefix}divider { margin-left: 0; }
     }
     function returnFocusToNote() {
       if (!state.textBox || !("caret" in state.textBox)) return;
-      const { element: element3, caret } = state.textBox;
+      const { element: element2, caret } = state.textBox;
       delete state.textBox.caret;
-      element3.focus();
+      element2.focus();
       if (!caret) return;
       const selection = window.getSelection();
       selection.removeAllRanges();
       selection.addRange(caret);
     }
     const isPanelControl = (target) => Boolean(target?.closest?.(`${PANEL} button.digit[data-key], ${PANEL} .${SLIDERS_CLASS}, ${PANEL} .${BACKGROUND_CLASS}`));
-    const typedText = (element3) => element3.textContent.replace(/\r\n?/g, "\n").replace(/^\n+|\n+$/g, "");
+    const typedText = (element2) => element2.textContent.replace(/\r\n?/g, "\n").replace(/^\n+|\n+$/g, "");
     const OPEN_NOTE_SAVE_MS = 500;
     let openNoteSaveTimer;
-    function closingText({ index, element: element3 }) {
-      const typed = typedText(element3);
+    function closingText({ index, element: element2 }) {
+      const typed = typedText(element2);
       return typed === (index === -1 ? "" : state.puzzleNotes[index].text) ? typed : closedText(closedSymbols(typed));
     }
     function saveOpenNote() {
@@ -14244,33 +14247,33 @@ ${editor} .${prefix}divider { margin-left: 0; }
       const map = boardMap();
       if (!map) return;
       const note = parts.noteList.readNote(index);
-      const element3 = state.textBox ? state.textBox.element : note[NOTE_ELEMENT];
+      const element2 = state.textBox ? state.textBox.element : note[NOTE_ELEMENT];
       const unit = state.textBox || note.fixed ? 1 : map.scale;
-      const box = contentBox(element3, unit);
+      const box = contentBox(element2, unit);
       const [x, y] = eventPoint(event);
       const shift = state.textBox?.shift ?? [0, 0];
       const grabbed = cornerPoint(box, corner);
       const anchor = cornerPoint(box, corner, true).map((v, i) => v - shift[i]);
-      const autoSize = unresizedSize(element3, unit, map.scale);
+      const autoSize = unresizedSize(element2, unit, map.scale);
       parts.gestures.begin({ kind: "resize", index, note, corner, anchor, offset: [grabbed[0] - x, grabbed[1] - y], autoSize, to: null });
       holdCursor(cornerCursor(corner));
     }
-    function unresizedSize(element3, unit, scale) {
-      const { style } = element3;
+    function unresizedSize(element2, unit, scale) {
+      const { style } = element2;
       const names = ["width", "height", "maxWidth", "maxHeight"];
       const kept = names.map((name) => (
         /** @type {const} */
         [name, style[name]]
       ));
-      const { scrollTop } = element3;
+      const { scrollTop } = element2;
       kept.forEach(([name]) => {
         style[name] = "";
       });
-      const box = contentBox(element3, unit);
+      const box = contentBox(element2, unit);
       kept.forEach(([name, value]) => {
         style[name] = value;
       });
-      element3.scrollTop = scrollTop;
+      element2.scrollTop = scrollTop;
       return [box.right - box.left, box.bottom - box.top].map((side) => side / scale);
     }
     function resizeMove(event) {
@@ -14439,13 +14442,13 @@ ${editor} .${prefix}divider { margin-left: 0; }
       showGuides(guides);
       const dark = darkPageColor() !== "";
       for (const { note } of d.move) {
-        const element3 = note[NOTE_ELEMENT];
-        if (!element3) continue;
-        if (dark) parts.board.showNote(element3, note, map, parts.noteView.backdropOf(note, map, [dx, dy]));
+        const element2 = note[NOTE_ELEMENT];
+        if (!element2) continue;
+        if (dark) parts.board.showNote(element2, note, map, parts.noteView.backdropOf(note, map, [dx, dy]));
         const [x, y] = screenPoint(note, map.toScreen);
         const [tx, ty] = note.fixed ? [dx, dy] : map.toBoard([x + dx, y + dy]).map((v, i) => v - drawnPoint(note)[i]);
-        element3.style.translate = `${tx}px ${ty}px`;
-        element3.style.opacity = String(noteOpacity(note) * MOVING_OPACITY);
+        element2.style.translate = `${tx}px ${ty}px`;
+        element2.style.opacity = String(noteOpacity(note) * MOVING_OPACITY);
       }
     }
     function snappedOffset(d, map) {
@@ -14714,17 +14717,17 @@ ${editor} .${prefix}divider { margin-left: 0; }
           return true;
         }
         if (event.button !== PRIMARY_BUTTON) return false;
-        const element3 = state.edgeNote ?? parts.board.pressedNote(event);
+        const element2 = state.edgeNote ?? parts.board.pressedNote(event);
         state.edgeNote = null;
         const box = (
           /** @type {HTMLElement | null} */
           event.target.closest(`.${CHECK_CLASS}`)
         );
-        if (element3 && box) {
-          parts.noteList.tickCheck(element3, box);
+        if (element2 && box) {
+          parts.noteList.tickCheck(element2, box);
           return true;
         }
-        const start = parts.board.indexOfNote(element3);
+        const start = parts.board.indexOfNote(element2);
         const shift = event.shiftKey;
         if (start !== -1 && !shift && !state.selected.includes(start)) parts.noteList.select([start]);
         const move = start === -1 || shift ? null : state.selected.map((index) => ({ index, note: state.puzzleNotes[index] }));
@@ -14950,14 +14953,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
         pageSkips3.hidePanel?.();
       }
     },
-    settings: {
-      label: "settings",
-      needs: SETTINGS_DIALOG_NEEDS,
-      onSkip() {
-        document.querySelector(`.${SETTINGS_CLASS}`)?.remove();
-        Framework.closeDialog();
-      }
-    },
+    settings: settingsFeature({ onSkip: () => document.querySelector(`.${SETTINGS_CLASS}`)?.remove() }),
     // A finished change to the notes puts one undo mark on SudokuPad's undo stack, and the notes shown follow the marks still on it (ADR 0010).
     undoMarks: { label: "note undo", needs: { "app.act": "function", "Framework.app.puzzle": "object", "Framework.app.puzzle.undoStack": "array", "app.puzzle.on": "function" } },
     presets: { label: "color presets", needs: { "Framework.app.tools.colour": "object" } }
@@ -14969,8 +14965,6 @@ ${editor} .${prefix}divider { margin-left: 0; }
   var SCRIPT_ID9 = "ui-tweaks";
   var SCRIPT_NAME9 = "UI Tweaks";
   var CLASS_PREFIX8 = "ui-tweaks-";
-  var STYLE_ID6 = `${CLASS_PREFIX8}style`;
-  var HALO_STYLE_ID = `${CLASS_PREFIX8}halo-style`;
   var SVG_NS3 = "http://www.w3.org/2000/svg";
 
   // src/ui-tweaks/options.js
@@ -15003,32 +14997,32 @@ ${editor} .${prefix}divider { margin-left: 0; }
     if (name === MARK_HALO) return value === MARK_HALO_DEFAULT ? "Off" : `${value} px`;
     return `${value}%`;
   };
-  var savedMarkHalo = (data) => MARK_HALO_SIZES.includes(data) ? data : void 0;
+  var savedMarkHalo = oneOf(MARK_HALO_SIZES);
   var HALO_STRENGTH = "haloStrength";
   var HALO_STRENGTH_LABEL = "Halo strength";
   var HALO_STRENGTHS = stepsOf(SIZE_RANGES.haloStrength);
   var HALO_STRENGTH_KEY = "UiTweaks_haloStrength";
   var HALO_STRENGTH_DEFAULT = 70;
-  var savedHaloStrength = (data) => HALO_STRENGTHS.includes(data) ? data : void 0;
+  var savedHaloStrength = oneOf(HALO_STRENGTHS);
   var DIGIT_SIZE = "digitSize";
   var DIGIT_SIZES = stepsOf(SIZE_RANGES.digitSize);
   var DIGIT_SIZE_DEFAULT = 100;
   var DIGIT_SIZE_KEY = "UiTweaks_digitSize";
-  var savedDigitSize = (data) => DIGIT_SIZES.includes(data) ? data : void 0;
+  var savedDigitSize = oneOf(DIGIT_SIZES);
   var CENTER_MARK_SIZE = "centerMarkSize";
   var CORNER_MARK_SIZE = "cornerMarkSize";
   var MARK_SIZES = stepsOf(MARK_RANGE);
   var MARK_SIZE_DEFAULT = 100;
   var CENTER_MARK_SIZE_KEY = "UiTweaks_centerMarkSize";
   var CORNER_MARK_SIZE_KEY = "UiTweaks_cornerMarkSize";
-  var savedMarkSize = (data) => MARK_SIZES.includes(data) ? data : void 0;
+  var savedMarkSize = oneOf(MARK_SIZES);
   var MARK_WEIGHT = "markWeight";
   var MARK_WEIGHT_LABEL = "Mark weight";
   var MARK_WEIGHTS = stepsOf(SIZE_RANGES.markWeight);
   var MARK_WEIGHT_DEFAULT = 0;
   var markWeightPx = (options) => options[MARK_WEIGHT] / 100;
   var MARK_WEIGHT_KEY = "UiTweaks_markWeight";
-  var savedMarkWeight = (data) => MARK_WEIGHTS.includes(data) ? data : void 0;
+  var savedMarkWeight = oneOf(MARK_WEIGHTS);
   var SLOW_OPTIONS = [];
   var SLOW_NOTE = "* can slow a very large puzzle.";
   var OPTION_ROWS2 = [
@@ -15040,12 +15034,9 @@ ${editor} .${prefix}divider { margin-left: 0; }
     { name: CORNER_MARK_SIZE, key: CORNER_MARK_SIZE_KEY, fallback: MARK_SIZE_DEFAULT, read: savedMarkSize },
     { name: MARK_WEIGHT, key: MARK_WEIGHT_KEY, fallback: MARK_WEIGHT_DEFAULT, read: savedMarkWeight }
   ];
-  var DEFAULT_OPTIONS2 = tableDefaults(OPTION_ROWS2);
-  var readOptions2 = (store2) => readTable(OPTION_ROWS2, store2);
-  var saveChangedOptions2 = (store2, draft, current, restored) => saveChangedTable(store2, OPTION_ROWS2, draft, current, restored);
-  var READERS8 = pasteReaders(OPTION_ROWS2);
-  var copiedSettings8 = (store2) => JSON.stringify(copiedTable(OPTION_ROWS2, store2));
-  var pastedOptions2 = (current, values) => withPasted(OPTION_ROWS2, current, values);
+  var optionsTable2 = settingsOf(OPTION_ROWS2);
+  var DEFAULT_OPTIONS2 = optionsTable2.defaults;
+  var { read: readOptions2, save: saveOptions2, readers: READERS8, copied: copiedSettings8, pasted: pastedOptions2 } = optionsTable2;
 
   // src/ui-tweaks/letter-keys.js
   var TOGGLE_KEY = "/";
@@ -15173,10 +15164,9 @@ ${editor} .${prefix}divider { margin-left: 0; }
 
   // src/ui-tweaks/board-css.js
   var HIDE_SELECT_CSS = `${BOTTOM_ROW} [data-control="select"] { display: none !important; }`;
-  var HALO_LAYER_ID3 = `${CLASS_PREFIX8}halo-layer`;
   var HALO_CLASS2 = `${CLASS_PREFIX8}halo`;
   var HALO_TOP_CLASS = `${CLASS_PREFIX8}halo-top`;
-  var HALO_CELL_GROUPS = ["cell-givens", "cell-values", "cell-candidates", "cell-pencilmarks"];
+  var HALO_CELL_GROUPS = ["cell-givens", "cell-values", ...HALO_GROUP_ORDER];
   var HALO_MIXED_GROUPS = ["underlay", "cages", "overlay"];
   var HALO_GROUPS = [...HALO_MIXED_GROUPS, ...HALO_CELL_GROUPS];
   var HALO_UNDER_GROUPS = [...HALO_MIXED_GROUPS, "cell-givens"];
@@ -15189,9 +15179,8 @@ ${group} { opacity: ${strength / 100}; }`;
     if (!size) return false;
     const texts = [...HALO_CELL_GROUPS.map((id) => `#svgrenderer #${id} text`), ...HALO_MIXED_GROUPS.map((id) => `#svgrenderer #${id} text${SETTER_STROKE}`)];
     return `${texts.join(", ")} { stroke: none !important; }
-` + haloStrokeCss(`#${HALO_LAYER_ID3} > .${HALO_CLASS2}`, size, strength) + haloWeightCss(MARK_GROUPS2.flatMap((id) => [`#${HALO_LAYER_ID3} > .${HALO_CLASS2} > .${id} text`, `#${HALO_LAYER_ID3} > .${HALO_CLASS2} > .${id} tspan`]), size, weight);
+` + haloStrokeCss(`#${HALO_LAYER_ID} > .${HALO_CLASS2}`, size, strength) + haloWeightCss(HALO_GROUP_ORDER.flatMap((id) => [`#${HALO_LAYER_ID} > .${HALO_CLASS2} > .${id} text`, `#${HALO_LAYER_ID} > .${HALO_CLASS2} > .${id} tspan`]), size, weight);
   }
-  var MARK_GROUPS2 = ["cell-candidates", "cell-pencilmarks"];
   var CENTER_INK = "var(--puzzle-candidate, #000)";
   var CORNER_INK = "var(--puzzle-pencilmark, #000)";
   var BOARD_MARK_COLORS = [
@@ -15256,9 +15245,9 @@ ${selectors.join(", ")} { stroke-width: ${size + weight}px !important; }` : "";
   var PAINT_STYLES = ["display", "visibility", "opacity", "fill", "fill-opacity", "stroke", "stroke-width", "stroke-opacity", "stroke-linecap", "stroke-linejoin", "paint-order"];
   var SHAPE_STYLES = ["font-family", "font-size", "font-style", "font-weight", "font-variant", "letter-spacing", "text-transform", "text-anchor", "dominant-baseline", "transform", "transform-origin"];
   var COVER_STYLES = ["x", "y", "width", "height", "rx", "ry", "cx", "cy", "r", "d", "transform", "transform-origin", "translate", "rotate", "scale"];
-  var partsOf = (element3) => [element3, ...element3.querySelectorAll("*")];
-  function stylesOf(element3, names) {
-    const computed = window.getComputedStyle(element3);
+  var partsOf = (element2) => [element2, ...element2.querySelectorAll("*")];
+  function stylesOf(element2, names) {
+    const computed = window.getComputedStyle(element2);
     return names.map((name) => computed.getPropertyValue(name));
   }
   var madeWith = /* @__PURE__ */ new Map();
@@ -15417,7 +15406,7 @@ ${selectors.join(", ")} { stroke-width: ${size + weight}px !important; }` : "";
     if (!givens) throw new Error("#cell-givens is missing from the board");
     const marks = board.querySelector("#cell-pencilmarks");
     if (!marks) throw new Error("#cell-pencilmarks is missing from the board");
-    let layer = document.getElementById(HALO_LAYER_ID3);
+    let layer = document.getElementById(HALO_LAYER_ID);
     const rebuilt = !layer || layer.nextElementSibling !== marks;
     if (rebuilt) plan = wholeBoard();
     for (const [id, only] of plan) if (!only) madeWith.delete(id);
@@ -15449,7 +15438,7 @@ ${selectors.join(", ")} { stroke-width: ${size + weight}px !important; }` : "";
       layer?.remove();
       haloCopies.clear();
       layer = document.createElementNS(SVG_NS3, "g");
-      layer.id = HALO_LAYER_ID3;
+      layer.id = HALO_LAYER_ID;
       layer.setAttribute("pointer-events", "none");
       marks.before(layer);
     }
@@ -15511,7 +15500,7 @@ ${selectors.join(", ")} { stroke-width: ${size + weight}px !important; }` : "";
     const box = isFirefox() ? null : boxOfCopies(halo);
     if (box) keepInOneLayer(halo, box, PAST_COPIES);
   }
-  var OWN_STYLE = `style[id^="${CLASS_PREFIX8}"]:not(#${STYLE_ID6})`;
+  var OWN_STYLE = `style[id^="${CLASS_PREFIX8}"]:not(#${UI_TWEAKS_STYLE_ID})`;
   var holdsHaloGroup = (node) => node instanceof window.Element && (HALO_GROUPS.includes(node.id) || node.querySelector(HALO_GROUP_IDS) !== null);
   var HALO_GROUP_IDS = HALO_GROUPS.map((id) => `#${id}`).join(", ");
   var HALO_GROUP_SELECTOR = HALO_GROUPS.map((id) => `#svgrenderer #${id}`).join(", ");
@@ -15578,18 +15567,18 @@ ${selectors.join(", ")} { stroke-width: ${size + weight}px !important; }` : "";
     for (const record of records) {
       if (putBack(record)) continue;
       const { type, target, attributeName, addedNodes, removedNodes } = record;
-      const element3 = target instanceof window.Element ? target : target.parentElement;
-      if (element3?.closest(`#${HALO_LAYER_ID3}`)) {
+      const element2 = target instanceof window.Element ? target : target.parentElement;
+      if (element2?.closest(`#${HALO_LAYER_ID}`)) {
         if ([...removedNodes].some(wasThere)) return wholeBoard();
         continue;
       }
-      if (!element3 || element3.closest(OWN_STYLE) || attributeName === PRESS_CLAIM_ATTRIBUTE) continue;
+      if (!element2 || element2.closest(OWN_STYLE) || attributeName === PRESS_CLAIM_ATTRIBUTE) continue;
       const changed = [...addedNodes, ...removedNodes].filter((node) => !(node instanceof window.Element && node.matches(OWN_STYLE)) && !passingStyle(node));
       if (type === "childList" && changed.length === 0) continue;
-      const group = element3.closest(HALO_GROUP_SELECTOR);
+      const group = element2.closest(HALO_GROUP_SELECTOR);
       if (group) {
         const ids = HALO_MIXED_GROUPS.includes(group.id) ? HALO_MIXED_GROUPS : [group.id];
-        const inText = element3.closest("text");
+        const inText = element2.closest("text");
         if (inText) touch(group.id, inText);
         else if (type !== "childList") whole(ids);
         else {
@@ -15600,9 +15589,9 @@ ${selectors.join(", ")} { stroke-width: ${size + weight}px !important; }` : "";
           }
           touch(group.id);
         }
-      } else if (changed.some((node) => element3.id === "svgrenderer" && holdsHaloGroup(node) || node instanceof window.Element && (node.id === "svgrenderer" || node.querySelector("#svgrenderer")))) {
+      } else if (changed.some((node) => element2.id === "svgrenderer" && holdsHaloGroup(node) || node instanceof window.Element && (node.id === "svgrenderer" || node.querySelector("#svgrenderer")))) {
         return wholeBoard();
-      } else if (element3.closest("head") || type !== "childList" && (element3.id === "svgrenderer" || element3 === document.body || element3 === document.documentElement) || changed.some((node) => node instanceof window.Element && node.matches("style, link"))) {
+      } else if (element2.closest("head") || type !== "childList" && (element2.id === "svgrenderer" || element2 === document.body || element2 === document.documentElement) || changed.some((node) => node instanceof window.Element && node.matches("style, link"))) {
         styled = true;
       }
     }
@@ -15621,7 +15610,7 @@ ${selectors.join(", ")} { stroke-width: ${size + weight}px !important; }` : "";
     stopHaloWatches();
     haloCopies.clear();
     madeWith.clear();
-    document.getElementById(HALO_LAYER_ID3)?.remove();
+    document.getElementById(HALO_LAYER_ID)?.remove();
     if (!on) return;
     const keepInStep = (records) => digitHalo.run(() => {
       const all = [...records, ...haloWatches.flatMap((watch2) => watch2.takeRecords())];
@@ -15804,11 +15793,13 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS2}`, halo, options[HALO_STRENGTH])}${halo
     function savePalette(steps) {
       colorPages.runInDialog(() => {
         const tool = Framework.app.tools.colour;
+        const stored2 = storedPalette(tool.palette);
+        const next = steps.reduce((palette, step) => step(palette) ?? palette, stored2);
+        if (samePalette(next, stored2) && samePalette(next, tool.palette)) return;
         writeOrRestore(() => {
           const was = tool.palette;
           return () => tool.setPalette(was);
         }, () => {
-          const next = steps.reduce((palette, step) => step(palette) ?? palette, storedPalette(tool.palette));
           tool.setPalette(next);
           tool.savePalette(next);
         });
@@ -15818,8 +15809,8 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS2}`, halo, options[HALO_STRENGTH])}${halo
     };
     function writeBoardStyle(shown = options) {
       const wanted = digitHalo.off ? { ...shown, [MARK_HALO]: 0 } : shown;
-      writeStyle(STYLE_ID6, buildBoardCss(wanted));
-      writeStyle(HALO_STYLE_ID, buildHaloCss(wanted));
+      writeStyle(UI_TWEAKS_STYLE_ID, buildBoardCss(wanted));
+      writeStyle(UI_TWEAKS_HALO_STYLE_ID, buildHaloCss(wanted));
     }
     function setHaloCopies(wanted) {
       if (wanted === isWatchingHalo()) return;
@@ -15845,21 +15836,11 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS2}`, halo, options[HALO_STRENGTH])}${halo
     };
     const dialogs = guard.dialogsFor(settingsEntry);
     const savedOptionsStore = guard.storeFor(saved);
-    const snapshotSave3 = () => snapshotStore(savedOptionsStore, tableKeys(OPTION_ROWS2), () => {
-      const was = options;
-      return () => applyOptions(was);
-    });
     function openDialog3() {
-      const draft = { ...options };
+      const { draft, changed, snapshot, save, restore, paste, copyPaste } = settingsDraft({ table: optionsTable2, store: savedOptionsStore, current: () => options, apply: applyOptions, show: (name) => showDraft(name), runInDialog: (read) => saved.runInDialog(read), canRestore: (name) => !field(name).disabled });
       let pages = null;
-      const pageSteps = [];
-      const restored = /* @__PURE__ */ new Set();
+      let pageSteps = [];
       const draftPalette = () => pages ?? currentPalette();
-      const pagesChanged = () => {
-        if (pages === null) return false;
-        const palette = currentPalette();
-        return !palette || !samePalette(pages, palette);
-      };
       const body = showSettingsDialog(dialogs, {
         prefix: CLASS_PREFIX8,
         name: SCRIPT_NAME9,
@@ -15869,29 +15850,18 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS2}`, halo, options[HALO_STRENGTH])}${halo
         bodyId: DIALOG_ID6,
         styleId: DIALOG_STYLE_ID5,
         css: DIALOG_CSS5,
-        changed: () => changedRows(OPTION_ROWS2, draft, options).length > 0 || restored.size > 0 || pagesChanged(),
+        changed: () => changed() || pageSteps.length > 0,
         centerOverBoard: false,
-        snapshot: snapshotSave3,
+        snapshot,
         feature: settingsEntry,
         save: () => {
-          saveChangedOptions2(savedOptionsStore, draft, options, restored);
-          applyOptions({ ...draft });
-          if (pagesChanged()) savePalette(pageSteps);
+          save();
+          if (pageSteps.length > 0) savePalette(pageSteps);
         },
-        copyPaste: {
-          copied: () => saved.runInDialog(() => copiedSettings8(savedOptionsStore)),
-          readers: READERS8,
-          apply: (values) => {
-            const next = pastedOptions2(options, values);
-            saveChangedOptions2(savedOptionsStore, next, options, pastedNames(OPTION_ROWS2, values));
-            applyOptions(next);
-            OPTION_ROWS2.filter((row) => row.key in values).forEach((row) => {
-              draft[row.name] = next[row.name];
-              showDraft(row.name);
-            });
-            drawSample();
-          }
-        },
+        copyPaste: { ...copyPaste, apply: (values) => {
+          paste(values);
+          drawSample();
+        } },
         restore: () => restoreDefaults(),
         // A dragged slider has shown its step on the board; closing without Save puts the saved sizes back (a Save has made them the saved ones).
         onClosed: () => previewSizes(options)
@@ -15915,22 +15885,18 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS2}`, halo, options[HALO_STRENGTH])}${halo
         } else field(name).checked = draft[name];
       };
       const restoreDefaults = () => {
-        OPTION_ROWS2.filter((row) => !field(row.name).disabled).forEach((row) => {
-          draft[row.name] = DEFAULT_OPTIONS2[row.name];
-          restored.add(row.name);
-          showDraft(row.name);
-        });
+        restore();
         drawSample();
         colorPages.run(() => {
           const palette = draftPalette();
           if (!palette) return;
           pages = withoutAddedPages(palette) ?? pages;
-          pageSteps.push(withoutAddedPages);
+          pageSteps = [withoutAddedPages];
         });
         showPageButtons();
       };
       body.innerHTML = dialogBody();
-      if (rowIsCapped(document, STYLE_ID6)) {
+      if (rowIsCapped(document, UI_TWEAKS_STYLE_ID)) {
         field("wrapButtons").disabled = true;
         field("wrapButtons").parentElement.querySelector("small").textContent = "Auto Color Cells or Adjustable Grid Labels already wraps this row, so this has no effect.";
       }
@@ -15948,9 +15914,11 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS2}`, halo, options[HALO_STRENGTH])}${halo
           const change = event.currentTarget.dataset.colorPage === "add" ? addColorPage : removeColorPage;
           colorPages.run(() => {
             const current = draftPalette();
-            const keys = change === removeColorPage ? lastAddedPage(current) : void 0;
             pages = change(current) ?? pages;
-            pageSteps.push(keys ? (palette) => removeColorPage(palette, keys) : change);
+            if (change === addColorPage) return pageSteps.push(addColorPage);
+            if (pageSteps.at(-1) === addColorPage) return pageSteps.pop();
+            const keys = lastAddedPage(current);
+            pageSteps.push((palette) => removeColorPage(palette, keys));
           });
           showPageButtons();
         }));
@@ -15993,9 +15961,9 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS2}`, halo, options[HALO_STRENGTH])}${halo
       button.dispatchEvent(new window.MouseEvent("mousedown", { bubbles: true, cancelable: true, clientX: left + width / 2, clientY: top + height / 2 }));
     }
     function scrollsUnder(target, boundary) {
-      for (let element3 = target; element3 && element3 !== boundary; element3 = element3.parentElement) {
-        const { overflowY } = window.getComputedStyle(element3);
-        if ((overflowY === "auto" || overflowY === "scroll") && element3.scrollHeight > element3.clientHeight) return true;
+      for (let element2 = target; element2 && element2 !== boundary; element2 = element2.parentElement) {
+        const { overflowY } = window.getComputedStyle(element2);
+        if ((overflowY === "auto" || overflowY === "scroll") && element2.scrollHeight > element2.clientHeight) return true;
       }
       return false;
     }
@@ -16073,17 +16041,7 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS2}`, halo, options[HALO_STRENGTH])}${halo
       needs: {},
       onSkip: () => pageSkips4.digitHalo?.()
     },
-    settings: {
-      label: "settings",
-      needs: {
-        ...SETTINGS_DIALOG_NEEDS,
-        "Framework.setData": "function",
-        "Framework.removeData": "function"
-      },
-      onSkip() {
-        Framework.closeDialog();
-      }
-    }
+    settings: settingsFeature({ saves: true })
   };
   var scriptGuard9 = createGuard({ script: SCRIPT_ID9, name: SCRIPT_NAME9, version: VERSION9, features: FEATURES9 });
   launch(SCRIPT_ID9, () => onSudokuPad(() => runPage7(scriptGuard9, { version: VERSION9, skips: pageSkips4 })));

@@ -34,15 +34,7 @@
  * @typedef {{ kind: 'hold', arrows: Set<string>, start: number, timer: ReturnType<typeof setInterval> | null, sizeKey: string | null }} Hold
  */
 /** The one gesture in progress, or none: they never run together. @typedef {Drag | Erase | Resizing | Hold} Gesture */
-/**
- * @typedef {{
- *   look: NoteLooks, shadedFor: string, color: number, background: boolean, colorSet: ColorSet | null, freshInstall: boolean,
- *   gesture: Gesture | null, pressHeld: boolean, textBox: OpenText | null, pressFinishedText: boolean,
- *   puzzleNotes: TextNote[], selected: number[], previewed: number[] | null, notesHidden: boolean, lastMove: MouseEvent | null,
- *   markShow: { rebuilt: boolean } | null, loadedMarks: { saved: TextNote[], record: MarkRecord } | null,
- *   returnTool: string | null, edgeNote: HTMLElement | null, holdShift: boolean
- * }} State
- */
+/** @typedef {ReturnType<typeof import('./state.js').createState>} State */
 /**
  * One run of a parsed line (parseLine, parseBlock).
  * @typedef {{ text: string, bold?: boolean, italic?: boolean, strike?: boolean, underline?: boolean, code?: boolean, bullet?: boolean, level?: number, numbered?: boolean, checked?: boolean, header?: number, subtext?: boolean, fence?: boolean }} Run
@@ -69,7 +61,7 @@
  * }} Parts
  */
 /**
- * @typedef {{ version: string, guard: ReturnType<typeof import('../../lib/sudokupad.js').createGuard>, storage: Feature, boardNotes: Feature, textTool: Feature, settingsUi: Feature, presets: Feature, undoMarks: Feature, savedData: Store, dialogs: DialogFramework, state: State, parts: Parts }} Deps
+ * @typedef {{ version: string, guard: Guard, storage: Feature, boardNotes: Feature, textTool: Feature, settingsUi: Feature, presets: Feature, undoMarks: Feature, savedData: Store, dialogs: DialogFramework, state: State, parts: Parts }} Deps
  */
 
 export {}

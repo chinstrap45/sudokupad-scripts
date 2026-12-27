@@ -3,7 +3,7 @@ import { launch, onSudokuPad } from '../../lib/boot.js'
 import { presetColorSet } from '../../lib/color-set.js'
 import { readCellColor } from '../../lib/palette.js'
 import { PAGE_PRESETS } from '../../lib/pen-presets.js'
-import { SETTINGS_DIALOG_NEEDS, addSettingsEntry } from '../../lib/settings-dialog.js'
+import { settingsFeature, addSettingsEntry } from '../../lib/settings-dialog.js'
 import { createGuard } from '../../lib/sudokupad.js'
 import { COLORS_KEY, installPenPickers, readPenColors, startupPenColors, waitForColorTool } from './colors.js'
 import { adoptColors, applyStyle, effectsOf, saveColors, savePenColor, saveSettings } from './effects.js'
@@ -40,14 +40,7 @@ const APP = { 'Framework.getApp': 'function' }
 const FEATURES = {
   saved: { label: 'saved settings', needs: { 'Framework.getData': 'function', 'Framework.setData': 'function', 'Framework.removeData': 'function' } },
   // The panel's settings button goes with the step, so one already showing is taken out now rather than at the next change to the page.
-  settings: {
-    label: 'settings',
-    needs: SETTINGS_DIALOG_NEEDS,
-    onSkip () {
-      syncPenPanel(pageRuntime)
-      Framework.closeDialog()
-    }
-  },
+  settings: settingsFeature({ onSkip: () => syncPenPanel(pageRuntime) }),
   colors: { label: 'colors', needs: { ...APP, 'Framework.app.tools.colour': 'object' } },
   // The install save runs once the app is ready and waits for the color tool to hold a palette; one that is not ready in time turns only this off, and the pen keeps SudokuPad's own colors.
   colorSave: { label: 'color save', needs: { ...APP, 'Framework.setData': 'function' } },

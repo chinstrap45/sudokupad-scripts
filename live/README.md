@@ -54,7 +54,7 @@ same context and `reloadWith` reloads one,
 saving SudokuPad's settings first (#1269). A script's own fixtures wrap them with what shows the script is up, as Text Anywhere's
 and Pen Tool Extras' (`live/pen-tool-extras/pen-tool-extras-fixtures.mjs`, which also turns the pen tool on and opens it) `open` and `reload` do. `live/board.mjs` holds what every suite does to the board: where a cell is, a click and a drag there,
 Undo back to the start, Restart, and a Text Anywhere note typed (`typeText`) or placed with the tool picked first (`placeNote`).
-`live/pixels.mjs` reads a screenshot back as pixels (`decode`).
+`live/pixels.mjs` reads a screenshot back as pixels in Node (`decode`, always RGBA, for the 8-bit RGB and RGBA PNGs Playwright and a canvas write), counts the pixels two pictures differ in (`pixelsDiffering`) and reads a live canvas (`canvasPixels`); `live/pixels.test.mjs` tests the first two.
 Two openers serve audits and mock-ups. `openFresh(browser(), scripts, options)` (`live/session.mjs`) is `openWith` at `document-idle`
 with no script setting saved and no `ready` step: the page a new user meets right after install (peeking Sven stays off, § Peeking Sven).
 Every other opener plants each welcome bar (`lib/welcome-bar.js`) as answered, so no bar lies over a check; `firstRun: true` leaves them up, and `openFresh` sets it. `openSitePage(browser(), file, { viewport })`
@@ -490,8 +490,8 @@ only the workflow's own are read. A part that did not finish records nothing and
 SudokuPad is recorded again for every run (`LIVE_REFRESH=1`), since `?v=` may not move when its assets do, and nothing is kept between nights.
 A run with `XDG_CACHE_HOME` set moves the recording and Playwright's browser lookup alike, so `suiteEnv` pins `PLAYWRIGHT_BROWSERS_PATH` to `~/.cache/ms-playwright` for the suite (on Linux, unless it or npm's `playwright_browsers_path` is already set, which is how to point the watch at browsers installed under a moved `XDG_CACHE_HOME`).
 
-- **Two jobs, one a browser** (#1795): `watch` runs in Chromium and `watch-firefox` in Playwright's Firefox (`LIVE_BROWSER=firefox`, § Running in Firefox),
-  each `watch:live` and then the Tampermonkey test. Neither waits on the other, so one that cannot start does not stop the other's run. Every title filed names its browser, "Chrome" or "Firefox", and each browser's issue is deduped on its own.
+- **One job, a matrix of browsers** (#1795, #2180): `watch` runs once with `matrix.browser` `chromium` (named Chrome) and once `firefox` (Playwright's Firefox, `LIVE_BROWSER=firefox`, § Running in Firefox),
+  each `watch:live` and then the Tampermonkey test. `fail-fast: false` means neither stops the other, so one that cannot start does not stop the other's run. Every title filed names its browser, "Chrome" or "Firefox", and each browser's issue is deduped on its own.
 - **A run writes its skips into the job summary**: the number of tests skipped, the whole suites skipped beside them (their tests are not in that
   number) and each skip line with its reason.
 - **A red night files one `bug` and `needs-info` issue** titled "Live tests fail in Chrome: the nightly full suite is red" (or "in Firefox"), naming every failing test and the SudokuPad version. A night that is red while that issue is still open (whatever the version) comments on it with that night's failing tests instead of filing another.

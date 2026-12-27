@@ -1,5 +1,5 @@
 import { loadEnveloped, saveEnveloped } from '../../lib/store.js'
-import { tableDefaults, readTable, saveTable, saveChangedTable, copiedTable, pasteReaders } from '../../lib/settings-table.js'
+import { settingsOf } from '../../lib/settings-table.js'
 import { RULES_MIN } from './fit-math.js'
 import { ID } from './ids.js'
 
@@ -28,7 +28,7 @@ function limitFromBox (text, limit) {
  */
 const savedLimit = (floor) => (data) => (data === null ? null : Number.isInteger(data) ? Math.max(data, floor) : undefined)
 
-// The reader of a pasted limit is strict, as the dialog is: one below its floor is refused (undefined), not raised to it.
+// One below its floor is refused (undefined), not raised to it.
 /**
  * @param {{ floor: number }} limit
  * @returns {Reader}
@@ -43,30 +43,9 @@ const LIMITS = [
 
 /** @typedef {(typeof LIMITS)[number]} Limit */
 
-const noLimits = () => tableDefaults(LIMITS)
-
-/** @param {Store} store */
-const readLimits = (store) => readTable(LIMITS, store)
-
-/**
- * @param {Store} store
- * @param {Record<string, unknown>} limits
- */
-const saveLimits = (store, limits) => saveTable(store, LIMITS, limits)
-
-// Only the limits changed in this tab, and `forced` (a paste's, Restore defaults'), so one another tab saved since is left as it is.
-/**
- * @param {Store} store
- * @param {Record<string, unknown>} limits
- * @param {Record<string, unknown>} current the limits this tab holds
- * @param {Set<string>} [forced]
- */
-const saveChangedLimits = (store, limits, current, forced) => saveChangedTable(store, LIMITS, limits, current, forced)
-
-const READERS = pasteReaders(LIMITS.map((limit) => ({ ...limit, read: pastedLimit(limit) })))
-
-// null is no limit, so a paste can clear one.
-/** @param {Store} store */
-const copiedSettings = (store) => JSON.stringify(copiedTable(LIMITS, store))
+// The reader of a pasted limit is strict (`pastedLimit`), as the dialog is. null is no limit, so a paste can clear one.
+const table = settingsOf(LIMITS, LIMITS.map((limit) => ({ ...limit, read: pastedLimit(limit) })))
+const noLimits = () => ({ ...table.defaults })
+const { read: readLimits, save: saveLimits, saveChanged: saveChangedLimits, readers: READERS, copied: copiedSettings } = table
 
 export { LIMITS, limitFromBox, noLimits, readLimits, saveLimits, saveChangedLimits, READERS, copiedSettings }

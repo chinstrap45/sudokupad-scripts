@@ -5,8 +5,8 @@ import { createRequire } from 'node:module'
 import { LARGE_PUZZLE_TOOLS_DIALOG, UI_TWEAKS_DIALOG } from '../scripts.mjs'
 import { closeDialogWith, openScriptDialog, closeDialogsAFailedCaseOpens } from '../settings.mjs'
 import { addScripts, openWith, reloadWith, scriptSource, useBrowser } from '../session.mjs'
-import { answerTagManager, puzzleData, puzzleIdFor, CLASSIC_GIVENS } from '../puzzles.mjs'
-import { startPuzzle } from '../page.mjs'
+import { puzzleData, CLASSIC_GIVENS } from '../puzzles.mjs'
+import { plant, openPuzzleStarted } from './large-puzzle-tools-fixtures.mjs'
 import { enter, selectCell } from '../board.mjs'
 import { decode } from '../pixels.mjs'
 import { readUntil, settle, SETTLE_MS } from '../settle.mjs'
@@ -31,11 +31,6 @@ const browser = useBrowser()
 const PAST_THE_WAIT_MS = REDRAW_WAIT_MS + 300
 // The minimap starts on, so a saved setting is none.
 const DEFAULTS = /** @type {Record<string, string>} */ ({})
-const plant = (saved) => (p) => p.addInitScript((entries) => {
-  if (window.location.hostname !== 'sudokupad.app') return
-  for (const [key, value] of Object.entries(entries)) window.localStorage.setItem('svencodes_' + key, value)
-}, saved)
-
 async function open ({ viewport = SCALED_DOWN, saved = DEFAULTS, largePuzzle = true, scripts = /** @type {Script[]} */ ([SCRIPT_FILE]) } = {}) {
   const opened = await openWith(browser(), scripts, { contextOptions: { viewport }, seed: plant(saved) })
   if (largePuzzle) {
@@ -60,7 +55,7 @@ const zoomIn = async (p) => {
 }
 const mapShown = (p) => p.locator(MAP).isVisible()
 // The map's canvas as pixels: a screenshot of it would hold the frame drawn over the map as well.
-const mapPixels = async (p) => decode(p, Buffer.from((await p.locator(`${MAP} canvas`).evaluate((canvas) => /** @type {HTMLCanvasElement} */ (canvas).toDataURL('image/png'))).split(',')[1], 'base64'))
+const mapPixels = async (p) => decode(Buffer.from((await p.locator(`${MAP} canvas`).evaluate((canvas) => /** @type {HTMLCanvasElement} */ (canvas).toDataURL('image/png'))).split(',')[1], 'base64'))
 
 const gridRect = (p) => p.evaluate(() => {
   const { puzzle, grid } = Framework.app
@@ -647,9 +642,7 @@ const fogged = (id, hiddenGiven, total) => puzzleData({ id, givens: [[0, 0, hidd
 async function openPuzzle (data) {
   const opened = await openWith(browser(), [], { contextOptions: { viewport: SCALED_DOWN }, seed: plant(DEFAULTS) })
   const { p } = opened
-  await answerTagManager(p)
-  await p.goto(`https://sudokupad.app/${await puzzleIdFor(p, data)}`, { waitUntil: 'load' })
-  await startPuzzle(p)
+  await openPuzzleStarted(p, data)
   await addScripts(p, [SCRIPT_FILE])
   await p.evaluate(() => Framework.setSetting('largepuzzle', true))
   await p.waitForFunction(() => Framework.features.largepuzzle.featureEnabled)

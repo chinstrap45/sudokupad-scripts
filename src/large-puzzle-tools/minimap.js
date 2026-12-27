@@ -5,7 +5,8 @@ import { fogReady, scanBoard, withBoardImage } from '../../lib/board-picture.js'
 import { GRID_LABELS_GROUP_ID, GRID_LABELS_SELECTION_CLASSES } from '../../lib/grid-labels-marks.js'
 import { trackPointer } from '../../lib/pointer-session.js'
 import { BOARD_SELECTOR } from '../../lib/sudokupad.js'
-import { CLASS_PREFIX, HALO_LAYER_ID, TILED_ATTR, UI_TWEAKS_STYLE_IDS } from './names.js'
+import { HALO_LAYER_ID, UI_TWEAKS_STYLE_IDS } from '../../lib/ui-tweaks-halo.js'
+import { CLASS_PREFIX, TILED_ATTR } from './names.js'
 import { LARGE_PUZZLE } from './first-run.js'
 import { BORDER_PX, EDGE_PX, boxOf, cornerStyle, frameOfPixels, gridFrame, mapSize, panToCentre, reachPastGrid, snapToGrid } from './minimap-geometry.js'
 /** @import { Frame, Geometry } from './minimap-geometry.js' */
@@ -42,7 +43,7 @@ const rectOf = (element) => { const { left, top, right, bottom } = element.getBo
 // `options` reads the saved options at each call: `minimap`, `minimapCorner` and `minimapSize`. Returns `start`, which watches the board, `optionsChanged`, to call when an
 // option changes, and `remove`, for a feature that has turned off. A change to UI Tweaks' halo or sizes is seen by the map itself (`styleKey`).
 /**
- * @param {ReturnType<typeof import('../../lib/sudokupad.js').createGuard>} guard
+ * @param {Guard} guard
  * @param {{ options: () => Record<string, any> }} setup
  */
 export function createMinimap (guard, { options }) {

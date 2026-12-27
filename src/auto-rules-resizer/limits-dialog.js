@@ -3,7 +3,6 @@ import { changedRows, withPasted, tableKeys, pastedNames } from '../../lib/setti
 import { CLASS_PREFIX } from './ids.js'
 import { LIMITS, limitFromBox, saveChangedLimits, READERS, copiedSettings } from './limits.js'
 
-/** @typedef {ReturnType<typeof import('../../lib/sudokupad.js').createGuard>} Guard */
 /** @typedef {import('./limits.js').Limit} Limit */
 
 // A restore that throws turns the fit off, as does `fitPage` catching its own throw inside it, so the fit being off afterwards means the reset failed.
@@ -73,6 +72,7 @@ function createLimitsDialog ({ guard, state, rulesFit, savedMaxSize, settingsEnt
       box.value = String(px ?? '')
       clearRefusal(box)
     }
+    // Its draft is read off typed boxes that can refuse, so it keeps its own and does not use lib/settings-draft.js.
     // The limits Restore defaults set: a Save writes them even where this tab's copy already shows the default.
     const restored = new Set()
     const body = showSettingsDialog(dialogs, {

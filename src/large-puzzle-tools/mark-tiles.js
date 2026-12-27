@@ -6,6 +6,7 @@
 import { writeStyle } from '../../lib/basics.js'
 import { keepInOneLayer } from '../../lib/one-layer.js'
 import { watchPageStyles } from '../../lib/page-style-watch.js'
+import { HALO_GROUP_ORDER, MARK_GROUPS } from '../../lib/ui-tweaks-halo.js'
 import { CLASS_PREFIX, TILED_ATTR, TILES_ID } from './names.js'
 
 const SVG_NS = 'http://www.w3.org/2000/svg'
@@ -14,10 +15,6 @@ export const TILE_CELLS = 14
 const STYLE_ID = `${TILES_ID}-style`
 const MARK_CLASS = `${CLASS_PREFIX}mark`
 const HALO_CLASS = `${CLASS_PREFIX}mark-halo`
-// The board's two groups of marks, in the order SudokuPad draws them (the corner marks, then the center marks over them).
-const MARK_GROUPS = ['cell-pencilmarks', 'cell-candidates']
-// The halo is drawn in the order of UI Tweaks' layer, the center marks' halo and then the corner marks'; every halo lies under every mark.
-const HALO_ORDER = [...MARK_GROUPS].reverse()
 // What the halo's paint is read from, on a copy in UI Tweaks' layer: the rest of a halo copy's style is its mark's own.
 const HALO_PAINT = ['fill', 'fill-opacity', 'stroke', 'stroke-width', 'stroke-opacity', 'stroke-linejoin', 'stroke-linecap', 'paint-order']
 // What a copy needs of the page's styles: a copy sits outside `#svgrenderer`, so the rules that style a mark do not reach it and its own style holds each value.
@@ -85,7 +82,7 @@ const styleText = (element) => {
 // `puzzleTools` (SudokuPad's `PuzzleTools`).
 // `isOn` is the Speed fixes switch. Returns `start`, `refresh` (for an option that changed) and `remove` (for a feature that has turned off, which switches SudokuPad's marks back on).
 /**
- * @param {ReturnType<typeof import('../../lib/sudokupad.js').createGuard>} guard
+ * @param {Guard} guard
  * @param {{ grid: () => { rows: number, cols: number }, cell: () => number, board: () => SVGSVGElement, halo: () => Element | null, puzzleTools: () => any, isOn: () => unknown }} source
  */
 export function createMarkTiles (guard, source) {
@@ -247,7 +244,7 @@ export function createMarkTiles (guard, source) {
     tile.setAttribute('class', `${CLASS_PREFIX}tile`)
     const halo = tile.appendChild(document.createElementNS(SVG_NS, 'g'))
     halo.setAttribute('data-halo-layer', '')
-    for (const [parent, attribute, ids] of /** @type {[Element, string, string[]][]} */ ([[halo, 'data-halo', HALO_ORDER], [tile, 'data-group', MARK_GROUPS]])) {
+    for (const [parent, attribute, ids] of /** @type {[Element, string, string[]][]} */ ([[halo, 'data-halo', HALO_GROUP_ORDER], [tile, 'data-group', MARK_GROUPS]])) {
       for (const id of ids) {
         const group = parent.appendChild(document.createElementNS(SVG_NS, 'g'))
         group.setAttribute(attribute, id)
@@ -400,7 +397,7 @@ export function createMarkTiles (guard, source) {
     if (!active || !haloLook) return null
     const all = document.createElementNS(SVG_NS, 'g')
     all.setAttribute('opacity', String(haloLook.opacity))
-    for (const id of HALO_ORDER) {
+    for (const id of HALO_GROUP_ORDER) {
       if (!haloLook.groups[id]) continue
       const group = all.appendChild(document.createElementNS(SVG_NS, 'g'))
       group.setAttribute('opacity', String(haloLook.groups[id].opacity))

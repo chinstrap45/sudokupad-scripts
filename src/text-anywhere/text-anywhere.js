@@ -1,6 +1,6 @@
 import { createGuard } from '../../lib/sudokupad.js'
 import { launch, onSudokuPad } from '../../lib/boot.js'
-import { SETTINGS_DIALOG_NEEDS } from '../../lib/settings-dialog.js'
+import { settingsFeature } from '../../lib/settings-dialog.js'
 import { snapAxis, gridLines, SNAP_PX, nudgeStep, NUDGE_PX, NUDGE_SHIFT_PX, NUDGE_MAX_PX, NUDGE_SHIFT_MAX_PX, pointerSpeed, isPlacing, SNAP_MAX_SPEED, SPEED_WINDOW_MS, lockedAxis, axisLocked, viewShift, WINDOW_PAD_PX } from './drag.js'
 import { toolNamesFor, wantsTextTool } from './features.js'
 import { READERS, dialogDefaults, presetOptions, noteColorSet, startColorSet, dialogPalette, copiedSettings, LOOKS, readLooks, PRESET_LABELS, copiedPenColors, penColorSet, readNoteColorSet, saveLook } from './saved-looks.js'
@@ -46,14 +46,7 @@ const FEATURES = {
       pageSkips.hidePanel?.()
     }
   },
-  settings: {
-    label: 'settings',
-    needs: SETTINGS_DIALOG_NEEDS,
-    onSkip () {
-      document.querySelector(`.${SETTINGS_CLASS}`)?.remove()
-      Framework.closeDialog()
-    }
-  },
+  settings: settingsFeature({ onSkip: () => document.querySelector(`.${SETTINGS_CLASS}`)?.remove() }),
   // A finished change to the notes puts one undo mark on SudokuPad's undo stack, and the notes shown follow the marks still on it (ADR 0010).
   undoMarks: { label: 'note undo', needs: { 'app.act': 'function', 'Framework.app.puzzle': 'object', 'Framework.app.puzzle.undoStack': 'array', 'app.puzzle.on': 'function' } },
   presets: { label: 'color presets', needs: { 'Framework.app.tools.colour': 'object' } }

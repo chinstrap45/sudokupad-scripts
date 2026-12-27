@@ -109,7 +109,7 @@ describe('the pen panel layout', { concurrency: false }, () => {
   const ink = async (selector) => {
     const svg = p.locator(`${selector} > svg`)
     const box = await svg.boundingBox()
-    const { width, height, data } = await decode(p, await svg.screenshot())
+    const { width, height, data } = decode(await svg.screenshot())
     const bg = [data[0], data[1], data[2]]
     let [x0, y0, x1, y1] = [Infinity, Infinity, -Infinity, -Infinity]
     for (let y = 0; y < height; y++) {

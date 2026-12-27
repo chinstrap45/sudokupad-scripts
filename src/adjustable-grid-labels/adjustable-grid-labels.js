@@ -1,5 +1,5 @@
 import { launch, onSudokuPad } from '../../lib/boot.js'
-import { SETTINGS_DIALOG_NEEDS } from '../../lib/settings-dialog.js'
+import { settingsFeature } from '../../lib/settings-dialog.js'
 import { runPage } from './page.js'
 import { tableKeys } from '../../lib/settings-table.js'
 import { createGuard } from '../../lib/sudokupad.js'
@@ -31,17 +31,7 @@ const FEATURES = {
     },
     onSkip: () => { pageSkips.removeLabels?.(); pageSkips.stopSelection?.() }
   },
-  settings: {
-    label: 'settings',
-    needs: {
-      ...SETTINGS_DIALOG_NEEDS,
-      'Framework.setData': 'function',
-      'Framework.removeData': 'function'
-    },
-    onSkip () {
-      Framework.closeDialog()
-    }
-  },
+  settings: settingsFeature({ saves: true }),
   // The menu's numbering rows and their resets, pick mode and the saved picks and ranges: a failure in any of them costs them only, and the labels go on from SudokuPad's rule and every row and column.
   pick: {
     label: 'pick',

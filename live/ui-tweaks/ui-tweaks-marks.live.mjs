@@ -257,7 +257,7 @@ describe('Halo size on a puzzle with cages, an overlay and an underlay, with no 
       const { x, y, width, height } = Framework.app.grid.getCell(4, 4).elem.getBoundingClientRect()
       return { x, y, width, height }
     })
-    const image = await decode(p, await p.screenshot({ clip, animations: 'disabled' }))
+    const image = decode(await p.screenshot({ clip, animations: 'disabled' }))
     const ink = firstInk(image)
     assert.ok(ink < image.width - 1, 'the row crosses the glyph')
     assertHaloLeftOf(image, ink, await outlineColor(p))
@@ -277,7 +277,7 @@ describe('Halo size on a puzzle with cages, an overlay and an underlay, with no 
         const { x, y, width, height } = Framework.app.grid.getCell(5, 2).elem.getBoundingClientRect()
         return { x, y, width, height }
       })
-      const shot = async () => decode(p, await p.screenshot({ clip, animations: 'disabled' }))
+      const shot = async () => decode(await p.screenshot({ clip, animations: 'disabled' }))
       await choose(p, 'Off')
       const off = await shot()
       const ink = await p.evaluate(() => window.getComputedStyle(document.querySelector('#cell-pencilmarks text')).fill.match(/\d+/g).slice(0, 3).map(Number))
@@ -326,7 +326,7 @@ describe('Halo size over a pen line', { concurrency: false }, () => {
       const { x, y, width, height } = Framework.app.grid.getCell(4, 4).elem.getBoundingClientRect()
       return { x, y, width, height }
     })
-    const shot = async () => decode(p, await p.screenshot({ clip, animations: 'disabled' }))
+    const shot = async () => decode(await p.screenshot({ clip, animations: 'disabled' }))
     const before = await shot()
     const ink = firstInk(before)
     assert.ok(ink < before.width - 1, 'the row crosses the glyph')
@@ -383,7 +383,7 @@ describe('Halo size on puzzles that hide text', { concurrency: false }, () => {
           const { x, y, width, height } = Framework.app.grid.getCell(r, c).elem.getBoundingClientRect()
           return { x, y, width, height }
         }, [row, col])
-        out.push(await decode(p, await p.screenshot({ clip, animations: 'disabled' })))
+        out.push(decode(await p.screenshot({ clip, animations: 'disabled' })))
       }
       return out
     }

@@ -777,6 +777,15 @@ ${stack}`;
     });
   }
   var SETTINGS_DIALOG_NEEDS = { "Framework.addSetting": "function", "Framework.showDialog": "function", "Framework.closeDialog": "function" };
+  var settingsFeature = ({ saves = false, onSkip = () => {
+  } } = {}) => ({
+    label: "settings",
+    needs: saves ? { ...SETTINGS_DIALOG_NEEDS, "Framework.setData": "function", "Framework.removeData": "function" } : SETTINGS_DIALOG_NEEDS,
+    onSkip() {
+      onSkip();
+      Framework.closeDialog();
+    }
+  });
   function settingsGroup(framework) {
     const isSection = ({ name }) => name === SETTINGS_SECTION.name;
     try {
@@ -1185,6 +1194,13 @@ ${stack}`;
 
   // lib/settings-table.js
   var savedBoolean = (data) => typeof data === "boolean" ? data : void 0;
+  var oneOf = (values) => (data) => values.includes(
+    /** @type {T} */
+    data
+  ) ? (
+    /** @type {T} */
+    data
+  ) : void 0;
   function sameValue(a, b) {
     return a === b || isPlainObject(a) && isPlainObject(b) && Object.keys(a).every((name) => a[name] === b[name]);
   }
@@ -1209,6 +1225,69 @@ ${stack}`;
     saveTable(store, changed, draft);
     return changed;
   }
+  function settingsOf(rows, pasteRows = rows) {
+    return {
+      rows,
+      defaults: tableDefaults(rows),
+      /** @param {Store} store */
+      read: (store) => readTable(rows, store),
+      /**
+       * @param {Store} store
+       * @param {Record<string, unknown>} values
+       */
+      save: (store, values) => saveTable(store, rows, values),
+      /**
+       * @param {Store} store
+       * @param {Record<string, unknown>} draft
+       * @param {Record<string, unknown>} current
+       * @param {Set<string>} [forced]
+       */
+      saveChanged: (store, draft, current, forced) => saveChangedTable(store, rows, draft, current, forced),
+      readers: pasteReaders(pasteRows),
+      /** @param {Store} store */
+      copied: (store) => JSON.stringify(copiedTable(rows, store)),
+      /**
+       * @param {Record<string, unknown>} current
+       * @param {Record<string, unknown>} values
+       */
+      pasted: (current, values) => withPasted(rows, current, values)
+    };
+  }
+
+  // lib/settings-draft.js
+  function settingsDraft({ table, store, current, apply, show, runInDialog, canRestore = () => true }) {
+    const { rows } = table;
+    const draft = { ...current() };
+    const restored = /* @__PURE__ */ new Set();
+    function paste(values) {
+      const next = table.pasted(current(), values);
+      table.saveChanged(store, next, current(), pastedNames(rows, values));
+      apply(next);
+      rows.filter((row) => row.key in values).forEach((row) => {
+        draft[row.name] = next[row.name];
+        show(row.name);
+      });
+    }
+    return {
+      draft,
+      changed: () => changedRows(rows, draft, current()).length > 0 || restored.size > 0,
+      snapshot: () => snapshotStore(store, tableKeys(rows), () => {
+        const was = current();
+        return () => apply(was);
+      }),
+      save: () => {
+        table.saveChanged(store, draft, current(), restored);
+        apply({ ...draft });
+      },
+      restore: () => rows.filter((row) => canRestore(row.name)).forEach((row) => {
+        draft[row.name] = table.defaults[row.name];
+        restored.add(row.name);
+        show(row.name);
+      }),
+      paste,
+      copyPaste: { copied: () => runInDialog(() => table.copied(store)), readers: table.readers, apply: paste }
+    };
+  }
 
   // lib/dialog-rows.js
   var small = (hint) => hint ? `<small>${hint}</small>` : "";
@@ -1227,8 +1306,6 @@ ${stack}`;
   var SCRIPT_ID = "large-puzzle-tools";
   var SCRIPT_NAME = "Large Puzzle Tools";
   var CLASS_PREFIX = "large-puzzle-tools-";
-  var HALO_LAYER_ID = "ui-tweaks-halo-layer";
-  var UI_TWEAKS_STYLE_IDS = ["ui-tweaks-style", "ui-tweaks-halo-style"];
   var TILED_ATTR = "data-large-puzzle-tools-tiled";
   var TILES_ID = `${CLASS_PREFIX}tiles`;
 
@@ -1358,8 +1435,8 @@ ${stack}`;
   var MINIMAP_DEFAULT = true;
   var MINIMAP_CORNER_DEFAULT = "bottom-left";
   var MINIMAP_SIZE_DEFAULT = 200;
-  var savedMinimapSize = (data) => MINIMAP_SIZES.includes(data) ? data : void 0;
-  var savedMinimapCorner = (data) => MINIMAP_CORNERS.includes(data) ? data : void 0;
+  var savedMinimapSize = oneOf(MINIMAP_SIZES);
+  var savedMinimapCorner = oneOf(MINIMAP_CORNERS);
   var sizeText = (value) => `${value} px`;
   var OPTION_ROWS = [
     { name: SPEED_FIXES, key: "LargePuzzleTools_speedFixes", fallback: SPEED_FIXES_DEFAULT, read: savedBoolean },
@@ -1367,13 +1444,9 @@ ${stack}`;
     { name: MINIMAP_CORNER, key: "LargePuzzleTools_minimapCorner", fallback: MINIMAP_CORNER_DEFAULT, read: savedMinimapCorner },
     { name: MINIMAP_SIZE, key: "LargePuzzleTools_minimapSize", fallback: MINIMAP_SIZE_DEFAULT, read: savedMinimapSize }
   ];
-  var DEFAULT_OPTIONS = tableDefaults(OPTION_ROWS);
-  var readOptions = (store) => readTable(OPTION_ROWS, store);
-  var saveOptions = (store, options) => saveTable(store, OPTION_ROWS, options);
-  var saveChangedOptions = (store, draft, current, restored) => saveChangedTable(store, OPTION_ROWS, draft, current, restored);
-  var READERS = pasteReaders(OPTION_ROWS);
-  var copiedSettings = (store) => JSON.stringify(copiedTable(OPTION_ROWS, store));
-  var pastedOptions = (current, values) => withPasted(OPTION_ROWS, current, values);
+  var optionsTable = settingsOf(OPTION_ROWS);
+  var DEFAULT_OPTIONS = optionsTable.defaults;
+  var { read: readOptions, save: saveOptions, readers: READERS, copied: copiedSettings, pasted: pastedOptions } = optionsTable;
 
   // src/large-puzzle-tools/dialog.js
   var DIALOG_ID = `${CLASS_PREFIX}dialog`;
@@ -1384,13 +1457,8 @@ ${stack}`;
   var SWITCHES = [SPEED_FIXES, MINIMAP];
   var BODY = `<p ${NOTE_ATTRIBUTE}></p>` + switchRow(CLASS_PREFIX, { id: SPEED_FIXES, label: "Speed fixes", hint: "Very large puzzles open and check faster." }) + switchRow(CLASS_PREFIX, { id: MINIMAP, label: "Minimap when zoomed in", hint: "Shows the whole board. Press it to move there." }) + choiceRow(CLASS_PREFIX, MINIMAP_CORNER, "Corner", MINIMAP_CORNERS.map((corner) => [corner, CORNER_LABELS[corner]])) + rangeRow(CLASS_PREFIX, { name: MINIMAP_SIZE, label: "Minimap size", hint: "It shrinks to fit a small window.", range: MINIMAP_SIZE_RANGE });
   function createDialog({ guard, script, dialogs, entry, saved, store, setting, largePuzzleOn, options, applyOptions }) {
-    const snapshot = () => snapshotStore(store, tableKeys(OPTION_ROWS), () => {
-      const was = options();
-      return () => applyOptions(was);
-    });
     return function openDialog() {
-      const draft = { ...options() };
-      const restored = /* @__PURE__ */ new Set();
+      const { draft, changed, snapshot, save, restore, copyPaste } = settingsDraft({ table: optionsTable, store, current: options, apply: applyOptions, show: (name) => showDraft(name), runInDialog: (read) => saved.runInDialog(read) });
       const body = showSettingsDialog(dialogs, {
         prefix: CLASS_PREFIX,
         name: script.name,
@@ -1400,31 +1468,12 @@ ${stack}`;
         bodyId: DIALOG_ID,
         styleId: DIALOG_STYLE_ID,
         css: DIALOG_CSS,
-        changed: () => changedRows(OPTION_ROWS, draft, options()).length > 0 || restored.size > 0,
+        changed,
         snapshot,
         feature: entry,
-        save: () => {
-          saveChangedOptions(store, draft, options(), restored);
-          applyOptions({ ...draft });
-        },
-        copyPaste: {
-          copied: () => saved.runInDialog(() => copiedSettings(store)),
-          readers: READERS,
-          apply: (values) => {
-            const next = pastedOptions(options(), values);
-            saveChangedOptions(store, next, options(), pastedNames(OPTION_ROWS, values));
-            applyOptions(next);
-            OPTION_ROWS.filter((row) => row.key in values).forEach((row) => {
-              draft[row.name] = next[row.name];
-              showDraft(row.name);
-            });
-          }
-        },
-        restore: () => OPTION_ROWS.forEach((row) => {
-          draft[row.name] = DEFAULT_OPTIONS[row.name];
-          restored.add(row.name);
-          showDraft(row.name);
-        })
+        save,
+        copyPaste,
+        restore
       });
       if (!body) return;
       const field = (name) => (
@@ -1473,6 +1522,7 @@ ${stack}`;
   // src/large-puzzle-tools/quick-checks.js
   var PER_ACTION = ["pencilmarks", "cellconflicts"];
   var isPerAction = (features) => Array.isArray(features) && features.length > 0 && features.every((feature) => PER_ACTION.includes(feature));
+  var inPlayRange = ({ row, col }, minRC, maxRC) => row >= minRC[0] && row <= maxRC[0] && col >= minRC[1] && col <= maxRC[1];
   function createQuickChecks(source) {
     let held = null;
     const holds = (puzzle, current, mode, checker) => {
@@ -1528,8 +1578,7 @@ ${stack}`;
         const { cells } = puzzle;
         for (let i = 0, len = cells.length; i < len; i++) {
           const cell = cells[i];
-          const { row, col } = cell;
-          if (!(row >= minRC[0] && row <= maxRC[0] && col >= minRC[1] && col <= maxRC[1])) continue;
+          if (!inPlayRange(cell, minRC, maxRC)) continue;
           if (marks) checker.checkPencilmarks(errors, cell, lists[i]);
           if (values) checker.checkCellConflicts(errors, cell, lists[i]);
         }
@@ -1548,8 +1597,7 @@ ${stack}`;
         const { cells } = puzzle;
         for (let i = 0, len = cells.length; i < len; i++) {
           const cell = cells[i];
-          const { row, col } = cell;
-          if (!(row >= minRC[0] && row <= maxRC[0] && col >= minRC[1] && col <= maxRC[1])) continue;
+          if (!inPlayRange(cell, minRC, maxRC)) continue;
           const expected = solution[i];
           if (expected !== "?" && (cell.getVal() || ".") !== expected) return false;
         }
@@ -1619,6 +1667,14 @@ ${stack}`;
     PRESS_END_EVENTS.forEach((type) => target.addEventListener(type, finish, CAPTURE));
     return stop;
   }
+
+  // lib/ui-tweaks-halo.js
+  var UI_TWEAKS_STYLE_ID = "ui-tweaks-style";
+  var UI_TWEAKS_HALO_STYLE_ID = "ui-tweaks-halo-style";
+  var UI_TWEAKS_STYLE_IDS = [UI_TWEAKS_STYLE_ID, UI_TWEAKS_HALO_STYLE_ID];
+  var HALO_LAYER_ID = "ui-tweaks-halo-layer";
+  var MARK_GROUPS = ["cell-pencilmarks", "cell-candidates"];
+  var HALO_GROUP_ORDER = [...MARK_GROUPS].reverse();
 
   // src/large-puzzle-tools/minimap.js
   var MINIMAP_ID = `${CLASS_PREFIX}minimap`;
@@ -1841,11 +1897,14 @@ ${stack}`;
     return { start, optionsChanged: refresh, remove };
   }
 
+  // lib/element.js
+  var SVG_NAMESPACE = "http://www.w3.org/2000/svg";
+
   // lib/one-layer.js
   function keepInOneLayer(group, { x, y, width, height }, reach = 0) {
     let rect = group.firstElementChild;
     if (rect?.tagName !== "rect") {
-      rect = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+      rect = document.createElementNS(SVG_NAMESPACE, "rect");
       rect.setAttribute("fill", "transparent");
       rect.setAttribute("stroke", "transparent");
       rect.setAttribute("stroke-width", String(2 * reach));
@@ -1872,8 +1931,6 @@ ${stack}`;
   var STYLE_ID = `${TILES_ID}-style`;
   var MARK_CLASS = `${CLASS_PREFIX}mark`;
   var HALO_CLASS = `${CLASS_PREFIX}mark-halo`;
-  var MARK_GROUPS = ["cell-pencilmarks", "cell-candidates"];
-  var HALO_ORDER = [...MARK_GROUPS].reverse();
   var HALO_PAINT = ["fill", "fill-opacity", "stroke", "stroke-width", "stroke-opacity", "stroke-linejoin", "stroke-linecap", "paint-order"];
   var COPIED_STYLES = [
     "display",
@@ -2059,7 +2116,7 @@ ${stack}`;
       for (
         const [parent, attribute, ids] of
         /** @type {[Element, string, string[]][]} */
-        [[halo, "data-halo", HALO_ORDER], [tile, "data-group", MARK_GROUPS]]
+        [[halo, "data-halo", HALO_GROUP_ORDER], [tile, "data-group", MARK_GROUPS]]
       ) {
         for (const id of ids) {
           const group = parent.appendChild(document.createElementNS(SVG_NS, "g"));
@@ -2200,7 +2257,7 @@ ${stack}`;
       if (!active || !haloLook) return null;
       const all = document.createElementNS(SVG_NS, "g");
       all.setAttribute("opacity", String(haloLook.opacity));
-      for (const id of HALO_ORDER) {
+      for (const id of HALO_GROUP_ORDER) {
         if (!haloLook.groups[id]) continue;
         const group = all.appendChild(document.createElementNS(SVG_NS, "g"));
         group.setAttribute("opacity", String(haloLook.groups[id].opacity));
@@ -2422,13 +2479,7 @@ ${stack}`;
         "SvgRenderer.CellSize": "number"
       }
     },
-    settings: {
-      label: "settings",
-      needs: SETTINGS_DIALOG_NEEDS,
-      onSkip() {
-        Framework.closeDialog();
-      }
-    }
+    settings: settingsFeature()
   };
   var scriptGuard = createGuard({ script: SCRIPT_ID, name: SCRIPT_NAME, version: VERSION, features: FEATURES });
   launch(SCRIPT_ID, () => onSudokuPad(() => runPage(scriptGuard, { name: SCRIPT_NAME, version: VERSION, skips: pageSkips })));

@@ -8,8 +8,6 @@ export const RESTORE_BAR_CLASS = 'puzzle-history-restore-bar'
 const PUZZLE_WAIT_MS = 10000
 const PUZZLE_POLL_MS = 100
 
-/** @typedef {ReturnType<typeof import('../../lib/sudokupad.js').createGuard>} Guard */
-
 // While the offer is up, the puzzle's copies are in `held`, so a move made before an answer does not replace them.
 /**
  * @param {Guard} guard

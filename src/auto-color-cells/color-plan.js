@@ -3,7 +3,6 @@ import { groupKeys, keyOfDigitMap, sharedKey } from './groups.js'
 /** @typedef {import('./types.js').Group} Group */
 /** @typedef {import('./types.js').PlanCell} PlanCell */
 /** @typedef {import('./types.js').ColorOp} ColorOp */
-/** @typedef {import('./types.js').SudokuCell} SudokuCell */
 
 /** @param {Pick<PlanCell, 'given' | 'value'>} cell */
 const placedDigit = (cell) => cell.given || cell.value

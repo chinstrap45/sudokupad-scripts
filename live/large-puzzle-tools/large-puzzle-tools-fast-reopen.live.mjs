@@ -2,8 +2,8 @@
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { addScripts, openWith, useBrowser } from '../session.mjs'
-import { answerTagManager, puzzleData, puzzleIdFor, CLASSIC_GIVENS } from '../puzzles.mjs'
-import { startPuzzle } from '../page.mjs'
+import { puzzleData, CLASSIC_GIVENS } from '../puzzles.mjs'
+import { plant, openPuzzleStarted } from './large-puzzle-tools-fixtures.mjs'
 import { settle } from '../settle.mjs'
 
 const SCRIPT_FILE = 'large-puzzle-tools.user.js'
@@ -17,18 +17,11 @@ const PUZZLES = {
 }
 const MOVES = 45
 
-const plant = (saved) => (p) => p.addInitScript((entries) => {
-  if (window.location.hostname !== 'sudokupad.app') return
-  for (const [key, value] of Object.entries(entries)) window.localStorage.setItem('svencodes_' + key, value)
-}, saved)
-
 // The script is added after the puzzle starts, so its wrapper is waited for before any progress is loaded.
 async function open (data, saved) {
   const opened = await openWith(browser(), [], { seed: plant(saved) })
   const { p } = opened
-  await answerTagManager(p)
-  await p.goto(`https://sudokupad.app/${await puzzleIdFor(p, data)}`, { waitUntil: 'load' })
-  await startPuzzle(p)
+  await openPuzzleStarted(p, data)
   await addScripts(p, [SCRIPT_FILE])
   assert.equal(await settle(() => p.evaluate(() => Object.hasOwn(Framework.features.conflictchecker, 'checkConflicts')), true), true, 'the script wrapped the check')
   await p.evaluate(() => Framework.setSetting('checkpencilmarks', true))

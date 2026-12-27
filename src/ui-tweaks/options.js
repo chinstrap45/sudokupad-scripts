@@ -1,7 +1,7 @@
-import { savedBoolean, tableDefaults, readTable, copiedTable, pasteReaders, withPasted, saveTable, saveChangedTable } from '../../lib/settings-table.js'
+import { savedBoolean, oneOf, settingsOf } from '../../lib/settings-table.js'
 
 // Each option's saved boolean is kept under its own key, which is also its name in Copy settings.
-/** @typedef {ReturnType<typeof tableDefaults>} Options the options by name: each one's value is a boolean, a number or a corner name, by its row */
+/** @typedef {Record<string, any>} Options the options by name: each one's value is a boolean, a number or a corner name, by its row */
 
 export const OPTIONS = [
   { id: 'tab', key: 'UiTweaks_tab', label: 'Tab never switches to letters', hint: 'The letter button and / still switch.', default: true },
@@ -42,8 +42,7 @@ export const sizeText = (name, value) => {
   if (name === MARK_HALO) return value === MARK_HALO_DEFAULT ? 'Off' : `${value} px`
   return `${value}%`
 }
-/** @type {Reader} */
-const savedMarkHalo = (data) => (MARK_HALO_SIZES.includes(data) ? data : undefined)
+const savedMarkHalo = oneOf(MARK_HALO_SIZES)
 
 // How solid the halo is, in percent: the alpha of its color.
 export const HALO_STRENGTH = 'haloStrength'
@@ -51,24 +50,21 @@ export const HALO_STRENGTH_LABEL = 'Halo strength'
 export const HALO_STRENGTHS = stepsOf(SIZE_RANGES.haloStrength)
 const HALO_STRENGTH_KEY = 'UiTweaks_haloStrength'
 const HALO_STRENGTH_DEFAULT = 70
-/** @type {Reader} */
-const savedHaloStrength = (data) => (HALO_STRENGTHS.includes(data) ? data : undefined)
+const savedHaloStrength = oneOf(HALO_STRENGTHS)
 
 // The sizes of digits (givens and entered) and of center and corner marks, in percent of SudokuPad's own (docs/research/sudokupad-digit-size.md).
 export const DIGIT_SIZE = 'digitSize'
 export const DIGIT_SIZES = stepsOf(SIZE_RANGES.digitSize)
 export const DIGIT_SIZE_DEFAULT = 100
 const DIGIT_SIZE_KEY = 'UiTweaks_digitSize'
-/** @type {Reader} */
-const savedDigitSize = (data) => (DIGIT_SIZES.includes(data) ? data : undefined)
+const savedDigitSize = oneOf(DIGIT_SIZES)
 export const CENTER_MARK_SIZE = 'centerMarkSize'
 export const CORNER_MARK_SIZE = 'cornerMarkSize'
 export const MARK_SIZES = stepsOf(MARK_RANGE)
 export const MARK_SIZE_DEFAULT = 100
 const CENTER_MARK_SIZE_KEY = 'UiTweaks_centerMarkSize'
 const CORNER_MARK_SIZE_KEY = 'UiTweaks_cornerMarkSize'
-/** @type {Reader} */
-const savedMarkSize = (data) => (MARK_SIZES.includes(data) ? data : undefined)
+const savedMarkSize = oneOf(MARK_SIZES)
 
 // Mark weight: the stroke that thickens center and corner marks, in hundredths of a board px so the slider lands on 0.75 exactly; 0 is Off.
 export const MARK_WEIGHT = 'markWeight'
@@ -78,8 +74,7 @@ export const MARK_WEIGHT_DEFAULT = 0
 /** @param {Record<string, any>} options the weight in px */
 export const markWeightPx = (options) => options[MARK_WEIGHT] / 100
 const MARK_WEIGHT_KEY = 'UiTweaks_markWeight'
-/** @type {Reader} */
-const savedMarkWeight = (data) => (MARK_WEIGHTS.includes(data) ? data : undefined)
+const savedMarkWeight = oneOf(MARK_WEIGHTS)
 
 // The options with a choice that adds more than 100 ms to an entry's redraw on Sudokuvania 2 (docs/research/ui-tweaks/slow-board-text-choices.md).
 /** @type {string[]} */
@@ -95,35 +90,6 @@ export const OPTION_ROWS = [
   { name: CORNER_MARK_SIZE, key: CORNER_MARK_SIZE_KEY, fallback: MARK_SIZE_DEFAULT, read: savedMarkSize },
   { name: MARK_WEIGHT, key: MARK_WEIGHT_KEY, fallback: MARK_WEIGHT_DEFAULT, read: savedMarkWeight }
 ]
-export const DEFAULT_OPTIONS = tableDefaults(OPTION_ROWS)
-
-/** @param {Store} store */
-export const readOptions = (store) => readTable(OPTION_ROWS, store)
-
-// An option at its default leaves no key, so a default that changes later reaches everyone who never chose another.
-/**
- * @param {Store} store
- * @param {Record<string, unknown>} options
- */
-export const saveOptions = (store, options) => saveTable(store, OPTION_ROWS, options)
-
-// A Save writes only the options changed in this tab, and those Restore defaults set, so an option another tab saved is left as it is.
-/**
- * @param {Store} store
- * @param {Record<string, unknown>} draft
- * @param {Record<string, unknown>} current
- * @param {Set<string>} [restored]
- */
-export const saveChangedOptions = (store, draft, current, restored) => saveChangedTable(store, OPTION_ROWS, draft, current, restored)
-
-export const READERS = pasteReaders(OPTION_ROWS)
-
-/** @param {Store} store */
-export const copiedSettings = (store) => JSON.stringify(copiedTable(OPTION_ROWS, store))
-
-// What a paste leaves in force: the options now saved, with only the pasted ones changed, so a box ticked in the dialog and not saved is not saved by it.
-/**
- * @param {Record<string, unknown>} current
- * @param {Record<string, unknown>} values
- */
-export const pastedOptions = (current, values) => withPasted(OPTION_ROWS, current, values)
+export const optionsTable = settingsOf(OPTION_ROWS)
+export const DEFAULT_OPTIONS = optionsTable.defaults
+export const { read: readOptions, save: saveOptions, readers: READERS, copied: copiedSettings, pasted: pastedOptions } = optionsTable

@@ -7,9 +7,12 @@ import { readyForPicture } from '../page.mjs'
 import { LARGE_PUZZLE_TOOLS_DIALOG } from '../scripts.mjs'
 import { closeDialogWith, openScriptDialog } from '../settings.mjs'
 import { screenshotOf } from '../board.mjs'
-import { decode, canvasPixels } from '../pixels.mjs'
+import { decode, canvasPixels, imagePixels, pixelsDiffering } from '../pixels.mjs'
 import { settle, stable } from '../settle.mjs'
-import { TILES, TILE_MARK, MINIMAP, PUZZLES, open, play, givenMarks, differing, tilesUp, wheel, zoomLevel, pictures, STEPS, LOAD_STEPS, SAME_PIXELS } from './large-puzzle-tools-mark-tiles-helpers.mjs'
+import { TILES, TILE_MARK, MINIMAP, PUZZLES, open, play, givenMarks, tilesUp, wheel, zoomLevel, pictures, STEPS, LOAD_STEPS, SAME_PIXELS, PICTURE_STEP } from './large-puzzle-tools-mark-tiles-helpers.mjs'
+
+// The minimap's pixels once they have stopped changing.
+const settledMap = (p) => stable(() => canvasPixels(p, MINIMAP), 10000, (a, b) => a.data.equals(b.data))
 
 // UI Tweaks' larger marks and a heavier stroke, and Dark Page's color, change what the page's rules give a mark.
 describe('the large board with UI Tweaks\' larger marks and Dark Page', { concurrency: false }, () => {
@@ -63,8 +66,7 @@ describe('the pictures of a large board with UI Tweaks\' halo on', { concurrency
         assert.equal(await settle(async () => typeof await saved(), 'string'), 'string', 'Puzzle History drew its picture')
         // The dialog, not `PuzzleTools.puzzleToSvg`: SudokuPad's Screenshot holds that function from its load, so a wrap of it would not reach the dialog.
         const screenshot = await screenshotOf(p)
-        const pixels = (url) => decode(p, Buffer.from(url.split(',')[1], 'base64'))
-        taken[name] = { screenshot: await pixels(screenshot), history: await pixels(await saved()) }
+        taken[name] = { screenshot: await imagePixels(p, screenshot), history: await imagePixels(p, await saved()) }
         assert.equal(await p.locator('#svgrenderer .large-puzzle-tools-mark-halo').count(), 0, 'the board keeps none of it')
         assert.deepEqual(errors, [])
       } finally {
@@ -72,8 +74,8 @@ describe('the pictures of a large board with UI Tweaks\' halo on', { concurrency
       }
     }
     for (const picture of ['screenshot', 'history']) {
-      assert.ok(differing(taken['no tiles'][picture], taken['no halo'][picture]) > SAME_PIXELS, `${picture}: a halo shows in it`)
-      assert.equal(differing(taken.tiles[picture], taken['no tiles'][picture]), 0, `${picture}: pixels that differ from the picture without tiles`)
+      assert.ok(pixelsDiffering(taken['no tiles'][picture], taken['no halo'][picture], PICTURE_STEP) > SAME_PIXELS, `${picture}: a halo shows in it`)
+      assert.equal(pixelsDiffering(taken.tiles[picture], taken['no tiles'][picture], PICTURE_STEP), 0, `${picture}: pixels that differ from the picture without tiles`)
     }
   })
 })
@@ -91,8 +93,7 @@ describe('the large board with UI Tweaks\' halo and the minimap', { concurrency:
         await wheel(p, -100)
         assert.ok(await settle(async () => (await zoomLevel(p)) > 1, true))
         await settle(() => p.locator(MINIMAP).isVisible(), true)
-        await p.waitForTimeout(800)
-        maps[on ? 'on' : 'off'] = await canvasPixels(p, MINIMAP)
+        maps[on ? 'on' : 'off'] = await settledMap(p)
         if (on) {
           // The picture the map draws holds the halo's copies of the marks: what the page serializes for it is read.
           await p.evaluate(() => {
@@ -107,13 +108,13 @@ describe('the large board with UI Tweaks\' halo and the minimap', { concurrency:
           })
           await play(p, { seed: 13, steps: 5 })
           assert.equal(await settle(() => p.evaluate(() => /** @type {any} */ (window).__haloInPicture > 0), true), true, "the map's picture holds the marks' halo")
-          await p.waitForTimeout(800)
+          await settledMap(p)
           await p.evaluate(() => {
             const stock = PuzzleTools.puzzleToSvg
             window.__draws = 0
             PuzzleTools.puzzleToSvg = (...args) => { window.__draws++; return stock(...args) }
           })
-          await p.waitForTimeout(1500)
+          await p.waitForTimeout(1500) // nothing is to happen: the time is longer than the minimap waits before a redraw
           assert.equal(await p.evaluate(() => window.__draws), 0, 'an idle page draws no new pictures')
           assert.equal(await p.locator('#ui-tweaks-halo-layer .cell-candidates text, #ui-tweaks-halo-layer .cell-pencilmarks text').count(), 0, 'no mark of the halo is in the board')
         }
@@ -122,7 +123,7 @@ describe('the large board with UI Tweaks\' halo and the minimap', { concurrency:
         await context.close()
       }
     }
-    const count = differing(maps.on, maps.off, 96, true)
+    const count = pixelsDiffering(maps.on, maps.off, 96, true)
     assert.ok(count <= SAME_PIXELS, `${count} pixels of the minimap differ`)
   })
 })
@@ -144,7 +145,7 @@ describe('the tiles', { concurrency: false }, () => {
         const before = new Set(await says())
         await p.evaluate(act)
         await settle(() => p.evaluate((selector) => document.querySelectorAll(selector + ':not([data-seen])').length > 0, TILE_MARK), true, 2000)
-        await p.waitForTimeout(200)
+        await p.waitForTimeout(200) // the copies one action makes come in a batch, so the count is read once the batch is over
         const changed = (await says()).filter((say) => !before.has(say)).length
         return { changed, copied: await fresh() }
       }
@@ -255,18 +256,17 @@ describe('the tiles', { concurrency: false }, () => {
           URL.revokeObjectURL(url)
           return canvas.toDataURL('image/png')
         }, text)
-        const shot = await decode(p, Buffer.from(rendered.split(',')[1], 'base64'))
+        const shot = decode(Buffer.from(rendered.split(',')[1], 'base64'))
         // The minimap draws once the board has settled.
         await settle(() => p.locator(MINIMAP).isVisible(), true)
-        await p.waitForTimeout(500)
-        const map = await canvasPixels(p, MINIMAP)
+        const map = await settledMap(p)
         counts[on ? 'on' : 'off'] = { shot, map }
       } finally {
         await context.close()
       }
     }
-    assert.ok(differing(counts.on.shot, counts.off.shot) <= SAME_PIXELS, 'the picture of the board holds every mark')
-    assert.ok(differing(counts.on.map, counts.off.map) <= SAME_PIXELS, 'the minimap holds every mark')
+    assert.ok(pixelsDiffering(counts.on.shot, counts.off.shot, PICTURE_STEP) <= SAME_PIXELS, 'the picture of the board holds every mark')
+    assert.ok(pixelsDiffering(counts.on.map, counts.off.map, PICTURE_STEP) <= SAME_PIXELS, 'the minimap holds every mark')
   })
 })
 
