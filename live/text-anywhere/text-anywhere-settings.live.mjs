@@ -299,6 +299,7 @@ describe('Text Anywhere\'s settings dialog', { concurrency: false }, () => {
       await slider('width').fill('9')
       await slider('opacity').fill('45')
       assert.equal(await p.locator(`${EDITOR} output[data-readout="width"]`).textContent(), '9', 'the readout follows the slider')
+      assert.equal(await p.locator(`${EDITOR} output[data-readout="opacity"]`).textContent(), '45%', 'the opacity as a percent')
       assert.deepEqual([await valueOf(p, SIZE_SLIDER), await valueOf(p, OPACITY_SLIDER)], [6, 100], 'the panel waits for Save')
       await closeDialogWith(p, 'Cancel', EDITOR)
       assert.deepEqual([await valueOf(p, SIZE_SLIDER), await valueOf(p, OPACITY_SLIDER)], [6, 100], 'Cancel drops it')

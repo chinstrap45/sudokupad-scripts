@@ -1514,7 +1514,7 @@ ${stack}`;
   var MAX_OPACITY = 100;
   var OPACITY_STEP = 5;
   var WIDTH_RANGE = { min: MIN_WIDTH, max: MAX_WIDTH, step: WIDTH_STEP };
-  var OPACITY_RANGE = { min: MIN_OPACITY, max: MAX_OPACITY, step: OPACITY_STEP };
+  var OPACITY_RANGE = { min: MIN_OPACITY, max: MAX_OPACITY, step: OPACITY_STEP, unit: "%" };
   var DEFAULT_OPACITY = 100;
   var NOTE_COLOR_COUNT = PEN_COLOR_NUMBERS.length;
   var DEFAULT_COLOR = 2;
@@ -1639,6 +1639,12 @@ ${stack}`;
         event.target.closest(sliders)
       ) event.stopPropagation();
     }, true);
+    doc.addEventListener("mousedown", (event) => {
+      if (
+        /** @type {Element} */
+        event.target.closest(sliders)
+      ) event.stopPropagation();
+    });
     win.addEventListener("pointerup", () => {
       const focused = (
         /** @type {HTMLElement | null} */
@@ -1740,6 +1746,7 @@ ${stack}`;
   var steppedSlider = ({ min, max, step }, value, direction) => Math.min(max, Math.max(min, value + direction * step));
   var onSliderStep = ({ min, max, step }, value) => typeof value === "number" && value >= min && value <= max && Number.isInteger((value - min) / step);
   var savedSliderValue = (range, data) => onSliderStep(range, data) ? data : void 0;
+  var sliderReadout = ({ unit = "" }, value) => `${value}${unit}`;
   var HELD_REPEAT_MS = 300;
   var HELD_RAMP_MS = 1500;
   var HELD_TICK_MS = 50;
@@ -2298,6 +2305,10 @@ ${stack}`;
     return { colors, preset: presets.includes(data.preset) ? data.preset : CUSTOM, missing: [], fromPreset: null };
   }
   var storedColorSet = ({ colors, preset }) => preset === CUSTOM ? { ...colors } : { ...colors, preset };
+  var storedColorPicks = (set, pens, saved) => storedColorSet({
+    colors: { ...(saved ?? set).colors, ...Object.fromEntries([...pens].map((n) => [n, set.colors[Number(n)]])) },
+    preset: set.preset
+  });
   function editedColorSet(set, pen, value) {
     if (!PEN_COLOR_NUMBERS.map(String).includes(String(pen))) throw new RangeError(`color-set: ${pen} is not a color number`);
     const hex = hexColor(value);
@@ -3016,9 +3027,9 @@ ${stack}`;
     function showColors() {
       writeStyle(COLORS_STYLE_ID, state.colorSet ? colorSetCss(state.colorSet.colors, colorVar) : "");
     }
-    function saveColors(next) {
+    function saveColors(next, picked = PEN_COLOR_NUMBERS) {
       state.colorSet = next;
-      savedData.setData(COLORS_KEY, storedColorSet(state.colorSet));
+      savedData.setData(COLORS_KEY, storedColorPicks(next, picked, readNoteColorSet(savedData.getData(COLORS_KEY))));
       showColors();
       refreshPickers(CLASS_PREFIX, (n) => state.colorSet.colors[n]);
     }
@@ -3045,8 +3056,8 @@ ${stack}`;
     const keepStartingColors = () => {
       if (!state.colorSet && state.freshInstall) saveColors(startingColors());
     };
-    function saveChoices(colors, rows, looks) {
-      if (colors) saveColors(colors);
+    function saveChoices(colors, rows, looks, picked) {
+      if (colors) saveColors(colors, picked);
       else if (rows.length) keepStartingColors();
       for (const row of rows) writeLook(row, looks[row.name]);
       showLooks(rows);
@@ -3137,7 +3148,10 @@ ${stack}`;
     function openDialog() {
       const { pages, note: paletteNote } = dialogPalette(presets.off);
       let draft = state.colorSet ?? parts.looks.firstColors(pages);
-      let colorsEdited = false;
+      let chosenColors = /* @__PURE__ */ new Set();
+      const chooseEveryColor = () => {
+        chosenColors = new Set(PEN_COLOR_NUMBERS.map(String));
+      };
       const looksNow = state.look;
       let draftLooks = Object.fromEntries(LOOKS.map(({ name }) => [name, looksNow[name]]));
       let draftCustom = savedHex(state.look.boxColor) ?? BOX_WHITE;
@@ -3152,11 +3166,11 @@ ${stack}`;
         bodyId: DIALOG_ID,
         styleId: DIALOG_STYLE_ID,
         css: DIALOG_CSS,
-        changed: () => colorsEdited || looksToSave().length > 0,
+        changed: () => chosenColors.size > 0 || looksToSave().length > 0,
         snapshot: snapshotSave,
         feature: settingsUi,
         save: () => {
-          parts.looks.saveChoices(colorsEdited ? draft : null, looksToSave(), draftLooks);
+          parts.looks.saveChoices(chosenColors.size ? draft : null, looksToSave(), draftLooks, chosenColors);
         },
         copyPaste: {
           // A copy with the saved settings off says so, not the defaults as if saved.
@@ -3169,7 +3183,7 @@ ${stack}`;
             if (BOX_KEY in values) draftCustom = savedHex(state.look.boxColor) ?? draftCustom;
             if (COLORS_KEY in values) {
               draft = state.colorSet;
-              colorsEdited = false;
+              chosenColors = /* @__PURE__ */ new Set();
             }
             draw();
           }
@@ -3181,10 +3195,10 @@ ${stack}`;
         draftLooks = { ...draftLooks, ...dialogDefaults() };
         restored = true;
         draft = parts.looks.startingColors(pages);
-        colorsEdited = true;
+        chooseEveryColor();
         draw();
       };
-      const sliderRowHtml = ({ name, shown, label, range }) => `<div class="${CLASS_PREFIX}slider-setting"><label for="${CLASS_PREFIX}setting-${name}">${label}</label><input type="range" id="${CLASS_PREFIX}setting-${name}" data-role="slider" data-look="${name}" min="${range.min}" max="${range.max}" step="${range.step}" value="${draftLooks[name]}"><output data-readout="${name}">${draftLooks[name]}</output></div><label class="${CLASS_PREFIX}under"><input type="checkbox" class="${SWITCH_CLASS}" data-role="shown" data-look="${shown}"${draftLooks[shown] ? " checked" : ""}>Slider in panel</label>`;
+      const sliderRowHtml = ({ name, shown, label, range }) => `<div class="${CLASS_PREFIX}slider-setting"><label for="${CLASS_PREFIX}setting-${name}">${label}</label><input type="range" id="${CLASS_PREFIX}setting-${name}" data-role="slider" data-look="${name}" min="${range.min}" max="${range.max}" step="${range.step}" value="${draftLooks[name]}"><output data-readout="${name}">${sliderReadout(range, draftLooks[name])}</output></div><label class="${CLASS_PREFIX}under"><input type="checkbox" class="${SWITCH_CLASS}" data-role="shown" data-look="${shown}"${draftLooks[shown] ? " checked" : ""}>Slider in panel</label>`;
       const draw = () => {
         const options = presetChoices(draft.preset, presetOptions(pages.length), PRESET_LABELS);
         const html = `<div class="${CLASS_PREFIX}section-title">Colors</div><div class="${CLASS_PREFIX}colors-row">` + renderColorBlock({ prefix: CLASS_PREFIX, label: "Text color preset", options, swatches: PEN_COLOR_NUMBERS.map((n) => ({ key: String(n), value: draft.colors[n], label: `Text color ${n}` })) }) + `<div class="${CLASS_PREFIX}slider-column">${Object.values(SLIDER_LOOKS).map(sliderRowHtml).join("")}</div></div>` + paletteNoteHtml(paletteNote, PRESETS_LEFT_OUT) + (draft.missing.length ? `<div data-role="missing-note">${missingColorsText(draft.missing, draft.fromPreset)}</div>` : "") + `<div class="${CLASS_PREFIX}font-row"><span class="${CLASS_PREFIX}section-title">Font</span>${renderFontChoice(draftLooks.noteFont)}</div>` + renderSamplePicks({ outline: draftLooks.outline, box: draftLooks.boxColor, custom: draftCustom, frame: draftLooks.frame, textColor: draft.colors[state.color] });
@@ -3197,16 +3211,16 @@ ${stack}`;
         const target = event.target;
         if (!target.matches('input[data-role="slider"]')) return;
         const name = target.dataset.look;
-        const { read } = Object.values(SLIDER_LOOKS).find((slider) => slider.name === name);
+        const { read, range } = Object.values(SLIDER_LOOKS).find((slider) => slider.name === name);
         draftLooks[name] = read(Number(target.value));
-        box.querySelector(`output[data-readout="${name}"]`).textContent = draftLooks[name];
+        box.querySelector(`output[data-readout="${name}"]`).textContent = sliderReadout(range, draftLooks[name]);
       }));
       box.addEventListener("change", settingsUi.bind((event) => {
         const target = event.target;
         if (target.matches('input[data-role="shown"]')) draftLooks[target.dataset.look] = target.checked;
         else if (target.matches('[data-role="color-choice"]')) {
           draft = noteColorSet(target.value, pages, readCellColor, readPenColor);
-          colorsEdited = true;
+          chooseEveryColor();
           draw();
         } else if (target.matches('[data-role="font-choice"]')) {
           draftLooks.noteFont = readFont(target.value);
@@ -3216,7 +3230,7 @@ ${stack}`;
           draw();
         } else if (target.matches('input[data-role="swatch"]')) {
           draft = editedColorSet(draft, Number(target.dataset.key), target.value);
-          colorsEdited = true;
+          chosenColors.add(target.dataset.key);
           draw();
         }
       }));
@@ -3343,7 +3357,7 @@ ${stack}`;
       for (const part of shown) part.remove();
     }
     function installColorPickers() {
-      installHoldToEdit({ prefix: CLASS_PREFIX, tool: TOOL_NAME, label: "Text color", colorOf: (n) => state.colorSet.colors[n], save: (n, value) => parts.looks.saveColors(editedColorSet(state.colorSet, Number(n), value)), guard: (toggle) => textTool.run(toggle) });
+      installHoldToEdit({ prefix: CLASS_PREFIX, tool: TOOL_NAME, label: "Text color", colorOf: (n) => state.colorSet.colors[n], save: (n, value) => parts.looks.saveColors(editedColorSet(state.colorSet, Number(n), value), [n]), guard: (toggle) => textTool.run(toggle) });
     }
     function showHideAllLook() {
       const button = (
@@ -4290,6 +4304,7 @@ ${stack}`;
       });
     }
     function saveWithProgress() {
+      if (state.markShow) parts.board.flushFrame();
       if (state.markShow || gestureHold.active() || pressOf(state)) return;
       if (!state.textBox) writeNotes();
       undoMarks.run(() => {
@@ -5058,7 +5073,9 @@ ${stack}`;
       // True from a press that starts a drag, so SudokuPad starts no drag of its own and selects no cell; a press that only finished a text box does nothing else.
       /** @param {ElementEvent} event */
       handleInputdown(event) {
-        if (event.type !== "mousedown" || pressOf(state) || overControl(event)) return false;
+        if (event.type !== "mousedown") return false;
+        if (pressOf(state)) return true;
+        if (overControl(event)) return false;
         if (state.pressFinishedText) return true;
         const map = boardMap();
         if (!map) return false;

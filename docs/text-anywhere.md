@@ -82,8 +82,9 @@ set them; a saved note keeps its own), starting at the point clicked: its stored
   picked). Selecting texts changes no next-text setting, and a color the texts do not share shows no button picked.
 - A click on empty space, Escape, opening a text and leaving the tool end the selection, except that Escape in the middle of a
   drag (a move or a selection rectangle), a resize or a right-button erase puts the notes back (or removes none) and leaves the
-  selection. A lost pointer (the window losing focus, a tool switch, a release the page never saw) cancels the same way, so a move
-  or resize is saved only by its release. Ctrl+Z and Ctrl+Y do nothing while a move, a resize or an erase is held, so SudokuPad's
+  selection. A lost pointer (the window losing focus, a tool switch, a release the page never saw) cancels the same way. A held
+  Ctrl, which switches SudokuPad's tool only while it is down, instead ends a move or a resize where it is and saves it, as the
+  release would, and cancels an erase. Another mouse button pressed during a press selects no cell. Ctrl+Z and Ctrl+Y do nothing while a move, a resize or an erase is held, so SudokuPad's
   undo stack is as the press found it. The arrow keys do nothing during a move or a resize, and one already held down stops
   nudging at the press, its nudge saved; but Ctrl pressed during either switches SudokuPad to Centre and ends the selection, so an
   arrow after it moves SudokuPad's cell cursor and no note. Delete during a move, a Shift press or a selection rectangle deletes
@@ -224,7 +225,7 @@ set them; a saved note keeps its own), starting at the point clicked: its stored
 - **Restore defaults** fills the draft with the starting colors (Darker page 1), Proportional, the default halo, box color and box border,
   the default Size and Opacity of the sliders and both "Slider in panel" boxes ticked, for Save or Cancel to decide. Save makes the
   size and opacity the next note's, and the sliders show them when no note is selected.
-- **Size and Opacity** rows: the sliders of the panel, drafted in the dialog and applied on Save like the other rows, so a size or
+- **Size and Opacity** rows: the sliders of the panel, each with its value beside it (Opacity's as `80%`), drafted in the dialog and applied on Save like the other rows, so a size or
   opacity the panel changed meanwhile is overwritten by the dialog's if Save is pressed. See § The sliders for the boxes.
 
 ## Saved notes
@@ -245,7 +246,7 @@ set them; a saved note keeps its own), starting at the point clicked: its stored
   with no mark, and the undo steps made before it stay: Undo and Redo step through them in order.
 - **Two tabs of one puzzle** (#2024, Chris, 2026-12-24): the notes follow the digits, and the last tab to save wins; tabs are never merged. SudokuPad
   writes a tab's progress, digits and undo stack, whole on every move and at unload, so Text Anywhere writes that tab's notes and their record
-  at the same time (on SudokuPad's `progresssaved`), unless a text is open or the notes are being rebuilt from the stack, or the store already holds them.
+  at the same time (on SudokuPad's `progresssaved`), unless a text is open or the store already holds them. An Undo or Redo whose notes are not shown yet is shown first, so a reload right after it keeps it.
   A reload then shows the notes that go with the digits it shows. An older tab, reloaded after a newer one saved, puts its older notes over the newer ones,
   as it does its digits.
 - **Undo.** Each finished change to the notes is one undo step: a move, a resize or a reset size, a typing session (the text box closing, not each save

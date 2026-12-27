@@ -1219,7 +1219,12 @@ ${stack}`;
   var pastedNames = (rows, values) => new Set(rows.filter((row) => row.key in values).map((row) => row.name));
   function saveChangedTable(store, rows, draft, current, forced = /* @__PURE__ */ new Set()) {
     const changed = rows.filter((row) => forced.has(row.name) || changedRows([row], draft, current).length > 0);
-    saveTable(store, changed, draft);
+    const toSave = (row) => {
+      const [value, held] = [draft[row.name], current[row.name]];
+      if (forced.has(row.name) || !isPlainObject(value) || !isPlainObject(held)) return value;
+      return { ...readRow(row, store), ...Object.fromEntries(Object.entries(value).filter(([entry, now]) => now !== held[entry])) };
+    };
+    for (const row of changed) saveRow(store, row, toSave(row));
     return changed;
   }
   function settingsOf(rows, pasteRows = rows) {

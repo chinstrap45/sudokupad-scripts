@@ -180,6 +180,26 @@ describe('Text Anywhere\'s moves are undo marks', { concurrency: false }, () => 
     assert.deepEqual(await textAnywhere.texts(p), ['old'], 'and a reload keeps it')
   })
 
+  it('an Undo, and a Redo, with a reload right behind it keeps the notes it left, and the step can still be redone and undone', async () => {
+    await restart(p)
+    await textAnywhere.forgetNotes(p)
+    await reload()
+    await typeText(p, TEXT_AT, 'one')
+    await typeText(p, [2.5, 2.5], 'two')
+    await flushSave(p)
+    await textAnywhere.reloadRightAfter(p, 'undo')
+    assert.deepEqual(await textAnywhere.texts(p), ['one'], 'the Undo is kept')
+    await redo()
+    assert.deepEqual(await settle(() => textAnywhere.texts(p), ['one', 'two']), ['one', 'two'], 'Redo brings the note back')
+    await undo()
+    assert.deepEqual(await settle(() => textAnywhere.texts(p), ['one']), ['one'])
+    await flushSave(p)
+    await textAnywhere.reloadRightAfter(p, 'redo')
+    assert.deepEqual(await textAnywhere.texts(p), ['one', 'two'], 'the Redo is kept')
+    await undo()
+    assert.deepEqual(await settle(() => textAnywhere.texts(p), ['one']), ['one'], 'and can be undone')
+  })
+
   it('forgetNotes right after an Undo leaves no notes saved once the Undo\'s frame has run', async () => {
     await restart(p)
     await textAnywhere.forgetNotes(p)

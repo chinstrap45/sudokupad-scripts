@@ -5,6 +5,7 @@ import * as textAnywhere from './text-anywhere-fixtures.mjs'
 import { flushSave } from '../all-scripts.mjs'
 import { settle } from '../settle.mjs'
 import { addPage, useBrowser } from '../session.mjs'
+import { closeDialogWith, savedValue } from '../settings.mjs'
 import { boardState, enter, placeNote, restart } from '../board.mjs'
 
 const { CHANGES_PREFIX, SCRIPT_FILE, texts } = textAnywhere
@@ -84,5 +85,39 @@ describe('Text Anywhere with two tabs of one puzzle (#2024)', { concurrency: fal
   it('leaves no page error', () => {
     assert.deepEqual(errorsA, [])
     assert.deepEqual(errorsB, [])
+  })
+})
+
+describe('Text Anywhere\'s text colors in two tabs', { concurrency: false }, () => {
+  let context, older, newer
+
+  before(async () => {
+    ;({ context, p: older } = await textAnywhere.open(browser()))
+    await textAnywhere.pickTextAnywhere(older)
+    ;({ p: newer } = await addPage(context, [SCRIPT_FILE]))
+    await newer.bringToFront()
+    await newer.locator(textAnywhere.TOOL_BUTTON).waitFor({ state: 'visible' })
+    await textAnywhere.pickTextAnywhere(newer)
+  })
+  after(async () => { await context.close() })
+
+  const saveColor = async (page, n, value) => {
+    await page.bringToFront()
+    await page.click(textAnywhere.SETTINGS_BUTTON)
+    await page.locator(`${textAnywhere.SETTINGS_EDITOR} input[data-role="swatch"][data-key="${n}"]`).fill(value)
+    await closeDialogWith(page, 'Save', textAnywhere.SETTINGS_EDITOR)
+  }
+
+  it('a color edited in each tab is kept, by Save and by hold to edit', async () => {
+    const start = await savedValue(older, textAnywhere.COLORS_KEY)
+    const colors = Object.fromEntries(textAnywhere.NINE.map((n) => [n, start[n]]))
+    await saveColor(newer, 2, '#ff00aa')
+    await saveColor(older, 5, '#00aaff')
+    assert.deepEqual(await savedValue(older, textAnywhere.COLORS_KEY), { ...colors, 2: '#ff00aa', 5: '#00aaff' })
+    await saveColor(newer, 3, '#123456')
+    await older.bringToFront()
+    await textAnywhere.holdForPickers(older, `${textAnywhere.KEYPAD} button[data-key="7"]`, 'left', 'visible')
+    await older.locator(`${textAnywhere.PICKER}[data-key="7"]`).fill('#654321')
+    assert.deepEqual(await savedValue(older, textAnywhere.COLORS_KEY), { ...colors, 2: '#ff00aa', 3: '#123456', 5: '#00aaff', 7: '#654321' })
   })
 })

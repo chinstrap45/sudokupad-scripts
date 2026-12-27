@@ -447,7 +447,12 @@ var __exports = (() => {
   var pastedNames = (rows, values) => new Set(rows.filter((row) => row.key in values).map((row) => row.name));
   function saveChangedTable(store, rows, draft, current, forced = /* @__PURE__ */ new Set()) {
     const changed = rows.filter((row) => forced.has(row.name) || changedRows([row], draft, current).length > 0);
-    saveTable(store, changed, draft);
+    const toSave = (row) => {
+      const [value, held] = [draft[row.name], current[row.name]];
+      if (forced.has(row.name) || !isPlainObject(value) || !isPlainObject(held)) return value;
+      return { ...readRow(row, store), ...Object.fromEntries(Object.entries(value).filter(([entry, now]) => now !== held[entry])) };
+    };
+    for (const row of changed) saveRow(store, row, toSave(row));
     return changed;
   }
   function settingsOf(rows, pasteRows = rows) {
@@ -491,6 +496,10 @@ var __exports = (() => {
     return { colors, preset: presets.includes(data.preset) ? data.preset : CUSTOM, missing: [], fromPreset: null };
   }
   var storedColorSet = ({ colors, preset }) => preset === CUSTOM ? { ...colors } : { ...colors, preset };
+  var storedColorPicks = (set, pens, saved) => storedColorSet({
+    colors: { ...(saved ?? set).colors, ...Object.fromEntries([...pens].map((n) => [n, set.colors[Number(n)]])) },
+    preset: set.preset
+  });
   function editedColorSet(set, pen, value) {
     if (!PEN_COLOR_NUMBERS.map(String).includes(String(pen))) throw new RangeError(`color-set: ${pen} is not a color number`);
     const hex = hexColor(value);
@@ -1773,6 +1782,12 @@ ${stack}`;
         event.target.closest(sliders)
       ) event.stopPropagation();
     }, true);
+    doc.addEventListener("mousedown", (event) => {
+      if (
+        /** @type {Element} */
+        event.target.closest(sliders)
+      ) event.stopPropagation();
+    });
     win.addEventListener("pointerup", () => {
       const focused = (
         /** @type {HTMLElement | null} */
@@ -1837,6 +1852,7 @@ ${stack}`;
   var steppedSlider = ({ min, max, step }, value, direction) => Math.min(max, Math.max(min, value + direction * step));
   var onSliderStep = ({ min, max, step }, value) => typeof value === "number" && value >= min && value <= max && Number.isInteger((value - min) / step);
   var savedSliderValue = (range, data) => onSliderStep(range, data) ? data : void 0;
+  var sliderReadout = ({ unit = "" }, value) => `${value}${unit}`;
   var HELD_REPEAT_MS = 300;
   var HELD_RAMP_MS = 1500;
   var HELD_TICK_MS = 50;
@@ -1868,7 +1884,7 @@ ${stack}`;
   var THICKNESS = { min: 1, max: 16, step: 0.5, fallback: 5 };
   var DASH = { min: 0, max: 8, step: 1, fallback: 3 };
   var ARROW_SPACING = { min: 3, max: 12, step: 1, fallback: 5 };
-  var OPACITY = { min: 20, max: 100, step: 5, fallback: 80 };
+  var OPACITY = { min: 20, max: 100, step: 5, fallback: 80, unit: "%" };
   var OPACITY_LABEL = "Opacity";
   var OUTLINE_WIDTH = { min: 0.5, max: 4, step: 0.5, fallback: 1 };
   function decodeFlags(names, data) {
@@ -3104,13 +3120,13 @@ ${stack}`;
     setActiveColors(runtime, set);
     applyStyle(runtime);
   }
-  function saveColors(runtime, set) {
+  function saveColors(runtime, set, pens = PEN_COLOR_NUMBERS) {
     const { savedData } = runtime;
-    savedData.setData(COLORS_KEY, storedColorSet(set));
+    savedData.setData(COLORS_KEY, storedColorPicks(set, pens, readPenColors(savedData.getData(COLORS_KEY))));
     adoptColors(runtime, set);
   }
   function savePenColor(runtime, pen, value) {
-    saveColors(runtime, editedColorSet(runtime.active, pen, value));
+    saveColors(runtime, editedColorSet(runtime.active, pen, value), [pen]);
   }
 
   // lib/pointer-session.js
@@ -3324,7 +3340,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
     const sliderRow = (key) => {
       const { range, dialog: { label, under } } = SETTINGS[key];
       const value = state[key];
-      return `<div data-row="${key}" class="${SLIDER_COLUMNS}${under && !boxTicked(state, under) ? ` ${ROW_HIDDEN}` : ""}"><label for="${CLASS_PREFIX}setting-${key}" ${under ? ` class="${CLASS_PREFIX}under"` : ""}>${label}</label><input type="range" data-setting="${key}" min="${range.min}" max="${range.max}" step="${range.step}" value="${value}" id="${CLASS_PREFIX}setting-${key}" class="${CLASS_PREFIX}range"><output data-readout="${key}">${value}</output></div>`;
+      return `<div data-row="${key}" class="${SLIDER_COLUMNS}${under && !boxTicked(state, under) ? ` ${ROW_HIDDEN}` : ""}"><label for="${CLASS_PREFIX}setting-${key}" ${under ? ` class="${CLASS_PREFIX}under"` : ""}>${label}</label><input type="range" data-setting="${key}" min="${range.min}" max="${range.max}" step="${range.step}" value="${value}" id="${CLASS_PREFIX}setting-${key}" class="${CLASS_PREFIX}range"><output data-readout="${key}">${sliderReadout(range, value)}</output></div>`;
     };
     const rowsUnder = (path) => SETTING_NAMES.filter((name) => SETTINGS[name].dialog.under === path).map(sliderRow).join("");
     const labelled = (path, checked, text, { under = false, title = "" } = {}) => `<label${under ? ` class="${CLASS_PREFIX}under"` : ""}${title ? ` title="${title}"` : ""}><input type="checkbox" class="${SWITCH_CLASS}" data-box="${path}"${checked ? " checked" : ""}>${text}</label>`;
@@ -3366,7 +3382,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
   function openDialog(runtime) {
     const { guard, steps, savedData, dialogs, scriptVersion, inForce } = runtime;
     let set = runtime.active;
-    let colorsChosen = false;
+    let chosenPens = /* @__PURE__ */ new Set();
     let draft = { ...inForce };
     let restored = /* @__PURE__ */ new Set();
     let box = null;
@@ -3382,7 +3398,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
       const picked = id === SUDOKUPAD_PRESET ? SUDOKUPAD_COLOR_SET : steps.colors.run(() => presetColorSet(id, palettePages(), readCellColor), () => null);
       if (picked) {
         set = picked;
-        colorsChosen = true;
+        chosenPens = new Set(PEN_COLOR_NUMBERS.map(String));
       }
       draw();
       return Boolean(picked);
@@ -3403,11 +3419,11 @@ ${editor} .${prefix}divider { margin-left: 0; }
       // The largest, two-column dialog: centred in the window instead of over the board.
       centerOverBoard: false,
       off: guard.off,
-      changed: () => colorsChosen || changedSettings(draft, inForce).length > 0 || restored.size > 0,
+      changed: () => chosenPens.size > 0 || changedSettings(draft, inForce).length > 0 || restored.size > 0,
       snapshot: () => snapshotSave(runtime),
       feature: steps.settings,
       save: () => {
-        if (colorsChosen) saveColors(runtime, set);
+        if (chosenPens.size) saveColors(runtime, set, chosenPens);
         saveSettings(runtime, draft, restored);
       },
       copyPaste: {
@@ -3421,7 +3437,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
           draft = withPasted(SETTING_ROWS, draft, values);
           if (pastedSet) {
             set = pastedSet;
-            colorsChosen = false;
+            chosenPens = /* @__PURE__ */ new Set();
           }
           draw();
         }
@@ -3436,7 +3452,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
       const value = Number(el.value);
       if (!SETTINGS[el.dataset.setting]) throw new Error(`pen-tool-extras: the dialog has no slider named ${el.dataset.setting}`);
       draft[el.dataset.setting] = value;
-      box.querySelector(`output[data-readout="${el.dataset.setting}"]`).textContent = String(value);
+      box.querySelector(`output[data-readout="${el.dataset.setting}"]`).textContent = sliderReadout(SETTINGS[el.dataset.setting].range, value);
     }));
     box.addEventListener("change", steps.settings.bind((event) => {
       const choice = event.target.closest('select[data-role="color-choice"]');
@@ -3453,7 +3469,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
       const el = event.target.closest('input[data-role="swatch"]');
       if (!el) return;
       set = editedColorSet(set, el.dataset.key, el.value);
-      colorsChosen = true;
+      chosenPens.add(el.dataset.key);
       draw();
     }));
   }

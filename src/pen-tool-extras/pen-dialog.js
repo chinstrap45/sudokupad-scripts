@@ -1,7 +1,8 @@
 /** @typedef {import('./runtime.js').Runtime} Runtime */
 import { editedColorSet, presetColorSet } from '../../lib/color-set.js'
+import { sliderReadout } from '../../lib/panel.js'
 import { palettePages, readCellColor } from '../../lib/palette.js'
-import { SUDOKUPAD_PRESET, paletteOptions } from '../../lib/pen-presets.js'
+import { PEN_COLOR_NUMBERS, SUDOKUPAD_PRESET, paletteOptions } from '../../lib/pen-presets.js'
 import { redrawKeepingFocus, setOffNote, showSettingsDialog, snapshotStore } from '../../lib/settings-dialog.js'
 import { pastedNames, tableKeys, withPasted } from '../../lib/settings-table.js'
 import { COLORS_KEY, READERS, SUDOKUPAD_COLOR_SET, copiedSettings, dialogPalette, readPenColors } from './colors.js'
@@ -36,7 +37,9 @@ export function openDialog (runtime) {
   /** @type {ColorSet} */
   let set = runtime.active
   // Save writes the colors only once a preset is picked or a picker edited, so opening and saving never stands in for the install save.
-  let colorsChosen = false
+  // It writes only the pens chosen, and a preset chooses every pen.
+  /** @type {Set<string>} */
+  let chosenPens = new Set()
   let draft = { ...inForce }
   // The settings Restore defaults set, which a Save writes whether changed or not.
   /** @type {Set<string>} */
@@ -55,7 +58,7 @@ export function openDialog (runtime) {
     const picked = id === SUDOKUPAD_PRESET ? SUDOKUPAD_COLOR_SET : steps.colors.run(() => presetColorSet(id, palettePages(), readCellColor), () => null)
     if (picked) {
       set = picked
-      colorsChosen = true
+      chosenPens = new Set(PEN_COLOR_NUMBERS.map(String))
     }
     draw()
     return Boolean(picked)
@@ -77,11 +80,11 @@ export function openDialog (runtime) {
     // The largest, two-column dialog: centred in the window instead of over the board.
     centerOverBoard: false,
     off: guard.off,
-    changed: () => colorsChosen || changedSettings(draft, inForce).length > 0 || restored.size > 0,
+    changed: () => chosenPens.size > 0 || changedSettings(draft, inForce).length > 0 || restored.size > 0,
     snapshot: () => snapshotSave(runtime),
     feature: steps.settings,
     save: () => {
-      if (colorsChosen) saveColors(runtime, set)
+      if (chosenPens.size) saveColors(runtime, set, chosenPens)
       saveSettings(runtime, draft, restored)
     },
     copyPaste: {
@@ -96,7 +99,7 @@ export function openDialog (runtime) {
         draft = withPasted(SETTING_ROWS, draft, values)
         if (pastedSet) {
           set = pastedSet
-          colorsChosen = false
+          chosenPens = new Set()
         }
         draw()
       }
@@ -112,7 +115,7 @@ export function openDialog (runtime) {
     const value = Number(el.value)
     if (!SETTINGS[el.dataset.setting]) throw new Error(`pen-tool-extras: the dialog has no slider named ${el.dataset.setting}`)
     draft[el.dataset.setting] = value
-    box.querySelector(`output[data-readout="${el.dataset.setting}"]`).textContent = String(value)
+    box.querySelector(`output[data-readout="${el.dataset.setting}"]`).textContent = sliderReadout(SETTINGS[el.dataset.setting].range, value)
   }))
   box.addEventListener('change', steps.settings.bind((event) => {
     const choice = event.target.closest('select[data-role="color-choice"]')
@@ -130,7 +133,7 @@ export function openDialog (runtime) {
     if (!el) return
     // A pen picked by hand leaves the missing-color note; the others stay on it.
     set = editedColorSet(set, el.dataset.key, el.value)
-    colorsChosen = true
+    chosenPens.add(el.dataset.key)
     draw()
   }))
 }

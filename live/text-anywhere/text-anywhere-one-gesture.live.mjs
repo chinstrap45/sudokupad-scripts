@@ -285,6 +285,33 @@ describe('Text Anywhere runs one gesture at a time and sends one undo mark for e
     assert.deepEqual((await textAnywhere.texts(p)).sort(), ['N', 'crossed'])
   })
 
+  // The second press reaches SudokuPad through its own tool too, which would go on selecting cells once every button is up.
+  const outside = () => gridPoint(p, OUTSIDE_AT)
+  for (const { press, first, second, from } of /** @type {const} */ ([
+    { press: 'a note\'s drag', first: 'left', second: 'right', from: noteMiddle },
+    { press: 'a note\'s drag', first: 'left', second: 'middle', from: noteMiddle },
+    { press: 'a selection rectangle', first: 'left', second: 'right', from: outside },
+    { press: 'an erase', first: 'right', second: 'left', from: outside }
+  ])) {
+    for (const order of ['before', 'after']) {
+      it(`a ${second} press in the middle of ${press}, let go ${order} the ${first} button, selects no cell once every button is up`, async () => {
+        await plantAndSelect()
+        const before = await textAnywhere.cellCursor(p)
+        await p.mouse.move(...await from())
+        await p.mouse.down({ button: first })
+        await p.mouse.move(...await gridPoint(p, [6.5, 5.5]), { steps: 6 })
+        await p.mouse.down({ button: second })
+        const releases = order === 'before' ? [second, first] : [first, second]
+        await p.mouse.up({ button: releases[0] })
+        await p.mouse.move(...await gridPoint(p, [3.5, 5.5]), { steps: 6 })
+        await p.mouse.up({ button: releases[1] })
+        await p.mouse.move(...await gridPoint(p, [2.5, 1.5]), { steps: 8 })
+        await textAnywhere.frames(p)
+        assert.deepEqual(await textAnywhere.cellCursor(p), before)
+      })
+    }
+  }
+
   it('an Enter in the middle of a drag opens no text box', async () => {
     await plantAndSelect()
     const [x, y] = await noteMiddle()

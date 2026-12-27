@@ -4,7 +4,7 @@
 import { createRequire } from 'node:module'
 import { HOLD_TO_EDIT_MS } from '../../lib/hold-to-edit.js'
 import { scaleOf } from '../page.mjs'
-import { openWith, reloadWith, scriptSource } from '../session.mjs'
+import { addPage, openWith, reloadWith, scriptSource } from '../session.mjs'
 import { openPenTool, PAGE_BUTTON, penDrawnCount, penValuesAt } from '../pen.mjs'
 import { EXTRAS_EDITOR, PEN_TOOL_EXTRAS_STYLE } from '../scripts.mjs'
 
@@ -45,6 +45,15 @@ async function ready (p, { penTool = true, settings = { toolpen: true } } = {}) 
 export async function open (browser, { scripts = [SCRIPT_FILE], penTool, settings, ...options } = {}) {
   const opened = await openWith(browser, scripts, options)
   await ready(opened.p, { penTool, settings })
+  return opened
+}
+
+// A second window on the same puzzle and saved data, ready as `open` leaves the first.
+/** @param {import('playwright').BrowserContext} context */
+export async function openSecondWindow (context) {
+  const opened = await addPage(context, [SCRIPT_FILE])
+  await opened.p.bringToFront()
+  await ready(opened.p)
   return opened
 }
 

@@ -16,7 +16,10 @@ export function createTool ({ state, parts }) {
     // True from a press that starts a drag, so SudokuPad starts no drag of its own and selects no cell; a press that only finished a text box does nothing else.
     /** @param {ElementEvent} event */
     handleInputdown (event) {
-      if (event.type !== 'mousedown' || pressOf(state) || overControl(event)) return false
+      if (event.type !== 'mousedown') return false
+      // Another button pressed during a press: false would let SudokuPad start a drag of its own, which `handleInputup` never lets it end.
+      if (pressOf(state)) return true
+      if (overControl(event)) return false
       if (state.pressFinishedText) return true
       const map = boardMap()
       if (!map) return false

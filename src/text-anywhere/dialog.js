@@ -2,6 +2,7 @@ import { colorBlockCss, presetChoices, renderColorBlock } from '../../lib/color-
 import { savedHex } from '../../lib/color-math.js'
 import { editedColorSet, hexColor } from '../../lib/color-set.js'
 import { refreshPickers } from '../../lib/hold-to-edit.js'
+import { sliderReadout } from '../../lib/panel.js'
 import { paletteNoteHtml, readCellColor, readPenColor } from '../../lib/palette.js'
 import { PEN_COLOR_NUMBERS, PRESETS_LEFT_OUT, missingColorsText } from '../../lib/pen-presets.js'
 import { FIELD_INDENT_COLOR, FIELD_INDENT_PX, SWITCH_CLASS, redrawKeepingFocus, showSettingsDialog, snapshotStore } from '../../lib/settings-dialog.js'
@@ -59,7 +60,10 @@ export function createDialog ({ version, guard, storage, settingsUi, presets, sa
   function openDialog () {
     const { pages, note: paletteNote } = dialogPalette(presets.off)
     let draft = state.colorSet ?? parts.looks.firstColors(pages)
-    let colorsEdited = false
+    // Save writes only the text colors chosen, and a preset chooses every one.
+    /** @type {Set<string>} */
+    let chosenColors = new Set()
+    const chooseEveryColor = () => { chosenColors = new Set(PEN_COLOR_NUMBERS.map(String)) }
     /** @type {Record<string, any>} */
     const looksNow = state.look
     let draftLooks = Object.fromEntries(LOOKS.map(({ name }) => [name, looksNow[name]]))
@@ -76,11 +80,11 @@ export function createDialog ({ version, guard, storage, settingsUi, presets, sa
       bodyId: DIALOG_ID,
       styleId: DIALOG_STYLE_ID,
       css: DIALOG_CSS,
-      changed: () => colorsEdited || looksToSave().length > 0,
+      changed: () => chosenColors.size > 0 || looksToSave().length > 0,
       snapshot: snapshotSave,
       feature: settingsUi,
       save: () => {
-        parts.looks.saveChoices(colorsEdited ? draft : null, looksToSave(), draftLooks)
+        parts.looks.saveChoices(chosenColors.size ? draft : null, looksToSave(), draftLooks, chosenColors)
       },
       copyPaste: {
         // A copy with the saved settings off says so, not the defaults as if saved.
@@ -94,7 +98,7 @@ export function createDialog ({ version, guard, storage, settingsUi, presets, sa
           if (BOX_KEY in values) draftCustom = savedHex(state.look.boxColor) ?? draftCustom
           if (COLORS_KEY in values) {
             draft = state.colorSet
-            colorsEdited = false
+            chosenColors = new Set()
           }
           draw()
         }
@@ -107,14 +111,14 @@ export function createDialog ({ version, guard, storage, settingsUi, presets, sa
       draftLooks = { ...draftLooks, ...dialogDefaults() }
       restored = true
       draft = parts.looks.startingColors(pages)
-      colorsEdited = true
+      chooseEveryColor()
       draw()
     }
     /** @param {SliderLook} slider */
     const sliderRowHtml = ({ name, shown, label, range }) => `<div class="${CLASS_PREFIX}slider-setting">` +
       `<label for="${CLASS_PREFIX}setting-${name}">${label}</label>` +
       `<input type="range" id="${CLASS_PREFIX}setting-${name}" data-role="slider" data-look="${name}" min="${range.min}" max="${range.max}" step="${range.step}" value="${draftLooks[name]}">` +
-      `<output data-readout="${name}">${draftLooks[name]}</output></div>` +
+      `<output data-readout="${name}">${sliderReadout(range, draftLooks[name])}</output></div>` +
       `<label class="${CLASS_PREFIX}under"><input type="checkbox" class="${SWITCH_CLASS}" data-role="shown" data-look="${shown}"${draftLooks[shown] ? ' checked' : ''}>Slider in panel</label>`
     const draw = () => {
       const options = presetChoices(draft.preset, presetOptions(pages.length), PRESET_LABELS)
@@ -134,16 +138,16 @@ export function createDialog ({ version, guard, storage, settingsUi, presets, sa
       const target = event.target
       if (!target.matches('input[data-role="slider"]')) return
       const name = target.dataset.look
-      const { read } = Object.values(SLIDER_LOOKS).find((slider) => slider.name === name)
+      const { read, range } = Object.values(SLIDER_LOOKS).find((slider) => slider.name === name)
       draftLooks[name] = read(Number(target.value))
-      box.querySelector(`output[data-readout="${name}"]`).textContent = draftLooks[name]
+      box.querySelector(`output[data-readout="${name}"]`).textContent = sliderReadout(range, draftLooks[name])
     }))
     box.addEventListener('change', settingsUi.bind((event) => {
       const target = event.target
       if (target.matches('input[data-role="shown"]')) draftLooks[target.dataset.look] = target.checked
       else if (target.matches('[data-role="color-choice"]')) {
         draft = noteColorSet(target.value, pages, readCellColor, readPenColor)
-        colorsEdited = true
+        chooseEveryColor()
         draw()
       } else if (target.matches('[data-role="font-choice"]')) {
         draftLooks.noteFont = readFont(target.value)
@@ -153,7 +157,7 @@ export function createDialog ({ version, guard, storage, settingsUi, presets, sa
         draw()
       } else if (target.matches('input[data-role="swatch"]')) {
         draft = editedColorSet(draft, Number(target.dataset.key), target.value)
-        colorsEdited = true
+        chosenColors.add(target.dataset.key)
         draw()
       }
     }))

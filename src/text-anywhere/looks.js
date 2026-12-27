@@ -1,7 +1,8 @@
-import { colorSetCss, storedColorSet } from '../../lib/color-set.js'
+import { colorSetCss, storedColorPicks } from '../../lib/color-set.js'
 import { refreshPickers } from '../../lib/hold-to-edit.js'
 import { readCellColor, readPenColor } from '../../lib/palette.js'
 import { writeStyle } from '../../lib/basics.js'
+import { PEN_COLOR_NUMBERS } from '../../lib/pen-presets.js'
 import { CLASS_PREFIX, COLORS_STYLE_ID, OPACITY_LABEL, OPACITY_RANGE, OPACITY_SLIDER, SIZE_LABEL, SIZE_SLIDER, WIDTH_RANGE, colorVar } from './constants.js'
 import { BACKGROUND_KEY, COLORS_KEY, COLOR_KEY } from './keys.js'
 import { lookTarget, panelLooks } from './note-changes.js'
@@ -53,10 +54,13 @@ export function createLooks ({ boardNotes, presets, savedData, state, parts }) {
   function showColors () {
     writeStyle(COLORS_STYLE_ID, state.colorSet ? colorSetCss(state.colorSet.colors, colorVar) : '')
   }
-  /** @param {ColorSet} next */
-  function saveColors (next) {
+  /**
+   * @param {ColorSet} next
+   * @param {Iterable<string | number>} [picked] the color numbers picked, every one for a preset
+   */
+  function saveColors (next, picked = PEN_COLOR_NUMBERS) {
     state.colorSet = next
-    savedData.setData(COLORS_KEY, storedColorSet(state.colorSet))
+    savedData.setData(COLORS_KEY, storedColorPicks(next, picked, readNoteColorSet(savedData.getData(COLORS_KEY))))
     showColors()
     refreshPickers(CLASS_PREFIX, (n) => state.colorSet.colors[n])
   }
@@ -98,9 +102,10 @@ export function createLooks ({ boardNotes, presets, savedData, state, parts }) {
    * @param {ColorSet | null} colors
    * @param {SettingsRow[]} rows
    * @param {Record<string, any>} looks
+   * @param {Iterable<string | number>} [picked] the color numbers picked
    */
-  function saveChoices (colors, rows, looks) {
-    if (colors) saveColors(colors)
+  function saveChoices (colors, rows, looks, picked) {
+    if (colors) saveColors(colors, picked)
     else if (rows.length) keepStartingColors()
     for (const row of rows) writeLook(row, looks[row.name])
     showLooks(rows)

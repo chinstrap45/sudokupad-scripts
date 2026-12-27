@@ -1,7 +1,8 @@
-import { colorSetCss, editedColorSet, storedColorSet } from '../../lib/color-set.js'
+import { colorSetCss, editedColorSet, storedColorPicks } from '../../lib/color-set.js'
 import { pickerCss } from '../../lib/hold-to-edit.js'
 import { writeStyle } from '../../lib/basics.js'
-import { COLORS_KEY, penColorVar, setActiveColors } from './colors.js'
+import { PEN_COLOR_NUMBERS } from '../../lib/pen-presets.js'
+import { COLORS_KEY, penColorVar, readPenColors, setActiveColors } from './colors.js'
 import { buildFeedbackCss, buildOpacityCss, buildOutlineCss, buildThicknessCss } from './line-css.js'
 import { adoptOutline } from './line-look.js'
 import { DOT_FILL_CSS } from './mark-rules.js'
@@ -81,10 +82,11 @@ export function adoptColors (runtime, set) {
 /**
  * @param {Runtime} runtime
  * @param {ColorSet} set
+ * @param {Iterable<string | number>} [pens] the pens picked, every one for a preset
  */
-export function saveColors (runtime, set) {
+export function saveColors (runtime, set, pens = PEN_COLOR_NUMBERS) {
   const { savedData } = runtime
-  savedData.setData(COLORS_KEY, storedColorSet(set))
+  savedData.setData(COLORS_KEY, storedColorPicks(set, pens, readPenColors(savedData.getData(COLORS_KEY))))
   adoptColors(runtime, set)
 }
 
@@ -94,5 +96,5 @@ export function saveColors (runtime, set) {
  * @param {string} value
  */
 export function savePenColor (runtime, pen, value) {
-  saveColors(runtime, editedColorSet(runtime.active, pen, value))
+  saveColors(runtime, editedColorSet(runtime.active, pen, value), [pen])
 }

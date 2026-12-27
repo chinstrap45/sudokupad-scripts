@@ -166,7 +166,7 @@ test('a grown mark is as thick as before: its stroke width is shrunk by the scal
 })
 
 test('the opacity runs 20 to 100 percent in steps of 5 from SudokuPad\'s own pen opacity of 80', () => {
-  assert.deepEqual(OPACITY, { min: 20, max: 100, step: 5, fallback: 80 })
+  assert.deepEqual(OPACITY, { min: 20, max: 100, step: 5, fallback: 80, unit: '%' })
 })
 
 test('the opacity setting keeps a saved whole number from 20 to 100 on the slider\'s steps', () => {
@@ -872,6 +872,12 @@ test('the dialog slider and its readout show a half step as 2.5', () => {
   const row = rowOf(renderEditor(editorState({ thickness: 2.5 })), 'thickness')
   assert.match(row, /step="0.5" value="2.5"/)
   assert.match(row, /<output data-readout="thickness">2.5<\/output>/)
+})
+
+test('the dialog shows the opacity as a percent and the thickness as a bare number', () => {
+  const html = renderEditor(editorState({ thickness: 5, opacity: 80 }))
+  assert.match(rowOf(html, 'opacity'), /<output data-readout="opacity">80%<\/output>/)
+  assert.match(rowOf(html, 'thickness'), /<output data-readout="thickness">5<\/output>/)
 })
 
 test('every slider in the settings table has one dialog row, with the label and range of its table entry', () => {
