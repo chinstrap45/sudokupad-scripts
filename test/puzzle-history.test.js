@@ -393,7 +393,7 @@ test('a restore\'s rewrite at pagehide writes every value again, and every writt
   t.after(() => Object.assign(page, before))
   const stored = {}
   const listeners = {}
-  page.window = { localStorage: { setItem: (key, text) => { stored[key] = text } }, addEventListener: (name, fn) => { listeners[name] = fn }, location: { reload () {} } }
+  page.window = { localStorage: { getItem: (key) => stored[key] ?? null, setItem: (key, text) => { stored[key] = text } }, addEventListener: (name, fn) => { listeners[name] = fn }, location: { reload () {} } }
   const { reloadWith } = await import('../src/puzzle-history/backups.js')
   const held = new Set()
   reloadWith([['progress_own', 'a'], [INDEX, 'c']], held)
