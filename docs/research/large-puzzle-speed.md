@@ -456,14 +456,14 @@ Fixed in `src/ui-tweaks/halo.js`: `haloPlanOf` leaves out every attribute record
 
 ## One check for a digit (2026-12-26, #2151)
 
-Question: can a digit on a board full of conflicts cost at most 1.5 times what it does with only Large Puzzle Tools? Verdict: yes, on both made-up boards, about 1.4 times.
+Question: can a digit on a board full of conflicts cost at most 1.5 times what it does with only Large Puzzle Tools? Verdict: yes for the digit, 1.4 times on the made-up 48x48 and 1.3 on the 70x72. The redo of one is still about 1.6 times on the 48x48.
 
 **Three changes.**
 
 - **Auto Color Cells makes one check a digit** (`inOneUndoStep`, `src/auto-color-cells/cell-coloring.js`). It puts the entry and its colors in one undo step, and SudokuPad checked after the entry, after each color and at the step's end.
-  Now `App.check` is held back until the end. A color never makes or ends a conflict, so the last check says what the board shows. A step SudokuPad opened itself (a paste) and an Undo are as before.
+  Now `App.check` is held back until the end. A color never makes or ends a conflict, so the last check says what the board shows. A step SudokuPad opened itself (a paste) and an Undo are as before, and no check is held on a finished board, where SudokuPad's Check on Finish needs the one after the entry.
 - **The halo's copies do not have the class `conflict`** (`copyText`, `src/ui-tweaks/halo.js`), so a check writes nothing on them and there is nothing to put back. A shape style that a rule on `.conflict` gives a mark is written on its copy, as for any rule that does not reach a copy.
-- **The halo asks an attribute record for no lists of nodes** (`pictureWork`), and asks once for each element whether its attribute was put back.
+- **The halo asks an attribute record for no lists of nodes** (`pictureWork`).
 
 **Counts.** Checks of one digit that changes its cell's color: 4 before, 1 after (`live/auto-color-cells/auto-color-cells-one-check.live.mjs`). Records the halo reads for one digit with 240 conflicting marks and UI Tweaks alone: 982 before, 502 after, of which 480 are SudokuPad's own two writes a mark
 (`live/ui-tweaks/ui-tweaks-halo-work.live.mjs`).
@@ -472,22 +472,24 @@ Question: can a digit on a board full of conflicts cost at most 1.5 times what i
 
 | Scripts | A digit | An undo of it | A redo of it |
 | --- | --- | --- | --- |
-| all nine, before | 610 (492 to 727) | 266 (226 to 347) | 314 (243 to 397) |
-| all nine, after | 215 (196 to 282) | 218 (195 to 295) | 267 (235 to 339) |
-| only Large Puzzle Tools | 156 (137 to 225) | 170 (148 to 177) | 183 (153 to 204) |
+| all nine, before | 597 (523 to 645) | 263 (243 to 275) | 242 (227 to 350) |
+| all nine, after | 201 (181 to 258) | 193 (178 to 230) | 268 (241 to 283) |
+| only Large Puzzle Tools | 143 (126 to 165) | 156 (136 to 175) | 163 (133 to 173) |
 
-**Leave-one-out**, a digit, before and after, one run each (load 10 to 34), so a difference under about 80 ms says nothing. The 70x72 has 2,520 digits and 16,800 conflicting marks; the one of the ticket (2,450 digits and 11,225 marks, 1,594 ms) was not kept, so this board stands in for it:
+The redo is no faster than before.
 
-| Scripts | 48x48 | 70x72 |
-| --- | --- | --- |
-| all nine | 801, 223 | 1,702, 654 |
-| all but UI Tweaks | 274, 238 | 522, 548 |
-| all but Dark Page | 446, 295 | 818, 632 |
-| all but Adjustable Grid Labels | 330, 277 | 742, 618 |
-| all but Auto Color Cells | 319, 238 | 652, 630 |
-| only Large Puzzle Tools (its code is the same in both) | 162, 239 | 508, 465 |
+**Leave-one-out**, a digit, before and after, the median of three runs taken in turn (`time 7`, load 8 to 36), with the lowest and highest run. The 70x72 has 2,520 digits and 16,800 conflicting marks; the one of the ticket (2,450 digits and 11,225 marks, 1,594 ms) was not kept, so this board stands in for it:
 
-Before, all nine took far longer than all but any one script. That was not looked into; after, no script left out makes a difference larger than the noise.
+| Scripts | 48x48 before | 48x48 after | 70x72 before | 70x72 after |
+| --- | --- | --- | --- | --- |
+| all nine | 649 (546 to 816) | 221 (184 to 370) | 1,849 (1,644 to 1,920) | 551 (505 to 717) |
+| all but UI Tweaks | 446 (391 to 467) | 193 (169 to 194) | 995 (963 to 1,014) | 415 (412 to 536) |
+| all but Dark Page | 738 (705 to 973) | 305 (241 to 309) | 1,899 (1,885 to 2,095) | 640 (568 to 688) |
+| all but Adjustable Grid Labels | 749 (599 to 964) | 299 (249 to 350) | 1,655 (1,456 to 1,964) | 580 (522 to 612) |
+| all but Auto Color Cells | 330 (247 to 366) | 267 (204 to 295) | 759 (734 to 800) | 624 (551 to 671) |
+| only Large Puzzle Tools (its code is the same in both) | 167 (143 to 170) | 154 (145 to 200) | 442 (412 to 513) | 440 (414 to 468) |
+
+Before, leaving out Auto Color Cells or UI Tweaks took off far more than the noise. After, only leaving out UI Tweaks gives a lower median on both boards, and its runs overlap those of all nine. Leaving out Dark Page or Adjustable Grid Labels made no difference larger than the noise, before or after.
 
 **What takes the rest** (a CPU profile of a digit on the 48x48 with all nine, one run): UI Tweaks' observer 61 ms, of which `haloPlanOf` 32 for the two records a mark, and `drawHaloCopies` 28, nearly all of it the first question about the layout after the entry, which makes the browser work it out. Auto Color Cells' own code is 2 ms.
 Fewer records would need SudokuPad to leave the class on a mark that keeps it.
