@@ -99,7 +99,7 @@ test('node sync-slides.js leaves a site in sync as it is', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sync-slides-cli-'))
   const copy = file => fs.cpSync(path.join(root, file), path.join(dir, file), { recursive: true })
   try {
-    for (const file of ['sync-slides.js', 'site-pages.js', 'site']) copy(file)
+    for (const file of ['sync-slides.js', 'site-pages.js', 'site', 'lib']) copy(file)
     const read = name => fs.readFileSync(path.join(dir, 'site', name), 'utf8')
     const pages = fs.readdirSync(path.join(dir, 'site')).filter(f => f.endsWith('.html'))
     const before = pages.map(read)
