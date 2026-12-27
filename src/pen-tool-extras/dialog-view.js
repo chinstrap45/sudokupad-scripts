@@ -1,3 +1,4 @@
+import { hiddenRowClass, hiddenRowRule } from '../../lib/dialog-rows.js'
 import { colorBlockCss, presetChoices, renderColorBlock } from '../../lib/color-block.js'
 import { paletteNoteHtml } from '../../lib/palette.js'
 import { PRESETS_LEFT_OUT, missingColorsText } from '../../lib/pen-presets.js'
@@ -57,7 +58,7 @@ const missingNote = (missing, fromPreset) => missing.length ? `<div class="${NOT
 const EDITOR = `#${DIALOG_ID}`
 
 // A row under a box is hidden while the box is unticked: the dialog's code sets its class (a rule on `:has()` of the box would restyle far more than the dialog, once it has been open).
-const ROW_HIDDEN = `${CLASS_PREFIX}row-hidden`
+const ROW_HIDDEN = hiddenRowClass(CLASS_PREFIX)
 
 /**
  * @param {Record<string, any>} state
@@ -80,7 +81,7 @@ export function syncHiddenRows (box, draft) {
 export const DIALOG_CSS = [
   // The first column is as wide as the marks table; the pen colors fill it and never set it.
   twoColumnCss({ editor: EDITOR, prefix: CLASS_PREFIX, columns: 'max-content 1fr' }),
-  `${EDITOR} .${ROW_HIDDEN} { visibility: hidden; }`,
+  hiddenRowRule(EDITOR, CLASS_PREFIX),
   `${EDITOR} .${NOTE} { margin: 6px 0; max-width: 20em; }`,
   // In the first column the note wraps to the column set by the marks table; it never sets it.
   `${EDITOR} .${CELL} .${NOTE} { width: 0; min-width: 100%; max-width: none; }`,

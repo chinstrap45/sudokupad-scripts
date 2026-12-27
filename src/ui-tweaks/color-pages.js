@@ -102,7 +102,6 @@ export const samePalette = (a, b) => JSON.stringify(a.pages) === JSON.stringify(
   Object.keys(a.colors).length === Object.keys(b.colors).length &&
   Object.entries(a.colors).every(([key, color]) => b.colors[key] === color)
 
-// Where SudokuPad saves its palette.
 export const PALETTE_KEY = 'ToolColor_palette'
 /**
  * The palette in `stored`, SudokuPad's saved value; null when none is saved, since SudokuPad saves its default only once a color changes, or it cannot be read as one.
@@ -162,7 +161,6 @@ export function withCopiedPages (palette, pages) {
 }
 
 /**
- * What a Paste says after it about the pages it could not add, or nothing.
  * @param {{ colors: Record<string, string>, pages: string[][] } | undefined} palette the palette after the paste
  * @param {CopiedPage[]} [pages]
  */

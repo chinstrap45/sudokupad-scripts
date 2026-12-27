@@ -3219,6 +3219,10 @@ ${stack}`;
     return layerIn(MARKS_LAYER_ID, false);
   }
 
+  // lib/dialog-rows.js
+  var hiddenRowClass = (prefix) => `${prefix}row-hidden`;
+  var hiddenRowRule = (editor, prefix) => `${editor} .${hiddenRowClass(prefix)} { visibility: hidden; }`;
+
   // lib/two-column.js
   var GRID_LINE_COLOR = "#ddd";
   var COLUMN_GAP_PX = 24;
@@ -3280,7 +3284,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
   var CELL = `${CLASS_PREFIX}cell`;
   var missingNote = (missing, fromPreset) => missing.length ? `<div class="${NOTE}">${missingColorsText(missing, fromPreset)}</div>` : "";
   var EDITOR = `#${DIALOG_ID}`;
-  var ROW_HIDDEN = `${CLASS_PREFIX}row-hidden`;
+  var ROW_HIDDEN = hiddenRowClass(CLASS_PREFIX);
   var boxTicked = (state, path) => Boolean(path.split(".").reduce((at, key) => at?.[key], state));
   var ROWS_UNDER_A_BOX = SETTING_NAMES.filter((name) => SETTINGS[name].dialog.under);
   function syncHiddenRows(box, draft) {
@@ -3291,7 +3295,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
   var DIALOG_CSS = [
     // The first column is as wide as the marks table; the pen colors fill it and never set it.
     twoColumnCss({ editor: EDITOR, prefix: CLASS_PREFIX, columns: "max-content 1fr" }),
-    `${EDITOR} .${ROW_HIDDEN} { visibility: hidden; }`,
+    hiddenRowRule(EDITOR, CLASS_PREFIX),
     `${EDITOR} .${NOTE} { margin: 6px 0; max-width: 20em; }`,
     // In the first column the note wraps to the column set by the marks table; it never sets it.
     `${EDITOR} .${CELL} .${NOTE} { width: 0; min-width: 100%; max-width: none; }`,

@@ -1,7 +1,7 @@
 // Copy and Paste of the Megapack's dialog (#2131): one line of text with the switches and every setting the scripts' own Copy buttons carry, to move a Megapack to another browser.
 // The text is the scripts' own copies side by side, since each script's keys start with its own name, plus `megapack_switches`; each value goes through that script's reader.
 import { isPlainObject } from '../../lib/basics.js'
-import { pasteReport, snapshotStore } from '../../lib/settings-dialog.js'
+import { pasteReport, snapshotStore, undoAll } from '../../lib/settings-dialog.js'
 import { saveRow } from '../../lib/settings-table.js'
 import { saveEnveloped } from '../../lib/store.js'
 import { SETTING_ROWS as GRID_LABEL_ROWS, READERS as GRID_LABEL_READERS, upgradedSides, copiedSettings as copiedGridLabels } from '../adjustable-grid-labels/saved.js'
@@ -32,11 +32,13 @@ function savedProfilesKeepingMode (store, state) {
   if (!savedMode(store.getData(MODE_KEY))) store.setData(MODE_KEY, mode)
 }
 
+// Undefined on a SudokuPad with no color tool and no saved palette: the pages are then left out, and the message says so, as in UI Tweaks' own Paste.
 /** @param {Store} store */
-const paletteOf = (store) => savedPalette(store.getData(PALETTE_KEY)) ?? Framework.app.tools.colour.palette
+const paletteOf = (store) => savedPalette(store.getData(PALETTE_KEY)) ?? Framework.app?.tools?.colour?.palette
 /** @param {Store} store @param {Record<string, string>[]} pages */
 function addColorPages (store, pages) {
   const palette = paletteOf(store)
+  if (!palette) return
   const next = withCopiedPages(palette, pages)
   if (next !== palette) store.setData(PALETTE_KEY, next)
 }
@@ -105,21 +107,6 @@ export function pasteMessage (values, skipped, from) {
   if (!switches && scripts === 0) return skipped ? `Pasted nothing; ${skip}.` : 'Nothing to paste: the text is not Megapack settings.'
   const set = [switches ? 'the switches' : '', scripts ? `the settings of ${scripts} script${scripts === 1 ? '' : 's'}` : ''].filter(Boolean).join(' and ')
   return `Pasted ${set}${skip ? `; ${skip}` : ''}. Reload the page for them to take effect.`
-}
-
-// Every undo runs even when one throws, and the first throw goes on.
-/** @param {(() => void)[]} undos */
-export const undoAll = (undos) => () => {
-  /** @type {unknown[]} */
-  const failures = []
-  for (const undo of undos) {
-    try {
-      undo()
-    } catch (error) {
-      failures.push(error)
-    }
-  }
-  if (failures.length > 0) throw failures[0]
 }
 
 /**

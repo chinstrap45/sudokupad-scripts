@@ -713,6 +713,17 @@ ${stack}`;
     field.removeAttribute("aria-invalid");
     field.removeAttribute("aria-describedby");
   }
+  var undoAll = (undos) => () => {
+    const failures = [];
+    for (const undo of undos) {
+      try {
+        undo();
+      } catch (error) {
+        failures.push(error);
+      }
+    }
+    if (failures.length > 0) throw failures[0];
+  };
   function snapshotStore(store, keys, holdMirror = () => () => {
   }) {
     const before = keys.map((key) => [key, store.getData(key)]);
@@ -1580,7 +1591,7 @@ ${stack}`;
   function copiedSettings(store) {
     const palette = savedPalette(store.getData(PALETTE_KEY));
     const pages = palette ? copiedPages(palette) : [];
-    return JSON.stringify({ ...JSON.parse(optionsTable.copied(store)), ...pages.length > 0 && { [COLOR_PAGES_KEY]: pages } });
+    return JSON.stringify({ ...copiedTable(OPTION_ROWS, store), ...pages.length > 0 && { [COLOR_PAGES_KEY]: pages } });
   }
 
   // src/ui-tweaks/letter-keys.js
@@ -2271,6 +2282,8 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS}`, halo, options[HALO_STRENGTH])}${haloW
   var small = (hint) => hint ? `<small>${hint}</small>` : "";
   var switchRow = (prefix, { id, label, hint }) => `<label class="${prefix}option"><input type="checkbox" class="${SWITCH_CLASS}" data-option="${id}"><span>${label}${small(hint)}</span></label>`;
   var rangeRow = (prefix, { name, label, hint, range: { min, max, step } }) => `<div class="${prefix}option"><label class="${prefix}choice"><span>${label}</span><input type="range" class="${prefix}range" data-option="${name}" min="${min}" max="${max}" step="${step}"><output data-readout="${name}"></output></label>${small(hint)}</div>`;
+  var hiddenRowClass = (prefix) => `${prefix}row-hidden`;
+  var hiddenRowRule = (editor, prefix) => `${editor} .${hiddenRowClass(prefix)} { visibility: hidden; }`;
   var rowRules = (editor, prefix) => [
     `${editor} .${prefix}option { margin: 6px 0; }`,
     `${editor} .${prefix}choice { display: grid; grid-template-columns: 10em 1fr 4em; align-items: center; gap: 12px; }`,
@@ -2316,12 +2329,12 @@ ${editor} .${prefix}divider { margin-left: 0; }
   var DIALOG_ID = `${CLASS_PREFIX}dialog`;
   var DIALOG_STYLE_ID = `${DIALOG_ID}-style`;
   var COLUMNS = "minmax(0, 400px) minmax(0, 450px)";
-  var ROW_HIDDEN = `${CLASS_PREFIX}row-hidden`;
+  var ROW_HIDDEN = hiddenRowClass(CLASS_PREFIX);
   var DIALOG_CSS = [
     twoColumnCss({ editor: `#${DIALOG_ID}`, prefix: CLASS_PREFIX, columns: COLUMNS, width: "max-content" }),
     `#${DIALOG_ID} input[data-option]:disabled { opacity: 0.5; cursor: default; }`,
     ...rowRules(`#${DIALOG_ID}`, CLASS_PREFIX),
-    `#${DIALOG_ID} .${ROW_HIDDEN} { visibility: hidden; }`,
+    hiddenRowRule(`#${DIALOG_ID}`, CLASS_PREFIX),
     `#${DIALOG_ID} .${CLASS_PREFIX}sample-holder { margin: 6px 0 10px; }`,
     `#${DIALOG_ID} [data-color-page] { font: inherit; min-height: ${MIN_TARGET_PX}px; margin: 4px 8px 4px 0; padding: 4px 12px; }`,
     `#${DIALOG_ID} [data-color-page]:disabled { opacity: 0.5; }`,
@@ -2463,26 +2476,12 @@ ${editor} .${prefix}divider { margin-left: 0; }
           copied: () => saved.runInDialog(() => copiedSettings(savedOptionsStore)),
           readers: READERS,
           report: (values, skipped, from) => pasteReport(Object.keys(values).length, skipped, from) + leftOutNote(storedPalette(), values[COLOR_PAGES_KEY]),
-          snapshot: () => {
-            const undoOptions = snapshot();
-            const undoPalette = snapshotPalette();
-            return () => {
-              try {
-                undoOptions();
-              } finally {
-                undoPalette();
-              }
-            };
-          },
+          snapshot: () => undoAll([snapshot(), snapshotPalette()]),
           apply: (values) => {
             const copied = values[COLOR_PAGES_KEY];
             if (copied && !colorPages.off) savePalette([(palette) => withCopiedPages(palette, copied)]);
             paste(values);
-            if (copied) {
-              pages = null;
-              pageSteps = [];
-              showPageButtons();
-            }
+            if (copied) redraftAdds();
             drawSample();
           }
         },
@@ -2508,6 +2507,18 @@ ${editor} .${prefix}divider { margin-left: 0; }
           body.querySelector(`output[data-readout="${name}"]`).textContent = sizeText(name, draft[name]);
           if (name === MARK_HALO) field(HALO_STRENGTH).closest(`.${CLASS_PREFIX}option`).classList.toggle(ROW_HIDDEN, draft[MARK_HALO] === 0);
         } else field(name).checked = draft[name];
+      };
+      const redraftAdds = () => {
+        const adds = pageSteps.filter((step) => step === addColorPage);
+        pages = null;
+        pageSteps = [];
+        colorPages.run(() => adds.forEach((add) => {
+          const more = add(draftPalette());
+          if (!more) return;
+          pages = more;
+          pageSteps.push(add);
+        }));
+        showPageButtons();
       };
       const restoreDefaults = () => {
         restore();

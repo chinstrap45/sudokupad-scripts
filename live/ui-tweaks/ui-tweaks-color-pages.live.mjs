@@ -196,7 +196,7 @@ describe('UI Tweaks: Copy settings and Paste settings carry the added color page
     assert.equal((await palette()).pages.length, 4)
   })
 
-  it('text copied before this change pastes, touches no page and keeps an unsaved Add', async () => {
+  it('a copy with no color pages in it, as an older version makes, touches no page and keeps an unsaved Add', async () => {
     const { UiTweaks_colorPages: pages, ...older } = JSON.parse(copied)
     assert.equal(pages.length, 1)
     await openDialog(p)
@@ -207,11 +207,15 @@ describe('UI Tweaks: Copy settings and Paste settings carry the added color page
     assert.equal(await pageCount(p), 5)
   })
 
-  it('a page with no room is named in the message', async () => {
+  it('a copy with a page keeps an unsaved Add too', async () => {
     await openDialog(p)
     await add(p).click()
+    await paste(p, copied)
     await closeDialogWith(p, 'Save', DIALOG)
     assert.equal(await pageCount(p), 6)
+  })
+
+  it('a page with no room is named in the message', async () => {
     await recolor('u3', 'rgb(1, 2, 3)')
     await openDialog(p)
     assert.equal(await paste(p, copied), 'Pasted 13 settings. 1 color page could not be added.')
@@ -239,6 +243,27 @@ describe('UI Tweaks: Copy settings and Paste settings carry the added color page
   })
 
   it('no page error', () => assert.deepEqual(errors, []))
+})
+
+describe('UI Tweaks: a Paste with color pages on a SudokuPad whose color tool has no setPalette', { concurrency: false }, () => {
+  const browser = useBrowser()
+  let context, p
+
+  before(async () => {
+    ;({ context, p } = await openWith(browser(), [], { contextOptions: { permissions: ['clipboard-read', 'clipboard-write'] }, expectedSkips: [/^ui-tweaks: extra color pages skipped/] }))
+    await p.evaluate(() => { Framework.app.tools.colour.setPalette = undefined })
+    await addScripts(p, [SCRIPT_FILE])
+  })
+  after(async () => { await context.close() })
+  closeDialogsAFailedCaseOpens(() => p)
+
+  it('sets the options and says the page could not be added', async () => {
+    await openDialog(p)
+    assert.equal(await paste(p, JSON.stringify({ UiTweaks_hideSelect: true, UiTweaks_colorPages: [{ u0: 'transparent', u1: 'rgb(1, 2, 3)' }] })), 'Pasted 2 settings. 1 color page could not be added.')
+    assert.equal(await savedValue(p, 'UiTweaks_hideSelect'), true)
+    assert.equal(await savedValue(p, 'ToolColor_palette'), null)
+    await closeDialogWith(p, 'Cancel', DIALOG)
+  })
 })
 
 describe('a palette saved with extra keys before the script ran', () => {

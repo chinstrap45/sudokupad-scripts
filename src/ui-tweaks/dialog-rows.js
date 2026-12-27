@@ -1,6 +1,6 @@
 import { MIN_TARGET_PX } from '../../lib/basics.js'
 import { hostWithDialog } from '../../lib/sudokupad.js'
-import { switchRow, rangeRow, rowRules } from '../../lib/dialog-rows.js'
+import { hiddenRowClass, hiddenRowRule, switchRow, rangeRow, rowRules } from '../../lib/dialog-rows.js'
 import { twoColumnCss, twoColumnHtml } from '../../lib/two-column.js'
 import { CLASS_PREFIX } from './names.js'
 import { SIZE_RANGES, MARK_HALO, MARK_HALO_LABEL, HALO_STRENGTH, HALO_STRENGTH_LABEL, DIGIT_SIZE, CENTER_MARK_SIZE, CORNER_MARK_SIZE, MARK_WEIGHT, MARK_WEIGHT_LABEL, OPTIONS } from './options.js'
@@ -9,12 +9,12 @@ export const DIALOG_ID = `${CLASS_PREFIX}dialog`
 export const DIALOG_STYLE_ID = `${DIALOG_ID}-style`
 // Room for a switch's line and for a slider row. The tracks give way in a window too narrow for both.
 const COLUMNS = 'minmax(0, 400px) minmax(0, 450px)'
-export const ROW_HIDDEN = `${CLASS_PREFIX}row-hidden`
+export const ROW_HIDDEN = hiddenRowClass(CLASS_PREFIX)
 export const DIALOG_CSS = [
   twoColumnCss({ editor: `#${DIALOG_ID}`, prefix: CLASS_PREFIX, columns: COLUMNS, width: 'max-content' }),
   `#${DIALOG_ID} input[data-option]:disabled { opacity: 0.5; cursor: default; }`,
   ...rowRules(`#${DIALOG_ID}`, CLASS_PREFIX),
-  `#${DIALOG_ID} .${ROW_HIDDEN} { visibility: hidden; }`,
+  hiddenRowRule(`#${DIALOG_ID}`, CLASS_PREFIX),
   `#${DIALOG_ID} .${CLASS_PREFIX}sample-holder { margin: 6px 0 10px; }`,
   `#${DIALOG_ID} [data-color-page] { font: inherit; min-height: ${MIN_TARGET_PX}px; margin: 4px 8px 4px 0; padding: 4px 12px; }`,
   `#${DIALOG_ID} [data-color-page]:disabled { opacity: 0.5; }`,

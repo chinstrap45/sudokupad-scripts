@@ -2,7 +2,7 @@
 import { hasChord, writeStyle } from '../../lib/basics.js'
 import { BOARD_SELECTOR } from '../../lib/sudokupad.js'
 import { offerWelcomeBar } from '../../lib/welcome-bar.js'
-import { writeOrRestore, addSettingsEntry, pasteReport, showSettingsDialog, snapshotStore } from '../../lib/settings-dialog.js'
+import { writeOrRestore, addSettingsEntry, pasteReport, showSettingsDialog, snapshotStore, undoAll } from '../../lib/settings-dialog.js'
 import { rowIsCapped } from '../../lib/bottom-row.js'
 import { settingsDraft } from '../../lib/settings-draft.js'
 import { SCRIPT_ID, SCRIPT_NAME, CLASS_PREFIX, STYLE_ID } from './names.js'
@@ -99,7 +99,6 @@ export function runPage (guard, { version: scriptVersion }) {
   const currentPalette = () => colorPages.run(() => Framework.app.tools.colour.palette)
 
   // The palette another tab may have saved since this one read it: the dialog's adds and removes are made on this, not on the tab's copy.
-  // With none saved it is the tab's own.
   const storedPalette = () => savedPalette(Framework.getData(PALETTE_KEY)) ?? currentPalette()
 
   // A Save action: a throw goes to the dialog, which says so and puts the options back, and the tool gets its earlier palette again.
@@ -190,21 +189,13 @@ export function runPage (guard, { version: scriptVersion }) {
         copied: () => saved.runInDialog(() => copiedSettings(savedOptionsStore)),
         readers: READERS,
         report: (values, skipped, from) => pasteReport(Object.keys(values).length, skipped, from) + leftOutNote(storedPalette(), values[COLOR_PAGES_KEY]),
-        snapshot: () => {
-          const undoOptions = snapshot()
-          const undoPalette = snapshotPalette()
-          return () => { try { undoOptions() } finally { undoPalette() } }
-        },
+        snapshot: () => undoAll([snapshot(), snapshotPalette()]),
         apply: (values) => {
           const copied = values[COLOR_PAGES_KEY]
           // First, since the options' paste fills the draft, which a failure after it would leave filled. With the pages' feature off the rest still goes in.
           if (copied && !colorPages.off) savePalette([(palette) => withCopiedPages(palette, copied)])
           paste(values)
-          if (copied) {
-            pages = null
-            pageSteps = []
-            showPageButtons()
-          }
+          if (copied) redraftAdds()
           drawSample()
         }
       },
@@ -227,9 +218,21 @@ export function runPage (guard, { version: scriptVersion }) {
       if (SIZE_NAMES.includes(name)) {
         field(name).value = String(draft[name])
         body.querySelector(`output[data-readout="${name}"]`).textContent = sizeText(name, draft[name])
-        // As Pen Tool Extras hides a row its box leaves with no effect: the rows below keep their place under a dragged Halo size.
         if (name === MARK_HALO) field(HALO_STRENGTH).closest(`.${CLASS_PREFIX}option`).classList.toggle(ROW_HIDDEN, draft[MARK_HALO] === 0)
       } else field(name).checked = draft[name]
+    }
+    // After a paste of pages an unsaved Remove or Restore defaults would take them out again, so only the unsaved Adds that still have room stay in the draft.
+    const redraftAdds = () => {
+      const adds = pageSteps.filter((step) => step === addColorPage)
+      pages = null
+      pageSteps = []
+      colorPages.run(() => adds.forEach((add) => {
+        const more = add(draftPalette())
+        if (!more) return
+        pages = more
+        pageSteps.push(add)
+      }))
+      showPageButtons()
     }
     const restoreDefaults = () => {
       // A disabled switch keeps its saved value: the player cannot see or undo a change to it.

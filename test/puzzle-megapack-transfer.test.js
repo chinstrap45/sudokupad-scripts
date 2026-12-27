@@ -5,7 +5,7 @@ const assert = require('node:assert/strict')
 
 const { PARTS } = require('../src/puzzle-megapack/sites.js')
 const { allSwitchState, partsAfterPaste, SWITCHES_KEY } = require('../src/puzzle-megapack/switches.js')
-const { SCRIPTS, SWITCHES_COPY_KEY, copiedText, copyPasteOf, undoAll, megapackReaders, pasteMessage, readSwitches, scriptsIn, upgradedCopy, writeSettings } = require('../src/puzzle-megapack/transfer.js')
+const { SCRIPTS, SWITCHES_COPY_KEY, copiedText, copyPasteOf, megapackReaders, pasteMessage, readSwitches, scriptsIn, upgradedCopy, writeSettings } = require('../src/puzzle-megapack/transfer.js')
 const { pastedSettings, wireActs } = require('../lib/settings-dialog.js')
 const { addColorPage } = require('../src/ui-tweaks/color-pages.js')
 const { CHOSEN_KEY } = require('../src/puzzle-megapack/first-run.js')
@@ -216,6 +216,16 @@ test('a paste that fails after Auto Color Cells\' profiles went in puts back the
   assert.equal(page.getData('ColorByDigit_profiles'), null)
 })
 
+test('on a SudokuPad with no color tool and no saved palette, a Paste leaves the color pages out, says so and saves the rest', async (t) => {
+  Object.assign(globalThis, { Framework: { app: { tools: {} } } })
+  t.after(() => { delete (/** @type {any} */ (globalThis)).Framework })
+  const pages = parsed(copiedText(memoryStore({ ToolColor_palette: WITH_PAGE }), IDS, null)).UiTweaks_colorPages
+  const page = memoryStore()
+  const status = await pressPaste(JSON.stringify({ UiTweaks_colorPages: pages, UiTweaks_digitSize: 120 }), { gm: new Map(), page, shown: [] })
+  assert.equal(status.textContent, 'Pasted the settings of 1 script. Reload the page for them to take effect. 1 color page could not be added.')
+  assert.deepEqual([...page.held], [['UiTweaks_digitSize', 120]])
+})
+
 test('a Paste says how many color pages had no room, and one that fails puts the palette back', async () => {
   const full = addColorPage(addColorPage(WITH_PAGE))
   const recolored = { ...full, colors: { ...full.colors, u1: 'rgb(1, 2, 3)' } }
@@ -236,11 +246,4 @@ test('a Paste says how many color pages had no room, and one that fails puts the
   assert.match(failed.textContent, /^Could not paste: refused/)
   assert.deepEqual(wrote, ['UiTweaks_digitSize', 'ToolColor_palette', 'ToolColor_palette'])
   assert.deepEqual([page.getData('ToolColor_palette'), page.getData('UiTweaks_digitSize')], [STOCK_PALETTE, null])
-})
-
-test('every undo runs when one fails, and the first failure is the one thrown', () => {
-  const ran = []
-  const undo = undoAll([() => { ran.push(1); throw new Error('first') }, () => { ran.push(2); throw new Error('second') }, () => ran.push(3)])
-  assert.throws(undo, /first/)
-  assert.deepEqual(ran, [1, 2, 3])
 })

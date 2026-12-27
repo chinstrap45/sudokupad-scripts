@@ -693,6 +693,17 @@ ${stack}`;
     field.removeAttribute("aria-invalid");
     field.removeAttribute("aria-describedby");
   }
+  var undoAll = (undos) => () => {
+    const failures = [];
+    for (const undo of undos) {
+      try {
+        undo();
+      } catch (error) {
+        failures.push(error);
+      }
+    }
+    if (failures.length > 0) throw failures[0];
+  };
   function snapshotStore(store2, keys, holdMirror = () => () => {
   }) {
     const before = keys.map((key) => [key, store2.getData(key)]);
@@ -6273,6 +6284,8 @@ ${stack}`;
   var switchRow = (prefix, { id, label, hint: hint2 }) => `<label class="${prefix}option"><input type="checkbox" class="${SWITCH_CLASS}" data-option="${id}"><span>${label}${small(hint2)}</span></label>`;
   var rangeRow = (prefix, { name, label, hint: hint2, range: { min, max, step } }) => `<div class="${prefix}option"><label class="${prefix}choice"><span>${label}</span><input type="range" class="${prefix}range" data-option="${name}" min="${min}" max="${max}" step="${step}"><output data-readout="${name}"></output></label>${small(hint2)}</div>`;
   var choiceRow = (prefix, name, label, choices) => `<div class="${prefix}option"><label class="${prefix}choice"><span>${label}</span><select data-option="${name}">${choices.map(([value, text]) => `<option value="${value}">${text}</option>`).join("")}</select><span></span></label></div>`;
+  var hiddenRowClass = (prefix) => `${prefix}row-hidden`;
+  var hiddenRowRule = (editor, prefix) => `${editor} .${hiddenRowClass(prefix)} { visibility: hidden; }`;
   var rowRules = (editor, prefix) => [
     `${editor} .${prefix}option { margin: 6px 0; }`,
     `${editor} .${prefix}choice { display: grid; grid-template-columns: 10em 1fr 4em; align-items: center; gap: 12px; }`,
@@ -9985,7 +9998,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
   var CELL = `${CLASS_PREFIX6}cell`;
   var missingNote = (missing, fromPreset) => missing.length ? `<div class="${NOTE}">${missingColorsText(missing, fromPreset)}</div>` : "";
   var EDITOR2 = `#${DIALOG_ID5}`;
-  var ROW_HIDDEN = `${CLASS_PREFIX6}row-hidden`;
+  var ROW_HIDDEN = hiddenRowClass(CLASS_PREFIX6);
   var boxTicked = (state, path) => Boolean(path.split(".").reduce((at, key) => at?.[key], state));
   var ROWS_UNDER_A_BOX = SETTING_NAMES.filter((name) => SETTINGS[name].dialog.under);
   function syncHiddenRows(box, draft) {
@@ -9996,7 +10009,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
   var DIALOG_CSS4 = [
     // The first column is as wide as the marks table; the pen colors fill it and never set it.
     twoColumnCss({ editor: EDITOR2, prefix: CLASS_PREFIX6, columns: "max-content 1fr" }),
-    `${EDITOR2} .${ROW_HIDDEN} { visibility: hidden; }`,
+    hiddenRowRule(EDITOR2, CLASS_PREFIX6),
     `${EDITOR2} .${NOTE} { margin: 6px 0; max-width: 20em; }`,
     // In the first column the note wraps to the column set by the marks table; it never sets it.
     `${EDITOR2} .${CELL} .${NOTE} { width: 0; min-width: 100%; max-width: none; }`,
@@ -15223,7 +15236,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
   function copiedSettings8(store2) {
     const palette = savedPalette(store2.getData(PALETTE_KEY));
     const pages = palette ? copiedPages(palette) : [];
-    return JSON.stringify({ ...JSON.parse(optionsTable2.copied(store2)), ...pages.length > 0 && { [COLOR_PAGES_KEY]: pages } });
+    return JSON.stringify({ ...copiedTable(OPTION_ROWS2, store2), ...pages.length > 0 && { [COLOR_PAGES_KEY]: pages } });
   }
 
   // src/ui-tweaks/letter-keys.js
@@ -15867,12 +15880,12 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS2}`, halo, options[HALO_STRENGTH])}${halo
   var DIALOG_ID6 = `${CLASS_PREFIX8}dialog`;
   var DIALOG_STYLE_ID6 = `${DIALOG_ID6}-style`;
   var COLUMNS = "minmax(0, 400px) minmax(0, 450px)";
-  var ROW_HIDDEN2 = `${CLASS_PREFIX8}row-hidden`;
+  var ROW_HIDDEN2 = hiddenRowClass(CLASS_PREFIX8);
   var DIALOG_CSS5 = [
     twoColumnCss({ editor: `#${DIALOG_ID6}`, prefix: CLASS_PREFIX8, columns: COLUMNS, width: "max-content" }),
     `#${DIALOG_ID6} input[data-option]:disabled { opacity: 0.5; cursor: default; }`,
     ...rowRules(`#${DIALOG_ID6}`, CLASS_PREFIX8),
-    `#${DIALOG_ID6} .${ROW_HIDDEN2} { visibility: hidden; }`,
+    hiddenRowRule(`#${DIALOG_ID6}`, CLASS_PREFIX8),
     `#${DIALOG_ID6} .${CLASS_PREFIX8}sample-holder { margin: 6px 0 10px; }`,
     `#${DIALOG_ID6} [data-color-page] { font: inherit; min-height: ${MIN_TARGET_PX}px; margin: 4px 8px 4px 0; padding: 4px 12px; }`,
     `#${DIALOG_ID6} [data-color-page]:disabled { opacity: 0.5; }`,
@@ -16014,26 +16027,12 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS2}`, halo, options[HALO_STRENGTH])}${halo
           copied: () => saved.runInDialog(() => copiedSettings8(savedOptionsStore)),
           readers: READERS8,
           report: (values, skipped, from) => pasteReport(Object.keys(values).length, skipped, from) + leftOutNote(storedPalette(), values[COLOR_PAGES_KEY]),
-          snapshot: () => {
-            const undoOptions = snapshot();
-            const undoPalette = snapshotPalette();
-            return () => {
-              try {
-                undoOptions();
-              } finally {
-                undoPalette();
-              }
-            };
-          },
+          snapshot: () => undoAll([snapshot(), snapshotPalette()]),
           apply: (values) => {
             const copied = values[COLOR_PAGES_KEY];
             if (copied && !colorPages.off) savePalette([(palette) => withCopiedPages(palette, copied)]);
             paste(values);
-            if (copied) {
-              pages = null;
-              pageSteps = [];
-              showPageButtons();
-            }
+            if (copied) redraftAdds();
             drawSample();
           }
         },
@@ -16059,6 +16058,18 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS2}`, halo, options[HALO_STRENGTH])}${halo
           body.querySelector(`output[data-readout="${name}"]`).textContent = sizeText2(name, draft[name]);
           if (name === MARK_HALO) field(HALO_STRENGTH).closest(`.${CLASS_PREFIX8}option`).classList.toggle(ROW_HIDDEN2, draft[MARK_HALO] === 0);
         } else field(name).checked = draft[name];
+      };
+      const redraftAdds = () => {
+        const adds = pageSteps.filter((step) => step === addColorPage);
+        pages = null;
+        pageSteps = [];
+        colorPages.run(() => adds.forEach((add) => {
+          const more = add(draftPalette());
+          if (!more) return;
+          pages = more;
+          pageSteps.push(add);
+        }));
+        showPageButtons();
       };
       const restoreDefaults = () => {
         restore();
@@ -16302,9 +16313,10 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS2}`, halo, options[HALO_STRENGTH])}${halo
     saveEnveloped(store2, PROFILES_KEY, state);
     if (!savedMode(store2.getData(MODE_KEY))) store2.setData(MODE_KEY, mode);
   }
-  var paletteOf = (store2) => savedPalette(store2.getData(PALETTE_KEY)) ?? Framework.app.tools.colour.palette;
+  var paletteOf = (store2) => savedPalette(store2.getData(PALETTE_KEY)) ?? Framework.app?.tools?.colour?.palette;
   function addColorPages(store2, pages) {
     const palette = paletteOf(store2);
+    if (!palette) return;
     const next = withCopiedPages(palette, pages);
     if (next !== palette) store2.setData(PALETTE_KEY, next);
   }
@@ -16352,17 +16364,6 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS2}`, halo, options[HALO_STRENGTH])}${halo
     const set = [switches ? "the switches" : "", scripts ? `the settings of ${scripts} script${scripts === 1 ? "" : "s"}` : ""].filter(Boolean).join(" and ");
     return `Pasted ${set}${skip ? `; ${skip}` : ""}. Reload the page for them to take effect.`;
   }
-  var undoAll = (undos) => () => {
-    const failures = [];
-    for (const undo of undos) {
-      try {
-        undo();
-      } catch (error) {
-        failures.push(error);
-      }
-    }
-    if (failures.length > 0) throw failures[0];
-  };
   function copyPasteOf({ ids, pageStore, feature }, show) {
     const readers = megapackReaders(ids);
     const keys = [...Object.keys(readers).filter((key) => key !== SWITCHES_COPY_KEY), ...SCRIPTS.flatMap(({ alsoWrites = [] }) => alsoWrites)];
