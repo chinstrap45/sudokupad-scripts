@@ -1,12 +1,12 @@
 import { isRefusedWrite } from '../../lib/sudokupad.js'
 import { isPlainObject } from '../../lib/basics.js'
 import { isKeptSlot, STORE_VERSION } from '../../lib/store.js'
-import { LIMIT_BYTES, WARN_BYTES } from './budget.js'
-import { hasNoMoves, holdsMoves, isCopied, isProgress, movesMark, nextCopy, ownerProgressKey, progressKey, puzzleIdOf, puzzleSavedKeys, savedTime, shortidOf } from './copies.js'
+import { WARN_BYTES } from './budget.js'
+import { hasNoMoves, isCopied, isProgress, movesMark, nextCopy, ownerProgressKey, progressKey, puzzleIdOf, puzzleSavedKeys, savedTime, shortidOf } from './copies.js'
 import { compactRecord, mergePuzzle } from './file.js'
 import { gmStore } from './gm-store.js'
 import { readDifficulty } from './puzzle-list.js'
-/** @import { Copy, Saved } from './copies.js' */
+/** @import { Copy } from './copies.js' */
 /** @import { PuzzleEntry } from './file.js' */
 /** @import { Taken } from './gm-store.js' */
 /** @import { Difficulty, PuzzleRecord, Row } from './puzzle-list.js' */
@@ -147,7 +147,7 @@ export function loadPuzzles (puzzles) {
     loaded++
   }
   // A copy loaded over SudokuPad's newer save is made from that save again now: a running copier, in this tab or another, has seen its text and would pass it by (#2155).
-  copier(new Set())()
+  copier()()
   return { loaded, total: puzzles.length }
 }
 
@@ -158,7 +158,7 @@ function writesFor (id, held, merged) {
   /** @type {[string, unknown, unknown][]} */
   const wanted = [[progressName, merged.progress, held?.progress], [notesName, merged.notes, held?.notes], [changesName, merged.changes, held?.changes]]
   const shortid = shortidOf(merged.progress.text)
-  // A copy that came from the file waits for an answer at the restore bar, until then the copier leaves it be.
+  // A copy that came from the file waits for an answer at the restore dialog, until then the copier leaves it be.
   // Loading asks for the progress again, so a copy dismissed before is offered again (#1949). None is offered over a save of SudokuPad's as new, unless that one holds no move (#2155).
   const saved = savedTimeOf(progressName)
   const newer = saved === null || merged.progress.time > saved || hasNoMoves(/** @type {string} */ (savedText(progressName)))
@@ -173,24 +173,21 @@ export const savedText = (key) => window.localStorage.getItem(key)
 /** @param {string} key */
 const savedTimeOf = (key) => { const text = savedText(key); return text === null ? null : savedTime(text) }
 
-// A function that copies every saved value that has changed since its last run, leaving out the keys in `held`.
-/** @param {Set<string>} held */
-export function copier (held) {
+// True while a puzzle's copy is offered for restore and not answered: until then nothing copies over it.
+/** @param {string} puzzleId */
+export function awaitsAnswer (puzzleId) {
+  const waiting = pendingTime(puzzleId)
+  return waiting !== undefined && waiting === backupOf(progressKey(puzzleId))?.time
+}
+
+// A function that copies every saved value that has changed since its last run.
+export function copier () {
   // The text each key had when last looked at: a run every minute then reads and parses only what has changed.
   const seen = new Map()
-  // A puzzle's copies, a loaded copy among them, wait for the restore bar's answer: SudokuPad stamps a save with the time the page is left, which no
-  // later visit tells from a newer board. A save played on from the copy is that answer: a window that has restored goes on being backed up.
   /** @param {string} key */
-  const awaitsAnswer = (key) => {
+  const isHeld = (key) => {
     const owner = isProgress(key) ? key : ownerProgressKey(key)
-    if (owner === null) return false
-    const waiting = pendingTime(puzzleIdOf(owner))
-    const copy = backupOf(owner)
-    if (waiting === undefined || waiting !== copy?.time) return false
-    const now = savedText(owner)
-    if (now === null || !holdsMoves(now, copy.text)) return true
-    answerPending(puzzleIdOf(owner))
-    return false
+    return owner !== null && awaitsAnswer(puzzleIdOf(owner))
   }
   // One pass over the saved keys. True when it dropped a removal's marker: the puzzle's notes it passed by are then copied by one more.
   const pass = (covered = coveredKeys()) => {
@@ -198,12 +195,12 @@ export function copier (held) {
     let dropped = false
     for (let i = 0; i < storage.length; i++) {
       const key = storage.key(i)
-      if (!isCopied(key) || held.has(key)) continue
+      if (!isCopied(key)) continue
       const text = storage.getItem(key)
       const removal = covered.get(key)
       // A covered key is looked at every run: the marker can go, and then its text is new to the copier.
       if (!removal && seen.get(key) === text) continue
-      if (awaitsAnswer(key)) continue
+      if (isHeld(key)) continue
       const next = nextCopy(key, text, latestCopyOf(key), Date.now(), removal)
       if (next) gmStore.save(key, next)
       if (removal && next && isProgress(key)) {
@@ -220,22 +217,6 @@ export function copier (held) {
     gmStore.retryWaiting(new Set([...covered.keys(), ...[...covered.values()].flatMap(({ id }) => ownKeys(id))]))
     if (pass(covered)) pass()
   }
-}
-
-// Makes what another page has played the puzzle's backup, its notes with it, though a newer one may hold what was typed under a bar. A full storage keeps the
-// backup it has, and a puzzle with none was removed from the list.
-/** @param {string} progressName @param {Saved} saved */
-export function backUp (progressName, { progress, notes }) {
-  const time = savedTime(progress)
-  if (time === null || !backupOf(progressName)) return
-  /** @type {[string, unknown][]} */
-  const writes = [[progressName, progress], ...notes].flatMap(([key, text]) => (text === null ? [] : [[key, { v: STORE_VERSION, data: { text, time } }]]))
-  if (!gmStore.fits(writes, LIMIT_BYTES)) {
-    console.warn('puzzle-history: the storage is full: what another window has played is not backed up')
-    return
-  }
-  for (const [key, text] of notes) if (text === null) gmStore.remove(key)
-  writes.forEach(([key, value]) => gmStore.setData(key, value))
 }
 
 // Writes every value, or none when the browser refuses one, so a progress never stands beside the notes of another. A null removes its key.
@@ -262,21 +243,12 @@ function putAll (writes) {
   }
 }
 
-// Reloads so the page reads what was just written. SudokuPad's `beforeunload` saves the page's own progress, and removes the key of a board
-// with nothing on it, so the values are written again at `pagehide`, which comes after it; until then `held` keeps the copier off them.
-/** @param {[string, string | null][]} writes @param {Set<string>} held */
-export function reloadWith (writes, held) {
-  writes.forEach(([key]) => held.add(key))
-  window.addEventListener('pagehide', () => writeSaved(writes))
-  window.location.reload()
-}
-
-// The `time` of a copy whose restore bar has not been answered (one loaded from a file, or one the bar was shown for), kept until it is.
+// The `time` of a copy whose restore dialog has not been answered (one loaded from a file, or one the dialog was shown for), kept until it is.
 // Where the storage is full the mark waits, and holds in this page all the same.
 /** @param {string} puzzleId */
 const pendingKey = (puzzleId) => `loaded_copy_${puzzleId}`
 /** @param {string} puzzleId @returns {number | undefined} */
-export const pendingTime = (puzzleId) => gmStore.loadLatest(pendingKey(puzzleId), (data) => (Number.isFinite(data) ? data : undefined))
+const pendingTime = (puzzleId) => gmStore.loadLatest(pendingKey(puzzleId), (data) => (Number.isFinite(data) ? data : undefined))
 /** @param {string} puzzleId @param {number} time */
 export const markPending = (puzzleId, time) => gmStore.save(pendingKey(puzzleId), time)
 /** @param {string} puzzleId */

@@ -13,7 +13,7 @@ import { readPuzzlePage, recordDifficulty } from './logic-masters.js'
 import { createPictures } from './pictures.js'
 import { filterRows, isInTab, puzzleRows, readDifficulty, relativeDate, rowState, sortRows, tabCounts } from './puzzle-list.js'
 import { recordPuzzles } from './record.js'
-import { offerRestore, RESTORE_BAR_CLASS } from './restore-bar.js'
+import { offerRestore } from './restore-dialog.js'
 import { addTopButton, TOP_BUTTON_CLASS } from './top-button.js'
 
 // GM_info is not granted, so the script cannot read @version; keep this equal to it.
@@ -33,10 +33,11 @@ const FEATURES = {
   backup: { label: 'backup copies', needs: {} },
   restore: {
     label: 'restore',
-    needs: { 'Framework.app.puzzle.on': 'function' },
-    onSkip () {
-      document.querySelectorAll(`.${RESTORE_BAR_CLASS}`).forEach((bar) => bar.remove())
-    }
+    needs: { 'Framework.app.puzzle.on': 'function', 'Framework.app.puzzle.saveProgress': 'function', 'Framework.app.puzzle.throttledSaveProgress.stop': 'function' }
+  },
+  restorePictures: {
+    label: 'pictures in the restore dialog',
+    needs: { 'PuzzleTools.puzzleToSvg': 'function', 'PuzzleTools.getSvgCSS': 'function', 'SvgRenderer.CellSize': 'number', 'Framework.app.svgRenderer.renderPart': 'function', 'Framework.app.grid': 'object', 'Framework.app.puzzle.cells': 'array' }
   },
   records: {
     label: 'puzzle records',
@@ -66,10 +67,8 @@ export { VERSION, READERS, FEATURES, createBudget, storedSize, WARN_BYTES, LIMIT
 function startBackups () {
   const { backup, records, restore, settings, topButton, welcomeBar } = scriptGuard.features
   const dialogs = scriptGuard.dialogsFor(settings)
-  /** @type {Set<string>} */
-  const held = new Set()
-  const copy = backup.bind(copier(held))
-  const pictures = createPictures({ feature: scriptGuard.features.pictures, held })
+  const copy = backup.bind(copier())
+  const pictures = createPictures({ feature: scriptGuard.features.pictures })
   let toldFull = false
   // Nothing waits for the picture; the returned promise is for the list, to show it once drawn.
   let ensureRecord = () => {}
@@ -93,7 +92,7 @@ function startBackups () {
   // The bar points at the button, so it says nothing without one.
   if (!topButton.off) offerWelcomeBar({ script: SCRIPT_ID, name: SCRIPT_NAME, about: WELCOME, store: scriptGuard.storeFor(welcomeBar), feature: welcomeBar, settings, open })
   records.run(() => { ensureRecord = recordPuzzles(scriptGuard) })
-  restore.run(() => offerRestore(scriptGuard, { held }))
+  restore.run(() => offerRestore(scriptGuard))
   scriptGuard.features.pictures.run(pictures.dropOld)
   copyAndDraw()
   // Another tab may have written while this one was in the background, so what the script holds is added up again.
