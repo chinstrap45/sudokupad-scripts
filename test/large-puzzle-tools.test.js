@@ -8,9 +8,10 @@ const { scriptFromSrc } = require('./script-from-src.js')
 const { fakeStore } = require('./fake-store.js')
 const { assertDialogListenersGuarded } = require('./broken-sudokupad.js')
 const { pastedSettings } = require('../lib/settings-dialog.js')
+const { saveTable } = require('../lib/settings-table.js')
 const { lackingInternals, createGuard } = require('../lib/sudokupad.js')
 const script = require('../src/large-puzzle-tools/large-puzzle-tools.js')
-const { TILE_CELLS, needsTiles, tileOf, tileKey, tileRect, kindOf, skipsCheck, isPerAction, createQuickChecks, MINIMAP_CORNERS, MINIMAP_SIZES, gridFrame, snapToGrid, reachPastGrid, frameOfPixels, mapSize, cornerStyle, screenToMap, mapToScreen, boxOf, panToCentre, REDRAW_WAIT_MS, DEFAULT_OPTIONS, readOptions, saveOptions, copiedSettings, pastedOptions, sizeText } = script
+const { TILE_CELLS, needsTiles, tileOf, tileKey, tileRect, kindOf, skipsCheck, isPerAction, createQuickChecks, MINIMAP_CORNERS, MINIMAP_SIZES, gridFrame, snapToGrid, reachPastGrid, frameOfPixels, mapSize, cornerStyle, screenToMap, mapToScreen, boxOf, panToCentre, REDRAW_WAIT_MS, DEFAULT_OPTIONS, readOptions, copiedSettings, pastedOptions, sizeText } = script
 const { wrapChecks } = require('../src/large-puzzle-tools/quick-checks.js')
 
 const FILE = 'large-puzzle-tools.user.js'
@@ -136,9 +137,9 @@ test('readOptions: nothing saved reads as the defaults, a saved value wins, and 
   assert.deepEqual(readOptions(fakeStore({ LargePuzzleTools_minimap: 'yes', LargePuzzleTools_minimapCorner: 'middle', LargePuzzleTools_minimapSize: 205 })), DEFAULT_OPTIONS)
 })
 
-test('saveOptions keeps each option under its own key and leaves none for one at its default, so the default can change for everyone who never chose', () => {
+test('saving keeps each option under its own key and leaves none for one at its default, so the default can change for everyone who never chose', () => {
   const store = fakeStore({ LargePuzzleTools_minimap: false })
-  saveOptions(store, { speedFixes: true, minimap: true, minimapCorner: 'top-left', minimapSize: 200 })
+  saveTable(store, script.OPTION_ROWS, { speedFixes: true, minimap: true, minimapCorner: 'top-left', minimapSize: 200 })
   assert.deepEqual(store.data, { LargePuzzleTools_minimapCorner: 'top-left' })
 })
 

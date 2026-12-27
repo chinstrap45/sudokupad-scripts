@@ -5,14 +5,8 @@ import { installSliderGuards } from '../../lib/slider-row.js'
 import { redrawArrowLines } from './line-tools.js'
 import { LINE_MODE_BUTTON, LINE_MODE_KEY, LINE_MODE_PULLDOWN, OPACITY_SLIDER, PEN_PANEL, SETTINGS_BUTTON, SLIDERS, THICKNESS_SLIDER, TRAY_CLASS, controlButtonsSelector, nextLineMode, normalizeLineMode, renderLineModeButton, renderPanelSliders, renderSettingsButton } from './panel-view.js'
 import { PAGE_BUTTON } from './page-look.js'
-import { removePageButtons, syncPageButton } from './pen-pages.js'
+import { syncPageButton } from './pen-pages.js'
 import { heldThicknessStep, thicknessKeyDirection, thicknessKeyStep } from './pen-values.js'
-
-/** @param {Runtime} runtime */
-export function adoptArrowSpacing (runtime) {
-  redrawArrowLines(runtime)
-  syncPenPanel(runtime)
-}
 
 /** @param {Runtime} runtime */
 export function adoptThickness (runtime) {
@@ -146,7 +140,6 @@ const OWN_PARTS = `.${SLIDERS}, .${LINE_MODE_BUTTON}, .${SETTINGS_BUTTON}, .${TR
 
 function removePanelParts () {
   document.querySelectorAll(OWN_PARTS).forEach((el) => el.remove())
-  removePageButtons()
 }
 
 /**

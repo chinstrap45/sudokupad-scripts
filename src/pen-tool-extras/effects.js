@@ -6,8 +6,9 @@ import { buildFeedbackCss, buildOpacityCss, buildOutlineCss, buildThicknessCss }
 import { adoptOutline } from './line-look.js'
 import { DOT_FILL_CSS } from './mark-rules.js'
 import { buildPagesCss } from './page-look.js'
+import { redrawArrowLines } from './line-tools.js'
 import { adoptLineStyles } from './pen-pages.js'
-import { adoptArrowSpacing, adoptOpacity, adoptShow, adoptThickness, syncPenPanel } from './pen-panel.js'
+import { adoptOpacity, adoptShow, adoptThickness, syncPenPanel } from './pen-panel.js'
 import { PANEL_CSS } from './panel-view.js'
 import { CLASS_PREFIX, STYLE_ID } from './runtime.js'
 import { SETTINGS as ROWS, SETTING_NAMES, saveChangedSettings } from './settings.js'
@@ -22,7 +23,7 @@ const EFFECTS = {
   thickness: adoptThickness,
   opacity: adoptOpacity,
   dash: syncPenPanel,
-  arrowSpacing: adoptArrowSpacing,
+  arrowSpacing: redrawArrowLines,
   outlineWidth: adoptOutline,
   outline: adoptOutline,
   lineStyles: (runtime) => {

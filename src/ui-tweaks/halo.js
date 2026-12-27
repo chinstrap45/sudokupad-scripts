@@ -1,9 +1,12 @@
 import { isFirefox } from '../../lib/browser.js'
 import { keepInOneLayer } from '../../lib/one-layer.js'
 import { PRESS_CLAIM_ATTRIBUTE } from '../../lib/press-claim.js'
-import { SVG_NS, CLASS_PREFIX, STYLE_ID } from './names.js'
+import { SVG_NS, CLASS_PREFIX, STYLE_ID, HALO_STYLE_ID } from './names.js'
 import { HALO_LAYER_ID } from '../../lib/ui-tweaks-halo.js'
-import { HALO_CLASS, HALO_TOP_CLASS, HALO_MIXED_GROUPS, HALO_UNDER_GROUPS, HALO_GROUPS, MIXED_SHAPE_SELECTOR } from './board-css.js'
+import { writeStyle } from '../../lib/basics.js'
+import { HALO_CLASS, HALO_TOP_CLASS, HALO_MIXED_GROUPS, HALO_UNDER_GROUPS, HALO_GROUPS, MIXED_SHAPE_SELECTOR, buildHaloCss } from './board-css.js'
+import { MARK_HALO } from './options.js'
+import { changesOf, planOf, wholeBoard } from './halo-changes.js'
 
 // A copy keeps its text's class and attributes, so SudokuPad's rules place and size it wherever the board is drawn (its Screenshot copies only some of the page's rules:
 // docs/research/sudokupad-screenshot-tool.md). Its paint is frozen inline; its shape only when a rule that does not reach a copy (one scoped to the text's group) shapes the text (fitCopies).
@@ -219,10 +222,7 @@ function boxOfCopies (halo) {
 /** @type {Map<string, Map<Element, HaloEntry>>} */
 const haloCopies = new Map()
 
-// What a redraw looks at: a group id to the texts that may have changed, or null to copy the whole group again.
-/** @typedef {Map<string, Set<Element> | null>} HaloPlan */
-/** @returns {HaloPlan} */
-const wholeBoard = () => new Map(HALO_GROUPS.map(/** @returns {[string, null]} */ (id) => [id, null]))
+/** @typedef {import('./halo-changes.js').HaloPlan} HaloPlan */
 
 /**
  * @param {Map<Element, HaloEntry>} entries
@@ -398,64 +398,53 @@ function isRestyled () {
   }
   return reading.restyled
 }
-// The texts a record touched, or a whole group when a record cannot say which text it changed (a shape of one mixed group can cover or uncover a text of another).
-// A class or a style sheet that restyled something, or a new board, re-copies every group.
-/** @param {MutationRecord[]} records */
-function haloPlanOf (records) {
-  /** @type {HaloPlan} */
-  const plan = new Map()
-  /** @param {string[]} ids */
-  const whole = (ids) => ids.forEach((id) => plan.set(id, null))
-  /**
-   * @param {string} id
-   * @param {Element | undefined} [text]
-   */
-  const touch = (id, text) => {
-    const only = plan.get(id)
-    if (only === null) return
-    if (!plan.has(id)) plan.set(id, new Set())
-    if (text) /** @type {Set<Element>} */ (plan.get(id)).add(text)
+// What one record says, read off the page (the rules that turn it into a change are halo-changes.js's `changesOf`).
+/**
+ * @param {MutationRecord} record
+ * @param {{ wasThere: (node: Node) => boolean, passingStyle: (node: Node) => boolean }} picture
+ * @returns {import('./halo-changes.js').Facts}
+ */
+function factsOf (record, { wasThere, passingStyle }) {
+  const { type, target, attributeName, addedNodes, removedNodes } = record
+  const element = target instanceof window.Element ? target : target.parentElement
+  /** @type {import('./halo-changes.js').Facts} */
+  const facts = { inLayer: false, layerNodeGone: false, ignored: false, noChange: false, groupId: null, inText: null, childList: type === 'childList', nodes: [], boardArrival: false, restyling: false }
+  if (element?.closest(`#${HALO_LAYER_ID}`)) {
+    facts.inLayer = true
+    facts.layerNodeGone = [...removedNodes].some(wasThere)
+    return facts
   }
-  let styled = false
-  const { wasThere, passingStyle, putBack } = pictureWork(records)
-  for (const record of records) {
-    if (putBack(record)) continue
-    const { type, target, attributeName, addedNodes, removedNodes } = record
-    const element = target instanceof window.Element ? target : target.parentElement
-    if (element?.closest(`#${HALO_LAYER_ID}`)) {
-      // SudokuPad put a picture in the place of a copy that is an emoji. Large Puzzle Tools' own text, put here for a reading, comes and goes in one turn.
-      if ([...removedNodes].some(wasThere)) return wholeBoard()
-      continue
+  // No style rule reads the press claim these scripts keep on <html>.
+  if (!element || element.closest(OWN_STYLE) || attributeName === PRESS_CLAIM_ATTRIBUTE) return { ...facts, ignored: true }
+  // Not this script's own styles, nor a picture's: they change no text.
+  const changed = [...addedNodes, ...removedNodes].filter((node) => !(node instanceof window.Element && node.matches(OWN_STYLE)) && !passingStyle(node))
+  if (type === 'childList' && changed.length === 0) return { ...facts, noChange: true }
+  const group = element.closest(HALO_GROUP_SELECTOR)
+  if (group) {
+    facts.groupId = group.id
+    facts.inText = element.closest('text')
+    if (!facts.inText && type === 'childList') {
+      facts.nodes = [...addedNodes, ...removedNodes].filter((node) => node instanceof window.Element).map((node) => {
+        const el = /** @type {Element} */ (node)
+        return { isShape: HALO_MIXED_GROUPS.includes(group.id) && (el.matches(MIXED_SHAPE_SELECTOR) || el.querySelector(MIXED_SHAPE_SELECTOR) !== null), texts: el.matches('text') ? [el] : [...el.querySelectorAll('text')] }
+      })
     }
-    // No style rule reads the press claim these scripts keep on <html>.
-    if (!element || element.closest(OWN_STYLE) || attributeName === PRESS_CLAIM_ATTRIBUTE) continue
-    // Not this script's own styles, nor a picture's: they change no text.
-    const changed = [...addedNodes, ...removedNodes].filter((node) => !(node instanceof window.Element && node.matches(OWN_STYLE)) && !passingStyle(node))
-    if (type === 'childList' && changed.length === 0) continue
-    const group = element.closest(HALO_GROUP_SELECTOR)
-    if (group) {
-      const ids = HALO_MIXED_GROUPS.includes(group.id) ? HALO_MIXED_GROUPS : [group.id]
-      const inText = element.closest('text')
-      if (inText) touch(group.id, inText)
-      else if (type !== 'childList') whole(ids)
-      else {
-        for (const node of [...addedNodes, ...removedNodes]) {
-          if (!(node instanceof window.Element)) continue
-          if (ids === HALO_MIXED_GROUPS && (node.matches(MIXED_SHAPE_SELECTOR) || node.querySelector(MIXED_SHAPE_SELECTOR))) whole(ids)
-          else for (const text of node.matches('text') ? [node] : node.querySelectorAll('text')) touch(group.id, text)
-        }
-        touch(group.id)
-      }
-    } else if (changed.some((node) => (element.id === 'svgrenderer' && holdsHaloGroup(node)) || (node instanceof window.Element && (node.id === 'svgrenderer' || node.querySelector('#svgrenderer'))))) {
-      return wholeBoard()
-    } else if (element.closest('head') || (type !== 'childList' && (element.id === 'svgrenderer' || element === document.body || element === document.documentElement)) ||
-      changed.some((node) => node instanceof window.Element && node.matches('style, link'))) {
-      styled = true
-    }
+  } else {
+    facts.boardArrival = changed.some((node) => (element.id === 'svgrenderer' && holdsHaloGroup(node)) || (node instanceof window.Element && (node.id === 'svgrenderer' || node.querySelector('#svgrenderer'))))
+    facts.restyling = element.closest('head') !== null || (type !== 'childList' && (element.id === 'svgrenderer' || element === document.body || element === document.documentElement)) ||
+      changed.some((node) => node instanceof window.Element && node.matches('style, link'))
   }
-  if (styled && isRestyled()) return wholeBoard()
-  return plan
+  return facts
 }
+/** @param {MutationRecord[]} records */
+function * changesOfRecords (records) {
+  const picture = pictureWork(records)
+  for (const record of records) {
+    if (!picture.putBack(record)) yield * changesOf(factsOf(record, picture))
+  }
+}
+/** @param {MutationRecord[]} records */
+const haloPlanOf = (records) => planOf(changesOfRecords(records), isRestyled)
 
 // The board's own changes, and the page's: the style nodes and the classes and styles of <html> and <body>, where a rule that restyles the texts comes from, and the board's arrival.
 /** @type {MutationObserver[]} */
@@ -463,18 +452,30 @@ let haloWatches = []
 /** @type {Element | null} */
 let watchedBoard = null
 /** Whether the observers of the copies are running, which the layer's being there does not say: a page with no board has watchers and no layer. */
-export const isWatchingHalo = () => haloWatches.length > 0
+const isWatchingHalo = () => haloWatches.length > 0
 const stopHaloWatches = () => {
   for (const watch of haloWatches) watch.disconnect()
   haloWatches = []
   watchedBoard = null
 }
-// The observers run before the next paint, so no frame shows stale copies.
+/**
+ * The halo the options want: its rule first, then its copies, because copies made before SudokuPad's own stroke is off would keep it. With the feature off the halo is off.
+ * @param {Record<string, any>} options
+ * @param {{ off: boolean, run: (work: () => void) => void }} digitHalo the digit halo feature, which runs the draws
+ */
+export function showHalo (options, digitHalo) {
+  const wanted = digitHalo.off ? { ...options, [MARK_HALO]: 0 } : options
+  writeStyle(HALO_STYLE_ID, buildHaloCss(wanted))
+  const on = Boolean(wanted[MARK_HALO])
+  if (on !== isWatchingHalo() || digitHalo.off) watchHaloCopies(on, digitHalo)
+}
+
 /**
  * @param {boolean} on
  * @param {{ run: (work: () => void) => void }} digitHalo the digit halo feature, which runs the draws
  */
-export function watchHaloCopies (on, digitHalo) {
+function watchHaloCopies (on, digitHalo) {
+  // The observers run before the next paint, so no frame shows stale copies.
   stopHaloWatches()
   haloCopies.clear()
   madeWith.clear()

@@ -14,11 +14,11 @@ import { SPEED_FIXES, DEFAULT_OPTIONS, readOptions } from './options.js'
 const SETTINGS_POLL_MS = 100
 const SETTINGS_WAIT_MS = 10000
 
-// `guard` is the entry's; `skips` is filled with what a feature's failure undoes (`FEATURES`' `onSkip`s).
+// `guard` is the entry's; each feature is handed what its failure undoes, beside the code that draws it.
 /**
  * Starts the script on a SudokuPad page, with the entry's `guard` and `script`.
  * @param {Guard} guard
- * @param {{ name: string, version: string, skips: Record<string, () => void> }} script
+ * @param {{ name: string, version: string }} script
  */
 export function runPage (guard, script) {
   const { firstRun, boardLock, fastReopen, quickChecks, quickText, markTiles, minimap, saved, settings: settingsEntry } = guard.features
@@ -38,7 +38,7 @@ export function runPage (guard, script) {
     updateMinimap()
     updateTiles()
   }
-  script.skips.minimap = minimapOf.remove
+  minimap.onSkip(minimapOf.remove)
   // UI Tweaks' halo of the marks is drawn in the tiles, under the marks (#2003).
   const tiles = createMarkTiles(guard, {
     grid: () => ({ rows: Framework.app.puzzle.rows, cols: Framework.app.puzzle.cols }),
@@ -48,7 +48,7 @@ export function runPage (guard, script) {
     puzzleTools: () => PuzzleTools,
     isOn: () => options[SPEED_FIXES]
   })
-  script.skips.markTiles = tiles.remove
+  markTiles.onSkip(tiles.remove)
   const openDialog = createDialog({ guard, script, dialogs, entry: settingsEntry, saved, store: savedStore, setting: firstRun, largePuzzleOn, options: () => options, applyOptions })
 
   // The marker is written once the setting is on and saved, so a refused turn-on is tried again at the next run. `setSetting` saves only 500 ms after its last

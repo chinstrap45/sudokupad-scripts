@@ -45,9 +45,6 @@ const CELL_GROUPS = ['cell-givens', 'cell-values', 'cell-candidates', 'cell-penc
 // The width SudokuPad's Outlines on digits gives every text's stroke (--text-stroke-width); with it off the stroke has no width.
 const OUTLINE_WIDTH = '2px'
 
-// docs/research/ui-tweaks/slow-board-text-choices.md has the timing behind this list.
-const SLOW_OPTIONS = []
-
 const browser = useBrowser()
 
 // A setter's text with a stroke of its own, as SudokuPad's f-puzzles import gives white text a black one; it comes after the first overlay's text, which `state` reads.
@@ -183,14 +180,6 @@ describe('Halo size on a puzzle with cages, an overlay and an underlay, with no 
     assert.deepEqual(await range(STRENGTH), { type: 'range', min: '20', max: '100', step: '5' })
     for (const size of [CENTER, CORNER]) assert.deepEqual(await range(size), { type: 'range', min: '100', max: '150', step: '5' })
     assert.deepEqual(await p.locator(`${DIALOG} output[data-readout]`).allTextContents(), ['Off', '70%', '100%', '100%', '100%', 'Off'])
-    await closeDialogWith(p, 'Cancel', DIALOG)
-  })
-
-  it('a * follows the label of exactly the listed options, and with none listed there is no note', async () => {
-    await openScriptDialog(p, 'UI Tweaks', DIALOG)
-    const starred = await p.locator(`${DIALOG} input[data-option]`).evaluateAll((selects) => selects.filter((select) => select.parentElement.firstChild.textContent.endsWith(' *')).map((select) => select.dataset.option))
-    assert.deepEqual(starred, SLOW_OPTIONS)
-    assert.equal(await p.locator(`${DIALOG} .ui-tweaks-slow-note`).count(), 0)
     await closeDialogWith(p, 'Cancel', DIALOG)
   })
 

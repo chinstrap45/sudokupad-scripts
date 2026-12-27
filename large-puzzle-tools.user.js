@@ -69,7 +69,6 @@ var __exports = (() => {
     pastedOptions: () => pastedOptions,
     reachPastGrid: () => reachPastGrid,
     readOptions: () => readOptions,
-    saveOptions: () => saveOptions,
     screenToMap: () => screenToMap,
     sizeText: () => sizeText,
     skipsCheck: () => skipsCheck,
@@ -257,31 +256,23 @@ ${stack}`;
       record.missing ? `  SudokuPad has no ${record.missing}` : withStack(record.name ? `${record.name}: ${record.message}` : record.message, record.stack).split("\n").map((line) => `  ${line}`).join("\n")
     ].join("\n")).join("\n\n");
   }
-  function reportUrl({ name, version, sudokupad, off }) {
-    const shownVersion = sudokupad || "unknown";
-    const labels = off.map((feature) => feature.label).join(", ");
-    const body = [
-      `Script: ${name} ${version}`,
-      `SudokuPad version: ${shownVersion}`,
-      "",
-      ...off.map(({ label, why }) => `- ${label}: ${typeof why === "string" ? `SudokuPad has no ${why}` : withStack(String(why), why && why.stack).slice(0, REPORT_STACK_LIMIT)}`)
-    ].join("\n");
-    return `${REPORT_URL}?${new URLSearchParams({ title: `${name}: ${labels} off on SudokuPad ${shownVersion}`, body })}`;
-  }
-  function megapackReportUrl(megapack, { sudokupad, parts }) {
+  function reportAddress(owner, parts, sudokupad, alone) {
     const shownVersion = sudokupad || "unknown";
     const labelsOf = (off) => off.map((feature) => feature.label).join(", ");
     const body = [
-      `Script: ${megapack.name} ${megapack.version}`,
+      `Script: ${owner.name} ${owner.version}`,
       `SudokuPad version: ${shownVersion}`,
       "",
       ...parts.flatMap(({ name, version, off }) => [
-        `Part: ${name} ${version}`,
+        ...alone ? [] : [`Part: ${name} ${version}`],
         ...off.map(({ label, why }) => `- ${label}: ${typeof why === "string" ? `SudokuPad has no ${why}` : withStack(String(why), why && why.stack).slice(0, REPORT_STACK_LIMIT)}`)
       ])
     ].join("\n");
-    const title = `${megapack.name}: ${parts.map(({ name, off }) => `${name} ${labelsOf(off)}`).join("; ")} off on SudokuPad ${shownVersion}`;
+    const title = `${owner.name}: ${parts.map(({ name, off }) => alone ? labelsOf(off) : `${name} ${labelsOf(off)}`).join("; ")} off on SudokuPad ${shownVersion}`;
     return `${REPORT_URL}?${new URLSearchParams({ title, body })}`;
+  }
+  function reportUrl({ name, version, sudokupad, off }) {
+    return reportAddress({ name, version }, [{ name, version, off }], sudokupad, true);
   }
   var megapackParts = /* @__PURE__ */ new Map();
   var megapackBar = null;
@@ -290,22 +281,16 @@ ${stack}`;
     megapackBar = null;
     const parts = [...megapackParts.values()].filter(({ shown }) => shown.length > 0);
     if (parts.length === 0 || !doc.body) return;
-    const host = noticeHost(doc);
-    const bar = doc.createElement("div");
-    bar.setAttribute("data-script", megapack.script);
-    bar.style.cssText = NOTICE_BAR_CSS;
-    const text = doc.createElement("span");
-    text.textContent = `${megapack.name}: ${parts.map(({ name, shown }) => `${name} (${shown.map((reason) => reason.label).join(", ")})`).join(", ")} ${parts.length === 1 && parts[0].shown.length === 1 ? "is" : "are"} off because SudokuPad changed.`;
-    const update = noticeLink(doc, "Check for an update", installUrl(megapack.script));
-    const report = noticeLink(doc, "Report", megapackReportUrl(megapack, { sudokupad: parts[0].sudokupad, parts: parts.map(({ name, version, shown }) => ({ name, version, off: shown })) }));
-    const dismiss = dismissButton(doc);
-    dismiss.addEventListener("click", () => {
-      parts.forEach((part) => part.dismiss());
-      showMegapackBar(doc, megapack);
-    });
-    bar.append(text, update, report, dismiss);
-    host.append(bar);
-    megapackBar = bar;
+    megapackBar = drawBar(
+      doc,
+      megapack.script,
+      `${megapack.name}: ${parts.map(({ name, shown }) => `${name} (${shown.map((reason) => reason.label).join(", ")})`).join(", ")} ${parts.length === 1 && parts[0].shown.length === 1 ? "is" : "are"} off because SudokuPad changed.`,
+      () => {
+        parts.forEach((part) => part.dismiss());
+        showMegapackBar(doc, megapack);
+      },
+      reportAddress(megapack, parts.map(({ name, version, shown }) => ({ name, version, off: shown })), parts[0].sudokupad, false)
+    );
   }
   var NOTICE_HOST_CSS = "position: fixed; left: 50%; bottom: 8px; transform: translateX(-50%); z-index: 10000; display: flex; flex-direction: column; gap: 4px; align-items: center;";
   var NOTICE_BAR_CSS = `display: flex; align-items: center; gap: 8px; padding: 6px 8px 6px 14px; border-radius: 6px; background: ${SUDOKUPAD_PURPLE}; color: #fff; font: 14px/1.3 sans-serif; box-shadow: 0 2px 6px rgba(0, 0, 0, .3);`;
@@ -339,6 +324,19 @@ ${stack}`;
     link.textContent = text;
     link.style.cssText = NOTICE_LINK_CSS;
     return link;
+  }
+  function drawBar(doc, script, text, onDismiss, report) {
+    const host = noticeHost(doc);
+    const bar = doc.createElement("div");
+    bar.setAttribute("data-script", script);
+    bar.style.cssText = NOTICE_BAR_CSS;
+    const span = doc.createElement("span");
+    span.textContent = text;
+    const dismiss = dismissButton(doc);
+    dismiss.addEventListener("click", onDismiss);
+    bar.append(span, ...report === void 0 ? [] : [noticeLink(doc, "Check for an update", installUrl(script)), noticeLink(doc, "Report", report)], dismiss);
+    host.append(bar);
+    return bar;
   }
   var LATE_WAIT_MS = 5e3;
   var LATE_POLL_MS = 50;
@@ -378,6 +376,13 @@ ${stack}`;
         console.warn(`${script}: the error log cannot be saved, so ${label} and later features turned off are not recorded:`, error);
       }
     }
+    const dismissShown = (shown) => {
+      dismissedHere.push(...shown.map((reason) => (
+        /** @type {OffReason & { name: string }} */
+        reason.name
+      )));
+      if (savesDismissals()) useStore(() => page.store.setData(dismissKey, { version: page.sudokupad, features: dismissed() }));
+    };
     let bar = null;
     function showNotice() {
       if (bar) bar.remove();
@@ -386,56 +391,40 @@ ${stack}`;
       const shown = reasons.filter((reason) => !gone.includes(reason.name));
       const megapack = megapackInfo();
       if (megapack && megapack.script !== script) {
-        const dismissShown = () => {
-          dismissedHere.push(...shown.map((reason) => reason.name));
-          if (savesDismissals()) useStore(() => page.store.setData(dismissKey, { version: page.sudokupad, features: dismissed() }));
-          megapackParts.delete(script);
-        };
         if (shown.length === 0) megapackParts.delete(script);
-        else megapackParts.set(script, { name, version, shown, sudokupad: page.sudokupad, dismiss: dismissShown });
+        else {
+          megapackParts.set(script, {
+            name,
+            version,
+            shown,
+            sudokupad: page.sudokupad,
+            dismiss: () => {
+              dismissShown(shown);
+              megapackParts.delete(script);
+            }
+          });
+        }
         showMegapackBar(page.doc, megapack);
         return;
       }
       if (shown.length === 0 || !page.doc.body) return;
-      const { doc } = page;
-      const host = noticeHost(doc);
-      bar = doc.createElement("div");
-      bar.setAttribute("data-script", script);
-      bar.style.cssText = NOTICE_BAR_CSS;
-      const text = doc.createElement("span");
-      text.textContent = offSentence(name, shown.map((reason) => reason.label));
-      const update = noticeLink(doc, "Check for an update", installUrl(script));
-      const report = noticeLink(doc, "Report", reportUrl({ name, version, sudokupad: page.sudokupad, off: shown }));
-      const dismiss = dismissButton(doc);
-      dismiss.addEventListener("click", () => {
-        dismissedHere.push(...shown.map((reason) => reason.name));
-        if (savesDismissals()) useStore(() => page.store.setData(dismissKey, { version: page.sudokupad, features: dismissed() }));
+      bar = drawBar(page.doc, script, offSentence(name, shown.map((reason) => reason.label)), () => {
+        dismissShown(shown);
         showNotice();
-      });
-      bar.append(text, update, report, dismiss);
-      host.append(bar);
+      }, reportUrl({ name, version, sudokupad: page.sudokupad, off: shown }));
     }
     const told = /* @__PURE__ */ new Set();
     function tell(text) {
       if (told.has(text) || !page || !page.doc.body) return;
       told.add(text);
-      const { doc } = page;
-      const host = noticeHost(doc);
-      const message = doc.createElement("div");
-      message.setAttribute("data-script", script);
-      message.style.cssText = NOTICE_BAR_CSS;
-      const span = doc.createElement("span");
-      span.textContent = text;
-      const dismiss = dismissButton(doc);
-      dismiss.addEventListener("click", () => message.remove());
-      message.append(span, dismiss);
-      host.append(message);
+      const message = drawBar(page.doc, script, text, () => message.remove());
     }
     const offListeners = [];
     let dialogActions = 0;
     const storeFailures = /* @__PURE__ */ new WeakSet();
     function createFeature(featureName, declared) {
       const { label, onSkip } = declared;
+      const undos = onSkip ? [onSkip] : [];
       const feature = {
         label,
         off: false,
@@ -446,14 +435,20 @@ ${stack}`;
           recordFeatureOff(label, why);
           if (installed) {
             console.warn(`${script}: ${label} skipped because SudokuPad changed:`, why);
-            try {
-              if (onSkip) onSkip();
-            } catch (error) {
-              console.warn(`${script}: could not undo ${label}:`, error);
+            for (const undo of undos) {
+              try {
+                undo();
+              } catch (error) {
+                console.warn(`${script}: could not undo ${label}:`, error);
+              }
             }
           }
           if (page) showNotice();
           offListeners.forEach((listener) => listener());
+        },
+        // The page code hands over what a failure of this feature undoes, where it installs the thing to undo; they run after the declared `onSkip`.
+        onSkip(undo) {
+          undos.push(undo);
         },
         // For a `late` feature: runs `fn` once its internals are there, or turns the feature off after LATE_WAIT_MS. Polled, since SudokuPad announces no event when a feature file has loaded.
         async whenPresent(fn) {
@@ -841,8 +836,8 @@ ${stack}`;
       `${row} a:focus-visible, ${row} button:focus-visible { outline: 2px solid ${SUDOKUPAD_PURPLE} !important; outline-offset: 2px; }`
     ].join("\n");
   }
-  function renderBottomRow({ prefix, name, version, detailsPage, section }) {
-    const help = detailsPage ? `<a href="${HOMEPAGE_URL}${detailsPage}" target="_blank" rel="noopener">Help: the ${name} page</a>` : `<a href="${HOMEPAGE_URL}${section ? `#${section}` : ""}" target="_blank" rel="noopener">Help</a>`;
+  function renderBottomRow({ prefix, name, version, detailsPage }) {
+    const help = `<a href="${HOMEPAGE_URL}${detailsPage ?? ""}" target="_blank" rel="noopener">Help${detailsPage ? `: the ${name} page` : ""}</a>`;
     return `<style>${bottomRowCss(prefix)}</style><div class="${prefix}bottom-row">${help}<span ${ERROR_LOG_ATTRIBUTE} hidden><button type="button" data-act="copy-error-log">Copy error log</button><button type="button" data-act="clear-error-log">Clear error log</button></span><small class="${prefix}version">v${version} by ${AUTHOR}</small></div>`;
   }
   function showErrorLogLinks(dialog, win) {
@@ -1292,7 +1287,7 @@ ${stack}`;
   // lib/dialog-rows.js
   var small = (hint) => hint ? `<small>${hint}</small>` : "";
   var switchRow = (prefix, { id, label, hint }) => `<label class="${prefix}option"><input type="checkbox" class="${SWITCH_CLASS}" data-option="${id}"><span>${label}${small(hint)}</span></label>`;
-  var rangeRow = (prefix, { name, label, hint, range: { min, max, step }, star = false }) => `<div class="${prefix}option"><label class="${prefix}choice"><span>${label}${star ? " *" : ""}</span><input type="range" class="${prefix}range" data-option="${name}" min="${min}" max="${max}" step="${step}"><output data-readout="${name}"></output></label>${small(hint)}</div>`;
+  var rangeRow = (prefix, { name, label, hint, range: { min, max, step } }) => `<div class="${prefix}option"><label class="${prefix}choice"><span>${label}</span><input type="range" class="${prefix}range" data-option="${name}" min="${min}" max="${max}" step="${step}"><output data-readout="${name}"></output></label>${small(hint)}</div>`;
   var choiceRow = (prefix, name, label, choices) => `<div class="${prefix}option"><label class="${prefix}choice"><span>${label}</span><select data-option="${name}">${choices.map(([value, text]) => `<option value="${value}">${text}</option>`).join("")}</select><span></span></label></div>`;
   var rowRules = (editor, prefix) => [
     `${editor} .${prefix}option { margin: 6px 0; }`,
@@ -1446,7 +1441,7 @@ ${stack}`;
   ];
   var optionsTable = settingsOf(OPTION_ROWS);
   var DEFAULT_OPTIONS = optionsTable.defaults;
-  var { read: readOptions, save: saveOptions, readers: READERS, copied: copiedSettings, pasted: pastedOptions } = optionsTable;
+  var { read: readOptions, readers: READERS, copied: copiedSettings, pasted: pastedOptions } = optionsTable;
 
   // src/large-puzzle-tools/dialog.js
   var DIALOG_ID = `${CLASS_PREFIX}dialog`;
@@ -2349,7 +2344,7 @@ ${stack}`;
       updateMinimap();
       updateTiles();
     };
-    script.skips.minimap = minimapOf.remove;
+    minimap.onSkip(minimapOf.remove);
     const tiles = createMarkTiles(guard, {
       grid: () => ({ rows: Framework.app.puzzle.rows, cols: Framework.app.puzzle.cols }),
       cell: () => SvgRenderer.CellSize,
@@ -2358,7 +2353,7 @@ ${stack}`;
       puzzleTools: () => PuzzleTools,
       isOn: () => options[SPEED_FIXES]
     });
-    script.skips.markTiles = tiles.remove;
+    markTiles.onSkip(tiles.remove);
     const openDialog = createDialog({ guard, script, dialogs, entry: settingsEntry, saved, store: savedStore, setting: firstRun, largePuzzleOn, options: () => options, applyOptions });
     const turnOnOnce = () => firstRun.run(() => {
       if (!turnsOnNow(marker.getData(TURNED_ON_KEY))) return;
@@ -2407,7 +2402,6 @@ ${stack}`;
 
   // src/large-puzzle-tools/large-puzzle-tools.js
   var VERSION = "0.1.46";
-  var pageSkips = {};
   var FEATURES = {
     saved: { label: "saved options", needs: { "Framework.getData": "function", "Framework.setData": "function", "Framework.removeData": "function" } },
     firstRun: {
@@ -2457,7 +2451,6 @@ ${stack}`;
     markTiles: {
       label: "mark tiles",
       late: true,
-      onSkip: () => pageSkips.markTiles?.(),
       needs: {
         "Framework.app.svgRenderer.getElem": "function",
         "Framework.app.puzzle.rows": "integer",
@@ -2469,7 +2462,6 @@ ${stack}`;
     minimap: {
       label: "minimap",
       late: true,
-      onSkip: () => pageSkips.minimap?.(),
       needs: {
         "Framework.features.largepuzzle.updateTransform": "function",
         "Framework.getSetting": "function",
@@ -2482,7 +2474,7 @@ ${stack}`;
     settings: settingsFeature()
   };
   var scriptGuard = createGuard({ script: SCRIPT_ID, name: SCRIPT_NAME, version: VERSION, features: FEATURES });
-  launch(SCRIPT_ID, () => onSudokuPad(() => runPage(scriptGuard, { name: SCRIPT_NAME, version: VERSION, skips: pageSkips })));
+  launch(SCRIPT_ID, () => onSudokuPad(() => runPage(scriptGuard, { name: SCRIPT_NAME, version: VERSION })));
   return __toCommonJS(large_puzzle_tools_exports);
 })();
 

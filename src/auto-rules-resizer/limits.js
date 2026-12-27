@@ -46,6 +46,6 @@ const LIMITS = [
 // The reader of a pasted limit is strict (`pastedLimit`), as the dialog is. null is no limit, so a paste can clear one.
 const table = settingsOf(LIMITS, LIMITS.map((limit) => ({ ...limit, read: pastedLimit(limit) })))
 const noLimits = () => ({ ...table.defaults })
-const { read: readLimits, save: saveLimits, saveChanged: saveChangedLimits, readers: READERS, copied: copiedSettings } = table
+const { read: readLimits, saveChanged: saveChangedLimits, readers: READERS, copied: copiedSettings } = table
 
-export { LIMITS, limitFromBox, noLimits, readLimits, saveLimits, saveChangedLimits, READERS, copiedSettings }
+export { LIMITS, limitFromBox, noLimits, readLimits, saveChangedLimits, READERS, copiedSettings }
