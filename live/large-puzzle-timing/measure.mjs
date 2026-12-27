@@ -150,10 +150,10 @@ async function hideOnce (tab) {
 const measure = ({ files, extra }, saved, row, watched) => inTab(async (tab) => {
   row.errors = tab.errors
   watched.freezes = tab.freezes
-  const enter = (/** @type {string} */ name) => { watched.parts.push({ name, at: Date.now() }) }
+  const startPart = (/** @type {string} */ name) => { watched.parts.push({ name, at: Date.now() }) }
   await tab.startProfile()
   try {
-    const started = await openPuzzle(tab, files, saved, () => enter('opening'))
+    const started = await openPuzzle(tab, files, saved, () => startPart('opening'))
     let restored
     while (!(restored = await tab.run(() => window.__restored))) await sleep(100)
     row.opening = Math.round(Math.max(started, restored))
@@ -170,11 +170,11 @@ const measure = ({ files, extra }, saved, row, watched) => inTab(async (tab) => 
     // So the first step selects its cell anew.
     await tab.run(() => { Framework.app.deselect() })
     if (extra) return
-    enter('quiet wait')
+    startPart('quiet wait')
     await sleep(QUIET_MS)
-    enter('hidden tab')
+    startPart('hidden tab')
     await hideOnce(tab)
-    if (!plan.openOnly) await timeSteps(tab, row.waits, enter)
+    if (!plan.openOnly) await timeSteps(tab, row.waits, startPart)
   } finally {
     // Also after a failed step, which a freeze may have caused, and whose own message then stands. The last beat tells of a freeze still going on.
     try {

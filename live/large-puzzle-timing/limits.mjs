@@ -81,7 +81,7 @@ const seriesOf = ({ stage, set, compared = false }) => [stage, set, compared].jo
 
 // Each series of rounds (one stage, set and checkout) whose openings disagree. Extra rounds never settle it: they show how often it is slow, and an opening that is slow only now and then is a fault too.
 /** @param {Row[]} rows @returns {Row[][]} */
-export const disagreeing = (rows) => Object.values(Object.groupBy(rows, seriesOf)).filter((series) => {
+export const disagreeing = (rows) => [...Map.groupBy(rows, (row) => seriesOf(row)).values()].filter((series) => {
   const openings = series.flatMap(({ playable }) => playable ?? [])
   return openings.length > 1 && apart(openings)
 })

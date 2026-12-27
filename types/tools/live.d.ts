@@ -37,6 +37,8 @@ interface Window {
   __mend: () => void
   __restore: () => void
   __restored?: number
+  __beat: () => void
+  __twoFrames: () => Promise<boolean>
   __wait: Promise<number>
   __change: () => void
   firstRowHeights: number[]

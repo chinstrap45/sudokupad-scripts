@@ -220,8 +220,7 @@ describe('problemsOf', () => {
   })
 
   it('says that openings disagree, with every round and what the slowest was busy with', () => {
-    const rows = openings('none', [3000, 47000])
-    rows[1].busy = { idle: 44000, top: [['(program)', 900]] }
+    const rows = [row('none', 0, { playable: 3000 }), row('none', 1, { playable: 47000, busy: { idle: 44000, top: [['(program)', 900]] } })]
     assert.deepEqual(problemsOf(rows), ['- Half solved, No scripts: openings disagree, 3.0 / 47.0 s. The slowest, round 2, was busy with: (program) 0.9 s; idle 44.0 s'])
   })
 
