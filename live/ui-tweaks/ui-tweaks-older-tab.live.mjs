@@ -3,6 +3,7 @@
 import { after, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { clickCell, pickTool } from '../board.mjs'
+import { toTenth } from '../page.mjs'
 import { STATUS, actButton, closeDialogWith, closeDialogsAFailedCaseOpens, dialogButton, openScriptDialog, paste, savedValue } from '../settings.mjs'
 import { settle } from '../settle.mjs'
 import { addPage, openWith, reloadWith, useBrowser } from '../session.mjs'
@@ -96,7 +97,7 @@ describe('UI Tweaks: a Save in an older tab (#2032)', { concurrency: false }, ()
     assert.equal(await stored(older, 'UiTweaks_wrapButtons'), null, 'the ticked box is not saved yet')
     assert.deepEqual(await Promise.all(['hideSelect', 'wrapButtons'].map((id) => box(older, id).isChecked())), [true, true])
     const givenSize = await older.locator('#ui-tweaks-sample > .sample-given').evaluate((el) => window.getComputedStyle(el).fontSize)
-    assert.equal(givenSize, '57.6px', 'the sample shows the pasted size')
+    assert.equal(toTenth(givenSize), '57.6px', 'the sample shows the pasted size')
     await closeDialogWith(older, 'Save', DIALOG)
     assert.deepEqual(await Promise.all(['hideSelect', 'wrapButtons', 'digitSize'].map((id) => stored(older, `UiTweaks_${id}`))), [true, true, 120])
   })

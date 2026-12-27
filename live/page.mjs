@@ -282,6 +282,10 @@ export async function startPuzzle (p, { beforeStart, logPauses = false } = {}) {
 /** @type {(transform: string) => number} */
 export const scaleOf = (transform) => transform === 'none' ? 1 : parseFloat(/matrix\(([\d.]+)/.exec(transform)[1])
 
+// Firefox rounds a computed font size to 10 significant bits, so 19.2px reads 19.1875px there and 57.6px reads 57.625px.
+/** @type {(px: string) => string} */
+export const toTenth = (px) => `${Math.round(parseFloat(px) * 10) / 10}px`
+
 /** @param {Page} page @param {string} selector */
 const scaleNow = async (page, selector) => scaleOf(await page.evaluate((s) => window.getComputedStyle(document.querySelector(s)).transform, selector))
 
