@@ -7,9 +7,9 @@ import { enter, markMode, pickTool, placeNote } from '../board.mjs'
 import { decode, pixelsDiffering } from '../pixels.mjs'
 import { openWithAllScripts } from '../all-scripts.mjs'
 import { DARK_PAGE_STYLE } from '../scripts.mjs'
-import { openSettings, openSettingsDialog } from '../settings.mjs'
+import { closeDialogWith, closeDialogsAFailedCaseOpens, dialogButton, openScriptDialog, openSettings, openSettingsDialog, savedValue } from '../settings.mjs'
 import { readUntil, SETTLE_MS, settle, stable } from '../settle.mjs'
-import { openWith, reloadWith, scriptSource, useBrowser } from '../session.mjs'
+import { addPage, openWith, reloadWith, scriptSource, useBrowser } from '../session.mjs'
 import { FONT_BAR } from '../auto-rules-resizer/auto-rules-resizer-fixtures.mjs'
 import { headerVersion } from '../../userscript-header.js'
 
@@ -608,6 +608,42 @@ describe('the page color dialog', { concurrency: false }, () => {
 
   it('no uncaught page errors', () => {
     assert.deepEqual(errors, [])
+  })
+})
+
+describe('two tabs, the older not reloaded (#2232)', { concurrency: false }, () => {
+  const FILE = 'dark-page.user.js'
+  const DIALOG_PICKER = `.dialog ${PICKER}`
+  let context, older, newer
+  const openIn = (p) => openScriptDialog(p, 'Dark Page', DIALOG_PICKER)
+  const saveNavyInNewer = async () => {
+    await openIn(newer)
+    await newer.locator(`${SWATCH}[aria-label=Navy]`).click()
+    await closeDialogWith(newer, 'Save', DIALOG_PICKER)
+    assert.equal(await savedValue(older, DATA_KEY), '#14264d')
+  }
+
+  before(async () => {
+    ;({ context, p: older } = await openWith(browser(), [FILE]))
+    ;({ p: newer } = await addPage(context, [FILE]))
+  })
+  after(async () => { await context.close() })
+  closeDialogsAFailedCaseOpens(() => older)
+  closeDialogsAFailedCaseOpens(() => newer)
+
+  it('Restore defaults then Save in the older tab replaces the color the newer one saved, though the older already showed the default', async () => {
+    await saveNavyInNewer()
+    await openIn(older)
+    await dialogButton(older, 'Restore defaults').click()
+    await closeDialogWith(older, 'Save', DIALOG_PICKER)
+    assert.equal(await savedValue(older, DATA_KEY), null)
+  })
+
+  it('a Save with nothing changed in the older tab leaves the newer one\'s color', async () => {
+    await saveNavyInNewer()
+    await openIn(older)
+    await closeDialogWith(older, 'Save', DIALOG_PICKER)
+    assert.equal(await savedValue(older, DATA_KEY), '#14264d')
   })
 })
 

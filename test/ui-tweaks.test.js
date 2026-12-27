@@ -5,7 +5,7 @@ const fs = require('node:fs')
 const path = require('node:path')
 const { assertDialogListenersGuarded } = require('./broken-sudokupad.js')
 const { fakeStore } = require('./fake-store.js')
-const { OPTIONS, SIZE_RANGES, MARK_HALO_SIZES, HALO_STRENGTHS, DIGIT_SIZES, MARK_SIZES, MARK_WEIGHTS, sizeText, CELL_WIDTH, CENTER_MARK_WIDTHS, LARGE_CENTER_MARK_WIDTHS, FIREFOX_CENTER_MARK_WIDTHS, FIREFOX_LARGE_CENTER_MARK_WIDTHS, centerMarkScale, DEFAULT_OPTIONS, OPTION_ROWS, readOptions, READERS, copiedSettings, buildCss, buildBoardCss, buildHaloCss, sampleBoardSvg, pastedOptions, withInertTab, ignoreKey, isHeldTabToStop, letterKeyHandlers, setLetterModeUnder, opensOnDigits, FEATURES, WHEEL_NOTCH, wheelDelta, accumulateWheel, steppedIndex, colorPageCss, paintablePalette, addColorPage, removeColorPage, addedPageCount, withoutAddedPages, samePalette } = require('../src/ui-tweaks/ui-tweaks.js')
+const { OPTIONS, SIZE_RANGES, MARK_HALO_SIZES, HALO_STRENGTHS, DIGIT_SIZES, MARK_SIZES, MARK_WEIGHTS, sizeText, CELL_WIDTH, CENTER_MARK_WIDTHS, LARGE_CENTER_MARK_WIDTHS, FIREFOX_CENTER_MARK_WIDTHS, FIREFOX_LARGE_CENTER_MARK_WIDTHS, centerMarkScale, DEFAULT_OPTIONS, OPTION_ROWS, readOptions, READERS, copiedSettings, buildCss, buildBoardCss, buildHaloCss, sampleBoardSvg, pastedOptions, withInertTab, ignoreKey, isHeldTabToStop, letterKeyHandlers, setLetterModeUnder, opensOnDigits, FEATURES, WHEEL_NOTCH, wheelDelta, accumulateWheel, steppedIndex, colorPageCss, paintablePalette, addColorPage, removeColorPage, addedPageCount, withoutAddedPages, samePalette, withCopiedPages, leftOutNote } = require('../src/ui-tweaks/ui-tweaks.js')
 const { pastedSettings } = require('../lib/settings-dialog.js')
 const { saveTable } = require('../lib/settings-table.js')
 const { lackingInternals } = require('../lib/sudokupad.js')
@@ -684,6 +684,69 @@ test('samePalette: key order does not count; a color, a key or a page does', () 
   assert.equal(samePalette(one, { ...one, colors: { ...one.colors, u1: 'rgb(1, 2, 3)' } }), false)
   assert.equal(samePalette(one, { ...one, colors: { ...one.colors, x: 'rgb(1, 2, 3)' } }), false)
   assert.equal(samePalette(one, { ...one, pages: stockPalette().pages }), false)
+})
+
+// What Copy carries of a palette's added pages, as Paste reads it.
+const copiedPagesOf = (palette) => {
+  const { values, skipped } = pastedSettings(copiedSettings(fakeStore({ ToolColor_palette: palette })), READERS)
+  assert.equal(skipped, 0)
+  return values.UiTweaks_colorPages
+}
+
+test('Copy carries the added color pages with their colors (#2232), and names none when there is none', () => {
+  const palette = addColorPage(stockPalette())
+  palette.colors.u1 = 'rgb(16, 32, 48)'
+  const [page, ...more] = copiedPagesOf(palette)
+  assert.deepEqual(more, [])
+  assert.deepEqual(Object.keys(page), tens('u'))
+  assert.deepEqual([page.u0, page.u1, page.u2], ['transparent', 'rgb(16, 32, 48)', 'rgb(255, 223, 186)'])
+  for (const saved of [undefined, stockPalette(), { colors: {}, pages: 'x' }, { colors: {}, pages: ['x'] }]) assert.equal(copiedPagesOf(saved), undefined)
+})
+
+test('a pasted copy brings back every added page taken out since, under its own keys and colors', () => {
+  const palette = addColorPage(addColorPage(stockPalette()))
+  palette.colors.v3 = 'rgb(16, 32, 48)'
+  assert.deepEqual(withCopiedPages(stockPalette(), copiedPagesOf(palette)), palette)
+})
+
+test('a page already there is not added twice, whatever its keys, and no page is removed', () => {
+  const palette = addColorPage(stockPalette())
+  const pages = copiedPagesOf(palette)
+  const two = addColorPage(palette)
+  assert.deepEqual(withCopiedPages(two, pages), two)
+  const moved = { ...stockPalette(), pages: [...stockPalette().pages, tens('w')] }
+  tens('w').forEach((key, at) => { moved.colors[key] = pages[0][`u${at}`] })
+  assert.deepEqual(withCopiedPages(moved, pages), moved)
+  // Two alike in the copy are two pages.
+  assert.equal(addedPageCount(withCopiedPages(palette, [pages[0], pages[0]])), 2)
+})
+
+test('a page whose keys are taken by other colors goes on free keys, and leaves the keys of another pasted page to it', () => {
+  const copied = copiedPagesOf(addColorPage(addColorPage(stockPalette())))
+  const recolored = addColorPage(stockPalette())
+  recolored.colors.u1 = 'rgb(1, 2, 3)'
+  const next = withCopiedPages(recolored, copied)
+  assert.deepEqual(next.pages.slice(3), [tens('u'), tens('v'), tens('w')])
+  assert.equal(next.colors.u1, 'rgb(1, 2, 3)')
+  assert.equal(next.colors.v1, copied[1].v1)
+  assert.equal(next.colors.w1, copied[0].u1)
+})
+
+test('a pasted page with no room is left out and told of', () => {
+  const full = addColorPage(addColorPage(addColorPage(stockPalette())))
+  const recolored = { ...full, colors: { ...full.colors, u1: 'rgb(1, 2, 3)' } }
+  const pages = copiedPagesOf(full)
+  assert.deepEqual(withCopiedPages(recolored, pages), recolored)
+  assert.equal(leftOutNote(recolored, pages), ' 1 color page could not be added.')
+  assert.equal(leftOutNote(stockPalette(), pages), ' 3 color pages could not be added.')
+  assert.equal(leftOutNote(undefined, pages), ' 3 color pages could not be added.')
+  assert.equal(leftOutNote(full, pages), '')
+})
+
+test('a paste refuses color pages that are no list of pages on the script\'s own keys, or hold a value that is no color', () => {
+  const read = READERS.UiTweaks_colorPages
+  for (const page of [{ u0: 'transparent', u1: 'rgb(1, 2, 3)' }, { u0: '#102030' }, { u0: 'hsl(10deg 20% 30% / 50%)' }]) assert.deepEqual(read([page]), [page])
+  for (const bad of [null, {}, 'u0', [null], [{}], [['u0']], [{ 1: 'red' }], [{ x0: 'red' }], [{ u0: 1 }], [{ u0: 'url(//x.test/a)' }], [{ u0: 'red; color: blue' }], [{ u0: 'var(--a)' }]]) assert.equal(read(bad), undefined, JSON.stringify(bad))
 })
 
 test('Mark weight (#1974): the slider lands on 0.75 px exactly, and Off at 0', () => {

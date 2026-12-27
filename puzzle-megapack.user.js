@@ -6092,6 +6092,7 @@ ${stack}`;
     const snapshotSave3 = () => snapshotStore(store2, tableKeys(SETTING_ROWS3));
     return function openDialog3() {
       let picked = page.color();
+      let restored = false;
       const body = showSettingsDialog(dialogs, {
         prefix: CLASS_PREFIX4,
         name: script.name,
@@ -6101,7 +6102,7 @@ ${stack}`;
         bodyId: DIALOG_ID3,
         styleId: DIALOG_STYLE_ID3,
         css: DIALOG_CSS2,
-        changed: () => picked !== page.color(),
+        changed: () => restored || picked !== page.color(),
         // However the dialog closes, the page goes back to the saved color; a Save has already made the pick the saved one.
         onClosed: () => page.show(page.color()),
         snapshot: snapshotSave3,
@@ -6117,7 +6118,10 @@ ${stack}`;
             show(page.color());
           }
         },
-        restore: () => show(DEFAULT_COLOR)
+        restore: () => {
+          restored = true;
+          show(DEFAULT_COLOR);
+        }
       });
       if (!body) return;
       const swatches = PAGE_SWATCHES.map((swatch) => `<button type="button" class="${SWATCH_CLASS}" data-color="${swatch.color}" title="${swatch.name}" aria-label="${swatch.name}" style="background-color: ${swatch.color}"></button>`).join("");
@@ -6255,6 +6259,13 @@ ${stack}`;
       return result;
     });
     return () => guarded.run(centre);
+  }
+  var LOCK_ATTRIBUTE = "data-sudokupad-scripts-board-lock";
+  var boardIsLocked = (doc = document) => doc.documentElement.hasAttribute(LOCK_ATTRIBUTE);
+  function lockBoard(guarded, feature, doc = document) {
+    limitRightDrag(guarded, feature, () => true);
+    doc.documentElement.setAttribute(LOCK_ATTRIBUTE, "");
+    guarded.onSkip(() => doc.documentElement.removeAttribute(LOCK_ATTRIBUTE));
   }
 
   // lib/dialog-rows.js
@@ -7371,7 +7382,7 @@ ${stack}`;
     const start = () => {
       turnOnOnceSettingsRead();
       options = saved.run(() => readOptions(Framework), () => DEFAULT_OPTIONS);
-      boardLock.whenPresent(() => limitRightDrag(boardLock, Framework.features.largepuzzle, () => true));
+      boardLock.whenPresent(() => lockBoard(boardLock, Framework.features.largepuzzle));
       fastReopen.whenPresent(() => skipReplayChecks(fastReopen, Framework.features.conflictchecker, Framework.app, () => options[SPEED_FIXES]));
       quickChecks.whenPresent(() => {
         const quick = createQuickChecks({
@@ -15047,6 +15058,99 @@ ${editor} .${prefix}divider { margin-left: 0; }
   var CLASS_PREFIX8 = "ui-tweaks-";
   var SVG_NS3 = "http://www.w3.org/2000/svg";
 
+  // src/ui-tweaks/color-pages.js
+  var STOCK_COLOR_KEYS = new Set("0123456789abcdefghijklmnopqrst");
+  var ADDED_PAGE_SIZE = 10;
+  var ADDED_COLOR_KEYS = ["u", "v", "w"].flatMap((letter) => Array.from({ length: ADDED_PAGE_SIZE }, (_, n) => `${letter}${n}`));
+  var ADDED_PAGE_PRESETS = [
+    ["rgb(255, 179, 186)", "rgb(255, 223, 186)", "rgb(255, 255, 186)", "rgb(186, 255, 201)", "rgb(186, 225, 255)", "rgb(213, 186, 255)", "rgb(255, 186, 240)", "rgb(196, 164, 132)", "rgb(176, 196, 196)"],
+    ["rgb(128, 0, 0)", "rgb(154, 99, 36)", "rgb(128, 128, 0)", "rgb(70, 153, 144)", "rgb(0, 0, 117)", "rgb(230, 25, 75)", "rgb(60, 180, 75)", "rgb(67, 99, 216)", "rgb(245, 130, 49)"],
+    ["rgb(170, 255, 195)", "rgb(255, 216, 177)", "rgb(220, 190, 255)", "rgb(250, 190, 212)", "rgb(255, 250, 200)", "rgb(66, 212, 244)", "rgb(191, 239, 69)", "rgb(240, 50, 230)", "rgb(169, 169, 169)"]
+  ];
+  var cssName = (key) => key.replace(/[^\w-]/g, (c) => `\\${c.codePointAt(0).toString(16)} `);
+  var colorPageCss = (palette) => {
+    const names = Object.keys(palette.colors).filter((key) => !STOCK_COLOR_KEYS.has(key)).map(cssName);
+    const root = names.length ? [`:root { ${names.map((name) => `--cell-color-${name}: initial;`).join(" ")} }`] : [];
+    return [...root, ...names.flatMap((name) => [
+      `.tool-colour button.digit[data-value="${name}"]:after { background: var(--cell-color-${name}); }`,
+      `.color-${name} { fill: var(--cell-color-${name}); }`
+    ])].join("\n");
+  };
+  var canPaint = (key) => key === key.toLowerCase() && !/[/,_]/.test(key);
+  function paintablePalette(palette) {
+    if (!palette?.colors || !Array.isArray(palette.pages) || !palette.pages.every(Array.isArray)) return null;
+    const free = ADDED_COLOR_KEYS.filter((key) => !Object.hasOwn(palette.colors, key));
+    const names = new Map(Object.keys(palette.colors).filter((key) => !canPaint(key)).slice(0, free.length).map((key, at) => [key, free[at]]));
+    if (names.size === 0) return null;
+    const named = (key) => names.get(key) ?? key;
+    return {
+      ...palette,
+      colors: Object.fromEntries(Object.entries(palette.colors).map(([key, color]) => [named(key), color])),
+      pages: palette.pages.map((page) => page.map(named))
+    };
+  }
+  var isAddedPage = (page) => page.length > 0 && page.every((key) => ADDED_COLOR_KEYS.includes(key));
+  var addedPageCount = (palette) => palette.pages.filter(isAddedPage).length;
+  function addColorPage(palette) {
+    const keys = ADDED_COLOR_KEYS.filter((key) => !Object.hasOwn(palette.colors, key)).slice(0, ADDED_PAGE_SIZE);
+    if (keys.length < ADDED_PAGE_SIZE) return null;
+    const preset = ADDED_PAGE_PRESETS[addedPageCount(palette) % ADDED_PAGE_PRESETS.length];
+    const colors = ["transparent", ...preset];
+    return {
+      ...palette,
+      colors: { ...palette.colors, ...Object.fromEntries(keys.map((key, at) => [key, colors[at]])) },
+      pages: [...palette.pages, keys]
+    };
+  }
+  function removeColorPage(palette, keys) {
+    const at = keys ? palette.pages.findLastIndex((page) => isAddedPage(page) && page.join() === keys.join()) : palette.pages.findLastIndex(isAddedPage);
+    if (at < 0) return null;
+    const pages = palette.pages.filter((page, index) => index !== at);
+    const shown = new Set(pages.flat());
+    const colors = Object.fromEntries(Object.entries(palette.colors).filter(([key]) => shown.has(key) || !palette.pages[at].includes(key)));
+    return { ...palette, colors, pages };
+  }
+  function withoutAddedPages(palette) {
+    let next = null;
+    for (let less = removeColorPage(palette); less; less = removeColorPage(less)) next = less;
+    return next;
+  }
+  var lastAddedPage = (palette) => palette.pages.findLast(isAddedPage);
+  var samePalette = (a, b) => JSON.stringify(a.pages) === JSON.stringify(b.pages) && Object.keys(a.colors).length === Object.keys(b.colors).length && Object.entries(a.colors).every(([key, color]) => b.colors[key] === color);
+  var PALETTE_KEY = "ToolColor_palette";
+  var savedPalette = (stored2) => paintablePalette(stored2) ?? (stored2?.colors && Array.isArray(stored2.pages) && stored2.pages.every(Array.isArray) ? stored2 : null);
+  var COLOR_PAGES_KEY = "UiTweaks_colorPages";
+  var COLOR = /^(#[0-9a-f]{3,8}|[a-z]+|(rgb|hsl)a?\([\d\s.,%/a-z]+\))$/i;
+  var isCopiedPage = (data) => isPlainObject(data) && Object.keys(data).length > 0 && Object.entries(data).every(([key, color]) => ADDED_COLOR_KEYS.includes(key) && typeof color === "string" && COLOR.test(color));
+  var readCopiedPages = (data) => Array.isArray(data) && data.every(isCopiedPage) ? data : void 0;
+  var copiedPages = (palette) => palette.pages.filter(isAddedPage).map((page) => Object.fromEntries(page.map((key) => [key, palette.colors[key]])));
+  function pagesNotIn(palette, pages) {
+    const colorsOf = (page) => Object.values(page).join("|");
+    const there = copiedPages(palette).map(colorsOf);
+    return pages.filter((page) => {
+      const at = there.indexOf(colorsOf(page));
+      if (at >= 0) there.splice(at, 1);
+      return at < 0;
+    });
+  }
+  function withCopiedPages(palette, pages) {
+    let next = palette;
+    const isFree = (key) => !Object.hasOwn(next.colors, key);
+    const ownKeysFree = (page) => Object.keys(page).every(isFree);
+    const missing = pagesNotIn(palette, pages);
+    for (const page of [...missing.filter(ownKeysFree), ...missing.filter((one) => !ownKeysFree(one))]) {
+      const colors = Object.values(page);
+      const keys = ownKeysFree(page) ? Object.keys(page) : ADDED_COLOR_KEYS.filter(isFree).slice(0, colors.length);
+      if (keys.length < colors.length) continue;
+      next = { ...next, colors: { ...next.colors, ...Object.fromEntries(keys.map((key, at) => [key, colors[at]])) }, pages: [...next.pages, keys] };
+    }
+    return next;
+  }
+  function leftOutNote(palette, pages = []) {
+    const count = (palette ? pagesNotIn(palette, pages) : pages).length;
+    return count ? ` ${count} color page${count === 1 ? "" : "s"} could not be added.` : "";
+  }
+
   // src/ui-tweaks/options.js
   var OPTIONS = [
     { id: "tab", key: "UiTweaks_tab", label: "Tab never switches to letters", hint: "The letter button and / still switch.", default: true },
@@ -15114,7 +15218,13 @@ ${editor} .${prefix}divider { margin-left: 0; }
   ];
   var optionsTable2 = settingsOf(OPTION_ROWS2);
   var DEFAULT_OPTIONS2 = optionsTable2.defaults;
-  var { read: readOptions2, readers: READERS8, copied: copiedSettings8, pasted: pastedOptions2 } = optionsTable2;
+  var { read: readOptions2, pasted: pastedOptions2 } = optionsTable2;
+  var READERS8 = { ...optionsTable2.readers, [COLOR_PAGES_KEY]: readCopiedPages };
+  function copiedSettings8(store2) {
+    const palette = savedPalette(store2.getData(PALETTE_KEY));
+    const pages = palette ? copiedPages(palette) : [];
+    return JSON.stringify({ ...JSON.parse(optionsTable2.copied(store2)), ...pages.length > 0 && { [COLOR_PAGES_KEY]: pages } });
+  }
 
   // src/ui-tweaks/letter-keys.js
   var TOGGLE_KEY = "/";
@@ -15179,66 +15289,6 @@ ${editor} .${prefix}divider { margin-left: 0; }
     return { steps, state: { rest: total - steps * WHEEL_NOTCH, at: now } };
   }
   var steppedIndex = (index, count, steps) => wrapIndex(index < 0 && steps < 0 ? 0 : index, steps, count);
-
-  // src/ui-tweaks/color-pages.js
-  var STOCK_COLOR_KEYS = new Set("0123456789abcdefghijklmnopqrst");
-  var ADDED_PAGE_SIZE = 10;
-  var ADDED_COLOR_KEYS = ["u", "v", "w"].flatMap((letter) => Array.from({ length: ADDED_PAGE_SIZE }, (_, n) => `${letter}${n}`));
-  var ADDED_PAGE_PRESETS = [
-    ["rgb(255, 179, 186)", "rgb(255, 223, 186)", "rgb(255, 255, 186)", "rgb(186, 255, 201)", "rgb(186, 225, 255)", "rgb(213, 186, 255)", "rgb(255, 186, 240)", "rgb(196, 164, 132)", "rgb(176, 196, 196)"],
-    ["rgb(128, 0, 0)", "rgb(154, 99, 36)", "rgb(128, 128, 0)", "rgb(70, 153, 144)", "rgb(0, 0, 117)", "rgb(230, 25, 75)", "rgb(60, 180, 75)", "rgb(67, 99, 216)", "rgb(245, 130, 49)"],
-    ["rgb(170, 255, 195)", "rgb(255, 216, 177)", "rgb(220, 190, 255)", "rgb(250, 190, 212)", "rgb(255, 250, 200)", "rgb(66, 212, 244)", "rgb(191, 239, 69)", "rgb(240, 50, 230)", "rgb(169, 169, 169)"]
-  ];
-  var cssName = (key) => key.replace(/[^\w-]/g, (c) => `\\${c.codePointAt(0).toString(16)} `);
-  var colorPageCss = (palette) => {
-    const names = Object.keys(palette.colors).filter((key) => !STOCK_COLOR_KEYS.has(key)).map(cssName);
-    const root = names.length ? [`:root { ${names.map((name) => `--cell-color-${name}: initial;`).join(" ")} }`] : [];
-    return [...root, ...names.flatMap((name) => [
-      `.tool-colour button.digit[data-value="${name}"]:after { background: var(--cell-color-${name}); }`,
-      `.color-${name} { fill: var(--cell-color-${name}); }`
-    ])].join("\n");
-  };
-  var canPaint = (key) => key === key.toLowerCase() && !/[/,_]/.test(key);
-  function paintablePalette(palette) {
-    if (!palette?.colors || !Array.isArray(palette.pages) || !palette.pages.every(Array.isArray)) return null;
-    const free = ADDED_COLOR_KEYS.filter((key) => !Object.hasOwn(palette.colors, key));
-    const names = new Map(Object.keys(palette.colors).filter((key) => !canPaint(key)).slice(0, free.length).map((key, at) => [key, free[at]]));
-    if (names.size === 0) return null;
-    const named = (key) => names.get(key) ?? key;
-    return {
-      ...palette,
-      colors: Object.fromEntries(Object.entries(palette.colors).map(([key, color]) => [named(key), color])),
-      pages: palette.pages.map((page) => page.map(named))
-    };
-  }
-  var isAddedPage = (page) => page.length > 0 && page.every((key) => ADDED_COLOR_KEYS.includes(key));
-  var addedPageCount = (palette) => palette.pages.filter(isAddedPage).length;
-  function addColorPage(palette) {
-    const keys = ADDED_COLOR_KEYS.filter((key) => !Object.hasOwn(palette.colors, key)).slice(0, ADDED_PAGE_SIZE);
-    if (keys.length < ADDED_PAGE_SIZE) return null;
-    const preset = ADDED_PAGE_PRESETS[addedPageCount(palette) % ADDED_PAGE_PRESETS.length];
-    const colors = ["transparent", ...preset];
-    return {
-      ...palette,
-      colors: { ...palette.colors, ...Object.fromEntries(keys.map((key, at) => [key, colors[at]])) },
-      pages: [...palette.pages, keys]
-    };
-  }
-  function removeColorPage(palette, keys) {
-    const at = keys ? palette.pages.findLastIndex((page) => isAddedPage(page) && page.join() === keys.join()) : palette.pages.findLastIndex(isAddedPage);
-    if (at < 0) return null;
-    const pages = palette.pages.filter((page, index) => index !== at);
-    const shown = new Set(pages.flat());
-    const colors = Object.fromEntries(Object.entries(palette.colors).filter(([key]) => shown.has(key) || !palette.pages[at].includes(key)));
-    return { ...palette, colors, pages };
-  }
-  function withoutAddedPages(palette) {
-    let next = null;
-    for (let less = removeColorPage(palette); less; less = removeColorPage(less)) next = less;
-    return next;
-  }
-  var lastAddedPage = (palette) => palette.pages.findLast(isAddedPage);
-  var samePalette = (a, b) => JSON.stringify(a.pages) === JSON.stringify(b.pages) && Object.keys(a.colors).length === Object.keys(b.colors).length && Object.entries(a.colors).every(([key, color]) => b.colors[key] === color);
 
   // src/ui-tweaks/board-css.js
   var HIDE_SELECT_CSS = `${BOTTOM_ROW} [data-control="select"] { display: none !important; }`;
@@ -15817,10 +15867,12 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS2}`, halo, options[HALO_STRENGTH])}${halo
   var DIALOG_ID6 = `${CLASS_PREFIX8}dialog`;
   var DIALOG_STYLE_ID6 = `${DIALOG_ID6}-style`;
   var COLUMNS = "minmax(0, 400px) minmax(0, 450px)";
+  var ROW_HIDDEN2 = `${CLASS_PREFIX8}row-hidden`;
   var DIALOG_CSS5 = [
     twoColumnCss({ editor: `#${DIALOG_ID6}`, prefix: CLASS_PREFIX8, columns: COLUMNS, width: "max-content" }),
     `#${DIALOG_ID6} input[data-option]:disabled { opacity: 0.5; cursor: default; }`,
     ...rowRules(`#${DIALOG_ID6}`, CLASS_PREFIX8),
+    `#${DIALOG_ID6} .${ROW_HIDDEN2} { visibility: hidden; }`,
     `#${DIALOG_ID6} .${CLASS_PREFIX8}sample-holder { margin: 6px 0 10px; }`,
     `#${DIALOG_ID6} [data-color-page] { font: inherit; min-height: ${MIN_TARGET_PX}px; margin: 4px 8px 4px 0; padding: 4px 12px; }`,
     `#${DIALOG_ID6} [data-color-page]:disabled { opacity: 0.5; }`,
@@ -15893,15 +15945,11 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS2}`, halo, options[HALO_STRENGTH])}${halo
       });
     }
     const currentPalette = () => colorPages.run(() => Framework.app.tools.colour.palette);
-    const PALETTE_KEY = "ToolColor_palette";
-    const storedPalette = (own) => {
-      const stored2 = Framework.getData(PALETTE_KEY);
-      return (stored2 && paintablePalette(stored2)) ?? (stored2?.colors && Array.isArray(stored2.pages) ? stored2 : own);
-    };
+    const storedPalette = () => savedPalette(Framework.getData(PALETTE_KEY)) ?? currentPalette();
     function savePalette(steps) {
       colorPages.runInDialog(() => {
         const tool = Framework.app.tools.colour;
-        const stored2 = storedPalette(tool.palette);
+        const stored2 = storedPalette();
         const next = steps.reduce((palette, step) => step(palette) ?? palette, stored2);
         if (samePalette(next, stored2) && samePalette(next, tool.palette)) return;
         writeOrRestore(() => {
@@ -15913,6 +15961,12 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS2}`, halo, options[HALO_STRENGTH])}${halo
         });
       });
     }
+    const snapshotPalette = () => snapshotStore(savedOptionsStore, [PALETTE_KEY], () => {
+      const was = currentPalette();
+      return () => colorPages.run(() => {
+        if (was) Framework.app.tools.colour.setPalette(was);
+      });
+    });
     let recentreBoard = () => {
     };
     function showBoard(shown = options) {
@@ -15935,7 +15989,7 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS2}`, halo, options[HALO_STRENGTH])}${halo
     const dialogs = guard.dialogsFor(settingsEntry);
     const savedOptionsStore = guard.storeFor(saved);
     function openDialog3() {
-      const { draft, changed, snapshot, save, restore, paste, copyPaste } = settingsDraft({ table: optionsTable2, store: savedOptionsStore, current: () => options, apply: applyOptions, show: (name) => showDraft(name), runInDialog: (read) => saved.runInDialog(read), canRestore: (name) => !field(name).disabled });
+      const { draft, changed, snapshot, save, restore, paste } = settingsDraft({ table: optionsTable2, store: savedOptionsStore, current: () => options, apply: applyOptions, show: (name) => showDraft(name), runInDialog: (read) => saved.runInDialog(read), canRestore: (name) => !field(name).disabled });
       let pages = null;
       let pageSteps = [];
       const draftPalette = () => pages ?? currentPalette();
@@ -15956,10 +16010,33 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS2}`, halo, options[HALO_STRENGTH])}${halo
           save();
           if (pageSteps.length > 0) savePalette(pageSteps);
         },
-        copyPaste: { ...copyPaste, apply: (values) => {
-          paste(values);
-          drawSample();
-        } },
+        copyPaste: {
+          copied: () => saved.runInDialog(() => copiedSettings8(savedOptionsStore)),
+          readers: READERS8,
+          report: (values, skipped, from) => pasteReport(Object.keys(values).length, skipped, from) + leftOutNote(storedPalette(), values[COLOR_PAGES_KEY]),
+          snapshot: () => {
+            const undoOptions = snapshot();
+            const undoPalette = snapshotPalette();
+            return () => {
+              try {
+                undoOptions();
+              } finally {
+                undoPalette();
+              }
+            };
+          },
+          apply: (values) => {
+            const copied = values[COLOR_PAGES_KEY];
+            if (copied && !colorPages.off) savePalette([(palette) => withCopiedPages(palette, copied)]);
+            paste(values);
+            if (copied) {
+              pages = null;
+              pageSteps = [];
+              showPageButtons();
+            }
+            drawSample();
+          }
+        },
         restore: () => restoreDefaults(),
         // A dragged slider has shown its step on the board; closing without Save puts the saved sizes back (a Save has made them the saved ones).
         onClosed: () => previewSizes(options)
@@ -15980,6 +16057,7 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS2}`, halo, options[HALO_STRENGTH])}${halo
         if (SIZE_NAMES.includes(name)) {
           field(name).value = String(draft[name]);
           body.querySelector(`output[data-readout="${name}"]`).textContent = sizeText2(name, draft[name]);
+          if (name === MARK_HALO) field(HALO_STRENGTH).closest(`.${CLASS_PREFIX8}option`).classList.toggle(ROW_HIDDEN2, draft[MARK_HALO] === 0);
         } else field(name).checked = draft[name];
       };
       const restoreDefaults = () => {
@@ -15994,10 +16072,12 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS2}`, halo, options[HALO_STRENGTH])}${halo
         showPageButtons();
       };
       body.innerHTML = dialogBody2();
-      if (rowIsCapped(document, UI_TWEAKS_STYLE_ID)) {
-        field("wrapButtons").disabled = true;
-        field("wrapButtons").parentElement.querySelector("small").textContent = "Auto Color Cells or Adjustable Grid Labels already wraps this row, so this has no effect.";
-      }
+      const disable = (name, why) => {
+        field(name).disabled = true;
+        field(name).parentElement.querySelector("small").textContent = why;
+      };
+      if (rowIsCapped(document, UI_TWEAKS_STYLE_ID)) disable("wrapButtons", "Auto Color Cells or Adjustable Grid Labels already wraps this row, so this has no effect.");
+      if (boardIsLocked()) disable("rightDrag", "Large Puzzle Tools always does this, so this has no effect.");
       const colorPageButton = (act) => (
         /** @type {HTMLButtonElement} */
         body.querySelector(`[data-color-page="${act}"]`)
@@ -16222,6 +16302,12 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS2}`, halo, options[HALO_STRENGTH])}${halo
     saveEnveloped(store2, PROFILES_KEY, state);
     if (!savedMode(store2.getData(MODE_KEY))) store2.setData(MODE_KEY, mode);
   }
+  var paletteOf = (store2) => savedPalette(store2.getData(PALETTE_KEY)) ?? Framework.app.tools.colour.palette;
+  function addColorPages(store2, pages) {
+    const palette = paletteOf(store2);
+    const next = withCopiedPages(palette, pages);
+    if (next !== palette) store2.setData(PALETTE_KEY, next);
+  }
   var SCRIPTS = [
     { id: "adjustable-grid-labels", readers: READERS, upgrade: upgradedSides, copied: copiedSettings, rows: SETTING_ROWS },
     { id: "color-by-digit", readers: READERS2, copied: copiedSettings2, rows: PRELOAD_ROWS, raw: { [PROFILES_KEY]: savedProfilesKeepingMode }, alsoWrites: [MODE_KEY] },
@@ -16230,7 +16316,7 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS2}`, halo, options[HALO_STRENGTH])}${halo
     { id: "large-puzzle-tools", readers: READERS5, copied: copiedSettings5, rows: OPTION_ROWS },
     { id: "pen-tool-extras", readers: READERS6, copied: copiedSettings6, rows: SETTING_ROWS4, raw: { [COLORS_KEY]: (store2, colors) => store2.setData(COLORS_KEY, colors) } },
     { id: "text-anywhere", readers: READERS7, upgrade: withNewKeys, copied: copiedSettings7, rows: LOOKS, save: saveLook, raw: { [COLORS_KEY2]: (store2, colors) => store2.setData(COLORS_KEY2, colors) } },
-    { id: "ui-tweaks", readers: READERS8, copied: copiedSettings8, rows: OPTION_ROWS2 }
+    { id: "ui-tweaks", readers: READERS8, copied: copiedSettings8, rows: OPTION_ROWS2, raw: { [COLOR_PAGES_KEY]: addColorPages }, alsoWrites: [PALETTE_KEY] }
   ];
   function readSwitches(data, ids) {
     if (!isPlainObject(data)) return void 0;
@@ -16285,7 +16371,7 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS2}`, halo, options[HALO_STRENGTH])}${halo
       copiedMessage: `Settings copied. ${NOT_CARRIED_NOTE}`,
       readers,
       upgrade: upgradedCopy,
-      report: pasteMessage,
+      report: (values, skipped, from) => pasteMessage(values, skipped, from) + (Object.hasOwn(values, COLOR_PAGES_KEY) ? leftOutNote(paletteOf(pageStore), values[COLOR_PAGES_KEY]) : ""),
       // The pasted settings are in two places, so a snapshot of both puts both back.
       snapshot: () => undoAll([snapshotStore(pageStore, keys), snapshotChoice()]),
       apply: (values) => {

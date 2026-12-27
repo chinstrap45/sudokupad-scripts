@@ -1,4 +1,5 @@
 import { savedBoolean, oneOf, settingsOf } from '../../lib/settings-table.js'
+import { COLOR_PAGES_KEY, PALETTE_KEY, copiedPages, readCopiedPages, savedPalette } from './color-pages.js'
 
 // Each option's saved boolean is kept under its own key, which is also its name in Copy settings.
 /** @typedef {Record<string, any>} Options the options by name: each one's value is a boolean, a number or a corner name, by its row */
@@ -87,4 +88,14 @@ export const OPTION_ROWS = [
 ]
 export const optionsTable = settingsOf(OPTION_ROWS)
 export const DEFAULT_OPTIONS = optionsTable.defaults
-export const { read: readOptions, readers: READERS, copied: copiedSettings, pasted: pastedOptions } = optionsTable
+export const { read: readOptions, pasted: pastedOptions } = optionsTable
+
+// Copy settings carries the added color pages beside the options.
+/** @type {Record<string, Reader>} */
+export const READERS = { ...optionsTable.readers, [COLOR_PAGES_KEY]: readCopiedPages }
+/** @param {Store} store */
+export function copiedSettings (store) {
+  const palette = savedPalette(store.getData(PALETTE_KEY))
+  const pages = palette ? copiedPages(palette) : []
+  return JSON.stringify({ ...JSON.parse(optionsTable.copied(store)), ...(pages.length > 0 && { [COLOR_PAGES_KEY]: pages }) })
+}

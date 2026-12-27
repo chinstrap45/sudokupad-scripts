@@ -3,7 +3,7 @@ import { after, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { clickCell, pickTool } from '../board.mjs'
 import { setInputValue } from '../input.mjs'
-import { STATUS, closeDialogWith, dialogButton, openScriptDialog, closeDialogsAFailedCaseOpens, savedValue } from '../settings.mjs'
+import { STATUS, actButton, closeDialogWith, dialogButton, openScriptDialog, closeDialogsAFailedCaseOpens, paste, savedValue } from '../settings.mjs'
 import { settle } from '../settle.mjs'
 import { addScripts, openWith, reloadWith, useBrowser } from '../session.mjs'
 import { UI_TWEAKS_DIALOG as DIALOG } from '../scripts.mjs'
@@ -144,6 +144,98 @@ describe('UI Tweaks: color pages', { concurrency: false }, () => {
     assert.equal(await pageCount(p), 3)
     assert.equal(await p.evaluate(() => Object.keys(Framework.getData('ToolColor_palette').colors).length), 30)
     assert.equal(await p.evaluate(() => Framework.app.puzzle.cells.filter((cell) => cell.colours.includes('u6')).length), 1)
+  })
+
+  it('no page error', () => assert.deepEqual(errors, []))
+})
+
+describe('UI Tweaks: Copy settings and Paste settings carry the added color pages (#2232)', { concurrency: false }, () => {
+  const browser = useBrowser()
+  let context, p, errors, copied
+  const palette = () => savedValue(p, 'ToolColor_palette')
+  const recolor = (key, color) => p.evaluate(([k, c]) => Framework.app.tools.colour.setColor(k, c), [key, color])
+
+  before(async () => { ;({ context, p, errors } = await openWith(browser(), [SCRIPT_FILE], { contextOptions: { permissions: ['clipboard-read', 'clipboard-write'] } })) })
+  after(async () => { await context.close() })
+  closeDialogsAFailedCaseOpens(() => p)
+
+  it('Copy, Restore defaults, Save, Paste brings back the page, its picked color and the painted cell', async () => {
+    await openDialog(p)
+    await add(p).click()
+    await closeDialogWith(p, 'Save', DIALOG)
+    await recolor('u3', 'rgb(16, 32, 48)')
+    await pickTool(p, 'colour')
+    await clickCell(p, 0, 0)
+    await p.evaluate(() => Framework.app.tools.colour.setPage(3))
+    await colorButton(p, 'u3').click()
+    const before = await palette()
+    await openDialog(p)
+    await actButton(p, 'copy-settings').click()
+    await p.locator(STATUS).filter({ hasText: 'Settings copied.' }).waitFor()
+    copied = await p.evaluate(() => navigator.clipboard.readText())
+    await dialogButton(p, 'Restore defaults').click()
+    await closeDialogWith(p, 'Save', DIALOG)
+    assert.equal(await pageCount(p), 3)
+    await openDialog(p)
+    assert.equal(await paste(p, copied), 'Pasted 13 settings.')
+    assert.deepEqual((await palette()).pages, before.pages, 'saved at once')
+    assert.deepEqual((await palette()).colors, before.colors)
+    assert.equal(await pageCount(p), 4)
+    assert.equal(await remove(p).isDisabled(), false, 'the dialog knows of the page')
+    await closeDialogWith(p, 'Cancel', DIALOG)
+    assert.equal(await settle(() => fill(p, 'u3'), 'rgb(16, 32, 48)'), 'rgb(16, 32, 48)')
+  })
+
+  it('a second Paste adds no page, and one after an unsaved Restore defaults keeps the page through a Save', async () => {
+    await openDialog(p)
+    await paste(p, copied)
+    assert.equal(await pageCount(p), 4)
+    await dialogButton(p, 'Restore defaults').click()
+    await paste(p, copied)
+    await closeDialogWith(p, 'Save', DIALOG)
+    assert.equal((await palette()).pages.length, 4)
+  })
+
+  it('text copied before this change pastes, touches no page and keeps an unsaved Add', async () => {
+    const { UiTweaks_colorPages: pages, ...older } = JSON.parse(copied)
+    assert.equal(pages.length, 1)
+    await openDialog(p)
+    await add(p).click()
+    assert.equal(await paste(p, JSON.stringify(older)), 'Pasted 12 settings.')
+    assert.equal(await pageCount(p), 4)
+    await closeDialogWith(p, 'Save', DIALOG)
+    assert.equal(await pageCount(p), 5)
+  })
+
+  it('a page with no room is named in the message', async () => {
+    await openDialog(p)
+    await add(p).click()
+    await closeDialogWith(p, 'Save', DIALOG)
+    assert.equal(await pageCount(p), 6)
+    await recolor('u3', 'rgb(1, 2, 3)')
+    await openDialog(p)
+    assert.equal(await paste(p, copied), 'Pasted 13 settings. 1 color page could not be added.')
+    assert.equal((await palette()).colors.u3, 'rgb(1, 2, 3)')
+    await closeDialogWith(p, 'Cancel', DIALOG)
+  })
+
+  it('a Paste whose options fail to save takes its page out again, in the tab and the saved palette', async () => {
+    await openDialog(p)
+    await dialogButton(p, 'Restore defaults').click()
+    await closeDialogWith(p, 'Save', DIALOG)
+    await p.evaluate(() => {
+      const setData = Framework.setData
+      Framework.setData = (key, value) => {
+        if (key === 'UiTweaks_digitSize') { Framework.setData = setData; throw new Error('planted') }
+        return setData.call(Framework, key, value)
+      }
+    })
+    await openDialog(p)
+    assert.equal(await paste(p, JSON.stringify({ ...JSON.parse(copied), UiTweaks_digitSize: 120 })), 'Could not paste: planted')
+    assert.equal(await pageCount(p), 3)
+    assert.equal((await palette()).pages.length, 3)
+    assert.equal(await remove(p).isDisabled(), true)
+    await closeDialogWith(p, 'Cancel', DIALOG)
   })
 
   it('no page error', () => assert.deepEqual(errors, []))

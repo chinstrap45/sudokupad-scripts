@@ -1,6 +1,6 @@
 /* global PuzzleTools, SvgRenderer, Checker */
 import { addSettingsEntry } from '../../lib/settings-dialog.js'
-import { limitRightDrag } from '../../lib/right-drag.js'
+import { lockBoard } from '../../lib/right-drag.js'
 import { createDialog } from './dialog.js'
 import { LARGE_PUZZLE, TURNED_ON_KEY, turnsOnNow } from './first-run.js'
 import { skipReplayChecks } from './fast-reopen.js'
@@ -71,7 +71,7 @@ export function runPage (guard, script) {
   const start = () => {
     turnOnOnceSettingsRead()
     options = saved.run(() => readOptions(Framework), () => DEFAULT_OPTIONS)
-    boardLock.whenPresent(() => limitRightDrag(boardLock, Framework.features.largepuzzle, () => true))
+    boardLock.whenPresent(() => lockBoard(boardLock, Framework.features.largepuzzle))
     fastReopen.whenPresent(() => skipReplayChecks(fastReopen, Framework.features.conflictchecker, Framework.app, () => options[SPEED_FIXES]))
     quickChecks.whenPresent(() => {
       const quick = createQuickChecks({

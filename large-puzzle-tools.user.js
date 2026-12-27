@@ -1188,6 +1188,12 @@ ${stack}`;
     });
     return () => guarded.run(centre);
   }
+  var LOCK_ATTRIBUTE = "data-sudokupad-scripts-board-lock";
+  function lockBoard(guarded, feature, doc = document) {
+    limitRightDrag(guarded, feature, () => true);
+    doc.documentElement.setAttribute(LOCK_ATTRIBUTE, "");
+    guarded.onSkip(() => doc.documentElement.removeAttribute(LOCK_ATTRIBUTE));
+  }
 
   // lib/settings-table.js
   var savedBoolean = (data) => typeof data === "boolean" ? data : void 0;
@@ -2427,7 +2433,7 @@ ${stack}`;
     const start = () => {
       turnOnOnceSettingsRead();
       options = saved.run(() => readOptions(Framework), () => DEFAULT_OPTIONS);
-      boardLock.whenPresent(() => limitRightDrag(boardLock, Framework.features.largepuzzle, () => true));
+      boardLock.whenPresent(() => lockBoard(boardLock, Framework.features.largepuzzle));
       fastReopen.whenPresent(() => skipReplayChecks(fastReopen, Framework.features.conflictchecker, Framework.app, () => options[SPEED_FIXES]));
       quickChecks.whenPresent(() => {
         const quick = createQuickChecks({

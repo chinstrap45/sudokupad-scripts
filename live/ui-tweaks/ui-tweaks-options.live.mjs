@@ -21,7 +21,8 @@ const EXTRA_BUTTONS = ['five', 'six', 'seven']
 const browser = useBrowser()
 
 const box = (p, id) => p.locator(`${DIALOG} input[data-option="${id}"]`)
-const wrapNote = (p) => p.locator(`${DIALOG} label:has(input[data-option="wrapButtons"]) small`).textContent()
+const wrapNote = (p) => noteOf(p, 'wrapButtons')
+const noteOf = (p, id) => p.locator(`${DIALOG} label:has(input[data-option="${id}"]) small`).textContent()
 const openDialog = (p) => openScriptDialog(p, 'UI Tweaks', DIALOG)
 async function chooseAndSave (p, choices) {
   await openDialog(p)
@@ -318,6 +319,72 @@ describe('with Adjustable Grid Labels', { concurrency: false }, () => {
     await openDialog(p)
     assert.equal(await box(p, 'wrapButtons').isDisabled(), true)
     assert.match(await wrapNote(p), /already wraps this row/)
+    await closeDialogWith(p, 'Cancel', DIALOG)
+  })
+})
+
+describe('with Large Puzzle Tools', { concurrency: false }, () => {
+  let context, p
+  const rightDrag = () => box(p, 'rightDrag')
+
+  before(async () => {
+    ;({ context, p } = await open(['large-puzzle-tools.user.js', SCRIPT_FILE]))
+    await p.evaluate(() => Framework.setData('UiTweaks_rightDrag', false))
+    await reloadWith(p, ['large-puzzle-tools.user.js', SCRIPT_FILE])
+  })
+  after(async () => { await context.close() })
+  closeDialogsAFailedCaseOpens(() => p)
+
+  it('Right-drag pans only when zoomed in is off to the touch while the board lock holds, says why, and Restore defaults and Save keep its value (#2232)', async () => {
+    await openDialog(p)
+    assert.equal(await rightDrag().isDisabled(), true)
+    assert.equal(await rightDrag().isChecked(), false)
+    assert.equal(await noteOf(p, 'rightDrag'), 'Large Puzzle Tools always does this, so this has no effect.')
+    await dialogButton(p, 'Restore defaults').click()
+    await closeDialogWith(p, 'Save', DIALOG)
+    assert.equal(await p.evaluate(() => Framework.getData('UiTweaks_rightDrag')), false)
+  })
+
+  it('it works again once the lock has failed', async () => {
+    await p.evaluate(() => {
+      const feature = Framework.features.largepuzzle
+      Object.defineProperty(feature, 'zoomLevel', { configurable: true, get () { throw new Error('planted') } })
+      try { feature.handleMousemove({}) } catch {}
+      delete feature.zoomLevel
+      feature.zoomLevel = 1
+    })
+    await openDialog(p)
+    assert.equal(await rightDrag().isDisabled(), false)
+    assert.equal(await noteOf(p, 'rightDrag'), 'Zooming back out centers the board.')
+    await closeDialogWith(p, 'Cancel', DIALOG)
+  })
+})
+
+describe('the Halo strength row', { concurrency: false }, () => {
+  let context, p
+  const strength = () => p.locator(`${DIALOG} input[data-option="haloStrength"]`)
+  const halo = () => p.locator(`${DIALOG} input[data-option="markHalo"]`)
+
+  before(async () => { ;({ context, p } = await open([SCRIPT_FILE])) })
+  after(async () => { await context.close() })
+  closeDialogsAFailedCaseOpens(() => p)
+
+  it('shows only while Halo size is not Off, and the rows below keep their place (#2232)', async () => {
+    await openDialog(p)
+    const digitSizeTop = () => p.locator(`${DIALOG} input[data-option="digitSize"]`).evaluate((el) => el.getBoundingClientRect().top)
+    const top = await digitSizeTop()
+    assert.equal(await strength().isVisible(), false)
+    await halo().fill('4')
+    assert.equal(await strength().isVisible(), true)
+    assert.equal(await digitSizeTop(), top)
+    await halo().fill('0')
+    assert.equal(await strength().isVisible(), false)
+    await halo().fill('4')
+    await closeDialogWith(p, 'Save', DIALOG)
+    await openDialog(p)
+    assert.equal(await strength().isVisible(), true)
+    await dialogButton(p, 'Restore defaults').click()
+    assert.equal(await strength().isVisible(), false)
     await closeDialogWith(p, 'Cancel', DIALOG)
   })
 })

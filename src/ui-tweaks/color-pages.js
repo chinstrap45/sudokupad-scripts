@@ -1,3 +1,5 @@
+import { isPlainObject } from '../../lib/basics.js'
+
 // SudokuPad's cell color tool takes any number of palette pages, but its stylesheet names only the thirty stock keys (docs/research/sudokupad-color-tool.md).
 const STOCK_COLOR_KEYS = new Set('0123456789abcdefghijklmnopqrst')
 const ADDED_PAGE_SIZE = 10
@@ -99,3 +101,72 @@ export const lastAddedPage = (palette) => palette.pages.findLast(isAddedPage)
 export const samePalette = (a, b) => JSON.stringify(a.pages) === JSON.stringify(b.pages) &&
   Object.keys(a.colors).length === Object.keys(b.colors).length &&
   Object.entries(a.colors).every(([key, color]) => b.colors[key] === color)
+
+// Where SudokuPad saves its palette.
+export const PALETTE_KEY = 'ToolColor_palette'
+/**
+ * The palette in `stored`, SudokuPad's saved value; null when none is saved, since SudokuPad saves its default only once a color changes, or it cannot be read as one.
+ * @param {any} stored
+ */
+export const savedPalette = (stored) => paintablePalette(stored) ?? (stored?.colors && Array.isArray(stored.pages) && stored.pages.every(Array.isArray) ? stored : null)
+
+// The added pages in Copy settings: each one's colors by key, in the page's order. A name in the copied text only: the pages themselves are kept in SudokuPad's palette.
+export const COLOR_PAGES_KEY = 'UiTweaks_colorPages'
+/** @typedef {Record<string, string>} CopiedPage */
+// SudokuPad writes these into its stylesheet's variables, so only a plain color is taken.
+const COLOR = /^(#[0-9a-f]{3,8}|[a-z]+|(rgb|hsl)a?\([\d\s.,%/a-z]+\))$/i
+/** @param {any} data */
+const isCopiedPage = (data) => isPlainObject(data) && Object.keys(data).length > 0 &&
+  Object.entries(data).every(([key, color]) => ADDED_COLOR_KEYS.includes(key) && typeof color === 'string' && COLOR.test(color))
+/** @param {any} data @returns {CopiedPage[] | undefined} */
+export const readCopiedPages = (data) => (Array.isArray(data) && data.every(isCopiedPage) ? data : undefined)
+
+/** @param {{ colors: Record<string, string>, pages: string[][] }} palette @returns {CopiedPage[]} */
+export const copiedPages = (palette) => palette.pages.filter(isAddedPage).map((page) => Object.fromEntries(page.map((key) => [key, palette.colors[key]])))
+
+// The pages of a copy the palette lacks. A page is the same page when its colors are, on whatever keys.
+/**
+ * @param {{ colors: Record<string, string>, pages: string[][] }} palette
+ * @param {CopiedPage[]} pages
+ */
+function pagesNotIn (palette, pages) {
+  /** @param {CopiedPage} page */
+  const colorsOf = (page) => Object.values(page).join('|')
+  const there = copiedPages(palette).map(colorsOf)
+  return pages.filter((page) => {
+    const at = there.indexOf(colorsOf(page))
+    if (at >= 0) there.splice(at, 1)
+    return at < 0
+  })
+}
+
+// The palette with each page of a copy it lacks, one with no room left out. A page goes back on its own keys, which the painted cells hold; one whose keys are taken goes last, on free ones.
+/**
+ * @param {{ colors: Record<string, string>, pages: string[][] }} palette
+ * @param {CopiedPage[]} pages
+ */
+export function withCopiedPages (palette, pages) {
+  let next = palette
+  /** @param {string} key */
+  const isFree = (key) => !Object.hasOwn(next.colors, key)
+  /** @param {CopiedPage} page */
+  const ownKeysFree = (page) => Object.keys(page).every(isFree)
+  const missing = pagesNotIn(palette, pages)
+  for (const page of [...missing.filter(ownKeysFree), ...missing.filter((one) => !ownKeysFree(one))]) {
+    const colors = Object.values(page)
+    const keys = ownKeysFree(page) ? Object.keys(page) : ADDED_COLOR_KEYS.filter(isFree).slice(0, colors.length)
+    if (keys.length < colors.length) continue
+    next = { ...next, colors: { ...next.colors, ...Object.fromEntries(keys.map((key, at) => [key, colors[at]])) }, pages: [...next.pages, keys] }
+  }
+  return next
+}
+
+/**
+ * What a Paste says after it about the pages it could not add, or nothing.
+ * @param {{ colors: Record<string, string>, pages: string[][] } | undefined} palette the palette after the paste
+ * @param {CopiedPage[]} [pages]
+ */
+export function leftOutNote (palette, pages = []) {
+  const count = (palette ? pagesNotIn(palette, pages) : pages).length
+  return count ? ` ${count} color page${count === 1 ? '' : 's'} could not be added.` : ''
+}

@@ -2,19 +2,19 @@
 import { hasChord, writeStyle } from '../../lib/basics.js'
 import { BOARD_SELECTOR } from '../../lib/sudokupad.js'
 import { offerWelcomeBar } from '../../lib/welcome-bar.js'
-import { writeOrRestore, addSettingsEntry, showSettingsDialog } from '../../lib/settings-dialog.js'
+import { writeOrRestore, addSettingsEntry, pasteReport, showSettingsDialog, snapshotStore } from '../../lib/settings-dialog.js'
 import { rowIsCapped } from '../../lib/bottom-row.js'
 import { settingsDraft } from '../../lib/settings-draft.js'
 import { SCRIPT_ID, SCRIPT_NAME, CLASS_PREFIX, STYLE_ID } from './names.js'
-import { SIZE_NAMES, sizeText, OPTION_ROWS, optionsTable, DEFAULT_OPTIONS, readOptions } from './options.js'
+import { SIZE_NAMES, sizeText, MARK_HALO, HALO_STRENGTH, OPTION_ROWS, READERS, optionsTable, DEFAULT_OPTIONS, copiedSettings, readOptions } from './options.js'
 import { LETTER_MODE_KEY, letterKeyHandlers, setLetterModeUnder, opensOnDigits, isHeldTabToStop } from './letter-keys.js'
 import { wheelDelta, accumulateWheel, steppedIndex } from './wheel.js'
-import { limitRightDrag } from '../../lib/right-drag.js'
-import { colorPageCss, paintablePalette, addColorPage, removeColorPage, lastAddedPage, withoutAddedPages, samePalette } from './color-pages.js'
+import { boardIsLocked, limitRightDrag } from '../../lib/right-drag.js'
+import { COLOR_PAGES_KEY, PALETTE_KEY, colorPageCss, paintablePalette, savedPalette, addColorPage, removeColorPage, lastAddedPage, withoutAddedPages, samePalette, withCopiedPages, leftOutNote } from './color-pages.js'
 import { buildBoardCss } from './board-css.js'
 import { showHalo } from './halo.js'
 import { sampleBoardSvg, fitCageLabelBox } from './sample.js'
-import { DIALOG_ID, DIALOG_STYLE_ID, DIALOG_CSS, dialogBody } from './dialog-rows.js'
+import { DIALOG_ID, DIALOG_STYLE_ID, DIALOG_CSS, ROW_HIDDEN, dialogBody } from './dialog-rows.js'
 
 /** @typedef {Parameters<typeof samePalette>[0]} Palette SudokuPad's color palette: its colors by key, and the keys of each page */
 /** @import { Options } from './options.js' */
@@ -99,20 +99,15 @@ export function runPage (guard, { version: scriptVersion }) {
   const currentPalette = () => colorPages.run(() => Framework.app.tools.colour.palette)
 
   // The palette another tab may have saved since this one read it: the dialog's adds and removes are made on this, not on the tab's copy.
-  // No saved palette, or one that cannot be read as a palette, is the tab's own: SudokuPad's default is held until a color changes.
-  const PALETTE_KEY = 'ToolColor_palette'
-  /** @param {Palette} own the tab's palette */
-  const storedPalette = (own) => {
-    const stored = Framework.getData(PALETTE_KEY)
-    return (stored && paintablePalette(stored)) ?? (stored?.colors && Array.isArray(stored.pages) ? stored : own)
-  }
+  // With none saved it is the tab's own.
+  const storedPalette = () => savedPalette(Framework.getData(PALETTE_KEY)) ?? currentPalette()
 
   // A Save action: a throw goes to the dialog, which says so and puts the options back, and the tool gets its earlier palette again.
   /** @param {((palette: Palette) => Palette | null)[]} steps what the dialog did to the pages, in order */
   function savePalette (steps) {
     colorPages.runInDialog(() => {
       const tool = Framework.app.tools.colour
-      const stored = storedPalette(tool.palette)
+      const stored = storedPalette()
       const next = steps.reduce((palette, step) => step(palette) ?? palette, stored)
       // Both are asked, since another tab may have saved since this one read the palette.
       if (samePalette(next, stored) && samePalette(next, tool.palette)) return
@@ -125,6 +120,12 @@ export function runPage (guard, { version: scriptVersion }) {
       })
     })
   }
+
+  // A failed paste puts the palette back with the options: the saved one, and the tool's.
+  const snapshotPalette = () => snapshotStore(savedOptionsStore, [PALETTE_KEY], () => {
+    const was = currentPalette()
+    return () => colorPages.run(() => { if (was) Framework.app.tools.colour.setPalette(was) })
+  })
 
   // The board is put at the centre when the option comes on with Large Puzzle UI at zoom 1, since no right-drag can then do it.
   let recentreBoard = () => {}
@@ -159,7 +160,7 @@ export function runPage (guard, { version: scriptVersion }) {
   const savedOptionsStore = guard.storeFor(saved)
 
   function openDialog () {
-    const { draft, changed, snapshot, save, restore, paste, copyPaste } = settingsDraft({ table: optionsTable, store: savedOptionsStore, current: () => options, apply: applyOptions, show: (name) => showDraft(name), runInDialog: (read) => saved.runInDialog(read), canRestore: (name) => !field(name).disabled })
+    const { draft, changed, snapshot, save, restore, paste } = settingsDraft({ table: optionsTable, store: savedOptionsStore, current: () => options, apply: applyOptions, show: (name) => showDraft(name), runInDialog: (read) => saved.runInDialog(read), canRestore: (name) => !field(name).disabled })
     // The draft's palette, once Add, Remove or Restore defaults has changed the pages.
     /** @type {Palette | null} */
     let pages = null
@@ -185,7 +186,28 @@ export function runPage (guard, { version: scriptVersion }) {
         // Last, so a failure here still has the options' snapshot to go back to.
         if (pageSteps.length > 0) savePalette(pageSteps)
       },
-      copyPaste: { ...copyPaste, apply: (values) => { paste(values); drawSample() } },
+      copyPaste: {
+        copied: () => saved.runInDialog(() => copiedSettings(savedOptionsStore)),
+        readers: READERS,
+        report: (values, skipped, from) => pasteReport(Object.keys(values).length, skipped, from) + leftOutNote(storedPalette(), values[COLOR_PAGES_KEY]),
+        snapshot: () => {
+          const undoOptions = snapshot()
+          const undoPalette = snapshotPalette()
+          return () => { try { undoOptions() } finally { undoPalette() } }
+        },
+        apply: (values) => {
+          const copied = values[COLOR_PAGES_KEY]
+          // First, since the options' paste fills the draft, which a failure after it would leave filled. With the pages' feature off the rest still goes in.
+          if (copied && !colorPages.off) savePalette([(palette) => withCopiedPages(palette, copied)])
+          paste(values)
+          if (copied) {
+            pages = null
+            pageSteps = []
+            showPageButtons()
+          }
+          drawSample()
+        }
+      },
       restore: () => restoreDefaults(),
       // A dragged slider has shown its step on the board; closing without Save puts the saved sizes back (a Save has made them the saved ones).
       onClosed: () => previewSizes(options)
@@ -205,6 +227,8 @@ export function runPage (guard, { version: scriptVersion }) {
       if (SIZE_NAMES.includes(name)) {
         field(name).value = String(draft[name])
         body.querySelector(`output[data-readout="${name}"]`).textContent = sizeText(name, draft[name])
+        // As Pen Tool Extras hides a row its box leaves with no effect: the rows below keep their place under a dragged Halo size.
+        if (name === MARK_HALO) field(HALO_STRENGTH).closest(`.${CLASS_PREFIX}option`).classList.toggle(ROW_HIDDEN, draft[MARK_HALO] === 0)
       } else field(name).checked = draft[name]
     }
     const restoreDefaults = () => {
@@ -220,11 +244,17 @@ export function runPage (guard, { version: scriptVersion }) {
       showPageButtons()
     }
     body.innerHTML = dialogBody()
-    // Another script's row cap (Auto Color Cells, Adjustable Grid Labels) is the same rule, so Wrap buttons would change nothing.
-    if (rowIsCapped(document, STYLE_ID)) {
-      field('wrapButtons').disabled = true
-      field('wrapButtons').parentElement.querySelector('small').textContent = 'Auto Color Cells or Adjustable Grid Labels already wraps this row, so this has no effect.'
+    /**
+     * @param {string} name
+     * @param {string} why
+     */
+    const disable = (name, why) => {
+      field(name).disabled = true
+      field(name).parentElement.querySelector('small').textContent = why
     }
+    // Another script's row cap (Auto Color Cells, Adjustable Grid Labels) is the same rule, so Wrap buttons would change nothing.
+    if (rowIsCapped(document, STYLE_ID)) disable('wrapButtons', 'Auto Color Cells or Adjustable Grid Labels already wraps this row, so this has no effect.')
+    if (boardIsLocked()) disable('rightDrag', 'Large Puzzle Tools always does this, so this has no effect.')
     /** @param {string} act */
     const colorPageButton = (act) => /** @type {HTMLButtonElement} */ (body.querySelector(`[data-color-page="${act}"]`))
     function showPageButtons () {

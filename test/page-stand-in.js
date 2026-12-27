@@ -10,7 +10,7 @@ function pageStandIn () {
     createElementNS: element,
     head: element(),
     body: element(),
-    documentElement: { outerHTML: '' },
+    documentElement: { outerHTML: '', setAttribute () {}, removeAttribute () {} },
     getElementById: () => null,
     querySelector: () => null,
     querySelectorAll: () => [],
