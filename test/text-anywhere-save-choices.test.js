@@ -39,4 +39,7 @@ test('each box preset has a label, a fill and a ground, and a color that is no p
   }
   assert.equal(shadedAgainst({ bg: true }, '#123456', colors), '#123456')
   assert.equal(shadedAgainst({ bg: false }, 'white', colors), '#000000')
+  assert.equal(shadedAgainst({ bg: true }, 'white', colors), null)
+  assert.equal(shadedAgainst({ bg: true }, 'yellow', colors), null)
+  assert.equal(shadedAgainst({ bg: true }, 'page', colors), '#000000')
 })
