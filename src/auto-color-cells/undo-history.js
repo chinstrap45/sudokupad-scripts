@@ -91,6 +91,11 @@ export function createModeHistory () {
       return { mode: latest.to, profile: latest.profiles.to, pageOnly: latest.pageOnly === true }
     },
     forgetRedo () { undone = [] },
+    forget () {
+      done.length = 0
+      undone = []
+      beforeRestart = null
+    },
     // A step this history never recorded (the load's or the opening's coloring, or one from before a reload) that an Undo took back: a Redo that brings the stack to `at` puts it back, and it and the Undo after it move this page only.
     /**
      * @param {number} at

@@ -33,7 +33,7 @@ Each row is a candidate for reading SudokuPad's own state instead of replacing i
 | `auto-color-cells.user.js` | `app` | `check` | replaces | Holds back the conflict checks inside its own undo step but the one at its end, on a board not finished yet. |
 | `auto-color-cells.user.js` | `app.puzzle` | `logReplayAct` | replaces | Puts the held opening coloring back under the first real action, on the undo stack and the replay alike. |
 | `auto-color-cells.user.js` | `app.puzzle` | `replayPlay` | replaces | Puts the held opening coloring back before SudokuPad plays a replay or saved progress. |
-| `auto-color-cells.user.js` | `app.puzzle` | `saveProgress` | replaces | Cuts a Restart's coloring back out of the replay at the forced save its undo makes. |
+| `auto-color-cells.user.js` | `app.puzzle` | `saveProgress` | replaces | Drops the save the coloring of an opened puzzle asks for, and cuts a Restart's coloring back out of the replay at the forced save its undo makes. |
 | `auto-color-cells.user.js` | `app.puzzle` | `inGroup` | writes | Opens an undo group around the opening color pass, so SudokuPad records it as no step. |
 | `auto-color-cells.user.js` | `app.puzzle` | `stateStack` | writes | Makes the colored opening board the only saved state until the first move, or until another puzzle loads. |
 | `auto-color-cells.user.js` | `app.puzzle` | `undoStack` | writes | Holds the opening coloring's step back until the first move, so an untouched puzzle has nothing to undo, and shows Undo past a Restart its empty stack. |
