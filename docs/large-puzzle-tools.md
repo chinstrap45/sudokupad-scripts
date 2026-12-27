@@ -13,6 +13,9 @@ At its first run the script turns on SudokuPad's `largepuzzle` setting through `
 marker means the script never turns the setting on again. The marker is no setting: Copy settings leaves it out and Restore defaults keeps it.
 This feature is `firstRun` in the guard.
 
+The shared welcome bar (`lib/welcome-bar.js`, `docs/shared.md` § The welcome bar) comes up once that is done, and says "SudokuPad's Test Large Puzzle UI setting is now on, for its minimap." before where the options are
+(`WELCOME_LINE`), so the change to a SudokuPad setting is named. While the setting is off, as when the solver turned it off before answering the bar, the bar leaves that sentence out. This feature is `welcomeBar` in the guard.
+
 ## The board lock
 
 The board lock is `limitRightDrag` of `lib/right-drag.js`, always on (its `isOn` is `() => true`). It is the same code as UI Tweaks' right-drag option
@@ -33,9 +36,11 @@ outline and the box. A change to the board's marks redraws it (a selection's hig
 what the halo shows does: the map reads the text of UI Tweaks' two styles (`ui-tweaks-style`, `ui-tweaks-halo-style`) and whether `ui-tweaks-halo-layer` is in the board's SVG, and draws again when that key
 differs from the one its last picture was asked with. The key is looked at when the board's root changes and when the document head does, so an idle page draws nothing. The redraw comes 500 ms after the last change (`REDRAW_WAIT_MS`),
 so a run of quick changes makes one picture; the first picture after the map opens waits until the board has been still for that long (a zoom or a pan puts it off again, so no wheel notch stalls on it, #2136), the map shows its white background and the box meanwhile, a map whose size changes after its picture is drawn again without the wait, and the box moves at once. A press on the map centres the board
-on that spot through `panPos` and `updateTransform`, and a drag keeps doing so; the view stops where the board ends (#2214). The board here is what the map shows (the grid and anything drawn past it, up to 3 cells out) with Adjustable Grid Labels' row and column labels, which
-hide themselves from every picture; until the map's first picture is tried it is all the board's SVG holds. The room it must fill is the window below the top bar, less `#controls`, the controls column, which SudokuPad draws over the board once
-it is zoomed: at its right, below it in a tall window, or at its left when SudokuPad's experimental Layout says so, whichever leaves the board more room (`roomOf`). On an axis where the board is larger than the room, no empty space shows between its edge and the room's; where it is smaller, it stays
+on that spot through `panPos` and `updateTransform`, and a drag keeps doing so; the view stops where the board ends (#2214). A drag also ends when the window loses focus, at a move with no button held (it was let go outside the window) and at Escape, which leaves the view where it is and does not reach SudokuPad. The map keeps every press and wheel on it from the page, but a `mouseup` or `touchend` only when the press began on the map: SudokuPad ends a drag over its own board at these. The board here is what the map shows (the grid and anything drawn past it, up to 50 cells out, `FAR_CELLS`) with Adjustable Grid Labels' row and column labels, which
+hide themselves from every picture; until the map's first picture is tried it is all the board's SVG holds. What is drawn past the grid is found in the pixels of a small copy of the board, 8 px to a cell, so a shape that shows nothing stretches no map; the copy reaches as far as the SVG's own
+bounds do, at least 3 cells and at most 51 at each side. On a 70x72 board with 2,520 digits and 2,520 cells of center marks one picture took 1.0 to 1.2 s before this reach (3 cells) and 1.0 to 1.2 s with it, with drawings 15 cells out and with
+bounds past the limit on every side alike (headless Chromium, 2026-12-27, medians of 9): the scan grows from 0.4 to 1.9 million pixels, and nearly all the time is the drawing of the board's marks. Puzzle History's pictures use the same scan with 3 cells. The room it must fill is the window below the top bar, less `#controls`, the controls column, which SudokuPad draws over the board once
+it is zoomed: at its right, below it in a tall window, or at its left when SudokuPad's experimental Layout says so, whichever leaves the board more room (`roomOf`). A page that scrolls, as one with much drawn beside the grid can, moves the box and the room with it. On an axis where the board is larger than the room, no empty space shows between its edge and the room's; where it is smaller, it stays
 centred and a press does not move it. So that every cell can be reached with the map alone, a press on a spot the map would cover moves the board past the room's edge there, by at most as much as the map reaches into the room (`coveredBy`), which
 brings that spot clear of the map; no other press leaves a strip, and none does where the map lies over the controls. A press in the middle of the board still centres that spot, in the room.
 
@@ -82,4 +87,4 @@ The switch is **Speed fixes**, key `LargePuzzleTools_speedFixes`, on at first. I
 
 ## The dialog
 
-A line saying whether Test Large Puzzle UI is on, then the Speed fixes switch, the minimap's switch, its Corner and its Minimap size. Save, Copy, Paste and Restore defaults work on the four; the turn-on marker is none of them.
+A line saying whether Test Large Puzzle UI is on, then the Speed fixes switch, the minimap's switch, its Corner and its Minimap size. Corner and Minimap size are hidden while the minimap's switch is off, since they do nothing then; their places stay, as in Pen Tool Extras' dialog. Save, Copy, Paste and Restore defaults work on the four; the turn-on marker is none of them.

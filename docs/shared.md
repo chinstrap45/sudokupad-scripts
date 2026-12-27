@@ -113,7 +113,8 @@ UI Tweaks and Auto Rules Resizer put nothing on the page until you use them, so 
 (`lib/welcome-bar.js`). With one script waiting it reads "<script> is on. Its options: Settings › ChinStrap's Script Settings ›
 <script>", with an **Open options** button that opens its dialog and a × that dismisses it. With both waiting they share one bar:
 "Auto Rules Resizer and UI Tweaks are on.", a **<script> options** button for each, and one × that answers both. A script's button
-answers it alone, and the bar goes back to the other's.
+answers it alone, and the bar goes back to the other's. Large Puzzle Tools has the bar too, with a sentence that names the SudokuPad setting it
+turned on; the sentence stays when the bar is shared.
 
 A press on the board hides the bar until the next load. It comes back on every load until answered and never after: a button or the ×
 saves the answer under `<script>-welcome-bar`, which Restore defaults and Copy settings leave alone. A copy installed before the bar
