@@ -1,6 +1,7 @@
 /* global Framework, requestAnimationFrame */
 // What the files `large-puzzle-tools-mark-tiles*.live.mjs` share (#2120): the made-up puzzles, `open`, `pictures` and their helpers. Not a check itself, so `live/**/*.live.mjs` skips it.
 import assert from 'node:assert/strict'
+import { writeFileSync } from 'node:fs'
 import { addScripts, installAtIdle, openWith, useBrowser } from '../session.mjs'
 import { answerTagManager, puzzleData, puzzleIdFor } from '../puzzles.mjs'
 import { startPuzzle, readyForPicture } from '../page.mjs'
@@ -76,17 +77,17 @@ export const givenMarks = (p) => p.evaluate(() => {
   }
 })
 
-// Waits for a board to be quiet and takes a picture of it.
-async function board (p) {
+// Waits for a board to be quiet and takes a picture of the window, a PNG. Not of `#board`: zoomed in it is larger than the window, and on a busy machine Chromium now and then leaves a
+// part out of a picture larger than the window, such as the icons of SudokuPad's small buttons or the minimap's canvas, with Speed fixes on or off (#2222).
+async function pictureOfWindow (p) {
   // A wheel or a resize moves the board a little later (SudokuPad throttles them).
   await stable(async () => [await p.locator('#board').getAttribute('style'), await p.locator('#board').boundingBox()])
   await readyForPicture(p)
   // The minimap lies over the board, and its first picture comes only once the board has been still for a while. A canvas nothing is drawn on is transparent.
   if (await p.locator(MAP).isVisible()) assert.equal(await settle(async () => (await canvasPixels(p, MINIMAP)).data[3], 255, SETTLE_MS, Infinity), 255, 'the minimap has its picture')
   await p.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))))
-  // SudokuPad's controls lie over the zoomed board and are no part of it. On a busy machine Chromium now and then leaves the icons of their five small buttons out of a screenshot,
-  // with Speed fixes on or off (#2222: 2080 pixels).
-  return decode(await p.locator('#board').screenshot({ animations: 'disabled', caret: 'hide', style: '#controls, #controls * { visibility: hidden !important; }' }))
+  // SudokuPad's controls lie over the zoomed board: without them the marks there are compared too.
+  return p.screenshot({ animations: 'disabled', caret: 'hide', style: '#controls, #controls * { visibility: hidden !important; }' })
 }
 
 export const tilesUp = async (p) => assert.equal(await settle(() => p.evaluate((selector) => document.querySelectorAll(selector).length > 0, TILES), true), true, 'the tiles come up')
@@ -135,9 +136,9 @@ export async function pictures (name, steps, { scripts = [], saved = {}, viewpor
       for (const [label, step] of steps) {
         await step(p)
         if (on && label !== 'start') await tilesDraw(p, label)
-        const picture = await board(p)
-        taken.push([label, picture, await p.evaluate(() => [document.documentElement.scrollWidth, document.documentElement.scrollHeight])])
-        if (DUMP) await p.locator('#board').screenshot({ path: `${DUMP}/${name}-${scripts.length}-${on ? 'on' : 'off'}-${label.replace(/\W+/g, '-')}.png` })
+        const png = await pictureOfWindow(p)
+        taken.push([label, decode(png), await p.evaluate(() => [document.documentElement.scrollWidth, document.documentElement.scrollHeight])])
+        if (DUMP) writeFileSync(`${DUMP}/${name}-${scripts.length}-${on ? 'on' : 'off'}-${label.replace(/\W+/g, '-')}.png`, png)
       }
       assert.deepEqual(errors, [])
       out[on ? 'on' : 'off'] = taken
@@ -178,7 +179,7 @@ export const LOAD_STEPS = STEPS.map((step) => step[0] === 'saved progress reopen
 // Pictures at full zoom match; zoomed out only the edges' shading may differ, by a few pixels.
 export const SAME_PIXELS = 40
 
-// UI Tweaks' halo is drawn in the tiles, under the marks (#2003): the page looks as it does with UI Tweaks alone (Speed fixes off), at each halo size and strength limit.
+// UI Tweaks' halo is drawn in the tiles, under the marks (#2003): the page looks as it does with UI Tweaks alone (Speed fixes off).
 export const UI_TWEAKS_HALO = `${UI_TWEAKS_DIALOG} input[data-option="markHalo"]`
 export const HALO_STEPS = [
   ...STEPS.slice(0, 7),

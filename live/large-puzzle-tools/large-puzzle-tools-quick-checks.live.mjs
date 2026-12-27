@@ -80,15 +80,15 @@ const play = (p, { seed, steps, setting }) => p.evaluate(({ numbers, steps, sett
   return { trace, rules: `${Checker.getPuzzleInfo().antiknight} ${Checker.getPuzzleInfo().antiking}` }
 }, { numbers: seededNumbers(seed, steps), steps, setting })
 
-async function played (name, { on, seeds, steps = 60, setting = 'on', second }) {
-  const { context, p, errors } = await open(PUZZLES[name](), { on })
+// The play on the rules puzzle, then on another one loaded in the page.
+async function played ({ on, seeds, setting }) {
+  const steps = 60
+  const { context, p, errors } = await open(PUZZLES.rules(), { on })
   try {
     const out = []
     for (const seed of seeds) out.push(await play(p, { seed, steps, setting }))
-    if (second) {
-      await loadInPlace(p, await puzzleIdFor(p, PUZZLES[second]()))
-      for (const seed of seeds) out.push(await play(p, { seed, steps, setting }))
-    }
+    await loadInPlace(p, await puzzleIdFor(p, PUZZLES.other()))
+    for (const seed of seeds) out.push(await play(p, { seed, steps, setting }))
     assert.deepEqual(errors, [])
     return out
   } finally {
@@ -100,8 +100,8 @@ describe('the check after each action', { concurrency: false }, () => {
   for (const setting of ['on', 'simple']) {
     it(`gives SudokuPad's errors in its order on a rules puzzle with Conflict Checker ${setting}: marks, digits, fog, undo and redo, then on a second puzzle loaded in the page`, async () => {
       const seeds = [3, 17, 91, 1234]
-      const on = await played('rules', { on: true, seeds, setting, second: 'other' })
-      const off = await played('rules', { on: false, seeds, setting, second: 'other' })
+      const on = await played({ on: true, seeds, setting })
+      const off = await played({ on: false, seeds, setting })
       // The first step that differs, not the whole traces: the difference of two long traces is worked out in gigabytes of memory.
       on.forEach((run, i) => {
         assert.equal(run.rules, off[i].rules, `the rules in force in run ${i}`)
@@ -120,7 +120,7 @@ describe('the finished test', { concurrency: false }, () => {
     const { app } = Framework
     const { puzzle } = app
     const empty = puzzle.cells.filter((c) => !c.given)
-    const fill = (cells, skip) => cells.forEach((cell, i) => {
+    const fill = (skip = -1) => empty.forEach((cell, i) => {
       if (i === skip) return
       app.deselect(); app.select(cell)
       app.act({ type: 'value', arg: solution[cell.row * 9 + cell.col] })
@@ -128,8 +128,8 @@ describe('the finished test', { concurrency: false }, () => {
     const results = []
     const ask = () => results.push(puzzle.isCompleted())
     ask()
-    if (state === 'finished') fill(empty)
-    if (state === 'one missing') fill(empty, 20)
+    if (state === 'finished') fill()
+    if (state === 'one missing') fill(20)
     ask()
     app.deselect(); app.select(empty[0])
     app.act({ type: 'clear', arg: 'normal' })

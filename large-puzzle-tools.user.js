@@ -72,7 +72,6 @@ var __exports = (() => {
     readOptions: () => readOptions,
     roomOf: () => roomOf,
     screenToMap: () => screenToMap,
-    sizeText: () => sizeText,
     skipsCheck: () => skipsCheck,
     snapToGrid: () => snapToGrid,
     tileKey: () => tileKey,
