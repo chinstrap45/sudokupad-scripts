@@ -8,7 +8,7 @@ import { BOARD_SELECTOR } from '../../lib/sudokupad.js'
 import { HALO_LAYER_ID, UI_TWEAKS_STYLE_IDS } from '../../lib/ui-tweaks-halo.js'
 import { CLASS_PREFIX, TILED_ATTR } from './names.js'
 import { LARGE_PUZZLE } from './first-run.js'
-import { BORDER_PX, EDGE_PX, boxOf, cornerStyle, frameOfPixels, gridFrame, mapSize, coveredBy, panToCentre, reachPastGrid, roomOf, snapToGrid } from './minimap-geometry.js'
+import { BORDER_PX, EDGE_PX, boxOf, cornerStyle, frameAround, frameOfPixels, gridFrame, mapSize, coveredBy, panToCentre, reachPastGrid, roomOf, snapToGrid } from './minimap-geometry.js'
 /** @import { Frame, Geometry } from './minimap-geometry.js' */
 
 /** @typedef {{ type: string, attributeName?: string | null, target: Node & { id?: string, closest?: Element['closest'] }, addedNodes: Iterable<Node>, removedNodes: Iterable<Node> }} BoardChange what a MutationObserver reports of the board; a text's change has a text node for its target */
@@ -231,10 +231,18 @@ export function createMinimap (guard, { options }) {
 
   // The size and corner are placed by `moveBox`, and a map that has just opened draws itself.
 
+  // Where the board ends, for a press: the map's frame, and Adjustable Grid Labels' labels, which hide themselves from every picture. Until the map has a picture nothing has looked
+  // for what is drawn past the grid, so the board's own bounds stand in: they count what is drawn there, and also what shows nothing.
+  function boardEdges () {
+    const drawn = /** @type {SVGGraphicsElement | null} */ (pictured ? document.getElementById(GRID_LABELS_GROUP_ID) : boardSvg())?.getBBox()
+    return drawn?.width ? frameAround([currentFrame(), drawn]) : currentFrame()
+  }
+
   // A press on the map centres the board on that spot, and a drag keeps moving it; the board stops at the edge of the room it has (#2214).
   /** @param {PointerEvent} event */
   function press (event) {
     if (event.button !== PRIMARY_BUTTON) return
+    const edges = boardEdges()
     /** @param {PointerEvent} at */
     const centre = (at) => {
       const inner = root.getBoundingClientRect()
@@ -242,7 +250,7 @@ export function createMinimap (guard, { options }) {
       const area = windowArea()
       const controls = document.querySelector('#controls')
       const room = roomOf(area, controls ? rectOf(controls) : null)
-      lp.panPos = panToCentre(held.geometry, room, held.pan, at.clientX - inner.left - root.clientLeft, at.clientY - inner.top - root.clientTop, coveredBy(room, rectOf(root)))
+      lp.panPos = panToCentre(held.geometry, room, held.pan, at.clientX - inner.left - root.clientLeft, at.clientY - inner.top - root.clientTop, coveredBy(room, rectOf(root)), edges)
       lp.updateTransform()
     }
     centre(event)

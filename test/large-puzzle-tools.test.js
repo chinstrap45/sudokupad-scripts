@@ -358,7 +358,7 @@ test('panToCentre with a limit centres a board smaller than the room on that axi
   assert.equal(panToCentre(geometry, ROOM, [0, 0], 200, 100, NO_PAST)[0], pan)
 })
 
-test('panToCentre lets the board go past the room only where the map covers the board\'s corner', () => {
+test('panToCentre lets the board go past the room only for a spot the map would cover', () => {
   const bottomRight = { left: 0, top: 0, right: 120, bottom: 90 }
   const topLeft = { left: 120, top: 90, right: 0, bottom: 0 }
   assert.deepEqual(limited(200, 200, bottomRight), [552 + 120, 702 + 90], 'the corner under the map is brought out from under it')
@@ -369,16 +369,44 @@ test('panToCentre lets the board go past the room only where the map covers the 
   assert.deepEqual(limited(100, 0, topLeft), [326, 10], 'the top side, away from the map')
 })
 
-test('roomOf leaves out the controls column at the right or below, and nothing for none', () => {
+test('panToCentre brings the corner out from under a map that reaches past the middle of the room', () => {
+  assert.deepEqual(limited(0, 0, { left: 409, top: 300, right: 0, bottom: 0 }), [100 - 409, 10 - 300])
+  assert.deepEqual(limited(200, 200, { left: 0, top: 0, right: 409, bottom: 300 }), [552 + 409, 702 + 300])
+})
+
+test('panToCentre brings the corner of a board smaller than the room out from under the map, and only for a press there', () => {
+  // The board is 600 px wide in a room of 700, so it is centred with its left edge at 50, which a map 209 px into the room covers.
+  const geometry = { ...GEOMETRY, svgRect: { left: 50, top: 50, right: 650, bottom: 1202 } }
+  const past = { left: 209, top: 0, right: 0, bottom: 200 }
+  assert.deepEqual(panToCentre(geometry, ROOM, [0, 0], 0, 200, past), [50 - 209, 702 + 200])
+  assert.equal(panToCentre(geometry, ROOM, [0, 0], 200, 200, past)[0], 0)
+  assert.equal(panToCentre(geometry, ROOM, [0, 0], 0, 0, past)[0], 0)
+})
+
+test('panToCentre stops at the edges it is given, past the map\'s frame, where more is drawn than the map shows', () => {
+  // 32 units past the frame at the left and the top are 64 px here.
+  const edges = { x: -32, y: -32, width: 608, height: 608 }
+  assert.deepEqual(panToCentre(GEOMETRY, ROOM, [0, 0], 0, 0, NO_PAST, edges), [100 - 64, 10 - 64])
+  assert.deepEqual(panToCentre(GEOMETRY, ROOM, [0, 0], 200, 200, NO_PAST, edges), [552, 702])
+})
+
+test('roomOf leaves out the controls column at the right or below, whichever leaves the board more room', () => {
   assert.deepEqual(roomOf(ROOM, null), ROOM)
   assert.deepEqual(roomOf(ROOM, { left: 422, top: 157, right: 592, bottom: 466 }), { ...ROOM, right: 422 })
   assert.deepEqual(roomOf(ROOM, { left: 20, top: 380, right: 600, bottom: 500 }), { ...ROOM, bottom: 380 })
+  // SudokuPad's own places for it: beside the board and left of the window's middle at 1920x940, below the board at 960x1040.
+  const wide = { left: 0, top: 40, right: 1920, bottom: 940 }
+  assert.deepEqual(roomOf(wide, { left: 938, top: 245, right: 1306, bottom: 914 }), { ...wide, right: 938 })
+  const tall = { left: 0, top: 40, right: 960, bottom: 1040 }
+  assert.deepEqual(roomOf(tall, { left: 248, top: 710, right: 714, bottom: 1038 }), { ...tall, bottom: 710 })
+  assert.deepEqual(roomOf(ROOM, { left: 0, top: 0, right: 0, bottom: 0 }), ROOM, 'a column that is not shown takes no room')
 })
 
-test('coveredBy is how far the map reaches into the room from the side it sits at', () => {
+test('coveredBy is how far the map reaches into the room from the side it sits at, and nothing for a map beside the room', () => {
   const room = { left: 0, top: 40, right: 422, bottom: 500 }
-  assert.deepEqual(coveredBy(room, { left: 492, top: 292, right: 692, bottom: 492 }), { left: 0, right: 0, top: 0, bottom: 208 })
   assert.deepEqual(coveredBy(room, { left: 8, top: 48, right: 208, bottom: 248 }), { left: 208, right: 0, top: 208, bottom: 0 })
+  assert.deepEqual(coveredBy(room, { left: 492, top: 292, right: 692, bottom: 492 }), NO_PAST, 'over the controls at the right')
+  assert.deepEqual(coveredBy({ ...ROOM, bottom: 280 }, { left: 8, top: 292, right: 208, bottom: 492 }), NO_PAST, 'over the controls below')
 })
 
 test('mapSize makes the longer side the length asked for, and shrinks to a room too small', () => {

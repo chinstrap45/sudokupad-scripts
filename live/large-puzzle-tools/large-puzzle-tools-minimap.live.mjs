@@ -653,13 +653,13 @@ describe('when no picture can be drawn', { concurrency: false }, () => {
     assert.equal(await p.locator(MAP).isVisible(), true, 'the outline stays')
     await assertBoxMatches(p, 'with no picture')
     const map = await rectOf(p, MAP)
-    await p.mouse.click(map.left + map.width * 0.3, map.top + map.height * 0.6)
+    await p.mouse.click(map.left + map.width * 0.5, map.top + map.height * 0.6)
     const area = await roomArea(p)
     // A press lands on a whole map pixel, which is as many board pixels as the grid is wide over the map's width (Firefox rounds the press, so it is off by up to one, and the rects add a fraction).
     const mapPixel = (await gridRect(p).then((grid) => grid.right - grid.left)) / await p.locator(`${MAP} canvas`).evaluate((canvas) => /** @type {HTMLCanvasElement} */ (canvas).width)
     const centred = await settle(async () => {
       const grid = await gridRect(p)
-      return Math.abs(grid.left + 0.3 * (grid.right - grid.left) - (area.left + area.right) / 2) <= Math.ceil(mapPixel)
+      return Math.abs(grid.left + 0.5 * (grid.right - grid.left) - (area.left + area.right) / 2) <= Math.ceil(mapPixel)
     }, true)
     assert.equal(centred, true, 'a press still centres the board')
     assert.equal(await p.locator('[data-script="large-puzzle-tools"]').count(), 0, 'no feature is turned off')
@@ -786,6 +786,26 @@ describe('a pen line outside the grid', { concurrency: false }, () => {
   })
 })
 
+// Presses the map at its own corner `[x, y]` (0 or 1 each).
+async function pressCorner (p, [x, y]) {
+  const map = await rectOf(p, MAP)
+  await p.mouse.move(map.left + 1 + x * (map.width - 2), map.top + 1 + y * (map.height - 2))
+  await p.mouse.down()
+  await p.mouse.up()
+}
+// The centre of the grid's corner cell is in the window, outside the map and outside the controls column.
+const cornerCellClear = async (p, [x, y]) => {
+  const [area, map, controls] = [await windowArea(p), await rectOf(p, MAP), await rectOf(p, '#controls')]
+  const [cx, cy] = await p.evaluate(([right, bottom]) => {
+    const { puzzle, grid } = Framework.app
+    const cell = grid.getCell(bottom ? puzzle.rows - 1 : 0, right ? puzzle.cols - 1 : 0).elem.getBoundingClientRect()
+    return [(cell.left + cell.right) / 2, (cell.top + cell.bottom) / 2]
+  }, [x, y])
+  const inside = (rect) => cx >= rect.left && cx <= rect.right && cy >= rect.top && cy <= rect.bottom
+  return inside(area) && !inside(map) && !inside(controls)
+}
+const CORNERS = /** @type {[number, number][]} */ ([[0, 0], [1, 0], [0, 1], [1, 1]])
+
 // Every corner cell can be brought into view, clear of the map, with the map alone, wherever the map sits (no feature relies on a right-button drag).
 for (const corner of ['bottom-left', 'bottom-right', 'top-left', 'top-right']) {
   describe(`a map at the ${corner} corner`, { concurrency: false }, () => {
@@ -798,25 +818,90 @@ for (const corner of ['bottom-left', 'bottom-right', 'top-left', 'top-right']) {
     after(async () => { await context.close() })
 
     it('shows each corner cell of the grid clear of the map and the controls', async () => {
-      const map = await rectOf(p, MAP)
-      const room = await roomArea(p)
-      for (const [x, y] of [[0, 0], [1, 0], [0, 1], [1, 1]]) {
-        await p.mouse.move(map.left + 1 + x * (map.width - 2), map.top + 1 + y * (map.height - 2))
-        await p.mouse.down()
-        await p.mouse.up()
-        const clear = await settle(async () => {
-          // The centre of the grid's corner cell is in the room and outside the map.
-          const [cx, cy] = await p.evaluate(([right, bottom]) => {
-            const { puzzle, grid } = Framework.app
-            const cell = grid.getCell(bottom ? puzzle.rows - 1 : 0, right ? puzzle.cols - 1 : 0).elem.getBoundingClientRect()
-            return [(cell.left + cell.right) / 2, (cell.top + cell.bottom) / 2]
-          }, [x, y])
-          const inRoom = cx >= room.left && cx <= room.right && cy >= room.top && cy <= room.bottom
-          const underMap = cx >= map.left && cx <= map.right && cy >= map.top && cy <= map.bottom
-          return inRoom && !underMap
-        }, true)
-        assert.equal(clear, true, `the cell at ${x}, ${y} is in view and clear of the map`)
+      for (const corner of CORNERS) {
+        await pressCorner(p, corner)
+        assert.equal(await settle(() => cornerCellClear(p, corner), true), true, `the cell at ${corner} is in view and clear of the map`)
       }
     })
   })
 }
+
+const LARGE = { rows: 30, cols: 30, boxRows: 5, boxCols: 5, givens: /** @type {[number, number, number][]} */ ([[0, 0, 1]]) }
+async function zoomToMap (p, notches = 3) {
+  await p.mouse.move(300, 330)
+  for (let i = 0; i < notches; i++) await p.mouse.wheel(0, -100)
+  await p.locator(MAP).waitFor()
+}
+async function openLarge (p, id, extra = {}) {
+  await openPuzzleStarted(p, puzzleData({ id, ...LARGE, ...extra }))
+  await p.evaluate(() => Framework.setSetting('largepuzzle', true))
+  await p.waitForFunction(() => Framework.features.largepuzzle.featureEnabled)
+}
+// SudokuPad's controls column is beside the board but left of the window's middle in the first window, and below the board, with the map over it, in the second.
+for (const [place, viewport, side] of /** @type {[string, { width: number, height: number }, 'right' | 'bottom'][]} */ ([
+  ['beside the board, left of the window\'s middle', { width: 1366, height: 650 }, 'right'],
+  ['below the board', { width: 960, height: 1040 }, 'bottom']
+])) {
+  it(`with the controls ${place}, a press at a corner of the map puts the board's corner at the controls' edge or the window's`, async () => {
+    const { context, p } = await openWith(browser(), [SCRIPT_FILE], { mode: 'document-idle', contextOptions: { viewport }, seed: plant(DEFAULTS) })
+    try {
+      await openLarge(p, 'minimap-large')
+      await zoomToMap(p)
+      const controls = await rectOf(p, '#controls')
+      const room = { ...await windowArea(p), [side]: side === 'right' ? controls.left : controls.top }
+      // With the controls beside the board the map covers its bottom left corner, which goes past the window's.
+      const stops = side === 'right' ? CORNERS.filter(([x, y]) => x || !y) : CORNERS
+      for (const [x, y] of stops) {
+        await pressCorner(p, [x, y])
+        const off = async () => {
+          const grid = await gridRect(p)
+          return [x ? grid.right - room.right : grid.left - room.left, y ? grid.bottom - room.bottom : grid.top - room.top]
+        }
+        assert.ok(await settle(async () => (await off()).every((px) => Math.abs(px) <= TOLERANCE_PX), true), `the corner at ${x}, ${y} is off by ${await off()}`)
+      }
+    } finally {
+      await context.close()
+    }
+  })
+}
+
+it('a map that reaches past the middle of the room still lets each corner cell be shown', async () => {
+  const { context, p } = await openWith(browser(), [SCRIPT_FILE], { mode: 'document-idle', contextOptions: { viewport: { width: 1200, height: 900 } }, seed: plant({ LargePuzzleTools_minimapSize: '400' }) })
+  try {
+    await openLarge(p, 'minimap-large')
+    await zoomToMap(p, 1)
+    for (const corner of CORNERS) {
+      await pressCorner(p, corner)
+      assert.equal(await settle(() => cornerCellClear(p, corner), true), true, `the cell at ${corner}`)
+    }
+  } finally {
+    await context.close()
+  }
+})
+
+it('a press at the map\'s corner keeps the row and column labels and the clues outside the grid in view, before the first picture and after', async () => {
+  const { context, p } = await openWith(browser(), ['adjustable-grid-labels.user.js', SCRIPT_FILE], { mode: 'document-idle', contextOptions: { viewport: { width: 1200, height: 900 } }, seed: plant(DEFAULTS) })
+  // The left edge and the top of what is drawn outside the grid, against the room's.
+  const inView = (selector) => p.evaluate((wanted) => {
+    const drawn = [...document.querySelectorAll(wanted)].filter((text) => text.textContent.trim()).map((text) => text.getBoundingClientRect())
+    const top = document.querySelector('.topbar').getBoundingClientRect().bottom
+    return drawn.length > 0 && Math.min(...drawn.map((rect) => rect.left)) >= 0 && Math.min(...drawn.map((rect) => rect.top)) >= top
+  }, selector)
+  try {
+    await openLarge(p, 'minimap-labels')
+    await zoomToMap(p)
+    await pictureDrawn(p)
+    await pressCorner(p, [0, 0])
+    assert.equal(await settle(() => inView('#adjustable-grid-labels text'), true), true, 'the labels')
+    const overlays = [{ center: [-0.5, 0.5] }, { center: [0.5, -0.5] }].map((at) => ({ ...at, width: 1, height: 1, text: 'K', fontSize: 24, color: '#000000' }))
+    await openLarge(p, 'minimap-clues', { overlays })
+    // A picture that takes 5 s, so the press comes before it however slow the machine is.
+    await countDraws(p, 5000)
+    await zoomToMap(p)
+    await pressCorner(p, [0, 0])
+    assert.notEqual((await mapPixels(p)).data[3], 255, 'the map has no picture yet')
+    assert.equal(await settle(() => inView('#overlay text'), true), true, 'the clues, before the first picture')
+  } finally {
+    await context.close()
+  }
+})
