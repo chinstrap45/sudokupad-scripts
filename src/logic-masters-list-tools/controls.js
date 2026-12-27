@@ -350,9 +350,15 @@ function withUnobserveBeside (split) {
   return row
 }
 
+const CORNER_MARGIN_PX = 16
+const CORNER_GAP_PX = 10
+const BUTTON_HEIGHT_PX = 28 // `.lm-lt-button`: a 16 px line, 5 px of padding and a 1 px border on each side
+// How far up the window the corner reaches with its menu closed and the most rows it holds, two (a puzzle opened from a list).
+export const CORNER_TOP_PX = CORNER_MARGIN_PX + 2 * BUTTON_HEIGHT_PX + CORNER_GAP_PX
+
 export function addCornerMenu () {
   const corner = element('div', { id: 'lm-list-tools' })
-  corner.style.cssText = 'position: fixed; right: 16px; bottom: 16px; z-index: 2147483647; display: flex; flex-direction: column; align-items: flex-end; gap: 10px;'
+  corner.style.cssText = `position: fixed; right: ${CORNER_MARGIN_PX}px; bottom: ${CORNER_MARGIN_PX}px; z-index: 2147483647; display: flex; flex-direction: column; align-items: flex-end; gap: ${CORNER_GAP_PX}px;`
   const menu = element('div', { id: 'lm-list-tools-menu', className: 'lm-lt-box' })
   menu.style.cssText = 'width: 230px; max-height: calc(100vh - 110px);'
 

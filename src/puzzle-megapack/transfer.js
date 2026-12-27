@@ -4,7 +4,7 @@ import { isPlainObject } from '../../lib/basics.js'
 import { pasteReport, snapshotStore, undoAll } from '../../lib/settings-dialog.js'
 import { saveRow } from '../../lib/settings-table.js'
 import { saveEnveloped } from '../../lib/store.js'
-import { SETTING_ROWS as GRID_LABEL_ROWS, READERS as GRID_LABEL_READERS, upgradedSides, copiedSettings as copiedGridLabels } from '../adjustable-grid-labels/saved.js'
+import { LOOK_KEY, OLD_SIDE_KEYS, SETTING_ROWS as GRID_LABEL_ROWS, READERS as GRID_LABEL_READERS, upgradeSaved, upgradedSides, copiedSettings as copiedGridLabels } from '../adjustable-grid-labels/saved.js'
 import { PROFILES_KEY } from '../auto-color-cells/profiles.js'
 import { MODE_KEY, PRELOAD_ROWS, READERS as COLOR_CELLS_READERS, copiedSettings as copiedColorCells, savedMode, storedMode } from '../auto-color-cells/saved-settings.js'
 import { LIMITS, READERS as RESIZER_READERS, copiedSettings as copiedResizer } from '../auto-rules-resizer/limits.js'
@@ -17,7 +17,7 @@ import { LOOKS as NOTE_LOOKS, READERS as NOTE_READERS, copiedSettings as copiedN
 import { COLOR_PAGES_KEY, PALETTE_KEY, leftOutNote, savedPalette, withCopiedPages } from '../ui-tweaks/color-pages.js'
 import { OPTION_ROWS as TWEAK_ROWS, READERS as TWEAK_READERS, copiedSettings as copiedTweaks } from '../ui-tweaks/options.js'
 import { saveChoice, snapshotChoice } from './choice.js'
-import { partsAfterPaste, partsOn, savedSwitches } from './switches.js'
+import { partsOn, savedSwitches } from './switches.js'
 
 export const SWITCHES_COPY_KEY = 'megapack_switches'
 
@@ -45,11 +45,13 @@ function addColorPages (store, pages) {
 
 /**
  * Each script that keeps settings in SudokuPad's page: the id of its part, what its own Copy reads (`copied`) and Paste checks (`readers`, `upgrade`), and how a checked value is saved.
- * `rows` are saved as the script's dialog saves them (`save`, a row at a time), and `raw` is the value of a key that is no row, and `alsoWrites` the keys that write touches beside the ones it reads.
- * @type {{ id: string, readers: Record<string, Reader>, upgrade?: (data: any) => any, copied: (store: Store) => string, rows: SettingsRow[], save?: (store: Store, row: SettingsRow, value: unknown) => void, raw?: Record<string, (store: Store, value: any) => void>, alsoWrites?: string[] }[]}
+ * `before` runs ahead of a paste that holds any of the script's settings, on the settings saved here.
+ * `rows` are saved as the script's dialog saves them (`save`, a row at a time), and `raw` is the value of a key that is no row, and `alsoWrites` the keys that `raw` and `before` touch beside the ones it reads, so a failed paste puts them back.
+ * @type {{ id: string, readers: Record<string, Reader>, upgrade?: (data: any) => any, copied: (store: Store) => string, before?: (store: Store) => void, rows: SettingsRow[], save?: (store: Store, row: SettingsRow, value: unknown) => void, raw?: Record<string, (store: Store, value: any) => void>, alsoWrites?: string[] }[]}
  */
 export const SCRIPTS = [
-  { id: 'adjustable-grid-labels', readers: GRID_LABEL_READERS, upgrade: upgradedSides, copied: copiedGridLabels, rows: GRID_LABEL_ROWS },
+  // `upgradeSaved` marks the look as settled (LOOK_KEY): label settings with no mark read as an old install, which gets the earlier look.
+  { id: 'adjustable-grid-labels', readers: GRID_LABEL_READERS, upgrade: upgradedSides, copied: copiedGridLabels, before: upgradeSaved, rows: GRID_LABEL_ROWS, alsoWrites: [LOOK_KEY, ...OLD_SIDE_KEYS] },
   { id: 'color-by-digit', readers: COLOR_CELLS_READERS, copied: copiedColorCells, rows: PRELOAD_ROWS, raw: { [PROFILES_KEY]: savedProfilesKeepingMode }, alsoWrites: [MODE_KEY] },
   { id: 'auto-rules-resizer', readers: RESIZER_READERS, copied: copiedResizer, rows: LIMITS },
   { id: 'dark-page', readers: DARK_PAGE_READERS, copied: copiedDarkPage, rows: DARK_PAGE_ROWS },
@@ -87,16 +89,20 @@ export function copiedText (store, ids, savedOn) {
   return JSON.stringify(Object.assign({ [SWITCHES_COPY_KEY]: Object.fromEntries(ids.map((id) => [id, on.includes(id)])) }, ...SCRIPTS.map(({ copied }) => JSON.parse(copied(store)))))
 }
 
+/** @param {Record<string, any>} values @param {Record<string, Reader>} readers */
+const holdsAny = (values, readers) => Object.keys(readers).some((key) => Object.hasOwn(values, key))
+
 /** @param {Store} store @param {Record<string, any>} values the checked values, by key */
 export function writeSettings (store, values) {
-  for (const { rows, save = saveRow, raw = {} } of SCRIPTS) {
+  for (const { readers, before, rows, save = saveRow, raw = {} } of SCRIPTS) {
+    if (before && holdsAny(values, readers)) before(store)
     for (const row of rows) if (Object.hasOwn(values, row.key)) save(store, row, values[row.key])
     for (const [key, write] of Object.entries(raw)) if (Object.hasOwn(values, key)) write(store, values[key])
   }
 }
 
 /** @param {Record<string, any>} values @returns {string[]} the ids of the scripts the values hold settings of */
-export const scriptsIn = (values) => SCRIPTS.filter(({ readers }) => Object.keys(readers).some((key) => Object.hasOwn(values, key))).map(({ id }) => id)
+export const scriptsIn = (values) => SCRIPTS.filter(({ readers }) => holdsAny(values, readers)).map(({ id }) => id)
 
 /** @param {Record<string, any>} values the checked values @param {number} skipped @param {string} [from] */
 export function pasteMessage (values, skipped, from) {
@@ -128,9 +134,7 @@ export function copyPasteOf ({ ids, pageStore, feature }, show) {
     snapshot: () => undoAll([snapshotStore(pageStore, keys), snapshotChoice()]),
     apply: (values) => {
       const pasted = values[SWITCHES_COPY_KEY]
-      if (pasted) {
-        saveChoice(ids, partsAfterPaste(savedSwitches(), ids, pasted))
-      }
+      if (pasted) saveChoice(ids, pasted)
       writeSettings(pageStore, values)
       // Boxes ticked and not yet saved stay as they are unless the paste carried switches.
       if (pasted) show(partsOn(savedSwitches(), ids))

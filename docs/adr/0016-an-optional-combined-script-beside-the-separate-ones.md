@@ -37,6 +37,11 @@ Puzzle History keeps its copies in Tampermonkey's storage, which belongs to the 
 other: they are moved with its Save all and Load a file. It was in no promotion when this was decided and is not released before the
 combined script, so it gets no message or handling of its own (Chris, 2026-12-24).
 
+**It gets a message after all** (Chris, 2026-12-27). Both reached `main` in the same push, but the separate script is offered on its own, so a player can use it for months
+and install the Megapack later, and the Megapack's bars then say the separate scripts can be removed, which deletes the list and its backups. When Puzzle History is
+among the copies, each bar now says to use Save all in the separate script first, then Load a file in the Megapack, and to switch the Megapack's part off first where the
+separate one stands aside. Handing the copies over through the page while both are installed was not chosen: it is no work for the player, and much more code.
+
 ## Considered Options
 
 - **Separate installs only** (the 2026-12-15 ruling): no user had asked, and two forms of every script were judged to cost real work: building,

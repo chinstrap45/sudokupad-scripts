@@ -44,9 +44,21 @@ The full reference. For a quick look, see the [details page](https://chinstrap45
 
 - **Saving to a file and loading it back**: **Save all** and **Load a file**, two text buttons at the right of the search box, are always there, an empty list included. Save all writes every puzzle of every tab, Older included, whatever the search says, to a file named by date, such as `puzzle-history-2026-12-22.json`; with puzzles ticked, **Save 3 to a file** in the bar saves just those. The file holds each puzzle's saved progress and notes, title, setter, link, solved mark and difficulty, and no picture, and saving removes nothing. Load a file adds the file's puzzles to the list, in this script's copies only, never in SudokuPad's own storage; a puzzle you removed comes back. For a puzzle that is in both, the newer saved progress stays, with its notes, a puzzle solved in either stays solved, and a title, setter or difficulty missing from one is filled in from the other. A file too big for the room left loads the puzzles played most recently and stops before the one that would take the script past 40 MB; a dialog says how many loaded, and the rest stay in the file to load once you have removed some puzzles. A file that is not Puzzle History's, is cut short or was saved by a later version changes nothing and says so. A loaded puzzle you open gets the restore bar when SudokuPad's own save is older than the loaded copy, even if you had dismissed that copy's bar before. This is how to move puzzles to another computer or browser profile, or to keep older ones out of the 40 MB.
 
+## Moving to the Puzzle Megapack
+
+The Puzzle Megapack's Puzzle History keeps its own list, and Tampermonkey deletes the separate script's list and backups with the script. Before you remove the separate script, move its list:
+
+1. If the Megapack already runs Puzzle History, switch it off under **Choose scripts** in Tampermonkey's menu and reload SudokuPad. The separate script stands aside while the Megapack runs it, which is so from the first reload after the Megapack is installed.
+2. Open the list, which is now the separate script's, and press **Save all**.
+3. Switch Puzzle History on in the Megapack, if it is off, and reload.
+4. Open the list, which is now the Megapack's, and press **Load a file** with the file you saved.
+5. Remove the separate script in Tampermonkey.
+
+The file holds no pictures: a puzzle gets its picture again when you open it.
+
 ## Storage limits
 
 - The script keeps watch on its own storage, since past about 64 MB shared by all your userscripts Chrome runs none of them on the page. Past 40 MB the list says so, saves no more pictures and suggests saving older puzzles to a file and then removing them. It never stores more than 50 MB: there it stops copying, says so in a bar and in the list, and deletes nothing.
-- The copies live in the script's own Tampermonkey storage, in this browser profile. Removing the script removes them. The dev copy keeps its own.
+- The copies live in the script's own Tampermonkey storage, in this browser profile. Removing the script removes them, so [move them first](#moving-to-the-puzzle-megapack) when you change to the Puzzle Megapack. The dev copy keeps its own.
 - SudokuPad's native apps run no userscripts, so their progress is not copied.
 - A few long SudokuPad links hold a puzzle that has no id. SudokuPad keeps one save for all of them, so opening a second one shows the first one's digits, with or without the script. The list has one row for all of them, their progress is never offered back, and a file from Save all leaves their notes out.
