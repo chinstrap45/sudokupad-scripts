@@ -1,6 +1,6 @@
 import { PRIMARY_BUTTON, PRIMARY_HELD, SECONDARY_BUTTON, SECONDARY_HELD, hasChord } from '../../lib/basics.js'
 import { SLIDER_STEP_KEYS } from '../../lib/panel.js'
-import { ACTIVE_CLASS, CHECK_CLASS, TOOL_NAME } from './constants.js'
+import { ACTIVE_CLASS, CHECK_CLASS, TOOL_NAME, TRAY_CLASS } from './constants.js'
 import { ARROWS, DELETE_KEYS } from './key-holds.js'
 import { savedColorNumber } from './note-look.js'
 import { boardMap, eventPoint, notesLayer, overControl } from './page.js'
@@ -19,7 +19,8 @@ export function createTool ({ state, parts }) {
       if (event.type !== 'mousedown') return false
       // Another button pressed during a press: false would let SudokuPad start a drag of its own, which `handleInputup` never lets it end.
       if (pressOf(state)) return true
-      if (overControl(event)) return false
+      // False leaves a press to SudokuPad, which selects the cell under it, so a press on the tray is taken here.
+      if (overControl(event)) return event.target.closest(`.${TRAY_CLASS}`) !== null
       if (state.pressFinishedText) return true
       const map = boardMap()
       if (!map) return false
