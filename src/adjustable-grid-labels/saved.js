@@ -106,9 +106,9 @@ export const SETTING_ROWS = [
 ].map((row) => ({ ...row, envelope: ENVELOPE }))
 export const OPTION_NAMES = { bold: 'Bold', highlight: 'Highlight selected rows and columns', nameSelected: 'Name selected cells in the top-left corner', letters: 'Letters for the labels before 1' }
 // Only the settings changed in this tab are saved, and `forced` (a paste's, Restore defaults'), so one another tab saved since is left as it is.
-const table = settingsOf(SETTING_ROWS)
-export const DEFAULT_SETTINGS = table.defaults
-export const { read: readSettings, save: saveSettings, saveChanged: saveChangedSettings, readers: READERS, copied: copiedSettings } = table
+export const settingsTable = settingsOf(SETTING_ROWS)
+export const DEFAULT_SETTINGS = settingsTable.defaults
+export const { read: readSettings, save: saveSettings, saveChanged: saveChangedSettings, readers: READERS, copied: copiedSettings } = settingsTable
 
 // Older versions saved a key per side, read once: all four on (a missing side is on) is 4 sides, anything else 2. A choice already saved stands.
 const OLD_SIDE_KEYS = SIDES.map((side) => KEY_PREFIX + side)

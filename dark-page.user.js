@@ -764,6 +764,15 @@ ${stack}`;
     });
   }
   var SETTINGS_DIALOG_NEEDS = { "Framework.addSetting": "function", "Framework.showDialog": "function", "Framework.closeDialog": "function" };
+  var settingsFeature = ({ saves = false, onSkip = () => {
+  } } = {}) => ({
+    label: "settings",
+    needs: saves ? { ...SETTINGS_DIALOG_NEEDS, "Framework.setData": "function", "Framework.removeData": "function" } : SETTINGS_DIALOG_NEEDS,
+    onSkip() {
+      onSkip();
+      Framework.closeDialog();
+    }
+  });
   function settingsGroup(framework) {
     const isSection = ({ name }) => name === SETTINGS_SECTION.name;
     try {
@@ -1507,17 +1516,7 @@ ${stack}`;
   var SCRIPT_NAME = "Dark Page";
   var FEATURES = {
     savedPageColor: { label: "saved color", needs: { "Framework.getData": "function" } },
-    settings: {
-      label: "settings",
-      needs: {
-        ...SETTINGS_DIALOG_NEEDS,
-        "Framework.setData": "function",
-        "Framework.removeData": "function"
-      },
-      onSkip() {
-        Framework.closeDialog();
-      }
-    }
+    settings: settingsFeature({ saves: true })
   };
   var scriptGuard = createGuard({ script: SCRIPT_ID, name: SCRIPT_NAME, version: VERSION, features: FEATURES });
   launch(SCRIPT_ID, () => inBrowser(() => runPage(scriptGuard, { name: SCRIPT_NAME, version: VERSION })));

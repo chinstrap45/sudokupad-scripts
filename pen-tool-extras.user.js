@@ -1126,6 +1126,15 @@ ${stack}`;
     });
   }
   var SETTINGS_DIALOG_NEEDS = { "Framework.addSetting": "function", "Framework.showDialog": "function", "Framework.closeDialog": "function" };
+  var settingsFeature = ({ saves = false, onSkip = () => {
+  } } = {}) => ({
+    label: "settings",
+    needs: saves ? { ...SETTINGS_DIALOG_NEEDS, "Framework.setData": "function", "Framework.removeData": "function" } : SETTINGS_DIALOG_NEEDS,
+    onSkip() {
+      onSkip();
+      Framework.closeDialog();
+    }
+  });
   function settingsGroup(framework) {
     const isSection = ({ name }) => name === SETTINGS_SECTION.name;
     try {
@@ -3565,14 +3574,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
   var FEATURES = {
     saved: { label: "saved settings", needs: { "Framework.getData": "function", "Framework.setData": "function", "Framework.removeData": "function" } },
     // The panel's settings button goes with the step, so one already showing is taken out now rather than at the next change to the page.
-    settings: {
-      label: "settings",
-      needs: SETTINGS_DIALOG_NEEDS,
-      onSkip() {
-        syncPenPanel(pageRuntime);
-        Framework.closeDialog();
-      }
-    },
+    settings: settingsFeature({ onSkip: () => syncPenPanel(pageRuntime) }),
     colors: { label: "colors", needs: { ...APP, "Framework.app.tools.colour": "object" } },
     // The install save runs once the app is ready and waits for the color tool to hold a palette; one that is not ready in time turns only this off, and the pen keeps SudokuPad's own colors.
     colorSave: { label: "color save", needs: { ...APP, "Framework.setData": "function" } },

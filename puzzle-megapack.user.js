@@ -770,6 +770,15 @@ ${stack}`;
     });
   }
   var SETTINGS_DIALOG_NEEDS = { "Framework.addSetting": "function", "Framework.showDialog": "function", "Framework.closeDialog": "function" };
+  var settingsFeature = ({ saves = false, onSkip = () => {
+  } } = {}) => ({
+    label: "settings",
+    needs: saves ? { ...SETTINGS_DIALOG_NEEDS, "Framework.setData": "function", "Framework.removeData": "function" } : SETTINGS_DIALOG_NEEDS,
+    onSkip() {
+      onSkip();
+      Framework.closeDialog();
+    }
+  });
   function settingsGroup(framework) {
     const isSection = ({ name }) => name === SETTINGS_SECTION.name;
     try {
@@ -1589,6 +1598,40 @@ ${stack}`;
     };
   }
 
+  // lib/settings-draft.js
+  function settingsDraft({ rows, table: table4, store: store2, current, apply, show, runInDialog, canRestore = () => true }) {
+    const draft = { ...current() };
+    const restored = /* @__PURE__ */ new Set();
+    function paste(values) {
+      const next = table4.pasted(current(), values);
+      table4.saveChanged(store2, next, current(), pastedNames(rows, values));
+      apply(next);
+      rows.filter((row) => row.key in values).forEach((row) => {
+        draft[row.name] = next[row.name];
+        show(row.name);
+      });
+    }
+    return {
+      draft,
+      changed: () => changedRows(rows, draft, current()).length > 0 || restored.size > 0,
+      snapshot: () => snapshotStore(store2, tableKeys(rows), () => {
+        const was = current();
+        return () => apply(was);
+      }),
+      save: () => {
+        table4.saveChanged(store2, draft, current(), restored);
+        apply({ ...draft });
+      },
+      restore: () => rows.filter((row) => canRestore(row.name)).forEach((row) => {
+        draft[row.name] = table4.defaults[row.name];
+        restored.add(row.name);
+        show(row.name);
+      }),
+      paste,
+      copyPaste: { copied: () => runInDialog(() => table4.copied(store2)), readers: table4.readers, apply: paste }
+    };
+  }
+
   // lib/page-style-watch.js
   var DARK_PAGE_COLOR_VAR = "--dark-page-color";
   var darkPageColor = () => window.getComputedStyle(document.body).getPropertyValue(DARK_PAGE_COLOR_VAR).trim();
@@ -2096,9 +2139,9 @@ ${stack}`;
     { name: "highlightColor", key: `${KEY_PREFIX}highlightColor`, read: savedColor, fallback: "" }
   ].map((row) => ({ ...row, envelope: ENVELOPE }));
   var OPTION_NAMES = { bold: "Bold", highlight: "Highlight selected rows and columns", nameSelected: "Name selected cells in the top-left corner", letters: "Letters for the labels before 1" };
-  var table = settingsOf(SETTING_ROWS);
-  var DEFAULT_SETTINGS = table.defaults;
-  var { read: readSettings, save: saveSettings, saveChanged: saveChangedSettings, readers: READERS, copied: copiedSettings } = table;
+  var settingsTable = settingsOf(SETTING_ROWS);
+  var DEFAULT_SETTINGS = settingsTable.defaults;
+  var { read: readSettings, save: saveSettings, saveChanged: saveChangedSettings, readers: READERS, copied: copiedSettings } = settingsTable;
   var OLD_SIDE_KEYS = SIDES.map((side) => KEY_PREFIX + side);
   var sidesFromOld = (isOn) => SIDES.every(isOn) ? 4 : 2;
   function moveSides(store2) {
@@ -2597,10 +2640,6 @@ ${stack}`;
     const dialogs = guard.dialogsFor(settingsEntry);
     const savedStore = guard.storeFor(saved);
     const pickStore = guard.storeFor(pick);
-    const snapshotSave3 = () => snapshotStore(savedStore, tableKeys(SETTING_ROWS), () => {
-      const was = savedSettings;
-      return () => applySettings(was);
-    });
     const checkbox = (name, text, hint2 = "") => `<label class="${CLASS_PREFIX}option"><input type="checkbox" class="${SWITCH_CLASS}" data-setting="${name}"><span>${text}${hint2 && `<small>${hint2}</small>`}</span></label>`;
     const dialogBody2 = (hasDarkPage) => sizeRow(SIZE_ID, "Size") + colorRow(COLOR_ID, "color", "Number color", "Default color") + checkbox("bold", OPTION_NAMES.bold) + (hasDarkPage ? frameRow(FRAME_SELECT_ID) : "") + colorRow(BAND_COLOR_ID, "band", "Band color", "Default color") + checkbox("highlight", OPTION_NAMES.highlight) + colorRow(HIGHLIGHT_COLOR_ID, "highlightColor", "Highlight color", "Default color", "Band tint shades the strip behind the numbers.") + checkbox("nameSelected", OPTION_NAMES.nameSelected) + checkbox("letters", OPTION_NAMES.letters, "Rows and columns before 1 read A, B instead of -1, 0. A lone 0 stays 0.");
     function saveAndApply(next, forced) {
@@ -2608,8 +2647,7 @@ ${stack}`;
       applySettings(next);
     }
     function openDialog3() {
-      const draft = { ...savedSettings };
-      const restored = /* @__PURE__ */ new Set();
+      const { draft, changed, snapshot, save, restore, paste, copyPaste } = settingsDraft({ rows: SETTING_ROWS, table: settingsTable, store: savedStore, current: () => savedSettings, apply: applySettings, show: (name) => drawDraft[name]?.(), runInDialog: (read) => saved.runInDialog(read) });
       const body = showSettingsDialog(dialogs, {
         prefix: CLASS_PREFIX,
         name: SCRIPT_NAME,
@@ -2619,31 +2657,17 @@ ${stack}`;
         bodyId: DIALOG_ID,
         styleId: DIALOG_STYLE_ID6,
         css: DIALOG_CSS,
-        changed: () => changedRows(SETTING_ROWS, draft, savedSettings).length > 0 || restored.size > 0,
+        changed,
         onClosed: restoreSaved,
-        snapshot: snapshotSave3,
+        snapshot,
         feature: settingsEntry,
-        save: () => saveAndApply({ ...draft }, restored),
-        copyPaste: {
-          copied: () => saved.runInDialog(() => copiedSettings(savedStore)),
-          readers: READERS,
-          upgrade: upgradedSides,
-          apply: (values) => {
-            const pasted = withPasted(SETTING_ROWS, savedSettings, values);
-            saveAndApply(pasted, pastedNames(SETTING_ROWS, values));
-            SETTING_ROWS.filter((row) => row.key in values).forEach((row) => {
-              draft[row.name] = pasted[row.name];
-              drawDraft[row.name]?.();
-            });
-            previewDraft();
-          }
-        },
+        save,
+        copyPaste: { ...copyPaste, upgrade: upgradedSides, apply: (values) => {
+          paste(values);
+          previewDraft();
+        } },
         restore: () => {
-          SETTING_ROWS.forEach((row) => {
-            draft[row.name] = DEFAULT_SETTINGS[row.name];
-            restored.add(row.name);
-            drawDraft[row.name]?.();
-          });
+          restore();
           previewDraft();
         }
       });
@@ -2930,17 +2954,7 @@ ${stack}`;
         pageSkips.stopSelection?.();
       }
     },
-    settings: {
-      label: "settings",
-      needs: {
-        ...SETTINGS_DIALOG_NEEDS,
-        "Framework.setData": "function",
-        "Framework.removeData": "function"
-      },
-      onSkip() {
-        Framework.closeDialog();
-      }
-    },
+    settings: settingsFeature({ saves: true }),
     // The menu's numbering rows and their resets, pick mode and the saved picks and ranges: a failure in any of them costs them only, and the labels go on from SudokuPad's rule and every row and column.
     pick: {
       label: "pick",
@@ -5111,9 +5125,9 @@ ${stack}`;
     /** @type {number | null} */
     null
   ), read: savedLimit(limit.floor), envelope: { load: loadEnveloped, save: saveEnveloped } }));
-  var table2 = settingsOf(LIMITS, LIMITS.map((limit) => ({ ...limit, read: pastedLimit(limit) })));
-  var noLimits = () => ({ ...table2.defaults });
-  var { read: readLimits, save: saveLimits, saveChanged: saveChangedLimits, readers: READERS3, copied: copiedSettings3 } = table2;
+  var table = settingsOf(LIMITS, LIMITS.map((limit) => ({ ...limit, read: pastedLimit(limit) })));
+  var noLimits = () => ({ ...table.defaults });
+  var { read: readLimits, save: saveLimits, saveChanged: saveChangedLimits, readers: READERS3, copied: copiedSettings3 } = table;
 
   // src/auto-rules-resizer/fit-pane.js
   function rulesContainer(rules, getStyle) {
@@ -5941,17 +5955,7 @@ ${stack}`;
     },
     savedMaxSize: { label: "saved max size", needs: { "Framework.getData": "function" } },
     welcomeBar: welcomeBarFeature(SCRIPT_ID3),
-    settings: {
-      label: "settings",
-      needs: {
-        ...SETTINGS_DIALOG_NEEDS,
-        "Framework.setData": "function",
-        "Framework.removeData": "function"
-      },
-      onSkip() {
-        Framework.closeDialog();
-      }
-    }
+    settings: settingsFeature({ saves: true })
   };
   var scriptGuard3 = createGuard({ script: SCRIPT_ID3, name: SCRIPT_NAME3, version: VERSION3, features: FEATURES3 });
   launch(SCRIPT_ID3, () => onSudokuPad(() => runPage2(scriptGuard3, { id: SCRIPT_ID3, name: SCRIPT_NAME3, version: VERSION3 })));
@@ -5969,11 +5973,11 @@ ${stack}`;
   ];
   var swatchIndexOf = (color) => PAGE_SWATCHES.findIndex((swatch) => swatch.color === color.toLowerCase());
   var SETTING_ROWS3 = [{ name: "color", key: DATA_KEY, fallback: DEFAULT_COLOR, read: (data) => savedHex(data) }];
-  var table3 = settingsOf(SETTING_ROWS3);
-  var readPageColor = (store2) => table3.read(store2).color;
+  var table2 = settingsOf(SETTING_ROWS3);
+  var readPageColor = (store2) => table2.read(store2).color;
   var LOCAL_DATA_KEY = `svencodes_${DATA_KEY}`;
   var earlyColor = (storage) => savedHex(storage.getItem(LOCAL_DATA_KEY)) ?? null;
-  var { readers: READERS4, copied: copiedSettings4 } = table3;
+  var { readers: READERS4, copied: copiedSettings4 } = table2;
 
   // src/dark-page/page-css.js
   var CLASS_PREFIX4 = "dark-page-";
@@ -6201,17 +6205,7 @@ ${stack}`;
   var SCRIPT_NAME4 = "Dark Page";
   var FEATURES4 = {
     savedPageColor: { label: "saved color", needs: { "Framework.getData": "function" } },
-    settings: {
-      label: "settings",
-      needs: {
-        ...SETTINGS_DIALOG_NEEDS,
-        "Framework.setData": "function",
-        "Framework.removeData": "function"
-      },
-      onSkip() {
-        Framework.closeDialog();
-      }
-    }
+    settings: settingsFeature({ saves: true })
   };
   var scriptGuard4 = createGuard({ script: SCRIPT_ID4, name: SCRIPT_NAME4, version: VERSION4, features: FEATURES4 });
   launch(SCRIPT_ID4, () => inBrowser(() => runPage3(scriptGuard4, { name: SCRIPT_NAME4, version: VERSION4 })));
@@ -6390,9 +6384,9 @@ ${stack}`;
     { name: MINIMAP_CORNER, key: "LargePuzzleTools_minimapCorner", fallback: MINIMAP_CORNER_DEFAULT, read: savedMinimapCorner },
     { name: MINIMAP_SIZE, key: "LargePuzzleTools_minimapSize", fallback: MINIMAP_SIZE_DEFAULT, read: savedMinimapSize }
   ];
-  var table4 = settingsOf(OPTION_ROWS);
-  var DEFAULT_OPTIONS = table4.defaults;
-  var { read: readOptions, save: saveOptions, saveChanged: saveChangedOptions, readers: READERS5, copied: copiedSettings5, pasted: pastedOptions } = table4;
+  var optionsTable = settingsOf(OPTION_ROWS);
+  var DEFAULT_OPTIONS = optionsTable.defaults;
+  var { read: readOptions, save: saveOptions, readers: READERS5, copied: copiedSettings5, pasted: pastedOptions } = optionsTable;
 
   // src/large-puzzle-tools/dialog.js
   var DIALOG_ID4 = `${CLASS_PREFIX5}dialog`;
@@ -6403,13 +6397,8 @@ ${stack}`;
   var SWITCHES = [SPEED_FIXES, MINIMAP];
   var BODY = `<p ${NOTE_ATTRIBUTE}></p>` + switchRow(CLASS_PREFIX5, { id: SPEED_FIXES, label: "Speed fixes", hint: "Very large puzzles open and check faster." }) + switchRow(CLASS_PREFIX5, { id: MINIMAP, label: "Minimap when zoomed in", hint: "Shows the whole board. Press it to move there." }) + choiceRow(CLASS_PREFIX5, MINIMAP_CORNER, "Corner", MINIMAP_CORNERS.map((corner) => [corner, CORNER_LABELS[corner]])) + rangeRow(CLASS_PREFIX5, { name: MINIMAP_SIZE, label: "Minimap size", hint: "It shrinks to fit a small window.", range: MINIMAP_SIZE_RANGE });
   function createDialog({ guard, script, dialogs, entry, saved, store: store2, setting, largePuzzleOn, options, applyOptions }) {
-    const snapshot = () => snapshotStore(store2, tableKeys(OPTION_ROWS), () => {
-      const was = options();
-      return () => applyOptions(was);
-    });
     return function openDialog3() {
-      const draft = { ...options() };
-      const restored = /* @__PURE__ */ new Set();
+      const { draft, changed, snapshot, save, restore, copyPaste } = settingsDraft({ rows: OPTION_ROWS, table: optionsTable, store: store2, current: options, apply: applyOptions, show: (name) => showDraft(name), runInDialog: (read) => saved.runInDialog(read) });
       const body = showSettingsDialog(dialogs, {
         prefix: CLASS_PREFIX5,
         name: script.name,
@@ -6419,31 +6408,12 @@ ${stack}`;
         bodyId: DIALOG_ID4,
         styleId: DIALOG_STYLE_ID3,
         css: DIALOG_CSS3,
-        changed: () => changedRows(OPTION_ROWS, draft, options()).length > 0 || restored.size > 0,
+        changed,
         snapshot,
         feature: entry,
-        save: () => {
-          saveChangedOptions(store2, draft, options(), restored);
-          applyOptions({ ...draft });
-        },
-        copyPaste: {
-          copied: () => saved.runInDialog(() => copiedSettings5(store2)),
-          readers: READERS5,
-          apply: (values) => {
-            const next = pastedOptions(options(), values);
-            saveChangedOptions(store2, next, options(), pastedNames(OPTION_ROWS, values));
-            applyOptions(next);
-            OPTION_ROWS.filter((row) => row.key in values).forEach((row) => {
-              draft[row.name] = next[row.name];
-              showDraft(row.name);
-            });
-          }
-        },
-        restore: () => OPTION_ROWS.forEach((row) => {
-          draft[row.name] = DEFAULT_OPTIONS[row.name];
-          restored.add(row.name);
-          showDraft(row.name);
-        })
+        save,
+        copyPaste,
+        restore
       });
       if (!body) return;
       const field = (name) => (
@@ -7422,13 +7392,7 @@ ${stack}`;
         "SvgRenderer.CellSize": "number"
       }
     },
-    settings: {
-      label: "settings",
-      needs: SETTINGS_DIALOG_NEEDS,
-      onSkip() {
-        Framework.closeDialog();
-      }
-    }
+    settings: settingsFeature()
   };
   var scriptGuard5 = createGuard({ script: SCRIPT_ID5, name: SCRIPT_NAME5, version: VERSION5, features: FEATURES5 });
   launch(SCRIPT_ID5, () => onSudokuPad(() => runPage4(scriptGuard5, { name: SCRIPT_NAME5, version: VERSION5, skips: pageSkips2 })));
@@ -8605,12 +8569,12 @@ ${stack}`;
     if (!known) throw new Error(`pen-tool-extras: the dialog box path "${path}" names no box of the settings table`);
     return { ...draft, [name]: flagName === void 0 ? checked : { ...draft[name], [flagName]: checked } };
   }
-  var table5 = settingsOf(SETTING_ROWS4);
-  var settingDefaults = () => ({ ...table5.defaults });
-  var readSettings2 = table5.read;
+  var table3 = settingsOf(SETTING_ROWS4);
+  var settingDefaults = () => ({ ...table3.defaults });
+  var readSettings2 = table3.read;
   var changedSettings = (draft, current) => changedRows(SETTING_ROWS4, draft, current).map((row) => row.name);
   function saveChangedSettings2(store2, draft, current, forced) {
-    const changed = table5.saveChanged(store2, draft, current, forced).map((row) => row.name);
+    const changed = table3.saveChanged(store2, draft, current, forced).map((row) => row.name);
     changed.forEach((name) => {
       current[name] = draft[name];
     });
@@ -10219,14 +10183,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
   var FEATURES6 = {
     saved: { label: "saved settings", needs: { "Framework.getData": "function", "Framework.setData": "function", "Framework.removeData": "function" } },
     // The panel's settings button goes with the step, so one already showing is taken out now rather than at the next change to the page.
-    settings: {
-      label: "settings",
-      needs: SETTINGS_DIALOG_NEEDS,
-      onSkip() {
-        syncPenPanel(pageRuntime);
-        Framework.closeDialog();
-      }
-    },
+    settings: settingsFeature({ onSkip: () => syncPenPanel(pageRuntime) }),
     colors: { label: "colors", needs: { ...APP, "Framework.app.tools.colour": "object" } },
     // The install save runs once the app is ready and waits for the color tool to hold a palette; one that is not ready in time turns only this off, and the pen keeps SudokuPad's own colors.
     colorSave: { label: "color save", needs: { ...APP, "Framework.setData": "function" } },
@@ -11622,14 +11579,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
       needs: { "PuzzleTools.puzzleToSvg": "function", "SvgRenderer.CellSize": "number", "Framework.app.svgRenderer.getElem": "function", "Framework.app.puzzle.cells": "array" }
     },
     titles: { label: "missing titles", needs: { "PuzzleLoader.fetchPuzzle": "function", "PuzzleLoader.parsePuzzleData": "function", "Framework.app.extractPuzzleMeta": "function" } },
-    settings: {
-      label: "settings",
-      needs: SETTINGS_DIALOG_NEEDS,
-      onSkip() {
-        removeTopButton();
-        Framework.closeDialog();
-      }
-    }
+    settings: settingsFeature({ onSkip: removeTopButton })
   };
   function removeTopButton() {
     document.querySelectorAll(`.${TOP_BUTTON_CLASS}`).forEach((button) => button.remove());
@@ -14995,14 +14945,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
         pageSkips3.hidePanel?.();
       }
     },
-    settings: {
-      label: "settings",
-      needs: SETTINGS_DIALOG_NEEDS,
-      onSkip() {
-        document.querySelector(`.${SETTINGS_CLASS}`)?.remove();
-        Framework.closeDialog();
-      }
-    },
+    settings: settingsFeature({ onSkip: () => document.querySelector(`.${SETTINGS_CLASS}`)?.remove() }),
     // A finished change to the notes puts one undo mark on SudokuPad's undo stack, and the notes shown follow the marks still on it (ADR 0010).
     undoMarks: { label: "note undo", needs: { "app.act": "function", "Framework.app.puzzle": "object", "Framework.app.puzzle.undoStack": "array", "app.puzzle.on": "function" } },
     presets: { label: "color presets", needs: { "Framework.app.tools.colour": "object" } }
@@ -15083,9 +15026,9 @@ ${editor} .${prefix}divider { margin-left: 0; }
     { name: CORNER_MARK_SIZE, key: CORNER_MARK_SIZE_KEY, fallback: MARK_SIZE_DEFAULT, read: savedMarkSize },
     { name: MARK_WEIGHT, key: MARK_WEIGHT_KEY, fallback: MARK_WEIGHT_DEFAULT, read: savedMarkWeight }
   ];
-  var table6 = settingsOf(OPTION_ROWS2);
-  var DEFAULT_OPTIONS2 = table6.defaults;
-  var { read: readOptions2, save: saveOptions2, saveChanged: saveChangedOptions2, readers: READERS8, copied: copiedSettings8, pasted: pastedOptions2 } = table6;
+  var optionsTable2 = settingsOf(OPTION_ROWS2);
+  var DEFAULT_OPTIONS2 = optionsTable2.defaults;
+  var { read: readOptions2, save: saveOptions2, readers: READERS8, copied: copiedSettings8, pasted: pastedOptions2 } = optionsTable2;
 
   // src/ui-tweaks/letter-keys.js
   var TOGGLE_KEY = "/";
@@ -15886,15 +15829,10 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS2}`, halo, options[HALO_STRENGTH])}${halo
     };
     const dialogs = guard.dialogsFor(settingsEntry);
     const savedOptionsStore = guard.storeFor(saved);
-    const snapshotSave3 = () => snapshotStore(savedOptionsStore, tableKeys(OPTION_ROWS2), () => {
-      const was = options;
-      return () => applyOptions(was);
-    });
     function openDialog3() {
-      const draft = { ...options };
+      const { draft, changed, snapshot, save, restore, paste, copyPaste } = settingsDraft({ rows: OPTION_ROWS2, table: optionsTable2, store: savedOptionsStore, current: () => options, apply: applyOptions, show: (name) => showDraft(name), runInDialog: (read) => saved.runInDialog(read), canRestore: (name) => !field(name).disabled });
       let pages = null;
       let pageSteps = [];
-      const restored = /* @__PURE__ */ new Set();
       const draftPalette = () => pages ?? currentPalette();
       const body = showSettingsDialog(dialogs, {
         prefix: CLASS_PREFIX8,
@@ -15905,29 +15843,18 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS2}`, halo, options[HALO_STRENGTH])}${halo
         bodyId: DIALOG_ID6,
         styleId: DIALOG_STYLE_ID5,
         css: DIALOG_CSS5,
-        changed: () => changedRows(OPTION_ROWS2, draft, options).length > 0 || restored.size > 0 || pageSteps.length > 0,
+        changed: () => changed() || pageSteps.length > 0,
         centerOverBoard: false,
-        snapshot: snapshotSave3,
+        snapshot,
         feature: settingsEntry,
         save: () => {
-          saveChangedOptions2(savedOptionsStore, draft, options, restored);
-          applyOptions({ ...draft });
+          save();
           if (pageSteps.length > 0) savePalette(pageSteps);
         },
-        copyPaste: {
-          copied: () => saved.runInDialog(() => copiedSettings8(savedOptionsStore)),
-          readers: READERS8,
-          apply: (values) => {
-            const next = pastedOptions2(options, values);
-            saveChangedOptions2(savedOptionsStore, next, options, pastedNames(OPTION_ROWS2, values));
-            applyOptions(next);
-            OPTION_ROWS2.filter((row) => row.key in values).forEach((row) => {
-              draft[row.name] = next[row.name];
-              showDraft(row.name);
-            });
-            drawSample();
-          }
-        },
+        copyPaste: { ...copyPaste, apply: (values) => {
+          paste(values);
+          drawSample();
+        } },
         restore: () => restoreDefaults(),
         // A dragged slider has shown its step on the board; closing without Save puts the saved sizes back (a Save has made them the saved ones).
         onClosed: () => previewSizes(options)
@@ -15951,11 +15878,7 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS2}`, halo, options[HALO_STRENGTH])}${halo
         } else field(name).checked = draft[name];
       };
       const restoreDefaults = () => {
-        OPTION_ROWS2.filter((row) => !field(row.name).disabled).forEach((row) => {
-          draft[row.name] = DEFAULT_OPTIONS2[row.name];
-          restored.add(row.name);
-          showDraft(row.name);
-        });
+        restore();
         drawSample();
         colorPages.run(() => {
           const palette = draftPalette();
@@ -16111,17 +16034,7 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS2}`, halo, options[HALO_STRENGTH])}${halo
       needs: {},
       onSkip: () => pageSkips4.digitHalo?.()
     },
-    settings: {
-      label: "settings",
-      needs: {
-        ...SETTINGS_DIALOG_NEEDS,
-        "Framework.setData": "function",
-        "Framework.removeData": "function"
-      },
-      onSkip() {
-        Framework.closeDialog();
-      }
-    }
+    settings: settingsFeature({ saves: true })
   };
   var scriptGuard9 = createGuard({ script: SCRIPT_ID9, name: SCRIPT_NAME9, version: VERSION9, features: FEATURES9 });
   launch(SCRIPT_ID9, () => onSudokuPad(() => runPage7(scriptGuard9, { version: VERSION9, skips: pageSkips4 })));

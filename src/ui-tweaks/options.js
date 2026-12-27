@@ -92,6 +92,6 @@ export const OPTION_ROWS = [
 ]
 // An option at its default leaves no key, so a default that changes later reaches everyone who never chose another. A Save writes only the options changed in this tab, and those Restore defaults set, so an option another tab saved is left as it is.
 // What a paste leaves in force (`pasted`) is the options now saved with only the pasted ones changed, so a box ticked in the dialog and not saved is not saved by it.
-const table = settingsOf(OPTION_ROWS)
-export const DEFAULT_OPTIONS = table.defaults
-export const { read: readOptions, save: saveOptions, saveChanged: saveChangedOptions, readers: READERS, copied: copiedSettings, pasted: pastedOptions } = table
+export const optionsTable = settingsOf(OPTION_ROWS)
+export const DEFAULT_OPTIONS = optionsTable.defaults
+export const { read: readOptions, save: saveOptions, readers: READERS, copied: copiedSettings, pasted: pastedOptions } = optionsTable

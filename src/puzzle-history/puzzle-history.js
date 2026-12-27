@@ -1,7 +1,7 @@
 /* global PuzzleLoader, PuzzleTools, SvgRenderer */
 import { launch, onDocumentReady, onSudokuPad } from '../../lib/boot.js'
 import { createGuard } from '../../lib/sudokupad.js'
-import { addSettingsEntry, SETTINGS_DIALOG_NEEDS } from '../../lib/settings-dialog.js'
+import { addSettingsEntry, settingsFeature } from '../../lib/settings-dialog.js'
 import { actionBarCss, offerWelcomeBar, showActionBar, welcomeBarFeature } from '../../lib/welcome-bar.js'
 import { writeStyle } from '../../lib/basics.js'
 import { copier, forgetTotal, hasRefused } from './backups.js'
@@ -53,14 +53,7 @@ const FEATURES = {
     needs: { 'PuzzleTools.puzzleToSvg': 'function', 'SvgRenderer.CellSize': 'number', 'Framework.app.svgRenderer.getElem': 'function', 'Framework.app.puzzle.cells': 'array' }
   },
   titles: { label: 'missing titles', needs: { 'PuzzleLoader.fetchPuzzle': 'function', 'PuzzleLoader.parsePuzzleData': 'function', 'Framework.app.extractPuzzleMeta': 'function' } },
-  settings: {
-    label: 'settings',
-    needs: SETTINGS_DIALOG_NEEDS,
-    onSkip () {
-      removeTopButton()
-      Framework.closeDialog()
-    }
-  }
+  settings: settingsFeature({ onSkip: removeTopButton })
 }
 function removeTopButton () {
   document.querySelectorAll(`.${TOP_BUTTON_CLASS}`).forEach((button) => button.remove())
