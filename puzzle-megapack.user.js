@@ -1530,6 +1530,13 @@ ${stack}`;
 
   // lib/settings-table.js
   var savedBoolean = (data) => typeof data === "boolean" ? data : void 0;
+  var oneOf = (values) => (data) => values.includes(
+    /** @type {T} */
+    data
+  ) ? (
+    /** @type {T} */
+    data
+  ) : void 0;
   function sameValue(a, b) {
     return a === b || isPlainObject(a) && isPlainObject(b) && Object.keys(a).every((name) => a[name] === b[name]);
   }
@@ -2018,11 +2025,11 @@ ${stack}`;
   var chosenHex = (color) => savedHex(color);
   var ENVELOPE = { load: loadEnveloped, save: saveEnveloped };
   var SIDE_CHOICES = [2, 4];
-  var savedSides = (data) => SIDE_CHOICES.includes(data) ? data : void 0;
+  var savedSides = oneOf(SIDE_CHOICES);
   var sidesOn = (count) => ({ top: true, left: true, bottom: count === 4, right: count === 4 });
   var SIDES_KEY = `${KEY_PREFIX}sides`;
   var FRAME_CHOICES = ["dark", "light"];
-  var savedFrame = (data) => FRAME_CHOICES.includes(data) ? data : void 0;
+  var savedFrame = oneOf(FRAME_CHOICES);
   var BAND_BLENDED = "#ffffff";
   var SETTING_ROWS = [
     { name: "show", key: `${KEY_PREFIX}show`, read: savedBoolean, fallback: true },
@@ -6328,8 +6335,8 @@ ${stack}`;
   var MINIMAP_DEFAULT = true;
   var MINIMAP_CORNER_DEFAULT = "bottom-left";
   var MINIMAP_SIZE_DEFAULT = 200;
-  var savedMinimapSize = (data) => MINIMAP_SIZES.includes(data) ? data : void 0;
-  var savedMinimapCorner = (data) => MINIMAP_CORNERS.includes(data) ? data : void 0;
+  var savedMinimapSize = oneOf(MINIMAP_SIZES);
+  var savedMinimapCorner = oneOf(MINIMAP_CORNERS);
   var sizeText = (value) => `${value} px`;
   var OPTION_ROWS = [
     { name: SPEED_FIXES, key: "LargePuzzleTools_speedFixes", fallback: SPEED_FIXES_DEFAULT, read: savedBoolean },
@@ -13411,44 +13418,50 @@ ${editor} .${prefix}divider { margin-left: 0; }
   function createState() {
     return {
       // Width and opacity are the next note's; outline and font are every note's, and box color and frame every boxed note's.
-      look: readLooks(
-        /** @type {Store} */
-        { getData: () => null, setData() {
-        }, removeData() {
-        } }
-      ),
+      look: dialogDefaults(),
       shadedFor: "",
       color: DEFAULT_COLOR2,
       background: false,
       // Text Anywhere's color set, or null until its first colors are saved.
+      /** @type {ColorSet | null} */
       colorSet: null,
       // Nothing was saved when the page loaded, so the first colors are the starting ones, not the pen colors this install has been showing.
       freshInstall: false,
       // The one gesture in progress, or null: a left press that drags or selects (`drag`), a right-drag that erases (`erase`), a drag of a resize handle (`resize`) or an arrow or size key held (`hold`).
       // Each kind's own data is its record's (types.js); `startGesture` and `dropGesture` are the only writers.
+      /** @type {import('./types.js').Gesture | null} */
       gesture: null,
       // A press Text Anywhere took (a drag, a resize or an erase) is still down: until its pointerup or pointercancel, or an endGesture that is not a tool switch (a blur, a release the page never saw).
       pressHeld: false,
       // The note open for typing: the index of the text it reopened (-1 for a new one), the note and its element.
+      /** @type {import('./types.js').OpenText | null} */
       textBox: null,
       // True from a press that only finished a text box until its release, so the press does nothing else on the page.
       pressFinishedText: false,
+      /** @type {import('./types.js').TextNote[]} */
       puzzleNotes: [],
+      /** @type {number[]} */
       selected: [],
       // The selection a rectangle being dragged would leave at its release, outlined in place of the selection; null with no rectangle.
+      /** @type {number[] | null} */
       previewed: null,
       // Hidden by the eye. Not saved, so a reload shows them, and not an undo step.
       notesHidden: false,
       // A note within the hit margin of the pointer but not under it shows its hover look from a class, since :hover needs the pointer on the element.
       // Whether the pointer is over a control is a costly question, so the move is kept and the question asked only where the answer is used.
+      /** @type {MouseEvent | null} */
       lastMove: null,
       // Set when an Undo or Redo of a mark, or a load of the stack, changed the notes the marks describe. A held Undo key or a replay acts many times a frame, so each act only
       // steps the timeline and a load only asks for a read: the stack is read, and the notes saved and drawn, once in the next frame.
+      /** @type {{ rebuilt: boolean } | null} */
       markShow: null,
       // What the last load read: the notes saved, and the record (starting set and changes) they came with, kept until a gesture or Restart.
+      /** @type {{ saved: import('./types.js').TextNote[], record: import('./types.js').MarkRecord } | null} */
       loadedMarks: null,
       // The tool a double click on a note switched from, which the box's closing goes back to; null when the solver is in the tool on their own.
+      /** @type {string | null} */
       returnTool: null,
+      /** @type {HTMLElement | null} */
       edgeNote: null,
       holdShift: false
     };
@@ -14997,32 +15010,32 @@ ${editor} .${prefix}divider { margin-left: 0; }
     if (name === MARK_HALO) return value === MARK_HALO_DEFAULT ? "Off" : `${value} px`;
     return `${value}%`;
   };
-  var savedMarkHalo = (data) => MARK_HALO_SIZES.includes(data) ? data : void 0;
+  var savedMarkHalo = oneOf(MARK_HALO_SIZES);
   var HALO_STRENGTH = "haloStrength";
   var HALO_STRENGTH_LABEL = "Halo strength";
   var HALO_STRENGTHS = stepsOf(SIZE_RANGES.haloStrength);
   var HALO_STRENGTH_KEY = "UiTweaks_haloStrength";
   var HALO_STRENGTH_DEFAULT = 70;
-  var savedHaloStrength = (data) => HALO_STRENGTHS.includes(data) ? data : void 0;
+  var savedHaloStrength = oneOf(HALO_STRENGTHS);
   var DIGIT_SIZE = "digitSize";
   var DIGIT_SIZES = stepsOf(SIZE_RANGES.digitSize);
   var DIGIT_SIZE_DEFAULT = 100;
   var DIGIT_SIZE_KEY = "UiTweaks_digitSize";
-  var savedDigitSize = (data) => DIGIT_SIZES.includes(data) ? data : void 0;
+  var savedDigitSize = oneOf(DIGIT_SIZES);
   var CENTER_MARK_SIZE = "centerMarkSize";
   var CORNER_MARK_SIZE = "cornerMarkSize";
   var MARK_SIZES = stepsOf(MARK_RANGE);
   var MARK_SIZE_DEFAULT = 100;
   var CENTER_MARK_SIZE_KEY = "UiTweaks_centerMarkSize";
   var CORNER_MARK_SIZE_KEY = "UiTweaks_cornerMarkSize";
-  var savedMarkSize = (data) => MARK_SIZES.includes(data) ? data : void 0;
+  var savedMarkSize = oneOf(MARK_SIZES);
   var MARK_WEIGHT = "markWeight";
   var MARK_WEIGHT_LABEL = "Mark weight";
   var MARK_WEIGHTS = stepsOf(SIZE_RANGES.markWeight);
   var MARK_WEIGHT_DEFAULT = 0;
   var markWeightPx = (options) => options[MARK_WEIGHT] / 100;
   var MARK_WEIGHT_KEY = "UiTweaks_markWeight";
-  var savedMarkWeight = (data) => MARK_WEIGHTS.includes(data) ? data : void 0;
+  var savedMarkWeight = oneOf(MARK_WEIGHTS);
   var SLOW_OPTIONS = [];
   var SLOW_NOTE = "* can slow a very large puzzle.";
   var OPTION_ROWS2 = [

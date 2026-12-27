@@ -25,7 +25,7 @@ const inPlayRange = ({ row, col }, minRC, maxRC) => row >= minRC[0] && row <= ma
  * What the quick checks read, by name at each call.
  * @typedef {object} QuickChecksSource
  * @property {() => any} checker SudokuPad's `Checker`
- * @property {() => ((cell: any, info: any, ignoreFog: boolean) => any[])} seenCageCells `PuzzleTools.seenCageCells`
+ * @property {() => ((cell: SudokuCell, info: any, ignoreFog: boolean) => any[])} seenCageCells `PuzzleTools.seenCageCells`
  * @property {() => any} app SudokuPad's app
  * @property {() => unknown} setting the Conflict Checker setting (`on`, `simple`)
  */
@@ -35,7 +35,7 @@ const inPlayRange = ({ row, col }, minRC, maxRC) => row >= minRC[0] && row <= ma
  * @param {QuickChecksSource} source
  */
 export function createQuickChecks (source) {
-  /** @type {{ puzzle: any, current: any, mode: unknown, info: any, cells: any[], fog: boolean[], lists: any[][] } | null} */
+  /** @type {{ puzzle: any, current: any, mode: unknown, info: any, cells: SudokuCell[], fog: boolean[], lists: any[][] } | null} */
   let held = null
 
   // The lists hold until the puzzle, its cells, SudokuPad's puzzle info (the rules the lists are worked out from, which `Checker.clearPuzzleInfo` drops), the setting or the fog changes.
@@ -73,8 +73,8 @@ export function createQuickChecks (source) {
     }
     const seenCageCells = source.seenCageCells()
     const cells = puzzle.cells.slice()
-    const lists = cells.map((/** @type {any} */ cell) => seenCageCells(cell, info, true))
-    held = { puzzle, current, mode, info, cells, fog: cells.map((/** @type {any} */ cell) => Boolean(cell.hideclue)), lists }
+    const lists = cells.map((/** @type {SudokuCell} */ cell) => seenCageCells(cell, info, true))
+    held = { puzzle, current, mode, info, cells, fog: cells.map((/** @type {SudokuCell} */ cell) => Boolean(cell.hideclue)), lists }
     return lists
   }
 
@@ -135,7 +135,7 @@ export function createQuickChecks (source) {
 }
 
 /**
- * @param {ReturnType<typeof import('../../lib/sudokupad.js').createGuard>['features'][string]} guarded the guard's `quickChecks` feature
+ * @param {Guard['features'][string]} guarded the guard's `quickChecks` feature
  * @param {any} checker SudokuPad's `Checker`
  * @param {any} puzzle SudokuPad's puzzle, `Framework.app.puzzle`
  * @param {ReturnType<typeof createQuickChecks>} quick

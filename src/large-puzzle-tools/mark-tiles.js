@@ -82,7 +82,7 @@ const styleText = (element) => {
 // `puzzleTools` (SudokuPad's `PuzzleTools`).
 // `isOn` is the Speed fixes switch. Returns `start`, `refresh` (for an option that changed) and `remove` (for a feature that has turned off, which switches SudokuPad's marks back on).
 /**
- * @param {ReturnType<typeof import('../../lib/sudokupad.js').createGuard>} guard
+ * @param {Guard} guard
  * @param {{ grid: () => { rows: number, cols: number }, cell: () => number, board: () => SVGSVGElement, halo: () => Element | null, puzzleTools: () => any, isOn: () => unknown }} source
  */
 export function createMarkTiles (guard, source) {

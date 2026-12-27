@@ -51,13 +51,13 @@ export function installLineReplace (runtime, tool) {
   const byType = function (stock, ...args) {
     const stockHasPen = this.cellHasPen
     /**
-     * @param {any} cell SudokuPad's cell.
+     * @param {SudokuCell} cell SudokuPad's cell.
      * @param {string} value
      */
     const asStock = (cell, value) => stock.sudokupad(() => stockHasPen.call(this, cell, value), false)
     // `run`, so a throw of the script's own check inside SudokuPad's call turns the step off rather than passing as SudokuPad's.
     /**
-     * @param {any} cell SudokuPad's cell.
+     * @param {SudokuCell} cell SudokuPad's cell.
      * @param {string} value
      */
     const typed = (cell, value) => LINE_VALUES.includes(value)

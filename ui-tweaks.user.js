@@ -1302,6 +1302,13 @@ ${stack}`;
 
   // lib/settings-table.js
   var savedBoolean = (data) => typeof data === "boolean" ? data : void 0;
+  var oneOf = (values) => (data) => values.includes(
+    /** @type {T} */
+    data
+  ) ? (
+    /** @type {T} */
+    data
+  ) : void 0;
   function sameValue(a, b) {
     return a === b || isPlainObject(a) && isPlainObject(b) && Object.keys(a).every((name) => a[name] === b[name]);
   }
@@ -1370,32 +1377,32 @@ ${stack}`;
     if (name === MARK_HALO) return value === MARK_HALO_DEFAULT ? "Off" : `${value} px`;
     return `${value}%`;
   };
-  var savedMarkHalo = (data) => MARK_HALO_SIZES.includes(data) ? data : void 0;
+  var savedMarkHalo = oneOf(MARK_HALO_SIZES);
   var HALO_STRENGTH = "haloStrength";
   var HALO_STRENGTH_LABEL = "Halo strength";
   var HALO_STRENGTHS = stepsOf(SIZE_RANGES.haloStrength);
   var HALO_STRENGTH_KEY = "UiTweaks_haloStrength";
   var HALO_STRENGTH_DEFAULT = 70;
-  var savedHaloStrength = (data) => HALO_STRENGTHS.includes(data) ? data : void 0;
+  var savedHaloStrength = oneOf(HALO_STRENGTHS);
   var DIGIT_SIZE = "digitSize";
   var DIGIT_SIZES = stepsOf(SIZE_RANGES.digitSize);
   var DIGIT_SIZE_DEFAULT = 100;
   var DIGIT_SIZE_KEY = "UiTweaks_digitSize";
-  var savedDigitSize = (data) => DIGIT_SIZES.includes(data) ? data : void 0;
+  var savedDigitSize = oneOf(DIGIT_SIZES);
   var CENTER_MARK_SIZE = "centerMarkSize";
   var CORNER_MARK_SIZE = "cornerMarkSize";
   var MARK_SIZES = stepsOf(MARK_RANGE);
   var MARK_SIZE_DEFAULT = 100;
   var CENTER_MARK_SIZE_KEY = "UiTweaks_centerMarkSize";
   var CORNER_MARK_SIZE_KEY = "UiTweaks_cornerMarkSize";
-  var savedMarkSize = (data) => MARK_SIZES.includes(data) ? data : void 0;
+  var savedMarkSize = oneOf(MARK_SIZES);
   var MARK_WEIGHT = "markWeight";
   var MARK_WEIGHT_LABEL = "Mark weight";
   var MARK_WEIGHTS = stepsOf(SIZE_RANGES.markWeight);
   var MARK_WEIGHT_DEFAULT = 0;
   var markWeightPx = (options) => options[MARK_WEIGHT] / 100;
   var MARK_WEIGHT_KEY = "UiTweaks_markWeight";
-  var savedMarkWeight = (data) => MARK_WEIGHTS.includes(data) ? data : void 0;
+  var savedMarkWeight = oneOf(MARK_WEIGHTS);
   var SLOW_OPTIONS = [];
   var SLOW_NOTE = "* can slow a very large puzzle.";
   var OPTION_ROWS = [

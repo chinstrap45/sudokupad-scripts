@@ -17,7 +17,7 @@ const SETTINGS_WAIT_MS = 10000
 // `guard` is the entry's; `skips` is filled with what a feature's failure undoes (`FEATURES`' `onSkip`s).
 /**
  * Starts the script on a SudokuPad page, with the entry's `guard` and `script`.
- * @param {ReturnType<typeof import('../../lib/sudokupad.js').createGuard>} guard
+ * @param {Guard} guard
  * @param {{ name: string, version: string, skips: Record<string, () => void> }} script
  */
 export function runPage (guard, script) {

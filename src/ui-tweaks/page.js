@@ -22,7 +22,7 @@ import { DIALOG_ID, DIALOG_STYLE_ID, DIALOG_CSS, dialogBody } from './dialog-row
 
 // `guard` is the entry's; `skips` is filled with what a feature's failure undoes (`FEATURES`' `onSkip`s).
 /**
- * @param {ReturnType<typeof import('../../lib/sudokupad.js').createGuard>} guard
+ * @param {Guard} guard
  * @param {{ version: string, skips: Record<string, () => void> }} entry
  */
 export function runPage (guard, { version: scriptVersion, skips }) {

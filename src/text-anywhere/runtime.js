@@ -28,7 +28,7 @@ import { createState, dropGesture, gestureOf, pressOf } from './state.js'
 /** @import { ElementEvent } from './types.js' */
 
 /**
- * @param {ReturnType<typeof import('../../lib/sudokupad.js').createGuard>} guard
+ * @param {Guard} guard
  * @param {{ version: string, skips?: Record<string, () => void> }} script
  */
 export function runPage (guard, { version, skips = {} }) {

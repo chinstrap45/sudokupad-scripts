@@ -421,8 +421,6 @@ function joinBottomRow (dialog, version) {
   return undoSlot
 }
 
-/** @typedef {ReturnType<typeof import('../../lib/sudokupad.js').createGuard>} Guard */
-
 /** @param {Guard} guard @param {{ id: string, name: string, version: string, copy: () => Promise<void>, dropOld: () => void }} context */
 export function createDialog (guard, { id, name, version, copy, dropOld }) {
   const entry = guard.features.settings

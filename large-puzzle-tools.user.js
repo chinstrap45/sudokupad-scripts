@@ -1185,6 +1185,13 @@ ${stack}`;
 
   // lib/settings-table.js
   var savedBoolean = (data) => typeof data === "boolean" ? data : void 0;
+  var oneOf = (values) => (data) => values.includes(
+    /** @type {T} */
+    data
+  ) ? (
+    /** @type {T} */
+    data
+  ) : void 0;
   function sameValue(a, b) {
     return a === b || isPlainObject(a) && isPlainObject(b) && Object.keys(a).every((name) => a[name] === b[name]);
   }
@@ -1356,8 +1363,8 @@ ${stack}`;
   var MINIMAP_DEFAULT = true;
   var MINIMAP_CORNER_DEFAULT = "bottom-left";
   var MINIMAP_SIZE_DEFAULT = 200;
-  var savedMinimapSize = (data) => MINIMAP_SIZES.includes(data) ? data : void 0;
-  var savedMinimapCorner = (data) => MINIMAP_CORNERS.includes(data) ? data : void 0;
+  var savedMinimapSize = oneOf(MINIMAP_SIZES);
+  var savedMinimapCorner = oneOf(MINIMAP_CORNERS);
   var sizeText = (value) => `${value} px`;
   var OPTION_ROWS = [
     { name: SPEED_FIXES, key: "LargePuzzleTools_speedFixes", fallback: SPEED_FIXES_DEFAULT, read: savedBoolean },

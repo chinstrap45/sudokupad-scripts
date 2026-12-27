@@ -11,7 +11,7 @@ const usesMeasurement = (options) => Boolean(options?.maxWidth || options?.backg
 const emptyBox = () => ({ x: 0, y: 0, width: 0, height: 0 })
 
 /**
- * @param {ReturnType<typeof import('../../lib/sudokupad.js').createGuard>['features'][string]} guarded the guard's `quickText` feature
+ * @param {Guard['features'][string]} guarded the guard's `quickText` feature
  * @param {any} renderer `SvgRenderer.prototype`
  * @param {() => unknown} isOn read at each call, so the wrappers stay when the switch is off
  */
