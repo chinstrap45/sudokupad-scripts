@@ -22,6 +22,16 @@ const MEGAPACK_NAME = "ChinStrap's Puzzle Megapack"
 // Tampermonkey's menu, as the harness records it (`withGmStorage`).
 const pressMenu = (p) => p.evaluate((label) => /** @type {any} */ (window).__gmMenu[label](), MENU_LABEL)
 const DIALOG = '#megapack-dialog'
+// The Megapack's own dialog: the link sits in one row with Cancel, and Tab from Cancel reaches it.
+const checkPlainRow = async (p, box) => {
+  const cancel = box.getByRole('button', { name: 'Cancel' })
+  const link = box.getByRole('link', { name: 'Homepage' })
+  const [a, b] = await Promise.all([cancel.boundingBox(), link.boundingBox()])
+  assert.ok(a.y < b.y + b.height && b.y < a.y + a.height, 'in one row with the buttons')
+  await cancel.focus()
+  await p.keyboard.press('Tab')
+  assert.equal(await link.evaluate((el) => el === document.activeElement), true, 'Tab reaches it')
+}
 // The link back to the homepage, which a click opens in a new tab and a key press does too (#2197); each caller checks the switches stay as ticked.
 const checkHomepageLink = async (p, link) => {
   assert.equal(await link.getAttribute('href'), HOMEPAGE_URL)
@@ -237,6 +247,7 @@ describe('the Puzzle Megapack on SudokuPad', () => {
           beforeStart: async () => {
             await p.waitForFunction((label) => /** @type {any} */ (window).__gmMenu?.[label] !== undefined, MENU_LABEL)
             await pressMenu(p)
+            await checkPlainRow(p, box)
             await redirect.check()
             await box.getByRole('button', { name: 'Save' }).click()
             assert.deepEqual(await savedSwitches(p), { 'dark-page': true, 'penpa-redirect': true })
@@ -573,7 +584,7 @@ describe('the Puzzle Megapack on the other sites', () => {
       await box.locator('input[data-part="dark-page"]').check()
       await checkHomepageLink(p, box.getByRole('link', { name: 'Homepage' }))
       assert.equal(await box.locator('input[data-part="dark-page"]').isChecked(), true, 'the switches stay as ticked')
-      assert.equal(await box.evaluate((el) => { const [a, b] = [...el.querySelectorAll('.megapack-buttons > *')].map((x) => x.getBoundingClientRect()); return a.top < b.bottom && a.bottom > b.top }), true, 'in one row with the buttons')
+      await checkPlainRow(p, box)
       await box.locator('input[data-part="dark-page"]').uncheck()
       await box.locator('input[data-all]').click()
       await box.locator('input[data-all]').click()
