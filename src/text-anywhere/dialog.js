@@ -80,10 +80,7 @@ export function createDialog ({ version, guard, storage, settingsUi, presets, sa
       snapshot: snapshotSave,
       feature: settingsUi,
       save: () => {
-        if (colorsEdited) parts.looks.saveColors(draft)
-        else if (looksToSave().length) parts.looks.keepStartingColors()
-        for (const { name } of looksToSave()) parts.looks.setLook(name, draftLooks[name])
-        parts.panel.showPanelValues()
+        parts.looks.saveChoices(colorsEdited ? draft : null, looksToSave(), draftLooks)
       },
       copyPaste: {
         // A copy with the saved settings off says so, not the defaults as if saved.

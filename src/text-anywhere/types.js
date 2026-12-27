@@ -7,7 +7,7 @@
 /** @typedef {(point: number[]) => number[]} PointMap */
 /** @typedef {(note: TextNote) => TextNote} NoteChange */
 /** A mouse event on the page's elements, which is where a press the tool hears is aimed. @typedef {MouseEvent & { target: Element }} ElementEvent */
-/** @typedef {{ name: 'width' | 'opacity', shown: 'sizeShown' | 'opacityShown', label: string, range: SliderRange, read: (saved: any) => number, fromPanel?: (value: number) => number, change: (value: number) => NoteChange }} SliderLook */
+/** @typedef {{ name: 'width' | 'opacity', shown: 'sizeShown' | 'opacityShown', label: string, range: SliderRange, read: (saved: any) => number, fromPanel?: (value: number) => number, next?: (value: number) => number, panelRange: (hasTarget: boolean) => SliderRange, change: (value: number) => NoteChange }} SliderLook */
 /** @typedef {{ box: Rect, toBoard: PointMap, toScreen: PointMap, scale: number, matrix: number[], lit: Rect }} BoardMap */
 /**
  * One piece of a note's text (pieceKinds): a fenced code block (`lines`), a list line (`runs`, its line `index`), a header or subtext line, or plain runs.
@@ -57,7 +57,8 @@
  *   textBox: Closed<ReturnType<typeof import('./text-box.js').createTextBox>>,
  *   resize: Closed<ReturnType<typeof import('./resize.js').createResize>>,
  *   gestures: Closed<ReturnType<typeof import('./gestures.js').createGestures>>,
- *   keyHolds: Closed<ReturnType<typeof import('./key-holds.js').createKeyHolds>>
+ *   keyHolds: Closed<ReturnType<typeof import('./key-holds.js').createKeyHolds>>,
+ *   tool: Closed<ReturnType<typeof import('./tool.js').createTool>>
  * }} Parts
  */
 /**

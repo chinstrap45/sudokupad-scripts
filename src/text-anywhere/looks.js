@@ -11,11 +11,12 @@ import { boardSize } from './page.js'
 import { LOOKS, dialogPalette, lookRow, penColorSet, readNoteColorSet, saveLook, startColorSet } from './saved-looks.js'
 
 // `range` and `read` are the saved look's, which the settings dialog's row uses; `read` puts a value off the slider's steps on the default, where the row's reader would refuse it: a slider always sets a look.
-// The panel's size slider is in the grid's own units (#2049, `panelRange` below), so `fromPanel` reads it where `read` would refuse a width the 9x9's steps lack.
+// The panel's size slider is in the grid's own units (#2049), so `fromPanel` reads it where `read` would refuse a width the 9x9's steps lack, and `panelRange` is the range it runs over: with a note to size the grid's, else the widths a new note can take.
+// `next` puts a value the panel shows into the saved look the next note takes (a width on this grid, saved in 9x9 units, which a tiny size on a small grid does not go below).
 /** @type {Record<string, SliderLook>} */
 export const SLIDER_LOOKS = {
-  [SIZE_SLIDER]: { name: 'width', shown: 'sizeShown', label: SIZE_LABEL, range: WIDTH_RANGE, read: readWidth, fromPanel: (value) => sizeStep(value, 0, boardSize()), change: (value) => (note) => ({ ...note, size: textSizeFor(value) }) },
-  [OPACITY_SLIDER]: { name: 'opacity', shown: 'opacityShown', label: OPACITY_LABEL, range: OPACITY_RANGE, read: readOpacity, change: (value) => (note) => ({ ...note, opacity: value }) }
+  [SIZE_SLIDER]: { name: 'width', shown: 'sizeShown', label: SIZE_LABEL, range: WIDTH_RANGE, read: readWidth, fromPanel: (value) => sizeStep(value, 0, boardSize()), next: (value) => readWidth(nextNoteWidth(value, boardSize())), panelRange: (hasTarget) => hasTarget ? widthRange(boardSize()) : nextWidthRange(boardSize()), change: (value) => (note) => ({ ...note, size: textSizeFor(value) }) },
+  [OPACITY_SLIDER]: { name: 'opacity', shown: 'opacityShown', label: OPACITY_LABEL, range: OPACITY_RANGE, read: readOpacity, panelRange: () => OPACITY_RANGE, change: (value) => (note) => ({ ...note, opacity: value }) }
 }
 
 /** @param {import('./types.js').Deps} deps */
@@ -63,15 +64,28 @@ export function createLooks ({ boardNotes, presets, savedData, state, parts }) {
     boardNotes.run(() => { if (Framework.app.puzzle.currentPuzzle) parts.noteList.redraw() })
   }
   /**
+   * @param {SettingsRow} row
+   * @param {unknown} value
+   */
+  function writeLook (row, value) {
+    Object.assign(state.look, { [row.name]: value })
+    saveLook(savedData, row, value)
+  }
+  // The notes and the slider rows are drawn once for all the looks written, not once for each.
+  /** @param {(SettingsRow & { redraws?: boolean, shows?: boolean })[]} rows */
+  function showLooks (rows) {
+    // The slider rows first: the notes' redraw shows the panel's values, which look for each slider a look has just shown.
+    if (rows.some((row) => row.shows)) parts.panel.showSliderRows()
+    if (rows.some((row) => row.redraws)) showBoxes()
+  }
+  /**
    * @param {string} name
    * @param {unknown} value
    */
   function setLook (name, value) {
     const row = lookRow(name)
-    Object.assign(state.look, { [name]: value })
-    saveLook(savedData, row, value)
-    if (row.redraws) showBoxes()
-    if (row.shows) parts.panel.showSliderRows()
+    writeLook(row, value)
+    showLooks([row])
   }
   /** @param {Parameters<typeof startColorSet>[0]} [pages] */
   const startingColors = (pages = dialogPalette(presets.off).pages) => startColorSet(pages, readCellColor, readPenColor)
@@ -79,13 +93,24 @@ export function createLooks ({ boardNotes, presets, savedData, state, parts }) {
   const firstColors = (pages) => state.freshInstall ? startingColors(pages) : penColorSet(readPenColor)
   // A look saved on a fresh install would make it read as an older one at the next load, so its colors are saved with it.
   const keepStartingColors = () => { if (!state.colorSet && state.freshInstall) saveColors(startingColors()) }
+  // A Save and a Paste write through here, so they cannot drift apart: the colors (when changed), each look of `rows` with its value in `looks` by name, then one draw.
+  /**
+   * @param {ColorSet | null} colors
+   * @param {SettingsRow[]} rows
+   * @param {Record<string, any>} looks
+   */
+  function saveChoices (colors, rows, looks) {
+    if (colors) saveColors(colors)
+    else if (rows.length) keepStartingColors()
+    for (const row of rows) writeLook(row, looks[row.name])
+    showLooks(rows)
+    parts.panel.showPanelValues()
+  }
   // A pasted value is saved and shown at once, whether or not Text Anywhere is current.
   /** @param {Record<string, any>} values */
   function applyPasted (values) {
-    if (COLORS_KEY in values) saveColors(readNoteColorSet(values[COLORS_KEY]))
-    else if (LOOKS.some(({ key }) => key in values)) keepStartingColors()
-    for (const { name, key } of LOOKS) if (key in values) setLook(name, values[key])
-    parts.panel.showPanelValues()
+    const rows = LOOKS.filter(({ key }) => key in values)
+    saveChoices(COLORS_KEY in values ? readNoteColorSet(values[COLORS_KEY]) : null, rows, Object.fromEntries(rows.map(({ name, key }) => [name, values[key]])))
   }
   const backgroundShown = () => {
     const notes = targetNotes()
@@ -104,21 +129,19 @@ export function createLooks ({ boardNotes, presets, savedData, state, parts }) {
     const notes = targetNotes()
     return notes ? panelLooks(notes) : { color: state.color, width: newNoteWidth(state.look.width, boardSize()), opacity: state.look.opacity }
   }
-  // A width the panel shows is on this grid; the next note's is saved in 9x9 units, which a tiny size on a small grid does not go below.
   /**
-   * @param {string} name
+   * @param {SliderLook} row
    * @param {number} value
    */
-  const setNextLook = (name, value) => setLook(name, name === 'width' ? readWidth(nextNoteWidth(value, boardSize())) : value)
+  const setNextLook = ({ name, next = (v) => v }, value) => setLook(name, next(value))
   /** @param {HTMLInputElement} input */
   function slideLook (input) {
-    const { name, read, fromPanel = read, change } = SLIDER_LOOKS[input.id]
-    const value = fromPanel(Number(input.value))
-    applyLook(change(value), () => setNextLook(name, value), true)
+    const row = SLIDER_LOOKS[input.id]
+    const value = (row.fromPanel ?? row.read)(Number(input.value))
+    applyLook(row.change(value), () => setNextLook(row, value), true)
   }
-  // With a note to size the Size slider runs over the grid's range, else over the widths a new note can take (nextWidthRange).
   /** @param {string} id */
-  const panelRange = (id) => id === SIZE_SLIDER ? (targetNotes() ? widthRange(boardSize()) : nextWidthRange(boardSize())) : OPACITY_RANGE
+  const panelRange = (id) => SLIDER_LOOKS[id].panelRange(Boolean(targetNotes()))
   /**
    * @param {number} direction
    * @param {number} [steps]
@@ -132,9 +155,9 @@ export function createLooks ({ boardNotes, presets, savedData, state, parts }) {
       for (let i = 0; i < steps; i++) note = steppedNote(note, direction, boardSize())
       return note
     }
-    applyLook(stepped, () => setNextLook('width', next), true)
+    applyLook(stepped, () => setNextLook(SLIDER_LOOKS[SIZE_SLIDER], next), true)
     parts.panel.showPanelValues()
   }
 
-  return { showBoxes, showColors, startingColors, applyPasted, setLook, keepStartingColors, saveColors, firstColors, backgroundShown, slideLook, pressBackground, panelValues, panelRange, stepSize, pickColor }
+  return { showBoxes, showColors, startingColors, applyPasted, saveChoices, keepStartingColors, saveColors, firstColors, backgroundShown, slideLook, pressBackground, panelValues, panelRange, stepSize, pickColor }
 }

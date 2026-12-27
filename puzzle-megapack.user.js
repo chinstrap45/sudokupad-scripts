@@ -11760,6 +11760,37 @@ ${editor} .${prefix}divider { margin-left: 0; }
   var OUTLINE_LABELS = { none: "None", thin: "Thin", medium: "Thick" };
   var readOutline = (saved) => OUTLINES.includes(saved) ? saved : DEFAULT_OUTLINE;
 
+  // src/text-anywhere/features.js
+  var toolNamesFor = (names, event) => event && event.type === "keydown" && event.eventPhase !== 0 ? names.filter((name) => name !== TOOL_NAME) : names;
+  var LETTER_MODE_CLASS = "input-letter";
+  var TEXT_KEY = "t";
+  var wantsTextTool = (event, { tool, letterMode, dialogOpen, inField }) => typeof event.key === "string" && event.key.toLowerCase() === TEXT_KEY && !hasChord(event) && !event.isComposing && tool !== TOOL_NAME && !letterMode && !dialogOpen && !inField;
+
+  // src/text-anywhere/keys.js
+  var OLD_KEY_PREFIX = "DrawTool_";
+  var COLOR_KEY = KEY_PREFIX2 + "color";
+  var COLORS_KEY2 = KEY_PREFIX2 + "colors";
+  var WIDTH_KEY = KEY_PREFIX2 + "width";
+  var OUTLINE_KEY = KEY_PREFIX2 + "outline";
+  var OPACITY_KEY = KEY_PREFIX2 + "opacity";
+  var SIZE_SHOWN_KEY = KEY_PREFIX2 + "sizeShown";
+  var OPACITY_SHOWN_KEY = KEY_PREFIX2 + "opacityShown";
+  var BACKGROUND_KEY = KEY_PREFIX2 + "background";
+  var BOX_KEY = KEY_PREFIX2 + "box";
+  var FRAME_KEY = KEY_PREFIX2 + "frame";
+  var FONT_KEY = KEY_PREFIX2 + "font";
+  var OLD_NOTES_PREFIX = OLD_KEY_PREFIX + "drawing_";
+  var RESTARTED_PREFIX = KEY_PREFIX2 + "restarted_";
+  var notesKey = (key) => NOTES_PREFIX + key;
+  var restartedKey = (key) => RESTARTED_PREFIX + key;
+  var changesKey = (key) => CHANGES_PREFIX + key;
+  var oldKey = (key) => {
+    if (key.startsWith(NOTES_PREFIX)) return OLD_NOTES_PREFIX + key.slice(NOTES_PREFIX.length);
+    return OLD_KEY_PREFIX + key.slice(KEY_PREFIX2.length);
+  };
+  var newKey = (key) => key.startsWith(OLD_KEY_PREFIX) ? KEY_PREFIX2 + key.slice(OLD_KEY_PREFIX.length) : key;
+  var withNewKeys = (data) => Object.fromEntries(Object.entries(data).filter(([key]) => newKey(key) === key || !Object.hasOwn(data, newKey(key))).map(([key, value]) => [newKey(key), value]));
+
   // src/text-anywhere/markdown.js
   var FLAGS = ["bold", "italic", "strike", "underline", "code"];
   var MARKERS = [["**", "bold"], ["__", "underline"], ["~~", "strike"], ["*", "italic"], ["_", "italic"]];
@@ -12025,90 +12056,6 @@ ${editor} .${prefix}divider { margin-left: 0; }
   };
   var isNumber = (value) => typeof value === "number" && Number.isFinite(value);
 
-  // src/text-anywhere/drag.js
-  var NUDGE_PX = 1;
-  var NUDGE_SHIFT_PX = 10;
-  var NUDGE_MAX_PX = 8;
-  var NUDGE_SHIFT_MAX_PX = 40;
-  var SNAP_PX = 4;
-  var CELL_UNITS2 = 64;
-  function gridLines(cells, lineAt) {
-    return Array.from({ length: cells + 3 }, (_, i) => lineAt(i - 1));
-  }
-  function snapAxis(lo, hi, { lines, others = [], reach = 0 }) {
-    const middle = (lo + hi) / 2;
-    let best = null;
-    const consider = (from, to, guide) => {
-      const shift = to - from;
-      if (Math.abs(shift) <= SNAP_PX && (!best || Math.abs(shift) < Math.abs(best.shift))) best = { shift, guide };
-    };
-    if (hi + reach >= lines[0] && lo - reach <= lines[lines.length - 1]) {
-      lines.forEach((line, i) => {
-        consider(lo - reach, line, line);
-        consider(hi + reach, line, line);
-        if (i < lines.length - 1) consider(middle, (line + lines[i + 1]) / 2, (line + lines[i + 1]) / 2);
-      });
-    }
-    for (const other of others) {
-      consider(lo, other.lo, other.lo - reach);
-      consider(hi, other.hi, other.hi + reach);
-      consider(middle, (other.lo + other.hi) / 2, (other.lo + other.hi) / 2);
-    }
-    return best;
-  }
-  var SNAP_MAX_SPEED = 0.5;
-  var SPEED_WINDOW_MS = 100;
-  var SETTLE_SLACK_MS = 20;
-  function pointerSpeed(samples, now) {
-    const recent = samples.filter(([, , sampled]) => sampled >= now - SPEED_WINDOW_MS);
-    if (recent.length < 2) return 0;
-    const [x, y, sampledAt] = recent[0];
-    const [lastX, lastY] = recent[recent.length - 1];
-    return Math.hypot(lastX - x, lastY - y) / Math.max(now - sampledAt, 1);
-  }
-  var isPlacing = (samples, now) => pointerSpeed(samples, now) < SNAP_MAX_SPEED;
-  var lockedAxis = ([dx, dy]) => Math.abs(dx) >= Math.abs(dy) ? 1 : 0;
-  var axisLocked = (delta, locked) => locked ? delta.map((v, axis) => axis === lockedAxis(delta) ? 0 : v) : delta;
-  var WINDOW_PAD_PX = 20;
-  function viewShift(box, win) {
-    const room = { left: win.left + WINDOW_PAD_PX - REACH_MARGIN_PX, top: win.top + WINDOW_PAD_PX - REACH_MARGIN_PX, right: win.right - WINDOW_PAD_PX + REACH_MARGIN_PX, bottom: win.bottom - WINDOW_PAD_PX + REACH_MARGIN_PX };
-    const middle = [(box.left + box.right) / 2, (box.top + box.bottom) / 2];
-    const [x, y] = reachablePoint(middle, [box.right - box.left, box.bottom - box.top], room);
-    return [x - middle[0], y - middle[1]];
-  }
-  var nudgeStep = (heldMs, shift) => shift ? heldRamp(heldMs, NUDGE_SHIFT_PX, NUDGE_SHIFT_MAX_PX) : heldRamp(heldMs, NUDGE_PX, NUDGE_MAX_PX);
-
-  // src/text-anywhere/features.js
-  var toolNamesFor = (names, event) => event && event.type === "keydown" && event.eventPhase !== 0 ? names.filter((name) => name !== TOOL_NAME) : names;
-  var LETTER_MODE_CLASS = "input-letter";
-  var TEXT_KEY = "t";
-  var wantsTextTool = (event, { tool, letterMode, dialogOpen, inField }) => typeof event.key === "string" && event.key.toLowerCase() === TEXT_KEY && !hasChord(event) && !event.isComposing && tool !== TOOL_NAME && !letterMode && !dialogOpen && !inField;
-
-  // src/text-anywhere/keys.js
-  var OLD_KEY_PREFIX = "DrawTool_";
-  var COLOR_KEY = KEY_PREFIX2 + "color";
-  var COLORS_KEY2 = KEY_PREFIX2 + "colors";
-  var WIDTH_KEY = KEY_PREFIX2 + "width";
-  var OUTLINE_KEY = KEY_PREFIX2 + "outline";
-  var OPACITY_KEY = KEY_PREFIX2 + "opacity";
-  var SIZE_SHOWN_KEY = KEY_PREFIX2 + "sizeShown";
-  var OPACITY_SHOWN_KEY = KEY_PREFIX2 + "opacityShown";
-  var BACKGROUND_KEY = KEY_PREFIX2 + "background";
-  var BOX_KEY = KEY_PREFIX2 + "box";
-  var FRAME_KEY = KEY_PREFIX2 + "frame";
-  var FONT_KEY = KEY_PREFIX2 + "font";
-  var OLD_NOTES_PREFIX = OLD_KEY_PREFIX + "drawing_";
-  var RESTARTED_PREFIX = KEY_PREFIX2 + "restarted_";
-  var notesKey = (key) => NOTES_PREFIX + key;
-  var restartedKey = (key) => RESTARTED_PREFIX + key;
-  var changesKey = (key) => CHANGES_PREFIX + key;
-  var oldKey = (key) => {
-    if (key.startsWith(NOTES_PREFIX)) return OLD_NOTES_PREFIX + key.slice(NOTES_PREFIX.length);
-    return OLD_KEY_PREFIX + key.slice(KEY_PREFIX2.length);
-  };
-  var newKey = (key) => key.startsWith(OLD_KEY_PREFIX) ? KEY_PREFIX2 + key.slice(OLD_KEY_PREFIX.length) : key;
-  var withNewKeys = (data) => Object.fromEntries(Object.entries(data).filter(([key]) => newKey(key) === key || !Object.hasOwn(data, newKey(key))).map(([key, value]) => [newKey(key), value]));
-
   // src/text-anywhere/note-look.js
   var HALO_SHADOWS = 16;
   function haloShadow(outline, color) {
@@ -12135,9 +12082,10 @@ ${editor} .${prefix}divider { margin-left: 0; }
   }
   function shadedAgainst({ bg }, boxColor, { ink, page, light }) {
     if (!page) return null;
-    if (!bg || boxColor === DEFAULT_BOX_COLOR) return page;
-    if (boxColor === "white" || boxColor === "yellow") return null;
-    if (boxColor !== "tint") return boxColor;
+    if (!bg) return page;
+    return Object.hasOwn(BOXES, boxColor) ? BOXES[boxColor].ground({ ink, page, light }) : boxColor;
+  }
+  function tintGround({ ink, light }) {
     const [own, ground] = [ink, light].map(parseColor);
     if (!own || !ground) return null;
     return toHex(own.map((channel, i) => channel * BOX_TINT_PERCENT / 100 + ground[i] * (1 - BOX_TINT_PERCENT / 100)));
@@ -12150,7 +12098,13 @@ ${editor} .${prefix}divider { margin-left: 0; }
   var readWidth = (saved) => savedSliderValue(WIDTH_RANGE, saved) ?? DEFAULT_WIDTH;
   var readFlag = (saved) => saved === true;
   var readBackground = readFlag;
-  var BOX_PRESETS = { page: "Page", white: "White", yellow: "Yellow", tint: "Tint" };
+  var BOXES = {
+    page: { label: "Page", fill: (_noteColor, backdrop) => backdrop, ground: ({ page }) => page },
+    white: { label: "White", fill: () => BOX_WHITE, ground: () => null },
+    yellow: { label: "Yellow", fill: () => BOX_YELLOW, ground: () => null },
+    tint: { label: "Tint", fill: (noteColor) => `color-mix(in srgb, ${noteColor} ${BOX_TINT_PERCENT}%, ${PAGE_BACKGROUND})`, ground: tintGround }
+  };
+  var BOX_PRESETS = Object.fromEntries(Object.entries(BOXES).map(([name, { label }]) => [name, label]));
   var BOX_CUSTOM = "custom";
   var BOX_CUSTOM_LABEL = "Own";
   var BOX_WHITE = "#ffffff";
@@ -12159,13 +12113,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
   var BOX_TINT_PERCENT = 15;
   var readBoxColor = (saved) => Object.hasOwn(BOX_PRESETS, saved) ? saved : savedHex(saved) ?? DEFAULT_BOX_COLOR;
   var boxChoice = (setting) => Object.hasOwn(BOX_PRESETS, setting) ? setting : BOX_CUSTOM;
-  var BOX_FILLS = {
-    page: (_noteColor, backdrop) => backdrop,
-    white: () => BOX_WHITE,
-    yellow: () => BOX_YELLOW,
-    tint: (noteColor) => `color-mix(in srgb, ${noteColor} ${BOX_TINT_PERCENT}%, ${PAGE_BACKGROUND})`
-  };
-  var boxFill = (setting, noteColor, backdrop = PAGE_BACKGROUND) => BOX_FILLS[setting]?.(noteColor, backdrop) ?? setting;
+  var boxFill = (setting, noteColor, backdrop = PAGE_BACKGROUND) => Object.hasOwn(BOXES, setting) ? BOXES[setting].fill(noteColor, backdrop) : setting;
   var FRAME_COLOR = "#c4c4c4";
   var readFrame = readFlag;
   var frameShadow = (on) => on ? `0 0 0 var(${PIXEL_VAR}, 1px) ${FRAME_COLOR}` : "none";
@@ -12312,386 +12260,6 @@ ${editor} .${prefix}divider { margin-left: 0; }
   );
   var READERS7 = { [COLORS_KEY2]: (data) => pastedColorSet(data, NOTE_PRESETS), ...pasteReaders(LOOKS) };
   var copiedSettings7 = (store2, looks = LOOKS) => copiedSettingsWithColors(looks, store2, COLORS_KEY2, NOTE_PRESETS);
-
-  // src/text-anywhere/undo-marks.js
-  var UNDO_MARK = { pen: PEN_CLAIMS.textAnywhereUndoMark.values[0], row: PEN_CLAIMS.textAnywhereUndoMark.row, col: PEN_CLAIMS.textAnywhereUndoMark.col };
-  var plainItem = (item) => JSON.parse(JSON.stringify(item));
-  var sameItems = (a, b) => JSON.stringify(a) === JSON.stringify(b);
-  function diffItems(before, after) {
-    if (before.length === after.length) {
-      return before.flatMap((item, at) => sameItems(item, after[at]) ? [] : [{ at, removed: [plainItem(item)], added: [plainItem(after[at])] }]);
-    }
-    let head = 0;
-    while (head < before.length && head < after.length && sameItems(before[head], after[head])) head++;
-    let tail = 0;
-    while (tail < before.length - head && tail < after.length - head && sameItems(before[before.length - 1 - tail], after[after.length - 1 - tail])) tail++;
-    return [{ at: head, removed: before.slice(head, before.length - tail).map(plainItem), added: after.slice(head, after.length - tail).map(plainItem) }];
-  }
-  var placeOf = (items, { at, removed }) => {
-    if (removed.length === 0) return Math.min(at, items.length);
-    const here = (i) => i + removed.length <= items.length && removed.every((item, k) => sameItems(items[i + k], item));
-    if (here(at)) return at;
-    for (let i = 0; i < items.length; i++) if (here(i)) return i;
-    return -1;
-  };
-  function applyChange(items, change) {
-    const next = items.slice();
-    for (const splice of change) {
-      const place2 = placeOf(next, splice);
-      if (place2 !== -1) next.splice(place2, splice.removed.length, ...splice.added.map(plainItem));
-    }
-    return next;
-  }
-  var unapplyChange = (items, change) => applyChange(items, change.map(({ at, removed, added }) => ({ at, removed: added, added: removed })).reverse());
-  var isUndoMark = (entry, pen) => typeof entry === "string" && entry.startsWith(`pe:${pen}`);
-  var markEntries = ({ pen, cell, selected }) => [
-    { type: "groupstart" },
-    { type: "deselect" },
-    { type: "select", arg: [cell] },
-    { type: "pen", arg: `${pen}1` },
-    { type: "deselect" },
-    ...selected.length > 0 ? [{ type: "select", arg: selected }] : [],
-    { type: "groupend" }
-  ];
-  function sendUndoMark(app, { pen, row, col }) {
-    const entries = markEntries({ pen, cell: app.grid.getCell(row, col), selected: [...app.puzzle.selectedCells] });
-    const inside = app.puzzle.inGroup ? entries.slice(1, -1) : entries;
-    app.act(inside[0]);
-    try {
-      for (const entry of inside.slice(1, -1)) app.act(entry);
-    } finally {
-      app.act(inside[inside.length - 1]);
-    }
-  }
-  function createMarkTimeline({ pen, start = [], changes = [] }) {
-    let startSet = start.slice();
-    let markChanges = changes.slice();
-    let positions = [];
-    let applied = 0;
-    let length = 0;
-    let items = start.slice();
-    let expected = null;
-    let rebuildDue = false;
-    let beforeRestart = null;
-    let changesStale = false;
-    const withApplied = () => {
-      let shown = startSet;
-      for (let k = 0; k < applied; k++) shown = applyChange(shown, markChanges[k]);
-      return shown;
-    };
-    const endRestart = () => {
-      if (beforeRestart) changesStale = true;
-      beforeRestart = null;
-    };
-    function rebuild(stack) {
-      rebuildDue = false;
-      positions = [];
-      for (let i = 0; i < stack.length; i++) if (isUndoMark(stack[i], pen)) positions.push(i);
-      length = stack.length;
-      if (changesStale) markChanges = positions.map(() => (
-        /** @type {UndoChange} */
-        []
-      ));
-      changesStale = false;
-      applied = Math.min(positions.length, markChanges.length);
-      const restored = stack.length > 0 ? beforeRestart : null;
-      if (restored) {
-        beforeRestart = null;
-        startSet = restored.start;
-      }
-      items = restored && restored.applied === applied ? restored.items : withApplied();
-      return { save: restored !== null };
-    }
-    function step(stack) {
-      const result = { changed: false, save: false, rebuild: rebuildDue };
-      if (rebuildDue) return result;
-      const n = stack.length;
-      if (n < length) {
-        while (positions.length > 0 && positions[positions.length - 1] >= n) positions.pop();
-        while (applied > positions.length) {
-          applied--;
-          items = unapplyChange(items, markChanges[applied]);
-          result.changed = true;
-        }
-      } else {
-        for (let i = length; i < n; i++) {
-          if (!isUndoMark(stack[i], pen)) continue;
-          const k = positions.length;
-          positions.push(i);
-          if (expected) {
-            markChanges = markChanges.slice(0, k);
-            while (markChanges.length < k) markChanges.push([]);
-            markChanges.push(expected);
-            expected = null;
-            endRestart();
-            applied = k + 1;
-            result.save = true;
-          } else if (applied === k && markChanges[k]) {
-            items = applyChange(items, markChanges[k]);
-            applied = k + 1;
-            result.changed = true;
-          }
-        }
-      }
-      length = n;
-      const top = positions[positions.length - 1];
-      if (top !== void 0 && !isUndoMark(stack[top], pen)) {
-        rebuildDue = true;
-        result.rebuild = true;
-      }
-      return result;
-    }
-    function load({ start: loaded = [], changes: kept = [] } = {}) {
-      beforeRestart = null;
-      changesStale = false;
-      rebuildDue = false;
-      startSet = loaded.slice();
-      markChanges = kept.slice();
-      positions = [];
-      applied = 0;
-      length = 0;
-      items = loaded.slice();
-      expected = null;
-    }
-    const someState = (test) => {
-      let shown = startSet;
-      for (let j = 0; ; j++) {
-        if (test(shown)) return true;
-        if (j >= markChanges.length) return false;
-        shown = applyChange(shown, markChanges[j]);
-      }
-    };
-    return {
-      shown: () => items,
-      rebuild,
-      step,
-      load,
-      // SudokuPad loaded a whole stack (`progressloaded`): it is read by the next `rebuild`.
-      stackLoaded() {
-        rebuildDue = true;
-      },
-      rebuildDue: () => rebuildDue,
-      // The change the next mark on the stack carries, and the notes it leaves: `notes` already hold it.
-      /**
-       * @param {Entry[]} notes
-       * @param {UndoChange} change
-       */
-      expectMark(notes, change) {
-        expected = change;
-        items = notes.slice();
-      },
-      // An edit with no mark: what is shown becomes `notes`, and the starting set is what they were before every mark applied.
-      /** @param {Entry[]} notes */
-      unmarkedEdit(notes) {
-        endRestart();
-        items = notes.slice();
-        let before = items;
-        for (let k = applied - 1; k >= 0; k--) before = unapplyChange(before, markChanges[k]);
-        startSet = before;
-      },
-      // Whether `notes` are the starting set with the first j changes applied, for some j. Notes something else saved (an older Text Anywhere, a planted value) are not.
-      /** @param {Entry[]} notes */
-      describes: (notes) => someState((shown) => sameItems(shown, notes)),
-      // Whether `notes` are one of those states with one note added, removed or changed: the open note saved while it is typed in (`saveOpenNote`), which no mark describes yet.
-      /** @param {Entry[]} notes */
-      describesWithOneNoteEdit: (notes) => someState((shown) => oneNoteApart(shown, notes)),
-      // The same, against the notes shown now, which `rebuild` has made the state the stack is at.
-      /** @param {Entry[]} notes */
-      shownWithOneNoteEdit: (notes) => oneNoteApart(items, notes),
-      // Restart empties SudokuPad's stack and the starting set. The changes stay, and what was shown waits for the Undo after Restart, which loads the old stack back.
-      // A second Restart with no mark or edit since the first keeps what the first set aside: SudokuPad still holds the board from before the first, and the starting set
-      // now is the empty one the first left.
-      restart() {
-        const before = beforeRestart ?? { start: startSet, items, applied };
-        load({ changes: markChanges });
-        beforeRestart = before;
-      },
-      snapshot: () => ({ start: startSet.map(plainItem), changes: markChanges })
-    };
-  }
-  var oneNoteApart = (a, b) => {
-    const change = diffItems(a, b);
-    return change.length === 1 && change[0].removed.length <= 1 && change[0].added.length <= 1;
-  };
-  var isSplice = (splice) => splice !== null && typeof splice === "object" && Number.isInteger(splice.at) && splice.at >= 0 && Array.isArray(splice.removed) && Array.isArray(splice.added);
-  function readChanges(saved) {
-    if (saved === null || saved === void 0) return null;
-    if (typeof saved !== "object" || !Array.isArray(saved.start) || !Array.isArray(saved.changes) || !saved.changes.every((change) => Array.isArray(change) && change.every(isSplice))) {
-      throw new Error(`the saved changes are not a starting set and a list of changes: ${JSON.stringify(saved).slice(0, 200)}`);
-    }
-    return saved;
-  }
-
-  // src/text-anywhere/notes-store.js
-  var textNote = ([x, y], text, color, size, background, opacity = DEFAULT_OPACITY) => ({ kind: TEXT_KIND, color, size, opacity, ...background ? { bg: true } : {}, text, at: [roundToTenth(x), roundToTenth(y)] });
-  var isStoredOpacity = (value) => value === void 0 || isNumber(value) && value > 0 && value <= 100;
-  var isStoredSize = (value) => Number.isInteger(value) && value > 0;
-  var isPoint = (p) => Array.isArray(p) && p.length === 2 && p.every(isNumber);
-  var isBox = (box) => isPoint(box) && box.every((side) => side > 0);
-  var isText2 = (note) => isPlainObject(note) && note.kind === TEXT_KIND && savedColorNumber(note.color) !== void 0 && isStoredOpacity(note.opacity) && (note.bg === void 0 || note.bg === true) && (note.box === void 0 || isBox(note.box)) && isStoredSize(note.size) && typeof note.text === "string" && note.text.length > 0 && (isPoint(note.at) ? note.fixed === void 0 : note.at === void 0 && isPoint(note.fixed));
-  var isOldEntry = (entry) => isPlainObject(entry) && OLD_KINDS.includes(entry.kind);
-  function readNotes(saved) {
-    if (saved === null || saved === void 0) return { notes: [], kept: [] };
-    if (!Array.isArray(saved)) throw new Error(`the saved notes are not a list: ${JSON.stringify(saved).slice(0, 200)}`);
-    const read = { notes: [], kept: [] };
-    for (const entry of saved) (isText2(entry) ? read.notes : read.kept).push(entry);
-    return read;
-  }
-  function loadNotes(store2, key) {
-    const { value, unreadable } = loadEnveloped(store2, { key: notesKey(key), read: readNotes });
-    return { ...value ?? { notes: [], kept: [] }, unreadable };
-  }
-  function forgetPuzzle(store2, key) {
-    store2.removeData(notesKey(key));
-    store2.removeData(restartedKey(key));
-    store2.removeData(changesKey(key));
-  }
-  var NOTES_INDEX = { prefix: NOTES_PREFIX, indexKey: INDEX_KEY, forget: forgetPuzzle };
-  function leaveIndexWhenBare(store2, key) {
-    if (store2.getData(notesKey(key)) == null && store2.getData(changesKey(key)) == null) store2.setData(INDEX_KEY, readKeptIndex(store2, NOTES_INDEX).filter((k) => k !== key));
-  }
-  function saveNotesTo(store2, key, notes, kept = []) {
-    const entries = [...notes, ...kept];
-    if (entries.length > 0) {
-      saveIndexed(store2, NOTES_INDEX, key, entries);
-      return;
-    }
-    store2.removeData(notesKey(key));
-    leaveIndexWhenBare(store2, key);
-  }
-  function saveChangesTo(store2, key, record) {
-    if (record.changes.length === 0) {
-      store2.removeData(changesKey(key));
-      leaveIndexWhenBare(store2, key);
-      return;
-    }
-    writeAt(store2, NOTES_INDEX, readKeptIndex(store2, NOTES_INDEX), key, changesKey(key), record, (k, v) => saveEnveloped(store2, k, v));
-  }
-  var UNREADABLE_CHANGES_MESSAGE = "This puzzle's note history cannot be read, so Text Anywhere sets it aside: the notes stay as they are, but Undo does not bring back the note changes made before now.";
-  var UNSAVABLE_MESSAGE = "This puzzle's saved notes cannot be read, so Text Anywhere leaves them as they are and does not save notes on this puzzle. Clear all or Restart replaces them.";
-  function noteSession({ store: store2, report }) {
-    let key = null;
-    let kept = [];
-    let savable = true;
-    const reportKept = () => {
-      const unread = kept.filter((entry) => !isOldEntry(entry)).length;
-      if (unread > 0) report(`${unread} of this puzzle's saved notes could not be read, so Text Anywhere does not show them and keeps them as they are.`, `kept ${key}`);
-    };
-    function dropLeftoverRestarted() {
-      if (key === null) return;
-      try {
-        store2.removeData(restartedKey(key));
-      } catch (err) {
-        report(`Text Anywhere could not remove the notes an earlier version kept for Restart: ${err.message}`);
-      }
-    }
-    function touchOpened(loaded, puzzle) {
-      if (loaded.notes.length + loaded.kept.length === 0) return;
-      try {
-        if (store2.getData(INDEX_KEY) !== null) moveIndexed(store2, NOTES_INDEX, readKeptIndex(store2, NOTES_INDEX), puzzle);
-      } catch (err) {
-        report(`Text Anywhere could not keep this puzzle's notes among the ${KEPT_PUZZLES} kept: ${err.message}`);
-      }
-    }
-    return {
-      /** @param {string} puzzle */
-      load(puzzle) {
-        key = puzzle;
-        dropLeftoverRestarted();
-        const loaded = loadNotes(store2, key);
-        kept = loaded.kept;
-        savable = loaded.unreadable === void 0;
-        if (!savable) report(UNSAVABLE_MESSAGE, `unsavable ${key}`);
-        reportKept();
-        touchOpened(loaded, puzzle);
-        return loaded.notes;
-      },
-      /** @param {TextNote[]} notes */
-      save(notes) {
-        if (key === null) return;
-        reportKept();
-        if (!savable) {
-          report(UNSAVABLE_MESSAGE, `unsavable ${key}`);
-          return;
-        }
-        try {
-          saveNotesTo(store2, key, notes, kept);
-        } catch (err) {
-          report(`Text Anywhere could not save this puzzle's notes: ${err.message}`);
-        }
-      },
-      // A record that cannot be read is copied aside by `loadEnveloped` and reads as none, and the solver is told, as for notes that cannot be read.
-      loadChanges() {
-        if (key === null) return null;
-        try {
-          const { value, unreadable } = loadEnveloped(store2, { key: changesKey(key), read: readChanges });
-          if (unreadable !== void 0) report(UNREADABLE_CHANGES_MESSAGE, `unreadable changes ${key}`);
-          return value ?? null;
-        } catch (err) {
-          report(`Text Anywhere cannot read this puzzle's note history, so Undo does not bring back its note changes: ${err.message}`);
-          return null;
-        }
-      },
-      /** @param {{ start: unknown[], changes: UndoChange[] }} record */
-      saveChanges(record) {
-        if (key === null) return;
-        try {
-          saveChangesTo(store2, key, record);
-        } catch (err) {
-          report(`Text Anywhere could not save this puzzle's note history: ${err.message}`);
-        }
-      },
-      // An explicit wipe (Clear all, Restart) may write over saved notes that could not be read.
-      replaceUnreadable() {
-        savable = true;
-      }
-    };
-  }
-
-  // src/text-anywhere/note-changes.js
-  var clearAsk = (count, undoable) => {
-    if (count === 0) return null;
-    const after = undoable ? `Undo brings ${count === 1 ? "it" : "them"} back.` : "This cannot be undone.";
-    return count === 1 ? { question: `Delete the note? ${after}`, button: "Delete" } : { question: `Delete all ${count} notes? ${after}`, button: "Delete all" };
-  };
-  function panelLooks(notes) {
-    const shared = (values) => values.every((v) => v === values[0]) ? values[0] : null;
-    return { color: shared(notes.map((note) => note.color)), width: widthFor(notes[0].size), opacity: noteOpacityPercent(notes[0]), bg: shared(notes.map((note) => Boolean(note.bg))) };
-  }
-  var noteChanged = (note, text, before) => text !== (before?.text ?? "") || before !== null && (note.color !== before.color || note.size !== before.size || noteOpacityPercent(note) !== noteOpacityPercent(before) || Boolean(note.bg) !== Boolean(before.bg) || String(note.box) !== String(before.box));
-  function noteHold() {
-    let held = null;
-    return {
-      /** @param {TextNote[]} notes */
-      start(notes) {
-        held ??= notes.slice();
-      },
-      end() {
-        const before = held;
-        held = null;
-        return before;
-      },
-      drop() {
-        held = null;
-      },
-      active: () => held !== null
-    };
-  }
-  var notesAfterClose = (notes, index, note, text) => {
-    if (text === "") return { notes: notes.filter((_, i) => i !== index), index: -1 };
-    if (index === -1) return { notes: [...notes, { ...note, text }], index: notes.length };
-    return { notes: notes.map((other, i) => i === index ? { ...note, text } : other), index };
-  };
-  var indexAfterKeep = (index, keep) => index < 0 || !keep[index] ? -1 : keep.slice(0, index).filter(Boolean).length;
-  function followKept({ textBoxIndex, resizing }, marks) {
-    const index = resizing && indexAfterKeep(resizing.index, marks);
-    return {
-      textBoxIndex: textBoxIndex === null ? null : indexAfterKeep(textBoxIndex, marks),
-      resizing: resizing && { ...resizing, index, cancelled: resizing.cancelled || textBoxIndex === null && index === -1 }
-    };
-  }
-  var pressCancelledByDelete = (drag) => drag !== null && !drag.cancelled;
-  var lookTarget = (textBox, selected) => textBox ? "open" : selected.length ? "selected" : "next";
 
   // src/text-anywhere/old-keys.js
   function copyOldKey(store2, key) {
@@ -13032,10 +12600,55 @@ ${editor} .${prefix}divider { margin-left: 0; }
     return { grayToolButton };
   }
 
+  // src/text-anywhere/note-changes.js
+  var clearAsk = (count, undoable) => {
+    if (count === 0) return null;
+    const after = undoable ? `Undo brings ${count === 1 ? "it" : "them"} back.` : "This cannot be undone.";
+    return count === 1 ? { question: `Delete the note? ${after}`, button: "Delete" } : { question: `Delete all ${count} notes? ${after}`, button: "Delete all" };
+  };
+  function panelLooks(notes) {
+    const shared = (values) => values.every((v) => v === values[0]) ? values[0] : null;
+    return { color: shared(notes.map((note) => note.color)), width: widthFor(notes[0].size), opacity: noteOpacityPercent(notes[0]), bg: shared(notes.map((note) => Boolean(note.bg))) };
+  }
+  var noteChanged = (note, text, before) => text !== (before?.text ?? "") || before !== null && (note.color !== before.color || note.size !== before.size || noteOpacityPercent(note) !== noteOpacityPercent(before) || Boolean(note.bg) !== Boolean(before.bg) || String(note.box) !== String(before.box));
+  function noteHold() {
+    let held = null;
+    return {
+      /** @param {TextNote[]} notes */
+      start(notes) {
+        held ??= notes.slice();
+      },
+      end() {
+        const before = held;
+        held = null;
+        return before;
+      },
+      drop() {
+        held = null;
+      },
+      active: () => held !== null
+    };
+  }
+  var notesAfterClose = (notes, index, note, text) => {
+    if (text === "") return { notes: notes.filter((_, i) => i !== index), index: -1 };
+    if (index === -1) return { notes: [...notes, { ...note, text }], index: notes.length };
+    return { notes: notes.map((other, i) => i === index ? { ...note, text } : other), index };
+  };
+  var indexAfterKeep = (index, keep) => index < 0 || !keep[index] ? -1 : keep.slice(0, index).filter(Boolean).length;
+  function followKept({ textBoxIndex, resizing }, marks) {
+    const index = resizing && indexAfterKeep(resizing.index, marks);
+    return {
+      textBoxIndex: textBoxIndex === null ? null : indexAfterKeep(textBoxIndex, marks),
+      resizing: resizing && { ...resizing, index, cancelled: resizing.cancelled || textBoxIndex === null && index === -1 }
+    };
+  }
+  var pressCancelledByDelete = (drag) => drag !== null && !drag.cancelled;
+  var lookTarget = (textBox, selected) => textBox ? "open" : selected.length ? "selected" : "next";
+
   // src/text-anywhere/looks.js
   var SLIDER_LOOKS = {
-    [SIZE_SLIDER]: { name: "width", shown: "sizeShown", label: SIZE_LABEL, range: WIDTH_RANGE, read: readWidth, fromPanel: (value) => sizeStep(value, 0, boardSize()), change: (value) => (note) => ({ ...note, size: textSizeFor(value) }) },
-    [OPACITY_SLIDER2]: { name: "opacity", shown: "opacityShown", label: OPACITY_LABEL2, range: OPACITY_RANGE, read: readOpacity, change: (value) => (note) => ({ ...note, opacity: value }) }
+    [SIZE_SLIDER]: { name: "width", shown: "sizeShown", label: SIZE_LABEL, range: WIDTH_RANGE, read: readWidth, fromPanel: (value) => sizeStep(value, 0, boardSize()), next: (value) => readWidth(nextNoteWidth(value, boardSize())), panelRange: (hasTarget) => hasTarget ? widthRange(boardSize()) : nextWidthRange(boardSize()), change: (value) => (note) => ({ ...note, size: textSizeFor(value) }) },
+    [OPACITY_SLIDER2]: { name: "opacity", shown: "opacityShown", label: OPACITY_LABEL2, range: OPACITY_RANGE, read: readOpacity, panelRange: () => OPACITY_RANGE, change: (value) => (note) => ({ ...note, opacity: value }) }
   };
   function createLooks({ boardNotes, presets, savedData, state, parts }) {
     function changeOpen(change) {
@@ -13072,23 +12685,34 @@ ${editor} .${prefix}divider { margin-left: 0; }
         if (Framework.app.puzzle.currentPuzzle) parts.noteList.redraw();
       });
     }
+    function writeLook(row, value) {
+      Object.assign(state.look, { [row.name]: value });
+      saveLook(savedData, row, value);
+    }
+    function showLooks(rows) {
+      if (rows.some((row) => row.shows)) parts.panel.showSliderRows();
+      if (rows.some((row) => row.redraws)) showBoxes();
+    }
     function setLook(name, value) {
       const row = lookRow(name);
-      Object.assign(state.look, { [name]: value });
-      saveLook(savedData, row, value);
-      if (row.redraws) showBoxes();
-      if (row.shows) parts.panel.showSliderRows();
+      writeLook(row, value);
+      showLooks([row]);
     }
     const startingColors = (pages = dialogPalette2(presets.off).pages) => startColorSet(pages, readCellColor, readPenColor);
     const firstColors = (pages) => state.freshInstall ? startingColors(pages) : penColorSet(readPenColor);
     const keepStartingColors = () => {
       if (!state.colorSet && state.freshInstall) saveColors2(startingColors());
     };
-    function applyPasted(values) {
-      if (COLORS_KEY2 in values) saveColors2(readNoteColorSet(values[COLORS_KEY2]));
-      else if (LOOKS.some(({ key }) => key in values)) keepStartingColors();
-      for (const { name, key } of LOOKS) if (key in values) setLook(name, values[key]);
+    function saveChoices(colors, rows, looks) {
+      if (colors) saveColors2(colors);
+      else if (rows.length) keepStartingColors();
+      for (const row of rows) writeLook(row, looks[row.name]);
+      showLooks(rows);
       parts.panel.showPanelValues();
+    }
+    function applyPasted(values) {
+      const rows = LOOKS.filter(({ key }) => key in values);
+      saveChoices(COLORS_KEY2 in values ? readNoteColorSet(values[COLORS_KEY2]) : null, rows, Object.fromEntries(rows.map(({ name, key }) => [name, values[key]])));
     }
     const backgroundShown = () => {
       const notes = targetNotes();
@@ -13106,13 +12730,13 @@ ${editor} .${prefix}divider { margin-left: 0; }
       const notes = targetNotes();
       return notes ? panelLooks(notes) : { color: state.color, width: newNoteWidth(state.look.width, boardSize()), opacity: state.look.opacity };
     };
-    const setNextLook = (name, value) => setLook(name, name === "width" ? readWidth(nextNoteWidth(value, boardSize())) : value);
+    const setNextLook = ({ name, next = (v) => v }, value) => setLook(name, next(value));
     function slideLook(input) {
-      const { name, read, fromPanel = read, change } = SLIDER_LOOKS[input.id];
-      const value = fromPanel(Number(input.value));
-      applyLook(change(value), () => setNextLook(name, value), true);
+      const row = SLIDER_LOOKS[input.id];
+      const value = (row.fromPanel ?? row.read)(Number(input.value));
+      applyLook(row.change(value), () => setNextLook(row, value), true);
     }
-    const panelRange = (id) => id === SIZE_SLIDER ? targetNotes() ? widthRange(boardSize()) : nextWidthRange(boardSize()) : OPACITY_RANGE;
+    const panelRange = (id) => SLIDER_LOOKS[id].panelRange(Boolean(targetNotes()));
     function stepSize(direction, steps = 1) {
       let next = panelValues().width;
       for (let i = 0; i < steps; i++) next = targetNotes() ? sizeStep(next, direction, boardSize()) : nextNoteStep(next, direction, boardSize());
@@ -13120,10 +12744,10 @@ ${editor} .${prefix}divider { margin-left: 0; }
         for (let i = 0; i < steps; i++) note = steppedNote(note, direction, boardSize());
         return note;
       };
-      applyLook(stepped, () => setNextLook("width", next), true);
+      applyLook(stepped, () => setNextLook(SLIDER_LOOKS[SIZE_SLIDER], next), true);
       parts.panel.showPanelValues();
     }
-    return { showBoxes, showColors, startingColors, applyPasted, setLook, keepStartingColors, saveColors: saveColors2, firstColors, backgroundShown, slideLook, pressBackground, panelValues, panelRange, stepSize, pickColor };
+    return { showBoxes, showColors, startingColors, applyPasted, saveChoices, keepStartingColors, saveColors: saveColors2, firstColors, backgroundShown, slideLook, pressBackground, panelValues, panelRange, stepSize, pickColor };
   }
 
   // src/text-anywhere/dialog.js
@@ -13190,10 +12814,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
         snapshot: snapshotSave3,
         feature: settingsUi,
         save: () => {
-          if (colorsEdited) parts.looks.saveColors(draft);
-          else if (looksToSave().length) parts.looks.keepStartingColors();
-          for (const { name } of looksToSave()) parts.looks.setLook(name, draftLooks[name]);
-          parts.panel.showPanelValues();
+          parts.looks.saveChoices(colorsEdited ? draft : null, looksToSave(), draftLooks);
         },
         copyPaste: {
           // A copy with the saved settings off says so, not the defaults as if saved.
@@ -13355,21 +12976,15 @@ ${editor} .${prefix}divider { margin-left: 0; }
       const looks = parts.looks.panelValues();
       unmarkColor();
       if (looks.color !== null) keypad().querySelector(`button[data-key="${looks.color}"]`).classList.add("current");
-      if (state.look.sizeShown) {
+      for (const [id, row] of Object.entries(SLIDER_LOOKS)) {
+        if (!state.look[row.shown]) continue;
         const slider2 = (
           /** @type {HTMLInputElement} */
-          document.getElementById(SIZE_SLIDER)
+          document.getElementById(id)
         );
-        const { min, max, step } = parts.looks.panelRange(SIZE_SLIDER);
+        const { min, max, step } = parts.looks.panelRange(id);
         Object.assign(slider2, { min: String(min), max: String(max), step: String(step) });
-        slider2.value = String(looks.width);
-      }
-      if (state.look.opacityShown) {
-        const slider2 = (
-          /** @type {HTMLInputElement} */
-          document.getElementById(OPACITY_SLIDER2)
-        );
-        slider2.value = String(looks.opacity);
+        slider2.value = String(looks[row.name]);
       }
       showBackground();
       const clear = (
@@ -13866,6 +13481,341 @@ ${editor} .${prefix}divider { margin-left: 0; }
     return { writeNote, changeSelected, selectedNotes, redraw: redraw2, setNotesHidden, confirmClear, deleteSelected, readNote, select, keepNotes, tickCheck, showSavedNotes, restartNotes };
   }
 
+  // src/text-anywhere/undo-marks.js
+  var UNDO_MARK = { pen: PEN_CLAIMS.textAnywhereUndoMark.values[0], row: PEN_CLAIMS.textAnywhereUndoMark.row, col: PEN_CLAIMS.textAnywhereUndoMark.col };
+  var plainItem = (item) => JSON.parse(JSON.stringify(item));
+  var sameItems = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  function diffItems(before, after) {
+    if (before.length === after.length) {
+      return before.flatMap((item, at) => sameItems(item, after[at]) ? [] : [{ at, removed: [plainItem(item)], added: [plainItem(after[at])] }]);
+    }
+    let head = 0;
+    while (head < before.length && head < after.length && sameItems(before[head], after[head])) head++;
+    let tail = 0;
+    while (tail < before.length - head && tail < after.length - head && sameItems(before[before.length - 1 - tail], after[after.length - 1 - tail])) tail++;
+    return [{ at: head, removed: before.slice(head, before.length - tail).map(plainItem), added: after.slice(head, after.length - tail).map(plainItem) }];
+  }
+  var placeOf = (items, { at, removed }) => {
+    if (removed.length === 0) return Math.min(at, items.length);
+    const here = (i) => i + removed.length <= items.length && removed.every((item, k) => sameItems(items[i + k], item));
+    if (here(at)) return at;
+    for (let i = 0; i < items.length; i++) if (here(i)) return i;
+    return -1;
+  };
+  function applyChange(items, change) {
+    const next = items.slice();
+    for (const splice of change) {
+      const place2 = placeOf(next, splice);
+      if (place2 !== -1) next.splice(place2, splice.removed.length, ...splice.added.map(plainItem));
+    }
+    return next;
+  }
+  var unapplyChange = (items, change) => applyChange(items, change.map(({ at, removed, added }) => ({ at, removed: added, added: removed })).reverse());
+  var isUndoMark = (entry, pen) => typeof entry === "string" && entry.startsWith(`pe:${pen}`);
+  var markEntries = ({ pen, cell, selected }) => [
+    { type: "groupstart" },
+    { type: "deselect" },
+    { type: "select", arg: [cell] },
+    { type: "pen", arg: `${pen}1` },
+    { type: "deselect" },
+    ...selected.length > 0 ? [{ type: "select", arg: selected }] : [],
+    { type: "groupend" }
+  ];
+  function sendUndoMark(app, { pen, row, col }) {
+    const entries = markEntries({ pen, cell: app.grid.getCell(row, col), selected: [...app.puzzle.selectedCells] });
+    const inside = app.puzzle.inGroup ? entries.slice(1, -1) : entries;
+    app.act(inside[0]);
+    try {
+      for (const entry of inside.slice(1, -1)) app.act(entry);
+    } finally {
+      app.act(inside[inside.length - 1]);
+    }
+  }
+  function createMarkTimeline({ pen, start = [], changes = [] }) {
+    let startSet = start.slice();
+    let markChanges = changes.slice();
+    let positions = [];
+    let applied = 0;
+    let length = 0;
+    let items = start.slice();
+    let expected = null;
+    let rebuildDue = false;
+    let beforeRestart = null;
+    let changesStale = false;
+    const withApplied = () => {
+      let shown = startSet;
+      for (let k = 0; k < applied; k++) shown = applyChange(shown, markChanges[k]);
+      return shown;
+    };
+    const endRestart = () => {
+      if (beforeRestart) changesStale = true;
+      beforeRestart = null;
+    };
+    function rebuild(stack) {
+      rebuildDue = false;
+      positions = [];
+      for (let i = 0; i < stack.length; i++) if (isUndoMark(stack[i], pen)) positions.push(i);
+      length = stack.length;
+      if (changesStale) markChanges = positions.map(() => (
+        /** @type {UndoChange} */
+        []
+      ));
+      changesStale = false;
+      applied = Math.min(positions.length, markChanges.length);
+      const restored = stack.length > 0 ? beforeRestart : null;
+      if (restored) {
+        beforeRestart = null;
+        startSet = restored.start;
+      }
+      items = restored && restored.applied === applied ? restored.items : withApplied();
+      return { save: restored !== null };
+    }
+    function step(stack) {
+      const result = { changed: false, save: false, rebuild: rebuildDue };
+      if (rebuildDue) return result;
+      const n = stack.length;
+      if (n < length) {
+        while (positions.length > 0 && positions[positions.length - 1] >= n) positions.pop();
+        while (applied > positions.length) {
+          applied--;
+          items = unapplyChange(items, markChanges[applied]);
+          result.changed = true;
+        }
+      } else {
+        for (let i = length; i < n; i++) {
+          if (!isUndoMark(stack[i], pen)) continue;
+          const k = positions.length;
+          positions.push(i);
+          if (expected) {
+            markChanges = markChanges.slice(0, k);
+            while (markChanges.length < k) markChanges.push([]);
+            markChanges.push(expected);
+            expected = null;
+            endRestart();
+            applied = k + 1;
+            result.save = true;
+          } else if (applied === k && markChanges[k]) {
+            items = applyChange(items, markChanges[k]);
+            applied = k + 1;
+            result.changed = true;
+          }
+        }
+      }
+      length = n;
+      const top = positions[positions.length - 1];
+      if (top !== void 0 && !isUndoMark(stack[top], pen)) {
+        rebuildDue = true;
+        result.rebuild = true;
+      }
+      return result;
+    }
+    function load({ start: loaded = [], changes: kept = [] } = {}) {
+      beforeRestart = null;
+      changesStale = false;
+      rebuildDue = false;
+      startSet = loaded.slice();
+      markChanges = kept.slice();
+      positions = [];
+      applied = 0;
+      length = 0;
+      items = loaded.slice();
+      expected = null;
+    }
+    const someState = (test) => {
+      let shown = startSet;
+      for (let j = 0; ; j++) {
+        if (test(shown)) return true;
+        if (j >= markChanges.length) return false;
+        shown = applyChange(shown, markChanges[j]);
+      }
+    };
+    return {
+      shown: () => items,
+      rebuild,
+      step,
+      load,
+      // SudokuPad loaded a whole stack (`progressloaded`): it is read by the next `rebuild`.
+      stackLoaded() {
+        rebuildDue = true;
+      },
+      rebuildDue: () => rebuildDue,
+      // The change the next mark on the stack carries, and the notes it leaves: `notes` already hold it.
+      /**
+       * @param {Entry[]} notes
+       * @param {UndoChange} change
+       */
+      expectMark(notes, change) {
+        expected = change;
+        items = notes.slice();
+      },
+      // An edit with no mark: what is shown becomes `notes`, and the starting set is what they were before every mark applied.
+      /** @param {Entry[]} notes */
+      unmarkedEdit(notes) {
+        endRestart();
+        items = notes.slice();
+        let before = items;
+        for (let k = applied - 1; k >= 0; k--) before = unapplyChange(before, markChanges[k]);
+        startSet = before;
+      },
+      // Whether `notes` are the starting set with the first j changes applied, for some j. Notes something else saved (an older Text Anywhere, a planted value) are not.
+      /** @param {Entry[]} notes */
+      describes: (notes) => someState((shown) => sameItems(shown, notes)),
+      // Whether `notes` are one of those states with one note added, removed or changed: the open note saved while it is typed in (`saveOpenNote`), which no mark describes yet.
+      /** @param {Entry[]} notes */
+      describesWithOneNoteEdit: (notes) => someState((shown) => oneNoteApart(shown, notes)),
+      // The same, against the notes shown now, which `rebuild` has made the state the stack is at.
+      /** @param {Entry[]} notes */
+      shownWithOneNoteEdit: (notes) => oneNoteApart(items, notes),
+      // Restart empties SudokuPad's stack and the starting set. The changes stay, and what was shown waits for the Undo after Restart, which loads the old stack back.
+      // A second Restart with no mark or edit since the first keeps what the first set aside: SudokuPad still holds the board from before the first, and the starting set
+      // now is the empty one the first left.
+      restart() {
+        const before = beforeRestart ?? { start: startSet, items, applied };
+        load({ changes: markChanges });
+        beforeRestart = before;
+      },
+      snapshot: () => ({ start: startSet.map(plainItem), changes: markChanges })
+    };
+  }
+  var oneNoteApart = (a, b) => {
+    const change = diffItems(a, b);
+    return change.length === 1 && change[0].removed.length <= 1 && change[0].added.length <= 1;
+  };
+  var isSplice = (splice) => splice !== null && typeof splice === "object" && Number.isInteger(splice.at) && splice.at >= 0 && Array.isArray(splice.removed) && Array.isArray(splice.added);
+  function readChanges(saved) {
+    if (saved === null || saved === void 0) return null;
+    if (typeof saved !== "object" || !Array.isArray(saved.start) || !Array.isArray(saved.changes) || !saved.changes.every((change) => Array.isArray(change) && change.every(isSplice))) {
+      throw new Error(`the saved changes are not a starting set and a list of changes: ${JSON.stringify(saved).slice(0, 200)}`);
+    }
+    return saved;
+  }
+
+  // src/text-anywhere/notes-store.js
+  var textNote = ([x, y], text, color, size, background, opacity = DEFAULT_OPACITY) => ({ kind: TEXT_KIND, color, size, opacity, ...background ? { bg: true } : {}, text, at: [roundToTenth(x), roundToTenth(y)] });
+  var isStoredOpacity = (value) => value === void 0 || isNumber(value) && value > 0 && value <= 100;
+  var isStoredSize = (value) => Number.isInteger(value) && value > 0;
+  var isPoint = (p) => Array.isArray(p) && p.length === 2 && p.every(isNumber);
+  var isBox = (box) => isPoint(box) && box.every((side) => side > 0);
+  var isText2 = (note) => isPlainObject(note) && note.kind === TEXT_KIND && savedColorNumber(note.color) !== void 0 && isStoredOpacity(note.opacity) && (note.bg === void 0 || note.bg === true) && (note.box === void 0 || isBox(note.box)) && isStoredSize(note.size) && typeof note.text === "string" && note.text.length > 0 && (isPoint(note.at) ? note.fixed === void 0 : note.at === void 0 && isPoint(note.fixed));
+  var isOldEntry = (entry) => isPlainObject(entry) && OLD_KINDS.includes(entry.kind);
+  function readNotes(saved) {
+    if (saved === null || saved === void 0) return { notes: [], kept: [] };
+    if (!Array.isArray(saved)) throw new Error(`the saved notes are not a list: ${JSON.stringify(saved).slice(0, 200)}`);
+    const read = { notes: [], kept: [] };
+    for (const entry of saved) (isText2(entry) ? read.notes : read.kept).push(entry);
+    return read;
+  }
+  function loadNotes(store2, key) {
+    const { value, unreadable } = loadEnveloped(store2, { key: notesKey(key), read: readNotes });
+    return { ...value ?? { notes: [], kept: [] }, unreadable };
+  }
+  function forgetPuzzle(store2, key) {
+    store2.removeData(notesKey(key));
+    store2.removeData(restartedKey(key));
+    store2.removeData(changesKey(key));
+  }
+  var NOTES_INDEX = { prefix: NOTES_PREFIX, indexKey: INDEX_KEY, forget: forgetPuzzle };
+  function leaveIndexWhenBare(store2, key) {
+    if (store2.getData(notesKey(key)) == null && store2.getData(changesKey(key)) == null) store2.setData(INDEX_KEY, readKeptIndex(store2, NOTES_INDEX).filter((k) => k !== key));
+  }
+  function saveNotesTo(store2, key, notes, kept = []) {
+    const entries = [...notes, ...kept];
+    if (entries.length > 0) {
+      saveIndexed(store2, NOTES_INDEX, key, entries);
+      return;
+    }
+    store2.removeData(notesKey(key));
+    leaveIndexWhenBare(store2, key);
+  }
+  function saveChangesTo(store2, key, record) {
+    if (record.changes.length === 0) {
+      store2.removeData(changesKey(key));
+      leaveIndexWhenBare(store2, key);
+      return;
+    }
+    writeAt(store2, NOTES_INDEX, readKeptIndex(store2, NOTES_INDEX), key, changesKey(key), record, (k, v) => saveEnveloped(store2, k, v));
+  }
+  var UNREADABLE_CHANGES_MESSAGE = "This puzzle's note history cannot be read, so Text Anywhere sets it aside: the notes stay as they are, but Undo does not bring back the note changes made before now.";
+  var UNSAVABLE_MESSAGE = "This puzzle's saved notes cannot be read, so Text Anywhere leaves them as they are and does not save notes on this puzzle. Clear all or Restart replaces them.";
+  function noteSession({ store: store2, report }) {
+    let key = null;
+    let kept = [];
+    let savable = true;
+    const reportKept = () => {
+      const unread = kept.filter((entry) => !isOldEntry(entry)).length;
+      if (unread > 0) report(`${unread} of this puzzle's saved notes could not be read, so Text Anywhere does not show them and keeps them as they are.`, `kept ${key}`);
+    };
+    function dropLeftoverRestarted() {
+      if (key === null) return;
+      try {
+        store2.removeData(restartedKey(key));
+      } catch (err) {
+        report(`Text Anywhere could not remove the notes an earlier version kept for Restart: ${err.message}`);
+      }
+    }
+    function touchOpened(loaded, puzzle) {
+      if (loaded.notes.length + loaded.kept.length === 0) return;
+      try {
+        if (store2.getData(INDEX_KEY) !== null) moveIndexed(store2, NOTES_INDEX, readKeptIndex(store2, NOTES_INDEX), puzzle);
+      } catch (err) {
+        report(`Text Anywhere could not keep this puzzle's notes among the ${KEPT_PUZZLES} kept: ${err.message}`);
+      }
+    }
+    return {
+      /** @param {string} puzzle */
+      load(puzzle) {
+        key = puzzle;
+        dropLeftoverRestarted();
+        const loaded = loadNotes(store2, key);
+        kept = loaded.kept;
+        savable = loaded.unreadable === void 0;
+        if (!savable) report(UNSAVABLE_MESSAGE, `unsavable ${key}`);
+        reportKept();
+        touchOpened(loaded, puzzle);
+        return loaded.notes;
+      },
+      /** @param {TextNote[]} notes */
+      save(notes) {
+        if (key === null) return;
+        reportKept();
+        if (!savable) {
+          report(UNSAVABLE_MESSAGE, `unsavable ${key}`);
+          return;
+        }
+        try {
+          saveNotesTo(store2, key, notes, kept);
+        } catch (err) {
+          report(`Text Anywhere could not save this puzzle's notes: ${err.message}`);
+        }
+      },
+      // A record that cannot be read is copied aside by `loadEnveloped` and reads as none, and the solver is told, as for notes that cannot be read.
+      loadChanges() {
+        if (key === null) return null;
+        try {
+          const { value, unreadable } = loadEnveloped(store2, { key: changesKey(key), read: readChanges });
+          if (unreadable !== void 0) report(UNREADABLE_CHANGES_MESSAGE, `unreadable changes ${key}`);
+          return value ?? null;
+        } catch (err) {
+          report(`Text Anywhere cannot read this puzzle's note history, so Undo does not bring back its note changes: ${err.message}`);
+          return null;
+        }
+      },
+      /** @param {{ start: unknown[], changes: UndoChange[] }} record */
+      saveChanges(record) {
+        if (key === null) return;
+        try {
+          saveChangesTo(store2, key, record);
+        } catch (err) {
+          report(`Text Anywhere could not save this puzzle's note history: ${err.message}`);
+        }
+      },
+      // An explicit wipe (Clear all, Restart) may write over saved notes that could not be read.
+      replaceUnreadable() {
+        savable = true;
+      }
+    };
+  }
+
   // src/text-anywhere/saving.js
   function createSaving({ textTool, undoMarks, savedData, state, parts }) {
     const reported = /* @__PURE__ */ new Set();
@@ -14001,6 +13951,59 @@ ${editor} .${prefix}divider { margin-left: 0; }
 
   // lib/browser.js
   var isFirefox = () => globalThis.CSS?.supports("-moz-appearance", "none") === true;
+
+  // src/text-anywhere/drag.js
+  var NUDGE_PX = 1;
+  var NUDGE_SHIFT_PX = 10;
+  var NUDGE_MAX_PX = 8;
+  var NUDGE_SHIFT_MAX_PX = 40;
+  var SNAP_PX = 4;
+  var CELL_UNITS2 = 64;
+  function gridLines(cells, lineAt) {
+    return Array.from({ length: cells + 3 }, (_, i) => lineAt(i - 1));
+  }
+  function snapAxis(lo, hi, { lines, others = [], reach = 0 }) {
+    const middle = (lo + hi) / 2;
+    let best = null;
+    const consider = (from, to, guide) => {
+      const shift = to - from;
+      if (Math.abs(shift) <= SNAP_PX && (!best || Math.abs(shift) < Math.abs(best.shift))) best = { shift, guide };
+    };
+    if (hi + reach >= lines[0] && lo - reach <= lines[lines.length - 1]) {
+      lines.forEach((line, i) => {
+        consider(lo - reach, line, line);
+        consider(hi + reach, line, line);
+        if (i < lines.length - 1) consider(middle, (line + lines[i + 1]) / 2, (line + lines[i + 1]) / 2);
+      });
+    }
+    for (const other of others) {
+      consider(lo, other.lo, other.lo - reach);
+      consider(hi, other.hi, other.hi + reach);
+      consider(middle, (other.lo + other.hi) / 2, (other.lo + other.hi) / 2);
+    }
+    return best;
+  }
+  var SNAP_MAX_SPEED = 0.5;
+  var SPEED_WINDOW_MS = 100;
+  var SETTLE_SLACK_MS = 20;
+  function pointerSpeed(samples, now) {
+    const recent = samples.filter(([, , sampled]) => sampled >= now - SPEED_WINDOW_MS);
+    if (recent.length < 2) return 0;
+    const [x, y, sampledAt] = recent[0];
+    const [lastX, lastY] = recent[recent.length - 1];
+    return Math.hypot(lastX - x, lastY - y) / Math.max(now - sampledAt, 1);
+  }
+  var isPlacing = (samples, now) => pointerSpeed(samples, now) < SNAP_MAX_SPEED;
+  var lockedAxis = ([dx, dy]) => Math.abs(dx) >= Math.abs(dy) ? 1 : 0;
+  var axisLocked = (delta, locked) => locked ? delta.map((v, axis) => axis === lockedAxis(delta) ? 0 : v) : delta;
+  var WINDOW_PAD_PX = 20;
+  function viewShift(box, win) {
+    const room = { left: win.left + WINDOW_PAD_PX - REACH_MARGIN_PX, top: win.top + WINDOW_PAD_PX - REACH_MARGIN_PX, right: win.right - WINDOW_PAD_PX + REACH_MARGIN_PX, bottom: win.bottom - WINDOW_PAD_PX + REACH_MARGIN_PX };
+    const middle = [(box.left + box.right) / 2, (box.top + box.bottom) / 2];
+    const [x, y] = reachablePoint(middle, [box.right - box.left, box.bottom - box.top], room);
+    return [x - middle[0], y - middle[1]];
+  }
+  var nudgeStep = (heldMs, shift) => shift ? heldRamp(heldMs, NUDGE_SHIFT_PX, NUDGE_SHIFT_MAX_PX) : heldRamp(heldMs, NUDGE_PX, NUDGE_MAX_PX);
 
   // src/text-anywhere/text-box.js
   function createTextBox({ textTool, state, parts }) {
@@ -14389,9 +14392,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
       parts.noteList.redraw();
     }
     function endGesture(kept = false) {
-      parts.keyHolds.stopHold();
-      parts.keyHolds.stopSizeHold();
-      parts.saving.releaseHeld();
+      parts.keyHolds.endHolds();
       parts.board.flushFrame();
       dropGesture(state, gestureOf(state, "erase"));
       if (!kept) state.pressHeld = false;
@@ -14552,7 +14553,37 @@ ${editor} .${prefix}divider { margin-left: 0; }
         erase.last = at;
       }
     }
-    return { begin, showMove, endGesture, cancelDrag, clearDrag, clearMove, dragMoves, clickNote, endDrag, endErase, touchMoves, recordSample, touchAlong };
+    function startErase2(point, map) {
+      const at = map.toBoard(point);
+      begin({ kind: "erase", last: at, pending: [], touched: /* @__PURE__ */ new Set() });
+      touchAlong(at, at, map);
+    }
+    function moveErase(event) {
+      gestureOf(state, "erase").pending.push(eventPoint(event));
+      parts.board.inFrame("erase", touchMoves);
+    }
+    function finishErase2(event) {
+      gestureOf(state, "erase").pending.push(eventPoint(event));
+      touchMoves();
+      endErase();
+    }
+    function startDrag(event, start) {
+      const point = eventPoint(event);
+      const shift = event.shiftKey;
+      if (start !== -1 && !shift && !state.selected.includes(start)) parts.noteList.select([start]);
+      const move = start === -1 || shift ? null : state.selected.map((index) => ({ index, note: state.puzzleNotes[index] }));
+      begin({ kind: "drag", start, move, points: [point], pending: [], samples: [[...point, window.performance.now()]], settle: null, shift, detail: event.detail, rectangle: null });
+    }
+    function moveDrag(event) {
+      const drag = gestureOf(state, "drag");
+      if (event.type === "mousemove") state.holdShift = event.shiftKey;
+      if (drag.cancelled) return;
+      drag.pending.push(eventPoint(event));
+      recordSample(drag, eventPoint(event));
+      parts.board.inFrame("drag", dragMoves);
+    }
+    const finishDrag = () => endDrag(clickNote);
+    return { begin, showMove, endGesture, cancelDrag, clearDrag, clearMove, dragMoves, endDrag, startErase: startErase2, moveErase, finishErase: finishErase2, startDrag, moveDrag, finishDrag };
   }
 
   // src/text-anywhere/key-holds.js
@@ -14660,52 +14691,9 @@ ${editor} .${prefix}divider { margin-left: 0; }
     return { endNudge, endHolds, stopHold, stopSizeHold, showChrome, pressArrow, pressSizeKey, releaseKey };
   }
 
-  // src/text-anywhere/runtime.js
-  function runPage6(guard, { version }) {
-    const { saved: storage, notes: boardNotes, tool: textTool, settings: settingsUi, presets, undoMarks } = guard.features;
-    const savedData = guard.storeFor(storage);
-    const dialogs = guard.dialogsFor(settingsUi);
-    const state = createState();
-    const parts = (
-      /** @type {import('./types.js').Parts} */
-      {}
-    );
-    const deps = { version, guard, storage, boardNotes, textTool, settingsUi, presets, undoMarks, savedData, dialogs, state, parts };
-    parts.noteView = createNoteView(deps);
-    parts.toolButton = createToolButton(deps);
-    parts.looks = createLooks(deps);
-    parts.dialog = createDialog4(deps);
-    parts.panel = createPanel(deps);
-    parts.board = createBoard(deps);
-    parts.noteList = createNoteList(deps);
-    parts.saving = createSaving(deps);
-    parts.textBox = createTextBox(deps);
-    parts.resize = createResize(deps);
-    parts.gestures = createGestures(deps);
-    parts.keyHolds = createKeyHolds(deps);
-    function stopUndoInGesture(event) {
-      if (state.pressHeld && (isCommandKey(event, "KeyZ") || isCommandKey(event, "KeyY")) && underTextAnywhere()) event.stopImmediatePropagation();
-    }
-    function switchOnT(event) {
-      const seen2 = {
-        tool: Framework.app.tool,
-        letterMode: document.querySelector(".controls-main")?.classList.contains(LETTER_MODE_CLASS) === true,
-        dialogOpen: dialogIsOpen(),
-        inField: typedIntoField(event)
-      };
-      if (!wantsTextTool(event, seen2)) return;
-      event.preventDefault();
-      Framework.app.changeTool(TOOL_NAME);
-    }
-    const underTextAnywhere = () => (Framework.app.prevTool || Framework.app.tool) === TOOL_NAME;
-    const isCommandKey = (event, code) => (event.ctrlKey || event.metaKey) && event.code === code;
-    function stopCellCopy(event) {
-      if (isCommandKey(event, "KeyC") && underTextAnywhere()) event.stopImmediatePropagation();
-    }
-    function suppressMenu(event) {
-      if (Framework.app.tool === TOOL_NAME && !overControl(event)) event.preventDefault();
-    }
-    const toolHandlers = {
+  // src/text-anywhere/tool.js
+  function createTool({ state, parts }) {
+    return {
       name: TOOL_NAME,
       isTool: true,
       // True from a press that starts a drag, so SudokuPad starts no drag of its own and selects no cell; a press that only finished a text box does nothing else.
@@ -14715,12 +14703,8 @@ ${editor} .${prefix}divider { margin-left: 0; }
         if (state.pressFinishedText) return true;
         const map = boardMap();
         if (!map) return false;
-        const point = eventPoint(event);
         if (event.button === SECONDARY_BUTTON) {
-          if (state.notesHidden) return true;
-          const at = map.toBoard(point);
-          parts.gestures.begin({ kind: "erase", last: at, pending: [], touched: /* @__PURE__ */ new Set() });
-          parts.gestures.touchAlong(at, at, map);
+          if (!state.notesHidden) parts.gestures.startErase(eventPoint(event), map);
           return true;
         }
         if (event.button !== PRIMARY_BUTTON) return false;
@@ -14734,11 +14718,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
           parts.noteList.tickCheck(element2, box);
           return true;
         }
-        const start = parts.board.indexOfNote(element2);
-        const shift = event.shiftKey;
-        if (start !== -1 && !shift && !state.selected.includes(start)) parts.noteList.select([start]);
-        const move = start === -1 || shift ? null : state.selected.map((index) => ({ index, note: state.puzzleNotes[index] }));
-        parts.gestures.begin({ kind: "drag", start, move, points: [point], pending: [], samples: [[...point, window.performance.now()]], settle: null, shift, detail: event.detail, rectangle: null });
+        parts.gestures.startDrag(event, parts.board.indexOfNote(element2));
         return true;
       },
       // A release the page never saw (off the window, or under another tool) leaves the button up on the next move.
@@ -14750,32 +14730,18 @@ ${editor} .${prefix}divider { margin-left: 0; }
           parts.gestures.endGesture();
           return false;
         }
-        if (erase) {
-          erase.pending.push(eventPoint(event));
-          parts.board.inFrame("erase", parts.gestures.touchMoves);
-          return true;
-        }
-        if (!drag) return false;
-        if (event.type === "mousemove") state.holdShift = event.shiftKey;
-        if (drag.cancelled) return true;
-        drag.pending.push(eventPoint(event));
-        parts.gestures.recordSample(drag, eventPoint(event));
-        parts.board.inFrame("drag", parts.gestures.dragMoves);
-        return true;
+        if (erase) parts.gestures.moveErase(event);
+        else if (drag) parts.gestures.moveDrag(event);
+        return Boolean(erase || drag);
       },
       /** @param {MouseEvent} event */
       handleInputup(event) {
         const erase = gestureOf(state, "erase");
         if (event.type === "mouseup" && (erase ? event.button === PRIMARY_BUTTON : gestureOf(state, "drag") && event.button === SECONDARY_BUTTON)) return true;
         parts.board.flushFrame();
-        if (erase) {
-          erase.pending.push(eventPoint(event));
-          parts.gestures.touchMoves();
-          parts.gestures.endErase();
-          return true;
-        }
-        if (!gestureOf(state, "drag")) return false;
-        parts.gestures.endDrag(parts.gestures.clickNote);
+        if (erase) parts.gestures.finishErase(event);
+        else if (gestureOf(state, "drag")) parts.gestures.finishDrag();
+        else return false;
         return true;
       },
       handleToolEnter() {
@@ -14855,7 +14821,55 @@ ${editor} .${prefix}divider { margin-left: 0; }
         return state.selected.length > 0 && Boolean(ARROWS[event.key]);
       }
     };
-    const tool = Object.fromEntries(Object.entries(toolHandlers).map(([name, handler]) => [name, typeof handler === "function" ? (...args) => textTool.run(() => handler(...args), () => false) : handler]));
+  }
+
+  // src/text-anywhere/runtime.js
+  function runPage6(guard, { version }) {
+    const { saved: storage, notes: boardNotes, tool: textTool, settings: settingsUi, presets, undoMarks } = guard.features;
+    const savedData = guard.storeFor(storage);
+    const dialogs = guard.dialogsFor(settingsUi);
+    const state = createState();
+    const parts = (
+      /** @type {import('./types.js').Parts} */
+      {}
+    );
+    const deps = { version, guard, storage, boardNotes, textTool, settingsUi, presets, undoMarks, savedData, dialogs, state, parts };
+    parts.noteView = createNoteView(deps);
+    parts.toolButton = createToolButton(deps);
+    parts.looks = createLooks(deps);
+    parts.dialog = createDialog4(deps);
+    parts.panel = createPanel(deps);
+    parts.board = createBoard(deps);
+    parts.noteList = createNoteList(deps);
+    parts.saving = createSaving(deps);
+    parts.textBox = createTextBox(deps);
+    parts.resize = createResize(deps);
+    parts.gestures = createGestures(deps);
+    parts.keyHolds = createKeyHolds(deps);
+    parts.tool = createTool(deps);
+    function stopUndoInGesture(event) {
+      if (state.pressHeld && (isCommandKey(event, "KeyZ") || isCommandKey(event, "KeyY")) && underTextAnywhere()) event.stopImmediatePropagation();
+    }
+    function switchOnT(event) {
+      const seen2 = {
+        tool: Framework.app.tool,
+        letterMode: document.querySelector(".controls-main")?.classList.contains(LETTER_MODE_CLASS) === true,
+        dialogOpen: dialogIsOpen(),
+        inField: typedIntoField(event)
+      };
+      if (!wantsTextTool(event, seen2)) return;
+      event.preventDefault();
+      Framework.app.changeTool(TOOL_NAME);
+    }
+    const underTextAnywhere = () => (Framework.app.prevTool || Framework.app.tool) === TOOL_NAME;
+    const isCommandKey = (event, code) => (event.ctrlKey || event.metaKey) && event.code === code;
+    function stopCellCopy(event) {
+      if (isCommandKey(event, "KeyC") && underTextAnywhere()) event.stopImmediatePropagation();
+    }
+    function suppressMenu(event) {
+      if (Framework.app.tool === TOOL_NAME && !overControl(event)) event.preventDefault();
+    }
+    const tool = Object.fromEntries(Object.entries(parts.tool).map(([name, handler]) => [name, typeof handler === "function" ? (...args) => textTool.run(() => handler(...args), () => false) : handler]));
     const startOnApp2 = (app) => {
       if (!storage.off) copyOldKeys(savedData);
       state.freshInstall = !hasSavedData(savedData);
@@ -14909,9 +14923,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
         window.addEventListener("pagehide", textTool.bind(parts.textBox.saveOpenNote));
         document.addEventListener("visibilitychange", textTool.bind(() => {
           if (document.visibilityState !== "hidden") return;
-          parts.keyHolds.stopHold();
-          parts.keyHolds.stopSizeHold();
-          parts.saving.releaseHeld();
+          parts.keyHolds.endHolds();
           parts.textBox.saveOpenNote();
         }));
       });

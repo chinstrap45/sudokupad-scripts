@@ -66,9 +66,11 @@ export function offBoardInk (own, behind, isDefaultColor = false) {
  */
 export function shadedAgainst ({ bg }, boxColor, { ink, page, light }) {
   if (!page) return null
-  if (!bg || boxColor === DEFAULT_BOX_COLOR) return page
-  if (boxColor === 'white' || boxColor === 'yellow') return null
-  if (boxColor !== 'tint') return boxColor
+  if (!bg) return page
+  return Object.hasOwn(BOXES, boxColor) ? BOXES[boxColor].ground({ ink, page, light }) : boxColor
+}
+/** @param {{ ink: string, light: string }} colors */
+function tintGround ({ ink, light }) {
   const [own, ground] = [ink, light].map(parseColor)
   if (!own || !ground) return null
   return toHex(own.map((channel, i) => channel * BOX_TINT_PERCENT / 100 + ground[i] * (1 - BOX_TINT_PERCENT / 100)))
@@ -87,8 +89,18 @@ export const readWidth = (saved) => savedSliderValue(WIDTH_RANGE, saved) ?? DEFA
 /** @param {any} saved */
 const readFlag = (saved) => saved === true
 export const readBackground = readFlag
+// A box preset is one row of all three facts, so a preset missing one fails the type check: its `label`, its `fill` (the note's color and the backdrop behind it, as `boxFill`) and the
+// `ground` its text must read on (shadedAgainst; null where the note keeps its own color).
+// `backdrop` is the color behind the note (noteBackdrop). Tint ignores it: 15% of a color on Dark Page's black would be near black.
+/** @type {Record<string, { label: string, fill: (noteColor: string, backdrop: string) => string, ground: (colors: { ink: string, page: string, light: string }) => string | null }>} */
+const BOXES = {
+  page: { label: 'Page', fill: (_noteColor, backdrop) => backdrop, ground: ({ page }) => page },
+  white: { label: 'White', fill: () => BOX_WHITE, ground: () => null },
+  yellow: { label: 'Yellow', fill: () => BOX_YELLOW, ground: () => null },
+  tint: { label: 'Tint', fill: (noteColor) => `color-mix(in srgb, ${noteColor} ${BOX_TINT_PERCENT}%, ${PAGE_BACKGROUND})`, ground: tintGround }
+}
 /** @type {Record<string, string>} */
-export const BOX_PRESETS = { page: 'Page', white: 'White', yellow: 'Yellow', tint: 'Tint' }
+export const BOX_PRESETS = Object.fromEntries(Object.entries(BOXES).map(([name, { label }]) => [name, label]))
 export const BOX_CUSTOM = 'custom'
 const BOX_CUSTOM_LABEL = 'Own'
 export const BOX_WHITE = '#ffffff'
@@ -99,20 +111,12 @@ const BOX_TINT_PERCENT = 15
 export const readBoxColor = (saved) => Object.hasOwn(BOX_PRESETS, saved) ? saved : savedHex(saved) ?? DEFAULT_BOX_COLOR
 /** @param {string} setting */
 export const boxChoice = (setting) => Object.hasOwn(BOX_PRESETS, setting) ? setting : BOX_CUSTOM
-/** @type {Record<string, (noteColor: string, backdrop: string) => string>} */
-const BOX_FILLS = {
-  page: (_noteColor, backdrop) => backdrop,
-  white: () => BOX_WHITE,
-  yellow: () => BOX_YELLOW,
-  tint: (noteColor) => `color-mix(in srgb, ${noteColor} ${BOX_TINT_PERCENT}%, ${PAGE_BACKGROUND})`
-}
-// `backdrop` is the color behind the note (noteBackdrop). Tint ignores it: 15% of a color on Dark Page's black would be near black.
 /**
  * @param {string} setting
  * @param {string} noteColor
  * @param {string} [backdrop]
  */
-export const boxFill = (setting, noteColor, backdrop = PAGE_BACKGROUND) => BOX_FILLS[setting]?.(noteColor, backdrop) ?? setting
+export const boxFill = (setting, noteColor, backdrop = PAGE_BACKGROUND) => Object.hasOwn(BOXES, setting) ? BOXES[setting].fill(noteColor, backdrop) : setting
 // The frame is one screen pixel: PIXEL_VAR is that in the units of a note's group, and a fixed note's group, in screen pixels, sets none.
 export const FRAME_COLOR = '#c4c4c4'
 export const readFrame = readFlag
