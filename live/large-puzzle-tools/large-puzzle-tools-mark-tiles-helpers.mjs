@@ -77,8 +77,8 @@ export const givenMarks = (p) => p.evaluate(() => {
   }
 })
 
-// Waits for a board to be quiet and takes a picture of the window, a PNG. Not of `#board`: zoomed in it is larger than the window, and on a busy machine Chromium now and then leaves a
-// part out of a picture larger than the window, such as the icons of SudokuPad's small buttons or the minimap's canvas, with Speed fixes on or off (#2222).
+// Waits for a board to be quiet and takes a picture of the window, a PNG. Not of `#board`: zoomed in it is larger than the window, and on a busy machine Chromium now and then draws a
+// picture larger than the window wrong: without the icons of SudokuPad's small buttons, without the minimap's canvas, or with some marks a pixel to the side (#2222).
 async function pictureOfWindow (p) {
   // A wheel or a resize moves the board a little later (SudokuPad throttles them).
   await stable(async () => [await p.locator('#board').getAttribute('style'), await p.locator('#board').boundingBox()])
@@ -159,9 +159,8 @@ export const STEPS = [
   ['saved progress reopened', (p) => p.evaluate(async () => { const { puzzle } = Framework.app; const progress = puzzle.getProgress(); puzzle.resetPuzzle(); await puzzle.loadProgress(progress) })],
   ['undo', (p) => p.evaluate(() => { for (let i = 0; i < 40; i++) Framework.app.act({ type: 'undo' }) })],
   ['redo', (p) => p.evaluate(() => { for (let i = 0; i < 25; i++) Framework.app.act({ type: 'redo' }) })],
-  // The batches leave the board a thousandth of a pixel off in one of the two pages, and that picture a pixel larger: both go to the same place (#2083). Not a whole pixel: there each
-  // mark sits on the edge between two pixels, and Chromium now and then paints some of them on the other side of it, with the page's elements and styles the same (#2222).
-  ['zoom in', async (p) => { await wheel(p, -100); await p.evaluate(() => { const lp = Framework.features.largepuzzle; lp.panPos = lp.panPos.map((at) => Math.round(at) + 0.25); lp.updateTransform() }) }],
+  // The batches leave the board a thousandth of a pixel off in one of the two pages, which can paint its marks a pixel to the side: it goes to a whole pixel (#2083).
+  ['zoom in', async (p) => { await wheel(p, -100); await p.evaluate(() => { const lp = Framework.features.largepuzzle; lp.panPos = lp.panPos.map(Math.round); lp.updateTransform() }) }],
   ['pan', (p) => p.evaluate(() => { const lp = Framework.features.largepuzzle; lp.panPos = [lp.panPos[0] + 120, lp.panPos[1] - 80]; lp.updateTransform() })],
   ['zoom out', (p) => wheel(p, 100, 12)],
   ['window resize', (p) => p.setViewportSize({ width: 1000, height: 760 })]
