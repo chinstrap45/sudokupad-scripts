@@ -1,6 +1,8 @@
 // Takes the site's pictures of UI Tweaks (#1516, #1952): its options dialog, cut into three. The whole dialog is too small to read at the size
 // the page shows a picture (24rem tall), so each piece is shown at about its own pixels. Mascot hidden.
+// Halo size is at 4 px, since Halo strength is hidden while it is Off.
 // Run from the repo root: node docs/research/ui-tweaks/ui-tweaks-screenshot.mjs
+/* global Framework */
 import { chromium } from 'playwright'
 import { readFileSync } from 'node:fs'
 import { openPage, startPuzzle } from '../../../live/page.mjs'
@@ -19,6 +21,7 @@ const browser = await chromium.launch()
 const { p } = await openPage(browser, { contextOptions: { viewport: { width: 1200, height: 1000 }, deviceScaleFactor: LEAD_SCALE } })
 await startPuzzle(p)
 await p.addStyleTag({ content: '#svenpeek { display: none !important }' })
+await p.evaluate(() => Framework.setData('UiTweaks_markHalo', 4))
 await p.addScriptTag({ content: readFileSync(new URL('../../../ui-tweaks.user.js', import.meta.url), 'utf8') })
 await openScriptDialog(p, 'UI Tweaks', UI_TWEAKS_DIALOG)
 await p.mouse.move(0, 0)

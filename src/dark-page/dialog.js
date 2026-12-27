@@ -31,6 +31,8 @@ export function createColorDialog ({ guard, script, dialogs, entry, feature, sto
 
   return function openDialog () {
     let picked = page.color()
+    // A Save after Restore defaults writes the color even when this tab already had it, since another tab may have saved another.
+    let restored = false
     const body = showSettingsDialog(dialogs, {
       prefix: CLASS_PREFIX,
       name: script.name,
@@ -40,7 +42,7 @@ export function createColorDialog ({ guard, script, dialogs, entry, feature, sto
       bodyId: DIALOG_ID,
       styleId: DIALOG_STYLE_ID,
       css: DIALOG_CSS,
-      changed: () => picked !== page.color(),
+      changed: () => restored || picked !== page.color(),
       // However the dialog closes, the page goes back to the saved color; a Save has already made the pick the saved one.
       onClosed: () => page.show(page.color()),
       snapshot: snapshotSave,
@@ -56,7 +58,10 @@ export function createColorDialog ({ guard, script, dialogs, entry, feature, sto
           show(page.color())
         }
       },
-      restore: () => show(DEFAULT_COLOR)
+      restore: () => {
+        restored = true
+        show(DEFAULT_COLOR)
+      }
     })
     if (!body) return
     const swatches = PAGE_SWATCHES.map((swatch) => `<button type="button" class="${SWATCH_CLASS}" data-color="${swatch.color}" title="${swatch.name}" aria-label="${swatch.name}" style="background-color: ${swatch.color}"></button>`).join('')
