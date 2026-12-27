@@ -150,15 +150,6 @@ export async function pictures (name, steps, { scripts = [], saved = {}, viewpor
   return out.on.map(([label, picture], i) => ({ label, count: pixelsDiffering(picture, out.off[i][1], step, byLight) }))
 }
 
-const paintAgain = (p) => p.evaluate(async () => {
-  const frame = () => new Promise((resolve) => requestAnimationFrame(resolve))
-  const game = /** @type {HTMLElement} */ (document.querySelector('.game'))
-  game.style.display = 'none'
-  await frame()
-  await frame()
-  game.style.display = ''
-})
-
 const DUMP = process.env.MARK_TILES_DUMP
 export const STEPS = [
   ['marks', (p) => play(p, { seed: 7, steps: 700 })],
@@ -167,9 +158,9 @@ export const STEPS = [
   ['saved progress reopened', (p) => p.evaluate(async () => { const { puzzle } = Framework.app; const progress = puzzle.getProgress(); puzzle.resetPuzzle(); await puzzle.loadProgress(progress) })],
   ['undo', (p) => p.evaluate(() => { for (let i = 0; i < 40; i++) Framework.app.act({ type: 'undo' }) })],
   ['redo', (p) => p.evaluate(() => { for (let i = 0; i < 25; i++) Framework.app.act({ type: 'redo' }) })],
-  // The batches leave the board a thousandth of a pixel off in one of the two pages, and that picture a pixel larger: it goes to a whole pixel (#2083). Chromium can keep a part of the
-  // board it painted before that, with its marks a pixel to the side, until the next paint, so the page is painted again (#2222).
-  ['zoom in', async (p) => { await wheel(p, -100); await p.evaluate(() => { const lp = Framework.features.largepuzzle; lp.panPos = lp.panPos.map(Math.round); lp.updateTransform() }); await paintAgain(p) }],
+  // The batches leave the board a thousandth of a pixel off in one of the two pages, and that picture a pixel larger: both go to the same place (#2083). Not a whole pixel: there each
+  // mark sits on the edge between two pixels, and Chromium now and then paints some of them on the other side of it, with the page's elements and styles the same (#2222).
+  ['zoom in', async (p) => { await wheel(p, -100); await p.evaluate(() => { const lp = Framework.features.largepuzzle; lp.panPos = lp.panPos.map((at) => Math.round(at) + 0.25); lp.updateTransform() }) }],
   ['pan', (p) => p.evaluate(() => { const lp = Framework.features.largepuzzle; lp.panPos = [lp.panPos[0] + 120, lp.panPos[1] - 80]; lp.updateTransform() })],
   ['zoom out', (p) => wheel(p, 100, 12)],
   ['window resize', (p) => p.setViewportSize({ width: 1000, height: 760 })]
