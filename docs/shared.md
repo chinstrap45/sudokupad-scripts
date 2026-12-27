@@ -187,7 +187,8 @@ forms meet on the page:
 - With Puzzle History among the copies, this bar and the first run's each end with how to move its list before the separate script is
   removed (`historyWarning`, `src/puzzle-megapack/first-run.js`): its copies are in its own Tampermonkey storage. Where the list on
   the page is the separate script's (the first run on SudokuPad), Save all there, a reload and Load a file are enough; elsewhere the
-  Megapack's part has to be switched off first, since the separate script stands aside for it (Chris, 2026-12-27).
+  Megapack's part has to be switched off first, since the separate script stands aside for it (Chris, 2026-12-27). The second bar's
+  **Show the steps** button opens them in `docs/puzzle-history.md`, since no bar shows while the part is off.
 - On Logic Masters the bars sit above Logic Masters List Tools' corner (`CORNER_TOP_PX` of its `controls.js`), which would cover their
   buttons.
 

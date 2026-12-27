@@ -33,12 +33,12 @@ function savedProfilesKeepingMode (store, state) {
 
 /**
  * Each script that keeps settings in SudokuPad's page: the id of its part, what its own Copy reads (`copied`) and Paste checks (`readers`, `upgrade`), and how a checked value is saved.
- * `before` runs ahead of a paste that holds any of the script's settings.
- * `rows` are saved as the script's dialog saves them (`save`, a row at a time), and `raw` is the value of a key that is no row, and `alsoWrites` the keys that write touches beside the ones it reads.
+ * `before` runs ahead of a paste that holds any of the script's settings, on the settings saved here.
+ * `rows` are saved as the script's dialog saves them (`save`, a row at a time), and `raw` is the value of a key that is no row, and `alsoWrites` the keys that `raw` and `before` touch beside the ones it reads, so a failed paste puts them back.
  * @type {{ id: string, readers: Record<string, Reader>, upgrade?: (data: any) => any, copied: (store: Store) => string, before?: (store: Store) => void, rows: SettingsRow[], save?: (store: Store, row: SettingsRow, value: unknown) => void, raw?: Record<string, (store: Store, value: any) => void>, alsoWrites?: string[] }[]}
  */
 export const SCRIPTS = [
-  // A paste leaves label settings with no LOOK_KEY in a browser that never ran the labels, which its next load would take for an old install and give the earlier look.
+  // `upgradeSaved` marks the look as settled (LOOK_KEY): label settings with no mark read as an old install, which gets the earlier look.
   { id: 'adjustable-grid-labels', readers: GRID_LABEL_READERS, upgrade: upgradedSides, copied: copiedGridLabels, before: upgradeSaved, rows: GRID_LABEL_ROWS, alsoWrites: [LOOK_KEY, ...OLD_SIDE_KEYS] },
   { id: 'color-by-digit', readers: COLOR_CELLS_READERS, copied: copiedColorCells, rows: PRELOAD_ROWS, raw: { [PROFILES_KEY]: savedProfilesKeepingMode }, alsoWrites: [MODE_KEY] },
   { id: 'auto-rules-resizer', readers: RESIZER_READERS, copied: copiedResizer, rows: LIMITS },

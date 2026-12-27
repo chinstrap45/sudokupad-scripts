@@ -183,7 +183,7 @@ test('the warning before Puzzle History is removed shows only with its copy ther
   const aside = historyWarning(['puzzle-history'], false)
   assert.match(here, /Removing the separate Puzzle History deletes its list.*Save all.*reload.*Load a file in the Megapack's list/)
   assert.doesNotMatch(here, /switch Puzzle History off/)
-  assert.match(aside, /switch Puzzle History off.*reload SudokuPad.*Save all.*switch Puzzle History on again, reload.*Load a file in the Megapack's list/)
+  assert.match(aside, /switch Puzzle History off.*reload SudokuPad.*Save all.*switch Puzzle History on again and reload; then press Load a file in the Megapack's list/)
   assert.equal(listIsSeparate('sudokupad', ['puzzle-history']), true)
   assert.equal(listIsSeparate('sudokupad', ['dark-page']), false, 'its copy stood aside')
   assert.equal(listIsSeparate('logic-masters', ['puzzle-history']), false, 'Logic Masters has no list')

@@ -2,6 +2,8 @@
 import { isPlainObject } from '../../lib/basics.js'
 
 export const SWITCHES_KEY = 'megapack-switches'
+// Tampermonkey's menu item that opens them.
+export const MENU_LABEL = 'Choose scripts'
 
 /**
  * A part the saved switches do not name is off, and so is anything that is not `true`, so an update that adds a part never turns it on.

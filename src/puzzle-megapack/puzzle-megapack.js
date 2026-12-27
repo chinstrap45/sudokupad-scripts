@@ -20,12 +20,11 @@ import { createGuard, NOTICE_HOST_ID } from '../../lib/sudokupad.js'
 import { actionBarCss, showActionBar } from '../../lib/welcome-bar.js'
 import { CORNER_TOP_PX } from '../logic-masters-list-tools/controls.js'
 import { findOldCopies, saveOldCopies, savedOldCopies } from './copies.js'
-import { MENU_LABEL } from './choice.js'
 import { createSwitchDialog, DIALOG_ID } from './dialog.js'
 import { openPlainDialog } from './plain-dialog.js'
-import { emptyText, foundText, historyWarning, isAnswered, isChosen, listIsSeparate, listOf, lookDue, looked, markAnswered, markLooked, switchesAfterLook } from './first-run.js'
+import { emptyText, foundText, HISTORY_STEPS_URL, historyWarning, holdsHistory, isAnswered, isChosen, listIsSeparate, listOf, lookDue, looked, markAnswered, markLooked, switchesAfterLook } from './first-run.js'
 import { PARTS, partsFor, siteOf } from './sites.js'
-import { partsOn, saveSwitches, savedSwitches } from './switches.js'
+import { MENU_LABEL, partsOn, saveSwitches, savedSwitches } from './switches.js'
 
 const MEGAPACK_VERSION = '0.1.86'
 const MEGAPACK_NAME = "ChinStrap's Puzzle Megapack"
@@ -69,27 +68,31 @@ function openOnSudokuPad (open) {
 const SETTLE_MS = 1000
 const COPIES_BAR_CLASS = 'megapack-copies-bar'
 
-// Logic Masters List Tools' corner, the Megapack's part or a separate copy, lies over every bar.
-const CLEAR_OF_CORNER_CSS = `body:has(#lm-list-tools) #${NOTICE_HOST_ID} { bottom: ${CORNER_TOP_PX + 8}px !important; }`
+// Logic Masters List Tools' corner, the Megapack's part or a separate copy, lies over every bar. The bars stand off it as far as off the window's foot elsewhere.
+// `:has()` on <body> is safe on Logic Masters: what makes it slow on SudokuPad is a board that adds a node for every mark.
+const BAR_GAP_PX = 8
+const CLEAR_OF_CORNER_CSS = `body:has(#lm-list-tools) #${NOTICE_HOST_ID} { bottom: ${CORNER_TOP_PX + BAR_GAP_PX}px !important; }`
 
 /** @param {string[]} ids @returns {string[]} the names of those parts */
 const namesOf = (ids) => ids.map((id) => PARTS.find((part) => part.id === id)?.name ?? id)
 
 const ALL_IDS = PARTS.map(({ id }) => id)
 
-// One bar names the separate copies found, with no word of its own for any of them.
+// One bar names the separate copies found. Puzzle History alone has words and a button of its own: its list goes with its script.
 /** @param {string[]} ids the parts that have a separate copy */
 function showCopiesBar (ids) {
   if (ids.length === 0) return
   const names = namesOf(ids)
   const list = listOf(names)
-  writeStyle(`${COPIES_BAR_CLASS}-style`, actionBarCss(COPIES_BAR_CLASS, 'none'))
+  writeStyle(`${COPIES_BAR_CLASS}-style`, actionBarCss(COPIES_BAR_CLASS, 'history-steps'))
   showActionBar({
     feature: megapackGuard.features.copies,
     className: COPIES_BAR_CLASS,
     attribute: ['data-megapack-copies', ids.join(' ')],
     text: `${MEGAPACK_NAME} runs ${list}, so the separate ${names.length === 1 ? 'script' : 'scripts'} can be removed in Tampermonkey.${historyWarning(ids, false)}`,
     hideOnBoardPress: true,
+    action: holdsHistory(ids) ? { act: 'history-steps', label: 'Show the steps' } : undefined,
+    onAction: () => { window.open(HISTORY_STEPS_URL, '_blank', 'noopener') },
     onDismiss () {}
   })
 }

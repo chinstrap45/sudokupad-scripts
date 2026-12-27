@@ -1,6 +1,6 @@
 // The Megapack's first run (spec #1933): on its first visit to each site it looks for separate copies running there and switches their parts on, once.
 // Tampermonkey's storage keeps which sites were looked at, so a part the solver switches off later is never switched on again by the look.
-import { partsOn, switchesFor } from './switches.js'
+import { MENU_LABEL, partsOn, switchesFor } from './switches.js'
 
 const LOOKED_KEY = 'megapack-looked'
 export const ANSWERED_KEY = 'megapack-answered'
@@ -45,7 +45,7 @@ export const switchesAfterLook = (allIds, saved, found) => switchesFor(allIds, [
 /** @param {string[]} names @returns {string} */
 export const listOf = (names) => names.length === 1 ? names[0] : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`
 
-const ON_LOGIC_MASTERS = 'Its switches are in Tampermonkey\'s menu, under "Choose scripts".'
+const ON_LOGIC_MASTERS = `Its switches are in Tampermonkey's menu, under "${MENU_LABEL}".`
 
 /** @param {string} site @param {string[]} names the parts switched on */
 export function foundText (site, names) {
@@ -55,6 +55,8 @@ export function foundText (site, names) {
 }
 
 const HISTORY_ID = 'puzzle-history'
+// The whole of the steps, for the second bar's: its first one switches the part off, and no bar shows on the load after.
+export const HISTORY_STEPS_URL = 'https://github.com/chinstrap45/sudokupad-scripts/blob/main/docs/puzzle-history.md#moving-to-the-puzzle-megapack'
 
 /**
  * What to do before the separate Puzzle History is removed, with a space ahead, or nothing when it is not among the copies: its list is in its own Tampermonkey storage, which the Megapack cannot read (ADR 0016).
@@ -62,15 +64,18 @@ const HISTORY_ID = 'puzzle-history'
  * @param {string[]} ids the parts with a separate copy @param {boolean} listOpens whether the list on this page is the separate script's
  */
 export function historyWarning (ids, listOpens) {
-  if (!ids.includes(HISTORY_ID)) return ''
+  if (!holdsHistory(ids)) return ''
   const steps = listOpens
-    ? 'press Save all in its list, reload,'
-    : 'switch Puzzle History off under "Choose scripts" in Tampermonkey\'s menu, reload SudokuPad, press Save all in its list, switch Puzzle History on again, reload,'
-  return ` Removing the separate Puzzle History deletes its list and backups, so move them first: ${steps} and press Load a file in the Megapack's list.`
+    ? 'press Save all in its list, reload, and'
+    : `if you have not saved them to a file yet, switch Puzzle History off under "${MENU_LABEL}" in Tampermonkey's menu, reload SudokuPad, press Save all in its list, switch Puzzle History on again and reload; then`
+  return ` Removing the separate Puzzle History deletes its list and backups, so move them first: ${steps} press Load a file in the Megapack's list.`
 }
 
+/** @param {string[]} ids the parts with a separate copy */
+export const holdsHistory = (ids) => ids.includes(HISTORY_ID)
+
 /** @param {string} site @param {string[]} running the separate copies running on this page */
-export const listIsSeparate = (site, running) => site === 'sudokupad' && running.includes(HISTORY_ID)
+export const listIsSeparate = (site, running) => site === 'sudokupad' && holdsHistory(running)
 
 /** @param {string} site */
 export const emptyText = (site) => site === 'logic-masters'

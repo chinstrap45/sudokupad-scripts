@@ -7991,10 +7991,13 @@ ${stack}`;
     row.prepend(unobserve);
     return row;
   }
-  var CORNER_TOP_PX = 82;
+  var CORNER_MARGIN_PX = 16;
+  var CORNER_GAP_PX = 10;
+  var BUTTON_HEIGHT_PX = 28;
+  var CORNER_TOP_PX = CORNER_MARGIN_PX + 2 * BUTTON_HEIGHT_PX + CORNER_GAP_PX;
   function addCornerMenu() {
     const corner = element("div", { id: "lm-list-tools" });
-    corner.style.cssText = "position: fixed; right: 16px; bottom: 16px; z-index: 2147483647; display: flex; flex-direction: column; align-items: flex-end; gap: 10px;";
+    corner.style.cssText = `position: fixed; right: ${CORNER_MARGIN_PX}px; bottom: ${CORNER_MARGIN_PX}px; z-index: 2147483647; display: flex; flex-direction: column; align-items: flex-end; gap: ${CORNER_GAP_PX}px;`;
     const menu = element("div", { id: "lm-list-tools-menu", className: "lm-lt-box" });
     menu.style.cssText = "width: 230px; max-height: calc(100vh - 110px);";
     const main = makeButton(mainLabel(), "lm-list-tools-button");
@@ -16179,6 +16182,7 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS2}`, halo, options[HALO_STRENGTH])}${halo
 
   // src/puzzle-megapack/switches.js
   var SWITCHES_KEY = "megapack-switches";
+  var MENU_LABEL = "Choose scripts";
   var partsOn = (saved, ids) => ids.filter((id) => isPlainObject(saved) && /** @type {Record<string, unknown>} */
   saved[id] === true);
   var switchesFor = (allIds, on) => Object.fromEntries(allIds.filter((id) => on.includes(id)).map((id) => [id, true]));
@@ -16207,23 +16211,24 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS2}`, halo, options[HALO_STRENGTH])}${halo
   var lookDue = (site, chosen, done) => site === "sudokupad" && !chosen && !done.sudokupad || site === "logic-masters" && !done["logic-masters"];
   var switchesAfterLook = (allIds, saved, found) => switchesFor(allIds, [...partsOn(saved, allIds), ...found]);
   var listOf = (names) => names.length === 1 ? names[0] : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
-  var ON_LOGIC_MASTERS = `Its switches are in Tampermonkey's menu, under "Choose scripts".`;
+  var ON_LOGIC_MASTERS = `Its switches are in Tampermonkey's menu, under "${MENU_LABEL}".`;
   function foundText(site, names) {
     const copies = names.length === 1 ? "a separate script" : "separate scripts";
     const where = site === "logic-masters" ? ` ${ON_LOGIC_MASTERS}` : "";
     return `Puzzle Megapack switched on ${listOf(names)}, which you have as ${copies}. They take over after a reload, and then the ${names.length === 1 ? "separate script" : "separate scripts"} can be removed in Tampermonkey.${where}`;
   }
   var HISTORY_ID = "puzzle-history";
+  var HISTORY_STEPS_URL = "https://github.com/chinstrap45/sudokupad-scripts/blob/main/docs/puzzle-history.md#moving-to-the-puzzle-megapack";
   function historyWarning(ids, listOpens) {
-    if (!ids.includes(HISTORY_ID)) return "";
-    const steps = listOpens ? "press Save all in its list, reload," : `switch Puzzle History off under "Choose scripts" in Tampermonkey's menu, reload SudokuPad, press Save all in its list, switch Puzzle History on again, reload,`;
-    return ` Removing the separate Puzzle History deletes its list and backups, so move them first: ${steps} and press Load a file in the Megapack's list.`;
+    if (!holdsHistory(ids)) return "";
+    const steps = listOpens ? "press Save all in its list, reload, and" : `if you have not saved them to a file yet, switch Puzzle History off under "${MENU_LABEL}" in Tampermonkey's menu, reload SudokuPad, press Save all in its list, switch Puzzle History on again and reload; then`;
+    return ` Removing the separate Puzzle History deletes its list and backups, so move them first: ${steps} press Load a file in the Megapack's list.`;
   }
-  var listIsSeparate = (site, running) => site === "sudokupad" && running.includes(HISTORY_ID);
+  var holdsHistory = (ids) => ids.includes(HISTORY_ID);
+  var listIsSeparate = (site, running) => site === "sudokupad" && holdsHistory(running);
   var emptyText = (site) => site === "logic-masters" ? `Puzzle Megapack is installed, and everything in it is off. ${ON_LOGIC_MASTERS}` : "Puzzle Megapack is installed, and everything in it is off until you switch it on.";
 
   // src/puzzle-megapack/choice.js
-  var MENU_LABEL = "Choose scripts";
   var store = {
     getData: (key) => GM_getValue(key, null),
     setData: (key, value) => GM_setValue(key, value),
@@ -16244,7 +16249,7 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS2}`, halo, options[HALO_STRENGTH])}${halo
     if (!savedMode(store2.getData(MODE_KEY))) store2.setData(MODE_KEY, mode);
   }
   var SCRIPTS = [
-    // A paste leaves label settings with no LOOK_KEY in a browser that never ran the labels, which its next load would take for an old install and give the earlier look.
+    // `upgradeSaved` marks the look as settled (LOOK_KEY): label settings with no mark read as an old install, which gets the earlier look.
     { id: "adjustable-grid-labels", readers: READERS, upgrade: upgradedSides, copied: copiedSettings, before: upgradeSaved, rows: SETTING_ROWS, alsoWrites: [LOOK_KEY, ...OLD_SIDE_KEYS] },
     { id: "color-by-digit", readers: READERS2, copied: copiedSettings2, rows: PRELOAD_ROWS, raw: { [PROFILES_KEY]: savedProfilesKeepingMode }, alsoWrites: [MODE_KEY] },
     { id: "auto-rules-resizer", readers: READERS3, copied: copiedSettings3, rows: LIMITS },
@@ -16509,20 +16514,25 @@ ${DIALOG_CSS6}`);
   }
   var SETTLE_MS = 1e3;
   var COPIES_BAR_CLASS = "megapack-copies-bar";
-  var CLEAR_OF_CORNER_CSS = `body:has(#lm-list-tools) #${NOTICE_HOST_ID} { bottom: ${CORNER_TOP_PX + 8}px !important; }`;
+  var BAR_GAP_PX = 8;
+  var CLEAR_OF_CORNER_CSS = `body:has(#lm-list-tools) #${NOTICE_HOST_ID} { bottom: ${CORNER_TOP_PX + BAR_GAP_PX}px !important; }`;
   var namesOf = (ids) => ids.map((id) => PARTS.find((part) => part.id === id)?.name ?? id);
   var ALL_IDS = PARTS.map(({ id }) => id);
   function showCopiesBar(ids) {
     if (ids.length === 0) return;
     const names = namesOf(ids);
     const list = listOf(names);
-    writeStyle(`${COPIES_BAR_CLASS}-style`, actionBarCss(COPIES_BAR_CLASS, "none"));
+    writeStyle(`${COPIES_BAR_CLASS}-style`, actionBarCss(COPIES_BAR_CLASS, "history-steps"));
     showActionBar({
       feature: megapackGuard.features.copies,
       className: COPIES_BAR_CLASS,
       attribute: ["data-megapack-copies", ids.join(" ")],
       text: `${MEGAPACK_NAME} runs ${list}, so the separate ${names.length === 1 ? "script" : "scripts"} can be removed in Tampermonkey.${historyWarning(ids, false)}`,
       hideOnBoardPress: true,
+      action: holdsHistory(ids) ? { act: "history-steps", label: "Show the steps" } : void 0,
+      onAction: () => {
+        window.open(HISTORY_STEPS_URL, "_blank", "noopener");
+      },
       onDismiss() {
       }
     });
