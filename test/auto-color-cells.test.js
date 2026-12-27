@@ -858,8 +858,9 @@ const pageWindow = () => ({ getComputedStyle: () => ({ getPropertyValue: () => '
 test('entry point: wires the settings entry, the button, refreshControls, saves no mode at load, and a press on the button turns coloring on and saves it', async () => {
   const calls = []
   const app = {
-    puzzle: { cells: [{ given: '1', colours: [], propVisible: () => false, propGet: () => [] }], selectedCells: [], undoStack: [], redoStack: [], replayStack: [], saveProgress: () => {}, addEventListener: () => {}, removeEventListener: () => {}, on: () => {} },
+    puzzle: { cells: [{ given: '1', colours: [], propVisible: () => false, propGet: () => [] }], selectedCells: [], undoStack: [], redoStack: [], replayStack: [], saveProgress: () => {}, isCompleted: () => false, addEventListener: () => {}, removeEventListener: () => {}, on: () => {} },
     act: (a) => calls.push(['act', a.type]),
+    check: () => [],
     deselect: () => {},
     select: () => {},
     on: () => {},
@@ -969,7 +970,7 @@ function mockApp (cellDefs, { single = false } = {}) {
     cell.propGet = () => [...(def.centre || [])]
     return cell
   })
-  const puzzle = { cells, selectedCells: [], undoStack: [], redoStack: [], inGroup: false, replayStack: [], saveProgress: () => {}, addEventListener: () => {}, removeEventListener: () => {}, on: () => {} }
+  const puzzle = { cells, selectedCells: [], undoStack: [], redoStack: [], inGroup: false, replayStack: [], saveProgress: () => {}, isCompleted: () => false, addEventListener: () => {}, removeEventListener: () => {}, on: () => {} }
   const app = {
     puzzle,
     calls,
@@ -989,6 +990,7 @@ function mockApp (cellDefs, { single = false } = {}) {
         })
       }
     },
+    check: () => [],
     select (list) { puzzle.selectedCells = [...[].concat(list)] },
     deselect () { puzzle.selectedCells = [] },
     on: (name, fn) => { (app.handlers[name] ||= []).push(fn) },
@@ -1675,7 +1677,7 @@ test('cellChips shows one digit per group of the profile, its first three, each 
 })
 
 const completeRoots = () => {
-  const app = { act () {}, select () {}, deselect () {}, on () {}, refreshControls () {}, puzzle: { cells: [], selectedCells: [], undoStack: [], redoStack: [], replayStack: [], stateStack: [], createState () {}, logReplayAct () {}, replayPlay () {}, saveProgress () {}, on () {}, addEventListener () {}, removeEventListener () {} } }
+  const app = { act () {}, check () {}, select () {}, deselect () {}, on () {}, refreshControls () {}, puzzle: { cells: [], selectedCells: [], undoStack: [], redoStack: [], replayStack: [], stateStack: [], createState () {}, logReplayAct () {}, replayPlay () {}, saveProgress () {}, isCompleted () {}, on () {}, addEventListener () {}, removeEventListener () {} } }
   return { Framework: { getApp () {}, getData () {}, setData () {}, removeData () {}, addControlButton () {}, addSetting () {}, showDialog () {}, closeDialog () {}, app: { tools: { colour: {} } } }, app }
 }
 
@@ -1686,8 +1688,8 @@ test('Auto Color Cells declares each SudokuPad internal it calls, and a complete
 test('without one internal, only the features that need it are lacking', () => {
   /** @type {Array<[string, string[]]>} */
   const cases = [
-    ['app.act', ['cells']], ['app.select', ['cells']], ['app.deselect', ['cells']], ['app.on', ['cells']],
-    ['app.puzzle.cells', ['cells', 'loading']], ['app.puzzle.selectedCells', ['cells']], ['app.puzzle.undoStack', ['cells', 'opening']], ['app.puzzle.redoStack', ['cells', 'opening']], ['app.puzzle.replayStack', ['cells', 'opening']], ['app.puzzle.saveProgress', ['cells']],
+    ['app.act', ['cells']], ['app.check', ['cells']], ['app.select', ['cells']], ['app.deselect', ['cells']], ['app.on', ['cells']],
+    ['app.puzzle.cells', ['cells', 'loading']], ['app.puzzle.selectedCells', ['cells']], ['app.puzzle.undoStack', ['cells', 'opening']], ['app.puzzle.redoStack', ['cells', 'opening']], ['app.puzzle.replayStack', ['cells', 'opening']], ['app.puzzle.saveProgress', ['cells']], ['app.puzzle.isCompleted', ['cells']],
     ['app.puzzle.stateStack', ['opening']], ['app.puzzle.createState', ['opening']], ['app.puzzle.logReplayAct', ['opening']], ['app.puzzle.replayPlay', ['opening']], ['app.puzzle.on', ['cells', 'opening']],
     ['app.puzzle.addEventListener', ['cells', 'loading']], ['app.puzzle.removeEventListener', ['cells', 'loading']],
     ['app.refreshControls', ['button']], ['Framework.addControlButton', ['button']],
@@ -1759,11 +1761,13 @@ test('a Restart before the first load ends the startup coloring wait, so the boa
       redoStack: [],
       replayStack: [],
       saveProgress: () => {},
+      isCompleted: () => false,
       addEventListener: (type, fn) => listeners.push({ type, fn }),
       removeEventListener: (type, fn) => { const i = listeners.findIndex((l) => l.type === type && l.fn === fn); if (i >= 0) listeners.splice(i, 1) },
       on: () => {}
     },
     act: (action) => acted.push(action.type),
+    check: () => [],
     deselect: () => {},
     select: () => {},
     on: (type, fn) => { if (type === 'restarted') restarted.push(fn) },

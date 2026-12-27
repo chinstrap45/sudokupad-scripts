@@ -3327,13 +3327,14 @@ ${stack}`;
 
   // src/auto-color-cells/cell-coloring.js
   var allCells = (app) => [].concat(app.puzzle.cells).flat(Infinity);
-  function inOneUndoStep(session, app, fn) {
+  var checksHeld = /* @__PURE__ */ new WeakSet();
+  function inOneUndoStep(app, fn) {
     app.act({ type: "groupstart" });
-    session.holdsConflictChecks = true;
+    checksHeld.add(app);
     try {
       return fn();
     } finally {
-      session.holdsConflictChecks = false;
+      checksHeld.delete(app);
       app.act({ type: "groupend" });
     }
   }
@@ -3362,7 +3363,7 @@ ${stack}`;
         runColorOps(app, second, makeOps(second.map(toPlanCell)));
       };
       if (app.puzzle.inGroup) run();
-      else inOneUndoStep(session, app, run);
+      else inOneUndoStep(app, run);
       return true;
     }, () => false);
   }
@@ -3532,7 +3533,7 @@ ${stack}`;
     const { coloring, modeHistory, loadGroups } = session;
     coloring.run(() => {
       const restartUndo = trackRestartUndo(app, coloring.bind);
-      coloring.wrap(app, "check", (stock, opts) => session.holdsConflictChecks && opts?.checkConflicts ? void 0 : stock(opts));
+      coloring.wrap(app, "check", (stock, opts) => checksHeld.has(app) && opts?.checkConflicts && !app.puzzle.isCompleted() ? void 0 : stock(opts));
       let cutReplayAtSave = null;
       coloring.wrap(app.puzzle, "saveProgress", function(stock, force) {
         if (force && cutReplayAtSave !== null) {
@@ -3558,7 +3559,7 @@ ${stack}`;
           recolor(session, app, (plans) => planCellColors(plans, loadGroups(), changed));
           return result;
         };
-        return app.puzzle.inGroup ? enter() : inOneUndoStep(session, app, enter);
+        return app.puzzle.inGroup ? enter() : inOneUndoStep(app, enter);
       };
       coloring.wrap(app, "act", function(stock, action) {
         if (action?.type === "undo" || action?.type === "redo") {
@@ -4654,7 +4655,6 @@ ${stack}`;
       dialogs,
       mode: { ...DEFAULT_MODE },
       modeHistory: createModeHistory(),
-      holdsConflictChecks: false,
       restoredOn,
       /** @param {number} index */
       restoredAt: (index) => [...restoredOn.get(index) ?? []],
@@ -4732,6 +4732,7 @@ ${stack}`;
         "app.puzzle.replayStack": "array",
         "app.puzzle.on": "function",
         "app.puzzle.saveProgress": "function",
+        "app.puzzle.isCompleted": "function",
         "app.puzzle.addEventListener": "function",
         "app.puzzle.removeEventListener": "function"
       }
@@ -15540,10 +15541,8 @@ ${selectors.join(", ")} { stroke-width: ${size + weight}px !important; }` : "";
       /** @param {MutationRecord} record */
       putBack: ({ type, target, attributeName }) => {
         const seen2 = type === "attributes" ? attributeBefore.get(target)?.get(attributeName) : void 0;
-        if (!seen2) return false;
-        seen2.putBack ??= seen2.count > 1 && seen2.old === /** @type {Element} */
+        return seen2 !== void 0 && seen2.count > 1 && seen2.old === /** @type {Element} */
         target.getAttribute(String(attributeName));
-        return seen2.putBack;
       }
     };
   }

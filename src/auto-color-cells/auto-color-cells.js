@@ -44,6 +44,7 @@ const FEATURES = {
       'app.puzzle.replayStack': 'array',
       'app.puzzle.on': 'function',
       'app.puzzle.saveProgress': 'function',
+      'app.puzzle.isCompleted': 'function',
       'app.puzzle.addEventListener': 'function',
       'app.puzzle.removeEventListener': 'function'
     }

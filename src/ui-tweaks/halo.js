@@ -346,7 +346,7 @@ function pictureWork (records) {
   const wasIn = new Map()
   // An attribute of the board or of anything in it as it was before the first record that names it, and how many records name it (the board's observer keeps old values; the page's and the roots' do not).
   // One record alone is a write of the same value, which SudokuPad's own marks rely on to be copied again (#2099); only a change and its undoing, two records or more, is a put-back.
-  /** @type {Map<Node, Map<string | null, { old: string | null, count: number, putBack?: boolean }>>} */
+  /** @type {Map<Node, Map<string | null, { old: string | null, count: number }>>} */
   const attributeBefore = new Map()
   for (const record of records) {
     const { type, target } = record
@@ -373,10 +373,7 @@ function pictureWork (records) {
     /** @param {MutationRecord} record */
     putBack: ({ type, target, attributeName }) => {
       const seen = type === 'attributes' ? attributeBefore.get(target)?.get(attributeName) : undefined
-      if (!seen) return false
-      // Asked of the element once, not for each of its records.
-      seen.putBack ??= seen.count > 1 && seen.old === /** @type {Element} */ (target).getAttribute(String(attributeName))
-      return seen.putBack
+      return seen !== undefined && seen.count > 1 && seen.old === /** @type {Element} */ (target).getAttribute(String(attributeName))
     }
   }
 }

@@ -1,10 +1,11 @@
 /* global Framework */
-// One digit makes SudokuPad's conflict check once with coloring on, as with the script off, and what the board then shows is what a check of it shows (#2151; docs/research/large-puzzle-speed.md § One check for a digit).
+// One digit makes SudokuPad's conflict check once with coloring on, and what the board then shows is what a check of it shows (#2151; docs/research/large-puzzle-speed.md § One check for a digit).
 import { after, before, beforeEach, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
-import { openSession, PLANTED_PROFILES, SAVED_MODE, savedProfiles, MODE_STORAGE_KEY } from './auto-color-cells-fixtures.mjs'
-import { captureConsoleErrors } from '../page.mjs'
-import { scriptSource, useBrowser } from '../session.mjs'
+import { BUTTON, openSession, PLANTED_PROFILES, SAVED_MODE, savedProfiles, MODE_STORAGE_KEY } from './auto-color-cells-fixtures.mjs'
+import { captureConsoleErrors, startPuzzle } from '../page.mjs'
+import { addScripts, scriptSource, useBrowser } from '../session.mjs'
+import { CLASSIC_SOLUTION, dialogWith, puzzleData, puzzleIdFor } from '../puzzles.mjs'
 
 const browser = useBrowser()
 
@@ -84,6 +85,28 @@ describe('Auto Color Cells and SudokuPad\'s conflict check', { concurrency: fals
     assert.deepEqual((await shown()).cells, ['r1c1', 'r1c3'])
     assert.equal(await checksOf({ type: 'clear' }, [[0, 2]]), 1)
     assert.deepEqual(await shown(), { cells: [], marks: 0, colors: ['2', '2', '2'] }, 'the clear takes the digit alone, so the mark under it shows again')
+    assert.deepEqual(errors, [])
+  })
+
+  // Check on Finish asks, on the last digit's own act, whether errors show. Nothing but the knight's move breaks here, which only the conflict check sees, so a check held back would say the puzzle is solved.
+  it('says nothing of a solve when the last digit leaves conflicts, with Check on Finish switched on', async () => {
+    const givens = [...CLASSIC_SOLUTION].flatMap((digit, i) => i === 2 ? [] : [[Math.floor(i / 9), i % 9, Number(digit)]])
+    await p.goto(`https://sudokupad.app/${await puzzleIdFor(p, puzzleData({ id: 'one-check-finish', givens, metadata: { title: 'one check', rules: 'Normal sudoku rules apply. Cells a knight\'s move apart cannot contain the same digit.' } }))}`, { waitUntil: 'load' })
+    await startPuzzle(p)
+    await addScripts(p, ['auto-color-cells.user.js'])
+    await p.locator(BUTTON).waitFor({ state: 'visible' })
+    const seen = await p.evaluate((last) => {
+      const autocheck = /** @type {any} */ (Framework.settingsOpts.find(({ name }) => name === 'autocheck'))
+      autocheck.onToggle(false)
+      autocheck.onToggle(true)
+      const a = Framework.app
+      a.deselect()
+      a.select(a.grid.getCell(0, 2))
+      a.act({ type: 'value', arg: last })
+      return { completed: a.puzzle.isCompleted(), errors: a.puzzle.cells.filter((c) => c.error()).length > 0, color: a.grid.getCell(0, 2).colours.join() }
+    }, CLASSIC_SOLUTION[2])
+    assert.deepEqual(seen, { completed: true, errors: true, color: '1' })
+    assert.equal(await dialogWith(p, 'Congrats').count(), 0)
     assert.deepEqual(errors, [])
   })
 })

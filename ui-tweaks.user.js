@@ -1939,10 +1939,8 @@ ${selectors.join(", ")} { stroke-width: ${size + weight}px !important; }` : "";
       /** @param {MutationRecord} record */
       putBack: ({ type, target, attributeName }) => {
         const seen = type === "attributes" ? attributeBefore.get(target)?.get(attributeName) : void 0;
-        if (!seen) return false;
-        seen.putBack ??= seen.count > 1 && seen.old === /** @type {Element} */
+        return seen !== void 0 && seen.count > 1 && seen.old === /** @type {Element} */
         target.getAttribute(String(attributeName));
-        return seen.putBack;
       }
     };
   }

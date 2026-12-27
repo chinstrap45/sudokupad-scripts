@@ -106,8 +106,8 @@ UI Tweaks' halo used to copy every mark SudokuPad wrote again at an entry, and e
 
 - **Now** a mark written again with the same markup keeps its copies. Styles are read once for each kind of part (its attributes but its place, and those of what it is in up to its group; two parts of one kind that a rule by position, `:nth-child`, tells apart are read as one). A page change is held
   against the looks the copies were made with, and copies everything again only when one differs.
-- **A trap:** SudokuPad's conflict check takes the class `conflict` off every element of the board, the halo's copies too, and puts it back on the marks alone. A kept copy must get its class back, or a
-  rule on `.conflict` that sets a size or weight stops reaching it. Since #2151 a copy has no such class, and gets the size or weight written on it.
+- **A trap:** SudokuPad's conflict check takes the class `conflict` off every element of the board that has it, and puts it back on the marks alone. A copy made with the class would lose it, and with it the size or weight of a
+  rule on `.conflict`. So a copy never has the class, and gets such a size or weight written on it (since #2151; before, a kept copy got its class back after each check).
 - **A second trap:** the picture the minimap and Screenshot draw adds a style to the board and takes it out in one turn. Holding the looks against the page after each one took a picture of the board below from about
   60 to 300 ms, because the browser works out every style again, so those records are still passed over (#2066).
 - **Script time**, median of 11, headless Chromium on a loaded box, no conflicts on the board, before and after: a made-up 9x9 with 8 marks in every empty cell, a mark 10 and 5 ms, a digit 11 and 6 ms, a body class that restyles nothing

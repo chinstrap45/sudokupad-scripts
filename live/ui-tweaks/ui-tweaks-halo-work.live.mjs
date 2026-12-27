@@ -31,16 +31,26 @@ const countReads = (p) => p.evaluate(() => { window.__textReads = 0 })
 const reads = (p) => p.evaluate(() => window.__textReads)
 const strokeWidth = (p) => p.evaluate((layer) => window.getComputedStyle(document.querySelector(`${layer} .ui-tweaks-halo text`)).strokeWidth, LAYER)
 
+// The page of a started puzzle with Halo size 8, the scripts put in after the start; `seed` runs before anything of the page.
+async function openHaloBoard (puzzle, scripts, seed = async (_page) => {}) {
+  const opened = await openWith(browser(), [], {
+    seed: async (page) => {
+      await page.addInitScript((key) => { if (window.location.hostname === 'sudokupad.app') window.localStorage.setItem(key, '8') }, UI_TWEAKS_HALO_KEY)
+      await seed(page)
+    }
+  })
+  const { p } = opened
+  await answerTagManager(p)
+  await p.goto(`https://sudokupad.app/${await puzzleIdFor(p, puzzle)}`, { waitUntil: 'load' })
+  await startPuzzle(p)
+  await addScripts(p, scripts)
+  return opened
+}
+
 describe('UI Tweaks\' halo on a board of many texts', { concurrency: false }, () => {
   let context, p, errors
   before(async () => {
-    ;({ context, p, errors } = await openWith(browser(), [], {
-      seed: (page) => page.addInitScript((key) => { if (window.location.hostname === 'sudokupad.app') window.localStorage.setItem(key, '8') }, UI_TWEAKS_HALO_KEY)
-    }))
-    await answerTagManager(p)
-    await p.goto(`https://sudokupad.app/${await puzzleIdFor(p, BOARD)}`, { waitUntil: 'load' })
-    await startPuzzle(p)
-    await addScripts(p, ['ui-tweaks.user.js', 'dark-page.user.js'])
+    ;({ context, p, errors } = await openHaloBoard(BOARD, ['ui-tweaks.user.js', 'dark-page.user.js']))
     await p.evaluate(() => Framework.setSetting('outlinesondigits', true))
     await p.evaluate((side) => {
       const { app } = Framework
@@ -168,28 +178,21 @@ describe('UI Tweaks\' halo on a board of many conflicting marks', { concurrency:
   // The records of the digit itself: its text, its color of the board's error cells, and the selection.
   const OTHER_RECORDS = 100
   it('reads the two records of each conflicting mark for one digit, and copies nothing but the digit', async (t) => {
-    const { context, p, errors } = await openWith(browser(), [], {
-      seed: async (page) => {
-        await page.addInitScript((key) => { if (window.location.hostname === 'sudokupad.app') window.localStorage.setItem(key, '8') }, UI_TWEAKS_HALO_KEY)
-        // The records given to the one observer that watches the board with old values, the halo's.
-        await page.addInitScript(() => {
-          const Stock = window.MutationObserver
-          window.__records = 0
-          window.MutationObserver = class extends Stock {
-            watchesBoard = false
-            constructor (changed) { super((records, observer) => { /** @type {any} */ (observer).count(records); changed(records, observer) }) }
-            count (records) { if (this.watchesBoard) window.__records += records.length; return records }
-            observe (target, options) { this.watchesBoard ||= Boolean(options.attributeOldValue) && target instanceof Element && target.id === 'svgrenderer'; super.observe(target, options) }
-            takeRecords () { return this.count(super.takeRecords()) }
-          }
-        })
-      }
+    const { context, p, errors } = await openHaloBoard({ ...BOARD, id: 'ui-tweaks-halo-conflicts' }, ['ui-tweaks.user.js'], async (page) => {
+      // The records given to the one observer that watches the board with old values, the halo's.
+      await page.addInitScript(() => {
+        const Stock = window.MutationObserver
+        window.__records = 0
+        window.MutationObserver = class extends Stock {
+          watchesBoard = false
+          constructor (changed) { super((records, observer) => { /** @type {any} */ (observer).count(records); changed(records, observer) }) }
+          count (records) { if (this.watchesBoard) window.__records += records.length; return records }
+          observe (target, options) { this.watchesBoard ||= Boolean(options.attributeOldValue) && target instanceof Element && target.id === 'svgrenderer'; super.observe(target, options) }
+          takeRecords () { return this.count(super.takeRecords()) }
+        }
+      })
     })
     try {
-      await answerTagManager(p)
-      await p.goto(`https://sudokupad.app/${await puzzleIdFor(p, { ...BOARD, id: 'ui-tweaks-halo-conflicts' })}`, { waitUntil: 'load' })
-      await startPuzzle(p)
-      await addScripts(p, ['ui-tweaks.user.js'])
       const marks = await p.evaluate(() => {
         Framework.setSetting('checkpencilmarks', true)
         const { app } = Framework

@@ -18,7 +18,9 @@ import { closeRouted } from '../../../live/cache.mjs'
 
 const [board, set, halo, mode, repeats = '5', boardFile] = process.argv.slice(2)
 const REPEATS = Number(repeats)
-const FILES = { ui: ['ui-tweaks.user.js'], lpt: ['large-puzzle-tools.user.js'], 'ui+lpt': ['ui-tweaks.user.js', 'large-puzzle-tools.user.js'], all: SCRIPT_FILES }[set] ?? SCRIPT_FILES.filter((file) => file !== `${set.slice('all-'.length)}.user.js`)
+const SETS = { ui: ['ui-tweaks.user.js'], lpt: ['large-puzzle-tools.user.js'], 'ui+lpt': ['ui-tweaks.user.js', 'large-puzzle-tools.user.js'], all: SCRIPT_FILES, ...Object.fromEntries(SCRIPT_FILES.map((left) => [`all-${left.replace('.user.js', '')}`, SCRIPT_FILES.filter((file) => file !== left)])) }
+const FILES = SETS[set]
+if (!FILES) throw new Error(`no set ${set}: ${Object.keys(SETS).join(', ')}`)
 const COUNTING = mode === 'count'
 const id = `halo-audit-${board}`
 const say = (row) => console.log(JSON.stringify({ ...(process.env.WHAT_IF ? { whatIf: process.env.WHAT_IF } : {}), board: process.env.CONFLICTS === '1' ? `${board} with conflicts` : board, set, halo: Number(halo), mode, ...row }))
@@ -103,7 +105,7 @@ const code = (file) => ({ code: `${whatIf(file, process.env.BUILT ? readFileSync
 const { context, p, errors } = await openWith(browser, FILES.map(code), {
   mode: 'document-idle',
   seed: async (page) => {
-    if (set === 'all') await seedAutoColorCellsOn(page)
+    if (FILES.includes('auto-color-cells.user.js')) await seedAutoColorCellsOn(page)
     await page.addInitScript((size) => {
       if (window.location.hostname !== 'sudokupad.app') return
       window.localStorage.setItem('svencodes_UiTweaks_markHalo', size)
@@ -187,6 +189,13 @@ async function step (name, act, { times = REPEATS, late = 150, before = async ()
   say({ step: name, n: rows.length, ...Object.fromEntries(keys.map((key) => [key, key === 'worst' ? Math.max(...rows.map((row) => row.worst)) : median(rows.map((row) => row[key]).filter((x) => x !== undefined))])), ...(name.startsWith('zoom ') ? { each: rows.map((row) => row.task) } : {}), counts: rows.at(-1).counts, same: COUNTING ? rows.slice(1).every((row) => JSON.stringify(row.counts) === JSON.stringify(rows[1]?.counts)) : undefined })
 }
 
+const sayErrors = () => say({ step: 'errors', errors: errors.map((e) => String(e).slice(0, 300)) })
+const finish = async () => {
+  await closeRouted(context)
+  await browser.close()
+  process.exit(0)
+}
+
 const data = await puzzle()
 await answerTagManager(p)
 await p.route(/\/api\/puzzle\//, (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(data) }))
@@ -264,9 +273,7 @@ if (mode === 'open') {
     const { busy, longest } = await loaded()
     say({ step: 'open, traced', busy, longest })
   }
-  await closeRouted(context)
-  await browser.close()
-  process.exit(0)
+  await finish()
 }
 if (await p.evaluate(() => Framework.app.puzzle.cells.filter((c) => c.pencilmarks?.length || c.candidates?.length).length) === 0) throw new Error('the saved progress is not on the board')
 
@@ -294,9 +301,7 @@ if (mode === 'pictures') {
     await readyForPicture(p)
     await p.screenshot({ path: `${name}-zoomed.png`, animations: 'disabled' })
   }
-  await closeRouted(context)
-  await browser.close()
-  process.exit(0)
+  await finish()
 }
 const held = await p.evaluate(() => {
   const count = (selector) => document.querySelectorAll(selector).length
@@ -381,10 +386,8 @@ if (fog) {
 } else {
   if (process.env.ONLY !== 'zoom') await edits('')
   if (process.env.ONLY === 'digit') {
-    say({ step: 'errors', errors })
-    await closeRouted(context)
-    await browser.close()
-    process.exit(0)
+    sayErrors()
+    await finish()
   }
   await openPenTool(p)
   const spots = await points()
@@ -465,6 +468,5 @@ if (fog) {
   await atRest()
   await step('idle, 10 s', () => rest(10000), { times: 1 })
 }
-say({ step: 'errors', errors: errors.map((e) => String(e).slice(0, 300)) })
-await closeRouted(context)
-await browser.close()
+sayErrors()
+await finish()

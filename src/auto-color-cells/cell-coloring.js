@@ -17,21 +17,23 @@ import { outsideGroups, restoredColoring, strippedGivens } from './undo-history.
 /** @param {App} app */
 const allCells = (app) => [].concat(app.puzzle.cells).flat(Infinity)
 
-// SudokuPad undoes everything between groupstart and groupend in one step. It checks for conflicts after each action inside and after groupend, and each check writes the class of every
-// conflicting mark on the board, so only the last one is let through (#2151).
+// The apps whose conflict checks are held back now. SudokuPad checks after each action inside an undo step and at its end, and each check writes the class of every conflicting mark on the
+// board, so only the last one is let through (#2151).
+const checksHeld = new WeakSet()
+
+// SudokuPad undoes everything between groupstart and groupend in one step.
 /**
  * @template T
- * @param {Session} session
  * @param {App} app
  * @param {() => T} fn
  */
-function inOneUndoStep (session, app, fn) {
+function inOneUndoStep (app, fn) {
   app.act({ type: 'groupstart' })
-  session.holdsConflictChecks = true
+  checksHeld.add(app)
   try {
     return fn()
   } finally {
-    session.holdsConflictChecks = false
+    checksHeld.delete(app)
     app.act({ type: 'groupend' })
   }
 }
@@ -75,7 +77,7 @@ function recolor (session, app, makeOps) {
       runColorOps(app, second, makeOps(second.map(toPlanCell)))
     }
     if (app.puzzle.inGroup) run()
-    else inOneUndoStep(session, app, run)
+    else inOneUndoStep(app, run)
     return true
   }, () => false)
 }
@@ -360,7 +362,8 @@ export function installCellColoring (session, app) {
   const { coloring, modeHistory, loadGroups } = session
   coloring.run(() => {
     const restartUndo = trackRestartUndo(app, coloring.bind)
-    coloring.wrap(app, 'check', (stock, opts) => session.holdsConflictChecks && opts?.checkConflicts ? undefined : stock(opts))
+    // On a finished board none is held: SudokuPad's Check on Finish looks at the last digit's own check before it says the puzzle is solved.
+    coloring.wrap(app, 'check', (stock, opts) => checksHeld.has(app) && opts?.checkConflicts && !app.puzzle.isCompleted() ? undefined : stock(opts))
     // The replay length to cut the Restart's coloring back to at the next forced save, which `Puzzle.execUndo` makes in the same turn as its push; a later turn finds it cleared.
     /** @type {number | null} */
     let cutReplayAtSave = null
@@ -392,7 +395,7 @@ export function installCellColoring (session, app) {
         recolor(session, app, (plans) => planCellColors(plans, loadGroups(), changed))
         return result
       }
-      return app.puzzle.inGroup ? enter() : inOneUndoStep(session, app, enter)
+      return app.puzzle.inGroup ? enter() : inOneUndoStep(app, enter)
     }
     coloring.wrap(app, 'act', function (stock, action) {
       if (action?.type === 'undo' || action?.type === 'redo') {
