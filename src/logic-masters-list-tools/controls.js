@@ -132,8 +132,8 @@ function addSlot (menu) {
       }
       if (!menuBusy(menu)) fillMenu(menu)
       else slot.replaceWith(addSlot(menu))
-      // The field or button that had the focus is gone. Later than the key press: Enter on a button that has the focus by then would click it.
-      setTimeout(() => menuItems(menu)[0]?.focus(), 0)
+      // The field or button that had the focus is gone. The menu itself takes it, not a list: a second Enter or Space would pick that list.
+      menu.focus()
     }
     save.addEventListener('click', submit)
     name.addEventListener('keydown', (event) => { if (event.key === 'Enter') submit() })
@@ -188,7 +188,7 @@ function fillMenu (menu) {
 /** @param {HTMLElement} menu */
 const menuItems = (menu) => /** @type {HTMLButtonElement[]} */ ([...menu.querySelectorAll('button:not(:disabled)')])
 
-// Up and Down only, as the menu is one column; in the name field they stay the field's.
+// Up and Down only, as the menu is one column; in the name field they stay the field's. From the menu itself, Down goes to the first item and Up to the last.
 /**
  * @param {KeyboardEvent} event
  * @param {HTMLElement} menu
@@ -196,10 +196,18 @@ const menuItems = (menu) => /** @type {HTMLButtonElement[]} */ ([...menu.querySe
 function moveFocus (event, menu) {
   const step = /** @type {Record<string, number>} */ ({ ArrowDown: 1, ArrowUp: -1 })[event.key]
   const items = menuItems(menu)
+  const onMenu = event.target === menu
   const at = items.indexOf(/** @type {HTMLButtonElement} */ (event.target))
-  if (!step || at < 0) return
+  if (!step || !items.length || (at < 0 && !onMenu)) return
   event.preventDefault() // the page would scroll
-  items[wrapIndex(at, step, items.length)].focus()
+  const next = onMenu ? (step > 0 ? 0 : items.length - 1) : wrapIndex(at, step, items.length)
+  items[next].focus()
+}
+
+// Enter held on the button that opened the menu, or on Done, goes on repeating on the item that then has the focus.
+/** @param {KeyboardEvent} event */
+function ignoreHeldEnter (event) {
+  if (event.key === 'Enter' && event.repeat) event.preventDefault()
 }
 
 // A native modal: Tab stays inside and the page behind is inert. On close the focus goes back to the Lists button: the Manage item that opened it is hidden by then.
@@ -361,6 +369,7 @@ export function addCornerMenu () {
   corner.style.cssText = `position: fixed; right: ${CORNER_MARGIN_PX}px; bottom: ${CORNER_MARGIN_PX}px; z-index: 2147483647; display: flex; flex-direction: column; align-items: flex-end; gap: ${CORNER_GAP_PX}px;`
   const menu = element('div', { id: 'lm-list-tools-menu', className: 'lm-lt-box' })
   menu.style.cssText = 'width: 230px; max-height: calc(100vh - 110px);'
+  menu.tabIndex = -1
 
   const main = makeButton(mainLabel(), 'lm-list-tools-button')
   main.style.borderRadius = '5px 0 0 5px'
@@ -398,6 +407,7 @@ export function addCornerMenu () {
     if (event.storageArea === localStorage && (event.key === null || event.key === DEFAULT_KEY || event.key === RANDOMS_KEY)) relabelMain()
   })
   menu.addEventListener('keydown', (event) => moveFocus(event, menu))
+  menu.addEventListener('keydown', ignoreHeldEnter)
   menu.addEventListener('lm-close', () => show(false))
   // Both on the way down, so a page handler that stops the event does not keep the menu open.
   document.addEventListener('keydown', (event) => {

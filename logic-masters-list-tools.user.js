@@ -450,7 +450,7 @@ var __exports = (() => {
         }
         if (!menuBusy(menu)) fillMenu(menu);
         else slot.replaceWith(addSlot(menu));
-        setTimeout(() => menuItems(menu)[0]?.focus(), 0);
+        menu.focus();
       };
       save.addEventListener("click", submit);
       name.addEventListener("keydown", (event) => {
@@ -505,13 +505,18 @@ var __exports = (() => {
       { ArrowDown: 1, ArrowUp: -1 }[event.key]
     );
     const items = menuItems(menu);
+    const onMenu = event.target === menu;
     const at = items.indexOf(
       /** @type {HTMLButtonElement} */
       event.target
     );
-    if (!step || at < 0) return;
+    if (!step || !items.length || at < 0 && !onMenu) return;
     event.preventDefault();
-    items[wrapIndex(at, step, items.length)].focus();
+    const next = onMenu ? step > 0 ? 0 : items.length - 1 : wrapIndex(at, step, items.length);
+    items[next].focus();
+  }
+  function ignoreHeldEnter(event) {
+    if (event.key === "Enter" && event.repeat) event.preventDefault();
   }
   function openManageDialog() {
     const opener = (
@@ -679,6 +684,7 @@ var __exports = (() => {
     corner.style.cssText = `position: fixed; right: ${CORNER_MARGIN_PX}px; bottom: ${CORNER_MARGIN_PX}px; z-index: 2147483647; display: flex; flex-direction: column; align-items: flex-end; gap: ${CORNER_GAP_PX}px;`;
     const menu = element("div", { id: "lm-list-tools-menu", className: "lm-lt-box" });
     menu.style.cssText = "width: 230px; max-height: calc(100vh - 110px);";
+    menu.tabIndex = -1;
     const main = makeButton(mainLabel(), "lm-list-tools-button");
     main.style.borderRadius = "5px 0 0 5px";
     main.addEventListener("click", () => {
@@ -709,6 +715,7 @@ var __exports = (() => {
       if (event.storageArea === localStorage && (event.key === null || event.key === DEFAULT_KEY || event.key === RANDOMS_KEY)) relabelMain();
     });
     menu.addEventListener("keydown", (event) => moveFocus(event, menu));
+    menu.addEventListener("keydown", ignoreHeldEnter);
     menu.addEventListener("lm-close", () => show(false));
     document.addEventListener("keydown", (event) => {
       if (event.key !== "Escape") return;
