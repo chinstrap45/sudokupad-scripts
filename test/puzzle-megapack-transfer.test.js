@@ -4,9 +4,10 @@ const { test } = require('node:test')
 const assert = require('node:assert/strict')
 
 const { PARTS } = require('../src/puzzle-megapack/sites.js')
-const { allSwitchState, partsAfterPaste, SWITCHES_KEY } = require('../src/puzzle-megapack/switches.js')
+const { allSwitchState, partsAfterChanges, SWITCHES_KEY } = require('../src/puzzle-megapack/switches.js')
 const { SCRIPTS, SWITCHES_COPY_KEY, copiedText, copyPasteOf, undoAll, megapackReaders, pasteMessage, readSwitches, scriptsIn, upgradedCopy, writeSettings } = require('../src/puzzle-megapack/transfer.js')
 const { pastedSettings, wireActs } = require('../lib/settings-dialog.js')
+const { EARLIER_LOOK, LOOK_KEY, readSettings, upgradeSaved } = require('../src/adjustable-grid-labels/saved.js')
 const { CHOSEN_KEY } = require('../src/puzzle-megapack/first-run.js')
 
 const IDS = PARTS.map(({ id }) => id)
@@ -32,9 +33,9 @@ test('"All scripts" is on when every script is, off when none is, and mixed in b
   assert.deepEqual(allSwitchState(11, 12), { checked: false, indeterminate: true })
 })
 
-test('pasted switches decide the parts they name, and a part the paste does not name stays as it was', () => {
-  assert.deepEqual(partsAfterPaste({ a: true, b: true }, ['a', 'b', 'c'], { a: false, c: true }), ['b', 'c'])
-  assert.deepEqual(partsAfterPaste(null, ['a', 'b'], { b: true }), ['b'])
+test('switches that were set decide the parts they name, and a part they do not name stays as it was', () => {
+  assert.deepEqual(partsAfterChanges({ a: true, b: true }, ['a', 'b', 'c'], { a: false, c: true }), ['b', 'c'])
+  assert.deepEqual(partsAfterChanges(null, ['a', 'b'], { b: true }), ['b'])
 })
 
 test('no two scripts read the same key, so one text can hold them all', () => {
@@ -118,6 +119,23 @@ test('a script the text does not hold is left as it was', () => {
   assert.equal(store.getData('UiTweaks_digitSize'), 140)
 })
 
+test('grid label settings pasted into a browser that never ran the labels keep their look at the next load', () => {
+  const desktop = memoryStore({ [LOOK_KEY]: { v: 0, data: true }, AdjustableGridLabels_fontSize: { v: 0, data: 90 } })
+  const laptop = memoryStore()
+  writeSettings(laptop, pastedFrom(copiedText(desktop, IDS, null)).values)
+  upgradeSaved(laptop)
+  assert.deepEqual(readSettings(laptop), readSettings(desktop))
+  assert.equal(readSettings(laptop).size, 90)
+})
+
+test('a paste of one label setting leaves an install from before the quiet look its earlier look', () => {
+  const store = memoryStore({ AdjustableGridLabels_fontSize: { v: 0, data: 90 } })
+  writeSettings(store, pastedFrom(JSON.stringify({ AdjustableGridLabels_letters: true })).values)
+  upgradeSaved(store)
+  const { size, letters, bold, band } = readSettings(store)
+  assert.deepEqual({ size, letters, bold, band }, { size: 90, letters: true, bold: EARLIER_LOOK.bold, band: EARLIER_LOOK.band })
+})
+
 test('text that is not Megapack settings changes nothing and says so', () => {
   assert.deepEqual(pastedFrom('{"hello":1}'), { values: {}, skipped: 0 })
   assert.equal(pasteMessage({}, 0), 'Nothing to paste: the text is not Megapack settings.')
@@ -194,6 +212,18 @@ test('a paste that fails after Auto Color Cells\' profiles went in puts back the
   await pressPaste(JSON.stringify({ ColorByDigit_profiles: profiles, UiTweaks_digitSize: 120 }), { gm, page, shown: [] })
   assert.equal(page.getData('ColorByDigit_ticks'), null)
   assert.equal(page.getData('ColorByDigit_profiles'), null)
+})
+
+test('a paste that fails after the grid labels went in leaves nothing of them, and puts back the side keys of an older install', async () => {
+  const oldSide = { v: 0, data: true }
+  for (const start of [{}, { AdjustableGridLabels_top: oldSide }]) {
+    const page = memoryStore(start)
+    const setData = page.setData
+    page.setData = (key, value) => { if (key === 'UiTweaks_digitSize') throw new Error('refused'); return setData(key, value) }
+    const status = await pressPaste(JSON.stringify({ AdjustableGridLabels_letters: true, UiTweaks_digitSize: 120 }), { gm: new Map(), page, shown: [] })
+    assert.match(status.textContent, /refused/)
+    assert.deepEqual(Object.fromEntries(page.held), start)
+  }
 })
 
 test('every undo runs when one fails, and the first failure is the one thrown', () => {

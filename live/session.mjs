@@ -95,6 +95,17 @@ const codeOf = (script) => withGmStorage(typeof script === 'string' ? scriptSour
 export const GM_PREFIX = '__gm__:'
 // No userscript manager runs here, so a script that is granted Tampermonkey's storage gets the four calls ahead of it, on the page's
 // localStorage under GM_PREFIX, and a script that is granted the menu gets its call, which records the items. `npm run test:tampermonkey` runs it on the real ones.
+/** @param {string} prefix @param {string} declare what stands before each name */
+const gmCalls = (prefix, declare) => `
+  ${declare}GM_getValue = (key, fallback) => { const held = window.localStorage.getItem('${prefix}' + key); return held === null ? fallback : JSON.parse(held) };
+  ${declare}GM_setValue = (key, value) => window.localStorage.setItem('${prefix}' + key, JSON.stringify(value));
+  ${declare}GM_listValues = () => Object.keys(window.localStorage).filter((key) => key.startsWith('${prefix}')).map((key) => key.slice(${prefix.length}));
+  ${declare}GM_deleteValue = (key) => window.localStorage.removeItem('${prefix}' + key);`
+
+// The same for a script whose storage is its own beside another's on the page, as in a real manager.
+/** @param {string} code @param {string} prefix */
+export const withOwnGmStorage = (code, prefix) => `;{${gmCalls(prefix, 'const ')}\n${code}\n}`
+
 /** @param {string} code */
 export const withGmStorage = (code) => {
   if (!/^\/\/ @grant\s+GM_/m.test(code)) return code
@@ -103,11 +114,7 @@ export const withGmStorage = (code) => {
   window.__gmMenu = {}
   window.GM_registerMenuCommand = (name, handler) => { window.__gmMenu[name] = handler }`
   const grantsMenu = /^\/\/ @grant\s+GM_registerMenuCommand\s*$/m.test(code)
-  return `;{
-  window.GM_getValue = (key, fallback) => { const held = window.localStorage.getItem('${GM_PREFIX}' + key); return held === null ? fallback : JSON.parse(held) }
-  window.GM_setValue = (key, value) => window.localStorage.setItem('${GM_PREFIX}' + key, JSON.stringify(value))
-  window.GM_listValues = () => Object.keys(window.localStorage).filter((key) => key.startsWith('${GM_PREFIX}')).map((key) => key.slice(${GM_PREFIX.length}))
-  window.GM_deleteValue = (key) => window.localStorage.removeItem('${GM_PREFIX}' + key)${grantsMenu ? menu : ''}
+  return `;{${gmCalls(GM_PREFIX, 'window.')}${grantsMenu ? menu : ''}
 }
 ${code}`
 }
