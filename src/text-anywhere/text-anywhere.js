@@ -5,7 +5,7 @@ import { ACTIVE_CLASS, LAYER_ID, PANEL_STYLE_ID, SCRIPT_ID, SCRIPT_NAME, SETTING
 import { runPage } from './runtime.js'
 
 // GM_info is absent without Tampermonkey, so the script cannot read @version; keep this equal to it.
-const VERSION = '0.46.238'
+const VERSION = '0.46.239'
 
 // A path's first part is a root of `guard.probe`: `Framework`, or `app`, which is what `Framework.getApp` resolves to. Not declared, because a startup check cannot tell them from
 // "not there yet": `Framework.app.puzzle.puzzleId` and `currentPuzzle` (a puzzle not loaded has neither), and `Framework.app.tool`, a name and not a kind the guard checks.

@@ -538,3 +538,47 @@ taken straight after it on the same machine. The scripts are those of `94d9339e`
 - **The two openings with all scripts differ** (12.6 and 6.7 s). Cause not looked for, so read it as "about 10 s".
 - **The last two columns have one round**, so only their large differences count.
 - **Not timed:** the half solved board, and a real puzzle with these scripts.
+
+## Released and new scripts on the made-up board, and a page that froze by itself (2026-12-27, #2258, #2262)
+
+Question: did anything get slower on a large board since the promotion of 2026-12-26, and does the page freeze by itself? Verdict: no step and no opening is slower. The page could freeze for 20 to 77 s about a minute after opening, in the released scripts too, while Puzzle History
+drew its picture of the board. #2258 draws it another way. That is confirmed for the restore dialog, which draws the same way, and not yet for the list's picture, because the freeze did not come up again in either version.
+
+The made-up board: 5,103 cells, 3,402 marked, 2,552 digits. Chrome 159 on Windows, by `docs/agents/large-puzzle-timing.md`.
+
+**The steps**, `dev` at `b7572754`, 17:21 to 17:56 UTC, two rounds. A penpa-edit test run used about 4 of the 32 cores meanwhile.
+
+| Step | No scripts | Only Large Puzzle Tools | All | All but Large Puzzle Tools |
+| --- | --- | --- | --- | --- |
+| opening, s | 323.3 / 321.8 | 2.1 / 2.0 | 10.2 / 46.8 | 376.4 / 388.5 |
+| select, whole board, ms | 30 / 28 | 27 / 30 | 187 / 194 | 349 / 359 |
+| drag, whole board, ms | 7 / 5 | 4 / 6 | 140 / 150 | 295 / 305 |
+| mark, whole board, ms | 85 / 84 | 21 / 24 | 163 / 172 | 375 / 431 |
+| digit, whole board, ms | 90 / 91 | 25 / 29 | 175 / 189 | 382 / 423 |
+| undo, whole board, ms | 69 / 68 | 30 / 34 | 175 / 186 | 379 / 406 |
+| select, zoomed in, ms | 32 / 29 | 25 / 31 | 195 / 199 | 352 / 366 |
+| drag, zoomed in, ms | 16 / 13 | 10 / 12 | 148 / 146 | 303 / 323 |
+| mark, zoomed in, ms | 112 / 88 | 18 / 21 | 261 / 274 | 393 / 490 |
+| digit, zoomed in, ms | 115 / 89 | 26 / 27 | 289 / 344 | 386 / 451 |
+| undo, zoomed in, ms | 76 / 69 | 32 / 40 | 177 / 203 | 380 / 438 |
+| zoom in, a notch, ms | 7 / 7 | 7 / 8 | 25 / 27 | 30 / 35 |
+| pan, ms | 5 / 5 | 4 / 4 | 6 / 6 | 9 / 8 |
+| zoom out, a notch, ms | 8 / 9 | 8 / 7 | 40 / 26 | 32 / 34 |
+
+**The opening of 46.8 s** is Chrome's own main process describing the page to Windows' accessibility interface (`HandleAXEvents` in a Chrome trace, the page idle meanwhile). The released scripts have it too: #2263.
+
+**The freeze.** `URL.createObjectURL` waits for that same process, so a picture made from a blob stops the page for as long as it is busy. Restore dialog, visible Chrome: 20 to 78 s in seven of seven openings with a blob; with a data address (`lib/board-picture.js`) no pause over about 1.2 s in six of six.
+Headless shows none of it.
+
+**Released against new, by turns** (`--compare`, opening only, all scripts; the new ones are `dev` at `6a29aaa2` with #2258 at `3ce07ca4`), 19:37 to 20:08 UTC, six openings each:
+
+| | Released | New |
+| --- | --- | --- |
+| opening, until the player can play, s | 9.6 / 10.0 / 10.7 / 9.6 / 8.9 / 10.3 | 10.5 / 10.2 / 10.6 / 10.3 / 9.1 / 10.4 |
+| longest freeze, in the opening, s | 2.6 / 2.1 / 2.3 / 2.0 / 2.1 / 2.3 | 2.4 / 2.1 / 2.1 / 2.1 / 2.0 / 2.1 |
+| freeze a minute after opening, s | 0.6 in each | 0.6 to 0.7 in each |
+
+- **Both runs exit 1**, for the opening freeze of 2.0 to 2.6 s, over the 2 s limit in both versions, so it is not new. The functions named are mostly SudokuPad's own (`P.serialize`, `P.toJSON`).
+- **"Until Start could be pressed" read 8.0 to 9.5 s in three of the six new openings** and 3.2 to 3.9 in the released ones. The time until the player can play, the freezes and the page's idle time (4.6 to 6.4 s) agree in both.
+  Likely the tool's reading and not the page's: it asks through Chrome's main process, busy in those seconds, and gets its answer before or after them. Not proven.
+- **With only Large Puzzle Tools**, two openings each: 3.5 / 3.8 released, 3.6 / 3.9 new; longest freeze 1.4 to 1.7 s in both.

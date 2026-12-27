@@ -1,5 +1,29 @@
 [
   {
+    "heading": "2026-12-27",
+    "scripts": [
+      {
+        "script": "Auto Color Cells",
+        "changes": [
+          "Digits go in faster on big boards with many conflicts."
+        ]
+      },
+      {
+        "script": "Large Puzzle Tools",
+        "changes": [
+          "The small map stops at the edge of the board."
+        ]
+      },
+      {
+        "script": "Logic Masters List Tools",
+        "new": true,
+        "changes": [
+          "Open a random unsolved puzzle, and manage your lists from a menu."
+        ]
+      }
+    ]
+  },
+  {
     "heading": "2026-12-26",
     "scripts": [
       {
@@ -82,13 +106,6 @@
         "new": true,
         "changes": [
           "A list of the puzzles you've played, with pictures and search. It can bring back lost progress and save everything to a file."
-        ]
-      },
-      {
-        "script": "Logic Masters List Tools",
-        "new": true,
-        "changes": [
-          "Open a random unsolved puzzle, and manage your lists from a menu."
         ]
       },
       {
