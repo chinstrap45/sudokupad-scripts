@@ -1894,18 +1894,19 @@ ${stack}`;
   function drawnToBeSeen(element, topmost) {
     const written = (at, name) => (
       /** @type {SVGElement} */
-      at.style.getPropertyValue(name) || at.getAttribute(name) || ""
+      at.style.getPropertyValue(name) || at.getAttribute(name)
     );
-    const isZero = (at, name) => Number.parseFloat(written(at, name)) === 0;
+    const isZero = (at, name) => Number.parseFloat(written(at, name) ?? "") === 0;
     for (let at = (
       /** @type {Element | null} */
       element
     ); at; at = at === topmost ? null : at.parentElement) {
-      if (written(at, "display") === "none" || ["hidden", "collapse"].includes(written(at, "visibility")) || isZero(at, "opacity")) return false;
+      if (written(at, "display") === "none" || written(at, "visibility") === "hidden" || isZero(at, "opacity")) return false;
     }
     if (!PAINTED_TAGS.includes(element.tagName)) return true;
-    const shows = (paint) => written(element, paint) !== "none" && !isTransparent(written(element, paint)) && !isZero(element, paint + "-opacity");
-    return shows("fill") || shows("stroke") && !isZero(element, "stroke-width");
+    const drawn = (name) => written(element, name) || window.getComputedStyle(element).getPropertyValue(name);
+    const shows = (paint) => drawn(paint) !== "none" && !isTransparent(drawn(paint)) && !isZero(element, paint + "-opacity");
+    return shows("fill") || shows("stroke") && Number.parseFloat(drawn("stroke-width")) !== 0;
   }
   function membersOf(root, hidden = "") {
     return (

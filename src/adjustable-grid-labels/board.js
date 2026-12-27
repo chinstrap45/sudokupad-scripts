@@ -27,22 +27,23 @@ export function labelGroup (svg) {
   return /** @type {SVGGraphicsElement} */ (group)
 }
 
-// Whether the puzzle drew a shape to be seen, by what is written on it and on the groups around it, up to `topmost`. The page's style sheet is not read: SudokuPad's Hide Colours hides
-// colored cells through it, and they come back with no redraw of the labels (#2170). A shape with nothing written, or a value that cannot be read, counts as seen.
+// Whether the puzzle drew a shape to be seen. A color or a stroke's width is the one written on the shape, else its computed one, which also carries a group's. Opacity, `display` and `visibility` count only as
+// written on the shape or the groups around it, up to `topmost`: SudokuPad's Hide Colours makes colored cells transparent through the page's style sheet, and they come back with no redraw of the labels (#2170).
 const PAINTED_TAGS = ['rect', 'circle', 'ellipse', 'path', 'polygon', 'polyline', 'line', 'text']
 /**
  * @param {Element} element
  * @param {Element} topmost
  */
 function drawnToBeSeen (element, topmost) {
-  const written = (/** @type {Element} */ at, /** @type {string} */ name) => /** @type {SVGElement} */ (at).style.getPropertyValue(name) || at.getAttribute(name) || ''
-  const isZero = (/** @type {Element} */ at, /** @type {string} */ name) => Number.parseFloat(written(at, name)) === 0
+  const written = (/** @type {Element} */ at, /** @type {string} */ name) => /** @type {SVGElement} */ (at).style.getPropertyValue(name) || at.getAttribute(name)
+  const isZero = (/** @type {Element} */ at, /** @type {string} */ name) => Number.parseFloat(written(at, name) ?? '') === 0
   for (let at = /** @type {Element | null} */ (element); at; at = at === topmost ? null : at.parentElement) {
-    if (written(at, 'display') === 'none' || ['hidden', 'collapse'].includes(written(at, 'visibility')) || isZero(at, 'opacity')) return false
+    if (written(at, 'display') === 'none' || written(at, 'visibility') === 'hidden' || isZero(at, 'opacity')) return false
   }
   if (!PAINTED_TAGS.includes(element.tagName)) return true
-  const shows = (/** @type {string} */ paint) => written(element, paint) !== 'none' && !isTransparent(written(element, paint)) && !isZero(element, paint + '-opacity')
-  return shows('fill') || (shows('stroke') && !isZero(element, 'stroke-width'))
+  const drawn = (/** @type {string} */ name) => written(element, name) || window.getComputedStyle(element).getPropertyValue(name)
+  const shows = (/** @type {string} */ paint) => drawn(paint) !== 'none' && !isTransparent(drawn(paint)) && !isZero(element, paint + '-opacity')
+  return shows('fill') || (shows('stroke') && Number.parseFloat(drawn('stroke-width')) !== 0)
 }
 
 // The shapes inside `root`: not a container, not a tspan, and nothing in a definition, which is never drawn where it is. `hidden` lists what else a member may not be inside.

@@ -49,7 +49,7 @@ In the dialog, a line of small text under Frame under Dark Page (there only whil
 - **Outside the puzzle's art**: a side's labels (its band included) sit outside everything SudokuPad draws on that side: on the side of
   a pair that is drawn further past, just outside the drawing, with the band between the two and no gap. The script reads the bounding box of each of SudokuPad's layers in the board SVG (`#underlay`,
   `#overlay`, the arrows, cages and the rest, never the solver's own marks (pen strokes, highlights, errors, pencil marks, candidates, values), UI Tweaks' digit halo layer (copies of the puzzle's texts), its own label group or SudokuPad's hidden `#labels-rowcol`) at every redraw,
-  and each side's whole line moves out together. Opposite sides take the same distance, the larger of the two: left and right the
+  and each side's whole line moves out together. In a layer that reaches past the grid it reads each shape, and leaves out one the puzzle drew to show nothing (docs/research/adjustable-grid-labels/transparent-shapes.md). Opposite sides take the same distance, the larger of the two: left and right the
   further of the drawing's reach past the grid on the left and on the right, top and bottom likewise, whichever sides are switched
   on (Chris, 2026-12-03). A pair where neither side is drawn past keeps its place, and so does a puzzle with nothing drawn outside
   the grid. There is no limit on how far a side moves.
