@@ -15,17 +15,26 @@ const NOTCH = 100
 const REST_MS = 60
 const CTRL = 2
 
-// Empty cells with nothing over them, spread over the board; run in the page.
-function emptyCells (count) {
+// Empty cells with nothing over them, spread over the board; run in the page. What lies over a cell is asked only of the cells tried: asking it of all 5,000 froze the page for 2.4 s.
+/** @param {number} count */
+export function emptyCells (count) {
   const board = document.querySelector('#board').getBoundingClientRect()
   const covered = (x, y) => document.elementFromPoint(x, y)?.closest('.dialog, .controls, #controls, button, #large-puzzle-tools-minimap') !== null
   const margin = 60
   const points = Framework.app.puzzle.cells.filter((cell) => cell.elem && !cell.given && cell.value === undefined).map((cell) => {
     const { x, y, width, height } = cell.elem.getBoundingClientRect()
     return { x: x + width / 2, y: y + height / 2, size: width }
-  }).filter(({ x, y }) => x > Math.max(margin, board.x) && x < Math.min(window.innerWidth - margin, board.right) && y > margin && y < window.innerHeight - margin && !covered(x, y))
+  }).filter(({ x, y }) => x > Math.max(margin, board.x) && x < Math.min(window.innerWidth - margin, board.right) && y > margin && y < window.innerHeight - margin)
+  const tried = new Set()
+  const found = []
   // Steps of the golden ratio: neighbours in the list are far apart on the board.
-  return [...new Set(Array.from({ length: Math.min(count, points.length) }, (_, i) => points[Math.floor((i * 0.618034 % 1) * points.length)]))]
+  for (let i = 0; i < 2 * points.length && found.length < count; i++) {
+    const point = points[Math.floor((i * 0.618034 % 1) * points.length)]
+    if (tried.has(point)) continue
+    tried.add(point)
+    if (!covered(point.x, point.y)) found.push(point)
+  }
+  return found
 }
 
 /** @param {Tab} tab @param {string} type the event the page gets @param {() => Promise<unknown>} act */
@@ -84,36 +93,43 @@ async function entryWaits (tab, points, digit) {
   return waits
 }
 
-/** @param {Tab} tab @param {'whole' | 'zoomed'} view @param {{ w: number, h: number }} size @param {Record<string, number[]>} waits filled in step by step, so a failure keeps the steps before it */
-async function timeEdits (tab, view, size, waits) {
+/** @typedef {(name: string, time: () => Promise<number[]>) => Promise<void>} Step times one step and keeps its waits */
+
+/** @param {Tab} tab @param {'whole' | 'zoomed'} view @param {{ w: number, h: number }} size @param {Step} step */
+async function timeEdits (tab, view, size, step) {
   const points = await tab.run(emptyCells, 2 * ENTRIES)
   if (points.length < 2 * ENTRIES) throw new Error(`only ${points.length} empty cells in sight, ${view}`)
   await changeTool(tab, 'normal')
-  waits[`${view} select`] = await waitsOf(tab, 'mousedown', SELECTS, (i) => tab.click(points[i].x, points[i].y))
-  waits[`${view} drag`] = await dragWaits(tab, points[3], size)
+  await step(`${view} select`, () => waitsOf(tab, 'mousedown', SELECTS, (i) => tab.click(points[i].x, points[i].y)))
+  await step(`${view} drag`, () => dragWaits(tab, points[3], size))
   await changeTool(tab, 'centre')
-  waits[`${view} mark`] = await changing(tab, `${view} mark`, ENTRIES, () => entryWaits(tab, points.slice(0, ENTRIES), '8'))
+  await step(`${view} mark`, () => changing(tab, `${view} mark`, ENTRIES, () => entryWaits(tab, points.slice(0, ENTRIES), '8')))
   await changeTool(tab, 'normal')
-  waits[`${view} digit`] = await changing(tab, `${view} digit`, ENTRIES, () => entryWaits(tab, points.slice(ENTRIES), '7'))
+  await step(`${view} digit`, () => changing(tab, `${view} digit`, ENTRIES, () => entryWaits(tab, points.slice(ENTRIES), '7')))
   // An undo may take back a selection, so not each one changes a cell.
-  waits[`${view} undo`] = await changing(tab, `${view} undo`, 1, () => waitsOf(tab, 'keydown', ENTRIES, () => tab.key('z', 'KeyZ', 90, CTRL)))
+  await step(`${view} undo`, () => changing(tab, `${view} undo`, 1, () => waitsOf(tab, 'keydown', ENTRIES, () => tab.key('z', 'KeyZ', 90, CTRL))))
 }
 
-// On an open puzzle: every step with the whole board in the window, then zoomed in.
-/** @param {Tab} tab @param {Record<string, number[]>} waits */
-export async function timeSteps (tab, waits) {
+// On an open puzzle: every step with the whole board in the window, then zoomed in. `waits` is filled in step by step, so a failure keeps the steps before it.
+/** @param {Tab} tab @param {Record<string, number[]>} waits @param {(name: string) => void} onStep told each step as it starts */
+export async function timeSteps (tab, waits, onStep) {
+  /** @type {Step} */
+  const step = async (name, time) => {
+    onStep(name)
+    waits[name] = await time()
+  }
   const size = await tab.run(() => ({ w: window.innerWidth, h: window.innerHeight }))
   const x = Math.round(size.w * 0.4)
   const y = Math.round(size.h * 0.5)
   const zoom = (/** @type {number} */ deltaY) => waitsOf(tab, 'wheel', NOTCHES, () => tab.mouse('mouseWheel', x, y, { deltaX: 0, deltaY }))
-  await timeEdits(tab, 'whole', size, waits)
+  await timeEdits(tab, 'whole', size, step)
   await tab.mouse('mouseMoved', x, y)
-  waits['zoom in'] = await zoom(-NOTCH)
+  await step('zoom in', () => zoom(-NOTCH))
   await tab.press(x, y, 'right')
   try {
-    waits.pan = await waitsOf(tab, 'mousemove', PANS, (i) => tab.mouse('mouseMoved', x + (i % 2 ? 1 : -1) * (i + 1) * 12, y + (i + 1) * 8, { button: 'right', buttons: 2 }))
+    await step('pan', () => waitsOf(tab, 'mousemove', PANS, (i) => tab.mouse('mouseMoved', x + (i % 2 ? 1 : -1) * (i + 1) * 12, y + (i + 1) * 8, { button: 'right', buttons: 2 })))
   } finally { await tab.release(x, y, 'right') }
-  await timeEdits(tab, 'zoomed', size, waits)
+  await timeEdits(tab, 'zoomed', size, step)
   await tab.mouse('mouseMoved', x, y)
-  waits['zoom out'] = await zoom(NOTCH)
+  await step('zoom out', () => zoom(NOTCH))
 }

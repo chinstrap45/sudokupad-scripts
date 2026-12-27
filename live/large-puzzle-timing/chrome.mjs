@@ -13,6 +13,10 @@ export const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 const FLAGS = ['--remote-debugging-port=0', '--no-first-run', '--no-default-browser-check', '--hide-crash-restore-bubble', '--disable-sync',
   '--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding', '--disable-background-timer-throttling', '--disable-features=CalculateNativeWinOcclusion',
   '--window-position=0,0', '--window-size=2048,1112']
+// The function of the page that hands over a freeze.
+export const FREEZE_BINDING = '__froze'
+// How often the page's functions are sampled, in microseconds: fine enough for a freeze of 2 s, and light over the minutes a set takes.
+const SAMPLE_US = 5000
 // What a script logs when it turns a feature off (lib/sudokupad.js). Such a script does less, so its times are not its own.
 const SKIP_LINE = / skipped because SudokuPad (?:has no|changed)/
 
@@ -108,8 +112,11 @@ async function openTab ({ send: sendTo, on }) {
   const send = (method, params) => sendTo(method, params, sessionId)
   /** @type {string[]} */
   const errors = []
+  /** @type {import('./limits.mjs').Watched['freezes']} */
+  const freezes = []
   const offs = [on((message) => {
     if (message.sessionId !== sessionId) return
+    if (message.method === 'Runtime.bindingCalled' && message.params.name === FREEZE_BINDING) freezes.push(JSON.parse(message.params.payload))
     if (message.method === 'Runtime.consoleAPICalled') {
       const said = message.params.args.map(({ value, description }) => String(value ?? description)).join(' ').split('\n')[0]
       if (SKIP_LINE.test(said)) errors.push(said)
@@ -120,6 +127,7 @@ async function openTab ({ send: sendTo, on }) {
     errors.push(String(exception?.description ?? exception?.className ?? text).split('\n')[0])
   })]
   for (const domain of ['Page', 'Runtime']) await send(`${domain}.enable`)
+  await send('Runtime.addBinding', { name: FREEZE_BINDING })
   await send('Page.bringToFront')
 
   // Runs `fn` in the page with `arg`, both sent as text: it can use nothing of the module it is written in.
@@ -136,6 +144,22 @@ async function openTab ({ send: sendTo, on }) {
   return {
     run,
     errors,
+    freezes,
+    async startProfile () {
+      await send('Profiler.enable')
+      await send('Profiler.setSamplingInterval', { interval: SAMPLE_US })
+      await send('Profiler.start')
+    },
+    /** @returns {Promise<import('./limits.mjs').Profile>} */
+    stopProfile: async () => (await send('Profiler.stop')).profile,
+    // Opens another tab over this one for the time of `use`.
+    async hidden (/** @type {() => Promise<void>} */ use) {
+      const over = await sendTo('Target.createTarget', { url: 'about:blank' })
+      try { await use() } finally {
+        await sendTo('Target.closeTarget', { targetId: over.targetId })
+        await send('Page.bringToFront')
+      }
+    },
     mouse,
     press,
     release,

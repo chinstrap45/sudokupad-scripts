@@ -32,16 +32,27 @@ export async function playStage ({ stage, marks }) {
   return { store: Object.fromEntries(Object.entries(window.localStorage)), marked: window.__marked() }
 }
 
-// At the start of a page: a fresh store on the tab's first load, what the steps read, and the moment the saved progress is on the board (`window.__restored`).
-/** @param {{ store: Record<string, string>, marked: number }} saved */
-export function preparePage ({ store, marked }) {
+// At the start of a page: a fresh store on the tab's first load, what the steps read, the moment the saved progress is on the board (`window.__restored`), and a beat that
+// hands each stretch in which the main thread did not answer to the page's function named `freezeBinding`.
+/** @param {{ store: Record<string, string>, marked: number, freezeBinding: string }} options */
+export function preparePage ({ store, marked, freezeBinding }) {
   if (window.top !== window || window.location.hostname !== 'sudokupad.app') return
   if (!window.sessionStorage.__planted) {
     window.sessionStorage.__planted = '1'
     window.localStorage.clear()
     for (const [key, value] of Object.entries(store)) window.localStorage.setItem(key, value)
   }
+  // Under this a page still feels quick, and it is what a browser calls a long task.
+  const BEAT_MS = 50
+  let due = Date.now() + BEAT_MS
+  window.__beat = () => {
+    const now = Date.now()
+    if (now - due > BEAT_MS) window[freezeBinding](JSON.stringify({ at: due, ms: now - due }))
+    due = now + BEAT_MS
+  }
+  setInterval(window.__beat, BEAT_MS)
   const twoFrames = (then) => window.requestAnimationFrame(() => window.requestAnimationFrame(then))
+  window.__twoFrames = () => new Promise((resolve) => twoFrames(() => resolve(true)))
   window.__marked = () => typeof Framework === 'undefined' ? 0 : (Framework.app?.puzzle?.cells ?? []).filter((cell) => cell.pencilmarks?.length || cell.candidates?.length).length
   // Resolves to the milliseconds from the next event of `type` to two frames later.
   window.__next = (type) => new Promise((resolve, reject) => {
