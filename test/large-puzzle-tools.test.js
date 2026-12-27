@@ -17,7 +17,7 @@ const { wrapChecks } = require('../src/large-puzzle-tools/quick-checks.js')
 const FILE = 'large-puzzle-tools.user.js'
 const tick = () => new Promise((resolve) => setTimeout(resolve, 20))
 
-// A SudokuPad that keeps its data and settings in plain objects and has the Large Puzzle feature's three methods, each counting its calls.
+// A SudokuPad that keeps its data and settings in plain objects and has the Large Puzzle feature's methods; its moves and transforms are counted.
 function sudokupad ({ data = {}, settings = {}, refuseSetting = false } = {}) {
   const calls = { setSetting: [], saved: 0, moves: 0, transforms: 0, added: [], checks: 0 }
   const feature = { zoomLevel: 1, panPos: [0, 0], handleMousemove () { calls.moves++ }, handleZoomInOut () {}, updateTransform () { calls.transforms++ }, rawUpdateTransform () {} }
