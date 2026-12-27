@@ -1,7 +1,7 @@
 // Copy and Paste of the Megapack's dialog (#2131): one line of text with the switches and every setting the scripts' own Copy buttons carry, to move a Megapack to another browser.
 // The text is the scripts' own copies side by side, since each script's keys start with its own name, plus `megapack_switches`; each value goes through that script's reader.
 import { isPlainObject } from '../../lib/basics.js'
-import { pasteReport, snapshotStore } from '../../lib/settings-dialog.js'
+import { pasteReport, snapshotStore, undoAll } from '../../lib/settings-dialog.js'
 import { saveRow } from '../../lib/settings-table.js'
 import { saveEnveloped } from '../../lib/store.js'
 import { LOOK_KEY, OLD_SIDE_KEYS, SETTING_ROWS as GRID_LABEL_ROWS, READERS as GRID_LABEL_READERS, upgradeSaved, upgradedSides, copiedSettings as copiedGridLabels } from '../adjustable-grid-labels/saved.js'
@@ -14,6 +14,7 @@ import { COLORS_KEY as PEN_COLORS_KEY, READERS as PEN_READERS, copiedSettings as
 import { SETTING_ROWS as PEN_ROWS } from '../pen-tool-extras/settings.js'
 import { COLORS_KEY as NOTE_COLORS_KEY, withNewKeys } from '../text-anywhere/keys.js'
 import { LOOKS as NOTE_LOOKS, READERS as NOTE_READERS, copiedSettings as copiedNotes, saveLook } from '../text-anywhere/saved-looks.js'
+import { COLOR_PAGES_KEY, PALETTE_KEY, leftOutNote, savedPalette, withCopiedPages } from '../ui-tweaks/color-pages.js'
 import { OPTION_ROWS as TWEAK_ROWS, READERS as TWEAK_READERS, copiedSettings as copiedTweaks } from '../ui-tweaks/options.js'
 import { saveChoice, snapshotChoice } from './choice.js'
 import { partsOn, savedSwitches } from './switches.js'
@@ -31,6 +32,17 @@ function savedProfilesKeepingMode (store, state) {
   if (!savedMode(store.getData(MODE_KEY))) store.setData(MODE_KEY, mode)
 }
 
+// Undefined on a SudokuPad with no color tool and no saved palette: the pages are then left out, and the message says so, as in UI Tweaks' own Paste.
+/** @param {Store} store */
+const paletteOf = (store) => savedPalette(store.getData(PALETTE_KEY)) ?? Framework.app?.tools?.colour?.palette
+/** @param {Store} store @param {Record<string, string>[]} pages */
+function addColorPages (store, pages) {
+  const palette = paletteOf(store)
+  if (!palette) return
+  const next = withCopiedPages(palette, pages)
+  if (next !== palette) store.setData(PALETTE_KEY, next)
+}
+
 /**
  * Each script that keeps settings in SudokuPad's page: the id of its part, what its own Copy reads (`copied`) and Paste checks (`readers`, `upgrade`), and how a checked value is saved.
  * `before` runs ahead of a paste that holds any of the script's settings, on the settings saved here.
@@ -46,7 +58,7 @@ export const SCRIPTS = [
   { id: 'large-puzzle-tools', readers: LARGE_PUZZLE_READERS, copied: copiedLargePuzzle, rows: LARGE_PUZZLE_ROWS },
   { id: 'pen-tool-extras', readers: PEN_READERS, copied: copiedPen, rows: PEN_ROWS, raw: { [PEN_COLORS_KEY]: (store, colors) => store.setData(PEN_COLORS_KEY, colors) } },
   { id: 'text-anywhere', readers: NOTE_READERS, upgrade: withNewKeys, copied: copiedNotes, rows: NOTE_LOOKS, save: saveLook, raw: { [NOTE_COLORS_KEY]: (store, colors) => store.setData(NOTE_COLORS_KEY, colors) } },
-  { id: 'ui-tweaks', readers: TWEAK_READERS, copied: copiedTweaks, rows: TWEAK_ROWS }
+  { id: 'ui-tweaks', readers: TWEAK_READERS, copied: copiedTweaks, rows: TWEAK_ROWS, raw: { [COLOR_PAGES_KEY]: addColorPages }, alsoWrites: [PALETTE_KEY] }
 ]
 
 /** @param {any} data @param {string[]} ids @returns {Record<string, boolean> | undefined} the switches of known parts, or undefined when the text names none */
@@ -103,21 +115,6 @@ export function pasteMessage (values, skipped, from) {
   return `Pasted ${set}${skip ? `; ${skip}` : ''}. Reload the page for them to take effect.`
 }
 
-// Every undo runs even when one throws, and the first throw goes on.
-/** @param {(() => void)[]} undos */
-export const undoAll = (undos) => () => {
-  /** @type {unknown[]} */
-  const failures = []
-  for (const undo of undos) {
-    try {
-      undo()
-    } catch (error) {
-      failures.push(error)
-    }
-  }
-  if (failures.length > 0) throw failures[0]
-}
-
 /**
  * What the dialog's Copy and Paste use. `show` puts the pasted switches in the dialog's boxes, so a Save afterwards does not undo the paste.
  * @param {{ ids: string[], pageStore: Store, feature: Feature }} context `pageStore` is SudokuPad's saved data
@@ -132,7 +129,7 @@ export function copyPasteOf ({ ids, pageStore, feature }, show) {
     copiedMessage: `Settings copied. ${NOT_CARRIED_NOTE}`,
     readers,
     upgrade: upgradedCopy,
-    report: pasteMessage,
+    report: (values, skipped, from) => pasteMessage(values, skipped, from) + (Object.hasOwn(values, COLOR_PAGES_KEY) ? leftOutNote(paletteOf(pageStore), values[COLOR_PAGES_KEY]) : ''),
     // The pasted settings are in two places, so a snapshot of both puts both back.
     snapshot: () => undoAll([snapshotStore(pageStore, keys), snapshotChoice()]),
     apply: (values) => {

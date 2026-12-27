@@ -6,13 +6,13 @@ import { clickCell, pickTool } from '../board.mjs'
 import { closeRouted } from '../cache.mjs'
 import { captureConsoleErrors, newPage, openPage, PICTURE_CONTEXT, START, startPuzzle } from '../page.mjs'
 import { answerTagManager, CLASSIC_SOLUTION, dialogWith, puzzleData, puzzleIdFor } from '../puzzles.mjs'
-import { PUZZLE_HISTORY_DIALOG, SCRIPTS, seedAutoColorCellsOn } from '../scripts.mjs'
+import { PUZZLE_HISTORY_DIALOG, SCRIPTS, seedAutoColorCellsOn, UI_TWEAKS_DIALOG } from '../scripts.mjs'
 import { addPage, GM_PREFIX, installAtIdle, MEGAPACK, openFresh, openWith, publishedSource, reloadWith, scriptSource, useBrowser, withGmStorage, withOwnGmStorage } from '../session.mjs'
 import { HOMEPAGE_URL } from '../../lib/settings-dialog.js'
 import { IDLE_ATTRIBUTE, NOTE_KEY, PARTS_ATTRIBUTE, RUNNING_ATTRIBUTE } from '../../lib/separate-copy.js'
 import { LOCAL_DATA_KEY as DARK_PAGE_COLOR_KEY } from '../../src/dark-page/page-color.js'
 import { OLD_COPIES_KEY } from '../../src/puzzle-megapack/copies.js'
-import { openScriptDialog, openSettings, dialogButton, paste, actButton, STATUS } from '../settings.mjs'
+import { closeDialogWith, openScriptDialog, openSettings, dialogButton, paste, actButton, STATUS } from '../settings.mjs'
 import { PARTS } from '../../src/puzzle-megapack/sites.js'
 import { NUMBERS_ID as LABELS_NUMBERS_ID } from '../../src/adjustable-grid-labels/names.js'
 import { headerVersion } from '../../userscript-header.js'
@@ -368,6 +368,25 @@ describe('the Puzzle Megapack on SudokuPad', () => {
       // The copy of one script pastes here too, and a value its script refuses is skipped and counted.
       assert.equal(await paste(p, '{"DarkPage_color":"nope","UiTweaks_digitSize":130}'), 'Pasted the settings of 1 script; skipped 1 value that did not check out. Reload the page for them to take effect.')
       assert.equal(await p.evaluate(() => Framework.getData('UiTweaks_digitSize')), 130)
+    }))
+
+    it('Copy and Paste carry UI Tweaks\' added color pages, into a browser where SudokuPad has saved no palette (#2232)', () => withPage(['ui-tweaks'], async (p) => {
+      const pages = () => p.evaluate(() => Framework.app.tools.colour.palette.pages)
+      await openScriptDialog(p, 'UI Tweaks', UI_TWEAKS_DIALOG)
+      await p.locator(`${UI_TWEAKS_DIALOG} [data-color-page="add"]`).click()
+      await closeDialogWith(p, 'Save', UI_TWEAKS_DIALOG)
+      const before = await p.evaluate(() => Framework.getData('ToolColor_palette'))
+      assert.equal(before.pages.length, 4)
+      await openScriptDialog(p, MEGAPACK_NAME, DIALOG)
+      const text = await readCopy(p)
+      await p.evaluate(() => Framework.removeData('ToolColor_palette'))
+      await reloadWith(p, [MEGAPACK])
+      assert.equal((await pages()).length, 3)
+      await openScriptDialog(p, MEGAPACK_NAME, DIALOG)
+      await paste(p, text)
+      assert.deepEqual(await p.evaluate(() => Framework.getData('ToolColor_palette')), before)
+      await reloadWith(p, [MEGAPACK])
+      assert.deepEqual(await pages(), before.pages)
     }))
 
     it('pasted switches are no change of this dialog\'s, so a Save after another tab\'s leaves the other tab\'s', () => withPage([], async (p) => {
