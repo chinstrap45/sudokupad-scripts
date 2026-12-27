@@ -6344,6 +6344,7 @@ ${stack}`;
   var BORDER_PX = 1;
   var CLEAR_PX = 4;
   var EDGE_SLACK = 0.1;
+  var SCAN_CELL_PX = 8;
   var FAR_CELLS = 50;
   var gridFrame = ({ rows, cols, cell }) => ({ x: 0, y: 0, width: cols * cell, height: rows * cell });
   function reachPastGrid(bounds, { rows, cols, cell }) {
@@ -6354,7 +6355,7 @@ ${stack}`;
   var scanMargins = (reach) => reach.map((cells) => Math.max(MARGIN_CELLS, cells + 1));
   function snapToGrid(frame, grid) {
     const own = gridFrame(grid);
-    const snap = (value, edge) => Math.abs(value - edge) <= EDGE_SLACK * grid.cell ? edge : value;
+    const snap = (value, edge) => Math.abs(value - edge) <= grid.cell / SCAN_CELL_PX ? edge : value;
     const [left, top] = [snap(frame.x, own.x), snap(frame.y, own.y)];
     const [right, bottom] = [snap(frame.x + frame.width, own.width), snap(frame.y + frame.height, own.height)];
     return { x: left, y: top, width: right - left, height: bottom - top };
@@ -6664,7 +6665,6 @@ ${stack}`;
   var MINIMAP_STYLE_ID = `${MINIMAP_ID}-style`;
   var REDRAW_WAIT_MS = 500;
   var SVG_REQUEST_PX = 96;
-  var SCAN_CELL_PX = 8;
   var MAP_Z_INDEX = 20;
   var KEPT_EVENTS = ["pointermove", "pointerup", "mousedown", "touchstart", "touchend", "click", "dblclick", "contextmenu", "wheel"];
   var CSS = `

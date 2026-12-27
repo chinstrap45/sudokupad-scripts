@@ -1037,8 +1037,10 @@ describe('a drawing far outside the grid', { concurrency: false }, () => {
         })
         const room = await roomArea(p)
         assert.ok(await settle(async () => {
-          const { right, top } = await drawn()
-          return Math.abs(right - room.right) <= TOLERANCE_PX && Math.abs(top - room.top) <= TOLERANCE_PX
+          const [{ right, top }, grid] = [await drawn(), await gridRect(p)]
+          // A board no taller than the room is centred in it.
+          const spare = Math.max(0, room.bottom - room.top - (grid.bottom - top)) / 2
+          return Math.abs(right - room.right) <= TOLERANCE_PX && Math.abs(top - room.top - spare) <= TOLERANCE_PX
         }, true), `the drawings end at the room's edges ${JSON.stringify(room)}, got ${JSON.stringify(await drawn())}`)
       } finally {
         await context.close()
@@ -1068,18 +1070,53 @@ describe('a drawing far outside the grid', { concurrency: false }, () => {
     const shapes = { none: [], unseen: [square(4, 24, '#00000000')], seen: [square(4, 13, '#ff0000')], both: [square(4, 13, '#ff0000'), square(4, 24, '#00000000')] }
     /** @type {Record<string, number[]>} */
     const sizes = {}
+    /** @type {Record<string, string>} */
+    const pictures = {}
     for (const [name, overlays] of Object.entries(shapes)) {
       const { context, p } = await openPuzzle(puzzleData({ id: `minimap-unseen-${name}`, givens: CLASSIC_GIVENS, overlays }))
       try {
         await pictureDrawn(p)
         const { width, height } = await rectOf(p, MAP)
         sizes[name] = [width, height]
+        pictures[name] = await picture(p)
       } finally {
         await context.close()
       }
     }
     assert.deepEqual(sizes.unseen, sizes.none)
     assert.deepEqual(sizes.both, sizes.seen)
+    assert.equal(pictures.unseen === pictures.none, true, 'no strip at its edges either')
+    assert.equal(pictures.both === pictures.seen, true, 'the picture beside one that shows')
     assert.ok(sizes.seen[0] / sizes.seen[1] > 1.4, `14 cells by 9: ${sizes.seen}`)
+  })
+
+  // SudokuPad's fog covers cells only: it leaves a drawing outside the grid in view, so the map shows it too. The mask planted here hides one, as a fog that reached that far would.
+  it('on a fog puzzle is on the map as it is on the board, and one the fog\'s mask hides leaves the map, its size and its edges as with none', async () => {
+    const maps = /** @type {Record<string, { size: number[], picture: string, red: number }>} */ ({})
+    for (const [name, overlays, hidden] of /** @type {[string, any[], boolean][]} */ ([['none', [], false], ['shown', [square(4, 14, '#ff0000')], false], ['hidden', [square(4, 14, '#ff0000')], true]])) {
+      const { context, p } = await openWith(browser(), [], { contextOptions: { viewport: SCALED_DOWN }, seed: plant(DEFAULTS) })
+      try {
+        await openPuzzleStarted(p, { ...fogged(`minimap-fog-far-${name}`, 5, '15'), overlays })
+        await p.waitForFunction(() => document.querySelector('#fog-mask-fog'))
+        if (hidden) {
+          await p.evaluate(() => {
+            const cover = document.createElementNS('http://www.w3.org/2000/svg', 'rect')
+            for (const [key, value] of Object.entries({ x: 576, y: 0, width: 2000, height: 576, fill: '#000' })) cover.setAttribute(key, String(value))
+            document.querySelector('#fog-mask-fog').append(cover)
+          })
+        }
+        await addScripts(p, [SCRIPT_FILE])
+        await turnOnLargePuzzle(p)
+        await zoomIn(p)
+        await pictureDrawn(p)
+        const { width, height } = await rectOf(p, MAP)
+        maps[name] = { size: [width, height], picture: await picture(p), red: await inked(p, RED) }
+      } finally {
+        await context.close()
+      }
+    }
+    assert.ok(maps.shown.red > 0, 'the one in view is on the map')
+    assert.deepEqual(maps.hidden.size, maps.none.size, 'the size')
+    assert.equal(maps.hidden.picture === maps.none.picture, true, 'the picture')
   })
 })

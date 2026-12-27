@@ -463,7 +463,9 @@ test('cells outside the playable range are neither checked for conflicts nor com
   assert.equal(quick.completed(puzzle), true, 'a wrong digit in the first row is not compared')
 })
 
-test('snapToGrid puts a side within a tenth of a cell of the grid on the grid, and leaves one further out', () => {
+test('snapToGrid puts a side within an eighth of a cell of the grid, one pixel of the scan, on the grid, and leaves one further out', () => {
+  assert.deepEqual(snapToGrid({ x: -8, y: -8, width: 592, height: 592 }, GRID), gridFrame(GRID), 'the outline\'s stroke fills one pixel')
+  assert.deepEqual(snapToGrid({ x: -16, y: 0, width: 608, height: 576 }, GRID), { x: -16, y: 0, width: 608, height: 576 })
   assert.deepEqual(snapToGrid({ x: -3, y: -3, width: 582, height: 582 }, GRID), gridFrame(GRID))
   assert.deepEqual(snapToGrid({ x: -64, y: -3, width: 646, height: 582 }, GRID), { x: -64, y: 0, width: 640, height: 576 })
 })
