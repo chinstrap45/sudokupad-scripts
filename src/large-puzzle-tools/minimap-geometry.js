@@ -80,6 +80,17 @@ export function mapSize (frame, long, room) {
   return { width: Math.max(1, Math.floor(frame.width * fit)), height: Math.max(1, Math.floor(frame.height * fit)) }
 }
 
+// The least px a cell has on the map for the lines between cells to show. Such a line lies over one or two pixels, by where it falls, so with less room the lines
+// cover half the map or more: a grey wash with stripes in it, and no cells to see.
+const MIN_LINED_CELL_PX = 4
+
+/**
+ * @param {Frame} frame
+ * @param {{ width: number, height: number }} size
+ * @param {number} cell
+ */
+export const cellLinesShow = (frame, size, cell) => size.width / frame.width * cell >= MIN_LINED_CELL_PX
+
 // Where the map's own corner `corner` puts it: the style properties of a fixed box, `top` below the top bar.
 /**
  * @param {string} corner
