@@ -81,7 +81,7 @@ const topOffset = (p, { middle = false } = {}) => p.evaluate((middle) => {
   return { offset: at.offset, onPane: at.offsetNode === rules, inPane: rules.contains(at.offsetNode) }
 }, middle)
 
-// Firefox holds a computed font size in steps of 1/64 px, so 17.6 reads 17.59375 there: a size within that step of a whole px from one of SudokuPad's three is that size.
+// Firefox rounds a computed font size to 10 significant bits, so 17.6 reads 17.59375 there: a size within 1/64 px of a whole px from one of SudokuPad's three is that size.
 const asExpected = (/** @type {number} */ px) => {
   for (const base of [SUDOKUPAD_FONT_PX, MIN_FONT_PX, MAX_FONT_PX]) {
     const steps = Math.round(px - base)
