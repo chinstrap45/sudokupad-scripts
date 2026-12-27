@@ -14,10 +14,6 @@ const VERSION = '0.8.123'
 // A plain string constant on its own line, which guardId matches.
 const SCRIPT_ID = 'adjustable-grid-labels'
 
-// What a feature's failure undoes lives in the page code (page.js), which fills this before the script starts.
-/** @type {Record<string, () => void>} */
-const pageSkips = {}
-
 /** @type {Record<string, FeatureDeclaration>} */
 const FEATURES = {
   saved: { label: 'saved settings', needs: { 'Framework.getData': 'function' } },
@@ -28,8 +24,7 @@ const FEATURES = {
       'Framework.app.svgRenderer.constructor.CellSize': 'number',
       'app.puzzle.getMinMaxRC': 'function',
       'app.puzzle.on': 'function'
-    },
-    onSkip: () => { pageSkips.removeLabels?.(); pageSkips.stopSelection?.() }
+    }
   },
   settings: settingsFeature({ saves: true }),
   // The menu's numbering rows and their resets, pick mode and the saved picks and ranges: a failure in any of them costs them only, and the labels go on from SudokuPad's rule and every row and column.
@@ -42,8 +37,7 @@ const FEATURES = {
       'Framework.app.svgRenderer.getElem': 'function',
       'Framework.app.svgRenderer.constructor.CellSize': 'number',
       'app.puzzle.on': 'function'
-    },
-    onSkip: () => pageSkips.endPick?.()
+    }
   },
   // The bottom-row button and its menu: a failure in either costs the button only, and the labels go on.
   button: {
@@ -54,10 +48,7 @@ const FEATURES = {
       'Framework.removeData': 'function',
       'app.refreshControls': 'function'
     },
-    onSkip: () => {
-      pageSkips.closeButtonMenu?.()
-      document.querySelector(BUTTON)?.remove()
-    }
+    onSkip: () => document.querySelector(BUTTON)?.remove()
   },
   // The band behind the selected cells' row and column labels: a failure in it costs the highlight and the corner name only, and the labels go on.
   highlight: {
@@ -70,8 +61,7 @@ const FEATURES = {
       'app.puzzle.selectedCells': 'array',
       'app.on': 'function',
       'app.off': 'function'
-    },
-    onSkip: () => pageSkips.stopSelection?.()
+    }
   }
 }
 
@@ -81,4 +71,4 @@ const SETTING_KEYS = tableKeys(SETTING_ROWS)
 // The script's exports: the built file's module.exports holds the same names.
 export { FRAMED_CLASS, drawnBoxes, highlightFill, shownHighlight, upgradeSaved, EARLIER_LOOK, LOOK_KEY, VERSION, GROUP_ID, R1C1_ROW_ATTR, R1C1_COL_ATTR, r1c1OfRange, sideLabels, labelPlacements, fitDecision, bandRects, bandRuns, frameHole, FRAME_ID, selectionBands, cellsName, cornerBox, cornerName, OPTION_NAMES, penSpot, cellMiddle, cellsTouching, sidesOn, migrateSides, upgradedSides, pairedReach, FEATURES, DEFAULT_SETTINGS, SIZE_RANGE, readSettings, saveSettings, buildCss, renderMenu, numberingOf, iconHtml, ICON_INK_ON_DARK, copiedSettings, READERS, r1c1For, savedPick, cellAtPoint, rangeOfCells, loadPick, savePick, forgetPick, savedLabelledRange, labelledRangeIn, loadLabelledRange, saveLabelledRange, forgetLabelledRange, PICK_PREFIX, PICK_INDEX_KEY, RANGE_PREFIX, RANGE_INDEX_KEY, ROW_BUTTON_RULES, SETTING_KEYS }
 
-launch(SCRIPT_ID, () => onSudokuPad(() => runPage(scriptGuard, { version: VERSION, skips: pageSkips })))
+launch(SCRIPT_ID, () => onSudokuPad(() => runPage(scriptGuard, { version: VERSION })))

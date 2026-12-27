@@ -284,31 +284,23 @@ ${stack}`;
       record.missing ? `  SudokuPad has no ${record.missing}` : withStack(record.name ? `${record.name}: ${record.message}` : record.message, record.stack).split("\n").map((line) => `  ${line}`).join("\n")
     ].join("\n")).join("\n\n");
   }
-  function reportUrl({ name, version, sudokupad, off }) {
-    const shownVersion = sudokupad || "unknown";
-    const labels = off.map((feature) => feature.label).join(", ");
-    const body = [
-      `Script: ${name} ${version}`,
-      `SudokuPad version: ${shownVersion}`,
-      "",
-      ...off.map(({ label, why }) => `- ${label}: ${typeof why === "string" ? `SudokuPad has no ${why}` : withStack(String(why), why && why.stack).slice(0, REPORT_STACK_LIMIT)}`)
-    ].join("\n");
-    return `${REPORT_URL}?${new URLSearchParams({ title: `${name}: ${labels} off on SudokuPad ${shownVersion}`, body })}`;
-  }
-  function megapackReportUrl(megapack, { sudokupad, parts }) {
+  function reportAddress(owner, parts, sudokupad, alone) {
     const shownVersion = sudokupad || "unknown";
     const labelsOf = (off) => off.map((feature) => feature.label).join(", ");
     const body = [
-      `Script: ${megapack.name} ${megapack.version}`,
+      `Script: ${owner.name} ${owner.version}`,
       `SudokuPad version: ${shownVersion}`,
       "",
       ...parts.flatMap(({ name, version, off }) => [
-        `Part: ${name} ${version}`,
+        ...alone ? [] : [`Part: ${name} ${version}`],
         ...off.map(({ label, why }) => `- ${label}: ${typeof why === "string" ? `SudokuPad has no ${why}` : withStack(String(why), why && why.stack).slice(0, REPORT_STACK_LIMIT)}`)
       ])
     ].join("\n");
-    const title = `${megapack.name}: ${parts.map(({ name, off }) => `${name} ${labelsOf(off)}`).join("; ")} off on SudokuPad ${shownVersion}`;
+    const title = `${owner.name}: ${parts.map(({ name, off }) => alone ? labelsOf(off) : `${name} ${labelsOf(off)}`).join("; ")} off on SudokuPad ${shownVersion}`;
     return `${REPORT_URL}?${new URLSearchParams({ title, body })}`;
+  }
+  function reportUrl({ name, version, sudokupad, off }) {
+    return reportAddress({ name, version }, [{ name, version, off }], sudokupad, true);
   }
   var megapackParts = /* @__PURE__ */ new Map();
   var megapackBar = null;
@@ -317,22 +309,16 @@ ${stack}`;
     megapackBar = null;
     const parts = [...megapackParts.values()].filter(({ shown }) => shown.length > 0);
     if (parts.length === 0 || !doc.body) return;
-    const host = noticeHost(doc);
-    const bar = doc.createElement("div");
-    bar.setAttribute("data-script", megapack.script);
-    bar.style.cssText = NOTICE_BAR_CSS;
-    const text = doc.createElement("span");
-    text.textContent = `${megapack.name}: ${parts.map(({ name, shown }) => `${name} (${shown.map((reason) => reason.label).join(", ")})`).join(", ")} ${parts.length === 1 && parts[0].shown.length === 1 ? "is" : "are"} off because SudokuPad changed.`;
-    const update = noticeLink(doc, "Check for an update", installUrl(megapack.script));
-    const report = noticeLink(doc, "Report", megapackReportUrl(megapack, { sudokupad: parts[0].sudokupad, parts: parts.map(({ name, version, shown }) => ({ name, version, off: shown })) }));
-    const dismiss = dismissButton(doc);
-    dismiss.addEventListener("click", () => {
-      parts.forEach((part) => part.dismiss());
-      showMegapackBar(doc, megapack);
-    });
-    bar.append(text, update, report, dismiss);
-    host.append(bar);
-    megapackBar = bar;
+    megapackBar = drawBar(
+      doc,
+      megapack.script,
+      `${megapack.name}: ${parts.map(({ name, shown }) => `${name} (${shown.map((reason) => reason.label).join(", ")})`).join(", ")} ${parts.length === 1 && parts[0].shown.length === 1 ? "is" : "are"} off because SudokuPad changed.`,
+      () => {
+        parts.forEach((part) => part.dismiss());
+        showMegapackBar(doc, megapack);
+      },
+      reportAddress(megapack, parts.map(({ name, version, shown }) => ({ name, version, off: shown })), parts[0].sudokupad, false)
+    );
   }
   var NOTICE_HOST_CSS = "position: fixed; left: 50%; bottom: 8px; transform: translateX(-50%); z-index: 10000; display: flex; flex-direction: column; gap: 4px; align-items: center;";
   var NOTICE_BAR_CSS = `display: flex; align-items: center; gap: 8px; padding: 6px 8px 6px 14px; border-radius: 6px; background: ${SUDOKUPAD_PURPLE}; color: #fff; font: 14px/1.3 sans-serif; box-shadow: 0 2px 6px rgba(0, 0, 0, .3);`;
@@ -366,6 +352,19 @@ ${stack}`;
     link.textContent = text;
     link.style.cssText = NOTICE_LINK_CSS;
     return link;
+  }
+  function drawBar(doc, script, text, onDismiss, report) {
+    const host = noticeHost(doc);
+    const bar = doc.createElement("div");
+    bar.setAttribute("data-script", script);
+    bar.style.cssText = NOTICE_BAR_CSS;
+    const span = doc.createElement("span");
+    span.textContent = text;
+    const dismiss = dismissButton(doc);
+    dismiss.addEventListener("click", onDismiss);
+    bar.append(span, ...report === void 0 ? [] : [noticeLink(doc, "Check for an update", installUrl(script)), noticeLink(doc, "Report", report)], dismiss);
+    host.append(bar);
+    return bar;
   }
   var LATE_WAIT_MS = 5e3;
   var LATE_POLL_MS = 50;
@@ -405,6 +404,13 @@ ${stack}`;
         console.warn(`${script}: the error log cannot be saved, so ${label} and later features turned off are not recorded:`, error);
       }
     }
+    const dismissShown = (shown) => {
+      dismissedHere.push(...shown.map((reason) => (
+        /** @type {OffReason & { name: string }} */
+        reason.name
+      )));
+      if (savesDismissals()) useStore(() => page.store.setData(dismissKey, { version: page.sudokupad, features: dismissed() }));
+    };
     let bar = null;
     function showNotice() {
       if (bar) bar.remove();
@@ -413,56 +419,40 @@ ${stack}`;
       const shown = reasons.filter((reason) => !gone.includes(reason.name));
       const megapack = megapackInfo();
       if (megapack && megapack.script !== script) {
-        const dismissShown = () => {
-          dismissedHere.push(...shown.map((reason) => reason.name));
-          if (savesDismissals()) useStore(() => page.store.setData(dismissKey, { version: page.sudokupad, features: dismissed() }));
-          megapackParts.delete(script);
-        };
         if (shown.length === 0) megapackParts.delete(script);
-        else megapackParts.set(script, { name, version, shown, sudokupad: page.sudokupad, dismiss: dismissShown });
+        else {
+          megapackParts.set(script, {
+            name,
+            version,
+            shown,
+            sudokupad: page.sudokupad,
+            dismiss: () => {
+              dismissShown(shown);
+              megapackParts.delete(script);
+            }
+          });
+        }
         showMegapackBar(page.doc, megapack);
         return;
       }
       if (shown.length === 0 || !page.doc.body) return;
-      const { doc } = page;
-      const host = noticeHost(doc);
-      bar = doc.createElement("div");
-      bar.setAttribute("data-script", script);
-      bar.style.cssText = NOTICE_BAR_CSS;
-      const text = doc.createElement("span");
-      text.textContent = offSentence(name, shown.map((reason) => reason.label));
-      const update = noticeLink(doc, "Check for an update", installUrl(script));
-      const report = noticeLink(doc, "Report", reportUrl({ name, version, sudokupad: page.sudokupad, off: shown }));
-      const dismiss = dismissButton(doc);
-      dismiss.addEventListener("click", () => {
-        dismissedHere.push(...shown.map((reason) => reason.name));
-        if (savesDismissals()) useStore(() => page.store.setData(dismissKey, { version: page.sudokupad, features: dismissed() }));
+      bar = drawBar(page.doc, script, offSentence(name, shown.map((reason) => reason.label)), () => {
+        dismissShown(shown);
         showNotice();
-      });
-      bar.append(text, update, report, dismiss);
-      host.append(bar);
+      }, reportUrl({ name, version, sudokupad: page.sudokupad, off: shown }));
     }
     const told = /* @__PURE__ */ new Set();
     function tell(text) {
       if (told.has(text) || !page || !page.doc.body) return;
       told.add(text);
-      const { doc } = page;
-      const host = noticeHost(doc);
-      const message = doc.createElement("div");
-      message.setAttribute("data-script", script);
-      message.style.cssText = NOTICE_BAR_CSS;
-      const span = doc.createElement("span");
-      span.textContent = text;
-      const dismiss = dismissButton(doc);
-      dismiss.addEventListener("click", () => message.remove());
-      message.append(span, dismiss);
-      host.append(message);
+      const message = drawBar(page.doc, script, text, () => message.remove());
     }
     const offListeners = [];
     let dialogActions = 0;
     const storeFailures = /* @__PURE__ */ new WeakSet();
     function createFeature(featureName, declared) {
       const { label, onSkip } = declared;
+      const undos = onSkip ? [onSkip] : [];
       const feature = {
         label,
         off: false,
@@ -473,14 +463,20 @@ ${stack}`;
           recordFeatureOff(label, why);
           if (installed) {
             console.warn(`${script}: ${label} skipped because SudokuPad changed:`, why);
-            try {
-              if (onSkip) onSkip();
-            } catch (error) {
-              console.warn(`${script}: could not undo ${label}:`, error);
+            for (const undo of undos) {
+              try {
+                undo();
+              } catch (error) {
+                console.warn(`${script}: could not undo ${label}:`, error);
+              }
             }
           }
           if (page) showNotice();
           offListeners.forEach((listener) => listener());
+        },
+        // The page code hands over what a failure of this feature undoes, where it installs the thing to undo; they run after the declared `onSkip`.
+        onSkip(undo) {
+          undos.push(undo);
         },
         // For a `late` feature: runs `fn` once its internals are there, or turns the feature off after LATE_WAIT_MS. Polled, since SudokuPad announces no event when a feature file has loaded.
         async whenPresent(fn) {
@@ -2293,7 +2289,7 @@ ${stack}`;
   ].join("\n");
 
   // src/adjustable-grid-labels/page.js
-  function runPage(guard, { version: scriptVersion, skips }) {
+  function runPage(guard, { version: scriptVersion }) {
     const { saved, labels, settings: settingsEntry, pick, button, highlight } = guard.features;
     let darkNow = null;
     const isDark = () => darkNow ??= darkPage();
@@ -2956,14 +2952,19 @@ ${stack}`;
       labels.run(followDarkPage);
       if (labels.off) button.run(followDarkPage);
     };
-    Object.assign(skips, { removeLabels, stopSelection, endPick: () => endPick?.(), closeButtonMenu: () => buttonMenu.close() });
+    labels.onSkip(() => {
+      removeLabels();
+      stopSelection();
+    });
+    pick.onSkip(() => endPick?.());
+    button.onSkip(() => buttonMenu.close());
+    highlight.onSkip(stopSelection);
     guard.start(start);
   }
 
   // src/adjustable-grid-labels/adjustable-grid-labels.js
   var VERSION = "0.8.123";
   var SCRIPT_ID = "adjustable-grid-labels";
-  var pageSkips = {};
   var FEATURES = {
     saved: { label: "saved settings", needs: { "Framework.getData": "function" } },
     labels: {
@@ -2973,10 +2974,6 @@ ${stack}`;
         "Framework.app.svgRenderer.constructor.CellSize": "number",
         "app.puzzle.getMinMaxRC": "function",
         "app.puzzle.on": "function"
-      },
-      onSkip: () => {
-        pageSkips.removeLabels?.();
-        pageSkips.stopSelection?.();
       }
     },
     settings: settingsFeature({ saves: true }),
@@ -2990,8 +2987,7 @@ ${stack}`;
         "Framework.app.svgRenderer.getElem": "function",
         "Framework.app.svgRenderer.constructor.CellSize": "number",
         "app.puzzle.on": "function"
-      },
-      onSkip: () => pageSkips.endPick?.()
+      }
     },
     // The bottom-row button and its menu: a failure in either costs the button only, and the labels go on.
     button: {
@@ -3002,10 +2998,7 @@ ${stack}`;
         "Framework.removeData": "function",
         "app.refreshControls": "function"
       },
-      onSkip: () => {
-        pageSkips.closeButtonMenu?.();
-        document.querySelector(BUTTON)?.remove();
-      }
+      onSkip: () => document.querySelector(BUTTON)?.remove()
     },
     // The band behind the selected cells' row and column labels: a failure in it costs the highlight and the corner name only, and the labels go on.
     highlight: {
@@ -3018,13 +3011,12 @@ ${stack}`;
         "app.puzzle.selectedCells": "array",
         "app.on": "function",
         "app.off": "function"
-      },
-      onSkip: () => pageSkips.stopSelection?.()
+      }
     }
   };
   var scriptGuard = createGuard({ script: SCRIPT_ID, name: SCRIPT_NAME, version: VERSION, features: FEATURES });
   var SETTING_KEYS = tableKeys(SETTING_ROWS);
-  launch(SCRIPT_ID, () => onSudokuPad(() => runPage(scriptGuard, { version: VERSION, skips: pageSkips })));
+  launch(SCRIPT_ID, () => onSudokuPad(() => runPage(scriptGuard, { version: VERSION })));
   return __toCommonJS(adjustable_grid_labels_exports);
 })();
 

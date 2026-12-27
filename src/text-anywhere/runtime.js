@@ -29,9 +29,9 @@ import { createState, dropGesture, gestureOf, pressOf } from './state.js'
 
 /**
  * @param {Guard} guard
- * @param {{ version: string, skips?: Record<string, () => void> }} script
+ * @param {{ version: string }} script
  */
-export function runPage (guard, { version, skips = {} }) {
+export function runPage (guard, { version }) {
   const { saved: storage, notes: boardNotes, tool: textTool, settings: settingsUi, presets, undoMarks } = guard.features
   // The only reader and writer of saved data: with no getData, setData or removeData the defaults show and nothing is kept.
   const savedData = guard.storeFor(storage)
@@ -322,7 +322,9 @@ export function runPage (guard, { version, skips = {} }) {
       if (app.puzzle.currentPuzzle) parts.noteList.showSavedNotes()
     })
   }
-  skips.grayToolButton = parts.toolButton.grayToolButton
-  skips.hidePanel = parts.panel.hidePanel
+  textTool.onSkip(() => {
+    parts.toolButton.grayToolButton()
+    parts.panel.hidePanel()
+  })
   guard.start(startOnApp)
 }
