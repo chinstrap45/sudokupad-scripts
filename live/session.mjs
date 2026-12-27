@@ -59,10 +59,11 @@ export { browserFrom, IS_FIREFOX }
 /** @type {(reason: string, browser?: string) => { skip: string | false }} */
 export const chromiumOnly = (reason, browser = BROWSER) => ({ skip: browser === 'firefox' && `Chromium only: ${reason}` })
 
-// The prefs that give a page of Playwright's Firefox the clipboard, which `contextOptionsFor` of page.mjs asks no permission for.
-const FIREFOX_CLIPBOARD = { 'dom.events.asyncClipboard.readText': true, 'dom.events.testing.asyncClipboard': true }
+// The first two give a page of Playwright's Firefox the clipboard, which `contextOptionsFor` of page.mjs asks no permission for. The third keeps Ctrl+wheel
+// from zooming: the zoom holds for every later page of the browser, and Playwright then presses beside each point it aims at. The page still gets the wheel event.
+const FIREFOX_PREFS = { 'dom.events.asyncClipboard.readText': true, 'dom.events.testing.asyncClipboard': true, 'mousewheel.with_control.action': 0 }
 /** @type {<T extends import('playwright').LaunchOptions>(options?: T) => T | undefined} */
-const forLaunch = (options) => BROWSER === 'firefox' ? /** @type {any} */ ({ ...options, firefoxUserPrefs: { ...FIREFOX_CLIPBOARD, ...options?.firefoxUserPrefs } }) : options
+const forLaunch = (options) => BROWSER === 'firefox' ? /** @type {any} */ ({ ...options, firefoxUserPrefs: { ...FIREFOX_PREFS, ...options?.firefoxUserPrefs } }) : options
 
 // Call at the top of a test file. Returns a function that gives the browser, since it exists only once the tests start.
 /**

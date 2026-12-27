@@ -2,7 +2,7 @@
 /* global Framework */
 import { createRequire } from 'node:module'
 import assert from 'node:assert/strict'
-import { collectWarnings } from '../page.mjs'
+import { collectWarnings, toTenth } from '../page.mjs'
 import { puzzleData } from '../puzzles.mjs'
 import { openWith } from '../session.mjs'
 import { settle } from '../settle.mjs'
@@ -64,10 +64,6 @@ export async function withPlant (browser, code, skip, { seed } = {}) {
 
 /** @type {(p: Page) => Promise<string[]>} */
 export const savedKeys = (p) => p.evaluate((keys) => keys.filter((key) => Framework.getData(key) !== null), Object.values(SETTING_KEYS))
-
-// Firefox holds a computed px length in steps of 1/64 px, so 19.2px reads 19.1875px there.
-/** @type {(px: string) => string} */
-export const toTenth = (px) => `${Math.round(parseFloat(px) * 10) / 10}px`
 
 /** @type {(p: Page) => Promise<string>} */
 export const fontSize = async (p) => toTenth(await p.locator(GRID_LABELS).first().evaluate((text) => window.getComputedStyle(text).fontSize))
