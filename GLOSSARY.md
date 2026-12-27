@@ -266,7 +266,6 @@ Behavior: `docs/adjustable-grid-labels.md`.
 - **frame** — with Dark Page on and the **frame setting** at Dark (the default), the **board box** in Dark Page's page color round
   a light hole that is the grid out to where the bands start, the same distance out on opposite sides, holding the art drawn past
   it, so the dark area is one piece to the box's edge. With the frame setting at Light it goes round the **light area** instead.
-- **light area** — with a Light frame, the light hole and the light **bands** as one rect: all of the **board box** that is not Dark Page's page color.
 - **frame setting** — the dialog's Frame under Dark Page choice, Dark (the default) or Light.
 - **highlight color** — the dialog's setting for the fill of the **selection highlight**: unset keeps its soft tint, a chosen
   color fills it opaque.
@@ -278,6 +277,7 @@ Behavior: `docs/adjustable-grid-labels.md`.
 - **labelled range** — a puzzle's rectangle of labelled cells, picked from the **menu**'s Choose labelled cells… and forgotten
   by its own ↺ reset; rows and columns outside it get no **label** on any side.
 - **letters** — the dialog's Letters for the labels before 1 setting, which draws the labels before 1 as letters.
+- **light area** — with a Light frame, the light hole and the light **bands** as one rect: all of the **board box** that is not Dark Page's page color.
 - **look section** — the **menu**'s Number color and Size rows, between the 2 sides and 4 sides rows and the **numbering rows**.
 - **menu** — what the corner arrow of Adjustable Grid Labels' bottom-row button opens, as does a right click or a hold on the
   button: its 2 sides and 4 sides rows, the **look section**, the **numbering rows**, and Settings….
