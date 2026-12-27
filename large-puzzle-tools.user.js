@@ -1853,11 +1853,14 @@ ${stack}`;
     return { start, optionsChanged: refresh, remove };
   }
 
+  // lib/element.js
+  var SVG_NAMESPACE = "http://www.w3.org/2000/svg";
+
   // lib/one-layer.js
   function keepInOneLayer(group, { x, y, width, height }, reach = 0) {
     let rect = group.firstElementChild;
     if (rect?.tagName !== "rect") {
-      rect = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+      rect = document.createElementNS(SVG_NAMESPACE, "rect");
       rect.setAttribute("fill", "transparent");
       rect.setAttribute("stroke", "transparent");
       rect.setAttribute("stroke-width", String(2 * reach));

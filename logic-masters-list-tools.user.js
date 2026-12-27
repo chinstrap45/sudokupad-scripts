@@ -151,18 +151,19 @@ var __exports = (() => {
 
   // lib/element.js
   var SVG_NAMESPACE = "http://www.w3.org/2000/svg";
-  var SVG_TAGS = /* @__PURE__ */ new Set(["svg", "g", "defs", "path", "rect", "circle", "ellipse", "line", "polygon", "polyline", "text", "tspan", "use", "clipPath", "mask", "pattern", "linearGradient", "radialGradient", "stop", "filter"]);
+  var SVG_TAGS = /* @__PURE__ */ new Set(["svg", "g", "defs", "path", "rect", "circle", "ellipse", "line", "polygon", "polyline", "text", "tspan", "use", "clipPath", "mask", "pattern", "linearGradient", "radialGradient", "stop", "filter", "marker", "symbol", "image"]);
+  var isSvg = (tag) => SVG_TAGS.has(tag) || /^fe[A-Z]/.test(tag) || tag.startsWith("svg:");
   var ATTRIBUTE_NAME = /^(data-|aria-)|^role$/;
   function element(tag, properties = {}, ...children) {
-    const svg = SVG_TAGS.has(tag);
+    const svg = isSvg(tag);
     const made = (
       /** @type {any} */
-      svg ? document.createElementNS(SVG_NAMESPACE, tag) : document.createElement(tag)
+      svg ? document.createElementNS(SVG_NAMESPACE, tag.replace(/^svg:/, "")) : document.createElement(tag)
     );
     for (const [name, value] of Object.entries(properties)) {
       if (value === void 0) continue;
       if (name === "style" && typeof value === "object") Object.assign(made.style, value);
-      else if (svg || ATTRIBUTE_NAME.test(name)) made.setAttribute(name === "className" ? "class" : name, String(value));
+      else if (svg && name !== "textContent" || ATTRIBUTE_NAME.test(name)) made.setAttribute(name === "className" ? "class" : name, String(value));
       else made[name] = value;
     }
     made.append(...children);
