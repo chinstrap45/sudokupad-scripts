@@ -149,6 +149,26 @@ var __exports = (() => {
     else startUnlessMegapack(id, start);
   }
 
+  // lib/element.js
+  var SVG_NAMESPACE = "http://www.w3.org/2000/svg";
+  var SVG_TAGS = /* @__PURE__ */ new Set(["svg", "g", "defs", "path", "rect", "circle", "ellipse", "line", "polygon", "polyline", "text", "tspan", "use", "clipPath", "mask", "pattern", "linearGradient", "radialGradient", "stop", "filter"]);
+  var ATTRIBUTE_NAME = /^(data-|aria-)|^role$/;
+  function element(tag, properties = {}, ...children) {
+    const svg = SVG_TAGS.has(tag);
+    const made = (
+      /** @type {any} */
+      svg ? document.createElementNS(SVG_NAMESPACE, tag) : document.createElement(tag)
+    );
+    for (const [name, value] of Object.entries(properties)) {
+      if (value === void 0) continue;
+      if (name === "style" && typeof value === "object") Object.assign(made.style, value);
+      else if (svg || ATTRIBUTE_NAME.test(name)) made.setAttribute(name === "className" ? "class" : name, String(value));
+      else made[name] = value;
+    }
+    made.append(...children);
+    return made;
+  }
+
   // src/logic-masters-list-tools/site.js
   var PORTAL = "/Raetselportal/";
   var ORIGIN = "https://logic-masters.de";
@@ -352,11 +372,6 @@ var __exports = (() => {
   .lm-lt-button.lm-lt-primary { color: #fff; background: #3557b7; border-color: #3557b7; }
   .lm-lt-button.lm-lt-primary:hover:not(:disabled) { background: #2a4596; }
 `;
-  function element(tag, properties = {}, ...children) {
-    const made = Object.assign(document.createElement(tag), properties);
-    made.append(...children);
-    return made;
-  }
   function makeButton(label, id, extra = "") {
     const button = element("button", { type: "button", textContent: label, className: `lm-lt-button ${extra}`.trim() });
     if (id) button.id = id;

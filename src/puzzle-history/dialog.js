@@ -3,6 +3,7 @@ import {
   BARE_BUTTON, closeDialogKeepingGrid, dialogShellCss, DIALOG_RULE, hasSwitchPicture, OFF_NOTE_ATTRIBUTE, renderBottomRow, renderDialogTitle, TITLE_MUTED,
   wireDialog
 } from '../../lib/settings-dialog.js'
+import { element } from '../../lib/element.js'
 import { MIN_TARGET_PX, writeStyle } from '../../lib/basics.js'
 import { SUDOKUPAD_PURPLE } from '../../lib/sudokupad.js'
 import { allCopies, difficultyOf, entryOf, loadPuzzles, pictureOf, recordOf, removePuzzles, storageState, undoRemoval } from './backups.js'
@@ -84,41 +85,15 @@ const LIST_CSS = [
   `.dialog:has(#${BODY_ID}) .dialog-options .${PREFIX}help button { ${LINK_BUTTON} padding: 0 4px !important; text-decoration: underline !important; }`
 ].join('\n')
 
-// A title and a setter are the puzzle's own text, so they go in as text, never as HTML.
-/**
- * @template {keyof HTMLElementTagNameMap} T
- * @param {T} tag
- * @param {string} className without the prefix; '' for none
- * @param {string} text
- * @param {(Node | string)[]} children
- * @returns {HTMLElementTagNameMap[T]}
- */
-function element (tag, className, text, ...children) {
-  const node = document.createElement(tag)
-  if (className) node.className = PREFIX + className
-  if (text) node.textContent = text
-  node.append(...children)
-  return node
-}
-
 function binIcon () {
-  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
-  svg.setAttribute('viewBox', '0 0 16 16')
-  svg.setAttribute('aria-hidden', 'true')
-  const path = document.createElementNS('http://www.w3.org/2000/svg', 'path')
-  path.setAttribute('d', 'M3 4h10M6 4V2.5h4V4M4.5 4l.6 9.5h5.8l.6-9.5M7 6.5v5M9 6.5v5')
-  path.setAttribute('fill', 'none')
-  path.setAttribute('stroke', 'currentColor')
-  path.setAttribute('stroke-width', '1.4')
-  path.setAttribute('stroke-linecap', 'round')
-  svg.append(path)
-  return svg
+  const path = element('path', { d: 'M3 4h10M6 4V2.5h4V4M4.5 4l.6 9.5h5.8l.6-9.5M7 6.5v5M9 6.5v5', fill: 'none', stroke: 'currentColor', 'stroke-width': '1.4', 'stroke-linecap': 'round' })
+  return element('svg', { viewBox: '0 0 16 16', 'aria-hidden': 'true' }, path)
 }
 
 /** @param {Difficulty} difficulty five stars, `level` of them filled, named for a tooltip and a screen reader */
 function starsElement ({ level, estimated }) {
   const name = estimated ? `Setter's estimate: ${level} of ${MAX_LEVEL}` : `Logic Masters difficulty ${level} of ${MAX_LEVEL}`
-  const stars = element('span', 'difficulty', '', element('span', '', '\u2605'.repeat(level)), element('span', '', '\u2605'.repeat(MAX_LEVEL - level)))
+  const stars = element('span', { className: `${PREFIX}difficulty` }, element('span', { textContent: '\u2605'.repeat(level) }), element('span', { textContent: '\u2605'.repeat(MAX_LEVEL - level) }))
   stars.dataset.kind = estimated ? 'estimated' : 'rated'
   stars.title = name
   stars.setAttribute('role', 'img')
@@ -128,7 +103,7 @@ function starsElement ({ level, estimated }) {
 
 /** @param {Row} row @param {boolean} ticked @param {(row: Row, on: boolean, shift: boolean) => void} onPick */
 function pickElement (row, ticked, onPick) {
-  const box = /** @type {HTMLInputElement} */ (element('input', 'pick', ''))
+  const box = /** @type {HTMLInputElement} */ (element('input', { className: `${PREFIX}pick` }))
   box.type = 'checkbox'
   box.checked = ticked
   box.setAttribute('aria-label', `Select ${row.title || 'puzzle'}`)
@@ -146,25 +121,25 @@ function pickElement (row, ticked, onPick) {
 function rowElement (now, row, picked, onPick) {
   const { title, setter, href, shortid, difficulty, state, time } = row
   const unknown = !title && state === 'Not known'
-  const frame = element('span', 'picture', '')
+  const frame = element('span', { className: `${PREFIX}picture` })
   const picture = pictureOf(row.id)
-  if (picture) frame.append(Object.assign(element('img', '', ''), { alt: '', src: picture.url }))
-  if (state === 'Solved') frame.append(element('span', 'tick', '\u2713'))
+  if (picture) frame.append(element('img', { alt: '', src: picture.url }))
+  if (state === 'Solved') frame.append(element('span', { className: `${PREFIX}tick`, textContent: '\u2713' }))
   frame.setAttribute('aria-hidden', 'true')
-  const chip = element('span', 'chip', state)
+  const chip = element('span', { className: `${PREFIX}chip`, textContent: state })
   chip.dataset.state = state
-  const facts = element('span', 'facts', '', chip)
+  const facts = element('span', { className: `${PREFIX}facts` }, chip)
   if (difficulty) facts.append(starsElement(difficulty))
-  const about = element('span', 'about', '', element('span', 'title', unknown ? 'Unknown puzzle' : title || href))
+  const about = element('span', { className: `${PREFIX}about` }, element('span', { className: `${PREFIX}title`, textContent: unknown ? 'Unknown puzzle' : title || href }))
   const where = shortid || href
-  if (unknown) about.append(element('span', 'setter', row.failed ? `${where} (title not found)` : where))
-  else if (setter) about.append(element('span', 'setter', `by ${setter}`))
+  if (unknown) about.append(element('span', { className: `${PREFIX}setter`, textContent: row.failed ? `${where} (title not found)` : where }))
+  else if (setter) about.append(element('span', { className: `${PREFIX}setter`, textContent: `by ${setter}` }))
   about.append(facts)
-  const date = element('span', 'date', relativeDate(time, now))
+  const date = element('span', { className: `${PREFIX}date`, textContent: relativeDate(time, now) })
   date.title = new Date(time).toLocaleDateString()
-  const link = /** @type {HTMLAnchorElement} */ (element('a', unknown ? 'unknown' : '', '', frame, about, date))
+  const link = /** @type {HTMLAnchorElement} */ (element('a', { className: unknown ? `${PREFIX}unknown` : undefined }, frame, about, date))
   link.href = href
-  return element('li', '', '', pickElement(row, picked.has(row), onPick), link)
+  return element('li', undefined, pickElement(row, picked.has(row), onPick), link)
 }
 
 /**
@@ -173,7 +148,7 @@ function rowElement (now, row, picked, onPick) {
  * @param {() => void} press
  */
 const pressButton = (className, text, press) => {
-  const each = element('button', className, text)
+  const each = element('button', { className: className ? PREFIX + className : undefined, textContent: text })
   each.setAttribute('type', 'button')
   each.addEventListener('click', press)
   return each
@@ -186,10 +161,10 @@ const pressButton = (className, text, press) => {
  * @param {{ findButton: HTMLButtonElement, titles: Guard['features'][string], undoSlot: HTMLElement, readRows: () => Row[], guarded: (fn: () => void) => void, tellPartial: (loaded: number, total: number) => void }} context the rows are read again from storage after a removal and its Undo and a load; `guarded` runs under the dialog's feature
  */
 function showList (body, now, { findButton, titles, undoSlot, readRows, guarded, tellPartial }) {
-  const search = element('input', 'search', '')
+  const search = element('input', { className: `${PREFIX}search` })
   Object.assign(search, { type: 'search', placeholder: 'Search title or setter' })
   search.setAttribute('aria-label', search.placeholder)
-  const sort = /** @type {HTMLSelectElement} */ (element('select', 'sort', '', ...SORTS.map((by) => element('option', '', by))))
+  const sort = /** @type {HTMLSelectElement} */ (element('select', { className: `${PREFIX}sort` }, ...SORTS.map((by) => element('option', { textContent: by }))))
   sort.setAttribute('aria-label', 'Sort by')
   // The rows Find missing titles could not name, which stay skipped until the list is opened anew, whatever rereads the rows.
   /** @type {Set<string>} */
@@ -197,16 +172,16 @@ function showList (body, now, { findButton, titles, undoSlot, readRows, guarded,
   const readRowsAndFailures = () => readRows().map((row) => (failedIds.has(row.id) ? { ...row, failed: true } : row))
   let rows = readRowsAndFailures()
   // Save all and Load a file sit at the search box's right, always: an empty list can be loaded into.
-  const fileInput = /** @type {HTMLInputElement} */ (element('input', 'file', ''))
+  const fileInput = /** @type {HTMLInputElement} */ (element('input', { className: `${PREFIX}file` }))
   Object.assign(fileInput, { type: 'file', accept: '.json,application/json', hidden: true })
   fileInput.setAttribute('aria-label', 'Puzzle History file')
-  const searchRow = element('div', 'search-row', '', search, pressButton('save-all', 'Save all', () => saveFile(rows)), pressButton('load-file', 'Load a file', () => fileInput.click()), fileInput)
-  const list = element('ul', '', '')
+  const searchRow = element('div', { className: `${PREFIX}search-row` }, search, pressButton('save-all', 'Save all', () => saveFile(rows)), pressButton('load-file', 'Load a file', () => fileInput.click()), fileInput)
+  const list = element('ul')
   /** @type {typeof TABS[number]} */
   let open = TABS[0]
   const buttons = TABS.map((tab) => {
     const button = pressButton('tab', tab, () => show(tab))
-    button.append(element('span', '', ''))
+    button.append(element('span'))
     return button
   })
   /** @type {Row[]} */
@@ -220,13 +195,13 @@ function showList (body, now, { findButton, titles, undoSlot, readRows, guarded,
   const picked = new Set()
   /** @type {Row | undefined} */
   let lastPicked
-  const count = element('span', 'count', '')
+  const count = element('span', { className: `${PREFIX}count` })
   const selectAll = pressButton('all', '', () => { shown.forEach((row) => picked.add(row)); paintPicks() })
   const remove = pressButton('remove', '', () => removeTicked())
   const removeText = document.createTextNode('')
   remove.append(binIcon(), removeText)
   const saveTicked = pressButton('save-picked', '', () => saveFile([...picked]))
-  const bar = element('div', 'bar', '', count, selectAll, saveTicked, remove, pressButton('cancel', 'Cancel', () => { clearPicks(); search.focus() }))
+  const bar = element('div', { className: `${PREFIX}bar` }, count, selectAll, saveTicked, remove, pressButton('cancel', 'Cancel', () => { clearPicks(); search.focus() }))
   bar.hidden = true
   bar.setAttribute('role', 'group')
   bar.setAttribute('aria-label', 'Selected puzzles')
@@ -378,14 +353,14 @@ function showList (body, now, { findButton, titles, undoSlot, readRows, guarded,
   /** @param {Record<typeof TABS[number], number>} counts */
   const emptyElement = (counts) => {
     const searching = /** @type {HTMLInputElement} */ (search).value.trim() !== ''
-    const note = element('p', '', searching ? `No match in ${open}.` : `No puzzle in ${open}.`)
+    const note = element('p', { textContent: searching ? `No match in ${open}.` : `No puzzle in ${open}.` })
     const elsewhere = TABS.find((tab) => counts[tab] > 0)
     if (elsewhere) {
       // The link goes with the redraw, so the focus moves to the tab it opened.
       const link = pressButton('', elsewhere, () => { show(elsewhere); buttons[TABS.indexOf(elsewhere)].focus() })
       note.append(` ${counts[elsewhere]} in `, link, '.')
     }
-    return element('li', '', '', note)
+    return element('li', undefined, note)
   }
   // SudokuPad's dialog takes an Enter or a Space it hears as its own, and closes: one pressed on a control of the list stays with that control.
   for (const type of ['keydown', 'keyup']) {
@@ -395,8 +370,8 @@ function showList (body, now, { findButton, titles, undoSlot, readRows, guarded,
   sort.addEventListener('change', draw)
   draw()
   const { bytes, warn, full } = storageState()
-  if (full || warn) body.append(element('p', 'storage', full ? FULL_LINE : warnLine(bytes)))
-  body.append(searchRow, bar, element('div', 'line', '', element('div', 'tabs', '', ...buttons), sort), list)
+  if (full || warn) body.append(element('p', { className: `${PREFIX}storage`, textContent: full ? FULL_LINE : warnLine(bytes) }))
+  body.append(searchRow, bar, element('div', { className: `${PREFIX}line` }, element('div', { className: `${PREFIX}tabs` }, ...buttons), sort), list)
   // Called once a row's picture is there.
   /** @param {string} id */
   const redraw = (id) => {
@@ -415,9 +390,9 @@ function showList (body, now, { findButton, titles, undoSlot, readRows, guarded,
 function joinBottomRow (dialog, version) {
   const small = dialog.querySelector(`.${PREFIX}version`)
   small.textContent = `v${version}`
-  const undoSlot = element('span', 'removed', '')
+  const undoSlot = element('span', { className: `${PREFIX}removed` })
   undoSlot.setAttribute('role', 'status')
-  dialog.querySelector('.dialog-options').prepend(element('span', 'help', '', undoSlot, dialog.querySelector(`.${PREFIX}bottom-row a`), ' · ', small))
+  dialog.querySelector('.dialog-options').prepend(element('span', { className: `${PREFIX}help` }, undoSlot, dialog.querySelector(`.${PREFIX}bottom-row a`), ' · ', small))
   return undoSlot
 }
 

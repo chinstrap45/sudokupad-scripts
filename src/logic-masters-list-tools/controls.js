@@ -1,5 +1,6 @@
 /* eslint-env browser */
 import { wrapIndex } from '../../lib/basics.js'
+import { element } from '../../lib/element.js'
 import { OBSERVATION_LIST, ORIGIN, PORTAL, PUZZLE_PAGE, ignoreUrl, isObservationPage } from './site.js'
 import { goToRandom, openedIn, request, unobserveSolved } from './requests.js'
 import { DEFAULT_KEY, RANDOMS_KEY, addList, allLists, defaultList, moveList, removeList, renameList, savedAs, setDefault } from './lists.js'
@@ -28,19 +29,6 @@ const CSS = `
   .lm-lt-button.lm-lt-primary { color: #fff; background: #3557b7; border-color: #3557b7; }
   .lm-lt-button.lm-lt-primary:hover:not(:disabled) { background: #2a4596; }
 `
-
-/**
- * @template {keyof HTMLElementTagNameMap} T
- * @param {T} tag
- * @param {Partial<HTMLElementTagNameMap[T]>} [properties]
- * @param {(Node | string)[]} children
- * @returns {HTMLElementTagNameMap[T]}
- */
-function element (tag, properties = {}, ...children) {
-  const made = Object.assign(document.createElement(tag), properties)
-  made.append(...children)
-  return made
-}
 
 /**
  * @param {string} label
