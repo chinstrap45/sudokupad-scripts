@@ -120,7 +120,7 @@ describe('repeat', () => {
   })
 })
 
-describe('the command', () => {
+describe('the repeat command', () => {
   const ROOT = fileURLToPath(new URL('..', import.meta.url))
   // Copied into a repository of its own with one new live file.
   const status = (t, body) => {
