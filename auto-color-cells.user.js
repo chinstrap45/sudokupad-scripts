@@ -1940,11 +1940,14 @@ ${stack}`;
 
   // src/auto-color-cells/cell-coloring.js
   var allCells = (app) => [].concat(app.puzzle.cells).flat(Infinity);
+  var checksHeld = /* @__PURE__ */ new WeakSet();
   function inOneUndoStep(app, fn) {
     app.act({ type: "groupstart" });
+    checksHeld.add(app);
     try {
       return fn();
     } finally {
+      checksHeld.delete(app);
       app.act({ type: "groupend" });
     }
   }
@@ -2143,6 +2146,7 @@ ${stack}`;
     const { coloring, modeHistory, loadGroups } = session;
     coloring.run(() => {
       const restartUndo = trackRestartUndo(app, coloring.bind);
+      coloring.wrap(app, "check", (stock, opts) => checksHeld.has(app) && opts?.checkConflicts && !app.puzzle.isCompleted() ? void 0 : stock(opts));
       let cutReplayAtSave = null;
       coloring.wrap(app.puzzle, "saveProgress", function(stock, force) {
         if (force && cutReplayAtSave !== null) {
@@ -3384,6 +3388,7 @@ ${stack}`;
       needs: {
         "Framework.getApp": "function",
         "app.act": "function",
+        "app.check": "function",
         "app.select": "function",
         "app.deselect": "function",
         "app.on": "function",
@@ -3394,6 +3399,7 @@ ${stack}`;
         "app.puzzle.replayStack": "array",
         "app.puzzle.on": "function",
         "app.puzzle.saveProgress": "function",
+        "app.puzzle.isCompleted": "function",
         "app.puzzle.addEventListener": "function",
         "app.puzzle.removeEventListener": "function"
       }

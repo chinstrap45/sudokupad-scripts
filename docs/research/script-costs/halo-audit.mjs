@@ -1,10 +1,11 @@
 /* global Framework, PuzzleTools */
 // What UI Tweaks' halo costs, action by action (docs/research/large-puzzle-speed.md § The second halo audit). One page for each call, one JSON line for each action.
 //   node docs/research/script-costs/halo-audit.mjs <board> <set> <halo> <mode> [repeats] [board file]
-// board: 9x9 | 48x48 | fog9 | drawn | fogdrawn (the last two take the path of a module that exports `madeUpBoard`); set: ui | lpt | ui+lpt | all; halo: the size, 0 for off
+// board: 9x9 | 48x48 | 70x72 | fog9 | drawn | fogdrawn (the last two take the path of a module that exports `madeUpBoard`); set: ui | lpt | ui+lpt | all | all-<file name of the script left out, as all-ui-tweaks>; halo: the size, 0 for off
 // mode: count (calls and DOM writes, by the script whose observer or timer made them: they repeat), time (main-thread ms and a trace), open (main-thread ms of opening the board with its saved progress), profile (which of the scripts' functions the ms go to), pictures (PNGs into the folder PICTURES names)
-// CONFLICTS=1: marks that break the rules; DIGITS: a Digit size; MINIMAP=off: Large Puzzle Tools' minimap off; ONLY=zoom: the zoom notches alone
+// CONFLICTS=1: marks that break the rules; DIGITS: a Digit size; MINIMAP=off: Large Puzzle Tools' minimap off; ONLY=zoom: the zoom notches alone; ONLY=digit: a digit, its undo and redo alone; BUILT: a folder of other built scripts to run, as those of an older commit
 // WHAT_IF: a change to try (halo-audit-what-if.mjs)
+import { readFileSync } from 'node:fs'
 import { pathToFileURL } from 'node:url'
 import { chromium } from 'playwright'
 import { startPuzzle, saveSettings } from '../../../live/page.mjs'
@@ -17,7 +18,9 @@ import { closeRouted } from '../../../live/cache.mjs'
 
 const [board, set, halo, mode, repeats = '5', boardFile] = process.argv.slice(2)
 const REPEATS = Number(repeats)
-const FILES = { ui: ['ui-tweaks.user.js'], lpt: ['large-puzzle-tools.user.js'], 'ui+lpt': ['ui-tweaks.user.js', 'large-puzzle-tools.user.js'], all: SCRIPT_FILES }[set]
+const SETS = { ui: ['ui-tweaks.user.js'], lpt: ['large-puzzle-tools.user.js'], 'ui+lpt': ['ui-tweaks.user.js', 'large-puzzle-tools.user.js'], all: SCRIPT_FILES, ...Object.fromEntries(SCRIPT_FILES.map((left) => [`all-${left.replace('.user.js', '')}`, SCRIPT_FILES.filter((file) => file !== left)])) }
+const FILES = SETS[set]
+if (!FILES) throw new Error(`no set ${set}: ${Object.keys(SETS).join(', ')}`)
 const COUNTING = mode === 'count'
 const id = `halo-audit-${board}`
 const say = (row) => console.log(JSON.stringify({ ...(process.env.WHAT_IF ? { whatIf: process.env.WHAT_IF } : {}), board: process.env.CONFLICTS === '1' ? `${board} with conflicts` : board, set, halo: Number(halo), mode, ...row }))
@@ -27,6 +30,7 @@ async function puzzle () {
   if (board === '9x9') return { ...puzzleData({ id, givens: CLASSIC_GIVENS, cages: [{ cells: [[0, 2], [0, 3]], value: '12' }, { cells: [[4, 4], [5, 4]], value: '9' }] }), metadata: { title: 'halo audit', solution: CLASSIC_SOLUTION } }
   if (board === 'fog9') return { ...puzzleData({ id, givens: CLASSIC_GIVENS, foglight: [[0, 2], [4, 4], [8, 8]], cages: [{ cells: [[2, 0], [2, 1]], value: '7' }] }), metadata: { title: 'halo audit fog', solution: CLASSIC_SOLUTION } }
   if (board === '48x48') return puzzleData({ id, rows: 48, cols: 48, boxRows: 6, boxCols: 8 })
+  if (board === '70x72') return puzzleData({ id, rows: 70, cols: 72, boxRows: 7, boxCols: 9 })
   const made = { ...await drawn(), id }
   return board === 'fogdrawn' ? { ...made, foglight: Array.from({ length: 300 }, (_, i) => [Math.floor(i / 20) * 4, i % 20 * 4]) } : made
 }
@@ -97,11 +101,11 @@ function instrument () {
 }
 
 const browser = await chromium.launch()
-const code = (file) => ({ code: `${whatIf(file, scriptSource(file))}\n//# sourceURL=${file}` })
+const code = (file) => ({ code: `${whatIf(file, process.env.BUILT ? readFileSync(`${process.env.BUILT}/${file}`, 'utf8') : scriptSource(file))}\n//# sourceURL=${file}` })
 const { context, p, errors } = await openWith(browser, FILES.map(code), {
   mode: 'document-idle',
   seed: async (page) => {
-    if (set === 'all') await seedAutoColorCellsOn(page)
+    if (FILES.includes('auto-color-cells.user.js')) await seedAutoColorCellsOn(page)
     await page.addInitScript((size) => {
       if (window.location.hostname !== 'sudokupad.app') return
       window.localStorage.setItem('svencodes_UiTweaks_markHalo', size)
@@ -185,6 +189,13 @@ async function step (name, act, { times = REPEATS, late = 150, before = async ()
   say({ step: name, n: rows.length, ...Object.fromEntries(keys.map((key) => [key, key === 'worst' ? Math.max(...rows.map((row) => row.worst)) : median(rows.map((row) => row[key]).filter((x) => x !== undefined))])), ...(name.startsWith('zoom ') ? { each: rows.map((row) => row.task) } : {}), counts: rows.at(-1).counts, same: COUNTING ? rows.slice(1).every((row) => JSON.stringify(row.counts) === JSON.stringify(rows[1]?.counts)) : undefined })
 }
 
+const sayErrors = () => say({ step: 'errors', errors: errors.map((e) => String(e).slice(0, 300)) })
+const finish = async () => {
+  await closeRouted(context)
+  await browser.close()
+  process.exit(0)
+}
+
 const data = await puzzle()
 await answerTagManager(p)
 await p.route(/\/api\/puzzle\//, (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(data) }))
@@ -262,9 +273,7 @@ if (mode === 'open') {
     const { busy, longest } = await loaded()
     say({ step: 'open, traced', busy, longest })
   }
-  await closeRouted(context)
-  await browser.close()
-  process.exit(0)
+  await finish()
 }
 if (await p.evaluate(() => Framework.app.puzzle.cells.filter((c) => c.pencilmarks?.length || c.candidates?.length).length) === 0) throw new Error('the saved progress is not on the board')
 
@@ -292,9 +301,7 @@ if (mode === 'pictures') {
     await readyForPicture(p)
     await p.screenshot({ path: `${name}-zoomed.png`, animations: 'disabled' })
   }
-  await closeRouted(context)
-  await browser.close()
-  process.exit(0)
+  await finish()
 }
 const held = await p.evaluate(() => {
   const count = (selector) => document.querySelectorAll(selector).length
@@ -337,20 +344,22 @@ const key = (which) => p.keyboard.press(which)
 async function edits (view, times = REPEATS) {
   const at = await points()
   const where = (what) => `${view}${what}`
-  await tool('normal')
-  await step(where('select'), (i) => click(at[i]), { times })
-  await step(where('drag over 6 cells'), async (i) => {
-    const { x, y, size } = at[i + 8]
-    const by = x > 600 ? -size : size
-    await p.mouse.move(x, y)
-    await p.mouse.down()
-    for (let k = 1; k < 6; k++) { await p.mouse.move(x + k * by, y); await frames() }
-    await p.mouse.up()
-  }, { times })
-  await tool('centre')
-  await step(where('center mark'), (i) => key(String(5 + i % 3)), { times, before: (i) => click(at[16 + i]) })
-  await tool('corner')
-  await step(where('corner mark'), (i) => key(String(5 + i % 3)), { times, before: (i) => click(at[22 + i]) })
+  if (process.env.ONLY !== 'digit') {
+    await tool('normal')
+    await step(where('select'), (i) => click(at[i]), { times })
+    await step(where('drag over 6 cells'), async (i) => {
+      const { x, y, size } = at[i + 8]
+      const by = x > 600 ? -size : size
+      await p.mouse.move(x, y)
+      await p.mouse.down()
+      for (let k = 1; k < 6; k++) { await p.mouse.move(x + k * by, y); await frames() }
+      await p.mouse.up()
+    }, { times })
+    await tool('centre')
+    await step(where('center mark'), (i) => key(String(5 + i % 3)), { times, before: (i) => click(at[16 + i]) })
+    await tool('corner')
+    await step(where('corner mark'), (i) => key(String(5 + i % 3)), { times, before: (i) => click(at[22 + i]) })
+  }
   await tool('normal')
   const digits = await p.evaluate((spots) => spots.map(({ x, y }) => {
     const cell = Framework.app.puzzle.cells.find((c) => { const r = c.elem?.getBoundingClientRect(); return r && x > r.x && x < r.right && y > r.y && y < r.bottom })
@@ -360,6 +369,7 @@ async function edits (view, times = REPEATS) {
   await step(where('digit'), (i) => key(digits[30 + i]), { times, before: (i) => click(at[30 + i]) })
   await step(where('undo of a digit'), () => key('Control+z'), { times: 3, before: async (i) => { if (i > 0) await key('Control+z') } })
   await step(where('redo of a digit'), () => key('Control+y'), { times: 2 })
+  if (process.env.ONLY === 'digit') return
   await tool('colour')
   await step(where('color'), (i) => key(String(3 + i % 3)), { times, before: (i) => click(at[4 + i]) })
   await tool('normal')
@@ -375,6 +385,10 @@ if (fog) {
   await step('undo of it', () => key('Control+z'), { times: 3 })
 } else {
   if (process.env.ONLY !== 'zoom') await edits('')
+  if (process.env.ONLY === 'digit') {
+    sayErrors()
+    await finish()
+  }
   await openPenTool(p)
   const spots = await points()
   await step('pen line', async (i) => {
@@ -454,6 +468,5 @@ if (fog) {
   await atRest()
   await step('idle, 10 s', () => rest(10000), { times: 1 })
 }
-say({ step: 'errors', errors: errors.map((e) => String(e).slice(0, 300)) })
-await closeRouted(context)
-await browser.close()
+sayErrors()
+await finish()

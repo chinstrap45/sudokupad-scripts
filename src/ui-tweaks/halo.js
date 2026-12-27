@@ -10,6 +10,7 @@ import { changesOf, planOf, wholeBoard } from './halo-changes.js'
 
 // A copy keeps its text's class and attributes, so SudokuPad's rules place and size it wherever the board is drawn (its Screenshot copies only some of the page's rules:
 // docs/research/sudokupad-screenshot-tool.md). Its paint is frozen inline; its shape only when a rule that does not reach a copy (one scoped to the text's group) shapes the text (fitCopies).
+// The one class a copy does not keep is `conflict`: SudokuPad's conflict check takes it off every element of the board that has it, a copy too, which would be two more records to read for each mark.
 const PAINT_STYLES = ['display', 'visibility', 'opacity', 'fill', 'fill-opacity', 'stroke', 'stroke-width', 'stroke-opacity', 'stroke-linecap', 'stroke-linejoin', 'paint-order']
 const SHAPE_STYLES = ['font-family', 'font-size', 'font-style', 'font-weight', 'font-variant', 'letter-spacing', 'text-transform', 'text-anchor', 'dominant-baseline', 'transform', 'transform-origin']
 // What a rule can move, turn or size a covering shape by.
@@ -119,6 +120,7 @@ function copyText (text, looks, copiedOver) {
   const under = /** @type {Element} */ (text.cloneNode(true))
   for (const [i, part] of partsOf(under).entries()) {
     part.removeAttribute('id')
+    part.classList.remove('conflict')
     for (const [at, name] of PAINT_STYLES.entries()) /** @type {SVGElement} */ (part).style.setProperty(name, looks[i].paint[at])
   }
   return { under, over: copiedOver ? /** @type {Element} */ (under.cloneNode(true)) : undefined, markup: text.outerHTML, looks }
@@ -347,15 +349,20 @@ function pictureWork (records) {
   // One record alone is a write of the same value, which SudokuPad's own marks rely on to be copied again (#2099); only a change and its undoing, two records or more, is a put-back.
   /** @type {Map<Node, Map<string | null, { old: string | null, count: number }>>} */
   const attributeBefore = new Map()
-  for (const { type, target, attributeName, oldValue, addedNodes, removedNodes } of records) {
+  for (const record of records) {
+    const { type, target } = record
     if (type === 'attributes') {
+      const { attributeName, oldValue } = record
       // The board's `contains` is asked once for each element, not for each record.
       let before = attributeBefore.get(target)
       if (!before && watchedBoard?.contains(target)) attributeBefore.set(target, before = new Map())
       const seen = before?.get(attributeName)
       if (seen) seen.count++
       else before?.set(attributeName, { old: oldValue, count: 1 })
+      // Its lists of nodes are empty, and asking for them makes two objects a record.
+      continue
     }
+    const { addedNodes, removedNodes } = record
     for (const node of removedNodes) if (!wasIn.has(node)) wasIn.set(node, true)
     for (const node of addedNodes) if (!wasIn.has(node)) wasIn.set(node, false)
   }
@@ -366,16 +373,9 @@ function pictureWork (records) {
     passingStyle: (node) => node instanceof window.Element && node.matches('style, link') && !node.isConnected && wasIn.get(node) === false,
     /** @param {MutationRecord} record */
     putBack: ({ type, target, attributeName }) => {
-      const seen = type === 'attributes' && target instanceof window.Element ? attributeBefore.get(target)?.get(attributeName) : undefined
+      const seen = type === 'attributes' ? attributeBefore.get(target)?.get(attributeName) : undefined
       return seen !== undefined && seen.count > 1 && seen.old === /** @type {Element} */ (target).getAttribute(String(attributeName))
     }
-  }
-}
-// SudokuPad's conflict check takes its class off every element of the board that has it, the copies too, and puts it back on the marks alone. A copy that is kept gets its own class again.
-/** @param {MutationRecord[]} records */
-function putCopiesClassesBack (records) {
-  for (const { attributeName, target, oldValue } of records) {
-    if (attributeName === 'class' && oldValue !== null && target instanceof window.Element && target.closest(`#${HALO_LAYER_ID}`)) target.setAttribute('class', oldValue)
   }
 }
 // Whether something on the page looks other than when the copies were made. A class or a style sheet can restyle every text, and most changes of one restyle none: a tool key held, the
@@ -485,7 +485,6 @@ function watchHaloCopies (on, digitHalo) {
   const keepInStep = (records) => digitHalo.run(() => {
     // The observers run one after another, so this one's callback takes what the others have queued, never drops it unread.
     const all = [...records, ...haloWatches.flatMap((watch) => watch.takeRecords())]
-    putCopiesClassesBack(all)
     const plan = haloPlanOf(all)
     if (plan.size > 0) drawHaloCopies(plan)
     watchBoard()
