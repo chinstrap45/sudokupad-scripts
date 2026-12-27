@@ -1808,6 +1808,27 @@ ${stack}`;
   var dismissedTime = (key) => gmStore.load(dismissedKey(key), (data) => Number.isFinite(data) ? data : void 0) ?? 0;
   var rememberDismissed = (key, time) => gmStore.save(dismissedKey(key), time);
 
+  // lib/element.js
+  var SVG_NAMESPACE = "http://www.w3.org/2000/svg";
+  var SVG_TAGS = /* @__PURE__ */ new Set(["svg", "g", "defs", "path", "rect", "circle", "ellipse", "line", "polygon", "polyline", "text", "tspan", "use", "clipPath", "mask", "pattern", "linearGradient", "radialGradient", "stop", "filter", "marker", "symbol", "image"]);
+  var isSvg = (tag) => SVG_TAGS.has(tag) || /^fe[A-Z]/.test(tag) || tag.startsWith("svg:");
+  var ATTRIBUTE_NAME = /^(data-|aria-)|^role$/;
+  function element(tag, properties = {}, ...children) {
+    const svg = isSvg(tag);
+    const made = (
+      /** @type {any} */
+      svg ? document.createElementNS(SVG_NAMESPACE, tag.replace(/^svg:/, "")) : document.createElement(tag)
+    );
+    for (const [name, value] of Object.entries(properties)) {
+      if (value === void 0) continue;
+      if (name === "style" && typeof value === "object") Object.assign(made.style, value);
+      else if (svg && name !== "textContent" || ATTRIBUTE_NAME.test(name)) made.setAttribute(name === "className" ? "class" : name, String(value));
+      else made[name] = value;
+    }
+    made.append(...children);
+    return made;
+  }
+
   // src/puzzle-history/titles.js
   var needsTitle = ({ title, shortid, asked, failed }) => !title && Boolean(shortid) && !asked && !failed;
   async function lookUpTitles(rows, { stopped, listed, answered }) {
@@ -1837,6 +1858,7 @@ ${stack}`;
 
   // src/puzzle-history/dialog.js
   var PREFIX = "puzzle-history-";
+  var historyClass = (name) => PREFIX + name;
   var BODY_ID = `${PREFIX}dialog`;
   var FIND_ROLE = `${PREFIX}find`;
   var FULL_LINE = "New progress is no longer being backed up: Puzzle History is full. Save older puzzles to a file, then remove them in Puzzle History.";
@@ -1900,102 +1922,69 @@ ${stack}`;
     `.${PREFIX}removed:empty { display: none; }`,
     `.dialog:has(#${BODY_ID}) .dialog-options .${PREFIX}help button { ${LINK_BUTTON} padding: 0 4px !important; text-decoration: underline !important; }`
   ].join("\n");
-  function element(tag, className, text, ...children) {
-    const node = document.createElement(tag);
-    if (className) node.className = PREFIX + className;
-    if (text) node.textContent = text;
-    node.append(...children);
-    return node;
-  }
   function binIcon() {
-    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-    svg.setAttribute("viewBox", "0 0 16 16");
-    svg.setAttribute("aria-hidden", "true");
-    const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
-    path.setAttribute("d", "M3 4h10M6 4V2.5h4V4M4.5 4l.6 9.5h5.8l.6-9.5M7 6.5v5M9 6.5v5");
-    path.setAttribute("fill", "none");
-    path.setAttribute("stroke", "currentColor");
-    path.setAttribute("stroke-width", "1.4");
-    path.setAttribute("stroke-linecap", "round");
-    svg.append(path);
-    return svg;
+    const path = element("path", { d: "M3 4h10M6 4V2.5h4V4M4.5 4l.6 9.5h5.8l.6-9.5M7 6.5v5M9 6.5v5", fill: "none", stroke: "currentColor", "stroke-width": "1.4", "stroke-linecap": "round" });
+    return element("svg", { viewBox: "0 0 16 16", "aria-hidden": "true" }, path);
   }
   function starsElement({ level, estimated }) {
     const name = estimated ? `Setter's estimate: ${level} of ${MAX_LEVEL}` : `Logic Masters difficulty ${level} of ${MAX_LEVEL}`;
-    const stars = element("span", "difficulty", "", element("span", "", "\u2605".repeat(level)), element("span", "", "\u2605".repeat(MAX_LEVEL - level)));
-    stars.dataset.kind = estimated ? "estimated" : "rated";
-    stars.title = name;
-    stars.setAttribute("role", "img");
-    stars.setAttribute("aria-label", name);
+    const stars = element("span", { className: historyClass("difficulty"), "data-kind": estimated ? "estimated" : "rated", title: name, role: "img", "aria-label": name }, element("span", { textContent: "\u2605".repeat(level) }), element("span", { textContent: "\u2605".repeat(MAX_LEVEL - level) }));
     return stars;
   }
   function pickElement(row, ticked, onPick) {
     const box = (
       /** @type {HTMLInputElement} */
-      element("input", "pick", "")
+      element("input", { className: historyClass("pick"), type: "checkbox", checked: ticked, "aria-label": `Select ${row.title || "puzzle"}` })
     );
-    box.type = "checkbox";
-    box.checked = ticked;
-    box.setAttribute("aria-label", `Select ${row.title || "puzzle"}`);
     box.addEventListener("click", (event) => onPick(row, box.checked, event.shiftKey));
     return box;
   }
   function rowElement(now, row, picked, onPick) {
     const { title, setter, href, shortid, difficulty, state, time } = row;
     const unknown = !title && state === "Not known";
-    const frame = element("span", "picture", "");
+    const frame = element("span", { className: historyClass("picture"), "aria-hidden": "true" });
     const picture = pictureOf(row.id);
-    if (picture) frame.append(Object.assign(element("img", "", ""), { alt: "", src: picture.url }));
-    if (state === "Solved") frame.append(element("span", "tick", "\u2713"));
-    frame.setAttribute("aria-hidden", "true");
-    const chip = element("span", "chip", state);
-    chip.dataset.state = state;
-    const facts = element("span", "facts", "", chip);
+    if (picture) frame.append(element("img", { alt: "", src: picture.url }));
+    if (state === "Solved") frame.append(element("span", { className: historyClass("tick"), textContent: "\u2713" }));
+    const chip = element("span", { className: historyClass("chip"), "data-state": state, textContent: state });
+    const facts = element("span", { className: historyClass("facts") }, chip);
     if (difficulty) facts.append(starsElement(difficulty));
-    const about = element("span", "about", "", element("span", "title", unknown ? "Unknown puzzle" : title || href));
+    const about = element("span", { className: historyClass("about") }, element("span", { className: historyClass("title"), textContent: unknown ? "Unknown puzzle" : title || href }));
     const where = shortid || href;
-    if (unknown) about.append(element("span", "setter", row.failed ? `${where} (title not found)` : where));
-    else if (setter) about.append(element("span", "setter", `by ${setter}`));
+    if (unknown) about.append(element("span", { className: historyClass("setter"), textContent: row.failed ? `${where} (title not found)` : where }));
+    else if (setter) about.append(element("span", { className: historyClass("setter"), textContent: `by ${setter}` }));
     about.append(facts);
-    const date = element("span", "date", relativeDate(time, now));
-    date.title = new Date(time).toLocaleDateString();
+    const date = element("span", { className: historyClass("date"), title: new Date(time).toLocaleDateString(), textContent: relativeDate(time, now) });
     const link = (
       /** @type {HTMLAnchorElement} */
-      element("a", unknown ? "unknown" : "", "", frame, about, date)
+      element("a", { className: unknown ? historyClass("unknown") : void 0, href }, frame, about, date)
     );
-    link.href = href;
-    return element("li", "", "", pickElement(row, picked.has(row), onPick), link);
+    return element("li", void 0, pickElement(row, picked.has(row), onPick), link);
   }
   var pressButton = (className, text, press) => {
-    const each = element("button", className, text);
-    each.setAttribute("type", "button");
+    const each = element("button", { className: className ? historyClass(className) : void 0, textContent: text, type: "button" });
     each.addEventListener("click", press);
     return each;
   };
   function showList(body, now, { findButton, titles, undoSlot, readRows, guarded, tellPartial }) {
-    const search = element("input", "search", "");
-    Object.assign(search, { type: "search", placeholder: "Search title or setter" });
-    search.setAttribute("aria-label", search.placeholder);
+    const search = element("input", { className: historyClass("search"), type: "search", placeholder: "Search title or setter", "aria-label": "Search title or setter" });
     const sort = (
       /** @type {HTMLSelectElement} */
-      element("select", "sort", "", ...SORTS.map((by) => element("option", "", by)))
+      element("select", { className: historyClass("sort"), "aria-label": "Sort by" }, ...SORTS.map((by) => element("option", { textContent: by })))
     );
-    sort.setAttribute("aria-label", "Sort by");
     const failedIds = /* @__PURE__ */ new Set();
     const readRowsAndFailures = () => readRows().map((row) => failedIds.has(row.id) ? { ...row, failed: true } : row);
     let rows = readRowsAndFailures();
     const fileInput = (
       /** @type {HTMLInputElement} */
-      element("input", "file", "")
+      element("input", { className: historyClass("file"), type: "file", accept: ".json,application/json", hidden: true, "aria-label": "Puzzle History file" })
     );
-    Object.assign(fileInput, { type: "file", accept: ".json,application/json", hidden: true });
-    fileInput.setAttribute("aria-label", "Puzzle History file");
-    const searchRow = element("div", "search-row", "", search, pressButton("save-all", "Save all", () => saveFile(rows)), pressButton("load-file", "Load a file", () => fileInput.click()), fileInput);
-    const list = element("ul", "", "");
+    const searchRow = element("div", { className: historyClass("search-row") }, search, pressButton("save-all", "Save all", () => saveFile(rows)), pressButton("load-file", "Load a file", () => fileInput.click()), fileInput);
+    const list = element("ul");
     let open = TABS[0];
     const buttons = TABS.map((tab) => {
       const button = pressButton("tab", tab, () => show(tab));
-      button.append(element("span", "", ""));
+      button.append(element("span"));
       return button;
     });
     let shown = [];
@@ -2003,7 +1992,7 @@ ${stack}`;
     const built = /* @__PURE__ */ new WeakMap();
     const picked = /* @__PURE__ */ new Set();
     let lastPicked;
-    const count = element("span", "count", "");
+    const count = element("span", { className: historyClass("count") });
     const selectAll = pressButton("all", "", () => {
       shown.forEach((row) => picked.add(row));
       paintPicks();
@@ -2012,13 +2001,10 @@ ${stack}`;
     const removeText = document.createTextNode("");
     remove.append(binIcon(), removeText);
     const saveTicked = pressButton("save-picked", "", () => saveFile([...picked]));
-    const bar = element("div", "bar", "", count, selectAll, saveTicked, remove, pressButton("cancel", "Cancel", () => {
+    const bar = element("div", { className: historyClass("bar"), hidden: true, role: "group", "aria-label": "Selected puzzles" }, count, selectAll, saveTicked, remove, pressButton("cancel", "Cancel", () => {
       clearPicks();
       search.focus();
     }));
-    bar.hidden = true;
-    bar.setAttribute("role", "group");
-    bar.setAttribute("aria-label", "Selected puzzles");
     const paintPicks = () => {
       for (const row of shown) {
         const box = items.get(row)?.querySelector("input");
@@ -2072,7 +2058,7 @@ ${stack}`;
         ({ id }) => entryOf(id) ?? []
       );
       const url = URL.createObjectURL(new Blob([fileText(puzzles, Date.now())], { type: "application/json" }));
-      const link = Object.assign(document.createElement("a"), { href: url, download: fileName(Date.now()) });
+      const link = element("a", { href: url, download: fileName(Date.now()) });
       document.body.append(link);
       link.click();
       link.remove();
@@ -2167,7 +2153,7 @@ ${stack}`;
         /** @type {HTMLInputElement} */
         search.value.trim() !== ""
       );
-      const note = element("p", "", searching ? `No match in ${open}.` : `No puzzle in ${open}.`);
+      const note = element("p", { textContent: searching ? `No match in ${open}.` : `No puzzle in ${open}.` });
       const elsewhere = TABS.find((tab) => counts[tab] > 0);
       if (elsewhere) {
         const link = pressButton("", elsewhere, () => {
@@ -2176,7 +2162,7 @@ ${stack}`;
         });
         note.append(` ${counts[elsewhere]} in `, link, ".");
       }
-      return element("li", "", "", note);
+      return element("li", void 0, note);
     };
     for (const type of ["keydown", "keyup"]) {
       body.addEventListener(type, (event) => {
@@ -2187,8 +2173,8 @@ ${stack}`;
     sort.addEventListener("change", draw);
     draw();
     const { bytes, warn, full } = storageState();
-    if (full || warn) body.append(element("p", "storage", full ? FULL_LINE : warnLine(bytes)));
-    body.append(searchRow, bar, element("div", "line", "", element("div", "tabs", "", ...buttons), sort), list);
+    if (full || warn) body.append(element("p", { className: historyClass("storage"), textContent: full ? FULL_LINE : warnLine(bytes) }));
+    body.append(searchRow, bar, element("div", { className: historyClass("line") }, element("div", { className: historyClass("tabs") }, ...buttons), sort), list);
     const redraw = (id) => {
       const row = rows.find((each) => each.id === id);
       if (row) answered(row);
@@ -2198,9 +2184,8 @@ ${stack}`;
   function joinBottomRow(dialog, version) {
     const small = dialog.querySelector(`.${PREFIX}version`);
     small.textContent = `v${version}`;
-    const undoSlot = element("span", "removed", "");
-    undoSlot.setAttribute("role", "status");
-    dialog.querySelector(".dialog-options").prepend(element("span", "help", "", undoSlot, dialog.querySelector(`.${PREFIX}bottom-row a`), " \xB7 ", small));
+    const undoSlot = element("span", { className: historyClass("removed"), role: "status" });
+    dialog.querySelector(".dialog-options").prepend(element("span", { className: historyClass("help") }, undoSlot, dialog.querySelector(`.${PREFIX}bottom-row a`), " \xB7 ", small));
     return undoSlot;
   }
   function createDialog(guard, { id, name, version, copy, dropOld }) {
