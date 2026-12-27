@@ -208,11 +208,11 @@ describe('Adjustable Grid Labels outside what the puzzle draws', { concurrency: 
     await p.evaluate(() => Framework.setSetting('hidebgimage', false))
     await picture.waitFor({ state: 'attached' })
     assert.equal(await settle(topBandFoot, -16), -16, 'shown for the first time')
-    // SudokuPad's own `loadBgImage` fetches a picture, then adds it even when Hide Background Image was switched on during the fetch. So each puzzle's own picture, a new element, is waited for before it is hidden.
+    // SudokuPad's own `loadBgImage` fetches a picture, then adds it even when Hide Background Image was switched on during the fetch. So each load's picture is waited for before it is hidden; the last puzzle's
+    // is gone by the time the load returns.
     const loadWithPicture = async (puzzle) => {
-      const last = await picture.elementHandle()
       await loadInPlace(p, puzzle.id, { source: await puzzleIdFor(p, puzzle) })
-      await p.waitForFunction((gone) => { const image = document.querySelector('#background image'); return image !== null && image !== gone }, last)
+      await picture.waitFor({ state: 'attached' })
     }
     // Loaded in the tab, the first with art far out: its board without labels is bigger, and the second's is not.
     const far = { ...withPicture('labels-reach-far'), underlays: [{ center: [-1.5, 4.5], width: 1, height: 1, backgroundColor: '#ff8080' }] }
