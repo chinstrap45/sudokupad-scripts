@@ -39,8 +39,8 @@ export async function assertNoBar (p) {
   assert.equal(await p.locator(WELCOME_BAR).count(), 0, 'no bar')
 }
 
-/** @param {() => import('playwright').Browser} browser @param {string} file */
-export function welcomeBarSuite (browser, file) {
+/** @param {() => import('playwright').Browser} browser @param {string} file @param {string} [line] the sentence the script adds before where its options are */
+export function welcomeBarSuite (browser, file, line) {
   const { entry: name, editor } = settingsScript(file)
   const barOf = (p) => p.locator(`${WELCOME_BAR}:has([data-welcome-script="${file.replace('.user.js', '')}"])`)
 
@@ -58,7 +58,7 @@ export function welcomeBarSuite (browser, file) {
     it('a fresh install shows it, naming where the options are, until it is answered', () => withFresh(async (p) => {
       const bar = barOf(p)
       await bar.waitFor({ state: 'visible' })
-      assert.equal(await bar.locator('span').textContent(), `${name} is on. Its options: Settings › ${SECTION_LABEL} › ${name}`)
+      assert.equal(await bar.locator('span').textContent(), `${name} is on. ${line ? `${line} ` : ''}Its options: Settings › ${SECTION_LABEL} › ${name}`)
       await reloadWith(p, [])
       await bar.waitFor({ state: 'visible' })
     }))

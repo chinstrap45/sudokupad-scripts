@@ -3,7 +3,7 @@ import { describe, it, before, after } from 'node:test'
 import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
 import { LARGE_PUZZLE_TOOLS_DIALOG, UI_TWEAKS_DIALOG } from '../scripts.mjs'
-import { closeDialogWith, openScriptDialog, closeDialogsAFailedCaseOpens } from '../settings.mjs'
+import { closeDialogWith, dialogButton, openScriptDialog, closeDialogsAFailedCaseOpens } from '../settings.mjs'
 import { addScripts, openWith, reloadWith, scriptSource, useBrowser } from '../session.mjs'
 import { puzzleData, CLASSIC_GIVENS } from '../puzzles.mjs'
 import { plant, openPuzzleStarted } from './large-puzzle-tools-fixtures.mjs'
@@ -64,7 +64,7 @@ const gridRect = (p) => p.evaluate(() => {
   const last = grid.getCell(puzzle.rows - 1, puzzle.cols - 1).elem.getBoundingClientRect()
   return { left: first.left, top: first.top, right: last.right, bottom: last.bottom }
 })
-const windowArea = (p) => p.evaluate(() => ({ left: 0, top: document.querySelector('.topbar').getBoundingClientRect().bottom, right: window.innerWidth, bottom: window.innerHeight }))
+const windowArea = (p) => p.evaluate(() => ({ left: 0, top: Math.max(0, document.querySelector('.topbar').getBoundingClientRect().bottom), right: window.innerWidth, bottom: window.innerHeight }))
 // What the board has to show in: the window below the top bar, to the controls column's left edge, where the column is drawn over the board.
 const roomArea = async (p) => ({ ...await windowArea(p), right: await p.evaluate(() => Math.min(window.innerWidth, document.querySelector('#controls').getBoundingClientRect().left)) })
 const rectOf = (p, selector) => p.locator(selector).evaluate((element) => {
@@ -547,6 +547,23 @@ describe('the switch and Test Large Puzzle UI', { concurrency: false }, () => {
     await p.waitForFunction(() => Framework.features.largepuzzle.featureEnabled)
   })
 
+  it('Corner and Minimap size are hidden and out of reach while the minimap is unticked, and come back with it', async () => {
+    const rowsShown = async () => [await p.locator(CORNER).isVisible(), await p.locator(SIZE).isVisible()]
+    await openScriptDialog(p, 'Large Puzzle Tools', DIALOG)
+    assert.deepEqual(await rowsShown(), [true, true], 'on')
+    const { height } = await rectOf(p, DIALOG)
+    await p.locator(OPTION).setChecked(false)
+    assert.deepEqual(await rowsShown(), [false, false], 'unticked')
+    assert.equal((await rectOf(p, DIALOG)).height, height, 'the rows keep their places, so nothing moves')
+    await dialogButton(p, 'Save').click()
+    await p.locator(DIALOG).waitFor({ state: 'detached' })
+    await openScriptDialog(p, 'Large Puzzle Tools', DIALOG)
+    assert.deepEqual(await rowsShown(), [false, false], 'opened with the minimap off')
+    await dialogButton(p, 'Restore defaults').click()
+    assert.deepEqual(await rowsShown(), [true, true], 'Restore defaults ticks it')
+    await closeDialogWith(p, 'Save', DIALOG)
+  })
+
   it('switching the minimap off hides the map and on shows it again', async () => {
     await zoomIn(p)
     assert.equal(await settle(() => mapShown(p), true), true)
@@ -912,4 +929,191 @@ it('a press before the map\'s first picture keeps the clues outside the grid in 
   } finally {
     await context.close()
   }
+})
+
+describe('a drag that ends on the map, or whose end the map never hears', { concurrency: false }, () => {
+  let context, p
+  before(async () => {
+    ;({ context, p } = await open())
+    await zoomIn(p)
+    await p.locator(MAP).waitFor()
+  })
+  after(async () => { await context.close() })
+
+  const selectedCount = () => p.evaluate(() => Framework.app.puzzle.selectedCells.length)
+  const pan = () => p.evaluate(() => [...Framework.features.largepuzzle.panPos])
+  const mapMiddle = async () => {
+    const map = await rectOf(p, MAP)
+    return [(map.left + map.right) / 2, (map.top + map.bottom) / 2]
+  }
+
+  it('a drag over the board let go on the map ends there: moving on with no button held selects no more cells', async () => {
+    const [x, y] = await boardMiddle(p)
+    await p.mouse.move(x, y)
+    await p.mouse.down()
+    await p.mouse.move(...await mapMiddle(), { steps: 8 })
+    await p.mouse.up()
+    const held = await selectedCount()
+    assert.ok(held > 1, `the drag selected cells: ${held}`)
+    await p.mouse.move(x, y, { steps: 8 })
+    await p.mouse.move(x, y - 120, { steps: 8 })
+    assert.equal(await selectedCount(), held)
+  })
+
+  it('the release of a press that began on the map does not reach the page', async () => {
+    await p.evaluate(() => {
+      const holder = /** @type {any} */ (window)
+      holder.__ups = 0
+      document.addEventListener('mouseup', () => { holder.__ups++ })
+    })
+    const ups = () => p.evaluate(() => /** @type {any} */ (window).__ups)
+    await p.mouse.move(...await mapMiddle())
+    await p.mouse.down()
+    await p.mouse.up()
+    assert.equal(await ups(), 0, 'pressed and let go on the map')
+    await p.mouse.move(300, 150) // over the board, clear of the map and the controls
+    await p.mouse.down()
+    await p.mouse.move(...await mapMiddle(), { steps: 4 })
+    await p.mouse.up()
+    assert.equal(await ups(), 1, 'let go on the map after a press on the board')
+  })
+
+  const ends = {
+    'the window losing focus': () => p.evaluate(() => window.dispatchEvent(new window.Event('blur'))),
+    // A button let go outside the window: the next the page hears is a move with none held.
+    'a move with no button held': () => p.evaluate(() => { document.body.dispatchEvent(new window.PointerEvent('pointermove', { bubbles: true, clientX: 5, clientY: 5, buttons: 0 })) }),
+    Escape: () => p.keyboard.press('Escape')
+  }
+  for (const [name, end] of Object.entries(ends)) {
+    it(`a drag on the map is over at ${name}, and the view and the selection stay as they are`, async () => {
+      await selectCell(p, 4, 4)
+      const [x, y] = await mapMiddle()
+      await p.mouse.move(x, y)
+      await p.mouse.down()
+      await p.mouse.move(x + 10, y - 10, { steps: 2 })
+      const dragged = await pan()
+      await end()
+      assert.deepEqual(await pan(), dragged, 'the end moves nothing')
+      await p.mouse.move(x - 30, y + 30, { steps: 4 })
+      assert.deepEqual(await pan(), dragged, 'the drag goes on')
+      assert.equal(await selectedCount(), 1, 'the selection stays')
+      await p.mouse.up()
+      await p.mouse.move(x, y)
+      await p.mouse.down()
+      await p.mouse.move(x + 20, y, { steps: 2 })
+      assert.notDeepEqual(await pan(), dragged, 'the next press drags again')
+      await p.mouse.up()
+    })
+  }
+})
+
+// SudokuPad draws an overlay's background half see-through.
+const RED = [255, 127, 127]
+const BLUE = [127, 127, 255]
+/** The pixels of the map near `color`. */
+const inked = async (p, color) => {
+  const { data } = await mapPixels(p)
+  let count = 0
+  for (let i = 0; i < data.length; i += 4) if (color.every((want, c) => Math.abs(data[i + c] - want) < 60)) count++
+  return count
+}
+const square = (row, col, backgroundColor) => ({ center: [row + 0.5, col + 0.5], width: 1, height: 1, backgroundColor })
+
+describe('a drawing far outside the grid', { concurrency: false }, () => {
+  for (const out of [4, 6, 15]) {
+    it(`wholly ${out} cells out is on the map, and a press on the map's corner there brings it into the room`, async () => {
+      const { context, p } = await openPuzzle(puzzleData({ id: `minimap-far-${out}`, givens: CLASSIC_GIVENS, overlays: [square(4, 9 + out, '#ff0000'), square(-1 - out, 4, '#0000ff')] }))
+      try {
+        await pictureDrawn(p)
+        assert.ok(await inked(p, RED) > 0, 'the one at the right')
+        assert.ok(await inked(p, BLUE) > 0, 'the one at the top')
+        await pressCorner(p, [1, 0])
+        const drawn = () => p.evaluate(() => {
+          const rects = [...document.querySelectorAll('#svgrenderer #overlay > *')].map((element) => element.getBoundingClientRect())
+          return { right: Math.max(...rects.map((rect) => rect.right)), top: Math.min(...rects.map((rect) => rect.top)) }
+        })
+        const room = await roomArea(p)
+        assert.ok(await settle(async () => {
+          const [{ right, top }, grid] = [await drawn(), await gridRect(p)]
+          // A board no taller than the room is centred in it.
+          const spare = Math.max(0, room.bottom - room.top - (grid.bottom - top)) / 2
+          return Math.abs(right - room.right) <= TOLERANCE_PX && Math.abs(top - room.top - spare) <= TOLERANCE_PX
+        }, true), `the drawings end at the room's edges ${JSON.stringify(room)}, got ${JSON.stringify(await drawn())}`)
+      } finally {
+        await context.close()
+      }
+    })
+  }
+
+  it('can make SudokuPad\'s page scroll, and the box and the next press follow the scroll', async () => {
+    const { context, p } = await openPuzzle(puzzleData({ id: 'minimap-far-scroll', givens: CLASSIC_GIVENS, overlays: [square(4, 24, '#ff0000'), square(-16, 4, '#0000ff')] }))
+    try {
+      await pictureDrawn(p)
+      const scrolled = () => p.evaluate(() => window.scrollY)
+      assert.ok(await settle(async () => (await scrolled()) > 40, true), `the zoom's wheel scrolled the page: ${await scrolled()}`)
+      const before = await boxOnMap(p)
+      await p.evaluate(() => window.scrollTo(0, 0))
+      assert.equal(await settle(async () => (await boxOnMap(p)).top !== before.top, true), true, 'the box moves')
+      await pressCorner(p, [1, 0])
+      const top = () => p.evaluate(() => Math.min(...[...document.querySelectorAll('#svgrenderer #overlay > *')].map((element) => element.getBoundingClientRect().top)))
+      const room = await roomArea(p)
+      assert.ok(await settle(async () => Math.abs(await top() - room.top) <= TOLERANCE_PX, true), `the top drawing is at ${room.top}, got ${await top()}`)
+    } finally {
+      await context.close()
+    }
+  })
+
+  it('that shows nothing leaves the map as it was, and beside one that shows, the map ends at that one', async () => {
+    const shapes = { none: [], unseen: [square(4, 24, '#00000000')], seen: [square(4, 13, '#ff0000')], both: [square(4, 13, '#ff0000'), square(4, 24, '#00000000')] }
+    /** @type {Record<string, number[]>} */
+    const sizes = {}
+    /** @type {Record<string, string>} */
+    const pictures = {}
+    for (const [name, overlays] of Object.entries(shapes)) {
+      const { context, p } = await openPuzzle(puzzleData({ id: `minimap-unseen-${name}`, givens: CLASSIC_GIVENS, overlays }))
+      try {
+        await pictureDrawn(p)
+        const { width, height } = await rectOf(p, MAP)
+        sizes[name] = [width, height]
+        pictures[name] = await picture(p)
+      } finally {
+        await context.close()
+      }
+    }
+    assert.deepEqual(sizes.unseen, sizes.none)
+    assert.deepEqual(sizes.both, sizes.seen)
+    assert.equal(pictures.unseen === pictures.none, true, 'no strip at its edges either')
+    assert.equal(pictures.both === pictures.seen, true, 'the picture beside one that shows')
+    assert.ok(sizes.seen[0] / sizes.seen[1] > 1.4, `14 cells by 9: ${sizes.seen}`)
+  })
+
+  // SudokuPad's fog covers cells only: it leaves a drawing outside the grid in view, so the map shows it too. The mask planted here hides one, as a fog that reached that far would.
+  it('on a fog puzzle is on the map as it is on the board, and one the fog\'s mask hides leaves the map, its size and its edges as with none', async () => {
+    const maps = /** @type {Record<string, { size: number[], picture: string, red: number }>} */ ({})
+    for (const [name, overlays, hidden] of /** @type {[string, any[], boolean][]} */ ([['none', [], false], ['shown', [square(4, 14, '#ff0000')], false], ['hidden', [square(4, 14, '#ff0000')], true]])) {
+      const { context, p } = await openWith(browser(), [], { contextOptions: { viewport: SCALED_DOWN }, seed: plant(DEFAULTS) })
+      try {
+        await openPuzzleStarted(p, { ...fogged(`minimap-fog-far-${name}`, 5, '15'), overlays })
+        await p.waitForFunction(() => document.querySelector('#fog-mask-fog'))
+        if (hidden) {
+          await p.evaluate(() => {
+            const cover = document.createElementNS('http://www.w3.org/2000/svg', 'rect')
+            for (const [key, value] of Object.entries({ x: 576, y: 0, width: 2000, height: 576, fill: '#000' })) cover.setAttribute(key, String(value))
+            document.querySelector('#fog-mask-fog').append(cover)
+          })
+        }
+        await addScripts(p, [SCRIPT_FILE])
+        await turnOnLargePuzzle(p)
+        await zoomIn(p)
+        await pictureDrawn(p)
+        const { width, height } = await rectOf(p, MAP)
+        maps[name] = { size: [width, height], picture: await picture(p), red: await inked(p, RED) }
+      } finally {
+        await context.close()
+      }
+    }
+    assert.ok(maps.shown.red > 0, 'the one in view is on the map')
+    assert.deepEqual(maps.hidden.size, maps.none.size, 'the size')
+    assert.equal(maps.hidden.picture === maps.none.picture, true, 'the picture')
+  })
 })

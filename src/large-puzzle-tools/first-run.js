@@ -11,6 +11,9 @@ export const TURNED_ON_KEY = 'LargePuzzleTools_turnedOn'
  */
 export const turnsOnNow = (marker) => marker === null || marker === undefined
 
+/** What the welcome bar says of SudokuPad's setting while it is on. */
+export const WELCOME_LINE = 'SudokuPad\'s Test Large Puzzle UI setting is now on, for its minimap.'
+
 /**
  * What the dialog says of SudokuPad's setting.
  * @param {boolean} on

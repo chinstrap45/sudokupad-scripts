@@ -11,7 +11,7 @@ const { pastedSettings } = require('../lib/settings-dialog.js')
 const { saveTable } = require('../lib/settings-table.js')
 const { lackingInternals, createGuard } = require('../lib/sudokupad.js')
 const script = require('../src/large-puzzle-tools/large-puzzle-tools.js')
-const { TILE_CELLS, needsTiles, tileOf, tileKey, tileRect, kindOf, skipsCheck, isPerAction, createQuickChecks, MINIMAP_CORNERS, MINIMAP_SIZES, gridFrame, snapToGrid, reachPastGrid, frameOfPixels, mapSize, cornerStyle, screenToMap, mapToScreen, boxOf, roomOf, coveredBy, panToCentre, REDRAW_WAIT_MS, DEFAULT_OPTIONS, readOptions, copiedSettings, pastedOptions, sizeText } = script
+const { TILE_CELLS, needsTiles, tileOf, tileKey, tileRect, kindOf, skipsCheck, isPerAction, createQuickChecks, MINIMAP_CORNERS, MINIMAP_SIZES, gridFrame, snapToGrid, reachPastGrid, scanMargins, frameOfPixels, mapSize, cornerStyle, screenToMap, mapToScreen, boxOf, roomOf, coveredBy, panToCentre, REDRAW_WAIT_MS, DEFAULT_OPTIONS, readOptions, copiedSettings, pastedOptions, sizeText } = script
 const { wrapChecks } = require('../src/large-puzzle-tools/quick-checks.js')
 
 const FILE = 'large-puzzle-tools.user.js'
@@ -428,10 +428,15 @@ test('cornerStyle puts the top corners below the top bar', () => {
   assert.deepEqual(cornerStyle('top-right', 40), { right: '8px', top: '48px' })
 })
 
-test('reachPastGrid is null for a board inside the grid and counts whole cells past it, up to three', () => {
+test('reachPastGrid is null for a board inside the grid and counts whole cells past it, up to fifty', () => {
   assert.equal(reachPastGrid({ x: 0, y: 0, width: 576, height: 576 }, GRID), null)
   assert.deepEqual(reachPastGrid({ x: -32, y: 0, width: 608, height: 700 }, GRID), [1, 0, 0, 2])
-  assert.deepEqual(reachPastGrid({ x: -1000, y: 0, width: 1576, height: 576 }, GRID), [3, 0, 0, 0])
+  assert.deepEqual(reachPastGrid({ x: -1000, y: 0, width: 1576, height: 576 }, GRID), [16, 0, 0, 0])
+  assert.deepEqual(reachPastGrid({ x: -64000, y: 0, width: 64576, height: 64576 }, GRID), [50, 0, 0, 50], 'something that shows nothing, a thousand cells out')
+})
+
+test('scanMargins looks one cell past what is drawn at each side, and never at fewer than three', () => {
+  assert.deepEqual(scanMargins([0, 2, 3, 15]), [3, 3, 4, 16])
 })
 
 test('frameOfPixels turns the pixels of a scan back into board units', () => {
@@ -458,7 +463,9 @@ test('cells outside the playable range are neither checked for conflicts nor com
   assert.equal(quick.completed(puzzle), true, 'a wrong digit in the first row is not compared')
 })
 
-test('snapToGrid puts a side within a tenth of a cell of the grid on the grid, and leaves one further out', () => {
+test('snapToGrid puts a side within an eighth of a cell of the grid, one pixel of the scan, on the grid, and leaves one further out', () => {
+  assert.deepEqual(snapToGrid({ x: -8, y: -8, width: 592, height: 592 }, GRID), gridFrame(GRID), 'the outline\'s stroke fills one pixel')
+  assert.deepEqual(snapToGrid({ x: -16, y: 0, width: 608, height: 576 }, GRID), { x: -16, y: 0, width: 608, height: 576 })
   assert.deepEqual(snapToGrid({ x: -3, y: -3, width: 582, height: 582 }, GRID), gridFrame(GRID))
   assert.deepEqual(snapToGrid({ x: -64, y: -3, width: 646, height: 582 }, GRID), { x: -64, y: 0, width: 640, height: 576 })
 })
