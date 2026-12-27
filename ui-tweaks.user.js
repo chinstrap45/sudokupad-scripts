@@ -54,10 +54,9 @@ var __exports = (() => {
     MARK_SIZES: () => MARK_SIZES,
     MARK_WEIGHTS: () => MARK_WEIGHTS,
     OPTIONS: () => OPTIONS,
+    OPTION_ROWS: () => OPTION_ROWS,
     READERS: () => READERS,
     SIZE_RANGES: () => SIZE_RANGES,
-    SLOW_NOTE: () => SLOW_NOTE,
-    SLOW_OPTIONS: () => SLOW_OPTIONS,
     VERSION: () => VERSION,
     WHEEL_NOTCH: () => WHEEL_NOTCH,
     accumulateWheel: () => accumulateWheel,
@@ -79,7 +78,6 @@ var __exports = (() => {
     removeColorPage: () => removeColorPage,
     samePalette: () => samePalette,
     sampleBoardSvg: () => sampleBoardSvg,
-    saveOptions: () => saveOptions,
     setLetterModeUnder: () => setLetterModeUnder,
     sizeText: () => sizeText,
     steppedIndex: () => steppedIndex,
@@ -850,8 +848,8 @@ ${stack}`;
       `${row} a:focus-visible, ${row} button:focus-visible { outline: 2px solid ${SUDOKUPAD_PURPLE} !important; outline-offset: 2px; }`
     ].join("\n");
   }
-  function renderBottomRow({ prefix, name, version, detailsPage, section }) {
-    const help = detailsPage ? `<a href="${HOMEPAGE_URL}${detailsPage}" target="_blank" rel="noopener">Help: the ${name} page</a>` : `<a href="${HOMEPAGE_URL}${section ? `#${section}` : ""}" target="_blank" rel="noopener">Help</a>`;
+  function renderBottomRow({ prefix, name, version, detailsPage }) {
+    const help = `<a href="${HOMEPAGE_URL}${detailsPage ?? ""}" target="_blank" rel="noopener">Help${detailsPage ? `: the ${name} page` : ""}</a>`;
     return `<style>${bottomRowCss(prefix)}</style><div class="${prefix}bottom-row">${help}<span ${ERROR_LOG_ATTRIBUTE} hidden><button type="button" data-act="copy-error-log">Copy error log</button><button type="button" data-act="clear-error-log">Clear error log</button></span><small class="${prefix}version">v${version} by ${AUTHOR}</small></div>`;
   }
   function showErrorLogLinks(dialog, win) {
@@ -1471,8 +1469,6 @@ ${stack}`;
   var markWeightPx = (options) => options[MARK_WEIGHT] / 100;
   var MARK_WEIGHT_KEY = "UiTweaks_markWeight";
   var savedMarkWeight = oneOf(MARK_WEIGHTS);
-  var SLOW_OPTIONS = [];
-  var SLOW_NOTE = "* can slow a very large puzzle.";
   var OPTION_ROWS = [
     ...OPTIONS.map((option) => ({ name: option.id, key: option.key, fallback: option.default, read: savedBoolean })),
     { name: MARK_HALO, key: MARK_HALO_KEY, fallback: MARK_HALO_DEFAULT, read: savedMarkHalo },
@@ -1484,7 +1480,7 @@ ${stack}`;
   ];
   var optionsTable = settingsOf(OPTION_ROWS);
   var DEFAULT_OPTIONS = optionsTable.defaults;
-  var { read: readOptions, save: saveOptions, readers: READERS, copied: copiedSettings, pasted: pastedOptions } = optionsTable;
+  var { read: readOptions, readers: READERS, copied: copiedSettings, pasted: pastedOptions } = optionsTable;
 
   // src/ui-tweaks/letter-keys.js
   var TOGGLE_KEY = "/";
@@ -2228,7 +2224,7 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS}`, halo, options[HALO_STRENGTH])}${haloW
   // lib/dialog-rows.js
   var small = (hint) => hint ? `<small>${hint}</small>` : "";
   var switchRow = (prefix, { id, label, hint }) => `<label class="${prefix}option"><input type="checkbox" class="${SWITCH_CLASS}" data-option="${id}"><span>${label}${small(hint)}</span></label>`;
-  var rangeRow = (prefix, { name, label, hint, range: { min, max, step }, star = false }) => `<div class="${prefix}option"><label class="${prefix}choice"><span>${label}${star ? " *" : ""}</span><input type="range" class="${prefix}range" data-option="${name}" min="${min}" max="${max}" step="${step}"><output data-readout="${name}"></output></label>${small(hint)}</div>`;
+  var rangeRow = (prefix, { name, label, hint, range: { min, max, step } }) => `<div class="${prefix}option"><label class="${prefix}choice"><span>${label}</span><input type="range" class="${prefix}range" data-option="${name}" min="${min}" max="${max}" step="${step}"><output data-readout="${name}"></output></label>${small(hint)}</div>`;
   var rowRules = (editor, prefix) => [
     `${editor} .${prefix}option { margin: 6px 0; }`,
     `${editor} .${prefix}choice { display: grid; grid-template-columns: 10em 1fr 4em; align-items: center; gap: 12px; }`,
@@ -2285,11 +2281,10 @@ ${editor} .${prefix}divider { margin-left: 0; }
     `${hostWithDialog(`#${DIALOG_ID}`)} { top: 8px !important; bottom: auto !important; }`
   ].join("\n");
   var optionRow = (option) => switchRow(CLASS_PREFIX, option);
-  var sliderRow = (name, label, hint) => rangeRow(CLASS_PREFIX, { name, label, hint, range: SIZE_RANGES[name], star: SLOW_OPTIONS.includes(name) });
+  var sliderRow = (name, label, hint) => rangeRow(CLASS_PREFIX, { name, label, hint, range: SIZE_RANGES[name] });
   var { layout, sectionTitle, divider } = twoColumnHtml(CLASS_PREFIX);
   var SWITCH_ROWS_TITLE = sectionTitle("Keys and buttons");
-  var BOARD_TEXT_ROWS = sectionTitle("Board text") + `<div class="${CLASS_PREFIX}sample-holder"></div>` + sliderRow(MARK_HALO, MARK_HALO_LABEL, "An outline behind every number, so it reads on colored cells. Large sizes can slow big puzzles.") + sliderRow(HALO_STRENGTH, HALO_STRENGTH_LABEL, "Lower is fainter.") + sliderRow(DIGIT_SIZE, "Digit size", "Custom puzzle fonts keep their own size.") + sliderRow(CENTER_MARK_SIZE, "Center mark size", "Marks stop growing at the edge of their cell.") + sliderRow(CORNER_MARK_SIZE, "Corner mark size", "Large marks may overlap.") + sliderRow(MARK_WEIGHT, MARK_WEIGHT_LABEL, "Thickens center and corner marks.") + // The note explains the *.
-  (SLOW_OPTIONS.length ? `<small class="${CLASS_PREFIX}slow-note">${SLOW_NOTE}</small>` : "");
+  var BOARD_TEXT_ROWS = sectionTitle("Board text") + `<div class="${CLASS_PREFIX}sample-holder"></div>` + sliderRow(MARK_HALO, MARK_HALO_LABEL, "An outline behind every number, so it reads on colored cells. Large sizes can slow big puzzles.") + sliderRow(HALO_STRENGTH, HALO_STRENGTH_LABEL, "Lower is fainter.") + sliderRow(DIGIT_SIZE, "Digit size", "Custom puzzle fonts keep their own size.") + sliderRow(CENTER_MARK_SIZE, "Center mark size", "Marks stop growing at the edge of their cell.") + sliderRow(CORNER_MARK_SIZE, "Corner mark size", "Large marks may overlap.") + sliderRow(MARK_WEIGHT, MARK_WEIGHT_LABEL, "Thickens center and corner marks.");
   var COLOR_PAGE_ROWS = sectionTitle("Color pages") + `<div class="${CLASS_PREFIX}option"><button type="button" data-color-page="add">Add color page</button> <button type="button" data-color-page="remove">Remove last added page</button><small>Each page adds nine cell colors. Removing one turns its cells gray.</small></div>`;
   var dialogBody = () => layout(
     SWITCH_ROWS_TITLE + OPTIONS.map(optionRow).join(""),

@@ -1,9 +1,10 @@
 'use strict'
 const test = require('node:test')
 const assert = require('node:assert/strict')
-const { rangeOfCells, r1c1OfRange, sideLabels, savedLabelledRange, labelledRangeIn, loadLabelledRange, saveLabelledRange, forgetLabelledRange, RANGE_PREFIX, RANGE_INDEX_KEY, labelPlacements, fitDecision, bandRects, bandRuns, frameHole, selectionBands, cellsName, cornerBox, cornerName, OPTION_NAMES, penSpot, cellMiddle, cellsTouching, sidesOn, migrateSides, upgradedSides, pairedReach, GROUP_ID, R1C1_ROW_ATTR, R1C1_COL_ATTR, FEATURES, DEFAULT_SETTINGS, SIZE_RANGE, readSettings, saveSettings, buildCss, highlightFill, renderMenu, iconHtml, copiedSettings, READERS, r1c1For, savedPick, cellAtPoint, loadPick, savePick, forgetPick, PICK_PREFIX, PICK_INDEX_KEY, ROW_BUTTON_RULES, numberingOf, shownHighlight, upgradeSaved, EARLIER_LOOK, LOOK_KEY, drawnBoxes } = require('../src/adjustable-grid-labels/adjustable-grid-labels.js')
+const { rangeOfCells, r1c1OfRange, sideLabels, savedLabelledRange, labelledRangeIn, loadLabelledRange, saveLabelledRange, forgetLabelledRange, RANGE_PREFIX, RANGE_INDEX_KEY, labelPlacements, fitDecision, bandRects, bandRuns, frameHole, selectionBands, cellsName, cornerBox, cornerName, OPTION_NAMES, penSpot, cellMiddle, cellsTouching, sidesOn, upgradedSides, pairedReach, GROUP_ID, R1C1_ROW_ATTR, R1C1_COL_ATTR, FEATURES, DEFAULT_SETTINGS, SIZE_RANGE, readSettings, SETTING_ROWS, buildCss, highlightFill, renderMenu, iconHtml, copiedSettings, READERS, r1c1For, savedPick, cellAtPoint, loadPick, savePick, forgetPick, PICK_PREFIX, PICK_INDEX_KEY, ROW_BUTTON_RULES, numberingOf, shownHighlight, upgradeSaved, EARLIER_LOOK, LOOK_KEY, drawnBoxes } = require('../src/adjustable-grid-labels/adjustable-grid-labels.js')
 const { fakeStore, quietly } = require('./fake-store.js')
 const { pastedSettings } = require('../lib/settings-dialog.js')
+const { saveTable } = require('../lib/settings-table.js')
 const { lackingInternals } = require('../lib/sudokupad.js')
 
 const EARLIER = { ...DEFAULT_SETTINGS, ...EARLIER_LOOK }
@@ -183,10 +184,10 @@ test('buildCss: with the page\'s text color the labels take it, a chosen color f
 
 test('the color and Bold are kept under their own keys, the default color and a regular weight as no key', () => {
   const store = fakeStore()
-  saveSettings(store, { ...DEFAULT_SETTINGS, color: '#00aa11', bold: true })
+  saveTable(store, SETTING_ROWS, { ...DEFAULT_SETTINGS, color: '#00aa11', bold: true })
   assert.deepEqual(store.data, { AdjustableGridLabels_color: { v: 0, data: '#00aa11' }, AdjustableGridLabels_bold: { v: 0, data: true } })
   assert.deepEqual(readSettings(store), { ...DEFAULT_SETTINGS, color: '#00aa11', bold: true })
-  saveSettings(store, DEFAULT_SETTINGS)
+  saveTable(store, SETTING_ROWS, DEFAULT_SETTINGS)
   assert.deepEqual(store.data, {})
 })
 
@@ -197,10 +198,10 @@ test('the dialog names the highlight "Highlight selected rows and columns"', () 
 
 test('Highlight selected rows and columns is kept under its own key, off as a saved false and on as no key, and a malformed value reads as on', () => {
   const store = fakeStore()
-  saveSettings(store, { ...DEFAULT_SETTINGS, highlight: false })
+  saveTable(store, SETTING_ROWS, { ...DEFAULT_SETTINGS, highlight: false })
   assert.deepEqual(store.data, { AdjustableGridLabels_highlight: { v: 0, data: false } })
   assert.equal(readSettings(store).highlight, false)
-  saveSettings(store, DEFAULT_SETTINGS)
+  saveTable(store, SETTING_ROWS, DEFAULT_SETTINGS)
   assert.deepEqual(store.data, {})
   assert.equal(quietly(() => readSettings(fakeStore({ AdjustableGridLabels_highlight: { v: 0, data: 'no' } }))).result.highlight, true)
   assert.deepEqual(pastedSettings(JSON.stringify({ AdjustableGridLabels_highlight: false }), READERS).values, { AdjustableGridLabels_highlight: false })
@@ -299,14 +300,14 @@ test('renderMenu: the Look rows are the swatch with its words, then Size with th
 
 test('the settings read back what was saved, each in its envelope, and a default saves as no key', () => {
   const store = fakeStore()
-  saveSettings(store, { ...DEFAULT_SETTINGS, show: false, sides: 4, size: 110 })
+  saveTable(store, SETTING_ROWS, { ...DEFAULT_SETTINGS, show: false, sides: 4, size: 110 })
   assert.deepEqual(store.data, {
     AdjustableGridLabels_show: { v: 0, data: false },
     AdjustableGridLabels_sides: { v: 0, data: 4 },
     AdjustableGridLabels_fontSize: { v: 0, data: 110 }
   })
   assert.deepEqual(readSettings(store), { ...DEFAULT_SETTINGS, show: false, sides: 4, size: 110 })
-  saveSettings(store, DEFAULT_SETTINGS)
+  saveTable(store, SETTING_ROWS, DEFAULT_SETTINGS)
   assert.deepEqual(store.data, {})
 })
 
@@ -375,14 +376,14 @@ test('Paste takes the frame, the band color and the highlight color, an unset hi
 
 test('the frame, the band color and the highlight color are saved by their own keys, each default as no key', () => {
   const store = fakeStore()
-  saveSettings(store, { ...DEFAULT_SETTINGS, frame: 'light', band: '#eeeeee', highlightColor: '#a9d4f5' })
+  saveTable(store, SETTING_ROWS, { ...DEFAULT_SETTINGS, frame: 'light', band: '#eeeeee', highlightColor: '#a9d4f5' })
   assert.deepEqual(store.data, {
     AdjustableGridLabels_frame: { v: 0, data: 'light' },
     AdjustableGridLabels_bandColor: { v: 0, data: '#eeeeee' },
     AdjustableGridLabels_highlightColor: { v: 0, data: '#a9d4f5' }
   })
   assert.deepEqual(readSettings(store), { ...DEFAULT_SETTINGS, frame: 'light', band: '#eeeeee', highlightColor: '#a9d4f5' })
-  saveSettings(store, DEFAULT_SETTINGS)
+  saveTable(store, SETTING_ROWS, DEFAULT_SETTINGS)
   assert.deepEqual(store.data, {})
 })
 
@@ -433,13 +434,15 @@ test('shownHighlight: an unset highlight shows as its tint over the band it is d
 const old = (side, data) => [`AdjustableGridLabels_${side}`, { v: 0, data }]
 const migrated = (entries) => {
   const store = fakeStore(Object.fromEntries(entries))
-  migrateSides(store)
+  quietly(() => upgradeSaved(store))
   return store.data
 }
 
-test('migrateSides: a choice already saved stands, and a malformed old value reads as on', () => {
-  assert.deepEqual(migrated([old('bottom', false), ['AdjustableGridLabels_sides', { v: 0, data: 4 }]]), { AdjustableGridLabels_sides: { v: 0, data: 4 } })
-  const { result } = quietly(() => migrated([old('top', 'no'), old('left', true)]))
+test('upgradeSaved moves the old side keys: a choice already saved stands, and a malformed old value reads as on', () => {
+  const kept = migrated([old('bottom', false), ['AdjustableGridLabels_sides', { v: 0, data: 4 }]])
+  assert.deepEqual(kept.AdjustableGridLabels_sides, { v: 0, data: 4 })
+  assert.equal(kept.AdjustableGridLabels_bottom, undefined)
+  const result = migrated([old('top', 'no'), old('left', true)])
   assert.deepEqual(result.AdjustableGridLabels_sides, { v: 0, data: 4 })
   assert.equal(result.AdjustableGridLabels_top, undefined)
 })
@@ -497,7 +500,7 @@ test('upgradeSaved: an unreadable value whose copy the browser refused stays whe
 
 test('upgradeSaved: it runs once, so a new install that saves a setting keeps the new look', () => {
   const { store } = upgraded({})
-  saveSettings(store, { ...DEFAULT_SETTINGS, show: false })
+  saveTable(store, SETTING_ROWS, { ...DEFAULT_SETTINGS, show: false })
   upgradeSaved(store)
   assert.deepEqual(readSettings(store), { ...DEFAULT_SETTINGS, show: false })
 })
@@ -870,7 +873,7 @@ const at = (...pairs) => pairs.map(([row, col]) => ({ row, col }))
 test('the dialog names the corner name "Name selected cells in the top-left corner", and it is off and kept under its own key', () => {
   assert.equal(OPTION_NAMES.nameSelected, 'Name selected cells in the top-left corner')
   const store = fakeStore()
-  saveSettings(store, { ...DEFAULT_SETTINGS, nameSelected: true })
+  saveTable(store, SETTING_ROWS, { ...DEFAULT_SETTINGS, nameSelected: true })
   assert.deepEqual(store.data, { AdjustableGridLabels_nameSelected: { v: 0, data: true } })
   assert.equal(readSettings(store).nameSelected, true)
   assert.equal(quietly(() => readSettings(fakeStore({ AdjustableGridLabels_nameSelected: { v: 0, data: 'yes' } }))).result.nameSelected, false)
@@ -992,7 +995,7 @@ test('cellsName with a range: a cell outside it is left out of the name, and non
 
 test('the settings: Letters is kept under its own key, off as no key, and a malformed value reads as off', () => {
   const store = fakeStore()
-  saveSettings(store, { ...DEFAULT_SETTINGS, letters: true })
+  saveTable(store, SETTING_ROWS, { ...DEFAULT_SETTINGS, letters: true })
   assert.deepEqual(store.data, { AdjustableGridLabels_letters: { v: 0, data: true } })
   assert.equal(readSettings(store).letters, true)
   assert.equal(quietly(() => readSettings(fakeStore({ AdjustableGridLabels_letters: { v: 0, data: 'yes' } }))).result.letters, false)

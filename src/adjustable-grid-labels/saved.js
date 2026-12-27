@@ -104,7 +104,7 @@ export const SETTING_ROWS = [
 export const OPTION_NAMES = { bold: 'Bold', highlight: 'Highlight selected rows and columns', nameSelected: 'Name selected cells in the top-left corner', letters: 'Letters for the labels before 1' }
 export const settingsTable = settingsOf(SETTING_ROWS)
 export const DEFAULT_SETTINGS = settingsTable.defaults
-export const { read: readSettings, save: saveSettings, saveChanged: saveChangedSettings, readers: READERS, copied: copiedSettings } = settingsTable
+export const { read: readSettings, saveChanged: saveChangedSettings, readers: READERS, copied: copiedSettings } = settingsTable
 
 // Older versions saved a key per side, read once: all four on (a missing side is on) is 4 sides, anything else 2. A choice already saved stands.
 const OLD_SIDE_KEYS = SIDES.map((side) => KEY_PREFIX + side)
@@ -123,10 +123,6 @@ function moveSides (store) {
 }
 /** @param {Store} store */
 const dropOldSides = (store) => OLD_SIDE_KEYS.forEach((key) => store.removeData(key))
-/** @param {Store} store */
-export function migrateSides (store) {
-  if (moveSides(store)) dropOldSides(store)
-}
 
 // A new install's look is quiet. A browser holding any earlier key keeps its look: once, the earlier defaults are written for each setting it never saved, and LOOK_KEY marks that done.
 export const LOOK_KEY = `${KEY_PREFIX}quietDefaults`

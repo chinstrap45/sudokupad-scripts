@@ -376,8 +376,8 @@ function joinBottomRow (dialog, version) {
   return undoSlot
 }
 
-/** @param {Guard} guard @param {{ id: string, name: string, version: string, copy: () => Promise<void>, dropOld: () => void }} context */
-export function createDialog (guard, { id, name, version, copy, dropOld }) {
+/** @param {Guard} guard @param {{ name: string, version: string, copy: () => Promise<void>, dropOld: () => void }} context */
+export function createDialog (guard, { name, version, copy, dropOld }) {
   const entry = guard.features.settings
   const dialogs = guard.dialogsFor(entry)
   const { titles } = guard.features
@@ -427,7 +427,7 @@ export function createDialog (guard, { id, name, version, copy, dropOld }) {
         { tag: 'text', innerHTML: renderDialogTitle({ prefix: PREFIX, name, copyPaste: false }) },
         { tag: 'text', innerHTML: `<div class="${PREFIX}off-note" ${OFF_NOTE_ATTRIBUTE}></div>` },
         { tag: 'text', innerHTML: `<div id="${BODY_ID}"></div>` },
-        { tag: 'text', innerHTML: renderBottomRow({ prefix: PREFIX, name, version, section: id }) },
+        { tag: 'text', innerHTML: renderBottomRow({ prefix: PREFIX, name, version, detailsPage: 'puzzle-history.html' }) },
         { tag: 'options', options: buttons.map(({ content, handler }) => ({ tag: 'button', content, handler })) }
       ]
     })

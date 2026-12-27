@@ -47,10 +47,6 @@ for (const [file, folder] of MOVED) {
     assert.deepEqual(collisionNames(fs.readFileSync(path.join(ROOT, file), 'utf8'), folder), [])
   })
 
-  test(`${file} is ignored by the linter, which reads ${folder}/ instead`, () => {
-    assert.ok(require('../package.json').standard.ignore.includes(file))
-  })
-
   test(`${file} exports the names ${folder}/'s entry file exports`, () => {
     assert.deepEqual(Object.keys(require(path.join(ROOT, file))).sort(), Object.keys(require(entryOf(file))).sort())
   })
@@ -59,6 +55,10 @@ for (const [file, folder] of MOVED) {
     for (const name of [`${path.basename(folder)}.js`, 'header.txt']) assert.ok(fs.existsSync(path.join(ROOT, folder, name)), name)
   })
 }
+
+test('the linter ignores every built script with one pattern, and reads src/ instead', () => {
+  assert.deepEqual(require('../package.json').standard.ignore, ['docs/research/**', '*.user.js'])
+})
 
 test('every published script has a source folder that exists, and a handover has none, so it is never built', () => {
   for (const file of publishedScriptFiles()) assert.ok(fs.statSync(path.join(ROOT, SOURCE_FOLDERS[file] ?? 'missing')).isDirectory(), file)

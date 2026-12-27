@@ -46,19 +46,7 @@
     ],
     "ignore": [
       "docs/research/**",
-      "adjustable-grid-labels.user.js",
-      "auto-color-cells.user.js",
-      "dark-page.user.js",
-      "auto-rules-resizer.user.js",
-      "large-puzzle-tools.user.js",
-      "logic-masters-list-tools.user.js",
-      "logic-masters-puzzle-preview.user.js",
-      "pen-tool-extras.user.js",
-      "penpa-redirect.user.js",
-      "puzzle-history.user.js",
-      "puzzle-megapack.user.js",
-      "text-anywhere.user.js",
-      "ui-tweaks.user.js"
+      "*.user.js"
     ]
   }
 }

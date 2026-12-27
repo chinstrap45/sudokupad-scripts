@@ -25,4 +25,4 @@ export const OPTION_ROWS = [
 ]
 export const optionsTable = settingsOf(OPTION_ROWS)
 export const DEFAULT_OPTIONS = optionsTable.defaults
-export const { read: readOptions, save: saveOptions, readers: READERS, copied: copiedSettings, pasted: pastedOptions } = optionsTable
+export const { read: readOptions, readers: READERS, copied: copiedSettings, pasted: pastedOptions } = optionsTable

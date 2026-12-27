@@ -3,13 +3,12 @@
 // It rewrites each `<!-- slideshow:id -->` ... `<!-- /slideshow:id -->` block in the pages of site/, so the first slide and its caption show with scripting off.
 const fs = require('node:fs')
 const path = require('node:path')
+const { escapeHtml } = require('./lib/basics.js')
 const { SITE_DIR, pictureAddress, runOnSite } = require('./site-pages.js')
 
 const SHOWS = JSON.parse(fs.readFileSync(path.join(SITE_DIR, 'slideshows.json'), 'utf8'))
 const BLOCK = /^([ \t]*)<!-- slideshow:([\w-]+) -->\n[\s\S]*?\n[ \t]*<!-- \/slideshow:\2 -->/gm
 const OPENING = /<!-- slideshow:([\w-]+) -->/g
-
-const escape = text => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
 
 const renderShow = ({ name, dir, width, height, slides }, indent) => {
   const at = n => ' '.repeat(indent + n)
@@ -20,16 +19,16 @@ const renderShow = ({ name, dir, width, height, slides }, indent) => {
     ...slides.flatMap((slide, i) => {
       const { picture, animation, alt } = slide
       const size = `width="${slide.width ?? width}" height="${slide.height ?? height}"`
-      const still = n => `${at(n)}<img class="slide${current(i)}" src="${pictureAddress(dir + picture)}" alt="${escape(alt)}" ${size}>`
+      const still = n => `${at(n)}<img class="slide${current(i)}" src="${pictureAddress(dir + picture)}" alt="${escapeHtml(alt)}" ${size}>`
       // A visitor who prefers reduced motion gets the still picture alone; the animation is only a <source> for everyone else.
       return animation
         ? [`${at(4)}<picture>`, `${at(6)}<source media="(prefers-reduced-motion: no-preference)" srcset="${pictureAddress(dir + animation)}">`, still(6), `${at(4)}</picture>`]
         : [still(4)]
     }),
     `${at(2)}</div>`,
-    `${at(2)}<div class="slide-bar" data-name="${escape(name)}">`,
+    `${at(2)}<div class="slide-bar" data-name="${escapeHtml(name)}">`,
     `${at(4)}<div class="slide-captions">`,
-    ...slides.map(({ caption }, i) => `${at(6)}<p class="slide-caption${current(i)}">${escape(caption)}</p>`),
+    ...slides.map(({ caption }, i) => `${at(6)}<p class="slide-caption${current(i)}">${escapeHtml(caption)}</p>`),
     `${at(4)}</div>`,
     `${at(2)}</div>`,
     `${at(0)}</div>`
@@ -54,4 +53,4 @@ const syncText = (text, shows = SHOWS) => {
 
 if (require.main === module) runOnSite((html) => syncText(html))
 
-module.exports = { renderShow, syncText, SHOWS, escape }
+module.exports = { renderShow, syncText, SHOWS }

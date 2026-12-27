@@ -82,7 +82,7 @@ function startBackups () {
     }
     return pictures.draw({ timer })
   }
-  const open = createDialog(scriptGuard, { id: SCRIPT_ID, name: SCRIPT_NAME, version: VERSION, copy: copyAndDraw, dropOld: pictures.dropOld })
+  const open = createDialog(scriptGuard, { name: SCRIPT_NAME, version: VERSION, copy: copyAndDraw, dropOld: pictures.dropOld })
   const tellFull = () => backup.run(() => {
     writeStyle(`${FULL_BAR_CLASS}-style`, actionBarCss(FULL_BAR_CLASS, 'open-list'))
     const action = { act: 'open-list', label: OPEN_LABEL }

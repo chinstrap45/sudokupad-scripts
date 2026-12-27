@@ -158,27 +158,24 @@ inBrowser(() => {
     startParts(freed)
   }
   const site = siteOf(location)
+  // The step after the page has settled, the same on both sites. `entries` is the settings entries, null where the page has none to list.
+  /** @param {string[] | null} entries @param {() => void} open */
+  const afterLoad = (entries, open) => {
+    if (lookDue(site, isChosen(), looked())) firstLook(site, running, entries, open)
+    else showCopiesBar(lookForCopies(onHere, running, entries))
+    startFreed()
+    if (!isAnswered() && partsOn(savedSwitches(), ALL_IDS).length === 0) showWelcomeBar({ text: emptyText(site), ids: [], open })
+  }
   if (site === 'sudokupad') {
     onSudokuPad(() => megapackGuard.start(() => {
       const dialog = startSwitches()
       const open = () => megapackGuard.features.settings.run(() => openOnSudokuPad(dialog))
       addMenuItem(open)
-      setTimeout(() => {
-        const entries = (Framework.settingsOpts ?? []).map(({ name }) => name)
-        if (lookDue(site, isChosen(), looked())) firstLook(site, running, entries, open)
-        else showCopiesBar(lookForCopies(onHere, running, entries))
-        startFreed()
-        if (!isAnswered() && partsOn(savedSwitches(), ALL_IDS).length === 0) showWelcomeBar({ text: emptyText(site), ids: [], open })
-      }, SETTLE_MS)
+      setTimeout(() => afterLoad((Framework.settingsOpts ?? []).map(({ name }) => name), open), SETTLE_MS)
     }), { keepSnow: true })
   } else if (site === 'logic-masters') {
     addMenuItem(openChoice)
-    onDocumentReady(() => setTimeout(() => {
-      if (lookDue(site, isChosen(), looked())) firstLook(site, running, null, openChoice)
-      else showCopiesBar(lookForCopies(onHere, running, null))
-      startFreed()
-      if (!isAnswered() && partsOn(savedSwitches(), ALL_IDS).length === 0) showWelcomeBar({ text: emptyText(site), ids: [], open: openChoice })
-    }, SETTLE_MS))
+    onDocumentReady(() => setTimeout(() => afterLoad(null, openChoice), SETTLE_MS))
   }
   // A Penpa+ page the redirect leaves at once gets an item that is never used.
   if (site === 'penpa') addMenuItem(openChoice)
