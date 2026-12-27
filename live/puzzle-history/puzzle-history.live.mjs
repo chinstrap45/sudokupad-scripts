@@ -460,7 +460,8 @@ describe('Puzzle History', { concurrency: 3 }, () => {
     return asked
   }
   const putShortids = (p, shortids) => p.evaluate(([prefix, list]) => list.forEach((shortid, i) => {
-    const time = Date.now() - (i + 1) * 1000
+    // Well before the puzzle just played, which on a slow machine was more than a second ago.
+    const time = Date.now() - 600000 - (i + 1) * 1000
     window.localStorage.setItem(`${prefix}progress_long-${i}`, JSON.stringify({ v: 0, data: { text: JSON.stringify({ time, shortid }), time } }))
   }), [GM_PREFIX, shortids])
   const NOT_FOUND_NOTE = 'title not found'
