@@ -3,7 +3,7 @@ import { GUIDE_CLASS, GUIDE_PX, HIT_MARGIN_PX, MOVING_OPACITY, RECTANGLE_CLASS, 
 import { CELL_UNITS, SETTLE_SLACK_MS, SPEED_WINDOW_MS, axisLocked, gridLines, isPlacing, lockedAxis, snapAxis } from './drag.js'
 import { boardView, drawnPoint, grownBox, isClick, isSmallRectangle, noteScreenBox, notesTouched, roundToTenth, screenPoint, touchesBox } from './geometry.js'
 import { noteOpacity } from './note-look.js'
-import { NOTE_ELEMENT, boardMap, holdCursor, notesLayer, placeOver } from './page.js'
+import { NOTE_ELEMENT, boardMap, eventPoint, holdCursor, notesLayer, placeOver } from './page.js'
 import { dropGesture, gestureOf, startGesture } from './state.js'
 /** @import { Drag, BoardMap, Rect } from './types.js' */
 
@@ -56,9 +56,7 @@ export function createGestures ({ state, parts }) {
   // A press that never moved opens no text box. A lost pointer (a blur, a tool switch, a move with the button up) cancels an erase, a move and a resize as Escape does, so nothing is saved that the release never confirmed.
   // A held Ctrl or Shift switches the tool for as long as it is held with the button still down, which loses nothing: `kept` lets the move end as the release would.
   function endGesture (kept = false) {
-    parts.keyHolds.stopHold()
-    parts.keyHolds.stopSizeHold()
-    parts.saving.releaseHeld()
+    parts.keyHolds.endHolds()
     parts.board.flushFrame()
     dropGesture(state, gestureOf(state, 'erase'))
     if (!kept) state.pressHeld = false
@@ -275,5 +273,51 @@ export function createGestures ({ state, parts }) {
     }
   }
 
-  return { begin, showMove, endGesture, cancelDrag, clearDrag, clearMove, dragMoves, clickNote, endDrag, endErase, touchMoves, recordSample, touchAlong }
+  // The tool's press, move and release hand each gesture here, which makes it, feeds it and ends it.
+  /**
+   * @param {number[]} point
+   * @param {BoardMap} map
+   */
+  function startErase (point, map) {
+    // An erase works on the notes as they are, so `begin` first ends any arrow or size hold.
+    const at = map.toBoard(point)
+    begin({ kind: 'erase', last: at, pending: [], touched: new Set() })
+    touchAlong(at, at, map)
+  }
+  /** @param {MouseEvent} event */
+  function moveErase (event) {
+    gestureOf(state, 'erase').pending.push(eventPoint(event))
+    parts.board.inFrame('erase', touchMoves)
+  }
+  /** @param {MouseEvent} event */
+  function finishErase (event) {
+    gestureOf(state, 'erase').pending.push(eventPoint(event))
+    touchMoves()
+    endErase()
+  }
+  /**
+   * @param {MouseEvent} event
+   * @param {number} start the index of the note pressed, or -1
+   */
+  function startDrag (event, start) {
+    const point = eventPoint(event)
+    const shift = event.shiftKey
+    if (start !== -1 && !shift && !state.selected.includes(start)) parts.noteList.select([start])
+    const move = start === -1 || shift ? null : state.selected.map((index) => ({ index, note: state.puzzleNotes[index] }))
+    begin({ kind: 'drag', start, move, points: [point], pending: [], samples: [[...point, window.performance.now()]], settle: null, shift, detail: event.detail, rectangle: null })
+  }
+  /** @param {MouseEvent} event */
+  function moveDrag (event) {
+    const drag = gestureOf(state, 'drag')
+    if (event.type === 'mousemove') state.holdShift = event.shiftKey
+    if (drag.cancelled) return
+    // The browser goes on sending a held drag's moves past the window's edge, so the frame checks each one.
+    drag.pending.push(eventPoint(event))
+    recordSample(drag, eventPoint(event))
+    parts.board.inFrame('drag', dragMoves)
+  }
+  // A click acts only on the release of Text Anywhere's own press, never on a release or click alone.
+  const finishDrag = () => endDrag(clickNote)
+
+  return { begin, showMove, endGesture, cancelDrag, clearDrag, clearMove, dragMoves, endDrag, startErase, moveErase, finishErase, startDrag, moveDrag, finishDrag }
 }

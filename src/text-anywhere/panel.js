@@ -2,7 +2,7 @@ import { editedColorSet } from '../../lib/color-set.js'
 import { installHoldToEdit } from '../../lib/hold-to-edit.js'
 import { SETTINGS_ICON_SVG } from '../../lib/panel.js'
 import { sliderRowMarkup } from '../../lib/slider-row.js'
-import { BACKGROUND_CLASS, BACKGROUND_FILL_CLASS, CLASS_PREFIX, CLEAR_CLASS, HIDE_ALL_CLASS, OPACITY_SLIDER, SETTINGS_CLASS, SIZE_SLIDER, SLIDERS_CLASS, SLIDER_ROWS_CLASS, SLIDER_ROW_CLASS, TEXT_GLYPH, TOOL_NAME, TRAY_CLASS } from './constants.js'
+import { BACKGROUND_CLASS, BACKGROUND_FILL_CLASS, CLASS_PREFIX, CLEAR_CLASS, HIDE_ALL_CLASS, SETTINGS_CLASS, SLIDERS_CLASS, SLIDER_ROWS_CLASS, SLIDER_ROW_CLASS, TEXT_GLYPH, TOOL_NAME, TRAY_CLASS } from './constants.js'
 import { SLIDER_LOOKS } from './looks.js'
 
 /** @param {import('./types.js').Deps} deps */
@@ -90,14 +90,14 @@ export function createPanel ({ textTool, settingsUi, state, parts }) {
     unmarkColor()
     if (looks.color !== null) keypad().querySelector(`button[data-key="${looks.color}"]`).classList.add('current')
     // A slider the dialog hid has no element; one shown and missing throws into the feature guard.
-    if (state.look.sizeShown) {
-      const slider = /** @type {HTMLInputElement} */ (document.getElementById(SIZE_SLIDER))
+    for (const [id, row] of Object.entries(SLIDER_LOOKS)) {
+      if (!state.look[row.shown]) continue
+      const slider = /** @type {HTMLInputElement} */ (document.getElementById(id))
       // The range is the grid's, and a puzzle loaded in place can change it. The bounds first, so the value is not clamped to the old ones.
-      const { min, max, step } = parts.looks.panelRange(SIZE_SLIDER)
+      const { min, max, step } = parts.looks.panelRange(id)
       Object.assign(slider, { min: String(min), max: String(max), step: String(step) })
-      slider.value = String(looks.width)
+      slider.value = String(looks[row.name])
     }
-    if (state.look.opacityShown) { const slider = /** @type {HTMLInputElement} */ (document.getElementById(OPACITY_SLIDER)); slider.value = String(looks.opacity) }
     showBackground()
     const clear = /** @type {HTMLElement} */ (document.querySelector(`.${CLEAR_CLASS}`))
     const label = state.selected.length ? DELETE_SELECTED_LABEL : CLEAR_LABEL
