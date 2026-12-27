@@ -470,4 +470,3 @@ Every path:
 - `docs/research/ui-tweaks/marks-halo-compare.png`
 - `docs/research/ui-tweaks/ui-tweaks.png`
 - `docs/research/ui-tweaks/ui-tweaks-board-text.png`
-- `docs/research/ui-tweaks/ui-tweaks-color-pages.png`
