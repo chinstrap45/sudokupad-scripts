@@ -166,7 +166,7 @@ export function fitDecision (before, extent, view) {
   return { changed: true, refit: extent.width > 0 && (pastEdge(extent, view) || shrunk) }
 }
 
-// With a side off, the bands run the board's whole box on their length, so no white is left past the grid's end. SudokuPad fits the box to what the SVG
+// With a side off, but not under a Light frame, the bands run the board's whole box on their length, so no white is left past the grid's end. SudokuPad fits the box to what the SVG
 // draws, in steps (docs/research/adjustable-grid-labels/box-and-bands.md), so a rect to the box's edge would be fitted out again each time. What a filter
 // paints is not in what it fits to: each such band has an unstroked line across its far end whose filter floods the band's color from a unit before the
 // end to past the board, and the box clips the rest. A wide stroke would not do: Firefox counts strokes in the bounds SudokuPad fits to.

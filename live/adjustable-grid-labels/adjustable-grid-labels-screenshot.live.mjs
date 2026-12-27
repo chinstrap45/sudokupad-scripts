@@ -4,7 +4,7 @@ import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { openWith, useBrowser } from '../session.mjs'
 import { screenshotOf } from '../board.mjs'
-import { FILE, FRAME_ID, GROUP_ID, LABELS, NUMBERS_ID } from './adjustable-grid-labels-fixtures.mjs'
+import { FILE, FRAME_ID, GROUP_ID, LABELS, NUMBERS_ID, plantSaved } from './adjustable-grid-labels-fixtures.mjs'
 
 const browser = useBrowser()
 
@@ -22,9 +22,7 @@ const displays = (p) => p.evaluate(async ([ids]) => {
   return result
 }, [[GROUP_ID, NUMBERS_ID, FRAME_ID]])
 
-const plantFrame = (choice) => async (p) => {
-  if (choice) await p.addInitScript((data) => window.localStorage.setItem('svencodes_AdjustableGridLabels_frame', JSON.stringify({ v: 0, data })), choice)
-}
+const plantFrame = (choice) => async (p) => { if (choice) await plantSaved(p, { frame: choice }) }
 
 describe('Adjustable Grid Labels in SudokuPad\'s screenshot', { concurrency: false }, () => {
   for (const [name, files, frame, choice] of /** @type {[name: string, files: string[], frame: boolean, choice?: string][]} */ ([['a normal page', [FILE], false], ['Dark Page', [FILE, 'dark-page.user.js'], true], ['Dark Page with a Light frame', [FILE, 'dark-page.user.js'], true, 'light']])) {

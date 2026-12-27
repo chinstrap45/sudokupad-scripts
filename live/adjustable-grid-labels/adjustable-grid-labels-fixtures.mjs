@@ -31,6 +31,12 @@ export const plantEarlierInstall = (p) => p.addInitScript((mark) => {
   window.localStorage.setItem('svencodes_AdjustableGridLabels_show', JSON.stringify({ v: 0, data: true }))
 }, LOOK_KEY)
 
+// Settings as a browser holds them, by the name after `AdjustableGridLabels_`, put back at every load.
+/** @type {(p: Page, saved: Record<string, unknown>) => Promise<unknown>} */
+export const plantSaved = (p, saved) => p.addInitScript((settings) => {
+  for (const [name, data] of Object.entries(settings)) window.localStorage.setItem('svencodes_AdjustableGridLabels_' + name, JSON.stringify({ v: 0, data }))
+}, saved)
+
 /** @param {import('playwright').Browser} browser @param {{ seed?: (p: Page) => Promise<unknown>, contextOptions?: import('playwright').BrowserContextOptions }} [options] */
 export async function open (browser, options = {}) {
   const opened = await openWith(browser, [FILE], options)
