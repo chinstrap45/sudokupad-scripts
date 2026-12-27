@@ -43,6 +43,8 @@ interface Window {
   __closes: number
   __boardStyleReads: number
   __textReads: number
+  __records: number
+  __checks: number
   __contextmenu: boolean[]
   __copyWatch: MutationObserver
   __countReleases: () => void

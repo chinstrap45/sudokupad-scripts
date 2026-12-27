@@ -1815,6 +1815,7 @@ ${selectors.join(", ")} { stroke-width: ${size + weight}px !important; }` : "";
     );
     for (const [i, part] of partsOf(under).entries()) {
       part.removeAttribute("id");
+      part.classList.remove("conflict");
       for (const [at, name] of PAINT_STYLES.entries()) part.style.setProperty(name, looks[i].paint[at]);
     }
     return { under, over: copiedOver ? (
@@ -1996,14 +1997,18 @@ ${selectors.join(", ")} { stroke-width: ${size + weight}px !important; }` : "";
   function pictureWork(records) {
     const wasIn = /* @__PURE__ */ new Map();
     const attributeBefore = /* @__PURE__ */ new Map();
-    for (const { type, target, attributeName, oldValue, addedNodes, removedNodes } of records) {
+    for (const record of records) {
+      const { type, target } = record;
       if (type === "attributes") {
+        const { attributeName, oldValue } = record;
         let before = attributeBefore.get(target);
         if (!before && watchedBoard?.contains(target)) attributeBefore.set(target, before = /* @__PURE__ */ new Map());
         const seen = before?.get(attributeName);
         if (seen) seen.count++;
         else before?.set(attributeName, { old: oldValue, count: 1 });
+        continue;
       }
+      const { addedNodes, removedNodes } = record;
       for (const node of removedNodes) if (!wasIn.has(node)) wasIn.set(node, true);
       for (const node of addedNodes) if (!wasIn.has(node)) wasIn.set(node, false);
     }
@@ -2014,16 +2019,11 @@ ${selectors.join(", ")} { stroke-width: ${size + weight}px !important; }` : "";
       passingStyle: (node) => node instanceof window.Element && node.matches("style, link") && !node.isConnected && wasIn.get(node) === false,
       /** @param {MutationRecord} record */
       putBack: ({ type, target, attributeName }) => {
-        const seen = type === "attributes" && target instanceof window.Element ? attributeBefore.get(target)?.get(attributeName) : void 0;
+        const seen = type === "attributes" ? attributeBefore.get(target)?.get(attributeName) : void 0;
         return seen !== void 0 && seen.count > 1 && seen.old === /** @type {Element} */
         target.getAttribute(String(attributeName));
       }
     };
-  }
-  function putCopiesClassesBack(records) {
-    for (const { attributeName, target, oldValue } of records) {
-      if (attributeName === "class" && oldValue !== null && target instanceof window.Element && target.closest(`#${HALO_LAYER_ID}`)) target.setAttribute("class", oldValue);
-    }
   }
   function isRestyled() {
     const reading = createReading();
@@ -2104,7 +2104,6 @@ ${selectors.join(", ")} { stroke-width: ${size + weight}px !important; }` : "";
     if (!on) return;
     const keepInStep = (records) => digitHalo.run(() => {
       const all = [...records, ...haloWatches.flatMap((watch) => watch.takeRecords())];
-      putCopiesClassesBack(all);
       const plan = haloPlanOf(all);
       if (plan.size > 0) drawHaloCopies(plan);
       watchBoard();

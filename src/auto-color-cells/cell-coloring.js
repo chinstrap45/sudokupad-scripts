@@ -16,6 +16,10 @@ import { outsideGroups, restoredColoring, strippedGivens } from './undo-history.
 /** @param {App} app */
 const allCells = (app) => [].concat(app.puzzle.cells).flat(Infinity)
 
+// The apps whose conflict checks are held back now. SudokuPad checks after each action inside an undo step and at its end, and each check writes the class of every conflicting mark on the
+// board, so only the last one is let through (#2151).
+const checksHeld = new WeakSet()
+
 // SudokuPad undoes everything between groupstart and groupend in one step.
 /**
  * @template T
@@ -24,9 +28,11 @@ const allCells = (app) => [].concat(app.puzzle.cells).flat(Infinity)
  */
 function inOneUndoStep (app, fn) {
   app.act({ type: 'groupstart' })
+  checksHeld.add(app)
   try {
     return fn()
   } finally {
+    checksHeld.delete(app)
     app.act({ type: 'groupend' })
   }
 }
@@ -355,6 +361,8 @@ export function installCellColoring (session, app) {
   const { coloring, modeHistory, loadGroups } = session
   coloring.run(() => {
     const restartUndo = trackRestartUndo(app, coloring.bind)
+    // On a finished board none is held: SudokuPad's Check on Finish looks at the last digit's own check before it says the puzzle is solved.
+    coloring.wrap(app, 'check', (stock, opts) => checksHeld.has(app) && opts?.checkConflicts && !app.puzzle.isCompleted() ? undefined : stock(opts))
     // The replay length to cut the Restart's coloring back to at the next forced save, which `Puzzle.execUndo` makes in the same turn as its push; a later turn finds it cleared.
     /** @type {number | null} */
     let cutReplayAtSave = null

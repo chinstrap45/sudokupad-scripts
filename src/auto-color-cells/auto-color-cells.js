@@ -33,6 +33,7 @@ const FEATURES = {
     needs: {
       'Framework.getApp': 'function',
       'app.act': 'function',
+      'app.check': 'function',
       'app.select': 'function',
       'app.deselect': 'function',
       'app.on': 'function',
@@ -43,6 +44,7 @@ const FEATURES = {
       'app.puzzle.replayStack': 'array',
       'app.puzzle.on': 'function',
       'app.puzzle.saveProgress': 'function',
+      'app.puzzle.isCompleted': 'function',
       'app.puzzle.addEventListener': 'function',
       'app.puzzle.removeEventListener': 'function'
     }
