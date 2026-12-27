@@ -1,7 +1,7 @@
 import { savedHex } from '../../lib/color-math.js'
 import { isPlainObject } from '../../lib/basics.js'
 import { loadIndexed, saveIndexed, forgetIndexed } from '../../lib/puzzle-index.js'
-import { savedBoolean, tableKeys, tableDefaults, readTable, copiedTable, pasteReaders, saveRow, saveTable, saveChangedTable } from '../../lib/settings-table.js'
+import { savedBoolean, oneOf, tableKeys, tableDefaults, readTable, copiedTable, pasteReaders, saveRow, saveTable, saveChangedTable } from '../../lib/settings-table.js'
 import { loadEnveloped, saveEnveloped } from '../../lib/store.js'
 import { SIDES } from './labels.js'
 /** @typedef {import('./labels.js').Cell} Cell */
@@ -82,14 +82,12 @@ const savedLabelColor = (data) => (data === QUIET_COLOR ? QUIET_COLOR : savedCol
 export const chosenHex = (color) => savedHex(color)
 const ENVELOPE = { load: loadEnveloped, save: saveEnveloped }
 export const SIDE_CHOICES = [2, 4]
-/** @param {any} data whatever storage holds */
-const savedSides = (data) => (SIDE_CHOICES.includes(data) ? data : undefined)
+const savedSides = oneOf(SIDE_CHOICES)
 /** @param {number} count */
 export const sidesOn = (count) => ({ top: true, left: true, bottom: count === 4, right: count === 4 })
 const SIDES_KEY = `${KEY_PREFIX}sides`
 export const FRAME_CHOICES = ['dark', 'light']
-/** @param {any} data whatever storage holds */
-const savedFrame = (data) => (FRAME_CHOICES.includes(data) ? data : undefined)
+const savedFrame = oneOf(FRAME_CHOICES)
 // A light band defaults to the page's white, so none shows.
 const BAND_BLENDED = '#ffffff'
 export const SETTING_ROWS = [

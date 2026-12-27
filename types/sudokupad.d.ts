@@ -76,3 +76,6 @@ declare function GM_deleteValue (key: string): void
 declare function GM_listValues (): string[]
 // Tampermonkey's menu, which `@grant` gives the Megapack: absent where the manager has none.
 declare function GM_registerMenuCommand (name: string, handler: () => void): unknown
+
+// One of SudokuPad's own cell objects (`app.puzzle.cells`), whose members are SudokuPad's.
+type SudokuCell = any

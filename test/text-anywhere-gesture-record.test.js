@@ -1,10 +1,15 @@
 'use strict'
 const test = require('node:test')
 const assert = require('node:assert/strict')
+const { dialogDefaults } = require('../src/text-anywhere/saved-looks.js')
 const { createState, dropGesture, gestureOf, pressOf, startGesture } = require('../src/text-anywhere/state.js')
 
 const erase = () => /** @type {import('../src/text-anywhere/types.js').Erase} */ ({ kind: 'erase', last: [0, 0], pending: [], touched: new Set() })
 const hold = () => /** @type {import('../src/text-anywhere/types.js').Hold} */ ({ kind: 'hold', arrows: new Set(['ArrowLeft']), start: 0, timer: null, sizeKey: null })
+
+test('a new state starts its looks at the dialog defaults', () => {
+  assert.deepEqual(createState().look, dialogDefaults())
+})
 
 test('the gesture record names the one gesture in progress, and a held key is not a press', () => {
   const state = createState()

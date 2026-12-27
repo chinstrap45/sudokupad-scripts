@@ -57,7 +57,7 @@ export function wireSwitches (body, ids) {
 /**
  * Returns what opens the dialog of switches, one for each part. It shows the switches as saved when it opens, which a first look since the page loaded may have changed.
  * Copy and Paste carry the switches and every script's settings, which SudokuPad's page holds (`transfer.js`).
- * @param {{ guard: ReturnType<typeof import('../../lib/sudokupad.js').createGuard>, dialogs: any, feature: Feature, saved: Feature, name: string, version: string, parts: { id: string, name: string, summary: string, sites: import('./sites.js').Site[] }[] }} context
+ * @param {{ guard: Guard, dialogs: any, feature: Feature, saved: Feature, name: string, version: string, parts: { id: string, name: string, summary: string, sites: import('./sites.js').Site[] }[] }} context
  */
 export function createSwitchDialog ({ guard, dialogs, feature, saved, name, version, parts }) {
   const ids = parts.map(({ id }) => id)

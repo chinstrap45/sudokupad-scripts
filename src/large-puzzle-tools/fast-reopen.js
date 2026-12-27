@@ -11,7 +11,7 @@
 export const skipsCheck = ({ replayPlaying, cellRendering }) => replayPlaying === true && cellRendering === false
 
 /**
- * @param {ReturnType<typeof import('../../lib/sudokupad.js').createGuard>['features'][string]} guarded the guard's `fastReopen` feature
+ * @param {Guard['features'][string]} guarded the guard's `fastReopen` feature
  * @param {any} checker SudokuPad's Conflict Checker feature, `Framework.features.conflictchecker`
  * @param {any} app SudokuPad's app
  * @param {() => unknown} isOn read at each call, so the wrapper stays when the switch is off

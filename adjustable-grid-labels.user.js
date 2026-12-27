@@ -1555,6 +1555,13 @@ ${stack}`;
 
   // lib/settings-table.js
   var savedBoolean = (data) => typeof data === "boolean" ? data : void 0;
+  var oneOf = (values) => (data) => values.includes(
+    /** @type {T} */
+    data
+  ) ? (
+    /** @type {T} */
+    data
+  ) : void 0;
   function sameValue(a, b) {
     return a === b || isPlainObject(a) && isPlainObject(b) && Object.keys(a).every((name) => a[name] === b[name]);
   }
@@ -2061,11 +2068,11 @@ ${stack}`;
   var chosenHex = (color) => savedHex(color);
   var ENVELOPE = { load: loadEnveloped, save: saveEnveloped };
   var SIDE_CHOICES = [2, 4];
-  var savedSides = (data) => SIDE_CHOICES.includes(data) ? data : void 0;
+  var savedSides = oneOf(SIDE_CHOICES);
   var sidesOn = (count) => ({ top: true, left: true, bottom: count === 4, right: count === 4 });
   var SIDES_KEY = `${KEY_PREFIX}sides`;
   var FRAME_CHOICES = ["dark", "light"];
-  var savedFrame = (data) => FRAME_CHOICES.includes(data) ? data : void 0;
+  var savedFrame = oneOf(FRAME_CHOICES);
   var BAND_BLENDED = "#ffffff";
   var SETTING_ROWS = [
     { name: "show", key: `${KEY_PREFIX}show`, read: savedBoolean, fallback: true },

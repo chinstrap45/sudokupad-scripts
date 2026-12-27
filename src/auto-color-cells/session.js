@@ -6,7 +6,6 @@ import { createModeHistory } from './undo-history.js'
 
 /** @typedef {import('./types.js').Mode} Mode */
 /** @typedef {import('./types.js').ProfileState} ProfileState */
-/** @typedef {ReturnType<typeof import('../../lib/sudokupad.js').createGuard>} Guard */
 
 /**
  * @param {Guard} guard

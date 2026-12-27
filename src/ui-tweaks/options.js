@@ -1,4 +1,4 @@
-import { savedBoolean, tableDefaults, readTable, copiedTable, pasteReaders, withPasted, saveTable, saveChangedTable } from '../../lib/settings-table.js'
+import { savedBoolean, oneOf, tableDefaults, readTable, copiedTable, pasteReaders, withPasted, saveTable, saveChangedTable } from '../../lib/settings-table.js'
 
 // Each option's saved boolean is kept under its own key, which is also its name in Copy settings.
 /** @typedef {ReturnType<typeof tableDefaults>} Options the options by name: each one's value is a boolean, a number or a corner name, by its row */
@@ -42,8 +42,7 @@ export const sizeText = (name, value) => {
   if (name === MARK_HALO) return value === MARK_HALO_DEFAULT ? 'Off' : `${value} px`
   return `${value}%`
 }
-/** @type {Reader} */
-const savedMarkHalo = (data) => (MARK_HALO_SIZES.includes(data) ? data : undefined)
+const savedMarkHalo = oneOf(MARK_HALO_SIZES)
 
 // How solid the halo is, in percent: the alpha of its color.
 export const HALO_STRENGTH = 'haloStrength'
@@ -51,24 +50,21 @@ export const HALO_STRENGTH_LABEL = 'Halo strength'
 export const HALO_STRENGTHS = stepsOf(SIZE_RANGES.haloStrength)
 const HALO_STRENGTH_KEY = 'UiTweaks_haloStrength'
 const HALO_STRENGTH_DEFAULT = 70
-/** @type {Reader} */
-const savedHaloStrength = (data) => (HALO_STRENGTHS.includes(data) ? data : undefined)
+const savedHaloStrength = oneOf(HALO_STRENGTHS)
 
 // The sizes of digits (givens and entered) and of center and corner marks, in percent of SudokuPad's own (docs/research/sudokupad-digit-size.md).
 export const DIGIT_SIZE = 'digitSize'
 export const DIGIT_SIZES = stepsOf(SIZE_RANGES.digitSize)
 export const DIGIT_SIZE_DEFAULT = 100
 const DIGIT_SIZE_KEY = 'UiTweaks_digitSize'
-/** @type {Reader} */
-const savedDigitSize = (data) => (DIGIT_SIZES.includes(data) ? data : undefined)
+const savedDigitSize = oneOf(DIGIT_SIZES)
 export const CENTER_MARK_SIZE = 'centerMarkSize'
 export const CORNER_MARK_SIZE = 'cornerMarkSize'
 export const MARK_SIZES = stepsOf(MARK_RANGE)
 export const MARK_SIZE_DEFAULT = 100
 const CENTER_MARK_SIZE_KEY = 'UiTweaks_centerMarkSize'
 const CORNER_MARK_SIZE_KEY = 'UiTweaks_cornerMarkSize'
-/** @type {Reader} */
-const savedMarkSize = (data) => (MARK_SIZES.includes(data) ? data : undefined)
+const savedMarkSize = oneOf(MARK_SIZES)
 
 // Mark weight: the stroke that thickens center and corner marks, in hundredths of a board px so the slider lands on 0.75 exactly; 0 is Off.
 export const MARK_WEIGHT = 'markWeight'
@@ -78,8 +74,7 @@ export const MARK_WEIGHT_DEFAULT = 0
 /** @param {Record<string, any>} options the weight in px */
 export const markWeightPx = (options) => options[MARK_WEIGHT] / 100
 const MARK_WEIGHT_KEY = 'UiTweaks_markWeight'
-/** @type {Reader} */
-const savedMarkWeight = (data) => (MARK_WEIGHTS.includes(data) ? data : undefined)
+const savedMarkWeight = oneOf(MARK_WEIGHTS)
 
 // The options with a choice that adds more than 100 ms to an entry's redraw on Sudokuvania 2 (docs/research/ui-tweaks/slow-board-text-choices.md).
 /** @type {string[]} */

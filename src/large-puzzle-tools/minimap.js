@@ -43,7 +43,7 @@ const rectOf = (element) => { const { left, top, right, bottom } = element.getBo
 // `options` reads the saved options at each call: `minimap`, `minimapCorner` and `minimapSize`. Returns `start`, which watches the board, `optionsChanged`, to call when an
 // option changes, and `remove`, for a feature that has turned off. A change to UI Tweaks' halo or sizes is seen by the map itself (`styleKey`).
 /**
- * @param {ReturnType<typeof import('../../lib/sudokupad.js').createGuard>} guard
+ * @param {Guard} guard
  * @param {{ options: () => Record<string, any> }} setup
  */
 export function createMinimap (guard, { options }) {

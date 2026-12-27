@@ -3,7 +3,6 @@ import { changedRows, withPasted, tableKeys, pastedNames } from '../../lib/setti
 import { CLASS_PREFIX } from './ids.js'
 import { LIMITS, limitFromBox, saveChangedLimits, READERS, copiedSettings } from './limits.js'
 
-/** @typedef {ReturnType<typeof import('../../lib/sudokupad.js').createGuard>} Guard */
 /** @typedef {import('./limits.js').Limit} Limit */
 
 // A restore that throws turns the fit off, as does `fitPage` catching its own throw inside it, so the fit being off afterwards means the reset failed.

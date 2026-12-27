@@ -14,7 +14,6 @@ import { FONT_BAR_GAP_PX, CORNER_PX, TEXT_CLASS, STYLE, rulesPane, controlsColum
 /** @typedef {import('./fit-math.js').Drag} Drag */
 /** @typedef {import('./fit-math.js').Sizing} Sizing */
 /** @typedef {import('./reading-place.js').Place} Place */
-/** @typedef {ReturnType<typeof import('../../lib/sudokupad.js').createGuard>} Guard */
 
 const RESIZE_MS = 100
 

@@ -1909,18 +1909,26 @@ test('gridTarget: arrows move by one along a row and by a row down a column, ski
 })
 
 const IN_FORCE = { from: { name: 'A' }, to: { name: 'A' } }
+// Session modes, `{ on }` (OFF above), each its own object: the history hands one back as it was given, so a test compares one by identity (`assert.equal`), which `deepEqual` does not.
+const assertStep = (target, mode, profile) => {
+  assert.equal(target.mode, mode)
+  assert.deepEqual({ profile: target.profile, pageOnly: target.pageOnly }, { profile, pageOnly: false })
+}
+const CELL = { on: true }
+const DIGIT = { on: true }
+const BOTH = { on: true }
 
 test('createModeHistory: Undo to a length below a step gives the mode before the earliest step taken back, Redo the mode after the latest put back', () => {
   const history = createModeHistory()
-  history.record(6, 'off', 'cell', IN_FORCE)
-  history.record(12, 'cell', 'digit', IN_FORCE)
-  history.record(18, 'digit', 'both', IN_FORCE)
+  history.record(6, OFF, CELL, IN_FORCE)
+  history.record(12, CELL, DIGIT, IN_FORCE)
+  history.record(18, DIGIT, BOTH, IN_FORCE)
   assert.equal(history.undo(18), undefined)
-  assert.equal(history.undo(5).mode, 'off')
+  assert.equal(history.undo(5).mode, OFF)
   assert.equal(history.redo(5), undefined)
-  assert.equal(history.redo(18).mode, 'both')
-  assert.equal(history.undo(11).mode, 'cell')
-  assert.equal(history.undo(0).mode, 'off')
+  assert.equal(history.redo(18).mode, BOTH)
+  assert.equal(history.undo(11).mode, CELL)
+  assert.equal(history.undo(0).mode, OFF)
 })
 
 test('createModeHistory: Undo gives the cell profile before the earliest step taken back, Redo the one after the latest put back, across several steps at once', () => {
@@ -1928,8 +1936,8 @@ test('createModeHistory: Undo gives the cell profile before the earliest step ta
   const a = { name: 'A' }
   const b = { name: 'B' }
   const c = { name: 'C' }
-  history.record(6, 'cell', 'cell', { from: a, to: b })
-  history.record(12, 'cell', 'cell', { from: b, to: c })
+  history.record(6, CELL, CELL, { from: a, to: b })
+  history.record(12, CELL, CELL, { from: b, to: c })
   assert.deepEqual(history.undo(5).profile, a)
   assert.deepEqual(history.redo(12).profile, c)
   assert.deepEqual(history.undo(11).profile, b)
@@ -1940,20 +1948,20 @@ test('createModeHistory: an Undo given the profile in force makes it the one a R
   const history = createModeHistory()
   const a = { name: 'A' }
   const b = { name: 'B' }
-  history.record(6, 'cell', 'cell', { from: a, to: a })
-  history.record(12, 'cell', 'digit', { from: a, to: a })
-  assert.deepEqual(history.undo(6, b), { mode: 'cell', profile: a, pageOnly: false })
-  assert.deepEqual(history.redo(12), { mode: 'digit', profile: b, pageOnly: false })
-  assert.deepEqual(history.undo(0, b), { mode: 'cell', profile: a, pageOnly: false })
-  assert.deepEqual(history.redo(6), { mode: 'cell', profile: a, pageOnly: false })
-  assert.deepEqual(history.redo(12), { mode: 'digit', profile: b, pageOnly: false })
+  history.record(6, CELL, CELL, { from: a, to: a })
+  history.record(12, CELL, DIGIT, { from: a, to: a })
+  assertStep(history.undo(6, b), CELL, a)
+  assertStep(history.redo(12), DIGIT, b)
+  assertStep(history.undo(0, b), CELL, a)
+  assertStep(history.redo(6), CELL, a)
+  assertStep(history.redo(12), DIGIT, b)
 })
 
 test('createModeHistory: an Undo given the profile the step already names keeps the step\'s groups, so a Redo of a Save puts the saved groups back', () => {
   const history = createModeHistory()
   const before = { name: 'A', groups: [{ key: 'a', digits: ['1'] }] }
   const saved = { name: 'A', groups: [{ key: 'b', digits: ['1'] }] }
-  history.record(6, 'cell', 'cell', { from: before, to: saved })
+  history.record(6, CELL, CELL, { from: before, to: saved })
   assert.deepEqual(history.undo(0, { name: 'A' }).profile, before)
   assert.deepEqual(history.redo(6).profile, saved)
 })
@@ -1962,10 +1970,10 @@ test('createModeHistory and withCellProfile: an Undo across a mode step keeps th
   const ones = [{ key: 'a', digits: ['1'] }]
   const edited = [{ key: 'b', digits: ['1'] }]
   const history = createModeHistory()
-  history.record(12, 'cell', 'digit', { from: { name: 'A' }, to: { name: 'A' } })
+  history.record(12, CELL, DIGIT, { from: { name: 'A' }, to: { name: 'A' } })
   const state = { profiles: [{ name: 'A', groups: edited }, { name: 'B', groups: ones }], active: 0 }
   const target = history.undo(6, { name: 'A' })
-  assert.equal(target.mode, 'cell')
+  assert.equal(target.mode, CELL)
   assert.deepEqual(withCellProfile(state, target.profile).profiles[0].groups, edited)
   assert.deepEqual(withCellProfile(state, history.redo(12).profile).profiles[0].groups, edited)
 })
@@ -1998,32 +2006,32 @@ test('withCellProfile: a name no profile bears leaves the state as it is', () =>
 
 test('createModeHistory: a new step or forgetRedo drops the steps that could have been redone', () => {
   const history = createModeHistory()
-  history.record(6, 'off', 'cell', IN_FORCE)
+  history.record(6, OFF, CELL, IN_FORCE)
   history.undo(0)
   history.forgetRedo()
   assert.equal(history.redo(99), undefined)
-  history.record(6, 'off', 'cell', IN_FORCE)
+  history.record(6, OFF, CELL, IN_FORCE)
   history.undo(0)
-  history.record(4, 'off', 'both', IN_FORCE)
+  history.record(4, OFF, BOTH, IN_FORCE)
   assert.equal(history.redo(99), undefined)
 })
 
 test('createModeHistory: a restart sets the steps aside, and the Undo that loads the board from before it brings them back', () => {
   const history = createModeHistory()
-  history.record(6, 'off', 'cell', IN_FORCE)
+  history.record(6, OFF, CELL, IN_FORCE)
   history.restart(true)
   assert.equal(history.undo(0), undefined)
   history.restoreBeforeRestart()
-  assert.equal(history.undo(0).mode, 'off')
+  assert.equal(history.undo(0).mode, OFF)
   history.restart(true)
   history.restart(true)
   history.restoreBeforeRestart()
-  assert.equal(history.redo(99).mode, 'cell')
+  assert.equal(history.redo(99).mode, CELL)
 })
 
 test('createModeHistory: a Restart after something was entered since the last one sets aside what the second Restart left, not the steps from before the first', () => {
   const history = createModeHistory()
-  history.record(5, 'off', 'cell', IN_FORCE)
+  history.record(5, OFF, CELL, IN_FORCE)
   history.restart(true)
   // Something was entered, so SudokuPad's board from before the second Restart is the one with that entry, and the Off step is not on it.
   history.restart(false)
@@ -2140,17 +2148,17 @@ test('replayFromOpening: the coloring, then the selections as they are, and with
 
 test('createModeHistory: a step taken back that was never recorded is put back by the Redo that reaches its length', () => {
   const history = createModeHistory()
-  history.record(20, 'off', 'cell', IN_FORCE)
+  history.record(20, OFF, CELL, IN_FORCE)
   history.undo(8)
-  history.tookBack(8, 'off', 'cell', IN_FORCE)
+  history.tookBack(8, OFF, CELL, IN_FORCE)
   assert.equal(history.redo(5), undefined)
-  assert.equal(history.redo(8).mode, 'cell')
+  assert.equal(history.redo(8).mode, CELL)
 })
 
 test('createModeHistory: a step taken back that was never recorded moves this page only, in its Redo and in the Undo after it, and a recorded step does not (#2128)', () => {
   const history = createModeHistory()
-  history.record(4, 'off', 'cell', IN_FORCE)
-  history.tookBack(8, 'off', 'cell', IN_FORCE)
+  history.record(4, OFF, CELL, IN_FORCE)
+  history.tookBack(8, OFF, CELL, IN_FORCE)
   assert.equal(history.redo(8).pageOnly, true)
   assert.equal(history.undo(7).pageOnly, true)
   assert.equal(history.redo(8).pageOnly, true)

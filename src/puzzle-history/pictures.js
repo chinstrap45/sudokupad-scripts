@@ -11,8 +11,6 @@ const CELL_PX = 32
 // A drawing slower than this keeps the minute timer from drawing again (#2116): on a large board one costs a long stretch of the page's time.
 export const SLOW_DRAW_MS = 100
 
-/** @typedef {ReturnType<typeof import('../../lib/sudokupad.js').createGuard>} Guard */
-
 const openId = () => String(Framework.app.puzzle.puzzleId)
 
 // Whether the board shows the saved progress and no more than the solver sees.

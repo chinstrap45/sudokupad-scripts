@@ -7,7 +7,7 @@ import { STYLE_ID, BOARD_CLASS, BOARD_ID, buildCss } from './page-css.js'
 
 /**
  * Paints the page and starts the script on a SudokuPad page, with the entry's `guard` and `script`.
- * @param {ReturnType<typeof import('../../lib/sudokupad.js').createGuard>} guard
+ * @param {Guard} guard
  * @param {{ name: string, version: string }} script
  */
 export function runPage (guard, script) {
