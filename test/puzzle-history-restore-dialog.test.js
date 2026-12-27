@@ -23,7 +23,7 @@ class Channel {
   close () { channels.delete(this) }
 }
 
-/** @param {import('node:test').TestContext} t @param {{ copy?: string | null, saved?: string, mark?: number, before?: (backups: any) => void, counts?: boolean, channel?: typeof Channel, showModal?: () => void }} [options] */
+/** @param {import('node:test').TestContext} t @param {{ copy?: string | null, saved?: string, mark?: number, before?: (backups: any) => void, counts?: boolean, channel?: typeof Channel | null, showModal?: () => void }} [options] */
 async function openPage (t, { copy = COPY, saved, mark, before = () => {}, counts = true, channel = Channel, showModal = () => {} } = {}) {
   const page = /** @type {any} */ (globalThis)
   const kept = { document: page.document, Framework: page.Framework, window: { ...page.window } }
@@ -230,7 +230,7 @@ test('answered in another window while the player is there, the page waits for t
 })
 
 test('a window that was not told of the answer, in a browser that cannot tell it, finds it when the player comes to it', async (t) => {
-  const { show, offered, counters, fire, backups } = await openPage(t, { channel: undefined })
+  const { show, offered, counters, fire, backups } = await openPage(t, { channel: null })
   show()
   assert.deepEqual(offered(), ['abc'])
   backups.answerPending('abc')
