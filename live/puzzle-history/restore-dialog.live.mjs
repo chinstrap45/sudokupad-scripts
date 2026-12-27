@@ -9,14 +9,13 @@ import { closeList, followPackLink, listDrawn, packLinkFor, pickFromList, puzzle
 import { GM_PREFIX, installAtIdle, MEGAPACK, SCRIPT_FILES, useBrowser } from '../session.mjs'
 import { canvasPixels } from '../pixels.mjs'
 import { settle, SETTLE_MS } from '../settle.mjs'
-import { EMPTY_PAGE, leaveAndClear, serveEmptyPage } from './puzzle-history-fixtures.mjs'
+import { EMPTY_PAGE, leaveAndClear, offersNothing, RESTORE_DIALOG as DIALOG, serveEmptyPage } from './puzzle-history-fixtures.mjs'
 import { PARTS } from '../../src/puzzle-megapack/sites.js'
 import { SWITCHES_KEY } from '../../src/puzzle-megapack/switches.js'
 
 /** @typedef {import('playwright').Page} Page */
 /** @typedef {import('../session.mjs').Script} Script */
 
-const DIALOG = 'dialog.puzzle-history-restore'
 const SCRIPTS = ['puzzle-history.user.js', 'text-anywhere.user.js']
 const NOTE_AT = [6.5, 2.5]
 const NO_NOTE = ' (not pictured)'
@@ -98,11 +97,6 @@ const digitCount = (p) => p.evaluate(() => Framework.app.puzzle.cells.filter((ce
 const shows = async (p, digits, notes) => {
   assert.equal(await settle(() => digitCount(p), digits), digits)
   assert.deepEqual(await settle(() => texts(p), notes), notes)
-}
-// A "nothing happened" window.
-const offersNothing = async (p) => {
-  await p.waitForTimeout(600)
-  assert.deepEqual(await offered(p), [])
 }
 const opensWith = async (p, url, digits, notes) => {
   await goto(p, url)
