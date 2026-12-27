@@ -7,11 +7,12 @@ const path = require('node:path')
 const { fakeStore, quietly } = require('./fake-store.js')
 const { startScript } = require('./unit-start.js')
 const {
-  LIMITS, limitFromBox, readLimits, saveLimits, noLimits, autoPaneFit,
+  LIMITS, limitFromBox, readLimits, noLimits, autoPaneFit,
   largestSize, rulesRoom, rulesContainer, rulesWidth, autoFontPx, offsetFontPx, fitRulesPane, clearFit,
   copiedSettings, READERS, dragRulesBox, clampDrag, draggedPane, loadSizing, openSizing, adoptSizings, saveSizing, savePart, stepSizing, noSizing, SIZING_KEY_PREFIX, SIZING_INDEX_KEY, noRulesDrag, isLandscape, makeTrailing, watchCornerDrag, watchFontHold, watchHover, FONT_BAR_ID, STYLE, HOVER_CLASS, CLASS_PREFIX, resetSizeIn, FEATURES
 } = require('../src/auto-rules-resizer/auto-rules-resizer.js')
 const { pastedSettings } = require('../lib/settings-dialog.js')
+const { saveTable } = require('../lib/settings-table.js')
 const { lackingInternals } = require('../lib/sudokupad.js')
 const { scriptFromSrc } = require('./script-from-src.js')
 const readPaste = (text) => pastedSettings(text, READERS)
@@ -268,7 +269,7 @@ test('readLimits: a saved limit that cannot be read is no limit, and is kept und
   const { result, warnings } = quietly(() => readLimits(store))
   assert.deepEqual(result, noLimits())
   assert.equal(warnings.length, 1)
-  saveLimits(store, { maxWidth: 640, maxHeight: null })
+  saveTable(store, LIMITS, { maxWidth: 640, maxHeight: null })
   assert.equal(store.data[`${MAX_WIDTH_KEY}_unreadable`], 'wide')
 })
 
@@ -280,11 +281,11 @@ test('a saved limit loads exactly when the same value pastes (a whole number bel
   }
 })
 
-test('saveLimits: saves a limit in its envelope and removes the key of an empty one, so a fresh install saves nothing', () => {
+test('saving a limit: saves a limit in its envelope and removes the key of an empty one, so a fresh install saves nothing', () => {
   const store = fakeStore({ [MAX_HEIGHT_KEY]: 500 })
-  saveLimits(store, { maxWidth: 700, maxHeight: null })
+  saveTable(store, LIMITS, { maxWidth: 700, maxHeight: null })
   assert.deepEqual(store.data, { [MAX_WIDTH_KEY]: { v: 0, data: 700 } })
-  saveLimits(store, noLimits())
+  saveTable(store, LIMITS, noLimits())
   assert.deepEqual(store.data, {})
 })
 

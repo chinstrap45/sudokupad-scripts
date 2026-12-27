@@ -1187,8 +1187,8 @@ ${stack}`;
       `${row} a:focus-visible, ${row} button:focus-visible { outline: 2px solid ${SUDOKUPAD_PURPLE} !important; outline-offset: 2px; }`
     ].join("\n");
   }
-  function renderBottomRow({ prefix, name, version, detailsPage, section }) {
-    const help = detailsPage ? `<a href="${HOMEPAGE_URL}${detailsPage}" target="_blank" rel="noopener">Help: the ${name} page</a>` : `<a href="${HOMEPAGE_URL}${section ? `#${section}` : ""}" target="_blank" rel="noopener">Help</a>`;
+  function renderBottomRow({ prefix, name, version, detailsPage }) {
+    const help = `<a href="${HOMEPAGE_URL}${detailsPage ?? ""}" target="_blank" rel="noopener">Help${detailsPage ? `: the ${name} page` : ""}</a>`;
     return `<style>${bottomRowCss(prefix)}</style><div class="${prefix}bottom-row">${help}<span ${ERROR_LOG_ATTRIBUTE} hidden><button type="button" data-act="copy-error-log">Copy error log</button><button type="button" data-act="clear-error-log">Clear error log</button></span><small class="${prefix}version">v${version} by ${AUTHOR}</small></div>`;
   }
   function showErrorLogLinks(dialog, win) {
@@ -2908,10 +2908,6 @@ ${stack}`;
   }
 
   // src/pen-tool-extras/pen-panel.js
-  function adoptArrowSpacing(runtime) {
-    redrawArrowLines(runtime);
-    syncPenPanel(runtime);
-  }
   function adoptThickness(runtime) {
     redrawArrowLines(runtime);
     document.querySelectorAll(`#${THICKNESS_SLIDER}`).forEach((el) => {
@@ -2998,7 +2994,6 @@ ${stack}`;
   var OWN_PARTS = `.${SLIDERS}, .${LINE_MODE_BUTTON}, .${SETTINGS_BUTTON}, .${TRAY_CLASS}, .${PAGE_BUTTON}`;
   function removePanelParts() {
     document.querySelectorAll(OWN_PARTS).forEach((el) => el.remove());
-    removePageButtons();
   }
   function installPenPanel(runtime, { onSave, onOpenSettings }) {
     const { steps } = runtime;
@@ -3071,7 +3066,7 @@ ${stack}`;
     thickness: adoptThickness,
     opacity: adoptOpacity,
     dash: syncPenPanel,
-    arrowSpacing: adoptArrowSpacing,
+    arrowSpacing: redrawArrowLines,
     outlineWidth: adoptOutline,
     outline: adoptOutline,
     lineStyles: (runtime) => {

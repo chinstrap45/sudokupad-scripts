@@ -15,9 +15,8 @@ import { SETTING_ROWS as PEN_ROWS } from '../pen-tool-extras/settings.js'
 import { COLORS_KEY as NOTE_COLORS_KEY, withNewKeys } from '../text-anywhere/keys.js'
 import { LOOKS as NOTE_LOOKS, READERS as NOTE_READERS, copiedSettings as copiedNotes, saveLook } from '../text-anywhere/saved-looks.js'
 import { OPTION_ROWS as TWEAK_ROWS, READERS as TWEAK_READERS, copiedSettings as copiedTweaks } from '../ui-tweaks/options.js'
-import { snapshotChoice } from './choice.js'
-import { markChosen } from './first-run.js'
-import { partsAfterPaste, partsOn, saveSwitches, savedSwitches, switchesFor } from './switches.js'
+import { saveChoice, snapshotChoice } from './choice.js'
+import { partsAfterPaste, partsOn, savedSwitches } from './switches.js'
 
 export const SWITCHES_COPY_KEY = 'megapack_switches'
 
@@ -133,8 +132,7 @@ export function copyPasteOf ({ ids, pageStore, feature }, show) {
     apply: (values) => {
       const pasted = values[SWITCHES_COPY_KEY]
       if (pasted) {
-        saveSwitches(switchesFor(ids, partsAfterPaste(savedSwitches(), ids, pasted)))
-        markChosen()
+        saveChoice(ids, partsAfterPaste(savedSwitches(), ids, pasted))
       }
       writeSettings(pageStore, values)
       // Boxes ticked and not yet saved stay as they are unless the paste carried switches.

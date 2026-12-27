@@ -830,8 +830,8 @@ ${stack}`;
       `${row} a:focus-visible, ${row} button:focus-visible { outline: 2px solid ${SUDOKUPAD_PURPLE} !important; outline-offset: 2px; }`
     ].join("\n");
   }
-  function renderBottomRow({ prefix, name, version, detailsPage, section }) {
-    const help = detailsPage ? `<a href="${HOMEPAGE_URL}${detailsPage}" target="_blank" rel="noopener">Help: the ${name} page</a>` : `<a href="${HOMEPAGE_URL}${section ? `#${section}` : ""}" target="_blank" rel="noopener">Help</a>`;
+  function renderBottomRow({ prefix, name, version, detailsPage }) {
+    const help = `<a href="${HOMEPAGE_URL}${detailsPage ?? ""}" target="_blank" rel="noopener">Help${detailsPage ? `: the ${name} page` : ""}</a>`;
     return `<style>${bottomRowCss(prefix)}</style><div class="${prefix}bottom-row">${help}<span ${ERROR_LOG_ATTRIBUTE} hidden><button type="button" data-act="copy-error-log">Copy error log</button><button type="button" data-act="clear-error-log">Clear error log</button></span><small class="${prefix}version">v${version} by ${AUTHOR}</small></div>`;
   }
   function showErrorLogLinks(dialog, win) {
@@ -2113,7 +2113,7 @@ ${stack}`;
   var OPTION_NAMES = { bold: "Bold", highlight: "Highlight selected rows and columns", nameSelected: "Name selected cells in the top-left corner", letters: "Letters for the labels before 1" };
   var settingsTable = settingsOf(SETTING_ROWS);
   var DEFAULT_SETTINGS = settingsTable.defaults;
-  var { read: readSettings, save: saveSettings, saveChanged: saveChangedSettings, readers: READERS, copied: copiedSettings } = settingsTable;
+  var { read: readSettings, saveChanged: saveChangedSettings, readers: READERS, copied: copiedSettings } = settingsTable;
   var OLD_SIDE_KEYS = SIDES.map((side) => KEY_PREFIX + side);
   var sidesFromOld = (isOn) => SIDES.every(isOn) ? 4 : 2;
   function moveSides(store2) {
@@ -5145,7 +5145,7 @@ ${stack}`;
   ), read: savedLimit(limit.floor), envelope: { load: loadEnveloped, save: saveEnveloped } }));
   var table = settingsOf(LIMITS, LIMITS.map((limit) => ({ ...limit, read: pastedLimit(limit) })));
   var noLimits = () => ({ ...table.defaults });
-  var { read: readLimits, save: saveLimits, saveChanged: saveChangedLimits, readers: READERS3, copied: copiedSettings3 } = table;
+  var { read: readLimits, saveChanged: saveChangedLimits, readers: READERS3, copied: copiedSettings3 } = table;
 
   // src/auto-rules-resizer/fit-pane.js
   function rulesContainer(rules, getStyle) {
@@ -6250,7 +6250,7 @@ ${stack}`;
   // lib/dialog-rows.js
   var small = (hint2) => hint2 ? `<small>${hint2}</small>` : "";
   var switchRow = (prefix, { id, label, hint: hint2 }) => `<label class="${prefix}option"><input type="checkbox" class="${SWITCH_CLASS}" data-option="${id}"><span>${label}${small(hint2)}</span></label>`;
-  var rangeRow = (prefix, { name, label, hint: hint2, range: { min, max, step }, star = false }) => `<div class="${prefix}option"><label class="${prefix}choice"><span>${label}${star ? " *" : ""}</span><input type="range" class="${prefix}range" data-option="${name}" min="${min}" max="${max}" step="${step}"><output data-readout="${name}"></output></label>${small(hint2)}</div>`;
+  var rangeRow = (prefix, { name, label, hint: hint2, range: { min, max, step } }) => `<div class="${prefix}option"><label class="${prefix}choice"><span>${label}</span><input type="range" class="${prefix}range" data-option="${name}" min="${min}" max="${max}" step="${step}"><output data-readout="${name}"></output></label>${small(hint2)}</div>`;
   var choiceRow = (prefix, name, label, choices) => `<div class="${prefix}option"><label class="${prefix}choice"><span>${label}</span><select data-option="${name}">${choices.map(([value, text]) => `<option value="${value}">${text}</option>`).join("")}</select><span></span></label></div>`;
   var rowRules = (editor, prefix) => [
     `${editor} .${prefix}option { margin: 6px 0; }`,
@@ -6404,7 +6404,7 @@ ${stack}`;
   ];
   var optionsTable = settingsOf(OPTION_ROWS);
   var DEFAULT_OPTIONS = optionsTable.defaults;
-  var { read: readOptions, save: saveOptions, readers: READERS5, copied: copiedSettings5, pasted: pastedOptions } = optionsTable;
+  var { read: readOptions, readers: READERS5, copied: copiedSettings5, pasted: pastedOptions } = optionsTable;
 
   // src/large-puzzle-tools/dialog.js
   var DIALOG_ID4 = `${CLASS_PREFIX5}dialog`;
@@ -7704,14 +7704,18 @@ ${stack}`;
     slot.append(add);
     return slot;
   }
+  function markCurrent(entry, isCurrent) {
+    entry.classList.toggle("lm-lt-current", isCurrent);
+    if (isCurrent) entry.setAttribute("aria-current", "true");
+    else entry.removeAttribute("aria-current");
+  }
   function fillMenu(menu) {
     const { lists, current, unreadable } = readLists();
     menu.replaceChildren(element("h3", { className: "lm-lt-title", textContent: "Random from" }));
     if (unreadable) menu.append(element("div", { className: "lm-lt-hint", textContent: unreadable }));
     for (const list of lists) {
-      const isCurrent = list.url === current.url;
-      const entry = makeButton(list.name, void 0, `lm-list-tools-random${isCurrent ? " lm-lt-current" : ""}`);
-      if (isCurrent) entry.setAttribute("aria-current", "true");
+      const entry = makeButton(list.name, void 0, "lm-list-tools-random");
+      markCurrent(entry, list.url === current.url);
       entry.addEventListener("click", () => {
         try {
           setDefault(localStorage, list.url);
@@ -7720,10 +7724,7 @@ ${stack}`;
           return;
         }
         relabelMain();
-        for (const other of menu.querySelectorAll(".lm-list-tools-random")) {
-          other.classList.toggle("lm-lt-current", other === entry);
-          other.toggleAttribute("aria-current", other === entry);
-        }
+        for (const other of menu.querySelectorAll(".lm-list-tools-random")) markCurrent(other, other === entry);
         runRandom(entry, list.name, list.url);
       });
       menu.append(entry);
@@ -9552,10 +9553,6 @@ ${stack}`;
   }
 
   // src/pen-tool-extras/pen-panel.js
-  function adoptArrowSpacing(runtime) {
-    redrawArrowLines(runtime);
-    syncPenPanel(runtime);
-  }
   function adoptThickness(runtime) {
     redrawArrowLines(runtime);
     document.querySelectorAll(`#${THICKNESS_SLIDER}`).forEach((el) => {
@@ -9642,7 +9639,6 @@ ${stack}`;
   var OWN_PARTS = `.${SLIDERS}, .${LINE_MODE_BUTTON}, .${SETTINGS_BUTTON}, .${TRAY_CLASS}, .${PAGE_BUTTON}`;
   function removePanelParts() {
     document.querySelectorAll(OWN_PARTS).forEach((el) => el.remove());
-    removePageButtons();
   }
   function installPenPanel(runtime, { onSave, onOpenSettings }) {
     const { steps } = runtime;
@@ -9715,7 +9711,7 @@ ${stack}`;
     thickness: adoptThickness,
     opacity: adoptOpacity,
     dash: syncPenPanel,
-    arrowSpacing: adoptArrowSpacing,
+    arrowSpacing: redrawArrowLines,
     outlineWidth: adoptOutline,
     outline: adoptOutline,
     lineStyles: (runtime) => {
@@ -9742,7 +9738,7 @@ ${stack}`;
       steps.penPanel.off ? "" : PANEL_CSS
     ].join("\n"));
   }
-  function saveSettings2(runtime, draft, forced) {
+  function saveSettings(runtime, draft, forced) {
     const { savedData } = runtime;
     const changed = saveChangedSettings2(savedData, draft, runtime.inForce, forced);
     if (!changed.length) return;
@@ -10040,14 +10036,14 @@ ${editor} .${prefix}divider { margin-left: 0; }
       feature: steps.settings,
       save: () => {
         if (colorsChosen) saveColors(runtime, set);
-        saveSettings2(runtime, draft, restored);
+        saveSettings(runtime, draft, restored);
       },
       copyPaste: {
         // A copy with the saved settings off says so, not the defaults as if saved.
         copied: () => steps.saved.runInDialog(() => copiedSettings6(savedData)),
         readers: READERS6,
         apply: (values) => {
-          saveSettings2(runtime, withPasted(SETTING_ROWS4, inForce, values), pastedNames(SETTING_ROWS4, values));
+          saveSettings(runtime, withPasted(SETTING_ROWS4, inForce, values), pastedNames(SETTING_ROWS4, values));
           const pastedSet = COLORS_KEY in values ? readPenColors(values[COLORS_KEY]) : null;
           if (pastedSet) saveColors(runtime, pastedSet);
           draft = withPasted(SETTING_ROWS4, draft, values);
@@ -10276,7 +10272,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
       steps.dragHint.run(() => installHintLayer(pageRuntime, ToolPen.tool));
       steps.dragColor.run(() => installDragColor(pageRuntime, app, ToolPen.tool));
       steps.colors.run(() => installPenPickers(pageRuntime, (pen, value) => savePenColor(pageRuntime, pen, value)));
-      steps.penPanel.run(() => installPenPanel(pageRuntime, { onSave: (draft) => saveSettings2(pageRuntime, draft), onOpenSettings: () => openSettings(pageRuntime) }));
+      steps.penPanel.run(() => installPenPanel(pageRuntime, { onSave: (draft) => saveSettings(pageRuntime, draft), onOpenSettings: () => openSettings(pageRuntime) }));
       watchControls(pageRuntime);
       effectsOf(SETTING_NAMES).forEach((effect) => effect(pageRuntime));
       applyStyle(pageRuntime);
@@ -11258,7 +11254,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
     dialog.querySelector(".dialog-options").prepend(element("span", { className: historyClass("help") }, undoSlot, dialog.querySelector(`.${PREFIX}bottom-row a`), " \xB7 ", small2));
     return undoSlot;
   }
-  function createDialog3(guard, { id, name, version, copy, dropOld }) {
+  function createDialog3(guard, { name, version, copy, dropOld }) {
     const entry = guard.features.settings;
     const dialogs = guard.dialogsFor(entry);
     const { titles } = guard.features;
@@ -11305,7 +11301,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
           { tag: "text", innerHTML: renderDialogTitle({ prefix: PREFIX, name, copyPaste: false }) },
           { tag: "text", innerHTML: `<div class="${PREFIX}off-note" ${OFF_NOTE_ATTRIBUTE}></div>` },
           { tag: "text", innerHTML: `<div id="${BODY_ID}"></div>` },
-          { tag: "text", innerHTML: renderBottomRow({ prefix: PREFIX, name, version, section: id }) },
+          { tag: "text", innerHTML: renderBottomRow({ prefix: PREFIX, name, version, detailsPage: "puzzle-history.html" }) },
           { tag: "options", options: buttons.map(({ content, handler }) => ({ tag: "button", content, handler })) }
         ]
       });
@@ -11618,7 +11614,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
       }
       return pictures.draw({ timer });
     };
-    const open = createDialog3(scriptGuard7, { id: SCRIPT_ID7, name: SCRIPT_NAME7, version: VERSION7, copy: copyAndDraw, dropOld: pictures.dropOld });
+    const open = createDialog3(scriptGuard7, { name: SCRIPT_NAME7, version: VERSION7, copy: copyAndDraw, dropOld: pictures.dropOld });
     const tellFull = () => backup.run(() => {
       writeStyle(`${FULL_BAR_CLASS}-style`, actionBarCss(FULL_BAR_CLASS, "open-list"));
       const action = { act: "open-list", label: OPEN_LABEL };
@@ -15041,8 +15037,6 @@ ${editor} .${prefix}divider { margin-left: 0; }
   var markWeightPx = (options) => options[MARK_WEIGHT] / 100;
   var MARK_WEIGHT_KEY = "UiTweaks_markWeight";
   var savedMarkWeight = oneOf(MARK_WEIGHTS);
-  var SLOW_OPTIONS = [];
-  var SLOW_NOTE = "* can slow a very large puzzle.";
   var OPTION_ROWS2 = [
     ...OPTIONS.map((option) => ({ name: option.id, key: option.key, fallback: option.default, read: savedBoolean })),
     { name: MARK_HALO, key: MARK_HALO_KEY, fallback: MARK_HALO_DEFAULT, read: savedMarkHalo },
@@ -15054,7 +15048,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
   ];
   var optionsTable2 = settingsOf(OPTION_ROWS2);
   var DEFAULT_OPTIONS2 = optionsTable2.defaults;
-  var { read: readOptions2, save: saveOptions2, readers: READERS8, copied: copiedSettings8, pasted: pastedOptions2 } = optionsTable2;
+  var { read: readOptions2, readers: READERS8, copied: copiedSettings8, pasted: pastedOptions2 } = optionsTable2;
 
   // src/ui-tweaks/letter-keys.js
   var TOGGLE_KEY = "/";
@@ -15772,11 +15766,10 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS2}`, halo, options[HALO_STRENGTH])}${halo
     `${hostWithDialog(`#${DIALOG_ID6}`)} { top: 8px !important; bottom: auto !important; }`
   ].join("\n");
   var optionRow = (option) => switchRow(CLASS_PREFIX8, option);
-  var sliderRow = (name, label, hint2) => rangeRow(CLASS_PREFIX8, { name, label, hint: hint2, range: SIZE_RANGES[name], star: SLOW_OPTIONS.includes(name) });
+  var sliderRow = (name, label, hint2) => rangeRow(CLASS_PREFIX8, { name, label, hint: hint2, range: SIZE_RANGES[name] });
   var { layout: layout2, sectionTitle: sectionTitle2, divider } = twoColumnHtml(CLASS_PREFIX8);
   var SWITCH_ROWS_TITLE = sectionTitle2("Keys and buttons");
-  var BOARD_TEXT_ROWS = sectionTitle2("Board text") + `<div class="${CLASS_PREFIX8}sample-holder"></div>` + sliderRow(MARK_HALO, MARK_HALO_LABEL, "An outline behind every number, so it reads on colored cells. Large sizes can slow big puzzles.") + sliderRow(HALO_STRENGTH, HALO_STRENGTH_LABEL, "Lower is fainter.") + sliderRow(DIGIT_SIZE, "Digit size", "Custom puzzle fonts keep their own size.") + sliderRow(CENTER_MARK_SIZE, "Center mark size", "Marks stop growing at the edge of their cell.") + sliderRow(CORNER_MARK_SIZE, "Corner mark size", "Large marks may overlap.") + sliderRow(MARK_WEIGHT, MARK_WEIGHT_LABEL, "Thickens center and corner marks.") + // The note explains the *.
-  (SLOW_OPTIONS.length ? `<small class="${CLASS_PREFIX8}slow-note">${SLOW_NOTE}</small>` : "");
+  var BOARD_TEXT_ROWS = sectionTitle2("Board text") + `<div class="${CLASS_PREFIX8}sample-holder"></div>` + sliderRow(MARK_HALO, MARK_HALO_LABEL, "An outline behind every number, so it reads on colored cells. Large sizes can slow big puzzles.") + sliderRow(HALO_STRENGTH, HALO_STRENGTH_LABEL, "Lower is fainter.") + sliderRow(DIGIT_SIZE, "Digit size", "Custom puzzle fonts keep their own size.") + sliderRow(CENTER_MARK_SIZE, "Center mark size", "Marks stop growing at the edge of their cell.") + sliderRow(CORNER_MARK_SIZE, "Corner mark size", "Large marks may overlap.") + sliderRow(MARK_WEIGHT, MARK_WEIGHT_LABEL, "Thickens center and corner marks.");
   var COLOR_PAGE_ROWS = sectionTitle2("Color pages") + `<div class="${CLASS_PREFIX8}option"><button type="button" data-color-page="add">Add color page</button> <button type="button" data-color-page="remove">Remove last added page</button><small>Each page adds nine cell colors. Removing one turns its cells gray.</small></div>`;
   var dialogBody2 = () => layout2(
     SWITCH_ROWS_TITLE + OPTIONS.map(optionRow).join(""),
@@ -16236,8 +16229,7 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS2}`, halo, options[HALO_STRENGTH])}${halo
       apply: (values) => {
         const pasted = values[SWITCHES_COPY_KEY];
         if (pasted) {
-          saveSwitches(switchesFor(ids, partsAfterPaste(savedSwitches(), ids, pasted)));
-          markChosen();
+          saveChoice(ids, partsAfterPaste(savedSwitches(), ids, pasted));
         }
         writeSettings(pageStore, values);
         if (pasted) show(partsOn(savedSwitches(), ids));
@@ -16495,27 +16487,22 @@ ${DIALOG_CSS6}`);
       startParts(freed);
     };
     const site = siteOf(location);
+    const afterLoad = (entries, open) => {
+      if (lookDue(site, isChosen(), looked())) firstLook(site, running, entries, open);
+      else showCopiesBar(lookForCopies(onHere, running, entries));
+      startFreed();
+      if (!isAnswered() && partsOn(savedSwitches(), ALL_IDS).length === 0) showWelcomeBar({ text: emptyText(site), ids: [], open });
+    };
     if (site === "sudokupad") {
       onSudokuPad(() => megapackGuard.start(() => {
         const dialog = startSwitches();
         const open = () => megapackGuard.features.settings.run(() => openOnSudokuPad(dialog));
         addMenuItem(open);
-        setTimeout(() => {
-          const entries = (Framework.settingsOpts ?? []).map(({ name }) => name);
-          if (lookDue(site, isChosen(), looked())) firstLook(site, running, entries, open);
-          else showCopiesBar(lookForCopies(onHere, running, entries));
-          startFreed();
-          if (!isAnswered() && partsOn(savedSwitches(), ALL_IDS).length === 0) showWelcomeBar({ text: emptyText(site), ids: [], open });
-        }, SETTLE_MS);
+        setTimeout(() => afterLoad((Framework.settingsOpts ?? []).map(({ name }) => name), open), SETTLE_MS);
       }), { keepSnow: true });
     } else if (site === "logic-masters") {
       addMenuItem(openChoice);
-      onDocumentReady(() => setTimeout(() => {
-        if (lookDue(site, isChosen(), looked())) firstLook(site, running, null, openChoice);
-        else showCopiesBar(lookForCopies(onHere, running, null));
-        startFreed();
-        if (!isAnswered() && partsOn(savedSwitches(), ALL_IDS).length === 0) showWelcomeBar({ text: emptyText(site), ids: [], open: openChoice });
-      }, SETTLE_MS));
+      onDocumentReady(() => setTimeout(() => afterLoad(null, openChoice), SETTLE_MS));
     }
     if (site === "penpa") addMenuItem(openChoice);
     startParts(running);

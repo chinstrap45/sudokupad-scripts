@@ -462,14 +462,18 @@ var __exports = (() => {
     slot.append(add);
     return slot;
   }
+  function markCurrent(entry, isCurrent) {
+    entry.classList.toggle("lm-lt-current", isCurrent);
+    if (isCurrent) entry.setAttribute("aria-current", "true");
+    else entry.removeAttribute("aria-current");
+  }
   function fillMenu(menu) {
     const { lists, current, unreadable } = readLists();
     menu.replaceChildren(element("h3", { className: "lm-lt-title", textContent: "Random from" }));
     if (unreadable) menu.append(element("div", { className: "lm-lt-hint", textContent: unreadable }));
     for (const list of lists) {
-      const isCurrent = list.url === current.url;
-      const entry = makeButton(list.name, void 0, `lm-list-tools-random${isCurrent ? " lm-lt-current" : ""}`);
-      if (isCurrent) entry.setAttribute("aria-current", "true");
+      const entry = makeButton(list.name, void 0, "lm-list-tools-random");
+      markCurrent(entry, list.url === current.url);
       entry.addEventListener("click", () => {
         try {
           setDefault(localStorage, list.url);
@@ -478,10 +482,7 @@ var __exports = (() => {
           return;
         }
         relabelMain();
-        for (const other of menu.querySelectorAll(".lm-list-tools-random")) {
-          other.classList.toggle("lm-lt-current", other === entry);
-          other.toggleAttribute("aria-current", other === entry);
-        }
+        for (const other of menu.querySelectorAll(".lm-list-tools-random")) markCurrent(other, other === entry);
         runRandom(entry, list.name, list.url);
       });
       menu.append(entry);

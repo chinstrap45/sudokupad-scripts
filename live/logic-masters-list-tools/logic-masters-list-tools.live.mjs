@@ -199,6 +199,15 @@ describe('Logic Masters List Tools', { timeout: 120000 }, () => {
     assert.equal(new URL(page.url()).pathname, PORTAL)
   })
 
+  it('after a pick exactly one entry has aria-current="true"', async () => {
+    const { page } = await session({ overviews: { [OBSERVATION_OVERVIEW]: [['solved', 'S1']], [SEARCH_OVERVIEW]: [['solved', 'S1']] } })
+    await visit(page, SEARCH)
+    await saveSearch(page, 'Played')
+    await entry(page, 'Played').click()
+    await entry(page, 'Nothing unsolved here').waitFor()
+    assert.deepEqual(await page.locator('#lm-list-tools-menu [aria-current]').evaluateAll((all) => all.map((one) => one.getAttribute('aria-current'))), ['true'])
+  })
+
   it('one click on the main button opens a random from the default list, the observation list at first', async () => {
     const { page, hits } = await session({ overviews: { [OBSERVATION_OVERVIEW]: [['notsolved', 'N1']] } })
     assert.equal(await main(page).textContent(), 'Random: Observation list')

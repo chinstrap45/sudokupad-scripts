@@ -69,7 +69,6 @@ var __exports = (() => {
     pastedOptions: () => pastedOptions,
     reachPastGrid: () => reachPastGrid,
     readOptions: () => readOptions,
-    saveOptions: () => saveOptions,
     screenToMap: () => screenToMap,
     sizeText: () => sizeText,
     skipsCheck: () => skipsCheck,
@@ -837,8 +836,8 @@ ${stack}`;
       `${row} a:focus-visible, ${row} button:focus-visible { outline: 2px solid ${SUDOKUPAD_PURPLE} !important; outline-offset: 2px; }`
     ].join("\n");
   }
-  function renderBottomRow({ prefix, name, version, detailsPage, section }) {
-    const help = detailsPage ? `<a href="${HOMEPAGE_URL}${detailsPage}" target="_blank" rel="noopener">Help: the ${name} page</a>` : `<a href="${HOMEPAGE_URL}${section ? `#${section}` : ""}" target="_blank" rel="noopener">Help</a>`;
+  function renderBottomRow({ prefix, name, version, detailsPage }) {
+    const help = `<a href="${HOMEPAGE_URL}${detailsPage ?? ""}" target="_blank" rel="noopener">Help${detailsPage ? `: the ${name} page` : ""}</a>`;
     return `<style>${bottomRowCss(prefix)}</style><div class="${prefix}bottom-row">${help}<span ${ERROR_LOG_ATTRIBUTE} hidden><button type="button" data-act="copy-error-log">Copy error log</button><button type="button" data-act="clear-error-log">Clear error log</button></span><small class="${prefix}version">v${version} by ${AUTHOR}</small></div>`;
   }
   function showErrorLogLinks(dialog, win) {
@@ -1288,7 +1287,7 @@ ${stack}`;
   // lib/dialog-rows.js
   var small = (hint) => hint ? `<small>${hint}</small>` : "";
   var switchRow = (prefix, { id, label, hint }) => `<label class="${prefix}option"><input type="checkbox" class="${SWITCH_CLASS}" data-option="${id}"><span>${label}${small(hint)}</span></label>`;
-  var rangeRow = (prefix, { name, label, hint, range: { min, max, step }, star = false }) => `<div class="${prefix}option"><label class="${prefix}choice"><span>${label}${star ? " *" : ""}</span><input type="range" class="${prefix}range" data-option="${name}" min="${min}" max="${max}" step="${step}"><output data-readout="${name}"></output></label>${small(hint)}</div>`;
+  var rangeRow = (prefix, { name, label, hint, range: { min, max, step } }) => `<div class="${prefix}option"><label class="${prefix}choice"><span>${label}</span><input type="range" class="${prefix}range" data-option="${name}" min="${min}" max="${max}" step="${step}"><output data-readout="${name}"></output></label>${small(hint)}</div>`;
   var choiceRow = (prefix, name, label, choices) => `<div class="${prefix}option"><label class="${prefix}choice"><span>${label}</span><select data-option="${name}">${choices.map(([value, text]) => `<option value="${value}">${text}</option>`).join("")}</select><span></span></label></div>`;
   var rowRules = (editor, prefix) => [
     `${editor} .${prefix}option { margin: 6px 0; }`,
@@ -1442,7 +1441,7 @@ ${stack}`;
   ];
   var optionsTable = settingsOf(OPTION_ROWS);
   var DEFAULT_OPTIONS = optionsTable.defaults;
-  var { read: readOptions, save: saveOptions, readers: READERS, copied: copiedSettings, pasted: pastedOptions } = optionsTable;
+  var { read: readOptions, readers: READERS, copied: copiedSettings, pasted: pastedOptions } = optionsTable;
 
   // src/large-puzzle-tools/dialog.js
   var DIALOG_ID = `${CLASS_PREFIX}dialog`;

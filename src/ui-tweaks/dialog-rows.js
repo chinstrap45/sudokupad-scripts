@@ -3,7 +3,7 @@ import { hostWithDialog } from '../../lib/sudokupad.js'
 import { switchRow, rangeRow, rowRules } from '../../lib/dialog-rows.js'
 import { twoColumnCss, twoColumnHtml } from '../../lib/two-column.js'
 import { CLASS_PREFIX } from './names.js'
-import { SIZE_RANGES, MARK_HALO, MARK_HALO_LABEL, HALO_STRENGTH, HALO_STRENGTH_LABEL, DIGIT_SIZE, CENTER_MARK_SIZE, CORNER_MARK_SIZE, MARK_WEIGHT, MARK_WEIGHT_LABEL, SLOW_OPTIONS, SLOW_NOTE, OPTIONS } from './options.js'
+import { SIZE_RANGES, MARK_HALO, MARK_HALO_LABEL, HALO_STRENGTH, HALO_STRENGTH_LABEL, DIGIT_SIZE, CENTER_MARK_SIZE, CORNER_MARK_SIZE, MARK_WEIGHT, MARK_WEIGHT_LABEL, OPTIONS } from './options.js'
 
 export const DIALOG_ID = `${CLASS_PREFIX}dialog`
 export const DIALOG_STYLE_ID = `${DIALOG_ID}-style`
@@ -27,7 +27,7 @@ const optionRow = (option) => switchRow(CLASS_PREFIX, option)
  * @param {string} label
  * @param {string} hint
  */
-const sliderRow = (name, label, hint) => rangeRow(CLASS_PREFIX, { name, label, hint, range: SIZE_RANGES[name], star: SLOW_OPTIONS.includes(name) })
+const sliderRow = (name, label, hint) => rangeRow(CLASS_PREFIX, { name, label, hint, range: SIZE_RANGES[name] })
 const { layout, sectionTitle, divider } = twoColumnHtml(CLASS_PREFIX)
 const SWITCH_ROWS_TITLE = sectionTitle('Keys and buttons')
 const BOARD_TEXT_ROWS = sectionTitle('Board text') + `<div class="${CLASS_PREFIX}sample-holder"></div>` +
@@ -36,9 +36,7 @@ const BOARD_TEXT_ROWS = sectionTitle('Board text') + `<div class="${CLASS_PREFIX
   sliderRow(DIGIT_SIZE, 'Digit size', 'Custom puzzle fonts keep their own size.') +
   sliderRow(CENTER_MARK_SIZE, 'Center mark size', 'Marks stop growing at the edge of their cell.') +
   sliderRow(CORNER_MARK_SIZE, 'Corner mark size', 'Large marks may overlap.') +
-  sliderRow(MARK_WEIGHT, MARK_WEIGHT_LABEL, 'Thickens center and corner marks.') +
-  // The note explains the *.
-  (SLOW_OPTIONS.length ? `<small class="${CLASS_PREFIX}slow-note">${SLOW_NOTE}</small>` : '')
+  sliderRow(MARK_WEIGHT, MARK_WEIGHT_LABEL, 'Thickens center and corner marks.')
 // The pages live in SudokuPad's own saved palette, not in UI Tweaks' options; the dialog drafts them beside the options.
 const COLOR_PAGE_ROWS = sectionTitle('Color pages') + `<div class="${CLASS_PREFIX}option">` +
   '<button type="button" data-color-page="add">Add color page</button> <button type="button" data-color-page="remove">Remove last added page</button>' +

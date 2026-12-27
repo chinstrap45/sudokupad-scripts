@@ -76,11 +76,6 @@ export const markWeightPx = (options) => options[MARK_WEIGHT] / 100
 const MARK_WEIGHT_KEY = 'UiTweaks_markWeight'
 const savedMarkWeight = oneOf(MARK_WEIGHTS)
 
-// The options with a choice that adds more than 100 ms to an entry's redraw on Sudokuvania 2 (docs/research/ui-tweaks/slow-board-text-choices.md).
-/** @type {string[]} */
-export const SLOW_OPTIONS = []
-export const SLOW_NOTE = '* can slow a very large puzzle.'
-
 export const OPTION_ROWS = [
   ...OPTIONS.map((option) => ({ name: option.id, key: option.key, fallback: option.default, read: savedBoolean })),
   { name: MARK_HALO, key: MARK_HALO_KEY, fallback: MARK_HALO_DEFAULT, read: savedMarkHalo },
@@ -92,4 +87,4 @@ export const OPTION_ROWS = [
 ]
 export const optionsTable = settingsOf(OPTION_ROWS)
 export const DEFAULT_OPTIONS = optionsTable.defaults
-export const { read: readOptions, save: saveOptions, readers: READERS, copied: copiedSettings, pasted: pastedOptions } = optionsTable
+export const { read: readOptions, readers: READERS, copied: copiedSettings, pasted: pastedOptions } = optionsTable

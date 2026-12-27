@@ -59,6 +59,7 @@ var __exports = (() => {
     READERS: () => READERS,
     ROW_BUTTON_RULES: () => ROW_BUTTON_RULES,
     SETTING_KEYS: () => SETTING_KEYS,
+    SETTING_ROWS: () => SETTING_ROWS,
     SIZE_RANGE: () => SIZE_RANGE,
     VERSION: () => VERSION,
     bandRects: () => bandRects,
@@ -82,7 +83,6 @@ var __exports = (() => {
     labelledRangeIn: () => labelledRangeIn,
     loadLabelledRange: () => loadLabelledRange,
     loadPick: () => loadPick,
-    migrateSides: () => migrateSides,
     numberingOf: () => numberingOf,
     pairedReach: () => pairedReach,
     penSpot: () => penSpot,
@@ -93,7 +93,6 @@ var __exports = (() => {
     renderMenu: () => renderMenu,
     saveLabelledRange: () => saveLabelledRange,
     savePick: () => savePick,
-    saveSettings: () => saveSettings,
     savedLabelledRange: () => savedLabelledRange,
     savedPick: () => savedPick,
     selectionBands: () => selectionBands,
@@ -865,8 +864,8 @@ ${stack}`;
       `${row} a:focus-visible, ${row} button:focus-visible { outline: 2px solid ${SUDOKUPAD_PURPLE} !important; outline-offset: 2px; }`
     ].join("\n");
   }
-  function renderBottomRow({ prefix, name, version, detailsPage, section }) {
-    const help = detailsPage ? `<a href="${HOMEPAGE_URL}${detailsPage}" target="_blank" rel="noopener">Help: the ${name} page</a>` : `<a href="${HOMEPAGE_URL}${section ? `#${section}` : ""}" target="_blank" rel="noopener">Help</a>`;
+  function renderBottomRow({ prefix, name, version, detailsPage }) {
+    const help = `<a href="${HOMEPAGE_URL}${detailsPage ?? ""}" target="_blank" rel="noopener">Help${detailsPage ? `: the ${name} page` : ""}</a>`;
     return `<style>${bottomRowCss(prefix)}</style><div class="${prefix}bottom-row">${help}<span ${ERROR_LOG_ATTRIBUTE} hidden><button type="button" data-act="copy-error-log">Copy error log</button><button type="button" data-act="clear-error-log">Clear error log</button></span><small class="${prefix}version">v${version} by ${AUTHOR}</small></div>`;
   }
   function showErrorLogLinks(dialog, win) {
@@ -2133,7 +2132,7 @@ ${stack}`;
   var OPTION_NAMES = { bold: "Bold", highlight: "Highlight selected rows and columns", nameSelected: "Name selected cells in the top-left corner", letters: "Letters for the labels before 1" };
   var settingsTable = settingsOf(SETTING_ROWS);
   var DEFAULT_SETTINGS = settingsTable.defaults;
-  var { read: readSettings, save: saveSettings, saveChanged: saveChangedSettings, readers: READERS, copied: copiedSettings } = settingsTable;
+  var { read: readSettings, saveChanged: saveChangedSettings, readers: READERS, copied: copiedSettings } = settingsTable;
   var OLD_SIDE_KEYS = SIDES.map((side) => KEY_PREFIX + side);
   var sidesFromOld = (isOn) => SIDES.every(isOn) ? 4 : 2;
   function moveSides(store) {
@@ -2146,9 +2145,6 @@ ${stack}`;
     return chosen === row.fallback || loadEnveloped(store, row).value === chosen;
   }
   var dropOldSides = (store) => OLD_SIDE_KEYS.forEach((key) => store.removeData(key));
-  function migrateSides(store) {
-    if (moveSides(store)) dropOldSides(store);
-  }
   var LOOK_KEY = `${KEY_PREFIX}quietDefaults`;
   var EARLIER_LOOK = { sides: 4, size: 100, color: "", bold: true, band: "#e4e1d8" };
   var EARLIER_KEYS = [...tableKeys(SETTING_ROWS).flatMap((key) => [key, `${key}_unreadable`]), ...OLD_SIDE_KEYS, PICK_INDEX_KEY, RANGE_INDEX_KEY];

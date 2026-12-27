@@ -267,13 +267,13 @@ describe('Puzzle History', { concurrency: 3 }, () => {
     await Promise.all([p.waitForURL(`https://sudokupad.app/${ids.first}`), p.keyboard.press('Enter')])
   }))
 
-  it('Help goes to the script\'s old address on the homepage, and an error log takes a line above the bottom row', () => withPage(async ({ p, open }) => {
+  it('Help goes to the script\'s own page, and an error log takes a line above the bottom row', () => withPage(async ({ p, open }) => {
     await open('first')
     await p.evaluate((key) => window.localStorage.setItem(key, JSON.stringify([{ time: '2026-12-03T00:00:00.000Z', script: 'puzzle-history', version: '1.0.0', sudokupad: '0.616.0', feature: 'planted', url: 'https://sudokupad.app/', message: 'planted', stack: '' }])), ERROR_LOG_KEY)
     await openDialog(p)
     const dialog = p.locator('.dialog')
-    const help = dialog.locator('a', { hasText: /^Help$/ })
-    assert.equal(await help.getAttribute('href'), 'https://chinstrap45.github.io/sudokupad-scripts/#puzzle-history')
+    const help = dialog.locator('a', { hasText: /^Help: the Puzzle History page$/ })
+    assert.equal(await help.getAttribute('href'), 'https://chinstrap45.github.io/sudokupad-scripts/puzzle-history.html')
     const close = dialog.locator('.dialog-options button[data-role="save"]')
     const version = dialog.locator('.puzzle-history-version')
     const copyLog = actButton(p, 'copy-error-log')

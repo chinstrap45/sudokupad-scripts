@@ -371,7 +371,8 @@ test('the details page and the README name both Penpa+ sites the script runs on'
   }
 })
 
-const { SHOWS: SOURCE, syncText, escape: escapeHtml } = require('../sync-slides.js')
+const { SHOWS: SOURCE, syncText } = require('../sync-slides.js')
+const { escapeHtml } = require('../lib/basics.js')
 const SHOWS = [
   { heading: 'Auto Color Cells', page: CBD, id: 'auto-color-cells' },
   { heading: 'Pen Tool Extras', page: DETAILS, id: 'pen-tool-extras' },

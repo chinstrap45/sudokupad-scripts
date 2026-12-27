@@ -5,8 +5,9 @@ const fs = require('node:fs')
 const path = require('node:path')
 const { assertDialogListenersGuarded } = require('./broken-sudokupad.js')
 const { fakeStore } = require('./fake-store.js')
-const { OPTIONS, SIZE_RANGES, MARK_HALO_SIZES, HALO_STRENGTHS, DIGIT_SIZES, MARK_SIZES, MARK_WEIGHTS, sizeText, SLOW_OPTIONS, SLOW_NOTE, CELL_WIDTH, CENTER_MARK_WIDTHS, LARGE_CENTER_MARK_WIDTHS, FIREFOX_CENTER_MARK_WIDTHS, FIREFOX_LARGE_CENTER_MARK_WIDTHS, centerMarkScale, DEFAULT_OPTIONS, readOptions, saveOptions, READERS, copiedSettings, buildCss, buildBoardCss, buildHaloCss, sampleBoardSvg, pastedOptions, withInertTab, ignoreKey, isHeldTabToStop, letterKeyHandlers, setLetterModeUnder, opensOnDigits, FEATURES, WHEEL_NOTCH, wheelDelta, accumulateWheel, steppedIndex, colorPageCss, paintablePalette, addColorPage, removeColorPage, addedPageCount, withoutAddedPages, samePalette } = require('../src/ui-tweaks/ui-tweaks.js')
+const { OPTIONS, SIZE_RANGES, MARK_HALO_SIZES, HALO_STRENGTHS, DIGIT_SIZES, MARK_SIZES, MARK_WEIGHTS, sizeText, CELL_WIDTH, CENTER_MARK_WIDTHS, LARGE_CENTER_MARK_WIDTHS, FIREFOX_CENTER_MARK_WIDTHS, FIREFOX_LARGE_CENTER_MARK_WIDTHS, centerMarkScale, DEFAULT_OPTIONS, OPTION_ROWS, readOptions, READERS, copiedSettings, buildCss, buildBoardCss, buildHaloCss, sampleBoardSvg, pastedOptions, withInertTab, ignoreKey, isHeldTabToStop, letterKeyHandlers, setLetterModeUnder, opensOnDigits, FEATURES, WHEEL_NOTCH, wheelDelta, accumulateWheel, steppedIndex, colorPageCss, paintablePalette, addColorPage, removeColorPage, addedPageCount, withoutAddedPages, samePalette } = require('../src/ui-tweaks/ui-tweaks.js')
 const { pastedSettings } = require('../lib/settings-dialog.js')
+const { saveTable } = require('../lib/settings-table.js')
 const { lackingInternals } = require('../lib/sudokupad.js')
 const { scriptFromSrc } = require('./script-from-src.js')
 
@@ -39,17 +40,17 @@ test('readOptions: a saved value that is not a boolean reads as the default', ()
   assert.deepEqual(readOptions(store), DEFAULT_OPTIONS)
 })
 
-test('saveOptions keeps every option under its own key, and readOptions reads them back', () => {
+test('saving keeps every option under its own key, and readOptions reads them back', () => {
   const store = fakeStore()
   const chosen = { tab: false, buttonOnly: true, hideSelect: true, wrapButtons: true, rightDrag: false, wheelMode: true, markHalo: 6, haloStrength: 85, digitSize: 110, centerMarkSize: 130, cornerMarkSize: 120, markWeight: 75 }
-  saveOptions(store, chosen)
+  saveTable(store, OPTION_ROWS, chosen)
   assert.deepEqual(store.data, { UiTweaks_tab: false, UiTweaks_buttonOnly: true, UiTweaks_hideSelect: true, UiTweaks_wrapButtons: true, UiTweaks_rightDrag: false, UiTweaks_wheelMode: true, UiTweaks_markHalo: 6, UiTweaks_haloStrength: 85, UiTweaks_digitSize: 110, UiTweaks_centerMarkSize: 130, UiTweaks_cornerMarkSize: 120, UiTweaks_markWeight: 75 })
   assert.deepEqual(readOptions(store), chosen)
 })
 
-test('saveOptions leaves no key for an option at its default, and removes one saved earlier', () => {
+test('saving leaves no key for an option at its default, and removes one saved earlier', () => {
   const store = fakeStore({ UiTweaks_tab: false, UiTweaks_hideSelect: true })
-  saveOptions(store, { ...DEFAULT_OPTIONS, hideSelect: true })
+  saveTable(store, OPTION_ROWS, { ...DEFAULT_OPTIONS, hideSelect: true })
   assert.deepEqual(store.data, { UiTweaks_hideSelect: true })
 })
 
@@ -265,7 +266,7 @@ test('Digit pad size is gone (#1730): a saved UiTweaks_digitPad is read by nothi
   const store = fakeStore({ UiTweaks_digitPad: 150 })
   assert.equal('digitPad' in readOptions(store), false)
   assert.equal('digitPad' in DEFAULT_OPTIONS, false)
-  saveOptions(store, DEFAULT_OPTIONS)
+  saveTable(store, OPTION_ROWS, DEFAULT_OPTIONS)
   assert.equal(store.data.UiTweaks_digitPad, 150, 'a save neither writes nor removes it')
   assert.equal(buildCss({ ...DEFAULT_OPTIONS, digitPad: 150 }), '')
   assert.deepEqual(pastedSettings(JSON.stringify({ UiTweaks_digitPad: 150 }), READERS), { values: {}, skipped: 0 })
@@ -342,9 +343,9 @@ test('Halo size: a value outside the list reads as Off', () => {
 
 test('Halo size: saved under UiTweaks_markHalo, Off leaves no key, and a paste takes a listed size only', () => {
   const store = fakeStore()
-  saveOptions(store, { ...DEFAULT_OPTIONS, markHalo: 8 })
+  saveTable(store, OPTION_ROWS, { ...DEFAULT_OPTIONS, markHalo: 8 })
   assert.deepEqual(store.data, { UiTweaks_markHalo: 8 })
-  saveOptions(store, DEFAULT_OPTIONS)
+  saveTable(store, OPTION_ROWS, DEFAULT_OPTIONS)
   assert.deepEqual(store.data, {})
   assert.deepEqual(pastedSettings(JSON.stringify({ UiTweaks_markHalo: 8 }), READERS), { values: { UiTweaks_markHalo: 8 }, skipped: 0 })
   assert.deepEqual(pastedSettings(JSON.stringify({ UiTweaks_markHalo: 11 }), READERS), { values: {}, skipped: 1 })
@@ -397,9 +398,9 @@ test('Halo strength: 70 is the default, each listed strength reads back, and any
 
 test('Halo strength: saved under UiTweaks_haloStrength, 70 leaves no key, and a paste takes a listed strength only', () => {
   const store = fakeStore()
-  saveOptions(store, { ...DEFAULT_OPTIONS, haloStrength: 50 })
+  saveTable(store, OPTION_ROWS, { ...DEFAULT_OPTIONS, haloStrength: 50 })
   assert.deepEqual(store.data, { UiTweaks_haloStrength: 50 })
-  saveOptions(store, DEFAULT_OPTIONS)
+  saveTable(store, OPTION_ROWS, DEFAULT_OPTIONS)
   assert.deepEqual(store.data, {})
   assert.deepEqual(pastedSettings(JSON.stringify({ UiTweaks_haloStrength: 100 }), READERS), { values: { UiTweaks_haloStrength: 100 }, skipped: 0 })
   assert.deepEqual(pastedSettings(JSON.stringify({ UiTweaks_haloStrength: 62 }), READERS), { values: {}, skipped: 1 })
@@ -431,9 +432,9 @@ test('Digit and mark sizes: 100 is the default, each listed size reads back, and
 test('Digit and mark sizes: saved under their own keys, 100 leaves none, and a paste takes a listed size only', () => {
   for (const { name, key, sizes, unlisted } of SIZE_ROWS) {
     const store = fakeStore()
-    saveOptions(store, { ...DEFAULT_OPTIONS, [name]: sizes[2] })
+    saveTable(store, OPTION_ROWS, { ...DEFAULT_OPTIONS, [name]: sizes[2] })
     assert.deepEqual(store.data, { [key]: sizes[2] })
-    saveOptions(store, DEFAULT_OPTIONS)
+    saveTable(store, OPTION_ROWS, DEFAULT_OPTIONS)
     assert.deepEqual(store.data, {})
     assert.deepEqual(pastedSettings(JSON.stringify({ [key]: 110 }), READERS), { values: { [key]: 110 }, skipped: 0 })
     assert.deepEqual(pastedSettings(JSON.stringify({ [key]: unlisted }), READERS), { values: {}, skipped: 1 })
@@ -504,10 +505,8 @@ test('buildCss: a center mark is capped by the widths of the browser it runs in,
   }
 })
 
-test('the * list names options of the Board text section, and matches the timing note\'s table', () => {
+test('no timed Board text choice adds more than 100 ms (the timing note\'s table)', () => {
   const names = { 'Halo size': 'markHalo', 'Digit size': 'digitSize', 'Center mark size': 'centerMarkSize', 'Corner mark size': 'cornerMarkSize' }
-  assert.equal(SLOW_NOTE, '* can slow a very large puzzle.')
-  for (const option of SLOW_OPTIONS) assert.ok(Object.values(names).includes(option), `${option} is a Board text option`)
   const note = fs.readFileSync(path.join(__dirname, '..', 'docs', 'research', 'ui-tweaks', 'slow-board-text-choices.md'), 'utf8')
   const rows = [...note.matchAll(/^\| (Halo size|Digit size|Center mark size|Corner mark size) (\d+)(?: px at \d+%|%) \| (-?\d+) \|$/gm)]
   // The table keeps the choices timed when they were pulldown steps; each is still a step of its slider, and the steps between them are not timed.
@@ -515,8 +514,7 @@ test('the * list names options of the Board text section, and matches the timing
   // Five halo sizes at two strengths, four digit sizes and three each of the two mark sizes.
   assert.equal(rows.length, 5 * 2 + 4 + 3 * 2)
   for (const [, label, size] of rows) assert.ok(ranges[names[label]].includes(Number(size)), `${label} ${size} is a step of its slider`)
-  const over = new Set(rows.filter(([, , , ms]) => Number(ms) > 100).map(([, label]) => names[label]))
-  assert.deepEqual([...SLOW_OPTIONS].sort(), [...over].sort())
+  assert.deepEqual(rows.filter(([, , , ms]) => Number(ms) > 100).map(([, label, size]) => `${label} ${size}`), [])
 })
 
 test('sampleBoardSvg: five cells, each with a cell color (the given\'s included) at the cell-color opacity, one text of each kind', () => {
