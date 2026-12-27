@@ -16,20 +16,20 @@ regression in the time is a red check there and files the watch's bug. The watch
 bare `npm run test:live` measure the time, print it as a diagnostic, and fail only when the result is wrong (the action's result still has to show within 30 s). Attack 78 is the one budget gated this way;
 attack 74's paste budget (`attacks-storage.live.mjs`) and Text Anywhere's frame budget (`text-anywhere-render.live.mjs`) still decide their tests everywhere.
 Text Anywhere's note Undo budget (`text-anywhere/text-anywhere-undo-timing.live.mjs`, #1577) is gated like attack 78: with a stack of 2,000 entries and 200 undo marks it times one Undo, one Redo, a selection drag (100 selections) and a reload, prints the four times on every run and fails past its budgets (250, 250, 500 and 5000 ms) only when `LIVE_TIMING=1`. There is no quarantine: nothing is
-skipped, so there is no list. Only CI's `live` job runs a failed file again (§ The live gate).
+skipped, so there is no list. CI's `live` job and the daily watch run a failed file again (§ The live gate, § The daily watch).
 
 ## The live gate (#2011)
 
 CI runs every live file in Chromium on every pull request, a slice of a spec included, and on every push to `dev`
 (`.github/workflows/ci.yml`, job `live`); only a pull request that changes nothing but `docs/` and `*.md` files skips them. Wait
-for the check named `test`: it is red unless the unit tests and every part of `live` passed.
+for the check named `test`: it is red unless the unit tests, every part of `live` and the repeat run (§ The repeat run) passed.
 
 - **Four parts**: `node live/run-live.mjs --part <k>/<n>` runs one part a runner. The files are split evenly by
   `live/file-seconds.json`, longest first; a file with no entry counts as the longest, so a new `*.live.mjs` needs no edit
   anywhere. Each part's log has a `file seconds: {...}` line: when one part runs much longer than the others, merge the four lines
   of a green run into that file.
 - **A second run**: a file that fails is run once more on the same runner. If it then passes the part is green, and its log says
-  `needed a second run: <file>: <checks>`. The daily watch has no second run, so it still files a flaky check (§ The daily watch).
+  `needed a second run: <file>: <checks>`. The daily watch gives the same second run, and files what needed it (§ The daily watch).
 - **The recording** is made by each runner and kept nowhere, so a sudokupad.app that is down turns a pull request red.
 
 Before "PR up" a worker runs only the live files its branch adds or edits (`AGENTS.md` § End-to-end seam):
@@ -40,6 +40,26 @@ npm run test:live:changed -- [--changed <ref>] [--list]
 
 `<ref>` is `origin/dev` when left out. `--list` prints the files and runs none. A change to what a script does on purpose also
 changes the live tests that check the old behavior: find them by searching `live/`, or read them off the red CI run.
+
+## The repeat run (#2253)
+
+Each live test a pull request adds or edits runs 10 times in Chromium and 10 times in Firefox on a slowed machine, and one failure in
+the 20 makes the `test` check red. There is no second try: a test that fails now and then is caught here and not on a later night.
+`live/repeat-changed.mjs` runs it, in CI's jobs `repeat-plan` and `repeat`. The same run on this machine, one browser after the other, 4 test files at once:
+
+```
+npm run test:live:repeat -- [--changed <ref>]
+```
+
+- **Slowed** means 4 test files at once, with their browsers, on one core (`taskset`), and a busy loop in the place of each file once fewer than 4 are left: every process gets about a quarter of a core,
+  in both browsers alike, and a shared machine gives up one core. Chromium's own CPU throttle does not reach Firefox and slows the page only. On GitHub, "is not drawn during a zoom or a pan, but once
+  the board is still", as it was before #2247, failed 7 of 10 runs so in Firefox and none of 10 in Chromium (Actions run 52137946269). "can make SudokuPad's page scroll, ...", which waits on the clock too, failed
+  10 of 10 and 3 of 10, while seven other tests or groups passed all 20 (run 52136547982).
+- **Which tests** (`live/changed-tests.mjs`) is read from the code of the file before and after, comments and spacing aside. A test whose code changed runs alone. Where a `let` stands above it, the tests before it run first,
+  since it may need what they left on the page; a failure of theirs is in the log and does not count. A changed helper, hook, import or loop runs
+  the whole file, as a new file does, and every failure in it counts; a new import or helper whose name no older line uses does not. A changed module beside the live files (`live/page.mjs`, a script) repeats nothing.
+- **The jobs**: `repeat-plan` splits the runs into jobs by `live/file-seconds.json`, about 15 minutes each and longer for a long file, since a job holds at least 4 runs, and never drops one: a pull request that needs more
+  jobs than GitHub takes is red. A job past its time limit is red too.
 
 No pull request runs the fuzz or its smoke test: the nightly runs the smoke before the fuzz (§ The nightly fuzz).
 
@@ -495,7 +515,7 @@ only the workflow's own are read. A part that did not finish records nothing and
 
 ## The daily watch
 
-`npm run watch:live` (`live/watch.mjs`) runs the full live suite every night (#1026) on `dev`, where work lands (`watch.yml` checks that branch out, #1531), so a SudokuPad update that breaks a script, a break only Firefox shows and a check that CI's second run let through show up as a bug and not when someone installs it. Its header comment is the full rule.
+`npm run watch:live` (`live/watch.mjs`) runs the full live suite every night (#1026) on `dev`, where work lands (`watch.yml` checks that branch out, #1531), so a SudokuPad update that breaks a script or a break only Firefox shows shows up as a bug and not when someone installs it. Its header comment is the full rule.
 SudokuPad is recorded again for every run (`LIVE_REFRESH=1`), since `?v=` may not move when its assets do, and nothing is kept between nights.
 A run with `XDG_CACHE_HOME` set moves the recording and Playwright's browser lookup alike, so `suiteEnv` pins `PLAYWRIGHT_BROWSERS_PATH` to `~/.cache/ms-playwright` for the suite (on Linux, unless it or npm's `playwright_browsers_path` is already set, which is how to point the watch at browsers installed under a moved `XDG_CACHE_HOME`).
 
@@ -503,9 +523,11 @@ A run with `XDG_CACHE_HOME` set moves the recording and Playwright's browser loo
   each `watch:live` and then the Tampermonkey test. `fail-fast: false` means neither stops the other, so one that cannot start does not stop the other's run. Every title filed names its browser, "Chrome" or "Firefox", and each browser's issue is deduped on its own.
 - **A run writes its skips into the job summary**: the number of tests skipped, the whole suites skipped beside them (their tests are not in that
   number) and each skip line with its reason.
+- **A file with a failed check runs once more** (#2253), as on a pull request (`runPart`). A check that fails again makes the night red. One that passes the second time leaves it green and is filed: one open issue a browser, titled "Live tests passed the second time in Chrome: checks of the nightly full suite that failed once"
+  (or "in Firefox"), later nights as comments, with each check's first error and a link to the run, whose summary names it too. Read such a failure as a possible bug in a script, not only a shaky test. A file that did not load gets no second run; one with a failed `before` hook does.
 - **A red night files one `bug` and `needs-info` issue** titled "Live tests fail in Chrome: the nightly full suite is red" (or "in Firefox"), naming every failing test and the SudokuPad version. A night that is red while that issue is still open (whatever the version) comments on it with that night's failing tests instead of filing another.
 - **A night that cannot be called green** files one issue titled "Watch did not run in Chrome: the live suite could not be checked" (or "in Firefox") and exits 1, so the night is red in Actions too. It files no second one while one is open: a later cause is a comment on it. It does not claim SudokuPad broke. That is a run that cannot reach the checks (no Chromium, a failed recording, a version
-  that could not be read); a suite that exited 0 having run no tests (`testsRan` reads the TAP summary: no summary or `# tests 0`); and a **skipped night**: the run before this one (read with `gh run list`, which is why the workflow has `actions: read`) started more than 36 hours ago (`MISSED_NIGHT_MS`),
+  that could not be read); a suite that passed having run no tests; and a **skipped night**: the run before this one (read with `gh run list`, which is why the workflow has `actions: read`) started more than 36 hours ago (`MISSED_NIGHT_MS`),
   so GitHub never started one. A run that never started cannot say so itself, so the next night's run does, and still runs the suite. A `gh run list` that fails or gives a time that does not parse is the same issue (a skipped night cannot be ruled out), and the suite still runs. A workflow step before the watch that fails (`npm ci`, a browser install) files the same issue from the workflow.
 
 It runs nightly on GitHub Actions (`.github/workflows/watch.yml`, 06:17 UTC, though GitHub often starts it hours late; `workflow_dispatch` runs it by hand), 120 minutes at most. The recording never goes in the repo, an artifact or the Actions cache.

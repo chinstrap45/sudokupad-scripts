@@ -1,5 +1,5 @@
-// `npm run watch:live`: the nightly full live suite. A red night files a `bug` and `needs-info` issue naming the failing tests; a night that cannot
-// be called green files a "did not run" issue and exits 1. CI runs the same files on a pull request, with a second run for a failed file (`live/run-live.mjs`); this has none.
+// `npm run watch:live`: the nightly full live suite. A file with a failed check runs once more, as on a pull request (`runPart` of live/run-live.mjs). What fails twice files a `bug`
+// and `needs-info` issue naming the tests; what passed the second time leaves the night green and files an issue of its own. A night that cannot be called green files a "did not run" issue and exits 1.
 // SudokuPad is recorded again for every run (LIVE_REFRESH=1), since `?v=` may not move when its assets do (docs/research/sudokupad-version-signal.md).
 // `watch.yml` runs it once per browser (`LIVE_BROWSER`), and every title names the browser, so a red Firefox night files its own issue.
 
@@ -8,7 +8,8 @@ import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { cacheHome, liveVersion } from './cache.mjs'
-import { fileIssue, issueTrailer, REPO, run } from './issues.mjs'
+import { fileIssue, issueTrailer, REPO, run, runUrlOf } from './issues.mjs'
+import { liveFilesIn, runPart } from './run-live.mjs'
 import { browserFrom } from './session.mjs'
 
 // Playwright looks for its browsers in `<cache home>/ms-playwright` on Linux, so moving the harness cache with
@@ -20,73 +21,49 @@ export const suiteEnv = (env, home, platform = process.platform) => platform ===
 
 // LIVE_TIMING=1 makes attack 78's time budget count (live/attacks-display.live.mjs).
 /** @param {NodeJS.ProcessEnv} env @param {string} home @param {NodeJS.Platform} [platform] */
-export const suiteRunEnv = (env, home, platform) => ({ ...suiteEnv(env, home, platform), LIVE_REFRESH: '1', LIVE_TIMING: '1', NODE_OPTIONS: '--test-reporter=tap' })
+export const suiteRunEnv = (env, home, platform) => ({ ...suiteEnv(env, home, platform), LIVE_REFRESH: '1', LIVE_TIMING: '1' })
 
 // GitHub starts a scheduled run late, sometimes by hours: 36 hours between two runs of a nightly schedule means one was skipped.
 export const MISSED_NIGHT_MS = 36 * 60 * 60 * 1000
 
-// The summary line of `node --test --test-reporter=tap`, 0 when there is none: a run that crashed before any test, or was given no file, prints no summary.
-/** @param {string} tap */
-export const testsRan = (tap) => Number(/^# tests (\d+)$/m.exec(tap)?.[1] ?? 0)
+/** @typedef {import('./run-live.mjs').Failure} Failure */
+/** @typedef {Failure & { file: string }} Slip a check that failed once and passed the second time */
+/** @typedef {{ checks: string[], unrun: string[], other: string[] }} FailedNames */
 
-// `checks` ran and failed or hit the test time limit. `unrun` never ran: a file whose process ended non-zero (it failed to load, or exited so after its tests) and a suite whose `before`
-// hook threw, which is how a missing Chromium or a failed recording shows. A parent suite fails only because something inside it did, and a test cancelled with its parent
-// failed nothing itself, so neither is listed; a failing `# TODO` test fails nothing. `other` names each failure of a type this does not know (`name (type)`), so a new Node's failure is read and not dropped (#1959).
-// Node 24 writes `exitCode:` in the result block of a file's own entry and not of a test, so a top-level test that failed is a check like any other.
-/** @param {string} tap @returns {{ checks: string[], unrun: string[], other: string[] }} */
-export function failedChecks (tap) {
-  const lines = tap.split('\n')
-  const checks = []
-  const unrun = []
-  const other = []
-  lines.forEach((line, i) => {
-    const m = /^( *)not ok \d+ - (.*)$/.exec(line)
-    if (!m || / # TODO\b/.test(m[2])) return
-    const next = lines.slice(i + 1).findIndex((l) => /^ *(not )?ok \d+ /.test(l))
-    const block = lines.slice(i + 1, next === -1 ? undefined : i + 1 + next).join('\n')
-    const type = /failureType: '(\w+)'/.exec(block)?.[1]
-    const name = m[2].replace(/\\([#\\])/g, '$1')
-    if (type === 'hookFailed' || (type === 'testCodeFailure' && m[1] === '' && /^ {2}exitCode: /m.test(block))) unrun.push(name)
-    else if (type === 'testCodeFailure' || type === 'testTimeoutFailure') checks.push(name)
-    else if (type !== 'subtestsFailed' && type !== 'cancelledByParent') other.push(`${name} (${type ?? 'no failure type'})`)
-  })
-  return { checks, unrun, other }
+// A file that did not load is reported, not tried again: its own failure is all there is of it.
+/** @param {Failure[]} failures @param {string} file */
+export const loaded = (failures, file) => failures.some((f) => f.path !== file)
+
+/** @param {Iterable<Failure[]>} failures @returns {FailedNames} */
+export const failedNames = (failures) => {
+  const all = [...failures].flat()
+  const named = (kind) => all.filter((f) => f.kind === kind).map((f) => f.name)
+  return { checks: named('check'), unrun: named('unrun'), other: named('other') }
 }
 
 const BROWSER_NAMES = { chromium: 'Chrome', firefox: 'Firefox' }
 /** @typedef {keyof typeof BROWSER_NAMES} BrowserName */
 
-// The skip lines of `node --test --test-reporter=tap` output. `# skipped` counts tests only: a suite skipped whole never registers its tests, so it is
-// counted apart. A `#` in a test's name is escaped, so the first bare ` # SKIP` starts the reason.
-/** @param {string} tap */
-const skipLines = (tap) => {
-  const lines = tap.split('\n')
-  const unescape = (text) => text.replace(/\\([#\\])/g, '$1')
-  return lines.flatMap((line, i) => {
-    const m = /^ *ok \d+ - (.*?) # SKIP(?: (.*))?$/.exec(line)
-    if (!m) return []
-    const end = lines.findIndex((l, j) => j > i && l.trim() === '...')
-    const suite = lines[i + 1]?.trim() === '---' && lines.slice(i + 2, end).some((l) => l.trim() === "type: 'suite'")
-    const reason = m[2] ? `: ${unescape(m[2])}` : ''
-    return [{ suite, text: `${unescape(m[1])}${suite ? ' (whole suite)' : ''}${reason}` }]
-  })
+const list = (lines) => lines.length ? `\n\`\`\`text\n${lines.join('\n')}\n\`\`\`\n` : ''
+
+// What the job summary says of the tests a run skipped (live/README.md § The daily watch). A suite skipped whole never registers its tests, so it is counted apart.
+/** @param {import('./run-live.mjs').Skip[]} skipped @param {BrowserName} browser */
+export const skipSummary = (skipped, browser) => {
+  const suites = skipped.filter((s) => s.suite).length
+  const count = skipped.length - suites
+  const beside = suites ? `, and ${suites} whole suite${suites === 1 ? '' : 's'} (${suites === 1 ? 'its' : 'their'} tests are not in that count)` : ''
+  const lines = skipped.map(({ name, suite, reason }) => `${name}${suite ? ' (whole suite)' : ''}${reason ? `: ${reason}` : ''}`)
+  return `### Skipped in ${BROWSER_NAMES[browser]}\n\n${count} test${count === 1 ? '' : 's'} skipped${beside}.\n${list(lines)}`
 }
 
-// What the job summary says of the tests a run skipped (live/README.md § The daily watch).
-/** @param {string} tap @param {BrowserName} browser */
-export const skipSummary = (tap, browser) => {
-  const title = `### Skipped in ${BROWSER_NAMES[browser]}`
-  const count = /^# skipped (\d+)$/m.exec(tap)?.[1]
-  if (count === undefined) return `${title}\n\nThe run printed no test summary, so the skip count is unknown.\n`
-  const skips = skipLines(tap)
-  const suites = skips.filter((s) => s.suite).length
-  const beside = suites ? `, and ${suites} whole suite${suites === 1 ? '' : 's'} (${suites === 1 ? 'its' : 'their'} tests are not in that count)` : ''
-  const list = skips.length ? `\n\`\`\`text\n${skips.map((s) => s.text).join('\n')}\n\`\`\`\n` : ''
-  return `${title}\n\n${count} test${count === '1' ? '' : 's'} skipped${beside}.\n${list}`
-}
+/** @param {Slip[]} slipped @param {BrowserName} browser */
+export const slipSummary = (slipped, browser) => slipped.length
+  ? `\n### Passed the second time in ${BROWSER_NAMES[browser]}\n${list(slipped.map((s) => `${s.file}: ${s.name}`))}`
+  : ''
 
 const TRAILER = issueTrailer('npm run watch:live', 'live/watch.mjs')
 
+/** @param {{ checks: string[], unrun: string[], other?: string[] }} failed */
 const failingList = ({ checks, unrun, other = [] }) => [
   ...checks.map((c) => `- ${c}`),
   ...(other.length ? ['', `${other.length} failure${other.length === 1 ? '' : 's'} of a type the watch does not know:`, '', ...other.map((c) => `- ${c}`)] : []),
@@ -111,6 +88,30 @@ export const issueFor = (version, failed, { now = Date.now(), browser = 'chromiu
   comment: [`Red again on ${day(now)}, on SudokuPad ${version}. Failing checks:`, '', ...failingList(failed)].join('\n')
 })
 
+// The checks that failed once and passed the second time: filed as `issueFor` files a red night, one open issue a browser, and the night stays green.
+/** @param {string} version @param {Slip[]} slipped @param {{ now?: number, browser?: BrowserName }} [when] */
+export const slippedIssue = (version, slipped, { now = Date.now(), browser = 'chromium' } = {}) => {
+  // In code marks, so nothing in an error is read as Markdown or as a person's name.
+  const lines = slipped.map((s) => `- ${s.name} (\`${s.file}\`)\n  First run: \`${s.error.replaceAll('`', "'")}\``)
+  const run = `The run: ${runUrlOf(process.env) ?? 'not on GitHub Actions, so it has no page'}`
+  return {
+    title: `Live tests passed the second time in ${BROWSER_NAMES[browser]}: checks of the nightly full suite that failed once`,
+    once: true,
+    body: [
+      `Against SudokuPad ${version}, these checks failed and then passed when their file ran once more, so they did not make the night red:`,
+      '',
+      ...lines,
+      '',
+      run,
+      '',
+      'The test may be shaky, but such a failure can also be a real bug in a script that shows only now and then (#2242 was one): find out which before changing the test.',
+      '',
+      TRAILER
+    ].join('\n'),
+    comment: [`Again on ${day(now)}, on SudokuPad ${version}. Passed the second time:`, '', ...lines, '', run].join('\n')
+  }
+}
+
 // Deduped by title as in `issueFor`: a second cause on a night that already filed it (a skipped night, then a suite that would not start) is posted as
 // a comment, not lost. watch.yml files the same title when a step before this fails.
 /** @param {string} version @param {string} why @param {{ now?: number, browser?: BrowserName }} [when] */
@@ -128,9 +129,9 @@ export const didNotRunIssue = (version, why, { now = Date.now(), browser = 'chro
 })
 
 // A suite that never reached its checks, or a version that could not be read, files the did-not-run issue: a bug would blame SudokuPad, which may not be at
-// fault. Exit 0 with no tests run is the same, never a green night. A missed night files the same issue and still runs the suite.
+// fault. A suite that passed having run no tests is the same, never a green night. A missed night files the same issue and still runs the suite.
 /**
- * @param {{ browser?: BrowserName, liveVersion: () => Promise<string>, now: () => number, previousRunAt: () => Promise<number | null>, runSuite: () => Promise<{ ok: boolean, output: string }>, writeSummary?: (text: string) => Promise<unknown>, fileIssue: (issue: ReturnType<typeof issueFor>) => Promise<unknown> }} seams
+ * @param {{ browser?: BrowserName, liveVersion: () => Promise<string>, now: () => number, previousRunAt: () => Promise<number | null>, runSuite: () => ReturnType<typeof runPart>, writeSummary?: (text: string) => Promise<unknown>, fileIssue: (issue: ReturnType<typeof issueFor>) => Promise<unknown> }} seams
  * @returns {Promise<string>} 'green', 'red', 'did-not-run' or 'missed-night'
  */
 export async function watch ({ browser = 'chromium', liveVersion, now, previousRunAt, runSuite, writeSummary = async () => {}, fileIssue }) {
@@ -154,17 +155,21 @@ export async function watch ({ browser = 'chromium', liveVersion, now, previousR
   }
   let result
   try { result = await runSuite() } catch (e) { return didNotRun(`the suite could not be started: ${e.message}`) }
-  const { ok, output } = result
+  const { first, failed, slipped } = result
   // The summary is extra: failing to write it must not keep a red night from being filed.
-  try { await writeSummary(skipSummary(output, browser)) } catch (e) { console.error(`watch:live: the job summary was not written: ${e.message}`) }
-  if (!ok) {
-    const failed = failedChecks(output)
-    if (failed.checks.length === 0 && failed.other.length === 0) return didNotRun(`the suite failed with no failing check (${failed.unrun.length} unrun): ${failed.unrun.join(', ') || 'see the workflow log'}`)
-    await fileIssue(issueFor(version, failed, { now: now(), browser }))
-    return 'red'
-  }
-  if (testsRan(output) === 0) return didNotRun('the suite exited 0 but ran no tests')
-  return flagged ?? 'green'
+  try { await writeSummary(skipSummary(first.skipped, browser) + slipSummary(slipped, browser)) } catch (e) { console.error(`watch:live: the job summary was not written: ${e.message}`) }
+  const outcome = await (async () => {
+    if (failed.size > 0) {
+      const names = failedNames(failed.values())
+      if (names.checks.length === 0 && names.other.length === 0) return didNotRun(`the suite failed with no failing check (${names.unrun.length} unrun): ${names.unrun.join(', ')}`)
+      await fileIssue(issueFor(version, names, { now: now(), browser }))
+      return 'red'
+    }
+    if (first.tests.length === 0) return didNotRun('the suite passed but ran no tests')
+    return flagged ?? 'green'
+  })()
+  if (slipped.length > 0) await fileIssue(slippedIssue(version, slipped, { now: now(), browser }))
+  return outcome
 }
 
 /** @param {string} outcome */
@@ -192,7 +197,10 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     liveVersion,
     now: () => Date.now(),
     previousRunAt: () => previousRunAt(process.env),
-    runSuite: () => run('npm', ['run', 'test:live'], { env: suiteRunEnv(process.env, homedir()) }),
+    runSuite: () => {
+      Object.assign(process.env, suiteRunEnv(process.env, homedir()))
+      return runPart(liveFilesIn(), { again: loaded })
+    },
     fileIssue
   })
   console.error(`watch:live: ${outcome}`)

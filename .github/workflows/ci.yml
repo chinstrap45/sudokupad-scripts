@@ -58,9 +58,53 @@ jobs:
       - run: node live/run-live.mjs --part ${{ matrix.part }}/${{ strategy.job-total }}
         if: ${{ steps.docs.outputs.only != 'true' }}
 
+  # What the repeat job below runs: a list of its jobs, empty when the pull request adds or edits no live test (live/README.md § The repeat run).
+  repeat-plan:
+    if: ${{ github.event_name == 'pull_request' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      parts: ${{ steps.plan.outputs.parts }}
+    steps:
+      # The merge commit and its first parent, the base, as for `live`.
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 2
+      - uses: ./.github/actions/setup-repo
+      - id: plan
+        run: |
+          parts=$(node live/repeat-changed.mjs --changed HEAD^1 --plan)
+          echo "parts=$parts" | tee -a "$GITHUB_OUTPUT"
+
+  # Each live test the pull request adds or edits, 10 times in Chromium and 10 in Firefox on a slowed machine, with no second try.
+  repeat:
+    needs: repeat-plan
+    if: ${{ needs.repeat-plan.outputs.parts != '[]' }}
+    name: repeat (${{ matrix.browser }}, ${{ matrix.part }})
+    runs-on: ubuntu-latest
+    # Far over the 15 minutes a part is planned at: four runs of the longest file, whole, take Firefox about an hour.
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.repeat-plan.outputs.parts) }}
+    env:
+      LIVE_BROWSER: ${{ matrix.browser }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 2
+      # Firefox replays a recording Chromium makes, hence both installs.
+      - uses: ./.github/actions/setup-repo
+        with:
+          playwright: true
+          firefox: ${{ matrix.browser == 'firefox' }}
+      - run: node live/repeat-changed.mjs --changed HEAD^1 --part ${{ matrix.part }}
+
   # The one check to wait for. It runs whatever its parts did, since a skipped check reads as passed, and fails unless each of them passed.
+  # `repeat` may be skipped only by a plan that found nothing to run, and the plan only on a push.
   test:
-    needs: [unit, live]
+    needs: [unit, live, repeat-plan, repeat]
     if: ${{ always() }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -68,6 +112,12 @@ jobs:
       - env:
           UNIT: ${{ needs.unit.result }}
           LIVE: ${{ needs.live.result }}
+          EVENT: ${{ github.event_name }}
+          PLAN: ${{ needs.repeat-plan.result }}
+          PARTS: ${{ needs.repeat-plan.outputs.parts }}
+          REPEAT: ${{ needs.repeat.result }}
         run: |
-          echo "unit: $UNIT, live: $LIVE"
+          echo "unit: $UNIT, live: $LIVE, repeat plan: $PLAN, repeat: $REPEAT"
           [[ $UNIT == success && $LIVE == success ]]
+          [[ $EVENT != pull_request || $PLAN == success ]]
+          [[ $EVENT != pull_request || $REPEAT == success || ( $PARTS == '[]' && $REPEAT == skipped ) ]]

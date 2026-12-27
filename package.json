@@ -6,6 +6,7 @@
     "test:version-bump": "node node-test.js --test-timeout=120000 test/version-bump.test.js",
     "test:live": "npm run test:live:files -- \"live/**/*.live.mjs\"",
     "test:live:changed": "node live/run-live.mjs",
+    "test:live:repeat": "node live/repeat-changed.mjs",
     "test:live:files": "node node-test.js --test-timeout=1200000",
     "test:fuzz": "node live/fuzz/run.mjs",
     "fuzz:plants": "node live/fuzz/plants-run.mjs",
