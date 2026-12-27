@@ -4,6 +4,7 @@ import { setTimeout as sleep } from 'node:timers/promises'
 import * as extras from './pen-tool-extras-fixtures.mjs'
 import { dialogButton, openSettings } from '../settings.mjs'
 import { currentTool, gridPoint, undoDepth } from '../board.mjs'
+import { withClockStopped } from '../clock.mjs'
 import { middleOf } from '../input.mjs'
 import { openPenTool, penDrawnCount, plantUnchecked, setSlider } from '../pen.mjs'
 import { settle } from '../settle.mjs'
@@ -532,12 +533,14 @@ describe('Pen Tool Extras: injected after Start Puzzle', { concurrency: false },
       it(`a ${which}-button hold shows a picker over each of the nine buttons, in the swatch colors, and adds no undo entry or stroke`, async () => {
         const depth = await undoDepth(p)
         const drawn = await penDrawnCount(p)
-        await press(4, which)
-        // A "nothing happened yet" check, so it is a sleep: well before the hold ends, no picker.
-        await sleep(HOLD_TO_EDIT_MS / 3)
-        assert.equal(await pickerCount(), 0)
-        assert.equal(await settle(pickerCount, 9, HOLD_WAIT_MS, HOLD_QUIET_MS), 9)
-        await p.mouse.up({ button: which })
+        await withClockStopped(p, async (pass) => {
+          await press(4, which)
+          await pass(HOLD_TO_EDIT_MS - 1)
+          assert.equal(await pickerCount(), 0, 'no picker before the hold ends')
+          await pass(1)
+          assert.equal(await pickerCount(), 9)
+          await p.mouse.up({ button: which })
+        })
         assert.deepEqual(await pickers().evaluateAll((es) => es.map((e) => e.dataset.key)), ['1', '2', '3', '4', '5', '6', '7', '8', '9'])
         assert.deepEqual(await penPickerValues(), PAGE_PENS[0])
         assert.equal(await undoDepth(p), depth)
@@ -550,12 +553,13 @@ describe('Pen Tool Extras: injected after Start Puzzle', { concurrency: false },
       await press(5, 'left')
       await p.mouse.up()
       assert.equal(await settle(() => read(() => /** @type {HTMLElement} */ (document.querySelector('.tool-pen button.current')).dataset.value), '5'), '5')
-      await press(6, 'left')
-      await sleep(HOLD_TO_EDIT_MS / 2)
-      await p.mouse.up()
-      // A "nothing happened" check: the full delay passes after the release with no picker.
-      await sleep(HOLD_TO_EDIT_MS)
-      assert.equal(await pickerCount(), 0)
+      await withClockStopped(p, async (pass) => {
+        await press(6, 'left')
+        await pass(HOLD_TO_EDIT_MS / 2)
+        await p.mouse.up()
+        await pass(HOLD_TO_EDIT_MS)
+        assert.equal(await pickerCount(), 0, 'the full delay passes after the release with no picker')
+      })
       assert.equal(await read(() => /** @type {HTMLElement} */ (document.querySelector('.tool-pen button.current')).dataset.value), '6')
     })
 

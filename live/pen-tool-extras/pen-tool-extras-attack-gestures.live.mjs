@@ -4,6 +4,7 @@ import assert from 'node:assert/strict'
 import * as extras from './pen-tool-extras-fixtures.mjs'
 import { captureConsoleErrors, restartPuzzle } from '../page.mjs'
 import { gridPoint, mouseDrag, undoAll, undoDepth } from '../board.mjs'
+import { withClockStopped } from '../clock.mjs'
 import { holdUntil, middleOf } from '../input.mjs'
 import { openPenTool, penEntries } from '../pen.mjs'
 import { FLOOR_MS, settle, STABLE_MS } from '../settle.mjs'
@@ -230,12 +231,14 @@ describe('Pen Tool Extras\' gestures, interrupted', { concurrency: false }, () =
     const holdForPickers = () => holdUntil(p, COLOR_BUTTON, PICKERS, { timeout: HOLD_WAIT_MS })
 
     it('released at half the hold opens no pickers, and a full hold afterward still does', async () => {
-      await press()
-      await p.waitForTimeout(HOLD_TO_EDIT_MS * 0.5)
-      await p.mouse.up()
-      // A "nothing happened" wait past the hold's end, where the pickers would show if the release had not cancelled it.
-      await p.waitForTimeout(HOLD_TO_EDIT_MS * 0.7)
-      assert.equal(await pickers(), 0, 'no pickers after an early release')
+      await withClockStopped(p, async (pass) => {
+        await press()
+        await pass(HOLD_TO_EDIT_MS * 0.5)
+        await p.mouse.up()
+        // Past the hold's end, where the pickers would show if the release had not cancelled it.
+        await pass(HOLD_TO_EDIT_MS * 0.7)
+        assert.equal(await pickers(), 0, 'no pickers after an early release')
+      })
       await holdForPickers()
       assert.equal(await pickers(), 9, 'a full hold opens the nine pickers')
       await p.keyboard.press(OTHER_TOOL_KEY)
@@ -244,14 +247,16 @@ describe('Pen Tool Extras\' gestures, interrupted', { concurrency: false }, () =
     })
 
     it('held while a tool hotkey switches the tool opens no pickers when the hold runs out, and a later hold on the pen still does', async () => {
-      await press()
-      await p.waitForTimeout(HOLD_TO_EDIT_MS * 0.3)
-      await p.keyboard.press(OTHER_TOOL_KEY)
-      assert.equal(await tool(), OTHER_TOOL)
-      // A "nothing happened" wait: past the hold, the time at which the pickers would show.
-      await p.waitForTimeout(HOLD_TO_EDIT_MS * 1.2)
-      await p.mouse.up()
-      assert.equal(await pickers(), 0, 'no pickers over the other tool')
+      await withClockStopped(p, async (pass) => {
+        await press()
+        await pass(HOLD_TO_EDIT_MS * 0.3)
+        await p.keyboard.press(OTHER_TOOL_KEY)
+        assert.equal(await tool(), OTHER_TOOL)
+        // Past the hold, the time at which the pickers would show.
+        await pass(HOLD_TO_EDIT_MS * 1.2)
+        await p.mouse.up()
+        assert.equal(await pickers(), 0, 'no pickers over the other tool')
+      })
       assert.equal(await tool(), OTHER_TOOL)
       await toTool()
       assert.equal(await pickers(), 0, 'no pickers when the pen comes back')
