@@ -70,6 +70,7 @@ export function createSwitchDialog ({ guard, dialogs, feature, saved, name, vers
       prefix: CLASS_PREFIX,
       name,
       version,
+      helpLabel: 'Homepage',
       off: guard.off,
       bodyId: DIALOG_ID,
       styleId: `${DIALOG_ID}-style`,
