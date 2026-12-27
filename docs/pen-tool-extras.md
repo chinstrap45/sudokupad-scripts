@@ -75,7 +75,7 @@ Both sliders sit in the pen tool's panel, across its full width under the three 
 | Slider | Range | Default | Changes | Saved under |
 | --- | --- | --- | --- | --- |
 | Thickness | 1 to 16, in steps of 0.5 (31 positions, shown as `2.5`) | 5 | Lines, cell circles, crosses and dots, and edge and corner marks, by the same factor | `PenColor_thickness` |
-| Opacity | 20 to 100%, in steps of 5 | 80 | How see-through every pen mark is | `PenColor_opacity` |
+| Opacity | 20 to 100%, in steps of 5% | 80, shown as `80%` | How see-through every pen mark is | `PenColor_opacity` |
 
 An edge mark (the edge X, an arrow, the edge circle), a grid-corner mark and the cell dot are always half the thickness, so every
 width scales by one factor. SudokuPad's own thickness is 5.

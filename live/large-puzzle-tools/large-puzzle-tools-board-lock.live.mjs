@@ -1,13 +1,11 @@
 import { describe, it, before, after } from 'node:test'
 import assert from 'node:assert/strict'
-import { UI_TWEAKS_DIALOG } from '../scripts.mjs'
-import { closeDialogWith, openScriptDialog, closeDialogsAFailedCaseOpens } from '../settings.mjs'
 import { addScripts, openWith, useBrowser } from '../session.mjs'
 import { settle } from '../settle.mjs'
+import { plant } from './large-puzzle-tools-fixtures.mjs'
 
 const SCRIPT_FILE = 'large-puzzle-tools.user.js'
 const UI_TWEAKS_FILE = 'ui-tweaks.user.js'
-const OPTION = `${UI_TWEAKS_DIALOG} input[data-option="rightDrag"]`
 // SudokuPad draws the recorded puzzle at 0.64 of its own size in this window, so it is scaled down to fit and can be zoomed.
 const SCALED_DOWN = { width: 700, height: 500 }
 const DRAG = [60, 30]
@@ -74,13 +72,9 @@ describe('Large Puzzle Tools alone', { concurrency: false }, () => {
 describe('with UI Tweaks installed, its right-drag option off', { concurrency: false }, () => {
   let context, p
   before(async () => {
-    ;({ context, p } = await open([SCRIPT_FILE, UI_TWEAKS_FILE]))
-    await openScriptDialog(p, 'UI Tweaks', UI_TWEAKS_DIALOG)
-    await p.locator(OPTION).setChecked(false)
-    await closeDialogWith(p, 'Save', UI_TWEAKS_DIALOG)
+    ;({ context, p } = await open([SCRIPT_FILE, UI_TWEAKS_FILE], { seed: plant({ UiTweaks_rightDrag: 'false' }) }))
   })
   after(async () => { await context.close() })
-  closeDialogsAFailedCaseOpens(() => p)
 
   it('still locks the board', async () => {
     await assertLock(p)

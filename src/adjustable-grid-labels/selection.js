@@ -3,7 +3,7 @@ import { GRID_LABELS_BAND_CLASS, GRID_LABELS_NAME_CLASS } from '../../lib/grid-l
 import { inkReader } from './ink.js'
 import { highlightFill } from './look.js'
 import { cellsName, cellsTouching, cellMiddle, cornerBox, cornerName, penSpot, selectionBands } from './labels.js'
-import { GROUP_ID, SVG_NS } from './names.js'
+import { GROUP_ID, NUMBERS_ID, SVG_NS } from './names.js'
 /** @typedef {import('./labels.js').Cell} Cell */
 /** @typedef {import('./labels.js').Band} Band */
 /** @typedef {import('./labels.js').Labels} Labels */
@@ -72,11 +72,11 @@ export function createSelection ({ feature, app, settings, bands, drawnLabels, i
   }
 
   /**
-   * @param {Element} group
+   * @param {Element} numbers
    * @param {Cell[]} cells
    * @param {Element} label
    */
-  function paintName (group, cells, label) {
+  function paintName (numbers, cells, label) {
     const box = cornerBox(bands())
     if (!box) return
     const fontSize = Number.parseFloat(window.getComputedStyle(label).fontSize)
@@ -92,20 +92,21 @@ export function createSelection ({ feature, app, settings, bands, drawnLabels, i
     name.style.fontWeight = 'bold'
     name.style.pointerEvents = 'none'
     name.textContent = placed.text
-    group.append(name)
+    numbers.append(name)
   }
 
   function paint () {
     const group = document.getElementById(GROUP_ID)
-    if (!group) return
-    group.querySelectorAll(`.${GRID_LABELS_BAND_CLASS}, .${GRID_LABELS_NAME_CLASS}`).forEach((painted) => painted.remove())
-    const firstNumber = group.querySelector('text')
+    const numbers = document.getElementById(NUMBERS_ID)
+    if (!group || !numbers) return
+    for (const painted of [...group.querySelectorAll(`.${GRID_LABELS_BAND_CLASS}`), ...numbers.querySelectorAll(`.${GRID_LABELS_NAME_CLASS}`)]) painted.remove()
+    const firstNumber = numbers.querySelector('text')
     if (!following || !firstNumber) return
     const cells = highlightedCells()
     const shown = settings()
     if (shown.highlight) {
       const fill = highlightFill(shown, isDark())
-      firstNumber.before(...selectionBands(cells, Framework.app.svgRenderer.constructor.CellSize, bands(), drawnLabels()).map(({ x, y, width, height }) => {
+      group.append(...selectionBands(cells, Framework.app.svgRenderer.constructor.CellSize, bands(), drawnLabels()).map(({ x, y, width, height }) => {
         const band = document.createElementNS(SVG_NS, 'rect')
         band.setAttribute('class', GRID_LABELS_BAND_CLASS)
         for (const [name, value] of Object.entries({ x, y, width, height })) band.setAttribute(name, /** @type {any} */ (value))
@@ -114,7 +115,7 @@ export function createSelection ({ feature, app, settings, bands, drawnLabels, i
         return band
       }))
     }
-    if (shown.nameSelected) paintName(group, cells, firstNumber)
+    if (shown.nameSelected) paintName(numbers, cells, firstNumber)
   }
 
   // The tool a press was made under: SudokuPad's own, not one a held Ctrl, Shift or Alt puts on for the moment (`prevTool` holds the own one then).

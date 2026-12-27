@@ -200,7 +200,7 @@ describe('Adjustable Grid Labels\' Light frame under Dark Page', { concurrency: 
       box: css(svg, 'backgroundColor'),
       page: css(document.body, 'backgroundColor'),
       band: css(document.querySelector('#adjustable-grid-labels rect'), 'fill'),
-      numbers: css(document.querySelector('#adjustable-grid-labels text'), 'fill')
+      numbers: css(document.querySelector('#adjustable-grid-labels-numbers text'), 'fill')
     }
   })
   const pick = (p, name, value) => p.locator(`${DIALOG} [data-setting="${name}"]`).evaluate((input, v) => {

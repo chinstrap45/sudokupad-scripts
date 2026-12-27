@@ -5,9 +5,10 @@ const assert = require('node:assert/strict')
 
 const { PARTS } = require('../src/puzzle-megapack/sites.js')
 const { allSwitchState, partsAfterChanges, SWITCHES_KEY } = require('../src/puzzle-megapack/switches.js')
-const { SCRIPTS, SWITCHES_COPY_KEY, copiedText, copyPasteOf, undoAll, megapackReaders, pasteMessage, readSwitches, scriptsIn, upgradedCopy, writeSettings } = require('../src/puzzle-megapack/transfer.js')
+const { SCRIPTS, SWITCHES_COPY_KEY, copiedText, copyPasteOf, megapackReaders, pasteMessage, readSwitches, scriptsIn, upgradedCopy, writeSettings } = require('../src/puzzle-megapack/transfer.js')
 const { pastedSettings, wireActs } = require('../lib/settings-dialog.js')
 const { EARLIER_LOOK, LOOK_KEY, readSettings, upgradeSaved } = require('../src/adjustable-grid-labels/saved.js')
+const { addColorPage } = require('../src/ui-tweaks/color-pages.js')
 const { CHOSEN_KEY } = require('../src/puzzle-megapack/first-run.js')
 
 const IDS = PARTS.map(({ id }) => id)
@@ -62,8 +63,8 @@ test('Copy puts one line with every switch, switched-off scripts included, and e
   assert.deepEqual(copy[SWITCHES_COPY_KEY], Object.fromEntries(IDS.map((id) => [id, id === 'dark-page'])))
   assert.equal(copy.DarkPage_color, '#336699')
   assert.equal(copy.UiTweaks_digitSize, 120, 'UI Tweaks is switched off and is copied')
-  // Auto Color Cells' marks of added preloads and the pen and note colors are copied only once saved.
-  for (const { readers } of SCRIPTS) for (const key of Object.keys(readers).filter((one) => !one.startsWith('ColorByDigit_added') && !one.endsWith('_colors'))) assert.ok(Object.hasOwn(copy, key), `${key} is not in the copy`)
+  // Auto Color Cells' marks of added preloads, the pen and note colors and UI Tweaks' added color pages are copied only once saved.
+  for (const { readers } of SCRIPTS) for (const key of Object.keys(readers).filter((one) => !one.startsWith('ColorByDigit_added') && !one.endsWith('_colors') && one !== 'UiTweaks_colorPages')) assert.ok(Object.hasOwn(copy, key), `${key} is not in the copy`)
 })
 
 test('what Copy writes pastes into another browser, and a second Copy there is the same text', () => {
@@ -100,6 +101,25 @@ test('the pen colors and the note colors, and a script that is off, travel with 
   assert.deepEqual(laptop.getData('PenColor_colors'), colors)
   assert.deepEqual(laptop.getData('TextAnywhere_colors'), colors)
   assert.equal(copiedText(laptop, IDS, null), text)
+})
+
+// SudokuPad's color palette with one page of its own, and what UI Tweaks' Add color page makes of it.
+const STOCK_PALETTE = { colors: { 0: 'transparent', 1: 'rgb(1, 1, 1)' }, pages: [['0', '1']] }
+const WITH_PAGE = addColorPage(STOCK_PALETTE)
+
+test('UI Tweaks\' added color pages travel too (#2232): into a saved palette, into one SudokuPad has not saved yet, and never twice', (t) => {
+  const pages = JSON.stringify({ UiTweaks_colorPages: parsed(copiedText(memoryStore({ ToolColor_palette: WITH_PAGE }), IDS, null)).UiTweaks_colorPages })
+  const saved = memoryStore({ ToolColor_palette: STOCK_PALETTE })
+  writeSettings(saved, pastedFrom(pages).values)
+  assert.deepEqual(saved.getData('ToolColor_palette'), WITH_PAGE)
+  writeSettings(saved, pastedFrom(pages).values)
+  assert.deepEqual(saved.getData('ToolColor_palette'), WITH_PAGE)
+  Object.assign(globalThis, { Framework: { app: { tools: { colour: { palette: STOCK_PALETTE } } } } })
+  t.after(() => { delete (/** @type {any} */ (globalThis)).Framework })
+  const fresh = memoryStore()
+  writeSettings(fresh, pastedFrom(pages).values)
+  assert.deepEqual(fresh.getData('ToolColor_palette'), WITH_PAGE)
+  assert.equal(fresh.getData('UiTweaks_colorPages'), null, 'the pages are kept in the palette alone')
 })
 
 test('each value goes through its script\'s reader: one it refuses is skipped and counted, and the rest are saved', () => {
@@ -214,6 +234,38 @@ test('a paste that fails after Auto Color Cells\' profiles went in puts back the
   assert.equal(page.getData('ColorByDigit_profiles'), null)
 })
 
+test('on a SudokuPad with no color tool and no saved palette, a Paste leaves the color pages out, says so and saves the rest', async (t) => {
+  Object.assign(globalThis, { Framework: { app: { tools: {} } } })
+  t.after(() => { delete (/** @type {any} */ (globalThis)).Framework })
+  const pages = parsed(copiedText(memoryStore({ ToolColor_palette: WITH_PAGE }), IDS, null)).UiTweaks_colorPages
+  const page = memoryStore()
+  const status = await pressPaste(JSON.stringify({ UiTweaks_colorPages: pages, UiTweaks_digitSize: 120 }), { gm: new Map(), page, shown: [] })
+  assert.equal(status.textContent, 'Pasted the settings of 1 script. Reload the page for them to take effect. 1 color page could not be added.')
+  assert.deepEqual([...page.held], [['UiTweaks_digitSize', 120]])
+})
+
+test('a Paste says how many color pages had no room, and one that fails puts the palette back', async () => {
+  const full = addColorPage(addColorPage(WITH_PAGE))
+  const recolored = { ...full, colors: { ...full.colors, u1: 'rgb(1, 2, 3)' } }
+  const pages = parsed(copiedText(memoryStore({ ToolColor_palette: full }), IDS, null)).UiTweaks_colorPages
+  const text = JSON.stringify({ UiTweaks_colorPages: pages, UiTweaks_digitSize: 120 })
+  const status = await pressPaste(text, { gm: new Map(), page: memoryStore({ ToolColor_palette: recolored }), shown: [] })
+  assert.equal(status.textContent, 'Pasted the settings of 1 script. Reload the page for them to take effect. 1 color page could not be added.')
+  const page = memoryStore({ ToolColor_palette: STOCK_PALETTE })
+  const setData = page.setData
+  const wrote = []
+  page.setData = (key, value) => {
+    setData(key, value)
+    wrote.push(key)
+    if (key === 'ToolColor_palette' && value !== STOCK_PALETTE) throw new Error('refused')
+    return page.held
+  }
+  const failed = await pressPaste(text, { gm: new Map(), page, shown: [] })
+  assert.match(failed.textContent, /^Could not paste: refused/)
+  assert.deepEqual(wrote, ['UiTweaks_digitSize', 'ToolColor_palette', 'ToolColor_palette'])
+  assert.deepEqual([page.getData('ToolColor_palette'), page.getData('UiTweaks_digitSize')], [STOCK_PALETTE, null])
+})
+
 test('a paste that fails after the grid labels went in leaves nothing of them, and puts back the side keys of an older install', async () => {
   const oldSide = { v: 0, data: true }
   for (const start of [{}, { AdjustableGridLabels_top: oldSide }]) {
@@ -224,11 +276,4 @@ test('a paste that fails after the grid labels went in leaves nothing of them, a
     assert.match(status.textContent, /refused/)
     assert.deepEqual(Object.fromEntries(page.held), start)
   }
-})
-
-test('every undo runs when one fails, and the first failure is the one thrown', () => {
-  const ran = []
-  const undo = undoAll([() => { ran.push(1); throw new Error('first') }, () => { ran.push(2); throw new Error('second') }, () => ran.push(3)])
-  assert.throws(undo, /first/)
-  assert.deepEqual(ran, [1, 2, 3])
 })

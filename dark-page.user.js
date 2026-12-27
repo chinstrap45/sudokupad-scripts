@@ -1233,7 +1233,12 @@ ${stack}`;
   var saveTable = (store, rows, values) => rows.forEach((row) => saveRow(store, row, values[row.name]));
   function saveChangedTable(store, rows, draft, current, forced = /* @__PURE__ */ new Set()) {
     const changed = rows.filter((row) => forced.has(row.name) || changedRows([row], draft, current).length > 0);
-    saveTable(store, changed, draft);
+    const toSave = (row) => {
+      const [value, held] = [draft[row.name], current[row.name]];
+      if (forced.has(row.name) || !isPlainObject(value) || !isPlainObject(held)) return value;
+      return { ...readRow(row, store), ...Object.fromEntries(Object.entries(value).filter(([entry, now]) => now !== held[entry])) };
+    };
+    for (const row of changed) saveRow(store, row, toSave(row));
     return changed;
   }
   function settingsOf(rows, pasteRows = rows) {
@@ -1372,6 +1377,7 @@ ${stack}`;
     const snapshotSave = () => snapshotStore(store, tableKeys(SETTING_ROWS));
     return function openDialog() {
       let picked = page.color();
+      let restored = false;
       const body = showSettingsDialog(dialogs, {
         prefix: CLASS_PREFIX,
         name: script.name,
@@ -1381,7 +1387,7 @@ ${stack}`;
         bodyId: DIALOG_ID,
         styleId: DIALOG_STYLE_ID,
         css: DIALOG_CSS,
-        changed: () => picked !== page.color(),
+        changed: () => restored || picked !== page.color(),
         // However the dialog closes, the page goes back to the saved color; a Save has already made the pick the saved one.
         onClosed: () => page.show(page.color()),
         snapshot: snapshotSave,
@@ -1397,7 +1403,10 @@ ${stack}`;
             show(page.color());
           }
         },
-        restore: () => show(DEFAULT_COLOR)
+        restore: () => {
+          restored = true;
+          show(DEFAULT_COLOR);
+        }
       });
       if (!body) return;
       const swatches = PAGE_SWATCHES.map((swatch) => `<button type="button" class="${SWATCH_CLASS}" data-color="${swatch.color}" title="${swatch.name}" aria-label="${swatch.name}" style="background-color: ${swatch.color}"></button>`).join("");

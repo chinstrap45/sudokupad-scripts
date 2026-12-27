@@ -28,14 +28,29 @@ const SHORT_ID = 'backupshortid'
 
 const browser = useBrowser()
 
+/** @param {Page} p @param {import('../session.mjs').Script[]} scripts */
+async function setUp (p, scripts) {
+  await answerTagManager(p)
+  await p.route(EMPTY_PAGE, (route) => route.fulfill({ status: 200, contentType: 'text/html', body: '<!DOCTYPE html>' }))
+  await installAtIdle(p, scripts)
+}
+
+// The puzzle of `p` open in a second window of the same browser.
+/** @param {Page} p */
+async function secondWindow (p) {
+  const { p: other, errors } = await newPage(p.context())
+  await setUp(other, ['puzzle-history.user.js', 'text-anywhere.user.js'])
+  await other.goto(p.url(), { waitUntil: 'load' })
+  await startPuzzle(other)
+  return { other, errors }
+}
+
 /** @param {(tools: any) => Promise<unknown>} body @param {{ scripts?: import('../session.mjs').Script[], expectedSkips?: RegExp[] }} [options] */
 async function withPage (body, { scripts = ['puzzle-history.user.js', 'text-anywhere.user.js'], expectedSkips } = {}) {
   const context = await browser().newContext(PICTURE_CONTEXT)
   try {
     const { p, errors } = await newPage(context, { expectedSkips })
-    await answerTagManager(p)
-    await p.route(EMPTY_PAGE, (route) => route.fulfill({ status: 200, contentType: 'text/html', body: '<!DOCTYPE html>' }))
-    await installAtIdle(p, scripts)
+    await setUp(p, scripts)
     await gotoPuzzle(p)
     const ids = {}
     for (const name of ['first', 'second']) ids[name] = await puzzleIdFor(p, puzzleData({ id: `history-${name}` }))
@@ -825,6 +840,10 @@ describe('Puzzle History', { concurrency: 3 }, () => {
     await p.locator(BAR).waitFor()
   }))
 
+  const pressRestore = async (p) => {
+    await Promise.all([p.waitForEvent('load'), p.locator(BAR).getByRole('button', { name: 'Restore' }).click()])
+    await startPuzzle(p)
+  }
   it('an old bar\'s Restore brings back the newest backup, not the one it was made for (#2039)', () => withPage(async ({ p, open }) => {
     await open('first')
     await typeDigit(p, 1, 2, '5')
@@ -834,13 +853,8 @@ describe('Puzzle History', { concurrency: 3 }, () => {
     await leaveAndClear(p)
     await open('first')
     await p.locator(BAR).waitFor()
-    const { p: other, errors } = await newPage(p.context())
-    await answerTagManager(other)
-    await installAtIdle(other, ['puzzle-history.user.js', 'text-anywhere.user.js'])
-    await other.goto(p.url(), { waitUntil: 'load' })
-    await startPuzzle(other)
-    await Promise.all([other.waitForEvent('load'), other.locator(BAR).getByRole('button', { name: 'Restore' }).click()])
-    await startPuzzle(other)
+    const { other, errors } = await secondWindow(p)
+    await pressRestore(other)
     await typeDigit(other, 2, 2, '1')
     await typeDigit(other, 2, 3, '2')
     await typeDigit(other, 2, 4, '3')
@@ -848,10 +862,66 @@ describe('Puzzle History', { concurrency: 3 }, () => {
     const newest = await copiedReplay(other, 'first')
     assert.equal(newest, await replayOf(other, 'first'))
     await other.close()
-    await Promise.all([p.waitForEvent('load'), p.locator(BAR).getByRole('button', { name: 'Restore' }).click()])
-    await startPuzzle(p)
+    await pressRestore(p)
     assert.equal(await settle(() => digitAt(p, 2, 4), '3'), '3')
     assert.equal(await copiedReplay(p, 'first'), newest)
+    assert.deepEqual(errors, [])
+  }))
+
+  const digitCount = (p) => p.evaluate(() => Framework.app.puzzle.cells.filter((cell) => cell.propGet('normal')).length)
+  // Two windows with the bar up over a backup of three digits. The first restores it and plays six more, which SudokuPad saves and the backup does not hold yet.
+  const nineInTheOther = async (p, open) => {
+    await open('first')
+    for (const col of [0, 1, 2]) await typeDigit(p, 0, col, String(col + 1))
+    await p.evaluate(() => Framework.app.puzzle.saveProgress(true))
+    await leaveAndClear(p)
+    await open('first')
+    await p.locator(BAR).waitFor()
+    const { other, errors } = await secondWindow(p)
+    await other.locator(BAR).waitFor()
+    await pressRestore(p)
+    assert.equal(await settle(() => digitCount(p), 3), 3)
+    const three = await copiedReplay(p, 'first')
+    for (const col of [3, 4, 5, 6, 7, 8]) await typeDigit(p, 0, col, String(col + 1))
+    await p.evaluate(() => Framework.app.puzzle.saveProgress(true))
+    assert.equal(await digitCount(p), 9)
+    assert.equal(await copiedReplay(p, 'first'), three, 'the backup is behind')
+    assert.notEqual(await replayOf(p, 'first'), three)
+    return { other, errors }
+  }
+  for (const firstLeft of [0, 1]) {
+    it(`Restore in a second window gives what the first has played since, and it is there after both are left, the ${firstLeft === 0 ? 'first' : 'second'} window before the other (#2224)`, () => withPage(async ({ p, open }) => {
+      const { other, errors } = await nineInTheOther(p, open)
+      await pressRestore(other)
+      assert.equal(await settle(() => digitCount(other), 9), 9)
+      const windows = [p, other]
+      await windows[firstLeft].goto(EMPTY_PAGE)
+      await windows[1 - firstLeft].goto(EMPTY_PAGE)
+      await open('first')
+      assert.equal(await settle(() => digitCount(p), 9), 9)
+      assert.deepEqual(errors, [])
+    }))
+  }
+
+  it('Restore in a second window gives what the first has played since, also after a digit typed over it while the bar was up has become the backup (#2224)', () => withPage(async ({ p, open }) => {
+    const { other, errors } = await nineInTheOther(p, open)
+    await typeDigit(other, 5, 5, '1')
+    await other.evaluate(() => Framework.app.puzzle.saveProgress(true))
+    // The first window's own copy pass takes the digit, as its minute's one does.
+    await p.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pagehide')))
+    assert.equal(await copiedReplay(p, 'first'), await replayOf(p, 'first'))
+    await pressRestore(other)
+    assert.equal(await settle(() => digitCount(other), 9), 9)
+    assert.equal(await digitAt(other, 5, 5), undefined)
+    assert.deepEqual(errors, [])
+  }))
+
+  it('a second window reloaded with its bar up opens with what the first has played since (#2224)', () => withPage(async ({ p, open }) => {
+    const { other, errors } = await nineInTheOther(p, open)
+    await other.reload({ waitUntil: 'load' })
+    await startPuzzle(other)
+    assert.equal(await settle(() => digitCount(other), 9), 9)
+    assert.equal(await other.locator(BAR).count(), 0)
     assert.deepEqual(errors, [])
   }))
 })
@@ -1356,11 +1426,7 @@ describe('Puzzle History: removing', { concurrency: 3 }, () => {
     await hideAndShow(p)
     await hideAndShow(p)
     await p.locator('.puzzle-history-full-bar').waitFor()
-    const { p: other, errors } = await newPage(p.context())
-    await answerTagManager(other)
-    await installAtIdle(other, ['puzzle-history.user.js', 'text-anywhere.user.js'])
-    await other.goto(p.url(), { waitUntil: 'load' })
-    await startPuzzle(other)
+    const { other, errors } = await secondWindow(p)
     await openDialog(other)
     await other.locator(PICKS).nth(0).click()
     await barButton(other, 'Remove 1').click()

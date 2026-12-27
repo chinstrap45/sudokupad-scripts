@@ -3,13 +3,13 @@
 import { PRIMARY_BUTTON, writeStyle } from '../../lib/basics.js'
 import { fogReady, scanBoard, withBoardImage } from '../../lib/board-picture.js'
 import { boxAround } from '../../lib/box-around.js'
-import { GRID_LABELS_GROUP_ID, GRID_LABELS_SELECTION_CLASSES } from '../../lib/grid-labels-marks.js'
-import { trackPointer } from '../../lib/pointer-session.js'
+import { GRID_LABELS_GROUP_ID, GRID_LABELS_NUMBERS_ID, GRID_LABELS_SELECTION_CLASSES } from '../../lib/grid-labels-marks.js'
+import { trackDrag } from '../../lib/pointer-session.js'
 import { BOARD_SELECTOR } from '../../lib/sudokupad.js'
 import { HALO_LAYER_ID, UI_TWEAKS_STYLE_IDS } from '../../lib/ui-tweaks-halo.js'
 import { CLASS_PREFIX, TILED_ATTR } from './names.js'
 import { LARGE_PUZZLE } from './first-run.js'
-import { BORDER_PX, EDGE_PX, boxOf, cornerStyle, frameOfPixels, gridFrame, mapSize, coveredBy, panToCentre, reachPastGrid, roomOf, snapToGrid } from './minimap-geometry.js'
+import { BORDER_PX, EDGE_PX, SCAN_CELL_PX, boxOf, cornerStyle, frameOfPixels, gridFrame, mapSize, coveredBy, panToCentre, reachPastGrid, roomOf, scanMargins, snapToGrid } from './minimap-geometry.js'
 /** @import { Frame, Geometry } from './minimap-geometry.js' */
 
 /** @typedef {{ type: string, attributeName?: string | null, target: Node & { id?: string, closest?: Element['closest'] }, addedNodes: Iterable<Node>, removedNodes: Iterable<Node> }} BoardChange what a MutationObserver reports of the board; a text's change has a text node for its target */
@@ -20,11 +20,11 @@ const MINIMAP_STYLE_ID = `${MINIMAP_ID}-style`
 export const REDRAW_WAIT_MS = 500
 // The size asked of SudokuPad's own SVG; the picture sets its own view and size, so only the call's shape needs one.
 const SVG_REQUEST_PX = 96
-// The pixels of one cell while the picture's frame is found, and the layer the map sits in: over the board, under every dialog and the menu (docs/research/sudokupad-page-layers.md).
-const SCAN_CELL_PX = 8
+// The layer the map sits in: over the board, under every dialog and the menu (docs/research/sudokupad-page-layers.md).
 const MAP_Z_INDEX = 20
-// Events a press or wheel on the map keeps from the board and the tools.
-const KEPT_EVENTS = ['pointermove', 'pointerup', 'mousedown', 'mouseup', 'touchstart', 'touchend', 'click', 'dblclick', 'contextmenu', 'wheel']
+// Events a press or wheel on the map keeps from the board and the tools. Not `mouseup`: SudokuPad ends a drag over its board at it, wherever the drag is let go, and a press that
+// began on the map sends none, since its `pointerdown` is prevented. A `touchend` goes to where its touch began, so one heard here is the map's own.
+const KEPT_EVENTS = ['pointermove', 'pointerup', 'mousedown', 'touchstart', 'touchend', 'click', 'dblclick', 'contextmenu', 'wheel']
 
 const CSS = `
 #${MINIMAP_ID} { position: fixed; z-index: ${MAP_Z_INDEX}; box-sizing: content-box; background: #fff; border: ${BORDER_PX}px solid #555; box-shadow: 0 1px 6px rgba(0, 0, 0, 0.35); cursor: crosshair; touch-action: none; user-select: none; overflow: hidden; }
@@ -32,10 +32,10 @@ const CSS = `
 #${MINIMAP_ID} canvas { display: block; }
 #${MINIMAP_ID} .${CLASS_PREFIX}minimap-box { position: absolute; box-sizing: border-box; border: 2px solid #d02020; background: rgba(208, 32, 32, 0.12); pointer-events: none; }`
 
-// With no top bar the window starts at the top of the page.
+// With no top bar, or one scrolled out of the window, the area starts at the window's top: SudokuPad's page can scroll when much is drawn below or beside the grid.
 const gridOfPuzzle = () => ({ rows: Framework.app.puzzle.rows, cols: Framework.app.puzzle.cols, cell: SvgRenderer.CellSize })
 const boardSvg = () => Framework.app.svgRenderer.getElem()
-const windowArea = () => ({ left: 0, top: document.querySelector('.topbar')?.getBoundingClientRect().bottom ?? 0, right: window.innerWidth, bottom: window.innerHeight })
+const windowArea = () => ({ left: 0, top: Math.max(0, document.querySelector('.topbar')?.getBoundingClientRect().bottom ?? 0), right: window.innerWidth, bottom: window.innerHeight })
 // What UI Tweaks has put on the board that the picture shows: the two styles its options write and whether its halo layer is in the SVG. A change in it is a change to the picture.
 const styleKey = () => `${UI_TWEAKS_STYLE_IDS.map((id) => document.getElementById(id)?.textContent ?? '').join('|')}|${document.getElementById(HALO_LAYER_ID) ? 'halo' : ''}`
 /** @param {Element} element */
@@ -100,7 +100,7 @@ export function createMinimap (guard, { options }) {
     const key = `${[bounds.x, bounds.y, bounds.x + bounds.width, bounds.y + bounds.height].map(Math.round).join(',')}:${revealed}`
     if (key === cropKey && frame) return frame
     const { cell: cellSize } = grid
-    const found = await scanBoard(text, { rows: grid.rows, cols: grid.cols, cell: cellSize, cellPx: SCAN_CELL_PX }, ({ bounds: drawn, view, scale }) => snapToGrid(frameOfPixels(drawn, view, scale), grid))
+    const found = await scanBoard(text, { rows: grid.rows, cols: grid.cols, cell: cellSize, cellPx: SCAN_CELL_PX, margins: scanMargins(reach) }, ({ bounds: drawn, view, scale }) => snapToGrid(frameOfPixels(drawn, view, scale), grid))
     cropKey = key
     return found
   }
@@ -180,11 +180,11 @@ export function createMinimap (guard, { options }) {
   }
 
   // A change to the board's marks: not the selection's highlight, and not the work a picture makes of the SVG (its root attributes, its styles).
-  // Adjustable Grid Labels' selection highlight is no change to the board either: what it paints in the labels' group on every selection, the bands and the corner name (lib/grid-labels-marks.js).
+  // Adjustable Grid Labels' selection highlight is no change to the board either: what it paints in the labels' two groups on every selection, the bands and the corner name (lib/grid-labels-marks.js).
   /** @param {Node & { classList?: DOMTokenList }} node */
   const isSelectionMark = (node) => GRID_LABELS_SELECTION_CLASSES.some((name) => node.classList?.contains(name))
   /** @param {BoardChange} record */
-  const selectionMarksOnly = (record) => record.type === 'childList' && record.target.id === GRID_LABELS_GROUP_ID && [...record.addedNodes, ...record.removedNodes].every(isSelectionMark)
+  const selectionMarksOnly = (record) => record.type === 'childList' && [GRID_LABELS_GROUP_ID, GRID_LABELS_NUMBERS_ID].includes(record.target.id) && [...record.addedNodes, ...record.removedNodes].every(isSelectionMark)
   // The halo's layer is a copy of the board's texts, which an older UI Tweaks makes again after every picture, so a change in it asks for no picture (#1975); a change to the halo itself
   // is seen in `styleKey`, which the board's root and the head are checked for, and so is no redraw on an idle page.
   /** @param {BoardChange} record */
@@ -238,11 +238,12 @@ export function createMinimap (guard, { options }) {
   // Where the board ends, for a press: the map's frame, with Adjustable Grid Labels' labels, which hide themselves from every picture. Before the first picture is tried the board's
   // own bounds stand in, which also count what is drawn there and shows nothing.
   function boardEdges () {
-    const drawn = /** @type {SVGGraphicsElement | null} */ (looked ? document.getElementById(GRID_LABELS_GROUP_ID) : boardSvg())?.getBBox()
-    return drawn?.width ? boxAround([currentFrame(), drawn]) : currentFrame()
+    const parts = looked ? [GRID_LABELS_GROUP_ID, GRID_LABELS_NUMBERS_ID].map((id) => /** @type {SVGGraphicsElement | null} */ (/** @type {unknown} */ (document.getElementById(id)))) : [boardSvg()]
+    return boxAround([currentFrame(), ...parts.map((part) => part?.getBBox()).filter((bounds) => bounds?.width)])
   }
 
   // A press on the map centres the board on that spot, and a drag keeps moving it; the board stops at the edge of the room it has (#2214).
+  // A cancelled drag (Escape, a lost window, a move with no button held) leaves the view where it is, where Auto Rules Resizer's and Text Anywhere's put things back: a view is no change to undo.
   /** @param {PointerEvent} event */
   function press (event) {
     if (event.button !== PRIMARY_BUTTON) return
@@ -258,24 +259,25 @@ export function createMinimap (guard, { options }) {
       lp.updateTransform()
     }
     centre(event)
-    trackPointer(window, {
+    trackDrag(window, {
       move: feature.bind((at) => { at.stopPropagation(); centre(at) }),
-      end: feature.bind((at) => at.stopPropagation())
+      end: feature.bind((_released, at) => at?.stopPropagation())
     })
   }
 
   let started = false
-  // The watchers of the board's transform (a zoom, a pan, the board put at its size after a resize) and of the window, once.
+  // The watchers of the board's transform (a zoom, a pan, the board put at its size after a resize) and of the window's size and scroll, once.
   function start () {
     if (started) return
     started = true
     new window.MutationObserver(feature.bind(refresh)).observe(document.querySelector(BOARD_SELECTOR), { attributes: true, attributeFilter: ['style'] })
     headWatcher.observe(document.head, { childList: true, subtree: true, characterData: true })
     window.addEventListener('resize', feature.bind(refresh))
+    window.addEventListener('scroll', feature.bind(refresh))
     refresh()
   }
 
-  // For a feature that has turned off. The observer and the resize listener `start` added stay, idle while the feature is off.
+  // For a feature that has turned off. The observer and the window's listeners `start` added stay, idle while the feature is off.
   function remove () {
     watcher.disconnect()
     headWatcher.disconnect()

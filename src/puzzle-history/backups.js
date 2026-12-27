@@ -33,7 +33,7 @@ const readCopy = (data) => (isPlainObject(data) && typeof data.text === 'string'
  */
 export const backupOf = (key) => gmStore.load(key, readCopy)
 /** @param {string} key @returns {Copy | undefined} */
-const latestCopyOf = (key) => gmStore.loadLatest(key, readCopy)
+export const latestCopyOf = (key) => gmStore.loadLatest(key, readCopy)
 
 /** @returns {[string, Copy][]} */
 export const allCopies = () => gmStore.keys().filter(isCopied).flatMap((key) => {

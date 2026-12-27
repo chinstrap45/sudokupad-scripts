@@ -55,6 +55,8 @@ interface SliderRange {
   min: number
   max: number
   step: number
+  /** Shown after the value in a readout. */
+  unit?: string
 }
 
 interface SettingsRow {
