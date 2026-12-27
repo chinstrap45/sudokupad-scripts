@@ -154,7 +154,7 @@ describe('Text Anywhere\'s note box', { concurrency: false }, () => {
     await p.keyboard.down('Control')
     await p.mouse.wheel(0, -40)
     await p.keyboard.up('Control')
-    assert.equal((await wheelsArrived(1)).length, 1)
+    assert.deepEqual(await wheelsArrived(1), [false], 'SudokuPad saw the wheel, and nothing stopped the browser\'s zoom')
     assert.equal((await note('line 1')).scrollTop, before)
   })
 
