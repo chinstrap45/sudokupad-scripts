@@ -124,16 +124,73 @@ export function boxOf (geometry, area) {
   return { left: x0, top: y0, width: x1 - x0, height: y1 - y0 }
 }
 
-// The pan that puts the map point (mx, my) at the centre of `area`. A pan is the board's position read the other way round: dragging the board
-// right by d takes `panPos` down by d (docs/research/large-puzzle-ui-right-drag.md).
+// The part of `area` the page's controls column leaves for the board: the column sits at one side of the window (SudokuPad lays the board and `#controls` side by side, and
+// the column is drawn over the board once it is zoomed), so the room stops at its edge; no column (null, or an empty box) leaves the whole area.
+/**
+ * @param {Area} area
+ * @param {Area | null} controls
+ * @returns {Area}
+ */
+export function roomOf (area, controls) {
+  if (!controls || controls.right <= controls.left || controls.bottom <= controls.top) return area
+  const middle = (area.left + area.right) / 2
+  if (controls.left >= middle) return { ...area, right: Math.max(area.left, Math.min(area.right, controls.left)) }
+  if (controls.right <= middle) return { ...area, left: Math.min(area.right, Math.max(area.left, controls.right)) }
+  return area
+}
+
+// How far into `room`, at each side, the map `rect` reaches from the side it sits at (0 on the other side): the board may go that far past the room's edge there, so the cell
+// in the map's own corner can be brought clear of the map.
+/**
+ * @param {Area} room
+ * @param {Area} rect
+ * @returns {Area}
+ */
+export function coveredBy (room, rect) {
+  const reach = (/** @type {number} */ value) => Math.max(0, value)
+  const [atLeft, atTop] = [rect.left + rect.right < room.left + room.right, rect.top + rect.bottom < room.top + room.bottom]
+  return {
+    left: atLeft ? reach(rect.right - room.left) : 0,
+    right: atLeft ? 0 : reach(room.right - rect.left),
+    top: atTop ? reach(rect.bottom - room.top) : 0,
+    bottom: atTop ? 0 : reach(room.bottom - rect.top)
+  }
+}
+
+// The shift of the board along one axis that is nearest `want` and shows no empty space past the board's edges `[low, high]` in the room `[start, end]`, bar `past` at each end;
+// a board no longer than the room is centred.
+/**
+ * @param {number} want
+ * @param {number[]} board
+ * @param {number[]} room
+ * @param {number[]} past
+ */
+function keepInRoom (want, [low, high], [start, end], [pastStart, pastEnd]) {
+  if (high - low <= end - start) return (start + end) / 2 - (low + high) / 2
+  return Math.min(start + pastStart - low, Math.max(end - pastEnd - high, want))
+}
+
+// The pan that puts the map point (mx, my) at the centre of `room`. A pan is the board's position read the other way round: dragging the board
+// right by d takes `panPos` down by d (docs/research/large-puzzle-ui-right-drag.md). With `past`, the board (the map's frame) stays in `room` on each axis it is larger than,
+// past it by `past` at the map's own corner, and is centred on each axis it is smaller than (#2214).
 /**
  * @param {Geometry} geometry
- * @param {Area} area
+ * @param {Area} room
  * @param {number[]} pan
  * @param {number} mx
  * @param {number} my
+ * @param {Area} [past]
  */
-export function panToCentre (geometry, area, pan, mx, my) {
+export function panToCentre (geometry, room, pan, mx, my, past) {
   const [sx, sy] = mapToScreen(geometry, mx, my)
-  return [pan[0] + sx - (area.left + area.right) / 2, pan[1] + sy - (area.top + area.bottom) / 2]
+  let shift = [(room.left + room.right) / 2 - sx, (room.top + room.bottom) / 2 - sy]
+  if (past) {
+    const [left, top] = mapToScreen(geometry, 0, 0)
+    const [right, bottom] = mapToScreen(geometry, geometry.size.width, geometry.size.height)
+    shift = [
+      keepInRoom(shift[0], [left, right], [room.left, room.right], [past.left, past.right]),
+      keepInRoom(shift[1], [top, bottom], [room.top, room.bottom], [past.top, past.bottom])
+    ]
+  }
+  return [pan[0] - shift[0], pan[1] - shift[1]]
 }

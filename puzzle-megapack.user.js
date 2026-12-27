@@ -6383,9 +6383,39 @@ ${stack}`;
     const [y0, y1] = [within(top, height), within(bottom, height)];
     return { left: x0, top: y0, width: x1 - x0, height: y1 - y0 };
   }
-  function panToCentre(geometry, area, pan, mx, my) {
+  function roomOf(area, controls) {
+    if (!controls || controls.right <= controls.left || controls.bottom <= controls.top) return area;
+    const middle = (area.left + area.right) / 2;
+    if (controls.left >= middle) return { ...area, right: Math.max(area.left, Math.min(area.right, controls.left)) };
+    if (controls.right <= middle) return { ...area, left: Math.min(area.right, Math.max(area.left, controls.right)) };
+    return area;
+  }
+  function coveredBy(room, rect) {
+    const reach = (value) => Math.max(0, value);
+    const [atLeft, atTop] = [rect.left + rect.right < room.left + room.right, rect.top + rect.bottom < room.top + room.bottom];
+    return {
+      left: atLeft ? reach(rect.right - room.left) : 0,
+      right: atLeft ? 0 : reach(room.right - rect.left),
+      top: atTop ? reach(rect.bottom - room.top) : 0,
+      bottom: atTop ? 0 : reach(room.bottom - rect.top)
+    };
+  }
+  function keepInRoom(want, [low, high], [start, end], [pastStart, pastEnd]) {
+    if (high - low <= end - start) return (start + end) / 2 - (low + high) / 2;
+    return Math.min(start + pastStart - low, Math.max(end - pastEnd - high, want));
+  }
+  function panToCentre(geometry, room, pan, mx, my, past) {
     const [sx, sy] = mapToScreen(geometry, mx, my);
-    return [pan[0] + sx - (area.left + area.right) / 2, pan[1] + sy - (area.top + area.bottom) / 2];
+    let shift = [(room.left + room.right) / 2 - sx, (room.top + room.bottom) / 2 - sy];
+    if (past) {
+      const [left, top] = mapToScreen(geometry, 0, 0);
+      const [right, bottom] = mapToScreen(geometry, geometry.size.width, geometry.size.height);
+      shift = [
+        keepInRoom(shift[0], [left, right], [room.left, room.right], [past.left, past.right]),
+        keepInRoom(shift[1], [top, bottom], [room.top, room.bottom], [past.top, past.bottom])
+      ];
+    }
+    return [pan[0] - shift[0], pan[1] - shift[1]];
   }
 
   // src/large-puzzle-tools/options.js
@@ -6798,7 +6828,10 @@ ${stack}`;
       const centre = (at) => {
         const inner = root.getBoundingClientRect();
         const lp = largePuzzle();
-        lp.panPos = panToCentre(held.geometry, windowArea(), held.pan, at.clientX - inner.left - root.clientLeft, at.clientY - inner.top - root.clientTop);
+        const area = windowArea();
+        const controls = document.querySelector("#controls");
+        const room = roomOf(area, controls ? rectOf(controls) : null);
+        lp.panPos = panToCentre(held.geometry, room, held.pan, at.clientX - inner.left - root.clientLeft, at.clientY - inner.top - root.clientTop, coveredBy(room, rectOf(root)));
         lp.updateTransform();
       };
       centre(event);

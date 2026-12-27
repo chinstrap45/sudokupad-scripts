@@ -64,6 +64,11 @@ const gridRect = (p) => p.evaluate(() => {
   return { left: first.left, top: first.top, right: last.right, bottom: last.bottom }
 })
 const windowArea = (p) => p.evaluate(() => ({ left: 0, top: document.querySelector('.topbar').getBoundingClientRect().bottom, right: window.innerWidth, bottom: window.innerHeight }))
+// What the board has to show in: the window below the top bar, to the controls column's left edge, where the column is drawn over the board.
+const roomArea = (p) => p.evaluate(() => {
+  const controls = document.querySelector('#controls').getBoundingClientRect()
+  return { left: 0, top: document.querySelector('.topbar').getBoundingClientRect().bottom, right: Math.min(window.innerWidth, controls.left), bottom: window.innerHeight }
+})
 const rectOf = (p, selector) => p.locator(selector).evaluate((element) => {
   const { left, top, right, bottom, width, height } = element.getBoundingClientRect()
   return { left, top, right, bottom, width, height }
@@ -196,7 +201,7 @@ describe('pressing the map', { concurrency: false }, () => {
   }
   async function assertCentredOn (shareX, shareY) {
     const centred = await settle(async () => {
-      const [grid, area] = [await gridRect(p), await windowArea(p)]
+      const [grid, area] = [await gridRect(p), await roomArea(p)]
       const at = [grid.left + shareX * (grid.right - grid.left), grid.top + shareY * (grid.bottom - grid.top)]
       return Math.abs(at[0] - (area.left + area.right) / 2) <= TOLERANCE_PX && Math.abs(at[1] - (area.top + area.bottom) / 2) <= TOLERANCE_PX
     }, true)
@@ -217,9 +222,36 @@ describe('pressing the map', { concurrency: false }, () => {
     await p.click('#control-normal')
   })
 
-  it('a corner cell can be centred', async () => {
-    await pressAt(0.02, 0.02)
-    await assertCentredOn(0.02, 0.02)
+  it('a press near a corner or a side leaves no empty space past the board there, but the map\'s own corner', async () => {
+    const room = await roomArea(p)
+    const map = await rectOf(p, MAP)
+    // The default corner is bottom left: the board may go past the room by what the map covers there.
+    const past = { left: map.right - room.left, bottom: room.bottom - map.top }
+    const edges = async () => {
+      const grid = await gridRect(p)
+      return { left: grid.left - room.left, top: grid.top - room.top, right: room.right - grid.right, bottom: room.bottom - grid.bottom }
+    }
+    const cases = [
+      [0, 0, { left: past.left, top: 0 }], [0.5, 0, { top: 0 }], [1, 0, { right: 0, top: 0 }],
+      [0, 0.5, { left: past.left }], [1, 0.5, { right: 0 }],
+      [0, 1, { left: past.left, bottom: past.bottom }], [0.5, 1, { bottom: past.bottom }], [1, 1, { right: 0, bottom: past.bottom }]
+    ]
+    for (const [x, y, want] of cases) {
+      await pressAt(x, y)
+      assert.ok(await settle(async () => {
+        const got = await edges()
+        return Object.entries(want).every(([side, value]) => Math.abs(got[side] - value) <= TOLERANCE_PX)
+      }, true), `a press at ${x}, ${y} stops the board at ${JSON.stringify(want)}, got ${JSON.stringify(await edges())}`)
+    }
+  })
+
+  it('a drag past the map\'s edge stops the board at the same place', async () => {
+    const room = await roomArea(p)
+    await pressAt(0.5, 0.5, { drag: [[1.6, 0.5], [1.6, -0.6]] })
+    assert.ok(await settle(async () => {
+      const grid = await gridRect(p)
+      return Math.abs(grid.right - room.right) <= TOLERANCE_PX && Math.abs(grid.top - room.top) <= TOLERANCE_PX
+    }, true), 'the board\'s top right is at the room\'s')
   })
 
   it('a press leaves a selected cell selected, and the right button and the wheel do nothing', async () => {
@@ -625,12 +657,12 @@ describe('when no picture can be drawn', { concurrency: false }, () => {
     await assertBoxMatches(p, 'with no picture')
     const map = await rectOf(p, MAP)
     await p.mouse.click(map.left + map.width * 0.3, map.top + map.height * 0.6)
-    const area = await windowArea(p)
+    const area = await roomArea(p)
     // A press lands on a whole map pixel, which is as many board pixels as the grid is wide over the map's width (Firefox rounds the press, so it is off by up to one, and the rects add a fraction).
     const mapPixel = (await gridRect(p).then((grid) => grid.right - grid.left)) / await p.locator(`${MAP} canvas`).evaluate((canvas) => /** @type {HTMLCanvasElement} */ (canvas).width)
     const centred = await settle(async () => {
       const grid = await gridRect(p)
-      return Math.abs(grid.left + 0.3 * (grid.right - grid.left) - (area.right) / 2) <= Math.ceil(mapPixel)
+      return Math.abs(grid.left + 0.3 * (grid.right - grid.left) - (area.left + area.right) / 2) <= Math.ceil(mapPixel)
     }, true)
     assert.equal(centred, true, 'a press still centres the board')
     assert.equal(await p.locator('[data-script="large-puzzle-tools"]').count(), 0, 'no feature is turned off')
@@ -756,3 +788,35 @@ describe('a pen line outside the grid', { concurrency: false }, () => {
     }
   })
 })
+
+// Every corner cell can be brought into view, clear of the map, with the map alone, wherever the map sits (no feature relies on a right-button drag).
+for (const corner of ['bottom-left', 'bottom-right', 'top-left', 'top-right']) {
+  describe(`a map at the ${corner} corner`, { concurrency: false }, () => {
+    let context, p
+    before(async () => {
+      ;({ context, p } = await open({ saved: { LargePuzzleTools_minimapCorner: corner } }))
+      await zoomIn(p)
+      await p.locator(MAP).waitFor()
+    })
+    after(async () => { await context.close() })
+
+    it('shows each corner cell of the grid clear of the map and the controls', async () => {
+      const map = await rectOf(p, MAP)
+      const room = await roomArea(p)
+      for (const [x, y] of [[0, 0], [1, 0], [0, 1], [1, 1]]) {
+        await p.mouse.move(map.left + 1 + x * (map.width - 2), map.top + 1 + y * (map.height - 2))
+        await p.mouse.down()
+        await p.mouse.up()
+        const clear = await settle(async () => {
+          const grid = await gridRect(p)
+          // The grid's corner cell is where the grid's corner is; it is clear when that corner is in the room and outside the map.
+          const [cx, cy] = [x < 0.5 ? grid.left + 4 : grid.right - 4, y < 0.5 ? grid.top + 4 : grid.bottom - 4]
+          const inRoom = cx >= room.left && cx <= room.right && cy >= room.top && cy <= room.bottom
+          const underMap = cx >= map.left && cx <= map.right && cy >= map.top && cy <= map.bottom
+          return inRoom && !underMap
+        }, true)
+        assert.equal(clear, true, `the cell at ${x}, ${y} is in view and clear of the map`)
+      }
+    })
+  })
+}
