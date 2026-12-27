@@ -645,7 +645,7 @@ test('digits typed here stay the save as another puzzle is opened, and what the 
   assert.deepEqual(p.now(), { site: nine, backup: nine })
 })
 
-test('a note written under the bar stays after Restore when the puzzle was loaded again in between there', async (t) => {
+test('a note written under the bar stays after Restore when the puzzle was loaded again in between', async (t) => {
   const p = await pageWithBar(t, { before: () => gm.set(NOTES, { v: 0, data: { text: 'N', time: 100 } }) })
   site.set(KEY, ONE)
   site.set(NOTES, 'mine')
