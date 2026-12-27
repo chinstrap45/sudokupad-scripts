@@ -12120,7 +12120,8 @@ ${editor} .${prefix}divider { margin-left: 0; }
     },
     restoreCounts: {
       label: "counts in the restore dialog",
-      needs: { "Framework.app.grid": "object", "Framework.app.puzzle.cells": "array", "Replay.decode": "function", "Replay.fixReplay": "function" }
+      // `Replay` is no member of the window, so it cannot be named here.
+      needs: { "Framework.app.grid": "object", "Framework.app.puzzle.cells": "array" }
     },
     restorePictures: {
       label: "pictures in the restore dialog",
