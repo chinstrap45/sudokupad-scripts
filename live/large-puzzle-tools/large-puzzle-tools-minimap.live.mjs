@@ -7,6 +7,7 @@ import { closeDialogWith, dialogButton, openScriptDialog, closeDialogsAFailedCas
 import { addScripts, openWith, reloadWith, scriptSource, useBrowser } from '../session.mjs'
 import { puzzleData, CLASSIC_GIVENS } from '../puzzles.mjs'
 import { plant, openPuzzleStarted } from './large-puzzle-tools-fixtures.mjs'
+import { turnOnLargePuzzle } from '../large-puzzle.mjs'
 import { enter, selectCell } from '../board.mjs'
 import { decode } from '../pixels.mjs'
 import { readUntil, settle, stable, SETTLE_MS } from '../settle.mjs'
@@ -31,10 +32,6 @@ const browser = useBrowser()
 const PAST_THE_WAIT_MS = REDRAW_WAIT_MS + 300
 // The minimap starts on, so a saved setting is none.
 const DEFAULTS = /** @type {Record<string, string>} */ ({})
-async function turnOnLargePuzzle (p) {
-  await p.evaluate(() => Framework.setSetting('largepuzzle', true))
-  await p.waitForFunction(() => Framework.features.largepuzzle.featureEnabled)
-}
 async function open ({ viewport = SCALED_DOWN, saved = DEFAULTS, largePuzzle = true, scripts = /** @type {Script[]} */ ([SCRIPT_FILE]) } = {}) {
   const opened = await openWith(browser(), scripts, { contextOptions: { viewport }, seed: plant(saved) })
   if (largePuzzle) await turnOnLargePuzzle(opened.p)

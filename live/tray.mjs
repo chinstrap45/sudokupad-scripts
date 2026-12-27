@@ -2,10 +2,10 @@
 // The tray of Pen Tool Extras' and Text Anywhere's panels: the points to press on it, and a board zoomed in until it lies under it. Not a check itself, so `live/**/*.live.mjs` skips it.
 import assert from 'node:assert/strict'
 import { TRAY_COLOR } from '../lib/panel.js'
-import { gotoPuzzle, startPuzzle } from './page.mjs'
+import { openPuzzleStarted } from './large-puzzle-tools/large-puzzle-tools-fixtures.mjs'
+import { turnOnLargePuzzle, wheel } from './large-puzzle.mjs'
 import { decode } from './pixels.mjs'
-import { puzzleData, puzzleIdFor } from './puzzles.mjs'
-import { stable } from './settle.mjs'
+import { puzzleData } from './puzzles.mjs'
 
 /** @typedef {import('playwright').Page} Page */
 /** @typedef {[number, number]} Point */
@@ -14,9 +14,17 @@ const [RED, GREEN, BLUE] = [1, 3, 5].map((i) => parseInt(TRAY_COLOR.slice(i, i +
 const CORNER_PX = 16
 // Along the straight edges and over the inside, one pixel in this many is pressed; in the top left corner, every one of the outline.
 const EVERY = 23
-const ZOOM_NOTCHES = 8
+export const ZOOMED_VIEWPORT = { width: 1200, height: 900 }
 // SudokuPad zooms only a board it has drawn smaller than its full size, which this one is.
 const BIG = { rows: 24, cols: 24, boxRows: 4, boxCols: 6 }
+
+// The boards each script's tray is pressed on, by name. `zoomed`: the big puzzle, zoomed in under the panel.
+/** @param {string} script the file of the script whose tray it is */
+export const traySetups = (script) => ({
+  'not zoomed': { viewport: { width: 1280, height: 720 }, scripts: [script], zoomed: false },
+  'zoomed in': { viewport: ZOOMED_VIEWPORT, scripts: [script], zoomed: true },
+  'zoomed in, with Large Puzzle Tools and UI Tweaks': { viewport: ZOOMED_VIEWPORT, scripts: [script, 'large-puzzle-tools.user.js', 'ui-tweaks.user.js'], zoomed: true }
+})
 
 /** @param {Page} p @param {string} tray */
 const boxOf = async (p, tray) => {
@@ -65,23 +73,13 @@ const overCell = (p, point) => p.evaluate(([x, y]) => Framework.app.puzzle.cells
 
 // Loads a made-up puzzle large enough to zoom. The scripts must be in at `document-idle`, or the load drops them.
 /** @param {Page} p */
-export async function openBigPuzzle (p) {
-  await gotoPuzzle(p, new URL(`/${await puzzleIdFor(p, puzzleData({ id: 'live-tray', ...BIG }))}`, p.url()).href)
-  await startPuzzle(p)
-}
+export const openBigPuzzle = (p) => openPuzzleStarted(p, puzzleData({ id: 'live-tray', ...BIG }))
 
 // Zooms a big puzzle in with SudokuPad's Test Large Puzzle UI until it lies under the whole tray.
 /** @param {Page} p @param {string} tray */
 export async function zoomUnderTray (p, tray) {
-  await p.evaluate(() => Framework.setSetting('largepuzzle', true))
-  await p.waitForFunction(() => Framework.features.largepuzzle.featureEnabled)
-  const board = () => p.locator('#board').boundingBox()
-  const { x, y, width, height } = await stable(board)
-  await p.mouse.move(x + width / 2, y + height / 2)
-  for (let i = 0; i < ZOOM_NOTCHES; i++) await p.mouse.wheel(0, -100)
-  // SudokuPad throttles the wheel.
-  await p.waitForFunction(() => Framework.features.largepuzzle.zoomLevel > 1)
-  await stable(board)
+  await turnOnLargePuzzle(p)
+  await wheel(p, -100)
   const { left, top, right, bottom } = await boxOf(p, tray)
   assert.deepEqual([await overCell(p, [left, top]), await overCell(p, [right, bottom])], [true, true], 'the board lies under the tray')
 }

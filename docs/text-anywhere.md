@@ -29,7 +29,8 @@ set them; a saved note keeps its own), starting at the point clicked: its stored
   left press on another note, or on the open note's edge, goes on to select or move it; a panel control that works on the open
   text leaves it open.
 - **The tray**: a press on the light purple tray behind the panel's buttons and sliders does nothing on the board: it selects no
-  cell and places no note. Only the bare gaps between the color buttons are SudokuPad's, as in Pen Tool Extras' panel.
+  cell and starts no text (with a text open it finishes it, as any click away does). The gaps between the color buttons are bare,
+  and a press there is one on the page: it starts a text.
 - **Pinned to the board**: a text is stored in board units under `at`, over the cells or beside them, so it stays at the same
   place relative to the board when SudokuPad rearranges the page: a note right of row 3 stays right of row 3 after the window
   resizes, the rules pane grows or Auto Rules Resizer changes the layout. Text Anywhere never changes SudokuPad's layout, and no

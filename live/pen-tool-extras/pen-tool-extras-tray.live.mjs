@@ -8,7 +8,8 @@ import { drag, openPenTool, PAGE_BUTTON, padValues, penEntries } from '../pen.mj
 import { EXTRAS_EDITOR } from '../scripts.mjs'
 import { useBrowser } from '../session.mjs'
 import { settle } from '../settle.mjs'
-import { assertPressesDoNothing, openBigPuzzle, trayPoints, zoomUnderTray } from '../tray.mjs'
+import { dragTrack } from '../slider.mjs'
+import { assertPressesDoNothing, openBigPuzzle, trayPoints, traySetups, ZOOMED_VIEWPORT, zoomUnderTray } from '../tray.mjs'
 
 const TRAY = '.pen-tool-extras-tray'
 const LINE_MODE_BUTTON = '.pen-tool-extras-mode'
@@ -29,13 +30,7 @@ async function openOnBigPuzzle (scripts, viewport) {
   return opened
 }
 
-const SETUPS = {
-  'not zoomed': { viewport: { width: 1280, height: 720 }, scripts: [extras.SCRIPT_FILE], zoomed: false },
-  'zoomed in': { viewport: { width: 1200, height: 900 }, scripts: [extras.SCRIPT_FILE], zoomed: true },
-  'zoomed in, with Large Puzzle Tools and UI Tweaks': { viewport: { width: 1200, height: 900 }, scripts: [extras.SCRIPT_FILE, 'large-puzzle-tools.user.js', 'ui-tweaks.user.js'], zoomed: true }
-}
-
-for (const [name, { viewport, scripts, zoomed }] of Object.entries(SETUPS)) {
+for (const [name, { viewport, scripts, zoomed }] of Object.entries(traySetups(extras.SCRIPT_FILE))) {
   describe(`Pen Tool Extras' tray, the board ${name}`, { concurrency: false }, () => {
     let context, p
 
@@ -65,14 +60,12 @@ for (const [name, { viewport, scripts, zoomed }] of Object.entries(SETUPS)) {
       assert.equal(await settle(async () => await lineMode() !== was.mode, true), true, 'the line mode changed')
       await p.click(PAGE_BUTTON)
       assert.equal(await settle(async () => await padValues(p) !== was.page, true), true, 'the pen page turned')
-      const { x, y, width, height } = await p.locator(THICKNESS).boundingBox()
-      const thickness = () => p.locator(THICKNESS).inputValue()
-      await p.mouse.move(x + width * 0.1, y + height / 2)
-      await p.mouse.down()
-      const low = Number(await thickness())
-      await p.mouse.move(x + width * 0.9, y + height / 2, { steps: 12 })
+      await dragTrack(p, THICKNESS, 0.1, 0.9)
       await p.mouse.up()
-      assert.equal(await settle(async () => Number(await thickness()) > low, true), true, 'the thickness followed the pointer')
+      const high = Number(await p.locator(THICKNESS).inputValue())
+      await dragTrack(p, THICKNESS, 0.9, 0.1)
+      await p.mouse.up()
+      assert.equal(Number(await p.locator(THICKNESS).inputValue()) < high, true, 'the thickness followed the pointer')
       await p.click(SETTINGS_BUTTON)
       await p.locator(EXTRAS_EDITOR).waitFor({ state: 'visible' })
       assert.deepEqual(await board(), was.board)
@@ -84,7 +77,7 @@ describe('a pen line that starts on the board and crosses Pen Tool Extras\' tray
   let context, p
 
   before(async () => {
-    ;({ context, p } = await openOnBigPuzzle([extras.SCRIPT_FILE], { width: 1200, height: 900 }))
+    ;({ context, p } = await openOnBigPuzzle([extras.SCRIPT_FILE], ZOOMED_VIEWPORT))
     await zoomUnderTray(p, TRAY)
   })
   after(async () => { await context.close() })

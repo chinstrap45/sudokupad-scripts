@@ -26,7 +26,7 @@ With the pen tool on, its panel is the same size as SudokuPad's, laid out in thr
   and leaves the selected tool and pen color alone.
 - **The sliders**: Thickness and Opacity across the full width, in the row under the controls, on the same tray.
 
-Keypad Flipped still swaps the first and third rows of colors. The controls and the sliders sit on a light purple tray with round corners. A press on the tray does nothing and reaches no board, so it draws no mark and keeps Redo; a pen line that starts on the board and crosses it is drawn as usual. The gaps between the color buttons are bare, as in SudokuPad's own panel, and a press there still reaches the board. Text Anywhere's tray is the same. SudokuPad's own key 0 and Delete buttons stay hidden. Each of the three control icons is drawn at the same size and centred on its picture. The settings icon is Lucide's `settings` (ISC licence).
+Keypad Flipped still swaps the first and third rows of colors. The controls and the sliders sit on a light purple tray with round corners. A press on the tray does nothing and reaches no board, so it draws no mark and keeps Redo; a pen line that starts on the board and crosses it is drawn as usual. The gaps between the color buttons are bare, as in SudokuPad's own panel, and a press there still reaches the board. Text Anywhere's tray takes its presses the same way. SudokuPad's own key 0 and Delete buttons stay hidden. Each of the three control icons is drawn at the same size and centred on its picture. The settings icon is Lucide's `settings` (ISC licence).
 
 ## The settings dialog
 

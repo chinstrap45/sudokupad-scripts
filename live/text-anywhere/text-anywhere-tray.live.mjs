@@ -5,19 +5,15 @@ import * as textAnywhere from './text-anywhere-fixtures.mjs'
 import { clickCell, redoDepth, undoDepth } from '../board.mjs'
 import { openWith, useBrowser } from '../session.mjs'
 import { settle } from '../settle.mjs'
-import { assertPressesDoNothing, openBigPuzzle, trayPoints, zoomUnderTray } from '../tray.mjs'
+import { dragTrack } from '../slider.mjs'
+import { assertPressesDoNothing, openBigPuzzle, trayPoints, traySetups, zoomUnderTray } from '../tray.mjs'
 
 const { BACKGROUND_BUTTON, DIALOG, HIDE_BUTTON, SETTINGS_BUTTON, SIZE_SLIDER, TOOL_BUTTON, TRAY } = textAnywhere
 
 const browser = useBrowser()
 
-const SETUPS = {
-  'not zoomed': { viewport: { width: 1280, height: 720 }, scripts: [textAnywhere.SCRIPT_FILE], zoomed: false },
-  'zoomed in': { viewport: { width: 1200, height: 900 }, scripts: [textAnywhere.SCRIPT_FILE], zoomed: true },
-  'zoomed in, with Large Puzzle Tools and UI Tweaks': { viewport: { width: 1200, height: 900 }, scripts: [textAnywhere.SCRIPT_FILE, 'large-puzzle-tools.user.js', 'ui-tweaks.user.js'], zoomed: true }
-}
-
-for (const [name, { viewport, scripts, zoomed }] of Object.entries(SETUPS)) {
+// Not zoomed, no cell lies under the panel, so there only Firefox shows a leaked press: one its hit test misses opens a text box.
+for (const [name, { viewport, scripts, zoomed }] of Object.entries(traySetups(textAnywhere.SCRIPT_FILE))) {
   describe(`Text Anywhere's tray, the board ${name}`, { concurrency: false }, () => {
     let context, p
 
@@ -52,13 +48,12 @@ for (const [name, { viewport, scripts, zoomed }] of Object.entries(SETUPS)) {
         await p.click(button)
         assert.equal(await settle(async () => await pressed(button) !== before, true), true, `${button} was pressed`)
       }
-      const { x, y, width, height } = await p.locator(SIZE_SLIDER).boundingBox()
-      await p.mouse.move(x + width * 0.1, y + height / 2)
-      await p.mouse.down()
-      const low = await textAnywhere.valueOf(p, SIZE_SLIDER)
-      await p.mouse.move(x + width * 0.9, y + height / 2, { steps: 12 })
+      await dragTrack(p, SIZE_SLIDER, 0.1, 0.9)
       await p.mouse.up()
-      assert.equal(await settle(async () => await textAnywhere.valueOf(p, SIZE_SLIDER) > low, true), true, 'the size followed the pointer')
+      const high = await textAnywhere.valueOf(p, SIZE_SLIDER)
+      await dragTrack(p, SIZE_SLIDER, 0.9, 0.1)
+      await p.mouse.up()
+      assert.equal(await textAnywhere.valueOf(p, SIZE_SLIDER) < high, true, 'the size followed the pointer')
       await p.click(SETTINGS_BUTTON)
       await p.locator(DIALOG).waitFor({ state: 'visible' })
       assert.deepEqual(await board(), was)

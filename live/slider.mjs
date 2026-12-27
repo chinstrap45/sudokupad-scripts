@@ -22,6 +22,15 @@ export async function slideTo (p, slider, value) {
   await p.mouse.click(xOf(value), y)
 }
 
+// Presses `slider` at fraction `from` of its width and drags to fraction `to`. Leaves the mouse button down, so the caller can read the value mid-drag.
+/** @param {import('playwright').Page} p @param {string} slider @param {number} from @param {number} to */
+export async function dragTrack (p, slider, from, to) {
+  const { x, y, width, height } = await p.locator(slider).boundingBox()
+  await p.mouse.move(x + width * from, y + height / 2)
+  await p.mouse.down()
+  await p.mouse.move(x + width * to, y + height / 2, { steps: 12 })
+}
+
 // Attack 17: drags `slider`, presses a tool hotkey mid-drag and releases elsewhere; the drag must end. `key` is the slider's saved setting.
 /**
  * @param {import('playwright').Page} p
