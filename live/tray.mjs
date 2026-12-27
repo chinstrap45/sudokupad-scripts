@@ -2,10 +2,9 @@
 // The tray of Pen Tool Extras' and Text Anywhere's panels: the points to press on it, and a board zoomed in until it lies under it. Not a check itself, so `live/**/*.live.mjs` skips it.
 import assert from 'node:assert/strict'
 import { TRAY_COLOR } from '../lib/panel.js'
-import { openPuzzleStarted } from './large-puzzle-tools/large-puzzle-tools-fixtures.mjs'
 import { turnOnLargePuzzle, wheel } from './large-puzzle.mjs'
 import { decode } from './pixels.mjs'
-import { puzzleData } from './puzzles.mjs'
+import { openPuzzleStarted, puzzleData } from './puzzles.mjs'
 
 /** @typedef {import('playwright').Page} Page */
 /** @typedef {[number, number]} Point */
