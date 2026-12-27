@@ -26,12 +26,12 @@ import { loadPick, savePick, forgetPick, loadLabelledRange, saveLabelledRange, f
 /** @typedef {typeof DEFAULT_SETTINGS} Settings */
 /** @typedef {{ forget: (store: Store, puzzle: string) => void, row: string }} Reset */
 
-// Starts the script on a SudokuPad page: `guard` is the entry's, `skips` is filled with what a feature's failure undoes (`FEATURES`' `onSkip`s).
+// Starts the script on a SudokuPad page: `guard` is the entry's. Each feature is handed what its failure undoes, beside the code that draws it.
 /**
  * @param {Guard} guard
- * @param {{ version: string, skips: Record<string, () => void> }} entry
+ * @param {{ version: string }} entry
  */
-export function runPage (guard, { version: scriptVersion, skips }) {
+export function runPage (guard, { version: scriptVersion }) {
   const { saved, labels, settings: settingsEntry, pick, button, highlight } = guard.features
   // The dark state `followDarkPage` keeps, read once before it first runs. Only the cell click's selection fill reads it, since a click is the one hot path; a draw
   // or a dialog open reads the page itself.
@@ -782,6 +782,9 @@ export function runPage (guard, { version: scriptVersion, skips }) {
     labels.run(followDarkPage)
     if (labels.off) button.run(followDarkPage)
   }
-  Object.assign(skips, { removeLabels, stopSelection, endPick: () => endPick?.(), closeButtonMenu: () => buttonMenu.close() })
+  labels.onSkip(() => { removeLabels(); stopSelection() })
+  pick.onSkip(() => endPick?.())
+  button.onSkip(() => buttonMenu.close())
+  highlight.onSkip(stopSelection)
   guard.start(start)
 }

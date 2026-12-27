@@ -246,31 +246,23 @@ ${stack}`;
       record.missing ? `  SudokuPad has no ${record.missing}` : withStack(record.name ? `${record.name}: ${record.message}` : record.message, record.stack).split("\n").map((line) => `  ${line}`).join("\n")
     ].join("\n")).join("\n\n");
   }
-  function reportUrl({ name, version, sudokupad, off }) {
-    const shownVersion = sudokupad || "unknown";
-    const labels = off.map((feature) => feature.label).join(", ");
-    const body = [
-      `Script: ${name} ${version}`,
-      `SudokuPad version: ${shownVersion}`,
-      "",
-      ...off.map(({ label, why }) => `- ${label}: ${typeof why === "string" ? `SudokuPad has no ${why}` : withStack(String(why), why && why.stack).slice(0, REPORT_STACK_LIMIT)}`)
-    ].join("\n");
-    return `${REPORT_URL}?${new URLSearchParams({ title: `${name}: ${labels} off on SudokuPad ${shownVersion}`, body })}`;
-  }
-  function megapackReportUrl(megapack, { sudokupad, parts }) {
+  function reportAddress(owner, parts, sudokupad, alone) {
     const shownVersion = sudokupad || "unknown";
     const labelsOf = (off) => off.map((feature) => feature.label).join(", ");
     const body = [
-      `Script: ${megapack.name} ${megapack.version}`,
+      `Script: ${owner.name} ${owner.version}`,
       `SudokuPad version: ${shownVersion}`,
       "",
       ...parts.flatMap(({ name, version, off }) => [
-        `Part: ${name} ${version}`,
+        ...alone ? [] : [`Part: ${name} ${version}`],
         ...off.map(({ label, why }) => `- ${label}: ${typeof why === "string" ? `SudokuPad has no ${why}` : withStack(String(why), why && why.stack).slice(0, REPORT_STACK_LIMIT)}`)
       ])
     ].join("\n");
-    const title = `${megapack.name}: ${parts.map(({ name, off }) => `${name} ${labelsOf(off)}`).join("; ")} off on SudokuPad ${shownVersion}`;
+    const title = `${owner.name}: ${parts.map(({ name, off }) => alone ? labelsOf(off) : `${name} ${labelsOf(off)}`).join("; ")} off on SudokuPad ${shownVersion}`;
     return `${REPORT_URL}?${new URLSearchParams({ title, body })}`;
+  }
+  function reportUrl({ name, version, sudokupad, off }) {
+    return reportAddress({ name, version }, [{ name, version, off }], sudokupad, true);
   }
   var megapackParts = /* @__PURE__ */ new Map();
   var megapackBar = null;
@@ -279,22 +271,16 @@ ${stack}`;
     megapackBar = null;
     const parts = [...megapackParts.values()].filter(({ shown }) => shown.length > 0);
     if (parts.length === 0 || !doc.body) return;
-    const host = noticeHost(doc);
-    const bar = doc.createElement("div");
-    bar.setAttribute("data-script", megapack.script);
-    bar.style.cssText = NOTICE_BAR_CSS;
-    const text = doc.createElement("span");
-    text.textContent = `${megapack.name}: ${parts.map(({ name, shown }) => `${name} (${shown.map((reason) => reason.label).join(", ")})`).join(", ")} ${parts.length === 1 && parts[0].shown.length === 1 ? "is" : "are"} off because SudokuPad changed.`;
-    const update = noticeLink(doc, "Check for an update", installUrl(megapack.script));
-    const report = noticeLink(doc, "Report", megapackReportUrl(megapack, { sudokupad: parts[0].sudokupad, parts: parts.map(({ name, version, shown }) => ({ name, version, off: shown })) }));
-    const dismiss = dismissButton(doc);
-    dismiss.addEventListener("click", () => {
-      parts.forEach((part) => part.dismiss());
-      showMegapackBar(doc, megapack);
-    });
-    bar.append(text, update, report, dismiss);
-    host.append(bar);
-    megapackBar = bar;
+    megapackBar = drawBar(
+      doc,
+      megapack.script,
+      `${megapack.name}: ${parts.map(({ name, shown }) => `${name} (${shown.map((reason) => reason.label).join(", ")})`).join(", ")} ${parts.length === 1 && parts[0].shown.length === 1 ? "is" : "are"} off because SudokuPad changed.`,
+      () => {
+        parts.forEach((part) => part.dismiss());
+        showMegapackBar(doc, megapack);
+      },
+      reportAddress(megapack, parts.map(({ name, version, shown }) => ({ name, version, off: shown })), parts[0].sudokupad, false)
+    );
   }
   var NOTICE_HOST_CSS = "position: fixed; left: 50%; bottom: 8px; transform: translateX(-50%); z-index: 10000; display: flex; flex-direction: column; gap: 4px; align-items: center;";
   var NOTICE_BAR_CSS = `display: flex; align-items: center; gap: 8px; padding: 6px 8px 6px 14px; border-radius: 6px; background: ${SUDOKUPAD_PURPLE}; color: #fff; font: 14px/1.3 sans-serif; box-shadow: 0 2px 6px rgba(0, 0, 0, .3);`;
@@ -328,6 +314,19 @@ ${stack}`;
     link.textContent = text;
     link.style.cssText = NOTICE_LINK_CSS;
     return link;
+  }
+  function drawBar(doc, script, text, onDismiss, report) {
+    const host = noticeHost(doc);
+    const bar = doc.createElement("div");
+    bar.setAttribute("data-script", script);
+    bar.style.cssText = NOTICE_BAR_CSS;
+    const span = doc.createElement("span");
+    span.textContent = text;
+    const dismiss = dismissButton(doc);
+    dismiss.addEventListener("click", onDismiss);
+    bar.append(span, ...report === void 0 ? [] : [noticeLink(doc, "Check for an update", installUrl(script)), noticeLink(doc, "Report", report)], dismiss);
+    host.append(bar);
+    return bar;
   }
   var LATE_WAIT_MS = 5e3;
   var LATE_POLL_MS = 50;
@@ -367,6 +366,13 @@ ${stack}`;
         console.warn(`${script}: the error log cannot be saved, so ${label} and later features turned off are not recorded:`, error);
       }
     }
+    const dismissShown = (shown) => {
+      dismissedHere.push(...shown.map((reason) => (
+        /** @type {OffReason & { name: string }} */
+        reason.name
+      )));
+      if (savesDismissals()) useStore(() => page.store.setData(dismissKey, { version: page.sudokupad, features: dismissed() }));
+    };
     let bar = null;
     function showNotice() {
       if (bar) bar.remove();
@@ -375,56 +381,40 @@ ${stack}`;
       const shown = reasons.filter((reason) => !gone.includes(reason.name));
       const megapack = megapackInfo();
       if (megapack && megapack.script !== script) {
-        const dismissShown = () => {
-          dismissedHere.push(...shown.map((reason) => reason.name));
-          if (savesDismissals()) useStore(() => page.store.setData(dismissKey, { version: page.sudokupad, features: dismissed() }));
-          megapackParts.delete(script);
-        };
         if (shown.length === 0) megapackParts.delete(script);
-        else megapackParts.set(script, { name, version, shown, sudokupad: page.sudokupad, dismiss: dismissShown });
+        else {
+          megapackParts.set(script, {
+            name,
+            version,
+            shown,
+            sudokupad: page.sudokupad,
+            dismiss: () => {
+              dismissShown(shown);
+              megapackParts.delete(script);
+            }
+          });
+        }
         showMegapackBar(page.doc, megapack);
         return;
       }
       if (shown.length === 0 || !page.doc.body) return;
-      const { doc } = page;
-      const host = noticeHost(doc);
-      bar = doc.createElement("div");
-      bar.setAttribute("data-script", script);
-      bar.style.cssText = NOTICE_BAR_CSS;
-      const text = doc.createElement("span");
-      text.textContent = offSentence(name, shown.map((reason) => reason.label));
-      const update = noticeLink(doc, "Check for an update", installUrl(script));
-      const report = noticeLink(doc, "Report", reportUrl({ name, version, sudokupad: page.sudokupad, off: shown }));
-      const dismiss = dismissButton(doc);
-      dismiss.addEventListener("click", () => {
-        dismissedHere.push(...shown.map((reason) => reason.name));
-        if (savesDismissals()) useStore(() => page.store.setData(dismissKey, { version: page.sudokupad, features: dismissed() }));
+      bar = drawBar(page.doc, script, offSentence(name, shown.map((reason) => reason.label)), () => {
+        dismissShown(shown);
         showNotice();
-      });
-      bar.append(text, update, report, dismiss);
-      host.append(bar);
+      }, reportUrl({ name, version, sudokupad: page.sudokupad, off: shown }));
     }
     const told = /* @__PURE__ */ new Set();
     function tell(text) {
       if (told.has(text) || !page || !page.doc.body) return;
       told.add(text);
-      const { doc } = page;
-      const host = noticeHost(doc);
-      const message = doc.createElement("div");
-      message.setAttribute("data-script", script);
-      message.style.cssText = NOTICE_BAR_CSS;
-      const span = doc.createElement("span");
-      span.textContent = text;
-      const dismiss = dismissButton(doc);
-      dismiss.addEventListener("click", () => message.remove());
-      message.append(span, dismiss);
-      host.append(message);
+      const message = drawBar(page.doc, script, text, () => message.remove());
     }
     const offListeners = [];
     let dialogActions = 0;
     const storeFailures = /* @__PURE__ */ new WeakSet();
     function createFeature(featureName, declared) {
       const { label, onSkip } = declared;
+      const undos = onSkip ? [onSkip] : [];
       const feature = {
         label,
         off: false,
@@ -435,14 +425,20 @@ ${stack}`;
           recordFeatureOff(label, why);
           if (installed) {
             console.warn(`${script}: ${label} skipped because SudokuPad changed:`, why);
-            try {
-              if (onSkip) onSkip();
-            } catch (error) {
-              console.warn(`${script}: could not undo ${label}:`, error);
+            for (const undo of undos) {
+              try {
+                undo();
+              } catch (error) {
+                console.warn(`${script}: could not undo ${label}:`, error);
+              }
             }
           }
           if (page) showNotice();
           offListeners.forEach((listener) => listener());
+        },
+        // The page code hands over what a failure of this feature undoes, where it installs the thing to undo; they run after the declared `onSkip`.
+        onSkip(undo) {
+          undos.push(undo);
         },
         // For a `late` feature: runs `fn` once its internals are there, or turns the feature off after LATE_WAIT_MS. Polled, since SudokuPad announces no event when a feature file has loaded.
         async whenPresent(fn) {
@@ -2270,7 +2266,7 @@ ${stack}`;
   ].join("\n");
 
   // src/adjustable-grid-labels/page.js
-  function runPage(guard, { version: scriptVersion, skips }) {
+  function runPage(guard, { version: scriptVersion }) {
     const { saved, labels, settings: settingsEntry, pick, button, highlight } = guard.features;
     let darkNow = null;
     const isDark = () => darkNow ??= darkPage();
@@ -2933,14 +2929,19 @@ ${stack}`;
       labels.run(followDarkPage);
       if (labels.off) button.run(followDarkPage);
     };
-    Object.assign(skips, { removeLabels, stopSelection, endPick: () => endPick?.(), closeButtonMenu: () => buttonMenu2.close() });
+    labels.onSkip(() => {
+      removeLabels();
+      stopSelection();
+    });
+    pick.onSkip(() => endPick?.());
+    button.onSkip(() => buttonMenu2.close());
+    highlight.onSkip(stopSelection);
     guard.start(start);
   }
 
   // src/adjustable-grid-labels/adjustable-grid-labels.js
   var VERSION = "0.8.123";
   var SCRIPT_ID = "adjustable-grid-labels";
-  var pageSkips = {};
   var FEATURES = {
     saved: { label: "saved settings", needs: { "Framework.getData": "function" } },
     labels: {
@@ -2950,10 +2951,6 @@ ${stack}`;
         "Framework.app.svgRenderer.constructor.CellSize": "number",
         "app.puzzle.getMinMaxRC": "function",
         "app.puzzle.on": "function"
-      },
-      onSkip: () => {
-        pageSkips.removeLabels?.();
-        pageSkips.stopSelection?.();
       }
     },
     settings: settingsFeature({ saves: true }),
@@ -2967,8 +2964,7 @@ ${stack}`;
         "Framework.app.svgRenderer.getElem": "function",
         "Framework.app.svgRenderer.constructor.CellSize": "number",
         "app.puzzle.on": "function"
-      },
-      onSkip: () => pageSkips.endPick?.()
+      }
     },
     // The bottom-row button and its menu: a failure in either costs the button only, and the labels go on.
     button: {
@@ -2979,10 +2975,7 @@ ${stack}`;
         "Framework.removeData": "function",
         "app.refreshControls": "function"
       },
-      onSkip: () => {
-        pageSkips.closeButtonMenu?.();
-        document.querySelector(BUTTON)?.remove();
-      }
+      onSkip: () => document.querySelector(BUTTON)?.remove()
     },
     // The band behind the selected cells' row and column labels: a failure in it costs the highlight and the corner name only, and the labels go on.
     highlight: {
@@ -2995,13 +2988,12 @@ ${stack}`;
         "app.puzzle.selectedCells": "array",
         "app.on": "function",
         "app.off": "function"
-      },
-      onSkip: () => pageSkips.stopSelection?.()
+      }
     }
   };
   var scriptGuard = createGuard({ script: SCRIPT_ID, name: SCRIPT_NAME, version: VERSION, features: FEATURES });
   var SETTING_KEYS = tableKeys(SETTING_ROWS);
-  launch(SCRIPT_ID, () => onSudokuPad(() => runPage(scriptGuard, { version: VERSION, skips: pageSkips })));
+  launch(SCRIPT_ID, () => onSudokuPad(() => runPage(scriptGuard, { version: VERSION })));
 
   // src/auto-color-cells/restart-undo.js
   function trackRestartUndo(app, wrap) {
@@ -7264,7 +7256,7 @@ ${stack}`;
       updateMinimap();
       updateTiles();
     };
-    script.skips.minimap = minimapOf.remove;
+    minimap.onSkip(minimapOf.remove);
     const tiles = createMarkTiles(guard, {
       grid: () => ({ rows: Framework.app.puzzle.rows, cols: Framework.app.puzzle.cols }),
       cell: () => SvgRenderer.CellSize,
@@ -7273,7 +7265,7 @@ ${stack}`;
       puzzleTools: () => PuzzleTools,
       isOn: () => options[SPEED_FIXES]
     });
-    script.skips.markTiles = tiles.remove;
+    markTiles.onSkip(tiles.remove);
     const openDialog3 = createDialog({ guard, script, dialogs, entry: settingsEntry, saved, store: savedStore, setting: firstRun, largePuzzleOn, options: () => options, applyOptions });
     const turnOnOnce = () => firstRun.run(() => {
       if (!turnsOnNow(marker.getData(TURNED_ON_KEY))) return;
@@ -7322,7 +7314,6 @@ ${stack}`;
 
   // src/large-puzzle-tools/large-puzzle-tools.js
   var VERSION5 = "0.1.46";
-  var pageSkips2 = {};
   var FEATURES5 = {
     saved: { label: "saved options", needs: { "Framework.getData": "function", "Framework.setData": "function", "Framework.removeData": "function" } },
     firstRun: {
@@ -7372,7 +7363,6 @@ ${stack}`;
     markTiles: {
       label: "mark tiles",
       late: true,
-      onSkip: () => pageSkips2.markTiles?.(),
       needs: {
         "Framework.app.svgRenderer.getElem": "function",
         "Framework.app.puzzle.rows": "integer",
@@ -7384,7 +7374,6 @@ ${stack}`;
     minimap: {
       label: "minimap",
       late: true,
-      onSkip: () => pageSkips2.minimap?.(),
       needs: {
         "Framework.features.largepuzzle.updateTransform": "function",
         "Framework.getSetting": "function",
@@ -7397,7 +7386,7 @@ ${stack}`;
     settings: settingsFeature()
   };
   var scriptGuard5 = createGuard({ script: SCRIPT_ID5, name: SCRIPT_NAME5, version: VERSION5, features: FEATURES5 });
-  launch(SCRIPT_ID5, () => onSudokuPad(() => runPage4(scriptGuard5, { name: SCRIPT_NAME5, version: VERSION5, skips: pageSkips2 })));
+  launch(SCRIPT_ID5, () => onSudokuPad(() => runPage4(scriptGuard5, { name: SCRIPT_NAME5, version: VERSION5 })));
 
   // src/logic-masters-list-tools/site.js
   var PORTAL = "/Raetselportal/";
@@ -8424,7 +8413,7 @@ ${stack}`;
       input.value = colorOf(input.dataset.key);
     });
   }
-  function installHoldToEdit({ prefix, tool, label, colorOf, save, guard: runGuarded = (toggle) => toggle() }) {
+  function installHoldToEdit({ prefix, tool, label, colorOf, save, guard: runGuarded }) {
     const toolClass = `tool-${tool}`;
     const editing = `${prefix}editing`;
     const pickerClass = `${prefix}picker`;
@@ -8510,13 +8499,13 @@ ${stack}`;
       endEditMode();
     }), true);
     window.addEventListener("blur", () => runGuarded(endEditMode));
-    document.addEventListener("input", (event) => {
+    document.addEventListener("input", (event) => runGuarded(() => {
       const input = (
         /** @type {HTMLInputElement} */
         event.target
       );
       if (input.matches(`.${pickerClass} input`)) save(input.dataset.key, input.value);
-    });
+    }));
     return { endEditMode };
   }
 
@@ -14648,7 +14637,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
   }
 
   // src/text-anywhere/runtime.js
-  function runPage6(guard, { version, skips = {} }) {
+  function runPage6(guard, { version }) {
     const { saved: storage, notes: boardNotes, tool: textTool, settings: settingsUi, presets, undoMarks } = guard.features;
     const savedData = guard.storeFor(storage);
     const dialogs = guard.dialogsFor(settingsUi);
@@ -14919,14 +14908,15 @@ ${editor} .${prefix}divider { margin-left: 0; }
         if (app.puzzle.currentPuzzle) parts.noteList.showSavedNotes();
       });
     };
-    skips.grayToolButton = parts.toolButton.grayToolButton;
-    skips.hidePanel = parts.panel.hidePanel;
+    textTool.onSkip(() => {
+      parts.toolButton.grayToolButton();
+      parts.panel.hidePanel();
+    });
     guard.start(startOnApp2);
   }
 
   // src/text-anywhere/text-anywhere.js
   var VERSION8 = "0.46.238";
-  var pageSkips3 = {};
   var BOARD = { "Framework.getApp": "function", "Framework.app.svgRenderer.getElem": "function", "Framework.app.puzzle": "object", "app.puzzle.on": "function", "app.on": "function" };
   var FEATURES8 = {
     saved: { label: "saved notes and settings", needs: { "Framework.getData": "function", "Framework.setData": "function", "Framework.removeData": "function" } },
@@ -14941,10 +14931,8 @@ ${editor} .${prefix}divider { margin-left: 0; }
       label: "Text Anywhere tool",
       needs: { ...BOARD, "Framework.addTool": "function", "Framework.showDialog": "function", "app.getToolNames": "function", "Framework.app.grid.rows": "integer", "Framework.app.grid.cols": "integer" },
       onSkip() {
-        pageSkips3.grayToolButton?.();
         document.getElementById(LAYER_ID)?.classList.remove(ACTIVE_CLASS);
         document.getElementById(PANEL_STYLE_ID)?.remove();
-        pageSkips3.hidePanel?.();
       }
     },
     settings: settingsFeature({ onSkip: () => document.querySelector(`.${SETTINGS_CLASS}`)?.remove() }),
@@ -14953,7 +14941,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
     presets: { label: "color presets", needs: { "Framework.app.tools.colour": "object" } }
   };
   var scriptGuard8 = createGuard({ script: SCRIPT_ID8, name: SCRIPT_NAME8, version: VERSION8, features: FEATURES8 });
-  launch(SCRIPT_ID8, () => onSudokuPad(() => runPage6(scriptGuard8, { version: VERSION8, skips: pageSkips3 })));
+  launch(SCRIPT_ID8, () => onSudokuPad(() => runPage6(scriptGuard8, { version: VERSION8 })));
 
   // src/ui-tweaks/names.js
   var SCRIPT_ID9 = "ui-tweaks";
@@ -15726,7 +15714,7 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS2}`, halo, options[HALO_STRENGTH])}${halo
   );
 
   // src/ui-tweaks/page.js
-  function runPage7(guard, { version: scriptVersion, skips }) {
+  function runPage7(guard, { version: scriptVersion }) {
     const { saved, letterKeys, rightDrag, colorPages, wheel, welcomeBar, digitHalo, settings: settingsEntry } = guard.features;
     let options = DEFAULT_OPTIONS2;
     let swapped = null;
@@ -15825,10 +15813,10 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS2}`, halo, options[HALO_STRENGTH])}${halo
       setHaloCopies(Boolean(next[MARK_HALO]) && !digitHalo.off);
       applyLetterKeys(next);
     }
-    skips.digitHalo = () => {
+    digitHalo.onSkip(() => {
       writeBoardStyle();
       watchHaloCopies(false, digitHalo);
-    };
+    });
     const dialogs = guard.dialogsFor(settingsEntry);
     const savedOptionsStore = guard.storeFor(saved);
     function openDialog3() {
@@ -16015,7 +16003,6 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS2}`, halo, options[HALO_STRENGTH])}${halo
 
   // src/ui-tweaks/ui-tweaks.js
   var VERSION9 = "0.1.206";
-  var pageSkips4 = {};
   var FEATURES9 = {
     saved: { label: "saved options", needs: { "Framework.getData": "function" } },
     letterKeys: { label: "letter key handling", needs: { "Framework.getApp": "function", "ToolLetter.tool.keyHandlers": "array", "ToolLetter.tool.setLetterMode": "function", "Framework.app.tools": "object" } },
@@ -16033,13 +16020,12 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS2}`, halo, options[HALO_STRENGTH])}${halo
     welcomeBar: welcomeBarFeature(SCRIPT_ID9),
     digitHalo: {
       label: "digit halo",
-      needs: {},
-      onSkip: () => pageSkips4.digitHalo?.()
+      needs: {}
     },
     settings: settingsFeature({ saves: true })
   };
   var scriptGuard9 = createGuard({ script: SCRIPT_ID9, name: SCRIPT_NAME9, version: VERSION9, features: FEATURES9 });
-  launch(SCRIPT_ID9, () => onSudokuPad(() => runPage7(scriptGuard9, { version: VERSION9, skips: pageSkips4 })));
+  launch(SCRIPT_ID9, () => onSudokuPad(() => runPage7(scriptGuard9, { version: VERSION9 })));
 
   // src/puzzle-megapack/copies.js
   var OLD_COPIES_KEY = "megapack-old-copies";

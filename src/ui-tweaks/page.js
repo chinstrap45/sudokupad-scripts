@@ -20,12 +20,12 @@ import { DIALOG_ID, DIALOG_STYLE_ID, DIALOG_CSS, dialogBody } from './dialog-row
 /** @import { Options } from './options.js' */
 /** @import { KeyEntry } from './letter-keys.js' */
 
-// `guard` is the entry's; `skips` is filled with what a feature's failure undoes (`FEATURES`' `onSkip`s).
+// `guard` is the entry's; each feature is handed what its failure undoes, beside the code that draws it.
 /**
  * @param {Guard} guard
- * @param {{ version: string, skips: Record<string, () => void> }} entry
+ * @param {{ version: string }} entry
  */
-export function runPage (guard, { version: scriptVersion, skips }) {
+export function runPage (guard, { version: scriptVersion }) {
   const { saved, letterKeys, rightDrag, colorPages, wheel, welcomeBar, digitHalo, settings: settingsEntry } = guard.features
 
   let options = DEFAULT_OPTIONS
@@ -163,10 +163,10 @@ export function runPage (guard, { version: scriptVersion, skips }) {
     applyLetterKeys(next)
   }
 
-  skips.digitHalo = () => {
+  digitHalo.onSkip(() => {
     writeBoardStyle()
     watchHaloCopies(false, digitHalo)
-  }
+  })
   const dialogs = guard.dialogsFor(settingsEntry)
   // Save and Copy go through the store of the feature that reads the options at startup (lib/settings-dialog.js).
   const savedOptionsStore = guard.storeFor(saved)

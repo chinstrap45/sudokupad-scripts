@@ -18,6 +18,8 @@ interface Feature {
   label: string
   off: boolean
   skip (why: unknown, installed?: boolean): void
+  // Hands over an undo to run, after the declared one, when the feature is turned off.
+  onSkip (undo: () => void): void
   whenPresent (fn: () => unknown): Promise<unknown>
   // The fallback is any: `() => null` widens to any, which `noImplicitAny` refuses without a change to the built script, and the fallback's own result is handed back as it stands.
   run<T> (fn: () => T, fallback?: () => any): T
