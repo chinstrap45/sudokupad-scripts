@@ -37,7 +37,7 @@ It is done when it prints a table for each stage and exits 0. Exit 1 means it di
 
 **A run that exits 1 is not a result yet: find the cause, or take it to Chris. Never "read it as about".** The two openings of 12.6 and 6.7 s noted as "about 10 s" on 2026-12-26 were left at that, and a day later openings took up to 47 s.
 
-- **A freeze**: the page's main thread did not answer for over 2 s, in a set with scripts, where the set with no scripts has no such freeze in the same part of the run. With `--skip none` nothing is excused.
+- **A freeze**: the page's main thread did not answer for over 2 s, in a set with scripts, where the set with no scripts has no such freeze in the same part of the run, or one less than half as long. With `--skip none` nothing is excused.
   Each round is watched from navigation to its last step, through 90 seconds in which the page is left alone and a tab opened over it once.
 - **Openings disagree**: the slowest round took over twice the fastest and over 2 s more, and up to three extra openings did not settle it. They settle it when three or more agree and one alone is apart: that one stays in the table, so say it when you report.
   With no scripts there are no extra openings. One round (`--rounds 1`) shows no disagreement.

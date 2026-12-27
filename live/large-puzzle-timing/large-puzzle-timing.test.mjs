@@ -151,8 +151,9 @@ describe('freezesOver', () => {
     assert.deepEqual(over(row('none', 0), row('none', 1, frozen(300000, 'opening')), row('all', 0, frozen(200000, 'opening'))), [])
   })
 
-  it('keeps one that is over 2 s longer than with no scripts, or in another part, or in another stage', () => {
-    assert.deepEqual(over(row('none', 0, frozen(3000)), row('all', 0, frozen(5001))), ['all 0 quiet wait 5001'])
+  it('keeps one over twice as long as with no scripts, or in another part, or in another stage', () => {
+    assert.deepEqual(over(row('none', 0, frozen(3000)), row('all', 0, frozen(6001))), ['all 0 quiet wait 6001'])
+    assert.deepEqual(over(row('none', 0, frozen(149000)), row('all', 0, frozen(167300))), [])
     assert.deepEqual(over(row('none', 0, frozen(9000, 'opening')), row('all', 0, frozen(5000))), ['all 0 quiet wait 5000'])
     assert.deepEqual(over(row('none', 0, { stage: 'nearly-finished', ...frozen(9000) }), row('all', 0, frozen(5000))), ['all 0 quiet wait 5000'])
   })

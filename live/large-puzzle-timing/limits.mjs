@@ -2,7 +2,7 @@
 
 // Opening the made-up board freezes the page for up to 1.7 s by SudokuPad's own work, with all scripts too (2026-12-27), so a lower limit would name every run.
 export const FREEZE_LIMIT_MS = 2000
-// Two openings disagree when one takes over this many times the other and is over this much slower: under it, the machine's own noise.
+// Two times are apart when one is over this many times the other and over this much longer: under it, the machine's own noise.
 const APART_TIMES = 2
 const APART_MS = 2000
 const EXTRA_ROUNDS = 3
@@ -63,19 +63,20 @@ export function watchedOf ({ freezes, parts, profile, stoppedAt }, playable) {
   }
 }
 
-// The freezes over the limit in a set with scripts. The set with no scripts has one too when its own in the same part is over the limit and not shorter by more than the limit.
+/** @param {number[]} times */
+const apart = (times) => Math.max(...times) > APART_TIMES * Math.min(...times) && Math.max(...times) - Math.min(...times) > APART_MS
+
+// The freezes over the limit in a set with scripts. The set with no scripts has one too when its own in the same part is over the limit and the two are not apart:
+// without Large Puzzle Tools the opening freezes for minutes, by some 20 s more or less each time.
 /** @param {Row[]} rows */
 export function freezesOver (rows) {
   /** @param {string} stage @param {string} name */
   const withNone = (stage, name) => Math.max(0, ...rows.filter((row) => row.set === 'none' && row.stage === stage).flatMap((row) => (row.longest ?? []).filter(({ part }) => part === name).map(({ ms }) => ms)))
   return rows.filter(({ set }) => set !== 'none').flatMap((row) => (row.longest ?? []).filter(({ part, ms }) => {
     const none = withNone(row.stage, part)
-    return ms > FREEZE_LIMIT_MS && !(none > FREEZE_LIMIT_MS && ms <= none + FREEZE_LIMIT_MS)
+    return ms > FREEZE_LIMIT_MS && !(none > FREEZE_LIMIT_MS && (ms <= none || !apart([none, ms])))
   }).map((freeze) => ({ row, freeze })))
 }
-
-/** @param {number[]} openings */
-const apart = (openings) => Math.max(...openings) > APART_TIMES * Math.min(...openings) && Math.max(...openings) - Math.min(...openings) > APART_MS
 
 /** @param {Pick<Run, 'stage' | 'set' | 'compared'>} run */
 const seriesOf = ({ stage, set, compared = false }) => [stage, set, compared].join()
