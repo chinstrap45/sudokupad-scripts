@@ -50,17 +50,18 @@ async function openPage (t, { copy = COPY, saved, mark, before = () => {}, count
   /** @type {any} */
   const puzzle = { puzzleId: 'abc', saveProgress () { counters.saves++ }, throttledSaveProgress: { stop () { counters.stops++ } }, on: (_, fn) => { puzzle.load = fn }, load () {} }
   const focus = { here: true }
-  page.document = { hasFocus: () => focus.here, createElement: element, getElementById: () => null, head: element(), body: { append: (el) => open.add(el) } }
+  const listen = (type, fn, { signal }) => {
+    (listeners[type] ??= new Set()).add(fn)
+    signal.addEventListener('abort', () => listeners[type].delete(fn))
+  }
+  page.document = { hasFocus: () => focus.here, hidden: false, addEventListener: listen, createElement: element, getElementById: () => null, head: element(), body: { append: (el) => open.add(el) } }
   // Without a grid the moves cannot be played on a board, so there are no counts and no pictures.
   page.Framework = { app: { puzzle } }
   Object.assign(page.window, {
     location: { href: 'https://sudokupad.app/abc', reload: () => { counters.reloads++ } },
     setTimeout: (fn, ms) => setTimeout(fn, ms),
     BroadcastChannel: Channel,
-    addEventListener: (type, fn, { signal }) => {
-      (listeners[type] ??= new Set()).add(fn)
-      signal.addEventListener('abort', () => listeners[type].delete(fn))
-    }
+    addEventListener: listen
   })
   const skipped = []
   const skips = {}
@@ -88,6 +89,7 @@ async function openPage (t, { copy = COPY, saved, mark, before = () => {}, count
     fire,
     show: () => t.mock.timers.tick(300),
     draw: async () => { t.mock.timers.tick(300); t.mock.timers.tick(50); for (let i = 0; i < 10; i++) await Promise.resolve() },
+    answered: () => [...open].map((el) => 'data-answered' in el.attributes),
     offered: () => [...open].map((el) => el.attributes['data-puzzle']),
     texts: () => [...open].flatMap(texts),
     press: (answer) => fire('click', { target: { closest: () => ({ getAttribute: () => answer }) } }),
@@ -215,15 +217,30 @@ test('an answer in another window loads the page again, without a save and with 
 })
 
 test('answered in another window while the player is there, the page waits for the player, and saves nothing until then', async (t) => {
-  const { show, puzzle, counters, focus, fire, backups, anotherWindowSays } = await openPage(t)
+  const { show, puzzle, counters, focus, fire, backups, anotherWindowSays, answered } = await openPage(t)
   show()
   focus.here = false
+  fire('focus')
+  assert.deepEqual([counters.reloads, answered()], [0, [false]], 'not answered yet')
   backups.answerPending('abc')
   anotherWindowSays('abc')
   puzzle.saveProgress(true)
-  assert.deepEqual([counters.reloads, counters.saves], [0, 0])
+  assert.deepEqual([counters.reloads, counters.saves, answered()], [0, 0, [true]])
   fire('focus')
   assert.equal(counters.reloads, 1)
+})
+
+test('a window that was not told of the answer finds it when the player comes to it', async (t) => {
+  const { show, counters, fire, backups, answered } = await openPage(t)
+  show()
+  backups.answerPending('abc')
+  const page = /** @type {any} */ (globalThis).document
+  page.hidden = true
+  fire('visibilitychange')
+  assert.equal(counters.reloads, 0)
+  page.hidden = false
+  fire('visibilitychange')
+  assert.deepEqual([counters.reloads, answered()], [1, [true]])
 })
 
 for (const [what, change] of /** @type {[string, () => void][]} */ ([

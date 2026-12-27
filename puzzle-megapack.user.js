@@ -11714,7 +11714,8 @@ ${editor} .${prefix}divider { margin-left: 0; }
 
   // lib/restore-offer.js
   var RESTORE_DIALOG_CLASS = "puzzle-history-restore";
-  var restoreOffered = () => document.querySelector(`dialog.${RESTORE_DIALOG_CLASS}`) !== null;
+  var RESTORE_ANSWERED = "data-answered";
+  var restoreAnswered = () => document.querySelector(`dialog.${RESTORE_DIALOG_CLASS}[${RESTORE_ANSWERED}]`) !== null;
 
   // src/puzzle-history/board-drawing.js
   var MAX_SIDE_PX = 900;
@@ -11957,7 +11958,11 @@ ${editor} .${prefix}divider { margin-left: 0; }
     const up = new AbortController();
     const { signal } = up;
     const channel = new window.BroadcastChannel(ANSWERS_CHANNEL);
-    const loadWhatIsSaved = () => window.location.reload();
+    const loadWhatIsSaved = () => {
+      markAnswered2();
+      window.location.reload();
+    };
+    const markAnswered2 = () => dialog.setAttribute(RESTORE_ANSWERED, "");
     signal.addEventListener("abort", () => {
       channel.close();
       dialog.remove();
@@ -11982,15 +11987,21 @@ ${editor} .${prefix}divider { margin-left: 0; }
         up.abort();
       }
     };
+    const isAsShown = () => awaitsAnswer(puzzleId) && latestCopyOf(key)?.time === copy.time && savedText(key) === saved;
     const press = (answer) => {
-      if (awaitsAnswer(puzzleId) && latestCopyOf(key)?.time === copy.time && savedText(key) === saved) answers[answer]();
+      if (isAsShown()) answers[answer]();
       else loadWhatIsSaved();
     };
     channel.onmessage = feature.bind(({ data }) => {
       if (data !== puzzleId) return;
       if (document.hasFocus()) loadWhatIsSaved();
-      else window.addEventListener("focus", loadWhatIsSaved, { signal });
+      else markAnswered2();
     });
+    const lookAgain = feature.bind(() => {
+      if (!document.hidden && !isAsShown()) loadWhatIsSaved();
+    });
+    window.addEventListener("focus", lookAgain, { signal });
+    document.addEventListener("visibilitychange", lookAgain, { signal });
     const stop = feature.bind((event) => {
       if (!dialog.isConnected) return;
       event.stopImmediatePropagation();
@@ -14388,10 +14399,10 @@ ${editor} .${prefix}divider { margin-left: 0; }
     const savedNotes = {
       ...session,
       save(notes) {
-        if (!restoreOffered()) session.save(notes);
+        if (!restoreAnswered()) session.save(notes);
       },
       saveChanges(record) {
-        if (!restoreOffered()) session.saveChanges(record);
+        if (!restoreAnswered()) session.saveChanges(record);
       }
     };
     function writeNotes(notes = state.puzzleNotes) {

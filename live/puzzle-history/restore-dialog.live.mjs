@@ -287,19 +287,21 @@ describe('Puzzle History: the restore dialog', { concurrency: 3 }, () => {
     window.requestAnimationFrame = (run) => window.shown ? frame(run) : waiting.push(run) + 1e6
     window.comeTo = () => { window.shown = true; window.dispatchEvent(new Event('focus')); waiting.splice(0).forEach((run) => run(performance.now())) }
   }`
-  it('a tab opened behind loses no note of the first window\'s when the player comes to it', () => withPage(async ({ p, url, window: open }) => {
-    await playAndLose(p, url)
-    const other = await open({ before: NO_FRAMES })
-    for (const each of [p, other]) {
-      await goto(each, url)
-      await each.locator(DIALOG).waitFor()
-    }
-    await pressRestore(p)
-    await typeRow(p, 4, [0])
-    await goto(p, EMPTY_PAGE)
-    await Promise.all([other.waitForEvent('load'), other.evaluate(() => /** @type {any} */ (window).comeTo())])
-    await opensWith(p, url, 4, ['kept'])
-  }))
+  for (const [told, deaf] of [['told', ''], ['not told', ';window.BroadcastChannel = class { postMessage () {} close () {} }']]) {
+    it(`a tab opened behind, ${told} of the answer, loses no note of the first window's when the player comes to it`, () => withPage(async ({ p, url, window: open }) => {
+      await playAndLose(p, url)
+      const other = await open({ before: NO_FRAMES + deaf })
+      for (const each of [p, other]) {
+        await goto(each, url)
+        await each.locator(DIALOG).waitFor()
+      }
+      await pressRestore(p)
+      await typeRow(p, 4, [0])
+      await goto(p, EMPTY_PAGE)
+      await Promise.all([other.waitForEvent('load'), other.evaluate(() => /** @type {any} */ (window).comeTo())])
+      await opensWith(p, url, 4, ['kept'])
+    }))
+  }
 
   it('with the drawing broken the dates, the counts and both answers are there', () => withPage(async ({ p, url }) => {
     await playAndLose(p, url)

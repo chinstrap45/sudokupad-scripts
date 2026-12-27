@@ -3851,7 +3851,8 @@ ${stack}`;
 
   // lib/restore-offer.js
   var RESTORE_DIALOG_CLASS = "puzzle-history-restore";
-  var restoreOffered = () => document.querySelector(`dialog.${RESTORE_DIALOG_CLASS}`) !== null;
+  var RESTORE_ANSWERED = "data-answered";
+  var restoreAnswered = () => document.querySelector(`dialog.${RESTORE_DIALOG_CLASS}[${RESTORE_ANSWERED}]`) !== null;
 
   // lib/pen-claims.js
   var PEN_CLAIMS = {
@@ -4225,10 +4226,10 @@ ${stack}`;
     const savedNotes = {
       ...session,
       save(notes) {
-        if (!restoreOffered()) session.save(notes);
+        if (!restoreAnswered()) session.save(notes);
       },
       saveChanges(record) {
-        if (!restoreOffered()) session.saveChanges(record);
+        if (!restoreAnswered()) session.saveChanges(record);
       }
     };
     function writeNotes(notes = state.puzzleNotes) {

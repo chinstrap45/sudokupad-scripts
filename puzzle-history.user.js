@@ -2476,6 +2476,7 @@ ${stack}`;
 
   // lib/restore-offer.js
   var RESTORE_DIALOG_CLASS = "puzzle-history-restore";
+  var RESTORE_ANSWERED = "data-answered";
 
   // src/puzzle-history/board-drawing.js
   var MAX_SIDE_PX = 900;
@@ -2718,7 +2719,11 @@ ${stack}`;
     const up = new AbortController();
     const { signal } = up;
     const channel = new window.BroadcastChannel(ANSWERS_CHANNEL);
-    const loadWhatIsSaved = () => window.location.reload();
+    const loadWhatIsSaved = () => {
+      markAnswered();
+      window.location.reload();
+    };
+    const markAnswered = () => dialog.setAttribute(RESTORE_ANSWERED, "");
     signal.addEventListener("abort", () => {
       channel.close();
       dialog.remove();
@@ -2743,15 +2748,21 @@ ${stack}`;
         up.abort();
       }
     };
+    const isAsShown = () => awaitsAnswer(puzzleId) && latestCopyOf(key)?.time === copy.time && savedText(key) === saved;
     const press = (answer) => {
-      if (awaitsAnswer(puzzleId) && latestCopyOf(key)?.time === copy.time && savedText(key) === saved) answers[answer]();
+      if (isAsShown()) answers[answer]();
       else loadWhatIsSaved();
     };
     channel.onmessage = feature.bind(({ data }) => {
       if (data !== puzzleId) return;
       if (document.hasFocus()) loadWhatIsSaved();
-      else window.addEventListener("focus", loadWhatIsSaved, { signal });
+      else markAnswered();
     });
+    const lookAgain = feature.bind(() => {
+      if (!document.hidden && !isAsShown()) loadWhatIsSaved();
+    });
+    window.addEventListener("focus", lookAgain, { signal });
+    document.addEventListener("visibilitychange", lookAgain, { signal });
     const stop = feature.bind((event) => {
       if (!dialog.isConnected) return;
       event.stopImmediatePropagation();

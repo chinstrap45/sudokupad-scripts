@@ -1,7 +1,7 @@
 import { writeStyle } from '../../lib/basics.js'
 import { element } from '../../lib/element.js'
 import { SUDOKUPAD_PURPLE } from '../../lib/sudokupad.js'
-import { RESTORE_DIALOG_CLASS } from '../../lib/restore-offer.js'
+import { RESTORE_ANSWERED, RESTORE_DIALOG_CLASS } from '../../lib/restore-offer.js'
 import { STATUS_ERROR_COLOR, TITLE_MUTED } from '../../lib/settings-dialog.js'
 import { answerPending, awaitsAnswer, dismissedTime, dismissNotes, latestCopyOf, markPending, rememberDismissed, savedText, writeSaved } from './backups.js'
 import { boardSvgText, pictureOfBoard, playBoard } from './board-drawing.js'
@@ -108,7 +108,11 @@ function offerCopy ({ feature, counting, pictures }, puzzleId) {
   const { signal } = up
   const channel = new window.BroadcastChannel(ANSWERS_CHANNEL)
   // The dialog stays up until the page is gone, so nothing is played or saved on the way.
-  const loadWhatIsSaved = () => window.location.reload()
+  const loadWhatIsSaved = () => {
+    markAnswered()
+    window.location.reload()
+  }
+  const markAnswered = () => dialog.setAttribute(RESTORE_ANSWERED, '')
   signal.addEventListener('abort', () => {
     channel.close()
     dialog.remove()
@@ -134,18 +138,23 @@ function offerCopy ({ feature, counting, pictures }, puzzleId) {
       up.abort()
     }
   }
+  const isAsShown = () => awaitsAnswer(puzzleId) && latestCopyOf(key)?.time === copy.time && savedText(key) === saved
   /** @param {string} answer */
   const press = (answer) => {
     // Another window has answered, whose answer counts, or either board is not the one shown any more: what is there now is shown first.
-    if (awaitsAnswer(puzzleId) && latestCopyOf(key)?.time === copy.time && savedText(key) === saved) answers[answer]()
+    if (isAsShown()) answers[answer]()
     else loadWhatIsSaved()
   }
   // A window behind another loads once the player comes to it: loaded now, it would hold a board that goes old while the other plays on, and save that as it is left.
   channel.onmessage = feature.bind(({ data }) => {
     if (data !== puzzleId) return
     if (document.hasFocus()) loadWhatIsSaved()
-    else window.addEventListener('focus', loadWhatIsSaved, { signal })
+    else markAnswered()
   })
+  // Looks for itself too, since a tab the browser has put to sleep may not have been told yet. A tab is shown before its first frame.
+  const lookAgain = feature.bind(() => { if (!document.hidden && !isAsShown()) loadWhatIsSaved() })
+  window.addEventListener('focus', lookAgain, { signal })
+  document.addEventListener('visibilitychange', lookAgain, { signal })
   const stop = feature.bind((/** @type {any} */ event) => {
     if (!dialog.isConnected) return
     event.stopImmediatePropagation()
