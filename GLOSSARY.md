@@ -265,7 +265,7 @@ Behavior: `docs/adjustable-grid-labels.md`.
 - **earlier install** — a browser that held an Adjustable Grid Labels key when the **quiet look** first ran: it keeps the look it had.
 - **frame** — with Dark Page on and the **frame setting** at Dark (the default), the **board box** in Dark Page's page color round
   a light hole that is the grid out to where the bands start, the same distance out on opposite sides, holding the art drawn past
-  it, so the dark area is one piece to the box's edge. With the frame setting at Light there is no frame.
+  it, so the dark area is one piece to the box's edge. With the frame setting at Light it goes round the light bands too, which keep a normal page's look.
 - **frame setting** — the dialog's Frame under Dark Page choice, Dark (the default) or Light.
 - **highlight color** — the dialog's setting for the fill of the **selection highlight**: unset keeps its soft tint, a chosen
   color fills it opaque.

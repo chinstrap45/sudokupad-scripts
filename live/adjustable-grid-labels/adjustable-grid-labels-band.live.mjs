@@ -208,21 +208,23 @@ describe('Adjustable Grid Labels\' Light frame under Dark Page', { concurrency: 
     input.dispatchEvent(new window.Event('input', { bubbles: true }))
   }, value)
 
-  it('a Light frame drops the frame rect and the page-colored box, the bands take the Band color, the numbers are dark and a selected cell\'s highlight is the Highlight color; Dark brings the frame back', async () => {
+  it('a Light frame keeps the page-colored box round a light area that holds the bands: the bands take the Band color, the numbers are dark and a selected cell\'s highlight is the Highlight color; Dark brings the dark bands back', async () => {
     const opened = await openWith(browser(), FILES, { seed: plantEarlierInstall, mode: 'after-start' })
     context = opened.context
     const { p } = opened
     await p.locator(LABELS).first().waitFor({ state: 'attached' })
     const dark = await readUntil(() => look(p), (value) => value.frame)
+    const darkHole = await holeBox(p)
     assert.equal(dark.band, dark.box, 'a dark frame: the bands are the box\'s page color')
     await openScriptDialog(p, 'Adjustable Grid Labels', DIALOG)
     await p.locator(`${DIALOG} [data-setting="frame"]`).selectOption('light')
     await pick(p, 'band', '#eeeeee')
     await pick(p, 'highlightColor', '#a9d4f5')
-    const light = await readUntil(() => look(p), (value) => !value.frame)
-    assert.equal(light.band, 'rgb(238, 238, 238)')
+    const light = await readUntil(() => look(p), (value) => value.band === 'rgb(238, 238, 238)')
+    assert.equal(light.frame, true)
     assert.equal(light.numbers, 'rgb(34, 34, 34)')
-    assert.notEqual(light.box, light.page, 'the box is not painted in Dark Page\'s page color')
+    assert.equal(light.box, light.page, 'the box is Dark Page\'s page color')
+    assert.notDeepEqual(await holeBox(p), darkHole, 'the light area holds the bands too')
     await closeDialogWith(p, 'Save', DIALOG)
     assert.equal(await p.evaluate(() => Framework.getData('AdjustableGridLabels_frame').data), 'light')
     await clickCell(p, 4, 4)
@@ -233,10 +235,123 @@ describe('Adjustable Grid Labels\' Light frame under Dark Page', { concurrency: 
     assert.deepEqual(await readUntil(() => look(p), (value) => value.band === 'rgb(238, 238, 238)'), light)
     await openScriptDialog(p, 'Adjustable Grid Labels', DIALOG)
     await p.locator(`${DIALOG} [data-setting="frame"]`).selectOption('dark')
-    assert.equal((await readUntil(() => look(p), (value) => value.frame)).frame, true)
+    assert.deepEqual(await readUntil(() => look(p), (value) => value.band === dark.band), dark)
+    assert.deepEqual(await holeBox(p), darkHole)
     assert.equal(await p.locator(`${DIALOG} [data-readout="band"]`).textContent(), '#eeeeee')
     await p.locator(`${DIALOG} [data-act="default-band"]`).click()
     assert.equal(await p.locator(`${DIALOG} [data-readout="band"]`).textContent(), 'default')
+  })
+
+  const plantLight = (saved) => async (p) => {
+    await plantEarlierInstall(p)
+    await p.addInitScript((settings) => {
+      for (const [name, data] of Object.entries(settings)) window.localStorage.setItem('svencodes_AdjustableGridLabels_' + name, JSON.stringify({ v: 0, data }))
+    }, { frame: 'light', ...saved })
+  }
+
+  // The colors either side of the edge of what is to be light: the grid, `art` units round it and the bands, read off the page and not off the script's own rect. `outside` is
+  // every color from there to two pixels past the board's box, `inside` those of the ring just within it.
+  const colorsAtEdge = async (p, art = 0) => {
+    const { box, light } = await p.evaluate((reach) => {
+      const svg = Framework.app.svgRenderer.getElem()
+      const { a, e, f } = svg.getScreenCTM()
+      const { rows, cols } = Framework.app.puzzle
+      const size = Framework.app.svgRenderer.constructor.CellSize
+      const bands = [...document.querySelectorAll('#adjustable-grid-labels rect')].map((rect) => rect.getBoundingClientRect())
+      const r = svg.getBoundingClientRect()
+      return {
+        box: { left: r.left, top: r.top, right: r.right, bottom: r.bottom },
+        light: {
+          left: Math.min(e - reach * a, ...bands.map((rect) => rect.left)),
+          top: Math.min(f - reach * a, ...bands.map((rect) => rect.top)),
+          right: Math.max(e + (cols * size + reach) * a, ...bands.map((rect) => rect.right)),
+          bottom: Math.max(f + (rows * size + reach) * a, ...bands.map((rect) => rect.bottom))
+        }
+      }
+    }, art)
+    const { data, width } = decode(await p.screenshot())
+    const outside = new Set()
+    const inside = new Set()
+    // Three pixels clear of the edge: half the grid's own border lies outside the grid, and a pixel may be partly covered.
+    const CLEAR = 3
+    for (let y = Math.floor(box.top) - 2; y < box.bottom + 2; y++) {
+      for (let x = Math.floor(box.left) - 2; x < box.right + 2; x++) {
+        const past = Math.max(light.left - x, light.top - y, x + 1 - light.right, y + 1 - light.bottom)
+        const i = (y * width + x) * 4
+        const color = [...data.subarray(i, i + 3)].join()
+        if (past >= CLEAR) outside.add(color)
+        else if (past <= -CLEAR && past > -CLEAR - 1) inside.add(color)
+      }
+    }
+    return { outside: [...outside], inside: [...inside] }
+  }
+  const pageColor = (p) => p.evaluate(() => window.getComputedStyle(document.body).backgroundColor.match(/\d+/g).slice(0, 3).join())
+
+  for (const [name, bandColor, band] of [['a chosen Band color', '#e4e1d8', '228,225,216'], ['the default white', '#ffffff', '255,255,255']]) {
+    for (const sides of [2, 4]) {
+      it(`with ${sides} sides and ${name}, every pixel from the bands and the board out past the box's edge is the page color`, async () => {
+        const opened = await openWith(browser(), FILES, { seed: plantLight({ sides, bandColor }), mode: 'after-start' })
+        context = opened.context
+        const { p } = opened
+        await p.locator(LABELS).first().waitFor({ state: 'attached' })
+        assert.equal(await settle(() => p.locator('#adjustable-grid-labels rect').count(), sides), sides)
+        const wanted = [await pageColor(p)]
+        const { outside, inside } = await readUntil(() => colorsAtEdge(p), (found) => found.outside.join(' ') === wanted[0])
+        assert.deepEqual(outside, wanted)
+        assert.equal(inside.includes(band), true, `the bands are the Band color to their edge: ${inside.join(' ')}`)
+        assert.deepEqual(opened.errors, [])
+      })
+    }
+  }
+
+  it('with 2 sides and art past the grid, the art sits on light and the bands end where the light does', async () => {
+    const opened = await openWith(browser(), FILES, { seed: plantLight({ sides: 2, bandColor: '#e4e1d8' }), mode: 'after-start' })
+    context = opened.context
+    const { p } = opened
+    await p.locator(LABELS).first().waitFor({ state: 'attached' })
+    const ART = 40
+    const size = await p.evaluate(() => Framework.app.svgRenderer.constructor.CellSize)
+    await p.evaluate(([cell, reach]) => {
+      const art = document.createElementNS('http://www.w3.org/2000/svg', 'rect')
+      art.setAttribute('id', 'planted-art')
+      // All but see-through, so the pixels under it are read.
+      for (const [name, value] of Object.entries({ x: -reach, y: -reach, width: 9 * cell + 2 * reach, height: 9 * cell + 2 * reach, fill: '#ffffff01' })) art.setAttribute(name, String(value))
+      document.getElementById('overlay').appendChild(art)
+      Framework.app.puzzle.trigger('progressloaded')
+    }, [size, ART])
+    const ends = () => p.evaluate(() => {
+      const [top, left] = [...document.querySelectorAll('#adjustable-grid-labels rect')].map((rect) => /** @type {SVGGraphicsElement} */ (rect).getBBox())
+      // The art's box is read through the screen matrix, which leaves a small fraction of a unit.
+      return [top.x + top.width, left.y + left.height].map((end) => Math.round(end * 1000) / 1000)
+    })
+    const wantedEnds = [9 * size + ART, 9 * size + ART]
+    assert.deepEqual(await settle(ends, wantedEnds), wantedEnds)
+    const wanted = [await pageColor(p)]
+    const { outside, inside } = await readUntil(() => colorsAtEdge(p, ART), (found) => found.outside.join(' ') === wanted[0])
+    assert.deepEqual(outside, wanted)
+    assert.deepEqual(inside.sort(), ['228,225,216', '255,255,255'], 'only the bands and the light round the art')
+    assert.deepEqual(opened.errors, [])
+  })
+
+  it('a page that turns dark, light and dark again draws the light area, takes it away and draws it again', async () => {
+    const opened = await openWith(browser(), [FILES[0]], { seed: plantLight({}), mode: 'after-start' })
+    context = opened.context
+    const { p } = opened
+    await p.locator(LABELS).first().waitFor({ state: 'attached' })
+    const shown = () => p.evaluate(() => [document.querySelectorAll('#adjustable-grid-labels-frame').length, Framework.app.svgRenderer.getElem().classList.contains('adjustable-grid-labels-framed')])
+    const turnDark = () => p.evaluate(() => {
+      const style = document.createElement('style')
+      style.id = 'planted-dark-page'
+      style.textContent = 'body { --dark-page-color: #000000 }'
+      document.head.append(style)
+    })
+    assert.deepEqual(await shown(), [0, false])
+    await turnDark()
+    assert.deepEqual(await settle(shown, [1, true]), [1, true])
+    await p.evaluate(() => document.getElementById('planted-dark-page').remove())
+    assert.deepEqual(await settle(shown, [0, false]), [0, false])
+    await turnDark()
+    assert.deepEqual(await settle(shown, [1, true]), [1, true])
   })
 })
 

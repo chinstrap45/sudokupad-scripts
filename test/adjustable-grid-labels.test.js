@@ -1,7 +1,7 @@
 'use strict'
 const test = require('node:test')
 const assert = require('node:assert/strict')
-const { rangeOfCells, r1c1OfRange, sideLabels, savedLabelledRange, labelledRangeIn, loadLabelledRange, saveLabelledRange, forgetLabelledRange, RANGE_PREFIX, RANGE_INDEX_KEY, labelPlacements, fitDecision, bandRects, bandRuns, frameHole, selectionBands, cellsName, cornerBox, cornerName, OPTION_NAMES, penSpot, cellMiddle, cellsTouching, sidesOn, upgradedSides, pairedReach, GROUP_ID, R1C1_ROW_ATTR, R1C1_COL_ATTR, FEATURES, DEFAULT_SETTINGS, SIZE_RANGE, readSettings, SETTING_ROWS, buildCss, highlightFill, renderMenu, iconHtml, copiedSettings, READERS, r1c1For, savedPick, cellAtPoint, loadPick, savePick, forgetPick, PICK_PREFIX, PICK_INDEX_KEY, ROW_BUTTON_RULES, numberingOf, shownHighlight, upgradeSaved, EARLIER_LOOK, LOOK_KEY, drawnBoxes } = require('../src/adjustable-grid-labels/adjustable-grid-labels.js')
+const { rangeOfCells, r1c1OfRange, sideLabels, savedLabelledRange, labelledRangeIn, loadLabelledRange, saveLabelledRange, forgetLabelledRange, RANGE_PREFIX, RANGE_INDEX_KEY, labelPlacements, fitDecision, bandRects, bandRuns, frameHole, lightArea, selectionBands, cellsName, cornerBox, cornerName, OPTION_NAMES, penSpot, cellMiddle, cellsTouching, sidesOn, upgradedSides, pairedReach, GROUP_ID, R1C1_ROW_ATTR, R1C1_COL_ATTR, FEATURES, DEFAULT_SETTINGS, SIZE_RANGE, readSettings, SETTING_ROWS, buildCss, highlightFill, renderMenu, iconHtml, copiedSettings, READERS, r1c1For, savedPick, cellAtPoint, loadPick, savePick, forgetPick, PICK_PREFIX, PICK_INDEX_KEY, ROW_BUTTON_RULES, numberingOf, shownHighlight, upgradeSaved, EARLIER_LOOK, LOOK_KEY, drawnBoxes } = require('../src/adjustable-grid-labels/adjustable-grid-labels.js')
 const { fakeStore, quietly } = require('./fake-store.js')
 const { pastedSettings } = require('../lib/settings-dialog.js')
 const { saveTable } = require('../lib/settings-table.js')
@@ -123,6 +123,23 @@ test('bandRects: with art past the grid, the corner is filled out to the neighbo
   const rects = Object.fromEntries(bandRects({ rows: 3, cols: 2 }, 64, ALL_SIDES, 48, { top: 32, bottom: 0, left: 10, right: 0 }).map((rect) => [rect.side, rect]))
   assert.deepEqual(rects.top, { side: 'top', x: -58, y: -80, width: 234, height: 48 })
   assert.deepEqual(rects.left, { side: 'left', x: -58, y: -80, width: 48, height: 320 })
+})
+
+test('bandRects: under a Light frame a band ends at the light area\'s edge on a side that is off, past the art there, and stays as it was with none', () => {
+  const grid = { rows: 3, cols: 2 }
+  const rects = (reach, toReach) => Object.fromEntries(bandRects(grid, 64, sidesOn(2), 48, reach, 1.5, toReach).map((rect) => [rect.side, rect]))
+  const reach = { top: 32, bottom: 32, left: 20, right: 20 }
+  assert.deepEqual(rects(reach, true).top, { side: 'top', x: -68, y: -80, width: 216, height: 48 })
+  assert.deepEqual(rects(reach, true).left, { side: 'left', x: -68, y: -80, width: 48, height: 304 })
+  assert.deepEqual(rects({}, true), rects({}, false))
+})
+
+test('lightArea: the grid, the art past it and the bands that are on, as one rect, and no further on a side that is off', () => {
+  const grid = { rows: 3, cols: 2 }
+  const area = (sides, reach, border) => lightArea(grid, 64, bandRects(grid, 64, sidesOn(sides), 48, reach, border, true), reach)
+  assert.deepEqual(area(2, {}, 1.5), { x: -49.5, y: -49.5, width: 177.5, height: 241.5 })
+  assert.deepEqual(area(4, {}, 1.5), { x: -49.5, y: -49.5, width: 227, height: 291 })
+  assert.deepEqual(area(2, { top: 32, bottom: 32, left: 20, right: 20 }, 1.5), { x: -68, y: -80, width: 216, height: 304 })
 })
 
 test('bandRuns: with 2 sides, a line at each band\'s far end and the area past it, to flood wider than the board', () => {
@@ -401,13 +418,15 @@ test('a malformed frame or color reads as its default and is kept aside under it
   assert.equal(warnings.length, 3, warnings.join('\n'))
 })
 
-test('buildCss: a Light frame under Dark Page is the normal page: the band color, dark numbers, no frame rule, no box background', () => {
+test('buildCss: a Light frame under Dark Page is the normal page: the band color and dark numbers, on a light area with the box round it in the page color', () => {
   const css = buildCss({ ...DEFAULT_SETTINGS, frame: 'light', band: '#ffffff' }, true)
   assert.match(css, /#adjustable-grid-labels rect \{ fill: #ffffff; \}/)
   assert.match(css, /feFlood \{ flood-color: #ffffff; \}/)
   assert.match(css, /text \{[^}]*fill: #8a8a8a;/)
   assert.match(buildCss({ ...EARLIER, frame: 'light' }, true), /text \{[^}]*fill: #222222;/)
-  assert.doesNotMatch(css, /-frame|dark-page-color|#svgrenderer/)
+  assert.match(css, /#adjustable-grid-labels-frame \{ fill: var\(--body-bg\); pointer-events: none; \}/)
+  assert.match(css, /html body #svgrenderer\.adjustable-grid-labels-framed:not\(#adjustable-grid-labels\) \{ background-color: var\(--dark-page-color\) !important; box-shadow: 0 0 0 2px var\(--dark-page-color\); \}/)
+  assert.doesNotMatch(buildCss({ ...DEFAULT_SETTINGS, frame: 'light' }, false), /-frame|dark-page-color|#svgrenderer/)
   assert.match(buildCss({ ...DEFAULT_SETTINGS, frame: 'light', color: '#ff0000' }, true), /text \{[^}]*fill: #ff0000;/)
   assert.match(buildCss({ ...EARLIER, frame: 'light' }, false), /fill: currentColor;/)
   assert.match(buildCss({ ...DEFAULT_SETTINGS, frame: 'dark' }, true), /text \{[^}]*fill: #f3f4f6;/)
