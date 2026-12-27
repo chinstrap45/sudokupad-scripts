@@ -27,22 +27,23 @@ export function labelGroup (svg) {
   return /** @type {SVGGraphicsElement} */ (group)
 }
 
-// Whether a shape shows anything, by its computed style: not hidden, not fully transparent, and, for a shape that fills or strokes, with a fill or a stroke that has a
-// visible color and opacity. A value it cannot read counts as shown. The walk up to `topmost` reads each group's own opacity, display and visibility.
+// Whether the puzzle drew a shape to be seen. A color or a stroke's width is the one written on the shape, else its computed one, which also carries a group's. Opacity, `display` and `visibility` count only as
+// written on the shape or the groups around it, up to `topmost`: SudokuPad's Hide Colours makes colored cells transparent through the page's style sheet, and they come back with no redraw of the labels (#2170).
 const PAINTED_TAGS = ['rect', 'circle', 'ellipse', 'path', 'polygon', 'polyline', 'line', 'text']
 /**
  * @param {Element} element
  * @param {Element} topmost
  */
-function paints (element, topmost) {
+function drawnToBeSeen (element, topmost) {
+  const written = (/** @type {Element} */ at, /** @type {string} */ name) => /** @type {SVGElement} */ (at).style.getPropertyValue(name) || at.getAttribute(name)
+  const isZero = (/** @type {Element} */ at, /** @type {string} */ name) => Number.parseFloat(written(at, name) ?? '') === 0
   for (let at = /** @type {Element | null} */ (element); at; at = at === topmost ? null : at.parentElement) {
-    const css = window.getComputedStyle(at)
-    if (css.display === 'none' || css.visibility === 'hidden' || css.visibility === 'collapse' || Number.parseFloat(css.opacity) === 0) return false
+    if (written(at, 'display') === 'none' || written(at, 'visibility') === 'hidden' || isZero(at, 'opacity')) return false
   }
   if (!PAINTED_TAGS.includes(element.tagName)) return true
-  const own = window.getComputedStyle(element)
-  const shows = (/** @type {string} */ paint, /** @type {string} */ opacity) => paint !== 'none' && !isTransparent(paint) && Number.parseFloat(opacity) !== 0
-  return shows(own.fill, own.fillOpacity) || (shows(own.stroke, own.strokeOpacity) && Number.parseFloat(own.strokeWidth) !== 0)
+  const drawn = (/** @type {string} */ name) => written(element, name) || window.getComputedStyle(element).getPropertyValue(name)
+  const shows = (/** @type {string} */ paint) => drawn(paint) !== 'none' && !isTransparent(drawn(paint)) && !isZero(element, paint + '-opacity')
+  return shows('fill') || (shows('stroke') && Number.parseFloat(drawn('stroke-width')) !== 0)
 }
 
 // The shapes inside `root`: not a container, not a tspan, and nothing in a definition, which is never drawn where it is. `hidden` lists what else a member may not be inside.
@@ -80,13 +81,13 @@ export function drawnBoxes (svg, { rows, cols }, cellSize) {
   }
   const inGrid = (/** @type {{ x: number, y: number, width: number, height: number }} */ box) => box.x + box.width / 2 >= 0 && box.x + box.width / 2 <= cols * cellSize && box.y + box.height / 2 >= 0 && box.y + box.height / 2 <= rows * cellSize
   const pastGrid = (/** @type {{ x: number, y: number, width: number, height: number }} */ box) => box.x < 0 || box.y < 0 || box.x + box.width > cols * cellSize || box.y + box.height > rows * cellSize
-  // A layer inside the grid moves nothing, so it is taken whole; one that reaches past it is judged shape by shape (#2170), and only then is each shape's style read, which keeps the cost off a puzzle whose art stays in the grid.
+  // A layer inside the grid moves nothing, so it is taken whole; one that reaches past it is judged shape by shape (#2170), which keeps the cost off a puzzle whose art stays in the grid.
   /** @param {SVGGraphicsElement} layer */
   const shapesOf = (layer) => {
     const whole = boxOf(layer)
     if (!whole.some(pastGrid)) return whole
     const members = membersOf(layer, ', defs, clipPath, mask, pattern, symbol, marker')
-    return (members.length === 0 ? [layer] : members).filter((member) => paints(member, layer)).flatMap(boxOf)
+    return (members.length === 0 ? [layer] : members).filter((member) => drawnToBeSeen(member, layer)).flatMap(boxOf)
   }
   // Not every child is graphics: the filter below drops one with no `getBBox`.
   return /** @type {SVGGraphicsElement[]} */ ([...svg.children]).filter((child) => !skipped.includes(child.id) && typeof child.getBBox === 'function').flatMap((child) => {

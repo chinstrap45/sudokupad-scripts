@@ -1891,18 +1891,22 @@ ${stack}`;
     );
   }
   var PAINTED_TAGS = ["rect", "circle", "ellipse", "path", "polygon", "polyline", "line", "text"];
-  function paints(element, topmost) {
+  function drawnToBeSeen(element, topmost) {
+    const written = (at, name) => (
+      /** @type {SVGElement} */
+      at.style.getPropertyValue(name) || at.getAttribute(name)
+    );
+    const isZero = (at, name) => Number.parseFloat(written(at, name) ?? "") === 0;
     for (let at = (
       /** @type {Element | null} */
       element
     ); at; at = at === topmost ? null : at.parentElement) {
-      const css = window.getComputedStyle(at);
-      if (css.display === "none" || css.visibility === "hidden" || css.visibility === "collapse" || Number.parseFloat(css.opacity) === 0) return false;
+      if (written(at, "display") === "none" || written(at, "visibility") === "hidden" || isZero(at, "opacity")) return false;
     }
     if (!PAINTED_TAGS.includes(element.tagName)) return true;
-    const own = window.getComputedStyle(element);
-    const shows = (paint, opacity) => paint !== "none" && !isTransparent(paint) && Number.parseFloat(opacity) !== 0;
-    return shows(own.fill, own.fillOpacity) || shows(own.stroke, own.strokeOpacity) && Number.parseFloat(own.strokeWidth) !== 0;
+    const drawn = (name) => written(element, name) || window.getComputedStyle(element).getPropertyValue(name);
+    const shows = (paint) => drawn(paint) !== "none" && !isTransparent(drawn(paint)) && !isZero(element, paint + "-opacity");
+    return shows("fill") || shows("stroke") && Number.parseFloat(drawn("stroke-width")) !== 0;
   }
   function membersOf(root, hidden = "") {
     return (
@@ -1930,7 +1934,7 @@ ${stack}`;
       const whole = boxOf(layer);
       if (!whole.some(pastGrid)) return whole;
       const members = membersOf(layer, ", defs, clipPath, mask, pattern, symbol, marker");
-      return (members.length === 0 ? [layer] : members).filter((member) => paints(member, layer)).flatMap(boxOf);
+      return (members.length === 0 ? [layer] : members).filter((member) => drawnToBeSeen(member, layer)).flatMap(boxOf);
     };
     return (
       /** @type {SVGGraphicsElement[]} */

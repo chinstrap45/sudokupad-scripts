@@ -127,6 +127,31 @@ describe('Adjustable Grid Labels outside what the puzzle draws', { concurrency: 
     assert.ok(after[0][2] < before[0][2], 'the top labels moved out for the visible shape')
   })
 
+  const openWith = async (id, art) => openPuzzleId(p, await puzzleIdFor(p, puzzleData({ id, metadata: { title: id }, ...art })))
+  const placedAlone = async () => { await open(); return settle(() => placed(p), await placed(p)) }
+
+  it('a transparent arrow and a transparent text past the grid move nothing (#2170)', async () => {
+    const alone = await placedAlone()
+    await openWith('labels-reach-unseen', {
+      arrows: [{ color: '#00000000', thickness: 4, headLength: 0.3, wayPoints: [[-1.5, 2.5], [-1.5, 6.5]] }],
+      overlays: [{ center: [4.5, -1.5], width: 1, height: 1, text: 'x', color: '#00000000', fontSize: 24 }]
+    })
+    await p.waitForFunction(() => document.querySelector('#arrows path') && document.querySelector('#overlay text'))
+    assert.deepEqual(await settle(() => placed(p), alone), alone)
+  })
+
+  it('labels drawn while SudokuPad\'s Hide Colours is on stay outside the colored cells past the grid (#2170)', async () => {
+    const alone = await placedAlone()
+    const cell = { width: 1, height: 1, backgroundColor: '#ff8080' }
+    await openWith('labels-reach-hide-colours', { underlays: [{ ...cell, center: [-0.5, 4.5] }, { ...cell, center: [4.5, -0.5] }] })
+    const outside = await settle(() => placed(p), await placed(p))
+    assert.ok(outside[0][2] <= alone[0][2] - await p.evaluate(() => Framework.app.svgRenderer.constructor.CellSize) + 2, 'the labels start a cell further out than with no art')
+    await p.evaluate(() => Framework.setSetting('hidecolours', true))
+    await p.waitForFunction(() => [...document.querySelectorAll('#underlay rect')].some((rect) => window.getComputedStyle(rect).fillOpacity === '0'))
+    await p.evaluate(() => Framework.app.puzzle.trigger('progressloaded'))
+    assert.deepEqual(await settle(() => placed(p), outside), outside)
+  })
+
   // #2104: UI Tweaks' halo keeps copies of the digits in a layer of its own. The settings are saved before the load, and UI Tweaks is installed first, so its
   // copies are there when the labels are first drawn. The tall box is in place as the page loads, so the copies are made from it.
   const haloOn = async () => {

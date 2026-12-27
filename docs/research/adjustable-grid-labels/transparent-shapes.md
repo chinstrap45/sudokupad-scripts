@@ -6,13 +6,15 @@
 
 **What adds it: not found.** The recording of SudokuPad 0.621.1 (`script.js`, `puzpatcher.bundle.js`, `style.css`) holds neither the string `board-position` nor `FFFFFF00`. A made-up 18 by 15 puzzle opened on that recording has no child in `#underlay` at all, so the rect is not drawn for every non-square puzzle. `docs/research/sudokupad-theme-colors.md` saw an `underlay board-position` rect of `rgba(255, 255, 255, 0)` on the sample puzzle in 0.611.0 too. So it is not tied to a shape of puzzle: the one in the ticket is the only puzzle seen with it, and what adds it (SudokuPad's loader or that puzzle's own data) is unverified.
 
-**Fix.** `drawnBoxes` judges a layer shape by shape, by computed style, only when the layer reaches past the grid.
+**Fix.** `drawnBoxes` judges a layer shape by shape, only when the layer reaches past the grid. A color or a stroke's width is the one written on the shape, else its computed one; opacity, `display` and `visibility` count only as the puzzle wrote them.
 
-**Cost, measured.** Headless Chromium on the recording, a made-up 70 by 70 puzzle (4,900 cells) with 5,000 extra shapes in `#underlay` reaching past the grid, the time of one `progressloaded` redraw (the labels' draw, not a page open), 5 runs each, two repeats:
+**Why not computed style alone (2026-12-27).** It also carries SudokuPad's own settings: Hide Colours sets the `fill-opacity` of colored cells in `#underlay` to 0 (`.setting-hidecolours` in `style.css`), so labels drawn while it was on moved in and were over the cells once the colors came back. What is written on the shape alone is not enough either: SudokuPad writes an arrow's color on its `<g>`, and no stroke on a text, which `style.css` gives a white one 0 px wide.
+
+**Cost, measured** (2026-12-27). Headless Chromium on the recording, a made-up 70 by 70 puzzle (4,900 cells) with 5,000 extra shapes in `#underlay` reaching past the grid, the time of one `progressloaded` redraw (the labels' draw, not a page open), 6 runs each, two repeats:
 
 | | redraw |
 | --- | --- |
-| before | 14 to 26 ms (first run 41 to 61) |
-| after | 34 to 52 ms (first run 62 to 86) |
+| released version, no judging | 28 to 40 ms (first run 65 to 71) |
+| this rule | 73 to 80 ms (first run 108 to 109) |
 
-About 20 to 30 ms more at worst. A layer inside the grid is taken whole and costs nothing more. The large puzzle timing of `docs/agents/large-puzzle-timing.md` (Chris's Chrome) was not run.
+A layer inside the grid is taken whole and costs nothing more. The large puzzle timing of `docs/agents/large-puzzle-timing.md` (Chris's Chrome) was not run.
