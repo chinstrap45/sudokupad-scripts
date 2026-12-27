@@ -110,7 +110,7 @@ async function showPreview (link, preview, turn) {
   }
 }
 
-// Every link is looked up, those on or near the screen first, then the rest in page order.
+// Every puzzle link with text is looked up, those on or near the screen first, then the rest in page order.
 const CLICKED_RANK = -1 // below every link's rank
 const seen = new WeakSet()
 let linksSeen = 0
