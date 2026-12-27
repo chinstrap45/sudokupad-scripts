@@ -418,6 +418,10 @@ var __exports = (() => {
     );
     if (main && !main.disabled) main.textContent = mainLabel();
   }
+  var pressesEnter = (event) => event.key === "Enter" && !event.repeat;
+  function ignoreHeldEnter(event) {
+    if (event.key === "Enter" && event.repeat) event.preventDefault();
+  }
   function addSlot(menu) {
     const slot = element("div", { className: "lm-list-tools-add" });
     slot.style.cssText = "display: flex; flex-direction: column; gap: 4px;";
@@ -454,7 +458,7 @@ var __exports = (() => {
       };
       save.addEventListener("click", submit);
       name.addEventListener("keydown", (event) => {
-        if (event.key === "Enter") submit();
+        if (pressesEnter(event)) submit();
       });
       slot.replaceChildren(element("div", { className: "lm-lt-row" }, name, save), failure);
       name.focus();
@@ -514,9 +518,6 @@ var __exports = (() => {
     event.preventDefault();
     const next = onMenu ? step > 0 ? 0 : items.length - 1 : wrapIndex(at, step, items.length);
     items[next].focus();
-  }
-  function ignoreHeldEnter(event) {
-    if (event.key === "Enter" && event.repeat) event.preventDefault();
   }
   function openManageDialog() {
     const opener = (
@@ -601,7 +602,7 @@ var __exports = (() => {
     };
     add.addEventListener("click", submit);
     for (const input of [newName, newLink]) input.addEventListener("keydown", (event) => {
-      if (event.key === "Enter") submit();
+      if (pressesEnter(event)) submit();
     });
     const done = makeButton("Done", "lm-list-tools-done", "lm-lt-primary");
     const box = element(
@@ -640,6 +641,7 @@ var __exports = (() => {
       box.close();
       finish();
     };
+    box.addEventListener("keydown", ignoreHeldEnter);
     box.addEventListener("cancel", (event) => {
       event.preventDefault();
       close();
